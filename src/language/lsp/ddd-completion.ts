@@ -92,8 +92,7 @@ export class DddCompletionProvider extends DefaultCompletionProvider {
       // there's no overlap (MemberName is `ID | 'id'`), so this is a
       // no-op safety net.
     }
-    // Capability-name arm: `with <Cap>` (MacroCall.name) and
-    // `implements <Cap>` (ImplementsDecl.cap) are plain ID slots.
+    // Capability-name arm: `is <Cap>` (MacroCall.name) is a plain ID slot.
     if (this.isCapabilityNameSlot(context, next)) {
       this.completeCapabilityNames(context, acceptor);
     }
@@ -125,23 +124,16 @@ export class DddCompletionProvider extends DefaultCompletionProvider {
     return undefined;
   }
 
-  /** The `name` slot of a `MacroCall` (`with <Cap>`) or the `cap` slot of an
-   *  `ImplementsDecl` (`implements <Cap>`) — both plain ID tokens the macro
-   *  expander resolves by name, invisible to the cross-reference index.  The two
-   *  slots surface differently: at `with ` Langium reports `next.type` =
-   *  `MacroCall`; at the empty `implements ` slot `next.type` is undefined and
-   *  only `next.property` survives, so we pair `cap` with the cursor node's
-   *  `$type`. */
-  private isCapabilityNameSlot(context: CompletionContext, next: NextFeature): boolean {
-    return (
-      (next.type === "MacroCall" && next.property === "name") ||
-      (next.property === "cap" && context.node?.$type === "ImplementsDecl")
-    );
+  /** The `name` slot of a `MacroCall` (`is <Cap>`) — a plain ID token the macro
+   *  expander resolves by name, invisible to the cross-reference index.  At `is `
+   *  Langium reports `next.type` = `MacroCall`. */
+  private isCapabilityNameSlot(_context: CompletionContext, next: NextFeature): boolean {
+    return next.type === "MacroCall" && next.property === "name";
   }
 
   /** Offer every capability name in scope: the built-in prelude
    *  (`auditable` / `softDeletable`) plus every `capability` declared across
-   *  the workspace.  `with` also accepts real macros — those still come from
+   *  the workspace.  `has` names real macros — those still come from
    *  the default keyword/scope passes, so this arm is purely additive. */
   private completeCapabilityNames(context: CompletionContext, acceptor: CompletionAcceptor): void {
     const seen = new Set<string>();

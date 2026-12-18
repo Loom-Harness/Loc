@@ -163,7 +163,6 @@ export const UNDOCUMENTED_CODES: readonly string[] = [
   "loom.match-non-union-subject",
   "loom.match-subject-not-simple",
   "loom.match-unknown-variant",
-  "loom.menu-link-unresolved",
   "loom.method-call-unresolved-receiver",
   // No language-reference chapter covers migration blocks (their home is
   // docs/migrations.md § Rename detection); #30 moved this code's text into
@@ -245,7 +244,6 @@ export const UNDOCUMENTED_CODES: readonly string[] = [
   "loom.seed-id-needs-raw",
   "loom.seed-raw-column-invalid",
   "loom.seed-raw-non-literal-column",
-  "loom.shape-on-event-sourced",
   "loom.slot-member-access",
   "loom.slot-out-of-position",
   "loom.slot-outside-component",
@@ -302,7 +300,6 @@ export const UNDOCUMENTED_CODES: readonly string[] = [
   "loom.ui-realtime-unsupported",
   "loom.unique-collection-field",
   "loom.unique-duplicate-column",
-  "loom.unique-missing-tenant-scope",
   "loom.unique-on-event-sourced",
   "loom.unique-unknown-field",
   "loom.unique-valueobject-field",

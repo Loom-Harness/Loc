@@ -205,7 +205,7 @@ language: an authored declaration with one of them is refused with
 - Built-in types: `File`, `AuditEntry`, `bytes`, `ParseError`.
 - Built-in declarations: `ParseTarget`, `ParseFailure`, `TextParser` (the text parse service, seen by a
   context that parses text) and `ShareGranteeKind` (`enum { Org, User }`,
-  a share's grantee kind, seen by a context holding an aggregate `with shareable`).
+  a share's grantee kind, seen by a context holding an aggregate `has shareable`).
 - Built-in aggregates: `DeadLetter`, `DeadLetters`, `DeadLetterResponse`, `AuditEntry`, `AuditEntries`, `AuditEntryResponse`, `AuditKind` (each aggregate, its
   repository and its response record; see below).
 - Money: `Money`, `Currency` (see below).
@@ -271,7 +271,7 @@ when its context is, read in a handler through its repository, and rendered on
 
 ### `DeadLetter`
 
-Seen by a context that declares a durable channel (`retention: log` or `work`); read through `DeadLetters`, answered as `DeadLetterResponse`.
+Seen by a context that declares a durable channel (`retention: log` or `work`); read through `DeadLetter`, answered as `DeadLetterResponse`.
 
 | Field | Type | |
 |---|---|---|

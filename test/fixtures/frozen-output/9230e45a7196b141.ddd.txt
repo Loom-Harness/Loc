@@ -1,9 +1,8 @@
 
 system RtFelizShop {
   subdomain Shipping {
-  context Fulfillment with scaffoldHandlers {
+  context Fulfillment has handlers {
     aggregate Order { customerId: string  status: string  total: int }
-    repository Orders for Order { }
 
     event OrderPlaced { order: Order id, at: datetime }
 
@@ -16,8 +15,8 @@ system RtFelizShop {
   }
   storage primary { type: postgres }
   resource st { for: Fulfillment, kind: state, use: primary }
-  api FulfillmentApi with scaffoldApi(of: Shipping)
-  ui WebApp with scaffold(subdomains: [Shipping]) {
+  api FulfillmentApi has routes(of: Shipping)
+  ui WebApp has scaffold(subdomains: [Shipping]) {
     api Fulfillment: FulfillmentApi
     channel Live: Fulfillment.Lifecycle
     on Live.OrderPlaced(e) { toast("Order " + e.order + " placed") refetch(Order) }

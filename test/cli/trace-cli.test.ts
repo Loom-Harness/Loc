@@ -23,7 +23,6 @@ const DDL = `
             label := note
           }
         }
-        repository Orders for Order { }
       }
     }
     storage pg { type: postgres }

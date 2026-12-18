@@ -33,12 +33,12 @@ function tree(content: string): EvolutionTree {
 const MF_WORK = `subdomain Work {
   context Work {
     enum Status { Todo, Doing, Done }
-    aggregate Task with crudish { title: string status: Status derived isDone: bool = status == Done }
+    aggregate Task has crud { title: string status: Status derived isDone: bool = status == Done }
   }
 }`;
 const MF_MAIN = `import "./work.ddd"
 system TaskTracker {
-  ui Board with scaffold(subdomains: [Work]) {}
+  ui Board has scaffold(subdomains: [Work]) {}
   storage primary { type: postgres }
   resource workState { for: Work, kind: state, use: primary }
   deployable api { platform: node contexts: [Work] dataSources: [workState] port: 3000   serves: none

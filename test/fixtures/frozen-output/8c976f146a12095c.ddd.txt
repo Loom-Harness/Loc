@@ -16,7 +16,6 @@ system Shop {
           status := "cancelled"
         }
       }
-      repository Orders for Order { }
     }
   }
   storage pg { type: postgres }

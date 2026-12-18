@@ -30,7 +30,6 @@
 /** A construct the frozen targets do not render.  Spelled like a capability
  *  key: `<kind>:<name>@<position>` (`expr:undo@body`, `primitive:Tour@body`). */
 export type PostFreezeConstruct =
-  | "stmt:asTenant@workflow"
   | "stmt:withOrg@workflow"
   /** A projection reading another context's aggregate under its read gate,
    *  or joining an aggregate with a `mask unless` field: the read applies the
@@ -103,6 +102,11 @@ export type PostFreezeConstruct =
    *  caller's active membership there, and `currentUser.role` is that
    *  membership's role, not a token claim (`src/ir/plan/membership-role.ts`). */
   | "read:membershipRole@principal"
+  /** `currentUser.permissions` in a system whose `roles { }` catalogue grants
+   *  permissions: a member's permissions are their role's grants, and without
+   *  membership the token role's grants join the token's
+   *  (`src/ir/plan/effective-permissions.ts`). */
+  | "read:roleGrants@principal"
   /** An `accessRecord` aggregate: a switch of the operating org to an org
    *  other than the caller's home org needs a reason and writes the record
    *  (`src/ir/plan/access-record.ts`). */
@@ -118,7 +122,7 @@ export type PostFreezeConstruct =
   | "markup:frame@ui"
   /** A queryHandler body reading a query-time projection (`P.all()`,
    *  `P.get()`, `P(args).all()`): the handler calls the reader the
-   *  projection's derived route calls.  The reads the `scaffoldHandlers` macro
+   *  projection's derived route calls.  The reads the `handlers` macro
    *  writes are not refused: a frozen backend omits them and answers the slot
    *  through the derived route (`src/system/deployable-view.ts`). */
   | "read:queryProjection@queryHandler"
@@ -164,11 +168,13 @@ export type PostFreezeConstruct =
   /** A deployable that keeps state in more than one Postgres database
    *  (`databasesOf`, `src/ir/util/databases.ts`): one connection per
    *  database, each context's code on its own. */
-  | "storage:severalDatabases@deployable";
+  | "storage:severalDatabases@deployable"
+  /** `unique (…) ignoring tenantOwned`: a key on tenant-owned data unique
+   *  across every org (`uniqueKeyFields`, `src/ir/plan/unique-key.ts`). */
+  | "key:ignoringTenant@unique";
 
 /** Every post-freeze construct, in a stable order. */
 export const POST_FREEZE_CONSTRUCTS: readonly PostFreezeConstruct[] = [
-  "stmt:asTenant@workflow",
   "stmt:withOrg@workflow",
   "read:producerPolicy@projection",
   "aggregate:builtin@context",
@@ -188,6 +194,7 @@ export const POST_FREEZE_CONSTRUCTS: readonly PostFreezeConstruct[] = [
   "call:guardedOp@body",
   "policy:crossTenantRung@context",
   "read:membershipRole@principal",
+  "read:roleGrants@principal",
   "aggregate:accessRecord@context",
   "read:historyActors@context",
   "markup:frame@ui",
@@ -203,6 +210,7 @@ export const POST_FREEZE_CONSTRUCTS: readonly PostFreezeConstruct[] = [
   "member:observe@aggregate",
   "call:apiOperation@page",
   "storage:severalDatabases@deployable",
+  "key:ignoringTenant@unique",
 ];
 
 /** Pack primitive-template ids a post-freeze primitive adds.  A frozen pack

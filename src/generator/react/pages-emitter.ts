@@ -160,20 +160,13 @@ export function hostKey(host: SubframedRoutes["host"]): string {
   return host.kind === "areaFrame" ? `area:${host.key}` : host.kind;
 }
 
-/** Emit `src/pages/<route>.tsx` per page in `ui.pages`.  Returns just
- *  the page-file map; api modules / page objects / shell files stay
- *  in `index.ts`. */
-/** Collect the AppShell `extraRoutes` for non-
- *  conventional explicit pages, partitioned by layout selector.
- *  Three channels:
- *    - `inShell`: `layout: default` or unset — mounted inside the
- *      AppShell layout-route alongside conventional scaffold routes.
- *    - `outOfShell`: `layout: none` — mounted as sibling routes
- *      OUTSIDE every layout wrapper, getting no chrome at all.
- *    - `namedLayouts`: — pages with `layout: <Name>` map
- *      `Name → ExtraPageRoute[]`.  The generator emits one
- *      `<Name>Layout` wrapper component and routes the bucket
- *      through it. */
+/** Collect the AppShell `extraRoutes` for non-conventional explicit pages,
+ *  partitioned by the frame that wraps them.  Channels:
+ *    - `inShell`: no nearer frame — mounted inside the AppShell layout-route
+ *      alongside conventional scaffold routes.
+ *    - `outOfShell`: under `frame: none` — mounted as sibling routes OUTSIDE
+ *      every layout wrapper, getting no chrome at all.
+ *    - `areaFrames`: under an area's own `frame:`, keyed by `frameKey`. */
 export function deriveExtraRoutesFromUi(
   ui: UiIR,
   topLevelComponents: readonly ComponentIR[] = [],
@@ -181,7 +174,6 @@ export function deriveExtraRoutesFromUi(
 ): {
   inShell: import("./templating/preparers/app-shell.js").ExtraPageRoute[];
   outOfShell: import("./templating/preparers/app-shell.js").ExtraPageRoute[];
-  namedLayouts: Map<string, import("./templating/preparers/app-shell.js").ExtraPageRoute[]>;
   /** Routes under an area's `frame:`, keyed by `frameKey`. */
   areaFrames: Map<string, import("./templating/preparers/app-shell.js").ExtraPageRoute[]>;
   /** Routes of pages inside an area's `subframe:`, grouped by the frame that
@@ -195,10 +187,6 @@ export function deriveExtraRoutesFromUi(
   >();
   const inShell: import("./templating/preparers/app-shell.js").ExtraPageRoute[] = [];
   const outOfShell: import("./templating/preparers/app-shell.js").ExtraPageRoute[] = [];
-  const namedLayouts = new Map<
-    string,
-    import("./templating/preparers/app-shell.js").ExtraPageRoute[]
-  >();
   // Same name→params map the page emitter builds, so
   // route derivation recognises pages whose body is a user-component
   // invocation.  Top-level components seed the map first; ui-scope
@@ -242,18 +230,12 @@ export function deriveExtraRoutesFromUi(
       } else if (frame && frame.area.length > 0) {
         const key = frameKey(frame);
         areaFrames.set(key, [...(areaFrames.get(key) ?? []), route]);
-      } else if (page.layout?.kind === "preset" && page.layout.name === "none") {
-        outOfShell.push(route);
-      } else if (page.layout?.kind === "named") {
-        const bucket = namedLayouts.get(page.layout.ref) ?? [];
-        bucket.push(route);
-        namedLayouts.set(page.layout.ref, bucket);
       } else {
         inShell.push(route);
       }
     }
   }
-  return { inShell, outOfShell, namedLayouts, areaFrames, subframed };
+  return { inShell, outOfShell, areaFrames, subframed };
 }
 
 export function emitPagesForUi(ui: UiIR, ctx: PageEmitContext): Map<string, string> {

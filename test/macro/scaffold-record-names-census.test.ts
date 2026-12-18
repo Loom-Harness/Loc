@@ -1,7 +1,7 @@
 // The scaffold names its request records in one place: `targetRecordName` and
 // `canRecordName` (`src/macros/stdlib/scaffold/_handlers-shared.ts`).  The
 // record `_contracts-shared` declares, the one parameter each handler takes and
-// the record each `scaffoldApi` route sends all read those two, so renaming the
+// the record each `routes` route sends all read those two, so renaming the
 // records is a one-line change there.
 //
 // This census holds:
@@ -48,16 +48,14 @@ describe("scaffold record names census", () => {
       `
       system S {
         subdomain D {
-          context C with scaffoldHandlers {
+          context C has handlers {
             aggregate Order { code: string  create(code: string) { code := code } }
-            repository Orders for Order { }
             event Opened { amount: int }
             aggregate Ledger persistedAs: eventLog {
               total: int
               create open(amount: int) { emit Opened { amount: amount } }
               apply(e: Opened) { total := e.amount }
             }
-            repository Ledgers for Ledger { }
           }
         }
       }

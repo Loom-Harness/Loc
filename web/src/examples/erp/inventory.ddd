@@ -25,7 +25,7 @@ subdomain Inventory {
     event StockReceived { item: StockItem id, quantity: decimal, at: datetime }
     event StockIssued   { item: StockItem id, quantity: decimal, at: datetime }
 
-    aggregate Product with crudish {
+    aggregate Product has crud {
       sku: string check skuMayContainOnlyUppercaseLettersDigitsAndHyphens: sku.matches("^[A-Z0-9-]*$")
       name: string check productNameIsRequired: name.trim().length > 0
       uom: UnitOfMeasure = Each
@@ -35,7 +35,7 @@ subdomain Inventory {
       derived display: string = sku
     }
 
-    aggregate Warehouse with crudish {
+    aggregate Warehouse has crud {
       code: string
       name: string check warehouseNameIsRequired: name.trim().length > 0
       location: Address
@@ -45,7 +45,7 @@ subdomain Inventory {
 
     // Stock on hand for a (product, warehouse) pair.  guid identity is
     // explicit; `lastCountedAt` is server-stamped (`managed`).
-    aggregate StockItem with crudish {
+    aggregate StockItem has crud {
       productId: Product id
       warehouseId: Warehouse id
       onHand: Quantity
@@ -87,7 +87,7 @@ subdomain Inventory {
     }
 
     // An append-only movement record (its own guid identity).
-    aggregate StockMovement with crudish {
+    aggregate StockMovement has crud {
       productId: Product id
       fromWarehouse: Warehouse id?
       toWarehouse: Warehouse id?
@@ -108,21 +108,17 @@ subdomain Inventory {
       sort:  [reorderPoint desc]
     }
 
-    repository Products for Product { }
     criterion ProductsBySku(sku: string) of Product = this.sku == sku
     criterion ProductsActive of Product = this.active == true
-    repository Warehouses for Warehouse { }
     criterion WarehousesByCode(code: string) of Warehouse = this.code == code
-    repository StockItems for StockItem { }
     criterion StockItemsByProduct(productId: Product id) of StockItem = this.productId == productId
-    repository StockMovements for StockMovement { }
     criterion StockMovementsByProduct(productId: Product id) of StockMovement = this.productId == productId
 
     // Non-transactional cycle-count sweep: page a warehouse's stock and
     // stamp each row's count time (per-iteration save commits as it goes).
     workflow recountWarehouse {
       create(w: Warehouse id) {
-        let items = StockItems.all(ItemsToRecount(w), page: { offset: 0, limit: 100 })
+        let items = StockItem.all(ItemsToRecount(w), page: { offset: 0, limit: 100 })
         for s in items {
           s.markCounted()
         }

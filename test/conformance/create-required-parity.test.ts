@@ -39,9 +39,9 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 const SYSTEM = (platform: string) => `
 system DefaultParity {
   subdomain S {
-    context C with scaffoldHandlers {
+    context C has handlers {
       enum Level { low, high }
-      aggregate Thing with crudish {
+      aggregate Thing has crud {
         name: string
         status: int = 0
         label: string = "n/a"
@@ -50,10 +50,9 @@ system DefaultParity {
         onoff: bool = true
         note: string?
       }
-      repository Things for Thing { }
     }
   }
-  api A with scaffoldApi(of: S)
+  api A has routes(of: S)
   storage primary { type: postgres }
   resource st { for: C, kind: state, use: primary }
   deployable d {

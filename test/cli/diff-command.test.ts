@@ -22,13 +22,12 @@ function run(args: string[], cwd: string): { stdout: string; stderr: string; sta
 
 const model = (fields: string, extra = "") => `system S {
   subdomain Sales {
-    context Sales with scaffoldHandlers {
+    context Sales has handlers {
       enum Status { New, Paid, Lost }
-      aggregate Order with crudish { ${fields} }
-      repository Orders for Order {}
+      aggregate Order has crud { ${fields} }
     }
   }
-  api SalesApi with scaffoldApi(of: Sales)
+  api SalesApi has routes(of: Sales)
   storage pg { type: postgres }
   resource st { for: Sales, kind: state, use: pg }
   deployable api { platform: node  contexts: [Sales]  dataSources: [st]  serves: SalesApi  port: 3000 }
@@ -243,11 +242,8 @@ describe("ddd diff — classification rules", SPAWNING, () => {
     expect(status).toBe(1);
   });
 
-  it("dropping crudish removes the update operation and breaks clients", () => {
-    const { report } = diffJson(
-      model(BASE_FIELDS),
-      model(BASE_FIELDS).replace(" with crudish", ""),
-    );
+  it("dropping crud removes the update operation and breaks clients", () => {
+    const { report } = diffJson(model(BASE_FIELDS), model(BASE_FIELDS).replace(" has crud", ""));
     expect(report.wireChanges).toContainEqual(
       expect.objectContaining({
         entity: "POST /api/orders/{}/update",

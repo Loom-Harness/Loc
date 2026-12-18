@@ -9,7 +9,7 @@
 //   - a queryHandler a macro wrote over a query-time projection, its request
 //     record, and the route a macro wrote to it
 //     (`src/ir/plan/query-projection-reads.ts`);
-//   - the routes `scaffoldApi(of: S)` wrote, and the handlers `scaffoldHandlers`
+//   - the routes `routes(of: S)` wrote, and the handlers `handlers`
 //     wrote: a frozen backend serves subdomain `S` through its derived surface
 //     (`src/ir/plan/frozen-scaffold.ts`).
 //

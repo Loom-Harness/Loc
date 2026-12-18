@@ -17,7 +17,7 @@ const buildAndGenerate = generateSystemFiles;
 const SRC = `
   system S {
     subdomain Sales {
-      context Sales with scaffoldHandlers {
+      context Sales has handlers {
         aggregate Order {
           customerId: string
           derived display: string = customerId
@@ -25,11 +25,10 @@ const SRC = `
           operation confirm() { }
           operation addLine(qty: int) { }
         }
-        repository Orders for Order { }
       }
     }
-    api SalesApi with scaffoldApi(of: Sales)
-    ui WebApp with scaffold(aggregates: [Order]) {
+    api SalesApi has routes(of: Sales)
+    ui WebApp has scaffold(aggregates: [Order]) {
       api Sales: SalesApi
     }
     storage loomDb { type: postgres }
@@ -102,16 +101,15 @@ describe("scaffold detail page — operation modals", () => {
 const COMPONENT_SRC = `
   system S {
     subdomain Sales {
-      context Sales with scaffoldHandlers {
+      context Sales has handlers {
         aggregate Order {
           customerId: string
           derived display: string = customerId
           operation confirm() { }
         }
-        repository Orders for Order { }
       }
     }
-    api SalesApi with scaffoldApi(of: Sales)
+    api SalesApi has routes(of: Sales)
     ui WebApp {
       api Sales: SalesApi
       component OrderPanel(order: Order) {
@@ -160,16 +158,15 @@ describe("instance-qualified op-form inside a component", () => {
 const BARE_OPFORM_SRC = `
   system S {
     subdomain Sales {
-      context Sales with scaffoldHandlers {
+      context Sales has handlers {
         aggregate Order {
           customerId: string
           derived display: string = customerId
           operation confirm() { }
         }
-        repository Orders for Order { }
       }
     }
-    api SalesApi with scaffoldApi(of: Sales)
+    api SalesApi has routes(of: Sales)
     ui WebApp {
       api Sales: SalesApi
       page OrderConsole(id: Order id) {

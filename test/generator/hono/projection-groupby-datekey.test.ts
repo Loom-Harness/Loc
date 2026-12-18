@@ -23,7 +23,6 @@ const SRC = `
       placedAt: datetime
       derived display: string = code
     }
-    repository Orders for Order {}
     criterion Confirmed of Order as o = o.status == OrderStatus.Confirmed
     projection RevenueByDay {
       day: datetime

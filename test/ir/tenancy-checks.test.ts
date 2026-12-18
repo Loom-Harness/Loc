@@ -49,8 +49,7 @@ describe("registry existence is the linker's job (1b.1) — no IR code fires", (
         tenancy by user.tenantId of Organization
         subdomain Billing {
           context Invoicing {
-            aggregate Invoice with tenantOwned { number: string }
-            repository Invoices for Invoice { }
+            aggregate Invoice is tenantOwned { number: string }
           }
         }
       }
@@ -69,8 +68,6 @@ describe("loom.tenancy-stance-unmarked", () => {
           context Invoicing {
             aggregate Shipment { code: string }
             aggregate Organization { name: string }
-            repository Shipments for Shipment { }
-            repository Organizations for Organization { }
           }
         }
       }
@@ -82,7 +79,7 @@ describe("loom.tenancy-stance-unmarked", () => {
       source: "Invoicing/Shipment",
     });
     expect(diags[0]!.message).toContain(
-      "aggregate 'Shipment' declares no tenancy stance; add `with tenantOwned` (tenant data) or `crossTenant` (shared data)",
+      "aggregate 'Shipment' declares no tenancy stance; add `is tenantOwned` (tenant data) or `crossTenant` (shared data)",
     );
   });
 
@@ -96,8 +93,6 @@ describe("loom.tenancy-stance-unmarked", () => {
             abstract aggregate Document { title: string }
             aggregate Invoice extends Document { number: string }
             aggregate Organization { name: string }
-            repository Invoices for Invoice { }
-            repository Organizations for Organization { }
           }
         }
       }
@@ -126,14 +121,11 @@ describe("loom.tenancy-stance-unmarked", () => {
         tenancy by user.tenantId of Org
         subdomain D {
           context Fleet {
-            abstract aggregate Vehicle with tenantOwned { name: string }
+            abstract aggregate Vehicle is tenantOwned { name: string }
             aggregate Car extends Vehicle { doors: int }
             abstract aggregate Plan crossTenant { title: string }
             aggregate Tier extends Plan { rank: int }
             aggregate Org { title: string }
-            repository Cars for Car { }
-            repository Tiers for Tier { }
-            repository Orgs for Org { }
           }
         }
       }
@@ -153,11 +145,9 @@ describe("loom.tenancy-stance-unmarked", () => {
         tenancy by user.tenantId of Org
         subdomain D {
           context Fleet {
-            abstract aggregate Vehicle with tenantOwned { name: string }
+            abstract aggregate Vehicle is tenantOwned { name: string }
             aggregate Car extends Vehicle crossTenant { doors: int }
             aggregate Org { title: string }
-            repository Cars for Car { }
-            repository Orgs for Org { }
           }
         }
       }
@@ -177,11 +167,9 @@ describe("loom.tenancy-stance-unmarked", () => {
         tenancy by user.tenantId of Org
         subdomain D {
           context Fleet {
-            abstract aggregate Vehicle with tenantOwned { name: string }
-            aggregate Car extends Vehicle with tenantOwned { doors: int }
+            abstract aggregate Vehicle is tenantOwned { name: string }
+            aggregate Car extends Vehicle is tenantOwned { doors: int }
             aggregate Org { title: string }
-            repository Cars for Car { }
-            repository Orgs for Org { }
           }
         }
       }
@@ -195,7 +183,6 @@ describe("loom.tenancy-stance-unmarked", () => {
         subdomain M {
           context C {
             aggregate Order { subject: string }
-            repository Orders for Order { }
           }
         }
       }
@@ -205,14 +192,13 @@ describe("loom.tenancy-stance-unmarked", () => {
 });
 
 describe("stance markers without a tenancy declaration", () => {
-  it("errors on `with tenantOwned` without `tenancy by` (loom.tenant-owned-without-tenancy)", async () => {
+  it("errors on `is tenantOwned` without `tenancy by` (loom.tenant-owned-without-tenancy)", async () => {
     const diags = await tenancyDiags(`
       system Plain {
         user { id: guid  tenantId: string }
         subdomain M {
           context C {
-            aggregate Invoice with tenantOwned { number: string }
-            repository Invoices for Invoice { }
+            aggregate Invoice is tenantOwned { number: string }
           }
         }
       }
@@ -231,7 +217,6 @@ describe("stance markers without a tenancy declaration", () => {
         subdomain M {
           context C {
             aggregate Plan crossTenant { code: string }
-            repository Plans for Plan { }
           }
         }
       }
@@ -253,10 +238,8 @@ describe("loom.tenancy-conflicting-stance", () => {
         tenancy by user.tenantId of Organization
         subdomain Billing {
           context Invoicing {
-            aggregate Invoice crossTenant with tenantOwned { number: string }
+            aggregate Invoice crossTenant is tenantOwned { number: string }
             aggregate Organization { name: string }
-            repository Invoices for Invoice { }
-            repository Organizations for Organization { }
           }
         }
       }
@@ -279,7 +262,6 @@ describe("loom.tenancy-registry-marked", () => {
         subdomain Billing {
           context Accounts {
             aggregate Organization crossTenant { name: string }
-            repository Organizations for Organization { }
           }
         }
       }
@@ -299,8 +281,7 @@ describe("loom.tenancy-registry-marked", () => {
         tenancy by user.tenantId of Organization
         subdomain Billing {
           context Accounts {
-            aggregate Organization with tenantOwned { name: string }
-            repository Organizations for Organization { }
+            aggregate Organization is tenantOwned { name: string }
           }
         }
       }
@@ -324,17 +305,13 @@ describe("the plan §1 worked example", () => {
       subdomain Billing {
         context Catalog {
           aggregate Plan crossTenant { code: string  monthlyPrice: decimal }
-          repository Plans for Plan { }
         }
         context Invoicing {
-          aggregate Invoice with tenantOwned { number: string  amountDue: decimal }
-          aggregate Customer with tenantOwned { name: string  email: string }
-          repository Invoices for Invoice { }
-          repository Customers for Customer { }
+          aggregate Invoice is tenantOwned { number: string  amountDue: decimal }
+          aggregate Customer is tenantOwned { name: string  email: string }
         }
         context Accounts {
           aggregate Organization { name: string  active: bool = true }
-          repository Organizations for Organization { }
         }
       }
     }
@@ -373,7 +350,7 @@ describe("loom.tenant-owned-claim-type (1b-tail)", () => {
 
   it("errors when a tenantOwned aggregate exists under a non-string claim", async () => {
     const diags = await tenancyDiags(
-      sys("guid", `aggregate Invoice with tenantOwned { number: string }`),
+      sys("guid", `aggregate Invoice is tenantOwned { number: string }`),
     );
     const hit = diags.find((d) => d.code === "loom.tenant-owned-claim-type");
     expect(hit?.severity).toBe("error");
@@ -387,7 +364,7 @@ describe("loom.tenant-owned-claim-type (1b-tail)", () => {
 
   it("does not fire for a string claim with tenantOwned aggregates", async () => {
     const diags = await tenancyDiags(
-      sys("string", `aggregate Invoice with tenantOwned { number: string }`),
+      sys("string", `aggregate Invoice is tenantOwned { number: string }`),
     );
     expect(diags.filter((d) => d.code === "loom.tenant-owned-claim-type")).toEqual([]);
   });
@@ -396,24 +373,22 @@ describe("loom.tenant-owned-claim-type (1b-tail)", () => {
 // ---------------------------------------------------------------------------
 // tenantRegistry tree capability.
 // The registry opts into the tree (`parent: Self id?`) by
-// carrying `implements tenantRegistry`.  These structural checks verify the
+// carrying `is tenantRegistry`.  These structural checks verify the
 // facts field-presence can't: only under a `tenancy by` system, exactly one
 // aggregate, and on the `of <Registry>` target.
 // ---------------------------------------------------------------------------
 
 describe("tenantRegistry structural checks", () => {
-  it("accepts the registry (the `of` target) carrying `implements tenantRegistry`", async () => {
+  it("accepts the registry (the `of` target) carrying `is tenantRegistry`", async () => {
     const diags = await tenancyDiags(`
       system Billder {
         user { id: guid  tenantId: string }
         tenancy by user.tenantId of Organization
         subdomain Platform {
           context Accounts {
-            aggregate Organization {
+            aggregate Organization is tenantRegistry {
               name: string
-              implements tenantRegistry
             }
-            repository Organizations for Organization { }
           }
         }
       }
@@ -421,16 +396,14 @@ describe("tenantRegistry structural checks", () => {
     expect(diags).toEqual([]);
   });
 
-  it("errors when `implements tenantRegistry` has no `tenancy by` line", async () => {
+  it("errors when `is tenantRegistry` has no `tenancy by` line", async () => {
     const diags = await tenancyDiags(`
       system Billder {
         subdomain Platform {
           context Accounts {
-            aggregate Organization {
+            aggregate Organization is tenantRegistry {
               name: string
-              implements tenantRegistry
             }
-            repository Organizations for Organization { }
           }
         }
       }
@@ -447,16 +420,12 @@ describe("tenantRegistry structural checks", () => {
         tenancy by user.tenantId of Organization
         subdomain Platform {
           context Accounts {
-            aggregate Organization {
+            aggregate Organization is tenantRegistry {
               name: string
-              implements tenantRegistry
             }
-            aggregate Division {
+            aggregate Division is tenantRegistry {
               name: string
-              implements tenantRegistry
             }
-            repository Organizations for Organization { }
-            repository Divisions for Division { }
           }
         }
       }
@@ -464,7 +433,7 @@ describe("tenantRegistry structural checks", () => {
     expect(diags.filter((d) => d.code === "loom.tenancy-registry-duplicate")).toHaveLength(2);
   });
 
-  it("errors when a NON-registry aggregate implements tenantRegistry", async () => {
+  it("errors when a NON-registry aggregate is tenantRegistry", async () => {
     const diags = await tenancyDiags(`
       system Billder {
         user { id: guid  tenantId: string }
@@ -472,12 +441,9 @@ describe("tenantRegistry structural checks", () => {
         subdomain Platform {
           context Accounts {
             aggregate Organization { name: string }
-            aggregate Division {
+            aggregate Division is tenantRegistry {
               name: string
-              implements tenantRegistry
             }
-            repository Organizations for Organization { }
-            repository Divisions for Division { }
           }
         }
       }

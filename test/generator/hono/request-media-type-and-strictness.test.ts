@@ -21,8 +21,8 @@ import { generateSystemFiles } from "../../_helpers/index.js";
 const SRC = `
 system Acme {
   subdomain Sales {
-    context S with scaffoldHandlers, scaffoldPaged(of: OrdersByQty) {
-      aggregate Order with crudish {
+    context S has handlers, pagedHandler(of: OrdersByQty) {
+      aggregate Order has crud {
         placedAt: datetime
         qty: int
         note: string
@@ -31,7 +31,6 @@ system Acme {
           placedAt := at
         }
       }
-      repository Orders for Order
       criterion OrdersByQty(min: int) of Order = this.qty >= min
       workflow reorder {
         create(qty: int) {
@@ -41,7 +40,7 @@ system Acme {
       }
     }
   }
-  api SalesApi with scaffoldApi(of: Sales), scaffoldPagedApi(of: OrdersByQty)
+  api SalesApi has routes(of: Sales), pagedRoute(of: OrdersByQty)
   storage primarySql { type: postgres }
   resource sState { for: S, kind: state, use: primarySql }
   deployable api {
@@ -127,7 +126,7 @@ describe("hono request boundary — media-type gate (F1)", () => {
 
   it("415 is DECLARED on every body-carrying route, and only those", async () => {
     const { api: agg, workflows } = await routers();
-    // create (POST /orders), the named operation, and the crudish update all
+    // create (POST /orders), the named operation, and the crud update all
     // carry a body; the workflow command route does too.
     const declared = (src: string): number => (src.match(/^ +415: \{ description:/gm) ?? []).length;
     const bodies = (src: string): number =>

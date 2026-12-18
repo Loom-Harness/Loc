@@ -82,11 +82,18 @@ jobs:
         run: npm test -- --project unit --project mocked --shard=${{ matrix.shard }}/4 --reporter=default
 
   # The whole-corpus censuses (`corpus` project): each iterates every tracked
-  # `.ddd`, 30–95 s per file.  One job, alongside the shards.
+  # `.ddd`, 30–95 s per file.  Sharded 4 ways with `vitest --shard` (every
+  # census file runs in exactly one shard: test/system/corpus-shard-partition
+  # .test.ts); the `tests passed` rollup needs the whole matrix.  Bump the
+  # matrix and the `/4` denominators together.
   corpus:
-    name: test (corpus censuses)
+    name: test (corpus censuses ${{ matrix.shard }}/4)
     if: github.event_name != 'schedule' && (github.event_name != 'pull_request' || github.event.pull_request.draft == false)
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@v6
 
@@ -102,13 +109,14 @@ jobs:
         run: npm ci
 
       - name: Test (corpus censuses)
-        run: npm test -- --project corpus --reporter=default
+        run: npm test -- --project corpus --shard=${{ matrix.shard }}/4 --reporter=default
 
       # Two branches from this tree each add a corpus fixture with its
       # per-fixture facts; they must merge cleanly and the gates reading
       # those facts must pass on the merge (docs/testing.md § "Per-fixture
       # facts live with the fixture").  ~50 s.
       - name: Ledger collision dry run
+        if: matrix.shard == 1
         run: npm run test:ledger-collision
 
   # Nightly only: the whole suite once, under v8 coverage, with the HTML

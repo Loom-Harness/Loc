@@ -43,7 +43,7 @@ const claimErrs = (e: string[]) => e.filter((s) => /is not a claim on the princi
 
 describe("loom.unknown-user-claim — undeclared principal claim", () => {
   it("flags an undeclared claim in an operation `requires` gate", async () => {
-    const e = await errs(`aggregate Widget with crudish { name: string
+    const e = await errs(`aggregate Widget has crud { name: string
         operation touch() { requires currentUser.totallyBogusField == "x" } }`);
     expect(claimErrs(e), e.join("\n")).toHaveLength(1);
     expect(e.join("\n")).toMatch(/'totallyBogusField' is not a claim on the principal/);
@@ -62,15 +62,15 @@ describe("loom.unknown-user-claim — undeclared principal claim", () => {
     // `requires currentUser.permissions.contains(permissions.approve)` written
     // against a `user { }` that never declared `permissions: string[]`.  This
     // generated clean and broke the emitted backend's own compile.
-    const e = await errs(`aggregate Widget with crudish { name: string
+    const e = await errs(`aggregate Widget has crud { name: string
         operation approveIt() requires currentUser.permissions.contains(permissions.approve) { name := "a" } }`);
     expect(claimErrs(e), e.join("\n")).toHaveLength(1);
     expect(e.join("\n")).toMatch(/'permissions' is not a claim on the principal/);
   });
 
   it("flags an undeclared claim in a repository `find` gate", async () => {
-    const e = await errs(`aggregate Ticket with crudish { status: string }`, {
-      extra: `repository Tickets for Ticket { }
+    const e = await errs(`aggregate Ticket has crud { status: string }`, {
+      extra: `
 criterion TicketsSecure of Ticket = status == "open"
       policy { read Ticket requires currentUser.nickname == "x" }`,
     });
@@ -79,7 +79,7 @@ criterion TicketsSecure of Ticket = status == "open"
   });
 
   it("reports the bad claim once, without cascading down the chain", async () => {
-    const e = await errs(`aggregate Widget with crudish { name: string
+    const e = await errs(`aggregate Widget has crud { name: string
         operation touch() { requires currentUser.bogus.deeper == "x" } }`);
     expect(claimErrs(e), e.join("\n")).toHaveLength(1);
   });
@@ -88,7 +88,7 @@ criterion TicketsSecure of Ticket = status == "open"
 
   it("accepts every declared claim, including a non-string one", async () => {
     const e = await errs(
-      `aggregate Widget with crudish { name: string
+      `aggregate Widget has crud { name: string
         operation touch() requires currentUser.permissions.contains(permissions.approve) { name := currentUser.role } }`,
       { user: "id: string  role: string  permissions: string[]" },
     );
@@ -105,11 +105,10 @@ criterion TicketsSecure of Ticket = status == "open"
   tenancy by user.orgId of Organization
   subdomain Core {
     context Billing {
-      aggregate Invoice with tenantOwned, crudish { number: string }
-      repository Invoices for Invoice { }
+      aggregate Invoice is tenantOwned has crud { number: string }
     }
     context Accounts {
-      aggregate Organization with crudish { name: string }
+      aggregate Organization has crud { name: string }
       policy { write Organization requires currentUser.isSystem }
     }
   }
@@ -123,9 +122,8 @@ criterion TicketsSecure of Ticket = status == "open"
     // nothing to check against, so the check must stay silent rather than
     // reporting every claim as absent.
     const src = `system S { subdomain M { context C {
-      aggregate Widget with crudish { name: string
+      aggregate Widget has crud { name: string
         operation touch() { requires currentUser.anything == "x" } }
-      repository Widgets for Widget { }
     } } }`;
     const e = (await parseString(src, { validate: true })).errors;
     expect(claimErrs(e), e.join("\n")).toHaveLength(0);

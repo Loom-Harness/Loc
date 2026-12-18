@@ -48,10 +48,10 @@ const system = (framework: string | null, ownedByAggregate: boolean) => `system 
   subdomain Claims {
     context Claims {
       enum ClaimState { Filed, Approved }
-      aggregate Agency with crudish {
+      aggregate Agency has crud {
         name: string
       }
-      aggregate Doc with crudish {
+      aggregate Doc has crud {
         title: string${ownedByAggregate ? "\n        state: ClaimState" : ""}
       }
       event Submitted { doc: Doc id, at: datetime }

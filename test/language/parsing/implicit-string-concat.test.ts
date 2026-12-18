@@ -22,7 +22,6 @@ describe("implicit string concat — admitted source primitives", () => {
           age: int
           derived label: string = "hello " + age
         }
-        repository Users for User { }
       }
     `);
     expect(errors).toEqual([]);
@@ -33,7 +32,6 @@ describe("implicit string concat — admitted source primitives", () => {
           age: int
           derived label: string = "hello " + age
         }
-        repository Users for User { }
       }
     `);
     const u = allAggregates(loom).find((a) => a.name === "User")!;
@@ -56,7 +54,6 @@ describe("implicit string concat — admitted source primitives", () => {
           age: int
           derived label: string = age + " yrs"
         }
-        repository Users for User { }
       }
     `);
     const u = allAggregates(loom).find((a) => a.name === "User")!;
@@ -85,7 +82,6 @@ describe("implicit string concat — admitted source primitives", () => {
             ${decl}
             derived label: string = "v: " + ${refName}
           }
-          repository Users for User { }
         }
       `);
       expect(errors).toEqual([]);
@@ -100,7 +96,6 @@ describe("implicit string concat — admitted source primitives", () => {
           status: Status
           derived label: string = "status: " + status
         }
-        repository Users for User { }
       }
     `);
     expect(errors).toEqual([]);
@@ -116,8 +111,6 @@ describe("implicit string concat — admitted source primitives", () => {
         aggregate Owner {
           name: string
         }
-        repository Users for User { }
-        repository Owners for Owner { }
       }
     `);
     expect(errors).toEqual([]);
@@ -138,7 +131,6 @@ describe("implicit string concat — domain types still reject", () => {
           total: Cost
           derived label: string = "total: " + total
         }
-        repository Orders for Order { }
       }
     `);
     expect(errors.join("\n")).toMatch(/incompatible operand types/);
@@ -151,7 +143,6 @@ describe("implicit string concat — domain types still reject", () => {
           at: datetime
           derived label: string = "at: " + at
         }
-        repository Events for Event { }
       }
     `);
     expect(errors.join("\n")).toMatch(/incompatible operand types/);
@@ -171,7 +162,6 @@ describe("implicit string concat — comparisons + assignment stay strict", () =
           age: int
           derived bad: bool = name == age
         }
-        repository Users for User { }
       }
     `);
     expect(errors.join("\n")).toMatch(/cannot compare 'string' with 'int'/);
@@ -188,7 +178,6 @@ describe("implicit string concat — comparisons + assignment stay strict", () =
           age: int
           derived label: string = age
         }
-        repository Users for User { }
       }
     `);
     expect(errors.join("\n")).toMatch(
@@ -209,7 +198,6 @@ describe("explicit `string(enum)` and `string(id)` (#513 extended)", () => {
           status: Status
           derived label: string = string(status)
         }
-        repository Users for User { }
       }
     `);
     expect(errors).toEqual([]);
@@ -223,8 +211,6 @@ describe("explicit `string(enum)` and `string(id)` (#513 extended)", () => {
           derived label: string = string(owner)
         }
         aggregate Owner { name: string }
-        repository Users for User { }
-        repository Owners for Owner { }
       }
     `);
     expect(errors).toEqual([]);
@@ -237,7 +223,6 @@ describe("explicit `string(enum)` and `string(id)` (#513 extended)", () => {
           price: money
           derived label: string = string(price)
         }
-        repository Invoices for Invoice { }
       }
     `);
     expect(errors).toEqual([]);
@@ -250,7 +235,6 @@ describe("explicit `string(enum)` and `string(id)` (#513 extended)", () => {
           name: string
           derived oops: decimal = decimal(name)
         }
-        repository Foos for Foo { }
       }
     `);
     expect(errors.join("\n")).toMatch(/Cannot convert 'string' to 'decimal'/);

@@ -199,7 +199,6 @@ describe("deployable channels: wiring (M-T4.4 slice 1)", () => {
         subdomain Sales {
           context Orders {
             aggregate Order { customerId: string }
-            repository Orders for Order {}
             published event OrderPlaced { order: Order id, at: datetime }
             channel Lifecycle { carries: OrderPlaced }
           }
@@ -208,7 +207,6 @@ describe("deployable channels: wiring (M-T4.4 slice 1)", () => {
               orderRef: Orders.Order id
               status: string
             }
-            repository Shipments for Shipment {}
             workflow Fulfil {
               orderId: Orders.Order id
               create(p: Orders.OrderPlaced) by p.order {

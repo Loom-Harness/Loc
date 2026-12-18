@@ -1,7 +1,7 @@
 system Fixture {
   subdomain Fixture {
 
-  context Catalog with scaffoldHandlers {
+  context Catalog has handlers {
     aggregate Product {
       name: string
       derived slug: string = name.trim().toLower()
@@ -10,12 +10,11 @@ system Fixture {
       derived branded: bool = name.startsWith("ACME") || name.endsWith("!") || name.contains("-")
       invariant name.substring(0, 3).length <= 3
     }
-    repository Products for Product
     criterion ProductsByNormalizedName(q: string) of Product = this.name.toLower() == q
   }
 
   }
-  api FixtureApi with scaffoldApi(of: Fixture)
+  api FixtureApi has routes(of: Fixture)
   storage pg { type: postgres }
   resource CatalogState { for: Catalog, kind: state, use: pg }
   deployable app {

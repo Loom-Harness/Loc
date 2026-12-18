@@ -15,7 +15,6 @@ system Sys {
   subdomain Sales {
     context Orders {
       aggregate Order { name: string  derived display: string = name }
-      repository Orders for Order {}
     }
   }
   storage primary { type: postgres }

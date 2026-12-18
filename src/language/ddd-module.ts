@@ -97,7 +97,7 @@ function hasUnresolvedByNameXref(document: LangiumDocument): boolean {
   );
 }
 
-/** Macro ref-list arguments (`with scaffold(subdomains: [Sales, ...])`) — and,
+/** Macro ref-list arguments (`has scaffold(subdomains: [Sales, ...])`) — and,
  *  more broadly, Loom's by-name cross-document references (top-level
  *  components in page bodies, etc.) — are resolved by *name* against the
  *  workspace in the validator, not through Langium's linker.  The default

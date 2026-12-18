@@ -18,13 +18,12 @@ const SRC = `
       name: string
       operation deactivate() { active := false }
     }
-    repository Customers for Customer { }
     criterion Active of Customer = active == true
     retrieval Recent of Customer = Active
 
     workflow sweep {
       create(x: int) {
-        let matched = Customers.all(Recent, page: { offset: 5, limit: 20 })
+        let matched = Customer.all(Recent, page: { offset: 5, limit: 20 })
         for c in matched {
           c.deactivate()
         }

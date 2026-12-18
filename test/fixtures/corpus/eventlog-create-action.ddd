@@ -7,7 +7,7 @@
 //   * `OpenFor`       — a hand-written handler, positional arguments.
 system EventLogCreate {
   subdomain Core {
-    context Accounts with scaffoldHandlers {
+    context Accounts has handlers {
       event Opened { account: Account id, owner: string, amount: int }
       event Deposited { account: Account id, amount: int }
       aggregate Account persistedAs: eventLog {
@@ -23,14 +23,13 @@ system EventLogCreate {
         apply(e: Opened) { owner := e.owner  balance := e.amount }
         apply(e: Deposited) { balance := balance + e.amount }
       }
-      repository Accounts for Account
       commandHandler OpenFor(holder: string): Account id {
         let a = Account.create(holder, 7)
         return a.id
       }
     }
   }
-  api LedgerApi with scaffoldApi(of: Core) {
+  api LedgerApi has routes(of: Core) {
     route POST "/open-for/{holder}" -> Accounts.OpenFor
   }
   storage pg { type: postgres }

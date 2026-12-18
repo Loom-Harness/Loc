@@ -18,7 +18,6 @@ import type {
   AggregateMember,
   ApiStatus,
   AssignOrCallStmt,
-  AsTenantStmt,
   BuilderCall,
   CallArg,
   CanExpr,
@@ -26,6 +25,7 @@ import type {
   ContextMember,
   Create,
   Criterion,
+  DeclHeader,
   DerivedProp,
   Destroy,
   EmitField,
@@ -39,6 +39,7 @@ import type {
   FieldAccess,
   ForStmt,
   HandlerRef,
+  HeaderItem,
   HttpMethod,
   IdRef,
   IdType,
@@ -81,7 +82,7 @@ import type {
   TypeAtom,
   TypeRef,
   UnaryExpr,
-  WithClause,
+  WithStmt,
   Workflow,
   WorkflowCreateDecl,
 } from "../../language/generated/ast.js";
@@ -265,7 +266,7 @@ export function selfRef(opts: { array?: boolean; optional?: boolean } = {}): Typ
 
 /** A bare named-type reference: `Money`, `OrderStatus`.  Pass `paged: true`
  * for the ML-postfix generic instantiation `<Name> paged` — the wire carrier
- * `scaffoldPaged`'s queryHandler declares as its return (`Order paged`), a
+ * `pagedHandler`'s queryHandler declares as its return (`Order paged`), a
  * `TypeRef` with a single `paged` `GenericCtor`. */
 export function namedType(
   targetName: string,
@@ -463,7 +464,7 @@ export function destroy(
 //
 // Macro authors construct operation bodies as arrays of Statement
 // AST nodes.  The factory set is intentionally narrow: only the
-// shapes the stdlib macros (crudish first) actually need.  When a
+// shapes the stdlib macros (crud first) actually need.  When a
 // new macro needs a new statement/expression kind, add a focused
 // factory here rather than letting authors construct nodes by hand
 // — that's the only way origin metadata stays consistent across
@@ -478,7 +479,7 @@ export function nameRef(name: string): NameRef {
 }
 
 /** A dotted member-access expression: `receiver.member`.  Used by
- * crudish to build `input.subject` from `input` + "subject".  `args`
+ * crud to build `input.subject` from `input` + "subject".  `args`
  * is the empty array (no call) for property access; pass `call: true`
  * + args to construct a method invocation.
  *
@@ -675,7 +676,7 @@ export function letStmt(name: string, expr: Expression): LetStmt {
  * — the in-body 403 gate.  This is the ONLY surface a macro-emitted
  * aggregate `create` / `destroy` has for a gate: neither carries a header
  * `requires` clause, so the gate has to be the first statement of the body
- * the macro owns.  `crudish(requires: <Policy>)` builds
+ * the macro owns.  `crud(requires: <Policy>)` builds
  * `requires <Policy>()` with it; the lowerer inlines the named policy
  * function exactly as it would for a hand-written gate. */
 export function requiresStmt(expr: Expression): RequiresStmt {
@@ -786,8 +787,8 @@ export function notFoundStmt(detail?: string): NotFoundStmt {
 // ---------------------------------------------------------------------------
 // Application- + transport-layer factories — the `commandHandler` context
 // member and the `route <METHOD> <PATH> -> Context.Handler` api binding
-// (unfoldable-api-derivation.md, Layers 3-4).  Emitted by the `scaffoldHandlers`
-// (context-targeted) and `scaffoldApi` (api-targeted) stdlib macros.
+// (unfoldable-api-derivation.md, Layers 3-4).  Emitted by the `handlers`
+// (context-targeted) and `routes` (api-targeted) stdlib macros.
 // ---------------------------------------------------------------------------
 
 /** An application-layer `commandHandler <name>(params) { body }` context member.
@@ -827,7 +828,7 @@ export function commandHandler(
 /** An application-layer `queryHandler <name>(params): T { body }` context member.
  * The read-side twin of `commandHandler()` — grammar `QueryHandler` requires a
  * `returnType` (a query always produces a response), so it is not optional here.
- * Emitted by `scaffoldHandlers` for each aggregate `find` (and the canonical
+ * Emitted by `handlers` for each aggregate `find` (and the canonical
  * get-by-id read). */
 export function queryHandler(
   name: string,
@@ -921,7 +922,7 @@ export function singletonProjection(
 // Contract-record factories — `payload` / `response` / `command` / `query`
 // PayloadDecl context members (M-T5.10, contract layer / payload-transport-
 // layer.md P1).  Each is a flat record (`kind=<keyword> name '{' fields '}'`)
-// the printer ejects verbatim, so `scaffoldHandlers` can splice a
+// the printer ejects verbatim, so `handlers` can splice a
 // source-visible API contract alongside its handlers.  A `PayloadDecl`'s
 // `$container` is `BoundedContext | Model`, so it splices as a context member
 // exactly like `commandHandler` / `queryHandler`.
@@ -1009,7 +1010,7 @@ export function query(name: string, fields: Property[]): PayloadDecl & ContextMe
 }
 
 /** Rebuild a source field / param / return `TypeRef` as a fresh, macro-tagged
- * type.  The same factory-based reconstruction `scaffoldHandlers.cloneType`
+ * type.  The same factory-based reconstruction `handlers.cloneType`
  * uses: a hand-rolled `mk*` ref never re-links and silently lowers to `string`,
  * so a type of `Money` / `OrderStatus` / `X id` / `Order[]` must be rebuilt
  * through the `primType` / `idRef` / `namedType` factories to keep its resolved
@@ -1144,7 +1145,7 @@ function _cloneAstNode(node: Record<string, unknown>): Record<string, unknown> {
  *   2. one synthesized field per containment — an explicit `contains` or an
  *      inferred entity-typed property (`lines: Line[]`), interleaved in source
  *      order as `lowerContainments` does — typed `<Part>Response` (the sibling
- *      record `scaffoldHandlers` emits for the same part), array/optional
+ *      record `handlers` emits for the same part), array/optional
  *      matching the containment (`optional` only when single).
  *   3. one synthesized field per non-`inspect` `DerivedProp` (name + cloned type).
  *
@@ -1158,14 +1159,14 @@ function _cloneAstNode(node: Record<string, unknown>): Record<string, unknown> {
  * `setContainer` would reparent). */
 export function apiReadFields(agg: Aggregate): readonly Property[] {
   // Default-on `versioned` is spliced onto the aggregate LATER in the
-  // walk (`expandModel` visits this context's `scaffoldHandlers` before it
+  // walk (`expandModel` visits this context's `handlers` before it
   // reaches the child aggregate), so `rowVersion` is not yet a member here.  The
   // IR wire read projection (`forApiRead`) always exposes it, so the read
   // contract must too — re-derive it from the same default-on rule (every
   // non-event-sourced aggregate) and splice it into the wire-shape slot (after
   // declared properties, before containments).  Skip it when a `rowVersion` member
-  // already exists (an explicit context-level `with versioned` applied ahead of
-  // `scaffoldHandlers`), so it is never doubled.
+  // already exists (an explicit context-level `is versioned` applied ahead of
+  // `handlers`), so it is never doubled.
   const members = agg.members ?? [];
   const isEventSourced = (agg as { persistedAs?: string }).persistedAs === "eventLog";
   const hasVersion = members.some((m) => isProperty(m) && m.name === ROW_VERSION_FIELD);
@@ -1245,7 +1246,7 @@ function inheritedProperties(agg: Aggregate): Property[] {
 }
 
 /** The shared read-projection field walk for an aggregate OR an entity part
- * (`apiReadFields` wraps it for aggregates; `scaffoldHandlers` calls it directly
+ * (`apiReadFields` wraps it for aggregates; `handlers` calls it directly
  * on a part's members).  A part has no synthetic `id` in its response body
  * either, so — like the aggregate case — no `id` field is emitted. */
 export function apiReadFieldsOf(
@@ -1424,7 +1425,7 @@ export function httpStatus(name: string, code: number): ApiStatus {
 // Host introspection helpers
 // ---------------------------------------------------------------------------
 //
-// Macros that need to inspect the host's existing members (crudish
+// Macros that need to inspect the host's existing members (crud
 // reads `target.fields` to know what to assign) go through these
 // helpers rather than reaching into the raw AST.  Keeps the API
 // surface focused and lets us evolve the host representation
@@ -1461,7 +1462,7 @@ export function targetFields(target: Aggregate): readonly Property[] {
  *      baked the params into the `update` op, so the exclusion must
  *      happen here too.  Capability-spliced stamps need no handling:
  *      the splice runs after `with`-macros, so neither the capability's
- *      field nor its stamp exists when crudish reads the host.
+ *      field nor its stamp exists when crud reads the host.
  *
  * The filters cover non-overlapping concerns: a user-declared
  * `slug: string immutable` is excluded by (2) alone; a macro-added
@@ -1523,7 +1524,7 @@ function stampTargetNames(target: Aggregate): ReadonlySet<string> {
  *      the create-input contract; the factory initialises it and the
  *      stamp overwrites at save).
  *
- * Companion to `writableUpdateFields`.  When `crudish` grows a
+ * Companion to `writableUpdateFields`.  When `crud` grows a
  * `create` operation in a future phase, this is the helper it
  * iterates to derive the request-body shape. */
 export function writableCreateFields(target: Aggregate): readonly Property[] {
@@ -1565,7 +1566,7 @@ function writableCreateFieldsOf(target: Aggregate, fields: readonly Property[]):
  * create command record or calls `<Agg>.create({ … })` must use this, or it
  * would name fields the declared factory does not take.
  *
- * Mirrors the IR rule: a macro-synthesized create (`with crudish`, tagged with
+ * Mirrors the IR rule: a macro-synthesized create (`has crud`, tagged with
  * an origin token) and an event-sourced aggregate are never narrowed.
  */
 export function createInputProperties(
@@ -1794,13 +1795,12 @@ function buildStamp(
   return node as StampDeclAst & AggregateMember;
 }
 
-/** Construct a TYPED `implements <Cap>` member (typed-capabilities.md) — a
- * capability application the expander resolves against the capability inventory
- * and splices in.  Unlike `implementsCapability` (the legacy string-group form),
- * this carries the bare capability name in `cap`, so it triggers the mixin
- * application rather than registering a string group.  Emitted on a context host
- * it applies the capability to every aggregate in the context. */
-export function implementsCapabilityRef(cap: string): ImplementsDeclAst & AggregateMember {
+/** Construct a capability application — `is <Cap>` on the host — which the
+ * expander resolves against the capability inventory and splices in.  It
+ * carries the bare capability name in `cap` and no source text; `unfold` prints
+ * it as an `is` item in the host's header.  Emitted on a context host it
+ * applies the capability to every aggregate in the context. */
+export function applyCapability(cap: string): ImplementsDeclAst & AggregateMember {
   const origin = currentOrigin();
   const node: ImplementsDeclAst = tag(mkImplementsDecl({ $type: "ImplementsDecl", cap }), origin);
   return node as ImplementsDeclAst & AggregateMember;
@@ -1813,20 +1813,20 @@ export function implementsCapabilityRef(cap: string): ImplementsDeclAst & Aggreg
 // `unfold` prints it back as editable `.ddd`.
 // ---------------------------------------------------------------------------
 
-/** One `with` clause entry — `name` with no arguments (a capability or an
+/** One header item — `name` with no arguments (a capability or an
  *  argument-less macro). */
 function macroCall(name: string): MacroCall {
   const origin = currentOrigin();
   return tag(mkAst<MacroCall>({ $type: "MacroCall", name, args: [] }), origin);
 }
 
-/** `aggregate <name> [with <caps…>] { <members> }`.  The `with` entries are
+/** `aggregate <name> [is <caps…>] { <members> }`.  The `is` entries are
  *  applied by the expander like hand-written ones (a context-target macro's
  *  aggregate is expanded after it is spliced). */
 export function aggregate(
   name: string,
   members: AggregateMember[],
-  opts: { with?: readonly string[]; crossTenant?: boolean } = {},
+  opts: { is?: readonly string[]; crossTenant?: boolean } = {},
 ): Aggregate & ContextMember {
   const origin = currentOrigin();
   const node: Aggregate = tag(
@@ -1840,14 +1840,28 @@ export function aggregate(
     }),
     origin,
   );
-  if (opts.with && opts.with.length > 0) {
-    const calls = opts.with.map(macroCall);
-    const wc: WithClause = tag(mkAst<WithClause>({ $type: "WithClause", calls }), origin);
-    calls.forEach((c, i) => {
-      setContainer(c, wc, "calls", i);
+  if (opts.is && opts.is.length > 0) {
+    const origin2 = origin;
+    const items = opts.is.map((name, i) => {
+      const call = macroCall(name);
+      const item: HeaderItem = tag(
+        mkAst<HeaderItem>({
+          $type: "HeaderItem",
+          word: i === 0 ? "is" : undefined,
+          legacyWith: false,
+          call,
+        }),
+        origin2,
+      );
+      setContainer(call, item, "call");
+      return item;
     });
-    (node as { withClause?: WithClause }).withClause = wc;
-    setContainer(wc, node, "withClause");
+    const header: DeclHeader = tag(mkAst<DeclHeader>({ $type: "DeclHeader", items }), origin);
+    items.forEach((it, i) => {
+      setContainer(it, header, "items", i);
+    });
+    (node as { header?: DeclHeader }).header = header;
+    setContainer(header, node, "header");
   }
   members.forEach((m, i) => {
     setContainer(m, node, "members", i);
@@ -2195,11 +2209,11 @@ export function forStmt(variable: string, iterable: Expression, body: Statement[
   return node;
 }
 
-/** `as tenant <row> { <body> }` — the tenant scope block of a tenant-less body. */
-export function asTenantStmt(row: Expression, body: Statement[]): AsTenantStmt {
+/** `with <provider> = <value> { <body> }` — reconfigures a provider for the block. */
+export function withStmt(provider: string, value: Expression, body: Statement[]): WithStmt {
   const origin = currentOrigin();
-  const node: AsTenantStmt = tag(mkAst<AsTenantStmt>({ $type: "AsTenantStmt", row, body }), origin);
-  setContainer(row, node, "row");
+  const node: WithStmt = tag(mkAst<WithStmt>({ $type: "WithStmt", provider, value, body }), origin);
+  setContainer(value, node, "value");
   body.forEach((s, i) => {
     setContainer(s, node, "body", i);
   });

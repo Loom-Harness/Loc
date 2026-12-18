@@ -42,9 +42,8 @@ domain runs against Postgres in prod, in-memory in tests.
 
 ```ddd
 subdomain Sales {
-  context Orders with scaffoldHandlers {
+  context Orders has handlers {
     aggregate Customer { name: string, email: string }
-    repository Customers for Customer { }
     criterion CustomersByEmail(email: string) of Customer = this.email == email
     aggregate Order { customerId: Customer id, total: decimal }
     payload Checkout { customerId: Customer id, items: int[] }
@@ -56,7 +55,7 @@ subdomain Sales {
 
 ## API contracts
 
-`api X with scaffoldApi(of: <Subdomain>)` declares a contract over a
+`api X has routes(of: <Subdomain>)` declares a contract over a
 subdomain's domain.  The api exposes:
 
 | Domain entity | Api operations |
@@ -67,7 +66,7 @@ subdomain's domain.  The api exposes:
 | View `<v>` | `<v>` (query) |
 
 ```ddd
-api SalesApi with scaffoldApi(of: Sales)
+api SalesApi has routes(of: Sales)
 ```
 
 UIs reference apis via UI parameters (next section); backend
@@ -175,10 +174,10 @@ See [`resources.md` → Calling another Loom service](resources.md#calling-anoth
 ```ddd
 resource ordersState {
   for: Orders, kind: state, use: primarySql
-  // optional: schema, tablePrefix, isolationLevel, ttl, every, retain, shape, config, …
+  // optional: schema, tablePrefix, isolationLevel, ttl, shape, config, …
 }
 resource ordersCache {
-  for: Orders, kind: cache, use: hotCache, ttl: 60
+  for: Orders, kind: cache, use: hotCache, ttl: 1m
 }
 ```
 
@@ -292,7 +291,7 @@ that api.  The `contexts:` field names which bounded contexts this
 deployable hosts: hosting a context gives the deployable its domain code
 and persistence, and puts nothing of it on the wire.  The derived
 `/api/<plural>` surface of a hosted context is mounted only when a served
-api covers the context's subdomain (`api X with scaffoldApi(of: S)`, or an api whose routes
+api covers the context's subdomain (`api X has routes(of: S)`, or an api whose routes
 dispatch into `S`); a hosted context no served api covers mounts no route
 of that surface — its history, projection and workflow routes included.  The
 infrastructure routes (`/realtime/events`, `/files`, health, auth) stay
@@ -419,13 +418,12 @@ nothing else.
 ```ddd
 system Acme {
   subdomain Sales {
-    context Orders with scaffoldHandlers {
+    context Orders has handlers {
       aggregate Customer { name: string  email: string  unique (email) }
-      repository Customers for Customer
     }
   }
 
-  api SalesApi with scaffoldApi(of: Sales)
+  api SalesApi has routes(of: Sales)
   storage primarySql { type: postgres }
   resource ordersState { for: Orders, kind: state, use: primarySql }
 
@@ -463,7 +461,7 @@ What the reader gets from any single declaration:
 |---|---|
 | `subdomain Sales { ... }` | a logical grouping; the domain lives in its `context` children |
 | `context Orders { aggregate Customer { ... } }` | the domain — pure, persistence-agnostic |
-| `api SalesApi with scaffoldApi(of: a), scaffoldApi(of: Sales)` | the contract — derived subdomain |
+| `api SalesApi has routes(of: a), routes(of: Sales)` | the contract — derived subdomain |
 | `storage primarySql { type: postgres }` | a typed physical store |
 | `resource ordersState { for: Orders, kind: state, use: primarySql }` | which context's data of which kind lands where |
 | `ui WebApp { api Sales: SalesApi, ... }` | the UI takes Sales of contract SalesApi |
@@ -489,7 +487,7 @@ There is **one** codegen path: the walker.
 
 | Misalignment | Error |
 |---|---|
-| `api X with scaffoldApi(of: MissingSub)` | "api 'X' references undeclared subdomain 'MissingSub'" |
+| `api X has routes(of: MissingSub)` | "api 'X' references undeclared subdomain 'MissingSub'" |
 | Two `api X` declarations | "Duplicate api 'X'" |
 | `api X: NoSuchApi` in UI | "ui '<U>' references undeclared api 'NoSuchApi'" |
 | Body ref `Sales.NoAggregate.all` | "Aggregate 'NoAggregate' not found in api 'SalesApi'" |
@@ -510,11 +508,11 @@ There is **one** codegen path: the walker.
 | Layer | Generator-side |
 |---|---|
 | `subdomain`, `context`, aggregate fields | Drizzle schema, Hono routes, .NET commands (existing) |
-| `api X with scaffoldApi(of: <Subdomain>)` | Per-aggregate `api/<name>.ts` with React Query hooks (existing scaffold output) |
+| `api X has routes(of: <Subdomain>)` | Per-aggregate `api/<name>.ts` with React Query hooks (existing scaffold output) |
 | `storage X { type: postgres }` | Drizzle config + Phoenix/Hono/.NET Postgres migrations via the platform-neutral MigrationsIR (`src/ir/types/migrations-ir.ts` + `src/system/migrations-builder.ts`); per-backend emitters in `src/generator/<backend>/emit/migrations*.ts` (one per backend — `elixir`, `typescript`, `dotnet`, `python`, `java`) |
 | `resource X { for: C, kind: state, use: Y, schema: "...", tablePrefix: "..." }` | EF Core `ToTable("name", "schema")`, Drizzle `pgSchema("...").table(...)`, Ecto `@schema_prefix "..." + schema "prefix_..."`.  Schema defaults to `snake(contextName)` when omitted on a relational store. |
 | `resource X { ..., isolationLevel: <level> }` | Default isolation for transactional workflows in the bound context, overridden by per-workflow `transactional(<level>)`. |
-| `resource X { for: C, kind: cache, use: Y, keyPrefix: "...", ttl: N }` | The by-id read cache: `src/ir/plan/cache.ts` decides the cached reads, the scope-keyed entry, the ttl and the evicting writes; every backend renders it (a redis client or an in-process store, evicting on the repository's writes).  See [`resources.md`](resources.md#the-by-id-read-cache--kind-cache). |
+| `resource X { for: C, kind: cache, use: Y, keyPrefix: "...", ttl: 5m }` | The by-id read cache: `src/ir/plan/cache.ts` decides the cached reads, the scope-keyed entry, the ttl and the evicting writes; every backend renders it (a redis client or an in-process store, evicting on the repository's writes).  See [`resources.md`](resources.md#the-by-id-read-cache--kind-cache). |
 | `resource X { ..., every/retain/readonly: ... }` | Validated for shape and compatibility; no emitter consumes them, so the IR validator refuses each as `loom.target-unsupported#resource-knob-unrealized` on every backend. |
 | `resource X { for: C, kind: objectStore\|queue\|api, use: Y }` | Per-backend client module + dev-compose sidecar; consumed from workflows via the verb vocabulary.  See [`resources.md`](resources.md). |
 | UI `api X: Y` parameter + body refs | Walker hook injection (slices 11.24–11.25) |
@@ -528,7 +526,7 @@ The shipped architecture is the result of slices 11.24–11.27
 + housekeeping (11.28–11.29).  Each slice ships an isolated,
 testable piece:
 
-- **11.24** — `api X with scaffoldApi(of: M)` declaration + UI `api X: Y` parameter + walker hook injection
+- **11.24** — `api X has routes(of: M)` declaration + UI `api X: Y` parameter + walker hook injection
 - **11.25** — Validator for api refs (cross-ref resolution, op existence, suggestions)
 - **11.26** — Backend `serves:` + frontend `ui: WebApp { Param: backend }` compose-block
 - **11.27** — `storage X { type: T }` + per-module storage map on backend deployable

@@ -13,8 +13,8 @@
 // passes `mix compile --warnings-as-errors`.
 system Catalog {
   subdomain Core {
-    context Items with scaffoldHandlers {
-      aggregate Item with crudish {
+    context Items has handlers {
+      aggregate Item has crud {
         code: string
         status: string
 
@@ -38,11 +38,10 @@ system Catalog {
           return helper()
         }
       }
-      repository Items for Item { }
     }
   }
 
-  api CatalogApi with scaffoldApi(of: Core)
+  api CatalogApi has routes(of: Core)
   storage pg { type: postgres }
   resource itemState { for: Items, kind: state, use: pg }
 

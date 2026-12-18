@@ -81,7 +81,7 @@ describe("loom.callable-modifier-not-allowed-here — the declared legality tabl
         operation quote(base: int): int audited { return base }
       }
       aggregate Thing { name: string }
-      repository Things for Thing { }`,
+     `,
       "A domain service is a stateless, context-internal calculator",
     );
   });
@@ -92,7 +92,7 @@ describe("loom.callable-modifier-not-allowed-here — the declared legality tabl
         name: string
         create mk(name: string) requires true { name := name }
       }
-      repository Things for Thing { }`,
+     `,
       "A lifecycle action has no LOADED instance to gate",
     );
   });
@@ -105,7 +105,7 @@ describe("loom.callable-modifier-not-allowed-here — the declared legality tabl
         operation bump() { emit Bumped { name: name } }
         apply(e: Bumped) audited { name := e.name }
       }
-      repository Things for Thing { }`,
+     `,
       "An applier is a PURE FOLD replayed from the event log",
     );
   });
@@ -116,7 +116,7 @@ describe("loom.callable-modifier-not-allowed-here — the declared legality tabl
         name: string
         private function twice(x: int): int = x + x
       }
-      repository Things for Thing { }`,
+     `,
       "A 'function' is a pure helper over its parameters",
     );
   });
@@ -124,7 +124,6 @@ describe("loom.callable-modifier-not-allowed-here — the declared legality tabl
   it("explains `audited` on a command handler", async () => {
     await expectExplained(
       `      aggregate Thing { name: string }
-      repository Things for Thing { }
       command Rename { name: string }
       commandHandler rename(cmd: Rename) audited { }`,
       "A handler is dispatched by the API layer",
@@ -134,7 +133,6 @@ describe("loom.callable-modifier-not-allowed-here — the declared legality tabl
   it("explains `when` on a workflow create", async () => {
     await expectExplained(
       `      aggregate Thing { name: string }
-      repository Things for Thing { }
       workflow flow {
         create(name: string) when true { }
       }`,
@@ -147,7 +145,7 @@ describe("loom.callable-modifier-not-allowed-here — the declared legality tabl
       `
 system Demo {
   subdomain S { context C {
-    aggregate Thing with crudish { name: string }
+    aggregate Thing has crud { name: string }
   } }
   ui Web {
     page Home {
@@ -178,7 +176,6 @@ system Demo {
         apply(e: Bumped) { name := e.name }
         function twice(x: int): int = x + x
       }
-      repository Things for Thing { }
       workflow flow {
         create(name: string) requires true { }
       }`,
@@ -189,7 +186,6 @@ system Demo {
   it("keeps the legacy prefix `extern` spelling on a handler legal", async () => {
     const { codes } = await report(
       `      aggregate Thing { name: string }
-      repository Things for Thing { }
       command Rename { name: string }
       commandHandler rename(cmd: Rename) extern;`,
     );
@@ -209,7 +205,7 @@ describe("the printer re-emits the whole callable header", () => {
         name: string
         private function twice(x: int): int extern = x + x
       }
-      repository Things for Thing { }`),
+     `),
       { validate: false },
     );
     const printed = [...AstUtils.streamAllContents(doc.parseResult.value)]

@@ -92,7 +92,7 @@ function isListening(raw: string): boolean {
 // struct-dot serializer.  (A VO *collection* takes a different path on
 // vanilla — a relational child table, atom-keyed structs, preload-dependent —
 // so it belongs in its own gate, not entangled with this jsonb regression.)
-// `crudish` gives the create/show routes the round-trip drives.
+// `crud` gives the create/show routes the round-trip drives.
 //
 // The `derived` fields are the value-object EQUALITY half: each compares a
 // value the request body cast, or the row loaded, against one built in domain
@@ -104,7 +104,7 @@ function isListening(raw: string): boolean {
 // an invariant, so its validating constructor runs over the canonical value.
 const FIXTURE_DDD = `system VoRoundTrip {
   subdomain Sales {
-    context Sales with scaffoldHandlers {
+    context Sales has handlers {
       enum Grade { Gold, Silver }
       valueObject Cost { amount: int  currency: string }
       valueObject Tag {
@@ -113,7 +113,7 @@ const FIXTURE_DDD = `system VoRoundTrip {
         weight: decimal
         invariant weight >= 0
       }
-      aggregate Invoice with crudish {
+      aggregate Invoice has crud {
         ref: string
         total: Cost
         tag: Tag
@@ -123,10 +123,9 @@ const FIXTURE_DDD = `system VoRoundTrip {
         derived tagIsGold: bool = tag.grade == Gold
         derived hasFortyTwoLine: bool = lines.any(l => l == Cost { amount: 4200, currency: "USD" })
       }
-      repository Invoices for Invoice { }
     }
   }
-  api SalesApi with scaffoldApi(of: Sales)
+  api SalesApi has routes(of: Sales)
   storage primary { type: postgres }
   resource salesState { for: Sales, kind: state, use: primary }
   deployable api {

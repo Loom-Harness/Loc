@@ -132,7 +132,6 @@ describe("money emission — Hono lib/schemas.ts helper", () => {
       `
       context Foo {
         aggregate Bar { name: string }
-        repository Bars for Bar { }
       }
     `,
       "node",

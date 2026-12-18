@@ -45,6 +45,7 @@ describe("filter-capability selectability validation", () => {
   it("accepts a `currentUser.<scalar>` predicate (row-level tenancy)", async () => {
     const diags = await filterDiags(`
       system Demo {
+        roles { agent }
         user { id: string  tenantId: string }
         subdomain M { context C {
           aggregate Doc {
@@ -98,6 +99,7 @@ describe("filter-capability selectability validation", () => {
   const ROLE_USER = `user { id: string  role: string  tier: Tier?  age: int  customerId: Customer id? }`;
   const roleModel = (filter: string) => `
     system Demo {
+      roles { agent }
       ${ROLE_USER}
       subdomain M { context C {
         enum Tier { Gold, Basic }
@@ -113,7 +115,7 @@ describe("filter-capability selectability validation", () => {
 
   it('accepts a role-branching principal term (`currentUser.role == "agent" || <column test>`)', async () => {
     const diags = await filterDiags(
-      roleModel(`filter currentUser.role == "agent" || this.customer == currentUser.customerId`),
+      roleModel(`filter currentUser.role == agent || this.customer == currentUser.customerId`),
     );
     expect(diags).toEqual([]);
   });

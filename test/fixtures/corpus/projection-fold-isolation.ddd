@@ -10,8 +10,8 @@
 // it had before the failing fold.
 system FoldIsolationSys {
   subdomain Billing {
-    context Billing with scaffoldHandlers {
-      aggregate Account with crudish {
+    context Billing has handlers {
+      aggregate Account has crud {
         owner: string
         charges: int
         operation charge(amount: money) {
@@ -19,7 +19,6 @@ system FoldIsolationSys {
           emit Charged { account: id, amount: amount }
         }
       }
-      repository Accounts for Account { }
 
       event Charged { account: Account id, amount: money }
 
@@ -32,7 +31,7 @@ system FoldIsolationSys {
       }
     }
   }
-  api BillingApi with scaffoldApi(of: Billing)
+  api BillingApi has routes(of: Billing)
   storage pg { type: postgres }
   resource billingState { for: Billing, kind: state, use: pg }
   deployable d {
