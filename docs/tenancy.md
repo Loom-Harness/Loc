@@ -791,6 +791,40 @@ subdomain Ops {
   `tenantOwned` (`loom.partnership-not-tenant-owned`), and the system declares
   a tenancy (`loom.partnership-no-tenancy`).
 
+### Sharing between partner orgs
+
+`with shareable(partners: Partner)` lets a row be shared with an org that is a
+partner of the sharer's org, where `Partner` is the aggregate the tenancy
+block's `partnership using` entry binds. A plain `shareable` adds no
+partnership check.
+
+```ddd
+subdomain Ops {
+  permissions { orgsLink }
+  tenancy using Org { partnership using Partner(manage: orgsLink) }
+  context Directory {
+    aggregate Org has crud { name: string }
+    aggregate Partner is tenantOwned { }
+    aggregate Doc is tenantOwned, has shareable(partners: Partner), crud { title: string }
+    policy { allow share on Doc when currentUser.role == "manager" }
+  }
+}
+```
+
+- **An org grantee must be a partner.** The share's `create` requires
+  `granteeKind != ShareGranteeKind.Org || exists Partner as l where l.other == org`:
+  the sharer's org holds a partner row naming the grantee, or the share is
+  refused (403).
+- **An org share counts only while the orgs are partners.** `DocGranteeIsMe`
+  adds `exists Partner as l where l.other == s.tenantId` to its org arm: the
+  reader's org holds a partner row naming the sharer's org. After an unlink,
+  the grantee no longer reads or writes the row. The share row stays on
+  record, and it counts again once the orgs are partners again.
+- Each check reads the operating org's own partner row through the tenant
+  floor. A link and an unlink always write both rows, so the two sides agree.
+- `partners:` naming an aggregate no `partnership using` entry binds is
+  `loom.share-partners-not-partnership`.
+
 ## The `policy {}` block — levels, row rules and `deny`
 
 A `policy {}` context member sets, per tenant-owned aggregate, what the caller

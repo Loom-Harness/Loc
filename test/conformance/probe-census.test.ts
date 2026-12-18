@@ -89,8 +89,12 @@ const RULE_KINDS: readonly RuleKind[] = [
  *  planner seeds no membership; its `test e2e` drives each gate from both sides.
  *  Six are exists-cross-context's: `Doc`'s create gate and its `Passed`
  *  criterion read `Pass` through `exists`, so, as with `relabel`, the planner
- *  has no value to satisfy them; that fixture's `test e2e` drives both arms. */
-const NOT_PROBED_CEILING = 170;
+ *  has no value to satisfy them; that fixture's `test e2e` drives both arms.
+ *  Ten are tenant-links-sharing's `DocShare` surface, as `shareable`'s are: its
+ *  create and revoke gates read rows through `exists` and its grantee
+ *  invariants admit no value the planner derives; that fixture's `test e2e`
+ *  drives the share through a link, an unlink and a re-link. */
+const NOT_PROBED_CEILING = 180;
 
 describe("probe decision tables", () => {
   it("decide every entry kind, gate rung, mask point and row-scope route", () => {
