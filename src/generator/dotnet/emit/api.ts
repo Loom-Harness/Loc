@@ -131,7 +131,7 @@ export interface ControllerShape {
   createRequestValidator?: string;
   /** When true, the aggregate has a canonical `create` — emit a
    *  `POST /` action dispatching `Create<Agg>Command`.  A non-constructible
-   *  aggregate (no explicit/`crudish` create) emits no create action,
+   *  aggregate (no explicit/`crud` create) emits no create action,
    *  request DTO, command, or response. */
   createAction?: boolean;
   /** When true, the aggregate has a canonical `destroy` — emit a
@@ -564,7 +564,7 @@ export function renderController(
           ]
         : []),
       // Canonical destroy → DELETE /{id} (hard delete).  Gated; reuses the
-      // getById error shape (404).  crudish's destroy is empty-bodied, so
+      // getById error shape (404).  crud's destroy is empty-bodied, so
       // the command carries only the id.
       ...(shape.destroyAction && !shape.destroyApiOp?.claimedByExplicitRoute
         ? [

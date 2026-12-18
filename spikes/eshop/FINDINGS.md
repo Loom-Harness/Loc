@@ -17,7 +17,7 @@ Classes: **F** = FITS, **E** = EXTERN, **W** = WORKAROUND, **M** = MISSING. This
 
 | # | Upstream element (file) | Loom construct / gap | Class | Note |
 |---|---|---|---|---|
-| 1 | CatalogBrand / CatalogType tables and list endpoints (`Catalog.API/Apis/CatalogApi.cs:84,91`) | `aggregate … has crudish` | F | |
+| 1 | CatalogBrand / CatalogType tables and list endpoints (`Catalog.API/Apis/CatalogApi.cs:84,91`) | `aggregate … has crud` | F | |
 | 2 | CatalogItem create / update / delete (`CatalogApi.cs:105-114`, `Catalog.API/Model/CatalogItem.cs`) | aggregate with `create`, `operation update`, `destroy` | F | |
 | 3 | Item picture: `PictureFileName` served from the web root (`CatalogApi.cs:47` GetItemPictureById) | `picture: File?` on an `objectStore` resource | W | **Upstream:** a file name, with the bytes read from disk. **Modelled:** an object-store `File`. **Lost:** the on-disk layout and the `/pic` URL shape. |
 | 4 | `CatalogItem.RemoveStock` / `AddStock` (throws on empty stock or a quantity ≤ 0; AddStock caps at MaxStockThreshold and clears OnReorder) | `operation removeStock(q): int`, `operation addStock(q): int` with preconditions and `if` | F | |
@@ -122,7 +122,7 @@ These are exact diagnostics; "…" marks text I abbreviated.
 20. `loom.ui-multi-backend-unsupported` / `loom.ui-aggregate-unserved` are clear and correct.
 21. `loom.datasource-unused` fired for a storage in `model.ddd` but not for the same shape in `faithful.ddd`.
 22. **Silent bug:** I wrote `"${names}"` (JS habit). It parses, and the generated TS emits the literal text `"${names}"`. Loom's interpolation is the backtick form `` `{names}` ``; a `"${…}"` string could reasonably warn. A `datetime` hole also needs `.format(...)`.
-23. `crudish(requires: currentUser.role == "admin")` is a parse error. It needs a named `policy CatalogAdmin(): bool`.
+23. `crud(requires: currentUser.role == "admin")` is a parse error. It needs a named `policy CatalogAdmin(): bool`.
 24. The hatch file is named `check-order-stock-handler-handler-impl.ts` (doubled "handler"). The stub says "fill in src/catalog/…", but the file is at `catalog/catalog/…` with no `src`.
 25. A declared `create` and every public operation become routes (`POST /orders/{id}/set_paid_status` plus a `GET …/can_set_paid_status` companion). Upstream-internal transitions must be guarded with `requires currentUser.isSystem` rather than kept off the api.
 26. A model bug that Loom let through until runtime reasoning caught it: `requires currentUser.isSystem` on `addOrderItems` would 403 when the PlaceOrder workflow runs as the user. Nothing flags a `requires` that a workflow's own call path can never satisfy.
@@ -151,7 +151,7 @@ These are exact diagnostics; "…" marks text I abbreviated.
 - **Status lifecycle:** every transition is a `when` gate. In upstream, three transitions are silent no-ops in the wrong state; here they become 409 on HTTP, and a parked dead letter when a reaction hits one. Cancel now also refuses an already-cancelled order, which upstream allows. This is a **behaviour change** (row 15 becomes W if judged against upstream). It is also safer, but see "Where Loom adds quality" for the idempotency trade-off.
 - **Published events are emitted from the operations** (`emit OrderPaid { …, buyerIdentity }`). Order stores `buyerIdentity` / `buyerName` as `immutable` fields, set from `currentUser` in `Checkout`. That deleted the five republish reactions (row 21), the internal domain events, and the `Buyers.find(nullable)` code that broke `tsc`. It also removed upstream's trust in a `userId` sent in the request body.
 - The **GracePeriodConfirmed hop is gone**: the timer reaction calls `setAwaitingValidationStatus()` directly. Lost: the integration event other services could observe.
-- **Authorization:** `policy CatalogAdmin()` plus `has crudish(requires: CatalogAdmin)`, `requires` on every CatalogItem write, admin-only ship, and cancel allowed for the system, the owner or an admin. Also `policy { read Order requires currentUser.id != "" }`.
+- **Authorization:** `policy CatalogAdmin()` plus `has crud(requires: CatalogAdmin)`, `requires` on every CatalogItem write, admin-only ship, and cancel allowed for the system, the owner or an admin. Also `policy { read Order requires currentUser.id != "" }`.
 - **Capabilities:** `is auditable, versioned` on CatalogItem, Order and CustomerBasket. Money fields use `money`. `check stockNotNegative` and `invariant stockWithinMax` were added.
 - **One workflow per process:** `Checkout` (create plus the buyer and payment-method reactions), `OrderProcess` (timer, stock and payment), and `StockForOrders` (catalog).
 - **Basket and Payment are contexts in the ordering deployable**, on one database. This needs only one kafka channel pair, and the basket clear becomes in-process. Upstream has these as separate services (separate failure domain, separate store); that separation is lost.
@@ -164,7 +164,7 @@ These are exact diagnostics; "…" marks text I abbreviated.
 **Idioms that felt wrong or limiting**
 
 - The rule "workflows touch aggregates only through operations" combines with routed-by-default operations, so every internal transition is a public endpoint guarded only by `requires currentUser.isSystem`.
-- `crudish(requires:)` accepts only a named policy function, not an expression.
+- `crud(requires:)` accepts only a named policy function, not an expression.
 - The shared VO and `function` must sit above `system` (papercut 14).
 - `hasLines` cannot be an invariant (papercut 17). The natural DDD rule had to be weakened to a precondition, so an order with no lines is now representable through `POST /api/orders` (create without addLines).
 - The timer batch reaction runs in **one transaction** over up to 500 orders. One concurrency conflict parks the whole tick, where upstream publishes one event per order.

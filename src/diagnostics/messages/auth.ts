@@ -253,7 +253,7 @@ export const messages = {
     `event-sourced create route gateable in place is mission M-T3.16.`,
   "loom.default-deny-ungated#denybydefault-projection": (p: { name: unknown }) =>
     `denyByDefault: projection '${p.name}' is served as a read endpoint on an 'auth: required' deployable but declares no \`requires\` gate. Add a \`requires <expr>\` after its declaration header (use \`requires true\` to allow anonymous access).`,
-  // Same rule, but the projection came from a MACRO (`scaffoldDashboard`),
+  // Same rule, but the projection came from a MACRO (`dashboard`),
   // which copies the source aggregate's policy read gate onto it — so the
   // missing gate is that policy rule, and the fix is to write it.
   "loom.default-deny-ungated#denybydefault-projection-macro": (p: {

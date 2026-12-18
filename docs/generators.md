@@ -1172,7 +1172,7 @@ snake_cased domain/ORM spelling, `def` → `def_`) and `pythonWireIdent(name)`
 world sees are pinned back on:
 
 ```ddd
-aggregate Thing has crudish {
+aggregate Thing has crud {
   def: string
   unique (def)
   operation class(except: int) { this.def := "x" }

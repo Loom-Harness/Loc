@@ -19,13 +19,13 @@ const SRC = `
 system S {
   subdomain Core {
     context Sales {
-      aggregate Order has crudish { ref: string  operation confirm() audited { } }
+      aggregate Order has crud { ref: string  operation confirm() audited { } }
     }
     context Billing {
-      aggregate Invoice has crudish { total: int provenanced }
+      aggregate Invoice has crud { total: int provenanced }
     }
     context Plain {
-      aggregate Note has crudish { text: string }
+      aggregate Note has crud { text: string }
     }
   }
   storage pg { type: postgres }
@@ -129,12 +129,12 @@ describe("loom.migration-move-cycle", () => {
   const model = (where: { note: "A" | "B" }, move?: string) => `
 system S {
   subdomain One { context A {
-    aggregate Keep has crudish { name: string }
-    ${where.note === "A" ? "aggregate Note has crudish { text: string }\n   " : ""}
+    aggregate Keep has crud { name: string }
+    ${where.note === "A" ? "aggregate Note has crud { text: string }\n   " : ""}
   } }
   subdomain Two { context B {
-    aggregate Shelf has crudish { name: string }
-    ${where.note === "B" ? "aggregate Note has crudish { text: string }\n   " : ""}
+    aggregate Shelf has crud { name: string }
+    ${where.note === "B" ? "aggregate Note has crud { text: string }\n   " : ""}
   } }
   storage pg { type: postgres }
   resource aState { for: A, kind: state, use: pg }
@@ -185,10 +185,10 @@ describe("history:multiSchema@deployable on a frozen backend", () => {
 system S {
   subdomain Core {
     context Sales {
-      aggregate Order has crudish { ref: string  operation confirm() audited { } }
+      aggregate Order has crud { ref: string  operation confirm() audited { } }
     }
     context Billing {
-      aggregate Invoice has crudish { total: int  operation settle() audited { } }
+      aggregate Invoice has crud { total: int  operation settle() audited { } }
     }
   }
   storage pg { type: postgres }

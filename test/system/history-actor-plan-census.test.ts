@@ -55,21 +55,21 @@ system S {
   subdomain M {
     permissions { membersManage }
     sensitivity { pii }
-    context C has scaffoldHandlers {
-      aggregate Org has crudish { name: string }
+    context C has handlers {
+      aggregate Org has crud { name: string }
       ${
         membership
           ? `policy Readers(): bool = currentUser.email != null
       aggregate Member is tenantOwned has tenantMembership(manage: membersManage, profileReaders: Readers) { }`
           : ""
       }
-      aggregate Note audited is tenantOwned has crudish { body: string }
+      aggregate Note audited is tenantOwned has crud { body: string }
       policy { write Org requires currentUser.tenantId == "root" }
     }
   }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  api A has scaffoldApi(of: M)
+  api A has routes(of: M)
   deployable api { platform: node contexts: [C] dataSources: [st] serves: A port: 3000 auth: required }
 }
 `;

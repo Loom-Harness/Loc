@@ -42,12 +42,12 @@ system VoXCtx {
     context Owner {
       published valueObject Code { value: string }
       published enum Grade { A, B }
-      aggregate Home has crudish { spot: Code  g: Grade }
+      aggregate Home has crud { spot: Code  g: Grade }
     }
   }
   subdomain S2 {
     context Consumer {
-      aggregate Away has crudish { spot: Owner.Code  g: Owner.Grade }
+      aggregate Away has crud { spot: Owner.Code  g: Owner.Grade }
     }
   }
   storage primary { type: postgres }
@@ -129,12 +129,12 @@ system EnumXCtx {
   subdomain S1 {
     context Owner {
       published enum Grade { A, B }
-      aggregate Home has crudish { name: string }
+      aggregate Home has crud { name: string }
     }
   }
   subdomain S2 {
     context Consumer {
-      aggregate Away has crudish {
+      aggregate Away has crud {
         g: Owner.Grade
         title: string
         invariant title.length > 2

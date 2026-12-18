@@ -24,10 +24,10 @@ system R {
   subdomain S {
     context A {
       published enum Kind { Fire, Theft }
-      aggregate Pol has crudish { name: string  derived display: string = name }
+      aggregate Pol has crud { name: string  derived display: string = name }
     }
     context B {
-      aggregate Clm has crudish { kind: A.Kind  title: string  derived display: string = title }
+      aggregate Clm has crud { kind: A.Kind  title: string  derived display: string = title }
       workflow fileClm transactional {
         create(kind: A.Kind, title: string) {
           let c = Clm.create(kind: kind, title: title)

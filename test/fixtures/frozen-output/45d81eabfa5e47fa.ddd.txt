@@ -1,9 +1,9 @@
 
 system Track {
-  api TrackApi has scaffoldApi(of: Ops)
+  api TrackApi has routes(of: Ops)
   subdomain Ops {
-    context Fld has scaffoldHandlers {
-      aggregate Asset has crudish {
+    context Fld has handlers {
+      aggregate Asset has crud {
         label: string
         serial: guid
         batch: guid?

@@ -10,11 +10,11 @@ import { designClauseFor } from "../../fixtures/corpus/backends.js";
 
 const SYS = (platform: string, framework: string, literals: boolean) => `
 system Shop {
-  api ShopApi has scaffoldApi(of: S)
+  api ShopApi has routes(of: S)
   subdomain S {
-    context Ctx has scaffoldHandlers {
+    context Ctx has handlers {
       valueObject LineItem { sku: string  qty: int }
-      aggregate Order has crudish {
+      aggregate Order has crud {
         name: string
         doc: File
         tags: string[]

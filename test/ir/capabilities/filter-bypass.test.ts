@@ -34,7 +34,7 @@ function findInModel(
 const LOWER_SRC = `
   system S {
     capability softDeletable { isDeleted: bool  filter this.isDeleted == false }
-    subdomain D { context C has scaffoldHandlers {
+    subdomain D { context C has handlers {
       criterion BigOrders() of Order = this.total > 0
       aggregate Order is softDeletable { total: int }
       criterion OrdersRecent of Order = this.total > 0
@@ -101,7 +101,7 @@ async function bypassDiags(source: string): Promise<{ code: string; message: str
 }
 
 const deployable = (platform: string) => `
-  api A has scaffoldApi(of: D)
+  api A has routes(of: D)
   storage primary { type: postgres }
   resource st { for: C, kind: state, use: primary }
   deployable api { platform: ${platformSource(platform)}, contexts: [C], dataSources: [st], serves: A, port: 8081 }
@@ -115,7 +115,7 @@ const systemWith = (ctxBody: string, platform = "dotnet") => `
   system S {
     capability softDeletable { isDeleted: bool  filter this.isDeleted == false }
     capability auditable { createdAt: datetime  stamp onCreate { createdAt := now() } }
-    subdomain D { context C has scaffoldHandlers {
+    subdomain D { context C has handlers {
       aggregate Order is softDeletable, auditable { total: int }
       ${ctxBody}
     }}
@@ -293,7 +293,7 @@ describe("projection `ignoring` filter-bypass", () => {
   const PROJ_SRC = `
     system S {
       capability softDeletable { isDeleted: bool  filter this.isDeleted == false }
-      subdomain D { context C has scaffoldHandlers {
+      subdomain D { context C has handlers {
         aggregate Order is softDeletable { status: string }
         projection AllOrders { status: string  from Order as o ignoring softDeletable select status = o.status }
         projection PurgedOrders { status: string  from Order as o ignoring * select status = o.status }
@@ -321,7 +321,7 @@ describe("projection `ignoring` filter-bypass", () => {
     system S {
       capability softDeletable { isDeleted: bool  filter this.isDeleted == false }
       capability auditable { createdAt: datetime  stamp onCreate { createdAt := now() } }
-      subdomain D { context C has scaffoldHandlers {
+      subdomain D { context C has handlers {
         aggregate Order is softDeletable, auditable { status: string }
         ${projBody}
       }}

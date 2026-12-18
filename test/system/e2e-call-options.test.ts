@@ -15,14 +15,14 @@ import { parseString } from "../_helpers/parse.js";
 const sys = (body: string): string => `
   system Pad {
     subdomain D {
-      context C has scaffoldHandlers {
-        aggregate Note is versioned has crudish {
+      context C has handlers {
+        aggregate Note is versioned has crud {
           text: string
           operation retitle(text: string) { text := text }
         }
       }
     }
-    api A has scaffoldApi(of: D)
+    api A has routes(of: D)
     storage pg { type: postgres }
     resource st { for: C, kind: state, use: pg }
     deployable d {
@@ -91,7 +91,7 @@ describe("e2e call options — `{ ifMatch: v }`", () => {
     const src = `
       system Pad {
         subdomain D {
-          context C has scaffoldHandlers {
+          context C has handlers {
             event Opened { account: Account id, owner: string }
             event Renamed { account: Account id, owner: string }
             aggregate Account persistedAs: eventLog {
@@ -103,7 +103,7 @@ describe("e2e call options — `{ ifMatch: v }`", () => {
             }
           }
         }
-        api A has scaffoldApi(of: D)
+        api A has routes(of: D)
         storage pg { type: postgres }
         resource log { for: C, kind: eventLog, use: pg }
         deployable d { platform: node, contexts: [C], dataSources: [log], serves: A, port: 4000 }

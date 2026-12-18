@@ -12,7 +12,7 @@ system Demo {
   subdomain S {
     context C {
       valueObject Addr { city: string }
-      aggregate R has crudish {
+      aggregate R has crud {
         name: string
         note: string?
         addr: Addr?

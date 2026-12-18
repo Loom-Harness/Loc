@@ -2,7 +2,7 @@
 // M-T6.36 (F2-ADP-7's java arm) — a `.ddd` name that collides with a JAVA
 // reserved word, EMITTED rather than refused.
 //
-// `aggregate Ticket has crudish { case: string  do: int }` on `platform: java`
+// `aggregate Ticket has crud { case: string  do: int }` on `platform: java`
 // used to emit, in `/Ticket.java`:
 //
 //     String case;                        // <- javac: <identifier> expected
@@ -57,12 +57,12 @@ import { platformSource } from "../../fixtures/corpus/backends.js";
 const SOURCE = (platform: string): string => `
 system RW {
   subdomain S {
-    context C has scaffoldHandlers {
+    context C has handlers {
       enum Kind { case, plain }
       valueObject Span { double: int  char: string }
       event Switched { case: string  do: int }
-      aggregate Owner has crudish { label: string }
-      aggregate Ticket has crudish {
+      aggregate Owner has crud { label: string }
+      aggregate Ticket has crud {
         case: string
         do: int
         final: bool
@@ -88,7 +88,7 @@ system RW {
       }
     }
   }
-  api A has scaffoldApi(of: S) {
+  api A has routes(of: S) {
     route GET "/tickets/by_case" -> C.ListByCase
   }
   storage pg { type: postgres }

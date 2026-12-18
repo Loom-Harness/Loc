@@ -21,7 +21,7 @@ requirement AC-001 parent US-001 {
 
 system Shop {
   subdomain Identity {
-    context Auth has scaffoldHandlers {
+    context Auth has handlers {
       aggregate LoginSession {
         reference: string
         attempts: int
@@ -34,7 +34,7 @@ system Shop {
       }
     }
   }
-  api AuthApi has scaffoldApi(of: Identity)
+  api AuthApi has routes(of: Identity)
   storage primarySql { type: postgres }
   resource authState { for: Auth  kind: state  use: primarySql }
   deployable apiNode {

@@ -36,7 +36,7 @@ export const TENANT_MEMBERSHIP_CAPABILITY = "tenantMembership";
 /** Whether the create a macro synthesizes narrows the create input to its own
  *  params, as an authored create does.  Only the membership invite does: it
  *  takes `email` and `role`, never `user`, which only the bind writes.  Every
- *  other macro's create states the full input (`crudish` builds its list
+ *  other macro's create states the full input (`crud` builds its list
  *  before `extends` is resolved, so it omits inherited fields). */
 export function macroCreateNarrows(macroName: string | undefined): boolean {
   return macroName === TENANT_MEMBERSHIP_CAPABILITY;

@@ -6,7 +6,7 @@
 // domain/EF/DTO never type-checked with a File field before (FileRef undefined).
 system FileUploadSys {
   subdomain Docs {
-    context Docs has scaffoldHandlers {
+    context Docs has handlers {
       aggregate Doc {
         title: string
         attachment: File
@@ -14,7 +14,7 @@ system FileUploadSys {
     }
   }
 
-  api DocsApi has scaffoldApi(of: Docs)
+  api DocsApi has routes(of: Docs)
 
   storage pg   { type: postgres }
   storage disk { type: localDisk }

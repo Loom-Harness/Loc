@@ -19,16 +19,16 @@ system S {
   tenancy by user.tenantId of Org
   subdomain D {
     permissions { manage }
-    context C has scaffoldHandlers {
-      aggregate Org has crudish { name: string }
-      aggregate Plan crossTenant has crudish { code: string ${planMembers} }
+    context C has handlers {
+      aggregate Org has crud { name: string }
+      aggregate Plan crossTenant has crud { code: string ${planMembers} }
       policy {
         ${policy}
         write Org requires currentUser.role == admin
       }
     }
   }
-  api Api has scaffoldApi(of: D)
+  api Api has routes(of: D)
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable api { platform: node contexts: [C] dataSources: [st] serves: Api port: 3000 auth: required }
@@ -82,7 +82,7 @@ describe("loom.tenancy-orgless-gate — workflow instances", () => {
     sys("operation reprice() { emit PlanRepriced { plan: id } }", "").replace(
       "      policy {",
       `      event PlanRepriced crossTenant { plan: Plan id }
-      aggregate Bill is tenantOwned has crudish { n: int  operation issue() { emit BillIssued { bill: id } } }
+      aggregate Bill is tenantOwned has crud { n: int  operation issue() { emit BillIssued { bill: id } } }
       event BillIssued { bill: Bill id }
       workflow watch requires currentUser.role == admin {
         ${event === "PlanRepriced" ? "ref: Plan id" : "ref: Bill id"}
@@ -115,7 +115,7 @@ describe("loom.tenancy-orgless-gate — dead letters", () => {
     );
   const shared = SRC.replace(
     "      channel Lifecycle { carries: OrderPlaced  delivery: queue  retention: work }",
-    `      aggregate Plan crossTenant has crudish { code: string  operation reprice() { emit PlanRepriced { plan: id } } }
+    `      aggregate Plan crossTenant has crud { code: string  operation reprice() { emit PlanRepriced { plan: id } } }
       event PlanRepriced crossTenant { plan: Plan id }
       channel Lifecycle { carries: [OrderPlaced, PlanRepriced]  delivery: queue  retention: work }`,
   );

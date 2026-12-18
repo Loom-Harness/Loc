@@ -33,9 +33,9 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 function system(platform: string): string {
   return `system Acme {
   subdomain Core {
-    context Ops has scaffoldHandlers {
-      aggregate Tech has crudish { name: string }
-      aggregate WorkOrder has crudish {
+    context Ops has handlers {
+      aggregate Tech has crud { name: string }
+      aggregate WorkOrder has crud {
         title: string
         technicianId: Tech id?
       }
@@ -45,7 +45,7 @@ function system(platform: string): string {
       retrieval UnassignedOrders() of WorkOrder { where Unassigned() }
     }
   }
-  api OpsApi has scaffoldApi(of: Core)
+  api OpsApi has routes(of: Core)
   storage primary { type: postgres }
   resource opsState { for: Ops, kind: state, use: primary }
   deployable opsSvc {

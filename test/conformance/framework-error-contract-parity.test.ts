@@ -31,14 +31,14 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 const SOURCE = (platform: string) => `
 system Framework {
   subdomain Ops {
-    context Ops has scaffoldHandlers {
+    context Ops has handlers {
       aggregate Item {
         label: string
         create(label: string) { }
       }
     }
   }
-  api OpsApi has scaffoldApi(of: Ops)
+  api OpsApi has routes(of: Ops)
   storage primary { type: postgres }
   resource opsState { for: Ops, kind: state, use: primary }
   deployable api {

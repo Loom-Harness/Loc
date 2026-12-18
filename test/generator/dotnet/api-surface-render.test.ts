@@ -34,8 +34,8 @@ const SOURCE = `
 system P {
   roles { admin }
   subdomain D {
-    context Orders has scaffoldHandlers {
-      aggregate Order has crudish {
+    context Orders has handlers {
+      aggregate Order has crud {
         code: string
         status: string
         operation cancel() when status == "Open" { status := "Cancelled" }
@@ -47,7 +47,7 @@ system P {
   user { id: string  role: string }
   storage pg { type: postgres }
   resource st { for: Orders, kind: state, use: pg }
-  api DApi has scaffoldApi(of: D)
+  api DApi has routes(of: D)
   deployable d {
     platform: dotnet
     contexts: [Orders]

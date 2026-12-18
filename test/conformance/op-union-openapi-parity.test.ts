@@ -39,7 +39,7 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 const SOURCE = (platform: string): string => `
 system RU {
   subdomain D {
-    context Shop has scaffoldHandlers {
+    context Shop has handlers {
       error NotFound { resource: string, attemptedCode: string }
       error OutOfStock { sku: string }
       aggregate Order {
@@ -50,7 +50,7 @@ system RU {
       }
     }
   }
-  api A has scaffoldApi(of: D) { httpStatus OutOfStock -> 409 }
+  api A has routes(of: D) { httpStatus OutOfStock -> 409 }
   storage primary { type: postgres }
   resource st { for: Shop, kind: state, use: primary }
   deployable d {

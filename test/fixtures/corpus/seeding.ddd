@@ -1,16 +1,16 @@
 // Seeding (database-seeding.md): default / demo / wired-raw datasets.
 system Seeding {
   subdomain Catalog {
-    context Catalog has scaffoldHandlers {
+    context Catalog has handlers {
       enum Tier { Free, Pro }
-      aggregate Widget has crudish {
+      aggregate Widget has crud {
         name: string
         size: int
         tier: Tier
         invariant size >= 0
         derived display: string = name
       }
-      aggregate Gadget has crudish {
+      aggregate Gadget has crud {
         widgetId: Widget id
         label: string
       }
@@ -25,7 +25,7 @@ system Seeding {
       }
     }
   }
-  api CatalogApi has scaffoldApi(of: Catalog)
+  api CatalogApi has routes(of: Catalog)
   storage primary { type: postgres }
   resource catalogState { for: Catalog, kind: state, use: primary }
   deployable d {

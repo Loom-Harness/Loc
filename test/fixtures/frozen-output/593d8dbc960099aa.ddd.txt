@@ -33,8 +33,8 @@ system MaskedAudit {
   user { id: string  role: string  permissions: string[] }
   subdomain People {
     permissions { unmask }
-    context Staff has scaffoldHandlers, scaffoldGet(of: ByName), scaffoldGet(of: ByNationalId) {
-      aggregate Employee audited has crudish {
+    context Staff has handlers, getHandler(of: ByName), getHandler(of: ByNationalId) {
+      aggregate Employee audited has crud {
         name: string
         // Two masked fields: both wraps land in the SAME projection expression.
         salary: decimal mask unless currentUser.permissions.contains(permissions.unmask)
@@ -74,7 +74,7 @@ system MaskedAudit {
       criterion ByNationalId(nid: string) of Employee = this.nationalId == nid
     }
   }
-  api StaffApi has scaffoldApi(of: People), scaffoldGetApi(of: ByName), scaffoldGetApi(of: ByNationalId)
+  api StaffApi has routes(of: People), getRoute(of: ByName), getRoute(of: ByNationalId)
   storage primary { type: postgres }
   resource staffState { for: Staff, kind: state, use: primary, index: [Employee.name, Employee.nationalId] }
   deployable d {
@@ -172,7 +172,7 @@ system MaskedAudit {
 
     // The AUDIT TRAIL of the same row, read by the same unprivileged principal.
     // Four entries — the create, the audited `promote`, `addReview`, and the
-    // crudish update (aggregate-wide `audited` covers them all).  The refused
+    // crud update (aggregate-wide `audited` covers them all).  The refused
     // updates wrote nothing, so they left no entry; the one that went through
     // moved `name`.  `addReview` changed only `reviews`, whose elements carry
     // a masked field, so that change is dropped for this caller.  Each entry's

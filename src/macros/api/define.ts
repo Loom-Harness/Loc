@@ -71,7 +71,7 @@ export type ParamType =
   | { kind: "refList"; of: RefKinds; default?: [] };
 
 /** The declaration kind(s) a ref argument resolves against — one kind, or a
- *  list for a POLYMORPHIC argument (`scaffoldPaged(of: <Criterion |
+ *  list for a POLYMORPHIC argument (`pagedHandler(of: <Criterion |
  *  Retrieval>)`): the first kind holding the name wins, and the macro reads
  *  the resolved node's `$type` to tell them apart. */
 export type RefKinds = NamedDeclKind | readonly NamedDeclKind[];
@@ -83,7 +83,7 @@ export type RefKinds = NamedDeclKind | readonly NamedDeclKind[];
  * `"Policy"` resolves the FUNCTION form only (`policy Name(): bool = …`),
  * never the anonymous / read-ladder `policy { … }` block — a macro takes a
  * policy so it can splice `requires <Name>()` into a body it owns, and a read
- * ladder is not callable.  See `crudish(requires: …)`. */
+ * ladder is not callable.  See `crud(requires: …)`. */
 export type NamedDeclKind =
   | "Aggregate"
   | "Subdomain"
@@ -196,7 +196,7 @@ export interface MacroDefinition<
   apiVersion?: 1;
   /** Expand only after every aggregate/ui/context/api `with` clause in the
    * document has run.  For macros that READ the finished aggregate surface of
-   * their scope (members spliced by other macros such as `crudish`) rather
+   * their scope (members spliced by other macros such as `crud`) rather
    * than contribute to it — document order would otherwise show them a
    * context's aggregates before those are expanded. */
   late?: boolean;

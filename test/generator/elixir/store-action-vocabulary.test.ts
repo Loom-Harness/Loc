@@ -19,11 +19,11 @@ import { platformSource } from "../../fixtures/corpus/backends.js";
 const system = (storeActions: string, platform = "elixir"): string => `
 system Demo {
   subdomain S {
-    context C has scaffoldHandlers {
-      aggregate Order has crudish { customerId: string }
+    context C has handlers {
+      aggregate Order has crud { customerId: string }
     }
   }
-  api A has scaffoldApi(of: S)
+  api A has routes(of: S)
   ui Web {
     api C: A
     store Cart {

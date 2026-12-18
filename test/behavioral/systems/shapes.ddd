@@ -19,7 +19,7 @@
 system Shapes {
 
   subdomain Shopping {
-    context Shopping has scaffoldHandlers {
+    context Shopping has handlers {
 
       enum CartStatus { Open, CheckedOut }
 
@@ -89,7 +89,7 @@ system Shapes {
   storage primary { type: postgres }
   resource shoppingState { for: Shopping, kind: state, use: primary, shape: { Cart: document, Wishlist: embedded } }
 
-  api ShoppingApi has scaffoldApi(of: Shopping)
+  api ShoppingApi has routes(of: Shopping)
   deployable api {
     platform: __PLATFORM__
     contexts: [Shopping]

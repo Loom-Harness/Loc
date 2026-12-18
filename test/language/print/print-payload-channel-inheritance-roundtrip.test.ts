@@ -60,7 +60,7 @@ describe("print-structural round-trip — payload / channel / inheritance / axes
       abstract aggregate Account {
         owner: string
       }
-      aggregate CheckingAccount extends Account has crudish {
+      aggregate CheckingAccount extends Account has crud {
         overdraftLimit: int
       }
     }
@@ -78,7 +78,7 @@ describe("print-structural round-trip — payload / channel / inheritance / axes
       abstract aggregate PaymentMethod {
         label: string
       }
-      aggregate CreditCard extends PaymentMethod has crudish {
+      aggregate CreditCard extends PaymentMethod has crud {
         last4: string
       }
     }
@@ -142,7 +142,7 @@ describe("print-structural round-trip — payload / channel / inheritance / axes
     expectRoundTrips(`system S {
   subdomain D {
     context C {
-      aggregate Order has crudish {
+      aggregate Order has crud {
         reference: string
       }
     }

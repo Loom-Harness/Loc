@@ -1,9 +1,9 @@
 
 system Shop {
   subdomain Sales {
-    context Shop has scaffoldHandlers {
+    context Shop has handlers {
       error TooMany { }
-      aggregate Cart has crudish {
+      aggregate Cart has crud {
         total: int
         operation bumpFall(): Cart or TooMany {
           precondition total < 10
@@ -21,7 +21,7 @@ system Shop {
       }
     }
   }
-  api ShopApi has scaffoldApi(of: Sales) { httpStatus TooMany -> 409 }
+  api ShopApi has routes(of: Sales) { httpStatus TooMany -> 409 }
   storage pg { type: postgres }
   resource shopState { for: Shop, kind: state, use: pg, shape: { Cart: document } }
   deployable api { platform: elixir design: coreComponents, contexts: [Shop], dataSources: [shopState], serves: ShopApi, port: 4000 }

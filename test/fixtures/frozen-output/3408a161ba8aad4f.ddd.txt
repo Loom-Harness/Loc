@@ -1,10 +1,10 @@
 
       system Shop {
-        api ShopApi has scaffoldApi(of: Sales)
+        api ShopApi has routes(of: Sales)
         subdomain Sales {
-          context Cat has scaffoldHandlers {
+          context Cat has handlers {
             valueObject Address { street: string  city: string  zip: string? }
-            aggregate Order has crudish { ref: string  address: Address }
+            aggregate Order has crud { ref: string  address: Address }
           }
         }
         storage db { type: postgres }

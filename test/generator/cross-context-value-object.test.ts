@@ -30,7 +30,7 @@
 // unreferenced sibling VO still emits nothing and a single-context model is
 // byte-identical.
 //
-// The SECOND half of the same repro: `crudish`'s synthesized
+// The SECOND half of the same repro: `crud`'s synthesized
 // `update(paid: Cost)` collapsed to `update(paid: string)` — the lowering-time
 // ambient decl index walked `members` but never a `subdomain`'s `contexts`, so
 // it was blind to everything nested in `subdomain > context` and the
@@ -51,18 +51,18 @@ import { parseValid } from "../_helpers/parse.js";
 const src = `
 system Shared {
   subdomain Left {
-    context Alpha has scaffoldHandlers {
+    context Alpha has handlers {
       published valueObject Cost { amount: decimal  currency: string }
-      aggregate Invoice has crudish { total: Cost }
+      aggregate Invoice has crud { total: Cost }
     }
   }
   subdomain Right {
-    context Beta has scaffoldHandlers {
-      aggregate Payment has crudish { paid: Alpha.Cost }
+    context Beta has handlers {
+      aggregate Payment has crud { paid: Alpha.Cost }
     }
   }
-  api LeftApi has scaffoldApi(of: Left)
-  api RightApi has scaffoldApi(of: Right)
+  api LeftApi has routes(of: Left)
+  api RightApi has routes(of: Right)
   storage pg { type: postgres }
   resource alphaState { for: Alpha, kind: state, use: pg }
   resource betaState  { for: Beta,  kind: state, use: pg }
@@ -85,13 +85,13 @@ system Shared {
 const sameContextSrc = `
 system Shared {
   subdomain Left {
-    context Alpha has scaffoldHandlers {
+    context Alpha has handlers {
       published valueObject Cost { amount: decimal  currency: string }
-      aggregate Invoice has crudish { total: Cost }
-      aggregate Payment has crudish { paid: Cost }
+      aggregate Invoice has crud { total: Cost }
+      aggregate Payment has crud { paid: Cost }
     }
   }
-  api LeftApi has scaffoldApi(of: Left)
+  api LeftApi has routes(of: Left)
   storage pg { type: postgres }
   resource alphaState { for: Alpha, kind: state, use: pg }
   deployable apiNet { platform: dotnet, contexts: [Alpha], dataSources: [alphaState], serves: LeftApi, port: 8080 }

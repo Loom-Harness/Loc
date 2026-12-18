@@ -138,13 +138,13 @@ describe("frontend ACL — wired into emitted form catch blocks (Phase 2)", () =
     expect(src).toMatch(
       /import \{ applyServerErrors \} from "\.\.\/\.\.\/lib\/apply-server-errors"/,
     );
-    // Three op-forms on this page (AddLine + Confirm + crudish `update`) —
+    // Three op-forms on this page (AddLine + Confirm + crud `update`) —
     // all should be wired.
     const calls = src.match(/applyServerErrors\(\{/g) ?? [];
     expect(calls.length).toBe(3);
     // setError is destructured from useForm in every op-form component.
     // The destructure can carry a nested `formState: { errors }` (the
-    // crudish `update` form does), so match the field list with `[^=]`
+    // crud `update` form does), so match the field list with `[^=]`
     // rather than `[^}]` — `[^}]` stops at the first inner `}` and
     // under-counts forms with nested destructuring.
     const setErrorDestructures = src.match(/\{[^=]*\bsetError\b[^=]*\}\s*=\s*useForm</g) ?? [];

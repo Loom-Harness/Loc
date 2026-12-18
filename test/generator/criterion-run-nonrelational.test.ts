@@ -15,11 +15,11 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 const src = (platform: string) => `
 system Shelf {
   subdomain S {
-    context Store has scaffoldHandlers {
-      aggregate Doc is softDeletable has crudish(updateOnly: true), softDelete {
+    context Store has handlers {
+      aggregate Doc is softDeletable has crud(updateOnly: true), softDelete {
         label: string
       }
-      aggregate Emb has crudish {
+      aggregate Emb has crud {
         label: string
         contains lines: Line[]
         entity Line { sku: string }
@@ -35,7 +35,7 @@ system Shelf {
         return r
       }
     }
-    context Ledger has scaffoldHandlers {
+    context Ledger has handlers {
       event Opened { entry: Entry id, label: string }
       aggregate Entry persistedAs: eventLog {
         label: string
@@ -49,7 +49,7 @@ system Shelf {
       }
     }
   }
-  api ShelfApi has scaffoldApi(of: S)
+  api ShelfApi has routes(of: S)
   storage pg { type: postgres }
   resource st { for: Store, kind: state, use: pg, shape: { Doc: document, Emb: embedded } }
   resource ev { for: Ledger, kind: eventLog, use: pg }
@@ -98,8 +98,8 @@ describe("criterion reads on document, embedded and event-log repositories", () 
     // so its leg reads the document aggregate without the capability.
     const files = await generateSystemFiles(
       src("elixir").replace(
-        "is softDeletable has crudish(updateOnly: true), softDelete {",
-        "has crudish(updateOnly: true) {",
+        "is softDeletable has crud(updateOnly: true), softDelete {",
+        "has crud(updateOnly: true) {",
       ),
     );
     for (const { agg, crit } of AGGS) {

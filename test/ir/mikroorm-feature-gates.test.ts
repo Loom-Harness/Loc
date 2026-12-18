@@ -39,8 +39,8 @@ const SYS = (
 ): string => `
 system Shop {
   subdomain Orders {
-    context Orders has scaffoldHandlers {
-      aggregate Order has crudish {
+    context Orders has handlers {
+      aggregate Order has crud {
         status: string
         operation place() {
           status := "Placed"
@@ -51,7 +51,7 @@ system Shop {
 ${body}
     }
   }
-  api A has scaffoldApi(of: Orders)
+  api A has routes(of: Orders)
   storage pg { type: postgres }
   resource s { for: Orders, kind: state, use: pg${layout} }
 ${systemTail}
@@ -253,7 +253,7 @@ describe("persistence: mikroorm — root scalar-collection fields (the gap that 
    *  context so the rest of the model is the suite's usual one. */
   const withField = (decl: string) => `
       enum Kind { A, B }
-      aggregate Bag has crudish {
+      aggregate Bag has crud {
         label: string
         ${decl}
       }
@@ -306,7 +306,7 @@ describe("persistence: mikroorm — root scalar-collection fields (the gap that 
   it("does NOT fire for a collection field on a contained PART (already one jsonb column)", async () => {
     expect(
       await mikroDiags(`
-      aggregate Bag has crudish {
+      aggregate Bag has crud {
         label: string
         contains lines: Line[]
       }

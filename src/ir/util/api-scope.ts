@@ -1,4 +1,4 @@
-// The subdomains an `api` serves.  `api X has scaffoldApi(of: S)` names one; an
+// The subdomains an `api` serves.  `api X has routes(of: S)` names one; an
 // api of hand-written `route`s only is scoped by its own routes: the subdomain
 // of each route's target context, in declaration order.  Every per-api fact
 // keyed by subdomain — `urlStyle`, `httpStatus` overrides, the contexts a

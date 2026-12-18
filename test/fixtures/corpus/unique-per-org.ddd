@@ -11,11 +11,11 @@ system UniquePerOrg {
   tenancy by user.tenantId of Org
 
   subdomain Core {
-    context Stock has scaffoldHandlers {
-      aggregate Org has crudish {
+    context Stock has handlers {
+      aggregate Org has crud {
         name: string
       }
-      aggregate Item is tenantOwned has crudish {
+      aggregate Item is tenantOwned has crud {
         sku: string
         serial: string
         unique (sku)
@@ -25,7 +25,7 @@ system UniquePerOrg {
       policy { write Org requires currentUser.role == admin }
     }
   }
-  api StockApi has scaffoldApi(of: Core)
+  api StockApi has routes(of: Core)
   storage primary { type: postgres }
   resource stockState { for: Stock, kind: state, use: primary }
   deployable d {

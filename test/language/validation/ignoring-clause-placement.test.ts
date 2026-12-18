@@ -30,8 +30,8 @@ const withProjection = (clauses: string) => `
     subdomain Sales {
       context Orders {
         enum OrderStatus { Draft Confirmed Cancelled }
-        aggregate Customer has crudish { name: string  derived display: string = name }
-        aggregate Order is softDeletable has crudish {
+        aggregate Customer has crud { name: string  derived display: string = name }
+        aggregate Order is softDeletable has crud {
           code: string
           total: money
           status: OrderStatus

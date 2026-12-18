@@ -54,7 +54,7 @@ interface Case {
   userModules?: Readonly<Record<string, string>>;
 }
 
-/** Minimal angular system — one aggregate (crudish → full read + create
+/** Minimal angular system — one aggregate (crud → full read + create
  *  surface) and one explicit static page. */
 const MINIMAL: Case = {
   name: "minimal",
@@ -62,8 +62,8 @@ const MINIMAL: Case = {
   source: `
     system Shop {
       subdomain Sales {
-        context Orders has scaffoldHandlers {
-          aggregate Customer has crudish {
+        context Orders has handlers {
+          aggregate Customer has crud {
             name: string
             email: string
           }
@@ -78,7 +78,7 @@ const MINIMAL: Case = {
       }
       storage primary { type: postgres }
       resource ordersState { for: Orders, kind: state, use: primary }
-      api SalesApi has scaffoldApi(of: Sales)
+      api SalesApi has routes(of: Sales)
       deployable api { platform: node, contexts: [Orders], serves: SalesApi, dataSources: [ordersState], port: 3000 }
       deployable web { platform: web design: angularMaterial, targets: api, ui: WebApp, port: 3004 }
     }
@@ -122,13 +122,13 @@ const SCAFFOLD: Case = {
   source: `
     system Shop {
       subdomain Sales {
-        context Orders has scaffoldHandlers {
-          aggregate Customer has crudish {
+        context Orders has handlers {
+          aggregate Customer has crud {
             name: string
             email: string
           }
           valueObject LineItem { sku: string  qty: int  price: money }
-          aggregate Order has crudish {
+          aggregate Order has crud {
             total: int
             items: LineItem[]
             // A SCALAR array, which is NOT the same shape as the value-object
@@ -146,7 +146,7 @@ const SCAFFOLD: Case = {
       ui WebApp has scaffold(subdomains: [Sales]) { framework: angular }
       storage primary { type: postgres }
       resource ordersState { for: Orders, kind: state, use: primary }
-      api SalesApi has scaffoldApi(of: Sales)
+      api SalesApi has routes(of: Sales)
       deployable api { platform: node, contexts: [Orders], serves: SalesApi, dataSources: [ordersState], port: 3000 }
       deployable web { platform: web design: angularMaterial, targets: api, ui: WebApp, port: 3004 }
     }
@@ -185,11 +185,11 @@ const SHOWCASE: Case = {
   ],
   source: `
     system Shop {
-      api SalesApi has scaffoldApi(of: Sales)
+      api SalesApi has routes(of: Sales)
       subdomain Sales {
-        context Orders has scaffoldHandlers {
+        context Orders has handlers {
           enum OrderStatus { Draft, Confirmed, Shipped }
-          aggregate Order has crudish {
+          aggregate Order has crud {
             customerId: string
             status: OrderStatus
             priority: int
@@ -365,13 +365,13 @@ const STORE: Case = {
   source: `
     system StoreShowcase {
       subdomain Sales {
-        context Sales has scaffoldHandlers {
-          aggregate Order has crudish {
+        context Sales has handlers {
+          aggregate Order has crud {
             customerId: string
           }
         }
       }
-      api SalesApi has scaffoldApi(of: Sales)
+      api SalesApi has routes(of: Sales)
       ui WebApp {
         framework: angular
         api Sales: SalesApi
@@ -458,8 +458,8 @@ const FILE: Case = {
   angularDir: "web",
   source: `
     system AFileUp {
-      subdomain Media { context Docs has scaffoldHandlers {
-        aggregate Attachment has crudish { title: string  blob: File }
+      subdomain Media { context Docs has handlers {
+        aggregate Attachment has crud { title: string  blob: File }
       } }
       ui WebApp {
         framework: angular
@@ -469,7 +469,7 @@ const FILE: Case = {
           state { doc: File }
           body: Stack { FileUpload { "Doc", bind: doc } } }
       }
-      api DocsApi has scaffoldApi(of: Media)
+      api DocsApi has routes(of: Media)
       storage primary { type: postgres }
       storage uploads { type: localDisk }
       resource docsState { for: Docs, kind: state, use: primary }
@@ -499,7 +499,7 @@ const GRID: Case = {
   angularDir: "web",
   source: `
     system AGrid {
-      subdomain Sales { context Orders has scaffoldHandlers {
+      subdomain Sales { context Orders has handlers {
         enum Tier { Bronze, Silver, Gold }
         aggregate Customer {
           name: string
@@ -508,7 +508,7 @@ const GRID: Case = {
           spend: money
         }
       } }
-      api SalesApi has scaffoldApi(of: Sales)
+      api SalesApi has routes(of: Sales)
       ui WebApp {
         framework: angular
         api Sales: SalesApi
@@ -567,7 +567,7 @@ const GRID: Case = {
  *  the `QueryView` data-lambda binding arrives already guarded and `Timeline`
  *  re-guarded it (`_walker/primitives/timeline.ts` `guardedList`).
  *
- *  Deliberately minimal: ONE audited aggregate, `crudish` for the write surface
+ *  Deliberately minimal: ONE audited aggregate, `crud` for the write surface
  *  the trail records, and nothing else — every other page the scaffold emits is
  *  already covered by the `scaffold` case. */
 const HISTORY: Case = {
@@ -580,8 +580,8 @@ const HISTORY: Case = {
   source: `
     system AuditShop {
       subdomain Sales {
-        context Orders has scaffoldHandlers {
-          aggregate Order audited has crudish {
+        context Orders has handlers {
+          aggregate Order audited has crud {
             reference: string
             quantity: int
           }
@@ -590,7 +590,7 @@ const HISTORY: Case = {
       ui WebApp has scaffold(subdomains: [Sales]) { framework: angular }
       storage primary { type: postgres }
       resource ordersState { for: Orders, kind: state, use: primary }
-      api SalesApi has scaffoldApi(of: Sales)
+      api SalesApi has routes(of: Sales)
       deployable api {
         platform: node
         contexts: [Orders] serves: SalesApi
@@ -630,12 +630,12 @@ const OPTIONAL: Case = {
   source: `
     system AOptFields {
       subdomain Core {
-        context Tracking has scaffoldHandlers {
+        context Tracking has handlers {
           valueObject Budget {
             amount: decimal
             currency: string
           }
-          aggregate Project has crudish {
+          aggregate Project has crud {
             name: string
             note: string?
             estimate: int?
@@ -649,7 +649,7 @@ const OPTIONAL: Case = {
           }
         }
       }
-      api TrackingApi has scaffoldApi(of: Core)
+      api TrackingApi has routes(of: Core)
       ui WebApp has scaffold(subdomains: [Core]) {
         framework: angular
         api Tracking: TrackingApi
@@ -696,11 +696,11 @@ const NESTED_VO: Case = {
   source: `
     system ANested {
       subdomain Core {
-        context Places has scaffoldHandlers {
+        context Places has handlers {
           valueObject Geo { lat: decimal  lng: decimal }
           valueObject Address { street: string  geo: Geo  zone: string internal }
           valueObject Stop { label: string  spot: Geo }
-          aggregate Venue has crudish {
+          aggregate Venue has crud {
             name: string
             address: Address
             stops: Stop[]
@@ -708,7 +708,7 @@ const NESTED_VO: Case = {
           }
         }
       }
-      api PlacesApi has scaffoldApi(of: Core)
+      api PlacesApi has routes(of: Core)
       ui WebApp has scaffold(subdomains: [Core]) {
         framework: angular
         api Places: PlacesApi
@@ -748,18 +748,18 @@ const NESTED_ARRAY: Case = {
   source: `
     system AArrays {
       subdomain Core {
-        context Places has scaffoldHandlers {
+        context Places has handlers {
           valueObject Note { text: string  tags: string[] }
           valueObject Stop { label: string  tags: string[] }
           valueObject Route { name: string  tags: string[]  stops: Stop[] }
-          aggregate Venue has crudish {
+          aggregate Venue has crud {
             name: string
             note: Note
             operation plan(route: Route, routes: Route[]) { }
           }
         }
       }
-      api PlacesApi has scaffoldApi(of: Core)
+      api PlacesApi has routes(of: Core)
       ui WebApp {
         framework: angular
         api Places: PlacesApi
@@ -804,8 +804,8 @@ const I18N_TEXT: Case = {
   source: `
     system AI18n {
       subdomain S {
-        context Sales has scaffoldHandlers {
-          aggregate Order has crudish { code: string  derived display: string = code }
+        context Sales has handlers {
+          aggregate Order has crud { code: string  derived display: string = code }
           workflow PlaceOrder transactional {
             create(ref: string) {
               let o = Order.create(code: ref)
@@ -813,7 +813,7 @@ const I18N_TEXT: Case = {
           }
         }
       }
-      api SalesApi has scaffoldApi(of: S)
+      api SalesApi has routes(of: S)
       ui WebApp {
         framework: angular
         api Sales: SalesApi
@@ -857,17 +857,17 @@ const OPTIONAL_VO_ENUM_REF: Case = {
   source: `
     system Cover {
       subdomain Cover {
-        context Cover has scaffoldHandlers {
+        context Cover has handlers {
           enum Usage { Private, Commercial }
           valueObject Vehicle {
             vin: string
             usage: Usage
           }
-          aggregate Provider has crudish {
+          aggregate Provider has crud {
             name: string
             derived display: string = name
           }
-          aggregate Policy has crudish {
+          aggregate Policy has crud {
             holder: string
             provider: Provider id
             backup: Provider id?
@@ -875,7 +875,7 @@ const OPTIONAL_VO_ENUM_REF: Case = {
           }
         }
       }
-      api CoverApi has scaffoldApi(of: Cover)
+      api CoverApi has routes(of: Cover)
       ui WebApp has scaffold(subdomains: [Cover]) { framework: angular }
       storage primary { type: postgres }
       resource coverState { for: Cover, kind: state, use: primary }

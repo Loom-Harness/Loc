@@ -452,7 +452,7 @@ function renderPagedRunHandlerModule(
   // `to_wire_masked` when the run's aggregate declares a `mask unless` field.
   const runAgg = ctx.aggregates.find((a) => a.name === run.aggName);
   const runWire = runAgg && aggregateWireMasked(runAgg) ? "to_wire_masked" : "to_wire";
-  // The handler's `requires` gates (`scaffoldPaged(requires:)` splices one) —
+  // The handler's `requires` gates (`pagedHandler(requires:)` splices one) —
   // a 403 before the repo is touched; a gate reading `currentUser` takes the
   // actor as a trailing param the route binds.
   const usesUser = pagedRunGatesUseCurrentUser(h);

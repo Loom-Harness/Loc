@@ -31,11 +31,11 @@ interface Slots {
 const sys = (s: Slots): string => `
 system S {
   subdomain M {
-    context C has scaffoldHandlers {
+    context C has handlers {
       enum Priority { Low, High }
       valueObject Addr { city: string }
       event Done { order: Order id  total: int }
-      aggregate Order has crudish {
+      aggregate Order has crud {
         title: string
         total: int
         priority: Priority
@@ -52,7 +52,7 @@ system S {
       ${s.ctx ?? ""}
     }
   }
-  api A has scaffoldApi(of: M)
+  api A has routes(of: M)
   ${s.ui ?? ""}
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg ${s.resource ?? ""} }

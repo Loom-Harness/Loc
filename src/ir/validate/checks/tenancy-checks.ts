@@ -798,7 +798,7 @@ function inheritedStance(
  *
  *  `docs/tenancy.md` promises exactly this bootstrap — *"`POST /organizations`
  *  works for any authenticated principal … closing the signup loop"* — and its
- *  own inline example omitted the `has crudish` that makes the route exist,
+ *  own inline example omitted the `has crud` that makes the route exist,
  *  while the fixture the same doc cites as the end-to-end pin declares it
  *  (F-005).
  *

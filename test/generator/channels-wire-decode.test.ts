@@ -51,7 +51,7 @@ system Ops {
         closedAt: datetime?
         priority: Priority
       }
-      aggregate WorkOrder has crudish {
+      aggregate WorkOrder has crud {
         state: string = "open"
         derived display: string = state
         operation complete() {
@@ -70,7 +70,7 @@ system Ops {
       channel WorkOrderLifecycle { carries: [WorkOrderCompleted, WorkOrderCancelled]  delivery: broadcast  retention: ephemeral }
     }
     context Notify {
-      aggregate Notification has crudish {
+      aggregate Notification has crud {
         workOrder: Work.WorkOrder id unchecked
         sentAt: datetime
         derived display: string = \`n {workOrder}\`
@@ -289,7 +289,7 @@ system Multi {
   subdomain S {
     context Producer {
       published event Done { job: Job id  at: datetime }
-      aggregate Job has crudish {
+      aggregate Job has crud {
         state: string = "open"
         derived display: string = state
         operation finish() { state := "done"  emit Done { job: id, at: now() } }
@@ -297,7 +297,7 @@ system Multi {
       channel Lifecycle { carries: Done  delivery: broadcast  retention: ephemeral }
     }
     context Consumer {
-      aggregate Receipt has crudish {
+      aggregate Receipt has crud {
         job: Producer.Job id__UNCHECKED_ON_NODE__
         seenAt: datetime
         derived display: string = \`r {job}\`

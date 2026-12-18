@@ -1,7 +1,7 @@
 // The scaffold macros on a frozen backend.
 //
-// Macros never read target facts: `scaffoldApi(of: S)` prints the routes of
-// subdomain `S`, and `scaffoldHandlers` prints the handlers those routes reach,
+// Macros never read target facts: `routes(of: S)` prints the routes of
+// subdomain `S`, and `handlers` prints the handlers those routes reach,
 // on every host.  A frozen backend takes no new rendering, so it emits neither:
 // it serves `S` through its derived surface, exactly as it served the api
 // before the macros printed it.  These two views are that rule, read by
@@ -18,10 +18,10 @@ import { walkWorkflowStmtsDeep } from "../util/walk.js";
 import { routeContext, routeHandlerName } from "./route-handler.js";
 import { sendsIn } from "./workflow-sends.js";
 
-const SCAFFOLD_API = "scaffoldApi";
-const SCAFFOLD_HANDLERS = "scaffoldHandlers";
+const SCAFFOLD_API = "routes";
+const SCAFFOLD_HANDLERS = "handlers";
 
-/** `api` with the routes `scaffoldApi` wrote replaced by the derived surface of
+/** `api` with the routes `routes` wrote replaced by the derived surface of
  *  the subdomain they cover. */
 export function withScaffoldedApiDerived(api: ApiIR): ApiIR {
   const routes = api.routes.filter((r) => macroNameOf(r.origin) !== SCAFFOLD_API);
@@ -36,7 +36,7 @@ export function withScaffoldedApiDerived(api: ApiIR): ApiIR {
   return { ...api, routes, routeStatuses };
 }
 
-/** `ctx` without the handlers `scaffoldHandlers` wrote, but for one an
+/** `ctx` without the handlers `handlers` wrote, but for one an
  *  authored construct reaches — a body of `ctx` that `send`s its record, or a
  *  route of `apis` the author wrote to it: those are served on every host. */
 export function withoutScaffoldedHandlers<C extends BoundedContextIR>(

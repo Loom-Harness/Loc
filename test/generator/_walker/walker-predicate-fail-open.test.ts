@@ -37,7 +37,7 @@ const HOST: Record<string, string> = { react: "web", vue: "web", svelte: "web" }
 const sys = (framework: string) => `
 system WalkerPredicates {
   subdomain S {
-    context Ops has scaffoldHandlers {
+    context Ops has handlers {
       aggregate Job { name: string }
     }
   }
@@ -63,7 +63,7 @@ system WalkerPredicates {
       }
     }
   }
-  api OpsApi has scaffoldApi(of: S)
+  api OpsApi has routes(of: S)
   storage primary { type: postgres }
   resource st { for: Ops, kind: state, use: primary }
   deployable api { platform: node contexts: [Ops] dataSources: [st] serves: OpsApi port: 4400 }

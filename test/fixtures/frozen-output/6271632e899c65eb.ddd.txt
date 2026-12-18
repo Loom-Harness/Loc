@@ -12,8 +12,8 @@ system TenancyRegistrySplit {
   tenancy by user.tenantId of Org
 
   subdomain Net {
-    context Orgs has scaffoldHandlers {
-      aggregate Org is tenantRegistry has crudish {
+    context Orgs has handlers {
+      aggregate Org is tenantRegistry has crud {
         name: string
       }
       // Who may found a tenant: the registry's create is the root-org create.
@@ -21,14 +21,14 @@ system TenancyRegistrySplit {
     }
   }
   subdomain Shop {
-    context Catalog has scaffoldHandlers {
-      aggregate Product crossTenant has crudish {
+    context Catalog has handlers {
+      aggregate Product crossTenant has crud {
         title: string
       }
     }
   }
-  api NetApi has scaffoldApi(of: Net)
-  api ShopApi has scaffoldApi(of: Shop)
+  api NetApi has routes(of: Net)
+  api ShopApi has routes(of: Shop)
   storage pg { type: postgres }
   resource orgState { for: Orgs, kind: state, use: pg }
   resource catalogState { for: Catalog, kind: state, use: pg }

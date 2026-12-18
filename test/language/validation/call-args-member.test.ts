@@ -17,7 +17,7 @@ system Demo {
         currency: string
         function scaled(f: int): decimal = amount * f
       }
-      aggregate Order has crudish {
+      aggregate Order has crud {
         price: Coin
         qty: int
         contains lines: Line[]
@@ -74,8 +74,8 @@ describe("domain-service call args", () => {
 system Demo {
   subdomain S {
     context C {
-      aggregate Spec has crudish { name: string }
-      aggregate Prov has crudish { specs: Spec id[] }
+      aggregate Spec has crud { name: string }
+      aggregate Prov has crud { specs: Spec id[] }
       domainService Scoring {
         operation overlapOf(wanted: guid[], has: guid[]): int { return 1 }
         operation byId(s: Spec id[]): int { return 1 }

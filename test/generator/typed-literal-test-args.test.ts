@@ -23,11 +23,11 @@ import { generateSystemFilesOnBackends } from "../_helpers/index.js";
 const FIXTURE = `
 system TypedLits {
   subdomain D {
-    context Fulfilment has scaffoldHandlers {
-      aggregate Owner has crudish {
+    context Fulfilment has handlers {
+      aggregate Owner has crud {
         name: string
       }
-      aggregate Widget has crudish {
+      aggregate Widget has crud {
         code: string
         ownerId: Owner id?
         scheduledAt: datetime?
@@ -43,7 +43,7 @@ system TypedLits {
       }
     }
   }
-  api A has scaffoldApi(of: D)
+  api A has routes(of: D)
   storage db { type: postgres }
   resource st { for: Fulfilment, kind: state, use: db }
   deployable honoApi   { platform: node   contexts: [Fulfilment] dataSources: [st] serves: A port: 3000 }

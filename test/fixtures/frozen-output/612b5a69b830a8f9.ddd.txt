@@ -11,8 +11,8 @@
 //     `.` and no grouping, and never a negative zero.
 system InvariantFormatting {
   subdomain Billing {
-    context Invoices has scaffoldHandlers {
-      aggregate Invoice has crudish {
+    context Invoices has handlers {
+      aggregate Invoice has crud {
         seq: int
         code: string
         issued: date
@@ -42,7 +42,7 @@ system InvariantFormatting {
     }
   }
 
-  api InvoicesApi has scaffoldApi(of: Billing) { }
+  api InvoicesApi has routes(of: Billing) { }
 
   storage primary { type: postgres }
   resource invoicesState { for: Invoices, kind: state, use: primary }

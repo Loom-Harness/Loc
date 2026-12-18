@@ -140,7 +140,7 @@ describe("the scaffolded pages inherit the gate their route is guarded by", () =
       user { id: guid  role: string }
       subdomain Sales {
         context Orders {
-          aggregate Order has crudish { subject: string }
+          aggregate Order has crud { subject: string }
           policy { read Order requires currentUser.role == agent }
           workflow Fulfillment requires currentUser.role == supervisor {
             orderId: Order id

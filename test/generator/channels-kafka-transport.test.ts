@@ -20,7 +20,7 @@ const FIXTURE = `
 system Acme {
   subdomain Sales {
     context Orders {
-      aggregate Order has crudish {
+      aggregate Order has crud {
         customerId: string
         status: string
         operation place() {
@@ -40,7 +40,7 @@ system Acme {
   }
   subdomain Fulfilment {
     context Shipping {
-      aggregate Shipment has crudish {
+      aggregate Shipment has crud {
         orderRef: string
         status: string
       }

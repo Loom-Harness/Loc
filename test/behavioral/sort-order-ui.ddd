@@ -18,14 +18,14 @@
 // `frontend`).  Kept out of `systems/`, which every BACKEND leg iterates.
 system SortOrderUi {
   subdomain Shop {
-    context Shelves has scaffoldHandlers {
+    context Shelves has handlers {
       enum Status { Open, Closed, Archived }
-      aggregate Card has crudish {
+      aggregate Card has crud {
         name: string
       }
     }
   }
-  api ShopApi has scaffoldApi(of: Shop)
+  api ShopApi has routes(of: Shop)
 
   ui WebApp {
     __FRAMEWORK__

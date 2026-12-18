@@ -18,7 +18,7 @@ system G {
   user { id: guid  role: string }
   subdomain S {
     context C {
-      aggregate Ticket has crudish {
+      aggregate Ticket has crud {
         open: bool
         limit: int
         function isOpenNow(): bool = open

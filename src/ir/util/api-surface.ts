@@ -867,7 +867,7 @@ export function staticSubpathRoutes(ops: readonly ApiOperationIR[]): Record<stri
  *  Such a route is as exposed to the sibling `/{id}` route as a derived static
  *  path is: a wrong verb on it falls through to `DELETE /{id}` with
  *  `id = "by_email"` and answers the `{id}` validator's 422.  A read served by
- *  `scaffoldGetApi` or a routed `queryHandler` is exactly this shape, so the
+ *  `getRoute` or a routed `queryHandler` is exactly this shape, so the
  *  405 guard has to see it as well as the derived operations.
  *
  *  Read off `BoundedContextIR.explicitRouteSlots` — the slots the apis over this

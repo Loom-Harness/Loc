@@ -30,12 +30,12 @@ const source = (target: string, withVoCompare = true) => {
   return `
 system VoEq {
   subdomain Ops {
-    context Ops has scaffoldHandlers {
+    context Ops has handlers {
       valueObject Address {
         street: string
         zip: string
       }
-      aggregate Parcel has crudish {
+      aggregate Parcel has crud {
         title: string
         shipTo: Address
         billTo: Address
@@ -43,7 +43,7 @@ system VoEq {
       }
     }
   }
-  api OpsApi has scaffoldApi(of: Ops)
+  api OpsApi has routes(of: Ops)
   ui Web {
     ${web ? `framework: ${target}` : ""}
     api ops: OpsApi

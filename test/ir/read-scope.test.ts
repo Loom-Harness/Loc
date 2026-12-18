@@ -28,12 +28,12 @@ system Fleets {
         filter this.seats > 0
       }
       aggregate Truck extends Vehicle { payload: int }
-      aggregate Org is tenantRegistry has crudish {
+      aggregate Org is tenantRegistry has crud {
         name: string
       }
-      aggregate Account is tenantOwned has crudish { label: string }
-      aggregate Entry is tenantOwned has crudish { label: string }
-      aggregate Secret has crudish { code: string }
+      aggregate Account is tenantOwned has crud { label: string }
+      aggregate Entry is tenantOwned has crud { label: string }
+      aggregate Secret has crud { code: string }
       policy {
         allow local on Account
         deny on Secret
