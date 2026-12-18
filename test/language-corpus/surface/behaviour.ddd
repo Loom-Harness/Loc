@@ -42,13 +42,11 @@ system Library {
         requires !archived
       }
     }
-    repository Books for Book
-    repository Shelves for Shelf
 
     criterion ByTitle(t: string) of Book = title == t
 
     queryHandler FindBook(title: string): Book {
-      if let b = Books.find(ByTitle(title)) {
+      if let b = Book.find(ByTitle(title)) {
         return b
       } else {
         notFound "no such book"

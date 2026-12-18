@@ -10,28 +10,24 @@ system Fleet {
       plate: string
       create(plate: string)
     }
-    repository Trucks for Truck
   }
   context Depot {
     aggregate Bay {
       label: string
       create(label: string)
     }
-    repository Bays for Bay
   }
   context Yard {
     aggregate Slot {
       label: string
       create(label: string)
     }
-    repository Slots for Slot
   }
   context Dock {
     aggregate Berth {
       label: string
       create(label: string)
     }
-    repository Berths for Berth
   }
 
   storage primarySql { type: postgres }
