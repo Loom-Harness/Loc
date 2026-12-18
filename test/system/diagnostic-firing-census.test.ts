@@ -3557,7 +3557,6 @@ system S {
   "loom.partnership-not-tenant-owned": `
 system S {
   user { id: string  tenantId: string  permissions: string[] }
-  tenancy by user.tenantId of Org
   subdomain M {
     permissions { manage }
     tenancy using Org { partnership using Partner(manage: manage) }
