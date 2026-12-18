@@ -144,6 +144,7 @@ function collectStmtEffects(st: WorkflowStmtIR, scope: readonly EffectScopeIR[],
     // effects and its end-of-block saves share the enclosing scope (the row
     // expression's effects were collected with the statement's own
     // expressions above).
+    case "with-user":
     case "with-org":
       for (const s of st.body) collectStmtEffects(s, scope, cx);
       pushSaves(st.savesInScope, scope, cx);

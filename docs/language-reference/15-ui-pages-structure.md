@@ -8,9 +8,9 @@ The page metamodel is **framework-neutral**: one `ui { … }` source lowers onto
 
 ## `ui` block & deployable binding
 
-A `ui` is a `SystemMember` (peer to `subdomain`, `deployable`, `theme`, `layout`). A frontend deployable mounts it via `ui: <Name>`; the binding passes per-api handles (`ui: WebApp { Sales: api }`). `loom.ui-binding-unmountable-platform` rejects a `ui:`/`hosts:` binding on a platform that mounts no UI.
+A `ui` is a `SystemMember` (peer to `subdomain`, `deployable`, `theme`). A frontend deployable mounts it via `ui: <Name>`; the binding passes per-api handles (`ui: WebApp { Sales: api }`). `loom.ui-binding-unmountable-platform` rejects a `ui:`/`hosts:` binding on a platform that mounts no UI.
 
-`UiMember`s are: `api <name>: <Contract>` (a local handle on a system `api` that page data bindings resolve against — `Sales.Order.byId(id)`), `channel <name>: <Context>.<Channel>` + `on <name>.<Event>(e) { … }` (live events, below), `function <n>(…): T extern from "…"` (a typed pure helper implemented by a hand-written module — see [21. Externs](21-externs.md)), plus `page`, `component`, `store`, `area` and `menu`.
+`UiMember`s are: `api <name>: <Contract>` (a local handle on a system `api` that page data bindings resolve against — `Sales.Order.byId(id)`), `channel <name>: <Context>.<Channel>` + `on <name>.<Event>(e) { … }` (live events, below), `function <n>(…): T extern from "…"` (a typed pure helper implemented by a hand-written module — see [21. Externs](21-externs.md)), plus `page`, `component`, `store`, `area`, `frame:` and `subframe:`.
 
 Every frontend deployable **must** name a ui — its absence is a hard error (`loom.web-deployable-missing-ui` and the `feliz`/`flutter` siblings); a frontend deployable without a ui is a host with no mount point. The deployable side of the binding (`platform:`, `targets:`, `auth:`, `design:`) belongs to [2. Systems & topology](02-systems-and-topology.md), which also owns the system-level `theme { … }` block.
 
@@ -96,7 +96,7 @@ export default function Home() {
 
 (User-visible strings route through the `t()` catalog — see [the i18n translator workflow](../tools.md#i18n-translator-workflow-ddd-i18n).)
 
-Other `PageProp`s: `title:` (an expression, so it may interpolate), `requires <expr>` (auth gate — renders a client-side `<Forbidden/>` guard on `auth: ui` frontends; see [`../auth.md`](../auth.md)), `state { … }` / `derived` / `action` (below), `menu { … }` (per-page sidebar metadata — keys `section`, `label`, `order`, `hidden`), `layout: <Name|default|none>`, and the SEO props `description:` / `ogImage:` / `canonical:` (plain string literals, projected into `index.html`).
+Other `PageProp`s: `title:` (an expression, so it may interpolate), `requires <expr>` (auth gate — renders a client-side `<Forbidden/>` guard on `auth: ui` frontends; see [`../auth.md`](../auth.md)), `state { … }` / `derived` / `action` (below), and the SEO props `description:` / `ogImage:` / `canonical:` (plain string literals, projected into `index.html`).
 
 **Route parameters.** `route:` takes a `STRING`; declared parameters (`page OrderConsole(customerId: string)`) type the framework's route-param hook, and every declared name the body references is destructured from it. `id` is magic: a `/…/:id` route binds `id` (and instance-op effects and `OperationForm` resolve against it) even when the page declares no parameter list.
 
@@ -499,31 +499,11 @@ ui WebApp {
 
 Subscribing to a non-broadcast channel is `loom.ui-channel-not-broadcast`. A handler that would be silently dropped is warned about rather than lost: `loom.ui-realtime-unsupported`, when the frontend framework has no realtime consumption. (Every shipping frontend has one, so the warning is the seam the next framework trips until it ports; the sibling arm for a *backend* that serves no wire was deleted in wave C2 — every shipping backend serves it, and a frontend deployable with no `targets:` or with a frontend target is already a phase-④ error.) The channel declaration itself is [14. APIs, storage, resources & channels](14-apis-storage-resources-channels.md) / [`../channels.md`](../channels.md).
 
-## `area` & `menu`
+## `area`
 
-`area Name { … }` groups pages into a named functional division: a contained page's file lands under `src/pages/<area-path>/<page>`, the path joining down the nesting (`area Ops { page Dashboard { … } }` → `src/pages/ops/dashboard.tsx`). Duplicate area names in one scope are rejected by `loom.ui-duplicate-area` — the area path *is* the on-disk identity, so two same-named blocks would overwrite each other. The `scaffold` macro names each aggregate's pages by **role** (`List`/`New`/`Detail`) inside a per-aggregate `area`, so a bare `link List` is ambiguous — disambiguate with the area-qualified `link Orders.List`.
+`area Name { … }` groups pages into a named functional division: a contained page's file lands under `src/pages/<area-path>/<page>`, the path joining down the nesting (`area Ops { page Dashboard { … } }` → `src/pages/ops/dashboard.tsx`). Duplicate area names in one scope are rejected by `loom.ui-duplicate-area` — the area path *is* the on-disk identity, so two same-named blocks would overwrite each other. The `scaffold` macro names each aggregate's pages by **role** (`List`/`New`/`Detail`) inside a per-aggregate `area`, so a page is linked area-qualified: `Orders.List()`.
 
-A `ui`-level `menu { … }` block declares the sidebar explicitly; without one, the sidebar is **derived** from each page's `menu { section, label, order, hidden }` metadata (scaffolded aggregates group under "Aggregates"). External links use the arrow form; `link` props accept `label` and `order`.
-
-```ddd
-menu {
-  section "Sales" { link Orders.List, link OrderConsole }
-  section "Ops" { link Ops.Dashboard }
-  section "External" { link "Docs" -> "https://docs.acme.com" }
-}
-```
-
-```tsx
-// src/App.tsx — sidebar + route table
-<Stack gap={4} data-testid="nav-sidebar">
-  <Divider my="xs" label={t("menu.section.czo7yv", "Sales")} labelPosition="left" />
-  <NavLink component={RouterLink} to="/orders" label="Orders" active={isActive("/orders")} data-testid="nav-orders" />
-  <Divider my="xs" label={t("menu.section.7egpx7", "Ops")} labelPosition="left" />
-  <NavLink component={RouterLink} to="/ops" label="Dashboard" active={isActive("/ops")} data-testid="nav-ops_dashboard" />
-  <Divider my="xs" label={t("menu.section.bjct62", "External")} labelPosition="left" />
-  <Anchor href="https://docs.acme.com" target="_blank" rel="noreferrer" data-testid="nav-ext-docs">Docs</Anchor>
-</Stack>
-```
+A ui's navigation is its frame's `nav:` ([Frames](#frames)); the generated default shell derives its sidebar from the pages when a ui declares no `frame:`.
 
 ## Typed page links
 
@@ -657,7 +637,7 @@ const currentUser = useSession().user as Record<string, any>;
 )}
 ```
 
-`frame:`, `subframe:` and the frame primitives render on React with the `shadcn` pack; every frozen target refuses them (`loom.target-frozen-unsupported`) and keeps its `layout` / `menu {}` shell.
+`frame:`, `subframe:` and the frame primitives render on React with the `shadcn` pack; every frozen target refuses them (`loom.target-frozen-unsupported`) and keeps its generated shell.
 
 | Code | When |
 |---|---|
@@ -666,7 +646,6 @@ const currentUser = useSession().user as Record<string, any>;
 | `loom.frame-misplaced` | `Frame { … }` anywhere but a `frame:` value, `Subframe { … }` anywhere but a `subframe:` value |
 | `loom.frame-banner-field` | a `banner:` region other than `start`, `center`, `end` |
 | `loom.frame-not-found-area` | `notFound:` on an area's frame |
-| `loom.frame-layout` | `layout:` on a page of a ui that declares a `frame:` or a `subframe:` |
 | `loom.frame-subframe-ui` | a `subframe:` on a ui |
 | `loom.frame-subframe-value` | a `subframe:` value that is not `Subframe { … }` (there is no `subframe: none`) |
 | `loom.frame-subframe-with-frame` | an area with both `frame:` and `subframe:` |
@@ -674,6 +653,8 @@ const currentUser = useSession().user as Record<string, any>;
 | `loom.link-navlink-target` | a `NavLink` without exactly one page link |
 | `loom.link-navlink-params` | a `NavLink` to a page that takes parameters |
 | `loom.link-navlink-label` | a `NavLink` with no `label:` to a page without a constant title |
+| `loom.removed-layout` | a `layout Name { … }` declaration or a `layout:` page property — the shell is the `frame:` |
+| `loom.removed-menu` | a `menu { … }` block on a ui or a page — navigation is the frame's `nav:` |
 
 ### Sub-frames
 
@@ -703,53 +684,6 @@ ui Web {
   <Route path="*" element={…} />
 </Route>
 ```
-
-## `layout` — named app frames
-
-A system-level `layout Name { … }` declares slots — `header`, `sidebar`, `footer` (each holding one page-body expression) plus exactly one bodyless `main`, which marks where the router's outlet lands. Pages opt in with `layout: <Name>`; the presets `default` (the app shell) and `none` are reserved names.
-
-```ddd
-layout AdminFrame {
-  header { Heading { "Acme admin", level: 3 } }
-  main
-  footer { Text { "© Acme" } }
-}
-// …
-page Reports { route: "/reports" layout: AdminFrame body: Text { "Inside the admin frame" } }
-```
-
-::: tabs frontend
-== react
-```tsx
-// src/App.tsx — a layout route wraps the opted-in pages
-function AdminFrameLayout() {
-  return (
-    <>
-      <header><Title order={3}>Acme admin</Title></header>
-      <main id="main-content"><AppErrorBoundary><Outlet /></AppErrorBoundary></main>
-      <footer><Text>© Acme</Text></footer>
-    </>
-  );
-}
-// …
-<Routes>
-  <Route element={<AdminFrameLayout />}>
-    <Route path="/reports" element={<Reports />} />
-  </Route>
-  <Route element={<AppShellLayout />}>
-    <Route path="/" element={<Home />} />
-    {/* … */}
-  </Route>
-</Routes>
-```
-== svelte
-```
-src/routes/(admin_frame)/+layout.svelte     ← the named layout becomes a route group
-src/routes/(admin_frame)/reports/+page.svelte
-src/routes/(app)/+layout.svelte             ← default app shell
-src/routes/(app)/orders/[id]/+page.svelte
-```
-::: end
 
 ## `has scaffold(...)`
 

@@ -49,6 +49,7 @@ export function reposNeeded(
             s.savesInThen.forEach(add);
             s.savesInElse.forEach(add);
             break;
+          case "with-user":
           case "with-org":
             s.savesInScope.forEach(add);
             break;

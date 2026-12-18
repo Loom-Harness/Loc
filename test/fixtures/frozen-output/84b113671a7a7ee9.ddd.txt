@@ -16,7 +16,6 @@ system Helpdesk {
     framework: svelte
     page Secret { route: "/secret" requires currentUser.role == agent body: Heading { "secret" } }
     page Public { route: "/public" body: Heading { "public" } }
-    menu { section "Main" { link Secret link Public } }
   }
   deployable web { platform: web design: shadcnSvelte targets: api ui: WebApp port: 3001 auth: ui }
 }
