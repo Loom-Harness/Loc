@@ -17,7 +17,7 @@ const SRC = `
     user { id: string  role: string  permissions: string[]  email: string  customer: Customer id  since: datetime  nick: string? }
     subdomain D {
       permissions { view, edit implies view }
-      context C has scaffoldHandlers {
+      context C has handlers {
       valueObject Price { amount: money  currency: string }
       aggregate Customer { name: string }
       aggregate Order {
@@ -43,7 +43,7 @@ const SRC = `
         }
       }
     } }
-    api A has scaffoldApi(of: D)
+    api A has routes(of: D)
     storage primary { type: postgres }
     resource st { for: C, kind: state, use: primary }
     deployable d { platform: node  contexts: [C]  dataSources: [st]  serves: A  auth: required  port: 4000 }

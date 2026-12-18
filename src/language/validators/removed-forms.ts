@@ -6,9 +6,14 @@ import type { ValidationAcceptor } from "langium";
 import { diagMessage } from "../../diagnostics/messages.js";
 import {
   isAggregate,
+  isAsTenantStmt,
   isColumnStep,
   isHeaderItem,
   isImplementsDecl,
+  isLayout,
+  isLayoutProp,
+  isMenuBlock,
+  isPageMenuMeta,
   isPayloadDecl,
   isRepository,
   isResource,
@@ -54,6 +59,13 @@ export function checkRemovedForms(model: Model, accept: ValidationAcceptor): voi
         node,
         keyword: "valueobject",
         code: "loom.removed-valueobject",
+      });
+    }
+    if (isAsTenantStmt(node)) {
+      accept("error", diagMessage("loom.removed-as-tenant", {}), {
+        node,
+        property: "legacyAsTenant",
+        code: "loom.removed-as-tenant",
       });
     }
     // An aggregate's own repository node is spliced in by the macro layer
@@ -129,6 +141,20 @@ export function checkRemovedForms(model: Model, accept: ValidationAcceptor): voi
         diagMessage("loom.removed-binding-shape-scalar", { value: node.legacyShape }),
         { node, property: "legacyShape", code: "loom.removed-binding-shape-scalar" },
       );
+    }
+    if ((isLayout(node) || isLayoutProp(node)) && node.legacySpelling) {
+      accept("error", diagMessage("loom.removed-layout", {}), {
+        node,
+        keyword: "layout",
+        code: "loom.removed-layout",
+      });
+    }
+    if ((isMenuBlock(node) || isPageMenuMeta(node)) && node.legacySpelling) {
+      accept("error", diagMessage("loom.removed-menu", {}), {
+        node,
+        keyword: "menu",
+        code: "loom.removed-menu",
+      });
     }
     if (isRetrieval(node) && node.legacyColon) {
       accept("error", diagMessage("loom.removed-retrieval-where-colon", {}), {

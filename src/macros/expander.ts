@@ -53,6 +53,7 @@ import {
   isRetrieval,
   isSubdomain,
   isSystem,
+  isTenancyBlock,
   isTenancyDecl,
   isUi,
   isUserBlock,
@@ -62,6 +63,7 @@ import {
   type Model,
   type PrimitiveType,
   type Property,
+  type TenancyEntry,
   type TypeRef,
   type Ui,
 } from "../language/generated/ast.js";
@@ -120,6 +122,18 @@ interface ExpansionDiagnostic {
   property?: string;
 }
 
+/** Macro names the language dropped, each mapped to the name that replaces it. */
+const RETIRED_MACRO_NAMES: Readonly<Record<string, string>> = {
+  crudish: "crud",
+  scaffoldHandlers: "handlers",
+  scaffoldGet: "getHandler",
+  scaffoldPaged: "pagedHandler",
+  scaffoldApi: "routes",
+  scaffoldGetApi: "getRoute",
+  scaffoldPagedApi: "pagedRoute",
+  scaffoldDashboard: "dashboard",
+};
+
 const _diagnosticsByDoc = new WeakMap<LangiumDocument, ExpansionDiagnostic[]>();
 
 /** Validator-side hook: drain accumulated macro expansion
@@ -175,13 +189,13 @@ interface Inventory {
   ValueObject: Map<string, AstNode>;
   EnumDecl: Map<string, AstNode>;
   /** Reusable predicate specifications (`criterion X(...) of T = …`) keyed by
-   * name — the `of:` target of `scaffoldPaged` / `scaffoldPagedApi`. */
+   * name — the `of:` target of `pagedHandler` / `pagedRoute`. */
   Criterion: Map<string, AstNode>;
   /** Named query bundles (`retrieval X(...) of T { … }`) keyed by name — the
-   * other `of:` target of `scaffoldPaged` / `scaffoldPagedApi`. */
+   * other `of:` target of `pagedHandler` / `pagedRoute`. */
   Retrieval: Map<string, AstNode>;
   /** FUNCTION-form authorization predicates (`policy X(...): bool = …`) keyed
-   * by name — the `requires:` target of `crudish`.  The read-ladder form
+   * by name — the `requires:` target of `crud`.  The read-ladder form
    * (`policy { allow local on X }`) is deliberately excluded: it has no name
    * to call and is not a boolean gate, so a macro that splices
    * `requires <Name>()` must never resolve one. */
@@ -196,6 +210,8 @@ interface Inventory {
   tenancyRegistry?: string;
   /** The `user { id: <T> }` field's type, when the workspace declares one. */
   userIdType?: TypeRef;
+  /** The `tenancy using <Registry> { … }` entries, by the aggregate each binds. */
+  tenancyEntries: Map<string, TenancyEntry[]>;
   /** The contexts a deployable's `contexts: [...]` serves directly — each
    *  such context gets the scaffold's contract records spliced (see
    *  `spliceImplicitApiContracts`). */
@@ -220,6 +236,7 @@ function buildInventory(model: Model, shared?: LangiumSharedServices): Inventory
     Capability: new Map(),
     servedContexts: new Set(),
     expanded: new WeakSet(),
+    tenancyEntries: new Map(),
   };
   const scan = (root: Model): void => {
     for (const node of AstUtils.streamAllContents(root)) {
@@ -246,6 +263,15 @@ function buildInventory(model: Model, shared?: LangiumSharedServices): Inventory
       if (claim) inv.tenancyClaim = claim;
       const registry = isTenancyDecl(node) ? node.registry?.$refText : undefined;
       if (registry) inv.tenancyRegistry = registry;
+      if (isTenancyBlock(node)) {
+        for (const entry of node.entries) {
+          const bound = entry.binding?.name;
+          if (!bound) continue;
+          const list = inv.tenancyEntries.get(bound) ?? [];
+          list.push(entry);
+          inv.tenancyEntries.set(bound, list);
+        }
+      }
       if (isUserBlock(node)) {
         const id = node.fields.find((f) => f.name === "id");
         if (id?.type) inv.userIdType = id.type;
@@ -358,7 +384,7 @@ function expandModel(model: Model, doc: LangiumDocument, shared?: LangiumSharedS
 
 /** A deployable's `contexts: [...]` exposes every aggregate of every context it
  *  hosts directly, so each such context carries the same contract
- *  records `has scaffoldHandlers` splices: `<Agg>Response` (+ `<Part>Response`)
+ *  records `has handlers` splices: `<Agg>Response` (+ `<Part>Response`)
  *  and one `command`/`query` record per handler target.  The records are the
  *  declared API contract as real AST, printable as `.ddd` like any source
  *  record.  Its routes and handlers stay derived, so emission is identical with or
@@ -366,12 +392,12 @@ function expandModel(model: Model, doc: LangiumDocument, shared?: LangiumSharedS
  *
  *  Driven from the CONTEXT side so the splice stays host-local: the api may
  *  live in another file, but the context's own document does the splicing.  A
- *  context already `has scaffoldHandlers` has its records; a hand-declared
+ *  context already `has handlers` has its records; a hand-declared
  *  record of the same name wins by name in the splice. */
 function spliceImplicitApiContracts(ctx: BoundedContext, inv: Inventory): void {
   const exposed = inv.servedContexts.has(ctx.name);
   if (!exposed) return;
-  if (headerCalls(ctx.header).some((c) => c.name === "scaffoldHandlers")) return;
+  if (headerCalls(ctx.header).some((c) => c.name === "handlers")) return;
   const records = contractRecords(ctx);
   if (records.length === 0) return;
   spliceIntoTarget(ctx, records);
@@ -379,6 +405,23 @@ function spliceImplicitApiContracts(ctx: BoundedContext, inv: Inventory): void {
 
 function hasSyntaxErrors(doc: LangiumDocument): boolean {
   return doc.parseResult.lexerErrors.length > 0 || doc.parseResult.parserErrors.length > 0;
+}
+
+/** The macro each `tenancy using` entry kind applies to the aggregate it binds. */
+const TENANCY_ENTRY_MACROS: Readonly<Record<string, string>> = {
+  membership: "tenantMembership",
+  partnership: "partnership",
+};
+
+/** The entry's binding as a call of its kind's macro: the written call
+ *  (`Partner(manage: orgsLink)`) under the macro's name, so its arguments bind
+ *  and its diagnostics land on the entry as they would on a `with` call. */
+function tenancyEntryCall(entry: TenancyEntry): MacroCall | undefined {
+  const macro = TENANCY_ENTRY_MACROS[entry.kind];
+  if (!macro || !entry.binding) return undefined;
+  return Object.assign(Object.create(Object.getPrototypeOf(entry.binding)), entry.binding, {
+    name: macro,
+  }) as MacroCall;
 }
 
 /** True iff the call names a registered `late` macro (see
@@ -436,6 +479,16 @@ function expandHost(
     if (isLateCall(call)) continue;
     expandOneCall(call, host, kind, doc, inv, buildRef);
   }
+  // A `tenancy using` entry binding this aggregate applies its binding's macro
+  // to it, with the entry's arguments.
+  if (kind === "aggregate") {
+    for (const entry of inv.tenancyEntries.get((host as Aggregate).name) ?? []) {
+      const call = tenancyEntryCall(entry);
+      if (call && AstUtils.getDocument(entry) === doc) {
+        expandOneCall(call, host, kind, doc, inv, buildRef);
+      }
+    }
+  }
   // A capability application a macro emitted on its host (`applyCapability`, an
   // `ImplementsDecl` member with no source text) — the same application as an
   // `is <Cap>` item (typed-capabilities.md); `implements <Cap>` written in
@@ -469,7 +522,7 @@ function expandHost(
   // already present → skip).  Runs last so a subtype's auto-`rowVersion` and its
   // base's inherited one dedupe by name in `mergedFieldsFor`.  This is a
   // per-aggregate splice reached during the walk — a context-level contract
-  // macro (`scaffoldHandlers`) that runs BEFORE the aggregate is visited will
+  // macro (`handlers`) that runs BEFORE the aggregate is visited will
   // not see `rowVersion` in members, so `apiReadFields` re-derives it explicitly
   // for the read contract (the same default-on rule, keyed on `persistedAs`).
   if (kind === "aggregate") applyDefaultVersioning(host as Aggregate, doc, inv, buildRef);
@@ -667,6 +720,17 @@ function expandOneCall(
         severity: "error",
         code: "loom.unknown-capability",
         message: diagMessage("loom.unknown-capability", { cap: name }),
+        node: call,
+        property: "name",
+      });
+      return;
+    }
+    const replacement = RETIRED_MACRO_NAMES[name];
+    if (replacement) {
+      recordDiagnostic(doc, {
+        severity: "error",
+        code: "loom.removed-macro-name",
+        message: diagMessage("loom.removed-macro-name", { name, replacement }),
         node: call,
         property: "name",
       });
@@ -1441,7 +1505,12 @@ function forEachMacroRef(model: Model, visit: MacroRefVisitor): void {
       | Ui
       | import("../language/generated/ast.js").BoundedContext
       | Api;
-    for (const call of headerCalls(host.header)) {
+    const entries = isAggregate(host)
+      ? host.$container
+        ? tenancyEntriesOf(model, host.name)
+        : []
+      : [];
+    for (const call of [...headerCalls(host.header), ...entries]) {
       const macro = call.name ? lookupMacro(call.name) : undefined;
       if (!macro?.params) continue;
       for (const arg of call.args ?? []) {
@@ -1459,6 +1528,21 @@ function forEachMacroRef(model: Model, visit: MacroRefVisitor): void {
       }
     }
   }
+}
+
+/** The `tenancy using` entries of `model` binding aggregate `name`, each as a
+ *  call of its kind's macro. */
+function tenancyEntriesOf(model: Model, name: string): MacroCall[] {
+  const out: MacroCall[] = [];
+  for (const node of AstUtils.streamAllContents(model)) {
+    if (!isTenancyBlock(node)) continue;
+    for (const entry of node.entries) {
+      if (entry.binding?.name !== name) continue;
+      const call = tenancyEntryCall(entry);
+      if (call) out.push(call);
+    }
+  }
+  return out;
 }
 
 /** What a document's macro ref-arguments currently depend on — the macro-side

@@ -60,13 +60,12 @@ describe("i18n-ui leg — the fixture it drives", () => {
       "Valeur",
       "Tarifs",
       "Simple",
-      "Principal",
       "Recalculer",
       "Filtrer…",
       "Filtrer le tableau",
     ]) {
       expect(RUNNER, `runner reads '${asserted}'`).toContain(
-        asserted.replace("Principal", "principal").replace("Recalculer", "recalculer"),
+        asserted.replace("Recalculer", "recalculer"),
       );
       expect(
         sentences.some((s) => s.toLowerCase() === asserted.toLowerCase()) ||

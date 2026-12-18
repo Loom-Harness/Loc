@@ -8,7 +8,7 @@
 //
 // Two request doors delete a row: the derived destroy route
 // (`DELETE /<aggs>/{id}` of `api … from …`) and a command handler whose body
-// runs `Repo.remove(o)` (the scaffolded destroy handler of `scaffoldHandlers`,
+// runs `Repo.remove(o)` (the scaffolded destroy handler of `handlers`,
 // or a hand-written one).  A route whose body `send`s to such a handler — a
 // workflow's command route, another handler's — reaches the same delete.
 // Every one of them answers the refusal from here, so a model served through

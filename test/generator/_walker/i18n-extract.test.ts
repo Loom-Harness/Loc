@@ -59,11 +59,11 @@ async function catalogOf(source: string): Promise<Record<string, string>> {
 const wrap = (uiBody: string) => `
   system T {
     subdomain S {
-      context S has scaffoldHandlers {
-        aggregate Order has crudish { status: string }
+      context S has handlers {
+        aggregate Order has crud { status: string }
       }
     }
-    api SApi has scaffoldApi(of: S)
+    api SApi has routes(of: S)
     ui Web {
       api S: SApi
       ${uiBody}
@@ -135,20 +135,16 @@ describe("i18n message extraction", () => {
     expect(Object.keys(cat)).toHaveLength(0);
   });
 
-  it("extracts the page title and menu chrome", async () => {
+  it("extracts the page title", async () => {
     const cat = await catalogOf(
       wrap(`page Home {
         route: "/"
         title: "Dashboard"
         body: Heading { "Hi" }
-      }
-      menu { section "Reports" { link Home } }`),
+      }`),
     );
-    const messages = Object.values(cat);
-    expect(messages).toContain("Dashboard");
-    expect(messages).toContain("Reports");
+    expect(Object.values(cat)).toContain("Dashboard");
     expect(Object.keys(cat).some((k) => k.startsWith("Web.page.Home.title."))).toBe(true);
-    expect(Object.keys(cat).some((k) => k.startsWith("Web.menu.section."))).toBe(true);
   });
 
   it("collectUiMessages is deterministic and pure", async () => {
@@ -254,11 +250,11 @@ describe("i18n message extraction — interpolated (ICU) entries", () => {
   const icuWrap = (uiBody: string) => `
     system T {
       subdomain S {
-        context S has scaffoldHandlers {
-          aggregate Order has crudish { status: string, ref: string }
+        context S has handlers {
+          aggregate Order has crud { status: string, ref: string }
         }
       }
-      api SApi has scaffoldApi(of: S)
+      api SApi has routes(of: S)
       ui Web { api S: SApi; ${uiBody} }
     }
   `;

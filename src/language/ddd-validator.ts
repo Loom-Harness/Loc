@@ -75,7 +75,6 @@ import {
   checkInheritance,
   checkIntegerLiteralPrecision,
   checkIntrinsicCalls,
-  checkLayout,
   checkLetAnnotations,
   checkLetRebindings,
   checkMacroExpansion,
@@ -632,7 +631,7 @@ export class DddValidator {
             apiNamesSeen.set(api.name, api);
           }
           // `from <Subdomain>` is not part of the language: a whole-subdomain
-          // api is `has scaffoldApi(of: S)`.  The keyword still parses so the
+          // api is `has routes(of: S)`.  The keyword still parses so the
           // refusal can name the rewrite.
           if (api.source) {
             accept(
@@ -735,8 +734,6 @@ export class DddValidator {
             );
           } else if (sm.$type === "Ui") {
             guard("ui", sm, () => checkUi(sm as Ui, m as System, accept));
-          } else if (sm.$type === "Layout") {
-            guard("layout", sm, () => checkLayout(sm, accept));
           }
         }
       }

@@ -12,9 +12,9 @@ import { generateSystemFiles } from "../../_helpers/index.js";
 const SRC = `
 system Shop {
     subdomain Sales {
-        context Orders has scaffoldHandlers {
+        context Orders has handlers {
             enum OrderStatus { Draft, Confirmed, Cancelled }
-            aggregate Customer has crudish {
+            aggregate Customer has crud {
                 name: string
                 email: string
                 invariant name.length > 0
@@ -41,7 +41,7 @@ system Shop {
             }
         }
     }
-    api SalesApi has scaffoldApi(of: Sales)
+    api SalesApi has routes(of: Sales)
     storage primarySql { type: postgres }
     resource ordersState { for: Orders, kind: state, use: primarySql }
     ui WebApp has scaffold(subdomains: [Sales]) {
@@ -195,9 +195,9 @@ describe("svelte generator — project shape", () => {
     // `/* unsupported expr: id */ undefined`, so the byId read never fetched.
     const out = await generateSystemFiles(`
       system S {
-        api SalesApi has scaffoldApi(of: Sales)
+        api SalesApi has routes(of: Sales)
         subdomain Sales {
-          context Orders has scaffoldHandlers {
+          context Orders has handlers {
             aggregate Item { name: string }
           }
         }

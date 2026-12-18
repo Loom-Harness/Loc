@@ -6,12 +6,12 @@
 // first subtype, which brings the column; v3 drops that subtype again.
 system ChildlessTph {
   subdomain Shop {
-    context Shop has scaffoldHandlers {
+    context Shop has handlers {
       abstract aggregate Asset { label: string }
-      aggregate Note has crudish { text: string }
+      aggregate Note has crud { text: string }
     }
   }
-  api ShopApi has scaffoldApi(of: Shop)
+  api ShopApi has routes(of: Shop)
   storage primary { type: postgres }
   resource shopState { for: Shop, kind: state, use: primary, inheritanceUsing: { Asset: sharedTable } }
   deployable d {

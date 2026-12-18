@@ -1,8 +1,8 @@
 
 system Shop {
   subdomain Core {
-    context Catalog has scaffoldHandlers {
-      aggregate Product has crudish {
+    context Catalog has handlers {
+      aggregate Product has crud {
         qty: int
         rate: decimal
         amount: money
@@ -53,7 +53,7 @@ system Shop {
       }
     }
   }
-  api CatalogApi has scaffoldApi(of: Core)
+  api CatalogApi has routes(of: Core)
   storage pg { type: postgres }
   resource st { for: Catalog, kind: state, use: pg }
   deployable api {

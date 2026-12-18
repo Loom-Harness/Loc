@@ -689,8 +689,8 @@ export type CallTarget =
         }[];
         errorStatuses: readonly number[];
         /** The operation's kind (`ApiOperationIR.kind`): a read (`getById`, `find`) or a write. */
-        kind: "create" | "getById" | "destroy" | "operation" | "gateProbe" | "find";
-        /** The aggregate the operation belongs to. */
+        kind: "create" | "getById" | "destroy" | "operation" | "gateProbe" | "find" | "route";
+        /** The aggregate the operation belongs to; empty for an explicit `route`. */
         aggregate: string;
         /** What the operation is called on its aggregate: `create`, `byId`, `delete`, the
          *  operation's own name, or the find's name (`all` for the list). */

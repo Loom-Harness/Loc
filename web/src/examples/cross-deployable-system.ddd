@@ -9,16 +9,16 @@
 
 system CrossDeployable {
   subdomain Orders {
-    context Orders has scaffoldHandlers {
-      aggregate Order has crudish {
+    context Orders has handlers {
+      aggregate Order has crud {
         code: string check orderCodeIsRequired: code.trim().length > 0
         status: string
       }
     }
   }
   subdomain Shipping {
-    context Shipping has scaffoldHandlers {
-      aggregate Shipment has crudish {
+    context Shipping has handlers {
+      aggregate Shipment has crud {
         orderCode: string
         status: string
       }
@@ -60,8 +60,8 @@ system CrossDeployable {
       }
     }
   }
-  api OrdersApi has scaffoldApi(of: Orders)
-  api ShippingApi has scaffoldApi(of: Shipping)
+  api OrdersApi has routes(of: Orders)
+  api ShippingApi has routes(of: Shipping)
   storage pg { type: postgres }
   resource ordersState   { for: Orders,   kind: state, use: pg }
   resource shippingState { for: Shipping, kind: state, use: pg }

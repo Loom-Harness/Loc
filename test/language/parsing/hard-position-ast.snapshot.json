@@ -847,7 +847,7 @@
               "word": "has",
               "call": {
                 "$type": "MacroCall",
-                "name": "scaffoldApi",
+                "name": "routes",
                 "args": [
                   {
                     "$type": "MacroArg",
@@ -1065,7 +1065,7 @@
                   "word": "has",
                   "call": {
                     "$type": "MacroCall",
-                    "name": "crudish",
+                    "name": "crud",
                     "args": []
                   },
                   "legacyWith": false
@@ -1135,7 +1135,7 @@
                   "word": "has",
                   "call": {
                     "$type": "MacroCall",
-                    "name": "crudish",
+                    "name": "crud",
                     "args": []
                   },
                   "legacyWith": false
@@ -1309,6 +1309,7 @@
           },
           {
             "$type": "MenuBlock",
+            "legacySpelling": true,
             "sections": [
               {
                 "$type": "MenuSection",
@@ -4443,7 +4444,7 @@
               "word": "has",
               "call": {
                 "$type": "MacroCall",
-                "name": "scaffoldApi",
+                "name": "routes",
                 "args": [
                   {
                     "$type": "MacroArg",
@@ -4492,6 +4493,7 @@
           },
           {
             "$type": "Layout",
+            "legacySpelling": true,
             "name": "Frame",
             "slots": [
               {
@@ -4726,7 +4728,7 @@
               "word": "has",
               "call": {
                 "$type": "MacroCall",
-                "name": "scaffoldApi",
+                "name": "routes",
                 "args": [
                   {
                     "$type": "MacroArg",
@@ -4775,6 +4777,7 @@
           },
           {
             "$type": "Layout",
+            "legacySpelling": true,
             "name": "Frame",
             "slots": [
               {
@@ -5009,7 +5012,7 @@
               "word": "has",
               "call": {
                 "$type": "MacroCall",
-                "name": "scaffoldApi",
+                "name": "routes",
                 "args": [
                   {
                     "$type": "MacroArg",
@@ -5058,6 +5061,7 @@
           },
           {
             "$type": "Layout",
+            "legacySpelling": true,
             "name": "Frame",
             "slots": [
               {
@@ -5292,7 +5296,7 @@
               "word": "has",
               "call": {
                 "$type": "MacroCall",
-                "name": "scaffoldApi",
+                "name": "routes",
                 "args": [
                   {
                     "$type": "MacroArg",
@@ -5341,6 +5345,7 @@
           },
           {
             "$type": "Layout",
+            "legacySpelling": true,
             "name": "Frame",
             "slots": [
               {
@@ -5575,7 +5580,7 @@
               "word": "has",
               "call": {
                 "$type": "MacroCall",
-                "name": "scaffoldApi",
+                "name": "routes",
                 "args": [
                   {
                     "$type": "MacroArg",
@@ -5624,6 +5629,7 @@
           },
           {
             "$type": "Layout",
+            "legacySpelling": true,
             "name": "Frame",
             "slots": [
               {

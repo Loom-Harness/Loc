@@ -31,15 +31,15 @@ import { generateSystemFiles } from "../_helpers/generate.js";
 const WITH_EXTERN = `
 system ExternStatus {
   subdomain M {
-    context C has scaffoldHandlers {
-      aggregate Order has crudish {
+    context C has handlers {
+      aggregate Order has crud {
         customerId: string
         riskScore: int
         operation flag(score: int) extern { precondition score >= 0 }
       }
     }
   }
-  api OrdersApi has scaffoldApi(of: M)
+  api OrdersApi has routes(of: M)
   storage primary { type: postgres }
   resource ordersState { for: C, kind: state, use: primary }
   deployable api {

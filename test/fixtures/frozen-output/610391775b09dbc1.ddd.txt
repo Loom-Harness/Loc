@@ -3,21 +3,15 @@ system Acme {
   roles { agent }
   user { id: string  role: string }
   subdomain Sales {
-    context Tickets has scaffoldHandlers {
+    context Tickets has handlers {
       aggregate Ticket { subject: string  open: bool }
     }
   }
   ui Web {
     page Admin { route: "/admin" requires currentUser.role == agent body: Stack { Heading("Admin", level: 1) } }
     page Public { route: "/public" body: Stack { Heading("Public", level: 1) } }
-    menu {
-      section "Main" {
-        link Admin
-        link Public
-      }
-    }
   }
-  api SalesApi has scaffoldApi(of: Sales)
+  api SalesApi has routes(of: Sales)
   storage primary { type: postgres }
   resource salesState { for: Tickets, kind: state, use: primary }
   deployable app {

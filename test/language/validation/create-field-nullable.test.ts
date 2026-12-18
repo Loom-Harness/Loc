@@ -15,8 +15,8 @@ system Demo {
   user { id: string  customerId: Customer id?  nick: string? }
   subdomain S {
     context C {
-      aggregate Customer has crudish { name: string }
-      aggregate Ticket has crudish {
+      aggregate Customer has crud { name: string }
+      aggregate Ticket has crud {
         subject: string
         requester: Customer id immutable
         watcher: Customer id?

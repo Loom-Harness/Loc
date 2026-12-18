@@ -892,7 +892,7 @@ function withPageNameKeys(
 }
 
 /** The default bar's links: one per navigable page, named by the page's own
- *  `menu { label: … }` (a scaffold list page carries its aggregate's plural,
+ *  menu-metadata `label` (a scaffold list page carries its aggregate's plural,
  *  `Products`) and humanised from its name otherwise.  Handed to
  *  `deriveSidebarFromUi`, which keys each label into the translation catalog
  *  where the page's metadata is extracted and merges in the custom pages. */
@@ -935,11 +935,10 @@ function humanizeLabel(name: string): string {
  *  half of the per-link auth the JS frontends get from
  *  `_frontend/menu-emitter.ts` (`requiresJs`).
  *
- *  An explicit `menu { }` replaces the page list: its sections and links, in
- *  the author's order, from the SAME derivation the JS sidebars render
- *  (`deriveSidebarFromUi`) — a section heading is a `menu-title` item, an
- *  authored label renders through `I18n.t` under its catalog key, and a link to
- *  a `requires`-gated page carries the page's own claims guard. */
+ *  The links come from the SAME derivation the JS sidebars render
+ *  (`deriveSidebarFromUi`) — an authored label renders through `I18n.t` under
+ *  its catalog key, and a link to a `requires`-gated page carries the page's own
+ *  claims guard. */
 function renderNavbar(
   pages: readonly PageIR[],
   brand: string,
@@ -949,10 +948,6 @@ function renderNavbar(
   /** Two or more locales ship: the bar carries the language picker, and a bar
    *  with no links still renders for it. */
   localeSwitcher = false,
-  /** Render each section's label as a `menu-title` item.  True for an authored
-   *  `menu { }`; the DEFAULT bar is a flat run of links, its grouping
-   *  (`Aggregates`, `Workflows`, …) being sidebar furniture a top bar drops. */
-  sectionHeadings = true,
   /** The base path the bundle is served under (`/ops`): the bar's links are
    *  plain hrefs, so they are spelled beneath it. */
   routeBase?: string,
@@ -976,17 +971,11 @@ function renderNavbar(
           `Html.li [ prop.children [ Html.a [ prop.href ${fsString(underRouteBase(e.to, { routeBase }))}; prop.text ${label(e.label, e.labelKey)} ] ] ]`,
         );
   const sections = menu ?? [];
-  let entries: string[] = sections.flatMap((section) => [
-    ...(sectionHeadings && section.label
-      ? [
-          `Html.li [ prop.className "menu-title"; prop.text ${label(section.label, section.labelKey)} ]`,
-        ]
-      : []),
-    ...section.entries.map(link),
-  ]);
-  // A lone link in the DEFAULT bar is not worth a bar: it renders only for the
-  // language picker.
-  if (!sectionHeadings && sections.reduce((n, sec) => n + sec.entries.length, 0) < 2) entries = [];
+  // The bar is a flat run of links: the grouping (`Aggregates`, `Workflows`, …)
+  // is sidebar furniture a top bar drops.  A lone link is not worth a bar: it
+  // renders only for the language picker.
+  const linkCount = sections.reduce((n, sec) => n + sec.entries.length, 0);
+  const entries: string[] = linkCount < 2 ? [] : sections.flatMap((s) => s.entries.map(link));
   if (entries.length === 0 && !localeSwitcher) return "";
   const items = entries.map((e) => `          ${e}`).join("\n");
   // The bar is a real <nav> landmark (a11y contract) — a screen reader
@@ -1036,11 +1025,10 @@ function renderRootView(
   brand = "",
   i18nEnabled = false,
   pageGate = false,
-  /** The ui's explicit `menu { }`, derived — the navbar renders it instead of
+  /** The derived sidebar sections — the navbar renders their links instead of
    *  the top-level page list. */
   menu?: readonly NavSectionVM[],
   localeSwitcher = false,
-  sectionHeadings = true,
   /** The base path the bundle is served under (`renderNavbar`). */
   routeBase?: string,
 ): string {
@@ -1049,16 +1037,7 @@ function renderRootView(
     const args = names.length > 0 ? ` ${names.map(fsIdent).join(" ")}` : "";
     return `        | ${pageCase(p, nameCtx)}${caseArgs(names)} -> ${pageViewFn(p, nameCtx)} model dispatch${args}`;
   });
-  const navbar = renderNavbar(
-    pages,
-    brand,
-    i18nEnabled,
-    pageGate,
-    menu,
-    localeSwitcher,
-    sectionHeadings,
-    routeBase,
-  );
+  const navbar = renderNavbar(pages, brand, i18nEnabled, pageGate, menu, localeSwitcher, routeBase);
   const router = [
     "    React.router [",
     // PATH-based routing (History API), NOT hash (`#/…`) — the generated SPA
@@ -1880,14 +1859,11 @@ function renderAppFs(
           ui.name,
           i18nEnabled,
           pageGate,
-          ui.menu
-            ? deriveSidebarFromUi(ui, nameCtx)
-            : withPageNameKeys(
-                ui,
-                deriveSidebarFromUi(ui, nameCtx, false, [defaultNavSection(ui, ui.pages, nameCtx)]),
-              ),
+          withPageNameKeys(
+            ui,
+            deriveSidebarFromUi(ui, nameCtx, false, [defaultNavSection(ui, ui.pages, nameCtx)]),
+          ),
           localeSwitchable,
-          !!ui.menu,
           routeBase,
         ),
       ]

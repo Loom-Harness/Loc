@@ -4,9 +4,9 @@
 // carrier (`{ value, lineage }`, M-T6.12) — identical on all five backends.
 system OrderingSystem {
   subdomain Ordering {
-    context Ordering has scaffoldHandlers, scaffoldGet(of: ByReference) {
+    context Ordering has handlers, getHandler(of: ByReference) {
       error Closed { reference: string }
-      aggregate Order has crudish {
+      aggregate Order has crud {
         reference: string
         quantity: int
         unitPrice: int
@@ -63,7 +63,7 @@ system OrderingSystem {
       criterion ByReference(reference: string) of Order = this.reference == reference
     }
   }
-  api OrderingApi has scaffoldApi(of: Ordering), scaffoldGetApi(of: ByReference) {
+  api OrderingApi has routes(of: Ordering), getRoute(of: ByReference) {
     httpStatus Closed -> 409
   }
   storage primary { type: postgres }
@@ -88,7 +88,7 @@ system OrderingSystem {
 
     // A THIRD write site for the same `provenanced` field, reached through the
     // canonical `update` rather than through a domain operation.  `total` is an
-    // ordinary update param, so the crudish path writes a provenanced field
+    // ordinary update param, so the crud path writes a provenanced field
     // DIRECTLY — the write site the provenance snapshot has to attribute to
     // `update`, and the one no test drove.
     api.orders.update(o, { reference: "R2", quantity: 4, unitPrice: 30, discount: 0, total: 120 })
@@ -118,7 +118,7 @@ system OrderingSystem {
     expect(adjusted.total.lineage.inputs.where(i => i.path == "delta").first().value).toBe(5)
 
     // The LIST route reads the same provenanced column in bulk — three write
-    // sites have now touched `total` (a domain op, the crudish update, a second
+    // sites have now touched `total` (a domain op, the crud update, a second
     // op) and the collection projection has to carry the final value like every
     // other read does.
     let listed = api.orders.all()

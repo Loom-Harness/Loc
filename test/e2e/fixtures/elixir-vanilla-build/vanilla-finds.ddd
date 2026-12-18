@@ -1,12 +1,12 @@
 // The routed criterion-read HTTP surface.  Compiled by
 // build-generated-elixir-vanilla so the emitted `GET /<plural>/<read>` actions
-// — a paged criterion list (`scaffoldPaged`, mapping each row) and a single-row
-// read (`scaffoldGet`, one row or the 404) with and without params — pass
+// — a paged criterion list (`pagedHandler`, mapping each row) and a single-row
+// read (`getHandler`, one row or the 404) with and without params — pass
 // `mix compile --warnings-as-errors`.
 system Catalog {
   subdomain Core {
-    context Shop has scaffoldHandlers, scaffoldPaged(of: OrdersByCustomer), scaffoldGet(of: Latest), scaffoldGet(of: ByCustomer) {
-      aggregate Order has crudish {
+    context Shop has handlers, pagedHandler(of: OrdersByCustomer), getHandler(of: Latest), getHandler(of: ByCustomer) {
+      aggregate Order has crud {
         customerId: string
         total: int
       }
@@ -15,7 +15,7 @@ system Catalog {
       criterion Latest of Order = this.total >= 0
     }
   }
-  api CatalogApi has scaffoldApi(of: Core), scaffoldPagedApi(of: OrdersByCustomer), scaffoldGetApi(of: Latest), scaffoldGetApi(of: ByCustomer)
+  api CatalogApi has routes(of: Core), pagedRoute(of: OrdersByCustomer), getRoute(of: Latest), getRoute(of: ByCustomer)
   storage pg { type: postgres }
   resource orderState { for: Shop, kind: state, use: pg }
   deployable api {

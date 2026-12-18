@@ -8,8 +8,8 @@
 //   - `isPermissionQueryOp` (src/ir/util/op-gates.ts) over `OperationIR` — the
 //     derived `gateProbe` entry, every backend's probe, every frontend's hook;
 //   - `hasPermissionQuery` (src/language/op-gate-params.ts) over the AST
-//     `Operation` — the `can<Op><Agg>` handler and route `scaffoldHandlers` /
-//     `scaffoldApi` emit.
+//     `Operation` — the `can<Op><Agg>` handler and route `handlers` /
+//     `routes` emit.
 //
 // This census holds three things:
 //   - the two twins agree on every operation of every shipped model, so a

@@ -13,11 +13,11 @@ async function diagsFor(body: string): Promise<{ code?: string | number; severit
   const source = `
     system S {
       subdomain M {
-        context C has scaffoldHandlers {
-          aggregate Order has crudish { customerId: string }
+        context C has handlers {
+          aggregate Order has crud { customerId: string }
         }
       }
-      api A has scaffoldApi(of: M)
+      api A has routes(of: M)
       ui W {
         api A: A
         page P(o: Order) { route: "/p/:id" body: ${body} }

@@ -8,7 +8,7 @@ system Gatekeeper {
   user { id: string  role: string }
 
   subdomain Ops {
-    context Work has scaffoldHandlers {
+    context Work has handlers {
       aggregate Job {
         title: string
         status: string
@@ -23,14 +23,13 @@ system Gatekeeper {
   storage primary { type: postgres }
   resource jobState { for: Work, kind: state, use: primary }
 
-  api OpsApi has scaffoldApi(of: Ops)
+  api OpsApi has routes(of: Ops)
 
   ui WebApp {
     api Ops: OpsApi
     page Public { route: "/public" body: Heading { "Public" } }
     page Admin { route: "/admin" requires currentUser.role == admin body: Heading { "Admin Area" } }
     page Super { route: "/super" requires currentUser.role == superadmin body: Heading { "Super Area" } }
-    menu { section "Main" { link Public, link Admin, link Super } }
   }
 
   deployable phoenixApp {

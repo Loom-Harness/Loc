@@ -30,12 +30,12 @@ const acmeOnNode = (): Promise<Map<string, string>> =>
  *  belongs to exactly one deployable), plus a web frontend with no database. */
 const SPLIT = `
 system Split {
-  subdomain Catalog { context Products has scaffoldHandlers { aggregate Product has crudish { sku: string } } }
-  subdomain Sales { context Orders has scaffoldHandlers { aggregate Order has crudish { code: string } } }
-  subdomain Pricing { context Prices has scaffoldHandlers { aggregate PriceList has crudish { name: string } } }
-  api CatalogApi has scaffoldApi(of: Catalog)
-  api SalesApi has scaffoldApi(of: Sales)
-  api PricingApi has scaffoldApi(of: Pricing)
+  subdomain Catalog { context Products has handlers { aggregate Product has crud { sku: string } } }
+  subdomain Sales { context Orders has handlers { aggregate Order has crud { code: string } } }
+  subdomain Pricing { context Prices has handlers { aggregate PriceList has crud { name: string } } }
+  api CatalogApi has routes(of: Catalog)
+  api SalesApi has routes(of: Sales)
+  api PricingApi has routes(of: Pricing)
   storage primarySql { type: postgres }
   resource productsState { for: Products, kind: state, use: primarySql }
   resource ordersState { for: Orders, kind: state, use: primarySql }

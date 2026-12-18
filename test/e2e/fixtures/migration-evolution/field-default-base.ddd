@@ -12,13 +12,13 @@
 // matches the other e2e fixtures.
 system OrderDefaults {
   subdomain Ordering {
-    context Ord has scaffoldHandlers {
+    context Ord has handlers {
       aggregate Order {
         note: string
       }
     }
   }
-  api OrdApi has scaffoldApi(of: Ordering)
+  api OrdApi has routes(of: Ordering)
   storage primary { type: postgres }
   resource ordState { for: Ord, kind: state, use: primary }
   deployable d {

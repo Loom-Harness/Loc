@@ -12,31 +12,30 @@
 //   4. a wizard by composition — `state` + `action` + `match`, no wizard keyword
 //   5. a dashboard            — `Stat` / `Card` tiles over repository reads
 //   6. `match` in a component — a predicate-arms expression
-//   7. an explicit `menu`     — regroups the derived sidebar
 
 system SalesAdminApp {
 
   subdomain Sales {
-    context Sales has scaffoldHandlers {
+    context Sales has handlers {
 
       enum OrderStatus { Draft, Confirmed, Shipped, Cancelled }
 
       event OrderConfirmed { order: Order id, at: datetime }
 
-      aggregate Customer has crudish {
+      aggregate Customer has crud {
         name: string check nameIsRequired: name.trim().length > 0
         email: string
         invariant emailMustBeValid: email.matches("^[^@]+@[^@]+\\.[^@]+$")
         derived display: string = name
       }
 
-      aggregate Product has crudish {
+      aggregate Product has crud {
         sku: string check skuIsRequired: sku.trim().length > 0
         price: Money
         derived display: string = sku
       }
 
-      aggregate Order has crudish {
+      aggregate Order has crud {
         customerId: Customer id
         status: OrderStatus
         placedAt: datetime
@@ -79,7 +78,7 @@ system SalesAdminApp {
     }
   }
 
-  api SalesApi has scaffoldApi(of: Sales)
+  api SalesApi has routes(of: Sales)
 
   ui SalesAdmin has scaffold(aggregates: [Customer, Product], workflows: [placeOrder]) {
     api Sales: SalesApi
@@ -107,7 +106,6 @@ system SalesAdminApp {
         empty: Empty { "No orders yet" },
         data: rows => Stack { For { each: rows, o => OrderPanel(order: o) } }
       }
-      menu { section: "Sales", label: "Order console" }
     }
 
     // ── 4. Wizard via composition ──────────────────────────────────
@@ -131,7 +129,6 @@ system SalesAdminApp {
         }
         else => Empty { "Unknown step" }
       } }
-      menu { section: "Sales", label: "New order" }
     }
 
     // ── 5. Dashboard ───────────────────────────────────────────────
@@ -149,7 +146,6 @@ system SalesAdminApp {
           }
         }
       }
-      menu { section: "Reports", label: "Dashboard", order: 0 }
     }
 
     // ── 6. `match` inside a component ──────────────────────────────
@@ -159,18 +155,6 @@ system SalesAdminApp {
         amount > 1000 => "medium"
         else => "low"
       } }
-    }
-
-    // ── 7. Explicit menu ───────────────────────────────────────────
-    menu {
-      section "Sales" {
-        link Home,
-        link OrderConsole,
-        link PlaceOrderWizard
-      }
-      section "External" {
-        link "Loom docs" -> "https://docs.acme.com"
-      }
     }
   }
 

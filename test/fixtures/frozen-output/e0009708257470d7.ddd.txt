@@ -2,11 +2,11 @@
 system S {
   subdomain Work {
     context Work {
-      aggregate Task has crudish {
+      aggregate Task has crud {
         title: string
         done: bool
       }
-      aggregate Order has crudish { ref: string }
+      aggregate Order has crud { ref: string }
     }
   }
   storage pg { type: postgres }

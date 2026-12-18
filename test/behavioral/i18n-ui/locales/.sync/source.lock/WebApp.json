@@ -1,5 +1,4 @@
 {
-  "menu.section.mlh3jc": "Main",
   "page.Admin.heading.p0db9p": "Admin Area",
   "page.Invoice.text.d8ks9c": "Total {amount, number, ::currency/EUR}",
   "page.Invoices.columnHeader.827q8t": "Label",

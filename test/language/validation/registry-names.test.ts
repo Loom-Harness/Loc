@@ -15,7 +15,7 @@ import { parseString } from "../../_helpers/parse.js";
 
 const storageSys = (type: string) => `
 system S {
-  subdomain M { context C { aggregate A has crudish { n: string } } }
+  subdomain M { context C { aggregate A has crud { n: string } } }
   storage db { type: ${type} }
   resource st { for: C, kind: state, use: db }
   deployable api { platform: node, contexts: [C], dataSources: [st], port: 3000, serves: none

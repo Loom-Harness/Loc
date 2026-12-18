@@ -58,15 +58,15 @@ system PolicyDocument {
   tenancy by user.tenantId of Org
 
   subdomain Core {
-    context Main has scaffoldHandlers {
+    context Main has handlers {
       // The tenant floor on a document-shaped aggregate.
-      aggregate Thing is tenantOwned has crudish {
+      aggregate Thing is tenantOwned has crud {
         label: string
         amount: int = 0
       }
       // The deny carve-out on a document-shaped aggregate — invisible to
       // every caller, mutations 404.
-      aggregate Note is tenantOwned has crudish {
+      aggregate Note is tenantOwned has crud {
         body: string
       }
 
@@ -87,8 +87,8 @@ system PolicyDocument {
     }
     // The registry lives in its own context so its state resource is separate
     // from the document-shaped subject's.
-    context Registry has scaffoldHandlers {
-      aggregate Org is tenantRegistry has crudish {
+    context Registry has handlers {
+      aggregate Org is tenantRegistry has crud {
         name: string
       }
       // Who may found a tenant: the registry's create is the root-org create.
@@ -96,7 +96,7 @@ system PolicyDocument {
     }
   }
 
-  api MainApi has scaffoldApi(of: Core) {
+  api MainApi has routes(of: Core) {
     route GET "/things/by_label/{l}" -> Main.ListThingsByLabel
   }
   storage primary { type: postgres }

@@ -19,7 +19,7 @@ system Mem {
   subdomain Core {
     sensitivity { pii }
     context People {
-      aggregate Org has crudish { name: string }
+      aggregate Org has crud { name: string }
       ${body}
       policy { write Org requires currentUser.tenantId == "root" }
     }
@@ -75,7 +75,7 @@ const HAND = `
         create(e: MemberUserErased) by e.erasure {
           let rows = Member.all(MemberOfUser(e.user), page: { offset: 0, limit: 1000 }) ignoring tenantOwned
           for m in rows {
-            as tenant m { m.erase() }
+            with organizationContext.org = m.tenantId { m.erase() }
           }
         }
       }`;

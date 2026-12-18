@@ -146,7 +146,7 @@ A fixture with a `test e2e` block also enters the **api-caller census**
 its `test e2e` blocks:
 
 - **call every derived route** of every aggregate a backend deployable serves
-  — the crudish `create` / `getById` / `update` / `destroy` / `all`, each
+  — the crud `create` / `getById` / `update` / `destroy` / `all`, each
   declared operation and each find. An operation with no caller fails the
   census unless the sidecar pins it under `apiCaller.uncalled`
   (`"<operationId>": "<class>"`, a key of `R` in

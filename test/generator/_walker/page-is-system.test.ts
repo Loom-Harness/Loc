@@ -61,14 +61,14 @@ const model = (t: Target) => `
 system Freight {
   user { id: string  role: string }
   subdomain Sales {
-    context Sales has scaffoldHandlers {
-      aggregate Quote has crudish {
+    context Sales has handlers {
+      aggregate Quote has crud {
         status: string
         operation expire() requires currentUser.isSystem { status := "Expired" }
       }
     }
   }
-  api SalesApi has scaffoldApi(of: Sales)
+  api SalesApi has routes(of: Sales)
   ${t.ui}
   storage primary { type: postgres }
   resource st { for: Sales, kind: state, use: primary }

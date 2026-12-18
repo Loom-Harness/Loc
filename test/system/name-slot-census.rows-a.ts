@@ -1,10 +1,10 @@
 import { fx, projectFx, type SlotRow } from "./name-slot-census.rows.js";
 
-/** A system whose one context carries `ctx` beside a crudish `Thing`; `members` sit at system scope. */
+/** A system whose one context carries `ctx` beside a crud `Thing`; `members` sit at system scope. */
 const sys = (members: string, ctx = ""): string => `
 system S {
-  subdomain D { context C has scaffoldHandlers {
-    aggregate Thing has crudish { name: string }
+  subdomain D { context C has handlers {
+    aggregate Thing has crud { name: string }
 ${ctx}
   } }
 ${members}
@@ -27,10 +27,10 @@ const authWith = (clauses: string, provider = "google"): string =>
 /** A ui whose members are the defect. */
 const uiWith = (members: string): string => `
 system S {
-  subdomain Sub { context C has scaffoldHandlers {
-    aggregate Thing has crudish { name: string }
+  subdomain Sub { context C has handlers {
+    aggregate Thing has crud { name: string }
   } }
-  api SubApi has scaffoldApi(of: Sub)
+  api SubApi has routes(of: Sub)
   ui WebApp {
     framework: react
     ${members}
@@ -43,7 +43,7 @@ const ops = (body: string): string =>
     "",
     `    valueObject Tag { label: string }
     event Bumped { by: int  note: string }
-    aggregate Order has crudish {
+    aggregate Order has crud {
       total: int
       tag: Tag?
       function f(a: int): int = a
@@ -55,7 +55,7 @@ const ops = (body: string): string =>
 const softDeletableSource = (proj: string, tail = ""): string => `
 system S {
   capability softDeletable { isDeleted: bool  filter this.isDeleted == false }
-  subdomain D { context C has scaffoldHandlers {
+  subdomain D { context C has handlers {
     aggregate Order is softDeletable { status: string }
     ${proj}
   }}
@@ -65,10 +65,7 @@ ${tail}
 export const ROWS_A: Record<string, SlotRow> = {
   "ApiStatus.error": {
     resolves: "loom.api-status-unknown",
-    fixture: fx(
-      deployed(`  api A has scaffoldApi(of: D) { httpStatus Nothing -> 418 }`),
-      "Nothing",
-    ),
+    fixture: fx(deployed(`  api A has routes(of: D) { httpStatus Nothing -> 418 }`), "Nothing"),
   },
   "Apply.param": { binds: "the event binder of an `apply(e: Event)` handler, scoped to its body" },
   "AuthBlock.provider": {
@@ -96,7 +93,7 @@ export const ROWS_A: Record<string, SlotRow> = {
     fixture: fx(
       sys(
         "",
-        `    aggregate Order has crudish { total: int  operation close(n: int) { total := n } }
+        `    aggregate Order has crud { total: int  operation close(n: int) { total := n } }
     domainService S { operation f(o: Order): bool { return can o.open(1) } }`,
       ),
       "open",
@@ -176,7 +173,7 @@ export const ROWS_A: Record<string, SlotRow> = {
   "GatheredPart.path": { free: "the URL mount path a gateway serves a web deployable under" },
   "HandlerRef.handler": {
     resolves: "loom.route-handler-unresolved",
-    fixture: fx(deployed(`  api A has scaffoldApi(of: D) { route POST "/x" -> C.Ghost }`), "Ghost"),
+    fixture: fx(deployed(`  api A has routes(of: D) { route POST "/x" -> C.Ghost }`), "Ghost"),
   },
   "I18nBlock.source": {
     resolves: "loom.i18n-source-invalid",
@@ -194,7 +191,7 @@ export const ROWS_A: Record<string, SlotRow> = {
   "ImplementsDecl.cap": {
     resolves: "loom.unknown-capability",
     fixture: fx(
-      `system S { subdomain D { context C has scaffoldHandlers { aggregate Thing is Ghost has crudish { name: string } } } }`,
+      `system S { subdomain D { context C has handlers { aggregate Thing is Ghost has crud { name: string } } } }`,
       "Ghost",
     ),
   },
@@ -211,11 +208,7 @@ export const ROWS_A: Record<string, SlotRow> = {
     fixture: fx(deployed().replace("use: pg", "use: pg index: [Ghost.name]"), "Ghost"),
   },
   "LayoutProp.value": {
-    resolves: "loom.page-layout-unknown",
-    fixture: fx(
-      uiWith(`page P { route: "/a" layout: ghost body: Stack { Text { "x" } } }`),
-      "ghost",
-    ),
+    free: "a removed spelling: `layout:` is refused whole by loom.removed-layout, its name is never resolved",
   },
   "LiteralAuthValue.value": {
     free: "a literal issuer URL or client id; compared with the IdP at runtime, not a declared name",

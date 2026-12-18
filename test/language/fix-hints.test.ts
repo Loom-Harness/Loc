@@ -306,13 +306,13 @@ describe("fix-hints", () => {
     const fixed = await closesTheLoop(
       `system Shop {
   subdomain Sales {
-    context Orders has scaffoldHandlers {
-      aggregate Order has crudish { name: string }
+    context Orders has handlers {
+      aggregate Order has crud { name: string }
     }
   }
   storage pg { type: postgres }
   resource st { for: Orders, kind: state, use: pg }
-  api ShopApi has scaffoldApi(of: Sales)
+  api ShopApi has routes(of: Sales)
   ui Admin {
     area Back {
       page Board {

@@ -442,7 +442,7 @@ export function buildApiModule(agg: FrontendAggregate, options: ApiModuleOptions
 
   // useDelete<Agg> — canonical hard delete (DELETE /<tag>/{id}).  Gated on
   // the IR lifecycle: emitted only when the aggregate has a canonical
-  // `destroy` (declared or via `crudish`), so plain aggregates' API modules
+  // `destroy` (declared or via `crud`), so plain aggregates' API modules
   // are unchanged.  Pairs with the `api.delete` helper, which the shell
   // emits under the same condition.
   if (contractOps.some((o) => o.kind === "destroy")) {

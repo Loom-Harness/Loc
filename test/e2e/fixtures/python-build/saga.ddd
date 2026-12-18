@@ -9,8 +9,8 @@
 // transaction.
 system FulfillmentSys {
   subdomain Fulfillment {
-    context Fulfillment has scaffoldHandlers {
-      aggregate Order has crudish {
+    context Fulfillment has handlers {
+      aggregate Order has crud {
         customerId: string
         status: string
         total: int
@@ -55,7 +55,7 @@ system FulfillmentSys {
     }
   }
 
-  api FulfillmentApi has scaffoldApi(of: Fulfillment)
+  api FulfillmentApi has routes(of: Fulfillment)
 
   storage pg { type: postgres }
   resource fulfillmentState { for: Fulfillment, kind: state, use: pg }

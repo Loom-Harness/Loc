@@ -108,28 +108,26 @@ export interface AppShellVM {
    *  `Suspense` whose fallback is the pack's loader. */
   lazyPages: ImportVM[];
   /** Every route the Router renders inside the AppShell chrome, in
-   *  source order.  Pages with `layout: none` are routed via
+   *  source order.  Pages under `frame: none` are routed via
    *  `outOfShellRoutes` instead — they mount at the top of the
    *  router with no header / sidebar / main padding. */
   routes: RouteVM[];
-  /** Routes that mount OUTSIDE the AppShell chrome — one per page
-   *  that declared `layout: none`.  Rendered as sibling `<Route>`
+  /** Routes that mount OUTSIDE the AppShell chrome — the pages
+   *  under `frame: none`.  Rendered as sibling `<Route>`
    *  entries to the AppShell layout-route in App.tsx.  Empty when
    *  no page opted out, in which case the template emits zero
    *  out-of-shell route entries. */
   outOfShellRoutes: RouteVM[];
-  /** step 2: one entry per declared named `layout` SystemMember
-   *  that's actually referenced by at least one page in this ui.  Each
-   *  emits a `function <Name>Layout() { … <Outlet /> … }` component
-   *  in App.tsx plus a matching `<Route element={<Name>Layout />}>`
-   *  wrapping the routes that opted into it. */
+  /** One entry per area `frame:`.  Each emits a `function <Name>Layout() { … }`
+   *  component in App.tsx plus a matching `<Route element={<Name>Layout />}>`
+   *  wrapping the area's routes. */
   namedLayouts: NamedLayoutVM[];
   /** True when `namedLayouts.length > 0`.  Drives conditional pack
    *  imports in the AppShell template — Box/Card/Container/Grid/Image/
-   *  Badge are pre-imported for layout-slot JSX and are unused (Biome
-   *  flags) when no named layouts exist. */
+   *  Badge are pre-imported for frame JSX and are unused (Biome
+   *  flags) when no area frame exists. */
   hasNamedLayouts: boolean;
-  /** True when at least one named layout's slot uses programmatic
+  /** True when at least one area frame uses programmatic
    *  navigation.  Gates the `useNavigate` import — unused otherwise. */
   anyLayoutUsesNavigate: boolean;
   /** One section per construct kind that has at least one entry. */
@@ -185,25 +183,18 @@ export interface AppShellVM {
   backToHomeText?: string;
 }
 
-/** A named-layout wrapper view-model.  Each slot's JSX is the
- *  pre-walked output of the layout slot's ExprIR; `hasX` flags let
- *  the template skip empty slots cleanly. */
+/** An area-frame wrapper view-model: the layout route that holds the area's
+ *  pages, with the frame's pre-walked JSX. */
 export interface NamedLayoutVM {
   name: string;
-  hasHeader: boolean;
-  headerJsx: string;
-  hasSidebar: boolean;
-  sidebarJsx: string;
-  hasFooter: boolean;
-  footerJsx: string;
-  /** Any slot uses a `Button { to: }` (or other primitive that
+  /** The frame uses a `Button { to: }` (or other primitive that
    *  lowers to `navigate(...)`).  Template injects
    *  `const navigate = useNavigate()` at the top of the wrapper
    *  function when set. */
   usesNavigate: boolean;
-  /** Any slot renders a gated `NavLink`: the wrapper binds `currentUser`. */
+  /** The frame renders a gated `NavLink`: the wrapper binds `currentUser`. */
   usesCurrentUser?: boolean;
-  /** Routes that opted into this layout (page name + path JSX). */
+  /** The pages routed through this frame (page name + path JSX). */
   routes: RouteVM[];
 }
 

@@ -25,14 +25,14 @@ import { generateSystemFiles } from "../../_helpers/index.js";
 const SRC = `
 system Money {
   subdomain Sales {
-    context Orders has scaffoldHandlers {
+    context Orders has handlers {
       enum OrderStatus { Draft Confirmed }
 
       valueObject Rate { factor: decimal  label: string }
 
       event OrderRated { order: Order id, factor: decimal, at: datetime }
 
-      aggregate Order has crudish {
+      aggregate Order has crud {
         code: string
         lineCount: int
         total: money
@@ -79,7 +79,7 @@ system Money {
       }
     }
   }
-  api SalesApi has scaffoldApi(of: Sales) {
+  api SalesApi has routes(of: Sales) {
     route GET "/orders/{orderId}/unit-factor" -> Orders.GetUnitFactor
   }
   storage pg { type: postgres }
@@ -95,8 +95,8 @@ system Money {
 const BROKER_SRC = `
 system Broker {
   subdomain Sales {
-    context Orders has scaffoldHandlers {
-      aggregate Order has crudish {
+    context Orders has handlers {
+      aggregate Order has crud {
         code: string
         factor: decimal
         operation rate(newFactor: decimal) {
@@ -136,13 +136,13 @@ system Broker {
 const API_SRC = `
 system Cross {
   subdomain Sales {
-    context Orders has scaffoldHandlers {
-      aggregate Order has crudish { code: string  factor: decimal }
+    context Orders has handlers {
+      aggregate Order has crud { code: string  factor: decimal }
     }
   }
   subdomain Fulfilment {
     context Shipping {
-      aggregate Shipment has crudish { orderCode: string }
+      aggregate Shipment has crud { orderCode: string }
       workflow fulfil {
         create(orderId: Orders.Order id) {
           let o = orders.getOrderById(orderId)
@@ -151,7 +151,7 @@ system Cross {
       }
     }
   }
-  api OrdersApi has scaffoldApi(of: Sales)
+  api OrdersApi has routes(of: Sales)
   storage primary { type: postgres }
   resource ordersState   { for: Orders,   kind: state, use: primary }
   resource shippingState { for: Shipping, kind: state, use: primary }

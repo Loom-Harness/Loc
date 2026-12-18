@@ -115,7 +115,6 @@ import { walkerModelOfContract, walkerWorkflowsOf } from "../_walker/walker-mode
 import { renderVueApps, VUE_APPS_PATH } from "./apps.js";
 import { renderVueChartRuntime } from "./chart-runtime.js";
 import { addComponentImports } from "./component-imports.js";
-import { prepareVueNamedLayouts } from "./layouts-emitter.js";
 import {
   renderVueLocaleComposable,
   renderVueLocaleSwitcher,
@@ -239,8 +238,7 @@ export function generateVueFromContract(
   // shim + `src/locales/en.json`.  Empty catalog → no translation runtime, walk
   // sites pass `undefined` and output stays byte-identical to pre-i18n.
   const i18nEnabled =
-    collectUiMessages(ui, contractUi.layouts).length > 0 ||
-    uiUsesLocaleSwitcher(ui, contractUi.components);
+    collectUiMessages(ui).length > 0 || uiUsesLocaleSwitcher(ui, contractUi.components);
   // Two or more locales ship (the source plus a translated catalog): the shell
   // header carries the `LocaleSwitcher` and the routed tree re-renders on a
   // switch.  Set where the translated catalogs are emitted, below.
@@ -250,7 +248,6 @@ export function generateVueFromContract(
   pack.setChromeI18n(i18nEnabled);
   const walkerModel = walkerModelOfContract(contract, contextNames);
   const formScope = {
-    layouts: contractUi.layouts,
     model: walkerModelOfContract(contract, contextNames, "contexts"),
     sentences: pack.manifest.sentenceChrome ?? [],
     implicitModelText: vueTarget.modelTextImplicitSites === true,
@@ -532,44 +529,7 @@ export function generateVueFromContract(
     );
   }
 
-  // Named layouts.  A page selects one via `layout: <Name>`;
-  // `layout: none` mounts outside all chrome.  When any page uses a
-  // non-default layout we restructure into nested vue-router routes:
-  // the default chrome moves to `src/layouts/DefaultLayout.vue`, App.vue
-  // becomes a thin `<router-view />` host, and each named layout is its
-  // own SFC.  Default-only uis keep the flat router + chrome-in-App.vue
-  // shape (byte-identical).
-  const namedLayoutPages = new Map<string, PageIR[]>();
-  const nonePages: PageIR[] = [];
-  const defaultPages: PageIR[] = [];
-  for (const page of pages) {
-    if (page.layout?.kind === "named") {
-      const bucket = namedLayoutPages.get(page.layout.ref) ?? [];
-      bucket.push(page);
-      namedLayoutPages.set(page.layout.ref, bucket);
-    } else if (page.layout?.kind === "preset" && page.layout.name === "none") {
-      nonePages.push(page);
-    } else {
-      defaultPages.push(page);
-    }
-  }
-  const preparedLayouts = prepareVueNamedLayouts(
-    ui,
-    contractUi.layouts,
-    pack,
-    contractUi.components,
-    externComponentNames,
-    i18nEnabled,
-  );
-  const useLayouts = preparedLayouts.length > 0 || nonePages.length > 0;
-  for (const l of preparedLayouts) out.set(`src/layouts/${l.name}.vue`, l.content);
-
-  out.set(
-    "src/router.ts",
-    useLayouts
-      ? renderNestedRouter({ defaultPages, nonePages, namedLayoutPages }, routerBasename)
-      : renderRouter(pages, routerBasename),
-  );
+  out.set("src/router.ts", renderRouter(pages, routerBasename));
 
   // Page objects + the Playwright e2e harness (vue-frontend-plan.md).
   // Page objects are framework-neutral — testid/DOM only,
@@ -715,24 +675,17 @@ export function generateVueFromContract(
   // dependency and the entry loads its stylesheets.
   const themeFonts = prepareThemeFonts(host.theme, pack.manifest.name);
   out.set("src/main.ts", withFontImports(renderShell(pack, "main", { authUi }), themeFonts));
-  // App root.  Default-only uis render the pack chrome straight into
-  // App.vue (the flat-router shape).  When named layouts are in play the
-  // chrome moves to `src/layouts/DefaultLayout.vue` and App.vue is a thin
-  // `<router-view />` host that mounts the channel handlers once for
-  // every layout.
-  // Sidebar: an explicit `ui.menu { … }` wins (via the shared
-  // `deriveSidebarFromUi` mirror — same driver as React/Svelte); the
-  // scaffold-origin grouping is the default otherwise.  `authUi` lets
-  // `deriveSidebarFromUi` render a `requiresJs` gate on any entry whose
-  // linked page declares a `requires` clause, so the app-shell can hide a
+  // App root: the pack chrome renders straight into App.vue.
+  // Sidebar: the scaffold-origin grouping, with the ui's own custom pages
+  // MERGED in (the shared `deriveSidebarFromUi`, same driver as React/Svelte).
+  // `authUi` lets `deriveSidebarFromUi` render a `requiresJs` gate on any entry
+  // whose linked page declares a `requires` clause, so the app-shell can hide a
   // forbidden page's nav link at runtime.
-  // With no explicit `ui.menu` block the ui's own custom pages MERGE into the
-  // scaffold grouping instead of replacing it (M-FT.6 / finding C1).
   const sidebarOverride = deriveSidebarFromUi(
     ui,
     pageCtx,
     authUi,
-    deriveNavSections(defaultPages, pageCtx, authUi),
+    deriveNavSections(pages, pageCtx, authUi),
     { nameLabelKeys: true },
   );
   const navSections: Array<{
@@ -767,7 +720,7 @@ export function generateVueFromContract(
           requiresJs: e.requiresJs,
         })),
       }))
-    : deriveNavSections(defaultPages, pageCtx, authUi);
+    : deriveNavSections(pages, pageCtx, authUi);
   // Bind the session user in the app-shell only when a nav entry is actually
   // gated — an unused `currentUser` binding would be a vue-tsc error.
   const navUsesSession = navSections.some((s) =>
@@ -778,8 +731,7 @@ export function generateVueFromContract(
   // source string (byte-identical to the pre-i18n shell).  The Vue form is a
   // text-interpolation `{{ t("chrome.skipToContent", "Skip to content") }}`,
   // and the `t` import is gated on `i18nEnabled` with a per-render-site
-  // relative path (App.vue → `./i18n`; the one-level-deeper DefaultLayout.vue →
-  // `../i18n`).
+  // relative path (App.vue → `./i18n`).
   const skipToContentText = shellChromeText("skipToContent", i18nEnabled);
   // The primary-navigation landmark's `aria-label` — an attribute fragment (NO
   // leading space; the template keeps the surrounding whitespace): Vue's bound
@@ -817,39 +769,17 @@ export function generateVueFromContract(
     // ref that keys the routed tree.  Both off ⇒ the shell is byte-identical.
     localeSwitchable,
   };
-  if (useLayouts) {
-    // The chrome (and its toast/realtime hosts) move OUT of App.vue into
-    // DefaultLayout — but that file sits a directory deeper than `src/`,
-    // so the app-shell's `./lib/toast` / `./components` imports wouldn't
-    // resolve there.  Both hosts stay off the layout (matching the
-    // realtime host's existing behaviour); RealtimeHandlers re-mounts once
-    // in App.vue via app-root.
-    out.set(
-      "src/layouts/DefaultLayout.vue",
-      renderShell(pack, "app-shell", {
-        ...chromeVM,
-        hasRealtimeHandlers: false,
-        hasToastHost: false,
-        // DefaultLayout.vue sits one directory deeper than `src/`.
-        i18nImportPath: "../lib/locale",
-        srcPrefix: "../",
-        sessionImportPath: "../auth/session",
-      }),
-    );
-    out.set("src/App.vue", renderShell(pack, "app-root", { hasRealtimeHandlers }));
-  } else {
-    out.set(
-      "src/App.vue",
-      renderShell(pack, "app-shell", {
-        ...chromeVM,
-        i18nImportPath: "./lib/locale",
-        srcPrefix: "./",
-        sessionImportPath: "./auth/session",
-      }),
-    );
-  }
+  out.set(
+    "src/App.vue",
+    renderShell(pack, "app-shell", {
+      ...chromeVM,
+      i18nImportPath: "./lib/locale",
+      srcPrefix: "./",
+      sessionImportPath: "./auth/session",
+    }),
+  );
 
-  // The gateway's apps, when a page or layout renders `Apps {}`.
+  // The gateway's apps, when a page renders `Apps {}`.
   if ([...out.values()].some((c) => c.includes("components/Apps.vue"))) {
     out.set(VUE_APPS_PATH, renderVueApps(i18nEnabled));
   }
@@ -1026,80 +956,9 @@ function renderRouter(pages: PageIR[], bakedBasename?: string): string {
   return lines.join("\n");
 }
 
-/** Nested-route table for the named-layouts shape: `layout: none` pages
- *  mount top-level (no chrome), each named layout wraps its pages as
- *  `children`, and the default `DefaultLayout` chrome wraps the rest +
- *  the NotFound catch-all. */
-function renderNestedRouter(
-  buckets: {
-    defaultPages: PageIR[];
-    nonePages: PageIR[];
-    namedLayoutPages: ReadonlyMap<string, PageIR[]>;
-  },
-  bakedBasename?: string,
-): string {
-  const { defaultPages, nonePages, namedLayoutPages } = buckets;
-  const layoutNames = [...namedLayoutPages.keys()].sort();
-  const lines: string[] = [];
-  lines.push("// Auto-generated.  Do not edit by hand.");
-  lines.push(`import { createRouter, createWebHistory } from "vue-router";`);
-  lines.push(`import NotFound from "./pages/NotFound.vue";`);
-  lines.push(`import DefaultLayout from "./layouts/DefaultLayout.vue";`);
-  for (const name of layoutNames) {
-    lines.push(`import ${name}Layout from "./layouts/${name}.vue";`);
-  }
-  lines.push("");
-  pushBasename(lines, bakedBasename);
-  lines.push("");
-  lines.push("export const router = createRouter({");
-  lines.push("  history: createWebHistory(basename),");
-  lines.push("  routes: [");
-  // `layout: none` — top-level, no chrome.
-  for (const page of nonePages) {
-    lines.push(
-      `    { path: ${JSON.stringify(page.route!)}, component: ${lazyPageComponent(page)} },`,
-    );
-  }
-  // Named layouts — each wraps its pages as children.  The parent is a
-  // pathless (`path: ""`) layout route: children keep their absolute
-  // paths, so the empty parent path is a grouping anchor (and satisfies
-  // vue-router's `RouteRecordRaw`, which requires a string `path`).
-  for (const name of layoutNames) {
-    lines.push("    {");
-    lines.push(`      path: "",`);
-    lines.push(`      component: ${name}Layout,`);
-    lines.push("      children: [");
-    for (const page of namedLayoutPages.get(name)!) {
-      lines.push(
-        `        { path: ${JSON.stringify(page.route!)}, component: ${lazyPageComponent(page)} },`,
-      );
-    }
-    lines.push("      ],");
-    lines.push("    },");
-  }
-  // Default chrome — the rest + the NotFound catch-all.
-  lines.push("    {");
-  lines.push(`      path: "",`);
-  lines.push("      component: DefaultLayout,");
-  lines.push("      children: [");
-  for (const page of defaultPages) {
-    lines.push(
-      `        { path: ${JSON.stringify(page.route!)}, component: ${lazyPageComponent(page)} },`,
-    );
-  }
-  lines.push(`        { path: "/:pathMatch(.*)*", component: NotFound },`);
-  lines.push("      ],");
-  lines.push("    },");
-  lines.push("  ],");
-  lines.push("});");
-  lines.push("");
-  return lines.join("\n");
-}
-
 // ---------------------------------------------------------------------------
 // Nav sections — default sidebar derived from scaffold page origins
-// (Aggregates / Workflows).  Explicit `menu { … }` blocks
-// arrive with the parity slice (`deriveSidebarFromUi` mirror).
+// (Aggregates / Workflows).
 // ---------------------------------------------------------------------------
 
 function deriveNavSections(

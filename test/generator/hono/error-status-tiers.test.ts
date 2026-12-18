@@ -27,8 +27,8 @@ const SYSTEM = `
 system S {
   roles { admin }
   subdomain M {
-    context Sales has scaffoldHandlers {
-      aggregate Order has crudish {
+    context Sales has handlers {
+      aggregate Order has crud {
         sku: string
         invariant sku.length > 0
         operation cancel() when sku.length > 0 {
@@ -37,7 +37,7 @@ system S {
       }
     }
   }
-  api SalesApi has scaffoldApi(of: M)
+  api SalesApi has routes(of: M)
   user { id: string  role: string }
   storage primary { type: postgres }
   resource salesState { for: Sales, kind: state, use: primary }

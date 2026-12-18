@@ -20,7 +20,7 @@ import { generateSystemFiles } from "../../_helpers/index.js";
 const SRC = `
 system Acme {
   subdomain Support {
-    context Desk has scaffoldHandlers {
+    context Desk has handlers {
       enum Severity { Low, Normal, High }
 
       valueObject Window {
@@ -31,9 +31,9 @@ system Acme {
         }
       }
 
-      aggregate Agent has crudish { name: string }
+      aggregate Agent has crud { name: string }
 
-      aggregate Ticket has crudish {
+      aggregate Ticket has crud {
         code: string
         note: string?
         assignee: Agent id?
@@ -56,7 +56,7 @@ system Acme {
       }
     }
   }
-  api DeskApi has scaffoldApi(of: Support)
+  api DeskApi has routes(of: Support)
   storage pg { type: postgres }
   resource deskState { for: Desk, kind: state, use: pg }
   storage mail { type: smtp, config: { from: "no-reply@desk.example" } }

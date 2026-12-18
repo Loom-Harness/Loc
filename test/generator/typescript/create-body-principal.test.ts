@@ -13,7 +13,7 @@ system S {
   user { id: string  tenantId: string }
   tenancy by user.tenantId of Org
   subdomain Core {
-    context C has scaffoldHandlers {
+    context C has handlers {
       aggregate Org {
         name: string
         create(name: string) {
@@ -41,7 +41,7 @@ system S {
         create(e: Kicked) by e.org {
           let os = Org.all(OrgWithId(e.org)) ignoring *
           for o in os {
-            as tenant o { let s = Stamp.create(label: "first") }
+            with organizationContext.org = e.org { let s = Stamp.create(label: "first") }
           }
         }
       }
@@ -52,7 +52,7 @@ system S {
   }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  api SApi has scaffoldApi(of: Core)
+  api SApi has routes(of: Core)
   deployable api { platform: node, contexts: [C], dataSources: [st], port: 3000, auth: required, serves: SApi }
 }
 `;
@@ -79,10 +79,10 @@ describe("create body that reads currentUser (node)", () => {
     expect(routes).toMatch(/Org\.create\(\{[^}]*\}, currentUser\)/);
   });
 
-  it("hands a workflow create inside `as tenant` the block's system principal", async () => {
+  it("hands a workflow create inside `with` the block's principal", async () => {
     const files = await generateSystemFiles(SRC);
     const wf = file(files, "host/workflows.ts");
-    expect(wf).toMatch(/runAsEventOrigin\([^\n]*\n\s*const currentUser = systemPrincipal\(\);/);
+    expect(wf).toMatch(/runInOrg\([^\n]*async \(currentUser\) => \{/);
     expect(wf).toMatch(/Stamp\.create\(\{[^}]*\}, currentUser\)/);
   });
 

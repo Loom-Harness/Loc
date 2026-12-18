@@ -201,6 +201,8 @@ export function printStructural(node: AstNode): string {
       return printAuthBlock(node as AuthBlock);
     case "TenancyDecl":
       return printTenancyDecl(node as import("../generated/ast.js").TenancyDecl);
+    case "TenancyBlock":
+      return printTenancyBlock(node as import("../generated/ast.js").TenancyBlock);
     case "TestE2E":
       return printTestE2E(node as TestE2E);
     case "Ui":
@@ -347,6 +349,7 @@ function printSubdomain(node: Subdomain): string {
   const items = [
     ...node.permissions.map(printPermissionsBlock),
     ...node.sensitivity.map((b) => `sensitivity { ${b.tags.join(", ")} }`),
+    ...node.tenancies.map(printTenancyBlock),
     ...node.contexts.map(printBoundedContext),
   ];
   return declBlock(`subdomain ${node.name}`, () => items);
@@ -417,6 +420,12 @@ function printTenancyDecl(node: import("../generated/ast.js").TenancyDecl): stri
   // surface syntax (multi-tenancy).  Both slots are cross-references
   // (1b.1); print the source text like every other cross-ref printer arm.
   return `tenancy by user.${node.claim.$refText} of ${node.registry.$refText}`;
+}
+
+function printTenancyBlock(node: import("../generated/ast.js").TenancyBlock): string {
+  const head = `tenancy using ${node.registry.$refText}`;
+  if (node.entries.length === 0) return head;
+  return block(head, () => node.entries.map((e) => `${e.kind} using ${printMacroCall(e.binding)}`));
 }
 
 function printLayout(node: Layout): string {
@@ -631,7 +640,10 @@ function printUiNotification(node: import("../generated/ast.js").UiNotification)
 
 function printPage(node: Page): string {
   const params = node.params.length > 0 ? `(${node.params.map(printParameter).join(", ")})` : "";
-  return block(`page ${node.name}${params}`, () => node.props.map(printPageProp));
+  // The menu metadata the scaffold macros synthesise has no source spelling
+  // (`menu { … }` is a removed form), so an ejected page carries none.
+  const written = node.props.filter((p) => !(p.$type === "PageMenuMeta" && !p.legacySpelling));
+  return block(`page ${node.name}${params}`, () => written.map(printPageProp));
 }
 
 function printPageProp(node: PageProp): string {

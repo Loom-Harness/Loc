@@ -2,10 +2,10 @@
 // used both as capability filters and as a parameterised find criterion.
 system Crit {
   subdomain Sales {
-    context Orders has scaffoldHandlers {
+    context Orders has handlers {
       criterion Active of Order = !this.archived
       criterion InRegion(region: string) of Order = this.region == region
-      aggregate Order has crudish {
+      aggregate Order has crud {
         code: string
         region: string
         archived: bool
@@ -19,7 +19,7 @@ system Crit {
       }
     }
   }
-  api OrdersApi has scaffoldApi(of: Sales) {
+  api OrdersApi has routes(of: Sales) {
     route GET "/recent_orders" -> Orders.ListOrdersRecent
   }
   storage primary { type: postgres }

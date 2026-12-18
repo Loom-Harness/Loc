@@ -21,7 +21,7 @@ system Demo {
     context C {
       valueObject Coin { amount: decimal  currency: string }
       event Placed { qty: int }
-      aggregate Order has crudish {
+      aggregate Order has crud {
         qty: int
         price: Coin
       }

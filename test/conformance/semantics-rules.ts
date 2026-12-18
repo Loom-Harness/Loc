@@ -1800,7 +1800,7 @@ export const SEMANTICS_RULES: readonly SemanticsRule[] = [
     title:
       "An audit entry's `actor` is the principal's declared `user` shape — by declared name, nothing else — or null",
     trigger:
-      "`field-mask.ddd` (`auth: required`, `user { id, role, permissions }`, an aggregate-wide `audited` aggregate): create, an audited operation and the crudish update, then `GET /api/employees/{id}/history` as the dev-stub principal whose claims carry two undeclared keys (`tenantId`, `orgId`)",
+      "`field-mask.ddd` (`auth: required`, `user { id, role, permissions }`, an aggregate-wide `audited` aggregate): create, an audited operation and the crud update, then `GET /api/employees/{id}/history` as the dev-stub principal whose claims carry two undeclared keys (`tenantId`, `orgId`)",
     observable:
       "every trail entry's `actor` is `{ id, role, permissions }` with the principal's values — the same body `/api/auth/me` answers — never an undeclared claim, a derived tenancy member (`orgPath` / `rootOrg`), a PascalCase key, a bare `{ id }`, or null under auth; with no auth (`audit-history.ddd`) it is null",
     // The split when raised (wave C3 3d, D1): node stored the request principal
@@ -1860,11 +1860,11 @@ export const SEMANTICS_RULES: readonly SemanticsRule[] = [
     title:
       "The generated `update` body is a JSON Merge Patch: an absent key keeps the stored value, `null` clears a `T?` field",
     trigger:
-      "`merge-patch-update.ddd`: a `has crudish` aggregate with required and optional fields of every shape plus a one-member and a two-member rule, updated by patches that omit fields, null an optional one, null a required one, and carry one member of the two-member rule",
+      "`merge-patch-update.ddd`: a `has crud` aggregate with required and optional fields of every shape plus a one-member and a two-member rule, updated by patches that omit fields, null an optional one, null a required one, and carry one member of the two-member rule",
     observable:
       'an omitted key reads back unchanged; `null` clears an optional field; `null` on a required field is 422 `{ pointer, message: "<field> is required" }` before the row loads; `{}` is a 204 no-op; a rule is a wire 422 only when the patch carries every member it reads, otherwise the domain floor judges the merged state',
     // The update operation is recognised from its SHAPE — `update(...)` whose
-    // body only assigns each parameter to the same-named field — so the crudish
+    // body only assigns each parameter to the same-named field — so the crud
     // update keeps its contract after `unfold`.  One predicate decides it for
     // every backend (`mergePatchFields`, src/ir/util/merge-patch.ts), and the
     // same module says which members a rule reads (`ruleMembers`).  Before the

@@ -23,11 +23,11 @@ const system = (
 ): string => `
   system Demo {${i18n}
     subdomain S {
-      context C has scaffoldHandlers {
-        aggregate Doc has crudish { name: string }
+      context C has handlers {
+        aggregate Doc has crud { name: string }
       }
     }
-    api DemoApi has scaffoldApi(of: S)
+    api DemoApi has routes(of: S)
     ui Web has scaffold(subdomains: [S]) {
       framework: ${framework}
       api Ops: DemoApi${uiBody}
@@ -186,7 +186,7 @@ describe("Svelte — t() and getLocale() read a $state, no remount", () => {
 // ---------------------------------------------------------------------------
 // Census: no remount key anywhere, and every `t` / `getLocale` a generated file
 // imports comes from the reactive adapter.  Walks EVERY emitted file (pages,
-// components, layouts, shell, data-grid children, pack helpers), so a new
+// components, shell, data-grid children, pack helpers), so a new
 // emitter that imports from `i18n` directly fails here.
 // ---------------------------------------------------------------------------
 
@@ -194,7 +194,6 @@ const CENSUS_UI = `
       page About {
         route: "/about"
         title: "About us"
-        layout: Frame
         state { entries: string[] }
         body: Stack {
           Heading { "All the documents" },
@@ -204,10 +203,7 @@ const CENSUS_UI = `
       }`;
 
 const censusSystem = (framework: "vue" | "svelte", design: string): string =>
-  system(framework, design, CENSUS_UI).replace(
-    "api DemoApi has scaffoldApi(of: S)",
-    "api DemoApi has scaffoldApi(of: S)\n    layout Frame {\n      header { LocaleSwitcher {} }\n      main\n    }",
-  );
+  system(framework, design, CENSUS_UI);
 
 /** Path an import specifier resolves to, relative to the project root. */
 const resolveSpec = (importer: string, spec: string): string => {
@@ -272,7 +268,7 @@ describe("reactive-adapter census — no remount, no direct i18n import of t / g
           }
         }
       }
-      // Pages, components, layouts, shell, helpers all ride the adapter.
+      // Pages, components, shell, helpers all ride the adapter.
       expect(fromAdapter).toBeGreaterThan(2);
     });
 

@@ -20,15 +20,15 @@ system C {
   tenancy by user.tenantId of Org
   subdomain Core {
     context Main {
-      aggregate Org has crudish { name: string }
-      aggregate Plan crossTenant has crudish { code: string }
-      aggregate Note is tenantOwned, auditable has crudish {
+      aggregate Org has crud { name: string }
+      aggregate Plan crossTenant has crud { code: string }
+      aggregate Note is tenantOwned, auditable has crud {
         body: string
         secret: string mask unless currentUser.role == manager
       }
-      aggregate Doc is tenantOwned, softDeletable has crudish { title: string }
-      aggregate Share is tenantOwned has crudish { doc: Doc id  grantee: string }
-      aggregate Shared is tenantOwned has crudish { title: string }
+      aggregate Doc is tenantOwned, softDeletable has crud { title: string }
+      aggregate Share is tenantOwned has crud { doc: Doc id  grantee: string }
+      aggregate Shared is tenantOwned has crud { title: string }
       policy {
         allow own on Note when currentUser.role == clerk
         allow on Shared as s where exists Share as x where x.grantee == currentUser.tenantId
@@ -121,8 +121,8 @@ describe("cached handler reads", () => {
     )
       .replace("__PLATFORM__", "node")
       .replace(
-        "    context Catalog has scaffoldHandlers {",
-        `    context Catalog has scaffoldHandlers {${HANDLERS}`,
+        "    context Catalog has handlers {",
+        `    context Catalog has handlers {${HANDLERS}`,
       );
     const loom = await buildLoomModel(src);
     const sys = loom.systems[0]!;

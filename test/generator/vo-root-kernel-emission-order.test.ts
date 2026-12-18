@@ -28,11 +28,11 @@ valueObject UnLocode {
 }
 system Kernel {
   subdomain Freight {
-    context Routing has scaffoldHandlers {
+    context Routing has handlers {
       valueObject Outer {
         origin: UnLocode
       }
-      aggregate Shipment has crudish {
+      aggregate Shipment has crud {
         reference: string
         route: Outer
         operation reroute(to: Outer) {
@@ -64,7 +64,7 @@ system Kernel {
       }
     }
   }
-  api FreightApi has scaffoldApi(of: Freight) {
+  api FreightApi has routes(of: Freight) {
     route POST "/plans" -> Routing.Plan
   }
   storage primary { type: postgres }

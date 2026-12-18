@@ -64,7 +64,7 @@ import {
  * eligible source of every aggregate in the host context
  * (unfoldable-api-derivation.md, A3 + A3.2).
  *
- *   context Ordering has scaffoldHandlers {
+ *   context Ordering has handlers {
  *     aggregate Order {
  *       code: string
  *       status: string
@@ -97,7 +97,7 @@ import {
  * is spliced once per context that serves one, unless the context declares
  * its own.
  * The list handler pages every row through the aggregate's own list read (the
- * one the derived `GET /<aggs>` runs); `scaffoldApi` does not route it, since
+ * one the derived `GET /<aggs>` runs); `routes` does not route it, since
  * that derived route still serves the list.
  *
  * Each handler now consumes the `command`/`query` contract record `_contracts-
@@ -111,11 +111,11 @@ import {
  * the declaration only aligns with reality.
  *
  * Host-local: the handlers splice into the context's own `members[]`, so the
- * subtree-splice invariant is untouched.  Pairs with `scaffoldApi`, which emits
+ * subtree-splice invariant is untouched.  Pairs with `routes`, which emits
  * the matching `route`s from the same `handlerTargets` selection — a route can
  * never target a handler this macro didn't emit. */
 export default defineMacro({
-  name: "scaffoldHandlers",
+  name: "handlers",
   target: "context",
   late: true,
   apiVersion: 1,
