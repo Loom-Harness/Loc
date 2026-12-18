@@ -45,7 +45,7 @@ export interface TenantlessBody {
  *  the timers and every context's events (a reactor may react to another
  *  context's event). */
 export function tenantlessBodies(ctx: BoundedContextIR, sys: SystemIR): TenantlessBody[] {
-  // Without `tenancy by` no body has a tenant to lack.
+  // Without a tenancy no body has a tenant to lack.
   if (!sys.tenancy) return [];
   const ticks = new Set(
     (sys.timerSources ?? []).filter((t) => t.context === ctx.name).map((t) => t.event),

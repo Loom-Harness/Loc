@@ -106,7 +106,7 @@ Non-FITS guards:
 
 | Upstream element (file) | Loom construct | Class | Note |
 |---|---|---|---|
-| `Tenant` as the tenancy root (`identity/Tenant.java`) | `tenancy by user.tenantId of Tenant`; Tenant is the registry | FITS | |
+| `Tenant` as the tenancy root (`identity/Tenant.java`) | `tenancy using Tenant` + `tenant: user.tenantId` on the deployables; Tenant is the registry | FITS | |
 | Tenant activate/deactivate + events (`Tenant.java`) | operations + `published event` | FITS | |
 | `RegistrationInvitation` + availability (`RegistrationInvitation.java`) | entity part `invitations` + `function isRegistrationAvailableThrough` + part invariants | FITS | |
 | offer / redefine / withdraw invitation (`Tenant.java`) | `when active` operations, map-rebuild of the part list | FITS | Same part-rebuild caveat as Task, but invitations are keyed by `invitationId` |
@@ -164,7 +164,7 @@ Excluded from the counts:
 ## Tenancy
 
 What fits very well:
-- `tenancy by user.tenantId of Tenant` + `is tenantOwned` replaces three things upstream does by hand:
+- `tenancy using Tenant` + `tenant: user.tenantId` + `is tenantOwned` replaces three things upstream does by hand:
   - The `TenantId` argument threaded through every repository method (`backlogItemOfId(tenantId, id)`).
   - The `tenantId` field and stamp on every aggregate.
   - The 14 distinct "must be of the same tenant" asserts. Reference admission probes every `X id` written by a save under the caller's read scope (`backlogItem.repository.ts` `save()`: `admit0..admitForeign0`). A foreign-tenant id is answered as a non-existent reference (23503 → 404/422). In the generated code every read carries `eq(tenantId, currentUser.operatingOrg)` (`read-scopes.ts`).

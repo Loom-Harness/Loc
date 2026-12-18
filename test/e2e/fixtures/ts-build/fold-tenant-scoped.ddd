@@ -15,8 +15,8 @@
 system FoldTenancy {
   roles { admin }
   user { id: guid  tenantId: string  role: string }
-  tenancy by user.tenantId of Org
   subdomain Core {
+    tenancy using Org
     context Main has handlers {
       event Paid is tenantOwned { acct: Acct id, amount: int }
       event Opened is tenantOwned { ledger: Ledger id, owner: string }
@@ -83,5 +83,6 @@ system FoldTenancy {
     serves: MainApi
     port: 4000
     auth: required
+    tenant: user.tenantId
   }
 }

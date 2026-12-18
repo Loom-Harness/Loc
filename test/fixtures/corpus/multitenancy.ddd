@@ -11,9 +11,8 @@ system Multitenancy {
   roles { admin }
   user { id: string  tenantId: string  role: string }
 
-  tenancy by user.tenantId of Org
-
   subdomain Core {
+    tenancy using Org
     context Directory has handlers {
       aggregate Org has crud {
         name: string
@@ -57,6 +56,7 @@ system Multitenancy {
     serves: CoreApi
     port: 4000
     auth: required
+    tenant: user.tenantId
   }
 
   test e2e "a multitenant context keeps each org's rows; a shared context is read by every org" against d {

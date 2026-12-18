@@ -11,9 +11,8 @@ system EventOrg {
   user { id: string  tenantId: string  role: string }
   roles { admin }
 
-  tenancy by user.tenantId of Org
-
   subdomain Core {
+    tenancy using Org
     context Billing has handlers {
       aggregate Org has crud {
         name: string
@@ -51,6 +50,7 @@ system EventOrg {
     serves: CoreApi
     port: 4000
     auth: required
+    tenant: user.tenantId
   }
 
   test e2e "a tenant event raised on shared data folds under the raiser's org" against d {

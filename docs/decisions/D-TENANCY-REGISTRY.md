@@ -1,4 +1,4 @@
-# D-TENANCY-REGISTRY — registry named in `tenancy by … of X` + a `tenantRegistry` capability
+# D-TENANCY-REGISTRY — registry named in `tenancy using X` + a `tenantRegistry` capability
 
 **Status:** PINNED — **amended by D-TENANCY-FLAT** (owner ruling, 2026-11-09): the capability provides no `dataKey` and no path stamp, and `parent` is an ordinary mutable field: a move is an author-written operation.
 
@@ -7,13 +7,14 @@ plain tenant-scoped (it is created before its own tenant context exists, and is
 self-keyed with no `TenantId` column) nor shared data (that would leak every
 org). An early draft made it a `platform` aggregate mode.
 
-**Decision.** The registry is a **system-level fact** named in `tenancy by
-user.tenantId of Organization`. It carries an explicit, unfoldable **`implements
+**Decision.** The registry is a **system-level fact** named by the
+`tenancy using Organization` block in the subdomain that declares it. It carries an explicit, unfoldable **`implements
 "tenantRegistry"` capability** that **provides** an immutable self-referential
 `parent: Self id?` + a managed `dataKey` path + the path-stamp — fields come from
-the local capability, never injected by the distant `tenancy by` line
+the local capability, never injected by the distant `tenancy using` block
 (verify-don't-inject). Loom **verifies** cardinality (exactly one
-`tenantRegistry`) + the `of …` cross-link + that the claim field exists — **not**
+`tenantRegistry`) + the `tenancy using …` cross-link + that the claim field
+named by the deployables' `tenant: user.<claim>` exists — **not**
 field-conformance (the capability provides the fields by construction).
 **Reparent is out of scope** (immutable `parent` ⇒ permanent paths; rare org
 moves are an offline migration).

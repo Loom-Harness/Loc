@@ -66,8 +66,8 @@ const softDeleteSystem = (platform: string) => `
 const tenancySystem = (platform: string) => `
   system ProjTSys {
     user { id: guid  tenantId: string }
-    tenancy by user.tenantId of Org
     subdomain Sales {
+      tenancy using Org
       context Orders has handlers {
         aggregate Order is tenantOwned has crud {
           code: string
@@ -98,7 +98,7 @@ const tenancySystem = (platform: string) => `
       dataSources: [ordersState]
       serves: SalesApi
       port: 3001
-      auth: required
+      auth: required tenant: user.tenantId
     }
   }
 `;

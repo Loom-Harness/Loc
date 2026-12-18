@@ -3,6 +3,8 @@ import { groupedOperand, groupedOperands } from "../generator/_expr/grouping.js"
 import { isDescendingSort } from "../generator/typescript/render-expr.js";
 import { CACHE_STATUS_HEADER } from "../ir/plan/cache.js";
 import { polymorphicReadOperations } from "../ir/plan/repo-polymorphic.js";
+import { routeSuccess } from "../ir/plan/route-success.js";
+import { seededOrgId, tenantSourceOf } from "../ir/plan/tenant-source.js";
 import type {
   AggregateIR,
   ApiIR,
@@ -18,6 +20,7 @@ import type {
   TestE2EIR,
   TestPrincipalIR,
   TestStmtIR,
+  TypeIR,
   WorkflowIR,
 } from "../ir/types/loom-ir.js";
 import { canonicalDestroy } from "../ir/util/canonical-lifecycle.js";
@@ -32,11 +35,14 @@ import { isRequestRecordType } from "../ir/util/handler-contracts.js";
 import {
   apisServedBy,
   type RoutedHandlerTarget,
+  type RouteReplyPlan,
   resolveRoutedHandler,
-  routeBindOf,
   routedHandlerCallHints,
   routedPagedRun,
   routedParamSource,
+  routedWireName,
+  routeFormBody,
+  routeReplyPlan,
 } from "../ir/util/routed-handler.js";
 import { walkExprDeep } from "../ir/util/walk.js";
 import {
@@ -48,6 +54,7 @@ import { emitsInstanceRoutes } from "../ir/util/workflow-instances.js";
 import { platformFor } from "../platform/registry.js";
 import { API_BASE_PATH } from "../util/api-base.js";
 import { escapeTsIdent, lowerFirst, plural, snake } from "../util/naming.js";
+import { ACCESS_REASON_HEADER, ORG_CONTEXT_HEADER } from "../util/principal.js";
 import { RUNTIME_ENV, RUNTIME_HEADERS } from "../util/runtime-wire-names.js";
 import { routeSegmentFor } from "../util/storage-names.js";
 import { DURATION_UNIT_MS } from "../util/temporal.js";
@@ -129,6 +136,7 @@ import { renderExpectStmt } from "./expect-stmt.js";
 // ---------------------------------------------------------------------------
 
 interface RenderCtx {
+  sys: SystemIR;
   deployable: DeployableIR;
   contexts: BoundedContextIR[];
   /** The apis this deployable `serves:` — the only place an explicit
@@ -154,6 +162,9 @@ interface RenderCtx {
   /** Some block of the suite declares an `as { … }` principal, so every
    *  block sets the `__principal` slot (its own, or null). */
   principals?: boolean;
+  /** Some block of the suite has an `in { org }` line, so every block resets
+   *  the `__orgHeaders` slot. */
+  orgContexts?: boolean;
 }
 
 /**
@@ -192,6 +203,7 @@ export function renderE2EFile(
   const principals = apiTests.some(
     (t) => t.principal || t.statements.some((s) => s.kind === "principal"),
   );
+  const orgContexts = apiTests.some((t) => t.statements.some((s) => s.kind === "org-context"));
   const lines: string[] = [];
   lines.push("// Auto-generated.  Do not edit by hand.");
   lines.push(`import { describe, it, expect } from "vitest";`);
@@ -232,6 +244,7 @@ export function renderE2EFile(
     for (const d of compatible) {
       const contexts = collectContextsFor(d, modulesByName);
       const ctx: RenderCtx = {
+        sys,
         deployable: d,
         contexts,
         apis: apisServedBy(d, sys.apis),
@@ -240,6 +253,7 @@ export function renderE2EFile(
         usedLetNames: collectUsedLetNames(t.statements),
         apiBasePath: apiBasePath(d.platform),
         principals,
+        orgContexts,
       };
       // Suffix the test name with the backend it ran against so
       // failures in a multi-backend run point to the diverging
@@ -284,6 +298,13 @@ export function renderE2EFile(
       helpers = helpers.replace(DEV_CLAIMS_FROM_ENV, DEV_CLAIMS_FROM_PRINCIPAL);
       lines.push(PRINCIPAL_SLOT);
     }
+    lines.push("");
+  }
+  if (orgContexts) {
+    helpers = helpers
+      .replace(AUTH_HEADERS_RETURN, ORG_HEADERS_RETURN)
+      .replaceAll("await fetch(url", "await __orgFetch(url");
+    lines.push(ORG_SLOT);
     lines.push("");
   }
   lines.push(helpers.trim());
@@ -334,6 +355,7 @@ function renderTest(t: TestE2EIR, ctx: RenderCtx, nameSuffix = "", mintsBearer =
   // below (null ⇒ the env principal).  Set before the reset so a body line's
   // switch never leaks into the next block.
   if (ctx.principals) out.push(`  __principal = ${renderPrincipalClaims(t.principal)};`);
+  if (ctx.orgContexts) out.push(`  __orgHeaders = {};`, `  __orgPath = "";`);
   out.push(`  await __resetState(base);`);
   for (const s of t.statements) {
     const rendered = renderE2EStmt(s, ctx);
@@ -342,6 +364,7 @@ function renderTest(t: TestE2EIR, ctx: RenderCtx, nameSuffix = "", mintsBearer =
   // Hand the env principal back: whatever runs after the suite in the same
   // module (a runner's authz ladder) authenticates through `__authHeaders`.
   if (ctx.principals) out.push(`  __principal = null;`);
+  if (ctx.orgContexts) out.push(`  __orgHeaders = {};`, `  __orgPath = "";`);
   out.push(`});`);
   return out;
 }
@@ -560,9 +583,30 @@ function renderE2EStmt(s: TestStmtIR, ctx: RenderCtx): string {
   if (s.kind === "call") {
     return `${renderE2EExpr({ kind: "call", callKind: "free", name: s.name, args: s.args }, ctx)};`;
   }
+  if (s.kind === "org-context") {
+    // A body `in { org, reason }` line: the requests after it name this org the
+    // way the deployable's `tenant:` source says.
+    const source = tenantSourceOf(ctx.sys, ctx.deployable);
+    const id = s.org === undefined ? undefined : seededOrgId(ctx.sys, s.org);
+    const headers: string[] = [];
+    // A path source takes the org from the URL: the shadowed `fetch` prefixes it.
+    if (id !== undefined && source?.kind !== "path") {
+      const name =
+        source && source.kind === "header" ? source.name.toLowerCase() : ORG_CONTEXT_HEADER;
+      headers.push(`${JSON.stringify(name)}: ${JSON.stringify(id)}`);
+    }
+    if (s.reason !== undefined)
+      headers.push(`${JSON.stringify(ACCESS_REASON_HEADER)}: ${JSON.stringify(s.reason)}`);
+    const set = `__orgHeaders = { ${headers.join(", ")} };`;
+    return source?.kind === "path" && id !== undefined
+      ? `__orgPath = ${JSON.stringify(id)};\n${set}`
+      : `__orgPath = "";\n${set}`;
+  }
   if (s.kind === "principal") {
     // A body `as { … }` line: the requests after it carry these claims.
-    return `__principal = ${renderPrincipalClaims(s.principal)};`;
+    // A new principal starts in its home org: the operating context resets.
+    const reset = ctx.orgContexts ? `\n__orgHeaders = {};\n__orgPath = "";` : "";
+    return `__principal = ${renderPrincipalClaims(s.principal)};${reset}`;
   }
   // A test statement we can't lower must fail generation loudly: silently
   // emitting a comment would drop the assertion and ship a green-but-empty
@@ -1043,6 +1087,24 @@ function matchRoutedHandlerCall(
  * shaped by the DECLARED route rather than by an aggregate verb — the method
  * comes off the `.ddd`, not off the name.
  */
+/** The reply plan as the e2e helper reads it back: the raw-body field, each
+ *  header's field (with how its text reads back), and the attachment field. */
+function e2eReplySpec(plan: RouteReplyPlan, redirect: readonly string[] | undefined): string {
+  const kind = (t: TypeIR): string => {
+    const inner = t.kind === "optional" ? t.inner : t;
+    if (inner.kind !== "primitive") return "string";
+    if (inner.name === "int" || inner.name === "long" || inner.name === "decimal") return "number";
+    return inner.name === "bool" ? "bool" : "string";
+  };
+  const parts = [
+    ...(plan.rawBody ? [`raw: ${JSON.stringify(plan.rawBody.field)}`] : []),
+    `headers: [${plan.headers.map((h) => `[${JSON.stringify(h.field)}, ${JSON.stringify(h.header.toLowerCase())}, ${JSON.stringify(kind(h.type))}]`).join(", ")}]`,
+    ...(plan.attachment ? [`attachment: ${JSON.stringify(plan.attachment)}`] : []),
+    ...(redirect ? [`redirect: ${JSON.stringify(redirect)}`] : []),
+  ];
+  return `{ ${parts.join(", ")} }`;
+}
+
 function renderRoutedHandlerCall(
   t: RoutedHandlerTarget,
   call: ApiCallShape,
@@ -1071,7 +1133,7 @@ function renderRoutedHandlerCall(
     const arg = call.args[i] as ExprIR;
     if (isRequestRecordType(b.param.type) && arg.kind === "object") {
       return arg.fields.map((f) => ({
-        name: f.name,
+        name: routedWireName(f.name, t.route) ?? f.name,
         expr: renderE2EExpr(f.value, ctx),
         source: routedParamSource(f.name, t.route, routedPagedRun(t.handler)),
       }));
@@ -1089,27 +1151,50 @@ function renderRoutedHandlerCall(
   const obj = (fields: { name: string; expr: string }[]): string =>
     `{ ${fields.map((f) => `${f.name}: ${f.expr}`).join(", ")} }`;
 
-  // A `send` route's binding block: header fields ride their headers, and a
-  // raw-body field is the whole body, sent as the UTF-8 bytes of its text.
+  // A `send` route's binding block: header fields ride their headers (named
+  // by their wire names), a raw-body field is the whole body, sent as the
+  // UTF-8 bytes of its text, and form fields and parts are a form body.
   const headerValues = bySource("header");
   const raw = bySource("raw-body")[0];
-  if (headerValues.length > 0 || raw) {
-    const headerObj = `{ ${headerValues
-      .map((h) => {
-        const b = routeBindOf(t.route, h.name);
-        return `${JSON.stringify(b?.source === "header" ? b.header : h.name)}: ${h.expr}`;
-      })
-      .join(", ")} }`;
+  const form = routeFormBody(t.route);
+  const query = bySource("query");
+  // A route with a reply block answers the result record laid on the
+  // response; the call reads it back into the record (`__replied`).
+  const replyPlan = routeReplyPlan(t.route, t.handler, t.context);
+  const status = (() => {
+    const api = ctx.apis.find((a) => a.name === t.apiName);
+    return api ? routeSuccess(api, t.route, t.handler).status : 200;
+  })();
+  const replySpec = replyPlan
+    ? e2eReplySpec(replyPlan, status >= 300 && status < 400 ? ctx.deployable.origins : undefined)
+    : undefined;
+  if (headerValues.length > 0 || raw || form || replySpec) {
+    const headerObj = obj(
+      headerValues.map((h) => ({ name: JSON.stringify(h.name), expr: h.expr })),
+    );
     const json = bySource("body");
+    const quoted = (vs: { name: string; expr: string }[]) =>
+      obj(vs.map((f) => ({ name: JSON.stringify(f.name), expr: f.expr })));
+    const formObj =
+      form === "multipart"
+        ? `${quoted(bySource("form"))}, files: ${quoted(bySource("part"))}`
+        : quoted(bySource("form"));
+    const target = query.length > 0 ? `__qs(${url}, ${obj(query)})` : url;
     const args = [
       JSON.stringify(t.route.method.toUpperCase()),
-      url,
+      target,
       headerObj,
-      raw ? `{ raw: ${raw.expr} }` : json.length > 0 ? `{ json: ${obj(json)} }` : "{}",
+      raw
+        ? `{ raw: ${raw.expr} }`
+        : form
+          ? `{ ${form === "multipart" ? "multipart" : "form"}: ${formObj} }`
+          : json.length > 0
+            ? `{ json: ${obj(json)} }`
+            : "{}",
+      ...(replySpec ? [replySpec] : []),
     ];
     return `await __boundRoute(${args.join(", ")})`;
   }
-  const query = bySource("query");
   if (query.length > 0) {
     return `await __route(${JSON.stringify(t.route.method.toUpperCase())}, __qs(${url}, ${obj(query)}))`;
   }
@@ -1530,12 +1615,38 @@ async function __boundRoute(
   method: string,
   url: string,
   headerValues: Record<string, unknown>,
-  body: { raw?: unknown; json?: unknown },
+  body: {
+    raw?: unknown;
+    json?: unknown;
+    form?: Record<string, unknown>;
+    multipart?: Record<string, unknown>;
+    files?: Record<string, unknown>;
+  },
+  reply?: __ReplySpec,
 ): Promise<__WireBody> {
   const headers: Record<string, string> = { ...__authHeaders() };
   for (const [k, v] of Object.entries(headerValues)) if (v != null) headers[k] = String(v);
   const init: RequestInit = { method, headers };
-  if (body.raw !== undefined) {
+  if (body.form !== undefined) {
+    const form = new URLSearchParams();
+    for (const [k, v] of Object.entries(body.form)) if (v != null) form.set(k, String(v));
+    headers["content-type"] = "application/x-www-form-urlencoded";
+    init.body = form.toString();
+  } else if (body.multipart !== undefined) {
+    // A form field is sent as text and a part as a file of its text's UTF-8
+    // bytes.  The body is written out as text, so an in-process dispatch that
+    // carries string bodies sends the same bytes \`fetch\` would.
+    const boundary = "e2e-form-boundary";
+    let text = "";
+    for (const [k, v] of Object.entries(body.multipart))
+      if (v != null)
+        text += \`--\${boundary}\\r\\nContent-Disposition: form-data; name="\${k}"\\r\\n\\r\\n\${String(v)}\\r\\n\`;
+    for (const [k, v] of Object.entries(body.files ?? {}))
+      if (v != null)
+        text += \`--\${boundary}\\r\\nContent-Disposition: form-data; name="\${k}"; filename="\${k}"\\r\\nContent-Type: application/octet-stream\\r\\n\\r\\n\${String(v)}\\r\\n\`;
+    headers["content-type"] = \`multipart/form-data; boundary=\${boundary}\`;
+    init.body = text + \`--\${boundary}--\\r\\n\`;
+  } else if (body.raw !== undefined) {
     headers["content-type"] = "application/octet-stream";
     // A string body is sent as its UTF-8 bytes, by \`fetch\` and by the
     // in-process dispatch alike.
@@ -1544,14 +1655,58 @@ async function __boundRoute(
     headers["content-type"] = "application/json";
     init.body = JSON.stringify(body.json);
   }
+  init.redirect = "manual";
   const r = await fetch(url, init);
   const text = await r.text();
-  if (!r.ok) throw new Error(\`\${method} \${url} → \${r.status} \${r.statusText}\${text ? ": " + text : ""}\`);
+  if (!r.ok && !(reply && r.status >= 300 && r.status < 400))
+    throw new Error(\`\${method} \${url} → \${r.status} \${r.statusText}\${text ? ": " + text : ""}\`);
+  if (reply) return __replied(r, text, reply, url);
   try {
     return text ? JSON.parse(text) : {};
   } catch {
     throw new Error(\`\${method} \${url} → \${r.status}: expected JSON, got \${JSON.stringify(text.slice(0, 200))}\`);
   }
+}
+
+type __ReplySpec = {
+  raw?: string;
+  headers: [string, string, string][];
+  attachment?: string;
+  redirect?: string[];
+};
+
+// The result record a reply route laid on the response, read back: its JSON
+// fields, the raw body's text, each header (as its field's type reads), and
+// the attachment's file name.
+function __replied(r: Response, text: string, spec: __ReplySpec, url: string): __WireBody {
+  // A redirect's Location is a same-origin path, the server's own origin or
+  // one the deployable declares: anything else is an open redirect, which
+  // fails the run whatever stack answered it.
+  if (spec.redirect && r.status >= 300 && r.status < 400) {
+    const target = r.headers.get("location") ?? "";
+    const own = new URL(url).origin;
+    const sameOrigin = target.startsWith("/") && !target.startsWith("//") && !target.startsWith("/\\\\");
+    let origin = "";
+    try {
+      origin = new URL(target).origin;
+    } catch {}
+    if (!sameOrigin && origin !== own && !spec.redirect.includes(origin))
+      throw new Error(\`open redirect: \${url} → \${r.status} Location \${target}\`);
+  }
+  const record: Record<string, unknown> =
+    spec.raw === undefined && text && (r.headers.get("content-type") ?? "").includes("json") ? JSON.parse(text) : {};
+  if (spec.raw !== undefined) record[spec.raw] = text;
+  for (const [field, header, kind] of spec.headers) {
+    const v = r.headers.get(header);
+    record[field] = v === null ? null : kind === "number" ? Number(v) : kind === "bool" ? v === "true" : v;
+  }
+  if (spec.attachment !== undefined) {
+    const cd = r.headers.get("content-disposition") ?? "";
+    const star = /filename\\*=UTF-8''([^;]+)/.exec(cd);
+    const plain = /filename="([^"]*)"/.exec(cd);
+    record[spec.attachment] = star ? decodeURIComponent(star[1]) : plain ? plain[1] : null;
+  }
+  return record;
 }`,
   },
   {
@@ -1583,6 +1738,22 @@ function renderPrincipalClaims(p: TestPrincipalIR | undefined): string {
 const DEV_CLAIMS_FROM_ENV = "const claims = process.env.E2E_DEV_CLAIMS;";
 const DEV_CLAIMS_FROM_PRINCIPAL =
   "const claims = __principal !== null ? JSON.stringify(__principal) : process.env.E2E_DEV_CLAIMS;";
+
+const AUTH_HEADERS_RETURN = "  return headers;\n}\n\n// ── Test isolation";
+const ORG_HEADERS_RETURN =
+  "  Object.assign(headers, __orgHeaders);\n  return headers;\n}\n\n// ── Test isolation";
+/** The headers a block's \`in { org, reason }\` line adds to every request after it. */
+const ORG_SLOT = `// The org (and access reason) headers the running block's \`in { … }\` line sets.
+let __orgHeaders: Record<string, string> = {};
+// The org a path-sourced deployable reads from the URL (\`tenant: path\`): every
+// request after the block's \`in { org }\` line is prefixed with it.
+let __orgPath = "";
+function __orgFetch(url: string, init?: RequestInit): Promise<Response> {
+  if (__orgPath === "") return fetch(url, init);
+  const u = new URL(url);
+  u.pathname = \`/\${__orgPath}\${u.pathname}\`;
+  return fetch(u, init);
+}`;
 
 /** The running block's principal slot — emitted only for a suite that
  *  declares an `as { … }` principal. */

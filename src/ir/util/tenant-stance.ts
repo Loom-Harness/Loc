@@ -2,7 +2,7 @@
 //
 // An aggregate's tenancy *stance* is a pure function of facts already on
 // the IR — the `crossTenant` header flag, `tenantOwned` capability
-// membership, and the system's `tenancy by … of <Registry>` declaration —
+// membership, and the system's `tenancy using <Registry>` declaration —
 // so it is derived on demand (the `classifyPage` pattern in
 // `page-kind.ts`), never stamped onto AggregateIR.
 
@@ -20,8 +20,8 @@ export const TENANT_OWNED_CAPABILITY = "tenantOwned";
 const TENANT_REGISTRY_CAPABILITY = "tenantRegistry";
 
 /** `contextFilterOrigins` marker for the DERIVED registry self-scope filter
- *  (tenancy.md): under `tenancy by
- *  user.<claim> of <Registry>`, enrichment appends `this.id ==
+ *  (tenancy.md): under
+ *  `tenancy using <Registry>`, enrichment appends `this.id ==
  *  currentUser.<claim>` to the registry's `contextFilters` — the
  *  `tenantId ≡ <Registry>.id` identity, never written by the author.  The
  *  origin marks provenance (and makes the enrichment pass idempotent); it is
@@ -190,8 +190,8 @@ function stringPrincipalClaim(x: ExprIR): string | undefined {
  *
  *  This is a ROW column name, owned by the capability and not the author's to
  *  choose, so it is a constant.  It is deliberately NOT the principal-side
- *  name: the claim the row is compared against is whatever `tenancy by
- *  user.<claim>` declared, which is a per-system fact and travels as an
+ *  name: the claim the row is compared against is whatever
+ *  `tenant: user.<claim>` names, which is a per-system fact and travels as an
  *  argument (see {@link buildTenantFloorFilter}).  The two coincide in every
  *  fixture that declares the claim as `tenantId`, which is exactly how they
  *  stayed conflated — see `tenancy-claim-name.ddd`. */
@@ -199,7 +199,7 @@ export const TENANT_OWNED_TENANT_ID_FIELD = "tenantId";
 
 /** The flat tenant FLOOR predicate `this.tenantId == organizationContext.org`
  *  — the exact ExprIR shape the `tenantOwned` prelude capability filter lowers
- *  to under a `tenancy by` system (`src/macros/prelude.ts`): the row column
+ *  to under a system with a tenancy (`src/macros/prelude.ts`): the row column
  *  {@link TENANT_OWNED_TENANT_ID_FIELD} against the derived principal member
  *  {@link PRINCIPAL_OPERATING_ORG}, the operating org.  Rebuilt here for the
  *  consumers that need the floor as a standalone predicate; every backend
@@ -257,7 +257,7 @@ export function isDenyFilter(e: ExprIR): boolean {
 }
 
 /** The PRINCIPAL member the tenant floor compares against — the system's
- *  declared `tenancy by user.<claim>`, falling back to
+ *  declared `tenant: user.<claim>`, falling back to
  *  {@link TENANT_OWNED_TENANT_ID_FIELD} when the system declares no tenancy
  *  (the status-quo shape; a `tenantOwned` aggregate without a tenancy
  *  declaration is a phase-⑦ diagnostic, not something to silently re-point).

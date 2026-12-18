@@ -263,7 +263,7 @@ parameter (`loom.builtin-position`).
 
 It is gated like any aggregate: `policy { read X requires … }` gates its list and
 by-id reads, `policy { write X requires … }` its operations, and an ungated one
-falls under `enforcement: denyByDefault`.  Under a `tenancy by` system it is
+falls under `enforcement: denyByDefault`.  Under a tenancy it is
 tenant-owned: a caller sees the rows of the org it operates in.  It is served
 when its context is, read in a handler through its repository, and rendered on
 `platform: node`; a frozen backend refuses a model that names it

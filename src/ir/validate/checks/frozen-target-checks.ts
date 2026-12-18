@@ -89,6 +89,25 @@ export interface PostFreezeRow {
 /** Where each post-freeze construct is used.  A `Record` over the union, so a
  *  construct cannot be listed without its detector. */
 export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRow>> = {
+  "reply:route@api": {
+    label: "a route's `reply { … }` block",
+    backend: (ctx, sys, d) => {
+      const uses: ConstructUse[] = [];
+      for (const api of sys.apis) {
+        if (!d.serves.includes(api.name)) continue;
+        for (const r of api.routes) {
+          if (r.binding.kind !== "send" || r.binding.context !== ctx.name) continue;
+          if (r.binding.reply.length === 0) continue;
+          uses.push({
+            what: `route '${r.method} ${r.path}' of api '${api.name}'`,
+            source: api.name,
+            origin: r.origin,
+          });
+        }
+      }
+      return uses;
+    },
+  },
   "binding:send@route": {
     label: 'a `send` route\'s binding block (`raw body`, `header "…"`)',
     backend: (ctx, sys, d) => {
@@ -358,6 +377,18 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
             },
           ];
     },
+  },
+  "tenant:namedSource@deployable": {
+    label: "a `tenant: header` or `tenant: path` source",
+    backend: (ctx, _sys, d) =>
+      d.tenant && d.tenant.kind !== "claim" && d.contextNames[0] === ctx.name
+        ? [
+            {
+              what: `deployable '${d.name}' (\`tenant: ${d.tenant.kind} "${d.tenant.name}"\`)`,
+              source: d.name,
+            },
+          ]
+        : [],
   },
   "gate:requires@extern": {
     label: "a `requires` gate on hand-written (`extern`) code",

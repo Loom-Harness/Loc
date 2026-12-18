@@ -22,8 +22,8 @@ const MIKRO = "node { persistence: mikroorm }";
 const denySystem = (platform: string) => `
   system WriteScopeShapesNode {
     user { id: guid  tenantId: string }
-    tenancy by user.tenantId of Org
     subdomain S {
+      tenancy using Org
       context C has handlers {
         aggregate Rel is tenantOwned has crud { balance: int }
         aggregate Doc is tenantOwned, has crud { balance: int }
@@ -55,7 +55,7 @@ const denySystem = (platform: string) => `
       dataSources: [shapesState, shapesLog]
       serves: ShapesApi
       port: 4000
-      auth: required
+      auth: required tenant: user.tenantId
     }
   }
 `;

@@ -221,8 +221,8 @@ system S {
     const src = `
 system S {
   user { id: guid  org: string }
-  tenancy by user.org of Tenant
   subdomain Sales {
+    tenancy using Tenant
     context Orders has handlers {
       aggregate Tenant is tenantRegistry has crud { slug: string }
       aggregate Order is tenantOwned has crud { code: string  total: int }
@@ -237,7 +237,7 @@ system S {
   api A has routes(of: Sales)
   storage pg { type: postgres }
   resource s { for: Orders, kind: state, use: pg, shape: { Order: document } }
-  deployable d { platform: node, contexts: [Orders], dataSources: [s], serves: A, port: 4000, auth: required }
+  deployable d { platform: node, contexts: [Orders], dataSources: [s], serves: A, port: 4000, auth: required tenant: user.tenantId }
 }`;
     expect(await codesFor(src)).not.toContain(CODE);
   });

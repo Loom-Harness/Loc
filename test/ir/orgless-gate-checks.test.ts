@@ -16,8 +16,8 @@ const sys = (planMembers: string, policy: string) => `
 system S {
   roles { admin, clerk }
   user { id: guid  tenantId: string  role: string  permissions: string[] }
-  tenancy by user.tenantId of Org
   subdomain D {
+    tenancy using Org
     permissions { manage }
     context C has handlers {
       aggregate Org has crud { name: string }
@@ -31,7 +31,7 @@ system S {
   api Api has routes(of: D)
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable api { platform: node contexts: [C] dataSources: [st] serves: Api port: 3000 auth: required }
+  deployable api { platform: node contexts: [C] dataSources: [st] serves: Api port: 3000 auth: required tenant: user.tenantId }
 }`;
 
 async function fired(src: string): Promise<string[]> {

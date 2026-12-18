@@ -23,8 +23,8 @@ import { platformSource } from "../../fixtures/corpus/backends.js";
 const SRC = (persistence: string) => `
   system S {
     user { id: guid  tenantId: string }
-    tenancy by user.tenantId of Organization
     subdomain D {
+      tenancy using Organization
       context C has handlers {
         enum OrderStatus { Draft Confirmed }
         aggregate Order is tenantOwned, softDeletable has crud {
@@ -73,7 +73,7 @@ const SRC = (persistence: string) => `
       dataSources: [cState, aState]
       serves: Api
       port: 3000
-      auth: required
+      auth: required tenant: user.tenantId
     }
   }
 `;

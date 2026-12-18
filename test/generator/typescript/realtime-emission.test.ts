@@ -82,8 +82,8 @@ const TENANT_REALTIME_SYSTEM = `
 system TenantRealtime {
   roles { doctor }
   user { id: guid  tenantId: string }
-  tenancy by user.tenantId of Organization
   subdomain Core {
+    tenancy using Organization
   context Fulfillment has handlers {
     aggregate Order is tenantOwned has crud { status: string }
     aggregate Plan has crud { code: string }
@@ -110,6 +110,7 @@ system TenantRealtime {
     serves: FulfillmentApi
     port: 3000
     auth: required
+    tenant: user.tenantId
   }
 }
 `;

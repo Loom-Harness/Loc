@@ -27,7 +27,7 @@ macro (operations aren't part of a pure-mixin capability): `is softDeletable has
 stays a hard delete (the advisory `loom.crud-hard-delete` says so; see
 [`scaffold-macros.md`](scaffold-macros.md#crud-delete-under-softdeletable--loomcrud-hard-delete)).
 `tenantOwned` (tenant column + claim stamp + tenant read filter)
-additionally requires a system-level `tenancy by` declaration — see
+additionally requires a `tenancy using <Registry>` block — see
 [`tenancy.md`](tenancy.md).
 
 `auditable` **requires a principal**, for the same reason: it stamps

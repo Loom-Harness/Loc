@@ -19,9 +19,9 @@ system Helpdesk {
     enforcement: opt
     claims: { role: "realm_access.roles", permissions: "resource_access.helpdesk.roles" }
   }
-  tenancy by user.tenantId of Organization
 
   subdomain Support {
+    tenancy using Organization
     permissions {
       ticketsRead,
       ticketsClose implies ticketsRead,
@@ -74,7 +74,7 @@ system Helpdesk {
   resource supportState { for: Support, kind: state, use: primary }
   api SupportApi has routes(of: Support)
 
-  deployable apiNode { platform: node contexts: [Support] dataSources: [supportState] serves: SupportApi port: 3000 auth: required }
+  deployable apiNode { platform: node contexts: [Support] dataSources: [supportState] serves: SupportApi port: 3000 auth: required tenant: user.tenantId }
   // … one deployable per backend in the real fixture
 }
 ```
@@ -87,7 +87,7 @@ system Helpdesk {
 user { id: string  role: string  permissions: string[]  tenantId: string }
 ```
 
-The declared fields are the *claims*, and under a `tenancy by` declaration they are the whole principal: the tenancy claim is the caller's home org. Beside them the principal carries only the reactor members `isSystem` / `causedBy` (see [Reactors](#reactors--the-system-principal-currentuserissystem)).
+The declared fields are the *claims*, and in a tenant system they are the whole principal: the tenancy claim is the caller's home org. Beside them the principal carries only the reactor members `isSystem` / `causedBy` (see [Reactors](#reactors--the-system-principal-currentuserissystem)).
 
 ::: tabs backend
 == node
@@ -511,7 +511,7 @@ policy {
 }
 ```
 
-An anonymous caller has no tenant, so under a `tenancy by` system such a route may not reach tenant-owned rows — its own aggregate's, or any its body reads or writes (`loom.anonymous-route-tenant-data`). The served OpenAPI document marks no security requirement on these routes. Rendered on `platform: node`; a frozen backend still signs the caller in on such a route (a known difference that fails closed: 401 for an anonymous caller).
+An anonymous caller has no tenant, so in a tenant system such a route may not reach tenant-owned rows — its own aggregate's, or any its body reads or writes (`loom.anonymous-route-tenant-data`). The served OpenAPI document marks no security requirement on these routes. Rendered on `platform: node`; a frozen backend still signs the caller in on such a route (a known difference that fails closed: 401 for an anonymous caller).
 
 **No principal, no gate.** A `requires` gate (or a principal-reading lifecycle stamp such as `is auditable`'s `createdBy := currentUser`) on a deployable without `auth: required` would emit an unbound identifier and fail to compile — so it is caught first: `loom.guard-principal-without-auth` / `loom.stamp-principal-without-auth`.
 
@@ -657,16 +657,16 @@ Worked example and the node output: [`../tenancy.md`](../tenancy.md#the-policy--
 
 ### Sharing — `shareable`
 
-`has shareable` on a `tenantOwned` aggregate X lets its rows be shared beyond their org. `shareable` is a marker macro ([capability vs macro](../capabilities.md#relationship-to-macros)) that emits ordinary declarations beside X, into its context (`unfold` ejects them as editable source, and an authored declaration of the same name wins). It applies only as `aggregate X has shareable`, and every name it emits carries X, so two shareable aggregates in one context never collide:
+`has shareable` on a `tenantOwned` aggregate X lets its rows be shared with people of their org. `shareable` is a marker macro ([capability vs macro](../capabilities.md#relationship-to-macros)) that emits ordinary declarations beside X, into its context (`unfold` ejects them as editable source, and an authored declaration of the same name wins). It applies only as `aggregate X has shareable`, and every name it emits carries X, so two shareable aggregates in one context never collide:
 
-- `aggregate XShare is tenantOwned` — the target (`x: X id`), the grantee (`granteeKind: ShareGranteeKind`, the stdlib's `enum { Org, User }`, `org: <Registry> id?`, `user: <user id type>?`), `write: bool`, `revoked: bool`, two grantee invariants, a `create` that emits `XShared`, and `operation revoke()` that emits `XUnshared`; both require `exists X for write as x where x.id == <x> && x.tenantId == organizationContext.org` — the sharer may write the row, in its own org;
-- `policy XGranteeIsMe(s: XShare)` — the share is live and addressed to the caller: `Org` matches the operating org, `User` matches `currentUser.id`;
+- `aggregate XShare is tenantOwned` — the target (`x: X id`), the grantee (`user: <user id type>`), `write: bool`, `revoked: bool`, a `create` that emits `XShared`, and `operation revoke()` that emits `XUnshared`; both require `exists X for write as x where x.id == <x> && x.tenantId == organizationContext.org` — the sharer may write the row, in its own org;
+- `policy XGranteeIsMe(s: XShare)` — the share is live, names `currentUser.id`, and sits in the operating org (`s.tenantId == organizationContext.org`);
 - `policy XSharedWithMe(x: X)` — X has such a share **in X's own org**;
 - `policy XSharing` — a grantee reads the shares addressed to it, reads X where `XSharedWithMe`, and writes X where a share with `write` is addressed to it.
 
-A share row belongs to the sharer's org; it counts only when it sits in the shared row's own org, so a share another org writes opens nothing. Shares may cross tenants: a grantee can be any org or user, including another customer's. A grant opens the row, not its fields: `mask unless` still redacts by the grantee's own principal. A `softDeletable` row's shares open nothing once it is deleted: the `!isDeleted` filter ANDs onto the whole read scope, shares included. A query-time projection over a shareable aggregate applies the source's tenancy floor, not its share rules — it under-shows a grantee's rows, never leaks one — and one served off the aggregate's host is `loom.share-host-bypass`.
+A share row belongs to the sharer's org; it counts only when it sits in the shared row's own org, so a share another org writes opens nothing. A plain share stays in the row's org: a share naming a person of another org opens nothing while that person operates in their own org. With a `tenantMembership` aggregate H in the system, a person grantee must be an active member of the sharing org: XShare's `create` adds `requires exists H as m where m.user == user && m.status == HStatus.active` (403), read through the tenant floor, so it is the sharer's org's membership row (`granteeKind != ShareGranteeKind.User || …` under `tenants: linked`). A grant opens the row, not its fields: `mask unless` still redacts by the grantee's own principal. A `softDeletable` row's shares open nothing once it is deleted: the `!isDeleted` filter ANDs onto the whole read scope, shares included. A query-time projection over a shareable aggregate applies the source's tenancy floor, not its share rules — it under-shows a grantee's rows, never leaks one — and one served off the aggregate's host is `loom.share-host-bypass`.
 
-`allow share on X [when <caller-only expr>]` decides who may create or revoke a share: XShare's `create` and `revoke` carry it as a leading `requires` (403). With no rule nobody may share. The unfold's own `requires exists X for write …` follows it (403): the row must be in the caller's operating org and inside X's write scope, so a colleague an `allow write own` rule keeps off the row may not share it, and a grantee may not re-share a row of another org even through a write share. The share surface is XShare's own derived routes: `POST /api/<x>_shares`, `GET /api/<x>_shares` (the caller's org's shares and the ones addressed to it), `POST /api/<x>_shares/{id}/revoke`.
+`allow share on X [when <caller-only expr>]` decides who may create or revoke a share: XShare's `create` and `revoke` carry it as a leading `requires` (403). With no rule nobody may share. The unfold's own `requires exists X for write …` follows it (403): the row must be in the caller's operating org and inside X's write scope, so a colleague an `allow write own` rule keeps off the row may not share it. The share surface is XShare's own derived routes: `POST /api/<x>_shares`, `GET /api/<x>_shares` (the caller's org's shares and the ones addressed to it), `POST /api/<x>_shares/{id}/revoke`.
 
 ```ddd
 aggregate Category is tenantOwned has shareable, crud { name: string }
@@ -677,16 +677,18 @@ policy { allow share on Category when currentUser.role == manager }
 == node
 ```ts
 // <ctx>/read-scopes.ts — Category's read scope: the floor OR a live share addressed to the caller
-or(eq(schema.categories.tenantId, requireCurrentUser().operatingOrg), sql`exists (select 1 from ${schema.categoryShares} where ${and(and(and(eq(schema.categoryShares.category, schema.categories.id), eq(schema.categoryShares.tenantId, schema.categories.tenantId)), and(not(eq(schema.categoryShares.revoked, true)), or(and(eq(schema.categoryShares.granteeKind, "Org"), sql`${schema.categoryShares.org}::text = ${requireCurrentUser().operatingOrg}`), and(eq(schema.categoryShares.granteeKind, "User"), eq(schema.categoryShares.user, requireCurrentUser().id))))), /* CategoryShare's own read scope */)})`)
+or(eq(schema.categories.tenantId, requireCurrentUser().operatingOrg), sql`exists (select 1 from ${schema.categoryShares} where ${and(and(and(eq(schema.categoryShares.category, schema.categories.id), eq(schema.categoryShares.tenantId, schema.categories.tenantId)), and(not(eq(schema.categoryShares.revoked, true)), and(eq(schema.categoryShares.user, requireCurrentUser().id), eq(schema.categoryShares.tenantId, requireCurrentUser().operatingOrg)))), /* CategoryShare's own read scope */)})`)
 // <api>/categoryShare.routes.ts — the share gate, then write access to the row
 if (!(currentUser.role === "manager")) throw new ForbiddenError("Forbidden: allow share on Category");
 if (!(((await new CategoryRepository(db, events).existsForCategoryShareCreate0(Ids.CategoryId(body.category), currentUser.operatingOrg, /* … */ currentUser)) !== null))) throw new ForbiddenError("Forbidden: exists Category for write as x where x.id == category && x.tenantId == organizationContext.org");
 ```
 ::: end
 
+`shareable(partners: P)` limits org grantees to partners of the sharer's org, where `P` is the aggregate the tenancy block's `partnership using` entry binds ([partnership](#partnership-between-orgs--partnership-using)). Its share names a grantee by kind (`granteeKind: ShareGranteeKind`, the stdlib's `enum { Org, User }`, `org: <Registry> id?`, `user: <user id type>?`, with two grantee invariants); a person share still counts only in the sharer's org. The share's `create` adds `requires granteeKind != ShareGranteeKind.Org || exists P as l where l.other == org` (403). `XGranteeIsMe`'s org arm adds `exists P as l where l.other == s.tenantId`, so an org share counts only while the reader's org holds a partner row naming the sharer's org. After an unlink the row closes and the share row stays; a re-link opens it again. A row's `tenantId` compares with a `<Registry> id` as text, as `organizationContext.org` does.
+
 | Situation | Diagnostic |
 | --- | --- |
-| `shareable` in a system with no `tenancy by … of <Registry>` | `loom.shareable-no-tenancy` |
+| `shareable` in a system with no `tenancy using <Registry>` block | `loom.shareable-no-tenancy` |
 | `shareable` on an aggregate that is not `tenantOwned` | `loom.shareable-not-tenant-owned` |
 | `allow share on X` where X is not `shareable` | `loom.policy-share-not-shareable` |
 | A share `when` that reads anything but the caller | `loom.policy-when-not-caller-only` |
@@ -694,6 +696,7 @@ if (!(((await new CategoryRepository(db, events).existsForCategoryShareCreate0(I
 | `shareable` on an event-sourced or `shape: document` aggregate (its share rules quantify with `exists`) | `loom.exists-unsupported` |
 | `shareable` on an aggregate in an inheritance hierarchy | `loom.policy-scope-inheritance-unsupported` |
 | `is shareable`, or `has shareable` on a context | `loom.unknown-capability` / `loom.macro-target-mismatch` |
+| `shareable(partners: P)` where no `partnership using P` binds `P` | `loom.share-partners-not-partnership` |
 
 ### Membership — `tenantMembership`
 
@@ -709,7 +712,7 @@ An active membership also admits the operating-org switch: a caller whose `x-org
 
 | Situation | Diagnostic |
 | --- | --- |
-| `tenantMembership` in a system with no `tenancy by … of <Registry>` | `loom.tenant-membership-no-tenancy` |
+| `tenantMembership` in a system with no `tenancy using <Registry>` block | `loom.tenant-membership-no-tenancy` |
 | `tenantMembership` on an aggregate that is not `tenantOwned` | `loom.tenant-membership-not-tenant-owned` |
 | `tenantMembership` without `profileReaders` | `loom.tenant-membership-no-readers` |
 
@@ -1011,28 +1014,31 @@ Every entry writes one structured `principal-override` log line (principal, site
 | `with currentUser = X` where `X` is neither `cause` nor a declared principal | `loom.with-provider` |
 | `with currentUser` on a frozen backend | `loom.target-frozen-unsupported` |
 
-## Tenancy — `tenancy by user.<claim> of <Registry>`
+## Tenancy — `tenancy using <Registry>`
 
-Multi-tenancy is the auth layer's data-partitioning half and shares its principal. One system-level line names the claim and the registry; a context that `has multitenancy` holds tenant data, and every other aggregate is shared data:
+Multi-tenancy is the auth layer's data-partitioning half and shares its principal. A `tenancy using` block in the registry's subdomain names the registry, each backend deployable names the claim with `tenant: user.<claim>`, a context that `has multitenancy` holds tenant data, and every other aggregate is shared data:
 
 ```ddd
-tenancy by user.tenantId of Organization
-context Support has multitenancy {
-  aggregate Ticket { … }                       // tenant data: stamped + filtered by the claim
+subdomain Support {
+  tenancy using Organization                       // in the subdomain that declares Organization
+  context Desk has multitenancy {
+    aggregate Ticket { … }                       // tenant data: stamped + filtered by the claim
+  }
+  context Catalog {
+    aggregate Plan { … }                         // shared reference data: no marker
+  }
+  context Accounts {
+    aggregate Organization is tenantRegistry { } // the flat tenant registry
+  }
 }
-context Catalog {
-  aggregate Plan { … }                         // shared reference data: no marker
-}
-context Accounts {
-  aggregate Organization is tenantRegistry { } // the flat tenant registry
-}
+// deployable api { … auth: required  tenant: user.tenantId }
 ```
 
 `is tenantOwned` splices `tenantId: string internal`, an `onCreate` stamp `tenantId := currentUser.tenantId`, and the filter `this.tenantId == currentUser.tenantId` — `tenantId` is the only column tenancy adds to a row. `is tenantRegistry` marks the flat registry and adds no field, so a registry row is visible to its own org only. `has multitenancy` applies `is tenantOwned` to every aggregate and event of its context; one aggregate or event of another context may be written `is tenantOwned` by hand. An aggregate without `tenantOwned` is shared data, read by every org, with no marker (a header takes no shared-data word: `loom.removed-cross-tenant`); a subtype inherits its abstract base's `tenantOwned`.
 
-The gates: `loom.tenancy-duplicate`, `loom.tenancy-claim-type-mismatch`, `loom.tenant-owned-claim-type`, `loom.tenant-owned-without-tenancy`, `loom.tenant-registry-without-tenancy`, `loom.tenancy-registry-duplicate`, `loom.tenancy-registry-not-target`, `loom.tenancy-registry-marked` (the registry carries `tenantOwned`, e.g. from a `has multitenancy` context — move it to a context of its own), and `loom.unique-ignoring-invalid` (`unique (…) ignoring tenantOwned` on an aggregate that is not tenant-owned). A `unique (…)` on a tenant-owned aggregate is unique inside each org; `ignoring tenantOwned` keeps it global ([`tenancy.md`](../tenancy.md#unique-keys-are-per-org)). A seed row on a tenant-owned aggregate must use `seed <dataset> raw { … }`, because the domain create path stamps from a principal a first-boot seeder does not have (`loom.seed-tenant-owned-needs-raw`).
+The gates: `loom.tenancy-claim-disagreement`, `loom.tenancy-tenant-missing`, `loom.tenancy-claim-type-mismatch`, `loom.tenant-owned-claim-type`, `loom.tenant-owned-without-tenancy`, `loom.tenant-registry-without-tenancy`, `loom.tenancy-registry-duplicate`, `loom.tenancy-registry-not-target`, `loom.tenancy-registry-marked` (the registry carries `tenantOwned`, e.g. from a `has multitenancy` context — move it to a context of its own), and `loom.unique-ignoring-invalid` (`unique (…) ignoring tenantOwned` on an aggregate that is not tenant-owned). A `unique (…)` on a tenant-owned aggregate is unique inside each org; `ignoring tenantOwned` keeps it global ([`tenancy.md`](../tenancy.md#unique-keys-are-per-org)). A seed row on a tenant-owned aggregate must use `seed <dataset> raw { … }`, because the domain create path stamps from a principal a first-boot seeder does not have (`loom.seed-tenant-owned-needs-raw`).
 
-Declaration syntax also appears in [Systems & deployables](02-systems-and-topology.md#tenancy-by-userclaim-of-registry); the full design — registry bootstrap, per-backend filters, the flat registry — is [`../tenancy.md`](../tenancy.md).
+Declaration syntax also appears in [Systems & deployables](02-systems-and-topology.md#tenancy-using-registry); the full design — registry bootstrap, per-backend filters, the flat registry — is [`../tenancy.md`](../tenancy.md).
 
 ### `write` — who may write an aggregate
 
@@ -1076,7 +1082,7 @@ Every entry writes one structured `org-override` log line (provider, value, site
 | --- | --- |
 | `with` over a provider other than `organizationContext.org` or `currentUser`, or `with currentUser =` a value that is neither `cause` nor a declared `user X` | `loom.with-provider` |
 | `with` outside a workflow or handler body | `loom.with-placement` |
-| `with organizationContext.org` in a system with no `tenancy by` | `loom.with-org-without-tenancy` |
+| `with organizationContext.org` in a system with no tenancy | `loom.with-org-without-tenancy` |
 | The value is not an org id | `loom.with-org-value` |
 | The block replaces an org the frame has (warning) | `loom.with-org-override` |
 | `with` on a frozen backend | `loom.target-frozen-unsupported` |

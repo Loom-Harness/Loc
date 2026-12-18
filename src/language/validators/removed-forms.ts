@@ -19,6 +19,7 @@ import {
   isRepository,
   isResource,
   isRetrieval,
+  isTenancyDecl,
   isValueObject,
   isWorkflow,
   type Model,
@@ -61,6 +62,16 @@ export function checkRemovedForms(model: Model, accept: ValidationAcceptor): voi
         keyword: "valueobject",
         code: "loom.removed-valueobject",
       });
+    }
+    if (isTenancyDecl(node)) {
+      accept(
+        "error",
+        diagMessage("loom.removed-tenancy-by", {
+          claim: node.claim?.$refText ?? "<claim>",
+          registry: node.registry?.$refText ?? "<Registry>",
+        }),
+        { node, keyword: "by", code: "loom.removed-tenancy-by" },
+      );
     }
     if (isAsTenantStmt(node)) {
       accept("error", diagMessage("loom.removed-as-tenant", {}), {

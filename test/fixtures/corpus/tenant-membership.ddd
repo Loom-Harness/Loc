@@ -14,17 +14,20 @@
 // is READ, from the viewed tenant's membership rows: a member by name (masked
 // as the profile is), anyone else as the stored copy with no name.  The name is
 // never in the audit row.  An actor from outside the tenant's top org is shown
-// as a pseudonym.  The entry's `actor` is an open object the `test e2e`
+// as a pseudonym.
+//
+// A `shareable` row shared with a person: with membership, the grantee must be
+// an active member of the sharing org (403 otherwise), and a clerk reads only
+// the docs they created until one is shared with them.  The entry's `actor` is an open object the `test e2e`
 // vocabulary cannot read into, and the pseudonym arm needs an org switch it
 // cannot send; the wire golden holds the resolved actors of the reads below, and
 // `test/behavioral/history-actors.mjs` asserts each arm on the raw body.
 system Mem {
-  roles { admin }
+  roles { admin clerk }
   user { id: string  tenantId: string  email: string? }
 
-  tenancy by user.tenantId of Org
-
   subdomain Core {
+    tenancy using Org
     sensitivity { pii }
     context People has handlers {
       aggregate Org has crud {
@@ -37,6 +40,15 @@ system Mem {
           requires currentUser.role == admin
           name := to
         }
+      }
+
+      aggregate Doc is tenantOwned, auditable has shareable, crud {
+        title: string
+      }
+      policy {
+        allow share on Doc when currentUser.role == admin
+        allow local on Doc when currentUser.role == admin
+        allow own on Doc when currentUser.role == clerk
       }
 
       seed default raw {
@@ -63,6 +75,7 @@ system Mem {
     serves: MemApi
     port: 4000
     auth: required
+    tenant: user.tenantId
   }
 
   test e2e "erase-everywhere blanks every membership the user holds" against d {
@@ -181,5 +194,25 @@ system Mem {
     let erased = api.members.getById(m)
     expect(erased.status).toBe("erased")
     expect(erased.name).toBe("")
+  }
+
+  test e2e "a person grantee must be an active member of the sharing org" against d {
+    as { id: "admin", tenantId: "acme", email: "a@acme.test" }
+    api.members.create({ user: "bob", role: "clerk", name: "Bob", email: null })
+    let l = api.members.create({ user: "lou", role: "clerk", name: "Lou", email: null })
+    let doc = api.docs.create({ title: "Plan" })
+    as { id: "lou", tenantId: "acme", email: "lou@x.test" }
+    api.members.leave(l)
+    as { id: "admin", tenantId: "acme", email: "a@acme.test" }
+    // No membership in acme, or one that has ended: no share.
+    expect(api.doc_shares.create({ doc: doc.id, user: "zed", write: false })).toThrow(403)
+    expect(api.doc_shares.create({ doc: doc.id, user: "lou", write: false })).toThrow(403)
+    as { id: "bob", tenantId: "acme", email: "bob@x.test" }
+    expect(api.docs.getById(doc)).toThrow(404)
+    // An active member: the share opens the doc to them.
+    as { id: "admin", tenantId: "acme", email: "a@acme.test" }
+    api.doc_shares.create({ doc: doc.id, user: "bob", write: false })
+    as { id: "bob", tenantId: "acme", email: "bob@x.test" }
+    expect(api.docs.getById(doc).title).toBe("Plan")
   }
 }

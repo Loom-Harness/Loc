@@ -149,7 +149,7 @@ export const R = {
    */
   autoFindAll: "un-authored: reachable as api.x.all() — the root list route GET /api/<aggs>",
   /**
-   * UNREACHABLE — a route on the TENANT REGISTRY (`tenancy by user.<claim> of
+   * UNREACHABLE — a route on the TENANT REGISTRY (`tenancy using
    * <Registry>`).  Enrichment appends the derived self-scope filter `this.id ==
    * currentUser.<claim>` to the registry's context filters, so EVERY read — and
    * every write's load-before-save — is narrowed to the single row whose id IS

@@ -51,9 +51,8 @@ system ProjectionAggFilters {
   roles { agent }
   user { id: guid  tenantId: string  role: string }
 
-  tenancy by user.tenantId of Organization
-
   subdomain Sales {
+    tenancy using Organization
     context Orders has handlers {
       enum OrderStatus { Draft Confirmed Cancelled }
 
@@ -139,6 +138,7 @@ system ProjectionAggFilters {
     serves: OrdersApi
     port: 4000
     auth: required
+    tenant: user.tenantId
   }
 
   // ── RUNTIME half (wave-3 row 3.3) ─────────────────────────────────────────

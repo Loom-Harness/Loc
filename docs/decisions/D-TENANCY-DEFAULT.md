@@ -7,7 +7,7 @@ have Loom implicitly attach the `tenantOwned` capability, injecting the
 `tenantId` field, its stamp and its filter — the distant-injection magic the
 capability model forbids.
 
-**Decision.** **No silent default.** Under a `tenancy by` system an aggregate
+**Decision.** **No silent default.** In a tenant system an aggregate
 is tenant data only when it carries `tenantOwned`: applied to a whole context by
 `context X has multitenancy { … }` (every aggregate and event of the context),
 or written `is tenantOwned` on one aggregate or event. The registry is its own

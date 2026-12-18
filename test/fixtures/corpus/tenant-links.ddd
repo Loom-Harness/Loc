@@ -10,6 +10,10 @@
 //     acme sees two partners, globex one, and initech one.
 //   - A seed writes both rows of a partnership as ordinary raw rows
 //     (acme–initech).
+//   - An event raised inside `with organizationContext.org = x { … }` crosses
+//     orgs: it passes while the two orgs are partners and its reaction runs
+//     in `x`; between orgs that are not partners it is refused (403) and
+//     nothing is raised.  The link's own `PartnerUnlinked` notice is exempt.
 //
 // `Partner` sits beside the registry: a cross-context `Org id` is read as the
 // caller by the save probe (#7602).  The registry ids are fixed by the raw seed
@@ -17,8 +21,6 @@
 // substituted per leg.
 system TenantLinks {
   user { id: string  tenantId: string  role: string  permissions: string[] }
-
-  tenancy by user.tenantId of Org
 
   subdomain Ops {
     permissions { manage }
@@ -40,6 +42,25 @@ system TenantLinks {
         Partner { id: "b0000000-0000-4000-8000-000000000001", tenantId: "a0000000-0000-4000-8000-000000000001", other: "a0000000-0000-4000-8000-000000000003" }
         Partner { id: "b0000000-0000-4000-8000-000000000002", tenantId: "a0000000-0000-4000-8000-000000000003", other: "a0000000-0000-4000-8000-000000000001" }
       }
+      // A notice one org raises into another: the event is raised in the
+      // named org, so it is refused unless the two orgs are partners, and the
+      // reaction runs in the named org.
+      aggregate Notice is tenantOwned has crud {
+        text: string
+      }
+      event Pinged { text: string }
+      command Ping { to: Org id, text: string }
+      commandHandler PingHandler(cmd: Ping): int {
+        with organizationContext.org = cmd.to {
+          emit Pinged { text: cmd.text }
+        }
+        return 1
+      }
+      workflow Notify {
+        on(e: Pinged) {
+          let n = Notice.create(text: e.text)
+        }
+      }
       // Who may found a tenant: the registry's create is the root-org create.
       policy { write Org requires currentUser.permissions.contains(permissions.manage) }
     }
@@ -47,6 +68,7 @@ system TenantLinks {
   api OpsApi {
     route POST "/partners/link" send Directory.LinkPartner
     route POST "/partners/unlink" send Directory.UnlinkPartner
+    route POST "/ping" send Directory.Ping
   }
   storage primary { type: postgres }
   resource directoryState { for: Directory, kind: state, use: primary }
@@ -57,6 +79,7 @@ system TenantLinks {
     serves: OpsApi
     port: 4000
     auth: required
+    tenant: user.tenantId
   }
 
   test e2e "an admin links and unlinks two orgs; each org reads its own partners" against d {
@@ -93,5 +116,25 @@ system TenantLinks {
     expect(api.partners.all().items.first().other).toBe("a0000000-0000-4000-8000-000000000003")
     as { id: "ivy", tenantId: "a0000000-0000-4000-8000-000000000003", role: "clerk" }
     expect(api.partners.all().total).toBe(1)
+  }
+
+  test e2e "an event raised in another org passes only between partners, and reacts there" against d {
+    // acme and initech are partners (the seed): acme's notice lands in initech.
+    as { id: "ann", tenantId: "a0000000-0000-4000-8000-000000000001", role: "clerk" }
+    expect(api.directory.pingHandler({ to: "a0000000-0000-4000-8000-000000000003", text: "hello" })).toBe(1)
+    expect(api.notices.all().total).toBe(0)
+    as { id: "ivy", tenantId: "a0000000-0000-4000-8000-000000000003", role: "clerk" }
+    expect(api.notices.all().total).toBe(1)
+    expect(api.notices.all().items.first().text).toBe("hello")
+
+    // acme and globex are not partners: the notice is refused and none lands.
+    as { id: "ann", tenantId: "a0000000-0000-4000-8000-000000000001", role: "clerk" }
+    expect(api.directory.pingHandler({ to: "a0000000-0000-4000-8000-000000000002", text: "stranger" })).toThrow(403)
+    as { id: "gus", tenantId: "a0000000-0000-4000-8000-000000000002", role: "clerk" }
+    expect(api.notices.all().total).toBe(0)
+
+    // An event raised in the caller's own org crosses nothing.
+    expect(api.directory.pingHandler({ to: "a0000000-0000-4000-8000-000000000002", text: "self" })).toBe(1)
+    expect(api.notices.all().total).toBe(1)
   }
 }
