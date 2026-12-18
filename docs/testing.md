@@ -146,7 +146,7 @@ A fixture with a `test e2e` block also enters the **api-caller census**
 its `test e2e` blocks:
 
 - **call every derived route** of every aggregate a backend deployable serves
-  — the crudish `create` / `getById` / `update` / `destroy` / `all`, each
+  — the crud `create` / `getById` / `update` / `destroy` / `all`, each
   declared operation and each find. An operation with no caller fails the
   census unless the sidecar pins it under `apiCaller.uncalled`
   (`"<operationId>": "<class>"`, a key of `R` in
@@ -449,7 +449,7 @@ fails the fast suite.
 
 | Workflow | Local command | Needs |
 |---|---|---|
-| `test.yml` | `npm test` (shards: `-- --project unit --project mocked --shard=i/4`; corpus job: `-- --project corpus` then `npm run test:ledger-collision`; nightly coverage: `npm run test:coverage`, which runs under a 90 s `testTimeout` because v8 instrumentation roughly doubles wall time — the uninstrumented suite keeps its 30 s budget); lint job: `npm run lint && npm run test:biome-gen && npm run test:typecheck && npm run test:contrast && cd web && npx tsc -b && npm run test:ddl` | — |
+| `test.yml` | `npm test` (shards: `-- --project unit --project mocked --shard=i/4`; corpus job, 4 shards: `-- --project corpus --shard=i/4` (shard 1 also runs the ledger step: `npm run test:ledger-collision`); nightly coverage: `npm run test:coverage`, which runs under a 90 s `testTimeout` because v8 instrumentation roughly doubles wall time — the uninstrumented suite keeps its 30 s budget); lint job: `npm run lint && npm run test:biome-gen && npm run test:typecheck && npm run test:contrast && cd web && npx tsc -b && npm run test:ddl` | — |
 | `langium-generated.yml` | `npm run langium:generate && git diff --exit-code src/language/generated` | — |
 | `workflow-lint.yml` | `docker run --rm -e SHELLCHECK_OPTS=--severity=warning -v "$PWD":/repo -w /repo rhysd/actionlint:latest -pyflakes= -color .github/workflows/*.yml` (CI's flags; without them shellcheck's style findings fail it) | docker |
 | `pr-gate.yml` | nothing to run — it aggregates the other checks; its decision core: `npx vitest run test/system/pr-gate.test.ts` | — |
@@ -525,4 +525,5 @@ fails the fast suite.
 | `quality-delta.yml` | `node scripts/quality-delta.mjs --dry-run` (prints the full report, posts nothing; the Actions-API and R12 sections need `GITHUB_TOKEN` + `GITHUB_REPOSITORY`) | — |
 | `cleanup-artifacts.yml` | CI-only housekeeping (artifact tidy) — nothing to reproduce locally | — |
 | `cancel-dead-queue-runs.yml` | CI-only housekeeping (cancels runs of discarded merge-queue groups) — `node scripts/cancel-dead-queue-runs.mjs --dry-run` with `GITHUB_TOKEN` + `GITHUB_REPOSITORY` set lists what it would cancel | — |
+| `pr-gate-watchdog.yml` | CI-only backstop (re-posts the `pr-gate` verdict on heads whose checks all finished) — its decision core: `npx vitest run test/system/pr-gate.test.ts` | — |
 | `flake-budget.yml` | `GITHUB_TOKEN=<token> node scripts/flake-budget.mjs` (prints the report; add `--out r.json` for the issue payloads). Classification logic alone: `npx vitest run test/system/flake-budget.test.ts`. The issue-filing half is CI-only. Its `census-catches` job: `GH_TOKEN=<token> node scripts/census-audit/ci-catches.mjs --since <date>` (prints the per-census catch table; `--store <file>` extends a saved history) | network |

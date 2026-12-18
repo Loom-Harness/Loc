@@ -44,7 +44,6 @@ context Hospital {
     derived emailGreeting: string = "Hi " + email
     derived chosen: string = status == PatientStatus.Active ? email : name
   }
-  repository Patients for Patient { }
 }
 `;
 

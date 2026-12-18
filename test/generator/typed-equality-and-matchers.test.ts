@@ -25,7 +25,7 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 const SOURCE = (platform: string) => `
 system R {
   subdomain S { context C {
-    aggregate Acct with crudish {
+    aggregate Acct has crud {
       balance: money
       lastDay: datetime
       closedAt: datetime?
@@ -47,7 +47,6 @@ system R {
         expect(a.lastDay).toBeLessThanOrEqual(now())
       }
     }
-    repository Accts for Acct { }
   } }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }

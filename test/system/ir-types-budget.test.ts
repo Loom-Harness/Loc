@@ -57,7 +57,7 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   // and a gateway's `gathers` / `apps` (absent on every other deployable, and
   // `apps` on a gateway that lists none), and a subdomain's `sensitivityTags`
   // (absent when it declares no `sensitivity` catalogue).
-  "deployment.ts": 22,
+  "deployment.ts": 21,
 
   // `exists` carries `forWrite` (only on `for write`) and `read` (only in an
   // in-app gate position; a query-position quantifier has no read); a `paren`
@@ -65,8 +65,9 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   "expr.ts": 36,
 
   // Kept: `AssociationIR.unchecked` is absent on a checked collection; the join table
-  // reads it to leave the target column without a foreign key.
-  "members.ts": 13,
+  // reads it to leave the target column without a foreign key.  `UniqueKeyIR.ignoring`
+  // is absent on every key but `unique (…) ignoring tenantOwned`.
+  "members.ts": 14,
 
   // `UnresolvedTypeSite`/`LoweringViolation` carry `origin` through `Sourced`.
   // Kept: the table move's two contexts (qualified form only), an enum rename's
@@ -84,9 +85,10 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   // Kept: the declared-or-absent system blocks (`user`, `auth`, `tenancy`,
   // `theme`), each theme token (absent = the design pack's default), the OIDC
   // endpoints a preset may leave unset, the auth preset name, the principal's
-  // tenancy registry, a timer's inert clauses, and a storage's instance /
+  // tenancy registry, the tenancy block's two bindings (a block may bind
+  // neither, and a system may declare no block), a timer's inert clauses, and a storage's instance /
   // connection (absent = derived by the orchestrator).
-  "system.ts": 25,
+  "system.ts": 29,
 
   // A requirement's long-form body: every key but `type` and `title` is
   // optional in the source.
@@ -102,7 +104,7 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   // extern frame; `FrameIR.externPath`: present only on
   // `frame: extern from "<path>"`; `UiIR.subframes`: absent when the ui declares
   // no `subframe:`; `RouteIR.origin`: present only on a route a macro wrote.
-  "ui.ts": 24,
+  "ui.ts": 18,
 
   // `QueryHandlerIR.origin`: present only on a handler a macro wrote.
   "workflow.ts": 11,

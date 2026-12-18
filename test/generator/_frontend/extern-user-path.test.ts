@@ -31,8 +31,8 @@ const SHIM_EXT: Record<Framework, string> = {
 function source(framework: Framework, from: string, fnFrom = "./helpers/fmt"): string {
   return `
     system S {
-      subdomain M { context C with scaffoldHandlers { aggregate Order { customerId: string } } }
-      api SApi with scaffoldApi(of: M)
+      subdomain M { context C has handlers { aggregate Order { customerId: string } } }
+      api SApi has routes(of: M)
       ui WebApp {
         framework: ${framework}
         component RiskBadge(score: int, label: string) extern from "${from}"

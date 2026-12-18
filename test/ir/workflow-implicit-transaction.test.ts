@@ -21,14 +21,13 @@ system S {
   subdomain M { context C {
     error Declined { reason: string }
     payload Receipt { left: int }
-    aggregate Account with crudish {
+    aggregate Account has crud {
       balance: int
       operation withdraw(amt: int) { precondition amt <= balance  balance := balance - amt }
     }
-    repository Accounts for Account
     workflow Pay${keyword} {
       create(account: Account id, amt: int): Receipt or Declined {
-        let a = Accounts.get(account)
+        let a = Account.get(account)
         a.withdraw(amt)
         return Receipt { left: a.balance }
       }

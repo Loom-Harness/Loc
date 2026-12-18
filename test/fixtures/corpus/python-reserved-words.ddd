@@ -32,7 +32,7 @@
 // the same names; `label` is the control.
 system PythonReservedWords {
   subdomain Sales {
-    context Things with scaffoldHandlers {
+    context Things has handlers {
       // An enum whose VALUE is a python keyword: a `StrEnum` member cannot be
       // named `lambda`, the wire value and the stored column must still be.
       enum Mode { lambda, plain }
@@ -42,7 +42,7 @@ system PythonReservedWords {
         label: string
       }
 
-      aggregate Thing with crudish {
+      aggregate Thing has crud {
         def: string
         lambda: int
         pass: bool
@@ -62,18 +62,17 @@ system PythonReservedWords {
         invariant lambda >= 0
       }
 
-      repository Things for Thing { }
       // A find parameter is a QUERY PARAMETER on the wire and a python
       // keyword argument on the repository.
       criterion ThingsByDef(def: string, elif: int) of Thing = this.def == def && this.lambda >= elif
       queryHandler ListThingsByDef(def: string, elif: int): Thing[] {
-        let r = Things.all(ThingsByDef(def, elif))
+        let r = Thing.all(ThingsByDef(def, elif))
         return r
       }
     }
   }
 
-  api SalesApi with scaffoldApi(of: Sales) {
+  api SalesApi has routes(of: Sales) {
     route GET "/things/by_def/{def}/{elif}" -> Things.ListThingsByDef
   }
   storage pg { type: postgres }

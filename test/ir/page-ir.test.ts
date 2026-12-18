@@ -1,7 +1,7 @@
 // page-metamodel IR.
 //
 // These tests pin the AST → IR lowering for `ui` SystemMembers,
-// pages, components, scaffold directives, the optional menu block,
+// pages, components, scaffold directives,
 // `match` expressions, and block-body lambdas.
 //
 // Lowering here is intentionally shallow: scaffold directives stay as
@@ -58,7 +58,6 @@ describe("page metamodel — IR shape", () => {
     // `ui.scaffolds` was removed when `scaffold` migrated to a
     // stdlib macro — see Phase 4 of the macro plan.  Pages and
     // components are the only first-class UI members now.
-    expect(ui.menu).toBeUndefined();
   });
 
   it("preserves source order of multiple ui blocks", async () => {
@@ -72,7 +71,7 @@ describe("page metamodel — IR shape", () => {
     expect(firstSystem(loom).uis.map((u) => u.name)).toEqual(["A", "B", "C"]);
   });
 
-  it("`with scaffold(subdomains: [...])` synthesises pages by AST time", async () => {
+  it("`has scaffold(subdomains: [...])` synthesises pages by AST time", async () => {
     // The `scaffold` macro splices Page AST nodes into the ui's
     // members at the IndexedContent phase; by the time we lower
     // to IR, every page is a regular PageIR with no special
@@ -81,8 +80,8 @@ describe("page metamodel — IR shape", () => {
     // the Phase 4 finalisation commit).
     const loom = await buildLoom(`
       system Acme {
-        subdomain M { context A { aggregate Order with crudish { x: int } repository Orders for Order { } } }
-        ui WebApp with scaffold(subdomains: [M]) {
+        subdomain M { context A { aggregate Order has crud { x: int } } }
+        ui WebApp has scaffold(subdomains: [M]) {
         }
       }
     `);
@@ -93,7 +92,7 @@ describe("page metamodel — IR shape", () => {
     expect(pageNames).toContain("Detail");
   });
 
-  it("lowers a `page` with route/title/requires/state/body/menu meta", async () => {
+  it("lowers a `page` with route/title/requires/state/body", async () => {
     // CallExpr accepts named-arg syntax (`List { of: Order }`)
     // and PageMenuMeta accepts soft-keyword keys (`section:`,
     // `label:`) — both via the `LooseName` rule.
@@ -109,7 +108,6 @@ describe("page metamodel — IR shape", () => {
               selectedId: string
             }
             body: List { of: Order }
-            menu { section: "Sales", label: "Orders" }
           }
         }
       }
@@ -127,30 +125,7 @@ describe("page metamodel — IR shape", () => {
       expect(page.body.args).toHaveLength(1);
       expect(page.body.argNames).toEqual(["of"]);
     }
-    expect(page.menuMeta?.entries.map((e) => e.name)).toEqual(["section", "label"]);
-  });
-
-  it("lowers `layout: none` to a preset PageLayoutIR; omitted layout stays undefined", async () => {
-    const loom = await buildLoom(`
-      system Acme {
-        ui WebApp {
-          page Kiosk {
-            route: "/kiosk"
-            layout: none
-            body: Heading("hi")
-          }
-          page Dashboard {
-            route: "/dash"
-            body: Heading("dash")
-          }
-        }
-      }
-    `);
-    const ui = uiByName(loom, "WebApp");
-    const kiosk = ui.pages.find((p) => p.name === "Kiosk")!;
-    expect(kiosk.layout).toEqual({ kind: "preset", name: "none" });
-    const dash = ui.pages.find((p) => p.name === "Dashboard")!;
-    expect(dash.layout).toBeUndefined();
+    expect(page.menuMeta).toBeUndefined();
   });
 
   it("lowers a page with parameters (typed) — including `id` as a param name", async () => {
@@ -160,7 +135,7 @@ describe("page metamodel — IR shape", () => {
     // route param is exercised end-to-end.
     const loom = await buildLoom(`
       system Acme {
-        subdomain M { context C { aggregate Customer { name: string } repository Customers for Customer { } } }
+        subdomain M { context C { aggregate Customer { name: string } } }
         ui WebApp {
           page CustomerDetail(id: Customer id) {
             route: "/customers/:id"
@@ -202,7 +177,7 @@ describe("page metamodel — IR shape", () => {
   it("lowers a `component` declaration with params + body + state", async () => {
     const loom = await buildLoom(`
       system Acme {
-        subdomain M { context C { aggregate Order { x: int } repository Orders for Order { } } }
+        subdomain M { context C { aggregate Order { x: int } } }
         ui WebApp {
           component OrderPanel(order: Order) {
             state { tab: string = "summary" }
@@ -218,41 +193,6 @@ describe("page metamodel — IR shape", () => {
     expect(comp.params.map((p) => p.name)).toEqual(["order"]);
     expect(comp.state.map((f) => f.name)).toEqual(["tab"]);
     expect(comp.body?.kind).toBe("call");
-  });
-
-  it("lowers a `menu` block with internal and external links", async () => {
-    const loom = await buildLoom(`
-      system Acme {
-        ui WebApp {
-          page Home { route: "/"  body: Heading { "Hi" } }
-          page Reports { route: "/reports"  body: List { of: Report } }
-          menu {
-            section "Main" {
-              link Home { label: "Start" },
-              link Reports
-            }
-            section "External" {
-              link "Docs" -> "https://example.com",
-              link "Status" -> "https://status.example.com"
-            }
-          }
-        }
-      }
-    `);
-    const ui = uiByName(loom, "WebApp");
-    expect(ui.menu).toBeDefined();
-    expect(ui.menu!.sections).toHaveLength(2);
-    const [main, ext] = ui.menu!.sections;
-    expect(main!.label).toBe("Main");
-    expect(main!.links).toHaveLength(2);
-    expect(main!.links[0]).toMatchObject({ kind: "page", pageName: "Home" });
-    expect((main!.links[0] as { props: { name: string }[] }).props[0]!.name).toBe("label");
-    expect(main!.links[1]).toMatchObject({ kind: "page", pageName: "Reports" });
-    expect(ext!.links[0]).toMatchObject({
-      kind: "external",
-      label: "Docs",
-      url: "https://example.com",
-    });
   });
 
   it("lowers `match { … }` to a kind:'match' ExprIR with arms + otherwise", async () => {
@@ -310,7 +250,6 @@ describe("page metamodel — IR shape", () => {
                 else            => "Closed"
               }
             }
-            repository Orders for Order { }
           }
         }
       }
@@ -330,7 +269,6 @@ describe("page metamodel — IR shape", () => {
         subdomain M {
           context C {
             aggregate Order { x: int }
-            repository Orders for Order { }
             criterion OrdersExpensive(min: int) of Order = x > min
           }
         }
@@ -348,7 +286,6 @@ describe("page metamodel — IR shape", () => {
               derived count: int = items.filter(i => i.flag).count
               entity Item { flag: bool }
             }
-            repository Bags for Bag { }
           }
         }
       }
@@ -456,25 +393,6 @@ describe("page metamodel — IR shape", () => {
     const page = uiByName(loom, "WebApp").pages[0]!;
     if (page.body?.kind !== "call") throw new Error("expected call");
     expect(page.body.argNames).toEqual(["state", "body"]);
-  });
-
-  it("admits soft-keyword names in MenuMetaEntry / MenuLinkProp", async () => {
-    const loom = await buildLoom(`
-      system Acme {
-        ui WebApp {
-          page Home { route: "/"  body: Heading { "hi" } }
-          menu {
-            section "Main" {
-              link Home { label: "Start" }
-            }
-          }
-        }
-      }
-    `);
-    const ui = uiByName(loom, "WebApp");
-    const link = ui.menu!.sections[0]!.links[0];
-    if (link!.kind !== "page") throw new Error("expected page link");
-    expect(link!.props.map((p) => p.name)).toEqual(["label"]);
   });
 
   it("Platform enum accepts 'web'", async () => {

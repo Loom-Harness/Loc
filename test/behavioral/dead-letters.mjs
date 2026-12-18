@@ -13,7 +13,7 @@
 //               event, destination, attempts and error  → the built-in reader
 //   masks       the payload's masked event field is null unless the caller
 //               passes its predicate                     → eventPayloadMasks
-//   handler     a queryHandler reads it through `DeadLetters.all()`
+//   handler     a queryHandler reads it through `DeadLetter.all()`
 //                                                        → the ambient repository
 //   read gate   a caller without `opsRead` gets 403      → `read DeadLetter requires`
 //   tenant      another tenant lists none and reads 404  → the tenant floor
@@ -127,7 +127,7 @@ export async function run() {
 
     // handler
     const stuck = await send(reader, "GET", "/api/ops/stuck");
-    check("handler: a queryHandler reads it through DeadLetters.all()", stuck.status === 200 && stuck.body.items?.length === 1 && stuck.body.items[0].id === letter?.id, stuck);
+    check("handler: a queryHandler reads it through DeadLetter.all()", stuck.status === 200 && stuck.body.items?.length === 1 && stuck.body.items[0].id === letter?.id, stuck);
 
     // read gate
     const noRead = await send(clerk, "GET", "/api/dead_letters");

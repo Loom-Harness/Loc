@@ -1,13 +1,12 @@
 
 system Fleet {
   subdomain D {
-    context Fleet with scaffoldHandlers {
+    context Fleet has handlers {
       abstract aggregate Vehicle { name: string }
-      aggregate Car extends Vehicle with crudish { doors: int }
-      repository Cars for Car {}
+      aggregate Car extends Vehicle has crud { doors: int }
     }
   }
-  api A with scaffoldApi(of: D)
+  api A has routes(of: D)
   storage primary { type: postgres }
   resource st { for: Fleet, kind: state, use: primary }
   deployable d { platform: dotnet  contexts: [Fleet]  dataSources: [st]  serves: A  port: 4000 }

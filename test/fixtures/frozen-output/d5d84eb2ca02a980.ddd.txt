@@ -2,15 +2,13 @@
 system InvApp {
   subdomain S {
     context C {
-      aggregate Product with crudish {
+      aggregate Product has crud {
         qty: int
         ratio: decimal
         invariant qty <= 99
         invariant ratio >= 0.5 && ratio <= 2.5
       }
-      repository Products for Product { }
       aggregate Other { label: string }
-      repository Others for Other { }
     }
   }
   storage db { type: postgres }

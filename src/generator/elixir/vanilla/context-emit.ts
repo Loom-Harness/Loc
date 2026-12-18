@@ -356,7 +356,7 @@ export function emitVanillaContextModule(
  * so every other param binds byte-identically to before.
  *
  * Found 2026-08-05 by the caller-census drain: `corpus/embedded`'s
- * `retotal(amount: money)` got its first runtime caller and 500'd.  (The crudish
+ * `retotal(amount: money)` got its first runtime caller and 500'd.  (The crud
  * `update` route never hit it because it runs the params through a real
  * `update_changeset`, which casts.)
  */
@@ -705,7 +705,7 @@ ${auditedWrite("    ")}
 `
         : `  defdelegate update_${aggSnake}(record, attrs${stampActorArg}${versionedArg}), to: ${repoMod}, as: :update`;
     // Skip ops whose names collide with the CRUD defdelegates above —
-    // notably `update`/`destroy` from `with crudish` would redefine
+    // notably `update`/`destroy` from `with crud` would redefine
     // `update_<agg>/2`/`delete_<agg>/1` otherwise.  The CRUD seam
     // already provides those names.
     // Containment fields this aggregate persists as child tables (relational
@@ -863,7 +863,7 @@ ${auditedWrite("    ")}
   @doc "Blank-or-seeded Ecto changeset for the ${aggPascal} create/operation forms."
   def change_${aggSnake}(record_or_struct \\\\ %${facadeMod}.${aggPascal}{}, attrs \\\\ %{}),
     do: ${changesetMod}.base_changeset(record_or_struct, attrs)`;
-    // A `destroy` action (e.g. from `with crudish`) lets a detail page host a
+    // A `destroy` action (e.g. from `with crud`) lets a detail page host a
     // `DestroyForm(of: <Agg>)`, whose hoisted `handle_event` calls
     // `<Ctx>.destroy_<agg>!(id)` directly (a `byId` ActionBinding — see
     // `heex-form.ts`).  Emit that bang fn: load the record by id (raising

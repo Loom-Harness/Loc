@@ -15,7 +15,7 @@ import {
   workflowConsumerKey,
 } from "../../../ir/plan/index.js";
 import { FROZEN_SYSTEM_TABLES } from "../../../ir/plan/system-tables.js";
-import { sendPrincipal } from "../../../ir/plan/workflow-steps.js";
+import { sendPrincipal } from "../../../ir/plan/workflow-sends.js";
 import type {
   ChannelIR,
   EnrichedBoundedContextIR,
@@ -61,18 +61,14 @@ import {
   workflowBodyDerefNames,
 } from "./workflow.js";
 import { esEventLogTable, esWorkflowStateClass } from "./workflow-eventsourced.js";
-import { workflowStateClass } from "./workflow-state.js";
 import {
-  type BodySteps,
-  bodySteps,
-  type JavaStepRendering,
+  type BodySends,
+  bodySends,
+  type JavaSendRendering,
   type SentRecordResolver,
-  STEPS_CLASS,
-  STEPS_FIELD,
-  stepDependencies,
-  UNDO_ENTRY,
-  UNDO_LIST,
-} from "./workflow-steps.js";
+  sendDependencies,
+} from "./workflow-send.js";
+import { workflowStateClass } from "./workflow-state.js";
 
 const ARRAY_LIST = javaRef("java.util", "ArrayList");
 const JDBC_TEMPLATE = javaRef("org.springframework.jdbc.core", "JdbcTemplate");
@@ -144,7 +140,7 @@ export interface DispatchCtx {
   sentRecord?: SentRecordResolver;
 }
 
-/** What a reactor's `send` and `step` render against. */
+/** What a reactor's `send` renders against. */
 type ReactorStepContext = {
   readonly records: SentRecordResolver;
   /** The system has a user model, so a reaction's sends run as the system
@@ -152,58 +148,38 @@ type ReactorStepContext = {
   readonly systemPrincipal: boolean;
 };
 
-/** How a reactor body's steps render: its plan and the records it sends. */
-function reactorStepRendering(
-  wf: WorkflowIR,
-  steps: BodySteps | undefined,
+/** How a reactor body's sends render: the records it sends. */
+function reactorSendRendering(
+  sends: BodySends | undefined,
   rs: ReactorStepContext | undefined,
-): JavaStepRendering | undefined {
-  return (
-    steps && { workflow: wf.name, plan: steps.plan, records: rs?.records ?? (() => undefined) }
-  );
+): JavaSendRendering | undefined {
+  return sends && { records: rs?.records ?? (() => undefined) };
 }
 
 /** Whether a reaction's sends run as the system principal. */
 function sendsAsSystem(
-  steps: readonly (BodySteps | undefined)[],
+  sends: readonly (BodySends | undefined)[],
   rs: ReactorStepContext | undefined,
 ) {
   return (
-    !!rs?.systemPrincipal && sendPrincipal({ reaction: true }) === "system" && steps.some((x) => x)
+    !!rs?.systemPrincipal && sendPrincipal({ reaction: true }) === "system" && sends.some((x) => x)
   );
 }
 
-/** A reactor body inside the dispatch frame: the principal its sends run as,
- *  and the undo list a failure after a committed step runs newest first. */
+/** A reactor body inside the dispatch frame: the principal its sends run as. */
 function reactorFrame(
   body: readonly string[],
-  workflow: string,
-  steps: readonly (BodySteps | undefined)[],
+  sends: readonly (BodySends | undefined)[],
   rs: ReactorStepContext | undefined,
 ): string[] {
-  const hasUndo = steps.some((x) => x?.hasUndo);
-  const asSystem = sendsAsSystem(steps, rs);
-  if (!hasUndo && !asSystem) return [...body];
+  if (!sendsAsSystem(sends, rs)) return [...body];
   return [
-    ...(hasUndo ? [`            var ${UNDO_LIST} = new ${ARRAY_LIST}<${UNDO_ENTRY}>();`] : []),
-    ...(asSystem
-      ? [
-          `            var __caller = CurrentUserAccessor.currentOrNull();`,
-          `            CurrentUserAccessor.actAs(currentUser);`,
-        ]
-      : []),
+    `            var __caller = CurrentUserAccessor.currentOrNull();`,
+    `            CurrentUserAccessor.actAs(currentUser);`,
     `            try {`,
     ...body.map((l) => (l === "" ? l : `    ${l}`)),
-    ...(hasUndo
-      ? [
-          `            } catch (RuntimeException __uf) {`,
-          `                ${STEPS_FIELD}.runUndos(${JSON.stringify(workflow)}, ${UNDO_LIST});`,
-          `                throw __uf;`,
-        ]
-      : []),
-    ...(asSystem
-      ? [`            } finally {`, `                CurrentUserAccessor.actAs(__caller);`]
-      : []),
+    `            } finally {`,
+    `                CurrentUserAccessor.actAs(__caller);`,
     `            }`,
   ];
 }
@@ -513,11 +489,11 @@ export function renderJavaDispatcher(
     records: dctx.sentRecord,
     systemPrincipal: dctx.sys?.user !== undefined,
   };
-  // The step plans of the reactor bodies that send or step.
-  const stepPlans: BodySteps[] = [];
-  const planOf = (wf: WorkflowIR, statements: readonly WorkflowStmtIR[]): void => {
-    const plan = bodySteps(wf, statements, false);
-    if (plan) stepPlans.push(plan);
+  // The sends of the reactor bodies that send.
+  const sendPlans: BodySends[] = [];
+  const planOf = (statements: readonly WorkflowStmtIR[]): void => {
+    const plan = bodySends(statements);
+    if (plan) sendPlans.push(plan);
   };
   // Handler index (method name × event type) returned to the orchestrator —
   // the ChannelConsumerService dispatches received broker envelopes through
@@ -595,8 +571,8 @@ export function renderJavaDispatcher(
       );
       const onResolved = onSub ? resolveHandler(wf, onSub) : null;
       if (!createResolved || !onSub || !onResolved) continue;
-      planOf(wf, createResolved.statements);
-      planOf(wf, onResolved.statements);
+      planOf(createResolved.statements);
+      planOf(onResolved.statements);
       const construct = `${ctx.name}.${wf.name}`;
       pushHandler(
         `on${DOMAIN_NAMES.java.type(wf.name)}${DOMAIN_NAMES.java.type(sub.event)}`,
@@ -624,7 +600,7 @@ export function renderJavaDispatcher(
     }
     const resolved = resolveHandler(wf, sub);
     if (!resolved) continue;
-    planOf(wf, resolved.statements);
+    planOf(resolved.statements);
     const construct = `${ctx.name}.${wf.name}`;
     pushHandler(
       handlerName(sub),
@@ -712,10 +688,10 @@ export function renderJavaDispatcher(
     ),
   ].sort();
 
-  const stepDeps = stepDependencies(stepPlans, dctx.sentRecord ?? (() => undefined));
+  const sendDeps = sendDependencies(sendPlans, dctx.sentRecord ?? (() => undefined));
   const fields = [
     `    private final ApplicationEventPublisher events;`,
-    ...stepDeps.map((d) => `    private final ${d.type} ${d.field};`),
+    ...sendDeps.map((d) => `    private final ${d.type} ${d.field};`),
     ...repoAggs.map((a) => `    private final ${a}Repository ${repoField(a)};`),
     ...(jdbcPresent ? [`    private final ${JDBC_TEMPLATE} jdbc;`] : []),
     ...stateWfs.map(
@@ -727,7 +703,7 @@ export function renderJavaDispatcher(
   ];
   const ctorParams = [
     "ApplicationEventPublisher events",
-    ...stepDeps.map((d) => `${d.type} ${d.field}`),
+    ...sendDeps.map((d) => `${d.type} ${d.field}`),
     ...repoAggs.map((a) => `${a}Repository ${repoField(a)}`),
     ...(jdbcPresent ? [`${JDBC_TEMPLATE} jdbc`] : []),
     ...stateWfs.map((wf) => `${workflowStateClass(wf)}Repository ${stateRepoField(wf)}`),
@@ -735,7 +711,7 @@ export function renderJavaDispatcher(
   ].join(", ");
   const ctorAssigns = [
     "        this.events = events;",
-    ...stepDeps.map((d) => `        this.${d.field} = ${d.field};`),
+    ...sendDeps.map((d) => `        this.${d.field} = ${d.field};`),
     ...repoAggs.map((a) => `        this.${repoField(a)} = ${repoField(a)};`),
     ...(jdbcPresent ? ["        this.jdbc = jdbc;"] : []),
     ...stateWfs.map((wf) => `        this.${stateRepoField(wf)} = ${stateRepoField(wf)};`),
@@ -832,7 +808,6 @@ export function renderJavaDispatcher(
       projectTypesImport(dctx.basePkg),
       projectTypesImport(dctx.basePkg),
       `import ${configPkg(dctx.basePkg)}.CatalogLog;`,
-      stepPlans.length > 0 ? `import ${configPkg(dctx.basePkg)}.${STEPS_CLASS};` : null,
       ``,
       `@Component`,
       `@Transactional`,
@@ -993,7 +968,7 @@ function renderHandler(
 ): string[] {
   const stateless = isStatelessWorkflow(wf);
   const corr = wf.correlationField as string;
-  const steps = bodySteps(wf, resolved.statements, false);
+  const sends = bodySends(resolved.statements);
   // The event param is the method's own parameter, alongside `__key`, `state`,
   // the injected repositories, … — moved to `<name>_` only on a collision.
   const reserved = reactorReserved(wf, [resolved], ctx);
@@ -1083,7 +1058,7 @@ function renderHandler(
       undefined,
       undefined,
       undefined,
-      reactorStepRendering(wf, steps, reactorSteps),
+      reactorSendRendering(sends, reactorSteps),
     ),
     "        ",
   );
@@ -1092,7 +1067,7 @@ function renderHandler(
     // `body` gets re-indented +4 below (`body.map((l) => \`    ${l}\`)`) when
     // nested inside the try frame — replay that SAME shift onto the chunk
     // texts before anchoring, mirroring the .NET transactional precedent.
-    const framePad = steps?.hasUndo || sendsAsSystem([steps], reactorSteps) ? "    " : "";
+    const framePad = sendsAsSystem([sends], reactorSteps) ? "    " : "";
     const chunkTexts = stmtChunks.map((ls) => ls.map((l) => `    ${framePad}${l}`).join("\n"));
     if (chunkTexts.length > 0) {
       opFragments.push({
@@ -1126,11 +1101,10 @@ function renderHandler(
     `    @EventListener`,
     `    public void ${handlerName(sub)}(${javaEventRef(sub.event)} ${param}) {`,
     `        try (var _ = RequestContext.openChild()) {`,
-    ...principalBinding([resolved.statements], ctx, [steps], reactorSteps),
+    ...principalBinding([resolved.statements], ctx, [sends], reactorSteps),
     ...reactorFrame(
       body.map((l) => `    ${l}`),
-      wf.name,
-      [steps],
+      [sends],
       reactorSteps,
     ),
     `        }`,
@@ -1163,7 +1137,7 @@ function renderEsHandler(
   reactorSteps?: ReactorStepContext,
 ): string[] {
   const corr = wf.correlationField as string;
-  const steps = bodySteps(wf, resolved.statements, false);
+  const sends = bodySends(resolved.statements);
   const reserved = reactorReserved(wf, [resolved], ctx);
   const param = eventParamLocal(sub.param, reserved);
   // The event-sourced fold class lives in the dispatcher's OWN package and
@@ -1219,7 +1193,7 @@ function renderEsHandler(
       undefined,
       undefined,
       undefined,
-      reactorStepRendering(wf, steps, reactorSteps),
+      reactorSendRendering(sends, reactorSteps),
     ),
     "        ",
   );
@@ -1270,7 +1244,7 @@ function renderEsHandler(
     // `body` gets re-indented +4 below (`body.map((l) => \`    ${l}\`)`) when
     // nested inside the try frame — replay that SAME shift onto the chunk
     // texts before anchoring, mirroring the .NET transactional precedent.
-    const framePad = steps?.hasUndo || sendsAsSystem([steps], reactorSteps) ? "    " : "";
+    const framePad = sendsAsSystem([sends], reactorSteps) ? "    " : "";
     const chunkTexts = stmtChunks.map((ls) => ls.map((l) => `    ${framePad}${l}`).join("\n"));
     if (chunkTexts.length > 0) {
       opFragments.push({
@@ -1314,11 +1288,10 @@ function renderEsHandler(
     `    @EventListener`,
     `    public void ${handlerName(sub)}(${javaEventRef(sub.event)} ${param}) {`,
     `        try (var _ = RequestContext.openChild()) {`,
-    ...principalBinding([resolved.statements], ctx, [steps], reactorSteps),
+    ...principalBinding([resolved.statements], ctx, [sends], reactorSteps),
     ...reactorFrame(
       body.map((l) => `    ${l}`),
-      wf.name,
-      [steps],
+      [sends],
       reactorSteps,
     ),
     `        }`,
@@ -1387,7 +1360,7 @@ function esMergedBranchLines(
       undefined,
       undefined,
       undefined,
-      reactorStepRendering(wf, bodySteps(wf, resolved.statements, false), reactorSteps),
+      reactorSendRendering(bodySends(resolved.statements), reactorSteps),
     ),
     "        ",
   );
@@ -1465,10 +1438,7 @@ function renderEsMergedHandler(
   reactorSteps?: ReactorStepContext,
 ): string[] {
   const corr = wf.correlationField as string;
-  const stepsOf = [
-    bodySteps(wf, createResolved.statements, false),
-    bodySteps(wf, onResolved.statements, false),
-  ];
+  const sendsOf = [bodySends(createResolved.statements), bodySends(onResolved.statements)];
   // Both event bindings are locals of the ONE merged method (the create
   // binding as its parameter, the on binding as the else-branch alias) — each
   // moved off the method's own names, and the alias off the parameter.
@@ -1553,13 +1523,12 @@ function renderEsMergedHandler(
     ...principalBinding(
       [createResolved.statements, onResolved.statements],
       ctx,
-      stepsOf,
+      sendsOf,
       reactorSteps,
     ),
     ...reactorFrame(
       body.map((l) => `    ${l}`),
-      wf.name,
-      stepsOf,
+      sendsOf,
       reactorSteps,
     ),
     `        }`,
@@ -1586,10 +1555,10 @@ function resourcesOf(classes: Map<string, string> | undefined): {
 function principalBinding(
   bodies: readonly (readonly WorkflowStmtIR[])[],
   ctx: EnrichedBoundedContextIR,
-  steps: readonly (BodySteps | undefined)[],
+  sends: readonly (BodySends | undefined)[],
   rs: ReactorStepContext | undefined,
 ): string[] {
-  return bodies.some((b) => reactorNeedsPrincipal(b, ctx)) || sendsAsSystem(steps, rs)
+  return bodies.some((b) => reactorNeedsPrincipal(b, ctx)) || sendsAsSystem(sends, rs)
     ? [`            var currentUser = User.systemPrincipal(CurrentUserAccessor.currentOrNull());`]
     : [];
 }

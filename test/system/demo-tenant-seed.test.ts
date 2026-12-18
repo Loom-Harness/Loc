@@ -22,16 +22,14 @@ system Billing {
   tenancy by user.orgId of Org
   subdomain Money {
     permissions { manageOrgs }
-    context Invoicing with scaffoldHandlers {
+    context Invoicing has handlers {
       aggregate Org { name: string  seats: int  active: bool }
-      aggregate Invoice with tenantOwned { number: string }
-      repository Orgs for Org { }
-      repository Invoices for Invoice { }
+      aggregate Invoice is tenantOwned { number: string }
     }
   }
   storage primary { type: postgres }
   resource invState { for: Invoicing, kind: state, use: primary }
-  api MoneyApi with scaffoldApi(of: Money)
+  api MoneyApi has routes(of: Money)
   deployable d {
     platform: ${platformSource(platform)}
     contexts: [Invoicing]
@@ -98,7 +96,7 @@ describe("the bundled Keycloak's demo tenant exists (#26)", () => {
   it("elixir: an auditable registry has no timestamps() pair, so the raw INSERT names neither column", async () => {
     const src = system("elixir", KEYCLOAK).replace(
       "aggregate Org { name: string  seats: int  active: bool }",
-      "aggregate Org with auditable { name: string  seats: int  active: bool }",
+      "aggregate Org is auditable { name: string  seats: int  active: bool }",
     );
     const files = await generateSystemFiles(src);
     const seeds = [...files].find(([p]) => p.endsWith("/invoicing/seeds.ex"))?.[1];

@@ -21,33 +21,31 @@ system X {
   user { id: string  technicianId: Technician id? }
   auth { enforcement: opt, oidc { issuer: env("I") clientId: env("C") } }
   subdomain S { context C {
-    aggregate Technician with crudish { fullName: string  derived display: string = fullName }
-    aggregate WorkOrder with crudish { technicianId: Technician id?  priority: int  derived display: string = "wo" }
-    repository Technicians for Technician { }
-    repository WorkOrders for WorkOrder
+    aggregate Technician has crud { fullName: string  derived display: string = fullName }
+    aggregate WorkOrder has crud { technicianId: Technician id?  priority: int  derived display: string = "wo" }
     criterion Mine of WorkOrder = this.technicianId == currentUser.technicianId
     criterion NotMine of WorkOrder = currentUser.technicianId != this.technicianId
     criterion ByTech(t: Technician id?) of WorkOrder = this.technicianId == t
     criterion Above(p: int?) of WorkOrder = this.priority > p
     criterion Exact(t: Technician id) of WorkOrder = this.technicianId == t
     queryHandler ListMine(): WorkOrder[] {
-      let r = WorkOrders.all(Mine())
+      let r = WorkOrder.all(Mine())
       return r
     }
     queryHandler ListNotMine(): WorkOrder[] {
-      let r = WorkOrders.all(NotMine())
+      let r = WorkOrder.all(NotMine())
       return r
     }
     queryHandler ListByTech(t: Technician id?): WorkOrder[] {
-      let r = WorkOrders.all(ByTech(t))
+      let r = WorkOrder.all(ByTech(t))
       return r
     }
     queryHandler ListAbove(p: int?): WorkOrder[] {
-      let r = WorkOrders.all(Above(p))
+      let r = WorkOrder.all(Above(p))
       return r
     }
     queryHandler ListExact(t: Technician id): WorkOrder[] {
-      let r = WorkOrders.all(Exact(t))
+      let r = WorkOrder.all(Exact(t))
       return r
     }
     policy { read WorkOrder requires true }

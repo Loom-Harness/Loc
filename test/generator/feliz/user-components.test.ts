@@ -31,11 +31,10 @@ import { generateSystemFiles, generateSystemFilesUnchecked } from "../../_helper
 
 const sys = (uiBody: string) => `
   system S {
-    subdomain M { context Sales with scaffoldHandlers {
+    subdomain M { context Sales has handlers {
       aggregate Order { customerId: string }
-      repository Orders for Order { }
     } }
-    api SalesApi with scaffoldApi(of: M)
+    api SalesApi has routes(of: M)
     ui WebApp {
       api Sales: SalesApi
 ${uiBody}

@@ -6,7 +6,7 @@
 // delegation are well-formed Elixir.
 system ExternSys {
   subdomain Sales {
-    context Sales with scaffoldHandlers {
+    context Sales has handlers {
       enum OrderStatus { Draft, Confirmed, Cancelled }
       aggregate Order {
         customerId: string
@@ -21,10 +21,9 @@ system ExternSys {
         operation flag(score: int) extern { precondition score >= 0 }
         operation cancel() { precondition isMutable()  status := OrderStatus.Cancelled }
       }
-      repository Orders for Order { }
     }
   }
-  api SalesApi with scaffoldApi(of: Sales)
+  api SalesApi has routes(of: Sales)
   storage pg { type: postgres }
   resource salesState { for: Sales, kind: state, use: pg }
   deployable d {

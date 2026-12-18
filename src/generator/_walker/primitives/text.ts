@@ -277,7 +277,11 @@ export function emitAnchor(
   void depth;
   const nav = navArgValue(call, "to", ctx);
   if (nav) ctx.usesRouterLink = true;
+  // `href:` is a plain link out of the app (an api route's download or redirect), never routed.
+  const hrefArg = namedArgValue(call, "href");
   return renderPrimitive(ctx, "primitive-anchor", {
+    hasHref: hrefArg !== undefined,
+    hrefAttr: () => attrFragment(hrefArg, ctx, "href"),
     label: localizedText(call, ctx, "anchor", '"link"'),
     // The pack names the attribute; the walker owns its framework spelling.
     navAttr: (name: unknown) => navAttrFragment(nav, ctx, String(name)),

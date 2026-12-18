@@ -8,15 +8,14 @@ import { generateSystemFiles } from "../../_helpers/generate.js";
 const SRC = `
 system Shop {
   subdomain Sales {
-    context Ordering with scaffoldHandlers {
-      aggregate Order with crudish {
+    context Ordering has handlers {
+      aggregate Order has crud {
         code: string
         operation rename(to: string) { code := to }
       }
-      repository Orders for Order { }
     }
   }
-  api ShopApi with scaffoldApi(of: Sales)
+  api ShopApi has routes(of: Sales)
   storage primary { type: postgres }
   resource orderingState { for: Ordering, kind: state, use: primary }
   deployable d { platform: node contexts: [Ordering] dataSources: [orderingState] serves: ShopApi port: 3000 }

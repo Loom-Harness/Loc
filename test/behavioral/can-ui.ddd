@@ -9,8 +9,8 @@
 
 system CanUiSystem {
   subdomain Desk {
-    context Support with scaffoldHandlers {
-      aggregate Ticket with crudish {
+    context Support has handlers {
+      aggregate Ticket has crud {
         title: string
         owner: string immutable
         closed: bool managed = false
@@ -21,15 +21,14 @@ system CanUiSystem {
           owner := to
         }
       }
-      repository Tickets for Ticket { }
     }
   }
 
-  api DeskApi with scaffoldApi(of: Desk)
+  api DeskApi has routes(of: Desk)
   storage primary { type: postgres }
   resource supportState { for: Support, kind: state, use: primary }
 
-  ui Web with scaffold(subdomains: [Desk]) {
+  ui Web has scaffold(subdomains: [Desk]) {
     api D: DeskApi
   }
 

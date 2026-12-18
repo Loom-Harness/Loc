@@ -31,17 +31,20 @@ import type { AstNode, LangiumDocument } from "langium";
 import { AstUtils, DocumentState } from "langium";
 import type { LangiumSharedServices } from "langium/lsp";
 import { diagMessage } from "../diagnostics/messages.js";
+import { callWord, headerCalls, hostHeader, wordedCalls } from "../language/decl-header.js";
 import {
   type Aggregate,
   type Api,
   type BoundedContext,
   type Capability,
+  type EventDecl,
   isAggregate,
   isApi,
   isBoundedContext,
   isCapability,
   isCriterion,
   isDeployable,
+  isEventDecl,
   isImplementsDecl,
   isMemberSuffix,
   isNameRef,
@@ -50,6 +53,7 @@ import {
   isRetrieval,
   isSubdomain,
   isSystem,
+  isTenancyBlock,
   isTenancyDecl,
   isUi,
   isUserBlock,
@@ -59,6 +63,7 @@ import {
   type Model,
   type PrimitiveType,
   type Property,
+  type TenancyEntry,
   type TypeRef,
   type Ui,
 } from "../language/generated/ast.js";
@@ -71,6 +76,7 @@ import type { MacroDefinition, OriginToken, ParamSpec, ParamType, RefKinds } fro
 import { _withOrigin } from "./api/factories.js";
 import { builtinCapabilities } from "./prelude.js";
 import { allMacros, lookupMacro } from "./registry.js";
+import { aggregateRepositories, rewriteAggregateReads } from "./stdlib/aggregate-repositories.js";
 import { autoPagePagedTables } from "./stdlib/auto-paged-table.js";
 import { eventStreamUnions } from "./stdlib/event-stream-union.js";
 import { queueStatsRecords } from "./stdlib/queue-stats-record.js";
@@ -116,6 +122,18 @@ interface ExpansionDiagnostic {
   property?: string;
 }
 
+/** Macro names the language dropped, each mapped to the name that replaces it. */
+const RETIRED_MACRO_NAMES: Readonly<Record<string, string>> = {
+  crudish: "crud",
+  scaffoldHandlers: "handlers",
+  scaffoldGet: "getHandler",
+  scaffoldPaged: "pagedHandler",
+  scaffoldApi: "routes",
+  scaffoldGetApi: "getRoute",
+  scaffoldPagedApi: "pagedRoute",
+  scaffoldDashboard: "dashboard",
+};
+
 const _diagnosticsByDoc = new WeakMap<LangiumDocument, ExpansionDiagnostic[]>();
 
 /** Validator-side hook: drain accumulated macro expansion
@@ -153,7 +171,7 @@ export function registerMacroExpander(shared: LangiumSharedServices): void {
 // Per-document named-declaration inventory.
 //
 // Macro args of kind `ref` / `refList` reference declarations by
-// name (`with scaffold(aggregates: [Order, Customer])`).  By the
+// name (`has scaffold(aggregates: [Order, Customer])`).  By the
 // IndexedContent phase — where the expander runs — Langium's
 // linker hasn't resolved cross-references yet, so `ref.ref` is
 // undefined.  We do our own lookup against this inventory built
@@ -171,13 +189,13 @@ interface Inventory {
   ValueObject: Map<string, AstNode>;
   EnumDecl: Map<string, AstNode>;
   /** Reusable predicate specifications (`criterion X(...) of T = …`) keyed by
-   * name — the `of:` target of `scaffoldPaged` / `scaffoldPagedApi`. */
+   * name — the `of:` target of `pagedHandler` / `pagedRoute`. */
   Criterion: Map<string, AstNode>;
   /** Named query bundles (`retrieval X(...) of T { … }`) keyed by name — the
-   * other `of:` target of `scaffoldPaged` / `scaffoldPagedApi`. */
+   * other `of:` target of `pagedHandler` / `pagedRoute`. */
   Retrieval: Map<string, AstNode>;
   /** FUNCTION-form authorization predicates (`policy X(...): bool = …`) keyed
-   * by name — the `requires:` target of `crudish`.  The read-ladder form
+   * by name — the `requires:` target of `crud`.  The read-ladder form
    * (`policy { allow local on X }`) is deliberately excluded: it has no name
    * to call and is not a boolean gate, so a macro that splices
    * `requires <Name>()` must never resolve one. */
@@ -192,6 +210,8 @@ interface Inventory {
   tenancyRegistry?: string;
   /** The `user { id: <T> }` field's type, when the workspace declares one. */
   userIdType?: TypeRef;
+  /** The `tenancy using <Registry> { … }` entries, by the aggregate each binds. */
+  tenancyEntries: Map<string, TenancyEntry[]>;
   /** The contexts a deployable's `contexts: [...]` serves directly — each
    *  such context gets the scaffold's contract records spliced (see
    *  `spliceImplicitApiContracts`). */
@@ -216,6 +236,7 @@ function buildInventory(model: Model, shared?: LangiumSharedServices): Inventory
     Capability: new Map(),
     servedContexts: new Set(),
     expanded: new WeakSet(),
+    tenancyEntries: new Map(),
   };
   const scan = (root: Model): void => {
     for (const node of AstUtils.streamAllContents(root)) {
@@ -242,6 +263,15 @@ function buildInventory(model: Model, shared?: LangiumSharedServices): Inventory
       if (claim) inv.tenancyClaim = claim;
       const registry = isTenancyDecl(node) ? node.registry?.$refText : undefined;
       if (registry) inv.tenancyRegistry = registry;
+      if (isTenancyBlock(node)) {
+        for (const entry of node.entries) {
+          const bound = entry.binding?.name;
+          if (!bound) continue;
+          const list = inv.tenancyEntries.get(bound) ?? [];
+          list.push(entry);
+          inv.tenancyEntries.set(bound, list);
+        }
+      }
       if (isUserBlock(node)) {
         const id = node.fields.find((f) => f.name === "id");
         if (id?.type) inv.userIdType = id.type;
@@ -292,6 +322,15 @@ function expandModel(model: Model, doc: LangiumDocument, shared?: LangiumSharedS
     }
   }
   void shared;
+  // Every aggregate is read through its own name: give each one its repository
+  // node and respell the reads, before any macro looks for a repository.
+  if (!hasSyntaxErrors(doc)) {
+    for (const ctx of [...AstUtils.streamAllContents(model)].filter(isBoundedContext)) {
+      const repos = aggregateRepositories(ctx);
+      if (repos.length > 0) spliceIntoTarget(ctx, repos);
+    }
+    rewriteAggregateReads(model);
+  }
   const buildRef = buildCapabilityRef;
   // streamAllContents walks the AST via `$container`-respecting
   // traversal — safe from cycle-via-parent-pointer recursion.
@@ -300,6 +339,7 @@ function expandModel(model: Model, doc: LangiumDocument, shared?: LangiumSharedS
     else if (isUi(node)) expandHost(node, "ui", doc, inv, buildRef);
     else if (isBoundedContext(node)) expandHost(node, "context", doc, inv, buildRef);
     else if (isApi(node)) expandHost(node, "api", doc, inv, buildRef);
+    else if (isEventDecl(node)) checkEventHeader(node, doc, inv);
   }
   // Second sweep: `late` macros (they read the finished aggregate surface of
   // their scope), now that every aggregate's own `with` clause has spliced.
@@ -312,7 +352,7 @@ function expandModel(model: Model, doc: LangiumDocument, shared?: LangiumSharedS
           ? "api"
           : undefined;
     if (!kind) continue;
-    for (const call of (node as { withClause?: { calls?: MacroCall[] } }).withClause?.calls ?? []) {
+    for (const call of headerCalls(hostHeader(node))) {
       if (isLateCall(call)) expandOneCall(call, node as never, kind, doc, inv, buildRef);
     }
     // A recovered AST (the document has a syntax error) can lack a member's
@@ -325,6 +365,14 @@ function expandModel(model: Model, doc: LangiumDocument, shared?: LangiumSharedS
       if (stats.length > 0) spliceIntoTarget(node, stats);
     }
   }
+  // Aggregates a macro spliced in (siblings) are read through their own name too.
+  if (!hasSyntaxErrors(doc)) {
+    for (const ctx of [...AstUtils.streamAllContents(model)].filter(isBoundedContext)) {
+      const repos = aggregateRepositories(ctx);
+      if (repos.length > 0) spliceIntoTarget(ctx, repos);
+    }
+    rewriteAggregateReads(model);
+  }
   void isSystem; // imported for symmetry with future system-level macros
   // ALWAYS-ON, after `with` expansion so scaffold-generated pages are seen too
   // (they already carry their paging controls, so they pass through untouched).
@@ -336,7 +384,7 @@ function expandModel(model: Model, doc: LangiumDocument, shared?: LangiumSharedS
 
 /** A deployable's `contexts: [...]` exposes every aggregate of every context it
  *  hosts directly, so each such context carries the same contract
- *  records `with scaffoldHandlers` splices: `<Agg>Response` (+ `<Part>Response`)
+ *  records `has handlers` splices: `<Agg>Response` (+ `<Part>Response`)
  *  and one `command`/`query` record per handler target.  The records are the
  *  declared API contract as real AST, printable as `.ddd` like any source
  *  record.  Its routes and handlers stay derived, so emission is identical with or
@@ -344,12 +392,12 @@ function expandModel(model: Model, doc: LangiumDocument, shared?: LangiumSharedS
  *
  *  Driven from the CONTEXT side so the splice stays host-local: the api may
  *  live in another file, but the context's own document does the splicing.  A
- *  context already `with scaffoldHandlers` has its records; a hand-declared
+ *  context already `has handlers` has its records; a hand-declared
  *  record of the same name wins by name in the splice. */
 function spliceImplicitApiContracts(ctx: BoundedContext, inv: Inventory): void {
   const exposed = inv.servedContexts.has(ctx.name);
   if (!exposed) return;
-  if (ctx.withClause?.calls?.some((c) => c.name === "scaffoldHandlers")) return;
+  if (headerCalls(ctx.header).some((c) => c.name === "handlers")) return;
   const records = contractRecords(ctx);
   if (records.length === 0) return;
   spliceIntoTarget(ctx, records);
@@ -359,10 +407,60 @@ function hasSyntaxErrors(doc: LangiumDocument): boolean {
   return doc.parseResult.lexerErrors.length > 0 || doc.parseResult.parserErrors.length > 0;
 }
 
+/** The macro each `tenancy using` entry kind applies to the aggregate it binds. */
+const TENANCY_ENTRY_MACROS: Readonly<Record<string, string>> = {
+  membership: "tenantMembership",
+  partnership: "partnership",
+};
+
+/** The entry's binding as a call of its kind's macro: the written call
+ *  (`Partner(manage: orgsLink)`) under the macro's name, so its arguments bind
+ *  and its diagnostics land on the entry as they would on a `with` call. */
+function tenancyEntryCall(entry: TenancyEntry): MacroCall | undefined {
+  const macro = TENANCY_ENTRY_MACROS[entry.kind];
+  if (!macro || !entry.binding) return undefined;
+  return Object.assign(Object.create(Object.getPrototypeOf(entry.binding)), entry.binding, {
+    name: macro,
+  }) as MacroCall;
+}
+
 /** True iff the call names a registered `late` macro (see
  * `MacroDefinition.late`) — deferred to the expander's second sweep. */
 function isLateCall(call: MacroCall): boolean {
   return !!call.name && lookupMacro(call.name)?.late === true;
+}
+
+/** An event's header takes `is` items only, each naming a declared capability.
+ *  Nothing is spliced into the event: what a capability means on an event is
+ *  the event's own tenancy rule, not a field splice. */
+function checkEventHeader(ev: EventDecl, doc: LangiumDocument, inv: Inventory): void {
+  for (const { word, call } of wordedCalls(ev.header)) {
+    if (word === "with") continue;
+    const name = call.name ?? "";
+    const at = { severity: "error", node: call, property: "name" } as const;
+    if (word === "has") {
+      recordDiagnostic(doc, {
+        ...at,
+        code: "loom.macro-word-mismatch",
+        message: diagMessage("loom.macro-word-mismatch#event", { name }),
+      });
+    } else if (!inv.Capability.has(name)) {
+      recordDiagnostic(
+        doc,
+        lookupMacro(name)
+          ? {
+              ...at,
+              code: "loom.macro-word-mismatch",
+              message: diagMessage("loom.macro-word-mismatch#macro", { name }),
+            }
+          : {
+              ...at,
+              code: "loom.unknown-capability",
+              message: diagMessage("loom.unknown-capability", { cap: name }),
+            },
+      );
+    }
+  }
 }
 
 function expandHost(
@@ -374,18 +472,30 @@ function expandHost(
 ): void {
   if (inv.expanded.has(host)) return;
   inv.expanded.add(host);
-  const wc = host.withClause;
-  if (wc) {
-    for (const call of wc.calls ?? []) {
-      if (isLateCall(call)) continue;
-      expandOneCall(call, host, kind, doc, inv, buildRef);
+  // The items apply in source order; `capability` members a macro adds to its
+  // host (`applyCapability`) apply after them, below.
+  const inSourceOrder = wordedCalls(host.header);
+  for (const { call } of inSourceOrder) {
+    if (isLateCall(call)) continue;
+    expandOneCall(call, host, kind, doc, inv, buildRef);
+  }
+  // A `tenancy using` entry binding this aggregate applies its binding's macro
+  // to it, with the entry's arguments.
+  if (kind === "aggregate") {
+    for (const entry of inv.tenancyEntries.get((host as Aggregate).name) ?? []) {
+      const call = tenancyEntryCall(entry);
+      if (call && AstUtils.getDocument(entry) === doc) {
+        expandOneCall(call, host, kind, doc, inv, buildRef);
+      }
     }
   }
-  // Typed `implements <Cap>` — a capability application, synonym of `with <Cap>`
-  // (typed-capabilities.md).  The legacy `implements "string"` group-opt-in form
-  // (`ImplementsDecl.name`) is handled in lowering, not here.  Snapshot the
-  // member list because aggregate-scope expansion splices into it.  Only the
-  // aggregate / context hosts carry `implements` members (an api / ui does not).
+  // A capability application a macro emitted on its host (`applyCapability`, an
+  // `ImplementsDecl` member with no source text) — the same application as an
+  // `is <Cap>` item (typed-capabilities.md); `implements <Cap>` written in
+  // source parses to the same member and is refused by the removed-forms
+  // check.  Snapshot the member list because aggregate-scope expansion splices
+  // into it.  Only the aggregate / context hosts carry these members (an api /
+  // ui does not).
   if (kind === "aggregate" || kind === "context") {
     const members = [...((host as { members?: AstNode[] }).members ?? [])];
     for (const m of members) {
@@ -407,12 +517,12 @@ function expandHost(
   // Versioning is default-on infrastructure (expressible-builtins §1): every
   // aggregate is optimistically versioned by default, exactly the way it
   // carries a system `id` — so a lost-update bug cannot be introduced by
-  // *forgetting* to opt in.  Applied here, AFTER any explicit `with versioned`
+  // *forgetting* to opt in.  Applied here, AFTER any explicit `is versioned`
   // / context-level application, so it stays idempotent (the `versioned` tag is
   // already present → skip).  Runs last so a subtype's auto-`rowVersion` and its
   // base's inherited one dedupe by name in `mergedFieldsFor`.  This is a
   // per-aggregate splice reached during the walk — a context-level contract
-  // macro (`scaffoldHandlers`) that runs BEFORE the aggregate is visited will
+  // macro (`handlers`) that runs BEFORE the aggregate is visited will
   // not see `rowVersion` in members, so `apiReadFields` re-derives it explicitly
   // for the read contract (the same default-on rule, keyed on `persistedAs`).
   if (kind === "aggregate") applyDefaultVersioning(host as Aggregate, doc, inv, buildRef);
@@ -427,7 +537,7 @@ function expandHost(
  *     `(stream_id, version)` stream IS their optimistic-concurrency control, so
  *     a redundant state-table counter column would be wrong (there is no
  *     state table to carry it).
- *   - aggregates that **already** carry `versioned` (explicit `with versioned`
+ *   - aggregates that **already** carry `versioned` (explicit `is versioned`
  *     or a context-level application already ran) — the `CAPABILITIES_TAG`
  *     records it, so re-applying would splice a second counter field. */
 function applyDefaultVersioning(
@@ -559,12 +669,34 @@ function expandOneCall(
 ): void {
   const name = call.name;
   if (!name) return;
-  const macro = lookupMacro(name);
+  // `is` names a capability and `has` a macro; the removed `with` tried both
+  // (macro first), so one removed-form error is all a legacy header reports.
+  const word = callWord(call);
+  const macro = word === "is" ? undefined : lookupMacro(name);
   if (!macro) {
-    // No macro by this name — try a typed capability (typed-capabilities.md).
-    // A macro wins on a name collision; `loom.capability-shadowed-by-macro`
-    // refuses the colliding declaration, so the collision never passes quietly.
-    const cap = inv.Capability.get(name);
+    // A typed capability (typed-capabilities.md).  A macro wins on a name
+    // collision; `loom.capability-shadowed-by-macro` refuses the colliding
+    // declaration, so the collision never passes quietly.
+    const cap = word === "has" ? undefined : inv.Capability.get(name);
+    const mismatch =
+      word === "is" && !cap && lookupMacro(name)
+        ? "macro"
+        : word === "has" && inv.Capability.get(name)
+          ? "capability"
+          : undefined;
+    if (mismatch) {
+      recordDiagnostic(doc, {
+        severity: "error",
+        code: "loom.macro-word-mismatch",
+        message:
+          mismatch === "macro"
+            ? diagMessage("loom.macro-word-mismatch#macro", { name })
+            : diagMessage("loom.macro-word-mismatch#capability", { name }),
+        node: call,
+        property: "name",
+      });
+      return;
+    }
     if (cap) {
       // A capability is a pure mixin with no parameters: an argument would be
       // dropped on the floor.
@@ -581,6 +713,27 @@ function expandOneCall(
         });
       }
       expandCapability(cap, host, hostKind, call, doc, buildRef, inv);
+      return;
+    }
+    if (word === "is") {
+      recordDiagnostic(doc, {
+        severity: "error",
+        code: "loom.unknown-capability",
+        message: diagMessage("loom.unknown-capability", { cap: name }),
+        node: call,
+        property: "name",
+      });
+      return;
+    }
+    const replacement = RETIRED_MACRO_NAMES[name];
+    if (replacement) {
+      recordDiagnostic(doc, {
+        severity: "error",
+        code: "loom.removed-macro-name",
+        message: diagMessage("loom.removed-macro-name", { name, replacement }),
+        node: call,
+        property: "name",
+      });
       return;
     }
     recordDiagnostic(doc, {
@@ -787,8 +940,8 @@ function spliceSiblings(
   }
 }
 
-/** Expand a typed-capability reference (`aggregate Order with auditable`, or
- * context-level `context Sales with auditable`): deep-clone each of the
+/** Expand a typed-capability reference (`aggregate Order is auditable`, or
+ * context-level `context Sales is auditable`): deep-clone each of the
  * capability's members (`Property` / `FilterDecl` / `StampDecl`) into the
  * implementing aggregate(s)' `members[]`, indistinguishable from hand-written
  * ones.  Cloning (not aliasing) is required because the same capability is
@@ -840,7 +993,7 @@ function expandCapability(
     // The counter collision has to be checked HERE too, not only in
     // `applyDefaultVersioning`: that function returns early when the aggregate
     // already carries the `versioned` tag, so an EXPLICIT `aggregate X with
-    // versioned { rowVersion: string }` — or a context-level `with versioned`
+    // versioned { rowVersion: string }` — or a context-level `is versioned`
     // over an aggregate that declares one — would otherwise never reach the
     // guard.  Same rule, same message.
     if (cap.name === "versioned" && settleRowVersionMember(agg, doc) !== "none") continue;
@@ -1352,7 +1505,12 @@ function forEachMacroRef(model: Model, visit: MacroRefVisitor): void {
       | Ui
       | import("../language/generated/ast.js").BoundedContext
       | Api;
-    for (const call of host.withClause?.calls ?? []) {
+    const entries = isAggregate(host)
+      ? host.$container
+        ? tenancyEntriesOf(model, host.name)
+        : []
+      : [];
+    for (const call of [...headerCalls(host.header), ...entries]) {
       const macro = call.name ? lookupMacro(call.name) : undefined;
       if (!macro?.params) continue;
       for (const arg of call.args ?? []) {
@@ -1370,6 +1528,21 @@ function forEachMacroRef(model: Model, visit: MacroRefVisitor): void {
       }
     }
   }
+}
+
+/** The `tenancy using` entries of `model` binding aggregate `name`, each as a
+ *  call of its kind's macro. */
+function tenancyEntriesOf(model: Model, name: string): MacroCall[] {
+  const out: MacroCall[] = [];
+  for (const node of AstUtils.streamAllContents(model)) {
+    if (!isTenancyBlock(node)) continue;
+    for (const entry of node.entries) {
+      if (entry.binding?.name !== name) continue;
+      const call = tenancyEntryCall(entry);
+      if (call) out.push(call);
+    }
+  }
+  return out;
 }
 
 /** What a document's macro ref-arguments currently depend on — the macro-side
@@ -1398,7 +1571,7 @@ export function getMacroRefDeps(document: LangiumDocument): MacroRefDeps | undef
  * The expansion pass runs once at IndexedContent — before sibling files may
  * have loaded — and therefore stays silent about unresolved refs.  This runs
  * from the validator on every (re)validation with a workspace-aware inventory,
- * so a cross-file `with scaffold(subdomains: [...])` clears the moment its
+ * so a cross-file `has scaffold(subdomains: [...])` clears the moment its
  * target file is indexed and a genuinely unknown ref keeps erroring.  The
  * captured `MacroRefDeps` let `ddd-module.ts`'s `isAffected` re-validate a host
  * precisely — when it is still unresolved, or when a file it resolved into

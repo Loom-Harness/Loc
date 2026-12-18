@@ -1,4 +1,4 @@
-// `scaffoldHandlers` over an event-sourced aggregate's NAMED create: the
+// `handlers` over an event-sourced aggregate's NAMED create: the
 // minted create handler calls the create by its name (`Account.open(…)`), the
 // spelling that binds the create's parameters.  The behavioural witness is
 // corpus `eventlog-named-create-handler`.
@@ -17,7 +17,7 @@ const SOURCE = readFileSync(
   "utf8",
 ).replace("__PLATFORM__", platformSource("node"));
 
-describe("scaffoldHandlers over a named event-sourced create", () => {
+describe("handlers over a named event-sourced create", () => {
   it("calls the create by its name, passing its parameters", async () => {
     const { model } = await parseString(SOURCE, { validate: false });
     const h = [...AstUtils.streamAllContents(model)]

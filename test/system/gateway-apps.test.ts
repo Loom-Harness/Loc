@@ -16,10 +16,10 @@ import { buildLoomModel } from "../_helpers/ir.js";
 const model = (apps: string): string => `
 system Gw {
   subdomain Catalog { context Catalog {
-    aggregate Product with crudish { sku: string }
+    aggregate Product has crud { sku: string }
   } }
-  ui Back with scaffold(subdomains: [Catalog]) { }
-  ui Ops with scaffold(subdomains: [Catalog]) { }
+  ui Back has scaffold(subdomains: [Catalog]) { }
+  ui Ops has scaffold(subdomains: [Catalog]) { }
   storage primary { type: postgres }
   resource catalogState { for: Catalog, kind: state, use: primary }
   deployable admin { platform: node contexts: [Catalog] dataSources: [catalogState] port: 3000  serves: none }
@@ -115,19 +115,21 @@ describe("gateway apps — translatable labels", () => {
   });
 });
 
-describe("gateway apps — `Apps {}` in a React layout", () => {
-  it("imports the component from beside the shell, where the layout renders", async () => {
-    // Import hygiene: the layout renders in `src/App.tsx`, so its import is
+describe("gateway apps — `Apps {}` in a React frame", () => {
+  it("imports the component from beside the shell, where the frame renders", async () => {
+    // Import hygiene: the frame renders in `src/App.tsx`, so its import is
     // `./lib/apps`; the page-relative `../lib/apps` does not resolve there.
-    // Booted by the gateway sign-in e2e, whose back office lists the apps in a
-    // layout.
-    const src = model("").replace(
-      "  ui Back with scaffold(subdomains: [Catalog]) { }",
-      `  layout Shell { header { Apps {} } main }
-  ui Back with scaffold(subdomains: [Catalog]) {
-    page Launcher { route: "/apps" title: "Apps" layout: Shell body: Text { "Apps" } }
+    const src = model("")
+      .replace(
+        "  ui Back has scaffold(subdomains: [Catalog]) { }",
+        `  ui Back has scaffold(subdomains: [Catalog]) {
+    frame: Frame { banner: { start: Apps {} } }
   }`,
-    );
+      )
+      .replace(
+        "deployable back { platform: web design: mantine",
+        "deployable back { platform: web design: shadcn",
+      );
     const files = await generateSystemFiles(src);
     const app = files.get("back/src/App.tsx") ?? "";
     expect(app).toContain('import { Apps } from "./lib/apps";');

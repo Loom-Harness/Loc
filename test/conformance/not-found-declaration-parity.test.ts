@@ -11,7 +11,7 @@
 //
 //   F10  POST /api/workflows/<wf>  whose body loads an aggregate
 //   F13  GET  /api/<aggs>/<read>   for a routed single-row read with no path id
-//        (a `scaffoldGet` over a unique key — `getBy`, non-optional — or over
+//        (a `getHandler` over a unique key — `getBy`, non-optional — or over
 //        a criterion — `find(C)` + `notFound`)
 //
 // F13 also had a RUNTIME half, found once the declaration forced the question
@@ -48,7 +48,7 @@ import { javaDocumentedRoutes } from "../_helpers/java-openapi-annotations.js";
 const SRC = `
 system NotFoundDecl {
   subdomain N {
-    context N with scaffoldHandlers, scaffoldGet(of: Wallet, key: "ownerRef"), scaffoldGet(of: WalletsMaybeByRef) {
+    context N has handlers, getHandler(of: Wallet, key: "ownerRef"), getHandler(of: WalletsMaybeByRef) {
       aggregate Wallet {
         ownerRef: string
         balance: decimal
@@ -60,20 +60,18 @@ system NotFoundDecl {
         text: string
         create(text: string) { }
       }
-      repository Wallets for Wallet { }
       criterion WalletsByRef(r: string) of Wallet = this.ownerRef == r
       criterion WalletsMaybeByRef(r: string) of Wallet = this.ownerRef == r
-      repository Notes for Note { }
 
       workflow spend transactional {
         create(walletId: Wallet id, amount: decimal) {
-          let w = Wallets.get(walletId)
+          let w = Wallet.get(walletId)
           w.debit(amount)
         }
       }
       workflow spendByRef transactional {
         create(ref: string, amount: decimal) {
-          if let w = Wallets.find(WalletsByRef(ref)) {
+          if let w = Wallet.find(WalletsByRef(ref)) {
             w.debit(amount)
           } else {
             notFound
@@ -87,7 +85,7 @@ system NotFoundDecl {
       }
     }
   }
-  api NApi with scaffoldApi(of: N), scaffoldGetApi(of: Wallet, key: "ownerRef"), scaffoldGetApi(of: WalletsMaybeByRef)
+  api NApi has routes(of: N), getRoute(of: Wallet, key: "ownerRef"), getRoute(of: WalletsMaybeByRef)
   storage pg { type: postgres }
   resource st { for: N, kind: state, use: pg }
   deployable nodeApi { platform: node, contexts: [N], dataSources: [st], serves: NApi, port: 3000 }

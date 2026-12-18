@@ -1006,7 +1006,6 @@ export const ADMITTED: Readonly<Record<BoundTarget, readonly string[]>> = {
     "TypeVar",
     "TypedDict",
     "UTC",
-    "Undo",
     "UploadFile",
     "User",
     "ValidationError",
@@ -1106,7 +1105,7 @@ export const ADMITTED: Readonly<Record<BoundTarget, readonly string[]>> = {
     "UiComponents",
     "Wire",
     "WorkflowInstancesController",
-    "WorkflowSteps",
+    "WorkflowSends",
     "WorkflowsController",
   ],
   dotnet: [

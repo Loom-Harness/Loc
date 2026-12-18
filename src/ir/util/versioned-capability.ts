@@ -2,7 +2,7 @@
 // Shared "does this aggregate carry the `versioned` capability?" predicate.
 //
 // An aggregate opts into optimistic concurrency by declaring the built-in
-// `versioned` capability (`aggregate X with versioned`, prelude.ts).  That
+// `versioned` capability (`aggregate X is versioned`, prelude.ts).  That
 // capability contributes a single synthetic `version: int token = 1` field.
 // Backends and the migrations builder gate three things on this marker:
 //

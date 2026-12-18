@@ -85,7 +85,7 @@ describe("validator: retired phoenix-family platform + framework aliases", () =>
   it("an elixir host with the coreComponents pack passes the design-pack format check", async () => {
     const { errors } = await parseString(`
       system S {
-        subdomain M { context C { aggregate A { x: int = 0 } repository As for A { } } }
+        subdomain M { context C { aggregate A { x: int = 0 } } }
         ui Admin { framework: phoenixLiveView  page Home { route: "/" } }
         deployable app { platform: elixir, contexts: [C], hosts: Admin, port: 4000, design: coreComponents, serves: none
 }

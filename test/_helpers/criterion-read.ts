@@ -22,7 +22,7 @@ export function criterionRead(
   params: string,
   where: string,
   agg: string,
-  repo: string,
+  _repo?: string,
 ): CriterionRead {
   const crit = `${name[0]!.toUpperCase()}${name.slice(1)}`;
   const args = params
@@ -36,7 +36,7 @@ export function criterionRead(
     members: [
       `criterion ${crit}${params ? `(${params})` : ""} of ${agg} = ${where}`,
       `queryHandler List${crit}(${params}): ${agg}[] {`,
-      `  let r = ${repo}.all(${crit}(${args}))`,
+      `  let r = ${agg}.all(${crit}(${args}))`,
       `  return r`,
       `}`,
     ].join("\n"),

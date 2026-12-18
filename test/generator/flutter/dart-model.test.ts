@@ -42,7 +42,6 @@ const SRC = `
       stock: int
       note: string?
     }
-    repository Products for Product {}
   }
 `;
 

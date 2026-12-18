@@ -15,7 +15,7 @@ import { javaFile } from "../../_helpers/java-layout.js";
 const SRC = `
 system Shop {
   subdomain Sales {
-    context Orders with scaffoldHandlers {
+    context Orders has handlers {
       enum Status { pending, confirmed }
       valueObject Address {
         city: string
@@ -36,27 +36,24 @@ system Shop {
       }
       aggregate Customer { name: string }
       aggregate Tag { label: string }
-      repository Orders for Order { }
       criterion OrdersByCode(code: string) of Order = this.code == code
       queryHandler ListByCode(code: string): Order paged {
-        let r = Orders.all(OrdersByCode(code))
+        let r = Order.all(OrdersByCode(code))
         return r
       }
       criterion OrdersConfirmed of Order = this.status == confirmed
       queryHandler ListConfirmed(): Order paged {
-        let r = Orders.all(OrdersConfirmed())
+        let r = Order.all(OrdersConfirmed())
         return r
       }
       criterion OrdersInCity(city: string) of Order = this.shipTo.city == city
       queryHandler ListInCity(city: string): Order paged {
-        let r = Orders.all(OrdersInCity(city))
+        let r = Order.all(OrdersInCity(city))
         return r
       }
-      repository Customers for Customer { }
-      repository Tags for Tag { }
     }
   }
-  api OrdersApi with scaffoldApi(of: Sales)
+  api OrdersApi has routes(of: Sales)
   storage primary { type: postgres }
   resource ordersState { for: Orders, kind: state, use: primary }
   deployable shopApi {
@@ -101,16 +98,15 @@ describe("java validator — single-containment gate (S4)", () => {
     const loom = await buildLoomModel(`
       system S {
         subdomain Core {
-          context People with scaffoldHandlers {
+          context People has handlers {
             aggregate Person {
               name: string
               contains profile: Profile
               entity Profile { bio: string }
             }
-            repository People for Person { }
           }
         }
-        api PeopleApi with scaffoldApi(of: Core)
+        api PeopleApi has routes(of: Core)
         storage primary { type: postgres }
         resource peopleState { for: People, kind: state, use: primary }
         deployable api {

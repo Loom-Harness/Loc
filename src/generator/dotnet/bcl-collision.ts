@@ -326,7 +326,7 @@ export function csProjectType(
 //                   something else?
 //     (and CS8618 on the never-initialised non-nullable property)
 //
-// The value-object constructor and the `with crudish` `update(...)` operation
+// The value-object constructor and the `with crud` `update(...)` operation
 // (whose params are named after the fields it writes) both hit it.  The fix
 // renames the PARAMETER — never the member, which is wire surface — to its
 // lower-first spelling (`guid`), on a collision only, so every lowercase

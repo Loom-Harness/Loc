@@ -24,7 +24,7 @@ import { generateSystemFiles } from "../../_helpers/generate.js";
 const SRC = `
 system AuditAgreement {
   subdomain Ordering {
-    context Ordering with scaffoldHandlers {
+    context Ordering has handlers {
       aggregate Order audited {
         reference: string
         quantity: int
@@ -36,10 +36,9 @@ system AuditAgreement {
           quantity := 0
         }
       }
-      repository Orders for Order { }
     }
   }
-  api OrderingApi with scaffoldApi(of: Ordering)
+  api OrderingApi has routes(of: Ordering)
   storage primary { type: postgres }
   resource orderingState { for: Ordering, kind: state, use: primary }
   deployable d {

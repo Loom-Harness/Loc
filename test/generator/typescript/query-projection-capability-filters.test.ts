@@ -25,15 +25,14 @@ const SRC = (persistence: string) => `
     user { id: guid  tenantId: string }
     tenancy by user.tenantId of Organization
     subdomain D {
-      context C with scaffoldHandlers {
+      context C has handlers {
         enum OrderStatus { Draft Confirmed }
-        aggregate Order with tenantOwned, softDeletable, crudish {
+        aggregate Order is tenantOwned, softDeletable has crud {
           code: string
           total: money
           status: OrderStatus
           derived display: string = code
         }
-        repository Orders for Order { }
         criterion Confirmed of Order as o = o.status == OrderStatus.Confirmed
 
         projection SalesTotals {
@@ -62,9 +61,9 @@ const SRC = (persistence: string) => `
           select total = count()
         }
       }
-      context A with scaffoldHandlers { aggregate Organization with crudish { name: string }  policy { write Organization requires currentUser.isSystem } }
+      context A has handlers { aggregate Organization has crud { name: string }  policy { write Organization requires currentUser.isSystem } }
     }
-    api Api with scaffoldApi(of: D)
+    api Api has routes(of: D)
     storage primary { type: postgres }
     resource cState { for: C, kind: state, use: primary }
     resource aState { for: A, kind: state, use: primary }

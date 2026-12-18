@@ -14,7 +14,7 @@
 system MockedCatalog {
   subdomain Catalog {
     context Catalog {
-      aggregate Product with crudish {
+      aggregate Product has crud {
         sku: string check skuIsTooLong: sku.length <= 64
         name: string check nameIsRequired: name.trim().length > 0
         invariant skuIsRequired: sku.trim().length > 0
@@ -23,7 +23,7 @@ system MockedCatalog {
     }
   }
 
-  ui Backoffice with scaffold(subdomains: [Catalog]) {
+  ui Backoffice has scaffold(subdomains: [Catalog]) {
   }
 
   // The api's contract, answered from generated rows.

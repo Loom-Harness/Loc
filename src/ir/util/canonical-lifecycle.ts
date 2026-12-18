@@ -36,7 +36,7 @@ export function restCreateName(agg: {
  * that ride it — for this aggregate.  Symmetric with the DELETE gate
  * (`canonicalDestroy != null`): a create endpoint appears only when the
  * aggregate declares an EXPLICIT canonical `create` member (written by hand
- * or synthesised by `with crudish`), never merely because the aggregate
+ * or synthesised by `has crud`), never merely because the aggregate
  * happens to be `isConstructible`.  An event-sourced aggregate keeps
  * the creation-event gate — it is created via its declared `create` event.
  *

@@ -15,17 +15,16 @@ system Helpdesk {
     claims: { roles: "realm_access.roles", email: "email" }
   }
   subdomain Support {
-    context Tickets with scaffoldHandlers {
-      aggregate Ticket with crudish {
+    context Tickets has handlers {
+      aggregate Ticket has crud {
         subject: string
         open: bool
       }
-      repository Tickets for Ticket { }
     }
   }
   storage primary { type: postgres }
   resource ticketState { for: Tickets, kind: state, use: primary }
-  api SupportApi with scaffoldApi(of: Support)
+  api SupportApi has routes(of: Support)
   deployable api {
     platform: java
     contexts: [Tickets]

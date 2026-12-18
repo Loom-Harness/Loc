@@ -4,7 +4,7 @@
   "backends": [
     "node"
   ],
-  "note": "the twin of `lifecycle-guard` spelled with `scaffoldHandlers` + `scaffoldApi(of:)`; the frozen backends do not render a handler's lifecycle gates",
+  "note": "the twin of `lifecycle-guard` spelled with `handlers` + `routes(of:)`; the frozen backends do not render a handler's lifecycle gates",
   "authzLadder": {
     "//": [
       "The denial half of the fixture's `test e2e`: each guarded lifecycle action, reached through its scaffolded handler (`POST /shipments` runs `let o = Shipment.create(…)`, `DELETE /…/{id}` runs `Repo.remove(o)`).  Neither handler body carries a `requires` of its own, so a handler that owes no lifecycle gate answers 201/204 to the unauthorized caller.",

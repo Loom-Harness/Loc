@@ -10,7 +10,7 @@
 // `mix compile --warnings-as-errors`.
 system VanillaRelationalParts {
   subdomain Core {
-    context Catalog with scaffoldHandlers {
+    context Catalog has handlers {
       aggregate Project {
         name: string
         active: bool
@@ -22,11 +22,10 @@ system VanillaRelationalParts {
         }
         invariant name.length > 0
       }
-      repository Projects for Project { }
       criterion ProjectsByName(n: string) of Project = this.name == n
     }
   }
-  api CatalogApi with scaffoldApi(of: Core)
+  api CatalogApi has routes(of: Core)
   storage pg { type: postgres }
   resource projectState { for: Catalog, kind: state, use: pg }
   deployable api {

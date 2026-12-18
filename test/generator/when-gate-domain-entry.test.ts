@@ -37,7 +37,7 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 const WORKFLOW = `      workflow AutoCancel {
         orderId: Order id
         create(p: OrderPlaced) by p.order {
-          let o = Orders.get(p.order)
+          let o = Order.get(p.order)
           o.cancel()
         }
       }`;
@@ -45,9 +45,9 @@ const WORKFLOW = `      workflow AutoCancel {
 const SOURCE = (platform: string) => `
 system GateProbe {
   subdomain Sales {
-    context Orders with scaffoldHandlers {
+    context Orders has handlers {
       enum St { Draft, Shipped, Cancelled }
-      aggregate Order with crudish {
+      aggregate Order has crud {
         code: string
         status: St
         operation place() {
@@ -58,7 +58,6 @@ system GateProbe {
           status := St.Cancelled
         }
       }
-      repository Orders for Order { }
       event OrderPlaced { order: Order id }
       channel Lifecycle {
         carries: OrderPlaced
@@ -68,7 +67,7 @@ system GateProbe {
 ${WORKFLOW}
     }
   }
-  api SalesApi with scaffoldApi(of: Sales)
+  api SalesApi has routes(of: Sales)
   storage primary { type: postgres }
   resource salesState { for: Orders, kind: state, use: primary }
   deployable api {

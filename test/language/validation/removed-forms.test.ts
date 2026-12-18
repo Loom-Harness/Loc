@@ -1,3 +1,4 @@
+// D-DECL-HEADER: the `with` header and `implements` are removed forms.
 import { describe, expect, it } from "vitest";
 import type { LspDiagnostic as Diagnostic } from "../../_helpers/diagnostics.js";
 import { parseString } from "../../_helpers/parse.js";
@@ -86,5 +87,111 @@ describe("removed forms", () => {
     );
     const next = await parseString(src("or"));
     expect(codes(next.diagnostics)).not.toContain("loom.removed-union-bar");
+  });
+  describe("resources", () => {
+    const resourceModel = (resource: string): string => `
+      system S {
+        subdomain M { context C { aggregate Order { code: string } } }
+        storage pg { type: postgres }
+        storage kv { type: redis }
+        ${resource}
+      }
+    `;
+
+    it.each(["snapshot", "replica"])("`kind: %s` is refused", async (kind) => {
+      const { diagnostics } = await parseString(
+        resourceModel(`resource r { for: C, kind: ${kind}, use: pg }`),
+      );
+      const hit = diagnostics.find((d) => d.code === "loom.removed-resource-kind");
+      expect(hit?.message).toContain(`kind: ${kind}`);
+    });
+
+    it.each(["every: 100", "retain: 5"])("`%s` is refused", async (knob) => {
+      const { diagnostics } = await parseString(
+        resourceModel(`resource r { for: C, kind: eventLog, use: pg, ${knob} }`),
+      );
+      const hit = diagnostics.find((d) => d.code === "loom.removed-resource-knob");
+      expect(hit?.message).toContain(knob.split(":")[0]!);
+    });
+
+    it("a unitless `ttl` is refused and a duration `ttl` is accepted", async () => {
+      const bare = await parseString(
+        resourceModel("resource r { for: C, kind: cache, use: kv, ttl: 60 }"),
+      );
+      expect(codes(bare.diagnostics)).toContain("loom.removed-resource-knob");
+      const unit = await parseString(
+        resourceModel("resource r { for: C, kind: cache, use: kv, ttl: 60s }"),
+      );
+      expect(codes(unit.diagnostics)).not.toContain("loom.removed-resource-knob");
+    });
+  });
+
+  const uiSrc = (ui: string, system = ""): string => `
+    system S {
+      ${system}
+      ui Web { ${ui} }
+    }
+  `;
+
+  it("a `layout` declaration is refused with `frame:` named", async () => {
+    const { diagnostics } = await parseString(
+      uiSrc('page Home { route: "/" body: Text { "x" } }', "layout Shell { main }"),
+    );
+    expect(codes(diagnostics)).toContain("loom.removed-layout");
+    expect(diagnostics.find((d) => d.code === "loom.removed-layout")?.message).toContain("frame:");
+  });
+
+  it("a page's `layout:` is refused with `frame:` named", async () => {
+    const { diagnostics } = await parseString(
+      uiSrc('page Home { route: "/" layout: none body: Text { "x" } }'),
+    );
+    expect(codes(diagnostics)).toContain("loom.removed-layout");
+  });
+
+  it("a ui's `menu { }` block is refused with the frame's `nav:` named", async () => {
+    const { diagnostics } = await parseString(
+      uiSrc('page Home { route: "/" body: Text { "x" } } menu { section "Main" { link Home } }'),
+    );
+    expect(codes(diagnostics)).toContain("loom.removed-menu");
+    expect(diagnostics.find((d) => d.code === "loom.removed-menu")?.message).toContain("nav:");
+  });
+
+  it("a page's `menu { }` metadata is refused", async () => {
+    const { diagnostics } = await parseString(
+      uiSrc('page Home { route: "/" menu { section: "Main" } body: Text { "x" } }'),
+    );
+    expect(codes(diagnostics)).toContain("loom.removed-menu");
+  });
+
+  it("a frame with a nav is accepted", async () => {
+    const { diagnostics } = await parseString(
+      uiSrc(
+        'frame: Frame { nav: Nav { NavLink { Home() } } } page Home { route: "/" title: "Home" body: Text { "x" } }',
+      ),
+    );
+    const c = codes(diagnostics);
+    expect(c).not.toContain("loom.removed-layout");
+    expect(c).not.toContain("loom.removed-menu");
+  });
+});
+
+describe("removed `repository` declaration", () => {
+  const src = (decl: string): string => `
+    system S { subdomain M { context C {
+      aggregate Order { code: string  unique (code) }
+      ${decl}
+      workflow W { create() { let o = Order.getBy(code: "a") } }
+    } } }
+  `;
+  it("is refused with the aggregate-name read spelling named", async () => {
+    const { diagnostics } = await parseString(src("repository Orders for Order"));
+    const d = diagnostics.find((x) => x.code === "loom.removed-repository");
+    expect(d?.message).toContain("Order.get(id)");
+  });
+
+  it("an aggregate is read through its own name with no declaration", async () => {
+    const { diagnostics } = await parseString(src(""));
+    expect(codes(diagnostics)).not.toContain("loom.removed-repository");
+    expect(codes(diagnostics)).not.toContain("loom.repository-unknown");
   });
 });

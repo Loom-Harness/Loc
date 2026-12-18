@@ -10,13 +10,20 @@
 import { describe, expect, it } from "vitest";
 import { parseString } from "../../_helpers/parse.js";
 
-const wrap = (agg: string) => `
+/** `layout` is a state binding's layout clause (`shape: { … }`), when the body
+ *  needs one. */
+const wrap = (agg: string, layout?: string) => `
   system Shop {
     subdomain Sales {
       context Ordering {
         ${agg}
-        repository Customers for Customer { }
       }
+    }${
+      layout
+        ? `
+    storage pg { type: postgres }
+    resource orderingState { for: Ordering, kind: state, use: pg, ${layout} }`
+        : ""
     }
   }
 `;
@@ -56,7 +63,7 @@ describe("unique (...) — AST validation", () => {
 
   it("gates `unique` off a document-shaped aggregate (loom.unique-on-event-sourced)", async () => {
     const { errors } = await parseString(
-      wrap(`aggregate Customer shape: document { email: string  unique (email) }`),
+      wrap(`aggregate Customer { email: string  unique (email) }`, "shape: { Customer: document }"),
     );
     expect(
       errors.some((e) => /document-shaped aggregate 'Customer' is not supported/.test(e)),
