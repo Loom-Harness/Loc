@@ -787,8 +787,9 @@ subdomain Ops {
 
 `with shareable(partners: Partner)` lets a row be shared with an org that is a
 partner of the sharer's org, where `Partner` is the aggregate the tenancy
-block's `partnership using` entry binds. A plain `shareable` adds no
-partnership check.
+block's `partnership using` entry binds. A plain `shareable` shares with people
+of the row's org only: its share has no grantee kind and no org, and a person
+share counts only while the grantee operates in the row's org.
 
 ```ddd
 subdomain Ops {
