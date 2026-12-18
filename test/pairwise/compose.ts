@@ -19,8 +19,8 @@
 //     `policyAllow` axis value ALSO mixes in `tenantOwned` (and the tenancy
 //     scaffolding it needs).  Without that the fixture would test the
 //     validator's stance rule, not the authz×capability crossing.
-//   - Under a `tenancy by` system every aggregate needs an explicit stance, so
-//     a non-tenant-owned subject is marked `crossTenant`.
+//   - Under a `tenancy by` system a subject without `tenantOwned` is shared
+//     data: it carries no marker.
 //   - `softDelete` owns the destroy command, so `crud` drops to
 //     `updateOnly: true` beside it (exactly as `corpus/scaffold-macros.ddd`
 //     spells it).
@@ -114,7 +114,6 @@ function extendsClause(inh: Inheritance): string {
 function header(cap: Capability, shape: Shape, authz: Authz): string {
   const parts: string[] = [];
   if (shape === "eventLog") parts.push("persistedAs: eventLog,");
-  if (needsTenancy(cap, authz) && !subjectIsTenantOwned(cap, authz)) parts.push("crossTenant,");
   if (cap === "audited") parts.push("audited,");
   return parts.length > 0 ? ` ${parts.join(" ").replace(/,$/, "")}` : "";
 }
