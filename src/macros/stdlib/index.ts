@@ -4,6 +4,7 @@
 import { registerMacro } from "../registry.js";
 import crud from "./crud.macro.js";
 import multitenancy from "./multitenancy.macro.js";
+import partnership from "./partnership/partnership.macro.js";
 import dashboard from "./scaffold/dashboard.macro.js";
 import getHandler from "./scaffold/getHandler.macro.js";
 import getRoute from "./scaffold/getRoute.macro.js";
@@ -88,6 +89,9 @@ export function loadStdlibMacros(): void {
   registerMacro(shareable);
   // Tenant membership: the member surface plus the erase-everywhere fan-out.
   registerMacro(tenantMembership);
+  // Partnership between orgs: the `partnership using` aggregate, a row in each
+  // org, written in pairs.
+  registerMacro(partnership);
 }
 
 /** Test/harness hook: allow tests that reset the registry to

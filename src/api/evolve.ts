@@ -164,7 +164,10 @@ function withParsed<T>(source: string, fn: (parsed: ParsedSource) => Promise<T> 
 function hasParseError(diagnostics: Diagnostic[]): boolean {
   return diagnostics.some((d) => {
     const code = (d.data as { code?: string } | undefined)?.code;
-    return d.severity === 1 && (code === "parsing-error" || code === "lexing-error");
+    return (
+      d.severity === 1 &&
+      (code === "parsing-error" || code === "lexing-error" || code === "loom.version-mismatch")
+    );
   });
 }
 

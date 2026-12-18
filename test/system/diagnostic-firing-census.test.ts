@@ -2793,6 +2793,8 @@ system P {
       select code = o.code, orders = count()
     }`),
 
+  // An import after a declaration: imports head the file.
+  "loom.import-misplaced": 'system S {}\nimport "other.ddd"\n',
   // A workflow instance read in a command handler — it binds only in a
   // queryHandler.
   "loom.instance-read-placement": repoOnly(`    aggregate Thing has crud { name: string }
@@ -3509,6 +3511,45 @@ system S {
   resource st { for: C, kind: state, use: pg }
   deployable api { platform: node, contexts: [C], dataSources: [st], port: 3000, serves: none }
   deployable web { platform: reactt, targets: api, ui: WebApp, port: 3001 }
+}`,
+  // `partnership using` with no `tenancy by … of <Registry>`: there are no orgs to link.
+  "loom.partnership-no-tenancy": `
+system S {
+  user { id: string  permissions: string[] }
+  subdomain M {
+    permissions { manage }
+    tenancy using Org { partnership using Partner(manage: manage) }
+    context C { aggregate Org { name: string }  aggregate Partner { note: string? } }
+  }
+}`,
+  // `partnership` applied by hand instead of through the tenancy block.
+  "loom.partnership-not-bound": `
+system S {
+  user { id: string  tenantId: string  permissions: string[] }
+  tenancy by user.tenantId of Org
+  subdomain M {
+    permissions { manage }
+    context C {
+      aggregate Org { name: string }
+      aggregate Partner is tenantOwned, has partnership(manage: manage) { note: string? }
+      policy { write Org requires currentUser.permissions.contains(permissions.manage) }
+    }
+  }
+}`,
+  // The bound aggregate is not tenant-owned: a partnership is a row in each org.
+  "loom.partnership-not-tenant-owned": `
+system S {
+  user { id: string  tenantId: string  permissions: string[] }
+  tenancy by user.tenantId of Org
+  subdomain M {
+    permissions { manage }
+    tenancy using Org { partnership using Partner(manage: manage) }
+    context C {
+      aggregate Org { name: string }
+      aggregate Partner { note: string? }
+      policy { write Org requires currentUser.permissions.contains(permissions.manage) }
+    }
+  }
 }`,
   // Only a command or query record may name a field `id`.
   "loom.payload-id-field": `
@@ -6152,6 +6193,10 @@ system VanillaActor {
       }
     }
    `),
+  // A source for another language version: read by the pre-scan, ahead of a parse.
+  "loom.version-mismatch": "version 999\nsystem S {}\n",
+  "loom.version-misplaced": "system S {}\nversion 0\n",
+  "loom.version-repeated": "version 0\nversion 0\nsystem S {}\n",
   "loom.web-deployable-missing-ui": spaMissingUi("web"),
   "loom.when-not-bool": orderOps("operation p() when name { total := total + 1 }"),
   "loom.when-private-operation": orderOps(
@@ -6782,6 +6827,11 @@ const LATENT_GATES: ReadonlyArray<{
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 
 const DRIVEN_ELSEWHERE: Record<string, string> = {
+  // Root-ness is a workspace fact (no other file imports this one), and the
+  // missing-line check is switched on by a flag; the pointed-at file loads a
+  // two-file project and drives the check with the flag set.
+  "loom.version-not-root": "test/language/validators/language-version.test.ts",
+  "loom.version-missing": "test/language/validators/language-version.test.ts",
   // A missing import is found by the file-system project loader, which an
   // in-memory `validate()` of one source never runs; the name-slot census
   // loads a fixture through it and asserts the code on the `import` statement.

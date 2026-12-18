@@ -108,7 +108,7 @@ import {
   plural,
 } from "./lower-members.js";
 import { lowerSendFields, lowerSendResult, sendContext } from "./lower-send.js";
-import { matchStmtHasElse } from "./lower-stmt.js";
+import { emitEventOf, matchStmtHasElse } from "./lower-stmt.js";
 import {
   cstText,
   type Env,
@@ -1007,11 +1007,12 @@ function lowerWorkflowStatementInner(
     };
   }
   if (isEmitStmt(stmt)) {
+    const event = emitEventOf(stmt);
     return {
       stmt: {
         kind: "emit",
-        eventName: stmt.event?.ref?.name ?? "Unknown",
-        fields: lowerEmitFields(stmt.event?.ref, stmt.fields, env),
+        eventName: event?.name ?? "Unknown",
+        fields: lowerEmitFields(event, stmt.fields, env),
       },
       envAfter: env,
     };

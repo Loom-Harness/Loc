@@ -171,6 +171,34 @@ export interface DrizzleLowering {
  *  `refuseOutOfVocabulary("drizzle-predicate", …)` rather than treating as
  *  "no filter" (see the call sites in `repository-find-builder.ts` /
  *  `repository-find-predicate.ts`'s own `contextFilterPredicate`). */
+/** The contexts of the deployable being emitted, by name: an `exists` in one
+ *  of them may quantify an aggregate of another, because `exists-checks.ts`
+ *  admits that only when every deployable hosting the enclosing context also
+ *  hosts the other on the same storage.  The node emitter sets it once per
+ *  deployable (`hostContexts`). */
+let hosted: ReadonlyMap<string, EnrichedBoundedContextIR> = new Map();
+
+/** Record the contexts the deployable being emitted hosts. */
+export function hostContexts(contexts: readonly EnrichedBoundedContextIR[]): void {
+  hosted = new Map(contexts.map((c) => [c.name, c] as const));
+}
+
+/** The quantified aggregate of an `exists` in `ctx`, with the context that
+ *  declares it: `ctx` itself, else a hosted context. */
+function quantified(
+  name: string,
+  ctx: EnrichedBoundedContextIR,
+): { agg: EnrichedAggregateIR; ctx: EnrichedBoundedContextIR } | undefined {
+  const own = ctx.aggregates.find((a) => a.name === name);
+  if (own) return { agg: own, ctx };
+  for (const c of hosted.values()) {
+    if (c.name === ctx.name) continue;
+    const agg = c.aggregates.find((a) => a.name === name);
+    if (agg) return { agg, ctx: c };
+  }
+  return undefined;
+}
+
 export function lowerToDrizzle(
   expr: ExprIR,
   tableName: string,
@@ -447,16 +475,17 @@ export function lowerToDrizzle(
    *  quantified aggregate's own read scope is inlined, never dropped: an
    *  `exists` sees only rows its caller could read. */
   function lowerExists(e: Extract<ExprIR, { kind: "exists" }>): string | null {
-    const inner = ctx.aggregates.find((a) => a.name === e.aggregate);
-    if (!inner) return null;
-    const innerTable = repoTableName(inner, ctx);
+    const found = quantified(e.aggregate, ctx);
+    if (!found) return null;
+    const { agg: inner, ctx: innerCtx } = found;
+    const innerTable = repoTableName(inner, innerCtx);
     const shadowed = rows.get(e.binding);
     rows.set(e.binding, innerTable);
     const pred = lowerExpr(e.where);
     if (shadowed === undefined) rows.delete(e.binding);
     else rows.set(e.binding, shadowed);
     if (pred === null) return null;
-    const scope = drizzleScopeConjuncts(inner, ctx);
+    const scope = drizzleScopeConjuncts(inner, innerCtx);
     const terms = [pred, ...(scope.kind ? [scope.kind] : []), ...scope.filters.map((f) => f.expr)];
     ops.add("sql");
     const where = terms.length === 1 ? pred : `and(${terms.join(", ")})`;

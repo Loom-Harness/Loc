@@ -1,8 +1,15 @@
 grammar Ddd
 
+// One loop over the file-level statements.  `version N` belongs first in the
+// root file and an import before every declaration; the rule accepts either
+// anywhere at file level, so a misplaced or repeated one is a coded diagnostic
+// (`validators/file-statements.ts`), not a bare parse error.  `version` is a
+// soft keyword: `x.version` and a `version: int` field still parse.
 entry Model:
-    imports+=ImportStmt*
-    members+=ModelMember*;
+    (versions+=VersionDecl | imports+=ImportStmt | members+=ModelMember)*;
+
+VersionDecl:
+    'version' number=INT ';'?;
 
 // Multi-file source — import another .ddd file relative to the file
 // containing this statement.  The CLI's project loader walks the
@@ -2447,7 +2454,7 @@ SoftKeywordsExceptSort returns string:
       | 'title' | 'token' | 'transactional' | 'ttl' | 'type' | 'ui' | 'unchecked' | 'urlStyle' | 'use' | 'user' | 'using'
       | 'valueobject' | 'valueObject' | 'verifies' | 'views' | 'vue' | 'work' | 'workflow' | 'workflows' | 'write'
       | 'enum' | 'import' | 'extends' | 'system' | 'repository' | 'aggregate' | 'web'
-      | 'step' | 'undo' | 'final';
+      | 'step' | 'undo' | 'final' | 'version';
 
 // LooseName — admissible identifiers in name positions that need to
 // accept Loom keywords as ordinary names.  Used by `Parameter.name`
