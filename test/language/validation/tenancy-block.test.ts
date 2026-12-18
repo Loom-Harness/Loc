@@ -18,9 +18,11 @@ import { parseString } from "../../_helpers/parse.js";
 
 const model = (block: string, opts: { memberWith?: string; extra?: string } = {}) => `
   system S {
-    user { id: string  tenantId: string  email: string? }
+    roles { admin grants [membersManage] }
+    user { id: string  tenantId: string  email: string?  emailVerified: bool?  permissions: string[] }
     tenancy by user.tenantId of Org
     subdomain Core {
+      permissions { membersManage }
       ${block}
       context People {
         aggregate Org { name: string }
@@ -31,7 +33,8 @@ const model = (block: string, opts: { memberWith?: string; extra?: string } = {}
     ${opts.extra ?? ""}
   }`;
 
-const MEMBERSHIP = "tenancy using Org { membership using Member(profileReaders: Readers) }";
+const MEMBERSHIP =
+  "tenancy using Org { membership using Member(manage: membersManage, profileReaders: Readers) }";
 
 async function codes(src: string): Promise<string[]> {
   const { diagnostics } = await parseString(src, { validate: true });
@@ -50,7 +53,9 @@ describe("tenancy using — accepted", () => {
   it("a membership entry applies tenantMembership to the aggregate it binds", async () => {
     const viaEntry = await buildLoomModel(model(MEMBERSHIP));
     const viaWith = await buildLoomModel(
-      model("tenancy using Org", { memberWith: " has tenantMembership(profileReaders: Readers)" }),
+      model("tenancy using Org", {
+        memberWith: " has tenantMembership(manage: membersManage, profileReaders: Readers)",
+      }),
     );
     const member = (m: typeof viaEntry) =>
       m.systems[0]!.subdomains[0]!.contexts[0]!.aggregates.find((a) => a.name === "Member")!;
@@ -66,7 +71,7 @@ describe("tenancy using — accepted", () => {
     const sys = ast.members[0] as System;
     const sub = sys.members.find((m) => m.$type === "Subdomain")!;
     expect(printStructural(sub)).toContain(
-      "tenancy using Org {\n    membership using Member(profileReaders: Readers)\n  }",
+      "tenancy using Org {\n    membership using Member(manage: membersManage, profileReaders: Readers)\n  }",
     );
   });
 });
@@ -98,7 +103,7 @@ describe("tenancy using — refused", () => {
 
   it("one kind twice", async () => {
     const src = model(
-      "tenancy using Org { membership using Member(profileReaders: Readers)  membership using Member(profileReaders: Readers) }",
+      "tenancy using Org { membership using Member(manage: membersManage, profileReaders: Readers)  membership using Member(manage: membersManage, profileReaders: Readers) }",
     );
     expect(await codes(src)).toContain("loom.tenancy-entry-duplicate");
   });

@@ -134,7 +134,7 @@ is a `using` entry in it:
 ```ddd
 subdomain Core {
   tenancy using Org {
-    membership using Member(profileReaders: MemberProfileReader)
+    membership using Member(manage: membersManage, profileReaders: MemberProfileReader)
     partnership using Partner(manage: orgsLink)
   }
   context People {
