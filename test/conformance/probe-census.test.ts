@@ -88,8 +88,11 @@ const RULE_KINDS: readonly RuleKind[] = [
  *  planner seeds no membership; its `test e2e` drives each gate from both sides.
  *  Fifteen more are the membership's invite, `changeRole` and `revoke` gates
  *  across those fixtures: they admit a holder of the manage permission, which
- *  only a membership role grants. */
-const NOT_PROBED_CEILING = 175;
+ *  only a membership role grants.
+ *  Six are exists-cross-context's: `Doc`'s create gate and its `Passed`
+ *  criterion read `Pass` through `exists`, so, as with `relabel`, the planner
+ *  has no value to satisfy them; that fixture's `test e2e` drives both arms. */
+const NOT_PROBED_CEILING = 181;
 
 describe("probe decision tables", () => {
   it("decide every entry kind, gate rung, mask point and row-scope route", () => {
