@@ -47,7 +47,7 @@ system MaskShape {
   user { id: string  role: string  permissions: string[] }
   subdomain Cms {
     permissions { unmask }
-    context Cms has scaffoldHandlers {
+    context Cms has handlers {
       aggregate Article ${header} {
         title: string
         secretNote: string mask unless currentUser.permissions.contains(permissions.unmask)
@@ -56,7 +56,7 @@ system MaskShape {
       }
     }
   }
-  api CmsApi has scaffoldApi(of: Cms)
+  api CmsApi has routes(of: Cms)
   storage primary { type: postgres }
   resource cmsState { for: Cms, kind: __KIND__, use: primary${layout} }
   deployable d {
@@ -70,12 +70,12 @@ system MaskShape {
 }
 `;
 
-const DOCUMENT_SRC = maskSource("has crudish", "", ", shape: { Article: document }").replace(
+const DOCUMENT_SRC = maskSource("has crud", "", ", shape: { Article: document }").replace(
   "__KIND__",
   "state",
 );
 const EMBEDDED_SRC = maskSource(
-  "has crudish",
+  "has crud",
   "contains sections: Section[]\n        entity Section { heading: string }",
   ", shape: { Article: embedded }",
 ).replace("__KIND__", "state");
@@ -88,8 +88,8 @@ const EVENTLOG_SRC = maskSource(
 )
   .replace("__KIND__", "eventLog")
   .replace(
-    "    context Cms has scaffoldHandlers {",
-    `    context Cms has scaffoldHandlers {
+    "    context Cms has handlers {",
+    `    context Cms has handlers {
       event Opened { article: Article id, title: string, secretNote: string }
       event Bumped { article: Article id }`,
   );
@@ -100,15 +100,15 @@ const MIKRO_DOC_SRC = `
 system TenancyDocMikro {
   user { id: guid  tenantId: string }
   subdomain Core {
-    context Ledger has scaffoldHandlers {
-      aggregate Account has crudish {
+    context Ledger has handlers {
+      aggregate Account has crud {
         tenantId: string
         balance: int
         filter this.tenantId == currentUser.tenantId
       }
     }
   }
-  api LedgerApi has scaffoldApi(of: Core)
+  api LedgerApi has routes(of: Core)
   storage primary { type: postgres }
   resource ledgerState { for: Ledger, kind: state, use: primary, shape: { Account: document } }
   deployable d {

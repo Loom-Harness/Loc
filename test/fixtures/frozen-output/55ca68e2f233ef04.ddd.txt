@@ -1,13 +1,13 @@
 system Ingress {
   subdomain S {
-    context C has scaffoldHandlers {
+    context C has handlers {
       valueObject Rate { amount: money }
       valueObject Offer { price: money  rate: Rate  note: string? }
       valueObject Sku {
         code: string
         invariant skuCodeLength: code.length >= 3
       }
-      aggregate Product has crudish {
+      aggregate Product has crud {
         name: string check nameRequired: name.length > 0
         nick: string?
         price: money
@@ -17,7 +17,7 @@ system Ingress {
         best: Offer
         sku: Sku
       }
-      aggregate Counter has crudish {
+      aggregate Counter has crud {
         count: int
         enabled: bool
       }
@@ -30,7 +30,7 @@ system Ingress {
       }
     }
   }
-  api A has scaffoldApi(of: S)
+  api A has routes(of: S)
   storage primary { type: postgres }
   resource st { for: C, kind: state, use: primary }
   deployable d {

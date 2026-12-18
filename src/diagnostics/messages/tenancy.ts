@@ -28,21 +28,18 @@ export const messages = {
   "loom.tenantless-tenant-work#create": (p: { reactor: unknown; event: unknown; what: unknown }) =>
     `${p.reactor} reacts to '${p.event}', which carries no tenant, and creates a '${p.what}' ` +
     `outside a tenant scope: the row has no tenant to belong to.  Wrap the work in ` +
-    `\`as tenant o { … }\` over the registry row or tenant-owned row whose tenant it is for.`,
+    `\`with organizationContext.org = o.tenantId { … }\` over the row whose org it is for.`,
   "loom.tenantless-tenant-work#emit": (p: { reactor: unknown; event: unknown; what: unknown }) =>
     `${p.reactor} reacts to '${p.event}', which carries no tenant, and raises the tenant event ` +
     `'${p.what}' outside a tenant scope, where it would carry no tenant.  Raise it inside ` +
-    `\`as tenant o { … }\`, or declare it \`event ${p.what} crossTenant\`.`,
+    `\`with organizationContext.org = o.tenantId { … }\`, or declare it \`event ${p.what} crossTenant\`.`,
   "loom.tenantless-tenant-work#send": (p: { reactor: unknown; event: unknown; what: unknown }) =>
     `${p.reactor} reacts to '${p.event}', which carries no tenant, and sends '${p.what}' outside ` +
-    `a tenant scope.  Send it inside \`as tenant o { … }\`.`,
+    `a tenant scope.  Send it inside \`with organizationContext.org = o.tenantId { … }\`.`,
   "loom.tenantless-tenant-work#read": (p: { reactor: unknown; event: unknown; what: unknown }) =>
     `${p.reactor} reacts to the \`crossTenant\` event '${p.event}' and reads '${p.what}' outside a ` +
     `tenant scope: with no tenant the read matches nothing.  Read it under \`ignoring tenantOwned\` ` +
-    `(every tenant's rows), or inside \`as tenant o { … }\`.`,
-  "loom.tenant-scope-outside-tenantless": (p: { body: unknown }) =>
-    `\`as tenant\` in ${p.body}: the body already runs in its caller's tenant.  A tenant scope ` +
-    `belongs to a tenant-less body — a reaction to a timer tick or a \`crossTenant\` event.`,
+    `(every tenant's rows), or inside \`with organizationContext.org = o.tenantId { … }\`.`,
   "loom.with-provider#current-user": (_p: Record<string, never>) =>
     "`with currentUser = …` is not available yet: the service-principal form (`user X`) it takes " +
     "has no declaration.  Use `with organizationContext.org = <org id> { … }`.",
@@ -61,12 +58,6 @@ export const messages = {
     `\`with organizationContext.org = …\` in ${p.body}: the frame already has an org, and the block ` +
     "replaces it.  An explicit, audited escape hatch (every entry writes an `org-override` line " +
     "naming provider, value, site and `causedBy`).",
-  "loom.tenant-scope-row": (p: { aggregate: unknown }) =>
-    `\`as tenant\` over a '${p.aggregate}' row: it names no tenant.  Scope over a registry row ` +
-    `(its own tenant) or a tenant-owned row read under \`ignoring tenantOwned\`.`,
-  "loom.tenant-scope-without-tenancy": (p: { system: unknown }) =>
-    `\`as tenant\` in system '${p.system}', which declares no \`tenancy by …\`: there is no tenant ` +
-    `to run as.`,
   "loom.cross-tenant-event-raised": (p: { event: unknown; place: unknown }) =>
     `'${p.place}' raises the \`crossTenant\` event '${p.event}'.  A cross-tenant event is raised ` +
     `only by its timer, a \`crossTenant\` aggregate, or a reaction to another \`crossTenant\` event — ` +
@@ -182,7 +173,7 @@ export const messages = {
     `'${p.name}' is the tenant registry ('tenancy by user.<claim> of ${p.name}') but nothing can ` +
     `create one: it declares no 'create', no workflow saves one, and no seed names it, so the ` +
     `generated API is read-only. A tenant's claim value IS a ${p.name} row's id, so with no way ` +
-    `to create one the first tenant can never exist. Add 'has crudish' (or declare a 'create') ` +
+    `to create one the first tenant can never exist. Add 'has crud' (or declare a 'create') ` +
     `to open the signup loop, or seed the registry if tenants are provisioned out of band.`,
 
   // ----------------------------------------------------------------------
@@ -203,6 +194,22 @@ export const messages = {
   // ----------------------------------------------------------------------
   // src/language/validators/tenancy.ts
   // ----------------------------------------------------------------------
+  "loom.tenancy-block-duplicate": (p: { name: unknown }) =>
+    `subdomain '${p.name}' declares more than one \`tenancy using\` block.  A subdomain owns at most one ` +
+    `tenancy: keep one block and move every entry into it.`,
+  "loom.tenancy-block-registry-elsewhere": (p: { registry: unknown; subdomain: unknown }) =>
+    `\`tenancy using ${p.registry}\` sits in subdomain '${p.subdomain}', but '${p.registry}' is declared in ` +
+    `another subdomain.  The block lives in the subdomain that owns the registry: move it there.`,
+  "loom.tenancy-block-registry-mismatch": (p: { registry: unknown; by: unknown }) =>
+    `\`tenancy using ${p.registry}\` names another registry than the system's \`tenancy by … of ${p.by}\`.  ` +
+    `A system has one registry: name '${p.by}' in the block.`,
+  "loom.tenancy-entry-kind": (p: { kind: unknown; kinds: unknown }) =>
+    `\`${p.kind} using …\` is not a tenancy binding.  A \`tenancy using\` block takes ${p.kinds}.`,
+  "loom.tenancy-entry-duplicate": (p: { kind: unknown }) =>
+    `\`${p.kind} using …\` appears twice in one \`tenancy using\` block.  A tenancy has one ${p.kind}: keep one entry.`,
+  "loom.tenancy-entry-unknown-aggregate": (p: { kind: unknown; name: unknown }) =>
+    `\`${p.kind} using ${p.name}\` names no aggregate of this system.  The entry binds an aggregate ` +
+    `the author declares: declare '${p.name}', or name an existing one.`,
   "loom.tenancy-duplicate": (p: { name: unknown }) =>
     `system '${p.name}' declares more than one 'tenancy by' line; keep just the first.`,
   "loom.org-context-surface#member": (p: { shape: unknown }) =>
@@ -274,6 +281,23 @@ export const messages = {
     `keys and reads its rows by the event's tenant, and a crossTenant event carries no tenant, ` +
     `so the two cannot share one read model. Split it into two projections: one over the ` +
     `crossTenant events (exempt from tenant scoping) and one over the tenant events.`,
+  // A gate on shared data has no org to read the caller's role in.
+  "loom.tenancy-orgless-gate": (p: { name: unknown; site: unknown; read: unknown }) =>
+    `\`${p.site}\` gates the crossTenant aggregate '${p.name}' on '${p.read}', but '${p.name}' is ` +
+    `shared by every org: no org frames a request on it, so the caller's role in an org and the ` +
+    `operating org would admit or refuse them by whichever org the request arrived in. Gate it ` +
+    `on the token's permissions instead (\`currentUser.permissions.contains(…)\`).`,
+  "loom.tenancy-orgless-gate#workflow": (p: { name: unknown; read: unknown }) =>
+    `The read gate of workflow '${p.name}' reads '${p.read}', but a \`create\` of '${p.name}' ` +
+    `starts from a tick or a crossTenant event, so some of its instances belong to no org and ` +
+    `the caller's role in an org or the operating org cannot decide who reads them. Gate it on ` +
+    `the token's permissions instead (\`currentUser.permissions.contains(…)\`).`,
+  "loom.tenancy-orgless-gate#dead-letter": (p: { site: unknown; read: unknown }) =>
+    `\`${p.site}\` gates the dead letters on '${p.read}', but a crossTenant event on a durable ` +
+    `channel, or a reaction to a tick or a crossTenant event, has no org, so a delivery parked ` +
+    `there belongs to no org and the ` +
+    `caller's role in an org or the operating org cannot decide who reads it. Gate the dead ` +
+    `letters on the token's permissions instead (\`currentUser.permissions.contains(…)\`).`,
   // Org-less (shared) data is read by every org, so an id it holds into tenant
   // data would show one org's row to every other org.
   "loom.tenancy-orgless-ref": (p: {

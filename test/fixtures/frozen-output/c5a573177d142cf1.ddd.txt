@@ -1,7 +1,7 @@
 
 system F029 {
   subdomain S {
-    context C has scaffoldHandlers {
+    context C has handlers {
       valueObject Dimensions {
         width: decimal
         height: decimal
@@ -10,7 +10,7 @@ system F029 {
         net: money
         tax: money
       }
-      aggregate Product has crudish {
+      aggregate Product has crud {
         name: string
         size: Dimensions
         price: Price
@@ -21,7 +21,7 @@ system F029 {
       }
     }
   }
-  api CApi has scaffoldApi(of: S)
+  api CApi has routes(of: S)
   storage primary { type: postgres }
   resource cState { for: C, kind: state, use: primary }
   deployable api {

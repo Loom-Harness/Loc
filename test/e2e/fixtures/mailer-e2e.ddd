@@ -6,8 +6,8 @@
 // notify workflow never touches the DB.
 system Mail {
   subdomain D {
-    context Notify has scaffoldHandlers {
-      aggregate Ping has crudish { note: string }
+    context Notify has handlers {
+      aggregate Ping has crud { note: string }
       workflow notify {
         create(note: string) {
           mail.send("inbox@test.local", "Hello from Loom", note)
@@ -15,7 +15,7 @@ system Mail {
       }
     }
   }
-  api A has scaffoldApi(of: D)
+  api A has routes(of: D)
   storage pg { type: postgres }
   storage mailServer { type: smtp, config: { from: "no-reply@test.local" } }
   resource notifyState { for: Notify, kind: state, use: pg }

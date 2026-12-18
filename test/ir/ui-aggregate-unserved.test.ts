@@ -37,17 +37,17 @@ const system = (opts: {
 }) => `
 system S {
   subdomain Notes {
-    context NotesCtx has scaffoldHandlers {
-      aggregate Note has crudish { title: string }
+    context NotesCtx has handlers {
+      aggregate Note has crud { title: string }
     }
   }
   subdomain Tasks {
-    context TasksCtx has scaffoldHandlers {
-      aggregate Task has crudish { name: string }
+    context TasksCtx has handlers {
+      aggregate Task has crud { name: string }
     }
   }
-  api NotesApi has scaffoldApi(of: Notes)
-  api TasksApi has scaffoldApi(of: Tasks)
+  api NotesApi has routes(of: Notes)
+  api TasksApi has routes(of: Tasks)
   storage db { type: postgres }
   resource notesState { for: NotesCtx, kind: state, use: db }
   resource tasksState { for: TasksCtx, kind: state, use: db }

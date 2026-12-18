@@ -23,10 +23,10 @@ system R {
   subdomain S {
     context A {
       published enum Kind { Fire, Theft }
-      aggregate Pol has crudish { name: string derived display: string = name }
+      aggregate Pol has crud { name: string derived display: string = name }
     }
     context B {
-      aggregate Clm has crudish {
+      aggregate Clm has crud {
         kind: A.Kind
         title: string
         derived display: string = title

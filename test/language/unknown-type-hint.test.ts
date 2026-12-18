@@ -2,12 +2,12 @@
 //
 // The hint's candidate set used to be `streamAllContents(root)` — every named
 // node in the document.  That walk runs over the MACRO-EXPANDED tree, so it
-// also swept up the operations `has crudish` synthesises and the page state
+// also swept up the operations `has crud` synthesises and the page state
 // `has scaffold` synthesises.  The result was a confidently wrong suggestion
 // pointing at something that can never stand in a type position:
 //
-//   aggregate A has crudish { occurredOn: moment }
-//     → Unknown type 'date'. Did you mean 'update'?     (a crudish operation)
+//   aggregate A has crud { occurredOn: moment }
+//     → Unknown type 'date'. Did you mean 'update'?     (a crud operation)
 //   … plus a scaffolded `ui`
 //     → Unknown type 'date'. Did you mean 'data'?       (a page state variable)
 //
@@ -23,10 +23,10 @@ const hintFor = (errors: string[]): string | undefined =>
   errors.find((e) => e.includes("Unknown type"));
 
 describe("unknown-type hint candidates are declared types, not every named node", () => {
-  it("does not suggest a macro-synthesised operation (`has crudish` → 'update')", async () => {
+  it("does not suggest a macro-synthesised operation (`has crud` → 'update')", async () => {
     const { errors } = await parseString(`
       context C {
-        aggregate A has crudish { occurredOn: moment }
+        aggregate A has crud { occurredOn: moment }
       }
     `);
     const msg = hintFor(errors);
@@ -40,7 +40,7 @@ describe("unknown-type hint candidates are declared types, not every named node"
     const { errors } = await parseString(`
       system S {
         context C {
-          aggregate A has crudish { occurredOn: moment  name: string }
+          aggregate A has crud { occurredOn: moment  name: string }
         }
         ui U has scaffold(contexts: [C]) { }
         storage primary { type: postgres }
@@ -58,7 +58,7 @@ describe("unknown-type hint candidates are declared types, not every named node"
     const { errors } = await parseString(`
       context C {
         valueObject Cost { amount: decimal }
-        aggregate A has crudish { m: Cosst  name: string }
+        aggregate A has crud { m: Cosst  name: string }
       }
     `);
     expect(hintFor(errors)).toContain("Did you mean 'Cost'");
@@ -68,7 +68,7 @@ describe("unknown-type hint candidates are declared types, not every named node"
     const { errors } = await parseString(`
       context C {
         enum Status { Open, Closed }
-        aggregate A has crudish { s: Staus  name: string }
+        aggregate A has crud { s: Staus  name: string }
       }
     `);
     expect(hintFor(errors)).toContain("Did you mean 'Status'");
@@ -77,7 +77,7 @@ describe("unknown-type hint candidates are declared types, not every named node"
   it("still suggests a primitive on a near miss", async () => {
     const { errors } = await parseString(`
       context C {
-        aggregate A has crudish { n: strng  name: string }
+        aggregate A has crud { n: strng  name: string }
       }
     `);
     expect(hintFor(errors)).toContain("Did you mean 'string'");

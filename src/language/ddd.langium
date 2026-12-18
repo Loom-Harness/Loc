@@ -292,8 +292,25 @@ TestE2E:
 
 Subdomain:
     'subdomain' name=ID '{'
-        (contexts+=BoundedContext | permissions+=PermissionsBlock | sensitivity+=SensitivityCatalogue)*
+        (contexts+=BoundedContext | permissions+=PermissionsBlock | sensitivity+=SensitivityCatalogue | tenancies+=TenancyBlock)*
     '}';
+
+// A subdomain's tenancy: the registry aggregate, and one `using` entry per
+// tenancy-wide binding.  An entry binds an author's aggregate to the runtime
+// concept it plays; its arguments are the binding's own (docs/tenancy.md →
+// "The tenancy block").  It lives in the subdomain that declares the registry.
+//
+//   tenancy using Org {
+//     membership using Member(profileReaders: MemberProfileReader)
+//     partnership using Partner(manage: orgsLink)
+//   }
+TenancyBlock:
+    'tenancy' 'using' registry=[Aggregate:ID] ('{' entries+=TenancyEntry* '}')?;
+
+// `kind` is checked by the validator (`membership` / `partnership`), so the
+// two words stay ordinary identifiers everywhere else.
+TenancyEntry:
+    kind=ID 'using' binding=MacroCall;
 
 // The subdomain's sensitivity catalogue: the data categories a field of its
 // contexts may be tagged with (`sensitive(pii)`).  A tag no catalogue
@@ -566,15 +583,14 @@ AuthMode returns string:
 // Page metamodel
 //
 // `ui` is a SystemMember peer to `module` / `deployable` / `theme` /
-// `user`.  It owns pages, components, scaffold directives, and an
-// optional sidebar menu.  Six declaration keywords are introduced:
-//   ui, page, component, scaffold, state, menu
+// `user`.  It owns pages, components, scaffold directives and the frame.
+// Five declaration keywords are introduced:
+//   ui, page, component, scaffold, state
 // Plus two expression-level reserved tokens (later in the grammar):
 //   match, else
 //
-// `section` and `link` inside `menu`, and `framework` inside the `ui`
-// declaration, are soft keywords scoped to their parent block — they
-// remain free as ordinary identifiers elsewhere.
+// `framework` inside the `ui` declaration is a soft keyword scoped to its
+// parent block — it remains free as an ordinary identifier elsewhere.
 // ---------------------------------------------------------------------------
 
 Ui:
@@ -652,11 +668,11 @@ AreaMember:
 // ---- api declaration (system-level) ----------------------------
 //
 // First-class API contract.  Its surface comes from a `has` macro such as
-// `scaffoldApi(of: <Subdomain>)`, or from explicit `route` lines; an api with
+// `routes(of: <Subdomain>)`, or from explicit `route` lines; an api with
 // neither is refused (`loom.api-no-surface`).  `from <Subdomain>` still parses
 // so the validator can refuse it with the rewrite (`loom.api-from-removed`).
 //
-//   api SalesApi has scaffoldApi(of: Sales)
+//   api SalesApi has routes(of: Sales)
 //
 // Peer to subdomain / ui / deployable.  Consumers (ui, deployable) reference
 // it by name; a deployable that `serves:` it must host the contexts it serves
@@ -871,28 +887,16 @@ OgImageProp:
 CanonicalProp:
     'canonical' ':' value=STRING;
 
-// Per-page layout selector.  Bare `ID` admits two preset values
-// (`default`, `none`) plus the name of any `layout <Name> { … }`
-// SystemMember declared in the same system.  The validator + lowerer
-// distinguish presets from named refs by the literal value; cross-ref
-// scoping is per-system because layouts are SystemMembers.
+// The removed `layout:` page property.  It still parses so the validator can
+// refuse it with the replacement (`loom.removed-layout`); `frame:` is the one
+// shell mechanism.
 LayoutProp:
-    'layout' ':' value=LooseName;
+    legacySpelling?='layout' ':' value=LooseName;
 
-// Named layout declaration.  A page or ui can opt into a named layout
-// (`layout: AdminFrame`) which lowers to a wrapping React Router
-// layout-route around the page body, similar to the default AppShell but
-// built from user-defined slots.  Reserved names `default` and `none` cannot
-// be redeclared (validator).
-//
-// Each slot's body is a single Expression evaluated in the same
-// scope as a page body — so it can reference walker-stdlib primitives
-// (Sticky, Container, Group, …) and user-declared components.
-// `main` is a special slot with no body — it marks
-// where React Router's `<Outlet />` lands; every layout must declare
-// exactly one `main`.  Validator enforces.
+// The removed system-level `layout <Name> { … }` declaration — parsed only so
+// the validator can refuse it (`loom.removed-layout`).
 Layout:
-    'layout' name=ID '{'
+    legacySpelling?='layout' name=ID '{'
         slots+=LayoutSlot+
     '}';
 
@@ -908,16 +912,13 @@ LayoutMainSlot:
 LayoutSlotName returns string:
     'header' | 'sidebar' | 'footer';
 
-// Per-page sidebar metadata.  Read by the menu emitter when
-// no explicit `ui`-level `menu { ... }` block is declared.  Recognised
-// keys are `section` (string), `label` (string), `order` (int),
-// `hidden` (bool).  We accept any `ID` here and let the validator
-// enforce the allowed names — same pattern `ThemeProp` uses.
-// Promoting these to grammar-level keywords would pollute the lexer and
-// break user fields named `order` / `label` / `hidden` in domain
-// aggregates (e.g. `event LineAdded { order: Id<Order> }`).
+// Per-page sidebar metadata for the generated default shell: `section`
+// (string), `label` (string), `order` (int), `hidden` (bool).  The scaffold
+// macros synthesise it without `legacySpelling`; the written `menu { … }`
+// spelling is removed and refused (`loom.removed-menu`), `frame:` carries a
+// ui's navigation.
 PageMenuMeta:
-    'menu' '{'
+    legacySpelling?='menu' '{'
         (entries+=MenuMetaEntry (','? entries+=MenuMetaEntry)* ','?)?
     '}';
 
@@ -980,12 +981,10 @@ StateFieldName returns string:
 
 // ---- menu ---------------------------------------------------------------
 
-// Optional `ui`-level sidebar block.  When present, it is the source
-// of truth for sidebar structure; when absent, sidebar is derived
-// from per-page `menu { … }` metadata (PageMenuMeta) grouped by
-// `section`.
+// The removed `ui`-level `menu { … }` sidebar block — parsed only so the
+// validator can refuse it (`loom.removed-menu`).
 MenuBlock:
-    'menu' '{'
+    legacySpelling?='menu' '{'
         sections+=MenuSection*
     '}';
 
@@ -1180,7 +1179,7 @@ EnumDecl:
 // and Dart), so they stay admissible as value names; so is `published`, the
 // declaration prefix, which is a common status value.
 EnumValue:
-    name=(ID | 'step' | 'undo' | 'final' | 'published' | 'bytes' | 'unchecked' | 'is' | 'has');
+    name=(ID | 'step' | 'undo' | 'final' | 'published' | 'bytes' | 'unchecked' | 'using' | 'is' | 'has');
 
 ValueObject:
     (published?='published')? (legacySpelling?='valueobject' | 'valueObject') name=ID '{'
@@ -1299,8 +1298,8 @@ SavingShape returns string:
 // macros, with their arguments.  Items come in any order, either word may
 // repeat, and a bare name after a comma continues the previous word:
 //
-//   aggregate Note is tenantOwned, auditable has crudish(requires: P), softDelete(requires: P) { … }
-//   aggregate Note is tenantOwned, is auditable, has crudish(requires: P) { … }
+//   aggregate Note is tenantOwned, auditable has crud(requires: P), softDelete(requires: P) { … }
+//   aggregate Note is tenantOwned, is auditable, has crud(requires: P) { … }
 //
 // Macro names resolve against a TS-side registry loaded from the toolchain
 // stdlib and from project-local `.loom/macros/*.ts` modules; capability names
@@ -1338,7 +1337,7 @@ MacroArg:
     name=MacroArgName ':' value=MacroArgValue;
 
 // Macro-arg names, and ONLY macro-arg names, additionally admit
-// `requires` — so `has crudish(requires: CatalogManager)` names the
+// `requires` — so `has crud(requires: CatalogManager)` names the
 // authorization gate with the same word the gate itself uses.  It is
 // deliberately NOT folded into `LooseName`: that rule also backs
 // `Parameter.name`, `Property.name`, `CallArg.name` and friends, and
@@ -1508,7 +1507,7 @@ PolicyDecl:
 // the list `GET /<aggs>`, the by-id `GET /<aggs>/{id}`, each repository find's
 // route, the audit history read, and the scaffolded List page.  It is evaluated
 // BEFORE the load (403, no existence oracle), so it may reference only
-// `currentUser` and constants.  An exposure-level gate (`scaffoldPaged(requires:)`,
+// `currentUser` and constants.  An exposure-level gate (`pagedHandler(requires:)`,
 // a route / handler `requires`) still ANDs on top.  `read` is NOT a keyword —
 // it is far too common an identifier (a permission, an operation, `let read`)
 // to reserve — so the rule head is an `ID` the validator pins to `read`
@@ -2090,7 +2089,7 @@ DomainService:
 // NOT carry `private` / `extern` / `audited` / `when` — those are
 // aggregate-operation-only.
 DomainServiceOperation:
-    CallableLeadModifiers 'operation' name=(ID | 'write' | 'exists' | 'bytes' | 'unchecked' | 'is' | 'has') '(' (params+=Parameter (',' params+=Parameter)* ','?)? ')'
+    CallableLeadModifiers 'operation' name=(ID | 'write' | 'exists' | 'bytes' | 'unchecked' | 'using' | 'is' | 'has') '(' (params+=Parameter (',' params+=Parameter)* ','?)? ')'
     (':' returnType=TypeRef)? CallableSigModifiers CallableGates '{'
         stmts+=Statement*
     '}';
@@ -2300,7 +2299,7 @@ FunctionDecl:
 // `{ allowed }`.  Distinct from `requires` (auth, 403) and `precondition`
 // (argument validation inside the body, 400).
 Operation:
-    CallableLeadModifiers 'operation' name=(ID | 'write' | 'exists' | 'send' | 'step' | 'undo' | 'final' | 'bytes' | 'unchecked' | 'is' | 'has') '(' (params+=Parameter (',' params+=Parameter)* ','?)? ')'
+    CallableLeadModifiers 'operation' name=(ID | 'write' | 'exists' | 'send' | 'step' | 'undo' | 'final' | 'bytes' | 'unchecked' | 'using' | 'is' | 'has') '(' (params+=Parameter (',' params+=Parameter)* ','?)? ')'
         (':' returnType=TypeRef)? CallableSigModifiers CallableGates '{'
         body+=Statement*
     '}';
@@ -2431,7 +2430,7 @@ SoftKeywordsExceptSort returns string:
       | 'shape' | 'sharedTable' | 'sidebar' | 'slot' | 'snapshot'
       | 'solution' | 'source' | 'sql' | 'stamp' | 'state' | 'storage' | 'store' | 'subframe'
       | 'subdomain' | 'svelte' | 'tablePrefix' | 'targets' | 'tenancy' | 'tenant' | 'testCase' | 'theme' | 'timerSource'
-      | 'title' | 'token' | 'transactional' | 'ttl' | 'type' | 'ui' | 'unchecked' | 'urlStyle' | 'use' | 'user'
+      | 'title' | 'token' | 'transactional' | 'ttl' | 'type' | 'ui' | 'unchecked' | 'urlStyle' | 'use' | 'user' | 'using'
       | 'valueobject' | 'valueObject' | 'verifies' | 'views' | 'vue' | 'work' | 'workflow' | 'workflows' | 'write'
       | 'enum' | 'import' | 'extends' | 'system' | 'repository' | 'aggregate' | 'web'
       | 'step' | 'undo' | 'final';
@@ -2586,14 +2585,12 @@ Statement:
   | WithStmt
   | AssignOrCallStmt;
 
-// `as tenant o { … }` — the tenant scope block of a tenant-less body (a
-// reaction to a `crossTenant` event or a timer tick): inside it, reads,
-// sends, creates and raised events run as the system principal of row `o`'s
-// tenant.  `o` is a registry row or a tenant-owned row read under `ignoring
-// tenantOwned` (tenancy.md).  No other statement starts with `as`; `tenant`
-// is soft (a field may still be named `tenant`).
+// `as tenant o { … }` — the removed spelling of `with organizationContext.org
+// = o.tenantId { … }`.  It still parses so the error lands on the keyword the
+// author wrote (`validators/removed-forms.ts`).  No other statement starts with
+// `as`; `tenant` is soft (a field may still be named `tenant`).
 AsTenantStmt:
-    'as' 'tenant' row=ForIterable '{'
+    legacyAsTenant?='as' 'tenant' row=ForIterable '{'
         body+=Statement*
     '}';
 

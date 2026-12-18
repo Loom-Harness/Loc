@@ -54,7 +54,7 @@ async function exprOf(
 system S {
   subdomain Sub {
     context C {
-      aggregate Order has crudish { code: string  archived: bool }
+      aggregate Order has crud { code: string  archived: bool }
       criterion Active of Order = !this.archived
       retrieval ActiveOrders() of Order { where Active  sort: [code asc] }
 ${extraMembers}

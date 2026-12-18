@@ -11,7 +11,7 @@
 // system (`withBackendSystem`), matching the other fixtures in this suite.
 context Carts {
 
-  aggregate Cart has crudish {
+  aggregate Cart has crud {
     customer: string
     contains boxes: Box[]
 

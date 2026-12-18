@@ -31,14 +31,14 @@ const CODE = "loom.unresolved-page-ref";
 const wrap = (uiBody: string) => `
 system Demo {
   subdomain S {
-    context C has scaffoldHandlers {
+    context C has handlers {
       enum Status { Open, Closed }
       aggregate Customer { name: string  status: Status
         operation rename(to: string) { name := to }
       }
     }
   }
-  api A has scaffoldApi(of: S)
+  api A has routes(of: S)
   ui Web {
     framework: react
     api Shop: A

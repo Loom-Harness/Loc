@@ -7,14 +7,14 @@
 //     save still guards on the loaded version;
 //   - a read that answers the loaded row sends its version as `ETag`.
 //
-// `with crudish` makes the aggregate `versioned`; `scaffoldHandlers` +
-// `scaffoldApi` write the handlers and routes the e2e block drives.
+// `with crud` makes the aggregate `versioned`; `handlers` +
+// `routes` write the handlers and routes the e2e block drives.
 // `{ ifMatch: v }` is the e2e call's third argument — it sends `If-Match: "v"`.
 system ScaffoldHandlersConcurrency {
   subdomain Notes {
-    context Notes has scaffoldHandlers {
+    context Notes has handlers {
       error Busy { code: string }
-      aggregate Note is versioned has crudish {
+      aggregate Note is versioned has crud {
         text: string
         pokes: int
 
@@ -30,7 +30,7 @@ system ScaffoldHandlersConcurrency {
       }
     }
   }
-  api NotesApi has scaffoldApi(of: Notes) {
+  api NotesApi has routes(of: Notes) {
     httpStatus Busy -> 409
   }
   storage pg { type: postgres }

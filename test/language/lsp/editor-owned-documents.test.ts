@@ -23,7 +23,7 @@ const ACME = readFileSync(resolve(__dirname, "../../../web/src/examples/acme.ddd
   );
 
 // The previous workspace's copy keeps `Cost` (the clash under test) but not
-// `Product`: a `scaffoldHandlers` record that binds `Product id` stays linked
+// `Product`: a `handlers` record that binds `Product id` stays linked
 // to the declaration it first resolved to, so a shared `Product` would leave the
 // survivor's synthesised code pointing at the closed copy.
 const STALE = ACME.replace(/\bProduct\b/g, "StaleProduct");
@@ -45,7 +45,7 @@ async function setup(withModule: boolean) {
   const factory = shared.workspace.LangiumDocumentFactory;
   const docs = shared.workspace.LangiumDocuments;
   // The previous workspace's file, still in the server, then the new one's —
-  // both declare `valueobject Cost` and a `has crudish` aggregate using it.
+  // both declare `valueobject Cost` and a `has crud` aggregate using it.
   const stale = factory.fromString(STALE, URI.parse("inmemory:///old/main.ddd"));
   const current = factory.fromString(ACME, URI.parse("inmemory:///workspace/main.ddd"));
   docs.addDocument(stale);
@@ -68,7 +68,7 @@ describe("EditorOwnedDocumentsModule", () => {
     const { docs, stale, close, errors } = await setup(true);
     // Two live copies of the same declarations: the precondition the
     // playground hit after a workspace switch.
-    expect(errors()).toContain("Cannot assign 'Cost' to 'Cost' (in code synthesised by 'crudish')");
+    expect(errors()).toContain("Cannot assign 'Cost' to 'Cost' (in code synthesised by 'crud')");
     await close();
     expect(docs.hasDocument(stale.uri)).toBe(false);
     expect(errors()).toEqual([]);
@@ -78,6 +78,6 @@ describe("EditorOwnedDocumentsModule", () => {
     const { docs, stale, close, errors } = await setup(false);
     await close();
     expect(docs.hasDocument(stale.uri)).toBe(true);
-    expect(errors()).toContain("Cannot assign 'Cost' to 'Cost' (in code synthesised by 'crudish')");
+    expect(errors()).toContain("Cannot assign 'Cost' to 'Cost' (in code synthesised by 'crud')");
   });
 });

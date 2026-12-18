@@ -2,7 +2,7 @@ system S {
   user { id: string  role: string  permissions: string[] }
   subdomain Sales {
     permissions { readOrders }
-    context Orders has scaffoldHandlers {
+    context Orders has handlers {
       valueObject Tag {
         parts: string[]
         invariant needsCore: parts.contains("core")
@@ -25,7 +25,7 @@ system S {
       policy { read Order requires currentUser.permissions.contains(permissions.readOrders) }
     }
   }
-  api SalesApi has scaffoldApi(of: Sales)
+  api SalesApi has routes(of: Sales)
   storage pg { type: postgres }
   resource ordersState { for: Orders, kind: state, use: pg }
   deployable api { platform: python  contexts: [Orders]  dataSources: [ordersState]  serves: SalesApi  port: 3000  auth: required }

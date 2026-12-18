@@ -104,11 +104,11 @@ system DevPlatform {
 
         permissions { manageProjects, viewReports }
 
-        // `scaffoldPaged(of: <criterion>)` — the ergonomic paged, criterion-
+        // `pagedHandler(of: <criterion>)` — the ergonomic paged, criterion-
         // filtered list read (read-path-architecture.md).  Exercises a scalar
         // `ref` macro arg (MacroArgRef) and is the surviving replacement for the
         // shorthand `view` a paged list read used to spell.
-        context Catalog has scaffoldHandlers, scaffoldPaged(of: ActiveNamed), scaffoldGet(of: Project, key: "name") {
+        context Catalog has handlers, pagedHandler(of: ActiveNamed), getHandler(of: Project, key: "name") {
 
             enum Visibility { Private, Internal, Public }
 
@@ -161,10 +161,10 @@ system DevPlatform {
                 }
             }
 
-            aggregate Project has crudish {
+            aggregate Project has crud {
                 // `immutable` (FieldAccess) — settable at creation, then only by
                 // the gated operations that assign them (`rename` / `archive`),
-                // so crudish's generic update cannot bypass their `requires`.
+                // so crud's generic update cannot bypass their `requires`.
                 name: string immutable
                 description: string?
                 visibility: Visibility
@@ -373,7 +373,7 @@ system DevPlatform {
     // Delivery module — builds + deployments.
     // -----------------------------------------------------------------
     subdomain Delivery {
-        context Builds has scaffoldHandlers, scaffoldGet(of: BySha) {
+        context Builds has handlers, getHandler(of: BySha) {
 
             enum BuildState { Queued, Running, Passed, Failed }
 
@@ -384,7 +384,7 @@ system DevPlatform {
 
             event BuildPromoted { build: Build id, env: string, at: datetime }
 
-            aggregate Build is versioned has crudish {
+            aggregate Build is versioned has crud {
                 commitSha: string
                 buildState: BuildState
                 // `total` is a plain field here to keep the showcase's wire shape
@@ -441,9 +441,9 @@ system DevPlatform {
         // SensitivityCatalogue — the data categories this subdomain's fields
         // may be tagged with.
         sensitivity { pii }
-        context People has scaffoldHandlers, scaffoldGet(of: ByHandle) {
+        context People has handlers, getHandler(of: ByHandle) {
 
-            aggregate Engineer has crudish is ownerStamped {
+            aggregate Engineer has crud is ownerStamped {
                 handle: string
                   check handleMustBeThreeToThirtyTwoCharacters: handle.length >= 3 && handle.length <= 32
                 // SensitivityClause — PII tagging on a field, redacted on the
@@ -461,9 +461,9 @@ system DevPlatform {
                 derived display: string = handle
             }
 
-            // MacroArgBool — `crudish(updateOnly: true)` composes with
+            // MacroArgBool — `crud(updateOnly: true)` composes with
             // softDeletable (which owns the create/destroy lifecycle).
-            aggregate Squad is softDeletable has crudish(updateOnly: true) {
+            aggregate Squad is softDeletable has crud(updateOnly: true) {
                 name: string
                 invariant squadNameIsRequired: name.length > 0
                 derived display: string = name
@@ -480,11 +480,11 @@ system DevPlatform {
     // Layered architecture: api / storage / ui / deployable.
     // -----------------------------------------------------------------
     // ApiStatus — per-error HTTP status mapping in an api contract block.
-    api ProjectsApi has scaffoldApi(of: Projects), scaffoldGetApi(of: Project, key: "name") {
+    api ProjectsApi has routes(of: Projects), getRoute(of: Project, key: "name") {
         httpStatus ProjectNotFound -> 404
     }
-    api DeliveryApi has scaffoldApi(of: Delivery), scaffoldGetApi(of: BySha)
-    api AccountsApi has scaffoldApi(of: Accounts), scaffoldGetApi(of: ByHandle)
+    api DeliveryApi has routes(of: Delivery), getRoute(of: BySha)
+    api AccountsApi has routes(of: Accounts), getRoute(of: ByHandle)
 
     storage primarySql { type: postgres }
     // The by-id read cache's store: valkey in the dev compose.
@@ -494,24 +494,6 @@ system DevPlatform {
     storage artifactStore {
         type: s3
         config: { bucket: "showcase-artifacts", region: "eu-west-1" }
-    }
-
-    // Layout — header/main/footer slots; the header exercises the Sticky
-    // primitive and a walker primitive with a generated module (`Apps`, the
-    // apps of the gateway in front of the ui, nothing outside one), which the
-    // shell imports from beside it. Covers Layout, LayoutNamedSlot,
-    // LayoutMainSlot, Sticky.
-    layout ConsoleFrame {
-        header {
-            Sticky {
-                top: "0",
-                Container { Heading { "DevPlatform", level: 3 }, Apps {} }
-            }
-        }
-        main
-        footer {
-            Container { Text { "© DevPlatform" } }
-        }
     }
 
     // ----- UI 1: rich explicit pages (covers walker primitives) -----
@@ -595,7 +577,7 @@ system DevPlatform {
         }
 
         // The MONEY-PRIMITIVE form witness (M-T1.23 / audit F18).  `Build.cost`
-        // is `money?`, so the crudish update form on this page renders the
+        // is `money?`, so the crud update form on this page renders the
         // pack's `field-input-money` template — the only shape in any
         // build-matrix example that makes an emitted page bind `Decimal`.
         // Without it, the pack's `{from: "decimal.js", named: ["Decimal"]}`
@@ -713,19 +695,19 @@ system DevPlatform {
         }
 
         // Kitchen-sink page — the remaining walker primitives + the page
-        // metadata props (description / ogImage / canonical) + `layout:`.
+        // metadata props (description / ogImage / canonical) + Sticky.
         page Kitchen {
             route: "/kitchen"
             title: "Kitchen sink"
             description: "Every remaining primitive on one page"
             ogImage: "/og-kitchen.png"
             canonical: "https://console.example.com/kitchen"
-            layout: ConsoleFrame
             state {
                 notes: string = ""
                 vis: string = "Private"
             }
             body: Stack {
+                Sticky { top: "0", Container { Heading { "DevPlatform", level: 3 } } },
                 Section {
                     id: "inline",
                     Heading { "Inline", level: 3 },
@@ -752,24 +734,14 @@ system DevPlatform {
                 }
             }
         }
-
-        // UI-level sidebar menu — internal link + external link.
-        menu {
-            section "Platform" {
-                link ProjectList { label: "All projects", order: 0 },
-                link ProjectNew,
-                link "Status page" -> "https://status.example.com"
-            }
-        }
     }
 
-    // ----- UI 2: no api params + per-page menu meta.  A plain page body
+    // ----- UI 2: no api params.  A plain page body
     //             with no api dependency, mounted via `ui:` sugar. -----
     ui Ops {
         page BuildBoard {
             route: "/builds"
             title: "Builds"
-            menu { section: "Ops", label: "Builds", order: 0 }
             body: Stack {
                 Heading { "Build board", level: 2 },
                 Text { "Build status overview" },

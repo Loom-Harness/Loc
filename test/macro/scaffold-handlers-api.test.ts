@@ -1,9 +1,9 @@
-// `scaffoldHandlers` (context) + `scaffoldApi` (api) stdlib macros
+// `handlers` (context) + `routes` (api) stdlib macros
 // (unfoldable-api-derivation.md, A3 + A3.2).  The two are a pair:
-// `scaffoldHandlers` emits a `commandHandler` / `queryHandler` per eligible
+// `handlers` emits a `commandHandler` / `queryHandler` per eligible
 // source of every aggregate in the context (operation, create,
 // get-by-id read, and destroy when the aggregate has a canonical `destroy { }`);
-// `scaffoldApi` emits the `route <M> … -> Context.Handler` that binds to it.
+// `routes` emits the `route <M> … -> Context.Handler` that binds to it.
 // Both derive names / methods / paths from the SAME shared helper, so a route
 // can never target a handler the other didn't emit.
 //
@@ -35,18 +35,18 @@ import { parseString } from "../_helpers/parse.js";
 
 // Level-0 surface: the whole application/transport layer is scaffolded — the
 // context declares only the domain (aggregate + repository), the api only the
-// `has scaffoldApi(of: Sales)` call.
+// `has routes(of: Sales)` call.
 const MACRO = `
   system Shop {
     subdomain Sales {
-      context Ordering has scaffoldHandlers {
+      context Ordering has handlers {
         aggregate Order {
           status: string
           operation cancel() { status := "cancelled" }
         }
       }
     }
-    api SalesApi has scaffoldApi(of: Sales)
+    api SalesApi has routes(of: Sales)
     storage pg { type: postgres }
     resource st { for: Ordering, kind: state, use: pg }
     deployable api { platform: dotnet, contexts: [Ordering], dataSources: [st], serves: SalesApi, port: 5001 }
@@ -58,7 +58,7 @@ const MACRO = `
 const EXPLICIT = `
   system Shop {
     subdomain Sales {
-      context Ordering has scaffoldHandlers {
+      context Ordering has handlers {
         aggregate Order {
           status: string
           operation cancel() { status := "cancelled" }
@@ -82,7 +82,7 @@ const EXPLICIT = `
         }
       }
     }
-    api SalesApi has scaffoldApi(of: Sales) {
+    api SalesApi has routes(of: Sales) {
       route GET  "/orders/{id}"        send Ordering.GetOrderByIdQuery
       route POST "/orders/{id}/cancel" send Ordering.CancelOrderCommand
       route GET  "/orders"             -> Ordering.ListOrders
@@ -93,13 +93,13 @@ const EXPLICIT = `
   }
 `;
 
-describe("scaffoldHandlers + scaffoldApi — expansion (operation + get-by-id)", () => {
+describe("handlers + routes — expansion (operation + get-by-id)", () => {
   it("parses + validates the level-0 scaffolded form with no errors", async () => {
     const { errors } = await parseString(MACRO);
     expect(errors).toEqual([]);
   });
 
-  it("scaffoldHandlers splices a CancelOrder commandHandler into the context", async () => {
+  it("handlers splices a CancelOrder commandHandler into the context", async () => {
     const { model } = await parseString(MACRO, { validate: false });
     const cmd = [...AstUtils.streamAllContents(model)]
       .filter(isCommandHandler)
@@ -113,7 +113,7 @@ describe("scaffoldHandlers + scaffoldApi — expansion (operation + get-by-id)",
     expect(cmd.returnType).toBeUndefined();
   });
 
-  it("scaffoldHandlers splices a GetOrderById get-by-id queryHandler into the context", async () => {
+  it("handlers splices a GetOrderById get-by-id queryHandler into the context", async () => {
     const { model } = await parseString(MACRO, { validate: false });
     const q = [...AstUtils.streamAllContents(model)]
       .filter(isQueryHandler)
@@ -129,7 +129,7 @@ describe("scaffoldHandlers + scaffoldApi — expansion (operation + get-by-id)",
     );
   });
 
-  it("scaffoldApi splices the get-by-id + operation routes into the api's routes[]", async () => {
+  it("routes splices the get-by-id + operation routes into the api's routes[]", async () => {
     const { model } = await parseString(MACRO, { validate: false });
     const api = [...AstUtils.streamAllContents(model)].find(isApi) as Api;
     expect(
@@ -143,7 +143,7 @@ describe("scaffoldHandlers + scaffoldApi — expansion (operation + get-by-id)",
   });
 });
 
-describe("scaffoldHandlers + scaffoldApi — equivalence with explicit form", () => {
+describe("handlers + routes — equivalence with explicit form", () => {
   it("lowers to the SAME command/query handlers + routes IR as the hand-written form", async () => {
     const macro = await parseString(MACRO, { validate: false });
     const explicit = await parseString(EXPLICIT, { validate: false });
@@ -221,7 +221,7 @@ describe("scaffoldHandlers + scaffoldApi — equivalence with explicit form", ()
 const A32 = `
   system Shop {
     subdomain Sales {
-      context Ordering has scaffoldHandlers {
+      context Ordering has handlers {
         aggregate Order {
           code: string
           // The default lives on the FIELD: a create-body assignment is not
@@ -237,14 +237,14 @@ const A32 = `
         // finds are removed.
       }
     }
-    api SalesApi has scaffoldApi(of: Sales)
+    api SalesApi has routes(of: Sales)
     storage pg { type: postgres }
     resource st { for: Ordering, kind: state, use: pg }
     deployable api { platform: dotnet, contexts: [Ordering], dataSources: [st], serves: SalesApi, port: 5001 }
   }
 `;
 
-describe("scaffoldHandlers + scaffoldApi — A3.2 create source kind", () => {
+describe("handlers + routes — A3.2 create source kind", () => {
   it("parses + validates the create scaffolded form with no errors", async () => {
     const { errors } = await parseString(A32);
     expect(errors).toEqual([]);
@@ -316,7 +316,7 @@ describe("scaffoldHandlers + scaffoldApi — A3.2 create source kind", () => {
 // (`declaredCreateParamNames`), so the scaffolded create command record and the
 // `<Agg>.create(…)` it calls carry exactly those params — naming the
 // defaulted `status` would call a factory input the declared create does not take.
-describe("scaffoldHandlers — a narrowed create's params are the command record", () => {
+describe("handlers — a narrowed create's params are the command record", () => {
   it("the CreateOrder handler passes only the declared params", async () => {
     const { model } = await parseString(A32, { validate: false });
     const cmd = [...AstUtils.streamAllContents(model)]
@@ -350,23 +350,23 @@ describe("scaffoldHandlers — a narrowed create's params are the command record
   });
 });
 
-// `scaffoldHandlers` and `scaffoldApi` share one eligibility predicate
+// `handlers` and `routes` share one eligibility predicate
 // (`servedAggregates`) and both expand after every aggregate-level `with`
-// clause has spliced, so a `has crudish` aggregate is served by both or reported
+// clause has spliced, so a `has crud` aggregate is served by both or reported
 // as skipped — never routed to handlers that were not emitted.
-describe("scaffoldHandlers + scaffoldApi — crudish aggregates and repository-less aggregates", () => {
+describe("handlers + routes — crud aggregates and repository-less aggregates", () => {
   const src = (opts: { repo: boolean; apiFirst?: boolean }): string => {
-    const api = "api SalesApi has scaffoldApi(of: Sales)";
+    const api = "api SalesApi has routes(of: Sales)";
     return `
   system Shop {
     ${opts.apiFirst ? api : ""}
     subdomain Sales {
-      context Ordering has scaffoldHandlers {
+      context Ordering has handlers {
         aggregate Order {
           status: string
           operation cancel() { status := "cancelled" }
         }
-        aggregate Item has crudish { name: string }
+        aggregate Item has crud { name: string }
         ${opts.repo ? "" : ""}
       }
     }
@@ -379,7 +379,7 @@ describe("scaffoldHandlers + scaffoldApi — crudish aggregates and repository-l
   };
 
   for (const apiFirst of [false, true]) {
-    it(`serves a crudish aggregate end to end (api ${apiFirst ? "before" : "after"} the subdomain)`, async () => {
+    it(`serves a crud aggregate end to end (api ${apiFirst ? "before" : "after"} the subdomain)`, async () => {
       const { model, errors } = await parseString(src({ repo: true, apiFirst }));
       expect(errors).toEqual([]);
       const handlers = [...AstUtils.streamAllContents(model)]
@@ -393,7 +393,7 @@ describe("scaffoldHandlers + scaffoldApi — crudish aggregates and repository-l
 
   it("skips a repository-less aggregate with no write surface in both macros", async () => {
     const plain = src({ repo: true })
-      .replace("aggregate Item has crudish { name: string }", "aggregate Item { name: string }")
+      .replace("aggregate Item has crud { name: string }", "aggregate Item { name: string }")
       .replace("", "");
     const { errors, warnings } = await parseString(plain);
     expect(errors).toEqual([]);

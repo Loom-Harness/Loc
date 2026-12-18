@@ -11,7 +11,7 @@ import { designClauseFor } from "../../fixtures/corpus/backends.js";
 const sys = (framework: string) => `
 system InitExpr {
   subdomain S {
-    context Ops has scaffoldHandlers {
+    context Ops has handlers {
       aggregate Job { name: string }
     }
   }
@@ -27,7 +27,7 @@ system InitExpr {
       body: Stack { Text { label } }
     }
   }
-  api OpsApi has scaffoldApi(of: S)
+  api OpsApi has routes(of: S)
   storage primary { type: postgres }
   resource st { for: Ops, kind: state, use: primary }
   deployable api { platform: node contexts: [Ops] dataSources: [st] serves: OpsApi port: 4400 }

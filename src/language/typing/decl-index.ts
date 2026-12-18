@@ -118,6 +118,8 @@ export class DeclIndex {
   readonly tenancies: TenancyDecl[] = [];
   /** Aggregates declared `has tenantMembership(...)`. */
   readonly membershipHosts: Aggregate[] = [];
+  /** The aggregates a `membership using` entry binds. */
+  private readonly membershipEntries = new Set<string>();
   readonly resources: Resource[] = [];
   readonly apis: Api[] = [];
   readonly contexts: BoundedContext[] = [];
@@ -160,8 +162,15 @@ export class DeclIndex {
   private collect(members: readonly AstNode[]): void {
     for (const n of members) {
       if (isSystem(n)) this.collect(n.members);
-      else if (isSubdomain(n)) this.collect(n.contexts);
-      else if (isBoundedContext(n)) {
+      else if (isSubdomain(n)) {
+        // A `tenancy using` block's `membership using M(…)` makes M the
+        // membership host, as `with tenantMembership` on M does.
+        for (const t of n.tenancies)
+          for (const e of t.entries)
+            if (e.kind === "membership" && e.binding?.name)
+              this.membershipEntries.add(e.binding.name);
+        this.collect(n.contexts);
+      } else if (isBoundedContext(n)) {
         this.contexts.push(n);
         this.collect(n.members);
       } else if (isUserBlock(n)) this.users.push(n);
@@ -305,7 +314,7 @@ export class DeclIndex {
       name === slug || lowerFirst(name) === slug || snake(name) === slug;
     for (const api of this.apis) {
       for (const route of api.routes) {
-        // A macro-spliced route (`scaffoldGetApi`) carries a never-linked
+        // A macro-spliced route (`getRoute`) carries a never-linked
         // `{ $refText }` reference: resolve it by name.
         const ctxRef = routeContextRef(route);
         const ctx = ctxRef?.ref ?? this.contexts.find((c) => c.name === ctxRef?.$refText);
@@ -361,7 +370,11 @@ export class DeclIndex {
    *  is the caller's membership role (`src/ir/plan/membership-role.ts`) whether
    *  or not the `user { }` block declares a `role` claim. */
   hasTenantMembership(): boolean {
-    return this.membershipHosts.length > 0 || (this.composedIndex?.hasTenantMembership() ?? false);
+    return (
+      this.membershipHosts.length > 0 ||
+      this.membershipEntries.size > 0 ||
+      (this.composedIndex?.hasTenantMembership() ?? false)
+    );
   }
 
   /** The ambient resource handles serving `ctx` (`resource X { for: ctx }`). */

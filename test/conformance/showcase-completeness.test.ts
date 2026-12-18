@@ -82,6 +82,17 @@ const ALLOWLIST = new Set<string>([
   // `implements <Cap>` is a removed spelling of `is <Cap>`, refused by
   // `loom.removed-implements`; a macro-applied capability carries no source text.
   "ImplementsDecl",
+  // The removed `layout` and `menu { }` forms parse only to be refused
+  // (`loom.removed-layout`, `loom.removed-menu`), so showcase.ddd never parses
+  // their nodes (#7674).
+  "Layout",
+  "LayoutMainSlot",
+  "LayoutNamedSlot",
+  "LayoutProp",
+  "MenuBlock",
+  "MenuLink",
+  "MenuLinkProp",
+  "MenuSection",
   // A binding's per-aggregate `shape: { … }` / `inheritanceUsing: { … }` map
   // entries move a table layout, which no conformance probe observes.  Covered by
   // `test/language/validation/resource-layout.test.ts` and the persistence
@@ -98,9 +109,9 @@ const ALLOWLIST = new Set<string>([
   "SendStmt",
   "SendTarget",
   "StepStmt",
-  // `as tenant o { … }` lives only in a tenant-less body under `tenancy by`,
-  // which showcase.ddd does not declare (see the tenancy entry below); the
-  // corpus fixture tenant-scope.ddd and its wire golden exercise it on node.
+  // `as tenant o { … }` is the removed spelling of the `with` block: it parses
+  // only so the error lands on the keyword, and a model that writes it is
+  // refused (`loom.removed-as-tenant`), so showcase.ddd cannot.
   "AsTenantStmt",
   // `with organizationContext.org = x { … }` needs `tenancy by` too; the corpus
   // fixture tenant-with.ddd and its wire golden exercise it on node.
@@ -109,7 +120,7 @@ const ALLOWLIST = new Set<string>([
   // in `.ddd` source — so this macro-argument kind is unreachable from ANY
   // `.ddd` fixture.  Unreachable by construction, not a coverage gap.
   // (`MacroArgString` left this list when showcase.ddd gained
-  // `scaffoldGet(of: …, key: "…")`.)
+  // `getHandler(of: …, key: "…")`.)
   "MacroArgInt",
   // showcase.ddd is the single-file cross-generator conformance fixture; an
   // `import` would make it a multi-file project (a second partial file in
@@ -126,6 +137,11 @@ const ALLOWLIST = new Set<string>([
   // Tenancy-izing the showcase is a deliberate follow-up, not a drive-by
   // (https://github.com/Loom-Harness/Loc/blob/cadbe3ba12fb833565704cb9d628c8f41b2090a8/docs/old/plans/multi-tenancy-implementation.md).
   "TenancyDecl",
+  // The tenancy block names the registry of a `tenancy by` system, so it
+  // waives for the same reason; the tenancy-block validation tests and the
+  // tenancy corpus fixtures cover it.
+  "TenancyBlock",
+  "TenancyEntry",
   // Folded projections (materialized read models folded from events) now emit
   // on ALL FIVE backends — read-model row schema, migration, pure `on(e){…}`
   // fold handlers, and the `GET /projections/<name>` read controller (verified
@@ -171,8 +187,8 @@ const ALLOWLIST = new Set<string>([
   // test/fixtures/corpus/extern-handlers.ddd (backends: ALL).
   //
   // `QueryHandler`, `CommandHandler`, `Route` and `RecordRef` are covered by
-  // synthesis: `api … from <Subdomain>` desugars to `scaffoldApi` +
-  // `scaffoldHandlers`, which write command/query handlers and explicit routes
+  // synthesis: `api … from <Subdomain>` desugars to `routes` +
+  // `handlers`, which write command/query handlers and explicit routes
   // into the expanded model this gate measures (macros run).  `HandlerRef` (the
   // `route … -> Ctx.Handler` form) is covered the same way.
   // The VALUE form of a variant `match` (`let t = match r { Order o => …, … }`).

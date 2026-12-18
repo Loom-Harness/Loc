@@ -38,13 +38,13 @@ const STRING_LITERAL = /"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|`[^`\n]*`/g;
 const system = (platform: string): string => `
 system S {
   subdomain D {
-    context Shop has scaffoldHandlers {
+    context Shop has handlers {
       valueObject Range {
         low: int
         high: int
         invariant low <= high + 0
       }
-      aggregate Item has crudish {
+      aggregate Item has crud {
         stock: int
         reserve: int
         band: Range
@@ -62,7 +62,7 @@ system S {
       }
     }
   }
-  api ShopApi has scaffoldApi(of: D)
+  api ShopApi has routes(of: D)
   storage primary { type: postgres }
   resource shopState { for: Shop, kind: state, use: primary }
   deployable app { platform: ${platformSource(platform)}, contexts: [Shop], dataSources: [shopState], serves: ShopApi, port: 8080 }

@@ -69,7 +69,7 @@ const REGISTERED: Ratchet[] = [
     // Still 14 after M-FT.11: +IfStmt (the `if` statement is refused in any
     // context an elixir deployable emits, and all three showcase contexts are
     // — so it is unreachable in this fixture BY CONSTRUCTION; M-T6.59 drains
-    // it) and -QueryHandler (stale: `scaffoldHandlers` synthesises one into
+    // it) and -QueryHandler (stale: `handlers` synthesises one into
     // the expanded model, which is what that gate measures).  The removal was
     // found by the new "allowlisted kinds are genuinely absent" ratchet in
     // `showcase-completeness.test.ts` — a per-ENTRY ratchet, where this one is
@@ -78,8 +78,8 @@ const REGISTERED: Ratchet[] = [
     // 15 -> 14: -HandleDecl — the workflow `handle` member left the grammar
     // (D-HANDLE-REMOVAL), so there is no kind left to allowlist.
     //
-    // 14 -> 12: -MacroArgString (`scaffoldGet(of:, key: "…")` covers it),
-    // -Route, -HandlerRef (`scaffoldGetApi` synthesises the route binding),
+    // 14 -> 12: -MacroArgString (`getHandler(of:, key: "…")` covers it),
+    // -Route, -HandlerRef (`getRoute` synthesises the route binding),
     // +VariantArm (its witness matched a union find's result; union finds are
     // gone, see D-FINDDECL-REMOVED).
     //
@@ -110,7 +110,7 @@ const REGISTERED: Ratchet[] = [
     // five; the language half is covered by test/ir/workflow-send.test.ts.
     // 24 -> 25: +AsTenantStmt — `as tenant o { … }` lives only in a
     // tenant-less body under `tenancy by`, which showcase.ddd does not declare;
-    // the corpus fixture tenant-scope.ddd and its wire golden exercise it.
+    // it is now the removed spelling of `with`, refused wherever it is written.
     // 25 -> 26: +FrameClause — a `frame:` renders on React with the shadcn
     // pack only and every other frontend refuses it as frozen, while
     // showcase.ddd renders through all of them; covered by the frame-ui
@@ -130,7 +130,13 @@ const REGISTERED: Ratchet[] = [
     // fixture.
     // 28 -> 30: +ShapeEntry, +LayoutEntry — a binding's per-aggregate layout
     // map moves a table layout no conformance probe observes (#7594, open).
-    max: 30,
+    // 30 -> 32: +TenancyBlock +TenancyEntry — the tenancy block names the
+    // registry of a `tenancy by` system, which showcase.ddd does not declare;
+    // covered by the tenancy-block validation tests and the tenancy fixtures.
+    // 32 -> 40: +Layout +LayoutMainSlot +LayoutNamedSlot +LayoutProp +MenuBlock
+    // +MenuLink +MenuLinkProp +MenuSection — the removed `layout` and `menu { }`
+    // forms parse only to be refused, so showcase.ddd never parses them (#7674).
+    max: 40,
   },
   // Per-backend corpus compile-tier skips (a widening gate FIXES the emitter
   // and drops the entry — see each file's header).

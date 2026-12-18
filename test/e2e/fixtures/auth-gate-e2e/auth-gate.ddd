@@ -17,7 +17,7 @@ system Gatekeeper {
   }
 
   subdomain Ops {
-    context Work has scaffoldHandlers {
+    context Work has handlers {
       aggregate Job {
         title: string
         status: string
@@ -34,7 +34,7 @@ system Gatekeeper {
   storage primary { type: postgres }
   resource jobState { for: Work, kind: state, use: primary }
 
-  api OpsApi has scaffoldApi(of: Ops)
+  api OpsApi has routes(of: Ops)
   deployable api {
     platform: node
     contexts: [Work]
@@ -60,13 +60,6 @@ system Gatekeeper {
         data: j => Toolbar {
           Action { j.approve }
         }
-      }
-    }
-    menu {
-      section "Main" {
-        link Public,
-        link Admin,
-        link Super
       }
     }
   }

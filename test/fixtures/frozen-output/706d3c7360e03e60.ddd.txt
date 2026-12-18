@@ -1,12 +1,12 @@
 
   system Demo {
     subdomain M {
-      context C has scaffoldHandlers {
-        aggregate Doc has crudish { name: string  derived display: string = name }
-        aggregate Note has crudish { title: string  derived display: string = title }
+      context C has handlers {
+        aggregate Doc has crud { name: string  derived display: string = name }
+        aggregate Note has crud { title: string  derived display: string = title }
       }
     }
-    api DemoApi has scaffoldApi(of: M)
+    api DemoApi has routes(of: M)
     ui DemoUi {
       api Api: DemoApi
       page Landing { route: "/:id" body: QueryView {

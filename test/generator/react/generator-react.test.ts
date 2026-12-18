@@ -352,19 +352,19 @@ describe("react generator", () => {
     expect(app).toMatch(/<Route path="\*" element={<NotFound \/>} \/>/);
   });
 
-  describe("per-page `layout:` (v1)", () => {
+  describe("explicit page routing", () => {
     // Inline DSL mirrors `examples/acme.ddd`'s minimum shape — one
     // module + api + ui + react deployable + hono deployable — so
     // the react generator runs end-to-end.  Each test adds one
-    // explicit page with the layout selector under test.
+    // explicit page under test.
     const buildSrc = (page: string): string => `
         system Acme {
           subdomain Sales {
-            context S has scaffoldHandlers {
+            context S has handlers {
               aggregate Order { name: string }
             }
           }
-          api SalesApi has scaffoldApi(of: Sales)
+          api SalesApi has routes(of: Sales)
           ui WebApp has scaffold(subdomains: [Sales]) {
             api Sales: SalesApi
             ${page}
@@ -387,12 +387,11 @@ describe("react generator", () => {
         }
       `;
 
-    it("mounts a `layout: none` page OUTSIDE the AppShell layout-route", async () => {
+    it("emits the AppShell layout-route with a lazy outlet inside the error boundary", async () => {
       const { generateSystemFiles } = await import("../../_helpers/index.js");
       const files = await generateSystemFiles(
         buildSrc(`page Kiosk {
               route: "/kiosk"
-              layout: none
               body: Heading("Kiosk")
             }`),
       );
@@ -404,20 +403,13 @@ describe("react generator", () => {
       expect(app).toMatch(
         /<AppErrorBoundary>\s*<React\.Suspense fallback=\{<RouteLoading \/>\}>\s*<Outlet \/>\s*<\/React\.Suspense>\s*<\/AppErrorBoundary>/,
       );
-      // The `layout: none` page mounts as a sibling of the
-      // <Route element={<AppShellLayout />}> wrapper — not nested
-      // inside it.
-      const re =
-        /<Route path="\/kiosk" element=\{<Kiosk \/>\} \/>\s*<Route element=\{<AppShellLayout \/>\}>/;
-      expect(app).toMatch(re);
     });
 
-    it("a `layout: default` page mounts inside the AppShell layout-route alongside scaffold routes", async () => {
+    it("an explicit page mounts inside the AppShell layout-route alongside scaffold routes", async () => {
       const { generateSystemFiles } = await import("../../_helpers/index.js");
       const files = await generateSystemFiles(
         buildSrc(`page Console {
               route: "/console"
-              layout: default
               body: Heading("Console")
             }`),
       );
@@ -809,7 +801,7 @@ describe("react generator", () => {
           system Acme {
             subdomain M {
               context Auth {
-                aggregate User has crudish {
+                aggregate User has crud {
                   email: string
                   derived display: string = email
                   invariant email.matches("^[^@]+@.+$")
@@ -837,7 +829,7 @@ describe("react generator", () => {
           system Acme {
             subdomain M {
               context Auth {
-                aggregate User has crudish {
+                aggregate User has crud {
                   email: string
                   derived display: string = email
                   invariant email.matches("^[^@]+@.+$")
@@ -870,7 +862,7 @@ describe("react generator", () => {
           system Acme {
             subdomain M {
               context Catalog {
-                aggregate Product has crudish {
+                aggregate Product has crud {
                   sku:  string check sku.length >= 1 && sku.length <= 32
                   derived display: string = sku
                   name: string check name.length <= 120
@@ -905,7 +897,7 @@ describe("react generator", () => {
           system Acme {
             subdomain M {
               context Acct {
-                aggregate User has crudish {
+                aggregate User has crud {
                   username: string
                   derived display: string = username
                   private invariant username.length >= 3

@@ -19,9 +19,9 @@ function system(pageBody: string, extra = ""): string {
   return `
 system Shop {
   subdomain Catalog {
-    context Stock has scaffoldHandlers {
+    context Stock has handlers {
       valueObject Address { city: string }
-      aggregate Item has crudish {
+      aggregate Item has crud {
         sku: string
         name: string
         price: money
@@ -38,7 +38,7 @@ system Shop {
       }
     }
   }
-  api StockApi has scaffoldApi(of: Catalog)
+  api StockApi has routes(of: Catalog)
   storage primarySql { type: postgres }
   resource stockState { for: Stock, kind: state, use: primarySql }
   deployable api {

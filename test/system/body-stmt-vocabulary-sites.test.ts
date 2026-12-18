@@ -30,7 +30,7 @@ const allElixir = (files: Map<string, string>): string =>
 
 const ledger = (createBody: string, applyBody: string): string => `
 system Ledger {
-  subdomain Core { context Accounts has scaffoldHandlers {
+  subdomain Core { context Accounts has handlers {
     event Opened { account: Account id, owner: string }
     aggregate Account persistedAs: eventLog {
       owner: string
@@ -38,7 +38,7 @@ system Ledger {
       apply(e: Opened) { ${applyBody} }
     }
   } }
-  api LedgerApi has scaffoldApi(of: Core)
+  api LedgerApi has routes(of: Core)
   storage pg { type: postgres }
   resource accountsLog { for: Accounts, kind: eventLog, use: pg }
   deployable api { platform: elixir design: coreComponents contexts: [Accounts] dataSources: [accountsLog] serves: LedgerApi port: 4000 }
@@ -46,8 +46,8 @@ system Ledger {
 
 const sweep = (platform: string, applyBody: string): string => `
 system Reaping {
-  subdomain Ops { context Orders has scaffoldHandlers {
-    aggregate Sweep has crudish { runId: string }
+  subdomain Ops { context Orders has handlers {
+    aggregate Sweep has crud { runId: string }
     event SweepTick { sweep: Sweep id, at: datetime, n: int }
     event SweepRan  { sweep: Sweep id, at: datetime, n: int }
     workflow SweepRun persistedAs: eventLog {
@@ -60,7 +60,7 @@ system Reaping {
   } }
   storage pg { type: postgres }
   resource opsState { for: Orders, kind: state, use: pg }
-  api OrdersApi has scaffoldApi(of: Ops)
+  api OrdersApi has routes(of: Ops)
   deployable d { platform: ${platformSource(platform)} contexts: [Orders] dataSources: [opsState] serves: OrdersApi port: 4000 }
 }`;
 
@@ -97,7 +97,7 @@ describe("event-sourced / workflow body vocabulary — the seven census sites", 
   it("fold-stmt-emit#renderFoldNewMap: a workflow fold constructing an entity part is refused", async () => {
     const src = `
 system WFN {
-  subdomain F { context F has scaffoldHandlers {
+  subdomain F { context F has handlers {
     aggregate Order {
       create(status: string) { }
       status: string
@@ -116,7 +116,7 @@ system WFN {
       }
     }
   } }
-  api FApi has scaffoldApi(of: F)
+  api FApi has routes(of: F)
   storage pg { type: postgres }
   resource st { for: F, kind: state, use: pg }
   deployable d { platform: elixir design: coreComponents contexts: [F] serves: FApi dataSources: [st] port: 4000 }
@@ -127,8 +127,8 @@ system WFN {
   it("function-emit#renderFunctionBodyLines: a workflow `function` with an early return is refused on elixir", async () => {
     const src = `
 system WF {
-  subdomain S { context C has scaffoldHandlers {
-    aggregate Thing has crudish { name: string }
+  subdomain S { context C has handlers {
+    aggregate Thing has crud { name: string }
     workflow make {
       function caption(n: int): string {
         if n > 0 { return "pos" }
@@ -137,7 +137,7 @@ system WF {
       create(n: int) { let t = Thing.create(name: caption(n)) }
     }
   } }
-  api XApi has scaffoldApi(of: S)
+  api XApi has routes(of: S)
   storage primary { type: postgres }
   resource st { for: C, kind: state, use: primary }
   deployable api { platform: elixir design: coreComponents contexts: [C] dataSources: [st] serves: XApi port: 4000 }
@@ -189,8 +189,8 @@ system WF {
   it("dispatch-emit#renderStmt: `Orders.delete` / a resource verb / `if let` in an elixir reactor render", async () => {
     const src = `
 system R {
-  subdomain S { context C has scaffoldHandlers {
-    aggregate Order has crudish {
+  subdomain S { context C has handlers {
+    aggregate Order has crud {
       status: string
       operation place() { status := "Placed"  emit OrderPlaced { order: id } }
     }
@@ -209,7 +209,7 @@ system R {
       }
     }
   } }
-  api RApi has scaffoldApi(of: S)
+  api RApi has routes(of: S)
   storage primary { type: postgres }
   storage mailServer { type: smtp, config: { from: "no-reply@s.test" } }
   resource st { for: C, kind: state, use: primary }

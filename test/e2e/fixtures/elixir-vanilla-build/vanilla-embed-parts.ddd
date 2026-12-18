@@ -8,7 +8,7 @@
 // `mix compile --warnings-as-errors`.
 system VanillaEmbedParts {
   subdomain Core {
-    context Shop has scaffoldHandlers {
+    context Shop has handlers {
       aggregate Order {
         code: string
         contains lines: Line[]
@@ -20,7 +20,7 @@ system VanillaEmbedParts {
       criterion OrdersByCode(c: string) of Order = this.code == c
     }
   }
-  api CatalogApi has scaffoldApi(of: Core)
+  api CatalogApi has routes(of: Core)
   storage pg { type: postgres }
   resource orderState { for: Shop, kind: state, use: pg, shape: { Order: embedded } }
   deployable api {

@@ -162,13 +162,13 @@ system Helpdesk {
   user { id: string role: string }
   auth { enforcement: opt  provider: auth0  oidc { issuer: "https://helpdesk.eu.auth0.com/"  clientId: env("OIDC_CLIENT_ID") } }
   subdomain Support {
-    context Tickets has scaffoldHandlers {
-      aggregate Ticket has crudish { subject: string }
+    context Tickets has handlers {
+      aggregate Ticket has crud { subject: string }
     }
   }
   storage primary { type: postgres }
   resource st { for: Tickets, kind: state, use: primary }
-  api SApi has scaffoldApi(of: Support)
+  api SApi has routes(of: Support)
   deployable d { platform: node contexts: [Tickets] serves: SApi dataSources: [st] port: 4000 auth: required }
 }`;
 

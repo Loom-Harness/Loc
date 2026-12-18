@@ -4,8 +4,8 @@ system SimpleAuth {
   roles { agent auditor }
   user { id: guid  role: string }
   subdomain Support {
-    context Tickets has scaffoldHandlers {
-      aggregate Ticket has crudish {
+    context Tickets has handlers {
+      aggregate Ticket has crud {
         subject: string
         open: bool
         operation close() {
@@ -43,7 +43,7 @@ system SimpleAuth {
       // (`AUTHZ_LADDERS`) must see it refused for a non-agent principal, on
       // the generic route as on the named `close()` above.  Two spellings of
       // the same gate: a hand-written header `requires`, and the
-      // `crudish(requires: …)` policy.
+      // `crud(requires: …)` policy.
       policy AgentOnly(): bool = currentUser.role == agent
       aggregate Memo {
         body: string
@@ -52,7 +52,7 @@ system SimpleAuth {
         }
         create(body: string) { body := body }
       }
-      aggregate Note has crudish(requires: AgentOnly) {
+      aggregate Note has crud(requires: AgentOnly) {
         text: string
       }
 
@@ -74,7 +74,7 @@ system SimpleAuth {
       // after the SCOPED load, so a missing id and a row outside the read
       // scope (soft-deleted) answer 404 before it; a visible row answers its
       // 403.  No harness principal is an auditor.
-      aggregate Vault is softDeletable has crudish(updateOnly: true), softDelete {
+      aggregate Vault is softDeletable has crud(updateOnly: true), softDelete {
         label: string
         secret: string mask unless currentUser.role == auditor
         create(label: string, secret: string) {
@@ -86,7 +86,7 @@ system SimpleAuth {
   }
   storage primary { type: postgres }
   resource ticketState { for: Tickets, kind: state, use: primary }
-  api SupportApi has scaffoldApi(of: Support)
+  api SupportApi has routes(of: Support)
   deployable d {
     platform: dotnet { persistence: dapper }
     contexts: [Tickets]

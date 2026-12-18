@@ -24,7 +24,7 @@
 // non-paged read.
 system Sales {
   subdomain Sales {
-    context Sales has scaffoldHandlers {
+    context Sales has handlers {
       aggregate Order {
         code: string
         total: money
@@ -38,7 +38,7 @@ system Sales {
     }
   }
 
-  api SalesApi has scaffoldApi(of: Sales)
+  api SalesApi has routes(of: Sales)
 
   ui SalesAdmin has scaffold(subdomains: [Sales]) {
     api Sales: SalesApi

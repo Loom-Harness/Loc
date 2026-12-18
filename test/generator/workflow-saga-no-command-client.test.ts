@@ -22,7 +22,7 @@ const SYS = (opts: {
   page?: boolean;
 }) => `
   system R { subdomain S { context A {
-    aggregate P has crudish { name: string  derived display: string = name  operation go() { emit Went { p: id } } }
+    aggregate P has crud { name: string  derived display: string = name  operation go() { emit Went { p: id } } }
     aggregate R2 { p: P id }
     event Went { p: P id }
     ${opts.withCommand ? "workflow Cmd { create(n: string) { let p = P.create(name: n) } }" : ""}

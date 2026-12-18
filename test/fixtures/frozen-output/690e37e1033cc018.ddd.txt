@@ -11,10 +11,10 @@ system TenantOwned {
   tenancy by user.tenantId of Organization
 
   subdomain Core {
-    context Billing has scaffoldHandlers {
+    context Billing has handlers {
       payload Settled { note: string }
       payload Deferred { reason: string }
-      aggregate Invoice is tenantOwned has crudish {
+      aggregate Invoice is tenantOwned has crud {
         number: string
         amountDue: int
         // Returning operations load the row through the tenant scope like
@@ -26,7 +26,7 @@ system TenantOwned {
           return this.amountDue
         }
       }
-      aggregate Plan crossTenant has crudish {
+      aggregate Plan crossTenant has crud {
         code: string
         monthlyPrice: int
       }
@@ -36,7 +36,7 @@ system TenantOwned {
       // scope.  `Invoice` is tenant-owned, so only an invoice of the caller's
       // operating tenant is admitted; `Plan` is `crossTenant`, so any plan is.
       // A foreign tenant's invoice answers exactly like a missing one.
-      aggregate Payment is tenantOwned has crudish {
+      aggregate Payment is tenantOwned has crud {
         invoice: Invoice id
         plan: Plan id?
         amount: int
@@ -53,15 +53,15 @@ system TenantOwned {
         return r
       }
     }
-    context Accounts has scaffoldHandlers {
-      aggregate Organization has crudish {
+    context Accounts has handlers {
+      aggregate Organization has crud {
         name: string
       }
       // Who may found a tenant: the registry's create is the root-org create.
       policy { write Organization requires currentUser.role == admin || currentUser.role == agent }
     }
   }
-  api BillingApi has scaffoldApi(of: Core) {
+  api BillingApi has routes(of: Core) {
     route GET "/invoices/by_number/{n}" -> Billing.ListInvoicesByNumber
   }
   storage primary { type: postgres }

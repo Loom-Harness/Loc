@@ -14,7 +14,7 @@
 //     (409) is written after the order's UPDATE, and both roll back.
 system ObserveAppendSys {
   subdomain Shop {
-    context Orders has scaffoldHandlers {
+    context Orders has handlers {
       error Locked { }
 
       aggregate Ledger is appendOnly {
@@ -25,7 +25,7 @@ system ObserveAppendSys {
         create(note: string, qty: int) { }
       }
 
-      aggregate Order has crudish {
+      aggregate Order has crud {
         title: string
         qty: int
         precondition onUpdate, onDelete persisted.title != "locked" else Locked
@@ -34,7 +34,7 @@ system ObserveAppendSys {
       }
     }
   }
-  api ShopApi has scaffoldApi(of: Shop) {
+  api ShopApi has routes(of: Shop) {
     httpStatus Locked -> 409
   }
   storage pg { type: postgres }

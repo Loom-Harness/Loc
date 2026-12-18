@@ -1,7 +1,7 @@
 // Update-gate bypass lint (audit D3,
 // https://github.com/Loom-Harness/Loc/blob/cadbe3ba12fb833565704cb9d628c8f41b2090a8/docs/audits/2026-09-10-claimshub-dev-experience.md; helpdesk eval H-01).  A field that a GATED operation —
 // `requires`, a `when` state gate, or a `precondition` reading the field —
-// assigns AND `crudish`'s generic `update` mass-assigns earns a counted
+// assigns AND `crud`'s generic `update` mass-assigns earns a counted
 // warning `loom.update-gate-suggestion` naming `immutable` (and `managed` for
 // the create half) as the remedy — never an auto-exclusion (that would add an
 // invisible seventh access state; see the check's header).
@@ -32,9 +32,9 @@ const sys = (statusField: string, op: string) => `
     user { id: string  role: string  permissions: string[] }
     subdomain Claims {
       permissions { claimsApprove }
-      context Core has scaffoldHandlers {
+      context Core has handlers {
         enum ClaimStatus { Submitted, UnderReview, Approved, Denied }
-        aggregate Claim has crudish {
+        aggregate Claim has crud {
           ${statusField}
           description: string
           derived display: string = description
@@ -42,7 +42,7 @@ const sys = (statusField: string, op: string) => `
         }
       }
     }
-    api ClaimsApi has scaffoldApi(of: Claims)
+    api ClaimsApi has routes(of: Claims)
     storage pg { type: postgres }
     resource st { for: Core, kind: state, use: pg }
     deployable api { platform: node  contexts: [Core]  dataSources: [st]  serves: ClaimsApi  port: 3000  auth: required }
@@ -57,7 +57,7 @@ const GATED_APPROVE = `
   }`;
 
 describe("loom.update-gate-suggestion", () => {
-  it("fires on a field a `requires`-gated operation assigns that crudish's update also writes", async () => {
+  it("fires on a field a `requires`-gated operation assigns that crud's update also writes", async () => {
     const d = await suggestions(sys("status: ClaimStatus", GATED_APPROVE));
     expect(d).toHaveLength(1);
     expect(d[0]!.severity).toBe("warning");
@@ -129,13 +129,13 @@ describe("loom.update-gate-suggestion", () => {
     expect(d).toEqual([]);
   });
 
-  it("does NOT fire when `update` is HAND-WRITTEN rather than crudish's mass-assigning one", async () => {
+  it("does NOT fire when `update` is HAND-WRITTEN rather than crud's mass-assigning one", async () => {
     const d = await suggestions(`
   system ClaimsHub {
     roles { admin }
     user { id: string  role: string }
     subdomain Claims {
-      context Core has scaffoldHandlers {
+      context Core has handlers {
         enum ClaimStatus { Submitted, UnderReview, Approved, Denied }
         aggregate Claim {
           status: ClaimStatus
@@ -152,7 +152,7 @@ describe("loom.update-gate-suggestion", () => {
         }
       }
     }
-    api ClaimsApi has scaffoldApi(of: Claims)
+    api ClaimsApi has routes(of: Claims)
     storage pg { type: postgres }
     resource st { for: Core, kind: state, use: pg }
     deployable api { platform: node  contexts: [Core]  dataSources: [st]  serves: ClaimsApi  port: 3000  auth: required }
@@ -193,9 +193,9 @@ describe("loom.update-gate-suggestion", () => {
 const helpdesk = (statusField: string, extra = "") => `
   system Helpdesk {
     subdomain Support {
-      context Core has scaffoldHandlers {
+      context Core has handlers {
         enum TicketStatus { New, Open, Resolved, Closed }
-        aggregate Ticket has crudish {
+        aggregate Ticket has crud {
           title: string
           ${statusField}
           operation resolve() when status == Open { status := Resolved }
@@ -204,7 +204,7 @@ const helpdesk = (statusField: string, extra = "") => `
         }
       }
     }
-    api HelpdeskApi has scaffoldApi(of: Support)
+    api HelpdeskApi has routes(of: Support)
     storage pg { type: postgres }
     resource st { for: Core, kind: state, use: pg }
     deployable api { platform: node  contexts: [Core]  dataSources: [st]  serves: HelpdeskApi  port: 3000 }

@@ -1,0 +1,110 @@
+{
+  "title": "A gate on shared (`crossTenant`) data reads the token's permissions, never the caller's role in an org",
+  "doc": "tenancy",
+  "backends": "ALL",
+  "apiCaller": {
+    "//": "The fixture's subject is the write gate on shared data; the registry (`Org`) serves no rows the harness principal can read.",
+    "uncalled": {
+      "route:GET /api/orgs/{id}": "getById",
+      "route:POST /api/orgs": "create",
+      "route:POST /api/orgs/{id}/update": "crudishUpdate",
+      "route:DELETE /api/orgs/{id}": "destroy",
+      "route:GET /api/orgs": "autoFindAll"
+    }
+  },
+  "authzGate": {
+    "//": "The registry's create gate is the root-org create of every tenancy fixture.",
+    "create POST /api/orgs": "sharedTenancyIdentity",
+    "getById GET /api/orgs/{id}": "sharedTenancyIdentity",
+    "destroy DELETE /api/orgs/{id}": "sharedTenancyIdentity",
+    "operation POST /api/orgs/{id}/update": "sharedTenancyIdentity",
+    "find GET /api/orgs": "sharedTenancyIdentity",
+    "explicitHandler DELETE /api/orgs/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/orgs/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/orgs": "sharedTenancyIdentity",
+    "explicitHandler POST /api/orgs/{id}/update": "sharedTenancyIdentity"
+  },
+  "authzLadder": {
+    "//": "The gates on shared data and on the org-less workflow's instances read the `manage` permission: the visitor (no permission) is refused 403 whatever its role, the authorized principal admitted.",
+    "seed": {
+      "path": "/api/plans",
+      "body": {
+        "code": "LADDER-1"
+      }
+    },
+    "gated": [
+      {
+        "label": "shared create gated on a permission",
+        "method": "POST",
+        "path": "/api/plans",
+        "body": {
+          "code": "probe"
+        },
+        "arms": {
+          "anonymous": null,
+          "unauthorized": 403,
+          "authorized": 201
+        }
+      },
+      {
+        "label": "shared update gated on a permission",
+        "method": "POST",
+        "path": "/api/plans/{id}/update",
+        "body": {
+          "code": "edited"
+        },
+        "arms": {
+          "anonymous": null,
+          "unauthorized": 403,
+          "authorized": 204
+        }
+      },
+      {
+        "label": "shared operation gated on a permission",
+        "method": "POST",
+        "path": "/api/plans/{id}/retire",
+        "arms": {
+          "anonymous": null,
+          "unauthorized": 403,
+          "authorized": 204
+        }
+      },
+      {
+        "label": "org-less workflow instances gated on a permission",
+        "method": "GET",
+        "path": "/api/workflows/retirements/instances",
+        "arms": {
+          "anonymous": null,
+          "unauthorized": 403,
+          "authorized": 200
+        }
+      },
+      {
+        "label": "org-less workflow instance gated on a permission",
+        "method": "GET",
+        "path": "/api/workflows/retirements/instances/{id}",
+        "arms": {
+          "anonymous": null,
+          "unauthorized": 403,
+          "authorized": 200
+        }
+      },
+      {
+        "label": "shared destroy gated on a permission",
+        "method": "DELETE",
+        "path": "/api/plans/{id}",
+        "arms": {
+          "anonymous": null,
+          "unauthorized": 403,
+          "authorized": 204
+        }
+      }
+    ],
+    "arms": {
+      "anonymous": null,
+      "unauthorized": 200,
+      "authorized": 200
+    },
+    "anonymousNote": "dev-stub verifier accepts every request — no anonymous caller exists"
+  }
+}

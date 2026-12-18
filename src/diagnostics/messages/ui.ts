@@ -91,8 +91,6 @@ export const messages = {
   "loom.frame-not-found-area": (p: { area: unknown }) =>
     `The frame of area '${p.area}' declares \`notFound:\`, but an area adds no route prefix, so no unknown address ` +
     "belongs to it.  Put `notFound:` on the ui's frame.",
-  "loom.frame-layout": (p: { ui: unknown }) =>
-    `ui '${p.ui}' declares a \`frame:\`, so its pages take no \`layout:\`: a page renders in the frame of its ui or area.`,
   "loom.ui-event-single-replica": (p: { ui: unknown; event: unknown }) =>
     `ui '${p.ui}' listens to '${p.event}', which no broadcast channel bound to a broker carries, so it reaches only the browsers connected to the replica that raised it.  With more than one replica, carry it on a \`delivery: broadcast\` channel, bind that channel to a broker storage with a \`channelSource\`, and list it in the deployable's \`channels:\`.`,
   // ----------------------------------------------------------------------
@@ -200,12 +198,10 @@ export const messages = {
   // --- the M-T9.56 drain of `ui.ts` ---------------------------------------
   "loom.ui-page-duplicate": (p: { name: unknown; scope: unknown }) =>
     `Duplicate page '${p.name}' in ${p.scope}. Pages within a scope (the ui top level or one area) must have unique names; an explicit override-by-name displaces a single scaffolded page, not another explicit one.`,
-  "loom.ui-menu-duplicate": (p: { name: unknown }) =>
-    `ui '${p.name}' declares more than one 'menu { ... }' block; keep just the first.`,
   "loom.ui-api-param-duplicate": (p: { name: unknown; param: unknown }) =>
     `ui '${p.name}' declares api parameter '${p.param}' more than once.`,
   "loom.ui-api-unknown": (p: { name: unknown; apiName: unknown }) =>
-    `ui '${p.name}' references undeclared api '${p.apiName}'. Declare it at system scope as 'api ${p.apiName} has scaffoldApi(of: <Subdomain>)'.`,
+    `ui '${p.name}' references undeclared api '${p.apiName}'. Declare it at system scope as 'api ${p.apiName} has routes(of: <Subdomain>)'.`,
   // The ui's api and channel parameters share ONE namespace, so this fires for
   // a channel param colliding with either kind — hence "parameter", not
   // "channel parameter".
@@ -213,8 +209,6 @@ export const messages = {
     `ui '${p.name}' declares parameter '${p.param}' more than once.`,
   "loom.ui-function-duplicate": (p: { name: unknown; fnName: unknown }) =>
     `ui '${p.name}' declares function '${p.fnName}' more than once.`,
-  "loom.menu-link-property-unknown": (p: { prop: unknown; known: unknown }) =>
-    `Unknown menu link property '${p.prop}'. Recognised: ${p.known}.`,
   "loom.ui-api-aggregate-unknown": (p: {
     aggName: unknown;
     apiName: unknown;
@@ -222,17 +216,6 @@ export const messages = {
   }) => `Aggregate '${p.aggName}' not found in api '${p.apiName}' (subdomain '${p.moduleName}').`,
   "loom.ui-api-operation-unknown": (p: { op: unknown; aggName: unknown; allowed: unknown }) =>
     `Operation '${p.op}' is not declared on aggregate '${p.aggName}'. Available: ${p.allowed}.`,
-  "loom.layout-name-reserved": (p: { name: unknown }) =>
-    `Layout name '${p.name}' shadows a reserved layout preset. Pick a different name.`,
-  "loom.layout-main-slot-missing": (p: { name: unknown }) =>
-    `Layout '${p.name}' must declare a 'main' slot (the page-body Outlet position).`,
-  // Two slugs, one code: the `main` slot is a distinct grammar node, so the
-  // repeat check counts it separately — but the rule ("a layout declares each
-  // slot once") is the same one.
-  "loom.layout-slot-duplicate#main": (p: { name: unknown }) =>
-    `Layout '${p.name}' declares more than one 'main' slot; keep just the first.`,
-  "loom.layout-slot-duplicate": (p: { name: unknown; slot: unknown }) =>
-    `Layout '${p.name}' declares more than one '${p.slot}' slot; keep just the first.`,
   "loom.component-unknown-arg": (p: {
     name: unknown;
     label: unknown;
@@ -244,8 +227,6 @@ export const messages = {
     `Component '${p.name}' requires a 'body:' (or mark it 'extern from "<path>"' to hand rendering to a hand-written module).`,
   "loom.ui-channel-not-broadcast": (p: { name: unknown; chName: unknown; delivery: unknown }) =>
     `ui '${p.name}' subscribes to channel '${p.chName}', but its delivery is '${p.delivery}'.  Only 'delivery: broadcast' channels are UI-observable; 'queue' is work distribution.`,
-  "loom.menu-link-unresolved": (p: { name: unknown; uiName: unknown; linkable: unknown }) =>
-    `menu link '${p.name}' does not name a page of ui '${p.uiName}'.  Linkable pages: ${p.linkable}.  Scaffolded pages are named by ROLE inside a per-aggregate area, so link them area-qualified (e.g. 'link Orders.List'); a workflow's form page is '<Workflow>Workflow'.`,
   "loom.component-shadows-stdlib": (p: { name: unknown }) =>
     `component '${p.name}' shadows a walker-stdlib primitive — the page-body dispatcher ` +
     `resolves '${p.name}(...)' to the primitive, so this component is emitted and never ` +
@@ -559,7 +540,7 @@ export const messages = {
     `but deployable '${p.deployable}' renders this page with ${p.framework}, which reaches the ` +
     `read over HTTP, and its backend serves no \`GET\` route for that handler.  The find has ` +
     `no route of its own, so the client would call a path that ` +
-    `404s.  Expose it: add \`scaffoldPagedApi(of: <read>)\` (or a \`route GET … -> <handler>\` ` +
+    `404s.  Expose it: add \`pagedRoute(of: <read>)\` (or a \`route GET … -> <handler>\` ` +
     `with no path tokens) to an api the backend \`serves:\`.  (Feliz and Flutter do not ` +
     `reach these reads yet; read the aggregate's \`all\` there.)`,
   "loom.ui-read-unresolved#unbound": (p: {

@@ -41,7 +41,7 @@
 // must not change at all.
 system JavaReservedWords {
   subdomain Sales {
-    context Orders has scaffoldHandlers {
+    context Orders has handlers {
       // An enum whose VALUE is a Java keyword: the constant is mangled, the
       // JSON wire and the stored column are not.
       enum Mode { native, plain }
@@ -54,7 +54,7 @@ system JavaReservedWords {
         label: string
       }
 
-      aggregate Ticket has crudish {
+      aggregate Ticket has crud {
         final: bool
         native: money
         synchronized: int
@@ -83,7 +83,7 @@ system JavaReservedWords {
     }
   }
 
-  api SalesApi has scaffoldApi(of: Sales) {
+  api SalesApi has routes(of: Sales) {
     route GET "/tickets/by_label/{final}/{label}" -> Orders.ListTicketsByLabel
   }
   storage pg { type: postgres }

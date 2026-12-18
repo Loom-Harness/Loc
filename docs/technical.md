@@ -165,7 +165,7 @@ shared IR vocabulary are exempt), and
 - `src/macros/api/` — the `defineMacro(...)` authoring API.
 - `src/macros/stdlib/` — stdlib macros: `scaffold` (+ `scaffoldSubdomain`
   / `scaffoldContext` / `scaffoldAggregate` /
-  `scaffoldWorkflow`), `softDelete` (+ `softDeleteByDefault`), `crudish`.
+  `scaffoldWorkflow`), `softDelete` (+ `softDeleteByDefault`), `crud`.
   The `auditable` / `softDeletable` capabilities are prelude mixins
   (`src/macros/prelude.ts`).
 - Wired by `bootMacros(shared)` in `src/language/ddd-module.ts`, which
@@ -191,7 +191,7 @@ shared IR vocabulary are exempt), and
 **Non-responsibilities**
 - The macro expander does NOT lower or interpret IR. It is purely
   an AST → AST' rewrite. Macros that need IR-level introspection
-  (e.g. `has crudish(...)`) inspect the host AST, not the IR.
+  (e.g. `has crud(...)`) inspect the host AST, not the IR.
 
 **Relationship to the capability surface.** The
 `softDelete` / etc. macros don't emit a parallel machinery — they
@@ -936,8 +936,8 @@ fails generation on a binding site it does not recognise.
 | `form-helpers.ts` | Form seeding and `Controller` need over the shared form model: `formSeedTs` (a form's `defaultValues` from its `FormSpec` — record prefill, declared default, or the kind's zero), `needsController`, the `X id` picker targets. |
 | `pages-emitter.ts` | Page shell: wraps the walker's body TSX with `useForm`/mutation-hook/`useParams`/import declarations the body recorded on the walk context. |
 | `page-objects-builder.ts` / `walker-page-objects.ts` | Per-aggregate Playwright page-object class — keyed off the `data-testid` strings every primitive threads through (`testid:` named arg). |
-| `layouts-emitter.ts` | Per-layout shell (`<Outlet/>` wrappers, header/footer, sidebar slots). |
-| `menu-emitter.ts` | Sidebar / nav menu from `menu:` declarations + scaffold defaults. |
+| `frames-emitter.ts` | The `frame:` / `subframe:` clauses: the ui's shell and each area's layout route. |
+| `menu-emitter.ts` | The default shell's sidebar from the scaffold defaults and the custom pages. |
 | `walker/tsx-target.ts` | `WalkerTarget` implementation for TSX — state read/write, navigation, API call lowering, `match` rendering.  Imported by `body-walker.ts`. |
 | `walker/import-lines.ts` / `page-shell.ts` / `data-grid-child.ts` / `shared/` | Walker helpers — deduped import lines, page-shell wrapping, data-grid child rendering, shared argument helpers. The per-aggregate API module and the workflow and projection modules come from the shared `src/generator/_frontend/` emitters (`api-module.ts`, `workflows-module.ts`, `projections-module.ts`). |
 | `templating/` | Procedural TSX assembly helpers shared across the walker. |

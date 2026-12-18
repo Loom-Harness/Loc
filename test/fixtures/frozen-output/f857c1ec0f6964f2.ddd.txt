@@ -1,10 +1,10 @@
 
 system Shop {
-  api ShopApi has scaffoldApi(of: Sales)
+  api ShopApi has routes(of: Sales)
   subdomain Sales {
-    context Ordering has scaffoldHandlers {
+    context Ordering has handlers {
       valueObject LineItem { sku: string  qty: int }
-      aggregate Order has crudish {
+      aggregate Order has crud {
         reference: string
         items: LineItem[]
       }

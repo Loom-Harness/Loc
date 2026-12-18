@@ -7,14 +7,14 @@
 // `mix compile --warnings-as-errors`.
 system StoreLiveViewVanilla {
   subdomain Sales {
-    context Sales has scaffoldHandlers {
-      aggregate Order has crudish {
+    context Sales has handlers {
+      aggregate Order has crud {
         customerId: string
       }
     }
   }
 
-  api SalesApi has scaffoldApi(of: Sales)
+  api SalesApi has routes(of: Sales)
 
   ui WebApp {
     api Sales: SalesApi

@@ -88,7 +88,7 @@ function topCallee(expr: ExprIR | undefined): string | undefined {
 const SCAFFOLD_AGGREGATE_DDD = `
   system Demo {
     subdomain Sales {
-      context Orders has scaffoldHandlers {
+      context Orders has handlers {
         aggregate Order {
           subject: string
           derived display: string = subject
@@ -97,7 +97,7 @@ const SCAFFOLD_AGGREGATE_DDD = `
         }
       }
     }
-    api SalesApi has scaffoldApi(of: Sales)
+    api SalesApi has routes(of: Sales)
     ui App has scaffold(aggregates: [Order]) {
       api Sales: SalesApi
     }
@@ -120,14 +120,14 @@ const SCAFFOLD_AGGREGATE_DDD = `
 const SCAFFOLD_WORKFLOW_DDD = `
   system Demo {
     subdomain Sales {
-      context Orders has scaffoldHandlers {
+      context Orders has handlers {
         aggregate Order { name: string derived display: string = name }
         workflow placeOrder {
       create(name: string) {}
     }
       }
     }
-    api SalesApi has scaffoldApi(of: Sales)
+    api SalesApi has routes(of: Sales)
     ui App has scaffold(workflows: [placeOrder]) {
       api Sales: SalesApi
     }

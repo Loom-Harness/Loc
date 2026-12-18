@@ -41,13 +41,13 @@ const BROADCAST = `channel Lifecycle { carries: OrderPlaced  delivery: broadcast
 const QUEUE_SYS = `
 system RtQueue {
   subdomain Sales {
-    context Sales has scaffoldHandlers {
+    context Sales has handlers {
       aggregate Order { customerId: string  status: string }
       event OrderPlaced { order: Order id, at: datetime }
       channel Lifecycle { carries: OrderPlaced  delivery: queue  retention: ephemeral }
     }
   }
-  api SalesApi has scaffoldApi(of: Sales)
+  api SalesApi has routes(of: Sales)
   storage primary { type: postgres }
   resource salesState { for: Sales, kind: state, use: primary }
   deployable backend {
@@ -65,7 +65,7 @@ system RtQueue {
 const sys = (channel: string, extraFields = ""): string => `
 system RtShop {
   subdomain Sales {
-    context Sales has scaffoldHandlers {
+    context Sales has handlers {
       aggregate Order {
         customerId: string
         status: string
@@ -74,7 +74,7 @@ system RtShop {
       ${channel}
     }
   }
-  api SalesApi has scaffoldApi(of: Sales)
+  api SalesApi has routes(of: Sales)
   ui SalesAdmin {
     api Sales: SalesApi
     channel Live: Sales.Lifecycle
@@ -108,7 +108,7 @@ system RtTenant {
   user { id: string  tenantId: string }
   tenancy by user.tenantId of Tenant
   subdomain Sales {
-    context Sales has scaffoldHandlers {
+    context Sales has handlers {
       aggregate Tenant is tenantRegistry { name: string }
       aggregate Order is tenantOwned {
         customerId: string
@@ -118,7 +118,7 @@ system RtTenant {
       ${BROADCAST}
     }
   }
-  api SalesApi has scaffoldApi(of: Sales)
+  api SalesApi has routes(of: Sales)
   storage primary { type: postgres }
   resource salesState { for: Sales, kind: state, use: primary }
   deployable backend {
@@ -141,7 +141,7 @@ const AUTH_SYS = `
 system RtAuth {
   user { id: string  role: string }
   subdomain Sales {
-    context Sales has scaffoldHandlers {
+    context Sales has handlers {
       aggregate Order {
         customerId: string
         status: string
@@ -150,7 +150,7 @@ system RtAuth {
       ${BROADCAST}
     }
   }
-  api SalesApi has scaffoldApi(of: Sales)
+  api SalesApi has routes(of: Sales)
   storage primary { type: postgres }
   resource salesState { for: Sales, kind: state, use: primary }
   deployable backend {

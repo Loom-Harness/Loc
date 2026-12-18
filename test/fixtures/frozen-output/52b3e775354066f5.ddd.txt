@@ -1,12 +1,12 @@
 
 system RW {
   subdomain S {
-    context C has scaffoldHandlers {
+    context C has handlers {
       enum Kind { case, plain }
       valueObject Span { double: int  char: string }
       event Switched { case: string  do: int }
-      aggregate Owner has crudish { label: string }
-      aggregate Ticket has crudish {
+      aggregate Owner has crud { label: string }
+      aggregate Ticket has crud {
         case: string
         do: int
         final: bool
@@ -32,7 +32,7 @@ system RW {
       }
     }
   }
-  api A has scaffoldApi(of: S) {
+  api A has routes(of: S) {
     route GET "/tickets/by_case" -> C.ListByCase
   }
   storage pg { type: postgres }

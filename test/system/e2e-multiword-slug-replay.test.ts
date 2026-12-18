@@ -28,10 +28,10 @@ const SRC = `
 system X {
   subdomain S {
     context A {
-      aggregate WorkOrder has crudish { name: string  derived display: string = name }
+      aggregate WorkOrder has crud { name: string  derived display: string = name }
     }
     context B {
-      aggregate Bar has crudish { tag: string  derived display: string = tag }
+      aggregate Bar has crud { tag: string  derived display: string = tag }
     }
   }
   storage p { type: postgres }

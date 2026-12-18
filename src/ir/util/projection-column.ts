@@ -125,7 +125,7 @@ export function sourceMemberChain(e: ExprIR): string[] | null {
  *
  *  `id` resolves without appearing in `agg.fields`: it is the one column every
  *  shape has, including a document `(id, data, version)` triple, and
- *  `select n = count()` over it is the row-count tile `scaffoldDashboard`
+ *  `select n = count()` over it is the row-count tile `dashboard`
  *  synthesises. */
 export function resolveProjectionColumn(
   e: ExprIR,
