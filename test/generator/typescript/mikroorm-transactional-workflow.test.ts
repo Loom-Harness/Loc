@@ -13,8 +13,8 @@ import { platformSource } from "../../fixtures/corpus/backends.js";
 const src = (platform: string): string => `
 system MikroWf {
   subdomain Banking {
-    context Ledger has scaffoldHandlers {
-      aggregate Account has crudish {
+    context Ledger has handlers {
+      aggregate Account has crud {
         holder: string
         balance: int
         operation deposit(amount: int) {
@@ -37,7 +37,7 @@ system MikroWf {
       }
     }
   }
-  api LedgerApi has scaffoldApi(of: Banking)
+  api LedgerApi has routes(of: Banking)
   storage primary { type: postgres }
   resource ledgerState { for: Ledger, kind: state, use: primary }
   deployable d {

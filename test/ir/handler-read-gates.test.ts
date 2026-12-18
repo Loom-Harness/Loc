@@ -29,9 +29,9 @@ const SRC = (
     roles { agent clerk }
     user { id: guid  role: string }
     subdomain Sales {
-      context Shop has scaffoldHandlers {
-        aggregate Order ${opts.audited ? "audited " : ""}${opts.orderWith ?? "has crudish"} { code: string }
-        aggregate Note has crudish { text: string }
+      context Shop has handlers {
+        aggregate Order ${opts.audited ? "audited " : ""}${opts.orderWith ?? "has crud"} { code: string }
+        aggregate Note has crud { text: string }
         criterion ByCode(code: string) of Order = this.code == code
         ${opts.policy === false ? "" : `policy { read Order requires ${GATE} }`}
         queryHandler GetOrderByCode(code: string): Order {
@@ -44,7 +44,7 @@ const SRC = (
         ${opts.extra ?? ""}
       }
     }
-    api A has scaffoldApi(of: Sales) {
+    api A has routes(of: Sales) {
       route GET "/orders/by_code" -> Shop.GetOrderByCode
       route GET "/notes/one" -> Shop.GetNote
     }
@@ -170,7 +170,7 @@ describe("handler read gates — IR (phase ⑥)", () => {
     // leading `requires` is what enforces `policy read` for it.
     const { ctx } = await ctxIR(
       SRC("node", {
-        orderWith: "is softDeletable has crudish",
+        orderWith: "is softDeletable has crud",
         body: "if let x = Order.find(ByCode(code)) ignoring softDeletable { return x } else { notFound }",
       }),
     );

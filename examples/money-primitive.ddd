@@ -31,9 +31,9 @@
 // nothing surrounds the value and money is the whole field.
 
 subdomain Billing {
-context Billing has scaffoldHandlers {
+context Billing has handlers {
 
-  aggregate Invoice has crudish {
+  aggregate Invoice has crud {
     subtotal: money
     taxRate: decimal check taxRateCannotBeNegative: taxRate >= 0
     surcharge: decimal check surchargeCannotBeNegative: surcharge >= 0
@@ -85,6 +85,6 @@ context Billing has scaffoldHandlers {
 system Billing {
   storage db { type: postgres }
   resource billingState { for: Billing, kind: state, use: db }
-  api BillingApi has scaffoldApi(of: Billing)
+  api BillingApi has routes(of: Billing)
   deployable billing { platform: node, contexts: [Billing], dataSources: [billingState], serves: BillingApi }
 }

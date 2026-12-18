@@ -11,18 +11,18 @@
 // page → a `run<Name>` repository method, DEBT-17).
 
 system MikroNode {
-  api OrdersApi has scaffoldApi(of: Sales)
+  api OrdersApi has routes(of: Sales)
 
   subdomain Sales {
-    context Orders has scaffoldHandlers {
+    context Orders has handlers {
       enum Status { Draft, Confirmed, Shipped }
 
-      aggregate Customer has crudish {
+      aggregate Customer has crud {
         name:   string
         active: bool
       }
 
-      aggregate Order has crudish {
+      aggregate Order has crud {
         customerId: Customer id
         status:     Status
         total:      Money

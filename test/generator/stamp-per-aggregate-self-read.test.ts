@@ -25,14 +25,14 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 const source = (platform: string, shape = ""): string => `system Desk {
   user { id: string  role: string }
   subdomain S {
-    context Support has scaffoldHandlers {
+    context Support has handlers {
       enum Priority { Low, Urgent }
-      aggregate Note has crudish {
+      aggregate Note has crud {
         body: string
         author: string managed
         stamp onCreate { author := currentUser.id }
       }
-      aggregate Ticket has crudish is auditable {
+      aggregate Ticket has crud is auditable {
         subject: string
         priority: Priority = Low
         dueAt: datetime managed
@@ -41,7 +41,7 @@ const source = (platform: string, shape = ""): string => `system Desk {
       }
     }
   }
-  api A has scaffoldApi(of: S)
+  api A has routes(of: S)
   storage primary { type: postgres }
   resource st { for: Support, kind: state, use: primary${shape ? `, shape: { Ticket: ${shape} }` : ""} }
   deployable api1 {

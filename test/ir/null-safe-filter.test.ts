@@ -95,7 +95,7 @@ system S {
   subdomain Desk {
     context Tickets {
       criterion NotX of Ticket = this.memo != "x"
-      aggregate Ticket has crudish {
+      aggregate Ticket has crud {
         title: string
         memo: string?
         filter NotX

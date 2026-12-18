@@ -47,9 +47,9 @@ const hostFor = (framework: string): string =>
 
 const jsSystem = (framework: string, pack: string): string => `
   system Shop {
-    api ShopApi has scaffoldApi(of: Catalog)
+    api ShopApi has routes(of: Catalog)
     subdomain Catalog {
-      context Cat has scaffoldHandlers {
+      context Cat has handlers {
         aggregate Product { name: string }
       }
     }

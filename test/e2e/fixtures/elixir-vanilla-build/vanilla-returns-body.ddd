@@ -10,11 +10,11 @@
 // emitted `Events.Adjusted` struct — pass `mix compile --warnings-as-errors`.
 system Inventory {
   subdomain Core {
-    context Stock has scaffoldHandlers {
+    context Stock has handlers {
       error NotFound { resource: string }
       event Adjusted { sku: string, delta: int }
 
-      aggregate Item has crudish {
+      aggregate Item has crud {
         sku: string
         quantity: int
 
@@ -29,7 +29,7 @@ system Inventory {
     }
   }
 
-  api StockApi has scaffoldApi(of: Core)
+  api StockApi has routes(of: Core)
   storage pg { type: postgres }
   resource itemState { for: Stock, kind: state, use: pg }
 

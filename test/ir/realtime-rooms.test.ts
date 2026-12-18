@@ -49,14 +49,14 @@ system RelayGate {
     }
   }
   subdomain Reporting {
-    context Reports has scaffoldHandlers {
+    context Reports has handlers {
       aggregate Report { title: string }
     }
   }
   storage primary { type: postgres }${opts.bindChannel ? "\n  storage broker { type: kafka }" : ""}
   resource ordersSt { for: Orders, kind: state, use: primary }
   resource reportsSt { for: Reports, kind: state, use: primary }${channelBinding}
-  api ReportsApi has scaffoldApi(of: Reporting)
+  api ReportsApi has routes(of: Reporting)
   ui WebApp {
     api Reports: ReportsApi
     channel Live: Orders.Lifecycle
@@ -114,16 +114,16 @@ system TenantRt {
   user { id: guid  tenantId: string }
   tenancy by user.tenantId of Organization
   subdomain Core {
-    context Fulfillment has scaffoldHandlers {
-      aggregate Order is tenantOwned has crudish { status: string }
+    context Fulfillment has handlers {
+      aggregate Order is tenantOwned has crud { status: string }
       event OrderPlaced { order: Order id, at: datetime }
       channel Lifecycle { carries: OrderPlaced  delivery: broadcast  retention: ephemeral }
     }
-    context Accounts has scaffoldHandlers {
-      aggregate Organization has crudish { name: string }
+    context Accounts has handlers {
+      aggregate Organization has crud { name: string }
     }
   }
-  api FulfillmentApi has scaffoldApi(of: Core)
+  api FulfillmentApi has routes(of: Core)
   storage primary { type: postgres }
   resource coreSt { for: Fulfillment, kind: state, use: primary }
   resource acctSt { for: Accounts, kind: state, use: primary }
@@ -165,14 +165,14 @@ system Classify {
   user { id: guid  orgId: string }
   tenancy by user.orgId of Organization
   subdomain Core {
-    context Billing has scaffoldHandlers {
-      aggregate Invoice is tenantOwned has crudish {
+    context Billing has handlers {
+      aggregate Invoice is tenantOwned has crud {
         number: string
         operation issue() { emit InvoiceIssued { invoice: id } }
         // Carries no id reference at all — the fail-open case.
         operation remind() { emit ReminderSent { note: number } }
       }
-      aggregate Plan crossTenant has crudish {
+      aggregate Plan crossTenant has crud {
         title: string
         operation publish() { emit PlanPublished { title: title } }
         operation note() { emit PlanNoted { title: title } }
@@ -187,12 +187,12 @@ system Classify {
         retention: ephemeral
       }
     }
-    context Accounts has scaffoldHandlers {
-      aggregate Organization has crudish { name: string }
+    context Accounts has handlers {
+      aggregate Organization has crud { name: string }
       policy { write Organization requires currentUser.isSystem }
     }
   }
-  api BillingApi has scaffoldApi(of: Core)
+  api BillingApi has routes(of: Core)
   storage primary { type: postgres }
   resource billingSt { for: Billing, kind: state, use: primary }
   resource acctSt { for: Accounts, kind: state, use: primary }
@@ -253,10 +253,7 @@ describe("realtime tenant classification is fail-closed", () => {
 
   it("a context whose carried events are all org-less keeps the broadcast plan", async () => {
     const untenanted = tenantSys("node")
-      .replace(
-        "aggregate Order is tenantOwned has crudish",
-        "aggregate Order crossTenant has crudish",
-      )
+      .replace("aggregate Order is tenantOwned has crud", "aggregate Order crossTenant has crud")
       .replace("event OrderPlaced {", "event OrderPlaced crossTenant {");
     const plan = await planFor(untenanted, "Fulfillment");
     expect(plan.tenantScoped).toBe(false);

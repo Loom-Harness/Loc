@@ -9,14 +9,14 @@ import { generateSystemFiles } from "../../_helpers/index.js";
 
 const SRC = `system S {
   subdomain Core {
-    context C has scaffoldHandlers {
-      aggregate Squad is softDeletable has crudish {
+    context C has handlers {
+      aggregate Squad is softDeletable has crud {
         name: string
         apiKey: string secret
       }
     }
   }
-  api A has scaffoldApi(of: Core)
+  api A has routes(of: Core)
   storage pg { type: postgres }
   resource cState { for: C, kind: state, use: pg }
   deployable api { platform: node contexts: [C] serves: A dataSources: [cState] port: 3000 }

@@ -45,11 +45,11 @@ const hostOf = (frontend: string): string => (selfHosted(frontend) ? frontend : 
 const SYSTEM = (frontend: string, design: string, body: string) => `
   system Shop {
     subdomain Sales {
-      context Sales has scaffoldHandlers {
-        aggregate Order has crudish { status: string }
+      context Sales has handlers {
+        aggregate Order has crud { status: string }
       }
     }
-    api SalesApi has scaffoldApi(of: Sales)
+    api SalesApi has routes(of: Sales)
     ui Web {${frameworkClause(frontend)}
       api Sales: SalesApi
       page Home { route: "/" state { status: string = "" } body: ${body} }
@@ -559,16 +559,16 @@ describe("pack-chrome i18n — select placeholder", () => {
   const PICKER_FORM = (body: string) => `
     system Shop {
       subdomain Sales {
-        context Orders has scaffoldHandlers {
+        context Orders has handlers {
           enum Tier { Bronze, Silver }
-          aggregate Customer has crudish {
+          aggregate Customer has crud {
             name: string
             derived display: string = this.name
           }
-          aggregate Order has crudish { customer: Customer id  tier: Tier }
+          aggregate Order has crud { customer: Customer id  tier: Tier }
         }
       }
-      api SalesApi has scaffoldApi(of: Sales)
+      api SalesApi has routes(of: Sales)
       ui Web {
         api Sales: SalesApi
         page Home { route: "/" body: ${body} }
@@ -654,11 +654,11 @@ describe("pack-chrome i18n — select placeholder", () => {
 const PAGED_TABLE = (frontend: string, design: string, extra = "") => `
   system S {
     subdomain Sales {
-      context Orders has scaffoldHandlers {
+      context Orders has handlers {
         aggregate Customer { name: string }
       }
     }
-    api SalesApi has scaffoldApi(of: Sales)
+    api SalesApi has routes(of: Sales)
     storage pg { type: postgres }
     resource ordersState { for: Orders, kind: state, use: pg, shape: { Customer: document } }
     ui WebApp {${frameworkClause(frontend)}
@@ -750,11 +750,11 @@ describe("pack-chrome i18n — per-column control ARIA", () => {
   const SELECTION_SYS = (frontend: string, design: string) => `
     system Shop {
       subdomain Sales {
-        context Sales has scaffoldHandlers {
-          aggregate Order has crudish { status: string }
+        context Sales has handlers {
+          aggregate Order has crud { status: string }
         }
       }
-      api SalesApi has scaffoldApi(of: Sales)
+      api SalesApi has routes(of: Sales)
       ui Web {${frameworkClause(frontend)}
         api Sales: SalesApi
         page Home {

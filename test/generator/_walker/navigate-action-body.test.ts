@@ -54,7 +54,7 @@ const OTHER_ROUTE = "/elsewhere";
 const sys = (framework: string) => `
 system Nav {
   subdomain S {
-    context Ops has scaffoldHandlers {
+    context Ops has handlers {
       aggregate Item { name: string }
     }
   }
@@ -74,7 +74,7 @@ system Nav {
       body: Stack { Text { "there" } }
     }
   }
-  api OpsApi has scaffoldApi(of: S)
+  api OpsApi has routes(of: S)
   storage primary { type: postgres }
   resource st { for: Ops, kind: state, use: primary }
   deployable api { platform: node contexts: [Ops] dataSources: [st] serves: OpsApi port: 4400 }
@@ -86,7 +86,7 @@ system Nav {
 const heexSys = () => `
 system Nav {
   subdomain S {
-    context Ops has scaffoldHandlers {
+    context Ops has handlers {
       aggregate Item { name: string }
     }
   }
@@ -106,7 +106,7 @@ system Nav {
       body: Stack { Text { "there" } }
     }
   }
-  api OpsApi has scaffoldApi(of: S)
+  api OpsApi has routes(of: S)
   storage primary { type: postgres }
   resource st { for: Ops, kind: state, use: primary }
   deployable api { platform: elixir design: coreComponents contexts: [Ops] dataSources: [st] serves: OpsApi ui: App port: 4400 }
@@ -193,7 +193,7 @@ it("a declared extern ui `function navigate` still wins over the built-in", asyn
   const files = await generateSystemFiles(`
 system NavShadow {
   subdomain S {
-    context Ops has scaffoldHandlers {
+    context Ops has handlers {
       aggregate Item { name: string }
     }
   }
@@ -207,7 +207,7 @@ system NavShadow {
       body: Stack { Button { "Go", onClick: go } }
     }
   }
-  api OpsApi has scaffoldApi(of: S)
+  api OpsApi has routes(of: S)
   storage primary { type: postgres }
   resource st { for: Ops, kind: state, use: primary }
   deployable api { platform: node contexts: [Ops] dataSources: [st] serves: OpsApi port: 4400 }

@@ -115,10 +115,10 @@ const TARGETS: readonly Target[] = [
 
 const SRC = (t: Target) => `
 system Docs {
-  api DocsApi has scaffoldApi(of: Media)
+  api DocsApi has routes(of: Media)
   subdomain Media {
-    context Documents has scaffoldHandlers {
-      aggregate Attachment has crudish {
+    context Documents has handlers {
+      aggregate Attachment has crud {
         title: string
         attachment: File
       }

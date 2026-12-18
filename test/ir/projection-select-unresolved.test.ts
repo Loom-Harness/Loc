@@ -40,7 +40,7 @@ async function projectionQuery(src: string, name: string) {
 /** A context-only fixture — no deployable, so the per-backend gate is silent
  *  and only the context-level checks speak. */
 const context = (body: string) => `system S {
-  subdomain Sales { context Orders has scaffoldHandlers {
+  subdomain Sales { context Orders has handlers {
     aggregate Customer { name: string }
     aggregate Order {
       code: string
@@ -221,12 +221,12 @@ describe("loom.projection-select-unresolved", () => {
 
 describe("loom.ui-projection-read-unsupported — the FLAVOUR half (every target)", () => {
   const withProjection = (decl: string, readExpr: string) => `system S {
-  subdomain Sales { context Orders has scaffoldHandlers {
+  subdomain Sales { context Orders has handlers {
     aggregate Order { code: string  total: money  derived display: string = code }
     ${decl}
   } }
 
-  api SalesApi has scaffoldApi(of: Sales)
+  api SalesApi has routes(of: Sales)
   storage primarySql { type: postgres }
   resource ordersState { for: Orders, kind: state, use: primarySql }
 
@@ -294,12 +294,12 @@ describe("loom.ui-projection-read-unsupported — the FRAMEWORK half", () => {
    *  ui's `framework:`; feliz and flutter are their own platforms. */
   const isWeb = (framework: string): boolean => framework !== "feliz" && framework !== "flutter";
   const onFrontend = (framework: string) => `system S {
-  subdomain Sales { context Orders has scaffoldHandlers {
+  subdomain Sales { context Orders has handlers {
     aggregate Order { code: string  derived display: string = code }
     projection SalesTotals { orders: int  from Order as o  select orders = count }
   } }
 
-  api SalesApi has scaffoldApi(of: Sales)
+  api SalesApi has routes(of: Sales)
   storage primarySql { type: postgres }
   resource ordersState { for: Orders, kind: state, use: primarySql }
 

@@ -1753,8 +1753,8 @@ export async function runJournalOrderingGate(driver: BackendDriver): Promise<voi
 //       is dropped), so the populated table migrates and the v1 row still
 //       reads 200, flagged `false`.  (It used to refuse without
 //       `--allow-destructive`.)
-//       DELETE semantics: `crudish`'s `DELETE /{id}` on the softDeletable
-//       aggregate stays a HARD delete — documented (`loom.crudish-hard-delete`
+//       DELETE semantics: `crud`'s `DELETE /{id}` on the softDeletable
+//       aggregate stays a HARD delete — documented (`loom.crud-hard-delete`
 //       advises), so the row is physically gone, not flagged.
 //   v3  Account drops `softDeletable` again → the index is rebuilt FULL.  That
 //       tightens over rows that now collide, so the generation carries the
@@ -1762,7 +1762,7 @@ export async function runJournalOrderingGate(driver: BackendDriver): Promise<voi
 //       the migration applies and a duplicate is a 409 again.
 // ---------------------------------------------------------------------------
 
-const ACCOUNT_V1 = "aggregate Account has crudish {";
+const ACCOUNT_V1 = "aggregate Account has crud {";
 
 /** Remove one column from the recorded baseline under `tree` — the head
  *  migration-chain entry whose schema has `table` — the "this database
@@ -1786,7 +1786,7 @@ function dropBaselineColumn(tree: string, table: string, column: string): void {
   }
   throw new Error(`no recorded migration has table ${table}`);
 }
-const ACCOUNT_SOFT = "aggregate Account is softDeletable has crudish {";
+const ACCOUNT_SOFT = "aggregate Account is softDeletable has crud {";
 
 export async function runUniqueIndexEvolutionGate(driver: BackendDriver): Promise<void> {
   if (!driver.toolchain.check()) {
@@ -1968,15 +1968,15 @@ migration "harden" { sql before "DELETE FROM ledger.accounts WHERE is_deleted = 
       "v2: is_deleted ends NOT NULL with no lingering default",
     ).toBe("<none> NO");
 
-    // crudish's DELETE on a softDeletable aggregate: a HARD delete (documented).
+    // crud's DELETE on a softDeletable aggregate: a HARD delete (documented).
     const doomed = await postFor(v2.base, "accounts", { number: "ACC-DEL", owner: "zed" });
     expect(doomed.status).toBe(201);
     const del = await fetch(`${v2.base}/api/accounts/${doomed.id}`, { method: "DELETE" });
     await del.text();
-    expect(del.status, "v2: crudish DELETE answers 204").toBe(204);
+    expect(del.status, "v2: crud DELETE answers 204").toBe(204);
     expect(
       psql(server, DB, `SELECT count(*) FROM ledger.accounts WHERE number = 'ACC-DEL'`),
-      "v2: crudish DELETE removed the row (hard delete), it did not flag it",
+      "v2: crud DELETE removed the row (hard delete), it did not flag it",
     ).toBe("0");
 
     // Soft-delete alice's row the way the capability does (flag, not DELETE).

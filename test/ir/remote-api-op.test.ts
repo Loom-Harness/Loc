@@ -27,17 +27,17 @@ function system(body: string, opts: { bindApi?: boolean; callerPlatform?: string
   return `
 system Acme {
   subdomain Core {
-    context Orders has scaffoldHandlers {
-      aggregate Order has crudish { code: string  status: string }
+    context Orders has handlers {
+      aggregate Order has crud { code: string  status: string }
     }
-    context Shipping has scaffoldHandlers {
-      aggregate Shipment has crudish { orderCode: string  status: string }
+    context Shipping has handlers {
+      aggregate Shipment has crud { orderCode: string  status: string }
       workflow fulfil {
 ${body}
       }
     }
   }
-  api OrdersApi has scaffoldApi(of: Core)
+  api OrdersApi has routes(of: Core)
   storage primary { type: postgres }
   storage ordersHttp { type: restApi, config: { baseUrl: "http://elsewhere:3000" } }
   resource ordersState   { for: Orders,   kind: state, use: primary }

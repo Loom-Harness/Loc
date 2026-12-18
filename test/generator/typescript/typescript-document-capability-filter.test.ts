@@ -14,7 +14,7 @@ import { generateSystemFiles } from "../../_helpers/generate.js";
 const SOURCE = `
 system DocFilter {
   subdomain Sales {
-    context Shop has scaffoldHandlers {
+    context Shop has handlers {
       aggregate Cart {
         label: string
         isDeleted: bool
@@ -24,7 +24,7 @@ system DocFilter {
       criterion CartsByLabel(l: string) of Cart = label == l
     }
   }
-  api ShopApi has scaffoldApi(of: Sales)
+  api ShopApi has routes(of: Sales)
   storage pg { type: postgres }
   resource shopState { for: Shop, kind: state, use: pg, shape: { Cart: document } }
   deployable api { platform: node, contexts: [Shop], dataSources: [shopState], serves: ShopApi, port: 4000 }
@@ -68,7 +68,7 @@ const PRINCIPAL_SOURCE = `
 system DocTenancy {
   user { id: string  tenantId: string }
   subdomain Sales {
-    context Shop has scaffoldHandlers {
+    context Shop has handlers {
       aggregate Order {
         tenantId: string
         code: string
@@ -81,7 +81,7 @@ system DocTenancy {
       }
     }
   }
-  api ShopApi has scaffoldApi(of: Sales)
+  api ShopApi has routes(of: Sales)
   storage pg { type: postgres }
   resource shopState { for: Shop, kind: state, use: pg, shape: { Order: document } }
   deployable api { platform: node, contexts: [Shop], dataSources: [shopState], serves: ShopApi, auth: required, port: 4000 }

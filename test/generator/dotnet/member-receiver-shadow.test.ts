@@ -182,7 +182,7 @@ system S {
         derived c: bool = label.matches("^[a-z]+$")
         derived d: bool = label.startsWith("xy")
       }
-      aggregate Probe has crudish {
+      aggregate Probe has crud {
         math: int
         regex: string
         midpointRounding: int

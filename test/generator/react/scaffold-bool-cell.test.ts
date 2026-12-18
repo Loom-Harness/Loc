@@ -17,14 +17,14 @@ import { generateSystemFiles } from "../../_helpers/index.js";
 const SRC = `
 system Acme {
   subdomain People {
-    context P has scaffoldHandlers {
+    context P has handlers {
       aggregate Engineer {
         handle: string
         onCall: bool
       }
     }
   }
-  api PeopleApi has scaffoldApi(of: People)
+  api PeopleApi has routes(of: People)
   ui WebApp has scaffold(subdomains: [People]) {
     api People: PeopleApi
   }

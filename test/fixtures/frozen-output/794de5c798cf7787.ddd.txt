@@ -5,11 +5,11 @@ system PD {
   tenancy by user.tenantId of Org
 
   subdomain Core {
-    context Main has scaffoldHandlers {
-      aggregate Thing is tenantOwned has crudish {
+    context Main has handlers {
+      aggregate Thing is tenantOwned has crud {
         label: string
       }
-      aggregate Note is tenantOwned has crudish {
+      aggregate Note is tenantOwned has crud {
         body: string
       }
       criterion ThingsByLabel(l: string) of Thing = this.label == l
@@ -22,14 +22,14 @@ system PD {
         deny on Note
       }
     }
-    context Registry has scaffoldHandlers {
-      aggregate Org is tenantRegistry has crudish {
+    context Registry has handlers {
+      aggregate Org is tenantRegistry has crud {
         name: string
       }
       policy { write Org requires currentUser.role == admin }
     }
   }
-  api MainApi has scaffoldApi(of: Core) {
+  api MainApi has routes(of: Core) {
     route GET "/things/by_label" -> Main.ThingsLabelled
   }
   storage primary { type: postgres }

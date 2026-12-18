@@ -32,15 +32,15 @@ const source = (target: string, valueRef = "Public") => {
   return `
 system EnumRef {
   subdomain Ops {
-    context Ops has scaffoldHandlers {
+    context Ops has handlers {
       enum Visibility { Public, Private }
-      aggregate Doc has crudish {
+      aggregate Doc has crud {
         title: string
         vis: Visibility
       }
     }
   }
-  api OpsApi has scaffoldApi(of: Ops)
+  api OpsApi has routes(of: Ops)
   ui Web {
     ${heex || selfHosted ? "" : `framework: ${target}`}
     api ops: OpsApi

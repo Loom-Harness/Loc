@@ -150,7 +150,7 @@ export interface UiNotificationIR {
  *  (hide, rename, expose subset, version). */
 export interface ApiIR {
   name: string;
-  /** The subdomain the api covers whole: `has scaffoldApi(of: S)` names it; empty when the api's surface is only its explicit
+  /** The subdomain the api covers whole: `has routes(of: S)` names it; empty when the api's surface is only its explicit
    *  routes. */
   sourceModule: string;
   /** URL slug style for lifecycle actions surfaced by this api.
@@ -181,7 +181,7 @@ export interface ApiIR {
  *  reaches is never stored: `routeHandler` (`src/ir/plan/route-handler.ts`)
  *  answers it, through `handlerFor` for a sent record. */
 export interface RouteIR {
-  /** The macro that wrote this route (`scaffoldApi`); absent for one the
+  /** The macro that wrote this route (`routes`); absent for one the
    *  author wrote. */
   origin?: OriginRef;
   /** HTTP method — `GET` | `POST` | `PUT` | `PATCH` | `DELETE`. */

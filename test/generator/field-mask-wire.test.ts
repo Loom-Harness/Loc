@@ -20,8 +20,8 @@ const SRC = `system S {
   user { id: string  role: string  permissions: string[] }
   subdomain M {
     permissions { unmask }
-    context C has scaffoldHandlers {
-      aggregate P has crudish {
+    context C has handlers {
+      aggregate P has crud {
         name: string
         salary: decimal mask unless currentUser.permissions.contains(permissions.unmask)
       }
@@ -78,7 +78,7 @@ describe("mask unless — node wire serializer", () => {
 
 describe("mask unless — node response schema", () => {
   it("admits the redacted null as `.nullish()`, so the field is not in the OpenAPI required set", async () => {
-    const src = SRC.replace("  storage db", "  api A has scaffoldApi(of: M)\n  storage db").replace(
+    const src = SRC.replace("  storage db", "  api A has routes(of: M)\n  storage db").replace(
       "port: 8080",
       "serves: A  port: 8080",
     );

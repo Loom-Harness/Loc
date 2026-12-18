@@ -16,7 +16,7 @@
 // namespace of `src/util/model-text-key.ts`.
 //
 // The index is built from the expanded AST (macro output included), so a
-// `has crudish` aggregate's generated `create` / `update` are members.
+// `has crud` aggregate's generated `create` / `update` are members.
 // ---------------------------------------------------------------------------
 
 import { type AstNode, AstUtils } from "langium";

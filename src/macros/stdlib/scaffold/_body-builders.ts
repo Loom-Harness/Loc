@@ -239,7 +239,7 @@ export function scaffoldHome(
   /** KPI tiles to render above the summary cards — one entry per aggregate
    *  whose context carries a dashboard projection (`_dashboard-shared.ts`).
    *  Empty ⇒ the welcome page is byte-identical to before, so a system that
-   *  never opted into `scaffoldDashboard` is unchanged. */
+   *  never opted into `dashboard` is unchanged. */
   kpis: readonly {
     aggregate: string;
     apiHandle?: string;
@@ -318,7 +318,7 @@ export function scaffoldHome(
  *  never spells `single:`.  A `money` field goes through `Money`, because a
  *  money value deserialises client-side to a decimal.js `Decimal` and a bare
  *  React child would be a type error; the walker can't know the field's type
- *  from the projection row, so the SUFFIX is the signal: `scaffoldDashboard`
+ *  from the projection row, so the SUFFIX is the signal: `dashboard`
  *  names every summed money column `<field>Sum`, and the source field's type
  *  decides. */
 function kpiRow(k: {
@@ -1337,7 +1337,7 @@ function labelReads(agg: Aggregate, label: ListLabel): string[] {
  *  exactly such fields (`tenantOwned` → `tenantId` internal,
  *  `softDeletable` → `isDeleted` internal), which is why a plain `with
  *  scaffold` over a `tenantOwned`/`softDeletable` aggregate would otherwise
- *  emit an uncompilable frontend.  Applied at the crudish aggregate
+ *  emit an uncompilable frontend.  Applied at the crud aggregate
  *  list/detail sites. */
 function apiVisibleProperties(members: readonly { $type: string }[]): Property[] {
   return propertiesOf(members).filter((p) => p.access !== "internal" && p.access !== "secret");

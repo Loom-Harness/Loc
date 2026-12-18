@@ -2,7 +2,7 @@
 system Broker {
   subdomain Sales {
     context Orders {
-      aggregate Order has crudish {
+      aggregate Order has crud {
         code: string
         factor: decimal
         operation rate(newFactor: decimal) {

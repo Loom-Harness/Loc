@@ -32,7 +32,7 @@ import { nodeFile } from "../../_helpers/node-layout.js";
 const SRC = `
 system Acme {
   subdomain Sales {
-    context S has scaffoldHandlers {
+    context S has handlers {
       aggregate Order audited {
         reference: string
         quantity: int
@@ -47,7 +47,7 @@ system Acme {
       }
     }
   }
-  api SalesApi has scaffoldApi(of: Sales)
+  api SalesApi has routes(of: Sales)
   storage primarySql { type: postgres }
   resource sState { for: S, kind: state, use: primarySql }
   deployable api {

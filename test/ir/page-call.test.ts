@@ -18,17 +18,17 @@ import { designClauseFor } from "../fixtures/corpus/backends.js";
 const system = (call: string, frontend = "react") => `
 system S {
   subdomain Notes {
-    context NotesCtx has scaffoldHandlers {
-      aggregate Note has crudish { title: string }
+    context NotesCtx has handlers {
+      aggregate Note has crud { title: string }
     }
   }
   subdomain Tasks {
-    context TasksCtx has scaffoldHandlers {
-      aggregate Task has crudish { name: string }
+    context TasksCtx has handlers {
+      aggregate Task has crud { name: string }
     }
   }
-  api NotesApi has scaffoldApi(of: Notes)
-  api TasksApi has scaffoldApi(of: Tasks)
+  api NotesApi has routes(of: Notes)
+  api TasksApi has routes(of: Tasks)
   storage db { type: postgres }
   resource notesState { for: NotesCtx, kind: state, use: db }
   resource tasksState { for: TasksCtx, kind: state, use: db }
@@ -125,14 +125,14 @@ describe("an api operation named as an OperationForm operand", () => {
   const form = (body: string) => `
 system S {
   subdomain Sales {
-    context SalesCtx has scaffoldHandlers {
-      aggregate Order has crudish {
+    context SalesCtx has handlers {
+      aggregate Order has crud {
         status: string
         operation ship(carrier: string) { status := carrier }
       }
     }
   }
-  api SalesApi has scaffoldApi(of: Sales)
+  api SalesApi has routes(of: Sales)
   storage db { type: postgres }
   resource st { for: SalesCtx, kind: state, use: db }
   deployable api { platform: node, contexts: [SalesCtx], dataSources: [st], serves: SalesApi, port: 3000 }
@@ -171,15 +171,15 @@ describe("an explicit permission probe on an api write", () => {
   const page = (cond: string, frontend = "react") => `
 system S {
   subdomain Sales {
-    context SalesCtx has scaffoldHandlers {
-      aggregate Order has crudish {
+    context SalesCtx has handlers {
+      aggregate Order has crud {
         status: string
         operation ship(carrier: string) when status == "new" { status := carrier }
         operation note(text: string) { status := text }
       }
     }
   }
-  api SalesApi has scaffoldApi(of: Sales)
+  api SalesApi has routes(of: Sales)
   storage db { type: postgres }
   resource st { for: SalesCtx, kind: state, use: db }
   deployable api { platform: node, contexts: [SalesCtx], dataSources: [st], serves: SalesApi, port: 3000 }
@@ -214,12 +214,68 @@ system S {
   });
 });
 
+describe("an OperationForm's onResult arms", () => {
+  const form = (formArgs: string) => `
+system S {
+  subdomain Sales {
+    context SalesCtx has handlers {
+      error Rejected { reason: string }
+      aggregate Order has crud {
+        status: string
+        operation ship(carrier: string): Order or Rejected {
+          status := carrier
+          return this
+        }
+      }
+    }
+  }
+  api SalesApi has routes(of: Sales)
+  storage db { type: postgres }
+  resource st { for: SalesCtx, kind: state, use: db }
+  deployable api { platform: node, contexts: [SalesCtx], dataSources: [st], serves: SalesApi, port: 3000 }
+  ui Web {
+    framework: react
+    page Board {
+      route: "/board/:id"
+      body: Stack { OperationForm { ${formArgs} } }
+    }
+  }
+  deployable web { platform: web, design: shadcn, targets: api, ui: Web, port: 3001 }
+}`;
+  const problems = async (formArgs: string) =>
+    validateLoomModel(await lowered(form(formArgs)))
+      .filter((d) => d.severity === "error")
+      .map((d) => `${d.code}: ${d.message}`);
+
+  it("takes a toast for the success and the error variant", async () => {
+    expect(
+      await problems(
+        'SalesApi.shipOrder, onResult: r => match r { Order o => toast("Shipped"), Rejected e => toast(e.reason) }',
+      ),
+    ).toEqual([]);
+  });
+
+  it("refuses an arm that is not a form effect", async () => {
+    const found = await problems(
+      "SalesApi.shipOrder, onResult: r => match r { Order o => 1, Rejected e => toast(e.reason) }",
+    );
+    expect(found.join("\n")).toMatch(/loom\.api-call-argument: .*neither/);
+  });
+
+  it("refuses onResult on a form that names no api operation", async () => {
+    const found = await problems(
+      'of: Order, op: ship, onResult: r => match r { Order o => toast("x") }',
+    );
+    expect(found.join("\n")).toMatch(/loom\.api-call-argument: .*names an api operation/);
+  });
+});
+
 describe("an explicit api route a page links to", () => {
   const model = (body: string, frontend = "react") =>
     `system S {
   subdomain Sales {
-    context SalesCtx has scaffoldHandlers {
-      aggregate Order has crudish { customerId: string }
+    context SalesCtx has handlers {
+      aggregate Order has crud { customerId: string }
       criterion OrdersByCustomer(customerId: string) of Order = this.customerId == customerId
       queryHandler ListOrdersByCustomer(customerId: string): Order[] {
         let r = Order.all(OrdersByCustomer(customerId))
@@ -227,7 +283,7 @@ describe("an explicit api route a page links to", () => {
       }
     }
   }
-  api SalesApi has scaffoldApi(of: Sales) {
+  api SalesApi has routes(of: Sales) {
     route GET "/orders/by_customer/{customerId}" -> SalesCtx.ListOrdersByCustomer
   }
   storage db { type: postgres }

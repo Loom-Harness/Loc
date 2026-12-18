@@ -12,8 +12,8 @@ system S {
   roles { hr }
   user { id: guid  role: string }
   subdomain Sub {
-    context C has scaffoldHandlers {
-      aggregate Driver has crudish { name: string  ssn: string mask unless currentUser.role == hr }
+    context C has handlers {
+      aggregate Driver has crud { name: string  ssn: string mask unless currentUser.role == hr }
       criterion BySsn(s: string) of Driver = this.ssn == s
       queryHandler GetDriverBySsn(s: string): Driver {
         if let d = Driver.find(BySsn(s)) { return d } else { notFound }
@@ -25,7 +25,7 @@ system S {
       }
     }
   }
-  api A has scaffoldApi(of: Sub) {
+  api A has routes(of: Sub) {
     route GET "/drivers/by_ssn/{s}" -> C.GetDriverBySsn
   }
   storage pg { type: postgres }

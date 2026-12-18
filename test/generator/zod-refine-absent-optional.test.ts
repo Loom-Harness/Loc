@@ -33,7 +33,7 @@ import { generateSystemFiles } from "../_helpers/generate.js";
 const SOURCE = `
   system Absent {
     subdomain Work {
-      context Tracking has scaffoldHandlers {
+      context Tracking has handlers {
         aggregate Task {
           title: string
           code: string
@@ -56,7 +56,7 @@ const SOURCE = `
         enum TaskStatus { Open Archived }
       }
     }
-    api TrackingApi has scaffoldApi(of: Work)
+    api TrackingApi has routes(of: Work)
     ui Console has scaffold(subdomains: [Work]) {
       api Tracking: TrackingApi
     }

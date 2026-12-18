@@ -37,16 +37,16 @@ import { parseString } from "../_helpers/parse.js";
 
 const CODE = "loom.destroy-form-of-unresolved";
 
-/** `Item` — `has crudish`, so it HAS a canonical destroy (negative control 1).
+/** `Item` — `has crud`, so it HAS a canonical destroy (negative control 1).
  *  `Ledger` — an explicit `destroy { }` (negative control 2).
  *  `Note` — neither, so `DestroyForm { of: Note }` has nothing to submit.
  *  `Gadget` — a value object: a resolvable NAME that is not an aggregate. */
 const wrap = (members: string) => `
 system Demo {
   subdomain S {
-    context Shop has scaffoldHandlers {
+    context Shop has handlers {
       valueObject Gadget { label: string }
-      aggregate Item has crudish { name: string }
+      aggregate Item has crud { name: string }
       aggregate Note { text: string }
       aggregate Ledger {
         title: string
@@ -55,7 +55,7 @@ system Demo {
       }
     }
   }
-  api ShopApi has scaffoldApi(of: S)
+  api ShopApi has routes(of: S)
   ui Web {
     framework: react
     api Shop: ShopApi
@@ -143,7 +143,7 @@ describe("loom.destroy-form-of-unresolved — the gate", () => {
   });
 
   // --- the two negative controls -------------------------------------------
-  it("stays quiet on a `has crudish` aggregate", async () => {
+  it("stays quiet on a `has crud` aggregate", async () => {
     expect(
       await codes(`page A(id: Item id) { route: "/a/:id"
       body: Stack { DestroyForm { of: Item } } }`),
@@ -179,7 +179,7 @@ describe("loom.destroy-form-of-unresolved — the gate", () => {
   it("names both spellings that give an aggregate a canonical destroy", async () => {
     const msg = await messageFor(`page A(id: Note id) { route: "/a/:id"
       body: Stack { DestroyForm { of: Note } } }`);
-    expect(msg).toContain("has crudish");
+    expect(msg).toContain("has crud");
     expect(msg).toContain("destroy { }");
   });
 

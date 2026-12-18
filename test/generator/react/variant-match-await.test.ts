@@ -15,9 +15,9 @@ import { generateSystemFiles } from "../../_helpers/generate.js";
 const STAGE2 = `
   error Failed { reason: string }
   system Shop {
-    api SalesApi has scaffoldApi(of: Sales) { httpStatus Failed -> 422 }
+    api SalesApi has routes(of: Sales) { httpStatus Failed -> 422 }
     subdomain Sales {
-      context Ordering has scaffoldHandlers {
+      context Ordering has handlers {
         aggregate Order {
           code: string
           operation placeOrder(): Order or Failed {
@@ -114,9 +114,9 @@ describe("React variant-`match await` (MVU Stage 2)", () => {
 // re-stamp one.
 const MULTI = `
   system Shop {
-    api SalesApi has scaffoldApi(of: Sales)
+    api SalesApi has routes(of: Sales)
     subdomain Sales {
-      context Ordering has scaffoldHandlers {
+      context Ordering has handlers {
         error Failed { reason: string }
         error Declined { code: int }
         aggregate Order {

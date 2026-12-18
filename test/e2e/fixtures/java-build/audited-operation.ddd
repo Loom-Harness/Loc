@@ -11,8 +11,8 @@
 // audit_records row with the before/after projections.
 system AuditSystem {
   subdomain Core {
-    context Ordering has scaffoldHandlers {
-      aggregate Order has crudish {
+    context Ordering has handlers {
+      aggregate Order has crud {
         reference: string
         status: string
         operation cancel() audited {
@@ -25,7 +25,7 @@ system AuditSystem {
       criterion OrdersByReference(reference: string) of Order = this.reference == reference
     }
   }
-  api OrderingApi has scaffoldApi(of: Core)
+  api OrderingApi has routes(of: Core)
   storage primary { type: postgres }
   resource orderingState { for: Ordering, kind: state, use: primary }
   deployable api {

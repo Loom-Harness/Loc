@@ -52,8 +52,8 @@ describe("append-only write checks", () => {
     expect(await appendOnlyDiags({ members: "operation peek(): int { return qty }" })).toEqual([]);
   });
 
-  it("refuses crudish, which synthesises an update and a destroy", async () => {
-    const msgs = await appendOnlyDiags({ header: "is appendOnly, has crudish" });
+  it("refuses crud, which synthesises an update and a destroy", async () => {
+    const msgs = await appendOnlyDiags({ header: "is appendOnly, has crud" });
     expect(msgs.some((m) => m.includes("operation '"))).toBe(true);
     expect(msgs.some((m) => m.includes("destroy '"))).toBe(true);
   });

@@ -29,7 +29,7 @@ function model(platform: Backend): string {
   system Ledger {
     subdomain Core {
       context Accounting {
-        aggregate Entry has crudish {
+        aggregate Entry has crud {
           memo: string
           amount: int
           invariant amount >= 0

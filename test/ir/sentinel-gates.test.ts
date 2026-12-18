@@ -51,10 +51,10 @@ async function codes(source: string): Promise<string[]> {
 
 const routeSys = (alpha: string, beta: string, framework: string) => `
 system RouteSys {
-  subdomain Work { context Ops has scaffoldHandlers {
-    aggregate Job has crudish { name: string }
+  subdomain Work { context Ops has handlers {
+    aggregate Job has crud { name: string }
   } }
-  api OpsApi has scaffoldApi(of: Work)
+  api OpsApi has routes(of: Work)
   storage pg { type: postgres }
   resource st { for: Ops, kind: state, use: pg }
   ui Console {
@@ -94,10 +94,10 @@ describe("loom.ui-page-route-collision", () => {
   // ---------------------------------------------------------------------
   const scaffoldSys = (customRoute: string, extra = "") => `
 system ScaffoldRoute {
-  subdomain Work { context Ops has scaffoldHandlers {
-    aggregate Job has crudish { name: string }
+  subdomain Work { context Ops has handlers {
+    aggregate Job has crud { name: string }
   } }
-  api OpsApi has scaffoldApi(of: Work)
+  api OpsApi has routes(of: Work)
   storage pg { type: postgres }
   resource st { for: Ops, kind: state, use: pg }
   ui Console has scaffold(aggregates: [Job]) {
@@ -122,10 +122,10 @@ ${extra}
     // purpose: the scaffold's override contract is by NAME.)
     const found = await codes(`
 system ThreeAtRoot {
-  subdomain Work { context Ops has scaffoldHandlers {
-    aggregate Job has crudish { name: string }
+  subdomain Work { context Ops has handlers {
+    aggregate Job has crud { name: string }
   } }
-  api OpsApi has scaffoldApi(of: Work)
+  api OpsApi has routes(of: Work)
   storage pg { type: postgres }
   resource st { for: Ops, kind: state, use: pg }
   ui Console {
@@ -157,8 +157,8 @@ system ThreeAtRoot {
 
 const stmtSys = (body: string, framework: string) => `
 system StmtSys {
-  api A has scaffoldApi(of: D)
-  subdomain D { context C has scaffoldHandlers {
+  api A has routes(of: D)
+  subdomain D { context C has handlers {
     aggregate Order { code: string }
   } }
   storage pg { type: postgres }
@@ -222,8 +222,8 @@ describe("loom.ui-body-statement-kind", () => {
 
 const propSys = (decls: string, body: string, framework: string) => `
 system PropSys {
-  api A has scaffoldApi(of: D)
-  subdomain D { context C has scaffoldHandlers {
+  api A has routes(of: D)
+  subdomain D { context C has handlers {
     valueObject Address { zip: string }
     aggregate Order { code: string  total: money }
   } }
@@ -321,8 +321,8 @@ describe("loom.frontend-prop-type-unsupported", () => {
 
 const flutterSys = (actionBody: string, framework = "flutter") => `
 system FlutterSys {
-  api A has scaffoldApi(of: D)
-  subdomain D { context C has scaffoldHandlers {
+  api A has routes(of: D)
+  subdomain D { context C has handlers {
     error Rejected { reason: string }
     aggregate Order {
       code: string

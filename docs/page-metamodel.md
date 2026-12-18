@@ -848,6 +848,29 @@ page OrderDetail {
 It renders the same form as `OperationForm { of: Order, op: ship }`. Naming an operation without
 calling it anywhere else, or naming a read, is `loom.api-call-argument`.
 
+`onResult:` matches the write's result. The operation declares `Order or Rejected`; an arm names a
+variant and runs one `toast(<text>)`. The success arm replaces the default toast and the dialog then
+closes; an error arm shows its toast and leaves the dialog open. The error body names its record by
+`type`, so two error variants are told apart by the record and never by status.
+
+```ddd
+OperationForm { SalesApi.shipOrder, onResult: r => match r {
+  Order o    => toast("Shipped")
+  Rejected e => toast(e.reason)
+} }
+```
+
+```tsx
+const result = await mut.mutateAsync(vals);
+const o = result; sonnerToast.success("Shipped");
+// catch (e)
+const problem = (e as { body?: any }).body;
+if (problem?.type === "/errors/rejected") { const e = problem; sonnerToast.error(e.reason); return; }
+```
+
+An arm that is not a `toast`, a lambda that is not `r => match r { … }`, or `onResult:` on a form that
+names no api operation is `loom.api-call-argument`.
+
 An explicit `route` of the api is named by the handler it reaches (`route GET "/orders/by_customer/{customerId}"
 -> SalesCtx.ListOrdersByCustomer` is `SalesApi.listOrdersByCustomer`), and a page reaches it as a link: only a GET
 route, only as the `href:` of an `Anchor`, with its path and query parameters as arguments.
@@ -1240,7 +1263,7 @@ of operations on the aggregate:
 | `X.all` (optionally `(page, size, sortKey, sortDir)`) | the auto-`findAll` — paged by default (§9.2) |
 | `X.byId(id)` | the by-id fetch |
 | `X.history(id)` | the derived entity trail, on an **audited** aggregate ([`audit.md`](audit.md)) |
-| `X.<find>(args…)` | any `find` declared on `X`'s repository — including the paged `findAllBy<Criterion>` that `scaffoldPaged` synthesizes |
+| `X.<find>(args…)` | any `find` declared on `X`'s repository — including the paged `findAllBy<Criterion>` that `pagedHandler` synthesizes |
 | `<apiHandle>.<Projection>` | a readable query-time projection ([`projections`](language.md)) |
 
 Anything else names no declaration, and is refused with
@@ -1300,9 +1323,9 @@ scaffold(workflows: [placeOrder]) → page PlaceOrderWorkflow (+ the shared Work
 
 Siblings in the family, documented in [`scaffold-macros.md`](scaffold-macros.md):
 `scaffoldSubdomain` / `scaffoldContext` / `scaffoldAggregate` / `scaffoldWorkflow`
-(the ui-side composers and leaves), `scaffoldApi` / `scaffoldHandlers` /
-`scaffoldPaged` / `scaffoldPagedApi` (the api/context side), and
-**`scaffoldDashboard`** (target `context`), which emits one singleton query-time
+(the ui-side composers and leaves), `routes` / `handlers` /
+`pagedHandler` / `pagedRoute` (the api/context side), and
+**`dashboard`** (target `context`), which emits one singleton query-time
 `projection` per aggregate — a row count plus a sum per numeric/money field,
 aggregated in SQL — while the ui-side `scaffold` grows `Home` a matching row of
 `Stat` tiles bound to it (a money tile through `Money`).  Both halves derive the
@@ -1839,7 +1862,7 @@ real sort + pagination on HEEx).
 - [`actions.md`](actions.md) — named `action`s, lambda-vs-action, `match await`,
   the effect marker, error variants.
 - [`scaffold-macros.md`](scaffold-macros.md) — the macro stdlib (`scaffold`
-  family incl. `scaffoldDashboard`, `crudish`, `softDelete`) and what `unfold`
+  family incl. `dashboard`, `crud`, `softDelete`) and what `unfold`
   writes back.
 - [`customization-gradient.md`](customization-gradient.md) — the no-code →
   full-code override path.

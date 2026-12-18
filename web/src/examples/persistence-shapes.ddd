@@ -21,7 +21,7 @@
 system PersistenceShapes {
 
   subdomain Ledger {
-    context Ledger has scaffoldHandlers {
+    context Ledger has handlers {
 
       enum AccountKind { Personal, Business }
 
@@ -35,11 +35,11 @@ system PersistenceShapes {
       }
 
       // Each concrete is its own table; both inherit owner / kind and add
-      // their own columns.  `has crudish` gives them create/update/destroy.
-      aggregate CheckingAccount extends Account has crudish {
+      // their own columns.  `has crud` gives them create/update/destroy.
+      aggregate CheckingAccount extends Account has crud {
         overdraftLimit: money check overdraftLimitCannotBeNegative: overdraftLimit >= 0
       }
-      aggregate SavingsAccount extends Account has crudish {
+      aggregate SavingsAccount extends Account has crud {
         interestRate: decimal check interestRateMustBeBetweenZeroAndOne: interestRate >= 0 && interestRate <= 1
       }
 
@@ -47,7 +47,7 @@ system PersistenceShapes {
       // --- money primitive -----------------------------------------------
       // `money` is the whole field (not wrapped in a value object).
       // Arithmetic is closed: money ± money → money, money × decimal → money.
-      aggregate Invoice has crudish {
+      aggregate Invoice has crud {
         subtotal: money
         taxRate: decimal check taxRateMustBeBetweenZeroAndOne: taxRate >= 0 && taxRate <= 1
         metadata: json                    // opaque JSON primitive
@@ -67,7 +67,7 @@ system PersistenceShapes {
       // --- shape: document -----------------------------------------------
       // The whole aggregate (root + contained items) serialises to one
       // JSONB blob.  Document/embedded aggregates use an explicit
-      // canonical create (no crudish hard-delete on a blob).
+      // canonical create (no crud hard-delete on a blob).
       aggregate Receipt {
         store: string check storeIsRequired: store.trim().length > 0
         contains lines: ReceiptLine[]
@@ -119,7 +119,7 @@ system PersistenceShapes {
   storage primary { type: postgres }
   resource ledgerState { for: Ledger, kind: state, use: primary, shape: { Receipt: document, TagList: embedded }, inheritanceUsing: { Account: ownTable, CheckingAccount: ownTable, SavingsAccount: ownTable } }
 
-  api LedgerApi has scaffoldApi(of: Ledger)
+  api LedgerApi has routes(of: Ledger)
   deployable api {
     platform: dotnet
     contexts: [Ledger]
