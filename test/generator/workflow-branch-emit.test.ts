@@ -16,12 +16,11 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 // ---------------------------------------------------------------------------
 
 const SRC = (platform: string): string => `
-system R { subdomain S { context A with scaffoldHandlers {
-  aggregate P with crudish {
+system R { subdomain S { context A has handlers {
+  aggregate P has crud {
     name: string
     operation kick() { emit Kick { p: id, name: name } }
   }
-  repository Ps for P { }
   criterion Named(n: string) of P = name == n
   event Hit { at: datetime }
   event Missed { at: datetime }
@@ -30,22 +29,22 @@ system R { subdomain S { context A with scaffoldHandlers {
   event Kick { p: P id, name: string }
   channel Life { carries: [Kick, Reacted] delivery: broadcast retention: ephemeral }
   workflow ThenEmit transactional { create(n: string) {
-    if let p = Ps.find(Named(n)) { emit Hit { at: now() } }
+    if let p = P.find(Named(n)) { emit Hit { at: now() } }
   } }
   workflow ElseEmit { create(n: string) {
-    if let p = Ps.find(Named(n)) { precondition true } else { emit Missed { at: now() } }
+    if let p = P.find(Named(n)) { precondition true } else { emit Missed { at: now() } }
   } }
   workflow LoopEmit { create(n: string) {
-    let xs = Ps.all(Named(n), page: { offset: 0, limit: 10 })
+    let xs = P.all(Named(n), page: { offset: 0, limit: 10 })
     for x in xs { emit Looped { at: now() } }
   } }
   workflow React { pId: P id
     create(k: Kick) by k.p {
-      if let p = Ps.find(Named(k.name)) { emit Reacted { at: now() } }
+      if let p = P.find(Named(k.name)) { emit Reacted { at: now() } }
     }
   }
 } }
-  api SApi with scaffoldApi(of: S)
+  api SApi has routes(of: S)
   storage primary { type: postgres }
   resource a { for: A, kind: state, use: primary }
   deployable api { platform: ${platformSource(platform)}, contexts: [A], dataSources: [a], port: 3000 serves: SApi }

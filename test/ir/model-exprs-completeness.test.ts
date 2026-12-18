@@ -82,9 +82,7 @@ describe("model-wide expression enumeration", () => {
         "TestStmtIR.expr",
         "TestE2EIR.statements",
         "SeedRowIR.fields",
-        "LayoutIR.header",
         "MenuMetaIR.entries",
-        "MenuLinkIR.props",
         "UiNotificationIR.toasts",
         "BackfillIntentIR.value",
       ]) {

@@ -41,8 +41,6 @@ const src = (body: string) => `
     criterion BigW of Widget = size > 10
     retrieval OrderQ(p: Priority) of Order { where HighP }
     retrieval WidgetQ of Widget { where BigW }
-    repository Orders for Order { }
-    repository Widgets for Widget { }
     workflow W {
       create(orderId: Order id) {
         ${body}

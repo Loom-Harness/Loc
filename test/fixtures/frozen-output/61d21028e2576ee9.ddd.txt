@@ -38,7 +38,7 @@
 // (CS8620 under /warnaserror otherwise — `Cost` carries a wire rule).
 system VoFieldDefault {
   subdomain Billing {
-    context Invoicing with scaffoldHandlers {
+    context Invoicing has handlers {
       enum Tier { free  paid }
 
       valueObject Cost {
@@ -47,7 +47,7 @@ system VoFieldDefault {
         invariant amount >= 0
       }
 
-      aggregate Invoice with crudish {
+      aggregate Invoice has crud {
         reference: string
         // The subject of the fixture: a VO-typed default.
         total: Cost = Cost { amount: 0, currency: "USD" }
@@ -65,11 +65,10 @@ system VoFieldDefault {
         discount: Cost?
       }
 
-      repository Invoices for Invoice { }
     }
   }
 
-  api BillingApi with scaffoldApi(of: Billing)
+  api BillingApi has routes(of: Billing)
   storage primary { type: postgres }
   resource invoicingState { for: Invoicing, kind: state, use: primary }
 
@@ -88,7 +87,7 @@ system VoFieldDefault {
     expect(read.seats).toBe(1)
     expect(read.tags.length).toBe(0)
 
-    // The rest of the crudish surface, so every derived route has a runtime
+    // The rest of the crud surface, so every derived route has a runtime
     // caller.  `update` matters on its own: its request DTO carries the VO
     // fields as REQUIRED (no default), which is the branch the create path's
     // nullable-param fix must not have disturbed.

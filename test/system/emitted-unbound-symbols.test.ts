@@ -53,8 +53,6 @@ system ScopeVo {
       position: int
     }
     aggregate Dock { berths: Berth[]  name: string }
-    repository Ships for Ship { }
-    repository Docks for Dock { }
   }
   storage primary { type: postgres }
   resource s { for: V, kind: state, use: primary }
@@ -69,7 +67,6 @@ system ScopeClaim {
   user { id: string  role: string  memberId: Member id? }
   context V {
     aggregate Member { name: string  derived display: string = name }
-    repository Members for Member { }
   }
   storage primary { type: postgres }
   resource s { for: V, kind: state, use: primary }
@@ -88,7 +85,6 @@ system ScopeWf {
       title: string
       operation submit() { emit Submitted { doc: id } }
     }
-    repository Docs for Doc { }
     channel Flow { carries: Submitted }
     workflow Review {
       doc: Doc id

@@ -24,10 +24,10 @@
 // fix.
 system TransactionalWorkflowEventRollback {
   subdomain Bank {
-    context Ledger with scaffoldHandlers {
+    context Ledger has handlers {
       event Debited { acct: Acct id, amount: int }
 
-      aggregate Acct with crudish {
+      aggregate Acct has crud {
         name: string
         balance: int
 
@@ -37,10 +37,8 @@ system TransactionalWorkflowEventRollback {
           emit Debited { acct: id, amount: amount }
         }
       }
-      repository Accts for Acct { }
 
       aggregate Audit { note: string }
-      repository Audits for Audit { }
 
       // The consumer whose side effect must not survive a rollback.
       workflow onDebit {
@@ -51,7 +49,7 @@ system TransactionalWorkflowEventRollback {
       // Commits: its `Debited` reaches the reactor once, after the commit.
       workflow debitOnce transactional {
         create(src: Acct id) {
-          let s = Accts.get(src)
+          let s = Acct.get(src)
           s.debit(10)
         }
       }
@@ -60,8 +58,8 @@ system TransactionalWorkflowEventRollback {
       // first handle's save has already drained its `Debited`.
       workflow debitTwice transactional {
         create(src: Acct id) {
-          let first = Accts.get(src)
-          let second = Accts.get(src)
+          let first = Acct.get(src)
+          let second = Acct.get(src)
           first.debit(10)
           second.debit(10)
         }
@@ -69,7 +67,7 @@ system TransactionalWorkflowEventRollback {
     }
   }
 
-  api LedgerApi with scaffoldApi(of: Bank)
+  api LedgerApi has routes(of: Bank)
   storage pg { type: postgres }
   resource ledgerState { for: Ledger, kind: state, use: pg }
 
@@ -110,7 +108,7 @@ system TransactionalWorkflowEventRollback {
     let direct = api.audits.all()
     expect(direct.total).toBe(2)
 
-    // The rest of the crudish surface, so every derived route has a caller.
+    // The rest of the crud surface, so every derived route has a caller.
     api.accts.update(a, { name: "renamed", balance: 85 })
     let accts = api.accts.all()
     expect(accts.total).toBe(1)

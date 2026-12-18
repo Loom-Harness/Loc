@@ -23,13 +23,12 @@ const system = (
 ): string => `
   system Demo {${i18n}
     subdomain S {
-      context C with scaffoldHandlers {
-        aggregate Doc with crudish { name: string }
-        repository Docs for Doc { }
+      context C has handlers {
+        aggregate Doc has crud { name: string }
       }
     }
-    api DemoApi with scaffoldApi(of: S)
-    ui Web with scaffold(subdomains: [S]) {
+    api DemoApi has routes(of: S)
+    ui Web has scaffold(subdomains: [S]) {
       framework: ${framework}
       api Ops: DemoApi${uiBody}
     }
@@ -187,7 +186,7 @@ describe("Svelte — t() and getLocale() read a $state, no remount", () => {
 // ---------------------------------------------------------------------------
 // Census: no remount key anywhere, and every `t` / `getLocale` a generated file
 // imports comes from the reactive adapter.  Walks EVERY emitted file (pages,
-// components, layouts, shell, data-grid children, pack helpers), so a new
+// components, shell, data-grid children, pack helpers), so a new
 // emitter that imports from `i18n` directly fails here.
 // ---------------------------------------------------------------------------
 
@@ -195,7 +194,6 @@ const CENSUS_UI = `
       page About {
         route: "/about"
         title: "About us"
-        layout: Frame
         state { entries: string[] }
         body: Stack {
           Heading { "All the documents" },
@@ -205,10 +203,7 @@ const CENSUS_UI = `
       }`;
 
 const censusSystem = (framework: "vue" | "svelte", design: string): string =>
-  system(framework, design, CENSUS_UI).replace(
-    "api DemoApi with scaffoldApi(of: S)",
-    "api DemoApi with scaffoldApi(of: S)\n    layout Frame {\n      header { LocaleSwitcher {} }\n      main\n    }",
-  );
+  system(framework, design, CENSUS_UI);
 
 /** Path an import specifier resolves to, relative to the project root. */
 const resolveSpec = (importer: string, spec: string): string => {
@@ -273,7 +268,7 @@ describe("reactive-adapter census — no remount, no direct i18n import of t / g
           }
         }
       }
-      // Pages, components, layouts, shell, helpers all ride the adapter.
+      // Pages, components, shell, helpers all ride the adapter.
       expect(fromAdapter).toBeGreaterThan(2);
     });
 
@@ -398,7 +393,7 @@ describe("one locale for text, formatting and the API", () => {
       const design = { vue: "vuetify", svelte: "flowbite", angular: "angularMaterial" }[framework];
       // The scaffold's own pages carry text, so use a hand-written ui.
       const src = system(framework, design, off)
-        .replace("ui Web with scaffold(subdomains: [S]) {", "ui Web {")
+        .replace("ui Web has scaffold(subdomains: [S]) {", "ui Web {")
         .replace(/\n\s*framework: \w+/, `\n      framework: ${framework}`);
       const files = await generateSystemFiles(src);
       expect(file(files, "src/lib/locale.ts")).toBeUndefined();
@@ -432,7 +427,7 @@ describe("LocaleSwitcher primitive", () => {
   ] as const) {
     it(`${framework}: ships the locale runtime when the switcher is the only i18n-relevant thing`, async () => {
       const src = system(framework, design, alone)
-        .replace("ui Web with scaffold(subdomains: [S]) {", "ui Web {")
+        .replace("ui Web has scaffold(subdomains: [S]) {", "ui Web {")
         .replace(/\n\s*framework: \w+/, `\n      framework: ${framework}`);
       const files = await generateSystemFiles(src);
       expect(file(files, runtime)).toBeDefined();

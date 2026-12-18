@@ -26,17 +26,16 @@ function system(platform: string): string {
   return `
 system PS {
   subdomain D {
-    context Shop with scaffoldHandlers {
-      aggregate Order with crudish {
+    context Shop has handlers {
+      aggregate Order has crud {
         code: string
         qty: int
         invariant qty >= 1
         operation bump(n: int) { qty := qty + n }
       }
-      repository Orders for Order { }
     }
   }
-  api A with scaffoldApi(of: D)
+  api A has routes(of: D)
   storage primary { type: postgres }
   resource st { for: Shop, kind: state, use: primary }
   deployable d { platform: ${platformSource(platform)}, contexts: [Shop], dataSources: [st], serves: A, port: 8080 }
@@ -85,17 +84,16 @@ describe("RS-10 · rehydration trusts the store (static, node + python)", () => 
     const files = await generateSystemFiles(`
 system PS {
   subdomain D {
-    context Shop with scaffoldHandlers {
+    context Shop has handlers {
       aggregate Order {
         code: string
         contains lines: Line[]
         entity Line { sku: string }
         operation addLine(sku: string) { lines += Line { sku: sku } }
       }
-      repository Orders for Order { }
     }
   }
-  api A with scaffoldApi(of: D)
+  api A has routes(of: D)
   storage primary { type: postgres }
   resource st { for: Shop, kind: state, use: primary }
   deployable d { platform: node, contexts: [Shop], dataSources: [st], serves: A, port: 8080 }

@@ -4,16 +4,15 @@
 // page/pageSize → wire envelope) under `mix compile --warnings-as-errors`.
 system PagedShop {
   subdomain Sales {
-    context Orders with scaffoldHandlers {
+    context Orders has handlers {
       aggregate Order {
         code: string
         region: string
       }
-      repository Orders for Order
       criterion OrdersInRegion(region: string) of Order = this.region == region
     }
   }
-  api OrdersApi with scaffoldApi(of: Sales)
+  api OrdersApi has routes(of: Sales)
   storage primary { type: postgres }
   resource ordersState { for: Orders, kind: state, use: primary }
   deployable api {

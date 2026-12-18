@@ -5,7 +5,7 @@
 // tick or to a `crossTenant` event.  It runs as the system principal with no
 // tenant, so tenant work — creating a tenant-owned row, raising a tenant
 // event, sending a command — has no tenant to run in.  It does that work only
-// inside a tenant scope block, `as tenant o { … }`, whose body runs as the
+// inside a `with organizationContext.org = o.tenantId { … }` block, whose body runs as the
 // system principal of row `o`'s tenant:
 //
 //   - a registry row (the tenant registry) is its own tenant — `o.id`;

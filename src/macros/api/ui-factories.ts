@@ -278,7 +278,7 @@ export function bodyProp(expr: Expression): BodyProp {
   return bp;
 }
 
-/** A single entry inside a `menu { ... }` block — `name: value`
+/** A single entry of a page's menu metadata — a `name: value`
  * pair such as `section: "Orders"` or `hidden: true`. */
 function menuMetaEntry(name: string, value: Expression): MenuMetaEntry {
   const origin = _currentOrigin();
@@ -287,14 +287,14 @@ function menuMetaEntry(name: string, value: Expression): MenuMetaEntry {
   return e;
 }
 
-/** The `menu { … }` prop block on a page.  Accepts a record of
+/** The menu-metadata prop block of a scaffolded page.  Accepts a record of
  * `name -> Expression` entries; the macro author builds the
  * values via stringLit/boolLit. */
 export function pageMenuMeta(entries: Record<string, Expression>): PageMenuMeta {
   const origin = _currentOrigin();
   const entryNodes = Object.entries(entries).map(([k, v]) => menuMetaEntry(k, v));
   const meta: PageMenuMeta = _tag(
-    mkPageMenuMeta({ $type: "PageMenuMeta", entries: entryNodes }),
+    mkPageMenuMeta({ $type: "PageMenuMeta", legacySpelling: false, entries: entryNodes }),
     origin,
   );
   entryNodes.forEach((e, i) => {

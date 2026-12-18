@@ -20,7 +20,6 @@ const SRC = `
       invariant !isBlank(customerName)
       derived gross: decimal = taxed(net, 20)
     }
-    repository Invoices for Invoice { }
   }
 `;
 
@@ -33,17 +32,16 @@ const SYSTEM = `
 
   system Billing {
     subdomain S {
-      context Sales with scaffoldHandlers {
+      context Sales has handlers {
         aggregate Invoice {
           customerName: string
           net: int
           invariant !isBlank(customerName)
           derived gross: decimal = taxed(net, 20)
         }
-        repository Invoices for Invoice { }
       }
     }
-    api A with scaffoldApi(of: S)
+    api A has routes(of: S)
     storage pg { type: postgres }
     resource st { for: Sales, kind: state, use: pg }
     deployable app { platform: node  contexts: [Sales]  dataSources: [st]  serves: A }

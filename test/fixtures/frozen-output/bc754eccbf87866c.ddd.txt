@@ -1,7 +1,7 @@
 
 system KwLedger {
   subdomain Core {
-    context Accounts with scaffoldHandlers {
+    context Accounts has handlers {
       event Opened { account: Account id, end: string }
       event Deposited { account: Account id, after: int }
       aggregate Account persistedAs: eventLog {
@@ -22,10 +22,9 @@ system KwLedger {
           balance := balance + rescue.after
         }
       }
-      repository Accounts for Account { }
     }
   }
-  api LedgerApi with scaffoldApi(of: Core)
+  api LedgerApi has routes(of: Core)
   storage pg { type: postgres }
   resource accountsLog { for: Accounts, kind: eventLog, use: pg }
   deployable api { platform: elixir design: coreComponents, contexts: [Accounts], dataSources: [accountsLog], serves: LedgerApi, port: 4000 }

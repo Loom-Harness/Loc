@@ -92,13 +92,13 @@ runtimes, an end-to-end test.  It ships as
 ```ddd
 system Acme {
   subdomain Sales {
-    context Orders with scaffoldHandlers {
+    context Orders has handlers {
 
       enum OrderStatus { Draft, Confirmed, Shipped, Cancelled }
 
       event OrderConfirmed { order: Order id, at: datetime }
 
-      aggregate Order with crudish {
+      aggregate Order has crud {
         customerId: string check customerIdIsRequired: customerId.trim().length > 0
         status: OrderStatus
         placedAt: datetime
@@ -134,18 +134,16 @@ system Acme {
         }
       }
 
-      repository Orders for Order { }
     }
   }
 
   subdomain Catalog {
-    context Products with scaffoldHandlers {
-      aggregate Product with crudish {
+    context Products has handlers {
+      aggregate Product has crud {
         sku: string check skuIsRequired: sku.trim().length > 0
         price: Money
         derived display: string = sku
       }
-      repository Products for Product { }
     }
   }
 
@@ -154,11 +152,11 @@ system Acme {
   resource productState { for: Products, kind: state, use: primary }
 
   // Pick the runtime: node, dotnet, python, java or elixir.  Switch any time.
-  api SalesApi with scaffoldApi(of: Sales)
-  api CatalogApi with scaffoldApi(of: Catalog)
+  api SalesApi has routes(of: Sales)
+  api CatalogApi has routes(of: Catalog)
   deployable api { platform: node, contexts: [Orders, Products], dataSources: [orderState, productState], port: 3000, serves: [SalesApi, CatalogApi] }
 
-  ui WebApp with scaffold(subdomains: [Sales, Catalog]) { }
+  ui WebApp has scaffold(subdomains: [Sales, Catalog]) { }
 
   // React frontend targets any backend; design pack swappable.
   deployable webApp {
@@ -293,7 +291,7 @@ test runs against whichever runtime you point it at.
 | [`timers.ddd`](examples/timers.ddd) | `timerSource` &mdash; time as an event source feeding workflows. |
 | [`seeding.ddd`](examples/seeding.ddd) | Database seeding in the top-level context form. |
 | [`tasks-vanilla.ddd`](examples/tasks-vanilla.ddd) | Plain Phoenix + Ecto on `platform: elixir`. |
-| [`lifecycle.ddd`](examples/lifecycle.ddd) | Canonical CRUD lifecycle via `crudish`. |
+| [`lifecycle.ddd`](examples/lifecycle.ddd) | Canonical CRUD lifecycle via `crud`. |
 | [`document.ddd`](examples/document.ddd) | The three saving shapes: relational, `document`, `embedded`. |
 | [`vue-showcase.ddd`](examples/vue-showcase.ddd) | The acme system with a `platform: web` frontend (Vuetify pack). |
 | [`svelte-shop.ddd`](examples/svelte-shop.ddd) | A themed system with a Svelte frontend. |
@@ -303,7 +301,7 @@ test runs against whichever runtime you point it at.
 ```
 src/
   language/        # Langium grammar, scoping, themed validators, type system, LSP, .ddd printer
-  macros/          # macro pipeline — expander, registry, authoring API, stdlib (scaffold/softDelete/crudish)
+  macros/          # macro pipeline — expander, registry, authoring API, stdlib (scaffold/softDelete/crud)
   ir/              # IR types, lowering, enrichment, validation
   generator/
     typescript/    # shared TypeScript emitter (consumed by the Hono backend)
@@ -351,7 +349,7 @@ What you get: syntax highlighting, hover with inferred types,
 go-to-definition (including member access), type-driven completion,
 workspace symbols (Cmd+T), a "Loom: Generate from current file"
 command, and an "Unfold macro" code action that rewrites a
-`with X(...)` clause into its expanded source in place.  See
+`has X(...)` item into its expanded source in place.  See
 [`vscode/README.md`](vscode/README.md) for details.
 
 ## Documentation

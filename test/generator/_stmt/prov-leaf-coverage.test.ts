@@ -134,8 +134,8 @@ it("the emitted node snapshot line names the leaf behind the convert", async () 
   const files = await generateSystemFiles(`
 system ProvSys {
   subdomain Ordering {
-    context Ordering with scaffoldHandlers {
-      aggregate Order with crudish {
+    context Ordering has handlers {
+      aggregate Order has crud {
         reference: string
         subtotal: decimal
         factor: decimal
@@ -147,12 +147,11 @@ system ProvSys {
         }
         derived display: string = reference
       }
-      repository Orders for Order { }
     }
   }
   storage primary { type: postgres }
   resource orderingState { for: Ordering, kind: state, use: primary }
-  api OrderingApi with scaffoldApi(of: Ordering)
+  api OrderingApi has routes(of: Ordering)
   deployable api { platform: node contexts: [Ordering] dataSources: [orderingState] serves: OrderingApi port: 4400 }
 }`);
   const domain = [...files].find(([p]) => /ordering\/order\.ts$/.test(p))?.[1] ?? "";

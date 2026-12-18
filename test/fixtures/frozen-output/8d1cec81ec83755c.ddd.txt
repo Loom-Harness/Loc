@@ -1,13 +1,12 @@
 
   system Smoke {
-    api SalesApi with scaffoldApi(of: Sales)
+    api SalesApi has routes(of: Sales)
     subdomain Sales {
-      context Orders with scaffoldHandlers {
-        aggregate Order with crudish {
+      context Orders has handlers {
+        aggregate Order has crud {
           customerId: string
           operation addNote(reason: string) { }
         }
-        repository Orders for Order { }
       }
     }
     ui WebApp {

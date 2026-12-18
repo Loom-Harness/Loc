@@ -12,8 +12,8 @@
 system ActionShowcase {
 
   subdomain Sales {
-    context Sales with scaffoldHandlers {
-      aggregate Order with crudish {
+    context Sales has handlers {
+      aggregate Order has crud {
         customerId: string
         status: string
         operation confirm() { }
@@ -23,13 +23,12 @@ system ActionShowcase {
         operation note(memo: string = this.customerId) { status := memo }
         derived display: string = customerId
       }
-      repository Orders for Order { }
     }
   }
 
-  api SalesApi with scaffoldApi(of: Sales)
+  api SalesApi has routes(of: Sales)
 
-  ui WebApp with scaffold(aggregates: [Order]) {
+  ui WebApp has scaffold(aggregates: [Order]) {
     api Sales: SalesApi
 
     // Hand-authored panel: instance-qualified Action buttons bound to

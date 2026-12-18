@@ -4,7 +4,7 @@
 // (`src/util/builtin-aggregates.ts`):
 //
 //   enum AuditKind { change, read, disclosure }
-//   aggregate AuditEntry with appendOnly {
+//   aggregate AuditEntry is appendOnly {
 //     kind: AuditKind  targetType: string  targetId: string  action: string
 //     commandId: string  before: json?  after: json?  fields: json?
 //     actor: json?  operatingOrg: string?  at: datetime

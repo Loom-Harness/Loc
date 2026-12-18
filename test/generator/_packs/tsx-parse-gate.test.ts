@@ -51,9 +51,9 @@ function source(design: string): string {
   return `
 system X {
   subdomain S {
-    context C with scaffoldHandlers {
+    context C has handlers {
       enum St { Open, Closed }
-      aggregate Ticket with crudish {
+      aggregate Ticket has crud {
         st: St
         weight: int
         derived display: string = "t"
@@ -72,7 +72,6 @@ system X {
         operation default() { weight := 1 }
         operation typeof() { weight := 2 }
       }
-      repository Tickets for Ticket { }
       projection ByStatus {
         st: St
         tickets: int
@@ -82,8 +81,8 @@ system X {
       }
     }
   }
-  api TicketApi with scaffoldApi(of: S)
-  ui Web with scaffold(subdomains: [S]) {
+  api TicketApi has routes(of: S)
+  ui Web has scaffold(subdomains: [S]) {
     framework: react
     api S: TicketApi
     page Dash {

@@ -107,7 +107,6 @@ export function withParentFirstSaves(st: WorkflowStmtIR): WorkflowStmtIR {
         arms: st.arms.map((a) => ({ ...a, savesInArm: left(a.body, a.savesInArm) })),
         savesInElse: left(st.elseBody ?? [], st.savesInElse),
       };
-    case "as-tenant":
     case "with-org":
       return { ...st, savesInScope: left(st.body, st.savesInScope) };
     case "precondition":
@@ -128,7 +127,6 @@ export function withParentFirstSaves(st: WorkflowStmtIR): WorkflowStmtIR {
     case "domain-service-call":
     case "not-found":
     case "send":
-    case "step":
       return st;
     default: {
       const _exhaustive: never = st;

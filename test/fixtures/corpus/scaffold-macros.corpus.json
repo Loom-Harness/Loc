@@ -1,5 +1,5 @@
 {
-  "title": "stdlib macros — crudish (create/update/destroy) + softDeletable capability + softDelete ops",
+  "title": "stdlib macros — crud (create/update/destroy) + softDeletable capability + softDelete ops",
   "doc": "scaffold-macros",
   "backends": "ALL"
 }

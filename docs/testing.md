@@ -146,7 +146,7 @@ A fixture with a `test e2e` block also enters the **api-caller census**
 its `test e2e` blocks:
 
 - **call every derived route** of every aggregate a backend deployable serves
-  — the crudish `create` / `getById` / `update` / `destroy` / `all`, each
+  — the crud `create` / `getById` / `update` / `destroy` / `all`, each
   declared operation and each find. An operation with no caller fails the
   census unless the sidecar pins it under `apiCaller.uncalled`
   (`"<operationId>": "<class>"`, a key of `R` in
@@ -449,7 +449,7 @@ fails the fast suite.
 
 | Workflow | Local command | Needs |
 |---|---|---|
-| `test.yml` | `npm test` (shards: `-- --project unit --project mocked --shard=i/4`; corpus job: `-- --project corpus` then `npm run test:ledger-collision`; nightly coverage: `npm run test:coverage`, which runs under a 90 s `testTimeout` because v8 instrumentation roughly doubles wall time — the uninstrumented suite keeps its 30 s budget); lint job: `npm run lint && npm run test:biome-gen && npm run test:typecheck && npm run test:contrast && cd web && npx tsc -b && npm run test:ddl` | — |
+| `test.yml` | `npm test` (shards: `-- --project unit --project mocked --shard=i/4`; corpus job, 4 shards: `-- --project corpus --shard=i/4` (shard 1 also runs the ledger step: `npm run test:ledger-collision`); nightly coverage: `npm run test:coverage`, which runs under a 90 s `testTimeout` because v8 instrumentation roughly doubles wall time — the uninstrumented suite keeps its 30 s budget); lint job: `npm run lint && npm run test:biome-gen && npm run test:typecheck && npm run test:contrast && cd web && npx tsc -b && npm run test:ddl` | — |
 | `langium-generated.yml` | `npm run langium:generate && git diff --exit-code src/language/generated` | — |
 | `workflow-lint.yml` | `docker run --rm -e SHELLCHECK_OPTS=--severity=warning -v "$PWD":/repo -w /repo rhysd/actionlint:latest -pyflakes= -color .github/workflows/*.yml` (CI's flags; without them shellcheck's style findings fail it) | docker |
 | `pr-gate.yml` | nothing to run — it aggregates the other checks; its decision core: `npx vitest run test/system/pr-gate.test.ts` | — |

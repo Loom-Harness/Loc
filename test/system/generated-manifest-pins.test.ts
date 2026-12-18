@@ -166,23 +166,21 @@ const PACK_SYSTEM = (platform: string, design: string): string =>
   platform === "elixir"
     ? `
 system PackPins {
-  subdomain Sales { context Sales with scaffoldHandlers {
+  subdomain Sales { context Sales has handlers {
     aggregate Customer { name: string  derived display: string = name }
-    repository Customers for Customer { }
   } }
-  api SalesApi with scaffoldApi(of: Sales)
-  ui Admin with scaffold(subdomains: [Sales]) { }
+  api SalesApi has routes(of: Sales)
+  ui Admin has scaffold(subdomains: [Sales]) { }
   storage primary { type: postgres }
   resource salesState { for: Sales, kind: state, use: primary }
   deployable app { platform: elixir  design: ${design}  contexts: [Sales]  dataSources: [salesState]  serves: SalesApi  ui: Admin  port: 4000 }
 }`
     : `
 system PackPins {
-  subdomain Sales { context Sales with scaffoldHandlers {
+  subdomain Sales { context Sales has handlers {
     aggregate Customer { name: string }
-    repository Customers for Customer { }
   } }
-  api SalesApi with scaffoldApi(of: Sales)
+  api SalesApi has routes(of: Sales)
   storage primary { type: postgres }
   resource salesState { for: Sales, kind: state, use: primary }
   ui WebApp {

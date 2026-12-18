@@ -109,7 +109,7 @@ export function pagedRunSortColumns(
 /** The `requires` gates a paged-run handler's body opens with — rendered by
  *  every backend's paged route BEFORE the run, a 403 on failure.  A body
  *  statement is the handler's only gate surface (a handler carries no header
- *  `requires`), and `scaffoldPaged(requires: <Policy>)` splices exactly one. */
+ *  `requires`), and `pagedHandler(requires: <Policy>)` splices exactly one. */
 export function pagedRunGates(
   h: Pick<QueryHandlerIR, "statements">,
 ): Extract<WorkflowStmtIR, { kind: "requires" }>[] {

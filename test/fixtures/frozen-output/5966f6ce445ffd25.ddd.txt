@@ -29,10 +29,10 @@
 // and the dispatch path the two share is the same one).
 system ProjectionImplicitSub {
   subdomain Orders {
-    context Orders with scaffoldHandlers {
+    context Orders has handlers {
       enum BoardStatus { Placed Shipped }
 
-      aggregate Order with crudish {
+      aggregate Order has crud {
         customerId: string
         status: string
         operation place() {
@@ -46,7 +46,6 @@ system ProjectionImplicitSub {
           emit OrderShipped { orderRef: id, at: now() }
         }
       }
-      repository Orders for Order { }
 
       event OrderPlaced  { orderRef: Order id, at: datetime }
       event OrderShipped { orderRef: Order id, at: datetime }
@@ -75,7 +74,7 @@ system ProjectionImplicitSub {
       }
     }
   }
-  api OrdersApi with scaffoldApi(of: Orders)
+  api OrdersApi has routes(of: Orders)
   storage pg { type: postgres }
   resource ordersState { for: Orders, kind: state, use: pg }
   deployable d {

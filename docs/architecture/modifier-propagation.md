@@ -37,7 +37,7 @@ The four propagation axes:
 | `mask:` (sensitivity phase 3) | follows the masked field | **transforms** the wire value (redact/partial) per `RequestContext.currentUser` | masks the rendered form, not the stored value | DTO + React render layer |
 | `authorized(<tag>, …)` | expression-scoped declassification | n/a | narrows a sensitive value back to plain **within the authorized scope only** | the escape hatch for the sink constraint above |
 | `persistedAs: eventLog\|state` | aggregate-level header (D-DOCUMENT-AXIS) | n/a — affects persistence, not wire | n/a | selects event-log vs state datasource; gates the applier body contract |
-| `shape: relational\|embedded\|document` | aggregate-level header | n/a | n/a | selects the saving shape — relational tables, embedded-children JSONB, or one opaque JSONB document |
+| `shape: { Agg: relational\|embedded\|document }` | `resource` binding, per aggregate | n/a | n/a | selects the saving shape — relational tables, embedded-children JSONB, or one opaque JSONB document |
 
 ## Binding rules
 

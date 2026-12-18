@@ -50,10 +50,10 @@ function fileEndingWith(files: Map<string, string>, suffix: string): string {
  *  `test/*.exs` — so the elixir half of that block is guarded by the shape
  *  test below, not by the corpus leg. */
 const SIBLING = (platform: string) => `system Ports {
-  subdomain Harbour { context Docking with scaffoldHandlers {
-    aggregate Ship with crudish { name: string }
+  subdomain Harbour { context Docking has handlers {
+    aggregate Ship has crud { name: string }
     published valueObject Berth { ship: Ship id  position: int }
-    aggregate Dock with crudish {
+    aggregate Dock has crud {
       name: string
       berth: Berth
       test "an id carried by a value object survives construction" {
@@ -62,10 +62,8 @@ const SIBLING = (platform: string) => `system Ports {
         expect(d.berth.position).toBe(3)
       }
     }
-    repository Ships for Ship { }
-    repository Docks for Dock { }
   } }
-  api DockingApi with scaffoldApi(of: Harbour)
+  api DockingApi has routes(of: Harbour)
   storage primary { type: postgres }
   resource dState { for: Docking, kind: state, use: primary }
   deployable d {
@@ -90,8 +88,8 @@ describe("A — a unit-test body may name a second aggregate", () => {
     // every generated test file.
     const src = fileEndingWith(
       await generateSystemFiles(`system Solo {
-  subdomain S { context C with scaffoldHandlers {
-    aggregate Widget with crudish {
+  subdomain S { context C has handlers {
+    aggregate Widget has crud {
       size: int
       test "size round-trips" {
         let w = Widget.create(size: 3)
@@ -99,10 +97,8 @@ describe("A — a unit-test body may name a second aggregate", () => {
       }
     }
     aggregate Unrelated { label: string  create(label: string) { } }
-    repository Widgets for Widget { }
-    repository Unrelateds for Unrelated { }
   } }
-  api SoloApi with scaffoldApi(of: S)
+  api SoloApi has routes(of: S)
   storage primary { type: postgres }
   resource sState { for: C, kind: state, use: primary }
   deployable d {

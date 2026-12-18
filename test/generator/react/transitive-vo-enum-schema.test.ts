@@ -40,7 +40,6 @@ const SRC = `
       name: string
       shipTo: Address
     }
-    repository Customers for Customer {}
   }
 `;
 

@@ -49,24 +49,24 @@ function model(variant: Variant, names: readonly string[], scaffolded = false): 
   }
   if (variant === "aggregate") {
     for (const n of names) {
-      decls.push(`      aggregate ${n} with crudish {\n${rich}\n      }`);
-      decls.push(`      repository ${n}Repo for ${n} { }`);
+      decls.push(`      aggregate ${n} has crud {\n${rich}\n      }`);
+      decls.push(``);
     }
   } else {
     const field = (n: string, i: number): string =>
       variant === "valueobject" ? `        f${i}: ${n}?` : `        f${i}: ${n}`;
     decls.push(
-      `      aggregate Holder with crudish {\n${rich}\n${names.map(field).join("\n")}\n      }`,
-      "      repository Holders for Holder { }",
+      `      aggregate Holder has crud {\n${rich}\n${names.map(field).join("\n")}\n      }`,
+      "     ",
     );
   }
   return `system Proof {
   subdomain S {
-    context C${scaffolded ? " with scaffoldHandlers" : ""} {
+    context C${scaffolded ? " has handlers" : ""} {
 ${decls.join("\n")}
     }
   }
-  api ProofApi ${scaffolded ? "with scaffoldApi(of: S)" : "from S"}
+  api ProofApi ${scaffolded ? "has routes(of: S)" : "from S"}
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable d {
@@ -130,7 +130,7 @@ describe("a domain type named like a library or runtime symbol the node backend 
     ["valueobject", false],
     ["aggregate", false],
     ["enum", false],
-    // The routes `scaffoldApi` writes dispatch into `scaffoldHandlers` bodies
+    // The routes `routes` writes dispatch into `handlers` bodies
     // through a module of their own, which imports the same library names.
     ["valueobject", true],
     ["aggregate", true],

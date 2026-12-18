@@ -7,16 +7,15 @@
 // the wire mapper fell through to Object).
 system FileUploadSys {
   subdomain Docs {
-    context Docs with scaffoldHandlers {
+    context Docs has handlers {
       aggregate Doc {
         title: string
         attachment: File
       }
-      repository Docs for Doc { }
     }
   }
 
-  api DocsApi with scaffoldApi(of: Docs)
+  api DocsApi has routes(of: Docs)
 
   storage pg   { type: postgres }
   storage disk { type: localDisk }

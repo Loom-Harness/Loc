@@ -56,7 +56,7 @@ describe.skipIf(!ENABLED)(
       "examples/banking.ddd",
       "examples/inventory.ddd",
       "examples/roster.ddd",
-      // crudish lifecycle — the only example that emits a canonical
+      // crud lifecycle — the only example that emits a canonical
       // destroy, so this cell is what compiles the Hono DELETE route +
       // repo `delete()` paths.
       "examples/lifecycle.ddd",
@@ -268,7 +268,7 @@ describe.skipIf(!ENABLED)(
       }
     }, 300_000);
 
-    // Lifecycle stamping (capabilities.md) — `with auditable` on an
+    // Lifecycle stamping (capabilities.md) — `is auditable` on an
     // `auth: required` node deployable.  node-persist-time-auditing relocated
     // stamping into the drizzle `save()` (db/audit-stamp.ts): the upsert wraps
     // its insert values in `stampInsert` and conflict `set` in `stampUpdate`,
@@ -852,7 +852,7 @@ describe.skipIf(!ENABLED)(
     // MikroORM shape: embedded + `Id[]` reference collections: the reference
     // collection folds onto the root as a jsonb id-string array (no pivot
     // table), containments fold to their own jsonb columns, the queryable root
-    // stays real columns, and the versioned (crudish) save is the guarded CAS
+    // stays real columns, and the versioned (crud) save is the guarded CAS
     // write.  Type-checks under tsc.
     it("system `persistence: mikroorm` + shape: embedded + Id[] reference collection — folds, type-checks", () => {
       const outDir = fs.mkdtempSync(path.join(os.tmpdir(), "loom-tsc-mikro-emb-assoc-"));

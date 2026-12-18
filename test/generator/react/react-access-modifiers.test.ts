@@ -14,7 +14,7 @@ const FIXTURE = `
 system Demo {
   subdomain M {
     context Accounts {
-      aggregate Account with crudish {
+      aggregate Account has crud {
         handle: string
         slug: string immutable
         passwordHash: string secret
@@ -22,7 +22,6 @@ system Demo {
         version: int token
         adminNotes: string internal
       }
-      repository Accounts for Account { }
     }
   }
   ui Web {

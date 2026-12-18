@@ -46,7 +46,7 @@ import { plural, upperFirst } from "../../util/naming.js";
  *
  *  `create` is its own kind rather than an `operation` named "create", because
  *  the canonical create request is NOT an `agg.operations` entry: every backend
- *  emits it from a separate path, and `agg.operations` for a `crudish`
+ *  emits it from a separate path, and `agg.operations` for a `crud`
  *  aggregate measures as `[schedule, update]` with no `create` in it.  Leaving
  *  it out of this union is exactly how the first version of this module missed
  *  `Create<Agg>Request` vs a workflow named `create<Agg>` — a reachable

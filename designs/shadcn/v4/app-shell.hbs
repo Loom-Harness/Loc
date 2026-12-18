@@ -130,7 +130,7 @@ function NavLink({ to, label, active, testId }: NavLinkProps) {
 
 // Default app chrome — header + sidebar + main with an Outlet that
 // React Router fills with the active in-shell child route.  Pages
-// declared with `layout: none` mount as sibling routes outside this
+// under `frame: none` mount as sibling routes outside this
 // wrapper (see `App()` below) so they get no header / sidebar /
 // padding.
 function AppShellLayout() {
@@ -213,26 +213,14 @@ function {{name}}() {
 
 {{/each}}
 {{#each namedLayouts}}
-// Named layout '{{name}}' — declared via `layout {{name}} { … }` in
-// the .ddd source.  Pages with `layout: {{name}}` route through
-// this wrapper instead of the default AppShellLayout.
+// Area frame '{{name}}' — the `frame:` of the area, wrapping its pages instead of
+// the default AppShellLayout.
 function {{name}}Layout() {
 {{#if usesNavigate}}  const navigate = useNavigate();
 {{/if}}{{#if usesCurrentUser}}  const currentUser = useSession().user as Record<string, any>;
 {{/if}}  return (
-{{#if frameJsx}}    {{{frameJsx}}}
-{{else}}    <>
-{{#if hasHeader}}      <header>{{{headerJsx}}}</header>
-{{/if}}      <main id="main-content">
-        <AppErrorBoundary>
-          <React.Suspense fallback={<RouteLoading />}>
-            <Outlet />
-          </React.Suspense>
-        </AppErrorBoundary>
-      </main>
-{{#if hasFooter}}      <footer>{{{footerJsx}}}</footer>
-{{/if}}    </>
-{{/if}}  );
+    {{{frameJsx}}}
+  );
 }
 
 {{/each}}export default function App() {

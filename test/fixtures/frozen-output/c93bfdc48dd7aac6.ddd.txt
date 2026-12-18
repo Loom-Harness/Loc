@@ -1,10 +1,10 @@
 
 system Demo {
   subdomain S {
-    context C with scaffoldHandlers {
+    context C has handlers {
       error Rejected { reason: string }
       error Blocked { until: string }
-      aggregate Order with crudish {
+      aggregate Order has crud {
         code: string
         operation confirm(note: string): Order or Rejected or Blocked {
           return Rejected { reason: note }
@@ -12,7 +12,7 @@ system Demo {
       }
     }
   }
-  api A with scaffoldApi(of: S)
+  api A has routes(of: S)
   ui Web {
     api C: A
     page Detail(id: Order id) {

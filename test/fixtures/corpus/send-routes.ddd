@@ -5,8 +5,8 @@
 // `prefix` from the query string.
 system SendRoutes {
   subdomain Sales {
-    context Ordering with scaffoldHandlers {
-      aggregate Order with crudish {
+    context Ordering has handlers {
+      aggregate Order has crud {
         code: string
         carrier: string = ""
         paid: int = 0
@@ -20,30 +20,29 @@ system SendRoutes {
         }
       }
       error Unsettled { code: string }
-      repository Orders for Order { }
 
       command DispatchOrder { id: Order id  carrier: string }
       commandHandler ShipOrderHandler(cmd: DispatchOrder) {
-        let o = Orders.get(cmd.id)
+        let o = Order.get(cmd.id)
         o.ship(cmd.carrier)
       }
 
       command PayOrder { id: Order id  note: string }
       commandHandler PayOrderHandler(cmd: PayOrder): int or Unsettled {
-        let o = Orders.get(cmd.id)
+        let o = Order.get(cmd.id)
         let r = o.settle()
         match r { int v => { return v }  Unsettled v => { return v } }
       }
 
       query GetOrderCarrier { id: Order id  prefix: string }
       queryHandler GetOrderCarrierHandler(q: GetOrderCarrier): string {
-        let o = Orders.get(q.id)
+        let o = Order.get(q.id)
         return q.prefix + o.carrier
       }
     }
   }
 
-  api SalesApi with scaffoldApi(of: Sales) {
+  api SalesApi has routes(of: Sales) {
     httpStatus Unsettled -> 409
     route POST "/orders/{id}/dispatch" send Ordering.DispatchOrder
     route POST "/orders/{id}/payment" send Ordering.PayOrder

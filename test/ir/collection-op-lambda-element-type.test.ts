@@ -25,7 +25,6 @@ const SRC = `
       derived expensive: bool = lines.any(l => l.price + 10.00 > total)
       entity OrderLine { price: money }
     }
-    repository Orders for Order { }
   }
 `;
 

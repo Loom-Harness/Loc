@@ -15,12 +15,11 @@
 // applies to both.
 system ProjectionSplitSys {
   subdomain Analytics {
-    context Analytics with scaffoldHandlers {
+    context Analytics has handlers {
       aggregate Visit {
         page: string
         seconds: int
       }
-      repository Visits for Visit { }
       criterion LongVisits() of Visit = seconds > 0
       projection VisitStats {
         total: int
@@ -31,16 +30,15 @@ system ProjectionSplitSys {
     }
   }
   subdomain Billing {
-    context Billing with scaffoldHandlers {
+    context Billing has handlers {
       aggregate Invoice {
         reference: string
         charged: Money
       }
-      repository Invoices for Invoice { }
     }
   }
-  api AnalyticsApi with scaffoldApi(of: Analytics)
-  api BillingApi with scaffoldApi(of: Billing)
+  api AnalyticsApi has routes(of: Analytics)
+  api BillingApi has routes(of: Billing)
   storage pg { type: postgres }
   resource analyticsState { for: Analytics, kind: state, use: pg }
   resource billingState { for: Billing, kind: state, use: pg }

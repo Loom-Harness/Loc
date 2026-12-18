@@ -1,8 +1,8 @@
-// A `scaffoldGet` route is the wire a declared repository find's route had.
+// A `getHandler` route is the wire a declared repository find's route had.
 //
 // `scaffold-get-find` reads two rows through `find byCode` / `find bySku`
 // routes; `scaffold-get` is the same system with the finds replaced by
-// `scaffoldGet` (a criterion's first match, a unique key) and the same
+// `getHandler` (a criterion's first match, a unique key) and the same
 // requests.  The booted behavioural legs hold every backend to each case's
 // golden (node captures them); this test holds the two goldens to EACH OTHER,
 // request for request — method, path + query string, status and body, the 404
@@ -17,7 +17,7 @@ const GOLDEN = path.join(__dirname, "wire-golden");
 const entries = (name: string): unknown[] =>
   JSON.parse(fs.readFileSync(path.join(GOLDEN, `${name}.json`), "utf8")).entries;
 
-describe("scaffoldGet keeps a declared find's wire", () => {
+describe("getHandler keeps a declared find's wire", () => {
   it("answers every request of the find's route identically", () => {
     const find = entries("scaffold-get-find");
     const get = entries("scaffold-get");

@@ -1266,8 +1266,8 @@ runs per event:
 
 | leg | job median | job p95 | job max | was | now |
 |---|---:|---:|---:|---:|---:|
-| `behavioral-e2e` (node, `pull_request`) | 18m28s | 24m40s | 24m43s | 25m | **40m** |
-| `behavioral-e2e` (node, `merge_group`) | 17m54s | 24m21s | 24m56s | 25m | **40m** |
+| `behavioral-e2e` (node, `pull_request`) | 18m28s | 24m40s | 24m43s | 25m | **60m** |
+| `behavioral-e2e` (node, `merge_group`) | 17m54s | 24m21s | 24m56s | 25m | **60m** |
 
 Three of the runs in the window were killed at the 25m cap, so the sample is
 censored and the p95 is a lower bound; re-derive with `ci-budget-report.mjs`

@@ -17,7 +17,7 @@
 // renders the same tail-position `return`.
 system IfBranches {
   subdomain Shop {
-    context Orders with scaffoldHandlers {
+    context Orders has handlers {
       enum Status { Open, Shipped }
       event OrderShipped { order: Order id }
       event BigTally { tally: Tally id, qty: int }
@@ -25,7 +25,7 @@ system IfBranches {
       payload Big { q: int }
       payload Small { q: int }
 
-      aggregate Order with crudish {
+      aggregate Order has crud {
         code: string
         status: Status
         stock: int
@@ -76,11 +76,10 @@ system IfBranches {
           expect(p.stock).toBe(201)
         }
       }
-      repository Orders for Order { }
 
       // A provenanced field rides the wire as a `{ value, lineage }` carrier, so
       // it lives apart from `Order`, whose `ship` answers `this`.
-      aggregate Tally with crudish {
+      aggregate Tally has crud {
         qty: int
         total: int provenanced
 
@@ -92,7 +91,6 @@ system IfBranches {
           }
         }
       }
-      repository Tallies for Tally { }
 
       domainService Pricing {
         operation kindOf(n: int): string {
@@ -108,7 +106,7 @@ system IfBranches {
       }
     }
 
-    context Ledger with scaffoldHandlers {
+    context Ledger has handlers {
       event Opened { account: Account id, owner: string }
       event Deposited { account: Account id, amount: int }
       event BigDeposit { account: Account id, amount: int }
@@ -145,10 +143,9 @@ system IfBranches {
         }
         apply(e: Withdrawn) { balance := balance - e.amount }
       }
-      repository Accounts for Account
     }
   }
-  api ShopApi with scaffoldApi(of: Shop) {
+  api ShopApi has routes(of: Shop) {
     httpStatus AlreadyShipped -> 409
   }
   storage primary { type: postgres }

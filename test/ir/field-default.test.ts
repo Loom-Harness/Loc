@@ -27,7 +27,6 @@ system S {
       rank: int = 0
       pinned: bool = false
     }
-    repository Articles for Article { }
   }}
 }
 `;
@@ -56,7 +55,6 @@ describe("field default values lower onto FieldIR.default", () => {
     const { errors } = await parseString(
       `system S { subdomain M { context C {
         aggregate A { n: int = "oops" }
-        repository As for A { }
       }}}`,
     );
     expect(errors.join("\n")).toMatch(

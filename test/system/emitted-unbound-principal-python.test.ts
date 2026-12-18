@@ -42,8 +42,8 @@ function system(body: string): string {
   return `system Acme {
   user { id: string  tenantId: string }
   subdomain Core {
-    context Ops with scaffoldHandlers {
-      aggregate WorkOrder with crudish {
+    context Ops has handlers {
+      aggregate WorkOrder has crud {
         title: string
         technicianUserId: string
         tenantId: string
@@ -52,7 +52,7 @@ function system(body: string): string {
 ${body}
     }
   }
-  api OpsApi with scaffoldApi(of: Core)
+  api OpsApi has routes(of: Core)
   storage primary { type: postgres }
   resource opsState { for: Ops, kind: state, use: primary }
   deployable opsSvc {
@@ -67,14 +67,14 @@ const READ_PATHS: readonly { readonly what: string; readonly body: string }[] = 
     what: "a retrieval over a currentUser criterion (F-013's own shape)",
     body: `      criterion Mine() of WorkOrder = this.technicianUserId == currentUser.id
       retrieval MyOrders() of WorkOrder { where Mine()  sort: [title desc] }
-      repository WorkOrders for WorkOrder { }`,
+     `,
   },
   {
     what: "a retrieval whose where is a COMPOSED principal predicate",
     body: `      criterion Mine() of WorkOrder = this.technicianUserId == currentUser.id
       criterion Big() of WorkOrder = this.amount > 100
       retrieval MyBigOrders() of WorkOrder { where Mine() && Big() }
-      repository WorkOrders for WorkOrder { }`,
+     `,
   },
   {
     // The ROW-returning query-time projection — a DIFFERENT emitter from the
@@ -90,7 +90,7 @@ const READ_PATHS: readonly { readonly what: string; readonly body: string }[] = 
         where w.technicianUserId == currentUser.id
         select title = w.title
       }
-      repository WorkOrders for WorkOrder { }`,
+     `,
   },
   {
     what: "an AGGREGATING query-time projection filtered by the principal",
@@ -100,18 +100,17 @@ const READ_PATHS: readonly { readonly what: string; readonly body: string }[] = 
         where w.technicianUserId == currentUser.id
         select orders = count
       }
-      repository WorkOrders for WorkOrder { }`,
+     `,
   },
   {
     what: "an always-on capability filter (the path that was already correct)",
-    body: `      repository WorkOrders for WorkOrder { }`,
+    body: `     `,
   },
   {
     what: "a widened read over a principal criterion (reads the ambient principal)",
     body: `      criterion Mine() of WorkOrder = this.technicianUserId == currentUser.id
-      repository WorkOrders for WorkOrder
       queryHandler GetMineAnywhere(): WorkOrder {
-        if let x = WorkOrders.find(Mine()) ignoring * { return x } else { notFound "not_found" }
+        if let x = WorkOrder.find(Mine()) ignoring * { return x } else { notFound "not_found" }
       }`,
   },
   {
@@ -120,9 +119,8 @@ const READ_PATHS: readonly { readonly what: string; readonly body: string }[] = 
     what: "a widened read and a retrieval in the SAME repository module",
     body: `      criterion Mine() of WorkOrder = this.technicianUserId == currentUser.id
       retrieval MyOrders() of WorkOrder { where Mine() }
-      repository WorkOrders for WorkOrder
       queryHandler GetMineAnywhere(): WorkOrder {
-        if let x = WorkOrders.find(Mine()) ignoring * { return x } else { notFound "not_found" }
+        if let x = WorkOrder.find(Mine()) ignoring * { return x } else { notFound "not_found" }
       }`,
   },
 ];
@@ -148,7 +146,7 @@ describe("emitted Python never reads `current_user` in a def that never bound it
     const files = await generateSystemFiles(
       system(`      criterion Mine() of WorkOrder = this.technicianUserId == currentUser.id
       retrieval MyOrders() of WorkOrder { where Mine() }
-      repository WorkOrders for WorkOrder { }`).replace(
+     `).replace(
         "        amount: decimal",
         "        amount: decimal\n        filter this.tenantId == currentUser.tenantId",
       ),
@@ -172,10 +170,9 @@ describe("emitted Python never reads `current_user` in a def that never bound it
     const files = await generateSystemFiles(
       system(`      criterion Mine() of WorkOrder = this.technicianUserId == currentUser.id
       retrieval MyOrders() of WorkOrder { where Mine() }
-      repository WorkOrders for WorkOrder
       queryHandler GetMineAnywhere(): WorkOrder {
         requires currentUser.id != ""
-        if let x = WorkOrders.find(Mine()) ignoring * { return x } else { notFound "not_found" }
+        if let x = WorkOrder.find(Mine()) ignoring * { return x } else { notFound "not_found" }
       }`),
     );
     const reading = pyReferencingUnits(files, PY_PRINCIPAL_SCOPE);

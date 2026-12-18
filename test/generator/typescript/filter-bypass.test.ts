@@ -14,24 +14,23 @@ const SRC = `
   system S {
     capability softDeletable { isDeleted: bool  filter this.isDeleted == false }
     subdomain D { context C {
-      aggregate Order with softDeletable { total: int }
-      repository OrderRepo for Order
+      aggregate Order is softDeletable { total: int }
       criterion OrdersRecent of Order = this.total > 0
       criterion OrdersNormal of Order = this.total > 0
       criterion OrdersAny of Order = this.total > 0
       queryHandler ListAny(): Order[] {
-        let xs = OrderRepo.all(OrdersAny()) ignoring softDeletable
+        let xs = Order.all(OrdersAny()) ignoring softDeletable
         return xs
       }
       queryHandler GetRecent(): Order {
-        if let x = OrderRepo.find(OrdersRecent()) ignoring softDeletable { return x } else { notFound "not_found" }
+        if let x = Order.find(OrdersRecent()) ignoring softDeletable { return x } else { notFound "not_found" }
       }
       queryHandler GetNormal(): Order {
-        if let x = OrderRepo.find(OrdersNormal()) { return x } else { notFound "not_found" }
+        if let x = Order.find(OrdersNormal()) { return x } else { notFound "not_found" }
       }
       domainService Probe {
         operation exists(id: Order id): bool {
-          return OrderRepo.find(id) ignoring * != null
+          return Order.find(id) ignoring * != null
         }
       }
     }}
@@ -118,8 +117,7 @@ const PROJ_SRC = `
   system S {
     capability softDeletable { isDeleted: bool  filter this.isDeleted == false }
     subdomain D { context C {
-      aggregate Order with softDeletable { status: string }
-      repository OrderRepo for Order { }
+      aggregate Order is softDeletable { status: string }
       projection AllOrders { status: string  from Order as o ignoring softDeletable select status = o.status }
       projection LiveOrders { status: string  from Order as o where o.status == "open" select status = o.status }
     }}

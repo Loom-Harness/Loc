@@ -38,7 +38,7 @@ const SYS = `
   system Shop {
     subdomain Sales {
       context Orders {
-        aggregate Order with crudish {
+        aggregate Order has crud {
           code: string
           qty: int
           function doubled(): int = qty * 2
@@ -47,7 +47,6 @@ const SYS = `
             expect(o.doubled()).toBe(6)
           }
         }
-        repository Orders for Order { }
       }
     }
     storage pg { type: postgres }

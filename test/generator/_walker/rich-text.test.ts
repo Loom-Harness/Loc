@@ -19,11 +19,10 @@ const KEY = messageKey("WebApp.page.Home", "text", SENTENCE);
  *  `platform: web` bundle rendering the framework the ui names. */
 const system = (framework: string, pack: string, body: string): string => `
   system Shop {
-    api ShopApi with scaffoldApi(of: Catalog)
+    api ShopApi has routes(of: Catalog)
     subdomain Catalog {
-      context Cat with scaffoldHandlers {
+      context Cat has handlers {
         aggregate Product { name: string }
-        repository Products for Product { }
       }
     }
     storage db { type: postgres }
