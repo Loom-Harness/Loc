@@ -341,15 +341,14 @@ describe("an explicit api route a page links to", () => {
 describe("a link to a route that binds wire names", () => {
   const model = (route: string, link: string) => `system S {
   subdomain Sales {
-    context SalesCtx with scaffoldHandlers {
-      aggregate Order with crudish { customerId: string }
-      repository Orders for Order { }
+    context SalesCtx has handlers {
+      aggregate Order has crud { customerId: string }
       response OrdersCsv { content: string  name: string }
       query ExportOrders { code: string  since: string  trace: string? }
       queryHandler ExportOrders(q: ExportOrders): OrdersCsv extern { requires true }
     }
   }
-  api SalesApi with scaffoldApi(of: Sales) {
+  api SalesApi has routes(of: Sales) {
     ${route}
   }
   storage db { type: postgres }
