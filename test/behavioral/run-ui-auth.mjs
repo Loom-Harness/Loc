@@ -27,7 +27,7 @@
 // Per frontend, the assertion surface differs the way run-ui-flutter.mjs
 // already established: Feliz renders DOM (roles and text), Flutter renders to a
 // canvas and is read through its semantics tree (accessible text).  Both render
-// the fixture's `menu { }` with its per-link gates, so all four sites (session,
+// the default navigation (Feliz's navbar, Flutter's drawer) with its per-link gates, so all four sites (session,
 // page guard, action, menu) are asserted on both.
 //
 // Usage:  npm ci (in this dir, once) ; node run-ui-auth.mjs [feliz] [flutter]

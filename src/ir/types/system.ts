@@ -1,7 +1,7 @@
 import type { TestClauses, TestStmtIR } from "./aggregate.js";
 import type { DataSourceIR, DeployableIR, SubdomainIR } from "./deployment.js";
 import type { FieldIR } from "./members.js";
-import type { ApiIR, LayoutIR, UiIR } from "./ui.js";
+import type { ApiIR, UiIR } from "./ui.js";
 
 /** A deployment plan: subdomains grouping bounded contexts, plus the
  * deployable artefacts that ship subsets of those contexts. */
@@ -20,6 +20,9 @@ export interface SystemIR {
   /** The system's role catalogue (`roles { … }`): the roles a principal's
    *  `role` claim may hold.  Absent when the system declares none. */
   roles?: RoleDeclIR[];
+  /** The declared service principals (`user Janitor { role: janitor }`):
+   *  named non-human actors a body runs as through `with currentUser = X`. */
+  servicePrincipals?: ServicePrincipalIR[];
   /** Optional system-wide OIDC auth config.  Populated when the source
    *  declares an `auth { ... }` block at system scope.  Requires a
    *  `user { ... }` block (validator enforces).  Drives the generated
@@ -76,11 +79,6 @@ export interface SystemIR {
    *  here): the backend deployable whose `migrationsOwner` owns the for-event's
    *  context emits the scheduler, so single-fire lock and DB owner coincide. */
   timerSources: TimerSourceIR[];
-  /** Named `layout <Name> { … }` SystemMembers.  Pages
-   *  reference one via `layout: <Name>` — the React generator emits
-   *  one `<Name>Layout` wrapper component per entry and routes
-   *  matching pages through it. */
-  layouts: LayoutIR[];
 }
 
 /** Physical binding of a `channel` to a `storage` (channels.md).
@@ -232,6 +230,15 @@ export interface ThemeIR {
  *  ordinary TypeIR — primitives, `X id`, enums, value-objects,
  *  optional `T?` — and contributes to the emitted User type plus
  *  the `currentUser` magic identifier's member-access surface. */
+/** A declared service principal.  It is a member of every tenant with
+ *  `role`, implied by the declaration; its id is derived from its name
+ *  (`servicePrincipalId`). */
+export interface ServicePrincipalIR {
+  name: string;
+  /** A catalogue role name. */
+  role: string;
+}
+
 /** One role of the system's `roles { }` catalogue. */
 export interface RoleDeclIR {
   /** The bare name (`clerk`) — also the runtime string of the `role` claim. */

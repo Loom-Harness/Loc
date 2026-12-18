@@ -82,6 +82,17 @@ const ALLOWLIST = new Set<string>([
   // `implements <Cap>` is a removed spelling of `is <Cap>`, refused by
   // `loom.removed-implements`; a macro-applied capability carries no source text.
   "ImplementsDecl",
+  // The removed `layout` and `menu { }` forms parse only to be refused
+  // (`loom.removed-layout`, `loom.removed-menu`), so showcase.ddd never parses
+  // their nodes (#7674).
+  "Layout",
+  "LayoutMainSlot",
+  "LayoutNamedSlot",
+  "LayoutProp",
+  "MenuBlock",
+  "MenuLink",
+  "MenuLinkProp",
+  "MenuSection",
   // A binding's per-aggregate `shape: { … }` / `inheritanceUsing: { … }` map
   // entries move a table layout, which no conformance probe observes.  Covered by
   // `test/language/validation/resource-layout.test.ts` and the persistence

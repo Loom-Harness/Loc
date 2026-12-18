@@ -62,7 +62,7 @@ names are `apply`, `as`, `bool`, `contains`, `create`, `datetime`, `decimal`,
 `PUT`, `requires`, `return`, `Self`, `string`, `test`, `this`, `true`,
 `unique`, `unless`, `when`, `where`, `with`.  Every other word keyword —
 declaration heads (`system`, `subdomain`, `deployable`, `storage`, `api`,
-`ui`, `layout`, `import`, `extends`, `abstract`, `extern`, `audited`, `mask`,
+`ui`, `import`, `extends`, `abstract`, `extern`, `audited`, `mask`,
 `route`, …) included — is **soft**: reserved only where its own rule begins
 and admitted as an ordinary identifier elsewhere, so `aggregate Order {
 system: string  route: string  audited: string }` parses.  The full list and
@@ -96,7 +96,7 @@ argument / clause name (`LooseName`), a bare reference in an expression
 after `.`.  Each of those rules adds a few position-specific extras — for
 example `await` is admissible as a **field** / parameter name but not as a
 bare expression ref (it is the `match await` marker there); `api`, `route`,
-`component`, `menu`, `section`, `link`, `targets`, `framework`, `design`,
+`component`, `targets`, `framework`, `design`,
 `ui`, `page` … are admissible as parameter / argument names and expression
 refs and, being soft, field names too.  `of`, `allow`, `deny`, `local`, `deep`,
 `global`, `policy` and `persistence` are in the shared set, so `aggregate Claim { policy:
@@ -168,7 +168,7 @@ What may sit at the **file root** (grammar `ModelMember`): `system`,
 `capability`), a `migration "…" { … }` ledger block, the traceability
 declarations (`requirement` / `solution` / `testCase`), a unit
 `test "…" for <Subject> { … }`, and every deployment-shape member
-(`deployable`, `storage`, `resource`, `channelSource`, `ui`, `layout`,
+(`deployable`, `storage`, `resource`, `channelSource`, `ui`,
 `theme`, `user`, `auth`, `api`, `test e2e`) — root-level deployment members
 compose into the project's single `system`, so deployment can live in its
 own file.
@@ -262,8 +262,7 @@ preserved at [`plans/multi-file-source.md`](https://github.com/Loom-Harness/Loc/
 | `storage Name { type: <sourceType>, config: { k: v } }` | Typed physical store / service reusable across deployables.  A `connection:` or `instance:` clause parses but is refused (`loom.reserved-not-emitted`): no backend reads it.  `type:` names the built-in **sourceType**: relational `postgres` / `mysql` / `sqlite` / `inMemory`, `redis`, `kafka`, object stores `s3` / `localDisk`, queue `rabbitmq`, `restApi`, mailers `smtp` / `ses` / `sendgrid` — these bind to a `resource kind:` and activate dev-compose sidecars + client emission per the kind × sourceType matrix in [`resources.md`](resources.md#kinds) (`postgres` is the fully-supported state store).  The name is checked against the sourceType registry, not the grammar: any other name is `loom.storage-type-unknown` ([`resources.md`](resources.md#unknown-storage-types)). |
 | `resource Name { for: <Ctx>, kind: <k>, use: <storage>\|<api>, … }` | The configured binding (renamed from `dataSource`) from a bounded context's data of kind `state` / `eventLog` / `cache` / `objectStore` / `queue` / `api` / `mailer` to a physical `storage` (or, for `kind: api`, a sibling `api` served in the same system — a typed client).  Optional knobs: `schema`, `tablePrefix`, `keyPrefix`, `ttl` (a duration), `isolationLevel`, `readonly`, `shape: { <Agg>: relational\|embedded\|document }` and `inheritanceUsing: { <Agg>: sharedTable\|ownTable }` (per-aggregate layout maps, `kind: state` only; an entry naming a `persistedAs: eventLog` aggregate is `loom.resource-layout-on-event-sourced`), `index: [Entity.col, Entity.(a, b)]`, `config { … }`.  Every backend deployable hosting an aggregate must list a matching `resource` under its `dataSources:` field.  See [`resources.md`](resources.md) for the full model (sourceTypes, kinds, capabilities, interfaces) and workflow-level consumption. |
 | `channelSource Name { for: <channel>, use: <storage> }` / `timerSource Name { for: <Event>, cron: "…" \| every: 15s }` | System-scope transports: a `channelSource` binds a context `channel` to a broker `storage` (redis / rabbitmq / kafka) and is attached to deployables via `channels:` ([`channels.md`](channels.md)); a `timerSource` is a cron / cadence tick that raises the named event into a context (`loom.timer-*`; the target aggregate must be state-based — `loom.timer-needs-state`; `in:` and `overlap:` parse but are refused, `loom.reserved-not-emitted`). |
-| `ui Name [has scaffold(...)] { framework: react\|vue\|svelte\|angular\|feliz\|flutter\|phoenixLiveView, … }` | Block of pages, components, stores, areas, menu, and api / channel parameters that a deployable binds via `ui:`.  See [`page-metamodel.md`](page-metamodel.md). |
-| `layout Name { … }` | A reusable page shell (header / sidebar / footer slots) a `ui` renders through.  See [`page-metamodel.md`](page-metamodel.md). |
+| `ui Name [has scaffold(...)] { framework: react\|vue\|svelte\|angular\|feliz\|flutter\|phoenixLiveView, … }` | Block of pages, components, stores, areas, the frame, and api / channel parameters that a deployable binds via `ui:`.  See [`page-metamodel.md`](page-metamodel.md). |
 | `capability Name { … }` | A pure mixin (fields — which may be typed `Self id` — plus `filter` / `stamp` contributions) applied to aggregates via `is Name` in the declaration header; also declarable at file root.  See [`capabilities.md`](capabilities.md). |
 | `function name(params): T = Expr` | An ambient expression-form helper — same rule as at file root; see [Top-level helper functions](#top-level-helper-functions). |
 

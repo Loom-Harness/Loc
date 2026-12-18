@@ -133,7 +133,10 @@ const REGISTERED: Ratchet[] = [
     // 30 -> 32: +TenancyBlock +TenancyEntry — the tenancy block names the
     // registry of a `tenancy by` system, which showcase.ddd does not declare;
     // covered by the tenancy-block validation tests and the tenancy fixtures.
-    max: 32,
+    // 32 -> 40: +Layout +LayoutMainSlot +LayoutNamedSlot +LayoutProp +MenuBlock
+    // +MenuLink +MenuLinkProp +MenuSection — the removed `layout` and `menu { }`
+    // forms parse only to be refused, so showcase.ddd never parses them (#7674).
+    max: 40,
   },
   // Per-backend corpus compile-tier skips (a widening gate FIXES the emitter
   // and drops the entry — see each file's header).

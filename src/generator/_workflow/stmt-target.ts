@@ -54,7 +54,7 @@ type UnrenderedKind = "send";
  *  (`LiveWorkflowStmtTarget`), so a kind added here needs no edit in a frozen
  *  backend; phase ⑦ refuses it on every frozen target, so the spine never asks
  *  a frozen table for it. */
-export type PostFreezeWorkflowKind = "with-org";
+export type PostFreezeWorkflowKind = "with-org" | "with-user";
 
 /** The statement kinds no statement table renders: a read that stands only as
  *  the returned run of a `paged` queryHandler, whose route renders it with the
@@ -419,6 +419,10 @@ function renderWorkflowStmtOwn(
       const live = liveLeaf(target, "withOrg", st);
       return live(st, indent, renderWorkflowStmts(st.body, target, indent + target.indentUnit));
     }
+    case "with-user": {
+      const live = liveLeaf(target, "withUser", st);
+      return live(st, indent, renderWorkflowStmts(st.body, target, indent + target.indentUnit));
+    }
     case "event-stream-let":
       return pagedRouteOnly(st);
   }
@@ -600,6 +604,7 @@ function bindsResult(st: WorkflowStmtIR): boolean {
     case "variant-match":
     case "send":
     case "with-org":
+    case "with-user":
       return false;
     default: {
       const _exhaustive: never = st;
@@ -765,10 +770,11 @@ function lowerPipelineStmtOwn(
     case "event-stream-let":
       return pagedRouteOnly(st);
     case "with-org":
+    case "with-user":
       // The pipeline strategy renders only frozen targets; phase ⑦ refuses
       // post-freeze kinds there.
       throw new Error(
-        "workflow `with-org` reached a frozen backend emitter; phase ⑦ refuses it there (loom.target-frozen-unsupported)",
+        "workflow `with` reached a frozen backend emitter; phase ⑦ refuses it there (loom.target-frozen-unsupported)",
       );
   }
 }

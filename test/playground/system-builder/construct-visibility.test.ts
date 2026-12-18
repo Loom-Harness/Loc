@@ -46,10 +46,6 @@ const SRC = `system Shop {
   capability trackable {
     trackedAt: string
   }
-  layout Shell {
-    header { "top" }
-    main
-  }
   subdomain Selling {
     permissions {
       read
@@ -359,7 +355,6 @@ describe("Model v2 — system-level constructs render as nodes", () => {
         "channelsource",
         "timer",
         "capability",
-        "layout",
         "teste2e",
       ].every((k) => kinds.includes(k as VNode["kind"])),
     ).toBe(true);
@@ -404,9 +399,8 @@ describe("Model v2 — system-level constructs render as nodes", () => {
     expect(byId(sysGraph(), "timer:Nightly").summary).toEqual(["for Placed", "cron 0 0 * * *"]);
   });
 
-  it("capability shows its member count; layout shows its slot names", () => {
+  it("capability shows its member count", () => {
     expect(byId(sysGraph(), "capability:trackable").summary).toEqual(["1 member"]);
-    expect(byId(sysGraph(), "layout:Shell").summary).toEqual(["slots: header, main"]);
   });
 
   it("test e2e shows its name and against-target", () => {
@@ -639,7 +633,6 @@ describe("Model v2 — edits on the plainly-named read-only constructs", () => {
     ["CommandHandler", "PlaceIt"],
     ["QueryHandler", "GetIt"],
     ["Capability", "trackable"],
-    ["Layout", "Shell"],
     ["Resource", "Blobs"],
     ["ChannelSource", "Bus"],
     ["TimerSource", "Nightly"],
