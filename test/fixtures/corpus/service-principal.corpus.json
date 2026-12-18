@@ -1,0 +1,52 @@
+{
+  "title": "`user Janitor { role: janitor }` and `with currentUser = Janitor | cause { … }` — a block runs as a declared service principal, with its role's grants in the caller's tenant",
+  "doc": "auth",
+  "backends": [
+    "node"
+  ],
+  "frozenRefused": [
+    "dotnet",
+    "java",
+    "python",
+    "vanilla"
+  ],
+  "apiCaller": {
+    "//": "The fixture's subject is the three sweep handlers; the CRUD surface `crud` derives around them is driven elsewhere.  The registry (`Org`) serves no rows the harness principal can read.",
+    "uncalled": {
+      "route:DELETE /api/orders/{id}": "destroy",
+      "route:DELETE /api/orgs/{id}": "tenantRegistryRow",
+      "route:GET /api/orders": "autoFindAll",
+      "route:GET /api/orgs": "tenantRegistryRow",
+      "route:GET /api/orgs/{id}": "tenantRegistryRow",
+      "route:POST /api/orders/{id}/update": "crudishUpdate",
+      "route:POST /api/orgs": "tenantRegistryRow",
+      "route:POST /api/orgs/{id}/update": "tenantRegistryRow"
+    }
+  },
+  "authzGate": {
+    "//": "The tenant floor's refusal arms are the tenancy fixtures' subject; the `archive` gate's refusal is the e2e body itself (the clerk is refused directly, as the caller and as the cause).",
+    "create POST /api/orders": "sharedTenancyIdentity",
+    "create POST /api/orgs": "sharedTenancyIdentity",
+    "destroy DELETE /api/orders/{id}": "sharedTenancyIdentity",
+    "destroy DELETE /api/orgs/{id}": "sharedTenancyIdentity",
+    "explicitHandler DELETE /api/orders/{id}": "sharedTenancyIdentity",
+    "explicitHandler DELETE /api/orgs/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/orders": "sharedTenancyIdentity",
+    "explicitHandler GET /api/orders/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/orgs": "sharedTenancyIdentity",
+    "explicitHandler GET /api/orgs/{id}": "sharedTenancyIdentity",
+    "explicitHandler POST /api/orders/{id}/archive": "sharedTenancyIdentity",
+    "explicitHandler POST /api/orders/{id}/update": "sharedTenancyIdentity",
+    "explicitHandler POST /api/orgs/{id}/update": "sharedTenancyIdentity",
+    "explicitHandler POST /api/orders/sweep-as-caller": "sharedTenancyIdentity",
+    "explicitHandler POST /api/orders/sweep-as-cause": "sharedTenancyIdentity",
+    "explicitHandler POST /api/orders/sweep-as-janitor": "sharedTenancyIdentity",
+    "find GET /api/orders": "sharedTenancyIdentity",
+    "find GET /api/orgs": "sharedTenancyIdentity",
+    "getById GET /api/orders/{id}": "sharedTenancyIdentity",
+    "getById GET /api/orgs/{id}": "sharedTenancyIdentity",
+    "operation POST /api/orders/{id}/archive": "sharedTenancyIdentity",
+    "operation POST /api/orders/{id}/update": "sharedTenancyIdentity",
+    "operation POST /api/orgs/{id}/update": "sharedTenancyIdentity"
+  }
+}
