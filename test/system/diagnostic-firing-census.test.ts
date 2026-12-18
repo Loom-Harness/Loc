@@ -3712,9 +3712,9 @@ system S {
   user { id: string  tenantId: string  role: string }
   tenancy by user.tenantId of Org
   subdomain M {
-    context C has scaffoldHandlers {
-      aggregate Org is tenantRegistry has crudish { name: string }
-      aggregate Doc is tenantOwned has crudish { title: string }
+    context C has handlers {
+      aggregate Org is tenantRegistry has crud { name: string }
+      aggregate Doc is tenantOwned has crud { title: string }
       policy { allow on Doc when currentUser.role == admin }
       policy { write Org requires currentUser.role == admin }
     }
