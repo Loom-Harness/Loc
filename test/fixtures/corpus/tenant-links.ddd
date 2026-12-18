@@ -47,7 +47,7 @@ system TenantLinks {
       // A notice one org raises into another: the event is raised in the
       // named org, so it is refused unless the two orgs are partners, and the
       // reaction runs in the named org.
-      aggregate Notice is tenantOwned has crudish {
+      aggregate Notice is tenantOwned has crud {
         text: string
       }
       event Pinged { text: string }
