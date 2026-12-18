@@ -36,11 +36,11 @@
 // `totalPages` under a narrowed `pageSize`, on both carriers.
 system PagedNonRelational {
   subdomain S {
-    context Ledger has scaffoldHandlers {
+    context Ledger has handlers {
 
       // ── document carrier ── the whole aggregate in one jsonb column, so every
       // find rehydrates and filters in app.
-      aggregate Invoice has crudish {
+      aggregate Invoice has crud {
         region: string
         total: int
       }
@@ -71,7 +71,7 @@ system PagedNonRelational {
       }
     }
   }
-  api LedgerApi has scaffoldApi(of: S) {
+  api LedgerApi has routes(of: S) {
     route GET "/invoices/in_region/{region}" -> Ledger.ListInvoicesInRegion
     route GET "/accounts/by_owner/{owner}" -> Ledger.ListAccountsByOwner
   }

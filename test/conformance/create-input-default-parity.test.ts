@@ -168,7 +168,7 @@ describe("create-input defaults reach every backend's create surface", () => {
 //   dotnet   `[property: JsonRequired]` — `[Required]` tests for null, and an
 //            omitted value type binds to 0/false
 //
-// The crudish `update` is the merge-patch twin (RS-47): there an omitted bool
+// The crud `update` is the merge-patch twin (RS-47): there an omitted bool
 // keeps its STORED value — required by nothing, defaulted by nothing.  The
 // second describe below holds that half.
 // ---------------------------------------------------------------------------

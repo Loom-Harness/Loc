@@ -8,9 +8,9 @@
 // the aggregate takes the condition rows with the rule rows.
 system PartValueCollection {
   subdomain Pricing {
-    context Matching has scaffoldHandlers {
+    context Matching has handlers {
       valueObject Cond { attr: string  min: int }
-      aggregate RuleSet has crudish {
+      aggregate RuleSet has crud {
         name: string
         contains rules: Rule[]
         entity Rule {
@@ -36,7 +36,7 @@ system PartValueCollection {
     }
   }
 
-  api MatchingApi has scaffoldApi(of: Pricing)
+  api MatchingApi has routes(of: Pricing)
   storage pg { type: postgres }
   resource matchingState { for: Matching, kind: state, use: pg }
 

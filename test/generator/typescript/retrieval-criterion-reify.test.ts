@@ -42,7 +42,7 @@ const PRINCIPAL_SYS = `
 system Tenancy {
   user { id: guid  tenantId: string }
   subdomain Core {
-    context Ledger has scaffoldHandlers {
+    context Ledger has handlers {
       aggregate Account {
         tenantId: string
         balance: int
@@ -51,7 +51,7 @@ system Tenancy {
       retrieval MineRich(min: int) of Account { where MyTenant sort: [balance desc] }
     }
   }
-  api LedgerApi has scaffoldApi(of: Core)
+  api LedgerApi has routes(of: Core)
   storage primary { type: postgres }
   resource ledgerState { for: Ledger, kind: state, use: primary }
   deployable api {

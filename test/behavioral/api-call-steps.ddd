@@ -3,16 +3,16 @@
 // and `orders` answers each key once.
 system ApiCallSteps {
   subdomain Orders {
-    context Orders has scaffoldHandlers {
-      aggregate Order has crudish {
+    context Orders has handlers {
+      aggregate Order has crud {
         code: string
         status: string
       }
     }
   }
   subdomain Shipping {
-    context Shipping has scaffoldHandlers {
-      aggregate Shipment has crudish {
+    context Shipping has handlers {
+      aggregate Shipment has crud {
         orderCode: string
         status: string
       }
@@ -26,8 +26,8 @@ system ApiCallSteps {
       }
     }
   }
-  api OrdersApi has scaffoldApi(of: Orders)
-  api ShippingApi has scaffoldApi(of: Shipping)
+  api OrdersApi has routes(of: Orders)
+  api ShippingApi has routes(of: Shipping)
   storage pg { type: postgres }
   resource ordersState   { for: Orders,   kind: state, use: pg }
   resource shippingState { for: Shipping, kind: state, use: pg }

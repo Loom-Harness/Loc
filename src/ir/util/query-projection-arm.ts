@@ -176,7 +176,7 @@ export function columnlessProjectionSource(
     // (`documentTableForAggregate`, src/system/migrations-builder.ts), so `id`
     // is the ONE member a direct-table arm may name.  `select n = count()`
     // over a document source is therefore fine on every backend and must stay
-    // that way — it is the row-count tile `scaffoldDashboard` emits.
+    // that way — it is the row-count tile `dashboard` emits.
     const offending = directTableColumnRefs(proj.query!).filter((n) => n !== "id");
     if (offending.length > 0) {
       return (

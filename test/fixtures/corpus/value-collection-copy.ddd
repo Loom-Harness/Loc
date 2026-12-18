@@ -8,13 +8,13 @@
 // params (`Protocol.UndefinedError` — 500).  Node/java/python copied by value.
 system ValueCollectionCopy {
   subdomain Rules {
-    context Rules has scaffoldHandlers {
+    context Rules has handlers {
       valueObject Rule {
         name: string
         weight: decimal
       }
 
-      aggregate RuleSet has crudish {
+      aggregate RuleSet has crud {
         name: string
         rules: Rule[]
 
@@ -40,7 +40,7 @@ system ValueCollectionCopy {
     }
   }
 
-  api RulesApi has scaffoldApi(of: Rules)
+  api RulesApi has routes(of: Rules)
   storage primary { type: postgres }
   resource rulesState { for: Rules, kind: state, use: primary }
   deployable d {

@@ -1,7 +1,7 @@
-// Contract-record builders for `scaffoldHandlers`.
+// Contract-record builders for `handlers`.
 //
 // Alongside the `commandHandler` / `queryHandler` members it emits,
-// `scaffoldHandlers` splices the literal `response` / `command` / `query`
+// `handlers` splices the literal `response` / `command` / `query`
 // PayloadDecl records that describe the API contract the context serves, so
 // the contract is source-visible (`unfold` ejects real `.ddd`).
 //
@@ -50,7 +50,7 @@ import {
 
 type ContractRecord = PayloadDecl & ContextMember;
 
-/** Every contract record `scaffoldHandlers` splices into `ctx`, in emission
+/** Every contract record `handlers` splices into `ctx`, in emission
  * order: response records (per aggregate: `<Agg>Response` + its reachable
  * `<Part>Response`s) first, then one command/query record per handler target.
  * Deduplicated by name (two aggregates could reach a same-named part; a name is
@@ -76,7 +76,7 @@ export function contractRecords(
 
   // Command / query records — the request contracts, one per request the
   // context serves.  A handler target is a request target with a declared
-  // repository, so every handler `scaffoldHandlers` emits names one of these.
+  // repository, so every handler `handlers` emits names one of these.
   for (const t of requestTargets(ctx)) {
     emit(contractForTarget(t));
   }

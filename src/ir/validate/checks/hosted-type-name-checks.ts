@@ -82,7 +82,7 @@ function mirroredAggregate(p: PayloadIR, ctx: BoundedContextIR): string | undefi
 }
 
 /** The aggregate a handler is named after — `<Verb><Agg>`, `Get<Agg>ById`,
- *  `List<Aggs>`, the names `scaffoldHandlers` gives the handlers it writes per
+ *  `List<Aggs>`, the names `handlers` gives the handlers it writes per
  *  aggregate — or undefined.  Renaming a colliding aggregate renames those
  *  handlers with it, so the aggregate's diagnostic reports them; a hand-named
  *  handler that still collides after the rename is reported then. */

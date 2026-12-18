@@ -32,10 +32,10 @@ async function emit(src: string): Promise<Map<string, string>> {
  *  — the shape that turns the outbox tier on. */
 const sys = (persistence: string) => `
 system M {
-  api A has scaffoldApi(of: O)
+  api A has routes(of: O)
   subdomain O {
-    context O has scaffoldHandlers {
-      aggregate Order has crudish {
+    context O has handlers {
+      aggregate Order has crud {
         status: string
         operation place() {
           precondition status == "Draft"

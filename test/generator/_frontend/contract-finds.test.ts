@@ -22,7 +22,7 @@ describe("contract client finds", () => {
     const mismatches: string[] = [];
     for (const file of trackedDddFiles()) {
       const src = dddSourceOf(file);
-      if (!/scaffoldPaged|queryHandler/.test(src)) continue;
+      if (!/pagedHandler|queryHandler/.test(src)) continue;
       const { model, errors } = await parseString(src, { validate: true });
       if (errors.length > 0) continue;
       const loom = toLoomModel(model);

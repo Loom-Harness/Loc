@@ -23,8 +23,8 @@ import { generateSystemFiles } from "../../_helpers/generate.js";
 const SRC = `
 system S {
   subdomain D {
-    context C has scaffoldHandlers {
-      aggregate Account has crudish { holder: string  balance: int }
+    context C has handlers {
+      aggregate Account has crud { holder: string  balance: int }
       criterion AccountsByHolder(holder: string) of Account = this.holder == holder
 
       // reading tier — takes a read port.
@@ -47,7 +47,7 @@ system S {
       }
     }
   }
-  api A has scaffoldApi(of: D) {
+  api A has routes(of: D) {
     route GET "/holder-free/{holder}" -> C.HolderFree
     route GET "/doubled/{n}" -> C.Doubled
   }

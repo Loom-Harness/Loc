@@ -13,7 +13,7 @@ system Demo {
   subdomain S {
     context C {
       valueObject Coin { amount: int }
-      aggregate Account has crudish {
+      aggregate Account has crud {
         n: int
         tags: string[]
         coin: Coin?

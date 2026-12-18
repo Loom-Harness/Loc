@@ -12,8 +12,8 @@ import { platformSource } from "../../fixtures/corpus/backends.js";
 const model = (body: string, extra = "") => `
 system S {
   subdomain Sd { context C {
-    aggregate Pokemon has crudish { name: string }
-    aggregate Trainer has crudish { name: string  party: Pokemon id[] }
+    aggregate Pokemon has crud { name: string }
+    aggregate Trainer has crud { name: string  party: Pokemon id[] }
     ${extra}
     criterion HasPoke(p: Pokemon id) of Trainer = this.party.contains(p)
     ${body}
@@ -70,15 +70,15 @@ describe("loom.repository-unknown", () => {
 const testModel = (body: string) => `
 system P {
   subdomain S {
-    context C has scaffoldHandlers {
-      aggregate Note has crudish { text: string }
+    context C has handlers {
+      aggregate Note has crud { text: string }
       criterion Long of Note = this.text == "long"
       test "notes" {
         ${body}
       }
     }
   }
-  api A has scaffoldApi(of: S)
+  api A has routes(of: S)
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable d { platform: PLATFORM  contexts: [C]  dataSources: [st]  serves: A  port: 4000 }

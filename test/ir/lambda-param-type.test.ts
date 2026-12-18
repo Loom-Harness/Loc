@@ -16,11 +16,11 @@ const CODE = "loom.lambda-param-type-unknown";
 const handlerSource = (handler: string) => `
 system S {
   subdomain M {
-    context C has scaffoldHandlers {
-      aggregate Counter has crudish { label: string }
+    context C has handlers {
+      aggregate Counter has crud { label: string }
     }
   }
-  api A has scaffoldApi(of: M)
+  api A has routes(of: M)
   ui U {
     page Landing {
       route: "/"

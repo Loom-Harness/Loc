@@ -141,15 +141,15 @@ describe("formatter primitives", () => {
     const files = await buildAndGenerate(`
       system S {
         subdomain Core {
-          context Shop has scaffoldHandlers {
-            aggregate Invoice has crudish {
+          context Shop has handlers {
+            aggregate Invoice has crud {
               label: string
               total: money
               derived display: string = label
             }
           }
         }
-        api ShopApi has scaffoldApi(of: Core)
+        api ShopApi has routes(of: Core)
         ui WebApp has scaffold(aggregates: [Invoice]) {
           api Shop: ShopApi
         }

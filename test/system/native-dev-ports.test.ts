@@ -25,7 +25,7 @@ function model(backend: string, frontend?: { framework: string; design?: string 
   system Clinic {
     subdomain Care {
       context Scheduling {
-        aggregate Doctor has crudish {
+        aggregate Doctor has crud {
           name: string
         }
       }

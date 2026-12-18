@@ -7,9 +7,9 @@
 // in declared order, and survives a later write that re-saves the loaded part.
 system PartValueCollectionDocument {
   subdomain Pricing {
-    context Matching has scaffoldHandlers {
+    context Matching has handlers {
       valueObject Cond { attr: string  min: int }
-      aggregate RuleSet has crudish {
+      aggregate RuleSet has crud {
         name: string
         contains rules: Rule[]
         entity Rule {
@@ -30,7 +30,7 @@ system PartValueCollectionDocument {
     }
   }
 
-  api MatchingApi has scaffoldApi(of: Pricing)
+  api MatchingApi has routes(of: Pricing)
   storage pg { type: postgres }
   resource matchingState { for: Matching, kind: state, use: pg, shape: { RuleSet: document } }
 

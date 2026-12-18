@@ -125,7 +125,7 @@ const SYSTEM_SYNTAX = `context C {
   command PlaceCmd { code: string }
   commandHandler place(cmd: PlaceCmd) { }
 }
-api OrdApi has scaffoldApi(of: C) {
+api OrdApi has routes(of: C) {
   route POST "/place" -> C.place
 }
 system S {
@@ -274,7 +274,7 @@ system S {
   command PlaceCmd { code: string }
   commandHandler place(cmd: PlaceCmd) { }
 }
-api OrdApi has scaffoldApi(of: C) {
+api OrdApi has routes(of: C) {
   route POST "/place" -> C.place
 }
 ui U {
@@ -320,8 +320,8 @@ system S {
     // The system-wide claim shape, and the `tenancy by user.<claim>` clause
     // that reads through it.
     hard: `context C {
-  aggregate Org is tenantRegistry has crudish { name: string  derived display: string = name }
-  aggregate Doc is tenantOwned has crudish { title: string }
+  aggregate Org is tenantRegistry has crud { name: string  derived display: string = name }
+  aggregate Doc is tenantOwned has crud { title: string }
   repository Orgs for Org { }
   repository Docs for Doc { }
 }

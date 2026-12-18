@@ -98,29 +98,29 @@ describe("quickfix", () => {
 
 describe("unfoldMacro", () => {
   const SRC = `context Sales {
-  aggregate Order has crudish { total: int }
+  aggregate Order has crud { total: int }
 }`;
 
   it("returns the unfold edits for a macro on a host", async () => {
-    const r = await unfoldMacro(SRC, "crudish", "Order");
+    const r = await unfoldMacro(SRC, "crud", "Order");
     if (isError(r)) throw new Error("expected edits");
     expect(r.edits.length).toBeGreaterThan(0);
-    expect(r.title).toContain("crudish");
+    expect(r.title).toContain("crud");
     // applying the unfold must keep the source parseable — the macro name is
     // gone from the `with` clause.
     const out = apply(SRC, r.edits);
-    expect(out).not.toMatch(/has crudish/);
+    expect(out).not.toMatch(/has crud/);
   });
 
   it("reports not-found with the macros the host does carry", async () => {
     expect(await unfoldMacro(SRC, "audit", "Order")).toMatchObject({
       error: "not-found",
-      candidates: ["crudish"],
+      candidates: ["crud"],
     });
   });
 
   it("propagates not-found for an unknown host symbol", async () => {
-    expect(await unfoldMacro(SRC, "crudish", "Ghost")).toEqual({
+    expect(await unfoldMacro(SRC, "crud", "Ghost")).toEqual({
       error: "not-found",
       candidates: [],
     });

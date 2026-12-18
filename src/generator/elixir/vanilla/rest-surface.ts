@@ -31,7 +31,7 @@ import { isAbstractBase } from "./inheritance-emit.js";
  * (audit `generated-code-ddd-review-2026-07.md`: "The dead hard-`delete` on the
  * Phoenix repository is an emitter defect").
  *
- * A destroy exists iff the aggregate declares one (`with crudish` supplies it;
+ * A destroy exists iff the aggregate declares one (`with crud` supplies it;
  * an explicit `destroy` op too).  Event-sourced aggregates have no generic
  * delete surface (their only mutations are per-op commands), and an abstract
  * inheritance base is read-only — neither exposes delete.  The `destroy_<agg>!`

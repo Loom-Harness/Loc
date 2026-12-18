@@ -55,10 +55,10 @@ describe("keyword-named fields are readable via postfix `.` (BUG-004)", () => {
   // position, so nothing else about it looked reserved.
   it("reads the paged envelope's `page` member (M-T1.3 Defect B)", async () => {
     const { ok, err } = await parsesClean(`system S {
-      subdomain D { context C has scaffoldHandlers {
+      subdomain D { context C has handlers {
         aggregate A { name: string }
       } }
-      api Api has scaffoldApi(of: D)
+      api Api has routes(of: D)
       ui U {
         api Q: Api
         page P {

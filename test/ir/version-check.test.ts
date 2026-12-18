@@ -22,12 +22,12 @@ system V {
     context C {
       event Opened { account: Account id, owner: string }
       event Renamed { account: Account id, owner: string }
-      aggregate Doc has crudish {
+      aggregate Doc has crud {
         title: string
         operation rename(t: string) { title := t }
         operation retitle(t: string): string { title := t  return title }
       }
-      aggregate Memo has crudish {
+      aggregate Memo has crud {
         body: string
         operation rewrite(b: string) { body := b }
       }

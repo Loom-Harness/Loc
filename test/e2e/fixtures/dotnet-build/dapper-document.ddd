@@ -7,13 +7,13 @@
 // `dotnet build /warnaserror`.
 
 system DapperDocument {
-  api CartsApi has scaffoldApi(of: Sales)
+  api CartsApi has routes(of: Sales)
 
   subdomain Sales {
-    context Carts has scaffoldHandlers {
+    context Carts has handlers {
       enum LineKind { Physical, Digital }
 
-      aggregate Cart has crudish {
+      aggregate Cart has crud {
         customer: string
         total:    Money
         note:     string?

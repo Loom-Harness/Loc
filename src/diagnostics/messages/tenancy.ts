@@ -195,7 +195,7 @@ export const messages = {
     `'${p.name}' is the tenant registry ('tenancy by user.<claim> of ${p.name}') but nothing can ` +
     `create one: it declares no 'create', no workflow saves one, and no seed names it, so the ` +
     `generated API is read-only. A tenant's claim value IS a ${p.name} row's id, so with no way ` +
-    `to create one the first tenant can never exist. Add 'has crudish' (or declare a 'create') ` +
+    `to create one the first tenant can never exist. Add 'has crud' (or declare a 'create') ` +
     `to open the signup loop, or seed the registry if tenants are provisioned out of band.`,
 
   // ----------------------------------------------------------------------
@@ -309,6 +309,17 @@ export const messages = {
     `shared by every org: no org frames a request on it, so the caller's role in an org and the ` +
     `operating org would admit or refuse them by whichever org the request arrived in. Gate it ` +
     `on the token's permissions instead (\`currentUser.permissions.contains(…)\`).`,
+  "loom.tenancy-orgless-gate#workflow": (p: { name: unknown; read: unknown }) =>
+    `The read gate of workflow '${p.name}' reads '${p.read}', but a \`create\` of '${p.name}' ` +
+    `starts from a tick or a crossTenant event, so some of its instances belong to no org and ` +
+    `the caller's role in an org or the operating org cannot decide who reads them. Gate it on ` +
+    `the token's permissions instead (\`currentUser.permissions.contains(…)\`).`,
+  "loom.tenancy-orgless-gate#dead-letter": (p: { site: unknown; read: unknown }) =>
+    `\`${p.site}\` gates the dead letters on '${p.read}', but a crossTenant event on a durable ` +
+    `channel, or a reaction to a tick or a crossTenant event, has no org, so a delivery parked ` +
+    `there belongs to no org and the ` +
+    `caller's role in an org or the operating org cannot decide who reads it. Gate the dead ` +
+    `letters on the token's permissions instead (\`currentUser.permissions.contains(…)\`).`,
   // Org-less (shared) data is read by every org, so an id it holds into tenant
   // data would show one org's row to every other org.
   "loom.tenancy-orgless-ref": (p: {

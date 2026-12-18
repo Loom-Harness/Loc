@@ -30,7 +30,7 @@ async function irDiagnostics(source: string): Promise<{ code?: string; message: 
 }
 
 const TAIL = (platform: string, ctxs: string, ds: string) => `
-  api A has scaffoldApi(of: O)
+  api A has routes(of: O)
   storage pg { type: postgres }
 ${ds}
   deployable d { platform: ${platformSource(platform)}  contexts: [${ctxs}]  serves: A  dataSources: [${ds
@@ -41,8 +41,8 @@ ${ds}
 
 const oneContext = (aggregateBody: string, platform = "node"): string => `
 system S {
-  subdomain O { context C has scaffoldHandlers {
-    aggregate Order has crudish {
+  subdomain O { context C has handlers {
+    aggregate Order has crud {
 ${aggregateBody}
     }
   } }
@@ -62,7 +62,7 @@ describe("loom.member-name-collision — one member namespace per aggregate", ()
 
   it("refuses a value object function named like its field", async () => {
     const { errors } = await parseString(`
-      system S { subdomain O { context C has scaffoldHandlers {
+      system S { subdomain O { context C has handlers {
         valueObject Cost { amt: int  function amt(): int = 1 }
       } } }`);
     expect(errors.join("\n")).toMatch(
@@ -113,20 +113,20 @@ describe("loom.member-name-collision — one member namespace per aggregate", ()
 const twoContexts = (second: string, depPlatform = "node", sameDeployable = true): string => `
 system S {
   subdomain O {
-    context Sales has scaffoldHandlers {
+    context Sales has handlers {
       enum Status { open, closed }
       valueObject Cost2 { amt: int }
       event Done { n: int }
-      aggregate Order has crudish { qty: int }
+      aggregate Order has crud { qty: int }
       workflow place { create(n: int) { precondition n > 0 } }
       commandHandler bumpIt(orderId: Order id) { let o = Order.get(orderId) }
       payload Ping { a: int }
     }
-    context Billing has scaffoldHandlers {
+    context Billing has handlers {
 ${second}
     }
   }
-  api A has scaffoldApi(of: O)
+  api A has routes(of: O)
   storage pg { type: postgres }
   resource s { for: Sales, kind: state, use: pg }
   resource b { for: Billing, kind: state, use: pg }
@@ -143,14 +143,14 @@ describe("loom.hosted-type-name-collision — one deployable, one namespace per 
     ds.filter((d) => d.code === "loom.hosted-type-name-collision");
 
   for (const [label, decl] of [
-    ["aggregate", "aggregate Order has crudish { amt: int }\n"],
+    ["aggregate", "aggregate Order has crud { amt: int }\n"],
     ["enum", "enum Status { open, closed, paid }"],
     ["value object", "valueObject Cost2 { amt: int  cur: string }"],
     ["event", "event Done { n: int  m: string }"],
     ["workflow", "workflow place { create(n: int) { precondition n > 1 } }"],
     [
       "handler",
-      "aggregate Inv has crudish { z: int }\n\n commandHandler bumpIt(i: Inv id) { let o = Inv.get(i) }",
+      "aggregate Inv has crud { z: int }\n\n commandHandler bumpIt(i: Inv id) { let o = Inv.get(i) }",
     ],
     ["payload", "payload Ping { b: int }"],
   ] as const) {
@@ -167,10 +167,10 @@ describe("loom.hosted-type-name-collision — one deployable, one namespace per 
     const src = `
 system S {
   subdomain O {
-    context Sales has scaffoldHandlers { aggregate Order has crudish { n: int } }
-    context Billing has scaffoldHandlers { aggregate Order has crudish { n: int } }
+    context Sales has handlers { aggregate Order has crud { n: int } }
+    context Billing has handlers { aggregate Order has crud { n: int } }
   }
-  api A has scaffoldApi(of: O)
+  api A has routes(of: O)
   storage pg { type: postgres }
   resource s1 { for: Sales, kind: state, use: pg }
   resource s2 { for: Billing, kind: state, use: pg }
@@ -189,10 +189,10 @@ system S {
   });
 
   it("NON-VACUITY: the same names on SEPARATE deployables, and distinct names, are legal", async () => {
-    const decl = "aggregate Order has crudish { amt: int }\n";
+    const decl = "aggregate Order has crud { amt: int }\n";
     expect(codes(await irDiagnostics(twoContexts(decl, "node", false)))).toEqual([]);
     expect(
-      codes(await irDiagnostics(twoContexts("aggregate Invoice has crudish { amt: int }\n"))),
+      codes(await irDiagnostics(twoContexts("aggregate Invoice has crud { amt: int }\n"))),
     ).toEqual([]);
   });
 
@@ -200,7 +200,7 @@ system S {
     const src = `
 valueObject Shared { amt: int }
 enum Tier { a, b }
-${twoContexts("aggregate Invoice has crudish { s: Shared  t: Tier }\n").replace(
+${twoContexts("aggregate Invoice has crud { s: Shared  t: Tier }\n").replace(
   "valueObject Cost2 { amt: int }",
   "",
 )}`;
@@ -217,12 +217,12 @@ ${twoContexts("aggregate Invoice has crudish { s: Shared  t: Tier }\n").replace(
 const dotnetMail = (aggName: string, extra = "", platform = "dotnet"): string => `
 system P {
   subdomain O {
-    context C has scaffoldHandlers {
-      aggregate ${aggName} has crudish { name: string${extra} }
+    context C has handlers {
+      aggregate ${aggName} has crud { name: string${extra} }
       workflow remind { create(to: string) { mail.send(to, "Hi", "Hello") } }
     }
   }
-  api A has scaffoldApi(of: O)
+  api A has routes(of: O)
   storage pg { type: postgres }
   storage mailServer { type: smtp, config: { from: "no-reply@p.test" } }
   resource st { for: C, kind: state, use: pg }
@@ -268,8 +268,8 @@ describe("loom.dotnet-name-collision — package namespaces and case-only member
 describe("dotnet commandHandler type and file names", () => {
   const src = (handler: string) => `
 system S {
-  subdomain O { context O has scaffoldHandlers {
-    aggregate Order has crudish {
+  subdomain O { context O has handlers {
+    aggregate Order has crud {
       qty: int
       operation bump(n: int) { qty := qty + n }
     }
@@ -278,7 +278,7 @@ system S {
       o.bump(n)
     }
   } }
-  api A has scaffoldApi(of: O) { route POST "/orders/{orderId}/bump" -> O.${handler} }
+  api A has routes(of: O) { route POST "/orders/{orderId}/bump" -> O.${handler} }
   storage pg { type: postgres }
   resource s { for: O, kind: state, use: pg }
   deployable d { platform: dotnet  contexts: [O]  serves: A  dataSources: [s]  port: 8080 }

@@ -210,9 +210,9 @@ const PROBES: Readonly<Record<string, Probe>> = {
 
 const DOMAIN = `
   subdomain S {
-    context C has scaffoldHandlers {
+    context C has handlers {
       enum Tier { Bronze, Gold }
-      aggregate Customer audited has crudish {
+      aggregate Customer audited has crud {
         name: string
         tier: Tier
         joined: datetime
@@ -223,7 +223,7 @@ const DOMAIN = `
         operation activate() { tier := Gold }
         derived display: string = name
       }
-      aggregate Lead has crudish { name: string }
+      aggregate Lead has crud { name: string }
       projection ByName {
         name: string
         n: int
@@ -234,7 +234,7 @@ const DOMAIN = `
       workflow Signup { create(n: string) { let l = Lead.create(name: n) } }
     }
   }
-  api ShopApi has scaffoldApi(of: S)
+  api ShopApi has routes(of: S)
   storage db { type: postgres }
   storage blobs { type: localDisk }
   resource st { for: C, kind: state, use: db }

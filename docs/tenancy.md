@@ -32,12 +32,12 @@ system Billder {
       aggregate Invoice is tenantOwned { number: string  amountDue: decimal }
     }
     context Accounts {
-      // The registry — named in `of`, no tenancy marker.  `has crudish` is not
+      // The registry — named in `of`, no tenancy marker.  `has crud` is not
       // decoration: the signup bootstrap two sections down turns on `POST
       // /organizations` existing, and an aggregate with no `create` emits a
       // read-only API.  `tenancy-owned.ddd` — the fixture that pins the
       // bootstrap end-to-end — declares it the same way.
-      aggregate Organization has crudish { name: string }
+      aggregate Organization has crud { name: string }
     }
   }
   // deployables need `auth: required` — the filter/stamp read the principal
@@ -138,7 +138,7 @@ subdomain Core {
     partnership using Partner(manage: orgsLink)
   }
   context People {
-    aggregate Org has crudish { name: string }
+    aggregate Org has crud { name: string }
     aggregate Member is tenantOwned { }
   }
 }
@@ -312,7 +312,7 @@ clause is an error on an aggregate that is not tenant-owned
 once, with no second `tenant_id`.
 
 ```ddd
-aggregate Item with tenantOwned, crudish {
+aggregate Item with tenantOwned, crud {
   sku: string
   serial: string
   unique (sku)                            // per org
@@ -350,7 +350,7 @@ bases are exempt; a subtype inherits its base's stance). An unmarked aggregate i
 | `loom.tenant-owned-claim-type` | a `tenantOwned` aggregate exists but the claim isn't `string` (the capability's field is `tenantId: string`; a `guid` claim mis-compiles typed backends — declare the claim `string`, guid values round-trip as text) | error |
 | `loom.tenancy-filter-bypass` | a read (`find` / query-time `projection` / inline `Repo.all`) whose `ignoring` clause drops the tenant floor or the registry self-scope — see [`ignoring` and the tenant filter](#ignoring-and-the-tenant-filter). Independent of `auth { enforcement: }` | warning |
 | `loom.tenancy-folded-projection-mixed` | a folded projection over a `crossTenant` event AND a tenant event — see [Folded projections](#folded-projections--rows-carry-the-events-tenant); split it in two | error |
-| `loom.tenancy-orgless-gate` | a gate on a `crossTenant` aggregate (policy read/write gate, row rule, `requires`) reading `currentUser.role` or `organizationContext` — see [An event's org and shared data](#an-events-org-and-shared-data) | error |
+| `loom.tenancy-orgless-gate` | a gate on org-less rows (a `crossTenant` aggregate's policy gates, row rules and `requires`; an org-less workflow's instance read gate; the dead letters once some can have no org) reading `currentUser.role` or `organizationContext` — see [An event's org and shared data](#an-events-org-and-shared-data) | error |
 | `loom.tenancy-orgless-ref` | a `crossTenant` aggregate or event holding an `X id` (in a list, an optional or a value object) of a `tenantOwned` aggregate — see [An event's org and shared data](#an-events-org-and-shared-data) | error |
 | `loom.tenancy-projection-over-scoped-fold` | a query-time projection `from <P>` over a tenant-scoped folded projection `P`: the query path reads its rows without the fold's tenant scope | error |
 
@@ -423,9 +423,9 @@ tenant's row is refused **exactly as an id naming no row at all** — same statu
 same problem body — so the refusal reveals nothing about other tenants' rows.
 
 ```ddd
-aggregate Invoice is tenantOwned has crudish { number: string }
-aggregate Plan crossTenant has crudish { code: string }
-aggregate Payment is tenantOwned has crudish {
+aggregate Invoice is tenantOwned has crud { number: string }
+aggregate Plan crossTenant has crud { code: string }
+aggregate Payment is tenantOwned has crud {
   invoice: Invoice id      // probed: must be readable by the caller
   plan: Plan id?           // crossTenant: any existing plan (the FK decides)
   operation relink(to: Invoice id) { invoice := to }
@@ -462,7 +462,7 @@ foreign key with `ON DELETE RESTRICT`, see
 
 ```ddd
 context Orders {
-  aggregate Order is tenantOwned has crudish {
+  aggregate Order is tenantOwned has crud {
     customer: Customers.Customer id   // probed: Customer's gate, then its scope
   }
 }
@@ -594,7 +594,7 @@ rows no tenant command owns. Under `tenancy by`, a fold over tenant events
   `tenant_id = currentUser.<claim>`.
 
 ```ddd
-aggregate Acct is tenantOwned has crudish {
+aggregate Acct is tenantOwned has crud {
   owner: string
   operation pay(amount: int) { emit Paid { acct: id, amount: amount } }
 }
@@ -649,7 +649,11 @@ operation's `requires` — reads the token's `permissions`, never
 `currentUser.role` or `organizationContext` (`loom.tenancy-orgless-gate`): no
 org frames a request on a shared row, so the caller's role in an org would
 admit or refuse them by whichever org the request arrived in. The registry is
-exempt: each of its rows is an org.
+exempt: each of its rows is an org. The same holds for two other kinds of row
+that can have no org: the instances of a workflow that some `create` starts from
+a tick or a `crossTenant` event (its header read gate), and the dead letters,
+once a durable channel carries a `crossTenant` event or a reaction runs
+tenant-less (`read DeadLetter` / `write DeadLetter`).
 
 ```ddd
 policy { write Plan requires currentUser.permissions.contains(permissions.manage) }   // ok
@@ -662,7 +666,7 @@ the shared contexts after `OK`, and the reference OpenAPI document of a
 deployable hosting one lists them under `x-shared-contexts`.
 
 ```ddd
-aggregate Plan crossTenant with crudish {
+aggregate Plan crossTenant with crud {
   code: string
   owner: Invoice id            // error: loom.tenancy-orgless-ref
   operation note() { emit PlanNoted { plan: this.id } }
@@ -723,7 +727,7 @@ access meaning, and a parent org does not see its child orgs' rows.
 ```ddd
 tenancy by user.tenantId of Organization
 
-aggregate Organization is tenantRegistry has crudish {
+aggregate Organization is tenantRegistry has crud {
   name: string
 }
 ```
@@ -750,7 +754,7 @@ subdomain Ops {
   permissions { orgsLink }
   tenancy using Org { partnership using Partner(manage: orgsLink) }
   context Directory {
-    aggregate Org has crudish { name: string }
+    aggregate Org has crud { name: string }
     aggregate Partner is tenantOwned { note: string? }
     seed default raw {
       Org { id: "…acme", name: "Acme" }
@@ -827,9 +831,9 @@ subdomain Ops {
   permissions { orgsLink }
   tenancy using Org { partnership using Partner(manage: orgsLink) }
   context Directory {
-    aggregate Org has crudish { name: string }
+    aggregate Org has crud { name: string }
     aggregate Partner is tenantOwned { }
-    aggregate Doc is tenantOwned, has shareable(partners: Partner), crudish { title: string }
+    aggregate Doc is tenantOwned, has shareable(partners: Partner), crud { title: string }
     policy { allow share on Doc when currentUser.role == "manager" }
   }
 }
@@ -906,8 +910,8 @@ The rung is rendered on `platform: node`; the frozen backends refuse it
 
 ```ddd
 context Books {
-  aggregate Memo is tenantOwned has crudish { label: string }
-  aggregate Note is tenantOwned has crudish { label: string  hits: int }
+  aggregate Memo is tenantOwned has crud { label: string }
+  aggregate Note is tenantOwned has crud { label: string  hits: int }
   // …
   policy {
     allow local on Memo       // the floor, spelled out
@@ -956,8 +960,8 @@ shared row, so a read grantee cannot write itself a write share:
 
 ```ddd
 context Catalog {
-  aggregate Category is tenantOwned has crudish { name: string }
-  aggregate CategoryShare is tenantOwned has crudish(updateOnly: true) {
+  aggregate Category is tenantOwned has crud { name: string }
+  aggregate CategoryShare is tenantOwned has crud(updateOnly: true) {
     category: Category id
     grantee: string
     write: bool
@@ -969,8 +973,8 @@ context Catalog {
     }
     destroy { }
   }
-  aggregate Product is tenantOwned has crudish { name: string  category: Category id }
-  aggregate Note is tenantOwned, auditable has crudish { body: string }
+  aggregate Product is tenantOwned has crud { name: string  category: Category id }
+  aggregate Note is tenantOwned, auditable has crud { body: string }
 
   policy GranteeIsMe(s: CategoryShare): bool = s.grantee == currentUser.tenantId
   policy SharedWithMe(p: Product): bool =
@@ -1115,10 +1119,10 @@ system OrgContext {
 
   subdomain Core {
     context Books {
-      aggregate Account is tenantOwned has crudish {   // filter + stamp: organizationContext.org
+      aggregate Account is tenantOwned has crud {   // filter + stamp: organizationContext.org
         label: string
       }
-      aggregate Org is tenantRegistry has crudish {
+      aggregate Org is tenantRegistry has crud {
         name: string
       }
     }
@@ -1221,7 +1225,7 @@ capability `accessRecord` (`loom.access-record-required`), is `tenantOwned`
 registry is hosted.
 
 ```ddd
-aggregate Org is tenantRegistry has crudish { name: string }
+aggregate Org is tenantRegistry has crud { name: string }
 aggregate AccessRecord is tenantOwned, accessRecord { }
 policy {
   allow crossTenant on Org when currentUser.role == support
@@ -1296,7 +1300,7 @@ entry.
 
 ```ddd
 aggregate Member is tenantOwned has tenantMembership(profileReaders: MemberProfileReader) { }
-aggregate Account audited is tenantOwned has crudish { label: string }
+aggregate Account audited is tenantOwned has crud { label: string }
 ```
 
 Each actor resolves to one of three kinds, tried in this order:

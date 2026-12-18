@@ -360,11 +360,11 @@ describe("react generator", () => {
     const buildSrc = (page: string): string => `
         system Acme {
           subdomain Sales {
-            context S has scaffoldHandlers {
+            context S has handlers {
               aggregate Order { name: string }
             }
           }
-          api SalesApi has scaffoldApi(of: Sales)
+          api SalesApi has routes(of: Sales)
           ui WebApp has scaffold(subdomains: [Sales]) {
             api Sales: SalesApi
             ${page}
@@ -809,7 +809,7 @@ describe("react generator", () => {
           system Acme {
             subdomain M {
               context Auth {
-                aggregate User has crudish {
+                aggregate User has crud {
                   email: string
                   derived display: string = email
                   invariant email.matches("^[^@]+@.+$")
@@ -837,7 +837,7 @@ describe("react generator", () => {
           system Acme {
             subdomain M {
               context Auth {
-                aggregate User has crudish {
+                aggregate User has crud {
                   email: string
                   derived display: string = email
                   invariant email.matches("^[^@]+@.+$")
@@ -870,7 +870,7 @@ describe("react generator", () => {
           system Acme {
             subdomain M {
               context Catalog {
-                aggregate Product has crudish {
+                aggregate Product has crud {
                   sku:  string check sku.length >= 1 && sku.length <= 32
                   derived display: string = sku
                   name: string check name.length <= 120
@@ -905,7 +905,7 @@ describe("react generator", () => {
           system Acme {
             subdomain M {
               context Acct {
-                aggregate User has crudish {
+                aggregate User has crud {
                   username: string
                   derived display: string = username
                   private invariant username.length >= 3

@@ -32,11 +32,11 @@ const PG_URL_OVERRIDE = process.env.LOOM_OBS_PG_URL;
 const SRC = `
 system ObsShop {
   subdomain Sales {
-    context Orders has scaffoldHandlers {
+    context Orders has handlers {
       aggregate Order { code: string }
     }
   }
-  api OrdersApi has scaffoldApi(of: Sales)
+  api OrdersApi has routes(of: Sales)
   storage primary { type: postgres }
   resource ordersState { for: Orders, kind: state, use: primary }
   deployable obsApi {

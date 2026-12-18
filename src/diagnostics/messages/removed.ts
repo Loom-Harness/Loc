@@ -43,7 +43,9 @@ export const messages = {
   "loom.removed-string-permission": (p: { name: unknown }) =>
     `A permission is named bare, not as a string: write \`${p.name}\` (declared in \`permissions { … }\`, or \`Sub.permissions.${p.name}\` from another subdomain), not \`"${p.name}"\`.`,
   "loom.removed-with-header": () =>
-    "A declaration header has no `with`: name capabilities after `is` and macros after `has`, e.g. `aggregate Note is tenantOwned has crudish { … }`. An event's header takes `is` items only.",
+    "A declaration header has no `with`: name capabilities after `is` and macros after `has`, e.g. `aggregate Note is tenantOwned has crud { … }`. An event's header takes `is` items only.",
   "loom.removed-implements": (p: { cap: unknown }) =>
     `\`implements\` is removed: write \`is ${p.cap}\` in the declaration header (\`aggregate Order is ${p.cap} { … }\`).`,
+  "loom.removed-macro-name": (p: { name: unknown; replacement: unknown }) =>
+    `The macro '${p.name}' is spelled '${p.replacement}'.`,
 } as const satisfies Record<string, MessageEntry>;

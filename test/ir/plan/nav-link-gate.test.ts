@@ -9,10 +9,10 @@ const SRC = `
 system S {
   roles { admin }
   user { id: string  role: string }
-  subdomain Sub { context C has scaffoldHandlers {
-    aggregate Thing has crudish { name: string }
+  subdomain Sub { context C has handlers {
+    aggregate Thing has crud { name: string }
   } }
-  api SubApi has scaffoldApi(of: Sub)
+  api SubApi has routes(of: Sub)
   ui WebApp {
     page Home { route: "/"  title: "Home"  body: Text { "h" } }
     page Console { route: "/console"  title: "Console"  requires currentUser.role == admin  body: Text { "c" } }

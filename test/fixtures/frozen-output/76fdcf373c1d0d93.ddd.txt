@@ -1,7 +1,7 @@
 
 system S {
-  subdomain D { context Shop has scaffoldHandlers {
-    aggregate Order has crudish {
+  subdomain D { context Shop has handlers {
+    aggregate Order has crud {
       code: string  n: int
       operation bump(by: int) { n := n + by }
     }
@@ -13,7 +13,7 @@ system S {
     commandHandler RemoveOrder(orderId: Order id, why: string) { let o = Order.get(orderId)  Order.remove(o) }
     commandHandler PlaceOrder(code: string, n: int): Order id { let o = Order.create(code: code, n: n) return o.id }
   }}
-  api A has scaffoldApi(of: D) {
+  api A has routes(of: D) {
     route GET "/x/{orderId}" -> Shop.FetchOrder
     route GET "/all2" -> Shop.All
     route POST "/b/{orderId}" -> Shop.Bump

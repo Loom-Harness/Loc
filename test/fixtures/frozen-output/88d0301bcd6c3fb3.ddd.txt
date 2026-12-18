@@ -1,9 +1,9 @@
 
     system S {
-      subdomain Sales { context Orders has scaffoldHandlers {
+      subdomain Sales { context Orders has handlers {
         aggregate Customer { name: string  tier: int  joinedAt: datetime }
         } }
-      api SalesApi has scaffoldApi(of: Sales)
+      api SalesApi has routes(of: Sales)
       storage pg { type: postgres }
       ui WebApp {
         framework: angular

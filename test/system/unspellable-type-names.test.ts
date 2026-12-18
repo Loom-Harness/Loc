@@ -28,10 +28,10 @@ async function refusals(src: string): Promise<string[]> {
 
 const wrap = (platform: string, context: string): string => `
 system P {
-  subdomain D { context C has scaffoldHandlers {
+  subdomain D { context C has handlers {
 ${context}
   } }
-  api A has scaffoldApi(of: D)
+  api A has routes(of: D)
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable d { platform: ${platform}, contexts: [C], dataSources: [st], serves: A, port: 4000 }
@@ -42,7 +42,7 @@ describe("python: a value object beside a value object or enum named after its w
     wrap(
       "python",
       `${decls}
-    aggregate Holder has crudish { x: Base, y: ${y} }
+    aggregate Holder has crud { x: Base, y: ${y} }
    `,
     );
   const wire = `Base${PYTHON_WIRE_MODEL_SUFFIX}`;
@@ -65,14 +65,14 @@ describe("python: a value object beside a value object or enum named after its w
       wrap(
         "python",
         `    valueObject ${wire} { b: int }
-    aggregate Holder has crudish { x: ${wire} }
+    aggregate Holder has crud { x: ${wire} }
    `,
       ),
       wrap(
         "python",
         `    valueObject Base { a: int }
-    aggregate ${wire} has crudish { q: int }
-    aggregate Holder has crudish { x: Base }
+    aggregate ${wire} has crud { q: int }
+    aggregate Holder has crud { x: Base }
    `,
       ),
     ]) {
@@ -88,7 +88,7 @@ describe("python: a value object beside a value object or enum named after its w
 const javaContext = (aggregate: string, part: string): string => `
     enum Status { Open, Closed }
     event Placed { order: ${aggregate} id }
-    aggregate ${aggregate} has crudish, is versioned {
+    aggregate ${aggregate} has crud, is versioned {
       title: string
       at: datetime
       price: money

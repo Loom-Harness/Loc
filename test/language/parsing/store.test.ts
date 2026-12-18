@@ -16,7 +16,7 @@ import { parseErrorsOf, parseRawResult, parseString } from "../../_helpers/parse
 async function storeOf(uiBody: string): Promise<Store> {
   const src = `
     system Demo {
-      subdomain S { context C { aggregate Order has crudish { customerId: string } } }
+      subdomain S { context C { aggregate Order has crud { customerId: string } } }
       ui Web { ${uiBody} }
       deployable api { platform: node, contexts: [C], port: 3000, serves: none }
       deployable web { platform: web design: mantine, targets: api, ui: Web, port: 3001 }

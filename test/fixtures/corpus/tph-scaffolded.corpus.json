@@ -8,5 +8,5 @@
     "python",
     "vanilla"
   ],
-  "note": "the twin of `tph` spelled with `scaffoldHandlers` + `scaffoldApi(of:)`"
+  "note": "the twin of `tph` spelled with `handlers` + `routes(of:)`"
 }

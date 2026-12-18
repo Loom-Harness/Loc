@@ -14,7 +14,7 @@ import { parseString } from "../../_helpers/parse.js";
 
 const model = (body: string, agg = "unique (sku)  unique (region, name)") => `
   system S { subdomain M { context C {
-    aggregate Product is softDeletable has crudish {
+    aggregate Product is softDeletable has crud {
       sku: string  name: string  region: string  price: int
       ${agg}
       operation reprice(to: int) { price := to }
@@ -70,7 +70,7 @@ describe("natural-key reads — accepted", () => {
     const src = `
       system S { subdomain M { context C {
         abstract aggregate Item { sku: string  unique (sku) }
-        aggregate Book extends Item has crudish { title: string  operation retitle(t: string) { title := t } }
+        aggregate Book extends Item has crud { title: string  operation retitle(t: string) { title := t } }
         workflow w { create(s: string) { let b = Book.getBy(sku: s)
           b.retitle("x") } }
       }}}`;
@@ -135,14 +135,14 @@ const tenantModel = (body: string) => `
     tenancy by user.tenantId of Organization
     subdomain M {
       context C {
-        aggregate Invoice is tenantOwned has crudish {
+        aggregate Invoice is tenantOwned has crud {
           number: string  amountDue: int
           unique (tenantId, number)
           operation pay() { amountDue := 0 }
         }
         workflow w { create(n: string) { ${body} } }
       }
-      context A { aggregate Organization has crudish { name: string }  policy { write Organization requires currentUser.isSystem } }
+      context A { aggregate Organization has crud { name: string }  policy { write Organization requires currentUser.isSystem } }
     }
   }`;
 

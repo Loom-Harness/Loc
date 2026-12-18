@@ -22,13 +22,13 @@ system AccessRecords {
   tenancy by user.tenantId of Org
 
   subdomain Core {
-    context Books has scaffoldHandlers {
-      aggregate Account is tenantOwned has crudish {
+    context Books has handlers {
+      aggregate Account is tenantOwned has crud {
         label: string
       }
       // Populated out of band: the switch gate writes it, no request creates one.
       aggregate AccessRecord is tenantOwned, accessRecord { }
-      aggregate Org is tenantRegistry has crudish {
+      aggregate Org is tenantRegistry has crud {
         name: string
       }
 
@@ -44,7 +44,7 @@ system AccessRecords {
     }
   }
 
-  api BooksApi has scaffoldApi(of: Core)
+  api BooksApi has routes(of: Core)
   storage primary { type: postgres }
   resource booksState { for: Books, kind: state, use: primary }
   deployable d {

@@ -11,9 +11,9 @@
 // demonstrates `this.<refColl>.contains(...)` lowered to a subquery
 // against the join table.
 subdomain Roster {
-context Roster has scaffoldHandlers {
+context Roster has handlers {
 
-  aggregate Pokemon has crudish {
+  aggregate Pokemon has crud {
     species: string check speciesIsRequired: species.trim().length > 0
     level: int
     invariant levelMustBeAtLeastOne: level >= 1
@@ -21,7 +21,7 @@ context Roster has scaffoldHandlers {
     derived display: string = species
   }
 
-  aggregate Trainer has crudish {
+  aggregate Trainer has crud {
     name: string check trainerNameIsRequired: name.trim().length > 0
     party: Pokemon id[]
     caught: Pokemon id[]
@@ -47,6 +47,6 @@ context Roster has scaffoldHandlers {
 system Roster {
   storage db { type: postgres }
   resource rosterState { for: Roster, kind: state, use: db, index: [Trainer.party] }
-  api RosterApi has scaffoldApi(of: Roster)
+  api RosterApi has routes(of: Roster)
   deployable roster { platform: node, contexts: [Roster], dataSources: [rosterState], serves: RosterApi }
 }

@@ -8,7 +8,7 @@
     "python",
     "vanilla"
   ],
-  "note": "the twin of `policy-row-rules` spelled with `scaffoldHandlers` + `scaffoldApi(of:)`; java loads a scaffolded query handler's row through the write scope, and elixir's scaffolded create does not compile under tenancy",
+  "note": "the twin of `policy-row-rules` spelled with `handlers` + `routes(of:)`; java loads a scaffolded query handler's row through the write scope, and elixir's scaffolded create does not compile under tenancy",
   "authzGate": {
     "//": "Row rules / `when` / `own` / `deny write` through scaffolded handlers.  The ladder refuses a foreign tenant on Category's and Note's by-id read, update and destroy.  Products and shares carry a `Category id` foreign key, so a seed needs a second aggregate's row; the fixture's own `test e2e` refuses them, and drives Ledger's write-denied writes.",
     "create POST /api/orgs": "sharedTenancyIdentity",

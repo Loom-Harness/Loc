@@ -58,10 +58,10 @@ async function fsproj(): Promise<string> {
 // touched-error path and the plain path are both covered.
 const FORM_APP = `
 system Docs {
-  api DocsApi has scaffoldApi(of: Media)
+  api DocsApi has routes(of: Media)
   subdomain Media {
-    context Documents has scaffoldHandlers {
-      aggregate Attachment has crudish {
+    context Documents has handlers {
+      aggregate Attachment has crud {
         title: string
         attachment: File
         thumb: File?

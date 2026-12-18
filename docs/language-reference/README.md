@@ -30,7 +30,7 @@ shape of the compiler pipeline that turns these features into code.
 | 8 | [Inheritance & polymorphism](08-inheritance-and-polymorphism.md) | `abstract aggregate`, `extends`, `inheritanceUsing` (TPH vs TPC), `find all <Base>`. |
 | 9 | [Payloads, records & unions](09-payloads-and-unions.md) | `payload`/`command`/`query`/`response`/`error`, anonymous `or`, named unions, the tagged wire. |
 | 10 | [Repositories & queries](10-repositories-and-queries.md) | `repository`, `find`, the queryable subset, `criterion`, `retrieval`, `loads`, `ignoring`, pagination, query-time `projection` (shorthand `select`-less form, `group by`). |
-| 11 | [Capabilities, filters & stamps](11-capabilities-filters-stamps.md) | `capability`, `is`/`has` header, `filter`, `stamp`, `ignoring`, `auditable`/`softDeletable`/`crudish`. |
+| 11 | [Capabilities, filters & stamps](11-capabilities-filters-stamps.md) | `capability`, `is`/`has` header, `filter`, `stamp`, `ignoring`, `auditable`/`softDeletable`/`crud`. |
 | 12 | *(retired)* | The `view` chapter went with the `view` feature (#2200); its successor, `projection`, lives in chapter 10 today (see the gaps list below for the folded form). |
 | 13 | [Workflows](13-workflows.md) | `create`/`on`/`apply`, `persistedAs: eventLog`, `transactional`, isolation, resource consumption. |
 | 14 | [APIs, storage, resources & channels](14-apis-storage-resources-channels.md) | `api`, `storage`, `resource`, `channel`, `channelSource`. |

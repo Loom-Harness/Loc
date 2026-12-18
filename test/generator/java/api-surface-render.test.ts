@@ -25,9 +25,9 @@ const SOURCE = `
 system P {
   roles { admin }
   subdomain D {
-    context Orders has scaffoldHandlers {
+    context Orders has handlers {
       error Missing { resource: string }
-      aggregate Order has crudish {
+      aggregate Order has crud {
         code: string
         status: string
         operation cancel() when status == "Open" { status := "Cancelled" }
@@ -37,7 +37,7 @@ system P {
       policy { read Order requires currentUser.role == admin }
     }
   }
-  api SalesApi has scaffoldApi(of: D) { urlStyle: resource }
+  api SalesApi has routes(of: D) { urlStyle: resource }
   user { id: string  role: string }
   storage pg { type: postgres }
   resource st { for: Orders, kind: state, use: pg }
@@ -145,7 +145,7 @@ describe("java render fidelity — mappings + @ApiResponse render exactly the de
     const src = `
 system P {
   subdomain D {
-    context Orders has scaffoldHandlers {
+    context Orders has handlers {
       aggregate Order {
         code: string
         status: string
@@ -156,7 +156,7 @@ system P {
   }
   storage pg { type: postgres }
   resource st { for: Orders, kind: state, use: pg }
-  api DApi has scaffoldApi(of: D)
+  api DApi has routes(of: D)
   deployable d { platform: java contexts: [Orders] dataSources: [st] port: 3000 serves: DApi }
 }
 `;

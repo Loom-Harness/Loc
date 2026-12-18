@@ -84,7 +84,7 @@ describe("correspondence — `.ddd` position → generated files (across targets
     expect(atDotnet).not.toBeNull();
     expect(atNode).not.toBeNull();
     // The label is the declaration the cursor points at — NOT the narrower
-    // `Products.Product.update` the `crudish` token on the same line
+    // `Products.Product.update` the `crud` token on the same line
     // synthesises (see `labelOf`).
     expect(atDotnet!.construct).toBe("Products.Product");
     expect(atNode!.construct).toBe("Products.Product");

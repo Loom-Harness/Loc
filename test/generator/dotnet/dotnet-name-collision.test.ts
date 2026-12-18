@@ -38,14 +38,14 @@ function system(aggregateBody: string, platform = "dotnet", contextExtras = ""):
   return `
     system Coll {
       subdomain Core {
-        context Tracking has scaffoldHandlers {
+        context Tracking has handlers {
           ${contextExtras}
           aggregate Issue {
             ${aggregateBody}
           }
         }
       }
-      api TrackingApi has scaffoldApi(of: Core)
+      api TrackingApi has routes(of: Core)
       storage primary { type: postgres }
       resource appState { for: Tracking, kind: state, use: primary }
       deployable api {
@@ -174,7 +174,7 @@ describe("loom.dotnet-name-collision", () => {
     const source = `
       system Coll {
         subdomain Core {
-          context Tracking has scaffoldHandlers {
+          context Tracking has handlers {
             aggregate Issue {
               title: string
               contains comments: Comment[]
@@ -185,7 +185,7 @@ describe("loom.dotnet-name-collision", () => {
             }
           }
         }
-        api TrackingApi has scaffoldApi(of: Core)
+        api TrackingApi has routes(of: Core)
         storage primary { type: postgres }
         resource appState { for: Tracking, kind: state, use: primary }
         deployable api {

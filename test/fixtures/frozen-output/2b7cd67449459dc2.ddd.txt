@@ -1,7 +1,7 @@
 
 system Bank {
   subdomain Banking {
-    context Ledger has scaffoldHandlers {
+    context Ledger has handlers {
       aggregate Account {
         qty: int
         balance: money
@@ -43,7 +43,7 @@ system Bank {
       }
     }
   }
-  api LedgerApi has scaffoldApi(of: Banking) {
+  api LedgerApi has routes(of: Banking) {
     route GET "/accounts/by_round" -> Ledger.ListAccountsByRound
   }
   storage primary { type: postgres }

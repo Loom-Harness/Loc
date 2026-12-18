@@ -18,7 +18,7 @@ testCase TC-001 verifies US-001 { title: "Checks" }
 system Sep {
   theme { primary: "#111111"${c} radius: "md" }
   subdomain Ops {
-    context Orders has scaffoldHandlers {
+    context Orders has handlers {
       aggregate Sweep {
         runId: string${c}
         n: int
@@ -40,7 +40,7 @@ system Sep {
   }
   storage pg { connection: env("DB")${c} type: postgres }
   resource opsState { use: pg${c} kind: state${c} for: Orders }
-  api A has scaffoldApi(of: Ops)
+  api A has routes(of: Ops)
   channelSource ticks { use: pg${c} for: Ticks }
   timerSource healthz { every: 15s${c} for: Other }
   deployable d { port: 4000${c} serves: [A,]${c} platform: node${c} contexts: [Orders,]${c} dataSources: [opsState] }

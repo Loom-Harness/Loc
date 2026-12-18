@@ -20,12 +20,12 @@ system S {
   auth { ${enforcement}  oidc { issuer: "https://idp.example.com"  clientId: "app" } }
   tenancy by user.tenantId of Org
   subdomain M {
-    context A has scaffoldHandlers {
-      aggregate Org has crudish { name: string }
-      aggregate Invoice is tenantOwned has crudish { number: string }
+    context A has handlers {
+      aggregate Org has crud { name: string }
+      aggregate Invoice is tenantOwned has crud { number: string }
     }
-    context B has scaffoldHandlers {
-      aggregate Claim is tenantOwned has crudish { invoice: Invoice id }
+    context B has handlers {
+      aggregate Claim is tenantOwned has crud { invoice: Invoice id }
     }
   }
 }`;
@@ -55,16 +55,16 @@ system S {
   auth { ${enforcement}  oidc { issuer: "https://idp.example.com"  clientId: "app" } }
   tenancy by user.tenantId of Org
   subdomain M {
-    context A has scaffoldHandlers {
-      aggregate Org has crudish { name: string }
-      aggregate Invoice is tenantOwned has crudish { number: string }
-      aggregate Region crossTenant has crudish { name: string }
+    context A has handlers {
+      aggregate Org has crud { name: string }
+      aggregate Invoice is tenantOwned has crud { number: string }
+      aggregate Region crossTenant has crud { name: string }
     }
-    context B has scaffoldHandlers {
-      aggregate Claim is tenantOwned has crudish { invoice: A.Invoice id  region: A.Region id }
+    context B has handlers {
+      aggregate Claim is tenantOwned has crud { invoice: A.Invoice id  region: A.Region id }
     }
   }
-  api MApi has scaffoldApi(of: M)
+  api MApi has routes(of: M)
   storage pg { type: postgres }
   storage pg2 { type: postgres }
   resource aState { for: A, kind: state, use: pg }

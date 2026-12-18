@@ -25,7 +25,7 @@ system S {
   subdomain D {
     permissions { close }
     context Ord {
-      aggregate Order has crudish {
+      aggregate Order has crud {
         code: string
         done: bool
         derived display: string = code
@@ -35,7 +35,7 @@ system S {
         }
       }
       event Shipped { order: Order id, at: datetime }
-      aggregate Box has crudish {
+      aggregate Box has crud {
         label: string
         derived display: string = label
         operation ship(o: Order id) { emit Shipped { order: o, at: now() } }
@@ -99,7 +99,7 @@ system S {
   user { id: string  permissions: string[]  customerId: Customer id }
   subdomain D {
     context Shop {
-      aggregate Customer has crudish { name: string }
+      aggregate Customer has crud { name: string }
     }
   }
   storage primary { type: postgres }

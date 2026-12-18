@@ -16,14 +16,14 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 const SYS = (platformClause: string, migrationBlock: string): string => `
 system Shop {
   subdomain Orders {
-    context Orders has scaffoldHandlers {
-      aggregate Order has crudish {
+    context Orders has handlers {
+      aggregate Order has crud {
         code: string
         quantity: int
       }
     }
   }
-  api A has scaffoldApi(of: Orders)
+  api A has routes(of: Orders)
   storage pg { type: postgres }
   resource s { for: Orders, kind: state, use: pg }
   deployable d {

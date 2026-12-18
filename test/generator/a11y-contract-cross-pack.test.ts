@@ -41,10 +41,10 @@ const PACKS: ReadonlyArray<{ pack: string; framework: string }> = [
 // list page's loading Skeleton.
 const system = (pack: string, framework: string): string => `
   system Shop {
-    api ShopApi has scaffoldApi(of: Catalog)
+    api ShopApi has routes(of: Catalog)
     subdomain Catalog {
-      context Cat has scaffoldHandlers {
-        aggregate Product has crudish {
+      context Cat has handlers {
+        aggregate Product has crud {
           name: string
           operation archive() { }
         }

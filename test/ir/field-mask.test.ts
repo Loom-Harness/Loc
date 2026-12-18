@@ -17,7 +17,7 @@ const sys = (fieldClause: string, plat = "node") => `system S {
   subdomain M {
     permissions { unmask }
     context C {
-      aggregate P has crudish {
+      aggregate P has crud {
         name: string
         salary: decimal ${fieldClause}
       }
@@ -79,7 +79,7 @@ describe("field mask — IR gates", () => {
   subdomain M {
     permissions { unmask }
     context C {
-      aggregate P has crudish {
+      aggregate P has crud {
         name: string
         salary: decimal mask unless currentUser.permissions.contains(permissions.unmask)
       }
@@ -105,7 +105,7 @@ describe("field mask — IR gates", () => {
   // backend refuses the join, and a mask on a contained part — which no join
   // redacts — is refused everywhere, like a masked `from` source.
   const joinSystem = (opts: { plat?: string; partMask?: boolean; sibling?: boolean } = {}) => {
-    const customer = `aggregate Customer has crudish {
+    const customer = `aggregate Customer has crud {
         name: string
         ssn: string mask unless currentUser.role == admin${
           opts.partMask
@@ -115,7 +115,7 @@ describe("field mask — IR gates", () => {
             : ""
         }
       }`;
-    const order = `aggregate Order has crudish {
+    const order = `aggregate Order has crud {
         customerId: ${opts.sibling ? "Crm.Customer" : "Customer"} id
         total: int
       }

@@ -29,12 +29,12 @@ import { parseString } from "../_helpers/parse.js";
 const sys = (body: string) => `
   system S {
     subdomain D {
-      context Sales has scaffoldHandlers {
-        aggregate Order has crudish { code: string }
+      context Sales has handlers {
+        aggregate Order has crud { code: string }
         commandHandler Echo(text: string): string { return text }
       }
     }
-    api A has scaffoldApi(of: D) {
+    api A has routes(of: D) {
       route POST "/echo/{text}" -> Sales.Echo
     }
     storage pg { type: postgres }

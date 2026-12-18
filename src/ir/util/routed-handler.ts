@@ -135,7 +135,7 @@ export function resolveRoutedHandler(
  *  `route`: the URL when it is a `{token}` of the path; else the query string
  *  on the paged-run shape or a bodyless method (`GET` / `DELETE` / `HEAD`,
  *  which `fetch` cannot give a body); else the JSON body.  A single-row read
- *  routed this way (`scaffoldGet`) answers on the same URL a declared find's
+ *  routed this way (`getHandler`) answers on the same URL a declared find's
  *  `GET /<aggs>/<find>?<param>=…` did.  Every backend's explicit-route emitter
  *  binds by this rule. */
 export function routedParamSource(name: string, route: RouteIR, paged: boolean): RoutedParamSource {

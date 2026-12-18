@@ -26,7 +26,7 @@ import { platformSource } from "../../fixtures/corpus/backends.js";
 const SYS = (backend = "node") => `
 system RtFlutterShop {
   subdomain Shipping {
-    context Fulfillment has scaffoldHandlers {
+    context Fulfillment has handlers {
       aggregate Order { customerId: string  status: string  total: int }
 
       event OrderPlaced { order: Order id, at: datetime }
@@ -40,7 +40,7 @@ system RtFlutterShop {
   }
   storage primary { type: postgres }
   resource st { for: Fulfillment, kind: state, use: primary }
-  api FulfillmentApi has scaffoldApi(of: Shipping)
+  api FulfillmentApi has routes(of: Shipping)
   ui WebApp {
     api Fulfillment: FulfillmentApi
     channel Live: Fulfillment.Lifecycle

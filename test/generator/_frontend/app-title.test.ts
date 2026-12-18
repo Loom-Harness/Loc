@@ -18,13 +18,13 @@ import { designClauseFor } from "../../fixtures/corpus/backends.js";
 
 const DOMAIN = `
     subdomain S {
-      context C has scaffoldHandlers {
-        aggregate Doc has crudish {
+      context C has handlers {
+        aggregate Doc has crud {
           name: string
         }
       }
     }
-    api DemoApi has scaffoldApi(of: S)`;
+    api DemoApi has routes(of: S)`;
 
 /** A scaffolded ui: its Home page declares no static `title:`, so the shell
  *  falls back — which is the case under test. */

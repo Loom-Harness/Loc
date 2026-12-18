@@ -21,7 +21,7 @@ import {
 //
 // This leg was blocked until the vanilla router create-route parity fix: the
 // tenancy fixture's aggregates are BARE (`is tenantOwned` / `crossTenant` /
-// bare registry — no `has crudish`), so before the fix the router wired no
+// bare registry — no `has crud`), so before the fix the router wired no
 // `POST /<plural>` for them (it gated on explicit `creates`) and the shared
 // harness 404'd on its first `POST /api/invoices`.  The fix routes create by
 // constructibility (`emitsRestCreate`), matching the other four backends, so

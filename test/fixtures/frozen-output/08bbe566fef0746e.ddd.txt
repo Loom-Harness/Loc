@@ -2,12 +2,12 @@
 system Library {
   subdomain Core {
     context Projects {
-      aggregate Project has crudish {
+      aggregate Project has crud {
         name: string
         derived display: string = name
       }
 
-      aggregate Task has crudish {
+      aggregate Task has crud {
         title: string
         done: bool
         project: Project id

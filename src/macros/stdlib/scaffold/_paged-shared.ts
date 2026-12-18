@@ -1,10 +1,10 @@
 // Shared selection + naming logic for the paged read scaffold macros
-// (read-path-architecture.md, "The ergonomic default").  `scaffoldPaged`
+// (read-path-architecture.md, "The ergonomic default").  `pagedHandler`
 // (context-targeted) emits the paged `queryHandler` over the read-only
-// port (`<Repo>.all(<Criterion>(args))`) and `scaffoldPagedApi`
+// port (`<Repo>.all(<Criterion>(args))`) and `pagedRoute`
 // (api-targeted) emits the `route` that binds to it — so the two MUST agree
 // on the derived handler name and route path.  Both derive everything here,
-// exactly like the `scaffoldHandlers` / `scaffoldApi` pair does through
+// exactly like the `handlers` / `routes` pair does through
 // `_handlers-shared.ts`.
 
 import type { Criterion, Retrieval } from "../../../language/generated/ast.js";
@@ -12,7 +12,7 @@ import { snake, upperFirst } from "../../../util/naming.js";
 import { collectionPath } from "./_handlers-shared.js";
 
 /** The read a paged scaffold exposes — the polymorphic `of:` argument of
- * `scaffoldPaged` / `scaffoldPagedApi`: a `criterion` (the predicate) or a
+ * `pagedHandler` / `pagedRoute`: a `criterion` (the predicate) or a
  * named `retrieval` (predicate + `sort:` / `loads:`).  Both run through
  * `Repo.all(<it>(args))`, take their own params as the handler's, and target
  * one aggregate (`of T`). */

@@ -49,7 +49,7 @@ export function renderVueDestroyForm(
     return giveUp(
       ctx.target,
       "loom.page-ref-unreachable",
-      `DestroyForm(of: ${agg.name}): no canonical destroy — declare 'destroy { }' (or use 'with crudish')`,
+      `DestroyForm(of: ${agg.name}): no canonical destroy — declare 'destroy { }' (or use 'with crud')`,
     );
   }
 
