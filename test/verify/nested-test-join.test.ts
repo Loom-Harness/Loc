@@ -17,7 +17,7 @@ const SRC = `
 
   system P {
     subdomain S {
-      context C has scaffoldHandlers {
+      context C has handlers {
         valueObject Price {
           amount: decimal
           invariant amount >= 0
@@ -25,7 +25,7 @@ const SRC = `
             expect(Price { amount: -1 }).toThrow(invariant)
           }
         }
-        aggregate Order has crudish {
+        aggregate Order has crud {
           code: string
           test "agg test" verifies TC-4 { expect(1).toBe(1) }
         }
@@ -40,7 +40,7 @@ const SRC = `
         }
       }
     }
-    api A has scaffoldApi(of: S)
+    api A has routes(of: S)
     storage pg { type: postgres }
     resource st { for: C, kind: state, use: pg }
     deployable d { platform: node  contexts: [C]  dataSources: [st]  serves: A  port: 4000 }

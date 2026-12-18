@@ -1,7 +1,7 @@
 // Angular page `requires` guard on a parameterised-read page (D-AUTH-OIDC).  A
 // gated page must render a `<Forbidden>` fallback when the currentUser-only gate
 // fails — otherwise the page chrome leaks to an unauthorized user.  This page
-// reads a parameterised criterion through its `scaffoldPaged` find
+// reads a parameterised criterion through its `pagedHandler` find
 // (`Ticket.findAllByOpen("open")`), which the Angular generator renders as a
 // REAL body (the `use<Find><Agg>` factory), so the gate wraps the walked
 // QueryView rather than the legacy stub.  Other walkable gated bodies are
@@ -16,14 +16,14 @@ system Helpdesk {
   user { id: string role: string }
   auth { enforcement: opt, provider: keycloak oidc { issuer: env("OIDC_ISSUER") clientId: env("OIDC_CLIENT_ID") } }
   subdomain Support {
-    context Tickets has scaffoldHandlers, scaffoldPaged(of: Open) {
-      aggregate Ticket has crudish { subject: string  status: string }
+    context Tickets has handlers, pagedHandler(of: Open) {
+      aggregate Ticket has crud { subject: string  status: string }
       criterion Open(status: string) of Ticket = this.status == status
     }
   }
   storage primary { type: postgres }
   resource st { for: Tickets, kind: state, use: primary }
-  api SupportApi has scaffoldApi(of: Support), scaffoldPagedApi(of: Open)
+  api SupportApi has routes(of: Support), pagedRoute(of: Open)
   deployable api { platform: node contexts: [Tickets] serves: SupportApi dataSources: [st] port: 8080 auth: required }
   ui WebApp {
     framework: angular

@@ -26,7 +26,7 @@ import { generateSystemFiles } from "../../_helpers/index.js";
 const SRC = `
 system Shop {
   subdomain Sales {
-    context Orders has scaffoldHandlers {
+    context Orders has handlers {
       enum OrderStatus { Draft Confirmed }
       aggregate Order {
         code: string
@@ -45,7 +45,7 @@ system Shop {
     }
   }
 
-  api SalesApi has scaffoldApi(of: Sales)
+  api SalesApi has routes(of: Sales)
   storage primarySql { type: postgres }
   resource ordersState { for: Orders, kind: state, use: primarySql }
 
@@ -139,10 +139,10 @@ describe("angular projection client — the forked emitter", () => {
   it("is NOT emitted for a projection-free app", async () => {
     // The module is emitted on demand, so a projection-free app is unchanged.
     const plain = `system S {
-  subdomain Sales { context Orders has scaffoldHandlers {
+  subdomain Sales { context Orders has handlers {
     aggregate Order { code: string  derived display: string = code }
   } }
-  api SalesApi has scaffoldApi(of: Sales)
+  api SalesApi has routes(of: Sales)
   storage primarySql { type: postgres }
   resource ordersState { for: Orders, kind: state, use: primarySql }
   ui WebApp has scaffold(subdomains: [Sales]) {

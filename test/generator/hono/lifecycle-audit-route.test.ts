@@ -20,7 +20,7 @@ import { nodeFile } from "../../_helpers/node-layout.js";
 const SRC = `
   system Sys {
     subdomain Billing {
-      context Invoicing has scaffoldHandlers {
+      context Invoicing has handlers {
         aggregate Invoice {
           total: money
           create(total: money) audited { total := total }
@@ -30,7 +30,7 @@ const SRC = `
     }
     storage primary { type: postgres }
     resource st { for: Invoicing, kind: state, use: primary }
-    api BillingApi has scaffoldApi(of: Billing)
+    api BillingApi has routes(of: Billing)
     deployable api { platform: node  contexts: [Invoicing]  dataSources: [st]  port: 3000 serves: BillingApi }
   }
 `;

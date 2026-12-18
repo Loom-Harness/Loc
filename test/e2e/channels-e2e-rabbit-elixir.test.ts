@@ -35,8 +35,8 @@ const ENABLED = process.env.LOOM_CHANNELS_E2E_RABBIT_ELIXIR === "1";
 const FIXTURE = `
 system Acme {
   subdomain Sales {
-    context Orders has scaffoldHandlers {
-      aggregate Order has crudish {
+    context Orders has handlers {
+      aggregate Order has crud {
         customerId: string
         status: string
         operation place() {
@@ -54,8 +54,8 @@ system Acme {
     }
   }
   subdomain Fulfilment {
-    context Shipping has scaffoldHandlers {
-      aggregate Shipment has crudish {
+    context Shipping has handlers {
+      aggregate Shipment has crud {
         orderRef: Orders.Order id
         status: string
       }
@@ -83,9 +83,9 @@ system Acme {
   resource ordersState { for: Orders, kind: state, use: primary }
   resource shippingState { for: Shipping, kind: state, use: shipping }
   channelSource lifecycleBus { for: Lifecycle, use: bus }
-  api SalesApi has scaffoldApi(of: Sales)
+  api SalesApi has routes(of: Sales)
   deployable salesApi { platform: elixir design: coreComponents contexts: [Orders] serves: SalesApi dataSources: [ordersState] channels: [lifecycleBus] port: 3000 }
-  api FulfilmentApi has scaffoldApi(of: Fulfilment)
+  api FulfilmentApi has routes(of: Fulfilment)
   deployable shipApi  { platform: elixir design: coreComponents contexts: [Shipping] serves: FulfilmentApi dataSources: [shippingState] channels: [lifecycleBus] port: 3001 }
 }
 `;

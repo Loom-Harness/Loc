@@ -19,7 +19,7 @@ system Payroll {
   user { role: string }
   subdomain HR {
     context People {
-      aggregate Person has crudish {
+      aggregate Person has crud {
 ${fields}
       }
     }

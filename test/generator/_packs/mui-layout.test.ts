@@ -164,10 +164,10 @@ describe("MUI pack — form text fields are labelled", () => {
 
 const APP = `
 system Tracker {
-  api TrackerApi has scaffoldApi(of: Work)
+  api TrackerApi has routes(of: Work)
   subdomain Work {
-    context Tracking has scaffoldHandlers {
-      aggregate Task has crudish {
+    context Tracking has handlers {
+      aggregate Task has crud {
         title: string
         estimate: int
       }
@@ -246,10 +246,10 @@ describe("DataGrid — the visibility toggle never stringifies a header function
   it("the emitted expression falls back to the column id for a function header", async () => {
     const files = await generateSystemFiles(`
       system S {
-        subdomain Sales { context Orders has scaffoldHandlers {
+        subdomain Sales { context Orders has handlers {
           aggregate Customer { name: string  tier: int }
  } }
-        api SalesApi has scaffoldApi(of: Sales)
+        api SalesApi has routes(of: Sales)
         storage pg { type: postgres }
         ui WebApp {
           api Sales: SalesApi

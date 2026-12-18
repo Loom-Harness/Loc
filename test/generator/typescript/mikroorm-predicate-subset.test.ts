@@ -45,11 +45,11 @@ const system = (body: string, opts?: { auth?: boolean }) => `
   system S {
     ${opts?.auth === false ? "" : "user { id: guid  tenantId: string }"}
     subdomain D {
-      context C has scaffoldHandlers {
+      context C has handlers {
         ${body}
       }
     }
-    api A has scaffoldApi(of: D)
+    api A has routes(of: D)
     storage primary { type: postgres }
     resource s1 { for: C, kind: state, use: primary }
     deployable api {
@@ -84,7 +84,7 @@ async function file(src: string, suffix: string): Promise<string> {
 
 const PREFIX = system(`
         criterion UnderRoot of Doc = this.path.startsWith("root")
-        aggregate Doc has crudish {
+        aggregate Doc has crud {
           path: string
           title: string
           filter UnderRoot
@@ -136,7 +136,7 @@ describe("a queryable intrinsic lowers through a raw() fragment", () => {
 // ---------------------------------------------------------------------------
 
 const PRINCIPAL = system(`
-        aggregate Doc has crudish {
+        aggregate Doc has crud {
           owner: string
           title: string
         }
@@ -149,8 +149,8 @@ const PRINCIPAL = system(`
           if let x = Doc.find(Mine()) { return x } else { notFound "not_found" }
         }
 `).replace(
-  "api A has scaffoldApi(of: D)",
-  'api A has scaffoldApi(of: D) {\n      route GET "/docs/mine" -> C.ListMine\n      route GET "/docs/my_one" -> C.GetMine\n    }',
+  "api A has routes(of: D)",
+  'api A has routes(of: D) {\n      route GET "/docs/mine" -> C.ListMine\n      route GET "/docs/my_one" -> C.GetMine\n    }',
 );
 
 describe("a principal-referencing criterion read agrees with its caller", () => {
@@ -208,10 +208,10 @@ describe("a principal-referencing criterion read agrees with its caller", () => 
     // Capability filters ride reads that have no principal parameter
     // (`findById`, the bulk id load), so they must not name one.
     const src = system(`
-        aggregate Doc is tenantOwned has crudish {
+        aggregate Doc is tenantOwned has crud {
           title: string
         }
-        aggregate Org is tenantRegistry has crudish { name: string }
+        aggregate Org is tenantRegistry has crud { name: string }
         policy { write Org requires currentUser.isSystem }
       `).replace("subdomain D {", "tenancy by user.tenantId of Org\n    subdomain D {");
     expect(await file(src, "host/entities.ts")).toContain(
@@ -226,8 +226,8 @@ describe("a principal-referencing criterion read agrees with its caller", () => 
 // ---------------------------------------------------------------------------
 
 const MEMBERSHIP_SYSTEM = `
-        aggregate Tag has crudish { label: string }
-        aggregate Doc has crudish {
+        aggregate Tag has crud { label: string }
+        aggregate Doc has crud {
           title: string
           tags: Tag id[]
         }

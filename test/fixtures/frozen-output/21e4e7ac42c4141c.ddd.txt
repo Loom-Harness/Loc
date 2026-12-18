@@ -1,18 +1,18 @@
 
   system Shop {
     subdomain Sales {
-      context Catalog has scaffoldHandlers {
+      context Catalog has handlers {
         valueObject Geo { lat: decimal  lng: decimal }
         valueObject Address { street: string  geo: Geo }
         valueObject Stop { label: string  spot: Geo }
-        aggregate Venue has crudish {
+        aggregate Venue has crud {
           name: string
           address: Address
           stops: Stop[]
         }
       }
     }
-    api CatalogApi has scaffoldApi(of: Sales)
+    api CatalogApi has routes(of: Sales)
     ui WebApp {
       framework: angular
       api Sales: CatalogApi

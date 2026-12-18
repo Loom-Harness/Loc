@@ -19,8 +19,8 @@ system TenantLinksSharing {
   subdomain Ops {
     permissions { manage }
     tenancy using Org { partnership using Partner(manage: manage) }
-    context Directory has scaffoldHandlers {
-      aggregate Org has crudish {
+    context Directory has handlers {
+      aggregate Org has crud {
         name: string
       }
       aggregate Partner is tenantOwned { }
@@ -31,7 +31,7 @@ system TenantLinksSharing {
         Partner { id: "b0000000-0000-4000-8000-000000000001", tenantId: "a0000000-0000-4000-8000-000000000001", other: "a0000000-0000-4000-8000-000000000002" }
         Partner { id: "b0000000-0000-4000-8000-000000000002", tenantId: "a0000000-0000-4000-8000-000000000002", other: "a0000000-0000-4000-8000-000000000001" }
       }
-      aggregate Doc is tenantOwned, has shareable(partners: Partner), crudish {
+      aggregate Doc is tenantOwned, has shareable(partners: Partner), crud {
         title: string
       }
       policy { allow share on Doc when currentUser.role == manager }
@@ -39,7 +39,7 @@ system TenantLinksSharing {
       policy { write Org requires currentUser.permissions.contains(permissions.manage) }
     }
   }
-  api OpsApi has scaffoldApi(of: Ops) {
+  api OpsApi has routes(of: Ops) {
     route POST "/partners/link" send Directory.LinkPartner
     route POST "/partners/unlink" send Directory.UnlinkPartner
   }

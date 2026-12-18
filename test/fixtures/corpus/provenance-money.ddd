@@ -13,8 +13,8 @@
 // as its domain value fails on them, before the decimal and datetime writes.
 system LeasingSystem {
   subdomain Leasing {
-    context Leasing has scaffoldHandlers {
-      aggregate Lease has crudish {
+    context Leasing has handlers {
+      aggregate Lease has crud {
         rent: money
         market: money provenanced
         rate: decimal provenanced
@@ -31,7 +31,7 @@ system LeasingSystem {
       }
     }
   }
-  api LeasingApi has scaffoldApi(of: Leasing)
+  api LeasingApi has routes(of: Leasing)
   storage primary { type: postgres }
   resource leasingState { for: Leasing, kind: state, use: primary }
   deployable d {
@@ -50,7 +50,7 @@ system LeasingSystem {
     expect(read.market.lineage.computedValue).toBe("3000.3000")
     expect(read.market.lineage.inputs.where(i => i.path == "comparable").first().value).toBe("1000.1000")
 
-    // The crudish `update` is the second write site: the lineage records the
+    // The crud `update` is the second write site: the lineage records the
     // submitted value itself, at the same scale.
     api.leases.update(l, { rent: money("1000"), market: money("12.5"), rate: 1.5, reviewedAt: "2024-01-01T00:00:00Z" })
     let updated = api.leases.getById(l)

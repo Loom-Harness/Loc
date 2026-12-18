@@ -1,6 +1,6 @@
 system FulfillmentSys {
   subdomain Fulfillment {
-    context Fulfillment has scaffoldHandlers {
+    context Fulfillment has handlers {
       event OrderPlaced { order: Order id, at: datetime }
       event PaymentRegistered { order: Order id, amount: int }
       event FulfillmentCancelled { order: Order id }
@@ -20,7 +20,7 @@ system FulfillmentSys {
       }
     }
   }
-  api FulfillmentApi has scaffoldApi(of: Fulfillment)
+  api FulfillmentApi has routes(of: Fulfillment)
   storage pg { type: postgres }
   resource fulfillmentState { for: Fulfillment, kind: state, use: pg }
   deployable api {

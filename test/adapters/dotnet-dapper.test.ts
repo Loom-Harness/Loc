@@ -52,12 +52,12 @@ async function emit(src: string): Promise<{ files: Map<string, string>; errors: 
 
 const sys = (deployable: string, body = "") => `
 system D {
-  api A has scaffoldApi(of: S)
+  api A has routes(of: S)
   subdomain S {
-    context O has scaffoldHandlers {
+    context O has handlers {
       enum Status { Draft, Confirmed }
       valueObject Cost { amount: int  currency: string }
-      aggregate Order has crudish {
+      aggregate Order has crud {
         customer: string
         status:   Status
         total:    Cost
@@ -159,7 +159,7 @@ describe("dapper persistence adapter — dotnet (Phase 5c)", () => {
   const esSys = `
 system D {
   subdomain S {
-    context O has scaffoldHandlers {
+    context O has handlers {
       event Opened { account: Account id, owner: string }
       aggregate Account persistedAs: eventLog {
         owner: string
@@ -204,7 +204,7 @@ system D {
     const src = `
 system D {
   subdomain S {
-    context O has scaffoldHandlers {
+    context O has handlers {
       event Opened { account: Account id, owner: string }
       aggregate Account persistedAs: eventLog {
         owner: string
@@ -244,11 +244,11 @@ system D {
 describe("dapper reference-collection associations", () => {
   const SRC = `
 system D {
-  api A has scaffoldApi(of: S)
+  api A has routes(of: S)
   subdomain S {
-    context O has scaffoldHandlers {
-      aggregate Tag has crudish { label: string  derived display: string = this.label }
-      aggregate Order has crudish {
+    context O has handlers {
+      aggregate Tag has crud { label: string  derived display: string = this.label }
+      aggregate Order has crud {
         customer: string
         tags: Tag id[]
       }
@@ -283,11 +283,11 @@ system D {
   it("lowers a `this.<refColl>.contains(x)` find to an EXISTS join subquery", async () => {
     const src = `
 system D {
-  api A has scaffoldApi(of: S)
+  api A has routes(of: S)
   subdomain S {
-    context O has scaffoldHandlers {
-      aggregate Tag has crudish { label: string  derived display: string = this.label }
-      aggregate Order has crudish {
+    context O has handlers {
+      aggregate Tag has crud { label: string  derived display: string = this.label }
+      aggregate Order has crud {
         customer: string
         tags: Tag id[]
       }
@@ -336,10 +336,10 @@ describe("dapper capability gating (loom.dapper-unsupported)", () => {
   it("no longer rejects seed data; emits a Dapper-framed Seed.cs", async () => {
     const src = `
 system D {
-  api A has scaffoldApi(of: S)
+  api A has routes(of: S)
   subdomain S {
-    context O has scaffoldHandlers {
-      aggregate Customer has crudish { name: string  active: bool }
+    context O has handlers {
+      aggregate Customer has crud { name: string  active: bool }
       seed default { Customer { name: "Acme", active: true } }
     }
   }
@@ -381,9 +381,9 @@ system D {
   it("accepts a state saga (ephemeral channel); emits the Dapper saga store, no outbox", async () => {
     const src = `
       system D {
-        api A has scaffoldApi(of: S)
-        subdomain S { context O has scaffoldHandlers {
-          aggregate Order has crudish { customer: string }
+        api A has routes(of: S)
+        subdomain S { context O has handlers {
+          aggregate Order has crud { customer: string }
           event OrderPlaced { order: Order id }
           channel Lifecycle { carries: OrderPlaced  delivery: broadcast  retention: ephemeral }
           workflow W { orderId: Order id  create(p: OrderPlaced) by p.order { } }
@@ -426,9 +426,9 @@ system D {
   it("accepts a durable channel; emits the Dapper outbox dispatcher + relay + _outbox DDL", async () => {
     const src = `
       system D {
-        api A has scaffoldApi(of: S)
-        subdomain S { context O has scaffoldHandlers {
-          aggregate Order has crudish { customer: string }
+        api A has routes(of: S)
+        subdomain S { context O has handlers {
+          aggregate Order has crud { customer: string }
           event OrderPlaced { order: Order id }
           channel Lifecycle { carries: OrderPlaced  delivery: queue  retention: log }
           workflow W { orderId: Order id  create(p: OrderPlaced) by p.order { } }
@@ -469,9 +469,9 @@ system D {
   it("accepts an event-sourced workflow; emits the Dapper event store over <ctx>_events", async () => {
     const src = `
       system D {
-        api A has scaffoldApi(of: S)
-        subdomain S { context O has scaffoldHandlers {
-          aggregate Order has crudish { customer: string }
+        api A has routes(of: S)
+        subdomain S { context O has handlers {
+          aggregate Order has crud { customer: string }
           event OrderPlaced { order: Order id }
           event Paid { order: Order id }
           channel Lifecycle { carries: [OrderPlaced, Paid]  delivery: broadcast  retention: ephemeral }
@@ -513,9 +513,9 @@ system D {
     // column.  No child tables, no gate (M-T6.9 wave 6).
     const src = `
       system D {
-        api A has scaffoldApi(of: S)
-        subdomain S { context O has scaffoldHandlers {
-          aggregate Cart has crudish {
+        api A has routes(of: S)
+        subdomain S { context O has handlers {
+          aggregate Cart has crud {
             customer: string
             contains boxes: Box[]
             entity Box { label: string  contains items: Item[] }
@@ -552,11 +552,11 @@ system D {
 describe("dapper nested entity parts (contains)", () => {
   const PARTS = `
 system D {
-  api A has scaffoldApi(of: S)
+  api A has routes(of: S)
   subdomain S {
-    context O has scaffoldHandlers {
+    context O has handlers {
       valueObject Cost { amount: int  currency: string }
-      aggregate Order has crudish {
+      aggregate Order has crud {
         customer: string
         contains lineItems: LineItem[]
         contains shipping: ShipInfo?
@@ -615,10 +615,10 @@ system D {
   it("drains a part-in-part (nested containment): grandchild tables + recursive hydrate/save", async () => {
     const src = `
 system D {
-  api A has scaffoldApi(of: S)
+  api A has routes(of: S)
   subdomain S {
-    context O has scaffoldHandlers {
-      aggregate Order has crudish {
+    context O has handlers {
+      aggregate Order has crud {
         customer: string
         contains box: Box
         entity Box {
@@ -669,11 +669,11 @@ system D {
   it("composes nested parts with a reference collection (hydrate then load-refs)", async () => {
     const src = `
 system D {
-  api A has scaffoldApi(of: S)
+  api A has routes(of: S)
   subdomain S {
-    context O has scaffoldHandlers {
-      aggregate Tag has crudish { label: string }
-      aggregate Order has crudish {
+    context O has handlers {
+      aggregate Tag has crud { label: string }
+      aggregate Order has crud {
         customer: string
         tags: Tag id[]
         contains lineItems: LineItem[]
@@ -726,12 +726,12 @@ system D {
   it("accepts scalar/enum/VO collection fields on a part", async () => {
     const src = `
 system D {
-  api A has scaffoldApi(of: S)
+  api A has routes(of: S)
   subdomain S {
-    context O has scaffoldHandlers {
+    context O has handlers {
       enum LineKind { Physical, Digital }
       valueObject Cost { amount: int  currency: string }
-      aggregate Order has crudish {
+      aggregate Order has crud {
         customer: string
         contains lineItems: LineItem[]
         entity LineItem {
@@ -762,9 +762,9 @@ system D {
   it("emits a bare entity-array part field as an inferred nested containment", async () => {
     const src = `
 system D {
-  api A has scaffoldApi(of: S)
-  subdomain S { context O has scaffoldHandlers {
-    aggregate Order has crudish {
+  api A has routes(of: S)
+  subdomain S { context O has handlers {
+    aggregate Order has crud {
       customer: string
       contains lineItems: LineItem[]
       entity LineItem { sku: string  tags: Tag[] }
@@ -797,11 +797,11 @@ system D {
 describe("dapper document shape (contains + finds)", () => {
   const DOC = `
 system D {
-  api A has scaffoldApi(of: S)
+  api A has routes(of: S)
   subdomain S {
-    context O has scaffoldHandlers {
+    context O has handlers {
       valueObject Cost { amount: int  currency: string }
-      aggregate Cart has crudish {
+      aggregate Cart has crud {
         customer: string
         total:    Cost
         contains lines: CartLine[]
@@ -870,12 +870,12 @@ system D {
 describe("dapper embedded shape (containments as jsonb columns)", () => {
   const EMB = `
 system D {
-  api A has scaffoldApi(of: S)
+  api A has routes(of: S)
   subdomain S {
-    context O has scaffoldHandlers {
+    context O has handlers {
       enum LineKind { Physical, Digital }
       valueObject Cost { amount: int  currency: string }
-      aggregate Cart has crudish {
+      aggregate Cart has crud {
         customer: string
         total:    Cost
         contains lines: CartLine[]
@@ -936,18 +936,18 @@ system D {
 describe("dapper TPC (ownTable) aggregate inheritance", () => {
   const TPC = `
 system D {
-  api A has scaffoldApi(of: Registry)
+  api A has routes(of: Registry)
   subdomain Registry {
-    context Parties has scaffoldHandlers {
+    context Parties has handlers {
       abstract aggregate Party {
         name: string
         email: string
       }
-      aggregate Customer extends Party has crudish {
+      aggregate Customer extends Party has crud {
         creditLimit: int
         operation raiseLimit(by: int) { creditLimit := creditLimit + by }
       }
-      aggregate Vendor extends Party has crudish { rating: int }
+      aggregate Vendor extends Party has crud { rating: int }
       criterion CustomersByEmail(email: string) of Customer = this.email == email
       queryHandler ListCustomersByEmail(email: string): Customer[] {
         let r = Customer.all(CustomersByEmail(email))
@@ -992,12 +992,12 @@ system D {
   it("drains a TPH member with `contains` + a reference collection (child/join tables FK the base)", async () => {
     const src = `
 system D {
-  api A has scaffoldApi(of: Registry)
+  api A has routes(of: Registry)
   subdomain Registry {
-    context Parties has scaffoldHandlers {
-      aggregate Tag has crudish { label: string }
+    context Parties has handlers {
+      aggregate Tag has crud { label: string }
       abstract aggregate Party { name: string }
-      aggregate Customer extends Party has crudish {
+      aggregate Customer extends Party has crud {
         creditLimit: int
         contains notes: Note[]
         tags: Tag id[]
@@ -1045,18 +1045,18 @@ system D {
 describe("dapper TPH (sharedTable) aggregate inheritance", () => {
   const TPH = `
 system D {
-  api A has scaffoldApi(of: Registry)
+  api A has routes(of: Registry)
   subdomain Registry {
-    context Parties has scaffoldHandlers {
+    context Parties has handlers {
       abstract aggregate Party {
         name: string
         email: string
       }
-      aggregate Customer extends Party has crudish {
+      aggregate Customer extends Party has crud {
         creditLimit: int
         operation raiseLimit(by: int) { creditLimit := creditLimit + by }
       }
-      aggregate Vendor extends Party has crudish { rating: int  active: bool }
+      aggregate Vendor extends Party has crud { rating: int  active: bool }
       criterion CustomersByEmail(email: string) of Customer = this.email == email
       queryHandler ListCustomersByEmail(email: string): Customer[] {
         let r = Customer.all(CustomersByEmail(email))
@@ -1201,11 +1201,11 @@ system D {
   user { id: guid  tenantId: string }
   tenancy by user.tenantId of Org
   subdomain S {
-    context O has scaffoldHandlers {
-      aggregate Invoice is tenantOwned, auditable has crudish {
+    context O has handlers {
+      aggregate Invoice is tenantOwned, auditable has crud {
         number: string
       }
-      aggregate Org has crudish { name: string }
+      aggregate Org has crud { name: string }
       criterion InvoicesMine of Invoice = this.createdBy == currentUser.id
       criterion InvoicesByNumber(n: string) of Invoice = this.number == n
       queryHandler GetMine(): Invoice {
@@ -1218,7 +1218,7 @@ system D {
       policy { write Org requires currentUser.isSystem }
     }
   }
-  api A has scaffoldApi(of: S)
+  api A has routes(of: S)
   storage pg { type: postgres }
   resource s { for: O, kind: state, use: pg }
   deployable api {
@@ -1280,10 +1280,10 @@ system D {
 describe("dapper provenanced fields", () => {
   const PROV_SRC = `
 system D {
-  api A has scaffoldApi(of: S)
+  api A has routes(of: S)
   subdomain S {
-    context O has scaffoldHandlers {
-      aggregate Order has crudish {
+    context O has handlers {
+      aggregate Order has crud {
         quantity: int
         price:    int
         total:    int provenanced
@@ -1345,10 +1345,10 @@ system D {
 describe("dapper retrievals (parity)", () => {
   const SRC = `
 system D {
-  api A has scaffoldApi(of: S)
+  api A has routes(of: S)
   subdomain S {
-    context O has scaffoldHandlers {
-      aggregate Customer has crudish { name: string  active: bool }
+    context O has handlers {
+      aggregate Customer has crud { name: string  active: bool }
       criterion NameIs(n: string) of Customer = name == n
       retrieval ByNameSorted(n: string) of Customer { where NameIs(n) sort: [name asc] }
     }
@@ -1398,11 +1398,11 @@ describe("dapper — authorization read scope", () => {
 system H {
   user { id: guid  tenantId: string }
   tenancy by user.tenantId of Org
-  api A has scaffoldApi(of: S)
+  api A has routes(of: S)
   subdomain S {
-    context O has scaffoldHandlers {
-      aggregate Account is tenantOwned has crudish { balance: int }
-      aggregate Org is tenantRegistry has crudish {
+    context O has handlers {
+      aggregate Account is tenantOwned has crud { balance: int }
+      aggregate Org is tenantRegistry has crud {
         name: string
       }
       policy { allow local on Account }

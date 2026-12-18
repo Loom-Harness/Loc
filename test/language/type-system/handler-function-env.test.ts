@@ -41,7 +41,7 @@ function show(t: Ty | undefined): string {
 
 const SRC = `
   context Shop {
-    aggregate Order has crudish {
+    aggregate Order has crud {
       name: string
       qty: int
       function doubled(n: int): int {
@@ -119,7 +119,7 @@ describe("handler and function-block bodies: the typing environment", () => {
 
 const withMember = (where: "agg" | "cmd" | "qry", member: string) => `
   context Shop {
-    aggregate Order has crudish {
+    aggregate Order has crud {
       name: string
       qty: int
       operation probe(oid: Order id) {
@@ -152,7 +152,7 @@ describe("handler bodies: the type gates reach them", () => {
   it("an invented member directly on a handler's own `Order id` PARAM is rejected", async () => {
     const src = `
       context Shop {
-        aggregate Order has crudish { name: string  qty: int }
+        aggregate Order has crud { name: string  qty: int }
         commandHandler Probe(oid: Order id): bool { return oid.notAField != null }
       }`;
     expect((await parseString(src)).errors.join("\n")).toMatch(

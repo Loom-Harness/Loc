@@ -4,11 +4,11 @@ system PS {
   tenancy by user.tenantId of Org
   subdomain D {
     context Orgs {
-      aggregate Org has crudish { name: string  derived display: string = name }
+      aggregate Org has crud { name: string  derived display: string = name }
       policy { write Org requires currentUser.isSystem }
     }
     context Shop {
-      aggregate Thing is tenantOwned, auditable has crudish {
+      aggregate Thing is tenantOwned, auditable has crud {
         name: string
         derived display: string = name
       }

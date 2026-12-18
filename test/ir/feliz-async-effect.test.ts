@@ -37,16 +37,16 @@ async function variantMatch(src: string, page: string, action: string) {
 const sys = (op: string, armsAndElse: string, subject = "C.Order.reserve()") => `
 system Demo {
   subdomain S {
-    context C has scaffoldHandlers {
+    context C has handlers {
       error OrderMissing { missingRef: string }
       error Blocked { until: string }
-      aggregate Order has crudish {
+      aggregate Order has crud {
         customerId: string
         ${op}
       }
     }
   }
-  api A has scaffoldApi(of: S)
+  api A has routes(of: S)
   ui Web {
     api C: A
     page Detail(id: Order id) {

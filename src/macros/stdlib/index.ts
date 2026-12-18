@@ -2,20 +2,20 @@
 // register every shipped macro into the global registry.
 
 import { registerMacro } from "../registry.js";
-import crudish from "./crudish.macro.js";
+import crud from "./crud.macro.js";
 import partnership from "./partnership/partnership.macro.js";
+import dashboard from "./scaffold/dashboard.macro.js";
+import getHandler from "./scaffold/getHandler.macro.js";
+import getRoute from "./scaffold/getRoute.macro.js";
+import handlers from "./scaffold/handlers.macro.js";
+import pagedHandler from "./scaffold/pagedHandler.macro.js";
+import pagedRoute from "./scaffold/pagedRoute.macro.js";
+import routes from "./scaffold/routes.macro.js";
 import scaffold from "./scaffold/scaffold.macro.js";
 import scaffoldAggregate from "./scaffold/scaffoldAggregate.macro.js";
-import scaffoldApi from "./scaffold/scaffoldApi.macro.js";
 import scaffoldContext from "./scaffold/scaffoldContext.macro.js";
-import scaffoldDashboard from "./scaffold/scaffoldDashboard.macro.js";
 import scaffoldDisclosures from "./scaffold/scaffoldDisclosures.macro.js";
 import scaffoldDisclosuresApi from "./scaffold/scaffoldDisclosuresApi.macro.js";
-import scaffoldGet from "./scaffold/scaffoldGet.macro.js";
-import scaffoldGetApi from "./scaffold/scaffoldGetApi.macro.js";
-import scaffoldHandlers from "./scaffold/scaffoldHandlers.macro.js";
-import scaffoldPaged from "./scaffold/scaffoldPaged.macro.js";
-import scaffoldPagedApi from "./scaffold/scaffoldPagedApi.macro.js";
 import scaffoldSubdomain from "./scaffold/scaffoldSubdomain.macro.js";
 import scaffoldWorkflow from "./scaffold/scaffoldWorkflow.macro.js";
 import shareable from "./shareable/shareable.js";
@@ -49,7 +49,7 @@ export function loadStdlibMacros(): void {
   registerMacro(softDelete);
   registerMacro(softDeleteByDefault);
   // Other capabilities
-  registerMacro(crudish);
+  registerMacro(crud);
   // Scaffold family: leaves + composers + top-level dispatcher.
   // Composability all the way: scaffold → scaffoldSubdomain →
   // scaffoldContext → scaffoldAggregate / Workflow.
@@ -61,27 +61,27 @@ export function loadStdlibMacros(): void {
   registerMacro(scaffoldSubdomain);
   registerMacro(scaffold);
   // Explicit application/transport scaffolds (unfoldable-api-derivation.md, A3):
-  // `scaffoldHandlers` (context) emits the commandHandlers; `scaffoldApi` (api)
+  // `handlers` (context) emits the commandHandlers; `routes` (api)
   // emits the routes that bind to them.
-  registerMacro(scaffoldHandlers);
-  registerMacro(scaffoldApi);
+  registerMacro(handlers);
+  registerMacro(routes);
   // Ergonomic paged criterion read (read-path-architecture.md, "The ergonomic
-  // default"): `scaffoldPaged` (context) emits the paged queryHandler over the
-  // read-only port (`Repo.all(<criterion>)`); `scaffoldPagedApi` (api) emits the
+  // default"): `pagedHandler` (context) emits the paged queryHandler over the
+  // read-only port (`Repo.all(<criterion>)`); `pagedRoute` (api) emits the
   // `/projections/<criterion>` route that binds to it.
-  registerMacro(scaffoldPaged);
-  registerMacro(scaffoldPagedApi);
-  // The single-row twin: `scaffoldGet` (context) emits a queryHandler answering
+  registerMacro(pagedHandler);
+  registerMacro(pagedRoute);
+  // The single-row twin: `getHandler` (context) emits a queryHandler answering
   // a criterion's first match or a unique key's row (404 on a miss);
-  // `scaffoldGetApi` (api) mounts it where a declared find's route was.
-  registerMacro(scaffoldGet);
-  registerMacro(scaffoldGetApi);
+  // `getRoute` (api) mounts it where a declared find's route was.
+  registerMacro(getHandler);
+  registerMacro(getRoute);
   // Dashboard read models (M-T1.3): one SINGLETON query-time projection
   // per aggregate, aggregating the whole table in SQL.  The ui-side scaffold
   // renders the matching `Stat` cards from the same derivation
   // (`_dashboard-shared.ts`), so a card can't bind a projection this didn't
-  // emit — the `scaffoldPaged`/`scaffoldPagedApi` split, applied again.
-  registerMacro(scaffoldDashboard);
+  // emit — the `pagedHandler`/`pagedRoute` split, applied again.
+  registerMacro(dashboard);
   // Row sharing (D-SHARING): emits the share surface as siblings of its host.
   registerMacro(shareable);
   // Tenant membership: the member surface plus the erase-everywhere fan-out.

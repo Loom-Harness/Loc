@@ -18,14 +18,14 @@ import { platformSource } from "../fixtures/corpus/backends.js";
  *  reads that type for the binding. */
 const SRC = `system S {
   subdomain D {
-    context C has scaffoldHandlers {
-      aggregate Order has crudish {
+    context C has handlers {
+      aggregate Order has crud {
         qty: int
         operation bump() { let n = nope  qty := qty + 1 }
       }
     }
   }
-  api A has scaffoldApi(of: D)
+  api A has routes(of: D)
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable d { platform: node contexts: [C] dataSources: [st] serves: A port: 3000 }

@@ -69,7 +69,7 @@ const REGISTERED: Ratchet[] = [
     // Still 14 after M-FT.11: +IfStmt (the `if` statement is refused in any
     // context an elixir deployable emits, and all three showcase contexts are
     // — so it is unreachable in this fixture BY CONSTRUCTION; M-T6.59 drains
-    // it) and -QueryHandler (stale: `scaffoldHandlers` synthesises one into
+    // it) and -QueryHandler (stale: `handlers` synthesises one into
     // the expanded model, which is what that gate measures).  The removal was
     // found by the new "allowlisted kinds are genuinely absent" ratchet in
     // `showcase-completeness.test.ts` — a per-ENTRY ratchet, where this one is
@@ -78,8 +78,8 @@ const REGISTERED: Ratchet[] = [
     // 15 -> 14: -HandleDecl — the workflow `handle` member left the grammar
     // (D-HANDLE-REMOVAL), so there is no kind left to allowlist.
     //
-    // 14 -> 12: -MacroArgString (`scaffoldGet(of:, key: "…")` covers it),
-    // -Route, -HandlerRef (`scaffoldGetApi` synthesises the route binding),
+    // 14 -> 12: -MacroArgString (`getHandler(of:, key: "…")` covers it),
+    // -Route, -HandlerRef (`getRoute` synthesises the route binding),
     // +VariantArm (its witness matched a union find's result; union finds are
     // gone, see D-FINDDECL-REMOVED).
     //

@@ -7,11 +7,11 @@
 // EntityTypeConfiguration is emitted on the Dapper deployable.
 
 system DapperProvenance {
-  api OrderingApi has scaffoldApi(of: Ordering)
+  api OrderingApi has routes(of: Ordering)
 
   subdomain Ordering {
-    context Ordering has scaffoldHandlers {
-      aggregate Order has crudish {
+    context Ordering has handlers {
+      aggregate Order has crud {
         reference: string
         quantity:  int
         unitPrice: int

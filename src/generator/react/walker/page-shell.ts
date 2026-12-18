@@ -869,6 +869,8 @@ function renderFormOpWiring(
     successMessage:
       state.successMessage ??
       JSON.stringify(chromeMessage(sentenceChromeName("operationSucceeded", op.name))),
+    onResultSuccessJs: state.onResultSuccessJs,
+    onResultCatchJs: state.onResultCatchJs,
     cancelLabel: state.cancelLabel ?? chromeMessage(opDialogChrome(humanize(op.name)).dismiss),
     closeLabelExpr:
       state.closeLabelExpr ??

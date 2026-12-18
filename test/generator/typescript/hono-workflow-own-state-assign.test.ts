@@ -19,7 +19,7 @@ import { generateSystemFiles } from "../../_helpers/index.js";
 const SRC = (persistence: string) => `
   system S {
     subdomain C {
-      context C has scaffoldHandlers {
+      context C has handlers {
         aggregate Order {
           status: string
           operation place() { status := "Placed"  emit OrderPlaced { order: id, at: now() } }
@@ -35,7 +35,7 @@ const SRC = (persistence: string) => `
         }
       }
     }
-    api A has scaffoldApi(of: C)
+    api A has routes(of: C)
     storage pg { type: postgres }
     resource sagaState { for: C, kind: state, use: pg }
     deployable d { platform: node${persistence}  contexts: [C]  dataSources: [sagaState]  serves: A  port: 4000 }

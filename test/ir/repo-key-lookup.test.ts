@@ -19,7 +19,7 @@ import { buildLoomModel, enrichedContexts } from "../_helpers/ir.js";
 
 const SRC = `
   system S { subdomain M { context C {
-    aggregate Product is softDeletable has crudish {
+    aggregate Product is softDeletable has crud {
       sku: string  name: string  region: string  price: int
       unique (sku)
       unique (region, name)

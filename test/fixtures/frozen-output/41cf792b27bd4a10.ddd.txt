@@ -1,8 +1,8 @@
 
 system OrderingSystem {
   subdomain Ordering {
-    context Ordering has scaffoldHandlers {
-      aggregate Order has crudish {
+    context Ordering has handlers {
+      aggregate Order has crud {
         reference: string
         quantity: int
         unitPrice: int
@@ -23,7 +23,7 @@ system OrderingSystem {
       }
     }
   }
-  api OrderingApi has scaffoldApi(of: Ordering)
+  api OrderingApi has routes(of: Ordering)
   storage primary { type: postgres }
   resource orderingState { for: Ordering, kind: state, use: primary }
   deployable d {

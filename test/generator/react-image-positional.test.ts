@@ -12,11 +12,11 @@ import { generateSystemFiles } from "../_helpers/index.js";
 const SRC = `
 system Acme {
   subdomain Sales {
-    context S has scaffoldHandlers {
+    context S has handlers {
       aggregate Order { sku: string }
     }
   }
-  api SalesApi has scaffoldApi(of: Sales)
+  api SalesApi has routes(of: Sales)
   ui WebApp has scaffold(subdomains: [Sales]) {
     api Sales: SalesApi
     page Brand {

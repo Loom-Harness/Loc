@@ -1,11 +1,11 @@
 
       system Shop {
-        api ShopApi has scaffoldApi(of: Catalog)
+        api ShopApi has routes(of: Catalog)
         subdomain Catalog {
-          context Cat has scaffoldHandlers {
+          context Cat has handlers {
             enum Status { active inactive archived }
             enum Tier { free pro }
-            aggregate Product has crudish { name: string  status: Status  tier: Tier? }
+            aggregate Product has crud { name: string  status: Status  tier: Tier? }
           }
         }
         storage db { type: postgres }

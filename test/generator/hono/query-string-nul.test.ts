@@ -11,8 +11,8 @@ import { generateSystemFiles } from "../../_helpers/generate.js";
 const SRC = `
 system Shop {
   subdomain Sales {
-    context Accounts has scaffoldHandlers {
-      aggregate Customer has crudish {
+    context Accounts has handlers {
+      aggregate Customer has crud {
         email: string
       }
       criterion ByEmail(email: string) of Customer = this.email == email
@@ -22,7 +22,7 @@ system Shop {
       }
     }
   }
-  api SalesApi has scaffoldApi(of: Sales) {
+  api SalesApi has routes(of: Sales) {
     route GET "/customers/count_by_email" -> Accounts.CountByEmail
   }
   storage pg { type: postgres }

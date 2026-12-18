@@ -36,10 +36,10 @@ async function emit(src: string): Promise<Map<string, string>> {
  *  emitter, a consumer loop on the reactor host). */
 const sys = (persistence: string, transport = "redis") => `
 system M {
-  api A has scaffoldApi(of: Sales)
+  api A has routes(of: Sales)
   subdomain Sales {
-    context Orders has scaffoldHandlers {
-      aggregate Order has crudish {
+    context Orders has handlers {
+      aggregate Order has crud {
         status: string
         operation place() {
           precondition status == "Draft"
@@ -76,10 +76,10 @@ system M {
  *  relay (slice 1), not the inline tee. */
 const durableProducer = (persistence: string) => `
 system M {
-  api A has scaffoldApi(of: Sales)
+  api A has routes(of: Sales)
   subdomain Sales {
-    context Orders has scaffoldHandlers {
-      aggregate Order has crudish {
+    context Orders has handlers {
+      aggregate Order has crud {
         status: string
         operation place() {
           precondition status == "Draft"

@@ -1,11 +1,11 @@
 // ---------------------------------------------------------------------------
 // Shared derivation between the two halves of the dashboard scaffold.
 //
-// `scaffoldDashboard` (a `context` macro) emits the singleton projections; the
+// `dashboard` (a `context` macro) emits the singleton projections; the
 // ui-side scaffold renders a `Stat` card per field.  A macro attaches to
 // exactly ONE host (`MacroTarget`, define.ts), so the projection and the page
-// cannot come from one macro — the same split `scaffoldPaged` /
-// `scaffoldPagedApi` already uses, and the same defence: both sides derive the
+// cannot come from one macro — the same split `pagedHandler` /
+// `pagedRoute` already uses, and the same defence: both sides derive the
 // name here, so a card can never bind a projection the other half didn't emit.
 // ---------------------------------------------------------------------------
 
@@ -113,7 +113,7 @@ export function seriesDateField(agg: Aggregate): string | null {
  *       hand-written one (it is authored source), and true for the scaffolded
  *       one whenever the context precedes the ui, which is the normal layout.
  *       Structural, so a hand-written projection lights up the dashboard too.
- *    2. Failing that, the context carrying `has scaffoldDashboard` — the
+ *    2. Failing that, the context carrying `has dashboard` — the
  *       clause is in the AST regardless of who has expanded yet, which closes
  *       the ordering hole for a ui declared before its context.
  *
@@ -138,12 +138,12 @@ export function dashboardFieldsFor(
   return { projection: name, fields: scaffoldedFieldNames(agg) };
 }
 
-/** Whether the context opted into `has scaffoldDashboard`. */
+/** Whether the context opted into `has dashboard`. */
 function contextScaffoldsDashboard(ctx: BoundedContext): boolean {
-  return headerCalls(ctx.header).some((c) => c.name === "scaffoldDashboard");
+  return headerCalls(ctx.header).some((c) => c.name === "dashboard");
 }
 
-/** The field names `scaffoldDashboard` emits for an aggregate — the row count
+/** The field names `dashboard` emits for an aggregate — the row count
  *  plus one sum per summable field.  Kept beside the macro's own derivation so
  *  the two can only drift by an edit that touches this file. */
 function scaffoldedFieldNames(agg: Aggregate): string[] {

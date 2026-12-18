@@ -30,9 +30,9 @@ const buildAndGenerate = generateSystemFiles;
 
 const ordersListBody = (queryViewBody: string) => `
   system S {
-    api SalesApi has scaffoldApi(of: Sales)
+    api SalesApi has routes(of: Sales)
     subdomain Sales {
-      context C has scaffoldHandlers {
+      context C has handlers {
         aggregate Order {
           customerId: string
           derived display: string = customerId

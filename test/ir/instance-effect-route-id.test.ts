@@ -25,15 +25,15 @@ const frameworkClause = (fe: string): string => (selfHosted(fe) ? "" : `framewor
 const sys = (plat: string, route: string, body: string, action: string) => `
 system Demo {
   subdomain S {
-    context C has scaffoldHandlers {
+    context C has handlers {
       error OrderMissing { missingRef: string }
-      aggregate Order has crudish {
+      aggregate Order has crud {
         customerId: string
         operation reserve(): Order or OrderMissing { return OrderMissing { missingRef: customerId } }
       }
     }
   }
-  api A has scaffoldApi(of: S)
+  api A has routes(of: S)
   ui Web {
     ${frameworkClause(plat)}
     api C: A
@@ -96,15 +96,15 @@ const ARG_CODE = "loom.match-await-arg-mismatch";
 const argSys = (opSig: string, callArgs: string, plat = "react") => `
 system Demo {
   subdomain S {
-    context C has scaffoldHandlers {
+    context C has handlers {
       error Rejected { reason: string }
-      aggregate Order has crudish {
+      aggregate Order has crud {
         code: string
         operation confirm(${opSig}): Order or Rejected { return Rejected { reason: code } }
       }
     }
   }
-  api A has scaffoldApi(of: S)
+  api A has routes(of: S)
   ui Web {
     ${frameworkClause(plat)}
     api C: A

@@ -13,10 +13,10 @@
 // alias semantics here, so the row is ALL: nothing else may move.
 system Claims {
   subdomain Intake {
-    context Claims has scaffoldHandlers {
+    context Claims has handlers {
       enum ClaimStatus { Open, Closed }
 
-      aggregate Clm has crudish {
+      aggregate Clm has crud {
         ref: string
         status: ClaimStatus
         operation relink(r: string) {
@@ -41,7 +41,7 @@ system Claims {
     }
   }
 
-  api ClaimsApi has scaffoldApi(of: Intake)
+  api ClaimsApi has routes(of: Intake)
   storage pg { type: postgres }
   resource claimsState { for: Claims, kind: state, use: pg }
   resource claimsLog { for: Claims, kind: eventLog, use: pg }

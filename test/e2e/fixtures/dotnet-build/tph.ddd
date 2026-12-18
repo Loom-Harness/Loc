@@ -5,7 +5,7 @@
 // `dotnet build /warnaserror` — the decisive gate (no local .NET SDK).
 system PartyDirectory {
   subdomain Registry {
-    context Parties has scaffoldHandlers {
+    context Parties has handlers {
       // Abstract base — owns the shared table + the `kind` discriminator.
       abstract aggregate Party {
         name: string
@@ -33,7 +33,7 @@ system PartyDirectory {
 
   resource partiesState { for: Parties, kind: state, use: pg, inheritanceUsing: { Party: sharedTable } }
 
-  api RegistryApi has scaffoldApi(of: Registry)
+  api RegistryApi has routes(of: Registry)
   deployable api {
     platform: dotnet
     contexts: [Parties]

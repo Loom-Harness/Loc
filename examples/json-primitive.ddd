@@ -10,9 +10,9 @@
 // inspected, so no expressions over `json`).
 
 subdomain Webhooks {
-context Webhooks has scaffoldHandlers {
+context Webhooks has handlers {
 
-  aggregate Delivery has crudish {
+  aggregate Delivery has crud {
     receivedAt: datetime
     payload: json
     headers: json
@@ -25,6 +25,6 @@ context Webhooks has scaffoldHandlers {
 system Webhooks {
   storage db { type: postgres }
   resource webhooksState { for: Webhooks, kind: state, use: db }
-  api WebhooksApi has scaffoldApi(of: Webhooks)
+  api WebhooksApi has routes(of: Webhooks)
   deployable webhooks { platform: node, contexts: [Webhooks], dataSources: [webhooksState], serves: WebhooksApi }
 }

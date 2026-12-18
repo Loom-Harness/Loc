@@ -25,7 +25,7 @@
     "explicitHandler POST /api/orgs/{id}/update": "sharedTenancyIdentity"
   },
   "authzLadder": {
-    "//": "The write gate on shared data reads the `manage` permission: the visitor (no permission) is refused 403 whatever its role, the authorized principal admitted.",
+    "//": "The gates on shared data and on the org-less workflow's instances read the `manage` permission: the visitor (no permission) is refused 403 whatever its role, the authorized principal admitted.",
     "seed": {
       "path": "/api/plans",
       "body": {
@@ -57,6 +57,36 @@
           "anonymous": null,
           "unauthorized": 403,
           "authorized": 204
+        }
+      },
+      {
+        "label": "shared operation gated on a permission",
+        "method": "POST",
+        "path": "/api/plans/{id}/retire",
+        "arms": {
+          "anonymous": null,
+          "unauthorized": 403,
+          "authorized": 204
+        }
+      },
+      {
+        "label": "org-less workflow instances gated on a permission",
+        "method": "GET",
+        "path": "/api/workflows/retirements/instances",
+        "arms": {
+          "anonymous": null,
+          "unauthorized": 403,
+          "authorized": 200
+        }
+      },
+      {
+        "label": "org-less workflow instance gated on a permission",
+        "method": "GET",
+        "path": "/api/workflows/retirements/instances/{id}",
+        "arms": {
+          "anonymous": null,
+          "unauthorized": 403,
+          "authorized": 200
         }
       },
       {

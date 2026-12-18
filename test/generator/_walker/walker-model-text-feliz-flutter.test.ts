@@ -12,12 +12,12 @@ import { designClauseFor } from "../../fixtures/corpus/backends.js";
 
 const SYSTEM = (platform: string) => `
 system Shop {
-  api ShopApi has scaffoldApi(of: Catalog)
+  api ShopApi has routes(of: Catalog)
   subdomain Catalog {
-    context Cat has scaffoldHandlers {
+    context Cat has handlers {
       enum Status { Draft, InReview }
       valueObject Address { street: string }
-      aggregate Product has crudish { name: string  status: Status  home: Address }
+      aggregate Product has crud { name: string  status: Status  home: Address }
     }
   }
   storage db { type: postgres }

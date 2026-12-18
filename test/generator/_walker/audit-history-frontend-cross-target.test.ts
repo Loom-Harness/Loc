@@ -57,7 +57,7 @@ const scaffoldSystem = (frontend: string, audited: boolean): string => {
   system HistoryDemo {
     subdomain Ordering {
       context Ordering {
-        aggregate Order ${audited ? "audited " : ""}has crudish {
+        aggregate Order ${audited ? "audited " : ""}has crud {
           reference: string
           quantity: int
         }

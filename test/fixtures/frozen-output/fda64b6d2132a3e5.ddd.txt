@@ -27,12 +27,12 @@
 // coercion is pinned by the same fixture as the record.
 system ClaimIntake {
   subdomain Claims {
-    context Claims has scaffoldHandlers {
-      aggregate Cargo has crudish {
+    context Claims has handlers {
+      aggregate Cargo has crud {
         code: string
       }
 
-      aggregate Claim has crudish {
+      aggregate Claim has crud {
         cargo: Cargo id
         description: string
         amount: money
@@ -75,7 +75,7 @@ system ClaimIntake {
       }
     }
   }
-  api ClaimsApi has scaffoldApi(of: Claims)
+  api ClaimsApi has routes(of: Claims)
   storage pg { type: postgres }
   resource claimsState { for: Claims, kind: state, use: pg }
   deployable d {

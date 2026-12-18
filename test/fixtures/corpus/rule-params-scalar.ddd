@@ -12,8 +12,8 @@
 // body: `params` is `{ "reason": "x" }` and nothing else.
 system RuleParamsScalar {
   subdomain Desk {
-    context Reservations has scaffoldHandlers {
-      aggregate Booking has crudish {
+    context Reservations has handlers {
+      aggregate Booking has crud {
         guest: string
         contains holds: Hold[]
         entity Hold {
@@ -29,7 +29,7 @@ system RuleParamsScalar {
     }
   }
 
-  api DeskApi has scaffoldApi(of: Desk)
+  api DeskApi has routes(of: Desk)
   storage primary { type: postgres }
   resource reservationsState { for: Reservations, kind: state, use: primary }
   deployable d {

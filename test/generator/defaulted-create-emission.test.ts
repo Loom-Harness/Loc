@@ -1,6 +1,6 @@
 // Defaulted aggregate → parameterized create (canonical-create gate).
 //
-// A `has crudish` aggregate gets a canonical create parameterized by its
+// A `has crud` aggregate gets a canonical create parameterized by its
 // create-input fields.  An explicit `= default` (`count = 0`,
 // `label = "untitled"`) makes the field an *optional* create input — the
 // default is applied at the wire boundary when the client omits it, so the
@@ -19,9 +19,9 @@
 // endpoint + request DTO + create command now require an EXPLICIT canonical
 // `create` (`emitsRestCreate` → `canonicalCreate != null`), NOT mere
 // `isConstructible`.  A bare constructible aggregate (no `create`, no
-// `crudish`) still gets the DOMAIN factory (`Agg.create(...)` that seeds/tests
+// `crud`) still gets the DOMAIN factory (`Agg.create(...)` that seeds/tests
 // call) but NO REST create surface — this file's fixtures therefore carry
-// `has crudish` so the wire-level default assertions have a create route to
+// `has crud` so the wire-level default assertions have a create route to
 // land on.
 
 import { describe, expect, it } from "vitest";
@@ -37,28 +37,28 @@ import {
 const FIXTURE = `
 system Demo {
   subdomain Shop {
-    context Catalog has scaffoldHandlers {
-      aggregate Counter has crudish {
+    context Catalog has handlers {
+      aggregate Counter has crud {
         count: int = 0
         label: string = "untitled"
         operation bump() { count := count + 1 }
       }
     }
   }
-  api ShopApi has scaffoldApi(of: Shop)
+  api ShopApi has routes(of: Shop)
   storage primarySql { type: postgres }
   resource catalogState { for: Catalog, kind: state, use: primarySql }
   deployable honoApi    { platform: node           contexts: [Catalog] dataSources: [catalogState] serves: ShopApi port: 3000 }
 }
 `;
 
-// A BARE constructible aggregate — no `create`, no `crudish`.  Constructible
+// A BARE constructible aggregate — no `create`, no `crud`.  Constructible
 // (vacuous invariant set), so the DOMAIN factory is emitted, but it exposes NO
 // REST create surface under the canonical-create gate.
 const BARE_FIXTURE = `
 system Demo {
   subdomain Shop {
-    context Catalog has scaffoldHandlers {
+    context Catalog has handlers {
       aggregate Counter {
         count: int = 0
         label: string = "untitled"
@@ -66,7 +66,7 @@ system Demo {
       }
     }
   }
-  api ShopApi has scaffoldApi(of: Shop)
+  api ShopApi has routes(of: Shop)
   storage primarySql { type: postgres }
   resource catalogState { for: Catalog, kind: state, use: primarySql }
   deployable honoApi    { platform: node           contexts: [Catalog] dataSources: [catalogState] serves: ShopApi port: 3000 }
@@ -79,7 +79,7 @@ function findFile(files: Map<string, string>, pattern: RegExp): string | undefin
 }
 
 describe("defaulted aggregate — parameterized create (invariant gate)", () => {
-  it("crudish aggregate has a canonical create + REST create surface", async () => {
+  it("crud aggregate has a canonical create + REST create surface", async () => {
     const loom = await buildLoomModel(FIXTURE);
     const counter = allAggregates(loom).find((a) => a.name === "Counter")!;
     expect(canonicalCreate(counter) ?? null).not.toBe(null);
@@ -192,7 +192,7 @@ describe("defaulted aggregate — parameterized create (invariant gate)", () => 
 const BOOL_FIXTURE = `
 system Flags {
   subdomain D {
-    context Settings has scaffoldHandlers {
+    context Settings has handlers {
       aggregate Toggle {
         label: string
         enabled: bool = true
@@ -205,7 +205,7 @@ system Flags {
       }
     }
   }
-  api SettingsApi has scaffoldApi(of: D)
+  api SettingsApi has routes(of: D)
   storage primarySql { type: postgres }
   resource settingsState { for: Settings, kind: state, use: primarySql }
   deployable honoApi   { platform: node   contexts: [Settings] dataSources: [settingsState] serves: SettingsApi port: 3000 }
@@ -253,14 +253,14 @@ describe("bool create default reaches the wire (B14)", () => {
 const MONEY_FIXTURE = `
 system Shop {
   subdomain D {
-    context Carts has scaffoldHandlers {
-      aggregate Cart has crudish {
+    context Carts has handlers {
+      aggregate Cart has crud {
         label: string
         total: money = 0.00
       }
     }
   }
-  api CartApi has scaffoldApi(of: D)
+  api CartApi has routes(of: D)
   storage primarySql { type: postgres }
   resource cartState { for: Carts, kind: state, use: primarySql }
   deployable dotnetApi { platform: dotnet contexts: [Carts] dataSources: [cartState] serves: CartApi port: 8080 }

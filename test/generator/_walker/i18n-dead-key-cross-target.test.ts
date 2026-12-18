@@ -59,14 +59,14 @@ const UI = `
 
 const DOMAIN = `
     subdomain S {
-      context C has scaffoldHandlers {
-        aggregate Doc has crudish {
+      context C has handlers {
+        aggregate Doc has crud {
           name: string
           operation approve() { }
         }
       }
     }
-    api DemoApi has scaffoldApi(of: S)`;
+    api DemoApi has routes(of: S)`;
 
 /** The ui on `frontend`: the static-bundle frameworks host on `platform: web`
  *  with the ui naming its `framework:`; Feliz and Flutter are their own platform. */
