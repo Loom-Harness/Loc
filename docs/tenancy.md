@@ -795,9 +795,9 @@ subdomain Ops {
   permissions { orgsLink }
   tenancy using Org { partnership using Partner(manage: orgsLink) }
   context Directory {
-    aggregate Org has crudish { name: string }
+    aggregate Org has crud { name: string }
     aggregate Partner is tenantOwned { }
-    aggregate Doc is tenantOwned, has shareable(partners: Partner), crudish { title: string }
+    aggregate Doc is tenantOwned, has shareable(partners: Partner), crud { title: string }
     policy { allow share on Doc when currentUser.role == "manager" }
   }
 }
