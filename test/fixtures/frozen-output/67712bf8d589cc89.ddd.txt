@@ -10,11 +10,11 @@
 // the e2e block reads the stamp back over the wire.
 system WorkflowReactionIsolation {
   subdomain Stock {
-    context Stock has scaffoldHandlers {
+    context Stock has handlers {
       event BinCleared { bin: Bin id }
       event BinDrained { bin: Bin id }
       event BinShelved { bin: Bin id }
-      aggregate Bin has crudish {
+      aggregate Bin has crud {
         name: string
         operation clear() {
           emit BinCleared { bin: id }
@@ -26,7 +26,7 @@ system WorkflowReactionIsolation {
           emit BinShelved { bin: id }
         }
       }
-      aggregate Item has crudish {
+      aggregate Item has crud {
         bin: Bin id
         status: string
         // Written by the trigger, never by the app.
@@ -64,7 +64,7 @@ system WorkflowReactionIsolation {
       }
     }
   }
-  api StockApi has scaffoldApi(of: Stock)
+  api StockApi has routes(of: Stock)
   storage pg { type: postgres }
   resource stockState { for: Stock, kind: state, use: pg, index: [Item.bin] }
   deployable d {

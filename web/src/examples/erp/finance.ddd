@@ -17,7 +17,7 @@ subdomain Finance {
     // `money` primitive — a precise decimal with closed arithmetic
     // (money ± money, money × decimal), distinct from the Money VO.
     // `json` primitive — an opaque blob Loom never looks inside.
-    aggregate Invoice has crudish {
+    aggregate Invoice has crud {
       number: string
       customerRef: string check customerIsRequired: customerRef.trim().length > 0
       subtotal: money
@@ -48,7 +48,7 @@ subdomain Finance {
       }
     }
 
-    aggregate Payment has crudish {
+    aggregate Payment has crud {
       invoiceRef: string check invoiceIsRequired: invoiceRef.trim().length > 0
       amount: money check paymentAmountMustBePositive: amount > 0
       method: PaymentMethod
@@ -58,7 +58,7 @@ subdomain Finance {
 
     // shape: document — the whole aggregate (root + contained lines)
     // serialises to one JSONB blob.  Document/embedded aggregates use an
-    // explicit canonical `create` (no crudish hard-delete on a blob).
+    // explicit canonical `create` (no crud hard-delete on a blob).
     aggregate Receipt {
       store: string check storeIsRequired: store.trim().length > 0
       contains lines: ReceiptLine[]
@@ -128,10 +128,10 @@ subdomain Finance {
       derived display: string = name
     }
 
-    aggregate CashAccount extends Account has crudish {
+    aggregate CashAccount extends Account has crud {
       location: string check locationIsRequired: location.trim().length > 0
     }
-    aggregate BankAccount extends Account has crudish {
+    aggregate BankAccount extends Account has crud {
       iban: string check ibanMustBeValid: iban.matches("^[A-Z]{2}[0-9]{2}[A-Z0-9]{10,30}$")
       bankName: string check bankNameIsRequired: bankName.trim().length > 0
     }

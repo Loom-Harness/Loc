@@ -64,11 +64,11 @@ Inside a context, a declaration of **another** context is written with its conte
 ```ddd
 subdomain Sales {
   context Customers {
-    aggregate Customer has crudish { name: string }
+    aggregate Customer has crud { name: string }
     published event CustomerJoined { customer: Customer id }
   }
   context Orders {
-    aggregate Order has crudish { customer: Customers.Customer id  total: int }
+    aggregate Order has crud { customer: Customers.Customer id  total: int }
     projection OrdersWithName {
       total: int
       name: string
@@ -104,7 +104,7 @@ subdomain Sales {
     published enum Priority { Low, High }
     enum Stage { Draft, Placed }                       // internal
     published event OrderPlaced { order: Order id  priority: Priority }
-    aggregate Order has crudish { priority: Priority  stage: Stage }
+    aggregate Order has crud { priority: Priority  stage: Stage }
   }
   context Shipping {
     projection Queue keyed by order {
@@ -829,7 +829,7 @@ Backend code may read one member:
 The `tenantOwned` filter and stamp anchor on `organizationContext.org`; `currentUser` is never rewritten by a switch.
 
 ```ddd
-aggregate Account is tenantOwned has crudish {     // filter + stamp: organizationContext.org
+aggregate Account is tenantOwned has crud {     // filter + stamp: organizationContext.org
   label: string
 }
 ```

@@ -10,12 +10,12 @@ import { parseString } from "../../_helpers/index.js";
 
 const SRC = `system S {
   subdomain M {
-    context C has scaffoldHandlers {
+    context C has handlers {
       command Hook { payload: bytes(max: 1024)  extra: bytes(16)?  signature: string }
       commandHandler OnHook(cmd: Hook): string extern { requires true }
     }
   }
-  api A has scaffoldApi(of: M) {
+  api A has routes(of: M) {
     route POST "/hooks" send C.Hook { payload: raw body, signature: header "X-Sig" }
   }
 }

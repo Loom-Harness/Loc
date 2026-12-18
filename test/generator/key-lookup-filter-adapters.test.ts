@@ -13,9 +13,9 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 const src = (platform: string): string => `
 system FieldOps {
   subdomain Ops {
-    context Ops has scaffoldHandlers {
-      aggregate Site has crudish { name: string }
-      aggregate WorkOrder has crudish {
+    context Ops has handlers {
+      aggregate Site has crud { name: string }
+      aggregate WorkOrder has crud {
         reference: string
         region: string
         site: Site id
@@ -34,7 +34,7 @@ system FieldOps {
       }
     }
   }
-  api OpsApi has scaffoldApi(of: Ops)
+  api OpsApi has routes(of: Ops)
   storage pg { type: postgres }
   resource st { for: Ops, kind: state, use: pg }
   deployable app { platform: ${platformSource(platform)}, contexts: [Ops], dataSources: [st], serves: OpsApi, port: 4000 }

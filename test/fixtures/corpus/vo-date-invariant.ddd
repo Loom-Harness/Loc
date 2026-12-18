@@ -14,7 +14,7 @@
 // and a window whose close, read as an instant, precedes its open is refused.
 system VoDateInvariant {
   subdomain Lodging {
-    context Stays has scaffoldHandlers {
+    context Stays has handlers {
       valueObject Stay {
         checkIn: date
         checkOut: date
@@ -28,7 +28,7 @@ system VoDateInvariant {
         closes: datetime
         invariant closes > opens
       }
-      aggregate Booking has crudish {
+      aggregate Booking has crud {
         guest: string
         stay: Stay
         window: Window
@@ -36,7 +36,7 @@ system VoDateInvariant {
     }
   }
 
-  api LodgingApi has scaffoldApi(of: Lodging)
+  api LodgingApi has routes(of: Lodging)
   storage primary { type: postgres }
   resource staysState { for: Stays, kind: state, use: primary }
   deployable d {

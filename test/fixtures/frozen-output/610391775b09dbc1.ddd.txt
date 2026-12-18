@@ -3,7 +3,7 @@ system Acme {
   roles { agent }
   user { id: string  role: string }
   subdomain Sales {
-    context Tickets has scaffoldHandlers {
+    context Tickets has handlers {
       aggregate Ticket { subject: string  open: bool }
     }
   }
@@ -17,7 +17,7 @@ system Acme {
       }
     }
   }
-  api SalesApi has scaffoldApi(of: Sales)
+  api SalesApi has routes(of: Sales)
   storage primary { type: postgres }
   resource salesState { for: Tickets, kind: state, use: primary }
   deployable app {

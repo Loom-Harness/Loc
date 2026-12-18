@@ -35,11 +35,11 @@ const DOMAIN = `
 const src = (platform: string, domain = DOMAIN) => `
   system S {
     subdomain Sales {
-      context Cat has scaffoldHandlers {
+      context Cat has handlers {
 ${domain}
       }
     }
-    api CatApi has scaffoldApi(of: Sales)
+    api CatApi has routes(of: Sales)
     storage db { type: postgres }
     resource st { for: Cat, kind: state, use: db }
     deployable api { platform: ${platformSource(platform)} contexts: [Cat] dataSources: [st] serves: CatApi port: 8080 }

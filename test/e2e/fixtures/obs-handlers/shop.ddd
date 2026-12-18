@@ -1,10 +1,10 @@
-// An api written as `scaffoldHandlers` + `scaffoldApi`: its routes run explicit
+// An api written as `handlers` + `routes`: its routes run explicit
 // handlers.  The observability e2e drives them and expects the log lines and
 // counters a derived route of the same aggregate raises.
 system Shop {
   subdomain Sales {
-    context Sales has scaffoldHandlers {
-      aggregate Order has crudish {
+    context Sales has handlers {
+      aggregate Order has crud {
         customer: string
         status: string
 
@@ -14,7 +14,7 @@ system Shop {
       }
     }
   }
-  api ShopApi has scaffoldApi(of: Sales)
+  api ShopApi has routes(of: Sales)
   storage db { type: postgres }
   resource salesState { for: Sales, kind: state, use: db }
   deployable shop {

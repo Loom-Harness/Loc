@@ -3,7 +3,7 @@
 system Helpdesk {
 
   subdomain Support {
-    context Ticketing has scaffoldHandlers {
+    context Ticketing has handlers {
 
       enum TicketStatus { Open, InProgress, Waiting, Resolved, Closed }
       enum Priority { Low, Normal, High, Urgent }
@@ -12,7 +12,7 @@ system Helpdesk {
       event TicketAssigned { ticket: Ticket id, agent: Agent id }
       event TicketResolved { ticket: Ticket id, at: datetime }
 
-      aggregate Customer has crudish {
+      aggregate Customer has crud {
         name: string
         email: string
         company: string?
@@ -21,7 +21,7 @@ system Helpdesk {
         unique (email)
       }
 
-      aggregate Agent has crudish {
+      aggregate Agent has crud {
         name: string
         email: string
         active: bool = true
@@ -120,7 +120,7 @@ system Helpdesk {
   storage primary { type: postgres }
   resource deskState { for: Ticketing, kind: state, use: primary }
 
-  api SupportApi has scaffoldApi(of: Support)
+  api SupportApi has routes(of: Support)
   deployable api {
     platform: node,
     contexts: [Ticketing],

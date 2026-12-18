@@ -28,7 +28,7 @@ system S {
   roles { admin }
   user { id: guid  role: string }
   auth { ${enforcement}oidc { issuer: "https://idp.example.com"  clientId: "app" } }
-  subdomain D { context Vault has scaffoldHandlers {
+  subdomain D { context Vault has handlers {
     aggregate Secret {
       body: string
       create() { requires currentUser.role == admin }
@@ -36,7 +36,7 @@ system S {
     }
     ${opts.repo ?? ""}
   } }
-  api Api has scaffoldApi(of: D)
+  api Api has routes(of: D)
   storage pg { type: postgres }
   resource st { for: Vault, kind: state, use: pg }
   deployable api { platform: node contexts: [Vault] dataSources: [st] serves: Api port: 3000 auth: required }

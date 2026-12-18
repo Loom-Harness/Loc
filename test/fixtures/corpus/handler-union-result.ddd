@@ -3,12 +3,12 @@
 // a union of records and an error union with several success variants.
 system HandlerUnionResult {
   subdomain Repairs {
-    context Desk has scaffoldHandlers {
+    context Desk has handlers {
       payload Repaired { notes: string }
       payload Replaced { part: string }
       error Rejected { reason: string }
 
-      aggregate Ticket has crudish {
+      aggregate Ticket has crud {
         title: string
         // No `error` variant: two success variants.
         operation classify(kind: string): int or string {
@@ -28,7 +28,7 @@ system HandlerUnionResult {
       }
     }
   }
-  api DeskApi has scaffoldApi(of: Repairs) {
+  api DeskApi has routes(of: Repairs) {
     httpStatus Rejected -> 422
   }
   storage primary { type: postgres }

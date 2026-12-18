@@ -23,7 +23,7 @@ import { validateStampReadsBeforeFlush } from "./checks/capability-checks.js";
 import { validateServerInitialisedFields } from "./checks/constructibility-checks.js";
 import { validateCreateCallSites } from "./checks/create-call-checks.js";
 import { validateDeclaredCreateParams } from "./checks/create-params-checks.js";
-import { validateCrudishHardDelete } from "./checks/crudish-hard-delete-checks.js";
+import { validateCrudishHardDelete } from "./checks/crud-hard-delete-checks.js";
 import { validateCustomDesignPacks } from "./checks/design-pack-checks.js";
 import type { LoomDiagnostic } from "./checks/diagnostic.js";
 import { validateDomainServices } from "./checks/domain-service-checks.js";
@@ -392,7 +392,7 @@ export function validateLoomModel(
     // Update-gate bypass lint (audit D3, helpdesk H-01) — a counted WARNING
     // `loom.update-gate-suggestion` for a field that a gated operation
     // (`requires`, `when`, or a `precondition` reading the field) assigns AND
-    // `crudish`'s generic `update` mass-assigns, so the gate is bypassable
+    // `crud`'s generic `update` mass-assigns, so the gate is bypassable
     // through `update`.  Points at `immutable` (and `managed` for the create
     // half), which leave the operation free to assign it.
     validateUpdateGateSuggestions(sys, diags);
@@ -410,9 +410,9 @@ export function validateLoomModel(
     for (const mod of sys.subdomains) {
       for (const ctx of mod.contexts) validateTransactionHints(ctx, diags);
     }
-    // Advisory `loom.crudish-hard-delete`: a `softDeletable` aggregate whose
-    // `crudish`-synthesised `destroy` is a hard DELETE (documented; the remedy
-    // is `crudish(updateOnly: true)` + `softDelete`).  Same advisory channel.
+    // Advisory `loom.crud-hard-delete`: a `softDeletable` aggregate whose
+    // `crud`-synthesised `destroy` is a hard DELETE (documented; the remedy
+    // is `crud(updateOnly: true)` + `softDelete`).  Same advisory channel.
     validateCrudishHardDelete(sys, diags);
     validateValueObjectNoRequiredField(sys, diags);
     // Scaffold expansion now runs at the AST level

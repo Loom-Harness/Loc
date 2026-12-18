@@ -1,7 +1,7 @@
 
 system Club {
   subdomain Core {
-    context Membership has scaffoldHandlers {
+    context Membership has handlers {
       error Full { reason: string }
       aggregate Tag { label: string }
       aggregate Team {
@@ -18,7 +18,7 @@ system Club {
       }
     }
   }
-  api ClubApi has scaffoldApi(of: Core)
+  api ClubApi has routes(of: Core)
   storage pg { type: postgres }
   resource st { for: Membership, kind: state, use: pg }
   deployable api {

@@ -5,7 +5,7 @@
 // as its hoisted gate (`src/ir/util/op-gates.ts`), so the rule lowers into that
 // carrier and no emitter learns a new field: this pass prepends the gate to
 // every create, operation and destroy of X — the compiler-derived ones
-// (`crudish`'s `update`) included.  The gate reads only `currentUser` and
+// (`crud`'s `update`) included.  The gate reads only `currentUser` and
 // constants (`loom.policy-read-gate-not-current-user`), so where it runs
 // relative to the body changes nothing it can see.
 

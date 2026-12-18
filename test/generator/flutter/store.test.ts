@@ -12,10 +12,10 @@ import { generateSystemFiles, generateSystemFilesUnchecked } from "../../_helper
 
 const SYS = (extra = "") => `
 system Shop {
-  subdomain Sales { context Orders has scaffoldHandlers {
+  subdomain Sales { context Orders has handlers {
     aggregate Order { customerId: string }
     } }
-  api ShopApi has scaffoldApi(of: Sales)
+  api ShopApi has routes(of: Sales)
   storage pg { type: postgres }
   resource ordersState { for: Orders, kind: state, use: pg }
   ui App {
@@ -137,8 +137,8 @@ describe("flutter stores (Stage 5)", () => {
   it("emits no stores file for a ui that declares none", async () => {
     const files = await generateSystemFiles(`
 system Plain {
-  subdomain S { context C has scaffoldHandlers { aggregate A { n: string } } }
-  api PlainApi has scaffoldApi(of: S)
+  subdomain S { context C has handlers { aggregate A { n: string } } }
+  api PlainApi has routes(of: S)
   ui App { api P: PlainApi  page Home { route: "/"  body: Stack { Heading { "hi", level: 1 } } } }
   storage loomDb { type: postgres }
   resource cState { for: C, kind: state, use: loomDb }

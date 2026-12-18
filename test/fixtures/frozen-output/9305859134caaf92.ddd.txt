@@ -52,12 +52,12 @@ system FindBypass {
   tenancy by user.tenantId of Organization
 
   subdomain Sales {
-    context Orders has scaffoldHandlers, scaffoldGet(of: Scoped) {
+    context Orders has handlers, getHandler(of: Scoped) {
       // RELATIONAL: the predicates are columns, so each backend pushes them
       // into the query it emits for the read.
-      // `softDelete` owns the destroy, so `crudish` drops to `updateOnly`
+      // `softDelete` owns the destroy, so `crud` drops to `updateOnly`
       // and the create is author-declared.
-      aggregate Order is tenantOwned, softDeletable has crudish(updateOnly: true), softDelete {
+      aggregate Order is tenantOwned, softDeletable has crud(updateOnly: true), softDelete {
         code: string
         total: money
         create(code: string, total: money) {
@@ -68,14 +68,14 @@ system FindBypass {
 
       // DOCUMENT: one jsonb blob, no queryable columns — every predicate is
       // evaluated in-app over the rehydrated aggregate.
-      aggregate Note is tenantOwned, softDeletable has crudish(updateOnly: true), softDelete {
+      aggregate Note is tenantOwned, softDeletable has crud(updateOnly: true), softDelete {
         body: string
         create(body: string) {
           body := body
         }
       }
 
-      // No clause: BOTH conjuncts (`scaffoldGet` reads it as declared).
+      // No clause: BOTH conjuncts (`getHandler` reads it as declared).
       criterion Scoped(c: string) of Order = this.code == c
       criterion ByCode(c: string) of Order = this.code == c
       // Named bypass: the tenant conjunct goes, not-deleted stays.
@@ -141,7 +141,7 @@ system FindBypass {
         }
       }
     }
-    context Accounts has scaffoldHandlers {
+    context Accounts has handlers {
       // The tenant registry only has to exist for `tenancy … of Organization`;
       // it serves only its collection read.
       aggregate Organization {
@@ -150,7 +150,7 @@ system FindBypass {
     }
   }
 
-  api OrdersApi has scaffoldApi(of: Sales), scaffoldGetApi(of: Scoped) {
+  api OrdersApi has routes(of: Sales), getRoute(of: Scoped) {
     route GET "/orders/any_tenant" -> Orders.GetOrderByAnyTenant
     route GET "/orders/unfiltered" -> Orders.GetOrderByUnfiltered
     route GET "/orders/including_deleted" -> Orders.GetOrderIncludingDeleted

@@ -1,8 +1,8 @@
 
 system Shop {
   subdomain S {
-    context Sales has scaffoldHandlers {
-      aggregate Order has crudish {
+    context Sales has handlers {
+      aggregate Order has crud {
         code: string
       }
       workflow PlaceOrder transactional {
@@ -15,7 +15,7 @@ system Shop {
       }
     }
   }
-  api SalesApi has scaffoldApi(of: S)
+  api SalesApi has routes(of: S)
   storage pg { type: postgres }
   resource st { for: Sales, kind: state, use: pg }
   ui Web {

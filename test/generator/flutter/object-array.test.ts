@@ -14,10 +14,10 @@ import { generateSystemFiles } from "../../_helpers/generate.js";
 
 const SRC = `
 system S {
-  api A has scaffoldApi(of: D)
-  subdomain D { context C has scaffoldHandlers {
+  api A has routes(of: D)
+  subdomain D { context C has handlers {
     valueObject LineItem { sku: string  qty: int }
-    aggregate Order has crudish {
+    aggregate Order has crud {
       ref: string
       lines: LineItem[]
     }

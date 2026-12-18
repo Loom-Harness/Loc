@@ -63,8 +63,7 @@ export const messages = {
     arg: unknown;
     params: unknown;
   }) =>
-    `${p.site} calls \`${p.api}.${p.operation}(…)\` with '${p.arg}', which is no parameter of that ` +
-    `operation.  Its parameters: ${p.params}.`,
+    `${p.site} calls \`${p.api}.${p.operation}(…)\` with '${p.arg}', which is no parameter of that operation.  Its parameters: ${p.params}.`,
   "loom.api-call-argument#missing": (p: {
     site: unknown;
     api: unknown;
@@ -78,6 +77,8 @@ export const messages = {
     `${p.site} gives an \`Anchor\` an \`href:\` that is no api route; \`href:\` takes \`<Api>.<route>(…)\`, \`to:\` an in-app path.`,
   "loom.api-call-unrouted-probe": (p: { site: unknown; api: unknown; operation: unknown }) =>
     `${p.site} asks \`can ${p.api}.${p.operation}(…)\`, but ${p.api} routes no probe for it; only a write with a \`when\` has one.`,
+  "loom.api-call-argument#onresult": (p: { site: unknown; reason: unknown }) =>
+    `${p.site} has an \`onResult:\` a form cannot run: ${p.reason}.`,
   "loom.api-call-argument#bare": (p: { site: unknown; api: unknown; operation: unknown }) =>
     `${p.site} names \`${p.api}.${p.operation}\` without calling it; only an \`OperationForm\` takes a write on an aggregate by name.`,
   "loom.api-call-unserved": (p: {
@@ -91,8 +92,7 @@ export const messages = {
   }) =>
     `${p.site} of ui '${p.ui}' calls \`${p.api}.${p.operation}(…)\`, but frontend deployable ` +
     `'${p.deployable}' is generated against '${p.backend}', which serves only [${p.served}].  A page ` +
-    `calls only operations of the apis its backend serves.  Add '${p.api}' to the \`serves:\` of ` +
-    `'${p.backend}', or call an operation of a served api.`,
+    `calls only operations of the apis its backend serves.  Add '${p.api}' to the \`serves:\` of '${p.backend}', or call an operation of a served api.`,
   "loom.anonymous-route-tenant-data": (p: { route: unknown; names: unknown }) =>
     `${p.route} is answered without sign-in (its only gate is \`requires true\`), but it reaches the tenant-owned rows of ${p.names}.  An anonymous caller has no tenant, so there is no tenant its reads could be scoped to or its writes stamped with.  Gate the route on the signed-in caller (\`requires currentUser.…\`), or serve data that is not tenant-owned.`,
   "loom.cache-read-uncached#event-sourced": (p: { aggregate: unknown; resource: unknown }) =>
@@ -306,11 +306,11 @@ export const messages = {
   "loom.serves-none-with-apis": (p: { name: unknown }) =>
     `Deployable '${p.name}' writes 'serves: none' and also lists apis. Keep one: 'serves: none' or the list.`,
   "loom.serves-unknown-api": (p: { name: unknown; apiName: unknown }) =>
-    `Deployable '${p.name}' serves undeclared api '${p.apiName}'. Declare 'api ${p.apiName} has scaffoldApi(of: <Subdomain>)' at system scope.`,
+    `Deployable '${p.name}' serves undeclared api '${p.apiName}'. Declare 'api ${p.apiName} has routes(of: <Subdomain>)' at system scope.`,
   "loom.serves-duplicate-api": (p: { name: unknown; apiName: unknown }) =>
     `Deployable '${p.name}' lists api '${p.apiName}' more than once in its 'serves:' list.`,
   "loom.api-no-surface": (p: { name: unknown }) =>
-    `api '${p.name}' declares no surface: it has no 'has' macro and no 'route', so serving it serves nothing. Add 'has scaffoldApi(of: <Subdomain>)', declare routes, or remove the api.`,
+    `api '${p.name}' declares no surface: it has no 'has' macro and no 'route', so serving it serves nothing. Add 'has routes(of: <Subdomain>)', declare routes, or remove the api.`,
 
   // ----------------------------------------------------------------------
   // src/language/validators/duplicates.ts
@@ -578,7 +578,7 @@ export const messages = {
 
   // --- the M-T9.56 drain of `ddd-validator.ts` ----------------------------
   "loom.api-from-removed": (p: { name: unknown; sub: unknown }) =>
-    `api '${p.name}' names its subdomain with 'from ${p.sub}', which is not part of the language. Write 'api ${p.name} has scaffoldApi(of: ${p.sub})', and give each context of '${p.sub}' 'has scaffoldHandlers'.`,
+    `api '${p.name}' names its subdomain with 'from ${p.sub}', which is not part of the language. Write 'api ${p.name} has routes(of: ${p.sub})', and give each context of '${p.sub}' 'has handlers'.`,
   "loom.subdomain-conflicting-urlstyle": (p: {
     name: unknown;
     style: unknown;

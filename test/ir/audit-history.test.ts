@@ -50,7 +50,7 @@ const SRC = `system S {
       }
       criterion EmployeesByName(name: string) of Employee = this.name == name
 
-      aggregate Plain has crudish {
+      aggregate Plain has crud {
         code: string
       }
     }

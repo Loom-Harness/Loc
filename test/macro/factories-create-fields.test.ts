@@ -1,5 +1,5 @@
 // `writableCreateFields` — companion to `writableUpdateFields`.
-// Direct unit test (no macro consumer yet; `crudish` Phase 4 will
+// Direct unit test (no macro consumer yet; `crud` Phase 4 will
 // use this when create/delete operations land).
 //
 // Semantics: keeps user-declared fields whose access ∈

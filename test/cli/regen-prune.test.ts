@@ -38,7 +38,7 @@ function source(opts: { operation: string; page: string }): string {
   return `
 system S {
   subdomain M {
-    context Tracking has scaffoldHandlers {
+    context Tracking has handlers {
       aggregate Issue {
         title: string
         note: string
@@ -50,7 +50,7 @@ system S {
     }
   }
 
-  api TrackingApi has scaffoldApi(of: M)
+  api TrackingApi has routes(of: M)
 
   ui WebApp {
     api Tracking: TrackingApi
@@ -193,7 +193,7 @@ describe("generate system — files the model no longer produces", () => {
     const withExtern = `
 system S {
   subdomain M {
-    context C has scaffoldHandlers {
+    context C has handlers {
       aggregate Order {
         status: string
         operation confirm() extern { precondition status == "draft" }

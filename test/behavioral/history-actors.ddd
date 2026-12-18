@@ -22,7 +22,7 @@ system HistoryActors {
 
   subdomain Core {
     sensitivity { pii }
-    context People has scaffoldHandlers {
+    context People has handlers {
       aggregate Org is tenantRegistry {
         name: string
         create(name: string) { name := name }
@@ -35,7 +35,7 @@ system HistoryActors {
           name := to
         }
       }
-      aggregate Account audited is tenantOwned has crudish { label: string }
+      aggregate Account audited is tenantOwned has crud { label: string }
       aggregate AccessRecord is tenantOwned, accessRecord { }
 
 
@@ -61,7 +61,7 @@ system HistoryActors {
       }
     }
   }
-  api PeopleApi has scaffoldApi(of: Core)
+  api PeopleApi has routes(of: Core)
   storage primary { type: postgres }
   resource state { for: People, kind: state, use: primary }
   deployable d {

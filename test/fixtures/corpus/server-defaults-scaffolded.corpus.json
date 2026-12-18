@@ -8,5 +8,5 @@
     "python",
     "vanilla"
   ],
-  "note": "the twin of the derived create route's coalesce, spelled with `scaffoldHandlers` + `scaffoldApi(of:)`; every backend fills the defaults at its handler door"
+  "note": "the twin of the derived create route's coalesce, spelled with `handlers` + `routes(of:)`; every backend fills the defaults at its handler door"
 }

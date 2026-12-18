@@ -123,8 +123,8 @@ const byName = (aggs: readonly AggregateIR[], n: string): AggregateIR => {
 describe("aggregatesCanTripReferencedDelete — BOTH halves required", () => {
   it("is true when something is REST-deletable AND something references an in-scope aggregate", async () => {
     const aggs = await aggsOf(`
-    aggregate Customer has crudish { name: string }
-    aggregate Order has crudish { customer: Customer id }
+    aggregate Customer has crud { name: string }
+    aggregate Order has crud { customer: Customer id }
    `);
     // Vacuity guard: the fixture really has a destroy route.
     expect(aggs.some((a) => canonicalDestroy(a) != null)).toBe(true);
@@ -142,28 +142,28 @@ describe("aggregatesCanTripReferencedDelete — BOTH halves required", () => {
 
   it("is false with a destroy but NO in-scope reference (the reference half)", async () => {
     const aggs = await aggsOf(`
-    aggregate Customer has crudish { name: string }
+    aggregate Customer has crud { name: string }
    `);
     expect(aggregatesCanTripReferencedDelete(aggs)).toBe(false);
   });
 
   it("peels optional and array wrappers — `X id?` and `X id[]` still reference", async () => {
     const opt = await aggsOf(`
-    aggregate Customer has crudish { name: string }
-    aggregate Order has crudish { customer: Customer id? }
+    aggregate Customer has crud { name: string }
+    aggregate Order has crud { customer: Customer id? }
    `);
     expect(aggregatesCanTripReferencedDelete(opt)).toBe(true);
     const arr = await aggsOf(`
-    aggregate Tag has crudish { label: string }
-    aggregate Post has crudish { tags: Tag id[] }
+    aggregate Tag has crud { label: string }
+    aggregate Post has crud { tags: Tag id[] }
    `);
     expect(aggregatesCanTripReferencedDelete(arr)).toBe(true);
   });
 
   it("an OUT-OF-SCOPE target is not a reference (its table is not in this schema)", async () => {
     const aggs = await aggsOf(`
-    aggregate Customer has crudish { name: string }
-    aggregate Order has crudish { customer: Customer id }
+    aggregate Customer has crud { name: string }
+    aggregate Order has crud { customer: Customer id }
    `);
     // Only Order in scope: its `Customer id` names a table the scope does not own.
     expect(aggregatesCanTripReferencedDelete([byName(aggs, "Order")])).toBe(false);

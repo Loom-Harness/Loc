@@ -17,15 +17,15 @@ import { generateSystemFiles } from "../../_helpers/index.js";
 const SYSTEM = (pageBody: string) => `
   system Shop {
     subdomain Sales {
-      context Sales has scaffoldHandlers {
-        aggregate Order has crudish {
+      context Sales has handlers {
+        aggregate Order has crud {
           status: string
           qty: int
           invariant qtyPositive: qty > 0
         }
       }
     }
-    api SalesApi has scaffoldApi(of: Sales)
+    api SalesApi has routes(of: Sales)
     ui Web has scaffold(subdomains: [Sales]) {
       api Sales: SalesApi
       page Home { route: "/" body: ${pageBody} }

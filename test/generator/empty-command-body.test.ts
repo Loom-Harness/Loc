@@ -34,7 +34,7 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 const src = (platform: string): string => `
 system Rs43 {
   subdomain D {
-    context Sales has scaffoldHandlers {
+    context Sales has handlers {
       enum OrderStatus { Open, Closed }
       aggregate Order {
         name: string
@@ -63,7 +63,7 @@ system Rs43 {
       }
     }
   }
-  api A has scaffoldApi(of: D)
+  api A has routes(of: D)
   storage pg { type: postgres }
   resource salesState { for: Sales, kind: state, use: pg }
   deployable d { platform: ${platformSource(platform)}, contexts: [Sales], dataSources: [salesState], serves: A, port: 4000 }

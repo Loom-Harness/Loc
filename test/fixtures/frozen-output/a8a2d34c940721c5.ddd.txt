@@ -1,7 +1,7 @@
 
       system Demo {
         subdomain M {
-          context C has scaffoldHandlers {
+          context C has handlers {
             valueObject Cost { amount: decimal currency: string }
             aggregate Wallet {
               balance: Cost
@@ -10,7 +10,7 @@
             }
           }
         }
-        api DemoApi has scaffoldApi(of: M)
+        api DemoApi has routes(of: M)
         ui DemoUi has scaffold(subdomains: [M]) {}
         storage loomDb { type: postgres }
         resource cState { for: C, kind: state, use: loomDb }

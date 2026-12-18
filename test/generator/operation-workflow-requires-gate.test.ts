@@ -17,7 +17,7 @@ const src = (plat: string) => `
     roles { agent admin }
     user { id: string role: string }
     subdomain S {
-      context Tickets has scaffoldHandlers {
+      context Tickets has handlers {
         aggregate Ticket {
           subject: string  open: bool = true
           create(subject: string) { subject := subject  open := true }
@@ -33,7 +33,7 @@ const src = (plat: string) => `
     }
     storage primary { type: postgres }
     resource st { for: Tickets, kind: state, use: primary }
-    api Api has scaffoldApi(of: S)
+    api Api has routes(of: S)
     deployable api { platform: ${platformSource(plat)}  contexts: [Tickets]  serves: Api  dataSources: [st]  port: 3000  auth: required }
   }`;
 

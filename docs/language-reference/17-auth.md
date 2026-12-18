@@ -31,14 +31,14 @@ system Helpdesk {
     }
     sensitivity { pii }
 
-    context Support has scaffoldHandlers {
+    context Support has handlers {
       enum TicketStatus { Open, Pending, Closed }
 
       policy IsAgent(): bool = currentUser.role == agent
       policy CanClose(prio: int): bool =
         currentUser.permissions.contains(permissions.ticketsClose) && prio < 10
 
-      aggregate Ticket is tenantOwned has crudish {
+      aggregate Ticket is tenantOwned has crud {
         subject: string
         ssn: string sensitive(pii) internal
         salary: int mask unless currentUser.permissions.contains(permissions.salaryUnmask)
@@ -55,9 +55,9 @@ system Helpdesk {
           assignee := to
         }
       }
-      aggregate Secret is tenantOwned has crudish { code: string }
-      aggregate Plan crossTenant has crudish { name: string }
-      aggregate Organization is tenantRegistry has crudish { name: string }
+      aggregate Secret is tenantOwned has crud { code: string }
+      aggregate Plan crossTenant has crud { name: string }
+      aggregate Organization is tenantRegistry has crud { name: string }
 
       criterion TicketsMine of Ticket = assignee == currentUser.id
       criterion TicketsOpen of Ticket = status == Open
@@ -72,7 +72,7 @@ system Helpdesk {
 
   storage primary { type: postgres }
   resource supportState { for: Support, kind: state, use: primary }
-  api SupportApi has scaffoldApi(of: Support)
+  api SupportApi has routes(of: Support)
 
   deployable apiNode { platform: node contexts: [Support] dataSources: [supportState] serves: SupportApi port: 3000 auth: required }
   // … one deployable per backend in the real fixture
@@ -354,7 +354,7 @@ Inside its own subdomain a permission is `permissions.x`; from a context of anot
 subdomain Ops { permissions { admin implies [seePII, cancel]  seePII  cancel } }
 subdomain Sales {
   context Customers {
-    aggregate Customer has crudish {
+    aggregate Customer has crud {
       email: string mask unless currentUser.permissions.contains(Ops.permissions.seePII)
       operation close() requires currentUser.permissions.contains(Ops.permissions.cancel) { … }
     }
@@ -384,8 +384,8 @@ system Acme {
   }
   subdomain Sales {
     permissions { ordersRead, ordersCancel }
-    context Orders has scaffoldHandlers {
-      aggregate Order has crudish { code: string }
+    context Orders has handlers {
+      aggregate Order has crud { code: string }
       policy { read Order requires currentUser.role == clerk || currentUser.role == admin }
     }
   }
@@ -669,7 +669,7 @@ A share row belongs to the sharer's org; it counts only when it sits in the shar
 `allow share on X [when <caller-only expr>]` decides who may create or revoke a share: XShare's `create` and `revoke` carry it as a leading `requires` (403). With no rule nobody may share. The unfold's own `requires exists X for write …` follows it (403): the row must be in the caller's operating org and inside X's write scope, so a colleague an `allow write own` rule keeps off the row may not share it, and a grantee may not re-share a row of another org even through a write share. The share surface is XShare's own derived routes: `POST /api/<x>_shares`, `GET /api/<x>_shares` (the caller's org's shares and the ones addressed to it), `POST /api/<x>_shares/{id}/revoke`.
 
 ```ddd
-aggregate Category is tenantOwned has shareable, crudish { name: string }
+aggregate Category is tenantOwned has shareable, crud { name: string }
 policy { allow share on Category when currentUser.role == manager }
 ```
 
@@ -732,7 +732,7 @@ subdomain Ops {
   permissions { orgsLink }
   tenancy using Org { partnership using Partner(manage: orgsLink) }
   context Directory {
-    aggregate Org has crudish { name: string }
+    aggregate Org has crud { name: string }
     aggregate Partner is tenantOwned { note: string? }
   }
 }
@@ -766,7 +766,7 @@ const __response = await db.transaction(async (tx) => {
 
 ### `read` — who may read an aggregate
 
-The same block holds each aggregate's **read gate**: one `read <Aggregate> requires <expr>` line that covers every read of it — the list `GET /<plural>`, the by-id `GET /<plural>/{id}`, each repository find's route, the audit history read, the scaffolded List page, and every `queryHandler` / `commandHandler` whose body reads the aggregate (a hand-written routed handler gets the gate as a leading `requires`, so it answers the same 403 as the derived routes; a handler reading several gated aggregates carries one gate per aggregate, in first-read order). It is evaluated **before** the load (403, so `/{id}` answers the same for an existing and a missing id — no existence oracle) and may read only `currentUser` and constants. An exposure gate (`scaffoldPaged(requires:)`, a route / handler `requires`) still ANDs on top. A repository `find` carries no `requires` of its own.
+The same block holds each aggregate's **read gate**: one `read <Aggregate> requires <expr>` line that covers every read of it — the list `GET /<plural>`, the by-id `GET /<plural>/{id}`, each repository find's route, the audit history read, the scaffolded List page, and every `queryHandler` / `commandHandler` whose body reads the aggregate (a hand-written routed handler gets the gate as a leading `requires`, so it answers the same 403 as the derived routes; a handler reading several gated aggregates carries one gate per aggregate, in first-read order). It is evaluated **before** the load (403, so `/{id}` answers the same for an existing and a missing id — no existence oracle) and may read only `currentUser` and constants. An exposure gate (`pagedHandler(requires:)`, a route / handler `requires`) still ANDs on top. A repository `find` carries no `requires` of its own.
 
 ```ddd
 policy {
@@ -1073,7 +1073,7 @@ A property carries `sensitive(tag, …)` (`pii`/`phi`/`cred`/`audited` by conven
 ```ddd
 subdomain Support {
   sensitivity { pii }
-  context Desk has scaffoldHandlers {
+  context Desk has handlers {
     aggregate Ticket {
       subject: string
       ssn: string sensitive(pii) internal

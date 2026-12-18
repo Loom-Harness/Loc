@@ -8,7 +8,7 @@ import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/index.js";
 import { uncheckedInt } from "../../_helpers/unchecked-int.js";
 
-const SRC = `system S { subdomain O { context O has scaffoldHandlers {
+const SRC = `system S { subdomain O { context O has handlers {
   aggregate Order { status: string  operation place() { status := "P"  emit OrderPlaced { order: id } } }
   event OrderPlaced { order: Order id }
   event PaymentReceived { order: Order id, amount: int }
@@ -20,7 +20,7 @@ const SRC = `system S { subdomain O { context O has scaffoldHandlers {
     on(pr: PaymentReceived) by pr.order { emit PaymentReceived { order: pr.order, amount: total } }
     apply(pr: PaymentReceived) { total := total + pr.amount }
   }
-} } api A has scaffoldApi(of: O) storage pg { type: postgres }
+} } api A has routes(of: O) storage pg { type: postgres }
   resource oState { for: O, kind: state, use: pg }
   deployable api { platform: node contexts: [O] serves: A dataSources: [oState] port: 8080 } }`;
 

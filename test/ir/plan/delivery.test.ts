@@ -23,7 +23,7 @@ const MODEL = `
 system Acme {
   subdomain Sales {
     context Orders {
-      aggregate Order has crudish { status: string }
+      aggregate Order has crud { status: string }
       event OrderPlaced { order: Order id }
       event Noted { order: Order id }
       channel Lifecycle { carries: OrderPlaced delivery: queue retention: work }

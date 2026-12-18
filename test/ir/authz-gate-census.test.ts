@@ -736,8 +736,8 @@ system Mut {
   roles { agent }
   user { id: string  role: string }
   subdomain Core {
-    context Ops has scaffoldHandlers {
-      aggregate Widget has crudish {
+    context Ops has handlers {
+      aggregate Widget has crud {
         name: string
         operation rename(to: string) {
           requires currentUser.role == agent
@@ -746,7 +746,7 @@ system Mut {
       }
     }
   }
-  api OpsApi has scaffoldApi(of: Core)
+  api OpsApi has routes(of: Core)
   storage primary { type: postgres }
   resource widgetState { for: Ops, kind: state, use: primary }
   deployable d {
@@ -865,9 +865,9 @@ system MutHandler {
   roles { agent }
   user { id: string  role: string }
   subdomain Core {
-    context Ops has scaffoldHandlers {
-      aggregate Widget has crudish { name: string }
-      aggregate Gadget has crudish { name: string }
+    context Ops has handlers {
+      aggregate Widget has crud { name: string }
+      aggregate Gadget has crud { name: string }
       criterion ByName(name: string) of Widget = this.name == name
       policy { read Widget requires currentUser.role == agent }
       queryHandler GetWidget(name: string): Widget {
@@ -879,7 +879,7 @@ system MutHandler {
       }
     }
   }
-  api OpsApi has scaffoldApi(of: Core) {
+  api OpsApi has routes(of: Core) {
     route GET "/widgets/by_name/{name}" -> Ops.GetWidget
     route GET "/gadgets/one/{gadgetId}" -> Ops.GetGadget
   }

@@ -14,7 +14,7 @@ system Demo {
       error Declined { reason: string }
       command Bump { n: int }
       response Snap { n: int }
-      aggregate Account has crudish {
+      aggregate Account has crud {
         balance: int
         ${members}
       }

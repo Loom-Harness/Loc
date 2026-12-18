@@ -20,7 +20,7 @@ import {
 const MODEL = `system Shop {
   subdomain Core {
     context Projects {
-      aggregate Project has crudish {
+      aggregate Project has crud {
         name: string
         budget: int
         price: money?

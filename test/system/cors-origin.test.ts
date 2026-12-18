@@ -12,13 +12,13 @@ const backend = (platform: string, auth: boolean) => `
 system Shop {
   ${auth ? "user { id: string\n    role: string\n    permissions: string[] }" : ""}
   subdomain Sales {
-    context Orders has scaffoldHandlers {
+    context Orders has handlers {
       aggregate Order {
         code: string
       }
     }
   }
-  api OrdersApi has scaffoldApi(of: Sales)
+  api OrdersApi has routes(of: Sales)
   storage pg { type: postgres }
   resource ordersState { for: Orders, kind: state, use: pg }
   deployable api {
@@ -37,14 +37,14 @@ system Shop {
 const nodeWithFrontend = `
 system Shop {
   subdomain Sales {
-    context Orders has scaffoldHandlers {
+    context Orders has handlers {
       aggregate Order { code: string }
     }
   }
   ui Web has scaffold(aggregates: [Order]) {
     api Sales: OrdersApi
   }
-  api OrdersApi has scaffoldApi(of: Sales)
+  api OrdersApi has routes(of: Sales)
   storage pg { type: postgres }
   resource ordersState { for: Orders, kind: state, use: pg }
   deployable api {

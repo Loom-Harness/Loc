@@ -20,20 +20,20 @@ system Acme {
 
   // ── LAYER 1: domain ─────────────────────────────────────────
   subdomain Sales {
-    context Orders has scaffoldHandlers, scaffoldPaged(of: Email) {
+    context Orders has handlers, pagedHandler(of: Email) {
       aggregate Customer { name: string  email: string }
       criterion Email(email: string) of Customer = this.email == email
     }
   }
   subdomain Marketing {
-    context Campaigns has scaffoldHandlers {
+    context Campaigns has handlers {
       aggregate Campaign { name: string }
     }
   }
 
   // ── LAYER 2: api contracts ──────────────────────────────────
-  api SalesApi has scaffoldApi(of: Sales), scaffoldPagedApi(of: Email)
-  api MarketingApi has scaffoldApi(of: Marketing)
+  api SalesApi has routes(of: Sales), pagedRoute(of: Email)
+  api MarketingApi has routes(of: Marketing)
 
   // ── LAYER 3: storage instances ──────────────────────────────
   storage primarySql    { type: postgres   }
@@ -157,7 +157,7 @@ describe("Architecture integration — full Acme example", () => {
     // Object-shaped query arg — the emitted hook signature takes the
     // find's `<Find>Query` object (api-builder.ts), built from the
     // positional DSL args by the walker's find-hook adjustment; the paged
-    // find the `scaffoldPaged` handler runs adds its page window.
+    // find the `pagedHandler` handler runs adds its page window.
     expect(lookup).toMatch(
       /const customerFindAllByEmail = useFindAllByEmailCustomer\(\{ email: email, page: 1, pageSize: 20, sort: "id", dir: "asc" \}\);/,
     );

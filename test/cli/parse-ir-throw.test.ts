@@ -21,7 +21,7 @@ const hook = path.join(here, "fixtures", "seed-enrich-throw.mjs");
 const VALID = `system Shop {
   subdomain D {
     context Orders {
-      aggregate Order has crudish { code: string }
+      aggregate Order has crud { code: string }
     }
   }
 }
