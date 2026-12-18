@@ -318,6 +318,21 @@ export function pathParamZod(t: TypeIR, ctx: EnrichedBoundedContextIR): string {
   return "z.string()";
 }
 
+/** `expr` ready to take an `as` cast: a compound expression (`p !== null`)
+ *  is parenthesised, so the cast applies to all of it. */
+function castable(expr: string): string {
+  if (/^[\w.$]+$/.test(expr) || /^"[^"]*"$/.test(expr)) return expr;
+  // Already one parenthesised whole: its opening paren closes at the end.
+  if (expr.startsWith("(")) {
+    let depth = 0;
+    for (let i = 0; i < expr.length; i++) {
+      if (expr[i] === "(") depth++;
+      else if (expr[i] === ")" && --depth === 0) return i === expr.length - 1 ? expr : `(${expr})`;
+    }
+  }
+  return `(${expr})`;
+}
+
 /** A plain identifier: a wire name spelled bare as an object key or member. */
 const IDENT = /^[A-Za-z_$][\w$]*$/;
 
@@ -1072,7 +1087,7 @@ function emitRouteHandlerBody(
       out.push(
         success.body === "id-object"
           ? `    return httpCtx.json({ id: __result as string }, ${success.status});`
-          : `    return httpCtx.json(__result as ${looseCast}, ${success.status});`,
+          : `    return httpCtx.json(__result as ${scalar?.ts ?? looseCast}, ${success.status});`,
       );
     } else {
       out.push(`    await ${call};`);
@@ -1123,7 +1138,7 @@ function emitRouteHandlerBody(
         out.push(
           success.body === "id-object"
             ? `    return httpCtx.json({ id: __result as string }, ${success.status});`
-            : `    return httpCtx.json(__result as ${looseCast}, ${success.status});`,
+            : `    return httpCtx.json(__result as ${scalar?.ts ?? looseCast}, ${success.status});`,
         );
       } else {
         out.push(`    await ${call};`);
@@ -1363,7 +1378,7 @@ function emitRouteHandlerBody(
             : typedResponseName
               ? `${wireRespH(retMasked, retRepoVar!, projected)} as z.infer<typeof ${typedResponseName}>`
               : `${wireRespH(retMasked, retRepoVar!, projected)}`
-          : `${encodedScalar(h.returnType, retExpr)} as ${scalar?.ts ?? bodyCast}`;
+          : `${castable(encodedScalar(h.returnType, retExpr))} as ${scalar?.ts ?? bodyCast}`;
     if (!inTx) out.push(...dispatchEmits);
     const inlineCache = cached && !dispatchesRecord ? cachedIdExpr(cached) : undefined;
     if (cached && inlineCache && success.body !== "id-object") {
