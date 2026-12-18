@@ -3,3 +3,8 @@
 // generated backend serves all read it (a test pins it to `package.json`).
 
 export const TOOLCHAIN_VERSION = "0.1.0";
+
+/** The one language version this toolchain compiles: the toolchain's semver
+ *  major (toolchain 1.x.y compiles `version 1`).  Derived, so a release that
+ *  moves the major moves the language version with it. */
+export const LANGUAGE_VERSION: number = Number(TOOLCHAIN_VERSION.split(".")[0]);

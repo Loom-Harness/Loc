@@ -200,8 +200,8 @@ interface Inventory {
    * to call and is not a boolean gate, so a macro that splices
    * `requires <Name>()` must never resolve one. */
   Policy: Map<string, AstNode>;
-  /** Permission declarations (`permissions { ordersRead }`) keyed by name — the
-   *  `manage:` target of the membership macro. */
+  /** Declared permissions (`permissions { ordersRead }`) keyed by name — the
+   *  `manage:` target of `tenantMembership` and `partnership`. */
   Permission: Map<string, AstNode>;
   /** Typed capability declarations (typed-capabilities.md) keyed by name.
    * A `with <cap>` clause resolves against this when no macro matches. */
@@ -871,6 +871,7 @@ function expandOneCall(
           tenancyRegistry: inv.tenancyRegistry,
           userIdType: inv.userIdType,
           userFields: inv.userFields,
+          partnership: boundBy(inv, "partnership"),
         },
       }),
     );
@@ -1617,6 +1618,14 @@ export function collectUnresolvedMacroRefs(
     });
   });
   _macroDepsByDoc.set(AstUtils.getDocument(model), { unresolved, providers });
+}
+
+/** The aggregate the tenancy block's `<kind> using` entry binds, when one does. */
+function boundBy(inv: Inventory, kind: string): string | undefined {
+  for (const [name, entries] of inv.tenancyEntries) {
+    if (entries.some((e) => e.kind === kind)) return name;
+  }
+  return undefined;
 }
 
 function resolveRef(inv: Inventory, kinds: RefKinds, name: string): AstNode | undefined {

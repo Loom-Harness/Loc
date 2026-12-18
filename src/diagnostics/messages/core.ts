@@ -450,6 +450,8 @@ export const messages = {
   // SET, so the reply is the nearest legal spelling plus a sample of the set.
   "loom.import-not-found": (p: { path: unknown; resolved: unknown }) =>
     `import "${p.path}" names no file: nothing exists at ${p.resolved}.`,
+  "loom.import-misplaced": () =>
+    "An 'import' comes before every declaration of the file.  Move it up, under the 'version' line.",
   "loom.parse-error#unexpected-token": (p: {
     found: unknown;
     suggestion: unknown;
