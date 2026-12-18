@@ -30,12 +30,6 @@ system Helpdesk {
       route: "/public"
       body: Stack { Heading("Public", level: 1) }
     }
-    menu {
-      section "Console" {
-        link Admin
-        link Public
-      }
-    }
   }
 
   storage primary { type: postgres }

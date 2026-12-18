@@ -20,8 +20,6 @@ export const anchors: Readonly<Record<string, string>> = {
   "loom.theme-token-unsupported": "02-systems-and-topology.md#theme",
   "loom.theme-font-unbundleable": "02-systems-and-topology.md#theme",
   "loom.page-property-duplicate": "15-ui-pages-structure.md#page--route-title-body",
-  "loom.page-menu-key-unknown": "15-ui-pages-structure.md#area--menu",
-  "loom.page-layout-unknown": "15-ui-pages-structure.md#layout--named-app-frames",
 
   // --- src/language/validators/deployable.ts (M-T9.56 drain) ---------------
   "loom.design-pack-ignored": "02-systems-and-topology.md#design-packs",

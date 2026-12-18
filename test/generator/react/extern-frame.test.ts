@@ -123,10 +123,10 @@ describe("frame: extern from — validation and lowering", () => {
     const { diagnostics } = await parseString(source(), { validate: true });
     expect(lspCodes(diagnostics).filter((c) => c.startsWith("loom.frame-"))).toEqual([]);
   });
-  it("still counts as a frame for loom.frame-layout", async () => {
+  it("refuses a page's layout: whatever the frame", async () => {
     const src = source().replace('page Home { route: "/"', 'page Home { route: "/"  layout: none');
     const { diagnostics } = await parseString(src, { validate: true });
-    expect(lspCodes(diagnostics)).toContain("loom.frame-layout");
+    expect(lspCodes(diagnostics)).toContain("loom.removed-layout");
   });
 });
 

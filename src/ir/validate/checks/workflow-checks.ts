@@ -1786,6 +1786,7 @@ function validateWorkflowStatements(
           nestedWith(inner.thenBody, undefined, "", "", "if");
           nestedWith(inner.elseBody ?? [], undefined, "", "", "if");
           break;
+        case "with-user":
         case "with-org":
           nestedWith(inner.body, undefined, "", "", "with-org");
           break;
@@ -2181,6 +2182,7 @@ function validateWorkflowStatements(
         checkNestedBodyOpCalls(st.thenBody, "", "if");
         checkNestedBodyOpCalls(st.elseBody ?? [], "", "if");
         break;
+      case "with-user":
       case "with-org":
         // The block binds nothing: its body's op-calls are checked the way an
         // `if` branch's are.

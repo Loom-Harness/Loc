@@ -390,6 +390,8 @@ A role's `grants` are permissions. Which permissions `currentUser.permissions` h
 | `with currentTenant = x { … }`, not a member of `x` | none | the token's `permissions` |
 | System without a membership aggregate | the token's `role` claim | the token's `permissions` plus that role's grants |
 | System principal (listener, timer) | none; `isSystem` is true | unchanged: only gates that admit `isSystem` pass |
+| `with currentUser = Janitor { … }` (a service principal) | its declared role | that role's grants |
+| `with currentUser = cause { … }` | the causing user's membership role in the frame's org | that role's grants |
 
 Inside an org, a member's role grants **replace** the token's permissions: an ordinary user's token carries none, and a platform operator's token permissions do not follow them into an org where they hold a membership. A role outside the catalogue grants nothing. The session probe reports the same effective set, so a client gate (`clientGates` in the Frontend Contract) reads what the server checks; a gate that reads `currentUser.isSystem` is never shipped to a client.
 
@@ -413,6 +415,30 @@ applyRolePermissions(user, role); // role's grants, or the token's when role is 
 ```
 
 A clerk whose token carries `shop.ordersClose` is refused `close` (403); a manager whose token carries nothing is admitted (corpus `effective-permissions`, and `role-grants-token` for the system without membership). Rendered on `platform: node`; the frozen backends refuse the fixtures.
+
+### Service principals — `user X { role: r }`
+
+A service principal is a named non-human actor. `user Janitor { role: janitor }` declares one beside the `user { … }` block; its role comes from the `roles { }` catalogue. It is a member of every tenant with that role, implied by the declaration: no membership row is written and no tenant admin can remove it. `with currentUser = Janitor { … }` runs a workflow or handler block as it, so the block holds the role's grants in the frame's tenant; `with currentUser = cause { … }` runs it as the user whose request raised the event. Its id is a stable uuid derived from the system and principal names (`src/ir/plan/service-principals.ts`), so every record that keeps a copy of the actor names the same id, and a history entry shows it as `service:Janitor` with its role.
+
+```ddd
+roles { janitor grants [ordersArchive] }
+user Janitor { role: janitor }
+// …
+commandHandler SweepAsJanitor(cmd: SweepJanitor): int {
+  with currentUser = Janitor { let o = Order.get(cmd.order)  o.archive() }
+  return 1
+}
+```
+
+```ts
+// node, sales/dispatch.ts
+await runAsPrincipal({ service: "Janitor" }, { site: "Sales:1663" }, async (currentUser) => {
+  const o = await orders.getById(cmd.order);
+  // … the archive operation, its gate reading the janitor role's grants
+});
+```
+
+An unknown role is `loom.role-unknown`; a setting other than `role`, a missing role or a duplicate principal is `loom.role-service-principal`. Rendered on `platform: node`; the frozen backends refuse the `with` block. The reference is [`language-reference/17-auth.md`](language-reference/17-auth.md#service-principals).
 
 ### Permissions surface
 
@@ -1620,12 +1646,11 @@ itself instead of firing a read that 403s.  Sound because both are
 `currentUser`-only by validation, which is exactly what a page gate can evaluate
 client-side.
 
-**Caveat — menu-link hiding is not automatic.**  A nav link is hidden from the
-page's OWN `requires`, and only for links derived from an explicit `menu { … }`
-block.  The DEFAULT sidebar is built from the aggregate/workflow lists rather
-than from the pages, so it stays visible even when the page behind it is gated:
-a denied principal sees the link, clicks it, and gets `<Forbidden/>`.  Write a
-`menu { … }` block if the link itself must disappear.  Tracked as **C3** in
+**Caveat — link hiding in the default sidebar is not automatic.**  The DEFAULT
+sidebar is built from the aggregate/workflow lists rather than from the pages,
+so it stays visible even when the page behind it is gated: a denied principal
+sees the link, clicks it, and gets `<Forbidden/>`.  A `NavLink` in the frame's
+`nav:` is hidden from the linked page's OWN `requires`.  Tracked as **C3** in
 [`#3347`](https://github.com/Loom-Harness/Loc/issues/3347).
 
 `currentUser` is in scope wherever an expression evaluates **per

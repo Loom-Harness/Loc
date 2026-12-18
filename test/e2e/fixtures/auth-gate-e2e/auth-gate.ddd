@@ -62,13 +62,6 @@ system Gatekeeper {
         }
       }
     }
-    menu {
-      section "Main" {
-        link Public,
-        link Admin,
-        link Super
-      }
-    }
   }
 
   deployable web {
