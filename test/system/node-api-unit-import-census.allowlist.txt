@@ -1119,6 +1119,8 @@ tenant-links-sharing.ddd d/ops-api/routes.ts host-schema host/schema
 tenant-links-sharing.ddd d/ops-api/routes.ts repository directory/doc.repository
 tenant-links-sharing.ddd d/ops-api/routes.ts repository directory/org.repository
 tenant-links-sharing.ddd d/ops-api/routes.ts repository directory/partner.repository
+tenant-links.ddd d/ops-api/notice.routes.ts aggregate directory/notice
+tenant-links.ddd d/ops-api/notice.routes.ts repository directory/notice.repository
 tenant-links.ddd d/ops-api/org.routes.ts aggregate directory/org
 tenant-links.ddd d/ops-api/org.routes.ts repository directory/org.repository
 tenant-links.ddd d/ops-api/partner.routes.ts aggregate directory/partner
