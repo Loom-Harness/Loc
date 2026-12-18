@@ -4425,10 +4425,10 @@ export function isTenantSource(item: unknown): item is TenantSource {
     return reflection.isInstance(item, TenantSource.$type);
 }
 
-export type TenantViaWord = 'header' | string;
+export type TenantViaWord = 'header' | 'path' | string;
 
 export function isTenantViaWord(item: unknown): item is TenantViaWord {
-    return item === 'header' || (typeof item === 'string' && (/[_a-zA-Z][\w_]*/.test(item)));
+    return item === 'header' || item === 'path' || (typeof item === 'string' && (/[_a-zA-Z][\w_]*/.test(item)));
 }
 
 export interface TernaryExpr extends langium.AstNode {

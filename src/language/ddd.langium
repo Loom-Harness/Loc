@@ -468,7 +468,7 @@ TenantSource:
   | via=TenantViaWord name=STRING;
 
 TenantViaWord returns string:
-    'header' | ID;
+    'header' | 'path' | ID;
 
 // One web deployable a gateway gathers, served under `path`.
 GatheredPart:

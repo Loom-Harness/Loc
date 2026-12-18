@@ -3857,6 +3857,10 @@ export const DddGrammar = (): Grammar => loadedDddGrammar ?? (loadedDddGrammar =
             "value": "header"
           },
           {
+            "$type": "Keyword",
+            "value": "path"
+          },
+          {
             "$type": "RuleCall",
             "rule": {
               "$ref": "#/rules@324"
