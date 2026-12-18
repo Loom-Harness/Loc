@@ -30,7 +30,6 @@ import type {
   ActionIR,
   ExprIR,
   FieldIR,
-  LayoutIR,
   PageIR,
   StmtIR,
   TypeIR,
@@ -397,9 +396,6 @@ function fallbackLabelNamesForUi(ui: UiIR, model: WalkerModel): string[] {
  *  A pack that renders neither contributes no such key, so no catalog carries a
  *  sentence nothing reads. */
 export interface FormSentenceScope {
-  /** The system's named layouts: the slot text of those a page selects is part
-   *  of the ui's catalog. */
-  readonly layouts?: readonly LayoutIR[];
   readonly model: WalkerModel;
   readonly sentences: readonly string[];
   /** The rendering target keys its IMPLICIT model-text sites by identity
@@ -424,8 +420,8 @@ export interface FormSentenceScope {
   /** The rendering frontend labels an untitled page by its name, so that page's
    *  `name` entry belongs in the catalog: `"all"` — every page's own bar names
    *  it (Flutter's app bar); `"navbar"` — only the links of a derived navbar,
-   *  i.e. the top-level pages of a UI with no explicit `menu` and two or more
-   *  of them (Feliz). */
+   *  i.e. the top-level pages of a UI with two or more of them
+   *  (Feliz). */
   readonly pageNames?: "all" | "navbar";
   /** The pages whose NAME a nav link renders (the pack-rendered SPA frontends,
    *  `navPageNameFallbacks`): those pages' `name` entries belong in the
@@ -821,11 +817,10 @@ function uiUsesProvenanceInfo(ui: UiIR): boolean {
  *  {@link FormSentenceScope.pageNames}). */
 function pagesNamedBy(ui: UiIR, mode: "all" | "navbar", model: WalkerModel): readonly PageIR[] {
   if (mode === "all") return ui.pages;
-  if (ui.menu) return [];
   const topLevel = ui.pages.filter((p) => !(p.route ?? "/").includes(":"));
   if (topLevel.length < 2) return [];
-  // The bar links the default nav pages; a link with its own `menu { label }`
-  // reads that label's key, not the page name's.
+  // The bar links the default nav pages; a link with its own menu-metadata
+  // `label` reads that label's key, not the page name's.
   const nameCtx: PageNameCtx = {
     aggregateNames: [...model.aggregates.keys()],
     workflowNames: [...model.workflows.keys()],

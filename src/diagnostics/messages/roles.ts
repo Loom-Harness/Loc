@@ -27,6 +27,13 @@ export const messages = {
     `Role '${p.role}' grants '${p.grant}', which more than one subdomain declares. Qualify it: 'Sub.permissions.${p.grant}'.`,
   "loom.role-unknown": (p: { name: unknown; known: unknown }) =>
     `'${p.name}' is not a role of this system. ${p.known}`,
+  "loom.role-service-principal#duplicate": (p: { name: unknown }) =>
+    `Service principal 'user ${p.name}' is declared twice.`,
+  "loom.role-service-principal#setting": (p: { name: unknown; key: unknown }) =>
+    `'user ${p.name} { ${p.key}: … }': a service principal takes only \`role: <catalogue role>\`.`,
+  "loom.role-service-principal#role": (p: { name: unknown }) =>
+    `'user ${p.name}' names exactly one catalogue role: \`user ${p.name} { role: <role> }\`.  ` +
+    "It acts in every tenant with that role's grants.",
   "loom.permission-unknown": (p: { name: unknown; known: unknown }) =>
     `'${p.name}' is not a permission declared here. ${p.known}`,
 } as const satisfies Record<string, MessageEntry>;

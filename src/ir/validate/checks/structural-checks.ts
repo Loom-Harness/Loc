@@ -748,7 +748,7 @@ export function validateExprIntegrity(loom: EnrichedLoomModel, diags: LoomDiagno
   // find filter, criterion, retrieval, domain service, command/query handler,
   // seed value, field default, context filter and stamp, every test, every
   // value-object and entity-part member, and — on the UI side it partly
-  // covered — every component, store, action, named layout, menu and
+  // covered — every component, store, action, frame and
   // notification.
   //
   // `forEachModelExpr` hands over all of them, already deep, with the `ui` flag

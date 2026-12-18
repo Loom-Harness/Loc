@@ -2,8 +2,8 @@
 //
 // Builds on the page `requires` guard (#1376): a `page { requires <expr> }`
 // already renders a `<Forbidden/>` body guard.  This test pins the nav-side
-// mirror — when the deployable is `auth: ui` and a `menu { link <Page> }`
-// targets a gated page, the App-shell sidebar wraps that page's nav link in
+// mirror — when the deployable is `auth: ui` and the sidebar links a gated
+// page, the App-shell sidebar wraps that page's nav link in
 // `({gate}) ? <link> : null` so the link hides at runtime instead of dangling
 // to a Forbidden page.  The App component binds the verified session user
 // (`currentUser = useSession().user`) so the gate condition resolves.
@@ -41,12 +41,6 @@ system Helpdesk {
       route: "/public"
       body: Heading { "Hello" }
     }
-    menu {
-      section "Admin" {
-        link Secret
-        link Public
-      }
-    }
   }
   deployable web { platform: web targets: api ui: WebApp port: 3001${opts.authUi ? " auth: ui" : ""} design: ${opts.design ?? "mantine"} }
 }
@@ -57,8 +51,8 @@ function find(files: Map<string, string>, suffix: string): string {
   throw new Error(`no file ending ${suffix}`);
 }
 
-describe("react menu-link gate", () => {
-  it("wraps a gated menu link in the rendered condition when auth: ui", async () => {
+describe("react sidebar-link gate", () => {
+  it("wraps a gated sidebar link in the rendered condition when auth: ui", async () => {
     const files = await generateSystemFiles(
       SYS({ authUi: true, gate: "requires currentUser.role == agent\n      " }),
     );
@@ -93,7 +87,7 @@ describe("react menu-link gate", () => {
     const files = await generateSystemFiles(SYS({ authUi: true, gate: "" }));
     const app = find(files, "web/src/App.tsx");
     // auth: ui still binds the session user (cheap, hook-stable) — but with no
-    // gated page in the menu there is no ternary wrap.
+    // gated page in the sidebar there is no ternary wrap.
     expect(app).toContain('to="/secret"');
     expect(app).not.toContain("? <NavLink");
     expect(app).not.toContain(": null}");
@@ -106,18 +100,18 @@ describe("react menu-link gate", () => {
       SYS({ authUi: true, gate: "requires currentUser.role == agent\n      ", design: "shadcn" }),
     );
     const app = find(files, "web/src/App.tsx");
-    // "Admin" holds the gated Secret and the ungated Public: heading stays unconditional.
-    expect(app).not.toMatch(/\? <p className="[^"]*">[^\n]*Admin[^\n]*<\/p> : null/);
+    // "Pages" holds the gated Secret and the ungated Public: heading stays unconditional.
+    expect(app).not.toMatch(/\? <p className="[^"]*">[^\n]*Pages[^\n]*<\/p> : null/);
     const solo = await generateSystemFiles(
       SYS({
         authUi: true,
         gate: "requires currentUser.role == agent\n      ",
         design: "shadcn",
-      }).replace("        link Public\n", ""),
+      }).replace(/ {4}page Public \{[\s\S]*?\n {4}\}\n/, ""),
     );
     const soloApp = find(solo, "web/src/App.tsx");
     expect(soloApp).toMatch(
-      /\(\(currentUser\.role === "agent"\)\) \? <p className="[^"]*">[^\n]*Admin[^\n]*<\/p> : null/,
+      /\(\(currentUser\.role === "agent"\)\) \? <p className="[^"]*">[^\n]*Pages[^\n]*<\/p> : null/,
     );
   });
 
@@ -134,8 +128,7 @@ describe("react menu-link gate", () => {
 });
 
 // ---------------------------------------------------------------------------
-// M-T3.15-C3 — the DEFAULT sidebar (no explicit `menu { … }`) must gate its
-// entries too.  The default entries were assumed to be scaffold pages with no
+// M-T3.15-C3 — the DEFAULT sidebar's scaffolded entries must gate too.  The default entries were assumed to be scaffold pages with no
 // `requires`; `scaffold/_pages.ts` now CLONES the aggregate's
 // read gate (`policy { read T requires … }`) onto the scaffolded List page — the gate that
 // guards the very read that page makes — so the ungated sidebar advertised a

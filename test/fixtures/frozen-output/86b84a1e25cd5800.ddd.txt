@@ -496,24 +496,6 @@ system DevPlatform {
         config: { bucket: "showcase-artifacts", region: "eu-west-1" }
     }
 
-    // Layout — header/main/footer slots; the header exercises the Sticky
-    // primitive and a walker primitive with a generated module (`Apps`, the
-    // apps of the gateway in front of the ui, nothing outside one), which the
-    // shell imports from beside it. Covers Layout, LayoutNamedSlot,
-    // LayoutMainSlot, Sticky.
-    layout ConsoleFrame {
-        header {
-            Sticky {
-                top: "0",
-                Container { Heading { "DevPlatform", level: 3 }, Apps {} }
-            }
-        }
-        main
-        footer {
-            Container { Text { "© DevPlatform" } }
-        }
-    }
-
     // ----- UI 1: rich explicit pages (covers walker primitives) -----
     ui Console {
         api Projects: ProjectsApi
@@ -713,19 +695,19 @@ system DevPlatform {
         }
 
         // Kitchen-sink page — the remaining walker primitives + the page
-        // metadata props (description / ogImage / canonical) + `layout:`.
+        // metadata props (description / ogImage / canonical) + Sticky.
         page Kitchen {
             route: "/kitchen"
             title: "Kitchen sink"
             description: "Every remaining primitive on one page"
             ogImage: "/og-kitchen.png"
             canonical: "https://console.example.com/kitchen"
-            layout: ConsoleFrame
             state {
                 notes: string = ""
                 vis: string = "Private"
             }
             body: Stack {
+                Sticky { top: "0", Container { Heading { "DevPlatform", level: 3 } } },
                 Section {
                     id: "inline",
                     Heading { "Inline", level: 3 },
@@ -752,24 +734,14 @@ system DevPlatform {
                 }
             }
         }
-
-        // UI-level sidebar menu — internal link + external link.
-        menu {
-            section "Platform" {
-                link ProjectList { label: "All projects", order: 0 },
-                link ProjectNew,
-                link "Status page" -> "https://status.example.com"
-            }
-        }
     }
 
-    // ----- UI 2: no api params + per-page menu meta.  A plain page body
+    // ----- UI 2: no api params.  A plain page body
     //             with no api dependency, mounted via `ui:` sugar. -----
     ui Ops {
         page BuildBoard {
             route: "/builds"
             title: "Builds"
-            menu { section: "Ops", label: "Builds", order: 0 }
             body: Stack {
                 Heading { "Build board", level: 2 },
                 Text { "Build status overview" },
