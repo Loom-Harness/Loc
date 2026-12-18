@@ -1,20 +1,23 @@
-# D-TENANCY-DEFAULT — no silent default; an explicit-stance lint
+# D-TENANCY-DEFAULT — no silent default; tenant data is named, everything else is shared
 
-**Status:** PINNED (the lint is an `error`: `loom.tenancy-stance-unmarked`).
+**Status:** PINNED.
 
 **Problem.** A fail-closed *silent* default ("unmarked ⇒ `tenantOwned`") would
-have Loom implicitly attach the `tenantOwned` capability, injecting
-`tenantId`/`dataKey` — the distant-injection magic the capability model forbids.
+have Loom implicitly attach the `tenantOwned` capability, injecting the
+`tenantId` field, its stamp and its filter — the distant-injection magic the
+capability model forbids.
 
-**Decision.** **No silent default.** An unmarked aggregate in a tenant
-system (one with a `tenancy using` block) is **unscoped**; a **lint** flags it and suggests the explicit marker
-(`is tenantOwned` or `crossTenant`). Fields only ever come from an explicit,
-unfoldable capability. The lint's **severity is the fail-open/fail-closed knob**:
-**error** (recommended — the common case is tenant data, so the unmarked fallback
-is the dangerous one) gives fail-closed without magic; **warning** is fail-open.
-Shipped as **error** (`loom.tenancy-stance-unmarked`, `tenancy-checks.ts`).
+**Decision.** **No silent default.** In a tenant system an aggregate
+is tenant data only when it carries `tenantOwned`: applied to a whole context by
+`context X has multitenancy { … }` (every aggregate and event of the context),
+or written `is tenantOwned` on one aggregate or event. The registry is its own
+stance. Every other aggregate is **shared data**, read by every org, and takes
+no marker. Fields only ever come from an explicit, unfoldable capability or
+macro. Grouping tenant data by context makes the stance a decision taken once
+per context, visible in the context header, rather than one repeated on every
+aggregate.
 
 **Affects.** `multi-tenancy-design-note.md` R3 (supersedes original decision #2's
-silent-default *mechanism*; the fail-closed *goal* survives via the lint).
+silent-default *mechanism*); [`tenancy.md`](../tenancy.md#tenant-data-and-shared-data-the-safety-story).
 
 **Enforced by:** `test/ir/tenancy-checks.test.ts`

@@ -31,7 +31,7 @@ system Sharing {
           emit CategoryRenamed { category: id, name: to }
         }
       }
-      event CategoryRenamed { category: Category id  name: string }
+      event CategoryRenamed is tenantOwned { category: Category id  name: string }
 
       // A tenant-scoped fold: a rename made through a write share folds
       // under the ROW's org, the owner's, never the grantee's.

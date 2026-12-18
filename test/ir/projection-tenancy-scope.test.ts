@@ -32,7 +32,7 @@ system R {
   subdomain S {
     ${tenancy ? "tenancy using Org" : ""}
     context C has handlers {
-      event Paid { acct: Acct id, amount: int }
+      event Paid is tenantOwned { acct: Acct id, amount: int }
       aggregate Org has crud { name: string }
       aggregate Acct ${tenancy ? "is tenantOwned " : ""}has crud {
         owner: string

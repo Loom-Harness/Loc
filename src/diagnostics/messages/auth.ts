@@ -488,7 +488,7 @@ export const messages = {
   }) =>
     `policy in context '${p.name}': \`${p.source}\` targets '${p.aggregate}', which ` +
     `is not \`is tenantOwned\`.  A read rule composes with the tenant floor, so it applies only ` +
-    `to tenant-owned aggregates (crossTenant / unscoped / the registry have no tenant scope).`,
+    `to tenant-owned aggregates (shared data and the registry have no tenant scope).`,
   "loom.policy-target-not-tenant-owned#row": (p: {
     name: unknown;
     source: unknown;

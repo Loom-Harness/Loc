@@ -58,7 +58,7 @@ system S {
     context A has handlers {
       aggregate Org has crud { name: string }
       aggregate Invoice is tenantOwned has crud { number: string }
-      aggregate Region crossTenant has crud { name: string }
+      aggregate Region has crud { name: string }
     }
     context B has handlers {
       aggregate Claim is tenantOwned has crud { invoice: A.Invoice id  region: A.Region id }

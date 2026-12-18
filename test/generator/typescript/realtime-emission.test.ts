@@ -86,11 +86,11 @@ system TenantRealtime {
     tenancy using Organization
   context Fulfillment has handlers {
     aggregate Order is tenantOwned has crud { status: string }
-    aggregate Plan crossTenant has crud { code: string }
+    aggregate Plan has crud { code: string }
     aggregate Organization has crud { name: string }
 
-    event OrderPlaced { order: Order id, at: datetime }
-    event PlanPublished crossTenant { plan: Plan id, at: datetime }
+    event OrderPlaced is tenantOwned { order: Order id, at: datetime }
+    event PlanPublished { plan: Plan id, at: datetime }
 
     channel Lifecycle {
       carries: [OrderPlaced, PlanPublished]
@@ -179,8 +179,8 @@ system RealtimeShop {
       operation markTracked() { status := "Tracked" }
     }
 
-    event OrderPlaced { order: Order id, at: datetime }
-    event ShipmentRequested { shipment: Shipment id, order: Order id, at: datetime }
+    event OrderPlaced is tenantOwned { order: Order id, at: datetime }
+    event ShipmentRequested is tenantOwned { shipment: Shipment id, order: Order id, at: datetime }
 
     channel Lifecycle {
       carries: [OrderPlaced, ShipmentRequested]
@@ -339,7 +339,7 @@ system Clin {
     notes: string
     operation note(text: string) { notes := text  emit VisitNoted { visit: id, notes: text, ref: text } }
   }
-  event VisitNoted { visit: Visit id  notes: string sensitive(phi)  ref: string mask unless currentUser.role == doctor }
+  event VisitNoted is tenantOwned { visit: Visit id  notes: string sensitive(phi)  ref: string mask unless currentUser.role == doctor }
   channel Live { carries: VisitNoted  delivery: broadcast  retention: ephemeral }
   }
   }

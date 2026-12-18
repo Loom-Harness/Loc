@@ -1,6 +1,6 @@
 // Gates on org-less data (docs/tenancy.md → "An event's org and shared data").
 //
-// A `crossTenant` aggregate is shared by every org, so no org frames a request
+// A shared aggregate (one not tenant-owned) is read by every org, so no org frames a request
 // on it: a gate there may read the token's `permissions` (and the caller's
 // identity), but `currentUser.role` — the caller's role IN an org, read from
 // their membership — and `organizationContext` name an org the shared row
@@ -10,7 +10,7 @@
 //
 // The same holds for the other rows that can have no org:
 //   - the instances of a workflow some `create` entry starts from a tenant-less
-//     frame (a timer tick or a `crossTenant` event, `tenantlessBodies`): its
+//     frame (a timer tick or a shared event, `tenantlessBodies`): its
 //     header read gate covers instances that belong to no org;
 //   - the dead letters, once a durable channel carries an org-less event or a
 //     tenant-less reaction exists anywhere in the system: a delivery parked
@@ -68,7 +68,7 @@ function gatesOf(
 
 /** True when a parked delivery can belong to no org: a durable channel
  *  carries an org-less event, or a reaction runs tenant-less (a tick or a
- *  `crossTenant` event) and parks what it sends. */
+ *  shared event) and parks what it sends. */
 function orglessDeadLetters(sys: SystemIR): boolean {
   const contexts = sys.subdomains.flatMap((sd) => sd.contexts);
   const events = new Map(contexts.flatMap((c) => c.events.map((e) => [e.name, e] as const)));

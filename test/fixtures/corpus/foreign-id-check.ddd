@@ -30,7 +30,7 @@ system ForeignIdCheck {
         code: string
         create(code: string) { code := code }
       }
-      aggregate Region crossTenant {
+      aggregate Region {
         name: string
         create(name: string) { name := name }
       }

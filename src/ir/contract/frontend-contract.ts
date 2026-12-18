@@ -433,7 +433,7 @@ const eventRule = record<EventIR>("EventIR", {
   name: keep,
   fields: list(fieldIR),
   origin: drop,
-  crossTenant: drop,
+  capabilities: drop,
   declaredPublished: drop,
 });
 

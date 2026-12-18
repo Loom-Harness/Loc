@@ -104,7 +104,7 @@ describe("lifecycle-stamp backend support gate", () => {
     system T {
       user { id: guid  tenantId: string }
       subdomain S { tenancy using Org context C has handlers {
-        event Opened { ledger: Ledger id }
+        event Opened is tenantOwned { ledger: Ledger id }
         aggregate Ledger persistedAs: eventLog is tenantOwned {
           opened: bool
           ${extra}

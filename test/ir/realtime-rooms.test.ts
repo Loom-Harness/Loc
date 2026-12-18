@@ -44,7 +44,7 @@ system RelayGate {
   subdomain Sales {
     context Orders {
       aggregate Order { status: string }
-      event OrderPlaced { order: Order id, at: datetime }
+      event OrderPlaced is tenantOwned { order: Order id, at: datetime }
       channel Lifecycle { carries: OrderPlaced  delivery: broadcast  retention: ephemeral }
     }
   }
@@ -116,7 +116,7 @@ system TenantRt {
     tenancy using Organization
     context Fulfillment has handlers {
       aggregate Order is tenantOwned has crud { status: string }
-      event OrderPlaced { order: Order id, at: datetime }
+      event OrderPlaced is tenantOwned { order: Order id, at: datetime }
       channel Lifecycle { carries: OrderPlaced  delivery: broadcast  retention: ephemeral }
     }
     context Accounts has handlers {
@@ -172,15 +172,15 @@ system Classify {
         // Carries no id reference at all — the fail-open case.
         operation remind() { emit ReminderSent { note: number } }
       }
-      aggregate Plan crossTenant has crud {
+      aggregate Plan has crud {
         title: string
         operation publish() { emit PlanPublished { title: title } }
         operation note() { emit PlanNoted { title: title } }
       }
-      event InvoiceIssued { invoice: Invoice id }
-      event ReminderSent { note: string }
-      event PlanPublished crossTenant { title: string }
-      event PlanNoted { title: string }
+      event InvoiceIssued is tenantOwned { invoice: Invoice id }
+      event ReminderSent is tenantOwned { note: string }
+      event PlanPublished { title: string }
+      event PlanNoted is tenantOwned { title: string }
       channel Lifecycle {
         carries: [InvoiceIssued, ReminderSent, PlanPublished, PlanNoted]
         delivery: broadcast
@@ -237,12 +237,12 @@ describe("realtime tenant classification is fail-closed", () => {
     expect(plan.eventIdFields.get("InvoiceIssued")).toEqual(["invoice"]);
   });
 
-  it("a `crossTenant` event stays global", async () => {
+  it("a shared event stays global", async () => {
     const plan = await planFor(CLASSIFY_SYS, "Billing");
     expect(plan.tenantEventTypes.has("PlanPublished")).toBe(false);
   });
 
-  it("a tenant event raised by a `crossTenant` aggregate carries the raiser's org", async () => {
+  it("a tenant event raised by a shared aggregate carries the raiser's org", async () => {
     const plan = await planFor(CLASSIFY_SYS, "Billing");
     expect(plan.tenantEventTypes.has("PlanNoted")).toBe(true);
   });
@@ -254,8 +254,8 @@ describe("realtime tenant classification is fail-closed", () => {
 
   it("a context whose carried events are all org-less keeps the broadcast plan", async () => {
     const untenanted = tenantSys("node")
-      .replace("aggregate Order is tenantOwned has crud", "aggregate Order crossTenant has crud")
-      .replace("event OrderPlaced {", "event OrderPlaced crossTenant {");
+      .replace("aggregate Order is tenantOwned has crud", "aggregate Order has crud")
+      .replace("event OrderPlaced is tenantOwned {", "event OrderPlaced {");
     const plan = await planFor(untenanted, "Fulfillment");
     expect(plan.tenantScoped).toBe(false);
     expect(plan.tenantEventTypes.size).toBe(0);

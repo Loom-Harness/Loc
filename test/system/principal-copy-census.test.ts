@@ -58,7 +58,7 @@ system S {
         operation file() { emit NoteFiled { note: id } }
         destroy { }
       }
-      event NoteFiled { note: Note id }
+      event NoteFiled is tenantOwned { note: Note id }
       aggregate Receipt is tenantOwned has crud { n: int }
       workflow ack {
         note: Note id

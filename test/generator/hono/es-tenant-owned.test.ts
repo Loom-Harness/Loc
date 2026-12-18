@@ -36,8 +36,8 @@ const CROSS_TENANT = `system X {
   subdomain S {
     tenancy using Org
     context C has handlers {
-      event Opened { ledger: Ledger id }
-      aggregate Ledger persistedAs: eventLog crossTenant {
+      event Opened is tenantOwned { ledger: Ledger id }
+      aggregate Ledger persistedAs: eventLog {
         opened: bool
         create open() { emit Opened { ledger: id } }
         apply(e: Opened) { opened := true }
@@ -127,7 +127,7 @@ describe("node: a tenantOwned event-sourced stream carries and scopes its tenant
   });
 });
 
-describe("node: a crossTenant event-sourced stream stays unscoped", async () => {
+describe("node: a shared event-sourced stream stays unscoped", async () => {
   const files = await generateSystemFiles(CROSS_TENANT);
   it("no metadata columns, no stream scope, no stamp", () => {
     const repo = file(files, "db/repositories/ledger-repository.ts");

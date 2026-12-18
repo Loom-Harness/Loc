@@ -4,7 +4,7 @@
 
 **Problem.** The tenant registry (the `Organization`/`Tenant` aggregate) can't be
 plain tenant-scoped (it is created before its own tenant context exists, and is
-self-keyed with no `TenantId` column) nor `crossTenant` (that would leak every
+self-keyed with no `TenantId` column) nor shared data (that would leak every
 org). An early draft made it a `platform` aggregate mode.
 
 **Decision.** The registry is a **system-level fact** named by the

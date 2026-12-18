@@ -18,7 +18,7 @@ system R {
     context Main has handlers {
       aggregate Org has crud { name: string }
       aggregate Invoice is tenantOwned has crud { number: string }
-      aggregate Plan crossTenant has crud { code: string }
+      aggregate Plan has crud { code: string }
       aggregate Payment is tenantOwned has crud {
         invoice: Invoice id
         backup: Invoice id?

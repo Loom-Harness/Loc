@@ -157,14 +157,6 @@ export interface AggregateIR extends Sourced {
    *  surface the derived routes belong to, which is their OpenAPI tag.  Absent
    *  outside a deployable's view. */
   derivedSurface?: "unmounted" | { readonly api: string };
-  /** Tenancy header flag (tenancy.md).  `true` for an
-   * `crossTenant aggregate X { … }` — shared reference data that opts out
-   * of the tenant filter under a system with a tenancy.  `false`
-   * when not declared.  The aggregate's tenancy *stance* (owned / cross /
-   * unmarked / registry) is classified on demand by the phase-⑦ tenancy
-   * checks from this flag + capabilities + `SystemIR.tenancy` — never
-   * stamped here (derive-don't-stamp). */
-  crossTenant: boolean;
   /** Set on a built-in aggregate (`src/util/builtin-aggregates.ts`): the
    *  runtime's own rows, read through the ordinary aggregate surface.  It has
    *  no table of its own, no Loom source, and its operations' effects are the

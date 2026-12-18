@@ -125,7 +125,7 @@ system S {
   auth { enforcement: opt  oidc { issuer: "https://idp.example.com"  clientId: "app" } }
   subdomain Ops { tenancy using Org context Work has handlers {
     aggregate Org has crud { name: string }
-    aggregate Catalog crossTenant, is softDeletable has crud { sku: string }
+    aggregate Catalog is softDeletable has crud { sku: string }
     criterion CatalogsBySku(sku: string) of Catalog = this.sku == sku
     policy { write Org requires currentUser.isSystem }
   } }

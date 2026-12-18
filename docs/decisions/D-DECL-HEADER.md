@@ -30,7 +30,7 @@ event Joined is tenantOwned { … }
   (`loom.removed-with-header`, `loom.removed-implements`). They still parse so
   the error lands on the word the author wrote.
 - The header flag `audited` is neither a capability nor a macro; it stays a flag
-  of the header region beside `crossTenant`.
+  of the header region beside `persistedAs:`.
 
 **Consequences.**
 - `is` and `has` are soft keywords: field, parameter, enum-value and operation

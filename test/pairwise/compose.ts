@@ -19,8 +19,8 @@
 //     `policyAllow` axis value ALSO mixes in `tenantOwned` (and the tenancy
 //     scaffolding it needs).  Without that the fixture would test the
 //     validator's stance rule, not the authz×capability crossing.
-//   - Under a `tenancy by` system every aggregate needs an explicit stance, so
-//     a non-tenant-owned subject is marked `crossTenant`.
+//   - Under a `tenancy by` system a subject without `tenantOwned` is shared
+//     data: it carries no marker.
 //   - `softDelete` owns the destroy command, so `crud` drops to
 //     `updateOnly: true` beside it (exactly as `corpus/scaffold-macros.ddd`
 //     spells it).
@@ -111,10 +111,9 @@ function extendsClause(inh: Inheritance): string {
 /** Aggregate header modifiers (order-independent per the grammar, but emitted
  *  in a fixed order so the generated source is stable across runs).  The storage
  *  layout is not here: it is the binding's (`layoutClauses`). */
-function header(cap: Capability, shape: Shape, authz: Authz): string {
+function header(cap: Capability, shape: Shape): string {
   const parts: string[] = [];
   if (shape === "eventLog") parts.push("persistedAs: eventLog,");
-  if (needsTenancy(cap, authz) && !subjectIsTenantOwned(cap, authz)) parts.push("crossTenant,");
   if (cap === "audited") parts.push("audited,");
   return parts.length > 0 ? ` ${parts.join(" ").replace(/,$/, "")}` : "";
 }
@@ -273,13 +272,13 @@ export function composeSource(c: SourceCase): string {
   L.push("    context Main has handlers {");
   if (shape === "eventLog") {
     L.push(
-      "      event Opened { thing: Thing id, label: string }",
-      "      event Bumped { thing: Thing id, by: int }",
+      "      event Opened is tenantOwned { thing: Thing id, label: string }",
+      "      event Bumped is tenantOwned { thing: Thing id, by: int }",
     );
   }
   L.push(...baseAggregate(inh));
   L.push(
-    `      aggregate Thing${extendsClause(inh)}${header(cap, shape, authz)}${withClause(cap, shape, authz)} {`,
+    `      aggregate Thing${extendsClause(inh)}${header(cap, shape)}${withClause(cap, shape, authz)} {`,
   );
   L.push(...members(shape, authz).map((m) => `  ${m}`));
   L.push("      }");

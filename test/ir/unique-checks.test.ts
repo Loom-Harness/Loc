@@ -86,9 +86,7 @@ describe("loom.unique-ignoring-invalid", () => {
   it("refuses `ignoring tenantOwned` on an aggregate that is not tenant-owned", async () => {
     expect(
       await codes(
-        sys(
-          `aggregate Invoice crossTenant { number: string  unique (number) ignoring tenantOwned }`,
-        ),
+        sys(`aggregate Invoice { number: string  unique (number) ignoring tenantOwned }`),
       ),
     ).toEqual(["loom.unique-ignoring-invalid"]);
   });

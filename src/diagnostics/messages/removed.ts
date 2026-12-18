@@ -47,6 +47,10 @@ export const messages = {
     `A permission is named bare, not as a string: write \`${p.name}\` (declared in \`permissions { … }\`, or \`Sub.permissions.${p.name}\` from another subdomain), not \`"${p.name}"\`.`,
   "loom.removed-with-header": () =>
     "A declaration header has no `with`: name capabilities after `is` and macros after `has`, e.g. `aggregate Note is tenantOwned has crud { … }`. An event's header takes `is` items only.",
+  "loom.removed-cross-tenant": (p: { name: unknown }) =>
+    `'${p.name}': \`crossTenant\` is not part of the language. Shared data is data outside a ` +
+    `\`has multitenancy\` context: drop the word, and put tenant data in a context that ` +
+    `\`has multitenancy\` (or mark it \`is tenantOwned\`).`,
   "loom.removed-implements": (p: { cap: unknown }) =>
     `\`implements\` is removed: write \`is ${p.cap}\` in the declaration header (\`aggregate Order is ${p.cap} { … }\`).`,
   "loom.removed-layout": () =>

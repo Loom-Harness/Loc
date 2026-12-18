@@ -55,13 +55,13 @@ system TenantClaimName {
       // api-caller census) and a request the wire golden has never recorded;
       // the claim-name bug is in the EMITTED realtime module, which the
       // channel declaration alone is enough to produce.
-      event InvoiceIssued { invoice: Invoice id  at: datetime }
+      event InvoiceIssued is tenantOwned { invoice: Invoice id  at: datetime }
       // Carries NO `<Agg> id` reference — the A4 witness.  Classifying by
       // "does it carry an id pointing at a tenantOwned aggregate" put this in
       // the GLOBAL set, streaming one tenant's invoice number to every
       // connected tenant.  It is tenant-scoped by default now, degrading to a
       // `type`-only ticket when the tenant key can't be derived.
-      event InvoiceReminderSent { note: string  at: datetime }
+      event InvoiceReminderSent is tenantOwned { note: string  at: datetime }
       channel Lifecycle {
         carries: [InvoiceIssued, InvoiceReminderSent]
         delivery: broadcast

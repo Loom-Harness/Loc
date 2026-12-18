@@ -790,20 +790,20 @@ TenancyEntry: kind=ID 'using' binding=MacroCall;
 TenantSource: 'user' '.' claim=[UserField] | ('header' | 'path') name=STRING;   // deployable `tenant:` clause
 ```
 
-A subdomain member naming the aggregate that is the tenant registry; it lives in the subdomain that declares that aggregate (`loom.tenancy-block-registry-elsewhere`), at most once per subdomain (`loom.tenancy-block-duplicate`). Its optional entries bind tenancy-wide roles to the author's aggregates (`membership using Member(…)`, `partnership using Partner(…)` — see [`../tenancy.md` → "The tenancy block"](../tenancy.md#the-tenancy-block)). Per-aggregate participation is then declared on each aggregate — `is tenantOwned` (stamped + filtered), `is tenantRegistry` (the flat registry), or the `crossTenant` header marker (shared reference data that opts out) — and every aggregate in a tenant system must take an explicit stance (`loom.tenancy-stance-unmarked`).
-
-The claim that carries a caller's org is named on each backend deployable, by its `tenant:` clause: `tenant: user.<claim>` resolves against the system's `user { … }` fields, and `tenant: header "<name>"` / `tenant: path "<param>"` read the org id from the request. A backend deployable that serves tenant data (hosts a `tenantOwned` aggregate or the registry) declares one (`loom.tenancy-tenant-missing`). The system's tenant claim is the one its deployables' `tenant: user.<claim>` clauses name; two deployables naming different claims is `loom.tenancy-claim-disagreement`, and the claim must be a `string` (`loom.tenant-owned-claim-type`). The system-level line `tenancy by user.<claim> of <Registry>` is refused with `loom.removed-tenancy-by`.
+A system-level declaration (a `SystemMember` **only** — it does not parse at file top level) naming which `user { … }` claim partitions the data and which aggregate is the tenant registry. Both halves are real cross-references: the claim resolves against the system's `user { … }` fields, the registry against the aggregates. At most one per system (`loom.tenancy-duplicate`); the claim must be a `string` (`loom.tenant-owned-claim-type`). A context that `has multitenancy` holds tenant data: every aggregate in it is `tenantOwned` (stamped + filtered) and every event carries an org. `is tenantOwned` marks one aggregate or event of another context the same way, and `is tenantRegistry` marks the flat registry, which lives outside a `has multitenancy` context (`loom.tenancy-registry-marked`). Every other aggregate is shared reference data, read by every org, with no marker.
 
 ```ddd
 system Shop {
   user { id: guid  tenantId: string }
   subdomain Sales {
-    tenancy using Org
-    context Orders {
+    context Accounts {
       aggregate Org is tenantRegistry { name: string }
-      aggregate Order is tenantOwned  { reference: string }
-      aggregate Plan crossTenant        { name: string }
-      // repositories …
+    }
+    context Orders has multitenancy {
+      aggregate Order { reference: string }        // tenant data
+    }
+    context Catalog {
+      aggregate Plan { name: string }              // shared data
     }
   }
   // storage / resource / an `auth: required`, `tenant: user.tenantId` deployable …
@@ -816,7 +816,7 @@ Data visibility is flat: a `tenantOwned` row is visible to its own org only (`te
 
 An `X id` a row stores from a request resolves in the target's scope: an id of
 another tenant's `tenantOwned` row is refused exactly like an id of no row
-(422 — the backend's answer to a dangling reference); `crossTenant` and registry targets are
+(422 — the backend's answer to a dangling reference); shared and registry targets are
 checked by the foreign key alone.  An id of another context's aggregate is
 checked through the producer's by-id read as the caller (its read gate, then
 its scope) when the deployable hosts the producer on the writer's storage; one

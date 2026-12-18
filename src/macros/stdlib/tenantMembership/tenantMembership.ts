@@ -17,9 +17,9 @@
 //
 // As siblings of H, in its context:
 //   enum HStatus { active left erased }
-//   aggregate HErasure crossTenant — the data subject's request to erase every
-//     membership they hold; its create emits HUserErased
-//   event HUserErased crossTenant
+//   aggregate HErasure — shared data: the data subject's request to erase
+//     every membership they hold; its create emits HUserErased
+//   event HUserErased — shared (no org)
 //   repository <Hs> for H
 //   criterion HOfUser(u) of H = user == u
 //   criterion ActiveHOfUser(u) of H = user == u && status == HStatus.active
@@ -204,28 +204,22 @@ export default defineMacro({
 
     const siblings: ContextMember[] = [
       enumDecl(n.status, ["active", "left", "erased"]),
-      aggregate(
-        n.erasure,
-        [
-          field("user", userType(uid)),
-          create(
-            [param("user", userType(uid))],
-            [
-              requiresStmt(
-                binaryExpr(nameRef("user"), "==", memberAccess(nameRef("currentUser"), "id")),
-              ),
-              emitStmt(n.erased, [
-                { name: "erasure", value: selfId() },
-                { name: "user", value: nameRef("user") },
-              ]),
-            ],
-          ) as AggregateMember,
-        ],
-        { crossTenant: true },
-      ),
-      eventDecl(n.erased, [field("erasure", idRef(n.erasure)), field("user", userType(uid))], {
-        crossTenant: true,
-      }),
+      aggregate(n.erasure, [
+        field("user", userType(uid)),
+        create(
+          [param("user", userType(uid))],
+          [
+            requiresStmt(
+              binaryExpr(nameRef("user"), "==", memberAccess(nameRef("currentUser"), "id")),
+            ),
+            emitStmt(n.erased, [
+              { name: "erasure", value: selfId() },
+              { name: "user", value: nameRef("user") },
+            ]),
+          ],
+        ) as AggregateMember,
+      ]),
+      eventDecl(n.erased, [field("erasure", idRef(n.erasure)), field("user", userType(uid))]),
       repositoryDecl(n.repository, host.name),
       criterionDecl(
         n.criterion,

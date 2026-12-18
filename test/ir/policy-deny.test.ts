@@ -148,7 +148,7 @@ describe("policy deny — enrichment composition", () => {
   it("works on a NON-tenant-owned aggregate (deny is not gated on tenantOwned)", async () => {
     const model = await buildLoomModel(
       hierarchy({
-        extra: "aggregate Plan crossTenant has crud { tier: string }",
+        extra: "aggregate Plan has crud { tier: string }",
         policy: "deny write on Plan",
       }),
     );

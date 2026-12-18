@@ -1,10 +1,10 @@
 // Gates on org-less data (docs/tenancy.md → "An event's org and shared data").
 //
-// `Plan` is shared (`crossTenant`) data: no org frames a request on it, so its
+// `Plan` is shared data (its context has no multitenancy): no org frames a request on it, so its
 // write gate reads the token's permissions, never the caller's role in an org
 // (`loom.tenancy-orgless-gate`).  A holder of `manage` in any org changes it; a
 // caller without the permission is refused whatever their role.  The same
-// holds for the instances of `retirements`, which a crossTenant event starts.  The
+// holds for the instances of `retirements`, which a shared event starts.  The
 // deployable platform is substituted per leg.
 system OrglessGate {
   roles { admin }
@@ -17,15 +17,15 @@ system OrglessGate {
       aggregate Org has crud {
         name: string
       }
-      aggregate Plan crossTenant has crud {
+      aggregate Plan has crud {
         code: string
         operation retire() {
           emit PlanRetired { plan: this.id }
         }
       }
-      event PlanRetired crossTenant { plan: Plan id }
+      event PlanRetired { plan: Plan id }
 
-      // Started by a crossTenant event, so its instances belong to no org:
+      // Started by a shared event, so its instances belong to no org:
       // their read gate reads permissions too.
       workflow retirements requires currentUser.permissions.contains(permissions.manage) {
         plan: Plan id

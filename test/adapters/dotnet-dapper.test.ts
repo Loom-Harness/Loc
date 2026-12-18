@@ -160,7 +160,7 @@ describe("dapper persistence adapter — dotnet (Phase 5c)", () => {
 system D {
   subdomain S {
     context O has handlers {
-      event Opened { account: Account id, owner: string }
+      event Opened is tenantOwned { account: Account id, owner: string }
       aggregate Account persistedAs: eventLog {
         owner: string
         create open(owner: string) { emit Opened { account: id, owner: owner } }
@@ -205,7 +205,7 @@ system D {
 system D {
   subdomain S {
     context O has handlers {
-      event Opened { account: Account id, owner: string }
+      event Opened is tenantOwned { account: Account id, owner: string }
       aggregate Account persistedAs: eventLog {
         owner: string
         contains lines: LedgerLine[]
@@ -384,7 +384,7 @@ system D {
         api A has routes(of: S)
         subdomain S { context O has handlers {
           aggregate Order has crud { customer: string }
-          event OrderPlaced { order: Order id }
+          event OrderPlaced is tenantOwned { order: Order id }
           channel Lifecycle { carries: OrderPlaced  delivery: broadcast  retention: ephemeral }
           workflow W { orderId: Order id  create(p: OrderPlaced) by p.order { } }
         } }
@@ -429,7 +429,7 @@ system D {
         api A has routes(of: S)
         subdomain S { context O has handlers {
           aggregate Order has crud { customer: string }
-          event OrderPlaced { order: Order id }
+          event OrderPlaced is tenantOwned { order: Order id }
           channel Lifecycle { carries: OrderPlaced  delivery: queue  retention: log }
           workflow W { orderId: Order id  create(p: OrderPlaced) by p.order { } }
         } }
@@ -472,8 +472,8 @@ system D {
         api A has routes(of: S)
         subdomain S { context O has handlers {
           aggregate Order has crud { customer: string }
-          event OrderPlaced { order: Order id }
-          event Paid { order: Order id }
+          event OrderPlaced is tenantOwned { order: Order id }
+          event Paid is tenantOwned { order: Order id }
           channel Lifecycle { carries: [OrderPlaced, Paid]  delivery: broadcast  retention: ephemeral }
           workflow W persistedAs: eventLog {
             orderId: Order id

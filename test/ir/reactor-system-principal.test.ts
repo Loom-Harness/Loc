@@ -46,7 +46,7 @@ system S {
           done := true
         }
       }
-      event Shipped { order: Order id, at: datetime }
+      event Shipped is tenantOwned { order: Order id, at: datetime }
       aggregate Box has crud {
         label: string
         derived display: string = label
@@ -156,8 +156,8 @@ system Sweeper {
   subdomain Ops {
     tenancy using Organization
     context Jobs {
-      aggregate Sweep crossTenant { runId: string }
-      event SweepTick { sweep: Sweep id, at: datetime }
+      aggregate Sweep { runId: string }
+      event SweepTick is tenantOwned { sweep: Sweep id, at: datetime }
       aggregate Job is tenantOwned has crud {
         code: string
         done: bool
@@ -214,8 +214,8 @@ describe("loom.timer-tenant-read (ruling D1)", () => {
         }`,
       )
       .replace(
-        "event SweepTick { sweep: Sweep id, at: datetime }",
-        "event SweepTick { sweep: Sweep id, job: Job id, at: datetime }",
+        "event SweepTick is tenantOwned { sweep: Sweep id, at: datetime }",
+        "event SweepTick is tenantOwned { sweep: Sweep id, job: Job id, at: datetime }",
       );
     const { ir } = await diags(src);
     const hit = ir.filter((d) => d.code === "loom.timer-tenant-read");

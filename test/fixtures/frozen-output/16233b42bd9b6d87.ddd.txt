@@ -22,7 +22,7 @@ system TenancyRegistrySplit {
   }
   subdomain Shop {
     context Catalog has handlers {
-      aggregate Product crossTenant has crud {
+      aggregate Product has crud {
         title: string
       }
     }

@@ -21,7 +21,7 @@ system C {
     tenancy using Org
     context Main {
       aggregate Org has crud { name: string }
-      aggregate Plan crossTenant has crud { code: string }
+      aggregate Plan has crud { code: string }
       aggregate Note is tenantOwned, auditable has crud {
         body: string
         secret: string mask unless currentUser.role == manager

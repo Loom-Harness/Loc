@@ -247,7 +247,7 @@ const OWNED_WITNESSES: Readonly<Record<OwnedUiConstruct, (framework: string) => 
     }),
   "handler:live-event@ui": (fw) =>
     ownedWitness(fw, {
-      contextExtra: `event Placed { customer: Customer id, at: datetime }
+      contextExtra: `event Placed is tenantOwned { customer: Customer id, at: datetime }
       channel Lifecycle { carries: Placed  delivery: broadcast  retention: ephemeral }`,
       uiExtra: `channel Live: Orders.Lifecycle
     on Live.Placed(e) { toast("placed") }`,
@@ -374,7 +374,7 @@ system W {
   roles { agent }
   subdomain Core {
     context Main has handlers {
-      event Opened { thing: Thing id, label: string }
+      event Opened is tenantOwned { thing: Thing id, label: string }
       aggregate Thing persistedAs: eventLog {
         label: string
         create open(label: string) {
@@ -452,7 +452,7 @@ system W {
   subdomain Core {
     tenancy using Org
     context Main has handlers {
-      event Opened { ledger: Ledger id }
+      event Opened is tenantOwned { ledger: Ledger id }
       aggregate Ledger persistedAs: eventLog is tenantOwned {
         opened: bool
         create open() { emit Opened { ledger: id } }
@@ -490,7 +490,7 @@ system W {
 system Bk {
   subdomain Core {
     context Bookings has handlers {
-      event Booked { booking: Booking id, who: string }
+      event Booked is tenantOwned { booking: Booking id, who: string }
       aggregate Booking persistedAs: eventLog {
         who: string
         create book(who: string) { emit Booked { booking: id, who: who } }
@@ -557,7 +557,7 @@ system S {
 system T {
   subdomain Up { context Clock has handlers {
     aggregate Run has crud { label: string }
-    published event Tick { run: Run id, at: datetime }
+    published event Tick is tenantOwned { run: Run id, at: datetime }
     channel Ticks { carries: Tick  delivery: queue  retention: work } } }
   subdomain Down { context Billing has handlers {
     aggregate Cut has crud { at: datetime }
@@ -670,7 +670,7 @@ system M {
     maskSinkWitness(
       platform,
       "operation ping() { emit Pinged { p: id, ssn: ssn } }",
-      "event Pinged { p: P id  ssn: string }\n    channel Out { carries: Pinged }",
+      "event Pinged is tenantOwned { p: P id  ssn: string }\n    channel Out { carries: Pinged }",
     ),
   "unique:masked-field@aggregate": (platform) => maskSinkWitness(platform, "unique (ssn)"),
   "invariant:nested-valueobject@valueobject": (platform) =>
@@ -855,8 +855,8 @@ system P {
 system Bank {
   subdomain Core {
     context Main has handlers {
-      event Credited { account: Account id, n: int }
-      event Opened { account: Account id }
+      event Credited is tenantOwned { account: Account id, n: int }
+      event Opened is tenantOwned { account: Account id }
       aggregate Account persistedAs: eventLog {
         balance: int
         create open() { emit Opened { account: id } }

@@ -6,7 +6,7 @@
 //
 //   - `Totals` folds `Paid` from the STATE aggregate `Acct` and `Deposited`
 //     from the EVENT-SOURCED `Ledger` — both `tenantOwned`: scoped.
-//   - `Bookings` folds the `crossTenant` event `Booked` (from `Plan`):
+//   - `Bookings` folds the shared event `Booked` (from `Plan`):
 //     exempt (no tenant column, unscoped reads).
 //   - `topUp` (a command workflow) appends to the event-sourced `Ledger`
 //     outside the aggregate's own service: its publish carries the STREAM's
@@ -18,10 +18,10 @@ system FoldTenancy {
   subdomain Core {
     tenancy using Org
     context Main has handlers {
-      event Paid { acct: Acct id, amount: int }
-      event Opened { ledger: Ledger id, owner: string }
-      event Deposited { ledger: Ledger id, acct: Acct id, amount: int }
-      event Booked crossTenant { plan: Plan id, seats: int }
+      event Paid is tenantOwned { acct: Acct id, amount: int }
+      event Opened is tenantOwned { ledger: Ledger id, owner: string }
+      event Deposited is tenantOwned { ledger: Ledger id, acct: Acct id, amount: int }
+      event Booked { plan: Plan id, seats: int }
 
       aggregate Acct is tenantOwned has crud {
         owner: string
@@ -37,7 +37,7 @@ system FoldTenancy {
         apply(e: Opened) { owner := e.owner  balance := 0 }
         apply(e: Deposited) { balance := balance + e.amount }
       }
-      aggregate Plan crossTenant has crud {
+      aggregate Plan has crud {
         title: string
         operation book(seats: int) { emit Booked { plan: id, seats: seats } }
       }

@@ -37,7 +37,7 @@ const TENANCY_SRC = `
       tenancy using Organization
       context Invoicing has handlers {
         aggregate Invoice is tenantOwned { number: string }
-        aggregate Plan crossTenant { code: string }
+        aggregate Plan { code: string }
       }
       context Accounts has handlers {
         aggregate Organization { name: string }

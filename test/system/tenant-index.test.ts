@@ -57,7 +57,7 @@ describe("tenantOwned → derived tenant_id index DDL", () => {
     const files = await generateSystemFiles(
       tenancySystem(
         `aggregate Invoice is tenantOwned { number: string }
-         aggregate Plan crossTenant { code: string }`,
+         aggregate Plan { code: string }`,
       ),
     );
     const sql = sqlOf(files);
@@ -84,7 +84,7 @@ describe("tenantOwned → derived tenant_id index DDL", () => {
     const files = await generateSystemFiles(
       tenancySystem(
         `aggregate Invoice is tenantOwned { number: string }
-         aggregate Plan crossTenant { code: string }`,
+         aggregate Plan { code: string }`,
       ),
     );
     expect(sqlOf(files)).not.toMatch(/data_key/);
