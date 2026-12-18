@@ -355,7 +355,9 @@ export function surfaceInventory(grammar: Grammar = DddGrammar()): SurfaceGaps {
     }
   }
   const stdlib = new Set<string>([
-    ...INTRINSIC_SIGNATURES.map((s) => s.name),
+    // An `internal` intrinsic is the built-in parse service's own, refused in
+    // model source: not surface.
+    ...INTRINSIC_SIGNATURES.filter((s) => !s.internal).map((s) => s.name),
     ...COLLECTION_OP_SIGNATURES.map((s) => s.name),
     ...stdFunctions().keys(),
     ...BUILTIN_TYPE_NAMES,
