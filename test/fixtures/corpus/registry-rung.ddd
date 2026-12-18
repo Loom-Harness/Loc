@@ -12,13 +12,13 @@
 //
 // The deployable platform is substituted per leg.
 system RegistryRung {
-  roles { admin clerk support }
+  roles { admin agent clerk support }
   user { id: string  tenantId: string  role: string  permissions: string[] }
 
   tenancy by user.tenantId of Org
 
-  subdomain Core {
-    permissions { support }
+  subdomain Ops {
+    permissions { manage }
     context Sales has handlers {
       aggregate Org is tenantRegistry has crud {
         name: string
@@ -34,7 +34,7 @@ system RegistryRung {
       // Cross-org reach is code: the permission gate, then the bypass.
       criterion Any of Customer = this.name != ""
       queryHandler EveryOrgCustomers(): Customer[] {
-        requires currentUser.permissions.contains(support)
+        requires currentUser.permissions.contains(manage)
         let xs = Customer.all(Any()) ignoring tenantOwned
         return xs
       }
@@ -44,11 +44,12 @@ system RegistryRung {
         allow write on Org when currentUser.role == support
         // A new org is founded by an admin; support may rename one.
         write Org requires currentUser.role == admin || currentUser.role == support
-        read AccessRecord requires currentUser.role == admin
+        // The access records are read by the auditing agent only.
+        read AccessRecord requires currentUser.role == agent
       }
     }
   }
-  api SalesApi has routes(of: Core) {
+  api SalesApi has routes(of: Ops) {
     route GET "/customers/every_org" -> Sales.EveryOrgCustomers
   }
   storage primary { type: postgres }
@@ -69,7 +70,7 @@ system RegistryRung {
     expect(api.orgs.all().total).toBe(0)
     expect(api.orgs.getById(globex)).toThrow(404)
 
-    as { id: "sam", tenantId: "acme", role: "support", permissions: ["core.support"] }
+    as { id: "sam", tenantId: "acme", role: "support", permissions: ["ops.manage"] }
     expect(api.orgs.all().total).toBe(2)
     expect(api.orgs.getById(globex).name).toBe("Globex")
 
@@ -80,8 +81,14 @@ system RegistryRung {
     expect(api.orgs.update(acme, { name: "Hijack" })).toThrow(403)
     // A support caller reads every org's registry row through the rung, not
     // the permission: without the role the rung admits nothing.
-    as { id: "pat", tenantId: "acme", role: "clerk", permissions: ["core.support"] }
+    as { id: "pat", tenantId: "acme", role: "clerk", permissions: ["ops.manage"] }
     expect(api.orgs.all().total).toBe(0)
+
+    // The access records are the agent's to read: support is refused.
+    expect(api.accessRecords.all()).toThrow(403)
+    as { id: "ada", tenantId: "acme", role: "agent", permissions: [] }
+    expect(api.accessRecords.all().total).toBe(0)
+    expect(api.accessRecords.getById("00000000-0000-4000-8000-000000000001")).toThrow(404)
   }
 
   test e2e "every org's customers are read in code, behind the permission" against d {
@@ -97,9 +104,18 @@ system RegistryRung {
 
     // Support reads every org's customers through the handler only: the
     // scaffolded reads keep the floor.
-    as { id: "sam", tenantId: "acme", role: "support", permissions: ["core.support"] }
+    as { id: "sam", tenantId: "acme", role: "support", permissions: ["ops.manage"] }
     expect(api.sales.everyOrgCustomers().length).toBe(2)
     expect(api.customers.all().total).toBe(1)
     expect(api.customers.getById(g1)).toThrow(404)
+
+    // Writes keep the floor for support too: only the owning org changes a row.
+    expect(api.customers.update(g1, { name: "Gail" })).toThrow(404)
+    expect(api.customers.destroy(g1)).toThrow(404)
+    as { id: "bob", tenantId: "globex", role: "clerk", permissions: [] }
+    api.customers.update(g1, { name: "Gail" })
+    expect(api.customers.getById(g1).name).toBe("Gail")
+    api.customers.destroy(g1)
+    expect(api.customers.all().total).toBe(0)
   }
 }

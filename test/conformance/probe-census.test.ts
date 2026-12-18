@@ -75,7 +75,8 @@ const RULE_KINDS: readonly RuleKind[] = [
  *  caller's membership row, never a claim, so no claim values satisfy a role
  *  gate, and its registry gate, its row-owner `leave` gate and its
  *  operation-only `email` fall outside the planner as well.  Four each are
- *  access-record's and org-context's: the switch gate writes the access-record
+ *  access-record's, org-context's and registry-rung's (the registry rung needs an
+ *  access record): the switch gate writes the access-record
  *  aggregate, which has no create to seed a row through.  One is
  *  scaffold-exists-gated-op's `relabel` gate: it reads another aggregate's
  *  table through `exists`, so the planner has no value to satisfy it.  Two
@@ -86,7 +87,7 @@ const RULE_KINDS: readonly RuleKind[] = [
  *  are effective-permissions', for tenant-membership's reasons: its permission
  *  gates are met by a membership role's grants, never by claim values, and the
  *  planner seeds no membership; its `test e2e` drives each gate from both sides. */
-const NOT_PROBED_CEILING = 160;
+const NOT_PROBED_CEILING = 164;
 
 describe("probe decision tables", () => {
   it("decide every entry kind, gate rung, mask point and row-scope route", () => {

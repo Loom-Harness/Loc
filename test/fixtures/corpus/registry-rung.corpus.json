@@ -11,19 +11,13 @@
     "vanilla"
   ],
   "apiCaller": {
-    "//": "The fixture's subject is the read scope the rung composes; the registry (`Org`) serves no rows the harness principal can read, and the fold reads are projection routes.",
+    "//": "Deleting an org is not this fixture's subject: the registry rung opens reads and renames.",
     "uncalled": {
-      "route:GET /api/orgs/{id}": "getById",
-      "route:POST /api/orgs": "create",
-      "route:POST /api/orgs/{id}/update": "crudishUpdate",
-      "route:DELETE /api/orgs/{id}": "destroy",
-      "route:DELETE /api/accounts/{id}": "destroy",
-      "route:GET /api/orgs": "autoFindAll",
-      "route:GET /api/accounts": "autoFindAll"
+      "route:DELETE /api/orgs/{id}": "destroy"
     }
   },
   "authzGate": {
-    "//": "The tenant floor's refusal arms are the tenancy fixtures' subject; here the cross-tenant statement is the e2e body itself (a clerk reads only its own org, the admin every org).",
+    "//": "The tenant floor's refusal arms are the tenancy fixtures' subject; here the cross-org statement is the e2e body itself (a clerk reads only its own org, support every org's registry row). The access-record by-id read cannot be addressed by the ladder: no request creates an access record, so the one seeded id is a customer's.",
     "create POST /api/orgs": "sharedTenancyIdentity",
     "getById GET /api/orgs/{id}": "sharedTenancyIdentity",
     "destroy DELETE /api/orgs/{id}": "sharedTenancyIdentity",
@@ -32,26 +26,46 @@
     "create POST /api/customers": "sharedTenancyIdentity",
     "getById GET /api/customers/{id}": "sharedTenancyIdentity",
     "destroy DELETE /api/customers/{id}": "sharedTenancyIdentity",
-    "operation POST /api/customers/{id}/tag": "sharedTenancyIdentity",
     "operation POST /api/customers/{id}/update": "sharedTenancyIdentity",
     "find GET /api/customers": "sharedTenancyIdentity",
-    "create POST /api/accounts": "sharedTenancyIdentity",
-    "getById GET /api/accounts/{id}": "sharedTenancyIdentity",
-    "destroy DELETE /api/accounts/{id}": "sharedTenancyIdentity",
-    "operation POST /api/accounts/{id}/update": "sharedTenancyIdentity",
-    "find GET /api/accounts": "sharedTenancyIdentity",
     "explicitHandler GET /api/orgs/{id}": "sharedTenancyIdentity",
     "explicitHandler POST /api/orgs/{id}/update": "sharedTenancyIdentity",
     "explicitHandler DELETE /api/orgs/{id}": "sharedTenancyIdentity",
     "explicitHandler GET /api/customers/{id}": "sharedTenancyIdentity",
-    "explicitHandler POST /api/customers/{id}/tag": "sharedTenancyIdentity",
     "explicitHandler POST /api/customers/{id}/update": "sharedTenancyIdentity",
     "explicitHandler DELETE /api/customers/{id}": "sharedTenancyIdentity",
-    "explicitHandler GET /api/accounts/{id}": "sharedTenancyIdentity",
-    "explicitHandler POST /api/accounts/{id}/update": "sharedTenancyIdentity",
-    "explicitHandler DELETE /api/accounts/{id}": "sharedTenancyIdentity",
     "explicitHandler GET /api/orgs": "sharedTenancyIdentity",
     "explicitHandler GET /api/customers": "sharedTenancyIdentity",
-    "explicitHandler GET /api/accounts": "sharedTenancyIdentity"
+    "getById GET /api/access_records/{id}": "oneSeededId",
+    "explicitHandler GET /api/access_records/{id}": "oneSeededId"
+  },
+  "authzLadder": {
+    "//": "The two gates the harness principals discriminate: the permission-gated every-org handler (`ops.manage`) and the access-record read gate (role `agent`). The unauthorized principal (`visitor`, `ops.none`) is refused both.",
+    "seed": [
+      {
+        "path": "/api/customers",
+        "body": {
+          "name": "ladder"
+        }
+      }
+    ],
+    "gated": [
+      {
+        "label": "every org's customers, behind the permission",
+        "method": "GET",
+        "path": "/api/customers/every_org"
+      },
+      {
+        "label": "access-record list read",
+        "method": "GET",
+        "path": "/api/access_records"
+      }
+    ],
+    "arms": {
+      "anonymous": null,
+      "unauthorized": 403,
+      "authorized": 200
+    },
+    "anonymousNote": "dev-stub verifier accepts every request \u2014 no anonymous caller exists"
   }
 }
