@@ -379,6 +379,14 @@ eventsourced-workflow-body.ddd d/billing-api/routes.ts repository billing/order.
 eventsourced-workflow.ddd d/fulfillment-api/order.routes.ts repository fulfillment/order.repository
 eventsourced-workflow.ddd d/fulfillment-api/routes.ts host-schema host/schema
 eventsourced-workflow.ddd d/fulfillment-api/routes.ts repository fulfillment/order.repository
+exists-cross-context.ddd d/core-api/doc.routes.ts host-schema host/schema
+exists-cross-context.ddd d/core-api/doc.routes.ts repository docs/doc.repository
+exists-cross-context.ddd d/core-api/org.routes.ts repository desk/org.repository
+exists-cross-context.ddd d/core-api/pass.routes.ts repository desk/pass.repository
+exists-cross-context.ddd d/core-api/routes.ts host-schema host/schema
+exists-cross-context.ddd d/core-api/routes.ts repository desk/org.repository
+exists-cross-context.ddd d/core-api/routes.ts repository desk/pass.repository
+exists-cross-context.ddd d/core-api/routes.ts repository docs/doc.repository
 exists-quantifier.ddd d/shop-api/category.routes.ts repository shop/category.repository
 exists-quantifier.ddd d/shop-api/categoryShare.routes.ts repository shop/categoryShare.repository
 exists-quantifier.ddd d/shop-api/product.routes.ts repository shop/product.repository

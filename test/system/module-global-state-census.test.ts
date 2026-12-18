@@ -82,6 +82,11 @@ const PINNED: Record<string, Pin> = {
     reason:
       "Memoised clause names of the grammar's `Storage` rule — built once from the static grammar, never mutated.",
   },
+  "src/generator/typescript/repository-find-predicate.ts:hosted": {
+    discipline: "per-run-reset",
+    reason:
+      "The contexts of the node deployable being emitted, replaced wholesale by `hostContexts` at the start of every `generateTypeScriptForContexts`; read only to resolve an `exists` over another hosted context, so a stale map from an earlier run is never read by a later one.",
+  },
   "src/ir/enrich/exists-reads.ts:DERIVED": {
     discipline: "keyed-cache",
     reason:
