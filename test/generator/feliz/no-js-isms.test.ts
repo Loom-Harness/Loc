@@ -64,13 +64,13 @@ function expectNoJsIsms(app: string, label: string): void {
 // OperationForm, DestroyForm) + a WorkflowForm — the widest primitive spread.
 const SCAFFOLD = `
 system Shop {
-  api ShopApi has scaffoldApi(of: Catalog)
+  api ShopApi has routes(of: Catalog)
   subdomain Catalog {
-    context Cat has scaffoldHandlers {
+    context Cat has handlers {
       enum Status { active inactive }
       valueObject Contact { email: string  phone: string }
-      aggregate Category has crudish { name: string  derived display: string = name }
-      aggregate Product has crudish {
+      aggregate Category has crud { name: string  derived display: string = name }
+      aggregate Product has crud {
         name:     string
         price:    money
         inStock:  bool
@@ -104,9 +104,9 @@ system Shop {
 // primitives).
 const RICH = `
 system Shop {
-  api ShopApi has scaffoldApi(of: Catalog)
+  api ShopApi has routes(of: Catalog)
   subdomain Catalog {
-    context Cat has scaffoldHandlers {
+    context Cat has handlers {
       enum Status { active inactive }
       aggregate Product {
         name:   string
@@ -175,9 +175,9 @@ system Shop {
 const CURRENT_USER = `
 system Shop {
   user { id: string  email: string }
-  api ShopApi has scaffoldApi(of: Catalog)
+  api ShopApi has routes(of: Catalog)
   subdomain Catalog {
-    context Cat has scaffoldHandlers {
+    context Cat has handlers {
       aggregate Product { name: string }
     }
   }

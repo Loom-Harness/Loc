@@ -28,9 +28,9 @@ const CODE = "loom.method-call-unresolved-receiver";
 
 const sys = (uiBody: string) => `
 system Probe {
-  api A has scaffoldApi(of: D)
-  subdomain D { context C has scaffoldHandlers {
-    aggregate Order has crudish { code: string }
+  api A has routes(of: D)
+  subdomain D { context C has handlers {
+    aggregate Order has crud { code: string }
   } }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }

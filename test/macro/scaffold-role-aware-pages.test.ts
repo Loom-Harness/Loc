@@ -18,9 +18,9 @@ type Framework = "react" | "vue" | "svelte" | "angular" | "feliz" | "flutter";
 
 const DOMAIN = `
   user { id: string  role: string  customerId: Customer id? }
-  subdomain Sup { context T has scaffoldHandlers {
+  subdomain Sup { context T has handlers {
     enum St { Open, Closed }
-    aggregate Customer has crudish {
+    aggregate Customer has crud {
       name: string
       derived display: string = name
     }
@@ -56,7 +56,7 @@ const DOMAIN = `
     criterion TicketsBySubject(s: string) of Ticket = subject == s
     policy { read Ticket requires currentUser.role == agent }
   } }
-  api A has scaffoldApi(of: Sup)
+  api A has routes(of: Sup)
   storage db { type: postgres }
   resource st { for: T, kind: state, use: db }
   ui W has scaffold(subdomains: [Sup]) { api X: A }`;

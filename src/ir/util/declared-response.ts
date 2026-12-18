@@ -1,7 +1,7 @@
 // Which read contract a response emitter renders for an aggregate root.
 //
 // A context hosted by a deployable declares the `response <Agg>Response` record
-// that describes an aggregate's read wire (`has scaffoldHandlers`, the splice for a
+// that describes an aggregate's read wire (`has handlers`, the splice for a
 // context a deployable hosts directly, or by hand).  Every backend's response-DTO /
 // schema emitter renders that record, and `responseWireFor` turns it into the
 // rows a serializer walks.  This is the one place that finds the record, so the

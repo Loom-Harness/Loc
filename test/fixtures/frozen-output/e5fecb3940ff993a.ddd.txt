@@ -1,8 +1,8 @@
 
 system Grading {
   subdomain Learning {
-    context Tracker has scaffoldHandlers {
-      aggregate Task has crudish {
+    context Tracker has handlers {
+      aggregate Task has crud {
         title: string
         score: int = 0
         tier: string = "none"
@@ -20,7 +20,7 @@ system Grading {
 
     }
   }
-  api TrackerApi has scaffoldApi(of: Learning)
+  api TrackerApi has routes(of: Learning)
   storage primary { type: postgres }
   resource trackerState { for: Tracker, kind: state, use: primary }
   deployable api {

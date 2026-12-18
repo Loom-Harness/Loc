@@ -18,7 +18,7 @@
 //
 //   * HAND-WRITTEN — the `page Dashboard` below declares its own projections
 //     and binds each tile explicitly.
-//   * SCAFFOLDED — `context Orders has scaffoldDashboard` emits one singleton
+//   * SCAFFOLDED — `context Orders has dashboard` emits one singleton
 //     projection per aggregate (`OrderTotals`, `CustomerTotals`), and the ui
 //     scaffold grows the `Home` page a matching row of KPI tiles.  Both halves
 //     derive the projection name the same way, so a tile can never bind a
@@ -36,7 +36,7 @@
 
 system DashboardShop {
     subdomain Sales {
-        context Orders has scaffoldHandlers, scaffoldDashboard {
+        context Orders has handlers, dashboard {
             enum OrderStatus { Draft, Confirmed, Cancelled }
 
             aggregate Customer {
@@ -84,7 +84,7 @@ system DashboardShop {
         }
     }
 
-    api SalesApi has scaffoldApi(of: Sales)
+    api SalesApi has routes(of: Sales)
 
     storage primarySql { type: postgres }
     resource ordersState { for: Orders, kind: state, use: primarySql }

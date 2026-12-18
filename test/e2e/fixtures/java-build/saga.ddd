@@ -7,7 +7,7 @@
 // on the `gradle testClasses bootJar` gate.
 system FulfillmentSys {
   subdomain Fulfillment {
-    context Fulfillment has scaffoldHandlers {
+    context Fulfillment has handlers {
       aggregate Order {
         customerId: string
         status: string
@@ -53,7 +53,7 @@ system FulfillmentSys {
     }
   }
 
-  api FulfillmentApi has scaffoldApi(of: Fulfillment)
+  api FulfillmentApi has routes(of: Fulfillment)
   storage pg { type: postgres }
   resource fulfillmentState { for: Fulfillment, kind: state, use: pg }
   deployable api {

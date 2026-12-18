@@ -27,10 +27,10 @@ import { nodeFile } from "../_helpers/node-layout.js";
 const SRC = `
 system MC {
   subdomain S {
-    context Alpha has scaffoldHandlers {
+    context Alpha has handlers {
       aggregate Widget { name: string  operation rename(n: string) { name := n } }
     }
-    context Beta has scaffoldHandlers {
+    context Beta has handlers {
       aggregate Job persistedAs: eventLog {
         label: string
         create start() { emit Started { job: id } }
@@ -47,7 +47,7 @@ system MC {
       }
     }
   }
-  api A has scaffoldApi(of: S)
+  api A has routes(of: S)
   storage pg { type: postgres }
   resource alphaState { for: Alpha, kind: state, use: pg }
   resource betaLog { for: Beta, kind: eventLog, use: pg }

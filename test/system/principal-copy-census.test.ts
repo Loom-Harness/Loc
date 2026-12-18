@@ -49,8 +49,8 @@ system S {
   user { id: string  tenantId: string  role: string  permissions: string[]  nickname: string? }
   tenancy by user.tenantId of Org
   subdomain M {
-    context C has scaffoldHandlers {
-      aggregate Org has crudish { name: string }
+    context C has handlers {
+      aggregate Org has crud { name: string }
       policy { write Org requires currentUser.role == admin }
       aggregate Note audited is tenantOwned, auditable {
         body: string
@@ -59,7 +59,7 @@ system S {
         destroy { }
       }
       event NoteFiled { note: Note id }
-      aggregate Receipt is tenantOwned has crudish { n: int }
+      aggregate Receipt is tenantOwned has crud { n: int }
       workflow ack {
         note: Note id
         create(e: NoteFiled) by e.note { let r = Receipt.create(n: 1) }
@@ -68,7 +68,7 @@ system S {
   }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  api A has scaffoldApi(of: M)
+  api A has routes(of: M)
   deployable api { platform: node contexts: [C] dataSources: [st] serves: A port: 3000 auth: required }
 }
 `;

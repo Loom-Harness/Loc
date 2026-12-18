@@ -26,15 +26,15 @@
 // for no added coverage.
 system FileStore {
   subdomain Docs {
-    context Attachments has scaffoldHandlers, scaffoldGet(of: ByTitle) {
-      aggregate Attachment has crudish {
+    context Attachments has handlers, getHandler(of: ByTitle) {
+      aggregate Attachment has crud {
         title: string
         doc: File?
       }
       criterion ByTitle(title: string) of Attachment = this.title == title
     }
   }
-  api DocsApi has scaffoldApi(of: Docs), scaffoldGetApi(of: ByTitle)
+  api DocsApi has routes(of: Docs), getRoute(of: ByTitle)
   storage primary { type: postgres }
   storage uploads { type: localDisk }
   resource docsState { for: Attachments, kind: state, use: primary, index: [Attachment.title] }

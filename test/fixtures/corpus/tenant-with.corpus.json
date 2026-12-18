@@ -11,7 +11,7 @@
     "vanilla"
   ],
   "apiCaller": {
-    "//": "The fixture's subject is the reactor to `PlanRepriced`; the CRUD surface `crudish` derives around it is driven elsewhere.  The registry (`Org`) serves no rows the harness principal can read.",
+    "//": "The fixture's subject is the reactor to `PlanRepriced`; the CRUD surface `crud` derives around it is driven elsewhere.  The registry (`Org`) serves no rows the harness principal can read.",
     "uncalled": {
       "route:POST /api/orgs": "tenantRegistryRow",
       "route:GET /api/orgs/{id}": "tenantRegistryRow",

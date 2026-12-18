@@ -23,10 +23,10 @@ const SOURCE = `
 system PS {
   user { id: guid  name: string }
   subdomain D {
-    context Shop has scaffoldHandlers {
+    context Shop has handlers {
       stamp onCreate { createdAt := now()  createdBy := currentUser }
       stamp onUpdate { updatedAt := now() }
-      aggregate Order has crudish {
+      aggregate Order has crud {
         code: string
         createdAt: datetime
         updatedAt: datetime
@@ -34,7 +34,7 @@ system PS {
       }
     }
   }
-  api A has scaffoldApi(of: D)
+  api A has routes(of: D)
   storage primary { type: postgres }
   resource st { for: Shop, kind: state, use: primary }
   deployable api { platform: dotnet, contexts: [Shop], dataSources: [st], serves: A, port: 8081, auth: required }
@@ -66,7 +66,7 @@ describe(".NET lifecycle stamping (AuditableInterceptor)", () => {
 system TS {
   user { id: guid  tenantId: string }
   subdomain D {
-    context Ledger has scaffoldHandlers {
+    context Ledger has handlers {
       stamp onCreate { tenantId := currentUser.tenantId }
       aggregate Account {
         tenantId: string internal
@@ -75,7 +75,7 @@ system TS {
       }
     }
   }
-  api A has scaffoldApi(of: D)
+  api A has routes(of: D)
   storage primary { type: postgres }
   resource st { for: Ledger, kind: state, use: primary }
   deployable api { platform: dotnet, contexts: [Ledger], dataSources: [st], serves: A, port: 8081, auth: required }
@@ -107,12 +107,12 @@ system PS {
   user { id: string  tenantId: string }
   tenancy by user.tenantId of Org
   subdomain D {
-    context Orgs has scaffoldHandlers {
-      aggregate Org has crudish { name: string  derived display: string = name }
+    context Orgs has handlers {
+      aggregate Org has crud { name: string  derived display: string = name }
       policy { write Org requires currentUser.isSystem }
     }
-    context Shop has scaffoldHandlers {
-      aggregate Thing is tenantOwned, auditable has crudish {
+    context Shop has handlers {
+      aggregate Thing is tenantOwned, auditable has crud {
         name: string
         derived display: string = name
       }

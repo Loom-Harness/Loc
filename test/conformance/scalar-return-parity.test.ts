@@ -24,14 +24,14 @@ import { platformSource } from "../fixtures/corpus/backends.js";
  *  void op (`touch()`) for the 204 contrast, hosted on `<platform>`. */
 const system = (platform: string): string => `
 system Shop {
-  subdomain Sales { context Shop has scaffoldHandlers {
-    aggregate Order has crudish {
+  subdomain Sales { context Shop has handlers {
+    aggregate Order has crud {
       code: string
       operation describe(): string { return code }
       operation touch() { code := code }
     }
   } }
-  api OApi has scaffoldApi(of: Sales)
+  api OApi has routes(of: Sales)
   storage pg { type: postgres }
   resource st { for: Shop, kind: state, use: pg }
   deployable api { platform: ${platformSource(platform)} contexts: [Shop] dataSources: [st] serves: OApi port: 4000 }

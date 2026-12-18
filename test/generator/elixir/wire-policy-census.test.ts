@@ -208,8 +208,8 @@ describe("elixir wire-policy census — ingress", () => {
 describe("elixir wire-policy census — emitted guard", () => {
   const SYSTEM = `system Strict {
   subdomain S {
-    context C has scaffoldHandlers {
-      aggregate Product has crudish {
+    context C has handlers {
+      aggregate Product has crud {
         name: string
         price: money
         qty: int
@@ -219,7 +219,7 @@ describe("elixir wire-policy census — emitted guard", () => {
       }
     }
   }
-  api A has scaffoldApi(of: S)
+  api A has routes(of: S)
   storage primary { type: postgres }
   resource st { for: C, kind: state, use: primary }
   deployable d { platform: elixir design: coreComponents contexts: [C] dataSources: [st] serves: A port: 4000 }

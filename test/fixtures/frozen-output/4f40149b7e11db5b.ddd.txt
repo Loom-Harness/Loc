@@ -1,15 +1,15 @@
 
 system S {
   subdomain Notes {
-    context NotesCtx has scaffoldHandlers {
-      aggregate Note has crudish {
+    context NotesCtx has handlers {
+      aggregate Note has crud {
         title: string
         archived: bool
         operation archive() { archived := true }
       }
     }
   }
-  api NotesApi has scaffoldApi(of: Notes)
+  api NotesApi has routes(of: Notes)
   storage db { type: postgres }
   resource notesState { for: NotesCtx, kind: state, use: db }
   deployable api { platform: node  contexts: [NotesCtx]  dataSources: [notesState]  serves: NotesApi  port: 3000 }

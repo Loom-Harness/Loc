@@ -13,7 +13,7 @@
 // compiles both paths rather than only the new one.
 system MessagedRules {
   subdomain Sales {
-    context Catalog has scaffoldHandlers {
+    context Catalog has handlers {
       valueObject Sku {
         code: string
         // Value-object invariants reach the wire through the `<Vo>Request`
@@ -89,7 +89,7 @@ system MessagedRules {
       }
     }
   }
-  api CatalogApi has scaffoldApi(of: Sales) {
+  api CatalogApi has routes(of: Sales) {
     route GET "/products/by_name/{n}" -> Catalog.ListProductsByName
   }
   storage primary { type: postgres }

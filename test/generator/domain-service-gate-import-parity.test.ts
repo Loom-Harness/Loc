@@ -36,7 +36,7 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 const SRC = (platform: string) => `
 system C7 {
   subdomain S {
-    context Ord has scaffoldHandlers {
+    context Ord has handlers {
       aggregate Order {
         code: string
         quantity: int = 0
@@ -54,7 +54,7 @@ system C7 {
       }
     }
   }
-  api OrdApi has scaffoldApi(of: S)
+  api OrdApi has routes(of: S)
   storage primary { type: postgres }
   resource ordState { for: Ord, kind: state, use: primary }
   deployable d {

@@ -383,7 +383,7 @@ export function buildAngularApiModule(
   const byIdFn = `use${single}ById`;
   const createFn = `useCreate${single}`;
   const deleteFn = `useDelete${single}`;
-  // The canonical destroy (declared `destroy { }` or via `crudish`) drives the
+  // The canonical destroy (declared `destroy { }` or via `crud`) drives the
   // `DELETE /<tag>/{id}` route + `useDelete<Agg>` factory the `DestroyForm`
   // renderer hoists.  Plain aggregates' modules stay delete-free.
   const hasDelete = contractOps.some((o) => o.kind === "destroy");

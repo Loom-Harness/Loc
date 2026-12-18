@@ -15,13 +15,13 @@ import { javaFile } from "../../_helpers/java-layout.js";
 const SRC = `
 system Shop {
   subdomain Sales {
-    context Orders has scaffoldHandlers {
+    context Orders has handlers {
       enum Status { pending, confirmed }
       valueObject Address {
         city: string
         zip: string
       }
-      aggregate Order has crudish {
+      aggregate Order has crud {
         code: string
         status: Status
         shipTo: Address
@@ -47,7 +47,7 @@ system Shop {
       }
     }
   }
-  api OrdersApi has scaffoldApi(of: Sales)
+  api OrdersApi has routes(of: Sales)
   storage primary { type: postgres }
   resource ordersState { for: Orders, kind: state, use: primary }
   deployable shopApi {
@@ -131,14 +131,14 @@ describe("java generator — DTO records (S5)", () => {
     const src = `
 system S {
   subdomain Core {
-    context C has scaffoldHandlers {
-      aggregate Squad is softDeletable has crudish {
+    context C has handlers {
+      aggregate Squad is softDeletable has crud {
         name: string
         apiKey: string secret
       }
     }
   }
-  api A has scaffoldApi(of: Core)
+  api A has routes(of: Core)
   storage pg { type: postgres }
   resource cs { for: C, kind: state, use: pg }
   deployable api { platform: java contexts: [C] serves: A dataSources: [cs] port: 8080 }
@@ -279,21 +279,21 @@ describe("java generator — wire validators + advice (S5)", () => {
     expect(advice).toContain("var code = fieldErrorCode(err);");
   });
 
-  it("mirrors create wire constraints onto the crudish update validator (SYS-1)", async () => {
-    // M-T6.8/SYS-1: the crudish `update` command's validator carries the SAME
+  it("mirrors create wire constraints onto the crud update validator (SYS-1)", async () => {
+    // M-T6.8/SYS-1: the crud `update` command's validator carries the SAME
     // field constraints as create, so an invalid update is rejected at the
     // `@Valid` boundary (422) instead of reaching the domain floor.
     const src = `
 system Demo {
   subdomain S {
-    context C has scaffoldHandlers {
-      aggregate Account has crudish {
+    context C has handlers {
+      aggregate Account has crud {
         handle: string
         invariant handle.length > 0
       }
     }
   }
-  api AccountApi has scaffoldApi(of: S)
+  api AccountApi has routes(of: S)
   storage primary { type: postgres }
   resource cState { for: C, kind: state, use: primary }
   deployable api { platform: java contexts: [C] dataSources: [cState] serves: AccountApi port: 8080 }
@@ -383,19 +383,19 @@ system Demo {
 // Spring's own `ResponseEntity.notFound().build()` is a bare 404 with an EMPTY
 // BODY: it never reaches the `@RestControllerAdvice` and so carries none of the
 // five RFC-9457 members RS-22 requires on ANY error response — the defect RS-27
-// fixed on the by-id read.  A `scaffoldGet` route's miss must throw the shared
+// fixed on the by-id read.  A `getHandler` route's miss must throw the shared
 // not-found carrier instead, so it answers the same envelope as every other 404.
 // ---------------------------------------------------------------------------
 
 const ABSENCE_SRC = `
 system Abs {
   subdomain S {
-    context C has scaffoldHandlers, scaffoldGet(of: ByCode) {
-      aggregate Order has crudish { code: string }
+    context C has handlers, getHandler(of: ByCode) {
+      aggregate Order has crud { code: string }
       criterion ByCode(code: string) of Order = this.code == code
     }
   }
-  api A has scaffoldApi(of: S), scaffoldGetApi(of: ByCode)
+  api A has routes(of: S), getRoute(of: ByCode)
   storage primary { type: postgres }
   resource cState { for: C, kind: state, use: primary }
   deployable api { platform: java contexts: [C] dataSources: [cState] serves: A port: 8080 }
@@ -405,7 +405,7 @@ system Abs {
 const ABS_ROOT = "api/src/main/java/com/loom/api";
 
 describe("java generator — single-row read absence 404 (RS-22/RS-27)", () => {
-  it("a scaffoldGet miss throws through the shared producer", async () => {
+  it("a getHandler miss throws through the shared producer", async () => {
     const files_ = await generateSystemFiles(ABSENCE_SRC);
     const routes = javaFile(files_, `${ABS_ROOT}/api/ARoutesController.java`)!;
     // Premise: the route really is mounted, so the assertions below are about

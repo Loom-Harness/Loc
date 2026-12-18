@@ -11,7 +11,7 @@ import { parseRaw, parseString } from "../../_helpers/parse.js";
 const ctx = (members: string) => `
 system S {
   subdomain Sub { context C {
-    aggregate Ticket has crudish {
+    aggregate Ticket has crud {
       customer: string
       open: bool
       operation touch() { open := true }

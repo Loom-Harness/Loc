@@ -1,4 +1,4 @@
-// `scaffoldHandlers` over operations whose result is an expected failure
+// `handlers` over operations whose result is an expected failure
 // (`T or E`).  The generated commandHandler returns the operation's result —
 //
 //   commandHandler SettleOrder(cmd: SettleOrderCommand): int or Unsettled {
@@ -12,9 +12,9 @@
 // the aggregate itself (`close` returns `this`) answers its `OrderResponse`.
 system ScaffoldHandlersOrE {
   subdomain Shop {
-    context Sales has scaffoldHandlers {
+    context Sales has handlers {
       error Unsettled { code: string }
-      aggregate Order has crudish(updateOnly: true) {
+      aggregate Order has crud(updateOnly: true) {
         code: string
         paid: int
         create(code: string, paid: int) {
@@ -38,7 +38,7 @@ system ScaffoldHandlersOrE {
       }
     }
   }
-  api ShopApi has scaffoldApi(of: Shop) {
+  api ShopApi has routes(of: Shop) {
     httpStatus Unsettled -> 409
     route POST "/settle/{id}" send Sales.SettleOrderCommand
     route POST "/close/{id}" send Sales.CloseOrderCommand

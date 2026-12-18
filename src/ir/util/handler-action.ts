@@ -9,10 +9,10 @@
 // aggregate's own route for that action would.  The entry surface reads this
 // to give such a route the action's entry kind, so every promise stated about
 // the action (gates, tenant floor, If-Match, merge-patch) holds on the route
-// whether `scaffoldHandlers` wrote the body or the author did.
+// whether `handlers` wrote the body or the author did.
 //
 // The answer is derived from the body's statements alone, never from which
-// macro wrote it: an unfolded `scaffoldHandlers` body is the same action.  A
+// macro wrote it: an unfolded `handlers` body is the same action.  A
 // body that does anything more (a second load, an emit, a `requires` of its
 // own, a criterion read) is no single action and answers undefined.
 //

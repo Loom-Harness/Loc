@@ -19,7 +19,7 @@
 //   header      #7196 + #7277   `with a, b(x)` → `is a, has b(x)`; `implements C` → `is C`;
 //                               aggregate `audited` → `is changeAudited`; `auditable` →
 //                               `timestamped, attributed`; callable `audited` removed
-//   macro-names #7197           scaffoldHandlers → handlers, scaffoldApi → routes, …
+//   macro-names #7197           handlers → handlers, routes → routes, …
 //   valueobject #5827/830       `valueobject` → `valueObject`
 //   where       #831            retrieval `where: e` → `where e`
 //   event-sourced #829          workflow `eventSourced` → `persistedAs: eventLog`
@@ -77,13 +77,13 @@ const PRELUDE_CAPS = [
   "accessRecord",
 ];
 const MACRO_RENAMES = {
-  scaffoldHandlers: "handlers",
-  scaffoldGet: "getHandler",
-  scaffoldPaged: "pagedHandler",
-  scaffoldApi: "routes",
-  scaffoldGetApi: "getRoute",
-  scaffoldPagedApi: "pagedRoute",
-  scaffoldDashboard: "dashboard",
+  handlers: "handlers",
+  getHandler: "getHandler",
+  pagedHandler: "pagedHandler",
+  routes: "routes",
+  getRoute: "getRoute",
+  pagedRoute: "pagedRoute",
+  dashboard: "dashboard",
   shareable: "sharing",
   tenantMembership: "membership",
 };

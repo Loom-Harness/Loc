@@ -10,8 +10,8 @@ system Ledgers {
   roles { auditor }
   user { id: string  role: string }
   subdomain Books {
-    context Accounts has scaffoldHandlers {
-      aggregate Ledger has crudish {
+    context Accounts has handlers {
+      aggregate Ledger has crud {
         title: string
         amount: money mask unless currentUser.role == auditor
         flagged: bool mask unless currentUser.role == auditor
@@ -21,7 +21,7 @@ system Ledgers {
       }
     }
   }
-  api LedgerApi has scaffoldApi(of: Books)
+  api LedgerApi has routes(of: Books)
   storage db { type: postgres }
   resource ledgerState { for: Accounts, kind: state, use: db }
   ui App has scaffold(subdomains: [Books]) { api Books: LedgerApi }

@@ -108,7 +108,7 @@ describe("java generator — shape: embedded", () => {
       "        code: string\n        tagIds: Tag id[]\n",
     ).replace(
       "      criterion OrdersByCode",
-      "      aggregate Tag has crudish { label: string }\n      criterion OrdersByCode",
+      "      aggregate Tag has crud { label: string }\n      criterion OrdersByCode",
     );
     // No longer gated — it generates and validates clean.
     const loom = await buildLoomModel(withRefColl);

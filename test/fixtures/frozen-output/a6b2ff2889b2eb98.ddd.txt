@@ -1,7 +1,7 @@
 
   system S {
-    subdomain D { context C has scaffoldHandlers {
-      aggregate Order has crudish {
+    subdomain D { context C has handlers {
+      aggregate Order has crud {
         tally: int
         operation settle(base: int) extern { precondition base > 0 }
       }
@@ -14,7 +14,7 @@
         function score(event: int, base: int): int = event + base
       }
     }}
-    api A has scaffoldApi(of: D)
+    api A has routes(of: D)
     storage pg { type: postgres }
     resource cState { for: C, kind: state, use: pg }
     deployable d { platform: dotnet  contexts: [C]  dataSources: [cState]  serves: A  port: 3000 }

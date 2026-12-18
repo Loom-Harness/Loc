@@ -26,7 +26,7 @@
 // are fixed separately; the key returns the day each one does.
 system ProjectionVoRow {
   subdomain Orders {
-    context Orders has scaffoldHandlers {
+    context Orders has handlers {
       valueObject Stamp {
         atTime: datetime
         who: string
@@ -38,7 +38,7 @@ system ProjectionVoRow {
         note: string?
       }
 
-      aggregate Order has crudish {
+      aggregate Order has crud {
         customer: string
         operation place() {
           emit OrderPlaced {
@@ -76,7 +76,7 @@ system ProjectionVoRow {
     }
   }
 
-  api OrdersApi has scaffoldApi(of: Orders)
+  api OrdersApi has routes(of: Orders)
   storage pg { type: postgres }
   resource ordersState { for: Orders, kind: state, use: pg }
   deployable d {

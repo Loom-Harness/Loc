@@ -4,8 +4,8 @@
 // changes and its version moves by one.
 system WorkflowOpTwiceEmitting {
   subdomain Stock {
-    context Stock has scaffoldHandlers {
-      aggregate Bin has crudish {
+    context Stock has handlers {
+      aggregate Bin has crud {
         name: string
         stock: int
 
@@ -29,7 +29,7 @@ system WorkflowOpTwiceEmitting {
     }
   }
 
-  api StockApi has scaffoldApi(of: Stock)
+  api StockApi has routes(of: Stock)
   storage pg { type: postgres }
   resource stockState { for: Stock, kind: state, use: pg }
   deployable d {

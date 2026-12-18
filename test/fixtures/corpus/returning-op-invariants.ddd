@@ -3,8 +3,8 @@
 // answers 422 with the row untouched, instead of committing `qty = -3`.
 system ReturningOpInvariants {
   subdomain Stock {
-    context Counters has scaffoldHandlers {
-      aggregate Counter has crudish {
+    context Counters has handlers {
+      aggregate Counter has crud {
         qty: int
         invariant qty >= 0
 
@@ -21,7 +21,7 @@ system ReturningOpInvariants {
     }
   }
 
-  api StockApi has scaffoldApi(of: Stock)
+  api StockApi has routes(of: Stock)
 
   storage primary { type: postgres }
   resource countersState { for: Counters, kind: state, use: primary }
@@ -41,7 +41,7 @@ system ReturningOpInvariants {
     expect(api.counters.shrinkAndRead(c, { by: 10 })).toThrow(422)
     expect(api.counters.getById(c).qty).toBe(3)
 
-    // The rest of the crudish surface, so every derived route has a caller.
+    // The rest of the crud surface, so every derived route has a caller.
     expect(api.counters.all().total).toBe(1)
     api.counters.update(c, { qty: 2 })
     api.counters.destroy(c)

@@ -17,13 +17,13 @@ system S {
     context Products {
       enum Tier { Basic, Premium }
       valueObject Dimensions { width: int  height: int }
-      aggregate Product has crudish { name: string  price: Cost  tier: Tier }
+      aggregate Product has crud { name: string  price: Cost  tier: Tier }
     }
   }
   subdomain Sales {
-    context Orders has scaffoldHandlers {
+    context Orders has handlers {
       published event OrderPlaced { order: Order id }
-      aggregate Order has crudish {
+      aggregate Order has crud {
         product: Products.Product id
         region: Region
         lines: OrderLine[]
@@ -32,7 +32,7 @@ system S {
     }
   }
   context Loose {
-    aggregate Note has crudish { text: string }
+    aggregate Note has crud { text: string }
   }
   deployable api { platform: node contexts: [Orders, Products, Loose] port: 3000  serves: none }
 }
@@ -123,37 +123,37 @@ describe("codeLayout", () => {
 const GROUPS = `
 system S {
   subdomain Sales {
-    context Orders has scaffoldHandlers {
+    context Orders has handlers {
       published enum Priority { Low, High }
       published valueObject Stamp { by: string  tier: Tier }
       published enum Tier { A, B }
       enum Internal { X, Y }
       published event OrderPlaced { order: Order id, customer: Customers.Customer id, priority: Priority, stamp: Stamp }
       event OrderNoted { order: Order id, customer: Customers.Customer id }
-      aggregate Order has crudish { note: string }
+      aggregate Order has crud { note: string }
     }
-    context Customers has scaffoldHandlers {
+    context Customers has handlers {
       published event CustomerFlagged { customer: Customer id, lastOrder: Orders.Order id }
-      aggregate Customer has crudish { name: string }
+      aggregate Customer has crud { name: string }
     }
-    context Billing has scaffoldHandlers {
+    context Billing has handlers {
       published event Billed { invoice: Invoice id, ledger: Ledger.Entry id }
-      aggregate Invoice has crudish { total: int }
+      aggregate Invoice has crud { total: int }
     }
-    context Ledger has scaffoldHandlers {
+    context Ledger has handlers {
       published event Posted { entry: Entry id, shipment: Shipping.Shipment id }
-      aggregate Entry has crudish { amount: int }
+      aggregate Entry has crud { amount: int }
     }
-    context Shipping has scaffoldHandlers {
+    context Shipping has handlers {
       published event Shipped { shipment: Shipment id, invoice: Billing.Invoice id }
-      aggregate Shipment has crudish { ref: string }
+      aggregate Shipment has crud { ref: string }
     }
-    context Catalog has scaffoldHandlers {
+    context Catalog has handlers {
       published event Listed { order: Orders.Order id }
-      aggregate Item has crudish { sku: string }
+      aggregate Item has crud { sku: string }
     }
   }
-  api SalesApi has scaffoldApi(of: Sales)
+  api SalesApi has routes(of: Sales)
   deployable d {
     platform: node
     contexts: [Orders, Customers, Billing, Ledger, Shipping, Catalog]

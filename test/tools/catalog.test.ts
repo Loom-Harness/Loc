@@ -156,7 +156,7 @@ describe("agent-tool catalog", () => {
   deployable api { platform: node, contexts: [Sales], dataSources: [st], serves: none
 }
   subdomain Selling { context Sales {
-    aggregate Order has crudish { reference: string }
+    aggregate Order has crud { reference: string }
   } }
 }
 `;
@@ -181,7 +181,7 @@ describe("agent-tool catalog", () => {
   deployable api { platform: node, contexts: [Sales], dataSources: [st], serves: none
 }
   subdomain Selling { context Sales {
-    aggregate Order has crudish { reference: string }
+    aggregate Order has crud { reference: string }
   } }
 }
 `;
@@ -199,7 +199,7 @@ describe("agent-tool catalog", () => {
   deployable api { platform: node, contexts: [Sales], dataSources: [st], serves: none
 }
   subdomain Selling { context Sales {
-    aggregate Order has crudish { reference: string }
+    aggregate Order has crud { reference: string }
   } }
 }
 `;
@@ -228,7 +228,7 @@ describe("agent-tool catalog", () => {
   resource st { for: Sales, kind: state, use: primary }
   deployable api { platform: node, contexts: [Sales], dataSources: [st], serves: none }
   subdomain Selling { context Sales {
-    aggregate Order has crudish { ${fields} }
+    aggregate Order has crud { ${fields} }
   } }
 }
 `;

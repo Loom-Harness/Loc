@@ -33,7 +33,7 @@ import { javaFile } from "../../_helpers/java-layout.js";
 const javaSystem = (cap: string) => `
   system Shop {
     subdomain Sales {
-      context Ordering has scaffoldHandlers {
+      context Ordering has handlers {
         aggregate Customer ${cap} {
           email: string
           name: string
@@ -41,7 +41,7 @@ const javaSystem = (cap: string) => `
         }
       }
     }
-    api SalesApi has scaffoldApi(of: Sales)
+    api SalesApi has routes(of: Sales)
     storage primarySql { type: postgres }
     resource ordState { for: Ordering, kind: state, use: primarySql }
     deployable api {
@@ -141,7 +141,7 @@ describe("java generator — versioned optimistic-concurrency", () => {
     const files = await generateSystemFiles(`
       system ES {
         subdomain D {
-          context C has scaffoldHandlers {
+          context C has handlers {
             event Credited { account: Ledger id, amount: int }
             aggregate Ledger persistedAs: eventLog {
               balance: int
@@ -151,7 +151,7 @@ describe("java generator — versioned optimistic-concurrency", () => {
             }
           }
         }
-        api A has scaffoldApi(of: D)
+        api A has routes(of: D)
         storage primarySql { type: postgres }
         resource st { for: C, kind: eventLog, use: primarySql }
         deployable api {
@@ -231,7 +231,7 @@ describe("java generator — versioned optimistic-concurrency", () => {
   const inheritedSystem = (using: string) => `
   system Fleet {
     subdomain D {
-      context Yard has scaffoldHandlers {
+      context Yard has handlers {
         abstract aggregate Vehicle {
           name: string
         }
@@ -241,7 +241,7 @@ describe("java generator — versioned optimistic-concurrency", () => {
         }
       }
     }
-    api A has scaffoldApi(of: D)
+    api A has routes(of: D)
     storage primarySql { type: postgres }
     resource st { for: Yard, kind: state, use: primarySql, inheritanceUsing: { Vehicle: ${using} } }
     deployable api {

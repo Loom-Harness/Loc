@@ -478,14 +478,14 @@ describe("aggregate inheritance — storage gate + ownTable emission (I2/I3)", (
   const OWN_TABLE = `
 system Sys {
   subdomain Parties {
-    context Parties has scaffoldHandlers {
+    context Parties has handlers {
       abstract aggregate Party { name: string email: string }
       aggregate Customer extends Party { creditLimit: decimal }
     }
   }
   storage primary { type: postgres }
   resource partiesState { for: Parties, kind: state, use: primary, inheritanceUsing: { Party: ownTable, Customer: ownTable } }
-  api PartiesApi has scaffoldApi(of: Parties)
+  api PartiesApi has routes(of: Parties)
   deployable api {
     platform: node
     contexts: [Parties]
@@ -602,7 +602,7 @@ system Storage {
   const TPC_TWO_CONCRETE = (platform: string, port: number) => `
 system Sys {
   subdomain Parties {
-    context Parties has scaffoldHandlers {
+    context Parties has handlers {
       abstract aggregate Party { name: string email: string }
       aggregate Customer extends Party { creditLimit: decimal }
       aggregate Supplier extends Party { rating: int }
@@ -610,7 +610,7 @@ system Sys {
   }
   storage primary { type: postgres }
   resource partiesState { for: Parties, kind: state, use: primary, inheritanceUsing: { Party: ownTable, Customer: ownTable, Supplier: ownTable } }
-  api PartiesApi has scaffoldApi(of: Parties)
+  api PartiesApi has routes(of: Parties)
   deployable api { platform: ${platformSource(platform)} contexts: [Parties] dataSources: [partiesState] port: ${port} serves: PartiesApi }
 }`;
 
@@ -679,7 +679,7 @@ describe("aggregate inheritance — sharedTable/TPH emission on Hono (I2)", () =
   const TPH = `
 system Sys {
   subdomain Parties {
-    context Parties has scaffoldHandlers {
+    context Parties has handlers {
       abstract aggregate Party { name: string email: string }
       aggregate Customer extends Party { creditLimit: decimal }
       aggregate Supplier extends Party { taxId: string }
@@ -687,7 +687,7 @@ system Sys {
   }
   storage primary { type: postgres }
   resource partiesState { for: Parties, kind: state, use: primary, inheritanceUsing: { Party: sharedTable } }
-  api PartiesApi has scaffoldApi(of: Parties)
+  api PartiesApi has routes(of: Parties)
   deployable api { platform: node contexts: [Parties] dataSources: [partiesState] port: 3000 serves: PartiesApi }
 }`;
 
@@ -876,7 +876,7 @@ system Storage {
     const SRC = `
 system Sys {
   subdomain Parties {
-    context Parties has scaffoldHandlers {
+    context Parties has handlers {
       abstract aggregate Party { name: string email: string }
       aggregate Customer extends Party {
         creditLimit: decimal
@@ -888,7 +888,7 @@ system Sys {
   }
   storage primary { type: postgres }
   resource partiesState { for: Parties, kind: state, use: primary, inheritanceUsing: { Party: sharedTable } }
-  api PartiesApi has scaffoldApi(of: Parties)
+  api PartiesApi has routes(of: Parties)
   deployable api { platform: node contexts: [Parties] dataSources: [partiesState] port: 3000 serves: PartiesApi }
 }`;
     const files = await generateSystemFiles(SRC);

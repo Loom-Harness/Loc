@@ -1,4 +1,4 @@
-// `scaffoldDashboard` emits a per-day SERIES beside the singleton totals
+// `dashboard` emits a per-day SERIES beside the singleton totals
 // (M-T1.3 Phase 5) — the read model a dashboard chart plots.
 //
 // It rides the GROUPED read model (M-T4.2) on the catalogued
@@ -19,7 +19,7 @@ import { parseString } from "../_helpers/parse.js";
 
 async function projections(body: string) {
   const { model } = await parseString(
-    `system S { subdomain D { context Orders has scaffoldDashboard {
+    `system S { subdomain D { context Orders has dashboard {
       ${body}
       } } }`,
     { validate: false },
@@ -28,7 +28,7 @@ async function projections(body: string) {
   return allContexts(loom).find((c) => c.name === "Orders")?.projections ?? [];
 }
 
-describe("scaffoldDashboard per-day series", () => {
+describe("dashboard per-day series", () => {
   it("emits <Agg>PerDay as a GROUPED projection on the startOfDay bucket", async () => {
     const ps = await projections("aggregate Order { code: string  placedAt: datetime }");
     const series = ps.find((p) => p.name === "OrderPerDay");
@@ -44,7 +44,7 @@ describe("scaffoldDashboard per-day series", () => {
   it("prefers a declared `createdAt` over another datetime — the created-per-day series", async () => {
     // NOTE: a `createdAt` contributed by the `auditable` CAPABILITY may not be
     // visible here — macro expansion is source order, so the capability has
-    // not necessarily expanded when `scaffoldDashboard` runs, and the series
+    // not necessarily expanded when `dashboard` runs, and the series
     // then falls back to the first declared datetime.  That is a real ordering
     // caveat, not a preference this test can assert; it asserts the preference
     // for a DECLARED field, which is what the derivation guarantees.

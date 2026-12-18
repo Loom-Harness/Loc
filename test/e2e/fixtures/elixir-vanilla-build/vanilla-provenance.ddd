@@ -13,8 +13,8 @@
 // off the Ecto struct (M-T1.19) — and this gate proves that HEEx compiles.
 system Ordering {
   subdomain Sales {
-    context Orders has scaffoldHandlers {
-      aggregate Order has crudish {
+    context Orders has handlers {
+      aggregate Order has crud {
         quantity: int
         unitPrice: int
         discount: int
@@ -38,7 +38,7 @@ system Ordering {
       }
     }
   }
-  api OrdersApi has scaffoldApi(of: Sales)
+  api OrdersApi has routes(of: Sales)
   ui Web has scaffold(subdomains: [Sales]) { }
   storage pg { type: postgres }
   resource orderState { for: Orders, kind: state, use: pg }

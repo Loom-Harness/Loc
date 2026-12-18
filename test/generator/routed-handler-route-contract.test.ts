@@ -1,6 +1,6 @@
 // The routed-handler route contract, uniform across the five backends: a routed
 // `queryHandler` (hand-written `route GET … -> Ctx.Handler`, or the
-// `scaffoldGet` + `scaffoldGetApi` pair) answers
+// `getHandler` + `getRoute` pair) answers
 //   - a `T?` entity miss as the find-absence 404, never a `toWire(null)` crash
 //     or an empty-bodied 200;
 //   - a `money` query param through the RS-42 grammar guard on .NET;
@@ -18,8 +18,8 @@ type Platform = (typeof PLATFORMS)[number];
 const src = (platform: Platform) => `
 system S {
   subdomain Sales {
-    context Orders has scaffoldHandlers {
-      aggregate Order has crudish { code: string  total: money }
+    context Orders has handlers {
+      aggregate Order has crud { code: string  total: money }
       criterion ByCode(code: string) of Order = this.code == code
       criterion Uni(result: string, problem: string) of Order = this.code == result
       criterion Big(min: money) of Order = this.total > min
@@ -37,7 +37,7 @@ system S {
       }
     }
   }
-  api A has scaffoldApi(of: Sales) {
+  api A has routes(of: Sales) {
     route GET "/orders/by_code" -> Orders.OrderByCode
     route GET "/orders/uni" -> Orders.OrderByUni
     route GET "/orders/big" -> Orders.OrderBig
@@ -76,12 +76,12 @@ describe("a routed `T?` entity return answers its miss as the find-absence 404",
     const files = await generateSystemFiles(`
 system S {
   subdomain Sales {
-    context Orders has scaffoldHandlers, scaffoldGet(of: ByCode) {
-      aggregate Order has crudish { code: string  total: int }
+    context Orders has handlers, getHandler(of: ByCode) {
+      aggregate Order has crud { code: string  total: int }
       criterion ByCode(code: string) of Order = this.code == code
     }
   }
-  api A has scaffoldApi(of: Sales), scaffoldGetApi(of: ByCode)
+  api A has routes(of: Sales), getRoute(of: ByCode)
   storage pg { type: postgres }
   resource s { for: Orders, kind: state, use: pg }
   deployable d { platform: node, contexts: [Orders], dataSources: [s], serves: A, port: 5001 }

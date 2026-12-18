@@ -63,13 +63,13 @@ function isJson(text: string): boolean {
 const reactSystem = (design: string) => `
 system Shop {
   subdomain Sales {
-    context Orders has scaffoldHandlers {
-      aggregate Customer has crudish {
+    context Orders has handlers {
+      aggregate Customer has crud {
         name: string
       }
     }
   }
-  api SalesApi has scaffoldApi(of: Sales)
+  api SalesApi has routes(of: Sales)
   storage primary { type: postgres }
   resource st { for: Orders, kind: state, use: primary }
   ui WebApp has scaffold(subdomains: [Sales]) {
@@ -95,13 +95,13 @@ system Shop {
 const elixirSystem = (design: string) => `
 system Shop {
   subdomain Sales {
-    context Orders has scaffoldHandlers {
-      aggregate Customer has crudish {
+    context Orders has handlers {
+      aggregate Customer has crud {
         name: string
       }
     }
   }
-  api SalesApi has scaffoldApi(of: Sales)
+  api SalesApi has routes(of: Sales)
   storage primary { type: postgres }
   resource st { for: Orders, kind: state, use: primary }
   ui WebApp has scaffold(subdomains: [Sales]) {

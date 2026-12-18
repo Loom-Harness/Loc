@@ -49,10 +49,10 @@ const FRONTENDS: ReadonlyArray<readonly [string, string]> = [
 
 const COLLIDING = `
 system P {
-  api Pub has scaffoldApi(of: S)
-  subdomain S { context C has scaffoldHandlers {
-    aggregate Tech has crudish { n: string  derived display: string = n }
-    aggregate WorkOrder has crudish {
+  api Pub has routes(of: S)
+  subdomain S { context C has handlers {
+    aggregate Tech has crud { n: string  derived display: string = n }
+    aggregate WorkOrder has crud {
       techId: Tech id?
       at: datetime?
       derived display: string = "w"

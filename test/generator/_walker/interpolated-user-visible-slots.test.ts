@@ -38,9 +38,9 @@ const selfHosted = (frontend: string): boolean => frontend === "feliz" || fronte
 
 const SYSTEM = (body: string, frontend: string, pack: string): string => `
   system Shop {
-    api ShopApi has scaffoldApi(of: Catalog)
+    api ShopApi has routes(of: Catalog)
     subdomain Catalog {
-      context Cat has scaffoldHandlers {
+      context Cat has handlers {
         aggregate Product { name: string }
       }
     }

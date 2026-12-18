@@ -20,13 +20,13 @@
 // projects null.
 system ProjectionJoinSys {
   subdomain Sales {
-    context Orders has scaffoldHandlers {
-      aggregate Customer has crudish {
+    context Orders has handlers {
+      aggregate Customer has crud {
         name: string
         tier: string
       }
 
-      aggregate Order has crudish {
+      aggregate Order has crud {
         code: string
         total: money
         customerId: Customer id
@@ -54,7 +54,7 @@ system ProjectionJoinSys {
     }
   }
 
-  api OrdersApi has scaffoldApi(of: Sales)
+  api OrdersApi has routes(of: Sales)
 
   storage pg { type: postgres }
   resource ordersState { for: Orders, kind: state, use: pg }

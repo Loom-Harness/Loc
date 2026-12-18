@@ -31,8 +31,8 @@ system X {
   auth { enforcement: opt, oidc { issuer: env("I") clientId: env("C") } }
   subdomain S { context C {
     valueObject Price { amount: decimal  currency: string }
-    aggregate Technician has crudish { fullName: string  derived display: string = fullName }
-    aggregate WorkOrder has crudish { technicianId: Technician id?  priority: int  cost: Price  derived display: string = "wo" }
+    aggregate Technician has crud { fullName: string  derived display: string = fullName }
+    aggregate WorkOrder has crud { technicianId: Technician id?  priority: int  cost: Price  derived display: string = "wo" }
     criterion Mine of WorkOrder = this.technicianId == currentUser.technicianId
     criterion NotMine of WorkOrder = currentUser.technicianId != this.technicianId
     criterion ByTech(t: Technician id?) of WorkOrder = this.technicianId == t

@@ -1,9 +1,9 @@
 // Shared selection + naming logic for the single-row read scaffold macros.
-// `scaffoldGet` (context-targeted) emits the `queryHandler` over one lookup —
+// `getHandler` (context-targeted) emits the `queryHandler` over one lookup —
 // `Repo.find(<Criterion>(args))` or `Repo.getBy(<key>: …)` — and
-// `scaffoldGetApi` (api-targeted) emits the `route` that binds to it, so the
+// `getRoute` (api-targeted) emits the `route` that binds to it, so the
 // two MUST agree on the derived handler name and route path.  Both derive
-// everything here, the way `scaffoldPaged` / `scaffoldPagedApi` share
+// everything here, the way `pagedHandler` / `pagedRoute` share
 // `_paged-shared.ts`.
 //
 // The route answers on the URL a declared repository `find` used to have —

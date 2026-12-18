@@ -15,7 +15,7 @@ import { generateSystemFiles } from "../_helpers/generate.js";
 const HEAD = `
 system SourceMapDemo {
   subdomain Sales {
-    context Orders has scaffoldHandlers {
+    context Orders has handlers {
       aggregate Order {
         customerName: string
         operation confirm() { }
@@ -25,7 +25,7 @@ system SourceMapDemo {
 
   storage primary { type: postgres }
   resource ordersState { for: Orders, kind: state, use: primary }
-  api SalesApi has scaffoldApi(of: Sales)
+  api SalesApi has routes(of: Sales)
   ui SalesUi has scaffold(subdomains: [Sales]) { }
 `;
 
