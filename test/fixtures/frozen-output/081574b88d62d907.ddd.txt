@@ -23,20 +23,18 @@
 // two of its three backends: a sibling row must not move a concrete's count.
 system ProjectionTphSource {
   subdomain Claims {
-    context Claims with scaffoldHandlers {
+    context Claims has handlers {
       enum ClaimStatus { Intake, Closed }
-      abstract aggregate Claim inheritanceUsing: sharedTable {
+      abstract aggregate Claim {
         reference: string
         status: ClaimStatus = Intake
       }
-      aggregate AutoClaim extends Claim with crudish {
+      aggregate AutoClaim extends Claim has crud {
         vehicleVin: string
       }
-      aggregate PropertyClaim extends Claim with crudish {
+      aggregate PropertyClaim extends Claim has crud {
         addressLine: string
       }
-      repository AutoClaims for AutoClaim { }
-      repository PropertyClaims for PropertyClaim { }
 
       // GROUPED arm over the TPH concrete.
       projection AutoClaimsByStatus {
@@ -54,10 +52,9 @@ system ProjectionTphSource {
         select claims = count()
       }
 
-      aggregate Bill with crudish {
+      aggregate Bill has crud {
         amount: Money
       }
-      repository Bills for Bill { }
 
       // WHOLE-TABLE arm summing a value-object leaf.
       projection BillTotals {
@@ -68,9 +65,9 @@ system ProjectionTphSource {
       }
     }
   }
-  api ClaimsApi with scaffoldApi(of: Claims)
+  api ClaimsApi has routes(of: Claims)
   storage primary { type: postgres }
-  resource claimsState { for: Claims, kind: state, use: primary }
+  resource claimsState { for: Claims, kind: state, use: primary, inheritanceUsing: { Claim: sharedTable } }
   deployable d {
     platform: elixir design: coreComponents
     contexts: [Claims]

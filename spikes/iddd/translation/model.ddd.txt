@@ -8,6 +8,7 @@
 import "../kernel.ddd"
 
 system SaaSOvation {
+  roles { platformAdmin }
   user { id: string  tenantId: string  username: string  role: string }
 
   tenancy by user.tenantId of Tenant
@@ -22,7 +23,7 @@ system SaaSOvation {
 // are deliberately NOT modelled (see FINDINGS.md).
 
   subdomain IdentityAccess {
-    context Identity with scaffoldHandlers {
+    context Identity has handlers {
 
       // Enablement (identity/Enablement.java): enabled flag + optional window.
       published valueobject Enablement {
@@ -73,7 +74,7 @@ system SaaSOvation {
         // (loom.tenancy-root-create-ungated); `requires` is only legal as a
         // body statement of a create, not as a header clause.
         create(name: string, description: string) {
-          requires currentUser.role == "platformAdmin"
+          requires currentUser.role == platformAdmin
           emit TenantProvisioned { tenant: id }
         }
 
@@ -133,7 +134,6 @@ system SaaSOvation {
         }
       }
 
-      repository Tenants for Tenant { }
 
       // ----------------------------------------------------------------
       // User — the per-tenant PERSON/profile.  The credential half
@@ -146,7 +146,7 @@ system SaaSOvation {
       published event PersonNameChanged { user: User id, username: string, name: FullName, occurredOn: datetime }
       published event PersonContactInformationChanged { user: User id, username: string, contactInformation: ContactInformation, occurredOn: datetime }
 
-      aggregate User with tenantOwned {
+      aggregate User is tenantOwned {
         username: string immutable check usernameIs3To250: username.length >= 3 && username.length <= 250
         enablement: Enablement
         // Person is a separate entity upstream (with its own tenantId and a
@@ -181,7 +181,6 @@ system SaaSOvation {
         }
       }
 
-      repository Users for User { }
 
       // ----------------------------------------------------------------
       // Group — a set of GroupMembers (users or nested groups).
@@ -197,7 +196,7 @@ system SaaSOvation {
       published event GroupGroupAdded { group: Group id, groupName: string, nestedGroupName: string }
       published event GroupGroupRemoved { group: Group id, groupName: string, nestedGroupName: string }
 
-      aggregate Group with tenantOwned {
+      aggregate Group is tenantOwned {
         name: string check groupNameRequiredAtMost100: name.trim().length >= 1 && name.length <= 100
         description: string check groupDescriptionRequiredAtMost250: description.trim().length >= 1 && description.length <= 250
         members: GroupMember[]
@@ -259,7 +258,6 @@ system SaaSOvation {
         }
       }
 
-      repository Groups for Group { }
 
       // ----------------------------------------------------------------
       // Role — named role backed by an internal group (access/Role.java).
@@ -278,7 +276,7 @@ system SaaSOvation {
       published event GroupAssignedToRole { role: Role id, roleName: string, groupName: string }
       published event GroupUnassignedFromRole { role: Role id, roleName: string, groupName: string }
 
-      aggregate Role with tenantOwned {
+      aggregate Role is tenantOwned {
         name: string check roleNameRequiredAtMost250: name.trim().length >= 1 && name.length <= 250
         description: string check roleDescriptionRequiredAtMost250: description.trim().length >= 1 && description.length <= 250
         supportsNesting: bool = false
@@ -325,14 +323,13 @@ system SaaSOvation {
         }
       }
 
-      repository Roles for Role { }
 
       // ---- multi-aggregate application services ----
 
       // Tenant.provisionGroup: "Tenant is not active."
       workflow provisionGroup {
         create(tenant: Tenant id, name: string, description: string): Group id {
-          let t = Tenants.get(tenant)
+          let t = Tenant.get(tenant)
           precondition groupTenantIsNotActive: t.active
           let g = Group.create(name: name, description: description)
           emit GroupProvisioned { group: g.id, name: name }
@@ -343,7 +340,7 @@ system SaaSOvation {
       // Tenant.provisionRole: "Tenant is not active."
       workflow provisionRole {
         create(tenant: Tenant id, name: string, description: string, supportsNesting: bool): Role id {
-          let t = Tenants.get(tenant)
+          let t = Tenant.get(tenant)
           precondition roleTenantIsNotActive: t.active
           let r = Role.create(name: name, description: description, supportsNesting: supportsNesting)
           emit RoleProvisioned { role: r.id, name: name }
@@ -358,7 +355,7 @@ system SaaSOvation {
       // tenant, not `tenant` — see FINDINGS (tenancy).
       workflow registerUser {
         create(tenant: Tenant id, invitation: string, username: string, enablement: Enablement, name: FullName, contactInformation: ContactInformation): User id {
-          let t = Tenants.get(tenant)
+          let t = Tenant.get(tenant)
           precondition registrationTenantIsNotActive: t.active
           precondition registrationNotAvailable: t.isRegistrationAvailableThrough(invitation, now())
           let u = User.create(username: username, enablement: enablement, name: name, contactInformation: contactInformation)
@@ -369,8 +366,8 @@ system SaaSOvation {
       // Role.assignUser(User) / Group.addUser(User): "User is not enabled."
       workflow assignUserToRole {
         create(role: Role id, user: User id) {
-          let r = Roles.get(role)
-          let u = Users.get(user)
+          let r = Role.get(role)
+          let u = User.get(user)
           precondition roleUserIsNotEnabled: u.isEnabled(now())
           r.assignUser(u.username, u.name.firstName, u.name.lastName, u.contactInformation.emailAddress.address)
         }
@@ -378,16 +375,16 @@ system SaaSOvation {
 
       workflow unassignUserFromRole {
         create(role: Role id, user: User id) {
-          let r = Roles.get(role)
-          let u = Users.get(user)
+          let r = Role.get(role)
+          let u = User.get(user)
           r.unassignUser(u.username)
         }
       }
 
       workflow addUserToGroup {
         create(group: Group id, user: User id) {
-          let g = Groups.get(group)
-          let u = Users.get(user)
+          let g = Group.get(group)
+          let u = User.get(user)
           precondition groupUserIsNotEnabled: u.isEnabled(now())
           g.addUser(u.username)
         }
@@ -395,8 +392,8 @@ system SaaSOvation {
 
       workflow removeUserFromGroup {
         create(group: Group id, user: User id) {
-          let g = Groups.get(group)
-          let u = Users.get(user)
+          let g = Group.get(group)
+          let u = User.get(user)
           g.removeUser(u.username)
         }
       }
@@ -442,7 +439,7 @@ system SaaSOvation {
     // Team: ProductOwner / TeamMember, mirrored from IdentityAccess role
     // assignments (the upstream's RabbitMQ*Listener anti-corruption layer).
     // ------------------------------------------------------------------
-    context Team with scaffoldHandlers {
+    context Team has handlers {
 
       // MemberChangeTracker: guards against out-of-order notifications by
       // remembering when each attribute last changed.
@@ -458,7 +455,7 @@ system SaaSOvation {
       // team/Member.java — abstract base.  Loom forbids behaviour on an
       // abstract base (loom.abstract-aggregate-behavior), so the four change
       // operations are written out twice, once per subtype.
-      abstract aggregate Member inheritanceUsing: ownTable with tenantOwned {
+      abstract aggregate Member is tenantOwned {
         username: string check usernameIsValid: username.trim().length > 0 && username.length <= 250
         firstName: string? check firstNameIsShort: firstName == null || firstName.length <= 50
         lastName: string? check lastNameIsShort: lastName == null || lastName.length <= 50
@@ -469,7 +466,7 @@ system SaaSOvation {
         derived display: string = username
       }
 
-      aggregate ProductOwner extends Member inheritanceUsing: ownTable {
+      aggregate ProductOwner extends Member {
         create(username: string, firstName: string?, lastName: string?, emailAddress: string?, changeTracker: MemberChangeTracker)
 
         operation changeEmailAddress(emailAddress: string, asOf: datetime) {
@@ -499,7 +496,7 @@ system SaaSOvation {
         }
       }
 
-      aggregate TeamMember extends Member inheritanceUsing: ownTable {
+      aggregate TeamMember extends Member {
         create(username: string, firstName: string?, lastName: string?, emailAddress: string?, changeTracker: MemberChangeTracker)
 
         operation changeEmailAddress(emailAddress: string, asOf: datetime) {
@@ -530,7 +527,7 @@ system SaaSOvation {
       }
 
       // team/Team.java
-      aggregate Team with tenantOwned {
+      aggregate Team is tenantOwned {
         name: string check teamNameRequiredAtMost100: name.trim().length > 0 && name.length <= 100
         productOwner: ProductOwner id?
         teamMembers: TeamMember id[]
@@ -553,9 +550,6 @@ system SaaSOvation {
         expect(r).toBeNull()
       }
 
-      repository ProductOwners for ProductOwner { }
-      repository TeamMembers for TeamMember { }
-      repository Teams for Team { }
 
       // ---- Anti-corruption layer: IdentityAccess -> Team ----
       // RabbitMQTeamMemberEnablerListener: UserAssignedToRole for the two
@@ -563,7 +557,7 @@ system SaaSOvation {
       workflow TeamMemberEnabler {
         on(e: Identity.UserAssignedToRole) {
           if e.roleName == "ScrumProductOwner" {
-            if let po = ProductOwners.findBy(username: e.username) {
+            if let po = ProductOwner.findBy(username: e.username) {
               po.enable(e.occurredOn)
             } else {
               let created = ProductOwner.create(
@@ -572,7 +566,7 @@ system SaaSOvation {
                 changeTracker: MemberChangeTracker { emailAddressChangedOn: e.occurredOn, enablingOn: e.occurredOn, nameChangedOn: e.occurredOn })
             }
           } else if e.roleName == "ScrumTeamMember" {
-            if let tm = TeamMembers.findBy(username: e.username) {
+            if let tm = TeamMember.findBy(username: e.username) {
               tm.enable(e.occurredOn)
             } else {
               let created = TeamMember.create(
@@ -588,9 +582,9 @@ system SaaSOvation {
       workflow TeamMemberDisabler {
         on(e: Identity.UserUnassignedFromRole) {
           if e.roleName == "ScrumProductOwner" {
-            if let po = ProductOwners.findBy(username: e.username) { po.disable(e.occurredOn) }
+            if let po = ProductOwner.findBy(username: e.username) { po.disable(e.occurredOn) }
           } else if e.roleName == "ScrumTeamMember" {
-            if let tm = TeamMembers.findBy(username: e.username) { tm.disable(e.occurredOn) }
+            if let tm = TeamMember.findBy(username: e.username) { tm.disable(e.occurredOn) }
           }
         }
       }
@@ -598,16 +592,16 @@ system SaaSOvation {
       // RabbitMQTeamMemberNameChangedListener: PersonNameChanged.
       workflow TeamMemberNameChanged {
         on(e: Identity.PersonNameChanged) {
-          if let po = ProductOwners.findBy(username: e.username) { po.changeName(e.name.firstName, e.name.lastName, e.occurredOn) }
-          if let tm = TeamMembers.findBy(username: e.username) { tm.changeName(e.name.firstName, e.name.lastName, e.occurredOn) }
+          if let po = ProductOwner.findBy(username: e.username) { po.changeName(e.name.firstName, e.name.lastName, e.occurredOn) }
+          if let tm = TeamMember.findBy(username: e.username) { tm.changeName(e.name.firstName, e.name.lastName, e.occurredOn) }
         }
       }
 
       // RabbitMQTeamMemberEmailAddressChangedListener: PersonContactInformationChanged.
       workflow TeamMemberEmailChanged {
         on(e: Identity.PersonContactInformationChanged) {
-          if let po = ProductOwners.findBy(username: e.username) { po.changeEmailAddress(e.contactInformation.emailAddress.address, e.occurredOn) }
-          if let tm = TeamMembers.findBy(username: e.username) { tm.changeEmailAddress(e.contactInformation.emailAddress.address, e.occurredOn) }
+          if let po = ProductOwner.findBy(username: e.username) { po.changeEmailAddress(e.contactInformation.emailAddress.address, e.occurredOn) }
+          if let tm = TeamMember.findBy(username: e.username) { tm.changeEmailAddress(e.contactInformation.emailAddress.address, e.occurredOn) }
         }
       }
     }
@@ -615,7 +609,7 @@ system SaaSOvation {
     // ------------------------------------------------------------------
     // Products: Product, BacklogItem (+Task), Release, Sprint.
     // ------------------------------------------------------------------
-    context Products with scaffoldHandlers {
+    context Products has handlers {
 
       published enum DiscussionAvailability { AddOnNotEnabled, Failed, NotRequested, Ready, Requested }
       enum BacklogItemStatus { Planned, Scheduled, Committed, Done, Removed }
@@ -664,7 +658,7 @@ system SaaSOvation {
       event ProductReleaseScheduled { product: Product id, release: Release id, name: string, description: string, begins: datetime, ends: datetime }
       event ProductSprintScheduled { product: Product id, sprint: Sprint id, name: string, goals: string, begins: datetime, ends: datetime }
 
-      aggregate Product with tenantOwned {
+      aggregate Product is tenantOwned {
         name: string check nameMustBeProvidedAndAtMost100: name.trim().length > 0 && name.length <= 100
         description: string check descriptionMustBeProvidedAndAtMost500: description.trim().length > 0 && description.length <= 500
         // "The productOwner must have the same tenant." — reference admission.
@@ -770,7 +764,7 @@ system SaaSOvation {
       event TaskStatusChanged { backlogItem: BacklogItem id, task: string, status: TaskStatus }
       event TaskHoursRemainingEstimated { backlogItem: BacklogItem id, task: string, hoursRemaining: int }
 
-      aggregate BacklogItem with tenantOwned {
+      aggregate BacklogItem is tenantOwned {
         product: Product id immutable
         summary: string check summaryMustBeProvidedAndAtMost100: summary.trim().length > 0 && summary.length <= 100
         story: string? check storyAtMost65000: story == null || story.length <= 65000
@@ -1059,7 +1053,7 @@ system SaaSOvation {
       }
 
       // ================= Release / Sprint =================
-      aggregate Release with tenantOwned {
+      aggregate Release is tenantOwned {
         product: Product id immutable
         name: string check releaseNameMustBeProvidedAndAtMost100: name.trim().length > 0 && name.length <= 100
         description: string check releaseDescriptionAtMost500: description.length <= 500
@@ -1102,7 +1096,7 @@ system SaaSOvation {
         }
       }
 
-      aggregate Sprint with tenantOwned {
+      aggregate Sprint is tenantOwned {
         product: Product id immutable
         name: string check sprintNameMustBeProvidedAndAtMost100: name.trim().length > 0 && name.length <= 100
         goals: string check goalsAtMost500: goals.length <= 500
@@ -1142,10 +1136,6 @@ system SaaSOvation {
         }
       }
 
-      repository Products for Product { }
-      repository BacklogItems for BacklogItem { }
-      repository Releases for Release { }
-      repository Sprints for Sprint { }
 
       // BacklogItemRepository.allOutstandingProductBacklogItems
       criterion OutstandingForProduct(p: Product id) of BacklogItem =
@@ -1154,7 +1144,7 @@ system SaaSOvation {
       // BusinessPriorityCalculator — a READING domain service.
       domainService BusinessPriorityCalculator {
         operation businessPriorityTotals(p: Product id): BusinessPriorityTotals {
-          let items = BacklogItems.all(OutstandingForProduct(p))
+          let items = BacklogItem.all(OutstandingForProduct(p))
           // `.where(i => i.businessPriority != null)` does not narrow the
           // element type, so every read repeats the null test.
           let benefit = items.sum(i => i.businessPriority != null ? i.businessPriority.benefit : 0)
@@ -1174,7 +1164,7 @@ system SaaSOvation {
       // Product.planBacklogItem + Product.plannedProductBacklogItem.
       workflow planBacklogItem {
         create(product: Product id, summary: string, category: string, type: BacklogItemType, storyPoints: StoryPoints): BacklogItem id {
-          let p = Products.get(product)
+          let p = Product.get(product)
           let item = BacklogItem.create(
             product: product, summary: summary, category: category, type: type,
             storyPoints: storyPoints)
@@ -1186,7 +1176,7 @@ system SaaSOvation {
 
       workflow scheduleRelease {
         create(product: Product id, name: string, description: string, begins: datetime, ends: datetime): Release id {
-          let p = Products.get(product)
+          let p = Product.get(product)
           let r = Release.create(product: product, name: name, description: description, begins: begins, ends: ends)
           emit ProductReleaseScheduled { product: product, release: r.id, name: name, description: description, begins: begins, ends: ends }
           return r.id
@@ -1195,7 +1185,7 @@ system SaaSOvation {
 
       workflow scheduleSprint {
         create(product: Product id, name: string, goals: string, begins: datetime, ends: datetime): Sprint id {
-          let p = Products.get(product)
+          let p = Product.get(product)
           let s = Sprint.create(product: product, name: name, goals: goals, begins: begins, ends: ends)
           emit ProductSprintScheduled { product: product, sprint: s.id, name: name, goals: goals, begins: begins, ends: ends }
           return s.id
@@ -1205,8 +1195,8 @@ system SaaSOvation {
       // BacklogItem.scheduleFor(release) + Release.schedule(item).
       workflow scheduleBacklogItemForRelease transactional {
         create(item: BacklogItem id, release: Release id) {
-          let b = BacklogItems.get(item)
-          let r = Releases.get(release)
+          let b = BacklogItem.get(item)
+          let r = Release.get(release)
           precondition releaseMustBeOfSameProduct: r.product == b.product
           b.scheduleFor(release)
           r.schedule(item)
@@ -1216,8 +1206,8 @@ system SaaSOvation {
       // BacklogItem.commitTo(sprint) + Sprint.commit(item).
       workflow commitBacklogItemToSprint transactional {
         create(item: BacklogItem id, sprint: Sprint id) {
-          let b = BacklogItems.get(item)
-          let s = Sprints.get(sprint)
+          let b = BacklogItem.get(item)
+          let s = Sprint.get(sprint)
           precondition sprintMustBeOfSameProduct: s.product == b.product
           b.commitTo(sprint)
           s.commit(item)
@@ -1227,8 +1217,8 @@ system SaaSOvation {
       // Sprint.uncommit(item) + BacklogItem.uncommitFromSprint().
       workflow uncommitBacklogItemFromSprint transactional {
         create(item: BacklogItem id, sprint: Sprint id) {
-          let b = BacklogItems.get(item)
-          let s = Sprints.get(sprint)
+          let b = BacklogItem.get(item)
+          let s = Sprint.get(sprint)
           precondition uncommitSprintMustBeOfSameProduct: s.product == b.product
           b.uncommitFromSprint()
           s.uncommit(item)
@@ -1242,7 +1232,7 @@ system SaaSOvation {
       workflow ProductDiscussionRequestedListener {
         on(e: ProductCreated) {
           if e.requestingDiscussion {
-            let p = Products.get(e.product)
+            let p = Product.get(e.product)
             p.startDiscussionInitiation(string(e.product))
           }
         }
@@ -1267,14 +1257,14 @@ system SaaSOvation {
         on(t: DiscussionTimeoutTick) {
           // The timer has no tenant (loom.timer-tenant-read), so the sweep
           // must read across tenants explicitly (loom.tenancy-filter-bypass).
-          let due = Products.all(TimedOutDiscussions(t.at - minutes(5))) ignoring tenantOwned
+          let due = Product.all(TimedOutDiscussions(t.at - minutes(5))) ignoring tenantOwned
           for p in due { p.failDiscussionInitiation() }
         }
       }
 
       workflow DiscussionStartedListener {
         on(e: Forums.DiscussionStarted) {
-          if let p = Products.find(ProductByDiscussionInitiation(e.exclusiveOwner ?? "")) {
+          if let p = Product.find(ProductByDiscussionInitiation(e.exclusiveOwner ?? "")) {
             p.initiateDiscussion(string(e.discussion))
           }
         }
@@ -1288,7 +1278,7 @@ system SaaSOvation {
   // here they are `persistedAs: eventLog` with `apply` folds.
   // ------------------------------------------------------------------
   subdomain Collaboration {
-    context Forums with scaffoldHandlers {
+    context Forums has handlers {
 
       // Author / Creator / Moderator / Owner / Participant are five
       // identical Collaborator subclasses upstream (identity, name, email).
@@ -1305,7 +1295,7 @@ system SaaSOvation {
       event ForumClosed { forum: Forum id }
       event ForumReopened { forum: Forum id }
 
-      aggregate Forum persistedAs: eventLog with tenantOwned {
+      aggregate Forum persistedAs: eventLog is tenantOwned {
         creator: Collaborator
         moderator: Collaborator
         subject: string
@@ -1356,7 +1346,7 @@ system SaaSOvation {
       // `forum: Forum id` is refused on an event-sourced tenantOwned
       // aggregate (loom.target-unsupported: reference admission cannot run),
       // so the references below are opaque strings.
-      aggregate Discussion persistedAs: eventLog with tenantOwned {
+      aggregate Discussion persistedAs: eventLog is tenantOwned {
         forum: string
         author: Collaborator
         subject: string
@@ -1384,7 +1374,7 @@ system SaaSOvation {
       event PostedToDiscussion { post: Post id, forum: string, discussion: string, replyTo: string?, author: Collaborator, subject: string, bodyText: string, occurredOn: datetime }
       event PostContentAltered { post: Post id, subject: string, bodyText: string, occurredOn: datetime }
 
-      aggregate Post persistedAs: eventLog with tenantOwned {
+      aggregate Post persistedAs: eventLog is tenantOwned {
         forum: string
         discussion: string
         replyTo: string?
@@ -1424,14 +1414,11 @@ system SaaSOvation {
         }
       }
 
-      repository Forums for Forum { }
-      repository Discussions for Discussion { }
-      repository Posts for Post { }
 
       // Forum.startDiscussionFor: "Forum is closed." then a new Discussion.
       workflow startDiscussion {
         create(forum: Forum id, author: Collaborator, subject: string): Discussion id {
-          let f = Forums.get(forum)
+          let f = Forum.get(forum)
           precondition forumIsClosed: !f.closed
           // startDiscussion(...) delegates to startDiscussionFor(..., null).
           let d = Discussion.create(forum: string(forum), author: author, subject: subject, exclusiveOwner: null)
@@ -1442,7 +1429,7 @@ system SaaSOvation {
       // Discussion.post(...): "Discussion is closed" is NOT checked upstream.
       workflow postToDiscussion {
         create(discussion: Discussion id, replyTo: Post id?, author: Collaborator, subject: string, bodyText: string): Post id {
-          let d = Discussions.get(discussion)
+          let d = Discussion.get(discussion)
           let p = Post.create(forum: d.forum, discussion: string(discussion), replyTo: replyTo != null ? string(replyTo) : null, author: author, subject: subject, bodyText: bodyText)
           return p.id
         }
@@ -1451,8 +1438,8 @@ system SaaSOvation {
       // Forum.moderatePost(post, moderator, subject, body).
       workflow moderatePost {
         create(forum: Forum id, post: Post id, moderator: Collaborator, subject: string, bodyText: string) {
-          let f = Forums.get(forum)
-          let p = Posts.get(post)
+          let f = Forum.get(forum)
+          let p = Post.get(post)
           precondition forumIsClosedForModeration: !f.closed
           precondition notAPostOfThisForum: p.forum == string(forum)
           precondition notTheModerator: f.isModeratedBy(moderator)
@@ -1479,14 +1466,14 @@ system SaaSOvation {
     }
   }
 
-  api IdentityApi with scaffoldApi(of: IdentityAccess)
-  api AgilePMApi with scaffoldApi(of: AgilePM)
-  api CollaborationApi with scaffoldApi(of: Collaboration)
+  api IdentityApi has routes(of: IdentityAccess)
+  api AgilePMApi has routes(of: AgilePM)
+  api CollaborationApi has routes(of: Collaboration)
 
   storage pg { type: postgres }
   timerSource discussionTimeouts { for: DiscussionTimeoutTick, cron: "*/1 * * * *" }
   resource identityState { for: Identity, kind: state, use: pg }
-  resource teamState { for: Team, kind: state, use: pg }
+  resource teamState { for: Team, kind: state, use: pg, inheritanceUsing: { Member: ownTable, ProductOwner: ownTable, TeamMember: ownTable } }
   resource productsState { for: Products, kind: state, use: pg }
   resource forumsLog { for: Forums, kind: eventLog, use: pg }
 

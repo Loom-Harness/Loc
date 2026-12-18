@@ -23,18 +23,18 @@ import { generateSystemFiles } from "../../_helpers/generate.js";
 const model = (persistence: string): string => `
 system U {
   subdomain S {
-    context C with scaffoldHandlers {
-      aggregate Member with crudish {
+    context C has handlers {
+      aggregate Member has crud {
         email: string
         name: string
         unique (email)
       }
-      aggregate Listing with crudish {
+      aggregate Listing has crud {
         sku: string
         region: string
         unique (sku, region)
       }
-      aggregate Venue with softDeletable, softDelete, crudish {
+      aggregate Venue is softDeletable has softDelete, crud {
         handle: string
         unique (handle)
       }
@@ -42,16 +42,11 @@ system U {
         tag: string
         unique (tag)
       }
-      aggregate Dog extends Animal with crudish { bark: string }
-      aggregate Cat extends Animal with crudish { purr: string }
-      repository Members for Member { }
-      repository Listings for Listing { }
-      repository Venues for Venue { }
-      repository Dogs for Dog { }
-      repository Cats for Cat { }
+      aggregate Dog extends Animal has crud { bark: string }
+      aggregate Cat extends Animal has crud { purr: string }
     }
   }
-  api A with scaffoldApi(of: S)
+  api A has routes(of: S)
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable d {

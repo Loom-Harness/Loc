@@ -3,13 +3,12 @@
 // keeps none of the rows the loop changed and leaves no instance row.
 system WorkflowPartialStateRow {
   subdomain Stock {
-    context Stock with scaffoldHandlers {
-      aggregate Bin with crudish {
+    context Stock has handlers {
+      aggregate Bin has crud {
         name: string
       }
-      repository Bins for Bin { }
 
-      aggregate Item with crudish {
+      aggregate Item has crud {
         bin: Bin id
         status: string
 
@@ -18,7 +17,6 @@ system WorkflowPartialStateRow {
           status := "archived"
         }
       }
-      repository Items for Item { }
       criterion InBin(b: Bin id) of Item = bin == b
 
       // Archives every item in the bin, in status order: the open item is
@@ -28,7 +26,7 @@ system WorkflowPartialStateRow {
         steps: int
         create(bin: Bin id) {
           steps := 1
-          let rows = Items.all(InBin(bin), sort: [status asc], page: { offset: 0, limit: 100 })
+          let rows = Item.all(InBin(bin), sort: [status asc], page: { offset: 0, limit: 100 })
           for i in rows {
             i.archive()
           }
@@ -37,7 +35,7 @@ system WorkflowPartialStateRow {
     }
   }
 
-  api StockApi with scaffoldApi(of: Stock)
+  api StockApi has routes(of: Stock)
   storage pg { type: postgres }
   resource stockState { for: Stock, kind: state, use: pg, index: [Item.bin] }
   deployable d {

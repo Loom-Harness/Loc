@@ -16,7 +16,6 @@ const SRC = `
       cardNo:    string sensitive(pii, cred)
       status:    PatientStatus
     }
-    repository Patients for Patient { }
   }
 `;
 

@@ -29,20 +29,18 @@ import { designClauseFor } from "../../fixtures/corpus/backends.js";
 
 const DOMAIN = `
   subdomain S {
-    context C with scaffoldHandlers {
+    context C has handlers {
       aggregate Item {
         name: string
         operation rename(n: string) { name := n }
         operation touch(m: string) { name := m }
       }
-      repository Items for Item { }
       aggregate Note { text: string }
-      repository Notes for Note { }
       workflow makeItem { create(name: string) { let i = Item.create(name: name) } }
       workflow otherItem { create(name: string) { let i = Item.create(name: name) } }
     }
   }
-  api Api with scaffoldApi(of: S)
+  api Api has routes(of: S)
   storage pg { type: postgres }
 `;
 

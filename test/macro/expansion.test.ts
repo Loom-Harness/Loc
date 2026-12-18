@@ -28,7 +28,7 @@ describe("auditable stdlib macro", () => {
       wrap(`
         subdomain Sales {
           context Orders {
-            aggregate Order with auditable {
+            aggregate Order is auditable {
               subject: string
             }
           }
@@ -43,7 +43,7 @@ describe("auditable stdlib macro", () => {
     );
   });
 
-  it("`with auditable` (capability) adds both create + update stamps to the aggregate", async () => {
+  it("`is auditable` (capability) adds both create + update stamps to the aggregate", async () => {
     // Typed-capabilities Phase 3: the built-in `auditable` capability collapses
     // the former `auditable` (fields) + `audit` (stamps) macro pair, so the
     // stamps are spliced directly onto the aggregate (co-located), not the
@@ -52,7 +52,7 @@ describe("auditable stdlib macro", () => {
       wrap(`
         subdomain Sales {
           context Orders {
-            aggregate Order with auditable {
+            aggregate Order is auditable {
               subject: string
             }
           }
@@ -70,7 +70,7 @@ describe("auditable stdlib macro", () => {
       wrap(`
         subdomain Sales {
           context Orders {
-            aggregate Order with auditable, softDeletable, softDelete {
+            aggregate Order is auditable, softDeletable has softDelete {
               subject: string
             }
           }
@@ -107,7 +107,7 @@ describe("softDeletable — fixed field names", () => {
     const { model } = await parseString(
       wrap(`
         subdomain M { context C {
-          aggregate Doc with softDeletable {
+          aggregate Doc is softDeletable {
             subject: string
           }
         }}
@@ -125,19 +125,19 @@ describe("macro expander diagnostics", () => {
     const { errors } = await parseString(
       wrap(`
         subdomain M { context C {
-          aggregate Order with nonexistent {
+          aggregate Order has nonexistent {
             subject: string
           }
         }}
       `),
     );
-    expect(errors.join("\n")).toMatch(/Unknown macro or capability 'nonexistent'/);
+    expect(errors.join("\n")).toMatch(/Unknown macro 'nonexistent'/);
   });
 
   it("reports target-kind mismatch", async () => {
     const { errors } = await parseString(
       wrap(`
-        ui App with softDelete {
+        ui App has softDelete {
           page Home { route: "/" body: Text { "x" } }
         }
       `),
@@ -161,7 +161,7 @@ describe("override-by-name", () => {
     const { model, errors } = await parseString(
       wrap(`
         subdomain M { context C {
-          aggregate Order with auditable {
+          aggregate Order is auditable {
             createdAt: datetime
             subject: string
           }

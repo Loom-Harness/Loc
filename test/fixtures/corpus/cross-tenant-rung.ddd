@@ -10,16 +10,17 @@
 //
 // The deployable platform is substituted per leg.
 system CrossTenantRung {
+  roles { admin }
   user { id: string  tenantId: string  role: string }
 
   tenancy by user.tenantId of Org
 
   subdomain Core {
-    context Sales with scaffoldHandlers {
-      aggregate Org with crudish {
+    context Sales has handlers {
+      aggregate Org has crud {
         name: string
       }
-      aggregate Customer with tenantOwned, crudish {
+      aggregate Customer is tenantOwned has crud {
         name: string
         operation tag(label: string) {
           emit CustomerTagged { customer: id, label: label }
@@ -38,21 +39,21 @@ system CrossTenantRung {
 
       // Read and write rungs: the admin reads and changes every org's
       // accounts; a clerk keeps its own org for both.
-      aggregate Account with tenantOwned, crudish {
+      aggregate Account is tenantOwned has crud {
         label: string
       }
 
       policy {
-        allow crossTenant on Customer when currentUser.role == "admin"
-        allow crossTenant on Tags when currentUser.role == "admin"
-        allow crossTenant on Account when currentUser.role == "admin"
-        allow crossTenant write on Account when currentUser.role == "admin"
+        allow crossTenant on Customer when currentUser.role == admin
+        allow crossTenant on Tags when currentUser.role == admin
+        allow crossTenant on Account when currentUser.role == admin
+        allow crossTenant write on Account when currentUser.role == admin
         // A new tenant (a root org) is founded by an admin only (A2).
-        write Org requires currentUser.role == "admin"
+        write Org requires currentUser.role == admin
       }
     }
   }
-  api SalesApi with scaffoldApi(of: Core)
+  api SalesApi has routes(of: Core)
   storage primary { type: postgres }
   resource salesState { for: Sales, kind: state, use: primary }
   deployable d {

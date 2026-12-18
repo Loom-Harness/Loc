@@ -21,17 +21,16 @@ function handlerModel(handlerParam: string, criterionParam: string, ret = "Thing
   return `
 system S {
   subdomain Core {
-    context Shop with scaffoldHandlers {
-      aggregate Thing with crudish { name: string  rank: int }
-      repository Things for Thing { }
+    context Shop has handlers {
+      aggregate Thing has crud { name: string  rank: int }
       criterion Ranked(${criterionParam}: int) of Thing = rank == ${criterionParam}
       queryHandler ListRanked(${handlerParam}: int): ${ret} {
-        let r = Things.all(Ranked(${handlerParam}))
+        let r = Thing.all(Ranked(${handlerParam}))
         return r
       }
     }
   }
-  api A with scaffoldApi(of: Core) { route GET "/ranked" -> Shop.ListRanked }
+  api A has routes(of: Core) { route GET "/ranked" -> Shop.ListRanked }
   storage pg { type: postgres }
   resource s { for: Shop, kind: state, use: pg }
   deployable d { platform: node  contexts: [Shop]  dataSources: [s]  serves: A  port: 3000 }

@@ -4,18 +4,17 @@ system R {
   auth { provider: keycloak  enforcement: opt  oidc { issuer: env("OIDC_ISSUER") clientId: env("OIDC_CLIENT_ID") audience: env("OIDC_AUDIENCE") } }
   subdomain S {
     permissions { readClinical }
-    context C with scaffoldHandlers {
-      aggregate Patient with crudish {
+    context C has handlers {
+      aggregate Patient has crud {
         fullName: string
         insuranceNo: string mask unless currentUser.permissions.contains(permissions.readClinical)
         derived card: string = fullName + " / " + insuranceNo
       }
-      repository Patients for Patient
     }
   }
-  api A with scaffoldApi(of: S)
+  api A has routes(of: S)
   storage db { type: postgres }
   resource st { for: C, kind: state, use: db }
-  ui W with scaffold(subdomains: [S]) { api S: A }
+  ui W has scaffold(subdomains: [S]) { api S: A }
   deployable api { platform: elixir design: coreComponents contexts: [C] dataSources: [st] serves: A port: 3000 auth: required ui: W { S: api } }
 }

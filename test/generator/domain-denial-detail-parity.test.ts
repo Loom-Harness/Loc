@@ -37,8 +37,8 @@ const SOURCE = (platform: string) => `
 system Denials {
   user { id: string  level: int }
   subdomain Sales {
-    context Sales with scaffoldHandlers {
-      aggregate Order with crudish {
+    context Sales has handlers {
+      aggregate Order has crud {
         total: int
         status: string
 
@@ -63,10 +63,9 @@ system Denials {
           total := to
         }
       }
-      repository Orders for Order { }
     }
   }
-  api SalesApi with scaffoldApi(of: Sales)
+  api SalesApi has routes(of: Sales)
   storage primary { type: postgres }
   resource salesState { for: Sales, kind: state, use: primary }
   deployable api {
@@ -193,8 +192,8 @@ describe("RS-15 — domain-floor denials are 422 with an occurrence-specific det
 const RAISE_SOURCE = (platform: string) => `
 system Denials2 {
   subdomain Sales {
-    context Sales with scaffoldHandlers {
-      aggregate Order with crudish {
+    context Sales has handlers {
+      aggregate Order has crud {
         total: int
 
         function checkRepriceable(amount: int): bool {
@@ -207,10 +206,9 @@ system Denials2 {
           total := to
         }
       }
-      repository Orders for Order { }
     }
   }
-  api SalesApi with scaffoldApi(of: Sales)
+  api SalesApi has routes(of: Sales)
   storage primary { type: postgres }
   resource salesState { for: Sales, kind: state, use: primary }
   deployable api {
@@ -259,17 +257,16 @@ describe("RS-15 — the raise path carries the rule text too (M-T6.20 path 2)", 
 const ORCHESTRATION_SOURCE = (platform: string) => `
 system Denials3 {
   subdomain Sales {
-    context Sales with scaffoldHandlers {
-      aggregate Order with crudish {
+    context Sales has handlers {
+      aggregate Order has crud {
         total: int
         operation bump() { total := total + 1 }
       }
-      repository Orders for Order { }
 
       workflow move {
         create(fromOrder: Order id, toOrder: Order id) {
           precondition moveSameOrder: fromOrder != toOrder
-          let a = Orders.get(fromOrder)
+          let a = Order.get(fromOrder)
           a.bump()
         }
       }
@@ -280,7 +277,7 @@ system Denials3 {
       }
     }
   }
-  api SalesApi with scaffoldApi(of: Sales)
+  api SalesApi has routes(of: Sales)
   storage primary { type: postgres }
   resource salesState { for: Sales, kind: state, use: primary }
   deployable api {

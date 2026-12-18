@@ -55,7 +55,7 @@
 // the five compile legs.
 system VoCrossContext {
   subdomain Commerce {
-    context Directory with scaffoldHandlers {
+    context Directory has handlers {
       published valueObject Geo {
         lat: decimal
         lng: decimal
@@ -66,24 +66,22 @@ system VoCrossContext {
         geo: Geo
       }
 
-      aggregate Person with crudish {
+      aggregate Person has crud {
         name: string
         home: Addr
         derived display: string = name
       }
 
-      repository Persons for Person { }
     }
 
     // The consuming context.  `Addr` is NOT declared here.
-    context Billing with scaffoldHandlers {
-      aggregate Receipt with crudish {
+    context Billing has handlers {
+      aggregate Receipt has crud {
         reference: string
         shipTo: Directory.Addr
         derived display: string = reference
       }
 
-      repository Receipts for Receipt { }
 
       // The SECOND axis, crossed with the first.  `Shipper` is a TPH concrete
       // whose OWN required field is `Addr` — a value object declared in the
@@ -101,23 +99,22 @@ system VoCrossContext {
       // `ship_geo_lat`, `ship_geo_lng`), not the unflattened field name.  When
       // the narrowing reads the field and the columns come from the pool, the
       // two disagree and the row object has no such attribute.
-      abstract aggregate Party inheritanceUsing: sharedTable {
+      abstract aggregate Party {
         label: string
         derived display: string = label
       }
 
-      aggregate Shipper extends Party with crudish {
+      aggregate Shipper extends Party has crud {
         ship: Directory.Addr
       }
 
-      repository Shippers for Shipper { }
     }
   }
 
-  api CommerceApi with scaffoldApi(of: Commerce)
+  api CommerceApi has routes(of: Commerce)
   storage primary { type: postgres }
   resource directoryState { for: Directory, kind: state, use: primary }
-  resource billingState { for: Billing, kind: state, use: primary }
+  resource billingState { for: Billing, kind: state, use: primary, inheritanceUsing: { Party: sharedTable } }
 
   deployable d {
     platform: elixir design: coreComponents

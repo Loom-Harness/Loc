@@ -15,13 +15,13 @@ const model = (opts: { order: string; ctx?: string; field?: string; migration?: 
     subdomain M {
       context Sales {
         enum Status { Open, Closed }
-        ${opts.ctx === "Sales" || !opts.ctx ? `aggregate ${opts.order} with crudish { ${opts.field ?? "qty"}: int }` : ""}
+        ${opts.ctx === "Sales" || !opts.ctx ? `aggregate ${opts.order} has crud { ${opts.field ?? "qty"}: int }` : ""}
       }
       context Billing {
-        ${opts.ctx === "Billing" ? `aggregate ${opts.order} with crudish { ${opts.field ?? "qty"}: int }` : ""}
+        ${opts.ctx === "Billing" ? `aggregate ${opts.order} has crud { ${opts.field ?? "qty"}: int }` : ""}
       }
     }
-    ui WebApp with scaffold(subdomains: [M]) { }
+    ui WebApp has scaffold(subdomains: [M]) { }
     deployable api { platform: node, contexts: [Sales, Billing], port: 3000, serves: none }
     deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
   }

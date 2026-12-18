@@ -21,7 +21,7 @@
 // --warnings-as-errors — not just an emitted-string assertion.
 system AuditingSystem {
   subdomain Ordering {
-    context Ordering with scaffoldHandlers, scaffoldGet(of: ByReference), scaffoldGet(of: ByCode) {
+    context Ordering has handlers, getHandler(of: ByReference), getHandler(of: ByCode) {
       // Aggregate-wide: create, cancel and destroy all audited; `recalc` is
       // private and therefore never audited.
       aggregate Order audited {
@@ -44,12 +44,11 @@ system AuditingSystem {
         }
         destroy { }
       }
-      repository Orders for Order { }
       criterion ByReference(reference: string) of Order = this.reference == reference
 
       // Per-command form: only `dispatch` is audited.  `retag` is deliberately
       // unmarked so the emitted output distinguishes the two on one aggregate.
-      aggregate Shipment with crudish {
+      aggregate Shipment has crud {
         code: string
         dispatched: bool
         operation dispatch() audited {
@@ -59,11 +58,10 @@ system AuditingSystem {
           code := code
         }
       }
-      repository Shipments for Shipment { }
       criterion ByCode(code: string) of Shipment = this.code == code
     }
   }
-  api OrderingApi with scaffoldApi(of: Ordering), scaffoldGetApi(of: ByReference), scaffoldGetApi(of: ByCode)
+  api OrderingApi has routes(of: Ordering), getRoute(of: ByReference), getRoute(of: ByCode)
   storage primary { type: postgres }
   resource orderingState { for: Ordering, kind: state, use: primary }
   deployable d {
@@ -121,7 +119,7 @@ system AuditingSystem {
 
   // The PER-COMMAND half of this fixture had no runtime caller at all: nothing
   // created a `Shipment`, so neither the audited `dispatch()` nor the unmarked
-  // `retag()` nor the crudish `update` was ever driven.  The whole point of the
+  // `retag()` nor the crud `update` was ever driven.  The whole point of the
   // aggregate is that the two commands differ only in whether an audit row is
   // written — a difference that must be INVISIBLE on the response — so driving
   // exactly one of the three and not the others proved nothing.
@@ -140,7 +138,7 @@ system AuditingSystem {
     api.shipments.retag(s, { code: "SH-2" })
     let retagged = api.shipments.getById(s)
     expect(retagged.code).toBe("SH-2")
-    // canonical crudish update — also unaudited, and the third write route.
+    // canonical crud update — also unaudited, and the third write route.
     api.shipments.update(s, { code: "SH-3", dispatched: true })
     let updated = api.shipments.getById(s)
     expect(updated.code).toBe("SH-3")

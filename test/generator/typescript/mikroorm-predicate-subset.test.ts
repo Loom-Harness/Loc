@@ -45,11 +45,11 @@ const system = (body: string, opts?: { auth?: boolean }) => `
   system S {
     ${opts?.auth === false ? "" : "user { id: guid  tenantId: string }"}
     subdomain D {
-      context C with scaffoldHandlers {
+      context C has handlers {
         ${body}
       }
     }
-    api A with scaffoldApi(of: D)
+    api A has routes(of: D)
     storage primary { type: postgres }
     resource s1 { for: C, kind: state, use: primary }
     deployable api {
@@ -84,15 +84,14 @@ async function file(src: string, suffix: string): Promise<string> {
 
 const PREFIX = system(`
         criterion UnderRoot of Doc = this.path.startsWith("root")
-        aggregate Doc with crudish {
+        aggregate Doc has crud {
           path: string
           title: string
           filter UnderRoot
         }
-        repository Docs for Doc { }
         criterion DocsUnder(prefix: string) of Doc = this.path.startsWith(prefix)
         queryHandler ListDocsUnder(prefix: string): Doc[] {
-          let r = Docs.all(DocsUnder(prefix))
+          let r = Doc.all(DocsUnder(prefix))
           return r
         }
 `);
@@ -137,22 +136,21 @@ describe("a queryable intrinsic lowers through a raw() fragment", () => {
 // ---------------------------------------------------------------------------
 
 const PRINCIPAL = system(`
-        aggregate Doc with crudish {
+        aggregate Doc has crud {
           owner: string
           title: string
         }
-        repository Docs for Doc { }
         criterion Mine of Doc = this.owner == currentUser.tenantId
         queryHandler ListMine(): Doc[] {
-          let r = Docs.all(Mine())
+          let r = Doc.all(Mine())
           return r
         }
         queryHandler GetMine(): Doc {
-          if let x = Docs.find(Mine()) { return x } else { notFound "not_found" }
+          if let x = Doc.find(Mine()) { return x } else { notFound "not_found" }
         }
 `).replace(
-  "api A with scaffoldApi(of: D)",
-  'api A with scaffoldApi(of: D) {\n      route GET "/docs/mine" -> C.ListMine\n      route GET "/docs/my_one" -> C.GetMine\n    }',
+  "api A has routes(of: D)",
+  'api A has routes(of: D) {\n      route GET "/docs/mine" -> C.ListMine\n      route GET "/docs/my_one" -> C.GetMine\n    }',
 );
 
 describe("a principal-referencing criterion read agrees with its caller", () => {
@@ -210,12 +208,10 @@ describe("a principal-referencing criterion read agrees with its caller", () => 
     // Capability filters ride reads that have no principal parameter
     // (`findById`, the bulk id load), so they must not name one.
     const src = system(`
-        aggregate Doc with crudish, tenantOwned {
+        aggregate Doc is tenantOwned has crud {
           title: string
         }
-        aggregate Org with crudish { name: string  implements tenantRegistry }
-        repository Docs for Doc { }
-        repository Orgs for Org { }
+        aggregate Org is tenantRegistry has crud { name: string }
         policy { write Org requires currentUser.isSystem }
       `).replace("subdomain D {", "tenancy by user.tenantId of Org\n    subdomain D {");
     expect(await file(src, "host/entities.ts")).toContain(
@@ -230,16 +226,14 @@ describe("a principal-referencing criterion read agrees with its caller", () => 
 // ---------------------------------------------------------------------------
 
 const MEMBERSHIP_SYSTEM = `
-        aggregate Tag with crudish { label: string }
-        aggregate Doc with crudish {
+        aggregate Tag has crud { label: string }
+        aggregate Doc has crud {
           title: string
           tags: Tag id[]
         }
-        repository Tags for Tag { }
-        repository Docs for Doc { }
         criterion DocsTagged(t: Tag id) of Doc = this.tags.contains(t)
         queryHandler ListDocsTagged(t: Tag id): Doc[] {
-          let r = Docs.all(DocsTagged(t))
+          let r = Doc.all(DocsTagged(t))
           return r
         }
     `;

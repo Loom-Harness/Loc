@@ -31,13 +31,12 @@ const isFeliz = (frontend: string): boolean => frontend === "feliz";
 const containmentSystem = (frontend: string): string => `
   system Field {
     subdomain Ops {
-      context Work with scaffoldHandlers {
-        aggregate Part with crudish {
+      context Work has handlers {
+        aggregate Part has crud {
           code: string
           derived display: string = code
         }
-        repository Parts for Part { }
-        aggregate WorkOrder with crudish {
+        aggregate WorkOrder has crud {
           title: string
           contains lines: WorkOrderLine[]
           derived display: string = title
@@ -48,11 +47,10 @@ const containmentSystem = (frontend: string): string => `
             quantity: int
           }
         }
-        repository WorkOrders for WorkOrder { }
       }
     }
-    ui Web with scaffold(subdomains: [Ops]) { ${isFeliz(frontend) ? "" : `framework: ${frontend} `}}
-    api OpsApi with scaffoldApi(of: Ops)
+    ui Web has scaffold(subdomains: [Ops]) { ${isFeliz(frontend) ? "" : `framework: ${frontend} `}}
+    api OpsApi has routes(of: Ops)
     storage primary { type: postgres }
     resource workState { for: Work, kind: state, use: primary }
     deployable api {

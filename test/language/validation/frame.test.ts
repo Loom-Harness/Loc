@@ -12,11 +12,10 @@ import { parseString, parseValid } from "../../_helpers/parse.js";
 
 const sys = (members: string) => `
 system S {
-  subdomain Sub { context C with scaffoldHandlers {
-    aggregate Thing with crudish { name: string }
-    repository Things for Thing
+  subdomain Sub { context C has handlers {
+    aggregate Thing has crud { name: string }
   } }
-  api SubApi with scaffoldApi(of: Sub)
+  api SubApi has routes(of: Sub)
   ui WebApp {
     framework: react
     ${members}
@@ -54,17 +53,12 @@ describe("frame: — validation", () => {
       "loom.frame-banner-field",
     ]);
   });
-  it("refuses notFound on an area frame, and layout: under a ui with a frame", async () => {
+  it("refuses notFound on an area frame", async () => {
     expect(
       await codes(
         'area A { frame: Frame { notFound: Text { "x" } }  page P { route: "/p"  body: Text { "p" } } }',
       ),
     ).toEqual(["loom.frame-not-found-area"]);
-    expect(
-      await codes(
-        'area A { frame: none }  page P { route: "/p"  layout: none  body: Text { "p" } }',
-      ),
-    ).toEqual(["loom.frame-layout"]);
   });
   it("refuses a NavLink to a page with parameters, without a label, or without a page", async () => {
     expect(
@@ -124,13 +118,6 @@ describe("subframe: — validation", () => {
       "loom.frame-subframe-region",
     ]);
   });
-  it("refuses layout: under a ui whose only shell clause is a sub-frame", async () => {
-    expect(
-      await codes(
-        'area A { subframe: Subframe { } }  page P { route: "/p"  layout: none  body: Text { "p" } }',
-      ),
-    ).toEqual(["loom.frame-layout"]);
-  });
 });
 
 describe("frame: — lowering", () => {
@@ -174,12 +161,7 @@ describe("frame: extern from", () => {
         area Field { frame: extern from "./frames/Tabs"  page F { route: "/f"  body: Text { "f" } } }`),
     ).toEqual([]);
   });
-  it("counts as a frame for layout: and as the duplicate of a second frame:", async () => {
-    expect(
-      await codes(
-        'frame: extern from "./a"  page P { route: "/p"  layout: none  body: Text { "p" } }',
-      ),
-    ).toEqual(["loom.frame-layout"]);
+  it("counts as the duplicate of a second frame:", async () => {
     expect(await codes('frame: extern from "./a"  frame: none')).toEqual(["loom.frame-duplicate"]);
   });
   it("lowers to an externPath with no markup, and is not `none`", async () => {

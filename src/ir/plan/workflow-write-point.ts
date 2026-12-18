@@ -4,9 +4,8 @@
 // and the outbox rows of its durable `emit`s commit together, in one
 // transaction, at the write point; nothing is written before it, so a failure
 // anywhere before the commit keeps nothing of the body's own.  What a body
-// sends commits elsewhere: a lone `send` and a `step` block that commit on
-// their own are child scopes with their own commit (`stepTransaction`), and
-// they stay committed when the body later fails (their `undo` runs).
+// sends joins that transaction (a `transactional` workflow) or only reads (a
+// query send).
 //
 // Two modes reach that one write:
 //
@@ -26,18 +25,12 @@
 // Either way the operations' events are buffered while the transaction is
 // open and dispatched once it has committed, and the workflow's non-durable
 // `emit`s go last.
-//
-// Durable runs will give each step block its own write point; the scope list
-// (`workflowWriteScopes`) already names every child scope and the transaction
-// it commits in, so a run's position can be recorded against it.
 
 import type { BoundedContextIR, IsolationLevel, SystemIR, WorkflowIR } from "../types/loom-ir.js";
 import { walkWorkflowStmtsDeep } from "../util/walk.js";
-import { commandCreateCorrelationParam } from "../util/workflow-own-state.js";
 import { parentFirstSaves } from "./workflow-parent-saves.js";
 import { type PostBodyStep, postBodySteps } from "./workflow-post-body.js";
 import { nestedSaveScopes } from "./workflow-saves.js";
-import { type StepTransaction, stepTransaction, workflowSteps } from "./workflow-steps.js";
 import { bodyIsolation, workflowRunsInTransaction } from "./workflow-transaction.js";
 
 /** One step from the write point on, in the order every backend runs it.
@@ -117,45 +110,4 @@ export function workflowWritePoint(
     ),
   ];
   return { transaction: "end", stages, steps };
-}
-
-/** One scope of a workflow body that commits: the body itself, or a child
- *  step (a `step` block, or a lone `send`) and the transaction it commits in. */
-export type WriteScope =
-  | { readonly kind: "body"; readonly writePoint: WritePoint }
-  | {
-      readonly kind: "step";
-      readonly name: string;
-      /** A `step` block, or a lone `send`. */
-      readonly form: "block" | "send";
-      readonly transaction: StepTransaction;
-    };
-
-/** The scopes of the workflow's command body that commit, the body first and
- *  then its steps in source order.  A step that joins the body's transaction
- *  commits at the body's write point; a step that commits on its own is
- *  written before it, and stays written when the body later fails. */
-export function workflowWriteScopes(
-  wf: WorkflowIR,
-  ctx: BoundedContextIR,
-  sys?: SystemIR,
-): WriteScope[] {
-  const writePoint = workflowWritePoint(wf, ctx, sys);
-  const body = bodyIsolation({ kind: "workflow", wf }, ctx, sys);
-  const steps = workflowSteps(
-    wf.statements,
-    body.holdsTransaction,
-    commandCreateCorrelationParam(wf) !== undefined,
-  );
-  return [
-    { kind: "body", writePoint },
-    ...steps.map(
-      (s): WriteScope => ({
-        kind: "step",
-        name: s.name,
-        form: s.kind,
-        transaction: stepTransaction(s, body),
-      }),
-    ),
-  ];
 }

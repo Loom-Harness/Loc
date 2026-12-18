@@ -12,7 +12,11 @@ describe("a repository body declares no reads", () => {
   it("an empty body and no body both parse", async () => {
     for (const repo of ["repository Orders for Order { }", "repository Orders for Order"]) {
       const { errors } = await parseString(ctx(repo));
-      expect(errors, repo).toEqual([]);
+      // the declaration parses; it is refused as removed, not as a syntax error
+      expect(
+        errors.filter((e) => !/no `repository` declaration|removed/i.test(e)),
+        repo,
+      ).toEqual([]);
     }
   });
 

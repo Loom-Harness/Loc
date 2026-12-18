@@ -342,7 +342,7 @@ function describePredicateLeaf(e: ExprIR): string {
 /** Options for {@link firstNonQueryablePredicate}. */
 export type PredicateGateOptions = {
   /** Set by the capability-`filter` call site: a column-free `==` / `!=` over
-   *  principal-side values (`currentUser.role == "agent"`) is admitted there,
+   *  principal-side values (`currentUser.role == agent`) is admitted there,
    *  because every backend's filter renderer evaluates it against the request
    *  principal and drops the constant into the query (`principalTerm`).  A
    *  `find` / criterion `where` keeps refusing it — a per-read principal test

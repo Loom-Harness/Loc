@@ -17,27 +17,26 @@ system PS {
     filter this.isDeleted == false
   }
   subdomain D {
-    context Shop with scaffoldHandlers {
+    context Shop has handlers {
       criterion BigOrders() of Order = this.total > 0
-      aggregate Order with softDeletable {
+      aggregate Order is softDeletable {
         total: int
       }
-      repository Orders for Order
       criterion OrdersRecent of Order = this.total > 0
       criterion OrdersNormal of Order = this.total > 0
       workflow Sweep {
         create(x: int) {
-          let scoped = Orders.all(BigOrders()) ignoring softDeletable
-          let everything = Orders.all(BigOrders()) ignoring *
+          let scoped = Order.all(BigOrders()) ignoring softDeletable
+          let everything = Order.all(BigOrders()) ignoring *
           for o in scoped { }
           for o in everything { }
-          if let recent = Orders.find(OrdersRecent()) ignoring softDeletable { }
-          if let normal = Orders.find(OrdersNormal()) ignoring * { }
+          if let recent = Order.find(OrdersRecent()) ignoring softDeletable { }
+          if let normal = Order.find(OrdersNormal()) ignoring * { }
         }
       }
     }
   }
-  api A with scaffoldApi(of: D)
+  api A has routes(of: D)
   storage primary { type: postgres }
   resource st { for: Shop, kind: state, use: primary }
   deployable api { platform: dotnet, contexts: [Shop], dataSources: [st], serves: A, port: 8081 }

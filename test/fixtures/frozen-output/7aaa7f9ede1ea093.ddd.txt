@@ -1,11 +1,10 @@
 
 system Shop {
   subdomain S {
-    context Sales with scaffoldHandlers {
-      aggregate Order with crudish {
+    context Sales has handlers {
+      aggregate Order has crud {
         code: string
       }
-      repository Orders for Order { }
       workflow PlaceOrder transactional {
         create(ref: string) {
           let o = Order.create(code: ref)
@@ -16,7 +15,7 @@ system Shop {
       }
     }
   }
-  api SalesApi with scaffoldApi(of: S)
+  api SalesApi has routes(of: S)
   storage pg { type: postgres }
   resource st { for: Sales, kind: state, use: pg }
   ui Web {

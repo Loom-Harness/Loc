@@ -15,8 +15,8 @@ async function irCodes(source: string): Promise<string[]> {
 describe("store/elixir — validator (IR level)", () => {
   const wrapElixir = (body: string) => `
 system Demo {
-  subdomain S { context C with scaffoldHandlers { aggregate Order with crudish { customerId: string } repository Orders for Order { } } }
-  api A with scaffoldApi(of: S)
+  subdomain S { context C has handlers { aggregate Order has crud { customerId: string } } }
+  api A has routes(of: S)
   ui Web {
     api C: A
     ${body}
@@ -37,8 +37,8 @@ system Demo {
   // SPA twin — same body on a react deployable that targets a separate backend.
   const wrapReact = (body: string) => `
 system Demo {
-  subdomain S { context C with scaffoldHandlers { aggregate Order with crudish { customerId: string } repository Orders for Order { } } }
-  api A with scaffoldApi(of: S)
+  subdomain S { context C has handlers { aggregate Order has crud { customerId: string } } }
+  api A has routes(of: S)
   ui Web {
     api C: A
     ${body}

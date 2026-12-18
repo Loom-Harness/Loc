@@ -35,7 +35,6 @@ import {
 import { principalIdType } from "../../../ir/plan/row-scope.js";
 import { testPrincipalShape } from "../../../ir/plan/test-principal.js";
 import { IF_MATCH_ANY, IF_MATCH_PATTERN } from "../../../ir/plan/version-rung.js";
-import { contextKeepsRuns } from "../../../ir/plan/workflow-run.js";
 import { aggHasAuditedTarget } from "../../../ir/util/audit-capability.js";
 import { historySource } from "../../../ir/util/audit-history.js";
 import { hatchStub } from "../../../util/hatch.js";
@@ -55,6 +54,7 @@ import { DEV_AUTH_DISABLED_LOG, DEV_AUTH_ENV } from "../../../generator/_auth/de
 import { hasDomainFloorMessages } from "../../../generator/_i18n/domain-floor.js";
 import { ref, spellMarkers } from "../../../generator/_imports/symbol.js";
 import { tsImportSlot, tsNamed } from "../../../generator/_imports/ts.js";
+import { kitFile } from "../../../generator/_kit/kit.js";
 import { numericEncode } from "../../../generator/_numeric/target.js";
 import { BOOT_DB_RETRY } from "../../../generator/_obs/boot-db-retry.js";
 import { renderHonoBaseLogCall } from "../../../generator/_obs/render-hono.js";
@@ -139,6 +139,7 @@ import {
   resourceFile,
   resourceModule,
   routesApiOf,
+  schedulerFile,
 } from "../../../generator/typescript/layout.js";
 import { TS_NUMERIC } from "../../../generator/typescript/numeric-codec.js";
 import {
@@ -287,7 +288,7 @@ import { buildQueryProjectionsFile } from "./projection-query-routes-builder.js"
 import { buildRealtimeFile } from "./realtime-builder.js";
 import { anyTimerUsesCron, renderTimerScheduler } from "./scheduler-builder.js";
 import { buildWorkflowsFile, type SentRecord, startUsesUser } from "./workflow-builder.js";
-import { structuralResultTs } from "./workflow-steps-builder.js";
+import { structuralResultTs } from "./workflow-send-builder.js";
 
 /** A value object's invariant refused a value (M-T5.1) — see
  *  `src/generator/typescript/value-object-problem.ts`.  With the domain-floor
@@ -1344,11 +1345,6 @@ export function generateTypeScriptForContexts(
     items: (c: (typeof contexts)[number]) => readonly { name: string }[],
     name: string,
   ): string | undefined => contexts.find((c) => items(c).some((i) => i.name === name))?.name;
-  // A workflow that keeps a run (`contextKeepsRuns`) needs the run table and
-  // the sweep.  The run driver renders on drizzle; mikroorm keeps the
-  // in-request undo only.
-  const allSystemContexts = system.sys.subdomains.flatMap((sd) => sd.contexts);
-  const workflowRuns = !usingMikro && contexts.some((c) => contextKeepsRuns(c, allSystemContexts));
   // The rows each durable event's commit writes (`deliveryRows`), by event —
   // the outbox capture, the relay and each listener's destination guard read
   // this one table.  Drizzle only: the mikroorm relay delivers per event.
@@ -1411,7 +1407,6 @@ export function generateTypeScriptForContexts(
     const contextSchemas = contexts.map((c) => {
       const text = renderSchema(c, {
         systemTables,
-        workflowRuns,
         resolveDataSource,
         resolveWorkflowSchema,
         resolveProjectionSchema,
@@ -1440,7 +1435,6 @@ export function generateTypeScriptForContexts(
           systemTables,
           enums: sharedEnums,
           outbox: durableEvents,
-          workflowRuns,
           audit: auditTargets,
           provenance: provenanceTargets,
         }),
@@ -2280,6 +2274,13 @@ export function generateTypeScriptForContexts(
       NODE_FILES.scheduler,
       renderTimerScheduler(ownedTimers, eventByName, usingMikro, systemTables),
     );
+    // The model-independent halves ship as kit source (`kit/node/platform/scheduler`).
+    if (anyTimerUsesCron(ownedTimers)) {
+      out.set(schedulerFile("cron-boss"), kitFile("node", schedulerFile("cron-boss")));
+    }
+    if (ownedTimers.some((t) => t.cadence.kind !== "cron")) {
+      out.set(schedulerFile("interval-tick"), kitFile("node", schedulerFile("interval-tick")));
+    }
   }
 
   // Broker transport (channels.md; M-T4.4).  A deployable that wires
@@ -2377,8 +2378,6 @@ export function generateTypeScriptForContexts(
     outboxRelay: chPlan.hasOutbox,
     // The consumer inbox's retention purge, wherever a consumer claims.
     inboxPurge,
-    // The workflow-run sweep, wherever a workflow keeps a run (drizzle).
-    runSweep: workflowRuns,
     // Realtime tee: the relay's inner dispatcher rides through it so
     // relayed (durable) events reach the SSE wire too.  Persistence-neutral.
     hasRealtime: contexts.some((c) => realtimeEventTypes(c).size > 0),
@@ -2935,8 +2934,6 @@ interface ProjectEntryConfig {
   readonly usingMikro: boolean;
   readonly outboxRelay: boolean;
   readonly inboxPurge: boolean;
-  /** Some workflow keeps a run: boot starts the run sweep. */
-  readonly runSweep: boolean;
   readonly hasRealtime: boolean;
   readonly oidc: boolean;
   readonly hasTimers: boolean;
@@ -3026,7 +3023,6 @@ function renderProjectBootTs(cfg: ProjectEntryConfig): string {
     runSeedsAtBoot,
     outboxRelay,
     inboxPurge,
-    runSweep,
     hasRealtime,
     oidc,
     hasTimers,
@@ -3324,7 +3320,6 @@ const stopTimers = await ${T.startTimerScheduler}(db, ${
   const stopLines = [
     outboxRelay ? "stopOutboxRelay();" : null,
     inboxPurge ? "stopInboxPurge();" : null,
-    runSweep ? "stopRunSweep();" : null,
     hasTimers ? "await stopTimers();" : null,
     hasChannelConsumers
       ? "await stopChannelConsumers();"
@@ -3367,19 +3362,7 @@ const stopTimers = await ${T.startTimerScheduler}(db, ${
     : cfg.databases
       ? `const purgeStops = ${T.DATABASES}.map(({ name }) => ${T.startInboxPurge}(${T.databaseHandle}(name)));\nconst stopInboxPurge = (): void => {\n  for (const stopPurge of purgeStops) stopPurge();\n};\n`
       : `const stopInboxPurge = ${T.startInboxPurge}(db);\n`;
-  // The run sweep undoes the runs a dead process left, through the dispatcher
-  // the request path sends on.
-  const sweepDispatcher = needsDispatcher
-    ? requestEventsVar
-    : inProcessDispatcherEmitted
-      ? `${T.createInProcessDispatcher}(db, { isolateReactorFailures: true })`
-      : T.NoopDomainEventDispatcher;
-  const sweep = !runSweep
-    ? ""
-    : cfg.databases
-      ? `// Workflow runs: a run whose process died is undone in the background, in\n// each database.\nconst sweepStops = ${T.DATABASES}.map(({ name }) => ${T.startRunSweep}(${T.databaseHandle}(name), ${sweepDispatcher}));\nconst stopRunSweep = (): void => {\n  for (const stopSweep of sweepStops) stopSweep();\n};\n`
-      : `// Workflow runs: a run whose process died is undone in the background.\nconst stopRunSweep = ${T.startRunSweep}(db, ${sweepDispatcher});\n`;
-  const body = `${preamble}${preamble ? "\n" : ""}${wiring}${purge}${sweep}return {\n  app,\n${stopBody}};\n`;
+  const body = `${preamble}${preamble ? "\n" : ""}${wiring}${purge}return {\n  app,\n${stopBody}};\n`;
   // A deployable that wires nothing option-driven (no auth, no channels, no
   // timers) never reads `opts`.
   const optsParam = /\bopts\./.test(body) ? "opts" : "_opts";

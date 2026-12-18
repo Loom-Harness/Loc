@@ -46,12 +46,11 @@ function systemFor(platform: string, port: number): string {
   return `
 system S {
   subdomain M {
-    context C with scaffoldHandlers {
-      aggregate Order with crudish { code: string }
-      repository Orders for Order { }
+    context C has handlers {
+      aggregate Order has crud { code: string }
     }
   }
-  api OrdersApi with scaffoldApi(of: M)
+  api OrdersApi has routes(of: M)
   storage primary { type: postgres }
   resource ordersState { for: C, kind: state, use: primary }
   deployable api {

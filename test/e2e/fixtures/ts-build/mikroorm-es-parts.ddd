@@ -3,7 +3,7 @@
 // stream (no relational child tables — ES has no state table).  tsc-checked.
 system Warehouse {
   subdomain Core {
-    context Orders with scaffoldHandlers {
+    context Orders has handlers {
       event Placed { order: Order id, customer: string }
       event Boxed { order: Order id, label: string }
       aggregate Order persistedAs: eventLog {
@@ -19,13 +19,12 @@ system Warehouse {
         apply(e: Placed) { customer := e.customer }
         apply(e: Boxed) { boxes += Box { label: e.label } }
       }
-      repository Orders for Order { }
       criterion OrdersByCustomer(customer: string) of Order = this.customer == customer
     }
   }
   storage pg { type: postgres }
   resource orderLog { for: Orders, kind: eventLog, use: pg }
-  api CoreApi with scaffoldApi(of: Core)
+  api CoreApi has routes(of: Core)
   deployable api { platform: node { persistence: mikroorm }, contexts: [Orders], dataSources: [orderLog], port: 4000 
     serves: CoreApi
 }

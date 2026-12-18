@@ -21,14 +21,13 @@ const SYS = (authBlock: string, extra = "") => `
     user { id: string  role: string }
     ${authBlock}
     subdomain Sales {
-      context Orders with scaffoldHandlers {
-        aggregate Order with crudish {
+      context Orders has handlers {
+        aggregate Order has crud {
           code: string
         }
-        repository Orders for Order {}
       }
     }
-    api OrdersApi with scaffoldApi(of: Sales)
+    api OrdersApi has routes(of: Sales)
     storage pg { type: postgres }
     resource s { for: Orders, kind: state, use: pg }
     deployable d {

@@ -1,13 +1,14 @@
 {
   "//": "elixir's document create demands the defaulted `isDeleted` (#4224); its leg boots the case as a tracked expected failure until that lands.",
-  "title": "repository `find … ignoring <Cap>` / `ignoring *` — the capability-filter bypass on the ROW-shaped read path, crossed with a principal (`tenantOwned`) and a non-principal (`softDeletable`) filter, on a relational AND a `shape: document` aggregate",
+  "title": "repository `find \u2026 ignoring <Cap>` / `ignoring *` \u2014 the capability-filter bypass on the ROW-shaped read path, crossed with a principal (`tenantOwned`) and a non-principal (`softDeletable`) filter, on a relational AND a `shape: document` aggregate",
   "doc": "tenancy",
   "apiCaller": {
     "//": "The two query-time projections the bypass case reads (`ignoring softDeletable` and its unfiltered twin) are projection reads, a not-yet-lifted route class (`apiSurfaceCoverage.notLifted`), so they map to no derived operation.",
     "unattributed": [
       "api.liveOrderCodes.list (no such aggregate)",
       "api.orderCodesIncludingDeleted.list (no such aggregate)"
-    ]
+    ],
+    "uncalled": {}
   },
   "backends": [
     "node",
@@ -15,9 +16,9 @@
     "java",
     "python"
   ],
-  "note": "minted by M-T6.54 F18.  `projection-agg-filters` witnesses `ignoring` on a query-time PROJECTION and the tenancy fixtures witness the filters with no bypass anywhere, so `find … ignoring` over a PRINCIPAL filter had no fixture at all — and java kept the tenant conjunct on both of its read surfaces (relational @Query JPQL and the document `findAll()`) while the (since-deleted) `ignoring` backend gate's family list certified it as honouring the clause.  Every assertion over it is paired presence + ABSENCE: the failure mode is a RETAINED conjunct, invisible to a presence-only check.  Also pins the fail-OPEN direction — the root `findAll`/by-id reads carry no `ignoring` clause, so no OTHER find's bypass may widen them.  Since F-005 this fixture is also the corpus' only source of `loom.tenancy-filter-bypass` — four warnings, one per `ignoring`-bearing find over a `tenantOwned` aggregate, all TRUE positives (that crossing is the fixture's subject), and the only trips a full-corpus `ddd parse` sweep reports for that code.",
+  "note": "minted by M-T6.54 F18.  `projection-agg-filters` witnesses `ignoring` on a query-time PROJECTION and the tenancy fixtures witness the filters with no bypass anywhere, so `find \u2026 ignoring` over a PRINCIPAL filter had no fixture at all \u2014 and java kept the tenant conjunct on both of its read surfaces (relational @Query JPQL and the document `findAll()`) while the (since-deleted) `ignoring` backend gate's family list certified it as honouring the clause.  Every assertion over it is paired presence + ABSENCE: the failure mode is a RETAINED conjunct, invisible to a presence-only check.  Also pins the fail-OPEN direction \u2014 the root `findAll`/by-id reads carry no `ignoring` clause, so no OTHER find's bypass may widen them.  Since F-005 this fixture is also the corpus' only source of `loom.tenancy-filter-bypass` \u2014 four warnings, one per `ignoring`-bearing find over a `tenantOwned` aggregate, all TRUE positives (that crossing is the fixture's subject), and the only trips a full-corpus `ddd parse` sweep reports for that code.",
   "authzGate": {
-    "//": "Widened reads (`find(C) ignoring …`) on both persistence shapes.  The ladder reads every seeded row back as a FOREIGN tenant — 404 on the by-id read, ABSENT from the collection, PRESENT under the bypassing reads — so these surfaces' refusals are tenant-scoped, which only a second tenant can observe.",
+    "//": "Widened reads (`find(C) ignoring \u2026`) on both persistence shapes.  The ladder reads every seeded row back as a FOREIGN tenant \u2014 404 on the by-id read, ABSENT from the collection, PRESENT under the bypassing reads \u2014 so these surfaces' refusals are tenant-scoped, which only a second tenant can observe.",
     "create POST /api/notes": "sharedTenancyIdentity",
     "create POST /api/orders": "sharedTenancyIdentity",
     "find GET /api/notes": "sharedTenancyIdentity",
@@ -43,7 +44,9 @@
     "explicitHandler GET /api/orders": "sharedTenancyIdentity",
     "explicitHandler POST /api/notes/{id}/update": "sharedTenancyIdentity",
     "explicitHandler POST /api/orders/{id}/soft_delete": "sharedTenancyIdentity",
-    "explicitHandler POST /api/notes/{id}/restore": "sharedTenancyIdentity"
+    "explicitHandler POST /api/notes/{id}/restore": "sharedTenancyIdentity",
+    "explicitHandler GET /api/organizations/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/organizations": "sharedTenancyIdentity"
   },
   "behavioural": {
     "xfail": {
@@ -57,7 +60,7 @@
     }
   },
   "authzLadder": {
-    "//": "The TENANT half of `find … ignoring` on both persistence shapes: `acme` seeds a row and tenant `globex` reads it back.  Every clause-less read hides it (404 by id and by find; ABSENT from the 2xx collection), and the two bypassing finds return it — the control that proves the absent arms can fail.  The not-deleted half needs one tenant and is the case's own `test e2e` block.",
+    "//": "The TENANT half of `find \u2026 ignoring` on both persistence shapes: `acme` seeds a row and tenant `globex` reads it back.  Every clause-less read hides it (404 by id and by find; ABSENT from the 2xx collection), and the two bypassing finds return it \u2014 the control that proves the absent arms can fail.  The not-deleted half needs one tenant and is the case's own `test e2e` block.",
     "seed": {
       "path": "/api/orders",
       "body": {
@@ -67,7 +70,7 @@
     },
     "gated": [
       {
-        "label": "relational — a foreign tenant's by-id read",
+        "label": "relational \u2014 a foreign tenant's by-id read",
         "seed": {
           "path": "/api/orders",
           "body": {
@@ -85,7 +88,7 @@
         }
       },
       {
-        "label": "relational — a foreign tenant's collection read",
+        "label": "relational \u2014 a foreign tenant's collection read",
         "seed": {
           "path": "/api/orders",
           "body": {
@@ -107,7 +110,7 @@
         }
       },
       {
-        "label": "relational — a foreign tenant's clause-less single-row read",
+        "label": "relational \u2014 a foreign tenant's clause-less single-row read",
         "seed": {
           "path": "/api/orders",
           "body": {
@@ -125,7 +128,7 @@
         }
       },
       {
-        "label": "relational — `ignoring tenantOwned` lets a foreign tenant see the row",
+        "label": "relational \u2014 `ignoring tenantOwned` lets a foreign tenant see the row",
         "seed": {
           "path": "/api/orders",
           "body": {
@@ -147,7 +150,7 @@
         }
       },
       {
-        "label": "relational — `ignoring *` lets a foreign tenant see the row",
+        "label": "relational \u2014 `ignoring *` lets a foreign tenant see the row",
         "seed": {
           "path": "/api/orders",
           "body": {
@@ -169,7 +172,7 @@
         }
       },
       {
-        "label": "document — a foreign tenant's by-id read",
+        "label": "document \u2014 a foreign tenant's by-id read",
         "seed": {
           "path": "/api/notes",
           "body": {
@@ -186,7 +189,7 @@
         }
       },
       {
-        "label": "document — a foreign tenant's collection read",
+        "label": "document \u2014 a foreign tenant's collection read",
         "seed": {
           "path": "/api/notes",
           "body": {
@@ -212,6 +215,6 @@
       "unauthorized": 200,
       "authorized": 200
     },
-    "anonymousNote": "dev-stub verifier accepts every request — no anonymous caller exists"
+    "anonymousNote": "dev-stub verifier accepts every request \u2014 no anonymous caller exists"
   }
 }

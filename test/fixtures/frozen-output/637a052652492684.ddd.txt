@@ -8,13 +8,13 @@
 // params (`Protocol.UndefinedError` — 500).  Node/java/python copied by value.
 system ValueCollectionCopy {
   subdomain Rules {
-    context Rules with scaffoldHandlers {
+    context Rules has handlers {
       valueObject Rule {
         name: string
         weight: decimal
       }
 
-      aggregate RuleSet with crudish {
+      aggregate RuleSet has crud {
         name: string
         rules: Rule[]
 
@@ -22,26 +22,25 @@ system ValueCollectionCopy {
           rules := other
         }
       }
-      repository RuleSets for RuleSet { }
 
       workflow draftNext transactional {
         create(source: RuleSet id): RuleSet id {
-          let src = RuleSets.get(source)
+          let src = RuleSet.get(source)
           let next = RuleSet.create(name: "next", rules: src.rules)
           return next.id
         }
       }
       workflow adoptFrom transactional {
         create(target: RuleSet id, source: RuleSet id) {
-          let t = RuleSets.get(target)
-          let src = RuleSets.get(source)
+          let t = RuleSet.get(target)
+          let src = RuleSet.get(source)
           t.adopt(src.rules)
         }
       }
     }
   }
 
-  api RulesApi with scaffoldApi(of: Rules)
+  api RulesApi has routes(of: Rules)
   storage primary { type: postgres }
   resource rulesState { for: Rules, kind: state, use: primary }
   deployable d {

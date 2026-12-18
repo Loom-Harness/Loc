@@ -31,17 +31,17 @@ import { nodeFile } from "../../_helpers/node-layout.js";
 // system orchestrator.  The map is re-keyed to drop the deployable directory,
 // so every assertion below reads a project-relative path.
 async function gen(rawContextSrc: string): Promise<Map<string, string>> {
-  // `scaffoldApi(of: D)` routes through the handlers `scaffoldHandlers` writes.
+  // `routes(of: D)` routes through the handlers `handlers` writes.
   const contextSrc = rawContextSrc.replace(
     /\bcontext\s+([A-Z]\w*)\s*\{/g,
-    "context $1 with scaffoldHandlers {",
+    "context $1 has handlers {",
   );
   const files = await generateSystemFiles(`
     system Fleets {
       subdomain D {
         ${contextSrc}
       }
-  api DApi with scaffoldApi(of: D)
+  api DApi has routes(of: D)
       storage primary { type: postgres }
       resource fleetState { for: Fleet, kind: state, use: primary }
       deployable api { platform: node
@@ -70,8 +70,6 @@ const hierarchy = (criterionBody: string): string => `
     aggregate Truck extends Vehicle {
       payloadKg: int
     }
-    repository Cars for Car { }
-    repository Trucks for Truck { }
   }
 `;
 
@@ -112,24 +110,22 @@ describe("TPH × capability filter (Hono/Drizzle)", () => {
         user { id: guid  tenantId: string }
         tenancy by user.tenantId of Org
         subdomain D {
-          context Accounts with scaffoldHandlers {
+          context Accounts has handlers {
             aggregate Org { title: string }
           }
-          context Fleet with scaffoldHandlers {
-            abstract aggregate Vehicle with tenantOwned {
+          context Fleet has handlers {
+            abstract aggregate Vehicle is tenantOwned {
               name: string
             }
-            aggregate Car extends Vehicle with tenantOwned {
+            aggregate Car extends Vehicle is tenantOwned {
               doors: int
             }
-            aggregate Truck extends Vehicle with tenantOwned {
+            aggregate Truck extends Vehicle is tenantOwned {
               payloadKg: int
             }
-            repository Cars for Car { }
-            repository Trucks for Truck { }
           }
         }
-        api A with scaffoldApi(of: D)
+        api A has routes(of: D)
         storage primary { type: postgres }
         resource fleetState { for: Fleet, kind: state, use: primary }
         resource accountsState { for: Accounts, kind: state, use: primary }
@@ -178,13 +174,15 @@ describe("TPH × capability filter (Hono/Drizzle)", () => {
 
   it("a query-time projection `from <TPH base>` applies each concrete's filter, kind-guarded", async () => {
     const src = hierarchy("!this.retired").replace(
-      "repository Cars for Car { }",
-      `repository Cars for Car { }
+      /\n {2}\}\n$/,
+      `
     projection VehicleCount {
       n: int
       from Vehicle as v
       select n = count()
-    }`,
+    }
+  }
+`,
     );
     const files = await gen(src);
     const proj = files.get("host/query-projections.ts") ?? "";

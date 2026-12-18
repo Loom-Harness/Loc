@@ -13,14 +13,12 @@ import { generateSystemFiles } from "../../_helpers/generate.js";
 const SOURCE = `
 system S {
   subdomain M {
-    context Orders with scaffoldHandlers {
-      aggregate Order with crudish {
+    context Orders has handlers {
+      aggregate Order has crud {
         code: string
         operation place() { emit OrderPlaced { order: id } }
       }
-      aggregate Note with crudish { text: string }
-      repository Orders for Order
-      repository Notes for Note
+      aggregate Note has crud { text: string }
       event OrderPlaced { order: Order id }
       channel Lifecycle { carries: OrderPlaced  delivery: queue  retention: work }
       workflow NoteIt {
@@ -34,7 +32,7 @@ system S {
       }
     }
   }
-  api A with scaffoldApi(of: M)
+  api A has routes(of: M)
   storage pg { type: postgres }
   resource st { for: Orders, kind: state, use: pg }
   deployable d { platform: node contexts: [Orders] dataSources: [st] serves: A port: 3000 }

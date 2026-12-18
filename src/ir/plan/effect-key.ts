@@ -1,6 +1,7 @@
-// A call to another deployable's api, made inside a workflow body, is a
-// DURABLE step (ruling 783: between deployables, ask through the api and tell
-// through events).  This module holds the decisions every backend renders.
+// A call to another deployable's api, made inside a workflow body, carries an
+// effect key so a repeat of the body repeats the call harmlessly (ruling 783:
+// between deployables, ask through the api and tell through events).  This
+// module holds the decisions every backend renders.
 //
 // The caller:
 //
@@ -11,15 +12,15 @@
 //     step's name and its position (the ordinal of the call among the api
 //     calls the body has made so far, counted from 0), spelled
 //     `<base>:<step>:<position>` (`effectKeyOf`).  The base is the first of:
-//     the body's run id, the id of the message that started it, the
+//     the id of the message that started it, the
 //     `Idempotency-Key` its own request carried, else a fresh id for the one
 //     execution (`EFFECT_KEY_BASES`).  A body re-run under the same base —
-//     a run resumed, a message redelivered, a request retried with its key —
+//     a message redelivered, a request retried with its key —
 //     therefore sends the same keys in the same order;
 //   * a network error, a 5xx or a 429 is tried again with the same key under
 //     the one retry policy; any other 4xx is final (`remoteCallRetry`, row
-//     787).  A call that fails for good fails the step like any step
-//     (`apiStepFinalFailure`, row 788).
+//     787).  A call that fails for good fails the body: its transaction
+//     rolls back, and a reaction's delivery is retried.
 //
 // The callee:
 //
@@ -57,15 +58,11 @@ export const EFFECT_KEY_HEADER = RUNTIME_HEADERS.idempotencyKey;
 
 /** Where the base of an effect key comes from, in the order a body takes the
  *  first one it has. */
-export const EFFECT_KEY_BASES = ["run", "message", "request-key", "execution"] as const;
+export const EFFECT_KEY_BASES = ["message", "request-key", "execution"] as const;
 
-/** Where the base of the effect key of a send to another database comes
- *  from, in the order a body takes the first one it has.  A body a request
- *  starts takes the request's key before its run: a crashed run of a route is
- *  undone, not resumed, so only a retried request repeats it.  A reaction
- *  takes the event that started it; a reaction that keeps a run (and is
- *  resumed) takes the run and its segment. */
-export const SEND_EFFECT_KEY_BASES = ["message", "request-key", "run", "execution"] as const;
+/** The base of the effect key of a send to another database is the first of
+ *  `EFFECT_KEY_BASES` a body has. */
+export const SEND_EFFECT_KEY_BASES = EFFECT_KEY_BASES;
 
 /** The effect key of the call numbered `position` (from 0) under `base`:
  *  `<base>:<step>:<position>`.  Every backend renders this spelling. */
@@ -97,7 +94,7 @@ export function apiCallStepName(resource: string, operationId: string): string {
 
 /** The api-call step a call expression is, or `undefined` for any other
  *  expression. */
-export function apiCallStepOf(e: ExprIR): ApiCallStep | undefined {
+function apiCallStepOf(e: ExprIR): ApiCallStep | undefined {
   if (e.kind !== "call" || (e as { callKind?: string }).callKind !== "remote-api-op")
     return undefined;
   const call = e as RemoteCall;
@@ -215,12 +212,4 @@ export interface RemoteCallRetry {
  *  429 (row 787). */
 export function remoteCallRetry(): RemoteCallRetry {
   return { networkErrors: true, serverErrors: true, statuses: [429] };
-}
-
-/** What an api-call step does once its call finally fails (row 788):
- *  `fail-step` — the step fails like any step: the undos of the committed
- *  steps run newest first, the run ends `failed`, and its failure names the
- *  step and the status.  There are no outcome arms. */
-export function apiStepFinalFailure(): "fail-step" {
-  return "fail-step";
 }

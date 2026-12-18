@@ -1,12 +1,10 @@
 
 system Shop {
-  api ShopApi with scaffoldApi(of: Catalog)
+  api ShopApi has routes(of: Catalog)
   subdomain Catalog {
-    context Cat with scaffoldHandlers {
-      aggregate Product with crudish { name: string  price: money }
-      repository Products for Product
-      aggregate Topic with crudish { name: string }
-      repository Topics for Topic
+    context Cat has handlers {
+      aggregate Product has crud { name: string  price: money }
+      aggregate Topic has crud { name: string }
     }
   }
   storage db { type: postgres }

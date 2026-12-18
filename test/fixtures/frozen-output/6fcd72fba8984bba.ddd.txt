@@ -14,11 +14,11 @@
 // already answers the shapes the harness compares across backends.
 system MultiBackendStore {
   subdomain Shop {
-    context Orders with scaffoldHandlers {
+    context Orders has handlers {
       valueObject Price { amount: int  currency: string }
       valueObject Lead { days: int  note: string? }
 
-      aggregate Order with crudish {
+      aggregate Order has crud {
         code: string
         total: Price
         lead: Lead?
@@ -29,14 +29,13 @@ system MultiBackendStore {
           lines += Line { sku: sku, qty: qty }
         }
       }
-      repository OrderRepo for Order { }
     }
   }
-  api OrdersApi with scaffoldApi(of: Shop)
+  api OrdersApi has routes(of: Shop)
   storage primary { type: postgres }
   storage hot { type: redis }
   resource ordersState { for: Orders, kind: state, use: primary }
-  resource ordersCache { for: Orders, kind: cache, use: hot, ttl: 300 }
+  resource ordersCache { for: Orders, kind: cache, use: hot, ttl: 5m }
   deployable d {
     platform: dotnet { persistence: dapper }
     contexts: [Orders]

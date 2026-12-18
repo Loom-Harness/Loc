@@ -24,21 +24,21 @@ import { generateSystemFiles, generateSystemFilesUnchecked } from "../../_helper
 function system(opts: { auth: boolean; gate?: string }): string {
   const authBits = opts.auth ? "  user { id: string  role: string }\n" : "";
   const deployAuth = opts.auth ? "    auth: required\n" : "";
-  const gateClause = opts.gate ?? 'requires currentUser.role == "manager"';
+  const gateClause = opts.gate ?? "requires currentUser.role == manager";
   return `
 system Acme {
+  roles { manager }
 ${authBits}  subdomain Sales {
-    context Sales with scaffoldHandlers {
+    context Sales has handlers {
       aggregate Customer {
         name: string
         status: string
         operation confirm() { ${gateClause}  status := "confirmed" }
         operation cancel() { status := "cancelled" }
       }
-      repository Customers for Customer { }
     }
   }
-  api SalesApi with scaffoldApi(of: Sales)
+  api SalesApi has routes(of: Sales)
   ui SalesAdmin {
     api Sales: SalesApi
     page Detail {

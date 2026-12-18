@@ -61,7 +61,6 @@ system Shop {
         total: int
         operation place() { emit OrderPlaced { orderId: id, total: total } }
       }
-      repository Orders for Order { }
       workflow ${wf} {
         orderId: Order id
         seen: int
@@ -118,17 +117,17 @@ const NOTES = (noteIn: "A" | "B", name = "Note") => {
         entity Line { sku: string }
       }
       valueObject Cost { amount: int  currency: string }
-      repository ${name}s for ${name} { }`;
+`;
   return `
 system Shop {
   subdomain Notes {
     context A {
       aggregate Keep { name: string }
-      repository Keeps for Keep { }${noteIn === "A" ? note : ""}
+     ${noteIn === "A" ? note : ""}
     }
     context B {
       aggregate Other { name: string }
-      repository Others for Other { }${noteIn === "B" ? note : ""}
+     ${noteIn === "B" ? note : ""}
     }
   }
   storage pg { type: postgres }
@@ -199,13 +198,13 @@ system Shop {
   subdomain Notes {
     context A {
       aggregate Keep { name: string }
-      repository Keeps for Keep { }${
-        noteIn === "Notes"
-          ? `
+     ${
+       noteIn === "Notes"
+         ? `
       aggregate Note { text: string  contains lines: Line[]  entity Line { sku: string } }
-      repository Notes for Note { }`
-          : ""
-      }
+     `
+         : ""
+}
     }
   }${
     noteIn === "Archive"
@@ -213,7 +212,6 @@ system Shop {
   subdomain Archive {
     context B {
       aggregate Note { text: string  contains lines: Line[]  entity Line { sku: string } }
-      repository Notes for Note { }
     }
   }`
       : ""
@@ -270,7 +268,7 @@ const LEDGER = (
         operation charge(amount: int) { emit Charged { ledgerId: this.id, amount: amount } }
         apply(e: Charged) { balance := balance + e.amount }
       }
-      repository ${name}s for ${name} { }`;
+`;
   const other = otherIn
     ? `
       event Opened { leaseId: Lease id }
@@ -279,18 +277,18 @@ const LEDGER = (
         operation start() { emit Opened { leaseId: this.id } }
         apply(e: Opened) { open := true }
       }
-      repository Leases for Lease { }`
+     `
     : "";
   return `
 system Rent {
   subdomain Leasing {
     context Leases {
       aggregate Unit { code: string }
-      repository Units for Unit { }${otherIn === "Leases" ? other : ""}${ledgerIn === "Leases" ? ledger : ""}
+     ${otherIn === "Leases" ? other : ""}${ledgerIn === "Leases" ? ledger : ""}
     }
     context Ledgers {
       aggregate Account { code: string }
-      repository Accounts for Account { }${otherIn === "Ledgers" ? other : ""}${ledgerIn === "Ledgers" ? ledger : ""}
+     ${otherIn === "Ledgers" ? other : ""}${ledgerIn === "Ledgers" ? ledger : ""}
     }
   }
   storage pg { type: postgres }
@@ -456,7 +454,7 @@ describe("table step — target resolution (phase ⑦)", () => {
   it("an unqualified name two contexts declare is ambiguous", async () => {
     const src = NOTES("B").replace(
       "aggregate Keep { name: string }",
-      "aggregate Keep { name: string }\n      aggregate Other { name: string }\n      repository OtherAs for Other { }",
+      "aggregate Keep { name: string }\n      aggregate Other { name: string }\n     ",
     );
     expect(await irCodes(`${src}\nmigration "m" { Old -> Other }`)).toEqual([
       "loom.migration-step-ambiguous",

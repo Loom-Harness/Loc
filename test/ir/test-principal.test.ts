@@ -25,13 +25,12 @@ const principalSys = (opts: {
 system P {
 ${opts.user ?? "  user { id: guid  role: string  tags: string[]  level: int  nick: string?  org: Org id }"}
 ${opts.extra ?? ""}
-  subdomain D { context C with scaffoldHandlers {
-    aggregate Org with crudish { name: string }
-    aggregate Note with crudish { text: string }
-    repository Notes for Note
+  subdomain D { context C has handlers {
+    aggregate Org has crud { name: string }
+    aggregate Note has crud { text: string }
 ${opts.ctxTest ?? ""}
   } }
-  api A with scaffoldApi(of: D)
+  api A has routes(of: D)
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable d { platform: node contexts: [C] dataSources: [st] serves: A port: 3000 auth: required }

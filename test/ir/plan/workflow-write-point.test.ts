@@ -9,11 +9,7 @@
 
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import {
-  workflowPostBody,
-  workflowWritePoint,
-  workflowWriteScopes,
-} from "../../../src/ir/plan/index.js";
+import { workflowPostBody, workflowWritePoint } from "../../../src/ir/plan/index.js";
 import { commandWorkflowsOf } from "../../../src/ir/util/workflow-command-route.js";
 import { buildLoomModel, enrichedContexts } from "../../_helpers/ir.js";
 
@@ -64,11 +60,11 @@ describe("workflowWritePoint", () => {
     expect(kinds(fanOut)).toContain("commit");
   });
 
-  it("a body that only sends writes nothing of its own: no transaction, no commit", async () => {
-    const p = await pointsOf("workflow-send-steps");
-    expect(p["Ledger.BlockOk"]).toMatchObject({ transaction: "end", stages: false, steps: [] });
-    expect(p["Ledger.LoneThenFail"]?.transaction).toBe("end");
+  it("a transactional body that only sends holds its transaction; one that only asks a query holds none", async () => {
+    const p = await pointsOf("workflow-send");
+    expect(p["Ledger.SendFails"]).toMatchObject({ transaction: "held", stages: false });
     expect(kinds(p["Ledger.TxOk"])).toEqual(["commit", "aggregate-events-flush"]);
+    expect(p["Ledger.Doubled"]?.transaction).toBe("end");
   });
 
   it("writes a durable emit's outbox row inside the end transaction, whether or not the workflow is transactional", async () => {
@@ -99,22 +95,6 @@ describe("workflowWritePoint", () => {
           if (wp.transaction === "held") expect(wp.steps).toEqual(workflowPostBody(wf, ctx));
         }
       }
-    }
-  });
-});
-
-describe("workflowWriteScopes", () => {
-  it("lists the body, then each step with the transaction it commits in", async () => {
-    for (const ctx of await contextsOf("workflow-send-steps")) {
-      const byName = new Map(commandWorkflowsOf(ctx).map((wf) => [wf.name, wf]));
-      const plain = workflowWriteScopes(byName.get("BlockOk")!, ctx);
-      expect(plain.map((s) => s.kind)).toEqual(["body", "step"]);
-      expect(plain[1]).toMatchObject({ name: "pay", form: "block", transaction: { kind: "own" } });
-      const held = workflowWriteScopes(byName.get("TxOk")!, ctx);
-      expect(held.slice(1)).toMatchObject([
-        { form: "send", transaction: { kind: "body" } },
-        { name: "inner", form: "block", transaction: { kind: "body" } },
-      ]);
     }
   });
 });

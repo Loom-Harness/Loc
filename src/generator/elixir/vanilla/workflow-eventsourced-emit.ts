@@ -44,14 +44,14 @@ import type { SourceMapRecorder } from "../../_trace/sourcemap.js";
 import type { WorkflowPipelineTarget } from "../../_workflow/stmt-target.js";
 import { type ElixirChannelsCfg, elixirDispatchCall } from "../channels-emit.js";
 import { areaNamespace, contextAreaFile, platformModule } from "../layout.js";
-import { reactorSteps, reactorTarget, renderReactorBody } from "../reactor-target.js";
+import { reactorSends, reactorTarget, renderReactorBody } from "../reactor-target.js";
 import { type RenderCtx, renderExpr } from "../render-expr.js";
 import { stateDefault } from "../state-default.js";
 import { exLogInstantType } from "./codec-spelling-ex.js";
 import { foldStmtsUseParam, renderFoldStatement } from "./fold-stmt-emit.js";
 import { withRecordsAlias } from "./records-emit.js";
 import type { ReactionPin } from "./workflow-execution-emit.js";
-import type { SentRecordResolver } from "./workflow-steps.js";
+import type { SentRecordResolver } from "./workflow-sends.js";
 
 const N = DOMAIN_NAMES.elixir;
 
@@ -412,7 +412,7 @@ export function renderEsWorkflowHandler(
       channels,
       undefined,
       undefined,
-      reactorSteps(appModule, wf, sub.statements, records, renderCtx.reactorPrincipal === true),
+      reactorSends(appModule, sub.statements, records, renderCtx.reactorPrincipal === true),
     ),
     emit: (st) => {
       const fields = st.fields

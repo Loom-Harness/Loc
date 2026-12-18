@@ -27,22 +27,20 @@ import { generateSystemFiles } from "../../_helpers/index.js";
 const SRC = `
 system Acme {
   subdomain Sales {
-    context S with scaffoldHandlers, scaffoldPaged(of: OrdersByQty) {
-      aggregate Order with crudish {
+    context S has handlers, pagedHandler(of: OrdersByQty) {
+      aggregate Order has crud {
         qty: int
         note: string
         placedAt: datetime = now()
       }
-      repository Orders for Order
       criterion OrdersByQty(min: int) of Order = this.qty >= min
-      aggregate Tag with crudish {
+      aggregate Tag has crud {
         label: string
       }
-      repository Tags for Tag
       queryHandler Heavy(): int { return 1 }
     }
   }
-  api SalesApi with scaffoldApi(of: Sales), scaffoldPagedApi(of: OrdersByQty) {
+  api SalesApi has routes(of: Sales), pagedRoute(of: OrdersByQty) {
     route GET "/orders/heavy" -> S.Heavy
   }
   storage primarySql { type: postgres }
@@ -114,7 +112,7 @@ describe("hono declared responses — 422 rides every parsed request part (F6)",
     expect(all).toContain('422: { description: "Unprocessable Entity"');
   });
 
-  // A routed read WITH query params (here `scaffoldPagedApi`'s
+  // A routed read WITH query params (here `pagedRoute`'s
   // `GET /orders/projections/orders_by_qty?min=…`) parses its query — an
   // out-of-range `?min=` answers the validator's 422 — so it declares it.
   it("a routed read WITH query params declares 422", async () => {

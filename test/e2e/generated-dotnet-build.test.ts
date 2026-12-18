@@ -126,7 +126,7 @@ describe.skipIf(!ENABLED)(
       "examples/banking.ddd",
       "examples/inventory.ddd",
       "examples/roster.ddd",
-      // crudish lifecycle — the only example that emits a canonical
+      // crud lifecycle — the only example that emits a canonical
       // destroy, so this cell is what compiles the .NET [HttpDelete] +
       // Destroy<Agg>Command + repo DeleteAsync paths.
       "examples/lifecycle.ddd",
@@ -623,13 +623,13 @@ describe.skipIf(!ENABLED)(
       }
     }, 600_000);
 
-    // `with auditable` (built-in capability) — the audit-columns + stamp
+    // `is auditable` (built-in capability) — the audit-columns + stamp
     // bundle.  Its `createdBy/updatedBy: User id` names the PRINCIPAL (no
     // `aggregate User`), so it must lower to the principal's declared id scalar
     // (`user { id: guid }` → Guid), never a dangling `UserId` strong-id class.
     // Before the principal-id lowering fix this emitted an undefined `UserId`
     // (field, EF HasConversion, response DTO) and no build matrix compiled it.
-    it("`with auditable` (dotnet) — audit columns + stamps build under /warnaserror", () => {
+    it("`is auditable` (dotnet) — audit columns + stamps build under /warnaserror", () => {
       const outDir = fs.mkdtempSync(path.join(os.tmpdir(), "loom-dotnet-auditable-"));
       try {
         execSync(

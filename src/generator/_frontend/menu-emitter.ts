@@ -1,47 +1,21 @@
 // Menu emitter.
 //
-// Builds the App.tsx sidebar's `navSections` array from a `ui` block.
-// Two surface forms (per spec §11):
+// Builds the sidebar's `navSections` of the generated default shell from a
+// `ui` block: the caller's DEFAULT sections are MERGED with every custom page
+// (a hand-written page with a parameterless route) and with the menu metadata
+// (`section` / `label` / `order` / `hidden`) the scaffold macros put on their
+// pages.  Returns `undefined` only when that merge is empty, so a caller with
+// no default sections of its own keeps its fallback.
 //
-//   1. Explicit `ui.menu { section "S" { link Page, link "L" -> "url" } }`
-//      → walks the menu block; each `link Page` resolves to the
-//        matching `PageIR` in `ui.pages`; external links emit as
-//        target="_blank" anchors styled to match NavLink.
-//
-//   2. No explicit menu block → the caller's DEFAULT sections are
-//      MERGED with every custom page's own `menu { … }` metadata
-//      (and with the custom pages that declare none).  Returns
-//      `undefined` only when that merge is empty, so a caller with
-//      no default sections of its own keeps its fallback.
-//
-// What this emitter covers:
-// - Explicit `ui.menu` overrides emit the user's exact section
-//   layout, with per-link `label:` / `order:` metadata honoured.
-// - External links render as anchor tags so `link "Docs" -> "url"`
-//   produces a clickable navigation entry (no React Router).
-// - Per-link auth — when the underlying page has a `requires`
-//   clause, the rendered link would wrap in a permission gate; this
-//   awaits `useAuth` plumbing and currently emits the link
-//   unconditionally.
-//
-// The MERGE rule (M-FT.6 / finding C1).  A page-level `menu { … }`
-// block is ADDITIVE, never a replacement: writing
-// `menu { section: "Work", label: "Board" }` on one hand-written page
-// used to collapse the whole sidebar to that single link, so every
-// scaffolded aggregate/workflow link vanished — and omitting the block
-// left the page with no link at all.  Both halves are fixed here:
-// the caller passes the default sections it would otherwise have
-// rendered on its own, this emitter appends the custom pages to them
-// (same-labelled sections merge; a page with no `menu` block lands in
-// a plain "Pages" section), and a default entry whose route a custom
-// page already claims is dropped so the frontends whose default is
-// "one link per routed page" (angular, phoenix) don't list it twice.
+// The merge is ADDITIVE, never a replacement: a custom page lands in a plain
+// "Pages" section, and a default entry whose route a custom page already
+// claims is dropped so the frontends whose default is "one link per routed
+// page" (angular, phoenix) don't list it twice.
 
 import { navLinkGate } from "../../ir/plan/nav-link-gate.js";
 import type { BoundedContextIR, PageIR, UiIR } from "../../ir/types/loom-ir.js";
 import { areaQualifiedName, classifyPage, type PageNameCtx } from "../../ir/util/page-kind.js";
 import {
-  menuLinkPage,
   menuMetaIdentityKey,
   menuMetaString as readMenuMetaString,
 } from "../../ir/util/page-menu.js";
@@ -49,7 +23,6 @@ import { snake } from "../../util/naming.js";
 import { routeSegmentFor } from "../../util/storage-names.js";
 import {
   humanizePageName,
-  menuKeyPrefix,
   messageKey,
   pageKeyPrefix,
   pageNameEntry,
@@ -76,7 +49,7 @@ function pageTitleLabelKey(ui: UiIR, p: PageIR): string | undefined {
 
 /** Options of {@link deriveSidebarFromUi}. */
 export interface DeriveSidebarOptions {
-  /** A link whose label falls back to the page NAME (no override, no `menu`
+  /** A link whose label falls back to the page NAME (no menu-metadata
    *  label, no literal `title:`) carries the page's `name` catalog key and the
    *  humanised name, the pair {@link pageNameEntry} catalogs.  Only the
    *  frontends whose catalog scope lists these pages (the SPA frontends, via
@@ -113,10 +86,9 @@ export interface NavEntryVM {
   href?: string;
   /** Visible link text. */
   label: string;
-  /** The catalog key for {@link label} (M-T1.11), when the label is an AUTHORED
-   *  string the extraction pass recorded — `menu.link.<hash>` for a
-   *  `menu { … }` link, `page.<Page>.menu.label.<hash>` for a page's own
-   *  `menu { label: … }` metadata.  Absent for an emitter-DERIVED label (the
+  /** The catalog key for {@link label}, when the label is an AUTHORED
+   *  string the extraction pass recorded — `page.<Page>.menu.label.<hash>` for
+   *  a page's own menu-metadata `label`.  Absent for an emitter-DERIVED label (the
    *  default aggregate/workflow sidebar, a page name used as a fallback): those
    *  are not in the catalog, so translating them would emit a key that resolves
    *  to nothing.  Consumed by `withNavLabelTokens` (`_frontend/nav-labels.ts`). */
@@ -143,32 +115,26 @@ export interface NavEntryVM {
  *  omitted by the preparers so templates don't need empty-guards. */
 export interface NavSectionVM {
   label: string;
-  /** Catalog key for the section heading — `menu.section.<hash>` from a
-   *  `menu { section "…" }` block, `page.<Page>.menu.section.<hash>` from a
-   *  page's own metadata.  Same contract as {@link NavEntryVM.labelKey}. */
+  /** Catalog key for the section heading — `page.<Page>.menu.section.<hash>`
+   *  from a page's own metadata.  Same contract as {@link NavEntryVM.labelKey}. */
   labelKey?: string;
   entries: NavEntryVM[];
 }
 
-/** The section a custom page with NO `menu { … }` block of its own
- *  lands in.  Emitter-derived (no catalog key), like the default
+/** The section a custom page with no menu metadata lands in.  Emitter-derived (no catalog key), like the default
  *  aggregate/workflow headings. */
 const UNSECTIONED_LABEL = "Pages";
 
 /** Whether a page can carry a sidebar link at all: it must have a
- *  parameterless route to navigate to, and must not have been mounted
- *  outside the app shell (`layout: none` — a login screen has no
- *  sidebar to appear in). */
+ *  parameterless route to navigate to. */
 function isNavigable(p: PageIR): boolean {
   const route = p.route;
-  if (!route || route.includes(":")) return false;
-  if (p.layout?.kind === "preset" && p.layout.name === "none") return false;
-  return true;
+  return !!route && !route.includes(":");
 }
 
 /** A page a frontend's DEFAULT sidebar links: one with a parameterless route
- *  inside the app shell (`isNavigable`), not hidden by its own
- *  `menu { hidden: true }`, and not a create or detail
+ *  (`isNavigable`), not hidden by its own
+ *  menu metadata (`hidden: true`), and not a create or detail
  *  page of a scaffolded aggregate or workflow — those are reached from their
  *  list, and a detail route's `:id` has no value to link to. */
 export function isDefaultNavPage(p: PageIR, pageCtx: PageNameCtx): boolean {
@@ -205,9 +171,7 @@ export function mergeNavSections(
   return out;
 }
 
-/** Build sidebar `navSections` for a ui.  An explicit `menu { … }`
- *  block is the author's exact layout and REPLACES the caller's
- *  defaults; with no such block the ui's own pages are merged INTO
+/** Build sidebar `navSections` for a ui: the ui's own pages are merged INTO
  *  `defaultSections` (see the merge rule at the top of this file).
  *  Returns `undefined` when nothing at all is derivable — the caller
  *  then keeps whatever fallback it has. */
@@ -222,111 +186,49 @@ export function deriveSidebarFromUi(
   defaultSections: readonly NavSectionVM[] = [],
   opts?: DeriveSidebarOptions,
 ): NavSectionVM[] | undefined {
-  if (ui.menu) {
-    return ui.menu.sections.map(
-      (section): NavSectionVM => ({
-        label: section.label,
-        // Keyed exactly as `collectUiMessages` records it, so the shell's
-        // `t()` call and the catalog entry cannot drift (A13b).
-        ...(section.label
-          ? { labelKey: messageKey(menuKeyPrefix(ui), "section", section.label) }
-          : {}),
-        entries: section.links
-          .map((link) => navEntryForLink(link, ui, nameCtx, authUi, opts))
-          .filter((e): e is NavEntryVM => e !== undefined),
-      }),
-    );
-  }
-  // No `ui.menu` block: the sidebar is the caller's defaults PLUS the
-  // ui's own custom (hand-written) pages.  Scaffold-synthesised pages
-  // are excluded here because the caller's default sections already
-  // represent them — including them again would double every link.
-  //
-  // A custom page opts into a named section with `menu { section: "X" }`;
-  // one with no `menu` block at all still gets a link (in the
-  // `UNSECTIONED_LABEL` section) as long as it is navigable, so a
-  // hand-written page is never unreachable from the shell.
-  const eligible = ui.pages.filter((p) => {
-    if (classifyPage(p, nameCtx).kind !== "custom") return false;
-    if (readMenuMetaBool(p, "hidden")) return false;
-    return p.menuMeta ? true : isNavigable(p);
-  });
+  // The sidebar is the caller's defaults PLUS the ui's own custom
+  // (hand-written) pages.  Scaffold-synthesised pages are excluded here because
+  // the caller's default sections already represent them — including them
+  // again would double every link.  A custom page gets a link (in the
+  // `UNSECTIONED_LABEL` section) as long as it is navigable, so a hand-written
+  // page is never unreachable from the shell.
+  const eligible = ui.pages.filter(
+    (p) => classifyPage(p, nameCtx).kind === "custom" && isNavigable(p),
+  );
   const defaults = adoptPageMenuMeta(defaultSections, ui);
   if (eligible.length === 0) {
     const defaultsOnly = mergeNavSections(defaults, []);
     return defaultsOnly.length > 0 ? defaultsOnly : undefined;
   }
-  // Group pages by section name (the unsectioned bucket if none declared).
-  const bySection = new Map<string, PageIR[]>();
-  for (const p of eligible) {
-    // A page that WROTE a `menu { … }` block without a `section` has opted
-    // into menu control and keeps the heading-less group it has always had
-    // (pinned by G3 FE-1).  `UNSECTIONED_LABEL` is for the other half of
-    // M-FT.6 only: a page with NO block at all, which previously got no
-    // link whatsoever and would otherwise be unreachable from the shell.
-    const section = readMenuMetaString(p, "section") ?? (p.menuMeta ? "" : UNSECTIONED_LABEL);
-    let arr = bySection.get(section);
-    if (!arr) {
-      arr = [];
-      bySection.set(section, arr);
-    }
-    arr.push(p);
-  }
-  // Per-section: order by `menuMeta.order` (numeric) when present,
-  // otherwise by page declaration order.
-  const sections: NavSectionVM[] = [];
-  for (const [sectionLabel, pages] of bySection) {
-    pages.sort((a, b) => {
-      const aOrder = readMenuMetaNumber(a, "order") ?? Infinity;
-      const bOrder = readMenuMetaNumber(b, "order") ?? Infinity;
-      return aOrder - bOrder;
-    });
-    // The unsectioned bucket's heading is emitter-DERIVED, so — like the
-    // default aggregate/workflow headings — it carries no catalog key: no
-    // translator ever saw it, and a key that resolves to nothing renders blank.
-    const authoredSection = sectionLabel !== UNSECTIONED_LABEL;
-    sections.push({
-      label: sectionLabel,
-      // The heading is one page's `menu { section: … }` metadata, extracted
-      // under THAT page's prefix — every page in the group carries the same
-      // message, so the first one's key is as good as any (A13b).
-      ...(authoredSection && sectionLabel && pages[0]
-        ? { labelKey: messageKey(pageKeyPrefix(ui, pages[0]), "menu.section", sectionLabel) }
-        : {}),
-      entries: pages.map((p): NavEntryVM => {
-        const metaLabel = readMenuMetaString(p, "label");
+  // The unsectioned heading is emitter-DERIVED, so — like the default
+  // aggregate/workflow headings — it carries no catalog key: no translator
+  // ever saw it, and a key that resolves to nothing renders blank.
+  const sections: NavSectionVM[] = [
+    {
+      label: UNSECTIONED_LABEL,
+      entries: eligible.map((p): NavEntryVM => {
         const titleLabel = pageTitleLabel(p);
-        const fallback =
-          metaLabel === undefined && titleLabel === undefined
-            ? nameFallback(ui, p, opts)
-            : undefined;
-        const label = metaLabel ?? titleLabel ?? fallback?.label ?? p.name;
+        const fallback = titleLabel === undefined ? nameFallback(ui, p, opts) : undefined;
+        const label = titleLabel ?? fallback?.label ?? p.name;
         const tIdAndActive = testIdAndActive(p, nameCtx);
+        const labelKey = pageTitleLabelKey(ui, p) ?? fallback?.labelKey;
         return {
           to: p.route ?? "",
           label,
-          ...(metaLabel !== undefined
-            ? {
-                labelKey:
-                  menuMetaIdentityKey(p, "label") ??
-                  messageKey(pageKeyPrefix(ui, p), "menu.label", metaLabel),
-              }
-            : (pageTitleLabelKey(ui, p) ?? fallback?.labelKey)
-              ? { labelKey: pageTitleLabelKey(ui, p) ?? fallback?.labelKey }
-              : {}),
+          ...(labelKey ? { labelKey } : {}),
           testId: tIdAndActive.testId,
           activeArgs: tIdAndActive.activeArgs,
           // Hide the nav link when the page's `requires` gate fails (auth: ui).
           ...requiresJsField(p, authUi),
         };
       }),
-    });
-  }
+    },
+  ];
   const merged = mergeNavSections(defaults, sections);
   return merged.length > 0 ? merged : undefined;
 }
 
-/** Key a caller's DEFAULT sections against the `menu { section, label }`
+/** Key a caller's DEFAULT sections against the `section` / `label` menu
  *  metadata of the pages they link to.  A scaffold page carries that metadata
  *  (`section: "Aggregates", label: "Products"`) and the extraction pass
  *  catalogues it, while the default sidebar is built from the aggregates /
@@ -377,73 +279,6 @@ function adoptPageMenuMeta(defaults: readonly NavSectionVM[], ui: UiIR): NavSect
 export function requiresJsField(page: PageIR, authUi: boolean): { requiresJs?: string } {
   const gate = navLinkGate(page, authUi);
   return gate ? { requiresJs: renderGateExpr(gate, "currentUser") } : {};
-}
-
-function navEntryForLink(
-  link: import("../../ir/types/loom-ir.js").MenuLinkIR,
-  ui: UiIR,
-  nameCtx: PageNameCtx,
-  authUi: boolean,
-  opts?: DeriveSidebarOptions,
-): NavEntryVM | undefined {
-  if (link.kind === "external") {
-    // External links don't go through React Router; render as a plain
-    // anchor.  `to` keeps the legacy `__external:<url>` sentinel that the
-    // Phoenix sidebar slices; the React packs branch on `external`/`href`.
-    return {
-      to: `__external:${link.url}`,
-      external: true,
-      href: link.url,
-      label: link.label,
-      labelKey: messageKey(menuKeyPrefix(ui), "link", link.label),
-      testId: `nav-ext-${slugifyLabel(link.label)}`,
-      activeArgs: `""`,
-    };
-  }
-  // `link Page { label: "...", order: N }` — page reference (resolved on its
-  // route: role-named pages such as `List` share a name across aggregates).
-  const page = menuLinkPage(link, ui);
-  if (!page) return undefined;
-  // Allow per-link `label:` override; otherwise fall back to the
-  // page's menuMeta `label` and finally to the page name.
-  const overrideLabel = stringPropOf(link.props, "label");
-  const metaLabel = readMenuMetaString(page, "label");
-  const titleLabel = pageTitleLabel(page);
-  const fallback =
-    overrideLabel === undefined && metaLabel === undefined && titleLabel === undefined
-      ? nameFallback(ui, page, opts)
-      : undefined;
-  const label = overrideLabel ?? metaLabel ?? titleLabel ?? fallback?.label ?? page.name;
-  // Only the two AUTHORED spellings are in the catalog: the link's own `label:`
-  // (extracted under the `menu` prefix) and the page's `menu { label: … }`
-  // metadata (extracted under the page's prefix).  A page title / page name
-  // fallback is not extracted, so it carries no key and stays untranslated
-  // rather than emitting a key that resolves to nothing (a page NAME fallback
-  // is keyed only for callers that opt in: `DeriveSidebarOptions.nameLabelKeys`).  A page `title:` literal
-  // IS extracted (under the page's own `title` role), so it reuses that key.
-  const labelKey =
-    overrideLabel !== undefined
-      ? messageKey(menuKeyPrefix(ui), "link", overrideLabel)
-      : metaLabel !== undefined
-        ? (menuMetaIdentityKey(page, "label") ??
-          messageKey(pageKeyPrefix(ui, page), "menu.label", metaLabel))
-        : (pageTitleLabelKey(ui, page) ?? fallback?.labelKey);
-  // Identify well-known page kinds via `classifyPage` so testid
-  // and active-route semantics match main's hardcoded conventions.
-  const tIdAndActive = testIdAndActive(page, nameCtx);
-  return {
-    to: page.route ?? "",
-    label,
-    ...(labelKey ? { labelKey } : {}),
-    testId: tIdAndActive.testId,
-    activeArgs: tIdAndActive.activeArgs,
-    // Per-link auth: when the deployable is `auth: ui` and the linked
-    // page carries a `requires` gate, render the runtime condition so the
-    // App-shell hides this link when the gate fails — the nav mirror of
-    // the page guard's `<Forbidden/>`.  External links are returned above
-    // and never gated.
-    ...requiresJsField(page, authUi),
-  };
 }
 
 /** The pages whose nav link falls back to the page NAME under
@@ -528,16 +363,6 @@ function testIdAndActive(
   }
 }
 
-function readMenuMetaNumber(page: PageIR, key: string): number | undefined {
-  const meta = page.menuMeta;
-  if (!meta) return undefined;
-  const entry = meta.entries.find((e) => e.name === key);
-  if (!entry) return undefined;
-  if (entry.value.kind !== "literal" || entry.value.lit !== "int") return undefined;
-  const n = Number(entry.value.value);
-  return Number.isFinite(n) ? n : undefined;
-}
-
 function readMenuMetaBool(page: PageIR, key: string): boolean | undefined {
   const meta = page.menuMeta;
   if (!meta) return undefined;
@@ -545,23 +370,4 @@ function readMenuMetaBool(page: PageIR, key: string): boolean | undefined {
   if (!entry) return undefined;
   if (entry.value.kind !== "literal" || entry.value.lit !== "bool") return undefined;
   return entry.value.value === "true";
-}
-
-function stringPropOf(
-  props: { name: string; value: import("../../ir/types/loom-ir.js").ExprIR }[] | undefined,
-  key: string,
-): string | undefined {
-  const entry = props?.find((p) => p.name === key);
-  if (!entry) return undefined;
-  if (entry.value.kind !== "literal" || entry.value.lit !== "string") return undefined;
-  return entry.value.value;
-}
-
-function slugifyLabel(label: string): string {
-  return (
-    label
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, "-")
-      .replace(/(^-|-$)/g, "") || "link"
-  );
 }
