@@ -48,7 +48,7 @@ system TenantLinks {
       aggregate Notice is tenantOwned has crud {
         text: string
       }
-      event Pinged { text: string }
+      event Pinged is tenantOwned { text: string }
       command Ping { to: Org id, text: string }
       commandHandler PingHandler(cmd: Ping): int {
         with organizationContext.org = cmd.to {
