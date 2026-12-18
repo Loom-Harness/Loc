@@ -15,11 +15,11 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 
 const src = (platform: string) => `
   system S {
-    subdomain D { context C has scaffoldHandlers {
+    subdomain D { context C has handlers {
       aggregate Order { total: int  status: string }
       projection ActiveOrders { from Order as o where o.status == "active" }
     }}
-  api DApi has scaffoldApi(of: D)
+  api DApi has routes(of: D)
     storage primary { type: postgres }
     resource cState { for: C, kind: state, use: primary }
     deployable api { platform: ${platformSource(platform)}  contexts: [C]  dataSources: [cState] serves: DApi }

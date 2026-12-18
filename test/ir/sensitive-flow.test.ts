@@ -11,7 +11,7 @@ system S {
   user { id: string  role: string }
   subdomain M {
     context C {
-      aggregate Lead has crudish {
+      aggregate Lead has crud {
         name: string
         operation nudge() { emit Nudged { lead: id } }
       }

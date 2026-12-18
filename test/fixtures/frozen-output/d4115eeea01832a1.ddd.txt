@@ -2,10 +2,10 @@
 system Storefront {
   roles { guest }
   user { id: string  role: string  permissions: string[] }
-  api ShopApi has scaffoldApi(of: Catalog)
+  api ShopApi has routes(of: Catalog)
   subdomain Catalog {
     permissions { ops }
-    context Cat has scaffoldHandlers {
+    context Cat has handlers {
       aggregate Product { name: string  price: money }
     }
   }

@@ -15,11 +15,11 @@ system R {
   user { id: string  tenantId: string }
   subdomain Core {
     tenancy using Org
-    context Main has scaffoldHandlers {
-      aggregate Org has crudish { name: string }
-      aggregate Invoice is tenantOwned has crudish { number: string }
-      aggregate Plan crossTenant has crudish { code: string }
-      aggregate Payment is tenantOwned has crudish {
+    context Main has handlers {
+      aggregate Org has crud { name: string }
+      aggregate Invoice is tenantOwned has crud { number: string }
+      aggregate Plan crossTenant has crud { code: string }
+      aggregate Payment is tenantOwned has crud {
         invoice: Invoice id
         backup: Invoice id?
         others: Invoice id[]
@@ -30,11 +30,11 @@ system R {
       }
       policy { write Org requires currentUser.isSystem }
     }
-    context Other has scaffoldHandlers {
-      aggregate Claim is tenantOwned has crudish { invoice: Main.Invoice id }
+    context Other has handlers {
+      aggregate Claim is tenantOwned has crud { invoice: Main.Invoice id }
     }
   }
-  api MainApi has scaffoldApi(of: Core)
+  api MainApi has routes(of: Core)
   storage pg { type: postgres }
   resource st { for: Main, kind: state, use: pg }
   resource ot { for: Other, kind: state, use: pg }

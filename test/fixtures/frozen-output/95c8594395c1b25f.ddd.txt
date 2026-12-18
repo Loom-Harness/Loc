@@ -1,8 +1,8 @@
 
 system S {
-  api A has scaffoldApi(of: D)
-  subdomain D { context C has scaffoldHandlers {
-    aggregate Post has crudish {
+  api A has routes(of: D)
+  subdomain D { context C has handlers {
+    aggregate Post has crud {
       title: string
       tags: string[]
       scores: int[]

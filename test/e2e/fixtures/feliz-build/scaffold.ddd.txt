@@ -1,15 +1,15 @@
 system Storefront {
   user { id: string  role: string }
   roles { buyer }
-  api ShopApi has scaffoldApi(of: Catalog)
+  api ShopApi has routes(of: Catalog)
   subdomain Catalog {
-    context Cat has scaffoldHandlers {
+    context Cat has handlers {
       valueObject Tag { label: string  weight: int }
       enum Grade { Basic, Premium }
       // An OPTIONAL value object with an enum field: the detail page
       // reads `product.spec.<field>` through the F# option.
       valueObject Spec { sku: string  rank: int  grade: Grade }
-      aggregate Product has crudish {
+      aggregate Product has crud {
         name:  string
         price: money
         tags:  Tag[]

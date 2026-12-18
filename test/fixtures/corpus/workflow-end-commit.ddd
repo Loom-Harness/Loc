@@ -4,15 +4,15 @@
 // holds the transaction from the first read and keeps nothing either.
 system WorkflowEndCommit {
   subdomain Shop {
-    context Shop has scaffoldHandlers {
-      aggregate Order has crudish {
+    context Shop has handlers {
+      aggregate Order has crud {
         note: string
         operation boom() {
           precondition note == "never"
         }
       }
 
-      aggregate Counter has crudish {
+      aggregate Counter has crud {
         order: Order id
         n: int
         operation bump() {
@@ -58,7 +58,7 @@ system WorkflowEndCommit {
     }
   }
 
-  api ShopApi has scaffoldApi(of: Shop)
+  api ShopApi has routes(of: Shop)
   storage pg { type: postgres }
   resource shopState { for: Shop, kind: state, use: pg }
   deployable d {

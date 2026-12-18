@@ -25,14 +25,14 @@ import {
 
 const sys = (tagCalls: string) => `
 system Shop {
-  subdomain Sales { context Orders has scaffoldHandlers {
+  subdomain Sales { context Orders has handlers {
     error Rejected { reason: string }
-    aggregate Order has crudish {
+    aggregate Order has crud {
       code: string
       operation confirm(): Order or Rejected { code := "c" }
     }
   } }
-  api ShopApi has scaffoldApi(of: Sales)
+  api ShopApi has routes(of: Sales)
   storage pg { type: postgres }
   resource ordersState { for: Orders, kind: state, use: pg }
   ui App {

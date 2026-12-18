@@ -11,12 +11,12 @@ system TenantSource {
   subdomain Core {
     tenancy using Org
     sensitivity { pii }
-    context People has scaffoldHandlers {
-      aggregate Org has crudish {
+    context People has handlers {
+      aggregate Org has crud {
         name: string
       }
 
-      aggregate Note is tenantOwned has crudish {
+      aggregate Note is tenantOwned has crud {
         text: string
       }
 
@@ -36,7 +36,7 @@ system TenantSource {
       }
     }
   }
-  api PeopleApi has scaffoldApi(of: Core)
+  api PeopleApi has routes(of: Core)
   storage primary { type: postgres }
   resource state { for: People, kind: state, use: primary }
   deployable d {

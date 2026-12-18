@@ -6,7 +6,7 @@
 system Todo {
 
   subdomain Core {
-    context Work has scaffoldHandlers {
+    context Work has handlers {
 
       enum Status { Open, InProgress, Done }
       enum Priority { Low, Normal, High, Urgent }
@@ -16,7 +16,7 @@ system Todo {
       event TaskReopened  { task: Task id, at: datetime }
       event ProjectArchived { project: Project id, at: datetime }
 
-      aggregate Project has crudish {
+      aggregate Project has crud {
         name: string
         description: string?
         archived: bool immutable
@@ -38,7 +38,7 @@ system Todo {
 
       criterion ProjectsActive of Project = this.archived == false
 
-      aggregate Task has crudish {
+      aggregate Task has crud {
         project: Project id
         title: string
         status: Status immutable
@@ -124,7 +124,7 @@ system Todo {
   resource appState { for: Work, kind: state, use: primary,
                       index: [Task.status, Task.project, Project.archived] }
 
-  api CoreApi has scaffoldApi(of: Core)
+  api CoreApi has routes(of: Core)
   deployable api {
     platform: node
     contexts: [Work]

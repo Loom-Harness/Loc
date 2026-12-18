@@ -23,8 +23,8 @@ import { generateSystemFilesUnchecked } from "../../_helpers/generate.js";
 // ---------------------------------------------------------------------------
 const READS = `
 system S {
-  api A has scaffoldApi(of: D)
-  subdomain D { context C has scaffoldHandlers {
+  api A has routes(of: D)
+  subdomain D { context C has handlers {
     aggregate Order { name: string }
   } }
   storage db { type: postgres }

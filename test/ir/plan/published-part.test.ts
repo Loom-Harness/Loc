@@ -19,7 +19,7 @@ system S {
     query OrdersByStage { stage: Stage }
     published event OrderPlaced { order: Order id  priority: Priority  line: Line }
     event OrderDrafted { order: Order id  stage: Stage }
-    aggregate Order has crudish { priority: Priority  stage: Stage  note: Note? }
+    aggregate Order has crud { priority: Priority  stage: Stage  note: Note? }
   }
 }
 `;

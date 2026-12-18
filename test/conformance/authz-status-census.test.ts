@@ -57,8 +57,8 @@ const SOURCE = (platform: string) => `
 system Census {
   user { id: string  level: int }
   subdomain S {
-    context S has scaffoldHandlers {
-      aggregate Item has crudish {
+    context S has handlers {
+      aggregate Item has crud {
         name: string
         qty: int
         operation bump() requires currentUser.level > 2 {
@@ -68,7 +68,7 @@ system Census {
       policy { read Item requires currentUser.level > 2 }
     }
   }
-  api A has scaffoldApi(of: S)
+  api A has routes(of: S)
   storage pg { type: postgres }
   resource st { for: S, kind: state, use: pg }
   deployable api {
@@ -380,14 +380,14 @@ const HISTORY_SOURCE = (platform: string) => `
 system Census {
   user { id: string  level: int }
   subdomain S {
-    context S has scaffoldHandlers {
-      aggregate Item audited has crudish {
+    context S has handlers {
+      aggregate Item audited has crud {
         name: string
       }
       policy { read Item requires currentUser.level > 2 }
     }
   }
-  api A has scaffoldApi(of: S)
+  api A has routes(of: S)
   storage pg { type: postgres }
   resource st { for: S, kind: state, use: pg }
   deployable api {

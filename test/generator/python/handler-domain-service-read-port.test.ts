@@ -29,12 +29,12 @@ import { generateSystemFiles } from "../../_helpers/generate.js";
 const src = `
 system RP {
   subdomain D {
-    context C has scaffoldHandlers {
-      aggregate Account has crudish {
+    context C has handlers {
+      aggregate Account has crud {
         holder: string
         balance: int = 0
       }
-      aggregate Ledger has crudish {
+      aggregate Ledger has crud {
         code: string
       }
       criterion AccountsByHolder(holder: string) of Account = this.holder == holder
@@ -73,7 +73,7 @@ system RP {
       }
     }
   }
-  api A has scaffoldApi(of: D) {
+  api A has routes(of: D) {
     route GET "/check" -> C.CheckHolder
     route GET "/check_both" -> C.CheckBoth
     route GET "/quote" -> C.QuoteFee

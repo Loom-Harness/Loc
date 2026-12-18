@@ -1,12 +1,12 @@
 
 system Desk {
   user { id: string  role: string }
-  subdomain Ops { context Work has scaffoldHandlers {
-    aggregate Job has crudish { title: string  status: string }
+  subdomain Ops { context Work has handlers {
+    aggregate Job has crud { title: string  status: string }
   } }
   storage db { type: postgres }
   resource st { for: Work, kind: state, use: db }
-  api OpsApi has scaffoldApi(of: Ops)
+  api OpsApi has routes(of: Ops)
   deployable api { platform: node contexts: [Work] serves: OpsApi dataSources: [st] port: 8080 auth: required }
   ui WebApp has scaffold(subdomains: [Ops]) {
     framework: flutter

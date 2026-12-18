@@ -1,5 +1,5 @@
-// The twin of `policy-row-rules` spelled with `scaffoldHandlers` +
-// `scaffoldApi(of:)`: every route runs a scaffolded handler instead of the
+// The twin of `policy-row-rules` spelled with `handlers` +
+// `routes(of:)`: every route runs a scaffolded handler instead of the
 // derived route, and answers what the derived route answers.  The scaffolded
 // `Get<Agg>ById` reads through the READ scope, as the derived `GET /…/{id}`
 // does, so a row the caller may read but not write — a share's read-only row
@@ -18,26 +18,26 @@ system PolicyRowRulesScaffolded {
 
   subdomain Core {
     tenancy using Org
-    context Catalog has scaffoldHandlers {
-      aggregate Org has crudish {
+    context Catalog has handlers {
+      aggregate Org has crud {
         name: string
       }
-      aggregate Category is tenantOwned has crudish {
+      aggregate Category is tenantOwned has crud {
         name: string
       }
-      aggregate CategoryShare is tenantOwned has crudish {
+      aggregate CategoryShare is tenantOwned has crud {
         category: Category id
         grantee: string
         write: bool
       }
-      aggregate Product is tenantOwned has crudish {
+      aggregate Product is tenantOwned has crud {
         name: string
         category: Category id
       }
-      aggregate Note is tenantOwned, auditable has crudish {
+      aggregate Note is tenantOwned, auditable has crud {
         body: string
       }
-      aggregate Ledger is tenantOwned has crudish {
+      aggregate Ledger is tenantOwned has crud {
         label: string
       }
       // Who may found a tenant: the registry's create is the root-org create.
@@ -62,7 +62,7 @@ system PolicyRowRulesScaffolded {
       }
     }
   }
-  api CatalogApi has scaffoldApi(of: Core)
+  api CatalogApi has routes(of: Core)
   storage primary { type: postgres }
   resource catalogState { for: Catalog, kind: state, use: primary }
   deployable d {

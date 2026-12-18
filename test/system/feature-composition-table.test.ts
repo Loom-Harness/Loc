@@ -78,7 +78,7 @@ function capabilityParts(f: Feature | undefined): { cap: string; field: string }
   return { cap: "", field: "" };
 }
 
-const MACRO_NAMES = new Set(["shareable", "crudish", "softDelete"]);
+const MACRO_NAMES = new Set(["shareable", "crud", "softDelete"]);
 const withs = (...caps: string[]): string => {
   const l = caps.flatMap((c) => c.split(", ")).filter(Boolean);
   const is = l.filter((c) => !MACRO_NAMES.has(c));
@@ -113,7 +113,7 @@ function tupleAggregates(tuple: FeatureTuple): { aggregates: string; layout: str
   }
   if (other.startsWith("persistence:")) {
     return {
-      aggregates: `aggregate Thing ${withs(cap, "crudish")}{ label: string ${field} }
+      aggregates: `aggregate Thing ${withs(cap, "crud")}{ label: string ${field} }
      `,
       layout: other === "persistence:document" ? ", shape: { Thing: document }" : "",
     };
@@ -122,7 +122,7 @@ function tupleAggregates(tuple: FeatureTuple): { aggregates: string; layout: str
   const onBase = other.endsWith("-base");
   return {
     aggregates: `abstract aggregate Base ${withs(onBase ? cap : "")}{ label: string ${onBase ? field : ""} }
-      aggregate Sub extends Base ${withs(onBase ? "" : cap, "crudish")}{ n: int ${onBase ? "" : field} }
+      aggregate Sub extends Base ${withs(onBase ? "" : cap, "crud")}{ n: int ${onBase ? "" : field} }
      `,
     layout: `, inheritanceUsing: { Base: ${layout} }`,
   };
@@ -138,12 +138,12 @@ system W {
   user { id: guid  tenantId: string }
   subdomain Core {
     ${tenancy ? "tenancy using Org" : ""}
-    context Main has scaffoldHandlers {
+    context Main has handlers {
       ${aggregates}
-      ${tenancy ? "aggregate Org has crudish { name: string  implements tenantRegistry }\n     " : ""}
+      ${tenancy ? "aggregate Org has crud { name: string  implements tenantRegistry }\n     " : ""}
     }
   }
-  api MainApi has scaffoldApi(of: Core)
+  api MainApi has routes(of: Core)
   storage pg { type: postgres }
   resource st { for: Main, kind: state, use: pg${layout} }
   resource es { for: Main, kind: eventLog, use: pg }

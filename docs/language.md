@@ -258,7 +258,7 @@ preserved at [`plans/multi-file-source.md`](https://github.com/Loom-Harness/Loc/
 | `auth { provider: …, oidc { issuer: …, clientId: … }, sessions: cookie\|jwt, claims: { … }, enforcement: denyByDefault\|opt }` | System-wide OIDC configuration: who issues the token and how its claims map onto the `user { … }` shape.  At most one per system; needs a `user` block.  Generates the token verifier + `/auth/*` handshake (PKCE, refresh rotation).  `enforcement:` defaults to `denyByDefault` (every client-reachable command and declared read on an `auth: required` deployable needs a `requires` gate); `enforcement: opt` is the explicit opt-out.  See [`auth.md`](auth.md). |
 | `tenancy using <RegistryAggregate> [{ membership using … partnership using … }]` (subdomain member) + `tenant: user.<claim>` (deployable clause) | Multi-tenant partitioning: the block, in the subdomain that declares the registry, names the aggregate that is the tenant registry; each backend deployable serving tenant data names the claim that partitions data (`tenant: user.<claim>`, or `header "…"` / `path "…"`), and every claim the deployables name must agree (`loom.tenancy-claim-disagreement`).  The system-level `tenancy by …` line is refused (`loom.removed-tenancy-by`).  Pairs with the `tenantOwned` / `tenantRegistry` capabilities, the per-aggregate `crossTenant` marker and the `policy { … }` block; every aggregate must take an explicit stance (`loom.tenancy-stance-unmarked`).  Data visibility is flat: a `tenantOwned` row is visible to its own org only.  Backend code may read the ambient **`organizationContext.org`** — the id of the org the request operates *in*: the caller's home org (the tenancy claim), as admitted by the `x-org-context` switch gate (every backend's auth middleware answers any other org with a pre-body 403).  `org` is its only member and it is backend-only (`loom.org-context-surface`); a read needs `auth: required` on its hosting deployables (`loom.org-context-gate-unmet`).  See [`tenancy.md`](tenancy.md) and its [`organizationContext`](tenancy.md#organizationcontext--the-operating-scope-and-its-switch-gate) section. |
 | `theme { primary: "#…", radius: "md", … }` | System-wide visual identity — design tokens consumed by the react / vue / svelte / angular frontends and the Phoenix LiveView shell (feliz and flutter render their own toolkit defaults and ignore it).  At most one per system.  Colour properties (`primary`, `secondary`, `accent`, `success`, `warning`, `error`, `neutral`) accept CSS hex values (`#RGB` / `#RRGGBB` / `#RRGGBBAA`).  `radius` is one of `none / sm / md / lg / xl`.  `fontFamily` and `fontFamilyMono` are free-form strings.  `colorScheme` is `light / dark / auto`.  Unknown property names and invalid values are validator errors. |
-| `api Name has scaffoldApi(of: <Subdomain>) [{ urlStyle: literal\|resource, <statuses>, <routes> }]` | First-class API contract over a subdomain's domain (aggregates expose `all / byId`, plus whatever lifecycle they DECLARE — `create` / `update` / `delete` appear only for an aggregate that declares an unnamed `create` / `destroy`, by hand or via `has crudish`; an aggregate with none exposes reads and its operations only, with no diagnostic, because being constructed solely by a `workflow` is a legitimate design.  See [Identity and `X id`](#identity-and-x-id) and the `create` row in [Aggregate / entity-part members](#aggregate--entity-part-members)).  Repositories expose their finds, workflows expose mutations.  Backend deployables `serves:` an api; UIs reference one via `api X: <ApiName>` parameters; the optional body adds `httpStatus <Error> -> <code>` mappings and hand-written routes (`route GET\|POST\|PUT\|PATCH\|DELETE "/path" -> <handler>`) over `commandHandler` / `queryHandler` declarations.  See [`architecture.md`](architecture.md). |
+| `api Name has routes(of: <Subdomain>) [{ urlStyle: literal\|resource, <statuses>, <routes> }]` | First-class API contract over a subdomain's domain (aggregates expose `all / byId`, plus whatever lifecycle they DECLARE — `create` / `update` / `delete` appear only for an aggregate that declares an unnamed `create` / `destroy`, by hand or via `has crud`; an aggregate with none exposes reads and its operations only, with no diagnostic, because being constructed solely by a `workflow` is a legitimate design.  See [Identity and `X id`](#identity-and-x-id) and the `create` row in [Aggregate / entity-part members](#aggregate--entity-part-members)).  Repositories expose their finds, workflows expose mutations.  Backend deployables `serves:` an api; UIs reference one via `api X: <ApiName>` parameters; the optional body adds `httpStatus <Error> -> <code>` mappings and hand-written routes (`route GET\|POST\|PUT\|PATCH\|DELETE "/path" -> <handler>`) over `commandHandler` / `queryHandler` declarations.  See [`architecture.md`](architecture.md). |
 | `storage Name { type: <sourceType>, config: { k: v } }` | Typed physical store / service reusable across deployables.  A `connection:` or `instance:` clause parses but is refused (`loom.reserved-not-emitted`): no backend reads it.  `type:` names the built-in **sourceType**: relational `postgres` / `mysql` / `sqlite` / `inMemory`, `redis`, `kafka`, object stores `s3` / `localDisk`, queue `rabbitmq`, `restApi`, mailers `smtp` / `ses` / `sendgrid` — these bind to a `resource kind:` and activate dev-compose sidecars + client emission per the kind × sourceType matrix in [`resources.md`](resources.md#kinds) (`postgres` is the fully-supported state store).  The name is checked against the sourceType registry, not the grammar: any other name is `loom.storage-type-unknown` ([`resources.md`](resources.md#unknown-storage-types)). |
 | `resource Name { for: <Ctx>, kind: <k>, use: <storage>\|<api>, … }` | The configured binding (renamed from `dataSource`) from a bounded context's data of kind `state` / `eventLog` / `cache` / `objectStore` / `queue` / `api` / `mailer` to a physical `storage` (or, for `kind: api`, a sibling `api` served in the same system — a typed client).  Optional knobs: `schema`, `tablePrefix`, `keyPrefix`, `ttl` (a duration), `isolationLevel`, `readonly`, `shape: { <Agg>: relational\|embedded\|document }` and `inheritanceUsing: { <Agg>: sharedTable\|ownTable }` (per-aggregate layout maps, `kind: state` only; an entry naming a `persistedAs: eventLog` aggregate is `loom.resource-layout-on-event-sourced`), `index: [Entity.col, Entity.(a, b)]`, `config { … }`.  Every backend deployable hosting an aggregate must list a matching `resource` under its `dataSources:` field.  See [`resources.md`](resources.md) for the full model (sourceTypes, kinds, capabilities, interfaces) and workflow-level consumption. |
 | `channelSource Name { for: <channel>, use: <storage> }` / `timerSource Name { for: <Event>, cron: "…" \| every: 15s }` | System-scope transports: a `channelSource` binds a context `channel` to a broker `storage` (redis / rabbitmq / kafka) and is attached to deployables via `channels:` ([`channels.md`](channels.md)); a `timerSource` is a cron / cadence tick that raises the named event into a context (`loom.timer-*`; the target aggregate must be state-based — `loom.timer-needs-state`; `in:` and `overlap:` parse but are refused, `loom.reserved-not-emitted`). |
@@ -355,7 +355,7 @@ order:
 | `payload Name { … }` / `command` / `query` / `response` / `error` / `payload U = A \| B` | Transport records and discriminated unions — the workflow / handler command surface and `or`-union return arms.  See [`payloads.md`](payloads.md). |
 | ` { find … }` | Repository declaration with optional find queries (see [Repositories](#repositories)). |
 | `criterion Name(params) of Aggregate = Expr` / `retrieval Name of Aggregate { where Expr sort: [field desc, other asc] }` | Reusable, SQL-inlinable predicate specifications and the named list-read shapes `Repo.all(...)` consumes.  A retrieval also has a one-line form, `retrieval Name of Aggregate = Expr`.  **The block's clauses are NOT comma-separated** — `where` / `sort:` follow one another directly (a newline between them is the readable spelling); only the items *inside* `sort: [...]` take commas.  The grammar also admits a `loads: [path, …]` clause, but declaring one is rejected today (`loom.retrieval-loads-unsupported` — a retrieval loads the whole aggregate).  See [`criterion.md`](criterion.md). |
-| `projection Name[(params)] [keyed by <field>] [requires Expr] { <fields> from <Source> [as x] [where …] [ignoring …] [join Agg as a on …] [group by …] select f = …, … }` / `projection Name keyed by k { <fields> on(e: Event) [by e.key] { … } }` | A read model: **query-time** (a `select` over an aggregate / projection / workflow source — optional `where`, `join`, `group by`, whole-table aggregation, paged reads) or **folded** (`on(e: Event)` arms folding a stream into a keyed row).  Exposed as `GET /projections/<name>` and readable from pages.  The `from` source may be declared in another context of the subdomain; the read applies that source's own scope (tenant floor, capability filters).  In a tenant system a fold over `tenantOwned` producers' events stamps, keys and scopes its rows by the event's tenant ([`tenancy.md`](tenancy.md#folded-projections--rows-carry-the-events-tenant)).  The `loom.projection-*` family gates it; see [`language-reference/10-repositories-and-queries.md`](language-reference/10-repositories-and-queries.md) and [`scaffold-macros.md`](scaffold-macros.md) (`scaffoldDashboard`). |
+| `projection Name[(params)] [keyed by <field>] [requires Expr] { <fields> from <Source> [as x] [where …] [ignoring …] [join Agg as a on …] [group by …] select f = …, … }` / `projection Name keyed by k { <fields> on(e: Event) [by e.key] { … } }` | A read model: **query-time** (a `select` over an aggregate / projection / workflow source — optional `where`, `join`, `group by`, whole-table aggregation, paged reads) or **folded** (`on(e: Event)` arms folding a stream into a keyed row).  Exposed as `GET /projections/<name>` and readable from pages.  The `from` source may be declared in another context of the subdomain; the read applies that source's own scope (tenant floor, capability filters).  In a tenant system a fold over `tenantOwned` producers' events stamps, keys and scopes its rows by the event's tenant ([`tenancy.md`](tenancy.md#folded-projections--rows-carry-the-events-tenant)).  The `loom.projection-*` family gates it; see [`language-reference/10-repositories-and-queries.md`](language-reference/10-repositories-and-queries.md) and [`scaffold-macros.md`](scaffold-macros.md) (`dashboard`). |
 | `workflow Name { create(...)[: T] …, on(e: Event) …, function … }` | Context-level orchestration across aggregates, with `create` starters, `on` reactors and workflow-local state (a named command entry is a context-level `commandHandler` — there is no workflow `handle`).  A command-triggered `create(…): T { … return <expr> }` answers its `POST` with 200 + the value (an `X id` / `string` / `int` / `long` / `bool`); without `: T` it stays 204.  An `on(e: Event)` reactor only routes to an existing instance, so a workflow that declares one needs an event-triggered `create(e: Event) by <expr>` starter (`loom.reactor-without-starter`) and an id-shaped correlation state field (`loom.workflow-correlation-required`).  See [`workflow.md`](workflow.md#returning-a-result--create-t). |
 | `[extern] commandHandler Name(cmd: Cmd)[: Response] { … }` / `[extern] queryHandler Name(q: Query): Response { … }` | Application-layer handlers — a single-aggregate `handle` lifted out of a workflow (load → mutate → save → `return`), routable from an `api { … }` body.  `queryHandler` must not save (`loom.query-handler-saves`); `commandHandler` touches one aggregate (`loom.command-handler-multi-aggregate`).  An `extern` handler is bodyless (`;`) or carries a gates-only body of `requires` statements — see [`extern.md`](extern.md). |
 | `domainService Name { operation calc(...): T { … } }` | A stateless, pure cross-aggregate calculator.  See [`domain-services.md`](domain-services.md). |
@@ -531,7 +531,7 @@ the **create-input** column of the
   you write them in; the record they build is keyed by name.
 - **By position** binds to a declared `create(a, b)` signature only, in its
   parameter order, and trailing parameters may be left out where a default
-  covers them. With no declared signature — no `create(…)`, the one `has crudish` synthesizes, an event-sourced create — positions are refused,
+  covers them. With no declared signature — no `create(…)`, the one `has crud` synthesizes, an event-sourced create — positions are refused,
   `loom.create-args`, and the message names the named form: property
   declaration order is no call signature, and reordering two properties must
   never swap two arguments.
@@ -815,7 +815,7 @@ makes it the right modifier for a field whose only legitimate writer is a
 guarded operation:
 
 ```ddd
-aggregate Claim has crudish {
+aggregate Claim has crud {
   status: ClaimStatus immutable          // off the generic update's input …
   description: string
 
@@ -846,13 +846,13 @@ Without the modifier, `status` is a writable update field like any other, so
 `POST /claims/{id}/update {"status":"Approved"}` sets it at whatever gate the
 *update* carries — skipping both the `requires` on `approve()` and its
 `precondition`. That is a state-machine bypass, not only an authorization one,
-and `has crudish(requires: <Policy>)` does not close it: that gate is
+and `has crud(requires: <Policy>)` does not close it: that gate is
 per-member and identical across create/update/destroy, while the update still
 writes every field.
 
 The compiler will not decide this for you — a field with no modifier is
 *declared* `editable`, and it never silently makes one non-editable. It does
-flag the case: an aggregate whose `crudish` update mass-assigns a field that a
+flag the case: an aggregate whose `crud` update mass-assigns a field that a
 **gated** operation also writes raises the warning `loom.update-gate-suggestion`
 (counted among `ddd parse`'s warnings; never an error, never an exit code). An
 operation gates the field when it carries a `requires`, a `when` state gate, or
@@ -861,7 +861,7 @@ state predicate — what a `when` could say) — so the plain state machine with
 no auth at all is caught too:
 
 ```ddd
-aggregate Ticket has crudish {
+aggregate Ticket has crud {
   status: TicketStatus = New          // ⚠ loom.update-gate-suggestion
   operation resolve() when status == Open { status := Resolved }
   operation close() when status == Resolved { status := Closed }
@@ -869,7 +869,7 @@ aggregate Ticket has crudish {
 ```
 
 ```
-loom.update-gate-suggestion Core/Ticket warning: 'Ticket.status' is assigned by 'resolve', which is gated by its 'when' state gate, but 'crudish' also exposes the field on its generic 'update' — a caller can set it there and skip that gate. Mark it 'immutable' …
+loom.update-gate-suggestion Core/Ticket warning: 'Ticket.status' is assigned by 'resolve', which is gated by its 'when' state gate, but 'crud' also exposes the field on its generic 'update' — a caller can set it there and skip that gate. Mark it 'immutable' …
 ```
 
 A field only the generic update writes (`title` above) is ordinary data and
@@ -937,7 +937,7 @@ The macro stdlib uses these modifiers to scope its emissions:
 `auditable` declares `createdAt`/`updatedAt` as `managed`,
 `softDeletable` declares `isDeleted` as `internal`.  The
 `writableUpdateFields` macro helper consumes the modifier matrix
-when synthesising `crudish`'s `update` operation — see
+when synthesising `crud`'s `update` operation — see
 [`scaffold-macros.md`](scaffold-macros.md).
 
 ### Sensitivity tags
@@ -1558,7 +1558,7 @@ ordinary value-object and enum emission.
 | Form | Purpose |
 | --- | --- |
 | `precondition [name:] Expression` | Runtime check; failure throws a domain error (HTTP 422 — RS-15).  The optional `name:` keys its user-facing text, as for `invariant`; an unnamed one answers a generic message, never its source. |
-| `requires Expression` | Authorization gate (HTTP 403) — `currentUser` / `permissions.<x>` predicate; distinct from `precondition` (validity) and the header `when` (state, 409).  Also a header clause on `operation` / workflow `create` / `projection`, and the gate of a `policy { read X requires … }` rule (who may read aggregate X).  **Not as a header clause on `create` / `destroy`** — the grammar parses one there, but the validator refuses it (`'requires' is not allowed on a create`: there is no loaded instance for a header gate to read).  Gate a hand-written `create` with a leading body statement `requires <expr>` instead (emitted as a 403 on all five backends — pinned by `test/generator/lifecycle-forbidden-remap.test.ts`), with `has crudish(requires: <Policy>)`, or by gating the `workflow` that constructs the aggregate.  See [`auth.md`](auth.md). |
+| `requires Expression` | Authorization gate (HTTP 403) — `currentUser` / `permissions.<x>` predicate; distinct from `precondition` (validity) and the header `when` (state, 409).  Also a header clause on `operation` / workflow `create` / `projection`, and the gate of a `policy { read X requires … }` rule (who may read aggregate X).  **Not as a header clause on `create` / `destroy`** — the grammar parses one there, but the validator refuses it (`'requires' is not allowed on a create`: there is no loaded instance for a header gate to read).  Gate a hand-written `create` with a leading body statement `requires <expr>` instead (emitted as a 403 on all five backends — pinned by `test/generator/lifecycle-forbidden-remap.test.ts`), with `has crud(requires: <Policy>)`, or by gating the `workflow` that constructs the aggregate.  See [`auth.md`](auth.md). |
 | `lhs := Expression` | Assignment to a property reachable from `this`, optionally spelled with an explicit `this.` prefix (`this.name := name`), which is what makes the assignment type-check against the field rather than against a same-named parameter — see [Behavior & statements](language-reference/06-behavior-and-statements.md#assignment-----).  Derived properties are not assignable; under `persistedAs: eventLog` assignments live only in `apply` bodies. |
 | `coll += value` | Append to a contained collection (or an `X id[]` reference collection). |
 | `coll -= value` | Remove from a contained collection. |
@@ -1911,7 +1911,7 @@ surface.  Member-access chains describe the call shape:
 | --- | --- |
 | `api.<aggregate>.create({ … })` | `POST /<plural>` with the body. |
 | `api.<aggregate>.getById(idExpr)` | `GET /<plural>/{id}`. |
-| `api.<aggregate>.destroy(idExpr)` | `DELETE /<plural>/{id}` — the canonical destroy, asserted to answer `204` with an empty body. Available only on an aggregate that declares one (an unnamed `destroy { }`, e.g. via `crudish`). |
+| `api.<aggregate>.destroy(idExpr)` | `DELETE /<plural>/{id}` — the canonical destroy, asserted to answer `204` with an empty body. Available only on an aggregate that declares one (an unnamed `destroy { }`, e.g. via `crud`). |
 | `api.<aggregate>.all(args?)` | `GET /<plural>` — the auto-`findAll` at the **bare collection root**, not `/<plural>/all`. Args ride as the query string (`page`, `pageSize`, `sort`, `dir`). It answers the paged envelope (`items`, `page`, `pageSize`, `total`, `totalPages`) on every relational aggregate, a TPH subtype included. Four shapes answer a bare array, with the paging args ignored: an event-sourced aggregate (`persistedAs: eventLog`), a `shape: document` or `shape: embedded` aggregate, and a TPC (`ownTable`) subtype, whose whole read the polymorphic base reader merges before paging. On an abstract base it is that base's polymorphic read ([`inheritance.md`](inheritance.md#polymorphic-reads-find-all-base)), served where the base read is routed; `api.<base>.getById(id)` is its TPH by-id read. |
 | `api.<aggregate>.<operation>(idExpr, body?)` | `POST /<plural>/{id}/<op_snake>` with the body (or `{}` if absent). |
 | `api.<aggregate>.<find>(args)` | `GET /<plural>/<find_snake>?…` with args as query string. |
@@ -1984,7 +1984,7 @@ way.  The full rules are in
 **Every verb must resolve to a route this same compilation emits.**  The
 table above is what a verb *lowers to*, not a promise that the route is
 there: `POST /<plural>` appears only when the aggregate declares a
-canonical `create` (by hand or via `has crudish`), `DELETE /{id}` only
+canonical `create` (by hand or via `has crud`), `DELETE /{id}` only
 when it declares an unnamed `destroy`, `GET /<plural>/{id}/history` only
 when it is `auditable` (a compiler-synthesized retrieval has no route of its
 own).  Calling a verb whose route the
@@ -2106,7 +2106,7 @@ Playwright config in that directory (`npx playwright test` from
 ## Repositories
 
 ```ddd
-aggregate Order has crudish { number: string  customerId: Customer id  status: Status  unique (number) }
+aggregate Order has crud { number: string  customerId: Customer id  status: Status  unique (number) }
 // a single-row or list read over any other predicate is a criterion
 criterion OrdersActiveForCustomer(forCustomer: Customer id) of Order = this.customerId == forCustomer && this.status == Draft
 ```

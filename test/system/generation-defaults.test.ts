@@ -57,11 +57,11 @@ const filesFor = (src: string): Promise<Map<string, string>> => generateSystemFi
 const SYSTEM = `
 system Shop {
   subdomain Sales {
-    context Orders has scaffoldHandlers {
-      aggregate Order has crudish { total: int }
+    context Orders has handlers {
+      aggregate Order has crud { total: int }
     }
   }
-  api OrdersApi has scaffoldApi(of: Sales)
+  api OrdersApi has routes(of: Sales)
   storage primary { type: postgres }
   resource st { for: Orders, kind: state, use: primary }
   deployable ordersApi { platform: node contexts: [Orders] serves: OrdersApi dataSources: [st] port: 8080 }
@@ -200,8 +200,8 @@ describe("G7 — the base compose stack is the app, nothing else", () => {
     // not there.
     const files = await filesFor(`
 system Static {
-  subdomain S { context C has scaffoldHandlers { aggregate A has crudish { n: int } } }
-  api Api has scaffoldApi(of: S)
+  subdomain S { context C has handlers { aggregate A has crud { n: int } } }
+  api Api has routes(of: S)
 }`);
     expect(files.has("docker-compose.obs.yml")).toBe(false);
     expect(files.has("monitoring/prometheus.yml")).toBe(false);

@@ -34,7 +34,7 @@ const baseOrderSystem = (body: string) => `
   system S {
     subdomain M {
       context C {
-        aggregate Order has crudish {
+        aggregate Order has crud {
           customerId: string
           derived display: string = customerId
           quantity:   int
@@ -86,7 +86,7 @@ describe("CreateForm { of: <Aggregate> } auto-dispatch", () => {
       system S {
         subdomain M {
           context C {
-            aggregate Order has crudish {
+            aggregate Order has crud {
               customerId: string
               derived display: string = customerId
               note:       string?
@@ -120,7 +120,7 @@ describe("CreateForm { of: <Aggregate> } auto-dispatch", () => {
               name: string
               derived display: string = name
             }
-            aggregate Order has crudish {
+            aggregate Order has crud {
               customerId: Customer id
               quantity:   int
             }
@@ -161,7 +161,7 @@ describe("CreateForm { of: <Aggregate> } auto-dispatch", () => {
               lastName: string
               derived display: string = firstName + " " + lastName
             }
-            aggregate Order has crudish {
+            aggregate Order has crud {
               customerId: Customer id
               quantity:   int
             }
@@ -250,7 +250,7 @@ describe("CreateForm renders the create-input contract, not raw fields (S1b)", (
         user { id: guid  role: string }
         subdomain M {
           context C {
-            aggregate Order has crudish {
+            aggregate Order has crud {
               customerId: string
               createdByRole: string
               stamp onCreate { createdByRole := currentUser.role }
@@ -292,7 +292,7 @@ describe("CreateForm renders the create-input contract, not raw fields (S1b)", (
         subdomain M {
           context C {
             enum Priority { High Low }
-            aggregate Order has crudish {
+            aggregate Order has crud {
               customerId: string
               derived display: string = customerId
               quantity:   int      = 3
@@ -335,7 +335,7 @@ describe("CreateForm { of: <Aggregate> } on shadcn — scalar array", () => {
       system S {
         subdomain M {
           context C {
-            aggregate Order has crudish {
+            aggregate Order has crud {
               customerId: string
               derived display: string = customerId
               tags:       string[]

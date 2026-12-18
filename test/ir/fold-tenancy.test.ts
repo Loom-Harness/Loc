@@ -65,7 +65,7 @@ describe("fold tenancy — verdicts", async () => {
   it("without a tenancy a fold is unscoped", async () => {
     const plain = FIXTURE.replace("tenancy using Org", "")
       .replace("tenant: user.tenantId", "")
-      .replaceAll("is tenantOwned has crudish", "has crudish")
+      .replaceAll("is tenantOwned has crud", "has crud")
       .replace("is tenantOwned {", "{")
       .replaceAll(" crossTenant ", " ");
     const { sys: s2, proj: p2 } = await load(plain);

@@ -10,11 +10,11 @@ import { buildLoomModel, enrichedContexts } from "../../_helpers/ir.js";
 const SRC = `
 system R {
   subdomain Core {
-    context Catalog has scaffoldHandlers {
-      aggregate Product has crudish { name: string }
+    context Catalog has handlers {
+      aggregate Product has crud { name: string }
     }
-    context Ordering has scaffoldHandlers {
-      aggregate Order has crudish {
+    context Ordering has handlers {
+      aggregate Order has crud {
         product: Catalog.Product id
         spare: Catalog.Product id?
         picks: Catalog.Product id[]
@@ -23,7 +23,7 @@ system R {
       }
     }
   }
-  api CoreApi has scaffoldApi(of: Core)
+  api CoreApi has routes(of: Core)
   storage pg { type: postgres }
   resource cs { for: Catalog, kind: state, use: pg }
   resource os { for: Ordering, kind: state, use: pg }

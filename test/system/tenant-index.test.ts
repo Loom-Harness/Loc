@@ -13,12 +13,12 @@ const tenancySystem = (aggregates: string) => `
     user { id: guid  tenantId: string }
     subdomain Sales {
       tenancy using Organization
-      context Ordering has scaffoldHandlers {
+      context Ordering has handlers {
         ${aggregates}
         aggregate Organization { name: string }
       }
     }
-    api SalesApi has scaffoldApi(of: Sales)
+    api SalesApi has routes(of: Sales)
     storage primarySql { type: postgres }
     resource ordState { for: Ordering, kind: state, use: primarySql }
     deployable api {

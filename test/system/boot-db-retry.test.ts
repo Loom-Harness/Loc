@@ -27,11 +27,11 @@ import { generateSystemFiles } from "../_helpers/generate.js";
 const FIVE_BACKENDS = `
 system Acme {
   subdomain Core {
-    context A { aggregate Aa has crudish { name: string } }
-    context B { aggregate Bb has crudish { name: string } }
-    context C { aggregate Cc has crudish { name: string } }
-    context D { aggregate Dd has crudish { name: string } }
-    context E { aggregate Ee has crudish { name: string } }
+    context A { aggregate Aa has crud { name: string } }
+    context B { aggregate Bb has crud { name: string } }
+    context C { aggregate Cc has crud { name: string } }
+    context D { aggregate Dd has crud { name: string } }
+    context E { aggregate Ee has crud { name: string } }
   }
   // A storage per backend, so each one migrates its own database at boot.
   storage aDb { type: postgres }

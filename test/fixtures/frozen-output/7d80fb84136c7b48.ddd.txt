@@ -1,7 +1,7 @@
 
   system Demo {
     subdomain M {
-      context C has scaffoldHandlers {
+      context C has handlers {
         enum Status { Open, Closed }
         aggregate Doc {
           name: string
@@ -11,7 +11,7 @@
         }
       }
     }
-    api DemoApi has scaffoldApi(of: M)
+    api DemoApi has routes(of: M)
     ui DemoUi {
       page Landing(tid: string) {
         route: "/:tid"

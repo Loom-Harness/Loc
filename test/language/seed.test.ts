@@ -77,8 +77,8 @@ describe("seed — validation (negative)", () => {
 describe("seed — raw explicit-id path", () => {
   const base = `
     enum St { Draft, Done }
-    aggregate Customer has crudish { name: string }
-    aggregate Order has crudish { customerId: Customer id status: St }
+    aggregate Customer has crud { name: string }
+    aggregate Order has crud { customerId: Customer id status: St }
   `;
 
   it("parses a `raw` dataset with explicit id + literal FK columns", async () => {
@@ -108,7 +108,7 @@ describe("seed — raw explicit-id path", () => {
     const { errors } = await parseString(
       wrap(`
         valueObject Cost { amount: decimal  currency: string }
-        aggregate Product has crudish { price: Cost }
+        aggregate Product has crud { price: Cost }
         seed reference raw {
           Product { id: "p1", price: Cost { amount: 1.0, currency: "USD" } }
         }
@@ -127,7 +127,7 @@ describe("seed — raw explicit-id path", () => {
 
 describe("seed — dataset-name collision (F2-SEED-DATASET-NAME-COLLISION)", () => {
   const widget = `
-    aggregate Widget has crudish { name: string }
+    aggregate Widget has crud { name: string }
   `;
 
   it("flags two datasets colliding under the PascalCase seeder name (default / Default)", async () => {
@@ -167,7 +167,7 @@ describe("seed — dataset-name collision (F2-SEED-DATASET-NAME-COLLISION)", () 
 
 describe("seed — raw × shape: document (F2-SEED-RAW-DOCUMENT)", () => {
   const article = `
-    aggregate Article has crudish { title: string  viewCount: int }
+    aggregate Article has crud { title: string  viewCount: int }
   `;
   const document = "shape: { Article: document }";
 
@@ -258,7 +258,7 @@ describe("seed — event-sourced rows (M-T6.52, F2-SEED-EVENTSOURCED)", () => {
     const { errors } = await parseString(
       wrap(`
         abstract aggregate Base { name: string }
-        aggregate Child extends Base has crudish { extra: int }
+        aggregate Child extends Base has crud { extra: int }
         seed default { Base { name: "x" } }
       `),
     );
@@ -270,8 +270,8 @@ describe("seed — tenantOwned domain path (F2-SEED-TENANT-NULL)", () => {
   const sys = (seedBlock: string) => `system S {
     user { id: guid  tenantId: string }
     subdomain M { tenancy using Org context C {
-      aggregate Invoice is tenantOwned has crudish { label: string  amount: int }
-      aggregate Org has crudish { name: string }
+      aggregate Invoice is tenantOwned has crud { label: string  amount: int }
+      aggregate Org has crud { name: string }
       ${seedBlock}
     }}
   }`;

@@ -310,11 +310,11 @@ const UI = `
 const system = (ui: string, i18n = ""): string => `
   system Demo {${i18n}
     subdomain S {
-      context C has scaffoldHandlers {
-        aggregate Doc has crudish { name: string }
+      context C has handlers {
+        aggregate Doc has crud { name: string }
       }
     }
-    api DemoApi has scaffoldApi(of: S)
+    api DemoApi has routes(of: S)
     ${ui}
     storage loomDb { type: postgres }
     resource cState { for: C, kind: state, use: loomDb }

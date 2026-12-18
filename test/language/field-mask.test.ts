@@ -13,7 +13,7 @@ const wrap = (field: string) => `system S {
   subdomain M {
     permissions { unmask }
     context C {
-      aggregate P has crudish {
+      aggregate P has crud {
         name: string
         ${field}
       }

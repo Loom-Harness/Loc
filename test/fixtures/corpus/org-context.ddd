@@ -30,8 +30,8 @@ system OrgContext {
 
   subdomain Core {
     tenancy using Org
-    context Books has scaffoldHandlers {
-      aggregate Account is tenantOwned has crudish {
+    context Books has handlers {
+      aggregate Account is tenantOwned has crud {
         label: string
         scope: string?
         // Records the operating org the call ran under, on the wire.
@@ -39,7 +39,7 @@ system OrgContext {
           scope := organizationContext.org
         }
       }
-      aggregate Org is tenantRegistry has crudish {
+      aggregate Org is tenantRegistry has crud {
         name: string
         steward: string?
       }
@@ -57,7 +57,7 @@ system OrgContext {
     }
   }
 
-  api BooksApi has scaffoldApi(of: Core)
+  api BooksApi has routes(of: Core)
   storage primary { type: postgres }
   resource booksState { for: Books, kind: state, use: primary }
   deployable d {

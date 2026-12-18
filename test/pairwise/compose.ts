@@ -21,7 +21,7 @@
 //     validator's stance rule, not the authz×capability crossing.
 //   - Under a `tenancy by` system every aggregate needs an explicit stance, so
 //     a non-tenant-owned subject is marked `crossTenant`.
-//   - `softDelete` owns the destroy command, so `crudish` drops to
+//   - `softDelete` owns the destroy command, so `crud` drops to
 //     `updateOnly: true` beside it (exactly as `corpus/scaffold-macros.ddd`
 //     spells it).
 //
@@ -159,10 +159,10 @@ function withClause(cap: Capability, shape: Shape, authz: Authz): string {
   const caps: string[] = [];
   const macros: string[] = [];
   // An event-sourced aggregate writes its truth by emitting events, so the
-  // crudish field-writing update/destroy pair does not belong on it — the
+  // crud field-writing update/destroy pair does not belong on it — the
   // fixture spells its own create/operation/apply trio instead.
   if (shape !== "eventLog") {
-    macros.push(cap === "softDeletable" ? "crudish(updateOnly: true)" : "crudish");
+    macros.push(cap === "softDeletable" ? "crud(updateOnly: true)" : "crud");
   }
   if (subjectIsTenantOwned(cap, authz)) caps.push("tenantOwned");
   if (cap === "versioned") caps.push("versioned");
@@ -270,7 +270,7 @@ export function composeSource(c: SourceCase): string {
   L.push("  subdomain Core {");
   if (tenancy) L.push("    tenancy using Org");
   if (authz === "mask") L.push("    permissions { unmask }");
-  L.push("    context Main has scaffoldHandlers {");
+  L.push("    context Main has handlers {");
   if (shape === "eventLog") {
     L.push(
       "      event Opened { thing: Thing id, label: string }",
@@ -291,8 +291,8 @@ export function composeSource(c: SourceCase): string {
     // from the subject's — an event-sourced subject's context owns an
     // `eventLog` resource, and a registry is never event-sourced.
     L.push(
-      "    context Registry has scaffoldHandlers {",
-      `      aggregate Org has crudish {`,
+      "    context Registry has handlers {",
+      `      aggregate Org has crud {`,
       "        name: string",
       "      }",
       "     ",
@@ -302,7 +302,7 @@ export function composeSource(c: SourceCase): string {
     );
   }
   L.push("  }");
-  L.push("  api MainApi has scaffoldApi(of: Core)");
+  L.push("  api MainApi has routes(of: Core)");
   L.push("  storage primary { type: postgres }");
   // The layout rides the `state` binding: `mainState`, or — for an event-sourced
   // subject, whose `mainState` is its `eventLog` — the base's `mainBase`.

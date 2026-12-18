@@ -32,7 +32,7 @@ const HOST: Record<string, string> = {
 const sys = (framework: string, query: string) => `
 system QvSingle {
   subdomain S {
-    context Ops has scaffoldHandlers {
+    context Ops has handlers {
       aggregate Item {
         name: string
         active: bool
@@ -57,7 +57,7 @@ system QvSingle {
       }
     }
   }
-  api OpsApi has scaffoldApi(of: S)
+  api OpsApi has routes(of: S)
   storage primary { type: postgres }
   resource st { for: Ops, kind: state, use: primary }
   deployable api { platform: node contexts: [Ops] dataSources: [st] serves: OpsApi port: 4400 }
@@ -136,7 +136,7 @@ it("does not step past a verb that is itself a declared aggregate", async () => 
   const files = await generateSystemFiles(`
 system VerbName {
   subdomain S {
-    context Ops has scaffoldHandlers {
+    context Ops has handlers {
       aggregate All {
         name: string
         operation touch() { name := name }
@@ -153,7 +153,7 @@ system VerbName {
       }
     }
   }
-  api OpsApi has scaffoldApi(of: S)
+  api OpsApi has routes(of: S)
   storage primary { type: postgres }
   resource st { for: Ops, kind: state, use: primary }
   deployable api { platform: node contexts: [Ops] dataSources: [st] serves: OpsApi port: 4400 }

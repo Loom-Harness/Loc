@@ -12,8 +12,8 @@
 // 404 for its writes as for its reads.
 //
 //   * `Item` / `Task` — the same model on the derived routes (a context that
-//     declares no repository) and through `scaffoldHandlers` (the command
-//     handlers a `scaffoldApi` route runs).
+//     declares no repository) and through `handlers` (the command
+//     handlers a `routes` route runs).
 //
 // Known difference: a frozen backend keeps the write-before-read order (the
 // write gate first), so the fixture runs on node alone.
@@ -23,11 +23,11 @@ system PolicyReadBeforeWrite {
 
   subdomain Core {
     tenancy using Org
-    context Direct has scaffoldHandlers {
-      aggregate Org has crudish {
+    context Direct has handlers {
+      aggregate Org has crud {
         name: string
       }
-      aggregate Item is tenantOwned has crudish {
+      aggregate Item is tenantOwned has crud {
         name: string
         hits: int
         operation bump() requires currentUser.role == agent || currentUser.role == clerk {
@@ -43,8 +43,8 @@ system PolicyReadBeforeWrite {
   }
 
   subdomain Handled {
-    context Scaffolded has scaffoldHandlers {
-      aggregate Task is tenantOwned has crudish {
+    context Scaffolded has handlers {
+      aggregate Task is tenantOwned has crud {
         name: string
         hits: int
         operation bump() requires currentUser.role == agent || currentUser.role == clerk {
@@ -58,8 +58,8 @@ system PolicyReadBeforeWrite {
     }
   }
 
-  api DirectApi has scaffoldApi(of: Core)
-  api HandledApi has scaffoldApi(of: Handled)
+  api DirectApi has routes(of: Core)
+  api HandledApi has routes(of: Handled)
   storage primary { type: postgres }
   resource directState { for: Direct, kind: state, use: primary }
   resource handledState { for: Scaffolded, kind: state, use: primary }

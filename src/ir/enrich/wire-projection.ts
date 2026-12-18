@@ -52,8 +52,8 @@ export function forHistoryDiff<T extends WithAccess>(items: readonly T[]): T[] {
  *
  * The full client-suppliable set: `forCreateInput` (drops
  * `managed`/`token`/`internal`, keeps `immutable`/`secret`) **including
- * optional fields**.  For a crudish/declared aggregate this is exactly
- * `canonicalCreate.params` — crudish builds those params from
+ * optional fields**.  For a crud/declared aggregate this is exactly
+ * `canonicalCreate.params` — crud builds those params from
  * `writableCreateFields`, the same access matrix `forCreateInput`
  * applies — so backends consuming this set consume the canonical create.
  * Optionals (`description?`) are part of the create contract; their
@@ -82,7 +82,7 @@ export function createInputFields(agg: AggregateIR): FieldIR[] {
  *
  *  Event-sourced creates are excluded: their params are already the command
  *  payload, on a separate path that never reads `createInput`.  So is a
- *  macro-synthesized create (`has crudish`): its list is built from the
+ *  macro-synthesized create (`has crud`): its list is built from the
  *  aggregate's OWN writable fields at the AST layer, before `extends` is
  *  resolved, so on a concrete it omits the inherited ones — it states "the
  *  full input", not a narrowing.
@@ -290,7 +290,7 @@ export function wireCreateDefault(f: FieldIR): ExprIR | undefined {
 }
 
 /** Whether an aggregate is **constructible** under the Stage-4 invariant
- * gate: it declares a create (explicit / `crudish`), or — having none —
+ * gate: it declares a create (explicit / `crud`), or — having none —
  * every one of its invariants can be satisfied from the create input
  * alone (`satisfiableAtConstruction` with `available` = the create-input
  * field names).  An aggregate whose invariant references state outside the

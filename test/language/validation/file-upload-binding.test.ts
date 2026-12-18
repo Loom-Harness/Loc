@@ -27,14 +27,14 @@ async function parse(source: string) {
 const sys = (opts: { state: string; body: string }) => `
 system S {
   subdomain M {
-    context C has scaffoldHandlers {
-      aggregate Doc has crudish {
+    context C has handlers {
+      aggregate Doc has crud {
         title: string
         blob: File
       }
     }
   }
-  api A has scaffoldApi(of: M)
+  api A has routes(of: M)
   storage db { type: postgres }
   storage blobs { type: localDisk }
   resource st { for: C, kind: state, use: db }

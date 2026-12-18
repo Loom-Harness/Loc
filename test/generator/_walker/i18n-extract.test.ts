@@ -59,11 +59,11 @@ async function catalogOf(source: string): Promise<Record<string, string>> {
 const wrap = (uiBody: string) => `
   system T {
     subdomain S {
-      context S has scaffoldHandlers {
-        aggregate Order has crudish { status: string }
+      context S has handlers {
+        aggregate Order has crud { status: string }
       }
     }
-    api SApi has scaffoldApi(of: S)
+    api SApi has routes(of: S)
     ui Web {
       api S: SApi
       ${uiBody}
@@ -254,11 +254,11 @@ describe("i18n message extraction — interpolated (ICU) entries", () => {
   const icuWrap = (uiBody: string) => `
     system T {
       subdomain S {
-        context S has scaffoldHandlers {
-          aggregate Order has crudish { status: string, ref: string }
+        context S has handlers {
+          aggregate Order has crud { status: string, ref: string }
         }
       }
-      api SApi has scaffoldApi(of: S)
+      api SApi has routes(of: S)
       ui Web { api S: SApi; ${uiBody} }
     }
   `;

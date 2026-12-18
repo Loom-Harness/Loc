@@ -126,7 +126,7 @@ export type PostFreezeConstruct =
   | "markup:frame@ui"
   /** A queryHandler body reading a query-time projection (`P.all()`,
    *  `P.get()`, `P(args).all()`): the handler calls the reader the
-   *  projection's derived route calls.  The reads the `scaffoldHandlers` macro
+   *  projection's derived route calls.  The reads the `handlers` macro
    *  writes are not refused: a frozen backend omits them and answers the slot
    *  through the derived route (`src/system/deployable-view.ts`). */
   | "read:queryProjection@queryHandler"

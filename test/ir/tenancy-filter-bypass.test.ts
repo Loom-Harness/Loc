@@ -44,9 +44,9 @@ system S {
   roles { admin }
   user { id: guid  orgId: string  role: string }
   auth { enforcement: ${opts.enforcement ?? "opt"}  oidc { issuer: "https://idp.example.com"  clientId: "app" } }
-  subdomain Ops { tenancy using Org context Work has scaffoldHandlers {
-    aggregate Org has crudish { name: string }
-    aggregate WorkOrder is tenantOwned${opts.caps ?? ""}, crudish { ref: string  amount: money }
+  subdomain Ops { tenancy using Org context Work has handlers {
+    aggregate Org has crud { name: string }
+    aggregate WorkOrder is tenantOwned${opts.caps ?? ""}, crud { ref: string  amount: money }
     criterion ByRef(ref: string) of WorkOrder = this.ref == ref
     queryHandler ListByRef(ref: string): WorkOrder[] {
       let r = WorkOrder.all(ByRef(ref))${opts.findIgnoring ?? ""}
@@ -59,7 +59,7 @@ system S {
     }
     policy { write Org requires currentUser.role == admin }
   } }
-  api Api has scaffoldApi(of: Ops)
+  api Api has routes(of: Ops)
   storage pg { type: postgres }
   resource st { for: Work, kind: state, use: pg }
   deployable api { platform: node contexts: [Work] dataSources: [st] serves: Api port: 3000 auth: required tenant: user.orgId }
@@ -123,13 +123,13 @@ system S {
   roles { admin }
   user { id: guid  orgId: string }
   auth { enforcement: opt  oidc { issuer: "https://idp.example.com"  clientId: "app" } }
-  subdomain Ops { tenancy using Org context Work has scaffoldHandlers {
-    aggregate Org has crudish { name: string }
-    aggregate Catalog crossTenant, is softDeletable has crudish { sku: string }
+  subdomain Ops { tenancy using Org context Work has handlers {
+    aggregate Org has crud { name: string }
+    aggregate Catalog crossTenant, is softDeletable has crud { sku: string }
     criterion CatalogsBySku(sku: string) of Catalog = this.sku == sku
     policy { write Org requires currentUser.isSystem }
   } }
-  api Api has scaffoldApi(of: Ops)
+  api Api has routes(of: Ops)
   storage pg { type: postgres }
   resource st { for: Work, kind: state, use: pg }
   deployable api { platform: node contexts: [Work] dataSources: [st] serves: Api port: 3000 auth: required tenant: user.orgId }
@@ -141,11 +141,11 @@ system S {
   it("stays silent on a system that declares no tenancy at all", async () => {
     const { errors, bypass } = await diagnose(`
 system S {
-  subdomain Ops { context Work has scaffoldHandlers {
-    aggregate WorkOrder is softDeletable has crudish { ref: string }
+  subdomain Ops { context Work has handlers {
+    aggregate WorkOrder is softDeletable has crud { ref: string }
     criterion WorkOrdersByRef(ref: string) of WorkOrder = this.ref == ref
   } }
-  api Api has scaffoldApi(of: Ops)
+  api Api has routes(of: Ops)
   storage pg { type: postgres }
   resource st { for: Work, kind: state, use: pg }
   deployable api { platform: node contexts: [Work] dataSources: [st] serves: Api port: 3000 }

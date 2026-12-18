@@ -89,7 +89,7 @@ describe("seederAggregate — relational / state aggregates", () => {
   it("derives createParams from the full create-input field set", async () => {
     const ctx = await contextOf(
       wrap(`
-        aggregate Product has crudish {
+        aggregate Product has crud {
           sku: string
           stock: int
         }
@@ -105,7 +105,7 @@ describe("seederAggregate — relational / state aggregates", () => {
     const ctx = await contextOf(
       wrap(`
         abstract aggregate Base { name: string }
-        aggregate Child extends Base has crudish { extra: int }
+        aggregate Child extends Base has crud { extra: int }
       `),
     );
     const base = ctx.aggregates.find((a) => a.name === "Base")!;
@@ -117,7 +117,7 @@ describe("seederAggregate — relational / state aggregates", () => {
     const ctx = await contextOf(
       wrap(
         `
-        aggregate Article has crudish { title: string }
+        aggregate Article has crud { title: string }
       `,
         "shape: { Article: document }",
       ),
@@ -131,7 +131,7 @@ describe("seederAggregate — omission values", () => {
   it("a field/param with an explicit default omits to that default", async () => {
     const ctx = await contextOf(
       wrap(`
-        aggregate Product has crudish {
+        aggregate Product has crud {
           sku: string
           stock: int = 0
         }
@@ -145,7 +145,7 @@ describe("seederAggregate — omission values", () => {
   it("a bare optional field/param omits to null", async () => {
     const ctx = await contextOf(
       wrap(`
-        aggregate Product has crudish {
+        aggregate Product has crud {
           sku: string
           note: string?
         }
@@ -159,7 +159,7 @@ describe("seederAggregate — omission values", () => {
   it("a bare non-optional bool field/param omits to false", async () => {
     const ctx = await contextOf(
       wrap(`
-        aggregate Product has crudish {
+        aggregate Product has crud {
           sku: string
           active: bool
         }

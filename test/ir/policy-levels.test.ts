@@ -17,7 +17,7 @@ const shop = (opts: { policy: string; extra?: string }): string => `
     user { id: guid  tenantId: string }
     subdomain S {
       tenancy using Org
-      context C has scaffoldHandlers {
+      context C has handlers {
         aggregate Invoice is tenantOwned { amount: int }
         aggregate Order is tenantOwned { total: int }
         ${opts.extra ?? ""}
@@ -29,7 +29,7 @@ const shop = (opts: { policy: string; extra?: string }): string => `
         }
       }
     }
-    api ShopApi has scaffoldApi(of: S)
+    api ShopApi has routes(of: S)
     storage primarySql { type: postgres }
     resource shopState { for: C, kind: state, use: primarySql }
     deployable api {

@@ -35,11 +35,11 @@ const TENANCY_SRC = `
     user { id: guid  tenantId: string }
     subdomain Billing {
       tenancy using Organization
-      context Invoicing has scaffoldHandlers {
+      context Invoicing has handlers {
         aggregate Invoice is tenantOwned { number: string }
         aggregate Plan crossTenant { code: string }
       }
-      context Accounts has scaffoldHandlers {
+      context Accounts has handlers {
         aggregate Organization { name: string }
       }
     }
@@ -107,7 +107,7 @@ describe("registry self-scope filter (enrichment derivation)", () => {
         user { id: guid  tenantId: string }
         subdomain Billing {
           tenancy using Organization
-          context Accounts has scaffoldHandlers {
+          context Accounts has handlers {
             aggregate Organization {
               name: string
               active: bool
@@ -243,11 +243,11 @@ describe("registry filter trips the principal-filter auth gate", () => {
         user { id: guid  tenantId: string }
         subdomain Billing {
           tenancy using Organization
-          context Accounts has scaffoldHandlers {
+          context Accounts has handlers {
             aggregate Organization { name: string }
           }
         }
-        api BillingApi has scaffoldApi(of: Billing)
+        api BillingApi has routes(of: Billing)
         storage primary { type: postgres }
         resource accountsState { for: Accounts, kind: state, use: primary }
         deployable d {

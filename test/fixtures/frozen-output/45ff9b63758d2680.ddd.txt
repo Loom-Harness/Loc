@@ -1,11 +1,11 @@
 
 system Shop {
   user { id: string  role: string }
-  api ShopApi has scaffoldApi(of: Sales)
+  api ShopApi has routes(of: Sales)
   subdomain Sales {
-    context Sales has scaffoldHandlers {
-      aggregate Product has crudish { sku: string  derived display: string = sku }
-      aggregate Order has crudish { ref: string  derived display: string = ref }
+    context Sales has handlers {
+      aggregate Product has crud { sku: string  derived display: string = sku }
+      aggregate Order has crud { ref: string  derived display: string = ref }
     }
   }
   ui WebApp has scaffold(subdomains: [Sales]) { api Shop: ShopApi }

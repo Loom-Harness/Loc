@@ -189,7 +189,7 @@ describe("wirePolicy — stages", () => {
 system Shop {
   subdomain S {
     context Store {
-      aggregate Product has crudish {
+      aggregate Product has crud {
         stock: int
         operation restock(n: int) {
           precondition n > 0

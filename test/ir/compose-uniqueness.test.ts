@@ -22,10 +22,10 @@ const twoDeployables = (a: string, b: string, auth = ""): string => `
 system Shop {
   ${auth ? "user { id: string }\n  auth { provider: keycloak }" : ""}
   subdomain D {
-    context A has scaffoldHandlers { aggregate X { name: string } }
-    context B has scaffoldHandlers { aggregate Y { name: string } }
+    context A has handlers { aggregate X { name: string } }
+    context B has handlers { aggregate Y { name: string } }
   }
-  api Aapi has scaffoldApi(of: D)
+  api Aapi has routes(of: D)
   storage pg { type: postgres }
   resource stA { for: A, kind: state, use: pg }
   resource stB { for: B, kind: state, use: pg }

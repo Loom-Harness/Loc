@@ -29,7 +29,7 @@ function system(platform: string, ui: boolean): string {
   return `
 system S {
   subdomain Sales {
-    context Orders has scaffoldHandlers {
+    context Orders has handlers {
       enum Status { Draft, Cancelled }
       aggregate Order { code: string  status: Status  region: string }
       criterion ActiveOrder of Order = status != Cancelled
@@ -44,7 +44,7 @@ system S {
       }
     }
   }
-  api OrdersApi has scaffoldApi(of: Sales)
+  api OrdersApi has routes(of: Sales)
   ${ui ? "ui A has scaffold(subdomains: [Sales]) { }" : ""}
   storage pg { type: postgres }
   resource s { for: Orders, kind: state, use: pg }

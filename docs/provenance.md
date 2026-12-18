@@ -357,7 +357,7 @@ Phoenix/HEEx server render: **React** (`<details>` + JSX), **Vue**
 
 ```ddd
 // A scaffolded aggregate with a provenanced field (examples/provenance.ddd):
-aggregate Order has crudish {
+aggregate Order has crud {
   quantity: int
   unitPrice: int
   discount: int

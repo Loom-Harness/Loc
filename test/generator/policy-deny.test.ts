@@ -12,16 +12,16 @@ import { generateSystemFilesPyRoles as generateSystemFiles } from "../_helpers/g
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 // `Secret` is READ-denied (invisible); `Account` is WRITE-denied (read-only).
-// Both `has crudish` so update/destroy command-loads (the writeScopeFilter seam)
+// Both `has crud` so update/destroy command-loads (the writeScopeFilter seam)
 // are emitted.
 const system = (platform: string) => `
   system Shop {
     user { id: guid  tenantId: string }
     subdomain S {
       tenancy using Org
-      context C has scaffoldHandlers {
-        aggregate Account is tenantOwned has crudish { balance: int }
-        aggregate Secret is tenantOwned has crudish { code: string }
+      context C has handlers {
+        aggregate Account is tenantOwned has crud { balance: int }
+        aggregate Secret is tenantOwned has crud { code: string }
         aggregate Org is tenantRegistry {
           name: string
         }
@@ -31,7 +31,7 @@ const system = (platform: string) => `
         }
       }
     }
-    api ShopApi has scaffoldApi(of: S)
+    api ShopApi has routes(of: S)
     storage primarySql { type: postgres }
     resource shopState { for: C, kind: state, use: primarySql }
     deployable api {
@@ -83,14 +83,14 @@ describe("policy deny write — drizzle non-relational shapes (embedded / docume
       user { id: guid  tenantId: string }
       subdomain S {
         tenancy using Org
-        context C has scaffoldHandlers {
+        context C has handlers {
           event Opened { ledger: Ledger id, owner: string }
-          aggregate Emb is tenantOwned has crudish {
+          aggregate Emb is tenantOwned has crud {
             code: string
             contains lines: Line[]
             entity Line { label: string }
           }
-          aggregate Doc is tenantOwned has crudish { code: string }
+          aggregate Doc is tenantOwned has crud { code: string }
           aggregate Ledger crossTenant persistedAs: eventLog {
             owner: string
             create open(owner: string) { emit Opened { ledger: id, owner: owner } }
@@ -103,12 +103,12 @@ describe("policy deny write — drizzle non-relational shapes (embedded / docume
             deny write on Ledger
           }
         }
-        context Registry has scaffoldHandlers {
-          aggregate Org is tenantRegistry has crudish { name: string }
+        context Registry has handlers {
+          aggregate Org is tenantRegistry has crud { name: string }
           policy { write Org requires currentUser.isSystem }
         }
       }
-      api ShopApi has scaffoldApi(of: S)
+      api ShopApi has routes(of: S)
       storage primarySql { type: postgres }
       resource shopState { for: C, kind: state, use: primarySql, shape: { Emb: embedded, Doc: document } }
       resource shopLog { for: C, kind: eventLog, use: primarySql }
@@ -214,9 +214,9 @@ describe("policy deny write — MikroORM blob shapes (document / event-sourced)"
       user { id: guid  tenantId: string }
       subdomain S {
         tenancy using Org
-        context C has scaffoldHandlers {
+        context C has handlers {
           event Opened { ledger: Ledger id, owner: string }
-          aggregate Doc is tenantOwned has crudish { code: string }
+          aggregate Doc is tenantOwned has crud { code: string }
           aggregate Ledger crossTenant persistedAs: eventLog {
             owner: string
             create open(owner: string) { emit Opened { ledger: id, owner: owner } }
@@ -228,12 +228,12 @@ describe("policy deny write — MikroORM blob shapes (document / event-sourced)"
             deny write on Ledger
           }
         }
-        context Registry has scaffoldHandlers {
-          aggregate Org is tenantRegistry has crudish { name: string }
+        context Registry has handlers {
+          aggregate Org is tenantRegistry has crud { name: string }
           policy { write Org requires currentUser.isSystem }
         }
       }
-      api ShopApi has scaffoldApi(of: S)
+      api ShopApi has routes(of: S)
       storage primarySql { type: postgres }
       resource shopState { for: C, kind: state, use: primarySql, shape: { Doc: document } }
       resource shopLog { for: C, kind: eventLog, use: primarySql }

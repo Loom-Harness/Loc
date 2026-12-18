@@ -14,9 +14,9 @@ import { generateSystemFiles } from "../../_helpers/generate.js";
 const SYS = `
 system Demo {
   subdomain S {
-    context C has scaffoldHandlers {
+    context C has handlers {
       error OrderMissing { missingRef: string }
-      aggregate Order has crudish {
+      aggregate Order has crud {
         customerId: string
         operation reserve(): Order or OrderMissing {
           return OrderMissing { missingRef: customerId }
@@ -24,7 +24,7 @@ system Demo {
       }
     }
   }
-  api A has scaffoldApi(of: S)
+  api A has routes(of: S)
   ui Web {
     api C: A
     page Orders {
@@ -131,10 +131,10 @@ describe("feliz async effect — `match await` (M-T6.15)", () => {
 const HARD = `
 system Demo {
   subdomain S {
-    context C has scaffoldHandlers {
+    context C has handlers {
       error Rejected { reason: string }
       error Blocked { until: string }
-      aggregate Order has crudish {
+      aggregate Order has crud {
         code: string
         operation confirm(note: string): Order or Rejected or Blocked {
           return Rejected { reason: note }
@@ -142,7 +142,7 @@ system Demo {
       }
     }
   }
-  api A has scaffoldApi(of: S)
+  api A has routes(of: S)
   ui Web {
     api C: A
     page Detail(id: Order id) {

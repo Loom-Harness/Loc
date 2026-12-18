@@ -17,17 +17,17 @@ system DapperTenant {
   roles { admin }
   user { id: guid  tenantId: string  role: string }
 
-  api BillingApi has scaffoldApi(of: Core)
+  api BillingApi has routes(of: Core)
 
   subdomain Core {
     tenancy using Organization
-    context Billing has scaffoldHandlers {
-      aggregate Invoice is tenantOwned, auditable has crudish {
+    context Billing has handlers {
+      aggregate Invoice is tenantOwned, auditable has crud {
         number:    string
         amountDue: int
       }
 
-      aggregate Organization has crudish {
+      aggregate Organization has crud {
         name: string
       }
 

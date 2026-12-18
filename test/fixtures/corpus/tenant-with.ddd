@@ -18,19 +18,19 @@ system TenantWith {
 
   subdomain Core {
     tenancy using Org
-    context Billing has scaffoldHandlers {
-      aggregate Org has crudish {
+    context Billing has handlers {
+      aggregate Org has crud {
         name: string
       }
-      aggregate Invoice is tenantOwned has crudish {
+      aggregate Invoice is tenantOwned has crud {
         number: string
         amountDue: int
       }
-      aggregate Reminder is tenantOwned has crudish {
+      aggregate Reminder is tenantOwned has crud {
         invoice: string
         note: string
       }
-      aggregate Plan crossTenant has crudish {
+      aggregate Plan crossTenant has crud {
         code: string
         operation reprice() {
           emit PlanRepriced { plan: this.id }
@@ -62,7 +62,7 @@ system TenantWith {
       policy { write Org requires currentUser.role == admin }
     }
   }
-  api CoreApi has scaffoldApi(of: Core) {
+  api CoreApi has routes(of: Core) {
     route POST "/remind-org" send Billing.RemindOrg
   }
   storage primary { type: postgres }

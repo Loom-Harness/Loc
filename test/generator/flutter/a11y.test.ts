@@ -18,7 +18,7 @@ import { generateSystemFiles } from "../../_helpers/generate.js";
 const system = (body: string): string => `
 system A11y {
   subdomain S {
-    context Shop has scaffoldHandlers {
+    context Shop has handlers {
       aggregate Product { name: string  price: int }
     }
   }
@@ -32,7 +32,7 @@ system A11y {
       }
     }
   }
-  api A has scaffoldApi(of: S)
+  api A has routes(of: S)
   storage primary { type: postgres }
   resource st { for: Shop, kind: state, use: primary }
   deployable api1 { platform: node contexts: [Shop] dataSources: [st] serves: A port: 8081 }

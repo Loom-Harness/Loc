@@ -83,12 +83,12 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 const SOURCE = (platform: string) => `
 system Ing {
   subdomain D {
-    context Shop has scaffoldHandlers, scaffoldGet(of: PricedFrom) {
+    context Shop has handlers, getHandler(of: PricedFrom) {
       valueObject Offer {
         price: money
         note: string
       }
-      aggregate Product has crudish {
+      aggregate Product has crud {
         name:   string
         price:  money
         qty:    int
@@ -100,7 +100,7 @@ system Ing {
       criterion PricedFrom(p: money) of Product = this.price >= p
     }
   }
-  api A has scaffoldApi(of: D), scaffoldGetApi(of: PricedFrom)
+  api A has routes(of: D), getRoute(of: PricedFrom)
   storage db { type: postgres }
   resource st { for: Shop, kind: state, use: db }
   deployable api1 { platform: ${platformSource(platform)} contexts: [Shop] dataSources: [st] serves: A port: 8080 }

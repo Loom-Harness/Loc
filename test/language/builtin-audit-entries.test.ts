@@ -20,19 +20,19 @@ const system = (opts: { platform?: string; ctx?: string; top?: string } = {}) =>
 system S {
   ${opts.top ?? ""}
   subdomain M {
-    context C has scaffoldHandlers {
-      aggregate Order has crudish { n: string }
+    context C has handlers {
+      aggregate Order has crud { n: string }
       ${opts.ctx ?? "policy { read AuditEntry requires true }"}
     }
   }
-  api A has scaffoldApi(of: M)
+  api A has routes(of: M)
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable d { platform: ${platformSource(opts.platform ?? "node")} contexts: [C] dataSources: [st] serves: A port: 4000 }
 }`;
 
 const TENANT = `user { id: string  tenantId: string }
-  subdomain Reg { tenancy using Organization context R { aggregate Organization has crudish { name: string } } }`;
+  subdomain Reg { tenancy using Organization context R { aggregate Organization has crud { name: string } } }`;
 
 describe("built-in AuditEntry", () => {
   it("a context that names it holds an append-only AuditEntry with no operations", async () => {
@@ -89,7 +89,7 @@ describe("built-in AuditEntry", () => {
   });
 
   it("an observer's append is use enough, and is the one write admitted", async () => {
-    const src = system({ ctx: "" }).replace("has crudish {", "has crudish, is changeAudited {");
+    const src = system({ ctx: "" }).replace("has crud {", "has crud, is changeAudited {");
     const { diagnostics } = await parseString(src);
     expect(diagnostics.filter((d) => d.severity === 1).map((d) => d.code)).toEqual([]);
     const ctx = enrichedContexts(await buildLoomModel(src)).find((c) => c.name === "C")!;

@@ -117,7 +117,7 @@ const UNAUTHORED_CLAUSES: Record<string, string> = {
   // `test/generator/page-emit-identity.test.ts` + `test/ir/ui-page-identity-gate.test.ts`.
   //
   // Macro arguments of int kind. The stdlib macros in use take bools, refs and
-  // one string (`crudish(updateOnly: true)`, `scaffoldGet(of: X, key: "k")`), so
+  // one string (`crud(updateOnly: true)`, `getHandler(of: X, key: "k")`), so
   // the int arm of `MacroArgValue` has never been parsed from a fixture.
   MacroArgInt: "no fixture passes an INT macro argument (`has m(n: 2)`)",
   TenancyDecl: "the removed `tenancy by` line: it parses only to raise `loom.removed-tenancy-by`",

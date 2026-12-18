@@ -116,7 +116,7 @@ function hasQueryClauses(p: Projection): boolean {
  *  on an UNRESOLVED ref instead of a member on `this`.  Every consumer that
  *  reasons about source-column shape then disagrees with the emitters —
  *  which is precisely how `loom.projection-aggregate-arg-not-columnar` came to
- *  reject `scaffoldDashboard`'s own `sum(o.total)` (experience_gathered §70).
+ *  reject `dashboard`'s own `sum(o.total)` (experience_gathered §70).
  *
  *  Resolving here fixes the divergence at its origin, so macro-built and
  *  parsed projections produce the SAME IR and every downstream detector sees

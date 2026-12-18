@@ -30,7 +30,7 @@ const AUTH = `
 `;
 
 const BILLING_ADDITIONS = `
-      aggregate Note is tenantOwned has crudish {
+      aggregate Note is tenantOwned has crud {
         title: string
         secret: string mask unless currentUser.role == agent
       }
@@ -50,7 +50,7 @@ const BILLING_ADDITIONS = `
 export function exitGateSource(): string {
   const base = corpusSourceFor("tenancy-gated", "node");
   const user = "  user { id: guid  tenantId: string  role: string }\n";
-  const billing = "    context Billing has scaffoldHandlers {\n";
+  const billing = "    context Billing has handlers {\n";
   if (!base.includes(user) || !base.includes(billing)) {
     throw new Error("tenancy-gated changed shape: update test/conformance/exit-model.ts");
   }

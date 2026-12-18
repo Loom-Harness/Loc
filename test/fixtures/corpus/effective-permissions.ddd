@@ -19,15 +19,15 @@ system Perms {
     tenancy using Org
     sensitivity { pii }
     permissions { ordersClose  ordersRead  membersAdd }
-    context Sales has scaffoldHandlers {
-      aggregate Org has crudish {
+    context Sales has handlers {
+      aggregate Org has crud {
         name: string
       }
 
       policy ProfileReader(): bool = currentUser.permissions.contains(membersAdd)
       aggregate Member is tenantOwned has tenantMembership(profileReaders: ProfileReader) { }
 
-      aggregate Order is tenantOwned has crudish {
+      aggregate Order is tenantOwned has crud {
         title: string
         open: bool immutable = true
 
@@ -47,7 +47,7 @@ system Perms {
       }
     }
   }
-  api PermsApi has scaffoldApi(of: Shop) {
+  api PermsApi has routes(of: Shop) {
     route GET "/members/mine" -> Sales.ListMyMembers
   }
   storage primary { type: postgres }

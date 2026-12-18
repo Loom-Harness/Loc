@@ -37,12 +37,12 @@ const system = (platform: string) => `
     user { id: guid  role: string  tenantId: string }
     subdomain S {
       tenancy using Org
-      context C has scaffoldHandlers {
-        aggregate Thing has crudish, is tenantOwned {
+      context C has handlers {
+        aggregate Thing has crud, is tenantOwned {
           label: string
           amount: int = 0
         }
-        aggregate Note has crudish, is tenantOwned {
+        aggregate Note has crud, is tenantOwned {
           body: string
         }
         criterion Labelled(l: string) of Thing = this.label == l
@@ -54,14 +54,14 @@ const system = (platform: string) => `
           deny on Note
         }
       }
-      context R has scaffoldHandlers {
-        aggregate Org is tenantRegistry has crudish {
+      context R has handlers {
+        aggregate Org is tenantRegistry has crud {
           name: string
         }
         policy { write Org requires currentUser.role == admin }
       }
     }
-    api DocApi has scaffoldApi(of: S) { route GET "/things/labelled" -> C.GetLabelled }
+    api DocApi has routes(of: S) { route GET "/things/labelled" -> C.GetLabelled }
     storage primarySql { type: postgres }
     resource cState { for: C, kind: state, use: primarySql, shape: { Thing: document, Note: document } }
     resource rState { for: R, kind: state, use: primarySql }

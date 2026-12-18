@@ -332,7 +332,7 @@ function lowerProjectBody(models: ReadonlyArray<Model>): RawLoomModel {
   // Project-global name → decl index for every value object / enum / entity
   // across the import graph (recursing into systems / subdomains / contexts).
   // Backstops the `findXByName` lookups in lower-types so a macro-emitted
-  // param type (e.g. a `crudish` update field) or a VO literal pointing at a
+  // param type (e.g. a `crud` update field) or a VO literal pointing at a
   // sibling-file shared-kernel decl resolves instead of collapsing to
   // `string` / a `free` call.  First declaration wins on a name collision
   // (the validator owns the ambiguity diagnostic).
@@ -361,7 +361,7 @@ function lowerProjectBody(models: ReadonlyArray<Model>): RawLoomModel {
       // blind to it.  That made the backstop fire only for a context declared
       // DIRECTLY under `system`: the same model wrapped in a `subdomain` (the
       // README's own shape) collapsed a macro-emitted cross-context VO/enum
-      // param type to `string` — `crudish`'s `update(total: Money)` became
+      // param type to `string` — `crud`'s `update(total: Money)` became
       // `update(total: string)`, which every backend then emitted as a
       // string-to-value-object assignment.
       if ("contexts" in m && Array.isArray((m as { contexts?: unknown }).contexts)) {
@@ -1439,7 +1439,7 @@ function preLowerBoundApiOperations(allMembers: readonly AstNode[]): {
 }
 
 /** The contexts of the subdomain(s) a bound api serves — the AST twin of
- *  `apiSubdomains` (`src/ir/util/api-scope.ts`): `scaffoldApi(of: S)` names
+ *  `apiSubdomains` (`src/ir/util/api-scope.ts`): `routes(of: S)` names
  *  one; an api without it is scoped by its own routes' target contexts'
  *  subdomains.
  *  A route a macro synthesised carries an unlinked context reference, so the
@@ -1855,11 +1855,11 @@ function lowerPayload(p: PayloadDecl, env?: Env): PayloadIR {
     };
   }
   // Pass `env` so a field's NamedType reference resolves against the context
-  // (or root) namespace.  Macro-spliced records (M-T5.10 `scaffoldHandlers`
+  // (or root) namespace.  Macro-spliced records (M-T5.10 `handlers`
   // `response`/`command`/`query`) carry refs the Linker skips — a VO field
   // (`total: Money`) or a sibling `<Part>Response` containment would otherwise
   // collapse to `string`; the env-name fallback in `lowerBase` recovers the
-  // real `valueObject`/`entity` type (crudish-param precedent).
+  // real `valueObject`/`entity` type (crud-param precedent).
   return {
     name: p.name,
     kind: p.kind as PayloadIR["kind"],
@@ -2000,11 +2000,11 @@ function dedupePermissionsForUi(all: readonly PermissionDeclIR[]): PermissionDec
   return out;
 }
 
-/** The subdomain `has scaffoldApi(of: S)` covers whole — `S`, the scope an
+/** The subdomain `has routes(of: S)` covers whole — `S`, the scope an
  *  api's per-subdomain facts read (`apiSubdomains`); empty when the api has no
  *  such call. */
 function scaffoldApiSubdomain(a: Api): string {
-  const call = headerCalls(a.header).find((c) => c.name === "scaffoldApi");
+  const call = headerCalls(a.header).find((c) => c.name === "routes");
   const of = call?.args?.find((arg) => arg.name === "of")?.value;
   return of?.$type === "MacroArgRef" ? of.ref : "";
 }

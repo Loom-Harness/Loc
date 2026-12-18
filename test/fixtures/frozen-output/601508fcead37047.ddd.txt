@@ -47,14 +47,14 @@
 // backends needed a fix to agree on `2026-08-01T00:00:00Z`.
 system ProjectionGroupBySys {
   subdomain Sales {
-    context Orders has scaffoldHandlers {
+    context Orders has handlers {
       enum OrderStatus { Draft Confirmed Cancelled }
 
-      aggregate Customer has crudish {
+      aggregate Customer has crud {
         name: string
       }
 
-      aggregate Order has crudish {
+      aggregate Order has crud {
         code: string
         placedAt: datetime
         total: money
@@ -154,7 +154,7 @@ system ProjectionGroupBySys {
     }
   }
 
-  api OrdersApi has scaffoldApi(of: Sales)
+  api OrdersApi has routes(of: Sales)
 
   storage pg { type: postgres }
   resource ordersState { for: Orders, kind: state, use: pg }

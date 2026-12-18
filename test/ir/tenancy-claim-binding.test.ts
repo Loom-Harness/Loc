@@ -153,7 +153,7 @@ describe("tenancy claim binding — an incomplete `tenancy` declaration", () => 
     const src = `system S {
   user { id: guid }
   subdomain Core { tenancy using Invoice context C {
-    aggregate Invoice is tenantOwned has crudish { number: string }
+    aggregate Invoice is tenantOwned has crud { number: string }
   } }
   deployable api { platform: node contexts: [C] port: 3000 auth: required tenant: user. serves: none }
 }`;

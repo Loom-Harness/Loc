@@ -12,13 +12,13 @@
 // `sum / count`).
 system DecimalCallReductions {
   subdomain Matching {
-    context Matching has scaffoldHandlers {
+    context Matching has handlers {
       valueObject Attribute {
         name: string
         weight: decimal
       }
 
-      aggregate Provider has crudish {
+      aggregate Provider has crud {
         name: string
         attributes: Attribute[]
 
@@ -59,7 +59,7 @@ system DecimalCallReductions {
     }
   }
 
-  api MatchingApi has scaffoldApi(of: Matching)
+  api MatchingApi has routes(of: Matching)
   storage primary { type: postgres }
   resource matchingState { for: Matching, kind: state, use: primary }
   deployable d {

@@ -14,7 +14,7 @@
 // both exercise the emit.
 system Shop {
   subdomain Sales {
-    context Ordering has scaffoldHandlers {
+    context Ordering has handlers {
       aggregate Order {
         total: int = 0
         status: string = "open"
@@ -60,7 +60,7 @@ system Shop {
       }
     }
   }
-  api OrderingApi has scaffoldApi(of: Sales)
+  api OrderingApi has routes(of: Sales)
   storage pg { type: postgres }
   resource orderingState { for: Ordering, kind: state, use: pg }
   deployable api {

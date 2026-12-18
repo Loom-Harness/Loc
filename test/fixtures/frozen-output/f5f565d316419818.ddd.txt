@@ -4,11 +4,11 @@
     user { id: guid  role: string  tenantId: string }
     subdomain D {
       tenancy using Org
-      context C has scaffoldHandlers {
-        aggregate Thing is tenantOwned has crudish {
+      context C has handlers {
+        aggregate Thing is tenantOwned has crud {
           label: string
         }
-        aggregate Note is tenantOwned has crudish {
+        aggregate Note is tenantOwned has crud {
           body: string
         }
         policy {
@@ -16,12 +16,12 @@
           deny on Note
         }
       }
-      context R has scaffoldHandlers {
-        aggregate Org is tenantRegistry has crudish { name: string }
+      context R has handlers {
+        aggregate Org is tenantRegistry has crud { name: string }
         policy { write Org requires currentUser.role == admin }
       }
     }
-    api MainApi has scaffoldApi(of: D)
+    api MainApi has routes(of: D)
     storage primary { type: postgres }
     resource mainState { for: C, kind: state, use: primary, shape: { Thing: document, Note: document } }
     resource regState { for: R, kind: state, use: primary }

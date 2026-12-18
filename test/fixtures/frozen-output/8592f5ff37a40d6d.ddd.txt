@@ -23,12 +23,12 @@
 // not move.
 system AcronymNames {
   subdomain Catalog {
-    context Catalog has scaffoldHandlers {
-      aggregate URLAlias has crudish { path: string }
+    context Catalog has handlers {
+      aggregate URLAlias has crud { path: string }
 
-      aggregate HTTPLog has crudish { status: int }
+      aggregate HTTPLog has crud { status: int }
 
-      aggregate ProductSKU has crudish {
+      aggregate ProductSKU has crud {
         code: string
         qty: int
         aliases: URLAlias id[]
@@ -44,8 +44,8 @@ system AcronymNames {
       }
 
       abstract aggregate CatalogSKU { title: string }
-      aggregate PhysicalSKU extends CatalogSKU has crudish { weightGrams: int }
-      aggregate DigitalSKU extends CatalogSKU has crudish { sizeBytes: int }
+      aggregate PhysicalSKU extends CatalogSKU has crud { weightGrams: int }
+      aggregate DigitalSKU extends CatalogSKU has crud { sizeBytes: int }
 
       event StockedSKU { sku: ProductSKU id, qty: int }
       channel Stock {
@@ -67,7 +67,7 @@ system AcronymNames {
       }
     }
   }
-  api CatalogApi has scaffoldApi(of: Catalog)
+  api CatalogApi has routes(of: Catalog)
   storage pg { type: postgres }
   resource catalogState { for: Catalog, kind: state, use: pg }
   deployable d {

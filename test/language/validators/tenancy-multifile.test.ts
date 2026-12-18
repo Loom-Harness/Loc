@@ -38,11 +38,11 @@ const DOMAIN = `
 subdomain S {
   tenancy using Org
   context C {
-    aggregate Org is tenantRegistry has crudish {
+    aggregate Org is tenantRegistry has crud {
       name: string
       derived display: string = name
     }
-    aggregate Doc is tenantOwned has crudish { title: string }
+    aggregate Doc is tenantOwned has crud { title: string }
   }
 }
 `;

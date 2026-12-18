@@ -25,7 +25,7 @@ const model = (opts: { order: string; migration?: string; page?: string }) => `
   system S {
     subdomain M {
       context Sales {
-        aggregate ${opts.order} has crudish { qty: int }
+        aggregate ${opts.order} has crud { qty: int }
       }
     }
     ui WebApp has scaffold(subdomains: [M]) {
@@ -188,7 +188,7 @@ describe("ddd i18n export - source locations", () => {
 describe("ddd i18n extract - action bodies", () => {
   const plain = (action: string) => `
     system S {
-      subdomain M { context Sales { aggregate Order has crudish { qty: int } } }
+      subdomain M { context Sales { aggregate Order has crud { qty: int } } }
       ui WebApp {
         page Hello {
           route: "/hello"

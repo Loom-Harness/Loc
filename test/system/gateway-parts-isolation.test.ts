@@ -18,7 +18,7 @@ const LAUNCHER = `page Launcher { route: "/launch" title: "Apps" body: Stack { A
 const model = (extraPart: boolean): string => `
 system Gw {
   subdomain Catalog { context Catalog {
-    aggregate Product has crudish { sku: string }
+    aggregate Product has crud { sku: string }
   } }
   ui Back has scaffold(subdomains: [Catalog]) { ${LAUNCHER} }
   ui Shop has scaffold(subdomains: [Catalog]) { framework: vue ${LAUNCHER} }

@@ -11,8 +11,8 @@ system S {
   subdomain M {
     tenancy using Org
     context C {
-      aggregate Org has crudish { name: string }
-      aggregate Doc is tenantOwned has crudish { title: string }
+      aggregate Org has crud { name: string }
+      aggregate Doc is tenantOwned has crud { title: string }
       policy { write Org requires currentUser.isSystem }
     }
   }

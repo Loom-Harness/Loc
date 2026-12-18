@@ -20,7 +20,7 @@ system DotnetDocTenancy {
 
   subdomain Core {
     tenancy using Org
-    context Books has scaffoldHandlers {
+    context Books has handlers {
       // The tenant floor on reads, and a `deny write` carve-out on both twins:
       // the narrowed write scope is what makes `GetByIdForWriteAsync` exist,
       // so the document repository has to implement it (CS0535 otherwise).
@@ -32,10 +32,10 @@ system DotnetDocTenancy {
       }
 
       // The DOCUMENT twin — one jsonb column, so its `tenantId` is inside the
-      // blob and the floor must run in-app.  `crudish` gives it
+      // blob and the floor must run in-app.  `crud` gives it
       // the update/destroy command loads, which is what actually reaches the
       // write-scope seam.
-      aggregate Note is tenantOwned has crudish {
+      aggregate Note is tenantOwned has crud {
         title: string
         body: string
         contains tags: Tag[]
@@ -44,13 +44,13 @@ system DotnetDocTenancy {
       }
 
       // The RELATIONAL control — identical capability + policy, real columns.
-      aggregate Ledger is tenantOwned has crudish {
+      aggregate Ledger is tenantOwned has crud {
         label: string
         amount: int
       }
 
       // The tenant registry, opted into the tree.
-      aggregate Org is tenantRegistry has crudish {
+      aggregate Org is tenantRegistry has crud {
         name: string
       }
 
@@ -64,7 +64,7 @@ system DotnetDocTenancy {
     }
   }
 
-  api BooksApi has scaffoldApi(of: Core)
+  api BooksApi has routes(of: Core)
   storage primary { type: postgres }
   resource booksState { for: Books, kind: state, use: primary, shape: { Note: document } }
   deployable api {

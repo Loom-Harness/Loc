@@ -39,8 +39,8 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 const src = (platform: string, versioned: boolean) => `
 system OccDemo {
   subdomain S {
-    context C has scaffoldHandlers {
-      aggregate Doc has crudish${versioned ? " is versioned" : ""} {
+    context C has handlers {
+      aggregate Doc has crud${versioned ? " is versioned" : ""} {
         title: string
         body: string
       }
@@ -48,7 +48,7 @@ system OccDemo {
   }
   storage p { type: postgres }
   resource r { for: C, kind: state, use: p }
-  api CApi has scaffoldApi(of: S)
+  api CApi has routes(of: S)
   deployable api { platform: ${platformSource(platform)}, contexts: [C], dataSources: [r], serves: CApi, port: 3000 }
 }
 `;

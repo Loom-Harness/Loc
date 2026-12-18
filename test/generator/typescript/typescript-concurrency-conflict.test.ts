@@ -18,7 +18,7 @@ import { generateSystemFiles } from "../../_helpers/generate.js";
 const nodeSystem = (cap: string) => `
   system Shop {
     subdomain Sales {
-      context Ordering has scaffoldHandlers {
+      context Ordering has handlers {
         aggregate Customer ${cap} {
           email: string
           name: string
@@ -26,7 +26,7 @@ const nodeSystem = (cap: string) => `
         }
       }
     }
-    api SalesApi has scaffoldApi(of: Sales)
+    api SalesApi has routes(of: Sales)
     storage primarySql { type: postgres }
     resource ordState { for: Ordering, kind: state, use: primarySql }
     deployable api {

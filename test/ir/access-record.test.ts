@@ -21,9 +21,9 @@ system S {
   user { id: guid  tenantId: string  role: string }
   subdomain M {
     tenancy using Org
-    context C has scaffoldHandlers {
-      aggregate Org is tenantRegistry has crudish { name: string }
-      aggregate Note is tenantOwned has crudish { text: string }
+    context C has handlers {
+      aggregate Org is tenantRegistry has crud { name: string }
+      aggregate Note is tenantOwned has crud { text: string }
       ${opts.aggregate ?? ""}
       policy {
         ${opts.rung === false ? "" : typeof opts.rung === "string" ? opts.rung : RUNG}
@@ -32,7 +32,7 @@ system S {
       }
     }
   }
-  api A has scaffoldApi(of: M)
+  api A has routes(of: M)
   storage primary { type: postgres }
   resource st { for: C, kind: state, use: primary }
   deployable d {
