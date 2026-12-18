@@ -10,6 +10,9 @@ import type { MessageEntry } from "./_shared.js";
 export const segments = ["removed"] as const;
 
 export const messages = {
+  "loom.removed-as-tenant": () =>
+    "`as tenant o { … }` is spelled `with organizationContext.org = o.tenantId { … }` " +
+    "(`o.id` for a registry row).",
   "loom.removed-resource-kind": (p: { kind: unknown }) =>
     `\`kind: ${p.kind}\` is not a resource kind: no backend realizes it. Drop the resource, or bind the context's data with \`kind: state\` (relational) or \`kind: eventLog\`.`,
   "loom.removed-resource-knob": (p: { knob: unknown }) =>

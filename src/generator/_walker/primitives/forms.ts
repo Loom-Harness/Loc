@@ -6,7 +6,9 @@
 // trigger surface onto the operation state its Form child just pushed,
 // so it must share the same sink and live alongside the form emitters.
 
+import { formResultPlanOf } from "../../../ir/plan/form-result.js";
 import type { ExprIR, TypeIR } from "../../../ir/types/loom-ir.js";
+import { errorVariantResponse } from "../../../ir/util/wire-policy.js";
 import {
   escapeTsIdent,
   humanize,
@@ -417,6 +419,15 @@ function emitFormOfOperationByName(
     undefined,
     (name) => paramLabelOwner(agg, name),
   );
+  // Only the reference pack's op module reads the `onResult:` arms; any other pack would drop
+  // them without a trace.
+  if (namedArgValue(call, "onResult") && ctx.pack.manifest.name !== "shadcn") {
+    return giveUp(
+      ctx.target,
+      "loom.page-primitive-arg-invalid",
+      `OperationForm: \`onResult:\` renders on the shadcn design pack only`,
+    );
+  }
   const opLabel = opModelText(ctx, home, agg.name, op.name);
   addImport(
     ctx,
@@ -456,11 +467,57 @@ function emitFormOfOperationByName(
     triggerPrimary: true,
     ...(opLabel ? { opLabel } : {}),
     gate,
+    ...renderFormResult(ctx, namedArgValue(call, "onResult")),
   });
   // An enclosing `Modal` discards this and renders its own authored trigger; a
   // BARE by-name form keeps it, so the shell-emitted opener/component is
   // actually reachable.
   return renderBareOperationFormTrigger(ctx, opLabel?.markup ?? humanize(op.name), op.name, gate);
+}
+
+/** The statements an `OperationForm`'s `onResult:` arms run (`ir/plan/form-result.ts`): the
+ *  success arm after the write resolves, each error arm when the write fails with that
+ *  variant's problem body.  The body names its variant by `type` (`errorVariantResponse`), so
+ *  the arms are told apart by the record, never by status. */
+function renderFormResult(
+  ctx: WalkContext,
+  onResult: ExprIR | undefined,
+): { onResultSuccessJs?: string; onResultCatchJs?: string } {
+  const plan = onResult ? formResultPlanOf(onResult) : undefined;
+  if (!plan) return {};
+  const run = (arm: (typeof plan.arms)[number]): string => {
+    const effect = arm.effect;
+    if (!effect) return "";
+    // The arm's binding is a JS local of the same name while its message renders.
+    const armCtx =
+      arm.binding === undefined
+        ? ctx
+        : { ...ctx, lambdaParams: extendLambdaParams(ctx, arm.binding, arm.binding) };
+    const message = emitExpr(effect.message, armCtx);
+    return `sonnerToast.${arm.isError ? "error" : "success"}(${message});`;
+  };
+  const success = plan.arms.find((a) => !a.isError);
+  const caught = plan.arms
+    .filter((a) => a.isError)
+    .map((a) => {
+      const bind = a.binding ? `const ${a.binding} = problem; ` : "";
+      const type = JSON.stringify(errorVariantResponse(a.variant).type);
+      return `if (problem?.type === ${type}) { ${bind}${run(a)} return; }`;
+    });
+  return {
+    ...(success
+      ? {
+          onResultSuccessJs: `${success.binding ? `const ${success.binding} = result; ` : ""}${run(success)}\n                setOpen(false);`,
+        }
+      : {}),
+    ...(caught.length > 0
+      ? {
+          onResultCatchJs: ["const problem = (e as { body?: any }).body;", ...caught].join(
+            "\n                ",
+          ),
+        }
+      : {}),
+  };
 }
 
 interface PreparedForm {

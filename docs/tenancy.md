@@ -125,6 +125,37 @@ system Billder {
   **derived self-scope filter** (below). Who may read or edit
   organizations beyond that is authorization's job.
 
+## The tenancy block
+
+The subdomain that owns the registry declares the system's tenancy in one
+block. Each tenancy-wide binding of a runtime concept to an author's aggregate
+is a `using` entry in it:
+
+```ddd
+subdomain Core {
+  tenancy using Org {
+    membership using Member(profileReaders: MemberProfileReader)
+    partnership using Partner(manage: orgsLink)
+  }
+  context People {
+    aggregate Org has crud { name: string }
+    aggregate Member is tenantOwned { }
+  }
+}
+```
+
+- An entry applies its kind's macro to the aggregate it names, with the
+  entry's arguments: `membership using Member(…)` is the membership surface
+  (`tenantMembership`) on `Member`, and `partnership using Partner(…)` the
+  partnership surface on `Partner`. `unfold` shows what each one adds.
+- The block lives in the subdomain that declares the registry
+  (`loom.tenancy-block-registry-elsewhere`), at most once per subdomain
+  (`loom.tenancy-block-duplicate`), and names the registry of the system's
+  `tenancy by … of <Registry>` (`loom.tenancy-block-registry-mismatch`).
+- Each kind appears at most once (`loom.tenancy-entry-duplicate`), the kinds
+  are `membership` and `partnership` (`loom.tenancy-entry-kind`), and an entry
+  binds a declared aggregate (`loom.tenancy-entry-unknown-aggregate`).
+
 ## The registry: derived self-scope + claim-less bootstrap
 
 `tenantId ≡ <Registry>.id` is a **derived type link**:
@@ -319,6 +350,7 @@ bases are exempt; a subtype inherits its base's stance). An unmarked aggregate i
 | `loom.tenant-owned-claim-type` | a `tenantOwned` aggregate exists but the claim isn't `string` (the capability's field is `tenantId: string`; a `guid` claim mis-compiles typed backends — declare the claim `string`, guid values round-trip as text) | error |
 | `loom.tenancy-filter-bypass` | a read (`find` / query-time `projection` / inline `Repo.all`) whose `ignoring` clause drops the tenant floor or the registry self-scope — see [`ignoring` and the tenant filter](#ignoring-and-the-tenant-filter). Independent of `auth { enforcement: }` | warning |
 | `loom.tenancy-folded-projection-mixed` | a folded projection over a `crossTenant` event AND a tenant event — see [Folded projections](#folded-projections--rows-carry-the-events-tenant); split it in two | error |
+| `loom.tenancy-orgless-gate` | a gate on org-less rows (a `crossTenant` aggregate's policy gates, row rules and `requires`; an org-less workflow's instance read gate; the dead letters once some can have no org) reading `currentUser.role` or `organizationContext` — see [An event's org and shared data](#an-events-org-and-shared-data) | error |
 | `loom.tenancy-orgless-ref` | a `crossTenant` aggregate or event holding an `X id` (in a list, an optional or a value object) of a `tenantOwned` aggregate — see [An event's org and shared data](#an-events-org-and-shared-data) | error |
 | `loom.tenancy-projection-over-scoped-fold` | a query-time projection `from <P>` over a tenant-scoped folded projection `P`: the query path reads its rows without the fold's tenant scope | error |
 
@@ -612,7 +644,23 @@ realtime room an event is routed to both read it, and
 A `crossTenant` aggregate or event is **shared** data: every org reads it. It
 holds no reference into tenant data (`loom.tenancy-orgless-ref`), since every
 org would see another org's row ids; it may reference the registry and other
-shared data. A context whose aggregates are all `crossTenant` or the registry,
+shared data. A gate on shared data — a `policy` read or write gate, a row rule, an
+operation's `requires` — reads the token's `permissions`, never
+`currentUser.role` or `organizationContext` (`loom.tenancy-orgless-gate`): no
+org frames a request on a shared row, so the caller's role in an org would
+admit or refuse them by whichever org the request arrived in. The registry is
+exempt: each of its rows is an org. The same holds for two other kinds of row
+that can have no org: the instances of a workflow that some `create` starts from
+a tick or a `crossTenant` event (its header read gate), and the dead letters,
+once a durable channel carries a `crossTenant` event or a reaction runs
+tenant-less (`read DeadLetter` / `write DeadLetter`).
+
+```ddd
+policy { write Plan requires currentUser.permissions.contains(permissions.manage) }   // ok
+policy { write Plan requires currentUser.role == admin }   // error: loom.tenancy-orgless-gate
+```
+
+A context whose aggregates are all `crossTenant` or the registry,
 and whose events are all `crossTenant`, is a shared context: `ddd parse` lists
 the shared contexts after `OK`, and the reference OpenAPI document of a
 deployable hosting one lists them under `x-shared-contexts`.
@@ -915,20 +963,17 @@ workflow remind {
   create(e: PlanRepriced) by e.plan {
     let owing = Invoices.all(Owing) ignoring tenantOwned
     for o in owing {
-      as tenant o { let reminder = Reminder.create(invoice: o.id, note: "repriced") }
+      with organizationContext.org = o.tenantId { let reminder = Reminder.create(invoice: o.number, note: "repriced") }
     }
   }
 }
 ```
 
-Inside `as tenant o { … }` the body runs as the system principal of `o`'s
-tenant — a registry row is its own tenant, a tenant-owned row carries its
-`tenantId` (`loom.tenant-scope-row` otherwise) — and what it creates or changes
-is saved at the block's end, in that tenant. A body that has a tenant takes no
-scope block (`loom.tenant-scope-outside-tenantless`). On node:
+Inside `with organizationContext.org = o.tenantId { … }` the body runs in `o`'s org — `o.id` for a registry row, `o.tenantId` for a tenant-owned row — and what it creates or changes is saved at the block's end, in that org. A tenant-less body already runs as the system principal, so the block gives it an org and audits the entry. On node:
 
 ```ts
-await runAsEventOrigin({ tenant: String(o.tenantId), causedBy: currentEventOrigin()?.causedBy ?? null }, async () => {
+await runInOrg(o.tenantId, { site: "Billing:1584" }, async (currentUser) => {
+  void currentUser;
   const reminder = Reminder.create(…);
   await reminders.save(reminder);
 });

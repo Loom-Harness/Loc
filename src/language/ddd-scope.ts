@@ -18,8 +18,10 @@ import { apiCoveredSubdomain } from "./api-subdomain.js";
 import { builtinDocumentOf, builtinsFor } from "./builtin-libraries.js";
 import {
   type Aggregate,
+  type Api,
   type EntityPart,
   isAggregate,
+  isApi,
   isArea,
   isBoundedContext,
   isChannel,
@@ -594,13 +596,21 @@ function workflowCreateResultOwner(namedType: AstNode | undefined): AstNode | un
  *  contexts — see `collectExportedSymbols`). */
 function uiBoundContextPayloads(ui: Ui): PayloadDecl[] {
   const out: PayloadDecl[] = [];
+  const apis: Api[] = [];
   for (const m of ui.members) {
     if (m.$type !== "UiApiParam") continue;
     const api = (m as UiApiParam).apiRef?.ref;
-    const subdomain = api ? apiCoveredSubdomain(api) : undefined;
+    if (api) apis.push(api);
+  }
+  // A page that names an api directly (`SalesApi.shipOrder`, `onResult: r => match r { … }`)
+  // reaches every api of its system.
+  const system = AstUtils.getContainerOfType(ui, isSystem);
+  for (const m of system?.members ?? []) if (isApi(m) && !apis.includes(m)) apis.push(m);
+  for (const api of apis) {
+    const subdomain = apiCoveredSubdomain(api);
     if (!subdomain) continue;
     for (const node of AstUtils.streamAllContents(subdomain)) {
-      if (isPayloadDecl(node)) out.push(node);
+      if (isPayloadDecl(node) && !out.includes(node)) out.push(node);
     }
   }
   return out;

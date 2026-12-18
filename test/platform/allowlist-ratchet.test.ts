@@ -110,7 +110,7 @@ const REGISTERED: Ratchet[] = [
     // five; the language half is covered by test/ir/workflow-send.test.ts.
     // 24 -> 25: +AsTenantStmt — `as tenant o { … }` lives only in a
     // tenant-less body under `tenancy by`, which showcase.ddd does not declare;
-    // the corpus fixture tenant-scope.ddd and its wire golden exercise it.
+    // it is now the removed spelling of `with`, refused wherever it is written.
     // 25 -> 26: +FrameClause — a `frame:` renders on React with the shadcn
     // pack only and every other frontend refuses it as frozen, while
     // showcase.ddd renders through all of them; covered by the frame-ui
@@ -130,7 +130,10 @@ const REGISTERED: Ratchet[] = [
     // fixture.
     // 28 -> 30: +ShapeEntry, +LayoutEntry — a binding's per-aggregate layout
     // map moves a table layout no conformance probe observes (#7594, open).
-    max: 30,
+    // 30 -> 32: +TenancyBlock +TenancyEntry — the tenancy block names the
+    // registry of a `tenancy by` system, which showcase.ddd does not declare;
+    // covered by the tenancy-block validation tests and the tenancy fixtures.
+    max: 32,
   },
   // Per-backend corpus compile-tier skips (a widening gate FIXES the emitter
   // and drops the entry — see each file's header).
