@@ -85,6 +85,7 @@ import {
   isRetrieval,
   isRolesBlock,
   isSeed,
+  isServicePrincipal,
   isSolution,
   isSqlStep,
   isStorage,
@@ -152,6 +153,7 @@ import type {
   RouteReplyIR,
   SeedIR,
   SeedRowIR,
+  ServicePrincipalIR,
   SolutionIR,
   SortTermIR,
   SqlStepIR,
@@ -715,9 +717,15 @@ function lowerSystem(sys: System, extraMembers: ReadonlyArray<SystemMember> = []
   let auth: AuthIR | undefined;
   let tenancy: TenancyIR | undefined;
   const roles: RoleDeclIR[] = [];
+  const servicePrincipals: ServicePrincipalIR[] = [];
   for (const m of members) {
     if (isRolesBlock(m)) {
       roles.push(...lowerRoles(m, members));
+    } else if (isServicePrincipal(m)) {
+      servicePrincipals.push({
+        name: m.name,
+        role: m.settings.find((st) => st.key === "role")?.value ?? "",
+      });
     } else if (isUserBlock(m)) {
       user = {
         fields: m.fields.map(
@@ -993,6 +1001,7 @@ function lowerSystem(sys: System, extraMembers: ReadonlyArray<SystemMember> = []
     e2eTests,
     user,
     ...(roles.length > 0 ? { roles } : {}),
+    ...(servicePrincipals.length > 0 ? { servicePrincipals } : {}),
     auth,
     tenancy,
     theme,

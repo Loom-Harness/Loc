@@ -137,7 +137,7 @@ TableRename:
     | (fromTable=ID '->' to=ID);
 
 SystemMember:
-    Subdomain | Deployable | BoundedContext | TestE2E | UserBlock | RolesBlock | AuthBlock | TenancyDecl | ThemeBlock | Ui | Api | Storage | Resource | ChannelSource | TimerSource | Layout | Capability | FunctionDecl | I18nBlock;
+    Subdomain | Deployable | BoundedContext | TestE2E | UserBlock | ServicePrincipal | RolesBlock | AuthBlock | TenancyDecl | ThemeBlock | Ui | Api | Storage | Resource | ChannelSource | TimerSource | Layout | Capability | FunctionDecl | I18nBlock;
 
 // System-level i18n settings.  `source` names the language the `.ddd` text is
 // written in (a BCP-47 tag); it defaults to `en` when the block is absent.  At
@@ -179,6 +179,19 @@ UserBlock:
 
 UserField:
     name=UserFieldName ':' type=TypeRef;
+
+// `user Janitor { role: janitor }` — a declared service principal: a named
+// non-human actor a workflow or handler body runs as through
+// `with currentUser = Janitor { … }`.  It is a member of every tenant with the
+// declared catalogue role, implied by the declaration (no membership row).
+// The settings are key/value pairs checked by the validator (only `role`).
+ServicePrincipal:
+    'user' name=ID '{'
+        (settings+=PrincipalSetting (','? settings+=PrincipalSetting)* ','?)?
+    '}';
+
+PrincipalSetting:
+    key=ID ':' value=NameRefIdent;
 
 // Every spelling a DECLARED FIELD name can take.  Shared by `Property` (the
 // declaration site) and the migration `ColumnStep` (which ADDRESSES a declared

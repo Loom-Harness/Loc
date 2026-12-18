@@ -99,6 +99,7 @@ function aggregatesTouched(h: CommandHandlerIR | QueryHandlerIR): Set<string> {
       case "not-found":
       case "if":
       case "send":
+      case "with-user":
       case "with-org":
         break;
       default: {
