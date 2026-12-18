@@ -14,6 +14,11 @@ import { renderPrincipalCopyModule } from "../../../generator/typescript/emit/au
 import { authFile, authModule, barrel, obsModule } from "../../../generator/typescript/layout.js";
 import { renderTsType } from "../../../generator/typescript/render-expr.js";
 import { accessRecord } from "../../../ir/plan/access-record.js";
+import {
+  type EffectivePermissionsPlan,
+  effectivePermissions,
+  roleGrantsTable,
+} from "../../../ir/plan/effective-permissions.js";
 import { membershipAdmitsSwitch, membershipRole } from "../../../ir/plan/membership-role.js";
 import { principalCopy } from "../../../ir/plan/principal-copy.js";
 import type {
@@ -111,6 +116,7 @@ export function emitAuthFiles(
       membershipExempt,
       recordsAccess,
       membershipAdmitsSwitch(sys, hostedContextNames) !== undefined,
+      effectivePermissions(sys),
     ),
   );
   out.set(authFile("openapi-security"), renderOpenApiSecurity(!!oidc, plan.gate));
@@ -522,6 +528,7 @@ function renderMiddleware(
   membershipExempt: readonly string[],
   recordsAccess: boolean,
   admitsMember: boolean,
+  grants: EffectivePermissionsPlan | undefined,
 ): string {
   const orgContext = plan.gate;
   const host = !!plan.registry;
@@ -592,6 +599,9 @@ function renderMiddleware(
     : arrayClaimDefaults.length > 0
       ? `const user: User = { ${claimsSpread} };`
       : `const user: User = claims;`;
+  // Without a membership aggregate the token's role is the caller's role, and
+  // its catalogue grants join the token's permissions (`effectivePermissions`).
+  const tokenRoleGrants = grants?.source === "token-role" ? `\n  addTokenRoleGrants(user);` : "";
   // The same derivation for a principal built OUTSIDE a request (a context
   // integration test): no header, so the operating org is the home org.
   const buildPrincipal = orgContext
@@ -794,7 +804,7 @@ export function membershipRoleMiddleware(roles: MembershipRoles) {
       );
       if (!exempt${recordsAccess && admitsMember ? ' && c.get("accessEntry") !== true' : ""}) return membershipForbidden(c);
     }
-    (user as { role?: string | null }).role = role;
+    (user as { role?: string | null }).role = role;${grants?.source === "membership" ? "\n    applyRolePermissions(user, role);" : ""}
     await next();
   });
 }
@@ -837,7 +847,7 @@ export function routeKey(method: string, path: string): string {
 }
 
 ${orgContextSeam}
-
+${grants ? renderRoleGrantsSeam(grants) : ""}
 /** Hono middleware that decodes the request's JWT into a User, attaches it
  *  to the ambient RequestContext (the one source of truth, readable by
  *  non-HTTP code via \`requireCurrentUser()\`), and also stashes it on the
@@ -901,7 +911,7 @@ export const authMiddleware = createMiddleware<{
   } catch${oidc ? "" : " (err)"} {
 ${oidc ? "" : "    if (err instanceof MalformedDevClaimsError) return malformedDevClaims(c, err.message);\n"}    return unauthorized(c);
   }
-  ${buildUser}
+  ${buildUser}${tokenRoleGrants}
   // Attach the principal to the ambient frame (read by non-HTTP code via
   // requireCurrentUser) and to the Hono context (read by route handlers
   // that hold \`c\`).
@@ -931,7 +941,7 @@ export function requireCurrentUser(): User {
  *  \`requireCurrentUser()\` reader under it (tenant stamps, scope filters,
  *  gates) sees that principal. */
 export async function runAsUser<T>(claims: UserClaims, fn: () => Promise<T>): Promise<T> {
-  ${buildPrincipal}
+  ${buildPrincipal}${tokenRoleGrants}
   return requestContextStore.run(
     {
       correlationId: randomUUID(),
@@ -953,7 +963,7 @@ export async function runAsUser<T>(claims: UserClaims, fn: () => Promise<T>): Pr
  *  \`runAsUser\`) — a test body's \`as { … }\` line, after which every
  *  ambient-principal reader sees the new principal. */
 export async function actAsUser(claims: UserClaims): Promise<void> {
-  ${buildPrincipal}
+  ${buildPrincipal}${tokenRoleGrants}
   const ctx = requestContext();
   if (ctx == null) throw new Error("actAsUser needs an ambient frame — call it inside runAsUser.");
   ctx.currentUser = user;${
@@ -963,7 +973,46 @@ export async function actAsUser(claims: UserClaims): Promise<void> {
       : ""
   }
 }
-${renderSystemPrincipal(user, tenantClaim, plan)}`;
+${renderSystemPrincipal(user, tenantClaim, plan, grants)}`;
+}
+
+/** The role-grants module section (`effectivePermissions`): the catalogue's
+ *  grants table and the helpers that compose a frame's permissions from it. */
+function renderRoleGrantsSeam(plan: EffectivePermissionsPlan): string {
+  const field = plan.field;
+  const table = `/** The grants of each role of the \`roles { … }\` catalogue. */
+const ROLE_GRANTS: Readonly<Record<string, readonly string[]>> = ${JSON.stringify(roleGrantsTable(plan))};
+`;
+  if (plan.source === "token-role") {
+    return `${table}
+/** Without a membership aggregate the token's \`role\` is the caller's role:
+ *  its catalogue grants join the token's permissions.  A role outside the
+ *  catalogue grants nothing. */
+function addTokenRoleGrants(user: User): void {
+  const role = (user as { role?: unknown }).role;
+  const extra = typeof role === "string" && Object.hasOwn(ROLE_GRANTS, role) ? ROLE_GRANTS[role] : [];
+  if (extra.length > 0) user.${field} = [...new Set([...(user.${field} ?? []), ...extra])];
+}
+`;
+  }
+  return `${table}
+/** The token's own permissions, kept on the principal (a symbol key: never
+ *  serialized) so a frame in which the caller is no member restores them. */
+const TOKEN_PERMISSIONS: unique symbol = Symbol("tokenPermissions");
+
+/** Set \`user\`'s permissions for its role in the operating org: a member's
+ *  permissions are the role's grants, which replace the token's; a caller with
+ *  no membership there (an exempt tenant-less route, a registry-rung entry, a
+ *  \`with currentTenant\` frame in an org they do not belong to) keeps the
+ *  token's.  A role outside the catalogue grants nothing. */
+function applyRolePermissions(user: User, role: string | null): void {
+  const own = user as unknown as { [TOKEN_PERMISSIONS]?: string[] };
+  if (own[TOKEN_PERMISSIONS] === undefined) own[TOKEN_PERMISSIONS] = [...(user.${field} ?? [])];
+  const token = own[TOKEN_PERMISSIONS];
+  user.${field} =
+    role === null ? [...token] : Object.hasOwn(ROLE_GRANTS, role) ? [...ROLE_GRANTS[role]] : [];
+}
+`;
 }
 
 /** `systemPrincipal()` — the principal an event reactor runs as (ruling D1,
@@ -980,6 +1029,7 @@ function renderSystemPrincipal(
   user: UserIR,
   tenantClaim: string | undefined,
   plan: OrgContextPlan,
+  grants: EffectivePermissionsPlan | undefined,
 ): string {
   const orgContext = plan.gate;
   const idField = actorIdField(user);
@@ -1114,6 +1164,9 @@ function renderSystemPrincipal(
       ? [
           "    if (orgRoleLookup !== null) {",
           `      (next as { role?: string | null }).role = await orgRoleLookup(String(user.${idField}), target);`,
+          ...(grants?.source === "membership"
+            ? ["      applyRolePermissions(next, (next as { role?: string | null }).role ?? null);"]
+            : []),
           "    }",
         ]
       : []),

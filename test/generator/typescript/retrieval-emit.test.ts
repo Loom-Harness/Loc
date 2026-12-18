@@ -10,7 +10,6 @@ import { generateBackendFiles, generateSystemFilesUnchecked } from "../../_helpe
 const SRC = `
   context Sales {
     aggregate Customer { active: bool  region: string  name: string }
-    repository Customers for Customer { }
     criterion ActiveCustomer of Customer = active == true
     criterion InRegion(rgn: string) of Customer = region == rgn
 
@@ -52,7 +51,6 @@ describe("typescript generator — retrieval", () => {
         `
       context Sales {
         aggregate Order { total: decimal }
-        repository Orders for Order { }
       }
     `,
         "node",
@@ -67,7 +65,6 @@ describe("typescript generator — retrieval", () => {
         `
       context Sales {
         aggregate Customer { active: bool }
-        repository Customers for Customer { }
         criterion ActiveCustomer of Customer = active == true
         retrieval AllActive of Customer = ActiveCustomer
       }
@@ -100,7 +97,6 @@ const LOADS_SRC = `
           entity Line { sku: string }
           entity Note { text: string }
         }
-        repository Orders for Order { }
         criterion Open(s: string) of Order = status == s
         retrieval Recent(s: string) of Order { where Open(s) }
         retrieval Slim(s: string) of Order { where Open(s) loads: [this.lines] }

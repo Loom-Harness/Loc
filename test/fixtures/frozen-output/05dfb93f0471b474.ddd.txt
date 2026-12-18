@@ -28,7 +28,7 @@
 // a list) so each unit imports the framework types it ever does.
 system AdmittedTypeNames {
   subdomain Names {
-    context Names with scaffoldHandlers {
+    context Names has handlers {
       enum TaskStatus { Open, Done }
       enum Status { Active, Retired }
 
@@ -49,7 +49,7 @@ system AdmittedTypeNames {
         invariant amount <= cap
       }
 
-      aggregate Order with crudish {
+      aggregate Order has crud {
         code: string
         placedAt: datetime
         due: date
@@ -68,24 +68,21 @@ system AdmittedTypeNames {
         lineRow: LineRow?
         all: All?
       }
-      repository Orders for Order { }
 
-      aggregate WaitForDatabaseAsync with crudish {
+      aggregate WaitForDatabaseAsync has crud {
         label: string
         startedAt: datetime
         contains lines: Line[]
         entity Line { label: string }
       }
-      repository Waits for WaitForDatabaseAsync { }
 
-      aggregate Queue with crudish {
+      aggregate Queue has crud {
         label: string
         depth: int
         openedAt: datetime
       }
-      repository Queues for Queue { }
 
-      aggregate Ledger with crudish {
+      aggregate Ledger has crud {
         label: string
         price: money
         fee: money
@@ -105,11 +102,10 @@ system AdmittedTypeNames {
           price := to.max(fee)
         }
       }
-      repository Ledgers for Ledger { }
     }
   }
 
-  api NamesApi with scaffoldApi(of: Names)
+  api NamesApi has routes(of: Names)
   storage pg { type: postgres }
   resource namesState { for: Names, kind: state, use: pg }
   deployable d {

@@ -77,13 +77,14 @@ describe("sortableFields — access-modifier exclusions", () => {
 // from the row ORDER (audit #2864 G3 / M-T3.18).
 const MASK_SRC = `
 system MaskedSort {
+  roles { admin }
   user { id: string  role: string }
   subdomain People {
     context Staff {
       aggregate Employee {
         name: string
         grade: int = 1
-        salary: decimal mask unless currentUser.role == "admin"
+        salary: decimal mask unless currentUser.role == admin
       }
     }
   }

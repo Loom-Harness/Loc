@@ -88,7 +88,7 @@ describe("deferredCreates", () => {
   });
 
   it("keeps the write where the body creates it when a statement reads the aggregate sooner", async () => {
-    const read = GUARD.replace("Bins.get(b)", "Bins.get(r.bin)");
+    const read = GUARD.replace("Bin.get(b)", "Bin.get(r.bin)");
     const wf = await workflowNamed(read, "settle");
     expect(deferredCreates(wf.statements, wf.savesAtExit)).toEqual([]);
   });

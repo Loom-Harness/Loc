@@ -10,6 +10,7 @@
 
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { descriptorFor } from "../../../platform/metadata.js";
+import { formResultSitesOf } from "../../plan/form-result.js";
 import { callParameters, pageCallsOf, pageLinksOf } from "../../plan/page-calls.js";
 import type { SystemIR } from "../../types/loom-ir.js";
 import { routeOperationsOf } from "../../util/route-operations.js";
@@ -26,6 +27,29 @@ export function validatePageCalls(sys: SystemIR, diags: LoomDiagnostic[]): void 
     diags.push(d);
   };
   for (const ui of sys.uis) {
+    for (const f of formResultSitesOf(ui)) {
+      const bad = !f.bareOperand
+        ? "`onResult:` belongs to an `OperationForm` that names an api operation (`OperationForm { SalesApi.shipOrder, onResult: … }`)"
+        : !f.plan
+          ? "`onResult:` is `r => match r { <Variant> v => <effect> }`"
+          : [
+                ...f.plan.arms.filter((a) => !a.effect).map((a) => `the arm for ${a.variant}`),
+                ...(f.plan.otherwise && !f.plan.otherwise.effect ? ["the `else` arm"] : []),
+              ].length > 0
+            ? `a form arm is \`toast(<text>)\`; ${[
+                ...f.plan.arms.filter((a) => !a.effect).map((a) => `the arm for ${a.variant}`),
+                ...(f.plan.otherwise && !f.plan.otherwise.effect ? ["the `else` arm"] : []),
+              ].join(", ")} is neither`
+            : undefined;
+      if (bad) {
+        once({
+          severity: "error",
+          code: "loom.api-call-argument",
+          message: diagMessage("loom.api-call-argument#onresult", { site: f.site, reason: bad }),
+          source: `${ui.name}/${f.site}`,
+        });
+      }
+    }
     const calls = pageCallsOf(ui, sys);
     for (const c of calls) {
       if (c.unroutedProbe) {
@@ -79,7 +103,6 @@ export function validatePageCalls(sys: SystemIR, diags: LoomDiagnostic[]): void 
             site: c.site,
             api: c.api,
             operation: c.operation,
-            method: op.method,
           }),
           source: `${ui.name}/${c.site}`,
         });

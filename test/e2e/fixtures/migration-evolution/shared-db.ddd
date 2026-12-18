@@ -13,12 +13,11 @@
 //     keep their rows in one `billing.__migrations`, told apart by chain.
 system SharedDb {
   subdomain Catalog {
-    context Catalog with scaffoldHandlers {
-      aggregate Product with crudish {
+    context Catalog has handlers {
+      aggregate Product has crud {
         name: string
         operation retire() { emit ProductRetired { product: id } }
       }
-      repository Products for Product { }
       event ProductRetired { product: Product id }
       channel CatalogEvents {
         carries: [ProductRetired]
@@ -28,12 +27,11 @@ system SharedDb {
     }
   }
   subdomain Billing {
-    context Billing with scaffoldHandlers {
-      aggregate Invoice with crudish {
+    context Billing has handlers {
+      aggregate Invoice has crud {
         ref: string
         operation void() { emit InvoiceVoided { invoice: id } }
       }
-      repository Invoices for Invoice { }
       event InvoiceVoided { invoice: Invoice id }
       channel BillingEvents {
         carries: [InvoiceVoided]
@@ -42,8 +40,8 @@ system SharedDb {
       }
     }
   }
-  api CatalogApi with scaffoldApi(of: Catalog)
-  api BillingApi with scaffoldApi(of: Billing)
+  api CatalogApi has routes(of: Catalog)
+  api BillingApi has routes(of: Billing)
   storage primary { type: postgres }
   resource catalogState { for: Catalog, kind: state, use: primary }
   resource billingState { for: Billing, kind: state, use: primary }

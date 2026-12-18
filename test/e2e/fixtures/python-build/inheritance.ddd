@@ -4,9 +4,9 @@
 // the polymorphic base union + read-only base reader.
 system PyParties {
   subdomain Registry {
-    context Parties with scaffoldHandlers {
+    context Parties has handlers {
       // TPH — the whole hierarchy in the shared `parties` table.
-      abstract aggregate Party inheritanceUsing: sharedTable {
+      abstract aggregate Party {
         name: string
         email: string
       }
@@ -23,7 +23,7 @@ system PyParties {
       }
 
       // TPC — each concrete is its own table.
-      abstract aggregate Asset inheritanceUsing: ownTable {
+      abstract aggregate Asset {
         label: string
       }
 
@@ -35,22 +35,18 @@ system PyParties {
         plate: string
       }
 
-      repository Customers for Customer
       criterion CustomersByEmail(email: string) of Customer = this.email == email
       queryHandler ListCustomersByEmail(email: string): Customer[] {
-        let r = Customers.all(CustomersByEmail(email))
+        let r = Customer.all(CustomersByEmail(email))
         return r
       }
-      repository Vendors for Vendor
-      repository Machines for Machine
-      repository Vehicles for Vehicle
     }
   }
 
-  api PartiesApi with scaffoldApi(of: Registry)
+  api PartiesApi has routes(of: Registry)
 
   storage pg { type: postgres }
-  resource partiesState { for: Parties, kind: state, use: pg }
+  resource partiesState { for: Parties, kind: state, use: pg, inheritanceUsing: { Party: sharedTable, Asset: ownTable } }
 
   deployable api {
     platform: python

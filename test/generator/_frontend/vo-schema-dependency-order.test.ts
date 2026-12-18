@@ -33,13 +33,12 @@ system ZO {
   subdomain S {
     context C {
       valueObject Outer { a: Code  b: Code }
-      aggregate Thing with crudish { spec: Outer }
-      repository R for Thing { }
+      aggregate Thing has crud { spec: Outer }
     }
   }
-  ui U  with scaffold(subdomains: [S]) { }
-  ui UV with scaffold(subdomains: [S]) { framework: vue }
-  ui US with scaffold(subdomains: [S]) { framework: svelte }
+  ui U has scaffold(subdomains: [S]) { }
+  ui UV has scaffold(subdomains: [S]) { framework: vue }
+  ui US has scaffold(subdomains: [S]) { framework: svelte }
   storage primary { type: postgres }
   resource st { for: C, kind: state, use: primary }
   deployable api  { platform: node,   contexts: [C], dataSources: [st], port: 3000, serves: none }
@@ -94,14 +93,12 @@ describe("a value object nested in another is declared before its user", () => {
 system FeEnum {
   subdomain S1 { context Owner {
     published enum Grade { A, B }
-    aggregate Home with crudish { g: Grade }
-    repository RH for Home { }
+    aggregate Home has crud { g: Grade }
   } }
   subdomain S2 { context Consumer {
-    aggregate Away with crudish { g: Owner.Grade }
-    repository RA for Away { }
+    aggregate Away has crud { g: Owner.Grade }
   } }
-  ui U with scaffold(subdomains: [S1, S2]) { }
+  ui U has scaffold(subdomains: [S1, S2]) { }
   storage primary { type: postgres }
   resource s1 { for: Owner, kind: state, use: primary }
   resource s2 { for: Consumer, kind: state, use: primary }

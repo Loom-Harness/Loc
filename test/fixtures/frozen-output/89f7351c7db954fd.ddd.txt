@@ -1,7 +1,7 @@
 // Exception-less operation returns: `T or Error` tagged-union result.
 system RU {
   subdomain D {
-    context Shop with scaffoldHandlers {
+    context Shop has handlers {
       // `attemptedCode` is deliberately MULTI-WORD (RS-30).  A declared error's
       // fields become RFC 7807 §3.2 extension members, and the single-word
       // `resource` cannot test their CASING — snake and camel are the same
@@ -23,7 +23,7 @@ system RU {
           return Quote { price: a.v, at: now(), amt: a }
         }
       }
-      aggregate Order with crudish {
+      aggregate Order has crud {
         code: string
         reserved: bool
         operation reject(): string or NotFound { return NotFound { resource: code, attemptedCode: code } }
@@ -34,10 +34,9 @@ system RU {
           return Quote { price: money("2.5"), at: now(), amt: Amount { v: money("1.25") } }
         }
       }
-      repository Orders for Order { }
     }
   }
-  api A with scaffoldApi(of: D)
+  api A has routes(of: D)
   storage primary { type: postgres }
   resource st { for: Shop, kind: state, use: primary }
   deployable d {

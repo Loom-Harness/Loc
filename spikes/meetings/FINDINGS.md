@@ -146,7 +146,7 @@ Kept out of the counts.
 15. `loom.iflet-bad-source … 'if let f = ...' must bind 'Repo.find(<Criterion>)', 'Repo.find(id)' or 'Repo.findBy(…)'` (no `if let` over an optional event field).
 16. There is no non-null assertion: `Expecting token of type ')' but found '!'`.
 17. `Argument 1 of 'SubscriptionOf' expects 'Member id' but got 'guid'` (no guid→id conversion).
-18. `with versioned` has no effect on node: the output is byte-identical with and without it, because every aggregate already gets `row_version`.
+18. `is versioned` has no effect on node: the output is byte-identical with and without it, because every aggregate already gets `row_version`.
 19. `loom.ui-id-ref-no-display` fires once per referenced aggregate (8 times in total) when a scaffolded ui is added.
 
 Two diagnostics helped: `Published event 'Meetings.MeetingAttendeeAdded' carries 'AttendeeRole', which is internal to Meetings. Mark it published enum …`, and the v1 finding that `api from` served operations taking trusted bool parameters.
@@ -174,7 +174,7 @@ What changed and why:
 
 - **Named policies** (`IsMe`, `IsSystem`, `IsGroupMember`, `IsGroupOrganizer`, `IsMemberOfMeetingGroup`, `IsOrganizerOfMeetingGroup`, `CommentingEnabled`, `PaysFor`, `Verifier`). Inline `exists MeetingGroupMember` expressions dropped from 13 to 6, all now inside policies. The gates read like upstream rule names.
 - **Nested-`exists` policies** removed the redundant `meetingGroup` fields from `MeetingComment` and `MeetingCommentingConfiguration`, and the check that callers pass a matching group. That check was a v1 bypass risk.
-- **`with auditable`** replaced hand-written `createDate` stamps. Created and updated timestamps and actors now come for free.
+- **`is auditable`** replaced hand-written `createDate` stamps. Created and updated timestamps and actors now come for free.
 - **`unique (group, member)` + `rejoin()` + `joinMeetingGroup` workflow** replaced the v1 `!exists` check-then-act on create, which was racy.
 - **`observe onCreate when …`** gives the comment/reply event split. `observe onDelete` emits `MeetingCommentUnliked` on like removal.
 - **Closed creation paths.** Creations that upstream runs only from reactions are closed to clients: `create { requires IsSystem() }`, or no declared `create`. In v1 the Administration proposal's create route was open to anyone.
@@ -186,7 +186,7 @@ What changed and why:
 **Idioms that felt wrong or limiting:**
 
 - **"Make it its own aggregate"** is the only answer whenever a rule asks about a part from outside, here the group members. That changes the domain's consistency boundary for a tooling reason.
-- **`crudish` and `scaffold` don't fit** this behaviour-rich domain: every write is a named operation, so `crudish`'s generic update would be a bypass. The scaffolded UI was used only for screens.
+- **`crud` and `scaffold` don't fit** this behaviour-rich domain: every write is a named operation, so `crud`'s generic update would be a bypass. The scaffolded UI was used only for screens.
 - **Event sourcing** looks first-class, but on node an event-sourced aggregate cannot have a gated create or hold another context's id. Combined with `api from` serving every create, it was unsafe for Payments.
 - **`api from` cannot omit a route.** The only way to hide a create is to not declare one.
 
@@ -200,7 +200,7 @@ Each claim was checked against the upstream source. Claims are dropped where ups
 2. **Set-level uniqueness in the database.** Upstream likes are a count check followed by an insert, on a table keyed only by `Id` (`Structure/meetings/Tables/MeetingMemberCommentLikes.sql`). Group membership is keyed by `(group, member, JoinedDate)` (`MeetingGroupMembers.sql:9`). Both race to duplicates. Loom's `unique` constraints give 409 `problem.unique-conflict`.
 3. **Referential and enum integrity.** Among upstream's Meetings tables, only `MeetingCommentingConfigurations.sql` and `MeetingMemberCommentLikes.sql` declare foreign keys, and none have enum CHECKs. The generated schema has FKs for every `X id` (`ON DELETE RESTRICT`; parts `CASCADE`) and CHECKs for every enum and currency.
 4. **Money precision.** Upstream Meetings stores fees as `DECIMAL(5, 0)` (`Structure/meetings/Tables/Meetings.sql:19`, `MeetingAttendees.sql:15`), which loses cents and caps at 99,999. Payments stores `DECIMAL(18, 2)` (`payments/Tables/MeetingFees.sql:6`), so the two modules disagree on the same fee. Loom has one `Money` type: `DECIMAL(19,4)` + currency everywhere.
-5. **Audit columns.** Upstream Meetings has no created/updated timestamps or actors (grep finds none). Here they come from one capability word (`with auditable`), stamped from the principal (`api/platform/audit-stamp.ts`).
+5. **Audit columns.** Upstream Meetings has no created/updated timestamps or actors (grep finds none). Here they come from one capability word (`is auditable`), stamped from the principal (`api/platform/audit-stamp.ts`).
 6. **Validation at the wire boundary.** `MeetingLimits` invariants also run as zod `refine`s, answering 422 with a field pointer. Upstream validates inside the domain only (409, no field pointer). This is a small gain.
 
 `ddd diff`, conformance probes and traceability exist but were not exercised in this spike, so they are not claimed.

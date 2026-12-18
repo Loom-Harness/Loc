@@ -21,10 +21,9 @@ const SRC = `
           status: FulfillmentStatus
           create(o: Order id) { let x = 1 }
         }
-        repository Orders for Order
       }
     }
-    ui App with scaffold(workflows: [Fulfillment]) { }
+    ui App has scaffold(workflows: [Fulfillment]) { }
   }
 `;
 
@@ -102,10 +101,9 @@ describe("scaffold — observable workflow instance pages", () => {
               status: FulfillmentStatus
               create(o: Order id) { let x = 1 }
             }
-            repository Orders for Order
           }
         }
-        ui App with scaffold(workflows: [Fulfillment]) { }
+        ui App has scaffold(workflows: [Fulfillment]) { }
       }
     `);
     const names = uiPages(loom).map((p) => p.name);
@@ -138,20 +136,20 @@ describe("the scaffolded pages inherit the gate their route is guarded by", () =
   // route's) stays visible to a principal the backend refuses.
   const GATED = `
     system Demo {
+      roles { agent supervisor }
       user { id: guid  role: string }
       subdomain Sales {
         context Orders {
-          aggregate Order with crudish { subject: string }
-          repository Orders for Order
-          policy { read Order requires currentUser.role == "agent" }
-          workflow Fulfillment requires currentUser.role == "supervisor" {
+          aggregate Order has crud { subject: string }
+          policy { read Order requires currentUser.role == agent }
+          workflow Fulfillment requires currentUser.role == supervisor {
             orderId: Order id
             stage: string
             create(o: Order id) { orderId := o  stage := "open" }
           }
         }
       }
-      ui App with scaffold(subdomains: [Sales]) { }
+      ui App has scaffold(subdomains: [Sales]) { }
     }
   `;
 

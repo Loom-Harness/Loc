@@ -3,16 +3,15 @@
     capability softDeletable2 { isDeleted: bool  filter this.isDeleted == false }
     subdomain D { context C {
       criterion AnyCode() of Secret = this.code != ""
-      aggregate Secret with softDeletable2 { code: string }
+      aggregate Secret is softDeletable2 { code: string }
       criterion AllIgnoring(c: string) of Secret = this.code == c
       criterion Normal(c: string) of Secret = this.code == c
-      repository SecretRepo for Secret
       workflow Sweep {
         create(c: string) {
-          let xs = SecretRepo.all(AnyCode()) ignoring *
+          let xs = Secret.all(AnyCode()) ignoring *
           for o in xs { }
-          if let a = SecretRepo.find(AllIgnoring(c)) ignoring * { }
-          if let n = SecretRepo.find(Normal(c)) { }
+          if let a = Secret.find(AllIgnoring(c)) ignoring * { }
+          if let n = Secret.find(Normal(c)) { }
         }
       }
       policy { deny on Secret }

@@ -29,10 +29,10 @@ export interface PageApiCall {
   /** The operation is named as the operand of an `OperationForm` (`OperationForm { Api.op }`),
    *  not called: it takes no arguments of its own. */
   readonly formOperand?: boolean;
-  /** `can <Api>.<operation>(…)` where the api routes no probe `can<Operation>`. */
-  readonly unroutedProbe?: true;
   /** The call names an explicit route as the `href:` of an `Anchor`. */
   readonly linkOperand?: boolean;
+  /** `can <Api>.<operation>(…)` where the api routes no probe `can<Operation>`. */
+  readonly unroutedProbe?: true;
 }
 
 /** One `Anchor { href: … }` a ui carries, with where it stands. */

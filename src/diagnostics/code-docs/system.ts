@@ -54,6 +54,14 @@ export const anchors: Readonly<Record<string, string>> = {
 
   // --- src/language/validators/datasource.ts (M-T9.56 drain) --------------
   "loom.storage-type-unknown": "14-apis-storage-resources-channels.md#storage",
+  "loom.resource-layout-on-event-sourced":
+    "14-apis-storage-resources-channels.md#per-aggregate-layout-shape-and-inheritanceusing",
+  "loom.resource-layout-unknown-aggregate":
+    "14-apis-storage-resources-channels.md#per-aggregate-layout-shape-and-inheritanceusing",
+  "loom.resource-layout-not-state":
+    "14-apis-storage-resources-channels.md#per-aggregate-layout-shape-and-inheritanceusing",
+  "loom.resource-layout-duplicate":
+    "14-apis-storage-resources-channels.md#per-aggregate-layout-shape-and-inheritanceusing",
   "loom.resource-kind-storage-mismatch":
     "14-apis-storage-resources-channels.md#the-kind--storage-matrix",
   "loom.resource-knob-kind-mismatch":

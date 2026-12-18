@@ -24,15 +24,11 @@
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/index.js";
 
-const FANOUT = `system S { subdomain D { context Community with scaffoldHandlers {
+const FANOUT = `system S { subdomain D { context Community has handlers {
   aggregate Member { handle: string  derived display: string = handle }
   aggregate Post { author: Member id  title: string  derived display: string = title }
   aggregate Follow { follower: Member id  followee: Member id  derived display: string = "f" }
   aggregate Note { member: Member id  post: Post id  derived display: string = "n" }
-  repository Members for Member { }
-  repository Posts for Post { }
-  repository Follows for Follow { }
-  repository Notes for Note { }
   criterion FollowersOf(who: Member id) of Follow = followee == who
   event PostPublished { post: Post id, author: Member id }
   channel Feed { carries: PostPublished }
@@ -44,13 +40,13 @@ const FANOUT = `system S { subdomain D { context Community with scaffoldHandlers
     // This command create names the correlation field, so it is addressable.
     create(postId: Post id) { }
     on(e: PostPublished) by e.post {
-      let fs = Follows.all(FollowersOf(e.author), page: { offset: 0, limit: 100 })
+      let fs = Follow.all(FollowersOf(e.author), page: { offset: 0, limit: 100 })
       for f in fs {
         let n = Note.create(member: f.follower, post: e.post)
       }
     }
   }
-} } api A with scaffoldApi(of: D) storage pg { type: postgres }
+} } api A has routes(of: D) storage pg { type: postgres }
   resource st { for: Community, kind: state, use: pg }
   deployable api { platform: java contexts: [Community] serves: A dataSources: [st] port: 8080 } }`;
 

@@ -34,13 +34,13 @@ system SalesSystem {
   // design cannot honour is refused (`loom.theme-token-unsupported`).
 
   subdomain Sales {
-    context Sales with scaffoldHandlers {
+    context Sales has handlers {
 
       enum OrderStatus { Draft, Confirmed, Shipped, Cancelled }
 
       event OrderConfirmed { order: Order id, at: datetime }
 
-      aggregate Customer with crudish {
+      aggregate Customer has crud {
         name: string check nameIsRequired: name.trim().length > 0
         email: string
         invariant emailMustBeValid: email.matches("^[^@]+@[^@]+\\.[^@]+$")
@@ -48,7 +48,7 @@ system SalesSystem {
         derived display: string = name
       }
 
-      aggregate Product with crudish {
+      aggregate Product has crud {
         sku: string
         price: Money
         // The NUMERIC surface (M-T9.38).  Four host types whose WIRE spellings
@@ -67,7 +67,7 @@ system SalesSystem {
         derived display: string = sku
       }
 
-      aggregate Order with crudish {
+      aggregate Order has crud {
         customerId: Customer id
         status: OrderStatus
         placedAt: datetime
@@ -120,15 +120,12 @@ system SalesSystem {
         }
       }
 
-      repository Customers for Customer { }
-      repository Products for Product { }
-      repository Orders for Order { }
 
       workflow placeOrder transactional {
         create(customerId: Customer id, productId: Product id, qty: int) {
           precondition quantityMustBePositive: qty > 0
-          let customer = Customers.get(customerId)
-          let product = Products.get(productId)
+          let customer = Customer.get(customerId)
+          let product = Product.get(productId)
           let order = Order.create(
             customerId: customer.id,
             status: Draft,
@@ -141,13 +138,13 @@ system SalesSystem {
     }
   }
 
-  ui WebApp with scaffold(subdomains: [Sales]) {
+  ui WebApp has scaffold(subdomains: [Sales]) {
   }
 
   storage primary { type: postgres }
   resource salesState { for: Sales, kind: state, use: primary }
 
-  api SalesApi with scaffoldApi(of: Sales)
+  api SalesApi has routes(of: Sales)
   deployable api {
     platform: node
     contexts: [Sales]

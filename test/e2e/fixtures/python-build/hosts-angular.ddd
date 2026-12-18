@@ -8,12 +8,11 @@
 // the bundle from wwwroot/ with the index.html fallback.
 system PyHostsAngular {
   subdomain D {
-    context Shop with scaffoldHandlers {
-      aggregate Product with crudish {
+    context Shop has handlers {
+      aggregate Product has crud {
         name: string
         price: money
       }
-      repository Products for Product { }
     }
   }
 
@@ -26,7 +25,7 @@ system PyHostsAngular {
     }
   }
 
-  api A with scaffoldApi(of: D)
+  api A has routes(of: D)
 
   storage primary { type: postgres }
   resource st { for: Shop, kind: state, use: primary }

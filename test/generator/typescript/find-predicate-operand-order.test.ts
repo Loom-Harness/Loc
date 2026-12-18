@@ -31,11 +31,11 @@ const system = (body: string, persistence: string) => `
   system S {
     user { id: guid  tenantId: string }
     subdomain D {
-      context C with scaffoldHandlers {
+      context C has handlers {
         ${body}
       }
     }
-    api A with scaffoldApi(of: D)
+    api A has routes(of: D)
     storage primary { type: postgres }
     resource s1 { for: C, kind: state, use: primary }
     deployable api {
@@ -92,7 +92,7 @@ function criterionReads(criteria: Record<string, string>): string {
       ([name, where]) => `
         criterion ${name} of Item = ${where}
         queryHandler List${name}(): Item[] {
-          let r = Items.all(${name}())
+          let r = Item.all(${name}())
           return r
         }`,
     )
@@ -146,10 +146,9 @@ describe("orientComparison", () => {
 // ---------------------------------------------------------------------------
 
 const FINDS = `
-        aggregate Item with crudish {
+        aggregate Item has crud {
           qty: int
         }
-        repository Items for Item { }
 ${criterionReads({
   LtRight: "100 < this.qty",
   LtLeft: "this.qty > 100",
@@ -204,16 +203,15 @@ describe("drizzle: a value-on-left comparison commutes with its operator", () =>
 // is not separately exercised here.
 const POSITIONS = `
         criterion Cheap of Item = 10 > this.qty
-        aggregate Item with crudish {
+        aggregate Item has crud {
           qty: int
           filter 0 < this.qty
         }
         retrieval Bulk() of Item {
           where 500 <= this.qty
         }
-        repository Items for Item { }
         queryHandler ListCheap(): Item[] {
-          let r = Items.all(Cheap())
+          let r = Item.all(Cheap())
           return r
         }
 `;

@@ -17,7 +17,7 @@
 import { describe, expect, it } from "vitest";
 import { parseString } from "../../_helpers/index.js";
 
-const wrap = (members: string) => `system S { subdomain M { context C with scaffoldHandlers {
+const wrap = (members: string) => `system S { subdomain M { context C has handlers {
   ${members}
 }}}`;
 
@@ -96,7 +96,6 @@ describe("loom.unknown-name — unresolved bare identifier", () => {
 
   it("flags a typo'd head inside a workflow body", async () => {
     const e = await errs(`aggregate Order { total: int }
-      repository Orders for Order { }
       event Paid { amount: int }
       workflow W { seen: int
         create(paid: Paid) by paid.amount { seen := amout } }`);
@@ -131,11 +130,10 @@ describe("loom.unknown-name — unresolved bare identifier", () => {
 
   it("accepts a `for` loop variable and an `if let` binding", async () => {
     const e = await errs(`aggregate Order { total: int }
-      repository Orders for Order { }
       event Tick { at: datetime }
       workflow W { sum: int
         create(t: Tick) by t.at {
-          for o in Orders.all() { sum := sum + o.total }
+          for o in Order.all() { sum := sum + o.total }
         } }`);
     expect(unknownName(e), e.join("\n")).toHaveLength(0);
   });
@@ -152,14 +150,13 @@ describe("loom.unknown-name — unresolved bare identifier", () => {
     const e = await errs(`aggregate Order { total: int
       function half(): int { total / 2 }
       operation f() { let h = half() total := h } }
-      repository Orders for Order { }`);
+     `);
     expect(unknownName(e), e.join("\n")).toHaveLength(0);
   });
 
   it("does not fire in a `ui` page body (allowlisted zone)", async () => {
     const e = await errs(`aggregate Order { total: int }
-      repository Orders for Order { }
-      api SalesApi with scaffoldApi(of: M)
+      api SalesApi has routes(of: M)
       ui Web { serves: SalesApi
         page Home { route: "/" body: Stack { Heading { "Hi" } } } }`);
     expect(unknownName(e), e.join("\n")).toHaveLength(0);

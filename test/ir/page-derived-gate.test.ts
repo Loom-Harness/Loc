@@ -20,11 +20,11 @@ async function derivedErrors(source: string): Promise<string[]> {
 function frontendSys(frontendPlatform: string): string {
   return `
 system Demo {
-  subdomain S { context C with scaffoldHandlers { } }
+  subdomain S { context C has handlers { } }
   ui Web {
     page P { route: "/p" state { n: int = 0 } derived doubled: int = n + n body: Stack { Text { doubled } } }
   }
-  api Api with scaffoldApi(of: S)
+  api Api has routes(of: S)
   deployable api { platform: node contexts: [C] serves: Api port: 3000 }
   deployable web { platform: ${frontendPlatform} targets: api ui: Web port: 3001 }
 }
@@ -33,11 +33,11 @@ system Demo {
 
 const PHOENIX_SYS = `
 system Demo {
-  subdomain S { context C with scaffoldHandlers { } }
+  subdomain S { context C has handlers { } }
   ui Web {
     page P { route: "/p" state { n: int = 0 } derived doubled: int = n + n body: Stack { Text { doubled } } }
   }
-  api Api with scaffoldApi(of: S)
+  api Api has routes(of: S)
   storage primary { type: postgres }
   resource cState { for: C, kind: state, use: primary }
   deployable app { platform: elixir design: coreComponents contexts: [C] dataSources: [cState] serves: Api ui: Web port: 4000 }

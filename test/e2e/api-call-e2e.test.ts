@@ -316,22 +316,20 @@ system Acme {
   // records whose it was.
   user { id: string }
   subdomain Core {
-    // \`scaffoldGet\` + \`scaffoldGetApi\` serve \`GET /api/orders/by_code?code=\`,
+    // \`getHandler\` + \`getRoute\` serve \`GET /api/orders/by_code?code=\`,
     // the callee-side read the write test below verifies through.
-    context Orders with scaffoldHandlers, scaffoldGet(of: ByCode) {
-      aggregate Order with crudish, auditable {
+    context Orders has handlers, getHandler(of: ByCode) {
+      aggregate Order is auditable has crud {
         code: string
         status: string
       }
-      repository Orders for Order
       criterion ByCode(code: string) of Order = this.code == code
     }
-    context Shipping with scaffoldHandlers {
-      aggregate Shipment with crudish {
+    context Shipping has handlers {
+      aggregate Shipment has crud {
         orderCode: string
         status: string
       }
-      repository Shipments for Shipment {}
       workflow fulfil {
         create(orderId: Orders.Order id) {
           let o = orders.getOrderById(orderId)
@@ -357,9 +355,9 @@ system Acme {
       }
     }
   }
-  api OrdersApi with scaffoldApi(of: Core), scaffoldGetApi(of: ByCode)
+  api OrdersApi has routes(of: Core), getRoute(of: ByCode)
   // The caller serves its own api: a deployable mounts only what it serves.
-  api ShippingApi with scaffoldApi(of: Core)
+  api ShippingApi has routes(of: Core)
   storage primary { type: postgres }
   // Two services, two databases: each deployable binds a storage of its own.
   storage shipping { type: postgres }

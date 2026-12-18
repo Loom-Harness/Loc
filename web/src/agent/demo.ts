@@ -27,7 +27,7 @@ export const TASK_TRACKER_DDD = `system TaskTracker {
     context Work {
       enum Status { Todo, Doing, Done }
 
-      aggregate Task with crudish {
+      aggregate Task has crud {
         title: string
         status: Status
         invariant title.length > 0
@@ -36,7 +36,7 @@ export const TASK_TRACKER_DDD = `system TaskTracker {
     }
   }
 
-  ui Board with scaffold(subdomains: [Work]) {
+  ui Board has scaffold(subdomains: [Work]) {
   }
 
   storage primary { type: postgres }

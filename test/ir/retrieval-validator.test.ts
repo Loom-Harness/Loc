@@ -15,7 +15,6 @@ const wrap = (body: string) => `
       name: string
       tags: string
     }
-    repository Customers for Customer { }
     criterion ActiveCustomer of Customer = active
     criterion InRegion(rgn: string) of Customer = region == rgn
     ${body}

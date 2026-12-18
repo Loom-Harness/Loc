@@ -134,7 +134,7 @@ export function validateDefaultDeny(sys: SystemIR, diags: LoomDiagnostic[]): voi
             // STATEMENT, and that body belongs to the macro.  Telling the
             // author to "add a `requires`" to it names a line they cannot
             // edit, so point at the `with <macro>(...)` call they own
-            // instead (crudish / softDelete take `requires: <Policy>`).
+            // instead (crud / softDelete take `requires: <Policy>`).
             const macroName = macroNameOf(op.origin);
             // ── a HAND-WRITTEN `create` / `destroy` ─────────────────────────
             //
@@ -322,7 +322,7 @@ export function validateDefaultDeny(sys: SystemIR, diags: LoomDiagnostic[]): voi
         if (proj.query?.requires) continue;
         // A MACRO-emitted projection has no declaration header, so "add a
         // `requires` after its declaration header" names a line the author
-        // cannot open.  `scaffoldDashboard` copies the source aggregate's
+        // cannot open.  `dashboard` copies the source aggregate's
         // `policy { read X requires … }` gate onto each projection it emits,
         // so an ungated one means that rule is missing — and the fix is to
         // write it.  NOT exempt: unlike the injected `find all` (which fails
@@ -394,11 +394,11 @@ export function validateDefaultDeny(sys: SystemIR, diags: LoomDiagnostic[]): voi
       const handler = routed.handler;
       const cmd = routed.kind === "command";
       if (isGated(handler.statements)) continue;
-      // A `scaffoldHandlers` handler only dispatches into an aggregate action or
+      // A `handlers` handler only dispatches into an aggregate action or
       // read, and the arms above already demand that action's `requires` or the
       // context's read policy: the one gate the author can write.  Reporting
       // the handler as well would name a body that exists only after `unfold`.
-      if (macroNameOf(handler.origin) === "scaffoldHandlers") continue;
+      if (macroNameOf(handler.origin) === "handlers") continue;
       const params = {
         kind: cmd ? "commandHandler" : "queryHandler",
         ctx: c.name,

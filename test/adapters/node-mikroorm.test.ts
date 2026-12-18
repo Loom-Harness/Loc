@@ -34,22 +34,21 @@ async function emit(src: string): Promise<{ files: Map<string, string>; errors: 
 
 const sys = (persistence: string, body = "") => `
 system M {
-  api A with scaffoldApi(of: S)
+  api A has routes(of: S)
   subdomain S {
-    context O with scaffoldHandlers {
+    context O has handlers {
       enum Status { Draft, Confirmed }
       valueObject Cost { amount: int  currency: string }
-      aggregate Order with crudish {
+      aggregate Order has crud {
         customer: string
         status:   Status
         total:    Cost
         note:     string?
         ${body}
       }
-      repository Orders for Order
       criterion ByCustomer(customer: string) of Order = this.customer == customer
       queryHandler OrderByCustomer(customer: string): Order {
-        if let x = Orders.find(ByCustomer(customer)) { return x } else { notFound "not_found" }
+        if let x = Order.find(ByCustomer(customer)) { return x } else { notFound "not_found" }
       }
     }
   }
@@ -109,14 +108,13 @@ describe("mikroorm persistence adapter — node/hono (Phase 5d)", () => {
   const esSys = `
 system D {
   subdomain S {
-    context O with scaffoldHandlers {
+    context O has handlers {
       event Opened { account: Account id, owner: string }
       aggregate Account persistedAs: eventLog {
         owner: string
         create open(owner: string) { emit Opened { account: id, owner: owner } }
         apply(e: Opened) { owner := e.owner }
       }
-      repository Accounts for Account { }
     }
   }
   storage pg { type: postgres }
@@ -160,11 +158,10 @@ system D {
   it("emits a scale-free numeric column for decimal (no numeric(10,0) rounding)", async () => {
     const src = `
 system M {
-  api A with scaffoldApi(of: S)
+  api A has routes(of: S)
   subdomain S {
-    context O with scaffoldHandlers {
-      aggregate Order with crudish { amount: decimal }
-      repository Orders for Order { }
+    context O has handlers {
+      aggregate Order has crud { amount: decimal }
     }
   }
   storage pg { type: postgres }
@@ -188,18 +185,17 @@ system M {
 // ---------------------------------------------------------------------------
 describe("mikroorm — context retrievals (DEBT-17)", () => {
   const RETRIEVAL_SRC = `system M {
-  api A with scaffoldApi(of: S)
+  api A has routes(of: S)
   subdomain S {
-    context O with scaffoldHandlers {
+    context O has handlers {
       enum Status { Draft, Confirmed }
-      aggregate Order with crudish {
+      aggregate Order has crud {
         customer: string
         status:   Status
         quantity: int
         placedAt: datetime
         active:   bool
       }
-      repository Orders for Order { }
       retrieval BulkOrders(min: int) of Order {
         where this.status == Status.Confirmed && this.quantity >= min
         sort: [placedAt desc]
@@ -255,30 +251,29 @@ describe("mikroorm — context retrievals (DEBT-17)", () => {
 // ---------------------------------------------------------------------------
 describe("mikroorm — widened find predicates (bare boolean / unary NOT)", () => {
   const BOOL_SRC = `system M {
-  api A with scaffoldApi(of: S)
+  api A has routes(of: S)
   subdomain S {
-    context O with scaffoldHandlers {
-      aggregate Order with crudish {
+    context O has handlers {
+      aggregate Order has crud {
         customer: string
         active: bool
         archived: bool
       }
-      repository Orders for Order { }
       criterion OrdersLive of Order = this.active
       queryHandler GetOrdersLive(): Order {
-        if let x = Orders.find(OrdersLive) { return x } else { notFound "not_found" }
+        if let x = Order.find(OrdersLive) { return x } else { notFound "not_found" }
       }
       criterion OrdersInactive of Order = !this.active
       queryHandler GetOrdersInactive(): Order {
-        if let x = Orders.find(OrdersInactive) { return x } else { notFound "not_found" }
+        if let x = Order.find(OrdersInactive) { return x } else { notFound "not_found" }
       }
       criterion OrdersLiveOrArchived of Order = this.active || this.archived
       queryHandler GetOrdersLiveOrArchived(): Order {
-        if let x = Orders.find(OrdersLiveOrArchived) { return x } else { notFound "not_found" }
+        if let x = Order.find(OrdersLiveOrArchived) { return x } else { notFound "not_found" }
       }
       criterion OrdersComplex of Order = this.active && !this.archived
       queryHandler GetOrdersComplex(): Order {
-        if let x = Orders.find(OrdersComplex) { return x } else { notFound "not_found" }
+        if let x = Order.find(OrdersComplex) { return x } else { notFound "not_found" }
       }
     }
   }
@@ -310,21 +305,20 @@ describe("mikroorm — widened find predicates (bare boolean / unary NOT)", () =
 // ---------------------------------------------------------------------------
 describe("mikroorm — `filter` capability predicates", () => {
   const FILTER_SRC = `system M {
-  api A with scaffoldApi(of: S)
+  api A has routes(of: S)
   subdomain S {
-    context O with scaffoldHandlers {
+    context O has handlers {
       enum Status { Active, Archived }
-      aggregate Order with crudish {
+      aggregate Order has crud {
         customer: string
         status: Status
         deleted: bool
         filter this.status == Status.Active
         filter !this.deleted
       }
-      repository Orders for Order { }
       criterion OrdersByCustomer(customer: string) of Order = this.customer == customer
       queryHandler GetOrdersByCustomer(customer: string): Order {
-        if let x = Orders.find(OrdersByCustomer(customer)) { return x } else { notFound "not_found" }
+        if let x = Order.find(OrdersByCustomer(customer)) { return x } else { notFound "not_found" }
       }
     }
   }
@@ -361,24 +355,23 @@ describe("mikroorm — `filter` capability predicates", () => {
 
   it("honors `ignoring <Cap>` / `ignoring *` on a read (softDeletable capability)", async () => {
     const src = `system M {
-  api A with scaffoldApi(of: S)
+  api A has routes(of: S)
   subdomain S {
-    context O with scaffoldHandlers {
-      aggregate Order with crudish, softDeletable {
+    context O has handlers {
+      aggregate Order is softDeletable has crud {
         customer: string
       }
-      repository Orders for Order { }
       criterion OrdersActive(customer: string) of Order = this.customer == customer
       queryHandler GetOrdersActive(customer: string): Order {
-        if let x = Orders.find(OrdersActive(customer)) { return x } else { notFound "not_found" }
+        if let x = Order.find(OrdersActive(customer)) { return x } else { notFound "not_found" }
       }
       criterion OrdersWithDeleted(customer: string) of Order = this.customer == customer
       queryHandler GetOrdersWithDeleted(customer: string): Order {
-        if let x = Orders.find(OrdersWithDeleted(customer)) ignoring softDeletable { return x } else { notFound "not_found" }
+        if let x = Order.find(OrdersWithDeleted(customer)) ignoring softDeletable { return x } else { notFound "not_found" }
       }
       criterion OrdersReallyAll(customer: string) of Order = this.customer == customer
       queryHandler GetOrdersReallyAll(customer: string): Order {
-        if let x = Orders.find(OrdersReallyAll(customer)) ignoring * { return x } else { notFound "not_found" }
+        if let x = Order.find(OrdersReallyAll(customer)) ignoring * { return x } else { notFound "not_found" }
       }
     }
   }
@@ -412,18 +405,17 @@ describe("mikroorm — `filter` capability predicates", () => {
 describe("mikroorm — principal-referencing (tenancy) `filter` predicates", () => {
   const PRINCIPAL_SRC = `system M {
   user { id: guid  tenantId: string }
-  api A with scaffoldApi(of: S)
+  api A has routes(of: S)
   subdomain S {
-    context O with scaffoldHandlers {
-      aggregate Account with crudish {
+    context O has handlers {
+      aggregate Account has crud {
         tenantId: string
         balance: int
         filter this.tenantId == currentUser.tenantId
       }
-      repository Accounts for Account { }
       criterion AccountsByMinBalance(min: int) of Account = this.balance >= min
       queryHandler GetAccountsByMinBalance(min: int): Account {
-        if let x = Accounts.find(AccountsByMinBalance(min)) { return x } else { notFound "not_found" }
+        if let x = Account.find(AccountsByMinBalance(min)) { return x } else { notFound "not_found" }
       }
     }
   }
@@ -462,18 +454,16 @@ describe("mikroorm — principal-referencing (tenancy) `filter` predicates", () 
 // ---------------------------------------------------------------------------
 describe("mikroorm — reference-collection associations (Id[] pivot tables)", () => {
   const ASSOC_SRC = `system M {
-  api A with scaffoldApi(of: S)
+  api A has routes(of: S)
   subdomain S {
-    context O with scaffoldHandlers {
-      aggregate Pokemon with crudish {
+    context O has handlers {
+      aggregate Pokemon has crud {
         name: string
       }
-      aggregate Trainer with crudish {
+      aggregate Trainer has crud {
         name: string
         party: Pokemon id[]
       }
-      repository Pokemons for Pokemon { }
-      repository Trainers for Trainer { }
       criterion TrainersByName(name: string) of Trainer = this.name == name
     }
   }
@@ -531,21 +521,19 @@ describe("mikroorm — reference-collection associations (Id[] pivot tables)", (
 // ---------------------------------------------------------------------------
 describe("mikroorm — `seed` data", () => {
   const SEED_SRC = `system M {
-  api A with scaffoldApi(of: S)
+  api A has routes(of: S)
   subdomain S {
-    context Catalog with scaffoldHandlers {
+    context Catalog has handlers {
       enum Tier { Free, Pro }
-      aggregate Widget with crudish {
+      aggregate Widget has crud {
         name: string
         size: int
         tier: Tier
       }
-      aggregate Gadget with crudish {
+      aggregate Gadget has crud {
         widgetId: Widget id
         label: string
       }
-      repository Widgets for Widget { }
-      repository Gadgets for Gadget { }
       seed default {
         Widget { name: "Alpha", size: 1, tier: Free }
       }
@@ -665,10 +653,10 @@ describe("mikroorm capability gating (loom.mikroorm-unsupported)", () => {
 // ---------------------------------------------------------------------------
 describe("mikroorm — provenanced fields + audited ops (wave 3)", () => {
   const AP_SRC = `system M {
-  api A with scaffoldApi(of: S)
+  api A has routes(of: S)
   subdomain S {
-    context O with scaffoldHandlers {
-      aggregate Order with crudish {
+    context O has handlers {
+      aggregate Order has crud {
         reference: string
         quantity: int
         unitPrice: int
@@ -679,7 +667,6 @@ describe("mikroorm — provenanced fields + audited ops (wave 3)", () => {
           total := qty * price
         }
       }
-      repository Orders for Order { }
     }
   }
   storage pg { type: postgres }
@@ -751,31 +738,29 @@ describe("mikroorm — provenanced fields + audited ops (wave 3)", () => {
 // ---------------------------------------------------------------------------
 describe("mikroorm — aggregate inheritance (wave 2)", () => {
   const inh = (layout: "sharedTable" | "ownTable") => `system M {
-  api A with scaffoldApi(of: S)
+  api A has routes(of: S)
   subdomain S {
-    context O with scaffoldHandlers {
+    context O has handlers {
       enum CardNetwork { Visa, Mastercard, Amex }
-      abstract aggregate PaymentMethod inheritanceUsing: ${layout} {
+      abstract aggregate PaymentMethod {
         holderName: string
         last4: string
       }
-      aggregate CreditCard extends PaymentMethod with crudish {
+      aggregate CreditCard extends PaymentMethod has crud {
         network: CardNetwork
         expiryMonth: int
       }
-      aggregate BankAccount extends PaymentMethod with crudish {
+      aggregate BankAccount extends PaymentMethod has crud {
         routingNumber: string
       }
-      repository CreditCards for CreditCard
       criterion ByNetwork(network: CardNetwork) of CreditCard = this.network == network
       queryHandler CreditCardByNetwork(network: CardNetwork): CreditCard {
-        if let x = CreditCards.find(ByNetwork(network)) { return x } else { notFound "not_found" }
+        if let x = CreditCard.find(ByNetwork(network)) { return x } else { notFound "not_found" }
       }
-      repository BankAccounts for BankAccount { }
     }
   }
   storage pg { type: postgres }
-  resource s { for: O, kind: state, use: pg }
+  resource s { for: O, kind: state, use: pg, inheritanceUsing: { PaymentMethod: ${layout} } }
   deployable api { platform: node { persistence: mikroorm }  contexts: [O]  dataSources: [s]  serves: A  port: 8080 }
 }`;
 
@@ -858,18 +843,17 @@ describe("mikroorm — aggregate inheritance (wave 2)", () => {
 // ---------------------------------------------------------------------------
 describe("mikroorm — contained entity parts (wave 2)", () => {
   const CONTAINS_SRC = `system M {
-  api A with scaffoldApi(of: S)
+  api A has routes(of: S)
   subdomain S {
-    context O with scaffoldHandlers {
+    context O has handlers {
       valueObject Cost { amount: int  currency: string }
-      aggregate Order with crudish {
+      aggregate Order has crud {
         customer: string
         contains shipping: Address?
         contains lines: OrderLine[]
         entity Address { city: string  zip: string }
         entity OrderLine { sku: string  price: Cost }
       }
-      repository Orders for Order { }
     }
   }
   storage pg { type: postgres }
@@ -908,10 +892,10 @@ describe("mikroorm — contained entity parts (wave 2)", () => {
   });
 
   const NESTED_SRC = `system M {
-  api A with scaffoldApi(of: S)
+  api A has routes(of: S)
   subdomain S {
-    context O with scaffoldHandlers {
-      aggregate Order with crudish {
+    context O has handlers {
+      aggregate Order has crud {
         customer: string
         contains boxes: Box[]
         entity Box {
@@ -920,7 +904,6 @@ describe("mikroorm — contained entity parts (wave 2)", () => {
         }
         entity Item { sku: string }
       }
-      repository Orders for Order { }
     }
   }
   storage pg { type: postgres }
@@ -973,13 +956,13 @@ describe("mikroorm — contained entity parts (wave 2)", () => {
 // table) is the shared schema's, which the corpus cases boot.
 describe("mikroorm — collection-bearing contained parts", () => {
   const COLL_SRC = `system M {
-  api A with scaffoldApi(of: S)
+  api A has routes(of: S)
   subdomain S {
-    context O with scaffoldHandlers {
+    context O has handlers {
       valueObject Cost { amount: int  currency: string }
       enum Tag { Red, Blue }
-      aggregate Product with crudish { name: string }
-      aggregate Order with crudish {
+      aggregate Product has crud { name: string }
+      aggregate Order has crud {
         customer: string
         contains lines: OrderLine[]
         entity OrderLine {
@@ -990,8 +973,6 @@ describe("mikroorm — collection-bearing contained parts", () => {
           notes: string[]?
         }
       }
-      repository Orders for Order { }
-      repository Products for Product { }
     }
   }
   storage pg { type: postgres }
@@ -1012,20 +993,19 @@ describe("mikroorm — collection-bearing contained parts", () => {
 // ---------------------------------------------------------------------------
 describe("mikroorm — shape: embedded (wave 2)", () => {
   const EMB_SRC = `system M {
-  api A with scaffoldApi(of: S)
+  api A has routes(of: S)
   subdomain S {
-    context O with scaffoldHandlers {
+    context O has handlers {
       valueObject Cost { amount: int  currency: string }
-      aggregate TagList shape: embedded with crudish {
+      aggregate TagList has crud {
         owner: string
         contains lines: TagItem[]
         entity TagItem { name: string  price: Cost }
       }
-      repository TagLists for TagList { }
     }
   }
   storage pg { type: postgres }
-  resource s { for: O, kind: state, use: pg }
+  resource s { for: O, kind: state, use: pg, shape: { TagList: embedded } }
   deployable api { platform: node { persistence: mikroorm }  contexts: [O]  dataSources: [s]  serves: A  port: 8080 }
 }`;
 
@@ -1050,7 +1030,7 @@ describe("mikroorm — shape: embedded (wave 2)", () => {
     expect(repo).toContain("type TagItemDoc = {");
     expect(repo).toContain("function tagItemToDoc");
     expect(repo).toContain("function tagItemFromDoc");
-    // Read casts the jsonb cell; save serialises via toDoc.  `crudish` makes the
+    // Read casts the jsonb cell; save serialises via toDoc.  `crud` makes the
     // aggregate versioned, so the save is the guarded optimistic-concurrency
     // write (findOne → insert / version-CAS nativeUpdate), not a blind upsert.
     expect(repo).toContain("((row.lines ?? []) as TagItemDoc[]).map((x) => tagItemFromDoc(x))");
@@ -1072,10 +1052,10 @@ describe("mikroorm — shape: embedded (wave 2)", () => {
 // ---------------------------------------------------------------------------
 describe("mikroorm — shape: document (wave 3)", () => {
   const DOC_SRC = `system M {
-  api A with scaffoldApi(of: S) { route GET "/articles/popular" -> O.GetArticlesPopular }
+  api A has routes(of: S) { route GET "/articles/popular" -> O.GetArticlesPopular }
   subdomain S {
-    context O with scaffoldHandlers {
-      aggregate Article shape: document, with crudish {
+    context O has handlers {
+      aggregate Article has crud {
         title: string
         viewCount: int
         contains sections: Section[]
@@ -1084,15 +1064,14 @@ describe("mikroorm — shape: document (wave 3)", () => {
           sections += Section { heading: heading, body: body }
         }
       }
-      repository Articles for Article { }
       criterion ArticlesPopular(min: int) of Article = this.viewCount >= min
       queryHandler GetArticlesPopular(min: int): Article {
-        if let x = Articles.find(ArticlesPopular(min)) { return x } else { notFound "not_found" }
+        if let x = Article.find(ArticlesPopular(min)) { return x } else { notFound "not_found" }
       }
     }
   }
   storage pg { type: postgres }
-  resource s { for: O, kind: state, use: pg }
+  resource s { for: O, kind: state, use: pg, shape: { Article: document } }
   deployable api { platform: node { persistence: mikroorm }  contexts: [O]  dataSources: [s]  serves: A  port: 8080 }
 }`;
 
@@ -1165,16 +1144,15 @@ describe("mikroorm — shape: document (wave 3)", () => {
 // ---------------------------------------------------------------------------
 describe("mikroorm — server-managed access fields round-trip as columns", () => {
   const MANAGED_SRC = `system M {
-  api A with scaffoldApi(of: S)
+  api A has routes(of: S)
   subdomain S {
-    context O with scaffoldHandlers {
-      aggregate Order with crudish {
+    context O has handlers {
+      aggregate Order has crud {
         customer: string
         token apiKey: string
         internal note2: string
         secret pin: string
       }
-      repository Orders for Order { }
     }
   }
   storage pg { type: postgres }
@@ -1208,19 +1186,18 @@ describe("mikroorm — persist-time audit stamping", () => {
   // (a `currentUser` stamp needs a request-scoped principal).
   const AUDIT_SRC = `system M {
   user { id: guid  name: string }
-  api A with scaffoldApi(of: S)
+  api A has routes(of: S)
   subdomain S {
-    context O with scaffoldHandlers {
+    context O has handlers {
       stamp onCreate { createdAt := now()  createdBy := currentUser  updatedAt := now()  updatedBy := currentUser }
       stamp onUpdate { updatedAt := now()  updatedBy := currentUser }
-      aggregate Order with crudish {
+      aggregate Order has crud {
         customer: string
         createdAt: datetime
         createdBy:  guid
         updatedAt: datetime
         updatedBy:  guid
       }
-      repository Orders for Order { }
     }
   }
   storage pg { type: postgres }
@@ -1287,8 +1264,8 @@ describe("mikroorm — persist-time audit stamping", () => {
 describe("mikroorm — event-sourced intersections (in-memory fold)", () => {
   const ES_ASSOC_SRC = `system D {
   subdomain S {
-    context O with scaffoldHandlers {
-      aggregate Player with crudish { name: string }
+    context O has handlers {
+      aggregate Player has crud { name: string }
       event Recruited { squad: Squad id, player: Player id }
       event Named { squad: Squad id, name: string }
       aggregate Squad persistedAs: eventLog {
@@ -1299,8 +1276,6 @@ describe("mikroorm — event-sourced intersections (in-memory fold)", () => {
         apply(e: Named) { name := e.name }
         apply(e: Recruited) { roster += e.player }
       }
-      repository Players for Player { }
-      repository Squads for Squad { }
     }
   }
   storage pg { type: postgres }
@@ -1335,7 +1310,7 @@ describe("mikroorm — event-sourced intersections (in-memory fold)", () => {
 
   const ES_PARTS_SRC = `system D {
   subdomain S {
-    context O with scaffoldHandlers {
+    context O has handlers {
       event Placed { order: Order id, customer: string }
       event Boxed { order: Order id, label: string }
       aggregate Order persistedAs: eventLog {
@@ -1351,7 +1326,6 @@ describe("mikroorm — event-sourced intersections (in-memory fold)", () => {
         apply(e: Placed) { customer := e.customer }
         apply(e: Boxed) { boxes += Box { label: e.label } }
       }
-      repository Orders for Order { }
     }
   }
   storage pg { type: postgres }
@@ -1393,23 +1367,21 @@ describe("mikroorm — event-sourced intersections (in-memory fold)", () => {
 // ---------------------------------------------------------------------------
 describe("mikroorm — shape: embedded + Id[] reference collections (fold)", () => {
   const EMB_ASSOC_SRC = `system M {
-  api A with scaffoldApi(of: S)
+  api A has routes(of: S)
   subdomain S {
-    context O with scaffoldHandlers {
-      aggregate Player with crudish { name: string }
-      aggregate Team shape: embedded with crudish {
+    context O has handlers {
+      aggregate Player has crud { name: string }
+      aggregate Team has crud {
         name: string
         roster: Player id[]
         contains badges: Badge[]
         entity Badge { label: string }
       }
-      repository Players for Player { }
-      repository Teams for Team { }
       criterion TeamsByName(name: string) of Team = this.name == name
     }
   }
   storage pg { type: postgres }
-  resource s { for: O, kind: state, use: pg }
+  resource s { for: O, kind: state, use: pg, shape: { Team: embedded } }
   deployable api { platform: node { persistence: mikroorm }  contexts: [O]  dataSources: [s]  serves: A  port: 8080 }
 }`;
 
@@ -1457,16 +1429,16 @@ describe("mikroorm — shape: embedded + Id[] reference collections (fold)", () 
 // ---------------------------------------------------------------------------
 describe("mikroorm — aggregate-inheritance participant + contained parts", () => {
   const inhParts = (layout: "sharedTable" | "ownTable") => `system M {
-  api A with scaffoldApi(of: S)
+  api A has routes(of: S)
   subdomain S {
-    context O with scaffoldHandlers {
+    context O has handlers {
       enum CardNetwork { Visa, Mastercard, Amex }
       valueObject Cost { amount: int  currency: string }
-      abstract aggregate PaymentMethod inheritanceUsing: ${layout} {
+      abstract aggregate PaymentMethod {
         holderName: string
         last4: string
       }
-      aggregate CreditCard extends PaymentMethod with crudish {
+      aggregate CreditCard extends PaymentMethod has crud {
         network: CardNetwork
         contains charges: Charge[]
         entity Charge {
@@ -1475,15 +1447,13 @@ describe("mikroorm — aggregate-inheritance participant + contained parts", () 
         }
         entity Split { label: string }
       }
-      aggregate BankAccount extends PaymentMethod with crudish {
+      aggregate BankAccount extends PaymentMethod has crud {
         routingNumber: string
       }
-      repository CreditCards for CreditCard { }
-      repository BankAccounts for BankAccount { }
     }
   }
   storage pg { type: postgres }
-  resource s { for: O, kind: state, use: pg }
+  resource s { for: O, kind: state, use: pg, inheritanceUsing: { PaymentMethod: ${layout} } }
   deployable api { platform: node { persistence: mikroorm }  contexts: [O]  dataSources: [s]  serves: A  port: 8080 }
 }`;
 
@@ -1537,20 +1507,19 @@ describe("mikroorm — aggregate-inheritance participant + contained parts", () 
   // (`loom.abstract-aggregate-contains`), and the adapter code is gone.
   it("rejects an ABSTRACT inheritance base with its own contained parts — target-neutrally", async () => {
     const src = `system M {
-  api A with scaffoldApi(of: S)
+  api A has routes(of: S)
   subdomain S {
-    context O with scaffoldHandlers {
-      abstract aggregate Doc inheritanceUsing: sharedTable {
+    context O has handlers {
+      abstract aggregate Doc {
         title: string
         contains tags: Tag[]
         entity Tag { label: string }
       }
-      aggregate Article extends Doc with crudish { body: string }
-      repository Articles for Article { }
+      aggregate Article extends Doc has crud { body: string }
     }
   }
   storage pg { type: postgres }
-  resource s { for: O, kind: state, use: pg }
+  resource s { for: O, kind: state, use: pg, inheritanceUsing: { Doc: sharedTable } }
   deployable api { platform: node { persistence: mikroorm }  contexts: [O]  dataSources: [s]  serves: A  port: 8080 }
 }`;
     const { errors } = await emit(src);
@@ -1568,16 +1537,15 @@ describe("mikroorm — aggregate-inheritance participant + contained parts", () 
 describe("mikroorm — value-object collections (`<VO>[]` root fields)", () => {
   const VC_SRC = `
 system M {
-  api A with scaffoldApi(of: S)
+  api A has routes(of: S)
   subdomain S {
-    context O with scaffoldHandlers {
+    context O has handlers {
       valueObject Cost { amount: decimal  currency: string }
-      aggregate Invoice with crudish {
+      aggregate Invoice has crud {
         reference: string
         lineItems: Cost[]
         surcharges: Cost[]?
       }
-      repository Invoices for Invoice { }
     }
   }
   storage pg { type: postgres }
@@ -1593,10 +1561,10 @@ system M {
 
 describe("mikroorm — workflow (saga) correlation store is persistence-neutral", () => {
   const SAGA_SRC = `system M {
-  api A with scaffoldApi(of: S)
+  api A has routes(of: S)
   subdomain S {
-    context O with scaffoldHandlers {
-      aggregate Order with crudish {
+    context O has handlers {
+      aggregate Order has crud {
         customerId: string
         status: string
         operation place() {
@@ -1605,13 +1573,11 @@ describe("mikroorm — workflow (saga) correlation store is persistence-neutral"
           emit OrderPlaced { order: id, at: now() }
         }
       }
-      repository Orders for Order { }
       aggregate Shipment {
         orderRef: Order id
         status: string
         operation markTracked() { status := "Tracked" }
       }
-      repository Shipments for Shipment { }
       criterion ShipmentsByOrder(order: Order id) of Shipment = this.orderRef == order
       event OrderPlaced { order: Order id, at: datetime }
       event ShipmentRequested { shipment: Shipment id, order: Order id, at: datetime }
@@ -1628,7 +1594,7 @@ describe("mikroorm — workflow (saga) correlation store is persistence-neutral"
           emit ShipmentRequested { shipment: ship.id, order: p.order, at: now() }
         }
         on(s: ShipmentRequested) by s.order {
-          let ship = Shipments.get(s.shipment)
+          let ship = Shipment.get(s.shipment)
           ship.markTracked()
         }
       }
@@ -1700,23 +1666,22 @@ describe("mikroorm — workflow (saga) correlation store is persistence-neutral"
 // asserting only the relational shape would have missed three of the four.
 // ---------------------------------------------------------------------------
 describe("mikroorm — a `mask unless` repository imports the User its signature names", () => {
-  const masked = (header: string) => `system M {
+  const masked = (header: string, layout = "") => `system M {
   user { id: guid  role: string  permissions: string[] }
-  api A with scaffoldApi(of: S)
+  api A has routes(of: S)
   subdomain S {
     permissions { unmask }
-    context O with scaffoldHandlers {
+    context O has handlers {
       aggregate Doc ${header} {
         title: string
         ssn: string mask unless currentUser.permissions.contains(permissions.unmask)
         contains notes: Note[]
         entity Note { body: string }
       }
-      repository Docs for Doc { }
     }
   }
   storage pg { type: postgres }
-  resource s { for: O, kind: state, use: pg }
+  resource s { for: O, kind: state, use: pg${layout} }
   deployable api {
     platform: node { persistence: mikroorm }
     contexts: [O]
@@ -1727,14 +1692,14 @@ describe("mikroorm — a `mask unless` repository imports the User its signature
   }
 }`;
 
-  // The event-sourced variant cannot carry `crudish` (its commands emit), so it
+  // The event-sourced variant cannot carry `crud` (its commands emit), so it
   // spells its own create/apply pair.
   const MASKED_ES = `system M {
   user { id: guid  role: string  permissions: string[] }
-  api A with scaffoldApi(of: S)
+  api A has routes(of: S)
   subdomain S {
     permissions { unmask }
-    context O with scaffoldHandlers {
+    context O has handlers {
       event Opened { doc: Doc id, title: string }
       aggregate Doc persistedAs: eventLog {
         title: string
@@ -1742,7 +1707,6 @@ describe("mikroorm — a `mask unless` repository imports the User its signature
         create open(title: string) { emit Opened { doc: id, title: title } }
         apply(e: Opened) { title := e.title  ssn := "" }
       }
-      repository Docs for Doc { }
     }
   }
   storage pg { type: postgres }
@@ -1758,9 +1722,9 @@ describe("mikroorm — a `mask unless` repository imports the User its signature
 }`;
 
   const CASES: [string, string][] = [
-    ["relational", masked("with crudish")],
-    ["shape: document", masked("shape: document, with crudish")],
-    ["shape: embedded", masked("shape: embedded, with crudish")],
+    ["relational", masked("has crud")],
+    ["shape: document", masked("has crud", ", shape: { Doc: document }")],
+    ["shape: embedded", masked("has crud", ", shape: { Doc: embedded }")],
     ["persistedAs: eventLog", MASKED_ES],
   ];
 

@@ -2,7 +2,7 @@
 // accessible-name ratchet over the three visual panes (M13).  Pure
 // client-side — no network.
 //
-// The Sales System's pages come from `ui WebApp with scaffold(...)`, which the
+// The Sales System's pages come from `ui WebApp has scaffold(...)`, which the
 // builder's raw parse never sees: the tab used to open on "No page … found.
 // Add a ui { page { … } } block".  Now it lists the scaffolded pages with a
 // badge, and **Unfold** ejects one into real source the canvas mounts.
@@ -83,7 +83,7 @@ test("Builder lists the Sales System's scaffolded pages; Unfold makes one real a
   await expect.poll(() => readEditorSource(page), { timeout: 15_000 }).toMatch(/area Orders \{[\s\S]*page List \{/);
   const source = await readEditorSource(page);
   // … while the macro call stays, so the siblings are still generated.
-  expect(source).toContain("with scaffold(subdomains: [Sales])");
+  expect(source).toContain("has scaffold(subdomains: [Sales])");
 
   // … and the canvas mounts it, selected.
   await expect(page.getByTestId("c4builder-canvas")).toBeVisible({ timeout: 15_000 });

@@ -14,7 +14,7 @@
 // the success path is part of the type + controller (compiled, not executed
 // here) — matching the Hono producer fixture.
 subdomain Orders {
-context Orders with scaffoldHandlers {
+context Orders has handlers {
   error NotFound { resource: string }
   aggregate Order {
     code: string
@@ -22,7 +22,6 @@ context Orders with scaffoldHandlers {
       return NotFound { resource: code }
     }
   }
-  repository Orders for Order { }
 }
 }
 
@@ -30,6 +29,6 @@ context Orders with scaffoldHandlers {
 system Orders {
   storage db { type: postgres }
   resource ordersState { for: Orders, kind: state, use: db }
-  api OrdersApi with scaffoldApi(of: Orders)
+  api OrdersApi has routes(of: Orders)
   deployable orders { platform: dotnet, contexts: [Orders], dataSources: [ordersState], serves: OrdersApi }
 }

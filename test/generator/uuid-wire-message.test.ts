@@ -16,18 +16,16 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 const src = (platform: string): string => `
 system U {
   subdomain D {
-    context Desk with scaffoldHandlers {
-      aggregate Agent with crudish { name: string }
-      aggregate Ticket with crudish {
+    context Desk has handlers {
+      aggregate Agent has crud { name: string }
+      aggregate Ticket has crud {
         title: string
         owner: Agent id?
         operation assign(agent: Agent id) { owner := agent }
       }
-      repository Agents for Agent { }
-      repository Tickets for Ticket { }
     }
   }
-  api A with scaffoldApi(of: D)
+  api A has routes(of: D)
   storage pg { type: postgres }
   resource st { for: Desk, kind: state, use: pg }
   deployable d { platform: ${platformSource(platform)}, contexts: [Desk], dataSources: [st], serves: A, port: 4000 }

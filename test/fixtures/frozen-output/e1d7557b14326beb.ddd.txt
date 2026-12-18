@@ -1,15 +1,13 @@
 
 system Cross {
   subdomain Core {
-    context Orders with scaffoldHandlers {
-      aggregate Order with crudish { code: string  factor: decimal }
-      repository Orders for Order { }
+    context Orders has handlers {
+      aggregate Order has crud { code: string  factor: decimal }
     }
   }
   subdomain Fulfilment {
     context Shipping {
-      aggregate Shipment with crudish { orderCode: string }
-      repository Shipments for Shipment { }
+      aggregate Shipment has crud { orderCode: string }
       workflow fulfil {
         create(orderId: Orders.Order id) {
           let o = orders.getOrderById(orderId)
@@ -18,7 +16,7 @@ system Cross {
       }
     }
   }
-  api OrdersApi with scaffoldApi(of: Core)
+  api OrdersApi has routes(of: Core)
   storage primary { type: postgres }
   resource ordersState   { for: Orders,   kind: state, use: primary }
   resource shippingState { for: Shipping, kind: state, use: primary }

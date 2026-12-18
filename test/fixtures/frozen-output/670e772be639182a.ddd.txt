@@ -1,8 +1,8 @@
 
 system Acme {
-  subdomain Sales { context S with scaffoldHandlers { aggregate Order { sku: string } repository Orders for Order { } } }
-  api SalesApi with scaffoldApi(of: Sales)
-  ui WebApp with scaffold(subdomains: [Sales]) {
+  subdomain Sales { context S has handlers { aggregate Order { sku: string } } }
+  api SalesApi has routes(of: Sales)
+  ui WebApp has scaffold(subdomains: [Sales]) {
     framework: svelte
     api Sales: SalesApi
     page Confirm {

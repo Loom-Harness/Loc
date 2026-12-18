@@ -178,10 +178,9 @@ system Sweep {
       retrieval ItemsToRecount(w: string) of StockItem {
         where this.warehouseId == w
       }
-      repository StockItems for StockItem { }
       workflow recountWarehouse {
         create(w: string) {
-          let items = StockItems.all(ItemsToRecount(w), page: { offset: 0, limit: 100 })
+          let items = StockItem.all(ItemsToRecount(w), page: { offset: 0, limit: 100 })
           for s in items {
             s.markCounted()
           }

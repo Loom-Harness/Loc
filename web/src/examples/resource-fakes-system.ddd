@@ -14,11 +14,10 @@
 
 system ResourceFakes {
   subdomain Desk {
-    context Desk with scaffoldHandlers {
-      aggregate Note with crudish {
+    context Desk has handlers {
+      aggregate Note has crud {
         name: string
       }
-      repository Notes for Note { }
 
       commandHandler RunNote(name: string): int {
         files.put("notes/" + name, name)
@@ -41,11 +40,10 @@ system ResourceFakes {
   }
 
   subdomain Vault {
-    context Vault with scaffoldHandlers {
-      aggregate Doc with crudish {
+    context Vault has handlers {
+      aggregate Doc has crud {
         name: string
       }
-      repository Docs for Doc { }
 
       commandHandler Archive(name: string): int {
         disk.put("docs/" + name, name)
@@ -57,11 +55,10 @@ system ResourceFakes {
   }
 
   subdomain Campaign {
-    context Campaign with scaffoldHandlers {
-      aggregate Blast with crudish {
+    context Campaign has handlers {
+      aggregate Blast has crud {
         name: string
       }
-      repository Blasts for Blast { }
 
       commandHandler Announce(name: string): int {
         sgMail.send("ada@example.test", "sendgrid: " + name, "Blast " + name + " via sendgrid")
@@ -70,15 +67,15 @@ system ResourceFakes {
     }
   }
 
-  api DeskApi with scaffoldApi(of: Desk) {
+  api DeskApi has routes(of: Desk) {
     route POST "/notes/{name}" -> Desk.RunNote
     route GET  "/notes/{name}" -> Desk.PeekNote
     route GET  "/notes/{name}/link" -> Desk.NoteLink
   }
-  api VaultApi with scaffoldApi(of: Vault) {
+  api VaultApi has routes(of: Vault) {
     route POST "/vault/{name}" -> Vault.Archive
   }
-  api CampaignApi with scaffoldApi(of: Campaign) {
+  api CampaignApi has routes(of: Campaign) {
     route POST "/campaign/{name}" -> Campaign.Announce
   }
 

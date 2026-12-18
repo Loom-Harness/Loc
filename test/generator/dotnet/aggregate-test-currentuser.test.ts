@@ -17,17 +17,18 @@ import { generateSystemFiles } from "../../_helpers/index.js";
 
 const SRC = `
 system Acme {
+  roles { admin }
   user {
     id: guid
     role: string
     permissions: string[]
   }
   subdomain Sales {
-    context S with scaffoldHandlers {
+    context S has handlers {
       aggregate Order {
         name: string
         operation rename(newName: string) {
-          requires currentUser.role == "admin"
+          requires currentUser.role == admin
           name := newName
         }
         test "renaming to empty is rejected" {
@@ -35,10 +36,9 @@ system Acme {
           expect(o.rename("")).toThrow()
         }
       }
-      repository Orders for Order { }
     }
   }
-  api SalesApi with scaffoldApi(of: Sales)
+  api SalesApi has routes(of: Sales)
   storage primarySql { type: postgres }
   resource sState { for: S, kind: state, use: primarySql }
   deployable api {
