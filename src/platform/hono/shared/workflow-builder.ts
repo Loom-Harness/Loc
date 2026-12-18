@@ -2358,23 +2358,7 @@ function relayPassTail(): string[] {
     `      draining = false;`,
     `    }`,
     `  };`,
-    `  let failures = 0;`,
-    `  let stopped = false;`,
-    `  let timer: ReturnType<typeof setTimeout>;`,
-    `  const pass = async (): Promise<void> => {`,
-    `    failures = (await drain()) ? 0 : failures + 1;`,
-    `    if (stopped) return;`,
-    `    const delay =`,
-    `      failures === 0`,
-    `        ? intervalMs`,
-    `        : Math.min(intervalMs * 2 ** Math.min(failures, ${OUTBOX_RELAY.maxBackoffDoublings}), ${OUTBOX_RELAY.maxBackoffMs});`,
-    `    timer = setTimeout(() => void pass(), delay);`,
-    `  };`,
-    `  timer = setTimeout(() => void pass(), intervalMs);`,
-    `  return () => {`,
-    `    stopped = true;`,
-    `    clearTimeout(timer);`,
-    `  };`,
+    `  return ${T.startRelayLoop}(drain, intervalMs);`,
   ];
 }
 
@@ -2724,12 +2708,10 @@ function emitDeliveryRelay(
   out.push(`      if (err instanceof Error && err.name === "BrokerUnavailableError") return err;`);
   out.push(`      const attempts = row.attempts + 1;`);
   out.push(`      const dead = attempts >= maxAttempts;`);
-  out.push(
-    `      const backoffMs = Math.min(intervalMs * 2 ** Math.min(attempts, ${OUTBOX_RELAY.maxBackoffDoublings}), ${OUTBOX_RELAY.maxBackoffMs});`,
-  );
+  out.push(`      const retryDelayMs = ${T.backoffMs}(intervalMs, attempts);`);
   out.push(`      const error = err instanceof Error ? err.message : String(err);`);
   out.push(
-    `      await tx.update(schema.${OUTBOX}).set({ attempts, deadAt: dead ? new Date() : null, nextAttemptAt: dead ? null : new Date(Date.now() + backoffMs), lastError: error }).where(eq(schema.${OUTBOX}.id, row.id));`,
+    `      await tx.update(schema.${OUTBOX}).set({ attempts, deadAt: dead ? new Date() : null, nextAttemptAt: dead ? null : new Date(Date.now() + retryDelayMs), lastError: error }).where(eq(schema.${OUTBOX}.id, row.id));`,
   );
   out.push(`      if (dead) {`);
   out.push(
