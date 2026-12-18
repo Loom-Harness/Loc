@@ -66,6 +66,10 @@ system DevPlatform {
         permissions: string[]
     }
 
+    // A service principal: a named non-human actor holding a catalogue role
+    // in every tenant (ServicePrincipal, PrincipalSetting).
+    user Janitor { role: admin }
+
     // Capability (filter + stamp) — the typed cross-cutting concern, applied
     // to an aggregate via the explicit `implements` member (ImplementsDecl);
     // `with` is the sugar twin. Adds `createdByRole`, a read filter, and an
