@@ -8,7 +8,7 @@
 //     create(other: <Registry> id) { requires <holds M>  emit PLinked { partner: id, other: other } }
 //     destroy { requires <holds M> }
 //   }
-//   event PLinked / PUnlinked { partner: P id  other: <Registry> id }
+//   event PLinked / PUnlinked is tenantOwned { partner: P id  other: <Registry> id }
 //   repository Ps for P { }
 //   criterion PTo(o: <Registry> id) of P = other == o
 //   command LinkP { a: <Registry> id, b: <Registry> id }
@@ -180,8 +180,12 @@ function partnershipMembers(
     destroy([holdsPerm()]) as AggregateMember,
   ];
   const siblings: ContextMember[] = [
-    eventDecl(n.linked, [field("partner", idRef(n.aggregate)), field(n.field, idRef(registry))]),
-    eventDecl(n.unlinked, [field("partner", idRef(n.aggregate)), field(n.field, idRef(registry))]),
+    eventDecl(n.linked, [field("partner", idRef(n.aggregate)), field(n.field, idRef(registry))], {
+      is: ["tenantOwned"],
+    }),
+    eventDecl(n.unlinked, [field("partner", idRef(n.aggregate)), field(n.field, idRef(registry))], {
+      is: ["tenantOwned"],
+    }),
     repositoryDecl(n.repository, n.aggregate),
     criterionDecl(
       n.criterion,
