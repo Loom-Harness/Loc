@@ -6,16 +6,15 @@ import { generateSystemFiles } from "../../_helpers/generate.js";
 // `new Cost(...)`).  Two datasets: `default` (always) + `demo` (SEED_DATA).
 const FIXTURE = `system AcmeSeed {
   subdomain Shop {
-    context Catalog with scaffoldHandlers {
+    context Catalog has handlers {
       enum Tier { Free, Pro }
       valueObject Cost { amount: decimal currency: string }
-      aggregate Product with crudish {
+      aggregate Product has crud {
         sku: string
         price: Cost
         tier: Tier
         stock: int
       }
-      repository Products for Product { }
 
       seed default {
         Product { sku: "BASE-1", price: Cost { amount: 1.0, currency: "USD" }, tier: Free, stock: 1 }
@@ -26,7 +25,7 @@ const FIXTURE = `system AcmeSeed {
       }
     }
   }
-  api ShopApi with scaffoldApi(of: Shop)
+  api ShopApi has routes(of: Shop)
   storage primary { type: postgres }
   resource catalogState { for: Catalog, kind: state, use: primary }
   deployable api {
@@ -114,17 +113,15 @@ describe("Hono database seeding (Phase 2, domain path)", () => {
 
 describe("Hono seeding — raw explicit-id path", () => {
   const RAW = `system S {
-    subdomain Sales { context Sales with scaffoldHandlers {
-      aggregate Customer with crudish { name: string }
-      aggregate Order with crudish { customerId: Customer id status: string }
-      repository Customers for Customer { }
-      repository Orders for Order { }
+    subdomain Sales { context Sales has handlers {
+      aggregate Customer has crud { name: string }
+      aggregate Order has crud { customerId: Customer id status: string }
       seed reference raw {
         Customer { id: "c1", name: "Acme" }
         Order { id: "o1", customerId: "c1", status: "new" }
       }
     } }
-    api A with scaffoldApi(of: Sales)
+    api A has routes(of: Sales)
     storage primary { type: postgres }
     resource salesState { for: Sales, kind: state, use: primary }
     deployable api { platform: node contexts: [Sales] dataSources: [salesState] serves: A port: 3000 }
@@ -159,14 +156,13 @@ describe("Hono seeding — the raw INSERT is schema-qualified", () => {
   // java qualified theirs from the start; this surfaced when the behavioural node
   // leg started running the emitted seeder at all (#2517).
   const RAW_WITH_SCHEMA = `system S {
-    subdomain Sales { context Sales with scaffoldHandlers {
-      aggregate Customer with crudish { name: string }
-      repository Customers for Customer { }
+    subdomain Sales { context Sales has handlers {
+      aggregate Customer has crud { name: string }
       seed default raw {
         Customer { id: "11111111-1111-1111-1111-111111111111", name: "Acme" }
       }
     } }
-    api A with scaffoldApi(of: Sales)
+    api A has routes(of: Sales)
     storage primary { type: postgres }
     resource salesState { for: Sales, kind: state, use: primary }
     deployable api { platform: node contexts: [Sales] dataSources: [salesState] serves: A port: 3000 }
@@ -188,7 +184,7 @@ describe("Hono seeding — event-sourced aggregate (M-T6.52)", () => {
   // FIELD folded by the applier, not a create param — the shared seeder model
   // must build the call from the former, not the latter.
   const ES = `system EsSeed {
-    subdomain Bank { context Bank with scaffoldHandlers {
+    subdomain Bank { context Bank has handlers {
       event Opened { account: Account id, owner: string }
       aggregate Account persistedAs: eventLog {
         owner: string
@@ -196,10 +192,9 @@ describe("Hono seeding — event-sourced aggregate (M-T6.52)", () => {
         create open(owner: string) { emit Opened { account: id, owner: owner } }
         apply(e: Opened) { owner := e.owner  balance := 0 }
       }
-      repository Accounts for Account { }
       seed default { Account { owner: "seeded-alice" } }
     } }
-    api A with scaffoldApi(of: Bank)
+    api A has routes(of: Bank)
     storage primary { type: postgres }
     resource bankLog { for: Bank, kind: eventLog, use: primary }
     deployable api { platform: node contexts: [Bank] dataSources: [bankLog] serves: A port: 3000 }

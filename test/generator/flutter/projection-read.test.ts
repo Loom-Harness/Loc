@@ -22,7 +22,7 @@ import { generateSystemFilesUnchecked } from "../../_helpers/generate.js";
 const SINGLETON = `
 system Shop {
   subdomain Sales {
-    context Orders with scaffoldHandlers {
+    context Orders has handlers {
       enum OrderStatus { Draft Confirmed }
       aggregate Order {
         code: string
@@ -30,7 +30,6 @@ system Shop {
         status: OrderStatus
         derived display: string = code
       }
-      repository Orders for Order {}
       criterion ConfirmedOrders of Order as o = o.status == OrderStatus.Confirmed
       projection SalesTotals {
         orders: int
@@ -41,7 +40,7 @@ system Shop {
       }
     }
   }
-  api SalesApi with scaffoldApi(of: Sales)
+  api SalesApi has routes(of: Sales)
   storage pg { type: postgres }
   resource ordersState { for: Orders, kind: state, use: pg }
   ui WebApp {

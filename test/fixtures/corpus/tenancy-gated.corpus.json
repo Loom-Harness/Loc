@@ -1,12 +1,12 @@
 {
-  "title": "the M2 exit model — tenancy, a `requires` gate, an invariant and a workflow in one system",
+  "title": "the M2 exit model \u2014 tenancy, a `requires` gate, an invariant and a workflow in one system",
   "doc": "tenancy",
   "backends": "ALL",
   "apiCaller": {
-    "//": "Many pins, one cause: the derived self-scope filter narrows every read (and every write's load-before-save) to the row whose id IS the principal's claim, and the harness principal's claim is not a row id.  See `R.tenantRegistryRow` — draining them needs a harness change, not a test. `Organization` is this system's TENANT REGISTRY.  `create`, `getById` and `all` ARE called there (M-T9.42, the registry self-scope promotion): the by-id read is asserted 404 and the list empty — the pin's own reason, asserted.  Only the two writes that need a VISIBLE row stay pinned.",
+    "//": "Many pins, one cause: the derived self-scope filter narrows every read (and every write's load-before-save) to the row whose id IS the principal's claim, and the harness principal's claim is not a row id.  See `R.tenantRegistryRow` \u2014 draining them needs a harness change, not a test. `Organization` is this system's TENANT REGISTRY.  `create`, `getById` and `all` ARE called there (M-T9.42, the registry self-scope promotion): the by-id read is asserted 404 and the list empty \u2014 the pin's own reason, asserted.  Only the two writes that need a VISIBLE row stay pinned.",
     "uncalled": {
-      "destroyOrganization": "tenantRegistryRow",
-      "updateOrganization": "tenantRegistryRow"
+      "route:POST /api/organizations/{id}/update": "crudishUpdate",
+      "route:DELETE /api/organizations/{id}": "destroy"
     }
   },
   "authzGate": {
@@ -29,16 +29,20 @@
     "explicitHandler POST /api/payments/{id}/relink": "sharedTenancyIdentity",
     "explicitHandler GET /api/payments": "sharedTenancyIdentity",
     "explicitHandler DELETE /api/payments/{id}": "sharedTenancyIdentity",
-    "explicitHandler GET /api/invoices": "sharedTenancyIdentity"
+    "explicitHandler GET /api/invoices": "sharedTenancyIdentity",
+    "explicitHandler GET /api/organizations/{id}": "sharedTenancyIdentity",
+    "explicitHandler POST /api/organizations/{id}/update": "sharedTenancyIdentity",
+    "explicitHandler DELETE /api/organizations/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/organizations": "sharedTenancyIdentity"
   },
   "authzLadder": {
     "//": [
-      "The TENANCY rung's first consumer (wave-3 row 3.3 / M-T9.13) — and the reason `DEV_CLAIMS_OTHER_TENANT` exists.",
+      "The TENANCY rung's first consumer (wave-3 row 3.3 / M-T9.13) \u2014 and the reason `DEV_CLAIMS_OTHER_TENANT` exists.",
       "Every ladder above varies the AUTHORIZATION predicate while holding the tenant fixed. This one does the opposite: the cross-tenant principal carries the same granting `role` and `permissions` as the authorized one, so a refusal here is attributable to the scope filter and to nothing else.",
-      "What the ladder can and cannot see, stated because the difference decides the whole spec: it asserts STATUS. A tenant-scoped LIST that leaks rows still answers 200, so the list surface cannot carry the statement — it is the CONTROL, proving the cross-tenant credential authenticates and reaches the route at all. The by-id read is where hiding IS status-visible: the row belongs to `acme`, so the `globex` principal must get 404. Without the control a broken credential would 404 everything and the arm would \"pass\" for the wrong reason — the same trap `field-mask`'s control guards.",
+      "What the ladder can and cannot see, stated because the difference decides the whole spec: it asserts STATUS. A tenant-scoped LIST that leaks rows still answers 200, so the list surface cannot carry the statement \u2014 it is the CONTROL, proving the cross-tenant credential authenticates and reaches the route at all. The by-id read is where hiding IS status-visible: the row belongs to `acme`, so the `globex` principal must get 404. Without the control a broken credential would 404 everything and the arm would \"pass\" for the wrong reason \u2014 the same trap `field-mask`'s control guards.",
       "The row-level assertions (`items`, and the `total` that catches a cross-tenant COUNT leak) stay in the fixture's own `test e2e` block, which is the surface that can read a body. This ladder adds the arm that block structurally cannot express: a request made AS somebody else.",
-      "Wave C3 packet 3c: the WRITE seam.  Every backend's command load reuses the read scope, so a foreign tenant's update / destroy must match NO row (404) — the refusal the tenant floor owes on writes, which the by-id read above cannot show.  Each seeds its own row so neither arm acts on the other's leftovers.",
-      "The `requires` rung: `writeOff` is gated on `currentUser.role == \"agent\"`. The unauthorized principal (same tenant, `role: \"visitor\"`) is refused 403; the other tenant (granting role) never finds the row, 404 — the gate is checked before the tenant-scoped load answers."
+      "Wave C3 packet 3c: the WRITE seam.  Every backend's command load reuses the read scope, so a foreign tenant's update / destroy must match NO row (404) \u2014 the refusal the tenant floor owes on writes, which the by-id read above cannot show.  Each seeds its own row so neither arm acts on the other's leftovers.",
+      "The `requires` rung: `writeOff` is gated on `currentUser.role == \"agent\"`. The unauthorized principal (same tenant, `role: \"visitor\"`) is refused 403; the other tenant (granting role) never finds the row, 404 \u2014 the gate is checked before the tenant-scoped load answers."
     ],
     "seed": {
       "path": "/api/invoices",
@@ -49,7 +53,7 @@
     },
     "gated": [
       {
-        "label": "tenant-scoped list — CONTROL, status cannot see a leak",
+        "label": "tenant-scoped list \u2014 CONTROL, status cannot see a leak",
         "method": "GET",
         "path": "/api/invoices",
         "arms": {
@@ -60,7 +64,7 @@
         }
       },
       {
-        "label": "tenant-scoped read by id — the row belongs to another tenant",
+        "label": "tenant-scoped read by id \u2014 the row belongs to another tenant",
         "method": "GET",
         "path": "/api/invoices/{id}",
         "arms": {
@@ -71,7 +75,7 @@
         }
       },
       {
-        "label": "tenant-scoped update — the command load matches no foreign row",
+        "label": "tenant-scoped update \u2014 the command load matches no foreign row",
         "seed": {
           "path": "/api/invoices",
           "body": {
@@ -93,7 +97,7 @@
         }
       },
       {
-        "label": "tenant-scoped union-returning op — the command load matches no foreign row",
+        "label": "tenant-scoped union-returning op \u2014 the command load matches no foreign row",
         "seed": {
           "path": "/api/invoices",
           "body": {
@@ -114,7 +118,7 @@
         }
       },
       {
-        "label": "tenant-scoped value-returning op — the command load matches no foreign row",
+        "label": "tenant-scoped value-returning op \u2014 the command load matches no foreign row",
         "seed": {
           "path": "/api/invoices",
           "body": {
@@ -133,7 +137,7 @@
         }
       },
       {
-        "label": "tenant-scoped destroy — a foreign tenant cannot delete",
+        "label": "tenant-scoped destroy \u2014 a foreign tenant cannot delete",
         "seed": {
           "path": "/api/invoices",
           "body": {
@@ -152,7 +156,7 @@
         }
       },
       {
-        "label": "`requires` gate on an operation — refused by role, hidden by tenant",
+        "label": "`requires` gate on an operation \u2014 refused by role, hidden by tenant",
         "seed": {
           "path": "/api/invoices",
           "body": {
@@ -176,7 +180,7 @@
       "unauthorized": 200,
       "authorized": 200
     },
-    "anonymousNote": "dev-stub verifier accepts every request — no anonymous caller exists"
+    "anonymousNote": "dev-stub verifier accepts every request \u2014 no anonymous caller exists"
   },
   "note": "The model the Surface artefacts (the contract's `x-rules`, the briefs, the conformance probes) are judged on. It uses no construct added after the freeze, so every backend's existing leg runs it unchanged."
 }

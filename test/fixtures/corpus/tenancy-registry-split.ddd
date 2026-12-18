@@ -7,30 +7,28 @@
 //
 // The deployable platform is substituted per leg (node/python/java/dotnet/elixir).
 system TenancyRegistrySplit {
+  roles { admin }
   user { id: string  tenantId: string  role: string }
   tenancy by user.tenantId of Org
 
   subdomain Net {
-    context Orgs with scaffoldHandlers {
-      aggregate Org with crudish {
+    context Orgs has handlers {
+      aggregate Org is tenantRegistry has crud {
         name: string
-        implements tenantRegistry
       }
-      repository Orgs for Org { }
       // Who may found a tenant: the registry's create is the root-org create.
-      policy { write Org requires currentUser.role == "admin" }
+      policy { write Org requires currentUser.role == admin }
     }
   }
   subdomain Shop {
-    context Catalog with scaffoldHandlers {
-      aggregate Product crossTenant with crudish {
+    context Catalog has handlers {
+      aggregate Product crossTenant has crud {
         title: string
       }
-      repository Products for Product { }
     }
   }
-  api NetApi with scaffoldApi(of: Net)
-  api ShopApi with scaffoldApi(of: Shop)
+  api NetApi has routes(of: Net)
+  api ShopApi has routes(of: Shop)
   storage pg { type: postgres }
   resource orgState { for: Orgs, kind: state, use: pg }
   resource catalogState { for: Catalog, kind: state, use: pg }

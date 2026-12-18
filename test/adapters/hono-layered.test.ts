@@ -20,7 +20,6 @@ system Sys {
         name: string
         invariant name.length > 0
       }
-      repository Orders for Order { }
       criterion OrdersByName(name: string) of Order = this.name == name
     }
   }

@@ -19,11 +19,11 @@ import { parseString } from "../../_helpers/parse.js";
 const wrap = (body: string) => `
   system S {
     subdomain Sales {
-      context Cat with scaffoldHandlers {
+      context Cat has handlers {
         ${body}
       }
     }
-    api CatApi with scaffoldApi(of: Sales)
+    api CatApi has routes(of: Sales)
     storage db { type: postgres }
     resource st { for: Cat, kind: state, use: db }
     deployable api { platform: node contexts: [Cat] dataSources: [st] serves: CatApi port: 8080 }
@@ -56,7 +56,6 @@ describe("validation-message catalog — what it collects", () => {
           qty := qty + amount
         }
       }
-      repository Products for Product { }
     `);
     expect(catalog).toEqual({
       "Cat.Product.rule.skuRequired": "Sku required",
@@ -75,7 +74,6 @@ describe("validation-message catalog — what it collects", () => {
         sku: Sku
         create(s: Sku) { sku := s }
       }
-      repository Products for Product { }
     `);
     expect(catalog).toEqual({
       "Cat.Sku.rule.skuCodeLength": "Sku code length",
@@ -95,7 +93,6 @@ describe("validation-message catalog — what it collects", () => {
             qty := qty - n
           }
         }
-        repository Products for Product { }
       `),
     );
     expect(Object.fromEntries(messages.map((m) => [m.code, m.params]))).toEqual({
@@ -112,7 +109,6 @@ describe("validation-message catalog — what it collects", () => {
         invariant nameLong: name.length >= 2
         create(n: string) { name := n }
       }
-      repository Products for Product { }
     `);
     expect(Object.keys(catalog)).toEqual(["Cat.Product.rule.nameLong"]);
   });
@@ -126,7 +122,6 @@ describe("validation-message catalog — what it collects", () => {
         invariant bNonNegative: b >= 0
         create(x: int, y: int) { a := x  b := y }
       }
-      repository Products for Product { }
     `);
     expect(catalog).toEqual({
       "Cat.Product.rule.aNonNegative": "A non negative",
@@ -141,7 +136,6 @@ describe("validation-message catalog — what it collects", () => {
         invariant qty >= 0
         create(q: int) { qty := q }
       }
-      repository Products for Product { }
     `);
     expect(catalog).toEqual({});
     expect(hasWireValidationMessages(await contextsOf("aggregate P { n: int }"))).toBe(false);
@@ -154,7 +148,6 @@ describe("validation-message catalog — what it collects", () => {
         private invariant nameLong: name.length >= 2
         create(n: string) { name := n }
       }
-      repository Products for Product { }
     `);
     // No wire validator sees it, but it enforces at the DOMAIN FLOOR — and the
     // domain floor answers with the rule's `code` on its errors[] entry, which
@@ -174,7 +167,6 @@ describe("validation-message catalog — what it collects", () => {
           invariant mmm: c >= 0
           create(x: int, y: int, z: int) { a := x  b := y  c := z }
         }
-        repository Products for Product { }
       `),
     );
     const codes = messages.map((m) => m.code);

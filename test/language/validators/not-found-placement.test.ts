@@ -11,13 +11,12 @@ import { parseRaw, parseString } from "../../_helpers/parse.js";
 const ctx = (members: string) => `
 system S {
   subdomain Sub { context C {
-    aggregate Ticket with crudish {
+    aggregate Ticket has crud {
       customer: string
       open: bool
       operation touch() { open := true }
 ${members.includes("TICKET_OP") ? "      operation bad() { notFound }" : ""}
     }
-    repository Tickets for Ticket { }
     criterion OpenFor(c: string) of Ticket = this.customer == c && this.open
 ${members.replace("TICKET_OP", "")}
   } }
@@ -36,21 +35,21 @@ describe("notFound placement", () => {
     const src = ctx(`
     event Opened { customer: string }
     commandHandler A(c: string) {
-      if let t = Tickets.find(OpenFor(c)) { t.touch() } else { notFound "no open ticket" }
+      if let t = Ticket.find(OpenFor(c)) { t.touch() } else { notFound "no open ticket" }
     }
     queryHandler B(c: string): bool {
-      if let t = Tickets.find(OpenFor(c)) { precondition t.open } else { notFound }
+      if let t = Ticket.find(OpenFor(c)) { precondition t.open } else { notFound }
       return true
     }
     workflow w {
       create(c: string) {
-        if let t = Tickets.find(OpenFor(c)) { t.touch() } else { notFound }
+        if let t = Ticket.find(OpenFor(c)) { t.touch() } else { notFound }
       }
     }
     workflow r {
       customer: string
       create(e: Opened) by e.customer {
-        if let t = Tickets.find(OpenFor(e.customer)) { t.touch() } else { notFound }
+        if let t = Ticket.find(OpenFor(e.customer)) { t.touch() } else { notFound }
       }
     }`);
     expect(await codes(src)).toEqual([]);
@@ -69,7 +68,7 @@ describe("notFound placement", () => {
   it("is refused when a statement follows it in its block", async () => {
     const src = ctx(`
     commandHandler A(c: string) {
-      if let t = Tickets.find(OpenFor(c)) { t.touch() } else {
+      if let t = Ticket.find(OpenFor(c)) { t.touch() } else {
         notFound
         precondition c != ""
       }

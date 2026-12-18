@@ -20,16 +20,16 @@ system S {
   tenancy by user.tenantId of Org
   subdomain M {
     context C${ctxHead} {
-      aggregate Org with crudish { name: string  implements tenantRegistry }
+      aggregate Org is tenantRegistry has crud { name: string }
       ${docDecl}
     }
   }
 }`;
 
-describe("`with shareable` macro", () => {
+describe("`has shareable` macro", () => {
   it("tags the host and emits the share surface beside it, expanded once", async () => {
     const { model, errors } = await parseString(
-      system("", "aggregate Doc with tenantOwned, shareable, crudish { title: string }"),
+      system("", "aggregate Doc is tenantOwned has shareable, crud { title: string }"),
     );
     expect(errors).toEqual([]);
     const aggs = new Map(
@@ -42,21 +42,21 @@ describe("`with shareable` macro", () => {
   it("is refused without a `tenancy by`", async () => {
     const { diagnostics } = await parseString(`
 context C {
-  aggregate Doc with tenantOwned, shareable { title: string }
+  aggregate Doc is tenantOwned has shareable { title: string }
 }`);
     expect(diagnostics.map((d) => d.code)).toContain("loom.shareable-no-tenancy");
   });
 
   it("refuses `implements shareable`", async () => {
     const { diagnostics } = await parseString(
-      system("", "aggregate Doc with tenantOwned { title: string  implements shareable }"),
+      system("", "aggregate Doc is tenantOwned { title: string  implements shareable }"),
     );
     expect(diagnostics.map((d) => d.code)).toContain("loom.unknown-capability");
   });
 
-  it("refuses `with shareable` on a context", async () => {
+  it("refuses `has shareable` on a context", async () => {
     const { diagnostics } = await parseString(
-      system(" with shareable", "aggregate Doc with tenantOwned { title: string }"),
+      system(" has shareable", "aggregate Doc is tenantOwned { title: string }"),
     );
     expect(diagnostics.map((d) => d.code)).toContain("loom.macro-target-mismatch");
   });

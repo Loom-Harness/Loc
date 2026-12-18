@@ -1,6 +1,6 @@
 // An expected-failure entry point that answers a BOUND union arm — `match r {
 // Order v => { return v }  Unsettled v => { return v } }`, the shape
-// `scaffoldHandlers` mints over an operation's `T or E` — rather than a record
+// `handlers` mints over an operation's `T or E` — rather than a record
 // it constructs.  The arm is the operation's own result: on each backend its
 // error / payload fields are read off the bound value, and the aggregate's own
 // arm is built (in the domain method) from the aggregate's wire fields and read

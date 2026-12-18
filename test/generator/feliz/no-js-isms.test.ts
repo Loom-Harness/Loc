@@ -64,13 +64,13 @@ function expectNoJsIsms(app: string, label: string): void {
 // OperationForm, DestroyForm) + a WorkflowForm — the widest primitive spread.
 const SCAFFOLD = `
 system Shop {
-  api ShopApi with scaffoldApi(of: Catalog)
+  api ShopApi has routes(of: Catalog)
   subdomain Catalog {
-    context Cat with scaffoldHandlers {
+    context Cat has handlers {
       enum Status { active inactive }
       valueObject Contact { email: string  phone: string }
-      aggregate Category with crudish { name: string  derived display: string = name }
-      aggregate Product with crudish {
+      aggregate Category has crud { name: string  derived display: string = name }
+      aggregate Product has crud {
         name:     string
         price:    money
         inStock:  bool
@@ -82,8 +82,6 @@ system Shop {
         operation deactivate() { inStock := false }
         operation rename(newName: string) { name := newName }
       }
-      repository Products for Product { }
-      repository Categories for Category { }
       workflow restock transactional {
         create(sku: string, qty: int) { precondition qty > 0  let p = Product.create(name: sku, price: 0, status: Status.active, contact: Contact { email: sku, phone: sku }) }
       }
@@ -91,7 +89,7 @@ system Shop {
   }
   storage db { type: postgres }
   resource catState { for: Cat, kind: state, use: db }
-  ui WebApp with scaffold(aggregates: [Product, Category], workflows: [restock]) {
+  ui WebApp has scaffold(aggregates: [Product, Category], workflows: [restock]) {
     api Shop: ShopApi
   }
   deployable api { platform: node contexts: [Cat] dataSources: [catState] serves: ShopApi port: 3000 }
@@ -106,9 +104,9 @@ system Shop {
 // primitives).
 const RICH = `
 system Shop {
-  api ShopApi with scaffoldApi(of: Catalog)
+  api ShopApi has routes(of: Catalog)
   subdomain Catalog {
-    context Cat with scaffoldHandlers {
+    context Cat has handlers {
       enum Status { active inactive }
       aggregate Product {
         name:   string
@@ -122,7 +120,6 @@ system Shop {
         // silently emitted a give-up comment where it meant to emit a button.
         destroy { }
       }
-      repository Products for Product { }
     }
   }
   storage db { type: postgres }
@@ -178,11 +175,10 @@ system Shop {
 const CURRENT_USER = `
 system Shop {
   user { id: string  email: string }
-  api ShopApi with scaffoldApi(of: Catalog)
+  api ShopApi has routes(of: Catalog)
   subdomain Catalog {
-    context Cat with scaffoldHandlers {
+    context Cat has handlers {
       aggregate Product { name: string }
-      repository Products for Product { }
     }
   }
   storage db { type: postgres }

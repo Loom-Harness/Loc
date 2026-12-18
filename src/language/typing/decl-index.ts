@@ -16,6 +16,7 @@ import { lowerFirst, plural, snake } from "../../util/naming.js";
 import { TENANT_MEMBERSHIP_CAPABILITY } from "../../util/principal.js";
 import { routeSegmentFor } from "../../util/storage-names.js";
 import { builtinDecl, builtinEnumsDeclaring } from "../builtin-libraries.js";
+import { headerCalls } from "../decl-header.js";
 import type {
   Aggregate,
   Api,
@@ -35,6 +36,7 @@ import type {
   Repository,
   Resource,
   Retrieval,
+  RoleDecl,
   TenancyDecl,
   UserBlock,
   ValueObject,
@@ -60,6 +62,7 @@ import {
   isRepository,
   isResource,
   isRetrieval,
+  isRolesBlock,
   isSubdomain,
   isSystem,
   isTenancyDecl,
@@ -110,10 +113,13 @@ export class DeclIndex {
   /** Every enum declaring a value of this name (bare enum-value references). */
   private readonly enumValueOwners = new Map<string, EnumDecl[]>();
   readonly users: UserBlock[] = [];
+  readonly roleDecls: RoleDecl[] = [];
   /** `tenancy by … of <Registry>` — composed like `users` (one system). */
   readonly tenancies: TenancyDecl[] = [];
-  /** Aggregates declared `with tenantMembership(...)`. */
+  /** Aggregates declared `has tenantMembership(...)`. */
   readonly membershipHosts: Aggregate[] = [];
+  /** The aggregates a `membership using` entry binds. */
+  private readonly membershipEntries = new Set<string>();
   readonly resources: Resource[] = [];
   readonly apis: Api[] = [];
   readonly contexts: BoundedContext[] = [];
@@ -141,6 +147,7 @@ export class DeclIndex {
     for (const n of members) {
       if (isSystem(n)) this.collectUsers(n.members);
       else if (isUserBlock(n)) this.users.push(n);
+      else if (isRolesBlock(n)) this.roleDecls.push(...n.decls);
       else if (isTenancyDecl(n)) this.tenancies.push(n);
     }
   }
@@ -155,17 +162,25 @@ export class DeclIndex {
   private collect(members: readonly AstNode[]): void {
     for (const n of members) {
       if (isSystem(n)) this.collect(n.members);
-      else if (isSubdomain(n)) this.collect(n.contexts);
-      else if (isBoundedContext(n)) {
+      else if (isSubdomain(n)) {
+        // A `tenancy using` block's `membership using M(…)` makes M the
+        // membership host, as `with tenantMembership` on M does.
+        for (const t of n.tenancies)
+          for (const e of t.entries)
+            if (e.kind === "membership" && e.binding?.name)
+              this.membershipEntries.add(e.binding.name);
+        this.collect(n.contexts);
+      } else if (isBoundedContext(n)) {
         this.contexts.push(n);
         this.collect(n.members);
       } else if (isUserBlock(n)) this.users.push(n);
+      else if (isRolesBlock(n)) this.roleDecls.push(...n.decls);
       else if (isTenancyDecl(n)) this.tenancies.push(n);
       else if (isResource(n)) this.resources.push(n);
       else if (isApi(n)) this.apis.push(n);
       else if (isAggregate(n)) {
         this.add(n.name, n);
-        if (n.withClause?.calls.some((c) => c.name === TENANT_MEMBERSHIP_CAPABILITY))
+        if (headerCalls(n.header).some((c) => c.name === TENANT_MEMBERSHIP_CAPABILITY))
           this.membershipHosts.push(n);
         for (const p of n.members) if (isEntityPart(p)) this.add(p.name, p);
       } else if (isEnumDecl(n)) {
@@ -299,7 +314,7 @@ export class DeclIndex {
       name === slug || lowerFirst(name) === slug || snake(name) === slug;
     for (const api of this.apis) {
       for (const route of api.routes) {
-        // A macro-spliced route (`scaffoldGetApi`) carries a never-linked
+        // A macro-spliced route (`getRoute`) carries a never-linked
         // `{ $refText }` reference: resolve it by name.
         const ctxRef = routeContextRef(route);
         const ctx = ctxRef?.ref ?? this.contexts.find((c) => c.name === ctxRef?.$refText);
@@ -341,6 +356,11 @@ export class DeclIndex {
     return this.users[0];
   }
 
+  /** A role of the compilation unit's `roles { }` catalogue. */
+  hasRole(name: string): boolean {
+    return this.roleDecls.some((r) => r.name === name);
+  }
+
   /** The tenancy registry aggregate (`tenancy by … of <Registry>`). */
   tenancyRegistry(): Aggregate | undefined {
     return this.tenancies[0]?.registry?.ref;
@@ -350,7 +370,11 @@ export class DeclIndex {
    *  is the caller's membership role (`src/ir/plan/membership-role.ts`) whether
    *  or not the `user { }` block declares a `role` claim. */
   hasTenantMembership(): boolean {
-    return this.membershipHosts.length > 0 || (this.composedIndex?.hasTenantMembership() ?? false);
+    return (
+      this.membershipHosts.length > 0 ||
+      this.membershipEntries.size > 0 ||
+      (this.composedIndex?.hasTenantMembership() ?? false)
+    );
   }
 
   /** The ambient resource handles serving `ctx` (`resource X { for: ctx }`). */

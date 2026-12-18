@@ -1,6 +1,6 @@
 // UI / page / menu / theme / helper-import / api-body-ref checks.
 
-import { type AstNode, AstUtils, type ValidationAcceptor } from "langium";
+import { AstUtils, type ValidationAcceptor } from "langium";
 import { diagMessage } from "../../diagnostics/messages.js";
 import { apiCoveredSubdomain, apiCoveredSubdomainName } from "../api-subdomain.js";
 import type {
@@ -9,8 +9,6 @@ import type {
   Area,
   Component,
   I18nBlock,
-  Layout,
-  MenuBlock,
   Model,
   NameRef,
   Page,
@@ -26,11 +24,9 @@ import type {
 import {
   isActionDecl,
   isAggregate,
-  isArea,
   isComponent,
   isMemberSuffix,
   isNameRef,
-  isPage,
   isPostfixChain,
 } from "../generated/ast.js";
 import { isWalkerPrimitive } from "../walker-stdlib.js";
@@ -301,17 +297,6 @@ export function checkUi(ui: Ui, sys: System, accept: ValidationAcceptor): void {
   };
   checkPageScope(ui.members, `ui '${ui.name}'`);
 
-  // At most one ui-level menu block (Rule 8 part).
-  const menuBlocks = ui.members.filter((m) => m.$type === "MenuBlock");
-  if (menuBlocks.length > 1) {
-    for (const extra of menuBlocks.slice(1)) {
-      accept("error", diagMessage("loom.ui-menu-duplicate", { name: ui.name }), {
-        node: extra,
-        code: "loom.ui-menu-duplicate",
-      });
-    }
-  }
-
   // UI api parameter checks.
   //   - Param names unique within the ui (`api Sales: …` declared twice).
   //   - apiRef cross-ref must resolve (handled by Langium linker; the
@@ -414,7 +399,6 @@ export function checkUi(ui: Ui, sys: System, accept: ValidationAcceptor): void {
   // them through the same accept() pipeline.
   for (const m of ui.members) {
     if (m.$type === "Page") checkPage(m, ui, accept);
-    else if (m.$type === "MenuBlock") checkMenuBlock(m, ui, accept);
     else if (m.$type === "UiNotification") checkUiNotification(m, ui, accept);
     else if (m.$type === "Store") checkStore(m, accept);
   }
@@ -562,119 +546,6 @@ export function checkPage(p: Page, ui: Ui, accept: ValidationAcceptor): void {
   // so it gets its own name-uniqueness check (named-actions-and-stores.md,
   // Proposal A Stage 1, Fix 2).
   checkDuplicateActions(p.props.filter(isActionDecl), `page '${p.name}'`, accept);
-
-  // PageMenuMeta key names — only `section` / `label` / `order` /
-  // `hidden` are recognised (parser accepts any LooseName via the
-  // soft-keyword rule).
-  const allowedMenuMetaKeys = new Set(["section", "label", "order", "hidden"]);
-  for (const prop of p.props) {
-    if (prop.$type !== "PageMenuMeta") continue;
-    for (const entry of prop.entries) {
-      if (!allowedMenuMetaKeys.has(entry.name)) {
-        accept(
-          "error",
-          diagMessage("loom.page-menu-key-unknown", {
-            key: entry.name,
-            name: p.name,
-            known: [...allowedMenuMetaKeys].join(", "),
-          }),
-          { node: entry, property: "name", code: "loom.page-menu-key-unknown" },
-        );
-      }
-    }
-  }
-
-  // LayoutProp admits two preset values (`default` /
-  // `none`) plus the name of any `layout <Name> { … }` SystemMember
-  // declared in the same system.  Resolution is system-scope: walk
-  // up the AST to the enclosing System and look for a matching
-  // Layout declaration.
-  //
-  // The v1 restriction "no `layout:` on scaffold-synthesised pages"
-  // is intentionally dropped — named layouts make
-  // `Home: layout AdminFrame` meaningful (a scaffold Home page can
-  // now opt into a custom chrome).
-  const system = ui.$container;
-  const declaredLayouts = new Set<string>();
-  if (system?.$type === "System") {
-    for (const m of system.members) {
-      if (m.$type === "Layout") declaredLayouts.add(m.name);
-    }
-  }
-  for (const prop of p.props) {
-    if (prop.$type !== "LayoutProp") continue;
-    const v = prop.value;
-    const isPreset = v === "default" || v === "none";
-    if (!isPreset && !declaredLayouts.has(v)) {
-      const known = ["default", "none", ...declaredLayouts].join(", ");
-      accept("error", diagMessage("loom.page-layout-unknown", { layout: v, name: p.name, known }), {
-        node: prop,
-        property: "value",
-        code: "loom.page-layout-unknown",
-      });
-    }
-  }
-}
-
-/** Every page name a `menu { … }` link may spell, in the order the scope
- *  provider offers them: a page's bare name, plus its area-qualified dotted
- *  name when it lives inside one (`Orders.List`).  Mirrors the `MenuLink.page`
- *  branch of `DddScopeProvider.getScope` — the two must agree, or the error
- *  lists names that do not link. */
-function linkablePageNames(ui: Ui): string[] {
-  const names: string[] = [];
-  const collect = (members: readonly AstNode[], areaPath: readonly string[]): void => {
-    for (const m of members) {
-      if (isPage(m)) {
-        names.push(m.name);
-        if (areaPath.length > 0) names.push(`${areaPath.join(".")}.${m.name}`);
-      } else if (isArea(m)) {
-        collect(m.members, [...areaPath, m.name]);
-      }
-    }
-  };
-  collect(ui.members, []);
-  return names;
-}
-
-export function checkMenuBlock(block: MenuBlock, ui: Ui, accept: ValidationAcceptor): void {
-  // Rule 8 — every page-link in a menu block must reference a page.
-  // The linker already reports an unresolved cross-reference, but its message
-  // ("Could not resolve reference to Page named 'CloseProject'") does not say
-  // what IS linkable — and the scaffolded pages a menu most wants to link are
-  // named by ROLE inside a per-aggregate area (`Orders.List`), so the name the
-  // author reaches for is almost never the one that resolves (finding C2).
-  // This check names the alternatives.
-  const linkable = linkablePageNames(ui);
-  for (const section of block.sections) {
-    for (const link of section.links) {
-      if (link.page && !link.page.ref) {
-        accept(
-          "error",
-          diagMessage("loom.menu-link-unresolved", {
-            name: link.page.$refText,
-            uiName: ui.name,
-            linkable: linkable.length > 0 ? linkable.map((n) => `'${n}'`).join(", ") : "none",
-          }),
-          { node: link, property: "page", code: "loom.menu-link-unresolved" },
-        );
-      }
-      // MenuLinkProp key names — only `label` / `order` recognised.
-      const allowedLinkKeys = new Set(["label", "order"]);
-      for (const prop of link.props ?? []) {
-        if (!allowedLinkKeys.has(prop.name)) {
-          accept(
-            "error",
-            diagMessage("loom.menu-link-property-unknown", {
-              prop: prop.name,
-              known: [...allowedLinkKeys].join(", "),
-            }),
-            { node: prop, property: "name", code: "loom.menu-link-property-unknown" },
-          );
-        }
-      }
-    }
-  }
 }
 
 /** Validate `<paramName>.<aggregate>.<op>` body
@@ -742,49 +613,6 @@ export function checkApiBodyRefs(p: Page, ui: Ui, accept: ValidationAcceptor): v
           allowed: allowed.join(", "),
         }),
         { node: opSuffix, property: "member", code: "loom.ui-api-operation-unknown" },
-      );
-    }
-  }
-}
-
-/** Validate a named `layout <Name> { … }` SystemMember. */
-export function checkLayout(layout: Layout, accept: ValidationAcceptor): void {
-  if (layout.name === "default" || layout.name === "none") {
-    accept("error", diagMessage("loom.layout-name-reserved", { name: layout.name }), {
-      node: layout,
-      property: "name",
-      code: "loom.layout-name-reserved",
-    });
-  }
-  let mainCount = 0;
-  const slotCounts = new Map<string, number>();
-  for (const slot of layout.slots) {
-    if (slot.$type === "LayoutMainSlot") {
-      mainCount++;
-      continue;
-    }
-    const slotName = (slot as { name?: string }).name ?? "";
-    slotCounts.set(slotName, (slotCounts.get(slotName) ?? 0) + 1);
-  }
-  if (mainCount === 0) {
-    accept("error", diagMessage("loom.layout-main-slot-missing", { name: layout.name }), {
-      node: layout,
-      property: "name",
-      code: "loom.layout-main-slot-missing",
-    });
-  } else if (mainCount > 1) {
-    accept("error", diagMessage("loom.layout-slot-duplicate#main", { name: layout.name }), {
-      node: layout,
-      property: "name",
-      code: "loom.layout-slot-duplicate",
-    });
-  }
-  for (const [slotName, count] of slotCounts) {
-    if (count > 1) {
-      accept(
-        "error",
-        diagMessage("loom.layout-slot-duplicate", { name: layout.name, slot: slotName }),
-        { node: layout, property: "name", code: "loom.layout-slot-duplicate" },
       );
     }
   }

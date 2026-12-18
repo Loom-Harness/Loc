@@ -3,8 +3,8 @@
 // Takes no arguments: which locales exist is a fact about the SYSTEM (the
 // translator tree plus the source language), not about the call site, and the
 // app shell already mounts the same control in its header when two or more
-// locales ship.  The primitive exists so a layout without the default header (a
-// `layout: none` page, a custom header slot) can still offer the choice.
+// locales ship.  The primitive exists so a frame or page without the default header
+// (a `frame: none` page, a custom banner) can still offer the choice.
 //
 // Every `walkBody` target binds it through the REQUIRED `renderLocaleSwitcher`
 // seam (`_walker/target.ts`) into its generated locale runtime, which lists each

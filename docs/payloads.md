@@ -39,7 +39,7 @@ record. They are **not** admissible as a stored aggregate field type.
 ### `<Agg>Response` — the read record
 
 Every exposed aggregate and entity part has a declared `response
-<Agg>Response` record (spliced by `scaffoldHandlers`, or written by
+<Agg>Response` record (spliced by `handlers`, or written by
 hand): its read contract. Every backend's response
 DTO and serializer render its rows — `id`, then the record's fields in order —
 so the JSON an aggregate takes on the network is identical across Hono, .NET,
@@ -51,14 +51,14 @@ carrier argument projects through when it names an aggregate.
 
 What a route accepts is a declared `command` / `query` record too:
 `Create<Agg>Command` for each `create`, `<Op><Agg>Command` for each public
-operation, `Get<Agg>ByIdQuery` for the by-id read (spliced by `scaffoldHandlers`
+operation, `Get<Agg>ByIdQuery` for the by-id read (spliced by `handlers`
 beside the response record, or written by hand). The reference OpenAPI document
 (`contracts/<deployable>.openapi.json`) carries every one as a request schema, with
 a `<Workflow>Command` entry for each command-started workflow built from its
 `create` parameters. So
 
 ```
-aggregate Order with crudish {
+aggregate Order has crud {
   label: string
   qty: int
   note: string?
@@ -235,6 +235,33 @@ type (EF, Ecto `limit`/`offset`, …) — each maps to this one DTO.
 | Phoenix / Ecto | `limit`/`offset` query + a `count` query; controller maps the page to the envelope |
 | Python / FastAPI | `PagedResult[T]` |
 | Java / Spring | `Paged<T>` over Spring Data paging |
+
+### The implicit list read follows the binding's `shape:`
+
+An aggregate's implicit `all` pages in SQL (`LIMIT`/`OFFSET` plus a count), so it
+answers the `paged` envelope only when its rows live in one relational table.
+The saving shape is declared on the context's `resource` binding
+(`shape: { Cart: document }`), so **editing the binding changes the list wire**:
+
+```ddd
+aggregate Cart with crud { name: string }
+// resource … { for: Shopping, kind: state, use: pg }                              → GET /carts answers { items, page, pageSize, total, totalPages }
+// resource … { for: Shopping, kind: state, use: pg, shape: { Cart: document } }   → GET /carts answers [ { … }, … ]
+```
+
+| Aggregate | `GET /<plural>` answers |
+|---|---|
+| relational (the default) | the `paged` envelope |
+| `shape: document` or `shape: embedded` on its binding | a bare `T[]` — the whole tree (or the jsonb part) is read as rows and cannot be sliced by `LIMIT`/`OFFSET` |
+| `persistedAs: eventLog` | a bare `T[]` — the stream is folded per aggregate |
+| a TPC (`inheritanceUsing: ownTable`) subtype | a bare `T[]` — the polymorphic base reader merges the tables before paging |
+
+A page that reads such a list through `QueryView` pages on the client; a
+`queryHandler … paged` over a document aggregate still answers the envelope,
+paged by the repository's synthesised find. Clients and generated pages are typed
+from the declared contract, so a change of `shape:` regenerates both sides
+together; a hand-written client that read `items` off the list must be updated
+when the binding flips an aggregate to `document` or `embedded`.
 
 The **frontend** side of that guarantee is `QueryView`'s `data:` binding: a page
 body reads the rows and the page metadata (`rows.total`, `rows.totalPages`) off

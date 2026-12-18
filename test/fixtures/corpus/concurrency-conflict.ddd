@@ -19,14 +19,13 @@
 // `{ ifMatch: v }` is the e2e call's third argument — it sends `If-Match: "v"`.
 system ConcurrencyConflictSystem {
   subdomain Notes {
-    context Notes with scaffoldHandlers {
-      aggregate Note with versioned, crudish {
+    context Notes has handlers {
+      aggregate Note is versioned has crud {
         text: string
       }
-      repository NoteRepo for Note { }
     }
   }
-  api NotesApi with scaffoldApi(of: Notes)
+  api NotesApi has routes(of: Notes)
   storage pg { type: postgres }
   resource notesState { for: Notes, kind: state, use: pg }
   deployable d {
@@ -55,7 +54,7 @@ system ConcurrencyConflictSystem {
     expect(kept.text).toBe("second")
     expect(kept.rowVersion).toBe(moved.rowVersion)
 
-    // The two crudish routes the case does not otherwise reach (the api-caller
+    // The two crud routes the case does not otherwise reach (the api-caller
     // census wants every derived route driven): the collection read sees the
     // one row, and the delete takes it away.
     let listed = api.notes.all()

@@ -6,8 +6,8 @@ import { defineMacro } from "../../api/index.js";
  * chain — `scaffold(subdomains: [S])` itself fans this macro across
  * the user-supplied subdomain list.
  *
- * Unfolding `with scaffoldSubdomain(of: Sales)` produces one
- * `with scaffoldContext(of: <Ctx>)` per context inside Sales. */
+ * Unfolding `has scaffoldSubdomain(of: Sales)` produces one
+ * `has scaffoldContext(of: <Ctx>)` per context inside Sales. */
 export default defineMacro({
   name: "scaffoldSubdomain",
   target: "ui",

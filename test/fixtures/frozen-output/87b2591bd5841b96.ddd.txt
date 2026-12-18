@@ -2,8 +2,7 @@
 system Shop {
   subdomain Sales {
     context Sales {
-      aggregate Order audited with crudish { reference: string  quantity: int }
-      repository Orders for Order { }
+      aggregate Order audited has crud { reference: string  quantity: int }
     }
   }
   storage db { type: postgres }

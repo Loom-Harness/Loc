@@ -18,20 +18,21 @@ import { parseValid } from "../../_helpers/index.js";
 
 const system = (platform: string, body: string): string => `
 system S {
+  roles { doctor }
   user { id: string  role: string  permissions: string[] }
   subdomain Care {
     sensitivity { health }
-    context Clinic with scaffoldHandlers {
-      aggregate Patient with scaffoldHandlers {
+    context Clinic has handlers {
+      aggregate Patient has handlers {
         name: string
-        diagnosis: string sensitive(health) mask unless currentUser.role == "doctor"
+        diagnosis: string sensitive(health) mask unless currentUser.role == doctor
         note: string internal = ""
         create(name: string, diagnosis: string) { name := name  diagnosis := diagnosis }
         operation touch() { ${body} }
       }
     }
   }
-  api CareApi with scaffoldApi(of: Care)
+  api CareApi has routes(of: Care)
   storage primary { type: postgres }
   resource clinicState { for: Clinic, kind: state, use: primary }
   deployable d {

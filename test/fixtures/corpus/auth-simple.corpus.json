@@ -49,7 +49,7 @@
         }
       },
       {
-        "label": "generic update gate — `crudish(requires: Policy)`",
+        "label": "generic update gate — `crud(requires: Policy)`",
         "seed": {
           "path": "/api/notes",
           "body": {
@@ -63,7 +63,7 @@
         }
       },
       {
-        "label": "`crudish(requires: Policy)` create",
+        "label": "`crud(requires: Policy)` create",
         "method": "POST",
         "path": "/api/notes",
         "body": {
@@ -76,7 +76,7 @@
         }
       },
       {
-        "label": "`crudish(requires: Policy)` destroy",
+        "label": "`crud(requires: Policy)` destroy",
         "seed": {
           "path": "/api/notes",
           "body": {

@@ -12,26 +12,25 @@
 // workflow.
 system ConcurrencyWorkflowIfMatchSystem {
   subdomain Docs {
-    context Docs with scaffoldHandlers {
-      aggregate Doc with crudish {
+    context Docs has handlers {
+      aggregate Doc has crud {
         title: string
 
         operation rename(t: string) { title := t }
       }
-      repository DocRepo for Doc { }
 
       // Both rows are loaded and changed by the one body.
       workflow renameBoth {
         create(a: Doc id, b: Doc id, t: string) {
-          let first = DocRepo.get(a)
-          let second = DocRepo.get(b)
+          let first = Doc.get(a)
+          let second = Doc.get(b)
           first.rename(t)
           second.rename(t)
         }
       }
     }
   }
-  api DocsApi with scaffoldApi(of: Docs)
+  api DocsApi has routes(of: Docs)
   storage pg { type: postgres }
   resource docsState { for: Docs, kind: state, use: pg }
   deployable d {

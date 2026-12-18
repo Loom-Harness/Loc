@@ -28,15 +28,14 @@ const CODE = "loom.page-primitive-unknown-arg";
 const wrap = (uiBody: string) => `
 system Demo {
   subdomain S {
-    context C with scaffoldHandlers {
+    context C has handlers {
       aggregate Customer {
         name: string
         operation archive() { }
       }
-      repository Customers for Customer { }
     }
   }
-  api A with scaffoldApi(of: S)
+  api A has routes(of: S)
   ui Web {
     framework: react
     api Shop: A

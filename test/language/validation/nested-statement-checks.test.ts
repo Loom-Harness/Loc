@@ -13,7 +13,7 @@ system Demo {
   subdomain S {
     context C {
       valueObject Coin { amount: int }
-      aggregate Account with crudish {
+      aggregate Account has crud {
         n: int
         tags: string[]
         coin: Coin?
@@ -21,7 +21,6 @@ system Demo {
           ${body}
         }
       }
-      repository Accounts for Account
     }
   }
 }`;

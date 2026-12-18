@@ -88,7 +88,6 @@ import {
   SVELTE_LIB_TOAST,
   svelteLibForms,
 } from "./emit-templates.js";
-import { emitSvelteNamedLayouts } from "./layouts-emitter.js";
 import {
   renderSvelteLocaleStore,
   renderSvelteLocaleSwitcher,
@@ -213,8 +212,7 @@ export function generateSvelteFromContract(
   // Empty catalog → no runtime, walk sites pass `undefined` and output stays
   // byte-identical to pre-i18n.
   const i18nEnabled =
-    collectUiMessages(ui, contractUi.layouts).length > 0 ||
-    uiUsesLocaleSwitcher(ui, contractUi.components);
+    collectUiMessages(ui).length > 0 || uiUsesLocaleSwitcher(ui, contractUi.components);
   // Two or more locales ship (the source plus a translated catalog): the shell
   // header carries the `LocaleSwitcher` and the routed tree re-renders on a
   // switch.  Set where the translated catalogs are emitted, below.
@@ -223,7 +221,6 @@ export function generateSvelteFromContract(
   // generator for the rationale) — never flips the runtime on by itself.
   pack.setChromeI18n(i18nEnabled);
   const formScope = {
-    layouts: contractUi.layouts,
     model: walkerModelOfContract(contract, contextNames, "contexts"),
     sentences: pack.manifest.sentenceChrome ?? [],
     implicitModelText: svelteTarget.modelTextImplicitSites === true,
@@ -352,21 +349,6 @@ export function generateSvelteFromContract(
     );
   }
 
-  // Named layouts (`layout <Name> { … }`) → a `(<name>)/+layout.svelte`
-  // route group whose pages route in via groupForLayout.  No-op when no
-  // page selects a named layout (the default (app) chrome is untouched).
-  for (const [path, content] of emitSvelteNamedLayouts({
-    ui,
-    layouts: contractUi.layouts,
-    pack,
-    model: walkerModel,
-    topLevelComponents: contractUi.components,
-    i18nEnabled,
-    ...(base !== undefined ? { routeBase: base } : {}),
-  })) {
-    out.set(path, content);
-  }
-
   // Playwright e2e harness — same testid-keyed page-object surface
   // the react projects ship; the ui-e2e spec renderer (system layer)
   // adds the per-system `<sys>.ui.spec.ts` next to these.
@@ -458,8 +440,7 @@ export function generateSvelteFromContract(
   }
 
   // App shell — the chrome group's layout, driven by the same nav
-  // derivation rules as the react AppShell (explicit ui.menu wins;
-  // default grouping otherwise).
+  // derivation rules as the react AppShell.
   // `authUi` enables per-link gating: `deriveSidebarFromUi` renders a
   // `requiresJs` condition on any nav entry whose linked page declares a
   // `requires` gate, so the app-shell can hide a forbidden page's link.
@@ -483,8 +464,7 @@ export function generateSvelteFromContract(
     )
     .map((name) => ({ name }));
   const hasWorkflowsIndex = ui.pages.some((p) => kindOf(p).kind === "workflows-index");
-  // With no explicit `ui.menu` block the ui's own custom pages MERGE into the
-  // default grouping instead of replacing it (M-FT.6 / finding C1).
+  // The ui's own custom pages MERGE into the default grouping.
   const sidebarOverride = deriveSidebarFromUi(
     ui,
     pageCtx,
@@ -570,7 +550,7 @@ export function generateSvelteFromContract(
       localeSwitchable,
     }),
   );
-  // The gateway's apps, when a page or layout renders `Apps {}`.
+  // The gateway's apps, when a page renders `Apps {}`.
   if ([...out.values()].some((c) => c.includes("components/Apps.svelte"))) {
     out.set(SVELTE_APPS_PATH, renderSvelteApps(i18nEnabled));
   }

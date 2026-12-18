@@ -38,18 +38,17 @@ const BACKENDS = ["node", "python", "java", "dotnet", "elixir"] as const;
 const wrap = (ctxBody: string, platform: string, apiBody = ""): string => `
 system RP {
   subdomain D {
-    context Sales with scaffoldHandlers {
-      aggregate Order with crudish {
+    context Sales has handlers {
+      aggregate Order has crud {
         name: string
         operation place() { emit OrderPlaced { orderRef: id, label: name } }
       }
-      repository Orders for Order { }
       criterion OrdersByName(name: string) of Order = this.name == name
       event OrderPlaced { orderRef: Order id  label: string }
       ${ctxBody}
     }
   }
-  api A with scaffoldApi(of: D)${apiBody ? ` {\n${apiBody}\n  }` : ""}
+  api A has routes(of: D)${apiBody ? ` {\n${apiBody}\n  }` : ""}
   storage pg { type: postgres }
   storage files { type: s3, config: { bucket: "app-files" } }
   resource salesState { for: Sales, kind: state, use: pg }
@@ -93,7 +92,7 @@ const POSITIVE_CASES: Record<string, Case> = {
   },
   "CommandHandlerIR.statements": {
     body: `commandHandler Stash(name: string): int {
-      let matches = Orders.all(OrdersByName(name))
+      let matches = Order.all(OrdersByName(name))
       salesFiles.put("k/" + name, name)
       return matches.count
     }`,
@@ -101,7 +100,7 @@ const POSITIVE_CASES: Record<string, Case> = {
   },
   "QueryHandlerIR.statements": {
     body: `queryHandler Peek(name: string): int {
-      let matches = Orders.all(OrdersByName(name))
+      let matches = Order.all(OrdersByName(name))
       let blob = salesFiles.get("k/" + name)
       return matches.count
     }`,
@@ -134,15 +133,15 @@ const REFUSED_CASES: Record<string, Case> = {
   },
   "OperationIR.statements": {
     body: `aggregate Box { label: string  operation stash() { salesFiles.put("k", this.label) } }
-      repository Boxes for Box { }`,
+     `,
   },
   "DerivedIR.expr": {
     body: `aggregate Box { label: string  derived url: string = salesFiles.signedUrl(this.label) }
-      repository Boxes for Box { }`,
+     `,
   },
   "InvariantIR.expr": {
     body: `aggregate Box { label: string  invariant salesFiles.list("k").count == 0 }
-      repository Boxes for Box { }`,
+     `,
   },
   "DomainServiceOperationIR.body": {
     body: `domainService Archiver {
@@ -151,7 +150,7 @@ const REFUSED_CASES: Record<string, Case> = {
   },
   "CommandHandlerIR.returnValue": {
     body: `commandHandler Stash(name: string): json? {
-      let matches = Orders.all(OrdersByName(name))
+      let matches = Order.all(OrdersByName(name))
       return salesFiles.get("k/" + name)
     }`,
     api: `route POST "/stash/{name}" -> Sales.Stash`,
@@ -283,13 +282,11 @@ describe("loom.resource-verb-invalid — raw verb on an in-system-bound api reso
   const apiSrc = (call: string) => `
 system AC {
   subdomain D {
-    context Orders with scaffoldHandlers {
-      aggregate Order with crudish { code: string }
-      repository Orders for Order { }
+    context Orders has handlers {
+      aggregate Order has crud { code: string }
     }
-    context Shipping with scaffoldHandlers {
-      aggregate Shipment with crudish { orderCode: string }
-      repository Shipments for Shipment { }
+    context Shipping has handlers {
+      aggregate Shipment has crud { orderCode: string }
       workflow fulfil {
         create(code: string) {
           let fetched = ${call}
@@ -298,7 +295,7 @@ system AC {
       }
     }
   }
-  api OrdersApi with scaffoldApi(of: D)
+  api OrdersApi has routes(of: D)
   storage pg { type: postgres }
   resource ordersState   { for: Orders,   kind: state, use: pg }
   resource shippingState { for: Shipping, kind: state, use: pg }

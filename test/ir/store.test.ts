@@ -32,8 +32,8 @@ const frameworkClause = (frontend: string) =>
 
 const wrap = (ui: string, frontend = "react") => `
 system Demo {
-  subdomain S { context C with scaffoldHandlers { aggregate Order with crudish { customerId: string } } }
-  api A with scaffoldApi(of: S)
+  subdomain S { context C has handlers { aggregate Order has crud { customerId: string } } }
+  api A has routes(of: S)
   ui Web {
     ${frameworkClause(frontend)}api C: A
     ${ui}
@@ -261,8 +261,8 @@ describe("store — validation negatives", () => {
     // store on LiveView is clean.
     const liveview = `
 system Demo {
-  subdomain S { context C with scaffoldHandlers { aggregate Order with crudish { customerId: string } } }
-  api A with scaffoldApi(of: S)
+  subdomain S { context C has handlers { aggregate Order has crud { customerId: string } } }
+  api A has routes(of: S)
   ui Web {
     api C: A
     store Cart { state { count: int = 0 } action bump() { count += 1 } }
@@ -308,8 +308,8 @@ system Demo {
     // here is acyclic, so only the cross-store gate fires.)
     const mk = (body: string) => `
 system Demo {
-  subdomain S { context C with scaffoldHandlers { aggregate Order with crudish { customerId: string } } }
-  api A with scaffoldApi(of: S)
+  subdomain S { context C has handlers { aggregate Order has crud { customerId: string } } }
+  api A has routes(of: S)
   ui Web {
     api C: A
     ${body}
@@ -362,9 +362,9 @@ system Demo {
     const asyncSystem = (frontend: string, route: string, arms: string, op = "reserve()") => `
 system Demo {
   subdomain S {
-    context C with scaffoldHandlers {
+    context C has handlers {
       error OrderMissing { missingRef: string }
-      aggregate Order with crudish {
+      aggregate Order has crud {
         customerId: string
         operation reserve(): Order or OrderMissing {
           return OrderMissing { missingRef: customerId }
@@ -372,7 +372,7 @@ system Demo {
       }
     }
   }
-  api A with scaffoldApi(of: S)
+  api A has routes(of: S)
   ui Web {
     ${frameworkClause(frontend)}api C: A
     page P${route.includes(":id") ? "(id: Order id)" : ""} {
@@ -433,15 +433,15 @@ ${arms}
     const compSys = (frontend: string) => `
 system Demo {
   subdomain S {
-    context C with scaffoldHandlers {
+    context C has handlers {
       error OrderMissing { missingRef: string }
-      aggregate Order with crudish {
+      aggregate Order has crud {
         customerId: string
         operation reserve(): Order or OrderMissing { return OrderMissing { missingRef: customerId } }
       }
     }
   }
-  api A with scaffoldApi(of: S)
+  api A has routes(of: S)
   ui Web {
     ${frameworkClause(frontend)}api C: A
     component Confirmer(order: Order) {

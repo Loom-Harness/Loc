@@ -18,14 +18,13 @@
 //     and decodes it on the channel path.
 system JavaShadowedTypeNames {
   subdomain Core {
-    context Books with scaffoldHandlers {
+    context Books has handlers {
       valueObject Map { label: string, weight: int }
 
       aggregate Embedded {
         name: string
         create(name: string) { }
       }
-      repository Embeddeds for Embedded { }
 
       event Objects { holder: Holder id, item: Embedded id, tag: Map }
 
@@ -37,7 +36,6 @@ system JavaShadowedTypeNames {
           emit Objects { holder: id, item: item, tag: tag }
         }
       }
-      repository Holders for Holder { }
 
       event Optional { ledger: Ledger id, item: Embedded id }
       event Credited { ledger: Ledger id, amount: int }
@@ -55,7 +53,6 @@ system JavaShadowedTypeNames {
         apply(e: Optional) { balance := 0 }
         apply(e: Credited) { balance := balance + e.amount }
       }
-      repository Ledgers for Ledger
 
       channel Marks {
         carries: Objects
@@ -70,7 +67,7 @@ system JavaShadowedTypeNames {
       }
     }
   }
-  api BooksApi with scaffoldApi(of: Core)
+  api BooksApi has routes(of: Core)
   storage pg { type: postgres }
   storage bus { type: kafka }
   resource booksState { for: Books, kind: state, use: pg }

@@ -39,27 +39,26 @@ import { nodeFile } from "../../_helpers/node-layout.js";
 
 // --- fixtures --------------------------------------------------------------
 
-/** `mask unless` on a non-relational saving shape.  `__SHAPE__` is the
- *  aggregate's shape clause; everything else is held constant so the three
- *  cases differ ONLY in the axis under test. */
-const maskSource = (shapeClause: string, extra = ""): string => `
+/** `mask unless` on a non-relational saving shape.  `header` is the aggregate's
+ *  header and `layout` the binding's layout clause; everything else is held
+ *  constant so the three cases differ ONLY in the axis under test. */
+const maskSource = (header: string, extra = "", layout = ""): string => `
 system MaskShape {
   user { id: string  role: string  permissions: string[] }
   subdomain Cms {
     permissions { unmask }
-    context Cms with scaffoldHandlers {
-      aggregate Article ${shapeClause} {
+    context Cms has handlers {
+      aggregate Article ${header} {
         title: string
         secretNote: string mask unless currentUser.permissions.contains(permissions.unmask)
         viewCount: int = 0
         ${extra}
       }
-      repository Articles for Article { }
     }
   }
-  api CmsApi with scaffoldApi(of: Cms)
+  api CmsApi has routes(of: Cms)
   storage primary { type: postgres }
-  resource cmsState { for: Cms, kind: __KIND__, use: primary }
+  resource cmsState { for: Cms, kind: __KIND__, use: primary${layout} }
   deployable d {
     platform: node
     contexts: [Cms]
@@ -71,10 +70,14 @@ system MaskShape {
 }
 `;
 
-const DOCUMENT_SRC = maskSource("shape: document, with crudish", "").replace("__KIND__", "state");
+const DOCUMENT_SRC = maskSource("has crud", "", ", shape: { Article: document }").replace(
+  "__KIND__",
+  "state",
+);
 const EMBEDDED_SRC = maskSource(
-  "shape: embedded, with crudish",
+  "has crud",
   "contains sections: Section[]\n        entity Section { heading: string }",
+  ", shape: { Article: embedded }",
 ).replace("__KIND__", "state");
 const EVENTLOG_SRC = maskSource(
   "persistedAs: eventLog",
@@ -85,8 +88,8 @@ const EVENTLOG_SRC = maskSource(
 )
   .replace("__KIND__", "eventLog")
   .replace(
-    "    context Cms with scaffoldHandlers {",
-    `    context Cms with scaffoldHandlers {
+    "    context Cms has handlers {",
+    `    context Cms has handlers {
       event Opened { article: Article id, title: string, secretNote: string }
       event Bumped { article: Article id }`,
   );
@@ -97,18 +100,17 @@ const MIKRO_DOC_SRC = `
 system TenancyDocMikro {
   user { id: guid  tenantId: string }
   subdomain Core {
-    context Ledger with scaffoldHandlers {
-      aggregate Account shape: document, with crudish {
+    context Ledger has handlers {
+      aggregate Account has crud {
         tenantId: string
         balance: int
         filter this.tenantId == currentUser.tenantId
       }
-      repository Accounts for Account { }
     }
   }
-  api LedgerApi with scaffoldApi(of: Core)
+  api LedgerApi has routes(of: Core)
   storage primary { type: postgres }
-  resource ledgerState { for: Ledger, kind: state, use: primary }
+  resource ledgerState { for: Ledger, kind: state, use: primary, shape: { Account: document } }
   deployable d {
     platform: node { persistence: mikroorm }
     contexts: [Ledger]

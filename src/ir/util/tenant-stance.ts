@@ -10,11 +10,11 @@ import { PRINCIPAL_OPERATING_ORG } from "../../util/principal.js";
 import type { AggregateIR, EventIR, ExprIR, SystemIR, TypeIR } from "../types/loom-ir.js";
 
 /** The prelude capability that marks an aggregate as tenant-scoped
- *  (`with tenantOwned` — see `src/macros/prelude.ts`). */
+ *  (`is tenantOwned` — see `src/macros/prelude.ts`). */
 export const TENANT_OWNED_CAPABILITY = "tenantOwned";
 
 /** The prelude marker capability that names the tenant registry
- *  (`implements tenantRegistry`).  It provides no field: the registry is flat
+ *  (`is tenantRegistry`).  It provides no field: the registry is flat
  *  (D-TENANCY-FLAT).  Only the registry (the `of <Registry>` target) may carry
  *  it.  See `src/macros/prelude.ts`. */
 const TENANT_REGISTRY_CAPABILITY = "tenantRegistry";

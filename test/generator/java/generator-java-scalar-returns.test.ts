@@ -20,7 +20,7 @@ import { buildLoomModel } from "../../_helpers/ir.js";
 
 const SRC = `system RU {
   subdomain D {
-    context Shop with scaffoldHandlers {
+    context Shop has handlers {
       aggregate Order {
         code: string
         price: money
@@ -34,10 +34,9 @@ const SRC = `system RU {
           return true
         }
       }
-      repository Orders for Order { }
     }
   }
-  api A with scaffoldApi(of: D)
+  api A has routes(of: D)
   storage primary { type: postgres }
   resource st { for: Shop, kind: state, use: primary }
   deployable ruApi {

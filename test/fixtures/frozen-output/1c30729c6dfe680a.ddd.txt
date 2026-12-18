@@ -6,14 +6,13 @@
 // durable relay into the consumer's saga row.
 system SagaDurableCrossContext {
   subdomain Catalog {
-    context Catalog with scaffoldHandlers {
-      aggregate Product with crudish {
+    context Catalog has handlers {
+      aggregate Product has crud {
         sku: string
         operation record() {
           emit ProductLogged { product: id, at: now() }
         }
       }
-      repository Products for Product { }
       published event ProductLogged { product: Product id, at: datetime }
       channel History {
         carries: ProductLogged
@@ -24,17 +23,16 @@ system SagaDurableCrossContext {
       // is written by the workflow's own transaction.
       workflow Relog transactional {
         create(p: Product id) {
-          let x = Products.get(p)
+          let x = Product.get(p)
           emit ProductLogged { product: x.id, at: now() }
         }
       }
     }
   }
   subdomain Admin {
-    context AdminFeed with scaffoldHandlers {
+    context AdminFeed has handlers {
       // Gives AdminFeed a data-source binding; its saga table is the subject.
-      aggregate Note with crudish { text: string }
-      repository Notes for Note { }
+      aggregate Note has crud { text: string }
       workflow Feed {
         productId: Catalog.Product id
         seen: int
@@ -44,8 +42,8 @@ system SagaDurableCrossContext {
       }
     }
   }
-  api CatalogApi with scaffoldApi(of: Catalog)
-  api AdminApi with scaffoldApi(of: Admin)
+  api CatalogApi has routes(of: Catalog)
+  api AdminApi has routes(of: Admin)
   storage pg { type: postgres }
   resource catalogState { for: Catalog, kind: state, use: pg }
   resource adminState { for: AdminFeed, kind: state, use: pg }

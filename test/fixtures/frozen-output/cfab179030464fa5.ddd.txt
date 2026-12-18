@@ -1,11 +1,9 @@
 system PyPure {
     subdomain Sales {
-      context Sales with scaffoldHandlers {
+      context Sales has handlers {
         error CouponExpired { code: string }
         aggregate Customer { tier: string }
         aggregate Cart { subtotal: money }
-        repository Customers for Customer
-        repository Carts for Cart
         domainService Pricing {
           operation quote(cart: Cart, customer: Customer): money {
             return cart.subtotal
@@ -16,7 +14,7 @@ system PyPure {
         }
       }
     }
-    api SalesApi with scaffoldApi(of: Sales)
+    api SalesApi has routes(of: Sales)
     storage pg { type: postgres }
     resource salesState { for: Sales, kind: state, use: pg }
     deployable api {

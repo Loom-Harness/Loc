@@ -1,7 +1,7 @@
-// `scaffoldHandlers` writes a `List<Aggs>` paged query handler for every
+// `handlers` writes a `List<Aggs>` paged query handler for every
 // served single-table relational aggregate — the list read a hand-written
 // handler spells `let r = <Repo>.all()  return r` — and none for an aggregate
-// whose list read is not paged in SQL.  `scaffoldApi` routes it at
+// whose list read is not paged in SQL.  `routes` routes it at
 // `GET /<aggs>`, the path the derived list read served.
 
 import { AstUtils } from "langium";
@@ -14,26 +14,24 @@ import { parseString } from "../_helpers/parse.js";
 const SRC = `
   system Shop {
     subdomain Sales {
-      context Ordering with scaffoldHandlers {
+      context Ordering has handlers {
         aggregate Order { status: string  operation cancel() { status := "cancelled" } }
-        repository Orders for Order { }
         event Posted { ledger: Ledger id  amount: int }
         aggregate Ledger persistedAs: eventLog {
           total: int
           create(amount: int) { emit Posted { ledger: id, amount: amount } }
           apply(e: Posted) { total := e.amount }
         }
-        repository Ledgers for Ledger { }
       }
     }
-    api SalesApi with scaffoldApi(of: Sales)
+    api SalesApi has routes(of: Sales)
     storage pg { type: postgres }
     resource st { for: Ordering, kind: state, use: pg }
     deployable api { platform: node, contexts: [Ordering], dataSources: [st], serves: SalesApi, port: 5001 }
   }
 `;
 
-describe("scaffoldHandlers — the List<Aggs> paged handler", () => {
+describe("handlers — the List<Aggs> paged handler", () => {
   it("is written paged for a relational aggregate and unpaged for an event-log one", async () => {
     const { model } = await parseString(SRC, { validate: false });
     const lists = [...AstUtils.streamAllContents(model)]
@@ -47,7 +45,7 @@ describe("scaffoldHandlers — the List<Aggs> paged handler", () => {
     expect(printStructural(lists[1]!)).toContain("let r = Ledgers.all()");
   });
 
-  it("is routed by scaffoldApi at GET /<aggs>, paged or not", async () => {
+  it("is routed by routes at GET /<aggs>, paged or not", async () => {
     const { model } = await parseString(SRC, { validate: false });
     const api = [...AstUtils.streamAllContents(model)].find(isApi)!;
     const list = api.routes.filter((r) => r.target?.handler === "ListOrders");
@@ -57,7 +55,7 @@ describe("scaffoldHandlers — the List<Aggs> paged handler", () => {
   });
 });
 
-describe("scaffoldHandlers — the unpaged list of a non-relational aggregate", () => {
+describe("handlers — the unpaged list of a non-relational aggregate", () => {
   it("validates and generates on the node backend", async () => {
     const src = SRC.replace(
       "resource st { for: Ordering, kind: state, use: pg }",

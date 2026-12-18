@@ -2,21 +2,15 @@
 //
 // Walks `ui.pages` (post scaffold expansion) and emits one
 // `+page.svelte` per routable page under `src/routes/…`, mapping the
-// page metamodel's route strings + layout selectors onto SvelteKit's
-// conventions:
+// page metamodel's route strings onto SvelteKit's conventions:
 //
 //   route "/orders"        → src/routes/(app)/orders/+page.svelte
 //   route "/orders/:id"    → src/routes/(app)/orders/[id]/+page.svelte
 //   route "/"              → src/routes/(app)/+page.svelte
-//   layout: none           → the (bare) group (root layout only — no chrome)
-//   layout: <Name>         → the (app) group for now (named-layout
-//                            parity is a follow-up slice; the page
-//                            still renders inside the default chrome)
 //
-// Route groups `(app)` / `(bare)` don't contribute URL segments —
-// the chrome lives at src/routes/(app)/+layout.svelte while the root
-// layout owns the query-client provider + toaster, so `layout: none`
-// pages skip the chrome but keep the app plumbing.
+// The route group `(app)` doesn't contribute a URL segment — the chrome
+// lives at src/routes/(app)/+layout.svelte while the root layout owns the
+// query-client provider + toaster.
 //
 // Sibling of src/generator/react/pages-emitter.ts; the per-page
 // module assembly lives in walker/page-shell.ts.
@@ -60,7 +54,6 @@ import type { SourceMapRecorder } from "../_trace/sourcemap.js";
 import { componentKeyPrefix, pageKeyPrefix } from "../_walker/i18n-extract.js";
 import { isWalkableLayoutBody, walkBody } from "../_walker/walker-core.js";
 import type { WalkerModel } from "../_walker/walker-model.js";
-import { svelteLayoutGroup } from "./layouts-emitter.js";
 import {
   renderSvelteComponentFile,
   renderSvelteExternComponentProps,
@@ -115,17 +108,6 @@ export function routeToKitDir(route: string): string {
   return segs.map((s) => (s.startsWith(":") ? `[${s.slice(1)}]` : s)).join("/");
 }
 
-/** The route group a page's layout selector maps to:
- *   - `layout: none`     → `(bare)` (root layout only, no chrome)
- *   - `layout: <Name>`   → `(<name>)` (the named layout's group, whose
- *     `+layout.svelte` is emitted by layouts-emitter)
- *   - default            → `(app)` (the default chrome) */
-function groupForLayout(page: PageIR): string {
-  if (page.layout?.kind === "preset" && page.layout.name === "none") return "(bare)";
-  if (page.layout?.kind === "named") return svelteLayoutGroup(page.layout.ref);
-  return "(app)";
-}
-
 /** The scaffold's synthesised landing page — the one page kind whose route a
  *  user page of the same address takes over.  Classified rather than stamped,
  *  through the same `classifyPage` every other consumer uses.
@@ -142,10 +124,7 @@ function isScaffoldLandingPage(page: PageIR): boolean {
 export function sveltePagePath(page: PageIR): string | undefined {
   if (!page.route) return undefined;
   const dir = routeToKitDir(page.route);
-  const group = groupForLayout(page);
-  return dir === ""
-    ? `src/routes/${group}/+page.svelte`
-    : `src/routes/${group}/${dir}/+page.svelte`;
+  return dir === "" ? "src/routes/(app)/+page.svelte" : `src/routes/(app)/${dir}/+page.svelte`;
 }
 
 export function emitSveltePagesForUi(ui: UiIR, ctx: SveltePageEmitContext): Map<string, string> {
@@ -364,8 +343,8 @@ export function emitSveltePagesForUi(ui: UiIR, ctx: SveltePageEmitContext): Map<
 
 /** Nav-entry data for the app-shell template — the default grouped
  *  sidebar (Aggregates / Workflows) mirroring the react
- *  shell's hardcoded grouping, overridden by an explicit `ui.menu`
- *  via the shared `deriveSidebarFromUi`. */
+ *  shell's hardcoded grouping, with the ui's own pages merged in by the shared
+ *  `deriveSidebarFromUi`. */
 /** The shared sidebar entry shape (`_frontend/menu-emitter.ts`), so these
  *  default sections can be handed straight to `deriveSidebarFromUi` as the base
  *  the ui's own custom pages merge into (M-FT.6). */

@@ -32,16 +32,15 @@ import { designClauseFor } from "../../fixtures/corpus/backends.js";
 const SYS = (framework: string) => `
 system Soft {
   subdomain Work {
-    context W with scaffoldHandlers {
-      aggregate Project with crudish, softDeletable, softDelete {
+    context W has handlers {
+      aggregate Project is softDeletable has crud, softDelete {
         name: string
         derived display: string = name
       }
-      repository Projects for Project { }
     }
   }
-  api WorkApi with scaffoldApi(of: Work)
-  ui WebApp with scaffold(subdomains: [Work]) {
+  api WorkApi has routes(of: Work)
+  ui WebApp has scaffold(subdomains: [Work]) {
     framework: ${framework}
     api Work: WorkApi
   }
