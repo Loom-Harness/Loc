@@ -85,13 +85,16 @@ const RULE_KINDS: readonly RuleKind[] = [
  *  change-audited's `test e2e` reads the rows its observers append.  Twenty-five
  *  are effective-permissions', for tenant-membership's reasons: its permission
  *  gates are met by a membership role's grants, never by claim values, and the
- *  planner seeds no membership; its `test e2e` drives each gate from both sides.  Thirty-four
+ *  planner seeds no membership; its `test e2e` drives each gate from both sides.
+ *  Six are exists-cross-context's: `Doc`'s create gate and its `Passed`
+ *  criterion read `Pass` through `exists`, so, as with `relabel`, the planner
+ *  has no value to satisfy them; that fixture's `test e2e` drives both arms.  Thirty-four
  *  are the two `tenant: header` / `tenant: path` fixtures' (tenant-source,
  *  tenant-source-path): their probe principals carry a tenant claim, but the
  *  deployable names its org by header or path and has no home org, so the planner
  *  has no way to enter the org a probe needs until the probes read each
  *  deployable's source from the contract. */
-const NOT_PROBED_CEILING = 194;
+const NOT_PROBED_CEILING = 200;
 
 describe("probe decision tables", () => {
   it("decide every entry kind, gate rung, mask point and row-scope route", () => {

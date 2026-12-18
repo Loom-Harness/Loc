@@ -156,6 +156,7 @@ import { buildEventSourcedRepositoryFile } from "../../../generator/typescript/r
 import {
   aggregateHasStreamScope,
   drizzleScopeFnName,
+  hostContexts,
 } from "../../../generator/typescript/repository-find-predicate.js";
 import {
   portMembersFromSource,
@@ -1095,6 +1096,8 @@ export function generateTypeScriptForContexts(
 ): Map<string, string> {
   const emitTrace = !!options.emitTrace;
   const sourcemap = options.sourcemap;
+  // An `exists` may quantify an aggregate of another hosted context.
+  hostContexts(contexts);
   // Where this deployable keeps its system tables — read by every emitter that
   // names one.
   const systemTables = systemTablesOf(system.deployable);

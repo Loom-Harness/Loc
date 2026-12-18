@@ -98,6 +98,10 @@ export type PostFreezeConstruct =
    *  the quantified aggregate's repository (`guardedOpCalls`,
    *  `src/ir/validate/checks/exists-checks.ts`). */
   | "call:guardedOp@body"
+  /** `exists <Agg>` over an aggregate of another context on the same database:
+   *  the subquery and the in-app gate read that context's rows inside its read
+   *  scope (`src/ir/validate/checks/exists-checks.ts`). */
+  | "expr:existsCrossContext@query"
   /** A `crossTenant` rung (`allow crossTenant [write] on X when …`): the
    *  callers its `when` admits reach every tenant's rows, an arm of the row
    *  scope that stands without the tenant floor (`src/ir/util/row-scope.ts`). */
@@ -197,6 +201,7 @@ export const POST_FREEZE_CONSTRUCTS: readonly PostFreezeConstruct[] = [
   "expr:moneyDisplay@ui",
   "call:createAction@eventLog",
   "call:guardedOp@body",
+  "expr:existsCrossContext@query",
   "policy:crossTenantRung@context",
   "read:membershipRole@principal",
   "read:roleGrants@principal",

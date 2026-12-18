@@ -121,9 +121,6 @@ const UNAUTHORED_CLAUSES: Record<string, string> = {
   // the int arm of `MacroArgValue` has never been parsed from a fixture.
   MacroArgInt: "no fixture passes an INT macro argument (`has m(n: 2)`)",
   TenancyDecl: "the removed `tenancy by` line: it parses only to raise `loom.removed-tenancy-by`",
-  // The tenancy block binds nothing a corpus fixture renders until an entry
-  // kind has an emitted binding (the partnership entry).
-  TenancyEntry: "no corpus fixture writes a `tenancy using` entry yet",
   ImplementsDecl:
     "the removed `implements <Cap>` member still parses so it can be refused (`loom.removed-implements`); no corpus fixture writes one",
   Repository:

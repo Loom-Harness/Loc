@@ -71,7 +71,7 @@ import { bodyUsesPrimitive } from "../../util/uses-primitive.js";
 import { walkExprDeep, walkWorkflowStmtsDeep } from "../../util/walk.js";
 import { commandCreateEntryResult } from "../../util/workflow-command-route.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
-import { guardedOpCalls } from "./exists-checks.js";
+import { foreignExists, guardedOpCalls } from "./exists-checks.js";
 import type { ConstructUse } from "./target-capability-checks.js";
 import { mountedUis } from "./ui-framework-checks.js";
 
@@ -642,6 +642,15 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
       guardedOpCalls(ctx).map((c) => ({
         what: `${c.owner} (\`${c.call}\`)`,
         source: c.owner,
+      })),
+  },
+  "expr:existsCrossContext@query": {
+    label: "an `exists` over another context's aggregate",
+    backend: (ctx) =>
+      foreignExists(ctx).map((x) => ({
+        what: `\`exists ${x.aggregate}\``,
+        source: ctx.name,
+        ...(x.origin ? { origin: x.origin } : {}),
       })),
   },
   "policy:crossTenantRung@context": {

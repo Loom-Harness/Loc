@@ -772,6 +772,52 @@ a tenant system (`loom.tenant-registry-without-tenancy`), **exactly one**
 aggregate (`loom.tenancy-registry-duplicate`), and it must be the aggregate
 `tenancy using` names (`loom.tenancy-registry-not-target`). Rows carry `tenantId` only.
 
+## Partnership between orgs
+
+Two orgs are partners when each holds a row of the partnership aggregate
+naming the other: acme's row `{ other: globex }` and globex's row
+`{ other: acme }`. The author declares the aggregate, tenant-owned, and binds
+it with a `partnership using` entry in the tenancy block; the entry adds the
+link field, the gated create and destroy, the events and the admin's link and
+unlink ([`17-auth.md`](language-reference/17-auth.md#partnership-between-orgs--partnership-using)).
+The rows are plain tenant-owned rows, so each org reads its own partners
+through the ordinary tenant floor. The orgs are partners only while both rows
+exist.
+
+```ddd
+subdomain Ops {
+  permissions { orgsLink }
+  tenancy using Org { partnership using Partner(manage: orgsLink) }
+  context Directory {
+    aggregate Org has crud { name: string }
+    aggregate Partner is tenantOwned { note: string? }
+    seed default raw {
+      Org { id: "…acme", name: "Acme" }
+      Org { id: "…initech", name: "Initech" }
+      Partner { tenantId: "…acme", other: "…initech" }
+      Partner { tenantId: "…initech", other: "…acme" }
+    }
+  }
+}
+```
+
+- **Linking.** `LinkPartner { a, b }` writes both rows in one transaction,
+  each inside `with organizationContext.org = … { }`, so there is never half
+  a partnership. Each row's create raises `PartnerLinked`. A seed writes both
+  rows as `raw` rows.
+- **Unlinking.** `UnlinkPartner { a, b }` deletes both rows in one
+  transaction and raises `PartnerUnlinked` for each.
+- **Who.** Only a caller whose token holds `P` writes or deletes a partner
+  row; the gate is on `Partner`'s own `create` and `destroy`, so every path
+  that writes one is gated (403). A partnership is made by a system admin or a
+  seed; an org cannot make itself another's partner.
+- **The author's fields.** The author may add fields to `Partner`; they are
+  optional or defaulted, because a link writes `other` only.
+- The entry is the only way to apply the partnership surface: a hand-written
+  `partnership(…)` is `loom.partnership-not-bound`, the bound aggregate is
+  `tenantOwned` (`loom.partnership-not-tenant-owned`), and the system declares
+  a tenancy (`loom.partnership-no-tenancy`).
+
 ## The `policy {}` block — levels, row rules and `deny`
 
 A `policy {}` context member sets, per tenant-owned aggregate, what the caller

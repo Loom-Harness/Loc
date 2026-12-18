@@ -379,6 +379,14 @@ eventsourced-workflow-body.ddd d/billing-api/routes.ts repository billing/order.
 eventsourced-workflow.ddd d/fulfillment-api/order.routes.ts repository fulfillment/order.repository
 eventsourced-workflow.ddd d/fulfillment-api/routes.ts host-schema host/schema
 eventsourced-workflow.ddd d/fulfillment-api/routes.ts repository fulfillment/order.repository
+exists-cross-context.ddd d/core-api/doc.routes.ts host-schema host/schema
+exists-cross-context.ddd d/core-api/doc.routes.ts repository docs/doc.repository
+exists-cross-context.ddd d/core-api/org.routes.ts repository desk/org.repository
+exists-cross-context.ddd d/core-api/pass.routes.ts repository desk/pass.repository
+exists-cross-context.ddd d/core-api/routes.ts host-schema host/schema
+exists-cross-context.ddd d/core-api/routes.ts repository desk/org.repository
+exists-cross-context.ddd d/core-api/routes.ts repository desk/pass.repository
+exists-cross-context.ddd d/core-api/routes.ts repository docs/doc.repository
 exists-quantifier.ddd d/shop-api/category.routes.ts repository shop/category.repository
 exists-quantifier.ddd d/shop-api/categoryShare.routes.ts repository shop/categoryShare.repository
 exists-quantifier.ddd d/shop-api/product.routes.ts repository shop/product.repository
@@ -1099,6 +1107,11 @@ tenancy-registry-split.ddd catalog/shop-api/routes.ts repository catalog/product
 tenancy-registry-split.ddd orgs/net-api/org.routes.ts repository orgs/org.repository
 tenancy-registry-split.ddd orgs/net-api/routes.ts host-schema host/schema
 tenancy-registry-split.ddd orgs/net-api/routes.ts repository orgs/org.repository
+tenant-links.ddd d/ops-api/org.routes.ts aggregate directory/org
+tenant-links.ddd d/ops-api/org.routes.ts repository directory/org.repository
+tenant-links.ddd d/ops-api/partner.routes.ts aggregate directory/partner
+tenant-links.ddd d/ops-api/partner.routes.ts repository directory/partner.repository
+tenant-links.ddd d/ops-api/routes.ts host-schema host/schema
 tenant-membership.ddd d/mem-api/member.routes.ts aggregate people/member
 tenant-membership.ddd d/mem-api/member.routes.ts host-schema host/schema
 tenant-membership.ddd d/mem-api/member.routes.ts repository people/member.repository

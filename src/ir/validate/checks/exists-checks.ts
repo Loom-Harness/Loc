@@ -6,8 +6,10 @@
 //                                     `precondition`, a derived, a page …);
 //                                     `#projection` for a projection `where`,
 //                                     which has its own renderers
-//   loom.exists-cross-context         the quantified aggregate is not declared in
-//                                     the enclosing context (an EXISTS reads the
+//   loom.exists-cross-context         the quantified aggregate is declared in
+//                                     another context that does not share the
+//                                     enclosing context's database on every
+//                                     deployable hosting it (an EXISTS reads the
 //                                     same database as the row it filters)
 //   loom.exists-unsupported#self      the quantified aggregate IS the filtered
 //                                     row's aggregate (a query position only:
@@ -27,16 +29,17 @@
 // other position.
 
 import { diagMessage } from "../../../diagnostics/messages.js";
+import { sharesStorage } from "../../plan/gathered-read.js";
 import type {
   AggregateIR,
   BoundedContextIR,
   EnrichedLoomModel,
   ExprIR,
+  SystemIR,
   WorkflowStmtIR,
 } from "../../types/loom-ir.js";
-import { allContexts } from "../../types/loom-ir.js";
 import { inAppExists } from "../../util/in-app-exists.js";
-import { forEachModelExpr } from "../../util/model-exprs.js";
+import { forEachContextExpr, forEachModelExpr } from "../../util/model-exprs.js";
 import { walkExprDeep, walkWorkflowStmtsDeep } from "../../util/walk.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 
@@ -108,9 +111,52 @@ export function validateExistsQuantifiers(loom: EnrichedLoomModel, diags: LoomDi
   });
 
   // 2. The quantified aggregate, against the context and the filtered row.
-  for (const ctx of allContexts(loom)) {
-    checkContext(ctx, diags);
+  for (const sys of loom.systems) {
+    const contexts = sys.subdomains.flatMap((m) => m.contexts);
+    for (const ctx of contexts) checkContext(ctx, diags, foreignLookup(ctx, contexts, sys));
   }
+  for (const ctx of loom.contexts) checkContext(ctx, diags, () => undefined);
+}
+
+/** The aggregate an `exists` in `ctx` may quantify from another context: one
+ *  declared in a context that every deployable hosting `ctx` also hosts, on
+ *  the same storage, so the subquery reads one database.  A MikroORM host keeps
+ *  the quantifier inside its own context; a frozen host refuses it through the
+ *  freeze (`expr:existsCrossContext@query`). */
+function foreignLookup(
+  ctx: BoundedContextIR,
+  contexts: readonly BoundedContextIR[],
+  sys: SystemIR,
+): (name: string) => AggregateIR | undefined {
+  const hosts = sys.deployables.filter(
+    (d) => d.targetName === undefined && d.contextNames.includes(ctx.name),
+  );
+  return (name) => {
+    const owner = contexts.find((c) => c.aggregates.some((a) => a.name === name));
+    if (!owner || owner.name === ctx.name) return undefined;
+    const reached =
+      hosts.length > 0 &&
+      hosts.every(
+        (d) =>
+          d.persistence !== "mikroorm" &&
+          d.contextNames.includes(owner.name) &&
+          sharesStorage(d, sys, ctx.name, owner.name) === true,
+      );
+    return reached ? owner.aggregates.find((a) => a.name === name) : undefined;
+  };
+}
+
+/** The `exists` nodes in `ctx` that quantify an aggregate `ctx` does not
+ *  declare. */
+export function foreignExists(ctx: BoundedContextIR): ExistsIR[] {
+  const own = new Set(ctx.aggregates.map((a) => a.name));
+  const out: ExistsIR[] = [];
+  forEachContextExpr(ctx, ({ expr }) => {
+    walkExprDeep(expr, (x) => {
+      if (x.kind === "exists" && !own.has(x.aggregate) && !out.includes(x)) out.push(x);
+    });
+  });
+  return out;
 }
 
 /** Every operation call, in a command handler or a workflow body, whose
@@ -146,13 +192,17 @@ export function guardedOpCalls(
   return out;
 }
 
-function checkContext(ctx: BoundedContextIR, diags: LoomDiagnostic[]): void {
+function checkContext(
+  ctx: BoundedContextIR,
+  diags: LoomDiagnostic[],
+  foreign: (name: string) => AggregateIR | undefined,
+): void {
   const byName = new Map(ctx.aggregates.map((a) => [a.name, a]));
   const reported = new WeakSet<ExistsIR>();
   const check = (e: ExprIR | undefined, host: AggregateIR | undefined, source: string): void => {
     for (const x of existsNodes(e)) {
       if (reported.has(x)) continue;
-      const target = byName.get(x.aggregate);
+      const target = byName.get(x.aggregate) ?? foreign(x.aggregate);
       if (!target) {
         reported.add(x);
         diags.push({
