@@ -51,6 +51,7 @@ import { contextOperations, routedPolymorphicRead } from "../ir/plan/repo-polymo
 import { routedRequestSlot } from "../ir/plan/request-slot.js";
 import { resolveRoute } from "../ir/plan/route-handler.js";
 import { routeSuccess } from "../ir/plan/route-success.js";
+import { tenantSourceOf } from "../ir/plan/tenant-source.js";
 import { workflowRequestParams } from "../ir/plan/workflow-request.js";
 import { commandCreateReturnsSelf } from "../ir/plan/workflow-result.js";
 import { workflowRouteErrorStatuses } from "../ir/plan/workflow-route-status.js";
@@ -1184,7 +1185,11 @@ function withSecurity(
   // A route answered without sign-in (`anonymousRoutes`) carries no security.
   const anonymous = new Set(anonymousRoutes(entrySurface({ deployable: d, contexts, sys })));
   const oidc = !!sys.auth;
-  const orgContext = orgContextDeclared(sys);
+  const source = tenantSourceOf(sys, d);
+  const named = source && source.kind !== "claim" ? source : undefined;
+  // A header or path source is the switch: `x-org-context` stays only where the
+  // source is a claim.
+  const orgContext = named ? named.kind === "header" : orgContextDeclared(sys);
   // A switch out of the home org must say why (`x-access-reason`), else 400.
   const accessReason = orgContext && accessRecord(sys) !== undefined && switchLeavesHomeOrg(sys);
   const requirement = oidc ? [{ bearerAuth: [] }, { sessionCookie: [] }] : [{ bearerAuth: [] }];
@@ -1215,7 +1220,7 @@ function withSecurity(
   if (orgContext) {
     components.parameters = {
       OrgContext: {
-        name: ORG_CONTEXT_HEADER,
+        name: named?.kind === "header" ? named.name.toLowerCase() : ORG_CONTEXT_HEADER,
         in: "header",
         required: false,
         schema: { type: "string", format: "uuid" },
@@ -1290,12 +1295,16 @@ function renderOpenApi(
   const paths = Object.fromEntries(
     Object.entries(doc.paths).sort(([a], [b]) => a.localeCompare(b)),
   );
+  const source = tenantSourceOf(sys, d);
   // The org-less contexts this deployable hosts: data every org shares.
   const hostedNames = new Set(contexts.map((c) => c.name));
   const shared = sharedContexts(sys).filter((n) => hostedNames.has(n));
   const out = {
     openapi: "3.1.0",
     info: { title: `${sys.name} ${d.name}`, version: "1.0.0" },
+    // How a request names its org, where it is not the token claim: `ddd conform`
+    // and `in { org }` read it.
+    ...(source && source.kind !== "claim" ? { "x-tenant-source": source } : {}),
     ...(shared.length > 0 ? { "x-shared-contexts": shared } : {}),
     paths,
     components: { schemas, ...extra },

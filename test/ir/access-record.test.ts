@@ -19,8 +19,8 @@ const system = (
 system S {
   roles { support name }
   user { id: guid  tenantId: string  role: string }
-  tenancy by user.tenantId of Org
   subdomain M {
+    tenancy using Org
     context C has handlers {
       aggregate Org is tenantRegistry has crud { name: string }
       aggregate Note is tenantOwned has crud { text: string }
@@ -41,7 +41,7 @@ system S {
     dataSources: [st]
     serves: A
     port: 4000
-    auth: required
+    auth: required tenant: user.tenantId
   }
 }`;
 

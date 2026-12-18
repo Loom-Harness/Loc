@@ -106,12 +106,12 @@ function buildSoftDeletable(): Capability {
  * (D-TENANCY-FLAT).
  *
  * Both sides anchor on `organizationContext.org` — the operating org: the
- * caller's home org (the `tenancy by user.<claim>` claim) unless the request's
+ * caller's home org (the `tenant: user.<claim>` claim) unless the request's
  * `x-org-context` switch was admitted.  `currentUser` is never rewritten by a
  * switch, so a read of the claim itself still names the home org.
  *
  * A capability is a PRELUDE definition — built once at language-module init,
- * with no system in scope.  When the workspace declares no `tenancy by`, there
+ * with no system in scope.  When the workspace declares no tenancy, there
  * is no operating org to anchor on, and the expander rebinds both sides to
  * `currentUser.tenantId` (`resolveTenancyAnchor` in `src/macros/expander.ts`).
  *
@@ -134,8 +134,7 @@ function buildTenantOwned(): Capability {
 }
 
 /** `capability tenantRegistry { }` — the tenant-registry marker.  The registry
- * aggregate — the `of <Registry>` target of `tenancy by user.<claim> of
- * <Registry>` — carries `is tenantRegistry`.  The registry is flat: it
+ * aggregate — the `<Registry>` of `tenancy using <Registry>` — carries `is tenantRegistry`.  The registry is flat: it
  * provides no field and no hierarchy, and cross-org reach comes only from a
  * membership, a share record or the registry rule (D-TENANCY-FLAT).
  *
@@ -143,7 +142,7 @@ function buildTenantOwned(): Capability {
  * carries no `tenantId` column and receives no tenant stamp/filter — only the
  * derived self-scope read filter (enrichments.ts).  `tenantRegistry` is
  * verified structurally by the phase-⑦ tenancy checks (exactly one, on the
- * `of` target, only under a `tenancy by` system). */
+ * `of` target, only under a system with a tenancy). */
 function buildTenantRegistry(): Capability {
   return capability("tenantRegistry", [] as CapabilityMember[]);
 }

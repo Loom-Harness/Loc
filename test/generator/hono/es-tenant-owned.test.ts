@@ -33,8 +33,8 @@ function file(files: Map<string, string>, suffix: string): string {
 
 const CROSS_TENANT = `system X {
   user { id: guid  tenantId: string }
-  tenancy by user.tenantId of Org
   subdomain S {
+    tenancy using Org
     context C has handlers {
       event Opened { ledger: Ledger id }
       aggregate Ledger persistedAs: eventLog crossTenant {
@@ -50,7 +50,7 @@ const CROSS_TENANT = `system X {
   storage pg { type: postgres }
   resource st { for: C, kind: eventLog, use: pg }
   resource st2 { for: C, kind: state, use: pg }
-  deployable d { platform: node contexts: [C] dataSources: [st, st2] serves: A port: 4000 auth: required }
+  deployable d { platform: node contexts: [C] dataSources: [st, st2] serves: A port: 4000 auth: required tenant: user.tenantId }
 }`;
 
 describe("node: a tenantOwned event-sourced stream carries and scopes its tenant", async () => {

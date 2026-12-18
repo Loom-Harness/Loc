@@ -4,6 +4,7 @@ import {
   renderByIdCacheModule,
 } from "../../../generator/typescript/emit/by-id-cache.js";
 import { historyTargets } from "../../../generator/typescript/emit/history-tables.js";
+import { mikroFilterOption } from "../../../generator/typescript/emit/mikroorm-schema-filters.js";
 import { renderCommandModule } from "../../../generator/typescript/emit/observe.js";
 import type { ForeignProbe } from "../../../generator/typescript/ref-admission.js";
 import { auditSensitiveFields } from "../../../ir/plan/audit-snapshot.js";
@@ -179,6 +180,7 @@ import { anonymousRoutes, entrySurface } from "../../../ir/plan/entry-surface.js
 import { historyActorsOn, resolvesHistoryActors } from "../../../ir/plan/history-actor.js";
 import { reachedWorkflowStarts } from "../../../ir/plan/route-handler.js";
 import { type SystemTables, systemTablesOf } from "../../../ir/plan/system-tables.js";
+import { tenantSourceOf } from "../../../ir/plan/tenant-source.js";
 import { startAnswer } from "../../../ir/plan/workflow-start.js";
 import {
   type BoundedContextIR,
@@ -1805,6 +1807,9 @@ export function generateTypeScriptForContexts(
       ...(databases ? { severalDatabases: true } : {}),
       byIdCache: byIdCacheModule !== null,
       authRequired,
+      ...(authRequired && tenantSourceOf(system.sys, system.deployable)?.kind === "path"
+        ? { tenantPath: true }
+        : {}),
       persistence: usingMikro ? "mikroorm" : "drizzle",
       explicitRouters,
       fileUpload,
@@ -2206,6 +2211,7 @@ export function generateTypeScriptForContexts(
       system.deployable.contextNames,
       anonymousRoutes(surface),
       membershipRoleExemptRoutes(surface, system.sys),
+      tenantSourceOf(system.sys, system.deployable),
     );
   }
   // The OTel `service.name` resource attribute default — the deployable's
@@ -3065,6 +3071,14 @@ interface ProjectEntryConfig {
     /** The caller's active membership in an org (`activeMembershipSql`), when
      *  a membership admits the switch on this deployable. */
     readonly memberSql?: string;
+    /** The tenancy has no claim (every deployable names the org by header or
+     *  path): the registry's self-scope keys on the operating org, the very
+     *  value the gate decides, so the gate reads the row without it and a
+     *  membership admits the switch. */
+    readonly claimless?: boolean;
+    /** MikroORM's spelling of that bypass: the `filters:` option switching the
+     *  registry's tenancy filter off. */
+    readonly mikroFilters?: string;
   };
   /** The quoted, schema-qualified access-record table, when the switch gate
    *  records a switch away from the home org: boot binds the write. */
@@ -3078,13 +3092,15 @@ interface ProjectEntryConfig {
 /** The access-record table the switch gate writes — present only where the gate
  *  hosts the registry (the record lives in the registry's context). */
 function hostedAccessRecordTable(sys: SystemIR, dep: DeployableIR): string | undefined {
-  return orgContextPlan(sys, dep.contextNames).registry ? accessRecordTableSql(sys) : undefined;
+  return orgContextPlan(sys, dep.contextNames, tenantSourceOf(sys, dep)).registry
+    ? accessRecordTableSql(sys)
+    : undefined;
 }
 
 /** The registry the switch gate reads on this deployable — present only when
  *  the gate is emitted and the deployable hosts the registry's context. */
 function hostedOrgRegistry(sys: SystemIR, dep: DeployableIR): ProjectEntryConfig["orgRegistry"] {
-  const plan = orgContextPlan(sys, dep.contextNames);
+  const plan = orgContextPlan(sys, dep.contextNames, tenantSourceOf(sys, dep));
   const tableSql = registryTableSql(sys);
   if (!plan.registry || !tableSql) return undefined;
   const member = membershipAdmitsSwitch(sys, dep.contextNames);
@@ -3092,7 +3108,23 @@ function hostedOrgRegistry(sys: SystemIR, dep: DeployableIR): ProjectEntryConfig
     name: plan.registry.name,
     tableSql,
     ...(member ? { memberSql: activeMembershipSql(sys, member) } : {}),
+    ...(sys.tenancy?.claimField === "" ? claimlessGate(sys, plan.registry.name) : {}),
   };
+}
+
+/** The claimless gate's registry read: no self-scope, in both ORMs' spelling. */
+function claimlessGate(
+  sys: SystemIR,
+  registry: string,
+): { claimless: true; mikroFilters?: string } {
+  const pool = sys.subdomains.flatMap((sd) => sd.contexts.flatMap((c) => c.aggregates));
+  const agg = pool.find((a) => a.name === registry);
+  const option = agg
+    ? mikroFilterOption(agg as EnrichedAggregateIR, pool as EnrichedAggregateIR[], {
+        bypassCaps: ["tenancy"],
+      })
+    : null;
+  return { claimless: true, ...(option ? { mikroFilters: option } : {}) };
 }
 
 /** The membership aggregate's role lookup, when this deployable hosts its context. */
@@ -3243,8 +3275,8 @@ function renderProjectBootTs(cfg: ProjectEntryConfig): string {
         const reg = cfg.orgRegistry;
         const table = lowerFirst(plural(reg.name));
         const canRead = usingMikro
-          ? `(await db.fork().findOne(${ref(tsNamed(barrel("entities"), `${reg.name}Row`))}, { id: org })) !== null`
-          : `(await db.select({ id: ${T.schema}.${table}.id }).from(${T.schema}.${table}).where(${T.and}(${T.eq}(${T.schema}.${table}.id, org), ${ref(tsNamed(barrel("read-scopes"), drizzleScopeFnName({ name: reg.name })))}())).limit(1)).length > 0`;
+          ? `(await db.fork().findOne(${ref(tsNamed(barrel("entities"), `${reg.name}Row`))}, { id: org }${reg.mikroFilters ? `, { ${reg.mikroFilters} }` : ""})) !== null`
+          : `(await db.select({ id: ${T.schema}.${table}.id }).from(${T.schema}.${table}).where(${T.and}(${T.eq}(${T.schema}.${table}.id, org), ${ref(tsNamed(barrel("read-scopes"), drizzleScopeFnName({ name: reg.name })))}(${reg.claimless ? '{ ignoring: ["tenancy"] }' : ""}))).limit(1)).length > 0`;
         return [
           "",
           "// The operating-scope switch gate reads the tenancy registry: `canRead`",

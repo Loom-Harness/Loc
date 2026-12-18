@@ -604,6 +604,9 @@ function printDeployable(node: Deployable): string {
   }
   if (node.port !== undefined) items.push(`port: ${node.port}`);
   if (node.auth) items.push(`auth: ${node.auth}`);
+  if (node.tenant?.claim) items.push(`tenant: user.${node.tenant.claim.$refText}`);
+  else if (node.tenant?.via)
+    items.push(`tenant: ${node.tenant.via} ${JSON.stringify(node.tenant.name ?? "")}`);
   if (node.design) items.push(`design: ${enumOrString(node.design, DESIGN_BAREWORDS)}`);
   return block(`deployable ${node.name}`, () => items);
 }
@@ -824,7 +827,9 @@ function printSeed(node: import("../generated/ast.js").Seed): string {
   const dataset = node.dataset ? ` ${node.dataset}` : "";
   const raw = node.raw ? " raw" : "";
   return block(`seed${dataset}${raw}`, () =>
-    node.rows.map((r) => `${r.aggregate.$refText} ${printExpr(r.value)}`),
+    node.rows.map(
+      (r) => `${r.aggregate.$refText}${r.label ? ` ${r.label}` : ""} ${printExpr(r.value)}`,
+    ),
   );
 }
 

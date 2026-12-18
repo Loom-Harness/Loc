@@ -105,8 +105,8 @@ system TS {
     const twoCaps = `
 system PS {
   user { id: string  tenantId: string }
-  tenancy by user.tenantId of Org
   subdomain D {
+    tenancy using Org
     context Orgs has handlers {
       aggregate Org has crud { name: string  derived display: string = name }
       policy { write Org requires currentUser.isSystem }
@@ -121,7 +121,7 @@ system PS {
   storage primary { type: postgres }
   resource so { for: Orgs, kind: state, use: primary }
   resource st { for: Shop, kind: state, use: primary }
-  deployable api { platform: dotnet, contexts: [Orgs, Shop], dataSources: [so, st], auth: required, port: 8081, serves: none
+  deployable api { platform: dotnet, contexts: [Orgs, Shop], dataSources: [so, st], auth: required, tenant: user.tenantId, port: 8081, serves: none
 }
 }
 `;

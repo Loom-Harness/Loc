@@ -16,8 +16,8 @@ import { parseString } from "../../_helpers/parse.js";
 const SRC = `
 system S {
   user { id: guid  tenantId: string }
-  tenancy by user.tenantId of Org
   subdomain D {
+    tenancy using Org
     context Billing with handlers {
       aggregate Invoice with tenantOwned, crud { number: string }
       event InvoiceIssued { invoice: Invoice id }
@@ -51,6 +51,7 @@ system S {
     serves: Api
     port: 3000
     auth: required
+    tenant: user.tenantId
   }
 }`;
 
@@ -91,7 +92,8 @@ describe("shared contexts", () => {
   });
 
   it("without tenancy there are none, and the contract says nothing", async () => {
-    const plain = SRC.replace("tenancy by user.tenantId of Org", "")
+    const plain = SRC.replace("tenancy using Org", "")
+      .replace("tenant: user.tenantId", "")
       .replace("with tenantOwned, crud", "with crud")
       .replace("aggregate Plan crossTenant", "aggregate Plan")
       .replace("event PlanRepriced crossTenant", "event PlanRepriced");

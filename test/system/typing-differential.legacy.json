@@ -175,8 +175,6 @@
   "test/ir/style-lowering.test.ts#51570548f9 :: ir-differs": 2,
   "test/ir/style-lowering.test.ts#57fd36cd40 :: ir-differs": 2,
   "test/ir/style-lowering.test.ts#57fd36cd40 :: unknown{no-rule}": 1,
-  "test/ir/tenancy-claim-binding.test.ts#5dd65bd0fb :: nobody-knows": 2,
-  "test/ir/tenancy-claim-binding.test.ts#5dd65bd0fb :: unknown{unresolved-member}": 2,
   "test/language/lsp/capability-completion.test.ts#868f9c3653 :: nobody-knows": 2,
   "test/language/lsp/capability-completion.test.ts#868f9c3653 :: unknown{unresolved-member}": 2,
   "test/language/parsing/capability-soft-keyword-names.test.ts#8bd3e247b4 :: nobody-knows": 1,

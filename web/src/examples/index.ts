@@ -325,7 +325,7 @@ export const examples: LoomExample[] = [
     label: "OIDC auth (real verifier, in-browser IdP)",
     source: oidcAuthSystemSource,
     blurb:
-      "`auth { oidc }` with a `requires` permission gate and `tenancy by user.tenantId`: the backend runs its generated OIDC verifier against the playground's identity provider, and the Auth tab mints tokens for the dev realm's personas.",
+      "`auth { oidc }` with a `requires` permission gate and a tenancy whose deployable reads `tenant: user.tenantId`: the backend runs its generated OIDC verifier against the playground's identity provider, and the Auth tab mints tokens for the dev realm's personas.",
   },
   {
     id: "banking-system",

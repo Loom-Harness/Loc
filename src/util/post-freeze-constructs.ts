@@ -43,6 +43,10 @@ export type PostFreezeConstruct =
    *  (its gates-only body) or `extern` operation: the wrapper checks it before
    *  the hand-written code runs (`handlerHatch(…).steps`, `src/ir/plan/handler-hatch.ts`). */
   | "gate:requires@extern"
+  /** A deployable whose `tenant:` source is a `header` or a `path`: the
+   *  request names its org and passes the org-switch gate with no home org
+   *  (`tenantSourceOf`, `src/ir/plan/tenant-source.ts`). */
+  | "tenant:namedSource@deployable"
   /** A hand-written (`extern`) command or query handler declaring a `T or E`
    *  result: the wrapper rolls a declared error back and answers it at its
    *  status (the call step's `declaredErrors`, `src/ir/plan/handler-hatch.ts`). */
@@ -187,6 +191,7 @@ export const POST_FREEZE_CONSTRUCTS: readonly PostFreezeConstruct[] = [
   "read:producerPolicy@projection",
   "aggregate:builtin@context",
   "gate:requires@extern",
+  "tenant:namedSource@deployable",
   "result:declaredError@externHandler",
   "result:multiSuccess@handler",
   "result:perArmMatch@entry",

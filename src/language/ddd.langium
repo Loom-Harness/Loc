@@ -449,6 +449,9 @@ Deployable:
             ) ','?)
           | ('port' ':' port=INT ','?)
           | ('auth' ':' auth=AuthMode ','?)
+            // How a request names its org: `tenant: user.tenantId` (claim),
+            // `tenant: header "x-tenant"`, `tenant: path "org"`.
+          | ('tenant' ':' tenant=TenantSource ','?)
           | ('design' ':' design=DesignPack ','?)
             // Optional favicon path — relative to the .ddd source file. The
             // React generator copies it into `public/favicon.<ext>` and the
@@ -456,6 +459,16 @@ Deployable:
           | ('favicon' ':' favicon=STRING ','?)
         )*
     '}';
+
+// The per-deployable org source.  `user.<claim>` names a claim of the
+// system's `user { … }` block; `header "<name>"` / `path "<param>"` name a
+// request header / path parameter (the validator checks the word).
+TenantSource:
+    'user' '.' claim=[UserField:UserFieldName]
+  | via=TenantViaWord name=STRING;
+
+TenantViaWord returns string:
+    'header' | 'path' | ID;
 
 // One web deployable a gateway gathers, served under `path`.
 GatheredPart:
@@ -1683,7 +1696,16 @@ TestPrincipalClaim:
 // following statements run as (until the next `as { … }` line) — how one test
 // shows that a second principal cannot read what the first wrote.
 TestStatement:
-    ExpectStmt | PreconditionStmt | LetStmt | EmitStmt | TestPrincipal | AssignOrCallStmt;
+    ExpectStmt | PreconditionStmt | LetStmt | EmitStmt | TestPrincipal | TestOrgContext | AssignOrCallStmt;
+
+// `in { org: acme, reason: "ticket 4711" }` — a bare line sets the operating
+// context of the requests after it: `org` names a row of the registry's `seed`
+// block (by its `name`), `reason` is the access reason sent with the request.
+TestOrgContext:
+    'in' '{' entries+=TestInEntry (','? entries+=TestInEntry)* ','? '}';
+
+TestInEntry:
+    key=ID ':' (orgName=ID | text=STRING);
 
 // Assertions are method-based: `expect(<actual>).<matcher>(…)`.  The matcher
 // is an intrinsic (`toBe` / `toThrow` / `toHaveText` / …) recognised by the
@@ -2021,8 +2043,10 @@ Seed:
         (rows+=SeedRow ','?)*
     '}';
 
+// An optional row label names the row: `Org acme { id: …, name: "Acme" }`.  A
+// `test e2e` names a seeded org by it (`in { org: acme }`).
 SeedRow:
-    aggregate=[Aggregate:ID] value=ObjectLit;
+    aggregate=[Aggregate:ID] label=ID? value=ObjectLit;
 
 // Criterion — a named, parameterised, pure boolean predicate over a
 // candidate type `T` (the Specification Pattern, Evans / Spring-Data

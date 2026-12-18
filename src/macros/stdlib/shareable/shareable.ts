@@ -78,7 +78,7 @@ function shareNames(aggName: string) {
 }
 
 interface ShareableOptions {
-  /** The tenancy registry (`tenancy by … of <Registry>`) — the grantee org's type. */
+  /** The tenancy registry (`tenancy using <Registry>`) — the grantee org's type. */
   registry: string;
   /** The `user { id: … }` type — the grantee user's type. */
   userIdType: TypeRef | undefined;
@@ -334,7 +334,7 @@ function shareableMembers(aggName: string, opts: ShareableOptions): ContextMembe
 
 /** `aggregate X has shareable`: emits X's share surface beside X.  A marker:
  *  X keeps the `shareable` tag that `allow share on X`, the share gates and
- *  the target-capability rows key on.  Without a `tenancy by` there is no
+ *  the target-capability rows key on.  Without a tenancy there is no
  *  grantee org, so it is refused (`loom.shareable-no-tenancy`). */
 export default defineMacro({
   name: "shareable",

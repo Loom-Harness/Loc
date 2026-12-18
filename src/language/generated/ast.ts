@@ -1224,6 +1224,7 @@ export interface Deployable extends langium.AstNode {
     serves: Array<langium.Reference<Api>>;
     servesNone: boolean;
     targets?: langium.Reference<Deployable>;
+    tenant?: TenantSource;
     uiCompose?: UiComposeBinding;
     uiSugar?: UiSugarBinding;
 }
@@ -1247,6 +1248,7 @@ export const Deployable = {
     serves: 'serves',
     servesNone: 'servesNone',
     targets: 'targets',
+    tenant: 'tenant',
     uiCompose: 'uiCompose',
     uiSugar: 'uiSugar'
 } as const;
@@ -3793,12 +3795,14 @@ export interface SeedRow extends langium.AstNode {
     readonly $container: Seed;
     readonly $type: 'SeedRow';
     aggregate: langium.Reference<Aggregate>;
+    label?: string;
     value: ObjectLit;
 }
 
 export const SeedRow = {
     $type: 'SeedRow',
     aggregate: 'aggregate',
+    label: 'label',
     value: 'value'
 } as const;
 
@@ -4402,6 +4406,31 @@ export function isTenancyEntry(item: unknown): item is TenancyEntry {
     return reflection.isInstance(item, TenancyEntry.$type);
 }
 
+export interface TenantSource extends langium.AstNode {
+    readonly $container: Deployable;
+    readonly $type: 'TenantSource';
+    claim?: langium.Reference<UserField>;
+    name?: string;
+    via?: TenantViaWord;
+}
+
+export const TenantSource = {
+    $type: 'TenantSource',
+    claim: 'claim',
+    name: 'name',
+    via: 'via'
+} as const;
+
+export function isTenantSource(item: unknown): item is TenantSource {
+    return reflection.isInstance(item, TenantSource.$type);
+}
+
+export type TenantViaWord = 'header' | 'path' | string;
+
+export function isTenantViaWord(item: unknown): item is TenantViaWord {
+    return item === 'header' || item === 'path' || (typeof item === 'string' && (/[_a-zA-Z][\w_]*/.test(item)));
+}
+
 export interface TernaryExpr extends langium.AstNode {
     readonly $container: ActionDecl | Apply | AsTenantStmt | AssignOrCallStmt | AwaitExpr | BinaryChain | BodyProp | BuilderEntry | CallArg | CanExpr | ColumnStep | CommandHandler | Component | Create | Criterion | DerivedProp | Destroy | DomainServiceOperation | EmitField | ExistsExpr | ExpectStmt | FilterDecl | ForStmt | FrameClause | FunctionDecl | IfLetStmt | IfStmt | Invariant | Lambda | LayoutNamedSlot | LetStmt | ListLit | MatchArm | MatchExpr | MatchStmt | MenuLinkProp | MenuMetaEntry | ObjectFieldInit | ObserveDecl | OnDecl | Operation | Parameter | ParenExpr | PolicyDecl | PolicyReadRule | PostfixChain | PreconditionStmt | PrimitiveConversion | Projection | ProjectionJoin | ProjectionOn | ProjectionSelect | Property | QueryHandler | RequirementProp | RequiresProp | RequiresStmt | Retrieval | ReturnStmt | SavePrecondition | StateField | SubframeClause | TemplateHole | TernaryExpr | TestPrincipalClaim | TitleProp | UnaryExpr | UseProp | VariantArm | WithStmt | Workflow | WorkflowCreateDecl;
     readonly $type: 'TernaryExpr';
@@ -4488,6 +4517,40 @@ export function isTestE2E(item: unknown): item is TestE2E {
     return reflection.isInstance(item, TestE2E.$type);
 }
 
+export interface TestInEntry extends langium.AstNode {
+    readonly $container: TestOrgContext;
+    readonly $type: 'TestInEntry';
+    key: string;
+    orgName?: string;
+    text?: string;
+}
+
+export const TestInEntry = {
+    $type: 'TestInEntry',
+    key: 'key',
+    orgName: 'orgName',
+    text: 'text'
+} as const;
+
+export function isTestInEntry(item: unknown): item is TestInEntry {
+    return reflection.isInstance(item, TestInEntry.$type);
+}
+
+export interface TestOrgContext extends langium.AstNode {
+    readonly $container: TestBlock | TestE2E;
+    readonly $type: 'TestOrgContext';
+    entries: Array<TestInEntry>;
+}
+
+export const TestOrgContext = {
+    $type: 'TestOrgContext',
+    entries: 'entries'
+} as const;
+
+export function isTestOrgContext(item: unknown): item is TestOrgContext {
+    return reflection.isInstance(item, TestOrgContext.$type);
+}
+
 export interface TestPrincipal extends langium.AstNode {
     readonly $container: TestBlock | TestE2E;
     readonly $type: 'TestPrincipal';
@@ -4520,7 +4583,7 @@ export function isTestPrincipalClaim(item: unknown): item is TestPrincipalClaim 
     return reflection.isInstance(item, TestPrincipalClaim.$type);
 }
 
-export type TestStatement = AssignOrCallStmt | EmitStmt | ExpectStmt | LetStmt | PreconditionStmt | TestPrincipal;
+export type TestStatement = AssignOrCallStmt | EmitStmt | ExpectStmt | LetStmt | PreconditionStmt | TestOrgContext | TestPrincipal;
 
 export const TestStatement = {
     $type: 'TestStatement'
@@ -5329,10 +5392,13 @@ export type DddAstType = {
     TenancyBlock: TenancyBlock
     TenancyDecl: TenancyDecl
     TenancyEntry: TenancyEntry
+    TenantSource: TenantSource
     TernaryExpr: TernaryExpr
     TestBlock: TestBlock
     TestCase: TestCase
     TestE2E: TestE2E
+    TestInEntry: TestInEntry
+    TestOrgContext: TestOrgContext
     TestPrincipal: TestPrincipal
     TestPrincipalClaim: TestPrincipalClaim
     TestStatement: TestStatement
@@ -6220,6 +6286,10 @@ export class DddAstReflection extends langium.AbstractAstReflection {
                 targets: {
                     name: Deployable.targets,
                     referenceType: Deployable.$type,
+                    optional: true
+                },
+                tenant: {
+                    name: Deployable.tenant,
                     optional: true
                 },
                 uiCompose: {
@@ -8401,6 +8471,10 @@ export class DddAstReflection extends langium.AbstractAstReflection {
                     name: SeedRow.aggregate,
                     referenceType: Aggregate.$type
                 },
+                label: {
+                    name: SeedRow.label,
+                    optional: true
+                },
                 value: {
                     name: SeedRow.value
                 }
@@ -8866,6 +8940,25 @@ export class DddAstReflection extends langium.AbstractAstReflection {
             },
             superTypes: []
         },
+        TenantSource: {
+            name: TenantSource.$type,
+            properties: {
+                claim: {
+                    name: TenantSource.claim,
+                    referenceType: UserField.$type,
+                    optional: true
+                },
+                name: {
+                    name: TenantSource.name,
+                    optional: true
+                },
+                via: {
+                    name: TenantSource.via,
+                    optional: true
+                }
+            },
+            superTypes: []
+        },
         TernaryExpr: {
             name: TernaryExpr.$type,
             properties: {
@@ -8958,6 +9051,33 @@ export class DddAstReflection extends langium.AbstractAstReflection {
                 }
             },
             superTypes: [ModelMember.$type, SystemMember.$type]
+        },
+        TestInEntry: {
+            name: TestInEntry.$type,
+            properties: {
+                key: {
+                    name: TestInEntry.key
+                },
+                orgName: {
+                    name: TestInEntry.orgName,
+                    optional: true
+                },
+                text: {
+                    name: TestInEntry.text,
+                    optional: true
+                }
+            },
+            superTypes: []
+        },
+        TestOrgContext: {
+            name: TestOrgContext.$type,
+            properties: {
+                entries: {
+                    name: TestOrgContext.entries,
+                    defaultValue: []
+                }
+            },
+            superTypes: [TestStatement.$type]
         },
         TestPrincipal: {
             name: TestPrincipal.$type,

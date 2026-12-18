@@ -289,7 +289,8 @@ system Acme {
 
 ### The principal under tenancy
 
-Under a `tenancy by user.<claim> of <Registry>` declaration the principal is
+In a tenant system (a `tenancy using <Registry>` block, with each backend
+deployable naming its claim by `tenant: user.<claim>`) the principal is
 exactly its declared `user { … }` claims; the tenancy claim is the caller's
 home org. There is no computed org-path member: the org the request acts in is
 `organizationContext.org`. In a system that
@@ -2106,7 +2107,8 @@ system Desk {
     oidc { issuer: env("OIDC_ISSUER")  clientId: env("OIDC_CLIENT_ID")  audience: "desk-api" }
     claims: { permissions: "realm_access.roles" }
   }
-  tenancy by user.tenantId of Org
+  // … `tenancy using Org` in the subdomain that declares Org
+  // … deployable api { … auth: required  tenant: user.tenantId }
   // … operation close() { requires currentUser.permissions.contains(permissions.closeNotes) … }
 }
 ```

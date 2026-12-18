@@ -103,8 +103,7 @@ describe("lifecycle-stamp backend support gate", () => {
   const esTenant = (platform: string, extra = "") => `
     system T {
       user { id: guid  tenantId: string }
-      tenancy by user.tenantId of Org
-      subdomain S { context C has handlers {
+      subdomain S { tenancy using Org context C has handlers {
         event Opened { ledger: Ledger id }
         aggregate Ledger persistedAs: eventLog is tenantOwned {
           opened: bool
@@ -119,7 +118,7 @@ describe("lifecycle-stamp backend support gate", () => {
       storage pg { type: postgres }
       resource st { for: C, kind: eventLog, use: pg }
       resource st2 { for: C, kind: state, use: pg }
-      deployable d { platform: ${platformSource(platform)} contexts: [C] dataSources: [st, st2] serves: A port: 4000 auth: required }
+      deployable d { platform: ${platformSource(platform)} contexts: [C] dataSources: [st, st2] serves: A port: 4000 auth: required tenant: user.tenantId }
     }
   `;
 

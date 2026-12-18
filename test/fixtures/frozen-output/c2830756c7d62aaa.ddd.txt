@@ -6,9 +6,8 @@ system TenantGated {
   roles { agent }
   user { id: guid  tenantId: string  role: string }
 
-  tenancy by user.tenantId of Organization
-
   subdomain Core {
+    tenancy using Organization
     context Billing has handlers {
       payload Settled { note: string }
       payload Deferred { reason: string }
@@ -79,6 +78,7 @@ system TenantGated {
     serves: BillingApi
     port: 4000
     auth: required
+    tenant: user.tenantId
   }
 
   // The behavioural harness authenticates as the canonical principal

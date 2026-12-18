@@ -159,7 +159,7 @@ export interface AggregateIR extends Sourced {
   derivedSurface?: "unmounted" | { readonly api: string };
   /** Tenancy header flag (tenancy.md).  `true` for an
    * `crossTenant aggregate X { … }` — shared reference data that opts out
-   * of the tenant filter under a `tenancy by` system.  `false`
+   * of the tenant filter under a system with a tenancy.  `false`
    * when not declared.  The aggregate's tenancy *stance* (owned / cross /
    * unmarked / registry) is classified on demand by the phase-⑦ tenancy
    * checks from this flag + capabilities + `SystemIR.tenancy` — never
@@ -309,6 +309,9 @@ export type TestStmtIR =
    *  until the next such line.  Context integration and api e2e tests only
    *  (`loom.test-principal-placement` / `loom.e2e-principal-ui`). */
   | { kind: "principal"; principal: TestPrincipalIR }
+  /** An `in { org: <seed name>, reason: "…" }` line: the requests after it
+   *  operate in that org (e2e only).  `org` is the registry seed row's `name`. */
+  | { kind: "org-context"; org?: string; reason?: string }
   | ({
       kind: "expect-throws";
       expr: ExprIR;

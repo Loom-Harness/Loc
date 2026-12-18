@@ -14,8 +14,6 @@ system TenantLinksSharing {
   roles { manager clerk admin }
   user { id: string  tenantId: string  role: string  permissions: string[] }
 
-  tenancy by user.tenantId of Org
-
   subdomain Ops {
     permissions { manage }
     tenancy using Org { partnership using Partner(manage: manage) }
@@ -52,6 +50,7 @@ system TenantLinksSharing {
     serves: OpsApi
     port: 4000
     auth: required
+    tenant: user.tenantId
   }
 
   test e2e "an org share needs a partner, and counts only while the orgs are partners" against d {

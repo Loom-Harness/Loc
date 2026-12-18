@@ -245,8 +245,8 @@ context Sales has softDeleteByDefault {
 system D {
   roles { manager }
   user { id: guid  tenantId: string }
-  tenancy by user.tenantId of Org
   subdomain M {
+    tenancy using Org
     context Sales {
       aggregate Invoice is tenantOwned {
         number: string
@@ -414,8 +414,8 @@ context Shop has getHandler(of: Item, key: "sku") {
 system S {
   roles { manager }
   user { id: string  tenantId: string  role: string }
-  tenancy by user.tenantId of Org
   subdomain M {
+    tenancy using Org
     context C {
       aggregate Org is tenantRegistry has crud { name: string }
       aggregate Doc is tenantOwned has shareable, crud {

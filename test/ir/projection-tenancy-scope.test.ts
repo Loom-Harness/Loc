@@ -29,8 +29,8 @@ async function diagnose(
 const folded = (tenancy: boolean): string => `
 system R {
   user { id: guid  tenantId: string }
-  ${tenancy ? "tenancy by user.tenantId of Org" : ""}
   subdomain S {
+    ${tenancy ? "tenancy using Org" : ""}
     context C has handlers {
       event Paid { acct: Acct id, amount: int }
       aggregate Org has crud { name: string }
@@ -50,10 +50,10 @@ system R {
   api A has routes(of: S)
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable d { platform: node contexts: [C] dataSources: [st] serves: A port: 4000 auth: required }
+  deployable d { platform: node contexts: [C] dataSources: [st] serves: A port: 4000 auth: required${tenancy ? " tenant: user.tenantId" : ""} }
 }`;
 
-describe("a folded projection under `tenancy by`", () => {
+describe("a folded projection under a tenancy", () => {
   it("is admitted — its rows are tenant-scoped, not refused", async () => {
     const diags = await diagnose(folded(true));
     expect(diags.filter((d) => d.code?.startsWith("loom.tenancy-folded"))).toEqual([]);
@@ -64,8 +64,8 @@ describe("a folded projection under `tenancy by`", () => {
 const crossContext = (ignoring: string): string => `
 system F3 {
   user { id: guid  tenantId: string }
-  tenancy by user.tenantId of Organization
   subdomain Sales {
+    tenancy using Organization
     context Orders has handlers {
       aggregate Order is tenantOwned, softDeletable has crud { code: string  total: int }
     }
@@ -93,6 +93,7 @@ system F3 {
     serves: SalesApi
     port: 4000
     auth: required
+    tenant: user.tenantId
   }
 }`;
 

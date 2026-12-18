@@ -136,8 +136,8 @@ function tupleWitness(tuple: FeatureTuple, platform: Platform): string {
   return `
 system W {
   user { id: guid  tenantId: string }
-  ${tenancy ? "tenancy by user.tenantId of Org" : ""}
   subdomain Core {
+    ${tenancy ? "tenancy using Org" : ""}
     context Main has handlers {
       ${aggregates}
       ${tenancy ? "aggregate Org has crud { name: string  implements tenantRegistry }\n     " : ""}
@@ -147,7 +147,7 @@ system W {
   storage pg { type: postgres }
   resource st { for: Main, kind: state, use: pg${layout} }
   resource es { for: Main, kind: eventLog, use: pg }
-  deployable d { platform: ${platformSource(platform)}, contexts: [Main], dataSources: [st, es], serves: MainApi, port: 3000, auth: required }
+  deployable d { platform: ${platformSource(platform)}, contexts: [Main], dataSources: [st, es], serves: MainApi, port: 3000, auth: required${tenancy ? ", tenant: user.tenantId" : ""} }
 }
 `;
 }

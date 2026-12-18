@@ -114,8 +114,8 @@ describe("loom.index-suggestion", () => {
     const d = await suggestions(`
       system Billder {
         user { id: guid  tenantId: string }
-        tenancy by user.tenantId of Org
         subdomain Billing {
+          tenancy using Org
           context Accounts has handlers {
             aggregate Org has crud { name: string }
             aggregate Invoice is tenantOwned has crud { number: string }

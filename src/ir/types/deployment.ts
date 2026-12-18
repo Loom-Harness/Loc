@@ -171,6 +171,12 @@ export type Platform =
 // without a backward `language → ir` value edge.  It type-depends on
 // `Platform` / `SavingShape` here.
 
+/** The `tenant:` clause of a deployable. */
+export type TenantSourceIR =
+  | { kind: "claim"; claim: string }
+  | { kind: "header"; name: string }
+  | { kind: "path"; name: string };
+
 export interface DeployableIR extends Sourced {
   name: string;
   /** The platform **family** (`"node"`, `"dotnet"`, `"web"`, …) —
@@ -200,6 +206,11 @@ export interface DeployableIR extends Sourced {
    *  side is derived from the hosted contexts).  Empty ⇒ the channel's
    *  events reach this deployable only via in-process dispatch. */
   channelSourceNames: string[];
+  /** How a request names its org (`tenant:`): a claim of the `user { }` block,
+   *  a request header or a path parameter.  Absent when the deployable
+   *  declares no `tenant:` (the plan fact `tenantSourceOf` then falls back to
+   *  the system's tenancy claim). */
+  tenant?: TenantSourceIR;
   /** The origins (`https://host[:port]`) a route's redirect may point at
    *  beyond the deployable's own, which is always allowed.  Empty: own origin
    *  only. */

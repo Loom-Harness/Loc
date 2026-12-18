@@ -13,7 +13,6 @@ import { buildLoomModel } from "../../_helpers/ir.js";
 const model = (extra: string) => `
 system S {
   user { id: string  tenantId: string  permissions: string[] }
-  tenancy by user.tenantId of Org
   subdomain Ops {
     permissions { manage }
     tenancy using Org { partnership using Partner(manage: manage) }

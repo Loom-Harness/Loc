@@ -22,8 +22,6 @@
 system TenantLinks {
   user { id: string  tenantId: string  role: string  permissions: string[] }
 
-  tenancy by user.tenantId of Org
-
   subdomain Ops {
     permissions { manage }
     tenancy using Org { partnership using Partner(manage: manage) }
@@ -81,6 +79,7 @@ system TenantLinks {
     serves: OpsApi
     port: 4000
     auth: required
+    tenant: user.tenantId
   }
 
   test e2e "an admin links and unlinks two orgs; each org reads its own partners" against d {

@@ -17,7 +17,7 @@ An `aggregate` is a consistency root. It owns a table, gets a synthetic `Name id
 ```
 
 - **prefix** — `abstract` (what the declaration *is*; see [Inheritance](08-inheritance-and-polymorphism.md), together with `extends` and the binding's `inheritanceUsing:` map).
-- **header region**, after the name, any order — `persistedAs:` the truth kind (default `state`), `crossTenant` (opts out of the tenant filter under a `tenancy by` system, [Tenancy](02-systems-and-topology.md#tenancy-by-userclaim-of-registry)), and `audited` (every public command records an `audit_records` row, [Observability & provenance](20-observability-provenance.md)).
+- **header region**, after the name, any order — `persistedAs:` the truth kind (default `state`), `crossTenant` (opts out of the tenant filter in a tenant system, [Tenancy](02-systems-and-topology.md#tenancy-using-registry)), and `audited` (every public command records an `audit_records` row, [Observability & provenance](20-observability-provenance.md)).
 - **physical layout** is not on the header: `shape: { Cart: document }` (default `relational`; `embedded` folds contained parts into JSONB columns, `document` stores the whole aggregate as one `(id, data, version)` JSONB row) and `inheritanceUsing:` are per-aggregate maps on the context's `resource` binding ([Per-aggregate layout](14-apis-storage-resources-channels.md#per-aggregate-layout-shape-and-inheritanceusing)). An entry naming a `persistedAs: eventLog` aggregate is rejected, `loom.resource-layout-on-event-sourced`.
 - **`with`** — capabilities and macros mixed in ([Capabilities](11-capabilities-filters-stamps.md), [Macros](22-macros.md)).
 

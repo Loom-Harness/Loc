@@ -17,9 +17,8 @@ system Sharing {
   roles { manager admin }
   user { id: string  tenantId: string  role: string }
 
-  tenancy by user.tenantId of Org
-
   subdomain Core {
+    tenancy using Org
     context Catalog has handlers {
       aggregate Org is tenantRegistry has crud {
         name: string
@@ -66,5 +65,6 @@ system Sharing {
     serves: CatalogApi
     port: 4000
     auth: required
+    tenant: user.tenantId
   }
 }

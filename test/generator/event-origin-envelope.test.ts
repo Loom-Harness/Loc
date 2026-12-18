@@ -20,8 +20,8 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 const fixture = (platform: string, auth = true): string => `
 system Acme {
   user { id: guid  tenantId: string  permissions: string[] }
-  tenancy by user.tenantId of Organization
   subdomain Sales {
+    tenancy using Organization
     permissions { found }
     context Orders {
       aggregate Order is tenantOwned has crud {
@@ -68,8 +68,8 @@ system Acme {
   resource accountsState { for: Accounts, kind: state, use: primary }
   resource shippingState { for: Shipping, kind: state, use: primary }
   channelSource lifecycleBus { for: Lifecycle, use: bus }
-  deployable salesApi { platform: ${platformSource(platform)} contexts: [Orders, Accounts] dataSources: [ordersState, accountsState] channels: [lifecycleBus] port: 3000${auth ? " auth: required" : ""}  serves: none }
-  deployable shipApi  { platform: ${platformSource(platform)} contexts: [Shipping] dataSources: [shippingState] channels: [lifecycleBus] port: 3001${auth ? " auth: required" : ""}  serves: none }
+  deployable salesApi { platform: ${platformSource(platform)} contexts: [Orders, Accounts] dataSources: [ordersState, accountsState] channels: [lifecycleBus] port: 3000${auth ? " auth: required tenant: user.tenantId" : ""}  serves: none }
+  deployable shipApi  { platform: ${platformSource(platform)} contexts: [Shipping] dataSources: [shippingState] channels: [lifecycleBus] port: 3001${auth ? " auth: required tenant: user.tenantId" : ""}  serves: none }
 }
 `;
 
@@ -78,7 +78,7 @@ system Acme {
 const authless = (platform: string): string =>
   fixture(platform, false)
     .replace("  user { id: guid  tenantId: string  permissions: string[] }\n", "")
-    .replace("  tenancy by user.tenantId of Organization\n", "")
+    .replace("    tenancy using Organization\n", "")
     .replaceAll("is tenantOwned has crud", "has crud")
     .replace("          requires currentUser.isSystem\n", "")
     .replace(
