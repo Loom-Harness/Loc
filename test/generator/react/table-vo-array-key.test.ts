@@ -11,9 +11,9 @@ import { generateSystemFiles } from "../../_helpers/index.js";
 
 const page = (table: string) => `
   system S {
-    api CatalogApi has scaffoldApi(of: Catalog)
+    api CatalogApi has routes(of: Catalog)
     subdomain Catalog {
-      context C has scaffoldHandlers {
+      context C has handlers {
         valueObject PriceBreak { minQty: int  price: money }
         aggregate Product {
           name: string

@@ -20,12 +20,12 @@ const src = (platform: string) => `
 system Shelf {
   capability hideable { hidden: bool  filter this.hidden == false }
   subdomain S {
-    context Store has scaffoldHandlers {
-      aggregate Doc is hideable has crudish {
+    context Store has handlers {
+      aggregate Doc is hideable has crud {
         label: string
         rank: int
       }
-      aggregate Emb has crudish {
+      aggregate Emb has crud {
         label: string
         contains lines: Line[]
         entity Line { sku: string }
@@ -51,7 +51,7 @@ system Shelf {
         return r
       }
     }
-    context Ledger has scaffoldHandlers {
+    context Ledger has handlers {
       event Opened { entry: Entry id, label: string }
       aggregate Entry persistedAs: eventLog {
         label: string
@@ -65,7 +65,7 @@ system Shelf {
       }
     }
   }
-  api ShelfApi has scaffoldApi(of: S) {
+  api ShelfApi has routes(of: S) {
     route GET "/docs/by-label" -> Store.ListDocs
     route GET "/docs/ranked" -> Store.RankedDocs
     route GET "/docs/all" -> Store.AllDocs

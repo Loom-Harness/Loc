@@ -11,12 +11,12 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 function sys(platform: string): string {
   return `system R {
   subdomain S {
-    context C has scaffoldHandlers {
+    context C has handlers {
       valueObject Dims { lengthCm: int  widthCm: int }
-      aggregate Product has crudish { name: string  dims: Dims  photo: File? }
+      aggregate Product has crud { name: string  dims: Dims  photo: File? }
     }
   }
-  api A has scaffoldApi(of: S)
+  api A has routes(of: S)
   storage pg { type: postgres }
   storage blobs { type: localDisk }
   resource st { for: C, kind: state, use: pg }

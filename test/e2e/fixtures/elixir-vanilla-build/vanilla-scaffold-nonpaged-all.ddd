@@ -18,18 +18,18 @@
 // `change_<agg>` changeset facade, which a document aggregate does not get.
 system ShopArity {
   subdomain Sales {
-    context Shop has scaffoldHandlers {
+    context Shop has handlers {
       abstract aggregate Sale { code: string }
-      aggregate Order extends Sale has crudish {
+      aggregate Order extends Sale has crud {
         total: int
       }
-      aggregate Invoice has crudish {
+      aggregate Invoice has crud {
         number: string
         amount: int
       }
     }
   }
-  api ShopApi has scaffoldApi(of: Sales)
+  api ShopApi has routes(of: Sales)
   ui Web has scaffold(aggregates: [Order, Invoice]) {
     api Shop: ShopApi
   }

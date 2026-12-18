@@ -10,11 +10,11 @@
 // Build under `dotnet build /warnaserror`.
 
 system DapperEmbeddedNestedParts {
-  api CartsApi has scaffoldApi(of: Sales)
+  api CartsApi has routes(of: Sales)
 
   subdomain Sales {
-    context Carts has scaffoldHandlers {
-      aggregate Cart has crudish {
+    context Carts has handlers {
+      aggregate Cart has crud {
         customer: string
         // single part-in-part chain: Cart -> Box -> Slip / Item
         contains boxes: Box[]

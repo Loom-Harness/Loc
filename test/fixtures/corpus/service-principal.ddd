@@ -23,11 +23,11 @@ system ServicePrincipal {
 
   subdomain Shop {
     permissions { ordersRead  ordersArchive }
-    context Sales has scaffoldHandlers {
-      aggregate Org has crudish {
+    context Sales has handlers {
+      aggregate Org has crud {
         name: string
       }
-      aggregate Order is tenantOwned has crudish {
+      aggregate Order is tenantOwned has crud {
         title: string
         archived: bool immutable = false
 
@@ -63,7 +63,7 @@ system ServicePrincipal {
       policy { write Org requires currentUser.role == janitor }
     }
   }
-  api ShopApi has scaffoldApi(of: Shop) {
+  api ShopApi has routes(of: Shop) {
     route POST "/orders/sweep-as-janitor" send Sales.SweepJanitor
     route POST "/orders/sweep-as-caller" send Sales.SweepCaller
     route POST "/orders/sweep-as-cause" send Sales.SweepCause

@@ -42,18 +42,18 @@ import { nodeFile } from "../../_helpers/node-layout.js";
 const SYSTEM = `
 system PS {
   subdomain D {
-    context Shop has scaffoldHandlers {
+    context Shop has handlers {
       valueObject Address {
         street: string
         city: string
       }
-      aggregate Order has crudish {
+      aggregate Order has crud {
         code: string
         billing: Address?
       }
     }
   }
-  api A has scaffoldApi(of: D)
+  api A has routes(of: D)
   storage primary { type: postgres }
   resource st { for: Shop, kind: state, use: primary }
   deployable d { platform: node, contexts: [Shop], dataSources: [st], serves: A, port: 3000 }
@@ -66,7 +66,7 @@ system PS {
 const DEEP = `
 system PD {
   subdomain D {
-    context Shop has scaffoldHandlers {
+    context Shop has handlers {
       valueObject Geo { lat: decimal  lng: decimal }
       valueObject Addr {
         line1: string
@@ -74,14 +74,14 @@ system PD {
         rent: money
         geo: Geo
       }
-      aggregate Person has crudish {
+      aggregate Person has crud {
         name: string
         home: Addr
         office: Addr?
       }
     }
   }
-  api A has scaffoldApi(of: D)
+  api A has routes(of: D)
   storage primary { type: postgres }
   resource st { for: Shop, kind: state, use: primary }
   deployable d { platform: node, contexts: [Shop], dataSources: [st], serves: A, port: 3000 }

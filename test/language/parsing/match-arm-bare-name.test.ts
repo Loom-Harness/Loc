@@ -26,8 +26,8 @@ import { parseString } from "../../_helpers/parse.js";
 
 const ui = (body: string) => `
 system M {
-  subdomain S { context C has scaffoldHandlers { aggregate T has crudish { n: string } } }
-  api CApi has scaffoldApi(of: S)
+  subdomain S { context C has handlers { aggregate T has crud { n: string } } }
+  api CApi has routes(of: S)
   ui W {
     api C: CApi
     page P {

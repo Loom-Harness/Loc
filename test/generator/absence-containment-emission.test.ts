@@ -40,8 +40,8 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 const UNIT_SOURCE = (platform: string) => `
 system Probe {
   subdomain Ops {
-    context Work has scaffoldHandlers {
-      aggregate Doc has crudish {
+    context Work has handlers {
+      aggregate Doc has crud {
         title: string
         estimate: int?
         tags: string[] = []
@@ -58,7 +58,7 @@ system Probe {
     }
   }
 
-  api WorkApi has scaffoldApi(of: Ops)
+  api WorkApi has routes(of: Ops)
   storage primary { type: postgres }
   resource workState { for: Work, kind: state, use: primary }
 
@@ -148,8 +148,8 @@ describe("absence + containment matchers — unit tier, all five backends", () =
 const E2E_SOURCE = `
 system Probe {
   subdomain Ops {
-    context Work has scaffoldHandlers {
-      aggregate Ticket has crudish {
+    context Work has handlers {
+      aggregate Ticket has crud {
         title: string
         estimate: int?
       }
@@ -165,7 +165,7 @@ system Probe {
     expect(read.title).toContain("Ship")
   }
 
-  api WorkApi has scaffoldApi(of: Ops)
+  api WorkApi has routes(of: Ops)
   storage primary { type: postgres }
   resource workState { for: Work, kind: state, use: primary }
 

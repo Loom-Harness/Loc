@@ -22,9 +22,9 @@ import { generateSystemFiles } from "../_helpers/index.js";
 
 const SYSTEM = (framework: string, pack: string, title: string): string => `
   system Shop {
-    api ShopApi has scaffoldApi(of: Catalog)
+    api ShopApi has routes(of: Catalog)
     subdomain Catalog {
-      context Cat has scaffoldHandlers {
+      context Cat has handlers {
         aggregate Product {
           name: string
           operation archive(reason: string) { }

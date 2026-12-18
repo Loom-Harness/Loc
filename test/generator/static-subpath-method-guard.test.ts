@@ -15,7 +15,7 @@
 // routing on all four: the 422 comes from the matched route's own parameter
 // binding, so anything inside the handler is already too late.
 //
-// ── Measured on booted stacks (this fixture, postgres, `crudish` + a named
+// ── Measured on booted stacks (this fixture, postgres, `crud` + a named
 //    find), `DELETE /api/customers/by_email` ─────────────────────────────────
 //
 //              before   after   Allow
@@ -44,7 +44,7 @@
 // have a param in front, so nothing shadows them.
 //
 // ── Explicit routes are guarded too ────────────────────────────────────────
-// The static path is usually served by an EXPLICIT route — `scaffoldGetApi`
+// The static path is usually served by an EXPLICIT route — `getRoute`
 // or a routed `queryHandler` mounts `GET /customers/by_email` — not by a
 // derived operation.  The table is the derived operations' static sub-paths
 // PLUS the explicit routes on one (`explicitStaticSubpaths`), so the fixture
@@ -63,8 +63,8 @@ import { buildLoomModel, enrichedContexts } from "../_helpers/ir.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 const CTX = `
-  context Shop has scaffoldHandlers, scaffoldGet(of: ByEmail) {
-    aggregate Customer has crudish {
+  context Shop has handlers, getHandler(of: ByEmail) {
+    aggregate Customer has crud {
       email: string
       name: string
     }
@@ -77,7 +77,7 @@ system Shop {
   subdomain D {
     ${CTX}
   }
-  api A has scaffoldApi(of: D), scaffoldGetApi(of: ByEmail)
+  api A has routes(of: D), getRoute(of: ByEmail)
   storage pg { type: postgres }
   resource shopState { for: Shop, kind: state, use: pg }
   deployable d { platform: ${platformSource(platform)}, contexts: [Shop], dataSources: [shopState], serves: A, port: 4000 }

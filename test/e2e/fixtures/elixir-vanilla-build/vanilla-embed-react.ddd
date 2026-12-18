@@ -10,7 +10,7 @@ component PriceTag(label: string) { body: Text { label, testid: "price-tag" } }
 
 system PhoenixEmbedReact {
   subdomain Catalog {
-    context Catalog has scaffoldHandlers {
+    context Catalog has handlers {
       aggregate Product {
         name: string
         derived display: string = name
@@ -23,7 +23,7 @@ system PhoenixEmbedReact {
     }
   }
 
-  api CatalogApi has scaffoldApi(of: Catalog)
+  api CatalogApi has routes(of: Catalog)
 
   ui Storefront {
     framework: react

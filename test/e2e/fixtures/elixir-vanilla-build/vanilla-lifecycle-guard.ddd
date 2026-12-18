@@ -29,7 +29,7 @@ system LifecycleGuardUi {
   }
 
   subdomain Ops {
-    context Warehouse has scaffoldHandlers {
+    context Warehouse has handlers {
       aggregate Shipment {
         reference: string
         quantity: int = 0
@@ -60,7 +60,7 @@ system LifecycleGuardUi {
     }
   }
 
-  api WarehouseApi has scaffoldApi(of: Ops)
+  api WarehouseApi has routes(of: Ops)
   storage primary { type: postgres }
   resource warehouseState { for: Warehouse, kind: state, use: primary }
 

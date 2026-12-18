@@ -81,7 +81,7 @@ describe("page metamodel — IR shape", () => {
     // the Phase 4 finalisation commit).
     const loom = await buildLoom(`
       system Acme {
-        subdomain M { context A { aggregate Order has crudish { x: int } } }
+        subdomain M { context A { aggregate Order has crud { x: int } } }
         ui WebApp has scaffold(subdomains: [M]) {
         }
       }

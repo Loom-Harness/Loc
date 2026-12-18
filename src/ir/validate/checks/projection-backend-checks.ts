@@ -55,7 +55,7 @@ import type { LoomDiagnostic } from "./diagnostic.js";
 // It stays PRECISE about the document case: a document table really does have
 // an `id` column, so `select n = count()` over a document source emits and runs
 // on all five backends — and must keep doing so, since that is the row-count
-// tile `scaffoldDashboard` synthesises.  Only a reference to some OTHER member
+// tile `dashboard` synthesises.  Only a reference to some OTHER member
 // is refused.  The condition is `columnlessProjectionSource`, which keys off the
 // same `queryProjectionArm` classification the .NET emitter switches on
 // (`ir/util/query-projection-arm.ts`), so the gate and the emission arm cannot

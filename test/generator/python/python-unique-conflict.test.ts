@@ -8,13 +8,13 @@ import { pyFile } from "../../_helpers/python-layout.js";
 // friendly 409 Conflict instead of a raw 500.
 const UNIQUE = `
   system US {
-    subdomain D { context Sales has scaffoldHandlers {
+    subdomain D { context Sales has handlers {
       aggregate Customer {
         email: string
         unique (email)
       }
     }}
-    api A has scaffoldApi(of: D)
+    api A has routes(of: D)
     storage primary { type: postgres }
     resource st { for: Sales, kind: state, use: primary }
     deployable api { platform: python, contexts: [Sales], dataSources: [st], serves: A, port: 8081 }

@@ -10,13 +10,13 @@
 // wiring against the table-less concrete are the type-sensitive parts.
 
 system DapperTphParts {
-  api RegistryApi has scaffoldApi(of: Registry)
+  api RegistryApi has routes(of: Registry)
 
   subdomain Registry {
-    context Parties has scaffoldHandlers {
+    context Parties has handlers {
       enum NoteKind { Internal, Public }
 
-      aggregate Tag has crudish {
+      aggregate Tag has crud {
         label: string
       }
 
@@ -25,7 +25,7 @@ system DapperTphParts {
         email: string
       }
 
-      aggregate Customer extends Party has crudish {
+      aggregate Customer extends Party has crud {
         creditLimit: int
         // nested entity parts (incl. a part-in-part) hanging off the shared base row
         contains notes: Note[]
@@ -43,7 +43,7 @@ system DapperTphParts {
         entity Profile { bio: string }
       }
 
-      aggregate Vendor extends Party has crudish {
+      aggregate Vendor extends Party has crud {
         rating: int
       }
 

@@ -11,7 +11,7 @@
     "vanilla"
   ],
   "apiCaller": {
-    "//": "The fixture's subject is the three sweep handlers; the CRUD surface `crudish` derives around them is driven elsewhere.  The registry (`Org`) serves no rows the harness principal can read.",
+    "//": "The fixture's subject is the three sweep handlers; the CRUD surface `crud` derives around them is driven elsewhere.  The registry (`Org`) serves no rows the harness principal can read.",
     "uncalled": {
       "route:DELETE /api/orders/{id}": "destroy",
       "route:DELETE /api/orgs/{id}": "tenantRegistryRow",

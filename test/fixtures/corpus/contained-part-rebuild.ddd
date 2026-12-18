@@ -14,8 +14,8 @@
 //     (M-T6.96 — .NET is not declared in this row's manifest backends until then).
 system ContainedPartRebuild {
   subdomain Shop {
-    context Carts has scaffoldHandlers {
-      aggregate Cart has crudish {
+    context Carts has handlers {
+      aggregate Cart has crud {
         name: string
         contains lines: Line[]
         entity Line {
@@ -45,7 +45,7 @@ system ContainedPartRebuild {
     }
   }
 
-  api CartsApi has scaffoldApi(of: Shop)
+  api CartsApi has routes(of: Shop)
   storage pg { type: postgres }
   resource cartsState { for: Carts, kind: state, use: pg }
 

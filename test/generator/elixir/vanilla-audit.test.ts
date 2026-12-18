@@ -22,7 +22,7 @@ import { generateSystemFiles } from "../../_helpers/generate.js";
 const SOURCE = `
 system Auditing {
   subdomain Sales {
-    context Orders has scaffoldHandlers {
+    context Orders has handlers {
       error NotFound { resource: string }
 
       aggregate Order {
@@ -40,7 +40,7 @@ system Auditing {
       }
     }
   }
-  api OrdersApi has scaffoldApi(of: Sales)
+  api OrdersApi has routes(of: Sales)
   storage pg { type: postgres }
   resource orderState { for: Orders, kind: state, use: pg }
   deployable api {
@@ -59,14 +59,14 @@ system Auditing {
 const PLAIN = `
 system Plain {
   subdomain Core {
-    context Stock has scaffoldHandlers {
-      aggregate Item has crudish {
+    context Stock has handlers {
+      aggregate Item has crud {
         count: int
         operation bump() { count := count + 1 }
       }
     }
   }
-  api StockApi has scaffoldApi(of: Core)
+  api StockApi has routes(of: Core)
   storage pg { type: postgres }
   resource itemState { for: Stock, kind: state, use: pg }
   deployable api {
@@ -86,7 +86,7 @@ system Plain {
 const DOC = `
 system DocAudit {
   subdomain Sales {
-    context Carts has scaffoldHandlers {
+    context Carts has handlers {
       aggregate Cart {
         reference: string
         create(reference: string) audited {
@@ -96,7 +96,7 @@ system DocAudit {
       }
     }
   }
-  api CartsApi has scaffoldApi(of: Sales)
+  api CartsApi has routes(of: Sales)
   storage pg { type: postgres }
   resource cartState { for: Carts, kind: state, use: pg, shape: { Cart: document } }
   deployable api {
@@ -119,7 +119,7 @@ system MaskedAudit {
   user { id: string role: string }
   auth { enforcement: opt, provider: keycloak oidc { issuer: env("OIDC_ISSUER") clientId: env("OIDC_CLIENT_ID") } }
   subdomain Sales {
-    context Orders has scaffoldHandlers {
+    context Orders has handlers {
       aggregate Order {
         status: string
         secretNote: string mask unless currentUser.role == admin
@@ -127,7 +127,7 @@ system MaskedAudit {
       }
     }
   }
-  api OrdersApi has scaffoldApi(of: Sales)
+  api OrdersApi has routes(of: Sales)
   storage pg { type: postgres }
   resource orderState { for: Orders, kind: state, use: pg }
   deployable api {
@@ -148,7 +148,7 @@ system MaskedAudit {
 const WIRE = `
 system WireAudit {
   subdomain Sales {
-    context Orders has scaffoldHandlers {
+    context Orders has handlers {
       aggregate Order {
         commitSha: string
         buildState: string
@@ -157,7 +157,7 @@ system WireAudit {
       }
     }
   }
-  api OrdersApi has scaffoldApi(of: Sales)
+  api OrdersApi has routes(of: Sales)
   storage pg { type: postgres }
   resource orderState { for: Orders, kind: state, use: pg }
   deployable api {

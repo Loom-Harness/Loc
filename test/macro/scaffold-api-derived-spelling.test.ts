@@ -1,4 +1,4 @@
-// `api X has scaffoldApi(of: S), scaffoldApi(of: S)` declares the same contract as `api X`:
+// `api X has routes(of: S), routes(of: S)` declares the same contract as `api X`:
 // on every backend the scaffolded routes bind the path parameter `id` and name
 // the get-by-id read `getOrderById`, the derived surface's spelling.  The URLs
 // are identical either way, so no booted wire golden can tell the two apart;
@@ -14,7 +14,7 @@ const BACKENDS = ["node", "dotnet", "python", "java", "elixir"] as const;
 const SRC = (platform: string, api: string) => `
 system Shop {
   subdomain Sales {
-    context Ordering has scaffoldHandlers {
+    context Ordering has handlers {
       aggregate Order {
         code: string
         status: string
@@ -52,11 +52,11 @@ async function contract(platform: string, api: string) {
   return { placeholders, operationIds };
 }
 
-describe("scaffoldApi spells the derived surface's contract", () => {
+describe("routes spells the derived surface's contract", () => {
   for (const platform of BACKENDS) {
     it(`${platform}: same path parameter and get-by-id operationId as \`from\``, async () => {
-      const derived = await contract(platform, "api SalesApi has scaffoldApi(of: Sales)");
-      const macro = await contract(platform, "api SalesApi has scaffoldApi(of: Sales)");
+      const derived = await contract(platform, "api SalesApi has routes(of: Sales)");
+      const macro = await contract(platform, "api SalesApi has routes(of: Sales)");
       expect([...macro.placeholders]).toEqual(["id"]);
       expect([...macro.placeholders]).toEqual([...derived.placeholders]);
       if (derived.operationIds.has("getOrderById")) {

@@ -32,22 +32,22 @@ import { generateSystemFilesOnBackends } from "../_helpers/generate.js";
 
 /** One context, generated on each of the five backends.  `Shipment.orderRef` is the reference field
  *  under test (F2, in the create/update body) and the routed single-row read
- *  `scaffoldGet(of: ShipmentsByOrder)` takes the same reference as a query
+ *  `getHandler(of: ShipmentsByOrder)` takes the same reference as a query
  *  parameter (F3); the auto-`findAll` on each aggregate is paged, which carries
  *  the `page`/`pageSize` controls (F4). */
 const SRC = `
 system Fulfil {
   subdomain F {
-    context F has scaffoldHandlers, scaffoldGet(of: ShipmentsByOrder) {
-      aggregate Order has crudish { code: string }
-      aggregate Shipment has crudish {
+    context F has handlers, getHandler(of: ShipmentsByOrder) {
+      aggregate Order has crud { code: string }
+      aggregate Shipment has crud {
         orderRef: Order id
         status: string
       }
       criterion ShipmentsByOrder(order: Order id) of Shipment = this.orderRef == order
     }
   }
-  api FApi has scaffoldApi(of: F), scaffoldGetApi(of: ShipmentsByOrder)
+  api FApi has routes(of: F), getRoute(of: ShipmentsByOrder)
   storage pg { type: postgres }
   resource st { for: F, kind: state, use: pg }
   deployable nodeApi { platform: node, contexts: [F], dataSources: [st], serves: FApi, port: 3000 }

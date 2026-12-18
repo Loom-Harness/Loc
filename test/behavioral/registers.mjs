@@ -81,7 +81,7 @@ export const BEHAVIOURAL_SKIP = {
     // re-armed; no node skips remain.
   },
   dotnet: {
-    // B2/B3/B4/B8/B12 fixed — no dotnet skips remain. (B12: `crudish` on a
+    // B2/B3/B4/B8/B12 fixed — no dotnet skips remain. (B12: `crud` on a
     // `shape: document` aggregate now emits a matching `DeleteAsync` on the
     // document-repo impl, so the interface/impl method sets agree; repository.ts.)
   },

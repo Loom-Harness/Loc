@@ -1,9 +1,9 @@
 
       system Shop {
-        api ShopApi has scaffoldApi(of: Sales)
+        api ShopApi has routes(of: Sales)
         subdomain Sales {
-          context Cat has scaffoldHandlers {
-            aggregate Order has crudish { ref: string  tags: string[]  counts: int[] }
+          context Cat has handlers {
+            aggregate Order has crud { ref: string  tags: string[]  counts: int[] }
           }
         }
         storage db { type: postgres }

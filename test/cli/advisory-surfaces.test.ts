@@ -30,7 +30,7 @@ function run(args: string[]): { stdout: string; stderr: string; status: number }
 const ONE_ADVISORY = `system S {
   context C {
     enum St { Held, Released }
-    aggregate Dep has crudish { amount: int
+    aggregate Dep has crud { amount: int
       status: St }
     criterion Held of Dep = status == St.Held
     retrieval HeldDeps of Dep { where Held }

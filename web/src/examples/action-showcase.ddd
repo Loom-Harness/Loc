@@ -12,8 +12,8 @@
 system ActionShowcase {
 
   subdomain Sales {
-    context Sales has scaffoldHandlers {
-      aggregate Order has crudish {
+    context Sales has handlers {
+      aggregate Order has crud {
         customerId: string
         status: string
         operation confirm() { }
@@ -26,7 +26,7 @@ system ActionShowcase {
     }
   }
 
-  api SalesApi has scaffoldApi(of: Sales)
+  api SalesApi has routes(of: Sales)
 
   ui WebApp has scaffold(aggregates: [Order]) {
     api Sales: SalesApi

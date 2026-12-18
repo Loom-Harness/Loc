@@ -462,7 +462,7 @@ export const ID_PARAM = `id: ${H.Annotated}[str, ${H.Path}(pattern=r"${UUID_PATT
 /** The domain error names this routes file actually references. */
 
 /** Whether the REST layer exposes a create surface (POST route + request
- *  models) — an explicit / crudish canonical `create` (or a creation event
+ *  models) — an explicit / crud canonical `create` (or a creation event
  *  for an ES aggregate).  Symmetric with the DELETE gate; parity with Hono's
  *  `emitCreate`.  Distinct from the DOMAIN `create` factory, which stays on
  *  `isConstructible`. */

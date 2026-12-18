@@ -1,10 +1,10 @@
 
     system S {
-      subdomain Claims { context Review has scaffoldHandlers {
+      subdomain Claims { context Review has handlers {
         enum Region { North, South }
         valueObject Address { city: string, region: Region }
         valueObject Note { text: string }
-        aggregate Claim has crudish { reference: string home: Address }
+        aggregate Claim has crud { reference: string home: Address }
         event ClaimFiled { claim: Claim id, at: datetime }
         channel ClaimLifecycle { carries: ClaimFiled delivery: broadcast retention: ephemeral }
         workflow Review {
@@ -14,7 +14,7 @@
           create(e: ClaimFiled) by e.claim { }
         }
       } }
-      api ReviewApi has scaffoldApi(of: Claims)
+      api ReviewApi has routes(of: Claims)
       storage pg { type: postgres }
       resource st { for: Review, kind: state, use: pg }
       deployable api { platform: node, contexts: [Review], dataSources: [st], serves: ReviewApi, port: 4000 }

@@ -70,7 +70,7 @@ The catalog spans the full lifecycle: lifecycle bracket (`server_starting` → `
 `provenanced` is a stored-field modifier that captures the **lineage** of every value the field holds. For each distinct assignment site (`:=` / `+=` / `-=`), the compiler content-addresses the right-hand-side expression into a **rule snapshot**, and the backend records a runtime trace on every write — enough to later answer "why is `order.total` 128?".
 
 ```ddd
-aggregate Order has crudish {
+aggregate Order has crud {
   reference: string
   quantity: int
   unitPrice: int
@@ -266,7 +266,7 @@ A snapshot is content-addressed: identical RHS expressions at different sites co
       "source": { "path": "…/examples/provenance.ddd", "span": { "start": 1522, "end": 1544 } }
     },
     "1cfe25c0": { /* applyDiscount's `quantity * unitPrice - amount` */ },
-    "3a1011f0": { /* the crudish-synthesised `update` op's `total := total` */ }
+    "3a1011f0": { /* the crud-synthesised `update` op's `total := total` */ }
   }
 }
 ```

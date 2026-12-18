@@ -96,10 +96,10 @@ describe("svelte createForm defaults cloning", () => {
   it("emits the prototype-preserving clone (and no structuredClone) into the project", async () => {
     const files = await generateSystemFiles(`
 system Shop {
-  api ShopApi has scaffoldApi(of: Sales)
+  api ShopApi has routes(of: Sales)
   subdomain Sales {
-    context Ordering has scaffoldHandlers {
-      aggregate Invoice has crudish { reference: string  total: money }
+    context Ordering has handlers {
+      aggregate Invoice has crud { reference: string  total: money }
     }
   }
   storage db { type: postgres }

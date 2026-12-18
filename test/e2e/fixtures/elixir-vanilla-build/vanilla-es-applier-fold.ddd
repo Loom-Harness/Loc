@@ -14,7 +14,7 @@
 //     carries `items: []`, which `serialize_box/1` reads safely)
 system Ledger {
   subdomain Core {
-    context Accounts has scaffoldHandlers {
+    context Accounts has handlers {
       event Opened { account: Account id, owner: string }
       event Deposited { account: Account id, amount: int }
       event Withdrawn { account: Account id, amount: int }
@@ -96,7 +96,7 @@ system Ledger {
     }
   }
 
-  api LedgerApi has scaffoldApi(of: Core)
+  api LedgerApi has routes(of: Core)
   storage pg { type: postgres }
   resource accountsLog { for: Accounts, kind: eventLog, use: pg }
 

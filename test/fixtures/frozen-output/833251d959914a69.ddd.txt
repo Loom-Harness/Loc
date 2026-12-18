@@ -11,11 +11,11 @@
 // after it into the other branch, so every backend renders a tail `return`.
 system OpReturnThis {
   subdomain Banking {
-    context Ledger has scaffoldHandlers {
+    context Ledger has handlers {
       error Insufficient { available: int }
       payload Quote { unitCost: money, ownerName: string }
 
-      aggregate Account has crudish {
+      aggregate Account has crud {
         owner: string
         ownerName: string
         unitPrice: money
@@ -37,7 +37,7 @@ system OpReturnThis {
       }
     }
   }
-  api BankApi has scaffoldApi(of: Banking) {
+  api BankApi has routes(of: Banking) {
     httpStatus Insufficient -> 409
   }
   storage primary { type: postgres }

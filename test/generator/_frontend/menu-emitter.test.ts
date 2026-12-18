@@ -35,11 +35,11 @@ const CTX: PageNameCtx = { aggregateNames: ["Order"], workflowNames: [] };
 
 const HEAD = `
   subdomain Sales {
-    context Orders has scaffoldHandlers {
-      aggregate Order has crudish { code: string }
+    context Orders has handlers {
+      aggregate Order has crud { code: string }
     }
   }
-  api SalesApi has scaffoldApi(of: Sales)
+  api SalesApi has routes(of: Sales)
   storage primary { type: postgres }
   resource st { for: Orders, kind: state, use: primary }
   deployable api { platform: node contexts: [Orders] serves: SalesApi dataSources: [st] port: 8080 }

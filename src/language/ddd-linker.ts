@@ -92,9 +92,9 @@ function unknownTypeMessage(name: string, container: AstNode): string {
   //
   // Type declarations ONLY — not "every named node".  The walk runs over the
   // MACRO-EXPANDED tree, so a `name` harvested indiscriminately also picks up
-  // the operations `has crudish` synthesises and the page state
+  // the operations `has crud` synthesises and the page state
   // `has scaffold` synthesises: `occurredOn: date` was answered with
-  // "Did you mean 'update'?" (a crudish operation) and, once a scaffolded
+  // "Did you mean 'update'?" (a crud operation) and, once a scaffolded
   // `ui` was present, "Did you mean 'data'?" (a page state variable).  Both
   // are confidently wrong — they name something that can never stand in a
   // type position, so following the hint replaces one error with another.

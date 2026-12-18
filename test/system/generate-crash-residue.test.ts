@@ -42,26 +42,26 @@ function file(files: Map<string, string>, suffix: string): string {
 describe("loom.collection-field-unpersisted — a collection with no table to live in", () => {
   const sys = (body: string): string => `
 system S {
-  subdomain Sd { context C has scaffoldHandlers {
-    aggregate Tag has crudish { label: string }
+  subdomain Sd { context C has handlers {
+    aggregate Tag has crud { label: string }
     valueObject Label { text: string }
     ${body}
   } }
-  api A has scaffoldApi(of: Sd)
+  api A has routes(of: Sd)
   ${STORAGE}
   ${deploy("node")}
 }`;
 
   it("refuses an optional reference collection `X id[]?`", async () => {
     const codes = await errorCodes(
-      sys(`aggregate Order has crudish { code: string  tags: Tag id[]? }`),
+      sys(`aggregate Order has crud { code: string  tags: Tag id[]? }`),
     );
     expect(codes).toContain("loom.collection-field-unpersisted");
   });
 
   it("refuses a reference collection on an entity part", async () => {
     const codes = await errorCodes(
-      sys(`aggregate Order has crudish {
+      sys(`aggregate Order has crud {
         code: string
         contains lines: Line[]
         entity Line { qty: int  refs: Tag id[] }
@@ -72,7 +72,7 @@ system S {
 
   it("refuses a value-object collection on a projection state row", async () => {
     const codes = await errorCodes(
-      sys(`aggregate Order has crudish { code: string }
+      sys(`aggregate Order has crud { code: string }
       event Placed { orderId: Order id }
       projection Board keyed by orderId {
         orderId: Order id
@@ -86,7 +86,7 @@ system S {
   it("refuses a collection nested inside a persisted value object", async () => {
     const codes = await errorCodes(
       sys(`valueObject Bag { labels: Label[] }
-      aggregate Order has crudish { code: string  bag: Bag }`),
+      aggregate Order has crud { code: string  bag: Bag }`),
     );
     expect(codes).toContain("loom.collection-field-unpersisted");
   });
@@ -99,7 +99,7 @@ system S {
       withLayout(
         sys(`valueObject Bag { labels: Label[] }
       valueObject Shelf { bags: Bag[] }
-      aggregate Order has crudish { code: string  bag: Bag  shelves: Shelf[] }`),
+      aggregate Order has crud { code: string  bag: Bag  shelves: Shelf[] }`),
         DOC_ORDER,
       ),
     );
@@ -109,7 +109,7 @@ system S {
   it("accepts the nested collection when the BINDING makes the aggregate a document", async () => {
     const codes = await errorCodes(
       sys(`valueObject Bag { labels: Label[] }
-      aggregate Order has crudish { code: string  bag: Bag }`).replace(
+      aggregate Order has crud { code: string  bag: Bag }`).replace(
         "resource st { for: C, kind: state, use: pg }",
         `resource st { for: C, kind: state, use: pg, ${DOC_ORDER} }`,
       ),
@@ -122,7 +122,7 @@ system S {
       withLayout(
         sys(`valueObject Pin { tags: Tag id[] }
       valueObject Board { pins: Pin[] }
-      aggregate Order has crudish { code: string  board: Board }`),
+      aggregate Order has crud { code: string  board: Board }`),
         DOC_ORDER,
       ),
     );
@@ -132,7 +132,7 @@ system S {
   it("gives the document reason (no join table), not the column-flattening one, on a `shape: document` aggregate", async () => {
     const src = withLayout(
       sys(`valueObject Pin { tags: Tag id[] }
-      aggregate Order has crudish { code: string  pin: Pin }`),
+      aggregate Order has crud { code: string  pin: Pin }`),
       DOC_ORDER,
     );
     const { model } = await parseString(src);
@@ -145,7 +145,7 @@ system S {
 
   it("keeps the column-flattening reason on a relational aggregate", async () => {
     const src = sys(`valueObject Pin { tags: Tag id[] }
-      aggregate Order has crudish { code: string  pin: Pin }`);
+      aggregate Order has crud { code: string  pin: Pin }`);
     const { model } = await parseString(src);
     const diag = validateLoomModel(enrichLoomModel(lowerModel(model))).find(
       (d) => d.code === "loom.collection-field-unpersisted",
@@ -157,7 +157,7 @@ system S {
     const codes = await errorCodes(
       withLayout(
         sys(`valueObject Bag { labels: Label[] }
-      aggregate Order has crudish { code: string  bag: Bag }`),
+      aggregate Order has crud { code: string  bag: Bag }`),
         "shape: { Order: embedded }",
       ),
     );
@@ -166,7 +166,7 @@ system S {
 
   it("keeps the supported positions silent (root `X id[]`, root `<VO>[]`)", async () => {
     const codes = await errorCodes(
-      sys(`aggregate Order has crudish {
+      sys(`aggregate Order has crud {
         code: string
         tags: Tag id[]
         labels: Label[]
@@ -185,15 +185,15 @@ system S {
   describe("a value-object collection on an entity part", () => {
     const partSys = (platforms: string[], layout = ""): string => `
 system S {
-  subdomain Sd { context C has scaffoldHandlers {
+  subdomain Sd { context C has handlers {
     valueObject Label { text: string }
-    aggregate Order has crudish {
+    aggregate Order has crud {
       code: string
       contains lines: Line[]
       entity Line { qty: int  notes: Label[] }
     }
   } }
-  api A has scaffoldApi(of: Sd)
+  api A has routes(of: Sd)
   ${layout ? withLayout(STORAGE, layout) : STORAGE}
   ${platforms
     .map(
@@ -244,8 +244,8 @@ system S {
 describe("a state row's `X id[]` renders as one jsonb id-array column", () => {
   const src = (platform: string): string => `
 system S {
-  subdomain Sd { context C has scaffoldHandlers {
-    aggregate Order has crudish { code: string }
+  subdomain Sd { context C has handlers {
+    aggregate Order has crud { code: string }
     event Placed { orderId: Order id }
     projection Board keyed by orderId {
       orderId: Order id
@@ -258,7 +258,7 @@ system S {
       create(e: Placed) by e.orderId { orderId := e.orderId }
     }
   } }
-  api A has scaffoldApi(of: Sd)
+  api A has routes(of: Sd)
   ${STORAGE}
   ${deploy(platform)}
 }`;
@@ -290,15 +290,15 @@ describe("loom.projection-event-unkeyed — a keyless fold, even with `on(e) by 
   it("refuses a folded projection with no `keyed by` whose handler routes `by` an id", async () => {
     const codes = await errorCodes(`
 system F {
-  subdomain Sd { context C has scaffoldHandlers {
-    aggregate Order has crudish { code: string }
+  subdomain Sd { context C has handlers {
+    aggregate Order has crud { code: string }
     event Placed { orderId: Order id  code: string }
     projection Latest {
       lastCode: string = ""
       on(e: Placed) by e.orderId { lastCode := e.code }
     }
   } }
-  api A has scaffoldApi(of: Sd)
+  api A has routes(of: Sd)
   ${STORAGE}
   ${deploy("java")}
 }`);
@@ -310,12 +310,12 @@ describe("java query-time projections", () => {
   it("groups by a json / File column", async () => {
     const files = await generateSystemFiles(`
 system G {
-  subdomain Sd { context C has scaffoldHandlers {
-    aggregate Order has crudish { code: string  meta: json  doc: File }
+  subdomain Sd { context C has handlers {
+    aggregate Order has crud { code: string  meta: json  doc: File }
     projection ByMeta { k: json  n: int  from Order as o  group by o.meta  select k = o.meta, n = count() }
     projection ByDoc  { k: File  n: int  from Order as o  group by o.doc   select k = o.doc,  n = count() }
   } }
-  api A has scaffoldApi(of: Sd)
+  api A has routes(of: Sd)
   storage pg { type: postgres }
   storage blobs { type: s3, config: { bucket: "b" } }
   resource st { for: C, kind: state, use: pg }
@@ -330,11 +330,11 @@ system G {
   it("a projection named `Count` does not redeclare Spring Data's `count()`", async () => {
     const files = await generateSystemFiles(`
 system K {
-  subdomain Sd { context C has scaffoldHandlers {
-    aggregate Order has crudish { code: string }
+  subdomain Sd { context C has handlers {
+    aggregate Order has crud { code: string }
     projection Count { from Order as o  select code = o.code }
   } }
-  api A has scaffoldApi(of: Sd)
+  api A has routes(of: Sd)
   ${STORAGE}
   ${deploy("java")}
 }`);
@@ -350,11 +350,11 @@ system K {
   it("refuses a `duration` select (loom.projection-select-duration)", async () => {
     const codes = await errorCodes(`
 system S {
-  subdomain Sd { context C has scaffoldHandlers {
-    aggregate Order has crudish { code: string  openedAt: datetime  closedAt: datetime }
+  subdomain Sd { context C has handlers {
+    aggregate Order has crud { code: string  openedAt: datetime  closedAt: datetime }
     projection Spans { from Order as o  select code = o.code, span = o.closedAt - o.openedAt }
   } }
-  api A has scaffoldApi(of: Sd)
+  api A has routes(of: Sd)
   ${STORAGE}
   ${deploy("node")}
 }`);
@@ -366,8 +366,8 @@ describe("loom.aggregate-test-context — a part builder in an aggregate unit te
   it("refuses `Line { … }` in a nested test (no aggregate id to parent it)", async () => {
     const codes = await errorCodes(`
 system N {
-  subdomain Sd { context C has scaffoldHandlers {
-    aggregate Order has crudish {
+  subdomain Sd { context C has handlers {
+    aggregate Order has crud {
       code: string
       contains lines: Line[]
       entity Line { qty: int }
@@ -377,7 +377,7 @@ system N {
       }
     }
   } }
-  api A has scaffoldApi(of: Sd)
+  api A has routes(of: Sd)
   ${STORAGE}
   ${deploy("java")}
 }`);
@@ -389,15 +389,15 @@ describe("mikroorm capability filter over a reference collection", () => {
   it("renders `filter this.owners.contains(<id>)` through the join table", async () => {
     const files = await generateSystemFiles(`
 system S {
-  subdomain Sd { context C has scaffoldHandlers {
-    aggregate U has crudish { label: string }
-    aggregate A has crudish {
+  subdomain Sd { context C has handlers {
+    aggregate U has crud { label: string }
+    aggregate A has crud {
       name: string
       owners: U id[]
       filter this.owners.contains("00000000-0000-0000-0000-000000000001")
     }
   } }
-  api A2 has scaffoldApi(of: Sd)
+  api A2 has routes(of: Sd)
   ${STORAGE}
   deployable d { platform: node { persistence: mikroorm }, contexts: [C], dataSources: [st], serves: A2, port: 4000 }
 }`);
@@ -413,10 +413,10 @@ describe("HEEx", () => {
   it("a store-action handler gets its own event, beside a component action of the same name", async () => {
     const files = await generateSystemFiles(`
 system StoreCollide {
-  subdomain Sd { context C has scaffoldHandlers {
-    aggregate Order has crudish { customerId: string }
+  subdomain Sd { context C has handlers {
+    aggregate Order has crud { customerId: string }
   } }
-  api A has scaffoldApi(of: Sd)
+  api A has routes(of: Sd)
   ui WebApp {
     api Sales: A
     store Cart { state { count: int = 0 }  action clear() { count := 0 } }
@@ -442,16 +442,16 @@ system StoreCollide {
   it("refuses a page reading an aggregate the self-hosting deployable does not serve", async () => {
     const codes = await errorCodes(`
 system MatchAwait {
-  subdomain Sales { context Orders has scaffoldHandlers { aggregate Order has crudish { code: string } } }
-  subdomain Billing { context Invoices has scaffoldHandlers {
+  subdomain Sales { context Orders has handlers { aggregate Order has crud { code: string } } }
+  subdomain Billing { context Invoices has handlers {
     error Rejected { reason: string }
-    aggregate Invoice has crudish {
+    aggregate Invoice has crud {
       code: string
       operation confirm(): Invoice or Rejected { return Rejected { reason: code } }
     }
   } }
-  api OrdersApi has scaffoldApi(of: Sales)
-  api BillingApi has scaffoldApi(of: Billing) { httpStatus Rejected -> 409 }
+  api OrdersApi has routes(of: Sales)
+  api BillingApi has routes(of: Billing) { httpStatus Rejected -> 409 }
   ui Console {
     api Orders: OrdersApi
     page InvoiceDetail {
@@ -475,13 +475,13 @@ describe("loom.union-position — an inline union as a payload field", () => {
   it("refuses a union-typed field on an error payload", async () => {
     const codes = await errorCodes(`
 system U {
-  subdomain Sd { context C has scaffoldHandlers {
+  subdomain Sd { context C has handlers {
     payload Circle { r: int }
     payload Square { side: int }
     error Rejected { reason: string  shape: Circle or Square }
-    aggregate Order has crudish { code: string }
+    aggregate Order has crud { code: string }
   } }
-  api A has scaffoldApi(of: Sd)
+  api A has routes(of: Sd)
   ${STORAGE}
   ${deploy("node")}
 }`);

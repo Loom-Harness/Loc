@@ -18,16 +18,16 @@ import { designClauseFor } from "../../fixtures/corpus/backends.js";
 
 const DOMAIN = `
   subdomain S {
-    context C has scaffoldHandlers {
+    context C has handlers {
       enum Tier { Bronze, Gold }
-      aggregate Customer has crudish {
+      aggregate Customer has crud {
         name: string
         tier: Tier
         operation activate() { tier := Gold }
       }
     }
   }
-  api ShopApi has scaffoldApi(of: S)
+  api ShopApi has routes(of: S)
   storage db { type: postgres }
   resource st { for: C, kind: state, use: db }`;
 

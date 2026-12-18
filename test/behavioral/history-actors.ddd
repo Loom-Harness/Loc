@@ -25,7 +25,7 @@ system HistoryActors {
 
   subdomain Core {
     sensitivity { pii }
-    context People has scaffoldHandlers {
+    context People has handlers {
       aggregate Org is tenantRegistry {
         name: string
         create(name: string) { name := name }
@@ -38,7 +38,7 @@ system HistoryActors {
           name := to
         }
       }
-      aggregate Account audited is tenantOwned has crudish {
+      aggregate Account audited is tenantOwned has crud {
         label: string
         operation relabel(to: string) { label := to }
       }
@@ -75,7 +75,7 @@ system HistoryActors {
       }
     }
   }
-  api PeopleApi has scaffoldApi(of: Core) {
+  api PeopleApi has routes(of: Core) {
     route POST "/sweep-account" send People.SweepAccount
   }
   storage primary { type: postgres }

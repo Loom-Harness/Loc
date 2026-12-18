@@ -55,7 +55,7 @@ system StorefrontSystem {
   }
 
   subdomain Storefront {
-    context Storefront has scaffoldHandlers, scaffoldGet(of: ByEmail) {
+    context Storefront has handlers, getHandler(of: ByEmail) {
 
       enum OrderStatus { Draft, Confirmed, Shipped, Cancelled }
       enum WalletStatus { Open, Frozen, Closed }
@@ -64,7 +64,7 @@ system StorefrontSystem {
       event WalletToppedUp { wallet: Wallet id, amount: Money, at: datetime }
       event WalletDebited { wallet: Wallet id, amount: Money, at: datetime }
 
-      aggregate Customer has crudish {
+      aggregate Customer has crud {
         name: string check nameIsRequired: name.trim().length > 0
         email: string
         invariant emailMustBeValid: email.matches("^[^@]+@[^@]+\\.[^@]+$")
@@ -72,7 +72,7 @@ system StorefrontSystem {
         derived display: string = name
       }
 
-      aggregate Product has crudish {
+      aggregate Product has crud {
         sku: string
         price: Money
         invariant skuMustUseUppercaseLettersDigitsAndDashes: sku.matches("^[A-Z0-9][A-Z0-9-]{0,31}$")
@@ -81,7 +81,7 @@ system StorefrontSystem {
 
       // Banking-style aggregate: a balance with a non-negative
       // invariant and deposit/withdraw-shaped operations.
-      aggregate Wallet has crudish {
+      aggregate Wallet has crud {
         ownerId: Customer id
         status: WalletStatus
         balance: Money
@@ -118,7 +118,7 @@ system StorefrontSystem {
       }
 
       // Sales-style aggregate tree: an Order contains OrderLine parts.
-      aggregate Order has crudish {
+      aggregate Order has crud {
         customerId: Customer id
         status: OrderStatus
         placedAt: datetime
@@ -217,7 +217,7 @@ system StorefrontSystem {
 
   // A criterion has no route of its own: the two owner-scoped reads the e2e
   // drives are routed queryHandlers over them.
-  api StorefrontApi has scaffoldApi(of: Storefront), scaffoldGetApi(of: ByEmail) {
+  api StorefrontApi has routes(of: Storefront), getRoute(of: ByEmail) {
     route GET "/wallets/by_owner/{owner}" -> Storefront.ListWalletsByOwner
     route GET "/wallets/open_by_owner/{owner}" -> Storefront.ListWalletsOpenByOwner
   }
@@ -301,7 +301,7 @@ system StorefrontSystem {
   // update below is followed by the by-id read that proves it landed, and the
   // wallet/order halves also drive the declared finds and lifecycle operations
   // the same scenario passes through.
-  test e2e "the crudish update path writes every aggregate of this system" against api {
+  test e2e "the crud update path writes every aggregate of this system" against api {
     let cust = api.customers.create({ name: "Updatable", email: "up@acme.test" })
     api.customers.update(cust, { name: "Updated", email: "up2@acme.test" })
     let readCust = api.customers.getById(cust)
@@ -352,7 +352,7 @@ system StorefrontSystem {
 
     // Order: created, lined and confirmed through the api (the checkout
     // workflow is the only thing that had ever built one), then rewritten
-    // through the crudish update while its containment stays untouched.
+    // through the crud update while its containment stays untouched.
     let ord = api.orders.create({ customerId: cust.id, status: "Draft", placedAt: "2024-01-01T00:00:00Z" })
     api.orders.addLine(ord, { productId: prod.id, unitPrice: { amount: money("7.50"), currency: "USD" }, qty: 2 })
     api.orders.confirm(ord)

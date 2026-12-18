@@ -10,7 +10,7 @@ const SRC = (opts: { agg?: string; ret?: string; handler?: "query" | "command" }
 system S {
   subdomain Sales {
     context Ordering {
-      aggregate Order ${opts.agg ?? "has crudish"} { code: string }
+      aggregate Order ${opts.agg ?? "has crud"} { code: string }
       ${opts.handler === "command" ? "commandHandler" : "queryHandler"} ListOrders()${
         opts.handler === "command" ? "" : `: ${opts.ret ?? "Order paged"}`
       } {
@@ -41,7 +41,7 @@ describe("Repo.all() in a paged query handler", () => {
   });
 
   it("is refused on an aggregate whose list read is not paged in SQL", async () => {
-    const out = await codes(SRC({ agg: "persistedAs: eventLog has crudish" }));
+    const out = await codes(SRC({ agg: "persistedAs: eventLog has crud" }));
     expect(out.some((c) => c.startsWith("loom.paged-list-unsupported"))).toBe(true);
   });
 });

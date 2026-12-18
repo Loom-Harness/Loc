@@ -109,7 +109,7 @@ const ALLOWLIST = new Set<string>([
   // in `.ddd` source — so this macro-argument kind is unreachable from ANY
   // `.ddd` fixture.  Unreachable by construction, not a coverage gap.
   // (`MacroArgString` left this list when showcase.ddd gained
-  // `scaffoldGet(of: …, key: "…")`.)
+  // `getHandler(of: …, key: "…")`.)
   "MacroArgInt",
   // showcase.ddd is the single-file cross-generator conformance fixture; an
   // `import` would make it a multi-file project (a second partial file in
@@ -176,8 +176,8 @@ const ALLOWLIST = new Set<string>([
   // test/fixtures/corpus/extern-handlers.ddd (backends: ALL).
   //
   // `QueryHandler`, `CommandHandler`, `Route` and `RecordRef` are covered by
-  // synthesis: `api … from <Subdomain>` desugars to `scaffoldApi` +
-  // `scaffoldHandlers`, which write command/query handlers and explicit routes
+  // synthesis: `api … from <Subdomain>` desugars to `routes` +
+  // `handlers`, which write command/query handlers and explicit routes
   // into the expanded model this gate measures (macros run).  `HandlerRef` (the
   // `route … -> Ctx.Handler` form) is covered the same way.
   // The VALUE form of a variant `match` (`let t = match r { Order o => …, … }`).

@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { createDddServices } from "../../../src/language/ddd-module.js";
 
 // `api X from S` is not part of the language: a whole-subdomain api is
-// `api X has scaffoldApi(of: S)` with `scaffoldHandlers` on S's contexts.  The
+// `api X has routes(of: S)` with `handlers` on S's contexts.  The
 // keyword still parses, so the refusal names the rewrite.
 
 async function codes(source: string): Promise<{ code: string; message: string }[]> {
@@ -29,15 +29,13 @@ describe("loom.api-from-removed", () => {
   it("refuses `from` and names the rewrite", async () => {
     const errors = await codes(sys("context Ordering", "api SalesApi from Sales"));
     expect(errors.map((e) => e.code)).toEqual(["loom.api-from-removed"]);
-    expect(errors[0]!.message).toContain("api SalesApi has scaffoldApi(of: Sales)");
-    expect(errors[0]!.message).toContain("has scaffoldHandlers");
+    expect(errors[0]!.message).toContain("api SalesApi has routes(of: Sales)");
+    expect(errors[0]!.message).toContain("has handlers");
   });
 
   it("accepts the scaffold spelling", async () => {
     expect(
-      await codes(
-        sys("context Ordering has scaffoldHandlers", "api SalesApi has scaffoldApi(of: Sales)"),
-      ),
+      await codes(sys("context Ordering has handlers", "api SalesApi has routes(of: Sales)")),
     ).toEqual([]);
   });
 });

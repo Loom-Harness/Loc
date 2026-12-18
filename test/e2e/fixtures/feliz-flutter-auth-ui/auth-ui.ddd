@@ -15,7 +15,7 @@
 //      principal the header chose, and the `requires` on `approve` is checked by
 //      the backend as well as mirrored by the button.  (The JSX gate smoke
 //      mocks `/auth/me` with no backend at all.)
-//   2. `Job` is `crudish`, so the leg can seed the row the gated detail page
+//   2. `Job` is `crud`, so the leg can seed the row the gated detail page
 //      reads.
 //
 // Gates, one per site the frontends mirror:
@@ -29,8 +29,8 @@ system Gatekeeper {
   user { id: string  role: string }
 
   subdomain Ops {
-    context Work has scaffoldHandlers {
-      aggregate Job has crudish {
+    context Work has handlers {
+      aggregate Job has crud {
         title: string
         status: string
         operation approve() {
@@ -44,7 +44,7 @@ system Gatekeeper {
   storage primary { type: postgres }
   resource jobState { for: Work, kind: state, use: primary }
 
-  api OpsApi has scaffoldApi(of: Ops)
+  api OpsApi has routes(of: Ops)
   deployable api {
     platform: node
     contexts: [Work]

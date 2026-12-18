@@ -13,9 +13,9 @@ function model(principals: string, withValue = "Janitor"): string {
   tenancy by user.tenantId of Org
   subdomain Shop {
     permissions { ordersRead }
-    context C has scaffoldHandlers {
-      aggregate Org has crudish { name: string }
-      aggregate Order is tenantOwned has crudish { title: string }
+    context C has handlers {
+      aggregate Org has crud { name: string }
+      aggregate Order is tenantOwned has crud { title: string }
       command Sweep { order: Order id }
       commandHandler SweepHandler(cmd: Sweep): int {
         with currentUser = ${withValue} {

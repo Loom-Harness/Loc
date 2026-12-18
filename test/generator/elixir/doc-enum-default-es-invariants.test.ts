@@ -28,7 +28,7 @@ function file(files: Map<string, string>, suffix: string): string {
 
 const ES = `system Bank {
   subdomain Ledger {
-    context Ledger has scaffoldHandlers {
+    context Ledger has handlers {
       event Opened { account: Account id, owner: string, balance: int }
       event Deposited { account: Account id, amount: int }
       aggregate Account persistedAs: eventLog {
@@ -51,7 +51,7 @@ const ES = `system Bank {
       }
     }
   }
-  api LedgerApi has scaffoldApi(of: Ledger)
+  api LedgerApi has routes(of: Ledger)
   storage primary { type: postgres }
   resource ev { for: Ledger, kind: eventLog, use: primary }
   deployable d {
@@ -75,7 +75,7 @@ describe("elixir event-sourced commands — aggregate invariants", () => {
     )
       .replace(
         "      event Opened",
-        "      aggregate Holder has crudish { name: string }\n      event Opened",
+        "      aggregate Holder has crud { name: string }\n      event Opened",
       )
       .replace(
         "  resource ev {",
