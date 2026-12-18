@@ -163,11 +163,11 @@ describe("rowScope — the parts of the law", () => {
     ]);
     expect(isPolicyShaped(read)).toBe(true);
     expect(show(composeRowScope(read)!)).toBe(
-      '(this.id == currentUser.tenantId) || (currentUser.role == "auditor")',
+      '(this.id == currentUser.operatingOrg) || (currentUser.role == "auditor")',
     );
     // The system principal's reach is the floor alone, rung or not.
     expect(show(composeRowScope(read, { principal: "system" })!)).toBe(
-      "this.id == currentUser.tenantId",
+      "this.id == currentUser.operatingOrg",
     );
     // The read rung opens reads only: the write scope is the bare floor.
     expect(isPolicyShaped(rowScope(org, "write", policyOf(ctx), id))).toBe(false);
