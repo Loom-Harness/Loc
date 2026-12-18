@@ -71,7 +71,6 @@ import type {
   EntityPartIR,
   FieldIR,
   PayloadIR,
-  RouteIR,
   SystemIR,
   TypeIR,
   WireField,

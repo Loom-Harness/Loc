@@ -884,7 +884,7 @@ function validateRouteReply(
           route.binding.kind === "send"
             ? route.binding.reply.find((x) => x.field === f.name)
             : undefined;
-        return !b || b.target !== "header";
+        return b?.target !== "header";
       })
       .map((f) => f.name);
     if (unbound.length > 0)
