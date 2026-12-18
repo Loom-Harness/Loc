@@ -43,7 +43,7 @@ system Mem {
         }
       }
 
-      aggregate Doc is tenantOwned, auditable has shareable, crudish {
+      aggregate Doc is tenantOwned, auditable has shareable, crud {
         title: string
       }
       policy {
