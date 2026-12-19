@@ -165,7 +165,13 @@ function buildRoomScopedRealtime(typeList: string, plan: RealtimeRoomPlan): stri
   const tenantTypes = [...plan.tenantEventTypes].sort();
   // The principal member carrying the room key — `tenant: user.<claim>`.
   // A TS identifier by grammar, so it reads as a bare property.
+  // Empty when every tenant deployable names its org by header or path: the
+  // principal then carries only the operating org.
   const claim = plan.tenantClaimField;
+  const roomKey = claim === "" ? "currentUser.operatingOrg" : `currentUser.${claim}`;
+  const principalType =
+    claim === "" ? "{ operatingOrg?: unknown }" : `{ operatingOrg?: unknown; ${claim}?: unknown }`;
+  const orgRead = claim === "" ? "user?.operatingOrg" : `user?.operatingOrg ?? user?.${claim}`;
   const tenantList = tenantTypes.map((t) => JSON.stringify(t)).join(", ");
   // Event names are grammar `ID`s (valid JS identifiers), so bare object keys
   // — Biome's recommended `useLiteralKeys` rejects needless quoting.
@@ -180,7 +186,7 @@ function buildRoomScopedRealtime(typeList: string, plan: RealtimeRoomPlan): stri
 // Events carried by a \`delivery: broadcast\` channel stream to connected
 // browsers at GET /realtime/events.  This context hosts tenant-owned
 // aggregates, so delivery is scoped by the tenant key
-// (\`currentUser.${claim}\`, the equality part of the \`tenantOwned\` read
+// (\`${roomKey}\`, the equality part of the \`tenantOwned\` read
 // policy): a tenant-scoped event reaches only subscribers in the emitter's
 // tenant room — never cross-tenant.  The authorized read remains the gate;
 // clients refetch through it.
@@ -219,15 +225,15 @@ const subscribers = new Set<Subscriber>();
  *  path names another), then the tenancy claim where the principal carries no
  *  operating org.  Never the claim alone: a switched caller streams the org it
  *  writes to. */
-type RoomPrincipal = { operatingOrg?: unknown; ${claim}?: unknown };
+type RoomPrincipal = ${principalType};
 
 function orgOf(user: RoomPrincipal | undefined): string | undefined {
-  const org = user?.operatingOrg ?? user?.${claim};
+  const org = ${orgRead};
   return typeof org === "string" && org !== "" ? org : undefined;
 }
 
 /** Per-tenant rooms — a connection joins its own tenant's room at connect
- *  (key = \`currentUser.${claim}\`, the bound tenancy claim). */
+ *  (key = \`${roomKey}\`). */
 const rooms = new Map<string, Set<Subscriber>>();
 
 function roomFor(tenant: string): Set<Subscriber> {

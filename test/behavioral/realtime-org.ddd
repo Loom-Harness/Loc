@@ -6,24 +6,19 @@
 system RealtimeOrg {
   user { id: string  tenantId: string  email: string? }
 
-  tenancy by user.tenantId of Org
-
   subdomain Core {
+    tenancy using Org
     sensitivity { pii }
-    context People with scaffoldHandlers {
-      aggregate Org with crudish { name: string }
-      aggregate Note with tenantOwned, crudish {
+    context People has handlers {
+      aggregate Org has crud { name: string }
+      aggregate Note is tenantOwned has crud {
         text: string
         operation touch() { emit NoteTouched { note: id } }
       }
       policy MemberProfileReader(): bool = currentUser.email != null
-      aggregate Member with tenantOwned, tenantMembership(profileReaders: MemberProfileReader) { }
+      aggregate Member is tenantOwned has tenantMembership(profileReaders: MemberProfileReader) { }
 
-      repository Orgs for Org { }
-      repository Notes for Note { }
-      repository Members for Member { }
-
-      event NoteTouched { note: Note id }
+      event NoteTouched is tenantOwned { note: Note id }
       channel Live { carries: NoteTouched  delivery: broadcast  retention: ephemeral }
 
       seed default raw {
@@ -38,7 +33,7 @@ system RealtimeOrg {
       }
     }
   }
-  api PeopleApi with scaffoldApi(of: Core)
+  api PeopleApi has routes(of: Core)
   storage primary { type: postgres }
   resource state { for: People, kind: state, use: primary }
   deployable d {
