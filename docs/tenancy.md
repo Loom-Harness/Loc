@@ -163,7 +163,7 @@ is a `using` entry in it:
 ```ddd
 subdomain Core {
   tenancy using Org {
-    membership using Member(profileReaders: MemberProfileReader)
+    membership using Member(manage: membersManage, profileReaders: MemberProfileReader)
     partnership using Partner(manage: orgsLink)
   }
   context People {
@@ -1353,7 +1353,7 @@ row, and is never written back: renaming a member renames them in every past
 entry.
 
 ```ddd
-aggregate Member is tenantOwned has tenantMembership(profileReaders: MemberProfileReader) { }
+aggregate Member is tenantOwned has tenantMembership(manage: membersManage, profileReaders: MemberProfileReader) { }
 aggregate Account audited is tenantOwned has crud { label: string }
 ```
 

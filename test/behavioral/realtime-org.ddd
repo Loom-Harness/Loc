@@ -4,10 +4,12 @@
 // room.  Two members, one org each, stream the same event type; a note touched in
 // `acme` reaches `acme`'s browser and never `globex`'s.
 system RealtimeOrg {
-  user { id: string  tenantId: string  email: string? }
+  roles { admin grants [membersManage] }
+  user { id: string  tenantId: string  email: string?  emailVerified: bool?  permissions: string[] }
 
   subdomain Core {
     tenancy using Org
+    permissions { membersManage }
     sensitivity { pii }
     context People has handlers {
       aggregate Org has crud { name: string }
@@ -16,7 +18,7 @@ system RealtimeOrg {
         operation touch() { emit NoteTouched { note: id } }
       }
       policy MemberProfileReader(): bool = currentUser.email != null
-      aggregate Member is tenantOwned has tenantMembership(profileReaders: MemberProfileReader) { }
+      aggregate Member is tenantOwned has tenantMembership(manage: membersManage, profileReaders: MemberProfileReader) { }
 
       event NoteTouched is tenantOwned { note: Note id }
       channel Live { carries: NoteTouched  delivery: broadcast  retention: ephemeral }

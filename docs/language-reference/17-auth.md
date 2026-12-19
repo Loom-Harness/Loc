@@ -701,21 +701,55 @@ if (!(((await new CategoryRepository(db, events).existsForCategoryShareCreate0(I
 
 ### Membership — `tenantMembership`
 
-`is tenantOwned has tenantMembership(profileReaders: P)` on aggregate H makes H one person's membership of one tenant: the same user holds a row in each tenant they belong to, and erasing the user fans out across them. `tenantMembership` is a marker macro; its names carry H, and every member is an ordinary declaration (an authored one of the same name wins, `unfold` ejects the lot).
+`is tenantOwned has tenantMembership(manage: M, profileReaders: P)` on aggregate H makes H one person's membership of one tenant: the same user holds a row in each tenant they belong to, and erasing the user fans out across them. `tenantMembership` is a marker macro; its names carry H, and every member is an ordinary declaration (an authored one of the same name wins, `unfold` ejects the lot).
 
-Into H: `user`, `role`, `name`, `email` (the last two `sensitive(pii)` and `mask unless P()`), `status: HStatus managed = active` (only `leave` and `erase` move it), a `create`, `operation leave()` (the member's own act) and `operation erase()` (blanks `name` and `email`, status `erased`). Beside H: `enum HStatus { active left erased }`, `aggregate HErasure` (the data subject's request, shared data; its `create` emits `HUserErased`), `event HUserErased` (shared: it carries no org), a repository over H, `criterion HOfUser`, and `workflow HEraseEverywhere`, which reads the user's memberships `ignoring tenantOwned` and runs `erase()` on each inside `as tenant m { … }`. H also carries `derived org: string = tenantId` (the row's tenant on the wire), and the context gets `queryHandler ListMy<Hs>(): H[]` — the caller's own active memberships in every tenant, read `ignoring tenantOwned` for an org switcher — which the author mounts with `route GET "/…" -> Ctx.ListMy<Hs>` on an `api`; on node a signed-in caller with no membership in the operating org still reaches that feed and `GET /api/auth/me` (`currentUser.role` reads null there), and no other route — unless the registry rung admitted their switch into that org, an access-recorded entry that needs no membership (`currentUser.role` reads null, so a role gate refuses them).
+Into H: `user` (optional until the row is bound), `role`, `name` (`""` until bound), `email` (both `sensitive(pii)` and `mask unless P()`, or `mask unless false` with no `profileReaders`: nobody reads them), `invitedAt: datetime? managed = now()`, `status: HStatus managed = invited`, and:
+
+- `create(email, role)` — the invite. Gated by `currentUser.isSystem || currentUser.permissions.contains(M)`; its request carries only `email` and `role` (the bind writes `user` and `name`), it refuses a missing e-mail, writes a row with no user and raises `HInvited { member, email, role }`, the hook an author sends mail from.
+- `operation changeRole(role)` and `operation revoke()` (status `revoked`) — the same gate, on an invited or active row. `remove` is the repository's read name, so the operation is `revoke`.
+- `operation leave()` — the member's own act.
+- `operation erase()` — blanks `name` and `email`, status `erased`.
+
+Beside H: `enum HStatus { invited active left revoked erased }`, `event HInvited is tenantOwned` (carries the invited row's org), `aggregate HErasure` (the data subject's request, shared data; its `create` emits `HUserErased`), `event HUserErased` (shared: it carries no org), a repository over H, `criterion HOfUser`, and `workflow HEraseEverywhere`, which reads the user's memberships `ignoring tenantOwned` and runs `erase()` on each inside `as tenant m { … }`. H also carries `derived org: string = tenantId` (the row's tenant on the wire), and the context gets `queryHandler ListMy<Hs>(): H[]` — the caller's own active memberships in every tenant, read `ignoring tenantOwned` for an org switcher — which the author mounts with `route GET "/…" -> Ctx.ListMy<Hs>` on an `api`; on node a signed-in caller with no membership in the operating org still reaches that feed and `GET /api/auth/me` (`currentUser.role` reads null there), and no other route — unless the registry rung admitted their switch into that org, an access-recorded entry that needs no membership (`currentUser.role` reads null, so a role gate refuses them).
+
+**Joining.** A member joins through the invited row. On a request whose caller holds no active row in the operating org, the server first binds every invited row addressed to the caller's e-mail, when `currentUser.emailVerified` is true: the e-mail is compared case-insensitively, a row invited more than 14 days ago never binds (a row with no `invitedAt`, such as a seed row, does), and binding sets `user`, `status` active and, when the principal declares `name`, the member's name. There is no accept step. A bound member's requests never run it, and the e-mail is never read again once bound. The bind runs on any request, so the own-memberships feed (the landing page's read) binds the caller's invites in every org at once.
+
+```ddd
+roles { admin grants [membersManage]  clerk }
+user { id: string  tenantId: string  email: string?  emailVerified: bool?  permissions: string[] }
+// …
+permissions { membersManage }
+aggregate Member is tenantOwned has tenantMembership(manage: membersManage, profileReaders: Readers) { }
+
+test e2e "an invite binds on the first verified request" against api {
+  as { id: "admin", tenantId: "acme" }
+  let h = api.members.create({ email: "Hana@X.test", role: "clerk" })
+  as { id: "hana", tenantId: "acme", email: "hana@x.test", emailVerified: true }
+  expect(api.people.listMyMembers().first().role).toBe("clerk")
+}
+```
+
+```ts
+// node, auth/middleware.ts — the miss path
+let role = user.isSystem === true || org === "" ? null : await roles.roleOf(String(user.id), org);
+if (role === null && user.isSystem !== true && user.email != null && user.emailVerified === true) {
+  await roles.bind(String(user.id), String(user.email), null);
+  if (org !== "") role = await roles.roleOf(String(user.id), org);
+}
+```
 
 An active membership also admits the operating-org switch: a caller whose `x-org-context` names an org in which they hold an active row of H operates in that org, whatever their home org ([`tenancy.md`](../tenancy.md)).
 
-`tenantMembership` writes no founder membership: creating an org writes no row of H in it, so the model's own code writes an org's first membership (a seed row, or a `create` by a caller already admitted there).
+`tenantMembership` writes no founder membership: creating an org writes no row of H in it, so the model's own code invites an org's first member (a seed row, or a `create` by a caller holding `M`, the system principal included).
 
-`P` is the author's own parameterless function policy and is not emitted: a served sensitive field must say who reads it, and `mask unless` reads only `currentUser`.
+`P` is the author's own parameterless function policy and is not emitted: a served sensitive field must say who reads it, and `mask unless` reads only `currentUser`. `M` is a permission of the catalogue, granted to the roles that manage members in `roles { }`.
 
 | Situation | Diagnostic |
 | --- | --- |
 | `tenantMembership` in a system with no `tenancy using <Registry>` block | `loom.tenant-membership-no-tenancy` |
 | `tenantMembership` on an aggregate that is not `tenantOwned` | `loom.tenant-membership-not-tenant-owned` |
-| `tenantMembership` without `profileReaders` | `loom.tenant-membership-no-readers` |
+| `tenantMembership` without `manage` | `loom.tenant-membership-no-manage` |
+| `tenantMembership` where `user { }` lacks `email`, `emailVerified` or `permissions` | `loom.tenant-membership-user-fields` |
 
 ### Partnership between orgs — `partnership using`
 

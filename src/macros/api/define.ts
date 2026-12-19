@@ -170,6 +170,8 @@ export interface MacroFacts {
   tenancyRegistry?: string;
   /** The `user { id: <T> }` field's type. */
   userIdType?: TypeRef;
+  /** The names of the `user { … }` block's fields. */
+  userFields?: ReadonlySet<string>;
   /** The aggregate the tenancy block's `partnership using` entry binds: its
    *  rows link orgs. */
   partnership?: string;

@@ -87,6 +87,9 @@ const RULE_KINDS: readonly RuleKind[] = [
  *  are effective-permissions', for tenant-membership's reasons: its permission
  *  gates are met by a membership role's grants, never by claim values, and the
  *  planner seeds no membership; its `test e2e` drives each gate from both sides.
+ *  Fifteen more are the membership's invite, `changeRole` and `revoke` gates
+ *  across those fixtures: they admit a holder of the manage permission, which
+ *  only a membership role grants.
  *  Six are exists-cross-context's: `Doc`'s create gate and its `Passed`
  *  criterion read `Pass` through `exists`, so, as with `relabel`, the planner
  *  has no value to satisfy them; that fixture's `test e2e` drives both arms.
@@ -100,8 +103,9 @@ const RULE_KINDS: readonly RuleKind[] = [
  *  are the two `tenant: header` / `tenant: path` fixtures' (tenant-source,
  *  tenant-source-path): the deployable names its org per request and the caller
  *  has no home org, so every family but sign-in needs an org the gate cannot yet
- *  enter by membership; each is reported with that reason. */
-const NOT_PROBED_CEILING = 342;
+ *  enter by membership; each is reported with that reason.  Their membership's
+ *  invite, `changeRole` and `revoke` gates count in each of those families too. */
+const NOT_PROBED_CEILING = 381;
 
 describe("probe decision tables", () => {
   it("decide every entry kind, gate rung, mask point and row-scope route", () => {

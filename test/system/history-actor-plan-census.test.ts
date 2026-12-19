@@ -50,16 +50,17 @@ function sources(dir: string): string[] {
 
 const MODEL = (membership: boolean) => `
 system S {
-  user { id: string  tenantId: string  email: string? }
+  user { id: string  tenantId: string  email: string?  emailVerified: bool?  permissions: string[] }
   subdomain M {
     tenancy using Org
+    permissions { membersManage }
     sensitivity { pii }
     context C has handlers {
       aggregate Org has crud { name: string }
       ${
         membership
           ? `policy Readers(): bool = currentUser.email != null
-      aggregate Member is tenantOwned has tenantMembership(profileReaders: Readers) { }`
+      aggregate Member is tenantOwned has tenantMembership(manage: membersManage, profileReaders: Readers) { }`
           : ""
       }
       aggregate Note audited is tenantOwned has crud { body: string }

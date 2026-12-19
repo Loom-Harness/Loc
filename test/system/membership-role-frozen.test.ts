@@ -12,14 +12,15 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 const system = (platform: string): string => `
 system Mem {
   roles { admin }
-  user { id: string  tenantId: string  email: string? }
+  user { id: string  tenantId: string  email: string?  emailVerified: bool?  permissions: string[] }
   subdomain Core {
     tenancy using Org
+    permissions { membersManage }
     sensitivity { pii }
     context People has handlers {
       aggregate Org has crud { name: string }
       policy Readers(): bool = currentUser.email != null
-      aggregate Member is tenantOwned has tenantMembership(profileReaders: Readers) {
+      aggregate Member is tenantOwned has tenantMembership(manage: membersManage, profileReaders: Readers) {
         operation rename(to: string) {
           requires currentUser.role == admin
           name := to
@@ -70,7 +71,7 @@ describe("currentUser.role without a role claim", () => {
   it("types in a system with a membership aggregate and is refused without one", async () => {
     await expect(parseValid(system("node"))).resolves.toBeDefined();
     const without = system("node")
-      .replace(" has tenantMembership(profileReaders: Readers)", "")
+      .replace(" has tenantMembership(manage: membersManage, profileReaders: Readers)", "")
       .replace("sensitivity { pii }", "");
     await expect(parseValid(without)).rejects.toThrow(/not a claim on the principal/);
   });

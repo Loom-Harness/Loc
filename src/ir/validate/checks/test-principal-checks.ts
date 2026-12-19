@@ -30,9 +30,10 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** The value shape a claim of this field type takes, or undefined when a test
  *  principal cannot set it. */
-function principalClaimShape(f: FieldIR): "string" | "uuid" | "stringList" | undefined {
+function principalClaimShape(f: FieldIR): "string" | "uuid" | "stringList" | "bool" | undefined {
   const t = f.type.kind === "optional" ? f.type.inner : f.type;
   if (t.kind === "primitive" && t.name === "string") return "string";
+  if (t.kind === "primitive" && t.name === "bool") return "bool";
   if (t.kind === "primitive" && t.name === "guid") return "uuid";
   if (t.kind === "id") return "uuid";
   if (t.kind === "array" && t.element.kind === "primitive" && t.element.name === "string") {
@@ -74,15 +75,20 @@ function checkClaims(
       continue;
     }
     const shape = principalClaimShape(field);
-    const isList = typeof claim.value !== "string";
+    const isList = Array.isArray(claim.value);
+    const isText = typeof claim.value === "string";
     const ok =
       shape === "stringList"
         ? isList
         : shape === "string"
-          ? !isList
+          ? isText
           : shape === "uuid"
-            ? !isList && UUID.test(claim.value as string)
-            : false;
+            ? isText && UUID.test(claim.value as string)
+            : shape === "bool"
+              ? // A bool claim travels as JSON in a `test e2e`; a context
+                // integration test spells its principal per target.
+                e2e && typeof claim.value === "boolean"
+              : false;
     if (!ok) {
       diags.push({
         severity: "error",
@@ -90,12 +96,13 @@ function checkClaims(
         ...at,
         message: diagMessage("loom.test-principal-claim-type", {
           name: claim.name,
-          shape: shape ?? "unsettable",
+          shape: shape === "bool" ? "bool, in a `test e2e` only" : (shape ?? "unsettable"),
         }),
       });
       continue;
     }
-    if (e2e && devClaimKind(field) === undefined) {
+    // The node dev stub carries every JSON claim; a `bool` is carried there.
+    if (e2e && shape !== "bool" && devClaimKind(field) === undefined) {
       diags.push({
         severity: "error",
         code: "loom.e2e-principal-claim-not-carried",

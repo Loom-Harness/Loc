@@ -199,8 +199,8 @@ interface Inventory {
    * to call and is not a boolean gate, so a macro that splices
    * `requires <Name>()` must never resolve one. */
   Policy: Map<string, AstNode>;
-  /** Declared permissions (`permissions { orgsLink }`) keyed by name — the
-   *  `manage:` target of `partnership`. */
+  /** Declared permissions (`permissions { ordersRead }`) keyed by name — the
+   *  `manage:` target of `tenantMembership` and `partnership`. */
   Permission: Map<string, AstNode>;
   /** Typed capability declarations (typed-capabilities.md) keyed by name.
    * A `with <cap>` clause resolves against this when no macro matches. */
@@ -212,6 +212,8 @@ interface Inventory {
   tenancyRegistry?: string;
   /** The `user { id: <T> }` field's type, when the workspace declares one. */
   userIdType?: TypeRef;
+  /** The `user { … }` block's field names, when the workspace declares one. */
+  userFields?: Set<string>;
   /** The `tenancy using <Registry> { … }` entries, by the aggregate each binds. */
   tenancyEntries: Map<string, TenancyEntry[]>;
   /** The contexts a deployable's `contexts: [...]` serves directly — each
@@ -256,8 +258,8 @@ function buildInventory(model: Model, shared?: LangiumSharedServices): Inventory
       // Function form only — `returnType` present discriminates
       // `policy X(): bool = …` from the read-ladder `policy X { … }`.
       else if (isPolicyDecl(node) && node.returnType) inv.Policy.set(named.name, node);
-      else if (isCapability(node)) inv.Capability.set(named.name, node);
       else if (node.$type === "PermissionDecl") inv.Permission.set(named.name, node);
+      else if (isCapability(node)) inv.Capability.set(named.name, node);
       if (isDeployable(node)) {
         for (const ref of node.contextRefs) inv.servedContexts.add(ref.$refText);
       }
@@ -279,6 +281,7 @@ function buildInventory(model: Model, shared?: LangiumSharedServices): Inventory
       if (isUserBlock(node)) {
         const id = node.fields.find((f) => f.name === "id");
         if (id?.type) inv.userIdType = id.type;
+        inv.userFields = new Set(node.fields.map((f) => f.name));
       }
     }
   };
@@ -870,6 +873,7 @@ function expandOneCall(
         facts: {
           tenancyRegistry: inv.tenancyRegistry,
           userIdType: inv.userIdType,
+          userFields: inv.userFields,
           partnership: boundBy(inv, "partnership"),
           membership: membershipAggregate(inv),
         },
