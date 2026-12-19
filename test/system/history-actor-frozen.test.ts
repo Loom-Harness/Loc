@@ -13,8 +13,8 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 const system = (platform: string, membership = true): string => `
 system Mem {
   user { id: string  tenantId: string  email: string?  emailVerified: bool?  permissions: string[] }
-  tenancy by user.tenantId of Org
   subdomain Core {
+    tenancy using Org
     permissions { membersManage }
     sensitivity { pii }
     context People has handlers {
@@ -38,7 +38,7 @@ system Mem {
     dataSources: [state]
     serves: MemApi
     port: 4000
-    auth: required
+    auth: required tenant: user.tenantId
   }
 }`;
 

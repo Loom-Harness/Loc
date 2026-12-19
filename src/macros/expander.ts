@@ -54,7 +54,6 @@ import {
   isSubdomain,
   isSystem,
   isTenancyBlock,
-  isTenancyDecl,
   isUi,
   isUserBlock,
   isWorkflow,
@@ -206,10 +205,10 @@ interface Inventory {
   /** Typed capability declarations (typed-capabilities.md) keyed by name.
    * A `with <cap>` clause resolves against this when no macro matches. */
   Capability: Map<string, Capability>;
-  /** The claim `tenancy by user.<claim> of …` names (its written name: macro
-   *  expansion runs before linking), when the workspace declares one. */
+  /** The claim the deployables' `tenant: user.<claim>` name (its written name:
+   *  macro expansion runs before linking), when one does. */
   tenancyClaim?: string;
-  /** The `tenancy by … of <Registry>` aggregate's written name. */
+  /** The `tenancy using <Registry>` aggregate's written name. */
   tenancyRegistry?: string;
   /** The `user { id: <T> }` field's type, when the workspace declares one. */
   userIdType?: TypeRef;
@@ -266,11 +265,11 @@ function buildInventory(model: Model, shared?: LangiumSharedServices): Inventory
       }
     }
     for (const node of AstUtils.streamAllContents(root)) {
-      const claim = isTenancyDecl(node) ? node.claim?.$refText : undefined;
-      if (claim) inv.tenancyClaim = claim;
-      const registry = isTenancyDecl(node) ? node.registry?.$refText : undefined;
-      if (registry) inv.tenancyRegistry = registry;
+      const claim = isDeployable(node) ? node.tenant?.claim?.$refText : undefined;
+      if (claim && inv.tenancyClaim === undefined) inv.tenancyClaim = claim;
       if (isTenancyBlock(node)) {
+        if (node.registry?.$refText && inv.tenancyRegistry === undefined)
+          inv.tenancyRegistry = node.registry.$refText;
         for (const entry of node.entries) {
           const bound = entry.binding?.name;
           if (!bound) continue;
@@ -440,7 +439,9 @@ function isLateCall(call: MacroCall): boolean {
 
 /** An event's header takes `is` items only, each naming a declared capability.
  *  Nothing is spliced into the event: what a capability means on an event is
- *  the event's own tenancy rule, not a field splice. */
+ *  the event's own tenancy rule, not a field splice.  The capability is
+ *  recorded on the event (`tagCapability`), as a context-level application
+ *  records it on every event of the context (`expandCapability`). */
 function checkEventHeader(ev: EventDecl, doc: LangiumDocument, inv: Inventory): void {
   for (const { word, call } of wordedCalls(ev.header)) {
     if (word === "with") continue;
@@ -452,7 +453,9 @@ function checkEventHeader(ev: EventDecl, doc: LangiumDocument, inv: Inventory): 
         code: "loom.macro-word-mismatch",
         message: diagMessage("loom.macro-word-mismatch#event", { name }),
       });
-    } else if (!inv.Capability.has(name)) {
+    } else if (inv.Capability.has(name)) {
+      tagCapability(ev, name);
+    } else {
       recordDiagnostic(
         doc,
         lookupMacro(name)
@@ -656,7 +659,7 @@ function isBoolProperty(p: Property): boolean {
  *  lowering's `collectCapabilities` reads.  Mirrors the tail of
  *  `expandCapability`; used when the host already declares the capability's
  *  field itself. */
-function tagCapability(agg: Aggregate, name: string): void {
+function tagCapability(agg: Aggregate | EventDecl, name: string): void {
   const slot = agg as { [CAPABILITIES_TAG]?: string[] };
   if (!slot[CAPABILITIES_TAG]) slot[CAPABILITIES_TAG] = [];
   if (!slot[CAPABILITIES_TAG].includes(name)) slot[CAPABILITIES_TAG].push(name);
@@ -872,6 +875,7 @@ function expandOneCall(
           userIdType: inv.userIdType,
           userFields: inv.userFields,
           partnership: boundBy(inv, "partnership"),
+          membership: membershipAggregate(inv),
         },
       }),
     );
@@ -996,6 +1000,12 @@ function expandCapability(
   }
   // One fresh clone-set per destination aggregate — a context `with` fans out
   // to every child aggregate; an aggregate `with` is the single-target case.
+  // A context-level application also applies to every event of the context:
+  // recorded on the event, nothing spliced (`checkEventHeader`).
+  if (hostKind === "context") {
+    for (const m of (host as import("../language/generated/ast.js").BoundedContext).members ?? [])
+      if (isEventDecl(m)) tagCapability(m, cap.name);
+  }
   const targets =
     hostKind === "aggregate"
       ? [host as Aggregate]
@@ -1061,7 +1071,8 @@ function expandCapability(
     const cloned: unknown[] = (cap.members ?? []).map((m) => AstUtils.copyAstNode(m, buildRef));
     for (const m of cloned) {
       resolveSelfTypes(m as AstNode, agg.name, buildRef);
-      if (cap.name === "tenantOwned") resolveTenancyAnchor(m as AstNode, inv.tenancyClaim);
+      if (cap.name === "tenantOwned")
+        resolveTenancyAnchor(m as AstNode, inv.tenancyClaim, inv.tenancyRegistry !== undefined);
       // Tag a spliced `filter` / save-time `precondition` / `observe` member with the
       // capability that contributed it, so lowering can populate
       // `contextFilterOrigins` (the provenance the `ignoring <Cap>` bypass
@@ -1100,14 +1111,16 @@ function resolveSelfTypes(root: AstNode, hostName: string, buildRef: BuildRef): 
   }
 }
 
-/** Bind `tenantOwned`'s anchor to the system.  Under `tenancy by
- *  user.<claim>`, the prelude's `organizationContext.org` stays (the operating
- *  org), and an author-declared `tenantOwned` that spells
- *  `currentUser.tenantId` reads the declared claim instead — a member the
- *  principal really has.  With no `tenancy by` there is no operating org, so
- *  `organizationContext.org` falls back to `currentUser.tenantId`.  The ROW
- *  column stays `tenantId`: the capability owns that name. */
-function resolveTenancyAnchor(root: AstNode, claim: string | undefined): void {
+/** Bind `tenantOwned`'s anchor to the system.  Under a tenancy, the
+ *  prelude's `organizationContext.org` stays (the operating org), and an
+ *  author-declared `tenantOwned` that spells `currentUser.tenantId` reads the
+ *  deployables' claim instead — a member the principal really has.  A tenancy
+ *  whose deployables all name the org by header or path has no claim, and
+ *  the anchor stays `organizationContext.org`.  With no tenancy there is no
+ *  operating org, so `organizationContext.org` falls back to
+ *  `currentUser.tenantId`.  The ROW column stays `tenantId`: the capability
+ *  owns that name. */
+function resolveTenancyAnchor(root: AstNode, claim: string | undefined, tenancy: boolean): void {
   for (const node of [root, ...AstUtils.streamAllContents(root)]) {
     if (!isPostfixChain(node) || !isNameRef(node.head)) continue;
     const first = node.suffixes[0];
@@ -1115,7 +1128,7 @@ function resolveTenancyAnchor(root: AstNode, claim: string | undefined): void {
     if (claim && node.head.name === "currentUser" && first.member === "tenantId") {
       first.member = claim;
     } else if (
-      !claim &&
+      !tenancy &&
       node.head.name === ORG_CONTEXT_ACCESSOR &&
       first.member === ORG_CONTEXT_ORG
     ) {
@@ -1624,6 +1637,17 @@ export function collectUnresolvedMacroRefs(
 function boundBy(inv: Inventory, kind: string): string | undefined {
   for (const [name, entries] of inv.tenancyEntries) {
     if (entries.some((e) => e.kind === kind)) return name;
+  }
+  return undefined;
+}
+
+/** The membership aggregate: the one the tenancy block's `membership using`
+ *  entry binds, else the one carrying `tenantMembership` by hand. */
+function membershipAggregate(inv: Inventory): string | undefined {
+  const bound = boundBy(inv, "membership");
+  if (bound) return bound;
+  for (const [name, agg] of inv.Aggregate) {
+    if (headerCalls(hostHeader(agg)).some((c) => c.name === "tenantMembership")) return name;
   }
   return undefined;
 }

@@ -16,9 +16,8 @@ system Perms {
   }
   user { id: string  tenantId: string  email: string?  emailVerified: bool?  permissions: string[] }
 
-  tenancy by user.tenantId of Org
-
   subdomain Shop {
+    tenancy using Org
     sensitivity { pii }
     permissions { ordersClose  ordersRead  membersAdd }
     context Sales has handlers {
@@ -60,6 +59,7 @@ system Perms {
     serves: PermsApi
     port: 4000
     auth: required
+    tenant: user.tenantId
   }
 
   test e2e "a member's permissions are the role's grants, not the token's" against d {

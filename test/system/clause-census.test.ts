@@ -120,6 +120,7 @@ const UNAUTHORED_CLAUSES: Record<string, string> = {
   // one string (`crud(updateOnly: true)`, `getHandler(of: X, key: "k")`), so
   // the int arm of `MacroArgValue` has never been parsed from a fixture.
   MacroArgInt: "no fixture passes an INT macro argument (`has m(n: 2)`)",
+  TenancyDecl: "the removed `tenancy by` line: it parses only to raise `loom.removed-tenancy-by`",
   ImplementsDecl:
     "the removed `implements <Cap>` member still parses so it can be refused (`loom.removed-implements`); no corpus fixture writes one",
   Repository:

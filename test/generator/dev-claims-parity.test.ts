@@ -25,8 +25,8 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 const system = (platform: string) => `
   system Shop {
     user { id: guid  tenantId: string }
-    tenancy by user.tenantId of Organization
     subdomain Sales {
+      tenancy using Organization
       context Ordering has handlers {
         aggregate Invoice is tenantOwned { number: string }
         aggregate Organization { name: string }
@@ -41,7 +41,7 @@ const system = (platform: string) => `
       dataSources: [ordState]
       serves: SalesApi
       port: 3001
-      auth: required
+      auth: required tenant: user.tenantId
     }
   }
 `;

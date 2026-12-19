@@ -1,9 +1,7 @@
-// `tenancy by` resolves across the import graph.  The line is a system member,
-// and top-level deployment members fold into the project's single system, so it
-// may be written in any file — a `tenantOwned` aggregate in an IMPORTED file
-// must validate against the entry file's tenancy line, exactly like `user` /
-// `theme`.  (`tenancy` is not admitted at file root, so it cannot move into the
-// imported file instead.)
+// A tenancy spans the import graph.  The `tenancy using` block lives in the
+// subdomain that declares the registry, and the claim on the deployable that
+// serves it — usually the entry file.  A `tenantOwned` aggregate in an
+// IMPORTED file must validate against both, exactly like `user` / `theme`.
 
 import * as fs from "node:fs";
 import * as os from "node:os";
@@ -38,6 +36,7 @@ async function projectErrors(entryDdd: string): Promise<string[]> {
 /** The tenant-owned domain, always in an IMPORTED file. */
 const DOMAIN = `
 subdomain S {
+  tenancy using Org
   context C {
     aggregate Org is tenantRegistry has crud {
       name: string
@@ -48,11 +47,10 @@ subdomain S {
 }
 `;
 
-const main = (tenancyLine: string): string => `
+const main = (tenantClause: string): string => `
 import "./model/dom.ddd"
 system T {
   user { id: guid, role: string, orgId: string }
-${tenancyLine}
   storage primary { type: postgres }
   resource st { for: C, kind: state, use: primary }
   deployable api {
@@ -61,12 +59,13 @@ ${tenancyLine}
     dataSources: [st]
     port: 3000
     auth: required
+${tenantClause}
   serves: none
   }
 }
 `;
 
-describe("`tenancy by` resolves across the import graph", () => {
+describe("a tenancy resolves across the import graph", () => {
   let tmp: string;
   beforeEach(() => {
     tmp = fs.mkdtempSync(path.join(os.tmpdir(), "loom-tenancy-mf-"));
@@ -75,15 +74,15 @@ describe("`tenancy by` resolves across the import graph", () => {
     fs.rmSync(tmp, { recursive: true, force: true });
   });
 
-  it("a tenantOwned aggregate in an imported file sees the entry file's tenancy line", async () => {
+  it("a tenantOwned aggregate in an imported file sees the entry file's tenant claim", async () => {
     writeProject(tmp, {
       "model/dom.ddd": DOMAIN,
-      "main.ddd": main("  tenancy by user.orgId of Org"),
+      "main.ddd": main("    tenant: user.orgId"),
     });
     const errors = await projectErrors(path.join(tmp, "main.ddd"));
     expect(
       errors,
-      "the tenancy line is declared in main.ddd, one import away from the aggregate",
+      "the claim is declared in main.ddd, one import away from the block and the aggregate",
     ).toEqual([]);
   });
 });

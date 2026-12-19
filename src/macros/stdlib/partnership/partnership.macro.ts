@@ -8,7 +8,7 @@
 //     create(other: <Registry> id) { requires <holds M>  emit PLinked { partner: id, other: other } }
 //     destroy { requires <holds M> }
 //   }
-//   event PLinked / PUnlinked { partner: P id  other: <Registry> id }
+//   event PLinked / PUnlinked is tenantOwned { partner: P id  other: <Registry> id }
 //   repository Ps for P { }
 //   criterion PTo(o: <Registry> id) of P = other == o
 //   command LinkP { a: <Registry> id, b: <Registry> id }
@@ -44,7 +44,7 @@ import type { AstNode } from "langium";
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { headerCalls } from "../../../language/decl-header.js";
 import type { Statement } from "../../../language/generated/ast.js";
-import { plural } from "../../../util/naming.js";
+import { partnershipNames } from "../../../util/partnership-names.js";
 import type { AggregateMember, ContextMember, Expression } from "../../api/index.js";
 import {
   binaryExpr,
@@ -73,22 +73,6 @@ import {
   selfId,
   withStmt,
 } from "../../api/index.js";
-
-/** The declarations `partnership` writes for host P, named once. */
-function partnershipNames(host: string) {
-  return {
-    aggregate: host,
-    repository: plural(host),
-    criterion: `${host}To`,
-    linked: `${host}Linked`,
-    unlinked: `${host}Unlinked`,
-    link: `Link${host}`,
-    linkHandler: `Link${host}Handler`,
-    unlink: `Unlink${host}`,
-    unlinkHandler: `Unlink${host}Handler`,
-    field: "other",
-  } as const;
-}
 
 /** The most link rows one org holds toward one other org that an unlink
  *  deletes; a link writes one, so more is a repeated link. */
@@ -180,8 +164,12 @@ function partnershipMembers(
     destroy([holdsPerm()]) as AggregateMember,
   ];
   const siblings: ContextMember[] = [
-    eventDecl(n.linked, [field("partner", idRef(n.aggregate)), field(n.field, idRef(registry))]),
-    eventDecl(n.unlinked, [field("partner", idRef(n.aggregate)), field(n.field, idRef(registry))]),
+    eventDecl(n.linked, [field("partner", idRef(n.aggregate)), field(n.field, idRef(registry))], {
+      is: ["tenantOwned"],
+    }),
+    eventDecl(n.unlinked, [field("partner", idRef(n.aggregate)), field(n.field, idRef(registry))], {
+      is: ["tenantOwned"],
+    }),
     repositoryDecl(n.repository, n.aggregate),
     criterionDecl(
       n.criterion,
@@ -207,7 +195,7 @@ function partnershipMembers(
 
 /** `partnership using P(manage: M)` in the tenancy block: P's link field, its
  *  gated create and destroy and their events, and the admin's link and unlink
- *  beside it.  Refused without a `tenancy by`, on an aggregate that is not
+ *  beside it.  Refused without a tenancy, on an aggregate that is not
  *  `tenantOwned`, and on an aggregate no `partnership using` entry binds. */
 export default defineMacro({
   name: "partnership",

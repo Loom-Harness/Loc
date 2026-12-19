@@ -1,4 +1,5 @@
 import { isChangeAudited } from "../../../ir/plan/change-audit.js";
+import type { PartnerLinkPlan } from "../../../ir/plan/cross-org-emit.js";
 import { INFO_PATH, SCRAPE_PATHS } from "../../../ir/plan/entry-surface.js";
 import {
   hasDurableEvents,
@@ -255,6 +256,20 @@ function renderMembershipRoleLookup(plan: MembershipRolePlan, usingMikro: boolea
   ].join("\n");
 }
 
+/** The partner read `bindPartnerLookup` is given: does the operating org hold
+ *  a partner row naming `from`?  Under drizzle it reads through the
+ *  aggregate's own read scope, whose tenant floor is the operating org. */
+function renderPartnerLookup(plan: PartnerLinkPlan, usingMikro: boolean): string {
+  const { aggregate: agg } = plan;
+  if (usingMikro) {
+    const row = JSON.stringify(`${agg.name}Row`);
+    return `async function partnerOf(from: string) {\n    return (await db.fork().findOne(${row}, { ${plan.tenantField}: ${ref(tsNamed(authModule("middleware"), "currentEventOrigin"))}()?.tenant ?? "", ${plan.field}: from })) !== null;\n  }`;
+  }
+  const t = `${T.schema}.${lowerFirst(plural(agg.name))}`;
+  const scope = ref(tsNamed(barrel("read-scopes"), drizzleScopeFnName(agg)));
+  return `async function partnerOf(from: string, handle?: unknown) {\n    return (await ((handle ?? db) as typeof db).select({ id: ${t}.id }).from(${t}).where(${T.and}(${T.eq}(${t}.${plan.field}, from), ${scope}())).limit(1)).length > 0;\n  }`;
+}
+
 export function renderHttpIndex(
   ctx: EnrichedBoundedContextIR,
   options: {
@@ -264,6 +279,9 @@ export function renderHttpIndex(
      *  the test reset clears each one. */
     severalDatabases?: boolean;
     authRequired?: boolean;
+    /** The deployable's `tenant: path` source: the first path segment of a
+     *  request that is an org id names the org and is stripped before routing. */
+    tenantPath?: boolean;
     persistence?: string;
     /** Explicit `route <M> <p> -> <Ctx>.<Handler>` routers (A2) — mounted after
      *  the aggregate/workflow routers, before `/openapi.json`.  Empty /
@@ -296,6 +314,9 @@ export function renderHttpIndex(
      *  context: `currentUser.role` is read off the caller's active membership
      *  row (`membershipRoleMiddleware`).  Absent → byte-identical output. */
     membershipRole?: MembershipRolePlan;
+    /** The partner rows a cross-org emit's check reads (`hostedPartnerLink`),
+     *  bound to this deployable's db.  Absent → byte-identical output. */
+    partnerLink?: PartnerLinkPlan;
   },
 ): string {
   const authRequired = !!options.authRequired;
@@ -453,6 +474,10 @@ export function renderHttpIndex(
   const membershipMount =
     authRequired && options.membershipRole
       ? `  app.use("*", ${T.membershipRoleMiddleware}(${renderMembershipRoleLookup(options.membershipRole, usingMikro)}));`
+      : null;
+  const partnerMount =
+    authRequired && options.partnerLink
+      ? `  ${ref(tsNamed(authModule("middleware"), "bindPartnerLookup"))}(${renderPartnerLookup(options.partnerLink, usingMikro)});`
       : null;
   // The dev-only reset re-applies seed data after truncating (it takes the
   // `_seed` marker with it), so it needs `runSeeds` when — and only
@@ -716,6 +741,7 @@ export function renderHttpIndex(
       '  app.use("*", emptyBodyAsEmptyObject);',
       authMount,
       membershipMount,
+      partnerMount,
       options.idempotencyKeys
         ? `  app.use("*", ${ref(tsNamed(NODE_MODULES.idempotency, "idempotencyKeys"))}(db));`
         : null,
@@ -954,10 +980,33 @@ export function renderHttpIndex(
             '    info: { title: "Generated API", version: "1.0.0" },',
             "  });",
           ]),
+      ...(options.tenantPath ? renderTenantPathRewrite() : []),
       "  return app;",
       "}",
     ) + "\n"
   );
+}
+
+/** `tenant: path` — an org id leading the path names the org: it is stripped
+ *  before routing and carried to the auth middleware in an internal header
+ *  (never trusted from the client).  A path with no leading org id is an org-less
+ *  route and routes unchanged. */
+function renderTenantPathRewrite(): string[] {
+  return [
+    "  // `tenant: path`: `/<org id>/…` names the org; the rest is the route.",
+    "  const routeFetch = app.fetch;",
+    "  app.fetch = ((req: Request, ...rest: unknown[]) => {",
+    "    const url = new URL(req.url);",
+    "    const headers = new Headers(req.headers);",
+    '    headers.delete("x-org-from-path");',
+    "    const m = /^\\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(\\/.*)?$/i.exec(url.pathname);",
+    "    if (m) {",
+    '      headers.set("x-org-from-path", m[1]);',
+    '      url.pathname = m[2] ?? "/";',
+    "    }",
+    "    return (routeFetch as (r: Request, ...a: unknown[]) => unknown)(new Request(url, new Request(req, { headers })), ...rest);",
+    "  }) as typeof app.fetch;",
+  ];
 }
 
 /** The baseline security-header mount inside `createApp`: hono's

@@ -27,10 +27,11 @@
 //
 // As siblings of H, in its context:
 //   enum HStatus { invited active left revoked erased }
-//   event HInvited { member, email, role } — the hook an author sends mail from
-//   aggregate HErasure crossTenant — the data subject's request to erase every
-//     membership they hold; its create emits HUserErased
-//   event HUserErased crossTenant
+//   event HInvited is tenantOwned { member, email, role } — the hook an author
+//     sends mail from; it carries the invited row's org
+//   aggregate HErasure — shared data: the data subject's request to erase
+//     every membership they hold; its create emits HUserErased
+//   event HUserErased — shared (no org)
 //   repository <Hs> for H
 //   criterion HOfUser(u) of H = user == u
 //   criterion ActiveHOfUser(u) of H = user == u && status == HStatus.active
@@ -124,7 +125,7 @@ const FAN_OUT_LIMIT = 1000;
 
 /** `aggregate H is tenantOwned has tenantMembership(manage: P, profileReaders: R)`:
  *  emits the membership surface.  A marker: H keeps the `tenantMembership`
- *  tag.  Refused without a `tenancy by`, without `tenantOwned` on H, without
+ *  tag.  Refused without a tenancy, without `tenantOwned` on H, without
  *  `manage`, and without `email`, `emailVerified` and `permissions` on the
  *  principal. */
 export default defineMacro({
@@ -277,33 +278,31 @@ export default defineMacro({
 
     const siblings: ContextMember[] = [
       enumDecl(n.status, ["invited", "active", "left", "revoked", "erased"]),
-      eventDecl(n.invited, [
-        field("member", idRef(host.name)),
-        field("email", primType("string"), { sensitive: ["pii"] }),
-        field("role", primType("string")),
-      ]),
-      aggregate(
-        n.erasure,
+      eventDecl(
+        n.invited,
         [
-          field("user", userType(uid)),
-          create(
-            [param("user", userType(uid))],
-            [
-              requiresStmt(
-                binaryExpr(nameRef("user"), "==", memberAccess(nameRef("currentUser"), "id")),
-              ),
-              emitStmt(n.erased, [
-                { name: "erasure", value: selfId() },
-                { name: "user", value: nameRef("user") },
-              ]),
-            ],
-          ) as AggregateMember,
+          field("member", idRef(host.name)),
+          field("email", primType("string"), { sensitive: ["pii"] }),
+          field("role", primType("string")),
         ],
-        { crossTenant: true },
+        { is: ["tenantOwned"] },
       ),
-      eventDecl(n.erased, [field("erasure", idRef(n.erasure)), field("user", userType(uid))], {
-        crossTenant: true,
-      }),
+      aggregate(n.erasure, [
+        field("user", userType(uid)),
+        create(
+          [param("user", userType(uid))],
+          [
+            requiresStmt(
+              binaryExpr(nameRef("user"), "==", memberAccess(nameRef("currentUser"), "id")),
+            ),
+            emitStmt(n.erased, [
+              { name: "erasure", value: selfId() },
+              { name: "user", value: nameRef("user") },
+            ]),
+          ],
+        ) as AggregateMember,
+      ]),
+      eventDecl(n.erased, [field("erasure", idRef(n.erasure)), field("user", userType(uid))]),
       repositoryDecl(n.repository, host.name),
       criterionDecl(
         n.criterion,

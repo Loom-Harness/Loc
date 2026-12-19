@@ -26,12 +26,14 @@ import {
   isPostfixChain,
   isStringLit,
   isTestBlock,
+  isTestOrgContext,
   isTestPrincipal,
   isValueObject,
   type LetStmt,
   type Model,
   type Statement,
   type TestBlock,
+  type TestOrgContext,
   type TestPrincipal,
   type ValueObject,
 } from "../../language/generated/ast.js";
@@ -106,6 +108,8 @@ export function lowerTest(block: TestBlock, env: Env): TestIR {
   for (const s of block.body) {
     if (isExpectStmt(s)) {
       statements.push(expectStmtIR(lowerExpr(s.expr, inner), cstText(s.expr), originFor(s)));
+    } else if (isTestOrgContext(s)) {
+      statements.push(lowerTestOrgContext(s));
     } else if (isTestPrincipal(s)) {
       statements.push({ kind: "principal", principal: lowerTestPrincipal(s)! });
     } else {
@@ -199,4 +203,17 @@ export function expectStmtIR(e: ExprIR, source: string, origin?: OriginRef): Tes
       : { kind: "expect-throws", expr: inner, source };
   }
   return { kind: "expect", expr: e, source };
+}
+
+/** An `in { org: <name>, reason: "…" }` line. */
+export function lowerTestOrgContext(
+  s: TestOrgContext,
+): Extract<TestStmtIR, { kind: "org-context" }> {
+  const org = s.entries.find((e) => e.key === "org")?.orgName;
+  const reason = s.entries.find((e) => e.key === "reason")?.text;
+  return {
+    kind: "org-context",
+    ...(org !== undefined ? { org } : {}),
+    ...(reason !== undefined ? { reason } : {}),
+  };
 }

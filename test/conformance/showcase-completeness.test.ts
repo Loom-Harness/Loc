@@ -113,6 +113,13 @@ const ALLOWLIST = new Set<string>([
   // only so the error lands on the keyword, and a model that writes it is
   // refused (`loom.removed-as-tenant`), so showcase.ddd cannot.
   "AsTenantStmt",
+  // A deployable's `tenant:` source and a test's `in { org }` line name an org
+  // of a tenant registry, which showcase.ddd does not declare; the corpus
+  // fixtures tenant-source.ddd and tenant-source-path.ddd and their wire
+  // goldens exercise them on node.
+  "TenantSource",
+  "TestOrgContext",
+  "TestInEntry",
   // `with organizationContext.org = x { … }` needs `tenancy by` too; the corpus
   // fixture tenant-with.ddd and its wire golden exercise it on node.
   "WithStmt",
@@ -226,6 +233,9 @@ const ALLOWLIST = new Set<string>([
   // `loom.target-frozen-unsupported`), and showcase.ddd must generate on all
   // five; covered on node by test/fixtures/corpus/webhook-binding.ddd.
   "RouteBind",
+  // A route's `reply { … }` block, for the same reason; covered on node by
+  // test/fixtures/corpus/route-reply.ddd.
+  "ReplyBind",
   // A `channelSource` is a warning (`loom.channelsource-unbound`) until a
   // deployable lists it under `channels:`, which provisions a broker and an
   // outbox relay — on one backend of the shared parity fixture that perturbs

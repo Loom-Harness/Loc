@@ -229,8 +229,8 @@ describe(".NET TPH × capability filter", () => {
     const { files } = await emit(`
       system Acme {
         user { id: guid  tenantId: string }
-        tenancy by user.tenantId of Org
         subdomain Registry {
+          tenancy using Org
           context Accounts { aggregate Org { title: string } }
           context Fleet {
             abstract aggregate Vehicle is tenantOwned { name: string }
@@ -252,7 +252,7 @@ describe(".NET TPH × capability filter", () => {
           contexts: [Fleet, Accounts]
           dataSources: [fleetState, accountsState]
           port: 8080
-          auth: required
+          auth: required tenant: user.tenantId
           serves: none
 }
       }

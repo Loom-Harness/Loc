@@ -5,7 +5,7 @@
 **Decision.** A persisted `X id` whose target is `tenantOwned` is probed at
 the repository save, inside the write transaction, under the target's read
 scope (`src/ir/plan/ref-scope.ts`). A miss is refused exactly like a reference
-to a row that does not exist. A `crossTenant` target and the tenancy registry
+to a row that does not exist. A shared target (no `tenantOwned`) and the tenancy registry
 are checked by the foreign key alone: a row may name another org (a share's
 grantee). A `tenantOwned` target in another context has no table beside the
 row, so it cannot be checked: `loom.tenancy-ref-unresolvable` is an error under

@@ -43,7 +43,7 @@ system RtQueue {
   subdomain Sales {
     context Sales has handlers {
       aggregate Order { customerId: string  status: string }
-      event OrderPlaced { order: Order id, at: datetime }
+      event OrderPlaced is tenantOwned { order: Order id, at: datetime }
       channel Lifecycle { carries: OrderPlaced  delivery: queue  retention: ephemeral }
     }
   }
@@ -70,7 +70,7 @@ system RtShop {
         customerId: string
         status: string
       }
-      event OrderPlaced { order: Order id, at: datetime${extraFields} }
+      event OrderPlaced is tenantOwned { order: Order id, at: datetime${extraFields} }
       ${channel}
     }
   }
@@ -106,15 +106,15 @@ system RtShop {
 const TENANT_SYS = `
 system RtTenant {
   user { id: string  tenantId: string }
-  tenancy by user.tenantId of Tenant
   subdomain Sales {
+    tenancy using Tenant
     context Sales has handlers {
       aggregate Tenant is tenantRegistry { name: string }
       aggregate Order is tenantOwned {
         customerId: string
         status: string
       }
-      event OrderPlaced { order: Order id, customerId: string, status: string }
+      event OrderPlaced is tenantOwned { order: Order id, customerId: string, status: string }
       ${BROADCAST}
     }
   }
@@ -129,6 +129,7 @@ system RtTenant {
     serves: SalesApi
     port: 4000
     auth: required
+    tenant: user.tenantId
   }
 }
 `;
@@ -146,7 +147,7 @@ system RtAuth {
         customerId: string
         status: string
       }
-      event OrderPlaced { order: Order id, customerId: string, status: string }
+      event OrderPlaced is tenantOwned { order: Order id, customerId: string, status: string }
       ${BROADCAST}
     }
   }

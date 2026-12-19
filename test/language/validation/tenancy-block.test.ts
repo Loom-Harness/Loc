@@ -5,7 +5,6 @@
 //
 //   loom.tenancy-block-duplicate           — two blocks in one subdomain;
 //   loom.tenancy-block-registry-elsewhere  — the registry lives in another subdomain;
-//   loom.tenancy-block-registry-mismatch   — another registry than `tenancy by … of`;
 //   loom.tenancy-entry-kind                — an entry kind that is no binding;
 //   loom.tenancy-entry-duplicate           — one kind twice;
 //   loom.tenancy-entry-unknown-aggregate   — the entry binds no declared aggregate.
@@ -20,7 +19,6 @@ const model = (block: string, opts: { memberWith?: string; extra?: string } = {}
   system S {
     roles { admin grants [membersManage] }
     user { id: string  tenantId: string  email: string?  emailVerified: bool?  permissions: string[] }
-    tenancy by user.tenantId of Org
     subdomain Core {
       permissions { membersManage }
       ${block}
@@ -88,11 +86,6 @@ describe("tenancy using — refused", () => {
       extra: `subdomain Other { ${MEMBERSHIP} context X { aggregate Y { n: string } } }`,
     });
     expect(await codes(src)).toContain("loom.tenancy-block-registry-elsewhere");
-  });
-
-  it("another registry than the system's `tenancy by`", async () => {
-    const src = model("tenancy using Member");
-    expect(await codes(src)).toContain("loom.tenancy-block-registry-mismatch");
   });
 
   it("an entry kind that is no binding", async () => {

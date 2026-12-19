@@ -24,8 +24,8 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 const system = (platform: string, policy = "deny write on Ledger") => `
 system F3 {
   user { id: guid  tenantId: string }
-  tenancy by user.tenantId of Org
   subdomain Core {
+    tenancy using Org
     context Books has handlers {
       aggregate Ledger is tenantOwned has crud {
         label: string
@@ -84,7 +84,7 @@ system F3 {
   }
   storage primary { type: postgres }
   resource booksState { for: Books, kind: state, use: primary }
-  deployable d { platform: ${platformSource(platform)}  contexts: [Books]  dataSources: [booksState]  serves: BooksApi  port: 4000  auth: required }
+  deployable d { platform: ${platformSource(platform)}  contexts: [Books]  dataSources: [booksState]  serves: BooksApi  port: 4000  auth: required tenant: user.tenantId }
 }
 `;
 

@@ -27,7 +27,7 @@ macro (operations aren't part of a pure-mixin capability): `is softDeletable has
 stays a hard delete (the advisory `loom.crud-hard-delete` says so; see
 [`scaffold-macros.md`](scaffold-macros.md#crud-delete-under-softdeletable--loomcrud-hard-delete)).
 `tenantOwned` (tenant column + claim stamp + tenant read filter)
-additionally requires a system-level `tenancy by` declaration — see
+additionally requires a `tenancy using <Registry>` block — see
 [`tenancy.md`](tenancy.md).
 
 `auditable` **requires a principal**, for the same reason: it stamps
@@ -565,7 +565,7 @@ the host (`src/macros/expander.ts`); at lowering time
 
 A base's capabilities apply to every subtype (D-INHERITED-CAPABILITIES): the
 concrete inherits the base's filters (ancestors' first, then its own), stamps,
-save-time preconditions, capability tags and `crossTenant` stance, so `ignoring <baseCap>` is valid on a
+save-time preconditions, capability tags (`tenantOwned` included), so `ignoring <baseCap>` is valid on a
 subtype read. A subtype repeating a capability its base applies gets that
 filter once. See [`inheritance.md`](inheritance.md#capabilities-and-inheritance--a-bases-capabilities-apply-to-every-subtype).
 

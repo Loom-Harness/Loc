@@ -24,9 +24,9 @@ const SRC = `
 system Multi {
   user { id: string  email: string  tenantId: string }
   auth { enforcement: opt  oidc { issuer: env("OIDC_ISSUER")  clientId: env("OIDC_CLIENT_ID") } }
-  tenancy by user.tenantId of Org
 
   subdomain S {
+    tenancy using Org
     context C {
       aggregate Org has crud { name: string }
       aggregate Widget is tenantOwned has crud { label: string }
@@ -37,7 +37,7 @@ system Multi {
   storage primary { type: postgres }
   resource cState { for: C, kind: state, use: primary }
 
-  deployable apiNode { platform: node   contexts: [C] dataSources: [cState] auth: required port: 3001   serves: none
+  deployable apiNode { platform: node   contexts: [C] dataSources: [cState] auth: required tenant: user.tenantId port: 3001   serves: none
 }
 }`;
 

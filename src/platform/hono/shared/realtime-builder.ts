@@ -22,7 +22,7 @@
 //     what a client may see.
 //   - Tenant-owned context: delivery is scoped by the tenant key
 //     (`currentUser.<claim>`, the equality part of the `tenantOwned` read
-//     policy — the claim `tenancy by user.<claim>` bound, NOT the row column
+//     policy — the claim `tenant: user.<claim>` bound, NOT the row column
 //     `tenantId`).  A tenant-scoped event reaches only subscribers in the
 //     emitter's tenant room — never cross-tenant.  A connection derives its
 //     room from the verified principal at connect (never a client-supplied
@@ -160,7 +160,7 @@ export function realtimeRoutes(): OpenAPIHono {
  *  (channels.md rooms + policy-derived routing v1). */
 function buildRoomScopedRealtime(typeList: string, plan: RealtimeRoomPlan): string {
   const tenantTypes = [...plan.tenantEventTypes].sort();
-  // The principal member carrying the room key — `tenancy by user.<claim>`.
+  // The principal member carrying the room key — `tenant: user.<claim>`.
   // A TS identifier by grammar, so it reads as a bare property.
   const claim = plan.tenantClaimField;
   const tenantList = tenantTypes.map((t) => JSON.stringify(t)).join(", ");

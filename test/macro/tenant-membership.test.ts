@@ -16,8 +16,8 @@ const system = (body: string): string => `
 system Mem {
   roles { admin grants [membersManage] }
   user { id: string  tenantId: string  email: string?  emailVerified: bool?  permissions: string[] }
-  tenancy by user.tenantId of Org
   subdomain Core {
+    tenancy using Org
     sensitivity { pii }
     permissions { membersManage }
     context People {
@@ -34,7 +34,7 @@ const READER = "policy MemberProfileReader(): bool = currentUser.email != null";
 const HAND = `
       ${READER}
       enum MemberStatus { invited active left revoked erased }
-      event MemberInvited { member: Member id  email: string sensitive(pii)  role: string }
+      event MemberInvited is tenantOwned { member: Member id  email: string sensitive(pii)  role: string }
       aggregate Member is tenantOwned {
         user: string?
         role: string
@@ -71,14 +71,14 @@ const HAND = `
           status := MemberStatus.erased
         }
       }
-      aggregate MemberErasure crossTenant {
+      aggregate MemberErasure {
         user: string
         create(user: string) {
           requires user == currentUser.id
           emit MemberUserErased { erasure: id, user: user }
         }
       }
-      event MemberUserErased crossTenant { erasure: MemberErasure id  user: string }
+      event MemberUserErased { erasure: MemberErasure id  user: string }
       criterion MemberOfUser(u: string) of Member = user == u
       criterion ActiveMemberOfUser(u: string) of Member = user == u && status == MemberStatus.active
       queryHandler ListMyMembers(): Member[] {

@@ -19,9 +19,8 @@ system ServicePrincipal {
   user { id: string  tenantId: string  role: string  permissions: string[] }
   user Janitor { role: janitor }
 
-  tenancy by user.tenantId of Org
-
   subdomain Shop {
+    tenancy using Org
     permissions { ordersRead  ordersArchive }
     context Sales has handlers {
       aggregate Org has crud {
@@ -77,6 +76,7 @@ system ServicePrincipal {
     serves: ShopApi
     port: 4000
     auth: required
+    tenant: user.tenantId
   }
 
   test e2e "a block run as the service principal holds its role's grants in the caller's tenant" against d {

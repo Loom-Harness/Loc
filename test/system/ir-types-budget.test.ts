@@ -33,8 +33,9 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   // `derivedSurface`, absent outside a deployable's view of it.  An aggregate's
   // `observers` are absent when it declares none (every builtin and test-built
   // aggregate), an observer's `guard` without a `when`, and its
-  // `capabilityOrigin` on a hand-written one, as for a precondition.
-  "aggregate.ts": 18,
+  // `capabilityOrigin` on a hand-written one, as for a precondition, and an
+  // `in { … }` test line's `org` and `reason` (each absent when the line omits it).
+  "aggregate.ts": 20,
 
   // Kept: the read clauses a find may lack (`requires`, `filter`,
   // `criterionRef`, `defaultSort`) and its four synthesis flags, the history
@@ -47,7 +48,8 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   // context), the shared `Bypassing`
   // stance, `readsDefaultDenied`, `readsBeforeWrites` (absent on a frozen
   // backend's view of the context), and the enrichment-derived maps and sibling
-  // pools (absent on a loose, single-context lowering).
+  // pools (absent on a loose, single-context lowering), and a seed row's
+  // `label` (absent on an unlabelled row).
   "context.ts": 27,
 
   // Kept: a binding's per-kind knobs (absent = not declared, which the
@@ -56,8 +58,9 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   // the subdomain's `migrationsOwner` (absent for a frontend-only subdomain),
   // and a gateway's `gathers` / `apps` (absent on every other deployable, and
   // `apps` on a gateway that lists none), and a subdomain's `sensitivityTags`
-  // (absent when it declares no `sensitivity` catalogue).
-  "deployment.ts": 21,
+  // (absent when it declares no `sensitivity` catalogue), and a deployable's
+  // `tenant` source (absent when it declares no `tenant:` clause).
+  "deployment.ts": 22,
 
   // `exists` carries `forWrite` (only on `for write`) and `read` (only in an
   // in-app gate position; a query-position quantifier has no read); a `paren`

@@ -75,7 +75,8 @@ const RULE_KINDS: readonly RuleKind[] = [
  *  caller's membership row, never a claim, so no claim values satisfy a role
  *  gate, and its registry gate, its row-owner `leave` gate and its
  *  operation-only `email` fall outside the planner as well.  Four each are
- *  access-record's and org-context's: the switch gate writes the access-record
+ *  access-record's, org-context's and registry-rung's (the registry rung needs an
+ *  access record): the switch gate writes the access-record
  *  aggregate, which has no create to seed a row through.  One is
  *  scaffold-exists-gated-op's `relabel` gate: it reads another aggregate's
  *  table through `exists`, so the planner has no value to satisfy it.  Two
@@ -91,8 +92,20 @@ const RULE_KINDS: readonly RuleKind[] = [
  *  only a membership role grants.
  *  Six are exists-cross-context's: `Doc`'s create gate and its `Passed`
  *  criterion read `Pass` through `exists`, so, as with `relabel`, the planner
- *  has no value to satisfy them; that fixture's `test e2e` drives both arms. */
-const NOT_PROBED_CEILING = 181;
+ *  has no value to satisfy them; that fixture's `test e2e` drives both arms.
+ *  Ten are tenant-links-sharing's `DocShare` surface, as `shareable`'s are: its
+ *  create and revoke gates read rows through `exists` and its grantee
+ *  invariants admit no value the planner derives; that fixture's `test e2e`
+ *  drives the share through a link, an unlink and a re-link.
+ *  Six are tenant-membership's `DocShare` surface likewise: its create also
+ *  reads the grantee's membership row through `exists`, and that fixture's
+ *  `test e2e` drives both arms.  Thirty-four
+ *  are the two `tenant: header` / `tenant: path` fixtures' (tenant-source,
+ *  tenant-source-path): their probe principals carry a tenant claim, but the
+ *  deployable names its org by header or path and has no home org, so the planner
+ *  has no way to enter the org a probe needs until the probes read each
+ *  deployable's source from the contract. */
+const NOT_PROBED_CEILING = 235;
 
 describe("probe decision tables", () => {
   it("decide every entry kind, gate rung, mask point and row-scope route", () => {
@@ -139,7 +152,7 @@ describe("probe census over the corpus", async () => {
       };
       const node =
         meta.backends === "ALL" || (Array.isArray(meta.backends) && meta.backends.includes("node"));
-      return node && /\bauth\s*:\s*required|\btenancy by\b|mask unless/.test(text);
+      return node && /\bauth\s*:\s*required|\btenancy using\b|mask unless/.test(text);
     });
   const reached = new Set<RuleKind>();
   const disagreements = new Set<string>();

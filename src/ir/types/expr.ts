@@ -686,6 +686,9 @@ export type CallTarget =
           name: string;
           location: "path" | "query" | "body";
           type: TypeIR;
+          /** The slot's name on the wire: the field's own, or the one an
+           *  explicit route's binding gives it (`text: query "q"`). */
+          wire: string;
         }[];
         errorStatuses: readonly number[];
         /** The operation's kind (`ApiOperationIR.kind`): a read (`getById`, `find`) or a write. */

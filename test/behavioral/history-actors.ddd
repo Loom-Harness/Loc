@@ -21,9 +21,8 @@ system HistoryActors {
   user { id: string  tenantId: string  email: string?  emailVerified: bool?  permissions: string[]  staff: bool }
   user Janitor { role: janitor }
 
-  tenancy by user.tenantId of Org
-
   subdomain Core {
+    tenancy using Org
     sensitivity { pii }
     permissions { membersManage }
     context People has handlers {
@@ -71,7 +70,7 @@ system HistoryActors {
 
       policy {
         write Org requires currentUser.tenantId == "root"
-        allow crossTenant on Org when currentUser.staff == true
+        allow on Org when currentUser.staff == true
         read AccessRecord requires currentUser.role == admin
       }
     }
@@ -88,5 +87,6 @@ system HistoryActors {
     serves: PeopleApi
     port: 4000
     auth: required
+    tenant: user.tenantId
   }
 }

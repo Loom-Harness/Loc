@@ -40,9 +40,8 @@ system PolicyDeny {
   roles { admin }
   user { id: guid  tenantId: string  role: string }
 
-  tenancy by user.tenantId of Org
-
   subdomain Core {
+    tenancy using Org
     context Vault has handlers {
       payload Settled { amt: int }
       payload Shortfall { need: int }
@@ -67,7 +66,7 @@ system PolicyDeny {
       // Deny is not restricted to tenant-owned aggregates, and this standalone
       // shape is the one most likely to leave a now-unused principal parameter
       // or import behind under `--warnings-as-errors`.
-      aggregate Note crossTenant has crud {
+      aggregate Note has crud {
         // DELIBERATELY named `text` — do not "tidy" this to `body`.  The Python
         // schema emitter narrowed its imports with a `\btext\b` scan over the
         // emitted module, and `text` is the one lowercase SQLAlchemy helper in
@@ -115,6 +114,7 @@ system PolicyDeny {
     serves: VaultApi
     port: 4000
     auth: required
+    tenant: user.tenantId
   }
 
   // The compile tier proves the always-false fragment RENDERS and BUILDS.  It

@@ -17,11 +17,10 @@ system DapperTenant {
   roles { admin }
   user { id: guid  tenantId: string  role: string }
 
-  tenancy by user.tenantId of Organization
-
   api BillingApi has routes(of: Core)
 
   subdomain Core {
+    tenancy using Organization
     context Billing has handlers {
       aggregate Invoice is tenantOwned, auditable has crud {
         number:    string
@@ -53,5 +52,6 @@ system DapperTenant {
     serves: BillingApi
     port: 8080
     auth: required
+    tenant: user.tenantId
   }
 }
