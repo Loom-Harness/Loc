@@ -308,3 +308,16 @@ describe("an entry no caller passes", async () => {
     expect([...new Set(kinds)].sort()).toEqual(["authn", "deny-by-default"]);
   });
 });
+
+describe("a deployable that names its org by header or path", () => {
+  it.each([
+    "tenant-source",
+    "tenant-source-path",
+  ])("%s probes sign-in only and reports every other family as not probed, with the reason", async (fixture) => {
+    const set = probesOf(await loadFixture(fixture));
+    expect(set.probes.length).toBeGreaterThan(0);
+    expect(new Set(set.probes.map((p) => p.rule.kind))).toEqual(new Set(["authn"]));
+    const unprobed = set.notProbed.filter((n) => /names its org by (header|path)/.test(n.reason));
+    expect(unprobed.length).toBeGreaterThan(0);
+  });
+});
