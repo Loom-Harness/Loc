@@ -96,13 +96,12 @@ const RULE_KINDS: readonly RuleKind[] = [
  *  drives the share through a link, an unlink and a re-link.
  *  Six are tenant-membership's `DocShare` surface likewise: its create also
  *  reads the grantee's membership row through `exists`, and that fixture's
- *  `test e2e` drives both arms.  Thirty-four
+ *  `test e2e` drives both arms.  One hundred and fifty-six
  *  are the two `tenant: header` / `tenant: path` fixtures' (tenant-source,
- *  tenant-source-path): their probe principals carry a tenant claim, but the
- *  deployable names its org by header or path and has no home org, so the planner
- *  has no way to enter the org a probe needs until the probes read each
- *  deployable's source from the contract. */
-const NOT_PROBED_CEILING = 220;
+ *  tenant-source-path): the deployable names its org per request and the caller
+ *  has no home org, so every family but sign-in needs an org the gate cannot yet
+ *  enter by membership; each is reported with that reason. */
+const NOT_PROBED_CEILING = 342;
 
 describe("probe decision tables", () => {
   it("decide every entry kind, gate rung, mask point and row-scope route", () => {
