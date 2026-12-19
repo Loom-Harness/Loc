@@ -24,13 +24,12 @@
 //   - a workflow save, which routes through the same context function.
 system ContainedPartRemoval {
   subdomain Shop {
-    context Carts with scaffoldHandlers {
+    context Carts has handlers {
       valueObject Charge { label: string  amount: int }
 
-      aggregate Tag with crudish { name: string }
-      repository Tags for Tag { }
+      aggregate Tag has crud { name: string }
 
-      aggregate Cart with crudish {
+      aggregate Cart has crud {
         name: string
         charges: Charge[]
         tags: Tag id[]
@@ -80,18 +79,17 @@ system ContainedPartRemoval {
           expect(c.charges.count).toBe(1)
         }
       }
-      repository Carts for Cart { }
 
       workflow dropVia {
         create(c: Cart id, sku: string) {
-          let cart = Carts.get(c)
+          let cart = Cart.get(c)
           cart.drop(sku)
         }
       }
     }
   }
 
-  api CartsApi with scaffoldApi(of: Shop)
+  api CartsApi has routes(of: Shop)
   storage pg { type: postgres }
   resource cartsState { for: Carts, kind: state, use: pg }
 

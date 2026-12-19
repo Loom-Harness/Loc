@@ -8,7 +8,7 @@
 //
 // `docs/tenancy.md` promises exactly this bootstrap — "POST /organizations
 // works for any authenticated principal … closing the signup loop" — while its
-// own inline example omitted the `with crudish` that makes the route exist.
+// own inline example omitted the `has crud` that makes the route exist.
 // The fixture that same doc cites as the end-to-end pin (`tenancy-owned.ddd`)
 // declares it.  Both halves are fixed; this pins the check.
 //
@@ -28,22 +28,20 @@ const CODE = "loom.tenant-registry-not-constructible";
 const sys = (registry: string, extra = "") => `
 system Billder {
   user { id: guid  email: string  tenantId: string }
-  tenancy by user.tenantId of Organization
   subdomain Billing {
+    tenancy using Organization
     context Invoicing {
-      aggregate Invoice with tenantOwned { number: string  amountDue: decimal }
-      repository Invoices for Invoice { }
+      aggregate Invoice is tenantOwned { number: string  amountDue: decimal }
     }
     context Accounts {
       ${registry}
-      repository Organizations for Organization { }
 ${extra}
     }
   }
   storage primary { type: postgres }
   resource a { for: Invoicing, kind: state, use: primary }
   resource b { for: Accounts, kind: state, use: primary }
-  deployable api { platform: node, contexts: [Invoicing, Accounts], dataSources: [a, b], auth: required, port: 3000, serves: none }
+  deployable api { platform: node, contexts: [Invoicing, Accounts], dataSources: [a, b], auth: required, tenant: user.tenantId, port: 3000, serves: none }
 }
 `;
 
@@ -66,7 +64,7 @@ describe("the tenant registry must be constructible", () => {
   });
 
   it("a declared create satisfies it", async () => {
-    expect(await codes(sys("aggregate Organization with crudish { name: string }"))).not.toContain(
+    expect(await codes(sys("aggregate Organization has crud { name: string }"))).not.toContain(
       CODE,
     );
   });
@@ -83,7 +81,7 @@ describe("the tenant registry must be constructible", () => {
   it("does not fire on an ordinary non-registry aggregate", async () => {
     // The whole reason the check is narrowed: `Invoice` in every fixture above
     // has no `create` either, and that is unremarkable.
-    const out = await codes(sys("aggregate Organization with crudish { name: string }"));
+    const out = await codes(sys("aggregate Organization has crud { name: string }"));
     expect(out).not.toContain(CODE);
   });
 });

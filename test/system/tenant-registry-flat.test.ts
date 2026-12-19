@@ -11,17 +11,15 @@ import { nodeFile } from "../_helpers/node-layout.js";
 const SRC = `
   system Billder {
     user { id: guid  tenantId: string }
-    tenancy by user.tenantId of Organization
     subdomain Platform {
-      context Accounts with scaffoldHandlers {
-        aggregate Organization {
+      tenancy using Organization
+      context Accounts has handlers {
+        aggregate Organization is tenantRegistry {
           name: string
-          implements tenantRegistry
         }
-        repository Organizations for Organization { }
       }
     }
-    api PlatformApi with scaffoldApi(of: Platform)
+    api PlatformApi has routes(of: Platform)
     storage primary { type: postgres }
     resource accountsState { for: Accounts, kind: state, use: primary }
     deployable api {
@@ -31,6 +29,7 @@ const SRC = `
       serves: PlatformApi
       port: 3001
       auth: required
+      tenant: user.tenantId
     }
   }
 `;

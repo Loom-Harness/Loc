@@ -155,12 +155,16 @@ function withParsed<T>(source: string, fn: (parsed: ParsedSource) => Promise<T> 
   );
 }
 
-/** A parse/lex error means the AST is incomplete and lowering can throw —
+/** A parse/lex error (or a source written for another language version)
+ *  means the AST is incomplete and lowering can throw —
  *  callers skip the IR phases when this is true (contract §6). */
 function hasParseError(diagnostics: Diagnostic[]): boolean {
   return diagnostics.some((d) => {
     const code = (d.data as { code?: string } | undefined)?.code;
-    return d.severity === 1 && (code === "parsing-error" || code === "lexing-error");
+    return (
+      d.severity === 1 &&
+      (code === "parsing-error" || code === "lexing-error" || code === "loom.version-mismatch")
+    );
   });
 }
 

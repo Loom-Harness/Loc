@@ -1,15 +1,14 @@
 system FS {
   subdomain D {
-    context Shop with scaffoldHandlers {
-      aggregate Product with crudish {
+    context Shop has handlers {
+      aggregate Product has crud {
         name: string
         price: money
       }
-      repository Products for Product { }
     }
   }
-  api A with scaffoldApi(of: D)
-  ui Admin with scaffold(subdomains: [D]) { }
+  api A has routes(of: D)
+  ui Admin has scaffold(subdomains: [D]) { }
   storage primary { type: postgres }
   resource st { for: Shop, kind: state, use: primary }
   deployable fsApp {

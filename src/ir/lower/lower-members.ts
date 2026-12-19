@@ -241,7 +241,8 @@ export function lowerInvariant(i: Invariant, outer: Env): InvariantIR {
  *  mapping) is derived downstream (migrations builder + backends), never
  *  here (uniqueness-and-indexes.md, D-UNIQUE-DOMAIN). */
 export function lowerUnique(u: Unique): UniqueKeyIR {
-  return { columns: [...u.columns], source: `unique (${u.columns.join(", ")})` };
+  const source = `unique (${u.columns.join(", ")})${u.ignoring ? ` ignoring ${u.ignoring}` : ""}`;
+  return { columns: [...u.columns], source, ...(u.ignoring ? { ignoring: u.ignoring } : {}) };
 }
 
 /** Synthesise an InvariantIR from an inline `field: T check <expr>`

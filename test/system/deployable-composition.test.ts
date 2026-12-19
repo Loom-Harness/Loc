@@ -29,12 +29,11 @@ async function parse(source: string) {
 
 const SALES_DOMAIN = `
   subdomain Sales {
-    context Orders with scaffoldHandlers {
+    context Orders has handlers {
       aggregate Customer { name: string }
-      repository Customers for Customer { }
     }
   }
-  api SalesApi with scaffoldApi(of: Sales)
+  api SalesApi has routes(of: Sales)
 `;
 
 describe("deployable composition (serves + ui-compose)", () => {
@@ -212,10 +211,10 @@ describe("deployable composition (serves + ui-compose)", () => {
     it("flags missing binding when only some params are bound", async () => {
       const { errors } = await parse(`
         system S {
-          subdomain Sales { context C with scaffoldHandlers { } }
-          subdomain Marketing { context C with scaffoldHandlers { } }
-          api SalesApi with scaffoldApi(of: Sales)
-          api MktgApi with scaffoldApi(of: Marketing)
+          subdomain Sales { context C has handlers { } }
+          subdomain Marketing { context C has handlers { } }
+          api SalesApi has routes(of: Sales)
+          api MktgApi has routes(of: Marketing)
           ui WebApp {
             api Sales: SalesApi
             api Mktg:  MktgApi
@@ -278,10 +277,10 @@ describe("deployable composition (serves + ui-compose)", () => {
     it("two params from two different backends — fully bound", async () => {
       const { errors } = await parse(`
         system S {
-          subdomain Sales { context Orders with scaffoldHandlers { aggregate Customer { name: string } } }
-          subdomain Marketing { context Campaigns with scaffoldHandlers { aggregate Campaign { name: string } } }
-          api SalesApi with scaffoldApi(of: Sales)
-          api MktgApi with scaffoldApi(of: Marketing)
+          subdomain Sales { context Orders has handlers { aggregate Customer { name: string } } }
+          subdomain Marketing { context Campaigns has handlers { aggregate Campaign { name: string } } }
+          api SalesApi has routes(of: Sales)
+          api MktgApi has routes(of: Marketing)
           ui WebApp {
             api Sales: SalesApi
             api Mktg:  MktgApi

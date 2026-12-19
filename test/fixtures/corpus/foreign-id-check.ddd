@@ -12,48 +12,44 @@
 //   - `Region`: `crossTenant` (shared by every tenant) — only existence is
 //     checked.
 system ForeignIdCheck {
+  roles { manager }
   user { id: string  tenantId: string  role: string }
 
-  tenancy by user.tenantId of Org
-
   subdomain Sales {
-    context Accounts with scaffoldHandlers {
+    tenancy using Org
+    context Accounts has handlers {
       aggregate Org { name: string }
     }
 
-    context Customers with scaffoldHandlers {
-      aggregate Customer with tenantOwned {
+    context Customers has handlers {
+      aggregate Customer is tenantOwned {
         name: string
         create(name: string) { name := name }
       }
-      aggregate Vault with tenantOwned {
+      aggregate Vault is tenantOwned {
         code: string
         create(code: string) { code := code }
       }
-      aggregate Region crossTenant {
+      aggregate Region {
         name: string
         create(name: string) { name := name }
       }
-      repository Customers for Customer { }
-      repository Vaults for Vault { }
-      repository Regions for Region { }
       policy {
-        read Vault requires currentUser.role == "manager"
+        read Vault requires currentUser.role == manager
       }
     }
 
-    context Orders with scaffoldHandlers {
-      aggregate Order with tenantOwned, crudish {
+    context Orders has handlers {
+      aggregate Order is tenantOwned has crud {
         item: string
         customer: Customers.Customer id
         vault: Customers.Vault id?
         regions: Customers.Region id[]
       }
-      repository Orders for Order { }
     }
   }
 
-  api SalesApi with scaffoldApi(of: Sales)
+  api SalesApi has routes(of: Sales)
 
   storage pg { type: postgres }
   resource accountsState { for: Accounts, kind: state, use: pg }
@@ -66,6 +62,7 @@ system ForeignIdCheck {
     serves: SalesApi
     port: 4000
     auth: required
+    tenant: user.tenantId
   }
 
   test e2e "a foreign id is saved only when the caller may read the row it names" against d {

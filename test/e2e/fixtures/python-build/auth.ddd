@@ -1,9 +1,10 @@
 // Auth gate for the Python backend (docs/auth.md): `auth: required`
 // emits the User dataclass + verifier registry + middleware; a
 // `requires`-guarded operation denies with 403 (ForbiddenError), a
-// currentUser-scoped criterion read (`scaffoldGet(of: Mine)`) reads the
+// currentUser-scoped criterion read (`getHandler(of: Mine)`) reads the
 // actor into the repository predicate, and a guarded workflow binds the actor before its guard.
 system AuthSys {
+  roles { admin }
   user {
     id: string
     role: string
@@ -14,12 +15,12 @@ system AuthSys {
   subdomain Sales {
     permissions { ordersCancel }
 
-    context Orders with scaffoldHandlers, scaffoldGet(of: Mine) {
+    context Orders has handlers, getHandler(of: Mine) {
       aggregate Order {
         customerId: string
         status: string
         operation cancel() {
-          requires currentUser.role == "admin" || currentUser.permissions.contains(permissions.ordersCancel)
+          requires currentUser.role == admin || currentUser.permissions.contains(permissions.ordersCancel)
           precondition status != "cancelled"
           status := "cancelled"
         }
@@ -30,20 +31,19 @@ system AuthSys {
           expect(o.status).toBe("cancelled")
         }
       }
-      repository Orders for Order
       criterion Mine of Order = customerId == currentUser.customerId
 
       workflow CancelOrderRequest {
         create(order: Order id) {
-          requires currentUser.role == "admin"
-          let o = Orders.get(order)
+          requires currentUser.role == admin
+          let o = Order.get(order)
           o.cancel()
         }
       }
     }
   }
 
-  api OrdersApi with scaffoldApi(of: Sales), scaffoldGetApi(of: Mine)
+  api OrdersApi has routes(of: Sales), getRoute(of: Mine)
 
   storage pg { type: postgres }
   resource ordersState { for: Orders, kind: state, use: pg }

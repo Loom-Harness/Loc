@@ -1,17 +1,16 @@
 
 system Crm {
   subdomain Sales {
-    context Sales with scaffoldHandlers {
-      aggregate Customer with crudish { name: string  creditLimit: money }
-      repository Customers for Customer { }
+    context Sales has handlers {
+      aggregate Customer has crud { name: string  creditLimit: money }
       workflow OnboardCustomer {
         name: string
         create(name: string, creditLimit: money) { let c = Customer.create(name: name, creditLimit: creditLimit) }
       }
     }
   }
-  api SalesApi with scaffoldApi(of: Sales)
-  ui Web with scaffold(subdomains: [Sales]) { framework: svelte }
+  api SalesApi has routes(of: Sales)
+  ui Web has scaffold(subdomains: [Sales]) { framework: svelte }
   storage primary { type: postgres }
   resource st { for: Sales, kind: state, use: primary }
   deployable api { platform: node  contexts: [Sales]  dataSources: [st]  serves: SalesApi  port: 3000 }

@@ -1,0 +1,55 @@
+name: PR gate watchdog
+
+# The cron backstop behind the `pr-gate` check (docs/ci-gating.md → "The
+# `pr-gate` check").  It finds every open PR head and every live merge-group
+# head (`gh-readonly-queue/` refs) whose checks have all finished — or one has
+# failed — while `pr-gate` still reads `in_progress` (or is absent, or says the
+# opposite), and posts the verdict a fresh evaluation derives.  A head that
+# still has checks running is left to the event-driven path and the tail watch.
+#
+# It is the LAST line, not the fix: the tail watch and its hand-off in
+# `scripts/pr-gate.mjs` close a park in-run, and the sweep job in
+# `pr-gate.yml` reconciles on repository activity.  This covers a repository
+# that has gone quiet, with nothing left to dispatch either of those.  The cron
+# below is a request: scheduled runs on this account arrive hours apart (the
+# 10- and 15-minute schedules here measured a median gap of ~5 h on
+# 2026-12-17), so do not wait on it when a gate is parked — re-run the head's
+# `PR gate` run.
+#
+# Cost: one call for the open PRs, one for the queue refs, and a paged
+# check-run read per head; no checkout beyond the one script.
+
+on:
+  schedule:
+    # Every 15 minutes, off the :00 scheduler rush.
+    - cron: '7-59/15 * * * *'
+  workflow_dispatch:
+
+permissions:
+  checks: write
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: pr-gate-watchdog
+  cancel-in-progress: false
+
+jobs:
+  watchdog:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          sparse-checkout: scripts/pr-gate.mjs
+          sparse-checkout-cone-mode: false
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+
+      - name: Re-post the verdict on every head whose checks finished under a parked gate
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          PR_GATE_MODE: watchdog
+        run: node scripts/pr-gate.mjs

@@ -65,8 +65,35 @@ export function idColumnVsOperatingOrg(
   return null;
 }
 
-/** The tenancy registry's context — the context declaring the `tenancy by …
- *  of <Registry>` target — when the system has one. */
+/** `<id column> == <row>.tenantId` (either side, `==` / `!=`): a link row's
+ *  `other` against a tenant-owned row's org.  The `tenantId` column holds the
+ *  tenancy claim's text, so every query renderer compares the pair as TEXT
+ *  (`<id column>::text = <tenantId column>`), as it does against the operating
+ *  org. */
+export function idColumnVsTenantColumn(
+  e: ExprIR,
+): { column: ExprIR; tenant: ExprIR; negated: boolean } | null {
+  const inner = e.kind === "paren" ? e.inner : e;
+  if (inner.kind !== "binary" || (inner.op !== "==" && inner.op !== "!=")) return null;
+  const onRow = (x: ExprIR & { kind: "member" }): boolean =>
+    x.receiver.kind === "this" || (x.receiver.kind === "ref" && x.receiver.refKind === "row");
+  const isIdColumn = (x: ExprIR): boolean => {
+    if (x.kind !== "member") return false;
+    const t = x.memberType.kind === "optional" ? x.memberType.inner : x.memberType;
+    return t.kind === "id" && onRow(x);
+  };
+  const isTenantColumn = (x: ExprIR): boolean =>
+    x.kind === "member" && x.member === "tenantId" && onRow(x);
+  const negated = inner.op === "!=";
+  if (isIdColumn(inner.left) && isTenantColumn(inner.right))
+    return { column: inner.left, tenant: inner.right, negated };
+  if (isIdColumn(inner.right) && isTenantColumn(inner.left))
+    return { column: inner.right, tenant: inner.left, negated };
+  return null;
+}
+
+/** The tenancy registry's context — the context declaring the
+ *  `tenancy using <Registry>` target — when the system has one. */
 export function registryContextName(
   sys: Pick<SystemIR, "subdomains" | "tenancy">,
 ): string | undefined {

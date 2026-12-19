@@ -283,7 +283,7 @@ export function emitController(
   emitTrace?: boolean,
   usingDapper?: boolean,
   /** Force the POST create action on/off.  Defaults to
-   *  `emitsRestCreate(agg)` — a canonical `create` (explicit / crudish) for a
+   *  `emitsRestCreate(agg)` — a canonical `create` (explicit / crud) for a
    *  state aggregate, or a creation event for an event-sourced one. */
   createActionOverride?: boolean,
   /** Strongly-typed id class for the route id param (default `<Agg>Id`); a TPH

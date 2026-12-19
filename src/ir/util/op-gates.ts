@@ -35,7 +35,7 @@ import {
 } from "../types/loom-ir.js";
 import { canonicalCreate, canonicalDestroy } from "./canonical-lifecycle.js";
 import { isMergePatchUpdate } from "./merge-patch.js";
-import { isPrincipalRoleRead } from "./system-principal.js";
+import { isPrincipalIsSystem, isPrincipalRoleRead } from "./system-principal.js";
 import {
   walkExprDeep,
   walkStmtExprsDeep,
@@ -163,7 +163,7 @@ export function operationBody(op: OperationIR): StmtIR[] {
  *  ordering carries no meaning and collecting only the leading run would
  *  silently drop the gate in
  *
- *      create(name: string) { name := name  requires currentUser.role == "admin" }
+ *      create(name: string) { name := name  requires currentUser.role == admin }
  *
  *  — an open route with a `requires` in the source, which is the exact bug
  *  class this gate closes.
@@ -463,6 +463,9 @@ export function clientActionGates(
         ok = false;
       }
       if (serverOnlyRole && isPrincipalRoleRead(e)) ok = false;
+      // The system principal never drives a client: a gate that admits it is
+      // the server's to decide.
+      if (isPrincipalIsSystem(e)) ok = false;
     });
     return ok;
   });

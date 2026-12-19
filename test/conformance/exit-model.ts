@@ -30,29 +30,32 @@ const AUTH = `
 `;
 
 const BILLING_ADDITIONS = `
-      aggregate Note with tenantOwned, crudish {
+      aggregate Note is tenantOwned has crud {
         title: string
-        secret: string mask unless currentUser.role == "agent"
+        secret: string mask unless currentUser.role == agent
       }
-      aggregate Ticket with tenantOwned {
+      aggregate Ticket is tenantOwned {
         subject: string
         create(subject: string) { }
         destroy {
-          requires currentUser.role == "agent"
+          requires currentUser.role == agent
         }
       }
       policy {
-        read Ticket requires currentUser.role == "clerk"
+        read Ticket requires currentUser.role == clerk
       }
 `;
 
 /** The exit fixture's node source with the gate's additions. */
 export function exitGateSource(): string {
   const base = corpusSourceFor("tenancy-gated", "node");
-  const tenancy = "  tenancy by user.tenantId of Organization\n";
-  const billing = "    context Billing with scaffoldHandlers {\n";
-  if (!base.includes(tenancy) || !base.includes(billing)) {
+  const user = "  user { id: guid  tenantId: string  role: string }\n";
+  const billing = "    context Billing has handlers {\n";
+  if (!base.includes(user) || !base.includes(billing)) {
     throw new Error("tenancy-gated changed shape: update test/conformance/exit-model.ts");
   }
-  return base.replace(tenancy, tenancy + AUTH).replace(billing, billing + BILLING_ADDITIONS);
+  return base
+    .replace("roles { agent }", "roles { agent clerk }")
+    .replace(user, user + AUTH)
+    .replace(billing, billing + BILLING_ADDITIONS);
 }

@@ -9,20 +9,19 @@ import { buildLoomModel, enrichedContexts } from "../../_helpers/ir.js";
 
 const SOURCE = (aggregateHeader: string): string => `system S {
   subdomain Notes {
-    context Notes with scaffoldHandlers {
+    context Notes has handlers {
       aggregate Note ${aggregateHeader} {
         text: string
         operation rename(t: string) { text := t }
       }
-      repository NoteRepo for Note { }
       command Touch { id: Note id }
       commandHandler TouchHandler(cmd: Touch) {
-        let n = NoteRepo.get(cmd.id)
+        let n = Note.get(cmd.id)
         n.rename("x")
       }
     }
   }
-  api NotesApi with scaffoldApi(of: Notes) {
+  api NotesApi has routes(of: Notes) {
     route POST "/touch/{id}" send Notes.Touch
     route POST "/touch" send Notes.Touch
   }
@@ -53,7 +52,7 @@ async function facts(aggregateHeader: string) {
 
 describe("route concurrency plan fact", () => {
   it("a versioned row's write reads If-Match, its read sends the ETag", async () => {
-    const by = new Map((await facts("with versioned, crudish")).map((f) => [f.key, f]));
+    const by = new Map((await facts("is versioned, has crud")).map((f) => [f.key, f]));
     for (const key of [
       "POST /notes/{id}/update",
       "POST /notes/{id}/rename",
@@ -69,7 +68,7 @@ describe("route concurrency plan fact", () => {
   });
 
   it("a route whose load id is not a path token takes no part, its handler still does", async () => {
-    const by = new Map((await facts("with versioned, crudish")).map((f) => [f.key, f]));
+    const by = new Map((await facts("is versioned, has crud")).map((f) => [f.key, f]));
     expect(by.get("POST /touch/{id}")?.route).toMatchObject({ readsIfMatch: true });
     const unbound = by.get("POST /touch");
     expect(unbound?.route).toBeUndefined();
@@ -77,7 +76,7 @@ describe("route concurrency plan fact", () => {
   });
 
   it("the fact follows the aggregate's own version capability", async () => {
-    const loom = await buildLoomModel(SOURCE("with crudish"));
+    const loom = await buildLoomModel(SOURCE("has crud"));
     const ctx = enrichedContexts(loom)[0]!;
     const answered = (ctx.commandHandlers ?? []).some((h) => handlerConcurrency(ctx, h));
     expect(answered).toBe(aggregateIsVersioned(ctx.aggregates[0]!));

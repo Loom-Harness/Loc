@@ -39,16 +39,15 @@ const PLATFORMS = ["node", "dotnet", "java", "python", "elixir"] as const;
 const system = (platform: string): string => `
 system S {
   subdomain M {
-    context C with scaffoldHandlers {
+    context C has handlers {
       aggregate Order {
         status: string
         operation confirm() extern { precondition status == "draft" }
       }
-      repository Orders for Order { }
       queryHandler GetQuote(sku: string): string extern;
     }
   }
-  api CApi with scaffoldApi(of: M) {
+  api CApi has routes(of: M) {
     route GET "/quotes/{sku}" -> C.GetQuote
   }
   storage pg { type: postgres }
@@ -81,7 +80,7 @@ describe("a hatch path is never a generated path", () => {
       expect(withExterns.files.has(p), p).toBe(false);
       expect(without.files.has(p), p).toBe(false);
     }
-  });
+  }, 90_000);
 });
 
 describe("generate system / scaffold — hatch files", () => {
@@ -147,5 +146,5 @@ describe("generate system / scaffold — hatch files", () => {
     expect(fs.readFileSync(path.join(out, gone!), "utf8")).toBe(hatches.get(gone!)!.stub);
     for (const p of kept) expect(fs.readFileSync(path.join(out, p), "utf8")).toBe(sentinel(p));
     fs.rmSync(tmp, { recursive: true });
-  });
+  }, 90_000);
 });

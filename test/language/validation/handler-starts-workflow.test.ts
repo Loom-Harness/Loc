@@ -12,11 +12,10 @@ const wrap = (members: string) => `
     subdomain Sales {
       context Ordering {
         aggregate Order { code: string }
-        repository Orders for Order { }
         event OrderPlaced { orderId: Order id }
         workflow Fulfillment {
           orderId: Order id
-          create(orderId: Order id) { let o = Orders.get(orderId) }
+          create(orderId: Order id) { let o = Order.get(orderId) }
         }
         ${members}
       }
@@ -72,7 +71,7 @@ describe("validator: loom.handler-starts-workflow", () => {
     const found = await hits(
       wrap(`workflow Kickoff {
         orderId: Order id
-        create(orderId: Order id) { let o = Orders.get(orderId) }
+        create(orderId: Order id) { let o = Order.get(orderId) }
         on(e: OrderPlaced) by e.orderId { Fulfillment.create(e.orderId) }
       }`),
     );
@@ -84,7 +83,7 @@ describe("validator: loom.handler-starts-workflow", () => {
   it("does not report a name the caller binds itself", async () => {
     const found = await hits(
       wrap(`queryHandler Mine(Fulfillment: Order id): Order {
-        let o = Orders.get(Fulfillment)
+        let o = Order.get(Fulfillment)
         return o
       }`),
     );

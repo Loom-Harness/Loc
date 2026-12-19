@@ -80,12 +80,9 @@ import {
   tsNotFoundThrow,
   tsRuleParams,
 } from "../../../generator/typescript/wire-policy-ts.js";
+import { crossOrgEmits, systemHasCrossOrgEmits } from "../../../ir/plan/cross-org-emit.js";
 import { servesDerivedRoute } from "../../../ir/plan/derived-surface.js";
-import {
-  apiCallSteps,
-  EFFECT_KEY_HEADER,
-  EFFECT_KEY_SEPARATOR,
-} from "../../../ir/plan/effect-key.js";
+import { apiCallSteps, EFFECT_KEY_HEADER } from "../../../ir/plan/effect-key.js";
 import {
   type BodyGatePlan,
   bodyGatePlan,
@@ -125,7 +122,6 @@ import {
   workflowConsumerKey,
   workflowNeedsCurrentUser,
   workflowRouteErrorStatuses,
-  workflowSteps,
   workflowWritePoint,
 } from "../../../ir/plan/index.js";
 import { workflowInstanceRouteStatuses } from "../../../ir/plan/read-route-status.js";
@@ -135,17 +131,7 @@ import {
 } from "../../../ir/plan/referenced-delete.js";
 import { mergePatchArgs, patchGatePresenceArg } from "../../../ir/plan/request-slot.js";
 import type { SystemTables } from "../../../ir/plan/system-tables.js";
-import { scopeTenant } from "../../../ir/plan/tenant-scope.js";
 import { workflowRequestParams, workflowStartRecord } from "../../../ir/plan/workflow-request.js";
-import {
-  type ReactionRun,
-  RUN_STATUS,
-  type RunSegment,
-  reactionRun,
-  resumePosition,
-  runClaimSql,
-  workflowRun,
-} from "../../../ir/plan/workflow-run.js";
 import {
   type StartAnswer,
   startAnswer,
@@ -271,30 +257,19 @@ import {
   esHelperNames,
 } from "./workflow-eventsourced-builder.js";
 import {
-  honoStepLeaves,
-  type RunRendering,
-  type RunResumeEntry,
-  type RunScope,
-  type RunUndoEntry,
-  runHelperLines,
+  honoSendLeaf,
+  type SendRendering,
+  type SendScope,
   type SentRecord,
-  STEP_PROBLEM_MEMBER,
-  type StepRendering,
   sendKeyLines,
   sendOnDatabaseLines,
-  stepHelperLines,
-} from "./workflow-steps-builder.js";
+} from "./workflow-send-builder.js";
 
-export type { SentRecord } from "./workflow-steps-builder.js";
+export type { SentRecord } from "./workflow-send-builder.js";
 
-/** True when a body holds a workflow `send` or a `step` block. */
-function hasSendOrStep(statements: readonly WorkflowStmtIR[]): boolean {
-  let found = false;
-  for (const st of statements)
-    walkWorkflowStmtsDeep(st, (n) => {
-      if (n.kind === "send" || n.kind === "step") found = true;
-    });
-  return found;
+/** True when a body holds a workflow `send`. */
+function hasSend(statements: readonly WorkflowStmtIR[]): boolean {
+  return sendsIn(statements).length > 0;
 }
 
 /** True when a body sends a record whose dispatch takes the caller's user. */
@@ -305,33 +280,17 @@ function sendsNeedUser(
   return sendsIn(statements).some((s: SendIR) => records.get(`${s.context}.${s.record}`)?.usesUser);
 }
 
-/** The step rendering of one body: its plan (`workflowSteps`), the scopes it
- *  and its own-commit units run on, and whether an `undo` was declared. */
-function bodySteps(
-  wf: WorkflowIR,
+/** The send rendering of one body: the scope its sends run on, or `undefined`
+ *  when it sends nothing. */
+function bodySends(
   statements: readonly WorkflowStmtIR[],
-  holdsTransaction: boolean,
-  scopes: { body: RunScope; fresh: RunScope },
-  usingMikro: boolean,
+  scope: SendScope,
   records: ReadonlyMap<string, SentRecord>,
-  run?: RunRendering,
   database?: string,
-): { cx: StepRendering; hasUndo: boolean } | undefined {
-  if (!hasSendOrStep(statements)) return undefined;
-  const steps = workflowSteps(statements, holdsTransaction, wf.stateFields.length > 0);
-  return {
-    cx: {
-      workflow: wf.name,
-      plan: new Map(steps.map((s) => [s.stmt, s])),
-      ...scopes,
-      usingMikro,
-      undoStack: "__undos",
-      records,
-      ...(run ? { run } : {}),
-      ...(database === undefined ? {} : { database }),
-    },
-    hasUndo: steps.some((s) => s.mode === "own-commit" && s.compensation === "undo"),
-  };
+): SendRendering | undefined {
+  return hasSend(statements)
+    ? { body: scope, records, ...(database === undefined ? {} : { database }) }
+    : undefined;
 }
 
 /** `json` (a value read back from a run's saved inputs) as the value of type
@@ -392,33 +351,6 @@ function relayRevivedValueObjects(
     .sort();
 }
 
-/** Where the reactors of a file that keep a run leave what the run helpers
- *  need: each reactor's resume function, by workflow and handler. */
-interface ReactionRunsSink {
-  readonly contexts: readonly BoundedContextIR[];
-  readonly resumes: RunResumeEntry[];
-}
-
-/** The module function that runs `step`'s undo of workflow `wf`. */
-function runUndoFunction(wf: string, step: string): string {
-  return `undo${DOMAIN_NAMES.ts.type(wf)}${DOMAIN_NAMES.ts.type(step)}`;
-}
-
-/** The TypeScript type of each `let` a send binds in `stmts`, by binding: the
- *  handler's declared result, spelled structurally. */
-function sendResultTypes(
-  stmts: readonly WorkflowStmtIR[],
-  records: ReadonlyMap<string, SentRecord>,
-): Map<string, string> {
-  const types = new Map<string, string>();
-  for (const send of sendsIn(stmts)) {
-    if (!send.result) continue;
-    const ts = records.get(`${send.context}.${send.record}`)?.resultTs;
-    if (ts) types.set(send.result.name, ts);
-  }
-  return types;
-}
-
 /** The principal a sent command's gate is checked against: the caller's user
  *  for a body a command starts, the system principal for a reaction
  *  (`sendPrincipal`).  Spelled as the `currentUser` binding of that body. */
@@ -445,20 +377,6 @@ interface StartDispatch {
 function startTakesRecord(start: WorkflowStart): boolean {
   const only = start.create.params.length === 1 ? start.create.params[0] : undefined;
   return only?.type.kind === "entity" && only.type.name === start.record;
-}
-
-/** Appends to `into` each undo function of `from` it does not declare yet. */
-function mergeHoistedUndos(into: string[], from: readonly string[]): void {
-  const blocks: string[][] = [];
-  for (const l of from) {
-    if (l.startsWith("/** The undo of ") || blocks.length === 0) blocks.push([]);
-    blocks[blocks.length - 1]!.push(l);
-  }
-  for (const b of blocks) {
-    const head = b.find((l) => l.startsWith("async function "));
-    if (head && into.includes(head)) continue;
-    into.push(...b);
-  }
 }
 
 /** Whether a start's `dispatch<Record>` takes the caller's user: its body
@@ -774,21 +692,6 @@ export function buildWorkflowsFile(
     const inst = instanceRoutes(w);
     return commandRouted(w) || inst.list || inst.byId;
   });
-  // A step that fails answers the failure's own problem plus the step's name;
-  // the helpers carry the step through to the file's one `onError`.
-  const hasSteps = ctx.workflows.some((w) => hasSendOrStep(workflowBodyStmts(w)));
-  if (hasSteps) body.push(...stepHelperLines(), "");
-  // Where the run helpers go, once a route is known to keep a run.
-  const runHelpersAt = body.length;
-  const runs =
-    usingMikro || !sys
-      ? undefined
-      : {
-          contexts: sys.subdomains.flatMap((sd) => sd.contexts),
-          hoisted: [] as string[],
-          undos: [] as RunUndoEntry[],
-          resumes: [] as RunResumeEntry[],
-        };
   // Where `ownCopies` goes, once a route is known to read through it.
   const ownCopiesAt = body.length;
   // Each start a send or a route reaches: the create's body as its record's
@@ -798,11 +701,6 @@ export function buildWorkflowsFile(
     if (!sent) {
       throw new Error(`workflow start ${start.context}.${start.record} has no dispatch entry`);
     }
-    const startRuns = runs && {
-      contexts: runs.contexts,
-      hoisted: [] as string[],
-      undos: [] as RunUndoEntry[],
-    };
     body.push(
       ...emitWorkflowRoute(
         start.body,
@@ -813,7 +711,6 @@ export function buildWorkflowsFile(
         resolveIsolation,
         sentRecords,
         (agg) => resolveStreamContext?.(agg) ?? ctx.name,
-        startRuns,
         durable,
         {
           fn: sent.fn,
@@ -823,15 +720,10 @@ export function buildWorkflowsFile(
           answer: startAnswer(start),
         },
         databaseOf(start.body),
+        sys,
       ),
       "",
     );
-    if (runs && startRuns) {
-      // A step the workflow's own route also records keeps one undo.
-      for (const u of startRuns.undos)
-        if (!runs.undos.some((r) => r.fn === u.fn)) runs.undos.push(u);
-      mergeHoistedUndos(runs.hoisted, startRuns.hoisted);
-    }
   }
   body.push(`export function workflowsRoutes(`);
   body.push(`  ${hasHttpRoutes ? "db" : "_db"}: ${wfDbType(usingMikro)},`);
@@ -853,10 +745,10 @@ export function buildWorkflowsFile(
       resolveIsolation,
       sentRecords,
       (agg) => resolveStreamContext?.(agg) ?? ctx.name,
-      runs,
       durable,
       undefined,
       databaseOf(wf),
+      sys,
     ).map((l) => `  ${l}`);
     const database = databaseOf(wf);
     // On a deployable with several databases the route runs on its workflow's
@@ -888,13 +780,7 @@ export function buildWorkflowsFile(
     body.push("");
   }
 
-  body.push(`  app.onError((${hasSteps ? "thrown" : "err"}, c) => {`);
-  if (hasSteps) {
-    body.push(
-      `    const failedStep = thrown instanceof StepFailedError ? thrown.step : undefined;`,
-      `    const err = thrown instanceof StepFailedError ? thrown.failure : thrown;`,
-    );
-  }
+  body.push(`  app.onError((err, c) => {`);
   body.push(`    const trace_id = c.get("requestId") ?? "";`);
   // The TERMINAL half of the workflow narrative.  A command route logs
   // `workflow_started` at entry, and every success path logs
@@ -960,7 +846,7 @@ export function buildWorkflowsFile(
   const wfProblemUnion = [...wfStatuses].sort((a, b) => a - b).join(" | ");
   // RFC 7807 responder — application/problem+json + x-request-id header.
   body.push(
-    `    const problem = (status: ${wfProblemUnion}, title: string, detail: string, code: string, params?: Record<string, unknown>) => c.body(JSON.stringify({ type: "about:blank", title, status, detail, instance: c.req.path, code, ...problemParams(code, c.req.path, params)${hasSteps ? `, ...(failedStep === undefined ? {} : { ${STEP_PROBLEM_MEMBER}: failedStep })` : ""} }), status, { "content-type": "application/problem+json", "x-request-id": trace_id });`,
+    `    const problem = (status: ${wfProblemUnion}, title: string, detail: string, code: string, params?: Record<string, unknown>) => c.body(JSON.stringify({ type: "about:blank", title, status, detail, instance: c.req.path, code, ...problemParams(code, c.req.path, params) }), status, { "content-type": "application/problem+json", "x-request-id": trace_id });`,
   );
   body.push(
     // Ruling D4 (#20): the gate's source text goes to the `forbidden` log line;
@@ -1058,7 +944,6 @@ export function buildWorkflowsFile(
         sys,
         sentRecords,
         delivery,
-        runs,
         durable,
         databaseOf,
       ),
@@ -1085,25 +970,6 @@ export function buildWorkflowsFile(
     body.push("");
     body.push(
       ...emitOutboxMachinery(tables, durable, usingMikro, carriesOrigin, delivery, [ctx], sys),
-    );
-  }
-  // The run helpers go ahead of the routes once a command route or a reactor
-  // keeps a run.
-  if (runs && body.some((l) => l.includes("= newRun("))) {
-    body.splice(
-      runHelpersAt,
-      0,
-      ...runHelperLines({
-        systemTables: tables,
-        carriesOrigin,
-        undos: runs.undos,
-        resumes: runs.resumes,
-        stepErrors: hasSteps,
-        claimSql: runClaimSql("${owner}", "${leaseMs}", tables),
-        status: RUN_STATUS,
-      }),
-      "",
-      ...runs.hoisted,
     );
   }
   // A body that sends to another database runs each such send through
@@ -1491,14 +1357,6 @@ function emitWorkflowRoute(
     bodyIsolation({ kind: "workflow", wf }).level,
   records: ReadonlyMap<string, SentRecord> = new Map(),
   historyContextOf: HistoryContextOf = () => ctx.name,
-  /** Where a body that keeps a run (`workflowRun`) puts its undo functions,
-   *  and the contexts a send's record resolves in.  Absent: no runs
-   *  (`persistence: mikroorm`). */
-  runs?: {
-    readonly contexts: readonly BoundedContextIR[];
-    readonly hoisted: string[];
-    readonly undos: RunUndoEntry[];
-  },
   durable?: ReadonlySet<string>,
   /** Render the body as the `dispatch<Record>` function a record whose one
    *  catcher is this create starts the workflow through, not as the route. */
@@ -1506,7 +1364,11 @@ function emitWorkflowRoute(
   /** The workflow's database, on a deployable with several: a dispatch takes
    *  its handle through `onDatabase` at entry. */
   database?: string,
+  /** The system's tenancy, which decides the body's cross-org emits. */
+  tenancy?: Pick<SystemIR, "tenancy">,
 ): string[] {
+  // The body's emits that raise their event across orgs (`crossOrgEmits`).
+  const routeCrossOrg = tenancy ? crossOrgEmits(tenancy, wf.statements) : NO_CROSS_ORG;
   const out: string[] = [];
   if (dispatch) {
     out.push(
@@ -1714,91 +1576,37 @@ function emitWorkflowRoute(
             `${ind}workflowResult = ${commandCreateReturnsSelf(wf) ? selfRow : renderValue(result.value)};`,
           ]
         : [];
-  // The steps of the body, from the plan: a step that commits on its own and
-  // carries `undo { … }` pushes its undo once committed, and a failure after it
-  // runs the pushed undos, newest first, before the failure is answered.
   // The body's one write point (`workflowWritePoint`): a `transactional`
   // workflow holds its transaction from the first read; any other body works
   // in memory, stages the writes it reaches, and writes everything in one
   // short transaction at its end.
   const writePoint = workflowWritePoint(wf, ctx, undefined, durable);
   const holdsTx = writePoint.transaction === "held";
-  // A body that commits more than once keeps a run (`workflowRun`): each step
-  // records itself on it, and its undos are module functions the run sweep
-  // can run after a crash.
-  const runPlan = runs ? workflowRun(wf, ctx, runs.contexts) : undefined;
-  const runRendering: RunRendering | undefined =
-    runPlan && runs
-      ? {
-          variable: "__run",
-          steps: new Map(runPlan.steps.map((rs) => [rs.stmt as WorkflowStmtIR, rs])),
-          undoFunction: (rs) => runUndoFunction(wf.name, rs.name),
-          hoisted: runs.hoisted,
-          letTypes: sendResultTypes(wf.statements, records),
-        }
-      : undefined;
-  const stepsOfBody = bodySteps(
-    wf,
+  const sendsOfBody = bodySends(
     wf.statements,
-    holdsTx,
-    {
-      body: holdsTx ? { handle: "tx", events: "__deferred" } : { handle: "db", events: "events" },
-      fresh: { handle: "db", events: "events" },
-    },
-    usingMikro,
+    holdsTx ? { handle: "tx", events: "__deferred" } : { handle: "db", events: "events" },
     records,
-    runRendering,
     database,
   );
-  if (runRendering) out.push(`    const __run = newRun(${JSON.stringify(wf.name)});`);
-  // The body's calls to other deployables are keyed under the run, else the
-  // request's own key, else this execution (`EFFECT_KEY_BASES`).
+  // The body's calls to other deployables are keyed under the request's own
+  // key, else this execution (`EFFECT_KEY_BASES`).
   if (apiCallSteps(wf.statements).length > 0)
     out.push(
-      `    beginEffectKeys(${runRendering ? "__run.id" : dispatch ? "randomUUID()" : `httpCtx.req.header(${JSON.stringify(EFFECT_KEY_HEADER)}) ?? randomUUID()`});`,
+      `    beginEffectKeys(${dispatch ? "randomUUID()" : `httpCtx.req.header(${JSON.stringify(EFFECT_KEY_HEADER)}) ?? randomUUID()`});`,
     );
   // A send to another database is keyed under the request's own key first
-  // (`SEND_EFFECT_KEY_BASES`): a crashed run of a route is undone, never
-  // resumed, so only a retried request repeats the body.
-  if (stepsOfBody) {
-    const fallback = runRendering ? "__run.id" : "randomUUID()";
+  // (`SEND_EFFECT_KEY_BASES`).
+  if (sendsOfBody)
     out.push(
       ...sendKeyLines(
         wf.statements,
-        stepsOfBody.cx,
+        sendsOfBody,
         dispatch
-          ? fallback
-          : `httpCtx.req.header(${JSON.stringify(EFFECT_KEY_HEADER)}) ?? ${fallback}`,
+          ? "randomUUID()"
+          : `httpCtx.req.header(${JSON.stringify(EFFECT_KEY_HEADER)}) ?? randomUUID()`,
         "    ",
       ),
     );
-  }
-  if (runPlan && runs) {
-    for (const rs of runPlan.steps) {
-      if (rs.compensation !== "undo") continue;
-      const fn = runUndoFunction(wf.name, rs.name);
-      runs.undos.push({
-        workflow: wf.name,
-        step: rs.name,
-        fn,
-        inputs: rs.undoInputs.map((i) => ({
-          name: DOMAIN_NAMES.ts.binding(i.name),
-          revive: (json) => reviveTs(i.type, json, runs.contexts),
-        })),
-        // Read once the route has rendered the undo function.
-        get usesUser() {
-          return runs.hoisted.some(
-            (l) => l.startsWith(`async function ${fn}(`) && l.includes("currentUser:"),
-          );
-        },
-      });
-    }
-  }
-  const guarded = !!stepsOfBody?.hasUndo || !!runRendering;
-  if (guarded) {
-    out.push(`    const __undos: { step: string; run: () => Promise<void> }[] = [];`);
-    out.push(`    try {`);
-  }
   if (wrapsFrame) {
     out.push(`    await runInChildContext(async () => {`);
   }
@@ -1903,7 +1711,7 @@ function emitWorkflowRoute(
     ],
     // A dispatch hands an error variant back to its caller, which answers it.
     entryErrorAnswer: () => (er && !dispatch ? entryErrorAnswer(er, ctx, "    ") : []),
-    emitDispatch: () => [`    for (const ev of workflowEvents) await events.dispatch(ev);`],
+    emitDispatch: () => [dispatchWorkflowEvents("    ", routeCrossOrg.size > 0)],
   };
   if (endTx) {
     // The write point's repositories buffer the operations' events, flushed
@@ -1955,10 +1763,13 @@ function emitWorkflowRoute(
       { dbHandle: handle, repoVarByAgg, usingMikro },
       writeScope,
       handle,
-      stepsOfBody?.cx,
+      sendsOfBody,
       endTx,
       historyContextOf,
       ownCopyRepos,
+      undefined,
+      true,
+      routeCrossOrg,
     ),
     bodyInd,
     wf.savesAtExit,
@@ -1976,8 +1787,6 @@ function emitWorkflowRoute(
     // The write point: one short transaction for everything the body wrote.
     out.push(`${bi}await ${txWrapperCall(usingMikro)}`);
     if (staged) out.push(`${ind}for (const __write of ${STAGED_WRITES}) await __write(tx);`);
-    // The run ends with the body's own write: both commit, or neither.
-    if (runRendering) out.push(`${ind}await finishRun(tx, __run, "done");`);
   }
   out.push(...renderPostBody(inner, leaves));
   out.push(...renderPostBody(committed, leaves));
@@ -1985,24 +1794,6 @@ function emitWorkflowRoute(
     out.push(`    });`);
   }
   out.push(...renderPostBody(afterFrame, leaves));
-  if (runRendering && !endTx) out.push(`    await finishRun(db, __run, "done");`);
-  if (guarded && runRendering) {
-    // Every undo ran: the run failed.  An undo that failed hands the run to
-    // the sweep, which retries it before any older undo.
-    out.push(
-      `    } catch (err) {`,
-      `      await failRun(db, __run, err, await runUndos(${JSON.stringify(wf.name)}, __undos));`,
-      `      throw err;`,
-      `    }`,
-    );
-  } else if (guarded) {
-    out.push(
-      `    } catch (err) {`,
-      `      await runUndos(${JSON.stringify(wf.name)}, __undos);`,
-      `      throw err;`,
-      `    }`,
-    );
-  }
   // `workflow_completed` on the success path — emits / a thrown guard / a domain
   // error short-circuit before reaching here, so the line fires only when the
   // body ran to its terminal 204.
@@ -2017,26 +1808,7 @@ function emitWorkflowRoute(
     else out.push(`    return undefined;`);
     // The route's body sits two deeper than a module function's.
     const fnBody = out.slice(1).map((l) => (l.startsWith("  ") ? l.slice(2) : l));
-    // A start answers its failure as the failure itself, as a handler does: the
-    // step block it failed in is the started workflow's, not its caller's.
-    const named = wf.statements.some((top) => {
-      let found = false;
-      walkWorkflowStmtsDeep(top, (n) => {
-        if (n.kind === "step") found = true;
-      });
-      return found;
-    });
-    return named
-      ? [
-          out[0]!,
-          `  try {`,
-          ...fnBody.map((l) => (l === "" ? l : `  ${l}`)),
-          `  } catch (err) {`,
-          `    throw err instanceof StepFailedError ? err.failure : err;`,
-          `  }`,
-          `}`,
-        ]
-      : [out[0]!, ...fnBody, `}`];
+    return [out[0]!, ...fnBody, `}`];
   }
   const answered =
     split && result
@@ -2432,9 +2204,6 @@ function emitSubscriptionHandlers(
   sys?: SystemIR,
   records: ReadonlyMap<string, SentRecord> = new Map(),
   delivery: ReadonlyMap<string, readonly DeliveryRow[]> = new Map(),
-  /** Present where runs render (drizzle, in a system): a reactor that asks
-   *  another deployable keeps one (`reactionRun`). */
-  runs?: ReactionRunsSink,
   durable: ReadonlySet<string> = durableEventTypes(ctx),
   /** The database a workflow's reactors run on, on a deployable with several. */
   databaseOf: (wf: WorkflowIR) => string | undefined = () => undefined,
@@ -2479,71 +2248,53 @@ function emitSubscriptionHandlers(
     const { statements, saves, correlation } = handler;
     const fn = handlerName(sub.workflow, sub.trigger, sub.event);
     const isolation = bodyIsolation({ kind: "reaction", wf }, ctx, sys).level;
-    const runPlan =
-      runs && sub.trigger === "on" ? reactionRun(wf, sub.event, sub.param, ctx) : undefined;
     out.push(
-      ...(runPlan && runs
-        ? emitReactionRunFn(
+      ...(wf.eventSourced
+        ? emitEventSourcedHandlerFn(
             fn,
             tables,
             wf,
+            sub.trigger,
             sub.event,
             sub.param,
-            runPlan,
+            correlation,
+            statements,
+            saves,
             ctx,
+            sub.trigger === "create" && esStarterSharesEvent(wf, sub.event),
+            opFragments,
+            usingMikro,
             reactionBoundary(wf, receivesDurable).claimsInbox
               ? workflowConsumerKey(sys, ctx, sub, subs)
               : undefined,
             records,
             isolation,
             (agg) => resolveStreamContext?.(agg) ?? ctx.name,
-            runs,
             databaseOf(wf),
+            sys,
           )
-        : wf.eventSourced
-          ? emitEventSourcedHandlerFn(
-              fn,
-              tables,
-              wf,
-              sub.trigger,
-              sub.event,
-              sub.param,
-              correlation,
-              statements,
-              saves,
-              ctx,
-              sub.trigger === "create" && esStarterSharesEvent(wf, sub.event),
-              opFragments,
-              usingMikro,
-              reactionBoundary(wf, receivesDurable).claimsInbox
-                ? workflowConsumerKey(sys, ctx, sub, subs)
-                : undefined,
-              records,
-              isolation,
-              (agg) => resolveStreamContext?.(agg) ?? ctx.name,
-              databaseOf(wf),
-            )
-          : emitHandlerFn(
-              fn,
-              tables,
-              wf,
-              sub.trigger,
-              sub.event,
-              sub.param,
-              correlation,
-              statements,
-              saves,
-              ctx,
-              reactionBoundary(wf, receivesDurable).claimsInbox
-                ? workflowConsumerKey(sys, ctx, sub, subs)
-                : undefined,
-              opFragments,
-              usingMikro,
-              records,
-              isolation,
-              (agg) => resolveStreamContext?.(agg) ?? ctx.name,
-              databaseOf(wf),
-            )),
+        : emitHandlerFn(
+            fn,
+            tables,
+            wf,
+            sub.trigger,
+            sub.event,
+            sub.param,
+            correlation,
+            statements,
+            saves,
+            ctx,
+            reactionBoundary(wf, receivesDurable).claimsInbox
+              ? workflowConsumerKey(sys, ctx, sub, subs)
+              : undefined,
+            opFragments,
+            usingMikro,
+            records,
+            isolation,
+            (agg) => resolveStreamContext?.(agg) ?? ctx.name,
+            databaseOf(wf),
+            sys,
+          )),
     );
     out.push("");
     const list = byEvent.get(sub.event) ?? [];
@@ -2619,23 +2370,7 @@ function relayPassTail(): string[] {
     `      draining = false;`,
     `    }`,
     `  };`,
-    `  let failures = 0;`,
-    `  let stopped = false;`,
-    `  let timer: ReturnType<typeof setTimeout>;`,
-    `  const pass = async (): Promise<void> => {`,
-    `    failures = (await drain()) ? 0 : failures + 1;`,
-    `    if (stopped) return;`,
-    `    const delay =`,
-    `      failures === 0`,
-    `        ? intervalMs`,
-    `        : Math.min(intervalMs * 2 ** Math.min(failures, ${OUTBOX_RELAY.maxBackoffDoublings}), ${OUTBOX_RELAY.maxBackoffMs});`,
-    `    timer = setTimeout(() => void pass(), delay);`,
-    `  };`,
-    `  timer = setTimeout(() => void pass(), intervalMs);`,
-    `  return () => {`,
-    `    stopped = true;`,
-    `    clearTimeout(timer);`,
-    `  };`,
+    `  return ${T.startRelayLoop}(drain, intervalMs);`,
   ];
 }
 
@@ -2697,9 +2432,14 @@ function emitOutboxMachinery(
   sys?: SystemIR,
 ): string[] {
   // The outbox row payload: the event, plus its origin under the reserved
-  // key when the deployable carries auth (ruling D1).
+  // key when the deployable carries auth (ruling D1).  An event raised across
+  // orgs keeps the origin it was raised with (`crossOrgEmits`).
+  const crossOrg = carriesOrigin && sys !== undefined && systemHasCrossOrgEmits(sys);
+  const originOf = crossOrg
+    ? `${ref(tsNamed(authModule("middleware"), "raisedOrigin"))}(event)`
+    : "currentEventOrigin()";
   const captured = carriesOrigin
-    ? `{ ...event, ${DELIVERY_ENVELOPE.originKey}: currentEventOrigin() }`
+    ? `{ ...event, ${DELIVERY_ENVELOPE.originKey}: ${originOf} }`
     : "event";
   // The relay's delivery of one drained row: the origin is split back off the
   // payload and the dispatch runs inside its system principal's frame.
@@ -2745,7 +2485,7 @@ function emitOutboxMachinery(
     out.push(...emitMikroOutboxMachinery(captured, redeliver));
     return out;
   }
-  out.push(...emitDeliveryTable(delivery, carriesOrigin));
+  out.push(...emitDeliveryTable(delivery, carriesOrigin, originOf));
   out.push(``);
   out.push(`export function createOutboxDispatcher(`);
   out.push(`  db: ${TT.NodePgDatabase}<typeof schema>,`);
@@ -2791,6 +2531,8 @@ function emitOutboxMachinery(
 function emitDeliveryTable(
   delivery: ReadonlyMap<string, readonly DeliveryRow[]>,
   carriesOrigin: boolean,
+  /** The expression reading a captured event's origin. */
+  originOf = "currentEventOrigin()",
 ): string[] {
   const out: string[] = [];
   out.push(`type DeliveryTarget = {`);
@@ -2825,7 +2567,7 @@ function emitDeliveryTable(
   out.push(`function deliveryRowsOf(event: Events.DomainEvent) {`);
   out.push(`  const messageId = randomUUID();`);
   if (carriesOrigin) {
-    out.push(`  const origin = currentEventOrigin();`);
+    out.push(`  const origin = ${originOf};`);
     out.push(`  const payload = { ...event, ${DELIVERY_ENVELOPE.originKey}: origin };`);
   } else {
     out.push(`  const payload = event;`);
@@ -2985,12 +2727,10 @@ function emitDeliveryRelay(
   out.push(`      if (err instanceof Error && err.name === "BrokerUnavailableError") return err;`);
   out.push(`      const attempts = row.attempts + 1;`);
   out.push(`      const dead = attempts >= maxAttempts;`);
-  out.push(
-    `      const backoffMs = Math.min(intervalMs * 2 ** Math.min(attempts, ${OUTBOX_RELAY.maxBackoffDoublings}), ${OUTBOX_RELAY.maxBackoffMs});`,
-  );
+  out.push(`      const retryDelayMs = ${T.backoffMs}(intervalMs, attempts);`);
   out.push(`      const error = err instanceof Error ? err.message : String(err);`);
   out.push(
-    `      await tx.update(schema.${OUTBOX}).set({ attempts, deadAt: dead ? new Date() : null, nextAttemptAt: dead ? null : new Date(Date.now() + backoffMs), lastError: error }).where(eq(schema.${OUTBOX}.id, row.id));`,
+    `      await tx.update(schema.${OUTBOX}).set({ attempts, deadAt: dead ? new Date() : null, nextAttemptAt: dead ? null : new Date(Date.now() + retryDelayMs), lastError: error }).where(eq(schema.${OUTBOX}.id, row.id));`,
   );
   out.push(`      if (dead) {`);
   out.push(
@@ -3370,9 +3110,6 @@ function emitReactionWrapper(
   eventName: string,
   paramName: string,
   usingMikro: boolean,
-  /** The body sends or steps: its own-commit units run on the handles this
-   *  wrapper was given, not on its transaction. */
-  outer = false,
   /** The level the reaction's transaction pins (`bodyIsolation`). */
   isolation?: IsolationLevel,
   /** The workflow's database, on a deployable with several: the reaction takes
@@ -3406,10 +3143,7 @@ function emitReactionWrapper(
         `    }`,
       );
     }
-    out.push(
-      `    await ${fn}Apply(__tx, __deferred, ${paramName}${outer ? ", { db, events }" : ""});`,
-      `  }${txOpts});`,
-    );
+    out.push(`    await ${fn}Apply(__tx, __deferred, ${paramName});`, `  }${txOpts});`);
   } else {
     out.push(
       `  await db.transaction(async (__tx) => {`,
@@ -3423,10 +3157,7 @@ function emitReactionWrapper(
         `    }`,
       );
     }
-    out.push(
-      `    await ${fn}Apply(__db, __deferred, ${paramName}${outer ? ", { db, events }" : ""});`,
-      `  }${txOpts});`,
-    );
+    out.push(`    await ${fn}Apply(__db, __deferred, ${paramName});`, `  }${txOpts});`);
   }
   out.push(`  await __deferred.flush();`, `}`, ``);
   return out;
@@ -3472,27 +3203,18 @@ function emitHandlerFn(
   historyContextOf: HistoryContextOf = () => ctx.name,
   /** The workflow's database, on a deployable with several. */
   database?: string,
+  /** The system's tenancy, which decides the body's cross-org emits. */
+  tenancy?: Pick<SystemIR, "tenancy">,
 ): string[] {
+  // The body's emits that raise their event across orgs (`crossOrgEmits`).
+  const bodyCrossOrg = tenancy ? crossOrgEmits(tenancy, statements) : NO_CROSS_ORG;
   const out: string[] = [];
   // A durably delivered event is claimed in the consumer inbox in the same
   // transaction as the body's effects (`src/ir/plan/consumer-inbox.ts`): the
   // exported handler opens the transaction and claims, `<fn>Apply` runs the
   // body.  A frame with no event id applies directly.
-  // A body that sends or steps runs its own-commit units on the handles the
-  // wrapper was given: its own `db` / `events` are the reaction's transaction.
-  const stepsOfBody = bodySteps(
-    wf,
-    statements,
-    false,
-    {
-      body: { handle: "db", events: "events" },
-      fresh: { handle: "__outer.db", events: "__outer.events" },
-    },
-    usingMikro,
-    records,
-    undefined,
-    database,
-  );
+  // A body's sends join the reaction's transaction: its own `db` / `events`.
+  const sendsOfBody = bodySends(statements, { handle: "db", events: "events" }, records, database);
   out.push(
     ...emitReactionWrapper(
       fn,
@@ -3501,7 +3223,6 @@ function emitHandlerFn(
       eventName,
       paramName,
       usingMikro,
-      !!stepsOfBody,
       isolation,
       database,
     ),
@@ -3510,18 +3231,20 @@ function emitHandlerFn(
   out.push(`  db: ${wfDbType(usingMikro)},`);
   out.push(`  events: ${TT.DomainEventDispatcher},`);
   out.push(`  ${paramName}: Events.${eventName},`);
-  if (stepsOfBody) {
-    out.push(`  __outer: { db: ${wfDbType(usingMikro)}; events: ${TT.DomainEventDispatcher} },`);
-  }
   out.push(`): Promise<void> {`);
   out.push(...bindSystemPrincipal(statements, ctx, records));
-  // A send to another database is keyed under the event that started the
-  // reaction, else this execution (`EFFECT_KEY_BASES`).
-  if (stepsOfBody)
+  // The reaction's calls to other deployables, and its sends to another
+  // database, are keyed under the id of the message that started it, so a
+  // redelivery repeats the same keys (`EFFECT_KEY_BASES`).
+  if (apiCallSteps(statements).length > 0)
+    out.push(
+      `  beginEffectKeys((${paramName} as { ${DELIVERY_ENVELOPE.eventIdKey}?: string }).${DELIVERY_ENVELOPE.eventIdKey} ?? randomUUID());`,
+    );
+  if (sendsOfBody)
     out.push(
       ...sendKeyLines(
         statements,
-        stepsOfBody.cx,
+        sendsOfBody,
         `(${paramName} as { ${DELIVERY_ENVELOPE.eventIdKey}?: string }).${DELIVERY_ENVELOPE.eventIdKey} ?? randomUUID()`,
         "  ",
       ),
@@ -3572,10 +3295,6 @@ function emitHandlerFn(
     reactorRepos.map((r) => [r.aggName, DOMAIN_NAMES.ts.stem(r.repoName)]),
   );
   const bi = wrapsFrame ? "    " : "  ";
-  if (stepsOfBody?.hasUndo) {
-    out.push(`  const __undos: { step: string; run: () => Promise<void> }[] = [];`);
-    out.push(`  try {`);
-  }
   if (wrapsFrame) out.push(`  await runInChildContext(async () => {`);
   for (const r of reactorRepos) {
     out.push(
@@ -3593,9 +3312,13 @@ function emitHandlerFn(
       { dbHandle: "db", repoVarByAgg, usingMikro },
       undefined,
       "db",
-      stepsOfBody?.cx,
+      sendsOfBody,
       false,
       historyContextOf,
+      new Map(),
+      undefined,
+      true,
+      bodyCrossOrg,
     ),
     bi,
   );
@@ -3625,254 +3348,8 @@ function emitHandlerFn(
     out.push(
       `  workflowEvents.splice(0, workflowEvents.length, ...((await events.recordDurable?.(workflowEvents, db)) ?? workflowEvents));`,
     );
-  if (hasEmit) out.push(`  for (const ev of workflowEvents) await events.dispatch(ev);`);
-  if (stepsOfBody?.hasUndo) {
-    out.push(
-      `  } catch (err) {`,
-      `    await runUndos(${JSON.stringify(wf.name)}, __undos);`,
-      `    throw err;`,
-      `  }`,
-    );
-  }
+  if (hasEmit) out.push(dispatchWorkflowEvents("  ", bodyCrossOrg.size > 0));
   out.push(`}`);
-  return out;
-}
-
-/** A reactor whose body asks another deployable keeps a run that resumes
- *  forward (`reactionRun`).  The exported handler commits segment 0 with the
- *  consumer-inbox claim and the run's first row, then hands the run to
- *  `<fn>Resume`, which makes each remaining call (keyed under the run id at its
- *  position) and commits the segment after it together with the run's record.
- *  The sweep calls `<fn>Resume` with the run it claimed and the values the last
- *  segment saved, so nothing before the recorded position runs again. */
-function emitReactionRunFn(
-  fn: string,
-  tables: SystemTables,
-  wf: WorkflowIR,
-  eventName: string,
-  paramName: string,
-  plan: ReactionRun,
-  ctx: BoundedContextIR,
-  consumerKey: string | undefined,
-  records: ReadonlyMap<string, SentRecord>,
-  isolation: IsolationLevel | undefined,
-  historyContextOf: HistoryContextOf,
-  runs: ReactionRunsSink,
-  /** The workflow's database, on a deployable with several: the reaction and
-   *  its resume take their handle through `onDatabase` at entry. */
-  database?: string,
-): string[] {
-  const db = wfDbType(false);
-  const given = database === undefined ? "db" : "__given";
-  const swap = database === undefined ? [] : [`  const db = ${ownHandle(database, "__given")};`];
-  const txOpts = reactionTxOpts(isolation, false);
-  const resumeFn = `${fn}Resume`;
-  const noParams = new Map<string, string>();
-  const key = consumerKey !== undefined ? JSON.stringify(consumerKey) : "";
-  const tsName = (n: string): string => DOMAIN_NAMES.ts.binding(n);
-  // The value's TypeScript type where a segment reads it back.
-  const tsTypeOf = (v: ReactionRun["values"][number]): string =>
-    v.source === "param"
-      ? `Events.${eventName}`
-      : v.answerOf
-        ? `Awaited<ReturnType<typeof ${v.answerOf.resource}$${v.answerOf.operationId}>>`
-        : renderTsType(v.type);
-  // The segment's statements, rendered on its transaction handle, then the
-  // rows it binds written.
-  const segmentLines = (
-    stmts: readonly WorkflowStmtIR[],
-    ind: string,
-    rowSaves: ReactionRun["segments"][number]["rowSaves"] = [],
-    /** The segment's name: it keys the segment's sends to another database. */
-    segment = "",
-  ): string[] => {
-    const repos = collectReposFromStmts([...stmts], [...rowSaves]);
-    const steps = bodySteps(
-      wf,
-      [...stmts],
-      true,
-      {
-        body: { handle: "__db", events: "__deferred" },
-        fresh: { handle: "__db", events: "__deferred" },
-      },
-      false,
-      records,
-      undefined,
-      database,
-    );
-    const out = repos.map(
-      (r) =>
-        `${ind}const ${DOMAIN_NAMES.ts.stem(r.repoName)} = new ${r.aggName}Repository(__db, __deferred);`,
-    );
-    const hasEmit = workflowEmits([...stmts]).length > 0;
-    if (hasEmit) out.push(`${ind}const workflowEvents: Events.DomainEvent[] = [];`);
-    // A send to another database is keyed under the run and the segment.
-    if (steps)
-      out.push(
-        ...sendKeyLines(
-          [...stmts],
-          steps.cx,
-          `__run.id + ${JSON.stringify(`${EFFECT_KEY_SEPARATOR}${segment}`)}`,
-          ind,
-        ),
-      );
-    const chunks = renderWorkflowStmtChunks(
-      [...stmts],
-      honoWorkflowStmtTarget(
-        ctx,
-        bodyGatePlan([...stmts], ctx, "in-process"),
-        noParams,
-        byIdLoadScope("reaction"),
-        "this",
-        {
-          dbHandle: "__db",
-          repoVarByAgg: new Map(repos.map((r) => [r.aggName, DOMAIN_NAMES.ts.stem(r.repoName)])),
-          usingMikro: false,
-        },
-        undefined,
-        "__db",
-        steps?.cx,
-        false,
-        historyContextOf,
-      ),
-      ind,
-    );
-    out.push(...chunks.flat());
-    for (const save of rowSaves)
-      out.push(
-        `${ind}await ${DOMAIN_NAMES.ts.stem(save.repoName)}.save(${DOMAIN_NAMES.ts.binding(save.name)});`,
-      );
-    if (hasEmit)
-      out.push(
-        `${ind}workflowEvents.splice(0, workflowEvents.length, ...((await __deferred.recordDurable?.(workflowEvents, __db)) ?? workflowEvents));`,
-      );
-    if (hasEmit) out.push(`${ind}for (const ev of workflowEvents) await __deferred.dispatch(ev);`);
-    return out;
-  };
-  // The values the segment saves: bound here or read back from the last save.
-  const savedObject = (seg: ReactionRun["segments"][number], local: ReadonlySet<string>): string =>
-    `{ ${seg.saves
-      .map((v) =>
-        local.has(v.name) ? tsName(v.name) : `${tsName(v.name)}: __saved.${tsName(v.name)}`,
-      )
-      .join(", ")} }`.replace("{  }", "{}");
-  const record = (
-    seg: ReactionRun["segments"][number],
-    last: boolean,
-    local: ReadonlySet<string>,
-    ind: string,
-  ): string[] => [
-    `${ind}const __next: Record<string, unknown> = ${savedObject(seg, local)};`,
-    `${ind}await recordSegment(__db, __run, ${JSON.stringify(seg.name)}, __next, ${last});`,
-    `${ind}return __next;`,
-  ];
-  const bound = (stmts: readonly WorkflowStmtIR[]): string[] =>
-    stmts.flatMap((st) => (st.kind === "expr-let" ? [st.name] : []));
-  const principal = (stmts: readonly WorkflowStmtIR[]): string[] =>
-    bindSystemPrincipal([...stmts], ctx, records);
-
-  // A run's first segment always exists; every later one opens with its call.
-  const [first, ...rest] = plan.segments as [RunSegment, ...RunSegment[]];
-  const out: string[] = [
-    `export async function ${fn}(`,
-    `  ${given}: ${db},`,
-    `  events: ${TT.DomainEventDispatcher},`,
-    `  ${paramName}: Events.${eventName},`,
-    `): Promise<void> {`,
-    ...swap,
-  ];
-  if (consumerKey !== undefined)
-    out.push(
-      `  const __eventId = (${paramName} as { ${DELIVERY_ENVELOPE.eventIdKey}?: string }).${DELIVERY_ENVELOPE.eventIdKey};`,
-    );
-  out.push(...principal(first.statements));
-  out.push(
-    `  const __run = newRun(${JSON.stringify(wf.name)}, ${JSON.stringify(plan.handler)});`,
-    `  const __deferred = deferredDispatcher(events);`,
-    `  const __saved = await db.transaction(async (__tx) => {`,
-    `    const __db = __tx as unknown as ${TT.NodePgDatabase}<typeof schema>;`,
-  );
-  if (consumerKey !== undefined)
-    out.push(
-      `    if (__eventId !== undefined) {`,
-      `      const __claimed = await __db.execute(${T.sql}\`${inboxClaimSql(`\${${key}}`, "${__eventId}", true, tables)}\`);`,
-      `      if (__claimed.rows.length === 0) return undefined;`,
-      `    }`,
-    );
-  const firstLocal = new Set([paramName, ...bound(first.statements)]);
-  out.push(
-    ...segmentLines(first.statements, "    ", first.rowSaves, first.name),
-    ...record(first, false, firstLocal, "    "),
-  );
-  out.push(
-    `  }${txOpts});`,
-    `  await __deferred.flush();`,
-    `  if (__saved !== undefined) await ${resumeFn}(db, events, __run, __saved);`,
-    `}`,
-    ``,
-    `async function ${resumeFn}(`,
-    `  ${given}: ${db},`,
-    `  events: ${TT.DomainEventDispatcher},`,
-    `  __run: WorkflowRun,`,
-    `  __resumed: Record<string, unknown>,`,
-    `): Promise<void> {`,
-    ...swap,
-    `  let __saved = __resumed;`,
-    `  const __at = ${resumePosition("__run.seq")};`,
-  );
-  out.push(
-    ...principal(rest.flatMap((sg) => [...(sg.call ? [sg.call.stmt] : []), ...sg.statements])),
-  );
-  out.push(`  try {`);
-  for (const [i, seg] of rest.entries()) {
-    const call = seg.call;
-    if (!call) continue;
-    out.push(`    if (__at <= ${i}) {`);
-    for (const v of seg.inputs)
-      out.push(`      const ${tsName(v.name)} = __saved.${tsName(v.name)} as ${tsTypeOf(v)};`);
-    out.push(`      beginEffectKeys(__run.id, ${call.position});`);
-    out.push(...segmentLines([call.stmt], "      "));
-    out.push(
-      `      const __deferred = deferredDispatcher(events);`,
-      `      __saved = await db.transaction(async (__tx) => {`,
-      `        const __db = __tx as unknown as ${TT.NodePgDatabase}<typeof schema>;`,
-    );
-    const local = new Set([
-      ...seg.inputs.map((v) => v.name),
-      ...bound([call.stmt, ...seg.statements]),
-    ]);
-    out.push(
-      ...segmentLines(seg.statements, "        ", seg.rowSaves, seg.name),
-      ...record(seg, i === rest.length - 1, local, "        "),
-      `      }${txOpts});`,
-      `      await __deferred.flush();`,
-      `    }`,
-    );
-  }
-  out.push(
-    `  } catch (err) {`,
-    `    // A call that failed for good, or a segment that failed, fails the run (row 788).`,
-    `    await failRun(db, __run, err, true);`,
-    `    throw err;`,
-    `  }`,
-    `}`,
-  );
-  runs.resumes.push({
-    workflow: wf.name,
-    handler: plan.handler,
-    fn: resumeFn,
-    values: plan.values.map((v) => ({
-      name: v.name,
-      // An answer is the callee's wire record, read back as the JSON it was;
-      // the resume function gives it the client's type.
-      revive: (json) =>
-        v.source === "param"
-          ? reviveEventTs(eventName, json, runs.contexts)
-          : v.answerOf
-            ? json
-            : reviveTs(v.type, json, runs.contexts),
-    })),
-  });
   return out;
 }
 
@@ -3922,24 +3399,15 @@ function emitEventSourcedHandlerFn(
   historyContextOf: HistoryContextOf = () => ctx.name,
   /** The workflow's database, on a deployable with several. */
   database?: string,
+  /** The system's tenancy, which decides the body's cross-org emits. */
+  tenancy?: Pick<SystemIR, "tenancy">,
 ): string[] {
+  // The body's emits that raise their event across orgs (`crossOrgEmits`).
+  const bodyCrossOrg = tenancy ? crossOrgEmits(tenancy, statements) : NO_CROSS_ORG;
   const out: string[] = [];
   const helpers = esHelperNames(wf);
-  // A body that sends or steps runs its own-commit units on the handles the
-  // wrapper was given: its own `db` / `events` are the reaction's transaction.
-  const stepsOfBody = bodySteps(
-    wf,
-    statements,
-    false,
-    {
-      body: { handle: "db", events: "events" },
-      fresh: { handle: "__outer.db", events: "__outer.events" },
-    },
-    usingMikro,
-    records,
-    undefined,
-    database,
-  );
+  // A body's sends join the reaction's transaction: its own `db` / `events`.
+  const sendsOfBody = bodySends(statements, { handle: "db", events: "events" }, records, database);
   out.push(
     ...emitReactionWrapper(
       fn,
@@ -3948,7 +3416,6 @@ function emitEventSourcedHandlerFn(
       eventName,
       paramName,
       usingMikro,
-      !!stepsOfBody,
       isolation,
       database,
     ),
@@ -3957,18 +3424,20 @@ function emitEventSourcedHandlerFn(
   out.push(`  db: ${wfDbType(usingMikro)},`);
   out.push(`  events: ${TT.DomainEventDispatcher},`);
   out.push(`  ${paramName}: Events.${eventName},`);
-  if (stepsOfBody) {
-    out.push(`  __outer: { db: ${wfDbType(usingMikro)}; events: ${TT.DomainEventDispatcher} },`);
-  }
   out.push(`): Promise<void> {`);
   out.push(...bindSystemPrincipal(statements, ctx, records));
-  // A send to another database is keyed under the event that started the
-  // reaction, else this execution (`EFFECT_KEY_BASES`).
-  if (stepsOfBody)
+  // The reaction's calls to other deployables, and its sends to another
+  // database, are keyed under the id of the message that started it, so a
+  // redelivery repeats the same keys (`EFFECT_KEY_BASES`).
+  if (apiCallSteps(statements).length > 0)
+    out.push(
+      `  beginEffectKeys((${paramName} as { ${DELIVERY_ENVELOPE.eventIdKey}?: string }).${DELIVERY_ENVELOPE.eventIdKey} ?? randomUUID());`,
+    );
+  if (sendsOfBody)
     out.push(
       ...sendKeyLines(
         statements,
-        stepsOfBody.cx,
+        sendsOfBody,
         `(${paramName} as { ${DELIVERY_ENVELOPE.eventIdKey}?: string }).${DELIVERY_ENVELOPE.eventIdKey} ?? randomUUID()`,
         "  ",
       ),
@@ -4018,10 +3487,6 @@ function emitEventSourcedHandlerFn(
     reactorRepos.map((r) => [r.aggName, DOMAIN_NAMES.ts.stem(r.repoName)]),
   );
   const bi = wrapsFrame ? "    " : "  ";
-  if (stepsOfBody?.hasUndo) {
-    out.push(`  const __undos: { step: string; run: () => Promise<void> }[] = [];`);
-    out.push(`  try {`);
-  }
   if (wrapsFrame) out.push(`  await runInChildContext(async () => {`);
   for (const r of reactorRepos) {
     out.push(
@@ -4039,9 +3504,13 @@ function emitEventSourcedHandlerFn(
       { dbHandle: "db", repoVarByAgg, usingMikro },
       undefined,
       "db",
-      stepsOfBody?.cx,
+      sendsOfBody,
       false,
       historyContextOf,
+      new Map(),
+      undefined,
+      true,
+      bodyCrossOrg,
     ),
     bi,
   );
@@ -4072,15 +3541,7 @@ function emitEventSourcedHandlerFn(
   out.push(
     `  workflowEvents.splice(0, workflowEvents.length, ...((await events.recordDurable?.(workflowEvents, db)) ?? workflowEvents));`,
   );
-  out.push(`  for (const ev of workflowEvents) await events.dispatch(ev);`);
-  if (stepsOfBody?.hasUndo) {
-    out.push(
-      `  } catch (err) {`,
-      `    await runUndos(${JSON.stringify(wf.name)}, __undos);`,
-      `    throw err;`,
-      `  }`,
-    );
-  }
+  out.push(dispatchWorkflowEvents("  ", bodyCrossOrg.size > 0));
   out.push(`}`);
   return out;
 }
@@ -4337,6 +3798,18 @@ function auditAfterSaveLines(
   };
 }
 
+/** The loop that dispatches a body's collected events once it has succeeded.
+ *  A body that raises an event across orgs (`crossOrgEmits`) dispatches each
+ *  event in the frame it was raised in: the `with` block has closed by now. */
+/** No emit crosses orgs. */
+export const NO_CROSS_ORG: ReadonlySet<WorkflowStmtIR> = new Set();
+
+export function dispatchWorkflowEvents(indent: string, crossOrg: boolean): string {
+  return crossOrg
+    ? `${indent}for (const ev of workflowEvents) await ${ref(tsNamed(authModule("middleware"), "runAsRaised"))}(ev, () => events.dispatch(ev));`
+    : `${indent}for (const ev of workflowEvents) await events.dispatch(ev);`;
+}
+
 export function honoWorkflowStmtTarget(
   ctx: BoundedContextIR,
   /** Where each call gate of the body runs (`bodyGatePlan`): at the call, or
@@ -4361,7 +3834,7 @@ export function honoWorkflowStmtTarget(
    *  the caller.  Absent → no nested flush (an explicit command handler). */
   provDbHandle?: string,
   /** Present on a body that sends or steps: how its steps are rendered. */
-  steps?: StepRendering,
+  sends?: SendRendering,
   /** True on a workflow command body that writes once, at its end
    *  (`workflowWritePoint`, transaction `end`): every write the body reaches —
    *  a block's end saves, a save placed ahead of a loop or branch, a delete —
@@ -4382,6 +3855,8 @@ export function honoWorkflowStmtTarget(
    *  principal module is not emitted there, so a query-time projection reader
    *  is handed no principal. */
   principal = true,
+  /** The body's emits that raise their event across orgs (`crossOrgEmits`). */
+  crossOrg: ReadonlySet<WorkflowStmtIR> = NO_CROSS_ORG,
 ): LiveWorkflowStmtTarget {
   // Read-port wiring (domain-services.md rev. 4): a `reading`-tier
   // domain-service call is supplied its repository handle(s) ahead of the user
@@ -4526,7 +4001,7 @@ export function honoWorkflowStmtTarget(
   ];
   return {
     indentUnit: "  ",
-    ...(steps ? honoStepLeaves(steps, renderArg) : {}),
+    ...(sends ? honoSendLeaf(sends, renderArg) : {}),
     saveBefore: (entries, indent) => blockSaves(indent, entries),
     precondition: (st, indent) => {
       // A named precondition also hands up the values it read (the wire `params`).
@@ -4543,7 +4018,16 @@ export function honoWorkflowStmtTarget(
         `type: "${st.eventName}"`,
         ...st.fields.map((f) => `${f.name}: ${renderArg(f.value)}`),
       ].join(", ");
-      return [`${indent}workflowEvents.push({ ${fieldList} });`];
+      if (!crossOrg.has(st)) return [`${indent}workflowEvents.push({ ${fieldList} });`];
+      // Raised inside a `with` block: the event is raised in the block's org,
+      // on behalf of the org the block was entered from, so the two must be
+      // partners (403 otherwise), and it keeps the block's origin for the
+      // delivery and dispatch that run after the block has closed.
+      const mw = (name: string) => ref(tsNamed(authModule("middleware"), name));
+      return [
+        `${indent}if (!(await ${mw("crossOrgAllowed")}(${existsHandle ?? "db"}))) throw new ${T.ForbiddenError}(${JSON.stringify(`Forbidden: ${st.eventName} crosses to an org that is not a partner of the sending org`)});`,
+        `${indent}workflowEvents.push(${mw("raiseInFrame")}<Events.DomainEvent>({ ${fieldList} }));`,
+      ];
     },
     factoryLet: (st, indent) => {
       const rendered = new Map(st.fields.map((f) => [f.name, renderArg(f.value)] as const));
@@ -4799,25 +4283,6 @@ export function honoWorkflowStmtTarget(
       }
       return out;
     },
-    asTenant: (st, indent, bodyLines) => {
-      // `as tenant o { … }` → the body, and the saves it owes, run in a fresh
-      // frame whose principal is the system principal of `o`'s tenant.
-      const scope = scopeTenant(ctx.aggregates.find((a) => a.name === st.rowAggregate));
-      const row = renderArg(st.row);
-      const tenant = scope?.kind === "column" ? `${row}.${scope.field}` : `${row}.id`;
-      // A create in the block that reads `currentUser` is handed the block's
-      // principal, not the enclosing body's: rebind it for the block.
-      const rebind = bodyCreatesNeedCurrentUser(st.body, ctx)
-        ? [`${indent}  const currentUser = systemPrincipal();`]
-        : [];
-      return [
-        `${indent}await runAsEventOrigin({ tenant: String(${tenant}), causedBy: currentEventOrigin()?.causedBy ?? null }, async () => {`,
-        ...rebind,
-        ...bodyLines,
-        ...blockSaves(`${indent}  `, st.savesInScope),
-        `${indent}});`,
-      ];
-    },
     withOrg: (st, indent, bodyLines) => {
       // `with organizationContext.org = x { … }` → the body, and the saves it
       // owes, run in a frame whose operating org is `x`.  The frame's
@@ -4826,6 +4291,24 @@ export function honoWorkflowStmtTarget(
       const site = st.origin?.kind === "source" ? `${ctx.name}:${st.origin.span.start}` : ctx.name;
       return [
         `${indent}await ${ref(tsNamed(authModule("middleware"), "runInOrg"))}(${renderArg(st.org)}, { site: ${JSON.stringify(site)} }, async (currentUser) => {`,
+        `${indent}  void currentUser;`,
+        ...bodyLines,
+        ...blockSaves(`${indent}  `, st.savesInScope),
+        `${indent}});`,
+      ];
+    },
+    withUser: (st, indent, bodyLines) => {
+      // `with currentUser = Janitor | cause { … }` → the body, and the saves it
+      // owes, run in a frame whose principal is the service principal or the
+      // event's cause; the frame's principal is handed to the body as
+      // `currentUser`.
+      const site = st.origin?.kind === "source" ? `${ctx.name}:${st.origin.span.start}` : ctx.name;
+      const principal =
+        st.principal.kind === "service"
+          ? `{ service: ${JSON.stringify(st.principal.name)} }`
+          : JSON.stringify("cause");
+      return [
+        `${indent}await ${ref(tsNamed(authModule("middleware"), "runAsPrincipal"))}(${principal}, { site: ${JSON.stringify(site)} }, async (currentUser) => {`,
         `${indent}  void currentUser;`,
         ...bodyLines,
         ...blockSaves(`${indent}  `, st.savesInScope),

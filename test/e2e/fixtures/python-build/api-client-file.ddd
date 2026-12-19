@@ -9,22 +9,20 @@
 // api client before this one.
 system ApiClientFile {
   subdomain Orders {
-    context Orders with scaffoldHandlers {
-      aggregate Order with crudish {
+    context Orders has handlers {
+      aggregate Order has crud {
         code: string
         status: string
         spec: File?
       }
-      repository Orders for Order { }
     }
   }
   subdomain Shipping {
-    context Shipping with scaffoldHandlers {
-      aggregate Shipment with crudish {
+    context Shipping has handlers {
+      aggregate Shipment has crud {
         orderCode: string
         status: string
       }
-      repository Shipments for Shipment { }
       workflow fulfil {
         create(orderId: string) {
           let o = orders.getOrderById(orderId)
@@ -34,8 +32,8 @@ system ApiClientFile {
     }
   }
 
-  api OrdersApi with scaffoldApi(of: Orders)
-  api ShippingApi with scaffoldApi(of: Shipping)
+  api OrdersApi has routes(of: Orders)
+  api ShippingApi has routes(of: Shipping)
 
   storage primary { type: postgres }
   storage blobs   { type: localDisk }

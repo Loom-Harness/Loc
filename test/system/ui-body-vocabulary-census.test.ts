@@ -294,21 +294,20 @@ function source(fw: Frontend, indices: readonly number[]): string {
   return `
 system Census {
   subdomain S {
-    context C with scaffoldHandlers, scaffoldPaged(of: OrdersByCustomer), scaffoldPaged(of: OrdersByCustomers) {
+    context C has handlers, pagedHandler(of: OrdersByCustomer), pagedHandler(of: OrdersByCustomers) {
       error OrderMissing { missingRef: string }
       valueObject Addr { city: string  function caption(): string { return city } }
-      aggregate Order with crudish {
+      aggregate Order has crud {
         customerId: string
         operation reserve(): Order or OrderMissing {
           return OrderMissing { missingRef: customerId }
         }
       }
-      repository Orders for Order
       criterion OrdersByCustomer(customerId: string) of Order = this.customerId == customerId
       criterion OrdersByCustomers(ids: string[]) of Order = this.customerId != ""
     }
   }
-  api A with scaffoldApi(of: S), scaffoldPagedApi(of: OrdersByCustomer), scaffoldPagedApi(of: OrdersByCustomers) {
+  api A has routes(of: S), pagedRoute(of: OrdersByCustomer), pagedRoute(of: OrdersByCustomers) {
     httpStatus OrderMissing -> 404
   }
   ui Web {
@@ -347,7 +346,7 @@ async function generateOutcome(src: string): Promise<"renders" | `crash: ${strin
  *  `loom.ui-body-statement-kind` refusal rather than a feature-table one.
  *
  *  Every find a page can read is a SYNTHESIZED one (the paged
- *  `findAllBy<Criterion>` a `scaffoldPaged` handler runs), and Feliz and Flutter
+ *  `findAllBy<Criterion>` a `pagedHandler` handler runs), and Feliz and Flutter
  *  build their read URLs from the derived find path, which a synthesized find
  *  has none of — so `loom.ui-read-unresolved` refuses each find-read cell
  *  there, beside whatever the probe's own gate says. */

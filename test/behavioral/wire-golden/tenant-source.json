@@ -29,7 +29,7 @@
       "status": 403,
       "body": {
         "code": "problem.forbidden",
-        "detail": "the requested organization context is outside the caller's organization scope",
+        "detail": "the caller has no active membership in the operating organization",
         "instance": "/api/notes",
         "status": 403,
         "title": "Forbidden",
@@ -97,7 +97,7 @@
       "status": 403,
       "body": {
         "code": "problem.forbidden",
-        "detail": "the requested organization context is outside the caller's organization scope",
+        "detail": "the caller has no active membership in the operating organization",
         "instance": "/api/notes",
         "status": 403,
         "title": "Forbidden",

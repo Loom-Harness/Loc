@@ -1,16 +1,15 @@
 
 system Shop {
   subdomain Catalog {
-    context Catalog with scaffoldHandlers {
+    context Catalog has handlers {
       aggregate Product {
         name: string
         price: decimal
         invariant name.length > 0
       }
-      repository Products for Product { }
     }
   }
-  api CatalogApi with scaffoldApi(of: Catalog)
+  api CatalogApi has routes(of: Catalog)
   ui Storefront {
     framework: angular
     page Products {

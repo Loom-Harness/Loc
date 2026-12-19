@@ -4,10 +4,12 @@ import {
   renderByIdCacheModule,
 } from "../../../generator/typescript/emit/by-id-cache.js";
 import { historyTargets } from "../../../generator/typescript/emit/history-tables.js";
+import { mikroFilterOption } from "../../../generator/typescript/emit/mikroorm-schema-filters.js";
 import { renderCommandModule } from "../../../generator/typescript/emit/observe.js";
 import type { ForeignProbe } from "../../../generator/typescript/ref-admission.js";
 import { auditSensitiveFields } from "../../../ir/plan/audit-snapshot.js";
 import { cachePlanFor } from "../../../ir/plan/cache.js";
+import { hostedPartnerLink, systemHasCrossOrgEmits } from "../../../ir/plan/cross-org-emit.js";
 import { deliveryRows } from "../../../ir/plan/delivery.js";
 import { keepsIdempotencyStore } from "../../../ir/plan/effect-key.js";
 import { gatheredRead, subdomainLookup } from "../../../ir/plan/gathered-read.js";
@@ -35,7 +37,6 @@ import {
 import { principalIdType } from "../../../ir/plan/row-scope.js";
 import { testPrincipalShape } from "../../../ir/plan/test-principal.js";
 import { IF_MATCH_ANY, IF_MATCH_PATTERN } from "../../../ir/plan/version-rung.js";
-import { contextKeepsRuns } from "../../../ir/plan/workflow-run.js";
 import { aggHasAuditedTarget } from "../../../ir/util/audit-capability.js";
 import { historySource } from "../../../ir/util/audit-history.js";
 import { hatchStub } from "../../../util/hatch.js";
@@ -55,6 +56,7 @@ import { DEV_AUTH_DISABLED_LOG, DEV_AUTH_ENV } from "../../../generator/_auth/de
 import { hasDomainFloorMessages } from "../../../generator/_i18n/domain-floor.js";
 import { ref, spellMarkers } from "../../../generator/_imports/symbol.js";
 import { tsImportSlot, tsNamed } from "../../../generator/_imports/ts.js";
+import { kitFile } from "../../../generator/_kit/kit.js";
 import { numericEncode } from "../../../generator/_numeric/target.js";
 import { BOOT_DB_RETRY } from "../../../generator/_obs/boot-db-retry.js";
 import { renderHonoBaseLogCall } from "../../../generator/_obs/render-hono.js";
@@ -136,9 +138,11 @@ import {
   nodeModuleResolver,
   obsFile,
   obsModule,
+  outboxFile,
   resourceFile,
   resourceModule,
   routesApiOf,
+  schedulerFile,
 } from "../../../generator/typescript/layout.js";
 import { TS_NUMERIC } from "../../../generator/typescript/numeric-codec.js";
 import {
@@ -154,6 +158,7 @@ import { buildEventSourcedRepositoryFile } from "../../../generator/typescript/r
 import {
   aggregateHasStreamScope,
   drizzleScopeFnName,
+  hostContexts,
 } from "../../../generator/typescript/repository-find-predicate.js";
 import {
   portMembersFromSource,
@@ -241,6 +246,7 @@ import {
   apisServedBy,
   RAW_BODY_TOO_LARGE,
   RAW_BODY_TOO_LARGE_CODE,
+  REDIRECT_NOT_ALLOWED_CODE,
   routeTakesRawBody,
 } from "../../../ir/util/routed-handler.js";
 import { hasValueObjectInvariants } from "../../../ir/util/value-object-invariants.js";
@@ -288,7 +294,7 @@ import { buildQueryProjectionsFile } from "./projection-query-routes-builder.js"
 import { buildRealtimeFile } from "./realtime-builder.js";
 import { anyTimerUsesCron, renderTimerScheduler } from "./scheduler-builder.js";
 import { buildWorkflowsFile, type SentRecord, startUsesUser } from "./workflow-builder.js";
-import { structuralResultTs } from "./workflow-steps-builder.js";
+import { structuralResultTs } from "./workflow-send-builder.js";
 
 /** A value object's invariant refused a value (M-T5.1) — see
  *  `src/generator/typescript/value-object-problem.ts`.  With the domain-floor
@@ -587,6 +593,8 @@ export function problemDetailsTs(
   routeTypes: readonly (readonly [string, string])[] = [],
   /** A served `send` route binds a field to the raw body (`readRawBody`). */
   rawBody = false,
+  /** A served route has a `reply { … }` block (`replyWith`). */
+  reply = false,
 ): string {
   // The codes whose body carries `params.type` (`wireParams`).
   const typedCodes = WIRE_REJECTION_CLASSES.filter((cls) => wireParams(cls).includes("type")).map(
@@ -981,8 +989,74 @@ export const emptyBodyAsEmptyObject: MiddlewareHandler = async (c, next) => {
   }
   await next();
 };
-${rawBody ? RAW_BODY_TS : ""}`;
+${rawBody ? RAW_BODY_TS : ""}${reply ? REPLY_TS : ""}`;
 }
+
+/** The answer of a route with a \`reply { … }\` block: the result record laid on
+ *  the response by its reply plan (\`routeReplyPlan\`).  A header-bound field
+ *  absent from the record sends no header.  The attachment's file name is
+ *  quoted with the characters a quoted string cannot carry replaced, and also
+ *  sent percent-encoded (RFC 6266). */
+const REPLY_TS = `
+/** A same-origin path, or an absolute URL on the request's origin or a
+ *  declared one.  A scheme-relative \`//host\` is another origin. */
+function redirectAllowed(c: Context, target: string, origins: string[]): boolean {
+  if (target.startsWith("/") && !target.startsWith("//") && !target.startsWith("/\\\\")) return true;
+  let url: URL;
+  try {
+    url = new URL(target);
+  } catch {
+    return false;
+  }
+  return url.origin === new URL(c.req.url).origin || origins.includes(url.origin);
+}
+
+export function replyWith(
+  c: Context,
+  value: Record<string, unknown>,
+  status: number,
+  spec: {
+    raw?: { field: string; mediaType: string; bytes: boolean };
+    headers: [field: string, header: string][];
+    attachment?: string;
+    /** A redirect: the origins its Location may name beyond the request's own. */
+    redirect?: { origins: string[] };
+  },
+): Response {
+  const headers: Record<string, string> = {};
+  const rest: Record<string, unknown> = { ...value };
+  for (const [field, header] of spec.headers) {
+    const v = value[field];
+    if (v != null) headers[header] = String(v);
+    delete rest[field];
+  }
+  if (spec.attachment) {
+    const name = String(value[spec.attachment] ?? "");
+    headers["content-disposition"] = \`attachment; filename="\${name.replace(/["\\\\\\r\\n]/g, "_")}"; filename*=UTF-8''\${encodeURIComponent(name)}\`;
+    delete rest[spec.attachment];
+  }
+  if (spec.redirect) {
+    // A Location outside the allowed origins is an open redirect: refused.
+    if (!redirectAllowed(c, headers["location"] ?? "", spec.redirect.origins)) {
+      c.get("log")?.error({ event: "redirect_not_allowed", status: ${wireStatus("internal")} });
+      return c.body(
+        JSON.stringify({ type: "about:blank", title: ${JSON.stringify(wireTitle("internal"))}, status: ${wireStatus("internal")}, detail: ${JSON.stringify(wireFixedDetail("internal"))}, instance: c.req.path, code: ${JSON.stringify(REDIRECT_NOT_ALLOWED_CODE)} }),
+        ${wireStatus("internal")},
+        { "content-type": "application/problem+json" },
+      );
+    }
+    return c.body(null, status as never, headers);
+  }
+  if (spec.raw) {
+    const body = value[spec.raw.field];
+    headers["content-type"] = spec.raw.bytes ? spec.raw.mediaType : \`\${spec.raw.mediaType}; charset=utf-8\`;
+    const bytes =
+      body instanceof Uint8Array ? body : spec.raw.bytes ? Uint8Array.from(Buffer.from(String(body ?? ""), "base64")) : String(body ?? "");
+    return c.body(bytes as never, status as never, headers);
+  }
+  return c.json(rest, status as never, headers);
+}
+`;
 
 /** The raw-body reader of a route whose binding block binds the body to a
  *  `bytes(max: N)` field.  It reads at most `max` bytes and stops there with
@@ -1023,6 +1097,22 @@ export async function readRawBody(c: Context, max: number): Promise<Uint8Array> 
   }
   return body;
 }
+
+/** A multipart part's bytes, read up to \`max\`; a larger file answers
+ *  ${RAW_BODY_TOO_LARGE}.  A text part is its UTF-8 bytes. */
+export async function readPart(part: unknown, max: number): Promise<Uint8Array> {
+  // A file part arrives as a file object (\`size\`, \`arrayBuffer()\`).
+  const file = part as { size?: number; arrayBuffer?: () => Promise<ArrayBuffer> };
+  const bytes =
+    typeof file.arrayBuffer === "function"
+      ? (file.size ?? 0) > max
+        ? undefined
+        : new Uint8Array(await file.arrayBuffer())
+      : new TextEncoder().encode(String(part));
+  if (bytes === undefined || bytes.byteLength > max)
+    throw new HTTPException(${RAW_BODY_TOO_LARGE}, { message: \`The part is larger than \${max} bytes.\` });
+  return bytes;
+}
 `;
 
 /** Provenance lineage types — emitted only when the model declares at
@@ -1044,7 +1134,15 @@ export interface ProvLineage {
 }
 `;
 
-/** Does a route this deployable serves bind a field to the raw body? */
+/** Does a route this deployable serves have a `reply { … }` block? */
+function servesReply(system: { deployable: DeployableIR; sys: SystemIR }): boolean {
+  return apisServedBy(system.deployable, system.sys.apis).some((api) =>
+    api.routes.some((r) => r.binding.kind === "send" && r.binding.reply.length > 0),
+  );
+}
+
+/** Does a route this deployable serves read bytes off the body (a raw body or
+ *  a multipart part)? */
 function servesRawBody(system: { deployable: DeployableIR; sys: SystemIR }): boolean {
   return apisServedBy(system.deployable, system.sys.apis).some((api) =>
     api.routes.some(routeTakesRawBody),
@@ -1093,6 +1191,8 @@ export function generateTypeScriptForContexts(
 ): Map<string, string> {
   const emitTrace = !!options.emitTrace;
   const sourcemap = options.sourcemap;
+  // An `exists` may quantify an aggregate of another hosted context.
+  hostContexts(contexts);
   // Where this deployable keeps its system tables — read by every emitter that
   // names one.
   const systemTables = systemTablesOf(system.deployable);
@@ -1278,6 +1378,7 @@ export function generateTypeScriptForContexts(
       emitDomainFloorCodes,
       aggregateRouteTypes(contexts),
       servesRawBody(system),
+      servesReply(system),
     ),
   );
   if (emitProvenance) out.set(NODE_FILES.provenance, PROVENANCE_TS);
@@ -1345,11 +1446,6 @@ export function generateTypeScriptForContexts(
     items: (c: (typeof contexts)[number]) => readonly { name: string }[],
     name: string,
   ): string | undefined => contexts.find((c) => items(c).some((i) => i.name === name))?.name;
-  // A workflow that keeps a run (`contextKeepsRuns`) needs the run table and
-  // the sweep.  The run driver renders on drizzle; mikroorm keeps the
-  // in-request undo only.
-  const allSystemContexts = system.sys.subdomains.flatMap((sd) => sd.contexts);
-  const workflowRuns = !usingMikro && contexts.some((c) => contextKeepsRuns(c, allSystemContexts));
   // The rows each durable event's commit writes (`deliveryRows`), by event —
   // the outbox capture, the relay and each listener's destination guard read
   // this one table.  Drizzle only: the mikroorm relay delivers per event.
@@ -1412,7 +1508,6 @@ export function generateTypeScriptForContexts(
     const contextSchemas = contexts.map((c) => {
       const text = renderSchema(c, {
         systemTables,
-        workflowRuns,
         resolveDataSource,
         resolveWorkflowSchema,
         resolveProjectionSchema,
@@ -1441,7 +1536,6 @@ export function generateTypeScriptForContexts(
           systemTables,
           enums: sharedEnums,
           outbox: durableEvents,
-          workflowRuns,
           audit: auditTargets,
           provenance: provenanceTargets,
         }),
@@ -1580,6 +1674,10 @@ export function generateTypeScriptForContexts(
       (wf) => databaseOfContext(owningContextOf((c) => c.workflows, wf.name)),
     );
     out.set(NODE_FILES.workflows, workflowsContent);
+    // The relay's schedule ships as kit source (`kit/node/platform/outbox`).
+    if (workflowsContent.includes("export function startOutboxRelay(")) {
+      out.set(outboxFile("relay-loop"), kitFile("node", outboxFile("relay-loop")));
+    }
     if (sourcemap && workflowOpFragments) {
       for (const frag of workflowOpFragments) {
         sourcemap.fragment(
@@ -1726,6 +1824,12 @@ export function generateTypeScriptForContexts(
       membershipRole:
         authRequired && system
           ? hostedMembershipRole(system.sys, system.deployable.contextNames)
+          : undefined,
+      // A cross-org emit's partner check reads the partner rows where they are
+      // hosted; elsewhere it has none to read and refuses (fail-closed).
+      partnerLink:
+        authRequired && system && systemHasCrossOrgEmits(system.sys)
+          ? hostedPartnerLink(system.sys, system.deployable.contextNames)
           : undefined,
     }),
   );
@@ -2285,6 +2389,13 @@ export function generateTypeScriptForContexts(
       NODE_FILES.scheduler,
       renderTimerScheduler(ownedTimers, eventByName, usingMikro, systemTables),
     );
+    // The model-independent halves ship as kit source (`kit/node/platform/scheduler`).
+    if (anyTimerUsesCron(ownedTimers)) {
+      out.set(schedulerFile("cron-boss"), kitFile("node", schedulerFile("cron-boss")));
+    }
+    if (ownedTimers.some((t) => t.cadence.kind !== "cron")) {
+      out.set(schedulerFile("interval-tick"), kitFile("node", schedulerFile("interval-tick")));
+    }
   }
 
   // Broker transport (channels.md; M-T4.4).  A deployable that wires
@@ -2382,8 +2493,6 @@ export function generateTypeScriptForContexts(
     outboxRelay: chPlan.hasOutbox,
     // The consumer inbox's retention purge, wherever a consumer claims.
     inboxPurge,
-    // The workflow-run sweep, wherever a workflow keeps a run (drizzle).
-    runSweep: workflowRuns,
     // Realtime tee: the relay's inner dispatcher rides through it so
     // relayed (durable) events reach the SSE wire too.  Persistence-neutral.
     hasRealtime: contexts.some((c) => realtimeEventTypes(c).size > 0),
@@ -2940,8 +3049,6 @@ interface ProjectEntryConfig {
   readonly usingMikro: boolean;
   readonly outboxRelay: boolean;
   readonly inboxPurge: boolean;
-  /** Some workflow keeps a run: boot starts the run sweep. */
-  readonly runSweep: boolean;
   readonly hasRealtime: boolean;
   readonly oidc: boolean;
   readonly hasTimers: boolean;
@@ -2964,6 +3071,14 @@ interface ProjectEntryConfig {
     /** The caller's active membership in an org (`activeMembershipSql`), when
      *  a membership admits the switch on this deployable. */
     readonly memberSql?: string;
+    /** The tenancy has no claim (every deployable names the org by header or
+     *  path): the registry's self-scope keys on the operating org, the very
+     *  value the gate decides, so the gate reads the row without it and a
+     *  membership admits the switch. */
+    readonly claimless?: boolean;
+    /** MikroORM's spelling of that bypass: the `filters:` option switching the
+     *  registry's tenancy filter off. */
+    readonly mikroFilters?: string;
   };
   /** The quoted, schema-qualified access-record table, when the switch gate
    *  records a switch away from the home org: boot binds the write. */
@@ -2993,7 +3108,23 @@ function hostedOrgRegistry(sys: SystemIR, dep: DeployableIR): ProjectEntryConfig
     name: plan.registry.name,
     tableSql,
     ...(member ? { memberSql: activeMembershipSql(sys, member) } : {}),
+    ...(sys.tenancy?.claimField === "" ? claimlessGate(sys, plan.registry.name) : {}),
   };
+}
+
+/** The claimless gate's registry read: no self-scope, in both ORMs' spelling. */
+function claimlessGate(
+  sys: SystemIR,
+  registry: string,
+): { claimless: true; mikroFilters?: string } {
+  const pool = sys.subdomains.flatMap((sd) => sd.contexts.flatMap((c) => c.aggregates));
+  const agg = pool.find((a) => a.name === registry);
+  const option = agg
+    ? mikroFilterOption(agg as EnrichedAggregateIR, pool as EnrichedAggregateIR[], {
+        bypassCaps: ["tenancy"],
+      })
+    : null;
+  return { claimless: true, ...(option ? { mikroFilters: option } : {}) };
 }
 
 /** The membership aggregate's role lookup, when this deployable hosts its context. */
@@ -3033,7 +3164,6 @@ function renderProjectBootTs(cfg: ProjectEntryConfig): string {
     runSeedsAtBoot,
     outboxRelay,
     inboxPurge,
-    runSweep,
     hasRealtime,
     oidc,
     hasTimers,
@@ -3145,8 +3275,8 @@ function renderProjectBootTs(cfg: ProjectEntryConfig): string {
         const reg = cfg.orgRegistry;
         const table = lowerFirst(plural(reg.name));
         const canRead = usingMikro
-          ? `(await db.fork().findOne(${ref(tsNamed(barrel("entities"), `${reg.name}Row`))}, { id: org })) !== null`
-          : `(await db.select({ id: ${T.schema}.${table}.id }).from(${T.schema}.${table}).where(${T.and}(${T.eq}(${T.schema}.${table}.id, org), ${ref(tsNamed(barrel("read-scopes"), drizzleScopeFnName({ name: reg.name })))}())).limit(1)).length > 0`;
+          ? `(await db.fork().findOne(${ref(tsNamed(barrel("entities"), `${reg.name}Row`))}, { id: org }${reg.mikroFilters ? `, { ${reg.mikroFilters} }` : ""})) !== null`
+          : `(await db.select({ id: ${T.schema}.${table}.id }).from(${T.schema}.${table}).where(${T.and}(${T.eq}(${T.schema}.${table}.id, org), ${ref(tsNamed(barrel("read-scopes"), drizzleScopeFnName({ name: reg.name })))}(${reg.claimless ? '{ ignoring: ["tenancy"] }' : ""}))).limit(1)).length > 0`;
         return [
           "",
           "// The operating-scope switch gate reads the tenancy registry: `canRead`",
@@ -3331,7 +3461,6 @@ const stopTimers = await ${T.startTimerScheduler}(db, ${
   const stopLines = [
     outboxRelay ? "stopOutboxRelay();" : null,
     inboxPurge ? "stopInboxPurge();" : null,
-    runSweep ? "stopRunSweep();" : null,
     hasTimers ? "await stopTimers();" : null,
     hasChannelConsumers
       ? "await stopChannelConsumers();"
@@ -3374,19 +3503,7 @@ const stopTimers = await ${T.startTimerScheduler}(db, ${
     : cfg.databases
       ? `const purgeStops = ${T.DATABASES}.map(({ name }) => ${T.startInboxPurge}(${T.databaseHandle}(name)));\nconst stopInboxPurge = (): void => {\n  for (const stopPurge of purgeStops) stopPurge();\n};\n`
       : `const stopInboxPurge = ${T.startInboxPurge}(db);\n`;
-  // The run sweep undoes the runs a dead process left, through the dispatcher
-  // the request path sends on.
-  const sweepDispatcher = needsDispatcher
-    ? requestEventsVar
-    : inProcessDispatcherEmitted
-      ? `${T.createInProcessDispatcher}(db, { isolateReactorFailures: true })`
-      : T.NoopDomainEventDispatcher;
-  const sweep = !runSweep
-    ? ""
-    : cfg.databases
-      ? `// Workflow runs: a run whose process died is undone in the background, in\n// each database.\nconst sweepStops = ${T.DATABASES}.map(({ name }) => ${T.startRunSweep}(${T.databaseHandle}(name), ${sweepDispatcher}));\nconst stopRunSweep = (): void => {\n  for (const stopSweep of sweepStops) stopSweep();\n};\n`
-      : `// Workflow runs: a run whose process died is undone in the background.\nconst stopRunSweep = ${T.startRunSweep}(db, ${sweepDispatcher});\n`;
-  const body = `${preamble}${preamble ? "\n" : ""}${wiring}${purge}${sweep}return {\n  app,\n${stopBody}};\n`;
+  const body = `${preamble}${preamble ? "\n" : ""}${wiring}${purge}return {\n  app,\n${stopBody}};\n`;
   // A deployable that wires nothing option-driven (no auth, no channels, no
   // timers) never reads `opts`.
   const optsParam = /\bopts\./.test(body) ? "opts" : "_opts";

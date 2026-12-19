@@ -15,32 +15,32 @@ import { buildLoomModel } from "../../_helpers/ir.js";
 
 const SRC = `
 system C {
+  roles { manager clerk admin }
   user { id: string  tenantId: string  role: string }
-  tenancy by user.tenantId of Org
   subdomain Core {
+    tenancy using Org
     context Main {
-      aggregate Org with crudish { name: string }
-      aggregate Plan crossTenant with crudish { code: string }
-      aggregate Note with tenantOwned, auditable, crudish {
+      aggregate Org has crud { name: string }
+      aggregate Plan has crud { code: string }
+      aggregate Note is tenantOwned, auditable has crud {
         body: string
-        secret: string mask unless currentUser.role == "manager"
+        secret: string mask unless currentUser.role == manager
       }
-      aggregate Doc with tenantOwned, softDeletable, crudish { title: string }
-      aggregate Share with tenantOwned, crudish { doc: Doc id  grantee: string }
-      aggregate Shared with tenantOwned, crudish { title: string }
+      aggregate Doc is tenantOwned, softDeletable has crud { title: string }
+      aggregate Share is tenantOwned has crud { doc: Doc id  grantee: string }
+      aggregate Shared is tenantOwned has crud { title: string }
       policy {
-        allow own on Note when currentUser.role == "clerk"
+        allow own on Note when currentUser.role == clerk
         allow on Shared as s where exists Share as x where x.grantee == currentUser.tenantId
       }
-      policy { write Org requires currentUser.role == "admin" }
+      policy { write Org requires currentUser.role == admin }
     }
   }
   storage hot { type: redis }
   storage pg { type: postgres }
   resource st { for: Main, kind: state, use: pg }
-  resource ca { for: Main, kind: cache, use: hot, keyPrefix: "app", ttl: 30 }
-  deployable d { platform: node, contexts: [Main], dataSources: [st, ca], port: 3000, auth: required, serves: none
-}
+  resource ca { for: Main, kind: cache, use: hot, keyPrefix: "app", ttl: 30s }
+  deployable d { platform: node, contexts: [Main], dataSources: [st, ca], port: 3000, auth: required, serves: none tenant: user.tenantId }
 }
 `;
 
@@ -84,7 +84,7 @@ describe("cache plan", () => {
 
   it("defaults the ttl and the prefix", async () => {
     const loom = await buildLoomModel(
-      SRC.replace(`, keyPrefix: "app", ttl: 30`, "").replace("type: redis", "type: inMemory"),
+      SRC.replace(`, keyPrefix: "app", ttl: 30s`, "").replace("type: redis", "type: inMemory"),
     );
     const sys = loom.systems[0]!;
     const note = cachePlanFor(sys, sys.subdomains[0]!.contexts[0]!).cached.find(
@@ -100,18 +100,17 @@ describe("cached handler reads", () => {
   // The scaffolded twin of `cache-by-id`, plus hand-written query handlers that
   // load the same row but answer something the by-id read does not.
   const HANDLERS = `
-      repository Notes for Note
       queryHandler NoteOf(id: Note id): Note {
-        let o = Notes.get(id)
+        let o = Note.get(id)
         return o
       }
       queryHandler GatedNote(id: Note id): Note {
-        requires currentUser.role == "manager"
-        let o = Notes.get(id)
+        requires currentUser.role == manager
+        let o = Note.get(id)
         return o
       }
       queryHandler NoteBody(id: Note id): string {
-        let o = Notes.get(id)
+        let o = Note.get(id)
         return o.body
       }`;
 
@@ -121,7 +120,10 @@ describe("cached handler reads", () => {
       "utf8",
     )
       .replace("__PLATFORM__", "node")
-      .replace("      repository Items for Item", `      repository Items for Item${HANDLERS}`);
+      .replace(
+        "    context Catalog has handlers {",
+        `    context Catalog has handlers {${HANDLERS}`,
+      );
     const loom = await buildLoomModel(src);
     const sys = loom.systems[0]!;
     const ctx = sys.subdomains[0]!.contexts[0]!;

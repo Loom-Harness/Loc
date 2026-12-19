@@ -18,14 +18,14 @@ const model = (enforcement: string): string => `
 system S {
   user { id: string  tenantId: string }
   auth { ${enforcement}  oidc { issuer: "https://idp.example.com"  clientId: "app" } }
-  tenancy by user.tenantId of Org
   subdomain M {
-    context A with scaffoldHandlers {
-      aggregate Org with crudish { name: string }
-      aggregate Invoice with tenantOwned, crudish { number: string }
+    tenancy using Org
+    context A has handlers {
+      aggregate Org has crud { name: string }
+      aggregate Invoice is tenantOwned has crud { number: string }
     }
-    context B with scaffoldHandlers {
-      aggregate Claim with tenantOwned, crudish { invoice: Invoice id }
+    context B has handlers {
+      aggregate Claim is tenantOwned has crud { invoice: Invoice id }
     }
   }
 }`;
@@ -53,18 +53,18 @@ const hosted = (enforcement: string, deployables: string): string => `
 system S {
   user { id: string  tenantId: string }
   auth { ${enforcement}  oidc { issuer: "https://idp.example.com"  clientId: "app" } }
-  tenancy by user.tenantId of Org
   subdomain M {
-    context A with scaffoldHandlers {
-      aggregate Org with crudish { name: string }
-      aggregate Invoice with tenantOwned, crudish { number: string }
-      aggregate Region crossTenant with crudish { name: string }
+    tenancy using Org
+    context A has handlers {
+      aggregate Org has crud { name: string }
+      aggregate Invoice is tenantOwned has crud { number: string }
+      aggregate Region has crud { name: string }
     }
-    context B with scaffoldHandlers {
-      aggregate Claim with tenantOwned, crudish { invoice: A.Invoice id  region: A.Region id }
+    context B has handlers {
+      aggregate Claim is tenantOwned has crud { invoice: A.Invoice id  region: A.Region id }
     }
   }
-  api MApi with scaffoldApi(of: M)
+  api MApi has routes(of: M)
   storage pg { type: postgres }
   storage pg2 { type: postgres }
   resource aState { for: A, kind: state, use: pg }
@@ -82,12 +82,12 @@ async function hostedDiags(enforcement: string, deployables: string) {
 
 describe("a reference into another context the deployable reaches is checked on save", () => {
   it("reports nothing when the live backend hosts the producer on the writer's storage", async () => {
-    const d = `deployable api { platform: node  contexts: [A, B]  dataSources: [aState, bState]  serves: MApi  port: 3000  auth: required }`;
+    const d = `deployable api { platform: node  contexts: [A, B]  dataSources: [aState, bState]  serves: MApi  port: 3000  auth: required tenant: user.tenantId }`;
     expect(await hostedDiags("", d)).toEqual([]);
   });
 
   it("refuses every unreachable reference under denyByDefault, naming the fixes", async () => {
-    const d = `deployable api { platform: node  contexts: [B]  dataSources: [bState]  serves: MApi  port: 3000  auth: required }
+    const d = `deployable api { platform: node  contexts: [B]  dataSources: [bState]  serves: MApi  port: 3000  auth: required tenant: user.tenantId }
   deployable other { platform: node  contexts: [A]  dataSources: [aState]  port: 3001  serves: none }`;
     const diags = await hostedDiags("", d);
     expect(diags.map((x) => [x.severity, x.source])).toEqual([
@@ -100,7 +100,7 @@ describe("a reference into another context the deployable reaches is checked on 
   });
 
   it("warns on a tenant-scoped unreachable target under opt and errors on any other", async () => {
-    const d = `deployable api { platform: node  contexts: [A, B]  dataSources: [aState, bElsewhere]  serves: MApi  port: 3000  auth: required }`;
+    const d = `deployable api { platform: node  contexts: [A, B]  dataSources: [aState, bElsewhere]  serves: MApi  port: 3000  auth: required tenant: user.tenantId }`;
     const diags = await hostedDiags("enforcement: opt", d);
     expect(diags.map((x) => [x.severity, x.source])).toEqual([
       ["warning", "B/aggregate Claim.invoice"],
@@ -109,7 +109,7 @@ describe("a reference into another context the deployable reaches is checked on 
   });
 
   it("keeps the context-local reach on a frozen backend, which renders no foreign check", async () => {
-    const d = `deployable api { platform: python  contexts: [A, B]  dataSources: [aState, bState]  serves: MApi  port: 3000  auth: required }`;
+    const d = `deployable api { platform: python  contexts: [A, B]  dataSources: [aState, bState]  serves: MApi  port: 3000  auth: required tenant: user.tenantId }`;
     const diags = await hostedDiags("", d);
     expect(diags.map((x) => [x.severity, x.source])).toEqual([
       ["error", "B/aggregate Claim.invoice"],

@@ -1,5 +1,5 @@
 // The policy forms of the narrowing step: a level rule narrowed by `where`,
-// a `crossTenant` row rule and the `write X requires` gate.  Pins their
+// the registry rung and the `write X requires` gate.  Pins their
 // lowering into the context's policy IR — the structural shape the row-scope
 // plan reads, which no booted tier can name — and the printer's round trip.
 import { AstUtils } from "langium";
@@ -10,27 +10,36 @@ import { printStructural } from "../../src/language/print/print-structural.js";
 import { buildLoomModel } from "../_helpers/ir.js";
 import { parseRaw } from "../_helpers/parse.js";
 
-/** \`founded\` adds the rule that says who may found a tenant — a model that
- *  validates needs it; one that only lowers does not. */
+/** \`founded\` adds the rule that says who may found a tenant, and the access
+ *  record the registry rung needs — a model that validates needs them; one
+ *  that only lowers does not. */
+const FOUNDED = `
+      policy { write Org requires currentUser.role == admin }
+      aggregate AccessRecord is tenantOwned, accessRecord { }
+      policy { read AccessRecord requires currentUser.role == admin }`;
 const system = (policy: string, founded = false) => `
 system S {
+  roles { admin boss }
   user { id: string  tenantId: string  role: string }
-  tenancy by user.tenantId of Org
   subdomain M {
-    context C with scaffoldHandlers {
-      aggregate Org with crudish { name: string }
-      aggregate Doc with tenantOwned, auditable, crudish { title: string  open: bool }
-      policy { ${policy} }${founded ? '\n      policy { write Org requires currentUser.role == "admin" }' : ""}
+    tenancy using Org
+    context C has handlers {
+      aggregate Org is tenantRegistry has crud { name: string }
+      aggregate Doc is tenantOwned, auditable has crud { title: string  open: bool }
+      policy { ${policy} }${founded ? FOUNDED : ""}
     }
   }
+  storage pg { type: postgres }
+  resource st { for: C, kind: state, use: pg }
+  deployable api { platform: node contexts: [C] dataSources: [st] port: 3000 auth: required tenant: user.tenantId serves: none }
 }`;
 
 const RULES = [
-  'allow local on Doc as d when currentUser.role == "boss" where d.open',
+  "allow local on Doc as d when currentUser.role == boss where d.open",
   "allow write own on Doc as d where d.open",
-  "allow crossTenant read on Doc as d where d.title == currentUser.tenantId",
-  "allow crossTenant write on Doc as d where d.title == currentUser.tenantId",
-  'write Doc requires currentUser.role == "admin"',
+  "allow on Org when currentUser.role == boss",
+  "allow write on Org when currentUser.role == boss",
+  "write Doc requires currentUser.role == admin",
 ];
 
 async function ctxOf(policy: string) {
@@ -53,14 +62,13 @@ describe("narrowing policy forms", () => {
     expect(w.where).toBeDefined();
   });
 
-  it("lowers `allow crossTenant` rules as row rules marked cross-tenant", async () => {
-    const read = (await ctxOf(RULES[2]!)).policyRowRules[0]!;
-    expect(read).toMatchObject({ access: "read", crossTenant: true, binding: "d" });
-    const write = (await ctxOf(RULES[3]!)).policyRowRules[0]!;
-    expect(write).toMatchObject({ access: "write", crossTenant: true });
-    // A share rule carries no mark.
-    const share = (await ctxOf("allow on Doc as d where d.open")).policyRowRules[0]!;
-    expect(share.crossTenant).toBeUndefined();
+  it("lowers the registry rung as a level rule, read or write", async () => {
+    const read = await ctxOf(RULES[2]!);
+    expect(read.policyReadLevels).toMatchObject([{ aggregate: "Org", level: "crossTenant" }]);
+    expect(read.policyRowRules).toHaveLength(0);
+    const write = await ctxOf(RULES[3]!);
+    expect(write.policyWriteLevels).toMatchObject([{ aggregate: "Org", level: "crossTenant" }]);
+    expect(write.policyReadLevels).toHaveLength(0);
   });
 
   it("lowers `write X requires` as a write gate", async () => {
@@ -92,24 +100,25 @@ describe("narrowing policy forms", () => {
 describe("a delete is a write", () => {
   const guarded = (policy: string) => `
 system S {
+  roles { admin }
   user { id: string  tenantId: string  role: string }
   auth { enforcement: denyByDefault  oidc { issuer: "https://idp.example.com"  clientId: "app" } }
-  tenancy by user.tenantId of Org
   subdomain M {
-    context C with scaffoldHandlers {
+    tenancy using Org
+    context C has handlers {
       aggregate Org { name: string }
-      aggregate Doc with tenantOwned {
+      aggregate Doc is tenantOwned {
         title: string
-        create(title: string) { requires currentUser.role == "admin"  title := title }
+        create(title: string) { requires currentUser.role == admin  title := title }
         destroy { }
       }
       policy { read Doc requires true  read Org requires true  ${policy} }
     }
   }
-  api Api with scaffoldApi(of: M)
+  api Api has routes(of: M)
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable api { platform: node contexts: [C] dataSources: [st] serves: Api port: 3000 auth: required }
+  deployable api { platform: node contexts: [C] dataSources: [st] serves: Api port: 3000 auth: required tenant: user.tenantId }
 }`;
   const ungated = async (policy: string) =>
     (await validate(guarded(policy))).diagnostics

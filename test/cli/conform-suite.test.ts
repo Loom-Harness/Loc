@@ -12,19 +12,18 @@ import { buildLoomModel, generateSystemFiles } from "../_helpers/index.js";
 const SRC = `
 system H {
   user { id: guid  role: string  roles: string[]  tenantId: string }
-  tenancy by user.tenantId of Org
   auth { enforcement: opt  oidc { issuer: "https://idp.example.com/realms/x"  clientId: "web" } }
   subdomain S {
-    context Desk with scaffoldHandlers {
-      aggregate Org with tenantRegistry { name: string }
-      aggregate Ticket with tenantOwned, crudish { title: string }
-      repository Tickets for Ticket { }
+    tenancy using Org
+    context Desk has handlers {
+      aggregate Org is tenantRegistry { name: string }
+      aggregate Ticket is tenantOwned has crud { title: string }
     }
   }
-  api A with scaffoldApi(of: S)
+  api A has routes(of: S)
   storage pg { type: postgres }
   resource st { for: Desk, kind: state, use: pg }
-  deployable d { platform: node  contexts: [Desk]  dataSources: [st]  serves: A  port: 4000  auth: required }
+  deployable d { platform: node  contexts: [Desk]  dataSources: [st]  serves: A  port: 4000  auth: required tenant: user.tenantId }
 
   test e2e "a clerk" against d as { role: "clerk" } {
     let t = api.tickets.create({ title: "a" })

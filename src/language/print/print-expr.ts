@@ -167,7 +167,7 @@ export function printExpr(node: Expression): string {
     case "IdRef":
       return "id";
     case "NameRef":
-      return node.name;
+      return (node as { $sourceName?: string }).$sourceName ?? node.name;
     case "ParenExpr":
       return `(${printExpr(node.inner)})`;
     case "UnaryExpr":

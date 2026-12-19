@@ -22,7 +22,7 @@ get a backend that's quietly wrong. This is a **correctness bug**, the highest-
 priority find of an audit, and the thing the gates exist to prevent. The
 historical example (backend audit Finding F1): Python was absent from
 `LIMITED_FAMILIES` *and* the Python generator never consumed `contextFilters`, so
-a `with softDelete` / tenancy `filter` on a Python aggregate passed validation and
+a `has softDelete` / tenancy `filter` on a Python aggregate passed validation and
 emitted reads with **no WHERE scoping** — soft-deleted rows leaked and tenancy
 isolation silently vanished.
 

@@ -26,9 +26,9 @@ them was costing readers an accurate mental model.
                                          linked
          │
          ▼   ② AST macro expansion          src/macros/expander.ts
-   AST'                                ─ `with auditable(...)`,
-                                         `with softDeletable(...)`,
-                                         `with scaffold(...)` etc.
+   AST'                                ─ `is auditable`,
+                                         `is softDeletable`,
+                                         `has scaffold(...)` etc.
                                          splice synthesised members
                                          into host declarations BEFORE
                                          scope is computed, so they
@@ -165,7 +165,7 @@ shared IR vocabulary are exempt), and
 - `src/macros/api/` — the `defineMacro(...)` authoring API.
 - `src/macros/stdlib/` — stdlib macros: `scaffold` (+ `scaffoldSubdomain`
   / `scaffoldContext` / `scaffoldAggregate` /
-  `scaffoldWorkflow`), `softDelete` (+ `softDeleteByDefault`), `crudish`.
+  `scaffoldWorkflow`), `softDelete` (+ `softDeleteByDefault`), `crud`.
   The `auditable` / `softDeletable` capabilities are prelude mixins
   (`src/macros/prelude.ts`).
 - Wired by `bootMacros(shared)` in `src/language/ddd-module.ts`, which
@@ -173,7 +173,7 @@ shared IR vocabulary are exempt), and
   listener for the expander.
 
 **Inputs**
-- Raw AST from phase ① with `with X(...)` clauses present on
+- Raw AST from phase ① with `has X(...)` header items present on
   aggregates / contexts / ui modules.
 
 **Outputs**
@@ -182,7 +182,7 @@ shared IR vocabulary are exempt), and
 - Macro diagnostics drained via the validator in phase ④.
 
 **Responsibilities**
-- Look up each `with X(...)` invocation in the macro registry,
+- Look up each `has X(...)` invocation in the macro registry,
   validate its arguments, invoke `expand(...)` inside an origin
   context, and splice the returned AST nodes into the host.
 - Run *before* scope computation so the synthesised members
@@ -191,11 +191,11 @@ shared IR vocabulary are exempt), and
 **Non-responsibilities**
 - The macro expander does NOT lower or interpret IR. It is purely
   an AST → AST' rewrite. Macros that need IR-level introspection
-  (e.g. `with crudish(...)`) inspect the host AST, not the IR.
+  (e.g. `has crud(...)`) inspect the host AST, not the IR.
 
 **Relationship to the capability surface.** The
 `softDelete` / etc. macros don't emit a parallel machinery — they
-expand into ordinary `filter` / `stamp` / `implements` AST nodes
+expand into ordinary `filter` / `stamp` AST nodes and `is` header items
 (the capability source surface described in
 [`docs/capabilities.md`](capabilities.md)).  The lowerer's
 `lowerContext` pass then propagates the context-scope capability
@@ -363,7 +363,7 @@ sub-pass runs once per `lowerModel` call:
 The per-declaration-kind lowerers were extracted into sibling leaf modules
 it imports (the graph is acyclic — leaves never import `lower.ts`):
 `lower-platform.ts` (design/platform qualification), `lower-requirements.ts`,
-`lower-capabilities.ts` (filter/stamp/implements collection),
+`lower-capabilities.ts` (filter/stamp collection),
 `lower-members.ts` (shared `lowerField` / `lowerDerived` / `lowerInvariant` /
 `lowerFunction` / `lowerContainment` + `lowerOperation` / `lowerCreate` /
 `lowerDestroy` / `lowerApply` action bodies),
@@ -449,7 +449,7 @@ the same import direction.
 There is **no inline-primitive expansion sub-pass** any more. Every scaffold
 page — the per-aggregate list/new/detail, the workflow pages, *and* the
 `Home` / `WorkflowsIndex` dashboards — carries its full
-walker-stdlib body directly from the `with scaffold(...)` macro
+walker-stdlib body directly from the `has scaffold(...)` macro
 (`src/macros/stdlib/scaffold/_body-builders.ts`), so the LoomModel returned by
 `lowerModel(...)` already has complete page bodies and no sentinels.
 
@@ -936,8 +936,8 @@ fails generation on a binding site it does not recognise.
 | `form-helpers.ts` | Form seeding and `Controller` need over the shared form model: `formSeedTs` (a form's `defaultValues` from its `FormSpec` — record prefill, declared default, or the kind's zero), `needsController`, the `X id` picker targets. |
 | `pages-emitter.ts` | Page shell: wraps the walker's body TSX with `useForm`/mutation-hook/`useParams`/import declarations the body recorded on the walk context. |
 | `page-objects-builder.ts` / `walker-page-objects.ts` | Per-aggregate Playwright page-object class — keyed off the `data-testid` strings every primitive threads through (`testid:` named arg). |
-| `layouts-emitter.ts` | Per-layout shell (`<Outlet/>` wrappers, header/footer, sidebar slots). |
-| `menu-emitter.ts` | Sidebar / nav menu from `menu:` declarations + scaffold defaults. |
+| `frames-emitter.ts` | The `frame:` / `subframe:` clauses: the ui's shell and each area's layout route. |
+| `menu-emitter.ts` | The default shell's sidebar from the scaffold defaults and the custom pages. |
 | `walker/tsx-target.ts` | `WalkerTarget` implementation for TSX — state read/write, navigation, API call lowering, `match` rendering.  Imported by `body-walker.ts`. |
 | `walker/import-lines.ts` / `page-shell.ts` / `data-grid-child.ts` / `shared/` | Walker helpers — deduped import lines, page-shell wrapping, data-grid child rendering, shared argument helpers. The per-aggregate API module and the workflow and projection modules come from the shared `src/generator/_frontend/` emitters (`api-module.ts`, `workflows-module.ts`, `projections-module.ts`). |
 | `templating/` | Procedural TSX assembly helpers shared across the walker. |

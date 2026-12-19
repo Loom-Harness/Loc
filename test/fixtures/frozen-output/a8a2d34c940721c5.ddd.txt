@@ -1,18 +1,17 @@
 
       system Demo {
         subdomain M {
-          context C with scaffoldHandlers {
+          context C has handlers {
             valueObject Cost { amount: decimal currency: string }
             aggregate Wallet {
               balance: Cost
               derived display: string = "wallet"
               operation topUp(amount: Cost) { balance := amount }
             }
-            repository Wallets for Wallet { }
           }
         }
-        api DemoApi with scaffoldApi(of: M)
-        ui DemoUi with scaffold(subdomains: [M]) {}
+        api DemoApi has routes(of: M)
+        ui DemoUi has scaffold(subdomains: [M]) {}
         storage loomDb { type: postgres }
         resource cState { for: C, kind: state, use: loomDb }
         deployable phoenixApp {

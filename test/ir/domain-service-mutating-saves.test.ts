@@ -26,7 +26,6 @@ const SRC = `
       }
       derived label: string = holder
     }
-    repository Accounts for Account { }
 
     // mutating tier — mutates the passed-in aggregate args via their own ops.
     domainService Transfer {
@@ -45,8 +44,8 @@ const SRC = `
 
     workflow MoveMoney transactional {
       create(src: Account id, dst: Account id, amount: decimal) {
-        let s = Accounts.get(src)
-        let d = Accounts.get(dst)
+        let s = Account.get(src)
+        let d = Account.get(dst)
         Transfer.run(s, d, amount)
       }
     }
@@ -54,7 +53,7 @@ const SRC = `
     // A workflow whose only service call is read-only — nothing to save.
     workflow LookAtIt transactional {
       create(one: Account id) {
-        let a = Accounts.get(one)
+        let a = Account.get(one)
         Inspect.describe(a)
       }
     }

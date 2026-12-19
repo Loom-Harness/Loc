@@ -86,6 +86,10 @@ export const NODE_FILES = {
 
 /** `platform/obs/<name>.ts`. */
 export const obsFile = (name: string): string => `platform/obs/${name}.ts`;
+/** `platform/scheduler/<name>.ts`. */
+export const schedulerFile = (name: string): string => `platform/scheduler/${name}.ts`;
+/** `platform/outbox/<name>.ts`. */
+export const outboxFile = (name: string): string => `platform/outbox/${name}.ts`;
 /** `platform/auth/<name>.ts`. */
 export const authFile = (name: string): string => `platform/auth/${name}.ts`;
 /** `platform/resources/<name>.ts`. */
@@ -96,6 +100,8 @@ export const NODE_MODULES: { readonly [K in keyof typeof NODE_FILES]: string } =
   Object.entries(NODE_FILES).map(([k, p]) => [k, mod(p)]),
 ) as never;
 export const obsModule = (name: string): string => mod(obsFile(name));
+export const schedulerModule = (name: string): string => mod(schedulerFile(name));
+export const outboxModule = (name: string): string => mod(outboxFile(name));
 export const authModule = (name: string): string => mod(authFile(name));
 export const resourceModule = (name: string): string => mod(resourceFile(name));
 

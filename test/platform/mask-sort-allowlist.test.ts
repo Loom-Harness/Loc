@@ -30,23 +30,23 @@ const BACKENDS = ["node", "dotnet", "java", "python", "elixir"] as const;
 type Backend = (typeof BACKENDS)[number];
 
 /** Two masked fields and two unmasked scalar siblings on one aggregate, with a
- *  paged list read (`with crudish` supplies the `all` route every backend's
+ *  paged list read (`has crud` supplies the `all` route every backend's
  *  sort whitelist is emitted for). */
 const maskedSortDdd = (platform: Backend): string => `
 system MaskedSort {
+  roles { admin }
   user { id: string  role: string }
   subdomain People {
-    context Staff with scaffoldHandlers {
-      aggregate Employee with crudish {
+    context Staff has handlers {
+      aggregate Employee has crud {
         name: string
         grade: int = 1
-        salary: decimal mask unless currentUser.role == "admin"
-        nationalId: string mask unless currentUser.role == "admin"
+        salary: decimal mask unless currentUser.role == admin
+        nationalId: string mask unless currentUser.role == admin
       }
-      repository Employees for Employee { }
     }
   }
-  api StaffApi with scaffoldApi(of: People)
+  api StaffApi has routes(of: People)
   storage pg { type: postgres }
   resource staffState { for: Staff, kind: state, use: pg }
   deployable d {

@@ -9,24 +9,24 @@
 // org.  The deployable platform is substituted per leg.
 system EventOrg {
   user { id: string  tenantId: string  role: string }
-
-  tenancy by user.tenantId of Org
+  roles { admin }
 
   subdomain Core {
-    context Billing with scaffoldHandlers {
-      aggregate Org with crudish {
+    tenancy using Org
+    context Billing has handlers {
+      aggregate Org has crud {
         name: string
       }
-      aggregate Invoice with tenantOwned, crudish {
+      aggregate Invoice is tenantOwned has crud {
         number: string
       }
-      aggregate Plan crossTenant with crudish {
+      aggregate Plan has crud {
         code: string
         operation note() {
           emit PlanNoted { plan: this.id }
         }
       }
-      event PlanNoted { plan: Plan id }
+      event PlanNoted is tenantOwned { plan: Plan id }
 
       // A fold over a tenant event: one row per org and plan.
       projection Notes keyed by plan {
@@ -37,10 +37,10 @@ system EventOrg {
         }
       }
       // Who may found a tenant: the registry's create is the root-org create.
-      policy { write Org requires currentUser.role == "admin" }
+      policy { write Org requires currentUser.role == admin }
     }
   }
-  api CoreApi with scaffoldApi(of: Core)
+  api CoreApi has routes(of: Core)
   storage primary { type: postgres }
   resource billingState { for: Billing, kind: state, use: primary }
   deployable d {
@@ -50,6 +50,7 @@ system EventOrg {
     serves: CoreApi
     port: 4000
     auth: required
+    tenant: user.tenantId
   }
 
   test e2e "a tenant event raised on shared data folds under the raiser's org" against d {

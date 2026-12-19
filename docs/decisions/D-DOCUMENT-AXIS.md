@@ -51,20 +51,19 @@ in #724 — `shape: relational` == old `normalised(true)`, `shape: document`
   every `.ddd` source in the repository is rewritten in the same change.
 - **All** aggregate-level config lives on the **header**
   (`with`, `extends`, `persistedAs: …`,
-  `shape: …`, `inheritanceUsing: …`; bare `abstract`/`crossTenant`).
+  `shape: …`, `inheritanceUsing: …`; bare `abstract`).
   **Nothing configures in the body** — the body holds members only.
   (The enum-axis modifiers were drafted as *paren* calls
   `persistedAs(eventLog)`; **M-T5.17 phase 2 cut them over to colon
-  clauses** — order-independent — and hoisted `crossTenant` to lead
-  beside `abstract`. The paren form and the trailing `crossTenant` no
-  longer parse; the `ids` clause was removed outright.)
+  clauses** — order-independent. The paren form does not parse; the
+  `ids` clause was removed outright.)
 - New `json` **primitive field type** — opaque JSONB; a leaf in
   `wireShape` (never expanded/diffed).
 - **Rejected:** `document` as an aggregate peer. **Deferred:** a
   dedicated `document` value-type. **Dropped:** a per-containment
   `as document/table` hint.
 - ES + document needs **no new `kind`**: a `kind: eventLog` binding +
-  a `kind: snapshot` (or `state`) binding carrying `shape: document`.
+  a `kind: state` binding carrying `shape: document`.
 - **No dedicated Marten backend.** "Store as a document" is *the
   aggregate read model in one JSONB column*, which every backend's ORM
   already supports — so the `document` shape is a **mode added to the

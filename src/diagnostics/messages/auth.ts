@@ -16,7 +16,6 @@ type GateRule = { name: unknown; verb: unknown; aggregate: unknown };
 export const segments = [
   "policy",
   "auth",
-  "permission",
   "requires",
   "mask",
   "sensitive",
@@ -66,15 +65,6 @@ export const messages = {
   "loom.user-visible-concat": (p: { type: unknown }) =>
     `String concatenation in a user-visible '${p.type}' slot won't translate to languages with different word order, plural rules, or formatting. ` +
     'Use a backtick template interpolation — e.g. `Order {order.id}` rather than "Order " + order.id.',
-
-  // ----------------------------------------------------------------------
-  // src/language/validators/permissions.ts
-  // ----------------------------------------------------------------------
-  "loom.permission-implies-self": (p: { name: unknown }) =>
-    `permission '${p.name}' cannot 'implies' itself.`,
-  "loom.permission-implies-unknown": (p: { name: unknown; target: unknown; subName: unknown }) =>
-    `permission '${p.name}' implies '${p.target}', which is not a permission declared ` +
-    `in subdomain '${p.subName}'. Declare it in a 'permissions { … }' block, or fix the name.`,
 
   // ----------------------------------------------------------------------
   // src/language/validators/policy-fn.ts
@@ -213,7 +203,7 @@ export const messages = {
     opName: unknown;
     macroName: unknown;
   }) =>
-    `denyByDefault: '${p.name}.${p.opName}' is reachable on an 'auth: required' deployable but declares no \`requires\` gate. Its body comes from \`with ${p.macroName}(...)\`, so there is no member here to add one to — name the gate as a \`policy\` and hand it to the macro (\`with ${p.macroName}(requires: <Policy>)\`), or drop \`with ${p.macroName}\` and hand-write the member with its own \`requires\`.`,
+    `denyByDefault: '${p.name}.${p.opName}' is reachable on an 'auth: required' deployable but declares no \`requires\` gate. Its body comes from \`has ${p.macroName}(...)\`, so there is no member here to add one to — name the gate as a \`policy\` and hand it to the macro (\`has ${p.macroName}(requires: <Policy>)\`), or drop \`has ${p.macroName}\` and hand-write the member with its own \`requires\`.`,
   "loom.default-deny-ungated#denybydefault-workflow": (p: { label: unknown }) =>
     `denyByDefault: workflow '${p.label}' is reachable on an 'auth: required' deployable but declares no \`requires\` gate. Add a \`requires <expr>\` (use \`requires true\` to allow anonymous access).`,
   "loom.default-deny-ungated#denybydefault-find-is-reachable": (p: {
@@ -263,7 +253,7 @@ export const messages = {
     `event-sourced create route gateable in place is mission M-T3.16.`,
   "loom.default-deny-ungated#denybydefault-projection": (p: { name: unknown }) =>
     `denyByDefault: projection '${p.name}' is served as a read endpoint on an 'auth: required' deployable but declares no \`requires\` gate. Add a \`requires <expr>\` after its declaration header (use \`requires true\` to allow anonymous access).`,
-  // Same rule, but the projection came from a MACRO (`scaffoldDashboard`),
+  // Same rule, but the projection came from a MACRO (`dashboard`),
   // which copies the source aggregate's policy read gate onto it — so the
   // missing gate is that policy rule, and the fix is to write it.
   "loom.default-deny-ungated#denybydefault-projection-macro": (p: {
@@ -271,7 +261,7 @@ export const messages = {
     macroName: unknown;
     source: unknown;
   }) =>
-    `denyByDefault: projection '${p.name}' (from \`with ${p.macroName}\`) is served as a read endpoint on an 'auth: required' deployable but has no read gate — it summarises '${p.source}', which declares no \`policy { read ${p.source} requires <expr> }\` rule. Add that rule to the context: \`${p.macroName}\` copies it onto the projection, and it gates every other read of '${p.source}' too (use \`requires true\` to allow anonymous access).`,
+    `denyByDefault: projection '${p.name}' (from \`has ${p.macroName}\`) is served as a read endpoint on an 'auth: required' deployable but has no read gate — it summarises '${p.source}', which declares no \`policy { read ${p.source} requires <expr> }\` rule. Add that rule to the context: \`${p.macroName}\` copies it onto the projection, and it gates every other read of '${p.source}' too (use \`requires true\` to allow anonymous access).`,
   "loom.default-deny-ungated#denybydefault-workflow-instances": (p: { name: unknown }) =>
     `denyByDefault: workflow '${p.name}' serves its instance reads (\`/workflows/${String(p.name).toLowerCase()}/instances\`) on an 'auth: required' deployable but declares no \`requires\` gate. Add a \`requires <expr>\` to the workflow header (use \`requires true\` to allow anonymous access) — it gates the READS; the command entries keep their own body gates.`,
   "loom.default-deny-ungated#denybydefault-handler": (p: {
@@ -497,15 +487,15 @@ export const messages = {
     aggregate: unknown;
   }) =>
     `policy in context '${p.name}': \`${p.source}\` targets '${p.aggregate}', which ` +
-    `is not \`with tenantOwned\`.  A read rule composes with the tenant floor, so it applies only ` +
-    `to tenant-owned aggregates (crossTenant / unscoped / the registry have no tenant scope).`,
+    `is not \`is tenantOwned\`.  A read rule composes with the tenant floor, so it applies only ` +
+    `to tenant-owned aggregates (shared data and the registry have no tenant scope).`,
   "loom.policy-target-not-tenant-owned#row": (p: {
     name: unknown;
     source: unknown;
     aggregate: unknown;
   }) =>
     `policy in context '${p.name}': \`${p.source}\` targets '${p.aggregate}', which is neither ` +
-    `\`with tenantOwned\` nor the tenant registry.  Its default visibility is already every ` +
+    `\`is tenantOwned\` nor the tenant registry.  Its default visibility is already every ` +
     `row, so a row rule would add nothing; narrow it with \`deny\` or a \`filter\` instead.`,
   "loom.policy-target-not-tenant-owned#write": (p: {
     name: unknown;
@@ -513,7 +503,7 @@ export const messages = {
     aggregate: unknown;
   }) =>
     `policy in context '${p.name}': \`${p.source}\` targets '${p.aggregate}', which ` +
-    `is not \`with tenantOwned\`.  A write rule composes with the tenant floor, so it applies only ` +
+    `is not \`is tenantOwned\`.  A write rule composes with the tenant floor, so it applies only ` +
     `to tenant-owned aggregates.`,
   // Row rules, `when` and `own` (D-SHARING) — src/ir/validate/checks/policy-scope-checks.ts
   // ----------------------------------------------------------------------
@@ -521,7 +511,7 @@ export const messages = {
   // ----------------------------------------------------------------------
   "loom.policy-share-not-shareable": (p: { source: unknown; aggregate: unknown }) =>
     `\`${p.source}\`: '${p.aggregate}' is not \`shareable\` — there is no share to gate.  ` +
-    `Add \`with shareable\` to '${p.aggregate}', or drop the rule.`,
+    `Add \`has shareable\` to '${p.aggregate}', or drop the rule.`,
   "loom.policy-row-not-queryable": (p: { source: unknown; why: unknown }) =>
     `\`${p.source}\`: the row predicate is compiled into every read of the aggregate, so it ` +
     `must be queryable — ${p.why}.  Use field comparisons, \`exists <Aggregate> as s where …\` ` +
@@ -535,13 +525,17 @@ export const messages = {
     `may only compare \`currentUser\` claims with each other, literals or enum values ` +
     `(\`==\` / \`!=\`, combined with \`&&\` / \`||\` / \`!\`) — ${p.why}.  A condition on ` +
     `the row is a row rule: \`allow on <Aggregate> as x where …\`.`,
+  "loom.policy-rung-not-registry": (p: { source: unknown; target: unknown }) =>
+    `\`${p.source}\`: a rule with no level and no row (\`allow [write] on X when …\`) is the registry ` +
+    `rung, and '${p.target}' is not the \`is tenantRegistry\` aggregate.  Another org's rows are ` +
+    `reached through a share record (\`allow on ${p.target} as x where exists S as s where …\`), or by ` +
+    `entering the org through the registry rung on the registry; a handler that must read every org's ` +
+    `rows says so in code: \`${p.target}.all() ignoring tenantOwned\`, behind a permission.`,
   "loom.policy-cross-tenant-unanchored": (p: { source: unknown; why: unknown }) =>
-    `\`${p.source}\`: a \`crossTenant\` rule must tie each alternative to the caller's tenancy data ` +
-    `(the tenancy claim, \`organizationContext\`, or a share record), but ${p.why}.`,
-  "loom.policy-cross-tenant-unanchored#share": (p: { source: unknown; why: unknown }) =>
     `\`${p.source}\`: a row rule outside the caller's level must go through a share record its row's ` +
     `org wrote for this caller (\`exists S as s where s.tenantId == x.tenantId && s.<grantee> == ` +
-    `currentUser.<claim>\`, S \`tenantOwned\`), but ${p.why}.  To narrow the caller's own rows, write ` +
+    `currentUser.<claim>\`, S \`tenantOwned\`), but ${p.why}.  Every org's registry row is reached through the registry rung ` +
+    `instead (\`allow on <Registry> when …\`).  To narrow the caller's own rows, write ` +
     `a level rule: \`allow local on X as x where …\`.`,
   "loom.policy-cross-tenant-unanchored#why": (p: { kind: unknown; record: unknown }) =>
     ({
@@ -549,11 +543,10 @@ export const messages = {
       unanchored: `the share record '${p.record}' is not tied to the shared row's org (add \`s.tenantId == x.tenantId\`)`,
       unaddressed: `the share record '${p.record}' names no caller, so it opens the row to everyone`,
       "record-writable": `the share record '${p.record}' may be written outside its own org, so its grants can be forged`,
-      "no-tenancy-anchor": "an alternative compares no tenancy data; a role or user id never does",
     })[String(p.kind)] ?? String(p.kind),
   "loom.policy-own-no-creator": (p: { source: unknown; aggregate: unknown }) =>
     `\`${p.source}\`: 'own' admits the rows the caller created, but '${p.aggregate}' records no ` +
-    `creator.  Add \`with auditable\` (its \`createdBy\` is stamped from the principal).`,
+    `creator.  Add \`is auditable\` (its \`createdBy\` is stamped from the principal).`,
   "loom.policy-scope-inheritance-unsupported": (p: { source: unknown; aggregate: unknown }) =>
     `\`${p.source}\`: '${p.aggregate}' is part of an inheritance hierarchy, whose read scope is ` +
     `hosted on the hierarchy root; row rules, \`own\` and \`when\` are not composed there.  ` +

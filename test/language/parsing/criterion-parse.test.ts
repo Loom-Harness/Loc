@@ -9,17 +9,15 @@ import { parseString } from "../../_helpers/parse.js";
 describe("parsing — criterion declaration", () => {
   it("parses parameterless, parameterised, block, and bool-candidate forms", async () => {
     const { model, errors } = await parseString(`
-      system S { user { role: string } }
+      system S { roles { manager } user { role: string } }
       context Sales {
         enum OrderStatus { Draft, Confirmed, Closed }
         aggregate Customer { active: bool  region: string }
         aggregate Order { status: OrderStatus }
-        repository Customers for Customer { }
-        repository Orders for Order { }
 
         criterion ActiveCustomer of Customer = active
         criterion InRegion(region: string) of Customer = region == region
-        criterion HasManagerRole of bool = currentUser.role == "manager"
+        criterion HasManagerRole of bool = currentUser.role == manager
         criterion CanForceClose of Order = status != Closed
       }
     `);
@@ -39,7 +37,6 @@ describe("parsing — criterion declaration", () => {
     const { model, errors } = await parseString(`
       context Sales {
         aggregate Order { region: string }
-        repository Orders for Order { }
         criterion InRegion(rgn: string) of Order as o = o.region == rgn
       }
     `);
@@ -53,7 +50,6 @@ describe("parsing — criterion declaration", () => {
     const { errors } = await parseString(`
       context Sales {
         aggregate Customer { active: bool  region: string }
-        repository Customers for Customer { }
         criterion ActiveCustomer of Customer = active
         criterion InRegion(region: string) of Customer = region == region
         criterion EligibleEu of Customer = ActiveCustomer && InRegion("EU")

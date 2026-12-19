@@ -13,12 +13,11 @@ import { parseString } from "../_helpers/parse.js";
 const model = (body: string) => `
 system R { subdomain S { context C {
   enum St { Open, Done }
-  aggregate Case with crudish {
+  aggregate Case has crud {
     title: string
     status: St
 ${body}
   }
-  repository Cases for Case { }
 } } }
 `;
 

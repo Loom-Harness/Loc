@@ -8,8 +8,8 @@
 // `mix compile --warnings-as-errors`.
 system VanillaEmbedParts {
   subdomain Core {
-    context Shop with scaffoldHandlers {
-      aggregate Order shape: embedded {
+    context Shop has handlers {
+      aggregate Order {
         code: string
         contains lines: Line[]
         entity Line { sku: string  qty: int }
@@ -17,13 +17,12 @@ system VanillaEmbedParts {
           lines += Line { sku: sku, qty: qty }
         }
       }
-      repository Orders for Order { }
       criterion OrdersByCode(c: string) of Order = this.code == c
     }
   }
-  api CatalogApi with scaffoldApi(of: Core)
+  api CatalogApi has routes(of: Core)
   storage pg { type: postgres }
-  resource orderState { for: Shop, kind: state, use: pg }
+  resource orderState { for: Shop, kind: state, use: pg, shape: { Order: embedded } }
   deployable api {
     platform: elixir
     design: coreComponents

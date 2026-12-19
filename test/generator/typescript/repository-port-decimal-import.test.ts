@@ -12,20 +12,19 @@ import { generateSystemFiles } from "../../_helpers/generate.js";
 const withMoneyFind = `
 system Shop {
   subdomain Sales {
-    context Catalog with scaffoldHandlers {
-      aggregate Product with crudish {
+    context Catalog has handlers {
+      aggregate Product has crud {
         name: string
         price: money
       }
-      repository Products for Product { }
       criterion ProductsByFloorPrice(whole: money) of Product = this.price.floor() == whole
       queryHandler ListByFloorPrice(whole: money): Product[] {
-        let r = Products.all(ProductsByFloorPrice(whole))
+        let r = Product.all(ProductsByFloorPrice(whole))
         return r
       }
     }
   }
-  api ShopApi with scaffoldApi(of: Sales)
+  api ShopApi has routes(of: Sales)
   storage primary { type: postgres }
   resource catalogState { for: Catalog, kind: state, use: primary }
   deployable d {
@@ -44,8 +43,8 @@ const withoutMoneyFind = withMoneyFind
     "criterion ProductsByName(q: string) of Product = this.name == q",
   )
   .replace(
-    "ListByFloorPrice(whole: money): Product[] {\n        let r = Products.all(ProductsByFloorPrice(whole))",
-    "ListByName(q: string): Product[] {\n        let r = Products.all(ProductsByName(q))",
+    "ListByFloorPrice(whole: money): Product[] {\n        let r = Product.all(ProductsByFloorPrice(whole))",
+    "ListByName(q: string): Product[] {\n        let r = Product.all(ProductsByName(q))",
   );
 
 function portsFile(files: Map<string, string>): string {

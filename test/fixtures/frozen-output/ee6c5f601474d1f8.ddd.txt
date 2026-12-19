@@ -1,13 +1,12 @@
 
 system Ops {
-  api A with scaffoldApi(of: S)
-  subdomain S { context C with scaffoldHandlers {
+  api A has routes(of: S)
+  subdomain S { context C has handlers {
     aggregate Order {
       note: string
       derived display: string = note
       operation addNote(text: string) { note := text }
     }
-    repository Orders for Order {}
   } }
   storage db { type: postgres }
   resource st { for: C, kind: state, use: db }

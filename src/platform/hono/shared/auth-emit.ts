@@ -14,8 +14,19 @@ import { renderPrincipalCopyModule } from "../../../generator/typescript/emit/au
 import { authFile, authModule, barrel, obsModule } from "../../../generator/typescript/layout.js";
 import { renderTsType } from "../../../generator/typescript/render-expr.js";
 import { accessRecord } from "../../../ir/plan/access-record.js";
+import { systemHasCrossOrgEmits } from "../../../ir/plan/cross-org-emit.js";
+import {
+  type EffectivePermissionsPlan,
+  effectivePermissions,
+  roleGrantsTable,
+} from "../../../ir/plan/effective-permissions.js";
 import { membershipAdmitsSwitch, membershipRole } from "../../../ir/plan/membership-role.js";
 import { principalCopy } from "../../../ir/plan/principal-copy.js";
+import {
+  type ServicePrincipalPlan,
+  servicePrincipals,
+  usesWithUser,
+} from "../../../ir/plan/service-principals.js";
 import type {
   AuthIR,
   AuthValueIR,
@@ -38,6 +49,7 @@ import {
   ACCESS_REASON_HEADER,
   ACCESS_REASON_MAX_LENGTH,
   ORG_CONTEXT_HEADER,
+  PRINCIPAL_ROLE,
   TENANT_PATH_HEADER,
 } from "../../../util/principal.js";
 import {
@@ -90,7 +102,7 @@ export function emitAuthFiles(
   if (!sys.user) return;
   const membership = membershipRole(sys) !== undefined;
   const oidc = sys.auth;
-  // The tenancy claim field, when the system declares `tenancy by …`.
+  // The tenancy claim field, when the system declares `tenancy using …`.
   const tenantClaim = sys.tenancy?.claimField;
   // The operating-scope facts (`organizationContext`): the switch gate is
   // emitted only when the system declares tenancy and something in it reads
@@ -115,6 +127,9 @@ export function emitAuthFiles(
       membershipExempt,
       recordsAccess,
       membershipAdmitsSwitch(sys, hostedContextNames) !== undefined,
+      effectivePermissions(sys),
+      { list: servicePrincipals(sys), used: usesWithUser(sys) },
+      systemHasCrossOrgEmits(sys),
     ),
   );
   out.set(authFile("openapi-security"), renderOpenApiSecurity(!!oidc, plan.gate));
@@ -526,6 +541,9 @@ function renderMiddleware(
   membershipExempt: readonly string[],
   recordsAccess: boolean,
   admitsMember: boolean,
+  grants: EffectivePermissionsPlan | undefined,
+  principals: PrincipalsSeam,
+  crossOrg: boolean,
 ): string {
   const orgContext = plan.gate;
   const host = !!plan.registry;
@@ -605,6 +623,9 @@ function renderMiddleware(
     : arrayClaimDefaults.length > 0
       ? `const user: User = { ${claimsSpread} };`
       : `const user: User = claims;`;
+  // Without a membership aggregate the token's role is the caller's role, and
+  // its catalogue grants join the token's permissions (`effectivePermissions`).
+  const tokenRoleGrants = grants?.source === "token-role" ? `\n  addTokenRoleGrants(user);` : "";
   // The same derivation for a principal built OUTSIDE a request (a context
   // integration test): no header, so the operating org is the home org.
   const buildPrincipal = orgContext
@@ -807,7 +828,7 @@ export function membershipRoleMiddleware(roles: MembershipRoles) {
       );
       if (!exempt${recordsAccess && admitsMember ? ' && c.get("accessEntry") !== true' : ""}) return membershipForbidden(c);
     }
-    (user as { role?: string | null }).role = role;
+    (user as { role?: string | null }).role = role;${grants?.source === "membership" ? "\n    applyRolePermissions(user, role);" : ""}
     await next();
   });
 }
@@ -850,7 +871,7 @@ export function routeKey(method: string, path: string): string {
 }
 
 ${orgContextSeam}
-
+${grants ? renderRoleGrantsSeam(grants) : ""}
 /** Hono middleware that decodes the request's JWT into a User, attaches it
  *  to the ambient RequestContext (the one source of truth, readable by
  *  non-HTTP code via \`requireCurrentUser()\`), and also stashes it on the
@@ -914,7 +935,7 @@ export const authMiddleware = createMiddleware<{
   } catch${oidc ? "" : " (err)"} {
 ${oidc ? "" : "    if (err instanceof MalformedDevClaimsError) return malformedDevClaims(c, err.message);\n"}    return unauthorized(c);
   }
-  ${buildUser}
+  ${buildUser}${tokenRoleGrants}
   // Attach the principal to the ambient frame (read by non-HTTP code via
   // requireCurrentUser) and to the Hono context (read by route handlers
   // that hold \`c\`).
@@ -944,7 +965,7 @@ export function requireCurrentUser(): User {
  *  \`requireCurrentUser()\` reader under it (tenant stamps, scope filters,
  *  gates) sees that principal. */
 export async function runAsUser<T>(claims: UserClaims, fn: () => Promise<T>): Promise<T> {
-  ${buildPrincipal}
+  ${buildPrincipal}${tokenRoleGrants}
   return requestContextStore.run(
     {
       correlationId: randomUUID(),
@@ -966,7 +987,7 @@ export async function runAsUser<T>(claims: UserClaims, fn: () => Promise<T>): Pr
  *  \`runAsUser\`) — a test body's \`as { … }\` line, after which every
  *  ambient-principal reader sees the new principal. */
 export async function actAsUser(claims: UserClaims): Promise<void> {
-  ${buildPrincipal}
+  ${buildPrincipal}${tokenRoleGrants}
   const ctx = requestContext();
   if (ctx == null) throw new Error("actAsUser needs an ambient frame — call it inside runAsUser.");
   ctx.currentUser = user;${
@@ -976,7 +997,46 @@ export async function actAsUser(claims: UserClaims): Promise<void> {
       : ""
   }
 }
-${renderSystemPrincipal(user, tenantClaim, plan)}`;
+${renderSystemPrincipal(user, tenantClaim, plan, grants, principals, crossOrg)}`;
+}
+
+/** The role-grants module section (`effectivePermissions`): the catalogue's
+ *  grants table and the helpers that compose a frame's permissions from it. */
+function renderRoleGrantsSeam(plan: EffectivePermissionsPlan): string {
+  const field = plan.field;
+  const table = `/** The grants of each role of the \`roles { … }\` catalogue. */
+const ROLE_GRANTS: Readonly<Record<string, readonly string[]>> = ${JSON.stringify(roleGrantsTable(plan))};
+`;
+  if (plan.source === "token-role") {
+    return `${table}
+/** Without a membership aggregate the token's \`role\` is the caller's role:
+ *  its catalogue grants join the token's permissions.  A role outside the
+ *  catalogue grants nothing. */
+function addTokenRoleGrants(user: User): void {
+  const role = (user as { role?: unknown }).role;
+  const extra = typeof role === "string" && Object.hasOwn(ROLE_GRANTS, role) ? ROLE_GRANTS[role] : [];
+  if (extra.length > 0) user.${field} = [...new Set([...(user.${field} ?? []), ...extra])];
+}
+`;
+  }
+  return `${table}
+/** The token's own permissions, kept on the principal (a symbol key: never
+ *  serialized) so a frame in which the caller is no member restores them. */
+const TOKEN_PERMISSIONS: unique symbol = Symbol("tokenPermissions");
+
+/** Set \`user\`'s permissions for its role in the operating org: a member's
+ *  permissions are the role's grants, which replace the token's; a caller with
+ *  no membership there (an exempt tenant-less route, a registry-rung entry, a
+ *  \`with currentTenant\` frame in an org they do not belong to) keeps the
+ *  token's.  A role outside the catalogue grants nothing. */
+function applyRolePermissions(user: User, role: string | null): void {
+  const own = user as unknown as { [TOKEN_PERMISSIONS]?: string[] };
+  if (own[TOKEN_PERMISSIONS] === undefined) own[TOKEN_PERMISSIONS] = [...(user.${field} ?? [])];
+  const token = own[TOKEN_PERMISSIONS];
+  user.${field} =
+    role === null ? [...token] : Object.hasOwn(ROLE_GRANTS, role) ? [...ROLE_GRANTS[role]] : [];
+}
+`;
 }
 
 /** `systemPrincipal()` — the principal an event reactor runs as (ruling D1,
@@ -993,6 +1053,9 @@ function renderSystemPrincipal(
   user: UserIR,
   tenantClaim: string | undefined,
   plan: OrgContextPlan,
+  grants: EffectivePermissionsPlan | undefined,
+  principals: PrincipalsSeam,
+  crossOrg: boolean,
 ): string {
   const orgContext = plan.gate;
   const idField = actorIdField(user);
@@ -1125,8 +1188,13 @@ function renderSystemPrincipal(
     `    next = { ...user${tenantClaim ? `, ${snakeToCamel(tenantClaim)}: target as unknown as UserClaims["${snakeToCamel(tenantClaim)}"]` : ""}${orgContext ? ", operatingOrg: target" : ""} };`,
     ...(idField
       ? [
-          "    if (orgRoleLookup !== null) {",
+          principals.list.length > 0
+            ? `    if (orgRoleLookup !== null && !Object.hasOwn(SERVICE_PRINCIPALS, String(user.${idField}))) {`
+            : "    if (orgRoleLookup !== null) {",
           `      (next as { role?: string | null }).role = await orgRoleLookup(String(user.${idField}), target);`,
+          ...(grants?.source === "membership"
+            ? ["      applyRolePermissions(next, (next as { role?: string | null }).role ?? null);"]
+            : []),
           "    }",
         ]
       : []),
@@ -1135,9 +1203,12 @@ function renderSystemPrincipal(
     '    { event: "org-override", provider: "organizationContext.org", value: target, site: entry.site, fromOrgless: before?.tenant == null, causedBy },',
     '    "org override",',
     "  );",
+    ...(crossOrg ? ["  sendingOrg.set(next, before?.tenant ?? null);"] : []),
     "  if (ctx === undefined || ctx === null) return runAsEventOrigin({ tenant: target, causedBy }, () => fn(next));",
     "  return requestContextStore.run({ ...ctx, currentUser: next }, () => fn(next));",
     "}",
+    ...renderRunAsPrincipal(user, grants, principals),
+    ...(crossOrg ? renderCrossOrgEmit() : []),
     "",
     "/** Run `fn` with the event origin of a tenant-owned ROW: the outbox capture,",
     " *  the channel envelope and a tenant-scoped fold read the ambient origin, so",
@@ -1766,4 +1837,145 @@ function stubValueForType(t: TypeIR): string {
 
 function snakeToCamel(name: string): string {
   return name.replace(/_([a-z])/g, (_, c: string) => c.toUpperCase());
+}
+
+/** The service principals the middleware module carries, and whether a body
+ *  runs a `with currentUser = …` frame. */
+interface PrincipalsSeam {
+  readonly list: readonly ServicePrincipalPlan[];
+  readonly used: boolean;
+}
+
+/** `runAsPrincipal` — the runtime of `with currentUser = Janitor | cause`.
+ *  Emitted only when a body uses it or the system declares a service
+ *  principal, so every other project is unchanged. */
+function renderRunAsPrincipal(
+  user: UserIR,
+  grants: EffectivePermissionsPlan | undefined,
+  principals: PrincipalsSeam,
+): string[] {
+  if (!principals.used && principals.list.length === 0) return [];
+  const idField = actorIdField(user);
+  const hasRole = user.fields.some((f) => f.name === PRINCIPAL_ROLE);
+  const setId = idField
+    ? `    (next as unknown as Record<string, unknown>)["${snakeToCamel(idField)}"] = id;`
+    : "    void id;";
+  const setRole =
+    hasRole || grants?.source === "membership"
+      ? "    (next as { role?: string | null }).role = role;"
+      : "";
+  const grant =
+    grants === undefined
+      ? ""
+      : grants.source === "membership"
+        ? "    applyRolePermissions(next, role);"
+        : "    addTokenRoleGrants(next);";
+  const table = Object.fromEntries(
+    principals.list.map((p) => [p.id, { name: p.name, role: p.role }]),
+  );
+  return [
+    "",
+    "/** The declared service principals by id: each one's name and the catalogue",
+    " *  role it holds in every tenant (implied, no membership row). */",
+    `const SERVICE_PRINCIPALS: Readonly<Record<string, { name: string; role: string }>> = ${JSON.stringify(table)};`,
+    "",
+    "/** `with currentUser = Janitor | cause { … }`: run `fn` as another",
+    " *  principal.  A service principal acts with its role's grants in the frame's",
+    " *  tenant; `cause` is the user whose request raised the event, with their",
+    " *  membership role there (no claims beyond the id: the token is gone).  The",
+    " *  operating tenant and `causedBy` do not change.  With no cause (a timer",
+    " *  tick) the frame's principal has no id, role or permission, so every gate",
+    " *  but an `isSystem` one refuses it. */",
+    "export async function runAsPrincipal<T>(",
+    '  principal: { service: string } | "cause",',
+    "  entry: { site: string },",
+    "  fn: (currentUser: User) => Promise<T>,",
+    "): Promise<T> {",
+    "  const ctx = requestContext();",
+    "  const origin = currentEventOrigin();",
+    "  const next: User = { ...systemPrincipalFor(origin), isSystem: false };",
+    "  let id: string | null = null;",
+    "  let role: string | null = null;",
+    '  if (principal === "cause") {',
+    "    id = origin?.causedBy ?? null;",
+    "    if (id !== null && origin?.tenant != null && orgRoleLookup !== null) role = await orgRoleLookup(id, origin.tenant);",
+    "  } else {",
+    "    const found = Object.entries(SERVICE_PRINCIPALS).find(([, p]) => p.name === principal.service);",
+    "    if (found !== undefined) [id, role] = [found[0], found[1].role];",
+    "  }",
+    setId,
+    ...(setRole ? [setRole] : []),
+    ...(grant ? [grant] : []),
+    "  (ctx?.log ?? baseLogger).info(",
+    '    { event: "principal-override", principal: principal === "cause" ? "cause" : `service:${principal.service}`, site: entry.site, causedBy: origin?.causedBy ?? null },',
+    '    "principal override",',
+    "  );",
+    "  const frame = ctx ?? {",
+    "    correlationId: randomUUID(),",
+    "    currentUser: next,",
+    "    actorId: id,",
+    '    locale: "en",',
+    "    startedAt: Date.now(),",
+    "    scopeId: randomUUID(),",
+    "    parentId: null,",
+    '    traceId: "",',
+    '    spanId: "",',
+    "    log: baseLogger,",
+    "  };",
+    "  return requestContextStore.run({ ...frame, currentUser: next, actorId: id }, () => fn(next));",
+    "}",
+  ];
+}
+
+/** The cross-org emit runtime (`src/ir/plan/cross-org-emit.ts`): the org each
+ *  `with` frame was entered from, the partner check an emit inside it runs,
+ *  and the origin its event is raised with. */
+function renderCrossOrgEmit(): string[] {
+  return [
+    "",
+    "/** The org each `with organizationContext.org = …` frame was entered from,",
+    " *  by the frame's principal: the org a cross-org emit sends from. */",
+    "const sendingOrg = new WeakMap<object, string | null>();",
+    "",
+    "/** The partner read, bound to the database by `createApp`: true when the",
+    " *  operating org holds a partner row naming `from`, read through `handle`",
+    " *  (the emitting body's transaction) when one is given. */",
+    "let partnerLookup: ((from: string, handle?: unknown) => Promise<boolean>) | null = null;",
+    "export function bindPartnerLookup(f: (from: string, handle?: unknown) => Promise<boolean>): void {",
+    "  partnerLookup = f;",
+    "}",
+    "",
+    "/** May an event be raised in the operating org on behalf of the org the",
+    " *  frame was entered from?  Yes when the two are the same org, when the",
+    " *  frame was entered from no org, or while the operating org holds a",
+    " *  partner row naming the sending org, as the rows stand inside the emitting",
+    " *  transaction (`handle`). */",
+    "export async function crossOrgAllowed(handle?: unknown): Promise<boolean> {",
+    "  const user = requestContext()?.currentUser;",
+    "  const from = user == null ? null : (sendingOrg.get(user as object) ?? null);",
+    "  const to = currentEventOrigin()?.tenant ?? null;",
+    '  if (from === null || from === "" || to === null || to === from) return true;',
+    "  return partnerLookup !== null && (await partnerLookup(from, handle));",
+    "}",
+    "",
+    "/** The origin each cross-org event was raised with: its body records and",
+    " *  dispatches it after the `with` frame has closed. */",
+    "const raisedIn = new WeakMap<object, EventOrigin | null>();",
+    "",
+    "/** Tag `event` with the operating org it is raised in. */",
+    "export function raiseInFrame<E extends object>(event: E): E {",
+    "  raisedIn.set(event, currentEventOrigin());",
+    "  return event;",
+    "}",
+    "",
+    "/** The origin `event` was raised with, else the ambient frame's. */",
+    "export function raisedOrigin(event: object): EventOrigin | null {",
+    "  return raisedIn.has(event) ? (raisedIn.get(event) ?? null) : currentEventOrigin();",
+    "}",
+    "",
+    "/** Run `fn` (the dispatch of `event`) in the frame `event` was raised in. */",
+    "export function runAsRaised<T>(event: object, fn: () => Promise<T>): Promise<T> {",
+    "  return raisedIn.has(event) ? runAsEventOrigin(raisedIn.get(event), fn) : fn();",
+    "}",
+  ];
 }

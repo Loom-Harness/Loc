@@ -21,16 +21,16 @@ function sys(shape: string): string {
   return `
   system S {
     subdomain D { context C {
-      aggregate Order ${shape} with crudish {
+      aggregate Order has crud {
         total: int
         tags: Tag id[]
         contains lines: Line[]
         entity Line { sku: string  qty: int }
       }
-      aggregate Tag with crudish { label: string }
+      aggregate Tag has crud { label: string }
     }}
     storage primary { type: postgres }
-    resource cState { for: C, kind: state, use: primary }
+    resource cState { for: C, kind: state, use: primary${shape ? `, shape: { Order: ${shape} }` : ""} }
     deployable api {
       platform: node { persistence: mikroorm }
       contexts: [C]
@@ -45,7 +45,7 @@ function sys(shape: string): string {
  *  in which the outbox tier is emitted at all. */
 const DURABLE_CHANNEL_SYS = `
   system CS {
-    subdomain Sales { context Orders with scaffoldHandlers {
+    subdomain Sales { context Orders has handlers {
       aggregate Order {
         status: string
         operation place() {
@@ -54,11 +54,10 @@ const DURABLE_CHANNEL_SYS = `
           emit OrderPlaced { order: id, at: now() }
         }
       }
-      repository Orders for Order { }
       event OrderPlaced { order: Order id, at: datetime }
       channel Lifecycle { carries: OrderPlaced  delivery: queue  retention: work }
     }}
-    api OrdersApi with scaffoldApi(of: Sales)
+    api OrdersApi has routes(of: Sales)
     storage pg { type: postgres }
     storage bus { type: rabbitmq }
     resource ordersState { for: Orders, kind: state, use: pg }
@@ -86,8 +85,8 @@ async function saveMethod(shape: string): Promise<string> {
 
 describe.each([
   ["", "relational"],
-  ["shape: embedded,", "embedded"],
-  ["shape: document,", "document"],
+  ["embedded", "embedded"],
+  ["document", "document"],
 ])("mikroorm save runs in one transaction (%s → %s)", (shape) => {
   it("opens a real transaction around the write statements", async () => {
     const body = await saveMethod(shape);

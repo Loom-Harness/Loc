@@ -4,7 +4,7 @@
 // (`src/util/builtin-aggregates.ts`):
 //
 //   enum AuditKind { change, read, disclosure }
-//   aggregate AuditEntry with appendOnly {
+//   aggregate AuditEntry is appendOnly {
 //     kind: AuditKind  targetType: string  targetId: string  action: string
 //     commandId: string  before: json?  after: json?  fields: json?
 //     actor: json?  operatingOrg: string?  at: datetime
@@ -12,7 +12,7 @@
 //   repository AuditEntries for AuditEntry
 //   response AuditEntryResponse { …the same fields… }
 //
-// Under a `tenancy by` system the aggregate is tenant-owned, as for the
+// Under a system with a tenancy the aggregate is tenant-owned, as for the
 // dead-letter library.  Rows are written once (`appendOnly`: every update and
 // delete is refused).  The one write Loom code makes is an observer's append
 // (`AuditEntry.create(…)` in an `observe` body, as `changeAudited` does);

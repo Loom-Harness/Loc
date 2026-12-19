@@ -18,13 +18,13 @@ type Framework = "react" | "vue" | "svelte" | "angular" | "feliz" | "flutter";
 
 const DOMAIN = `
   user { id: string  role: string  customerId: Customer id? }
-  subdomain Sup { context T with scaffoldHandlers {
+  subdomain Sup { context T has handlers {
     enum St { Open, Closed }
-    aggregate Customer with crudish {
+    aggregate Customer has crud {
       name: string
       derived display: string = name
     }
-    aggregate Ticket {
+    aggregate Ticket is auditable {
       number: string
       subject: string
       status: St = Open
@@ -35,16 +35,15 @@ const DOMAIN = `
       a4: string?
       a5: string?
       a6: string?
-      implements auditable
       derived display: string = number + " " + subject
       derived isOpen: bool = status != Closed
-      create(number: string, subject: string, customer: Customer id) { requires currentUser.role == "agent" }
+      create(number: string, subject: string, customer: Customer id) { requires currentUser.role == agent }
       operation retitle(subject: string) when isOpen {
-        requires currentUser.role == "agent"
+        requires currentUser.role == agent
         this.subject := subject
       }
       operation close() when isOpen {
-        requires currentUser.role == "agent" || currentUser.customerId == customer
+        requires currentUser.role == agent || currentUser.customerId == customer
         status := Closed
       }
     }
@@ -52,18 +51,15 @@ const DOMAIN = `
       weight: int
       operation bump() { requires true  weight := weight + 1 }
     }
-    repository Customers for Customer
-    repository Tags for Tag
-    repository Tickets for Ticket
     criterion TicketsUnassigned of Ticket = status == Open
     criterion TicketsMine of Ticket = customer == currentUser.customerId
     criterion TicketsBySubject(s: string) of Ticket = subject == s
-    policy { read Ticket requires currentUser.role == "agent" }
+    policy { read Ticket requires currentUser.role == agent }
   } }
-  api A with scaffoldApi(of: Sup)
+  api A has routes(of: Sup)
   storage db { type: postgres }
   resource st { for: T, kind: state, use: db }
-  ui W with scaffold(subdomains: [Sup]) { api X: A }`;
+  ui W has scaffold(subdomains: [Sup]) { api X: A }`;
 
 /** The static-bundle frameworks render on `platform: web`, named by the ui's
  *  `framework:`; feliz and flutter are their own platforms. */
@@ -73,6 +69,7 @@ function spa(framework: Framework): string {
     ? DOMAIN.replace("{ api X: A }", `{ framework: ${framework} api X: A }`)
     : DOMAIN;
   return `system S {
+    roles { agent }
     ${domain}
     deployable api { platform: node, contexts: [T], dataSources: [st], serves: A, port: 3000, auth: required }
     deployable web { platform: ${web ? "web" : framework}${designClauseFor(framework)}, targets: api, ui: W { X: api }, port: 3001, auth: ui }
@@ -80,6 +77,7 @@ function spa(framework: Framework): string {
 }
 
 const PHOENIX = `system S {
+  roles { agent }
   ${DOMAIN}
   deployable app { platform: elixir design: coreComponents, contexts: [T], dataSources: [st], serves: A, ui: W { X: app }, port: 4000, auth: required }
 }`;

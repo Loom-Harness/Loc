@@ -133,12 +133,11 @@ export interface AggregateIR extends Sourced {
    * the IR preserves source fidelity for the AST → IR → printer
    * round-trip. */
   persistedAs?: PersistenceStrategy;
-  /** Saving shape of the materialised read model / snapshot
-   * (D-DOCUMENT-AXIS, `shape: relational|embedded|document` header
-   * modifier).  One of three points on the relational↔document
-   * spectrum (see {@link SavingShape}).  Omitted when not declared
-   * (default `relational`); a per-projection `dataSource shape:` knob
-   * can override it (see {@link effectiveSavingShape}). */
+  /** Saving shape of the aggregate's read model, as its `kind: state`
+   * binding declares it (`shape: { Agg: relational|embedded|document }`).
+   * One of three points on the relational↔document spectrum (see
+   * {@link SavingShape}).  Omitted when the binding names no shape for it
+   * (default `relational`; see {@link effectiveSavingShape}). */
   savingShape?: SavingShape;
   /** Event-fold appliers declared via `apply(e: Event) { … }` members.
    * One per event type the aggregate folds.  Only meaningful on
@@ -158,14 +157,6 @@ export interface AggregateIR extends Sourced {
    *  surface the derived routes belong to, which is their OpenAPI tag.  Absent
    *  outside a deployable's view. */
   derivedSurface?: "unmounted" | { readonly api: string };
-  /** Tenancy header flag (tenancy.md).  `true` for an
-   * `crossTenant aggregate X { … }` — shared reference data that opts out
-   * of the tenant filter under a `tenancy by` system.  `false`
-   * when not declared.  The aggregate's tenancy *stance* (owned / cross /
-   * unmarked / registry) is classified on demand by the phase-⑦ tenancy
-   * checks from this flag + capabilities + `SystemIR.tenancy` — never
-   * stamped here (derive-don't-stamp). */
-  crossTenant: boolean;
   /** Set on a built-in aggregate (`src/util/builtin-aggregates.ts`): the
    *  runtime's own rows, read through the ordinary aggregate surface.  It has
    *  no table of its own, no Loom source, and its operations' effects are the
@@ -176,10 +167,11 @@ export interface AggregateIR extends Sourced {
    * inheritance into the concrete's `wireShape` is an I2 concern; in I1 this
    * only records the declared relationship. */
   extendsAggregate?: string;
-  /** Inheritance table layout declared via the `inheritanceUsing: …` header
-   * modifier (D-RENAME).  `sharedTable` = TPH (one table + `kind`
-   * discriminator); `ownTable` = TPC (table per concrete).  Omitted when not
-   * declared; only meaningful on an `abstract` base or an `extends` subtype.
+  /** Inheritance table layout declared on the binding's
+   * `inheritanceUsing: { Agg: … }` map (D-RENAME).  `sharedTable` = TPH (one
+   * table + `kind` discriminator); `ownTable` = TPC (table per concrete).
+   * Omitted when not declared; only meaningful on an `abstract` base or an
+   * `extends` subtype.
    * A `persistedAs: eventLog` / `shape: document` concrete of a `sharedTable`
    * base is forced to `ownTable` (D-ES-TPH; enforced by the validator). */
   inheritanceUsing?: InheritanceLayout;
@@ -187,7 +179,7 @@ export interface AggregateIR extends Sourced {
 
 /** Inheritance table layout — the aggregate-inheritance layout axis
  *  (D-RENAME, amended by D-DOCUMENT-AXIS §4).  Spelled in source as the
- *  `inheritanceUsing: sharedTable|ownTable` header paren modifier.
+ *  `inheritanceUsing: { Agg: sharedTable|ownTable }` binding map entry.
  *    - `sharedTable` — TPH: the whole hierarchy shares one table with a
  *      `kind` discriminator column; `Party id` refs target that base table.
  *    - `ownTable` — TPC: one table per concrete, no base table; bare

@@ -10,7 +10,7 @@
 //   - the tenancy registry is global: a registry id names an org, and a row
 //     legitimately names orgs other than its own (a share's grantee, a
 //     memo's reader), so the plain foreign key decides;
-//   - a `crossTenant` target, or any target outside `tenancy by`, is global
+//   - a `crossTenant` target, or any target outside a tenancy, is global
 //     too;
 //   - a target with no table beside the row (another context's aggregate)
 //     cannot be resolved by the context alone, which `loom.ref-scope-unresolvable`

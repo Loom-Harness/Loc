@@ -385,7 +385,7 @@ export const TOOLS: ToolDef[] = [
       type: "object",
       properties: {
         source: { type: "string", description: "The .ddd model source." },
-        macro: { type: "string", description: "The macro name to unfold, e.g. 'crudish'." },
+        macro: { type: "string", description: "The macro name to unfold, e.g. 'crud'." },
         on: {
           type: "string",
           description: "The host symbol the macro is applied to (e.g. 'Order').",

@@ -13,16 +13,15 @@ import { describe, expect, it } from "vitest";
 import { parseString } from "../_helpers/index.js";
 
 const SYSTEM = (member: string) => `system Lits {
-  subdomain D { context C with scaffoldHandlers {
-    aggregate Thing with crudish {
+  subdomain D { context C has handlers {
+    aggregate Thing has crud {
       name: string
       sold: long
       count: int
 ${member}
     }
-    repository Things for Thing { }
   } }
-  api Api with scaffoldApi(of: D)
+  api Api has routes(of: D)
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable d { platform: node contexts: [C] dataSources: [st] serves: Api port: 3000 }

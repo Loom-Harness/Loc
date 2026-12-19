@@ -28,10 +28,10 @@ async function refusals(src: string): Promise<string[]> {
 
 const wrap = (platform: string, context: string): string => `
 system P {
-  subdomain D { context C with scaffoldHandlers {
+  subdomain D { context C has handlers {
 ${context}
   } }
-  api A with scaffoldApi(of: D)
+  api A has routes(of: D)
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable d { platform: ${platform}, contexts: [C], dataSources: [st], serves: A, port: 4000 }
@@ -42,8 +42,8 @@ describe("python: a value object beside a value object or enum named after its w
     wrap(
       "python",
       `${decls}
-    aggregate Holder with crudish { x: Base, y: ${y} }
-    repository Holders for Holder`,
+    aggregate Holder has crud { x: Base, y: ${y} }
+   `,
     );
   const wire = `Base${PYTHON_WIRE_MODEL_SUFFIX}`;
 
@@ -65,16 +65,15 @@ describe("python: a value object beside a value object or enum named after its w
       wrap(
         "python",
         `    valueObject ${wire} { b: int }
-    aggregate Holder with crudish { x: ${wire} }
-    repository Holders for Holder`,
+    aggregate Holder has crud { x: ${wire} }
+   `,
       ),
       wrap(
         "python",
         `    valueObject Base { a: int }
-    aggregate ${wire} with crudish { q: int }
-    repository ${wire}s for ${wire}
-    aggregate Holder with crudish { x: Base }
-    repository Holders for Holder`,
+    aggregate ${wire} has crud { q: int }
+    aggregate Holder has crud { x: Base }
+   `,
       ),
     ]) {
       expect(await refusals(src)).toEqual([]);
@@ -89,7 +88,7 @@ describe("python: a value object beside a value object or enum named after its w
 const javaContext = (aggregate: string, part: string): string => `
     enum Status { Open, Closed }
     event Placed { order: ${aggregate} id }
-    aggregate ${aggregate} with crudish, versioned {
+    aggregate ${aggregate} has crud, is versioned {
       title: string
       at: datetime
       price: money
@@ -100,7 +99,6 @@ const javaContext = (aggregate: string, part: string): string => `
         emit Placed { order: id } }
       entity ${part} { sku: string, qty: int }
     }
-    repository ${aggregate}s for ${aggregate}
     seed default { ${aggregate} { title: "a", at: "2024-01-01T00:00:00Z", price: 1, status: Open, tags: [] } }
     workflow flow { create(t: string) { let o = ${aggregate}.create(title: t, at: now(), price: 1, status: Open, tags: []) } }`;
 

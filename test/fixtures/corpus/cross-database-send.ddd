@@ -7,19 +7,13 @@
 // returns the stored result instead of opening a second bill.
 system CrossDatabaseSend {
   subdomain Shop {
-    context Sales with scaffoldHandlers {
-      aggregate Order with crudish {
+    context Sales has handlers {
+      aggregate Order has crud {
         ref: string
         bill: Billing.Bill id unchecked
       }
-      repository Orders for Order { }
 
-      command RecordOrder { ref: string, bill: Billing.Bill id }
-      commandHandler RecordOrderHandler(cmd: RecordOrder) {
-        let o = Order.create(ref: cmd.ref, bill: cmd.bill)
-      }
-
-      // One commit: no run, so the effect key's base is the request's
+      // One commit: the effect key's base is the request's
       // `Idempotency-Key`.  The bound id is the create's answer.
       workflow OpenOnly {
         create(ref: string, amt: int): Billing.Bill id {
@@ -28,23 +22,20 @@ system CrossDatabaseSend {
         }
       }
 
-      // The send, then a step in Sales's database: the body keeps a run, and
-      // the send is keyed under it.
+      // The send to Billing commits there by itself; the order is then written
+      // in Sales's own database when the body ends.
       workflow Checkout {
         create(ref: string, amt: int) {
           let b = send Billing.OpenBill { ref: ref, amt: amt }
-          step record {
-            send RecordOrder { ref: ref, bill: b }
-          } final
+          let o = Order.create(ref: ref, bill: b)
         }
       }
     }
-    context Billing with scaffoldHandlers {
-      aggregate Bill with crudish {
+    context Billing has handlers {
+      aggregate Bill has crud {
         ref: string
         amt: int
       }
-      repository Bills for Bill { }
 
       published command OpenBill { ref: string, amt: int }
       commandHandler OpenBillHandler(cmd: OpenBill): Bill id {
@@ -53,7 +44,7 @@ system CrossDatabaseSend {
       }
     }
   }
-  api ShopApi with scaffoldApi(of: Shop)
+  api ShopApi has routes(of: Shop)
   storage main { type: postgres }
   storage ledger { type: postgres }
   resource salesState { for: Sales, kind: state, use: main }

@@ -4,7 +4,7 @@
 // A probe is data: the principals it needs, the requests it makes as each of
 // them, and what each answer must be.  Every probe names the model rule it
 // tests (`ProbeRule`), so a failure reads "requires: Invoice.writeOff requires
-// currentUser.role == "agent"", never only "expected 403, got 204".
+// currentUser.role == agent", never only "expected 403, got 204".
 //
 // What is probed is decided per entry kind (`ENTRY_KIND_PROBES`), per gate
 // rung (`GATE_STEP_PROBES`) and per mask point (`MASK_POINT_PROBES`): each
@@ -55,7 +55,7 @@ export type RuleKind = ProbeRuleKind;
 /** The model rule a probe tests, as a reader of a failure sees it. */
 export interface ProbeRule {
   readonly kind: RuleKind;
-  /** e.g. `requires: Invoice.writeOff requires currentUser.role == "agent"`. */
+  /** e.g. `requires: Invoice.writeOff requires currentUser.role == agent`. */
   readonly statement: string;
   /** The promise this probe proves when its rule kind alone does not say
    *  (the foreign-row probe proves P-9 under a tenancy rule). */
@@ -764,7 +764,7 @@ class Generator {
     const aggName = owner.agg.name;
     const rule: ProbeRule = {
       kind: "tenancy",
-      statement: `tenancy: ${aggName} ${stance ?? entry.tenancy} under \`tenancy by user.${this.tenantField}\``,
+      statement: `tenancy: ${aggName} ${stance ?? entry.tenancy} under \`tenant: user.${this.tenantField}\``,
     };
     if (entry.kind === "create") {
       if (stance !== "tenantOwned" || !this.tenantField) return;

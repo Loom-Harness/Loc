@@ -381,7 +381,7 @@ describe("structured expression editor — workflow statement slots", () => {
   it("lists a workflow's single-expression statements", () => {
     const opts = workflowSlotOptions(owner<Workflow>(parse(sales), "Workflow", "placeOrder"));
     expect(opts.map((o) => o.value)).toEqual(["wf:0", "wf:1"]);
-    expect(opts[0].label).toBe("let customer = Customers.get(customerId)");
+    expect(opts[0].label).toBe("let customer = Customer.get(customerId)");
   });
 
   it("resolves and edits a workflow statement expression", () => {

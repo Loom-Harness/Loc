@@ -31,9 +31,9 @@ import { designClauseFor } from "../../fixtures/corpus/backends.js";
 
 /** A system whose workflow takes a `Doc id` — so every frontend renders the
  *  picker — with `Doc`'s `all` either a bare array (`unpaged`: a
- *  `shape: document` aggregate) or the paged envelope. */
+ *  document-shaped aggregate) or the paged envelope. */
 function system(frontend: string, design: string | null, unpaged: boolean): string {
-  const shape = unpaged ? " shape: document" : "";
+  const layout = unpaged ? ", shape: { Doc: document }" : "";
   const selfHosted = frontend === "feliz" || frontend === "flutter";
   const framework = selfHosted ? "" : `framework: ${frontend}`;
   const platform = selfHosted ? frontend : "web";
@@ -43,14 +43,13 @@ system FindAllShape {
   auth { enforcement: opt  oidc { issuer: env("I") clientId: env("C") } }
   subdomain S {
     context C {
-      aggregate Doc${shape} { title: string  derived display: string = title }
-      repository Docs for Doc
-      workflow touch { create(doc: Doc id) { let d = Docs.get(doc) } }
+      aggregate Doc { title: string  derived display: string = title }
+      workflow touch { create(doc: Doc id) { let d = Doc.get(doc) } }
     }
   }
-  ui Web with scaffold(subdomains: [S]) { ${framework} }
+  ui Web has scaffold(subdomains: [S]) { ${framework} }
   storage primary { type: postgres }
-  resource st { for: C, kind: state, use: primary }
+  resource st { for: C, kind: state, use: primary${layout} }
   deployable api {
     platform: node contexts: [C] dataSources: [st] auth: required port: 3000
   serves: none

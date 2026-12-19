@@ -33,26 +33,24 @@ function file(files: Map<string, string>, suffix: string): string {
 
 const CROSS_TENANT = `system X {
   user { id: guid  tenantId: string }
-  tenancy by user.tenantId of Org
   subdomain S {
-    context C with scaffoldHandlers {
-      event Opened { ledger: Ledger id }
-      aggregate Ledger persistedAs: eventLog crossTenant {
+    tenancy using Org
+    context C has handlers {
+      event Opened is tenantOwned { ledger: Ledger id }
+      aggregate Ledger persistedAs: eventLog {
         opened: bool
         create open() { emit Opened { ledger: id } }
         apply(e: Opened) { opened := true }
       }
-      aggregate Org with crudish { name: string }
-      repository Ledgers for Ledger { }
-      repository Orgs for Org { }
+      aggregate Org has crud { name: string }
       policy { write Org requires currentUser.isSystem }
     }
   }
-  api A with scaffoldApi(of: S)
+  api A has routes(of: S)
   storage pg { type: postgres }
   resource st { for: C, kind: eventLog, use: pg }
   resource st2 { for: C, kind: state, use: pg }
-  deployable d { platform: node contexts: [C] dataSources: [st, st2] serves: A port: 4000 auth: required }
+  deployable d { platform: node contexts: [C] dataSources: [st, st2] serves: A port: 4000 auth: required tenant: user.tenantId }
 }`;
 
 describe("node: a tenantOwned event-sourced stream carries and scopes its tenant", async () => {
@@ -129,7 +127,7 @@ describe("node: a tenantOwned event-sourced stream carries and scopes its tenant
   });
 });
 
-describe("node: a crossTenant event-sourced stream stays unscoped", async () => {
+describe("node: a shared event-sourced stream stays unscoped", async () => {
   const files = await generateSystemFiles(CROSS_TENANT);
   it("no metadata columns, no stream scope, no stamp", () => {
     const repo = file(files, "db/repositories/ledger-repository.ts");

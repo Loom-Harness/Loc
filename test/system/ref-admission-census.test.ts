@@ -37,10 +37,12 @@ import { corpusFeature } from "../fixtures/corpus/manifest.js";
  *  target.  A fixture that gains one is caught by the completeness case. */
 const FIXTURES = [
   "tenancy-owned",
+  "tenant-links-sharing",
   "tenancy-gated",
   "policy-row-rules",
   "policy-row-rules-scaffolded",
   "shareable",
+  "tenant-membership",
 ] as const;
 
 import type { Backend } from "../fixtures/corpus/backends.js";
