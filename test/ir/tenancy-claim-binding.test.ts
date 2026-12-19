@@ -46,17 +46,16 @@ function tenantStampValue(agg: AggregateIR): ExprIR {
 const src = (claim: string) => `
   system Billder {
     user { id: guid  ${claim}: string }
-    tenancy by user.${claim} of Organization
     subdomain Billing {
+      tenancy using Organization
       context Invoicing {
-        aggregate Invoice with tenantOwned { number: string }
-        repository Invoices for Invoice { }
+        aggregate Invoice is tenantOwned { number: string }
       }
       context Accounts {
         aggregate Organization { name: string }
-        repository Organizations for Organization { }
       }
     }
+    deployable api { platform: node contexts: [Invoicing, Accounts] port: 3000 auth: required tenant: user.${claim} serves: none }
   }
 `;
 
@@ -99,8 +98,7 @@ describe("tenancy claim binding — tenantOwned principal side", () => {
           user { id: guid  tenantId: string }
           subdomain Billing {
             context Invoicing {
-              aggregate Invoice with tenantOwned { number: string }
-              repository Invoices for Invoice { }
+              aggregate Invoice is tenantOwned { number: string }
             }
           }
         }
@@ -122,21 +120,20 @@ describe("tenancy claim binding — tenantOwned principal side", () => {
     const ir = await buildLoomModel(`
       system Billder {
         user { id: guid  orgId: string  tenantId: string }
-        tenancy by user.orgId of Organization
         subdomain Billing {
+          tenancy using Organization
           context Invoicing {
-            aggregate Invoice with tenantOwned {
+            aggregate Invoice is tenantOwned {
               number: string
               legacyTenant: string
               filter this.legacyTenant == currentUser.tenantId
             }
-            repository Invoices for Invoice { }
           }
           context Accounts {
             aggregate Organization { name: string }
-            repository Organizations for Organization { }
           }
         }
+        deployable api { platform: node contexts: [Invoicing, Accounts] port: 3000 auth: required tenant: user.orgId serves: none }
       }
     `);
     const inv = findAgg(ir, "Invoice");
@@ -155,10 +152,10 @@ describe("tenancy claim binding — an incomplete `tenancy` declaration", () => 
     const { parseString } = await import("../_helpers/index.js");
     const src = `system S {
   user { id: guid }
-  tenancy by user.
-  subdomain Core { context C {
-    aggregate Invoice with tenantOwned, crudish { number: string }
+  subdomain Core { tenancy using Invoice context C {
+    aggregate Invoice is tenantOwned has crud { number: string }
   } }
+  deployable api { platform: node contexts: [C] port: 3000 auth: required tenant: user. serves: none }
 }`;
     const r = await parseString(src, { validate: true });
     expect(r.model).toBeDefined();

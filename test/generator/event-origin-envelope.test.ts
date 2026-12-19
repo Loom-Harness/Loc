@@ -20,18 +20,18 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 const fixture = (platform: string, auth = true): string => `
 system Acme {
   user { id: guid  tenantId: string  permissions: string[] }
-  tenancy by user.tenantId of Organization
   subdomain Sales {
+    tenancy using Organization
+    permissions { found }
     context Orders {
-      aggregate Order with tenantOwned, crudish {
+      aggregate Order is tenantOwned has crud {
         status: string
         operation place() {
           status := "Placed"
           emit OrderPlaced { order: id, at: now() }
         }
       }
-      repository Orders for Order {}
-      published event OrderPlaced { order: Order id, at: datetime }
+      published event OrderPlaced is tenantOwned { order: Order id, at: datetime }
       channel Lifecycle {
         carries: OrderPlaced
         delivery: queue
@@ -39,13 +39,13 @@ system Acme {
       }
     }
     context Accounts {
-      aggregate Organization with crudish { name: string }
-      policy { write Organization requires currentUser.permissions.contains("tenants.found") }
+      aggregate Organization has crud { name: string }
+      policy { write Organization requires currentUser.permissions.contains(found) }
     }
   }
   subdomain Fulfilment {
     context Shipping {
-      aggregate Shipment with tenantOwned, crudish {
+      aggregate Shipment is tenantOwned has crud {
         orderRef: string
         status: string
         operation dispatch() {
@@ -53,7 +53,6 @@ system Acme {
           status := "Dispatched"
         }
       }
-      repository Shipments for Shipment {}
       workflow Fulfil {
         orderId: Orders.Order id
         create(p: Orders.OrderPlaced) by p.order {
@@ -69,8 +68,8 @@ system Acme {
   resource accountsState { for: Accounts, kind: state, use: primary }
   resource shippingState { for: Shipping, kind: state, use: primary }
   channelSource lifecycleBus { for: Lifecycle, use: bus }
-  deployable salesApi { platform: ${platformSource(platform)} contexts: [Orders, Accounts] dataSources: [ordersState, accountsState] channels: [lifecycleBus] port: 3000${auth ? " auth: required" : ""}  serves: none }
-  deployable shipApi  { platform: ${platformSource(platform)} contexts: [Shipping] dataSources: [shippingState] channels: [lifecycleBus] port: 3001${auth ? " auth: required" : ""}  serves: none }
+  deployable salesApi { platform: ${platformSource(platform)} contexts: [Orders, Accounts] dataSources: [ordersState, accountsState] channels: [lifecycleBus] port: 3000${auth ? " auth: required tenant: user.tenantId" : ""}  serves: none }
+  deployable shipApi  { platform: ${platformSource(platform)} contexts: [Shipping] dataSources: [shippingState] channels: [lifecycleBus] port: 3001${auth ? " auth: required tenant: user.tenantId" : ""}  serves: none }
 }
 `;
 
@@ -79,11 +78,11 @@ system Acme {
 const authless = (platform: string): string =>
   fixture(platform, false)
     .replace("  user { id: guid  tenantId: string  permissions: string[] }\n", "")
-    .replace("  tenancy by user.tenantId of Organization\n", "")
-    .replaceAll("with tenantOwned, crudish", "with crudish")
+    .replace("    tenancy using Organization\n", "")
+    .replaceAll("is tenantOwned has crud", "has crud")
     .replace("          requires currentUser.isSystem\n", "")
     .replace(
-      '      policy { write Organization requires currentUser.permissions.contains("tenants.found") }\n',
+      "      policy { write Organization requires currentUser.permissions.contains(found) }\n",
       "",
     );
 

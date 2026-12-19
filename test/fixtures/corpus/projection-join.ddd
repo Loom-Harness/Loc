@@ -20,21 +20,19 @@
 // projects null.
 system ProjectionJoinSys {
   subdomain Sales {
-    context Orders with scaffoldHandlers {
-      aggregate Customer with crudish {
+    context Orders has handlers {
+      aggregate Customer has crud {
         name: string
         tier: string
       }
 
-      aggregate Order with crudish {
+      aggregate Order has crud {
         code: string
         total: money
         customerId: Customer id
         derived display: string = code
       }
 
-      repository Orders for Order { }
-      repository Customers for Customer { }
 
       // The join: each row carries the ORDER's own columns plus two fields
       // that live on the referenced CUSTOMER row.  A backend that dropped the
@@ -56,7 +54,7 @@ system ProjectionJoinSys {
     }
   }
 
-  api OrdersApi with scaffoldApi(of: Sales)
+  api OrdersApi has routes(of: Sales)
 
   storage pg { type: postgres }
   resource ordersState { for: Orders, kind: state, use: pg }

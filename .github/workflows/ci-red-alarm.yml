@@ -100,6 +100,7 @@ on:
       - "OIDC auth — Elixir/Phoenix (full-compose runtime e2e)"
       - "Pairwise combination corpus"
       - "Phoenix / LiveView UI smoke (runtime e2e)"
+      - "PR gate watchdog"
       - "Playground e2e"
       - "Playground worker-realm check"
       - "Python OIDC auth (runtime e2e)"

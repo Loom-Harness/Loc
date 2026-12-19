@@ -6,8 +6,8 @@
 //   - a header or path source only NAMES the org: there is no home org, entry
 //     into the named org is admitted by membership, a share record or the
 //     registry rung, and policy reads `organizationContext.org`, never a claim.
-// A deployable declaring no `tenant:` in a system with `tenancy by` takes the
-// system's claim, so the claim source is the default.
+// A deployable serving tenant data declares its `tenant:` (the validator
+// refuses one without it); one serving none reads the tenancy's claim.
 
 import type { DeployableIR, ExprIR, SystemIR, TenantSourceIR } from "../types/loom-ir.js";
 

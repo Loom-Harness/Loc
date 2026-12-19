@@ -1,7 +1,7 @@
 // Banking bounded context — exercises optional fields, multiple
 // aggregates with cross-references, and a richer `where` filter.
 subdomain Banking {
-context Banking with scaffoldHandlers {
+context Banking has handlers {
 
   enum AccountStatus { Open, Frozen, Closed }
 
@@ -16,14 +16,14 @@ context Banking with scaffoldHandlers {
   event MoneyDeposited { account: Account id, amount: Money, at: datetime }
   event MoneyWithdrawn { account: Account id, amount: Money, at: datetime }
 
-  aggregate Customer with crudish {
+  aggregate Customer has crud {
     name: string check nameMustBeAtMostOneHundredCharacters: name.length <= 100
     email: string check emailMustBeAtMostOneHundredTwentyCharacters: email.length <= 120
     invariant nameIsRequired: name.trim().length > 0
     invariant emailMustBeValid: email.matches("^[^@]+@[^@]+\\.[^@]+$")
   }
 
-  aggregate Account with crudish {
+  aggregate Account has crud {
     holder: Customer id
     status: AccountStatus immutable
     balance: Money
@@ -90,10 +90,8 @@ context Banking with scaffoldHandlers {
     }
   }
 
-  repository Customers for Customer { }
   criterion CustomersByEmail(email: string) of Customer = this.email == email
 
-  repository Accounts for Account { }
   criterion AccountsByHolder(holder: Customer id) of Account = this.holder == holder
   criterion AccountsOpenByHolder(holder: Customer id) of Account = this.holder == holder && this.status == Open
 }
@@ -103,6 +101,6 @@ context Banking with scaffoldHandlers {
 system Banking {
   storage db { type: postgres }
   resource bankingState { for: Banking, kind: state, use: db, index: [Customer.email, Account.status] }
-  api BankingApi with scaffoldApi(of: Banking)
+  api BankingApi has routes(of: Banking)
   deployable banking { platform: node, contexts: [Banking], dataSources: [bankingState], serves: BankingApi }
 }

@@ -5,6 +5,7 @@
 // shapes.  Keeping them in one place means the per-archetype leaf
 // macros and the top-level composer share one source of truth.
 
+import { declaredShapeOf } from "../../../language/binding-layout.js";
 import { plural, snake, upperFirst } from "../../../util/naming.js";
 import { routeSegmentFor } from "../../../util/storage-names.js";
 import type { Aggregate, Area, Expression, Page, Ui, Workflow } from "../../api/index.js";
@@ -72,7 +73,9 @@ export function areaForAggregate(agg: Aggregate, ui: Ui): Area {
  *     CLIENT-paged. */
 export function aggregateHasPagedFindAll(agg: Aggregate): boolean {
   return (
-    agg.persistedAs !== "eventLog" && (agg.shape ?? "relational") === "relational" && !agg.superType
+    agg.persistedAs !== "eventLog" &&
+    (declaredShapeOf(agg) ?? "relational") === "relational" &&
+    !agg.superType
   );
 }
 

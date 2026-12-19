@@ -23,10 +23,9 @@ system ApiScopeByRoutes {
           return stock
         }
       }
-      repository ItemRepo for Item { }
       command ReserveCommand { id: Item id, n: int }
       commandHandler Reserve(cmd: ReserveCommand): int or OutOfStock {
-        let i = ItemRepo.get(cmd.id)
+        let i = Item.get(cmd.id)
         let r = i.take(cmd.n)
         match r {
           int v => { return v }

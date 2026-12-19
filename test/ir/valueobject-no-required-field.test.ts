@@ -19,30 +19,29 @@ async function hits(source: string): Promise<LoomDiagnostic[]> {
   return validateLoomModel(enrichLoomModel(lowerModel(model))).filter((d) => d.code === CODE);
 }
 
-const sys = (header: string, body: string, extra = "") => `
+const sys = (header: string, body: string, extra = "", layout = "") => `
   system S {
     subdomain Core {
-      context People with scaffoldHandlers {
+      context People has handlers {
         valueObject Note { text: string?  tag: string? }
         valueObject Addr { line1: string  line2: string? }
         aggregate Person ${header} {
           name: string
           ${body}
         }
-        repository People for Person { }
         ${extra}
       }
     }
-    api A with scaffoldApi(of: Core)
+    api A has routes(of: Core)
     storage pg { type: postgres }
-    resource st { for: People, kind: state, use: pg }
+    resource st { for: People, kind: state, use: pg${layout} }
     deployable api { platform: node  contexts: [People]  dataSources: [st]  serves: A  port: 3000 }
   }
 `;
 
 describe(CODE, () => {
   it("advises on an optional field of an all-optional value object", async () => {
-    const ds = await hits(sys("with crudish", "note: Note?"));
+    const ds = await hits(sys("has crud", "note: Note?"));
     expect(ds.map((d) => d.message)).toEqual([
       "'Person.note' is an optional 'Note', and 'Note' has no required field: stored as columns, an absent 'Note' and one with every field unset are the same row, which reads back as absent. Make one of its fields required if the two must be told apart.",
     ]);
@@ -53,7 +52,7 @@ describe(CODE, () => {
   it("advises on a contained part's and a projection row's field too", async () => {
     const ds = await hits(
       sys(
-        "with crudish",
+        "has crud",
         "contains lines: Line[]\n          entity Line { sku: string  note: Note? }",
         `event Noted { person: Person id, note: Note? }
         projection Board keyed by person {
@@ -67,14 +66,16 @@ describe(CODE, () => {
   });
 
   it("stays silent when the value object has a required field", async () => {
-    expect(await hits(sys("with crudish", "home: Addr?"))).toEqual([]);
+    expect(await hits(sys("has crud", "home: Addr?"))).toEqual([]);
   });
 
   it("stays silent on a required field of the all-optional value object", async () => {
-    expect(await hits(sys("with crudish", "note: Note"))).toEqual([]);
+    expect(await hits(sys("has crud", "note: Note"))).toEqual([]);
   });
 
   it("stays silent on a document-shaped aggregate (stored as JSON)", async () => {
-    expect(await hits(sys("shape: document with crudish", "note: Note?"))).toEqual([]);
+    expect(await hits(sys("has crud", "note: Note?", "", ", shape: { Person: document }"))).toEqual(
+      [],
+    );
   });
 });

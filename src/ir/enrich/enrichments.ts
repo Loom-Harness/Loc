@@ -2,6 +2,7 @@ import { descriptorFor } from "../../platform/metadata.js";
 import { defaultErrorStatus, STRUCTURAL_CONFLICT_ERRORS } from "../../util/error-defaults.js";
 import { eventStreamUnionName } from "../../util/event-stream.js";
 import { plural, snake } from "../../util/naming.js";
+import { PRINCIPAL_OPERATING_ORG } from "../../util/principal.js";
 import { isKeyLookupOp, retrievalBaseName } from "../../util/repository-contract.js";
 import { defaultInterfaceFor } from "../../util/source-types.js";
 import {
@@ -188,7 +189,7 @@ function enrichSystem(
   rootPayloads: PayloadIR[] = [],
 ): EnrichedSystemIR {
   // Resolve each subdomain's lifecycle URL style from the api(s) that
-  // surface it (`api X with scaffoldApi(of: <subdomain>)`).  An aggregate belongs to one
+  // surface it (`api X has routes(of: <subdomain>)`).  An aggregate belongs to one
   // subdomain, so this uniquely determines its actions' route slugs.
   // First-declared api wins if two surface the same subdomain with
   // differing styles (the validator warns — see checkApiUrlStyle).
@@ -301,9 +302,8 @@ function enrichSystem(
       withSiblingEnums(withSiblingValueObjects(c, systemValueObjects), systemEnums),
     ),
   }));
-  // Derive the registry's self-scope filter from the `tenancy by`
-  // declaration.  See `applyRegistrySelfScope` below.
-  const subdomainsScoped = subdomainsWithSiblings
+  // Derive the registry's self-scope filter from the tenancy.  See `applyRegistrySelfScope` below.
+  const subdomainsScopedInContext = subdomainsWithSiblings
     .map((m) => applyRegistrySelfScope(m, sys))
     .map((m) => applyFoldTenancy(m, sys))
     // Level rules (`own`, `when`) and row rules compose each aggregate's read
@@ -315,10 +315,11 @@ function enrichSystem(
     .map((m) => applyDemoTenantSeed(m, sys))
     // M-T3.19: under denyByDefault the undeclared list / by-id reads of a
     // context served by an `auth: required` backend fail closed (403).
-    .map((m) => applyDefaultDenyReads(m, sys))
-    // `exists … for write` takes the write scope composed above, and an
-    // in-app `exists` its synthesized repository read (`exists-reads.ts`).
-    .map((m) => applyExistsDerivations(m));
+    .map((m) => applyDefaultDenyReads(m, sys));
+  // `exists … for write` takes the write scope composed above, and an in-app
+  // `exists` its synthesized repository read (`exists-reads.ts`), over the
+  // whole system: the quantified aggregate may sit in another context.
+  const subdomainsScoped = applyExistsDerivations(subdomainsScopedInContext);
   // Then propagate frontend deployables' context sets from their targets.
   // Done after subdomain enrichment so frontends see the same enriched
   // contexts every other consumer sees.
@@ -482,7 +483,7 @@ function assignMigrationsOwner(
 // ---------------------------------------------------------------------------
 // Registry self-scope (tenancy.md).
 //
-// Under `tenancy by user.<claim> of <Registry>`, the registry aggregate is
+// Under `tenancy using <Registry>`, the registry aggregate is
 // self-keyed: its "tenant" IS its own primary key (`tenantId ≡ <Registry>.id`).
 // Every read of the registry must therefore be scoped to the caller's own
 // org — `this.id == currentUser.<claim>` — a predicate the author never
@@ -526,7 +527,12 @@ function applyFoldTenancy(m: EnrichedSubdomainIR, sys: SystemIR): EnrichedSubdom
 function applyRegistrySelfScope(m: EnrichedSubdomainIR, sys: SystemIR): EnrichedSubdomainIR {
   const tenancy = sys.tenancy;
   if (!tenancy) return m;
-  const claimType = sys.user?.fields.find((f) => f.name === tenancy.claimField)?.type;
+  // A tenancy whose deployables all name the org by header or path has no
+  // claim: the registry is scoped to the operating org instead.
+  const member = tenancy.claimField || PRINCIPAL_OPERATING_ORG;
+  const claimType: TypeIR | undefined = tenancy.claimField
+    ? sys.user?.fields.find((f) => f.name === tenancy.claimField)?.type
+    : { kind: "primitive", name: "string" };
   // No user block / unknown claim → the AST validator already errors
   // (`loom.tenancy-unknown-claim`); nothing to derive from.
   if (!claimType) return m;
@@ -544,12 +550,12 @@ function applyRegistrySelfScope(m: EnrichedSubdomainIR, sys: SystemIR): Enriched
         if (agg.contextFilterOrigins.includes(TENANCY_SELF_SCOPE_ORIGIN)) return agg;
         // Incompatible claim type: derive nothing — IR validation rejects
         // the model (`loom.tenancy-claim-type-mismatch`).
-        if (tenancyClaimBinding(claimType) === "mismatch") return agg;
+        if (tenancy.claimField && tenancyClaimBinding(claimType) === "mismatch") return agg;
         return {
           ...agg,
           contextFilters: [
             ...agg.contextFilters,
-            buildRegistrySelfScopeFilter(agg, tenancy.claimField, claimType),
+            buildRegistrySelfScopeFilter(agg, member, claimType),
           ],
           contextFilterRefs: [...agg.contextFilterRefs, undefined],
           contextFilterOrigins: [...agg.contextFilterOrigins, TENANCY_SELF_SCOPE_ORIGIN],
@@ -1482,8 +1488,7 @@ function tailBindType(stmt: WorkflowStmtIR): TypeIR | undefined {
     case "requires":
     case "resource-call":
     case "send":
-    case "step":
-    case "as-tenant":
+    case "with-user":
     case "with-org":
       return undefined;
     default: {

@@ -17,7 +17,6 @@ async function opOf(body: string, returns = "int"): Promise<OperationIR> {
 ${body}
       }
     }
-    repository Tasks for Task {}
   } }
 }`);
   if (errors.length) throw new Error(errors.join("\n"));

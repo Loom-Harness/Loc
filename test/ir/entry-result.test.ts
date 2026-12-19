@@ -24,14 +24,13 @@ const SYS = (members: string, platform = "node") => `
         error Declined { available: int }
         payload Receipt { left: int }
         valueObject Amount { value: int }
-        aggregate Account with crudish {
+        aggregate Account has crud {
           balance: int
           operation withdraw(amt: int): int or Insufficient {
             balance := balance - amt
             return balance
           }
         }
-        repository Accounts for Account
         ${members}
       }
     }
@@ -60,7 +59,7 @@ async function errorCodes(src: string): Promise<string[]> {
 const PAY = (ret: string, arms: string, before = "") => `
   workflow Pay transactional {
     create(account: Account id, amt: int): ${ret} {
-      let a = Accounts.get(account)
+      let a = Account.get(account)
       ${before}
       let r = a.withdraw(amt)
       match r { ${arms} }
@@ -129,7 +128,7 @@ describe("expected-failure result — lowering", () => {
   it("a commandHandler answers an aggregate arm", async () => {
     const ctx = await enriched(
       SYS(`commandHandler Charge(account: Account id, amt: int): Account or Declined {
-        let a = Accounts.get(account)
+        let a = Account.get(account)
         let r = a.withdraw(amt)
         match r {
           int left => { return a }
@@ -149,7 +148,7 @@ describe("expected-failure result — validation", () => {
     expect(
       await errorCodes(
         SYS(`queryHandler Peek(account: Account id): int or Declined {
-          let found = Accounts.find(account)
+          let found = Account.find(account)
           match found {
             Account x => { return x.balance }
             else => { return Declined { available: 0 } }

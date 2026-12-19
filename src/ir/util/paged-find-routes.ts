@@ -1,11 +1,11 @@
 // Which route serves a SYNTHESIZED paged find — the client side of the
-// paged-run read (`scaffoldPaged` / a hand-written paged `queryHandler`).
+// paged-run read (`pagedHandler` / a hand-written paged `queryHandler`).
 //
 // Enrich synthesizes a paged find for every paged-run handler
 // (`findAllBy<Criterion>` / `page<Retrieval>`) and flags it `synthesized`, so
 // the aggregate router never derives `GET /<plural>/<find>` for it.  The only
 // HTTP surface it has is the explicit `route` an api binds to the handler —
-// what `scaffoldPagedApi` emits.  A frontend hook for such a find must
+// what `pagedRoute` emits.  A frontend hook for such a find must
 // therefore call THAT route, and a find no served api routes has no client at
 // all.  Both the frontend api-module emitters and the page-read validator read
 // this one derivation, so the hook and the gate cannot disagree.
@@ -21,7 +21,7 @@ export type PagedFindRoutes = ReadonlyMap<string, ReadonlyMap<string, RouteIR>>;
 /** The routes `backend` serves for synthesized paged finds: every `GET` route
  *  on an api the backend `serves:` whose target is a paged-run queryHandler and
  *  whose path carries no `{token}` — a client hook sends a paged read's
- *  arguments as the query string, which is the shape `scaffoldPagedApi` emits.
+ *  arguments as the query string, which is the shape `pagedRoute` emits.
  *  The first route wins when two bind the same handler. */
 export function pagedFindRoutes(
   sys: Pick<SystemIR, "apis" | "subdomains">,

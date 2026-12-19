@@ -11,7 +11,6 @@ import { parseString } from "../../_helpers/index.js";
 const ctx = (members: string): string => `
   system S { subdomain M { context C {
     aggregate Order { total: int  priority: int }
-    repository Orders for Order { }
     ${members}
   }}}`;
 

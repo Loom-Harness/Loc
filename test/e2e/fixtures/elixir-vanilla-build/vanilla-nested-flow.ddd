@@ -10,14 +10,13 @@
 // vanilla so every nesting passes `mix compile --warnings-as-errors`.
 system Shop {
   subdomain Sales {
-    context Orders with scaffoldHandlers {
+    context Orders has handlers {
       criterion Pending(d: bool) of Order = this.open == d
-      aggregate Order with crudish {
+      aggregate Order has crud {
         open: bool
         total: int
         operation confirm() { open := false }
       }
-      repository Orders for Order { }
       retrieval PendingQ(d: bool) of Order { where this.open == d }
       domainService Adjust {
         operation run(target: Order) { target.confirm() }
@@ -26,9 +25,9 @@ system Shop {
       // (1) if-let nested inside a for-each body.
       workflow ifLetInForEach {
         create(d: bool) {
-          let xs = Orders.all(PendingQ(d), page: { offset: 0, limit: 50 })
+          let xs = Order.all(PendingQ(d), page: { offset: 0, limit: 50 })
           for x in xs {
-            if let o = Orders.find(Pending(d)) { x.confirm() }
+            if let o = Order.find(Pending(d)) { x.confirm() }
           }
         }
       }
@@ -36,8 +35,8 @@ system Shop {
       // (2) for-each (over a branch-local repo-run) nested inside an if-let branch.
       workflow forEachInIfLet {
         create(d: bool) {
-          if let o = Orders.find(Pending(d)) {
-            let ys = Orders.all(PendingQ(d))
+          if let o = Order.find(Pending(d)) {
+            let ys = Order.all(PendingQ(d))
             for y in ys { y.confirm() }
           }
         }
@@ -46,8 +45,8 @@ system Shop {
       // (3) if-let nested inside an if-let branch.
       workflow ifLetInIfLet {
         create(d: bool) {
-          if let o = Orders.find(Pending(d)) {
-            if let p = Orders.find(Pending(d)) { p.confirm() }
+          if let o = Order.find(Pending(d)) {
+            if let p = Order.find(Pending(d)) { p.confirm() }
           }
         }
       }
@@ -56,9 +55,9 @@ system Shop {
       //     branch-local repo-run binding).
       workflow forEachInForEach {
         create(d: bool) {
-          let xs = Orders.all(PendingQ(d))
+          let xs = Order.all(PendingQ(d))
           for x in xs {
-            let ys = Orders.all(PendingQ(d))
+            let ys = Order.all(PendingQ(d))
             for y in ys { y.confirm() }
           }
         }
@@ -76,14 +75,14 @@ system Shop {
       //     It is covered by test/generator/elixir/workflow-if-let-branch-stmts.test.ts.)
       workflow serviceInIfLet {
         create(d: bool) {
-          if let o = Orders.find(Pending(d)) {
+          if let o = Order.find(Pending(d)) {
             Adjust.run(o)
           }
         }
       }
     }
   }
-  api OrdersApi with scaffoldApi(of: Sales)
+  api OrdersApi has routes(of: Sales)
   storage primary { type: postgres }
   resource ordersState { for: Orders, kind: state, use: primary }
   deployable api {

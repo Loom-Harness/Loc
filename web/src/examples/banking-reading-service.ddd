@@ -12,20 +12,19 @@
 system Banking {
 
   subdomain Accounts {
-    context Accounts with scaffoldHandlers {
+    context Accounts has handlers {
 
-      aggregate Account with crudish {
+      aggregate Account has crud {
         holder: string check holderIsRequired: holder.trim().length > 0
         balance: Money
         unique (holder)
       }
 
-      repository Accounts for Account
 
       // ── reading tier ── read-only repo query, orchestrated by a workflow.
       domainService Registration {
         operation isEmailAvailable(holder: string): bool {
-          return Accounts.findBy(holder: holder) == null
+          return Account.findBy(holder: holder) == null
         }
       }
 
@@ -47,7 +46,7 @@ system Banking {
 
   storage primary { type: postgres }
   resource accountsState { for: Accounts, kind: state, use: primary }
-  api AccountsApi with scaffoldApi(of: Accounts)
+  api AccountsApi has routes(of: Accounts)
   deployable api {
     platform: node
     contexts: [Accounts]

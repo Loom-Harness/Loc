@@ -27,7 +27,7 @@
 // persisted commands) held five waivers here until the java repository save was
 // made to drive the counter explicitly with a guarded `where version =
 // :expected` bump; all five were deleted with that fix.  The last four — one
-// RS-18 (elixir's crudish update ran a changeset, so a provenanced field kept
+// RS-18 (elixir's crud update ran a changeset, so a provenanced field kept
 // the PREVIOUS write's lineage) and three M-T6.20 (elixir's named
 // `precondition` answered the domain-floor 422 instead of the wire-validation
 // `errors[]` shape) — went the same way: the elixir repository update now

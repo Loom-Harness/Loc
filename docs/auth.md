@@ -46,8 +46,7 @@ escape — else `loom.default-deny-ungated` fires.  Covered:
   block (see [Read gates](#read-gates)):
 
   ```ddd
-  repository Secrets for Secret
-  policy { read Secret requires currentUser.role == "admin" }
+  policy { read Secret requires currentUser.role == admin }
   ```
 
   The gate runs **before** the load, so a refused caller
@@ -123,7 +122,7 @@ escape — else `loom.default-deny-ungated` fires.  Covered:
   frozen backend refuses it (`loom.target-frozen-unsupported`).
   <!-- gate: `test/fixtures/corpus/sibling-read-policy.ddd` -->
 
-  The projections `scaffoldDashboard` emits carry the source aggregate's
+  The projections `dashboard` emits carry the source aggregate's
   `policy { read X requires … }` gate on their header, so a dashboard total is
   guarded exactly like the rows it summarises.  Without that rule, under
   `denyByDefault`, the scaffolded projection is refused
@@ -139,11 +138,11 @@ escape — else `loom.default-deny-ungated` fires.  Covered:
   gate on its declaration header:
 
   ```ddd
-  workflow Fulfilment requires currentUser.role == "supervisor" {
+  workflow Fulfilment requires currentUser.role == supervisor {
     orderId: Order id
     stage: string
     create start(order: Order id) {
-      requires currentUser.role == "clerk"
+      requires currentUser.role == clerk
       …
     }
   }
@@ -187,7 +186,7 @@ write the gate (`requires true` for intentionally public):
 <!-- tracked: #6018 — a booted leg per backend reading an ungated derived list and by-id under denyByDefault and expecting 403 -->
 
 ```ddd
-policy { read Order requires currentUser.role == "clerk" }
+policy { read Order requires currentUser.role == clerk }
 ```
 
 …or set `enforcement: opt` on the `auth` block (nothing is denied by
@@ -206,13 +205,12 @@ lives beside the `allow` / `deny` rules and covers every read at once
 ([D-READ-GATE-IN-POLICY](decisions/D-READ-GATE-IN-POLICY.md)):
 
 ```ddd
-repository Orders for Order
-policy { read Order requires currentUser.role == "clerk" }
+policy { read Order requires currentUser.role == clerk }
 ```
 
 Two reads of one aggregate that must answer to different principals
 belong on different aggregates (or behind an exposure gate:
-`scaffoldPaged(requires:)`, a route / handler `requires`).
+`pagedHandler(requires:)`, a route / handler `requires`).
 
 A natural-key read (`Orders.getBy(code: c)` / `Orders.findBy(…)`,
 [D-REPO-KEY-LOOKUP](decisions/D-REPO-KEY-LOOKUP.md)) has no route of its own, so the policy read
@@ -230,6 +228,7 @@ What's intentionally **not** here yet:
 
 ```ddd
 system Acme {
+  roles { manager }
   user {
     id: string
     role: string
@@ -262,14 +261,13 @@ system Acme {
         // a plain string-array .includes(...) on the verified
         // claim payload.
         operation cancel() {
-          precondition currentUser.role == "manager"
+          precondition currentUser.role == manager
                     || (currentUser.customerId == this.customerId
                         && currentUser.permissions.contains(permissions.ordersCancel))
           status := Cancelled
         }
       }
 
-      repository Orders for Order
     }
   }
 
@@ -291,7 +289,8 @@ system Acme {
 
 ### The principal under tenancy
 
-Under a `tenancy by user.<claim> of <Registry>` declaration the principal is
+In a tenant system (a `tenancy using <Registry>` block, with each backend
+deployable naming its claim by `tenant: user.<claim>`) the principal is
 exactly its declared `user { … }` claims; the tenancy claim is the caller's
 home org. There is no computed org-path member: the org the request acts in is
 `organizationContext.org`. In a system that
@@ -364,6 +363,83 @@ take the user whose request caused it (`causedBy`), else the all-zero system
 id, and `updatedAt` moves on every save. The copy and these stamps are
 rendered on `platform: node`; the frozen backends keep their earlier actor
 (their declared claims) as a listed difference.
+
+### Roles surface
+
+A system declares the roles a principal's `role` claim may hold in one `roles { }` block, and a role is named **bare** wherever it is compared:
+
+```ddd
+roles {
+  admin grants [ordersCancel]
+  clerk grants [ordersRead]
+}
+// …
+policy { read Order requires currentUser.role == clerk || currentUser.role == admin }
+```
+
+A bare name is checked against the catalogues: `currentUser.role == clerk` and `currentUser.roles.contains(clerk)` against `roles { }`, `currentUser.permissions.contains(ordersRead)` against the enclosing subdomain's `permissions { }` (`Sales.permissions.ordersRead` from another subdomain). A role lowers to the string of its name and a permission to `<lowercase-subdomain>.<name>`, so the server runs a plain string comparison. An unknown name is `loom.role-unknown` / `loom.permission-unknown`; a string role or permission (`currentUser.role == "clerk"`) is `loom.removed-string-role` / `loom.removed-string-permission`; a duplicate role, a second `roles { }` block, and a `grants` entry that names no permission (or a name more than one subdomain declares) are `loom.role-duplicate`, `loom.roles-duplicate-block`, `loom.role-grant-unknown`, `loom.role-grant-ambiguous`. The reference is [`language-reference/17-auth.md`](language-reference/17-auth.md#roles--the-role-catalogue).
+
+### Effective permissions — which grants apply in a frame
+
+A role's `grants` are permissions. Which permissions `currentUser.permissions` holds depends on the frame the code runs in; the rule is one plan fact (`src/ir/plan/effective-permissions.ts`), rendered by each backend where it builds the principal:
+
+| Frame | `currentUser.role` | `currentUser.permissions` |
+| --- | --- | --- |
+| Request, the caller is a member of the operating org | the membership row's role | that role's grants |
+| Request admitted without a membership (registry rung, tenant-less route such as the registry create, the own-memberships feed or `/api/auth/me` when the caller holds none) | none | the token's `permissions` |
+| `with currentTenant = x { … }`, member of `x` | the role in `x` | that role's grants |
+| `with currentTenant = x { … }`, not a member of `x` | none | the token's `permissions` |
+| System without a membership aggregate | the token's `role` claim | the token's `permissions` plus that role's grants |
+| System principal (listener, timer) | none; `isSystem` is true | unchanged: only gates that admit `isSystem` pass |
+| `with currentUser = Janitor { … }` (a service principal) | its declared role | that role's grants |
+| `with currentUser = cause { … }` | the causing user's membership role in the frame's org | that role's grants |
+
+Inside an org, a member's role grants **replace** the token's permissions: an ordinary user's token carries none, and a platform operator's token permissions do not follow them into an org where they hold a membership. A role outside the catalogue grants nothing. The session probe reports the same effective set, so a client gate (`clientGates` in the Frontend Contract) reads what the server checks; a gate that reads `currentUser.isSystem` is never shipped to a client.
+
+```ddd
+roles {
+  admin   grants [membersAdd]
+  manager grants [ordersClose, ordersRead]
+  clerk   grants [ordersRead]
+}
+user { id: string  tenantId: string  permissions: string[] }
+// …
+operation close() { requires currentUser.permissions.contains(ordersClose)  open := false }
+```
+
+```ts
+// node, auth/middleware.ts (membership system)
+const ROLE_GRANTS: Readonly<Record<string, readonly string[]>> = {"admin":["shop.membersAdd"],"manager":["shop.ordersClose","shop.ordersRead"],"clerk":["shop.ordersRead"]};
+// after the membership lookup:
+(user as { role?: string | null }).role = role;
+applyRolePermissions(user, role); // role's grants, or the token's when role is null
+```
+
+A clerk whose token carries `shop.ordersClose` is refused `close` (403); a manager whose token carries nothing is admitted (corpus `effective-permissions`, and `role-grants-token` for the system without membership). Rendered on `platform: node`; the frozen backends refuse the fixtures.
+
+### Service principals — `user X { role: r }`
+
+A service principal is a named non-human actor. `user Janitor { role: janitor }` declares one beside the `user { … }` block; its role comes from the `roles { }` catalogue. It is a member of every tenant with that role, implied by the declaration: no membership row is written and no tenant admin can remove it. `with currentUser = Janitor { … }` runs a workflow or handler block as it, so the block holds the role's grants in the frame's tenant; `with currentUser = cause { … }` runs it as the user whose request raised the event. Its id is a stable uuid derived from the system and principal names (`src/ir/plan/service-principals.ts`), so every record that keeps a copy of the actor names the same id, and a history entry shows it as `service:Janitor` with its role.
+
+```ddd
+roles { janitor grants [ordersArchive] }
+user Janitor { role: janitor }
+// …
+commandHandler SweepAsJanitor(cmd: SweepJanitor): int {
+  with currentUser = Janitor { let o = Order.get(cmd.order)  o.archive() }
+  return 1
+}
+```
+
+```ts
+// node, sales/dispatch.ts
+await runAsPrincipal({ service: "Janitor" }, { site: "Sales:1663" }, async (currentUser) => {
+  const o = await orders.getById(cmd.order);
+  // … the archive operation, its gate reading the janitor role's grants
+});
+```
+
+An unknown role is `loom.role-unknown`; a setting other than `role`, a missing role or a duplicate principal is `loom.role-service-principal`. Rendered on `platform: node`; the frozen backends refuse the `with` block. The reference is [`language-reference/17-auth.md`](language-reference/17-auth.md#service-principals).
 
 ### Permissions surface
 
@@ -452,7 +528,6 @@ single-row find's `where`); the renderer reads the resolved User
 inside the generated repository method:
 
 ```ddd
-repository Orders for Order
 criterion OrdersMine of Order = customerId == currentUser.customerId
 ```
 
@@ -490,7 +565,7 @@ don't share an error class:
 
 ```ddd
 operation cancel() {
-  requires currentUser.role == "manager"
+  requires currentUser.role == manager
         || currentUser.permissions.contains(permissions.ordersCancel)
   precondition status != "cancelled"
   status := Cancelled
@@ -535,7 +610,7 @@ about the row.  A row outside the read scope answers 404, never 403.
 
 ```ddd
 operation reopen() when !open {
-  requires currentUser.role == "agent"   // step 3: before the load
+  requires currentUser.role == agent   // step 3: before the load
   open := true
 }
 ```
@@ -568,8 +643,8 @@ too.  The order is:
 | 9 | preconditions, invariants | 409 / 422 |
 
 ```ddd
-policy { read Item requires currentUser.role == "manager" }
-aggregate Item { operation bump() requires currentUser.role == "clerk" || currentUser.role == "manager" { … } }
+policy { read Item requires currentUser.role == manager }
+aggregate Item { operation bump() requires (currentUser.role == clerk || currentUser.role == manager) { … } }
 ```
 ```
 POST /api/items/<id>/bump   (role: "clerk")    → 403   the read gate refuses; bump's gate never runs
@@ -600,11 +675,11 @@ gate itself instead of rendering the plan's rungs.
 
 A `requires` gate guards **its own route**.  It does not make the field the
 operation writes unwritable through some *other* route — and on an aggregate
-carrying `crudish`, there is another route: the synthesised generic
+carrying `crud`, there is another route: the synthesised generic
 `update(...)`, which assigns every writable update field.
 
 ```ddd
-aggregate Claim with crudish {
+aggregate Claim has crud {
   status: ClaimStatus                    // ← editable by default
   operation approve() {
     requires currentUser.permissions.contains(permissions.claimsApprove)
@@ -617,7 +692,7 @@ aggregate Claim with crudish {
 `POST /claims/{id}/approve` is gated.  `POST /claims/{id}/update
 {"status":"Approved"}` reaches the same column at whatever gate the *update*
 carries, skipping the `requires` **and** the `precondition` — a state-machine
-bypass, not only an authorization one.  `with crudish(requires: <Policy>)` does
+bypass, not only an authorization one.  `has crud(requires: <Policy>)` does
 not close it either: that gate is per-member and identical across
 create/update/destroy, while the update still writes every field.
 
@@ -631,7 +706,7 @@ create/update/destroy, while the update still writes every field.
 generic update loses the field while `approve()` keeps assigning it; see
 [`language.md`](language.md#field-access-modifiers) → "Field access modifiers".
 Loom flags the shape for you: a field that a gated operation assigns AND
-`crudish`'s update mass-assigns raises the warning `loom.update-gate-suggestion`
+`crud`'s update mass-assigns raises the warning `loom.update-gate-suggestion`
 (counted among `ddd parse`'s warnings; never an error). "Gated" is any of three
 shapes, because the bypass is the same for each:
 
@@ -655,14 +730,14 @@ statement (same 403, same pre-body evaluation, same scope):
 
 ```ddd
 // header form — reads as part of the signature
-operation cancel() requires currentUser.role == "manager" {
+operation cancel() requires currentUser.role == manager {
   precondition status != "cancelled"
   status := Cancelled
 }
 
 // a workflow starter carries it too
 workflow Fulfil {
-  create open(ref: string) requires currentUser.role == "ops" { … }
+  create open(ref: string) requires currentUser.role == ops { … }
 }
 ```
 
@@ -683,7 +758,7 @@ hoisted out of the entity and evaluated by whatever calls it — the HTTP handle
 or a workflow's / explicit handler's inline op-call:
 
 ```ddd
-operation cancel(reason: string) requires currentUser.role == "manager" && reason != "" {
+operation cancel(reason: string) requires currentUser.role == manager && reason != "" {
   status := Cancelled
 }
 ```
@@ -840,7 +915,7 @@ await repo.delete(Ids.ShipmentId(id));
 **When the body comes from a macro**, that gate statement is not yours to write
 — and neither `create` nor `destroy` has a header `requires` clause to fall back
 on.  Hand the macro a named policy instead:
-`with crudish(requires: <Policy>)` splices `requires <Policy>()` first in each
+`has crud(requires: <Policy>)` splices `requires <Policy>()` first in each
 emitted `create` / `update` / `destroy` body, and `softDelete` /
 `softDeleteByDefault` take the same parameter.  Nothing is inherited — the rule
 stays visible at the `with` call site.  See
@@ -959,7 +1034,6 @@ subdomain Sales {
         status := OrderStatus.Approved
       }
     }
-    repository Orders for Order
   }
 }
 ```
@@ -1023,17 +1097,17 @@ write = the same, over the write rules
   (`requires exists X for write as x where x.id == …`), or it is
   `loom.share-create-ungated`. Otherwise a read grantee could write itself a
   write share.
-- **Cross-tenant rules** — `allow crossTenant [read|write] on X as x where …` —
-  reach rows outside the floor, still through the caller's reach. Every
-  alternative ties the row to the caller's tenancy data: a column compared with
-  the tenancy claim or `organizationContext.org`, or a share record. A role or a
-  user id alone never decides cross-tenant reach
-  (`loom.policy-cross-tenant-unanchored`).
-- **The cross-tenant rung** — `allow crossTenant on X when <cond>` — shows the
-  callers `<cond>` admits every tenant's rows of `X` (a `tenantOwned`
-  aggregate, the tenant registry, or a tenant-scoped folded projection). The
-  `when` is required (`loom.cross-tenant-rung-ungated`); the rung only
-  widens and opens reads only. See [`tenancy.md`](tenancy.md#the-policy--block--levels-row-rules-and-deny).
+- **The registry rung** — `allow [write] on <Registry> when <cond>` — lets the
+  callers `<cond>` admits read (with `write`, change) every org's registry row,
+  and so switch into any org. It is valid on the `is tenantRegistry` aggregate
+  only (`loom.policy-rung-not-registry`); the `when` is required
+  (`loom.cross-tenant-rung-ungated`), and the rung only widens. A share record
+  and the rung are the only ways a rule widens access across orgs: a row rule
+  that opens another org's rows by a field of the row is
+  `loom.policy-cross-tenant-unanchored`, and the word `crossTenant` after
+  `allow` is `loom.removed-cross-tenant`. A handler that must read every org's
+  rows says so in code, `X.all(C) ignoring tenantOwned`, behind a permission.
+  See [`tenancy.md`](tenancy.md#the-policy--block--levels-row-rules-and-deny).
 
 A named policy function called inside a `where` (on the row, or on an `X id` it
 dereferences with `exists`) is inlined into the query predicate:
@@ -1045,9 +1119,9 @@ policy SharedWithMe(p: Product): bool =
 
 policy {
   allow on Product as p where SharedWithMe(p)
-  allow local on Note when currentUser.role == "manager"
-  allow own on Note when currentUser.role == "clerk"
-  allow local on Note as n when currentUser.role == "reviewer" where n.body != "draft"
+  allow local on Note when currentUser.role == manager
+  allow own on Note when currentUser.role == clerk
+  allow local on Note as n when currentUser.role == reviewer where n.body != "draft"
 }
 ```
 
@@ -1070,29 +1144,33 @@ language reference ([§17](language-reference/17-auth.md#row-rules-when-and-own)
 
 ### Sharing — `shareable`
 
-`with shareable` on a `tenantOwned` aggregate shares individual rows beyond their
-org. `shareable` is a marker macro that emits plain Loom beside X
-([capability vs macro](capabilities.md#relationship-to-macros)) — a `<X>Share` aggregate (grantee by kind: an
-org or one user; a `write` flag; `revoke()`),
+`has shareable` on a `tenantOwned` aggregate shares individual rows with people
+of their org. `shareable` is a marker macro that emits plain Loom beside X
+([capability vs macro](capabilities.md#relationship-to-macros)) — a `<X>Share` aggregate (one person
+grantee; a `write` flag; `revoke()`),
 its `<X>Shared` / `<X>Unshared` events, the `<X>GranteeIsMe` / `<X>SharedWithMe`
 policy functions and the row rules that open X to its grantees — and
 `allow share on X [when …]` decides who may create or revoke a share:
 
 ```ddd
-aggregate Category with tenantOwned, shareable, crudish { name: string }
-policy { allow share on Category when currentUser.role == "manager" }
+aggregate Category is tenantOwned has shareable, crud { name: string }
+policy { allow share on Category when currentUser.role == manager }
 ```
 
 ```sql
 -- Category read for a grantee: the floor OR a live share addressed to it that
--- sits in the category's own org (so a foreign share or a re-share opens nothing)
+-- sits in the category's own org, read while the grantee operates in that org
 WHERE c.tenant_id = $org
    OR EXISTS (SELECT 1 FROM category_shares s
               WHERE s.category = c.id AND s.tenant_id = c.tenant_id AND NOT s.revoked
-                AND ((s.grantee_kind = 'Org' AND s.org::text = $org)
-                  OR (s.grantee_kind = 'User' AND s.user = $user))
+                AND s.user = $user AND s.tenant_id = $org
                 AND <CategoryShare's own read scope>)
 ```
+
+A plain share never takes a row out of its org: a share naming a person of
+another org opens nothing there, and with `tenantMembership` a person grantee
+must be an active member of the sharing org (403). Sharing with another org is
+`shareable(partners: P)` ([tenancy.md](tenancy.md#sharing-between-partner-orgs)).
 
 A grant opens the row, not its fields: `mask unless` still redacts by the
 grantee's own principal. The full surface, the routes and the diagnostics are
@@ -1318,7 +1396,7 @@ aggregate Ticket {
   contains comments: Comment[]
   entity Comment {
     body: string
-    internal: bool mask unless currentUser.role == "agent"
+    internal: bool mask unless currentUser.role == agent
   }
 }
 ```
@@ -1362,7 +1440,7 @@ field (`loom.field-mask-on-value-object` — a value has no read boundary of its
 own; mask the field that holds it).
 
 A declared `response <Agg>Response` (or `<Part>Response`) record — the read
-contract `scaffoldHandlers` splices, or one written
+contract `handlers` splices, or one written
 by hand — takes its masks from the aggregate: each record field the aggregate
 masks (a `mask unless` field, or a `derived` the taint marks) renders nullable
 and redacts under the same predicate, so a record can never drop a mask.  A
@@ -1378,7 +1456,7 @@ Phase ⑥ computes that once (`src/ir/enrich/mask-taint.ts`), and each sink eith
 | Sink | What happens |
 | --- | --- |
 | a `derived` that reads a masked field (directly or through another derived) | redacts under the conjunction of the masks it reads — it is on the wire with `maskUnless`, so the masked serializer nulls it |
-| a read whose predicate reads a masked field — a `criterion` behind `scaffoldGet` / a `queryHandler`'s, `commandHandler`'s or workflow `create`'s `Repo.find(C)` / `Repo.all(C)` / a retrieval, the same reads inside a `reading` domain service the body calls, or a capability `filter` the read runs under | inherits the mask as a leading `requires` (403), evaluated before the query: a 200-or-404 on a guessed value would be an existence oracle.  Several masked fields in one predicate require all their masks (AND); a gate the body already leads with is not repeated |
+| a read whose predicate reads a masked field — a `criterion` behind `getHandler` / a `queryHandler`'s, `commandHandler`'s or workflow `create`'s `Repo.find(C)` / `Repo.all(C)` / a retrieval, the same reads inside a `reading` domain service the body calls, or a capability `filter` the read runs under | inherits the mask as a leading `requires` (403), evaluated before the query: a 200-or-404 on a guessed value would be an existence oracle.  Several masked fields in one predicate require all their masks (AND); a gate the body already leads with is not repeated |
 | an operation that writes a caller-supplied value into a masked field (the generic `update` among them) | inherits the mask as a hoisted `requires` (403); on a merge-patch update it runs only when the body carries the masked key |
 | a `create` | not a sink: a new row has no stored value to overwrite |
 | the synthesized `inspect` — what `toString()` / `Inspect`, and so every log line and exception, print | redacts the field as `<redacted>`, like a `sensitive` one |
@@ -1394,17 +1472,16 @@ Every inherited gate is the mask predicate alone.  It reads only `currentUser`
 sent, so a right guess at the hidden value and a wrong one get the same answer.
 
 ```ddd
-aggregate Driver with crudish {
+aggregate Driver has crud {
   name: string
-  ssn: string mask unless currentUser.role == "hr"
+  ssn: string mask unless currentUser.role == hr
 }
-repository Drivers for Driver
 criterion BySsn(s: string) of Driver = this.ssn == s
 queryHandler GetDriverBySsn(s: string): Driver {
-  if let d = Drivers.find(BySsn(s)) { return d } else { notFound }
+  if let d = Driver.find(BySsn(s)) { return d } else { notFound }
 }
 workflow CheckSsn {
-  create(s: string) { let d = Drivers.find(BySsn(s)) }
+  create(s: string) { let d = Driver.find(BySsn(s)) }
 }
 ```
 
@@ -1417,7 +1494,7 @@ const d = (await drivers.runFindAllByBySsn(s, { limit: 1 }))[0] ?? null;
 ```
 
 ```ddd
-aggregate Employee with crudish {
+aggregate Employee has crud {
   name: string
   salary: decimal mask unless currentUser.permissions.contains(permissions.unmask)
   derived band: string = name + " / " + string(salary)   // redacts with salary
@@ -1433,7 +1510,7 @@ if (!(currentUser !== null && ((currentUser.permissions).includes("hr.unmask")))
 #### Masked fields and the generated `update`
 
 A caller who cannot read a masked field cannot change it either.  The generated
-`update` (`with crudish`) is a JSON Merge Patch
+`update` (`has crud`) is a JSON Merge Patch
 ([RS-47](conformance-semantics.md#rs-47--the-generated-update-body-is-a-json-merge-patch-an-absent-key-keeps-the-stored-value-null-clears-a-t-field)),
 so a caller who reads the field as `null` leaves it out of the patch and the
 stored value stays.  A body that **carries** the masked key — any value,
@@ -1442,7 +1519,7 @@ satisfies the mask predicate, and nothing is written.  Any other operation that
 writes a parameter into a masked field requires the predicate outright.
 
 ```ddd
-aggregate Employee with crudish {
+aggregate Employee has crud {
   name: string
   salary: decimal mask unless currentUser.permissions.contains(permissions.unmask)
 }
@@ -1480,9 +1557,8 @@ Who may read an aggregate is one line in its context's `policy` block, beside
 the `allow` / `deny` rules:
 
 ```ddd
-repository Tickets for Ticket
 policy {
-  read Ticket requires currentUser.role == "agent"
+  read Ticket requires currentUser.role == agent
   read Product requires true          // intentionally public
 }
 ```
@@ -1500,11 +1576,11 @@ renders as an ordinary leading-`requires` 403 (`Forbidden: read Order requires �
 ahead of the first repository call.  Because the gate is
 `currentUser`-only it never depends on a handler parameter, so it is hoisted
 unconditionally; a leading `requires` that already spells the same predicate is
-not repeated, and `scaffoldGet` relies on this instead of splicing the gate
+not repeated, and `getHandler` relies on this instead of splicing the gate
 itself.  An `extern` handler's body holds only its own gates and reads
 nothing, so no read gate is prepended to it.  An
 exposure-level gate — a
-`scaffoldPaged(requires:)`, a route / handler `requires` — still ANDs on top.
+`pagedHandler(requires:)`, a route / handler `requires` — still ANDs on top.
 
 It emits an in-handler **403** at the top of each of those routes, evaluated
 against the request's `currentUser` before the query runs.  It is
@@ -1547,7 +1623,7 @@ its body when it fails — the read-side mirror of the backend 403:
 ```ddd
 page Secret {
   route: "/secret"
-  requires currentUser.role == "agent"
+  requires currentUser.role == agent
   body: Heading { "Top secret" }
 }
 ```
@@ -1575,12 +1651,11 @@ itself instead of firing a read that 403s.  Sound because both are
 `currentUser`-only by validation, which is exactly what a page gate can evaluate
 client-side.
 
-**Caveat — menu-link hiding is not automatic.**  A nav link is hidden from the
-page's OWN `requires`, and only for links derived from an explicit `menu { … }`
-block.  The DEFAULT sidebar is built from the aggregate/workflow lists rather
-than from the pages, so it stays visible even when the page behind it is gated:
-a denied principal sees the link, clicks it, and gets `<Forbidden/>`.  Write a
-`menu { … }` block if the link itself must disappear.  Tracked as **C3** in
+**Caveat — link hiding in the default sidebar is not automatic.**  The DEFAULT
+sidebar is built from the aggregate/workflow lists rather than from the pages,
+so it stays visible even when the page behind it is gated: a denied principal
+sees the link, clicks it, and gets `<Forbidden/>`.  A `NavLink` in the frame's
+`nav:` is hidden from the linked page's OWN `requires`.  Tracked as **C3** in
 [`#3347`](https://github.com/Loom-Harness/Loc/issues/3347).
 
 `currentUser` is in scope wherever an expression evaluates **per
@@ -2032,7 +2107,8 @@ system Desk {
     oidc { issuer: env("OIDC_ISSUER")  clientId: env("OIDC_CLIENT_ID")  audience: "desk-api" }
     claims: { permissions: "realm_access.roles" }
   }
-  tenancy by user.tenantId of Org
+  // … `tenancy using Org` in the subdomain that declares Org
+  // … deployable api { … auth: required  tenant: user.tenantId }
   // … operation close() { requires currentUser.permissions.contains(permissions.closeNotes) … }
 }
 ```

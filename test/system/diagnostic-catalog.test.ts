@@ -76,13 +76,15 @@ function catalogedSources(): string[] {
   // check's message when the diagnostic is built, not at a coded site.
   out.push(path.join("src", "language", "ddd-document-validator.ts"));
   out.push(path.join("src", "macros", "expander.ts"));
-  // A stdlib macro's `warn(...)` text (`loom.scaffold-aggregate-unserved`) renders
-  // from the catalog at the macro, not from the expander.
+  // A stdlib macro's `warn(...)` text (`loom.scaffold-name-taken`) renders from
+  // the catalog at the macro, not from the expander.
   out.push(path.join("src", "macros", "stdlib", "scaffold", "_handlers-shared.ts"));
   // `shareable`'s `error(...)` refusal (`loom.shareable-no-tenancy`) likewise.
   out.push(path.join("src", "macros", "stdlib", "shareable", "shareable.ts"));
   // `tenantMembership`'s refusals (`loom.tenant-membership-*`) render from the catalog at the macro.
   out.push(path.join("src", "macros", "stdlib", "tenantMembership", "tenantMembership.ts"));
+  // `partnership`'s refusals (`loom.partnership-*`) likewise.
+  out.push(path.join("src", "macros", "stdlib", "partnership", "partnership.macro.ts"));
   out.push(path.join("src", "api", "evolve.ts"));
   out.push(path.join("src", "api", "migrate.ts"));
   out.push(path.join("src", "api", "index.ts"));

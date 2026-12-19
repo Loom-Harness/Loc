@@ -29,14 +29,14 @@ const API =
 
 const web = (framework: string): Target => ({
   name: framework,
-  ui: `ui Web with scaffold(subdomains: [Sales]) { framework: ${framework} }`,
+  ui: `ui Web has scaffold(subdomains: [Sales]) { framework: ${framework} }`,
   deployables: `${API}\n  deployable web { platform: web${designClauseFor(framework)}  targets: api  ui: Web  port: 3001  auth: ui }`,
   prefix: "web/",
 });
 
 const own = (platform: string): Target => ({
   name: platform,
-  ui: "ui Web with scaffold(subdomains: [Sales]) { }",
+  ui: "ui Web has scaffold(subdomains: [Sales]) { }",
   deployables: `${API}\n  deployable web { platform: ${platform}${designClauseFor(platform)}  targets: api  ui: Web  port: 3001  auth: ui }`,
   prefix: "web/",
 });
@@ -50,7 +50,7 @@ const TARGETS: Target[] = [
   own("flutter"),
   {
     name: "phoenixLiveView",
-    ui: "ui Web with scaffold(subdomains: [Sales]) { api S: SalesApi }",
+    ui: "ui Web has scaffold(subdomains: [Sales]) { api S: SalesApi }",
     deployables:
       "deployable api { platform: elixir design: coreComponents  contexts: [Sales]  dataSources: [st]  serves: SalesApi  ui: Web { S: api }  port: 3000  auth: required }",
     prefix: "api/lib/api_web/live/",
@@ -61,15 +61,14 @@ const model = (t: Target) => `
 system Freight {
   user { id: string  role: string }
   subdomain Sales {
-    context Sales with scaffoldHandlers {
-      aggregate Quote with crudish {
+    context Sales has handlers {
+      aggregate Quote has crud {
         status: string
         operation expire() requires currentUser.isSystem { status := "Expired" }
       }
-      repository Quotes for Quote { }
     }
   }
-  api SalesApi with scaffoldApi(of: Sales)
+  api SalesApi has routes(of: Sales)
   ${t.ui}
   storage primary { type: postgres }
   resource st { for: Sales, kind: state, use: primary }

@@ -11,18 +11,19 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 // An access record is the aggregate a switch outside the caller's top-level org
 // writes; a system whose registry lets a caller switch there must declare one.
 
-const RUNG = `allow crossTenant on Org when currentUser.role == "support"`;
+const RUNG = `allow on Org when currentUser.role == support`;
 
 const system = (
   opts: { rung?: boolean | string; aggregate?: string; platform?: string } = {},
 ): string => `
 system S {
+  roles { support name }
   user { id: guid  tenantId: string  role: string }
-  tenancy by user.tenantId of Org
   subdomain M {
-    context C with scaffoldHandlers {
-      aggregate Org with crudish { name: string  implements tenantRegistry }
-      aggregate Note with tenantOwned, crudish { text: string }
+    tenancy using Org
+    context C has handlers {
+      aggregate Org is tenantRegistry has crud { name: string }
+      aggregate Note is tenantOwned has crud { text: string }
       ${opts.aggregate ?? ""}
       policy {
         ${opts.rung === false ? "" : typeof opts.rung === "string" ? opts.rung : RUNG}
@@ -31,7 +32,7 @@ system S {
       }
     }
   }
-  api A with scaffoldApi(of: M)
+  api A has routes(of: M)
   storage primary { type: postgres }
   resource st { for: C, kind: state, use: primary }
   deployable d {
@@ -40,7 +41,7 @@ system S {
     dataSources: [st]
     serves: A
     port: 4000
-    auth: required
+    auth: required tenant: user.tenantId
   }
 }`;
 
@@ -56,16 +57,10 @@ async function codes(source: string): Promise<string[]> {
 }
 
 describe("the access record is required where a switch can leave the top org", () => {
-  const RECORD = "aggregate Record with tenantOwned, accessRecord { }";
+  const RECORD = "aggregate Record is tenantOwned, accessRecord { }";
 
-  it("refuses a registry with a crossTenant rung and no access record", async () => {
+  it("refuses a registry with a read rung and no access record", async () => {
     expect(await codes(system())).toEqual(["loom.access-record-required"]);
-  });
-
-  it("refuses a registry with a crossTenant read row rule and no access record", async () => {
-    const rule = "allow crossTenant read on Org as o where o.name == currentUser.role";
-    expect(await codes(system({ rung: rule }))).toEqual(["loom.access-record-required"]);
-    expect(await codes(system({ rung: rule, aggregate: RECORD }))).toEqual([]);
   });
 
   it("asks nothing of a registry share that stays inside the floor", async () => {
@@ -82,7 +77,7 @@ describe("the access record is required where a switch can leave the top org", (
   });
 
   it("refuses an access record that is not tenantOwned", async () => {
-    expect(await codes(system({ aggregate: "aggregate Record with accessRecord { }" }))).toEqual([
+    expect(await codes(system({ aggregate: "aggregate Record is accessRecord { }" }))).toEqual([
       "loom.access-record-not-tenant-owned",
     ]);
   });
@@ -108,7 +103,7 @@ describe("the access record is required where a switch can leave the top org", (
 describe("an access record on a frozen target", () => {
   async function refusals(platform: string): Promise<LoomDiagnostic[]> {
     const loom = await enriched(
-      system({ platform, aggregate: "aggregate Record with tenantOwned, accessRecord { }" }),
+      system({ platform, aggregate: "aggregate Record is tenantOwned, accessRecord { }" }),
     );
     const out: LoomDiagnostic[] = [];
     for (const sys of loom.systems) validateFrozenTargets(sys, out);

@@ -310,12 +310,11 @@ const UI = `
 const system = (ui: string, i18n = ""): string => `
   system Demo {${i18n}
     subdomain S {
-      context C with scaffoldHandlers {
-        aggregate Doc with crudish { name: string }
-        repository Docs for Doc { }
+      context C has handlers {
+        aggregate Doc has crud { name: string }
       }
     }
-    api DemoApi with scaffoldApi(of: S)
+    api DemoApi has routes(of: S)
     ${ui}
     storage loomDb { type: postgres }
     resource cState { for: C, kind: state, use: loomDb }
@@ -368,7 +367,9 @@ describe("React app — shell switcher", () => {
     const files = await generateSystemFiles(system(off));
     expect(file(files, "index.html")).toContain('<html lang="en">');
     expect(file(files, "src/lib/locale-switcher.tsx")).toBeUndefined();
-    expect(file(files, "src/api/client.ts")).not.toContain("accept-language");
+    expect(file(files, "src/api/client.params.ts")).toContain(
+      "localeHeader: (() => string) | undefined = undefined",
+    );
     expect(file(files, "src/lib/format.tsx")).toContain("toLocaleString(undefined");
   });
 });
@@ -376,9 +377,12 @@ describe("React app — shell switcher", () => {
 describe("React app — one locale for text, formatting and the API", () => {
   it("the API client sends Accept-Language: <active locale> on JSON and upload requests", async () => {
     const files = await generateSystemFiles(system(UI), { translations: catalogsFor("de") });
+    const params = file(files, "src/api/client.params.ts")!;
+    expect(params).toContain('import { getLocale } from "../i18n";');
+    expect(params).toContain("localeHeader: (() => string) | undefined = getLocale");
+    // The kit client sends it on both the JSON and the upload request.
     const client = file(files, "src/api/client.ts")!;
-    expect(client).toContain('import { getLocale } from "../i18n";');
-    expect(client.match(/"accept-language": getLocale\(\)/g)).toHaveLength(2);
+    expect(client.match(/"accept-language": localeHeader\(\)/g)).toHaveLength(2);
   });
 
   it("the pack format helpers take the active locale, not the browser default", async () => {

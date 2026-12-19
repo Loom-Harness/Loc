@@ -19,9 +19,9 @@ import { generateSystemFiles } from "../../_helpers/generate.js";
 const SOURCE = (persistence: string) => `
 system ProjectionSys {
   subdomain Orders {
-    context Orders with scaffoldHandlers {
+    context Orders has handlers {
       enum BoardStatus { Placed Shipped }
-      aggregate Order with crudish {
+      aggregate Order has crud {
         status: string
         operation place() {
           precondition status == "Draft"
@@ -34,7 +34,6 @@ system ProjectionSys {
           emit OrderShipped { orderRef: id, at: now() }
         }
       }
-      repository Orders for Order { }
       event OrderPlaced  { orderRef: Order id, at: datetime }
       event OrderShipped { orderRef: Order id, at: datetime }
       channel Lifecycle { carries: [OrderPlaced, OrderShipped]  delivery: broadcast  retention: ephemeral }
@@ -47,7 +46,7 @@ system ProjectionSys {
       }
     }
   }
-  api OrdersApi with scaffoldApi(of: Orders)
+  api OrdersApi has routes(of: Orders)
   storage pg { type: postgres }
   resource ordersState { for: Orders, kind: state, use: pg }
   deployable d {

@@ -63,7 +63,7 @@ import type {
   UiApiParamIR,
 } from "../../ir/types/loom-ir.js";
 import { collectionOpSite, isCollectionReceiver } from "../../ir/util/collection-op-site.js";
-import { walkStmtChildren } from "../../ir/util/walk.js";
+import { walkExprDeep, walkStmtChildren } from "../../ir/util/walk.js";
 import { errorTypeUri } from "../../util/error-defaults.js";
 import { provableStringType } from "../../util/expr-body-type.js";
 import { snake } from "../../util/naming.js";
@@ -86,6 +86,7 @@ import {
   type OpGateState,
   renderAccessSite,
   renderBoundMethodCall,
+  renderRouteLink,
 } from "./data-access.js";
 import { giveUp, giveUpText, wrapLoneRootComment } from "./give-up.js";
 import { localizedModelText } from "./i18n-emit.js";
@@ -989,6 +990,12 @@ export interface OperationFormState extends FormStateBase {
    *  call or a quoted literal): the per-operation whole sentence
    *  (`chrome.operationSucceeded.<op>`), resolved where a WalkContext exists. */
   successMessage?: string;
+  /** `onResult:` arms, as statements the op module's submit handler runs: after the write
+   *  resolves (`onResultSuccessJs`, with the response in `result`), and when it fails with a
+   *  variant's problem body (`onResultCatchJs`, with the error in `e`).  Absent ⇒ the default
+   *  toast and close. */
+  onResultSuccessJs?: string;
+  onResultCatchJs?: string;
   /** The accessible name of the dialog's close icon, as a target-native VALUE
    *  expression (a `t(…)` call or a quoted literal) for an attribute/prop slot
    *  — never equal to the submit label (`opDialogChrome`).  Read only by the
@@ -1461,6 +1468,26 @@ export function closeUsedActions(
   return closed;
 }
 
+/** The TypeScript spelling of an action's payload the client already holds as text or a number. */
+function wireTsOfActionParam(action: ActionIR): string | undefined {
+  const t = action.params[0]?.type;
+  if (!t) return undefined;
+  if (t.kind === "id") return "string";
+  if (t.kind !== "primitive") return undefined;
+  switch (t.name) {
+    case "string":
+    case "guid":
+      return "string";
+    case "int":
+    case "long":
+      return "number";
+    case "bool":
+      return "boolean";
+    default:
+      return undefined;
+  }
+}
+
 export function renderActionHandlers(
   actions: readonly ActionIR[],
   used: ReadonlySet<string>,
@@ -1488,9 +1515,11 @@ export function renderActionHandlers(
     // the emitted body can `await`.
     const isAsync = action.body.some(stmtIsAwaited);
     const asyncKw = isAsync ? "async " : "";
+    // A strict TypeScript handler types its payload: an `X id` is the wire string.
+    const paramTs = baseCtx.target.framework === "react" ? wireTsOfActionParam(action) : undefined;
     out.push(
       baseCtx.target.renderNamedHandler?.(action.name, param, bodyStmts, { async: isAsync }) ??
-        `const ${action.name} = ${asyncKw}(${param ?? ""}) => { ${bodyStmts.join(" ")} };`,
+        `const ${action.name} = ${asyncKw}(${param ?? ""}${param && paramTs ? `: ${paramTs}` : ""}) => { ${bodyStmts.join(" ")} };`,
     );
   }
   return out.join("\n");
@@ -1782,6 +1811,13 @@ const EMPTY_ROW_SET: ReadonlySet<string> = new Set<string>();
 export function emitExpr(expr: ExprIR, ctx: WalkContext): string {
   const overridden = ctx.target.renderExprOverride?.(expr, ctx);
   if (overridden !== undefined) return overridden;
+  if (expr.kind === "call" && expr.callKind === "page-api-op" && expr.pageApiOp.kind === "route") {
+    return renderRouteLink(
+      expr,
+      (e) => emitExpr(e, ctx),
+      (from, name) => addPageImport(ctx, from, name),
+    );
+  }
   // A data read in expression position renders as its access site.
   const access = detectDataAccess(expr, ctx);
   if (access) {
@@ -2536,12 +2572,20 @@ function emitVariantMatch(
     // definite `string`.  Coerce with the same `id ?? ""` idiom the
     // delete-button confirm handler uses — on a detail page the id is
     // always present at runtime, so the fallback never fires.
+    // An instance named by something only the action sees (its parameter) cannot be read where
+    // the hook is hoisted, so the call binds the per-call hook and hands it the record.
+    let perCall = false;
+    if (detected.instanceId) {
+      walkExprDeep(detected.instanceId, (e) => {
+        if (e.kind === "ref" && ctx.lambdaParams.has(e.name)) perCall = true;
+      });
+    }
     const binding = bindAccess(detected, ctx, (e) => emitExpr(e, ctx), {
-      bindingArgs: [`${routeId} ?? ""`],
+      ...(perCall ? { perCall } : { bindingArgs: [`${routeId} ?? ""`] }),
     });
     mutationVar = binding.varName;
     const params = op?.params ?? [];
-    mutateArgs =
+    const requestArgs =
       params.length === 0
         ? "{}"
         : `{ ${params
@@ -2550,6 +2594,7 @@ function emitVariantMatch(
                 `${p.name}: ${detected.args[i] ? emitExpr(detected.args[i]!, ctx) : "undefined"}`,
             )
             .join(", ")} }`;
+    mutateArgs = perCall ? `{ id: ${routeId}, input: ${requestArgs} }` : requestArgs;
     if (agg && op) {
       // The op's `or`-union response type — the discriminated union the
       // api-module emits.  The action's `result` narrows on it, and the

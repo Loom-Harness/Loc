@@ -11,17 +11,21 @@ import { buildLoomModel } from "../_helpers/ir.js";
 
 const system = (policy: string, extra = "") => `
 system S {
+  roles { clerk }
   user { id: string  tenantId: string  role: string }
-  tenancy by user.tenantId of Org
   subdomain M {
+    tenancy using Org
     context C {
-      aggregate Org with crudish { name: string }
-      aggregate Doc with tenantOwned, auditable, crudish { title: string  owner: string }
-      aggregate Tag with tenantOwned, crudish { doc: Doc id  grantee: string }
+      aggregate Org is tenantRegistry has crud { name: string }
+      aggregate Doc is tenantOwned, auditable has crud { title: string  owner: string }
+      aggregate Tag is tenantOwned has crud { doc: Doc id  grantee: string }
       ${extra}
       policy { ${policy} }
     }
   }
+  storage pg { type: postgres }
+  resource st { for: C, kind: state, use: pg }
+  deployable api { platform: node contexts: [C] dataSources: [st] port: 3000 auth: required tenant: user.tenantId serves: none }
 }`;
 
 async function doc(policy: string): Promise<AggregateIR> {
@@ -59,7 +63,7 @@ describe("policy scope composition", () => {
   });
 
   it("gives a caller no `when` admits no reach: there is no fallback arm", async () => {
-    const d = await doc(`allow own on Doc when currentUser.role == "clerk"`);
+    const d = await doc(`allow own on Doc when currentUser.role == clerk`);
     const composed = d.contextFilters[d.contextFilterOrigins.indexOf("tenantOwned")]!;
     const ops = kinds(composed);
     expect(ops).toContain("==");
@@ -67,10 +71,8 @@ describe("policy scope composition", () => {
     expect(ops).not.toContain("||");
   });
 
-  it("composes a registry crossTenant rule onto its self-scope", async () => {
-    const m = await buildLoomModel(
-      system(`allow crossTenant on Org as o where o.name == currentUser.tenantId`),
-    );
+  it("composes the registry rung onto the registry's self-scope", async () => {
+    const m = await buildLoomModel(system(`allow on Org when currentUser.role == clerk`));
     const org = m.systems[0]!.subdomains[0]!.contexts[0]!.aggregates.find((a) => a.name === "Org")!;
     const slot = org.contextFilterOrigins.indexOf("tenancy");
     expect(slot).toBeGreaterThanOrEqual(0);

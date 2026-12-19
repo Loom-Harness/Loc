@@ -5,6 +5,7 @@ import {
   observerAppendCallOf,
 } from "../../language/factory-call.js";
 import type {
+  EmitStmt,
   EventDecl,
   Expression,
   LValue,
@@ -228,15 +229,7 @@ function lowerStatementInner(stmt: Statement, env: Env): { stmt: StmtIR; envAfte
     };
   }
   if (isEmitStmt(stmt)) {
-    // A macro-built `emit` carries an unlinked reference (its `$refText` only):
-    // resolve it against the enclosing context's events by name.
-    const event =
-      stmt.event?.ref ??
-      (stmt.event?.$refText
-        ? AstUtils.getContainerOfType(stmt, isBoundedContext)?.members.find(
-            (m): m is EventDecl => isEventDecl(m) && m.name === stmt.event.$refText,
-          )
-        : undefined);
+    const event = emitEventOf(stmt);
     return {
       stmt: {
         kind: "emit",
@@ -653,4 +646,18 @@ function lowerAppend(fc: FactoryCall, env: Env): StmtIR {
       };
     }),
   };
+}
+
+/** The event an `emit` raises.  A macro-built `emit` carries an unlinked
+ *  reference (its `$refText` only): it resolves against the enclosing
+ *  context's events by name. */
+export function emitEventOf(stmt: EmitStmt): EventDecl | undefined {
+  return (
+    stmt.event?.ref ??
+    (stmt.event?.$refText
+      ? AstUtils.getContainerOfType(stmt, isBoundedContext)?.members.find(
+          (m): m is EventDecl => isEventDecl(m) && m.name === stmt.event.$refText,
+        )
+      : undefined)
+  );
 }

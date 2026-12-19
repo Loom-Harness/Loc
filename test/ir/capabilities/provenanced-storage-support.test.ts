@@ -28,7 +28,6 @@ system Shop {
         total: int provenanced
         operation bump() { total := total + 1 }
       }
-      repository Orders for Order { }
     }
   }
   storage pg { type: postgres }
@@ -68,7 +67,6 @@ system Shop {
         total: int provenanced
         operation bump() { total := total + 1 }
       }
-      repository Orders for Order { }
     }
   }
   storage pg { type: postgres }

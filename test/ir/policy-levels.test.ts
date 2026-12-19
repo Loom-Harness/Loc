@@ -15,25 +15,21 @@ import { parseString } from "../_helpers/parse.js";
 const shop = (opts: { policy: string; extra?: string }): string => `
   system Shop {
     user { id: guid  tenantId: string }
-    tenancy by user.tenantId of Org
     subdomain S {
-      context C with scaffoldHandlers {
-        aggregate Invoice with tenantOwned { amount: int }
-        aggregate Order with tenantOwned { total: int }
+      tenancy using Org
+      context C has handlers {
+        aggregate Invoice is tenantOwned { amount: int }
+        aggregate Order is tenantOwned { total: int }
         ${opts.extra ?? ""}
-        aggregate Org {
+        aggregate Org is tenantRegistry {
           name: string
-          implements tenantRegistry
         }
-        repository Invoices for Invoice { }
-        repository Orders for Order { }
-        repository Orgs for Org { }
         policy Reach {
           ${opts.policy}
         }
       }
     }
-    api ShopApi with scaffoldApi(of: S)
+    api ShopApi has routes(of: S)
     storage primarySql { type: postgres }
     resource shopState { for: C, kind: state, use: primarySql }
     deployable api {
@@ -43,6 +39,7 @@ const shop = (opts: { policy: string; extra?: string }): string => `
       serves: ShopApi
       port: 3001
       auth: required
+      tenant: user.tenantId
     }
   }
 `;
@@ -108,7 +105,7 @@ describe("policy levels — target validation (fail closed)", () => {
   it("non-tenantOwned target → loom.policy-target-not-tenant-owned", async () => {
     const diags = await policyDiags(
       shop({
-        extra: "aggregate Plan crossTenant { tier: string }",
+        extra: "aggregate Plan { tier: string }",
         policy: "allow write local on Plan",
       }),
     );

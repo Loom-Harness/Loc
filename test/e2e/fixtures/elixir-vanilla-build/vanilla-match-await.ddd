@@ -12,19 +12,18 @@
 // tagged `{:ok, %{type: "Held"}}` result, not an error tuple.
 system MatchAwait {
   subdomain Sales {
-    context Orders with scaffoldHandlers {
+    context Orders has handlers {
       error Rejected { reason: string }
       error Blocked { code: int }
       payload Held { code: string }
-      aggregate Order with crudish {
+      aggregate Order has crud {
         code: string
         operation confirm(): Order or Rejected or Blocked { return Rejected { reason: code } }
         operation hold(): Held or Rejected { return Held { code: code } }
       }
-      repository OrderRepo for Order { }
     }
   }
-  api OrdersApi with scaffoldApi(of: Sales)
+  api OrdersApi has routes(of: Sales)
   ui Console {
     api Orders: OrdersApi
     page OrderDetail {

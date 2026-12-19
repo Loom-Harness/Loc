@@ -46,7 +46,6 @@ const SRC = `
         discount := m.sum(p => p)
       }
     }
-    repository Orders for Order { }
   }
 `;
 

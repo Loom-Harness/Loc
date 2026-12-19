@@ -350,7 +350,7 @@ async function runCase({
   const body = await list1.text();
   if (list1.status !== 200) fail(`GET /products (after create) expected 200, got ${list1.status}: ${body}`);
   const parsed = JSON.parse(body);
-  // A `crudish` aggregate's findAll returns the paged envelope
+  // A `crud` aggregate's findAll returns the paged envelope
   // ({ items, page, pageSize, total, totalPages }); a plain findAll returns a
   // bare array. Accept either so the smoke matches the current contract.
   const rows = Array.isArray(parsed) ? parsed : parsed.items;

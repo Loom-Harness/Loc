@@ -184,10 +184,6 @@ export const messages = {
     `theme 'colorScheme' must be one of ${p.known}; got '${p.value}'.`,
   "loom.page-property-duplicate": (p: { name: unknown; prop: unknown }) =>
     `Page '${p.name}' declares more than one '${p.prop}' property; keep just the first.`,
-  "loom.page-menu-key-unknown": (p: { key: unknown; name: unknown; known: unknown }) =>
-    `Unknown menu metadata key '${p.key}' on page '${p.name}'. Recognised keys: ${p.known}.`,
-  "loom.page-layout-unknown": (p: { layout: unknown; name: unknown; known: unknown }) =>
-    `Unknown layout '${p.layout}' on page '${p.name}'. Recognised: ${p.known}.`,
   "loom.store-lifetime-invalid": (p: {
     name: unknown;
     lifetime: unknown;
@@ -495,17 +491,17 @@ export const messages = {
     `lambda binding (\`row\`), or a positional argument; it deletes the record the page's ` +
     `\`:id\` route param names, so no record is passed in.  Found ${p.shape}.  Spell it ` +
     `\`DestroyForm { of: <Aggregate> }\` over an aggregate that carries a canonical destroy — ` +
-    `one declared \`with crudish\`, or one with an explicit \`destroy { }\` member.`,
+    `one declared \`has crud\`, or one with an explicit \`destroy { }\` member.`,
   "loom.destroy-form-of-unresolved#unresolved": (p: { name: unknown }) =>
     `\`DestroyForm { of: ${p.name} }\` names no declared aggregate.  \`of:\` takes the aggregate ` +
     `TYPE, not a record instance or a lambda binding — a \`QueryView\`/\`Table\` row binding ` +
     `spelled here resolves to nothing the frontends can delete, and every one of them drops ` +
     `the form for a comment.  Name a declared aggregate that carries a canonical destroy — ` +
-    `one declared \`with crudish\`, or one with an explicit \`destroy { }\` member.`,
+    `one declared \`has crud\`, or one with an explicit \`destroy { }\` member.`,
   "loom.destroy-form-of-unresolved#no-canonical-destroy": (p: { name: unknown }) =>
     `\`DestroyForm { of: ${p.name} }\` submits the aggregate's CANONICAL destroy, and ` +
     `\`${p.name}\` declares none — so the form has nothing to call.  Two spellings give it ` +
-    `one: \`aggregate ${p.name} with crudish { … }\`, or an explicit \`destroy { }\` member on ` +
+    `one: \`aggregate ${p.name} has crud { … }\`, or an explicit \`destroy { }\` member on ` +
     `\`${p.name}\`.  (\`of:\` names the aggregate TYPE, never a record instance or a lambda ` +
     `binding — the record comes from the page's \`:id\` route param.)`,
   "loom.datagrid-selection-not-state": (p: { where: unknown; where2: unknown; label: unknown }) =>
@@ -550,6 +546,7 @@ export const messages = {
     `which takes ${p.length} parameter(s) (${p.params}). ` +
     `\`Action\` renders a one-shot button that submits no parameters, so they would be silently dropped. ` +
     `Use \`OperationForm(of: ${p.aggName}, op: ${p.opName})\` — it renders the parameter inputs.`,
+  "loom.action-payload-mismatch#call-arguments": (p: { reason: unknown }) => `${p.reason}.`,
   "loom.action-payload-mismatch#supplies-a-payload-value": (p: {
     where: unknown;
     name: unknown;

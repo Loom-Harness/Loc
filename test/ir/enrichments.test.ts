@@ -22,7 +22,6 @@ const SRC = `
       derived lineCount: int = lines.count
       entity OrderLine { quantity: int }
     }
-    repository Orders for Order { }
     valueObject Cost { amount: int  currency: string }
   }
 `;
@@ -93,7 +92,6 @@ describe("enrichment — associations (T id[] join tables)", () => {
         party: Pokemon id[]
         caught: Pokemon id[]
       }
-      repository Trainers for Trainer { }
     }
   `;
 
@@ -142,8 +140,6 @@ describe("enrichment — idempotency", () => {
             name: string
             tags: Order id[]
           }
-          repository Orders for Order { }
-          repository Catalogs for Catalog { }
           valueObject Cost { amount: int  currency: string }
         }
       }
@@ -156,7 +152,6 @@ describe("enrichment — idempotency", () => {
     const SRC = `
       context Sales {
         aggregate Order { total: int }
-        repository Orders for Order { }
         event OrderPlaced { order: Order id, at: datetime }
         event PaymentTaken { order: Order id, amount: int }
         channel Lifecycle {
@@ -198,7 +193,6 @@ describe("enrichment — idempotency", () => {
     const SRC = `
       context Sales {
         aggregate Order { total: int }
-        repository Orders for Order { }
         event OrderPlaced { order: Order id, at: datetime }
         channel Empty { carries: OrderPlaced  delivery: broadcast  retention: ephemeral }
         event Ignored { order: Order id }

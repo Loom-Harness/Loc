@@ -57,6 +57,8 @@ import * as page from "./messages/page.js";
 import * as persistence from "./messages/persistence.js";
 import * as projection from "./messages/projection.js";
 import * as removed from "./messages/removed.js";
+import * as roles from "./messages/roles.js";
+import * as routes from "./messages/routes.js";
 import * as snapshot from "./messages/snapshot.js";
 import * as system from "./messages/system.js";
 import * as tenancy from "./messages/tenancy.js";
@@ -88,8 +90,10 @@ export const MESSAGE_FAMILIES = {
   persistence,
   projection,
   removed,
+  roles,
   migration,
   snapshot,
+  routes,
   system,
   backends,
   frontends,
@@ -117,8 +121,10 @@ export const DIAGNOSTIC_MESSAGES = {
   ...persistence.messages,
   ...projection.messages,
   ...removed.messages,
+  ...roles.messages,
   ...migration.messages,
   ...snapshot.messages,
+  ...routes.messages,
   ...system.messages,
   ...backends.messages,
   ...frontends.messages,

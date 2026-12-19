@@ -1,22 +1,19 @@
-// Tenancy surface — grammar slice 1a.1 of multi-tenancy Phase 1a
-// (https://github.com/Loom-Harness/Loc/blob/cadbe3ba12fb833565704cb9d628c8f41b2090a8/docs/old/plans/multi-tenancy-implementation.md), upgraded to real Langium
-// cross-references in 1b.1.  Covers the `tenancy by user.<claim> of
-// <Registry>` SystemMember (claim → the system's `user { … }` field,
-// registry → an aggregate; both resolve via `.ref`), the `crossTenant`
-// aggregate header flag (the `isAbstract` pattern — plain, `ids`, and
-// with-clause combinations), and the soft-keyword escape hatches
-// (`tenancy` / `crossTenant` stay legal as field / parameter /
-// expression names).  The stance lint is slice 1a.3 — not asserted here.
+// Tenancy surface: the `tenancy using <Registry>` block in a subdomain
+// (registry → an aggregate, resolved via `.ref`), a deployable's
+// `tenant: user.<claim>` (claim → the system's `user { … }` field), the
+// `crossTenant` aggregate header flag, and the soft-keyword escape hatches
+// (`tenancy` / `crossTenant` stay legal as field / parameter / expression
+// names).  The stance lint is not asserted here.
 
 import { describe, expect, it } from "vitest";
 import type {
   Aggregate,
   BoundedContext,
+  Deployable,
   Subdomain,
   System,
-  TenancyDecl,
 } from "../../../src/language/generated/ast.js";
-import { isAggregate, isTenancyDecl } from "../../../src/language/generated/ast.js";
+import { isAggregate, isDeployable, isSubdomain } from "../../../src/language/generated/ast.js";
 import { printStructural } from "../../../src/language/print/index.js";
 import { parseString } from "../../_helpers/parse.js";
 
@@ -43,83 +40,78 @@ function aggByName(sys: System, name: string): Aggregate {
   throw new Error(`aggregate ${name} not found`);
 }
 
-describe("tenancy by — SystemMember grammar", () => {
-  it("parses `tenancy by user.tenantId of Organization` to the AST shape", async () => {
+describe("tenancy using — the subdomain block and the deployable claim", () => {
+  it("resolves the block's registry and the deployable's claim as cross-references", async () => {
     const { model, errors } = await parseString(`
       system Billder {
         user { id: guid  tenantId: string }
-        tenancy by user.tenantId of Organization
         subdomain Billing {
+          tenancy using Organization
           context Accounts {
             aggregate Organization { name: string }
-            repository Organizations for Organization { }
           }
         }
+        deployable api { platform: node contexts: [Accounts] port: 3000 auth: required tenant: user.tenantId serves: none }
       }
     `);
     expect(errors).toEqual([]);
-    const decl = systemOf(model).members.find(isTenancyDecl) as TenancyDecl | undefined;
-    expect(decl).toBeDefined();
-    expect(decl!.$type).toBe("TenancyDecl");
-    // Both bindings are real cross-references (1b.1): the claim resolves to
-    // the `user { … }` field node, the registry to the aggregate node — so
-    // goto-definition / rename / find-refs work through the standard linker.
-    expect(decl!.claim.$refText).toBe("tenantId");
-    expect(decl!.claim.ref).toBeDefined();
-    expect(decl!.claim.ref!.name).toBe("tenantId");
-    expect(decl!.claim.ref!.$type).toBe("UserField");
-    expect(decl!.registry.$refText).toBe("Organization");
-    expect(decl!.registry.ref).toBeDefined();
-    expect(decl!.registry.ref!.name).toBe("Organization");
-    expect(isAggregate(decl!.registry.ref!)).toBe(true);
+    const sys = systemOf(model);
+    const block = sys.members.filter(isSubdomain)[0]!.tenancies[0]!;
+    // Both bindings are real cross-references: goto-definition / rename /
+    // find-refs work through the standard linker.
+    expect(block.registry.$refText).toBe("Organization");
+    expect(block.registry.ref?.name).toBe("Organization");
+    expect(isAggregate(block.registry.ref!)).toBe(true);
+    const dep = sys.members.find(isDeployable) as Deployable;
+    expect(dep.tenant?.claim?.$refText).toBe("tenantId");
+    expect(dep.tenant?.claim?.ref?.name).toBe("tenantId");
+    expect(dep.tenant?.claim?.ref?.$type).toBe("UserField");
   });
 
   it("parses with a different claim name (`user.orgId`)", async () => {
     const { model, errors } = await parseString(`
       system D {
         user { id: guid  orgId: string }
-        tenancy by user.orgId of Org
-        subdomain M { context C {
+        subdomain M { tenancy using Org context C {
           aggregate Org { name: string }
-          repository Orgs for Org { }
         }}
+        deployable api { platform: node contexts: [C] port: 3000 auth: required tenant: user.orgId serves: none }
       }
     `);
     expect(errors).toEqual([]);
-    const decl = systemOf(model).members.find(isTenancyDecl) as TenancyDecl;
-    expect(decl.claim.ref?.name).toBe("orgId");
-    expect(decl.registry.ref?.name).toBe("Org");
+    const sys = systemOf(model);
+    expect(sys.members.filter(isSubdomain)[0]!.tenancies[0]!.registry.ref?.name).toBe("Org");
+    expect((sys.members.find(isDeployable) as Deployable).tenant?.claim?.ref?.name).toBe("orgId");
   });
 });
 
-describe("crossTenant — aggregate header flag grammar", () => {
-  it("parses on a plain aggregate header (`aggregate Plan crossTenant { … }`)", async () => {
+// `crossTenant` left the language: it still parses, so the refusal lands on
+// the word the author wrote (`loom.removed-cross-tenant`).
+describe("crossTenant — a removed stance word", () => {
+  const refused = (errors: string[]) =>
+    errors.length === 1 && errors[0]!.includes("`crossTenant` is not part of the language");
+
+  it("is refused on an aggregate header", async () => {
     const { model, errors } = await parseString(`
       system D {
         subdomain M { context C {
           aggregate Plan crossTenant { code: string }
-          repository Plans for Plan { }
         }}
       }
     `);
-    expect(errors).toEqual([]);
-    const plan = aggByName(systemOf(model), "Plan");
-    expect(plan.crossTenant).toBe(true);
+    expect(refused(errors), errors.join("\n")).toBe(true);
+    expect(aggByName(systemOf(model), "Plan").crossTenant).toBe(true);
   });
 
-  it("parses crossTenant before a with-clause (`crossTenant with …`)", async () => {
-    const { model, errors } = await parseString(`
+  it("is refused on an event", async () => {
+    const { errors } = await parseString(`
       system D {
         subdomain M { context C {
-          aggregate Invoice crossTenant with auditable { number: string }
-          repository Invoices for Invoice { }
+          event Repriced crossTenant { code: string }
         }}
       }
     `);
-    expect(errors).toEqual([]);
-    const invoice = aggByName(systemOf(model), "Invoice");
-    expect(invoice.crossTenant).toBe(true);
-    expect(invoice.withClause?.calls?.[0]?.name).toBe("auditable");
+    expect(refused(errors), errors.join("\n")).toBe(true);
   });
 
   it("stays absent (falsy) on an unmarked aggregate", async () => {
@@ -127,7 +119,6 @@ describe("crossTenant — aggregate header flag grammar", () => {
       system D {
         subdomain M { context C {
           aggregate Order { subject: string }
-          repository Orders for Order { }
         }}
       }
     `);
@@ -137,17 +128,15 @@ describe("crossTenant — aggregate header flag grammar", () => {
 });
 
 describe("tenancy surface — structural printer roundtrip", () => {
-  it("prints `tenancy by …` and `crossTenant` back to re-parsing source", async () => {
+  it("prints `tenancy using …` back to re-parsing source", async () => {
     const source = `
       system Billder {
         user { id: guid  tenantId: string }
-        tenancy by user.tenantId of Organization
         subdomain Billing {
+          tenancy using Organization
           context Catalog {
-            aggregate Plan crossTenant { code: string }
+            aggregate Plan { code: string }
             aggregate Organization { name: string }
-            repository Plans for Plan { }
-            repository Organizations for Organization { }
           }
         }
       }
@@ -155,16 +144,13 @@ describe("tenancy surface — structural printer roundtrip", () => {
     const { model, errors } = await parseString(source);
     expect(errors).toEqual([]);
     const printed = printStructural(systemOf(model));
-    expect(printed).toContain("tenancy by user.tenantId of Organization");
-    expect(printed).toContain("aggregate Plan crossTenant {");
+    expect(printed).toContain("tenancy using Organization");
     // Roundtrip: the printed source re-parses to the same declared facts.
     const reparsed = await parseString(printed);
     expect(reparsed.errors).toEqual([]);
     const sys = systemOf(reparsed.model);
-    const decl = sys.members.find(isTenancyDecl) as TenancyDecl;
-    expect(decl.claim.ref?.name).toBe("tenantId");
-    expect(decl.registry.ref?.name).toBe("Organization");
-    expect(aggByName(sys, "Plan").crossTenant).toBe(true);
+    const block = sys.members.filter(isSubdomain)[0]!.tenancies[0]!;
+    expect(block.registry.ref?.name).toBe("Organization");
   });
 });
 
@@ -179,7 +165,6 @@ describe("tenancy / crossTenant stay legal as ordinary identifiers (soft keyword
             derived hasTenancy: bool = this.tenancy != ""
             derived isCross: bool = this.crossTenant
           }
-          repository Orders for Order { }
         }}
       }
     `);
@@ -196,7 +181,6 @@ describe("tenancy / crossTenant stay legal as ordinary identifiers (soft keyword
               subject := tenancy
             }
           }
-          repository Orders for Order { }
         }}
       }
     `);

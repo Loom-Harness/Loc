@@ -28,6 +28,9 @@ const NOT_TARGETS: Record<string, string> = {
   PrimitiveType: "a built-in type name",
   SlotType: "the `slot` type keyword",
   ActionType: "the `action` type keyword",
+  // An actor, not a capability: a requirement covers the operations a service
+  // principal runs, which are targets themselves.
+  ServicePrincipal: "a service principal — an actor; the bodies it runs as are the targets",
   // A handle local to its page: named by the page body, not addressed from outside.
   UseProp: "a page-local `use` handle, read by name inside its own page",
   // Property-bag keys.
@@ -37,6 +40,7 @@ const NOT_TARGETS: Record<string, string> = {
   MenuMetaEntry: "a page menu property key",
   TestPrincipalClaim: "a claim of a test's principal",
   TenantSource: "the value of a deployable's `tenant:` clause, not a declaration",
+  RoleDecl: "a role of the system catalogue, named bare where a gate compares the `role` claim",
   // The traceability artifacts themselves: referenced by their own TraceId.
   Requirement: "a traceability artifact, referenced by its id",
   Solution: "a traceability artifact, referenced by its id",
@@ -45,6 +49,8 @@ const NOT_TARGETS: Record<string, string> = {
   TestBlock: "named by a string literal",
   TestE2E: "named by a string literal",
   Migration: "named by a string literal",
+  // Refused as a later language version, so nothing can address it.
+  StepStmt: "a workflow `step` is refused (`loom.workflow-steps-later-version`)",
   // The namespace root: addresses are spelled from below the system.
   System: "the root every address is spelled from",
 };

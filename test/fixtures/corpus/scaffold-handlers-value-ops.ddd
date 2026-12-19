@@ -1,4 +1,4 @@
-// `scaffoldHandlers` over operations that answer a value.  The generated
+// `handlers` over operations that answer a value.  The generated
 // commandHandler returns the operation's result —
 //
 //   commandHandler BumpCounter(cmd: BumpCounterCommand): int {
@@ -13,8 +13,8 @@
 // permission probe answers `{ allowed }`.
 system ScaffoldHandlersValueOps {
   subdomain Tally {
-    context Counting with scaffoldHandlers {
-      aggregate Counter with crudish {
+    context Counting has handlers {
+      aggregate Counter has crud {
         label: string
         total: int
         retired: bool immutable
@@ -34,10 +34,9 @@ system ScaffoldHandlersValueOps {
           retired := true
         }
       }
-      repository Counters for Counter { }
     }
   }
-  api TallyApi with scaffoldApi(of: Tally)
+  api TallyApi has routes(of: Tally)
   storage primary { type: postgres }
   resource countingState { for: Counting, kind: state, use: primary }
   deployable d {

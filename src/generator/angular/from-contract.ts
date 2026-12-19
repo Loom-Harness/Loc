@@ -326,8 +326,7 @@ export function generateAngularFromContract(
   // (Angular templates resolve interpolations against the instance).  A
   // string-less ui emits neither the runtime nor a prefix → byte-identical.
   const i18nEnabled = ui
-    ? collectUiMessages(ui, contractUi.layouts).length > 0 ||
-      uiUsesLocaleSwitcher(ui, contractUi.components)
+    ? collectUiMessages(ui).length > 0 || uiUsesLocaleSwitcher(ui, contractUi.components)
     : false;
   // Two or more locales ship (the source plus a translated catalog): the shell
   // carries the `LocaleSwitcher` and reads the `locale` signal.  Set where the
@@ -356,7 +355,6 @@ export function generateAngularFromContract(
     // model text of the forms' labels, options and buttons, but no pack
     // sentence chrome.
     const formScope = {
-      layouts: contractUi.layouts,
       model: walkerModelOfContract(contract, contextNames, "contexts"),
       sentences: HAND_BUILT_FORM_SENTENCES.rows,
       implicitModelText: angularTarget.modelTextImplicitSites === true,
@@ -592,23 +590,19 @@ export function generateAngularFromContract(
     );
   }
 
-  // Nav sidebar.  When the `ui` declares an explicit `menu { … }` block (or
-  // custom pages carrying `menu { … }` metadata), honour it via the shared
-  // `deriveSidebarFromUi` — the same driver react / vue / svelte use, so a
-  // menu's sections / labels / order render identically across frontends
-  // (external `link "L" -> "url"` entries render as `<a href target=_blank>`).
-  // With no menu the deriver returns `undefined` and we fall back to the
-  // default single section: one entry per routed page (byte-identical to the
-  // pre-menu behaviour).  On an `auth: ui` frontend a page carrying a
+  // Nav sidebar, derived by the shared `deriveSidebarFromUi` — the same driver
+  // react / vue / svelte use, so sections / labels / order render identically
+  // across frontends.  When it derives nothing the shell falls back to the
+  // default single section: one entry per routed page.  On an `auth: ui` frontend a page carrying a
   // currentUser-only `requires` gate gets a `requiresJs` condition the
   // app-shell `@if`-hides — the nav-side mirror of the page body guard.  The
   // gate validator guarantees a page `requires` is currentUser-only, so
   // `renderGateExpr` can't throw here (same assumption the page guard in
   // page-shell.ts relies on).
   // Angular's default section is one link per routed page, so a custom page is
-  // already in it; `deriveSidebarFromUi` MERGES its `menu { … }`-carrying pages
-  // into that default and drops the default copy of any route the merge already
-  // claims, so nothing is listed twice and nothing vanishes (M-FT.6 / C1).
+  // already in it; `deriveSidebarFromUi` MERGES the custom pages into that
+  // default and drops the default copy of any route the merge already claims, so
+  // nothing is listed twice and nothing vanishes.
   const defaultSections: NavSectionVM[] =
     ui && pages.length > 0 ? [defaultAngularNavSection(host.system, pages, pageCtx, authUi)] : [];
   const sidebarOverride = ui
@@ -1007,7 +1001,7 @@ function rendersChart(source: string): boolean {
 
 /** The Angular shell's DEFAULT sidebar: a single system-named section with one
  *  link per routed page.  Handed to `deriveSidebarFromUi` as the base the ui's
- *  own `menu { … }`-carrying pages merge into (M-FT.6). */
+ *  own custom pages merge into. */
 function defaultAngularNavSection(
   system: string,
   pages: readonly PageIR[],
@@ -1020,9 +1014,9 @@ function defaultAngularNavSection(
       .filter((p) => isDefaultNavPage(p, pageCtx))
       .map((p) => ({
         to: p.route ?? "",
-        // A page's own `menu { label: … }` (a scaffold List page's "Products")
+        // A page's own menu-metadata `label` (a scaffold List page's "Products")
         // names its link; `deriveSidebarFromUi` keys it and groups it under the
-        // page's `menu { section: … }`.
+        // page's menu-metadata `section`.
         label: menuMetaString(p, "label") ?? humanize(p.name),
         testId: `nav-${pageSlug(p, pageCtx)}`,
         activeArgs: JSON.stringify(p.route ?? ""),

@@ -6,7 +6,7 @@
 // COLUMN question: a document table is `(id, data, version)`, so any member but
 // `id` in a direct-table arm names nothing.  It then explicitly keeps
 // `select n = count()` legal, because a row count names only `id` — and
-// `scaffoldDashboard` used to synthesise exactly that.  It even asserts that a
+// `dashboard` used to synthesise exactly that.  It even asserts that a
 // CAPABILITY filter is not read as a named column, on the reasoning that the
 // direct-table arms "do not splice them into the SQL at all today".
 //
@@ -16,7 +16,7 @@
 // does not splice them and does not have a `HasQueryFilter` to fall back on, so
 // it silently reads across tenants:
 //
-//   platform × adapter   `count()` over `with tenantOwned, softDeletable` document
+//   platform × adapter   `count()` over `is tenantOwned, softDeletable` document
 //   -------------------  ---------------------------------------------------------
 //   node / drizzle       eq(schema.orders.tenantId, …)         TS2339
 //   node / mikroorm      qb.where({ tenantId: … })             not a property of OrderRow
@@ -79,46 +79,44 @@ const PLATFORMS = [
 const DOCUMENT_AGG_PLATFORMS = PLATFORMS;
 
 /** A tenanted system whose `Order` header and projection body are swappable. */
-const SYS = (platform: string, aggHeader: string, projection: string) => `
+const SYS = (platform: string, aggHeader: string, projection: string, layout = "") => `
 system S {
   user { id: guid  org: string }
-  tenancy by user.org of Tenant
   subdomain Sales {
-    context Orders with scaffoldHandlers {
-      aggregate Tenant with tenantRegistry, crudish { slug: string }
+    tenancy using Tenant
+    context Orders has handlers {
+      aggregate Tenant is tenantRegistry has crud { slug: string }
       ${aggHeader}
-      repository Tenants for Tenant { }
-      repository Orders for Order { }
       ${projection}
     }
   }
-  api A with scaffoldApi(of: Sales)
+  api A has routes(of: Sales)
   storage pg { type: postgres }
-  resource s { for: Orders, kind: state, use: pg }
-  deployable d { platform: ${platformSource(platform)}, contexts: [Orders], dataSources: [s], serves: A, port: 4000, auth: required }
+  resource s { for: Orders, kind: state, use: pg${layout} }
+  deployable d { platform: ${platformSource(platform)}, contexts: [Orders], dataSources: [s], serves: A, port: 4000, auth: required, tenant: user.org }
 }`;
 
 /** An UNTENANTED system — no `user`/`tenancy` block at all, so nothing
  *  contributes a capability filter and the bare arm is what is under test. */
-const BARE_SYS = (platform: string, aggHeader: string, projection: string) => `
+const BARE_SYS = (platform: string, aggHeader: string, projection: string, layout = "") => `
 system S {
   subdomain Sales {
-    context Orders with scaffoldHandlers {
+    context Orders has handlers {
       ${aggHeader}
-      repository Orders for Order { }
       ${projection}
     }
   }
-  api A with scaffoldApi(of: Sales)
+  api A has routes(of: Sales)
   storage pg { type: postgres }
-  resource s { for: Orders, kind: state, use: pg }
+  resource s { for: Orders, kind: state, use: pg${layout} }
   deployable d { platform: ${platformSource(platform)}, contexts: [Orders], dataSources: [s], serves: A, port: 4000 }
 }`;
 
-const DOC_FILTERED = `aggregate Order shape: document, with tenantOwned, softDeletable, crudish { code: string  total: int }`;
-const DOC_TENANT_ONLY = `aggregate Order shape: document, with tenantOwned, crudish { code: string  total: int }`;
-const DOC_BARE = `aggregate Order shape: document, with crudish { code: string  total: int }`;
-const RELATIONAL_FILTERED = `aggregate Order with tenantOwned, softDeletable, crudish { code: string  total: int }`;
+const DOC_LAYOUT = ", shape: { Order: document }";
+const DOC_FILTERED = `aggregate Order is tenantOwned, softDeletable, has crud { code: string  total: int }`;
+const DOC_TENANT_ONLY = `aggregate Order is tenantOwned, has crud { code: string  total: int }`;
+const DOC_BARE = `aggregate Order has crud { code: string  total: int }`;
+const RELATIONAL_FILTERED = `aggregate Order is tenantOwned, softDeletable, crud { code: string  total: int }`;
 
 /** The row count — the ONLY aggregation a document source can express, since
  *  every other one names a blob key and is refused by the column gate. */
@@ -188,20 +186,24 @@ describe("capability-filtered aggregation over a document source", () => {
   describe("is refused on every backend and adapter", () => {
     for (const platform of PLATFORMS) {
       it(`${platform} — 'count()' over a 'tenantOwned, softDeletable' document source`, async () => {
-        expect(await codesFor(SYS(platform, DOC_FILTERED, COUNT))).toContain(FILTERED);
+        expect(await codesFor(SYS(platform, DOC_FILTERED, COUNT, DOC_LAYOUT))).toContain(FILTERED);
       });
 
       it(`${platform} — one filtering capability is enough`, async () => {
         // `softDeletable` alone is the same defect with no auth involved: a
         // plain wrong number.  The gate must not need BOTH to fire.
-        expect(await codesFor(SYS(platform, DOC_TENANT_ONLY, COUNT))).toContain(FILTERED);
+        expect(await codesFor(SYS(platform, DOC_TENANT_ONLY, COUNT, DOC_LAYOUT))).toContain(
+          FILTERED,
+        );
       });
 
       it(`${platform} — the grouped arm over the same source`, async () => {
         // `group by o.id` is the one grouped shape the COLUMN gate allows over
         // a document source, so it is the one that would otherwise slip past
         // both gates carrying the same unappliable predicates.
-        expect(await codesFor(SYS(platform, DOC_FILTERED, GROUPED_BY_ID))).toContain(FILTERED);
+        expect(await codesFor(SYS(platform, DOC_FILTERED, GROUPED_BY_ID, DOC_LAYOUT))).toContain(
+          FILTERED,
+        );
       });
     }
   });
@@ -212,7 +214,7 @@ describe("capability-filtered aggregation over a document source", () => {
     // predicate: a document aggregate gets no `HasQueryFilter`, and its filters
     // live in the repository's `_CapabilityVisible`.  Nothing downstream fails,
     // so if this gate does not fire the model ships a cross-tenant count.
-    const codes = await codesFor(SYS("dotnet", DOC_FILTERED, COUNT));
+    const codes = await codesFor(SYS("dotnet", DOC_FILTERED, COUNT, DOC_LAYOUT));
     expect(codes).toContain(FILTERED);
   });
 
@@ -228,16 +230,18 @@ describe("capability-filtered aggregation over a document source", () => {
       it(`${platform} — the PER-ROW arm over a filtered document source`, async () => {
         // Arm-shaped, not source-shaped: the row read hydrates through the
         // repository, which applies the very filters this gate is about.
-        expect(await codesFor(SYS(platform, DOC_FILTERED, PER_ROW))).not.toContain(FILTERED);
+        expect(await codesFor(SYS(platform, DOC_FILTERED, PER_ROW, DOC_LAYOUT))).not.toContain(
+          FILTERED,
+        );
       });
     }
 
     it("'ignoring *' waives every filter, so there is nothing to apply", async () => {
       // The documented way out for an author who genuinely wants the unscoped
       // total.  A gate that fired anyway would leave the shape unexpressible.
-      expect(await codesFor(SYS("node", DOC_FILTERED, countIgnoring("ignoring *")))).not.toContain(
-        FILTERED,
-      );
+      expect(
+        await codesFor(SYS("node", DOC_FILTERED, countIgnoring("ignoring *"), DOC_LAYOUT)),
+      ).not.toContain(FILTERED);
     });
 
     it("'ignoring <cap>' waives only that one — the rest still gate", async () => {
@@ -245,20 +249,22 @@ describe("capability-filtered aggregation over a document source", () => {
       // and still has no column.  A gate that keyed off "any bypass at all"
       // would turn `ignoring softDeletable` into a tenant leak.
       const codes = await codesFor(
-        SYS("node", DOC_FILTERED, countIgnoring("ignoring softDeletable")),
+        SYS("node", DOC_FILTERED, countIgnoring("ignoring softDeletable"), DOC_LAYOUT),
       );
       expect(codes).toContain(FILTERED);
     });
 
     it("'ignoring <cap>' over a source filtered by only that one is fine", async () => {
       expect(
-        await codesFor(SYS("node", DOC_TENANT_ONLY, countIgnoring("ignoring tenantOwned"))),
+        await codesFor(
+          SYS("node", DOC_TENANT_ONLY, countIgnoring("ignoring tenantOwned"), DOC_LAYOUT),
+        ),
       ).not.toContain(FILTERED);
     });
   });
 
   it("names the source, the capabilities, and a way out that is a MODEL change", async () => {
-    const [message] = await messagesFor(SYS("node", DOC_FILTERED, COUNT), FILTERED);
+    const [message] = await messagesFor(SYS("node", DOC_FILTERED, COUNT, DOC_LAYOUT), FILTERED);
     expect(message).toContain("'Orders.OrderVolume'");
     expect(message).toContain("'shape: document' aggregate 'Order'");
     expect(message).toContain("'tenantOwned'");
@@ -277,7 +283,7 @@ describe("BARE aggregation over a document source", () => {
       // a real query on drizzle, mikroorm, SQLAlchemy, Ecto, EF's
       // `DbSet<OrderDocument>` and Dapper's raw SQL alike.  Over-gating this
       // would make the shape unexpressible on four working backends.
-      const codes = await codesFor(BARE_SYS(platform, DOC_BARE, COUNT));
+      const codes = await codesFor(BARE_SYS(platform, DOC_BARE, COUNT, DOC_LAYOUT));
       expect(codes).toEqual([]);
     });
   }
@@ -288,12 +294,12 @@ describe("BARE aggregation over a document source", () => {
   // now runs the same query NATIVE against the `(id, data, version)` table, so
   // the refusal is gone and the cell is positive like every other.
   it("java emits the singleton arm — native, not JPQL", async () => {
-    expect(await codesFor(BARE_SYS("java", DOC_BARE, COUNT))).toEqual([]);
+    expect(await codesFor(BARE_SYS("java", DOC_BARE, COUNT, DOC_LAYOUT))).toEqual([]);
   });
 
   it("every backend emits the GROUPED arm over a document source", async () => {
     for (const platform of DOCUMENT_AGG_PLATFORMS) {
-      const codes = await codesFor(BARE_SYS(platform, DOC_BARE, GROUPED_BY_ID));
+      const codes = await codesFor(BARE_SYS(platform, DOC_BARE, GROUPED_BY_ID, DOC_LAYOUT));
       expect(codes, platform).toEqual([]);
     }
   });
@@ -303,18 +309,18 @@ describe("BARE aggregation over a document source", () => {
     // aggregation over a mapped entity is exactly what
     // `projection-aggregation.ddd` proves on all five.
     expect(
-      await codesFor(BARE_SYS("java", `aggregate Order with crudish { total: int }`, COUNT)),
+      await codesFor(BARE_SYS("java", `aggregate Order has crud { total: int }`, COUNT)),
     ).toEqual([]);
   });
 
   it("java is fine on the PER-ROW arm over a document source", async () => {
     // The row read goes through the `JdbcTemplate` document repository, which
     // has no JPA entity to need.
-    expect(await codesFor(BARE_SYS("java", DOC_BARE, PER_ROW))).toEqual([]);
+    expect(await codesFor(BARE_SYS("java", DOC_BARE, PER_ROW, DOC_LAYOUT))).toEqual([]);
   });
 });
 
-describe("`scaffoldDashboard` never synthesises a refused shape", () => {
+describe("`dashboard` never synthesises a refused shape", () => {
   // The macro emitted a whole-table aggregation per aggregate, and its
   // `fieldsAreColumns` check kept the ROW COUNT tile for a document source
   // while dropping the per-field sums.  That surviving tile is exactly the
@@ -328,25 +334,22 @@ describe("`scaffoldDashboard` never synthesises a refused shape", () => {
   const scaffolded = (platform: string) => `
 system S {
   user { id: guid  org: string }
-  tenancy by user.org of Tenant
   subdomain Sales {
-    context Orders with scaffoldHandlers, scaffoldDashboard {
-      aggregate Tenant with tenantRegistry, crudish { slug: string }
-      aggregate Doc shape: document, with tenantOwned, softDeletable, crudish {
+    tenancy using Tenant
+    context Orders has handlers, dashboard {
+      aggregate Tenant is tenantRegistry has crud { slug: string }
+      aggregate Doc is tenantOwned, softDeletable, has crud {
         total: int
         createdAt: datetime
       }
-      aggregate Rel with tenantOwned, crudish { total: int  createdAt: datetime }
-      repository Tenants for Tenant { }
-      repository Docs for Doc { }
-      repository Rels for Rel { }
+      aggregate Rel is tenantOwned has crud { total: int  createdAt: datetime }
       policy { write Tenant requires currentUser.isSystem }
     }
   }
-  api A with scaffoldApi(of: Sales)
+  api A has routes(of: Sales)
   storage pg { type: postgres }
-  resource s { for: Orders, kind: state, use: pg }
-  deployable d { platform: ${platformSource(platform)}, contexts: [Orders], dataSources: [s], serves: A, port: 4000, auth: required }
+  resource s { for: Orders, kind: state, use: pg, shape: { Doc: document } }
+  deployable d { platform: ${platformSource(platform)}, contexts: [Orders], dataSources: [s], serves: A, port: 4000, auth: required, tenant: user.org }
 }`;
 
   for (const platform of PLATFORMS) {

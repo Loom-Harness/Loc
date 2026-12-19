@@ -38,7 +38,6 @@ context X {
     ${extra}
     derived label: decimal = ${rhs}
   }
-  repository Foos for Foo { }
 }
 `;
 
@@ -108,7 +107,6 @@ context X {
     a: bool b: bool c: bool
     derived label: bool = a && b && c
   }
-  repository Foos for Foo { }
 }`;
     const expr = await rhsOf(src);
     expect(expr.$type).toBe("BinaryChain");
@@ -132,7 +130,6 @@ context X {
     a: bool b: bool c: bool
     derived label: bool = a || b && c
   }
-  repository Foos for Foo { }
 }`;
     const expr = await rhsOf(src);
     expect(expr.$type).toBe("BinaryChain");
@@ -148,7 +145,6 @@ context X {
     a: bool b: bool c: bool d: bool
     derived label: bool = a && b || c && d
   }
-  repository Foos for Foo { }
 }`;
     const expr = await rhsOf(src);
     expect(expr.$type).toBe("BinaryChain");
@@ -165,7 +161,6 @@ context X {
     a: int b: int c: int d: int
     derived label: bool = a == b && c == d
   }
-  repository Foos for Foo { }
 }`;
     const expr = await rhsOf(src);
     expect(expr.$type).toBe("BinaryChain");
@@ -189,7 +184,6 @@ context X {
     a: bool b: bool
     derived label: bool = !a && b
   }
-  repository Foos for Foo { }
 }`;
     const expr = await rhsOf(src);
     expect(expr.$type).toBe("BinaryChain");
@@ -206,7 +200,6 @@ context X {
     a: bool b: int c: bool d: int e: int
     derived label: int = a ? b : c ? d : e
   }
-  repository Foos for Foo { }
 }`;
     const expr = await rhsOf(src);
     expect(expr.$type).toBe("TernaryExpr");
@@ -221,7 +214,6 @@ context X {
     a: bool b: bool c: int d: int
     derived label: int = a || b ? c : d
   }
-  repository Foos for Foo { }
 }`;
     const expr = await rhsOf(src);
     expect(expr.$type).toBe("TernaryExpr");
@@ -235,7 +227,6 @@ context X {
     a: bool b: int c: int d: int
     derived label: int = a ? b + c : d
   }
-  repository Foos for Foo { }
 }`;
     const expr = await rhsOf(src);
     expect(expr.$type).toBe("TernaryExpr");
@@ -254,7 +245,6 @@ context X {
       qty: int
     }
   }
-  repository Orders for Order { }
 }`;
     const expr = await rhsOf(src);
     expect(expr.$type).toBe("PostfixChain");
@@ -275,7 +265,6 @@ context X {
     a: string
     derived label: int = a.trim().length
   }
-  repository Foos for Foo { }
 }`;
     const expr = await rhsOf(src);
     expect(expr.$type).toBe("PostfixChain");
@@ -297,7 +286,6 @@ context X {
     a: string
     derived label: int = a.substring(1).length
   }
-  repository Foos for Foo { }
 }`;
     const expr = await rhsOf(src);
     expect(expr.$type).toBe("PostfixChain");
@@ -316,7 +304,6 @@ context X {
     subtotal: int tax: int limit: int
     derived label: bool = subtotal + tax > limit
   }
-  repository Foos for Foo { }
 }`;
     const expr = await rhsOf(src);
     expect(expr.$type).toBe("BinaryChain");
@@ -335,7 +322,6 @@ context X {
     tax: money
     derived label: money = price + 0.50 + tax
   }
-  repository Foos for Foo { }
 }`;
     const ir = await loweredOf(src);
     // The chain lowers to `(+, (+, price, 0.50@money), tax)` — both binary

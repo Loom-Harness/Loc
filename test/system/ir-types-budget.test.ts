@@ -50,7 +50,7 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   // backend's view of the context), and the enrichment-derived maps and sibling
   // pools (absent on a loose, single-context lowering), and a seed row's
   // `label` (absent on an unlabelled row).
-  "context.ts": 28,
+  "context.ts": 27,
 
   // Kept: a binding's per-kind knobs (absent = not declared, which the
   // capability check tells apart from a declared knob), a frontend's target /
@@ -60,16 +60,17 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   // `apps` on a gateway that lists none), and a subdomain's `sensitivityTags`
   // (absent when it declares no `sensitivity` catalogue), and a deployable's
   // `tenant` source (absent when it declares no `tenant:` clause).
-  "deployment.ts": 23,
+  "deployment.ts": 22,
 
   // `exists` carries `forWrite` (only on `for write`) and `read` (only in an
   // in-app gate position; a query-position quantifier has no read); a `paren`
   // carries `can` only where a permission query `can o.op()` lowered to it.
-  "expr.ts": 36,
+  "expr.ts": 37,
 
   // Kept: `AssociationIR.unchecked` is absent on a checked collection; the join table
-  // reads it to leave the target column without a foreign key.
-  "members.ts": 13,
+  // reads it to leave the target column without a foreign key.  `UniqueKeyIR.ignoring`
+  // is absent on every key but `unique (…) ignoring tenantOwned`.
+  "members.ts": 14,
 
   // `UnresolvedTypeSite`/`LoweringViolation` carry `origin` through `Sourced`.
   // Kept: the table move's two contexts (qualified form only), an enum rename's
@@ -85,11 +86,13 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   "stmt.ts": 9,
 
   // Kept: the declared-or-absent system blocks (`user`, `auth`, `tenancy`,
-  // `theme`), each theme token (absent = the design pack's default), the OIDC
+  // `theme`, the service principals — absent keeps a system that declares
+  // none byte-identical), each theme token (absent = the design pack's default), the OIDC
   // endpoints a preset may leave unset, the auth preset name, the principal's
-  // tenancy registry, a timer's inert clauses, and a storage's instance /
+  // tenancy registry, the tenancy block's two bindings (a block may bind
+  // neither, and a system may declare no block), a timer's inert clauses, and a storage's instance /
   // connection (absent = derived by the orchestrator).
-  "system.ts": 25,
+  "system.ts": 30,
 
   // A requirement's long-form body: every key but `type` and `title` is
   // optional in the source.
@@ -105,7 +108,7 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   // extern frame; `FrameIR.externPath`: present only on
   // `frame: extern from "<path>"`; `UiIR.subframes`: absent when the ui declares
   // no `subframe:`; `RouteIR.origin`: present only on a route a macro wrote.
-  "ui.ts": 24,
+  "ui.ts": 18,
 
   // `QueryHandlerIR.origin`: present only on a handler a macro wrote.
   "workflow.ts": 11,

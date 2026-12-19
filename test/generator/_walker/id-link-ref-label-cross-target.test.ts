@@ -35,20 +35,18 @@ const displaySystem = (target: string): string => `
   system Library {
     subdomain Core {
       context Projects {
-        aggregate Project with crudish {
+        aggregate Project has crud {
           name: string
           derived display: string = name
         }
-        repository Projects for Project { }
-        aggregate Task with crudish {
+        aggregate Task has crud {
           title: string
           project: Project id
           derived display: string = title
         }
-        repository Tasks for Task { }
       }
     }
-    ui WebApp with scaffold(subdomains: [Core]) { ${frameworkClause(target)} }
+    ui WebApp has scaffold(subdomains: [Core]) { ${frameworkClause(target)} }
     storage primary { type: postgres }
     resource appState { for: Projects, kind: state, use: primary }
     deployable api { platform: node, contexts: [Projects], dataSources: [appState], port: 3000, serves: none }
@@ -64,7 +62,6 @@ const noDisplaySystem = (target: string): string => `
     subdomain M {
       context C {
         aggregate Customer { name: string }
-        repository Customers for Customer { }
       }
     }
     ui WebApp {

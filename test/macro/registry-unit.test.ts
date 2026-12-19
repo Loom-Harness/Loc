@@ -55,7 +55,7 @@ const names = (): string[] => allMacros().map((m) => m.name);
 // The first three `registerMacro(...)` calls in `src/macros/stdlib/index.ts`,
 // in source order.  Asserted as a PREFIX rather than the whole list so adding
 // a stdlib macro doesn't churn this test — reordering the head still fails.
-const STDLIB_HEAD = ["softDelete", "softDeleteByDefault", "crudish"];
+const STDLIB_HEAD = ["softDelete", "softDeleteByDefault", "crud"];
 
 describe("macro registry", () => {
   it("keeps registration order in `allMacros()`", () => {

@@ -13,13 +13,13 @@ import { buildLoomModel, enrichedContexts } from "../../_helpers/ir.js";
 const SRC = `
 system R {
   user { id: string  tenantId: string }
-  tenancy by user.tenantId of Org
   subdomain Core {
-    context Main with scaffoldHandlers {
-      aggregate Org with crudish { name: string }
-      aggregate Invoice with tenantOwned, crudish { number: string }
-      aggregate Plan crossTenant with crudish { code: string }
-      aggregate Payment with tenantOwned, crudish {
+    tenancy using Org
+    context Main has handlers {
+      aggregate Org has crud { name: string }
+      aggregate Invoice is tenantOwned has crud { number: string }
+      aggregate Plan has crud { code: string }
+      aggregate Payment is tenantOwned has crud {
         invoice: Invoice id
         backup: Invoice id?
         others: Invoice id[]
@@ -28,22 +28,17 @@ system R {
         contains lines: Line[]
         entity Line { invoice: Invoice id }
       }
-      repository Orgs for Org { }
-      repository Invoices for Invoice { }
-      repository Plans for Plan { }
-      repository Payments for Payment { }
       policy { write Org requires currentUser.isSystem }
     }
-    context Other with scaffoldHandlers {
-      aggregate Claim with tenantOwned, crudish { invoice: Main.Invoice id }
-      repository Claims for Claim { }
+    context Other has handlers {
+      aggregate Claim is tenantOwned has crud { invoice: Main.Invoice id }
     }
   }
-  api MainApi with scaffoldApi(of: Core)
+  api MainApi has routes(of: Core)
   storage pg { type: postgres }
   resource st { for: Main, kind: state, use: pg }
   resource ot { for: Other, kind: state, use: pg }
-  deployable d { platform: node, contexts: [Main, Other], dataSources: [st, ot], serves: MainApi, port: 3000, auth: required }
+  deployable d { platform: node, contexts: [Main, Other], dataSources: [st, ot], serves: MainApi, port: 3000, auth: required tenant: user.tenantId }
 }
 `;
 

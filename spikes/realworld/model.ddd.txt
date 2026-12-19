@@ -63,7 +63,6 @@ system Conduit {
           image := newImage ?? image
         }
       }
-      repository Profiles for Profile { }
 
       // A follow edge. The follower is the caller's OIDC subject (stamped), so
       // the feed criterion compares it with `currentUser.id` directly.
@@ -77,9 +76,8 @@ system Conduit {
           requires followerSubject == currentUser.id
         }
       }
-      repository Follows for Follow { }
 
-      aggregate Article with auditable {
+      aggregate Article is auditable {
         slug: string managed
         title: string
         description: string
@@ -131,10 +129,9 @@ system Conduit {
           requires exists Profile as p where p.id == this.author && p.subject == currentUser.id
         }
       }
-      repository Articles for Article { }
 
       // WIRE: RealWorld comment ids are integers; Loom ids are uuids.
-      aggregate Comment with auditable {
+      aggregate Comment is auditable {
         article: Article id
         author: Profile id
         body: string
@@ -147,7 +144,6 @@ system Conduit {
           requires exists Profile as p where p.id == this.author && p.subject == currentUser.id
         }
       }
-      repository Comments for Comment { }
 
       // ---- Criteria ----------------------------------------------------------
       criterion AnyProfile of Profile = this.username != ""
@@ -215,13 +211,13 @@ system Conduit {
       query CurrentUser { authorization: string }
       queryHandler CurrentUser(q: CurrentUser): SingleUser {
         requires currentUser.id != ""
-        let me = Profiles.getBy(subject: currentUser.id)
+        let me = Profile.getBy(subject: currentUser.id)
         return SingleUser { user: UserView { email: me.email, token: q.authorization.replace("Bearer ", ""), username: me.username, bio: me.bio, image: me.image } }
       }
 
       command UpdateUser { user: UpdateUserIn  authorization: string }
       commandHandler UpdateUser(cmd: UpdateUser): SingleUser {
-        let me = Profiles.getBy(subject: currentUser.id)
+        let me = Profile.getBy(subject: currentUser.id)
         me.updateProfile(cmd.user.username, cmd.user.email, cmd.user.bio, cmd.user.image)
         return SingleUser { user: UserView { email: me.email, token: cmd.authorization.replace("Bearer ", ""), username: me.username, bio: me.bio, image: me.image } }
       }
@@ -236,14 +232,14 @@ system Conduit {
       // are always false on them.
       query GetProfile { username: string }
       queryHandler GetProfile(q: GetProfile): SingleProfile {
-        let u = Profiles.getBy(username: q.username)
+        let u = Profile.getBy(username: q.username)
         return SingleProfile { profile: ProfileView { username: u.username, bio: u.bio, image: u.image, following: false } }
       }
 
       command FollowUser { username: string }
       workflow Following transactional {
         create(cmd: FollowUser): SingleProfile or NoProfile {
-          let other = Profiles.getBy(username: cmd.username)
+          let other = Profile.getBy(username: cmd.username)
           let f = Follow.create(followee: other.id)
           return SingleProfile { profile: ProfileView { username: other.username, bio: other.bio, image: other.image, following: true } }
         }
@@ -251,9 +247,9 @@ system Conduit {
       command UnfollowUser { username: string }
       workflow Unfollowing transactional {
         create(cmd: UnfollowUser): SingleProfile or NoProfile {
-          let other = Profiles.getBy(username: cmd.username)
-          let f = Follows.getBy(followerSubject: currentUser.id, followee: other.id)
-          Follows.remove(f)
+          let other = Profile.getBy(username: cmd.username)
+          let f = Follow.getBy(followerSubject: currentUser.id, followee: other.id)
+          Follow.remove(f)
           return SingleProfile { profile: ProfileView { username: other.username, bio: other.bio, image: other.image, following: false } }
         }
       }
@@ -281,9 +277,9 @@ system Conduit {
       query Feed { limit: int?  offset: int? }
       queryHandler Feed(q: Feed): MultipleArticles {
         requires currentUser.id != ""
-        let me = Profiles.getBy(subject: currentUser.id)
-        let xs = Articles.all(RecentFeed, page: { offset: q.offset ?? 0, limit: q.limit ?? 20 })
-        let ps = Profiles.all(AnyProfile)
+        let me = Profile.getBy(subject: currentUser.id)
+        let xs = Article.all(RecentFeed, page: { offset: q.offset ?? 0, limit: q.limit ?? 20 })
+        let ps = Profile.all(AnyProfile)
         return MultipleArticles {
           articles: xs.map(a => ArticleListItem {
             slug: a.slug, title: a.title, description: a.description, tagList: a.tagList,
@@ -297,8 +293,8 @@ system Conduit {
 
       query GetArticle { slug: string }
       queryHandler GetArticle(q: GetArticle): SingleArticle {
-        let a = Articles.getBy(slug: q.slug)
-        let u = Profiles.get(a.author)
+        let a = Article.getBy(slug: q.slug)
+        let u = Profile.get(a.author)
         return SingleArticle { article: ArticleView {
           slug: a.slug, title: a.title, description: a.description, body: a.body, tagList: a.tagList,
           createdAt: a.createdAt, updatedAt: a.updatedAt,
@@ -314,7 +310,7 @@ system Conduit {
       command CreateArticle { article: NewArticle }
       workflow Authoring transactional {
         create(cmd: CreateArticle): SingleArticle or NoProfile {
-          let me = Profiles.getBy(subject: currentUser.id)
+          let me = Profile.getBy(subject: currentUser.id)
           let a = Article.create(title: cmd.article.title, description: cmd.article.description, body: cmd.article.body, tagList: cmd.article.tagList, author: me.id)
           return SingleArticle { article: ArticleView {
             slug: a.slug, title: a.title, description: a.description, body: a.body, tagList: a.tagList,
@@ -327,8 +323,8 @@ system Conduit {
       command UpdateArticle { slug: string  article: UpdateArticleIn }
       workflow Editing transactional {
         create(cmd: UpdateArticle): SingleArticle or NoProfile {
-          let me = Profiles.getBy(subject: currentUser.id)
-          let a = Articles.getBy(slug: cmd.slug)
+          let me = Profile.getBy(subject: currentUser.id)
+          let a = Article.getBy(slug: cmd.slug)
           a.edit(cmd.article.title, cmd.article.description, cmd.article.body, null)
           return SingleArticle { article: ArticleView {
             slug: a.slug, title: a.title, description: a.description, body: a.body, tagList: a.tagList,
@@ -348,25 +344,25 @@ system Conduit {
         create(cmd: DeleteArticle) {
           // `Repo.remove` does NOT run the aggregate's `destroy` gate (an op
           // call does run its gate), so the ownership check is repeated here.
-          let me = Profiles.getBy(subject: currentUser.id)
-          let a = Articles.getBy(slug: cmd.slug)
+          let me = Profile.getBy(subject: currentUser.id)
+          let a = Article.getBy(slug: cmd.slug)
           requires a.author == me.id
-          let cs = Comments.all(OnArticle(a.id), page: { limit: 1000 })
+          let cs = Comment.all(OnArticle(a.id), page: { limit: 1000 })
           for c in cs {
-            Comments.remove(c)
+            Comment.remove(c)
           }
-          Articles.remove(a)
+          Article.remove(a)
         }
       }
 
       command FavoriteArticle { slug: string }
       workflow Favoriting transactional {
         create(cmd: FavoriteArticle): SingleArticle or NoProfile {
-          let me = Profiles.getBy(subject: currentUser.id)
-          let a = Articles.getBy(slug: cmd.slug)
+          let me = Profile.getBy(subject: currentUser.id)
+          let a = Article.getBy(slug: cmd.slug)
           a.favorite(me.id)
-          let u = Profiles.get(a.author)
-          let f = Follows.findBy(followerSubject: currentUser.id, followee: u.id)
+          let u = Profile.get(a.author)
+          let f = Follow.findBy(followerSubject: currentUser.id, followee: u.id)
           return SingleArticle { article: ArticleView {
             slug: a.slug, title: a.title, description: a.description, body: a.body, tagList: a.tagList,
             createdAt: a.createdAt, updatedAt: a.updatedAt, favorited: true, favoritesCount: a.favoritesCount,
@@ -377,11 +373,11 @@ system Conduit {
       command UnfavoriteArticle { slug: string }
       workflow Unfavoriting transactional {
         create(cmd: UnfavoriteArticle): SingleArticle or NoProfile {
-          let me = Profiles.getBy(subject: currentUser.id)
-          let a = Articles.getBy(slug: cmd.slug)
+          let me = Profile.getBy(subject: currentUser.id)
+          let a = Article.getBy(slug: cmd.slug)
           a.unfavorite(me.id)
-          let u = Profiles.get(a.author)
-          let f = Follows.findBy(followerSubject: currentUser.id, followee: u.id)
+          let u = Profile.get(a.author)
+          let f = Follow.findBy(followerSubject: currentUser.id, followee: u.id)
           return SingleArticle { article: ArticleView {
             slug: a.slug, title: a.title, description: a.description, body: a.body, tagList: a.tagList,
             createdAt: a.createdAt, updatedAt: a.updatedAt, favorited: false, favoritesCount: a.favoritesCount,
@@ -393,9 +389,9 @@ system Conduit {
       // ---- Comments -----------------------------------------------------------------
       query ListComments { slug: string }
       queryHandler ListComments(q: ListComments): MultipleComments {
-        let a = Articles.getBy(slug: q.slug)
-        let cs = Comments.all(OnArticle(a.id), sort: [createdAt asc], page: { limit: 500 })
-        let ps = Profiles.all(AnyProfile)
+        let a = Article.getBy(slug: q.slug)
+        let cs = Comment.all(OnArticle(a.id), sort: [createdAt asc], page: { limit: 500 })
+        let ps = Profile.all(AnyProfile)
         return MultipleComments { comments: cs.map(c => CommentView {
           commentId: c.id, createdAt: c.createdAt, updatedAt: c.updatedAt, body: c.body,
           author: ProfileView { username: ps.first(p => p.id == c.author).username, bio: ps.first(p => p.id == c.author).bio, image: ps.first(p => p.id == c.author).image, following: false }
@@ -405,8 +401,8 @@ system Conduit {
       command AddComment { slug: string  comment: NewComment }
       workflow Commenting transactional {
         create(cmd: AddComment): SingleComment or NoProfile {
-          let me = Profiles.getBy(subject: currentUser.id)
-          let a = Articles.getBy(slug: cmd.slug)
+          let me = Profile.getBy(subject: currentUser.id)
+          let a = Article.getBy(slug: cmd.slug)
           let c = Comment.create(article: a.id, author: me.id, body: cmd.comment.body)
           return SingleComment { comment: CommentView {
             commentId: c.id, createdAt: c.createdAt, updatedAt: c.updatedAt, body: c.body,
@@ -418,11 +414,11 @@ system Conduit {
       command DeleteComment { slug: string  id: Comment id }
       workflow Uncommenting {
         create(cmd: DeleteComment) {
-          let me = Profiles.getBy(subject: currentUser.id)
-          let a = Articles.getBy(slug: cmd.slug)
-          let c = Comments.get(cmd.id)
+          let me = Profile.getBy(subject: currentUser.id)
+          let a = Article.getBy(slug: cmd.slug)
+          let c = Comment.get(cmd.id)
           requires c.author == me.id
-          Comments.remove(c)
+          Comment.remove(c)
         }
       }
 
@@ -480,7 +476,7 @@ system Conduit {
     auth: required
   }
 
-  ui ConduitWeb with scaffold(subdomains: [Social]) { }
+  ui ConduitWeb has scaffold(subdomains: [Social]) { }
   deployable web {
     platform: web
     targets: api

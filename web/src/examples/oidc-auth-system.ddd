@@ -34,20 +34,18 @@ system Desk {
 
   // Every note belongs to the tenant of the user who wrote it (the
   // `tenantId` claim), and a reader sees only its own tenant's notes.
-  tenancy by user.tenantId of Org
 
   subdomain Support {
+    tenancy using Org
     permissions { closeNotes }
 
-    context Notes with scaffoldHandlers {
-      aggregate Org with crudish {
+    context Notes has handlers {
+      aggregate Org is tenantRegistry has crud {
         name: string check orgNameIsRequired: name.trim().length > 0
         derived display: string = name
-        implements tenantRegistry
       }
-      repository Orgs for Org { }
 
-      aggregate Note with tenantOwned, crudish {
+      aggregate Note is tenantOwned has crud {
         body: string check noteBodyIsRequired: body.trim().length > 0
         open: bool immutable
 
@@ -56,7 +54,6 @@ system Desk {
           open := false
         }
       }
-      repository Notes for Note { }
       // Who may found a tenant: the registry's create is the root-org create.
       policy { write Org requires currentUser.permissions.contains(permissions.closeNotes) }
     }
@@ -64,9 +61,9 @@ system Desk {
 
   storage primary { type: postgres }
   resource noteState { for: Notes, kind: state, use: primary }
-  api DeskApi with scaffoldApi(of: Support)
+  api DeskApi has routes(of: Support)
 
-  ui DeskWeb with scaffold(subdomains: [Support]) {
+  ui DeskWeb has scaffold(subdomains: [Support]) {
   }
 
   deployable api {
@@ -76,6 +73,7 @@ system Desk {
     dataSources: [noteState]
     port: 3000
     auth: required
+    tenant: user.tenantId
   }
 
   deployable web {

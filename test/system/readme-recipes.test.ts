@@ -29,7 +29,7 @@ function model(platform: Backend): string {
   system Ledger {
     subdomain Core {
       context Accounting {
-        aggregate Entry with crudish {
+        aggregate Entry has crud {
           memo: string
           amount: int
           invariant amount >= 0
@@ -42,7 +42,7 @@ function model(platform: Backend): string {
     }
     storage pg { type: postgres }
     resource accountingState { for: Accounting, kind: state, use: pg }
-    ${ui ? "ui WebApp with scaffold(subdomains: [Core]) { }" : ""}
+    ${ui ? "ui WebApp has scaffold(subdomains: [Core]) { }" : ""}
     deployable api {
       platform: ${platformSource(platform)}, contexts: [Accounting],
       dataSources: [accountingState], port: 3000, serves: none

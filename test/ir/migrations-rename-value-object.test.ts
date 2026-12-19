@@ -17,13 +17,12 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 
 const system = (field: string, deployable: string, migration = "") => `system S {
   subdomain HR {
-    context People with scaffoldHandlers {
+    context People has handlers {
       valueObject Address { road: string  city: string }
-      aggregate Person with crudish { name: string  ${field}: Address }
-      repository People for Person {}
+      aggregate Person has crud { name: string  ${field}: Address }
     }
   }
-  api A with scaffoldApi(of: HR)
+  api A has routes(of: HR)
   storage pg { type: postgres }
   resource st { for: People, kind: state, use: pg }
   deployable d { platform: ${platformSource(deployable)}  contexts: [People]  dataSources: [st]  serves: A  port: 4000 }

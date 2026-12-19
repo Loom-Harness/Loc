@@ -68,18 +68,17 @@ describe("multi-file regression — byte-identical with the single-file baseline
         import "./catalog.ddd"
         system Tiny {
           subdomain M {
-            context Catalog with scaffoldHandlers {
+            context Catalog has handlers {
               aggregate Product {
                 sku: string
                 price: Cost
                 create(sku: string, price: Cost) { sku := sku  price := price }
               }
-              repository Products for Product { }
             }
           }
           storage pg { type: postgres }
           resource catalogState { for: Catalog, kind: state, use: pg }
-          api MApi with scaffoldApi(of: M)
+          api MApi has routes(of: M)
           deployable api { platform: node, contexts: [Catalog], dataSources: [catalogState], serves: MApi }
         }
       `,

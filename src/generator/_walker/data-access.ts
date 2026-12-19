@@ -22,6 +22,7 @@
 
 import { pagedReturn } from "../../ir/stdlib/generics.js";
 import type { ExprIR } from "../../ir/types/loom-ir.js";
+import { API_BASE_PATH } from "../../util/api-base.js";
 import { type DetectedApiCall, tryDetectApiHook } from "./api-hook-detector.js";
 import type { DataBinding } from "./target.js";
 import type { WalkContext } from "./walker-core.js";
@@ -62,6 +63,9 @@ export interface BindOptions {
    *  instance operation binds with the route id, and its call arguments go to
    *  the invocation instead. */
   bindingArgs?: readonly string[];
+  /** Bind the operation's per-call hook (`use<Op><Agg>At()`): it takes no id at the hoist, and the
+   *  invocation names the record (`mutateAsync({ id, input })`). */
+  perCall?: boolean;
 }
 
 /** Bind `access` for this body through the target and record the binding.
@@ -74,8 +78,14 @@ export function bindAccess(
   opts: BindOptions = {},
 ): DataBinding {
   const bound = ctx.target.bindDataAccess(moneyTypedArgs(access, ctx), renderArg, ctx);
-  const binding =
-    opts.bindingArgs !== undefined
+  const binding = opts.perCall
+    ? {
+        ...bound,
+        varName: `${bound.varName}At`,
+        hookName: `${bound.hookName}At`,
+        argsRendered: [] as string[],
+      }
+    : opts.bindingArgs !== undefined
       ? { ...bound, argsRendered: opts.bindingArgs }
       : opts.shapeFindArgs === false
         ? bound
@@ -265,4 +275,38 @@ export interface OpGateState {
   /** Target-native string expression for the disabled trigger's accessible
    *  reason (`chrome.opNotAllowed`, translated when the UI is). */
   reasonExpr: string;
+}
+
+/** The URL of an explicit api route a page links to (`SalesApi.exportOrders(since: d)`): the api
+ *  base the bundle fetches against, the route's path with each `{name}` filled from its argument,
+ *  and the query arguments the call passes. */
+export function renderRouteLink(
+  call: Extract<ExprIR, { kind: "call"; callKind: "page-api-op" }>,
+  emit: (e: ExprIR) => string,
+  addImport: (from: string, name: string) => void,
+): string {
+  const op = call.pageApiOp;
+  addImport("../api/config", "API_BASE_URL");
+  const names = call.argNames ?? [];
+  const argOf = (name: string): string | undefined => {
+    const i = names.indexOf(name);
+    return i >= 0 ? emit(call.args[i]!) : undefined;
+  };
+  const rel = op.path.slice(API_BASE_PATH.length);
+  // A placeholder and a query parameter carry their wire names; the call
+  // names the record's fields.
+  const fieldOfWire = (wire: string): string =>
+    op.params.find((p) => p.location === "path" && p.wire === wire)?.name ?? wire;
+  const path = rel.replace(/\{([^}]+)\}/g, (_m, wire: string) => {
+    const v = argOf(fieldOfWire(wire));
+    return `\${encodeURIComponent(String(${v ?? '""'}))}`;
+  });
+  const query = op.params
+    .filter((p) => p.location === "query")
+    .flatMap((p) => {
+      const v = argOf(p.name);
+      return v === undefined ? [] : [`${JSON.stringify(p.wire)}: String(${v})`];
+    });
+  const search = query.length > 0 ? `?\${new URLSearchParams({ ${query.join(", ")} })}` : "";
+  return `\`\${API_BASE_URL}${path}${search}\``;
 }

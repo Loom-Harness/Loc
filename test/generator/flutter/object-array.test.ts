@@ -14,14 +14,13 @@ import { generateSystemFiles } from "../../_helpers/generate.js";
 
 const SRC = `
 system S {
-  api A with scaffoldApi(of: D)
-  subdomain D { context C with scaffoldHandlers {
+  api A has routes(of: D)
+  subdomain D { context C has handlers {
     valueObject LineItem { sku: string  qty: int }
-    aggregate Order with crudish {
+    aggregate Order has crud {
       ref: string
       lines: LineItem[]
     }
-    repository Orders for Order {}
   } }
   storage db { type: postgres }
   resource st { for: C, kind: state, use: db }

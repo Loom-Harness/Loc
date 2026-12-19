@@ -1,7 +1,7 @@
 // An event's org, and which data is org-less (docs/tenancy.md → "Tenant-less
 // bodies"; docs/target-language.md §8 Tenancy).
 //
-// Under `tenancy by`, an event is a TENANT event: it carries an org, the
+// Under a tenancy, an event is a TENANT event: it carries an org, the
 // tenant of the row it is raised on, else the raiser's.  An event declared
 // `crossTenant` carries none.  Without tenancy no event carries an org.  This
 // one fact (`eventOrg`, beside the aggregate stances in
@@ -30,9 +30,9 @@ import { classifyTenantStance, eventOrg } from "../util/tenant-stance.js";
 /** True when `agg` holds org-less (shared) data under `sys`: it is declared
  *  `crossTenant`.  The registry, a `tenantOwned` aggregate and an aggregate
  *  of a system without tenancy are not. */
-function aggregateIsOrgless(
+export function aggregateIsOrgless(
   sys: Pick<SystemIR, "tenancy">,
-  agg: Pick<AggregateIR, "name" | "crossTenant" | "capabilities">,
+  agg: Pick<AggregateIR, "name" | "capabilities">,
 ): boolean {
   return classifyTenantStance(agg, sys) === "crossTenant";
 }
@@ -132,7 +132,7 @@ export function orglessTenantRefs(
         visit(agg.name, "aggregate", `${part.name}.${f.name}`, f.type, new Set());
   }
   for (const ev of ctx.events) {
-    if (!ev.crossTenant) continue;
+    if (eventOrg(sys, ev) === "org") continue;
     for (const f of ev.fields) visit(ev.name, "event", f.name, f.type, new Set());
   }
   return out;

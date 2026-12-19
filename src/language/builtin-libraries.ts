@@ -5,7 +5,7 @@
 //                    — seen by a context that calls a parse method
 //                      (`builtin-parse.ts`)
 //   LoomSharing      enum ShareGranteeKind { Org, User }
-//                    — seen by a context holding an aggregate `with shareable`
+//                    — seen by a context holding an aggregate `has shareable`
 //                      (the `<X>Share` aggregates that macro emits type their
 //                      `granteeKind` by it)
 //   LoomMoney        enum Currency { <ISO 4217> }, valueObject Money
@@ -14,11 +14,11 @@
 //   LoomDeadLetters  aggregate DeadLetter, repository DeadLetters,
 //                    response DeadLetterResponse — seen by a context that
 //                    declares a durable channel; tenant-owned under a
-//                    `tenancy by` system (`builtin-dead-letters.ts`)
+//                    tenancy (`builtin-dead-letters.ts`)
 //   LoomAuditEntries enum AuditKind, aggregate AuditEntry (append-only),
 //                    repository AuditEntries, response AuditEntryResponse —
 //                    seen by a context that names the audit store; tenant-owned
-//                    under a `tenancy by` system (`builtin-audit-entries.ts`)
+//                    under a system with a tenancy (`builtin-audit-entries.ts`)
 //
 // Name resolution (the scope provider, the typing pass's `DeclIndex`, the name
 // gate, and the lowering's context lookups) answers these names for such a
@@ -46,6 +46,7 @@ import {
 } from "./builtin-dead-letters.js";
 import { moneyMembers, namesMoney } from "./builtin-money.js";
 import { callsParseMethod, parseMembers, wire } from "./builtin-parse.js";
+import { headerCalls } from "./decl-header.js";
 import {
   type BoundedContext,
   isAggregate,
@@ -85,7 +86,7 @@ const SPECS: readonly LibrarySpec[] = [
     members: () => [enumDecl(SHARE_GRANTEE_KIND, SHARE_GRANTEE_KINDS)],
     usedBy: (ctx) =>
       (ctx.members ?? []).some(
-        (m) => isAggregate(m) && (m.withClause?.calls ?? []).some((c) => c.name === SHAREABLE),
+        (m) => isAggregate(m) && headerCalls(m.header).some((c) => c.name === SHAREABLE),
       ),
   },
   {

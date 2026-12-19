@@ -7,6 +7,7 @@ import { validateAnonymousRoutes } from "./checks/anonymous-route-checks.js";
 import {
   validateApiHttpStatuses,
   validateApplicationHandlers,
+  validateDeployableOrigins,
   validateRoutes,
   validateServedApiContexts,
   validateServedRouteDuplicates,
@@ -23,7 +24,7 @@ import { validateStampReadsBeforeFlush } from "./checks/capability-checks.js";
 import { validateServerInitialisedFields } from "./checks/constructibility-checks.js";
 import { validateCreateCallSites } from "./checks/create-call-checks.js";
 import { validateDeclaredCreateParams } from "./checks/create-params-checks.js";
-import { validateCrudishHardDelete } from "./checks/crudish-hard-delete-checks.js";
+import { validateCrudishHardDelete } from "./checks/crud-hard-delete-checks.js";
 import { validateCustomDesignPacks } from "./checks/design-pack-checks.js";
 import type { LoomDiagnostic } from "./checks/diagnostic.js";
 import { validateDomainServices } from "./checks/domain-service-checks.js";
@@ -52,6 +53,7 @@ import {
 import { validateModelTextOwners } from "./checks/model-text-owner-checks.js";
 import { validateObservers } from "./checks/observe-checks.js";
 import { validateOptionalBindings } from "./checks/optional-binding-checks.js";
+import { validateOrglessGates } from "./checks/orgless-gate-checks.js";
 import { validatePagedParamNames } from "./checks/paged-param-checks.js";
 import { validatePersistedCollectionPositions } from "./checks/persisted-collection-checks.js";
 import { validateProjections } from "./checks/projection-checks.js";
@@ -370,6 +372,7 @@ export function validateLoomModel(
     // Tenancy (tenancy.md): registry existence, the explicit-
     // stance lint, marker-without-declaration, conflicting markers.
     validateTenancy(sys, diags);
+    validateOrglessGates(sys, diags);
     // Timer sources (scheduling.md, M-T4.1): cadence well-formedness, the
     // infra-emitted tick-event shape, single-fire state requirement, and the
     // dead-config unbound warning.
@@ -377,7 +380,7 @@ export function validateLoomModel(
     // Reactors run as the tenant-scoped system principal (ruling D1): a timer
     // tick has no tenant, so its tenant-owned reads must opt out explicitly.
     validateTimerTenantReads(sys, diags);
-    // Tenant-less bodies do tenant work only inside `as tenant o { … }`, and
+    // Tenant-less bodies do tenant work only inside `with organizationContext.org = o.tenantId { … }`, and
     // `crossTenant` events stay in platform places.
     validateTenantScopes(sys, diags);
     validateWithOrg(sys, diags);
@@ -392,7 +395,7 @@ export function validateLoomModel(
     // Update-gate bypass lint (audit D3, helpdesk H-01) — a counted WARNING
     // `loom.update-gate-suggestion` for a field that a gated operation
     // (`requires`, `when`, or a `precondition` reading the field) assigns AND
-    // `crudish`'s generic `update` mass-assigns, so the gate is bypassable
+    // `crud`'s generic `update` mass-assigns, so the gate is bypassable
     // through `update`.  Points at `immutable` (and `managed` for the create
     // half), which leave the operation free to assign it.
     validateUpdateGateSuggestions(sys, diags);
@@ -410,9 +413,9 @@ export function validateLoomModel(
     for (const mod of sys.subdomains) {
       for (const ctx of mod.contexts) validateTransactionHints(ctx, diags);
     }
-    // Advisory `loom.crudish-hard-delete`: a `softDeletable` aggregate whose
-    // `crudish`-synthesised `destroy` is a hard DELETE (documented; the remedy
-    // is `crudish(updateOnly: true)` + `softDelete`).  Same advisory channel.
+    // Advisory `loom.crud-hard-delete`: a `softDeletable` aggregate whose
+    // `crud`-synthesised `destroy` is a hard DELETE (documented; the remedy
+    // is `crud(updateOnly: true)` + `softDelete`).  Same advisory channel.
     validateCrudishHardDelete(sys, diags);
     validateValueObjectNoRequiredField(sys, diags);
     // Scaffold expansion now runs at the AST level
@@ -488,6 +491,7 @@ export function validateLoomModel(
       // `validateDomainServices` above.
       [...allContexts(loom)],
       [...loom.rootValueObjects, ...loom.rootEnums, ...loom.rootPayloads].map((d) => d.name),
+      systemOfContext.get(c),
     );
     // Explicit application-layer handlers (unfoldable-api-derivation.md, Layer 3):
     // queryHandler-read-only + commandHandler-single-aggregate layering contracts.
@@ -516,7 +520,12 @@ export function validateLoomModel(
     validateAppendOnlyWrites(c, diags);
     validateObservers(c, loom, systemOfContext.get(c), diags);
     validatePersistedCollectionPositions(c, diags, systemOfContext.get(c));
-    validateInheritanceStorage(c, diags, backendPlatformsByContext.get(c.name) ?? new Set());
+    validateInheritanceStorage(
+      c,
+      diags,
+      backendPlatformsByContext.get(c.name) ?? new Set(),
+      systemOfContext.get(c),
+    );
     validateEventSourcedStorage(c, diags, backendPlatformsByContext.get(c.name) ?? new Set());
     validateProvenancedStorage(c, diags, backendPlatformsByContext.get(c.name) ?? new Set());
     validateFieldMask(
@@ -561,6 +570,7 @@ export function validateLoomModel(
   // system-level, their targets cross-context).
   validateRoutes(loom, diags);
   validateApiHttpStatuses(loom, diags);
+  validateDeployableOrigins(loom, diags);
   validateWorkflowSends(loom, diags);
   validateVariantMatch(loom, diags);
   // A find's `X or NotFound` / `X option` (and an `or`-returning operation's

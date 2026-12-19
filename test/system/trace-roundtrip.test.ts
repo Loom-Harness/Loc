@@ -15,19 +15,18 @@ import { generateSystemFiles } from "../_helpers/generate.js";
 const HEAD = `
 system SourceMapDemo {
   subdomain Sales {
-    context Orders with scaffoldHandlers {
+    context Orders has handlers {
       aggregate Order {
         customerName: string
         operation confirm() { }
       }
-      repository Orders for Order { }
     }
   }
 
   storage primary { type: postgres }
   resource ordersState { for: Orders, kind: state, use: primary }
-  api SalesApi with scaffoldApi(of: Sales)
-  ui SalesUi with scaffold(subdomains: [Sales]) { }
+  api SalesApi has routes(of: Sales)
+  ui SalesUi has scaffold(subdomains: [Sales]) { }
 `;
 
 type Backend = "node" | "dotnet" | "python" | "java" | "elixir";

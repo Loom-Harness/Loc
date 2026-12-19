@@ -201,7 +201,7 @@ describe("columnlessProjectionSource — the universal (not per-adapter) column 
   });
 
   it("ALLOWS `count()` over a document source — `id` is the one real column", () => {
-    // The row-count tile `scaffoldDashboard` emits.  A document table is the
+    // The row-count tile `dashboard` emits.  A document table is the
     // `(id, data, version)` triple, so a bare count survives the gate and must
     // keep doing so; refusing it would break every scaffolded dashboard.
     expect(

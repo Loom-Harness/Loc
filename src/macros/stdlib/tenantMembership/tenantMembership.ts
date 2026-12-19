@@ -1,4 +1,4 @@
-// `tenantMembership` — what `with tenantOwned, tenantMembership(profileReaders: P)`
+// `tenantMembership` — what `is tenantOwned has tenantMembership(profileReaders: P)`
 // on aggregate H unfolds to.  H is one person's membership of one tenant: the
 // same user holds a row in each tenant they belong to, so "erase this user"
 // is a fan-out across tenants.
@@ -17,9 +17,9 @@
 //
 // As siblings of H, in its context:
 //   enum HStatus { active left erased }
-//   aggregate HErasure crossTenant — the data subject's request to erase every
-//     membership they hold; its create emits HUserErased
-//   event HUserErased crossTenant
+//   aggregate HErasure — shared data: the data subject's request to erase
+//     every membership they hold; its create emits HUserErased
+//   event HUserErased — shared (no org)
 //   repository <Hs> for H
 //   criterion HOfUser(u) of H = user == u
 //   criterion ActiveHOfUser(u) of H = user == u && status == HStatus.active
@@ -28,20 +28,20 @@
 //     author routes it from an api, `route GET "/…" -> Ctx.ListMyHs`
 //   workflow HEraseEverywhere — on HUserErased, reads every membership of that
 //     user across tenants (`ignoring tenantOwned`) and runs `erase()` on each
-//     inside `as tenant m { … }`, the row's own tenant
+//     inside `with organizationContext.org = m.tenantId { … }`, the row's own tenant
 //
 // The policy `P` is the author's and is not emitted.  Every member is an
 // ordinary declaration: a same-named authored one wins (override-by-name), and
 // `unfold` ejects them as editable source.
 
 import { diagMessage } from "../../../diagnostics/messages.js";
+import { headerCalls } from "../../../language/decl-header.js";
 import { plural } from "../../../util/naming.js";
 import { membershipFeedHandlerName } from "../../../util/principal.js";
 import type { AggregateMember, ContextMember, Expression, TypeRef } from "../../api/index.js";
 import {
   aggregate,
   assignStmt,
-  asTenantStmt,
   binaryExpr,
   callExpr,
   callStmt,
@@ -74,6 +74,7 @@ import {
   returnStmt,
   selfId,
   stringLit,
+  withStmt,
   workflowCreate,
   workflowDecl,
 } from "../../api/index.js";
@@ -103,9 +104,9 @@ const userType = (t: TypeRef | undefined, optional = false): TypeRef => {
  *  user's membership count, and a bound rather than "all rows". */
 const FAN_OUT_LIMIT = 1000;
 
-/** `aggregate H with tenantOwned, tenantMembership(profileReaders: P)`:
+/** `aggregate H is tenantOwned has tenantMembership(profileReaders: P)`:
  *  emits the membership surface.  A marker: H keeps the `tenantMembership`
- *  tag.  Refused without a `tenancy by`, without `tenantOwned` on H, and
+ *  tag.  Refused without a tenancy, without `tenantOwned` on H, and
  *  without `profileReaders`. */
 export default defineMacro({
   name: "tenantMembership",
@@ -129,7 +130,7 @@ export default defineMacro({
         diagMessage("loom.tenant-membership-no-tenancy", { name: host.name }),
         "loom.tenant-membership-no-tenancy",
       );
-    if (!host.withClause?.calls.some((c) => c.name === "tenantOwned"))
+    if (!headerCalls(host.header).some((c) => c.name === "tenantOwned"))
       return refuse(
         diagMessage("loom.tenant-membership-not-tenant-owned", { name: host.name }),
         "loom.tenant-membership-not-tenant-owned",
@@ -203,28 +204,22 @@ export default defineMacro({
 
     const siblings: ContextMember[] = [
       enumDecl(n.status, ["active", "left", "erased"]),
-      aggregate(
-        n.erasure,
-        [
-          field("user", userType(uid)),
-          create(
-            [param("user", userType(uid))],
-            [
-              requiresStmt(
-                binaryExpr(nameRef("user"), "==", memberAccess(nameRef("currentUser"), "id")),
-              ),
-              emitStmt(n.erased, [
-                { name: "erasure", value: selfId() },
-                { name: "user", value: nameRef("user") },
-              ]),
-            ],
-          ) as AggregateMember,
-        ],
-        { crossTenant: true },
-      ),
-      eventDecl(n.erased, [field("erasure", idRef(n.erasure)), field("user", userType(uid))], {
-        crossTenant: true,
-      }),
+      aggregate(n.erasure, [
+        field("user", userType(uid)),
+        create(
+          [param("user", userType(uid))],
+          [
+            requiresStmt(
+              binaryExpr(nameRef("user"), "==", memberAccess(nameRef("currentUser"), "id")),
+            ),
+            emitStmt(n.erased, [
+              { name: "erasure", value: selfId() },
+              { name: "user", value: nameRef("user") },
+            ]),
+          ],
+        ) as AggregateMember,
+      ]),
+      eventDecl(n.erased, [field("erasure", idRef(n.erasure)), field("user", userType(uid))]),
       repositoryDecl(n.repository, host.name),
       criterionDecl(
         n.criterion,
@@ -283,7 +278,11 @@ export default defineMacro({
                 "tenantOwned",
               ),
             ),
-            forStmt("m", nameRef("rows"), [asTenantStmt(nameRef("m"), [callStmt(["m", "erase"])])]),
+            forStmt("m", nameRef("rows"), [
+              withStmt("organizationContext.org", memberAccess(nameRef("m"), "tenantId"), [
+                callStmt(["m", "erase"]),
+              ]),
+            ]),
           ],
           { correlation: memberAccess(nameRef("e"), "erasure") },
         ),

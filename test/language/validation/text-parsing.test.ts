@@ -20,7 +20,6 @@ const wrap = (body: string, extra = ""): string => `
       n: int
       ${body}
     }
-    repository Rows for Row { }
   }
 `;
 const diags = async (src: string, code: string) =>

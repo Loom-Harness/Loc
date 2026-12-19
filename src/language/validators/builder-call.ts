@@ -497,7 +497,7 @@ export function checkFactoryCreateFields(model: Model, accept: ValidationAccepto
 
 // ---------------------------------------------------------------------------
 // `loom.create-field-type` — the VALUE-type twin of `checkFactoryCreateFields`
-// (M-T6.18 gap #3).  That gate checks the object-literal KEYS of a crudish
+// (M-T6.18 gap #3).  That gate checks the object-literal KEYS of a crud
 // factory call `Agg.create(…)` against the create-input contract; this
 // checks each entry's VALUE against the target field's declared type.  A
 // wrong-typed create input (`Order.create(qty: "abc")` where `qty: int`)

@@ -13,13 +13,12 @@ const SRC = `
   system Sys {
     subdomain Ops {
       context Ops {
-        aggregate Widget with crudish {
+        aggregate Widget has crud {
           name: string
           rating: int = 3
           invariant rating >= 1
           invariant rating <= 5
         }
-        repository Widgets for Widget {}
       }
     }
     storage primary { type: postgres }

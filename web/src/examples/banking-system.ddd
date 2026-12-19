@@ -37,7 +37,7 @@ system BankingSystem {
   }
 
   subdomain Banking {
-    context Banking with scaffoldHandlers {
+    context Banking has handlers {
 
       enum AccountStatus { Open, Frozen, Closed }
 
@@ -52,7 +52,7 @@ system BankingSystem {
       event MoneyDeposited { account: Account id, amount: Money, at: datetime }
       event MoneyWithdrawn { account: Account id, amount: Money, at: datetime }
 
-      aggregate Customer with crudish {
+      aggregate Customer has crud {
         name: string
         email: string
         invariant nameIsRequired: name.trim().length > 0
@@ -61,7 +61,7 @@ system BankingSystem {
         derived display: string = name
       }
 
-      aggregate Account with crudish {
+      aggregate Account has crud {
         holder: Customer id
         status: AccountStatus
         balance: Money
@@ -146,10 +146,8 @@ system BankingSystem {
         }
       }
 
-      repository Customers for Customer { }
       criterion CustomersByEmail(email: string) of Customer = this.email == email
 
-      repository Accounts for Account { }
       criterion AccountsByHolder(holder: Customer id) of Account = this.holder == holder
       criterion AccountsOpenByHolder(holder: Customer id) of Account = this.holder == holder && this.status == Open
 
@@ -163,8 +161,8 @@ system BankingSystem {
         create(fromAccount: Account id, toAccount: Account id, amount: Money) {
           precondition transferAmountMustBePositive: amount.amount > 0
           precondition transferMustBeBetweenTwoDifferentAccounts: fromAccount != toAccount
-          let src = Accounts.get(fromAccount)
-          let dst = Accounts.get(toAccount)
+          let src = Account.get(fromAccount)
+          let dst = Account.get(toAccount)
           src.withdraw(amount)
           dst.deposit(amount)
         }
@@ -172,13 +170,13 @@ system BankingSystem {
     }
   }
 
-  ui WebApp with scaffold(subdomains: [Banking]) {
+  ui WebApp has scaffold(subdomains: [Banking]) {
   }
 
   storage primary { type: postgres }
   resource bankingState { for: Banking, kind: state, use: primary }
 
-  api BankingApi with scaffoldApi(of: Banking)
+  api BankingApi has routes(of: Banking)
   deployable api {
     platform: node contexts: [Banking]
     dataSources: [bankingState] port: 3000

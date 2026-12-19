@@ -72,7 +72,6 @@ import type {
   EntityPartIR,
   FieldIR,
   PayloadIR,
-  RouteIR,
   SystemIR,
   TypeIR,
   WireField,
@@ -102,13 +101,14 @@ import { wholeTableAggregates } from "../ir/util/projection-aggregate.js";
 import { responseWireFor } from "../ir/util/response-wire.js";
 import {
   apisServedBy,
-  routeBindOf,
   routedErrorStatuses,
   routedPagedRun,
   routedParamBindings,
+  routeFormBody,
+  routeReplyPlan,
 } from "../ir/util/routed-handler.js";
 import { sortableFields } from "../ir/util/sortable-fields.js";
-import { reasonPhrase } from "../ir/util/wire-policy.js";
+import { reasonPhrase, successPhrase } from "../ir/util/wire-policy.js";
 import {
   commandCreateEntryResult,
   commandCreateResult,
@@ -671,12 +671,6 @@ function returnResponse(t: TypeIR | undefined, doc: Document): Record<string, Sc
   return { 200: { description: "OK", content: json(schemaFor(t, "response", doc.used)) } };
 }
 
-/** The header a `send` route's binding block reads field `field` from. */
-function headerOf(route: RouteIR, field: string): string {
-  const b = routeBindOf(route, field);
-  return b?.source === "header" ? b.header : field;
-}
-
 /** The explicit routes of every api `d` serves that reach a hosted context. */
 function explicitRoutes(
   sys: SystemIR,
@@ -693,11 +687,12 @@ function explicitRoutes(
       const h = routed.handler;
       const paged = routedPagedRun(h);
       const slots = routedParamBindings(route, h, ctx).flatMap((b) => b.slots);
-      // A header slot is named by its header; the raw body is the request body.
+      // A parameter is named by its wire name; the raw body and a form's
+      // fields and parts are the request body.
       const parameters: Schema[] = slots
-        .filter((s) => s.source !== "body" && s.source !== "raw-body")
+        .filter((s) => s.source === "path" || s.source === "query" || s.source === "header")
         .map((s) => ({
-          name: s.source === "header" ? headerOf(route, s.name) : s.name,
+          name: s.wire,
           in: s.source,
           required: s.source === "path" || s.type.kind !== "optional",
           schema: schemaFor(s.type, "query", doc.used),
@@ -760,6 +755,32 @@ function explicitRoutes(
           ),
         };
       }
+      const formBody = routeFormBody(route);
+      if (formBody) {
+        // A form's fields are text; a `bytes` part is a file.
+        const parts = slots.filter((s) => s.source === "form" || s.source === "part");
+        const properties: Record<string, Schema> = {};
+        for (const s of parts)
+          properties[s.wire] =
+            s.source === "part" && bytesType(s.type.kind === "optional" ? s.type.inner : s.type)
+              ? { type: "string", format: "binary" }
+              : schemaFor(s.type, "query", doc.used);
+        const required = parts.filter((s) => s.type.kind !== "optional").map((s) => s.wire);
+        operation.requestBody = {
+          required: true,
+          content: {
+            [formBody === "multipart"
+              ? "multipart/form-data"
+              : "application/x-www-form-urlencoded"]: {
+              schema: {
+                type: "object",
+                properties,
+                ...(required.length > 0 ? { required } : {}),
+              },
+            },
+          },
+        };
+      }
       if (slots.some((s) => s.source === "raw-body")) {
         operation.requestBody = {
           required: true,
@@ -781,6 +802,36 @@ function explicitRoutes(
         responses[success.status] = {
           description: success.status === 201 ? "Created" : "OK",
           content: json(ref(name)),
+        };
+      }
+      const reply = routeReplyPlan(route, h, ctx);
+      if (reply) {
+        // The reply block lays the result record on the response: its raw
+        // body or the JSON of the fields it leaves, and its headers.
+        delete responses[200];
+        const headers: Record<string, Schema> = {};
+        for (const hd of reply.headers)
+          headers[hd.header] = { schema: schemaFor(hd.type, "query", doc.used) };
+        if (reply.attachment) headers["Content-Disposition"] = { schema: { type: "string" } };
+        const optional = (n: string): boolean => {
+          const f = reply.record.fields.find((x) => x.name === n);
+          return !f || !!f.optional || f.type.kind === "optional";
+        };
+        const content: Record<string, Schema> | undefined = reply.rawBody
+          ? {
+              [reply.rawBody.mediaType]: {
+                schema: reply.rawBody.bytes
+                  ? { type: "string", format: "binary" }
+                  : { type: "string" },
+              },
+            }
+          : reply.jsonFields.length > 0
+            ? json(objectSchema(reply.jsonFields, (n) => !optional(n), "response", doc.used))
+            : undefined;
+        responses[success.status] = {
+          description: successPhrase(success.status),
+          ...(Object.keys(headers).length > 0 ? { headers } : {}),
+          ...(content ? { content } : {}),
         };
       }
       for (const st of routedErrorStatuses(route, h, ctx)) responses[st] ??= problem(st);

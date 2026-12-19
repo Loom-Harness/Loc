@@ -15,14 +15,13 @@ system Demo {
   user { id: string  customerId: Customer id?  nick: string? }
   subdomain S {
     context C {
-      aggregate Customer with crudish { name: string }
-      aggregate Ticket with crudish {
+      aggregate Customer has crud { name: string }
+      aggregate Ticket has crud {
         subject: string
         requester: Customer id immutable
         watcher: Customer id?
         qty: int = 1
       }
-      repository Tickets for Ticket { }
       workflow open {
         ${wf}
       }

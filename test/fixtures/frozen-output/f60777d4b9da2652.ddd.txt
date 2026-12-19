@@ -1,9 +1,8 @@
 
 system Shop {
   subdomain S {
-    context Sales with scaffoldHandlers {
+    context Sales has handlers {
       aggregate Order { status: string }
-      repository Orders for Order { }
     }
   }
   ui MobileApp {
@@ -16,7 +15,7 @@ system Shop {
       body: CodeBlock { "let total = 1" }
     }
   }
-  api SalesApi with scaffoldApi(of: S)
+  api SalesApi has routes(of: S)
   storage primary { type: postgres }
   resource st { for: Sales, kind: state, use: primary }
   deployable api1 { platform: node contexts: [Sales] dataSources: [st] serves: SalesApi port: 8081 }

@@ -1,6 +1,6 @@
 // The request a handler's record stands for.
 //
-// A derived route (a frozen backend's surface of `scaffoldApi(of: S)`) states
+// A derived route (a frozen backend's surface of `routes(of: S)`) states
 // its request as a declared `command`
 // record (`declaredRequestFor`) and judges it with one named schema per slot:
 // the create request, or a public operation's request.  A route that reaches

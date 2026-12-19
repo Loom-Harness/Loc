@@ -20,8 +20,8 @@ import { exitGateSource } from "./exit-model.js";
 const has = (set: ProbeSet, statement: string, entry: string): Probe | undefined =>
   set.probes.find((p) => p.rule.statement === statement && p.entry === entry);
 
-const TENANT_INVOICE = "tenancy: Invoice tenantOwned under `tenancy by user.tenantId`";
-const TENANT_PAYMENT = "tenancy: Payment tenantOwned under `tenancy by user.tenantId`";
+const TENANT_INVOICE = "tenancy: Invoice tenantOwned under `tenant: user.tenantId`";
+const TENANT_PAYMENT = "tenancy: Payment tenantOwned under `tenant: user.tenantId`";
 
 describe("probes on the exit fixture", async () => {
   const set = probesOf(await loadFixture("tenancy-gated"));
@@ -167,7 +167,7 @@ describe("probes on the exit fixture", async () => {
 
   it("controls crossTenant and the tenant registry", () => {
     expect(
-      has(set, "tenancy: Plan crossTenant under `tenancy by user.tenantId`", "GET /api/plans/{id}"),
+      has(set, "tenancy: Plan crossTenant under `tenant: user.tenantId`", "GET /api/plans/{id}"),
     ).toBeDefined();
     const reg = set.probes.find(
       (p) => p.entry === "GET /api/organizations/{id}" && p.rule.kind === "tenancy",
@@ -255,11 +255,11 @@ describe("deny-by-default", async () => {
     oidc { issuer: env("OIDC_ISSUER")  clientId: env("OIDC_CLIENT_ID") }
   }
   subdomain Core {
-    context Ops with scaffoldHandlers {
-      aggregate Thing with crudish { name: string }
+    context Ops has handlers {
+      aggregate Thing has crud { name: string }
     }
   }
-  api OpsApi with scaffoldApi(of: Core)
+  api OpsApi has routes(of: Core)
   storage primary { type: postgres }
   resource opsState { for: Ops, kind: state, use: primary }
   deployable d { platform: node  contexts: [Ops]  dataSources: [opsState]  serves: OpsApi  auth: required }
@@ -280,21 +280,21 @@ describe("deny-by-default", async () => {
 
 describe("an entry no caller passes", async () => {
   const src = `system S {
+  roles { agent }
   user { id: guid  role: string }
   auth {
     enforcement: denyByDefault
     oidc { issuer: env("OIDC_ISSUER")  clientId: env("OIDC_CLIENT_ID") }
   }
   subdomain Core {
-    context Ops with scaffoldHandlers {
+    context Ops has handlers {
       aggregate Thing {
         name: string
-        create(name: string) { requires currentUser.role == "agent" }
+        create(name: string) { requires currentUser.role == agent }
       }
-      repository Things for Thing { }
     }
   }
-  api OpsApi with scaffoldApi(of: Core)
+  api OpsApi has routes(of: Core)
   storage primary { type: postgres }
   resource opsState { for: Ops, kind: state, use: primary }
   deployable d { platform: node  contexts: [Ops]  dataSources: [opsState]  serves: OpsApi  auth: required }

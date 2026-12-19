@@ -166,7 +166,7 @@ export function renderRepositoryInterface(
       `    Task<IReadOnlyList<${agg.name}>> FindManyByIdsAsync(IReadOnlyList<${idClass}> ids, CancellationToken cancellationToken = default);`,
       ...saveInterfaceLines(agg, bclTask),
       // Hard delete — only when the aggregate has a canonical `destroy`
-      // (declared or via `crudish`); keeps plain repos unchanged.
+      // (declared or via `crud`); keeps plain repos unchanged.
       ...(canonicalDestroy(agg) ? deleteInterfaceLines(agg, bclTask) : []),
       // Drop a loaded aggregate's unsaved changes, so no later flush writes
       // them.  A store that writes only on `SaveAsync` has nothing to drop,
@@ -1314,11 +1314,11 @@ export function renderDocumentRepositoryImpl(
         "        }",
       ]),
       "    }",
-      // Hard delete — gated on a canonical `destroy` (declared or via `crudish`),
+      // Hard delete — gated on a canonical `destroy` (declared or via `crud`),
       // exactly like the relational impl.  The DbSet holds `<Agg>Document` rows
       // (one JSONB column keyed by the raw id value), so load the row by id and
       // `Remove` it; a missing row is a no-op.  Without this, a document-shaped
-      // aggregate with `crudish` fails CS0535 — the interface declares
+      // aggregate with `crud` fails CS0535 — the interface declares
       // `DeleteAsync` but the impl wouldn't provide it.
       ...(canonicalDestroy(agg)
         ? [

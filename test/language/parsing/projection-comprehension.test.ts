@@ -16,8 +16,6 @@ const wrap = (body: string) => `
     enum OrderStatus { Draft, Confirmed, Closed }
     aggregate Order { status: OrderStatus  placedAt: datetime  customerId: Customer id  lineCount: int  total: money  region: string }
     aggregate Customer { name: string  region: string }
-    repository Orders for Order { }
-    repository Customers for Customer { }
     event OrderPlaced { order: Order id }
     ${body}
   }
@@ -243,7 +241,6 @@ describe("parsing — projection comprehension", () => {
     const { errors } = await parseString(`
       context Sales {
         aggregate Widget { group: string  n: int }
-        repository Widgets for Widget { }
       }
     `);
     expect(errors).toEqual([]);
@@ -254,7 +251,6 @@ describe("parsing — projection comprehension", () => {
     const { errors } = await parseString(`
       context Sales {
         aggregate Widget { order: int  select: string  join: bool }
-        repository Widgets for Widget { }
         event Ping { order: Widget id }
         projection Board keyed by order {
           order: Widget id  select: string

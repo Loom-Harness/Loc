@@ -39,7 +39,7 @@
 //             money op param as the raw JSON string.
 system MoneyNullable {
   subdomain Billing {
-    context Billing with scaffoldHandlers {
+    context Billing has handlers {
       aggregate Invoice {
         subtotal: money
         fee: money?
@@ -96,7 +96,6 @@ system MoneyNullable {
           expect(free.hasFee).toBe(true)
         }
       }
-      repository Invoices for Invoice { }
 
       aggregate Quote {
         fee: money?
@@ -150,9 +149,8 @@ system MoneyNullable {
           expect(empty.feeOverFive).toBe(true)
         }
       }
-      repository Quotes for Quote { }
 
-      aggregate Ledger shape: document {
+      aggregate Ledger {
         balance: money
         limit: money?
 
@@ -175,23 +173,22 @@ system MoneyNullable {
           limit := x
         }
       }
-      repository Ledgers for Ledger { }
       // An in-memory document find over money.
       criterion LedgersOver(min: money) of Ledger = this.balance > min
       // PAGED: a non-relational repository serves a criterion read through the
       // synthesised paged find; an unpaged `run` has no repository method there.
       queryHandler ListLedgersOver(min: money): Ledger paged {
-        let r = Ledgers.all(LedgersOver(min))
+        let r = Ledger.all(LedgersOver(min))
         return r
       }
     }
   }
 
-  api BillingApi with scaffoldApi(of: Billing) {
+  api BillingApi has routes(of: Billing) {
     route GET "/ledgers/over/{min}" -> Billing.ListLedgersOver
   }
   storage primary { type: postgres }
-  resource billingState { for: Billing, kind: state, use: primary }
+  resource billingState { for: Billing, kind: state, use: primary, shape: { Ledger: document } }
   deployable d {
     platform: python
     contexts: [Billing]
