@@ -6,10 +6,12 @@
 // `in { org: acme }` names the registry's seed row labelled `acme`; the
 // deployable's source decides how the test sends it (here the `x-tenant` header).
 system TenantSource {
-  user { id: string  tenantId: string  email: string? }
+  roles { admin grants [membersManage] }
+  user { id: string  tenantId: string  email: string?  emailVerified: bool?  permissions: string[] }
 
   subdomain Core {
     tenancy using Org
+    permissions { membersManage }
     sensitivity { pii }
     context People has handlers {
       aggregate Org has crud {
@@ -21,7 +23,7 @@ system TenantSource {
       }
 
       policy MemberProfileReader(): bool = currentUser.email != null
-      aggregate Member is tenantOwned has tenantMembership(profileReaders: MemberProfileReader) { }
+      aggregate Member is tenantOwned has tenantMembership(manage: membersManage, profileReaders: MemberProfileReader) { }
 
 
       seed default raw {

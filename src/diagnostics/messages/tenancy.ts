@@ -182,10 +182,15 @@ export const messages = {
   "loom.tenant-membership-not-tenant-owned": (p: { name: unknown }) =>
     `aggregate '${p.name}' is a \`tenantMembership\` but not \`tenantOwned\`: a membership belongs to one tenant, ` +
     `and erasing a user fans out across those tenants.  Add \`is tenantOwned\`, or drop \`tenantMembership\`.`,
-  "loom.tenant-membership-no-readers": (p: { name: unknown }) =>
-    `aggregate '${p.name}' is a \`tenantMembership\` with no \`profileReaders\`: its \`name\` and \`email\` are served, ` +
-    `and a served sensitive field must say who reads it.  \`mask unless\` sees only \`currentUser\`, so name the policy: ` +
-    `\`tenantMembership(profileReaders: <Policy>)\`, where \`policy <Policy>(): bool = …\` holds for a caller allowed to read profiles.`,
+  "loom.tenant-membership-no-manage": (p: { name: unknown }) =>
+    `aggregate '${p.name}' is a \`tenantMembership\` with no \`manage\`: inviting, re-roling and removing members ` +
+    `is gated by a named permission that roles grant.  Write \`tenantMembership(manage: <permission>)\`, and grant ` +
+    `that permission to the roles that manage members in \`roles { … }\`.`,
+  "loom.tenant-membership-user-fields": (p: { name: unknown; missing: unknown }) =>
+    `aggregate '${p.name}' is a \`tenantMembership\`, but the \`user { … }\` block has no ${p.missing}: a member is ` +
+    `invited by e-mail, the invite binds on the first request whose token carries that e-mail, verified, and ` +
+    `managing members is gated by a permission.  Declare \`email: string\`, \`emailVerified: bool\` (the ` +
+    `\`email_verified\` claim) and \`permissions: string[]\` in \`user { … }\`.`,
   // ----------------------------------------------------------------------
   // `partnership` — src/macros/stdlib/partnership/partnership.macro.ts
   // ----------------------------------------------------------------------
