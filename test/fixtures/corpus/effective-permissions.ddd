@@ -6,14 +6,15 @@
 // member is gated on `membersAdd`, which only `admin` grants.  A clerk whose
 // token carries `shop.ordersClose` is still refused, and a manager whose token
 // carries nothing is admitted.  The own-memberships feed is tenant-less and
-// needs no permission.
+// needs no permission.  Members join by invite and bind on their first request
+// with the invited e-mail, verified.
 system Perms {
   roles {
     admin grants [membersAdd]
     manager grants [ordersClose, ordersRead]
     clerk grants [ordersRead]
   }
-  user { id: string  tenantId: string  permissions: string[] }
+  user { id: string  tenantId: string  email: string?  emailVerified: bool?  permissions: string[] }
 
   subdomain Shop {
     tenancy using Org
@@ -25,7 +26,7 @@ system Perms {
       }
 
       policy ProfileReader(): bool = currentUser.permissions.contains(membersAdd)
-      aggregate Member is tenantOwned has tenantMembership(profileReaders: ProfileReader) { }
+      aggregate Member is tenantOwned has tenantMembership(manage: membersAdd, profileReaders: ProfileReader) { }
 
       aggregate Order is tenantOwned has crud {
         title: string
@@ -43,7 +44,6 @@ system Perms {
 
       policy {
         write Org requires currentUser.tenantId == "root"
-        write Member requires currentUser.isSystem || currentUser.permissions.contains(membersAdd)
       }
     }
   }
@@ -64,31 +64,31 @@ system Perms {
 
   test e2e "a member's permissions are the role's grants, not the token's" against d {
     as { id: "ada", tenantId: "acme", permissions: [] }
-    api.members.create({ user: "cleo", role: "clerk", name: "Cleo", email: null })
-    api.members.create({ user: "max", role: "manager", name: "Max", email: null })
+    api.members.create({ email: "cleo@x.test", role: "clerk" })
+    api.members.create({ email: "max@x.test", role: "manager" })
     let o = api.orders.create({ title: "Desk" })
-    as { id: "cleo", tenantId: "acme", permissions: ["shop.ordersClose"] }
+    as { id: "cleo", tenantId: "acme", email: "cleo@x.test", emailVerified: true, permissions: ["shop.ordersClose"] }
     expect(api.orders.close(o)).toThrow(403)
-    as { id: "max", tenantId: "acme", permissions: [] }
+    as { id: "max", tenantId: "acme", email: "max@x.test", emailVerified: true, permissions: [] }
     api.orders.close(o)
     expect(api.orders.getById(o).open).toBe(false)
   }
 
   test e2e "the token's permissions do not admit a member to a gate their role does not grant" against d {
     as { id: "ada", tenantId: "acme", permissions: [] }
-    api.members.create({ user: "max", role: "manager", name: "Max", email: null })
-    as { id: "max", tenantId: "acme", permissions: ["shop.membersAdd"] }
-    expect(api.members.create({ user: "zoe", role: "clerk", name: "Zoe", email: null })).toThrow(403)
+    api.members.create({ email: "max@x.test", role: "manager" })
+    as { id: "max", tenantId: "acme", email: "max@x.test", emailVerified: true, permissions: ["shop.membersAdd"] }
+    expect(api.members.create({ email: "zoe@x.test", role: "clerk" })).toThrow(403)
     as { id: "ada", tenantId: "acme", permissions: [] }
-    api.members.create({ user: "zoe", role: "clerk", name: "Zoe", email: null })
-    as { id: "zoe", tenantId: "acme", permissions: [] }
+    api.members.create({ email: "zoe@x.test", role: "clerk" })
+    as { id: "zoe", tenantId: "acme", email: "zoe@x.test", emailVerified: true, permissions: [] }
     expect(api.sales.listMyMembers().first().role).toBe("clerk")
   }
 
-  test e2e "the erasure fan-out runs as the system principal, which the member gate admits" against d {
+  test e2e "the erasure fan-out runs as the system principal" against d {
     as { id: "ada", tenantId: "acme", permissions: [] }
-    let f = api.members.create({ user: "fay", role: "clerk", name: "Fay", email: null })
-    as { id: "fay", tenantId: "acme", permissions: [] }
+    let f = api.members.create({ email: "fay@x.test", role: "clerk" })
+    as { id: "fay", tenantId: "acme", email: "fay@x.test", emailVerified: true, permissions: [] }
     let r = api.memberErasures.create({ user: "fay" })
     as { id: "ada", tenantId: "acme", permissions: [] }
     expect(api.members.getById(f).status).toBe("erased")

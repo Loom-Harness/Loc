@@ -5355,7 +5355,6 @@ system S {
   // with a bare `RangeError: Maximum call stack size exceeded`.
   // A tenancy registry nothing can create — the signup loop's step one is
   // missing, so the first tenant can never exist.
-  // `tenantMembership` without the policy that names who reads the profile.
   "loom.tenancy-source-frontend": tenantSourceSys({
     extra: '  ui WebApp { api T: A  page P { route: "/p"  body: Stack { } } }',
     web: '  deployable web { platform: web design: mantine targets: d ui: WebApp { T: d } port: 3001 tenant: header "x-tenant" }',
@@ -5392,9 +5391,10 @@ system S {
   "loom.tenancy-test-org-unknown": tenantSourceSys({
     e2e: '  test e2e "t" against d { in { org: nope } }',
   }),
-  "loom.tenant-membership-no-readers": `
+  // `tenantMembership` without the permission that gates managing members.
+  "loom.tenant-membership-no-manage": `
 system S {
-  user { id: string  tenantId: string  email: string? }
+  user { id: string  tenantId: string  email: string?  emailVerified: bool?  permissions: string[] }
   subdomain M {
     tenancy using Org
     context C has handlers {
@@ -5404,7 +5404,6 @@ system S {
     }
   }
 }`,
-  // `tenantMembership` with no `tenancy by … of <Registry>` to hold a membership per tenant.
   "loom.tenant-membership-no-tenancy": `
 context C {
   policy Readers(): bool = currentUser.email != null
@@ -5420,6 +5419,21 @@ system S {
       aggregate Org has crud { name: string }
       policy Readers(): bool = currentUser.email != null
       aggregate Member has tenantMembership(profileReaders: Readers) { }
+      policy { write Org requires currentUser.tenantId == "root" }
+    }
+  }
+}`,
+  // `tenantMembership` on a principal that cannot be invited: no verified e-mail.
+  "loom.tenant-membership-user-fields": `
+system S {
+  roles { admin grants [manage] }
+  user { id: string  tenantId: string  permissions: string[] }
+  subdomain M {
+    tenancy using Org
+    permissions { manage }
+    context C has handlers {
+      aggregate Org has crud { name: string }
+      aggregate Member is tenantOwned has tenantMembership(manage: manage) { }
       policy { write Org requires currentUser.tenantId == "root" }
     }
   }

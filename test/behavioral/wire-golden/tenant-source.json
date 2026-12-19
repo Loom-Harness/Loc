@@ -111,7 +111,9 @@
       "status": 200,
       "body": {
         "email": null,
+        "emailVerified": null,
         "id": "<volatile:key>",
+        "permissions": [],
         "role": null,
         "tenantId": "<volatile:key>"
       }

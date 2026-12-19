@@ -6,8 +6,9 @@
 // duplicating the rules.  See `FieldAccess` in `src/ir/types/loom-ir.ts`
 // for the canonical role semantics this layer implements.
 
+import { macroCreateNarrows } from "../../util/principal.js";
 import type { AggregateIR, CreateInputFieldIR, ExprIR, FieldIR, TypeIR } from "../types/loom-ir.js";
-import { isMacroEmitted } from "../types/origin.js";
+import { isMacroEmitted, macroNameOf } from "../types/origin.js";
 import { canonicalCreate, canonicalDestroy } from "../util/canonical-lifecycle.js";
 import { satisfiableAtConstruction } from "../util/invariant-classify.js";
 import { forApiRead, type WithAccess } from "../util/wire-access.js";
@@ -85,7 +86,8 @@ export function createInputFields(agg: AggregateIR): FieldIR[] {
  *  macro-synthesized create (`has crud`): its list is built from the
  *  aggregate's OWN writable fields at the AST layer, before `extends` is
  *  resolved, so on a concrete it omits the inherited ones — it states "the
- *  full input", not a narrowing.
+ *  full input", not a narrowing.  The membership invite is the exception
+ *  ({@link macroCreateNarrows}).
  *
  *  A param naming no client-suppliable field, and a required field the list
  *  omits, are refused at phase ⑦ (`loom.create-param-not-a-field`,
@@ -95,7 +97,9 @@ export function declaredCreateParamNames(agg: AggregateIR): ReadonlySet<string> 
   const create = canonicalCreate(agg);
   if (!create || create.params.length === 0) return undefined;
   if (agg.persistedAs === "eventLog") return undefined;
-  if (isMacroEmitted(create.origin)) return undefined;
+  if (isMacroEmitted(create.origin) && !macroCreateNarrows(macroNameOf(create.origin))) {
+    return undefined;
+  }
   return new Set(create.params.map((p) => p.name));
 }
 
