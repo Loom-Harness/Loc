@@ -141,7 +141,7 @@ describe("realtime rooms — Hono (tenant-scoped delivery)", () => {
     expect(rt).toContain("const rooms = new Map<string, Set<Subscriber>>();");
     expect(rt).toContain("function ambientTenant(): string | undefined {");
     expect(rt).toContain(
-      "const user = requestContext()?.currentUser as { tenantId?: unknown } | undefined;",
+      "return orgOf(requestContext()?.currentUser as RoomPrincipal | undefined);",
     );
     // Publish routes tenant-scoped events to the emitter's room, never all.
     expect(rt).toContain("if (!TENANT_SCOPED_EVENT_TYPES.has(event.type)) {");
