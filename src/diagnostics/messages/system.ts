@@ -85,7 +85,7 @@ export const messages = {
     operation: unknown;
     fields: unknown;
   }) =>
-    `${p.site} links to \`${p.api}.${p.operation}\`, but the route reads '${p.fields}' from outside its path and query string, which a link cannot send.  Bind those fields with \`path "…"\` or \`query "…"\`.`,
+    `${p.site} uses \`${p.api}.${p.operation}\`, but the route reads '${p.fields}' from outside its path and query string, which a page cannot send.  Bind those fields with \`path "…"\` or \`query "…"\`.`,
   "loom.api-call-argument#href": (p: { site: unknown }) =>
     `${p.site} gives an \`Anchor\` an \`href:\` that is no api route; \`href:\` takes \`<Api>.<route>(…)\`, \`to:\` an in-app path.`,
   "loom.api-call-unrouted-probe": (p: { site: unknown; api: unknown; operation: unknown }) =>
