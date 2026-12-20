@@ -879,7 +879,8 @@ if (problem?.type === "/errors/rejected") { const e = problem; sonnerToast.error
 ```
 
 An arm that is not a `toast`, a lambda that is not `r => match r { … }`, or `onResult:` on a form that
-names no api operation is `loom.api-call-argument`.
+names no api operation is `loom.api-call-argument`. A form over an api write that answers `T or E` and
+carries no `onResult:` drops the error case, which is `loom.unhandled-result`.
 
 An explicit `route` of the api is named by the handler it reaches (`route GET "/orders/by_customer/{customerId}"
 -> SalesCtx.ListOrdersByCustomer` is `SalesApi.listOrdersByCustomer`), and a page reaches it as a link: only a GET

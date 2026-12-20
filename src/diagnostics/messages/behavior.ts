@@ -246,6 +246,15 @@ export const messages = {
   "loom.unhandled-result": (p: { call: unknown; type: unknown; errors: unknown }) =>
     `'${p.call}' returns '${p.type}' and its ${p.errors} case is discarded. ` +
     `Match it, return it from a caller whose declared result admits it, or bind it with 'let' and use it.`,
+  "loom.unhandled-result#form": (p: {
+    site: unknown;
+    api: unknown;
+    operation: unknown;
+    type: unknown;
+    errors: unknown;
+  }) =>
+    `${p.site}: the OperationForm over '${p.api}.${p.operation}' drops its ${p.errors} case: the write returns '${p.type}'. ` +
+    `Match it in the form: 'onResult: r => match r { <Variant> v => toast(…) }', one arm per variant.`,
   "loom.unhandled-result#unread-let": (p: { name: unknown; type: unknown; errors: unknown }) =>
     `'let ${p.name}' holds a '${p.type}' that is never read, so its ${p.errors} case is discarded. ` +
     `Match it, return it, or use it.`,
