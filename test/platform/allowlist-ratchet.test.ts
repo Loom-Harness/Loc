@@ -136,7 +136,15 @@ const REGISTERED: Ratchet[] = [
     // 32 -> 40: +Layout +LayoutMainSlot +LayoutNamedSlot +LayoutProp +MenuBlock
     // +MenuLink +MenuLinkProp +MenuSection — the removed `layout` and `menu { }`
     // forms parse only to be refused, so showcase.ddd never parses them (#7674).
-    max: 40,
+    // 40 -> 41: +ReplyBind — a route's `reply { … }` block renders on node
+    // only and every frozen backend refuses it, while showcase.ddd generates
+    // on all five; covered by the route-reply corpus fixture (#7146, open).
+    // 41 -> 44: +TenantSource +TestOrgContext +TestInEntry — a deployable's
+    // `tenant:` source and a test's `in { org }` line name an org of a tenant
+    // registry, which showcase.ddd does not declare (it carries no tenancy);
+    // covered by corpus/tenant-source and corpus/tenant-source-path with their
+    // wire goldens.
+    max: 44,
   },
   // Per-backend corpus compile-tier skips (a widening gate FIXES the emitter
   // and drops the entry — see each file's header).

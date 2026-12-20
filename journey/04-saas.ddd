@@ -22,9 +22,9 @@ system Todo {
 
   // One line turns the app multi-tenant: the tenant id rides `user.tenantId`,
   // and `Organization` is the tenant registry (self-scoped, claim-less signup).
-  tenancy by user.tenantId of Organization
 
   subdomain Core {
+    tenancy using Organization
 
     permissions {
       projectsArchive,
@@ -36,8 +36,8 @@ system Todo {
       enum Status { Open, InProgress, Done }
       enum Priority { Low, Normal, High, Urgent }
 
-      event TaskCompleted   { task: Task id, at: datetime }
-      event ProjectArchived { project: Project id, at: datetime }
+      event TaskCompleted is tenantOwned   { task: Task id, at: datetime }
+      event ProjectArchived is tenantOwned { project: Project id, at: datetime }
 
       // The tenant registry — self-keyed, no tenant marker.
       aggregate Organization has crud {
@@ -123,6 +123,7 @@ system Todo {
     dataSources: [appState]
     port: 3000
     auth: required
+    tenant: user.tenantId
     serves: CoreApi
   }
 

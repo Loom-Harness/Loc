@@ -449,6 +449,9 @@ function unsupportedE2EStmtKind(s: TestStmtIR): string | null {
     // An `as { … }` line switches the principal; a ui block carrying one is
     // `loom.e2e-principal-ui`.
     case "principal":
+    // An `in { org }` line sets the operating org (`loom.tenancy-test-org-context-placement`
+    // refuses it in a ui block).
+    case "org-context":
       return null;
     default:
       return s.kind;

@@ -11,8 +11,8 @@ import { generateSystemFiles } from "../../_helpers/index.js";
 const SRC = `
 system S {
   user { id: string  tenantId: string }
-  tenancy by user.tenantId of Org
   subdomain Core {
+    tenancy using Org
     context C has handlers {
       aggregate Org {
         name: string
@@ -21,12 +21,12 @@ system S {
           emit OrgNamed { by: currentUser.id }
         }
       }
-      event OrgNamed { by: string }
-      aggregate Kick crossTenant {
+      event OrgNamed is tenantOwned { by: string }
+      aggregate Kick {
         org: Org id
         create(org: Org id) { org := org  emit Kicked { org: org } }
       }
-      event Kicked crossTenant { org: Org id }
+      event Kicked { org: Org id }
       aggregate Plain is tenantOwned {
         label: string
         create(label: string) { label := label }
@@ -35,7 +35,7 @@ system S {
         label: string
         create(label: string) { label := label  emit Stamped { by: currentUser.id } }
       }
-      event Stamped { by: string }
+      event Stamped is tenantOwned { by: string }
       workflow Founding {
         org: Org id
         create(e: Kicked) by e.org {
@@ -53,7 +53,7 @@ system S {
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   api SApi has routes(of: Core)
-  deployable api { platform: node, contexts: [C], dataSources: [st], port: 3000, auth: required, serves: SApi }
+  deployable api { platform: node, contexts: [C], dataSources: [st], port: 3000, auth: required, serves: SApi tenant: user.tenantId }
 }
 `;
 

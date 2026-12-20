@@ -45,8 +45,8 @@ D-TENANCY-HIERARCHY and amends D-TENANCY-REGISTRY.
    switch gate admits the home org only.
 
 7. **Data locality.** A tenant (the owning org) is the unit of data locality:
-   tenant-owned data references another tenant's data only through
-   `crossTenant` reads or reference data.
+   tenant-owned data references another tenant's data only through a share
+   record, the registry rung, or reference data.
 
 **Alternatives rejected.**
 

@@ -247,7 +247,9 @@ export const messages = {
   "loom.exists-cross-context": (p: { aggregate: unknown; context: unknown; source: unknown }) =>
     `${p.source}: 'exists ${p.aggregate}' quantifies over an aggregate that is not declared in ` +
     `context '${p.context}'. An EXISTS subquery reads the same database as the enclosing row, so ` +
-    "the quantified aggregate must be declared in the same context.",
+    "the quantified aggregate must be declared in the same context, or in a context that every " +
+    `deployable hosting '${p.context}' also hosts on the same storage (on a live target with ` +
+    "relational persistence).",
   "loom.exists-unsupported#self": (p: { aggregate: unknown; source: unknown }) =>
     `${p.source}: 'exists ${p.aggregate}' quantifies over the row's own aggregate. A self-` +
     "correlated EXISTS needs a second alias of the same table, which no query renderer emits; " +

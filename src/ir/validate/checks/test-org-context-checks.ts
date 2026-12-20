@@ -1,0 +1,76 @@
+// The `in { org: <name>, reason: "…" }` test line: the operating context of the
+// requests after it.  `org` names a row of the registry's `seed` block by its
+// label; a name with no seed row (or two) is an error, as is the line outside a
+// `test e2e` against a backend.
+
+import { diagMessage } from "../../../diagnostics/messages.js";
+import { seededOrgId } from "../../plan/tenant-source.js";
+import type { LoomModel, SystemIR, TestIR, TestStmtIR } from "../../types/loom-ir.js";
+import { allContexts } from "../../types/loom-ir.js";
+import type { LoomDiagnostic } from "./diagnostic.js";
+
+type OrgContext = Extract<TestStmtIR, { kind: "org-context" }>;
+
+const orgContextsOf = (statements: readonly TestStmtIR[]): OrgContext[] =>
+  statements.filter((s): s is OrgContext => s.kind === "org-context");
+
+export function validateTestOrgContexts(loom: LoomModel, diags: LoomDiagnostic[]): void {
+  for (const c of allContexts(loom)) {
+    for (const t of c.tests as TestIR[]) {
+      if (orgContextsOf(t.statements).length === 0) continue;
+      diags.push({
+        severity: "error",
+        code: "loom.tenancy-test-org-context-placement",
+        source: `${c.name}/${t.name}`,
+        message: diagMessage("loom.tenancy-test-org-context-placement", { test: t.name }),
+      });
+    }
+  }
+  for (const sys of loom.systems) validateE2E(sys, diags);
+}
+
+function validateE2E(sys: SystemIR, diags: LoomDiagnostic[]): void {
+  const seen = new Set<string>();
+  for (const t of sys.e2eTests) {
+    const lines = orgContextsOf(t.statements);
+    if (lines.length === 0) continue;
+    const source = `${sys.name}/${t.name}`;
+    if (seen.has(source)) continue;
+    seen.add(source);
+    if (t.kind === "ui") {
+      diags.push({
+        severity: "error",
+        code: "loom.tenancy-test-org-context-placement",
+        source,
+        message: diagMessage("loom.tenancy-test-org-context-placement", { test: t.name }),
+      });
+      continue;
+    }
+    for (const line of lines) {
+      if (!sys.tenancy) {
+        diags.push({
+          severity: "error",
+          code: "loom.tenancy-test-org-no-tenancy",
+          source,
+          message: diagMessage("loom.tenancy-test-org-no-tenancy", { test: t.name }),
+        });
+        break;
+      }
+      if (line.org === undefined) {
+        diags.push({
+          severity: "error",
+          code: "loom.tenancy-test-org-missing",
+          source,
+          message: diagMessage("loom.tenancy-test-org-missing", { test: t.name }),
+        });
+      } else if (seededOrgId(sys, line.org) === undefined) {
+        diags.push({
+          severity: "error",
+          code: "loom.tenancy-test-org-unknown",
+          source,
+          message: diagMessage("loom.tenancy-test-org-unknown", { test: t.name, org: line.org }),
+        });
+      }
+    }
+  }
+}

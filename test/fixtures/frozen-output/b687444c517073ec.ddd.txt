@@ -8,13 +8,12 @@ system TenantOwned {
   roles { admin agent }
   user { id: guid  tenantId: guid  role: string }
 
-  tenancy by user.tenantId of Organization
-
   subdomain Core {
+    tenancy using Organization
     context Billing has handlers {
       payload Settled { note: string }
       payload Deferred { reason: string }
-      aggregate Invoice crossTenant has crud {
+      aggregate Invoice has crud {
         number: string
         amountDue: int
         // Returning operations load the row through the tenant scope like
@@ -26,7 +25,7 @@ system TenantOwned {
           return this.amountDue
         }
       }
-      aggregate Plan crossTenant has crud {
+      aggregate Plan has crud {
         code: string
         monthlyPrice: int
       }
@@ -36,7 +35,7 @@ system TenantOwned {
       // scope.  `Invoice` is tenant-owned, so only an invoice of the caller's
       // operating tenant is admitted; `Plan` is `crossTenant`, so any plan is.
       // A foreign tenant's invoice answers exactly like a missing one.
-      aggregate Payment crossTenant has crud {
+      aggregate Payment has crud {
         invoice: Invoice id
         plan: Plan id?
         amount: int
@@ -74,6 +73,7 @@ system TenantOwned {
     serves: BillingApi
     port: 4000
     auth: required
+    tenant: user.tenantId
   }
 
   // The behavioural harness authenticates as the canonical principal

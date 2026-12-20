@@ -463,6 +463,7 @@ export function walkTestStmtExprsDeep(s: TestStmtIR, visit: (e: ExprIR) => void)
       walkExprDeep(s.expr, visit);
       return;
     case "principal":
+    case "org-context":
       return;
     default:
       walkStmtExprsDeep(s, visit);

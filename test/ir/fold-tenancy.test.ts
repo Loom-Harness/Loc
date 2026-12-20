@@ -62,8 +62,9 @@ describe("fold tenancy — verdicts", async () => {
     ]);
   });
 
-  it("without `tenancy by` a fold is unscoped", async () => {
-    const plain = FIXTURE.replace("tenancy by user.tenantId of Org", "")
+  it("without a tenancy a fold is unscoped", async () => {
+    const plain = FIXTURE.replace("tenancy using Org", "")
+      .replace("tenant: user.tenantId", "")
       .replaceAll("is tenantOwned has crud", "has crud")
       .replace("is tenantOwned {", "{")
       .replaceAll(" crossTenant ", " ");
@@ -91,8 +92,8 @@ describe("fold tenancy — refusals", () => {
       "on(e: Booked) { seats := e.seats }\n        on(e: Paid) { seats := e.amount }",
     )
       .replace(
-        "event Paid { acct: Acct id, amount: int }",
-        "event Paid { acct: Acct id, plan: Plan id, amount: int }",
+        "event Paid is tenantOwned { acct: Acct id, amount: int }",
+        "event Paid is tenantOwned { acct: Acct id, plan: Plan id, amount: int }",
       )
       .replace(
         "emit Paid { acct: id, amount: amount }",

@@ -16,9 +16,8 @@ system PolicyRowRulesScaffolded {
   roles { manager agent clerk reviewer }
   user { id: string  tenantId: string  role: string }
 
-  tenancy by user.tenantId of Org
-
   subdomain Core {
+    tenancy using Org
     context Catalog has handlers {
       aggregate Org has crud {
         name: string
@@ -73,6 +72,7 @@ system PolicyRowRulesScaffolded {
     serves: CatalogApi
     port: 4000
     auth: required
+    tenant: user.tenantId
   }
 
   test e2e "row rules open shared categories and their products to the grantee org" against d {

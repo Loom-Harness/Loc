@@ -29,6 +29,9 @@ const cli = path.join(repoRoot, "bin", "cli.js");
 
 const ENABLED = process.env.LOOM_JAVA_BUILD === "1";
 const CASE = process.env.LOOM_CORPUS_JAVA_CASE;
+// `LOOM_CORPUS_JAVA_SHARD=<i>/<n>` (1-based) runs every n-th feature; unset runs all.
+const [SHARD_I, SHARD_TOTAL] = (process.env.LOOM_CORPUS_JAVA_SHARD ?? "1/1").split("/").map(Number);
+const SHARD_INDEX = SHARD_I - 1;
 
 // Features that GENERATE on java but don't yet compile under
 // `gradle testClasses bootJar` — real Java generator gaps this compile tier
@@ -46,7 +49,8 @@ const JAVA_COMPILE_SKIP: Record<string, string> = {
 const javaFeatures = CORPUS.filter((f) => f.backends.includes("java"))
   .filter((f) => !(f.id in JAVA_COMPILE_SKIP))
   .filter((f) => !CASE || f.id === CASE)
-  .map((f) => f.id);
+  .map((f) => f.id)
+  .filter((_, i) => i % SHARD_TOTAL === SHARD_INDEX);
 
 describe.skipIf(!ENABLED)("corpus features compile under gradle (Java/Spring Boot)", () => {
   // One daemon serves every fixture in the leg (see `support/gradle.ts`), so it
