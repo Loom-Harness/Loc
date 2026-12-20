@@ -130,3 +130,54 @@ describe("loom.tenancy-orgless-gate — dead letters", () => {
     expect(await fired(SRC)).toEqual([]);
   });
 });
+
+// A registry create founds an org: no org exists yet to operate in, and where a
+// membership aggregate makes the role the caller's role in an org, none exists
+// to hold a role in.  A `write <Registry>` rule gates the create too.
+const registry = (membership: string, createGate: string) => `
+system S {
+  user { id: guid  tenantId: string  role: string  email: string?  emailVerified: bool?  permissions: string[] }
+  subdomain D {
+    tenancy using Org
+    permissions { found, membersManage }
+    context C has handlers {
+      aggregate Org has crud { name: string }
+      ${membership}
+      policy {
+        write Org requires ${createGate}
+      }
+    }
+  }
+  api Api has routes(of: D)
+  storage pg { type: postgres }
+  resource st { for: C, kind: state, use: pg }
+  deployable api { platform: node contexts: [C] dataSources: [st] serves: Api port: 3000 auth: required tenant: user.tenantId }
+}`;
+
+const MEMBERSHIP = `policy Readers(): bool = currentUser.email != null
+      aggregate Member is tenantOwned has tenantMembership(manage: membersManage, profileReaders: Readers) { }`;
+
+describe("loom.tenancy-orgless-gate — the registry create", () => {
+  it("refuses the role where membership makes it a role in an org", async () => {
+    const msgs = await fired(registry(MEMBERSHIP, 'currentUser.role == "admin"'));
+    expect(msgs).toHaveLength(1);
+    expect(msgs[0]).toContain("'Org.create' founds a new org");
+    expect(msgs[0]).toContain("'currentUser.role'");
+  });
+
+  it("admits the role where it is a token claim (no membership)", async () => {
+    expect(await fired(registry("", 'currentUser.role == "admin"'))).toEqual([]);
+  });
+
+  it("admits the token's permissions", async () => {
+    expect(
+      await fired(registry(MEMBERSHIP, "currentUser.permissions.contains(permissions.found)")),
+    ).toEqual([]);
+  });
+
+  it("refuses the operating org, with or without membership", async () => {
+    const msgs = await fired(registry("", "organizationContext.org != null"));
+    expect(msgs).toHaveLength(1);
+    expect(msgs[0]).toContain("'organizationContext.org'");
+  });
+});

@@ -359,6 +359,14 @@ export const messages = {
     `starts from a tick or a shared event, so some of its instances belong to no org and ` +
     `the caller's role in an org or the operating org cannot decide who reads them. Gate it on ` +
     `the token's permissions instead (\`currentUser.permissions.contains(…)\`).`,
+  "loom.tenancy-orgless-gate#registry-create": (p: {
+    registry: unknown;
+    create: unknown;
+    read: unknown;
+  }) =>
+    `'${p.registry}.${p.create}' founds a new org and its gate reads '${p.read}', but no org ` +
+    `exists yet: the caller holds no role in it and does not operate in it.  Gate the create ` +
+    `on the token's permissions instead (\`requires currentUser.permissions.contains(…)\`).`,
   "loom.tenancy-orgless-gate#dead-letter": (p: { site: unknown; read: unknown }) =>
     `\`${p.site}\` gates the dead letters on '${p.read}', but a shared event on a durable ` +
     `channel, or a reaction to a tick or a shared event, has no org, so a delivery parked ` +

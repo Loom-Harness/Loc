@@ -392,7 +392,7 @@ The tenant fields only ever come from a capability the model names: a context's
 | `loom.tenant-owned-claim-type` | a `tenantOwned` aggregate exists but the claim isn't `string` (the capability's field is `tenantId: string`; a `guid` claim mis-compiles typed backends — declare the claim `string`, guid values round-trip as text) | error |
 | `loom.tenancy-filter-bypass` | a read (`find` / query-time `projection` / inline `Repo.all`) whose `ignoring` clause drops the tenant floor or the registry self-scope — see [`ignoring` and the tenant filter](#ignoring-and-the-tenant-filter). Independent of `auth { enforcement: }` | warning |
 | `loom.tenancy-folded-projection-mixed` | a folded projection over a shared (org-less) event AND a tenant event — see [Folded projections](#folded-projections--rows-carry-the-events-tenant); split it in two | error |
-| `loom.tenancy-orgless-gate` | a gate on org-less rows (a shared aggregate's policy gates, row rules and `requires`; an org-less workflow's instance read gate; the dead letters once some can have no org) reading `currentUser.role` or `organizationContext` — see [An event's org and shared data](#an-events-org-and-shared-data) | error |
+| `loom.tenancy-orgless-gate` | a gate on org-less rows (a shared aggregate's policy gates, row rules and `requires`; an org-less workflow's instance read gate; the dead letters once some can have no org; the registry's create) reading `currentUser.role` or `organizationContext` — see [An event's org and shared data](#an-events-org-and-shared-data) | error |
 | `loom.tenancy-orgless-ref` | a shared aggregate or event holding an `X id` (in a list, an optional or a value object) of a `tenantOwned` aggregate — see [An event's org and shared data](#an-events-org-and-shared-data) | error |
 | `loom.tenancy-projection-over-scoped-fold` | a query-time projection `from <P>` over a tenant-scoped folded projection `P`: the query path reads its rows without the fold's tenant scope | error |
 
@@ -689,7 +689,12 @@ it may reference the registry and other shared data. A gate on shared data — a
 token's `permissions`, never `currentUser.role` or `organizationContext`
 (`loom.tenancy-orgless-gate`): no org frames a request on a shared row, so the
 caller's role in an org would admit or refuse them by whichever org the request
-arrived in. The registry is exempt: each of its rows is an org. The same holds
+arrived in. The registry is exempt: each of its rows is an org, and the role
+there is the caller's role in that row's org. Its create is not: it founds an
+org, so no org exists yet to operate in, and where a membership aggregate makes
+`currentUser.role` the caller's role in an org, none exists yet to hold a role
+in. The create's gates, including a `write <Registry>` rule, read the token
+(`currentUser.permissions`, and the role where it is a token claim). The same holds
 for two other kinds of row that can have no org: the instances of a workflow
 that some `create` starts from a tick or a shared event (its header read gate),
 and the dead letters, once a durable channel carries a shared event or a
