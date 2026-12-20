@@ -7,6 +7,7 @@
 // method call on the api's name).  The reach check, the argument check and the
 // renderers read this list; none of them re-derives it.
 
+import { PAGING_CONTROLS } from "../../util/paging-controls.js";
 import { isRequiredCreateInput } from "../enrich/wire-projection.js";
 import type { ExprIR, SystemIR, UiIR } from "../types/loom-ir.js";
 import { walkExprDeep, walkStmtExprsDeep } from "../util/walk.js";
@@ -120,13 +121,6 @@ export interface CallParameter {
   readonly name: string;
   readonly required: boolean;
 }
-
-/** The paging controls a call on a paged find takes after its own parameters,
- *  in wire order; the wire names them `page`, `pageSize`, `sort` and `dir`.
- *  The sort pair is spelled as `Table` spells it, because `sort:` inside a call
- *  is the repository's `sort: [...]` slot.  Each is optional, and an omitted one
- *  takes its default (`page` 1, `pageSize` 20, `sortKey` "id", `sortDir` "asc"). */
-export const PAGING_CONTROLS = ["page", "pageSize", "sortKey", "sortDir"] as const;
 
 /** The named arguments a call on `op` takes.  A path or query parameter is its
  *  own argument; a body parameter that carries an aggregate's create request is

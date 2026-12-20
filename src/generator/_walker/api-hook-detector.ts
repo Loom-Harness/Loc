@@ -36,8 +36,8 @@
 // via its walker context for ref-propagation side-effects).
 // ---------------------------------------------------------------------------
 
-import { PAGING_CONTROLS } from "../../ir/plan/page-calls.js";
 import { type ExprIR, lit } from "../../ir/types/loom-ir.js";
+import { PAGING_CONTROLS } from "../../util/paging-controls.js";
 
 /** A framework-agnostic detected api call.  Produced by
  *  `tryDetectApiHook` from an `ExprIR` that matches one of the
