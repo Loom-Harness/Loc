@@ -95,6 +95,7 @@ export type NamedDeclKind =
   | "Retrieval"
   | "Policy"
   | "Permission"
+  | "Role"
   | "Api";
 
 /** A declared parameter list: name -> spec. */

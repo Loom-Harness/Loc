@@ -206,6 +206,8 @@ interface Inventory {
   /** Declared permissions (`permissions { ordersRead }`) keyed by name — the
    *  `manage:` target of `tenantMembership` and `partnership`. */
   Permission: Map<string, AstNode>;
+  /** The `roles { … }` catalogue's role names. */
+  Role: Map<string, AstNode>;
   /** Api declarations keyed by name — the `of:` target of the ui's `pages`. */
   Api: Map<string, AstNode>;
   /** Typed capability declarations (typed-capabilities.md) keyed by name.
@@ -244,6 +246,7 @@ function buildInventory(model: Model, shared?: LangiumSharedServices): Inventory
     Retrieval: new Map(),
     Policy: new Map(),
     Permission: new Map(),
+    Role: new Map(),
     Api: new Map(),
     Capability: new Map(),
     servedContexts: new Set(),
@@ -266,6 +269,7 @@ function buildInventory(model: Model, shared?: LangiumSharedServices): Inventory
       // `policy X(): bool = …` from the read-ladder `policy X { … }`.
       else if (isPolicyDecl(node) && node.returnType) inv.Policy.set(named.name, node);
       else if (node.$type === "PermissionDecl") inv.Permission.set(named.name, node);
+      else if (node.$type === "RoleDecl") inv.Role.set(named.name, node);
       else if (node.$type === "Api") inv.Api.set(named.name, node);
       else if (isCapability(node)) inv.Capability.set(named.name, node);
       if (isDeployable(node)) {
@@ -916,7 +920,7 @@ function expandOneCall(
           userIdType: inv.userIdType,
           userFields: inv.userFields,
           partnership: boundBy(inv, "partnership"),
-          membership: membershipAggregate(inv),
+          membership: boundBy(inv, "membership"),
         },
       }),
     );
@@ -1683,16 +1687,6 @@ function boundBy(inv: Inventory, kind: string): string | undefined {
   return undefined;
 }
 
-/** The membership aggregate: the one the tenancy block's `membership using`
- *  entry binds, else the one carrying `tenantMembership` by hand. */
-function membershipAggregate(inv: Inventory): string | undefined {
-  const bound = boundBy(inv, "membership");
-  if (bound) return bound;
-  for (const [name, agg] of inv.Aggregate) {
-    if (headerCalls(hostHeader(agg)).some((c) => c.name === "tenantMembership")) return name;
-  }
-  return undefined;
-}
 
 function resolveRef(inv: Inventory, kinds: RefKinds, name: string): AstNode | undefined {
   for (const kind of typeof kinds === "string" ? [kinds] : kinds) {
