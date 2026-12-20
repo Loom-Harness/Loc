@@ -26,8 +26,7 @@ system Helpdesk {
     context C has handlers {
       aggregate Ticket has crud {
         subject: string
-        operation close() {
-          requires currentUser.role == agent
+        operation close() requires currentUser.role == agent {
         }
       }
     }

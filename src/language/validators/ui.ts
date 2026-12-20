@@ -2,6 +2,7 @@
 
 import { AstUtils, type ValidationAcceptor } from "langium";
 import { diagMessage } from "../../diagnostics/messages.js";
+import { PLANNED_UI_PRIMITIVES } from "../../util/planned-builtin-names.js";
 import { apiCoveredSubdomain, apiCoveredSubdomainName } from "../api-subdomain.js";
 import type {
   ActionDecl,
@@ -88,6 +89,12 @@ export function checkComponent(model: Model, accept: ValidationAcceptor): void {
     // D-PAGE-PRIMITIVE-SHADOW.
     if (isWalkerPrimitive(comp.name)) {
       accept("error", diagMessage("loom.component-shadows-stdlib", { name: comp.name }), {
+        node: comp,
+        property: "name",
+        code: "loom.component-shadows-stdlib",
+      });
+    } else if (PLANNED_UI_PRIMITIVES.has(comp.name)) {
+      accept("error", diagMessage("loom.component-shadows-stdlib#planned", { name: comp.name }), {
         node: comp,
         property: "name",
         code: "loom.component-shadows-stdlib",

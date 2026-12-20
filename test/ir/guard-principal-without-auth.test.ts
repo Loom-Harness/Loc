@@ -28,8 +28,7 @@ const AGG = `
       aggregate Doc {
         title: string
         create(title: string) { title := title }
-        operation publish() {
-          requires currentUser.role == editor
+        operation publish() requires currentUser.role == editor {
           title := title
         }
       }`;
@@ -114,8 +113,7 @@ system P {
         agg: `
       aggregate Doc {
         title: string
-        destroy {
-          requires currentUser.role == editor
+        destroy requires currentUser.role == editor {
         }
       }`,
       }),
@@ -137,8 +135,7 @@ system P {
         title: string
         published: bool = false
         create(title: string) { title := title }
-        operation publish() {
-          requires published == false
+        operation publish() requires published == false {
           published := true
         }
       }`,

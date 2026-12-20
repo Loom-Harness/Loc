@@ -37,8 +37,7 @@ const BILLING_ADDITIONS = `
       aggregate Ticket is tenantOwned {
         subject: string
         create(subject: string) { }
-        destroy {
-          requires currentUser.role == agent
+        destroy requires currentUser.role == agent {
         }
       }
       policy {

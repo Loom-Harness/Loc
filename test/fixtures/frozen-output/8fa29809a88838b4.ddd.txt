@@ -7,8 +7,7 @@ system Denials2 {
       aggregate Order has crud {
         total: int
         status: string
-        operation settle(): Order or Refused {
-          requires currentUser.level > 2
+        operation settle(): Order or Refused requires currentUser.level > 2 {
           precondition total > 0
           status := "settled"
         }

@@ -1423,7 +1423,7 @@ function aggregateView(ast: Model, name: string): ViewGraph {
           // clauses; both are invisible in the body statement flow, so they
           // surface as chips on the operation node itself.
           badges: badgesOf(
-            gateBadge(op.gate),
+            ...op.gates.map((g) => gateBadge(g)),
             op.when ? { label: "when", detail: cstText(op.when) } : undefined,
           ),
         });

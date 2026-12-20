@@ -43,11 +43,9 @@ system Gated {
       aggregate Order {
         quantity: int
 
-        create(quantity: int) {
-          requires currentUser.permissions.contains(permissions.manage)
+        create(quantity: int) requires currentUser.permissions.contains(permissions.manage) {
         }
-        destroy {
-          requires currentUser.permissions.contains(permissions.manage)
+        destroy requires currentUser.permissions.contains(permissions.manage) {
         }
         operation bump() { quantity := quantity + 1 }
       }

@@ -9,7 +9,7 @@
 //   - `Ledger` keeps the flat tenant floor, is read through a criterion, and
 //     declares an operation (the append path).
 //   - `Book` is read once `ignoring tenantOwned` (the unscoped stream load).
-//   - `Org` is the tenant registry (`is tenantRegistry`).
+//   - `Org` is the tenant registry (the tenancy block writes `is tenantRegistry`).
 system EsTenancy {
   roles { admin }
   user { id: guid  tenantId: string  role: string }
@@ -60,7 +60,7 @@ system EsTenancy {
       }
     }
     context Registry has handlers {
-      aggregate Org is tenantRegistry has crud {
+      aggregate Org has crud {
         name: string
       }
       // Who may found a tenant: the registry's create is the root-org create.

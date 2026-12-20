@@ -49,6 +49,21 @@ function checkTenancyBlocks(system: System, accept: ValidationAcceptor): void {
   for (const sub of system.members.filter(isSubdomain))
     for (const ctx of sub.contexts.filter(isBoundedContext))
       for (const m of ctx.members) if (isAggregate(m)) aggregates.set(m.name, sub);
+  // One tenant registry per system: each subdomain's first block beyond the
+  // system's first names a second registry.
+  const firsts = system.members.filter(isSubdomain).flatMap((sub) => sub.tenancies.slice(0, 1));
+  for (const block of firsts.slice(1)) {
+    accept(
+      "error",
+      diagMessage("loom.tenancy-registry-duplicate", {
+        name: system.name,
+        length: firsts.length,
+        registries: firsts.map((b) => `'${b.registry?.$refText ?? "?"}'`).join(", "),
+        registryName: firsts[0]?.registry?.$refText ?? "?",
+      }),
+      { node: block, property: "registry", code: "loom.tenancy-registry-duplicate" },
+    );
+  }
   for (const sub of system.members.filter(isSubdomain)) {
     for (const block of sub.tenancies.slice(1)) {
       accept("error", diagMessage("loom.tenancy-block-duplicate", { name: sub.name }), {

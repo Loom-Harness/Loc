@@ -123,8 +123,7 @@ escape — else `loom.default-deny-ungated` fires.  Covered:
   workflow Fulfilment requires currentUser.role == supervisor {
     orderId: Order id
     stage: string
-    create start(order: Order id) {
-      requires currentUser.role == clerk
+    create start(order: Order id) requires currentUser.role == clerk {
       …
     }
   }
@@ -382,7 +381,7 @@ roles {
 }
 user { id: string  tenantId: string  permissions: string[] }
 // …
-operation close() { requires currentUser.permissions.contains(ordersClose)  open := false }
+operation close() requires currentUser.permissions.contains(ordersClose) { open := false }
 ```
 
 ```ts
@@ -536,9 +535,8 @@ separate so domain validity (state) and authorization (caller)
 don't share an error class:
 
 ```ddd
-operation cancel() {
-  requires currentUser.role == manager
-        || currentUser.permissions.contains(permissions.ordersCancel)
+operation cancel() requires currentUser.role == manager
+        || currentUser.permissions.contains(permissions.ordersCancel) {
   precondition status != "cancelled"
   status := Cancelled
 }
@@ -581,8 +579,8 @@ A caller refused at step 3 gets 403 for an existing id, a missing id, a stale
 about the row.  A row outside the read scope answers 404, never 403.
 
 ```ddd
-operation reopen() when !open {
-  requires currentUser.role == agent   // step 3: before the load
+// requires: step 3, before the load; when: step 6, after it
+operation reopen() requires currentUser.role == agent when !open {
   open := true
 }
 ```
@@ -653,8 +651,7 @@ carrying `crud`, there is another route: the synthesised generic
 ```ddd
 aggregate Claim has crud {
   status: ClaimStatus                    // ← editable by default
-  operation approve() {
-    requires currentUser.permissions.contains(permissions.claimsApprove)
+  operation approve() requires currentUser.permissions.contains(permissions.claimsApprove) {
     precondition status == UnderReview
     status := Approved
   }
@@ -695,10 +692,11 @@ warning says so for the `when`/`precondition` shapes.
 
 #### Header `requires` clause (authorization.md §11.3)
 
-The gate can also ride the **declaration header** — the write-side twin of the
-policy `read X requires` gate.  It relocates the authorization decision out of the
-body onto the signature, and is exactly equivalent to a first-body `requires`
-statement (same 403, same pre-body evaluation, same scope):
+The gate rides the **declaration header** — the write-side twin of the policy
+`read X requires` gate — on an `operation`, `create`, `destroy`,
+`commandHandler`, `queryHandler` and workflow `create`.  One clause per gate, in
+the order they run (`requires a requires b`); an `extern` handler writes them
+before `extern` (`commandHandler H(cmd: C) requires g extern;`):
 
 ```ddd
 // header form — reads as part of the signature
@@ -713,19 +711,17 @@ workflow Fulfil {
 }
 ```
 
-On an operation it sits after the return type and before `when`; it is evaluated
-**post-load** (against the loaded `this` instance), so it may reference the
-resource, the operation params, and `currentUser`.  A header gate and a first-body
-`requires` are the same thing by the time a backend sees them — lowering prepends
-the header form to the body as a synthetic `requires` statement — so both emit the
-identical guard.
+On an operation it sits after the return type and before `when`; it may reference
+the resource, the operation params, and `currentUser`.  Lowering prepends each
+clause to the body as a `requires` statement, so a backend sees a leading run of
+gates.
 
 #### Where the guard lands
 
 The gate is **not** domain logic, and it is not emitted into the aggregate.  A
 `precondition` (→ 422) says the aggregate is in an invalid state; a `requires`
 (→ 403) says the *caller* may not issue the command.  The second is an
-application-layer decision, so the **leading run** of `requires` statements is
+application-layer decision, so the header gates (the leading run of `requires` statements) are
 hoisted out of the entity and evaluated by whatever calls it — the HTTP handler,
 or a workflow's / explicit handler's inline op-call:
 
@@ -776,13 +772,12 @@ Consequences worth knowing:
 - `requires` is evaluated **before** `when`, so an unauthorized caller gets 403
   and never learns whether the operation would have been allowed in the row's
   current state.
-- A `requires` that is **not** in the leading run (one that appears after a
-  mutation or a `let` it depends on) stays in the body and still throws from the
-  domain — hoisting it would change *when* it evaluates, not just where it lives.
-  It runs after the load, the `If-Match` check and `when`, outside the
-  [gate order](#gate-order).  When such a gate reads no field and no `let`, nothing before it
-  can change its answer, so the compiler warns (`loom.requires-not-leading`):
-  move it into the leading run to put it on the ladder.
+- A gate is written only in the header.  A `requires` statement in an
+  operation, `create` or `destroy` body is an error (`loom.requires-in-body`),
+  and so is one before the first binding of a handler or workflow `create`
+  body; the quick fix moves it into the header.  After a binding (`let`,
+  `if let`, `for`) a handler or workflow body may still say `requires`: it gates
+  on what the body loaded, and runs where it is written.
 
 The gate reaches the caller by one of two routes. **Node, .NET, Java, and
 Python** hoist it out of the aggregate method to the caller — the route handler / command
@@ -837,12 +832,10 @@ aggregate Shipment {
   reference: string
   quantity: int = 0
 
-  create(reference: string) {
-    requires currentUser.permissions.contains(permissions.manage)
+  create(reference: string) requires currentUser.permissions.contains(permissions.manage) {
   }
 
-  destroy {
-    requires currentUser.permissions.contains(permissions.manage) && quantity == 0
+  destroy requires currentUser.permissions.contains(permissions.manage) && quantity == 0 {
   }
 }
 ```
@@ -999,9 +992,8 @@ subdomain Sales {
     aggregate Order {
       amount: money
       status: OrderStatus
-      operation approve() {
-        requires CanApprove(amount)   // ← argument bound to the parameter
-        requires IsManager()
+      // `CanApprove(amount)`: the argument is bound to the policy's parameter
+      operation approve() requires CanApprove(amount) requires IsManager() {
         status := OrderStatus.Approved
       }
     }
@@ -1115,8 +1107,8 @@ language reference ([§17](language-reference/17-auth.md#row-rules-when-and-own)
 
 ### Sharing — `shareable`
 
-`has shareable` on a `tenantOwned` aggregate shares individual rows with people
-of their org. `shareable` is a marker macro that emits plain Loom beside X
+`has sharing` on a `tenantOwned` aggregate shares individual rows with people
+of their org. `sharing` is a marker macro that emits plain Loom beside X
 ([capability vs macro](capabilities.md#relationship-to-macros)) — a `<X>Share` aggregate (one person
 grantee; a `write` flag; `revoke()`),
 its `<X>Shared` / `<X>Unshared` events, the `<X>GranteeIsMe` / `<X>SharedWithMe`
@@ -1124,7 +1116,7 @@ policy functions and the row rules that open X to its grantees — and
 `allow share on X [when …]` decides who may create or revoke a share:
 
 ```ddd
-aggregate Category is tenantOwned has shareable, crud { name: string }
+aggregate Category is tenantOwned has sharing, crud { name: string }
 policy { allow share on Category when currentUser.role == manager }
 ```
 
@@ -1141,7 +1133,7 @@ WHERE c.tenant_id = $org
 A plain share never takes a row out of its org: a share naming a person of
 another org opens nothing there, and with `tenantMembership` a person grantee
 must be an active member of the sharing org (403). Sharing with another org is
-`shareable(partners: P)` ([tenancy.md](tenancy.md#sharing-between-partner-orgs)).
+`sharing(partners: P)` ([tenancy.md](tenancy.md#sharing-between-partner-orgs)).
 
 A grant opens the row, not its fields: `mask unless` still redacts by the
 grantee's own principal. The full surface, the routes and the diagnostics are
@@ -1746,7 +1738,7 @@ plain null test, so the value an absent claim maps to decides the gate.
 ```ddd
 user { id: string  role: string  permissions: string[]  agentId: string? }
 // …
-operation take() { requires currentUser.agentId != null }
+operation take() requires currentUser.agentId != null { }
 ```
 
 ```ts
@@ -1777,7 +1769,7 @@ function toUser(payload: JWTPayload): UserClaims | null {
 ```ddd
 user { id: string  role: string  permissions: string[]  assignee: Ticket id? }
 // …
-operation assign() { requires currentUser.assignee != null }
+operation assign() requires currentUser.assignee != null { }
 ```
 
 ```ts

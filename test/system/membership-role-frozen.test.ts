@@ -21,8 +21,7 @@ system Mem {
       aggregate Org has crud { name: string }
       policy Readers(): bool = currentUser.email != null
       aggregate Member is tenantOwned has tenantMembership(manage: membersManage, profileReaders: Readers) {
-        operation rename(to: string) {
-          requires currentUser.role == admin
+        operation rename(to: string) requires currentUser.role == admin {
           name := to
         }
       }

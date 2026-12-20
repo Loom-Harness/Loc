@@ -71,8 +71,7 @@ system Shop {
         derived total: money = lines.sum(l => l.units * l.unitPrice)
         derived renewalDate: date = placedOn.addMonths(1)
 
-        create(buyer: string, placedOn: date) {
-          requires buyer == currentUser.id
+        create(buyer: string, placedOn: date) requires buyer == currentUser.id {
         }
 
         operation setLines(items: LineInput[]) requires buyer == currentUser.id when status == Draft {
@@ -95,8 +94,7 @@ system Shop {
 
 
       criterion Mine() of Order = this.buyer == currentUser.id
-      queryHandler MyOrders(): Order[] {
-        requires currentUser.id != ""
+      queryHandler MyOrders(): Order[] requires currentUser.id != "" {
         return Order.all(Mine())
       }
 
@@ -104,7 +102,7 @@ system Shop {
         owner: string immutable
         contains items: BasketItem[]
         entity BasketItem { sku: string, units: int }
-        create(owner: string) { requires owner == currentUser.id }
+        create(owner: string) requires owner == currentUser.id { }
         operation clear() requires owner == currentUser.id { items := [] }
       }
 

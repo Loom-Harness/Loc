@@ -1,5 +1,5 @@
 {
-  "title": "`shareable(partners: Partner)` \u2014 an org share needs a partnership between the orgs and counts only while they are partners",
+  "title": "`sharing(partners: Partner)` \u2014 an org share needs a partnership between the orgs and counts only while they are partners",
   "doc": "tenancy",
   "backends": [
     "node"
