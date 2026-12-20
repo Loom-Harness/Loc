@@ -17,6 +17,12 @@ Design record: [`proposals/multi-tenancy-design-note.md`](https://github.com/Loo
 (R1–R5); data visibility is flat by
 [D-TENANCY-FLAT](decisions/D-TENANCY-FLAT.md).
 
+> **Target (coming).** The rest of this page describes the compiler as it is. The destination, with its status column, is [`target-language.md`](target-language.md) section 8:
+> - A system may declare several tenancies; a context names the one it joins (`has multitenancy(Labs)`), and a deployable serves one tenancy.
+> - One word, tenant: the operating tenant is `currentTenant` (`with currentTenant = x { … }`), the switch header `x-tenant-context`, the caller field `operatingTenant`, and a test names its tenant with `in { tenant: … }`.
+> - `AccessRecord` is built in, like `DeadLetter`: the author writes only its read gate.
+> - The sharing macro is `has sharing` / `has sharing(partners: Partner)`.
+
 ## Surface
 
 ```ddd
@@ -390,7 +396,7 @@ The tenant fields only ever come from a capability the model names: a context's
 | `loom.removed-cross-tenant` | an aggregate or event header, or a policy rule, carries the word `crossTenant`; drop it — data outside a `has multitenancy` context is shared, and a policy rule widens across orgs only through a share record or the registry rung | error |
 | `loom.tenancy-claim-type-mismatch` | the claim's type can't bind against the registry's `ids` type (see the id-vs-claim rule above) | error |
 | `loom.tenant-owned-claim-type` | a `tenantOwned` aggregate exists but the claim isn't `string` (the capability's field is `tenantId: string`; a `guid` claim mis-compiles typed backends — declare the claim `string`, guid values round-trip as text) | error |
-| `loom.tenancy-filter-bypass` | a read (`find` / query-time `projection` / inline `Repo.all`) whose `ignoring` clause drops the tenant floor or the registry self-scope — see [`ignoring` and the tenant filter](#ignoring-and-the-tenant-filter). Independent of `auth { enforcement: }` | warning |
+| `loom.tenancy-filter-bypass` | a read (`find` / query-time `projection` / inline `<Agg>.all`) whose `ignoring` clause drops the tenant floor or the registry self-scope — see [`ignoring` and the tenant filter](#ignoring-and-the-tenant-filter). Independent of `auth { enforcement: }` | warning |
 | `loom.tenancy-folded-projection-mixed` | a folded projection over a shared (org-less) event AND a tenant event — see [Folded projections](#folded-projections--rows-carry-the-events-tenant); split it in two | error |
 | `loom.tenancy-orgless-gate` | a gate on org-less rows (a shared aggregate's policy gates, row rules and `requires`; an org-less workflow's instance read gate; the dead letters once some can have no org; the registry's create) reading `currentUser.role` or `organizationContext` — see [An event's org and shared data](#an-events-org-and-shared-data) | error |
 | `loom.tenancy-orgless-ref` | a shared aggregate or event holding an `X id` (in a list, an optional or a value object) of a `tenantOwned` aggregate — see [An event's org and shared data](#an-events-org-and-shared-data) | error |
@@ -733,7 +739,7 @@ writes in exactly the tenant its event came from.
 A `timerSource` tick has no originating request and therefore **no
 tenant** — a tenant-owned read in a timer-driven reactor would match nothing —
 so it must be explicitly cross-tenant: widen the read with `ignoring
-tenantOwned` (`Repo.all(C) ignoring tenantOwned`, `Repo.getBy(…) ignoring
+tenantOwned` (`<Agg>.all(C) ignoring tenantOwned`, `<Agg>.getBy(…) ignoring
 tenantOwned`), or `loom.timer-tenant-read` (error) refuses it.
 
 ```ddd
@@ -842,7 +848,7 @@ differ, the emit crosses orgs, and it passes only while they are partners:
 `x` holds a partner row naming the sending org, as the rows stand inside the
 emitting transaction. Between orgs that are not partners the emit is refused
 (403) and the body's work rolls back. A block entered from no org (a timer
-tick, a `crossTenant` reaction) sends from no org, so nothing is checked.
+tick, a reaction to a shared event) sends from no org, so nothing is checked.
 
 The event keeps the org it was raised in: its delivery row, its reactions and
 its channel envelope run in `x`, although the block has closed by the time the
@@ -869,7 +875,7 @@ orgs are gone.
 
 ### Sharing between partner orgs
 
-`with shareable(partners: Partner)` lets a row be shared with an org that is a
+`has shareable(partners: Partner)` lets a row be shared with an org that is a
 partner of the sharer's org, where `Partner` is the aggregate the tenancy
 block's `partnership using` entry binds. A plain `shareable` shares with people
 of the row's org only: its share has no grantee kind and no org, and a person
@@ -885,7 +891,7 @@ subdomain Ops {
     aggregate Org has crud { name: string }
     aggregate Partner is tenantOwned { }
     aggregate Doc is tenantOwned, has shareable(partners: Partner), crud { title: string }
-    policy { allow share on Doc when currentUser.role == "manager" }
+    policy { allow share on Doc when currentUser.role == manager }
   }
 }
 ```
@@ -1142,7 +1148,7 @@ event PlanRepriced { plan: Plan id }            // shared: carries no org
 workflow remind {
   plan: Plan id
   create(e: PlanRepriced) by e.plan {
-    let owing = Invoices.all(Owing) ignoring tenantOwned
+    let owing = Invoice.all(Owing) ignoring tenantOwned
     for o in owing {
       with organizationContext.org = o.tenantId { let reminder = Reminder.create(invoice: o.number, note: "repriced") }
     }

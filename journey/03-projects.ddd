@@ -1,8 +1,8 @@
 // Stage 3 — a system, not a table. Tasks now live under Projects.
 // New surface exercised: a second aggregate, a cross-aggregate reference
-// (`Project id`), repository `find`s, a reusable `criterion`, a named
-// `retrieval`, a `view`, and a `workflow` that orchestrates across the
-// repository (page a query, mutate each element).
+// (`Project id`), reads through the aggregate (`Task.all(…)`), a reusable
+// `criterion`, a named `retrieval`, a `view`, and a `workflow` that
+// orchestrates across the reads (page a query, mutate each element).
 system Todo {
 
   subdomain Core {

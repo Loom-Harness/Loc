@@ -66,7 +66,7 @@ body's exit, exactly like the call statement. Phoenix refuses the bound form
 ```ddd
 workflow Pay {
   create(id: Account id, amt: int) {
-    let a = Accounts.get(id)
+    let a = Account.get(id)
     let r = a.withdraw(amt)          // withdraw(amt): int or Insufficient
     match r {
       int left => { }                // a is saved here
@@ -107,7 +107,7 @@ no event; the route translates the error exactly as an operation route does.
 ```ddd
 workflow Pay {
   create(account: Account id, amt: int): Receipt or PaymentDeclined {
-    let a = Accounts.get(account)
+    let a = Account.get(account)
     let r = a.withdraw(amt)
     match r {
       int left => { return Receipt { left: left } }

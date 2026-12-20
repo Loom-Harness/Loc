@@ -121,7 +121,7 @@ export default defineMacro({
  *  macro-synthesised page (it carries an origin token — e.g. this macro's own
  *  `Home`, already spliced in by an earlier expansion pass) is not a user
  *  declaration and never suppresses the landing page. */
-function declaresRootPage(
+export function declaresRootPage(
   members: readonly (Ui["members"][number] | Area["members"][number])[],
 ): boolean {
   return members.some((m) => {

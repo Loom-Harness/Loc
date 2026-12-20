@@ -29,6 +29,7 @@ Each chapter is one `.md` file. Structure:
 
 <1–3 sentences: what it is and the rule that admits it.>
 
+<!-- ddd-fence: skip — intentional: the chapter template's placeholder -->
 ​```ddd
 <minimal .ddd source that isolates this feature>
 ​```

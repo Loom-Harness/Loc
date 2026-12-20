@@ -1,26 +1,12 @@
 # Auth, `currentUser`, and permissions
 
-Loom systems can declare a strongly-typed JWT claim shape at system
-scope and opt deployables in to JWT-decode middleware per request.
-Modules can declare a typed permission catalogue used to gate
-command entry from inside operation / workflow bodies.  Repository
-finds can reference `currentUser` to scope query
-results to the requester.
-
-Shipped over four slices:
-
-- **Slice 1A** — `user { ... }` + `currentUser` magic identifier +
-  per-deployable `auth: required` middleware + verifier hook.
-- **Slice 1B** — per-subdomain `permissions { ... }` block +
-  `permissions.<name>` magic identifier resolving to a stable
-  `<subdomain>.<name>` runtime string + the `.contains(x)` collection
-  op for ergonomic claim membership checks.
-- **Slice 1C** — `currentUser` admissible inside repository find
-  `where` filters; the renderer threads the resolved user
-  through as a closure-captured parameter on the generated method.
-- **Slice 2**  — `requires <expr>` statement: a declarative
-  authorization gate that maps to HTTP 403, distinct from
-  `precondition` (which maps to 422 — RS-15).
+Loom systems declare a strongly-typed JWT claim shape at system scope
+(`user { … }`) and opt deployables in to JWT-decode middleware per request
+(`auth: required`).  Subdomains declare a typed permission catalogue
+(`permissions { … }`) and the system a role catalogue (`roles { … }`);
+`requires <expr>` gates a command or read with HTTP 403, distinct from
+`precondition` (which maps to 422 — RS-15), and `currentUser` may appear in
+criterion and row-rule predicates to scope query results to the requester.
 
 **Default-deny enforcement is the language default**: an
 `auth { … }` block that writes no `enforcement:` is in
@@ -35,13 +21,13 @@ escape — else `loom.default-deny-ungated` fires.  Covered:
 
 - public aggregate **operations, creates, and destroys** (each carries
   `requires` in its body);
-- **workflows** — every command-triggered `create … {}` starter and named
-  `handle …(){}` continuation (event-triggered creates and `on(...)`
+- **workflows** — every command-triggered `create … {}` starter, named
+  (`create approve(…)`) or not (event-triggered creates and `on(...)`
   reactors are not client-reachable, so they are excluded);
 - **every read of an aggregate** — the list read `GET /api/<plural>`, the
-  single-record read `GET /api/<plural>/{id}`, each repository `find`'s route,
+  single-record read `GET /api/<plural>/{id}`, each criterion read's route,
   the audit history read, and every routed `queryHandler` / `commandHandler`
-  whose body reads the aggregate through its repository (`get` / `find` /
+  whose body reads the aggregate through its own name (`get` / `find` /
   `getBy` / `findBy` / `all`) — gated by ONE line in the context's `policy`
   block (see [Read gates](#read-gates)):
 
@@ -60,7 +46,7 @@ escape — else `loom.default-deny-ungated` fires.  Covered:
   declared `all` answers exactly the type it names — `T[]` is a bare JSON array,
   so writing it to add a gate changes the response shape every client parses.
   Role separation within a tenant can also be written as a row `filter` that
-  tests the principal (`filter currentUser.role == "agent" || this.customer ==
+  tests the principal (`filter currentUser.role == agent || this.customer ==
   currentUser.customerId`); a filtered-out row reads 404 on the by-id route, like
   a foreign tenant's.  See [capabilities.md § Principal terms](capabilities.md#principal-terms).
   A row `filter` may also follow a relation held by another aggregate with
@@ -94,7 +80,7 @@ escape — else `loom.default-deny-ungated` fires.  Covered:
   `operation` / `workflow` and keep the canonical `create` off the client, or
   host the aggregate on a deployable whose whole api is restricted.  Gating the
   event-sourced create route *in place* means hoisting the gate out of `_init`
-  to each backend's own chokepoint — mission M-T3.16.
+  to each backend's own chokepoint.
 - **`projection`s — both kinds** — the same optional `requires` gate, declared
   on the projection HEADER (`projection X keyed by k requires <expr> { … }`,
   after `keyed by`, like every other gate in the language), evaluated against
@@ -128,10 +114,6 @@ escape — else `loom.default-deny-ungated` fires.  Covered:
   `denyByDefault`, the scaffolded projection is refused
   (`loom.default-deny-ungated`) with a hint to write it.
 
-  A folded projection used to be unable to carry a gate at all: the keyword
-  lived inside the query-clause fragment, which a folded projection has none
-  of, and `loom.projection-gate-without-source` rejected the combination.  Both
-  halves are fixed and that diagnostic is gone.
 - **workflow INSTANCE reads** — `GET /workflows/<wf>/instances` and
   `.../instances/{id}` publish every instance's correlation id and state, so an
   observable workflow (one with a correlation field) carries the same optional
@@ -212,17 +194,11 @@ Two reads of one aggregate that must answer to different principals
 belong on different aggregates (or behind an exposure gate:
 `pagedHandler(requires:)`, a route / handler `requires`).
 
-A natural-key read (`Orders.getBy(code: c)` / `Orders.findBy(…)`,
+A natural-key read (`Order.getBy(code: c)` / `Order.findBy(…)`,
 [D-REPO-KEY-LOOKUP](decisions/D-REPO-KEY-LOOKUP.md)) has no route of its own, so the policy read
 gate never sits on it: it runs inside a body, and that body's exposure gate (a
 routed handler's `requires`, a workflow `create`'s `requires`) decides who
 reaches it.
-
-What's intentionally **not** here yet:
-
-- Workflow bodies calling currentUser-bound finds — the validator
-  currently rejects this with a pointer at `getById` or moving the
-  call out to the route layer.
 
 ## Surface
 
@@ -288,6 +264,8 @@ system Acme {
 ```
 
 ### The principal under tenancy
+
+> **Target (coming).** The operating tenant is `currentTenant` and the switch header `x-tenant-context` ([`target-language.md`](target-language.md) section 8). A member's role comes from the membership row, a service principal is a member of every tenant by its declaration, a pending membership binds only on a verified e-mail (`email_verified`), and one `roles { }` catalogue serves the whole system.
 
 In a tenant system (a `tenancy using <Registry>` block, with each backend
 deployable naming its claim by `tenant: user.<claim>`) the principal is
@@ -387,8 +365,8 @@ A role's `grants` are permissions. Which permissions `currentUser.permissions` h
 | --- | --- | --- |
 | Request, the caller is a member of the operating org | the membership row's role | that role's grants |
 | Request admitted without a membership (registry rung, tenant-less route such as the registry create, the own-memberships feed or `/api/auth/me` when the caller holds none) | none | the token's `permissions` |
-| `with currentTenant = x { … }`, member of `x` | the role in `x` | that role's grants |
-| `with currentTenant = x { … }`, not a member of `x` | none | the token's `permissions` |
+| `with organizationContext.org = x { … }`, member of `x` | the role in `x` | that role's grants |
+| `with organizationContext.org = x { … }`, not a member of `x` | none | the token's `permissions` |
 | System without a membership aggregate | the token's `role` claim | the token's `permissions` plus that role's grants |
 | System principal (listener, timer) | none; `isSystem` is true | unchanged: only gates that admit `isSystem` pass |
 | `with currentUser = Janitor { … }` (a service principal) | its declared role | that role's grants |
@@ -453,10 +431,9 @@ appears.  Backends never see a separate `Permission` type; the
 runtime is `string[].includes(string)` either side of the wire.
 
 Multiple `permissions { ... }` blocks in the same subdomain merge
-their declarations.  Cross-subdomain references aren't supported in
-slice 1B — referencing a permission declared in another subdomain
-shows up as the same "no permission named 'X'" diagnostic as a
-typo.
+their declarations.  A permission of another subdomain is named
+qualified (`Sales.permissions.ordersRead`); an undeclared name is the
+"no permission named 'X'" diagnostic.
 
 #### `implies` — permission grant hierarchy (authorization.md §6)
 
@@ -506,7 +483,7 @@ mission; the stable formula is the seam that mission plugs into.
 
 ### `.contains(x)` on arrays
 
-Slice 1B introduces `.contains(x)` as a collection op (joining
+`.contains(x)` is a collection op (beside
 `count`, `sum`, `all`, `any`, `where`, `first`, `firstOrNull`):
 
 | Backend | Renders to |
@@ -523,9 +500,8 @@ needs.
 
 ### Row-level visibility
 
-`currentUser` is admissible inside a `criterion` body (and a
-single-row find's `where`); the renderer reads the resolved User
-inside the generated repository method:
+`currentUser` is admissible inside a `criterion` body; the renderer
+reads the resolved User inside the generated read:
 
 ```ddd
 criterion OrdersMine of Order = customerId == currentUser.customerId
@@ -533,7 +509,7 @@ criterion OrdersMine of Order = customerId == currentUser.customerId
 
 What gets emitted:
 
-A `queryHandler` runs it with `Orders.all(OrdersMine())`:
+A `queryHandler` runs it with `Order.all(OrdersMine())`:
 
 ```ts
 // <context>/order.repository.ts (Hono)
@@ -550,10 +526,6 @@ into a closure-captured value — Drizzle parametrises it into the
 SQL bind, EF lifts it via Linq-to-Entities — so no string
 interpolation hits the SQL surface.
 
-Slice 1C does **not** yet support workflow bodies calling such
-reads; the validator points users at `getById` (with an explicit
-id parameter) or asks them to call the user-aware read from the
-route layer.
 
 ### `requires` clauses
 
@@ -784,7 +756,7 @@ under any verifier.
 
 | Verifier | 403 `detail` | `code` | Server log `forbidden` line |
 |---|---|---|---|
-| any (dev stub, `auth { oidc … }`, or none) | `Forbidden` | `problem.forbidden` | `Forbidden: currentUser.role == "manager" && reason != ""` |
+| any (dev stub, `auth { oidc … }`, or none) | `Forbidden` | `problem.forbidden` | `Forbidden: currentUser.role == manager && reason != ""` |
 
 So a caller learns that it was forbidden, not which predicate it failed; the
 developer wiring claims reads the predicate from the server log. The constant
@@ -828,7 +800,7 @@ re-emitted per call site:
 ```elixir
 # lib/<app>/<context>.ex — the context function owns the gate
 def close_ticket(%App.C.Ticket{} = record, params, current_user \\ nil) do
-  with :ok <- ensure(current_user.role == "agent", {:forbidden, "Forbidden: currentUser.role == \"agent\""}) do
+  with :ok <- ensure(current_user.role == "agent", {:forbidden, "Forbidden: currentUser.role == agent"}) do
     ...
   end
 end
@@ -852,8 +824,7 @@ No surrounding `== …` / `&& …` is needed to satisfy the `bool` requirement:
 Default-deny is the language default for an `auth { … }` block
 (see the note at the top).  Under an explicit `enforcement: opt` a
 deployable on `auth: required` still serves any operation that
-doesn't declare a `requires` gate — Slice 2's original behaviour, and
-the language default until M-T3.1.
+doesn't declare a `requires` gate.
 
 #### The canonical `create` / `destroy` gate
 
@@ -1207,7 +1178,7 @@ policy {
 
 **Every mutation re-checks the write scope, whatever loaded the row.** A workflow
 command or `commandHandler` can hold a row no write-scope load produced — one
-`Repo.all(<criterion>)` returned, a `find`, a loop variable. Before such a body
+`<Agg>.all(<criterion>)` returned, a `find`, a loop variable. Before such a body
 mutates (an operation call, a `mutating` domain-service call) or removes a row it
 holds, it re-loads that row through the same write-scope load the op route uses.
 A row outside the caller's write scope — `deny write` — fails the **whole** body with the op route's 404, and the body runs
@@ -1228,7 +1199,7 @@ event's own fields.
 ```ddd
 workflow touchLedgers {
   create() {
-    let rows = Ledgers.all(AnyLedger, page: { offset: 0, limit: 50 })
+    let rows = Ledger.all(AnyLedger, page: { offset: 0, limit: 50 })
     for l in rows { l.touch() }      // under `deny write on Ledger` → 404, nothing changes
   }
 }
@@ -1277,11 +1248,6 @@ carve-out dominates any allow on the same target. Unlike `allow`, deny is **not*
 
 A lone `deny` with no matching `allow` is **not** flagged — aggregates are readable
 by default, so a carve-out with no prior grant is meaningful.
-
-**Not yet shipped (Phase 4.x follow-ups):** the `policy {}`-block field rules
-(`field f { mask unless … }` / `deny read` nested in a read block), `data {}`
-row-attribute clauses, and per-operation / `Workflow` point gates — the larger
-slices the aggregate-level deny-wins primitive lays the plumbing for.
 
 ### Field masking — `mask unless` (read redaction)
 
@@ -1456,7 +1422,7 @@ Phase ⑥ computes that once (`src/ir/enrich/mask-taint.ts`), and each sink eith
 | Sink | What happens |
 | --- | --- |
 | a `derived` that reads a masked field (directly or through another derived) | redacts under the conjunction of the masks it reads — it is on the wire with `maskUnless`, so the masked serializer nulls it |
-| a read whose predicate reads a masked field — a `criterion` behind `getHandler` / a `queryHandler`'s, `commandHandler`'s or workflow `create`'s `Repo.find(C)` / `Repo.all(C)` / a retrieval, the same reads inside a `reading` domain service the body calls, or a capability `filter` the read runs under | inherits the mask as a leading `requires` (403), evaluated before the query: a 200-or-404 on a guessed value would be an existence oracle.  Several masked fields in one predicate require all their masks (AND); a gate the body already leads with is not repeated |
+| a read whose predicate reads a masked field — a `criterion` behind `getHandler` / a `queryHandler`'s, `commandHandler`'s or workflow `create`'s `<Agg>.find(C)` / `<Agg>.all(C)` / a retrieval, the same reads inside a `reading` domain service the body calls, or a capability `filter` the read runs under | inherits the mask as a leading `requires` (403), evaluated before the query: a 200-or-404 on a guessed value would be an existence oracle.  Several masked fields in one predicate require all their masks (AND); a gate the body already leads with is not repeated |
 | an operation that writes a caller-supplied value into a masked field (the generic `update` among them) | inherits the mask as a hoisted `requires` (403); on a merge-patch update it runs only when the body carries the masked key |
 | a `create` | not a sink: a new row has no stored value to overwrite |
 | the synthesized `inspect` — what `toString()` / `Inspect`, and so every log line and exception, print | redacts the field as `<redacted>`, like a `sensitive` one |
@@ -1568,7 +1534,7 @@ by-id `GET /<plural>/{id}`, each declared find's route, the audit history read
 (`GET /<plural>/{id}/history`), and the scaffolded List page (client-side, so
 its nav entry hides for a refused principal).  It also covers a hand-written
 routed `queryHandler` / `commandHandler` whose body reads the aggregate through
-its repository (`get` / `find` / `getBy` / `findBy` / `all`, at any nesting
+its own name (`get` / `find` / `getBy` / `findBy` / `all`, at any nesting
 depth): enrichment prepends the gate to the handler body as a leading
 `requires` — one per distinct gated aggregate the body reads, in first-read
 order (`applyHandlerReadGates`, `src/ir/enrich/policy-read-gates.ts`), so it
@@ -1602,7 +1568,7 @@ On Hono, for example, the generated handler throws `ForbiddenError` (→ RFC-780
 
 ```ts
 // generated Hono route for `GET /orders/{id}` under
-// `policy { read Order requires currentUser.role == "agent" }`
+// `policy { read Order requires currentUser.role == agent }`
 const currentUser = c.get("currentUser");
 if (!(currentUser.role === "agent")) throw new ForbiddenError("Forbidden: find byId");
 ```
@@ -2506,7 +2472,6 @@ fails closed (an anonymous caller gets 401 there).
 | `currentUser` in an invariant / derived / function body | Validation error: "currentUser is only available in per-request handlers." |
 | Two permissions with the same name in one subdomain | Validation error: "subdomain 'S': permission 'X' is declared more than once." |
 | `permissions.X` referencing an undeclared name (or used outside any subdomain) | Validation error: "permissions.X: no permission named 'X' is declared in this subdomain's 'permissions { ... }' block." |
-| Workflow body calls a currentUser-bound repository find | Validation error: "references a currentUser-bound find, which workflows don't yet pass the user into."  Use `getById` or move the call to the route layer. |
 | `auth: required` + a `user { … }` block but no `auth { oidc }` | `loom.auth-dev-login-only` (**warning**): "auth: required without auth { oidc }: development login only" — the generated verifier is the [dev stub](#dev-stub-verifier-x-dev-claims). |
 
 A missing verifier never stops startup: the generated one registers

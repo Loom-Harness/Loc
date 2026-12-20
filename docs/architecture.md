@@ -243,7 +243,7 @@ are validated at parse-validate time:
 
 - `Sales` resolves to a declared UI api parameter.
 - `Customer` resolves to an aggregate in the api's source subdomain.
-- `all` is a known operation (CRUD or repository find).
+- `all` is a known operation (the aggregate's implicit list read).
 
 The walker auto-injects React Query hooks at page top following
 a published naming rule:

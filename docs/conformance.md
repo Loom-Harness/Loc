@@ -79,7 +79,7 @@ The probes are generated from the plan facts the compiler already keeps — `ent
 
 ```text
 FAIL P-2 Gates hold
-     P028 [requires: Invoice.writeOff requires currentUser.role == "agent"] POST /api/invoices/{id}/write_off — …
+     P028 [requires: Invoice.writeOff requires currentUser.role == agent] POST /api/invoices/{id}/write_off — …
      expected 403, got 204 — POST /api/invoices/0f3…/write_off as R answered 204
 ```
 

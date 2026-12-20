@@ -701,6 +701,9 @@ export type CallTarget =
         /** The operation is NAMED, not called (`OperationForm { SalesApi.shipOrder }`): the form
          *  supplies its arguments, so `args` is empty and the argument check does not apply. */
         bare?: true;
+        /** A `find` that answers one page of rows (`paged<T>`): the call also takes the paging
+         *  controls (`pagingControls`, `ir/plan/page-calls.ts`). */
+        paged?: true;
       };
     }
   | {
