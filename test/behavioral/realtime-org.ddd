@@ -3,6 +3,10 @@
 // every caller: a stream keyed on the claim would put every org's browsers in one
 // room.  Two members, one org each, stream the same event type; a note touched in
 // `acme` reaches `acme`'s browser and never `globex`'s.
+//
+// An org-less event on a `delivery: broadcast` channel is one message to every
+// signed-in browser: a product notice raised in the shared `Catalog` context
+// reaches both orgs' browsers.
 system RealtimeOrg {
   roles { admin grants [membersManage] }
   user { id: string  tenantId: string  email: string?  emailVerified: bool?  permissions: string[] }
@@ -35,13 +39,24 @@ system RealtimeOrg {
       }
     }
   }
-  api PeopleApi has routes(of: Core)
+  subdomain Shop {
+    context Catalog has handlers {
+      aggregate Product has crud {
+        title: string
+        operation announce(text: string) { emit ProductNotice { product: id, text: text } }
+      }
+      published event ProductNotice { product: Product id  text: string }
+      channel Notices { carries: ProductNotice  delivery: broadcast  retention: ephemeral }
+    }
+  }
+  api PeopleApi has routes(of: Core), routes(of: Shop)
   storage primary { type: postgres }
   resource state { for: People, kind: state, use: primary }
+  resource catalog { for: Catalog, kind: state, use: primary }
   deployable d {
     platform: node
-    contexts: [People]
-    dataSources: [state]
+    contexts: [People, Catalog]
+    dataSources: [state, catalog]
     serves: PeopleApi
     port: 4000
     auth: required
