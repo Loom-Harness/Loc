@@ -65,6 +65,9 @@ export const messages = {
     p.clause === "subframe"
       ? `${p.scope} declares more than one \`subframe:\`.  An area has one sub-frame; a sub-frame in a nested area stacks inside it.`
       : `${p.scope} declares more than one \`frame:\`.  A scope has one frame; an area's \`frame:\` replaces the inherited one.`,
+  "loom.frame-local-state": (p: { component: unknown; region: unknown }) =>
+    `The frame's \`${p.region}\` region renders component '${p.component}', which holds local \`state\`. ` +
+    "A frame stays mounted across navigation, so that state would outlive every page; keep it in a `store`.",
   "loom.frame-value": () =>
     'A `frame:` is `Frame { banner: …, nav: …, … }`, `extern from "<path>"` for a hand-written frame, or `none` to render the pages below it without a frame.',
   "loom.frame-misplaced": (p: { primitive?: unknown }) =>

@@ -41,6 +41,27 @@ describe("frame: — validation", () => {
         area Kiosk { frame: none  page K { route: "/k"  body: Text { "k" } } }`),
     ).toEqual([]);
   });
+  it("refuses a component holding state in a frame region, directly or nested", async () => {
+    const picker = 'component Picker() { state { open: bool = false }  body: Text { "p" } }';
+    const menu = "component Menu() { body: Nav { Picker {} } }";
+    expect(await codes(`${picker}  frame: Frame { nav: Picker {} }`)).toEqual([
+      "loom.frame-local-state",
+    ]);
+    expect(await codes(`${picker}  ${menu}  frame: Frame { nav: Menu {} }`)).toEqual([
+      "loom.frame-local-state",
+    ]);
+    expect(
+      await codes(`${picker}  area A { subframe: Subframe { side: Picker {} }  ${HOME} }`),
+    ).toEqual(["loom.frame-local-state"]);
+    // A stateless component, and a stateful one on a page, are fine.
+    expect(
+      await codes(
+        `${menu.replace("Picker {}", "NavLink { Home() }")}  ${HOME}  frame: Frame { nav: Menu {} }`,
+      ),
+    ).toEqual([]);
+    expect(await codes(`${picker}  page P { route: "/p"  body: Picker {} }`)).toEqual([]);
+  });
+
   it("refuses a second frame in one scope, and a value that is not a Frame", async () => {
     expect(await codes("frame: none  frame: none")).toEqual(["loom.frame-duplicate"]);
     expect(await codes('frame: Text { "x" }')).toEqual(["loom.frame-value"]);
