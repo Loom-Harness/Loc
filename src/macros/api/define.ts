@@ -94,7 +94,8 @@ export type NamedDeclKind =
   | "Criterion"
   | "Retrieval"
   | "Policy"
-  | "Permission";
+  | "Permission"
+  | "Api";
 
 /** A declared parameter list: name -> spec. */
 export type ParamSpec = Record<string, ParamType>;

@@ -46,16 +46,14 @@ aggregate or query marked `unpaged` (small reference lists — the
 `Paged<T>` with a synthetic page block. `page` is 1-based and `pageSize` defaults to 20
 ([payloads.md](../payloads.md)).
 
-**As shipped, the declared return type is the switch.** The compiler-injected
-list read is `find all(): T paged` (the envelope, served as `{ items, page,
-pageSize, total, totalPages }` with `page`/`pageSize`/`sort`/`dir` query
-params on all five backends), except on the aggregate shapes whose rows cannot
-page (event-sourced, `document`/`embedded`, `extends` subtypes), where it is a
-bare `T[]`. An author who declares `find all(...)` — typically to add a
-`requires` gate — gets exactly the type they write: `T paged` keeps the
-envelope, `T[]` is the bare-array opt-out. `loom.default-deny-list-ungated`
-therefore suggests the type the read already has, so following it adds the
-gate without changing the shape clients parse.
+**The aggregate's shape is the switch.** The compiler-injected list read is
+`T paged` (the envelope, served as `{ items, page, pageSize, total,
+totalPages }` with `page`/`pageSize`/`sort`/`dir` query params on all five
+backends), except on the aggregate shapes whose rows cannot page
+(event-sourced, `document`/`embedded`, `extends` subtypes), where it is a
+bare `T[]`. Its gate is the context's `policy { read X requires … }` line
+(`loom.default-deny-list-ungated` asks for it), which leaves the shape
+clients parse unchanged.
 
 ## 3 — ProblemDetails (exception-less.md)
 

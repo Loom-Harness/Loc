@@ -213,7 +213,7 @@ catalogs; `test/i18n/no-word-frames.test.ts` fails when the list and the
 templates disagree.
 
 **Why a declaration and not a scrape of the `.hbs`.** Loom's user-visible-string
-extraction pass (M-T1.11) walks the IR, so it sees strings an author wrote in
+extraction pass walks the IR, so it sees strings an author wrote in
 `.ddd` and nothing else — a word that exists only in a template is invisible to
 it, and therefore untranslatable. Scraping the templates instead would have to
 tell `Remove` apart from `VariantProps`, an `@doc` string and a CSS class, and a
@@ -284,7 +284,7 @@ HEEx packs pass the web module instead (`{{{chromeImport webModule}}}`), which
 emits `use Gettext, backend: …`.
 
 **i18n OFF is byte-identical by construction.** The binding starts off and each
-helper returns exactly the bytes the template used to spell inline; a frontend
+helper returns exactly the bytes a plain template spells inline; a frontend
 switches it on only for a UI that is *already* translatable by its authored
 strings. Pack chrome therefore never turns the translation runtime on for an app
 that has nothing else to translate.
@@ -313,8 +313,7 @@ use* (the pack) from *what underlying runtime you build against*
 
 Multiple pack families (mantine / shadcn / mui / chakra) all run on
 React.  Rather than each pack restating its React / router / Zod /
-Vite versions independently — which used to drift and cause
-upgrade pain — the project ships a small set of **stacks** under
+Vite versions independently — which would drift — the project ships a small set of **stacks** under
 `stacks/<id>/` and every pack declares which one it rides.
 
 | Stack | React | Router | Zod | TypeScript | Vite | Used by |
