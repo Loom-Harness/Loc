@@ -27,6 +27,7 @@ import {
 import type { WalkContext } from "../walker-core.js";
 import {
   emitExpr,
+  emitHref,
   navArgValue,
   navAttrFragment,
   navExprUnderRouteBase,
@@ -110,7 +111,7 @@ function attrFragment(arg: ExprIR | undefined, ctx: WalkContext, name: string): 
   const nav =
     arg.kind === "literal" && arg.lit === "string"
       ? { expr: ctx.target.exprLiteral("string", arg.value), dynamic: false, literal: arg.value }
-      : { expr: emitExpr(arg, ctx), dynamic: true };
+      : { expr: emitHref(arg, ctx), dynamic: true };
   return navAttrFragment(nav, ctx, name);
 }
 

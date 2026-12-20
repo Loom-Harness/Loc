@@ -1806,6 +1806,19 @@ function tryCollectionOp(expr: ExprIR, ctx: WalkContext): string | undefined {
 
 const EMPTY_ROW_SET: ReadonlySet<string> = new Set<string>();
 
+/** An `href:` operand: an explicit api route renders as the URL it names (a link out of the
+ *  app), anything else as the expression it is. */
+export function emitHref(arg: ExprIR, ctx: WalkContext): string {
+  if (arg.kind === "call" && arg.callKind === "page-api-op" && arg.pageApiOp.kind === "route") {
+    return renderRouteLink(
+      arg,
+      (e) => emitExpr(e, ctx),
+      (from, name) => addPageImport(ctx, from, name),
+    );
+  }
+  return emitExpr(arg, ctx);
+}
+
 /** Render an `ExprIR` as a JS-expression string (NOT JSX).  Used
  *  for the right-hand side of state assignments (`count := count +
  *  1` → `count + 1`) and lambda expression bodies.  State + param
@@ -1814,13 +1827,6 @@ const EMPTY_ROW_SET: ReadonlySet<string> = new Set<string>();
 export function emitExpr(expr: ExprIR, ctx: WalkContext): string {
   const overridden = ctx.target.renderExprOverride?.(expr, ctx);
   if (overridden !== undefined) return overridden;
-  if (expr.kind === "call" && expr.callKind === "page-api-op" && expr.pageApiOp.kind === "route") {
-    return renderRouteLink(
-      expr,
-      (e) => emitExpr(e, ctx),
-      (from, name) => addPageImport(ctx, from, name),
-    );
-  }
   // A data read in expression position renders as its access site.
   const access = detectDataAccess(expr, ctx);
   if (access) {
