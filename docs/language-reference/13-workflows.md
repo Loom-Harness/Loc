@@ -4,7 +4,7 @@ Context-level orchestration: a `workflow` loads or creates several aggregates, c
 
 > **Grammar:** `Workflow`, `WorkflowCreateDecl`, `OnDecl`, `Apply`, `FunctionDecl`, `IsolationLevel`, `TimerSource` · **Validators:** `loom.workflow-*`, `loom.transactional-no-effect`, `loom.isolation-requires-transactional`, `loom.effect-in-transaction` (advisory), `loom.effect-in-query` (error), `loom.resource-op-outside-workflow`, `loom.workflow-correlation-required`, `loom.correlation-*`, `loom.workflow-gate-not-current-user`, `loom.timer-*` (`src/ir/validate/checks/workflow-checks.ts` + `timer-checks.ts`, `src/language/validators/timer.ts`) · **Docs:** [`../workflow.md`](../workflow.md), [`../resources.md`](../resources.md)
 
-A workflow shares its context's namespace (a workflow named like an aggregate / event / repository is a `loom.workflow-name-collision`).  Its state table shares the context's schema too: the table name is derived from the declared name (`workflow slaSweep` → `sla_sweeps`), so a workflow whose derived table matches any other persisted table of the context — `aggregate SlaSweep`, an entity part, a materialized projection, a join or value-collection table — is refused as `loom.persisted-table-collision` (the migration would otherwise create the table twice). Bodies reuse the operation [statement vocabulary](06-behavior-and-statements.md) but the validator narrows it to the orchestration subset: factory-`let`, repo-`let`, op-call, `precondition` / `requires`, `emit`, plus `if` / `else` and the workflow-only `for` / `if let`. Mutation forms (`:=` / `+=` / `-=`) are rejected in a workflow body (they belong in an aggregate op) — except inside an `persistedAs: eventLog` workflow's `apply` fold.
+A workflow shares its context's namespace (a workflow named like an aggregate, value object, enum or event of the context is a `loom.workflow-name-collision`).  Its state table shares the context's schema too: the table name is derived from the declared name (`workflow slaSweep` → `sla_sweeps`), so a workflow whose derived table matches any other persisted table of the context — `aggregate SlaSweep`, an entity part, a materialized projection, a join or value-collection table — is refused as `loom.persisted-table-collision` (the migration would otherwise create the table twice). Bodies reuse the operation [statement vocabulary](06-behavior-and-statements.md) but the validator narrows it to the orchestration subset: factory-`let`, repo-`let`, op-call, `precondition` / `requires`, `emit`, plus `if` / `else` and the workflow-only `for` / `if let`. Mutation forms (`:=` / `+=` / `-=`) are rejected in a workflow body (they belong in an aggregate op) — except inside an `persistedAs: eventLog` workflow's `apply` fold.
 
 > **Output sourcing.** Every tab below is excerpted from one generated tree: `generate system` over a `Sales` context with one deployable per backend (`node` / `dotnet` / `python` / `java` / `elixir`). Tabs are elided, never invented — where a block shows fewer than five backends the others emit the same shape and are left out for length, and a genuine gap is called out in prose.
 
@@ -102,7 +102,7 @@ There is no workflow `handle name(params) { body }` member: a named command entr
 ```ddd
 workflow placeOrder {
   create(customerId: Customer id, placedAt: datetime) {
-    let customer = Customers.get(customerId)        // load (must exist → 404)
+    let customer = Customer.get(customerId)        // load (must exist → 404)
     let order = Order.create(                          // factory — saved at exit
       customerId: customerId, status: Draft, placedAt: placedAt
     )
@@ -311,7 +311,7 @@ payload Receipt { left: int }
 workflow Pay transactional {
   create(account: Account id, amt: int): Receipt or PaymentDeclined {
     emit Attempted { account: account, amt: amt }
-    let a = Accounts.get(account)
+    let a = Account.get(account)
     let r = a.withdraw(amt)                       // int or Insufficient
     match r {
       int left => { return Receipt { left: left } }
@@ -463,19 +463,18 @@ The workflow body draws from a narrowed statement set — distinct from an aggre
 | Form | Meaning |
 |---|---|
 | `let x = Agg.create(field: expr, …)` | Factory call, named or positional. Always saved at workflow exit, in declaration order. |
-| `let x = Repo.get(idExpr)` | Load by id — throws `AggregateNotFound` → 404 if missing; result is non-nullable. |
-| `let x = Repo.<find>(args)` | A declared find returning a single non-nullable aggregate (an array return is `loom.workflow-load-array-unsupported` — iterate it with `for`). |
-| `let x = Repo.find(<Criterion>)` / `Repo.find(id)` / `Repo.findBy(col: v)` / a declared `T?` find | An optional read: `x` is `T?` (the first match, or none). It is read through a null test (`x == null`, `x ?? y`) or narrowed by `if let`; a member read or an op-call on it un-narrowed is `loom.nullable-receiver`. |
-| `let xs = Repo.all(<Retrieval>(args), page?)` / `Repo.all(<Criterion>, page?)` | Bind an aggregate **array** — consumable only by a `for` loop. |
+| `let x = Agg.get(idExpr)` / `Agg.getBy(col: v)` | Load by id or by a declared `unique (…)` key — throws `AggregateNotFound` → 404 if missing; result is non-nullable. |
+| `let x = Agg.find(<Criterion>)` / `Agg.find(id)` / `Agg.findBy(col: v)` | An optional read: `x` is `T?` (the first match, or none). It is read through a null test (`x == null`, `x ?? y`) or narrowed by `if let`; a member read or an op-call on it un-narrowed is `loom.nullable-receiver`. |
+| `let xs = Agg.all(<Retrieval>(args), page?)` / `Agg.all(<Criterion>, page?)` | Bind an aggregate **array** — consumable only by a `for` loop. |
 | `for x in xs { … }` | Iterate an aggregate array; per-iteration op-calls save inside the loop. |
-| `if let x = Repo.find(<Criterion>) { … } else { … }` / `if let x = Repo.find(id) { … }` / `if let x = y { … }` | Single-result lookup — a criterion, `findById`, `findBy`, or an optional binding already in scope; `x` bound (non-null) only in the then-branch. |
+| `if let x = Agg.find(<Criterion>) { … } else { … }` / `if let x = Agg.find(id) { … }` / `if let x = y { … }` | Single-result lookup — a criterion, `findById`, `findBy`, or an optional binding already in scope; `x` bound (non-null) only in the then-branch. |
 | `if cond { … } else if cond { … } else { … }` | Branch on a boolean. Each branch is its own scope (a `let` in it does not leak out) and may hold any statement of this table, nested `for` / `if let` / `match` / `if` included. Each branch saves, at its own end, every binding it dirties — the ones it declares and the ones declared before the `if` — so a row the taken branch leaves alone is not written. A `return` in a branch is `loom.workflow-return-not-last` / `loom.handler-return-not-last`. |
 | `name.op(args)` | Invoke a public operation on a let-bound aggregate (its own preconditions / invariants run inside the call). `private` ops are rejected (`loom.workflow-private-operation`). |
 | `let r = name.op(args)` / `let r = Svc.op(args)` | The same call, its result bound to `r`. Saved exactly like the statement — except a result with an `error` variant, which must be matched (see [below](#matching-a-mutating-calls-result)). |
 | `precondition Expr` / `requires Expr` | Guard → 400 (`DomainError`) / 403 (`ForbiddenError`). |
 | `emit Event { … }` | Workflow-level event; a durable one writes its outbox rows in the workflow's commit, the rest drain after it. |
 
-A `commandHandler` / `queryHandler` body draws from the same set, minus own-state assignment: a handler has no state of its own, so `x := …` there is `loom.handler-unrecognised-statement` — change an aggregate through one of its operations (`let o = Orders.get(id)` then `o.close()`).
+A `commandHandler` / `queryHandler` body draws from the same set, minus own-state assignment: a handler has no state of its own, so `x := …` there is `loom.handler-unrecognised-statement` — change an aggregate through one of its operations (`let o = Order.get(id)` then `o.close()`).
 
 A `queryHandler` body also reads a workflow's running instances: `W.instances()` binds every instance, `W.instance(k)` the one keyed by `k` (its correlation field), with the instance route's 404 when there is none. The handler calls the same reader the `GET /workflows/<w>/instances[/{id}]` routes call, and the workflow's instance gate (`workflow W requires …`) runs first. The read is refused in a `commandHandler` or a workflow body (`loom.instance-read-placement`) and on a workflow that keeps no instance rows (`loom.instance-read-unobservable`).
 
@@ -620,7 +619,7 @@ A plain `if` branches on a boolean; each branch saves what it dirtied at its own
 ```ddd
 workflow Bump {
   create(x: Prov id) {
-    let p = Provs.get(x)
+    let p = Prov.get(x)
     if p.rank > 0 { p.bump() }
     if p.bumps >= 2 { let n = Note.create(text: "bumped twice") }
   }
@@ -671,15 +670,15 @@ end
 
 A loaded aggregate is saved **only if** an operation was invoked on it inside the body; fresh `Agg.create` results always save. See [`../workflow.md`](../workflow.md) §"Save + event drain semantics".
 
-There is no save statement: `Repo.save(x)` (or `insert` / `update` / `add` / `commit`) in a workflow or handler body is `loom.workflow-explicit-save`. `Repo.remove(x)` is the one repository write a body states.
+There is no save statement: `Agg.save(x)` (or `insert` / `update` / `add` / `commit`) in a workflow or handler body is `loom.workflow-explicit-save`. `Agg.remove(x)` is the one write a body states.
 
 Which effects a body may have depends on where it sits, not on how a statement is spelled. A `queryHandler` may load, call and return, and nothing else (`loom.query-handler-saves`). A command `create` of a workflow with no id-shaped state field can neither assign nor read that state (`loom.workflow-uncorrelated-state-write` / `loom.workflow-uncorrelated-state-read`). In every body, an aggregate the body mutates must be one a save covers: a mutating call written as a statement, or bound with `let` to the call itself (`let r = a.withdraw(x)`, `let r = Transfer.run(…)` over a `mutating` domain service), is saved; one nested inside a larger expression (`let r = a.withdraw(x) + 1`) is not, and is `loom.workflow-mutation-unsaved`. A factory call is positional or named — `Agg.create(a, b)` and `Agg.create(x: a, y: b)` create and save the same aggregate (the record form `Agg.create({ x: a })` is `loom.create-record-form`), positions binding to the declared `create(…)` parameters in order — with no declared signature, name each argument; an argument list that maps onto no record is `loom.create-args`.
 
 ```ddd
 // rejected — the exit save already writes `i`
-let i = Items.get(id)
+let i = Item.get(id)
 i.bump()
-Items.save(i)
+Item.save(i)
 ```
 
 ```ts
@@ -689,12 +688,12 @@ i.bump();
 await items.save(i);
 ```
 
-Every `Repo` above is a repository of the workflow's **own context**. Naming another context's repository is `loom.workflow-cross-context-repository` — lowering resolves reads against the enclosing context alone, so the name never becomes a load and every backend renders a dangling receiver. Cross at the other context's public surface instead (a `resource { kind: api }` call, or a local projection folded over its published events); see [`../workflow.md`](../workflow.md#repositories-are-context-local--loomworkflow-cross-context-repository).
+Every `Agg` above is an aggregate of the workflow's **own context**. Reading another context's aggregate is `loom.workflow-cross-context-repository` — lowering resolves reads against the enclosing context alone, so the name never becomes a load and every backend renders a dangling receiver. Cross at the other context's public surface instead (a `resource { kind: api }` call, or a local projection folded over its published events); see [`../workflow.md`](../workflow.md#repositories-are-context-local--loomworkflow-cross-context-repository).
 
-**A repository read inside an expression runs as a `let` ahead of its statement.** Every repository form above is spelled `let x = Repo.…`, and that binding is what the backend instantiates the repository for. The same read written inside another expression — a `return` value, a `precondition`, an `emit` field, a `for` iterable, another read's argument — is lowered as exactly that binding, hoisted ahead of the statement, in evaluation order. This holds in workflow bodies and in `commandHandler` / `queryHandler` bodies alike:
+**A repository read inside an expression runs as a `let` ahead of its statement.** Every read form above is spelled `let x = Agg.…`, and that binding is what the backend instantiates the repository for. The same read written inside another expression — a `return` value, a `precondition`, an `emit` field, a `for` iterable, another read's argument — is lowered as exactly that binding, hoisted ahead of the statement, in evaluation order. This holds in workflow bodies and in `commandHandler` / `queryHandler` bodies alike:
 
 ```ddd
-queryHandler CountBig(n: int): int { return Items.all(Big(n)).count }
+queryHandler CountBig(n: int): int { return Item.all(Big(n)).count }
 ```
 
 ```ts
@@ -707,10 +706,10 @@ A read the statement evaluates only on some paths — inside a lambda, on the ri
 
 ```ddd
 // rejected — the read runs only when `job.skill` is not empty
-precondition job.skill == "" || tech.skills.contains(Assets.get(job.assetId).requiredSkill)
+precondition job.skill == "" || tech.skills.contains(Asset.get(job.assetId).requiredSkill)
 
 // correct — bind the read first, then reference the binding
-let asset = Assets.get(job.assetId)
+let asset = Asset.get(job.assetId)
 precondition job.skill == "" || tech.skills.contains(asset.requiredSkill)
 ```
 
@@ -721,7 +720,7 @@ An operation that answers its `error` variant leaves no trace (D-FAILURE-MODEL),
 ```ddd
 workflow Pay {
   create(id: Account id, amt: int) {
-    let a = Accounts.get(id)
+    let a = Account.get(id)
     let r = a.withdraw(amt)
     match r {
       int left => { }
@@ -775,7 +774,7 @@ switch (r) {
 workflow fulfil {
   function slaDays(priority: int): int = priority > 5 ? 1 : 5
   create(orderId: Order id) {
-    let order = Orders.get(orderId)
+    let order = Order.get(orderId)
     order.scheduleShipment(slaDays(order.priority))
   }
 }
@@ -832,10 +831,10 @@ channel sagaBus { carries: [OrderPlaced, PaymentReceived, Settled] }
 workflow fulfillment {
   orderId: Order id
   create(placed: OrderPlaced) by placed.order {
-    let order = Orders.get(placed.order)
+    let order = Order.get(placed.order)
   }
   on(paid: PaymentReceived) by paid.order {        // routed by paid.order
-    let order = Orders.get(orderId)            // orderId = the loaded instance's correlation
+    let order = Order.get(orderId)            // orderId = the loaded instance's correlation
     order.markSettled()
   }
 }
@@ -1159,8 +1158,8 @@ A workflow body writes once, at its end: its state row, every aggregate change a
 workflow transferCredit transactional(serializable) {
   create(payer: Customer id, payee: Customer id, amount: int) {
     precondition amount > 0
-    let srcCust = Customers.get(payer)
-    let dstCust = Customers.get(payee)
+    let srcCust = Customer.get(payer)
+    let dstCust = Customer.get(payee)
     srcCust.deductCredit(amount)
     dstCust.addCredit(amount)
   }
