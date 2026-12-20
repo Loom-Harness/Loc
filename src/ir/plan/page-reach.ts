@@ -19,16 +19,10 @@ export function unlinkedPagesOf(ui: UiIR): readonly PageIR[] {
   const exact = new Set<string>();
   const prefixes = new Set<string>();
   const visit = (e: ExprIR): void => {
-    if (e.kind === "literal" && e.lit === "string") exact.add(e.value);
-    if (e.kind === "binary" && e.op === "+") {
-      const head = leftmost(e);
-      if (head.kind === "literal" && head.lit === "string") prefixes.add(head.value);
-    }
-    if (e.kind === "call" && e.name === "IdLink") {
-      const at = e.argNames?.indexOf("of") ?? -1;
-      const of = at >= 0 ? e.args[at] : undefined;
-      if (of?.kind === "ref") prefixes.add(`/${routeSegmentFor(of.name)}/`);
-    }
+    const value = stringValue(e);
+    if (value !== undefined) exact.add(value);
+    const prefix = concatPrefix(e) ?? idLinkPrefix(e);
+    if (prefix !== undefined) prefixes.add(prefix);
   };
   const scan = (e: ExprIR | undefined): void => {
     if (e) walkExprDeep(e, visit);
@@ -58,6 +52,23 @@ export function unlinkedPagesOf(ui: UiIR): readonly PageIR[] {
     const fixed = route.slice(0, params);
     return ![...prefixes].some((pre) => pre.length > 1 && fixed.startsWith(pre));
   });
+}
+
+function stringValue(e: ExprIR): string | undefined {
+  return e.kind === "literal" && e.lit === "string" ? e.value : undefined;
+}
+
+/** `"/orders/" + o.id` → `/orders/`. */
+function concatPrefix(e: ExprIR): string | undefined {
+  return e.kind === "binary" && e.op === "+" ? stringValue(leftmost(e)) : undefined;
+}
+
+/** `IdLink { o.id, of: Order }` links `/orders/<id>`. */
+function idLinkPrefix(e: ExprIR): string | undefined {
+  if (e.kind !== "call" || e.name !== "IdLink") return undefined;
+  const at = e.argNames?.indexOf("of") ?? -1;
+  const of = at >= 0 ? e.args[at] : undefined;
+  return of?.kind === "ref" ? `/${routeSegmentFor(of.name)}/` : undefined;
 }
 
 function leftmost(e: ExprIR): ExprIR {
