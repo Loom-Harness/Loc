@@ -45,7 +45,7 @@ describe("`slot` is an ordinary name (#2864 § Papercuts)", () => {
           }
         }
         ui Web {
-          component DetailView(heading: slot, summary: slot) {
+          component DetailCard(heading: slot, summary: slot) {
             body: Stack {[ heading, summary ]}
           }
         }
@@ -200,8 +200,7 @@ describe("the keyword sweep's review regressions", () => {
       context C {
         aggregate A {
           n: int
-          operation op() {
-            requires .permissions.contains("x")
+          operation op() requires .permissions.contains("x") {
             n := 1
           }
         }

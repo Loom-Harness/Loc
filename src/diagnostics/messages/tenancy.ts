@@ -159,7 +159,7 @@ export const messages = {
   "loom.shareable-no-tenancy": (p: { name: unknown }) =>
     `aggregate '${p.name}' is \`shareable\`, but the system declares no \`tenancy using <Registry>\` block: ` +
     `a share names its grantee by registry org, and visibility beyond one's org needs an org to start from.  ` +
-    `Declare the tenancy, or drop \`shareable\`.`,
+    `Declare the tenancy, or drop \`has sharing\`.`,
   "loom.share-partners-not-partnership": (p: {
     name: unknown;
     partners: unknown;
@@ -171,7 +171,7 @@ export const messages = {
     `drop \`partners:\` to share inside the org.`,
   "loom.shareable-not-tenant-owned": (p: { name: unknown }) =>
     `aggregate '${p.name}' is \`shareable\` but not \`tenantOwned\`: its rows are already visible to every ` +
-    `caller, so a share opens nothing.  Add \`is tenantOwned\`, or drop \`shareable\`.`,
+    `caller, so a share opens nothing.  Add \`is tenantOwned\`, or drop \`has sharing\`.`,
   // ----------------------------------------------------------------------
   // `tenantMembership` — src/macros/stdlib/tenantMembership/tenantMembership.ts
   // ----------------------------------------------------------------------

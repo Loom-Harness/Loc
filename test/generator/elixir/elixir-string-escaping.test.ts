@@ -212,8 +212,7 @@ const HOSTILE_AUTH = `system HostileAuth {
       aggregate Ticket has crud {
         subject: string
         open: bool
-        operation close() {
-          requires currentUser.role == agent
+        operation close() requires currentUser.role == agent {
           open := false
         }
       }

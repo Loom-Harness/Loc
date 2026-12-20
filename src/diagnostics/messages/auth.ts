@@ -118,9 +118,12 @@ export const messages = {
   // one sentence is exactly what the catalog exists to end.
   "loom.requires-not-bool": (p: { actual: unknown }) =>
     `'requires' must be of type 'bool', got '${p.actual}'.`,
-  // src/ir/validate/checks/requires-placement-checks.ts
-  "loom.requires-not-leading": (p: { aggregate: unknown; op: unknown; gate: unknown }) =>
-    `'requires ${p.gate}' in ${p.aggregate}.${p.op} follows another statement, so it runs in the domain method after the row loads, after the 'If-Match' check and after 'when': a caller it refuses sees 404 or 409 before its 403. It reads no field and no local, so move it above the first statement (or into the operation header) to run it before the load.`,
+  // src/language/validators/requires-placement.ts
+  "loom.requires-in-body": (p: { decl: unknown; gate: unknown }) =>
+    `'requires ${p.gate}' is a gate, and a gate is written in the declaration header: ` +
+    `${p.decl}(…) requires ${p.gate} { … }. It runs before the load, before 'when' and before the body, ` +
+    `which is the order the header reads in. In a handler or workflow body a 'requires' is legal after a ` +
+    `binding ('let', 'if let', 'for'), where it gates on what the body loaded.`,
 
   // ----------------------------------------------------------------------
   // src/language/validators/structural.ts
@@ -511,7 +514,7 @@ export const messages = {
   // ----------------------------------------------------------------------
   "loom.policy-share-not-shareable": (p: { source: unknown; aggregate: unknown }) =>
     `\`${p.source}\`: '${p.aggregate}' is not \`shareable\` — there is no share to gate.  ` +
-    `Add \`has shareable\` to '${p.aggregate}', or drop the rule.`,
+    `Add \`has sharing\` to '${p.aggregate}', or drop the rule.`,
   "loom.policy-row-not-queryable": (p: { source: unknown; why: unknown }) =>
     `\`${p.source}\`: the row predicate is compiled into every read of the aggregate, so it ` +
     `must be queryable — ${p.why}.  Use field comparisons, \`exists <Aggregate> as s where …\` ` +

@@ -14,7 +14,7 @@ system E {
       enum Tier { Gold, Silver }
       aggregate Note has crud {
         body: string
-        operation pin() { requires currentUser.tier == Gold }
+        operation pin() requires currentUser.tier == Gold { }
       }
       policy { read Note requires true }
     }

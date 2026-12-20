@@ -34,7 +34,7 @@ describe("let-binding operand typing", () => {
           n: int
           operation compute() {
             let total = 3
-            requires total > 5
+            precondition total > 5
           }
         }
       }
@@ -65,7 +65,7 @@ describe("let-binding operand typing", () => {
           operation compute() {
             let base = 2
             let doubled = base + base
-            requires doubled > 1
+            precondition doubled > 1
           }
         }
       }

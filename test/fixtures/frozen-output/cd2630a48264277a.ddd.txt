@@ -181,8 +181,7 @@ system FormSpecUi {
         operation bump() {
           count := count + 1
         }
-        destroy {
-          requires !held
+        destroy requires !held {
         }
       }
     }

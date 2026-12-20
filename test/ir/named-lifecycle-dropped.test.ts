@@ -52,8 +52,7 @@ describe("validator — the named lifecycle action no backend renders", () => {
     const codes = await codesFor(`
       aggregate Order {
         code: string
-        create open(code: string) {
-          requires currentUser.role == admin
+        create open(code: string) requires currentUser.role == admin {
           code := code
         }
       }`);

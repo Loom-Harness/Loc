@@ -21,7 +21,7 @@ system S {
 
 const HOOK = `
     command Hook { payload: bytes(max: 1024)  signature: string }
-    commandHandler OnHook(cmd: Hook): string extern { requires true }`;
+    commandHandler OnHook(cmd: Hook): string requires true extern;`;
 
 async function codes(src: string): Promise<string[]> {
   const report = await validate(src);
@@ -50,7 +50,7 @@ describe("route binding block", () => {
       await codes(
         sys(
           `command Ping { note: string  trace: string? }
-    commandHandler OnPing(cmd: Ping): string extern { requires true }`,
+    commandHandler OnPing(cmd: Ping): string requires true extern;`,
           `route POST "/ping" send C.Ping { trace: header "X-Trace" }`,
         ),
       ),
@@ -61,7 +61,7 @@ describe("route binding block", () => {
     const msgs = await messages(
       sys(
         `command Hook { payload: string }
-    commandHandler OnHook(cmd: Hook): string extern { requires true }`,
+    commandHandler OnHook(cmd: Hook): string requires true extern;`,
         `route POST "/hooks" send C.Hook { payload: raw body }`,
       ),
       "loom.route-send-binding",
@@ -73,7 +73,7 @@ describe("route binding block", () => {
     const msgs = await messages(
       sys(
         `command Ping { n: int }
-    commandHandler OnPing(cmd: Ping): string extern { requires true }`,
+    commandHandler OnPing(cmd: Ping): string requires true extern;`,
         `route POST "/ping" send C.Ping { n: header "X-N" }`,
       ),
       "loom.route-send-binding",
@@ -104,7 +104,7 @@ describe("route binding block", () => {
     const msgs = await messages(
       sys(
         `command Ping { tag: string }
-    commandHandler OnPing(cmd: Ping): string extern { requires true }`,
+    commandHandler OnPing(cmd: Ping): string requires true extern;`,
         `route POST "/ping/{tag}" send C.Ping { tag: header "X-Tag" }`,
       ),
       "loom.route-send-binding",
@@ -123,7 +123,7 @@ describe("route binding block", () => {
       const msgs = await messages(
         sys(
           `command Ping { note: string  who: string }
-    commandHandler OnPing(cmd: Ping): string extern { requires true }`,
+    commandHandler OnPing(cmd: Ping): string requires true extern;`,
           `route POST "/ping" send C.Ping { who: header "${header}" }`,
         ),
         "loom.route-send-binding",
@@ -136,7 +136,7 @@ describe("route binding block", () => {
     const msgs = await messages(
       sys(
         `command Close { id: P id }
-    commandHandler OnClose(cmd: Close): string extern { requires true }`,
+    commandHandler OnClose(cmd: Close): string requires true extern;`,
         `route POST "/close/{orderId}" -> C.OnClose
     route POST "/close2/{id}" -> C.OnClose`,
       ).replace(
@@ -154,9 +154,9 @@ describe("route binding block", () => {
       await codes(
         sys(
           `query Find { text: string  page: int?  code: string }
-    queryHandler OnFind(q: Find): string extern { requires true }
+    queryHandler OnFind(q: Find): string requires true extern;
     command Post { email: string  cv: bytes(max: 8)  note: string? }
-    commandHandler OnPost(cmd: Post): string extern { requires true }`,
+    commandHandler OnPost(cmd: Post): string requires true extern;`,
           `route GET "/find/{c}" send C.Find { text: query "q", page: query "p", code: path "c" }
     route POST "/post" send C.Post { email: form "e_mail", cv: part "cv", note: part "note" }`,
         ),
@@ -204,8 +204,8 @@ describe("route binding block", () => {
     ];
     for (const [decl, route, want] of cases) {
       const handler = decl.startsWith("query")
-        ? `queryHandler OnIt(q: ${decl.split(" ")[1]}): string extern { requires true }`
-        : `commandHandler OnIt(cmd: ${decl.split(" ")[1]}): string extern { requires true }`;
+        ? `queryHandler OnIt(q: ${decl.split(" ")[1]}): string requires true extern;`
+        : `commandHandler OnIt(cmd: ${decl.split(" ")[1]}): string requires true extern;`;
       const msgs = await messages(sys(`${decl}\n    ${handler}`, route), "loom.route-send-binding");
       expect(msgs.join("\n"), route).toContain(want);
     }
@@ -217,10 +217,10 @@ describe("route binding block", () => {
         sys(
           `response Csv { content: string  name: string }
     query Export { since: string }
-    queryHandler OnExport(q: Export): Csv extern { requires true }
+    queryHandler OnExport(q: Export): Csv requires true extern;
     response Counted { total: int  note: string }
     query Count { tag: string }
-    queryHandler OnCount(q: Count): Counted extern { requires true }`,
+    queryHandler OnCount(q: Count): Counted requires true extern;`,
           `route GET "/x.csv" send C.Export reply { content: raw body "text/csv", name: attachment }
     route GET "/count" send C.Count reply { total: header "X-Total-Count" }`,
         ),
@@ -233,47 +233,47 @@ describe("route binding block", () => {
     query Q { a: string }`;
     const cases: [string, string, string][] = [
       [
-        `queryHandler OnQ(q: Q): string extern { requires true }`,
+        `queryHandler OnQ(q: Q): string requires true extern;`,
         `reply { a: raw body "text/plain" }`,
         "returns no declared record",
       ],
       [
-        `queryHandler OnQ(q: Q): Out extern { requires true }`,
+        `queryHandler OnQ(q: Q): Out requires true extern;`,
         `reply { nope: header "X-A" }`,
         "not a field of 'Out'",
       ],
       [
-        `queryHandler OnQ(q: Q): Out extern { requires true }`,
+        `queryHandler OnQ(q: Q): Out requires true extern;`,
         `reply { content: raw body "csv", name: attachment, n: header "X-N", tags: header "X-T" }`,
         "not a `type/subtype` media type",
       ],
       [
-        `queryHandler OnQ(q: Q): Out extern { requires true }`,
+        `queryHandler OnQ(q: Q): Out requires true extern;`,
         `reply { n: raw body "text/plain" }`,
         "neither `bytes(max: N)` nor `string`",
       ],
       [
-        `queryHandler OnQ(q: Q): Out extern { requires true }`,
+        `queryHandler OnQ(q: Q): Out requires true extern;`,
         `reply { content: raw body "text/plain", name: attachment }`,
         "no JSON remains to carry 'Out' field 'n', 'tags'",
       ],
       [
-        `queryHandler OnQ(q: Q): Out extern { requires true }`,
+        `queryHandler OnQ(q: Q): Out requires true extern;`,
         `reply { name: header "Set-Cookie" }`,
         "which the runtime writes itself",
       ],
       [
-        `queryHandler OnQ(q: Q): Out extern { requires true }`,
+        `queryHandler OnQ(q: Q): Out requires true extern;`,
         `reply { tags: header "X-Tags" }`,
         "one header carries one scalar",
       ],
       [
-        `queryHandler OnQ(q: Q): Out extern { requires true }`,
+        `queryHandler OnQ(q: Q): Out requires true extern;`,
         `reply { n: attachment }`,
         "is not a `string`",
       ],
       [
-        `queryHandler OnQ(q: Q): Out extern { requires true }`,
+        `queryHandler OnQ(q: Q): Out requires true extern;`,
         `reply { content: header "X-A", name: header "x-a" }`,
         "from more than one field",
       ],
@@ -290,7 +290,7 @@ describe("route binding block", () => {
   it("admits a redirect whose reply names its Location, and refuses one that does not", async () => {
     const decls = `response Target { url: string }
     query Go { code: string }
-    queryHandler OnGo(q: Go): Target extern { requires true }`;
+    queryHandler OnGo(q: Go): Target requires true extern;`;
     expect(
       await codes(
         sys(
@@ -322,7 +322,7 @@ describe("route binding block", () => {
       sys(
         `response Target { url: string  note: string }
     query Go { code: string }
-    queryHandler OnGo(q: Go): Target extern { requires true }`,
+    queryHandler OnGo(q: Go): Target requires true extern;`,
         `httpStatus Go -> 303
     route GET "/s/{code}" send C.Go reply { url: header "Location" }`,
       ),
@@ -334,7 +334,7 @@ describe("route binding block", () => {
   it("refuses a deployable origin that is not an origin", async () => {
     const src = sys(
       `query Go { code: string }
-    queryHandler OnGo(q: Go): string extern { requires true }`,
+    queryHandler OnGo(q: Go): string requires true extern;`,
       `route GET "/s/{code}" send C.Go`,
     ).replace(
       "serves: A port: 8080",
@@ -349,7 +349,7 @@ describe("route binding block", () => {
       sys(
         `response Csv { content: string  name: string }
     query Export { since: string }
-    queryHandler OnExport(q: Export): Csv extern { requires true }`,
+    queryHandler OnExport(q: Export): Csv requires true extern;`,
         `route GET "/x.csv" send C.Export reply { content: raw body "text/csv", name: attachment }`,
         "python",
       ),
@@ -376,7 +376,7 @@ describe("bytes(max: N)", () => {
   const record = (field: string, kind = "command") =>
     sys(
       `${kind} Upload { ${field} }
-    ${kind === "query" ? "queryHandler" : "commandHandler"} OnUpload(${kind === "query" ? "q" : "cmd"}: Upload): string extern { requires true }`,
+    ${kind === "query" ? "queryHandler" : "commandHandler"} OnUpload(${kind === "query" ? "q" : "cmd"}: Upload): string requires true extern;`,
       `route POST "/uploads" send C.Upload`,
     );
 
