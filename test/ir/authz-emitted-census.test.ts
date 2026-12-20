@@ -37,12 +37,14 @@
 import { describe, expect, it } from "vitest";
 import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../src/ir/lower/lower.js";
+import { membershipRole } from "../../src/ir/plan/membership-role.js";
 import type { LoomModel } from "../../src/ir/types/loom-ir.js";
 import { aggregateSegment } from "../../src/ir/util/api-surface.js";
 import { isTpcBase, tpcConcretesOf } from "../../src/ir/util/inheritance.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { backendPlatformNames } from "../../src/platform/metadata.js";
 import { contextForEmission, systemForEmission } from "../../src/system/deployable-view.js";
+import { MEMBERSHIP_FEED_PATH } from "../../src/util/principal.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
 import { buildLoomModel } from "../_helpers/ir.js";
 import { parseString } from "../_helpers/parse.js";
@@ -1074,12 +1076,20 @@ describe("M-T9.41 — the IR census's un-refusable pins are proven APPLIED on em
       `${pin.caseKey}: ${pin.surface}`,
       async () => {
         const c = caseOf(pin.caseKey);
-        // The surface's aggregate, off its `/api/<segment>` path.
-        const segment = pin.surface.split(" ")[2]!.split("/")[2]!;
+        // The surface's aggregate, off its `/api/<segment>` path; the org-less
+        // membership feed is the membership aggregate's read.
+        const routePath = pin.surface.split(" ")[2]!;
+        const segment = routePath.split("/")[2]!;
         const aggs = c.model.systems.flatMap((s) =>
           s.subdomains.flatMap((d) => d.contexts.flatMap((x) => x.aggregates)),
         );
-        const agg = aggs.find((a) => aggregateSegment(a.name) === segment);
+        const feedOf =
+          routePath === `/api${MEMBERSHIP_FEED_PATH}`
+            ? c.model.systems.map((s) => membershipRole(s)?.aggregate.name).find(Boolean)
+            : undefined;
+        const agg = aggs.find((a) =>
+          feedOf ? a.name === feedOf : aggregateSegment(a.name) === segment,
+        );
         expect(agg, `no aggregate serves /api/${segment}`).toBeDefined();
         for (const v of VARIANTS) {
           if (!declared(c, v)) continue;

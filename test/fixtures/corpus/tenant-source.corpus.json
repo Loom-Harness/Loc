@@ -31,7 +31,8 @@
       "route:GET /api/notes": "autoFindAll",
       "route:GET /api/members": "autoFindAll",
       "route:GET /api/workflows/member_erase_everywhere/instances": "autoFindAll",
-      "route:GET /api/workflows/member_erase_everywhere/instances/{id}": "getById"
+      "route:GET /api/workflows/member_erase_everywhere/instances/{id}": "getById",
+      "route:GET /api/me/memberships": "autoFindAll"
     }
   },
   "authzGate": {
@@ -66,7 +67,8 @@
     "explicitHandler POST /api/members/{id}/revoke": "sharedTenancyIdentity",
     "explicitHandler GET /api/orgs": "sharedTenancyIdentity",
     "explicitHandler GET /api/notes": "sharedTenancyIdentity",
-    "explicitHandler GET /api/members": "sharedTenancyIdentity"
+    "explicitHandler GET /api/members": "sharedTenancyIdentity",
+    "explicitHandler GET /api/me/memberships": "sharedTenancyIdentity"
   },
   "typing": {
     "ir-differs": {

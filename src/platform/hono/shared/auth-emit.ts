@@ -2000,13 +2000,9 @@ function renderCauseRecheck(
       : [];
   return [
     "",
-    "/** A `cause` the frame's org no longer admits: the delivery fails, so a",
-    " *  relayed event lands in the dead letters. */",
-    "export class CauseNotAdmittedError extends Error {}",
-    "",
     "/** Re-read the registry rule that let a cause with no membership into",
     " *  `origin.tenant`.  Returns the cause's copy when the rule still admits it;",
-    " *  throws `CauseNotAdmittedError` otherwise. */",
+    " *  otherwise throws, so a relayed event lands in the dead letters. */",
     "async function causeAdmittedByRule(origin: EventOrigin, handle?: unknown): Promise<Record<string, unknown>> {",
     "  const org = String(origin.tenant);",
     "  const copy = origin.cause ?? null;",
@@ -2016,7 +2012,7 @@ function renderCauseRecheck(
     '      { event: "cause-not-admitted", org, causedBy: origin.causedBy ?? null },',
     '      "cause not admitted",',
     "    );",
-    '    throw new CauseNotAdmittedError(`the cause ${origin.causedBy ?? ""} is no longer admitted to org ${org}`);',
+    '    throw Object.assign(new Error(`the cause ${origin.causedBy ?? ""} is no longer admitted to org ${org}`), { name: "CauseNotAdmittedError" });',
     "  };",
     ...(registry
       ? [
