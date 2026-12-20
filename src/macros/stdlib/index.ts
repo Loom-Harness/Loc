@@ -11,6 +11,7 @@ import getRoute from "./scaffold/getRoute.macro.js";
 import handlers from "./scaffold/handlers.macro.js";
 import pagedHandler from "./scaffold/pagedHandler.macro.js";
 import pagedRoute from "./scaffold/pagedRoute.macro.js";
+import pages from "./scaffold/pages.macro.js";
 import routes from "./scaffold/routes.macro.js";
 import scaffold from "./scaffold/scaffold.macro.js";
 import scaffoldAggregate from "./scaffold/scaffoldAggregate.macro.js";
@@ -63,6 +64,8 @@ export function loadStdlibMacros(): void {
   registerMacro(scaffoldContext);
   registerMacro(scaffoldSubdomain);
   registerMacro(scaffold);
+  // The live target's pages, built from the apis a ui calls.
+  registerMacro(pages);
   // Explicit application/transport scaffolds (unfoldable-api-derivation.md, A3):
   // `handlers` (context) emits the commandHandlers; `routes` (api)
   // emits the routes that bind to them.

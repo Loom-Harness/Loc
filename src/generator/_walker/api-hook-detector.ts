@@ -36,7 +36,8 @@
 // via its walker context for ref-propagation side-effects).
 // ---------------------------------------------------------------------------
 
-import type { ExprIR } from "../../ir/types/loom-ir.js";
+import { PAGING_CONTROLS } from "../../ir/plan/page-calls.js";
+import { type ExprIR, lit } from "../../ir/types/loom-ir.js";
 
 /** A framework-agnostic detected api call.  Produced by
  *  `tryDetectApiHook` from an `ExprIR` that matches one of the
@@ -143,6 +144,20 @@ export function tryDetectApiHook(
       const a = argOf(p.name);
       return a ? [a] : [];
     });
+    // A paged find's controls follow its own parameters, positionally, the way
+    // the aggregate-rooted read takes them; once one is named, an omitted one
+    // takes its default so the later ones keep their place.
+    if (op.paged && PAGING_CONTROLS.some((n) => argOf(n))) {
+      const defaults: ExprIR[] = [
+        lit("int", "1"),
+        lit("int", "20"),
+        lit("string", "id"),
+        lit("string", "asc"),
+      ];
+      PAGING_CONTROLS.forEach((n, i) => {
+        args.push(argOf(n) ?? (defaults[i] as ExprIR));
+      });
+    }
     return { aggregateName: op.aggregate, operation: op.verb, args, kind: "aggregate" };
   }
   // Pattern A: member(member(ref:apiParam, agg), op)

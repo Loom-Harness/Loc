@@ -53,6 +53,27 @@ per-element composers, which fan out to leaf macros.
 
 | `dashboard` | `context` | One singleton query-time `projection` per aggregate — a row count plus a sum per numeric/money field, aggregated in SQL. |
 
+### `pages(of: [Api])` — pages built from the apis a ui calls
+
+On the React/shadcn ui, `pages(of: [...])` takes apis. Every aggregate an api routes (the contexts of the
+subdomain its `has routes(of: S)` names, plus the context of each explicit route) gets its `area` with
+List, New and Detail, and the ui gets one Home. The reads are the api's operations, so `unfold` prints
+them as calls the reach check sees:
+
+```ddd
+ui Web has pages(of: [SalesApi]) { framework: react }
+```
+
+```ddd
+QueryView { of: SalesApi.allOrder(page: pageNum, pageSize: 10, sortKey: sortKey, sortDir: sortDir), … }
+QueryView { of: SalesApi.getOrderById(id: id), single: true, … }
+```
+
+The pages render what `scaffold` renders over the same subdomain (`useAllOrders({ page: pageNum, … })`,
+`useOrderById(id)`). The create and operation forms, the history section and the Home tiles keep their
+`scaffold` spelling; workflow pages are not built. A frozen ui refuses the api calls
+(`loom.target-frozen-unsupported`).
+
 `scaffoldAggregate` and `scaffoldWorkflow` are the
 **leaves** — they don't invoke other macros.  Everything else is a
 composer that delegates via `invokeMacro`.

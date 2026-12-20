@@ -175,6 +175,7 @@ export const exprRule: Rule = union<ExprIR>("ExprIR", {
       aggregate: keep,
       verb: keep,
       bare: keep,
+      paged: keep,
     }),
     serviceRef: deny("a domain-service call never ships to a frontend"),
     repoRead: deny(DOMAIN_READ),

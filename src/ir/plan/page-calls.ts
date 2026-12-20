@@ -121,6 +121,13 @@ export interface CallParameter {
   readonly required: boolean;
 }
 
+/** The paging controls a call on a paged find takes after its own parameters,
+ *  in wire order; the wire names them `page`, `pageSize`, `sort` and `dir`.
+ *  The sort pair is spelled as `Table` spells it, because `sort:` inside a call
+ *  is the repository's `sort: [...]` slot.  Each is optional, and an omitted one
+ *  takes its default (`page` 1, `pageSize` 20, `sortKey` "id", `sortDir` "asc"). */
+export const PAGING_CONTROLS = ["page", "pageSize", "sortKey", "sortDir"] as const;
+
 /** The named arguments a call on `op` takes.  A path or query parameter is its
  *  own argument; a body parameter that carries an aggregate's create request is
  *  that request's fields, one argument each. */
@@ -144,5 +151,6 @@ export function callParameters(
       out.push({ name: p.name, required: p.type.kind !== "optional" });
     }
   }
+  if (op.paged) for (const name of PAGING_CONTROLS) out.push({ name, required: false });
   return out;
 }

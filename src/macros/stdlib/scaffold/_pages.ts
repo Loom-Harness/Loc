@@ -44,8 +44,8 @@ function firstApiHandle(ui: Ui): string | undefined {
  *  (`src/pages/orders/list.tsx`).  The emitted component / module identifiers
  *  are the aggregate-qualified `OrderList` form via `pageEmitName`.  See
  *  https://github.com/Loom-Harness/Loc/blob/cadbe3ba12fb833565704cb9d628c8f41b2090a8/docs/old/proposals/unfoldable-page-scaffolding.md. */
-export function areaForAggregate(agg: Aggregate, ui: Ui): Area {
-  return area(plural(agg.name), pagesForAggregate(agg, ui));
+export function areaForAggregate(agg: Aggregate, ui: Ui, api?: string): Area {
+  return area(plural(agg.name), pagesForAggregate(agg, ui, api));
 }
 
 /** Whether the aggregate's `all` read is the paged `Paged<T>` findAll (M-T2.6)
@@ -79,10 +79,12 @@ export function aggregateHasPagedFindAll(agg: Aggregate): boolean {
   );
 }
 
-export function pagesForAggregate(agg: Aggregate, ui: Ui): Page[] {
+/** `api`, when set, is the api the pages read through (`pages(of: [SalesApi])`):
+ *  the list and the record are read as that api's operations. */
+export function pagesForAggregate(agg: Aggregate, ui: Ui, api?: string): Page[] {
   const pluralSnake = routeSegmentFor(agg.name);
   const aggName = agg.name;
-  const apiHandle = firstApiHandle(ui);
+  const apiHandle = api ? undefined : firstApiHandle(ui);
   // The `policy { read T requires … }` gate guards `GET /<aggs>` — the very
   // read this List page makes.  Same reasoning as the workflow-instance pages:
   // the nav link's visibility is rendered from the PAGE's gate, so without this
@@ -100,6 +102,7 @@ export function pagesForAggregate(agg: Aggregate, ui: Ui): Page[] {
       // unfoldable source (no IR-phase sentinel expansion).
       body: scaffoldList(aggName, list.columns, {
         apiHandle,
+        api,
         paged: aggregateHasPagedFindAll(agg),
         label: list.label,
       }),
@@ -136,7 +139,7 @@ export function pagesForAggregate(agg: Aggregate, ui: Ui): Page[] {
       // the loaded record and a `this.<field>` param default seeds from it.  The
       // outer Stack testid (`<plural>-detail`) anchors the e2e page-objects.
       body: callExpr("Stack", [
-        ...scaffoldDetailsParts(agg, { apiHandle, withOperations: true }),
+        ...scaffoldDetailsParts(agg, { apiHandle, api, withOperations: true }),
         { name: "testid", value: stringLit(`${pluralSnake}-detail`) },
       ]),
       menu: { hidden: boolLit(true) },
