@@ -504,6 +504,13 @@ function expandHost(
       }
     }
   }
+  // The `tenancy using <Registry>` block writes `is tenantRegistry` on its
+  // registry, as a capability application with no source text, so `unfold`
+  // prints it as an `is` item.  A registry whose header already names it (the
+  // text `unfold` ejects) keeps the one application.
+  if (kind === "aggregate" && (host as Aggregate).name === inv.tenancyRegistry) {
+    writeRegistryMarker(host as Aggregate);
+  }
   // A capability application a macro emitted on its host (`applyCapability`, an
   // `ImplementsDecl` member with no source text) — the same application as an
   // `is <Cap>` item (typed-capabilities.md); `implements <Cap>` written in
@@ -541,6 +548,24 @@ function expandHost(
   // not see `rowVersion` in members, so `apiReadFields` re-derives it explicitly
   // for the read contract (the same default-on rule, keyed on `persistedAs`).
   if (kind === "aggregate") applyDefaultVersioning(host as Aggregate, doc, inv, buildRef);
+}
+
+/** The capability the `tenancy using <Registry>` block writes on its registry. */
+const REGISTRY_MARKER = "tenantRegistry";
+
+/** Append `is tenantRegistry` to the registry's members unless its header or
+ *  members already apply it. */
+function writeRegistryMarker(agg: Aggregate): void {
+  if (headerCalls(agg.header).some((c) => c.name === REGISTRY_MARKER)) return;
+  if (agg.members.some((m) => isImplementsDecl(m) && m.cap === REGISTRY_MARKER)) return;
+  const marker = {
+    $type: "ImplementsDecl",
+    cap: REGISTRY_MARKER,
+    $container: agg,
+    $containerProperty: "members",
+    $containerIndex: agg.members.length,
+  };
+  (agg.members as unknown[]).push(marker);
 }
 
 /** Make an aggregate optimistically versioned by default.  Splices the

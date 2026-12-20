@@ -388,23 +388,22 @@ export const messages = {
     `auth has no gate: the read would be an unvalidated caller-submitted value.  Add ` +
     `'auth: required' to '${p.dep}'.`,
   "loom.tenant-registry-without-tenancy": (p: { agg: unknown; name: unknown }) =>
-    `aggregate '${p.agg}' implements 'tenantRegistry' but system '${p.name}' declares no ` +
-    `'tenancy using <Registry>' block.  The registry marker is ` +
-    `only meaningful under a tenancy declaration — add it, or drop 'is tenantRegistry'.`,
+    `aggregate '${p.agg}' is marked 'tenantRegistry' but system '${p.name}' declares no ` +
+    `'tenancy using <Registry>' block.  The block names the registry and writes the ` +
+    `marker on it — add 'tenancy using ${p.agg}' to its subdomain and drop 'is tenantRegistry'.`,
   "loom.tenancy-registry-duplicate": (p: {
     name: unknown;
     length: unknown;
     registries: unknown;
     registryName: unknown;
   }) =>
-    `system '${p.name}' has ${p.length} aggregates implementing 'tenantRegistry' ` +
-    `(${p.registries}); the tenant registry is singular — ` +
-    `keep it on exactly one aggregate (the '${p.registryName}' named in 'tenancy using').`,
+    `system '${p.name}' has ${p.length} 'tenancy using' blocks (${p.registries}); a system ` +
+    `has one tenant registry, named by one block in the registry's subdomain — keep ` +
+    `'tenancy using ${p.registryName}' and drop the others.`,
   "loom.tenancy-registry-not-target": (p: { agg: unknown; registryName: unknown }) =>
-    `aggregate '${p.agg}' implements 'tenantRegistry' but the tenancy registry is ` +
-    `'${p.registryName}' ('tenancy using ${p.registryName}').  The marker ` +
-    `belongs on the registry itself — move 'is tenantRegistry' onto ` +
-    `'${p.registryName}'.`,
+    `aggregate '${p.agg}' is marked 'tenantRegistry' but the tenancy registry is ` +
+    `'${p.registryName}' ('tenancy using ${p.registryName}').  The tenancy block writes ` +
+    `the marker on its registry — drop 'is tenantRegistry' from '${p.agg}'.`,
   "loom.tenancy-claim-type-mismatch": (p: {
     name: unknown;
     claimField: unknown;

@@ -26,7 +26,7 @@ system HistoryActors {
     sensitivity { pii }
     permissions { membersManage }
     context People has handlers {
-      aggregate Org is tenantRegistry {
+      aggregate Org {
         name: string
         create(name: string) { name := name }
       }
