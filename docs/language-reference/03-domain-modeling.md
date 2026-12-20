@@ -572,8 +572,7 @@ word that says the field never changes.
 aggregate Claim has crud {
   status: ClaimStatus immutable          // off the generic update's input …
   description: string
-  operation approve() {
-    requires currentUser.permissions.contains(permissions.claimsApprove)
+  operation approve() requires currentUser.permissions.contains(permissions.claimsApprove) {
     precondition status == UnderReview
     status := Approved                   // … but this still assigns it
   }

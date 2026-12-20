@@ -137,7 +137,6 @@ export {
   type HoistedGate,
   ladderGates,
   mergePatchUpdateLadder,
-  misplacedGates,
   operationLadder,
   probeUndecided,
   READ_FIRST_GATE_ORDER,

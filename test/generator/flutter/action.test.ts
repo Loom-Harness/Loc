@@ -14,7 +14,7 @@ system Shop {
     aggregate Product {
       name: string  active: bool
       operation activate() { active := true }
-      operation discount(percent: int) { requires percent > 0 }
+      operation discount(percent: int) requires percent > 0 { }
     }
   } }
   storage db { type: postgres }

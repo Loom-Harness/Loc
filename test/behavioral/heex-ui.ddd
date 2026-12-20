@@ -163,8 +163,7 @@ system HeexUiSystem {
         operation bump() {
           count := count + 1
         }
-        destroy {
-          requires !held
+        destroy requires !held {
         }
       }
 
@@ -211,8 +210,7 @@ system HeexUiSystem {
       // body's `requires` reads it.  `severity` is typed text, parsed by the
       // form text rule before the workflow runs.
       workflow Escalate {
-        create(title: string, severity: int) {
-          requires currentUser.role == adjuster
+        create(title: string, severity: int) requires currentUser.role == adjuster {
           let c = Claim.create(title: title, severity: severity, status: Open, reserve: Reserve { amount: 0, note: "none" })
         }
       }

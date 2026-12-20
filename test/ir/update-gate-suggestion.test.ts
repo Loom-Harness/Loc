@@ -50,8 +50,7 @@ const sys = (statusField: string, op: string) => `
 `;
 
 const GATED_APPROVE = `
-  operation approve() {
-    requires currentUser.permissions.contains(permissions.claimsApprove)
+  operation approve() requires currentUser.permissions.contains(permissions.claimsApprove) {
     precondition status == UnderReview
     status := Approved
   }`;
@@ -120,8 +119,7 @@ describe("loom.update-gate-suggestion", () => {
       sys(
         "status: ClaimStatus",
         `
-  private operation approve() {
-    requires currentUser.role == admin
+  private operation approve() requires currentUser.role == admin {
     status := Approved
   }`,
       ),
@@ -141,12 +139,10 @@ describe("loom.update-gate-suggestion", () => {
           status: ClaimStatus
           description: string
           derived display: string = description
-          operation update(status: ClaimStatus) {
-            requires currentUser.role == admin
+          operation update(status: ClaimStatus) requires currentUser.role == admin {
             status := status
           }
-          operation approve() {
-            requires currentUser.role == admin
+          operation approve() requires currentUser.role == admin {
             status := Approved
           }
         }
@@ -167,8 +163,7 @@ describe("loom.update-gate-suggestion", () => {
         "status: ClaimStatus",
         `
   outcome: string
-  operation approve() {
-    requires currentUser.permissions.contains(permissions.claimsApprove)
+  operation approve() requires currentUser.permissions.contains(permissions.claimsApprove) {
     status := Approved
     outcome := "approved"
   }`,

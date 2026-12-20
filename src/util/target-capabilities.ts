@@ -152,7 +152,7 @@ export type BackendConstruct =
   /** `is tenantOwned` on a `persistedAs: eventLog` aggregate — a stream
    *  that carries its tenant as stored-event metadata (`stream-tenancy.ts`). */
   | "capability:tenantOwned@event-sourced"
-  /** `has shareable` on a state aggregate — the share aggregate it unfolds to
+  /** `has sharing` on a state aggregate — the share aggregate it unfolds to
    *  and the row rules that open the row to its grantees (D-SHARING). */
   | "capability:shareable@aggregate"
   /** `resource r { kind: cache, … }` — the by-id read cache, with its `ttl`

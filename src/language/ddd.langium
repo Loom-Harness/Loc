@@ -1225,8 +1225,8 @@ ContextMember:
 // handler).  Layering contracts (queryHandler must not save; a
 // commandHandler may touch only one aggregate) are enforced by the IR
 // validator, not the grammar.
-// An `extern` handler (`commandHandler H(c: C): R extern;`) declares the
-// signature (params + return contract) but hands the implementation to a
+// An `extern` handler (`commandHandler H(c: C): R requires g extern;`) declares
+// the signature (params, header gates, return contract) but hands the implementation to a
 // scaffold-once, user-owned impl file the generated dispatch calls (one
 // external-service call around one aggregate).  `'{' … '}' | ';'` is the discriminator (distinct tokens — the
 // AST stays non-recursive, mirroring FunctionDecl's `'=' | '{'`); the
@@ -1235,12 +1235,12 @@ ContextMember:
 // grammar.
 CommandHandler:
     CallableLeadModifiers 'commandHandler' name=ID '(' (params+=Parameter (',' params+=Parameter)* ','?)? ')'
-        (':' returnType=TypeRef)? CallableSigModifiers CallableGates
+        (':' returnType=TypeRef)? CallableGates CallableSigModifiers
         ( '{' body+=Statement* '}' | ';' );
 
 QueryHandler:
     CallableLeadModifiers 'queryHandler' name=ID '(' (params+=Parameter (',' params+=Parameter)* ','?)? ')'
-        ':' returnType=TypeRef CallableSigModifiers CallableGates
+        ':' returnType=TypeRef CallableGates CallableSigModifiers
         ( '{' body+=Statement* '}' | ';' );
 
 EnumDecl:
@@ -2383,8 +2383,17 @@ fragment CallableLeadModifiers:
 fragment CallableSigModifiers:
     (extern?='extern')? (audited?='audited')?;
 
+// A callable's gates live in its header (D-HEADER-GATES): one `requires` clause
+// per gate, in the order they run, then the `when` state gate.  Each clause
+// lowers to its own leading `requires`, so `requires a requires b` keeps two
+// separate 403 checks.  A `requires` statement in an operation body, or before
+// the first binding of a handler / workflow body, is an error
+// (`loom.requires-in-body`).  A gate is a `CondExpr`, as an `if` condition is:
+// the declaration's body block follows it, and a full `Expression` would read
+// `requires currentUser.role == admin { … }` as a builder call `admin { … }`.
+// A `??` or ternary gate is parenthesised.
 fragment CallableGates:
-    ('requires' gate=Expression)? ('when' when=Expression)?;
+    ('requires' gates+=CondExpr)* ('when' when=Expression)?;
 
 // A pure helper over its parameters.  Two body forms:
 //   `= Expression`        — expression form; SQL-inlinable like a `criterion`.
@@ -3140,7 +3149,14 @@ CondPrimaryExpr infers Expression:
     | NowExpr
     | ThisRef
     | IdRef
+    | CondExistsExpr
     | NameRef;
+
+// `exists … where <cond>` in a condition position: the predicate is a
+// `CondExpr`, so a header gate `requires exists X as x where x.a == b { … }`
+// keeps its body block.  Same AST node as `ExistsExpr`.
+CondExistsExpr infers Expression:
+    {infer ExistsExpr} 'exists' aggregate=[Aggregate:ID] (forWrite?='for' 'write')? 'as' binding=ID 'where' where=CondExpr;
 
 PostfixSuffix:
       {infer MemberSuffix} '.' member=MemberName

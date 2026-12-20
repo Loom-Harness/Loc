@@ -96,6 +96,13 @@ describe("a page's call on an api operation", () => {
     expect(await codes("NotesApi.createNote()")).toEqual(["loom.api-call-argument"]);
   });
 
+  it("takes the paging controls on a paged find, and only there", async () => {
+    expect(await codes('NotesApi.allNote(page: 2, pageSize: 10, sortKey: "title")')).toEqual([]);
+    expect(await codes('NotesApi.getNoteById(id: "n-1", page: 2)')).toEqual([
+      "loom.api-call-argument",
+    ]);
+  });
+
   it("refuses a write whose result the action drops", async () => {
     const src = system('NotesApi.createNote(title: "x")').replace(
       'action go() { match await NotesApi.createNote(title: "x") { } }',
@@ -410,7 +417,7 @@ describe("a link to a route that binds wire names", () => {
       aggregate Order has crud { customerId: string }
       response OrdersCsv { content: string  name: string }
       query ExportOrders { code: string  since: string  trace: string? }
-      queryHandler ExportOrders(q: ExportOrders): OrdersCsv extern { requires true }
+      queryHandler ExportOrders(q: ExportOrders): OrdersCsv requires true extern;
     }
   }
   api SalesApi has routes(of: Sales) {

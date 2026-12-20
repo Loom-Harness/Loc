@@ -47,13 +47,12 @@ system Mem {
 
       policy MemberProfileReader(): bool = currentUser.email != null
       aggregate Member audited is tenantOwned has tenantMembership(manage: membersManage, profileReaders: MemberProfileReader) {
-        operation rename(to: string) {
-          requires currentUser.role == admin
+        operation rename(to: string) requires currentUser.role == admin {
           name := to
         }
       }
 
-      aggregate Doc is tenantOwned, auditable has shareable, crud {
+      aggregate Doc is tenantOwned, auditable has sharing, crud {
         title: string
       }
       policy {

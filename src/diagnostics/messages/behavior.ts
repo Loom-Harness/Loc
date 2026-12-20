@@ -56,13 +56,13 @@ export const messages = {
   // `src/language/callable-sites.ts`); this is only its wording.  Before
   // M-T5.21 these were bare parse errors with nothing to say why.
   "loom.callable-modifier-not-allowed-here#lifecycle": (p: { feature: unknown; label: unknown }) =>
-    `'${p.feature}' is not allowed on ${p.label}. A lifecycle action has no LOADED instance to gate: the framework allocates (create) or removes (destroy) around the body, so a 'when' canCommand predicate has nothing to evaluate and a 'requires' gate belongs on the route that reaches it. 'audited' is the one modifier a lifecycle action carries. Drop the modifier, or move the rule to the operation that owns the state.`,
+    `'${p.feature}' is not allowed on ${p.label}. A lifecycle action has no LOADED instance to gate: the framework allocates (create) or removes (destroy) around the body, so a 'when' canCommand predicate has nothing to evaluate. A lifecycle action carries 'audited' and a header 'requires' gate. Drop the modifier, or move the rule to the operation that owns the state.`,
   "loom.callable-modifier-not-allowed-here#applier": (p: { feature: unknown; label: unknown }) =>
     `'${p.feature}' is not allowed on ${p.label}. An applier is a PURE FOLD replayed from the event log — it must produce the same state on every replay — so nothing that can refuse the fold ('requires' / 'when'), hand it to a hand-written module ('extern') or write a second record ('audited') belongs on it. The command that emitted the event is where those rules go.`,
   "loom.callable-modifier-not-allowed-here#function": (p: { feature: unknown; label: unknown }) =>
     `'${p.feature}' is not allowed on ${p.label}. A 'function' is a pure helper over its parameters: no receiver to gate, no route to authorize, no persistence to audit. Put the rule on the operation that calls it.`,
   "loom.callable-modifier-not-allowed-here#handler": (p: { feature: unknown; label: unknown }) =>
-    `'${p.feature}' is not allowed on ${p.label}. A handler is dispatched by the API layer, not routed per instance, so it carries only 'extern' (the bodyless, user-implemented form). Gate the aggregate operation the handler calls instead.`,
+    `'${p.feature}' is not allowed on ${p.label}. A handler is dispatched by the API layer, not routed per instance, so it carries only 'extern' (the bodyless, user-implemented form) and a header 'requires' gate; a 'when' has no loaded instance to evaluate.`,
   "loom.callable-modifier-not-allowed-here#domain-service": (p: {
     feature: unknown;
     label: unknown;

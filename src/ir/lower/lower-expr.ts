@@ -114,6 +114,7 @@ import { durationUnitOf } from "../../util/temporal.js";
 import { isValueObjectEqualsIntrinsic } from "../../util/value-object-intrinsics.js";
 import { isWalkerPrimitive } from "../../util/walker-primitive-names.js";
 import { findVerb, type ResourceVerbDef } from "../resource-verbs.js";
+import { pagedReturn } from "../stdlib/generics.js";
 import { variantTag } from "../stdlib/unions.js";
 import type {
   BinOp,
@@ -3878,6 +3879,9 @@ export function pageApiOpCall(
       kind: opDef.kind,
       aggregate: opDef.aggregate,
       verb: pageApiVerb(opDef),
+      ...(opDef.kind === "find" && opDef.responseType && pagedReturn(opDef.responseType)
+        ? { paged: true as const }
+        : {}),
     },
   };
 }

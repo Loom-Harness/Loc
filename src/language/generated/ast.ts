@@ -372,7 +372,7 @@ export interface ActionDecl extends langium.AstNode {
     readonly $type: 'ActionDecl';
     audited: boolean;
     extern: boolean;
-    gate?: Expression;
+    gates: Array<Expression>;
     name: 'write' | string;
     params: Array<Parameter>;
     private: boolean;
@@ -384,7 +384,7 @@ export const ActionDecl = {
     $type: 'ActionDecl',
     audited: 'audited',
     extern: 'extern',
-    gate: 'gate',
+    gates: 'gates',
     name: 'name',
     params: 'params',
     private: 'private',
@@ -545,7 +545,7 @@ export interface Apply extends langium.AstNode {
     body: Array<Statement>;
     event: langium.Reference<EventDecl>;
     extern: boolean;
-    gate?: Expression;
+    gates: Array<Expression>;
     param: LooseName;
     private: boolean;
     when?: Expression;
@@ -557,7 +557,7 @@ export const Apply = {
     body: 'body',
     event: 'event',
     extern: 'extern',
-    gate: 'gate',
+    gates: 'gates',
     param: 'param',
     private: 'private',
     when: 'when'
@@ -1012,7 +1012,7 @@ export interface CommandHandler extends langium.AstNode {
     audited: boolean;
     body: Array<Statement>;
     extern: boolean;
-    gate?: Expression;
+    gates: Array<Expression>;
     name: string;
     params: Array<Parameter>;
     private: boolean;
@@ -1025,7 +1025,7 @@ export const CommandHandler = {
     audited: 'audited',
     body: 'body',
     extern: 'extern',
-    gate: 'gate',
+    gates: 'gates',
     name: 'name',
     params: 'params',
     private: 'private',
@@ -1164,7 +1164,7 @@ export interface Create extends langium.AstNode {
     audited: boolean;
     body: Array<Statement>;
     extern: boolean;
-    gate?: Expression;
+    gates: Array<Expression>;
     name?: RouteWord | string;
     params: Array<Parameter>;
     private: boolean;
@@ -1176,7 +1176,7 @@ export const Create = {
     audited: 'audited',
     body: 'body',
     extern: 'extern',
-    gate: 'gate',
+    gates: 'gates',
     name: 'name',
     params: 'params',
     private: 'private',
@@ -1347,7 +1347,7 @@ export interface Destroy extends langium.AstNode {
     audited: boolean;
     body: Array<Statement>;
     extern: boolean;
-    gate?: Expression;
+    gates: Array<Expression>;
     name?: string;
     params: Array<Parameter>;
     private: boolean;
@@ -1359,7 +1359,7 @@ export const Destroy = {
     audited: 'audited',
     body: 'body',
     extern: 'extern',
-    gate: 'gate',
+    gates: 'gates',
     name: 'name',
     params: 'params',
     private: 'private',
@@ -1394,7 +1394,7 @@ export interface DomainServiceOperation extends langium.AstNode {
     readonly $type: 'DomainServiceOperation';
     audited: boolean;
     extern: boolean;
-    gate?: Expression;
+    gates: Array<Expression>;
     name: 'bytes' | 'exists' | 'has' | 'is' | 'unchecked' | 'using' | 'write' | string;
     params: Array<Parameter>;
     private: boolean;
@@ -1407,7 +1407,7 @@ export const DomainServiceOperation = {
     $type: 'DomainServiceOperation',
     audited: 'audited',
     extern: 'extern',
-    gate: 'gate',
+    gates: 'gates',
     name: 'name',
     params: 'params',
     private: 'private',
@@ -1692,7 +1692,7 @@ export interface FunctionDecl extends langium.AstNode {
     block: Array<Statement>;
     body?: Expression;
     extern: boolean;
-    gate?: Expression;
+    gates: Array<Expression>;
     name: string;
     params: Array<Parameter>;
     private: boolean;
@@ -1706,7 +1706,7 @@ export const FunctionDecl = {
     block: 'block',
     body: 'body',
     extern: 'extern',
-    gate: 'gate',
+    gates: 'gates',
     name: 'name',
     params: 'params',
     private: 'private',
@@ -2823,7 +2823,7 @@ export interface OnDecl extends langium.AstNode {
     correlation?: Expression;
     event: langium.Reference<EventDecl>;
     extern: boolean;
-    gate?: Expression;
+    gates: Array<Expression>;
     param: LooseName;
     private: boolean;
     when?: Expression;
@@ -2836,7 +2836,7 @@ export const OnDecl = {
     correlation: 'correlation',
     event: 'event',
     extern: 'extern',
-    gate: 'gate',
+    gates: 'gates',
     param: 'param',
     private: 'private',
     when: 'when'
@@ -2852,7 +2852,7 @@ export interface Operation extends langium.AstNode {
     audited: boolean;
     body: Array<Statement>;
     extern: boolean;
-    gate?: Expression;
+    gates: Array<Expression>;
     name: 'bytes' | 'exists' | 'final' | 'has' | 'is' | 'send' | 'step' | 'unchecked' | 'undo' | 'using' | 'write' | RouteWord | string;
     params: Array<Parameter>;
     private: boolean;
@@ -2865,7 +2865,7 @@ export const Operation = {
     audited: 'audited',
     body: 'body',
     extern: 'extern',
-    gate: 'gate',
+    gates: 'gates',
     name: 'name',
     params: 'params',
     private: 'private',
@@ -3422,7 +3422,7 @@ export interface QueryHandler extends langium.AstNode {
     audited: boolean;
     body: Array<Statement>;
     extern: boolean;
-    gate?: Expression;
+    gates: Array<Expression>;
     name: string;
     params: Array<Parameter>;
     private: boolean;
@@ -3435,7 +3435,7 @@ export const QueryHandler = {
     audited: 'audited',
     body: 'body',
     extern: 'extern',
-    gate: 'gate',
+    gates: 'gates',
     name: 'name',
     params: 'params',
     private: 'private',
@@ -5228,7 +5228,7 @@ export interface WorkflowCreateDecl extends langium.AstNode {
     body: Array<Statement>;
     correlation?: Expression;
     extern: boolean;
-    gate?: Expression;
+    gates: Array<Expression>;
     name?: RouteWord | string;
     params: Array<Parameter>;
     private: boolean;
@@ -5242,7 +5242,7 @@ export const WorkflowCreateDecl = {
     body: 'body',
     correlation: 'correlation',
     extern: 'extern',
-    gate: 'gate',
+    gates: 'gates',
     name: 'name',
     params: 'params',
     private: 'private',
@@ -5536,8 +5536,9 @@ export class DddAstReflection extends langium.AbstractAstReflection {
                     defaultValue: false,
                     optional: true
                 },
-                gate: {
-                    name: ActionDecl.gate,
+                gates: {
+                    name: ActionDecl.gates,
+                    defaultValue: [],
                     optional: true
                 },
                 name: {
@@ -5740,8 +5741,9 @@ export class DddAstReflection extends langium.AbstractAstReflection {
                     defaultValue: false,
                     optional: true
                 },
-                gate: {
-                    name: Apply.gate,
+                gates: {
+                    name: Apply.gates,
+                    defaultValue: [],
                     optional: true
                 },
                 param: {
@@ -6124,8 +6126,9 @@ export class DddAstReflection extends langium.AbstractAstReflection {
                     defaultValue: false,
                     optional: true
                 },
-                gate: {
-                    name: CommandHandler.gate,
+                gates: {
+                    name: CommandHandler.gates,
+                    defaultValue: [],
                     optional: true
                 },
                 name: {
@@ -6261,8 +6264,9 @@ export class DddAstReflection extends langium.AbstractAstReflection {
                     defaultValue: false,
                     optional: true
                 },
-                gate: {
-                    name: Create.gate,
+                gates: {
+                    name: Create.gates,
+                    defaultValue: [],
                     optional: true
                 },
                 name: {
@@ -6477,8 +6481,9 @@ export class DddAstReflection extends langium.AbstractAstReflection {
                     defaultValue: false,
                     optional: true
                 },
-                gate: {
-                    name: Destroy.gate,
+                gates: {
+                    name: Destroy.gates,
+                    defaultValue: [],
                     optional: true
                 },
                 name: {
@@ -6534,8 +6539,9 @@ export class DddAstReflection extends langium.AbstractAstReflection {
                     defaultValue: false,
                     optional: true
                 },
-                gate: {
-                    name: DomainServiceOperation.gate,
+                gates: {
+                    name: DomainServiceOperation.gates,
+                    defaultValue: [],
                     optional: true
                 },
                 name: {
@@ -6790,8 +6796,9 @@ export class DddAstReflection extends langium.AbstractAstReflection {
                     defaultValue: false,
                     optional: true
                 },
-                gate: {
-                    name: FunctionDecl.gate,
+                gates: {
+                    name: FunctionDecl.gates,
+                    defaultValue: [],
                     optional: true
                 },
                 name: {
@@ -7665,8 +7672,9 @@ export class DddAstReflection extends langium.AbstractAstReflection {
                     defaultValue: false,
                     optional: true
                 },
-                gate: {
-                    name: OnDecl.gate,
+                gates: {
+                    name: OnDecl.gates,
+                    defaultValue: [],
                     optional: true
                 },
                 param: {
@@ -7702,8 +7710,9 @@ export class DddAstReflection extends langium.AbstractAstReflection {
                     defaultValue: false,
                     optional: true
                 },
-                gate: {
-                    name: Operation.gate,
+                gates: {
+                    name: Operation.gates,
+                    defaultValue: [],
                     optional: true
                 },
                 name: {
@@ -8232,8 +8241,9 @@ export class DddAstReflection extends langium.AbstractAstReflection {
                     defaultValue: false,
                     optional: true
                 },
-                gate: {
-                    name: QueryHandler.gate,
+                gates: {
+                    name: QueryHandler.gates,
+                    defaultValue: [],
                     optional: true
                 },
                 name: {
@@ -9751,8 +9761,9 @@ export class DddAstReflection extends langium.AbstractAstReflection {
                     defaultValue: false,
                     optional: true
                 },
-                gate: {
-                    name: WorkflowCreateDecl.gate,
+                gates: {
+                    name: WorkflowCreateDecl.gates,
+                    defaultValue: [],
                     optional: true
                 },
                 name: {

@@ -43,8 +43,7 @@ system Conduit {
         unique (email)
         derived display: string = username
 
-        create(subject: string, username: string, email: string) {
-          requires subject == currentUser.id
+        create(subject: string, username: string, email: string) requires subject == currentUser.id {
           precondition usernameNotBlank: username.trim().length > 0
           precondition emailNotBlank: email.trim().length > 0
           // SIMPLIFIED: RealWorld wants `format: email` → 422 "is invalid";
@@ -55,8 +54,7 @@ system Conduit {
         // PUT /user: every field optional; absent keeps the value.
         // SIMPLIFIED: an explicit `"bio": null` and an absent `bio` are the
         // same here (merge-patch semantics are not expressible).
-        operation updateProfile(newUsername: string?, newEmail: string?, newBio: string?, newImage: string?) {
-          requires subject == currentUser.id
+        operation updateProfile(newUsername: string?, newEmail: string?, newBio: string?, newImage: string?) requires subject == currentUser.id {
           username := newUsername ?? username
           email := newEmail ?? email
           bio := newBio ?? bio
@@ -72,8 +70,7 @@ system Conduit {
         unique (followerSubject, followee)
         create(followee: Profile id) { }
         stamp onCreate { followerSubject := currentUser.id }
-        destroy {
-          requires followerSubject == currentUser.id
+        destroy requires followerSubject == currentUser.id {
         }
       }
 
@@ -98,15 +95,13 @@ system Conduit {
 
         // Each lifecycle member below is also mounted on the derived
         // /api/articles routes, so each carries its own ownership gate.
-        create(title: string, description: string, body: string, tagList: string[], author: Profile id) {
-          requires exists Profile as p where p.id == author && p.subject == currentUser.id
+        create(title: string, description: string, body: string, tagList: string[], author: Profile id) requires exists Profile as p where p.id == author && p.subject == currentUser.id {
           precondition titleNotBlank: title.trim().length > 0
           precondition descriptionNotBlank: description.trim().length > 0
           precondition bodyNotBlank: body.trim().length > 0
         }
 
-        operation edit(newTitle: string?, newDescription: string?, newBody: string?, newTags: string[]?) {
-          requires exists Profile as p where p.id == this.author && p.subject == currentUser.id
+        operation edit(newTitle: string?, newDescription: string?, newBody: string?, newTags: string[]?) requires exists Profile as p where p.id == this.author && p.subject == currentUser.id {
           // A named precondition in an operation also works around an emitter
           // bug: with named preconditions only in `create` bodies, the node
           // kernel's DomainError lacks the code/params arguments they pass.
@@ -117,16 +112,13 @@ system Conduit {
           tagList := newTags ?? tagList
         }
 
-        operation favorite(by: Profile id) {
-          requires exists Profile as p where p.id == by && p.subject == currentUser.id
+        operation favorite(by: Profile id) requires exists Profile as p where p.id == by && p.subject == currentUser.id {
           favoritedBy += by
         }
-        operation unfavorite(by: Profile id) {
-          requires exists Profile as p where p.id == by && p.subject == currentUser.id
+        operation unfavorite(by: Profile id) requires exists Profile as p where p.id == by && p.subject == currentUser.id {
           favoritedBy -= by
         }
-        destroy {
-          requires exists Profile as p where p.id == this.author && p.subject == currentUser.id
+        destroy requires exists Profile as p where p.id == this.author && p.subject == currentUser.id {
         }
       }
 
@@ -136,12 +128,10 @@ system Conduit {
         author: Profile id
         body: string
         derived display: string = body
-        create(article: Article id, author: Profile id, body: string) {
-          requires exists Profile as p where p.id == author && p.subject == currentUser.id
+        create(article: Article id, author: Profile id, body: string) requires exists Profile as p where p.id == author && p.subject == currentUser.id {
           precondition bodyNotBlank: body.trim().length > 0
         }
-        destroy {
-          requires exists Profile as p where p.id == this.author && p.subject == currentUser.id
+        destroy requires exists Profile as p where p.id == this.author && p.subject == currentUser.id {
         }
       }
 
@@ -201,16 +191,15 @@ system Conduit {
       // provider. Hand-written: create the IdP user, run the password grant,
       // insert the Profile, answer `{"user": {..., "token"}}`.
       command Register { user: NewUser }
-      commandHandler Register(cmd: Register): SingleUser extern { requires true }
+      commandHandler Register(cmd: Register): SingleUser requires true extern;
       command Login { user: LoginUser }
-      commandHandler Login(cmd: Login): SingleUser extern { requires true }
+      commandHandler Login(cmd: Login): SingleUser requires true extern;
 
       // GET /user. The token is echoed from the request header.
       // WIRE: the echoed value is the IdP access token, prefixed `Bearer `
       // stripped by hand.
       query CurrentUser { authorization: string }
-      queryHandler CurrentUser(q: CurrentUser): SingleUser {
-        requires currentUser.id != ""
+      queryHandler CurrentUser(q: CurrentUser): SingleUser requires currentUser.id != "" {
         let me = Profile.getBy(subject: currentUser.id)
         return SingleUser { user: UserView { email: me.email, token: q.authorization.replace("Bearer ", ""), username: me.username, bio: me.bio, image: me.image } }
       }
@@ -261,7 +250,7 @@ system Conduit {
       // branch to different reads (`return` must be last), and `string[]`
       // membership (`this.tagList.contains(t)`) is not queryable.
       query ListArticles { tag: string?  author: string?  favorited: string?  limit: int?  offset: int? }
-      queryHandler ListArticles(q: ListArticles): MultipleArticles extern { requires true }
+      queryHandler ListArticles(q: ListArticles): MultipleArticles requires true extern;
 
       // GET /articles/feed — native. Authors are joined in memory: a lambda may
       // not read a repository, so every profile and the caller's follows are
@@ -275,8 +264,7 @@ system Conduit {
         sort: [createdAt desc]
       }
       query Feed { limit: int?  offset: int? }
-      queryHandler Feed(q: Feed): MultipleArticles {
-        requires currentUser.id != ""
+      queryHandler Feed(q: Feed): MultipleArticles requires currentUser.id != "" {
         let me = Profile.getBy(subject: currentUser.id)
         let xs = Article.all(RecentFeed, page: { offset: q.offset ?? 0, limit: q.limit ?? 20 })
         let ps = Profile.all(AnyProfile)
@@ -425,7 +413,7 @@ system Conduit {
       // GET /tags: distinct values over every article's `tagList`. A grouped
       // projection cannot aggregate a collection field
       // (loom.projection-columnless-source), so it is hand-written.
-      queryHandler GetTags(): TagList extern { requires true }
+      queryHandler GetTags(): TagList requires true extern;
 
       policy {
         read Profile requires true

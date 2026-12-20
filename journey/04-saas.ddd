@@ -57,9 +57,8 @@ system Todo {
         invariant name.length > 0
         derived display: string = name
 
-        operation archive() {
-          requires currentUser.role == admin
-                || currentUser.permissions.contains(permissions.projectsArchive)
+        operation archive() requires currentUser.role == admin
+                || currentUser.permissions.contains(permissions.projectsArchive) {
           precondition archived == false
           archived := true
           emit ProjectArchived { project: id, at: now() }
@@ -80,9 +79,8 @@ system Todo {
         derived display: string = title
         derived active: bool = status != Done
 
-        operation complete() {
-          requires currentUser.role == admin
-                || currentUser.permissions.contains(permissions.tasksComplete)
+        operation complete() requires currentUser.role == admin
+                || currentUser.permissions.contains(permissions.tasksComplete) {
           precondition status != Done
           status := Done
           emit TaskCompleted { task: id, at: now() }

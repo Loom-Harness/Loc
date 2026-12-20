@@ -101,6 +101,7 @@ import {
   checkRemovedForms,
   checkRepoKeyLookups,
   checkRepoVerbs,
+  checkRequiresPlacement,
   checkReservedAggregateVerbs,
   checkReservedBuiltinNames,
   checkReservedTypeNames,
@@ -472,6 +473,8 @@ export class DddValidator {
     // The `extern` ↔ body pairing on commandHandler / queryHandler
     // (loom.extern-handler-has-body / loom.handler-missing-body).
     guard("handler-bodies", model, () => checkHandlerBodies(model, accept));
+    // A gate lives in the declaration header (loom.requires-in-body).
+    guard("requires-placement", model, () => checkRequiresPlacement(model, accept));
     // Every callable's `return`s against its declared result type, and the
     // expression checks for the bodies the aggregate statement walk never visits.
     guard("callable-bodies", model, () => checkCallableBodies(model, accept));

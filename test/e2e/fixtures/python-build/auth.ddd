@@ -19,8 +19,7 @@ system AuthSys {
       aggregate Order {
         customerId: string
         status: string
-        operation cancel() {
-          requires currentUser.role == admin || currentUser.permissions.contains(permissions.ordersCancel)
+        operation cancel() requires currentUser.role == admin || currentUser.permissions.contains(permissions.ordersCancel) {
           precondition status != "cancelled"
           status := "cancelled"
         }
@@ -34,8 +33,7 @@ system AuthSys {
       criterion Mine of Order = customerId == currentUser.customerId
 
       workflow CancelOrderRequest {
-        create(order: Order id) {
-          requires currentUser.role == admin
+        create(order: Order id) requires currentUser.role == admin {
           let o = Order.get(order)
           o.cancel()
         }

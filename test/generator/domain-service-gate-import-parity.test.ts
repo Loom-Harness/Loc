@@ -40,8 +40,7 @@ system C7 {
       aggregate Order {
         code: string
         quantity: int = 0
-        destroy {
-          requires Rules.Fee(quantity) == 0
+        destroy requires Rules.Fee(quantity) == 0 {
         }
         operation touch() requires Rules.Fee(quantity) == 0 {
           quantity := quantity + 1

@@ -739,8 +739,7 @@ system Mut {
     context Ops has handlers {
       aggregate Widget has crud {
         name: string
-        operation rename(to: string) {
-          requires currentUser.role == agent
+        operation rename(to: string) requires currentUser.role == agent {
           name := to
         }
       }

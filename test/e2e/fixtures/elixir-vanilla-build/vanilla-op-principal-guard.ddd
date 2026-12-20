@@ -17,16 +17,13 @@ system OpGuard {
         status: string = "open"
         invariant customer.length > 0
         // The guarded op — `currentUser` renders into the pure domain core.
-        operation cancel(reason: string) {
-          requires currentUser.permissions.contains(permissions.manageOrders)
+        operation cancel(reason: string) requires currentUser.permissions.contains(permissions.manageOrders) {
           status := "cancelled"
         }
         // A row-free gate that reads a parameter: the `can_reopen` probe cannot
         // decide it and drops it, so the probe's pre-load gates are not the
         // operation's own and it calls its own `can_reopen_order_gate`.
-        operation reopen(note: string) when status == "cancelled" {
-          requires currentUser.permissions.contains(permissions.manageOrders)
-          requires note.length > 0
+        operation reopen(note: string) requires currentUser.permissions.contains(permissions.manageOrders) requires note.length > 0 when status == "cancelled" {
           status := "open"
         }
         // A `test` block forces the pure-domain-core emission (where the gap lives).

@@ -805,6 +805,7 @@
             "audited": false,
             "body": [],
             "extern": false,
+            "gates": [],
             "private": false
           }
         ]
@@ -1501,37 +1502,39 @@
               {
                 "$type": "Operation",
                 "name": "ship",
-                "gate": {
-                  "$type": "BinaryChain",
-                  "head": {
-                    "$type": "PostfixChain",
+                "gates": [
+                  {
+                    "$type": "BinaryChain",
                     "head": {
-                      "$type": "NameRef",
-                      "name": "currentUser"
+                      "$type": "PostfixChain",
+                      "head": {
+                        "$type": "NameRef",
+                        "name": "currentUser"
+                      },
+                      "suffixes": [
+                        {
+                          "$type": "MemberSuffix",
+                          "member": "id",
+                          "args": [],
+                          "call": false,
+                          "sort": [],
+                          "sorted": false
+                        }
+                      ],
+                      "bypass": [],
+                      "bypassAll": false
                     },
-                    "suffixes": [
-                      {
-                        "$type": "MemberSuffix",
-                        "member": "id",
-                        "args": [],
-                        "call": false,
-                        "sort": [],
-                        "sorted": false
-                      }
+                    "ops": [
+                      "=="
                     ],
-                    "bypass": [],
-                    "bypassAll": false
-                  },
-                  "ops": [
-                    "=="
-                  ],
-                  "rest": [
-                    {
-                      "$type": "StringLit",
-                      "value": "x"
-                    }
-                  ]
-                },
+                    "rest": [
+                      {
+                        "$type": "StringLit",
+                        "value": "x"
+                      }
+                    ]
+                  }
+                ],
                 "body": [
                   {
                     "$type": "EmitStmt",
@@ -1877,37 +1880,39 @@
               {
                 "$type": "Operation",
                 "name": "ship",
-                "gate": {
-                  "$type": "BinaryChain",
-                  "head": {
-                    "$type": "PostfixChain",
+                "gates": [
+                  {
+                    "$type": "BinaryChain",
                     "head": {
-                      "$type": "NameRef",
-                      "name": "currentUser"
+                      "$type": "PostfixChain",
+                      "head": {
+                        "$type": "NameRef",
+                        "name": "currentUser"
+                      },
+                      "suffixes": [
+                        {
+                          "$type": "MemberSuffix",
+                          "member": "id",
+                          "args": [],
+                          "call": false,
+                          "sort": [],
+                          "sorted": false
+                        }
+                      ],
+                      "bypass": [],
+                      "bypassAll": false
                     },
-                    "suffixes": [
-                      {
-                        "$type": "MemberSuffix",
-                        "member": "id",
-                        "args": [],
-                        "call": false,
-                        "sort": [],
-                        "sorted": false
-                      }
+                    "ops": [
+                      "=="
                     ],
-                    "bypass": [],
-                    "bypassAll": false
-                  },
-                  "ops": [
-                    "=="
-                  ],
-                  "rest": [
-                    {
-                      "$type": "StringLit",
-                      "value": "x"
-                    }
-                  ]
-                },
+                    "rest": [
+                      {
+                        "$type": "StringLit",
+                        "value": "x"
+                      }
+                    ]
+                  }
+                ],
                 "body": [
                   {
                     "$type": "EmitStmt",
@@ -2253,37 +2258,39 @@
               {
                 "$type": "Operation",
                 "name": "ship",
-                "gate": {
-                  "$type": "BinaryChain",
-                  "head": {
-                    "$type": "PostfixChain",
+                "gates": [
+                  {
+                    "$type": "BinaryChain",
                     "head": {
-                      "$type": "NameRef",
-                      "name": "currentUser"
+                      "$type": "PostfixChain",
+                      "head": {
+                        "$type": "NameRef",
+                        "name": "currentUser"
+                      },
+                      "suffixes": [
+                        {
+                          "$type": "MemberSuffix",
+                          "member": "id",
+                          "args": [],
+                          "call": false,
+                          "sort": [],
+                          "sorted": false
+                        }
+                      ],
+                      "bypass": [],
+                      "bypassAll": false
                     },
-                    "suffixes": [
-                      {
-                        "$type": "MemberSuffix",
-                        "member": "id",
-                        "args": [],
-                        "call": false,
-                        "sort": [],
-                        "sorted": false
-                      }
+                    "ops": [
+                      "=="
                     ],
-                    "bypass": [],
-                    "bypassAll": false
-                  },
-                  "ops": [
-                    "=="
-                  ],
-                  "rest": [
-                    {
-                      "$type": "StringLit",
-                      "value": "x"
-                    }
-                  ]
-                },
+                    "rest": [
+                      {
+                        "$type": "StringLit",
+                        "value": "x"
+                      }
+                    ]
+                  }
+                ],
                 "body": [
                   {
                     "$type": "EmitStmt",
@@ -2629,37 +2636,39 @@
               {
                 "$type": "Operation",
                 "name": "ship",
-                "gate": {
-                  "$type": "BinaryChain",
-                  "head": {
-                    "$type": "PostfixChain",
+                "gates": [
+                  {
+                    "$type": "BinaryChain",
                     "head": {
-                      "$type": "NameRef",
-                      "name": "currentUser"
+                      "$type": "PostfixChain",
+                      "head": {
+                        "$type": "NameRef",
+                        "name": "currentUser"
+                      },
+                      "suffixes": [
+                        {
+                          "$type": "MemberSuffix",
+                          "member": "id",
+                          "args": [],
+                          "call": false,
+                          "sort": [],
+                          "sorted": false
+                        }
+                      ],
+                      "bypass": [],
+                      "bypassAll": false
                     },
-                    "suffixes": [
-                      {
-                        "$type": "MemberSuffix",
-                        "member": "id",
-                        "args": [],
-                        "call": false,
-                        "sort": [],
-                        "sorted": false
-                      }
+                    "ops": [
+                      "=="
                     ],
-                    "bypass": [],
-                    "bypassAll": false
-                  },
-                  "ops": [
-                    "=="
-                  ],
-                  "rest": [
-                    {
-                      "$type": "StringLit",
-                      "value": "x"
-                    }
-                  ]
-                },
+                    "rest": [
+                      {
+                        "$type": "StringLit",
+                        "value": "x"
+                      }
+                    ]
+                  }
+                ],
                 "body": [
                   {
                     "$type": "EmitStmt",
@@ -3005,37 +3014,39 @@
               {
                 "$type": "Operation",
                 "name": "ship",
-                "gate": {
-                  "$type": "BinaryChain",
-                  "head": {
-                    "$type": "PostfixChain",
+                "gates": [
+                  {
+                    "$type": "BinaryChain",
                     "head": {
-                      "$type": "NameRef",
-                      "name": "currentUser"
+                      "$type": "PostfixChain",
+                      "head": {
+                        "$type": "NameRef",
+                        "name": "currentUser"
+                      },
+                      "suffixes": [
+                        {
+                          "$type": "MemberSuffix",
+                          "member": "id",
+                          "args": [],
+                          "call": false,
+                          "sort": [],
+                          "sorted": false
+                        }
+                      ],
+                      "bypass": [],
+                      "bypassAll": false
                     },
-                    "suffixes": [
-                      {
-                        "$type": "MemberSuffix",
-                        "member": "id",
-                        "args": [],
-                        "call": false,
-                        "sort": [],
-                        "sorted": false
-                      }
+                    "ops": [
+                      "=="
                     ],
-                    "bypass": [],
-                    "bypassAll": false
-                  },
-                  "ops": [
-                    "=="
-                  ],
-                  "rest": [
-                    {
-                      "$type": "StringLit",
-                      "value": "x"
-                    }
-                  ]
-                },
+                    "rest": [
+                      {
+                        "$type": "StringLit",
+                        "value": "x"
+                      }
+                    ]
+                  }
+                ],
                 "body": [
                   {
                     "$type": "EmitStmt",
@@ -3381,37 +3392,39 @@
               {
                 "$type": "Operation",
                 "name": "ship",
-                "gate": {
-                  "$type": "BinaryChain",
-                  "head": {
-                    "$type": "PostfixChain",
+                "gates": [
+                  {
+                    "$type": "BinaryChain",
                     "head": {
-                      "$type": "NameRef",
-                      "name": "currentUser"
+                      "$type": "PostfixChain",
+                      "head": {
+                        "$type": "NameRef",
+                        "name": "currentUser"
+                      },
+                      "suffixes": [
+                        {
+                          "$type": "MemberSuffix",
+                          "member": "id",
+                          "args": [],
+                          "call": false,
+                          "sort": [],
+                          "sorted": false
+                        }
+                      ],
+                      "bypass": [],
+                      "bypassAll": false
                     },
-                    "suffixes": [
-                      {
-                        "$type": "MemberSuffix",
-                        "member": "id",
-                        "args": [],
-                        "call": false,
-                        "sort": [],
-                        "sorted": false
-                      }
+                    "ops": [
+                      "=="
                     ],
-                    "bypass": [],
-                    "bypassAll": false
-                  },
-                  "ops": [
-                    "=="
-                  ],
-                  "rest": [
-                    {
-                      "$type": "StringLit",
-                      "value": "x"
-                    }
-                  ]
-                },
+                    "rest": [
+                      {
+                        "$type": "StringLit",
+                        "value": "x"
+                      }
+                    ]
+                  }
+                ],
                 "body": [
                   {
                     "$type": "EmitStmt",
@@ -3757,37 +3770,39 @@
               {
                 "$type": "Operation",
                 "name": "ship",
-                "gate": {
-                  "$type": "BinaryChain",
-                  "head": {
-                    "$type": "PostfixChain",
+                "gates": [
+                  {
+                    "$type": "BinaryChain",
                     "head": {
-                      "$type": "NameRef",
-                      "name": "currentUser"
+                      "$type": "PostfixChain",
+                      "head": {
+                        "$type": "NameRef",
+                        "name": "currentUser"
+                      },
+                      "suffixes": [
+                        {
+                          "$type": "MemberSuffix",
+                          "member": "id",
+                          "args": [],
+                          "call": false,
+                          "sort": [],
+                          "sorted": false
+                        }
+                      ],
+                      "bypass": [],
+                      "bypassAll": false
                     },
-                    "suffixes": [
-                      {
-                        "$type": "MemberSuffix",
-                        "member": "id",
-                        "args": [],
-                        "call": false,
-                        "sort": [],
-                        "sorted": false
-                      }
+                    "ops": [
+                      "=="
                     ],
-                    "bypass": [],
-                    "bypassAll": false
-                  },
-                  "ops": [
-                    "=="
-                  ],
-                  "rest": [
-                    {
-                      "$type": "StringLit",
-                      "value": "x"
-                    }
-                  ]
-                },
+                    "rest": [
+                      {
+                        "$type": "StringLit",
+                        "value": "x"
+                      }
+                    ]
+                  }
+                ],
                 "body": [
                   {
                     "$type": "EmitStmt",
@@ -4133,37 +4148,39 @@
               {
                 "$type": "Operation",
                 "name": "ship",
-                "gate": {
-                  "$type": "BinaryChain",
-                  "head": {
-                    "$type": "PostfixChain",
+                "gates": [
+                  {
+                    "$type": "BinaryChain",
                     "head": {
-                      "$type": "NameRef",
-                      "name": "currentUser"
+                      "$type": "PostfixChain",
+                      "head": {
+                        "$type": "NameRef",
+                        "name": "currentUser"
+                      },
+                      "suffixes": [
+                        {
+                          "$type": "MemberSuffix",
+                          "member": "id",
+                          "args": [],
+                          "call": false,
+                          "sort": [],
+                          "sorted": false
+                        }
+                      ],
+                      "bypass": [],
+                      "bypassAll": false
                     },
-                    "suffixes": [
-                      {
-                        "$type": "MemberSuffix",
-                        "member": "id",
-                        "args": [],
-                        "call": false,
-                        "sort": [],
-                        "sorted": false
-                      }
+                    "ops": [
+                      "=="
                     ],
-                    "bypass": [],
-                    "bypassAll": false
-                  },
-                  "ops": [
-                    "=="
-                  ],
-                  "rest": [
-                    {
-                      "$type": "StringLit",
-                      "value": "x"
-                    }
-                  ]
-                },
+                    "rest": [
+                      {
+                        "$type": "StringLit",
+                        "value": "x"
+                      }
+                    ]
+                  }
+                ],
                 "body": [
                   {
                     "$type": "EmitStmt",
@@ -4451,6 +4468,7 @@
             "audited": false,
             "body": [],
             "extern": false,
+            "gates": [],
             "private": false
           }
         ]
@@ -4741,6 +4759,7 @@
             "audited": false,
             "body": [],
             "extern": false,
+            "gates": [],
             "private": false
           }
         ]
@@ -5031,6 +5050,7 @@
             "audited": false,
             "body": [],
             "extern": false,
+            "gates": [],
             "private": false
           }
         ]
@@ -5321,6 +5341,7 @@
             "audited": false,
             "body": [],
             "extern": false,
+            "gates": [],
             "private": false
           }
         ]
@@ -5611,6 +5632,7 @@
             "audited": false,
             "body": [],
             "extern": false,
+            "gates": [],
             "private": false
           }
         ]

@@ -8,7 +8,7 @@ system Storefront {
       aggregate Product {
         name: string
         active: bool
-        operation activate() { requires currentUser.role == admin active := true }
+        operation activate() requires currentUser.role == admin { active := true }
       }
     }
   }

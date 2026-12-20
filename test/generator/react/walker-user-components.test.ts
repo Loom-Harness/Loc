@@ -286,12 +286,12 @@ describe("user-defined components", () => {
       system S {
         subdomain M { context C { } }
         ui WebApp {
-          component DetailView(heading: slot, primaryAction: slot) {
+          component DetailCard(heading: slot, primaryAction: slot) {
             body: Stack { heading, primaryAction }
           }
           page Home(name: string) {
             route: "/:name"
-            body: DetailView {
+            body: DetailCard {
               heading: Heading { \`Hello {name}\`, level: 2 },
               primaryAction: Button { \`Click {name}\` }
             }
@@ -307,12 +307,12 @@ describe("user-defined components", () => {
         }
       }
     `);
-    const dv = files.get("web/src/components/DetailView.tsx")!;
+    const dv = files.get("web/src/components/DetailCard.tsx")!;
     expect(dv).toBeDefined();
     // ReactNode in scope + slot params typed.
     expect(dv).toMatch(/import type \{ ReactNode \} from "react";/);
     expect(dv).toMatch(
-      /export interface DetailViewProps \{\n\s+heading: ReactNode;\n\s+primaryAction: ReactNode;\n\}/,
+      /export interface DetailCardProps \{\n\s+heading: ReactNode;\n\s+primaryAction: ReactNode;\n\}/,
     );
     // Body: bare slot refs render as JSX expressions.
     expect(dv).toMatch(/\{heading\}/);
@@ -322,7 +322,7 @@ describe("user-defined components", () => {
     const home = files.get("web/src/pages/home.tsx")!;
     expect(home).toBeDefined();
     expect(home).toMatch(
-      /<DetailView heading=\{[\s\S]*?<Title order=\{2\}>\{t\("[^"]*", "Hello \{name\}", \{ name: name \}\)\}<\/Title>[\s\S]*?\}/,
+      /<DetailCard heading=\{[\s\S]*?<Title order=\{2\}>\{t\("[^"]*", "Hello \{name\}", \{ name: name \}\)\}<\/Title>[\s\S]*?\}/,
     );
     expect(home).toMatch(/primaryAction=\{[\s\S]*?<Button[\s\S]*?Click[\s\S]*?\}/);
   });

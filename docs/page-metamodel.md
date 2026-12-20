@@ -342,13 +342,13 @@ shadows a top-level `component Hero` reachable through imports.
 | Aggregate | `(order: Order)` | Strongly-typed aggregate instance — `order.confirm` resolves to the operation and the walker hoists the mutation hook into the calling page. See `web/src/examples/action-showcase.ddd`. |
 | `slot` | `(heading: slot, primaryAction: slot)` | Element-shaped marker — the caller passes any walker expression (`Heading { … }`, `Action { order.confirm }`, even a nested component invocation) and the component body renders it via a bare ref (`Stack { heading }`). Slots are walked in the **caller's** scope, so refs / aggregate ops / route params resolve against the calling page. `slot?` marks an optional slot. |
 
-Slot params unlock generic structural components: a `DetailView` declares
+Slot params unlock generic structural components: a `DetailCard` declares
 where the heading, summary, and action positions sit; each call site fills
 them with site-specific JSX. Every component invocation is implicitly a slot
 value, so components nest into each other's slots without further ceremony.
 
 ```ddd
-component DetailView(heading: slot, primaryAction: slot, secondaryAction: slot?) {
+component DetailCard(heading: slot, primaryAction: slot, secondaryAction: slot?) {
   body: Stack {
     heading,
     Toolbar { primaryAction, secondaryAction }
@@ -357,7 +357,7 @@ component DetailView(heading: slot, primaryAction: slot, secondaryAction: slot?)
 
 page OrderDetail(order: Order) {
   route: "/orders/:id"
-  body: DetailView {
+  body: DetailCard {
     heading:        Heading { "Order #" + order.id, level: 2 },
     primaryAction:  Action { order.confirm, then: navigate(Home) },
     // secondaryAction is `slot?` — omitting it is admitted.
@@ -829,6 +829,19 @@ The call resolves against the operations the api routes, so it carries the opera
 parameters and response type. A path or query parameter is an argument of its own name; a body
 parameter is its request record's fields, one argument each.
 
+A paged list read also takes the paging controls, each optional, after its own arguments: `page`,
+`pageSize`, `sortKey` and `sortDir` (the wire's `page`, `pageSize`, `sort` and `dir`; the sort pair is
+spelled as `Table` spells it, because `sort:` inside a call is a repository's `sort: [...]` slot). An
+omitted control takes its default: page 1, 20 rows, sorted by `id` ascending.
+
+```ddd
+QueryView { of: SalesApi.allOrder(page: pageNum, pageSize: 10, sortKey: sortKey, sortDir: sortDir), … }
+```
+
+```tsx
+const orderAll = useAllOrders({ page: pageNum, pageSize: 10, sort: sortKey, dir: sortDir });
+```
+
 An `OperationForm` takes a write on an aggregate by name, with no argument list; the form supplies the
 arguments and targets the record the page's route `:id` names:
 
@@ -839,7 +852,10 @@ page OrderDetail {
 }
 ```
 
-It renders the same form as `OperationForm { of: Order, op: ship }`. Naming an operation without
+It renders the same form as `OperationForm { of: Order, op: ship }`. Inside a `QueryView` whose `data`
+is a record of the write's aggregate, the form acts on that record and opens on its current values, as
+`OperationForm { data.ship }` does. In a `Modal`, the trigger's `disabled: !can SalesApi.shipOrder(id)` is
+the form's gate; a form that names an api write adds no probe of its own. Naming an operation without
 calling it anywhere else, or naming a read, is `loom.api-call-argument`.
 
 `onResult:` matches the write's result. The operation declares `Order or Rejected`; an arm names a
