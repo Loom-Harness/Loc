@@ -272,6 +272,7 @@ export function generateReactFromContract(
     sentences: pack.manifest.sentenceChrome ?? [],
     implicitModelText: tsxTarget.modelTextImplicitSites === true,
     sessionView: authUi,
+    crashPanel: pack.manifest.crashPanel === true,
     menuPageNames: navPageNameFallbacks(ui, pageCtx),
   };
   const emitCtx = {
