@@ -139,7 +139,7 @@ carry `origin` metadata.  The full surface is `src/macros/api/`:
 | `selfRef(opts?)` | The `Self` type, rewritten to the host aggregate at splice time — only meaningful in a capability body (`parent: Self id?`). |
 | `thisRef()` | The expression `this`. |
 | `nameRef(name)` | A bare name reference (for `magic` identifiers like `currentUser`). |
-| `memberAccess(receiver, member, opts?)` | A `recv.member` expression; pass `call: true` for `recv.member()` calls.  An `args` entry `{ name, value }` is a named argument (`Items.getBy(sku: s)`). |
+| `memberAccess(receiver, member, opts?)` | A `recv.member` expression; pass `call: true` for `recv.member()` calls.  An `args` entry `{ name, value }` is a named argument (`Item.getBy(sku: s)`). |
 | `not(expr)` | The expression `!e`. |
 | `nullLit()` | The literal `null`. |
 | `assignStmt(target, value)` | `target := value` (target is a single identifier). |
