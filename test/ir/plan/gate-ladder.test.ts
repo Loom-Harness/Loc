@@ -22,30 +22,23 @@ system G {
         open: bool
         limit: int
         function isOpenNow(): bool = open
-        operation archive() {
-          requires isOpenNow()
+        operation archive() requires isOpenNow() {
           open := false
         }
-        operation reopen(by: int) when !open {
-          requires currentUser.role == agent
-          requires by <= limit
+        operation reopen(by: int) requires currentUser.role == agent requires by <= limit when !open {
           open := true
         }
       }
       aggregate Shipment {
         quantity: int
         create(quantity: int) { quantity := quantity }
-        destroy {
-          requires currentUser.role == agent
-          requires quantity == 0
+        destroy requires currentUser.role == agent requires quantity == 0 {
         }
       }
       aggregate Budget {
         amount: int
         create(amount: int) { amount := amount }
-        operation update(amount: int) {
-          requires currentUser.role == agent
-          requires amount < 100
+        operation update(amount: int) requires currentUser.role == agent requires amount < 100 {
           amount := amount
         }
       }

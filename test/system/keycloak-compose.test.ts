@@ -19,7 +19,7 @@ system Helpdesk {
   ${authBlock}
   subdomain Support {
     context Tickets has handlers {
-      aggregate Ticket { open: bool  operation close() { requires currentUser.role == agent  open := false } }
+      aggregate Ticket { open: bool  operation close() requires currentUser.role == agent { open := false } }
     }
   }
   storage primary { type: postgres }
@@ -88,7 +88,7 @@ system Helpdesk {
   ${KEYCLOAK}
   subdomain Support {
     context Tickets has handlers {
-      aggregate Ticket { open: bool  operation close() { requires currentUser.role == agent  open := false } }
+      aggregate Ticket { open: bool  operation close() requires currentUser.role == agent { open := false } }
     }
   }
   storage primary { type: postgres }

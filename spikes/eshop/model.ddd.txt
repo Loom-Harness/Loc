@@ -76,15 +76,13 @@ system EShop {
 
         create(name: string, description: string?, price: money,
                catalogType: CatalogType id, catalogBrand: CatalogBrand id,
-               availableStock: int, restockThreshold: int, maxStockThreshold: int) {
-          requires currentUser.role == admin
+               availableStock: int, restockThreshold: int, maxStockThreshold: int) requires currentUser.role == admin {
         }
 
         // A changed price is announced; the event commits with the row.
         operation update(name: string, description: string?, price: money,
                          catalogType: CatalogType id, catalogBrand: CatalogBrand id,
-                         availableStock: int, restockThreshold: int, maxStockThreshold: int) {
-          requires currentUser.role == admin
+                         availableStock: int, restockThreshold: int, maxStockThreshold: int) requires currentUser.role == admin {
           if this.price != price {
             emit ProductPriceChanged { productId: id, newPrice: price, oldPrice: this.price }
           }
@@ -98,8 +96,7 @@ system EShop {
           this.maxStockThreshold := maxStockThreshold
         }
 
-        operation removeStock(quantityDesired: int): int {
-          requires currentUser.isSystem || currentUser.role == admin
+        operation removeStock(quantityDesired: int): int requires currentUser.isSystem || currentUser.role == admin {
           precondition notSoldOut: availableStock > 0
           precondition desiredPositive: quantityDesired > 0
           let removed = quantityDesired.min(availableStock)
@@ -107,8 +104,7 @@ system EShop {
           return removed
         }
 
-        operation addStock(quantity: int): int {
-          requires currentUser.role == admin
+        operation addStock(quantity: int): int requires currentUser.role == admin {
           precondition quantityPositive: quantity > 0
           let original = availableStock
           availableStock := (availableStock + quantity).min(maxStockThreshold)
@@ -116,7 +112,7 @@ system EShop {
           return availableStock - original
         }
 
-        destroy { requires currentUser.role == admin }
+        destroy requires currentUser.role == admin { }
       }
 
 
@@ -199,10 +195,9 @@ system EShop {
           alias: string
           paymentToken: string sensitive(cred) check tokenRequired: paymentToken.trim().length > 0
         }
-        create(identityGuid: string, name: string) { requires currentUser.isSystem }
+        create(identityGuid: string, name: string) requires currentUser.isSystem { }
 
-        operation verifyOrAddPaymentMethod(alias: string, paymentToken: string, order: Order id) {
-          requires currentUser.isSystem
+        operation verifyOrAddPaymentMethod(alias: string, paymentToken: string, order: Order id) requires currentUser.isSystem {
           if paymentMethods.any(p => p.paymentToken == paymentToken) {
             let existing = paymentMethods.where(p => p.paymentToken == paymentToken).first()
             emit PaymentMethodVerified { buyer: id, paymentMethod: existing.id, order: order }
@@ -244,12 +239,10 @@ system EShop {
         function stockItems(): OrderStockItem[] = orderItems.map(i => OrderStockItem { productId: i.productId, units: i.units })
 
         // Built only by PlaceOrder: the buyer is the signed-in caller.
-        create(address: Address, orderDate: datetime, buyerIdentity: string, buyerName: string) {
-          requires currentUser.id == buyerIdentity
+        create(address: Address, orderDate: datetime, buyerIdentity: string, buyerName: string) requires currentUser.id == buyerIdentity {
         }
 
-        operation addLines(items: OrderLine[]) when orderStatus == Submitted && orderItems.count == 0 {
-          requires currentUser.id == buyerIdentity
+        operation addLines(items: OrderLine[]) requires currentUser.id == buyerIdentity when orderStatus == Submitted && orderItems.count == 0 {
           precondition hasLines: items.count > 0
           precondition linesValid: items.all(i => i.units > 0 && i.unitPrice * i.units >= i.discount)
           orderItems := mergeLines(items).map(i => OrderItem { productId: i.productId, productName: i.productName,
@@ -257,44 +250,37 @@ system EShop {
                                                                pictureUrl: i.pictureUrl, units: i.units })
         }
 
-        operation setPaymentMethodVerified(buyer: Buyer id, paymentMethod: PaymentMethod id) {
-          requires currentUser.isSystem
+        operation setPaymentMethodVerified(buyer: Buyer id, paymentMethod: PaymentMethod id) requires currentUser.isSystem {
           this.buyer := buyer
           this.paymentMethod := paymentMethod
         }
 
         // ── the status lifecycle: one `when` gate per transition ──
-        operation setAwaitingValidationStatus() when orderStatus == Submitted {
-          requires currentUser.isSystem
+        operation setAwaitingValidationStatus() requires currentUser.isSystem when orderStatus == Submitted {
           orderStatus := AwaitingValidation
           emit OrderAwaitingValidation { orderId: id, buyerIdentity: buyerIdentity, items: stockItems() }
         }
-        operation setStockConfirmedStatus() when orderStatus == AwaitingValidation {
-          requires currentUser.isSystem
+        operation setStockConfirmedStatus() requires currentUser.isSystem when orderStatus == AwaitingValidation {
           orderStatus := StockConfirmed
           description := "All the items were confirmed with available stock."
           emit OrderStockConfirmedForPayment { orderId: id, buyerIdentity: buyerIdentity }
         }
-        operation setCancelledStatusWhenStockIsRejected(rejected: Catalog.CatalogItem id[]) when orderStatus == AwaitingValidation {
-          requires currentUser.isSystem
+        operation setCancelledStatusWhenStockIsRejected(rejected: Catalog.CatalogItem id[]) requires currentUser.isSystem when orderStatus == AwaitingValidation {
           orderStatus := Cancelled
           let names = orderItems.where(i => rejected.contains(i.productId)).map(i => i.productName).join(", ")
           description := `The product items don't have stock: ({names}).`
         }
-        operation setPaidStatus() when orderStatus == StockConfirmed {
-          requires currentUser.isSystem
+        operation setPaidStatus() requires currentUser.isSystem when orderStatus == StockConfirmed {
           orderStatus := Paid
           description := "The payment was performed at a simulated \"American Bank checking bank account ending on XX35071\""
           emit OrderPaid { orderId: id, buyerIdentity: buyerIdentity, items: stockItems() }
         }
-        operation setShippedStatus() when orderStatus == Paid {
-          requires currentUser.role == admin
+        operation setShippedStatus() requires currentUser.role == admin when orderStatus == Paid {
           orderStatus := Shipped
           description := "The order was shipped."
           emit OrderShipped { orderId: id, buyerIdentity: buyerIdentity }
         }
-        operation setCancelledStatus() when orderStatus != Paid && orderStatus != Shipped && orderStatus != Cancelled {
-          requires currentUser.isSystem || currentUser.id == buyerIdentity || currentUser.role == admin
+        operation setCancelledStatus() requires currentUser.isSystem || currentUser.id == buyerIdentity || currentUser.role == admin when orderStatus != Paid && orderStatus != Shipped && orderStatus != Cancelled {
           orderStatus := Cancelled
           description := "The order was cancelled."
           emit OrderCancelled { orderId: id, buyerIdentity: buyerIdentity }
@@ -436,13 +422,12 @@ system EShop {
           pictureUrl: string?
           invariant quantityPositive: quantity >= 1
         }
-        create(buyerId: string) { requires currentUser.id == buyerId }
-        operation setItems(items: OrderLine[]) {
-          requires currentUser.id == buyerId
+        create(buyerId: string) requires currentUser.id == buyerId { }
+        operation setItems(items: OrderLine[]) requires currentUser.id == buyerId {
           this.items := items.map(l => BasketItem { productId: l.productId, productName: l.productName,
                                                     unitPrice: l.unitPrice, quantity: l.units, pictureUrl: l.pictureUrl })
         }
-        destroy { requires currentUser.isSystem || currentUser.id == buyerId }
+        destroy requires currentUser.isSystem || currentUser.id == buyerId { }
       }
 
       queryHandler GetBasket(): CustomerBasket {
@@ -476,10 +461,9 @@ system EShop {
         destUrl: string check urlRequired: destUrl.trim().length > 0
         token: string? sensitive(cred) secret
         userId: string immutable
-        create(type: WebhookType, destUrl: string, token: string?, date: datetime, userId: string) {
-          requires currentUser.isSystem || currentUser.id == userId
+        create(type: WebhookType, destUrl: string, token: string?, date: datetime, userId: string) requires currentUser.isSystem || currentUser.id == userId {
         }
-        destroy { requires currentUser.id == userId }
+        destroy requires currentUser.id == userId { }
       }
       criterion SubscriptionsOfType(t: WebhookType) of WebhookSubscription = this.type == t
       criterion SubscriptionsOfUser(u: string) of WebhookSubscription = this.userId == u

@@ -19,7 +19,7 @@ system LeakShapes {
     context Store has handlers {
       enum OrderStatus { Draft Confirmed }
 
-      aggregate Organization is tenantRegistry has crud {
+      aggregate Organization has crud {
         name: string
       }
 

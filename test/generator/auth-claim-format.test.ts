@@ -41,8 +41,7 @@ system Helpdesk {
     context Tickets has handlers {
       aggregate Ticket has crud {
         subject: string
-        operation take() {
-          requires currentUser.customerId != null
+        operation take() requires currentUser.customerId != null {
         }
       }
     }

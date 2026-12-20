@@ -162,7 +162,7 @@ export function opSurface(ast: Model, agg: string, op: string): OpSurface | null
     params: node.params.map(paramInfo),
     returnType: node.returnType ? specOf(node.returnType) : null,
     returnTypeText: node.returnType?.$cstNode?.text.trim() ?? null,
-    requires: node.gate?.$cstNode?.text.trim() ?? null,
+    requires: node.gates[0]?.$cstNode?.text.trim() ?? null,
     when: node.when?.$cstNode?.text.trim() ?? null,
     private: node.private === true,
     extern: node.extern === true,
@@ -239,7 +239,7 @@ export function renameOpParam(
   if (!node || !param || !nameNode) return null;
   if (node.params.some((q, i) => i !== index && q.name === newName)) return null;
   const scopes: AstNode[] = [...node.body];
-  if (node.gate) scopes.push(node.gate);
+  scopes.push(...node.gates);
   if (node.when) scopes.push(node.when);
   const edits: TextEdit[] = [{ offset: nameNode.offset, end: nameNode.end, newText: newName }];
   for (const scope of scopes) {
@@ -290,7 +290,7 @@ function anchorBefore(
   const audited = op.audited ? firstToken(tokens, "audited") : undefined;
   if (audited) at = audited.end;
   if (stop === "requires") return at;
-  if (op.gate?.$cstNode) at = op.gate.$cstNode.end;
+  for (const g of op.gates) if (g.$cstNode) at = g.$cstNode.end;
   return at;
 }
 
@@ -334,7 +334,8 @@ export function setOpGate(
 ): string | null {
   const node = locateOp(source, agg, op);
   if (!node) return null;
-  const existing = (gate === "requires" ? node.gate : node.when)?.$cstNode;
+  // The builder edits an operation's first `requires` clause.
+  const existing = (gate === "requires" ? node.gates[0] : node.when)?.$cstNode;
   if (exprText === null) {
     if (!existing) return source;
     const from = anchorBefore(node, gate);

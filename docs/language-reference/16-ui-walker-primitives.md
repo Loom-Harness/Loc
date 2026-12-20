@@ -1465,7 +1465,7 @@ Where a target cannot render a primitive the compiler says so — a `loom.*` err
 | `loom.flutter-primitive-unsupported` | a primitive the Flutter pack has no renderer for — none in the current registry (the message still names `FileUpload`, which now renders) |
 | `loom.user-component-deferred-target` | a `component` shape the Angular / Feliz emitter filters out — `slot` / `action` params, a Feliz body with `Action { … }`, a `byId` or store read, an Angular read fed by an `@Input()` ([15](15-ui-pages-structure.md)) |
 | `loom.feliz-async-effect-unsupported` · `loom.flutter-async-effect-unsupported` | `match await` in a component action ([actions.md](../actions.md)) |
-| `loom.ui-read-unresolved` | a `QueryView` / `Chart` `of:` naming an operation the aggregate's repository does not declare (any target) |
+| `loom.ui-read-unresolved` | a `QueryView` / `Chart` `of:` naming a read the aggregate does not expose — not `all`, `byId`, `history` or a paged `queryHandler` read (any target) |
 | `loom.ui-projection-read-unsupported` | a keyed or folded projection read from a page, or a frontend without a projection client |
 | `loom.toast-message-unsupported` | a realtime `toast(…)` message outside the literal / `e.field` / binary-op subset |
 

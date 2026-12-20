@@ -39,8 +39,7 @@ const system = (platform: string, gate: string) => `system Shop {
       workflow Fulfilment${gate} {
         orderId: Order id
         stage: string
-        create start(order: Order id) {
-          requires currentUser.role == clerk
+        create start(order: Order id) requires currentUser.role == clerk {
           orderId := order
           stage := "started"
         }

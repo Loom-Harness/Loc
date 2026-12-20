@@ -123,7 +123,7 @@ criterion TicketsSecure of Ticket = status == "open"
     // reporting every claim as absent.
     const src = `system S { subdomain M { context C {
       aggregate Widget has crud { name: string
-        operation touch() { requires currentUser.anything == "x" } }
+        operation touch() requires currentUser.anything == "x" { } }
     } } }`;
     const e = (await parseString(src, { validate: true })).errors;
     expect(claimErrs(e), e.join("\n")).toHaveLength(0);

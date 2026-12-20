@@ -26,15 +26,14 @@ system HistoryActors {
     sensitivity { pii }
     permissions { membersManage }
     context People has handlers {
-      aggregate Org is tenantRegistry {
+      aggregate Org {
         name: string
         create(name: string) { name := name }
       }
 
       policy MemberProfileReader(): bool = currentUser.email != null
       aggregate Member is tenantOwned has tenantMembership(manage: membersManage, profileReaders: MemberProfileReader) {
-        operation rename(to: string) {
-          requires currentUser.role == admin
+        operation rename(to: string) requires currentUser.role == admin {
           name := to
         }
       }

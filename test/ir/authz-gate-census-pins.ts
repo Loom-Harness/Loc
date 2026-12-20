@@ -302,6 +302,7 @@ export const AUTHZ_GATE_PINS: Record<string, Record<string, string>> = {
     "operation POST /api/projects/{id}/rename": R.notABehaviouralCase,
     "workflow POST /api/workflows/promote_to_production": R.notABehaviouralCase,
     "workflow POST /api/workflows/register_project": R.notABehaviouralCase,
+    "workflow POST /api/workflows/scan_projects": R.notABehaviouralCase,
   },
 
   ...Object.fromEntries(

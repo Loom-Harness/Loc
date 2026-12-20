@@ -184,9 +184,10 @@ function members(shape: Shape, authz: Authz): string[] {
   if (shape === "eventLog") {
     out.push(
       "    create open(label: string) { emit Opened { thing: id, label: label } }",
-      "    operation bump(by: int) {",
+      authz === "requires"
+        ? "    operation bump(by: int) requires currentUser.role == agent {"
+        : "    operation bump(by: int) {",
       "      precondition by > 0",
-      ...(authz === "requires" ? ["      requires currentUser.role == agent"] : []),
       "      emit Bumped { thing: id, by: by }",
       "    }",
       "    apply(e: Opened) { label := e.label  amount := 0 }",
@@ -204,9 +205,10 @@ function members(shape: Shape, authz: Authz): string[] {
     "      sku: string",
     "      qty: int",
     "    }",
-    "    operation bump(by: int) {",
+    authz === "requires"
+      ? "    operation bump(by: int) requires currentUser.role == agent {"
+      : "    operation bump(by: int) {",
     "      precondition by > 0",
-    ...(authz === "requires" ? ["      requires currentUser.role == agent"] : []),
     "      amount := amount + by",
     "    }",
   );

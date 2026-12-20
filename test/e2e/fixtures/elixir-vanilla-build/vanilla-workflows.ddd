@@ -66,9 +66,8 @@ system Tasks {
       // create — proving the bound local compiles under
       // `--warnings-as-errors` (a bare unbound ref would not).
       workflow guardedCreate transactional {
-        create(initialTitle: string) {
+        create(initialTitle: string) requires true {
           precondition initialTitle.length > 0
-          requires true
           let normalised = initialTitle
           let t = Task.create(title: normalised, done: false, labels: ["init"])
           t.markDone()

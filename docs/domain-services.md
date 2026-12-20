@@ -14,7 +14,7 @@ three-tier capability ladder (`mutating` ⊇ `reading` ⊇ `pure`):
 | Tier | The body may… | Callable from |
 |---|---|---|
 | **pure** | params only; branch, `let`, `match`, call other pure services | **anywhere** (aggregate ops, views, workflows, services) |
-| **reading** | the above **+ read-only repository queries** (`Repo.get/find/getBy/findBy/all`) | application orchestrators only |
+| **reading** | the above **+ read-only aggregate reads** (`Agg.get/find/getBy/findBy/all`) | application orchestrators only |
 | **mutating** | the above **+ call mutating operations on the aggregates passed in** (`src.withdraw(amount)`) | application orchestrators only |
 
 In every tier the **application orchestrator** (a `workflow`) loads the
@@ -45,7 +45,7 @@ context Pricing {
   domainService Registration {
     // reading — a read-only repository query
     operation isHolderFree(holder: string): bool {
-      return Accounts.findBy(holder: holder) == null
+      return Account.findBy(holder: holder) == null
     }
   }
 }
@@ -98,8 +98,8 @@ passed-in aggregates → orchestrator persists*. Persistence is the workflow's
 ```ddd
 workflow MoveMoney transactional {
   create(source: Account id, dest: Account id, amount: Money) {
-    let src = Accounts.get(source)            // orchestrator LOADS
-    let dst = Accounts.get(dest)
+    let src = Account.get(source)            // orchestrator LOADS
+    let dst = Account.get(dest)
     Transfer.run(src, dst, amount)            // service MUTATES src,dst; they auto-save at exit
   }
 }
@@ -115,8 +115,8 @@ written alone.
 ```ddd
 workflow Move transactional {
   create(s: Account id, d: Account id, amt: int) {
-    let src = Accounts.get(s)
-    let dst = Accounts.get(d)
+    let src = Account.get(s)
+    let dst = Account.get(d)
     let moved = Transfer.run(src, dst, amt)   // run(…): int
     precondition moved > 0
   }
@@ -188,8 +188,8 @@ models both sanctioned crossings, and both sit in the **application layer**
    model depends on the reader: a `projection` is a read model served through
    its GET endpoint and pages (a workflow cannot load it — no repository;
    `loom.workflow-unknown-name`), while a workflow reads a local **replica
-   aggregate**, fed by a correlated `create(e: <Event>) by …` starter, through
-   its own repository (`let r = Replicas.find(ForKey(k))` — see
+   aggregate**, fed by a correlated `create(e: <Event>) by …` starter, by its
+   own name (`let r = Replica.find(ForKey(k))` — see
    [`workflow.md`](workflow.md)).
 
 Either way the callable surface of a context is its api (commands and queries

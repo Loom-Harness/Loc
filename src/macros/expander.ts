@@ -68,6 +68,7 @@ import {
 } from "../language/generated/ast.js";
 import { CAPABILITIES_TAG, FILTER_ORIGIN_TAG } from "../util/capability-tag.js";
 import { snake } from "../util/naming.js";
+import { PLANNED_MACRO_NAMES } from "../util/planned-builtin-names.js";
 import { ORG_CONTEXT_ACCESSOR, ORG_CONTEXT_ORG } from "../util/principal.js";
 import { ROW_VERSION_COLUMN, ROW_VERSION_FIELD } from "../util/row-version.js";
 import { readArgBool, readArgInt, readArgRef, readArgRefs, readArgString } from "./api/_read.js";
@@ -131,6 +132,9 @@ const RETIRED_MACRO_NAMES: Readonly<Record<string, string>> = {
   scaffoldGetApi: "getRoute",
   scaffoldPagedApi: "pagedRoute",
   scaffoldDashboard: "dashboard",
+  shareable: "sharing",
+  scaffoldDisclosures: "disclosuresHandler",
+  scaffoldDisclosuresApi: "disclosuresRoute",
 };
 
 const _diagnosticsByDoc = new WeakMap<LangiumDocument, ExpansionDiagnostic[]>();
@@ -202,6 +206,8 @@ interface Inventory {
   /** Declared permissions (`permissions { ordersRead }`) keyed by name — the
    *  `manage:` target of `tenantMembership` and `partnership`. */
   Permission: Map<string, AstNode>;
+  /** Api declarations keyed by name — the `of:` target of the ui's `pages`. */
+  Api: Map<string, AstNode>;
   /** Typed capability declarations (typed-capabilities.md) keyed by name.
    * A `with <cap>` clause resolves against this when no macro matches. */
   Capability: Map<string, Capability>;
@@ -238,6 +244,7 @@ function buildInventory(model: Model, shared?: LangiumSharedServices): Inventory
     Retrieval: new Map(),
     Policy: new Map(),
     Permission: new Map(),
+    Api: new Map(),
     Capability: new Map(),
     servedContexts: new Set(),
     expanded: new WeakSet(),
@@ -259,6 +266,7 @@ function buildInventory(model: Model, shared?: LangiumSharedServices): Inventory
       // `policy X(): bool = …` from the read-ladder `policy X { … }`.
       else if (isPolicyDecl(node) && node.returnType) inv.Policy.set(named.name, node);
       else if (node.$type === "PermissionDecl") inv.Permission.set(named.name, node);
+      else if (node.$type === "Api") inv.Api.set(named.name, node);
       else if (isCapability(node)) inv.Capability.set(named.name, node);
       if (isDeployable(node)) {
         for (const ref of node.contextRefs) inv.servedContexts.add(ref.$refText);
@@ -323,6 +331,14 @@ function expandModel(model: Model, doc: LangiumDocument, shared?: LangiumSharedS
         severity: "error",
         code: "loom.capability-shadowed-by-macro",
         message: diagMessage("loom.capability-shadowed-by-macro", { name: node.name }),
+        node,
+        property: "name",
+      });
+    } else if (isCapability(node) && PLANNED_MACRO_NAMES.has(node.name)) {
+      recordDiagnostic(doc, {
+        severity: "error",
+        code: "loom.capability-shadowed-by-macro",
+        message: diagMessage("loom.capability-shadowed-by-macro#planned", { name: node.name }),
         node,
         property: "name",
       });
@@ -500,6 +516,13 @@ function expandHost(
       }
     }
   }
+  // The `tenancy using <Registry>` block writes `is tenantRegistry` on its
+  // registry, as a capability application with no source text, so `unfold`
+  // prints it as an `is` item.  A registry whose header already names it (the
+  // text `unfold` ejects) keeps the one application.
+  if (kind === "aggregate" && (host as Aggregate).name === inv.tenancyRegistry) {
+    writeRegistryMarker(host as Aggregate);
+  }
   // A capability application a macro emitted on its host (`applyCapability`, an
   // `ImplementsDecl` member with no source text) — the same application as an
   // `is <Cap>` item (typed-capabilities.md); `implements <Cap>` written in
@@ -537,6 +560,24 @@ function expandHost(
   // not see `rowVersion` in members, so `apiReadFields` re-derives it explicitly
   // for the read contract (the same default-on rule, keyed on `persistedAs`).
   if (kind === "aggregate") applyDefaultVersioning(host as Aggregate, doc, inv, buildRef);
+}
+
+/** The capability the `tenancy using <Registry>` block writes on its registry. */
+const REGISTRY_MARKER = "tenantRegistry";
+
+/** Append `is tenantRegistry` to the registry's members unless its header or
+ *  members already apply it. */
+function writeRegistryMarker(agg: Aggregate): void {
+  if (headerCalls(agg.header).some((c) => c.name === REGISTRY_MARKER)) return;
+  if (agg.members.some((m) => isImplementsDecl(m) && m.cap === REGISTRY_MARKER)) return;
+  const marker = {
+    $type: "ImplementsDecl",
+    cap: REGISTRY_MARKER,
+    $container: agg,
+    $containerProperty: "members",
+    $containerIndex: agg.members.length,
+  };
+  (agg.members as unknown[]).push(marker);
 }
 
 /** Make an aggregate optimistically versioned by default.  Splices the
@@ -903,9 +944,10 @@ function expandOneCall(
     if (isSibling(item)) siblings.push(item);
     else flat.push(item);
   }
-  // A marker macro records its name the way the same-named capability would,
-  // at the same point in the `with` list, so the tag order is unchanged.
-  if (macro.marker && hostKind === "aggregate") tagCapability(host as Aggregate, name);
+  // A marker macro records its tag the way the same-named capability would,
+  // at the same point in the header, so the tag order is unchanged.
+  if (macro.marker && hostKind === "aggregate")
+    tagCapability(host as Aggregate, typeof macro.marker === "string" ? macro.marker : name);
   spliceMembers(host, hostKind, flat, call, doc);
   if (siblings.length > 0) spliceSiblings(host, siblings, call, doc, inv, buildRef);
 }
