@@ -269,6 +269,14 @@ system S {
     expect(found.join("\n")).toMatch(/loom\.api-call-argument: .*neither/);
   });
 
+  it("refuses a form over a T-or-E write that leaves the result unmatched", async () => {
+    const found = await problems("SalesApi.shipOrder");
+    expect(found).toHaveLength(1);
+    expect(found[0]).toMatch(/^loom\.unhandled-result: .*drops its Rejected case/);
+    // The aggregate-shaped form keeps its default handling.
+    expect(await problems("of: Order, op: ship")).toEqual([]);
+  });
+
   it("refuses onResult on a form that names no api operation", async () => {
     const found = await problems(
       'of: Order, op: ship, onResult: r => match r { Order o => toast("x") }',
