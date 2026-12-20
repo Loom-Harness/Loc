@@ -95,7 +95,9 @@ async function search(source: string): Promise<string[]> {
 
 describe("the tenancy block writes the registry's search", () => {
   it("writes the query record, the match over every string field, and the paged handler", async () => {
-    const got = await search(model({ org: "has crud { name: string  slug: string  note: string? }" }));
+    const got = await search(
+      model({ org: "has crud { name: string  slug: string  note: string? }" }),
+    );
     expect(got).toEqual([
       "query SearchOrgs {\n  q: string?\n}",
       "criterion SearchOrgsMatch(q: string) of Org = this.name.toLower().contains(q.toLower()) || this.slug.toLower().contains(q.toLower())",

@@ -77,10 +77,10 @@ import { readArgBool, readArgInt, readArgRef, readArgRefs, readArgString } from 
 import type { MacroDefinition, OriginToken, ParamSpec, ParamType, RefKinds } from "./api/define.js";
 import {
   _withOrigin,
+  criterionDecl,
   emitStmt,
   eventDecl,
   field,
-  criterionDecl,
   idRef,
   letStmt,
   memberAccess,
@@ -690,23 +690,14 @@ function writeSearch(agg: Aggregate): void {
     });
   const tests = fields.map((f) => lowered(memberAccess(thisRef(), f.name)));
   const body = tests.slice(1).reduce<Expression>((acc, t) => binaryExpr(acc, "||", t), tests[0]);
-  const criterion = criterionDecl(
-    match,
-    [param(SEARCH_FIELD, primType("string"))],
-    agg.name,
-    body,
-  );
+  const criterion = criterionDecl(match, [param(SEARCH_FIELD, primType("string"))], agg.name, body);
   const record = query(name, [field(SEARCH_FIELD, primType("string", { optional: true }))]);
   const read = memberAccess(nameRef(agg.name), "all", {
     call: true,
     args: [
       callExpr(match, [
         {
-          value: binaryExpr(
-            memberAccess(nameRef("query"), SEARCH_FIELD),
-            "??",
-            stringLit(""),
-          ),
+          value: binaryExpr(memberAccess(nameRef("query"), SEARCH_FIELD), "??", stringLit("")),
         },
       ]),
     ],
