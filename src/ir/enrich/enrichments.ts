@@ -2,9 +2,10 @@ import { descriptorFor } from "../../platform/metadata.js";
 import { defaultErrorStatus, STRUCTURAL_CONFLICT_ERRORS } from "../../util/error-defaults.js";
 import { eventStreamUnionName } from "../../util/event-stream.js";
 import { plural, snake } from "../../util/naming.js";
-import { PRINCIPAL_OPERATING_ORG, TENANT_MEMBERSHIP_CAPABILITY } from "../../util/principal.js";
+import { PRINCIPAL_OPERATING_ORG } from "../../util/principal.js";
 import { isKeyLookupOp, retrievalBaseName } from "../../util/repository-contract.js";
 import { defaultInterfaceFor } from "../../util/source-types.js";
+import { membershipRole } from "../plan/membership-role.js";
 import {
   forEachGenericInstance,
   genericInstanceName,
@@ -543,9 +544,7 @@ function applyRegistrySelfScope(m: EnrichedSubdomainIR, sys: SystemIR): Enriched
   if (!hasRegistry) return m;
   // With a membership, a caller also reads the row of every org they hold an
   // active membership in, from any operating org.
-  const membership = sys.subdomains
-    .flatMap((sd) => sd.contexts.flatMap((c) => c.aggregates))
-    .find((a) => a.capabilities?.includes(TENANT_MEMBERSHIP_CAPABILITY));
+  const membership = membershipRole(sys)?.aggregate;
   const principalId: TypeIR = sys.user?.fields.find((f) => f.name === "id")?.type ?? {
     kind: "primitive",
     name: "string",
