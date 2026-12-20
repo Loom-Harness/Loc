@@ -1,8 +1,8 @@
-import { descriptorFor } from "../../platform/metadata.js";
+import { descriptorFor, factsFor } from "../../platform/metadata.js";
 import { defaultErrorStatus, STRUCTURAL_CONFLICT_ERRORS } from "../../util/error-defaults.js";
 import { eventStreamUnionName } from "../../util/event-stream.js";
 import { plural, snake } from "../../util/naming.js";
-import { PRINCIPAL_OPERATING_ORG } from "../../util/principal.js";
+import { PRINCIPAL_IS_SYSTEM, PRINCIPAL_OPERATING_ORG } from "../../util/principal.js";
 import { isKeyLookupOp, retrievalBaseName } from "../../util/repository-contract.js";
 import { defaultInterfaceFor } from "../../util/source-types.js";
 import { membershipRole } from "../plan/membership-role.js";
@@ -77,6 +77,7 @@ import {
   buildDenyFilter,
   buildRegistryMemberRead,
   buildRegistrySelfScopeFilter,
+  buildRegistrySystemRead,
   isDenyFilter,
   TENANCY_SELF_SCOPE_ORIGIN,
   tenancyClaimBinding,
@@ -312,7 +313,7 @@ function enrichSystem(
     // Level rules (`own`, `when`) and row rules compose each aggregate's read
     // and write scope (`policy-scopes.ts`); deny then ANDs on top, so it wins.
     .map((m) => applyPolicyScopes(m, sys))
-    .map((m) => applyRegistryMemberRead(m, sys))
+    .map((m) => applyRegistryReadWidening(m, sys))
     .map((m) => applyPolicyDenies(m))
     // The bundled dev Keycloak's demo tenant gets a first-boot registry row
     // whose id is the demo user's tenancy claim (#26).  See `demo-tenant.ts`.
@@ -569,19 +570,25 @@ function applyRegistrySelfScope(m: EnrichedSubdomainIR, sys: SystemIR): Enriched
   };
 }
 
-/** With a membership, a caller also READS the registry row of every org they
- *  hold an active membership in, from any operating org (#7368 Q12): the
- *  registry's tenancy slot gains `|| exists <Member> …`
- *  (`buildRegistryMemberRead`).  A write still loads only the operating org's
+/** The registry's read widenings.  With a membership, a caller also READS the
+ *  registry row of every org they hold an active membership in, from any
+ *  operating org (#7368 Q12): `|| exists <Member> …` (`buildRegistryMemberRead`).
+ *  And the system principal in a frame with no org reads every row (#7368
+ *  Q14): `|| (currentUser.isSystem && <org> == "")` (`buildRegistrySystemRead`).  A write still loads only the operating org's
  *  row (or one the write rung admits): the write scope is the slot as it stood
  *  before the widening, so a gate reading `currentUser.role` reads the role in
  *  that row's org (Q8).  Runs after the policy composition, which leaves the
  *  slot holding the floor and any rung, and before `deny`, whose write
  *  sentinel it keeps. */
-function applyRegistryMemberRead(m: EnrichedSubdomainIR, sys: SystemIR): EnrichedSubdomainIR {
-  const registry = sys.tenancy?.registryName;
+function applyRegistryReadWidening(m: EnrichedSubdomainIR, sys: SystemIR): EnrichedSubdomainIR {
+  const tenancy = sys.tenancy;
+  const registry = tenancy?.registryName;
+  if (!tenancy || !registry) return m;
   const membership = membershipRole(sys)?.aggregate;
-  if (!registry || !membership) return m;
+  const orgMember = tenancy.claimField || PRINCIPAL_OPERATING_ORG;
+  const orgType: TypeIR | undefined = tenancy.claimField
+    ? sys.user?.fields.find((f) => f.name === tenancy.claimField)?.type
+    : { kind: "primitive", name: "string" };
   const principalId: TypeIR = sys.user?.fields.find((f) => f.name === "id")?.type ?? {
     kind: "primitive",
     name: "string",
@@ -600,20 +607,31 @@ function applyRegistryMemberRead(m: EnrichedSubdomainIR, sys: SystemIR): Enriche
         let widened = false;
         walkExprDeep(prior, (x) => {
           if (x.kind === "exists" && x.ignoring !== undefined) widened = true;
+          if (x.kind === "member" && x.member === PRINCIPAL_IS_SYSTEM) widened = true;
         });
         if (widened) return agg;
-        const read = buildRegistryMemberRead(agg, membership, principalId);
-        if (!read) return agg;
-        const filters = [...agg.contextFilters];
-        filters[slot] = {
+        const or = (left: ExprIR, right: ExprIR): ExprIR => ({
           kind: "binary",
           op: "||",
-          left: prior,
-          right: read,
+          left,
+          right,
           leftType: bool,
           rightType: bool,
           resultType: bool,
-        };
+        });
+        const member = membership && buildRegistryMemberRead(agg, membership, principalId);
+        // The system principal's read of every org renders on the live
+        // targets; a frozen host keeps the scope it was locked with.
+        const hosts = sys.deployables.filter((d) => d.contextNames.includes(ctx.name));
+        const live = hosts.length > 0 && hosts.every((d) => factsFor(d.platform)?.frozen === false);
+        const system = live && orgType ? buildRegistrySystemRead(orgMember, orgType) : undefined;
+        if (!member && !system) return agg;
+        const widenedScope = [member, system].reduce<ExprIR>(
+          (acc, x) => (x ? or(acc, x) : acc),
+          prior,
+        );
+        const filters = [...agg.contextFilters];
+        filters[slot] = widenedScope;
         return {
           ...agg,
           contextFilters: filters,

@@ -12,6 +12,7 @@ import { cachePlanFor } from "../../../ir/plan/cache.js";
 import { hostedPartnerLink, systemHasCrossOrgEmits } from "../../../ir/plan/cross-org-emit.js";
 import { deliveryRows } from "../../../ir/plan/delivery.js";
 import { keepsIdempotencyStore } from "../../../ir/plan/effect-key.js";
+import { orglessEventNames } from "../../../ir/plan/event-org.js";
 import { gatheredRead, subdomainLookup } from "../../../ir/plan/gathered-read.js";
 import {
   bodyIsolation,
@@ -2407,7 +2408,13 @@ export function generateTypeScriptForContexts(
   if (hasChannels) {
     out.set(
       NODE_FILES.channels,
-      renderChannelsModule(channelBindings, merged.events, valueObjectPool(merged), authRequired),
+      renderChannelsModule(
+        channelBindings,
+        merged.events,
+        valueObjectPool(merged),
+        authRequired,
+        orglessEventNames(system.sys),
+      ),
     );
   }
   // A broker consumer runs when a hosted reactor, event-triggered create or

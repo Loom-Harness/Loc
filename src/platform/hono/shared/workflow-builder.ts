@@ -83,6 +83,7 @@ import {
 import { crossOrgEmits, systemHasCrossOrgEmits } from "../../../ir/plan/cross-org-emit.js";
 import { servesDerivedRoute } from "../../../ir/plan/derived-surface.js";
 import { apiCallSteps, EFFECT_KEY_HEADER } from "../../../ir/plan/effect-key.js";
+import { orglessEventNames } from "../../../ir/plan/event-org.js";
 import {
   type BodyGatePlan,
   bodyGatePlan,
@@ -2323,6 +2324,7 @@ function emitSubscriptionHandlers(
       delivery.size > 0 ? destinations : undefined,
       usingMikro && carriesOrigin,
       commands,
+      carriesOrigin && sys !== undefined ? orglessEventNames(sys) : new Set(),
     ),
   );
   if (durable.size > 0) {
@@ -2435,9 +2437,16 @@ function emitOutboxMachinery(
   // key when the deployable carries auth (ruling D1).  An event raised across
   // orgs keeps the origin it was raised with (`crossOrgEmits`).
   const crossOrg = carriesOrigin && sys !== undefined && systemHasCrossOrgEmits(sys);
-  const originOf = crossOrg
+  const raised = crossOrg
     ? `${ref(tsNamed(authModule("middleware"), "raisedOrigin"))}(event)`
     : "currentEventOrigin()";
+  // An org-less event carries no org: its relayed reaction runs tenant-less.
+  const orgless = carriesOrigin && sys !== undefined ? orglessEventNames(sys) : new Set<string>();
+  const shared = [...durable].filter((t) => orgless.has(t)).sort();
+  const originOf =
+    shared.length === 0
+      ? raised
+      : `(${JSON.stringify(shared)}.includes(event.type) ? ${ref(tsNamed(authModule("middleware"), "orglessOrigin"))}(${raised}) : ${raised})`;
   const captured = carriesOrigin
     ? `{ ...event, ${DELIVERY_ENVELOPE.originKey}: ${originOf} }`
     : "event";
@@ -3620,6 +3629,10 @@ function emitDispatcherFactory(
   /** The command each handler runs in, by handler name; a handler absent
    *  from it runs in none. */
   commands: ReadonlyMap<string, string> = new Map(),
+  /** The org-less (shared) events: a reaction to one runs in a frame of its
+   *  own whose principal is the system principal with no org
+   *  (docs/tenancy.md → "Tenant-less bodies"), whichever org raised it. */
+  orgless: ReadonlySet<string> = new Set(),
 ): string[] {
   const out: string[] = [];
   // Reactor failure isolation (H-28, workflow.md § "Reactor failures").  The
@@ -3679,9 +3692,12 @@ function emitDispatcherFactory(
         command === undefined
           ? `${fn}(db, dispatcher, event)`
           : `${ref(tsNamed(obsModule("command"), "runCommand"))}(${JSON.stringify(command)}, () => ${fn}(db, dispatcher, event))`;
-      const run = `await runReactor(opts, "${fn}", event, () => ${
-        systemFrame ? `runAsEventOrigin(currentEventOrigin(), () => ${call})` : call
-      });`;
+      const frame = orgless.has(event)
+        ? `runAsEventOrigin(${ref(tsNamed(authModule("middleware"), "orglessOrigin"))}(currentEventOrigin()), () => ${call})`
+        : systemFrame
+          ? `runAsEventOrigin(currentEventOrigin(), () => ${call})`
+          : call;
+      const run = `await runReactor(opts, "${fn}", event, () => ${frame});`;
       if (!destinations) {
         out.push(`          ${run}`);
         continue;

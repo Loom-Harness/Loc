@@ -22,12 +22,34 @@
             "id": "<volatile:key>",
             "org": "<uuid>",
             "owner": "ann@acme.test",
-            "rowVersion": 1
+            "rowVersion": 1,
+            "seen": "<uuid>"
+          },
+          {
+            "id": "<volatile:key>",
+            "org": "<uuid>",
+            "owner": "ann@acme.test",
+            "rowVersion": 1,
+            "seen": "<uuid>"
+          },
+          {
+            "id": "<volatile:key>",
+            "org": "<uuid>",
+            "owner": "ann@acme.test",
+            "rowVersion": 1,
+            "seen": "<uuid>"
+          },
+          {
+            "id": "<volatile:key>",
+            "org": "<uuid>",
+            "owner": "ann@acme.test",
+            "rowVersion": 1,
+            "seen": "<uuid>"
           }
         ],
         "page": 1,
         "pageSize": 20,
-        "total": 1,
+        "total": 4,
         "totalPages": 1
       }
     },
@@ -51,23 +73,202 @@
             "id": "<volatile:key>",
             "org": "<uuid>",
             "owner": "ann@acme.test",
-            "rowVersion": 1
+            "rowVersion": 1,
+            "seen": "<uuid>"
+          },
+          {
+            "id": "<volatile:key>",
+            "org": "<uuid>",
+            "owner": "ann@acme.test",
+            "rowVersion": 1,
+            "seen": "<uuid>"
+          },
+          {
+            "id": "<volatile:key>",
+            "org": "<uuid>",
+            "owner": "ann@acme.test",
+            "rowVersion": 1,
+            "seen": "<uuid>"
+          },
+          {
+            "id": "<volatile:key>",
+            "org": "<uuid>",
+            "owner": "ann@acme.test",
+            "rowVersion": 1,
+            "seen": "<uuid>"
           },
           {
             "id": "<volatile:key>",
             "org": "<uuid>",
             "owner": null,
-            "rowVersion": 1
+            "rowVersion": 1,
+            "seen": "<uuid>"
+          },
+          {
+            "id": "<volatile:key>",
+            "org": "<uuid>",
+            "owner": null,
+            "rowVersion": 1,
+            "seen": "<uuid>"
+          },
+          {
+            "id": "<volatile:key>",
+            "org": "<uuid>",
+            "owner": null,
+            "rowVersion": 1,
+            "seen": "<uuid>"
+          },
+          {
+            "id": "<volatile:key>",
+            "org": "<uuid>",
+            "owner": null,
+            "rowVersion": 1,
+            "seen": "<uuid>"
+          },
+          {
+            "id": "<volatile:key>",
+            "org": "<uuid>",
+            "owner": null,
+            "rowVersion": 1,
+            "seen": "<uuid>"
           }
         ],
         "page": 1,
         "pageSize": 20,
-        "total": 2,
+        "total": 9,
         "totalPages": 1
       }
     },
     {
       "seq": 4,
+      "method": "POST",
+      "path": "/api/orgs",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 5,
+      "method": "GET",
+      "path": "/api/foundings",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "id": "<volatile:key>",
+            "org": "<uuid>",
+            "owner": "ann@acme.test",
+            "rowVersion": 1,
+            "seen": "<uuid>"
+          },
+          {
+            "id": "<volatile:key>",
+            "org": "<uuid>",
+            "owner": "ann@acme.test",
+            "rowVersion": 1,
+            "seen": "<uuid>"
+          },
+          {
+            "id": "<volatile:key>",
+            "org": "<uuid>",
+            "owner": "ann@acme.test",
+            "rowVersion": 1,
+            "seen": "<uuid>"
+          },
+          {
+            "id": "<volatile:key>",
+            "org": "<uuid>",
+            "owner": "ann@acme.test",
+            "rowVersion": 1,
+            "seen": "<uuid>"
+          },
+          {
+            "id": "<volatile:key>",
+            "org": "<uuid>",
+            "owner": null,
+            "rowVersion": 1,
+            "seen": "<uuid>"
+          },
+          {
+            "id": "<volatile:key>",
+            "org": "<uuid>",
+            "owner": null,
+            "rowVersion": 1,
+            "seen": "<uuid>"
+          },
+          {
+            "id": "<volatile:key>",
+            "org": "<uuid>",
+            "owner": null,
+            "rowVersion": 1,
+            "seen": "<uuid>"
+          },
+          {
+            "id": "<volatile:key>",
+            "org": "<uuid>",
+            "owner": null,
+            "rowVersion": 1,
+            "seen": "<uuid>"
+          },
+          {
+            "id": "<volatile:key>",
+            "org": "<uuid>",
+            "owner": null,
+            "rowVersion": 1,
+            "seen": "<uuid>"
+          },
+          {
+            "id": "<volatile:key>",
+            "org": "<uuid>",
+            "owner": null,
+            "rowVersion": 1,
+            "seen": "<uuid>"
+          },
+          {
+            "id": "<volatile:key>",
+            "org": "<uuid>",
+            "owner": null,
+            "rowVersion": 1,
+            "seen": "<uuid>"
+          },
+          {
+            "id": "<volatile:key>",
+            "org": "<uuid>",
+            "owner": null,
+            "rowVersion": 1,
+            "seen": "<uuid>"
+          },
+          {
+            "id": "<volatile:key>",
+            "org": "<uuid>",
+            "owner": null,
+            "rowVersion": 1,
+            "seen": "<uuid>"
+          },
+          {
+            "id": "<volatile:key>",
+            "org": "<uuid>",
+            "owner": null,
+            "rowVersion": 1,
+            "seen": "<uuid>"
+          },
+          {
+            "id": "<volatile:key>",
+            "org": "<uuid>",
+            "owner": null,
+            "rowVersion": 1,
+            "seen": "<uuid>"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 15,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 6,
       "method": "GET",
       "path": "/api/orgs/{id}",
       "status": 200,
@@ -78,7 +279,7 @@
       }
     },
     {
-      "seq": 5,
+      "seq": 7,
       "method": "GET",
       "path": "/api/orgs",
       "status": 200,
@@ -102,7 +303,7 @@
       }
     },
     {
-      "seq": 6,
+      "seq": 8,
       "method": "POST",
       "path": "/api/orgs/{id}/update",
       "status": 404,
@@ -119,7 +320,7 @@
       }
     },
     {
-      "seq": 7,
+      "seq": 9,
       "method": "GET",
       "path": "/api/orgs/{id}",
       "status": 200,
@@ -130,7 +331,7 @@
       }
     },
     {
-      "seq": 8,
+      "seq": 10,
       "method": "GET",
       "path": "/api/orgs/{id}",
       "status": 404,
@@ -147,7 +348,7 @@
       }
     },
     {
-      "seq": 9,
+      "seq": 11,
       "method": "PATCH",
       "path": "/api/orgs",
       "status": 405,
@@ -161,7 +362,7 @@
       }
     },
     {
-      "seq": 10,
+      "seq": 12,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -175,7 +376,7 @@
       }
     },
     {
-      "seq": 11,
+      "seq": 13,
       "method": "POST",
       "path": "/api/orgs",
       "status": 400,
@@ -189,7 +390,7 @@
       }
     },
     {
-      "seq": 12,
+      "seq": 14,
       "method": "GET",
       "path": "/api/auth/me",
       "status": 200,
