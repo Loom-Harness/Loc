@@ -418,5 +418,7 @@ export function prepareAppShellVM(
     // The recovery link, shared by the error boundary's button and the 404's
     // anchor.  The 404's "← " prefix stays literal in the template.
     backToHomeText: shellChromeText("backToHome", i18nEnabled),
+    reloadText: shellChromeText("reload", i18nEnabled),
+    crashReferenceText: shellChromeText("crashReference", i18nEnabled),
   };
 }

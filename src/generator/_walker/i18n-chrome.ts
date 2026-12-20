@@ -415,6 +415,10 @@ export interface FormSentenceScope {
    *  a sign-in screen and the forbidden view), so {@link SESSION_VIEW_CHROME}
    *  belongs in the catalog. */
   readonly sessionView?: boolean;
+  /** The rendering frontend draws the crash panel (a page that crashed, its
+   *  correlation id and a reload action), so {@link CRASH_PANEL_CHROME} belongs
+   *  in the catalog. */
+  readonly crashPanel?: boolean;
   /** The rendering target emits {@link FALLBACK_LABEL_CHROME} placeholders. */
   readonly fallbackLabels?: boolean;
   /** The rendering frontend labels an untitled page by its name, so that page's
@@ -681,6 +685,14 @@ export const APP_SHELL_CHROME: Record<string, string> = {
   [chromeKey("routeLoading")]: "Loading",
 };
 
+/** The crash panel's chrome: the page that crashed shows the correlation id of
+ *  this page load and a reload action.  Drawn by the reference shell only, so
+ *  merged only for a ui that frontend renders (`FormSentenceScope.crashPanel`). */
+export const CRASH_PANEL_CHROME: Record<string, string> = {
+  [chromeKey("reload")]: "Reload",
+  [chromeKey("crashReference")]: "Reference",
+};
+
 /** Chrome a FORM renders — currently the id/enum picker's "Select…".
  *
  *  Not in `CHROME_BY_PRIMITIVE`, and the distinction is the whole design.  A
@@ -852,6 +864,7 @@ export function chromeMergedWhenEnabled(
   };
   if (scope?.authGate) Object.assign(out, AUTH_GATE_CHROME);
   if (scope?.sessionView) Object.assign(out, SESSION_VIEW_CHROME);
+  if (scope?.crashPanel) Object.assign(out, CRASH_PANEL_CHROME);
   if (ui && uiUsesProvenanceInfo(ui)) Object.assign(out, PROVENANCE_CHROME);
   if (ui) {
     for (const name of sentenceChromeNamesForUi(ui, scope)) {

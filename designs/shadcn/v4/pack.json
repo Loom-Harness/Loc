@@ -104,6 +104,7 @@
     "primitive-file-upload": "primitive-file-upload.hbs"
   },
   "sentenceChrome": ["addItem", "operationSucceeded", "created", "completed"],
+  "crashPanel": true,
   "chrome": {
     "signOut": "Sign out",
     "arrayUnsupported": "(arrays not yet supported in forms)",

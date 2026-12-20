@@ -54,6 +54,9 @@ export interface PackManifest {
    *  `{{{successMessage}}}` / `{{{addItemLabel}}}` tokens.  A catalog carries
    *  such a sentence only for a pack that declares its base here. */
   sentenceChrome?: string[];
+  /** The pack's shell draws the crash panel (correlation id + reload), so its
+   *  chrome joins the catalog. */
+  crashPanel?: boolean;
   /** Pack family name — informational, e.g. "mantine", "shadcn",
    *  "coreComponents".  Used in error messages; resolution is by
    *  directory layout, not by this field. */
