@@ -37,7 +37,7 @@ system S {
   subdomain D { context Vault has handlers {
     aggregate Secret {
       body: string
-      create() { requires currentUser.role == admin }
+      create() requires currentUser.role == admin { }
     }
     ${opts.readGate ? `policy { read Secret requires ${opts.readGate} }` : ""}
   } }

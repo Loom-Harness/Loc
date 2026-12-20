@@ -98,7 +98,7 @@ system Acme {
         placedAt: datetime
         contains lines: Line[]
         entity Line { team: Team id  qty: int }
-        create() { requires true }
+        create() requires true { }
       }
     }
   }

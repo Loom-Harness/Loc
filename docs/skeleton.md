@@ -88,7 +88,7 @@ The shell reads the contract, not the model's routes: what it mounts is exactly 
 // brief: briefs/Invoice.writeOff.md
 // Runs the operation `writeOff` on one `Invoice` row (context `Desk`), loaded by the path's id, and saves the row.
 // 1. Authentication — 401.
-// 2. requires `currentUser.role == "agent"` — 403.
+// 2. requires `currentUser.role == agent` — 403.
 // 3. Load the row by id through the read scope — 404 `problem.not-found` when it is missing or outside the caller's scope.
 mount(app, operations.writeOffInvoice, async ({ c, user, params }) => {
   if (user.role !== "agent") return problem(c, "forbidden", "forbidden");

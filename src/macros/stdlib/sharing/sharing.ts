@@ -1,4 +1,4 @@
-// `shareable` (D-SHARING) — what `has shareable` on aggregate X unfolds to,
+// `sharing` (D-SHARING) — what `has sharing` on aggregate X unfolds to,
 // as plain declarations the macro emits as SIBLINGS of X (into X's context):
 //
 //   aggregate XShare is tenantOwned { x, user, write, revoked,
@@ -103,7 +103,7 @@ const kindIs = (row: string, kind: string): Expression =>
     memberAccess(nameRef(SHARE_GRANTEE_KIND), kind),
   );
 
-/** The context members `has shareable` on `aggName` unfolds to. */
+/** The context members `has sharing` on `aggName` unfolds to. */
 function shareableMembers(aggName: string, opts: ShareableOptions): ContextMember[] {
   const n = shareNames(aggName);
   const partners = opts.partners;
@@ -336,14 +336,14 @@ function shareableMembers(aggName: string, opts: ShareableOptions): ContextMembe
   ];
 }
 
-/** `aggregate X has shareable`: emits X's share surface beside X.  A marker:
- *  X keeps the `shareable` tag that `allow share on X`, the share gates and
+/** `aggregate X has sharing`: emits X's share surface beside X.  A marker:
+ *  X is tagged `shareable`, the tag that `allow share on X`, the share gates and
  *  the target-capability rows key on.  Without a tenancy there is no
  *  grantee org, so it is refused (`loom.shareable-no-tenancy`). */
 export default defineMacro({
-  name: "shareable",
+  name: "sharing",
   target: "aggregate",
-  marker: true,
+  marker: "shareable",
   params: {
     /** The partnership aggregate (`partnership using P` in the tenancy
      *  block): an org grantee must be a partner of the sharer's org, and an org

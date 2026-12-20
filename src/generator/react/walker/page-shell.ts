@@ -896,7 +896,7 @@ function renderFormOpWiring(
     triggerPrimary: state.triggerPrimary,
     // `when`-gated op: a component-owned trigger (shadcn/mui/chakra) takes
     // `disabled` + `disabledReason` props from the call site.
-    gated: state.gate !== undefined,
+    gated: state.gate !== undefined || state.triggerGated === true,
     destructured: (() => {
       // Scan the rendered field markup to keep only the destructured
       // pieces the form actually references — when every field is wired

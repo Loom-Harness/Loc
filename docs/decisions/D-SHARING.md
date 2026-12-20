@@ -61,15 +61,15 @@ already renders.
    reference a row the caller cannot read: its id is returned, and a dereferenced
    read of the target yields nothing, like any read of an invisible row.
 
-5. **`shareable` is a marker macro that emits plain Loom beside its host.**
-   `has shareable` on aggregate `X` tags `X` and emits (`src/macros/stdlib/shareable/`) an ordinary share aggregate (`XShare`), two policy
+5. **`sharing` is a marker macro that emits plain Loom beside its host.**
+   `has sharing` on aggregate `X` tags `X` and emits (`src/macros/stdlib/sharing/`) an ordinary share aggregate (`XShare`), two policy
    functions (`XGranteeIsMe`, `XSharedWithMe`) and two rules (grantees read the
    shares addressed to them; `X` is readable where `XSharedWithMe`) — `unfold` ejects editable source; nothing is hidden machinery.
    Every emitted name carries `X`, so two shareable aggregates never collide; the
    grantee-kind enum `ShareGranteeKind` is a stdlib built-in.
    - A plain `shareable` stays in the row's org: its share names one person
      (`user`), and counts only while that person operates in the row's org.
-   - `shareable(partners: P)` is what leaves the org. Its grantee is a
+   - `sharing(partners: P)` is what leaves the org. Its grantee is a
      **kind**, not an include-below flag, so every kind carries exactly the
      data it needs: `org` (that one org, a partner of the sharer's org), `user`
      (a person of the row's org). The protection is `allow share on X`, write
@@ -122,22 +122,20 @@ already renders.
 
 ```ddd
 context Catalog {
-  aggregate Category is tenantOwned has shareable { name: string }
+  aggregate Category is tenantOwned has sharing { name: string }
   aggregate Product is tenantOwned { name: string  category: Category id }
   aggregate Note is tenantOwned, auditable { body: string }
 
-  // what `has shareable` on Category unfolds to:
+  // what `has sharing` on Category unfolds to:
   aggregate CategoryShare is tenantOwned {
     category: Category id
     user: guid                // the system's `user { id: … }` type: the principal has no aggregate to name
     write: bool
     revoked: bool = false
-    create(category: Category id, user: guid, write: bool) {
-      requires exists Category for write as x where x.id == category && x.tenantId == organizationContext.org
+    create(category: Category id, user: guid, write: bool) requires exists Category for write as x where x.id == category && x.tenantId == organizationContext.org {
       emit CategoryShared { share: id, category: category }
     }
-    operation revoke() {
-      requires exists Category for write as x where x.id == category && x.tenantId == organizationContext.org
+    operation revoke() requires exists Category for write as x where x.id == category && x.tenantId == organizationContext.org {
       revoked := true
       emit CategoryUnshared { share: id, category: category }
     }
@@ -244,7 +242,7 @@ rules: it under-shows a grantee's rows and never leaks one.
 **Affects.** `docs/auth.md` (policy block, named policy functions, read gates),
 `docs/tenancy.md` (the ladder) — each rewritten by the slice that lands the
 behaviour; `src/language/ddd.langium` (policy rules, `exists`);
-`src/macros/stdlib/shareable/` (the `shareable` macro and what it emits),
+`src/macros/stdlib/sharing/` (the `shareable` macro and what it emits),
 `src/language/builtin-libraries.ts` (`ShareGranteeKind`); the read-scope enrichment and the five
 backends' scope renderers; the walker (Share primitive) and every design pack.
 

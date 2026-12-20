@@ -37,19 +37,17 @@ const DOMAIN = `
       a6: string?
       derived display: string = number + " " + subject
       derived isOpen: bool = status != Closed
-      create(number: string, subject: string, customer: Customer id) { requires currentUser.role == agent }
-      operation retitle(subject: string) when isOpen {
-        requires currentUser.role == agent
+      create(number: string, subject: string, customer: Customer id) requires currentUser.role == agent { }
+      operation retitle(subject: string) requires currentUser.role == agent when isOpen {
         this.subject := subject
       }
-      operation close() when isOpen {
-        requires currentUser.role == agent || currentUser.customerId == customer
+      operation close() requires currentUser.role == agent || currentUser.customerId == customer when isOpen {
         status := Closed
       }
     }
     aggregate Tag {
       weight: int
-      operation bump() { requires true  weight := weight + 1 }
+      operation bump() requires true { weight := weight + 1 }
     }
     criterion TicketsUnassigned of Ticket = status == Open
     criterion TicketsMine of Ticket = customer == currentUser.customerId

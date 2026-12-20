@@ -44,8 +44,7 @@ system PolicyRowRules {
         category: Category id
         grantee: string
         write: bool
-        create(category: Category id, grantee: string, write: bool) {
-          requires exists Category for write as c where c.id == category
+        create(category: Category id, grantee: string, write: bool) requires exists Category for write as c where c.id == category {
           category := category
           grantee := grantee
           write := write

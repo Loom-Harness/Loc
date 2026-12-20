@@ -157,23 +157,25 @@ export function checkOperation(op: Operation, agg: Aggregate, accept: Validation
   // `this` resource.  Unlike `when`, params ARE in scope (an authz decision is
   // routinely arg-aware).  It types to bool exactly like an in-body `requires`
   // statement (which is what it lowers to); a non-bool gate is rejected here.
-  if (op.gate) {
-    const gt = typeOf(op.gate, env);
+  op.gates.forEach((gate, index) => {
+    const gt = typeOf(gate, env);
     if (gt.kind !== "primitive" || gt.name !== "bool") {
       accept("error", diagMessage("loom.requires-not-bool", { actual: typeToString(gt) }), {
         node: op,
-        property: "gate",
+        property: "gates",
+        index,
         code: "loom.requires-not-bool",
       });
     }
-    if (op.private) {
+    if (op.private && index === 0) {
       accept("warning", diagMessage("loom.requires-private-operation", { name: op.name }), {
         node: op,
-        property: "gate",
+        property: "gates",
+        index,
         code: "loom.requires-private-operation",
       });
     }
-  }
+  });
 
   for (const stmt of op.body) {
     env = checkStatement(stmt, agg, op, env, accept);
@@ -188,6 +190,17 @@ function checkActionBody(node: Create | Destroy, agg: Aggregate, accept: Validat
   const bindings = new Map<string, { type: Ty; origin: AstNode }>();
   for (const p of node.params) bindings.set(p.name, { type: paramType(p), origin: p });
   let env: Env = makeEnv(envForAggregate(agg), bindings, { aggregate: agg });
+  node.gates.forEach((gate, index) => {
+    const gt = typeOf(gate, env);
+    if (gt.kind !== "primitive" || gt.name !== "bool") {
+      accept("error", diagMessage("loom.requires-not-bool", { actual: typeToString(gt) }), {
+        node,
+        property: "gates",
+        index,
+        code: "loom.requires-not-bool",
+      });
+    }
+  });
   for (const stmt of node.body) {
     env = checkStatement(stmt, agg, node, env, accept);
   }
@@ -628,7 +641,7 @@ export function checkPredicateSlotArgs(model: Model, accept: ValidationAcceptor)
       visit((node as PolicyDecl).body);
       for (const r of (node as PolicyDecl).rules) visit(r.gate);
     } else if (isOperation(node)) {
-      visit((node as Operation).gate);
+      for (const g of (node as Operation).gates) visit(g);
       visit((node as Operation).when);
     } else if (isSavePrecondition(node)) {
       // A save-time precondition is a declaration site too, typed against

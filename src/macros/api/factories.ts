@@ -93,6 +93,7 @@ import {
   isEntityPart,
   isNamedType,
   isProperty,
+  isRequiresStmt,
   isStampDecl,
   isSubdomain,
 } from "../../language/generated/ast.js";
@@ -360,6 +361,26 @@ export function param(name: string, type: TypeRef): Parameter {
   return p;
 }
 
+/** Split a body's leading run of `requires` statements off as header gates:
+ *  a gate lives in the declaration header (`loom.requires-in-body`), so a
+ *  factory handed a body that starts with `requires` builds the header form.
+ *  Each statement becomes one header clause, which lowers to the same leading
+ *  `requires` it was. */
+function headerGates(body: Statement[]): { gates: Expression[]; body: Statement[] } {
+  let i = 0;
+  while (i < body.length && isRequiresStmt(body[i])) i++;
+  return {
+    gates: body.slice(0, i).map((s) => (s as RequiresStmt).expr),
+    body: body.slice(i),
+  };
+}
+
+function attachGates(node: { $type: string }, gates: readonly Expression[]): void {
+  gates.forEach((g, i) => {
+    setContainer(g, node, "gates", i);
+  });
+}
+
 /** An operation declaration.  `body` is a (possibly empty) array
  * of statements.  Trait macros that only need to declare operations
  * pass `body: []`; statement-building factories live alongside
@@ -367,15 +388,18 @@ export function param(name: string, type: TypeRef): Parameter {
 export function operation(
   name: string,
   params: Parameter[],
-  body: Statement[],
+  rawBody: Statement[],
   opts: { private?: boolean; extern?: boolean; audited?: boolean } = {},
 ): Operation {
   const origin = currentOrigin();
+  const split = headerGates(rawBody);
+  const body = split.body;
   const op: Operation = tag(
     mkOperation({
       $type: "Operation",
       name,
       params,
+      gates: split.gates,
       body,
       private: opts.private ?? false,
       extern: opts.extern ?? false,
@@ -386,6 +410,7 @@ export function operation(
   params.forEach((p, i) => {
     setContainer(p, op, "params", i);
   });
+  attachGates(op, split.gates);
   body.forEach((s, i) => {
     setContainer(s, op, "body", i);
   });
@@ -399,15 +424,18 @@ export function operation(
  * `operation()` but builds a `Create` AST node. */
 export function create(
   params: Parameter[],
-  body: Statement[],
+  rawBody: Statement[],
   opts: { name?: string; audited?: boolean } = {},
 ): Create {
   const origin = currentOrigin();
+  const split = headerGates(rawBody);
+  const body = split.body;
   const node: Create = tag(
     mkCreate({
       $type: "Create",
       name: opts.name,
       params,
+      gates: split.gates,
       body,
       // The callable modifier surface is uniform since M-T5.21 (one
       // `CallableSigModifiers` fragment at every site), so a macro-built node
@@ -421,6 +449,7 @@ export function create(
   params.forEach((p, i) => {
     setContainer(p, node, "params", i);
   });
+  attachGates(node, split.gates);
   body.forEach((s, i) => {
     setContainer(s, node, "body", i);
   });
@@ -433,16 +462,19 @@ export function create(
  * actual removal.  Mirrors `operation()` but builds a `Destroy`
  * AST node. */
 export function destroy(
-  body: Statement[] = [],
+  rawBody: Statement[] = [],
   opts: { name?: string; params?: Parameter[]; audited?: boolean } = {},
 ): Destroy {
   const origin = currentOrigin();
   const params = opts.params ?? [];
+  const split = headerGates(rawBody);
+  const body = split.body;
   const node: Destroy = tag(
     mkDestroy({
       $type: "Destroy",
       name: opts.name,
       params,
+      gates: split.gates,
       body,
       private: false,
       extern: false,
@@ -453,6 +485,7 @@ export function destroy(
   params.forEach((p, i) => {
     setContainer(p, node, "params", i);
   });
+  attachGates(node, split.gates);
   body.forEach((s, i) => {
     setContainer(s, node, "body", i);
   });
@@ -799,10 +832,12 @@ export function notFoundStmt(detail?: string): NotFoundStmt {
 export function commandHandler(
   name: string,
   params: Parameter[],
-  body: Statement[],
+  rawBody: Statement[],
   opts: { returnType?: TypeRef } = {},
 ): CommandHandler & ContextMember {
   const origin = currentOrigin();
+  const split = headerGates(rawBody);
+  const body = split.body;
   const node: CommandHandler = tag(
     mkCommandHandler({
       $type: "CommandHandler",
@@ -811,6 +846,7 @@ export function commandHandler(
       extern: false,
       audited: false,
       params,
+      gates: split.gates,
       body,
       ...(opts.returnType ? { returnType: opts.returnType } : {}),
     }),
@@ -819,6 +855,7 @@ export function commandHandler(
   params.forEach((p, i) => {
     setContainer(p, node, "params", i);
   });
+  attachGates(node, split.gates);
   body.forEach((s, i) => {
     setContainer(s, node, "body", i);
   });
@@ -835,9 +872,11 @@ export function queryHandler(
   name: string,
   params: Parameter[],
   returnType: TypeRef,
-  body: Statement[],
+  rawBody: Statement[],
 ): QueryHandler & ContextMember {
   const origin = currentOrigin();
+  const split = headerGates(rawBody);
+  const body = split.body;
   const node: QueryHandler = tag(
     mkQueryHandler({
       $type: "QueryHandler",
@@ -846,6 +885,7 @@ export function queryHandler(
       extern: false,
       audited: false,
       params,
+      gates: split.gates,
       returnType,
       body,
     }),
@@ -854,6 +894,7 @@ export function queryHandler(
   params.forEach((p, i) => {
     setContainer(p, node, "params", i);
   });
+  attachGates(node, split.gates);
   body.forEach((s, i) => {
     setContainer(s, node, "body", i);
   });
@@ -2168,14 +2209,17 @@ export function workflowDecl(
 /** A workflow starter `create(<params>) [by <correlation>] { <body> }`. */
 export function workflowCreate(
   params: Parameter[],
-  body: Statement[],
+  rawBody: Statement[],
   opts: { correlation?: Expression } = {},
 ): WorkflowCreateDecl {
   const origin = currentOrigin();
+  const split = headerGates(rawBody);
+  const body = split.body;
   const node: WorkflowCreateDecl = tag(
     mkAst<WorkflowCreateDecl>({
       $type: "WorkflowCreateDecl",
       params,
+      gates: split.gates,
       body,
       private: false,
       extern: false,
@@ -2188,6 +2232,7 @@ export function workflowCreate(
     setContainer(p, node, "params", i);
   });
   if (opts.correlation) setContainer(opts.correlation, node, "correlation");
+  attachGates(node, split.gates);
   body.forEach((s, i) => {
     setContainer(s, node, "body", i);
   });

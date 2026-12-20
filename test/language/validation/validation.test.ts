@@ -1125,7 +1125,7 @@ describe("validation", () => {
       const { errors } = await parse(`
         system S {
           ui WebApp {
-            component DetailView(heading: slot, primaryAction: slot) {
+            component DetailCard(heading: slot, primaryAction: slot) {
               body: Stack { heading, primaryAction }
             }
           }
@@ -2054,8 +2054,7 @@ describe("Loom IR validation (post-lowering)", async () => {
       context T {
         aggregate Order {
           status: string
-          operation cancel() {
-            requires "not-a-bool"
+          operation cancel() requires "not-a-bool" {
             status := "cancelled"
           }
         }
@@ -2076,8 +2075,7 @@ describe("Loom IR validation (post-lowering)", async () => {
           context Orders {
             aggregate Order {
               status: string
-              operation cancel() {
-                requires currentUser.role == manager
+              operation cancel() requires currentUser.role == manager {
                 precondition status != "cancelled"
                 status := "cancelled"
               }

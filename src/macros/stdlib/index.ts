@@ -6,20 +6,21 @@ import crud from "./crud.macro.js";
 import multitenancy from "./multitenancy.macro.js";
 import partnership from "./partnership/partnership.macro.js";
 import dashboard from "./scaffold/dashboard.macro.js";
+import disclosuresHandler from "./scaffold/disclosuresHandler.macro.js";
+import disclosuresRoute from "./scaffold/disclosuresRoute.macro.js";
 import getHandler from "./scaffold/getHandler.macro.js";
 import getRoute from "./scaffold/getRoute.macro.js";
 import handlers from "./scaffold/handlers.macro.js";
 import pagedHandler from "./scaffold/pagedHandler.macro.js";
 import pagedRoute from "./scaffold/pagedRoute.macro.js";
+import pages from "./scaffold/pages.macro.js";
 import routes from "./scaffold/routes.macro.js";
 import scaffold from "./scaffold/scaffold.macro.js";
 import scaffoldAggregate from "./scaffold/scaffoldAggregate.macro.js";
 import scaffoldContext from "./scaffold/scaffoldContext.macro.js";
-import scaffoldDisclosures from "./scaffold/scaffoldDisclosures.macro.js";
-import scaffoldDisclosuresApi from "./scaffold/scaffoldDisclosuresApi.macro.js";
 import scaffoldSubdomain from "./scaffold/scaffoldSubdomain.macro.js";
 import scaffoldWorkflow from "./scaffold/scaffoldWorkflow.macro.js";
-import shareable from "./shareable/shareable.js";
+import sharing from "./sharing/sharing.js";
 import softDelete from "./softDelete/softDelete.macro.js";
 import softDeleteByDefault from "./softDelete/softDeleteByDefault.macro.js";
 import tenantMembership from "./tenantMembership/tenantMembership.js";
@@ -58,11 +59,13 @@ export function loadStdlibMacros(): void {
   // scaffoldContext → scaffoldAggregate / Workflow.
   registerMacro(scaffoldAggregate);
   registerMacro(scaffoldWorkflow);
-  registerMacro(scaffoldDisclosures);
-  registerMacro(scaffoldDisclosuresApi);
+  registerMacro(disclosuresHandler);
+  registerMacro(disclosuresRoute);
   registerMacro(scaffoldContext);
   registerMacro(scaffoldSubdomain);
   registerMacro(scaffold);
+  // The live target's pages, built from the apis a ui calls.
+  registerMacro(pages);
   // Explicit application/transport scaffolds (unfoldable-api-derivation.md, A3):
   // `handlers` (context) emits the commandHandlers; `routes` (api)
   // emits the routes that bind to them.
@@ -86,7 +89,7 @@ export function loadStdlibMacros(): void {
   // emit — the `pagedHandler`/`pagedRoute` split, applied again.
   registerMacro(dashboard);
   // Row sharing (D-SHARING): emits the share surface as siblings of its host.
-  registerMacro(shareable);
+  registerMacro(sharing);
   // Tenant membership: the member surface plus the erase-everywhere fan-out.
   registerMacro(tenantMembership);
   // Partnership between orgs: the `partnership using` aggregate, a row in each

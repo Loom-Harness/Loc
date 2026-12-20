@@ -63,8 +63,7 @@ system Helpdesk {
       // customer id comes from the verified principal, not the request.
       workflow openTicket requires currentUser.role == agent {
         ticket: Ticket id
-        create(number: string, subject: string, description: string, priority: Priority, customer: Customer id) {
-          requires currentUser.customerId == customer
+        create(number: string, subject: string, description: string, priority: Priority, customer: Customer id) requires currentUser.customerId == customer {
           let t = Ticket.create(number: number, subject: subject, description: description, priority: priority, customer: customer)
           emit TicketOpened { ticket: t.id, priority: priority, at: now() }
         }
@@ -123,8 +122,7 @@ system Helpdesk {
         author: string managed
         stamp onCreate { author := currentUser.id }
         filter currentUser.role == agent
-        create(ticket: Ticket id, body: string) {
-          requires currentUser.role == agent
+        create(ticket: Ticket id, body: string) requires currentUser.role == agent {
         }
       }
 
@@ -165,12 +163,10 @@ system Helpdesk {
         derived overdue: bool = isOpen && now() > dueAt
         invariant resolvedAt != null when status == Resolved
 
-        create(number: string, subject: string, description: string, priority: Priority, customer: Customer id) {
-          requires currentUser.role == agent
+        create(number: string, subject: string, description: string, priority: Priority, customer: Customer id) requires currentUser.role == agent {
         }
 
-        operation assign(to: Agent id) when isOpen {
-          requires currentUser.role == agent
+        operation assign(to: Agent id) requires currentUser.role == agent when isOpen {
           assignee := to
           if status == Open {
             status := InProgress
@@ -178,25 +174,21 @@ system Helpdesk {
           emit TicketAssigned { ticket: id, agent: to }
         }
 
-        operation comment(body: string) when status != Closed {
-          requires currentUser.role == agent || currentUser.customerId == customer
+        operation comment(body: string) requires currentUser.role == agent || currentUser.customerId == customer when status != Closed {
           precondition commentBodyRequired: body.length > 0
           comments += Comment { author: currentUser.id, body: body, at: now() }
         }
 
-        operation tag(label: string) {
-          requires currentUser.role == agent
+        operation tag(label: string) requires currentUser.role == agent {
           precondition alreadyTagged: !tags.contains(label)
           tags += label
         }
 
-        operation categorize(category: Category id) {
-          requires currentUser.role == agent
+        operation categorize(category: Category id) requires currentUser.role == agent {
           this.category := category
         }
 
-        operation escalate() when isOpen && priority != Urgent {
-          requires true
+        operation escalate() requires true when isOpen && priority != Urgent {
           priority := match {
             priority == Low => Normal,
             priority == Normal => High,
@@ -205,38 +197,32 @@ system Helpdesk {
           dueAt := createdAt + hours(slaHours())
         }
 
-        operation waitForCustomer() when status == InProgress {
-          requires currentUser.role == agent
+        operation waitForCustomer() requires currentUser.role == agent when status == InProgress {
           status := Waiting
         }
 
-        operation resolve() when isOpen {
-          requires currentUser.role == agent
+        operation resolve() requires currentUser.role == agent when isOpen {
           precondition assignTicketBeforeResolving: assignee != null
           status := Resolved
           resolvedAt := now()
           emit TicketResolved { ticket: id, at: now() }
         }
 
-        operation reopen() when status == Resolved {
-          requires currentUser.role == agent || currentUser.customerId == customer
+        operation reopen() requires currentUser.role == agent || currentUser.customerId == customer when status == Resolved {
           status := InProgress
           resolvedAt := null
         }
 
-        operation close() when status == Resolved {
-          requires currentUser.role == agent || currentUser.customerId == customer
+        operation close() requires currentUser.role == agent || currentUser.customerId == customer when status == Resolved {
           status := Closed
         }
 
-        operation changePriority(priority: Priority) when isOpen {
-          requires currentUser.role == agent
+        operation changePriority(priority: Priority) requires currentUser.role == agent when isOpen {
           this.priority := priority
           dueAt := createdAt + hours(slaHours())
         }
 
-        operation flagBreached() when overdue && !breached {
-          requires true
+        operation flagBreached() requires true when overdue && !breached {
           breached := true
           emit SlaBreached { ticket: id, priority: priority }
         }

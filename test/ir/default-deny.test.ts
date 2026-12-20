@@ -48,7 +48,7 @@ system Helpdesk {
     context Tickets has handlers {
       aggregate Ticket {
         open: bool
-        operation close() { ${opts.gate}open := false }
+        operation close() ${opts.gate}{ open := false }
       }
       ${reads("Ticket")}
     }
@@ -76,7 +76,7 @@ describe("default-deny enforcement", () => {
       sys({
         enforcement: "denyByDefault",
         authRequired: true,
-        gate: "requires currentUser.role == agent\n        ",
+        gate: "requires currentUser.role == agent ",
       }),
     );
     expect(errs).toEqual([]);
@@ -84,7 +84,7 @@ describe("default-deny enforcement", () => {
 
   it("accepts `requires true` as the intentionally-public escape", async () => {
     const errs = await denyErrors(
-      sys({ enforcement: "denyByDefault", authRequired: true, gate: "requires true\n        " }),
+      sys({ enforcement: "denyByDefault", authRequired: true, gate: "requires true " }),
     );
     expect(errs).toEqual([]);
   });
@@ -281,10 +281,9 @@ system Helpdesk {
 function handlerSys(opts: { gate: string; extern: boolean }): string {
   const handler = opts.extern
     ? opts.gate
-      ? `      commandHandler CancelOrder(orderId: Order id): Order id extern { ${opts.gate} }`
+      ? `      commandHandler CancelOrder(orderId: Order id): Order id ${opts.gate} extern;`
       : `      commandHandler CancelOrder(orderId: Order id): Order id extern;`
-    : `      commandHandler CancelOrder(orderId: Order id): Order id {
-        ${opts.gate}
+    : `      commandHandler CancelOrder(orderId: Order id): Order id ${opts.gate} {
         let o = Order.get(orderId)
         o.cancel()
         return o.id
@@ -370,9 +369,8 @@ system P {
     context C has handlers {
       aggregate Invoice {
         amount: decimal
-        create() { requires true }
-        operation pay() extern {
-          ${gate}
+        create() requires true { }
+        operation pay() extern ${gate} {
           precondition amount > 0
         }
       }

@@ -44,17 +44,17 @@ export const ARG_ROWS: Readonly<Record<string, ArgRow>> = {
       "zzzNotAParam",
     ),
   },
-  scaffoldDisclosures: {
+  disclosuresHandler: {
     resolves: "loom.macro-arg-unknown",
     fixture: fx(
-      `system S { subdomain D { context C has handlers, scaffoldDisclosures(of: T, zzzNotAParam: 1) { aggregate T has crud { name: string } } }  }`,
+      `system S { subdomain D { context C has handlers, disclosuresHandler(of: T, zzzNotAParam: 1) { aggregate T has crud { name: string } } }  }`,
       "zzzNotAParam",
     ),
   },
-  scaffoldDisclosuresApi: {
+  disclosuresRoute: {
     resolves: "loom.macro-arg-unknown",
     fixture: fx(
-      `system S { subdomain D { context C has handlers { aggregate T has crud { name: string } } } api A has scaffoldDisclosuresApi(of: T, zzzNotAParam: 1) }`,
+      `system S { subdomain D { context C has handlers { aggregate T has crud { name: string } } } api A has disclosuresRoute(of: T, zzzNotAParam: 1) }`,
       "zzzNotAParam",
     ),
   },
@@ -93,6 +93,13 @@ export const ARG_ROWS: Readonly<Record<string, ArgRow>> = {
       "zzzNotAParam",
     ),
   },
+  pages: {
+    resolves: "loom.macro-arg-unknown",
+    fixture: fx(
+      `system S { subdomain D { context C has handlers { aggregate T has crud { name: string } } } api A has routes(of: D) ui U has pages(of: [A], zzzNotAParam: 1) { } }`,
+      "zzzNotAParam",
+    ),
+  },
   scaffoldSubdomain: {
     resolves: "loom.macro-arg-unknown",
     fixture: fx(
@@ -107,10 +114,10 @@ export const ARG_ROWS: Readonly<Record<string, ArgRow>> = {
       "zzzNotAParam",
     ),
   },
-  shareable: {
+  sharing: {
     resolves: "loom.macro-arg-unknown",
     fixture: fx(
-      `system S { subdomain D { context C has handlers { aggregate T has shareable(zzzNotAParam: 1) { name: string } } }  }`,
+      `system S { subdomain D { context C has handlers { aggregate T has sharing(zzzNotAParam: 1) { name: string } } }  }`,
       "zzzNotAParam",
     ),
   },

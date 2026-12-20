@@ -87,8 +87,7 @@ describe("top-level subdomain composition", () => {
               status: EmployeeStatus = Active
               invariant name.length > 0
               derived display: string = name
-              operation terminate() {
-                requires currentUser.role == hr
+              operation terminate() requires currentUser.role == hr {
                 precondition status != Terminated
                 status := Terminated
               }

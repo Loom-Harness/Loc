@@ -392,7 +392,7 @@ other public operation:
 ```ddd
 workflow PlaceAndConfirm {
   create(orderId: Order id) {
-    let order = Orders.get(orderId)
+    let order = Order.get(orderId)
     order.confirm()   // confirm() is extern — workflow runs the dance
   }
 }
@@ -425,7 +425,7 @@ subdomain Sales {
 
     // The signature is the contract; the impl is yours.  The body, when
     // there is one, holds only the `requires` gates checked before it runs.
-    commandHandler PlaceOrder(code: string): Order id extern { requires code != "" }
+    commandHandler PlaceOrder(code: string): Order id requires code != "" extern;
     queryHandler   GetQuote(sku: string): string extern;   // external read-projection
   }
 }

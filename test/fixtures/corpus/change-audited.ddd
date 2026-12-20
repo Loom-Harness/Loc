@@ -18,14 +18,14 @@
 //   - a criterion `of AuditEntry` filters the store: `bump` also appends a
 //     `disclosure` entry, and `GET /audit/disclosures` reads the entries that
 //     are not changes through `AuditEntries.all(DisclosuresOf(…))`; the
-//     scaffold `scaffoldDisclosures(of: Order)` writes the same read as a
-//     handler and `scaffoldDisclosuresApi(of: Order)` its route.
+//     scaffold `disclosuresHandler(of: Order)` writes the same read as a
+//     handler and `disclosuresRoute(of: Order)` its route.
 system ChangeAuditedSys {
   user { id: string  permissions: string[] }
   subdomain Ops {
     permissions { manage }
 
-    context Orders has handlers, scaffoldDisclosures(of: Order) {
+    context Orders has handlers, disclosuresHandler(of: Order) {
       // The trail holds recorded values in clear, so only a caller holding `manage` reads it.
       policy { read AuditEntry requires currentUser.permissions.contains(permissions.manage) }
 
@@ -76,7 +76,7 @@ system ChangeAuditedSys {
       }
     }
   }
-  api ShopApi has routes(of: Ops), scaffoldDisclosuresApi(of: Order) {
+  api ShopApi has routes(of: Ops), disclosuresRoute(of: Order) {
     route POST "/pairs" -> Orders.OpenPair
     route GET "/audit/trail" -> Orders.Trail
     route GET "/audit/disclosures" -> Orders.Disclosures
@@ -133,7 +133,7 @@ system ChangeAuditedSys {
     expect(disclosed.first().kind).toBe("disclosure")
     expect(disclosed.first().targetId).toBe(o.id)
 
-    // `scaffoldDisclosures` writes the same read for one aggregate: a handler and a route.
+    // `disclosuresHandler` writes the same read for one aggregate: a handler and a route.
     let scaffolded = api.orders.listOrderDisclosures({ row: o.id }).items
     expect(scaffolded.count).toBe(1)
     expect(scaffolded.first().action).toBe("disclosed")
