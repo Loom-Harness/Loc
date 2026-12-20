@@ -93,6 +93,13 @@ export const ARG_ROWS: Readonly<Record<string, ArgRow>> = {
       "zzzNotAParam",
     ),
   },
+  pages: {
+    resolves: "loom.macro-arg-unknown",
+    fixture: fx(
+      `system S { subdomain D { context C has handlers { aggregate T has crud { name: string } } } api A has routes(of: D) ui U has pages(of: [A], zzzNotAParam: 1) { } }`,
+      "zzzNotAParam",
+    ),
+  },
   scaffoldSubdomain: {
     resolves: "loom.macro-arg-unknown",
     fixture: fx(

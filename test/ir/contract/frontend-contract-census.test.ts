@@ -138,6 +138,7 @@ const SHIPPED: Record<string, string[] | null> = {
     "kind",
     "method",
     "operationId",
+    "paged",
     "params",
     "path",
     "verb",

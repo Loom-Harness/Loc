@@ -540,6 +540,13 @@ function emitLambdaBody(lam: ExprIR & { kind: "lambda" }, ctx: WalkContext): str
  *  with no api handle.  Returns the aggregate name when it's known to
  *  this UI, else undefined. */
 function singleAggregateOfQuery(ofArg: ExprIR, ctx: WalkContext): string | undefined {
+  // An api read by id (`SalesApi.getOrderById(id: id)`) names its aggregate.
+  if (ofArg.kind === "call" && ofArg.callKind === "page-api-op") {
+    const op = ofArg.pageApiOp;
+    return op.kind === "getById" && ctx.aggregatesByName.has(op.aggregate)
+      ? op.aggregate
+      : undefined;
+  }
   let recv = ofArg.kind === "method-call" ? ofArg.receiver : ofArg;
   // `<handle>.<Agg>.all` is a plain MEMBER chain, not a method call, so one hop
   // down lands on the VERB (`all`), not the aggregate — and the lookup below

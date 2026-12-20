@@ -829,6 +829,19 @@ The call resolves against the operations the api routes, so it carries the opera
 parameters and response type. A path or query parameter is an argument of its own name; a body
 parameter is its request record's fields, one argument each.
 
+A paged list read also takes the paging controls, each optional, after its own arguments: `page`,
+`pageSize`, `sortKey` and `sortDir` (the wire's `page`, `pageSize`, `sort` and `dir`; the sort pair is
+spelled as `Table` spells it, because `sort:` inside a call is a repository's `sort: [...]` slot). An
+omitted control takes its default: page 1, 20 rows, sorted by `id` ascending.
+
+```ddd
+QueryView { of: SalesApi.allOrder(page: pageNum, pageSize: 10, sortKey: sortKey, sortDir: sortDir), … }
+```
+
+```tsx
+const orderAll = useAllOrders({ page: pageNum, pageSize: 10, sort: sortKey, dir: sortDir });
+```
+
 An `OperationForm` takes a write on an aggregate by name, with no argument list; the form supplies the
 arguments and targets the record the page's route `:id` names:
 
