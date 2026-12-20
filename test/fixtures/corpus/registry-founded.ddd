@@ -88,6 +88,12 @@ system RegistryFounded {
     expect(names.contains("Initech")).toBe(false)
   }
 
+  test e2e "a member reads another org's row but writes only the org they operate in" against d {
+    as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1", permissions: ["core.found"] }
+    expect(api.orgs.update("00000000-0000-4000-8000-0000000000b2", { name: "Globex Corp" })).toThrow(404)
+    expect(api.orgs.getById("00000000-0000-4000-8000-0000000000b2").name).toBe("Globex")
+  }
+
   test e2e "a membership that has ended reads no row" against d {
     as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1", permissions: [] }
     expect(api.orgs.getById("00000000-0000-4000-8000-0000000000c3")).toThrow(404)

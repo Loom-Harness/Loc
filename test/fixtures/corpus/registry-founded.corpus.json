@@ -15,7 +15,6 @@
       "createMemberErasure": "create",
       "getMemberErasureById": "getById",
       "allMemberErasure": "autoFindAll",
-      "route:POST /api/orgs/{id}/update": "tenantRegistryRow",
       "route:DELETE /api/orgs/{id}": "tenantRegistryRow",
       "route:GET /api/members/{id}": "getById",
       "route:POST /api/members": "create",
