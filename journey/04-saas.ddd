@@ -1,5 +1,5 @@
 // Stage 4 — the SaaS turn. Same domain, now multi-tenant + authenticated.
-// New surface: a `user {}` JWT claim shape, `tenancy by ... of <Registry>`,
+// New surface: a `user {}` JWT claim shape, `tenancy using <Registry>` + `tenant: user.<claim>`,
 // the built-in capabilities `tenantOwned` / `auditable` / `softDeletable` /
 // `versioned` (+ the `softDelete` operation macro), a `permissions {}`
 // catalogue, `requires` authorization gates (403) distinct from

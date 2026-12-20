@@ -1,0 +1,76 @@
+// `ui Web has pages(of: [SalesApi])`: the pages a ui builds from the apis it
+// calls.  Each aggregate the api routes gets List / New / Detail, read through
+// the api's operations; the ui gets one Home.
+//
+// What this proves: the React pages equal the ones `scaffold` builds over the
+// api's subdomain (the reads resolve to the same hooks), the expansion prints
+// as api calls and re-parses to the same output, and a frozen ui refuses it.
+
+import { describe, expect, it } from "vitest";
+import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
+import { lowerModel } from "../../src/ir/lower/lower.js";
+import { validateLoomModel } from "../../src/ir/validate/validate.js";
+import type { Ui } from "../../src/language/generated/ast.js";
+import { printStructural } from "../../src/language/print/index.js";
+import { generateSystemFiles, parseString } from "../_helpers/index.js";
+
+const system = (ui: string, design = "shadcn") => `
+system Shop {
+  subdomain Sales {
+    context Ordering has handlers {
+      aggregate Order has crud {
+        code: string
+        total: int
+        operation ship(carrier: string) { }
+      }
+      aggregate Note has crud { text: string }
+    }
+  }
+  api SalesApi has routes(of: Sales)
+  storage primary { type: postgres }
+  resource orderState { for: Ordering, kind: state, use: primary }
+  deployable svc { platform: node, contexts: [Ordering], dataSources: [orderState], serves: [SalesApi], port: 3000 }
+  ${ui}
+  deployable fe { platform: web, design: ${design}, targets: svc, ui: Web, port: 3001 }
+}`;
+
+const PAGES = "ui Web has pages(of: [SalesApi]) { framework: react }";
+const SCAFFOLD = "ui Web has scaffold(subdomains: [Sales]) { framework: react }";
+
+const pagesOf = (files: Map<string, string>): Map<string, string> =>
+  new Map([...files].filter(([path]) => path.startsWith("fe/src/pages/")));
+
+describe("pages(of: [Api])", () => {
+  it("renders the pages scaffold renders over the api's subdomain", async () => {
+    const viaApi = pagesOf(await generateSystemFiles(system(PAGES)));
+    const viaScaffold = pagesOf(await generateSystemFiles(system(SCAFFOLD)));
+    expect([...viaApi.keys()].sort()).toEqual([...viaScaffold.keys()].sort());
+    expect(viaApi.size).toBeGreaterThan(0);
+    for (const [path, text] of viaApi) expect(text, path).toBe(viaScaffold.get(path));
+  });
+
+  it("writes the reads as api operations, and unfolds to source that renders the same", async () => {
+    const src = system(PAGES);
+    const { model } = await parseString(src);
+    const sys = model.members.find((m) => m.$type === "System") as { members: { $type: string }[] };
+    const ui = sys.members.find((m): m is Ui => m.$type === "Ui");
+    const printed = printStructural(ui as Ui);
+    // Spelling of the macro's own output (the unfolded source the author edits).
+    expect(printed).toContain(
+      "SalesApi.allOrder(page: pageNum, pageSize: 10, sortKey: sortKey, sortDir: sortDir)",
+    );
+    expect(printed).toContain("SalesApi.getOrderById(id: id)");
+
+    const unfolded = src.replace(PAGES, printed.replace(" has pages(of: [SalesApi])", ""));
+    expect(unfolded).not.toContain("pages(of:");
+    const before = pagesOf(await generateSystemFiles(src));
+    const after = pagesOf(await generateSystemFiles(unfolded));
+    for (const [path, text] of before) expect(after.get(path), path).toBe(text);
+  });
+
+  it("is refused on a frozen ui", async () => {
+    const { model } = await parseString(system(PAGES.replace("react", "vue"), "shadcnVue"));
+    const codes = validateLoomModel(enrichLoomModel(lowerModel(model))).map((d) => d.code);
+    expect(codes).toContain("loom.target-frozen-unsupported");
+  });
+});

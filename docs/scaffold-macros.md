@@ -14,8 +14,8 @@ The stdlib ships three families:
   `update(...)` operation, and `destroy {}` terminator to an aggregate.
 - **Cross-cutting capabilities** — `softDelete` /
   `softDeleteByDefault`.  Add soft-delete behaviour via
-  the [capability surface](capabilities.md).  (Audit is no longer a
-  macro — it ships as the builtin `capability auditable`; see below.)
+  the [capability surface](capabilities.md).  (Audit is the builtin
+  `capability auditable`, not a macro; see below.)
 
 Macros are applied with `has <macro>(<args>)` on the host
 declaration:
@@ -52,6 +52,27 @@ per-element composers, which fan out to leaf macros.
 | `scaffoldWorkflow(of: W)` | `ui` | A Form page for workflow `W`. |
 
 | `dashboard` | `context` | One singleton query-time `projection` per aggregate — a row count plus a sum per numeric/money field, aggregated in SQL. |
+
+### `pages(of: [Api])` — pages built from the apis a ui calls
+
+On the React/shadcn ui, `pages(of: [...])` takes apis. Every aggregate an api routes (the contexts of the
+subdomain its `has routes(of: S)` names, plus the context of each explicit route) gets its `area` with
+List, New and Detail, and the ui gets one Home. The reads are the api's operations, so `unfold` prints
+them as calls the reach check sees:
+
+```ddd
+ui Web has pages(of: [SalesApi]) { framework: react }
+```
+
+```ddd
+QueryView { of: SalesApi.allOrder(page: pageNum, pageSize: 10, sortKey: sortKey, sortDir: sortDir), … }
+QueryView { of: SalesApi.getOrderById(id: id), single: true, … }
+```
+
+The pages render what `scaffold` renders over the same subdomain (`useAllOrders({ page: pageNum, … })`,
+`useOrderById(id)`). The create and operation forms, the history section and the Home tiles keep their
+`scaffold` spelling; workflow pages are not built. A frozen ui refuses the api calls
+(`loom.target-frozen-unsupported`).
 
 `scaffoldAggregate` and `scaffoldWorkflow` are the
 **leaves** — they don't invoke other macros.  Everything else is a
@@ -152,7 +173,7 @@ Notes:
 - **It carries the aggregate's read gate.** A totals row discloses the
   aggregate's data, so each emitted projection (totals and per-day series)
   copies the context's `policy { read <Agg> requires … }` gate onto its header
-  — `projection OrderTotals requires currentUser.role == "clerk" { … }` — and
+  — `projection OrderTotals requires currentUser.role == clerk { … }` — and
   every backend answers 403 before the query.  With no such rule the projection
   is ungated; under `enforcement: denyByDefault` that is refused
   (`loom.default-deny-ungated`, naming the policy rule to add).
@@ -168,19 +189,14 @@ Notes:
   aggregate (neither has a state table, so not even `COUNT(*)` has anything to
   count), and a `shape: document` aggregate. The document case is the
   interesting one — its table *is* `(id, data, version)`, so a bare `rowCount`
-  tile is a real query on four of the five backends, and the macro used to keep
-  exactly that tile. It no longer does, because that lone tile costs more than
-  it is worth:
+  tile is a real query on every backend, yet the macro skips it, because that
+  lone tile costs more than it is worth:
   - the moment the aggregate carries a read-filtering capability
     (`tenantOwned`, `softDeletable`, any `filter`) the tile is refused by
     `loom.projection-document-source-capability-filtered` — the filter
-    predicates name `tenant_id` / `is_deleted`, which the triple has not — and
-    before that gate existed it was a **silent cross-tenant count** on .NET/EF,
-    which registers no `HasQueryFilter` for a document aggregate;
-  - (`platform: java` used to refuse it too — its JPQL needed a JPA entity a
-    document aggregate never gets.  Since M-T4.2 java runs that read natively
-    against the `(id, data, version)` table, so this is no longer a
-    per-backend reason.)
+    predicates name `tenant_id` / `is_deleted`, which the triple has not (on
+    .NET/EF, which registers no `HasQueryFilter` for a document aggregate, it
+    would be a **silent cross-tenant count**).
 
   A scaffold whose default output fails `ddd parse` is worse than one tile
   short, so the skip lives in the macro. A row count over a document aggregate
@@ -195,7 +211,7 @@ Notes:
 
 A `criterion` or `retrieval` is a domain declaration with no route of its own.
 This pair is how one reaches a client: `pagedHandler` (target `context`) emits
-a paged `queryHandler` over `Repo.all(<read>)`, and `pagedRoute` (target
+a paged `queryHandler` over `<Agg>.all(<read>)`, and `pagedRoute` (target
 `api`) emits the `GET /<plural>/projections/<read>` route bound to it. `of:` takes
 either kind, and the macro reads the argument's kind. Over a retrieval, the
 `sort:` is the page's default order. The handler takes one query record,
@@ -215,7 +231,7 @@ expands to (unfold ejects exactly this):
 query ListTaskByTasksInProjectQuery { p: Project id }
 queryHandler ListTaskByTasksInProject(query: ListTaskByTasksInProjectQuery): Task paged {
   requires Members()
-  let r = Tasks.all(TasksInProject(query.p))
+  let r = Task.all(TasksInProject(query.p))
   return r
 }
 route GET "/tasks/projections/tasks_in_project" send Projects.ListTaskByTasksInProjectQuery
@@ -227,8 +243,7 @@ The generated route and backend are in
 
 ### `getHandler` / `getRoute` — one row on the wire
 
-The single-row twin of the pair above, and the route a repository `find`
-declaration gave before `find` was removed ([D-FINDDECL-REMOVED](decisions/D-FINDDECL-REMOVED.md)).  `getHandler` (target `context`) emits a
+The single-row twin of the pair above ([D-FINDDECL-REMOVED](decisions/D-FINDDECL-REMOVED.md)).  `getHandler` (target `context`) emits a
 `queryHandler` that answers one row or 404; `getRoute` (target `api`)
 mounts it on the URL a find of the same name had — `GET /<aggs>/<read>`, its
 params on the query string — so a client of the find keeps its URL, query
@@ -263,7 +278,7 @@ queryHandler GetOrderByCode(query: GetOrderByCodeQuery): Order {
 }
 query GetItemBySkuQuery { sku: string }
 queryHandler GetItemBySku(query: GetItemBySkuQuery): Item {
-  let x = Items.getBy(sku: query.sku)
+  let x = Item.getBy(sku: query.sku)
   return x
 }
 route GET "/orders/by_code" send Shop.GetOrderByCodeQuery   // GET /api/orders/by_code?code=…
@@ -271,9 +286,8 @@ route GET "/items/by_sku" send Shop.GetItemBySkuQuery       // GET /api/items/by
 ```
 
 The path is the aggregate's collection route plus the read's snake-cased name
-(`ByCode` → `by_code`; a key `(sku)` reads `by_sku`), so naming the criterion
-after the find (`find byCode` → `criterion ByCode`) keeps its URL.  The miss
-answers the find-absence `detail` (`"not_found"`) a find's route answered.  The
+(`ByCode` → `by_code`; a key `(sku)` reads `by_sku`).  The miss answers the
+`detail` `"not_found"`.  The
 `scaffold-get` / `scaffold-get-find` corpus pair runs the same requests through
 both on every backend (`scaffold-get-find` is the
 find original rewritten as a criterion; its golden was recorded from the finds), and
@@ -393,7 +407,7 @@ ordinary query handlers, and `routes` routes them at the paths the derived
 surface serves them on, so the explicit route owns the slot:
 
 ```ddd
-// an audited aggregate `Order` with repository `Orders`
+// an audited aggregate `Order`
 query GetOrderHistoryQuery { id: Order id }
 queryHandler GetOrderHistory(query: GetOrderHistoryQuery): AuditEntry[] {
   let h = Order.history(query.id)
@@ -440,9 +454,9 @@ event, `handlers` writes the stream read and `routes` routes it at
 `/<collection>/{id}/events`:
 
 ```ddd
-// an event-sourced aggregate `Account` with repository `Accounts`
+// an event-sourced aggregate `Account`
 queryHandler AccountEvents(id: Account id): AccountEvent paged {
-  let e = Accounts.events(id)
+  let e = Account.events(id)
   return e
 }
 
@@ -562,10 +576,9 @@ aggregate Order {
 ```
 
 These surface on a backend as the `POST` (create), `POST /{id}/update`,
-and `DELETE` routes — alongside the `GET /{id}` and `findAll` the
-repository always emits.  A `repository` without `crud` gets only
-the read side (`get` + `all`); `crud` is what adds the
-write side.
+and `DELETE` routes — alongside the `GET /{id}` and list reads every
+aggregate has.  An aggregate without `crud` gets only the read side
+(`get` + `all`); `crud` is what adds the write side.
 
 Which fields become parameters is decided per-surface (see the access
 modifier matrix in [`language.md`](language.md)):

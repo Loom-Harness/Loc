@@ -13,7 +13,7 @@ Every tab below is from one five-deployable generation (node / dotnet / python /
 | Tier | The body may… | Callable from |
 |---|---|---|
 | **pure** | params only; `let`, branch, `match`, call other pure services | anywhere — aggregate ops, workflows, other services |
-| **reading** | + read-only repository queries of the **same context** (`Accounts.find(AccountsByHolder(h))`, `getById`, `getBy`/`findBy`, `findAll`/`run`) | application orchestrators only (workflow / handler) |
+| **reading** | + read-only aggregate reads of the **same context** (`Account.find(AccountsByHolder(h))`, `get`, `getBy`/`findBy`, `all`) | application orchestrators only (workflow / handler) |
 | **mutating** | + calling operations on the aggregates passed in (`source.withdraw(amount)`) | application orchestrators only |
 
 ```ddd
@@ -159,8 +159,8 @@ workflow RegisterAccount transactional {
 }
 workflow MoveMoney transactional {
   create(source: Account id, dest: Account id, amount: Money) {
-    let s = Accounts.get(source)                         // orchestrator LOADS
-    let d = Accounts.get(dest)
+    let s = Account.get(source)                         // orchestrator LOADS
+    let d = Account.get(dest)
     Transfer.run(s, d, amount)                               // service MUTATES s, d
   }                                                          // both auto-save at exit
 }
@@ -181,11 +181,11 @@ await accounts.save(d);
 |---|---|
 | `emit` an event | `loom.domain-service-no-emit` |
 | A `this`-rooted write (`:=` / `+=` / `-=`) — there is no `this` (`a.n := 2` on a param included) | `loom.domain-service-no-mutation` |
-| A repository **write** (`save`/`insert`/`update`/`delete`/`add`/`remove`/`commit`) | `loom.domain-service-no-repo-write` |
+| A **write** (`save`/`insert`/`update`/`delete`/`add`/`remove`/`commit`) | `loom.domain-service-no-repo-write` |
 | Start a workflow in the same context | `loom.domain-service-no-workflow-start` |
 | A read of `currentUser` / `organizationContext` | `loom.domain-service-no-principal` |
-| Read a repository of **another context** — the reading tier is scoped to the service's own context | `loom.domain-service-cross-context-read` |
-| A repository read used as a member **receiver** (`Accounts.byN(n).n`) — bind it first (`let x = …`) | `loom.domain-service-read-unsupported` |
+| Read an aggregate of **another context** — the reading tier is scoped to the service's own context | `loom.domain-service-cross-context-read` |
+| A read used as a member **receiver** (`Account.getBy(n: n).n`) — bind it first (`let x = …`) | `loom.domain-service-read-unsupported` |
 | A resource op (`files.put(…)`, `mail.send(…)`) — outbound I/O belongs to the orchestrator | `loom.resource-op-outside-workflow` |
 | Calling a reading / mutating service from an aggregate operation | `loom.domain-service-infra-call-from-aggregate` |
 

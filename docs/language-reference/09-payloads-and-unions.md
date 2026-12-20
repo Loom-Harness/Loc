@@ -24,7 +24,7 @@ A `command` or `query` record names the row it acts on by a field called `id`, t
 
 ```ddd
 command InspectClaim { id: Claim id  text: string }
-workflow ClaimInspection { create(c: InspectClaim) { let claim = Claims.get(c.id)  claim.annotate(c.text) } }
+workflow ClaimInspection { create(c: InspectClaim) { let claim = Claim.get(c.id)  claim.annotate(c.text) } }
 ```
 
 ```ts

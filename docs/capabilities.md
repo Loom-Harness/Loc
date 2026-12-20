@@ -190,7 +190,7 @@ The term's truth depends only on who is asking, so each backend decides it
 against the request principal in the host language and drops the result into
 the query as a constant:
 
-| Backend | `currentUser.role == "agent"` renders as |
+| Backend | `currentUser.role == agent` renders as |
 |---|---|
 | node / Drizzle | `(requireCurrentUser().role === "agent" ? sql\`true\` : sql\`false\`)` |
 | node / MikroORM | `{ [raw(requireCurrentUser().role === "agent" ? "1 = 1" : "1 = 0")]: [] }`, inside the entity's default schema filter (`cond: () => (…)`, evaluated per query) |
