@@ -2,7 +2,7 @@
 // catalogue with `grants`, a permission that `implies` others, a cookie
 // session with an OIDC client secret and scopes, `denyByDefault`, a declared
 // service principal run through `with currentUser`, the policy ladder (`read`
-// gate, `allow local` / `allow own`, `deny`, `allow share`, `allow crossTenant`),
+// gate, `allow local` / `allow own`, `deny`, `allow share`),
 // the audit store, a `can` query, and a test that runs `as { … }` a principal.
 version 0
 
@@ -27,9 +27,8 @@ system Desk {
     }
   }
 
-  tenancy by user.tenantId of Org
-
   subdomain Shop {
+    tenancy using Org
     permissions {
       ordersRead
       ordersArchive implies ordersRead
@@ -75,7 +74,6 @@ system Desk {
         allow write own on Order when currentUser.role == manager
         allow share on Order when currentUser.role == manager
         deny on Secret
-        allow crossTenant on Note when currentUser.role == manager
         read AuditEntry requires currentUser.role == manager
         write Org requires currentUser.role == manager
         write Order requires currentUser.role == manager
@@ -100,6 +98,7 @@ system Desk {
     serves: ShopApi
     port: 4000
     auth: required
+    tenant: user.tenantId
   }
 
   test e2e "a manager sweeps an order as the janitor" against d {
