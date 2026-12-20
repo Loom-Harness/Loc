@@ -853,7 +853,7 @@ function routeReadsOf(ui: UiIR, apis: readonly ApiIR[]): RouteRead[] {
   const reads = new Map<string, RouteRead>();
   for (const c of pageCallsOf(ui, { apis: [...apis] })) {
     const op = c.resolved?.pageApiOp;
-    if (!op || op.kind !== "route" || c.linkOperand || !op.responseType) continue;
+    if (op?.kind !== "route" || c.linkOperand || !op.responseType) continue;
     reads.set(op.operationId, {
       operationId: op.operationId,
       path: op.path,
