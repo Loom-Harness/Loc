@@ -1,0 +1,95 @@
+// `with currentUser = cause` when the cause is a support person (#7378 Q5).
+//
+// Sam's home org is the platform's Support org.  The registry rung `allow on
+// Org when …` admits its staff into any org, so Sam enters Acme with a reason
+// and no membership there.  A block run as the cause re-reads that rule under
+// Sam's copy: it still admits Sam, so the block runs with no role and Sam's
+// token permissions only.  Ann, an Acme member, runs as herself with her
+// role's grants; Cleo, a clerk, is refused by the gate the block runs.
+//
+// The deployable platform is substituted per leg.
+system SupportCause {
+  roles {
+    admin grants [membersManage, ordersArchive]
+    clerk grants [ordersRead]
+  }
+  user { id: string  tenantId: string  email: string?  emailVerified: bool?  permissions: string[] }
+
+  subdomain Shop {
+    tenancy using Org { membership using Member(manage: membersManage) }
+    permissions { membersManage  ordersArchive  ordersRead }
+    sensitivity { pii }
+    context Sales has handlers {
+      aggregate Org has crud {
+        name: string
+      }
+      aggregate Member is tenantOwned { }
+      // Populated by the switch gate: one row per actor, reason and day.
+      aggregate AccessRecord is tenantOwned, accessRecord { }
+
+      aggregate Order is tenantOwned has crud {
+        title: string
+        archived: bool immutable = false
+
+        operation archive() {
+          requires currentUser.permissions.contains(ordersArchive)
+          archived := true
+        }
+      }
+
+      command SweepCause { order: Order id }
+      commandHandler SweepAsCause(cmd: SweepCause): int {
+        with currentUser = cause {
+          let o = Order.get(cmd.order)
+          o.archive()
+        }
+        return 1
+      }
+
+      seed default raw {
+        Org acme { id: "00000000-0000-4000-8000-0000000000a1", name: "Acme" }
+        Org support { id: "00000000-0000-4000-8000-0000000000c3", name: "Support" }
+        Member { id: "00000000-0000-4000-8000-000000000001", tenantId: "00000000-0000-4000-8000-0000000000a1", user: "ann", role: "admin", name: "Ann", status: "active" }
+        Member { id: "00000000-0000-4000-8000-000000000002", tenantId: "00000000-0000-4000-8000-0000000000a1", user: "cleo", role: "clerk", name: "Cleo", status: "active" }
+      }
+
+      policy {
+        allow on Org when currentUser.tenantId == "00000000-0000-4000-8000-0000000000c3"
+        read AccessRecord requires currentUser.tenantId == "00000000-0000-4000-8000-0000000000c3"
+        write Org requires currentUser.tenantId == "00000000-0000-4000-8000-0000000000c3"
+      }
+    }
+  }
+  api ShopApi has routes(of: Shop) {
+    route POST "/orders/sweep-as-cause" send Sales.SweepCause
+  }
+  storage primary { type: postgres }
+  resource state { for: Sales, kind: state, use: primary }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Sales]
+    dataSources: [state]
+    serves: ShopApi
+    port: 4000
+    auth: required
+    tenant: user.tenantId
+  }
+
+  test e2e "a support person's cause runs with their token permissions and no role" against d {
+    as { id: "sam", tenantId: "00000000-0000-4000-8000-0000000000c3", permissions: ["shop.ordersArchive"] }
+    in { org: acme, reason: "ticket 42" }
+    let o = api.orders.create({ title: "Desk" })
+    expect(api.sales.sweepAsCause({ order: o.id })).toBe(1)
+    expect(api.orders.getById(o).archived).toBe(true)
+  }
+
+  test e2e "a member's cause runs with the role's grants" against d {
+    as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1", permissions: [] }
+    let o = api.orders.create({ title: "Chair" })
+    expect(api.sales.sweepAsCause({ order: o.id })).toBe(1)
+    expect(api.orders.getById(o).archived).toBe(true)
+    as { id: "cleo", tenantId: "00000000-0000-4000-8000-0000000000a1", permissions: ["shop.ordersArchive"] }
+    let p = api.orders.create({ title: "Lamp" })
+    expect(api.sales.sweepAsCause({ order: p.id })).toThrow(403)
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "title": "`with currentUser = cause` when the cause entered the org by a registry rule — the rule is re-read under the cause's copy, and the block runs with no role and the cause's token permissions",
+  "doc": "auth",
+  "backends": [
+    "node"
+  ],
+  "frozenRefused": [
+    "dotnet",
+    "java",
+    "python",
+    "vanilla"
+  ],
+  "apiCaller": {
+    "//": "The fixture's subject is the cause sweep; the CRUD surface `crud` derives around it, and the membership surface, are driven by the service-principal and tenant-membership fixtures.",
+    "uncalled": {}
+  },
+  "authzGate": {
+    "//": "The tenant floor's and membership's refusal arms are the tenancy and tenant-membership fixtures' subject; the `archive` gate's refusal is the e2e body itself."
+  }
+}

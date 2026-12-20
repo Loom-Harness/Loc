@@ -370,6 +370,7 @@ A role's `grants` are permissions. Which permissions `currentUser.permissions` h
 | System principal (listener, timer) | none; `isSystem` is true | unchanged: only gates that admit `isSystem` pass |
 | `with currentUser = Janitor { … }` (a service principal) | its declared role | that role's grants |
 | `with currentUser = cause { … }` | the causing user's membership role in the frame's org | that role's grants |
+| `with currentUser = cause { … }`, the cause no member there but still admitted by the registry rule | none | the cause's token permissions (a cause the rule no longer admits fails the block) |
 
 Inside an org, a member's role grants **replace** the token's permissions: an ordinary user's token carries none, and a platform operator's token permissions do not follow them into an org where they hold a membership. A role outside the catalogue grants nothing. The session probe reports the same effective set, so a client gate (`clientGates` in the Frontend Contract) reads what the server checks; a gate that reads `currentUser.isSystem` is never shipped to a client.
 

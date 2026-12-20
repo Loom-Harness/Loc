@@ -3276,7 +3276,7 @@ function renderProjectBootTs(cfg: ProjectEntryConfig): string {
         const table = lowerFirst(plural(reg.name));
         const canRead = usingMikro
           ? `(await db.fork().findOne(${ref(tsNamed(barrel("entities"), `${reg.name}Row`))}, { id: org }${reg.mikroFilters ? `, { ${reg.mikroFilters} }` : ""})) !== null`
-          : `(await db.select({ id: ${T.schema}.${table}.id }).from(${T.schema}.${table}).where(${T.and}(${T.eq}(${T.schema}.${table}.id, org), ${ref(tsNamed(barrel("read-scopes"), drizzleScopeFnName({ name: reg.name })))}(${reg.claimless ? '{ ignoring: ["tenancy"] }' : ""}))).limit(1)).length > 0`;
+          : `(await ((handle ?? db) as typeof db).select({ id: ${T.schema}.${table}.id }).from(${T.schema}.${table}).where(${T.and}(${T.eq}(${T.schema}.${table}.id, org), ${ref(tsNamed(barrel("read-scopes"), drizzleScopeFnName({ name: reg.name })))}(${reg.claimless ? '{ ignoring: ["tenancy"] }' : ""}))).limit(1)).length > 0`;
         return [
           "",
           "// The operating-scope switch gate reads the tenancy registry: `canRead`",
@@ -3284,7 +3284,7 @@ function renderProjectBootTs(cfg: ProjectEntryConfig): string {
           "// ambient frame holds the caller's HOME principal).",
           `const ORG_ID = /${UUID_PATTERN}/i;`,
           `${ref(tsNamed(authModule("middleware"), "registerOrgRegistry"))}({`,
-          "  async canRead(org) {",
+          `  async canRead(org${usingMikro ? "" : ", handle"}) {`,
           "    if (!ORG_ID.test(org)) return false;",
           `    return ${canRead};`,
           "  },",

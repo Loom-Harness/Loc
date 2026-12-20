@@ -446,6 +446,9 @@ function renderUserTypes(user: UserIR, plan: OrgContextPlan, membership: boolean
     "  /** The originating user's id on the system principal — audit and logs",
     "   *  only, never read by a gate. */",
     "  causedBy?: string | null;",
+    "  /** The copy of the originating user on the system principal: what a",
+    "   *  `with currentUser = cause` delivery re-checks a registry rule with. */",
+    "  causeCopy?: Record<string, unknown> | null;",
   ];
   const userDecl = [
     "export interface User extends UserClaims {",
@@ -653,7 +656,7 @@ function renderMiddleware(
  *  (boot.ts).  \`canRead\` loads the requested registry row through the
  *  registry's read scope under the ambient (home) principal. */
 export interface OrgRegistry {
-  canRead(org: string): Promise<boolean>;
+  canRead(org: string, handle?: unknown): Promise<boolean>;
 ${
   admitsMember
     ? `
@@ -816,7 +819,7 @@ export const MEMBERSHIP_ROLE_EXEMPT_ROUTES: ReadonlySet<string> = new Set(${JSON
 /** The membership read, bound to the database by \`createApp\`: the role of
  *  \`userId\`'s active membership in \`org\` (the request's operating org), or null. */
 export interface MembershipRoles {
-  roleOf(userId: string, org: string): Promise<string | null>;
+  roleOf(userId: string, org: string, handle?: unknown): Promise<string | null>;
   /** Bind every pending membership invited by \`email\` (case-insensitive,
    *  not expired) to \`userId\`, copying \`name\` when given. */
   bind(userId: string, email: string, name: string | null): Promise<void>;
@@ -827,7 +830,7 @@ export interface MembershipRoles {
  *  membership there is refused 403 (RFC 7807), whether or not the request reads
  *  the role, except on \`MEMBERSHIP_ROLE_EXEMPT_ROUTES\`. */
 export function membershipRoleMiddleware(roles: MembershipRoles) {
-  bindOrgRoleLookup((userId, org) => roles.roleOf(userId, org));
+  bindOrgRoleLookup((userId, org, handle) => roles.roleOf(userId, org, handle));
   return createMiddleware<{ Variables: { currentUser: User${accessVar} } }>(async (c, next) => {
     const user = c.get("currentUser");
     if (!user) {
@@ -1111,6 +1114,9 @@ function renderSystemPrincipal(
     "  /** The copy of the raising principal (`principalCopy`): audit and logs",
     "   *  only; absent on an origin read back off a channel envelope. */",
     "  actor?: Record<string, unknown> | null;",
+    "  /** The copy of the user whose request started the chain — the actor, or",
+    "   *  the cause a system principal carries; absent off a channel envelope. */",
+    "  cause?: Record<string, unknown> | null;",
     "}",
     "",
     "/** The ambient frame's event origin — null outside any principal (a timer",
@@ -1123,6 +1129,7 @@ function renderSystemPrincipal(
     `    tenant: ${tenantOf},`,
     `    causedBy: ${causedByOf},`,
     "    actor: principalCopy(user as unknown as Record<string, unknown>),",
+    "    cause: user.isSystem ? (user.causeCopy ?? null) : principalCopy(user as unknown as Record<string, unknown>),",
     "  };",
     "}",
     "",
@@ -1137,6 +1144,7 @@ function renderSystemPrincipal(
     ...tenantSlots,
     "    isSystem: true,",
     "    causedBy: origin?.causedBy ?? null,",
+    "    causeCopy: origin?.cause ?? null,",
     "  };",
     "}",
     "",
@@ -1177,8 +1185,8 @@ function renderSystemPrincipal(
     "",
     "/** The membership role lookup `membershipRoleMiddleware` binds; null in a",
     " *  system without a membership aggregate. */",
-    "let orgRoleLookup: ((userId: string, org: string) => Promise<string | null>) | null = null;",
-    "export function bindOrgRoleLookup(f: (userId: string, org: string) => Promise<string | null>): void {",
+    "let orgRoleLookup: ((userId: string, org: string, handle?: unknown) => Promise<string | null>) | null = null;",
+    "export function bindOrgRoleLookup(f: (userId: string, org: string, handle?: unknown) => Promise<string | null>): void {",
     "  orgRoleLookup = f;",
     "}",
     "",
@@ -1203,7 +1211,7 @@ function renderSystemPrincipal(
     "  const causedBy = before?.causedBy ?? null;",
     "  let next: User;",
     "  if (user === null || user.isSystem) {",
-    "    next = systemPrincipalFor({ tenant: target, causedBy });",
+    "    next = systemPrincipalFor({ tenant: target, causedBy, cause: before?.cause ?? null });",
     "  } else {",
     `    next = { ...user${tenantClaim ? `, ${snakeToCamel(tenantClaim)}: target as unknown as UserClaims["${snakeToCamel(tenantClaim)}"]` : ""}${orgContext ? ", operatingOrg: target" : ""} };`,
     ...(idField
@@ -1227,7 +1235,7 @@ function renderSystemPrincipal(
     "  if (ctx === undefined || ctx === null) return runAsEventOrigin({ tenant: target, causedBy }, () => fn(next));",
     "  return requestContextStore.run({ ...ctx, currentUser: next }, () => fn(next));",
     "}",
-    ...renderRunAsPrincipal(user, grants, principals),
+    ...renderRunAsPrincipal(user, grants, principals, plan.registry ? { tenantClaim } : undefined),
     ...(crossOrg ? renderCrossOrgEmit() : []),
     "",
     "/** Run `fn` with the event origin of a tenant-owned ROW: the outbox capture,",
@@ -1237,7 +1245,7 @@ function renderSystemPrincipal(
     "export function runInRowTenant<T>(tenant: unknown, fn: () => Promise<T>): Promise<T> {",
     "  const origin = currentEventOrigin();",
     "  if (tenant == null || (origin?.tenant ?? null) === String(tenant)) return fn();",
-    "  return runAsEventOrigin({ tenant: String(tenant), causedBy: origin?.causedBy ?? null }, fn);",
+    "  return runAsEventOrigin({ tenant: String(tenant), causedBy: origin?.causedBy ?? null, cause: origin?.cause ?? null }, fn);",
     "}",
   );
 }
@@ -1873,9 +1881,18 @@ function renderRunAsPrincipal(
   user: UserIR,
   grants: EffectivePermissionsPlan | undefined,
   principals: PrincipalsSeam,
+  /** Present when this deployable hosts the registry: a cause with no live
+   *  membership is re-checked against its read rules. */
+  registry: { tenantClaim: string | undefined } | undefined,
 ): string[] {
   if (!principals.used && principals.list.length === 0) return [];
   const idField = actorIdField(user);
+  // A cause with no active membership in the frame's org entered it by a
+  // registry rule, or no longer may enter it (a removed member).  The rule is
+  // re-read under the cause's copy: admitted, the frame runs with no role and
+  // the cause's token permissions; refused, the delivery fails (#7378 Q5).
+  const recheck = grants?.source === "membership";
+  const permsField = user.fields.find((f) => f.name === "permissions");
   const hasRole = user.fields.some((f) => f.name === PRINCIPAL_ROLE);
   const setId = idField
     ? `    (next as unknown as Record<string, unknown>)["${snakeToCamel(idField)}"] = id;`
@@ -1910,22 +1927,40 @@ function renderRunAsPrincipal(
     '  principal: { service: string } | "cause",',
     "  entry: { site: string },",
     "  fn: (currentUser: User) => Promise<T>,",
+    "  /** The body's transaction: a cause's lookups read through it. */",
+    "  handle?: unknown,",
     "): Promise<T> {",
     "  const ctx = requestContext();",
     "  const origin = currentEventOrigin();",
     "  const next: User = { ...systemPrincipalFor(origin), isSystem: false };",
     "  let id: string | null = null;",
     "  let role: string | null = null;",
+    ...(recheck ? ["  let ruleEntry: Record<string, unknown> | null = null;"] : []),
     '  if (principal === "cause") {',
     "    id = origin?.causedBy ?? null;",
-    "    if (id !== null && origin?.tenant != null && orgRoleLookup !== null) role = await orgRoleLookup(id, origin.tenant);",
+    "    if (id !== null && origin?.tenant != null && orgRoleLookup !== null) role = await orgRoleLookup(id, origin.tenant, handle);",
+    ...(recheck
+      ? [
+          "    if (id !== null && origin?.tenant != null && orgRoleLookup !== null && role === null) ruleEntry = await causeAdmittedByRule(origin, handle);",
+        ]
+      : []),
     "  } else {",
     "    const found = Object.entries(SERVICE_PRINCIPALS).find(([, p]) => p.name === principal.service);",
     "    if (found !== undefined) [id, role] = [found[0], found[1].role];",
     "  }",
     setId,
     ...(setRole ? [setRole] : []),
-    ...(grant ? [grant] : []),
+    ...(recheck && grant && permsField
+      ? [
+          "  if (ruleEntry !== null) {",
+          `    (next as unknown as Record<string, unknown>)["${permsField.name}"] = Array.isArray(ruleEntry.permissions) ? [...ruleEntry.permissions] : [];`,
+          "  } else {",
+          `  ${grant}`,
+          "  }",
+        ]
+      : grant
+        ? [grant]
+        : []),
     "  (ctx?.log ?? baseLogger).info(",
     '    { event: "principal-override", principal: principal === "cause" ? "cause" : `service:${principal.service}`, site: entry.site, causedBy: origin?.causedBy ?? null },',
     '    "principal override",',
@@ -1943,6 +1978,67 @@ function renderRunAsPrincipal(
     "    log: baseLogger,",
     "  };",
     "  return requestContextStore.run({ ...frame, currentUser: next, actorId: id }, () => fn(next));",
+    "}",
+    ...(recheck ? renderCauseRecheck(user, registry) : []),
+  ];
+}
+
+/** `causeAdmittedByRule` — a `cause` delivery into an org where the cause
+ *  holds no active membership.  The registry's read rules are evaluated under
+ *  the cause's home principal rebuilt from its copy (id, home org, role,
+ *  permissions; no other claim, so a rule reading one fails closed).  Not
+ *  hosting the registry, or no copy (an origin read off a channel envelope),
+ *  refuses too. */
+function renderCauseRecheck(
+  user: UserIR,
+  registry: { tenantClaim: string | undefined } | undefined,
+): string[] {
+  const idField = actorIdField(user) ?? undefined;
+  const slot = (claim: string | undefined, from: string): string[] =>
+    claim && user.fields.some((f) => f.name === claim)
+      ? [`  (home as unknown as Record<string, unknown>)["${snakeToCamel(claim)}"] = ${from};`]
+      : [];
+  return [
+    "",
+    "/** A `cause` the frame's org no longer admits: the delivery fails, so a",
+    " *  relayed event lands in the dead letters. */",
+    "export class CauseNotAdmittedError extends Error {}",
+    "",
+    "/** Re-read the registry rule that let a cause with no membership into",
+    " *  `origin.tenant`.  Returns the cause's copy when the rule still admits it;",
+    " *  throws `CauseNotAdmittedError` otherwise. */",
+    "async function causeAdmittedByRule(origin: EventOrigin, handle?: unknown): Promise<Record<string, unknown>> {",
+    "  const org = String(origin.tenant);",
+    "  const copy = origin.cause ?? null;",
+    '  const homeOrg = copy === null || copy.homeOrg == null ? "" : String(copy.homeOrg);',
+    "  const refuse = (): never => {",
+    "    (requestContext()?.log ?? baseLogger).warn(",
+    '      { event: "cause-not-admitted", org, causedBy: origin.causedBy ?? null },',
+    '      "cause not admitted",',
+    "    );",
+    '    throw new CauseNotAdmittedError(`the cause ${origin.causedBy ?? ""} is no longer admitted to org ${org}`);',
+    "  };",
+    ...(registry
+      ? [
+          "  if (copy === null || orgRegistry === null || homeOrg === org) return refuse();",
+          "  const home: User = { ...systemPrincipalFor(null), isSystem: false, causeCopy: null };",
+          ...slot(idField, "copy.id"),
+          ...slot(registry.tenantClaim, "homeOrg"),
+          ...slot(PRINCIPAL_ROLE, "copy.role ?? null"),
+          ...slot("permissions", "Array.isArray(copy.permissions) ? [...copy.permissions] : []"),
+          "  (home as { operatingOrg?: string }).operatingOrg = homeOrg;",
+          "  const frame = requestContext();",
+          "  const registryRead = orgRegistry;",
+          "  const admitted = frame",
+          "    ? await requestContextStore.run({ ...frame, currentUser: home }, () => registryRead.canRead(org, handle))",
+          "    : await runAsEventOrigin({ tenant: homeOrg, causedBy: null }, () => {",
+          "        const f = requestContext();",
+          "        return f ? requestContextStore.run({ ...f, currentUser: home }, () => registryRead.canRead(org, handle)) : Promise.resolve(false);",
+          "      });",
+          "  if (!admitted) return refuse();",
+          "  return copy;",
+        ]
+      : ["  return refuse();"]),
     "}",
   ];
 }
