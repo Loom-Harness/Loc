@@ -26,12 +26,12 @@ const ENABLED = process.env.LOOM_CHANNELS_E2E_TENANT === "1";
 const FIXTURE = `
 system Acme {
   user { id: string  tenantId: string }
-  tenancy by user.tenantId of Org
 
   subdomain Sales {
-    context Orders with scaffoldHandlers {
-      aggregate Org with crudish { name: string }
-      aggregate Order with tenantOwned, crudish {
+    tenancy using Org
+    context Orders has handlers {
+      aggregate Org has crud { name: string }
+      aggregate Order is tenantOwned has crud {
         customerId: string
         status: string
         operation place() {
@@ -40,10 +40,8 @@ system Acme {
           emit OrderPlaced { order: id, at: now() }
         }
       }
-      repository Orders for Order {}
-      repository Orgs for Org {}
       policy { write Org requires currentUser.tenantId == "root" }
-      published event OrderPlaced { order: Order id, at: datetime }
+      published event OrderPlaced is tenantOwned { order: Order id, at: datetime }
       channel Lifecycle {
         carries: OrderPlaced
         delivery: queue
@@ -52,12 +50,11 @@ system Acme {
     }
   }
   subdomain Fulfilment {
-    context Shipping with scaffoldHandlers {
-      aggregate Shipment with tenantOwned, crudish {
+    context Shipping has handlers {
+      aggregate Shipment is tenantOwned has crud {
         orderRef: Orders.Order id unchecked
         status: string
       }
-      repository Shipments for Shipment {}
       workflow Fulfil {
         orderId: Orders.Order id
         create(p: Orders.OrderPlaced) by p.order {
@@ -72,10 +69,10 @@ system Acme {
   resource ordersState { for: Orders, kind: state, use: primary }
   resource shippingState { for: Shipping, kind: state, use: shipping }
   channelSource lifecycleBus { for: Lifecycle, use: bus }
-  api SalesApi with scaffoldApi(of: Sales)
-  deployable salesApi { platform: ${platformSource("node")} contexts: [Orders] serves: SalesApi dataSources: [ordersState] channels: [lifecycleBus] port: 3000 auth: required }
-  api FulfilmentApi with scaffoldApi(of: Fulfilment)
-  deployable shipApi  { platform: ${platformSource("node")} contexts: [Shipping] serves: FulfilmentApi dataSources: [shippingState] channels: [lifecycleBus] port: 3001 auth: required }
+  api SalesApi has routes(of: Sales)
+  deployable salesApi { platform: ${platformSource("node")} contexts: [Orders] serves: SalesApi dataSources: [ordersState] channels: [lifecycleBus] port: 3000 auth: required tenant: user.tenantId }
+  api FulfilmentApi has routes(of: Fulfilment)
+  deployable shipApi  { platform: ${platformSource("node")} contexts: [Shipping] serves: FulfilmentApi dataSources: [shippingState] channels: [lifecycleBus] port: 3001 auth: required tenant: user.tenantId }
 }
 `;
 
