@@ -596,11 +596,11 @@ export async function assertOrgContextGate(
   pg: Postgres,
   bootLog: () => string,
 ): Promise<void> {
-  async function createOrg(name: string, steward?: string): Promise<string> {
+  async function createOrg(name: string): Promise<string> {
     const r = await fetch(`${base}/api/orgs`, {
       method: "POST",
       headers: { "content-type": "application/json" }, // claim-less signup
-      body: JSON.stringify({ name, ...(steward ? { steward } : {}) }),
+      body: JSON.stringify({ name }),
     });
     expect(r.status, await r.clone().text()).toBe(201);
     return ((await r.json()) as { id: string }).id;
@@ -689,15 +689,21 @@ export async function assertOrgContextGate(
   expect(noteRefused.status).toBe(403);
 
   // === (2b) A FOREIGN org the caller can read on the registry is admitted:
-  // the registry row rule (`steward == currentUser.tenantId`) puts S in A's
-  // registry read scope, so A may act in S.  The write is stamped with S, is
-  // read back under the switch and by S itself, and never shows in A's own
-  // org.  Z, which names no steward, stays refused (2).  S is not A's home
-  // org, so the switch needs a reason and leaves an access record: without
-  // one it is 400 with no write. ===
-  const orgS = await createOrg("S", orgA);
-  const intoS = { ...actingAs(orgA, orgS), "x-access-reason": "stewardship" };
-  const unreasoned = await create(actingAs(orgA, orgS), "unreasoned-s");
+  // the registry rung (`allow on Org when currentUser.role == steward`) puts
+  // every org in a steward's registry read scope, so a steward from A may act
+  // in S.  The write is stamped with S, is read back under the switch and by
+  // S itself, and never shows in A's own org.  A caller from A without the
+  // role stays refused (2).  S is not the steward's home org, so the switch
+  // needs a reason and leaves an access record: without one it is 400 with
+  // no write. ===
+  const orgS = await createOrg("S");
+  const stewardId = crypto.randomUUID();
+  const stewardIn = (org: string): Record<string, string> => ({
+    ...principal(orgA, "steward", stewardId),
+    [ORG_CONTEXT_HEADER]: org,
+  });
+  const intoS = { ...stewardIn(orgS), "x-access-reason": "stewardship" };
+  const unreasoned = await create(stewardIn(orgS), "unreasoned-s");
   expect(unreasoned.status, unreasoned.body).toBe(400);
   expect(rowCount("unreasoned-s")).toBe("0");
   const switched = await create(intoS, "switched-s");
@@ -706,7 +712,11 @@ export async function assertOrgContextGate(
   expect(await labels(intoS)).toContain("switched-s");
   expect(await labels(actingAs(orgS))).toContain("switched-s");
   expect(await labels(actingAs(orgA))).not.toContain("switched-s");
-  // The steward relation is one-way: S cannot act in A.
+  // The rung admits the role, not the org: a caller from A without it cannot
+  // act in S, and S cannot act in A.
+  const plain = await create(actingAs(orgA, orgS), "plain-s");
+  expect(plain.status, plain.body).toBe(403);
+  expect(rowCount("plain-s")).toBe("0");
   const reverse = await create(actingAs(orgS, orgA), "reverse-s");
   expect(reverse.status, reverse.body).toBe(403);
   expect(rowCount("reverse-s")).toBe("0");
@@ -732,24 +742,21 @@ export async function assertOrgContextGate(
 }
 
 // ---------------------------------------------------------------------------
-// `shareable` (D-SHARING) — the `shareable` fixture's share grants proven on a
-// booted app with real registry org ids as tenancy claims:
+// `shareable` (D-SHARING) — the `shareable` fixture's person shares proven on a
+// booted app with real registry org ids as tenancy claims.  A plain share
+// names one person and stays in the row's org (D4):
 //
-//   1. an `Org` grant opens the row to that org only;
-//   2. a grant names ONE org: a grant to A.X does not open the row to A.X.Y;
-//   3. a `User` grant opens it to that user only;
-//   4. a grant opens the row, not its masked fields — `mask unless` still
+//   1. a share opens the row to the named person, and only while they operate
+//      in the row's org — a share naming a person of another org opens
+//      nothing there;
+//   2. a share opens the row, not its masked fields — `mask unless` still
 //      redacts by the grantee's own principal;
-//   5. only a WRITE share opens the grantee's writes;
-//   6. revoking a share closes the row again;
-//   7. a grantee cannot re-share: sharing needs write access to the row in
-//      the sharer's OWN org, which a write share of another org's row is not;
-//   8. a soft-deleted row is hidden from its grantees with it;
-//   9. a sharer whose write scope excludes the row (`own`: a colleague's row)
+//   3. only a WRITE share opens the grantee's writes;
+//   4. revoking a share closes the row again;
+//   5. a sharer whose write scope excludes the row (`own`: a colleague's row)
 //      may neither share it nor revoke its shares;
-//  10. shares cross tenants: an Org grant to another customer opens the row;
-//  11. an event raised on a shared row carries the row's tenant: a grantee's
-//      write folds under the owner's org;
+//   6. an event raised through a write share folds under the row's org;
+//   7. a soft-deleted row is hidden from its grantees with it;
 //   0. `allow share on X when …` gates creating and revoking a share.
 // ---------------------------------------------------------------------------
 
@@ -797,153 +804,96 @@ export async function assertShareable(base: string): Promise<void> {
   }
   async function share(
     who: Record<string, string>,
-    grant: { category: string; granteeKind: string; org?: string; user?: string; write?: boolean },
+    grant: { category: string; user: string; write?: boolean },
   ): Promise<string> {
     const r = await send(who, "POST", "/api/category_shares", { write: false, ...grant });
     expect(r.status, r.text).toBe(201);
     return (r.json as { id: string }).id;
   }
 
-  // Six flat orgs; the dotted names carry no hierarchy.
   const orgA = await createOrg("A");
-  const orgAB = await createOrg("A.B");
-  const orgAX = await createOrg("A.X");
-  const orgAXY = await createOrg("A.X.Y");
-  const orgW = await createOrg("W");
   const orgZ = await createOrg("Z");
-  const mgr = (org: string) => principal(org, "manager", uuid());
-  const clerk = (org: string) => principal(org, "clerk", uuid());
-  const sharer = mgr(orgA);
+  const sharerId = uuid();
+  const sharer = principal(orgA, "manager", sharerId);
+  // A colleague manager: reads the sharer's row, but `allow write own` keeps
+  // its writes from them.
+  const peerId = uuid();
+  const peer = principal(orgA, "manager", peerId);
+  const clerkId = uuid();
+  const clerk = principal(orgA, "clerk", clerkId);
 
   const made = await send(sharer, "POST", "/api/categories", { name: "tools", secret: "s1" });
   expect(made.status, made.text).toBe(201);
   const tools = (made.json as { id: string }).id;
-  expect(await names(mgr(orgAB))).toEqual([]);
+  const rename = (who: Record<string, string>, name: string) =>
+    send(who, "POST", `/api/categories/${tools}/update`, { name, secret: "s1" });
 
   // (0) `allow share on Category when currentUser.role == "manager"`: a clerk
   // of the owning org may neither share nor revoke.
-  const denied = await send(clerk(orgA), "POST", "/api/category_shares", {
+  const denied = await send(clerk, "POST", "/api/category_shares", {
     category: tools,
-    granteeKind: "Org",
-    org: orgAB,
+    user: clerkId,
     write: false,
   });
   expect(denied.status, denied.text).toBe(403);
 
-  // (1) Org grant: A.B and only A.B.
-  const toAB = await share(sharer, { category: tools, granteeKind: "Org", org: orgAB });
-  const clerkRevoke = await send(clerk(orgA), "POST", `/api/category_shares/${toAB}/revoke`, {});
+  // (1) A share naming a person of another org opens nothing there: a plain
+  // share stays in the row's org.
+  const zUser = uuid();
+  const toZ = await share(sharer, { category: tools, user: zUser });
+  expect(await names(principal(orgZ, "manager", zUser))).toEqual([]);
+  const clerkRevoke = await send(clerk, "POST", `/api/category_shares/${toZ}/revoke`, {});
   expect(clerkRevoke.status, clerkRevoke.text).toBe(403);
-  expect(await names(mgr(orgAB))).toEqual(["tools"]);
-  expect(await names(mgr(orgAX))).toEqual([]);
-  // The grantee reads the share row addressed to it, and nothing else of A's.
-  const abShares = await send(mgr(orgAB), "GET", "/api/category_shares");
-  expect(rows<{ id: string }>(abShares.json).map((s) => s.id)).toEqual([toAB]);
 
-  // A home claim that is no registry id ("acme") is a legal tenancy claim:
-  // the Org arm compares the grantee column as text, so it matches nothing —
-  // a 200 with no rows, never a failed parameter cast.
-  expect(await names(principal("acme", "manager", uuid()))).toEqual([]);
-
-  // (4) The grant opens the row, not its masked field.
-  const asClerk = await send(clerk(orgAB), "GET", `/api/categories/${tools}`);
+  // (2) A share opens the row, not its masked field.
+  await share(sharer, { category: tools, user: clerkId });
+  const asClerk = await send(clerk, "GET", `/api/categories/${tools}`);
   expect(asClerk.status, asClerk.text).toBe(200);
   expect((asClerk.json as { secret?: string | null }).secret ?? null).toBeNull();
-  const asMgr = await send(mgr(orgAB), "GET", `/api/categories/${tools}`);
-  expect((asMgr.json as { secret?: string | null }).secret).toBe("s1");
 
-  // (2) A grant names one org: A.X reads, A.X.Y and the unrelated customer
-  // do not.
-  await share(sharer, { category: tools, granteeKind: "Org", org: orgAX });
-  expect(await names(mgr(orgAX))).toEqual(["tools"]);
-  expect(await names(mgr(orgAXY))).toEqual([]);
-  expect(await names(mgr(orgW))).toEqual([]);
-  // The owning org does not read a grantee's rows either: A.X's own category
-  // stays out of A's list.
-  const own = await send(mgr(orgAX), "POST", "/api/categories", { name: "ax-own", secret: "s2" });
-  expect(own.status, own.text).toBe(201);
-  expect(await names(mgr(orgA))).toEqual(["tools"]);
-
-  // (3) User grant: that user, not a colleague in the same org.
-  const zUser = uuid();
-  await share(sharer, { category: tools, granteeKind: "User", user: zUser });
-  expect(await names(principal(orgZ, "clerk", zUser))).toEqual(["tools"]);
-  expect(await names(clerk(orgZ))).toEqual([]);
-
-  // (5) A read grant opens no write; a write grant does.
-  const rename = (who: Record<string, string>, name: string) =>
-    send(who, "POST", `/api/categories/${tools}/update`, { name, secret: "s1" });
-  expect((await rename(mgr(orgAB), "gear")).status).toBe(404);
-  const writeAB = await share(sharer, {
-    category: tools,
-    granteeKind: "Org",
-    org: orgAB,
-    write: true,
-  });
-  const renamed = await rename(mgr(orgAB), "gear");
+  // (3) A read share opens no write; a write share does.
+  expect(await names(peer)).toEqual(["tools"]);
+  const readPeer = await share(sharer, { category: tools, user: peerId });
+  expect([403, 404]).toContain((await rename(peer, "gear")).status);
+  const writePeer = await share(sharer, { category: tools, user: peerId, write: true });
+  const renamed = await rename(peer, "gear");
   expect([200, 204], renamed.text).toContain(renamed.status);
   expect(await names(sharer)).toEqual(["gear"]);
-  expect((await rename(mgr(orgAX), "nope")).status).toBe(404);
 
-  // (11) An event raised on the shared row carries the ROW's tenant: A.B's
-  // rename through its write share folds under A, the owner, not under A.B.
-  const viaOp = await send(mgr(orgAB), "POST", `/api/categories/${tools}/rename`, { to: "gear" });
+  // (6) An event raised through the write share folds under the row's org.
+  const viaOp = await send(peer, "POST", `/api/categories/${tools}/rename`, { to: "gear" });
   expect([200, 204], viaOp.text).toContain(viaOp.status);
   const folded = async (who: Record<string, string>): Promise<string[]> => {
     const r = await send(who, "GET", "/api/projections/renames");
     expect(r.status, r.text).toBe(200);
     return rows<{ category: string }>(r.json).map((x) => x.category);
   };
-  // The fold is a durable listener, delivered from the outbox by the relay: the
-  // owner's row appears once the relay drains it, then A.B's own stays empty.
+  // The fold is a durable listener, delivered from the outbox by the relay.
   await expect.poll(() => folded(sharer), { timeout: 20_000, interval: 250 }).toEqual([tools]);
-  expect(await folded(mgr(orgAB))).toEqual([]);
+  expect(await folded(principal(orgZ, "manager", uuid()))).toEqual([]);
 
-  // (7) No re-share: A.B writes the row through its write share, but the row
-  // is not in A.B's org, so A.B may not share it.
-  const reshare = await send(mgr(orgAB), "POST", "/api/category_shares", {
+  // (5) A colleague with no write share cannot share the row or revoke.
+  const other = principal(orgA, "manager", uuid());
+  const otherShare = await send(other, "POST", "/api/category_shares", {
     category: tools,
-    granteeKind: "Org",
-    org: orgW,
+    user: clerkId,
     write: true,
   });
-  expect(reshare.status, reshare.text).toBe(403);
-  expect(await names(mgr(orgW))).toEqual([]);
+  expect(otherShare.status, otherShare.text).toBe(403);
+  const otherRevoke = await send(other, "POST", `/api/category_shares/${writePeer}/revoke`, {});
+  expect(otherRevoke.status, otherRevoke.text).toBe(403);
 
-  // (9) `allow write own on Category when manager`: a colleague of the sharer
-  // reads the row but cannot write it, so may neither share it nor revoke.
-  const colleague = mgr(orgA);
-  expect(await names(colleague)).toEqual(["gear"]);
-  const colleagueShare = await send(colleague, "POST", "/api/category_shares", {
-    category: tools,
-    granteeKind: "Org",
-    org: orgW,
-    write: false,
-  });
-  expect(colleagueShare.status, colleagueShare.text).toBe(403);
-  const colleagueRevoke = await send(colleague, "POST", `/api/category_shares/${toAB}/revoke`, {});
-  expect(colleagueRevoke.status, colleagueRevoke.text).toBe(403);
-  expect(await names(mgr(orgW))).toEqual([]);
-
-  // (6) Revoking closes the row again: the write share first, then the read.
+  // (4) Revoking closes the row again.
   const revoke = (id: string) => send(sharer, "POST", `/api/category_shares/${id}/revoke`, {});
-  expect([200, 204]).toContain((await revoke(writeAB)).status);
-  expect((await rename(mgr(orgAB), "again")).status).toBe(404);
-  expect(await names(mgr(orgAB))).toEqual(["gear"]);
-  expect([200, 204]).toContain((await revoke(toAB)).status);
-  expect(await names(mgr(orgAB))).toEqual([]);
+  expect([200, 204]).toContain((await revoke(writePeer)).status);
+  expect([403, 404]).toContain((await rename(peer, "again")).status);
+  expect([200, 204]).toContain((await revoke(readPeer)).status);
 
-  // (10) Shares cross tenants by design: an Org grant to another customer
-  // (Z) opens the row to it.
-  await share(sharer, { category: tools, granteeKind: "Org", org: orgZ });
-  expect(await names(mgr(orgZ))).toEqual(["gear"]);
-
-  // (8) softDeletable: a soft-deleted row is hidden from its grantees too.
-  expect(await names(mgr(orgAX))).toEqual(["ax-own", "gear"]);
+  // (7) softDeletable: a soft-deleted row is hidden from its grantees too.
+  await share(sharer, { category: tools, user: peerId, write: true });
   const deleted = await send(sharer, "POST", `/api/categories/${tools}/soft_delete`, {});
   expect([200, 204], deleted.text).toContain(deleted.status);
-  expect(await names(mgr(orgAX))).toEqual(["ax-own"]);
-  expect(await names(mgr(orgZ))).toEqual([]);
+  expect(await names(peer)).toEqual([]);
   expect(await names(sharer)).toEqual([]);
 }
 

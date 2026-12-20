@@ -117,6 +117,13 @@ const WAIVERS: Readonly<Record<string, Waiver>> = {
     softDeletable("The EF FK index set"),
   // -- tenantOwned / tenantRegistry -----------------------------------------
   "src/ir/plan/ref-scope.ts#refScopeOf#hasTenantOwned": tenantOwned("The ref-scope plan"),
+  "src/ir/plan/event-org.ts#sharedContexts#eventOrg": tenantOwned("The shared-context list"),
+  "src/ir/plan/event-org.ts#orglessTenantRefs#eventOrg": tenantOwned(
+    "The org-less reference check",
+  ),
+  "src/ir/plan/tenant-scope.ts#isCrossTenantEvent#eventOrg": tenantOwned(
+    "The tenant-less body check",
+  ),
   "src/ir/plan/unique-key.ts#uniqueKeyPerOrg#hasTenantOwned": tenantOwned("The per-org unique key"),
   // -- tenantMembership -----------------------------------------------------
   "src/ir/plan/membership-role.ts#membershipRole#TENANT_MEMBERSHIP_CAPABILITY": {

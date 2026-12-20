@@ -220,9 +220,21 @@ api BillingApi has routes(of: Billing) {
 ```
 
 - `raw body` binds a [`bytes(max: N)`](04-type-system.md#byte-strings--bytesmax-n) field to the whole request body, any media type (`application/octet-stream` in the contract). The route reads at most `N` bytes and answers **413** past them, before the handler runs. A request has one body, so at most one field takes it, the method carries a body (POST, PUT, PATCH), and no other field may ride a JSON body beside it — bind it to a header or a path placeholder instead.
-- `header "…"` binds a `string` field (`string?` when the header may be absent) to one request header (`in: header` in the contract). A header-only block leaves the other fields on the JSON body.
+- `header "…"` binds a `string` field (`string?` when the header may be absent) to one request header (`in: header` in the contract). A header-only block leaves the other fields on the JSON body. A header the runtime reads or writes itself is refused, in any spelling: `Authorization`, `Cookie`, `Set-Cookie`, `Content-Type`, `Content-Length`, `Content-Disposition`, `traceparent`, `tracestate`, `Idempotency-Key`, `x-org-context`, `x-access-reason` and the runtime's own `x-…` headers. There is no `cookie` source.
 
-Each named field must be on the record and bound once; a mismatch is `loom.route-send-binding`. A `requires true` route answers an anonymous caller, so the handler is the one that checks the signature before it keeps anything.
+- `query "…"`, `path "…"` and `form "…"` bind a field to a query parameter, a path placeholder or a field of a form body under that wire name, which may differ from the field's own (a legacy URL or form keeps its names, the record keeps its own). Each carries one text value: a scalar, an id or an enum, optional only on a query or form value. `path "c"` names a placeholder `{c}` of the route path.
+- `part "…"` binds a `bytes(max: N)` or `string` field to a part of a `multipart/form-data` body; a `bytes` part past its maximum answers **413**. A form body is `application/x-www-form-urlencoded`, or `multipart/form-data` once a field is a `part`. A form or part needs a method with a body, and no other field may ride JSON beside it.
+
+`part` and `raw body` are for wire formats a foreign client dictates (a webhook, a legacy form post). An app stores and serves its own files with [`File`](04-type-system.md) and `/files`.
+
+```ddd
+route GET  "/search"     send Shop.Search { text: query "q", page: query "p" }
+route GET  "/lookup/{c}" send Shop.Lookup { code: path "c", lang: query "hl" }
+route POST "/signup"     send Crm.Signup  { email: form "e_mail", age: form "age" }
+route POST "/upload"     send Crm.Upload  { cv: part "cv", caption: form "caption" }
+```
+
+Each named field must be on the record and bound once; a mismatch is `loom.route-send-binding`. In the `->` form, each path placeholder names a parameter of the handler or a field of the record it takes (`loom.route-send-placeholder`). A `requires true` route answers an anonymous caller, so the handler is the one that checks the signature before it keeps anything.
 
 ::: tabs backend
 == node
@@ -233,10 +245,81 @@ request: { headers: z.object({ "stripe-signature": z.string() }), body: { conten
 const __headers = httpCtx.req.valid("header");
 const __rawBody = await readRawBody(httpCtx, 64);
 const cmd = { payload: __rawBody, signature: __headers["stripe-signature"] };
+
+// route GET "/lookup/{c}" send Shop.Lookup { code: path "c", lang: query "hl" }
+request: { params: z.object({ c: z.string() }), query: z.object({ hl: z.string() }) },
+const q = { code: params.c, lang: __query.hl };
+
+// route POST "/upload" send Crm.Upload { cv: part "cv", caption: form "caption" }
+request: { body: { content: { "multipart/form-data": { schema: z.object({ cv: z.custom<File>((v) => v instanceof File).openapi({ type: "string", format: "binary" }), caption: z.string() }) } }, required: true } },
+const __form = httpCtx.req.valid("form");
+const cmd = { cv: await readPart(__form.cv, 16), caption: __form.caption };
 ```
 ::: end
 
 The binding block renders on the reference backend only: a frozen backend refuses it (`loom.target-frozen-unsupported`).
+
+### `reply` — the wire form of the answer
+
+A route answers its handler's result as JSON. A `reply { … }` block after the request block lays fields of the declared result record elsewhere on the response, mirroring the request block, so the handler stays free of HTTP and returns a typed record:
+
+```ddd
+response OrdersCsv { content: string  name: string }
+queryHandler ExportOrders(q: ExportOrders): OrdersCsv { … }
+response Counted { total: int  note: string }
+
+api SalesApi {
+  route GET "/orders.csv"   send Sales.ExportOrders reply { content: raw body "text/csv", name: attachment }
+  route GET "/orders/count" send Sales.CountOrders  reply { total: header "X-Total-Count" }
+}
+```
+
+- `raw body "<type/subtype>"` makes a `string` field (sent as UTF-8, `; charset=utf-8` added) or a `bytes(max: N)` field the whole body with that media type. At most one field, and every other field is then bound too: no JSON is left to carry it.
+- `header "…"` sends a scalar, id or enum field as a response header; a header the runtime writes itself (`Set-Cookie`, `Content-Type`, `Content-Disposition`, …) is refused. An absent optional field sends no header.
+- `attachment` names the download: `Content-Disposition: attachment; filename="…"` from a `string` field.
+- The fields a block leaves unbound ride a JSON body, unless a field is the raw body.
+
+The handler must return a declared `response` or `payload` record; a mismatch is `loom.route-reply`. The success status stays the one `httpStatus` keys by the sent record. The reference OpenAPI document declares the media type and the response headers.
+
+::: tabs backend
+== node
+```ts
+// <api>/routes.ts
+responses: { 200: { description: "OK", headers: z.object({ "Content-Disposition": z.string() }), content: { "text/csv": { schema: z.string() } } } },
+// …
+const __result = await dispatchExportOrders(db, events, q);
+return replyWith(httpCtx, __result as unknown as Record<string, unknown>, 200, { raw: { field: "content", mediaType: "text/csv", bytes: false }, headers: [], attachment: "name" }) as never;
+```
+::: end
+
+The reply block renders on the reference backend only: a frozen backend refuses it (`loom.target-frozen-unsupported`).
+
+### Redirects and origins
+
+There is no redirect kind. A redirect is a success status the api keys by the record the route sends, `httpStatus <Record> -> 301 | 302 | 303 | 307 | 308`, and the route's reply names the target in a `header "Location"` binding. A redirect carries no body, so every field of the result record is a header. The deployable lists the origins a Location may point at beyond its own:
+
+```ddd
+response Target { url: string }
+queryHandler Go(q: Go): Target { return Target { url: "/landing/" + q.code } }
+
+api LinksApi {
+  httpStatus Go -> 302
+  route GET "/s/{code}" send Links.Go reply { url: header "Location" }
+}
+deployable web { … serves: LinksApi  origins: ["https://shop.example"] }
+```
+
+A Location is allowed when it is a same-origin path (`/landing/abc`, never `//host`), the server's own origin, or one of `origins:` (each `http(s)://host[:port]`, `loom.deployable-origin`). The route checks it when it answers: any other target answers **500** `problem.redirect-not-allowed`, so a stored link that points elsewhere is never an open redirect. The conformance suite checks every redirect it receives the same way, whatever stack answered it. A 3xx with no `Location` binding is `loom.api-status-command-code`; 304 is not a route status (caching is the runtime's ETag).
+
+::: tabs backend
+== node
+```ts
+// <api>/routes.ts
+responses: { 302: { description: "Found", headers: z.object({ "Location": z.string() }) } },
+// …
+return replyWith(httpCtx, __result as unknown as Record<string, unknown>, 302, { headers: [["url", "location"]], redirect: { origins: ["https://shop.example"] } }) as never;
+```
+::: end
 
 #### The dispatch entry
 

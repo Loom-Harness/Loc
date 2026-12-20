@@ -1,0 +1,90 @@
+// `has multitenancy` (docs/tenancy.md → "An event's org and shared data"): a
+// context that has multitenancy gives every aggregate and event in it an org;
+// a context without it is shared data, read by every org.
+//
+//   - `Billing has multitenancy`: an `Invoice` is invisible to another org.
+//   - `Catalog` is shared: every org reads the same `Plan`, and a fold over
+//     its event `PlanPublished` keeps one row that every org reads.
+//   - The registry `Org` lives in a context of its own (`Directory`).
+// The deployable platform is substituted per leg.
+system Multitenancy {
+  roles { admin }
+  user { id: string  tenantId: string  role: string }
+
+  subdomain Core {
+    tenancy using Org
+    context Directory has handlers {
+      aggregate Org has crud {
+        name: string
+      }
+      // Who may found a tenant: the registry's create is the root-org create.
+      policy { write Org requires currentUser.role == admin }
+    }
+    context Billing has handlers, multitenancy {
+      aggregate Invoice has crud {
+        number: string
+      }
+    }
+    context Catalog has handlers {
+      aggregate Plan has crud {
+        code: string
+        operation publish() {
+          emit PlanPublished { plan: this.id }
+        }
+      }
+      event PlanPublished { plan: Plan id }
+
+      // A fold over a shared event: one row, read by every org.
+      projection Publications keyed by plan {
+        plan: Plan id
+        count: int
+        on(e: PlanPublished) {
+          count := count + 1
+        }
+      }
+    }
+  }
+  api CoreApi has routes(of: Core)
+  storage primary { type: postgres }
+  resource directoryState { for: Directory, kind: state, use: primary }
+  resource billingState { for: Billing, kind: state, use: primary }
+  resource catalogState { for: Catalog, kind: state, use: primary }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Directory, Billing, Catalog]
+    dataSources: [directoryState, billingState, catalogState]
+    serves: CoreApi
+    port: 4000
+    auth: required
+    tenant: user.tenantId
+  }
+
+  test e2e "a multitenant context keeps each org's rows; a shared context is read by every org" against d {
+    as { id: "alice", tenantId: "acme", role: "clerk" }
+    let inv = api.invoices.create({ number: "A-1" })
+    let basic = api.plans.create({ code: "basic" })
+    api.plans.publish(basic)
+    expect(api.publications.byKey(basic.id).count).toBe(1)
+
+    // Another org: the invoice is invisible; the shared plan and its fold are not.
+    as { id: "bob", tenantId: "globex", role: "clerk" }
+    expect(api.invoices.all().total).toBe(0)
+    expect(api.invoices.getById(inv)).toThrow(404)
+    expect(api.plans.all().total).toBe(1)
+    expect(api.plans.getById(basic).code).toBe("basic")
+    expect(api.publications.byKey(basic.id).count).toBe(1)
+    api.plans.publish(basic)
+    expect(api.publications.list().length).toBe(1)
+
+    as { id: "alice", tenantId: "acme", role: "clerk" }
+    expect(api.publications.byKey(basic.id).count).toBe(2)
+    expect(api.invoices.getById(inv).number).toBe("A-1")
+    api.invoices.update(inv, { number: "A-1b" })
+    expect(api.invoices.all().total).toBe(1)
+    api.invoices.destroy(inv)
+    expect(api.invoices.getById(inv)).toThrow(404)
+    api.plans.update(basic, { code: "basic-2" })
+    api.plans.destroy(basic)
+    expect(api.plans.getById(basic)).toThrow(404)
+  }
+}

@@ -160,8 +160,8 @@ describe("audited — aggregate-wide form", () => {
 
   it("is order-independent against the other header modifiers", async () => {
     for (const header of [
-      "aggregate Cart audited crossTenant",
-      "aggregate Cart crossTenant audited",
+      "aggregate Cart audited",
+      "aggregate Cart audited",
       "aggregate Cart audited persistedAs: state",
     ]) {
       const { errors } = await parseModel(AGG_WIDE.replace("aggregate Cart audited", header));

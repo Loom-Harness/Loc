@@ -103,6 +103,10 @@ jobs:
         working-directory: test/behavioral
         run: npm ci || npm install --no-audit --no-fund
 
+      - name: Install Chromium
+        working-directory: test/behavioral
+        run: npx playwright install --with-deps chromium
+
       - name: Snapshot the shell landmarks (${{ matrix.targets }})
         working-directory: test/behavioral
         run: node run-shell-parity.mjs ${{ matrix.targets }}

@@ -54,7 +54,13 @@ import { resolveRoute, routeContext, routedStart } from "../../plan/route-handle
 import { readsAfterDelete } from "../../plan/workflow-own-reads.js";
 import { sendsIn } from "../../plan/workflow-sends.js";
 import { workflowStartFor } from "../../plan/workflow-start.js";
-import type { BoundedContextIR, DeployableIR, SystemIR, UiIR } from "../../types/loom-ir.js";
+import type {
+  BoundedContextIR,
+  DeployableIR,
+  ExprIR,
+  SystemIR,
+  UiIR,
+} from "../../types/loom-ir.js";
 import { bytesType } from "../../util/bytes-type.js";
 import { contextDatabase, databasesOf } from "../../util/databases.js";
 import { answersPerArm, type EntryResult, entryResult } from "../../util/entry-result.js";
@@ -62,10 +68,10 @@ import { forEachContextExpr, forEachUiExpr } from "../../util/model-exprs.js";
 import { uiSignOutHosts } from "../../util/sign-out-effect.js";
 import { isPrincipalRoleRead } from "../../util/system-principal.js";
 import { bodyUsesPrimitive } from "../../util/uses-primitive.js";
-import { walkWorkflowStmtsDeep } from "../../util/walk.js";
+import { walkExprDeep, walkWorkflowStmtsDeep } from "../../util/walk.js";
 import { commandCreateEntryResult } from "../../util/workflow-command-route.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
-import { guardedOpCalls } from "./exists-checks.js";
+import { foreignExists, guardedOpCalls } from "./exists-checks.js";
 import type { ConstructUse } from "./target-capability-checks.js";
 import { mountedUis } from "./ui-framework-checks.js";
 
@@ -83,6 +89,25 @@ export interface PostFreezeRow {
 /** Where each post-freeze construct is used.  A `Record` over the union, so a
  *  construct cannot be listed without its detector. */
 export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRow>> = {
+  "reply:route@api": {
+    label: "a route's `reply { … }` block",
+    backend: (ctx, sys, d) => {
+      const uses: ConstructUse[] = [];
+      for (const api of sys.apis) {
+        if (!d.serves.includes(api.name)) continue;
+        for (const r of api.routes) {
+          if (r.binding.kind !== "send" || r.binding.context !== ctx.name) continue;
+          if (r.binding.reply.length === 0) continue;
+          uses.push({
+            what: `route '${r.method} ${r.path}' of api '${api.name}'`,
+            source: api.name,
+            origin: r.origin,
+          });
+        }
+      }
+      return uses;
+    },
+  },
   "binding:send@route": {
     label: 'a `send` route\'s binding block (`raw body`, `header "…"`)',
     backend: (ctx, sys, d) => {
@@ -198,6 +223,27 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
         source: ui.name,
         origin: undefined,
       })),
+  },
+  "call:actionArgs@page": {
+    label: "a page action called with arguments (`onClick: ship(row.id)`)",
+    ui: (ui) => {
+      const uses: ConstructUse[] = [];
+      const scan = (what: string, body: ExprIR | undefined): void => {
+        if (!body) return;
+        walkExprDeep(body, (e) => {
+          if (e.kind === "action-ref" && e.callArgs) {
+            uses.push({
+              what: `${what} (\`${e.actionName}(…)\`)`,
+              source: ui.name,
+              origin: undefined,
+            });
+          }
+        });
+      };
+      for (const p of ui.pages) scan(`page ${p.name}`, p.body);
+      for (const c of ui.components) scan(`component ${c.name}`, c.body);
+      return uses;
+    },
   },
   "effect:signOut@action": {
     label: "the `signOut()` effect",
@@ -331,6 +377,18 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
             },
           ];
     },
+  },
+  "tenant:namedSource@deployable": {
+    label: "a `tenant: header` or `tenant: path` source",
+    backend: (ctx, _sys, d) =>
+      d.tenant && d.tenant.kind !== "claim" && d.contextNames[0] === ctx.name
+        ? [
+            {
+              what: `deployable '${d.name}' (\`tenant: ${d.tenant.kind} "${d.tenant.name}"\`)`,
+              source: d.name,
+            },
+          ]
+        : [],
   },
   "gate:requires@extern": {
     label: "a `requires` gate on hand-written (`extern`) code",
@@ -605,8 +663,17 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
         source: c.owner,
       })),
   },
-  "policy:crossTenantRung@context": {
-    label: "a `crossTenant` rung (`allow crossTenant on X when …`)",
+  "expr:existsCrossContext@query": {
+    label: "an `exists` over another context's aggregate",
+    backend: (ctx) =>
+      foreignExists(ctx).map((x) => ({
+        what: `\`exists ${x.aggregate}\``,
+        source: ctx.name,
+        ...(x.origin ? { origin: x.origin } : {}),
+      })),
+  },
+  "policy:registryRung@context": {
+    label: "the registry rung (`allow on <Registry> when …`)",
     backend: (ctx) =>
       [...(ctx.policyReadLevels ?? []), ...(ctx.policyWriteLevels ?? [])]
         .filter((l) => l.level === "crossTenant")

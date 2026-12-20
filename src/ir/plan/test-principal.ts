@@ -61,7 +61,8 @@ export type PrincipalValue =
   | { kind: "int" }
   /** `money` or `decimal`, which some languages spell as different types. */
   | { kind: "decimal"; money: boolean }
-  | { kind: "bool" }
+  /** `false` unless an `as { … }` claim sets it. */
+  | { kind: "bool"; value?: true }
   /** The epoch, `1970-01-01T00:00:00Z`. */
   | { kind: "datetime" }
   /** The epoch day, `1970-01-01`. */
@@ -97,8 +98,9 @@ export function testPrincipal(
 
 /** An `as { … }` claim at the field's type.  `loom.test-principal-claim-type`
  *  admits only a string, a guid or `X id` (a uuid string) and a string list. */
-function claimValue(type: TypeIR, value: string | readonly string[]): PrincipalValue {
+function claimValue(type: TypeIR, value: string | readonly string[] | boolean): PrincipalValue {
   const t = type.kind === "optional" ? type.inner : type;
+  if (typeof value === "boolean") return value ? { kind: "bool", value: true } : { kind: "bool" };
   if (typeof value !== "string") {
     const element =
       t.kind === "array" ? t.element : ({ kind: "primitive", name: "string" } as const);
@@ -188,7 +190,7 @@ function principalJson(v: PrincipalValue): unknown {
     case "decimal":
       return 0;
     case "bool":
-      return false;
+      return v.value === true;
     case "datetime":
       return "1970-01-01T00:00:00Z";
     case "date":

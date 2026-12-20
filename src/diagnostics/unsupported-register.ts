@@ -815,6 +815,14 @@ export const UNSUPPORTED_REGISTER: readonly UnsupportedEntry[] = [
     verified: true,
   },
   {
+    code: "loom.tenancy-registry-remote-unsupported",
+    kind: "scope",
+    site: "src/ir/validate/checks/tenancy-checks.ts#validateTenantSources",
+    what: "a header or path `tenant:` source resolves the org only on the deployable that hosts the registry; a remote resolve comes after `version 1`",
+    mission: "#7552",
+    verified: true,
+  },
+  {
     code: "loom.e2e-unsupported-statement",
     kind: "scope",
     site: "src/ir/validate/checks/test-checks.ts#validateE2ETest",

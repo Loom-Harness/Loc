@@ -904,6 +904,14 @@ function renderEntity(
     if (f.optional) return "null";
     return serverInitSeedExpr(f.type);
   };
+  // The create body sees each param as the value its field was seeded with,
+  // so an omitted optional input is `null` (or its default) there too, never
+  // `undefined`.  A param naming no create-input field reads the input as is.
+  const createInputByName = new Map(createInputs.map((f) => [f.name, f]));
+  const createBodyArg = (name: string): string => {
+    const f = createInputByName.get(name);
+    return f ? fieldInit(f) : `input.${name}`;
+  };
   // Factory shape helpers.  An extern root is an ABSTRACT base whose concrete
   // subclass (`${e.name}`, scaffold-once) is what callers reference, so its
   // static factories are `this`-polymorphic (`new this(...)`) — typed so the
@@ -1010,7 +1018,7 @@ function renderEntity(
           ...(createBodyName
             ? [
                 `    inst.${createBodyName}(${[
-                  ...e.createParams.map((p) => `input.${p.name}`),
+                  ...e.createParams.map((p) => createBodyArg(p.name)),
                   ...(e.createUsesUser ? ["currentUser"] : []),
                 ].join(", ")});`,
                 "    return inst;",

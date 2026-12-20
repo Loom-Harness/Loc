@@ -288,7 +288,7 @@ for (const [platform, spec] of Object.entries(BOOTS)) {
         },
         900_000,
       );
-      it("shareable: org / subtree / user grants, write shares, revoke, a move, a mask", async () => {
+      it("shareable: person shares stay in the org, write shares, revoke, a mask", async () => {
         await bootAndAssert(platform, spec, "shareable", (base) => assertShareable(base));
       }, 900_000);
     },

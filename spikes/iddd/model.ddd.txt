@@ -74,9 +74,9 @@ system SaaSOvation {
       // ----------------------------------------------------------------
       // Tenant — the tenancy REGISTRY (`tenancy by user.tenantId of Tenant`).
       // ----------------------------------------------------------------
-      published event TenantProvisioned { tenant: Tenant id }
-      published event TenantActivated { tenant: Tenant id }
-      published event TenantDeactivated { tenant: Tenant id }
+      published event TenantProvisioned is tenantOwned { tenant: Tenant id }
+      published event TenantActivated is tenantOwned { tenant: Tenant id }
+      published event TenantDeactivated is tenantOwned { tenant: Tenant id }
 
       aggregate Tenant is versioned {
         name: string check tenantNameRequiredAtMost100: name.trim().length >= 1 && name.length <= 100
@@ -174,10 +174,10 @@ system SaaSOvation {
       // unchanged-password rules, encryption) lives in the identity
       // provider and is not modelled.  `username` is the IdP username.
       // ----------------------------------------------------------------
-      published event UserRegistered { user: User id, username: string, name: FullName, email: EmailAddress }
-      published event UserEnablementChanged { user: User id, username: string, enablement: Enablement }
-      published event PersonNameChanged { user: User id, username: string, name: FullName, occurredOn: datetime }
-      published event PersonContactInformationChanged { user: User id, username: string, contactInformation: ContactInformation, occurredOn: datetime }
+      published event UserRegistered is tenantOwned { user: User id, username: string, name: FullName, email: EmailAddress }
+      published event UserEnablementChanged is tenantOwned { user: User id, username: string, enablement: Enablement }
+      published event PersonNameChanged is tenantOwned { user: User id, username: string, name: FullName, occurredOn: datetime }
+      published event PersonContactInformationChanged is tenantOwned { user: User id, username: string, contactInformation: ContactInformation, occurredOn: datetime }
 
       aggregate User is tenantOwned, versioned {
         username: string immutable check usernameIs3To250: username.length >= 3 && username.length <= 250
@@ -223,11 +223,11 @@ system SaaSOvation {
         type: GroupMemberType
       }
 
-      published event GroupProvisioned { group: Group id, name: string }
-      published event GroupUserAdded { group: Group id, groupName: string, username: string }
-      published event GroupUserRemoved { group: Group id, groupName: string, username: string }
-      published event GroupGroupAdded { group: Group id, groupName: string, nestedGroupName: string }
-      published event GroupGroupRemoved { group: Group id, groupName: string, nestedGroupName: string }
+      published event GroupProvisioned is tenantOwned { group: Group id, name: string }
+      published event GroupUserAdded is tenantOwned { group: Group id, groupName: string, username: string }
+      published event GroupUserRemoved is tenantOwned { group: Group id, groupName: string, username: string }
+      published event GroupGroupAdded is tenantOwned { group: Group id, groupName: string, nestedGroupName: string }
+      published event GroupGroupRemoved is tenantOwned { group: Group id, groupName: string, nestedGroupName: string }
 
       aggregate Group is tenantOwned, versioned {
         name: string check groupNameRequiredAtMost100: name.trim().length >= 1 && name.length <= 100
@@ -295,8 +295,8 @@ system SaaSOvation {
       // ----------------------------------------------------------------
       // Role — named role backed by an internal group (access/Role.java).
       // ----------------------------------------------------------------
-      published event RoleProvisioned { role: Role id, name: string }
-      published event UserAssignedToRole {
+      published event RoleProvisioned is tenantOwned { role: Role id, name: string }
+      published event UserAssignedToRole is tenantOwned {
         role: Role id
         roleName: string
         username: string
@@ -305,9 +305,9 @@ system SaaSOvation {
         emailAddress: string
         occurredOn: datetime
       }
-      published event UserUnassignedFromRole { role: Role id, roleName: string, username: string, occurredOn: datetime }
-      published event GroupAssignedToRole { role: Role id, roleName: string, groupName: string }
-      published event GroupUnassignedFromRole { role: Role id, roleName: string, groupName: string }
+      published event UserUnassignedFromRole is tenantOwned { role: Role id, roleName: string, username: string, occurredOn: datetime }
+      published event GroupAssignedToRole is tenantOwned { role: Role id, roleName: string, groupName: string }
+      published event GroupUnassignedFromRole is tenantOwned { role: Role id, roleName: string, groupName: string }
 
       aggregate Role is tenantOwned, versioned {
         name: string check roleNameRequiredAtMost250: name.trim().length >= 1 && name.length <= 250
@@ -723,18 +723,18 @@ system SaaSOvation {
       }
 
       // ================= Product =================
-      published event ProductCreated {
+      published event ProductCreated is tenantOwned {
         product: Product id
         productOwner: Team.ProductOwner id
         name: string
         description: string
         requestingDiscussion: bool
       }
-      published event ProductDiscussionRequested { product: Product id, productOwner: Team.ProductOwner id, name: string, description: string, requestingDiscussion: bool }
-      event ProductDiscussionInitiated { product: Product id, availability: DiscussionAvailability, descriptor: string }
-      event ProductBacklogItemPlanned { product: Product id, backlogItem: BacklogItem id, summary: string, category: string, itemType: BacklogItemType, storyPoints: StoryPoints }
-      event ProductReleaseScheduled { product: Product id, release: Release id, name: string, description: string, begins: datetime, ends: datetime }
-      event ProductSprintScheduled { product: Product id, sprint: Sprint id, name: string, goals: string, begins: datetime, ends: datetime }
+      published event ProductDiscussionRequested is tenantOwned { product: Product id, productOwner: Team.ProductOwner id, name: string, description: string, requestingDiscussion: bool }
+      event ProductDiscussionInitiated is tenantOwned { product: Product id, availability: DiscussionAvailability, descriptor: string }
+      event ProductBacklogItemPlanned is tenantOwned { product: Product id, backlogItem: BacklogItem id, summary: string, category: string, itemType: BacklogItemType, storyPoints: StoryPoints }
+      event ProductReleaseScheduled is tenantOwned { product: Product id, release: Release id, name: string, description: string, begins: datetime, ends: datetime }
+      event ProductSprintScheduled is tenantOwned { product: Product id, sprint: Sprint id, name: string, goals: string, begins: datetime, ends: datetime }
 
       aggregate Product is tenantOwned, versioned, auditable {
         name: string check nameMustBeProvidedAndAtMost100: name.trim().length > 0 && name.length <= 100
@@ -820,27 +820,27 @@ system SaaSOvation {
       }
 
       // ================= BacklogItem =================
-      event BacklogItemCommitted { backlogItem: BacklogItem id, sprint: Sprint id }
-      event BacklogItemUncommitted { backlogItem: BacklogItem id, sprint: Sprint id }
-      event BacklogItemScheduled { backlogItem: BacklogItem id, release: Release id }
-      event BacklogItemUnscheduled { backlogItem: BacklogItem id, release: Release id }
-      event BacklogItemMarkedAsRemoved { backlogItem: BacklogItem id }
-      event BacklogItemStatusChanged { backlogItem: BacklogItem id, status: BacklogItemStatus }
-      event BacklogItemSummarized { backlogItem: BacklogItem id, summary: string }
-      event BacklogItemStoryTold { backlogItem: BacklogItem id, story: string }
-      event BacklogItemCategoryChanged { backlogItem: BacklogItem id, category: string }
-      event BacklogItemTypeChanged { backlogItem: BacklogItem id, itemType: BacklogItemType }   // upstream field `type`: renamed, Loom emits it over the event discriminator (TS1117)
-      event BacklogItemStoryPointsAssigned { backlogItem: BacklogItem id, storyPoints: StoryPoints }
-      event BusinessPriorityAssigned { backlogItem: BacklogItem id, ratings: BusinessPriorityRatings }
-      published event BacklogItemDiscussionRequested { product: Product id, backlogItem: BacklogItem id, requestingDiscussion: bool }
-      event BacklogItemDiscussionInitiated { backlogItem: BacklogItem id, availability: DiscussionAvailability, descriptor: string }
-      event TaskDefined { backlogItem: BacklogItem id, task: string, volunteer: Team.TeamMember id, name: string, description: string, hoursRemaining: int }
-      event TaskDescribed { backlogItem: BacklogItem id, task: string, description: string }
-      event TaskRenamed { backlogItem: BacklogItem id, task: string, name: string }
-      event TaskVolunteerAssigned { backlogItem: BacklogItem id, task: string, volunteer: Team.TeamMember id }
-      event TaskRemoved { backlogItem: BacklogItem id, task: string }
-      event TaskStatusChanged { backlogItem: BacklogItem id, task: string, status: TaskStatus }
-      event TaskHoursRemainingEstimated { backlogItem: BacklogItem id, task: string, hoursRemaining: int }
+      event BacklogItemCommitted is tenantOwned { backlogItem: BacklogItem id, sprint: Sprint id }
+      event BacklogItemUncommitted is tenantOwned { backlogItem: BacklogItem id, sprint: Sprint id }
+      event BacklogItemScheduled is tenantOwned { backlogItem: BacklogItem id, release: Release id }
+      event BacklogItemUnscheduled is tenantOwned { backlogItem: BacklogItem id, release: Release id }
+      event BacklogItemMarkedAsRemoved is tenantOwned { backlogItem: BacklogItem id }
+      event BacklogItemStatusChanged is tenantOwned { backlogItem: BacklogItem id, status: BacklogItemStatus }
+      event BacklogItemSummarized is tenantOwned { backlogItem: BacklogItem id, summary: string }
+      event BacklogItemStoryTold is tenantOwned { backlogItem: BacklogItem id, story: string }
+      event BacklogItemCategoryChanged is tenantOwned { backlogItem: BacklogItem id, category: string }
+      event BacklogItemTypeChanged is tenantOwned { backlogItem: BacklogItem id, itemType: BacklogItemType }   // upstream field `type`: renamed, Loom emits it over the event discriminator (TS1117)
+      event BacklogItemStoryPointsAssigned is tenantOwned { backlogItem: BacklogItem id, storyPoints: StoryPoints }
+      event BusinessPriorityAssigned is tenantOwned { backlogItem: BacklogItem id, ratings: BusinessPriorityRatings }
+      published event BacklogItemDiscussionRequested is tenantOwned { product: Product id, backlogItem: BacklogItem id, requestingDiscussion: bool }
+      event BacklogItemDiscussionInitiated is tenantOwned { backlogItem: BacklogItem id, availability: DiscussionAvailability, descriptor: string }
+      event TaskDefined is tenantOwned { backlogItem: BacklogItem id, task: string, volunteer: Team.TeamMember id, name: string, description: string, hoursRemaining: int }
+      event TaskDescribed is tenantOwned { backlogItem: BacklogItem id, task: string, description: string }
+      event TaskRenamed is tenantOwned { backlogItem: BacklogItem id, task: string, name: string }
+      event TaskVolunteerAssigned is tenantOwned { backlogItem: BacklogItem id, task: string, volunteer: Team.TeamMember id }
+      event TaskRemoved is tenantOwned { backlogItem: BacklogItem id, task: string }
+      event TaskStatusChanged is tenantOwned { backlogItem: BacklogItem id, task: string, status: TaskStatus }
+      event TaskHoursRemainingEstimated is tenantOwned { backlogItem: BacklogItem id, task: string, hoursRemaining: int }
 
       aggregate BacklogItem is tenantOwned, versioned, auditable {
         product: Product id immutable
@@ -1337,7 +1337,7 @@ system SaaSOvation {
       // ProductDiscussionRequestTimedOut / TimeConstrainedProcessTracker:
       // a requested discussion that Collaboration never confirmed is failed
       // after a timeout.  (Upstream also retries N times before timing out.)
-      event DiscussionTimeoutTick { at: datetime }
+      event DiscussionTimeoutTick is tenantOwned { at: datetime }
       channel Ticks { carries: DiscussionTimeoutTick }
       criterion DiscussionInitiationTimedOut(before: datetime) of Product =
         this.discussion.availability == Requested && this.discussionInitiatedAt != null && this.discussionInitiatedAt < before
@@ -1387,12 +1387,12 @@ system SaaSOvation {
         emailAddress: string
       }
 
-      published event ForumStarted { forum: Forum id, creator: Collaborator, moderator: Collaborator, subject: string, description: string, exclusiveOwner: string? }
-      event ForumSubjectChanged { forum: Forum id, subject: string }
-      event ForumDescriptionChanged { forum: Forum id, description: string }
-      event ForumModeratorChanged { forum: Forum id, moderator: Collaborator }
-      event ForumClosed { forum: Forum id }
-      event ForumReopened { forum: Forum id }
+      published event ForumStarted is tenantOwned { forum: Forum id, creator: Collaborator, moderator: Collaborator, subject: string, description: string, exclusiveOwner: string? }
+      event ForumSubjectChanged is tenantOwned { forum: Forum id, subject: string }
+      event ForumDescriptionChanged is tenantOwned { forum: Forum id, description: string }
+      event ForumModeratorChanged is tenantOwned { forum: Forum id, moderator: Collaborator }
+      event ForumClosed is tenantOwned { forum: Forum id }
+      event ForumReopened is tenantOwned { forum: Forum id }
 
       aggregate Forum persistedAs: eventLog is tenantOwned {
         creator: Collaborator
@@ -1447,9 +1447,9 @@ system SaaSOvation {
         apply(e: ForumReopened) { closed := false }
       }
 
-      published event DiscussionStarted { discussion: Discussion id, forum: string, author: Collaborator, subject: string, exclusiveOwner: string? }
-      event DiscussionClosed { discussion: Discussion id }
-      event DiscussionReopened { discussion: Discussion id }
+      published event DiscussionStarted is tenantOwned { discussion: Discussion id, forum: string, author: Collaborator, subject: string, exclusiveOwner: string? }
+      event DiscussionClosed is tenantOwned { discussion: Discussion id }
+      event DiscussionReopened is tenantOwned { discussion: Discussion id }
 
       // `forum: Forum id` is refused on an event-sourced tenantOwned
       // aggregate (loom.target-unsupported: reference admission cannot run),
@@ -1485,8 +1485,8 @@ system SaaSOvation {
         apply(e: DiscussionReopened) { closed := false }
       }
 
-      event PostedToDiscussion { post: Post id, forum: string, discussion: string, replyTo: string?, author: Collaborator, subject: string, bodyText: string, occurredOn: datetime }
-      event PostContentAltered { post: Post id, subject: string, bodyText: string, occurredOn: datetime }
+      event PostedToDiscussion is tenantOwned { post: Post id, forum: string, discussion: string, replyTo: string?, author: Collaborator, subject: string, bodyText: string, occurredOn: datetime }
+      event PostContentAltered is tenantOwned { post: Post id, subject: string, bodyText: string, occurredOn: datetime }
 
       aggregate Post persistedAs: eventLog is tenantOwned {
         forum: string
@@ -1534,7 +1534,7 @@ system SaaSOvation {
       // An event-sourced aggregate's events cannot ride a broker channel on
       // node (loom.target-unsupported), so a relay reaction re-announces
       // DiscussionStarted as a workflow-level event the channel can carry.
-      published event DiscussionStartedNotice { discussion: Discussion id, forum: string, subject: string, exclusiveOwner: string? }
+      published event DiscussionStartedNotice is tenantOwned { discussion: Discussion id, forum: string, subject: string, exclusiveOwner: string? }
       workflow DiscussionStartedRelay {
         on(e: DiscussionStarted) {
           emit DiscussionStartedNotice { discussion: e.discussion, forum: e.forum, subject: e.subject, exclusiveOwner: e.exclusiveOwner }

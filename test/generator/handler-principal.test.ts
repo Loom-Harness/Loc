@@ -169,8 +169,8 @@ describe("a routed handler that reads currentUser binds it", () => {
 system Ten {
   roles { agent }
   user { id: guid  tenantId: string }
-  tenancy by user.tenantId of Organization
   subdomain Sales {
+    tenancy using Organization
     context Orders has handlers, getHandler(of: ByCode) {
       aggregate Order is tenantOwned has crud { code: string }
       criterion ByCode(c: string) of Order = this.code == c
@@ -187,7 +187,7 @@ system Ten {
   storage pg { type: postgres }
   resource ordersState { for: Orders, kind: state, use: pg, index: [Order.code] }
   resource accountsState { for: Accounts, kind: state, use: pg }
-  deployable d { platform: elixir design: coreComponents  contexts: [Orders, Accounts]  dataSources: [ordersState, accountsState]  serves: OrdersApi  port: 4000  auth: required }
+  deployable d { platform: elixir design: coreComponents  contexts: [Orders, Accounts]  dataSources: [ordersState, accountsState]  serves: OrdersApi  port: 4000  auth: required tenant: user.tenantId }
 }
 `);
     const h = fileEndingWith(files, "handlers/get_order_by_code.ex");

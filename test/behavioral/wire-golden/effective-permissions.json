@@ -103,6 +103,7 @@
         {
           "email": null,
           "id": "<volatile:key>",
+          "invitedAt": null,
           "name": null,
           "org": "acme",
           "role": "clerk",
@@ -138,6 +139,7 @@
       "body": {
         "email": null,
         "id": "<volatile:key>",
+        "invitedAt": null,
         "name": "",
         "org": "acme",
         "role": "clerk",
@@ -228,6 +230,8 @@
       "path": "/api/auth/me",
       "status": 200,
       "body": {
+        "email": null,
+        "emailVerified": null,
         "id": "<volatile:key>",
         "permissions": [],
         "role": null,

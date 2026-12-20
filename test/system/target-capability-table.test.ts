@@ -247,7 +247,7 @@ const OWNED_WITNESSES: Readonly<Record<OwnedUiConstruct, (framework: string) => 
     }),
   "handler:live-event@ui": (fw) =>
     ownedWitness(fw, {
-      contextExtra: `event Placed { customer: Customer id, at: datetime }
+      contextExtra: `event Placed is tenantOwned { customer: Customer id, at: datetime }
       channel Lifecycle { carries: Placed  delivery: broadcast  retention: ephemeral }`,
       uiExtra: `channel Live: Orders.Lifecycle
     on Live.Placed(e) { toast("placed") }`,
@@ -374,7 +374,7 @@ system W {
   roles { agent }
   subdomain Core {
     context Main has handlers {
-      event Opened { thing: Thing id, label: string }
+      event Opened is tenantOwned { thing: Thing id, label: string }
       aggregate Thing persistedAs: eventLog {
         label: string
         create open(label: string) {
@@ -398,8 +398,8 @@ system W {
 system W {
   roles { hr agent manager admin }
   user { id: guid  tenantId: string }
-  tenancy by user.tenantId of Org
   subdomain Core {
+    tenancy using Org
     context Main has handlers {
       aggregate Ledger is tenantOwned has crud {
         label: string
@@ -421,7 +421,7 @@ system W {
   api MainApi has routes(of: Core)
   storage pg { type: postgres }
   resource st { for: Main, kind: state, use: pg }
-  deployable d { platform: ${platformSource(platform)}, contexts: [Main], dataSources: [st], serves: MainApi, port: 3000, auth: required }
+  deployable d { platform: ${platformSource(platform)}, contexts: [Main], dataSources: [st], serves: MainApi, port: 3000, auth: required, tenant: user.tenantId }
 }
 `,
   // A shareable state aggregate: its share aggregate, grantee rules and gate.
@@ -429,8 +429,8 @@ system W {
 system W {
   roles { manager admin }
   user { id: string  tenantId: string  role: string }
-  tenancy by user.tenantId of Org
   subdomain Core {
+    tenancy using Org
     context Main has handlers {
       aggregate Org is tenantRegistry has crud { name: string }
       aggregate Doc is tenantOwned has shareable, crud { title: string }
@@ -441,7 +441,7 @@ system W {
   api MainApi has routes(of: Core)
   storage pg { type: postgres }
   resource st { for: Main, kind: state, use: pg }
-  deployable d { platform: ${platformSource(platform)}, contexts: [Main], dataSources: [st], serves: MainApi, port: 3000, auth: required }
+  deployable d { platform: ${platformSource(platform)}, contexts: [Main], dataSources: [st], serves: MainApi, port: 3000, auth: required, tenant: user.tenantId }
 }
 `,
   // An event-sourced aggregate whose stream carries its tenant.
@@ -449,10 +449,10 @@ system W {
 system W {
   roles { hr agent manager admin }
   user { id: string  tenantId: string }
-  tenancy by user.tenantId of Org
   subdomain Core {
+    tenancy using Org
     context Main has handlers {
-      event Opened { ledger: Ledger id }
+      event Opened is tenantOwned { ledger: Ledger id }
       aggregate Ledger persistedAs: eventLog is tenantOwned {
         opened: bool
         create open() { emit Opened { ledger: id } }
@@ -466,7 +466,7 @@ system W {
   storage pg { type: postgres }
   resource st { for: Main, kind: state, use: pg }
   resource es { for: Main, kind: eventLog, use: pg }
-  deployable d { platform: ${platformSource(platform)}, contexts: [Main], dataSources: [st, es], serves: MainApi, port: 3000, auth: required }
+  deployable d { platform: ${platformSource(platform)}, contexts: [Main], dataSources: [st, es], serves: MainApi, port: 3000, auth: required, tenant: user.tenantId }
 }
 `,
   // The deployable wires the cache, so its by-id read is cached.
@@ -490,7 +490,7 @@ system W {
 system Bk {
   subdomain Core {
     context Bookings has handlers {
-      event Booked { booking: Booking id, who: string }
+      event Booked is tenantOwned { booking: Booking id, who: string }
       aggregate Booking persistedAs: eventLog {
         who: string
         create book(who: string) { emit Booked { booking: id, who: who } }
@@ -512,8 +512,8 @@ system Bk {
 system W {
   roles { admin }
   user { id: string  tenantId: string  role: string }
-  tenancy by user.tenantId of Org
   subdomain Core {
+    tenancy using Org
     context A has handlers {
       aggregate Org is tenantRegistry has crud { name: string }
       aggregate Doc is tenantOwned has shareable, crud { title: string }
@@ -529,8 +529,8 @@ system W {
   }
   storage pg { type: postgres }
   resource a { for: A, kind: state, use: pg }
-  deployable da { platform: ${platformSource(platform)}, contexts: [A], dataSources: [a], serves: none port: 3000, auth: required }
-  deployable d { platform: ${platformSource(platform)}, contexts: [B], serves: none port: 3001, auth: required }
+  deployable da { platform: ${platformSource(platform)}, contexts: [A], dataSources: [a], serves: none port: 3000, auth: required, tenant: user.tenantId }
+  deployable d { platform: ${platformSource(platform)}, contexts: [B], serves: none port: 3001, auth: required, tenant: user.tenantId }
 }
 `,
   "call:auth-required-api@resource": (platform) => `
@@ -557,7 +557,7 @@ system S {
 system T {
   subdomain Up { context Clock has handlers {
     aggregate Run has crud { label: string }
-    published event Tick { run: Run id, at: datetime }
+    published event Tick is tenantOwned { run: Run id, at: datetime }
     channel Ticks { carries: Tick  delivery: queue  retention: work } } }
   subdomain Down { context Billing has handlers {
     aggregate Cut has crud { at: datetime }
@@ -580,8 +580,8 @@ system T {
 system R {
   roles { hr agent manager admin }
   user { id: string  tenantId: string }
-  tenancy by user.tenantId of Org
   subdomain Core {
+    tenancy using Org
     context Main has handlers {
       aggregate Org has crud { name: string }
       aggregate Invoice is tenantOwned has crud { number: string }
@@ -592,7 +592,7 @@ system R {
   api MainApi has routes(of: Core)
   storage pg { type: postgres }
   resource st { for: Main, kind: state, use: pg }
-  deployable d { platform: ${platformSource(platform)}, contexts: [Main], dataSources: [st], serves: MainApi, port: 3000, auth: required }
+  deployable d { platform: ${platformSource(platform)}, contexts: [Main], dataSources: [st], serves: MainApi, port: 3000, auth: required, tenant: user.tenantId }
 }
 `,
   // The same reference held in a jsonb document.
@@ -600,8 +600,8 @@ system R {
 system R {
   roles { hr agent manager admin }
   user { id: string  tenantId: string }
-  tenancy by user.tenantId of Org
   subdomain Core {
+    tenancy using Org
     context Main has handlers {
       aggregate Org has crud { name: string }
       aggregate Invoice is tenantOwned has crud { number: string }
@@ -612,7 +612,7 @@ system R {
   api MainApi has routes(of: Core)
   storage pg { type: postgres }
   resource st { for: Main, kind: state, use: pg, shape: { Payment: document } }
-  deployable d { platform: ${platformSource(platform)}, contexts: [Main], dataSources: [st], serves: MainApi, port: 3000, auth: required }
+  deployable d { platform: ${platformSource(platform)}, contexts: [Main], dataSources: [st], serves: MainApi, port: 3000, auth: required, tenant: user.tenantId }
 }
 `,
   "derived:reads-masked-field@aggregate": (platform) => `
@@ -670,7 +670,7 @@ system M {
     maskSinkWitness(
       platform,
       "operation ping() { emit Pinged { p: id, ssn: ssn } }",
-      "event Pinged { p: P id  ssn: string }\n    channel Out { carries: Pinged }",
+      "event Pinged is tenantOwned { p: P id  ssn: string }\n    channel Out { carries: Pinged }",
     ),
   "unique:masked-field@aggregate": (platform) => maskSinkWitness(platform, "unique (ssn)"),
   "invariant:nested-valueobject@valueobject": (platform) =>
@@ -855,8 +855,8 @@ system P {
 system Bank {
   subdomain Core {
     context Main has handlers {
-      event Credited { account: Account id, n: int }
-      event Opened { account: Account id }
+      event Credited is tenantOwned { account: Account id, n: int }
+      event Opened is tenantOwned { account: Account id }
       aggregate Account persistedAs: eventLog {
         balance: int
         create open() { emit Opened { account: id } }

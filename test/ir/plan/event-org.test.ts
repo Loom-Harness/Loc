@@ -16,22 +16,22 @@ import { parseString } from "../../_helpers/parse.js";
 const SRC = `
 system S {
   user { id: guid  tenantId: string }
-  tenancy by user.tenantId of Org
   subdomain D {
+    tenancy using Org
     context Billing with handlers {
       aggregate Invoice with tenantOwned, crud { number: string }
-      event InvoiceIssued { invoice: Invoice id }
+      event InvoiceIssued is tenantOwned { invoice: Invoice id }
       repository Invoices for Invoice { }
     }
     context Catalog with handlers {
       valueObject Origin { invoice: Invoice id? }
-      aggregate Plan crossTenant with crud {
+      aggregate Plan with crud {
         code: string
         lines: Invoice id[]
         origin: Origin?
         operation reprice() { emit PlanRepriced { plan: id } }
       }
-      event PlanRepriced crossTenant { plan: Plan id  cause: Invoice id? }
+      event PlanRepriced { plan: Plan id  cause: Invoice id? }
       repository Plans for Plan { }
     }
     context Directory with handlers {
@@ -51,6 +51,7 @@ system S {
     serves: Api
     port: 3000
     auth: required
+    tenant: user.tenantId
   }
 }`;
 
@@ -64,7 +65,7 @@ async function load(src: string) {
 }
 
 describe("event org", () => {
-  it("a tenant event carries an org; a crossTenant event does not", async () => {
+  it("a tenant event carries an org; a shared event does not", async () => {
     const { sys, ctx } = await load(SRC);
     const ev = (c: string, n: string) => ctx(c).events.find((e) => e.name === n)!;
     expect(eventOrg(sys, ev("Billing", "InvoiceIssued"))).toBe("org");
@@ -91,10 +92,10 @@ describe("shared contexts", () => {
   });
 
   it("without tenancy there are none, and the contract says nothing", async () => {
-    const plain = SRC.replace("tenancy by user.tenantId of Org", "")
+    const plain = SRC.replace("tenancy using Org", "")
+      .replace("tenant: user.tenantId", "")
       .replace("with tenantOwned, crud", "with crud")
-      .replace("aggregate Plan crossTenant", "aggregate Plan")
-      .replace("event PlanRepriced crossTenant", "event PlanRepriced");
+      .replace("aggregate Plan", "aggregate Plan");
     const { sys, loom } = await load(plain);
     expect(sharedContexts(sys)).toEqual([]);
     const doc = JSON.parse([...renderSystemOpenApi(loom.systems[0]!).values()][0]!);
@@ -103,7 +104,7 @@ describe("shared contexts", () => {
 });
 
 describe("org-less references into tenant data", () => {
-  it("finds ids of tenant data in lists, optionals, value objects and crossTenant events", async () => {
+  it("finds ids of tenant data in lists, optionals, value objects and shared events", async () => {
     const { sys, ctx } = await load(SRC);
     expect(orglessTenantRefs(sys, ctx("Catalog"))).toEqual([
       { owner: "Plan", ownerKind: "aggregate", field: "lines", target: "Invoice" },

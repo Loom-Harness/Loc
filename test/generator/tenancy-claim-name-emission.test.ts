@@ -74,8 +74,8 @@ describe("tenancy claim name — emitted principal reads follow the declaration"
 describe("realtime room key — the SSE backends read the DECLARED claim", () => {
   it("node: the ambient + connect-time room keys read `orgId`", async () => {
     const rt = await emitted("node", /host\/realtime\.ts$/);
-    expect(rt).toContain("const user = requestContext()?.currentUser as { orgId?: unknown }");
-    expect(rt).toContain('typeof principal?.orgId === "string" ? principal.orgId : undefined');
+    expect(rt).toContain("type RoomPrincipal = { operatingOrg?: unknown; orgId?: unknown };");
+    expect(rt).toContain("const org = user?.operatingOrg ?? user?.orgId;");
     expect(rt).not.toContain("tenantId");
   });
 

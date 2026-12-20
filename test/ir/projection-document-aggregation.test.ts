@@ -82,8 +82,8 @@ const DOCUMENT_AGG_PLATFORMS = PLATFORMS;
 const SYS = (platform: string, aggHeader: string, projection: string, layout = "") => `
 system S {
   user { id: guid  org: string }
-  tenancy by user.org of Tenant
   subdomain Sales {
+    tenancy using Tenant
     context Orders has handlers {
       aggregate Tenant is tenantRegistry has crud { slug: string }
       ${aggHeader}
@@ -93,7 +93,7 @@ system S {
   api A has routes(of: Sales)
   storage pg { type: postgres }
   resource s { for: Orders, kind: state, use: pg${layout} }
-  deployable d { platform: ${platformSource(platform)}, contexts: [Orders], dataSources: [s], serves: A, port: 4000, auth: required }
+  deployable d { platform: ${platformSource(platform)}, contexts: [Orders], dataSources: [s], serves: A, port: 4000, auth: required, tenant: user.org }
 }`;
 
 /** An UNTENANTED system — no `user`/`tenancy` block at all, so nothing
@@ -334,8 +334,8 @@ describe("`dashboard` never synthesises a refused shape", () => {
   const scaffolded = (platform: string) => `
 system S {
   user { id: guid  org: string }
-  tenancy by user.org of Tenant
   subdomain Sales {
+    tenancy using Tenant
     context Orders has handlers, dashboard {
       aggregate Tenant is tenantRegistry has crud { slug: string }
       aggregate Doc is tenantOwned, softDeletable, has crud {
@@ -349,7 +349,7 @@ system S {
   api A has routes(of: Sales)
   storage pg { type: postgres }
   resource s { for: Orders, kind: state, use: pg, shape: { Doc: document } }
-  deployable d { platform: ${platformSource(platform)}, contexts: [Orders], dataSources: [s], serves: A, port: 4000, auth: required }
+  deployable d { platform: ${platformSource(platform)}, contexts: [Orders], dataSources: [s], serves: A, port: 4000, auth: required, tenant: user.org }
 }`;
 
   for (const platform of PLATFORMS) {

@@ -29,8 +29,8 @@ loadStdlibMacros();
 const probe = (macro: string): string => `
 system S {
   user { id: string  tenantId: string  role: string }
-  tenancy by user.tenantId of Org
   subdomain M {
+    tenancy using Org
     context C {
       aggregate Org is tenantRegistry { name: string }
       aggregate Alpha is tenantOwned, softDeletable has ${macro} { title: string }

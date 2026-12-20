@@ -46,7 +46,7 @@ export interface TierSummary {
 export interface SuitePrincipal {
   /** The claims as the model's `as { … }` clause declares them, or `null` for
    *  the identity of a block with no clause. */
-  readonly declared: Readonly<Record<string, string | readonly string[]>> | null;
+  readonly declared: Readonly<Record<string, string | readonly string[] | boolean>> | null;
   /** The claims the token carries, by `user` field. */
   readonly claims: Readonly<Record<string, unknown>>;
 }
