@@ -3,6 +3,7 @@
     "ActionType",
     "AsTenantStmt",
     "ContextQualifiedName",
+    "ExistsExpr",
     "GenericCtor",
     "ImplementsDecl",
     "Layout",
