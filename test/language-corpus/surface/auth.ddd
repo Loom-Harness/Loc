@@ -37,12 +37,11 @@ system Desk {
       aggregate Org is tenantRegistry has crud {
         name: string
       }
-      aggregate Order is tenantOwned, auditable has shareable, crud {
+      aggregate Order is tenantOwned, auditable has sharing, crud {
         title: string
         archived: bool immutable = false
 
-        operation archive() {
-          requires currentUser.permissions.contains(ordersArchive)
+        operation archive() requires currentUser.permissions.contains(ordersArchive) {
           archived := true
         }
       }
@@ -54,16 +53,14 @@ system Desk {
       }
 
       command Sweep { order: Order id }
-      commandHandler SweepAsJanitor(cmd: Sweep): int {
-        requires currentUser.role == manager
+      commandHandler SweepAsJanitor(cmd: Sweep): int requires currentUser.role == manager {
         with currentUser = Janitor {
           let o = Order.get(cmd.order)
           o.archive()
         }
         return 1
       }
-      queryHandler MayArchive(order: Order id): bool {
-        requires currentUser.role == manager
+      queryHandler MayArchive(order: Order id): bool requires currentUser.role == manager {
         let o = Order.get(order)
         return can o.archive()
       }
