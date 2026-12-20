@@ -108,7 +108,7 @@ import {
   plural,
 } from "./lower-members.js";
 import { lowerSendFields, lowerSendResult, sendContext } from "./lower-send.js";
-import { matchStmtHasElse } from "./lower-stmt.js";
+import { emitEventOf, matchStmtHasElse } from "./lower-stmt.js";
 import {
   cstText,
   type Env,
@@ -958,8 +958,29 @@ function lowerWorkflowStatementInner(
     return { stmt: null, pre: body.statements, envAfter: body.envAfter };
   }
   if (isWithStmt(stmt)) {
-    // Only `organizationContext.org` lowers; the AST validator refuses every
-    // other provider before lowering reaches a model that would be generated.
+    // `organizationContext.org` and `currentUser` lower; the AST validator
+    // refuses every other provider, and a `currentUser` value that is neither
+    // `cause` nor a declared service principal.
+    if (stmt.provider === "currentUser") {
+      const name = isNameRef(stmt.value) ? stmt.value.name : "cause";
+      const body = lowerWorkflowStatements(
+        stmt.body,
+        env,
+        aggsByName,
+        reposByName,
+        repoForAgg,
+        saveResolver,
+      );
+      return {
+        stmt: {
+          kind: "with-user",
+          principal: name === "cause" ? { kind: "cause" } : { kind: "service", name },
+          body: body.statements,
+          savesInScope: computeSaves(body.statements, repoForAgg, undefined, saveResolver),
+        },
+        envAfter: env,
+      };
+    }
     const org = lowerExpr(stmt.value, env);
     const body = lowerWorkflowStatements(
       stmt.body,
@@ -986,11 +1007,12 @@ function lowerWorkflowStatementInner(
     };
   }
   if (isEmitStmt(stmt)) {
+    const event = emitEventOf(stmt);
     return {
       stmt: {
         kind: "emit",
-        eventName: stmt.event?.ref?.name ?? "Unknown",
-        fields: lowerEmitFields(stmt.event?.ref, stmt.fields, env),
+        eventName: event?.name ?? "Unknown",
+        fields: lowerEmitFields(event, stmt.fields, env),
       },
       envAfter: env,
     };

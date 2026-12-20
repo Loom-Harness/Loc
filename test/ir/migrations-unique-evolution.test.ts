@@ -213,8 +213,8 @@ function tenantSrc(global: boolean): string {
   return `
 system Bank {
   user { id: guid  tenantId: string }
-  tenancy by user.tenantId of Org
   subdomain Banking {
+    tenancy using Org
     context Accounts {
       aggregate Org { name: string }
       aggregate Account is tenantOwned {

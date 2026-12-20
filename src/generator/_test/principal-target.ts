@@ -36,6 +36,8 @@ function renderPrincipalValue(v: PrincipalValue, t: PrincipalTarget): string {
     case "decimal":
       return t.decimal(v.money);
     case "bool":
+      // A context integration test never sets a bool claim
+      // (`loom.test-principal-claim-type`), so it renders the default.
       return t.bool;
     case "datetime":
       return t.datetime;

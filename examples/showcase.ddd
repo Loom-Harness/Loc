@@ -8,7 +8,7 @@
 //
 // Parses + validates with zero errors and zero warnings (pinned for every
 // examples/ and journey/ model by test/conformance/examples-zero-warnings.test.ts).
-
+version 0
 // ---------------------------------------------------------------------------
 // Top-level (ambient) helper `function` (stdlib Phase B) — pure,
 // expression-form, visible workspace-wide.  INLINES at every call site during
@@ -65,6 +65,10 @@ system DevPlatform {
         role: string
         permissions: string[]
     }
+
+    // A service principal: a named non-human actor holding a catalogue role
+    // in every tenant (ServicePrincipal, PrincipalSetting).
+    user Janitor { role: admin }
 
     // Capability (filter + stamp) — the typed cross-cutting concern, applied
     // to an aggregate via the explicit `implements` member (ImplementsDecl);

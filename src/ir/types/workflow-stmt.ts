@@ -353,6 +353,18 @@ export type WorkflowStmtIR = (
        *  the new org's frame. */
       savesInScope: { name: string; aggName: string; repoName: string }[];
     }
+  | {
+      // `with currentUser = Janitor | cause { … }` — the body runs as another
+      // principal: a declared service principal (its role's grants in every
+      // tenant), or `cause`, the user whose request raised the event.  The
+      // operating tenant and `causedBy` do not change.
+      kind: "with-user";
+      principal: { kind: "service"; name: string } | { kind: "cause" };
+      body: WorkflowStmtIR[];
+      /** What the body creates or mutates, saved at the block's end, inside
+       *  the principal's frame. */
+      savesInScope: { name: string; aggName: string; repoName: string }[];
+    }
   | ({
       // `match <subject> { V b => { … } … else => { … } }` used for its
       // effects in a workflow / handler body — the statement twin of the

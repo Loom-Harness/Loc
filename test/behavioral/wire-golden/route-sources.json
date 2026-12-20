@@ -1,0 +1,127 @@
+{
+  "case": "route-sources",
+  "oracle": "node",
+  "entries": [
+    {
+      "seq": 0,
+      "method": "GET",
+      "path": "/api/notes",
+      "status": 200,
+      "body": {
+        "items": [],
+        "page": 1,
+        "pageSize": 20,
+        "total": 0,
+        "totalPages": 0
+      }
+    },
+    {
+      "seq": 1,
+      "method": "GET",
+      "path": "/api/notes/{id}",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Note {id} not found",
+        "instance": "/api/notes/{id}",
+        "params": {
+          "type": "Legacy.Note"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 2,
+      "method": "GET",
+      "path": "/api/search?p=2&q=boots",
+      "status": 200,
+      "body": "boots"
+    },
+    {
+      "seq": 3,
+      "method": "GET",
+      "path": "/api/lookup/x1?hl=et",
+      "status": 200,
+      "body": "et"
+    },
+    {
+      "seq": 4,
+      "method": "POST",
+      "path": "/api/signup",
+      "status": 200,
+      "body": "a@b.c"
+    },
+    {
+      "seq": 5,
+      "method": "POST",
+      "path": "/api/signup",
+      "status": 422,
+      "body": {
+        "code": "problem.field-invalid",
+        "detail": "One or more fields are invalid.",
+        "errors": [
+          {
+            "code": "field.type-mismatch",
+            "message": "Expected an integer.",
+            "pointer": "/age"
+          }
+        ],
+        "instance": "/api/signup",
+        "status": 422,
+        "title": "Validation failed",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 6,
+      "method": "POST",
+      "path": "/api/upload",
+      "status": 200,
+      "body": 405
+    },
+    {
+      "seq": 7,
+      "method": "POST",
+      "path": "/api/upload",
+      "status": 413,
+      "body": {
+        "code": "problem.content-too-large",
+        "detail": "The part is larger than 16 bytes.",
+        "instance": "/api/upload",
+        "status": 413,
+        "title": "Content Too Large",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 8,
+      "method": "PATCH",
+      "path": "/api/notes",
+      "status": 405,
+      "body": {
+        "code": "problem.method-not-allowed",
+        "detail": "method PATCH is not supported for /api/notes",
+        "instance": "/api/notes",
+        "status": 405,
+        "title": "Method Not Allowed",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 9,
+      "method": "GET",
+      "path": "/__loom_no_such_path",
+      "status": 404,
+      "body": {
+        "code": "problem.no-route",
+        "detail": "no route for GET /__loom_no_such_path",
+        "instance": "/__loom_no_such_path",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    }
+  ]
+}

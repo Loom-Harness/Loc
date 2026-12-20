@@ -79,6 +79,7 @@ export type DddKeywordNames =
     | "as"
     | "asc"
     | "at"
+    | "attachment"
     | "audience"
     | "audited"
     | "auth"
@@ -160,6 +161,7 @@ export type DddKeywordNames =
     | "flutter"
     | "footer"
     | "for"
+    | "form"
     | "frame"
     | "framework"
     | "from"
@@ -235,12 +237,15 @@ export type DddKeywordNames =
     | "operation"
     | "opt"
     | "or"
+    | "origins"
     | "overlap"
     | "own"
     | "ownTable"
     | "page"
     | "paged"
     | "parent"
+    | "part"
+    | "path"
     | "payload"
     | "permissions"
     | "persist"
@@ -269,6 +274,7 @@ export type DddKeywordNames =
     | "relational"
     | "repeatableRead"
     | "replica"
+    | "reply"
     | "repository"
     | "required"
     | "requirement"
@@ -341,6 +347,7 @@ export type DddKeywordNames =
     | "valueObject"
     | "valueobject"
     | "verifies"
+    | "version"
     | "views"
     | "vue"
     | "web"
@@ -1116,7 +1123,7 @@ export interface Create extends langium.AstNode {
     body: Array<Statement>;
     extern: boolean;
     gate?: Expression;
-    name?: string;
+    name?: RouteWord | string;
     params: Array<Parameter>;
     private: boolean;
     when?: Expression;
@@ -1210,12 +1217,14 @@ export interface Deployable extends langium.AstNode {
     gathers: Array<GatheredPart>;
     hosts: Array<langium.Reference<Ui>>;
     name: LooseName;
+    origins: Array<string>;
     persistence?: LooseName;
     platform?: Platform;
     port?: number;
     serves: Array<langium.Reference<Api>>;
     servesNone: boolean;
     targets?: langium.Reference<Deployable>;
+    tenant?: TenantSource;
     uiCompose?: UiComposeBinding;
     uiSugar?: UiSugarBinding;
 }
@@ -1232,12 +1241,14 @@ export const Deployable = {
     gathers: 'gathers',
     hosts: 'hosts',
     name: 'name',
+    origins: 'origins',
     persistence: 'persistence',
     platform: 'platform',
     port: 'port',
     serves: 'serves',
     servesNone: 'servesNone',
     targets: 'targets',
+    tenant: 'tenant',
     uiCompose: 'uiCompose',
     uiSugar: 'uiSugar'
 } as const;
@@ -1454,7 +1465,7 @@ export function isEnumDecl(item: unknown): item is EnumDecl {
 export interface EnumValue extends langium.AstNode {
     readonly $container: EnumDecl;
     readonly $type: 'EnumValue';
-    name: 'bytes' | 'final' | 'has' | 'is' | 'published' | 'step' | 'unchecked' | 'undo' | 'using' | string;
+    name: 'bytes' | 'final' | 'has' | 'is' | 'published' | 'step' | 'unchecked' | 'undo' | 'using' | RouteWord | string;
 }
 
 export const EnumValue = {
@@ -2535,12 +2546,14 @@ export interface Model extends langium.AstNode {
     readonly $type: 'Model';
     imports: Array<ImportStmt>;
     members: Array<ModelMember>;
+    versions: Array<VersionDecl>;
 }
 
 export const Model = {
     $type: 'Model',
     imports: 'imports',
-    members: 'members'
+    members: 'members',
+    versions: 'versions'
 } as const;
 
 export function isModel(item: unknown): item is Model {
@@ -2796,7 +2809,7 @@ export interface Operation extends langium.AstNode {
     body: Array<Statement>;
     extern: boolean;
     gate?: Expression;
-    name: 'bytes' | 'exists' | 'final' | 'has' | 'is' | 'send' | 'step' | 'unchecked' | 'undo' | 'using' | 'write' | string;
+    name: 'bytes' | 'exists' | 'final' | 'has' | 'is' | 'send' | 'step' | 'unchecked' | 'undo' | 'using' | 'write' | RouteWord | string;
     params: Array<Parameter>;
     private: boolean;
     returnType?: TypeRef;
@@ -3137,6 +3150,23 @@ export function isPrimitiveType(item: unknown): item is PrimitiveType {
     return reflection.isInstance(item, PrimitiveType.$type);
 }
 
+export interface PrincipalSetting extends langium.AstNode {
+    readonly $container: ServicePrincipal;
+    readonly $type: 'PrincipalSetting';
+    key: string;
+    value: NameRefIdent;
+}
+
+export const PrincipalSetting = {
+    $type: 'PrincipalSetting',
+    key: 'key',
+    value: 'value'
+} as const;
+
+export function isPrincipalSetting(item: unknown): item is PrincipalSetting {
+    return reflection.isInstance(item, PrincipalSetting.$type);
+}
+
 export interface Projection extends langium.AstNode {
     readonly $container: BoundedContext;
     readonly $type: 'Projection';
@@ -3368,6 +3398,29 @@ export type RemovedDataSourceKind = 'replica' | 'snapshot';
 
 export function isRemovedDataSourceKind(item: unknown): item is RemovedDataSourceKind {
     return item === 'snapshot' || item === 'replica';
+}
+
+export interface ReplyBind extends langium.AstNode {
+    readonly $container: Route;
+    readonly $type: 'ReplyBind';
+    attachment: boolean;
+    field: PropertyName;
+    header?: string;
+    mediaType?: string;
+    rawBody: boolean;
+}
+
+export const ReplyBind = {
+    $type: 'ReplyBind',
+    attachment: 'attachment',
+    field: 'field',
+    header: 'header',
+    mediaType: 'mediaType',
+    rawBody: 'rawBody'
+} as const;
+
+export function isReplyBind(item: unknown): item is ReplyBind {
+    return reflection.isInstance(item, ReplyBind.$type);
 }
 
 export interface Repository extends langium.AstNode {
@@ -3606,6 +3659,7 @@ export interface Route extends langium.AstNode {
     binds: Array<RouteBind>;
     method: HttpMethod;
     path: string;
+    replies: Array<ReplyBind>;
     sends?: RecordRef;
     target?: HandlerRef;
 }
@@ -3615,6 +3669,7 @@ export const Route = {
     binds: 'binds',
     method: 'method',
     path: 'path',
+    replies: 'replies',
     sends: 'sends',
     target: 'target'
 } as const;
@@ -3627,19 +3682,27 @@ export interface RouteBind extends langium.AstNode {
     readonly $container: Route;
     readonly $type: 'RouteBind';
     field: PropertyName;
-    header?: string;
     rawBody: boolean;
+    source?: RouteBindSource;
+    wire?: string;
 }
 
 export const RouteBind = {
     $type: 'RouteBind',
     field: 'field',
-    header: 'header',
-    rawBody: 'rawBody'
+    rawBody: 'rawBody',
+    source: 'source',
+    wire: 'wire'
 } as const;
 
 export function isRouteBind(item: unknown): item is RouteBind {
     return reflection.isInstance(item, RouteBind.$type);
+}
+
+export type RouteBindSource = 'form' | 'header' | 'part' | 'path' | 'query';
+
+export function isRouteBindSource(item: unknown): item is RouteBindSource {
+    return item === 'header' || item === 'query' || item === 'path' || item === 'form' || item === 'part';
 }
 
 export interface RouteProp extends langium.AstNode {
@@ -3655,6 +3718,12 @@ export const RouteProp = {
 
 export function isRouteProp(item: unknown): item is RouteProp {
     return reflection.isInstance(item, RouteProp.$type);
+}
+
+export type RouteWord = 'attachment' | 'form' | 'origins' | 'part' | 'path' | 'reply';
+
+export function isRouteWord(item: unknown): item is RouteWord {
+    return item === 'path' || item === 'form' || item === 'part' || item === 'reply' || item === 'attachment' || item === 'origins';
 }
 
 export interface SavePrecondition extends langium.AstNode {
@@ -3726,12 +3795,14 @@ export interface SeedRow extends langium.AstNode {
     readonly $container: Seed;
     readonly $type: 'SeedRow';
     aggregate: langium.Reference<Aggregate>;
+    label?: string;
     value: ObjectLit;
 }
 
 export const SeedRow = {
     $type: 'SeedRow',
     aggregate: 'aggregate',
+    label: 'label',
     value: 'value'
 } as const;
 
@@ -3848,6 +3919,23 @@ export function isServiceConnectionSource(item: unknown): item is ServiceConnect
     return reflection.isInstance(item, ServiceConnectionSource.$type);
 }
 
+export interface ServicePrincipal extends langium.AstNode {
+    readonly $container: System;
+    readonly $type: 'ServicePrincipal';
+    name: string;
+    settings: Array<PrincipalSetting>;
+}
+
+export const ServicePrincipal = {
+    $type: 'ServicePrincipal',
+    name: 'name',
+    settings: 'settings'
+} as const;
+
+export function isServicePrincipal(item: unknown): item is ServicePrincipal {
+    return reflection.isInstance(item, ServicePrincipal.$type);
+}
+
 export type SessionMode = 'cookie' | 'jwt';
 
 export function isSessionMode(item: unknown): item is SessionMode {
@@ -3886,10 +3974,10 @@ export function isSlotType(item: unknown): item is SlotType {
     return reflection.isInstance(item, SlotType.$type);
 }
 
-export type SoftKeywordsExceptSort = 'abstract' | 'action' | 'against' | 'aggregate' | 'aggregates' | 'allow' | 'angular' | 'api' | 'app' | 'apps' | 'area' | 'asc' | 'at' | 'audience' | 'audited' | 'auth' | 'bind' | 'body' | 'broadcast' | 'by' | 'bytes' | 'cache' | 'can' | 'canonical' | 'capability' | 'carries' | 'channel' | 'channelSource' | 'channels' | 'check' | 'claims' | 'clientId' | 'clientSecret' | 'command' | 'commandHandler' | 'component' | 'config' | 'connection' | 'context' | 'contexts' | 'cookie' | 'covers' | 'criterion' | 'cron' | 'crossTenant' | 'dataSources' | 'date' | 'delivery' | 'deny' | 'denyByDefault' | 'deployable' | 'desc' | 'description' | 'design' | 'document' | 'domainService' | 'dotnet' | 'e2e' | 'elixir' | 'embedded' | 'enforcement' | 'entitles' | 'enum' | 'env' | 'ephemeral' | 'error' | 'event' | 'eventLog' | 'eventSourced' | 'every' | 'exists' | 'extends' | 'extern' | 'favicon' | 'feliz' | 'filter' | 'final' | 'flutter' | 'footer' | 'frame' | 'framework' | 'gateway' | 'gathers' | 'grants' | 'group' | 'has' | 'header' | 'hosts' | 'httpStatus' | 'i18n' | 'immutable' | 'implements' | 'implies' | 'import' | 'index' | 'inheritanceUsing' | 'instance' | 'internal' | 'is' | 'isolationLevel' | 'issuer' | 'java' | 'join' | 'jwt' | 'key' | 'keyPrefix' | 'keyed' | 'kind' | 'label' | 'layout' | 'link' | 'literal' | 'loads' | 'local' | 'log' | 'mailer' | 'main' | 'managed' | 'mask' | 'menu' | 'migration' | 'mock' | 'modules' | 'money' | 'node' | 'none' | 'objectStore' | 'observe' | 'of' | 'ogImage' | 'oidc' | 'onCreate' | 'onDelete' | 'onUpdate' | 'opt' | 'or' | 'overlap' | 'own' | 'ownTable' | 'paged' | 'parent' | 'payload' | 'permissions' | 'persistedAs' | 'persistence' | 'phoenixLiveView' | 'platform' | 'plural' | 'policy' | 'port' | 'projection' | 'provenanced' | 'provider' | 'published' | 'python' | 'query' | 'queryHandler' | 'queue' | 'raw' | 'react' | 'readCommitted' | 'readUncommitted' | 'readonly' | 'relational' | 'repeatableRead' | 'replica' | 'repository' | 'required' | 'requirement' | 'resource' | 'response' | 'retain' | 'retention' | 'retrieval' | 'roles' | 'route' | 'schema' | 'scopes' | 'secret' | 'section' | 'seed' | 'select' | 'send' | 'sensitive' | 'sensitivity' | 'serializable' | 'serves' | 'service' | 'sessions' | 'shape' | 'share' | 'sharedTable' | 'sidebar' | 'slot' | 'snapshot' | 'solution' | 'source' | 'sql' | 'stamp' | 'state' | 'step' | 'storage' | 'store' | 'subdomain' | 'subframe' | 'svelte' | 'system' | 'tablePrefix' | 'targets' | 'tenancy' | 'tenant' | 'testCase' | 'theme' | 'timerSource' | 'title' | 'token' | 'transactional' | 'ttl' | 'type' | 'ui' | 'unchecked' | 'undo' | 'urlStyle' | 'use' | 'user' | 'using' | 'valueObject' | 'valueobject' | 'verifies' | 'views' | 'vue' | 'web' | 'work' | 'workflow' | 'workflows' | 'write';
+export type SoftKeywordsExceptSort = 'abstract' | 'action' | 'against' | 'aggregate' | 'aggregates' | 'allow' | 'angular' | 'api' | 'app' | 'apps' | 'area' | 'asc' | 'at' | 'attachment' | 'audience' | 'audited' | 'auth' | 'bind' | 'body' | 'broadcast' | 'by' | 'bytes' | 'cache' | 'can' | 'canonical' | 'capability' | 'carries' | 'channel' | 'channelSource' | 'channels' | 'check' | 'claims' | 'clientId' | 'clientSecret' | 'command' | 'commandHandler' | 'component' | 'config' | 'connection' | 'context' | 'contexts' | 'cookie' | 'covers' | 'criterion' | 'cron' | 'crossTenant' | 'dataSources' | 'date' | 'delivery' | 'deny' | 'denyByDefault' | 'deployable' | 'desc' | 'description' | 'design' | 'document' | 'domainService' | 'dotnet' | 'e2e' | 'elixir' | 'embedded' | 'enforcement' | 'entitles' | 'enum' | 'env' | 'ephemeral' | 'error' | 'event' | 'eventLog' | 'eventSourced' | 'every' | 'exists' | 'extends' | 'extern' | 'favicon' | 'feliz' | 'filter' | 'final' | 'flutter' | 'footer' | 'form' | 'frame' | 'framework' | 'gateway' | 'gathers' | 'grants' | 'group' | 'has' | 'header' | 'hosts' | 'httpStatus' | 'i18n' | 'immutable' | 'implements' | 'implies' | 'import' | 'index' | 'inheritanceUsing' | 'instance' | 'internal' | 'is' | 'isolationLevel' | 'issuer' | 'java' | 'join' | 'jwt' | 'key' | 'keyPrefix' | 'keyed' | 'kind' | 'label' | 'layout' | 'link' | 'literal' | 'loads' | 'local' | 'log' | 'mailer' | 'main' | 'managed' | 'mask' | 'menu' | 'migration' | 'mock' | 'modules' | 'money' | 'node' | 'none' | 'objectStore' | 'observe' | 'of' | 'ogImage' | 'oidc' | 'onCreate' | 'onDelete' | 'onUpdate' | 'opt' | 'or' | 'origins' | 'overlap' | 'own' | 'ownTable' | 'paged' | 'parent' | 'part' | 'path' | 'payload' | 'permissions' | 'persistedAs' | 'persistence' | 'phoenixLiveView' | 'platform' | 'plural' | 'policy' | 'port' | 'projection' | 'provenanced' | 'provider' | 'published' | 'python' | 'query' | 'queryHandler' | 'queue' | 'raw' | 'react' | 'readCommitted' | 'readUncommitted' | 'readonly' | 'relational' | 'repeatableRead' | 'replica' | 'reply' | 'repository' | 'required' | 'requirement' | 'resource' | 'response' | 'retain' | 'retention' | 'retrieval' | 'roles' | 'route' | 'schema' | 'scopes' | 'secret' | 'section' | 'seed' | 'select' | 'send' | 'sensitive' | 'sensitivity' | 'serializable' | 'serves' | 'service' | 'sessions' | 'shape' | 'share' | 'sharedTable' | 'sidebar' | 'slot' | 'snapshot' | 'solution' | 'source' | 'sql' | 'stamp' | 'state' | 'step' | 'storage' | 'store' | 'subdomain' | 'subframe' | 'svelte' | 'system' | 'tablePrefix' | 'targets' | 'tenancy' | 'tenant' | 'testCase' | 'theme' | 'timerSource' | 'title' | 'token' | 'transactional' | 'ttl' | 'type' | 'ui' | 'unchecked' | 'undo' | 'urlStyle' | 'use' | 'user' | 'using' | 'valueObject' | 'valueobject' | 'verifies' | 'version' | 'views' | 'vue' | 'web' | 'work' | 'workflow' | 'workflows' | 'write';
 
 export function isSoftKeywordsExceptSort(item: unknown): item is SoftKeywordsExceptSort {
-    return item === 'abstract' || item === 'action' || item === 'against' || item === 'aggregates' || item === 'allow' || item === 'angular' || item === 'app' || item === 'apps' || item === 'at' || item === 'api' || item === 'area' || item === 'asc' || item === 'audience' || item === 'audited' || item === 'auth' || item === 'bind' || item === 'body' || item === 'bytes' || item === 'broadcast' || item === 'by' || item === 'cache' || item === 'can' || item === 'canonical' || item === 'capability' || item === 'carries' || item === 'channel' || item === 'channels' || item === 'channelSource' || item === 'check' || item === 'claims' || item === 'clientId' || item === 'clientSecret' || item === 'command' || item === 'commandHandler' || item === 'component' || item === 'config' || item === 'connection' || item === 'context' || item === 'contexts' || item === 'cookie' || item === 'covers' || item === 'criterion' || item === 'cron' || item === 'crossTenant' || item === 'dataSources' || item === 'date' || item === 'delivery' || item === 'deny' || item === 'denyByDefault' || item === 'deployable' || item === 'desc' || item === 'description' || item === 'design' || item === 'document' || item === 'domainService' || item === 'dotnet' || item === 'e2e' || item === 'elixir' || item === 'embedded' || item === 'enforcement' || item === 'entitles' || item === 'env' || item === 'ephemeral' || item === 'error' || item === 'event' || item === 'eventLog' || item === 'eventSourced' || item === 'every' || item === 'exists' || item === 'extern' || item === 'favicon' || item === 'feliz' || item === 'filter' || item === 'flutter' || item === 'footer' || item === 'frame' || item === 'framework' || item === 'gateway' || item === 'gathers' || item === 'grants' || item === 'group' || item === 'has' || item === 'header' || item === 'hosts' || item === 'httpStatus' || item === 'i18n' || item === 'immutable' || item === 'implements' || item === 'implies' || item === 'index' || item === 'inheritanceUsing' || item === 'instance' || item === 'internal' || item === 'is' || item === 'isolationLevel' || item === 'issuer' || item === 'java' || item === 'join' || item === 'jwt' || item === 'key' || item === 'keyed' || item === 'keyPrefix' || item === 'kind' || item === 'label' || item === 'layout' || item === 'link' || item === 'literal' || item === 'loads' || item === 'local' || item === 'log' || item === 'mailer' || item === 'main' || item === 'managed' || item === 'mask' || item === 'menu' || item === 'migration' || item === 'mock' || item === 'modules' || item === 'money' || item === 'node' || item === 'none' || item === 'objectStore' || item === 'observe' || item === 'of' || item === 'ogImage' || item === 'oidc' || item === 'onCreate' || item === 'onDelete' || item === 'onUpdate' || item === 'opt' || item === 'or' || item === 'overlap' || item === 'own' || item === 'ownTable' || item === 'paged' || item === 'parent' || item === 'payload' || item === 'permissions' || item === 'persistedAs' || item === 'persistence' || item === 'phoenixLiveView' || item === 'platform' || item === 'plural' || item === 'policy' || item === 'port' || item === 'projection' || item === 'provenanced' || item === 'provider' || item === 'published' || item === 'python' || item === 'query' || item === 'queryHandler' || item === 'queue' || item === 'raw' || item === 'react' || item === 'readCommitted' || item === 'readonly' || item === 'readUncommitted' || item === 'relational' || item === 'repeatableRead' || item === 'replica' || item === 'required' || item === 'requirement' || item === 'resource' || item === 'response' || item === 'retain' || item === 'retention' || item === 'retrieval' || item === 'roles' || item === 'route' || item === 'schema' || item === 'scopes' || item === 'secret' || item === 'section' || item === 'seed' || item === 'select' || item === 'send' || item === 'sensitive' || item === 'sensitivity' || item === 'serializable' || item === 'serves' || item === 'service' || item === 'sessions' || item === 'share' || item === 'shape' || item === 'sharedTable' || item === 'sidebar' || item === 'slot' || item === 'snapshot' || item === 'solution' || item === 'source' || item === 'sql' || item === 'stamp' || item === 'state' || item === 'storage' || item === 'store' || item === 'subframe' || item === 'subdomain' || item === 'svelte' || item === 'tablePrefix' || item === 'targets' || item === 'tenancy' || item === 'tenant' || item === 'testCase' || item === 'theme' || item === 'timerSource' || item === 'title' || item === 'token' || item === 'transactional' || item === 'ttl' || item === 'type' || item === 'ui' || item === 'unchecked' || item === 'urlStyle' || item === 'use' || item === 'user' || item === 'using' || item === 'valueobject' || item === 'valueObject' || item === 'verifies' || item === 'views' || item === 'vue' || item === 'work' || item === 'workflow' || item === 'workflows' || item === 'write' || item === 'enum' || item === 'import' || item === 'extends' || item === 'system' || item === 'repository' || item === 'aggregate' || item === 'web' || item === 'step' || item === 'undo' || item === 'final';
+    return item === 'abstract' || item === 'action' || item === 'against' || item === 'aggregates' || item === 'allow' || item === 'angular' || item === 'app' || item === 'apps' || item === 'at' || item === 'attachment' || item === 'api' || item === 'area' || item === 'asc' || item === 'audience' || item === 'audited' || item === 'auth' || item === 'bind' || item === 'body' || item === 'bytes' || item === 'broadcast' || item === 'by' || item === 'cache' || item === 'can' || item === 'canonical' || item === 'capability' || item === 'carries' || item === 'channel' || item === 'channels' || item === 'channelSource' || item === 'check' || item === 'claims' || item === 'clientId' || item === 'clientSecret' || item === 'command' || item === 'commandHandler' || item === 'component' || item === 'config' || item === 'connection' || item === 'context' || item === 'contexts' || item === 'cookie' || item === 'covers' || item === 'criterion' || item === 'cron' || item === 'crossTenant' || item === 'dataSources' || item === 'date' || item === 'delivery' || item === 'deny' || item === 'denyByDefault' || item === 'deployable' || item === 'desc' || item === 'description' || item === 'design' || item === 'document' || item === 'domainService' || item === 'dotnet' || item === 'e2e' || item === 'elixir' || item === 'embedded' || item === 'enforcement' || item === 'entitles' || item === 'env' || item === 'ephemeral' || item === 'error' || item === 'event' || item === 'eventLog' || item === 'eventSourced' || item === 'every' || item === 'exists' || item === 'extern' || item === 'favicon' || item === 'feliz' || item === 'filter' || item === 'flutter' || item === 'footer' || item === 'form' || item === 'frame' || item === 'framework' || item === 'gateway' || item === 'gathers' || item === 'grants' || item === 'group' || item === 'has' || item === 'header' || item === 'hosts' || item === 'httpStatus' || item === 'i18n' || item === 'immutable' || item === 'implements' || item === 'implies' || item === 'index' || item === 'inheritanceUsing' || item === 'instance' || item === 'internal' || item === 'is' || item === 'isolationLevel' || item === 'issuer' || item === 'java' || item === 'join' || item === 'jwt' || item === 'key' || item === 'keyed' || item === 'keyPrefix' || item === 'kind' || item === 'label' || item === 'layout' || item === 'link' || item === 'literal' || item === 'loads' || item === 'local' || item === 'log' || item === 'mailer' || item === 'main' || item === 'managed' || item === 'mask' || item === 'menu' || item === 'migration' || item === 'mock' || item === 'modules' || item === 'money' || item === 'node' || item === 'none' || item === 'objectStore' || item === 'observe' || item === 'of' || item === 'ogImage' || item === 'oidc' || item === 'onCreate' || item === 'onDelete' || item === 'onUpdate' || item === 'opt' || item === 'or' || item === 'origins' || item === 'overlap' || item === 'own' || item === 'ownTable' || item === 'paged' || item === 'parent' || item === 'part' || item === 'path' || item === 'payload' || item === 'permissions' || item === 'persistedAs' || item === 'persistence' || item === 'phoenixLiveView' || item === 'platform' || item === 'plural' || item === 'policy' || item === 'port' || item === 'projection' || item === 'provenanced' || item === 'provider' || item === 'published' || item === 'python' || item === 'query' || item === 'queryHandler' || item === 'queue' || item === 'raw' || item === 'react' || item === 'readCommitted' || item === 'readonly' || item === 'readUncommitted' || item === 'relational' || item === 'repeatableRead' || item === 'replica' || item === 'reply' || item === 'required' || item === 'requirement' || item === 'resource' || item === 'response' || item === 'retain' || item === 'retention' || item === 'retrieval' || item === 'roles' || item === 'route' || item === 'schema' || item === 'scopes' || item === 'secret' || item === 'section' || item === 'seed' || item === 'select' || item === 'send' || item === 'sensitive' || item === 'sensitivity' || item === 'serializable' || item === 'serves' || item === 'service' || item === 'sessions' || item === 'share' || item === 'shape' || item === 'sharedTable' || item === 'sidebar' || item === 'slot' || item === 'snapshot' || item === 'solution' || item === 'source' || item === 'sql' || item === 'stamp' || item === 'state' || item === 'storage' || item === 'store' || item === 'subframe' || item === 'subdomain' || item === 'svelte' || item === 'tablePrefix' || item === 'targets' || item === 'tenancy' || item === 'tenant' || item === 'testCase' || item === 'theme' || item === 'timerSource' || item === 'title' || item === 'token' || item === 'transactional' || item === 'ttl' || item === 'type' || item === 'ui' || item === 'unchecked' || item === 'urlStyle' || item === 'use' || item === 'user' || item === 'using' || item === 'valueobject' || item === 'valueObject' || item === 'verifies' || item === 'views' || item === 'vue' || item === 'work' || item === 'workflow' || item === 'workflows' || item === 'write' || item === 'enum' || item === 'import' || item === 'extends' || item === 'system' || item === 'repository' || item === 'aggregate' || item === 'web' || item === 'step' || item === 'undo' || item === 'final' || item === 'version';
 }
 
 export interface Solution extends langium.AstNode {
@@ -4192,7 +4280,7 @@ export function isSystem(item: unknown): item is System {
     return reflection.isInstance(item, System.$type);
 }
 
-export type SystemMember = Api | AuthBlock | BoundedContext | Capability | ChannelSource | Deployable | FunctionDecl | I18nBlock | Layout | Resource | RolesBlock | Storage | Subdomain | TenancyDecl | TestE2E | ThemeBlock | TimerSource | Ui | UserBlock;
+export type SystemMember = Api | AuthBlock | BoundedContext | Capability | ChannelSource | Deployable | FunctionDecl | I18nBlock | Layout | Resource | RolesBlock | ServicePrincipal | Storage | Subdomain | TenancyDecl | TestE2E | ThemeBlock | TimerSource | Ui | UserBlock;
 
 export const SystemMember = {
     $type: 'SystemMember'
@@ -4318,6 +4406,31 @@ export function isTenancyEntry(item: unknown): item is TenancyEntry {
     return reflection.isInstance(item, TenancyEntry.$type);
 }
 
+export interface TenantSource extends langium.AstNode {
+    readonly $container: Deployable;
+    readonly $type: 'TenantSource';
+    claim?: langium.Reference<UserField>;
+    name?: string;
+    via?: TenantViaWord;
+}
+
+export const TenantSource = {
+    $type: 'TenantSource',
+    claim: 'claim',
+    name: 'name',
+    via: 'via'
+} as const;
+
+export function isTenantSource(item: unknown): item is TenantSource {
+    return reflection.isInstance(item, TenantSource.$type);
+}
+
+export type TenantViaWord = 'header' | 'path' | string;
+
+export function isTenantViaWord(item: unknown): item is TenantViaWord {
+    return item === 'header' || item === 'path' || (typeof item === 'string' && (/[_a-zA-Z][\w_]*/.test(item)));
+}
+
 export interface TernaryExpr extends langium.AstNode {
     readonly $container: ActionDecl | Apply | AsTenantStmt | AssignOrCallStmt | AwaitExpr | BinaryChain | BodyProp | BuilderEntry | CallArg | CanExpr | ColumnStep | CommandHandler | Component | Create | Criterion | DerivedProp | Destroy | DomainServiceOperation | EmitField | ExistsExpr | ExpectStmt | FilterDecl | ForStmt | FrameClause | FunctionDecl | IfLetStmt | IfStmt | Invariant | Lambda | LayoutNamedSlot | LetStmt | ListLit | MatchArm | MatchExpr | MatchStmt | MenuLinkProp | MenuMetaEntry | ObjectFieldInit | ObserveDecl | OnDecl | Operation | Parameter | ParenExpr | PolicyDecl | PolicyReadRule | PostfixChain | PreconditionStmt | PrimitiveConversion | Projection | ProjectionJoin | ProjectionOn | ProjectionSelect | Property | QueryHandler | RequirementProp | RequiresProp | RequiresStmt | Retrieval | ReturnStmt | SavePrecondition | StateField | SubframeClause | TemplateHole | TernaryExpr | TestPrincipalClaim | TitleProp | UnaryExpr | UseProp | VariantArm | WithStmt | Workflow | WorkflowCreateDecl;
     readonly $type: 'TernaryExpr';
@@ -4404,6 +4517,40 @@ export function isTestE2E(item: unknown): item is TestE2E {
     return reflection.isInstance(item, TestE2E.$type);
 }
 
+export interface TestInEntry extends langium.AstNode {
+    readonly $container: TestOrgContext;
+    readonly $type: 'TestInEntry';
+    key: string;
+    orgName?: string;
+    text?: string;
+}
+
+export const TestInEntry = {
+    $type: 'TestInEntry',
+    key: 'key',
+    orgName: 'orgName',
+    text: 'text'
+} as const;
+
+export function isTestInEntry(item: unknown): item is TestInEntry {
+    return reflection.isInstance(item, TestInEntry.$type);
+}
+
+export interface TestOrgContext extends langium.AstNode {
+    readonly $container: TestBlock | TestE2E;
+    readonly $type: 'TestOrgContext';
+    entries: Array<TestInEntry>;
+}
+
+export const TestOrgContext = {
+    $type: 'TestOrgContext',
+    entries: 'entries'
+} as const;
+
+export function isTestOrgContext(item: unknown): item is TestOrgContext {
+    return reflection.isInstance(item, TestOrgContext.$type);
+}
+
 export interface TestPrincipal extends langium.AstNode {
     readonly $container: TestBlock | TestE2E;
     readonly $type: 'TestPrincipal';
@@ -4436,7 +4583,7 @@ export function isTestPrincipalClaim(item: unknown): item is TestPrincipalClaim 
     return reflection.isInstance(item, TestPrincipalClaim.$type);
 }
 
-export type TestStatement = AssignOrCallStmt | EmitStmt | ExpectStmt | LetStmt | PreconditionStmt | TestPrincipal;
+export type TestStatement = AssignOrCallStmt | EmitStmt | ExpectStmt | LetStmt | PreconditionStmt | TestOrgContext | TestPrincipal;
 
 export const TestStatement = {
     $type: 'TestStatement'
@@ -4925,6 +5072,21 @@ export function isVariantStmtArm(item: unknown): item is VariantStmtArm {
     return reflection.isInstance(item, VariantStmtArm.$type);
 }
 
+export interface VersionDecl extends langium.AstNode {
+    readonly $container: Model;
+    readonly $type: 'VersionDecl';
+    number: number;
+}
+
+export const VersionDecl = {
+    $type: 'VersionDecl',
+    number: 'number'
+} as const;
+
+export function isVersionDecl(item: unknown): item is VersionDecl {
+    return reflection.isInstance(item, VersionDecl.$type);
+}
+
 export type WithProvider = string;
 
 export function isWithProvider(item: unknown): item is WithProvider {
@@ -4985,7 +5147,7 @@ export interface WorkflowCreateDecl extends langium.AstNode {
     correlation?: Expression;
     extern: boolean;
     gate?: Expression;
-    name?: string;
+    name?: RouteWord | string;
     params: Array<Parameter>;
     private: boolean;
     returnType?: TypeRef;
@@ -5167,6 +5329,7 @@ export type DddAstType = {
     PreconditionStmt: PreconditionStmt
     PrimitiveConversion: PrimitiveConversion
     PrimitiveType: PrimitiveType
+    PrincipalSetting: PrincipalSetting
     Projection: Projection
     ProjectionJoin: ProjectionJoin
     ProjectionMember: ProjectionMember
@@ -5176,6 +5339,7 @@ export type DddAstType = {
     Property: Property
     QueryHandler: QueryHandler
     RecordRef: RecordRef
+    ReplyBind: ReplyBind
     Repository: Repository
     Requirement: Requirement
     RequirementProp: RequirementProp
@@ -5201,6 +5365,7 @@ export type DddAstType = {
     SensitivityCatalogue: SensitivityCatalogue
     SensitivityClause: SensitivityClause
     ServiceConnectionSource: ServiceConnectionSource
+    ServicePrincipal: ServicePrincipal
     ShapeEntry: ShapeEntry
     SlotType: SlotType
     Solution: Solution
@@ -5227,10 +5392,13 @@ export type DddAstType = {
     TenancyBlock: TenancyBlock
     TenancyDecl: TenancyDecl
     TenancyEntry: TenancyEntry
+    TenantSource: TenantSource
     TernaryExpr: TernaryExpr
     TestBlock: TestBlock
     TestCase: TestCase
     TestE2E: TestE2E
+    TestInEntry: TestInEntry
+    TestOrgContext: TestOrgContext
     TestPrincipal: TestPrincipal
     TestPrincipalClaim: TestPrincipalClaim
     TestStatement: TestStatement
@@ -5260,6 +5428,7 @@ export type DddAstType = {
     ValueObjectMember: ValueObjectMember
     VariantArm: VariantArm
     VariantStmtArm: VariantStmtArm
+    VersionDecl: VersionDecl
     WithStmt: WithStmt
     Workflow: Workflow
     WorkflowCreateDecl: WorkflowCreateDecl
@@ -6086,6 +6255,11 @@ export class DddAstReflection extends langium.AbstractAstReflection {
                 name: {
                     name: Deployable.name
                 },
+                origins: {
+                    name: Deployable.origins,
+                    defaultValue: [],
+                    optional: true
+                },
                 persistence: {
                     name: Deployable.persistence,
                     optional: true
@@ -6112,6 +6286,10 @@ export class DddAstReflection extends langium.AbstractAstReflection {
                 targets: {
                     name: Deployable.targets,
                     referenceType: Deployable.$type,
+                    optional: true
+                },
+                tenant: {
+                    name: Deployable.tenant,
                     optional: true
                 },
                 uiCompose: {
@@ -7171,6 +7349,11 @@ export class DddAstReflection extends langium.AbstractAstReflection {
                     name: Model.members,
                     defaultValue: [],
                     optional: true
+                },
+                versions: {
+                    name: Model.versions,
+                    defaultValue: [],
+                    optional: true
                 }
             },
             superTypes: []
@@ -7679,6 +7862,18 @@ export class DddAstReflection extends langium.AbstractAstReflection {
             },
             superTypes: [BaseType.$type]
         },
+        PrincipalSetting: {
+            name: PrincipalSetting.$type,
+            properties: {
+                key: {
+                    name: PrincipalSetting.key
+                },
+                value: {
+                    name: PrincipalSetting.value
+                }
+            },
+            superTypes: []
+        },
         Projection: {
             name: Projection.$type,
             properties: {
@@ -7906,6 +8101,33 @@ export class DddAstReflection extends langium.AbstractAstReflection {
                 },
                 record: {
                     name: RecordRef.record
+                }
+            },
+            superTypes: []
+        },
+        ReplyBind: {
+            name: ReplyBind.$type,
+            properties: {
+                attachment: {
+                    name: ReplyBind.attachment,
+                    defaultValue: false,
+                    optional: true
+                },
+                field: {
+                    name: ReplyBind.field
+                },
+                header: {
+                    name: ReplyBind.header,
+                    optional: true
+                },
+                mediaType: {
+                    name: ReplyBind.mediaType,
+                    optional: true
+                },
+                rawBody: {
+                    name: ReplyBind.rawBody,
+                    defaultValue: false,
+                    optional: true
                 }
             },
             superTypes: []
@@ -8149,6 +8371,11 @@ export class DddAstReflection extends langium.AbstractAstReflection {
                 path: {
                     name: Route.path
                 },
+                replies: {
+                    name: Route.replies,
+                    defaultValue: [],
+                    optional: true
+                },
                 sends: {
                     name: Route.sends,
                     optional: true
@@ -8166,13 +8393,17 @@ export class DddAstReflection extends langium.AbstractAstReflection {
                 field: {
                     name: RouteBind.field
                 },
-                header: {
-                    name: RouteBind.header,
-                    optional: true
-                },
                 rawBody: {
                     name: RouteBind.rawBody,
                     defaultValue: false,
+                    optional: true
+                },
+                source: {
+                    name: RouteBind.source,
+                    optional: true
+                },
+                wire: {
+                    name: RouteBind.wire,
                     optional: true
                 }
             },
@@ -8239,6 +8470,10 @@ export class DddAstReflection extends langium.AbstractAstReflection {
                 aggregate: {
                     name: SeedRow.aggregate,
                     referenceType: Aggregate.$type
+                },
+                label: {
+                    name: SeedRow.label,
+                    optional: true
                 },
                 value: {
                     name: SeedRow.value
@@ -8322,6 +8557,20 @@ export class DddAstReflection extends langium.AbstractAstReflection {
                 }
             },
             superTypes: [ConnectionSource.$type]
+        },
+        ServicePrincipal: {
+            name: ServicePrincipal.$type,
+            properties: {
+                name: {
+                    name: ServicePrincipal.name
+                },
+                settings: {
+                    name: ServicePrincipal.settings,
+                    defaultValue: [],
+                    optional: true
+                }
+            },
+            superTypes: [SystemMember.$type]
         },
         ShapeEntry: {
             name: ShapeEntry.$type,
@@ -8691,6 +8940,25 @@ export class DddAstReflection extends langium.AbstractAstReflection {
             },
             superTypes: []
         },
+        TenantSource: {
+            name: TenantSource.$type,
+            properties: {
+                claim: {
+                    name: TenantSource.claim,
+                    referenceType: UserField.$type,
+                    optional: true
+                },
+                name: {
+                    name: TenantSource.name,
+                    optional: true
+                },
+                via: {
+                    name: TenantSource.via,
+                    optional: true
+                }
+            },
+            superTypes: []
+        },
         TernaryExpr: {
             name: TernaryExpr.$type,
             properties: {
@@ -8783,6 +9051,33 @@ export class DddAstReflection extends langium.AbstractAstReflection {
                 }
             },
             superTypes: [ModelMember.$type, SystemMember.$type]
+        },
+        TestInEntry: {
+            name: TestInEntry.$type,
+            properties: {
+                key: {
+                    name: TestInEntry.key
+                },
+                orgName: {
+                    name: TestInEntry.orgName,
+                    optional: true
+                },
+                text: {
+                    name: TestInEntry.text,
+                    optional: true
+                }
+            },
+            superTypes: []
+        },
+        TestOrgContext: {
+            name: TestOrgContext.$type,
+            properties: {
+                entries: {
+                    name: TestOrgContext.entries,
+                    defaultValue: []
+                }
+            },
+            superTypes: [TestStatement.$type]
         },
         TestPrincipal: {
             name: TestPrincipal.$type,
@@ -9200,6 +9495,15 @@ export class DddAstReflection extends langium.AbstractAstReflection {
                 },
                 varType: {
                     name: VariantStmtArm.varType
+                }
+            },
+            superTypes: []
+        },
+        VersionDecl: {
+            name: VersionDecl.$type,
+            properties: {
+                number: {
+                    name: VersionDecl.number
                 }
             },
             superTypes: []

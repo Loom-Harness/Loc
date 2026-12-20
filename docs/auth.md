@@ -289,9 +289,10 @@ system Acme {
 
 ### The principal under tenancy
 
-> **Target (coming).** The claim comes from the deployable's `tenant: user.<claim>` and the registry from the `tenancy using` block; the operating tenant is `currentTenant` and the switch header `x-tenant-context` ([`target-language.md`](target-language.md) section 8). A member's role comes from the membership row, a service principal is a member of every tenant by its declaration, a pending membership binds only on a verified e-mail (`email_verified`), and one `roles { }` catalogue serves the whole system.
+> **Target (coming).** The operating tenant is `currentTenant` and the switch header `x-tenant-context` ([`target-language.md`](target-language.md) section 8). A member's role comes from the membership row, a service principal is a member of every tenant by its declaration, a pending membership binds only on a verified e-mail (`email_verified`), and one `roles { }` catalogue serves the whole system.
 
-Under a `tenancy by user.<claim> of <Registry>` declaration the principal is
+In a tenant system (a `tenancy using <Registry>` block, with each backend
+deployable naming its claim by `tenant: user.<claim>`) the principal is
 exactly its declared `user { … }` claims; the tenancy claim is the caller's
 home org. There is no computed org-path member: the org the request acts in is
 `organizationContext.org`. In a system that
@@ -392,6 +393,8 @@ A role's `grants` are permissions. Which permissions `currentUser.permissions` h
 | `with currentTenant = x { … }`, not a member of `x` | none | the token's `permissions` |
 | System without a membership aggregate | the token's `role` claim | the token's `permissions` plus that role's grants |
 | System principal (listener, timer) | none; `isSystem` is true | unchanged: only gates that admit `isSystem` pass |
+| `with currentUser = Janitor { … }` (a service principal) | its declared role | that role's grants |
+| `with currentUser = cause { … }` | the causing user's membership role in the frame's org | that role's grants |
 
 Inside an org, a member's role grants **replace** the token's permissions: an ordinary user's token carries none, and a platform operator's token permissions do not follow them into an org where they hold a membership. A role outside the catalogue grants nothing. The session probe reports the same effective set, so a client gate (`clientGates` in the Frontend Contract) reads what the server checks; a gate that reads `currentUser.isSystem` is never shipped to a client.
 
@@ -415,6 +418,30 @@ applyRolePermissions(user, role); // role's grants, or the token's when role is 
 ```
 
 A clerk whose token carries `shop.ordersClose` is refused `close` (403); a manager whose token carries nothing is admitted (corpus `effective-permissions`, and `role-grants-token` for the system without membership). Rendered on `platform: node`; the frozen backends refuse the fixtures.
+
+### Service principals — `user X { role: r }`
+
+A service principal is a named non-human actor. `user Janitor { role: janitor }` declares one beside the `user { … }` block; its role comes from the `roles { }` catalogue. It is a member of every tenant with that role, implied by the declaration: no membership row is written and no tenant admin can remove it. `with currentUser = Janitor { … }` runs a workflow or handler block as it, so the block holds the role's grants in the frame's tenant; `with currentUser = cause { … }` runs it as the user whose request raised the event. Its id is a stable uuid derived from the system and principal names (`src/ir/plan/service-principals.ts`), so every record that keeps a copy of the actor names the same id, and a history entry shows it as `service:Janitor` with its role.
+
+```ddd
+roles { janitor grants [ordersArchive] }
+user Janitor { role: janitor }
+// …
+commandHandler SweepAsJanitor(cmd: SweepJanitor): int {
+  with currentUser = Janitor { let o = Order.get(cmd.order)  o.archive() }
+  return 1
+}
+```
+
+```ts
+// node, sales/dispatch.ts
+await runAsPrincipal({ service: "Janitor" }, { site: "Sales:1663" }, async (currentUser) => {
+  const o = await orders.getById(cmd.order);
+  // … the archive operation, its gate reading the janitor role's grants
+});
+```
+
+An unknown role is `loom.role-unknown`; a setting other than `role`, a missing role or a duplicate principal is `loom.role-service-principal`. Rendered on `platform: node`; the frozen backends refuse the `with` block. The reference is [`language-reference/17-auth.md`](language-reference/17-auth.md#service-principals).
 
 ### Permissions surface
 
@@ -1072,17 +1099,17 @@ write = the same, over the write rules
   (`requires exists X for write as x where x.id == …`), or it is
   `loom.share-create-ungated`. Otherwise a read grantee could write itself a
   write share.
-- **Cross-tenant rules** — `allow crossTenant [read|write] on X as x where …` —
-  reach rows outside the floor, still through the caller's reach. Every
-  alternative ties the row to the caller's tenancy data: a column compared with
-  the tenancy claim or `organizationContext.org`, or a share record. A role or a
-  user id alone never decides cross-tenant reach
-  (`loom.policy-cross-tenant-unanchored`).
-- **The cross-tenant rung** — `allow crossTenant on X when <cond>` — shows the
-  callers `<cond>` admits every tenant's rows of `X` (a `tenantOwned`
-  aggregate, the tenant registry, or a tenant-scoped folded projection). The
-  `when` is required (`loom.cross-tenant-rung-ungated`); the rung only
-  widens and opens reads only. See [`tenancy.md`](tenancy.md#the-policy--block--levels-row-rules-and-deny).
+- **The registry rung** — `allow [write] on <Registry> when <cond>` — lets the
+  callers `<cond>` admits read (with `write`, change) every org's registry row,
+  and so switch into any org. It is valid on the `is tenantRegistry` aggregate
+  only (`loom.policy-rung-not-registry`); the `when` is required
+  (`loom.cross-tenant-rung-ungated`), and the rung only widens. A share record
+  and the rung are the only ways a rule widens access across orgs: a row rule
+  that opens another org's rows by a field of the row is
+  `loom.policy-cross-tenant-unanchored`, and the word `crossTenant` after
+  `allow` is `loom.removed-cross-tenant`. A handler that must read every org's
+  rows says so in code, `X.all(C) ignoring tenantOwned`, behind a permission.
+  See [`tenancy.md`](tenancy.md#the-policy--block--levels-row-rules-and-deny).
 
 A named policy function called inside a `where` (on the row, or on an `X id` it
 dereferences with `exists`) is inlined into the query predicate:
@@ -1119,10 +1146,10 @@ language reference ([§17](language-reference/17-auth.md#row-rules-when-and-own)
 
 ### Sharing — `shareable`
 
-`has shareable` on a `tenantOwned` aggregate shares individual rows beyond their
-org. `shareable` is a marker macro that emits plain Loom beside X
-([capability vs macro](capabilities.md#relationship-to-macros)) — a `<X>Share` aggregate (grantee by kind: an
-org or one user; a `write` flag; `revoke()`),
+`has shareable` on a `tenantOwned` aggregate shares individual rows with people
+of their org. `shareable` is a marker macro that emits plain Loom beside X
+([capability vs macro](capabilities.md#relationship-to-macros)) — a `<X>Share` aggregate (one person
+grantee; a `write` flag; `revoke()`),
 its `<X>Shared` / `<X>Unshared` events, the `<X>GranteeIsMe` / `<X>SharedWithMe`
 policy functions and the row rules that open X to its grantees — and
 `allow share on X [when …]` decides who may create or revoke a share:
@@ -1134,14 +1161,18 @@ policy { allow share on Category when currentUser.role == manager }
 
 ```sql
 -- Category read for a grantee: the floor OR a live share addressed to it that
--- sits in the category's own org (so a foreign share or a re-share opens nothing)
+-- sits in the category's own org, read while the grantee operates in that org
 WHERE c.tenant_id = $org
    OR EXISTS (SELECT 1 FROM category_shares s
               WHERE s.category = c.id AND s.tenant_id = c.tenant_id AND NOT s.revoked
-                AND ((s.grantee_kind = 'Org' AND s.org::text = $org)
-                  OR (s.grantee_kind = 'User' AND s.user = $user))
+                AND s.user = $user AND s.tenant_id = $org
                 AND <CategoryShare's own read scope>)
 ```
+
+A plain share never takes a row out of its org: a share naming a person of
+another org opens nothing there, and with `tenantMembership` a person grantee
+must be an active member of the sharing org (403). Sharing with another org is
+`shareable(partners: P)` ([tenancy.md](tenancy.md#sharing-between-partner-orgs)).
 
 A grant opens the row, not its fields: `mask unless` still redacts by the
 grantee's own principal. The full surface, the routes and the diagnostics are
@@ -2078,7 +2109,8 @@ system Desk {
     oidc { issuer: env("OIDC_ISSUER")  clientId: env("OIDC_CLIENT_ID")  audience: "desk-api" }
     claims: { permissions: "realm_access.roles" }
   }
-  tenancy by user.tenantId of Org
+  // … `tenancy using Org` in the subdomain that declares Org
+  // … deployable api { … auth: required  tenant: user.tenantId }
   // … operation close() { requires currentUser.permissions.contains(permissions.closeNotes) … }
 }
 ```

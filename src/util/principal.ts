@@ -33,6 +33,20 @@ export const PRINCIPAL_ROLE = "role";
  *  tenant's membership table. */
 export const TENANT_MEMBERSHIP_CAPABILITY = "tenantMembership";
 
+/** Whether the create a macro synthesizes narrows the create input to its own
+ *  params, as an authored create does.  Only the membership invite does: it
+ *  takes `email` and `role`, never `user`, which only the bind writes.  Every
+ *  other macro's create states the full input (`crud` builds its list
+ *  before `extends` is resolved, so it omits inherited fields). */
+export function macroCreateNarrows(macroName: string | undefined): boolean {
+  return macroName === TENANT_MEMBERSHIP_CAPABILITY;
+}
+
+/** The principal fields a pending membership binds on: the e-mail the row was
+ *  invited by, and whether the identity provider verified it. */
+export const INVITE_EMAIL_CLAIM = "email";
+export const INVITE_VERIFIED_CLAIM = "emailVerified";
+
 /** The name of the query handler `tenantMembership` emits on host `host`: the
  *  caller's own active memberships in every tenant. */
 export function membershipFeedHandlerName(host: string): string {
@@ -86,6 +100,10 @@ export const ORG_CONTEXT_HEADER = "x-org-context";
  *  org other than the caller's home org.  Required there when the system
  *  has an `accessRecord` aggregate, which the switch then writes to. */
 export const ACCESS_REASON_HEADER = "x-access-reason";
+
+/** The internal header a `tenant: path` deployable carries the path's org id in, after
+ *  stripping it from the URL.  Set by the server, never read from a client. */
+export const TENANT_PATH_HEADER = "x-org-from-path";
 
 /** The longest reason, in characters after trimming; a longer one is refused. */
 export const ACCESS_REASON_MAX_LENGTH = 200;

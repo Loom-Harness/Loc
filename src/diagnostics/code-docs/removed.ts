@@ -1,6 +1,7 @@
 // The `removed` family of the code → docs-anchor map (`../messages/removed.ts`).
 
 export const anchors: Readonly<Record<string, string>> = {
+  "loom.removed-tenancy-by": "../tenancy.md#the-tenancy-block",
   "loom.removed-as-tenant": "17-auth.md#the-with-statement",
   "loom.removed-resource-kind": "14-apis-storage-resources-channels.md#resource",
   "loom.removed-resource-knob": "14-apis-storage-resources-channels.md#resource",
@@ -17,6 +18,7 @@ export const anchors: Readonly<Record<string, string>> = {
   "loom.removed-string-role": "17-auth.md#roles--the-role-catalogue",
   "loom.removed-string-permission": "17-auth.md#roles--the-role-catalogue",
   "loom.removed-with-header": "11-capabilities-filters-stamps.md#declaration-header",
+  "loom.removed-cross-tenant": "../tenancy.md#an-events-org-and-shared-data",
   "loom.removed-implements": "11-capabilities-filters-stamps.md#declaration-header",
   "loom.removed-layout": "15-ui-pages-structure.md#frames",
   "loom.removed-menu": "15-ui-pages-structure.md#frames",

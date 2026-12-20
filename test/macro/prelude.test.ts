@@ -91,8 +91,7 @@ describe("built-in capability prelude (typed-capabilities.md Phase 3)", () => {
     const ir = await buildHostedModel(`
       system D {
         user { id: guid  tenantId: string }
-        tenancy by user.tenantId of Org
-        subdomain M { context C {
+        subdomain M { tenancy using Org context C {
           aggregate Invoice is tenantOwned { number: string }
           aggregate Org { name: string }
         }}

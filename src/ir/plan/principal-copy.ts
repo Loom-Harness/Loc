@@ -11,7 +11,7 @@
 //                  has no user, so it carries the all-zero system id.
 //   - role         the `role` claim, when declared.
 //   - permissions  the `permissions` claim, when declared.
-//   - homeOrg      the tenancy claim (`tenancy by user.<claim>`): the org the
+//   - homeOrg      the tenancy claim (`tenant: user.<claim>`): the org the
 //                  token belongs to.
 //   - operatingOrg the org the request operates in (`organizationContext.org`).
 //   - isSystem     true only on the system principal an event reactor or a

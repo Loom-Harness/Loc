@@ -7,6 +7,23 @@ const slotFx = (source: string, name: string) => {
   return fx(source, source.slice(i, i + Math.max(name.length, 12)));
 };
 
+/** A tenant system with one backend deployable whose `tenant:` clause and whose `test e2e` body are the slot under test. */
+const tenantSys = (tenant: string, e2e = ""): string => `
+system S {
+  user { id: string  tenantId: string }
+  subdomain D { tenancy using Org context C has handlers {
+    aggregate Org has crud { name: string }
+    aggregate Note is tenantOwned has crud { text: string }
+    seed default raw { Org acme { id: "00000000-0000-4000-8000-0000000000a1", name: "Acme" } }
+    policy { write Org requires currentUser.tenantId == "root" }
+  } }
+  api A has routes(of: D)
+  storage pg { type: postgres }
+  resource st { for: C, kind: state, use: pg }
+  deployable d { platform: node contexts: [C] dataSources: [st] serves: A port: 3000 auth: required ${tenant || "tenant: user.tenantId"} }
+  ${e2e}
+}`;
+
 /** One context with one aggregate; the base the migration rows append to. */
 const MODEL = `system S { subdomain D { context C { aggregate Thing has crud { name: string } } } }`;
 
@@ -86,6 +103,33 @@ export const ROWS_C: Record<string, SlotRow> = {
   "Route.path": {
     free: "URL path template string; placeholders are checked only against a send record's fields, the string itself names nothing declared",
   },
+  "ReplyBind.field": {
+    resolves: "loom.route-reply",
+    fixture: slotFx(
+      `
+system S {
+  subdomain M { context C {
+    aggregate P { name: string }
+    response Out { a: string }
+    query Q { a: string }
+    queryHandler OnQ(q: Q): Out { return Out { a: q.a } }
+  } }
+  api A {
+    route GET "/q" send C.Q reply { nope: header "X-Nope" }
+  }
+  storage pg { type: postgres }
+  resource st { for: C, kind: state, use: pg }
+  deployable api { platform: node contexts: [C] dataSources: [st] serves: A port: 8080 }
+}`,
+      "nope: header",
+    ),
+  },
+  "ReplyBind.header": {
+    free: "HTTP response header name the route writes; an opaque wire string, nothing declared",
+  },
+  "ReplyBind.mediaType": {
+    free: "media type of the raw response body; an opaque wire string, checked for `type/subtype` syntax",
+  },
   "RouteBind.field": {
     resolves: "loom.route-send-binding",
     fixture: slotFx(
@@ -106,8 +150,8 @@ export const ROWS_C: Record<string, SlotRow> = {
       "size: 8)",
     ),
   },
-  "RouteBind.header": {
-    free: "HTTP header name read off the request; an opaque wire string, nothing declared",
+  "RouteBind.wire": {
+    free: "wire name of a header, query parameter, path placeholder, form field or part; an opaque wire string, nothing declared (a `path` name is checked against the route's placeholders by loom.route-send-binding)",
   },
   "RouteProp.value": {
     free: "page route path literal, matched by the router at runtime and not a reference to a declaration",
@@ -217,12 +261,36 @@ system S {
   "TenancyEntry.kind": {
     resolves: "loom.tenancy-entry-kind",
     fixture: fx(
-      `system S { user { id: string  tenantId: string } tenancy by user.tenantId of Org subdomain D { tenancy using Org { friendship using T() } context C { aggregate Org { name: string } aggregate T is tenantOwned { name: string } } } }`,
+      `system S { user { id: string  tenantId: string } subdomain D { tenancy using Org { friendship using T() } context C { aggregate Org { name: string } aggregate T is tenantOwned { name: string } } } }`,
       "friendship",
     ),
   },
   "TestCase.title": {
     free: "human-readable title of a traceability test case; display text only",
+  },
+  "SeedRow.label": {
+    declares: "the label a `test e2e` names a seeded row by (`in { org: acme }`)",
+  },
+  "TenantSource.name": {
+    free: "the header name or path parameter a `tenant:` source reads; an opaque request-side name, not a reference",
+  },
+  "TenantSource.via": {
+    resolves: "loom.tenancy-source-unknown",
+    fixture: slotFx(tenantSys('tenant: foo "x"'), "foo"),
+  },
+  "TestInEntry.key": {
+    resolves: "loom.tenancy-test-org-key-unknown",
+    fixture: slotFx(
+      tenantSys("", 'test e2e "t" against d { in { org: acme, orgs: acme } }'),
+      "orgs",
+    ),
+  },
+  "TestInEntry.orgName": {
+    resolves: "loom.tenancy-test-org-unknown",
+    fixture: slotFx(tenantSys("", 'test e2e "t" against d { in { org: nope } }'), "nope"),
+  },
+  "TestInEntry.text": {
+    free: 'the access reason an `in { reason: "…" }` line sends; free text',
   },
   "TestPrincipalClaim.name": {
     resolves: "loom.test-principal-unknown-claim",

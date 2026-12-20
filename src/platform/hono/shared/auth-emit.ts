@@ -14,18 +14,29 @@ import { renderPrincipalCopyModule } from "../../../generator/typescript/emit/au
 import { authFile, authModule, barrel, obsModule } from "../../../generator/typescript/layout.js";
 import { renderTsType } from "../../../generator/typescript/render-expr.js";
 import { accessRecord } from "../../../ir/plan/access-record.js";
+import { systemHasCrossOrgEmits } from "../../../ir/plan/cross-org-emit.js";
 import {
   type EffectivePermissionsPlan,
   effectivePermissions,
   roleGrantsTable,
 } from "../../../ir/plan/effective-permissions.js";
-import { membershipAdmitsSwitch, membershipRole } from "../../../ir/plan/membership-role.js";
+import {
+  type MembershipBindPlan,
+  membershipAdmitsSwitch,
+  membershipRole,
+} from "../../../ir/plan/membership-role.js";
 import { principalCopy } from "../../../ir/plan/principal-copy.js";
+import {
+  type ServicePrincipalPlan,
+  servicePrincipals,
+  usesWithUser,
+} from "../../../ir/plan/service-principals.js";
 import type {
   AuthIR,
   AuthValueIR,
   FieldIR,
   SystemIR,
+  TenantSourceIR,
   TypeIR,
   UserIR,
 } from "../../../ir/types/loom-ir.js";
@@ -42,6 +53,8 @@ import {
   ACCESS_REASON_HEADER,
   ACCESS_REASON_MAX_LENGTH,
   ORG_CONTEXT_HEADER,
+  PRINCIPAL_ROLE,
+  TENANT_PATH_HEADER,
 } from "../../../util/principal.js";
 import {
   RETURN_ORIGINS_ENV,
@@ -87,17 +100,19 @@ export function emitAuthFiles(
   /** `METHOD /path` of the routes that read a missing membership as an absent
    *  role instead of a 403 (`membershipRoleExemptRoutes`). */
   membershipExempt: readonly string[] = [],
+  /** How this deployable's request names its org (`tenantSourceOf`). */
+  tenantSource?: TenantSourceIR,
 ): void {
   if (!sys.user) return;
   const membership = membershipRole(sys) !== undefined;
   const oidc = sys.auth;
-  // The tenancy claim field, when the system declares `tenancy by …`.
+  // The tenancy claim field, when the system declares `tenancy using …`.
   const tenantClaim = sys.tenancy?.claimField;
   // The operating-scope facts (`organizationContext`): the switch gate is
   // emitted only when the system declares tenancy and something in it reads
   // the operating scope (a `tenantOwned` floor does).  Otherwise the header is
   // never consulted and the principal is exactly the declared claims.
-  const plan = orgContextPlan(sys, hostedContextNames);
+  const plan = orgContextPlan(sys, hostedContextNames, tenantSource);
   out.set(authFile("user-types"), renderUserTypes(sys.user, plan, membership));
   out.set(authFile("verifier"), renderVerifier());
   out.set(authFile("principal-copy"), renderPrincipalCopyModule(principalCopy(sys) ?? []));
@@ -117,6 +132,9 @@ export function emitAuthFiles(
       recordsAccess,
       membershipAdmitsSwitch(sys, hostedContextNames) !== undefined,
       effectivePermissions(sys),
+      membershipRole(sys)?.bind,
+      { list: servicePrincipals(sys), used: usesWithUser(sys) },
+      systemHasCrossOrgEmits(sys),
     ),
   );
   out.set(authFile("openapi-security"), renderOpenApiSecurity(!!oidc, plan.gate));
@@ -529,6 +547,9 @@ function renderMiddleware(
   recordsAccess: boolean,
   admitsMember: boolean,
   grants: EffectivePermissionsPlan | undefined,
+  bindPlan: MembershipBindPlan | undefined,
+  principals: PrincipalsSeam,
+  crossOrg: boolean,
 ): string {
   const orgContext = plan.gate;
   const host = !!plan.registry;
@@ -542,7 +563,16 @@ function renderMiddleware(
   const stampActorId = idField ? `\n  if (ctx) ctx.actorId = String(user.${idField});` : "";
   // The caller's home org: the tenancy claim value, "" when absent.  Read only
   // by the operating-scope switch gate.
-  const homeOrgExpr = tenantClaim ? `String(claims.${tenantClaim} ?? "")` : `""`;
+  // A header or path source names the org and has no home org.
+  const named = plan.named;
+  const homeOrgExpr = !named && tenantClaim ? `String(claims.${tenantClaim} ?? "")` : `""`;
+  const requestedExpr = `c.req.header(${JSON.stringify(
+    named?.kind === "path"
+      ? TENANT_PATH_HEADER
+      : named
+        ? named.name.toLowerCase()
+        : ORG_CONTEXT_HEADER,
+  )})`;
   // A declared NON-OPTIONAL array claim absent from the token is the EMPTY SET,
   // not `undefined`.  The verifier projects claims with a bare cast
   // (`permissions: claim(payload, "permissions") as string[]`), so a token that
@@ -568,7 +598,7 @@ function renderMiddleware(
   const buildUser = orgContext
     ? [
         `const homeOrg = ${homeOrgExpr};`,
-        `  const requestedOrgContext = c.req.header("${ORG_CONTEXT_HEADER}");`,
+        `  const requestedOrgContext = ${requestedExpr};`,
         `  const homeUser: User = { ${claimsSpread}, operatingOrg: homeOrg };`,
         "  const frame = requestContext();",
         "  if (frame) frame.currentUser = homeUser;",
@@ -698,7 +728,7 @@ export function registerOrgRegistry(registry: OrgRegistry): void {
  *  and \`null\` (refuse) otherwise — fail-closed. */
 async function orgContextFor(homeOrg: string, requested: string | undefined${admitsMember ? ", userId: string" : ""}): Promise<string | null> {
   if (requested === undefined || requested === "") return homeOrg;
-  if (homeOrg === "") return null;
+  ${named ? "" : 'if (homeOrg === "") return null;'}
   if (requested === homeOrg) return requested;
   ${
     !host
@@ -766,6 +796,11 @@ function malformedDevClaims(c: Context, detail: string) {
   // membership there is refused 403 before any handler runs, except on the
   // exempt routes, where `role` reads null and the route's own gate decides.
   const membershipIdField = idField ?? "id";
+  const bindEmail = bindPlan?.emailClaim ?? "email";
+  const bindVerified = bindPlan?.verifiedClaim ?? "emailVerified";
+  const bindName = bindPlan?.nameClaim
+    ? `user.${bindPlan.nameClaim} == null ? null : String(user.${bindPlan.nameClaim})`
+    : "null";
   const membershipOrgExpr = orgContext
     ? "user.operatingOrg"
     : tenantClaim
@@ -782,6 +817,9 @@ export const MEMBERSHIP_ROLE_EXEMPT_ROUTES: ReadonlySet<string> = new Set(${JSON
  *  \`userId\`'s active membership in \`org\` (the request's operating org), or null. */
 export interface MembershipRoles {
   roleOf(userId: string, org: string): Promise<string | null>;
+  /** Bind every pending membership invited by \`email\` (case-insensitive,
+   *  not expired) to \`userId\`, copying \`name\` when given. */
+  bind(userId: string, email: string, name: string | null): Promise<void>;
 }
 
 /** Binds \`currentUser.role\` to the caller's active membership in the operating
@@ -797,7 +835,13 @@ export function membershipRoleMiddleware(roles: MembershipRoles) {
       return;
     }
     const org = ${membershipOrgExpr};
-    const role = user.isSystem === true || org === "" ? null : await roles.roleOf(String(user.${membershipIdField}), org);
+    let role = user.isSystem === true || org === "" ? null : await roles.roleOf(String(user.${membershipIdField}), org);
+    // The miss path binds the caller's pending invites first: a verified
+    // e-mail claims every invited row addressed to it, in every org.
+    if (role === null && user.isSystem !== true && user.${bindEmail} != null && user.${bindVerified} === true) {
+      await roles.bind(String(user.${membershipIdField}), String(user.${bindEmail}), ${bindName});
+      if (org !== "") role = await roles.roleOf(String(user.${membershipIdField}), org);
+    }
     if (role === null) {
       const exempt = matchedRoutes(c).some(
         (r) => r.method !== "ALL" && MEMBERSHIP_ROLE_EXEMPT_ROUTES.has(routeKey(r.method, r.path)),
@@ -973,7 +1017,7 @@ export async function actAsUser(claims: UserClaims): Promise<void> {
       : ""
   }
 }
-${renderSystemPrincipal(user, tenantClaim, plan, grants)}`;
+${renderSystemPrincipal(user, tenantClaim, plan, grants, principals, crossOrg)}`;
 }
 
 /** The role-grants module section (`effectivePermissions`): the catalogue's
@@ -1030,6 +1074,8 @@ function renderSystemPrincipal(
   tenantClaim: string | undefined,
   plan: OrgContextPlan,
   grants: EffectivePermissionsPlan | undefined,
+  principals: PrincipalsSeam,
+  crossOrg: boolean,
 ): string {
   const orgContext = plan.gate;
   const idField = actorIdField(user);
@@ -1162,7 +1208,9 @@ function renderSystemPrincipal(
     `    next = { ...user${tenantClaim ? `, ${snakeToCamel(tenantClaim)}: target as unknown as UserClaims["${snakeToCamel(tenantClaim)}"]` : ""}${orgContext ? ", operatingOrg: target" : ""} };`,
     ...(idField
       ? [
-          "    if (orgRoleLookup !== null) {",
+          principals.list.length > 0
+            ? `    if (orgRoleLookup !== null && !Object.hasOwn(SERVICE_PRINCIPALS, String(user.${idField}))) {`
+            : "    if (orgRoleLookup !== null) {",
           `      (next as { role?: string | null }).role = await orgRoleLookup(String(user.${idField}), target);`,
           ...(grants?.source === "membership"
             ? ["      applyRolePermissions(next, (next as { role?: string | null }).role ?? null);"]
@@ -1175,9 +1223,12 @@ function renderSystemPrincipal(
     '    { event: "org-override", provider: "organizationContext.org", value: target, site: entry.site, fromOrgless: before?.tenant == null, causedBy },',
     '    "org override",',
     "  );",
+    ...(crossOrg ? ["  sendingOrg.set(next, before?.tenant ?? null);"] : []),
     "  if (ctx === undefined || ctx === null) return runAsEventOrigin({ tenant: target, causedBy }, () => fn(next));",
     "  return requestContextStore.run({ ...ctx, currentUser: next }, () => fn(next));",
     "}",
+    ...renderRunAsPrincipal(user, grants, principals),
+    ...(crossOrg ? renderCrossOrgEmit() : []),
     "",
     "/** Run `fn` with the event origin of a tenant-owned ROW: the outbox capture,",
     " *  the channel envelope and a tenant-scoped fold read the ambient origin, so",
@@ -1806,4 +1857,145 @@ function stubValueForType(t: TypeIR): string {
 
 function snakeToCamel(name: string): string {
   return name.replace(/_([a-z])/g, (_, c: string) => c.toUpperCase());
+}
+
+/** The service principals the middleware module carries, and whether a body
+ *  runs a `with currentUser = …` frame. */
+interface PrincipalsSeam {
+  readonly list: readonly ServicePrincipalPlan[];
+  readonly used: boolean;
+}
+
+/** `runAsPrincipal` — the runtime of `with currentUser = Janitor | cause`.
+ *  Emitted only when a body uses it or the system declares a service
+ *  principal, so every other project is unchanged. */
+function renderRunAsPrincipal(
+  user: UserIR,
+  grants: EffectivePermissionsPlan | undefined,
+  principals: PrincipalsSeam,
+): string[] {
+  if (!principals.used && principals.list.length === 0) return [];
+  const idField = actorIdField(user);
+  const hasRole = user.fields.some((f) => f.name === PRINCIPAL_ROLE);
+  const setId = idField
+    ? `    (next as unknown as Record<string, unknown>)["${snakeToCamel(idField)}"] = id;`
+    : "    void id;";
+  const setRole =
+    hasRole || grants?.source === "membership"
+      ? "    (next as { role?: string | null }).role = role;"
+      : "";
+  const grant =
+    grants === undefined
+      ? ""
+      : grants.source === "membership"
+        ? "    applyRolePermissions(next, role);"
+        : "    addTokenRoleGrants(next);";
+  const table = Object.fromEntries(
+    principals.list.map((p) => [p.id, { name: p.name, role: p.role }]),
+  );
+  return [
+    "",
+    "/** The declared service principals by id: each one's name and the catalogue",
+    " *  role it holds in every tenant (implied, no membership row). */",
+    `const SERVICE_PRINCIPALS: Readonly<Record<string, { name: string; role: string }>> = ${JSON.stringify(table)};`,
+    "",
+    "/** `with currentUser = Janitor | cause { … }`: run `fn` as another",
+    " *  principal.  A service principal acts with its role's grants in the frame's",
+    " *  tenant; `cause` is the user whose request raised the event, with their",
+    " *  membership role there (no claims beyond the id: the token is gone).  The",
+    " *  operating tenant and `causedBy` do not change.  With no cause (a timer",
+    " *  tick) the frame's principal has no id, role or permission, so every gate",
+    " *  but an `isSystem` one refuses it. */",
+    "export async function runAsPrincipal<T>(",
+    '  principal: { service: string } | "cause",',
+    "  entry: { site: string },",
+    "  fn: (currentUser: User) => Promise<T>,",
+    "): Promise<T> {",
+    "  const ctx = requestContext();",
+    "  const origin = currentEventOrigin();",
+    "  const next: User = { ...systemPrincipalFor(origin), isSystem: false };",
+    "  let id: string | null = null;",
+    "  let role: string | null = null;",
+    '  if (principal === "cause") {',
+    "    id = origin?.causedBy ?? null;",
+    "    if (id !== null && origin?.tenant != null && orgRoleLookup !== null) role = await orgRoleLookup(id, origin.tenant);",
+    "  } else {",
+    "    const found = Object.entries(SERVICE_PRINCIPALS).find(([, p]) => p.name === principal.service);",
+    "    if (found !== undefined) [id, role] = [found[0], found[1].role];",
+    "  }",
+    setId,
+    ...(setRole ? [setRole] : []),
+    ...(grant ? [grant] : []),
+    "  (ctx?.log ?? baseLogger).info(",
+    '    { event: "principal-override", principal: principal === "cause" ? "cause" : `service:${principal.service}`, site: entry.site, causedBy: origin?.causedBy ?? null },',
+    '    "principal override",',
+    "  );",
+    "  const frame = ctx ?? {",
+    "    correlationId: randomUUID(),",
+    "    currentUser: next,",
+    "    actorId: id,",
+    '    locale: "en",',
+    "    startedAt: Date.now(),",
+    "    scopeId: randomUUID(),",
+    "    parentId: null,",
+    '    traceId: "",',
+    '    spanId: "",',
+    "    log: baseLogger,",
+    "  };",
+    "  return requestContextStore.run({ ...frame, currentUser: next, actorId: id }, () => fn(next));",
+    "}",
+  ];
+}
+
+/** The cross-org emit runtime (`src/ir/plan/cross-org-emit.ts`): the org each
+ *  `with` frame was entered from, the partner check an emit inside it runs,
+ *  and the origin its event is raised with. */
+function renderCrossOrgEmit(): string[] {
+  return [
+    "",
+    "/** The org each `with organizationContext.org = …` frame was entered from,",
+    " *  by the frame's principal: the org a cross-org emit sends from. */",
+    "const sendingOrg = new WeakMap<object, string | null>();",
+    "",
+    "/** The partner read, bound to the database by `createApp`: true when the",
+    " *  operating org holds a partner row naming `from`, read through `handle`",
+    " *  (the emitting body's transaction) when one is given. */",
+    "let partnerLookup: ((from: string, handle?: unknown) => Promise<boolean>) | null = null;",
+    "export function bindPartnerLookup(f: (from: string, handle?: unknown) => Promise<boolean>): void {",
+    "  partnerLookup = f;",
+    "}",
+    "",
+    "/** May an event be raised in the operating org on behalf of the org the",
+    " *  frame was entered from?  Yes when the two are the same org, when the",
+    " *  frame was entered from no org, or while the operating org holds a",
+    " *  partner row naming the sending org, as the rows stand inside the emitting",
+    " *  transaction (`handle`). */",
+    "export async function crossOrgAllowed(handle?: unknown): Promise<boolean> {",
+    "  const user = requestContext()?.currentUser;",
+    "  const from = user == null ? null : (sendingOrg.get(user as object) ?? null);",
+    "  const to = currentEventOrigin()?.tenant ?? null;",
+    '  if (from === null || from === "" || to === null || to === from) return true;',
+    "  return partnerLookup !== null && (await partnerLookup(from, handle));",
+    "}",
+    "",
+    "/** The origin each cross-org event was raised with: its body records and",
+    " *  dispatches it after the `with` frame has closed. */",
+    "const raisedIn = new WeakMap<object, EventOrigin | null>();",
+    "",
+    "/** Tag `event` with the operating org it is raised in. */",
+    "export function raiseInFrame<E extends object>(event: E): E {",
+    "  raisedIn.set(event, currentEventOrigin());",
+    "  return event;",
+    "}",
+    "",
+    "/** The origin `event` was raised with, else the ambient frame's. */",
+    "export function raisedOrigin(event: object): EventOrigin | null {",
+    "  return raisedIn.has(event) ? (raisedIn.get(event) ?? null) : currentEventOrigin();",
+    "}",
+    "",
+    "/** Run `fn` (the dispatch of `event`) in the frame `event` was raised in. */",
+    "export function runAsRaised<T>(event: object, fn: () => Promise<T>): Promise<T> {",
+    "  return raisedIn.has(event) ? runAsEventOrigin(raisedIn.get(event), fn) : fn();",
+    "}",
+  ];
 }

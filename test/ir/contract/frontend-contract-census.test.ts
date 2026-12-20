@@ -68,7 +68,7 @@ const SHIPPED: Record<string, string[] | null> = {
   ],
   DerivedIR: ["expr", "name", "type"],
   EventIR: ["fields", "name"],
-  "ExprIR.action-ref": ["actionName", "paramType", "storeName"],
+  "ExprIR.action-ref": ["actionName", "callArgs", "paramType", "storeName"],
   "ExprIR.authz-filter": null,
   "ExprIR.binary": ["left", "leftType", "op", "resultType", "right", "rightType"],
   "ExprIR.call": [
@@ -142,7 +142,7 @@ const SHIPPED: Record<string, string[] | null> = {
     "path",
     "verb",
   ],
-  PageApiOpParam: ["location", "name", "type"],
+  PageApiOpParam: ["location", "name", "type", "wire"],
   PageIR: [
     "actions",
     "area",

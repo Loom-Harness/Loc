@@ -34,8 +34,8 @@ const rowRule = (rule: string): string => `
 system S {
   roles { manager }
   user { id: string  tenantId: string  role: string }
-  tenancy by user.tenantId of Org
   subdomain Core {
+    tenancy using Org
     context Catalog {
       aggregate Org has crud { name: string }
       aggregate Category is tenantOwned has crud { name: string }
@@ -157,6 +157,40 @@ system S {
 system S {
   subdomain D {
     permissions { edit implies nope }
+    context C has handlers {
+      aggregate Thing has crud { name: string }
+    }
+  }
+}`,
+      "nope",
+    ),
+  },
+  "PrincipalSetting.key": {
+    resolves: "loom.role-service-principal",
+    fixture: fx(
+      `
+system S {
+  roles { janitor }
+  user { id: string  role: string }
+  user Janitor { shift: janitor }
+  subdomain D {
+    context C has handlers {
+      aggregate Thing has crud { name: string }
+    }
+  }
+}`,
+      "shift",
+    ),
+  },
+  "PrincipalSetting.value": {
+    resolves: "loom.role-unknown",
+    fixture: fx(
+      `
+system S {
+  roles { janitor }
+  user { id: string  role: string }
+  user Janitor { role: nope }
+  subdomain D {
     context C has handlers {
       aggregate Thing has crud { name: string }
     }

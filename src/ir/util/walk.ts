@@ -281,6 +281,9 @@ export function walkWorkflowStmtChildren(s: WorkflowStmtIR, v: WorkflowStmtChild
       expr?.(s.org);
       for (const st of s.body) wf?.(st);
       break;
+    case "with-user":
+      for (const st of s.body) wf?.(st);
+      break;
     default: {
       const _exhaustive: never = s;
       void _exhaustive;
@@ -460,6 +463,7 @@ export function walkTestStmtExprsDeep(s: TestStmtIR, visit: (e: ExprIR) => void)
       walkExprDeep(s.expr, visit);
       return;
     case "principal":
+    case "org-context":
       return;
     default:
       walkStmtExprsDeep(s, visit);
