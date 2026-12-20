@@ -29,6 +29,7 @@ const CODE = "loom.lifecycle-body-dropped";
 // carries the same minimal auth block that validator's own tests use.
 const wrap = (agg: string): string => `
 system P {
+  roles { admin }
   user { role: string }
   auth { oidc { issuer: "https://idp.example.com"  clientId: "app" } }
   subdomain D {
@@ -36,7 +37,6 @@ system P {
       enum Priority { low  high }
       valueObject Cost { amount: decimal  currency: string }
 ${agg}
-      repository Orders for Order
     }
   }
   storage pg { type: postgres }
@@ -51,6 +51,7 @@ ${agg}
 // reads.
 const wrapWithAuth = (agg: string): string => `
 system P {
+  roles { admin }
   user { role: string }
   auth { oidc { issuer: "https://idp.example.com"  clientId: "app" } }
   subdomain D {
@@ -58,7 +59,6 @@ system P {
       enum Priority { low  high }
       valueObject Cost { amount: decimal  currency: string }
 ${agg}
-      repository Orders for Order
       policy { read Order requires true }
     }
   }
@@ -88,7 +88,7 @@ describe("validator — the lifecycle body no backend renders", () => {
       aggregate Order {
         code: string
         create(code: string) {
-          requires currentUser.role == "admin"
+          requires currentUser.role == admin
           code := code
         }
       }`);
@@ -103,7 +103,7 @@ describe("validator — the lifecycle body no backend renders", () => {
       aggregate Order {
         code: string
         status: string
-        destroy() { requires currentUser.role == "admin" && status == "draft" }
+        destroy() { requires currentUser.role == admin && status == "draft" }
       }`);
     expect(codes).toEqual([]);
   });
@@ -176,7 +176,7 @@ describe("validator — the lifecycle body no backend renders", () => {
       aggregate Order persistedAs: eventLog {
         code: string
         create(code: string) {
-          requires currentUser.role == "admin"
+          requires currentUser.role == admin
           emit Opened { order: id }
         }
         apply(e: Opened) { }

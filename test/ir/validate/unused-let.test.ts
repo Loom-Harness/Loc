@@ -19,12 +19,10 @@ import { parseString } from "../../_helpers/parse.js";
 const model = (body: string) => `
 system S {
   subdomain Sd { context C {
-    aggregate Customer with crudish { email: string  unique (email) }
-    aggregate Order with crudish { customerId: Customer id  code: string
+    aggregate Customer has crud { email: string  unique (email) }
+    aggregate Order has crud { customerId: Customer id  code: string
       operation place() { code := "placed" }
     }
-    repository Customers for Customer { }
-    repository Orders for Order { }
     criterion ByCode(c: string) of Order = this.code == c
     ${body}
   } }
@@ -39,21 +37,19 @@ async function unusedLets(body: string): Promise<string[]> {
 
 describe("loom.unused-let", () => {
   it("warns on an unread `find` (by id)", async () => {
-    const w = await unusedLets(`commandHandler H(c: Customer id) { let x = Customers.find(c) }`);
+    const w = await unusedLets(`commandHandler H(c: Customer id) { let x = Customer.find(c) }`);
     expect(w).toHaveLength(1);
     expect(w[0]).toContain("'let x' in commandHandler H is never read");
   });
 
   it("warns on an unread `findBy`", async () => {
-    const w = await unusedLets(
-      `commandHandler H(e: string) { let x = Customers.findBy(email: e) }`,
-    );
+    const w = await unusedLets(`commandHandler H(e: string) { let x = Customer.findBy(email: e) }`);
     expect(w).toHaveLength(1);
   });
 
   it("warns on an unread `find(<Criterion>)` and an unread `all`", async () => {
     const w = await unusedLets(
-      `commandHandler H(c: string) { let x = Orders.find(ByCode(c))  let ys = Orders.all(ByCode(c), page: { limit: 5 }) }`,
+      `commandHandler H(c: string) { let x = Order.find(ByCode(c))  let ys = Order.all(ByCode(c), page: { limit: 5 }) }`,
     );
     expect(w).toHaveLength(2);
   });
@@ -66,7 +62,7 @@ describe("loom.unused-let", () => {
   it("does not warn on an unread `get` / `getBy` (an existence check)", async () => {
     expect(
       await unusedLets(
-        `commandHandler H(c: Customer id, e: string) { let x = Customers.get(c)  let y = Customers.getBy(email: e) }`,
+        `commandHandler H(c: Customer id, e: string) { let x = Customer.get(c)  let y = Customer.getBy(email: e) }`,
       ),
     ).toEqual([]);
   });
@@ -83,8 +79,8 @@ describe("loom.unused-let", () => {
     expect(
       await unusedLets(
         `commandHandler H(c: string, d: string) {
-          let o = Orders.find(ByCode(c))
-          if let p = Orders.find(ByCode(d)) { p.place() }
+          let o = Order.find(ByCode(c))
+          if let p = Order.find(ByCode(d)) { p.place() }
           if let q = o { q.place() }
         }`,
       ),
@@ -101,7 +97,7 @@ describe("loom.unused-let", () => {
 });
 
 // Each exclusion is load-bearing on a shipped model: examples/sales.ddd's
-// `placeOrder` reads `let customer = Customers.get(customerId)` only to check
+// `placeOrder` reads `let customer = Customer.get(customerId)` only to check
 // the customer exists, and creates `let order = Order.create(…)` only to save
 // it.  Turning either exclusion off makes that example warn.
 describe("loom.unused-let — each ruled exclusion keeps a shipped example clean", () => {

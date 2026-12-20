@@ -157,12 +157,19 @@ export const ROWS_E: Record<string, SlotRow> = {
     declares:
       "the traceability id of the Requirement; it names the declaration, nothing to resolve",
   },
+  "RoleDecl.name": {
+    declares: "names the RoleDecl it declares; a declaration introduces a name, nothing to resolve",
+  },
   "Resource.name": {
     declares: "names the Resource it declares; a declaration introduces a name, nothing to resolve",
   },
   "Retrieval.name": {
     declares:
       "names the Retrieval it declares; a declaration introduces a name, nothing to resolve",
+  },
+  "ServicePrincipal.name": {
+    declares:
+      "names the ServicePrincipal it declares; a declaration introduces a name, nothing to resolve",
   },
   "Solution.name": {
     declares: "the traceability id of the Solution; it names the declaration, nothing to resolve",

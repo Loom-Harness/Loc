@@ -167,7 +167,7 @@ function readOf(find: string): { name: string; members: string } {
     members: [
       `criterion ${name}${params ? `(${params})` : ""} of Order = ${where}`,
       `queryHandler List${name}(${params}): Order[] {`,
-      `  let r = Orders.all(${name}(${args}))`,
+      `  let r = Order.all(${name}(${args}))`,
       `  return r`,
       `}`,
     ].join("\n"),
@@ -178,17 +178,16 @@ function source(platform: string, finds: string): string {
   return `
     system S {
       user { id: guid  name: string  isAdmin: bool }
-      api OrdersApi with scaffoldApi(of: M)
+      api OrdersApi has routes(of: M)
       subdomain M {
-        context C with scaffoldHandlers {
+        context C has handlers {
           valueObject Flags { active: bool  label: string }
-          aggregate Order with crudish {
+          aggregate Order has crud {
             code:  string
             qty:   int
             live:  bool
             flags: Flags
           }
-          repository Orders for Order
 ${finds}
         }
       }

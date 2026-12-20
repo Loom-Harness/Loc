@@ -22,8 +22,8 @@
 // block is the wire proof and carries this fixture's golden.
 system OperatorGrouping {
   subdomain Ops {
-    context Ops with scaffoldHandlers {
-      aggregate Thing with crudish {
+    context Ops has handlers {
+      aggregate Thing has crud {
         a: int
         b: int
         c: bool
@@ -38,7 +38,6 @@ system OperatorGrouping {
           expect(t.equalChain).toBe(true)
         }
       }
-      repository Things for Thing { }
 
       workflow Tally {
         thingId: Thing id
@@ -55,7 +54,7 @@ system OperatorGrouping {
     }
   }
 
-  api OpsApi with scaffoldApi(of: Ops)
+  api OpsApi has routes(of: Ops)
   storage primary { type: postgres }
   resource opsState { for: Ops, kind: state, use: primary }
   deployable d {

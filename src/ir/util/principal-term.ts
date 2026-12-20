@@ -2,7 +2,7 @@
 // column at all: both operands are principal-side values (`currentUser.<claim>`,
 // a literal, an enum value) and at least one is a claim.
 //
-//     filter currentUser.role == "agent" || this.customer == currentUser.customerId
+//     filter currentUser.role == agent || this.customer == currentUser.customerId
 //            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 //
 // Its truth is fixed for the whole request (it depends only on who is asking),

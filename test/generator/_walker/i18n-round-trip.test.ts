@@ -164,10 +164,9 @@ const probeBody = (t: FrontendTarget): string =>
     .replace("__NAV__", navRenders(t) ? NAV_PROBE : "");
 
 /** Every authored literal the fixture carries — the (b) direction's input. */
-const authored = (menu: MenuShape, t: FrontendTarget): string[] => [
+const authored = (t: FrontendTarget): string[] => [
   ...new Set([
     ...[...probeBody(t).matchAll(/"(Slot[A-Za-z]+)"/g)].map((m) => m[1]!),
-    ...(menu === "explicit" ? ["SlotMenuSection", "SlotMenuLink", "SlotMenuExternal"] : []),
     "SlotModalTrigger",
     "SlotModalTriggerTitle",
     "SlotAdminHeading",
@@ -180,31 +179,16 @@ const authored = (menu: MenuShape, t: FrontendTarget): string[] => [
  *  which the inert-call scan reads as a text node. */
 const hasTitledPage = (t: FrontendTarget): boolean => t.platform !== "elixir";
 
-type MenuShape = "explicit" | "derived";
-
-/** The fixture: every slot on one page, the two A13 shapes (an explicit `menu`
- *  with a section + both link forms; a `Modal` with a `trigger:` Button), the
- *  conditional form chrome (a `DestroyForm`, a `CreateForm` over an enum field)
- *  and a scaffold (its list/detail/new pages + their per-page sidebar
- *  metadata).  `derived` drops the explicit menu, so the sidebar is DERIVED
- *  from the scaffold pages' own `menu:` metadata — the path those keys exist
- *  for. */
-function uiBlock(t: FrontendTarget, menu: MenuShape): string {
+/** The fixture: every slot on one page, the A13 shape (a `Modal` with a
+ *  `trigger:` Button), the conditional form chrome (a `DestroyForm`, a
+ *  `CreateForm` over an enum field) and a scaffold (its list/detail/new pages +
+ *  their per-page sidebar metadata).  The sidebar is DERIVED from the scaffold
+ *  pages' own menu metadata — the path those keys exist for. */
+function uiBlock(t: FrontendTarget): string {
   return `
-  ui WebApp with scaffold(aggregates: [Product, Review]) {
+  ui WebApp has scaffold(aggregates: [Product, Review]) {
     ${t.framework ? `framework: ${t.framework}` : ""}
     api Shop: ShopApi
-    ${
-      menu === "explicit"
-        ? `menu {
-      section "SlotMenuSection" {
-        link Probe { label: "SlotMenuLink" }
-        ${hasTitledPage(t) ? "link Titled" : ""}
-        link "SlotMenuExternal" -> "https://example.com/docs"
-      }
-    }`
-        : ""
-    }
     page Probe {
       route: "/probe"
       state {
@@ -234,7 +218,7 @@ function uiBlock(t: FrontendTarget, menu: MenuShape): string {
       SIGN_OUT_FRAMEWORKS.has(t.framework ?? "")
         ? `page Gated {
       route: "/gated"
-      requires currentUser.role == "agent"
+      requires currentUser.role == agent
       body: Text { "SlotGatedBody" }
     }`
         : ""
@@ -256,23 +240,21 @@ function uiBlock(t: FrontendTarget, menu: MenuShape): string {
 }
 
 const DOMAIN = `
-  api ShopApi with scaffoldApi(of: Catalog)
+  api ShopApi has routes(of: Catalog)
   subdomain Catalog {
-    context Cat with scaffoldHandlers {
+    context Cat has handlers {
       enum Status { Active, Retired }
-      aggregate Product with crudish {
+      aggregate Product has crud {
         name: string
         status: Status
         price: money
         derived display: string = name
         operation retire() { status := Retired }
       }
-      aggregate Review with crudish {
+      aggregate Review has crud {
         product: Product id
         body: string
       }
-      repository Products for Product { }
-      repository Reviews for Review { }
     }
   }
   storage db { type: postgres }
@@ -285,7 +267,7 @@ const DOMAIN = `
  *  control (and its chrome key) in every one of their cells. */
 const SIGN_OUT_FRAMEWORKS: ReadonlySet<string> = new Set(["react", "vue", "svelte", "angular"]);
 
-function frontendSystem(t: FrontendTarget, menu: MenuShape): string {
+function frontendSystem(t: FrontendTarget): string {
   const deployables =
     t.platform === "elixir"
       ? `deployable phoenixApp {
@@ -306,7 +288,7 @@ function frontendSystem(t: FrontendTarget, menu: MenuShape): string {
   const user = SIGN_OUT_FRAMEWORKS.has(t.framework ?? "")
     ? "\n  user { id: string  role: string }"
     : "";
-  return `system Shop {${user}${DOMAIN}${uiBlock(t, menu)}
+  return `system Shop { roles { agent }${user}${DOMAIN}${uiBlock(t)}
     ${deployables}
   }`;
 }
@@ -348,8 +330,6 @@ interface Waiver {
   readonly id: string;
   /** Target ids the waiver covers (`*` = every frontend). */
   readonly targets: readonly string[] | "*";
-  /** Fixture shapes it covers. */
-  readonly menus: readonly MenuShape[];
   /** The dead keys it covers. */
   readonly key: RegExp;
   readonly reason: string;
@@ -360,7 +340,6 @@ const VUE = ["vuetify", "shadcnVue"] as const;
 const SVELTE = ["shadcnSvelte", "flowbite"] as const;
 const NG = ["angularMaterial", "primeng", "spartanNg"] as const;
 const HEEX = ["coreComponents", "daisyui"] as const;
-const BOTH: readonly MenuShape[] = ["explicit", "derived"];
 
 /** Measured on the first run (2026-09-28), every cell of the 15 × 2 matrix.
  *
@@ -380,7 +359,6 @@ const DEAD_KEY_WAIVERS: readonly Waiver[] = [
     kind: "defect",
     id: "D-I18N-1",
     targets: ["feliz"],
-    menus: ["derived"],
     key: /^WebApp\.page\.\w+\.menu\.(label|section)\./,
     reason:
       "a scaffold page's `menu:` sidebar metadata is catalogued, but the Feliz navbar labels " +
@@ -391,7 +369,6 @@ const DEAD_KEY_WAIVERS: readonly Waiver[] = [
     kind: "defect",
     id: "D-I18N-2",
     targets: ["flutter"],
-    menus: BOTH,
     key: /^chrome\.deleteConfirm\.\w+$/,
     reason:
       "`DestroyForm` on Flutter submits straight away — its form runtime (`forms.dart`) " +
@@ -410,7 +387,6 @@ const DEAD_KEY_WAIVERS: readonly Waiver[] = [
       "flutter",
       ...HEEX,
     ],
-    menus: BOTH,
     key: /^chrome\.openMenu$/,
     reason:
       "APP_SHELL_CHROME pair: a pack spells the nav toggle 'Open menu' (chakra) OR 'Toggle navigation'",
@@ -419,7 +395,6 @@ const DEAD_KEY_WAIVERS: readonly Waiver[] = [
     kind: "over-merge",
     id: "O-toggleNavigation",
     targets: ["mantine", "mui", "chakra", "vuetify", ...NG, "feliz", "flutter", ...HEEX],
-    menus: BOTH,
     key: /^chrome\.toggleNavigation$/,
     reason: "the other half of the openMenu/toggleNavigation pair",
   },
@@ -427,7 +402,6 @@ const DEAD_KEY_WAIVERS: readonly Waiver[] = [
     kind: "over-merge",
     id: "O-selectPlaceholder",
     targets: ["mui", "chakra", ...SVELTE, ...NG, "feliz", "flutter", ...HEEX],
-    menus: BOTH,
     key: /^chrome\.selectPlaceholder$/,
     reason: "FORM_CHROME: this target's picker renders no empty-option placeholder",
   },
@@ -435,7 +409,6 @@ const DEAD_KEY_WAIVERS: readonly Waiver[] = [
     kind: "over-merge",
     id: "O-unreachable",
     targets: [...HEEX],
-    menus: BOTH,
     key: /^chrome\.unreachable$/,
     reason: "FORM_CHROME: a LiveView form has no connection to lose",
   },
@@ -443,7 +416,6 @@ const DEAD_KEY_WAIVERS: readonly Waiver[] = [
     kind: "over-merge",
     id: "O-cancel",
     targets: [...VUE, "feliz", "flutter", ...HEEX],
-    menus: BOTH,
     key: /^chrome\.cancel$/,
     reason: "FORM_CHROME: this target's op dialog has no Cancel button",
   },
@@ -451,7 +423,6 @@ const DEAD_KEY_WAIVERS: readonly Waiver[] = [
     kind: "over-merge",
     id: "O-goBack",
     targets: [...REACT, ...VUE, ...SVELTE, ...NG, "feliz", "flutter", ...HEEX],
-    menus: BOTH,
     key: /^chrome\.goBack$/,
     reason:
       'FORM_CHROME: the op dialog\'s dismiss says "Go back" only for an operation itself ' +
@@ -461,7 +432,6 @@ const DEAD_KEY_WAIVERS: readonly Waiver[] = [
     kind: "over-merge",
     id: "O-close",
     targets: ["mui", "chakra", "vuetify", ...SVELTE, ...NG, "flutter"],
-    menus: BOTH,
     key: /^chrome\.close$/,
     reason: "FORM_CHROME: this target's op dialog has no close icon to name",
   },
@@ -469,7 +439,6 @@ const DEAD_KEY_WAIVERS: readonly Waiver[] = [
     kind: "over-merge",
     id: "O-closeDialog",
     targets: [...REACT, ...VUE, ...SVELTE, ...NG, "feliz", "flutter", ...HEEX],
-    menus: BOTH,
     key: /^chrome\.closeDialog$/,
     reason:
       'FORM_CHROME: a close icon says "Close dialog" only beside an operation itself ' +
@@ -479,7 +448,6 @@ const DEAD_KEY_WAIVERS: readonly Waiver[] = [
     kind: "over-merge",
     id: "O-opNotAllowed",
     targets: [...REACT, ...VUE, ...SVELTE, ...NG, "feliz", "flutter", ...HEEX],
-    menus: BOTH,
     key: /^chrome\.opNotAllowed$/,
     reason:
       "FORM_CHROME: the disabled-trigger reason renders only on a `when`-gated op, and the " +
@@ -489,7 +457,6 @@ const DEAD_KEY_WAIVERS: readonly Waiver[] = [
     kind: "over-merge",
     id: "O-backToHome",
     targets: [...SVELTE, "feliz", "flutter", ...HEEX],
-    menus: BOTH,
     key: /^chrome\.backToHome$/,
     reason: "APP_SHELL_CHROME: this shell's error/404 view has no recovery link",
   },
@@ -497,7 +464,6 @@ const DEAD_KEY_WAIVERS: readonly Waiver[] = [
     kind: "over-merge",
     id: "O-somethingWentWrong",
     targets: ["mui", "chakra", ...SVELTE, "feliz", "flutter", ...HEEX],
-    menus: BOTH,
     key: /^chrome\.somethingWentWrong$/,
     reason:
       "APP_SHELL_CHROME: this shell has no route-level error view (the root one is rootErrorTitle)",
@@ -506,7 +472,6 @@ const DEAD_KEY_WAIVERS: readonly Waiver[] = [
     kind: "over-merge",
     id: "O-rootErrorTitle",
     targets: [...VUE, ...NG, ...HEEX],
-    menus: BOTH,
     key: /^chrome\.rootErrorTitle$/,
     reason: "APP_SHELL_CHROME: this shell has no ROOT error boundary (React's main.tsx one)",
   },
@@ -514,7 +479,6 @@ const DEAD_KEY_WAIVERS: readonly Waiver[] = [
     kind: "over-merge",
     id: "O-notFound",
     targets: [...SVELTE, "feliz", "flutter", ...HEEX],
-    menus: BOTH,
     key: /^chrome\.notFound$/,
     reason: "APP_SHELL_CHROME: this shell emits no 404 view",
   },
@@ -522,7 +486,6 @@ const DEAD_KEY_WAIVERS: readonly Waiver[] = [
     kind: "over-merge",
     id: "O-primaryNav",
     targets: ["mui", "flutter"],
-    menus: BOTH,
     key: /^chrome\.primaryNav$/,
     reason: "APP_SHELL_CHROME: this shell's nav landmark carries no aria-label",
   },
@@ -530,7 +493,6 @@ const DEAD_KEY_WAIVERS: readonly Waiver[] = [
     kind: "over-merge",
     id: "O-routeLoading",
     targets: [...VUE, ...SVELTE, ...NG, "feliz", "flutter", ...HEEX],
-    menus: BOTH,
     key: /^chrome\.routeLoading$/,
     reason:
       "APP_SHELL_CHROME: only the React shells render a route-level Suspense fallback " +
@@ -540,7 +502,6 @@ const DEAD_KEY_WAIVERS: readonly Waiver[] = [
     kind: "over-merge",
     id: "O-skipToContent",
     targets: ["flutter"],
-    menus: BOTH,
     key: /^chrome\.skipToContent$/,
     reason: "APP_SHELL_CHROME: a Flutter app has no skip link (no DOM tab order to skip)",
   },
@@ -548,7 +509,6 @@ const DEAD_KEY_WAIVERS: readonly Waiver[] = [
     kind: "over-merge",
     id: "O-arrayChrome",
     targets: [...REACT, ...VUE, ...SVELTE],
-    menus: BOTH,
     key: /^pack\.\w+\.(addItem|removeItem|arrayUnsupported)\./,
     reason: "pack form chrome for ARRAY fields, merged per form — the fixture's forms have none",
   },
@@ -556,7 +516,6 @@ const DEAD_KEY_WAIVERS: readonly Waiver[] = [
     kind: "over-merge",
     id: "O-chooseFile",
     targets: ["vuetify"],
-    menus: BOTH,
     key: /^pack\.vuetify\.chooseFile\./,
     reason: "the in-FORM File placeholder; the fixture's File input is a standalone FileUpload",
   },
@@ -664,11 +623,7 @@ function splicedCall(key: string): RegExp {
   return new RegExp(`\\\\["']${k}\\\\["']`);
 }
 
-function roundTrip(
-  files: ReadonlyMap<string, string>,
-  t: FrontendTarget,
-  menu: MenuShape,
-): RoundTrip {
+function roundTrip(files: ReadonlyMap<string, string>, t: FrontendTarget): RoundTrip {
   const all = JSON.parse(files.get("contracts/messages.en.json") ?? "{}") as Record<string, string>;
   // The server-error codes (`problem.*` / `field.*`, #4473) are read by the
   // CODE a response carries — `t(pd.code, …)` — never by a literal key in the
@@ -709,7 +664,7 @@ function roundTrip(
   };
   const rawDead = dead.filter((k) => text.split("\n").some(rendersRaw(k)));
   const unbound: RoundTrip["unbound"] = [];
-  for (const literal of authored(menu, t)) {
+  for (const literal of authored(t)) {
     const keys = Object.keys(catalog).filter((k) => catalog[k] === literal);
     if (keys.length === 0) {
       missing.push(literal);
@@ -738,7 +693,7 @@ function roundTrip(
   // pack or shell renders (`pack.<pack>.*`, `chrome.*`) has no authored
   // literal, but its call is just as dead when it lands in a plain attribute.
   const authoredKeys = new Set(
-    authored(menu, t).flatMap((l) => Object.keys(catalog).filter((k) => catalog[k] === l)),
+    authored(t).flatMap((l) => Object.keys(catalog).filter((k) => catalog[k] === l)),
   );
   const chrome = Object.keys(catalog)
     .filter((k) => !authoredKeys.has(k))
@@ -774,11 +729,8 @@ function roundTrip(
   return { catalog, dead, rawDead, raw, unbound, missing, treeSize: tree.size };
 }
 
-const waiversFor = (t: FrontendTarget, menu: MenuShape, key: string): Waiver | undefined =>
-  DEAD_KEY_WAIVERS.find(
-    (w) =>
-      (w.targets === "*" || w.targets.includes(t.id)) && w.menus.includes(menu) && w.key.test(key),
-  );
+const waiversFor = (t: FrontendTarget, key: string): Waiver | undefined =>
+  DEAD_KEY_WAIVERS.find((w) => (w.targets === "*" || w.targets.includes(t.id)) && w.key.test(key));
 
 // --- the frontend half -------------------------------------------------------
 
@@ -800,62 +752,56 @@ describe("i18n round trip — frontends (M-T9.39)", () => {
   const usedWaivers = new Set<Waiver>();
 
   for (const t of FRONTENDS) {
-    for (const menu of ["explicit", "derived"] as const) {
-      it(`${t.id} (${menu} menu): every key consumed, every authored slot keyed`, async () => {
-        const files = await generateSystemFiles(frontendSystem(t, menu));
-        const r = roundTrip(files, t, menu);
-        // Vacuity guards: a catalog with the authored slots, a tree to search.
-        expect(Object.keys(r.catalog).length, `${t.id}: empty catalog`).toBeGreaterThan(40);
-        expect(r.treeSize, `${t.id}: empty consumption tree`).toBeGreaterThan(3);
+    it(`${t.id}: every key consumed, every authored slot keyed`, async () => {
+      const files = await generateSystemFiles(frontendSystem(t));
+      const r = roundTrip(files, t);
+      // Vacuity guards: a catalog with the authored slots, a tree to search.
+      expect(Object.keys(r.catalog).length, `${t.id}: empty catalog`).toBeGreaterThan(40);
+      expect(r.treeSize, `${t.id}: empty consumption tree`).toBeGreaterThan(3);
 
-        // Both directions are computed before anything is asserted, and asserted
-        // as ONE object, so a failure names every direction it trips.
-        const unwaivedDead: string[] = [];
-        const rawOverMerged: string[] = [];
-        for (const k of r.dead) {
-          const w = waiversFor(t, menu, k);
-          if (!w) unwaivedDead.push(k);
-          else {
-            usedWaivers.add(w);
-            // A dead key whose English the tree renders raw is untranslated
-            // text, never a design over-merge.
-            if (w.kind === "over-merge" && r.rawDead.includes(k))
-              rawOverMerged.push(`${w.id}: ${k}`);
-          }
+      // Both directions are computed before anything is asserted, and asserted
+      // as ONE object, so a failure names every direction it trips.
+      const unwaivedDead: string[] = [];
+      const rawOverMerged: string[] = [];
+      for (const k of r.dead) {
+        const w = waiversFor(t, k);
+        if (!w) unwaivedDead.push(k);
+        else {
+          usedWaivers.add(w);
+          // A dead key whose English the tree renders raw is untranslated
+          // text, never a design over-merge.
+          if (w.kind === "over-merge" && r.rawDead.includes(k)) rawOverMerged.push(`${w.id}: ${k}`);
         }
-        expect(
-          {
-            // (a) catalog keys nothing in the tree reads (after the waivers).
-            deadKeys: unwaivedDead,
-            // (b) authored literals the extraction pass never catalogued.
-            uncatalogued: r.missing,
-            // (b) lines that render an authored literal without its key.
-            rawRendered: r.raw,
-            // (c) lines whose translation call the framework never evaluates.
-            unbound: r.unbound,
-            // (b) at catalog scope: raw text hiding behind an over-merge waiver.
-            rawOverMerged,
-          },
-          `${t.id} (${menu})`,
-        ).toEqual({
-          deadKeys: [],
-          uncatalogued: [],
-          rawRendered: [],
-          unbound: [],
-          rawOverMerged: [],
-        });
-        // A waiver that covers this cell must still be matched by a dead key —
-        // the per-cell stale arm (a key that came alive un-waives itself).
-        for (const w of DEAD_KEY_WAIVERS) {
-          if (!(w.targets === "*" || w.targets.includes(t.id)) || !w.menus.includes(menu)) continue;
-          const live = Object.keys(r.catalog).filter((k) => w.key.test(k) && !r.dead.includes(k));
-          expect(
-            live,
-            `${t.id} (${menu}): waived keys are consumed now — narrow the waiver`,
-          ).toEqual([]);
-        }
+      }
+      expect(
+        {
+          // (a) catalog keys nothing in the tree reads (after the waivers).
+          deadKeys: unwaivedDead,
+          // (b) authored literals the extraction pass never catalogued.
+          uncatalogued: r.missing,
+          // (b) lines that render an authored literal without its key.
+          rawRendered: r.raw,
+          // (c) lines whose translation call the framework never evaluates.
+          unbound: r.unbound,
+          // (b) at catalog scope: raw text hiding behind an over-merge waiver.
+          rawOverMerged,
+        },
+        t.id,
+      ).toEqual({
+        deadKeys: [],
+        uncatalogued: [],
+        rawRendered: [],
+        unbound: [],
+        rawOverMerged: [],
       });
-    }
+      // A waiver that covers this cell must still be matched by a dead key —
+      // the per-cell stale arm (a key that came alive un-waives itself).
+      for (const w of DEAD_KEY_WAIVERS) {
+        if (!(w.targets === "*" || w.targets.includes(t.id))) continue;
+        const live = Object.keys(r.catalog).filter((k) => w.key.test(k) && !r.dead.includes(k));
+        expect(live, `${t.id}: waived keys are consumed now — narrow the waiver`).toEqual([]);
+      }
+    });
   }
 
   it("every waiver is still used by some cell (the global stale arm)", () => {
@@ -879,23 +825,23 @@ const FORBIDDEN_CELLS: readonly FrontendTarget[] = [
  *  the authored text that turns the UI's i18n runtime on (empty ⇒ off). */
 const gatedSystem = (t: FrontendTarget, heading: string): string => `
 system Helpdesk {
+  roles { agent }
   user { id: string  role: string }
   auth { provider: keycloak oidc { issuer: env("OIDC_ISSUER") clientId: env("OIDC_CLIENT_ID") } }
   subdomain Support {
-    context Tickets with scaffoldHandlers {
+    context Tickets has handlers {
       aggregate Ticket { subject: string }
-      repository Tickets for Ticket
       policy { read Ticket requires true }
     }
   }
   storage primary { type: postgres }
   resource st { for: Tickets, kind: state, use: primary }
-  api SupportApi with scaffoldApi(of: Support)
+  api SupportApi has routes(of: Support)
   deployable api { platform: node contexts: [Tickets] serves: SupportApi dataSources: [st] port: 8080 auth: required }
   ui WebApp {
     framework: ${t.framework}
     api Support: SupportApi
-    page Secret { route: "/secret" requires currentUser.role == "agent" body: Stack { ${heading} Divider() } }
+    page Secret { route: "/secret" requires currentUser.role == agent body: Stack { ${heading} Divider() } }
   }
   deployable web { platform: ${t.platform} design: "${t.pack}" targets: api ui: WebApp { Support: api } port: 3001 auth: ui }
 }`;
@@ -904,7 +850,7 @@ describe("i18n round trip — the page-level `requires` forbidden view", () => {
   for (const t of FORBIDDEN_CELLS) {
     it(`${t.id}: the forbidden text is catalogued, read through its key, and bound`, async () => {
       const files = await generateSystemFiles(gatedSystem(t, 'Heading { "Secret" },'));
-      const r = roundTrip(files, t, "derived");
+      const r = roundTrip(files, t);
       const keys = ["chrome.forbiddenTitle", "chrome.forbiddenBody"];
       expect(keys.map((k) => r.catalog[k])).toEqual([
         "Forbidden",
@@ -940,7 +886,7 @@ const JS_FRONTENDS = FRONTENDS.filter((t) =>
 
 const CHROME_SLOTS_SYSTEM = (t: FrontendTarget): string => `
   system Clinic {
-    subdomain S { context C with scaffoldHandlers {
+    subdomain S { context C has handlers {
       aggregate Appt {
         status: string
         qty: int
@@ -948,15 +894,13 @@ const CHROME_SLOTS_SYSTEM = (t: FrontendTarget): string => `
         operation complete() { status := "Done" }
         invariant qtyNonNegative: qty >= 0
       }
-      repository Appts for Appt { }
     } }
-    api A with scaffoldApi(of: S)
+    api A has routes(of: S)
     storage db { type: postgres }
     resource st { for: C, kind: state, use: db }
     ui W {
       framework: ${t.framework}
       api S: A
-      menu { section "Main" { link Console } }
       page Console {
         route: "/console"
         title: "SlotConsoleTitle"
@@ -1039,7 +983,7 @@ const RULES = {
 const backendSystem = (platform: string): string => `
   system S {
     subdomain Sales {
-      context Cat with scaffoldHandlers {
+      context Cat has handlers {
         aggregate Product {
           sku: string check ${RULES.check}: sku.length > 0
           name: string
@@ -1054,10 +998,9 @@ const backendSystem = (platform: string): string => `
             qty := qty + amount
           }
         }
-        repository Products for Product { }
       }
     }
-    api CatApi with scaffoldApi(of: Sales)
+    api CatApi has routes(of: Sales)
     storage db { type: postgres }
     resource st { for: Cat, kind: state, use: db }
     deployable api { platform: ${platformSource(platform)} contexts: [Cat] dataSources: [st] serves: CatApi port: 8080 }
@@ -1118,15 +1061,14 @@ const provSystem = (framework: string): string => `
   system ProvDemo {
     subdomain Ordering {
       context Ordering {
-        aggregate Order with crudish {
+        aggregate Order has crud {
           reference: string
           total: int provenanced
           derived display: string = reference
         }
-        repository Orders for Order { }
       }
     }
-    ui Web with scaffold(subdomains: [Ordering]) {
+    ui Web has scaffold(subdomains: [Ordering]) {
       ${SELF_HOSTED.has(framework) ? "" : `framework: ${framework}`}
       page Notes { route: "/notes" body: Text { "Some notes" } }
     }
@@ -1249,8 +1191,8 @@ describe("i18n round trip — untitled page names", () => {
     for (const framework of ["react", "vue", "svelte", "angular"] as const) {
       const files = await generateSystemFiles(
         provSystem(framework).replace(
-          'route: "/notes" body',
-          'route: "/notes" menu { hidden: true } body',
+          'page Notes { route: "/notes"',
+          'page Notes(id: string) { route: "/notes/:id"',
         ),
       );
       const system = json(files, "contracts/messages.en.json");

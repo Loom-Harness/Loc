@@ -14,7 +14,7 @@ import { generateSystemFiles, generateSystemFilesWithSourceText } from "../../_h
 const SOURCE = `
 system SourceMapDemo {
   subdomain Sales {
-    context Orders with scaffoldHandlers {
+    context Orders has handlers {
       valueObject Cost {
         amount: int
         currency: string
@@ -32,20 +32,18 @@ system SourceMapDemo {
           emit OrderPlaced { order: id }
         }
       }
-      repository Orders for Order { }
 
       aggregate Product {
         name: string
         price: int
         operation discontinue() { }
       }
-      repository Products for Product { }
     }
   }
 
   storage primary { type: postgres }
   resource ordersState { for: Orders, kind: state, use: primary }
-  api SalesApi with scaffoldApi(of: Sales)
+  api SalesApi has routes(of: Sales)
 
   deployable dotnetApi { platform: dotnet contexts: [Orders] dataSources: [ordersState] serves: SalesApi port: 8080 }
 }

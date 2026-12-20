@@ -31,11 +31,11 @@ guards.
 > `retrieval { … }` literal is gone).  A repository declares **no reads of its
 > own** — `find` declarations are removed ([D-FINDDECL-REMOVED](decisions/D-FINDDECL-REMOVED.md);
 > a leftover `find` is a parse error).  A list read is a criterion (or a
-> named `retrieval`) passed to `all`, exposed with `scaffoldPaged(of: …)` +
-> `scaffoldPagedApi(of: …)` when a client must call it; a single-row read over
+> named `retrieval`) passed to `all`, exposed with `pagedHandler(of: …)` +
+> `pagedRoute(of: …)` when a client must call it; a single-row read over
 > a declared `unique (…)` key is `Repo.getBy(<col>: v)` / `Repo.findBy(…)`
 > ([D-REPO-KEY-LOOKUP](decisions/D-REPO-KEY-LOOKUP.md)), and over any other predicate a
-> criterion read with `Repo.find(<Criterion>)` (exposed with `scaffoldGet`).  The
+> criterion read with `Repo.find(<Criterion>)` (exposed with `getHandler`).  The
 call sites at `find(C)`.  The
 > single-result `Repo.find(<Criterion>)` is **shipped on every backend** as the
 > source of an `if let` workflow statement — `if let x = Repo.find(<Criterion>)
@@ -55,6 +55,8 @@ operation's `when` keeps its `exists`: the handler evaluates it as a single-row
 read on the quantified aggregate's repository. See
 [the queryable subset](language-reference/10-repositories-and-queries.md#exists--quantifying-over-another-aggregate).
 
+A criterion or retrieval may take the built-in audit store as its candidate: in `of` position the keyword `AuditEntry` names the aggregate, not the history record (`criterion DisclosuresOf(row: string) of AuditEntry = targetId == row && kind != change`, read with `AuditEntries.all(DisclosuresOf(id))`).
+
 ## Declaration
 
 ```ddd
@@ -62,8 +64,6 @@ context Sales {
   enum OrderStatus { Draft, Confirmed, Closed }
   aggregate Customer { active: bool, region: string }
   aggregate Order { status: OrderStatus }
-  repository Customers for Customer { }
-  repository Orders for Order { }
 
   // Single-line form. `of Customer` names the candidate; inside the
   // body, bare field names (and `this`) resolve against the candidate
@@ -79,7 +79,7 @@ context Sales {
 
   // `of bool` — a pure ambient predicate with no candidate (reads only
   // parameters + ambient context such as `currentUser`).
-  criterion HasManagerRole of bool = currentUser.role == "manager"
+  criterion HasManagerRole of bool = currentUser.role == manager
 
   // The match-everything criterion: a body that is exactly `true` reads every
   // row (`Customers.all(AllCustomers, page: …)` in a workflow or handler).
@@ -171,7 +171,6 @@ reusable object:
 ```ddd
 criterion NamedLike(needle: string) of Customer = this.name == needle
 retrieval ByName(needle: string) of Customer { where NamedLike(needle) sort: [name asc] }
-repository Customers for Customer { }
 // … Customers.all(NamedLike(needle)) and Customers.all(ByName(needle)) share it
 ```
 
@@ -217,7 +216,7 @@ that still inline).
 | `loom.criterion-impure` | The body calls a mutating `operation`. Criteria are pure — call a pure `function` instead. |
 | `loom.criterion-cycle` | A criterion (transitively) references itself. |
 | `loom.criterion-arity` | A criterion call supplies the wrong number of arguments. |
-| `loom.criterion-retrieval-name-clash` | A `retrieval` has the same name as a `criterion` in its context — `run(<Name>)`, `scaffoldPaged(of: <Name>)` and `where <Name>` would each have to pick one silently. Rename one. |
+| `loom.criterion-retrieval-name-clash` | A `retrieval` has the same name as a `criterion` in its context — `run(<Name>)`, `pagedHandler(of: <Name>)` and `where <Name>` would each have to pick one silently. Rename one. |
 | `loom.call-arg-type` | A criterion call supplies an argument whose type isn't assignable to the declared parameter (the shared call-argument type check; arity stays `loom.criterion-arity`). Checked at the env-bearing call sites (body `precondition` / `requires`, `derived`, …). |
 
 The body is an ordinary expression, so mutation (`:=`, `+=`), `emit`,
@@ -230,7 +229,7 @@ index model:
 
 | Code | Fires when | Steers you to |
 |---|---|---|
-| `loom.list-find-removed` (error) | A `repository` declares a `find` returning a collection (`: T[]` / `T paged`) other than `find all` — a bespoke list finder accreting on the repo. | Pass a criterion to `all` (`Repo.all(<Criterion>(args))`) or name a `retrieval` instead; put it on the wire with `scaffoldPaged(of: <it>)` on the context and `scaffoldPagedApi(of: <it>)` on the api. A unique-key reconstitution find returning a single `T` / `T?` stays fine. |
+| `loom.list-find-removed` (error) | A `repository` declares a `find` returning a collection (`: T[]` / `T paged`) other than `find all` — a bespoke list finder accreting on the repo. | Pass a criterion to `all` (`Repo.all(<Criterion>(args))`) or name a `retrieval` instead; put it on the wire with `pagedHandler(of: <it>)` on the context and `pagedRoute(of: <it>)` on the api. A unique-key reconstitution find returning a single `T` / `T?` stays fine. |
 | `loom.index-suggestion` (warning) | A field is read on a query filter — a `find … where`, a reified `filter`, a `criterion` body or a `retrieval`'s `where` — but has no index. | Add `index: <Agg>.<field>` on the aggregate's `kind: state` resource — the column then shows up in the migration. |
 
 > The index suggestion follows the migration: a `find … where` rewritten as a

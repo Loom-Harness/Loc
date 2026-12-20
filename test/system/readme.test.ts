@@ -17,7 +17,7 @@ const BACKEND_ONLY = `
   system Ledger {
     subdomain Core {
       context Accounting {
-        aggregate Entry with crudish {
+        aggregate Entry has crud {
           memo: string
           amount: int
 
@@ -42,14 +42,14 @@ const BACKEND_AND_UI = `
   system Storefront {
     subdomain Core {
       context Catalog {
-        aggregate Product with crudish {
+        aggregate Product has crud {
           sku: string
         }
       }
     }
     storage pg { type: postgres }
     resource catalogState { for: Catalog, kind: state, use: pg }
-    ui WebApp with scaffold(subdomains: [Core]) { }
+    ui WebApp has scaffold(subdomains: [Core]) { }
     deployable api {
       platform: node, contexts: [Catalog],
       dataSources: [catalogState], port: 3000, serves: none
@@ -67,8 +67,8 @@ const BACKEND_AND_UI = `
 const TWO_BACKENDS = `
   system Split {
     subdomain Core {
-      context Orders { aggregate Order with crudish { ref: string } }
-      context Billing { aggregate Invoice with crudish { ref: string } }
+      context Orders { aggregate Order has crud { ref: string } }
+      context Billing { aggregate Invoice has crud { ref: string } }
     }
     storage ordersDb { type: postgres }
     storage billingDb { type: postgres }
@@ -92,7 +92,7 @@ const TWO_BACKENDS = `
 const DOTNET_BACKEND = `
   system Ledger {
     subdomain Core {
-      context Accounting { aggregate Entry with crudish { memo: string } }
+      context Accounting { aggregate Entry has crud { memo: string } }
     }
     storage pg { type: postgres }
     resource accountingState { for: Accounting, kind: state, use: pg }
@@ -351,14 +351,13 @@ system Shop {
   user { id: string  role: string }
   auth { enforcement: opt  provider: auth0  oidc { issuer: "https://shop.eu.auth0.com/"  clientId: env("OIDC_CLIENT_ID") } }
   subdomain Sales {
-    context Orders with scaffoldHandlers {
-      aggregate Order with crudish { code: string }
-      repository Orders for Order { }
+    context Orders has handlers {
+      aggregate Order has crud { code: string }
     }
   }
   storage primary { type: postgres }
   resource s { for: Orders, kind: state, use: primary }
-  api SalesApi with scaffoldApi(of: Sales)
+  api SalesApi has routes(of: Sales)
   deployable api { platform: node contexts: [Orders] serves: SalesApi dataSources: [s] port: 4000 auth: required }
   test e2e "creates an order" against api {
     let o = api.orders.create({ code: "A1" })
@@ -443,8 +442,8 @@ describe("README.md — what the in-process suites need", () => {
     expect(md).toContain("npm test -- -t 'an entry keeps its memo'   # just one test");
     const dotnet = await readme(
       DOTNET_BACKEND.replace(
-        "context Accounting { aggregate Entry with crudish { memo: string } }",
-        `context Accounting { aggregate Entry with crudish { memo: string
+        "context Accounting { aggregate Entry has crud { memo: string } }",
+        `context Accounting { aggregate Entry has crud { memo: string
         test "an entry keeps its memo" { let e = Entry.create(memo: "rent")  expect(e.memo).toBe("rent") } } }`,
       ),
     );

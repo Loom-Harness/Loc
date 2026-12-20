@@ -1,0 +1,42 @@
+{
+  "title": "Redirects — `httpStatus <Sent> -> 3xx` with a `header \"Location\"` reply, checked against the deployable's `origins:` at run time",
+  "doc": "payloads",
+  "backends": [
+    "node"
+  ],
+  "note": "the frozen backends refuse the reply block with `loom.target-frozen-unsupported`",
+  "behavioural": {
+    "xfail": {
+      "dotnet": {
+        "issue": "#7146",
+        "expect": "error",
+        "match": "loom.target-frozen-unsupported",
+        "reason": "frozen target: a route's `reply { … }` block and a redirect status render on node only"
+      },
+      "dapper": {
+        "issue": "#7146",
+        "expect": "error",
+        "match": "loom.target-frozen-unsupported",
+        "reason": "frozen target: a route's `reply { … }` block and a redirect status render on node only"
+      },
+      "java": {
+        "issue": "#7146",
+        "expect": "error",
+        "match": "loom.target-frozen-unsupported",
+        "reason": "frozen target: a route's `reply { … }` block and a redirect status render on node only"
+      },
+      "python": {
+        "issue": "#7146",
+        "expect": "error",
+        "match": "loom.target-frozen-unsupported",
+        "reason": "frozen target: a route's `reply { … }` block and a redirect status render on node only"
+      },
+      "elixir": {
+        "issue": "#7146",
+        "expect": "error",
+        "match": "loom.target-frozen-unsupported",
+        "reason": "frozen target: a route's `reply { … }` block and a redirect status render on node only"
+      }
+    }
+  }
+}

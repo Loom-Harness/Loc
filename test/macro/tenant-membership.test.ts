@@ -14,12 +14,14 @@ import { parseString } from "../_helpers/parse.js";
 
 const system = (body: string): string => `
 system Mem {
-  user { id: string  tenantId: string  email: string? }
-  tenancy by user.tenantId of Org
+  roles { admin grants [membersManage] }
+  user { id: string  tenantId: string  email: string?  emailVerified: bool?  permissions: string[] }
   subdomain Core {
+    tenancy using Org
     sensitivity { pii }
+    permissions { membersManage }
     context People {
-      aggregate Org with crudish { name: string }
+      aggregate Org has crud { name: string }
       ${body}
       policy { write Org requires currentUser.tenantId == "root" }
     }
@@ -28,22 +30,35 @@ system Mem {
 
 const READER = "policy MemberProfileReader(): bool = currentUser.email != null";
 
-// The expansion, written out: what `with tenantMembership(profileReaders: …)` stands for.
+// The expansion, written out: what `has tenantMembership(manage: …, profileReaders: …)` stands for.
 const HAND = `
       ${READER}
-      enum MemberStatus { active left erased }
-      aggregate Member with tenantOwned {
-        user: string
+      enum MemberStatus { invited active left revoked erased }
+      event MemberInvited is tenantOwned { member: Member id  email: string sensitive(pii)  role: string }
+      aggregate Member is tenantOwned {
+        user: string?
         role: string
-        name: string sensitive(pii) mask unless MemberProfileReader()
+        name: string sensitive(pii) = "" mask unless MemberProfileReader()
         email: string? sensitive(pii) mask unless MemberProfileReader()
+        invitedAt: datetime? managed = now()
         derived org: string = tenantId
-        status: MemberStatus managed = MemberStatus.active
-        create(user: string, role: string, name: string, email: string?) {
-          user := user
-          role := role
-          name := name
+        status: MemberStatus managed = MemberStatus.invited
+        create(email: string?, role: string) {
+          requires currentUser.isSystem || currentUser.permissions.contains(membersManage)
+          precondition email != null
           email := email
+          role := role
+          emit MemberInvited { member: id, email: email ?? "", role: role }
+        }
+        operation changeRole(role: string) {
+          requires currentUser.isSystem || currentUser.permissions.contains(membersManage)
+          precondition status == MemberStatus.active || status == MemberStatus.invited
+          role := role
+        }
+        operation revoke() {
+          requires currentUser.isSystem || currentUser.permissions.contains(membersManage)
+          precondition status == MemberStatus.active || status == MemberStatus.invited
+          status := MemberStatus.revoked
         }
         operation leave() {
           requires user == currentUser.id
@@ -56,34 +71,33 @@ const HAND = `
           status := MemberStatus.erased
         }
       }
-      aggregate MemberErasure crossTenant {
+      aggregate MemberErasure {
         user: string
         create(user: string) {
           requires user == currentUser.id
           emit MemberUserErased { erasure: id, user: user }
         }
       }
-      event MemberUserErased crossTenant { erasure: MemberErasure id  user: string }
-      repository Members for Member { }
+      event MemberUserErased { erasure: MemberErasure id  user: string }
       criterion MemberOfUser(u: string) of Member = user == u
       criterion ActiveMemberOfUser(u: string) of Member = user == u && status == MemberStatus.active
       queryHandler ListMyMembers(): Member[] {
-        let r = Members.all(ActiveMemberOfUser(currentUser.id)) ignoring tenantOwned
+        let r = Member.all(ActiveMemberOfUser(currentUser.id)) ignoring tenantOwned
         return r
       }
       workflow MemberEraseEverywhere {
         erasure: MemberErasure id
         create(e: MemberUserErased) by e.erasure {
-          let rows = Members.all(MemberOfUser(e.user), page: { offset: 0, limit: 1000 }) ignoring tenantOwned
+          let rows = Member.all(MemberOfUser(e.user), page: { offset: 0, limit: 1000 }) ignoring tenantOwned
           for m in rows {
-            as tenant m { m.erase() }
+            with organizationContext.org = m.tenantId { m.erase() }
           }
         }
       }`;
 
 const MACRO = `
       ${READER}
-      aggregate Member with tenantOwned, tenantMembership(profileReaders: MemberProfileReader) { }`;
+      aggregate Member is tenantOwned has tenantMembership(manage: membersManage, profileReaders: MemberProfileReader) { }`;
 
 const sorted = (t: string): string =>
   t
@@ -106,20 +120,26 @@ async function declarations(source: string): Promise<Map<string, string>> {
   return out;
 }
 
-describe("`with tenantMembership` macro", () => {
+describe("`has tenantMembership` macro", () => {
   it("expands to the hand-written declarations", async () => {
     const hand = await declarations(system(HAND));
     const macro = await declarations(system(MACRO));
     expect([...macro.keys()].sort()).toEqual([...hand.keys()].sort());
     for (const [key, text] of hand) {
-      // Only the host's `with` clause differs: the marker macro stays on it.
+      // Only the host's header differs: the marker macro stays on it.
       const got = macro
         .get(key)!
-        .replace(", tenantMembership(profileReaders: MemberProfileReader)", "");
+        .replace(
+          " has tenantMembership(manage: membersManage, profileReaders: MemberProfileReader)",
+          "",
+        );
       // The host's members are the same set; `tenantOwned` splices its own
       // (tenantId, its stamp and filter) ahead of the macro's, where a hand-written
       // body would hold them after.
-      const norm = (t: string): string => (key === "Aggregate Member" ? sorted(t) : t);
+      // A hand-written read prints as authored (`Member.all`); the macro builds the
+      // repository spelling directly (`Members.all`) — the same read.
+      const spelled = (t: string): string => t.replaceAll("Members.all(", "Member.all(");
+      const norm = (t: string): string => spelled(key === "Aggregate Member" ? sorted(t) : t);
       expect(norm(got), key).toEqual(norm(text));
     }
   });
@@ -138,7 +158,7 @@ describe("`with tenantMembership` macro", () => {
     const { diagnostics } = await parseString(`
 context C {
   ${READER}
-  aggregate Member with tenantOwned, tenantMembership(profileReaders: MemberProfileReader) { }
+  aggregate Member is tenantOwned has tenantMembership(profileReaders: MemberProfileReader) { }
 }`);
     expect(diagnostics.map((d) => d.code)).toContain("loom.tenant-membership-no-tenancy");
   });
@@ -146,15 +166,31 @@ context C {
   it("is refused on an aggregate that is not `tenantOwned`", async () => {
     const { diagnostics } = await parseString(
       system(`${READER}
-      aggregate Member with tenantMembership(profileReaders: MemberProfileReader) { }`),
+      aggregate Member has tenantMembership(manage: membersManage, profileReaders: MemberProfileReader) { }`),
     );
     expect(diagnostics.map((d) => d.code)).toContain("loom.tenant-membership-not-tenant-owned");
   });
 
-  it("is refused without `profileReaders`", async () => {
+  it("is refused without `manage`", async () => {
     const { diagnostics } = await parseString(
-      system("aggregate Member with tenantOwned, tenantMembership { }"),
+      system("aggregate Member is tenantOwned has tenantMembership { }"),
     );
-    expect(diagnostics.map((d) => d.code)).toContain("loom.tenant-membership-no-readers");
+    expect(diagnostics.map((d) => d.code)).toContain("loom.tenant-membership-no-manage");
+  });
+
+  it("is refused on a principal without a verified e-mail", async () => {
+    const { diagnostics } = await parseString(
+      system(
+        "aggregate Member is tenantOwned has tenantMembership(manage: membersManage) { }",
+      ).replace("  emailVerified: bool?", ""),
+    );
+    expect(diagnostics.map((d) => d.code)).toContain("loom.tenant-membership-user-fields");
+  });
+
+  it("masks the profile from everyone without `profileReaders`", async () => {
+    const decls = await declarations(
+      system("aggregate Member is tenantOwned has tenantMembership(manage: membersManage) { }"),
+    );
+    expect(decls.get("Aggregate Member")).toContain("mask unless false");
   });
 });

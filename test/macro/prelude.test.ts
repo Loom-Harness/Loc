@@ -23,12 +23,12 @@ function findAgg(
 }
 
 describe("built-in capability prelude (typed-capabilities.md Phase 3)", () => {
-  it("`with auditable` resolves with nothing declared (built-in)", async () => {
+  it("`is auditable` resolves with nothing declared (built-in)", async () => {
     const ir = await buildHostedModel(`
       system D {
         user { id: string }
         subdomain M { context C {
-          aggregate Order with auditable { subject: string }
+          aggregate Order is auditable { subject: string }
         }}
       }
     `);
@@ -42,7 +42,7 @@ describe("built-in capability prelude (typed-capabilities.md Phase 3)", () => {
   it("the built-in `auditable` needs no `user {}` block — `User` resolves leniently like the old macro", async () => {
     const { errors } = await parseString(`
       system D { subdomain M { context C {
-        aggregate Order with auditable { subject: string }
+        aggregate Order is auditable { subject: string }
       }}}
     `);
     expect(errors).toEqual([]);
@@ -55,7 +55,7 @@ describe("built-in capability prelude (typed-capabilities.md Phase 3)", () => {
     // refused at expansion, naming both ways out.
     const { errors } = await parseString(`
       system D { subdomain M { context C {
-        aggregate Order with softDeletable { isDeleted: string }
+        aggregate Order is softDeletable { isDeleted: string }
       }}}
     `);
     expect(errors.some((e) => e.includes("isDeleted") && e.includes("softDeletable"))).toBe(true);
@@ -64,17 +64,17 @@ describe("built-in capability prelude (typed-capabilities.md Phase 3)", () => {
   it("a BOOL user `isDeleted` under softDeletable is the spliced flag — accepted", async () => {
     const ir = await buildLoomModel(`
       system D { subdomain M { context C {
-        aggregate Order with softDeletable { isDeleted: bool }
+        aggregate Order is softDeletable { isDeleted: bool }
       }}}
     `);
     const agg = findAgg(ir, "Order");
     expect(agg.contextFilters?.length).toBe(1);
   });
 
-  it("`with softDeletable` resolves the built-in (state + filter)", async () => {
+  it("`is softDeletable` resolves the built-in (state + filter)", async () => {
     const ir = await buildHostedModel(`
       system D { subdomain M { context C {
-        aggregate Order with softDeletable { subject: string }
+        aggregate Order is softDeletable { subject: string }
       }}}
     `);
     const agg = findAgg(ir, "Order");
@@ -87,13 +87,12 @@ describe("built-in capability prelude (typed-capabilities.md Phase 3)", () => {
     expect(agg.contextFilters?.length).toBe(1);
   });
 
-  it("`with tenantOwned` splices the tenantId field + onCreate stamp + tenant filter", async () => {
+  it("`is tenantOwned` splices the tenantId field + onCreate stamp + tenant filter", async () => {
     const ir = await buildHostedModel(`
       system D {
         user { id: guid  tenantId: string }
-        tenancy by user.tenantId of Org
-        subdomain M { context C {
-          aggregate Invoice with tenantOwned { number: string }
+        subdomain M { tenancy using Org context C {
+          aggregate Invoice is tenantOwned { number: string }
           aggregate Org { name: string }
         }}
       }
@@ -122,7 +121,7 @@ describe("built-in capability prelude (typed-capabilities.md Phase 3)", () => {
     const ir = await buildHostedModel(`
       capability auditable { archived: bool }
       system D { subdomain M { context C {
-        aggregate Order with auditable { subject: string }
+        aggregate Order is auditable { subject: string }
       }}}
     `);
     const agg = findAgg(ir, "Order");

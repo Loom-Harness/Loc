@@ -41,7 +41,6 @@ describe("conversion vocabulary — admitted pairs validate", () => {
           age: int
           derived label: string = "Hello " + string(age)
         }
-        repository Users for User { }
       }
     `);
     expect(errors).toEqual([]);
@@ -54,7 +53,6 @@ describe("conversion vocabulary — admitted pairs validate", () => {
           price: money
           derived label: string = "price: " + string(price)
         }
-        repository Invoices for Invoice { }
       }
     `);
     expect(errors).toEqual([]);
@@ -67,7 +65,6 @@ describe("conversion vocabulary — admitted pairs validate", () => {
           taxRate: decimal
           derived asAmount: money = money(taxRate)
         }
-        repository Invoices for Invoice { }
       }
     `);
     expect(errors).toEqual([]);
@@ -80,7 +77,6 @@ describe("conversion vocabulary — admitted pairs validate", () => {
           subtotal: money
           derived rough: decimal = decimal(subtotal)
         }
-        repository Invoices for Invoice { }
       }
     `);
     expect(errors).toEqual([]);
@@ -93,7 +89,6 @@ describe("conversion vocabulary — admitted pairs validate", () => {
           count: int
           derived big: long = long(count)
         }
-        repository Foos for Foo { }
       }
     `);
     expect(errors).toEqual([]);
@@ -106,7 +101,6 @@ describe("conversion vocabulary — admitted pairs validate", () => {
           flag: bool
           derived label: string = string(flag)
         }
-        repository Foos for Foo { }
       }
     `);
     expect(errors).toEqual([]);
@@ -121,7 +115,6 @@ describe("conversion vocabulary — non-admitted pairs error", () => {
           price: money
           derived oops: int = int(price)
         }
-        repository Foos for Foo { }
       }
     `);
     // `int(...)` isn't an admitted grammar form yet — the parser
@@ -138,7 +131,6 @@ describe("conversion vocabulary — non-admitted pairs error", () => {
           name: string
           derived oops: int = int(name)
         }
-        repository Foos for Foo { }
       }
     `);
     expect(errors.join("\n")).not.toBe("");
@@ -154,7 +146,6 @@ describe("conversion vocabulary — non-admitted pairs error", () => {
           name: string
           derived oops: decimal = decimal(name)
         }
-        repository Foos for Foo { }
       }
     `);
     expect(errors.join("\n")).toMatch(/Cannot convert 'string' to 'decimal'/);
@@ -168,7 +159,6 @@ describe("conversion vocabulary — non-admitted pairs error", () => {
           price: money
           derived oops: long = long(price)
         }
-        repository Foos for Foo { }
       }
     `);
     expect(errors.join("\n")).toMatch(/Cannot convert 'money' to 'long'/);
@@ -183,7 +173,6 @@ describe("conversion vocabulary — IR carries (from, target)", () => {
           age: int
           derived label: string = string(age)
         }
-        repository Users for User { }
       }
     `);
     const u = allAggregates(loom).find((a) => a.name === "User")!;
@@ -201,7 +190,6 @@ describe("conversion vocabulary — IR carries (from, target)", () => {
           taxRate: decimal
           derived asMoney: money = money(taxRate)
         }
-        repository Foos for Foo { }
       }
     `);
     const foo = allAggregates(loom).find((a) => a.name === "Foo")!;
@@ -226,7 +214,6 @@ describe('conversion vocabulary — disambiguation from `money("…")` literal',
         aggregate Foo {
           derived total: money = money("10.50")
         }
-        repository Foos for Foo { }
       }
     `);
     const foo = allAggregates(loom).find((a) => a.name === "Foo")!;
@@ -243,7 +230,6 @@ describe('conversion vocabulary — disambiguation from `money("…")` literal',
           rate: decimal
           derived asMoney: money = money(rate)
         }
-        repository Foos for Foo { }
       }
     `);
     const foo = allAggregates(loom).find((a) => a.name === "Foo")!;
@@ -282,7 +268,6 @@ describe("conversion vocabulary — the string() matrix the diagnostic advertise
             derived asText: string = string(v)
             derived display: string = code
           }
-          repository Probes for Probe { }
         }
       `);
       if (admitted) {
@@ -302,7 +287,6 @@ describe("conversion vocabulary — the string() matrix the diagnostic advertise
           derived asText: string = string(v)
           derived display: string = code
         }
-        repository Probes for Probe { }
       }
     `);
     const msg = errors.join("\n");

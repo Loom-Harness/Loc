@@ -3,26 +3,23 @@
   "doc": "auth",
   "backends": "ALL",
   "apiCaller": {
-    "//": "The fixture's subject is the audit row of an audited command, the stamps of a reactor's save and of a seed; the CRUD surface `crudish` derives around Receipt, Topic and the registry is driven elsewhere.  The registry (`Org`) serves no rows the harness principal can read.",
+    "//": "The fixture's subject is the audit row of an audited command, the stamps of a reactor's save and of a seed; the CRUD surface `crud` derives around Receipt, Topic and the registry is driven elsewhere.  The registry (`Org`) serves no rows the harness principal can read.",
     "uncalled": {
-      "createOrg": "tenantRegistryRow",
-      "getOrgById": "tenantRegistryRow",
-      "destroyOrg": "tenantRegistryRow",
-      "updateOrg": "tenantRegistryRow",
-      "allOrg": "tenantRegistryRow",
-      "allNote": "autoFindAll",
-      "createReceipt": "create",
-      "getReceiptById": "getById",
-      "destroyReceipt": "destroy",
-      "updateReceipt": "crudishUpdate",
-      "createTopic": "create",
-      "getTopicById": "getById",
-      "destroyTopic": "destroy",
-      "updateTopic": "crudishUpdate"
-    },
-    "unattributed": [
-      "api.notes.history (no derived operation)"
-    ]
+      "route:GET /api/orgs/{id}": "getById",
+      "route:POST /api/orgs": "create",
+      "route:POST /api/orgs/{id}/update": "crudishUpdate",
+      "route:DELETE /api/orgs/{id}": "destroy",
+      "route:GET /api/receipts/{id}": "getById",
+      "route:POST /api/receipts": "create",
+      "route:POST /api/receipts/{id}/update": "crudishUpdate",
+      "route:DELETE /api/receipts/{id}": "destroy",
+      "route:GET /api/topics/{id}": "getById",
+      "route:POST /api/topics": "create",
+      "route:POST /api/topics/{id}/update": "crudishUpdate",
+      "route:DELETE /api/topics/{id}": "destroy",
+      "route:GET /api/orgs": "autoFindAll",
+      "route:GET /api/notes": "autoFindAll"
+    }
   },
   "typing": {
     "unknown{no-rule}": {
@@ -85,7 +82,20 @@
     "find GET /api/receipts": "sharedTenancyIdentity",
     "getById GET /api/notes/{id}": "maskIsNotAStatus",
     "find GET /api/notes": "maskIsNotAStatus",
-    "history GET /api/notes/{id}/history": "maskIsNotAStatus"
+    "history GET /api/notes/{id}/history": "maskIsNotAStatus",
+    "explicitHandler GET /api/orgs/{id}": "sharedTenancyIdentity",
+    "explicitHandler POST /api/orgs/{id}/update": "sharedTenancyIdentity",
+    "explicitHandler DELETE /api/orgs/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/notes/{id}": "sharedTenancyIdentity",
+    "explicitHandler POST /api/notes/{id}/edit": "sharedTenancyIdentity",
+    "explicitHandler POST /api/notes/{id}/file": "sharedTenancyIdentity",
+    "explicitHandler GET /api/receipts/{id}": "sharedTenancyIdentity",
+    "explicitHandler POST /api/receipts/{id}/update": "sharedTenancyIdentity",
+    "explicitHandler DELETE /api/receipts/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/orgs": "sharedTenancyIdentity",
+    "explicitHandler GET /api/notes": "sharedTenancyIdentity",
+    "explicitHandler GET /api/receipts": "sharedTenancyIdentity",
+    "explicitHandler GET /api/notes/{id}/history": "sharedTenancyIdentity"
   },
   "authzLadder": {
     "//": [

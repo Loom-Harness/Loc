@@ -93,10 +93,7 @@ const FLAVORS: { file: string; text: string }[] = [
         claimId: Claim id
         total: money
         on(e: Filed) by e.claimId { total := total + e.amount }
-      }`).replace(
-      "      repository Claims for Claim { }",
-      "      repository Claims for Claim { }\n      event Filed { claimId: Claim id, amount: money }",
-    ),
+      }`).replace("     ", "     \n      event Filed { claimId: Claim id, amount: money }"),
   },
   {
     // FOLDED and UNKEYED — a running total with no correlation column.  This
@@ -108,10 +105,7 @@ const FLAVORS: { file: string; text: string }[] = [
     text: model(`      projection RunningTotal {
         total: money
         on(e: Filed) { total := total + e.amount }
-      }`).replace(
-      "      repository Claims for Claim { }",
-      "      repository Claims for Claim { }\n      event Filed { claimId: Claim id, amount: money }",
-    ),
+      }`).replace("     ", "     \n      event Filed { claimId: Claim id, amount: money }"),
   },
   {
     // PER-ROW: no aggregate, no `group by`.  The frontend read shape and the
@@ -139,17 +133,16 @@ function model(projection: string): string {
   return `
 system S {
   subdomain Ops {
-    context Ap with scaffoldHandlers {
-      aggregate Claim with crudish {
+    context Ap has handlers {
+      aggregate Claim has crud {
         reference: string
         claimedTotal: money
         derived display: string = reference
       }
-      repository Claims for Claim { }
 ${projection}
     }
   }
-  api ApApi with scaffoldApi(of: Ops)
+  api ApApi has routes(of: Ops)
   storage pg { type: postgres }
   resource apState { for: Ap, kind: state, use: pg }
   deployable api {

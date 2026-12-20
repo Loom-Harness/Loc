@@ -13,7 +13,6 @@ import {
   reactionBoundary,
   reposNeeded,
   resourceCalls,
-  sendPrincipal,
   serviceOpReadPorts,
   servicesCalled,
   subscriptionHandler,
@@ -131,23 +130,18 @@ import {
   type OwnerOf,
 } from "./workflow-eventsourced-emit.js";
 import {
+  bindsSentUnion,
+  dotnetSendLeaf,
+  hasSend,
+  type SendRendering,
+  type SentRecordResolver,
+} from "./workflow-send-emit.js";
+import {
   workflowAllocateInitializer,
   workflowStateClass,
   workflowStateDbSet,
   workflowStateTable,
 } from "./workflow-state-emit.js";
-import {
-  type BodySteps,
-  bindsSentUnion,
-  bodySteps,
-  dotnetStepLeaves,
-  hasSendOrStep,
-  renderWorkflowStepsHelper,
-  type SentRecordResolver,
-  STEPS_HELPER_PATH,
-  type StepRendering,
-  undoFrame,
-} from "./workflow-steps-emit.js";
 
 // ---------------------------------------------------------------------------
 // .NET workflow emission.
@@ -258,7 +252,6 @@ export function emitWorkflows(
       opFragments,
       options?.sentRecord,
     );
-    if (hasSendOrStep(wf.statements)) out.set(STEPS_HELPER_PATH, renderWorkflowStepsHelper(ns));
     out.set(handlerPath, handlerContent);
     sourcemap?.file(handlerPath, finalizeCsUnit(handlerContent), wf.origin, construct);
     // Statement-granular sub-regions (source-map) — layered onto
@@ -541,9 +534,6 @@ export function emitDispatchHandlers(
         sentRecord,
       );
       out.set(path, content);
-      if (hasSendOrStep([...createResolved.statements, ...onResolved.statements])) {
-        out.set(STEPS_HELPER_PATH, renderWorkflowStepsHelper(ns));
-      }
       sourcemap?.file(path, finalizeCsUnit(content), wf.origin, construct);
       if (sourcemap && opFragments) {
         for (const frag of opFragments)
@@ -583,9 +573,6 @@ export function emitDispatchHandlers(
       sentRecord,
     );
     out.set(path, content);
-    if (hasSendOrStep(resolved.statements)) {
-      out.set(STEPS_HELPER_PATH, renderWorkflowStepsHelper(ns));
-    }
     sourcemap?.file(path, finalizeCsUnit(content), wf.origin, construct);
     if (sourcemap && opFragments) {
       for (const frag of opFragments)
@@ -685,9 +672,8 @@ function renderEventReactorHandler(
   sentRecord?: SentRecordResolver,
 ): string {
   const usage = analyseStmts(statements, saves);
-  // A reaction's body holds no transaction of its own: every unit it sends
-  // commits in a scope of its own (`workflowSteps`).
-  const steps = bodySteps(wf, statements, false);
+  // A reaction's sends join the transaction the reaction runs in.
+  const sends = hasSend(statements);
   // A durably delivered event runs the body through the consumer inbox: one
   // transaction with the `(consumer, event_id)` claim
   // (`src/ir/plan/consumer-inbox.ts`).
@@ -784,12 +770,7 @@ function renderEventReactorHandler(
       ctorAssigns.push("_log = log");
     }
   }
-  if (steps && !(persisted && trigger === "on")) {
-    fields.push(`    private readonly ${CS.ILogger}<${className}> _log;`);
-    ctorParamPairs.push(`${CS.ILogger}<${className}> log`);
-    ctorAssigns.push("_log = log");
-  }
-  injectStepDependencies(steps, fields, ctorParamPairs, ctorAssigns);
+  injectSender(sends, fields, ctorParamPairs, ctorAssigns);
 
   if (claims) {
     fields.push(
@@ -902,16 +883,15 @@ function renderEventReactorHandler(
       undefined,
       undefined,
       undefined,
-      stepRendering(steps, wf, ns, sys, sentRecord, true),
+      sendRendering(sends, sentRecord),
     ),
     INDENT,
   );
   stmtLines.push(...stmtChunks.flat());
   if (opFragments) {
     // Replay the re-indent the body takes below: +4 inside the reaction's
-    // transaction lambda, +4 more inside the inbox claim's, and +4 inside the
-    // undo frame.
-    const pad = (claims ? "        " : "    ") + (steps?.hasUndo ? "    " : "");
+    // transaction lambda, +4 more inside the inbox claim's.
+    const pad = claims ? "        " : "    ";
     const chunkTexts = stmtChunks.map((ls) => ls.map((l) => pad + l).join("\n"));
     if (chunkTexts.length > 0) {
       opFragments.push({
@@ -964,7 +944,6 @@ function renderEventReactorHandler(
   {
     const bufferDecl = "        var _workflowEvents = new List<IDomainEvent>();";
     let inner = stmtLines.filter((l) => l !== bufferDecl);
-    if (steps?.hasUndo) inner = undoFrame(inner, wf.name, UNDO_LIST);
     if (claims) {
       inner = [
         `        await _inbox.ApplyOnceAsync(${JSON.stringify(consumerKey)}, global::${ns}.${ROLE_ROOT.Domain}.Common.OutboxDelivery.CurrentEventId, async () =>`,
@@ -1073,7 +1052,7 @@ function renderCsEsBranch(
   sentRecord?: SentRecordResolver,
 ): string[] {
   const usage = analyseStmts(resolved.statements, resolved.saves);
-  const steps = bodySteps(wf, resolved.statements, false);
+  const sends = hasSend(resolved.statements);
   if (bindsSentUnion(resolved.statements))
     usings.add(`${ns}.${ROLE_ROOT.Application}.EntryResults`);
   const resourceClasses = buildResourceClasses(sys);
@@ -1094,7 +1073,7 @@ function renderCsEsBranch(
       undefined,
       undefined,
       undefined,
-      stepRendering(steps, wf, ns, sys, sentRecord, true),
+      sendRendering(sends, sentRecord),
     ),
     INDENT,
   );
@@ -1104,10 +1083,7 @@ function renderCsEsBranch(
     // inside the if/else (renderMergedEventSourcedHandler's `if (__rows.Count
     // == 0)` / `else` blocks), and the undo frame's, so the fragment anchors
     // the FINAL text.
-    const framePad = steps?.hasUndo ? "    " : "";
-    const chunkTexts = stmtChunks.map((ls) =>
-      ls.map((l) => `${outerPad}${framePad}    ${l}`).join("\n"),
-    );
+    const chunkTexts = stmtChunks.map((ls) => ls.map((l) => `${outerPad}    ${l}`).join("\n"));
     if (chunkTexts.length > 0) {
       opFragments.push({
         fragmentText: chunkTexts.join("\n"),
@@ -1143,7 +1119,7 @@ function renderCsEsBranch(
       "            await _events.DispatchAsync(ev, cancellationToken);",
     );
   }
-  return steps?.hasUndo ? undoFrame(lines, wf.name, UNDO_LIST) : lines;
+  return lines;
 }
 
 /** The merged event-sourced saga handler (S5b): one `INotificationHandler` that
@@ -1273,26 +1249,12 @@ function renderMergedEventSourcedHandler(
     esPad,
     sentRecord,
   );
-  const stepsOf = [
-    bodySteps(wf, createResolved.statements, false),
-    bodySteps(wf, onResolved.statements, false),
-  ];
-  if (stepsOf.some((x) => x)) {
-    fields.push(`    private readonly ${CS.ILogger}<${className}> _log;`);
-    ctorParamPairs.push(`${CS.ILogger}<${className}> log`);
-    ctorAssigns.push("_log = log");
-    injectStepDependencies(
-      {
-        plan: new Map(),
-        needsScopeFactory: stepsOf.some((x) => x?.needsScopeFactory),
-        needsSender: stepsOf.some((x) => x?.needsSender),
-        hasUndo: false,
-      },
-      fields,
-      ctorParamPairs,
-      ctorAssigns,
-    );
-  }
+  injectSender(
+    hasSend(createResolved.statements) || hasSend(onResolved.statements),
+    fields,
+    ctorParamPairs,
+    ctorAssigns,
+  );
 
   const bodyLines: string[] = [
     `        var __key = ${keyExpr};`,
@@ -1520,7 +1482,7 @@ function renderHandler(
   const er = commandCreateEntryResult(wf);
   const writeScope = writeScopeContext(wf.statements, ctx);
   const inTx = workflowRunsInTransaction(wf, ctx);
-  const steps = bodySteps(wf, wf.statements, inTx);
+  const sends = hasSend(wf.statements);
   const entryUsing = bindsSentUnion(wf.statements);
   // F58 — a state-bearing workflow's COMMAND handler must load-or-allocate the
   // same saga row `renderEventReactorHandler` does and render the body against
@@ -1600,7 +1562,7 @@ function renderHandler(
   fields.push(`    private readonly ${CS.ILogger}<${handlerName}> _log;`);
   ctorParamPairs.push(`${CS.ILogger}<${handlerName}> log`);
   ctorAssigns.push("_log = log");
-  injectStepDependencies(steps, fields, ctorParamPairs, ctorAssigns);
+  injectSender(sends, fields, ctorParamPairs, ctorAssigns);
   // Extern op-call DI: each unique extern target needs its
   // user-supplied IXAggHandler injected.  Field name follows the
   // op+agg convention (`_confirmOrderHandler`).
@@ -1734,7 +1696,7 @@ function renderHandler(
       undefined,
       undefined,
       undefined,
-      stepRendering(steps, wf, ns, sys, sentRecord, false),
+      sendRendering(sends, sentRecord),
     ),
     INDENT,
     wf.savesAtExit,
@@ -1748,8 +1710,7 @@ function renderHandler(
     // already-rendered (pre-transform) chunks.  A per-line map distributes
     // over any sub-array, so re-indenting just the statement chunks is
     // equivalent to re-indenting them as part of the larger `stmtLines`.
-    const finalChunks =
-      inTx || steps?.hasUndo ? stmtChunks.map((ls) => ls.map((l) => "    " + l)) : stmtChunks;
+    const finalChunks = inTx ? stmtChunks.map((ls) => ls.map((l) => "    " + l)) : stmtChunks;
     const chunkTexts = finalChunks.map((ls) => ls.join("\n"));
     if (chunkTexts.length > 0) {
       opFragments.push({
@@ -1877,16 +1838,10 @@ function renderHandler(
       `        {\n` +
       stmtLines.map((l) => "    " + l).join("\n") +
       "\n";
-  } else if (steps?.hasUndo) {
-    // A failure after a committed step runs the undos it pushed.
-    const tail = renderPostBody(fromCommit, leaves);
-    body += undoFrame([...stmtLines, ...tail], wf.name, UNDO_LIST).join("\n") + "\n";
   } else {
     body += stmtLines.join("\n") + "\n";
   }
-  if (!steps?.hasUndo || inTx) {
-    for (const l of renderPostBody(fromCommit, leaves)) body += `${l}\n`;
-  }
+  for (const l of renderPostBody(fromCommit, leaves)) body += `${l}\n`;
   body += completedLog;
   body += result ? "        return workflowResult;\n" : "        return Unit.Value;\n";
 
@@ -1939,50 +1894,26 @@ ${body}    }
 `;
 }
 
-/** The body's list of undo closures. */
-const UNDO_LIST = "__undos";
-
-/** Constructor injection of what a body's steps dispatch through: the scope
- *  factory its own-commit units open scopes with, and the sender of the scope
- *  the body itself runs in. */
-function injectStepDependencies(
-  steps: BodySteps | undefined,
+/** Constructor injection of the sender the body's sends dispatch through. */
+function injectSender(
+  sends: boolean,
   fields: string[],
   ctorParamPairs: string[],
   ctorAssigns: string[],
 ): void {
-  if (steps?.needsScopeFactory) {
-    fields.push("    private readonly IServiceScopeFactory _scopeFactory;");
-    ctorParamPairs.push("IServiceScopeFactory scopeFactory");
-    ctorAssigns.push("_scopeFactory = scopeFactory");
-  }
-  if (steps?.needsSender) {
-    fields.push("    private readonly ISender _sender;");
-    ctorParamPairs.push("ISender sender");
-    ctorAssigns.push("_sender = sender");
-  }
+  if (!sends) return;
+  fields.push("    private readonly ISender _sender;");
+  ctorParamPairs.push("ISender sender");
+  ctorAssigns.push("_sender = sender");
 }
 
-/** How a body's steps render (`workflowSteps`): its plan, and whose principal
- *  the sent commands' gates are checked against (`sendPrincipal`). */
-function stepRendering(
-  steps: BodySteps | undefined,
-  wf: WorkflowIR,
-  ns: string,
-  sys: SystemIR | undefined,
+/** How a body's sends render: through the body's own sender. */
+function sendRendering(
+  sends: boolean,
   sentRecord: SentRecordResolver | undefined,
-  reaction: boolean,
-): StepRendering | undefined {
-  if (!steps) return undefined;
-  return {
-    workflow: wf.name,
-    plan: steps.plan,
-    records: sentRecord ?? (() => undefined),
-    ns,
-    systemPrincipal: sendPrincipal({ reaction }) === "system" && sys?.user !== undefined,
-    bodySender: "_sender",
-    undoList: UNDO_LIST,
-  };
+): SendRendering | undefined {
+  if (!sends) return undefined;
+  return { records: sentRecord ?? (() => undefined), bodySender: "_sender" };
 }
 
 /** Maps DSL isolation levels to System.Data.IsolationLevel members. */
@@ -2049,8 +1980,8 @@ export function csWorkflowStmtTarget(
   /** The context's `<Ctx>ProjectionReads` class, fully qualified — present on
    *  the explicit-handler path, which injects `_readDb`. */
   projectionReads?: string,
-  /** Present on a body that sends or steps: how its steps are rendered. */
-  steps?: StepRendering,
+  /** Present on a body that sends: how its sends are rendered. */
+  sends?: SendRendering,
 ): WorkflowStmtTarget {
   // Unique suffix per in-body audit capture so multiple audited op-calls don't
   // collide on the before/after temp-var names.
@@ -2093,7 +2024,7 @@ export function csWorkflowStmtTarget(
   };
   return {
     indentUnit: "    ",
-    ...(steps ? dotnetStepLeaves(steps, renderArg) : {}),
+    ...(sends ? dotnetSendLeaf(sends, renderArg) : {}),
     precondition: (st, indent) => {
       const expr = renderArg(st.expr);
       // A named precondition also hands up the values it read (the wire `params`).

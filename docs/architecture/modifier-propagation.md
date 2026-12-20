@@ -33,11 +33,11 @@ The four propagation axes:
 | `sensitive(<tag>)` | container of a sensitive part is **tainted** for that field; the field stays tagged | tag rides into the DTO; phase-3 `mask:` may redact at the wire | **inherited** — a `derived` reading a sensitive input is sensitive (sensitivity propagates through expressions; phase-1 shipped) | **constrained** — phase-4 rejects sensitive values in log/error/trace/metric sink calls unless `authorized(<tag>,…)` declassifies |
 | `provenanced` | per-field; not inherited by container | the lineage is a **sibling artefact** (snapshot/trace), not inlined in `wireShape` | a `derived provenanced` records its inputs' lineage | emitted to the provenance store, never to a generic log |
 | `audited(<mode>)` | aggregate-level only; parts do not carry it | **no** — audit records are a side channel, not wire fields | n/a | writes an `AuditRecord` on the audited actions (load→mutate→save→audit) |
-| tenant-scope (`crossTenant` / `platform`) | aggregate-level; a contained part shares the root's tenancy | the auto-stamped `TenantId` column is **not** a wire field (callers never pass it, D-tenancy) | n/a | every query for a scoped aggregate gets `WHERE TenantId = ctx.tenantId`; writes stamp it from `RequestContext` |
+| tenant-scope (`tenantOwned` / shared) | aggregate-level; a contained part shares the root's tenancy | the auto-stamped `TenantId` column is **not** a wire field (callers never pass it, D-tenancy) | n/a | every query for a scoped aggregate gets `WHERE TenantId = ctx.tenantId`; writes stamp it from `RequestContext` |
 | `mask:` (sensitivity phase 3) | follows the masked field | **transforms** the wire value (redact/partial) per `RequestContext.currentUser` | masks the rendered form, not the stored value | DTO + React render layer |
 | `authorized(<tag>, …)` | expression-scoped declassification | n/a | narrows a sensitive value back to plain **within the authorized scope only** | the escape hatch for the sink constraint above |
 | `persistedAs: eventLog\|state` | aggregate-level header (D-DOCUMENT-AXIS) | n/a — affects persistence, not wire | n/a | selects event-log vs state datasource; gates the applier body contract |
-| `shape: relational\|embedded\|document` | aggregate-level header | n/a | n/a | selects the saving shape — relational tables, embedded-children JSONB, or one opaque JSONB document |
+| `shape: { Agg: relational\|embedded\|document }` | `resource` binding, per aggregate | n/a | n/a | selects the saving shape — relational tables, embedded-children JSONB, or one opaque JSONB document |
 
 ## Binding rules
 

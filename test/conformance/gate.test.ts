@@ -77,7 +77,7 @@ const PROBE: Probe = {
   id: "P001",
   rule: {
     kind: "tenancy",
-    statement: "tenancy: Thing tenantOwned under `tenancy by user.tenantId`",
+    statement: "tenancy: Thing tenantOwned under `tenant: user.tenantId`",
   },
   tier: "model",
   promise: "P-1",

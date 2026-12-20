@@ -14,6 +14,7 @@ import {
   type PackFormat,
   packFormatForBuiltin,
 } from "../util/builtin-formats.js";
+import { LANGUAGE_VERSION } from "../util/toolchain-version.js";
 
 export type StarterPlatform = "node" | "dotnet" | "elixir" | "java" | "python";
 export type StarterTemplate = "blank" | "crud";
@@ -154,14 +155,12 @@ function blankDomain(): DomainBlock {
   return {
     context: "Notes",
     source: `  subdomain Core {
-    context Notes with scaffoldHandlers {
-      aggregate Note with crudish {
+    context Notes has handlers {
+      aggregate Note has crud {
         title: string
         body: string
         invariant title.length > 0
       }
-
-      repository Notes for Note { }
     }
   }`,
   };
@@ -173,23 +172,21 @@ function crudDomain(): DomainBlock {
     api: {
       name: "TasksApi",
       // The api half of the paged read: the GET route bound to the handler
-      // `scaffoldPaged` emits on the context.  The aggregates' CRUD routes are
+      // `pagedHandler` emits on the context.  The aggregates' CRUD routes are
       // derived either way.
-      source: `  api TasksApi with scaffoldApi(of: Core), scaffoldPagedApi(of: TasksInProject) { }`,
+      source: `  api TasksApi has routes(of: Core), pagedRoute(of: TasksInProject) { }`,
     },
     source: `  subdomain Core {
-    // \`scaffoldPaged\` exposes the named read below as a paged queryHandler,
+    // \`pagedHandler\` exposes the named read below as a paged queryHandler,
     // ordered by the retrieval's \`sort:\` (unfold it to see the source).
-    context Projects with scaffoldHandlers, scaffoldPaged(of: TasksInProject) {
-      aggregate Project with crudish {
+    context Projects has handlers, pagedHandler(of: TasksInProject) {
+      aggregate Project has crud {
         name: string
         invariant name.length > 0
         derived display: string = name
       }
 
-      repository Projects for Project { }
-
-      aggregate Task with crudish {
+      aggregate Task has crud {
         title: string
         done: bool
         project: Project id
@@ -203,8 +200,6 @@ function crudDomain(): DomainBlock {
         where InProject(p)
         sort: [title asc]
       }
-
-      repository Tasks for Task { }
     }
   }`,
   };
@@ -283,6 +278,8 @@ export function renderStarter(opts: {
 // Edit this model, then regenerate:
 //   ${opts.invocation} generate system main.ddd -o . && docker compose up
 
+version ${LANGUAGE_VERSION}
+
 system ${sys} {
 
   // Authentication is not wired yet.  Adding an \`auth { … }\` block (with a
@@ -294,7 +291,7 @@ system ${sys} {
 
 ${domain.source}
 ${domain.api ? `\n${domain.api.source}\n` : ""}
-  ui WebApp with scaffold(subdomains: [Core]) {${uiFrameworkLine(opts.platform, opts.design)}
+  ui WebApp has scaffold(subdomains: [Core]) {${uiFrameworkLine(opts.platform, opts.design)}
   }
 
 ${deployment}
@@ -403,11 +400,11 @@ a \`requires <expr>\` gate, or the build fails with
   \`AuditEntry\` trail; gate the trail like any read, with a permission only
   auditors hold: \`policy { read AuditEntry requires
   currentUser.permissions.contains(permissions.auditor) }\`.
-- \`with crudish\` generates create/update/destroy — gate them by naming a
+- \`has crud\` generates create/update/destroy — gate them by naming a
   \`policy\` and handing it to the macro:
-  \`aggregate X with crudish(requires: <Policy>)\`.  The paged read
-  \`scaffoldPaged\` exposes takes the same argument:
-  \`context X with scaffoldPaged(of: <Read>, requires: <Policy>)\`.
+  \`aggregate X has crud(requires: <Policy>)\`.  The paged read
+  \`pagedHandler\` exposes takes the same argument:
+  \`context X has pagedHandler(of: <Read>, requires: <Policy>)\`.
 
 For the opt-in posture instead — only the members that declare a
 \`requires\` are gated, everything else serves any authenticated caller —

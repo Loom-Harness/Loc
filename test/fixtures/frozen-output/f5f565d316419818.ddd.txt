@@ -1,31 +1,29 @@
 
   system S {
+    roles { admin }
     user { id: guid  role: string  tenantId: string }
-    tenancy by user.tenantId of Org
     subdomain D {
-      context C with scaffoldHandlers {
-        aggregate Thing shape: document, with crudish, tenantOwned {
+      tenancy using Org
+      context C has handlers {
+        aggregate Thing is tenantOwned has crud {
           label: string
         }
-        aggregate Note shape: document, with crudish, tenantOwned {
+        aggregate Note is tenantOwned has crud {
           body: string
         }
-        repository Things for Thing
-        repository Notes for Note
         policy {
           deny write on Thing
           deny on Note
         }
       }
-      context R with scaffoldHandlers {
-        aggregate Org with crudish { name: string  implements tenantRegistry }
-        repository Orgs for Org
-        policy { write Org requires currentUser.role == "admin" }
+      context R has handlers {
+        aggregate Org is tenantRegistry has crud { name: string }
+        policy { write Org requires currentUser.role == admin }
       }
     }
-    api MainApi with scaffoldApi(of: D)
+    api MainApi has routes(of: D)
     storage primary { type: postgres }
-    resource mainState { for: C, kind: state, use: primary }
+    resource mainState { for: C, kind: state, use: primary, shape: { Thing: document, Note: document } }
     resource regState { for: R, kind: state, use: primary }
     deployable api {
       platform: dotnet { persistence: dapper }
@@ -34,5 +32,6 @@
       serves: MainApi
       port: 3000
       auth: required
+      tenant: user.tenantId
     }
   }

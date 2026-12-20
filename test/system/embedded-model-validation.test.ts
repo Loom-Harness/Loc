@@ -1,5 +1,6 @@
 // Every `.ddd` model a workflow or script embeds as a shell heredoc
-// (`cat > x.ddd <<'DDD' … DDD`) validates with zero errors.
+// (`cat > x.ddd <<'DDD' … DDD`), or copies from a committed fixture
+// (`cp test/…/x.ddd.txt x.ddd`), validates with zero errors.
 //
 // A CI job that generates from an embedded model fails at `ddd generate` the
 // moment a new error diagnostic refuses that model, and only in the merge
@@ -22,6 +23,10 @@ const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../
 
 /** A heredoc that writes a `.ddd` file: `cat > <path>.ddd <<'TAG'` … `TAG`. */
 const HEREDOC = /cat > (\S+\.ddd) <<'?(\w+)'?\n([\s\S]*?)\n[ \t]*\2\n/g;
+
+/** A workflow step that copies a committed model fixture into place:
+ *  `cp <fixture>.ddd.txt <path>.ddd`. */
+const FIXTURE_COPY = /cp (\S+\.ddd\.txt) \S+\.ddd\b/g;
 
 /** Strip the common leading indentation a YAML `run: |` block adds. */
 function dedent(text: string): string {
@@ -48,6 +53,12 @@ function embeddedModels(): EmbeddedModel[] {
     const text = fs.readFileSync(path.join(repoRoot, f), "utf8");
     for (const m of text.matchAll(HEREDOC)) {
       out.push({ where: `${f} → ${m[1]}`, source: dedent(m[3]!) });
+    }
+    for (const m of text.matchAll(FIXTURE_COPY)) {
+      out.push({
+        where: `${f} → ${m[1]}`,
+        source: fs.readFileSync(path.join(repoRoot, m[1]!), "utf8"),
+      });
     }
   }
   return out;

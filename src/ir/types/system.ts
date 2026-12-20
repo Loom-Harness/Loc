@@ -1,7 +1,7 @@
 import type { TestClauses, TestStmtIR } from "./aggregate.js";
 import type { DataSourceIR, DeployableIR, SubdomainIR } from "./deployment.js";
 import type { FieldIR } from "./members.js";
-import type { ApiIR, LayoutIR, UiIR } from "./ui.js";
+import type { ApiIR, UiIR } from "./ui.js";
 
 /** A deployment plan: subdomains grouping bounded contexts, plus the
  * deployable artefacts that ship subsets of those contexts. */
@@ -17,15 +17,20 @@ export interface SystemIR {
    *  JWT tokens into; `currentUser` references in expression bodies
    *  resolve members against this shape. */
   user?: UserIR;
+  /** The system's role catalogue (`roles { … }`): the roles a principal's
+   *  `role` claim may hold.  Absent when the system declares none. */
+  roles?: RoleDeclIR[];
+  /** The declared service principals (`user Janitor { role: janitor }`):
+   *  named non-human actors a body runs as through `with currentUser = X`. */
+  servicePrincipals?: ServicePrincipalIR[];
   /** Optional system-wide OIDC auth config.  Populated when the source
    *  declares an `auth { ... }` block at system scope.  Requires a
    *  `user { ... }` block (validator enforces).  Drives the generated
    *  OIDC verifier + `/auth/*` handshake on opted-in deployables. */
   auth?: AuthIR;
   /** Optional system-wide tenancy declaration (tenancy.md).
-   *  Populated when the source declares `tenancy by user.<claim> of
-   *  <Registry>` at system scope.  At most one per system (validator
-   *  enforces).  Claim-exists / registry-exists / stance checks are the
+   *  Populated when a subdomain declares `tenancy using <Registry>`; the
+   *  claim is the one its deployables' `tenant: user.<claim>` name.  Claim-exists / registry-exists / stance checks are the
    *  phase-④/⑦ tenancy validators' job — this carries the declared
    *  facts only. */
   tenancy?: TenancyIR;
@@ -57,7 +62,7 @@ export interface SystemIR {
   storages: StorageIR[];
   /** DataSource declarations at system scope.  Each binds a
    *  `(BoundedContext, DataSourceKind)` pair to a physical storage,
-   *  optionally with per-kind config (`schema:` / `every:` / `ttl:` /
+   *  optionally with per-kind config (`schema:` / `ttl:` /
    *  …).  Deployables list which dataSources they host via the
    *  `dataSources:` clause. */
   dataSources: DataSourceIR[];
@@ -73,11 +78,6 @@ export interface SystemIR {
    *  here): the backend deployable whose `migrationsOwner` owns the for-event's
    *  context emits the scheduler, so single-fire lock and DB owner coincide. */
   timerSources: TimerSourceIR[];
-  /** Named `layout <Name> { … }` SystemMembers.  Pages
-   *  reference one via `layout: <Name>` — the React generator emits
-   *  one `<Name>Layout` wrapper component per entry and routes
-   *  matching pages through it. */
-  layouts: LayoutIR[];
 }
 
 /** Physical binding of a `channel` to a `storage` (channels.md).
@@ -229,9 +229,26 @@ export interface ThemeIR {
  *  ordinary TypeIR — primitives, `X id`, enums, value-objects,
  *  optional `T?` — and contributes to the emitted User type plus
  *  the `currentUser` magic identifier's member-access surface. */
+/** A declared service principal.  It is a member of every tenant with
+ *  `role`, implied by the declaration; its id is derived from its name
+ *  (`servicePrincipalId`). */
+export interface ServicePrincipalIR {
+  name: string;
+  /** A catalogue role name. */
+  role: string;
+}
+
+/** One role of the system's `roles { }` catalogue. */
+export interface RoleDeclIR {
+  /** The bare name (`clerk`) — also the runtime string of the `role` claim. */
+  name: string;
+  /** Runtime strings of the permissions the role carries (`grants [ … ]`). */
+  grants: string[];
+}
+
 export interface UserIR {
   fields: FieldIR[];
-  /** The tenancy registry (`tenancy by … of <Registry>`), when the system
+  /** The tenancy registry (`tenancy using <Registry>`), when the system
    *  declares one. */
   registry?: string;
 }
@@ -286,7 +303,7 @@ export interface AuthIR {
 }
 
 /** System-level tenancy declaration (tenancy.md).  Lowered from
- *  `tenancy by user.<claimField> of <registryName>`: `claimField` names
+ *  `tenancy using <registryName>` with `tenant: user.<claimField>`: `claimField` names
  *  the `user { … }` claim that partitions the data; `registryName` the
  *  aggregate acting as the tenant registry.  Both are plain names here,
  *  read off real cross-references at lowering — existence is the
@@ -297,6 +314,9 @@ export interface AuthIR {
 export interface TenancyIR {
   claimField: string;
   registryName: string;
+  /** The aggregates the registry subdomain's `tenancy using <Registry> { … }`
+   *  entries bind, by kind: `membership using M(…)`, `partnership using P(…)`. */
+  bindings?: { membership?: string; partnership?: string };
 }
 
 /** End-to-end test that targets a running deployable. */

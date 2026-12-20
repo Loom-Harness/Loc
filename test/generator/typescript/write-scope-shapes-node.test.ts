@@ -22,25 +22,20 @@ const MIKRO = "node { persistence: mikroorm }";
 const denySystem = (platform: string) => `
   system WriteScopeShapesNode {
     user { id: guid  tenantId: string }
-    tenancy by user.tenantId of Org
     subdomain S {
-      context C with scaffoldHandlers {
-        aggregate Rel with tenantOwned, crudish { balance: int }
-        aggregate Doc shape: document, with tenantOwned, crudish { balance: int }
-        aggregate Emb shape: embedded, with tenantOwned, crudish { balance: int }
-        event EsOpened { es: Es id, balance: int }
-        aggregate Es persistedAs: eventLog, crossTenant {
+      tenancy using Org
+      context C has handlers {
+        aggregate Rel is tenantOwned has crud { balance: int }
+        aggregate Doc is tenantOwned, has crud { balance: int }
+        aggregate Emb is tenantOwned, has crud { balance: int }
+        event EsOpened is tenantOwned { es: Es id, balance: int }
+        aggregate Es persistedAs: eventLog {
           balance: int
           create open(balance: int) { emit EsOpened { es: id, balance: balance } }
           destroy { }
           apply(e: EsOpened) { balance := e.balance }
         }
-        aggregate Org with crudish { name: string }
-        repository Rels for Rel { }
-        repository Docs for Doc { }
-        repository Embs for Emb { }
-        repository Eses for Es { }
-        repository Orgs for Org { }
+        aggregate Org has crud { name: string }
         policy {
           deny write on Rel
           deny write on Doc
@@ -50,9 +45,9 @@ const denySystem = (platform: string) => `
         policy { write Org requires currentUser.isSystem }
       }
     }
-    api ShapesApi with scaffoldApi(of: S)
+    api ShapesApi has routes(of: S)
     storage primarySql { type: postgres }
-    resource shapesState { for: C, kind: state, use: primarySql }
+    resource shapesState { for: C, kind: state, use: primarySql, shape: { Doc: document, Emb: embedded } }
     resource shapesLog { for: C, kind: eventLog, use: primarySql }
     deployable d {
       platform: ${platformSource(platform)}
@@ -60,7 +55,7 @@ const denySystem = (platform: string) => `
       dataSources: [shapesState, shapesLog]
       serves: ShapesApi
       port: 4000
-      auth: required
+      auth: required tenant: user.tenantId
     }
   }
 `;

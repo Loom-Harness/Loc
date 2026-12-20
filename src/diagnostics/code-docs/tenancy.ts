@@ -5,14 +5,36 @@
 // wrong family.
 
 export const anchors: Readonly<Record<string, string>> = {
+  "loom.tenancy-block-duplicate": "../tenancy.md#the-tenancy-block",
+  "loom.tenancy-block-registry-elsewhere": "../tenancy.md#the-tenancy-block",
+  "loom.tenancy-entry-kind": "../tenancy.md#the-tenancy-block",
+  "loom.tenancy-entry-duplicate": "../tenancy.md#the-tenancy-block",
+  "loom.tenancy-entry-unknown-aggregate": "../tenancy.md#the-tenancy-block",
+  "loom.tenancy-source-unknown": "02-systems-and-topology.md#tenancy-using-registry",
+  "loom.tenancy-source-needs-auth": "02-systems-and-topology.md#tenancy-using-registry",
+  "loom.tenancy-source-no-tenancy": "02-systems-and-topology.md#tenancy-using-registry",
+  "loom.tenancy-claim-disagreement": "../tenancy.md#the-tenancy-block",
+  "loom.tenancy-source-frontend": "02-systems-and-topology.md#tenancy-using-registry",
+  "loom.tenancy-tenant-missing": "../tenancy.md#the-tenancy-block",
+  "loom.tenancy-registry-remote-unsupported": "02-systems-and-topology.md#tenancy-using-registry",
+  "loom.tenancy-test-org-context-placement": "17-auth.md#tenant-less-bodies",
+  "loom.tenancy-test-org-no-tenancy": "17-auth.md#tenant-less-bodies",
+  "loom.tenancy-test-org-key-unknown": "17-auth.md#tenant-less-bodies",
+  "loom.tenancy-test-org-missing": "17-auth.md#tenant-less-bodies",
+  "loom.tenancy-test-org-unknown": "17-auth.md#tenant-less-bodies",
   "loom.cross-tenant-rung-ungated": "17-auth.md#row-rules-when-and-own",
-  "loom.tenancy-root-create-ungated": "02-systems-and-topology.md#tenancy-by-userclaim-of-registry",
+  "loom.tenancy-root-create-ungated": "02-systems-and-topology.md#tenancy-using-registry",
   "loom.tenancy-ref-unresolvable": "02-systems-and-topology.md#reference-admission",
   "loom.shareable-no-tenancy": "17-auth.md#sharing--shareable",
   "loom.shareable-not-tenant-owned": "17-auth.md#sharing--shareable",
+  "loom.share-partners-not-partnership": "17-auth.md#sharing--shareable",
   "loom.tenant-membership-no-tenancy": "17-auth.md#membership--tenantmembership",
   "loom.tenant-membership-not-tenant-owned": "17-auth.md#membership--tenantmembership",
-  "loom.tenant-membership-no-readers": "17-auth.md#membership--tenantmembership",
+  "loom.tenant-membership-no-manage": "17-auth.md#membership--tenantmembership",
+  "loom.tenant-membership-user-fields": "17-auth.md#membership--tenantmembership",
+  "loom.partnership-no-tenancy": "../tenancy.md#partnership-between-orgs",
+  "loom.partnership-not-bound": "../tenancy.md#partnership-between-orgs",
+  "loom.partnership-not-tenant-owned": "../tenancy.md#partnership-between-orgs",
   "loom.access-record-required":
     "02-systems-and-topology.md#the-access-reason-and-the-access-record",
   "loom.access-record-not-tenant-owned":
@@ -22,18 +44,14 @@ export const anchors: Readonly<Record<string, string>> = {
   "loom.share-host-bypass": "17-auth.md#sharing--shareable",
   "loom.share-create-ungated": "17-auth.md#sharing--shareable",
   "loom.tenantless-tenant-work": "17-auth.md#tenant-less-bodies",
-  "loom.tenant-scope-outside-tenantless": "17-auth.md#tenant-less-bodies",
   "loom.with-provider": "17-auth.md#the-with-statement",
   "loom.with-placement": "17-auth.md#the-with-statement",
   "loom.with-org-without-tenancy": "17-auth.md#the-with-statement",
   "loom.with-org-value": "17-auth.md#the-with-statement",
   "loom.with-org-override": "17-auth.md#the-with-statement",
-  "loom.tenant-scope-row": "17-auth.md#tenant-less-bodies",
-  "loom.tenant-scope-without-tenancy": "17-auth.md#tenant-less-bodies",
   "loom.cross-tenant-event-raised": "17-auth.md#tenant-less-bodies",
   "loom.cross-tenant-event-ui": "17-auth.md#tenant-less-bodies",
-  "loom.tenant-registry-not-constructible":
-    "02-systems-and-topology.md#tenancy-by-userclaim-of-registry",
+  "loom.tenant-registry-not-constructible": "02-systems-and-topology.md#tenancy-using-registry",
   "loom.org-context-surface": "02-systems-and-topology.md#organizationcontext--the-operating-scope",
   "loom.org-context-gate-unmet":
     "02-systems-and-topology.md#organizationcontext--the-operating-scope",
@@ -41,6 +59,8 @@ export const anchors: Readonly<Record<string, string>> = {
   // --- src/language/validators/statements.ts (M-T9.56 drain) ---------------
   "loom.tenancy-folded-projection-mixed":
     "10-repositories-and-queries.md#folded--keyed-by--one-event",
+  "loom.tenancy-orgless-gate": "02-systems-and-topology.md#tenancy-using-registry",
+  "loom.tenancy-orgless-ref": "02-systems-and-topology.md#tenancy-using-registry",
   "loom.tenancy-projection-over-scoped-fold":
     "10-repositories-and-queries.md#folded--keyed-by--one-event",
   "loom.tenancy-filter-bypass":

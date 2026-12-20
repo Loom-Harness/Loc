@@ -19,7 +19,7 @@
 system SubformShowcase {
 
   subdomain Sales {
-    context Ordering with scaffoldHandlers {
+    context Ordering has handlers {
       valueObject LineItem {
         sku: string
         qty: int
@@ -35,17 +35,16 @@ system SubformShowcase {
         // gate could not see the divergence.
         price: money
       }
-      aggregate Order with crudish {
+      aggregate Order has crud {
         reference: string
         items: LineItem[]
       }
-      repository Orders for Order { }
     }
   }
 
-  api ShopApi with scaffoldApi(of: Sales)
+  api ShopApi has routes(of: Sales)
 
-  ui WebApp with scaffold(aggregates: [Order]) {
+  ui WebApp has scaffold(aggregates: [Order]) {
     api Shop: ShopApi
 
     page Home {

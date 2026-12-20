@@ -87,7 +87,8 @@
         ]
       }
     ],
-    "imports": []
+    "imports": [],
+    "versions": []
   },
   "allow": {
     "$type": "Model",
@@ -186,7 +187,8 @@
         ]
       }
     ],
-    "imports": []
+    "imports": [],
+    "versions": []
   },
   "local": {
     "$type": "Model",
@@ -245,7 +247,8 @@
         ]
       }
     ],
-    "imports": []
+    "imports": [],
+    "versions": []
   },
   "of": {
     "$type": "Model",
@@ -512,44 +515,10 @@
             "loads": []
           }
         ]
-      },
-      {
-        "$type": "System",
-        "name": "S",
-        "members": [
-          {
-            "$type": "UserBlock",
-            "fields": [
-              {
-                "$type": "UserField",
-                "name": "tenantId",
-                "type": {
-                  "$type": "TypeRef",
-                  "base": {
-                    "$type": "PrimitiveType",
-                    "name": "string"
-                  },
-                  "alternatives": [],
-                  "array": false,
-                  "ctors": [],
-                  "optional": false
-                }
-              }
-            ]
-          },
-          {
-            "$type": "TenancyDecl",
-            "claim": {
-              "$ref": "tenantId"
-            },
-            "registry": {
-              "$ref": "Order"
-            }
-          }
-        ]
       }
     ],
-    "imports": []
+    "imports": [],
+    "versions": []
   },
   "policy": {
     "$type": "Model",
@@ -712,7 +681,8 @@
         ]
       }
     ],
-    "imports": []
+    "imports": [],
+    "versions": []
   },
   "persistence": {
     "$type": "Model",
@@ -733,12 +703,14 @@
             "dataSourceRefs": [],
             "gathers": [],
             "hosts": [],
+            "origins": [],
             "serves": []
           }
         ]
       }
     ],
-    "imports": []
+    "imports": [],
+    "versions": []
   },
   "route": {
     "$type": "Model",
@@ -839,22 +811,27 @@
       {
         "$type": "Api",
         "name": "OrdApi",
-        "withClause": {
-          "$type": "WithClause",
-          "calls": [
+        "header": {
+          "$type": "DeclHeader",
+          "items": [
             {
-              "$type": "MacroCall",
-              "name": "scaffoldApi",
-              "args": [
-                {
-                  "$type": "MacroArg",
-                  "name": "of",
-                  "value": {
-                    "$type": "MacroArgRef",
-                    "ref": "C"
+              "$type": "HeaderItem",
+              "word": "has",
+              "call": {
+                "$type": "MacroCall",
+                "name": "routes",
+                "args": [
+                  {
+                    "$type": "MacroArg",
+                    "name": "of",
+                    "value": {
+                      "$type": "MacroArgRef",
+                      "ref": "C"
+                    }
                   }
-                }
-              ]
+                ]
+              },
+              "legacyWith": false
             }
           ]
         },
@@ -870,7 +847,8 @@
               },
               "handler": "place"
             },
-            "binds": []
+            "binds": [],
+            "replies": []
           }
         ],
         "statuses": []
@@ -909,7 +887,8 @@
         ]
       }
     ],
-    "imports": []
+    "imports": [],
+    "versions": []
   },
   "type": {
     "$type": "Model",
@@ -949,7 +928,8 @@
         ]
       }
     ],
-    "imports": []
+    "imports": [],
+    "versions": []
   },
   "index": {
     "$type": "Model",
@@ -1023,137 +1003,19 @@
               }
             ],
             "config": [],
-            "readonly": false
+            "layouts": [],
+            "readonly": false,
+            "shapes": []
           }
         ]
       }
     ],
-    "imports": []
+    "imports": [],
+    "versions": []
   },
   "user": {
     "$type": "Model",
     "members": [
-      {
-        "$type": "BoundedContext",
-        "name": "C",
-        "members": [
-          {
-            "$type": "Aggregate",
-            "name": "Org",
-            "withClause": {
-              "$type": "WithClause",
-              "calls": [
-                {
-                  "$type": "MacroCall",
-                  "name": "tenantRegistry",
-                  "args": []
-                },
-                {
-                  "$type": "MacroCall",
-                  "name": "crudish",
-                  "args": []
-                }
-              ]
-            },
-            "members": [
-              {
-                "$type": "Property",
-                "name": "name",
-                "type": {
-                  "$type": "TypeRef",
-                  "base": {
-                    "$type": "PrimitiveType",
-                    "name": "string"
-                  },
-                  "alternatives": [],
-                  "array": false,
-                  "ctors": [],
-                  "optional": false
-                },
-                "provenanced": false,
-                "unchecked": false
-              },
-              {
-                "$type": "DerivedProp",
-                "name": "display",
-                "type": {
-                  "$type": "TypeRef",
-                  "base": {
-                    "$type": "PrimitiveType",
-                    "name": "string"
-                  },
-                  "alternatives": [],
-                  "array": false,
-                  "ctors": [],
-                  "optional": false
-                },
-                "expr": {
-                  "$type": "NameRef",
-                  "name": "name"
-                }
-              }
-            ],
-            "audited": false,
-            "crossTenant": false,
-            "isAbstract": false
-          },
-          {
-            "$type": "Aggregate",
-            "name": "Doc",
-            "withClause": {
-              "$type": "WithClause",
-              "calls": [
-                {
-                  "$type": "MacroCall",
-                  "name": "tenantOwned",
-                  "args": []
-                },
-                {
-                  "$type": "MacroCall",
-                  "name": "crudish",
-                  "args": []
-                }
-              ]
-            },
-            "members": [
-              {
-                "$type": "Property",
-                "name": "title",
-                "type": {
-                  "$type": "TypeRef",
-                  "base": {
-                    "$type": "PrimitiveType",
-                    "name": "string"
-                  },
-                  "alternatives": [],
-                  "array": false,
-                  "ctors": [],
-                  "optional": false
-                },
-                "provenanced": false,
-                "unchecked": false
-              }
-            ],
-            "audited": false,
-            "crossTenant": false,
-            "isAbstract": false
-          },
-          {
-            "$type": "Repository",
-            "name": "Orgs",
-            "aggregate": {
-              "$ref": "Org"
-            }
-          },
-          {
-            "$type": "Repository",
-            "name": "Docs",
-            "aggregate": {
-              "$ref": "Doc"
-            }
-          }
-        ]
-      },
       {
         "$type": "System",
         "name": "S",
@@ -1194,18 +1056,194 @@
             ]
           },
           {
-            "$type": "TenancyDecl",
-            "claim": {
-              "$ref": "orgId"
+            "$type": "Subdomain",
+            "name": "M",
+            "tenancies": [
+              {
+                "$type": "TenancyBlock",
+                "registry": {
+                  "$ref": "Org"
+                },
+                "entries": []
+              }
+            ],
+            "contexts": [
+              {
+                "$type": "BoundedContext",
+                "name": "C",
+                "members": [
+                  {
+                    "$type": "Aggregate",
+                    "name": "Org",
+                    "header": {
+                      "$type": "DeclHeader",
+                      "items": [
+                        {
+                          "$type": "HeaderItem",
+                          "word": "is",
+                          "call": {
+                            "$type": "MacroCall",
+                            "name": "tenantRegistry",
+                            "args": []
+                          },
+                          "legacyWith": false
+                        },
+                        {
+                          "$type": "HeaderItem",
+                          "word": "has",
+                          "call": {
+                            "$type": "MacroCall",
+                            "name": "crud",
+                            "args": []
+                          },
+                          "legacyWith": false
+                        }
+                      ]
+                    },
+                    "members": [
+                      {
+                        "$type": "Property",
+                        "name": "name",
+                        "type": {
+                          "$type": "TypeRef",
+                          "base": {
+                            "$type": "PrimitiveType",
+                            "name": "string"
+                          },
+                          "alternatives": [],
+                          "array": false,
+                          "ctors": [],
+                          "optional": false
+                        },
+                        "provenanced": false,
+                        "unchecked": false
+                      },
+                      {
+                        "$type": "DerivedProp",
+                        "name": "display",
+                        "type": {
+                          "$type": "TypeRef",
+                          "base": {
+                            "$type": "PrimitiveType",
+                            "name": "string"
+                          },
+                          "alternatives": [],
+                          "array": false,
+                          "ctors": [],
+                          "optional": false
+                        },
+                        "expr": {
+                          "$type": "NameRef",
+                          "name": "name"
+                        }
+                      }
+                    ],
+                    "audited": false,
+                    "crossTenant": false,
+                    "isAbstract": false
+                  },
+                  {
+                    "$type": "Aggregate",
+                    "name": "Doc",
+                    "header": {
+                      "$type": "DeclHeader",
+                      "items": [
+                        {
+                          "$type": "HeaderItem",
+                          "word": "is",
+                          "call": {
+                            "$type": "MacroCall",
+                            "name": "tenantOwned",
+                            "args": []
+                          },
+                          "legacyWith": false
+                        },
+                        {
+                          "$type": "HeaderItem",
+                          "word": "has",
+                          "call": {
+                            "$type": "MacroCall",
+                            "name": "crud",
+                            "args": []
+                          },
+                          "legacyWith": false
+                        }
+                      ]
+                    },
+                    "members": [
+                      {
+                        "$type": "Property",
+                        "name": "title",
+                        "type": {
+                          "$type": "TypeRef",
+                          "base": {
+                            "$type": "PrimitiveType",
+                            "name": "string"
+                          },
+                          "alternatives": [],
+                          "array": false,
+                          "ctors": [],
+                          "optional": false
+                        },
+                        "provenanced": false,
+                        "unchecked": false
+                      }
+                    ],
+                    "audited": false,
+                    "crossTenant": false,
+                    "isAbstract": false
+                  },
+                  {
+                    "$type": "Repository",
+                    "name": "Orgs",
+                    "aggregate": {
+                      "$ref": "Org"
+                    }
+                  },
+                  {
+                    "$type": "Repository",
+                    "name": "Docs",
+                    "aggregate": {
+                      "$ref": "Doc"
+                    }
+                  }
+                ]
+              }
+            ],
+            "permissions": [],
+            "sensitivity": []
+          },
+          {
+            "$type": "Deployable",
+            "name": "d",
+            "platform": "node",
+            "contextRefs": [
+              {
+                "$ref": "C"
+              }
+            ],
+            "port": 3000,
+            "auth": "required",
+            "tenant": {
+              "$type": "TenantSource",
+              "claim": {
+                "$ref": "orgId"
+              }
             },
-            "registry": {
-              "$ref": "Org"
-            }
+            "servesNone": true,
+            "apps": [],
+            "channelRefs": [],
+            "dataSourceRefs": [],
+            "gathers": [],
+            "hosts": [],
+            "origins": [],
+            "serves": []
           }
         ]
       }
     ],
-    "imports": []
+    "imports": [],
+    "versions": []
   },
   "link": {
     "$type": "Model",
@@ -1282,6 +1320,7 @@
           },
           {
             "$type": "MenuBlock",
+            "legacySpelling": true,
             "sections": [
               {
                 "$type": "MenuSection",
@@ -1307,7 +1346,8 @@
         ]
       }
     ],
-    "imports": []
+    "imports": [],
+    "versions": []
   },
   "event": {
     "$type": "Model",
@@ -1682,7 +1722,8 @@
         ]
       }
     ],
-    "imports": []
+    "imports": [],
+    "versions": []
   },
   "channel": {
     "$type": "Model",
@@ -2057,7 +2098,8 @@
         ]
       }
     ],
-    "imports": []
+    "imports": [],
+    "versions": []
   },
   "check": {
     "$type": "Model",
@@ -2432,7 +2474,8 @@
         ]
       }
     ],
-    "imports": []
+    "imports": [],
+    "versions": []
   },
   "requires": {
     "$type": "Model",
@@ -2807,7 +2850,8 @@
         ]
       }
     ],
-    "imports": []
+    "imports": [],
+    "versions": []
   },
   "mask": {
     "$type": "Model",
@@ -3182,7 +3226,8 @@
         ]
       }
     ],
-    "imports": []
+    "imports": [],
+    "versions": []
   },
   "provenanced": {
     "$type": "Model",
@@ -3557,7 +3602,8 @@
         ]
       }
     ],
-    "imports": []
+    "imports": [],
+    "versions": []
   },
   "sensitive": {
     "$type": "Model",
@@ -3932,7 +3978,8 @@
         ]
       }
     ],
-    "imports": []
+    "imports": [],
+    "versions": []
   },
   "projection": {
     "$type": "Model",
@@ -4307,7 +4354,8 @@
         ]
       }
     ],
-    "imports": []
+    "imports": [],
+    "versions": []
   },
   "theme": {
     "$type": "Model",
@@ -4408,22 +4456,27 @@
       {
         "$type": "Api",
         "name": "OrdApi",
-        "withClause": {
-          "$type": "WithClause",
-          "calls": [
+        "header": {
+          "$type": "DeclHeader",
+          "items": [
             {
-              "$type": "MacroCall",
-              "name": "scaffoldApi",
-              "args": [
-                {
-                  "$type": "MacroArg",
-                  "name": "of",
-                  "value": {
-                    "$type": "MacroArgRef",
-                    "ref": "C"
+              "$type": "HeaderItem",
+              "word": "has",
+              "call": {
+                "$type": "MacroCall",
+                "name": "routes",
+                "args": [
+                  {
+                    "$type": "MacroArg",
+                    "name": "of",
+                    "value": {
+                      "$type": "MacroArgRef",
+                      "ref": "C"
+                    }
                   }
-                }
-              ]
+                ]
+              },
+              "legacyWith": false
             }
           ]
         },
@@ -4439,7 +4492,8 @@
               },
               "handler": "place"
             },
-            "binds": []
+            "binds": [],
+            "replies": []
           }
         ],
         "statuses": []
@@ -4460,6 +4514,7 @@
           },
           {
             "$type": "Layout",
+            "legacySpelling": true,
             "name": "Frame",
             "slots": [
               {
@@ -4557,6 +4612,7 @@
             "dataSourceRefs": [],
             "gathers": [],
             "hosts": [],
+            "origins": [],
             "serves": []
           },
           {
@@ -4579,13 +4635,15 @@
             "dataSourceRefs": [],
             "gathers": [],
             "hosts": [],
+            "origins": [],
             "serves": [],
             "servesNone": false
           }
         ]
       }
     ],
-    "imports": []
+    "imports": [],
+    "versions": []
   },
   "layout": {
     "$type": "Model",
@@ -4686,22 +4744,27 @@
       {
         "$type": "Api",
         "name": "OrdApi",
-        "withClause": {
-          "$type": "WithClause",
-          "calls": [
+        "header": {
+          "$type": "DeclHeader",
+          "items": [
             {
-              "$type": "MacroCall",
-              "name": "scaffoldApi",
-              "args": [
-                {
-                  "$type": "MacroArg",
-                  "name": "of",
-                  "value": {
-                    "$type": "MacroArgRef",
-                    "ref": "C"
+              "$type": "HeaderItem",
+              "word": "has",
+              "call": {
+                "$type": "MacroCall",
+                "name": "routes",
+                "args": [
+                  {
+                    "$type": "MacroArg",
+                    "name": "of",
+                    "value": {
+                      "$type": "MacroArgRef",
+                      "ref": "C"
+                    }
                   }
-                }
-              ]
+                ]
+              },
+              "legacyWith": false
             }
           ]
         },
@@ -4717,7 +4780,8 @@
               },
               "handler": "place"
             },
-            "binds": []
+            "binds": [],
+            "replies": []
           }
         ],
         "statuses": []
@@ -4738,6 +4802,7 @@
           },
           {
             "$type": "Layout",
+            "legacySpelling": true,
             "name": "Frame",
             "slots": [
               {
@@ -4835,6 +4900,7 @@
             "dataSourceRefs": [],
             "gathers": [],
             "hosts": [],
+            "origins": [],
             "serves": []
           },
           {
@@ -4857,13 +4923,15 @@
             "dataSourceRefs": [],
             "gathers": [],
             "hosts": [],
+            "origins": [],
             "serves": [],
             "servesNone": false
           }
         ]
       }
     ],
-    "imports": []
+    "imports": [],
+    "versions": []
   },
   "platform": {
     "$type": "Model",
@@ -4964,22 +5032,27 @@
       {
         "$type": "Api",
         "name": "OrdApi",
-        "withClause": {
-          "$type": "WithClause",
-          "calls": [
+        "header": {
+          "$type": "DeclHeader",
+          "items": [
             {
-              "$type": "MacroCall",
-              "name": "scaffoldApi",
-              "args": [
-                {
-                  "$type": "MacroArg",
-                  "name": "of",
-                  "value": {
-                    "$type": "MacroArgRef",
-                    "ref": "C"
+              "$type": "HeaderItem",
+              "word": "has",
+              "call": {
+                "$type": "MacroCall",
+                "name": "routes",
+                "args": [
+                  {
+                    "$type": "MacroArg",
+                    "name": "of",
+                    "value": {
+                      "$type": "MacroArgRef",
+                      "ref": "C"
+                    }
                   }
-                }
-              ]
+                ]
+              },
+              "legacyWith": false
             }
           ]
         },
@@ -4995,7 +5068,8 @@
               },
               "handler": "place"
             },
-            "binds": []
+            "binds": [],
+            "replies": []
           }
         ],
         "statuses": []
@@ -5016,6 +5090,7 @@
           },
           {
             "$type": "Layout",
+            "legacySpelling": true,
             "name": "Frame",
             "slots": [
               {
@@ -5113,6 +5188,7 @@
             "dataSourceRefs": [],
             "gathers": [],
             "hosts": [],
+            "origins": [],
             "serves": []
           },
           {
@@ -5135,13 +5211,15 @@
             "dataSourceRefs": [],
             "gathers": [],
             "hosts": [],
+            "origins": [],
             "serves": [],
             "servesNone": false
           }
         ]
       }
     ],
-    "imports": []
+    "imports": [],
+    "versions": []
   },
   "api": {
     "$type": "Model",
@@ -5242,22 +5320,27 @@
       {
         "$type": "Api",
         "name": "OrdApi",
-        "withClause": {
-          "$type": "WithClause",
-          "calls": [
+        "header": {
+          "$type": "DeclHeader",
+          "items": [
             {
-              "$type": "MacroCall",
-              "name": "scaffoldApi",
-              "args": [
-                {
-                  "$type": "MacroArg",
-                  "name": "of",
-                  "value": {
-                    "$type": "MacroArgRef",
-                    "ref": "C"
+              "$type": "HeaderItem",
+              "word": "has",
+              "call": {
+                "$type": "MacroCall",
+                "name": "routes",
+                "args": [
+                  {
+                    "$type": "MacroArg",
+                    "name": "of",
+                    "value": {
+                      "$type": "MacroArgRef",
+                      "ref": "C"
+                    }
                   }
-                }
-              ]
+                ]
+              },
+              "legacyWith": false
             }
           ]
         },
@@ -5273,7 +5356,8 @@
               },
               "handler": "place"
             },
-            "binds": []
+            "binds": [],
+            "replies": []
           }
         ],
         "statuses": []
@@ -5294,6 +5378,7 @@
           },
           {
             "$type": "Layout",
+            "legacySpelling": true,
             "name": "Frame",
             "slots": [
               {
@@ -5391,6 +5476,7 @@
             "dataSourceRefs": [],
             "gathers": [],
             "hosts": [],
+            "origins": [],
             "serves": []
           },
           {
@@ -5413,13 +5499,15 @@
             "dataSourceRefs": [],
             "gathers": [],
             "hosts": [],
+            "origins": [],
             "serves": [],
             "servesNone": false
           }
         ]
       }
     ],
-    "imports": []
+    "imports": [],
+    "versions": []
   },
   "ui": {
     "$type": "Model",
@@ -5520,22 +5608,27 @@
       {
         "$type": "Api",
         "name": "OrdApi",
-        "withClause": {
-          "$type": "WithClause",
-          "calls": [
+        "header": {
+          "$type": "DeclHeader",
+          "items": [
             {
-              "$type": "MacroCall",
-              "name": "scaffoldApi",
-              "args": [
-                {
-                  "$type": "MacroArg",
-                  "name": "of",
-                  "value": {
-                    "$type": "MacroArgRef",
-                    "ref": "C"
+              "$type": "HeaderItem",
+              "word": "has",
+              "call": {
+                "$type": "MacroCall",
+                "name": "routes",
+                "args": [
+                  {
+                    "$type": "MacroArg",
+                    "name": "of",
+                    "value": {
+                      "$type": "MacroArgRef",
+                      "ref": "C"
+                    }
                   }
-                }
-              ]
+                ]
+              },
+              "legacyWith": false
             }
           ]
         },
@@ -5551,7 +5644,8 @@
               },
               "handler": "place"
             },
-            "binds": []
+            "binds": [],
+            "replies": []
           }
         ],
         "statuses": []
@@ -5572,6 +5666,7 @@
           },
           {
             "$type": "Layout",
+            "legacySpelling": true,
             "name": "Frame",
             "slots": [
               {
@@ -5669,6 +5764,7 @@
             "dataSourceRefs": [],
             "gathers": [],
             "hosts": [],
+            "origins": [],
             "serves": []
           },
           {
@@ -5691,13 +5787,15 @@
             "dataSourceRefs": [],
             "gathers": [],
             "hosts": [],
+            "origins": [],
             "serves": [],
             "servesNone": false
           }
         ]
       }
     ],
-    "imports": []
+    "imports": [],
+    "versions": []
   },
   "import": {
     "$type": "Model",
@@ -5808,12 +5906,14 @@
             "dataSourceRefs": [],
             "gathers": [],
             "hosts": [],
+            "origins": [],
             "serves": [],
             "servesNone": false
           }
         ]
       }
-    ]
+    ],
+    "versions": []
   },
   "system": {
     "$type": "Model",
@@ -5924,12 +6024,14 @@
             "dataSourceRefs": [],
             "gathers": [],
             "hosts": [],
+            "origins": [],
             "serves": [],
             "servesNone": false
           }
         ]
       }
-    ]
+    ],
+    "versions": []
   },
   "enum": {
     "$type": "Model",
@@ -6040,12 +6142,14 @@
             "dataSourceRefs": [],
             "gathers": [],
             "hosts": [],
+            "origins": [],
             "serves": [],
             "servesNone": false
           }
         ]
       }
-    ]
+    ],
+    "versions": []
   },
   "extends": {
     "$type": "Model",
@@ -6156,12 +6260,14 @@
             "dataSourceRefs": [],
             "gathers": [],
             "hosts": [],
+            "origins": [],
             "serves": [],
             "servesNone": false
           }
         ]
       }
-    ]
+    ],
+    "versions": []
   },
   "aggregate": {
     "$type": "Model",
@@ -6272,12 +6378,14 @@
             "dataSourceRefs": [],
             "gathers": [],
             "hosts": [],
+            "origins": [],
             "serves": [],
             "servesNone": false
           }
         ]
       }
-    ]
+    ],
+    "versions": []
   },
   "repository": {
     "$type": "Model",
@@ -6388,12 +6496,14 @@
             "dataSourceRefs": [],
             "gathers": [],
             "hosts": [],
+            "origins": [],
             "serves": [],
             "servesNone": false
           }
         ]
       }
-    ]
+    ],
+    "versions": []
   },
   "static": {
     "$type": "Model",
@@ -6504,11 +6614,13 @@
             "dataSourceRefs": [],
             "gathers": [],
             "hosts": [],
+            "origins": [],
             "serves": [],
             "servesNone": false
           }
         ]
       }
-    ]
+    ],
+    "versions": []
   }
 }

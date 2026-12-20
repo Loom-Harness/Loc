@@ -43,10 +43,9 @@ describe("validator: web deployable", () => {
         subdomain M {
           context C {
             aggregate A { name: string  derived display: string = name }
-            repository As for A { }
           }
         }
-        ui WebApp with scaffold(subdomains: [M]) { }
+        ui WebApp has scaffold(subdomains: [M]) { }
         deployable api { platform: node, contexts: [C], port: 3000, serves: none
 }
         deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }

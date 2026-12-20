@@ -1,0 +1,43 @@
+{
+  "//": "node only: the hand-written body lives under hatches/route-sources/node/.",
+  "title": "`send` route request sources \u2014 `query \"\u2026\"`, `path \"\u2026\"`, `form \"\u2026\"` and `part \"\u2026\"` under their wire names",
+  "doc": "payloads",
+  "backends": [
+    "node"
+  ],
+  "note": "the frozen backends refuse the binding block with `loom.target-frozen-unsupported`",
+  "behavioural": {
+    "xfail": {
+      "dotnet": {
+        "issue": "#7146",
+        "expect": "error",
+        "match": "loom.target-frozen-unsupported",
+        "reason": "frozen target: a `send` route's binding block and a `bytes` field render on node only"
+      },
+      "dapper": {
+        "issue": "#7146",
+        "expect": "error",
+        "match": "loom.target-frozen-unsupported",
+        "reason": "frozen target: a `send` route's binding block and a `bytes` field render on node only"
+      },
+      "java": {
+        "issue": "#7146",
+        "expect": "error",
+        "match": "loom.target-frozen-unsupported",
+        "reason": "frozen target: a `send` route's binding block and a `bytes` field render on node only"
+      },
+      "python": {
+        "issue": "#7146",
+        "expect": "error",
+        "match": "loom.target-frozen-unsupported",
+        "reason": "frozen target: a `send` route's binding block and a `bytes` field render on node only"
+      },
+      "elixir": {
+        "issue": "#7146",
+        "expect": "error",
+        "match": "loom.target-frozen-unsupported",
+        "reason": "frozen target: a `send` route's binding block and a `bytes` field render on node only"
+      }
+    }
+  }
+}

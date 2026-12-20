@@ -12,12 +12,11 @@ system Tenancy {
   user { id: guid  tenantId: string }
 
   subdomain Core {
-    context Ledger with scaffoldHandlers {
+    context Ledger has handlers {
       aggregate Account {
         tenantId: string
         balance: int
       }
-      repository Accounts for Account { }
 
       criterion MyTenant of Account = tenantId == currentUser.tenantId
 
@@ -28,7 +27,7 @@ system Tenancy {
     }
   }
 
-  api LedgerApi with scaffoldApi(of: Core)
+  api LedgerApi has routes(of: Core)
   storage pg { type: postgres }
   resource ledgerState { for: Ledger, kind: state, use: pg }
 

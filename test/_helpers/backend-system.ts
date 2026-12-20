@@ -45,13 +45,13 @@ function wrapContextsInSubdomains(source: string, names: readonly string[]): str
     const open = out.indexOf("{", head.index + head[0].length);
     const close = open < 0 ? -1 : closingBrace(out, open);
     if (close < 0) continue;
-    // The api derived from the subdomain serves what `scaffoldHandlers` writes
+    // The api derived from the subdomain serves what `handlers` writes
     // into each of its contexts.
     const opening = out.slice(head.index, open).trimEnd();
     const body = out.slice(open, close + 1);
     const wrapped = /\bwith\b/.test(opening)
       ? `${opening} ${body}`
-      : `${opening} with scaffoldHandlers ${body}`;
+      : `${opening} has handlers ${body}`;
     out = `${out.slice(0, head.index)}subdomain ${name} {\n${wrapped}\n}${out.slice(close + 1)}`;
   }
   return out;
@@ -63,12 +63,18 @@ function wrapContextsInSubdomains(source: string, names: readonly string[]): str
  * resource (plus a `kind: eventLog` one when the source has an event-sourced
  * aggregate).  A root `context` is re-parented into the system, so the rest of
  * the source — root value objects, enums, `user`, tests — is untouched.
+ * `opts.layout` is the storage-layout clause list (`shape: { … }`,
+ * `inheritanceUsing: { … }`) written on each context's state binding.
  *
  * The deployable is named after the first context, lower-cased: the .NET root
  * namespace is the pascal-cased deployable name, so a single-context fixture
  * keeps the context name as its namespace.
  */
-export function withBackendSystem(source: string, platform: BackendPlatform): WrappedSource {
+export function withBackendSystem(
+  source: string,
+  platform: BackendPlatform,
+  opts: { layout?: string } = {},
+): WrappedSource {
   if (/^\s*system\s+[A-Z]\w*/m.test(source)) {
     throw new Error("withBackendSystem: the source already declares a `system`");
   }
@@ -78,7 +84,7 @@ export function withBackendSystem(source: string, platform: BackendPlatform): Wr
   }
   const eventLog = /persistedAs:\s*eventLog/.test(source);
   const resources = names.flatMap((c) => [
-    `  resource ${lowerFirst(c)}State { for: ${c}, kind: state, use: db }`,
+    `  resource ${lowerFirst(c)}State { for: ${c}, kind: state, use: db${opts.layout ? `, ${opts.layout}` : ""} }`,
     ...(eventLog ? [`  resource ${lowerFirst(c)}Log { for: ${c}, kind: eventLog, use: db }`] : []),
   ]);
   const dataSources = names.flatMap((c) => [
@@ -93,7 +99,7 @@ export function withBackendSystem(source: string, platform: BackendPlatform): Wr
     `system ${names[0]}System {`,
     "  storage db { type: postgres }",
     ...resources,
-    ...names.map((c) => `  api ${c}Api with scaffoldApi(of: ${c})`),
+    ...names.map((c) => `  api ${c}Api has routes(of: ${c})`),
     `  deployable ${deployable} {`,
     `    platform: ${platform}`,
     `    contexts: [${names.join(", ")}]`,

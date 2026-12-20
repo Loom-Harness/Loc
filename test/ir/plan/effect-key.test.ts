@@ -8,7 +8,6 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
   apiCallSteps,
-  apiStepFinalFailure,
   EFFECT_KEY_BASES,
   effectKeyOf,
   idempotentMethod,
@@ -40,9 +39,9 @@ describe("effect-key plan", () => {
     });
   });
 
-  it("spells the key <base>:<step>:<position> and takes the run id first", () => {
+  it("spells the key <base>:<step>:<position> and takes the message id first", () => {
     expect(effectKeyOf("run-1", "orders.createOrder", 0)).toBe("run-1:orders.createOrder:0");
-    expect(EFFECT_KEY_BASES).toEqual(["run", "message", "request-key", "execution"]);
+    expect(EFFECT_KEY_BASES).toEqual(["message", "request-key", "execution"]);
   });
 
   it("keeps the key store on the called deployable only", async () => {
@@ -63,8 +62,7 @@ describe("effect-key plan", () => {
     ]);
   });
 
-  it("retries network errors, 5xx and 429 (row 787); a final failure fails the step (row 788)", () => {
+  it("retries network errors, 5xx and 429 (row 787); a final 4xx is not retried", () => {
     expect(remoteCallRetry()).toEqual({ networkErrors: true, serverErrors: true, statuses: [429] });
-    expect(apiStepFinalFailure()).toBe("fail-step");
   });
 });

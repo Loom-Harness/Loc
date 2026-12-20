@@ -19,14 +19,13 @@
 // leg iterates.
 system StringUnitsUi {
   subdomain Shop {
-    context Shelves with scaffoldHandlers {
-      aggregate Card with crudish {
+    context Shelves has handlers {
+      aggregate Card has crud {
         name: string
       }
-      repository Cards for Card { }
     }
   }
-  api ShopApi with scaffoldApi(of: Shop)
+  api ShopApi has routes(of: Shop)
 
   ui WebApp {
     __FRAMEWORK__

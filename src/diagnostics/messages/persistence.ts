@@ -66,7 +66,7 @@ export const messages = {
     "aggregate (`persistedAs: eventLog`) has none: it appends events, and its stream version is its " +
     "concurrency control. " +
     (p.capability
-      ? `Apply '${p.capability}' to the aggregates that keep a stored row (\`aggregate X with ${p.capability}\`) instead of the whole context.`
+      ? `Apply '${p.capability}' to the aggregates that keep a stored row (\`aggregate X is ${p.capability}\`) instead of the whole context.`
       : "Check the condition in the operation body (`precondition <expr>`) instead."),
   "loom.save-precondition-unknown-error": (p: {
     aggregate: unknown;
@@ -193,10 +193,10 @@ export const messages = {
     columns: unknown;
     concretes: unknown;
   }) =>
-    `\`unique (${p.columns})\` on abstract aggregate '${p.name}' (inheritanceUsing: ownTable) is ` +
+    `\`unique (${p.columns})\` on abstract aggregate '${p.name}' (\`inheritanceUsing: { ${p.name}: ownTable }\`) is ` +
     `enforced per concrete table (${p.concretes}) — each subtype rejects its own duplicates, but ` +
     `the same value can still exist once in EACH sibling table.  If the key must be unique ` +
-    `across the whole hierarchy, map it to one shared table: \`inheritanceUsing: sharedTable\`.`,
+    `across the whole hierarchy, map it to one shared table: \`inheritanceUsing: { ${p.name}: sharedTable }\`.`,
 
   // ----------------------------------------------------------------------
   // src/ir/validate/checks/repo-access-checks.ts
@@ -247,7 +247,9 @@ export const messages = {
   "loom.exists-cross-context": (p: { aggregate: unknown; context: unknown; source: unknown }) =>
     `${p.source}: 'exists ${p.aggregate}' quantifies over an aggregate that is not declared in ` +
     `context '${p.context}'. An EXISTS subquery reads the same database as the enclosing row, so ` +
-    "the quantified aggregate must be declared in the same context.",
+    "the quantified aggregate must be declared in the same context, or in a context that every " +
+    `deployable hosting '${p.context}' also hosts on the same storage (on a live target with ` +
+    "relational persistence).",
   "loom.exists-unsupported#self": (p: { aggregate: unknown; source: unknown }) =>
     `${p.source}: 'exists ${p.aggregate}' quantifies over the row's own aggregate. A self-` +
     "correlated EXISTS needs a second alias of the same table, which no query renderer emits; " +
@@ -339,7 +341,7 @@ export const messages = {
   }) =>
     `${p.site} on aggregate '${p.ctxName}.${p.aggName}' ignores ` +
     `capability '${p.cap}', but that aggregate does not implement '${p.cap}'. Implement it ` +
-    `(with ${p.cap} / implements ${p.cap}) or correct the capability name in the 'ignoring' clause.`,
+    `(\`is ${p.cap}\`) or correct the capability name in the 'ignoring' clause.`,
   "loom.filter-bypass-no-filter": (p: {
     site: unknown;
     ctxName: unknown;
@@ -353,10 +355,17 @@ export const messages = {
   // ----------------------------------------------------------------------
   // src/ir/validate/checks/tenancy-checks.ts
   // ----------------------------------------------------------------------
-  "loom.unique-missing-tenant-scope": (p: { source: unknown; name: unknown; columns: unknown }) =>
-    `\`${p.source}\` on tenant-owned aggregate '${p.name}' omits the tenant ` +
-    `discriminator — this is a GLOBAL unique across all tenants. Did you mean ` +
-    `\`unique (tenantId, ${p.columns})\`?`,
+  "loom.unique-ignoring-invalid": (p: { source: unknown; name: unknown }) =>
+    `\`${p.source}\` on '${p.name}': \`ignoring tenantOwned\` keeps a key unique across every ` +
+    `org, so it belongs only on a \`tenantOwned\` aggregate, whose keys are otherwise unique ` +
+    `inside each org. '${p.name}' is not tenant-owned: drop the clause.`,
+  "loom.unique-ignoring-invalid#capability": (p: {
+    source: unknown;
+    name: unknown;
+    capability: unknown;
+  }) =>
+    `\`${p.source}\` on '${p.name}': a unique key ignores only \`tenantOwned\` (the org ` +
+    `scope of its index); '${p.capability}' scopes no key.`,
 
   // ----------------------------------------------------------------------
   // src/ir/validate/checks/workflow-checks.ts
@@ -421,20 +430,10 @@ export const messages = {
     agg: unknown;
     declared: unknown;
   }) =>
-    `'${p.receiver}.${p.verb}(…)' reads a repository, but no repository named '${p.receiver}' is ` +
-    `declared in context '${p.ctx}'.${p.declared}  Declare it — \`repository ${p.receiver} for ` +
-    `${p.agg} { }\` — or read through a repository the context declares.`,
-  "loom.repository-unknown#aggregate": (p: { receiver: unknown; verb: unknown; repo: unknown }) =>
-    `'${p.receiver}.${p.verb}(…)' reads through the aggregate's name, but '${p.receiver}' is an ` +
-    `aggregate, not a repository; outside a context 'test' a body reads through the repository: ` +
-    `\`${p.repo}.${p.verb}(…)\`.`,
-  "loom.repository-unknown#aggregate-no-repository": (p: {
-    receiver: unknown;
-    verb: unknown;
-    repo: unknown;
-  }) =>
-    `'${p.receiver}.${p.verb}(…)' reads through the aggregate's name, but '${p.receiver}' is an ` +
-    `aggregate, not a repository, and the context declares no repository for it.  Declare one — ` +
-    `\`repository ${p.repo} for ${p.receiver} { }\` — and read through it: ` +
-    `\`${p.repo}.${p.verb}(…)\`.`,
+    `'${p.receiver}.${p.verb}(…)' reads an aggregate, but no aggregate named '${p.receiver}' is ` +
+    `declared in context '${p.ctx}'.${p.declared}  Read an aggregate by its own name — ` +
+    `\`${p.agg}.${p.verb}(…)\`.`,
+  "loom.repository-unknown#aggregate": (p: { receiver: unknown; verb: unknown }) =>
+    `'${p.receiver}.${p.verb}(…)' cannot read '${p.receiver}': it has no rows of its own to ` +
+    `read (an abstract aggregate is read through its subtypes).`,
 } satisfies Record<string, MessageEntry>;

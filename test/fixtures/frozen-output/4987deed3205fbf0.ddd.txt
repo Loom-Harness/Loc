@@ -1,35 +1,32 @@
 
 system Fleet {
   user { id: guid  tenantId: string }
-  tenancy by user.tenantId of Org
   subdomain D {
-    context Fleet with scaffoldHandlers {
+    tenancy using Org
+    context Fleet has handlers {
       
-      abstract aggregate Vehicle inheritanceUsing: sharedTable { name: string }
-      aggregate Car extends Vehicle with crudish, tenantOwned { seats: int }
-      aggregate Truck extends Vehicle with crudish, tenantOwned { payloadKg: int }
-      repository Cars for Car
-      repository Trucks for Truck
+      abstract aggregate Vehicle { name: string }
+      aggregate Car extends Vehicle is tenantOwned has crud { seats: int }
+      aggregate Truck extends Vehicle is tenantOwned has crud { payloadKg: int }
       retrieval BigCars(min: int) of Car { where seats >= min }
 
     }
-    context Registry with scaffoldHandlers {
-      aggregate Org with crudish {
+    context Registry has handlers {
+      aggregate Org is tenantRegistry has crud {
         name: string
-        implements tenantRegistry
       }
-      repository Orgs for Org
       policy { write Org requires currentUser.isSystem }
     }
   }
-  api A with scaffoldApi(of: D)
+  api A has routes(of: D)
   storage primary { type: postgres }
-  resource st { for: Fleet, kind: state, use: primary }
+  resource st { for: Fleet, kind: state, use: primary, inheritanceUsing: { Vehicle: sharedTable } }
   resource rt { for: Registry, kind: state, use: primary }
   deployable api {
     platform: elixir
     design: coreComponents
     auth: required
+    tenant: user.tenantId
     contexts: [Fleet, Registry]
     dataSources: [st, rt]
     serves: A

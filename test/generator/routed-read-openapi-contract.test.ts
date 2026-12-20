@@ -1,4 +1,4 @@
-// A routed read (`scaffoldGet` + `scaffoldGetApi`, or a hand-written
+// A routed read (`getHandler` + `getRoute`, or a hand-written
 // `route GET … -> Ctx.Handler`) publishes the same OpenAPI contract on every
 // backend: operationId = the bare lower-first handler name, the single-entity
 // return's `<Agg>Response` at 200, and the shared RFC 7807 set — 400, the
@@ -15,13 +15,12 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 const src = (platform: string) => `
 system S {
   subdomain Sales {
-    context Orders with scaffoldHandlers, scaffoldGet(of: ByCode) {
-      aggregate Order with crudish { code: string  total: int }
-      repository Orders for Order
+    context Orders has handlers, getHandler(of: ByCode) {
+      aggregate Order has crud { code: string  total: int }
       criterion ByCode(code: string) of Order = this.code == code
     }
   }
-  api A with scaffoldApi(of: Sales), scaffoldGetApi(of: ByCode)
+  api A has routes(of: Sales), getRoute(of: ByCode)
   storage pg { type: postgres }
   resource s { for: Orders, kind: state, use: pg }
   deployable d { platform: ${platformSource(platform)}, contexts: [Orders], dataSources: [s], serves: A, port: 5001 }

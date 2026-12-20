@@ -23,7 +23,7 @@
 //
 // Growing it is the point: each new shape is a new region of the input space.
 // Today it covers scalar + enum + `X id` fields, optional fields, `derived`,
-// `invariant`, containments with their part entity, `crudish` vs a hand-written
+// `invariant`, containments with their part entity, `crud` vs a hand-written
 // `create`, guarded operations, and criterion reads.
 function rng(seed: number): () => number {
   let a = seed >>> 0;
@@ -134,12 +134,12 @@ function genShallowModel(seed: number): string {
       fields.push({ name: `${target.toLowerCase()}Id`, type: `${target} id` });
     }
 
-    const crudish = r() < 0.6 ? " with crudish" : "";
+    const crud = r() < 0.6 ? " has crud" : "";
     const decls = fields.map((f) => `        ${f.name}: ${f.type}`).join("\n");
 
-    // A hand-written create when `crudish` did not supply one.
+    // A hand-written create when `crud` did not supply one.
     const first = fields[0] as { name: string; type: string };
-    const create = crudish
+    const create = crud
       ? ""
       : // A declared create's params ARE the create input, so it lists every
         // (required) field.
@@ -165,7 +165,7 @@ function genShallowModel(seed: number): string {
       reads =
         `\n      criterion ${crit}(v: ${f.type}) of ${agg} = this.${f.name} == v` +
         `\n      queryHandler Get${crit}(v: ${f.type}): ${agg} {` +
-        `\n        if let x = ${agg}s.find(${crit}(v)) { return x } else { notFound "not_found" }` +
+        `\n        if let x = ${agg}.find(${crit}(v)) { return x } else { notFound "not_found" }` +
         `\n      }`;
     }
 
@@ -189,17 +189,17 @@ function genShallowModel(seed: number): string {
         : "";
 
     parts.push(
-      `      aggregate ${agg}${crudish} {\n${decls}${optional}${derived}${invariant}${contains}${create}${ops}\n      }\n` +
-        `      repository ${agg}s for ${agg}${reads}`,
+      `      aggregate ${agg}${crud} {\n${decls}${optional}${derived}${invariant}${contains}${create}${ops}\n      }\n` +
+        reads,
     );
   }
   return `system Fuzz${seed} {
   subdomain S {
-    context C with scaffoldHandlers {
+    context C has handlers {
 ${enumDecl}${parts.join("\n")}
     }
   }
-  api A with scaffoldApi(of: S)
+  api A has routes(of: S)
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable d { platform: __PLATFORM__ contexts: [C] dataSources: [st] serves: A port: 4000 }
@@ -269,7 +269,7 @@ export type OpSpec = { name: string; field: string; literal: string; preconditio
 
 export type AggSpec = {
   name: string;
-  crudish: boolean;
+  crud: boolean;
   fields: FieldSpec[];
   derived: { name: string; from: string } | null;
   /** `ruleName` is not decoration: a NAMED invariant is what makes the
@@ -281,7 +281,7 @@ export type AggSpec = {
   invariant: { field: string; ruleName: string | null } | null;
   part: PartSpec | null;
   op: OpSpec | null;
-  /** Hand-written `create` over one field, emitted when `crudish` is false. */
+  /** Hand-written `create` over one field, emitted when `crud` is false. */
   createField: string | null;
   finds: FindSpec[];
 };
@@ -410,7 +410,7 @@ function emitAgg(agg: AggSpec): string {
         return (
           head +
           `\n      queryHandler Get${crit}(v: ${f.fieldType}): ${agg.name} {` +
-          `\n        if let x = ${repo}.find(${crit}(v)) { return x } else { notFound "not_found" }` +
+          `\n        if let x = ${agg.name}.find(${crit}(v)) { return x } else { notFound "not_found" }` +
           `\n      }`
         );
       }
@@ -418,14 +418,14 @@ function emitAgg(agg: AggSpec): string {
       return (
         head +
         `\n      queryHandler List${crit}(v: ${f.fieldType}): ${ret} {` +
-        `\n        let r = ${repo}.all(${crit}(v))\n        return r\n      }`
+        `\n        let r = ${agg.name}.all(${crit}(v))\n        return r\n      }`
       );
     })
     .join("");
   return (
-    `      aggregate ${agg.name}${agg.crudish ? " with crudish" : ""} {\n` +
+    `      aggregate ${agg.name}${agg.crudish ? " has crud" : ""} {\n` +
     `${decls}${derived}${invariant}${part}${create}${op}\n      }\n` +
-    `      repository ${repo} for ${agg.name}${reads}`
+    reads
   );
 }
 
@@ -518,11 +518,11 @@ export function emitModel(spec: ModelSpec): string {
   ].filter((s) => s !== "");
   return `system Fuzz${spec.seed} {
   subdomain S {
-    context C with scaffoldHandlers {
+    context C has handlers {
 ${decls.join("\n")}
     }
   }
-  api A with scaffoldApi(of: S)
+  api A has routes(of: S)
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable ${spec.deployName} { platform: __PLATFORM__ contexts: [C] dataSources: [st] serves: A port: 4000 }
@@ -587,10 +587,10 @@ function genDeepSpec(seed: number): ModelSpec {
     // — and the corpus they generate — do not move.
     r();
 
-    const crudish = r() < 0.6;
+    const crud = r() < 0.6;
     aggs.push({
       name,
-      crudish,
+      crud,
       fields,
       derived:
         strField !== undefined && r() < 0.4 ? { name: "display", from: strField.name } : null,
@@ -617,7 +617,7 @@ function genDeepSpec(seed: number): ModelSpec {
               };
             })()
           : null,
-      createField: crudish ? null : (fields[0] as FieldSpec).name,
+      createField: crud ? null : (fields[0] as FieldSpec).name,
       finds,
     });
   }

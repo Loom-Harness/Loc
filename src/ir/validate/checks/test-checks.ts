@@ -449,6 +449,9 @@ function unsupportedE2EStmtKind(s: TestStmtIR): string | null {
     // An `as { … }` line switches the principal; a ui block carrying one is
     // `loom.e2e-principal-ui`.
     case "principal":
+    // An `in { org }` line sets the operating org (`loom.tenancy-test-org-context-placement`
+    // refuses it in a ui block).
+    case "org-context":
       return null;
     default:
       return s.kind;
@@ -864,7 +867,7 @@ function checkMagicCall(
   //
   // The ROUTING answer is the one that survives, because it is the one that
   // names the fix — for `destroy` on an aggregate with no canonical destroy it
-  // says *add `with crudish`, or an unnamed `destroy { }`; a NAMED destroy is a
+  // says *add `has crud`, or an unnamed `destroy { }`; a NAMED destroy is a
   // domain command and gets no DELETE route*, where this arm can only list what
   // else exists.  So this arm defers whenever that check will speak, and speaks
   // itself for everything it does not reach (a projection verb, a workflow, a

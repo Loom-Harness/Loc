@@ -19,33 +19,76 @@ export const segments = [
   "share",
   "access",
   "with",
+  "partnership",
 ] as const;
 
 export const messages = {
+  "loom.tenancy-test-org-key-unknown": (p: { key: unknown }) =>
+    `an \`in { … }\` line takes \`org: <seeded org label>\` and \`reason: "…"\`, each once; \`${p.key}\` is not one of them.`,
+  "loom.tenancy-test-org-context-placement": (p: { test: unknown }) =>
+    `test '${p.test}': an \`in { … }\` line sets the operating org of a \`test e2e\` against a backend; ` +
+    `it has no meaning in any other test.`,
+  "loom.tenancy-test-org-no-tenancy": (p: { test: unknown }) =>
+    `test '${p.test}': \`in { org }\` needs a system with a tenant registry.`,
+  "loom.tenancy-test-org-missing": (p: { test: unknown }) =>
+    `test '${p.test}': an \`in { … }\` line names its org: \`in { org: <seeded org name> }\`.`,
+  "loom.tenancy-test-org-unknown": (p: { test: unknown; org: unknown }) =>
+    `test '${p.test}': \`in { org: ${p.org} }\` names no org: no row of the registry's \`seed\` block is ` +
+    `labelled \`${p.org}\` (\`Org ${p.org} { id: "…", … }\`) with a literal \`id\`, or several are.`,
+  // ----------------------------------------------------------------------
+  // src/language/validators/seed.ts
+  // ----------------------------------------------------------------------
+  "loom.tenancy-source-unknown": (p: { deployable: unknown; word: unknown }) =>
+    `deployable '${p.deployable}': \`tenant: ${p.word} "…"\` is not a source.  Write \`user.<claim>\`, ` +
+    `\`header "<name>"\` or \`path "<param>"\`.`,
+  "loom.tenancy-source-needs-auth": (p: { deployable: unknown; source: unknown }) =>
+    `deployable '${p.deployable}' takes its org from a ${p.source}, which only names the org: the name ` +
+    `must pass the org-switch gate (membership, share record, registry rung), so the deployable needs ` +
+    `\`auth: required\`.`,
+  "loom.tenancy-source-no-tenancy": (p: { deployable: unknown }) =>
+    `deployable '${p.deployable}' declares \`tenant:\` but the system declares no tenancy.  Add a tenant ` +
+    `registry, or remove the clause.`,
+  "loom.tenancy-claim-disagreement": (p: {
+    deployable: unknown;
+    claim: unknown;
+    first: unknown;
+    firstClaim: unknown;
+  }) =>
+    `deployable '${p.deployable}' names its org by \`tenant: user.${p.claim}\`, but deployable ` +
+    `'${p.first}' names it by \`tenant: user.${p.firstClaim}\`.  A tenancy reads one token claim: ` +
+    `name the same claim on both.`,
+  "loom.tenancy-source-frontend": (p: { deployable: unknown }) =>
+    `deployable '${p.deployable}' is not a backend, so it has no request to name an org: ` +
+    `\`tenant:\` belongs on the backend deployable.`,
+  "loom.tenancy-tenant-missing": (p: { deployable: unknown; claim: unknown }) =>
+    `deployable '${p.deployable}' serves tenant data but declares no \`tenant:\`.  Say how a request ` +
+    `names its org: \`tenant: user.${p.claim}\` (the token claim), \`tenant: header "x-tenant"\` or ` +
+    `\`tenant: path "org"\`.`,
+  "loom.tenancy-registry-remote-unsupported": (p: { deployable: unknown; registry: unknown }) =>
+    `deployable '${p.deployable}' takes its org from a header or path but does not host the tenant ` +
+    `registry '${p.registry}': resolving an org through another deployable is not supported.  Host the ` +
+    `registry's context here, or take the org from the token claim.`,
   "loom.cross-tenant-rung-ungated": (p: { source: unknown }) =>
-    `\`${p.source}\`: a \`crossTenant\` rung shows every tenant's rows to the callers it admits, so it ` +
+    `\`${p.source}\`: the registry rung lets the callers it admits into every org, so it ` +
     `must say which callers: add \`when <condition on currentUser>\`.`,
   "loom.tenantless-tenant-work#create": (p: { reactor: unknown; event: unknown; what: unknown }) =>
     `${p.reactor} reacts to '${p.event}', which carries no tenant, and creates a '${p.what}' ` +
     `outside a tenant scope: the row has no tenant to belong to.  Wrap the work in ` +
-    `\`as tenant o { … }\` over the registry row or tenant-owned row whose tenant it is for.`,
+    `\`with organizationContext.org = o.tenantId { … }\` over the row whose org it is for.`,
   "loom.tenantless-tenant-work#emit": (p: { reactor: unknown; event: unknown; what: unknown }) =>
     `${p.reactor} reacts to '${p.event}', which carries no tenant, and raises the tenant event ` +
     `'${p.what}' outside a tenant scope, where it would carry no tenant.  Raise it inside ` +
-    `\`as tenant o { … }\`, or declare it \`event ${p.what} crossTenant\`.`,
+    `\`with organizationContext.org = o.tenantId { … }\`, or make it a shared event (drop its \`is tenantOwned\`).`,
   "loom.tenantless-tenant-work#send": (p: { reactor: unknown; event: unknown; what: unknown }) =>
     `${p.reactor} reacts to '${p.event}', which carries no tenant, and sends '${p.what}' outside ` +
-    `a tenant scope.  Send it inside \`as tenant o { … }\`.`,
+    `a tenant scope.  Send it inside \`with organizationContext.org = o.tenantId { … }\`.`,
   "loom.tenantless-tenant-work#read": (p: { reactor: unknown; event: unknown; what: unknown }) =>
-    `${p.reactor} reacts to the \`crossTenant\` event '${p.event}' and reads '${p.what}' outside a ` +
+    `${p.reactor} reacts to the shared event '${p.event}' and reads '${p.what}' outside a ` +
     `tenant scope: with no tenant the read matches nothing.  Read it under \`ignoring tenantOwned\` ` +
-    `(every tenant's rows), or inside \`as tenant o { … }\`.`,
-  "loom.tenant-scope-outside-tenantless": (p: { body: unknown }) =>
-    `\`as tenant\` in ${p.body}: the body already runs in its caller's tenant.  A tenant scope ` +
-    `belongs to a tenant-less body — a reaction to a timer tick or a \`crossTenant\` event.`,
+    `(every tenant's rows), or inside \`with organizationContext.org = o.tenantId { … }\`.`,
   "loom.with-provider#current-user": (_p: Record<string, never>) =>
-    "`with currentUser = …` is not available yet: the service-principal form (`user X`) it takes " +
-    "has no declaration.  Use `with organizationContext.org = <org id> { … }`.",
+    "`with currentUser = …` takes `cause` (the user whose request raised the event) or a service " +
+    "principal the system declares (`user Janitor { role: janitor }`).",
   "loom.with-provider#unknown": (p: { provider: unknown }) =>
     `\`with ${p.provider} = …\`: only \`organizationContext.org\` and \`currentUser\` can be ` +
     "reconfigured by `with`.",
@@ -61,18 +104,12 @@ export const messages = {
     `\`with organizationContext.org = …\` in ${p.body}: the frame already has an org, and the block ` +
     "replaces it.  An explicit, audited escape hatch (every entry writes an `org-override` line " +
     "naming provider, value, site and `causedBy`).",
-  "loom.tenant-scope-row": (p: { aggregate: unknown }) =>
-    `\`as tenant\` over a '${p.aggregate}' row: it names no tenant.  Scope over a registry row ` +
-    `(its own tenant) or a tenant-owned row read under \`ignoring tenantOwned\`.`,
-  "loom.tenant-scope-without-tenancy": (p: { system: unknown }) =>
-    `\`as tenant\` in system '${p.system}', which declares no \`tenancy by …\`: there is no tenant ` +
-    `to run as.`,
   "loom.cross-tenant-event-raised": (p: { event: unknown; place: unknown }) =>
-    `'${p.place}' raises the \`crossTenant\` event '${p.event}'.  A cross-tenant event is raised ` +
-    `only by its timer, a \`crossTenant\` aggregate, or a reaction to another \`crossTenant\` event — ` +
-    `never from one tenant's request or reaction.`,
+    `'${p.place}' raises the shared event '${p.event}', which carries no org.  A shared event is ` +
+    `raised only by its timer, a shared aggregate, or a reaction to another shared event — never ` +
+    `from tenant data; mark it \`is tenantOwned\` to give it the raising row's org.`,
   "loom.cross-tenant-event-ui": (p: { ui: unknown; event: unknown }) =>
-    `ui '${p.ui}' listens to the \`crossTenant\` event '${p.event}'.  Tenants see only the ` +
+    `ui '${p.ui}' listens to the shared event '${p.event}', which carries no org.  Tenants see only the ` +
     `per-tenant events it fans out into; listen to one of those.`,
   "loom.share-create-ungated": (p: { source: unknown; aggregate: unknown; record: unknown }) =>
     `\`${p.source}\` grants write on '${p.aggregate}' through '${p.record}', so creating a ` +
@@ -96,7 +133,7 @@ export const messages = {
     `'${p.owner}.${p.field}' references the tenant-scoped aggregate '${p.target}' of context ` +
     `'${p.targetContext}', which has no table beside '${p.context}': the write cannot check that the ` +
     `referenced row belongs to the caller's tenant, so any id is stored as given.  Move the ` +
-    `reference into '${p.targetContext}' beside '${p.target}', or reference \`crossTenant\` or ` +
+    `reference into '${p.targetContext}' beside '${p.target}', or reference shared or ` +
     `registry data instead, or declare the field \`unchecked\` (\`${p.field}: ${p.target} id unchecked\`) to store ` +
     `the id as given.  (An error under \`enforcement: denyByDefault\`; a warning under ` +
     `\`enforcement: opt\`.)`,
@@ -114,43 +151,69 @@ export const messages = {
     `Host '${p.targetContext}' in '${p.deployable}' on the ` +
     `same storage as '${p.context}', move the reference into '${p.targetContext}' beside ` +
     `'${p.target}', carry a value the model owns instead of the id, or declare the field ` +
-    `\`unchecked\` (\`${p.field}: ${p.target} id unchecked\`) to store the id as given.  (An error under \`enforcement: denyByDefault\`; a warning under \`enforcement: opt\`.)`,
+    `\`unchecked\` (\`${p.field}: ${p.target} id unchecked\`) to store the id as given.`,
   // ----------------------------------------------------------------------
   // `shareable` (D-SHARING) — src/macros/expander.ts and
   // src/ir/validate/checks/policy-scope-checks.ts
   // ----------------------------------------------------------------------
   "loom.shareable-no-tenancy": (p: { name: unknown }) =>
-    `aggregate '${p.name}' is \`shareable\`, but the system declares no \`tenancy by user.<claim> of <Registry>\`: ` +
+    `aggregate '${p.name}' is \`shareable\`, but the system declares no \`tenancy using <Registry>\` block: ` +
     `a share names its grantee by registry org, and visibility beyond one's org needs an org to start from.  ` +
     `Declare the tenancy, or drop \`shareable\`.`,
+  "loom.share-partners-not-partnership": (p: {
+    name: unknown;
+    partners: unknown;
+    registry: unknown;
+  }) =>
+    `aggregate '${p.name}' is shared with \`partners: ${p.partners}\`, but '${p.partners}' is not the tenancy's ` +
+    `partnership: two orgs are partners by the rows of the aggregate \`partnership using\` binds.  Write ` +
+    `\`partnership using ${p.partners}(manage: <permission>)\` in the \`tenancy using ${p.registry} { … }\` block, or ` +
+    `drop \`partners:\` to share inside the org.`,
   "loom.shareable-not-tenant-owned": (p: { name: unknown }) =>
     `aggregate '${p.name}' is \`shareable\` but not \`tenantOwned\`: its rows are already visible to every ` +
-    `caller, so a share opens nothing.  Add \`with tenantOwned\`, or drop \`shareable\`.`,
+    `caller, so a share opens nothing.  Add \`is tenantOwned\`, or drop \`shareable\`.`,
   // ----------------------------------------------------------------------
   // `tenantMembership` — src/macros/stdlib/tenantMembership/tenantMembership.ts
   // ----------------------------------------------------------------------
   "loom.tenant-membership-no-tenancy": (p: { name: unknown }) =>
-    `aggregate '${p.name}' is a \`tenantMembership\`, but the system declares no \`tenancy by user.<claim> of <Registry>\`: ` +
+    `aggregate '${p.name}' is a \`tenantMembership\`, but the system declares no \`tenancy using <Registry>\` block: ` +
     `a membership is one row per tenant the user belongs to, and without a tenancy there is no tenant to hold it in.  ` +
     `Declare the tenancy, or drop \`tenantMembership\`.`,
   "loom.tenant-membership-not-tenant-owned": (p: { name: unknown }) =>
     `aggregate '${p.name}' is a \`tenantMembership\` but not \`tenantOwned\`: a membership belongs to one tenant, ` +
-    `and erasing a user fans out across those tenants.  Add \`with tenantOwned\`, or drop \`tenantMembership\`.`,
-  "loom.tenant-membership-no-readers": (p: { name: unknown }) =>
-    `aggregate '${p.name}' is a \`tenantMembership\` with no \`profileReaders\`: its \`name\` and \`email\` are served, ` +
-    `and a served sensitive field must say who reads it.  \`mask unless\` sees only \`currentUser\`, so name the policy: ` +
-    `\`tenantMembership(profileReaders: <Policy>)\`, where \`policy <Policy>(): bool = …\` holds for a caller allowed to read profiles.`,
+    `and erasing a user fans out across those tenants.  Add \`is tenantOwned\`, or drop \`tenantMembership\`.`,
+  "loom.tenant-membership-no-manage": (p: { name: unknown }) =>
+    `aggregate '${p.name}' is a \`tenantMembership\` with no \`manage\`: inviting, re-roling and removing members ` +
+    `is gated by a named permission that roles grant.  Write \`tenantMembership(manage: <permission>)\`, and grant ` +
+    `that permission to the roles that manage members in \`roles { … }\`.`,
+  "loom.tenant-membership-user-fields": (p: { name: unknown; missing: unknown }) =>
+    `aggregate '${p.name}' is a \`tenantMembership\`, but the \`user { … }\` block has no ${p.missing}: a member is ` +
+    `invited by e-mail, the invite binds on the first request whose token carries that e-mail, verified, and ` +
+    `managing members is gated by a permission.  Declare \`email: string\`, \`emailVerified: bool\` (the ` +
+    `\`email_verified\` claim) and \`permissions: string[]\` in \`user { … }\`.`,
+  // ----------------------------------------------------------------------
+  // `partnership` — src/macros/stdlib/partnership/partnership.macro.ts
+  // ----------------------------------------------------------------------
+  "loom.partnership-no-tenancy": (p: { name: unknown }) =>
+    `aggregate '${p.name}' is a \`partnership\`, but the system declares no \`tenancy using <Registry>\` block: ` +
+    `a partnership joins two orgs, and without a tenancy there are none.  Declare the tenancy, or drop the partnership.`,
+  "loom.partnership-not-bound": (p: { name: unknown; registry: unknown }) =>
+    `aggregate '${p.name}' applies \`partnership\` by hand.  A partnership is a binding of the tenancy: write ` +
+    `\`partnership using ${p.name}(manage: <permission>)\` in the \`tenancy using ${p.registry} { … }\` block.`,
+  "loom.partnership-not-tenant-owned": (p: { name: unknown }) =>
+    `aggregate '${p.name}' is bound by \`partnership using\` but is not \`tenantOwned\`: a partnership is one row ` +
+    `in each of the two orgs.  Add \`with tenantOwned\` to '${p.name}'.`,
   // ----------------------------------------------------------------------
   // `accessRecord` — src/ir/validate/checks/access-record-checks.ts
   // ----------------------------------------------------------------------
   "loom.access-record-required": (p: { registry: unknown }) =>
-    `the tenancy registry '${p.registry}' has a \`crossTenant\` read rule (a rung or a row rule), so a caller it admits may switch the ` +
+    `the tenancy registry '${p.registry}' has a read rung (\`allow on ${p.registry} when …\`), so a caller it admits may switch the ` +
     `operating org to an org other than its home org, and no aggregate records those switches.  ` +
-    `Declare one: \`aggregate AccessRecord with tenantOwned, accessRecord { }\`, with a \`policy { read AccessRecord ` +
+    `Declare one: \`aggregate AccessRecord is tenantOwned, accessRecord { }\`, with a \`policy { read AccessRecord ` +
     `requires … }\` that names who may read it.`,
   "loom.access-record-not-tenant-owned": (p: { name: unknown }) =>
     `aggregate '${p.name}' is an \`accessRecord\` but not \`tenantOwned\`: the record is written in the org the caller ` +
-    `switched into, and that org is the row's tenant.  Add \`with tenantOwned\`, or drop \`accessRecord\`.`,
+    `switched into, and that org is the row's tenant.  Add \`is tenantOwned\`, or drop \`accessRecord\`.`,
   "loom.access-record-wrong-context": (p: {
     name: unknown;
     context: unknown;
@@ -179,10 +242,10 @@ export const messages = {
   // never exist — a bootstrap that cannot start, which is not obvious from the
   // model and was not reported.
   "loom.tenant-registry-not-constructible": (p: { name: unknown }) =>
-    `'${p.name}' is the tenant registry ('tenancy by user.<claim> of ${p.name}') but nothing can ` +
+    `'${p.name}' is the tenant registry ('tenancy using ${p.name}') but nothing can ` +
     `create one: it declares no 'create', no workflow saves one, and no seed names it, so the ` +
     `generated API is read-only. A tenant's claim value IS a ${p.name} row's id, so with no way ` +
-    `to create one the first tenant can never exist. Add 'with crudish' (or declare a 'create') ` +
+    `to create one the first tenant can never exist. Add 'has crud' (or declare a 'create') ` +
     `to open the signup loop, or seed the registry if tenants are provisioned out of band.`,
 
   // ----------------------------------------------------------------------
@@ -203,8 +266,19 @@ export const messages = {
   // ----------------------------------------------------------------------
   // src/language/validators/tenancy.ts
   // ----------------------------------------------------------------------
-  "loom.tenancy-duplicate": (p: { name: unknown }) =>
-    `system '${p.name}' declares more than one 'tenancy by' line; keep just the first.`,
+  "loom.tenancy-block-duplicate": (p: { name: unknown }) =>
+    `subdomain '${p.name}' declares more than one \`tenancy using\` block.  A subdomain owns at most one ` +
+    `tenancy: keep one block and move every entry into it.`,
+  "loom.tenancy-block-registry-elsewhere": (p: { registry: unknown; subdomain: unknown }) =>
+    `\`tenancy using ${p.registry}\` sits in subdomain '${p.subdomain}', but '${p.registry}' is declared in ` +
+    `another subdomain.  The block lives in the subdomain that owns the registry: move it there.`,
+  "loom.tenancy-entry-kind": (p: { kind: unknown; kinds: unknown }) =>
+    `\`${p.kind} using …\` is not a tenancy binding.  A \`tenancy using\` block takes ${p.kinds}.`,
+  "loom.tenancy-entry-duplicate": (p: { kind: unknown }) =>
+    `\`${p.kind} using …\` appears twice in one \`tenancy using\` block.  A tenancy has one ${p.kind}: keep one entry.`,
+  "loom.tenancy-entry-unknown-aggregate": (p: { kind: unknown; name: unknown }) =>
+    `\`${p.kind} using ${p.name}\` names no aggregate of this system.  The entry binds an aggregate ` +
+    `the author declares: declare '${p.name}', or name an existing one.`,
   "loom.org-context-surface#member": (p: { shape: unknown }) =>
     `'${p.shape}' is not an operating-scope read — 'organizationContext' exposes exactly one ` +
     `member, 'organizationContext.org' (the id of the org this request operates in).  The ` +
@@ -250,7 +324,7 @@ export const messages = {
     `'enforcement: opt' checks nothing and 'requires true' satisfies ` +
     `'enforcement: denyByDefault' while still leaking.`,
   // A tenant-scoped fold row is keyed and read by the event's tenant; a
-  // `crossTenant` producer's event carries none, so one fold cannot mix them.
+  // shared event carries none, so one fold cannot mix them.
   // A query-time projection reads its `from <Projection>` source through the
   // raw-table query path, which carries no fold read scope.
   "loom.tenancy-projection-over-scoped-fold": (p: {
@@ -269,11 +343,40 @@ export const messages = {
     crossTenant: unknown;
     scoped: unknown;
   }) =>
-    `Projection '${p.ctxName}.${p.name}' folds events of crossTenant aggregate(s) ${p.crossTenant} ` +
-    `and of tenant-scoped producer(s) ${p.scoped}. A folded projection under 'tenancy by' ` +
-    `keys and reads its rows by the event's tenant, and a crossTenant event carries no tenant, ` +
+    `Projection '${p.ctxName}.${p.name}' folds the shared event(s) ${p.crossTenant} ` +
+    `and the tenant event(s) ${p.scoped}. A folded projection under a tenancy ` +
+    `keys and reads its rows by the event's tenant, and a shared event carries no tenant, ` +
     `so the two cannot share one read model. Split it into two projections: one over the ` +
-    `crossTenant events (exempt from tenant scoping) and one over the tenant-scoped events.`,
+    `shared events (exempt from tenant scoping) and one over the tenant events.`,
+  // A gate on shared data has no org to read the caller's role in.
+  "loom.tenancy-orgless-gate": (p: { name: unknown; site: unknown; read: unknown }) =>
+    `\`${p.site}\` gates the shared aggregate '${p.name}' on '${p.read}', but '${p.name}' is ` +
+    `read by every org: no org frames a request on it, so the caller's role in an org and the ` +
+    `operating org would admit or refuse them by whichever org the request arrived in. Gate it ` +
+    `on the token's permissions instead (\`currentUser.permissions.contains(…)\`).`,
+  "loom.tenancy-orgless-gate#workflow": (p: { name: unknown; read: unknown }) =>
+    `The read gate of workflow '${p.name}' reads '${p.read}', but a \`create\` of '${p.name}' ` +
+    `starts from a tick or a shared event, so some of its instances belong to no org and ` +
+    `the caller's role in an org or the operating org cannot decide who reads them. Gate it on ` +
+    `the token's permissions instead (\`currentUser.permissions.contains(…)\`).`,
+  "loom.tenancy-orgless-gate#dead-letter": (p: { site: unknown; read: unknown }) =>
+    `\`${p.site}\` gates the dead letters on '${p.read}', but a shared event on a durable ` +
+    `channel, or a reaction to a tick or a shared event, has no org, so a delivery parked ` +
+    `there belongs to no org and the ` +
+    `caller's role in an org or the operating org cannot decide who reads it. Gate the dead ` +
+    `letters on the token's permissions instead (\`currentUser.permissions.contains(…)\`).`,
+  // Org-less (shared) data is read by every org, so an id it holds into tenant
+  // data would show one org's row to every other org.
+  "loom.tenancy-orgless-ref": (p: {
+    kind: unknown;
+    owner: unknown;
+    field: unknown;
+    target: unknown;
+  }) =>
+    `The shared ${p.kind} '${p.owner}' is read by every org, but its field '${p.field}' ` +
+    `references the tenant-owned aggregate '${p.target}', so every org would see another org's ` +
+    `'${p.target}' ids. Move the reference into tenant data (a \`tenantOwned\` aggregate or a ` +
+    `tenant event), or reference the registry or other shared data instead.`,
 
   // ----------------------------------------------------------------------
   // src/ir/validate/checks/tenancy-checks.ts
@@ -286,8 +389,8 @@ export const messages = {
     `'auth: required' to '${p.dep}'.`,
   "loom.tenant-registry-without-tenancy": (p: { agg: unknown; name: unknown }) =>
     `aggregate '${p.agg}' implements 'tenantRegistry' but system '${p.name}' declares no ` +
-    `'tenancy by user.<claim> of <Registry>' line.  The registry marker is ` +
-    `only meaningful under a tenancy declaration — add it, or drop 'implements tenantRegistry'.`,
+    `'tenancy using <Registry>' block.  The registry marker is ` +
+    `only meaningful under a tenancy declaration — add it, or drop 'is tenantRegistry'.`,
   "loom.tenancy-registry-duplicate": (p: {
     name: unknown;
     length: unknown;
@@ -296,11 +399,11 @@ export const messages = {
   }) =>
     `system '${p.name}' has ${p.length} aggregates implementing 'tenantRegistry' ` +
     `(${p.registries}); the tenant registry is singular — ` +
-    `keep it on exactly one aggregate (the '${p.registryName}' named in 'tenancy by … of').`,
+    `keep it on exactly one aggregate (the '${p.registryName}' named in 'tenancy using').`,
   "loom.tenancy-registry-not-target": (p: { agg: unknown; registryName: unknown }) =>
     `aggregate '${p.agg}' implements 'tenantRegistry' but the tenancy registry is ` +
-    `'${p.registryName}' ('tenancy by … of ${p.registryName}').  The marker ` +
-    `belongs on the registry itself — move 'implements tenantRegistry' onto ` +
+    `'${p.registryName}' ('tenancy using ${p.registryName}').  The marker ` +
+    `belongs on the registry itself — move 'is tenantRegistry' onto ` +
     `'${p.registryName}'.`,
   "loom.tenancy-claim-type-mismatch": (p: {
     name: unknown;
@@ -318,34 +421,14 @@ export const messages = {
     `'${p.claimType}' but 'tenantOwned' provides 'tenantId: string' — the ` +
     `stamp/filter comparison mis-compiles typed backends.  Declare the claim as ` +
     `'${p.claimField}: string' (guid values round-trip as text).`,
-  "loom.tenancy-conflicting-stance": (p: { name: unknown }) =>
-    `aggregate '${p.name}' is marked both 'crossTenant' and 'with tenantOwned'; ` +
-    `the stances are mutually exclusive — keep exactly one.`,
   "loom.tenant-owned-without-tenancy": (p: { name: unknown; sysName: unknown }) =>
     `aggregate '${p.name}' implements 'tenantOwned' but system '${p.sysName}' ` +
-    `declares no 'tenancy by user.<claim> of <Registry>' line.  Add the tenancy ` +
-    `declaration, or drop 'with tenantOwned'.`,
-  "loom.cross-tenant-without-tenancy": (p: { name: unknown; sysName: unknown }) =>
-    `aggregate '${p.name}' is marked 'crossTenant' but system '${p.sysName}' ` +
-    `declares no 'tenancy by' line — there is no tenant scoping to opt out of, ` +
-    `so the flag has no effect.`,
+    `declares no 'tenancy using <Registry>' block.  Add the tenancy ` +
+    `declaration, or drop 'is tenantOwned'.`,
   "loom.tenancy-registry-marked": (p: { name: unknown; owned: unknown }) =>
     `aggregate '${p.name}' is the tenancy registry (named in ` +
-    `'tenancy by ... of ${p.name}') and must not be marked ` +
+    `'tenancy using ${p.name}') and must not be marked ` +
     `${p.owned} — the registry is ` +
-    `self-keyed; drop the marker.`,
-  "loom.tenancy-stance-unmarked": (p: { name: unknown }) =>
-    `aggregate '${p.name}' declares no tenancy stance; add ` +
-    `\`with tenantOwned\` (tenant data) or \`crossTenant\` (shared data).`,
-  "loom.tenancy-inherited-stance-conflict": (p: {
-    name: unknown;
-    base: unknown;
-    own: unknown;
-    baseMarker: unknown;
-  }) =>
-    `aggregate '${p.name}' declares \`${p.own}\` but its abstract base '${p.base}' ` +
-    `declares \`${p.baseMarker}\` — a subtype cannot take the opposite tenancy stance ` +
-    `from its base. A base's stance and capabilities apply to every subtype, so ` +
-    `'${p.name}' would be both tenant data and shared data. Drop \`${p.own}\` from ` +
-    `'${p.name}', or move \`${p.baseMarker}\` off the base and onto the subtypes that want it.`,
+    `self-keyed: each row is an org, not tenant data.  Drop the marker, or, when a ` +
+    `\`has multitenancy\` context applies it, move the registry to a context of its own.`,
 } satisfies Record<string, MessageEntry>;

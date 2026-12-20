@@ -21,7 +21,7 @@ import { CORPUS } from "../fixtures/corpus/manifest.js";
 export function sastCorpusFeatures(): { id: string; backends: readonly Backend[] }[] {
   return CORPUS.filter((f) => {
     const src = corpusSourceFor(f.id, f.backends[0]!);
-    return /\bauth\s*\{|\btenancy by\b|\btenantOwned\b|\bpolicy\s*\{|\bmask unless\b|\bignoring\b|currentUser\./.test(
+    return /\bauth\s*\{|\btenancy using\b|\btenantOwned\b|\bpolicy\s*\{|\bmask unless\b|\bignoring\b|currentUser\./.test(
       src,
     );
   }).map((f) => ({ id: f.id, backends: f.backends }));

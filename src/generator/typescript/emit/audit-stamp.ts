@@ -228,7 +228,7 @@ export function renderAuditStampHelper(
 
 /** Why a tenant-owned insert with neither a principal nor a tenant fails. */
 const TENANTLESS_WRITE_MESSAGE =
-  "Forbidden: this write runs outside any request and tenant frame, so the row would carry no tenant. Run tenant work inside `as tenant o { … }`.";
+  "Forbidden: this write runs outside any request and tenant frame, so the row would carry no tenant. Run tenant work inside `with organizationContext.org = o.tenantId { … }`.";
 
 function renderAggregateStamps(
   agg: EnrichedAggregateIR,

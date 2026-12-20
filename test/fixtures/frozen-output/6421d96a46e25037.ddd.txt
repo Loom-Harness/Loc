@@ -11,7 +11,7 @@
 // (test/e2e/generated-dotnet-build.test.ts) and `tsc + tsup`
 // (test/e2e/generated-build.test.ts).
 subdomain Shopping {
-context Shopping with scaffoldHandlers {
+context Shopping has handlers {
 
   enum CartStatus { Open, CheckedOut }
 
@@ -20,17 +20,17 @@ context Shopping with scaffoldHandlers {
     invariant nameIsRequired: name.trim().length > 0
 
     // Explicit canonical create — makes the aggregate constructible
-    // without `crudish` (whose canonical `destroy` would require a hard
+    // without `crud` (whose canonical `destroy` would require a hard
     // delete the document/embedded-shape repositories don't yet emit).
     create(name: string) { name := name }
   }
 
-  aggregate Cart shape: document {
+  aggregate Cart {
     customerId: Customer id
     status: CartStatus
     contains items: CartItem[]
 
-    // Explicit canonical create (see Customer) — no crudish destroy on a
+    // Explicit canonical create (see Customer) — no crud destroy on a
     // document-shaped aggregate.
     create(customerId: Customer id, status: CartStatus) {
       customerId := customerId
@@ -71,21 +71,19 @@ context Shopping with scaffoldHandlers {
     }
   }
 
-  repository Carts for Cart { }
   criterion CartsByCustomer(customerId: Customer id) of Cart = this.customerId == customerId
 
-  repository Customers for Customer { }
 
   // shape: embedded — the root (customerId, label) stays queryable
   // columns; the contained WishItem parts fold into a JSONB column.
-  aggregate Wishlist shape: embedded {
+  aggregate Wishlist {
     customerId: Customer id
     label: string check labelMustBeAtMostEightyCharacters: label.length <= 80
     contains items: WishItem[]
 
     invariant labelIsRequired: label.trim().length > 0
 
-    // Explicit canonical create (see Customer) — no crudish destroy on an
+    // Explicit canonical create (see Customer) — no crud destroy on an
     // embedded-shaped aggregate.
     create(customerId: Customer id, label: string) {
       customerId := customerId
@@ -102,7 +100,6 @@ context Shopping with scaffoldHandlers {
     }
   }
 
-  repository Wishlists for Wishlist { }
   criterion WishlistsByCustomer(customerId: Customer id) of Wishlist = this.customerId == customerId
 }
 }
@@ -110,7 +107,7 @@ context Shopping with scaffoldHandlers {
 // The deployment: one node backend hosting the context, persisted to postgres.
 system Shopping {
   storage db { type: postgres }
-  resource shoppingState { for: Shopping, kind: state, use: db }
-  api ShoppingApi with scaffoldApi(of: Shopping)
+  resource shoppingState { for: Shopping, kind: state, use: db, shape: { Cart: document, Wishlist: embedded } }
+  api ShoppingApi has routes(of: Shopping)
   deployable shopping { platform: dotnet, contexts: [Shopping], dataSources: [shoppingState], serves: ShoppingApi }
 }

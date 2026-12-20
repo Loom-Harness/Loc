@@ -19,7 +19,7 @@ import { snake } from "../../util/naming.js";
 
 /** Standard CRUD action/define names the Phoenix backend emits for a served
  *  aggregate (list/get/create/update/destroy).  A public operation whose
- *  snake name collides with one of these (e.g. crudish's canonical `update`)
+ *  snake name collides with one of these (e.g. crud's canonical `update`)
  *  is the **canonical cross-backend form** — Hono/.NET serve it as
  *  `POST /<plural>/:id/<op>` with a per-op request schema (`UpdateXRequest`),
  *  and the conformance gate compares that schema across backends.  Phoenix

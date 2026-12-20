@@ -10,8 +10,8 @@
 // invariant (`... when ...`) exercises the `if guard do ... end` shape.
 system Catalog {
   subdomain Core {
-    context Shop with scaffoldHandlers {
-      aggregate Product with crudish {
+    context Shop has handlers {
+      aggregate Product has crud {
         name: string
         price: int
         sku: string
@@ -29,10 +29,9 @@ system Catalog {
           name := newName
         }
       }
-      repository Products for Product { }
     }
   }
-  api CatalogApi with scaffoldApi(of: Core)
+  api CatalogApi has routes(of: Core)
   storage pg { type: postgres }
   resource productState { for: Shop, kind: state, use: pg }
   deployable api {

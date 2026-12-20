@@ -52,19 +52,13 @@ export function renderAppShell(
   pack: LoadedPack,
   hasScaffoldHome: boolean = true,
   outOfShellRoutes: import("./preparers/app-shell.js").ExtraPageRoute[] | undefined = undefined,
-  /** step 2: pre-built named-layout VMs (slot JSX + route
-   *  buckets), and the deduped pack imports those slots need. */
+  /** One entry per area `frame:` (walked markup + route bucket), and the
+   *  deduped pack imports that markup needs. */
   namedLayouts:
     | ReadonlyArray<{
         name: string;
-        hasHeader: boolean;
-        headerJsx: string;
-        hasSidebar: boolean;
-        sidebarJsx: string;
-        hasFooter: boolean;
-        footerJsx: string;
         usesNavigate: boolean;
-        /** Any slot renders a gated `NavLink`: the wrapper binds `currentUser`. */
+        /** The frame renders a gated `NavLink`: the wrapper binds `currentUser`. */
         usesCurrentUser?: boolean;
         routes: import("./preparers/app-shell.js").ExtraPageRoute[];
         frameJsx?: string;

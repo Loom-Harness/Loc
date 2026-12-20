@@ -32,11 +32,10 @@ const BARE = `context Sales {
 const TWO_UIS = `system Shop {
   context Orders {
     aggregate Order { name: string }
-    repository Orders for Order { }
   }
   storage primary { type: postgres }
   resource ordersState { for: Orders, kind: state, use: primary }
-  api ShopApi with scaffoldApi(of: Orders)
+  api ShopApi has routes(of: Orders)
   ui Admin {
     area Back {
       page AdminBoard {

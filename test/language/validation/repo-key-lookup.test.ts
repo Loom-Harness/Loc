@@ -14,12 +14,11 @@ import { parseString } from "../../_helpers/parse.js";
 
 const model = (body: string, agg = "unique (sku)  unique (region, name)") => `
   system S { subdomain M { context C {
-    aggregate Product with crudish, softDeletable {
+    aggregate Product is softDeletable has crud {
       sku: string  name: string  region: string  price: int
       ${agg}
       operation reprice(to: int) { price := to }
     }
-    repository Products for Product { }
     workflow w {
       create(s: string, n: string, r: string) {
         ${body}
@@ -39,15 +38,15 @@ async function errors(src: string) {
 
 describe("natural-key reads — accepted", () => {
   it("a single-column tuple", async () => {
-    expect(await errors(model("let p = Products.getBy(sku: s)\np.reprice(1)"))).toEqual([]);
+    expect(await errors(model("let p = Product.getBy(sku: s)\np.reprice(1)"))).toEqual([]);
   });
 
   it("a composite tuple, in either argument order", async () => {
     expect(
       await errors(
-        model(`let p = Products.getBy(region: r, name: n)
+        model(`let p = Product.getBy(region: r, name: n)
         p.reprice(1)
-        let q = Products.getBy(name: n, region: r)
+        let q = Product.getBy(name: n, region: r)
         q.reprice(2)`),
       ),
     ).toEqual([]);
@@ -56,13 +55,13 @@ describe("natural-key reads — accepted", () => {
   it("findBy as an `if let` source, with `ignoring`", async () => {
     expect(
       await errors(
-        model("if let p = Products.findBy(sku: s) ignoring softDeletable { p.reprice(1) }"),
+        model("if let p = Product.findBy(sku: s) ignoring softDeletable { p.reprice(1) }"),
       ),
     ).toEqual([]);
   });
 
   it("getBy bound by a `let`, with `ignoring *`", async () => {
-    expect(await errors(model("let p = Products.getBy(sku: s) ignoring *\np.reprice(1)"))).toEqual(
+    expect(await errors(model("let p = Product.getBy(sku: s) ignoring *\np.reprice(1)"))).toEqual(
       [],
     );
   });
@@ -71,9 +70,8 @@ describe("natural-key reads — accepted", () => {
     const src = `
       system S { subdomain M { context C {
         abstract aggregate Item { sku: string  unique (sku) }
-        aggregate Book extends Item with crudish { title: string  operation retitle(t: string) { title := t } }
-        repository Books for Book { }
-        workflow w { create(s: string) { let b = Books.getBy(sku: s)
+        aggregate Book extends Item has crud { title: string  operation retitle(t: string) { title := t } }
+        workflow w { create(s: string) { let b = Book.getBy(sku: s)
           b.retitle("x") } }
       }}}`;
     expect(await errors(src)).toEqual([]);
@@ -82,9 +80,9 @@ describe("natural-key reads — accepted", () => {
 
 describe("ignoring on a loop iterable", () => {
   it("parses (the rule is shared with `if let`) but is refused there", async () => {
-    const src = model("for y in Products.all(Cheap) ignoring * { y.reprice(2) }").replace(
-      "repository Products for Product { }",
-      "repository Products for Product { }\n    criterion Cheap of Product = price < 10",
+    const src = model("for y in Product.all(Cheap) ignoring * { y.reprice(2) }").replace(
+      "workflow w {",
+      "criterion Cheap of Product = price < 10\n    workflow w {",
     );
     const d = await errors(src);
     expect(d.map((x) => x.code)).toContain("loom.ignoring-clause-placement");
@@ -93,7 +91,7 @@ describe("ignoring on a loop iterable", () => {
 
 describe("loom.repo-key-not-unique", () => {
   it("names a column no tuple covers, and suggests the closest tuple", async () => {
-    const d = await errors(model("let p = Products.getBy(skew: s)\np.reprice(1)"));
+    const d = await errors(model("let p = Product.getBy(skew: s)\np.reprice(1)"));
     expect(d.map((x) => x.code)).toEqual(["loom.repo-key-not-unique"]);
     expect(d[0]!.message).toContain("(skew) is not a declared unique key of 'Product'");
     expect(d[0]!.message).toContain("Its unique keys are (sku), (region, name).");
@@ -101,13 +99,13 @@ describe("loom.repo-key-not-unique", () => {
   });
 
   it("suggests the tuple sharing the most columns", async () => {
-    const d = await errors(model("if let p = Products.findBy(name: n, price: 1) { p.reprice(1) }"));
+    const d = await errors(model("if let p = Product.findBy(name: n, price: 1) { p.reprice(1) }"));
     expect(d.map((x) => x.code)).toEqual(["loom.repo-key-not-unique"]);
     expect(d[0]!.message).toContain("Did you mean 'Products.findBy(region: …, name: …)'?");
   });
 
   it("says so when the aggregate declares no key at all", async () => {
-    const d = await errors(model("let p = Products.getBy(sku: s)\np.reprice(1)", ""));
+    const d = await errors(model("let p = Product.getBy(sku: s)\np.reprice(1)", ""));
     expect(d.map((x) => x.code)).toEqual(["loom.repo-key-not-unique"]);
     expect(d[0]!.message).toContain("'Product' declares no 'unique (…)' key.");
   });
@@ -115,38 +113,36 @@ describe("loom.repo-key-not-unique", () => {
 
 describe("loom.repo-key-incomplete", () => {
   it("names the missing column of a partial tuple", async () => {
-    const d = await errors(model("let p = Products.getBy(name: n)\np.reprice(1)"));
+    const d = await errors(model("let p = Product.getBy(name: n)\np.reprice(1)"));
     expect(d.map((x) => x.code)).toEqual(["loom.repo-key-incomplete"]);
     expect(d[0]!.message).toContain("names part of the unique key (region, name)");
     expect(d[0]!.message).toContain("but not 'region'");
   });
 
   it("refuses a positional argument", async () => {
-    const d = await errors(model("let p = Products.getBy(s)\np.reprice(1)"));
+    const d = await errors(model("let p = Product.getBy(s)\np.reprice(1)"));
     expect(d.map((x) => x.code)).toEqual(["loom.repo-key-incomplete"]);
     expect(d[0]!.message).toContain("takes NAMED arguments");
   });
 });
 
-// A tenant-scoped key — `unique (tenantId, number)`, the shape
-// `loom.unique-missing-tenant-scope` asks for — is named WITHOUT `tenantId`:
+// A tenant-scoped key — `unique (tenantId, number)` — is named WITHOUT `tenantId`:
 // the tenant floor pins that column, and the author has no value to pass.  A
 // read that drops the floor spans tenants, so it still names the whole tuple.
 const tenantModel = (body: string) => `
   system S {
     user { id: guid  tenantId: string }
-    tenancy by user.tenantId of Organization
     subdomain M {
+      tenancy using Organization
       context C {
-        aggregate Invoice with tenantOwned, crudish {
+        aggregate Invoice is tenantOwned has crud {
           number: string  amountDue: int
           unique (tenantId, number)
           operation pay() { amountDue := 0 }
         }
-        repository Invoices for Invoice { }
         workflow w { create(n: string) { ${body} } }
       }
-      context A { aggregate Organization with crudish { name: string }  policy { write Organization requires currentUser.isSystem } }
+      context A { aggregate Organization has crud { name: string }  policy { write Organization requires currentUser.isSystem } }
     }
   }`;
 

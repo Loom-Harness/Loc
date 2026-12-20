@@ -1,6 +1,6 @@
 // `loom.serves-context-unhosted` and `loom.api-no-surface`: a deployable that
 // `serves:` an api must host what the api serves, and an api must declare a
-// surface at all.  A deployable serving `api AApi with scaffoldApi(of: A)` while
+// surface at all.  A deployable serving `api AApi has routes(of: A)` while
 // hosting only subdomain B's contexts is refused, as is a route to an unhosted
 // context, and `api Floating` (no `with`, no `route`) is refused too.
 
@@ -10,17 +10,16 @@ import { lowerModel } from "../../src/ir/lower/lower.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { parseString } from "../_helpers/parse.js";
 
-const sys = (deployables: string, apis = "api AApi with scaffoldApi(of: A)") => `
+const sys = (deployables: string, apis = "api AApi has routes(of: A)") => `
 system S {
   subdomain A {
-    context Ca with scaffoldHandlers {
-      aggregate Foo with crudish { name: string }
-      repository Foos for Foo { }
+    context Ca has handlers {
+      aggregate Foo has crud { name: string }
       commandHandler Echo(text: string): string { return text }
     }
-    context Ca2 with scaffoldHandlers { aggregate Baz with crudish { name: string } repository Bazs for Baz { } }
+    context Ca2 has handlers { aggregate Baz has crud { name: string } }
   }
-  subdomain B { context Cb { aggregate Bar with crudish { name: string } repository Bars for Bar { } } }
+  subdomain B { context Cb { aggregate Bar has crud { name: string } } }
   ${apis}
   storage pg { type: postgres }
   resource caState { for: Ca, kind: state, use: pg }
@@ -38,7 +37,7 @@ async function irDiags(src: string) {
 }
 
 describe("loom.serves-context-unhosted", () => {
-  it("refuses a node deployable serving a scaffoldApi api whose contexts it hosts none of", async () => {
+  it("refuses a node deployable serving a routes api whose contexts it hosts none of", async () => {
     const hits = await irDiags(
       sys(`deployable be { platform: node, contexts: [Cb], dataSources: [cbState], serves: AApi, port: 3000 }
   deployable ab { platform: node, contexts: [Ca, Ca2], dataSources: [caState, ca2State], port: 3001, serves: none }`),
@@ -56,7 +55,7 @@ describe("loom.serves-context-unhosted", () => {
     ]);
   });
 
-  it("refuses a frozen deployable serving a scaffoldApi api whose subdomain it hosts none of", async () => {
+  it("refuses a frozen deployable serving a routes api whose subdomain it hosts none of", async () => {
     const hits = await irDiags(
       sys(`deployable be { platform: dotnet, contexts: [Cb], dataSources: [cbState], serves: AApi, port: 3000 }
   deployable ab { platform: node, contexts: [Ca, Ca2], dataSources: [caState, ca2State], serves: none port: 3001 }`),
@@ -108,10 +107,10 @@ describe("loom.serves-context-unhosted", () => {
 const scaffolded = (apis: string, contexts: string, ds: string) => `
 system S {
   subdomain A {
-    context Ca with scaffoldHandlers { aggregate Foo with crudish { name: string } repository Foos for Foo { } }
-    context Ca2 with scaffoldHandlers { aggregate Baz with crudish { name: string } repository Bazs for Baz { } }
+    context Ca has handlers { aggregate Foo has crud { name: string } }
+    context Ca2 has handlers { aggregate Baz has crud { name: string } }
   }
-  subdomain B { context Cb with scaffoldHandlers { aggregate Bar with crudish { name: string } repository Bars for Bar { } } }
+  subdomain B { context Cb has handlers { aggregate Bar has crud { name: string } } }
   ${apis}
   storage pg { type: postgres }
   resource caState { for: Ca, kind: state, use: pg }
@@ -124,7 +123,7 @@ system S {
 
 describe("loom.serves-context-unhosted — one diagnostic per unhosted context", () => {
   it("names every route of a scaffolded api's unhosted context in one diagnostic", async () => {
-    const hits = await irDiags(scaffolded("api AApi with scaffoldApi(of: A)", "Cb", "cbState"));
+    const hits = await irDiags(scaffolded("api AApi has routes(of: A)", "Cb", "cbState"));
     // Ca and Ca2 are both unhosted: two diagnostics, not one per route.
     expect(hits.map((h) => h.message.match(/context '(\w+)'/)![1]).sort()).toEqual(["Ca", "Ca2"]);
     expect(hits[0]!.message).toContain("routes 'GET /");
@@ -133,9 +132,7 @@ describe("loom.serves-context-unhosted — one diagnostic per unhosted context",
 
   it("lets a deployable hosting some of the subdomain's contexts serve their share", async () => {
     // Ca is hosted, Ca2 is not: one api split across deployables is legal.
-    expect(await irDiags(scaffolded("api AApi with scaffoldApi(of: A)", "Ca", "caState"))).toEqual(
-      [],
-    );
+    expect(await irDiags(scaffolded("api AApi has routes(of: A)", "Ca", "caState"))).toEqual([]);
   });
 });
 
@@ -150,7 +147,7 @@ describe("loom.serves-route-duplicate", () => {
 
   it("refuses two apis scaffolding the same subdomain on one deployable, once per pair", async () => {
     const hits = await dupes(
-      scaffolded("api X with scaffoldApi(of: B)\n  api Y with scaffoldApi(of: B)", "Cb", "cbState"),
+      scaffolded("api X has routes(of: B)\n  api Y has routes(of: B)", "Cb", "cbState"),
     );
     expect(hits).toHaveLength(1);
     expect(hits[0]!.message).toContain("from both api 'X' and api 'Y'");
@@ -177,7 +174,7 @@ describe("loom.serves-route-duplicate", () => {
     expect(
       await dupes(
         scaffolded(
-          "api X with scaffoldApi(of: A)\n  api Y with scaffoldApi(of: B)",
+          "api X has routes(of: A)\n  api Y has routes(of: B)",
           "Ca, Cb",
           "caState, cbState",
         ),
@@ -192,7 +189,7 @@ describe("loom.api-no-surface", () => {
 
   it("refuses an api with no `with` and no `route`", async () => {
     const { diagnostics } = await parseString(
-      sys(deployable, "api AApi with scaffoldApi(of: A)\n  api Floating"),
+      sys(deployable, "api AApi has routes(of: A)\n  api Floating"),
     );
     const hits = diagnostics.filter((d) => d.code === "loom.api-no-surface");
     expect(hits).toHaveLength(1);
@@ -200,7 +197,7 @@ describe("loom.api-no-surface", () => {
     expect(hits[0]!.message).toContain("api 'Floating' declares no surface");
     // One diagnostic at the cause: the IR-level unserved warning is not repeated.
     const { model } = await parseString(
-      sys(deployable, "api AApi with scaffoldApi(of: A)\n  api Floating"),
+      sys(deployable, "api AApi has routes(of: A)\n  api Floating"),
       {
         validate: false,
       },
@@ -211,8 +208,8 @@ describe("loom.api-no-surface", () => {
 
   it("accepts each of the three surface sources", async () => {
     for (const api of [
-      "api AApi with scaffoldApi(of: A)",
-      "api AApi with scaffoldApi(of: A)",
+      "api AApi has routes(of: A)",
+      "api AApi has routes(of: A)",
       'api AApi { route POST "/echo/{text}" -> Ca.Echo }',
     ]) {
       const { diagnostics } = await parseString(sys(deployable, api));

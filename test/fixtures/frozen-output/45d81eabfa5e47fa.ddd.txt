@@ -1,15 +1,14 @@
 
 system Track {
-  api TrackApi with scaffoldApi(of: Ops)
+  api TrackApi has routes(of: Ops)
   subdomain Ops {
-    context Fld with scaffoldHandlers {
-      aggregate Asset with crudish {
+    context Fld has handlers {
+      aggregate Asset has crud {
         label: string
         serial: guid
         batch: guid?
         operation retag(serial: guid) { this.serial := serial }
       }
-      repository Assets for Asset
     }
   }
   storage db { type: postgres }

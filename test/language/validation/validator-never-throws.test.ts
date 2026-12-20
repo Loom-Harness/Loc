@@ -89,7 +89,6 @@ const HOSTILE_INPUTS: Record<string, string> = {
             invariant code.matches("\\"leading-quote")
             derived display: string = code
           }
-          repository As for A { }
         }
       }
     }
@@ -99,10 +98,9 @@ const HOSTILE_INPUTS: Record<string, string> = {
       subdomain M {
         context C {
           aggregate A { name: string  derived display: string = name }
-          repository As for A { }
         }
       }
-      ui W with scaffold(subdomains: [M]) { }
+      ui W has scaffold(subdomains: [M]) { }
       deployable api { platform: node, contexts: [C], port: 3000, serves: none
 }
       deployable web { platform: web, targets: api, ui: W, design: "no-such-pack", port: 3001 }
@@ -152,10 +150,9 @@ describe("validator fault isolation — the fuzz gate never lets a throw escape"
               invariant code.matches("\\"leading-quote")
               derived display: string = code
             }
-            repository As for A { }
           }
         }
-        ui W with scaffold(subdomains: [M]) { }
+        ui W has scaffold(subdomains: [M]) { }
         deployable api { platform: "bogus-platform", contexts: [C], port: 3000 }
         deployable web { platform: web, targets: api, ui: W, design: "no-such-pack", port: 3001 }
       }

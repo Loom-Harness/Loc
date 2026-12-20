@@ -50,27 +50,27 @@ function sources(dir: string): string[] {
 
 const MODEL = (membership: boolean) => `
 system S {
-  user { id: string  tenantId: string  email: string? }
-  tenancy by user.tenantId of Org
+  user { id: string  tenantId: string  email: string?  emailVerified: bool?  permissions: string[] }
   subdomain M {
+    tenancy using Org
+    permissions { membersManage }
     sensitivity { pii }
-    context C with scaffoldHandlers {
-      aggregate Org with crudish { name: string }
+    context C has handlers {
+      aggregate Org has crud { name: string }
       ${
         membership
           ? `policy Readers(): bool = currentUser.email != null
-      aggregate Member with tenantOwned, tenantMembership(profileReaders: Readers) { }`
+      aggregate Member is tenantOwned has tenantMembership(manage: membersManage, profileReaders: Readers) { }`
           : ""
       }
-      aggregate Note audited with tenantOwned, crudish { body: string }
-      repository Notes for Note { }
+      aggregate Note audited is tenantOwned has crud { body: string }
       policy { write Org requires currentUser.tenantId == "root" }
     }
   }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  api A with scaffoldApi(of: M)
-  deployable api { platform: node contexts: [C] dataSources: [st] serves: A port: 3000 auth: required }
+  api A has routes(of: M)
+  deployable api { platform: node contexts: [C] dataSources: [st] serves: A port: 3000 auth: required tenant: user.tenantId }
 }
 `;
 

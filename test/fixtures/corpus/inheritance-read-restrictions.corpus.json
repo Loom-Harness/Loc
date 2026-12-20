@@ -1,17 +1,17 @@
 {
   "//": "Gate for D-EF-TPH-ROOT-READS (docs/decisions).",
-  "title": "inheritance (TPH + TPC) × a subtype capability × a subtype-only-column filter × `ignoring` × polymorphic base reads × `tenantOwned` across two tenants",
+  "title": "inheritance (TPH + TPC) \u00d7 a subtype capability \u00d7 a subtype-only-column filter \u00d7 `ignoring` \u00d7 polymorphic base reads \u00d7 `tenantOwned` across two tenants",
   "doc": "inheritance",
   "backends": "ALL",
-  "note": "The behavioural answer key of epic #3954, which every backend's ORM-native rework (#3960–#3965) is proven against.  Every backend builds it; a leg that still gets a crossing wrong boots it as a tracked expected failure (`BEHAVIOURAL_XFAIL`, test/behavioral/registers.mjs).",
+  "note": "The behavioural answer key of epic #3954, which every backend's ORM-native rework (#3960\u2013#3965) is proven against.  Every backend builds it; a leg that still gets a crossing wrong boots it as a tracked expected failure (`BEHAVIOURAL_XFAIL`, test/behavioral/registers.mjs).",
   "apiCaller": {
-    "//": "`handler-triad`'s whole api is explicit `route … -> Sales.<Handler>` bindings, and all five are now driven (`api.sales.echo(…)` &c) along with the aggregate's two collection reads.  These two are what is left: `Order` declares no `crudish` and no author-declared create, so there is no `POST /api/orders` and no row to address.  See `R.noCreateRoute`. The #3954 fixture's tenant registry exists only so `tenancy … of Organization` resolves; it declares no create, so its collection read is driven (empty) and the id-taking read has no row to address.",
+    "//": "`handler-triad`'s whole api is explicit `route \u2026 -> Sales.<Handler>` bindings, and all five are now driven (`api.sales.echo(\u2026)` &c) along with the aggregate's two collection reads.  These two are what is left: `Order` declares no `crud` and no author-declared create, so there is no `POST /api/orders` and no row to address.  See `R.noCreateRoute`. The #3954 fixture's tenant registry exists only so `tenancy \u2026 of Organization` resolves; it declares no create, so its collection read is driven (empty) and the id-taking read has no row to address.",
     "uncalled": {
-      "getOrganizationById": "noCreateRoute"
+      "route:GET /api/organizations/{id}": "getById"
     }
   },
   "authzGate": {
-    "//": "The #3954 inheritance fixture.  Every gate is the tenant floor and there is no `requires`, so the in-tenant unauthorized principal is correctly ALLOWED.  Its tenancy statements are the ladder's cross-tenant rungs — a 404 by id, and the seeded row ABSENT from a 2xx collection read (`rowVisible`) — which this census does not count as refusals.",
+    "//": "The #3954 inheritance fixture.  Every gate is the tenant floor and there is no `requires`, so the in-tenant unauthorized principal is correctly ALLOWED.  Its tenancy statements are the ladder's cross-tenant rungs \u2014 a 404 by id, and the seeded row ABSENT from a 2xx collection read (`rowVisible`) \u2014 which this census does not count as refusals.",
     "create POST /api/cars": "sharedTenancyIdentity",
     "create POST /api/dispatchers": "sharedTenancyIdentity",
     "create POST /api/drivers": "sharedTenancyIdentity",
@@ -49,10 +49,12 @@
     "explicitHandler POST /api/drivers/{id}/restore": "sharedTenancyIdentity",
     "explicitHandler POST /api/dispatchers/{id}/update": "sharedTenancyIdentity",
     "explicitHandler GET /api/trucks/{id}": "sharedTenancyIdentity",
-    "explicitHandler POST /api/drivers/{id}/update": "sharedTenancyIdentity"
+    "explicitHandler POST /api/drivers/{id}/update": "sharedTenancyIdentity",
+    "explicitHandler GET /api/organizations/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/organizations": "sharedTenancyIdentity"
   },
   "authzLadder": {
-    "//": "The tenant floor on BOTH inheritance layouts (#3954): every read path of a TPH subtype (the restricted `Car`, the plain sibling `Truck`), of a TPC subtype (`Driver`) and of each abstract base's polymorphic read, re-read as tenant `globex` after `acme` seeds.  A collection read answers 200 either way, so its arm asserts the seeded row is ABSENT from the body; `byPlateAnyTenant` is the one surface that `ignoring tenantOwned`, so there the foreign tenant must SEE it — the control that proves the absent arms can fail.",
+    "//": "The tenant floor on BOTH inheritance layouts (#3954): every read path of a TPH subtype (the restricted `Car`, the plain sibling `Truck`), of a TPC subtype (`Driver`) and of each abstract base's polymorphic read, re-read as tenant `globex` after `acme` seeds.  A collection read answers 200 either way, so its arm asserts the seeded row is ABSENT from the body; `byPlateAnyTenant` is the one surface that `ignoring tenantOwned`, so there the foreign tenant must SEE it \u2014 the control that proves the absent arms can fail.",
     "seed": {
       "path": "/api/cars",
       "body": {
@@ -62,7 +64,7 @@
     },
     "gated": [
       {
-        "label": "TPH subtype — a foreign tenant's by-id read",
+        "label": "TPH subtype \u2014 a foreign tenant's by-id read",
         "method": "GET",
         "path": "/api/cars/{id}",
         "arms": {
@@ -73,7 +75,7 @@
         }
       },
       {
-        "label": "TPH subtype — a foreign tenant's collection read",
+        "label": "TPH subtype \u2014 a foreign tenant's collection read",
         "method": "GET",
         "path": "/api/cars",
         "arms": {
@@ -88,7 +90,7 @@
         }
       },
       {
-        "label": "TPH subtype — a foreign tenant's declared find",
+        "label": "TPH subtype \u2014 a foreign tenant's declared find",
         "method": "GET",
         "path": "/api/cars/by_plate?p=LADDER-C",
         "arms": {
@@ -99,7 +101,7 @@
         }
       },
       {
-        "label": "TPH subtype — `ignoring tenantOwned` lets a foreign tenant see the row",
+        "label": "TPH subtype \u2014 `ignoring tenantOwned` lets a foreign tenant see the row",
         "method": "GET",
         "path": "/api/cars/by_plate_any_tenant?p=LADDER-C",
         "arms": {
@@ -114,7 +116,7 @@
         }
       },
       {
-        "label": "TPH base — a foreign tenant's polymorphic by-id read",
+        "label": "TPH base \u2014 a foreign tenant's polymorphic by-id read",
         "method": "GET",
         "path": "/api/vehicles/{id}",
         "arms": {
@@ -125,7 +127,7 @@
         }
       },
       {
-        "label": "TPH base — a foreign tenant's polymorphic collection read",
+        "label": "TPH base \u2014 a foreign tenant's polymorphic collection read",
         "method": "GET",
         "path": "/api/vehicles",
         "arms": {
@@ -140,7 +142,7 @@
         }
       },
       {
-        "label": "TPH sibling — a foreign tenant's collection read",
+        "label": "TPH sibling \u2014 a foreign tenant's collection read",
         "seed": {
           "path": "/api/trucks",
           "body": {
@@ -162,7 +164,7 @@
         }
       },
       {
-        "label": "TPH sibling — a foreign tenant's update",
+        "label": "TPH sibling \u2014 a foreign tenant's update",
         "seed": {
           "path": "/api/trucks",
           "body": {
@@ -183,7 +185,7 @@
         }
       },
       {
-        "label": "TPC subtype — a foreign tenant's by-id read",
+        "label": "TPC subtype \u2014 a foreign tenant's by-id read",
         "seed": {
           "path": "/api/drivers",
           "body": {
@@ -201,7 +203,7 @@
         }
       },
       {
-        "label": "TPC subtype — a foreign tenant's collection read",
+        "label": "TPC subtype \u2014 a foreign tenant's collection read",
         "seed": {
           "path": "/api/drivers",
           "body": {
@@ -223,7 +225,7 @@
         }
       },
       {
-        "label": "TPC base — a foreign tenant's polymorphic collection read",
+        "label": "TPC base \u2014 a foreign tenant's polymorphic collection read",
         "seed": {
           "path": "/api/drivers",
           "body": {
@@ -250,6 +252,6 @@
       "unauthorized": 200,
       "authorized": 200
     },
-    "anonymousNote": "dev-stub verifier accepts every request — no anonymous caller exists"
+    "anonymousNote": "dev-stub verifier accepts every request \u2014 no anonymous caller exists"
   }
 }

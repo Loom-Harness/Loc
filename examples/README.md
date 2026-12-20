@@ -22,7 +22,7 @@ surfaced in the playground dropdown, live under `web/src/examples/`.
 | `svelte-shop.ddd` | a themed system with a Svelte frontend |
 | `document.ddd` | the three saving shapes: relational, `document`, `embedded` |
 | `event-sourcing.ddd` | an event-sourced ledger aggregate (`apply` folds over an event stream) |
-| `lifecycle.ddd` | canonical CRUD lifecycle via `crudish` (hard-delete paths) |
+| `lifecycle.ddd` | canonical CRUD lifecycle via `crud` (hard-delete paths) |
 | `timers.ddd` | `timerSource` — time as an event source |
 | `seeding.ddd` | database seeding, top-level context form |
 | `tasks-vanilla.ddd` | plain Phoenix + Ecto on `platform: elixir` |

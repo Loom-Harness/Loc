@@ -325,7 +325,7 @@ export const examples: LoomExample[] = [
     label: "OIDC auth (real verifier, in-browser IdP)",
     source: oidcAuthSystemSource,
     blurb:
-      "`auth { oidc }` with a `requires` permission gate and `tenancy by user.tenantId`: the backend runs its generated OIDC verifier against the playground's identity provider, and the Auth tab mints tokens for the dev realm's personas.",
+      "`auth { oidc }` with a `requires` permission gate and a tenancy whose deployable reads `tenant: user.tenantId`: the backend runs its generated OIDC verifier against the playground's identity provider, and the Auth tab mints tokens for the dev realm's personas.",
   },
   {
     id: "banking-system",
@@ -360,7 +360,7 @@ export const examples: LoomExample[] = [
     label: "Inheritance & event sourcing (Hono + React)",
     source: inheritanceSystemSource,
     blurb:
-      "Abstract aggregate + two `extends` subtypes mapped Table-Per-Hierarchy (`inheritanceUsing: sharedTable`) with an auto-emitted polymorphic reader, plus an event-sourced aggregate (`persistedAs: eventLog` + `apply`) whose truth is its event stream.",
+      "Abstract aggregate + two `extends` subtypes mapped Table-Per-Hierarchy (`inheritanceUsing: { PaymentMethod: sharedTable }` on the binding) with an auto-emitted polymorphic reader, plus an event-sourced aggregate (`persistedAs: eventLog` + `apply`) whose truth is its event stream.",
   },
   {
     id: "auth-capabilities",
@@ -374,7 +374,7 @@ export const examples: LoomExample[] = [
     label: "Persistence shapes & primitives (.NET)",
     source: persistenceShapesSource,
     blurb:
-      "Table-Per-Concrete inheritance (`inheritanceUsing: ownTable`) with an auto-emitted polymorphic reader, `shape: document` + `shape: embedded` storage, and the `money` and `json` primitive types. Files-only.",
+      "Table-Per-Concrete inheritance (`inheritanceUsing: { Account: ownTable }` on the binding) with an auto-emitted polymorphic reader, `shape: { Receipt: document }` + `shape: { TagList: embedded }` storage, and the `money` and `json` primitive types. Files-only.",
   },
   {
     id: "extern-showcase",

@@ -6,12 +6,12 @@
 // nor an appended event (workflow.md § Reactor failures).
 system EsWorkflowBody {
   subdomain Billing {
-    context Billing with scaffoldHandlers {
+    context Billing has handlers {
       event OrderPlaced { order: Order id, note: string? }
       event Billed { order: Order id, amount: int }
       event Noted { order: Order id }
 
-      aggregate Order with crudish {
+      aggregate Order has crud {
         status: string
         total: int
         note: string?
@@ -25,7 +25,6 @@ system EsWorkflowBody {
           status := "Billed"
         }
       }
-      repository Orders for Order { }
 
       channel BillingEvents {
         carries: [OrderPlaced, Billed, Noted]
@@ -42,7 +41,7 @@ system EsWorkflowBody {
         billed: int
         noted: bool
         create(p: OrderPlaced) by p.order {
-          let o = Orders.get(p.order)
+          let o = Order.get(p.order)
           o.markBilled()
           precondition o.total < 100
           emit Billed { order: p.order, amount: o.total }
@@ -58,7 +57,7 @@ system EsWorkflowBody {
     }
   }
 
-  api BillingApi with scaffoldApi(of: Billing)
+  api BillingApi has routes(of: Billing)
   storage pg { type: postgres }
   resource billingState { for: Billing, kind: state, use: pg }
   deployable d {

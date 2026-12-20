@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import { parseString } from "../../_helpers/parse.js";
 
 const ctx = (body: string) => `
-  system S { user { role: string } }
+  system S { roles { manager } user { role: string } }
   context Sales {
     enum OrderStatus { Draft, Confirmed, Closed }
     aggregate Customer { active: bool  region: string }
@@ -14,8 +14,6 @@ const ctx = (body: string) => `
       status: OrderStatus
       operation close() { status := Closed }
     }
-    repository Customers for Customer { }
-    repository Orders for Order { }
     ${body}
   }
 `;
@@ -26,7 +24,7 @@ describe("validator — criterion", () => {
       ctx(`
         criterion ActiveCustomer of Customer = active
         criterion InRegion(r: string) of Customer = region == r
-        criterion HasManagerRole of bool = currentUser.role == "manager"
+        criterion HasManagerRole of bool = currentUser.role == manager
       `),
     );
     expect(errors).toEqual([]);
@@ -82,8 +80,6 @@ describe("validator — criterion", () => {
       context Sales {
         aggregate Customer { active: bool }
         aggregate Order { total: int  invariant ActiveCustomer }
-        repository Customers for Customer { }
-        repository Orders for Order { }
         criterion ActiveCustomer of Customer = active
       }
     `);

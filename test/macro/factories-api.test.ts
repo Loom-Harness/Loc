@@ -327,7 +327,6 @@ describe("cross-decl helpers (aggregatesIn / workflowsIn)", () => {
           context Sales {
             aggregate Order { name: string operation go() {} }
             aggregate Customer { email: string operation go() {} }
-            repository Orders for Order { }
             workflow fulfil {
       create() { }
     }

@@ -1,0 +1,48 @@
+{
+  "title": "Effective permissions without membership \u2014 the token role's catalogue grants join the token's `permissions`; a role outside the catalogue grants nothing",
+  "doc": "auth",
+  "backends": [
+    "node"
+  ],
+  "frozenRefused": [
+    "dotnet",
+    "java",
+    "python",
+    "vanilla"
+  ],
+  "authzLadder": {
+    "//": [
+      "`close` requires `shop.ordersClose`, which only the `manager` role grants.  Neither harness principal holds it: the unauthorized one carries a role no catalogue declares, and the authorized one's `agent` role is outside this catalogue, so it grants nothing either.  Both arms are 403."
+    ],
+    "seed": [
+      {
+        "path": "/api/orders",
+        "body": {
+          "title": "Ladder"
+        }
+      }
+    ],
+    "gated": [
+      {
+        "label": "close needs the manager role's grant",
+        "method": "POST",
+        "path": "/api/orders/{id}/close",
+        "body": {},
+        "arms": {
+          "anonymous": null,
+          "unauthorized": 403,
+          "authorized": 403
+        }
+      }
+    ],
+    "anonymousNote": "dev-stub verifier accepts every request \u2014 no anonymous caller exists"
+  },
+  "apiCaller": {
+    "//": "The fixture's subject is the token role's grants on `close`; the crud reads and writes the scenarios do not need are driven elsewhere.",
+    "uncalled": {
+      "route:POST /api/orders/{id}/update": "crudishUpdate",
+      "route:DELETE /api/orders/{id}": "destroy",
+      "route:GET /api/orders": "autoFindAll"
+    }
+  }
+}

@@ -19,12 +19,11 @@ const SRC = `
 
   system Sys {
     subdomain Ops {
-      context Ops with scaffoldHandlers {
+      context Ops has handlers {
         aggregate Task {
           title: string
           priority: Priority
         }
-        repository Tasks for Task {}
         workflow makeTask transactional {
           create(title: string) {
             let t = Task.create(title: title, priority: Normal)
@@ -32,7 +31,7 @@ const SRC = `
         }
       }
     }
-  api OpsApi with scaffoldApi(of: Ops)
+  api OpsApi has routes(of: Ops)
     storage primary { type: postgres }
     resource opsState { for: Ops, kind: state, use: primary }
     deployable api { platform: node

@@ -19,10 +19,9 @@ const SRC = `
       isDeleted: bool
       filter !this.isDeleted
     }
-    repository Docs for Doc { }
     criterion DocsBySubject(s: string) of Doc = subject == s
     queryHandler ListBySubject(s: string): Doc[] {
-      let r = Docs.all(DocsBySubject(s))
+      let r = Doc.all(DocsBySubject(s))
       return r
     }
   }
@@ -76,10 +75,9 @@ describe("typescript generator — capability filter (contextFilters)", () => {
           isDeleted: bool
           filter NotDeleted
         }
-        repository Docs for Doc { }
         criterion DocsBySubject(s: string) of Doc = subject == s
         queryHandler ListBySubject(s: string): Doc[] {
-          let r = Docs.all(DocsBySubject(s))
+          let r = Doc.all(DocsBySubject(s))
           return r
         }
       }
@@ -107,7 +105,7 @@ describe("typescript generator — capability filter (contextFilters)", () => {
     const RETRIEVAL_SRC = `
 system T {
   subdomain S {
-    context Sales with scaffoldHandlers {
+    context Sales has handlers {
       criterion InCategory(c: string) of Doc = this.category == c
       aggregate Doc {
         subject: string
@@ -121,7 +119,7 @@ system T {
       }
     }
   }
-  api A with scaffoldApi(of: S)
+  api A has routes(of: S)
   storage pg { type: postgres }
   resource st { for: Sales, kind: state, use: pg }
   deployable d { platform: node, contexts: [Sales], dataSources: [st], serves: A, port: 4000 }
@@ -140,7 +138,7 @@ system T {
     const NOFILTER_SRC = `
 system T {
   subdomain S {
-    context Sales with scaffoldHandlers {
+    context Sales has handlers {
       criterion InCategory(c: string) of Doc = this.category == c
       aggregate Doc {
         subject: string
@@ -152,7 +150,7 @@ system T {
       }
     }
   }
-  api A with scaffoldApi(of: S)
+  api A has routes(of: S)
   storage pg { type: postgres }
   resource st { for: Sales, kind: state, use: pg }
   deployable d { platform: node, contexts: [Sales], dataSources: [st], serves: A, port: 4000 }
@@ -168,7 +166,6 @@ system T {
       `
       context Sales {
         aggregate Plain { subject: string }
-        repository Plains for Plain { }
         criterion PlainsBySubject(s: string) of Plain = subject == s
       }
     `,
@@ -192,17 +189,16 @@ const PRINCIPAL_SRC = `
 system Bank {
   user { id: string  tenantId: string }
   subdomain Core {
-    context Ledger with scaffoldHandlers {
+    context Ledger has handlers {
       aggregate Account {
         tenantId: string
         balance: int
         filter this.tenantId == currentUser.tenantId
       }
-      repository Accounts for Account { }
       criterion AccountsRich(min: int) of Account = balance >= min
     }
   }
-  api LedgerApi with scaffoldApi(of: Core)
+  api LedgerApi has routes(of: Core)
   storage pg { type: postgres }
   resource ledgerState { for: Ledger, kind: state, use: pg }
   deployable api { platform: node, contexts: [Ledger], dataSources: [ledgerState], serves: LedgerApi, auth: required, port: 4000 }

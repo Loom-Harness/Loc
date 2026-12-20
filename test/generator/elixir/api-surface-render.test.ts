@@ -22,27 +22,27 @@ import { elixirDocumentedOperations } from "../../_helpers/elixir-openapi-ops.js
 import { generateSystemFiles } from "../../_helpers/generate.js";
 import { buildLoomModel } from "../../_helpers/ir.js";
 
-/** Same surface as the python fidelity fixture — crudish (update), a
+/** Same surface as the python fidelity fixture — crud (update), a
  *  when-gated op (+probe), a gated optional find, an error-payload absence
  *  union find — PLUS an `api` block, without which the spec module is not
  *  emitted at all (this backend's spec is gated on `serves`). */
 const SOURCE = `
 system P {
+  roles { admin }
   subdomain D {
-    context Orders with scaffoldHandlers {
+    context Orders has handlers {
       error Missing { resource: string }
-      aggregate Order with crudish {
+      aggregate Order has crud {
         code: string
         status: string
         operation cancel() when status == "Open" { status := "Cancelled" }
       }
-      repository Orders for Order { }
       criterion OrdersByCode(code: string) of Order = this.code == code
       criterion OrdersByRef(ref: string) of Order = this.code == ref
-      policy { read Order requires currentUser.role == "admin" }
+      policy { read Order requires currentUser.role == admin }
     }
   }
-  api SalesApi with scaffoldApi(of: D) { }
+  api SalesApi has routes(of: D) { }
   user { id: string  role: string }
   storage pg { type: postgres }
   resource st { for: Orders, kind: state, use: pg }

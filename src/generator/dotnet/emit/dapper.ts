@@ -1734,7 +1734,7 @@ export function renderDapperRepository(
   //     ON CONFLICT UPDATE SET reads; the INSERT value of a column only onUpdate
   //     writes stays the aggregate's own value.
   // Neither mutates the in-memory aggregate (its stamped fields are private-set;
-  // the crudish update handler returns Unit, so no in-memory projection needs it).
+  // the crud update handler returns Unit, so no in-memory projection needs it).
   const stampRules = agg.contextStamps ?? [];
   const onCreateStamps = stampRules
     .filter((r) => stampEventsFor("insert").includes(r.event))

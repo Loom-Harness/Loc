@@ -14,13 +14,12 @@ aggregate disagree about who may read it.
 `policy { }` block, beside the `allow` / `deny` ladder:
 
 ```ddd
-repository Orders for Order
-policy { read Order requires currentUser.role == "clerk" }
+policy { read Order requires currentUser.role == clerk }
 ```
 
 - One rule per aggregate gates **every** read of it: the list and by-id routes,
   each declared find's route, the audit history read, and the scaffolded List
-  page. An exposure gate (`scaffoldPaged(requires:)`, a route / handler
+  page. An exposure gate (`pagedHandler(requires:)`, a route / handler
   `requires`) still ANDs on top.
 - Semantics are the old find gate's: evaluated before the load, 403, no
   existence oracle, `currentUser` and constants only

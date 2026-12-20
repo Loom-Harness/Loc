@@ -1,7 +1,7 @@
 
 system Shop {
   subdomain Sales {
-    context Ordering with scaffoldHandlers {
+    context Ordering has handlers {
       valueObject Cost { amount: decimal  currencyCode: string }
       aggregate Order {
         code: string
@@ -9,22 +9,21 @@ system Shop {
         placedAt: datetime
         operation cancel() { code := "x" }
       }
-      repository Orders for Order { }
       queryHandler GetTotal(orderId: Order id): Cost {
-        let o = Orders.get(orderId)
+        let o = Order.get(orderId)
         return o.total
       }
       queryHandler GetPlacedAt(orderId: Order id): datetime {
-        let o = Orders.get(orderId)
+        let o = Order.get(orderId)
         return o.placedAt
       }
       queryHandler GetAmount(orderId: Order id): decimal {
-        let o = Orders.get(orderId)
+        let o = Order.get(orderId)
         return o.total.amount
       }
     }
   }
-  api SalesApi with scaffoldApi(of: Sales) {
+  api SalesApi has routes(of: Sales) {
     route GET "/orders/{orderId}/total" -> Ordering.GetTotal
     route GET "/orders/{orderId}/placed" -> Ordering.GetPlacedAt
     route GET "/orders/{orderId}/amount" -> Ordering.GetAmount

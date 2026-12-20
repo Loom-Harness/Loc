@@ -20,7 +20,6 @@ const wrap = (derived: string): string => `
       entity Item { name: string  rank: int?  status: Status }
       ${derived}
     }
-    repository Racks for Rack { }
   }
 `;
 

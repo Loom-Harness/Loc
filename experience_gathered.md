@@ -1062,7 +1062,7 @@ fallback paths, and centralising AST construction. Lessons:
   wrappers (`mkProperty`, `mkTypeRef`, `mkStateField`, etc.) the macros
   call. Net: 29 `as unknown as <AstType>` casts in
   `factories.ts`/`ui-factories.ts` → 1 internal cast in `_mk.ts`. The
-  pattern then extended to `crudish.macro.ts` (PR #628) and the web
+  pattern then extended to `crud.macro.ts` (PR #628) and the web
   builder's AST construction sites (PR #638). Lesson: when a structural
   cast is genuinely needed (Langium AST types model the post-link
   state; pre-link literals legitimately lack `$container`), centralise
@@ -2836,7 +2836,7 @@ matching `useFieldArray` module hoist is emitted by the pack's **decls** templat
 - operation-form modal → `form-op-module.hbs`  (**missed**)
 - workflow form → `form-runs-decls.hbs`  (**missed**)
 
-A `crudish` aggregate's scaffolded Detail page hosts the Update **op** form, so an
+A `crud` aggregate's scaffolded Detail page hosts the Update **op** form, so an
 editable object array there rendered `itemsFields`/`appendItems` with no hoist →
 `TS2304: Cannot find name 'itemsFields'`. It slipped because the create form
 (New page) was the only leg with CI/test coverage — the reference example had no
@@ -3281,7 +3281,7 @@ Two smaller traps from the same session, both worth their own note:
 The one thing that DID survive was the one thing verified against fresh `main`
 rather than against memory of it: the G2 follow-up reproduced on `origin/main`
 *after* #2316 had supposedly closed G2, because that guard sits behind
-`applyDefaultVersioning`'s early return and the explicit `with versioned` path
+`applyDefaultVersioning`'s early return and the explicit `is versioned` path
 walks past it. **Corollary worth keeping: when a guard is added to a CALLER,
 check every other entry point into the callee it was guarding.**
 
@@ -3950,7 +3950,7 @@ The rules this pays for:
 
 ## 70. A macro's AST does not lower like the parser's — and a gate written against one rejects the other (2026-08-04)
 
-`scaffoldDashboard` stopped generating on `main`. Every `with scaffoldDashboard`
+`dashboard` stopped generating on `main`. Every `has dashboard`
 context died on the macro's OWN emitted projection:
 
     projection 'OrderTotals': 'select totalSum = sum(…)' aggregates a computed
@@ -3976,7 +3976,7 @@ output the emitters had been rendering correctly all along.
 - **Two sources produce IR: the parser and the macro layer.** A validator arm
   exercised only through `parseString` fixtures has seen half its input. When
   a gate constrains expression SHAPE, test it against a macro-built expression
-  too — the stdlib macros (`scaffold*`, `crudish`, `softDelete`) are a
+  too — the stdlib macros (`scaffold*`, `crud`, `softDelete`) are a
   second, equally real front end.
 - **`git checkout <commit-before-the-gate>` settles authorship in one command.**
   "Did I break this, or was it always broken?" is answerable, not arguable: the
@@ -5544,7 +5544,7 @@ Three things worth keeping:
    document, and only the last was recorded — four Validated documents then
    lingered for the life of the process. Isolation had made that invisible
    (the leak died with the file); shared, it crossed into the next file, whose
-   `aggregate Item with crudish` came back with **two** canonical `create`s
+   `aggregate Item has crud` came back with **two** canonical `create`s
    because the build now walked a stranger's leftover documents too. The
    helper is serialised and evicts every pending URI. The general lesson is
    §58's twin: a per-file sandbox is a cache with no invalidation story —
@@ -7087,3 +7087,34 @@ The playground boots each Node deployable in its own worker and one PGlite per
   drove the in-process SMTP fake with `execFileSync` hung: the fake listens in
   the same process, and a synchronous child blocks the loop it answers on. Drive
   an in-process fake with an async child (`execFile`), or from another process.
+
+## 142. Merge-queue and CI-infrastructure gotchas (2026-12-17)
+
+- **Docker Hub refuses runner pulls.** A `docker compose` / `docker run` /
+  `docker build` pull of `postgres:18-alpine` fails with "authentication
+  required – incorrect username or password", and every compose-booting gate
+  fails at once. `services:` containers already name `mirror.gcr.io`; the
+  daemon does not. Every job that pulls through the daemon runs
+  `.github/actions/docker-mirror` first. A new docker job without it is red
+  the next time Docker Hub throttles.
+- **A merge-queue head can finish every check and still not merge.** `pr-gate`
+  stays `in_progress` on the merge-group SHA when its last `workflow_run`
+  evaluation was cancelled (per-SHA concurrency) or skipped, so no final
+  verdict is posted and the queue stalls behind the head. Re-run that SHA's
+  "PR gate" run (the `merge_group` one); do not push or reopen.
+- **A queue entry that reads `merge_method: merge` is normal.** The ruleset's
+  merge-queue method is MERGE, so that method on an entry is the queue's own,
+  not a fault and not a stall cause. Request squash when arming (the PR rule
+  allows only squash).
+- **Reopening a PR keeps its stale state.** A same-SHA reopen inherits the
+  hold of the PR it replaces; a new commit enters at once. The cause of a
+  hold is found and reported, not routed around.
+- **Retargeting a stacked PR's base cancels its running checks.** The head
+  then shows cancelled runs and no verdict; re-run them after the retarget.
+- **A test that creates a Postgres role fails on a shared CI cluster.** Roles
+  are cluster-wide, so a leftover from an earlier run survives the database
+  drop. Create with `DROP ROLE IF EXISTS` first, and tolerate roles other
+  tests left.
+- **A conductor session near 500k tokens of context stops acting.** It reads,
+  plans and does not call tools. Rotate it at about 400k with a hand-off.
+

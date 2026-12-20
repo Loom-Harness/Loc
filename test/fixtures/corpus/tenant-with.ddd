@@ -14,37 +14,36 @@
 // The deployable platform is substituted per leg.
 system TenantWith {
   user { id: string  tenantId: string  role: string }
-
-  tenancy by user.tenantId of Org
+  roles { admin }
 
   subdomain Core {
-    context Billing with scaffoldHandlers {
-      aggregate Org with crudish {
+    tenancy using Org
+    context Billing has handlers {
+      aggregate Org has crud {
         name: string
       }
-      aggregate Invoice with tenantOwned, crudish {
+      aggregate Invoice is tenantOwned has crud {
         number: string
         amountDue: int
       }
-      aggregate Reminder with tenantOwned, crudish {
+      aggregate Reminder is tenantOwned has crud {
         invoice: string
         note: string
       }
-      aggregate Plan crossTenant with crudish {
+      aggregate Plan has crud {
         code: string
         operation reprice() {
           emit PlanRepriced { plan: this.id }
         }
       }
-      event PlanRepriced crossTenant { plan: Plan id }
+      event PlanRepriced { plan: Plan id }
 
-      repository Invoices for Invoice { }
       criterion Owing of Invoice = this.amountDue > 0
 
       workflow remind {
         plan: Plan id
         create(e: PlanRepriced) by e.plan {
-          let owing = Invoices.all(Owing) ignoring tenantOwned
+          let owing = Invoice.all(Owing) ignoring tenantOwned
           for o in owing {
             with organizationContext.org = o.tenantId {
               let reminder = Reminder.create(invoice: o.number, note: "repriced")
@@ -60,10 +59,10 @@ system TenantWith {
         return 1
       }
       // Who may found a tenant: the registry's create is the root-org create.
-      policy { write Org requires currentUser.role == "admin" }
+      policy { write Org requires currentUser.role == admin }
     }
   }
-  api CoreApi with scaffoldApi(of: Core) {
+  api CoreApi has routes(of: Core) {
     route POST "/remind-org" send Billing.RemindOrg
   }
   storage primary { type: postgres }
@@ -75,6 +74,7 @@ system TenantWith {
     serves: CoreApi
     port: 4000
     auth: required
+    tenant: user.tenantId
   }
 
   test e2e "a with block creates each reminder in the named org, from a reactor and from a request" against d {

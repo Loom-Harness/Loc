@@ -23,7 +23,6 @@ const MODEL = `system Shop {
         total: int
         operation close() {}
       }
-      repository OrderRepo for Order {}
     }
   }
   deployable api {

@@ -24,21 +24,11 @@
 // share when S is such a record of another share rule and every alternative
 // addresses the caller.
 //
-// A `crossTenant` rule reaches beyond the floor through the caller's level; it
-// must be ANCHORED IN TENANCY DATA: each alternative compares a column of the
-// row with the caller's tenancy claim or operating org, or holds a share
-// record as above.  The
-// identity provider alone (a role, a user id) never decides cross-tenant reach.
-//
 // When a share rule grants WRITE through S, S's every `create` must prove the
 // creator may write the shared row: a `requires` holding an
 // `exists X for write …`.
 
-import {
-  PRINCIPAL_CAUSED_BY,
-  PRINCIPAL_IS_SYSTEM,
-  PRINCIPAL_OPERATING_ORG,
-} from "../../util/principal.js";
+import { PRINCIPAL_CAUSED_BY, PRINCIPAL_IS_SYSTEM } from "../../util/principal.js";
 import type {
   AggregateIR,
   BoundedContextIR,
@@ -50,7 +40,7 @@ import { tenancySlot } from "../util/row-scope.js";
 import { TENANT_OWNED_TENANT_ID_FIELD } from "../util/tenant-stance.js";
 import { walkExprDeep, walkStmtsDeep } from "../util/walk.js";
 
-/** Why a row rule is not a proven share or anchored cross-tenant rule. */
+/** Why a row rule is not a proven share. */
 export type ShareProofFailure =
   /** An alternative holds no `exists` over a share record. */
   | { kind: "no-record" }
@@ -59,9 +49,7 @@ export type ShareProofFailure =
   /** The `exists` row names no caller. */
   | { kind: "unaddressed"; record: string }
   /** Someone outside its org may write the `exists` row. */
-  | { kind: "record-writable"; record: string }
-  /** A `crossTenant` alternative compares no tenancy data of the caller. */
-  | { kind: "no-tenancy-anchor" };
+  | { kind: "record-writable"; record: string };
 
 /** The share records a rule's alternatives go through, or why it fails. */
 export type ShareProof =
@@ -69,7 +57,7 @@ export type ShareProof =
   | { ok: false; failure: ShareProofFailure };
 
 /** The proof for one row rule of `ctx`.  `tenancyClaim` is the system's
- *  tenancy claim field (`tenancy by user.<claim>`). */
+ *  tenancy claim field (`tenant: user.<claim>`). */
 export function shareProof(
   rule: PolicyRowRuleIR,
   ctx: BoundedContextIR,
@@ -87,22 +75,17 @@ function proveRule(
   const records: string[] = [];
   for (const alt of alternatives(rule.where)) {
     const conjuncts = conjunctsOf(alt);
-    if (rule.crossTenant && conjuncts.some((c) => tenancyAnchor(c, tenancyClaim))) continue;
     const results = conjuncts.map((c) => recordOf(c, ctx));
     const found = results.find((r) => r.ok);
     if (found?.ok) {
       records.push(...found.records);
       continue;
     }
-    if (!rule.crossTenant && allowSelf && selfRecordRule(rule, ctx, tenancyClaim, alt)) continue;
+    if (allowSelf && selfRecordRule(rule, ctx, tenancyClaim, alt)) continue;
     const specific = results
       .map((r) => (r.ok ? undefined : r.failure))
       .find((f) => f !== undefined && f.kind !== "no-record");
-    return {
-      ok: false,
-      failure:
-        specific ?? (rule.crossTenant ? { kind: "no-tenancy-anchor" } : { kind: "no-record" }),
-    };
+    return { ok: false, failure: specific ?? { kind: "no-record" } };
   }
   return { ok: true, records: [...new Set(records)] };
 }
@@ -137,7 +120,7 @@ function selfRecordRule(
   const isRow = (x: ExprIR) => x.kind === "this";
   if (!conjunctsOf(alt).some((c) => addresses(c, isRow))) return false;
   return ctx.policyRowRules.some((other) => {
-    if (other === rule || other.aggregate === rule.aggregate || other.crossTenant) return false;
+    if (other === rule || other.aggregate === rule.aggregate) return false;
     const proof = proveRule(other, ctx, tenancyClaim, false);
     return proof.ok && proof.records.includes(rule.aggregate);
   });
@@ -192,25 +175,6 @@ function callerValue(x: ExprIR): boolean {
     x.receiver.refKind === "current-user" &&
     x.member !== PRINCIPAL_IS_SYSTEM &&
     x.member !== PRINCIPAL_CAUSED_BY
-  );
-}
-
-/** A conjunct tying the row to the caller's tenancy data: a column of the row
- *  compared with the tenancy claim or the operating org. */
-function tenancyAnchor(e: ExprIR, tenancyClaim: string | undefined): boolean {
-  const inner = e.kind === "paren" ? e.inner : e;
-  const column = (x: ExprIR) => x.kind === "member" && x.receiver.kind === "this";
-  if (inner.kind === "binary" && inner.op === "&&")
-    return tenancyAnchor(inner.left, tenancyClaim) || tenancyAnchor(inner.right, tenancyClaim);
-  if (inner.kind === "binary" && inner.op === "||")
-    return tenancyAnchor(inner.left, tenancyClaim) && tenancyAnchor(inner.right, tenancyClaim);
-  if (inner.kind !== "binary" || inner.op !== "==") return false;
-  const tenancy = (x: ExprIR) =>
-    callerValue(x) &&
-    x.kind === "member" &&
-    (x.member === tenancyClaim || x.member === PRINCIPAL_OPERATING_ORG);
-  return (
-    (column(inner.left) && tenancy(inner.right)) || (column(inner.right) && tenancy(inner.left))
   );
 }
 

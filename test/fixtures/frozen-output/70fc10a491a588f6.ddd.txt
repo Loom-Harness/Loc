@@ -1,21 +1,19 @@
 
   system Blog {
     subdomain Content {
-      context Posts with scaffoldHandlers {
+      context Posts has handlers {
         aggregate Tag {
           name: string
           derived display: string = name
         }
-        aggregate Post with crudish {
+        aggregate Post has crud {
           title: string
           tags: Tag id[]
           names: string[]
         }
-        repository Tags for Tag { }
-        repository Posts for Post { }
       }
     }
-    api PostsApi with scaffoldApi(of: Content)
+    api PostsApi has routes(of: Content)
     ui WebApp {
       framework: angular
       api Content: PostsApi

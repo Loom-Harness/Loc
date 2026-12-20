@@ -14,32 +14,30 @@
 // emitted on the Dapper deployable.
 
 system DapperTenant {
+  roles { admin }
   user { id: guid  tenantId: string  role: string }
 
-  tenancy by user.tenantId of Organization
-
-  api BillingApi with scaffoldApi(of: Core)
+  api BillingApi has routes(of: Core)
 
   subdomain Core {
-    context Billing with scaffoldHandlers {
-      aggregate Invoice with tenantOwned, auditable, crudish {
+    tenancy using Organization
+    context Billing has handlers {
+      aggregate Invoice is tenantOwned, auditable has crud {
         number:    string
         amountDue: int
       }
 
-      aggregate Organization with crudish {
+      aggregate Organization has crud {
         name: string
       }
 
-      repository Invoices for Invoice { }
       criterion InvoicesByNumber(n: string) of Invoice = this.number == n
       // find-predicate widening: `currentUser.<claim>` in a find `where`
       // lowers to a `@__cu_id` Dapper param bound from the ambient principal
       // (was gated by the Dapper find-predicate subset).
       criterion InvoicesMine of Invoice = this.createdBy == currentUser.id
-      repository Organizations for Organization { }
       // Who may found a tenant: the registry's create is the root-org create.
-      policy { write Organization requires currentUser.role == "admin" }
+      policy { write Organization requires currentUser.role == admin }
     }
   }
 
@@ -54,5 +52,6 @@ system DapperTenant {
     serves: BillingApi
     port: 8080
     auth: required
+    tenant: user.tenantId
   }
 }

@@ -11,9 +11,9 @@ import { generateSystemFiles } from "../../_helpers/index.js";
 const SRC = `
 system S {
   user { id: string  tenantId: string }
-  tenancy by user.tenantId of Org
   subdomain Core {
-    context C with scaffoldHandlers {
+    tenancy using Org
+    context C has handlers {
       aggregate Org {
         name: string
         create(name: string) {
@@ -21,28 +21,27 @@ system S {
           emit OrgNamed { by: currentUser.id }
         }
       }
-      event OrgNamed { by: string }
-      aggregate Kick crossTenant {
+      event OrgNamed is tenantOwned { by: string }
+      aggregate Kick {
         org: Org id
         create(org: Org id) { org := org  emit Kicked { org: org } }
       }
-      event Kicked crossTenant { org: Org id }
-      repository Orgs for Org { }
-      aggregate Plain with tenantOwned {
+      event Kicked { org: Org id }
+      aggregate Plain is tenantOwned {
         label: string
         create(label: string) { label := label }
       }
-      aggregate Stamp with tenantOwned {
+      aggregate Stamp is tenantOwned {
         label: string
         create(label: string) { label := label  emit Stamped { by: currentUser.id } }
       }
-      event Stamped { by: string }
+      event Stamped is tenantOwned { by: string }
       workflow Founding {
         org: Org id
         create(e: Kicked) by e.org {
-          let os = Orgs.all(OrgWithId(e.org)) ignoring *
+          let os = Org.all(OrgWithId(e.org)) ignoring *
           for o in os {
-            as tenant o { let s = Stamp.create(label: "first") }
+            with organizationContext.org = e.org { let s = Stamp.create(label: "first") }
           }
         }
       }
@@ -53,8 +52,8 @@ system S {
   }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  api SApi with scaffoldApi(of: Core)
-  deployable api { platform: node, contexts: [C], dataSources: [st], port: 3000, auth: required, serves: SApi }
+  api SApi has routes(of: Core)
+  deployable api { platform: node, contexts: [C], dataSources: [st], port: 3000, auth: required, serves: SApi tenant: user.tenantId }
 }
 `;
 
@@ -80,10 +79,10 @@ describe("create body that reads currentUser (node)", () => {
     expect(routes).toMatch(/Org\.create\(\{[^}]*\}, currentUser\)/);
   });
 
-  it("hands a workflow create inside `as tenant` the block's system principal", async () => {
+  it("hands a workflow create inside `with` the block's principal", async () => {
     const files = await generateSystemFiles(SRC);
     const wf = file(files, "host/workflows.ts");
-    expect(wf).toMatch(/runAsEventOrigin\([^\n]*\n\s*const currentUser = systemPrincipal\(\);/);
+    expect(wf).toMatch(/runInOrg\([^\n]*async \(currentUser\) => \{/);
     expect(wf).toMatch(/Stamp\.create\(\{[^}]*\}, currentUser\)/);
   });
 
@@ -98,6 +97,6 @@ describe("create body that reads currentUser (node)", () => {
     const files = await generateSystemFiles(SRC);
     const plain = file(files, "/plain.ts");
     expect(plain).not.toContain("currentUser");
-    expect(file(files, "/plain.routes.ts")).toMatch(/Plain\.create\(\{[^}]*\}\);/);
+    expect(file(files, "/dispatch.ts")).toMatch(/Plain\.create\(\{[^}]*\}\);/);
   });
 });

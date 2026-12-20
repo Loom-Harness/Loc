@@ -23,7 +23,7 @@ import { installGeneratedProject } from "./support/npm-install.js";
 // The generated node backend boots with MIGRATOR_DATABASE_URL (the owner) and
 // DATABASE_URL (the runtime role).  The migrator applies the chains and grants
 // the runtime role its privileges (`db/migrate.ts`, `runtime-grants.json`).
-// An UPDATE or DELETE issued AS the runtime role on the `with appendOnly`
+// An UPDATE or DELETE issued AS the runtime role on the `is appendOnly`
 // table is refused by Postgres; an INSERT and a SELECT are not.
 //
 // Control (the mutation): the same UPDATE succeeds once the runtime role owns

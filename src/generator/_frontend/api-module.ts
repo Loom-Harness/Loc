@@ -74,6 +74,9 @@ export interface ApiModuleOptions {
   /** The contract's declared request records: a create whose operation names
    *  one sends that record. */
   records: readonly ContractRecord[];
+  /** The writes a page calls on a record it names at call time (`<Aggregate>.<operation>`):
+   *  each also gets `use<Op><Agg>At()`. */
+  perCallOps?: ReadonlySet<string>;
 }
 
 /** One field of a create request: its wire type, and the default the server
@@ -439,7 +442,7 @@ export function buildApiModule(agg: FrontendAggregate, options: ApiModuleOptions
 
   // useDelete<Agg> — canonical hard delete (DELETE /<tag>/{id}).  Gated on
   // the IR lifecycle: emitted only when the aggregate has a canonical
-  // `destroy` (declared or via `crudish`), so plain aggregates' API modules
+  // `destroy` (declared or via `crud`), so plain aggregates' API modules
   // are unchanged.  Pairs with the `api.delete` helper, which the shell
   // emits under the same condition.
   if (contractOps.some((o) => o.kind === "destroy")) {
@@ -464,39 +467,57 @@ export function buildApiModule(agg: FrontendAggregate, options: ApiModuleOptions
     // type stay keyed on op.name.
     const opSnake = op.segment;
     const u = op.union;
-    lines.push(`export function use${upperFirst(op.name)}${agg.name}(${idParam}) {`);
-    lines.push(`  const qc = useQueryClient();`);
-    lines.push(`  return useMutation({`);
-    lines.push(`    mutationFn: async (input: ${upperFirst(op.name)}${agg.name}Request) => {`);
-    // F-023 — the optimistic-concurrency precondition.  The version comes from
-    // the by-id query cache, which is the row the user is LOOKING AT: the same
-    // object the detail page rendered and the edit form was seeded from, under
-    // the key this hook already invalidates on success.  A cold cache (the form
-    // was reached without reading the record) yields `undefined` → no header →
-    // the previous behaviour, rather than a guess.
-    const occArg = sendsIfMatch(op.name) ? `, ifMatch(loaded?.${ROW_VERSION_FIELD})` : "";
-    if (occArg) {
-      lines.push(`      const loaded = qc.getQueryData<${agg.name}Response>(["${tag}", ${ID}]);`);
-    }
-    if (u) {
-      // Union-returning op: parse + RETURN the tagged success variant so the
-      // awaiting action's `match` arm carries the payload (the error variant
-      // never reaches 200 — it's a thrown non-2xx reified at the call site).
+    const emitOpHook = (perCall: boolean): void => {
+      // The per-call hook takes the record at invocation (`mutateAsync({ id, input })`), for a
+      // caller that does not hold the id where the hook is hoisted (an action's parameter).
+      const hookId = perCall ? "vars.id" : ID;
+      const fnId = perCall ? "id" : ID;
       lines.push(
-        `      const r = await api.post(\`/${tag}/\${seg(${ID})}/${opSnake}\`, input${occArg});`,
+        `export function use${upperFirst(op.name)}${agg.name}${perCall ? "At()" : `(${idParam})`} {`,
       );
-      lines.push(`      return ${upperFirst(op.name)}${agg.name}Response.parse(r);`);
-    } else {
-      lines.push(`      await api.post(\`/${tag}/\${seg(${ID})}/${opSnake}\`, input${occArg});`);
-    }
-    lines.push(`    },`);
-    lines.push(`    onSuccess: () => {`);
-    lines.push(`      qc.invalidateQueries({ queryKey: ["${tag}", ${ID}] });`);
-    lines.push(`      qc.invalidateQueries({ queryKey: ${aggKey} });`);
-    lines.push(`    },`);
-    lines.push(`  });`);
-    lines.push(`}`);
-    lines.push("");
+      lines.push(`  const qc = useQueryClient();`);
+      lines.push(`  return useMutation({`);
+      lines.push(
+        perCall
+          ? `    mutationFn: async ({ id, input }: { id: string; input: ${upperFirst(op.name)}${agg.name}Request }) => {`
+          : `    mutationFn: async (input: ${upperFirst(op.name)}${agg.name}Request) => {`,
+      );
+      // F-023 — the optimistic-concurrency precondition.  The version comes from
+      // the by-id query cache, which is the row the user is LOOKING AT: the same
+      // object the detail page rendered and the edit form was seeded from, under
+      // the key this hook already invalidates on success.  A cold cache (the form
+      // was reached without reading the record) yields `undefined` → no header →
+      // the previous behaviour, rather than a guess.
+      const occArg = sendsIfMatch(op.name) ? `, ifMatch(loaded?.${ROW_VERSION_FIELD})` : "";
+      if (occArg) {
+        lines.push(
+          `      const loaded = qc.getQueryData<${agg.name}Response>(["${tag}", ${fnId}]);`,
+        );
+      }
+      if (u) {
+        // Union-returning op: parse + RETURN the tagged success variant so the
+        // awaiting action's `match` arm carries the payload (the error variant
+        // never reaches 200 — it's a thrown non-2xx reified at the call site).
+        lines.push(
+          `      const r = await api.post(\`/${tag}/\${seg(${fnId})}/${opSnake}\`, input${occArg});`,
+        );
+        lines.push(`      return ${upperFirst(op.name)}${agg.name}Response.parse(r);`);
+      } else {
+        lines.push(
+          `      await api.post(\`/${tag}/\${seg(${fnId})}/${opSnake}\`, input${occArg});`,
+        );
+      }
+      lines.push(`    },`);
+      lines.push(perCall ? `    onSuccess: (_data, vars) => {` : `    onSuccess: () => {`);
+      lines.push(`      qc.invalidateQueries({ queryKey: ["${tag}", ${hookId}] });`);
+      lines.push(`      qc.invalidateQueries({ queryKey: ${aggKey} });`);
+      lines.push(`    },`);
+      lines.push(`  });`);
+      lines.push(`}`);
+      lines.push("");
+    };
+    emitOpHook(false);
+    if (options.perCallOps?.has(`${agg.name}.${op.name}`)) emitOpHook(true);
     // useCan<Op><Agg> — the `GET /{id}/can_<op>` probe of a `when`-gated op,
     // which disables the op's trigger while it answers `allowed: false`.  Its
     // key nests under the record's (`["<tag>", id, …]`), so every mutation

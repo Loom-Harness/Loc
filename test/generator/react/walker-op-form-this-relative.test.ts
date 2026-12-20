@@ -10,17 +10,16 @@ import { generateSystemFiles } from "../../_helpers/index.js";
 const SRC = `
   system S {
     subdomain Sales {
-      context Sales with scaffoldHandlers {
+      context Sales has handlers {
         aggregate Order {
           customerId: string
           note:       string
           derived display: string = customerId
           operation confirm(memo: string = this.customerId) { note := memo }
         }
-        repository Orders for Order { }
       }
     }
-    api SalesApi with scaffoldApi(of: Sales)
+    api SalesApi has routes(of: Sales)
     ui WebApp {
       api Sales: SalesApi
       component OrderPanel(order: Order) {
@@ -60,17 +59,16 @@ describe("this-relative op-form seeding (mantine)", () => {
   const LAMBDA_SRC = `
     system S {
       subdomain Sales {
-        context Sales with scaffoldHandlers {
+        context Sales has handlers {
           aggregate Order {
             customerId: string
             note:       string
             derived display: string = customerId
             operation confirm(memo: string = this.customerId) { note := memo }
           }
-          repository Orders for Order { }
         }
       }
-      api SalesApi with scaffoldApi(of: Sales)
+      api SalesApi has routes(of: Sales)
       ui WebApp {
         api Sales: SalesApi
         page OrderConsole(id: Order id) {

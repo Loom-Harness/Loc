@@ -18,20 +18,19 @@ Every tab below is from one five-deployable generation (node / dotnet / python /
 
 ```ddd
 context Accounts {
-  aggregate Account with crudish {
+  aggregate Account has crud {
     holder: string
     balance: Money
     operation withdraw(amount: Money) { balance := balance - amount }
     operation deposit(amount: Money)  { balance := balance + amount }
   }
-  repository Accounts for Account { }
   criterion AccountsByHolder(holder: string) of Account = this.holder == holder
 
   domainService FeeQuote {                        // pure
     operation forAmount(amount: Money): Money { return amount }
   }
   domainService Registration {                    // reading
-    operation isHolderFree(holder: string): bool { return Accounts.find(AccountsByHolder(holder)) == null }
+    operation isHolderFree(holder: string): bool { return Account.find(AccountsByHolder(holder)) == null }
   }
   domainService Transfer {                        // mutating
     operation run(source: Account, dest: Account, amount: Money) {
@@ -196,7 +195,7 @@ A `domainService` may also carry unit `test` blocks (see [Testing](18-testing.md
 
 ## `seed` — declarative first-boot data
 
-`seed [dataset] [raw] { Agg { field: value, … } … }` declares typed rows for a context's aggregates. Each row lowers through the aggregate's canonical `create` (per **D-SEED-PATH**), so constructor invariants run — a bad seed throws at boot rather than writing a corrupt row. An unnamed block is the `default` dataset; `default` always runs, other datasets opt in via the `SEED_DATA` env var (comma-separated); same-named blocks merge. Seeding is **idempotent** (per **D-SEED-IDEMPOTENCY**): a `__seed` marker table records each applied dataset under the key `<Context>/<dataset>`, and a present marker makes the dataset a no-op. The key carries the context because deployables bound to one `storage` share its database and marker table: each context's `default` seeds once, however many contexts declare one. A bare `<dataset>` row, as a database seeded before the key carried the context holds, still counts as applied.
+`seed [dataset] [raw] { Agg { field: value, … } … }` declares typed rows for a context's aggregates. Each row lowers through the aggregate's canonical `create` (per **D-SEED-PATH**), so constructor invariants run — a bad seed throws at boot rather than writing a corrupt row. An unnamed block is the `default` dataset; `default` always runs, other datasets opt in via the `SEED_DATA` env var (comma-separated); same-named blocks merge. Seeding is **idempotent** (per **D-SEED-IDEMPOTENCY**): a `__seed` marker table records each applied dataset under the key `<Context>/<dataset>`, and a present marker makes the dataset a no-op. The key carries the context because deployables bound to one `storage` share its database and marker table: each context's `default` seeds once, however many contexts declare one. A bare `<dataset>` row, as a database seeded before the key carried the context holds, still counts as applied. A row may carry a label (`Org acme { id: "…", name: "Acme" }`): a `test e2e` names a seeded org by it (`in { org: acme }`), and a label no registry row carries is `loom.tenancy-test-org-unknown`.
 
 ```ddd
 seed default {
@@ -341,7 +340,6 @@ aggregate Account persistedAs: eventLog {
   create open(owner: string) { emit Opened { account: id, owner: owner } }
   apply(e: Opened) { owner := e.owner  balance := 0 }
 }
-repository Accounts for Account { }
 
 seed default { Account { owner: "seeded-alice" } }
 ```

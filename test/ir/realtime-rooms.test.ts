@@ -44,21 +44,19 @@ system RelayGate {
   subdomain Sales {
     context Orders {
       aggregate Order { status: string }
-      repository Orders for Order { }
-      event OrderPlaced { order: Order id, at: datetime }
+      event OrderPlaced is tenantOwned { order: Order id, at: datetime }
       channel Lifecycle { carries: OrderPlaced  delivery: broadcast  retention: ephemeral }
     }
   }
   subdomain Reporting {
-    context Reports with scaffoldHandlers {
+    context Reports has handlers {
       aggregate Report { title: string }
-      repository Reports for Report { }
     }
   }
   storage primary { type: postgres }${opts.bindChannel ? "\n  storage broker { type: kafka }" : ""}
   resource ordersSt { for: Orders, kind: state, use: primary }
   resource reportsSt { for: Reports, kind: state, use: primary }${channelBinding}
-  api ReportsApi with scaffoldApi(of: Reporting)
+  api ReportsApi has routes(of: Reporting)
   ui WebApp {
     api Reports: ReportsApi
     channel Live: Orders.Lifecycle
@@ -114,19 +112,18 @@ function tenantSys(backendPlatform: string): string {
   return `
 system TenantRt {
   user { id: guid  tenantId: string }
-  tenancy by user.tenantId of Organization
   subdomain Core {
-    context Fulfillment with scaffoldHandlers {
-      aggregate Order with tenantOwned, crudish { status: string }
-      repository Orders for Order { }
-      event OrderPlaced { order: Order id, at: datetime }
+    tenancy using Organization
+    context Fulfillment has handlers {
+      aggregate Order is tenantOwned has crud { status: string }
+      event OrderPlaced is tenantOwned { order: Order id, at: datetime }
       channel Lifecycle { carries: OrderPlaced  delivery: broadcast  retention: ephemeral }
     }
-    context Accounts with scaffoldHandlers {
-      aggregate Organization with crudish { name: string }
+    context Accounts has handlers {
+      aggregate Organization has crud { name: string }
     }
   }
-  api FulfillmentApi with scaffoldApi(of: Core)
+  api FulfillmentApi has routes(of: Core)
   storage primary { type: postgres }
   resource coreSt { for: Fulfillment, kind: state, use: primary }
   resource acctSt { for: Accounts, kind: state, use: primary }
@@ -135,7 +132,7 @@ system TenantRt {
     contexts: [Fulfillment, Accounts]${dataSources}
     serves: FulfillmentApi
     port: 3000
-    auth: required
+    auth: required tenant: user.tenantId
   }
 }
 `;
@@ -160,42 +157,42 @@ describe("realtime rooms parity (`loom.realtime-tenant-broadcast` retired)", () 
 // `<Agg> id` field pointing at a `tenantOwned` aggregate.  An event with a
 // scalar payload about tenant data but no id reference therefore landed in the
 // GLOBAL set — its full payload streamed to every connected tenant.  The
-// default is inverted now: inside a tenant-owned context an event is global
-// only on POSITIVE evidence that it is about `crossTenant` (shared) data.
+// default is inverted now: an event is global only when it is declared
+// `crossTenant` — the event-org fact (`src/ir/plan/event-org.ts`).
 
 const CLASSIFY_SYS = `
 system Classify {
   user { id: guid  orgId: string }
-  tenancy by user.orgId of Organization
   subdomain Core {
-    context Billing with scaffoldHandlers {
-      aggregate Invoice with tenantOwned, crudish {
+    tenancy using Organization
+    context Billing has handlers {
+      aggregate Invoice is tenantOwned has crud {
         number: string
         operation issue() { emit InvoiceIssued { invoice: id } }
         // Carries no id reference at all — the fail-open case.
         operation remind() { emit ReminderSent { note: number } }
       }
-      repository Invoices for Invoice { }
-      aggregate Plan crossTenant with crudish {
+      aggregate Plan has crud {
         title: string
         operation publish() { emit PlanPublished { title: title } }
+        operation note() { emit PlanNoted { title: title } }
       }
-      repository Plans for Plan { }
-      event InvoiceIssued { invoice: Invoice id }
-      event ReminderSent { note: string }
+      event InvoiceIssued is tenantOwned { invoice: Invoice id }
+      event ReminderSent is tenantOwned { note: string }
       event PlanPublished { title: string }
+      event PlanNoted is tenantOwned { title: string }
       channel Lifecycle {
-        carries: [InvoiceIssued, ReminderSent, PlanPublished]
+        carries: [InvoiceIssued, ReminderSent, PlanPublished, PlanNoted]
         delivery: broadcast
         retention: ephemeral
       }
     }
-    context Accounts with scaffoldHandlers {
-      aggregate Organization with crudish { name: string }
+    context Accounts has handlers {
+      aggregate Organization has crud { name: string }
       policy { write Organization requires currentUser.isSystem }
     }
   }
-  api BillingApi with scaffoldApi(of: Core)
+  api BillingApi has routes(of: Core)
   storage primary { type: postgres }
   resource billingSt { for: Billing, kind: state, use: primary }
   resource acctSt { for: Accounts, kind: state, use: primary }
@@ -206,6 +203,7 @@ system Classify {
     serves: BillingApi
     port: 3000
     auth: required
+    tenant: user.orgId
   }
 }
 `;
@@ -239,9 +237,14 @@ describe("realtime tenant classification is fail-closed", () => {
     expect(plan.eventIdFields.get("InvoiceIssued")).toEqual(["invoice"]);
   });
 
-  it("an event out of a `crossTenant` aggregate stays global", async () => {
+  it("a shared event stays global", async () => {
     const plan = await planFor(CLASSIFY_SYS, "Billing");
     expect(plan.tenantEventTypes.has("PlanPublished")).toBe(false);
+  });
+
+  it("a tenant event raised by a shared aggregate carries the raiser's org", async () => {
+    const plan = await planFor(CLASSIFY_SYS, "Billing");
+    expect(plan.tenantEventTypes.has("PlanNoted")).toBe(true);
   });
 
   it("carries the bound tenancy claim, never the row column", async () => {
@@ -249,8 +252,10 @@ describe("realtime tenant classification is fail-closed", () => {
     expect(plan.tenantClaimField).toBe("orgId");
   });
 
-  it("an untenanted context keeps the v1 broadcast plan", async () => {
-    const untenanted = tenantSys("node").replace("with tenantOwned, crudish", "with crudish");
+  it("a context whose carried events are all org-less keeps the broadcast plan", async () => {
+    const untenanted = tenantSys("node")
+      .replace("aggregate Order is tenantOwned has crud", "aggregate Order has crud")
+      .replace("event OrderPlaced is tenantOwned {", "event OrderPlaced {");
     const plan = await planFor(untenanted, "Fulfillment");
     expect(plan.tenantScoped).toBe(false);
     expect(plan.tenantEventTypes.size).toBe(0);

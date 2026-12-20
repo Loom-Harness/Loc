@@ -128,17 +128,6 @@ export const UNSUPPORTED_REGISTER: readonly UnsupportedEntry[] = [
       "  Elixir is frozen, so the limit stands with no owning work while it is.",
   },
   {
-    code: "loom.workflow-run-resume-unsupported",
-    kind: "scope",
-    site: "src/ir/validate/checks/workflow-send-checks.ts#checkReactionRuns",
-    what:
-      "a reactor that makes api calls keeps a run that resumes forward (`reactionRun`); its " +
-      "first form records no path, so a call under a branch or a loop, a `step` block, a " +
-      "stateful workflow, an aggregate read before a call and used after it, and a " +
-      "`persistence: mikroorm` deployable are refused",
-    mission: "#7033",
-  },
-  {
     code: "loom.observe-persistence-unsupported",
     kind: "scope",
     site: "src/ir/validate/checks/observe-checks.ts#validateObservers",
@@ -823,6 +812,14 @@ export const UNSUPPORTED_REGISTER: readonly UnsupportedEntry[] = [
       "would be silently dropped and every generated signature would still require the " +
       "argument.  Lifting it is a capability change on every target, not a fix at one site",
     mission: "#7259",
+    verified: true,
+  },
+  {
+    code: "loom.tenancy-registry-remote-unsupported",
+    kind: "scope",
+    site: "src/ir/validate/checks/tenancy-checks.ts#validateTenantSources",
+    what: "a header or path `tenant:` source resolves the org only on the deployable that hosts the registry; a remote resolve comes after `version 1`",
+    mission: "#7552",
     verified: true,
   },
   {
