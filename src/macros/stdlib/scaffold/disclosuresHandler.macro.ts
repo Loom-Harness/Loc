@@ -29,10 +29,10 @@ import {
 } from "./_disclosures-shared.js";
 import { QUERY_PARAM, queryRecordName } from "./_handlers-shared.js";
 
-/** `has disclosures` for an aggregate: the entries of the built-in audit store
+/** `has disclosuresHandler(of: X)` for an aggregate X: the entries of the built-in audit store
  *  that are not changes (`read` and `disclosure`) for one row, as a paged read.
  *
- *   context Shop has scaffoldDisclosures(of: Order) { … }
+ *   context Shop has disclosuresHandler(of: Order) { … }
  *
  *   ↓ Shop gains
  *
@@ -46,9 +46,9 @@ import { QUERY_PARAM, queryRecordName } from "./_handlers-shared.js";
  *
  *  The trail is gated like every read of the audit store
  *  (`policy { read AuditEntry requires … }`).  Pairs with
- *  `scaffoldDisclosuresApi`, which mounts `GET /orders/disclosures?row=<id>`. */
+ *  `disclosuresRoute`, which mounts `GET /orders/disclosures?row=<id>`. */
 export default defineMacro({
-  name: "scaffoldDisclosures",
+  name: "disclosuresHandler",
   target: "context",
   apiVersion: 1,
   description:
@@ -61,7 +61,7 @@ export default defineMacro({
     const ctx = target as BoundedContext;
     const agg = args.of as Aggregate;
     if (!(ctx.members ?? []).includes(agg as never))
-      throw new Error(`scaffoldDisclosures: '${agg.name}' is not an aggregate of '${ctx.name}'`);
+      throw new Error(`disclosuresHandler: '${agg.name}' is not an aggregate of '${ctx.name}'`);
     const criterionName = disclosuresCriterionName(agg.name);
     const handlerName = disclosuresHandlerName(agg.name);
     const recordName = queryRecordName(handlerName);

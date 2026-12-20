@@ -36,8 +36,7 @@ system Ledgers {
         score: int provenanced immutable mask unless currentUser.role == auditor
         derived total: money = amount + amount
         derived display: string = title
-        operation rescore(n: int) {
-          requires currentUser.role == auditor
+        operation rescore(n: int) requires currentUser.role == auditor {
           score := n
         }
       }

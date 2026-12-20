@@ -48,8 +48,7 @@ system Acme {
       aggregate Shipment is tenantOwned has crud {
         orderRef: string
         status: string
-        operation dispatch() {
-          requires currentUser.isSystem
+        operation dispatch() requires currentUser.isSystem {
           status := "Dispatched"
         }
       }
@@ -80,7 +79,7 @@ const authless = (platform: string): string =>
     .replace("  user { id: guid  tenantId: string  permissions: string[] }\n", "")
     .replace("    tenancy using Organization\n", "")
     .replaceAll("is tenantOwned has crud", "has crud")
-    .replace("          requires currentUser.isSystem\n", "")
+    .replace(" requires currentUser.isSystem", "")
     .replace(
       "      policy { write Organization requires currentUser.permissions.contains(found) }\n",
       "",

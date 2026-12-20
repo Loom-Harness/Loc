@@ -25,8 +25,7 @@ import { pyFunction } from "../_helpers/python-layout.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 const USER_HANDLERS = `
-      queryHandler FindForAgent(s: string): Ticket[] {
-        requires currentUser.role == agent
+      queryHandler FindForAgent(s: string): Ticket[] requires currentUser.role == agent {
         let r = Ticket.all(BySubject(s))
         return r
       }

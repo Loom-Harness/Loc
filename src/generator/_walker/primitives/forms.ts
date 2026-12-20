@@ -142,16 +142,33 @@ export function emitOperationForm(
   // `OperationForm { <Api>.<operation> }` — the api's operation named, addressed through the
   // route id like the by-name form.
   if (opRef?.kind === "call" && opRef.callKind === "page-api-op" && opRef.pageApiOp.bare) {
-    return emitFormOfOperationByName(call, ctx, opRef.pageApiOp.aggregate, opRef.pageApiOp.verb);
+    const { aggregate, verb } = opRef.pageApiOp;
+    // Inside a record of the operation's aggregate (a Detail page's `data`), the
+    // form acts on that record and opens on its current values.
+    const record = recordInScope(ctx, aggregate);
+    if (record) return emitFormOfOperation(call, ctx, record, verb, false);
+    return emitFormOfOperationByName(call, ctx, aggregate, verb, false);
   }
   if (opRef && opRef.kind === "member" && opRef.receiver.kind === "ref") {
-    return emitFormOfOperation(call, ctx, opRef);
+    return emitFormOfOperation(call, ctx, opRef.receiver, opRef.member);
   }
   return giveUp(
     ctx.target,
     "loom.page-primitive-arg-invalid",
     `OperationForm: expected (of: <Agg>, op: <opName>), (<instance>.<op>) or (<Api>.<operation>)`,
   );
+}
+
+/** The single-record binding of `aggregate` in scope (a `QueryView` `data`
+ *  lambda over a read by id), as a reference to it; undefined when none is,
+ *  or when more than one is and the record is ambiguous. */
+function recordInScope(ctx: WalkContext, aggregate: string): ExprIR | undefined {
+  const names = [...(ctx.paramTypes ?? [])]
+    .filter(([name, agg]) => agg === aggregate && !ctx.paramNames.has(name))
+    .map(([name]) => name);
+  return names.length === 1
+    ? { kind: "ref", name: names[0] as string, refKind: "lambda" }
+    : undefined;
 }
 
 /** `DestroyForm(of: <Agg>, then?: navigate(...))` — the named-leaf
@@ -384,6 +401,7 @@ function emitFormOfOperationByName(
   ctx: WalkContext,
   aggName: string,
   opName: string,
+  autoGate = true,
 ): string {
   const agg = ctx.aggregatesByName.get(aggName);
   const home = ctx.model.homeOfAggregate(aggName);
@@ -442,7 +460,7 @@ function emitFormOfOperationByName(
   // leaves out included, so its money fields decide the generics.
   const opFormStateType = formStateTypeFor(`${upperFirst(op.name)}${agg.name}`, op.params, home);
   if (opFormStateType) addTypeImport(ctx, `../api/${lowerFirst(agg.name)}`, opFormStateType);
-  const gate = opGateFor(ctx, agg, op);
+  const gate = autoGate ? opGateFor(ctx, agg, op) : undefined;
   if (gate) addImport(ctx, `../api/${lowerFirst(agg.name)}`, gate.hook);
   ctx.formOfs.push({
     kind: "operation",
@@ -1009,10 +1027,13 @@ function emitFormRuns(
 function emitFormOfOperation(
   call: ExprIR & { kind: "call" },
   ctx: WalkContext,
-  opRef: ExprIR & { kind: "member" },
+  receiver: ExprIR,
+  opName: string,
+  /** The trigger disables on the op's `can_<op>` probe by itself; false for a
+   *  form that names an api write, whose page states `disabled: !can …`. */
+  autoGate = true,
 ): string {
-  const instanceName = opRef.receiver.kind === "ref" ? opRef.receiver.name : undefined;
-  const opName = opRef.member;
+  const instanceName = receiver.kind === "ref" ? receiver.name : undefined;
   const aggName = instanceName ? ctx.paramTypes?.get(instanceName) : undefined;
   if (!instanceName || !aggName) {
     // A ROW binding (`For`/`Table`/`DataGrid` over a list query) is a known
@@ -1053,7 +1074,7 @@ function emitFormOfOperation(
   // when it's a render-lambda binding (a Detail page's `data`, not in
   // scope at function-top), fall back to the route `id`.
   const idExpr = ctx.paramNames.has(instanceName)
-    ? `${emitExpr(opRef.receiver, ctx)}.id`
+    ? `${emitExpr(receiver, ctx)}.id`
     : routeIdExpr(ctx);
   // Op params carry no `optional` flag — adapt for form-helpers
   // exactly as the workflow-form variant does.
@@ -1072,6 +1093,13 @@ function emitFormOfOperation(
   // The form's spec also prefills every param named and typed like one of the
   // aggregate's fields from the record (an update form opens on the current
   // values), so the record is threaded for that too.
+  if (namedArgValue(call, "onResult") && ctx.pack.manifest.name !== "shadcn") {
+    return giveUp(
+      ctx.target,
+      "loom.page-primitive-arg-invalid",
+      `OperationForm: \`onResult:\` renders on the shadcn design pack only`,
+    );
+  }
   const spec = operationFormSpec(agg, op, ctx.model.formSpecEnv(home));
   const wantsRecord =
     ctx.pack.manifest.seedsOpFormRecord === true &&
@@ -1112,7 +1140,7 @@ function emitFormOfOperation(
   // leaves out included, so its money fields decide the generics.
   const opFormStateType = formStateTypeFor(`${upperFirst(op.name)}${agg.name}`, op.params, home);
   if (opFormStateType) addTypeImport(ctx, `../api/${lowerFirst(agg.name)}`, opFormStateType);
-  const gate = opGateFor(ctx, agg, op);
+  const gate = autoGate ? opGateFor(ctx, agg, op) : undefined;
   if (gate) addImport(ctx, `../api/${lowerFirst(agg.name)}`, gate.hook);
   ctx.formOfs.push({
     kind: "operation",
@@ -1147,12 +1175,13 @@ function emitFormOfOperation(
     ...(wantsRecord
       ? {
           recordVar: ctx.paramNames.has(instanceName)
-            ? emitExpr(opRef.receiver, ctx)
-            : `${emitExpr(opRef.receiver, ctx)}!`,
+            ? emitExpr(receiver, ctx)
+            : `${emitExpr(receiver, ctx)}!`,
           recordType: `${agg.name}Response`,
         }
       : {}),
     gate,
+    ...renderFormResult(ctx, namedArgValue(call, "onResult")),
   });
   // An enclosing Modal discards this and renders its own authored trigger; a
   // BARE instance-qualified form keeps it, so the shell-emitted opener + form
@@ -1331,12 +1360,17 @@ export function emitModal(
     const opArg = namedArgValue(formChild, "op");
     return opArg && opArg.kind === "ref" ? opArg.name : undefined;
   })();
-  const opName = opRef && opRef.kind === "member" ? opRef.member : opNameNamed;
+  const opName =
+    opRef?.kind === "member"
+      ? opRef.member
+      : opRef?.kind === "call" && opRef.callKind === "page-api-op"
+        ? opRef.pageApiOp.verb
+        : opNameNamed;
   if (!opName) {
     return giveUp(
       ctx.target,
       "loom.page-primitive-arg-invalid",
-      `Modal: child must be OperationForm(<instance>.<op>) or OperationForm(of:, op:)`,
+      `Modal: child must be OperationForm(<instance>.<op>), OperationForm(of:, op:) or OperationForm(<Api>.<operation>)`,
     );
   }
   // The trigger's label is a `Button` first-positional — the `button`
@@ -1359,6 +1393,7 @@ export function emitModal(
   // their module component (shadcn/mui/chakra) can render it.
   let recordVar: string | undefined;
   let gate: OpGateState | undefined;
+  let opState: (typeof ctx.formOfs)[number] | undefined;
   let clientGate: string | null = null;
   for (let i = ctx.formOfs.length - 1; i >= 0; i--) {
     const st = ctx.formOfs[i]!;
@@ -1376,10 +1411,19 @@ export function emitModal(
       // in-scope instance var the trigger must pass as the `record` prop.
       recordVar = st.recordVar;
       gate = st.gate;
+      opState = st;
       clientGate = opRequiresClientGate(st.op, ctx);
       break;
     }
   }
+  // A trigger that states its own `disabled:` (`!can SalesApi.shipOrder(id)`)
+  // is gated by it, in place of the op's own probe.
+  const disabledArg = namedArgValue(triggerArg, "disabled");
+  const triggerDisabled =
+    disabledArg && opRef?.kind === "call" && opRef.callKind === "page-api-op"
+      ? emitExpr(disabledArg, ctx)
+      : undefined;
+  if (triggerDisabled !== undefined && opState?.kind === "operation") opState.triggerGated = true;
   const modal = renderPrimitive(ctx, "primitive-modal", {
     label,
     emphasisPrimary: triggerPrimary,
@@ -1389,8 +1433,11 @@ export function emitModal(
     recordVar,
     // `when`-gated op: the trigger disables on the `can_<op>` probe.  Both
     // undefined for an ungated op, so its template output is unchanged.
-    gateDisabled: gate?.disabledExpr,
-    gateReason: gate?.reasonExpr,
+    gateDisabled: triggerDisabled ?? gate?.disabledExpr,
+    gateReason:
+      triggerDisabled !== undefined
+        ? localizedPageChromeValue(ctx, "opNotAllowed")
+        : gate?.reasonExpr,
   });
   // The `when` gate above DISABLES the trigger (the state may change); a
   // currentUser-only `requires` HIDES it (this principal can never run the op),

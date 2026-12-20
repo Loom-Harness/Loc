@@ -1361,8 +1361,7 @@ describe("typescript generator", () => {
               status: string
             }
             workflow archiveAll {
-      create(tag: string) {
-              requires currentUser.role == admin
+      create(tag: string) requires currentUser.role == admin {
               let o = Order.create(customerId: "c", status: "archived")
             }
     }
@@ -1428,8 +1427,7 @@ describe("typescript generator", () => {
               aggregate Order {
                 customerId: string
                 status: string
-                operation block() {
-                  requires currentUser.role == admin
+                operation block() requires currentUser.role == admin {
                   status := "blocked"
                 }
                 operation nudge() {
@@ -1467,8 +1465,7 @@ describe("typescript generator", () => {
           context Orders has handlers {
             aggregate Order {
               status: string
-              operation cancel() {
-                requires currentUser.role == manager
+              operation cancel() requires currentUser.role == manager {
                 status := "cancelled"
               }
             }

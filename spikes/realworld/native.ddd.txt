@@ -33,8 +33,7 @@ system Conduit {
         invariant usernameNotBlank: username.trim().length > 0
         derived display: string = username
         create(username: string, bio: string?, image: string?) { }
-        operation update(username: string, bio: string?, image: string?) {
-          requires createdBy == currentUser.id
+        operation update(username: string, bio: string?, image: string?) requires createdBy == currentUser.id {
           username := username
           bio := bio
           image := image
@@ -45,7 +44,7 @@ system Conduit {
         followee: Profile id
         unique (createdBy, followee)
         create(followee: Profile id) { }
-        destroy { requires createdBy == currentUser.id }
+        destroy requires createdBy == currentUser.id { }
       }
 
       // Ownership: `allow write own` composes with the tenant floor and is
@@ -65,17 +64,15 @@ system Conduit {
         invariant bodyNotBlank: body.trim().length > 0
         invariant slugNotBlank: slug.trim().length > 0
         derived display: string = title
-        create(slug: string, title: string, description: string, body: string, author: Profile id) {
-          requires exists Profile as p where p.id == author && p.createdBy == currentUser.id
+        create(slug: string, title: string, description: string, body: string, author: Profile id) requires exists Profile as p where p.id == author && p.createdBy == currentUser.id {
         }
-        operation update(slug: string, title: string, description: string, body: string) {
-          requires createdBy == currentUser.id
+        operation update(slug: string, title: string, description: string, body: string) requires createdBy == currentUser.id {
           slug := slug
           title := title
           description := description
           body := body
         }
-        destroy { requires createdBy == currentUser.id }
+        destroy requires createdBy == currentUser.id { }
       }
 
       // A tag on an article is its own row: `string[]` membership is not
@@ -86,17 +83,16 @@ system Conduit {
         unique (article, tag)
         invariant tagNotBlank: tag.trim().length > 0
         derived display: string = tag
-        create(article: Article id, tag: string) {
-          requires exists Article as a where a.id == article && a.createdBy == currentUser.id
+        create(article: Article id, tag: string) requires exists Article as a where a.id == article && a.createdBy == currentUser.id {
         }
-        destroy { requires createdBy == currentUser.id }
+        destroy requires createdBy == currentUser.id { }
       }
 
       aggregate Favorite is auditable {
         article: Article id
         unique (createdBy, article)
         create(article: Article id) { }
-        destroy { requires createdBy == currentUser.id }
+        destroy requires createdBy == currentUser.id { }
       }
 
       aggregate Comment is auditable {
@@ -105,10 +101,9 @@ system Conduit {
         body: string
         invariant commentNotBlank: body.trim().length > 0
         derived display: string = body
-        create(article: Article id, author: Profile id, body: string) {
-          requires exists Profile as p where p.id == author && p.createdBy == currentUser.id
+        create(article: Article id, author: Profile id, body: string) requires exists Profile as p where p.id == author && p.createdBy == currentUser.id {
         }
-        destroy { requires createdBy == currentUser.id }
+        destroy requires createdBy == currentUser.id { }
       }
 
       // ---- Reads --------------------------------------------------------------

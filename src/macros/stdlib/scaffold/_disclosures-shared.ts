@@ -1,6 +1,6 @@
-// Shared naming for the disclosures read scaffold.  `scaffoldDisclosures`
+// Shared naming for the disclosures read scaffold.  `disclosuresHandler`
 // (context-targeted) emits the criterion, query record and paged handler;
-// `scaffoldDisclosuresApi` (api-targeted) emits the route that sends the query
+// `disclosuresRoute` (api-targeted) emits the route that sends the query
 // record, so the two MUST agree on every derived name and the path.
 
 import { upperFirst } from "../../../util/naming.js";

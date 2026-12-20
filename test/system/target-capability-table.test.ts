@@ -377,8 +377,7 @@ system W {
       event Opened is tenantOwned { thing: Thing id, label: string }
       aggregate Thing persistedAs: eventLog {
         label: string
-        create open(label: string) {
-          requires currentUser.role == agent
+        create open(label: string) requires currentUser.role == agent {
           emit Opened { thing: id, label: label }
         }
         apply(e: Opened) { label := e.label }
@@ -433,7 +432,7 @@ system W {
     tenancy using Org
     context Main has handlers {
       aggregate Org is tenantRegistry has crud { name: string }
-      aggregate Doc is tenantOwned has shareable, crud { title: string }
+      aggregate Doc is tenantOwned has sharing, crud { title: string }
       policy { allow share on Doc when currentUser.role == manager }
       policy { write Org requires currentUser.role == admin }
     }
@@ -516,7 +515,7 @@ system W {
     tenancy using Org
     context A has handlers {
       aggregate Org is tenantRegistry has crud { name: string }
-      aggregate Doc is tenantOwned has shareable, crud { title: string }
+      aggregate Doc is tenantOwned has sharing, crud { title: string }
       policy { write Org requires currentUser.role == admin }
     }
     context B has handlers {
@@ -778,8 +777,7 @@ system S {
           text := "b"
           recompute()
         }
-        private operation recompute() {
-          requires currentUser.role == admin
+        private operation recompute() requires currentUser.role == admin {
           text := "r"
         }`,
       true,

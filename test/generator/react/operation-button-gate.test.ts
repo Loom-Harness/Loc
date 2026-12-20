@@ -36,12 +36,8 @@ system Helpdesk {
       aggregate Order has crud {
         customerId: string
         status: string
-        operation confirm() {
-          ${opts.confirmRequires}
-        }
-        operation cancel() {
-          ${opts.cancelRequires ?? ""}
-        }
+        operation confirm() ${opts.confirmRequires} { }
+        operation cancel() ${opts.cancelRequires ?? ""} { }
         derived display: string = customerId
       }
     }
@@ -171,7 +167,7 @@ system Helpdesk {
       aggregate Order has crud {
         customerId: string
         status: string
-        operation confirm() { requires currentUser.role == manager }
+        operation confirm() requires currentUser.role == manager { }
         operation cancel() { }
         derived display: string = customerId
       }

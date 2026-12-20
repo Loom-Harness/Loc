@@ -67,8 +67,8 @@ system FulfillmentSystem {
         }
       }
 
-      // Criterion — a named predicate reused below by the retrieval and
-      // by a repository find.  `of Order` binds bare field names to the
+      // Criterion — a named predicate reused below by the retrieval that
+      // `Order.all(…)` reads.  `of Order` binds bare field names to the
       // candidate, exactly like an invariant body.
       criterion AwaitingPick of Order = status == Pending
       criterion AtPriority(p: Priority) of Order = priority == p

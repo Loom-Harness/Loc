@@ -4,6 +4,7 @@
 // same model as `has tenantMembership(…)` on Member.
 //
 //   loom.tenancy-block-duplicate           — two blocks in one subdomain;
+//   loom.tenancy-registry-duplicate        — a second block in another subdomain;
 //   loom.tenancy-block-registry-elsewhere  — the registry lives in another subdomain;
 //   loom.tenancy-entry-kind                — an entry kind that is no binding;
 //   loom.tenancy-entry-duplicate           — one kind twice;
@@ -79,6 +80,13 @@ describe("tenancy using — refused", () => {
     expect(await codes(model(`${MEMBERSHIP}\n tenancy using Org`))).toContain(
       "loom.tenancy-block-duplicate",
     );
+  });
+
+  it("a second block in another subdomain names a second registry", async () => {
+    const src = model(MEMBERSHIP, {
+      extra: "subdomain Labs { tenancy using Lab context LabDir { aggregate Lab { n: string } } }",
+    });
+    expect(await codes(src)).toContain("loom.tenancy-registry-duplicate");
   });
 
   it("a registry declared in another subdomain", async () => {

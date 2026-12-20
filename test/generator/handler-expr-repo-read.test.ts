@@ -30,9 +30,8 @@ system S {
     queryHandler AllItems(): Item[] { return Item.all(Big(0)) }
     queryHandler CountBig(n: int): int { return Item.all(Big(n)).count }
     queryHandler SkuOf(itemId: Item id): string { return Item.get(itemId).sku }
-    commandHandler Touch(itemId: Item id) {
+    commandHandler Touch(itemId: Item id) requires Item.all(Big(0)).count >= 0 {
       precondition Item.get(itemId).qty >= 0
-      requires Item.all(Big(0)).count >= 0
     }
     commandHandler Sweep(n: int) { for o in Item.all(Big(n)) { o.update(o.sku, 0) } }
   }}
@@ -79,7 +78,7 @@ const CASES: { backend: string; path: string; expect: string[]; never: string[] 
     path: "api/a/routes.ts",
     expect: [
       "const readItems = await items.getBySku(sku);",
-      "const readItems = await items.getById(itemId);",
+      "const readItems2 = await items.getById(itemId);",
       "const readItems = await items.runFindAllByBig(n);",
       "readItems.length",
       "readItems.sku",
@@ -148,11 +147,11 @@ describe("a repository read in expression position runs as a hoisted let (all fi
     });
   }
 
-  it("node: a read in a precondition and a requires gate runs ahead of its statement", () => {
+  it("node: a read in a requires gate and a precondition runs ahead of its statement", () => {
     const src = file("api/a/routes.ts");
-    expect(src).toContain("if (!(readItems.qty >= 0))");
-    expect(src).toContain("const readItems2 = await items.runFindAllByBig(0);");
-    expect(src).toContain("readItems2.length >= 0");
+    expect(src).toContain("const readItems = await items.runFindAllByBig(0);");
+    expect(src).toContain("readItems.length >= 0");
+    expect(src).toContain("if (!(readItems2.qty >= 0))");
   });
 
   it.each([

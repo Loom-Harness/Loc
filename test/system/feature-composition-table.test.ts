@@ -72,13 +72,13 @@ async function lowered(src: string) {
  *  applies, a field it adds, and the header it needs. */
 function capabilityParts(f: Feature | undefined): { cap: string; field: string } {
   if (f === "capability:provenanced") return { cap: "", field: "total: int provenanced" };
-  // A share opens a tenant-scoped row, so `shareable` rides with `tenantOwned`.
-  if (f === "capability:shareable") return { cap: "tenantOwned, shareable", field: "" };
+  // A share opens a tenant-scoped row, so `has sharing` rides with `tenantOwned`.
+  if (f === "capability:shareable") return { cap: "tenantOwned, sharing", field: "" };
   if (f?.startsWith("capability:")) return { cap: f.slice("capability:".length), field: "" };
   return { cap: "", field: "" };
 }
 
-const MACRO_NAMES = new Set(["shareable", "crud", "softDelete"]);
+const MACRO_NAMES = new Set(["sharing", "crud", "softDelete"]);
 const withs = (...caps: string[]): string => {
   const l = caps.flatMap((c) => c.split(", ")).filter(Boolean);
   const is = l.filter((c) => !MACRO_NAMES.has(c));

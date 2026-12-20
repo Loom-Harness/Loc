@@ -119,8 +119,7 @@ subdomain Selling {
   context Selling {
     aggregate Order {
       status: string = "new"
-      operation refund() {
-        requires currentUser.permissions.contains(permissions.refund)
+      operation refund() requires currentUser.permissions.contains(permissions.refund) {
         status := "refunded"
       }
       test "the default test principal passes a requires gate" {
@@ -217,7 +216,7 @@ describe("Sales (integration)", () => {
 });
 ```
 
-> A repository call spelled the workflow way (`Orders.save(o)` / `Orders.get(…)`) is **not** part of this vocabulary and is refused with `loom.integration-repository-call` — use `<Agg>.findById` and let the factory save.
+> A call through the aggregate's plural name (`Orders.save(o)` / `Orders.get(…)`) is **not** part of this vocabulary and is refused with `loom.integration-repository-call` — read at the aggregate (`Order.find(id)`) and let the factory save.
 
 ### Running as a principal
 

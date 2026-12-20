@@ -47,8 +47,8 @@ function typeName(t: TypeIR): string {
 }
 
 /** Structural checks for the `tenantRegistry` marker capability (tenancy.md):
- *  it is opted into only under a system with a tenancy, exactly one aggregate
- *  carries it, and that aggregate is the `of <Registry>` target. */
+ *  it applies only under a system with a tenancy, and only to the aggregate
+ *  the `tenancy using <Registry>` block names. */
 function validateTenantRegistry(sys: SystemIR, diags: LoomDiagnostic[]): void {
   const registries: { ctx: string; agg: string }[] = [];
   for (const mod of sys.subdomains) {
@@ -77,36 +77,19 @@ function validateTenantRegistry(sys: SystemIR, diags: LoomDiagnostic[]): void {
     return;
   }
 
-  // Exactly one registry aggregate — 'tenantRegistry' is the singular registry marker.
-  if (registries.length > 1) {
-    for (const r of registries) {
-      diags.push({
-        severity: "error",
-        code: "loom.tenancy-registry-duplicate",
-        message: diagMessage("loom.tenancy-registry-duplicate", {
-          name: sys.name,
-          length: registries.length,
-          registries: registries.map((x) => `'${x.agg}'`).join(", "),
-          registryName: sys.tenancy.registryName,
-        }),
-        source: `${r.ctx}/${r.agg}`,
-      });
-    }
-    return;
-  }
-
-  // The one registry must BE the `of <Registry>` target — the marker sits on
-  // the aggregate the tenancy claim keys into, nowhere else.
-  const only = registries[0];
-  if (only && only.agg !== sys.tenancy.registryName) {
+  // The tenancy block writes the marker on its registry; a marker anywhere else
+  // was authored on the wrong aggregate.  A second registry is a second block,
+  // which the block validator refuses (`loom.tenancy-registry-duplicate`).
+  for (const r of registries) {
+    if (r.agg === sys.tenancy.registryName) continue;
     diags.push({
       severity: "error",
       code: "loom.tenancy-registry-not-target",
       message: diagMessage("loom.tenancy-registry-not-target", {
-        agg: only.agg,
+        agg: r.agg,
         registryName: sys.tenancy.registryName,
       }),
-      source: `${only.ctx}/${only.agg}`,
+      source: `${r.ctx}/${r.agg}`,
     });
   }
 }

@@ -104,8 +104,7 @@ describe("cached handler reads", () => {
         let o = Note.get(id)
         return o
       }
-      queryHandler GatedNote(id: Note id): Note {
-        requires currentUser.role == manager
+      queryHandler GatedNote(id: Note id): Note requires currentUser.role == manager {
         let o = Note.get(id)
         return o
       }

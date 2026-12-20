@@ -40,7 +40,7 @@ system Desk {
     permissions { closeNotes }
 
     context Notes has handlers {
-      aggregate Org is tenantRegistry has crud {
+      aggregate Org has crud {
         name: string check orgNameIsRequired: name.trim().length > 0
         derived display: string = name
       }
@@ -49,8 +49,7 @@ system Desk {
         body: string check noteBodyIsRequired: body.trim().length > 0
         open: bool immutable
 
-        operation close() {
-          requires currentUser.permissions.contains(permissions.closeNotes)
+        operation close() requires currentUser.permissions.contains(permissions.closeNotes) {
           open := false
         }
       }

@@ -19,7 +19,7 @@ system RegistryRung {
     tenancy using Org
     permissions { manage }
     context Sales has handlers {
-      aggregate Org is tenantRegistry has crud {
+      aggregate Org has crud {
         name: string
       }
       aggregate Customer is tenantOwned has crud {
@@ -32,8 +32,7 @@ system RegistryRung {
 
       // Cross-org reach is code: the permission gate, then the bypass.
       criterion Any of Customer = this.name != ""
-      queryHandler EveryOrgCustomers(): Customer[] {
-        requires currentUser.permissions.contains(manage)
+      queryHandler EveryOrgCustomers(): Customer[] requires currentUser.permissions.contains(manage) {
         let xs = Customer.all(Any()) ignoring tenantOwned
         return xs
       }
