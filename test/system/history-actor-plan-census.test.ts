@@ -52,7 +52,7 @@ const MODEL = (membership: boolean) => `
 system S {
   user { id: string  tenantId: string  email: string?  emailVerified: bool?  permissions: string[] }
   subdomain M {
-    tenancy using Org
+    tenancy using Org${membership ? " { membership using Member(manage: membersManage, profileReaders: Readers) }" : ""}
     permissions { membersManage }
     sensitivity { pii }
     context C has handlers {
@@ -60,7 +60,7 @@ system S {
       ${
         membership
           ? `policy Readers(): bool = currentUser.email != null
-      aggregate Member is tenantOwned has tenantMembership(manage: membersManage, profileReaders: Readers) { }`
+      aggregate Member is tenantOwned { }`
           : ""
       }
       aggregate Note audited is tenantOwned has crud { body: string }
