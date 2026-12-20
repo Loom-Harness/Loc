@@ -91,9 +91,10 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   // none byte-identical), each theme token (absent = the design pack's default), the OIDC
   // endpoints a preset may leave unset, the auth preset name, the principal's
   // tenancy registry, the tenancy block's two bindings (a block may bind
-  // neither, and a system may declare no block), a timer's inert clauses, and a storage's instance /
+  // neither, and a system may declare no block) and the membership entry's
+  // `inviteTtl:` (absent = the default lifetime), a timer's inert clauses, and a storage's instance /
   // connection (absent = derived by the orchestrator).
-  "system.ts": 30,
+  "system.ts": 31,
 
   // A requirement's long-form body: every key but `type` and `title` is
   // optional in the source.
