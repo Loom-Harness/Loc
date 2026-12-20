@@ -1232,6 +1232,7 @@
               }
             },
             "servesNone": true,
+            "adapters": [],
             "apps": [],
             "channelRefs": [],
             "dataSourceRefs": [],

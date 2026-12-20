@@ -270,8 +270,10 @@ type Handler = CommandHandlerIR | QueryHandlerIR;
 /** Kebab basename of a handler impl file (`PlaceOrder` → `place-order`).  A
  *  name that already ends in `Handler` keeps one: the file adds the suffix
  *  (`ChargeInvoiceHandler` → `charge-invoice`, so `charge-invoice-handler-impl.ts`). */
-const handlerKebab = (name: string): string =>
-  snake(name.length > "Handler".length ? name.replace(/Handler$/, "") : name).replace(/_/g, "-");
+const handlerKebab = (name: string): string => {
+  const stem = name.length > "Handler".length ? name.replace(/Handler$/, "") : name;
+  return snake(stem).replace(/_/g, "-");
+};
 /** The system and deployable a route is served on. */
 export interface CacheHost {
   readonly sys: SystemIR;
