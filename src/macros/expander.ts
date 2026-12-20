@@ -39,7 +39,6 @@ import {
   type Capability,
   type Create as CreateDecl,
   type EventDecl,
-  type Expression,
   isAggregate,
   isApi,
   isBoundedContext,
@@ -52,7 +51,6 @@ import {
   isNameRef,
   isPolicyDecl,
   isPostfixChain,
-  isPrimitiveType,
   isRetrieval,
   isSubdomain,
   isSystem,
@@ -70,37 +68,29 @@ import {
   type Ui,
 } from "../language/generated/ast.js";
 import { CAPABILITIES_TAG, FILTER_ORIGIN_TAG } from "../util/capability-tag.js";
-import { plural, snake } from "../util/naming.js";
+import { snake } from "../util/naming.js";
 import { ORG_CONTEXT_ACCESSOR, ORG_CONTEXT_ORG } from "../util/principal.js";
 import { ROW_VERSION_COLUMN, ROW_VERSION_FIELD } from "../util/row-version.js";
 import { readArgBool, readArgInt, readArgRef, readArgRefs, readArgString } from "./api/_read.js";
 import type { MacroDefinition, OriginToken, ParamSpec, ParamType, RefKinds } from "./api/define.js";
 import {
   _withOrigin,
-  criterionDecl,
   emitStmt,
   eventDecl,
   field,
   idRef,
-  letStmt,
-  memberAccess,
-  namedType,
   nameRef,
   param,
   primType,
-  query,
-  queryHandler,
-  returnStmt,
   selfId,
-  thisRef,
 } from "./api/factories.js";
-import { binaryExpr, callExpr, stringLit } from "./api/ui-factories.js";
 import { builtinCapabilities } from "./prelude.js";
 import { allMacros, lookupMacro } from "./registry.js";
 import { aggregateRepositories, rewriteAggregateReads } from "./stdlib/aggregate-repositories.js";
 import { autoPagePagedTables } from "./stdlib/auto-paged-table.js";
 import { eventStreamUnions } from "./stdlib/event-stream-union.js";
 import { queueStatsRecords } from "./stdlib/queue-stats-record.js";
+import { writeRegistrySearch } from "./stdlib/registry-search.js";
 import { contractRecords } from "./stdlib/scaffold/_contracts-shared.js";
 
 // The deep-clone reference rebuilder `copyAstNode` expects — the
@@ -534,7 +524,7 @@ function expandHost(
     writeRegistryMarker(host as Aggregate);
     if (membershipAggregate(inv)) {
       writeFounding(host as Aggregate);
-      writeSearch(host as Aggregate);
+      writeRegistrySearch(host as Aggregate);
     }
   }
   // A capability application a macro emitted on its host (`applyCapability`, an
@@ -645,77 +635,6 @@ function writeFounding(agg: Aggregate): void {
     $containerIndex: create.body.length,
   });
   create.body.push(raise);
-}
-
-/** The search field of `Search<Registries>`. */
-const SEARCH_FIELD = "q";
-
-/** Where the tenancy binds a membership, the registry's search, which an org
- *  switcher's support section reads beside the caller's memberships instead
- *  of the full list:
- *
- *    query SearchOrgs { q: string? }
- *    criterion SearchOrgsMatch(q: string) of Org =
- *      this.name.toLower().contains(q.toLower()) || …
- *    queryHandler SearchOrgs(query: SearchOrgs): Org paged {
- *      let r = Org.all(SearchOrgsMatch(query.q ?? ""))
- *      return r
- *    }
- *
- *  `q` matches, ignoring case, a substring of any of the registry's own
- *  required `string` fields; an absent `q` matches every row.  The read runs
- *  under the registry's read rules, so a caller pages through the orgs it may
- *  read and no others.  A registry with no such field gets no search, and a
- *  context member already named `Search<Registries>` or `Search<Registries>Match`
- *  (the text `unfold` ejects) is the author's, so nothing is written. */
-function writeSearch(agg: Aggregate): void {
-  const ctx = agg.$container;
-  if (!isBoundedContext(ctx)) return;
-  const name = `Search${plural(agg.name)}`;
-  const match = `${name}Match`;
-  if (ctx.members.some((m) => "name" in m && (m.name === name || m.name === match))) return;
-  const fields = agg.members.filter(
-    (m): m is Property =>
-      m.$type === "Property" &&
-      isPrimitiveType((m as Property).type?.base) &&
-      ((m as Property).type.base as { name?: string }).name === "string" &&
-      !(m as Property).type.optional &&
-      !(m as Property).type.array,
-  );
-  if (fields.length === 0) return;
-  const lowered = (e: Expression) =>
-    memberAccess(memberAccess(e, "toLower", { call: true }), "contains", {
-      call: true,
-      args: [memberAccess(nameRef(SEARCH_FIELD), "toLower", { call: true })],
-    });
-  const tests = fields.map((f) => lowered(memberAccess(thisRef(), f.name)));
-  const body = tests.slice(1).reduce<Expression>((acc, t) => binaryExpr(acc, "||", t), tests[0]);
-  const criterion = criterionDecl(match, [param(SEARCH_FIELD, primType("string"))], agg.name, body);
-  const record = query(name, [field(SEARCH_FIELD, primType("string", { optional: true }))]);
-  const read = memberAccess(nameRef(agg.name), "all", {
-    call: true,
-    args: [
-      callExpr(match, [
-        {
-          value: binaryExpr(memberAccess(nameRef("query"), SEARCH_FIELD), "??", stringLit("")),
-        },
-      ]),
-    ],
-  });
-  const handler = queryHandler(
-    name,
-    [param("query", namedType(name))],
-    namedType(agg.name, { paged: true }),
-    [letStmt("r", read), returnStmt(nameRef("r"))],
-  );
-  for (const node of [record, criterion, handler]) {
-    Object.assign(node, {
-      $container: ctx,
-      $containerProperty: "members",
-      $containerIndex: ctx.members.length,
-    });
-    (ctx.members as unknown[]).push(node);
-  }
 }
 
 /** True when the context's subdomain catalogue (`sensitivity { … }`) declares
