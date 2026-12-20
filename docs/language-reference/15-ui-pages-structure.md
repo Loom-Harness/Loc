@@ -542,6 +542,8 @@ A walker primitive, component or ui function keeps its name over a top-level pag
 
 `frame:` is the markup around every routed page below its scope. On a `ui` it frames all the ui's pages, the scaffolded ones included; on an `area` it frames the pages inside that area, replacing the inherited frame, and `frame: none` renders them bare. Pages never name a frame. The routed page fills the frame's main region, inside the generated crash boundary, so a crashing page leaves the frame standing.
 
+A frame stays mounted across navigation, so a region holds no local state: a component it renders, directly or through another component, that declares `state { … }` is `loom.frame-local-state`. State that outlives navigation is a `store`.
+
 `Frame { … }` is the value of a `frame:` and appears nowhere else. Its regions, each optional: `banner: { start, center, end }`, `nav`, `aside`, `footer`, `loading` (shown in the main region while a page's code loads) and `notFound` (the page for an unknown address — on the ui's frame only, since an area adds no route prefix). Menus are ordinary markup: `Nav { … }` is a navigation landmark (named by `label:`, "Primary navigation" by default) that the design pack collapses behind a toggle on narrow screens; `NavSection { "Label", … }` groups links under a heading; `NavLink { Page() }` links to a page without parameters, labelled by its `label:` or the page's constant `title:`, and marks itself the current page on that page and the pages below its route.
 
 ```ddd
