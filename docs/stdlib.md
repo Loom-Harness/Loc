@@ -17,10 +17,8 @@ surrounding expression-language reference.
 ## Layer 0 — scalar intrinsics
 
 Built-in operations on a scalar receiver.  A `queryable` op may appear in a
-`find … where` predicate (and criterion / capability filters); a
-non-queryable one in that position is rejected — `loom.find-where-not-queryable`
-on a repository find, `loom.criterion-not-selectable` on a criterion or
-capability `filter` — rather than silently degrading.
+criterion or capability `filter` predicate; a non-queryable one there is
+rejected (`loom.criterion-not-selectable`) rather than silently degrading.
 
 `startsWith` is the one BOOL-returning queryable op, so it stands alone as a
 whole predicate (`filter this.code.startsWith(p)`) instead of feeding a
@@ -151,7 +149,7 @@ arithmetic, and `money` is a `Decimal` object on the JS frontends and
 Phoenix but a native scalar on Feliz and Flutter; `first` / `firstOrNull`
 differ on emptiness and on the optional type; `distinct` / `contains` need
 value equality, which Flutter's generated models do not define.  For those,
-compute the value in a repository `find`, an aggregate `derived`, or a
+compute the value in an aggregate `derived` or a
 `projection` read model and bind the result in the page.  See
 [`page-metamodel.md` §8.1](page-metamodel.md).
 
@@ -205,7 +203,7 @@ language: an authored declaration with one of them is refused with
 - Built-in types: `File`, `AuditEntry`, `bytes`, `ParseError`.
 - Built-in declarations: `ParseTarget`, `ParseFailure`, `TextParser` (the text parse service, seen by a
   context that parses text) and `ShareGranteeKind` (`enum { Org, User }`,
-  a share's grantee kind, seen by a context holding an aggregate `has shareable`).
+  a share's grantee kind, seen by a context holding an aggregate `has sharing`).
 - Built-in aggregates: `DeadLetter`, `DeadLetters`, `DeadLetterResponse`, `AuditEntry`, `AuditEntries`, `AuditEntryResponse`, `AuditKind` (each aggregate, its
   repository and its response record; see below).
 - Money: `Money`, `Currency` (see below).
@@ -214,6 +212,7 @@ language: an authored declaration with one of them is refused with
 
 An amount with its currency, seen by a context that names either:
 
+<!-- ddd-fence: skip — intentional: shows the library the toolchain provides, which a model cannot declare -->
 ```ddd
 enum Currency { <the ISO 4217 codes> }   // written bare: `currency: EUR`
 valueObject Money { amount: money  currency: Currency }

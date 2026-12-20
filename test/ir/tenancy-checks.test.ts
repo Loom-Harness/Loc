@@ -273,7 +273,7 @@ describe("tenantRegistry structural checks", () => {
     ]);
   });
 
-  it("errors when two aggregates implement tenantRegistry", async () => {
+  it("a second authored marker is a stray marker, not a second registry", async () => {
     const diags = await tenancyDiags(`
       system Billder {
         user { id: guid  tenantId: string }
@@ -290,7 +290,13 @@ describe("tenantRegistry structural checks", () => {
         }
       }
     `);
-    expect(diags.filter((d) => d.code === "loom.tenancy-registry-duplicate")).toHaveLength(2);
+    // The block writes Organization's marker; Division's authored one is on the
+    // wrong aggregate.  A second registry is a second block (the AST check).
+    expect(
+      diags
+        .filter((d) => d.code.startsWith("loom.tenancy-registry"))
+        .map((d) => [d.code, d.source]),
+    ).toEqual([["loom.tenancy-registry-not-target", "Accounts/Division"]]);
   });
 
   it("errors when a NON-registry aggregate is tenantRegistry", async () => {

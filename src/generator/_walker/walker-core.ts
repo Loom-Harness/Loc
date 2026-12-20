@@ -1021,6 +1021,9 @@ export interface OperationFormState extends FormStateBase {
    *  while it answers `allowed: false`.  Absent ⇒ no probe query, output
    *  byte-identical to an ungated op. */
   gate?: OpGateState;
+  /** The trigger states its own `disabled:` (an api write's `!can …`), so the
+   *  form component takes the `disabled` props with no probe of its own. */
+  triggerGated?: true;
 }
 
 /** Resolve a `navigate(<Page>[, <state>])` CALL — in `then:` position (where

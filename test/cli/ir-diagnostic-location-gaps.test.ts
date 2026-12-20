@@ -20,11 +20,11 @@ const SOURCE = `system Help {
     context Desk has handlers {
       aggregate Ticket {
         title: string
-        create(title: string) { requires currentUser.sub != "" }
+        create(title: string) requires currentUser.sub != "" { }
       }
       aggregate Agent {
         name: string
-        create(name: string) { requires currentUser.sub != "" }
+        create(name: string) requires currentUser.sub != "" { }
       }
       retrieval Recent() of Ticket {
         where title != ""

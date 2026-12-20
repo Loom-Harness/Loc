@@ -294,8 +294,7 @@ describe("parsing & validation of examples", () => {
           context Orders {
             aggregate Order {
               status: string
-              operation cancel() {
-                requires currentUser.role == manager
+              operation cancel() requires currentUser.role == manager {
                 status := "cancelled"
               }
             }
@@ -518,7 +517,7 @@ describe("page metamodel — grammar smoke tests", () => {
     const { errors } = await parseSnippet(`
       system S {
         ui WebApp {
-          component DetailView(heading: slot, primaryAction: slot) {
+          component DetailCard(heading: slot, primaryAction: slot) {
             body: Stack { heading, primaryAction }
           }
         }

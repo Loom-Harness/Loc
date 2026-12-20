@@ -7,6 +7,7 @@
 // method call on the api's name).  The reach check, the argument check and the
 // renderers read this list; none of them re-derives it.
 
+import { PAGING_CONTROLS } from "../../util/paging-controls.js";
 import { isRequiredCreateInput } from "../enrich/wire-projection.js";
 import type { ExprIR, SystemIR, UiIR } from "../types/loom-ir.js";
 import { walkExprDeep, walkStmtExprsDeep } from "../util/walk.js";
@@ -144,5 +145,6 @@ export function callParameters(
       out.push({ name: p.name, required: p.type.kind !== "optional" });
     }
   }
+  if (op.paged) for (const name of PAGING_CONTROLS) out.push({ name, required: false });
   return out;
 }

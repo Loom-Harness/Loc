@@ -73,6 +73,7 @@ import {
   isI18nBlock,
   isInvariant,
   isMigration,
+  isNameRef,
   isObjectLit,
   isOperation,
   isPayloadDecl,
@@ -1388,12 +1389,19 @@ function preLowerBoundApiOperations(allMembers: readonly AstNode[]): {
       }
       // An api a ui page names as a call receiver (`SalesApi.shipOrder(…)`),
       // in an expression or at the head of a statement.
+      // The source text finds a call at the head of a statement; the AST walk
+      // finds the calls on pages a macro wrote (`has pages(of: [SalesApi])`),
+      // which have no source text of their own.
       if (isUi(m)) {
         const text = m.$cstNode?.text ?? "";
         for (const api of apiDecls.values()) {
           if (!boundApis.has(api.name) && new RegExp(`\\b${api.name}\\s*\\.`).test(text)) {
             boundApis.set(api.name, api);
           }
+        }
+        for (const n of AstUtils.streamAllContents(m)) {
+          const api = isNameRef(n) ? apiDecls.get(n.name) : undefined;
+          if (api && !boundApis.has(api.name)) boundApis.set(api.name, api);
         }
       }
       if ("members" in m && Array.isArray((m as { members?: unknown }).members)) {

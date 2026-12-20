@@ -16,8 +16,7 @@ system Sales {
       aggregate Customer {
         name: string
         status: string
-        operation confirm() {
-          requires currentUser.role == manager
+        operation confirm() requires currentUser.role == manager {
           status := "confirmed"
         }
         operation cancel() {
