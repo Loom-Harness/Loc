@@ -8,6 +8,7 @@ import {
   isAggregate,
   isAsTenantStmt,
   isColumnStep,
+  isEventDecl,
   isHeaderItem,
   isImplementsDecl,
   isLayout,
@@ -15,9 +16,11 @@ import {
   isMenuBlock,
   isPageMenuMeta,
   isPayloadDecl,
+  isPolicyReadRule,
   isRepository,
   isResource,
   isRetrieval,
+  isTenancyDecl,
   isValueObject,
   isWorkflow,
   type Model,
@@ -61,6 +64,16 @@ export function checkRemovedForms(model: Model, accept: ValidationAcceptor): voi
         code: "loom.removed-valueobject",
       });
     }
+    if (isTenancyDecl(node)) {
+      accept(
+        "error",
+        diagMessage("loom.removed-tenancy-by", {
+          claim: node.claim?.$refText ?? "<claim>",
+          registry: node.registry?.$refText ?? "<Registry>",
+        }),
+        { node, keyword: "by", code: "loom.removed-tenancy-by" },
+      );
+    }
     if (isAsTenantStmt(node)) {
       accept("error", diagMessage("loom.removed-as-tenant", {}), {
         node,
@@ -93,6 +106,27 @@ export function checkRemovedForms(model: Model, accept: ValidationAcceptor): voi
         property: "cap",
         code: "loom.removed-implements",
       });
+    }
+    // `crossTenant` left the language: an aggregate or event outside a
+    // `has multitenancy` context is shared already.
+    if ((isAggregate(node) || isEventDecl(node)) && node.crossTenant) {
+      accept("error", diagMessage("loom.removed-cross-tenant", { name: node.name }), {
+        node,
+        property: "crossTenant",
+        code: "loom.removed-cross-tenant",
+      });
+    }
+    // …and from policy rules: cross-org reach is a share record or the
+    // registry rung, both spelled without it.
+    if (isPolicyReadRule(node) && node.crossTenant) {
+      accept(
+        "error",
+        diagMessage("loom.removed-cross-tenant#policy", {
+          target: node.target,
+          verb: node.verb === "write" ? "write " : "",
+        }),
+        { node, property: "crossTenant", code: "loom.removed-cross-tenant" },
+      );
     }
     if (isWorkflow(node) && node.legacyEventSourced) {
       accept("error", diagMessage("loom.removed-event-sourced", {}), {

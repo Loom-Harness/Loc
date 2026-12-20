@@ -9,7 +9,7 @@
 //
 //   x-rules:
 //     tenancy        the entry's tenant frame (`tenantOwned`, `crossTenant`,
-//                    `registry`, `callerTenant`, …), present under `tenancy by`
+//                    `registry`, `callerTenant`, …), present under a tenancy
 //     selfScope      on the registry: how the claim binds to the row id
 //     requires       each gate as written, `beforeLoad`, `afterLoad` or
 //                    `inBody`; 403

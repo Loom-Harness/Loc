@@ -17,8 +17,8 @@ import { buildLoomModel, enrichedContexts } from "../_helpers/index.js";
 const FLEET = `
 system Fleets {
   user { id: guid  tenantId: string }
-  tenancy by user.tenantId of Org
   subdomain D {
+    tenancy using Org
     context Fleet {
       abstract aggregate Vehicle is softDeletable, tenantOwned {
         name: string
@@ -43,7 +43,7 @@ system Fleets {
   }
   storage primary { type: postgres }
   resource st { for: Fleet, kind: state, use: primary, inheritanceUsing: { Vehicle: sharedTable } }
-  deployable api { platform: node contexts: [Fleet] dataSources: [st] port: 3000 auth: required   serves: none
+  deployable api { platform: node contexts: [Fleet] dataSources: [st] port: 3000 auth: required tenant: user.tenantId   serves: none
 }
 }`;
 

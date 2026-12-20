@@ -75,11 +75,11 @@ describe("stream-tenancy fact", () => {
     const ctx = await mainCtx(
       FIXTURE.replace(
         "aggregate Ledger persistedAs: eventLog is tenantOwned",
-        "aggregate Ledger persistedAs: eventLog crossTenant",
+        "aggregate Ledger persistedAs: eventLog",
       )
         .replace(
           "aggregate Book persistedAs: eventLog is tenantOwned",
-          "aggregate Book persistedAs: eventLog crossTenant",
+          "aggregate Book persistedAs: eventLog",
         )
         .replace("ignoring tenantOwned", ""),
     );

@@ -26,7 +26,7 @@ export function validateAnonymousRoutes(sys: SystemIR, diags: LoomDiagnostic[]):
       if (e.principal !== "anonymous" || e.role !== "api" || e.trigger.via !== "http") continue;
       const tenantOwned = e.rowScopes.flatMap((t) => {
         // A workflow's instance rows and a folded projection's rows carry the
-        // tenant of the caller who wrote them under a `tenancy by` system.
+        // tenant of the caller who wrote them under a system with a tenancy.
         if (t.kind === "workflowInstance") return [t.workflow];
         if (t.kind === "projectionRows") return [t.projection];
         const agg = ctxByName.get(t.context)?.aggregates.find((a) => a.name === t.aggregate);

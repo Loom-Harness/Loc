@@ -33,6 +33,9 @@ if (PACK) {
   writeFileSync(DDD, readFileSync(SRC_DDD, "utf8").replace("design: mantine", `design: "${PACK}"`));
 }
 const SPEC = join(HERE, "dropdown-ui.pw.ts");
+// The chakra@v3 outside-click case flakes on loaded PR runners, so it runs only
+// in the nightly run (LOOM_NIGHTLY=1, set by behavioral-ui-e2e.yml on `schedule`).
+const NIGHTLY_ONLY = PACK?.startsWith("chakra@") && process.env.LOOM_NIGHTLY !== "1" ? ["--grep-invert", "a click outside closes the menu"] : [];
 const WORK = join(HERE, ".work-dropdown-ui");
 process.env.LOG_LEVEL ??= "warn";
 
@@ -78,7 +81,7 @@ async function main() {
     // ASYNC spawn — `spawnSync` would block the event loop and freeze the
     // in-process server, so every request from the browser would hang.
     await new Promise((res) => {
-      const cp = spawn(npx, ["playwright", "test", ...playwrightFallbackArgs(e2eDir), "--reporter=list,json"], {
+      const cp = spawn(npx, ["playwright", "test", ...playwrightFallbackArgs(e2eDir), ...NIGHTLY_ONLY, "--reporter=list,json"], {
         cwd: e2eDir,
         stdio: "inherit",
         env: {

@@ -182,12 +182,24 @@ describe("handlers + routes — equivalence with explicit form", () => {
       {
         method: "GET",
         path: "/orders/{id}",
-        binding: { kind: "send", context: "Ordering", record: "GetOrderByIdQuery", binds: [] },
+        binding: {
+          kind: "send",
+          context: "Ordering",
+          record: "GetOrderByIdQuery",
+          binds: [],
+          reply: [],
+        },
       },
       {
         method: "POST",
         path: "/orders/{id}/cancel",
-        binding: { kind: "send", context: "Ordering", record: "CancelOrderCommand", binds: [] },
+        binding: {
+          kind: "send",
+          context: "Ordering",
+          record: "CancelOrderCommand",
+          binds: [],
+          reply: [],
+        },
       },
       {
         method: "GET",

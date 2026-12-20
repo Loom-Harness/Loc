@@ -10,8 +10,8 @@ function model(principals: string, withValue = "Janitor"): string {
   roles { clerk grants [ordersRead]  janitor grants [ordersRead] }
   user { id: string  tenantId: string  role: string  permissions: string[] }
   ${principals}
-  tenancy by user.tenantId of Org
   subdomain Shop {
+    tenancy using Org
     permissions { ordersRead }
     context C has handlers {
       aggregate Org has crud { name: string }

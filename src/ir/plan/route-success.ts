@@ -25,7 +25,7 @@ export const ROUTE_CREATED_STATUS = 201;
 export type RouteBodyShape = "id-object" | "value" | "none";
 
 export interface RouteSuccess {
-  readonly status: 200 | 201 | 204;
+  readonly status: 200 | 201 | 204 | RedirectStatus;
   readonly body: RouteBodyShape;
   /** The aggregate whose id the `{ id }` body carries; set iff `body` is
    *  `"id-object"`.  The body's schema is that aggregate's
@@ -53,6 +53,9 @@ export function answersIdOf(
   );
 }
 
+/** A redirect a route may answer (`httpStatus <Record> -> 3xx`). */
+export type RedirectStatus = 301 | 302 | 303 | 307 | 308;
+
 /** The success answer of `route`, which the api serves through `handler`. */
 export function routeSuccess(
   api: Pick<ApiIR, "routeStatuses">,
@@ -64,6 +67,15 @@ export function routeSuccess(
   const body: RouteBodyShape = !hasResult ? "none" : idOf ? "id-object" : "value";
   const declared =
     route.binding.kind === "send" ? api.routeStatuses[route.binding.record] : undefined;
-  const status = declared === ROUTE_CREATED_STATUS ? 201 : body === "none" ? 204 : 200;
+  // A redirect answers its declared 3xx (the reply's `Location` names the
+  // target); otherwise a declared 201, or 200 / 204 by whether there is a body.
+  const status: RouteSuccess["status"] =
+    declared === ROUTE_CREATED_STATUS
+      ? 201
+      : declared !== undefined && [301, 302, 303, 307, 308].includes(declared)
+        ? (declared as RedirectStatus)
+        : body === "none"
+          ? 204
+          : 200;
   return body === "id-object" && idOf ? { status, body, idOf } : { status, body };
 }

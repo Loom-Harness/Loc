@@ -125,8 +125,8 @@ context C {
     const { model } = await parseString(`
 system S {
   user { id: string  tenantId: string }
-  tenancy by user.tenantId of Org
   subdomain M {
+    tenancy using Org
     context C {
       aggregate Org is tenantRegistry { name: string }
       aggregate Doc has ${NOTE} { title: string }

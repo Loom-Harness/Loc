@@ -37,7 +37,7 @@ export interface ProjectionIR extends Sourced, Correlating {
    *  token then the state fields, mirroring `WorkflowIR.instanceWireShape`.
    *  Populated by `enrichLoomModel`. */
   wireShape?: WireField[];
-  /** The principal claim (`tenancy by user.<claim>`) a FOLDED projection's rows
+  /** The principal claim (`tenant: user.<claim>`) a FOLDED projection's rows
    *  are tenant-scoped by — set by enrichment when the fold folds events of a
    *  tenant-scoped producer (`foldTenancyVerdict` in
    *  `src/ir/enrich/fold-tenancy.ts` answers `scoped`).  Stored because the

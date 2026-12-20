@@ -1,8 +1,8 @@
-// LSP completion for the tenancy claim slot (multi-tenancy 1b.1).
+// LSP completion for the tenancy claim slot.
 //
-// `tenancy by user.<claim>` is a real `[UserField:UserFieldName]`
-// cross-reference since 1b.1, so the DEFAULT completion provider walks the
-// scope provider — the targeted `ddd-scope.ts` arm that exposes the system's
+// A deployable's `tenant: user.<claim>` is a real `[UserField:UserFieldName]`
+// cross-reference, so the DEFAULT completion provider walks the scope
+// provider — the targeted `ddd-scope.ts` arm that exposes the system's
 // `user { … }` fields in that position gives field-name completion for free.
 // This pins it (and would catch a scope-arm regression that silently turned
 // the slot back into a bare token).
@@ -17,15 +17,18 @@ function freshServices() {
   return createDddServices(NodeFileSystem).Ddd;
 }
 
-describe("tenancy claim LSP completion (multi-tenancy 1b.1)", () => {
-  it("offers the user-field names after `tenancy by user.`", async () => {
+describe("tenancy claim LSP completion", () => {
+  it("offers the user-field names after a deployable's `tenant: user.`", async () => {
     const text = `
 system Billder {
   user { id: guid  email: string  tenantId: string }
-  tenancy by user.<|>tenantId of Organization
-  subdomain Billing { context Accounts {
-    aggregate Organization { name: string }
-  }}
+  subdomain Billing {
+    tenancy using Organization
+    context Accounts {
+      aggregate Organization { name: string }
+    }
+  }
+  deployable api { platform: node contexts: [Accounts] port: 3000 auth: required tenant: user.<|>tenantId serves: none }
 }
 `;
     const completion = expectCompletion(freshServices());

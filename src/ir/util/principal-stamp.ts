@@ -1,7 +1,7 @@
 // Which persist-time stamps CANNOT tolerate a missing claim — the shared rule
 // behind every backend's tenant write-path guard (finding F-018).
 //
-// The defect it closes: under `tenancy by user.<claim>`, `is tenantOwned`
+// The defect it closes: under `tenant: user.<claim>`, `is tenantOwned`
 // gives an aggregate a NOT NULL `tenant_id` column and an `onCreate` stamp that
 // fills it from `currentUser.<claim>`.  A token that simply omits the claim —
 // routine, since an IdP emits a tenant claim only for users who have a tenant —

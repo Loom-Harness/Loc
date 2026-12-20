@@ -10,6 +10,7 @@
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { descriptorFor, factsFor } from "../../../platform/metadata.js";
 import { isStdlibError } from "../../../util/error-defaults.js";
+import { RESERVED_WIRE_HEADERS } from "../../../util/runtime-wire-names.js";
 import { handlersOf, sentRecord } from "../../plan/command-bus.js";
 import { withScaffoldedApiDerived } from "../../plan/frozen-scaffold.js";
 import {
@@ -32,8 +33,9 @@ import type {
 import { allContexts } from "../../types/loom-ir.js";
 import { macroNameOf } from "../../types/origin.js";
 import { bytesType } from "../../util/bytes-type.js";
+import { requestRecordFor } from "../../util/handler-contracts.js";
 import { routePathTokens } from "../../util/route-path.js";
-import { routedParamSource } from "../../util/routed-handler.js";
+import { routedParamSource, routeFormBody } from "../../util/routed-handler.js";
 import { walkWorkflowStmtsDeep } from "../../util/walk.js";
 import { handlerWrites, validateHandlerEffectVocabulary } from "./body-effect-vocabulary.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
@@ -220,6 +222,16 @@ export function validateRoutes(loom: EnrichedLoomModel, diags: LoomDiagnostic[])
           if (startedWorkflow(route, ctx)) continue;
         }
         const routed = routeHandler(route, ctx);
+        if (routed && route.binding.kind === "send" && route.binding.reply.length > 0)
+          validateRouteReply(
+            ctx,
+            route,
+            routed.handler,
+            REDIRECT_STATUSES.has(api.routeStatuses[route.binding.record] ?? 0),
+            label,
+            `${sys.name}/${api.name}`,
+            diags,
+          );
         if (!routed) {
           diags.push({
             severity: "error",
@@ -233,6 +245,27 @@ export function validateRoutes(loom: EnrichedLoomModel, diags: LoomDiagnostic[])
             source: `${sys.name}/${api.name}`,
           });
           continue;
+        }
+        if (route.binding.kind === "handler") {
+          // Every placeholder binds a handler parameter, or a field of the
+          // request record it takes; an unbound one would be sent literally.
+          const names = new Set<string>();
+          for (const p of routed.handler.params) {
+            names.add(p.name);
+            for (const f of requestRecordFor(p.type, ctx)?.fields ?? []) names.add(f.name);
+          }
+          for (const placeholder of routePathTokens(route.path))
+            if (!names.has(placeholder))
+              diags.push({
+                severity: "error",
+                code: "loom.route-send-placeholder",
+                message: diagMessage("loom.route-send-placeholder#handler", {
+                  label,
+                  handler: routed.handler.name,
+                  placeholder,
+                }),
+                source: `${sys.name}/${api.name}`,
+              });
         }
         // `loom.read-context-repo-write` — a READ-method route may only reach the
         // read-only face (a `queryHandler`).  A mutating `commandHandler` is the
@@ -274,6 +307,29 @@ export function validateApiHttpStatuses(loom: EnrichedLoomModel, diags: LoomDiag
       const source = `${sys.name}/${api.name}`;
       for (const [name, code] of Object.entries(api.routeStatuses)) {
         if (code === ROUTE_CREATED_STATUS) continue;
+        if (REDIRECT_STATUSES.has(code)) {
+          // A redirect names its target: every route sending the record
+          // answers a `Location` header from its reply block.
+          for (const route of api.routes) {
+            if (route.binding.kind !== "send" || route.binding.record !== name) continue;
+            const located = route.binding.reply.some(
+              (b) => b.target === "header" && b.header.toLowerCase() === "location",
+            );
+            if (!located)
+              diags.push({
+                severity: "error",
+                code: "loom.api-status-command-code",
+                message: diagMessage("loom.api-status-command-code#redirect-location", {
+                  name: api.name,
+                  record: name,
+                  code,
+                  label: `${route.method} ${route.path}`,
+                }),
+                source,
+              });
+          }
+          continue;
+        }
         diags.push({
           severity: "error",
           code: "loom.api-status-command-code",
@@ -299,6 +355,25 @@ export function validateApiHttpStatuses(loom: EnrichedLoomModel, diags: LoomDiag
   }
 }
 
+/** The redirect statuses a route may answer (no 304: caching is the runtime's
+ *  ETag). */
+const REDIRECT_STATUSES: ReadonlySet<number> = new Set([301, 302, 303, 307, 308]);
+
+/** A deployable's `origins:` entries: each an `http(s)://host[:port]` origin,
+ *  with no path, query or fragment. */
+export function validateDeployableOrigins(loom: EnrichedLoomModel, diags: LoomDiagnostic[]): void {
+  for (const sys of loom.systems)
+    for (const d of sys.deployables)
+      for (const origin of d.origins ?? [])
+        if (!/^https?:\/\/[A-Za-z0-9.-]+(:\d{1,5})?$/.test(origin))
+          diags.push({
+            severity: "error",
+            code: "loom.deployable-origin",
+            message: diagMessage("loom.deployable-origin", { name: d.name, origin }),
+            source: `${sys.name}/${d.name}`,
+          });
+}
+
 /** The `send <Ctx>.<Record>` checks.  The record must be a `command` or
  *  `query` record of the route's context, caught by exactly one
  *  `commandHandler` / `queryHandler` (`handlersOf`), or a workflow's implicit
@@ -310,6 +385,15 @@ export function validateApiHttpStatuses(loom: EnrichedLoomModel, diags: LoomDiag
  *  (to a `string` field).  Answers
  *  whether the route resolved to a handler. */
 const BODYLESS = new Set(["GET", "DELETE", "HEAD"]);
+
+/** A value one text segment carries: a scalar, an id or an enum member, and,
+ *  where the part may be absent (a query or form field), its optional.  Not
+ *  a list, a record, `bytes` or `money`. */
+function isWireScalar(t: TypeIR, absentOk: boolean): boolean {
+  if (t.kind === "optional") return absentOk && isWireScalar(t.inner, false);
+  if (t.kind === "id" || t.kind === "enum") return true;
+  return t.kind === "primitive" && !bytesType(t) && t.name !== "money" && t.name !== "json";
+}
 
 function isText(t: TypeIR): boolean {
   const inner = t.kind === "optional" ? t.inner : t;
@@ -337,99 +421,141 @@ function validateSendRoute(
     return false;
   }
   const fields = new Set(decl.fields.map((f) => f.name));
-  for (const m of route.path.matchAll(/\{(\w+)\}/g)) {
-    if (!fields.has(m[1]!))
+  const pathBound = new Set(
+    send.binds.filter((b) => b.source === "path").map((b) => (b as { wire: string }).wire),
+  );
+  const tokens = routePathTokens(route.path);
+  for (const placeholder of tokens) {
+    if (!fields.has(placeholder) && !pathBound.has(placeholder))
       diags.push({
         severity: "error",
         code: "loom.route-send-placeholder",
-        message: diagMessage("loom.route-send-placeholder", { label, record, placeholder: m[1] }),
+        message: diagMessage("loom.route-send-placeholder", { label, record, placeholder }),
         source,
       });
   }
+  const err = (message: string): void => {
+    diags.push({ severity: "error", code: "loom.route-send-binding", message, source });
+  };
+  const bodyless = BODYLESS.has(route.method.toUpperCase());
+  const wireSeen = new Set<string>();
   let rawBodies = 0;
   for (const b of send.binds) {
     const field = decl.fields.find((f) => f.name === b.field);
     if (!field) {
-      diags.push({
-        severity: "error",
-        code: "loom.route-send-binding",
-        message: diagMessage("loom.route-send-binding#unknown-field", {
-          label,
-          record,
-          field: b.field,
-        }),
-        source,
-      });
+      err(diagMessage("loom.route-send-binding#unknown-field", { label, record, field: b.field }));
       continue;
     }
-    if (routePathTokens(route.path).includes(b.field))
-      diags.push({
-        severity: "error",
-        code: "loom.route-send-binding",
-        message: diagMessage("loom.route-send-binding#path-field", { label, field: b.field }),
-        source,
-      });
+    // A field named like a placeholder is already bound by it.
+    if (b.source !== "path" && tokens.includes(b.field))
+      err(diagMessage("loom.route-send-binding#path-field", { label, field: b.field }));
     if (b.source === "raw-body") {
       rawBodies++;
       if (!bytesType(field.type))
-        diags.push({
-          severity: "error",
-          code: "loom.route-send-binding",
-          message: diagMessage("loom.route-send-binding#raw-body-type", {
-            label,
-            record,
-            field: b.field,
-          }),
-          source,
-        });
-    } else if (!isText(field.type)) {
-      diags.push({
-        severity: "error",
-        code: "loom.route-send-binding",
-        message: diagMessage("loom.route-send-binding#header-type", {
-          label,
-          record,
-          field: b.field,
-          header: b.header,
-        }),
-        source,
-      });
+        err(
+          diagMessage("loom.route-send-binding#raw-body-type", { label, record, field: b.field }),
+        );
+      continue;
     }
+    const where = `${b.source} "${b.wire}"`;
+    const key = `${b.source === "header" ? "header" : b.source === "path" ? "path" : b.source === "query" ? "query" : "form"}:${b.source === "header" ? b.wire.toLowerCase() : b.wire}`;
+    if (wireSeen.has(key)) err(diagMessage("loom.route-send-binding#wire-twice", { label, where }));
+    wireSeen.add(key);
+    switch (b.source) {
+      case "header":
+        if (RESERVED_WIRE_HEADERS.has(b.wire.toLowerCase()))
+          err(
+            diagMessage("loom.route-send-binding#runtime-header", {
+              label,
+              field: b.field,
+              header: b.wire,
+            }),
+          );
+        else if (!isText(field.type))
+          err(
+            diagMessage("loom.route-send-binding#header-type", {
+              label,
+              record,
+              field: b.field,
+              header: b.wire,
+            }),
+          );
+        break;
+      case "path":
+        if (!tokens.includes(b.wire))
+          err(
+            diagMessage("loom.route-send-binding#path-missing", {
+              label,
+              field: b.field,
+              wire: b.wire,
+            }),
+          );
+        if (!isWireScalar(field.type, false))
+          err(
+            diagMessage("loom.route-send-binding#scalar-type", {
+              label,
+              record,
+              field: b.field,
+              where,
+            }),
+          );
+        break;
+      case "query":
+      case "form":
+        if (!isWireScalar(field.type, true))
+          err(
+            diagMessage("loom.route-send-binding#scalar-type", {
+              label,
+              record,
+              field: b.field,
+              where,
+            }),
+          );
+        break;
+      case "part": {
+        const inner = field.type.kind === "optional" ? field.type.inner : field.type;
+        if (!bytesType(inner) && !isText(field.type))
+          err(
+            diagMessage("loom.route-send-binding#part-type", {
+              label,
+              record,
+              field: b.field,
+              wire: b.wire,
+            }),
+          );
+        break;
+      }
+    }
+    if ((b.source === "form" || b.source === "part") && bodyless)
+      err(
+        diagMessage("loom.route-send-binding#form-method", { label, method: route.method, where }),
+      );
   }
-  if (rawBodies > 1)
-    diags.push({
-      severity: "error",
-      code: "loom.route-send-binding",
-      message: diagMessage("loom.route-send-binding#raw-body-twice", { label, record }),
-      source,
-    });
-  if (rawBodies > 0) {
-    // The body is the bound field's bytes, so no other field can ride it.
-    if (BODYLESS.has(route.method.toUpperCase()))
-      diags.push({
-        severity: "error",
-        code: "loom.route-send-binding",
-        message: diagMessage("loom.route-send-binding#raw-body-method", {
-          label,
-          method: route.method,
-        }),
-        source,
-      });
-    else {
+  if (rawBodies > 1) err(diagMessage("loom.route-send-binding#raw-body-twice", { label, record }));
+  const form = routeFormBody(route);
+  if (rawBodies > 0 && form) err(diagMessage("loom.route-send-binding#raw-body-form", { label }));
+  if (rawBodies > 0 || form) {
+    // The body is the bound field's bytes, or a form: no field rides JSON.
+    if (rawBodies > 0 && bodyless)
+      err(diagMessage("loom.route-send-binding#raw-body-method", { label, method: route.method }));
+    else if (!bodyless) {
       const jsonFields = decl.fields
         .filter((f) => routedParamSource(f.name, route, false) === "body")
         .map((f) => f.name);
       if (jsonFields.length > 0)
-        diags.push({
-          severity: "error",
-          code: "loom.route-send-binding",
-          message: diagMessage("loom.route-send-binding#raw-body-json-field", {
-            label,
-            record,
-            fields: jsonFields.join("', '"),
-          }),
-          source,
-        });
+        err(
+          form
+            ? diagMessage("loom.route-send-binding#form-json-field", {
+                label,
+                record,
+                fields: jsonFields.join("', '"),
+              })
+            : diagMessage("loom.route-send-binding#raw-body-json-field", {
+                label,
+                record,
+                fields: jsonFields.join("', '"),
+              }),
+        );
     }
   }
   const catchers = handlersOf(ctx, record);
@@ -636,5 +762,148 @@ export function validateServedRouteDuplicates(sys: SystemIR, diags: LoomDiagnost
         source: `${sys.name}/${d.name}`,
       });
     }
+  }
+}
+
+/** An RFC 6838 media type, `type/subtype`, with no parameters: a `string`
+ *  body gets `; charset=utf-8` from the runtime. */
+const MEDIA_TYPE = /^[A-Za-z0-9][A-Za-z0-9!#$&^_.+-]*\/[A-Za-z0-9][A-Za-z0-9!#$&^_.+-]*$/;
+
+/** An HTTP header name (an RFC 9110 token). */
+const HEADER_TOKEN = /^[!#$%&'*+.^_`|~0-9A-Za-z-]+$/;
+
+/** A route's `reply { … }` block.  It maps fields of the handler's declared
+ *  result record: one may be the raw body (a `bytes` or `string` field, with a
+ *  media type), any scalar may be a response header, and a `string` the
+ *  attachment's file name.  A raw body leaves no JSON to carry the others, so
+ *  then every field is bound. */
+function validateRouteReply(
+  ctx: BoundedContextIR,
+  route: RouteIR,
+  h: { name: string; returnType?: TypeIR },
+  /** The route answers a redirect: it has no body, so every field is a header. */
+  redirect: boolean,
+  label: string,
+  source: string,
+  diags: LoomDiagnostic[],
+): void {
+  if (route.binding.kind !== "send") return;
+  const replyErr = (message: string): void => {
+    diags.push({ severity: "error", code: "loom.route-reply", message, source });
+  };
+  const t = h.returnType;
+  const record =
+    t?.kind === "entity" && (t.declKind === "response" || t.declKind === "payload")
+      ? ctx.payloads.find((p) => p.name === t.name && !p.variants)
+      : undefined;
+  if (!record) {
+    replyErr(diagMessage("loom.route-reply#no-record", { label, handler: h.name }));
+    return;
+  }
+  const seenFields = new Set<string>();
+  const seenHeaders = new Set<string>();
+  let rawBodies = 0;
+  let attachments = 0;
+  for (const b of route.binding.reply) {
+    const field = record.fields.find((f) => f.name === b.field);
+    if (!field) {
+      replyErr(
+        diagMessage("loom.route-reply#unknown-field", {
+          label,
+          record: record.name,
+          field: b.field,
+        }),
+      );
+      continue;
+    }
+    if (seenFields.has(b.field))
+      replyErr(diagMessage("loom.route-reply#field-twice", { label, field: b.field }));
+    seenFields.add(b.field);
+    switch (b.target) {
+      case "raw-body":
+        rawBodies++;
+        if (!MEDIA_TYPE.test(b.mediaType))
+          replyErr(diagMessage("loom.route-reply#media-type", { label, mediaType: b.mediaType }));
+        if (
+          !bytesType(field.type) &&
+          !(field.type.kind === "primitive" && field.type.name === "string")
+        )
+          replyErr(
+            diagMessage("loom.route-reply#raw-body-type", {
+              label,
+              record: record.name,
+              field: b.field,
+            }),
+          );
+        break;
+      case "header": {
+        const lower = b.header.toLowerCase();
+        if (!HEADER_TOKEN.test(b.header))
+          replyErr(diagMessage("loom.route-reply#header-name", { label, header: b.header }));
+        else if (RESERVED_WIRE_HEADERS.has(lower))
+          replyErr(
+            diagMessage("loom.route-reply#runtime-header", {
+              label,
+              field: b.field,
+              header: b.header,
+            }),
+          );
+        if (seenHeaders.has(lower))
+          replyErr(diagMessage("loom.route-reply#header-twice", { label, header: b.header }));
+        seenHeaders.add(lower);
+        if (!isWireScalar(field.type, true))
+          replyErr(
+            diagMessage("loom.route-reply#header-type", {
+              label,
+              record: record.name,
+              field: b.field,
+              header: b.header,
+            }),
+          );
+        break;
+      }
+      case "attachment":
+        attachments++;
+        if (!isText(field.type))
+          replyErr(
+            diagMessage("loom.route-reply#attachment-type", {
+              label,
+              record: record.name,
+              field: b.field,
+            }),
+          );
+        break;
+    }
+  }
+  if (rawBodies > 1) replyErr(diagMessage("loom.route-reply#raw-body-twice", { label }));
+  if (attachments > 1) replyErr(diagMessage("loom.route-reply#attachment-twice", { label }));
+  if (redirect) {
+    const unbound = record.fields
+      .filter((f) => {
+        const b =
+          route.binding.kind === "send"
+            ? route.binding.reply.find((x) => x.field === f.name)
+            : undefined;
+        return b?.target !== "header";
+      })
+      .map((f) => f.name);
+    if (unbound.length > 0)
+      replyErr(
+        diagMessage("loom.route-reply#redirect-body", {
+          label,
+          record: record.name,
+          fields: unbound.join("', '"),
+        }),
+      );
+  } else if (rawBodies > 0) {
+    const unbound = record.fields.filter((f) => !seenFields.has(f.name)).map((f) => f.name);
+    if (unbound.length > 0)
+      replyErr(
+        diagMessage("loom.route-reply#unbound-field", {
+          label,
+          record: record.name,
+          fields: unbound.join("', '"),
+        }),
+      );
   }
 }

@@ -64,8 +64,29 @@ describe("exists quantifier", () => {
     expect(c).toContain("loom.exists-outside-query");
   });
 
-  it("is refused over another context's aggregate", async () => {
+  it("is refused over another context's aggregate that no deployable hosts beside it", async () => {
     const c = await codes(sys(`filter exists Foreign as f where f.doc == this.title`));
+    expect(c).toContain("loom.exists-cross-context");
+  });
+
+  const hosted = (storages: [string, string]) => `
+  storage a { type: postgres }
+  storage b { type: postgres }
+  resource cState { for: C, kind: state, use: ${storages[0]} }
+  resource otherState { for: Other, kind: state, use: ${storages[1]} }
+  deployable d { platform: node  contexts: [C, Other]  dataSources: [cState, otherState]  port: 4000 }`;
+
+  it("is admitted over another context's aggregate on the same storage", async () => {
+    const c = await codes(
+      sys(`filter exists Foreign as f where f.doc == this.title`, hosted(["a", "a"])),
+    );
+    expect(c).not.toContain("loom.exists-cross-context");
+  });
+
+  it("is refused over another context's aggregate on another storage", async () => {
+    const c = await codes(
+      sys(`filter exists Foreign as f where f.doc == this.title`, hosted(["a", "b"])),
+    );
     expect(c).toContain("loom.exists-cross-context");
   });
 

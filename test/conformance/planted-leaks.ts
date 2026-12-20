@@ -27,7 +27,7 @@ export const PLANTED_LEAKS: readonly PlantedLeak[] = [
   {
     name: "dropped tenant filter",
     breaks: "Invoice's read scope loses its tenant floor",
-    rule: "tenancy: Invoice tenantOwned under `tenancy by user.tenantId`",
+    rule: "tenancy: Invoice tenantOwned under `tenant: user.tenantId`",
     edits: [
       {
         file: "billing/read-scopes.ts",

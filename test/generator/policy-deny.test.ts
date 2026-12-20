@@ -17,8 +17,8 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 const system = (platform: string) => `
   system Shop {
     user { id: guid  tenantId: string }
-    tenancy by user.tenantId of Org
     subdomain S {
+      tenancy using Org
       context C has handlers {
         aggregate Account is tenantOwned has crud { balance: int }
         aggregate Secret is tenantOwned has crud { code: string }
@@ -40,7 +40,7 @@ const system = (platform: string) => `
       dataSources: [shopState]
       serves: ShopApi
       port: 3001
-      auth: required
+      auth: required tenant: user.tenantId
     }
   }
 `;
@@ -81,17 +81,17 @@ describe("policy deny write — drizzle non-relational shapes (embedded / docume
   const shapesSystem = `
     system Shop {
       user { id: guid  tenantId: string }
-      tenancy by user.tenantId of Org
       subdomain S {
+        tenancy using Org
         context C has handlers {
-          event Opened { ledger: Ledger id, owner: string }
+          event Opened is tenantOwned { ledger: Ledger id, owner: string }
           aggregate Emb is tenantOwned has crud {
             code: string
             contains lines: Line[]
             entity Line { label: string }
           }
           aggregate Doc is tenantOwned has crud { code: string }
-          aggregate Ledger crossTenant persistedAs: eventLog {
+          aggregate Ledger persistedAs: eventLog {
             owner: string
             create open(owner: string) { emit Opened { ledger: id, owner: owner } }
             operation rename(owner: string) { emit Opened { ledger: id, owner: owner } }
@@ -120,6 +120,7 @@ describe("policy deny write — drizzle non-relational shapes (embedded / docume
         serves: ShopApi
         port: 3001
         auth: required
+        tenant: user.tenantId
       }
     }
   `;
@@ -211,12 +212,12 @@ describe("policy deny write — MikroORM blob shapes (document / event-sourced)"
   const blobSystem = `
     system Shop {
       user { id: guid  tenantId: string }
-      tenancy by user.tenantId of Org
       subdomain S {
+        tenancy using Org
         context C has handlers {
-          event Opened { ledger: Ledger id, owner: string }
+          event Opened is tenantOwned { ledger: Ledger id, owner: string }
           aggregate Doc is tenantOwned has crud { code: string }
-          aggregate Ledger crossTenant persistedAs: eventLog {
+          aggregate Ledger persistedAs: eventLog {
             owner: string
             create open(owner: string) { emit Opened { ledger: id, owner: owner } }
             operation rename(owner: string) { emit Opened { ledger: id, owner: owner } }
@@ -244,6 +245,7 @@ describe("policy deny write — MikroORM blob shapes (document / event-sourced)"
         serves: ShopApi
         port: 3001
         auth: required
+        tenant: user.tenantId
       }
     }
   `;

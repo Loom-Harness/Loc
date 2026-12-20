@@ -25,9 +25,6 @@ export const segments = [
 ] as const;
 
 export const messages = {
-  // ----------------------------------------------------------------------
-  // src/language/validators/seed.ts
-  // ----------------------------------------------------------------------
   "loom.locator-matcher-receiver": (p: { matcher: unknown; actual: unknown }) =>
     `'${p.matcher}' asserts against a DOM element, so 'expect(...)' must be given a field ` +
     "read on a row the test has on screen — bind one with `let <row> = " +
@@ -163,9 +160,9 @@ export const messages = {
     `that actor), and a value-object or domain-service unit test never reaches the auth ` +
     `layer.  Move the clause to the test's head, or the test to its context.`,
   "loom.test-principal-value": (p: { name: unknown }) =>
-    `Principal claim '${p.name}' must be a string literal (\`${p.name}: "acme"\`) or a list ` +
-    `of string literals (\`${p.name}: ["agent"]\`) — a test principal is fixed data, not an ` +
-    `expression.`,
+    `Principal claim '${p.name}' must be a string literal (\`${p.name}: "acme"\`), a bool ` +
+    `literal (\`${p.name}: true\`) or a list of string literals (\`${p.name}: ["agent"]\`) — a ` +
+    `test principal is fixed data, not an expression.`,
   "loom.test-principal-duplicate-claim": (p: { name: unknown }) =>
     `Principal claim '${p.name}' is set twice in one 'as { … }' clause — keep one.`,
   "loom.context-test-unsupported": (p: { name: unknown }) =>

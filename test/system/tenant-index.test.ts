@@ -11,8 +11,8 @@ import { generateSystemFiles } from "../_helpers/index.js";
 const tenancySystem = (aggregates: string) => `
   system Shop {
     user { id: guid  tenantId: string }
-    tenancy by user.tenantId of Organization
     subdomain Sales {
+      tenancy using Organization
       context Ordering has handlers {
         ${aggregates}
         aggregate Organization { name: string }
@@ -28,6 +28,7 @@ const tenancySystem = (aggregates: string) => `
       serves: SalesApi
       port: 3001
       auth: required
+      tenant: user.tenantId
     }
   }
 `;
@@ -56,7 +57,7 @@ describe("tenantOwned → derived tenant_id index DDL", () => {
     const files = await generateSystemFiles(
       tenancySystem(
         `aggregate Invoice is tenantOwned { number: string }
-         aggregate Plan crossTenant { code: string }`,
+         aggregate Plan { code: string }`,
       ),
     );
     const sql = sqlOf(files);
@@ -83,7 +84,7 @@ describe("tenantOwned → derived tenant_id index DDL", () => {
     const files = await generateSystemFiles(
       tenancySystem(
         `aggregate Invoice is tenantOwned { number: string }
-         aggregate Plan crossTenant { code: string }`,
+         aggregate Plan { code: string }`,
       ),
     );
     expect(sqlOf(files)).not.toMatch(/data_key/);

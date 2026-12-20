@@ -160,7 +160,7 @@ describe("dapper persistence adapter — dotnet (Phase 5c)", () => {
 system D {
   subdomain S {
     context O has handlers {
-      event Opened { account: Account id, owner: string }
+      event Opened is tenantOwned { account: Account id, owner: string }
       aggregate Account persistedAs: eventLog {
         owner: string
         create open(owner: string) { emit Opened { account: id, owner: owner } }
@@ -205,7 +205,7 @@ system D {
 system D {
   subdomain S {
     context O has handlers {
-      event Opened { account: Account id, owner: string }
+      event Opened is tenantOwned { account: Account id, owner: string }
       aggregate Account persistedAs: eventLog {
         owner: string
         contains lines: LedgerLine[]
@@ -384,7 +384,7 @@ system D {
         api A has routes(of: S)
         subdomain S { context O has handlers {
           aggregate Order has crud { customer: string }
-          event OrderPlaced { order: Order id }
+          event OrderPlaced is tenantOwned { order: Order id }
           channel Lifecycle { carries: OrderPlaced  delivery: broadcast  retention: ephemeral }
           workflow W { orderId: Order id  create(p: OrderPlaced) by p.order { } }
         } }
@@ -429,7 +429,7 @@ system D {
         api A has routes(of: S)
         subdomain S { context O has handlers {
           aggregate Order has crud { customer: string }
-          event OrderPlaced { order: Order id }
+          event OrderPlaced is tenantOwned { order: Order id }
           channel Lifecycle { carries: OrderPlaced  delivery: queue  retention: log }
           workflow W { orderId: Order id  create(p: OrderPlaced) by p.order { } }
         } }
@@ -472,8 +472,8 @@ system D {
         api A has routes(of: S)
         subdomain S { context O has handlers {
           aggregate Order has crud { customer: string }
-          event OrderPlaced { order: Order id }
-          event Paid { order: Order id }
+          event OrderPlaced is tenantOwned { order: Order id }
+          event Paid is tenantOwned { order: Order id }
           channel Lifecycle { carries: [OrderPlaced, Paid]  delivery: broadcast  retention: ephemeral }
           workflow W persistedAs: eventLog {
             orderId: Order id
@@ -1199,8 +1199,8 @@ describe("dapper principal stamps + filters (auth)", () => {
   const AUTH_SRC = `
 system D {
   user { id: guid  tenantId: string }
-  tenancy by user.tenantId of Org
   subdomain S {
+    tenancy using Org
     context O has handlers {
       aggregate Invoice is tenantOwned, auditable has crud {
         number: string
@@ -1223,7 +1223,7 @@ system D {
   resource s { for: O, kind: state, use: pg }
   deployable api {
     platform: dotnet { persistence: dapper }
-    contexts: [O]  dataSources: [s]  serves: A  port: 8080  auth: required
+    contexts: [O]  dataSources: [s]  serves: A  port: 8080  auth: required tenant: user.tenantId
   }
 }`;
 
@@ -1397,9 +1397,9 @@ describe("dapper — authorization read scope", () => {
   const scoped = `
 system H {
   user { id: guid  tenantId: string }
-  tenancy by user.tenantId of Org
   api A has routes(of: S)
   subdomain S {
+    tenancy using Org
     context O has handlers {
       aggregate Account is tenantOwned has crud { balance: int }
       aggregate Org is tenantRegistry has crud {
@@ -1411,7 +1411,7 @@ system H {
   }
   storage pg { type: postgres }
   resource s { for: O, kind: state, use: pg }
-  deployable api { platform: dotnet { persistence: dapper }  contexts: [O]  dataSources: [s]  serves: A  port: 8080  auth: required }
+  deployable api { platform: dotnet { persistence: dapper }  contexts: [O]  dataSources: [s]  serves: A  port: 8080  auth: required tenant: user.tenantId }
 }`;
 
   // The flat tenant floor is a raw-SQL fragment naming a principal parameter;

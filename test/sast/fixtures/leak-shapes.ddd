@@ -14,9 +14,8 @@ system LeakShapes {
   roles { admin }
   user { id: guid  tenantId: string  role: string }
 
-  tenancy by user.tenantId of Organization
-
   subdomain Vault {
+    tenancy using Organization
     context Store has handlers {
       enum OrderStatus { Draft Confirmed }
 
@@ -92,6 +91,7 @@ system LeakShapes {
     dataSources: [st]
     serves: VaultApi
     auth: required
+    tenant: user.tenantId
     port: 8080
   }
 }

@@ -22,14 +22,14 @@ const MIKRO = "node { persistence: mikroorm }";
 const denySystem = (platform: string) => `
   system WriteScopeShapesNode {
     user { id: guid  tenantId: string }
-    tenancy by user.tenantId of Org
     subdomain S {
+      tenancy using Org
       context C has handlers {
         aggregate Rel is tenantOwned has crud { balance: int }
         aggregate Doc is tenantOwned, has crud { balance: int }
         aggregate Emb is tenantOwned, has crud { balance: int }
-        event EsOpened { es: Es id, balance: int }
-        aggregate Es persistedAs: eventLog, crossTenant {
+        event EsOpened is tenantOwned { es: Es id, balance: int }
+        aggregate Es persistedAs: eventLog {
           balance: int
           create open(balance: int) { emit EsOpened { es: id, balance: balance } }
           destroy { }
@@ -55,7 +55,7 @@ const denySystem = (platform: string) => `
       dataSources: [shapesState, shapesLog]
       serves: ShapesApi
       port: 4000
-      auth: required
+      auth: required tenant: user.tenantId
     }
   }
 `;
