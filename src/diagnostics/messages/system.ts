@@ -70,8 +70,15 @@ export const messages = {
     arg: unknown;
   }) =>
     `${p.site} calls \`${p.api}.${p.operation}(…)\` without '${p.arg}', a required parameter of that operation.`,
-  "loom.api-call-argument#route": (p: { site: unknown; api: unknown; operation: unknown }) =>
-    `${p.site} uses the route \`${p.api}.${p.operation}\` outside an \`Anchor { href: … }\`; only a GET one is a link.`,
+  "loom.api-call-argument#route": (p: {
+    site: unknown;
+    api: unknown;
+    operation: unknown;
+    reason: unknown;
+  }) =>
+    p.reason === "method"
+      ? `${p.site} uses the route \`${p.api}.${p.operation}\`, which is not a GET route; a page reaches a GET route only, as a link or a read.`
+      : `${p.site} reads the route \`${p.api}.${p.operation}\`, which answers ${p.reason === "raw-body" ? "a raw body" : "a redirect"}; reach it as a link (\`Anchor { href: … }\`).`,
   "loom.api-call-argument#route-unlinkable": (p: {
     site: unknown;
     api: unknown;
