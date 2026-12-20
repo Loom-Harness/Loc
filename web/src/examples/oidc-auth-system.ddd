@@ -40,7 +40,7 @@ system Desk {
     permissions { closeNotes }
 
     context Notes has handlers {
-      aggregate Org is tenantRegistry has crud {
+      aggregate Org has crud {
         name: string check orgNameIsRequired: name.trim().length > 0
         derived display: string = name
       }

@@ -790,14 +790,15 @@ TenancyEntry: kind=ID 'using' binding=MacroCall;
 TenantSource: 'user' '.' claim=[UserField] | ('header' | 'path') name=STRING;   // deployable `tenant:` clause
 ```
 
-A system-level declaration (a `SystemMember` **only** — it does not parse at file top level) naming which `user { … }` claim partitions the data and which aggregate is the tenant registry. Both halves are real cross-references: the claim resolves against the system's `user { … }` fields, the registry against the aggregates. At most one per system (`loom.tenancy-duplicate`); the claim must be a `string` (`loom.tenant-owned-claim-type`). A context that `has multitenancy` holds tenant data: every aggregate in it is `tenantOwned` (stamped + filtered) and every event carries an org. `is tenantOwned` marks one aggregate or event of another context the same way, and `is tenantRegistry` marks the flat registry, which lives outside a `has multitenancy` context (`loom.tenancy-registry-marked`). Every other aggregate is shared reference data, read by every org, with no marker.
+A subdomain-level declaration naming the aggregate that is the tenant registry; the block lives in the registry's own subdomain. The registry is a real cross-reference resolved against the aggregates, and the block writes `is tenantRegistry` on it (shown by `unfold`; an author does not write it). Which claim, header or path names a request's org is each deployable's `tenant:` clause; a claim must be a `string` (`loom.tenant-owned-claim-type`). A context that `has multitenancy` holds tenant data: every aggregate in it is `tenantOwned` (stamped + filtered) and every event carries an org. `is tenantOwned` marks one aggregate or event of another context the same way. The registry lives outside a `has multitenancy` context (`loom.tenancy-registry-marked`). Every other aggregate is shared reference data, read by every org, with no marker.
 
 ```ddd
 system Shop {
   user { id: guid  tenantId: string }
   subdomain Sales {
+    tenancy using Org
     context Accounts {
-      aggregate Org is tenantRegistry { name: string }
+      aggregate Org { name: string }              // unfold: aggregate Org is tenantRegistry
     }
     context Orders has multitenancy {
       aggregate Order { reference: string }        // tenant data

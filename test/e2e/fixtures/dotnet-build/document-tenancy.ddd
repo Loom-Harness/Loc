@@ -50,7 +50,7 @@ system DotnetDocTenancy {
       }
 
       // The tenant registry, opted into the tree.
-      aggregate Org is tenantRegistry has crud {
+      aggregate Org has crud {
         name: string
       }
 

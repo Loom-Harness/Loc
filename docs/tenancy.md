@@ -756,9 +756,12 @@ await runAsEventOrigin({ tenant: aggregate.tenantId, causedBy: origin?.causedBy 
 
 ## The registry — `is tenantRegistry`
 
-The tenant registry is flat: a list of orgs with no hierarchy. The aggregate is
-marked with `is tenantRegistry` — a built-in prelude capability
-(`src/macros/prelude.ts`, next to `tenantOwned`) that adds no field. A registry
+The tenant registry is flat: a list of orgs with no hierarchy. The
+`tenancy using <Registry>` block writes `is tenantRegistry` on the aggregate it
+names — a built-in prelude capability (`src/macros/prelude.ts`, next to
+`tenantOwned`) that adds no field. The author does not write the marker;
+`unfold` shows it in the registry's header, and that text re-parses as the same
+single application. A registry
 row is visible to its own org only, plus a registry rule an author writes (see
 [the access reason](#the-access-reason-and-the-access-record)). An app that
 wants a hierarchy of orgs keeps an ordinary field on the registry; it has no
@@ -768,17 +771,17 @@ access meaning, and a parent org does not see its child orgs' rows.
 subdomain Accounts {
   tenancy using Organization
   context Orgs {
-    aggregate Organization is tenantRegistry has crud {
+    aggregate Organization has crud {     // unfold: is tenantRegistry has crud
       name: string
     }
   }
 }
 ```
 
-Structural verification (`src/ir/validate/checks/tenancy-checks.ts`): only under
-a tenant system (`loom.tenant-registry-without-tenancy`), **exactly one**
-aggregate (`loom.tenancy-registry-duplicate`), and it must be the aggregate
-`tenancy using` names (`loom.tenancy-registry-not-target`). Rows carry `tenantId` only.
+Structural verification: a system has one `tenancy using` block, so one
+registry (`loom.tenancy-registry-duplicate`); a marker written by hand applies
+only under a tenancy (`loom.tenant-registry-without-tenancy`) and only on the
+aggregate the block names (`loom.tenancy-registry-not-target`).
 
 ## Partnership between orgs
 
@@ -938,7 +941,7 @@ handler that must read every org's rows at once says so in code, behind a
 permission:
 
 ```ddd
-aggregate Org is tenantRegistry has crud { name: string }
+aggregate Org has crud { name: string }
 aggregate AccessRecord is tenantOwned, accessRecord { }
 
 criterion Any of Customer = this.name != ""
@@ -1178,7 +1181,7 @@ system OrgContext {
       aggregate Account is tenantOwned has crud {   // filter + stamp: organizationContext.org
         label: string
       }
-      aggregate Org is tenantRegistry has crud {
+      aggregate Org has crud {
         name: string
       }
     }
@@ -1279,7 +1282,7 @@ capability `accessRecord` (`loom.access-record-required`), is `tenantOwned`
 registry is hosted.
 
 ```ddd
-aggregate Org is tenantRegistry has crud { name: string }
+aggregate Org has crud { name: string }
 aggregate AccessRecord is tenantOwned, accessRecord { }
 policy {
   allow on Org when currentUser.role == support
