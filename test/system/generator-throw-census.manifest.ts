@@ -119,6 +119,10 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
     note: "Every other expression kind (enumerated explicitly) is rejected by toastMessageProblem, which mirrors renderMessageExpr arm for arm.",
   },
 
+  "src/generator/_frontend/routes-module.ts#buildRoutesApiModule": {
+    invariant:
+      "Every schema a route's return type spells is an `<Entity>Response`, a value-object or enum `<Name>Schema` or the audit-entry schema, each exported by the api module of the aggregate that owns it, and the route read's handler return type is a declared record, value object or scalar of a served context.",
+  },
   "src/generator/_frontend/shell-chrome.ts#entry": {
     invariant:
       "Chrome names are hard-coded string literals at every call site, all present in APP_SHELL_CHROME. (src/generator/svelte/index.ts:436-454; src/generator/elixir/vanilla/shell-emit.ts:233)",

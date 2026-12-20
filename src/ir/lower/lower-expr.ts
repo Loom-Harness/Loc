@@ -1232,6 +1232,7 @@ function applySuffixToRecv(
             kind: "route",
             aggregate: "",
             verb: route.id,
+            ...(route.responseType ? { responseType: route.responseType } : {}),
           },
         };
         return {

@@ -67,8 +67,9 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   // `exists` carries `forWrite` (only on `for write`) and `read` (only in an
   // in-app gate position; a query-position quantifier has no read); a `paren`
   // carries `can` only where a permission query `can o.op()` lowered to it; a
-  // page's api call carries `paged` only on a list read that answers one page.
-  "expr.ts": 38,
+  // page's api call carries `paged` only on a list read that answers one page and
+  // `responseType` only on an explicit route.
+  "expr.ts": 39,
 
   // Kept: `AssociationIR.unchecked` is absent on a checked collection; the join table
   // reads it to leave the target column without a foreign key.  `UniqueKeyIR.ignoring`

@@ -174,6 +174,7 @@ export const exprRule: Rule = union<ExprIR>("ExprIR", {
       kind: keep,
       aggregate: keep,
       verb: keep,
+      responseType: typeRule,
       bare: keep,
       paged: keep,
     }),
