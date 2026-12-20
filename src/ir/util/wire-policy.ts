@@ -349,6 +349,22 @@ export function reasonPhrase(status: number): string {
   return problemTitle(status);
 }
 
+/** The IANA reason phrase of a success or redirect status a route answers. */
+export function successPhrase(status: number): string {
+  const phrases: Record<number, string> = {
+    200: "OK",
+    201: "Created",
+    202: "Accepted",
+    204: "No Content",
+    301: "Moved Permanently",
+    302: "Found",
+    303: "See Other",
+    307: "Temporary Redirect",
+    308: "Permanent Redirect",
+  };
+  return phrases[status] ?? "OK";
+}
+
 /** The IANA reason phrase a framework-fault responder titles a status with —
  *  `reasonPhrase`, plus the two statuses only that responder raises (401 for
  *  an unauthenticated request, 405 for a verb a path does not serve). */

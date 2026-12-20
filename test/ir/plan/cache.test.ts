@@ -17,11 +17,11 @@ const SRC = `
 system C {
   roles { manager clerk admin }
   user { id: string  tenantId: string  role: string }
-  tenancy by user.tenantId of Org
   subdomain Core {
+    tenancy using Org
     context Main {
       aggregate Org has crud { name: string }
-      aggregate Plan crossTenant has crud { code: string }
+      aggregate Plan has crud { code: string }
       aggregate Note is tenantOwned, auditable has crud {
         body: string
         secret: string mask unless currentUser.role == manager
@@ -40,7 +40,7 @@ system C {
   storage pg { type: postgres }
   resource st { for: Main, kind: state, use: pg }
   resource ca { for: Main, kind: cache, use: hot, keyPrefix: "app", ttl: 30s }
-  deployable d { platform: node, contexts: [Main], dataSources: [st, ca], port: 3000, auth: required, serves: none }
+  deployable d { platform: node, contexts: [Main], dataSources: [st, ca], port: 3000, auth: required, serves: none tenant: user.tenantId }
 }
 `;
 

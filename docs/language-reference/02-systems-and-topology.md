@@ -8,7 +8,7 @@ Everything below was generated from one scratch system (`system Shop` — one `O
 
 ## `system`
 
-`'system' name=ID '{' members* '}'` — the top-level deployment grouping. Its member vocabulary (`SystemMember`) is: `subdomain`, `context`, `deployable`, `storage`, `resource`, `channelSource`, `timerSource`, `api`, `ui`, `theme`, `i18n`, `user`, `auth`, `tenancy by …`, `capability`, a top-level `function`, and `test e2e`. Most of these are *also* admissible at file top level and fold into the project's single `system`; the exceptions that only parse **inside** `system { … }` are `tenancy by …` (see [Tenancy](#tenancy-by-userclaim-of-registry)) and `timerSource`.
+`'system' name=ID '{' members* '}'` — the top-level deployment grouping. Its member vocabulary (`SystemMember`) is: `subdomain`, `context`, `deployable`, `storage`, `resource`, `channelSource`, `timerSource`, `api`, `ui`, `theme`, `i18n`, `user`, `auth`, `capability`, a top-level `function`, and `test e2e`. Most of these are *also* admissible at file top level and fold into the project's single `system`; the exception that only parses **inside** `system { … }` is `timerSource`. Tenancy is declared in a subdomain (see [Tenancy](#tenancy-using-registry)).
 
 ```ddd
 system Shop {
@@ -59,7 +59,7 @@ No generated tab on its own — the domain inside a context is the subject of [A
 
 ### Foreign names
 
-Inside a context, a declaration of **another** context is written with its context: `Context.Name`. That holds in a type (`box: Directory.Addr`), an `X id` (`customer: Customers.Customer id`), a projection's `from` and `join`, and an event subscription (`on(e: Orders.OrderPlaced)`); `send Billing.ChargeAccount { … }` already spells its context. A bare name names a declaration of the enclosing context, a root-level declaration (the shared kernel, visible everywhere), or a built-in library declaration. A bare name that resolves to another context's declaration is refused (`loom.foreign-name-unqualified`). At system level, outside every context (`tenancy by … of X`, a `ui`'s types, migration steps, `covers` / `entitles`), a bare name stays legal and an ambiguous one is refused as before.
+Inside a context, a declaration of **another** context is written with its context: `Context.Name`. That holds in a type (`box: Directory.Addr`), an `X id` (`customer: Customers.Customer id`), a projection's `from` and `join`, and an event subscription (`on(e: Orders.OrderPlaced)`); `send Billing.ChargeAccount { … }` already spells its context. A bare name names a declaration of the enclosing context, a root-level declaration (the shared kernel, visible everywhere), or a built-in library declaration. A bare name that resolves to another context's declaration is refused (`loom.foreign-name-unqualified`). At system level, outside every context (a `ui`'s types, migration steps, `covers` / `entitles`), a bare name stays legal and an ambiguous one is refused as before.
 
 ```ddd
 subdomain Sales {
@@ -782,27 +782,31 @@ Heading { plural(Task) }    // React: {t("Projects.Task.name.other", "Tasks")}
 
 The calls are admitted only in page and component bodies (`loom.model-text-outside-ui`) and never inside a backtick template or a `+` chain (`loom.model-text-in-template`) — a placeholder carries data, never words. `plural()` takes a type, not a member, an enum or an error (`loom.model-text-plural-member`); a path naming nothing, or a type two contexts declare left unqualified, is `loom.model-text-unresolved`. The implicit sites (a form field's label, an enum option, a submit button) follow the same rule: a context that references a value object or enum it does not declare, while two other contexts each declare that name, is `loom.model-text-implicit-ambiguous` — declare the type in the referencing context or at the system level. `label` and `plural` are soft keywords: a field, parameter or containment may still be called `label`, but a `function` or `operation` may not.
 
-## `tenancy by user.<claim> of <Registry>`
+## `tenancy using <Registry>`
 
 ```
-TenancyDecl: 'tenancy' 'by' 'user' '.' claim=[UserField] 'of' registry=[Aggregate];
+TenancyBlock: 'tenancy' 'using' registry=[Aggregate] ('{' entries+=TenancyEntry* '}')?;
+TenancyEntry: kind=ID 'using' binding=MacroCall;
+TenantSource: 'user' '.' claim=[UserField] | ('header' | 'path') name=STRING;   // deployable `tenant:` clause
 ```
 
-A system-level declaration (a `SystemMember` **only** — it does not parse at file top level) naming which `user { … }` claim partitions the data and which aggregate is the tenant registry. Both halves are real cross-references: the claim resolves against the system's `user { … }` fields, the registry against the aggregates. At most one per system (`loom.tenancy-duplicate`); the claim must be a `string` (`loom.tenant-owned-claim-type`). Per-aggregate participation is then declared on each aggregate — `is tenantOwned` (stamped + filtered), `is tenantRegistry` (the flat registry), or the `crossTenant` header marker (shared reference data that opts out) — and every aggregate in a tenant system must take an explicit stance (`loom.tenancy-stance-unmarked`).
+A system-level declaration (a `SystemMember` **only** — it does not parse at file top level) naming which `user { … }` claim partitions the data and which aggregate is the tenant registry. Both halves are real cross-references: the claim resolves against the system's `user { … }` fields, the registry against the aggregates. At most one per system (`loom.tenancy-duplicate`); the claim must be a `string` (`loom.tenant-owned-claim-type`). A context that `has multitenancy` holds tenant data: every aggregate in it is `tenantOwned` (stamped + filtered) and every event carries an org. `is tenantOwned` marks one aggregate or event of another context the same way, and `is tenantRegistry` marks the flat registry, which lives outside a `has multitenancy` context (`loom.tenancy-registry-marked`). Every other aggregate is shared reference data, read by every org, with no marker.
 
 ```ddd
 system Shop {
   user { id: guid  tenantId: string }
-  tenancy by user.tenantId of Org
   subdomain Sales {
-    context Orders {
+    context Accounts {
       aggregate Org is tenantRegistry { name: string }
-      aggregate Order is tenantOwned  { reference: string }
-      aggregate Plan crossTenant        { name: string }
-      // repositories …
+    }
+    context Orders has multitenancy {
+      aggregate Order { reference: string }        // tenant data
+    }
+    context Catalog {
+      aggregate Plan { name: string }              // shared data
     }
   }
-  // storage / resource / an `auth: required` deployable …
+  // storage / resource / an `auth: required`, `tenant: user.tenantId` deployable …
 }
 ```
 
@@ -812,7 +816,7 @@ Data visibility is flat: a `tenantOwned` row is visible to its own org only (`te
 
 An `X id` a row stores from a request resolves in the target's scope: an id of
 another tenant's `tenantOwned` row is refused exactly like an id of no row
-(422 — the backend's answer to a dangling reference); `crossTenant` and registry targets are
+(422 — the backend's answer to a dangling reference); shared and registry targets are
 checked by the foreign key alone.  An id of another context's aggregate is
 checked through the producer's by-id read as the caller (its read gate, then
 its scope) when the deployable hosts the producer on the writer's storage; one
@@ -850,9 +854,9 @@ return { ...row, tenantId: currentUser.operatingOrg };
 
 ### The access reason and the access record
 
-A switch to an org other than the caller's home org needs an `x-access-reason` header (400 without one) and writes an `accessRecord` row, per actor, reason and UTC day, in the operating org. A system whose registry has a `crossTenant` rung or `crossTenant` read row rule declares that aggregate (`loom.access-record-required`); it is `tenantOwned` (`loom.access-record-not-tenant-owned`) and lives in the registry's context (`loom.access-record-wrong-context`). The rules, the generated middleware and the write are in [`../tenancy.md`](../tenancy.md#the-access-reason-and-the-access-record).
+A switch to an org other than the caller's home org needs an `x-access-reason` header (400 without one) and writes an `accessRecord` row, per actor, reason and UTC day, in the operating org. A system whose registry has a read rung (`allow on <Registry> when …`) declares that aggregate (`loom.access-record-required`); it is `tenantOwned` (`loom.access-record-not-tenant-owned`) and lives in the registry's context (`loom.access-record-wrong-context`). The rules, the generated middleware and the write are in [`../tenancy.md`](../tenancy.md#the-access-reason-and-the-access-record).
 
 ```ddd
 aggregate AccessRecord is tenantOwned, accessRecord { }
-policy { allow crossTenant on Org when currentUser.role == support }
+policy { allow on Org when currentUser.role == support }
 ```

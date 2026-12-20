@@ -82,15 +82,15 @@ const TENANT_REALTIME_SYSTEM = `
 system TenantRealtime {
   roles { doctor }
   user { id: guid  tenantId: string }
-  tenancy by user.tenantId of Organization
   subdomain Core {
+    tenancy using Organization
   context Fulfillment has handlers {
     aggregate Order is tenantOwned has crud { status: string }
-    aggregate Plan crossTenant has crud { code: string }
+    aggregate Plan has crud { code: string }
     aggregate Organization has crud { name: string }
 
-    event OrderPlaced { order: Order id, at: datetime }
-    event PlanPublished crossTenant { plan: Plan id, at: datetime }
+    event OrderPlaced is tenantOwned { order: Order id, at: datetime }
+    event PlanPublished { plan: Plan id, at: datetime }
 
     channel Lifecycle {
       carries: [OrderPlaced, PlanPublished]
@@ -110,6 +110,7 @@ system TenantRealtime {
     serves: FulfillmentApi
     port: 3000
     auth: required
+    tenant: user.tenantId
   }
 }
 `;
@@ -140,7 +141,7 @@ describe("realtime rooms — Hono (tenant-scoped delivery)", () => {
     expect(rt).toContain("const rooms = new Map<string, Set<Subscriber>>();");
     expect(rt).toContain("function ambientTenant(): string | undefined {");
     expect(rt).toContain(
-      "const user = requestContext()?.currentUser as { tenantId?: unknown } | undefined;",
+      "return orgOf(requestContext()?.currentUser as RoomPrincipal | undefined);",
     );
     // Publish routes tenant-scoped events to the emitter's room, never all.
     expect(rt).toContain("if (!TENANT_SCOPED_EVENT_TYPES.has(event.type)) {");
@@ -178,8 +179,8 @@ system RealtimeShop {
       operation markTracked() { status := "Tracked" }
     }
 
-    event OrderPlaced { order: Order id, at: datetime }
-    event ShipmentRequested { shipment: Shipment id, order: Order id, at: datetime }
+    event OrderPlaced is tenantOwned { order: Order id, at: datetime }
+    event ShipmentRequested is tenantOwned { shipment: Shipment id, order: Order id, at: datetime }
 
     channel Lifecycle {
       carries: [OrderPlaced, ShipmentRequested]
@@ -338,7 +339,7 @@ system Clin {
     notes: string
     operation note(text: string) { notes := text  emit VisitNoted { visit: id, notes: text, ref: text } }
   }
-  event VisitNoted { visit: Visit id  notes: string sensitive(phi)  ref: string mask unless currentUser.role == doctor }
+  event VisitNoted is tenantOwned { visit: Visit id  notes: string sensitive(phi)  ref: string mask unless currentUser.role == doctor }
   channel Live { carries: VisitNoted  delivery: broadcast  retention: ephemeral }
   }
   }

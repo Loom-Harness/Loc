@@ -1,0 +1,92 @@
+{
+  "case": "route-redirect",
+  "oracle": "node",
+  "entries": [
+    {
+      "seq": 0,
+      "method": "GET",
+      "path": "/api/links",
+      "status": 200,
+      "body": {
+        "items": [],
+        "page": 1,
+        "pageSize": 20,
+        "total": 0,
+        "totalPages": 0
+      }
+    },
+    {
+      "seq": 1,
+      "method": "GET",
+      "path": "/api/links/{id}",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Link {id} not found",
+        "instance": "/api/links/{id}",
+        "params": {
+          "type": "Links.Link"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 2,
+      "method": "GET",
+      "path": "/api/s/abc",
+      "status": 302,
+      "body": ""
+    },
+    {
+      "seq": 3,
+      "method": "GET",
+      "path": "/api/away?to=shop.example",
+      "status": 303,
+      "body": ""
+    },
+    {
+      "seq": 4,
+      "method": "GET",
+      "path": "/api/away?to=evil.example",
+      "status": 500,
+      "body": {
+        "code": "problem.redirect-not-allowed",
+        "detail": "internal",
+        "instance": "/api/away",
+        "status": 500,
+        "title": "Internal Server Error",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 5,
+      "method": "PATCH",
+      "path": "/api/links",
+      "status": 405,
+      "body": {
+        "code": "problem.method-not-allowed",
+        "detail": "method PATCH is not supported for /api/links",
+        "instance": "/api/links",
+        "status": 405,
+        "title": "Method Not Allowed",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 6,
+      "method": "GET",
+      "path": "/__loom_no_such_path",
+      "status": 404,
+      "body": {
+        "code": "problem.no-route",
+        "detail": "no route for GET /__loom_no_such_path",
+        "instance": "/__loom_no_such_path",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    }
+  ]
+}

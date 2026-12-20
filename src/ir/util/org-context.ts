@@ -12,7 +12,13 @@
 // can read the switched value) ask the same question through the same walk.
 
 import { PRINCIPAL_OPERATING_ORG } from "../../util/principal.js";
-import type { AggregateIR, BoundedContextIR, ExprIR, SystemIR } from "../types/loom-ir.js";
+import type {
+  AggregateIR,
+  BoundedContextIR,
+  ExprIR,
+  SystemIR,
+  TenantSourceIR,
+} from "../types/loom-ir.js";
 import { forEachContextExpr } from "./model-exprs.js";
 
 /** Is `e` a lowered operating-scope read — `organizationContext.org`, i.e. the
@@ -59,8 +65,35 @@ export function idColumnVsOperatingOrg(
   return null;
 }
 
-/** The tenancy registry's context — the context declaring the `tenancy by …
- *  of <Registry>` target — when the system has one. */
+/** `<id column> == <row>.tenantId` (either side, `==` / `!=`): a link row's
+ *  `other` against a tenant-owned row's org.  The `tenantId` column holds the
+ *  tenancy claim's text, so every query renderer compares the pair as TEXT
+ *  (`<id column>::text = <tenantId column>`), as it does against the operating
+ *  org. */
+export function idColumnVsTenantColumn(
+  e: ExprIR,
+): { column: ExprIR; tenant: ExprIR; negated: boolean } | null {
+  const inner = e.kind === "paren" ? e.inner : e;
+  if (inner.kind !== "binary" || (inner.op !== "==" && inner.op !== "!=")) return null;
+  const onRow = (x: ExprIR & { kind: "member" }): boolean =>
+    x.receiver.kind === "this" || (x.receiver.kind === "ref" && x.receiver.refKind === "row");
+  const isIdColumn = (x: ExprIR): boolean => {
+    if (x.kind !== "member") return false;
+    const t = x.memberType.kind === "optional" ? x.memberType.inner : x.memberType;
+    return t.kind === "id" && onRow(x);
+  };
+  const isTenantColumn = (x: ExprIR): boolean =>
+    x.kind === "member" && x.member === "tenantId" && onRow(x);
+  const negated = inner.op === "!=";
+  if (isIdColumn(inner.left) && isTenantColumn(inner.right))
+    return { column: inner.left, tenant: inner.right, negated };
+  if (isIdColumn(inner.right) && isTenantColumn(inner.left))
+    return { column: inner.right, tenant: inner.left, negated };
+  return null;
+}
+
+/** The tenancy registry's context — the context declaring the
+ *  `tenancy using <Registry>` target — when the system has one. */
 export function registryContextName(
   sys: Pick<SystemIR, "subdomains" | "tenancy">,
 ): string | undefined {
@@ -86,13 +119,18 @@ export function registryContextName(
 export interface OrgContextPlan {
   gate: boolean;
   registry?: AggregateIR;
+  /** Set when the deployable's `tenant:` is a header or a path: the request
+   *  names the org, there is no home org, and the gate is always on. */
+  named?: Extract<TenantSourceIR, { kind: "header" | "path" }>;
 }
 
 export function orgContextPlan(
   sys: Pick<SystemIR, "subdomains" | "tenancy" | "user">,
   hostedContextNames: readonly string[],
+  source?: TenantSourceIR,
 ): OrgContextPlan {
-  const gate = !!sys.tenancy?.claimField && systemReadsOrgContext(sys);
+  const named = sys.tenancy && source && source.kind !== "claim" ? source : undefined;
+  const gate = named !== undefined || (!!sys.tenancy?.claimField && systemReadsOrgContext(sys));
   if (!gate) return { gate: false };
   const regCtx = registryContextName(sys);
   const registry =
@@ -102,7 +140,7 @@ export function orgContextPlan(
           .find((c) => c.name === regCtx)
           ?.aggregates.find((a) => a.name === sys.tenancy!.registryName)
       : undefined;
-  return { gate, ...(registry ? { registry } : {}) };
+  return { gate, ...(registry ? { registry } : {}), ...(named ? { named } : {}) };
 }
 
 /** Does any expression in `ctx` read the operating scope?  Recomputed per

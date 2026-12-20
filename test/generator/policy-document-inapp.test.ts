@@ -35,8 +35,8 @@ const system = (platform: string) => `
   system DocPolicy {
     roles { admin }
     user { id: guid  role: string  tenantId: string }
-    tenancy by user.tenantId of Org
     subdomain S {
+      tenancy using Org
       context C has handlers {
         aggregate Thing has crud, is tenantOwned {
           label: string
@@ -71,7 +71,7 @@ const system = (platform: string) => `
       dataSources: [cState, rState]
       serves: DocApi
       port: 3001
-      auth: required
+      auth: required tenant: user.tenantId
     }
   }
 `;

@@ -1,0 +1,50 @@
+// The realtime room is keyed on the org the request operates in (realtime-org.mjs).
+// `tenant: header` has no home org, so the token's tenant claim is the same for
+// every caller: a stream keyed on the claim would put every org's browsers in one
+// room.  Two members, one org each, stream the same event type; a note touched in
+// `acme` reaches `acme`'s browser and never `globex`'s.
+system RealtimeOrg {
+  roles { admin grants [membersManage] }
+  user { id: string  tenantId: string  email: string?  emailVerified: bool?  permissions: string[] }
+
+  subdomain Core {
+    tenancy using Org
+    permissions { membersManage }
+    sensitivity { pii }
+    context People has handlers {
+      aggregate Org has crud { name: string }
+      aggregate Note is tenantOwned has crud {
+        text: string
+        operation touch() { emit NoteTouched { note: id } }
+      }
+      policy MemberProfileReader(): bool = currentUser.email != null
+      aggregate Member is tenantOwned has tenantMembership(manage: membersManage, profileReaders: MemberProfileReader) { }
+
+      event NoteTouched is tenantOwned { note: Note id }
+      channel Live { carries: NoteTouched  delivery: broadcast  retention: ephemeral }
+
+      seed default raw {
+        Org acme { id: "00000000-0000-4000-8000-0000000000a1", name: "Acme" }
+        Org globex { id: "00000000-0000-4000-8000-0000000000b2", name: "Globex" }
+        Member { id: "00000000-0000-4000-8000-000000000001", tenantId: "00000000-0000-4000-8000-0000000000a1", user: "ann", role: "admin", name: "Ann", status: "active" }
+        Member { id: "00000000-0000-4000-8000-000000000002", tenantId: "00000000-0000-4000-8000-0000000000b2", user: "gil", role: "admin", name: "Gil", status: "active" }
+      }
+
+      policy {
+        write Org requires currentUser.tenantId == "root"
+      }
+    }
+  }
+  api PeopleApi has routes(of: Core)
+  storage primary { type: postgres }
+  resource state { for: People, kind: state, use: primary }
+  deployable d {
+    platform: node
+    contexts: [People]
+    dataSources: [state]
+    serves: PeopleApi
+    port: 4000
+    auth: required
+    tenant: header "x-tenant"
+  }
+}

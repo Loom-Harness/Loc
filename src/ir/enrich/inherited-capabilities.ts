@@ -119,8 +119,7 @@ export function inheritBaseCapabilities(aggs: readonly AggregateIR[]): Aggregate
       baseCaps.length === 0 &&
       baseStamps.length === 0 &&
       basePreconditions.length === 0 &&
-      baseObservers.length === 0 &&
-      !base.crossTenant
+      baseObservers.length === 0
     ) {
       merged.set(a.name, a);
       return a;
@@ -141,7 +140,6 @@ export function inheritBaseCapabilities(aggs: readonly AggregateIR[]): Aggregate
         ? { observers: mergeObservers(baseObservers, a.observers ?? []) }
         : {}),
       capabilities: caps,
-      crossTenant: a.crossTenant || base.crossTenant,
     };
     merged.set(a.name, out);
     return out;
