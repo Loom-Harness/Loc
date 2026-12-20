@@ -459,8 +459,7 @@ api CatalogApi has routes(of: Sales), pagedRoute(of: Cheapest) { }
 == expanded
 ```ddd
 query ListProductByCheapestQuery { needle: string }
-queryHandler ListProductByCheapest(query: ListProductByCheapestQuery): Product paged {
-  requires Staff()
+queryHandler ListProductByCheapest(query: ListProductByCheapestQuery): Product paged requires Staff() {
   let r = Product.all(Cheapest(query.needle))
   return r
 }

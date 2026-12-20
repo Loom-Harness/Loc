@@ -234,6 +234,9 @@ export const messages = {
     `component '${p.name}' shadows a walker-stdlib primitive — the page-body dispatcher ` +
     `resolves '${p.name}(...)' to the primitive, so this component is emitted and never ` +
     `rendered.  Pick a different name.`,
+  "loom.component-shadows-stdlib#planned": (p: { name: unknown }) =>
+    `component '${p.name}' takes the name of a page primitive planned after version 1, so the ` +
+    `page-body dispatcher would resolve '${p.name}(...)' to the primitive once it ships.  Pick a different name.`,
   "loom.ui-handler-refetch-target#refetch-in-needs-at-least": (p: { where: unknown }) =>
     `'refetch(…)' in ${p.where} needs at least one aggregate to refetch, e.g. 'refetch(Order)'.`,
   "loom.ui-handler-refetch-target#refetch-arguments-in-must": (p: { where: unknown }) =>

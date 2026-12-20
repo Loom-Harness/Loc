@@ -9,7 +9,7 @@ system W {
       dueAt: datetime managed
       function slaHours(): int = match { priority == High => 4, else => 72 }
       stamp onCreate { dueAt := now() + hours(slaHours()) }
-      create(subject: string, priority: Priority) { requires true }
+      create(subject: string, priority: Priority) requires true { }
       operation escalate() { priority := High  emit TicketEscalated { ticket: id } }
     }
     policy { read Ticket requires true }

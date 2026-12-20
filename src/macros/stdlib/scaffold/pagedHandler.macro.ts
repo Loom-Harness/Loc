@@ -97,8 +97,8 @@ export default defineMacro({
     const fields = readParams.map((p) => field(p.name, cloneTypeRef(p.type as TypeRef)));
     const fromQuery = (name: string) => memberAccess(nameRef(QUERY_PARAM), name) as Expression;
     const body = [
-      // `requires <Policy>()` — the handler's authorization gate, the first
-      // body statement (a handler has no header gate).
+      // `requires <Policy>()` — the handler's authorization gate; the
+      // `queryHandler` factory places it in the header.
       ...(policy?.name ? [requiresStmt(callExpr(policy.name, []))] : []),
       // `let r = <Repo>.all(<Read>(<params>))` — the read-only port.  No `page:`
       // arg: paging is route-level (query params), per retrieval.md's

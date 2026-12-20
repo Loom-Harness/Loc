@@ -38,7 +38,7 @@ system OrgContext {
           scope := organizationContext.org
         }
       }
-      aggregate Org is tenantRegistry has crud {
+      aggregate Org has crud {
         name: string
       }
       policy {

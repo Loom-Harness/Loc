@@ -19,12 +19,10 @@ system S {
     context Sales {
       aggregate Order {
         open: bool = true
-        operation shut() {
-          requires currentUser.permissions.contains(close)
+        operation shut() requires currentUser.permissions.contains(close) {
           open := false
         }
-        operation sweep() {
-          requires currentUser.isSystem || currentUser.permissions.contains(close)
+        operation sweep() requires currentUser.isSystem || currentUser.permissions.contains(close) {
           open := false
         }
       }

@@ -1262,7 +1262,7 @@ describe(".NET generator", () => {
           context Orders has handlers {
             aggregate Order {
               status: string
-              operation cancel() { requires currentUser.role == admin  status := "cancelled" }
+              operation cancel() requires currentUser.role == admin {  status := "cancelled" }
             }
           }
         }
@@ -1349,8 +1349,7 @@ describe(".NET generator", () => {
             aggregate Order {
               customerId: string
               status: string
-              operation cancel() {
-                requires currentUser.role == admin
+              operation cancel() requires currentUser.role == admin {
                 status := "cancelled"
               }
               operation touch() {
@@ -1358,8 +1357,7 @@ describe(".NET generator", () => {
               }
             }
             workflow archiveAll {
-      create() {
-              requires currentUser.role == admin
+      create() requires currentUser.role == admin {
               let o = Order.create(customerId: "c", status: "archived")
             }
     }
@@ -1492,8 +1490,7 @@ describe(".NET generator", () => {
           context Orders has handlers {
             aggregate Order {
               status: string
-              operation cancel() {
-                requires currentUser.role == manager
+              operation cancel() requires currentUser.role == manager {
                 status := "cancelled"
               }
             }

@@ -1055,7 +1055,7 @@ system S {
 system S {
   subdomain M { context C has handlers {
     command Upload { blob: bytes }
-    commandHandler OnUpload(cmd: Upload) { requires true }
+    commandHandler OnUpload(cmd: Upload) requires true { }
   } }
 }`,
   // A `bytes` stored on an aggregate: it stands only on a request record.
@@ -1587,7 +1587,7 @@ system S {
   user { id: guid  role: string }
   auth { enforcement: denyByDefault  oidc { issuer: "https://idp.example.com"  clientId: "app" } }
   subdomain D { context Vault has handlers {
-    aggregate Secret { body: string  create() { requires currentUser.role == admin } }
+    aggregate Secret { body: string  create() requires currentUser.role == admin { } }
   } }
   api Api has routes(of: D)
   storage pg { type: postgres }
@@ -1631,7 +1631,7 @@ system S {
   user { id: guid  role: string }
   auth { enforcement: denyByDefault  oidc { issuer: "https://idp.example.com"  clientId: "app" } }
   subdomain D { context Vault has handlers {
-    aggregate Secret { body: string  create() { requires currentUser.role == admin } }
+    aggregate Secret { body: string  create() requires currentUser.role == admin { } }
   } }
   api Api has routes(of: D)
   storage pg { type: postgres }
@@ -2661,7 +2661,7 @@ system P {
   // which is the whole reason it exists.
   "loom.guard-principal-without-auth": deployed(`      aggregate Order {
         code: string
-        create(code: string) { requires currentUser.role == admin  code := code }
+        create(code: string) requires currentUser.role == admin { code := code }
       }`),
   // A second handler for one record, which no route sends.
   "loom.handler-duplicate": `
@@ -4088,8 +4088,7 @@ system ReactorGate {
       aggregate Order has crud {
         code: string
         done: bool
-        operation finish() {
-          requires currentUser.permissions.contains(permissions.close)
+        operation finish() requires currentUser.permissions.contains(permissions.close) {
           done := true
         }
       }
@@ -4362,17 +4361,13 @@ testCase T12 verifies R12 { covers [ D.C.Order.ship ] }`,
   "loom.requirement-value-invalid": requirements(
     'requirement R11 { type: UserStory title: "t" owner: 3 }',
   ),
+  // A gate written as a body statement instead of in the header.
+  "loom.requires-in-body": orderOps("operation p(n: int) { requires n > 0\n total := total + 1 }"),
   // The `requires` gate at the OPERATION site.  Its four siblings — the in-body
   // `requires` statement, the workflow create gate (`structural.ts`),
   // the read-path find/projection gate (`repository.ts`) and the handler-body
   // statement (`types.ts`) — share this code, so one fixture covers the family.
   "loom.requires-not-bool": orderOps("operation p() requires name { total := total + 1 }"),
-  // A parameter gate after an assignment: it reads no field and no local, so
-  // it could sit on the gate ladder, but runs after the load, `If-Match` and
-  // `when`.
-  "loom.requires-not-leading": orderOps(
-    "operation p(n: int) { total := total + 1\n requires n > 0 }",
-  ),
   "loom.requires-private-operation": orderOps(
     "private operation p() requires true { total := total + 1 }",
   ),
@@ -4869,7 +4864,7 @@ system S {
     tenancy using Org
     context A has handlers {
       aggregate Org is tenantRegistry has crud { name: string }
-      aggregate Doc is tenantOwned has shareable, crud { title: string }
+      aggregate Doc is tenantOwned has sharing, crud { title: string }
       policy { write Org requires currentUser.role == admin }
     }
     context B has handlers {
@@ -4887,7 +4882,7 @@ system S {
   deployable db { platform: node, contexts: [B], port: 3001, auth: required, tenant: user.tenantId, serves: none
 }
 }`,
-  // `shareable(partners: P)` naming an aggregate no `partnership using` binds.
+  // `sharing(partners: P)` naming an aggregate no `partnership using` binds.
   "loom.share-partners-not-partnership": `
 system S {
   user { id: string  tenantId: string  role: string }
@@ -4896,14 +4891,14 @@ system S {
     context C has handlers {
       aggregate Org has crud { name: string }
       aggregate Partner is tenantOwned { }
-      aggregate Doc is tenantOwned, has shareable(partners: Partner), crud { title: string }
+      aggregate Doc is tenantOwned, has sharing(partners: Partner), crud { title: string }
       policy { write Org requires currentUser.role == "admin" }
     }
   }
 }`,
   "loom.shareable-no-tenancy": `
 context C {
-  aggregate Doc is tenantOwned has shareable, crud { title: string }
+  aggregate Doc is tenantOwned has sharing, crud { title: string }
 }`,
   // `shareable` on an aggregate every caller already reads.
   "loom.shareable-not-tenant-owned": `
@@ -4914,7 +4909,7 @@ system S {
     tenancy using Org
     context C has handlers {
       aggregate Org has crud { name: string }
-      aggregate Doc has shareable, crud { title: string }
+      aggregate Doc has sharing, crud { title: string }
       policy { write Org requires currentUser.role == admin }
     }
   }
@@ -6153,7 +6148,7 @@ system S {
   subdomain Sub { context C has handlers {
     aggregate Widget has crud {
       name: string
-      operation touch() { requires currentUser.totallyBogusField == "x" }
+      operation touch() requires currentUser.totallyBogusField == "x" { }
     }
   } }
 }`,
@@ -6219,8 +6214,7 @@ system UpdateGate {
     aggregate Invoice has crud {
       total: int
       status: InvoiceStatus
-      operation approve() {
-        requires currentUser.role == admin
+      operation approve() requires currentUser.role == admin {
         status := Approved
       }
     }
@@ -6289,8 +6283,7 @@ system VanillaActor {
         total := total + by
         recompute()
       }
-      private operation recompute() {
-        requires currentUser.role == admin
+      private operation recompute() requires currentUser.role == admin {
         total := total * 2
       }
     }
