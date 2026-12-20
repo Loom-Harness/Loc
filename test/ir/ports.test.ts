@@ -22,18 +22,17 @@ import { parseString } from "../_helpers/parse.js";
 
 const sys = (members: string, platform = "node") => `
 system S {
-  subdomain D { context Billing with scaffoldHandlers {
+  subdomain D { context Billing has handlers {
     error CardDeclined { reason: string }
     payload ChargeRef { ref: string }
-    aggregate Invoice with crudish { email: string }
-    repository Invoices for Invoice { }
+    aggregate Invoice has crud { email: string }
     port PaymentGateway {
       effect charge(token: string, amount: int): ChargeRef or CardDeclined
       read quote(amount: int): int
     }
     ${members}
   } }
-  api A with scaffoldApi(of: D) { route POST "/pay/{token}" -> Billing.Pay }
+  api A has routes(of: D) { route POST "/pay/{token}" -> Billing.Pay }
   storage pg { type: postgres }
   resource st { for: Billing, kind: state, use: pg }
   deployable d { platform: ${platform}, contexts: [Billing], dataSources: [st], serves: A, port: 4000 }

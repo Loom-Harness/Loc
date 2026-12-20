@@ -15,17 +15,15 @@
 // carries that number.
 system Ports {
   subdomain Billing {
-    context Billing with scaffoldHandlers {
+    context Billing has handlers {
       // The context keeps state of its own; the port's answers are not stored.
-      aggregate Receipt with crudish { ref: string }
-      repository Receipts for Receipt { }
-      aggregate Order with crudish {
+      aggregate Receipt has crud { ref: string }
+      aggregate Order has crud {
         token: string
         operation checkout() {
           emit CheckedOut { order: id, token: token }
         }
       }
-      repository Orders for Order { }
       event CheckedOut { order: Order id, token: string }
       channel Checkouts { carries: CheckedOut  delivery: queue  retention: work }
       error CardDeclined { reason: string }
@@ -69,7 +67,7 @@ system Ports {
       }
     }
   }
-  api BillingApi with scaffoldApi(of: Billing) {
+  api BillingApi has routes(of: Billing) {
     httpStatus CardDeclined -> 402
     route POST "/pay" send Billing.PayCharge
     route POST "/pay-by-hand" send Billing.HandPay

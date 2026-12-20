@@ -692,11 +692,11 @@ system S {
   "loom.adapter-port-not-hosted": `
 system S {
   subdomain D {
-    context Billing with scaffoldHandlers {
-      aggregate Invoice with crudish { email: string }
+    context Billing has handlers {
+      aggregate Invoice has crud { email: string }
       port Gateway { read quote(amount: int): int }
     }
-    context Shop with scaffoldHandlers { aggregate Order with crudish { code: string } }
+    context Shop has handlers { aggregate Order has crud { code: string } }
   }
   storage pg { type: postgres }
   resource st { for: Shop, kind: state, use: pg }
@@ -706,12 +706,11 @@ system S {
   // An adapter setting an environment variable cannot carry.
   "loom.adapter-setting-type": `
 system S {
-  subdomain D { context Billing with scaffoldHandlers {
-    aggregate Invoice with crudish { email: string }
-    repository Invoices for Invoice { }
+  subdomain D { context Billing has handlers {
+    aggregate Invoice has crud { email: string }
     port Gateway { read quote(amount: int): int }
   } }
-  api A with scaffoldApi(of: D)
+  api A has routes(of: D)
   storage pg { type: postgres }
   resource st { for: Billing, kind: state, use: pg }
   adapter Fake(limits: int[]) for Billing.Gateway
@@ -720,12 +719,11 @@ system S {
   // An adapter whose `use:` storage is not a restApi.
   "loom.adapter-use-not-rest": `
 system S {
-  subdomain D { context Billing with scaffoldHandlers {
-    aggregate Invoice with crudish { email: string }
-    repository Invoices for Invoice { }
+  subdomain D { context Billing has handlers {
+    aggregate Invoice has crud { email: string }
     port Gateway { read quote(amount: int): int }
   } }
-  api A with scaffoldApi(of: D)
+  api A has routes(of: D)
   storage pg { type: postgres }
   resource st { for: Billing, kind: state, use: pg }
   adapter Fake for Billing.Gateway { use: pg }
@@ -3861,12 +3859,11 @@ system S {
   // Two adapters bound to one port in one deployable.
   "loom.port-ambiguous": `
 system S {
-  subdomain D { context Billing with scaffoldHandlers {
-    aggregate Invoice with crudish { email: string }
-    repository Invoices for Invoice { }
+  subdomain D { context Billing has handlers {
+    aggregate Invoice has crud { email: string }
     port Gateway { read quote(amount: int): int }
   } }
-  api A with scaffoldApi(of: D)
+  api A has routes(of: D)
   storage pg { type: postgres }
   resource st { for: Billing, kind: state, use: pg }
   adapter Fake for Billing.Gateway
@@ -3876,13 +3873,12 @@ system S {
   // A port called from an aggregate operation, where no adapter is in scope.
   "loom.port-call-placement": `
 system S {
-  subdomain D { context Billing with scaffoldHandlers {
-    aggregate Invoice with crudish { email: string }
-    repository Invoices for Invoice { }
+  subdomain D { context Billing has handlers {
+    aggregate Invoice has crud { email: string }
     port Gateway { read quote(amount: int): int }
     domainService Calc { operation total(x: int): int { return Gateway.quote(amount: x) } }
   } }
-  api A with scaffoldApi(of: D)
+  api A has routes(of: D)
   storage pg { type: postgres }
   resource st { for: Billing, kind: state, use: pg }
   deployable d { platform: node, contexts: [Billing], dataSources: [st], serves: A, port: 4000 }
@@ -3890,21 +3886,20 @@ system S {
   // A port operation marked neither `read` nor `effect`.
   "loom.port-op-kind": `
 system S {
-  subdomain D { context Billing with scaffoldHandlers {
-    aggregate Invoice with crudish { email: string }
+  subdomain D { context Billing has handlers {
+    aggregate Invoice has crud { email: string }
     port Gateway { fetch quote(amount: int): int }
   } }
 }`,
   // A port operation taking an aggregate.
   "loom.port-type-not-allowed": `
 system S {
-  subdomain D { context Billing with scaffoldHandlers {
-    aggregate Invoice with crudish { email: string }
-    repository Invoices for Invoice { }
+  subdomain D { context Billing has handlers {
+    aggregate Invoice has crud { email: string }
     port Gateway { read quote(amount: int): int }
     port Store { effect keep(inv: Invoice): bool }
   } }
-  api A with scaffoldApi(of: D)
+  api A has routes(of: D)
   storage pg { type: postgres }
   resource st { for: Billing, kind: state, use: pg }
   deployable d { platform: node, contexts: [Billing], dataSources: [st], serves: A, port: 4000 }
@@ -3912,13 +3907,12 @@ system S {
   // A node deployable hosting a port with no adapter bound.
   "loom.port-unbound": `
 system S {
-  subdomain D { context Billing with scaffoldHandlers {
-    aggregate Invoice with crudish { email: string }
-    repository Invoices for Invoice { }
+  subdomain D { context Billing has handlers {
+    aggregate Invoice has crud { email: string }
     port Gateway { read quote(amount: int): int }
 
   } }
-  api A with scaffoldApi(of: D)
+  api A has routes(of: D)
   storage pg { type: postgres }
   resource st { for: Billing, kind: state, use: pg }
   deployable d { platform: node, contexts: [Billing], dataSources: [st], serves: A, port: 4000 }
