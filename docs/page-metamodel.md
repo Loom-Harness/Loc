@@ -852,7 +852,10 @@ page OrderDetail {
 }
 ```
 
-It renders the same form as `OperationForm { of: Order, op: ship }`. Naming an operation without
+It renders the same form as `OperationForm { of: Order, op: ship }`. Inside a `QueryView` whose `data`
+is a record of the write's aggregate, the form acts on that record and opens on its current values, as
+`OperationForm { data.ship }` does. In a `Modal`, the trigger's `disabled: !can SalesApi.shipOrder(id)` is
+the form's gate; a form that names an api write adds no probe of its own. Naming an operation without
 calling it anywhere else, or naming a read, is `loom.api-call-argument`.
 
 `onResult:` matches the write's result. The operation declares `Order or Rejected`; an arm names a

@@ -69,10 +69,27 @@ QueryView { of: SalesApi.allOrder(page: pageNum, pageSize: 10, sortKey: sortKey,
 QueryView { of: SalesApi.getOrderById(id: id), single: true, … }
 ```
 
-The pages render what `scaffold` renders over the same subdomain (`useAllOrders({ page: pageNum, … })`,
-`useOrderById(id)`). The create and operation forms, the history section and the Home tiles keep their
-`scaffold` spelling; workflow pages are not built. A frozen ui refuses the api calls
-(`loom.target-frozen-unsupported`).
+Each operation form on the Detail page names the api's write, and a `when`-gated write's trigger states
+its gate as the api's probe:
+
+```ddd
+Modal(
+  OperationForm(SalesApi.shipOrder, testid: "orders-op-ship"),
+  title: label(Order.ship),
+  trigger: Button(label(Order.ship), emphasis: "primary", testid: "orders-op-ship", disabled: !can SalesApi.shipOrder(id))
+)
+```
+
+```tsx
+const orderCanShip = useCanShipOrder(id);
+<ShipOpModal mut={ ship } disabled={ (!orderCanShip.data?.allowed) } disabledReason={ … } />
+```
+
+Inside the record's `QueryView`, the form acts on that record and opens on its current values, as
+`OperationForm(data.ship)` does. The trigger stays disabled until the probe answers. The pages render what
+`scaffold` renders over the same subdomain, apart from that gate. The create form, the removal actions,
+the history section and the Home tiles keep their `scaffold` spelling; workflow pages are not built. A
+frozen ui refuses the api calls (`loom.target-frozen-unsupported`).
 
 `scaffoldAggregate` and `scaffoldWorkflow` are the
 **leaves** — they don't invoke other macros.  Everything else is a
