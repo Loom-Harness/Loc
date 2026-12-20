@@ -43,7 +43,7 @@ toolchain does today.
 | Sign users in | An OIDC provider; the generated app runs the code flow | [`auth.md`](auth.md) |
 | Gate an action by permission | `permissions { }` and `requires` | [`auth.md`](auth.md) |
 | Let users see only some rows | Row rules in `policy { }` | [`auth.md`](auth.md) |
-| Share one row with a person of its organisation, or with a partner organisation | `shareable`, `shareable(partners: P)` | [`auth.md`](auth.md), [`tenancy.md`](tenancy.md) |
+| Share one row with a person of its organisation, or with a partner organisation | `has sharing`, `has sharing(partners: P)` | [`auth.md`](auth.md), [`tenancy.md`](tenancy.md) |
 | Hide a field from some roles | `mask unless` | [`auth.md`](auth.md) |
 | Keep each customer's data apart | `tenancy using …` and `tenantOwned` | [`tenancy.md`](tenancy.md) |
 | Model organisations and switch between them | The flat tenant registry and `organizationContext` | [`tenancy.md`](tenancy.md) |

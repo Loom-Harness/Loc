@@ -342,13 +342,13 @@ shadows a top-level `component Hero` reachable through imports.
 | Aggregate | `(order: Order)` | Strongly-typed aggregate instance — `order.confirm` resolves to the operation and the walker hoists the mutation hook into the calling page. See `web/src/examples/action-showcase.ddd`. |
 | `slot` | `(heading: slot, primaryAction: slot)` | Element-shaped marker — the caller passes any walker expression (`Heading { … }`, `Action { order.confirm }`, even a nested component invocation) and the component body renders it via a bare ref (`Stack { heading }`). Slots are walked in the **caller's** scope, so refs / aggregate ops / route params resolve against the calling page. `slot?` marks an optional slot. |
 
-Slot params unlock generic structural components: a `DetailView` declares
+Slot params unlock generic structural components: a `DetailCard` declares
 where the heading, summary, and action positions sit; each call site fills
 them with site-specific JSX. Every component invocation is implicitly a slot
 value, so components nest into each other's slots without further ceremony.
 
 ```ddd
-component DetailView(heading: slot, primaryAction: slot, secondaryAction: slot?) {
+component DetailCard(heading: slot, primaryAction: slot, secondaryAction: slot?) {
   body: Stack {
     heading,
     Toolbar { primaryAction, secondaryAction }
@@ -357,7 +357,7 @@ component DetailView(heading: slot, primaryAction: slot, secondaryAction: slot?)
 
 page OrderDetail(order: Order) {
   route: "/orders/:id"
-  body: DetailView {
+  body: DetailCard {
     heading:        Heading { "Order #" + order.id, level: 2 },
     primaryAction:  Action { order.confirm, then: navigate(Home) },
     // secondaryAction is `slot?` — omitting it is admitted.
@@ -666,7 +666,7 @@ Three boundaries to know:
     wire models define no `operator ==` — a dedupe would silently keep the
     duplicates.
 
-  For those, compute the value where the data lives — a repository `find`, an
+  For those, compute the value where the data lives — a criterion read, an
   aggregate `derived`, or a `projection` read model — and bind the result in
   the page.
 - **The gate is target-agnostic, with no per-framework carve-out.** It fires
@@ -721,8 +721,7 @@ Two earlier limits are now closed, and one rule is worth knowing:
   emits `<MoneyValue value={ Decimal.min(amount, new Decimal("2.00")) } />`.
 - **Feliz and Flutter have their own intrinsic tables** on the walker path —
   `renderIntrinsic` is a `WalkerTarget` seam, fed by `feliz/fs-expr.ts`
-  (`"string.toUpper": recv => (recv.ToUpper())`) and `flutter/dart-expr.ts`.  A
-  page-body intrinsic no longer emits verbatim there.
+  (`"string.toUpper": recv => (recv.ToUpper())`) and `flutter/dart-expr.ts`.
 - **A call on a nullable receiver is rejected** (`loom.nullable-receiver`):
   `nick.toUpper()` on a `string?` is an error — guard it with a null-narrowing
   ternary (`nick != null ? nick.toUpper() : ""`), which the checker treats as
@@ -1016,8 +1015,7 @@ would announce as the meaningless default), and `loom.a11y-theme-contrast` (a
 
 A bare name in a rendered slot must resolve to a route parameter, a `state`
 field, a `derived` binding, an enclosing lambda's parameter, or a store field.
-An unresolved one (`Text { nosuchthing }`) has nothing to read and used to emit
-a comment in its place — the content vanished from every frontend — so it is now
+An unresolved one (`Text { nosuchthing }`) has nothing to read, so it is
 rejected as `loom.unresolved-page-ref`, the ref-spelling twin of
 `loom.unknown-page-element`.
 
@@ -1175,7 +1173,7 @@ grid renders nothing, with the compiler and the bundler both reporting success.
 
 ### 9.2 `QueryView` over a paged read — the envelope's page metadata
 
-The auto-`findAll` is **paged by default** (M-T2.6), so `X.all` returns the
+The auto-`findAll` is **paged by default**, so `X.all` returns the
 `paged<T>` envelope rather than a bare array:
 
 ```
@@ -1241,9 +1239,9 @@ page TaskList {
 }
 ```
 
-`.all` is paged, so this used to render the backend's default first page — 20
-rows, no pager, rows 21+ unreachable and nothing on screen saying so. A macro
-now rewrites it into the shape the **scaffold** already emits, so "a working
+`.all` is paged, so rendered as written this would show the backend's default
+first page — 20 rows, no pager, rows 21+ unreachable. A macro rewrites it into
+the shape the **scaffold** emits, so "a working
 paged table" has one definition rather than two:
 
 ```ddd
@@ -1299,17 +1297,17 @@ of operations on the aggregate:
 | `X.all` (optionally `(page, size, sortKey, sortDir)`) | the auto-`findAll` — paged by default (§9.2) |
 | `X.byId(id)` | the by-id fetch |
 | `X.history(id)` | the derived entity trail, on an **audited** aggregate ([`audit.md`](audit.md)) |
-| `X.<find>(args…)` | any `find` declared on `X`'s repository — including the paged `findAllBy<Criterion>` that `pagedHandler` synthesizes |
+| `X.<read>(args…)` | a paged read a `queryHandler` runs — including the paged `findAllBy<Criterion>` that `pagedHandler` synthesizes |
 | `<apiHandle>.<Projection>` | a readable query-time projection ([`projections`](language.md)) |
 
 Anything else names no declaration, and is refused with
 **`loom.ui-read-unresolved`** — which lists what the aggregate does expose.
 
-The gate is target-agnostic because the failure was not. An unresolved read used
-to fail *differently* on each frontend: the JSX / Feliz / Flutter clients import
+The gate is target-agnostic because the failure is not. Left to codegen, an
+unresolved read fails *differently* on each frontend: the JSX / Feliz / Flutter clients import
 a hook the api emitter never wrote (a build error — loud, but late), while
-Phoenix LiveView substituted `list_<agg>s()`, **the unfiltered table**, and
-rendered every row with no error at all. Same `.ddd`, two meanings.
+Phoenix LiveView substitutes `list_<agg>s()`, **the unfiltered table**, and
+renders every row with no error at all. Same `.ddd`, two meanings.
 
 ```ddd
 criterion Sellable of Product = status == Active && stockOnHand > 0
@@ -1367,8 +1365,7 @@ aggregated in SQL — while the ui-side `scaffold` grows `Home` a matching row o
 `Stat` tiles bound to it (a money tile through `Money`).  Both halves derive the
 projection name in `_dashboard-shared.ts`.
 
-`scaffoldView` is **gone** with the `view` declaration it scaffolded (#2200);
-read models are `projection`s now.
+Read models are `projection`s.
 
 ### What each scaffolded page contains
 
@@ -1408,8 +1405,8 @@ Three layered scales of override, all the same mechanism — explicit
 
 | Granularity | Override |
 |---|---|
-| Whole context | Don't `scaffold context X` — list its aggregates, omit some |
-| Whole aggregate | Don't `scaffold aggregates: X` — write its pages explicitly |
+| Whole context | Don't list it in `has scaffold(contexts: [X])` — list its aggregates, omit some |
+| Whole aggregate | Leave it out of `has scaffold(aggregates: [X])` — write its pages explicitly |
 | Single page | `scaffold` it but declare a `page <Name>` with the matching name |
 
 ### Validator obligations
@@ -1458,8 +1455,8 @@ Because that identity has to be unique, three rules are enforced:
 | Area names are unique **within one scope** — two `area Ops { … }` blocks compute the same directory | `loom.ui-duplicate-area` |
 | No two pages may resolve to the same `emitPath`, or claim the same scaffold archetype slot | `loom.ui-page-path-collision` / `loom.ui-page-slot-collision` |
 
-The last two used to be silent: the file map kept whichever page was written
-last, so one page's body simply vanished from the build.
+Left unchecked, the last two would keep whichever page was written last, so
+one page's body would vanish from the build.
 
 **Overriding a scaffold page** means declaring yours in the SAME scope as the
 scaffold's area — `area Orders { page List { … } }` at ui top level.  The macro
@@ -1606,10 +1603,8 @@ point).
 - `pages-emitter.ts` is the shell emitter that wraps the walker's body output
   with `useForm` / mutation hooks / `useParams` / imports.
 - `page-objects-builder.ts` stays — driven by route + testid metadata.
-- The per-aggregate `workflow-builder.ts` and `theme-builder.ts` files named by
-  the original plan no longer exist: workflow plumbing moved into the walker's
-  form primitives, and the theme is emitted from the pack layer
-  (`react/templating/preparers/theme.ts`).
+- Workflow plumbing lives in the walker's form primitives, and the theme is
+  emitted from the pack layer (`react/templating/preparers/theme.ts`).
 
 ---
 

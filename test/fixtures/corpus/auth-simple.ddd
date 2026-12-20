@@ -8,8 +8,7 @@ system SimpleAuth {
       aggregate Ticket has crud {
         subject: string
         open: bool
-        operation close() {
-          requires currentUser.role == agent
+        operation close() requires currentUser.role == agent {
           open := false
         }
         // Gate order (docs/auth.md → "Gate order"): the row-independent
@@ -17,8 +16,7 @@ system SimpleAuth {
         // a refused caller learns nothing about the row — not that it exists,
         // its version, or its state.  Its `can_reopen` probe runs the same
         // gate.
-        operation reopen() when !open {
-          requires currentUser.role == agent
+        operation reopen() requires currentUser.role == agent when !open {
           open := true
         }
         // A gate that calls one of the aggregate's own functions reads the
@@ -28,13 +26,11 @@ system SimpleAuth {
         // A gate that reads an operation parameter: the `can_retitle` probe
         // carries no body, so it cannot decide it and answers
         // `{ allowed: false }` on every backend, whatever the row holds.
-        operation retitle(to: string) when open {
-          requires to != subject
+        operation retitle(to: string) requires to != subject when open {
           subject := to
         }
         function isOpenNow(): bool = open
-        operation archive() {
-          requires isOpenNow()
+        operation archive() requires isOpenNow() {
           open := false
         }
       }
@@ -62,8 +58,7 @@ system SimpleAuth {
       aggregate Budget {
         label: string
         amount: int
-        operation update(label: string, amount: int) {
-          requires amount < 100
+        operation update(label: string, amount: int) requires amount < 100 {
           label := label
           amount := amount
         }

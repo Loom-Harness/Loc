@@ -226,7 +226,6 @@ layer finer regions on top of it. So:
 | an `operation` header | the method's real generated line — `orders/order.ts:155` |
 | a statement inside an operation, or a workflow body | its own generated line (`file:line`), plus a `:column` on TS/Hono |
 | a **property, `invariant`, or `derived` field** of an aggregate | `file:1` — the enclosing whole-file region, once per file the construct fanned out into (42 of them for one property, on `examples/acme.ddd`) |
-| a repository `find` declaration | `file:1`, likewise |
 | an `aggregate Order {` header | `file:1`, which for a whole-declaration line is the right answer |
 | **anything inside a `valueObject`** — the header, a member, an `invariant` | *nothing at all*: `No generated location maps to …`. The emitted file (e.g. `<Context>/Domain/ValueObjects/Money.cs`) is never recorded, so the valueObject has no map entry to fall back on |
 
@@ -268,7 +267,7 @@ unaffected: their own regions are narrower in origin terms and still win,
 column and all.
 
 **This does not extend to declarative members.** A property, an `invariant`, a
-`derived` field, a repository `find` and a `valueObject` member record no region
+`derived` field and a `valueObject` member record no region
 of their own — only operations and workflows do — so their declaration lines
 still answer `file:1`, per the granularity table above (finding F-6, mission
 M-T8.29). `ddd trace` reads the same map and degrades the same way in reverse: a

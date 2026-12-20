@@ -17,7 +17,7 @@ const BASE = readFileSync("test/fixtures/corpus/scaffold-handlers-or-e.ddd", "ut
 );
 const GATED = BASE.replace(
   "        operation close(): Order or Unsettled {",
-  "        operation bump() when paid >= 0 { requires !exists Order as o where o.paid > 100  paid := paid + 1 }\n        operation close(): Order or Unsettled {",
+  "        operation bump() requires !exists Order as o where o.paid > 100 when paid >= 0 { paid := paid + 1 }\n        operation close(): Order or Unsettled {",
 );
 
 const names = async (src: string) => {

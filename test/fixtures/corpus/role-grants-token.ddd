@@ -19,8 +19,7 @@ system Grants {
         title: string
         open: bool immutable = true
 
-        operation close() {
-          requires currentUser.permissions.contains(ordersClose)
+        operation close() requires currentUser.permissions.contains(ordersClose) {
           open := false
         }
       }

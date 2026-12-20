@@ -23,8 +23,7 @@ const system = (body: string) => `
         aggregate Order {
           amount: money
           status: OrderStatus
-          operation approve() {
-            ${body}
+          operation approve() ${body} {
             status := OrderStatus.Approved
           }
         }

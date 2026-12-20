@@ -170,18 +170,15 @@ system T {
       policy { read Order requires true }
       criterion ByCode(c: string) of Order = this.code == c
       criterion Mine of Order = this.code == currentUser.id
-      queryHandler AnyCode(c: string): Order[] {
-        requires true
+      queryHandler AnyCode(c: string): Order[] requires true {
         let xs = Order.all(ByCode(c)) ignoring *
         return xs
       }
-      queryHandler ScopedCode(c: string): Order[] {
-        requires true
+      queryHandler ScopedCode(c: string): Order[] requires true {
         let xs = Order.all(ByCode(c))
         return xs
       }
-      queryHandler MyFirst(): Order {
-        requires true
+      queryHandler MyFirst(): Order requires true {
         if let w = Order.find(Mine) ignoring * { return w } else { notFound }
       }
       workflow w { create(c: string) requires true {

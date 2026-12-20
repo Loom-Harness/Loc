@@ -63,7 +63,7 @@ describe("typed page links — validation", () => {
   it("leaves a component of the same name alone", async () => {
     expect(
       await codes(
-        'component Board() = Text { "c" }  page Board { route: "/b"  body: Anchor { "x", to: "/b" } }',
+        'component Desk() = Text { "c" }  page Desk { route: "/b"  body: Anchor { "x", to: "/b" } }',
       ),
     ).toEqual([]);
   });

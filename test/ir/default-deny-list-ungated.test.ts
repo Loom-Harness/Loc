@@ -31,7 +31,7 @@ system S {
   subdomain D { context Vault has handlers {
     aggregate Secret {
       body: string
-      create() { requires currentUser.role == admin }
+      create() requires currentUser.role == admin { }
       operation reveal() requires currentUser.role == admin { body := body }
     }
     ${opts.repo ?? ""}

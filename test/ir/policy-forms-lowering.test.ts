@@ -109,7 +109,7 @@ system S {
       aggregate Org { name: string }
       aggregate Doc is tenantOwned {
         title: string
-        create(title: string) { requires currentUser.role == admin  title := title }
+        create(title: string) requires currentUser.role == admin { title := title }
         destroy { }
       }
       policy { read Doc requires true  read Org requires true  ${policy} }

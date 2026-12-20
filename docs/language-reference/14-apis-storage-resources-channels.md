@@ -63,7 +63,7 @@ context Orders {
     let order = Order.create(code: cmd.code, status: "Draft")
     return order.id
   }
-  queryHandler GetOrder(orderId: Order id): Order { let order = Orders.get(orderId)  return order }
+  queryHandler GetOrder(orderId: Order id): Order { let order = Order.get(orderId)  return order }
   queryHandler GetQuote(sku: string): string extern;
 }
 
@@ -153,9 +153,9 @@ A route may name the request **record** instead of a handler: `route <METHOD> "<
 
 ```ddd
 command ShipOrder { id: Order id  carrier: string }
-commandHandler ShipOrderHandler(cmd: ShipOrder) { let o = Orders.get(cmd.id)  o.ship(cmd.carrier) }
+commandHandler ShipOrderHandler(cmd: ShipOrder) { let o = Order.get(cmd.id)  o.ship(cmd.carrier) }
 query GetOrderCarrier { id: Order id  prefix: string }
-queryHandler GetOrderCarrierHandler(q: GetOrderCarrier): string { let o = Orders.get(q.id)  return q.prefix + o.carrier }
+queryHandler GetOrderCarrierHandler(q: GetOrderCarrier): string { let o = Order.get(q.id)  return q.prefix + o.carrier }
 
 api SalesApi has routes(of: Sales) {
   route POST "/orders/{id}/dispatch" send Ordering.ShipOrder        // id from the path, carrier from the body
@@ -211,7 +211,7 @@ An optional **binding block** after the record takes named fields from elsewhere
 
 ```ddd
 command StripeEvent { payload: bytes(max: 64)  signature: string }
-commandHandler ReceiveHook(cmd: StripeEvent): Delivery id or InvalidSignature extern { requires true }
+commandHandler ReceiveHook(cmd: StripeEvent): Delivery id or InvalidSignature requires true extern;
 
 api BillingApi has routes(of: Billing) {
   httpStatus InvalidSignature -> 401
@@ -496,11 +496,11 @@ How an aggregate is laid out in storage is a storage fact, so it is written on t
 
 ```ddd
 context Shopping {
-  aggregate Customer with crud { name: string }                     // relational (the default)
-  aggregate Cart with crud { status: string  contains items: CartItem[]  entity CartItem { sku: string } }
+  aggregate Customer has crud { name: string }                     // relational (the default)
+  aggregate Cart has crud { status: string  contains items: CartItem[]  entity CartItem { sku: string } }
   aggregate Ledger persistedAs: eventLog { … }                         // event sourcing stays on the header
   abstract aggregate Payment { amount: decimal }
-  aggregate CardPayment extends Payment with crud { last4: string }
+  aggregate CardPayment extends Payment has crud { last4: string }
 }
 
 resource shopState {

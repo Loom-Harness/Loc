@@ -66,7 +66,6 @@ import {
   lifecycleGates,
   operationGates,
   type RequiresStmtIR,
-  splitLeadingGates,
 } from "../util/op-gates.js";
 import { BY_ID_FIND_NAME, byIdRouteFind } from "../util/read-gates.js";
 import { mapExprChildren, walkExprDeep, walkWorkflowStmtsDeep } from "../util/walk.js";
@@ -305,26 +304,6 @@ export function readLadder(
 /** The gates a read ladder renders before its load, in order. */
 export function readLadderGates(ladder: readonly ReadCheck[]): PolymorphicReadGate[] {
   return ladder.flatMap((c) => (c.step === "requires" ? [c.gate] : []));
-}
-
-/** The `requires` statements of `op` that sit outside its ladder although
- *  nothing before them can change their answer: top-level statements past the
- *  leading run that read no row and no `let`.  Each runs in the domain method,
- *  after the load, `If-Match` and `when`; moved into the leading run, it keeps
- *  its meaning and runs on the ladder (`loom.requires-not-leading`). */
-export function misplacedGates(op: OperationIR): RequiresStmtIR[] {
-  return splitLeadingGates(op.statements).body.filter(
-    (s): s is RequiresStmtIR =>
-      s.kind === "requires" && s.maskWriteOf === undefined && !gateReadsRow(s) && !readsLet(s),
-  );
-}
-
-function readsLet(g: RequiresStmtIR): boolean {
-  let reads = false;
-  walkExprDeep(g.expr, (e) => {
-    if (e.kind === "ref" && e.refKind === "let") reads = true;
-  });
-  return reads;
 }
 
 /** One `requires` check a domain unit test runs at an operation call. */

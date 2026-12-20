@@ -79,6 +79,7 @@ function checkDroppedParamDefaults(node: AstNode, label: string, accept: Validat
 function carries(node: AstNode, feature: CallableFeature): boolean {
   const key = CALLABLE_FEATURE_PROPERTY[feature];
   const value: unknown = key in node ? node[key as keyof typeof node] : undefined;
+  if (Array.isArray(value)) return value.length > 0;
   return value !== undefined && value !== false && value !== null;
 }
 
