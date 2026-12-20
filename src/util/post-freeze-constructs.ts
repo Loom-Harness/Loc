@@ -183,7 +183,11 @@ export type PostFreezeConstruct =
   | "storage:severalDatabases@deployable"
   /** `unique (…) ignoring tenantOwned`: a key on tenant-owned data unique
    *  across every org (`uniqueKeyFields`, `src/ir/plan/unique-key.ts`). */
-  | "key:ignoringTenant@unique";
+  | "key:ignoringTenant@unique"
+  /** A create param naming no field that the create's body reads: input only,
+   *  carried on the request and never stored (`inputOnlyCreateParams`,
+   *  `src/ir/plan/input-only-create.ts`). */
+  | "param:inputOnly@create";
 
 /** Every post-freeze construct, in a stable order. */
 export const POST_FREEZE_CONSTRUCTS: readonly PostFreezeConstruct[] = [
@@ -226,6 +230,7 @@ export const POST_FREEZE_CONSTRUCTS: readonly PostFreezeConstruct[] = [
   "call:actionArgs@page",
   "storage:severalDatabases@deployable",
   "key:ignoringTenant@unique",
+  "param:inputOnly@create",
 ];
 
 /** Pack primitive-template ids a post-freeze primitive adds.  A frozen pack

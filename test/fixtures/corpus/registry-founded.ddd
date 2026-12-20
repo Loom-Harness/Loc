@@ -1,0 +1,74 @@
+// `<Registry>Founded` (docs/tenancy.md → "Founding an org").  Where the tenancy
+// binds a membership, the tenancy block writes `published event OrgFounded
+// { org, owner }` beside the registry, and the registry's create takes the
+// founder's e-mail as the input-only param `owner` (never stored) and raises
+// the event with no org.  `unfold` shows both.
+//
+// A shared `Founding` row written by a listener on the event shows what it
+// carried: the new org's id and the owner the create request named, or none
+// when the request names no owner.
+system RegistryFounded {
+  user { id: string  tenantId: string  email: string?  emailVerified: bool?  permissions: string[] }
+  roles { admin grants [found, membersManage] }
+
+  subdomain Core {
+    tenancy using Org { membership using Member(manage: membersManage, profileReaders: MemberProfileReader) }
+    permissions { found, membersManage }
+    sensitivity { pii }
+    context People has handlers {
+      aggregate Org has crud {
+        name: string
+      }
+      policy MemberProfileReader(): bool = currentUser.email != null
+      aggregate Member is tenantOwned { }
+
+      aggregate Founding has crud {
+        org: Org id
+        owner: string?
+      }
+      workflow RecordFounding {
+        org: Org id
+        create(e: OrgFounded) by e.org {
+          let f = Founding.create(org: e.org, owner: e.owner)
+        }
+      }
+
+      seed default raw {
+        Org acme { id: "00000000-0000-4000-8000-0000000000a1", name: "Acme" }
+        Member { id: "00000000-0000-4000-8000-000000000001", tenantId: "00000000-0000-4000-8000-0000000000a1", user: "ann", role: admin, name: "Ann", status: "active" }
+      }
+
+      policy {
+        write Org requires currentUser.permissions.contains(permissions.found)
+      }
+    }
+  }
+  api PeopleApi has routes(of: Core)
+  storage primary { type: postgres }
+  resource state { for: People, kind: state, use: primary }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [People]
+    dataSources: [state]
+    serves: PeopleApi
+    port: 4000
+    auth: required
+    tenant: user.tenantId
+  }
+
+  test e2e "a founded org's event carries the owner the create request named" against d {
+    as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1", permissions: ["core.found"] }
+    let o = api.orgs.create({ name: "Acme", owner: "ann@acme.test" })
+    let found = api.foundings.all().items.where(f => f.org == o.id)
+    expect(found.length).toBe(1)
+    expect(found.first().owner).toBe("ann@acme.test")
+  }
+
+  test e2e "an org founded with no owner raises the event with none" against d {
+    as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1", permissions: ["core.found"] }
+    let o = api.orgs.create({ name: "Solo" })
+    let found = api.foundings.all().items.where(f => f.org == o.id)
+    expect(found.length).toBe(1)
+    expect(found.first().owner).toBe(null)
+  }
+}

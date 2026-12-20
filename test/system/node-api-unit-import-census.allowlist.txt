@@ -879,6 +879,15 @@ referenced-delete-scaffolded.ddd d/library-api/rack.routes.ts repository stacks/
 referenced-delete-scaffolded.ddd d/library-api/routes.ts host-schema host/schema
 referenced-delete-scaffolded.ddd d/library-api/routes.ts repository stacks/book.repository
 referenced-delete-scaffolded.ddd d/library-api/routes.ts repository stacks/rack.repository
+registry-founded.ddd d/people-api/founding.routes.ts repository people/founding.repository
+registry-founded.ddd d/people-api/member.routes.ts repository people/member.repository
+registry-founded.ddd d/people-api/memberErasure.routes.ts aggregate people/memberErasure
+registry-founded.ddd d/people-api/memberErasure.routes.ts repository people/memberErasure.repository
+registry-founded.ddd d/people-api/org.routes.ts repository people/org.repository
+registry-founded.ddd d/people-api/routes.ts host-schema host/schema
+registry-founded.ddd d/people-api/routes.ts repository people/founding.repository
+registry-founded.ddd d/people-api/routes.ts repository people/member.repository
+registry-founded.ddd d/people-api/routes.ts repository people/org.repository
 registry-rung.ddd d/sales-api/accessRecord.routes.ts repository sales/accessRecord.repository
 registry-rung.ddd d/sales-api/customer.routes.ts repository sales/customer.repository
 registry-rung.ddd d/sales-api/org.routes.ts repository sales/org.repository
