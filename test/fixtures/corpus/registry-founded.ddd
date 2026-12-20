@@ -11,6 +11,10 @@
 // registry reads every org: it writes one `Founding` row per org `Org.all()`
 // returns there, the seeded orgs included.
 //
+// The tenancy block also writes `query SearchOrgs { q: string? }` and its
+// paged handler: `q` matches, ignoring case, a substring of the registry's
+// string fields, and the read runs under the registry's read rules.
+//
 // The shared `Founding` rows written by a listener on the event show what it
 // carried: the new org's id and the owner the create request named, or none
 // when the request names no owner.
@@ -59,7 +63,9 @@ system RegistryFounded {
       }
     }
   }
-  api PeopleApi has routes(of: Core)
+  api PeopleApi has routes(of: Core) {
+    route GET "/orgs/search" send People.SearchOrgs
+  }
   storage primary { type: postgres }
   resource state { for: People, kind: state, use: primary }
   deployable d {
@@ -106,6 +112,17 @@ system RegistryFounded {
     as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1", permissions: ["core.found"] }
     expect(api.orgs.update("00000000-0000-4000-8000-0000000000b2", { name: "Globex Corp" })).toThrow(404)
     expect(api.orgs.getById("00000000-0000-4000-8000-0000000000b2").name).toBe("Globex")
+  }
+
+  test e2e "a member searches the orgs they may read, and no others" against d {
+    as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1", permissions: [] }
+    let glo = api.people.searchOrgs({ q: "gLo" })
+    expect(glo.total).toBe(1)
+    expect(glo.items.first().name).toBe("Globex")
+    expect(api.people.searchOrgs({ q: "Initech" }).total).toBe(0)
+    let every = api.people.searchOrgs({})
+    expect(every.items.map(o => o.name).contains("Acme")).toBe(true)
+    expect(every.items.map(o => o.name).contains("Initech")).toBe(false)
   }
 
   test e2e "a membership that has ended reads no row" against d {

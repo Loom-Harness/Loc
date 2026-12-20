@@ -125,9 +125,15 @@ describe("`has tenantMembership` macro", () => {
     const hand = await declarations(system(HAND));
     const macro = await declarations(system(MACRO));
     // The tenancy block, not this macro, writes the founding (`OrgFounded` and
-    // the registry create's `owner`) once a membership exists:
-    // `test/macro/registry-founding.test.ts` pins it.
-    for (const key of ["EventDecl OrgFounded", "Aggregate Org"]) {
+    // the registry create's `owner`) and the registry's search once a
+    // membership exists: `test/macro/registry-founding.test.ts` pins them.
+    for (const key of [
+      "EventDecl OrgFounded",
+      "Aggregate Org",
+      "PayloadDecl SearchOrgs",
+      "Criterion SearchOrgsMatch",
+      "QueryHandler SearchOrgs",
+    ]) {
       hand.delete(key);
       macro.delete(key);
     }
