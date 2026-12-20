@@ -42,8 +42,7 @@ system Denials {
         total: int
         status: string
 
-        operation cancel() {
-          requires currentUser.level > 2
+        operation cancel() requires currentUser.level > 2 {
           precondition total > 0
           status := "cancelled"
         }

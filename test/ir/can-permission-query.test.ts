@@ -63,7 +63,7 @@ describe("can o.op(args) lowers to the operation's gates on o", () => {
     // Written row-first; the operation's route checks the caller-only gate
     // before it loads the row, so the permission query does too.
     const e = await answer(
-      `operation ship(c: string) when (!shipped) { requires code != ""  requires c != ""  shipped := true }`,
+      `operation ship(c: string) requires code != "" requires c != "" when (!shipped) { shipped := true }`,
     );
     const conjuncts: string[] = [];
     const flat = (x: ExprIR): void => {

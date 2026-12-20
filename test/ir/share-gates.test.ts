@@ -17,7 +17,7 @@ system S {
     tenancy using Org
     context C {
       aggregate Org is tenantRegistry has crud { name: string }
-      aggregate Doc is tenantOwned has shareable, crud { title: string }
+      aggregate Doc is tenantOwned has sharing, crud { title: string }
       ${policy}
     }
   }

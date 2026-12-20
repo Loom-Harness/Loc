@@ -175,8 +175,7 @@ The requirement: "a customer opens a ticket for themselves; an agent opens one o
 
 ```ddd
 stamp onCreate { customer := currentUser.customerId ?? input.customer }   // (2) fall back to the create input
-operation reassign() {
-  requires currentUser.customerId != null
+operation reassign() requires currentUser.customerId != null {
   customer := currentUser.customerId                                       // (3) narrowed after the guard
 }
 ```

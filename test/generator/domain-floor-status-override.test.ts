@@ -41,8 +41,7 @@ system Denials {
 
         create(total: int) { }
 
-        operation cancel() {
-          requires currentUser.level > 2
+        operation cancel() requires currentUser.level > 2 {
           precondition total > 0
           total := 0
         }

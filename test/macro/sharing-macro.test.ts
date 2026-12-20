@@ -26,10 +26,10 @@ system S {
   }
 }`;
 
-describe("`has shareable` macro", () => {
+describe("`has sharing` macro", () => {
   it("tags the host and emits the share surface beside it, expanded once", async () => {
     const { model, errors } = await parseString(
-      system("", "aggregate Doc is tenantOwned has shareable, crud { title: string }"),
+      system("", "aggregate Doc is tenantOwned has sharing, crud { title: string }"),
     );
     expect(errors).toEqual([]);
     const aggs = new Map(
@@ -42,7 +42,7 @@ describe("`has shareable` macro", () => {
   it("is refused without a `tenancy by`", async () => {
     const { diagnostics } = await parseString(`
 context C {
-  aggregate Doc is tenantOwned has shareable { title: string }
+  aggregate Doc is tenantOwned has sharing { title: string }
 }`);
     expect(diagnostics.map((d) => d.code)).toContain("loom.shareable-no-tenancy");
   });
@@ -54,9 +54,9 @@ context C {
     expect(diagnostics.map((d) => d.code)).toContain("loom.unknown-capability");
   });
 
-  it("refuses `has shareable` on a context", async () => {
+  it("refuses `has sharing` on a context", async () => {
     const { diagnostics } = await parseString(
-      system(" has shareable", "aggregate Doc is tenantOwned { title: string }"),
+      system(" has sharing", "aggregate Doc is tenantOwned { title: string }"),
     );
     expect(diagnostics.map((d) => d.code)).toContain("loom.macro-target-mismatch");
   });

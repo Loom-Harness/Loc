@@ -33,7 +33,7 @@ ${authBits}  subdomain Sales {
       aggregate Customer {
         name: string
         status: string
-        operation confirm() { ${gateClause}  status := "confirmed" }
+        operation confirm() ${gateClause} { status := "confirmed" }
         operation cancel() { status := "cancelled" }
       }
     }

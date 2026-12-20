@@ -303,7 +303,7 @@ system S {
     expect(await codes(sinkSys("unique (ssn)"))).toContain("loom.field-mask-unique-oracle");
     const gated = sinkSys("unique (ssn)").replace(
       "aggregate P has crud {",
-      "aggregate P has crud(updateOnly: true) {\n      create(name: string, ssn: string) { requires currentUser.role == hr  name := name  ssn := ssn }",
+      "aggregate P has crud(updateOnly: true) {\n      create(name: string, ssn: string) requires currentUser.role == hr { name := name  ssn := ssn }",
     );
     expect(await codes(gated)).not.toContain("loom.field-mask-unique-oracle");
   });

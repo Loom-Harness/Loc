@@ -63,6 +63,17 @@ export const OUT_OF_V1_KEYWORDS: ReadonlySet<string> = new Set([
   "app",
 ]);
 
+/** Grammar arms whose every use is refused: a valid model cannot reach them,
+ *  so the census does not owe them.  Each entry names its refusal. */
+export const REFUSED_RULES: Readonly<Record<string, string>> = {
+  ConnectionSource:
+    "storage `connection:` is reserved and not emitted (`loom.reserved-not-emitted`)",
+};
+export const REFUSED_KEYWORDS: Readonly<Record<string, string>> = {
+  connection: "storage `connection:` is reserved and not emitted (`loom.reserved-not-emitted`)",
+  valueobject: "the lowercase spelling parses only to be refused in favour of `valueObject`",
+};
+
 // ---------------------------------------------------------------------------
 // Membership
 // ---------------------------------------------------------------------------
@@ -343,13 +354,14 @@ export function surfaceInventory(grammar: Grammar = DddGrammar()): SurfaceGaps {
   const rules = grammar.rules
     .filter((r): r is GrammarAST.ParserRule => GrammarAST.isParserRule(r) && !r.fragment)
     .map((r) => r.name)
-    .filter((n) => !OUT_OF_V1_TYPES.has(n) && !SOFT_KEYWORD_RULES.has(n));
+    .filter((n) => !OUT_OF_V1_TYPES.has(n) && !SOFT_KEYWORD_RULES.has(n) && !(n in REFUSED_RULES));
   const keywords = new Set<string>();
   for (const node of AstUtils.streamAllContents(grammar) as Iterable<AstNode>) {
     if (
       GrammarAST.isKeyword(node) &&
       /^[A-Za-z]/.test(node.value) &&
-      !OUT_OF_V1_KEYWORDS.has(node.value)
+      !OUT_OF_V1_KEYWORDS.has(node.value) &&
+      !(node.value in REFUSED_KEYWORDS)
     ) {
       keywords.add(node.value);
     }

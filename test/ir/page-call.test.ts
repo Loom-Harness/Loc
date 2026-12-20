@@ -417,7 +417,7 @@ describe("a link to a route that binds wire names", () => {
       aggregate Order has crud { customerId: string }
       response OrdersCsv { content: string  name: string }
       query ExportOrders { code: string  since: string  trace: string? }
-      queryHandler ExportOrders(q: ExportOrders): OrdersCsv extern { requires true }
+      queryHandler ExportOrders(q: ExportOrders): OrdersCsv requires true extern;
     }
   }
   api SalesApi has routes(of: Sales) {

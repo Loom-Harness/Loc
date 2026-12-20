@@ -221,14 +221,12 @@ system DevPlatform {
 
                 function badge(): string = !active ? "off" : "on"
 
-                operation rename(newName: string) {
-                    requires currentUser.role == admin
+                operation rename(newName: string) requires currentUser.role == admin {
                     precondition newNameIsRequired: newName.length > 0
                     name := newName
                 }
 
-                operation archive() {
-                    requires currentUser.role == admin
+                operation archive() requires currentUser.role == admin {
                     precondition onlyActiveProjectsCanBeArchived: active == true
                     active := false
                     emit ProjectArchived { project: id, at: now() }
@@ -288,8 +286,7 @@ system DevPlatform {
             // conformance-parity runtime-authorization test exercises this
             // with the bundled Keycloak's demo user (roles: user/agent).
             workflow registerProject {
-              create(name: string, visibility: Visibility) {
-                requires currentUser.permissions.contains(permissions.manageProjects)
+              create(name: string, visibility: Visibility) requires currentUser.permissions.contains(permissions.manageProjects) {
                   precondition nameIsRequired: name.length > 0
                   let proj = Project.create(
                       name: name,
@@ -319,6 +316,8 @@ system DevPlatform {
             workflow scanProjects {
               create(needle: string) {
                   let matched = Project.all(ByActiveName(needle), page: { offset: 0, limit: 100 })
+                  // A body `requires` after a binding gates on what the body read.
+                  requires matched.count <= 100
                   for p in matched {
                       p.addPipeline("scan")
                   }
@@ -406,8 +405,7 @@ system DevPlatform {
 
                 function passed(): bool = buildState == Passed
 
-                operation promote(env: string) {
-                    requires currentUser.role == admin
+                operation promote(env: string) requires currentUser.role == admin {
                     precondition onlyPassedBuildsCanBePromoted: passed()
                     total := total + 1
                     emit BuildPromoted { build: id, env: env, at: now() }
@@ -429,8 +427,7 @@ system DevPlatform {
 
             // Transactional workflow with explicit isolation level.
             workflow promoteToProduction transactional(serializable) {
-              create(buildId: Build id) {
-                requires currentUser.role == admin
+              create(buildId: Build id) requires currentUser.role == admin {
                   let b = Build.get(buildId)
                   b.promote("production")
               }

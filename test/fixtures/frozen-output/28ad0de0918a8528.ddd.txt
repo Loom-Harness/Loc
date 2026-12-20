@@ -23,8 +23,7 @@ system MergePatchGateScaffolded {
       aggregate Budget {
         label: string
         amount: int
-        operation update(label: string, amount: int) {
-          requires amount < 100
+        operation update(label: string, amount: int) requires amount < 100 {
           label := label
           amount := amount
         }

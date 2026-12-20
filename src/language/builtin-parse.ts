@@ -137,6 +137,7 @@ function parseOperation(m: ParseMethod): DomainServiceOperation {
     name: m.name,
     params: [param(S, primType("string"))],
     returnType,
+    gates: [],
     stmts,
     audited: false,
     extern: false,
