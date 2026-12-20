@@ -287,6 +287,11 @@ export type ExprIR = (
       where: ExprIR;
       forWrite?: true;
       read?: ExistsReadIR;
+      /** Capabilities whose filters the quantified read drops, as a read's
+       *  `ignoring` does.  Written only by derivation: the registry's member
+       *  read looks for the caller's membership in every org, past the
+       *  membership's tenant floor. */
+      ignoring?: readonly string[];
     }
   | {
       kind: "paren";

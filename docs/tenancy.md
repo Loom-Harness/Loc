@@ -774,7 +774,12 @@ names — a built-in prelude capability (`src/macros/prelude.ts`, next to
 `unfold` shows it in the registry's header, and that text re-parses as the same
 single application. A registry
 row is visible to its own org only, plus a registry rule an author writes (see
-[the access reason](#the-access-reason-and-the-access-record)). An app that
+[the access reason](#the-access-reason-and-the-access-record)). Where the
+tenancy binds a membership, a caller also reads the row of every org they hold
+an active membership in, from any operating org: the registry's read filter is
+`this.id == <operating org> || exists Member as m where m.user ==
+currentUser.id && m.tenantId == this.id && m.status == active`, and that
+`exists` looks past the membership's own tenant floor. An app that
 wants a hierarchy of orgs keeps an ordinary field on the registry; it has no
 access meaning, and a parent org does not see its child orgs' rows.
 

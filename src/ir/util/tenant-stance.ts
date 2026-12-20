@@ -92,6 +92,109 @@ export function buildRegistrySelfScopeFilter(
   };
 }
 
+/** The registry's member read: `exists <Member> as m ignoring tenantOwned
+ *  where m.user == currentUser.id && m.tenantId == this.id && m.status ==
+ *  <Status>.active` — a caller with an active membership in a row's org reads
+ *  that row from any operating org (#7368 Q12, "membership widens read").  The
+ *  membership's tenant floor is dropped: the row to find lives in the org the
+ *  registry row IS, not in the operating org.  `undefined` when the membership
+ *  aggregate lacks the fields its plan reads. */
+export function buildRegistryMemberRead(
+  registry: Pick<AggregateIR, "name">,
+  member: Pick<AggregateIR, "name" | "fields">,
+  principalId: TypeIR,
+): ExprIR | undefined {
+  const field = (name: string): TypeIR | undefined => {
+    const f = member.fields.find((x) => x.name === name);
+    if (!f) return undefined;
+    return f.optional && f.type.kind !== "optional" ? { kind: "optional", inner: f.type } : f.type;
+  };
+  const userT = field("user");
+  const tenantT = field(TENANT_OWNED_TENANT_ID_FIELD);
+  const statusT = field("status");
+  if (!userT || !tenantT || statusT?.kind !== "enum") return undefined;
+  const bool: TypeIR = { kind: "primitive", name: "bool" };
+  const memberT: TypeIR = { kind: "entity", name: member.name, declKind: "aggregate" };
+  const userShape: TypeIR = { kind: "entity", name: "__User__", declKind: "principal" };
+  const row = (name: string, type: TypeIR): ExprIR => ({
+    kind: "member",
+    receiver: { kind: "ref", name: "m", refKind: "row", type: memberT },
+    member: name,
+    receiverType: memberT,
+    memberType: type,
+  });
+  const eq = (left: ExprIR, right: ExprIR, leftType: TypeIR, rightType?: TypeIR): ExprIR => ({
+    kind: "binary",
+    op: "==",
+    left,
+    right,
+    leftType,
+    ...(rightType ? { rightType } : {}),
+    resultType: bool,
+  });
+  const and = (left: ExprIR, right: ExprIR): ExprIR => ({
+    kind: "binary",
+    op: "&&",
+    left,
+    right,
+    leftType: bool,
+    rightType: bool,
+    resultType: bool,
+  });
+  const idType: TypeIR = { kind: "id", targetName: registry.name };
+  return {
+    kind: "exists",
+    aggregate: member.name,
+    binding: "m",
+    ignoring: [TENANT_OWNED_CAPABILITY],
+    where: and(
+      and(
+        eq(
+          row("user", userT),
+          {
+            kind: "member",
+            receiver: {
+              kind: "ref",
+              name: "currentUser",
+              refKind: "current-user",
+              type: userShape,
+            },
+            member: "id",
+            receiverType: userShape,
+            memberType: principalId,
+          },
+          userT,
+          principalId,
+        ),
+        eq(
+          row(TENANT_OWNED_TENANT_ID_FIELD, tenantT),
+          {
+            kind: "member",
+            receiver: { kind: "this" },
+            member: "id",
+            receiverType: { kind: "entity", name: registry.name, declKind: "aggregate" },
+            memberType: idType,
+          },
+          tenantT,
+          idType,
+        ),
+      ),
+      eq(
+        row("status", statusT),
+        {
+          kind: "ref",
+          name: "active",
+          refKind: "enum-value",
+          enumName: statusT.name,
+          type: statusT,
+        },
+        statusT,
+        statusT,
+      ),
+    ),
+  };
+}
+
 /** The claim member name when `e` is the `"guid-from-string"` registry
  *  self-scope comparison — `this.id == currentUser.<claim>` where the id's
  *  value type is `guid` and the claim is declared `string` (see

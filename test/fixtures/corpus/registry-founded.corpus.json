@@ -1,5 +1,5 @@
 {
-  "title": "`<Registry>Founded` \u2014 the registry's create takes the founder's e-mail as the input-only `owner` and raises the org-less event carrying it",
+  "title": "The registry's semantics with a membership \u2014 `<Registry>Founded` carries the input-only `owner` of the registry's create, and a member reads the registry row of every org they belong to",
   "doc": "tenancy",
   "backends": [
     "node"
@@ -15,7 +15,6 @@
       "createMemberErasure": "create",
       "getMemberErasureById": "getById",
       "allMemberErasure": "autoFindAll",
-      "route:GET /api/orgs/{id}": "tenantRegistryRow",
       "route:POST /api/orgs/{id}/update": "tenantRegistryRow",
       "route:DELETE /api/orgs/{id}": "tenantRegistryRow",
       "route:GET /api/members/{id}": "getById",
@@ -28,7 +27,6 @@
       "route:POST /api/foundings": "create",
       "route:POST /api/foundings/{id}/update": "crudishUpdate",
       "route:DELETE /api/foundings/{id}": "destroy",
-      "route:GET /api/orgs": "tenantRegistryRow",
       "route:GET /api/members": "autoFindAll",
       "route:GET /api/workflows/record_founding/instances": "autoFindAll",
       "route:GET /api/workflows/record_founding/instances/{id}": "getById",
@@ -67,8 +65,8 @@
       "why": "bare `null` literals (the membership erase operation's `email := null`, one synthesised beside it, and the invite's `email != null` precondition): the pass types them never?, the IR's untyped null literal carries the string placeholder"
     },
     "unknown{no-rule}": {
-      "n": 3,
-      "why": "the `page: { offset, limit }` object literal of the membership fan-out's paged repository read, and the two seed rows: the pass has no rule for either",
+      "n": 7,
+      "why": "the `page: { offset, limit }` object literal of the membership fan-out's paged repository read, and the six seed rows: the pass has no rule for either",
       "issue": "#5931"
     }
   }

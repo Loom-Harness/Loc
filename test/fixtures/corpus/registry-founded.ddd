@@ -4,6 +4,9 @@
 // founder's e-mail as the input-only param `owner` (never stored) and raises
 // the event with no org.  `unfold` shows both.
 //
+// A member reads the registry row of every org they hold an active membership
+// in, from any operating org (docs/tenancy.md → "The registry").
+//
 // A shared `Founding` row written by a listener on the event shows what it
 // carried: the new org's id and the owner the create request named, or none
 // when the request names no owner.
@@ -35,7 +38,11 @@ system RegistryFounded {
 
       seed default raw {
         Org acme { id: "00000000-0000-4000-8000-0000000000a1", name: "Acme" }
+        Org globex { id: "00000000-0000-4000-8000-0000000000b2", name: "Globex" }
+        Org initech { id: "00000000-0000-4000-8000-0000000000c3", name: "Initech" }
         Member { id: "00000000-0000-4000-8000-000000000001", tenantId: "00000000-0000-4000-8000-0000000000a1", user: "ann", role: admin, name: "Ann", status: "active" }
+        Member { id: "00000000-0000-4000-8000-000000000002", tenantId: "00000000-0000-4000-8000-0000000000b2", user: "ann", role: admin, name: "Ann", status: "active" }
+        Member { id: "00000000-0000-4000-8000-000000000003", tenantId: "00000000-0000-4000-8000-0000000000c3", user: "ann", role: admin, name: "Ann", status: "left" }
       }
 
       policy {
@@ -70,5 +77,19 @@ system RegistryFounded {
     let found = api.foundings.all().items.where(f => f.org == o.id)
     expect(found.length).toBe(1)
     expect(found.first().owner).toBe(null)
+  }
+
+  test e2e "a member reads the registry row of every org they belong to, from any org" against d {
+    as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1", permissions: [] }
+    expect(api.orgs.getById("00000000-0000-4000-8000-0000000000b2").name).toBe("Globex")
+    let names = api.orgs.all().items.map(o => o.name)
+    expect(names.contains("Acme")).toBe(true)
+    expect(names.contains("Globex")).toBe(true)
+    expect(names.contains("Initech")).toBe(false)
+  }
+
+  test e2e "a membership that has ended reads no row" against d {
+    as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1", permissions: [] }
+    expect(api.orgs.getById("00000000-0000-4000-8000-0000000000c3")).toThrow(404)
   }
 }

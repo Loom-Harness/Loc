@@ -2,7 +2,7 @@ import { descriptorFor } from "../../platform/metadata.js";
 import { defaultErrorStatus, STRUCTURAL_CONFLICT_ERRORS } from "../../util/error-defaults.js";
 import { eventStreamUnionName } from "../../util/event-stream.js";
 import { plural, snake } from "../../util/naming.js";
-import { PRINCIPAL_OPERATING_ORG } from "../../util/principal.js";
+import { PRINCIPAL_OPERATING_ORG, TENANT_MEMBERSHIP_CAPABILITY } from "../../util/principal.js";
 import { isKeyLookupOp, retrievalBaseName } from "../../util/repository-contract.js";
 import { defaultInterfaceFor } from "../../util/source-types.js";
 import {
@@ -73,6 +73,7 @@ import { pagedRunFindName, pagedRunReadsList, pagedRunStmt } from "../util/paged
 import { responseWireFor } from "../util/response-wire.js";
 import {
   buildDenyFilter,
+  buildRegistryMemberRead,
   buildRegistrySelfScopeFilter,
   isDenyFilter,
   TENANCY_SELF_SCOPE_ORIGIN,
@@ -540,6 +541,15 @@ function applyRegistrySelfScope(m: EnrichedSubdomainIR, sys: SystemIR): Enriched
     c.aggregates.some((a) => a.name === tenancy.registryName),
   );
   if (!hasRegistry) return m;
+  // With a membership, a caller also reads the row of every org they hold an
+  // active membership in, from any operating org.
+  const membership = sys.subdomains
+    .flatMap((sd) => sd.contexts.flatMap((c) => c.aggregates))
+    .find((a) => a.capabilities?.includes(TENANT_MEMBERSHIP_CAPABILITY));
+  const principalId: TypeIR = sys.user?.fields.find((f) => f.name === "id")?.type ?? {
+    kind: "primitive",
+    name: "string",
+  };
   return {
     ...m,
     contexts: m.contexts.map((ctx) => ({
@@ -551,12 +561,24 @@ function applyRegistrySelfScope(m: EnrichedSubdomainIR, sys: SystemIR): Enriched
         // Incompatible claim type: derive nothing — IR validation rejects
         // the model (`loom.tenancy-claim-type-mismatch`).
         if (tenancy.claimField && tenancyClaimBinding(claimType) === "mismatch") return agg;
+        const registryScope = (r: typeof agg): ExprIR => {
+          const own = buildRegistrySelfScopeFilter(r, member, claimType);
+          const read = membership && buildRegistryMemberRead(r, membership, principalId);
+          return read
+            ? {
+                kind: "binary",
+                op: "||",
+                left: own,
+                right: read,
+                leftType: { kind: "primitive", name: "bool" },
+                rightType: { kind: "primitive", name: "bool" },
+                resultType: { kind: "primitive", name: "bool" },
+              }
+            : own;
+        };
         return {
           ...agg,
-          contextFilters: [
-            ...agg.contextFilters,
-            buildRegistrySelfScopeFilter(agg, member, claimType),
-          ],
+          contextFilters: [...agg.contextFilters, registryScope(agg)],
           contextFilterRefs: [...agg.contextFilterRefs, undefined],
           contextFilterOrigins: [...agg.contextFilterOrigins, TENANCY_SELF_SCOPE_ORIGIN],
         };
