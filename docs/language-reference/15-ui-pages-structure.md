@@ -540,7 +540,9 @@ A walker primitive, component or ui function keeps its name over a top-level pag
 
 ## Frames
 
-`frame:` is the markup around every routed page below its scope. On a `ui` it frames all the ui's pages, the scaffolded ones included; on an `area` it frames the pages inside that area, replacing the inherited frame, and `frame: none` renders them bare. Pages never name a frame. The routed page fills the frame's main region, inside the generated crash boundary, so a crashing page leaves the frame standing.
+`frame:` is the markup around every routed page below its scope. On a `ui` it frames all the ui's pages, the scaffolded ones included; on an `area` it frames the pages inside that area, replacing the inherited frame, and `frame: none` renders them bare. Pages never name a frame. The routed page fills the frame's main region, inside the generated crash boundary, so a crashing page leaves the frame standing. The crash panel it shows names this page load's correlation id and offers Reload. The generated api client mints that id once per page load and sends it as `X-Correlation-Id` on every request, so the backend's log lines for the load carry it. The panel cannot be restyled or removed.
+
+A frame stays mounted across navigation, so a region holds no local state: a component it renders, directly or through another component, that declares `state { … }` is `loom.frame-local-state`. State that outlives navigation is a `store`.
 
 A routed page that no menu entry or link points to still builds, with a warning naming it (`loom.page-unlinked`). A page is reached by the default sidebar when the ui has no frame of its own, by a `NavLink`, by a string link equal to its route (a typed page link lowers to one), by a link that starts a route with parameters (`"/orders/" + o.id`), or by an `IdLink { …, of: Order }`. The landing page `/` is always reached. There is no mark to silence the warning for a page reached only from outside.
 

@@ -157,6 +157,17 @@ function uiDrawsAuthGate(sys: EnrichedSystemIR, ui: UiIR): boolean {
   );
 }
 
+/** Whether a frontend rendering `ui` draws the crash panel: a pack whose
+ *  manifest says so (`crashPanel`, the reference pack's shell). */
+function uiDrawsCrashPanel(sys: EnrichedSystemIR, ui: UiIR): boolean {
+  return sys.deployables.some((dep) => {
+    const design = dep.design;
+    if (dep.uiName !== ui.name && !(dep.hostedUiNames ?? []).includes(ui.name)) return false;
+    if (design === undefined || packFormatForBuiltin(design) === undefined) return false;
+    return loadPack(resolvePackDir(design, dep.designBaseDir)).manifest.crashPanel === true;
+  });
+}
+
 /** The frontend formats whose generated `AuthGate` is the shared session view
  *  (`_frontend/auth-ui.ts`). */
 const SESSION_VIEW_FORMATS: ReadonlySet<string> = new Set(["tsx", "vue", "svelte", "angular"]);
@@ -199,6 +210,7 @@ export function buildMessageCatalog(sys: EnrichedSystemIR): Record<string, strin
         flashOnCustomSubmit: formats.has("heex"),
         authGate: uiDrawsAuthGate(sys, ui),
         sessionView: uiDrawsSessionView(sys, ui),
+        crashPanel: uiDrawsCrashPanel(sys, ui),
         fallbackLabels: formats.has("heex"),
         // Feliz's navbar and Flutter's app bar label an untitled page by name.
         pageNames: formats.has("flutter")
