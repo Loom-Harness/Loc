@@ -4,6 +4,7 @@
     "AsTenantStmt",
     "CanExpr",
     "ContextQualifiedName",
+    "ExistsExpr",
     "GenericCtor",
     "ImplementsDecl",
     "Layout",

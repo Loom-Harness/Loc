@@ -20,8 +20,7 @@ system Library {
       copies: int = 1
       precondition onUpdate, onDelete !archived else Immutable
 
-      create(title: string, shelf: Shelf id) {
-        requires exists Shelf as s where s.id == shelf
+      create(title: string, shelf: Shelf id) requires exists Shelf as s where s.id == shelf {
       }
       operation recount(code: string) {
         let parsed = code.toInt()
@@ -38,8 +37,7 @@ system Library {
       operation archive() {
         archived := true
       }
-      destroy {
-        requires !archived
+      destroy() requires !archived {
       }
     }
 
