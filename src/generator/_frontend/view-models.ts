@@ -181,6 +181,9 @@ export interface AppShellVM {
    *  the 404 page's anchor.  The 404's `← ` prefix is decoration the template
    *  keeps outside the token, so i18n-off still renders `← Back to home`. */
   backToHomeText?: string;
+  /** The crash panel's reload action and correlation-id label (reference pack). */
+  reloadText?: string;
+  crashReferenceText?: string;
 }
 
 /** An area-frame wrapper view-model: the layout route that holds the area's

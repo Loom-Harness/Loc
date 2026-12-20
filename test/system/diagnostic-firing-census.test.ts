@@ -2580,6 +2580,9 @@ system P {
 }`,
   "loom.frame-banner-field": uiMembers('frame: Frame { banner: { left: Text { "x" } } }'),
   "loom.frame-duplicate": uiMembers("frame: none  frame: none"),
+  "loom.frame-local-state": uiMembers(
+    'component Picker() { state { open: bool = false }  body: Text { "p" } }  frame: Frame { nav: Picker {} }',
+  ),
   "loom.frame-misplaced": uiMembers('page P { route: "/p"  body: Frame { } }'),
   "loom.frame-not-found-area": uiMembers(
     'area A { frame: Frame { notFound: Text { "x" } }  page P { route: "/p"  body: Text { "p" } } }',

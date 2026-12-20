@@ -21,6 +21,7 @@ import { loadPack, resolvePackDir } from "../../src/generator/_packs/loader-fs.j
 import {
   APP_SHELL_CHROME,
   CHROME_MESSAGES,
+  CRASH_PANEL_CHROME,
   chromeKey,
 } from "../../src/generator/_walker/i18n-chrome.js";
 import { localizedChromeIcuText } from "../../src/generator/_walker/i18n-emit.js";
@@ -194,9 +195,12 @@ describe("pack-chrome i18n — loader aria-label", () => {
     const chromeKeys = Object.keys(catalog).filter((k) => k.startsWith("chrome."));
     expect(chromeKeys.length).toBeGreaterThan(0);
     for (const key of chromeKeys) {
-      // Shell chrome (`APP_SHELL_CHROME`) is always merged and lives in its own
-      // table; primitive chrome comes from `CHROME_MESSAGES`.
-      expect(CHROME_MESSAGES[key] ?? APP_SHELL_CHROME[key]).toBe(catalog[key]);
+      // Shell chrome (`APP_SHELL_CHROME`, and the reference pack's
+      // `CRASH_PANEL_CHROME`) lives in its own tables; primitive chrome comes
+      // from `CHROME_MESSAGES`.
+      expect(CHROME_MESSAGES[key] ?? APP_SHELL_CHROME[key] ?? CRASH_PANEL_CHROME[key]).toBe(
+        catalog[key],
+      );
     }
     // The GRID's own chrome is not here — nothing on this page renders one, and
     // "Previous" is contributed off the `DataGrid` call node.  "Next" and the

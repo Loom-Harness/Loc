@@ -158,4 +158,5 @@ export {
   type StateFieldSpec,
   stringLit,
   ternaryExpr,
+  variantMatch,
 } from "./ui-factories.js";

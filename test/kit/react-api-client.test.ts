@@ -1,6 +1,6 @@
 // The React kit's API client run as the real source the project ships.
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { ApiError, api, ifMatch, seg } from "../../kit/react/src/api/client";
+import { ApiError, api, CORRELATION_ID, ifMatch, seg } from "../../kit/react/src/api/client";
 
 const reply = (status: number, body: string) =>
   vi.fn().mockResolvedValue({
@@ -30,6 +30,19 @@ describe("react kit: api client", () => {
     expect(err).toBeInstanceOf(ApiError);
     expect((err as ApiError).status).toBe(502);
     expect((err as ApiError).message).toBe("Conflict");
+  });
+
+  it("sends this page load's correlation id on every request", async () => {
+    const fetch = reply(200, "{}");
+    vi.stubGlobal("fetch", fetch);
+    await api.get("/orders/1");
+    await api.post("/orders", { code: "a" });
+    await api.upload("/files", new FormData());
+    expect(CORRELATION_ID).toMatch(/^[0-9a-z-]{8,}$/);
+    for (const [, init] of fetch.mock.calls) {
+      expect((init as RequestInit).headers).toMatchObject({ "x-correlation-id": CORRELATION_ID });
+    }
+    expect(fetch).toHaveBeenCalledTimes(3);
   });
 
   it("encodes path segments and quotes the If-Match version", () => {
