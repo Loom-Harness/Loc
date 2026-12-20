@@ -59,7 +59,7 @@ CurrentUser {
 `CurrentUser` **is** the `currentUser` magic identifier from
 `authorization.md` — the policy DSL's `currentUser.permissions`,
 `currentUser.id` are member accesses on this
-exact record, and multi-tenancy's `tenancy by user.tenantId` reads
+exact record, and multi-tenancy's `tenant: user.tenantId` reads
 `currentUser.tenantId`. There is one principal record, not one per
 feature.
 

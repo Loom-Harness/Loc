@@ -49,9 +49,8 @@
 system FindBypass {
   user { id: guid  tenantId: string }
 
-  tenancy by user.tenantId of Organization
-
   subdomain Sales {
+    tenancy using Organization
     context Orders has handlers, getHandler(of: Scoped) {
       // RELATIONAL: the predicates are columns, so each backend pushes them
       // into the query it emits for the read.
@@ -169,6 +168,7 @@ system FindBypass {
     serves: OrdersApi
     port: 4000
     auth: required
+    tenant: user.tenantId
   }
 
   test e2e "a bypassing read drops exactly the conjuncts it names; the root reads keep both" against d {

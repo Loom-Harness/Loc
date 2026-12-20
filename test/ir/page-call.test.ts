@@ -337,3 +337,126 @@ describe("an explicit api route a page links to", () => {
     expect(await problems(link, "vue")).toContain("loom.target-frozen-unsupported");
   });
 });
+
+describe("a page action called with arguments", () => {
+  const page = (body: string, frontend = "react") => `
+system S {
+  subdomain Sales {
+    context SalesCtx has handlers {
+      aggregate Order has crud {
+        status: string
+        operation ship(carrier: string) { status := carrier }
+      }
+    }
+  }
+  api SalesApi has routes(of: Sales)
+  storage db { type: postgres }
+  resource st { for: SalesCtx, kind: state, use: db }
+  deployable api { platform: node, contexts: [SalesCtx], dataSources: [st], serves: SalesApi, port: 3000 }
+  ui Web {
+    framework: ${frontend}
+    page Board {
+      route: "/board"
+      state { note: string = "" }
+      action ship(id: Order id) {
+        match await SalesApi.shipOrder(id: id, carrier: "dhl") {
+          Order o => { note := "ok" }
+          else => { note := "no" }
+        }
+      }
+      body: Stack { Text { note }, ${body} }
+    }
+  }
+  deployable web { platform: web${frontend === "react" ? ", design: shadcn" : designClauseFor(frontend)}, targets: api, ui: Web, port: 3001 }
+}`;
+  const problems = async (body: string, frontend?: string) =>
+    validateLoomModel(await lowered(page(body, frontend)))
+      .filter((d) => d.severity === "error")
+      .map((d) => d.code);
+
+  it("hands a button its action's arguments", async () => {
+    expect(await problems('Button { "Ship", onClick: ship("o-1") }')).toEqual([]);
+  });
+
+  it("refuses the wrong number of arguments", async () => {
+    expect(await problems('Button { "Ship", onClick: ship("a", "b") }')).toEqual([
+      "loom.action-payload-mismatch",
+    ]);
+  });
+
+  it("refuses arguments in any slot but a button's onClick", async () => {
+    expect(await problems('OperationForm { of: Order, op: ship, onSubmit: ship("a") }')).toContain(
+      "loom.action-payload-mismatch",
+    );
+  });
+
+  it("refuses the call on a frozen frontend", async () => {
+    // An action that calls no api, so only the arguments are post-freeze.
+    const src = page('Button { "Ship", onClick: ship("o-1") }', "vue").replace(
+      /match await[\s\S]*?\n {8}\}\n/,
+      'note := "x"\n',
+    );
+    const found = validateLoomModel(await lowered(src)).filter(
+      (d) => d.code === "loom.target-frozen-unsupported",
+    );
+    expect(found.map((d) => d.message).join("\n")).toContain("page action called with arguments");
+  });
+});
+
+describe("a link to a route that binds wire names", () => {
+  const model = (route: string, link: string) => `system S {
+  subdomain Sales {
+    context SalesCtx has handlers {
+      aggregate Order has crud { customerId: string }
+      response OrdersCsv { content: string  name: string }
+      query ExportOrders { code: string  since: string  trace: string? }
+      queryHandler ExportOrders(q: ExportOrders): OrdersCsv extern { requires true }
+    }
+  }
+  api SalesApi has routes(of: Sales) {
+    ${route}
+  }
+  storage db { type: postgres }
+  resource st { for: SalesCtx, kind: state, use: db }
+  deployable api { platform: node, contexts: [SalesCtx], dataSources: [st], serves: SalesApi, port: 3000 }
+  ui Web {
+    framework: react
+    page Board {
+      route: "/board"
+      body: ${link}
+    }
+  }
+  deployable web { platform: web, design: shadcn, targets: api, ui: Web, port: 3001 }
+}
+`;
+  const link = 'Anchor { "Export", href: SalesApi.exportOrders(code: "c1", since: "2026-01-01") }';
+
+  it("carries each slot's wire name to the link", async () => {
+    const m = await lowered(
+      model(
+        'route GET "/orders/{c}.csv" send SalesCtx.ExportOrders { code: path "c", since: query "from_date", trace: query "t" } reply { content: raw body "text/csv", name: attachment }',
+        link,
+      ),
+    );
+    expect(validateLoomModel(m).filter((d) => d.severity === "error")).toEqual([]);
+    const call = pageCallsOf(m.systems[0]!.uis[0]!, m.systems[0]!)[0]!;
+    expect(call.resolved?.pageApiOp.params).toEqual([
+      expect.objectContaining({ name: "code", location: "path", wire: "c" }),
+      expect.objectContaining({ name: "since", location: "query", wire: "from_date" }),
+      expect.objectContaining({ name: "trace", location: "query", wire: "t" }),
+    ]);
+  });
+
+  it("refuses a link to a route that reads a header", async () => {
+    const m = await lowered(
+      model(
+        'route GET "/orders.csv" send SalesCtx.ExportOrders { trace: header "X-Trace" } reply { content: raw body "text/csv", name: attachment }',
+        link,
+      ),
+    );
+    const msgs = validateLoomModel(m)
+      .filter((d) => d.code === "loom.api-call-argument")
+      .map((d) => d.message);
+    expect(msgs.join("\n")).toContain("reads 'trace' from outside its path and query string");
+  });
+});

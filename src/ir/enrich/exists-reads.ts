@@ -61,32 +61,56 @@ const CURRENT_USER: ExprIR = {
 /** Nodes whose write scope has been ANDed in. */
 const DERIVED = new WeakSet<ExistsIR>();
 
-export function applyExistsDerivations(m: EnrichedSubdomainIR): EnrichedSubdomainIR {
-  return { ...m, contexts: m.contexts.map(deriveContext) };
+/** Both derivations over every context of one system.  A quantified aggregate
+ *  resolves in the enclosing context first, then in any other context of the
+ *  system (an `exists` across contexts that share one database, admitted by
+ *  `exists-checks.ts`); the synthesized find lands on the repository of the
+ *  context that declares the aggregate. */
+export function applyExistsDerivations(subdomains: EnrichedSubdomainIR[]): EnrichedSubdomainIR[] {
+  const contexts = subdomains.flatMap((m) => m.contexts);
+  const ownerOf = new Map<string, EnrichedBoundedContextIR>();
+  for (const c of contexts)
+    for (const a of c.aggregates) if (!ownerOf.has(a.name)) ownerOf.set(a.name, c);
+  /** context name → repository name → finds to add. */
+  const additions = new Map<string, Map<string, FindIR[]>>();
+  for (const ctx of contexts) deriveContext(ctx, ownerOf, additions);
+  if (additions.size === 0) return subdomains;
+  return subdomains.map((m) => ({
+    ...m,
+    contexts: m.contexts.map((ctx) => withFinds(ctx, additions.get(ctx.name))),
+  }));
 }
 
-function deriveContext(ctx: EnrichedBoundedContextIR): EnrichedBoundedContextIR {
-  const byName = new Map(ctx.aggregates.map((a) => [a.name, a] as const));
+function deriveContext(
+  ctx: EnrichedBoundedContextIR,
+  ownerOf: ReadonlyMap<string, EnrichedBoundedContextIR>,
+  additions: Map<string, Map<string, FindIR[]>>,
+): void {
+  const own = new Map(ctx.aggregates.map((a) => [a.name, a] as const));
+  const ownerCtx = (name: string): EnrichedBoundedContextIR | undefined =>
+    own.has(name) ? ctx : ownerOf.get(name);
+  const aggregateOf = (name: string): AggregateIR | undefined =>
+    own.get(name) ?? ownerOf.get(name)?.aggregates.find((a) => a.name === name);
   let any = false;
   forEachContextExpr(ctx, ({ expr }) => {
     if (expr.kind !== "exists") return;
     any = true;
     if (!expr.forWrite || DERIVED.has(expr)) return;
     DERIVED.add(expr);
-    const target = byName.get(expr.aggregate);
+    const target = aggregateOf(expr.aggregate);
     if (target?.writeScopeFilter) {
       expr.where = and(expr.where, rebindThis(target.writeScopeFilter, expr));
     }
   });
-  if (!any) return ctx;
+  if (!any) return;
 
-  const additions = new Map<string, FindIR[]>();
   for (const host of ctx.aggregates) {
     for (const op of membersOf(host)) {
       inAppExists(op).forEach((x, i) => {
-        const target = byName.get(x.aggregate);
-        const repo = ctx.repositories.find((r) => r.aggregateName === x.aggregate);
-        if (!target || !repo) return;
+        const target = aggregateOf(x.aggregate);
+        const owner = ownerCtx(x.aggregate);
+        const repo = owner?.repositories.find((r) => r.aggregateName === x.aggregate);
+        if (!target || !owner || !repo) return;
         const name = `existsFor${host.name}${pascal(op.name)}${i}`;
         const derived = existsFind(name, x, target);
         if (!derived) return;
@@ -96,17 +120,24 @@ function deriveContext(ctx: EnrichedBoundedContextIR): EnrichedBoundedContextIR 
           ? [...derived.args, CURRENT_USER]
           : derived.args;
         x.read = { repository: repo.name, find: name, args } satisfies ExistsReadIR;
-        const list = additions.get(repo.name) ?? [];
+        const byRepo = additions.get(owner.name) ?? new Map<string, FindIR[]>();
+        const list = byRepo.get(repo.name) ?? [];
         if (!list.some((f) => f.name === name)) list.push(derived.find);
-        additions.set(repo.name, list);
+        byRepo.set(repo.name, list);
+        additions.set(owner.name, byRepo);
       });
     }
   }
-  if (additions.size === 0) return ctx;
+}
+
+/** `ctx` with the synthesized finds its repositories gained. */
+function withFinds(
+  ctx: EnrichedBoundedContextIR,
+  byRepo: ReadonlyMap<string, FindIR[]> | undefined,
+): EnrichedBoundedContextIR {
+  if (!byRepo) return ctx;
   const repositories: RepositoryIR[] = ctx.repositories.map((r) => {
-    const add = (additions.get(r.name) ?? []).filter(
-      (f) => !r.finds.some((g) => g.name === f.name),
-    );
+    const add = (byRepo.get(r.name) ?? []).filter((f) => !r.finds.some((g) => g.name === f.name));
     return add.length ? { ...r, finds: [...r.finds, ...add] } : r;
   });
   return { ...ctx, repositories };

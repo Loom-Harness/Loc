@@ -239,10 +239,13 @@ export async function run() {
   // Recorded at the ONE dispatch chokepoint — see wire-differential.mjs.
   const dispatch = __record(async (req) => {
     const u = new URL(req.url);
+    // A redirect is answered as it is, as the in-process dispatch answers it:
+    // the suite reads the status and Location itself.
     const r = await fetch(BASE + u.pathname + u.search, {
       method: req.method,
       headers: req.headers,
       body: req.body ?? undefined,
+      redirect: "manual",
     });
     const headers = {};
     r.headers.forEach((v, k) => { headers[k] = v; });

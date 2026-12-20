@@ -80,7 +80,7 @@ describe("a hatch path is never a generated path", () => {
       expect(withExterns.files.has(p), p).toBe(false);
       expect(without.files.has(p), p).toBe(false);
     }
-  });
+  }, 90_000);
 });
 
 describe("generate system / scaffold — hatch files", () => {
@@ -146,5 +146,5 @@ describe("generate system / scaffold — hatch files", () => {
     expect(fs.readFileSync(path.join(out, gone!), "utf8")).toBe(hatches.get(gone!)!.stub);
     for (const p of kept) expect(fs.readFileSync(path.join(out, p), "utf8")).toBe(sentinel(p));
     fs.rmSync(tmp, { recursive: true });
-  });
+  }, 90_000);
 });

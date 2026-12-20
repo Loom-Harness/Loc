@@ -1,5 +1,5 @@
 // Multi-tenancy Phase 1b — the DERIVED registry self-scope filter on the
-// vanilla (plain Ecto) foundation.  `tenancy by user.tenantId of Organization`
+// vanilla (plain Ecto) foundation.  `tenancy using Organization`
 // makes enrichment append `this.id == currentUser.<claim>` to the registry's
 // capability filters (the author writes NO filter on Organization), which
 // AND-s `record.id == ^(current_user && current_user.tenant_id)` into every
@@ -25,12 +25,11 @@ system TenancyRegistryShop {
     claims: { tenantId: "tenant_id" }
   }
 
-  tenancy by user.tenantId of Organization
-
   subdomain Core {
+    tenancy using Organization
     context Accounts has handlers {
       // The registry — no marker, no hand-written filter; the self-scope is
-      // derived from the `tenancy by` line.
+      // derived from the tenancy.
       aggregate Organization {
         name: string
       }
@@ -57,5 +56,6 @@ system TenancyRegistryShop {
     dataSources: [accountsState]
     port: 4000
     auth: required
+    tenant: user.tenantId
   }
 }

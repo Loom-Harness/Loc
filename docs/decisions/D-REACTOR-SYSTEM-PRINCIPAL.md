@@ -31,8 +31,7 @@ are **evaluated against it** — never skipped.
   the dispatching principal's tenancy claim and `orgPath`).
 - **Timers.** A tick has no tenant, so a tenant-owned read from a timer-driven
   reactor must be explicitly cross-tenant: a `find` / inline `Repo.run` with
-  `ignoring tenantOwned` (the language's existing cross-tenant read clause —
-  `crossTenant` itself is an aggregate stance, not a read clause). Otherwise
+  `ignoring tenantOwned` (the language's cross-tenant read clause). Otherwise
   **error** `loom.timer-tenant-read`.
 
 **Emission (all five backends).** The request principal is unchanged on the
