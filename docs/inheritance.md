@@ -369,7 +369,7 @@ abstract aggregate Vehicle is softDeletable { name: string  plate: string }
 aggregate Car   extends Vehicle { seats: int }
 aggregate Truck extends Vehicle { payload: int }
 criterion TrucksByPlate(plate: string) of Truck = this.plate == plate
-// … let all = Trucks.all(TrucksByPlate(plate)) ignoring softDeletable
+// … let all = Truck.all(TrucksByPlate(plate)) ignoring softDeletable
 ```
 
 ```ts
@@ -403,7 +403,7 @@ translates the guard; the `AppDbContext` exposes no `DbSet<Car>` at all, so a
 read naming one does not compile.
 
 ```ddd
-abstract aggregate Vehicle inheritanceUsing: sharedTable is tenantOwned { plate: string }
+abstract aggregate Vehicle is tenantOwned { plate: string }   // inheritanceUsing: { Vehicle: sharedTable } on its state binding
 aggregate Car extends Vehicle is softDeletable has softDelete { seats: int }
 criterion CarsByPlateAll(p: string) of Car = this.plate == p
 ```

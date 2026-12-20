@@ -215,7 +215,7 @@ expands to (unfold ejects exactly this):
 query ListTaskByTasksInProjectQuery { p: Project id }
 queryHandler ListTaskByTasksInProject(query: ListTaskByTasksInProjectQuery): Task paged {
   requires Members()
-  let r = Tasks.all(TasksInProject(query.p))
+  let r = Task.all(TasksInProject(query.p))
   return r
 }
 route GET "/tasks/projections/tasks_in_project" send Projects.ListTaskByTasksInProjectQuery
@@ -263,7 +263,7 @@ queryHandler GetOrderByCode(query: GetOrderByCodeQuery): Order {
 }
 query GetItemBySkuQuery { sku: string }
 queryHandler GetItemBySku(query: GetItemBySkuQuery): Item {
-  let x = Items.getBy(sku: query.sku)
+  let x = Item.getBy(sku: query.sku)
   return x
 }
 route GET "/orders/by_code" send Shop.GetOrderByCodeQuery   // GET /api/orders/by_code?code=…
@@ -442,7 +442,7 @@ event, `handlers` writes the stream read and `routes` routes it at
 ```ddd
 // an event-sourced aggregate `Account` with repository `Accounts`
 queryHandler AccountEvents(id: Account id): AccountEvent paged {
-  let e = Accounts.events(id)
+  let e = Account.events(id)
   return e
 }
 

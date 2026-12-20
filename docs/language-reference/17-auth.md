@@ -958,7 +958,7 @@ aggregate Order {
 workflow closeOrder {
   orderRef: Order id
   create(e: Shipped) by e.order {
-    let o = Orders.get(e.order)
+    let o = Order.get(e.order)
     o.finish()                       // gate evaluated against the system principal
   }
 }
@@ -1131,7 +1131,7 @@ event NightTick { run: NightRun id  at: datetime }   // shared: carries no org
 workflow nightly {
   run: NightRun id
   create(t: NightTick) by t.run {
-    let owing = Invoices.all(Owing) ignoring tenantOwned
+    let owing = Invoice.all(Owing) ignoring tenantOwned
     for o in owing {
       with organizationContext.org = o.tenantId { let reminder = Reminder.create(invoice: o.number) }
     }

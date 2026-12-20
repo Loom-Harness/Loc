@@ -140,8 +140,8 @@ A `private operation` is invoked from another op as a bare call — `recompute()
 ```ddd
 workflow assignJob {
   create(jobId: Job id, techId: Technician id) {
-    let tech = Technicians.get(techId)
-    let job = Jobs.get(jobId)
+    let tech = Technician.get(techId)
+    let job = Job.get(jobId)
     job.assign(techId, tech.skills.contains(job.requiredSkill))
   }
 }
@@ -318,7 +318,7 @@ A sweep that loops over a list read and calls a `when`-gated operation on each r
 operation close() when status == Resolved { status := Closed }   // on Ticket
 criterion Stale() of Ticket = this.age > 30
 workflow Sweep { create(n: int) {
-  let ts = Tickets.all(Stale(), page: { offset: n, limit: 100 })
+  let ts = Ticket.all(Stale(), page: { offset: n, limit: 100 })
   for t in ts { t.close() }        // suggestion: 'Stale' does not include 'status == Resolved'
 } }
 ```
@@ -417,8 +417,8 @@ A `let` in a workflow, handler or domain-service body that nothing reads is `loo
 
 ```ddd
 commandHandler Touch(c: Claim id) {
-  let exists = Claims.get(c)   // fine: 404 when the claim is missing
-  let maybe = Claims.find(c)   // warning: never read
+  let exists = Claim.get(c)   // fine: 404 when the claim is missing
+  let maybe = Claim.find(c)   // warning: never read
 }
 ```
 
@@ -1290,7 +1290,7 @@ Before the gates landed, `operation touch() { for n in notes { owner := n } }` v
 
 ```ddd
 commandHandler EscalateOpen(customer: string) {
-  if let t = Tickets.find(OpenFor(customer)) { t.escalate() } else { notFound "no open ticket" }
+  if let t = Ticket.find(OpenFor(customer)) { t.escalate() } else { notFound "no open ticket" }
 }
 ```
 

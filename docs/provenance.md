@@ -56,6 +56,7 @@ expression can end in a bare identifier, and the access-modifier names
 left unconsumed after an in-progress default risks the expression
 greedily swallowing it:
 
+<!-- ddd-fence: skip — intentional: shows the parse error next to the fix -->
 ```ddd
 total: int = 0 provenanced   // ✗ parse error — provenanced can't follow a default
 total: int provenanced = 0   // ✓

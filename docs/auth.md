@@ -1230,7 +1230,7 @@ event's own fields.
 ```ddd
 workflow touchLedgers {
   create() {
-    let rows = Ledgers.all(AnyLedger, page: { offset: 0, limit: 50 })
+    let rows = Ledger.all(AnyLedger, page: { offset: 0, limit: 50 })
     for l in rows { l.touch() }      // under `deny write on Ledger` → 404, nothing changes
   }
 }

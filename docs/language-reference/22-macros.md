@@ -325,12 +325,12 @@ command RenameProductCommand {
 }
 
 queryHandler GetProductById(query: GetProductByIdQuery): ProductResponse {
-  let o = Products.get(query.id)
+  let o = Product.get(query.id)
   return o
 }
 
 commandHandler RenameProduct(cmd: RenameProductCommand) {
-  let o = Products.get(cmd.id)
+  let o = Product.get(cmd.id)
   o.rename(cmd.newName)
 }
 ```
@@ -407,7 +407,7 @@ payload CanResult { allowed: bool }
 query CanCloseTicketQuery { id: Ticket id }
 
 queryHandler canCloseTicket(query: CanCloseTicketQuery): CanResult {
-  let o = Tickets.get(query.id)
+  let o = Ticket.get(query.id)
   return CanResult { allowed: can o.close() }
 }
 // on the api, from routes:
@@ -437,7 +437,7 @@ context Catalog has pagedHandler(of: Named) {
 ```ddd
 query ListProductByNamedQuery { needle: string }
 queryHandler ListProductByNamed(query: ListProductByNamedQuery): Product paged {
-  let r = Products.all(Named(query.needle))
+  let r = Product.all(Named(query.needle))
   return r
 }
 ```
@@ -461,7 +461,7 @@ api CatalogApi has routes(of: Sales), pagedRoute(of: Cheapest) { }
 query ListProductByCheapestQuery { needle: string }
 queryHandler ListProductByCheapest(query: ListProductByCheapestQuery): Product paged {
   requires Staff()
-  let r = Products.all(Cheapest(query.needle))
+  let r = Product.all(Cheapest(query.needle))
   return r
 }
 // on CatalogApi:

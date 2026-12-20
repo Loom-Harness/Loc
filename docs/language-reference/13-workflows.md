@@ -102,7 +102,7 @@ There is no workflow `handle name(params) { body }` member: a named command entr
 ```ddd
 workflow placeOrder {
   create(customerId: Customer id, placedAt: datetime) {
-    let customer = Customers.get(customerId)        // load (must exist → 404)
+    let customer = Customer.get(customerId)        // load (must exist → 404)
     let order = Order.create(                          // factory — saved at exit
       customerId: customerId, status: Draft, placedAt: placedAt
     )
@@ -311,7 +311,7 @@ payload Receipt { left: int }
 workflow Pay transactional {
   create(account: Account id, amt: int): Receipt or PaymentDeclined {
     emit Attempted { account: account, amt: amt }
-    let a = Accounts.get(account)
+    let a = Account.get(account)
     let r = a.withdraw(amt)                       // int or Insufficient
     match r {
       int left => { return Receipt { left: left } }
@@ -620,7 +620,7 @@ A plain `if` branches on a boolean; each branch saves what it dirtied at its own
 ```ddd
 workflow Bump {
   create(x: Prov id) {
-    let p = Provs.get(x)
+    let p = Prov.get(x)
     if p.rank > 0 { p.bump() }
     if p.bumps >= 2 { let n = Note.create(text: "bumped twice") }
   }
@@ -677,7 +677,7 @@ Which effects a body may have depends on where it sits, not on how a statement i
 
 ```ddd
 // rejected — the exit save already writes `i`
-let i = Items.get(id)
+let i = Item.get(id)
 i.bump()
 Items.save(i)
 ```
@@ -694,7 +694,7 @@ Every `Repo` above is a repository of the workflow's **own context**. Naming ano
 **A repository read inside an expression runs as a `let` ahead of its statement.** Every repository form above is spelled `let x = Repo.…`, and that binding is what the backend instantiates the repository for. The same read written inside another expression — a `return` value, a `precondition`, an `emit` field, a `for` iterable, another read's argument — is lowered as exactly that binding, hoisted ahead of the statement, in evaluation order. This holds in workflow bodies and in `commandHandler` / `queryHandler` bodies alike:
 
 ```ddd
-queryHandler CountBig(n: int): int { return Items.all(Big(n)).count }
+queryHandler CountBig(n: int): int { return Item.all(Big(n)).count }
 ```
 
 ```ts
@@ -707,10 +707,10 @@ A read the statement evaluates only on some paths — inside a lambda, on the ri
 
 ```ddd
 // rejected — the read runs only when `job.skill` is not empty
-precondition job.skill == "" || tech.skills.contains(Assets.get(job.assetId).requiredSkill)
+precondition job.skill == "" || tech.skills.contains(Asset.get(job.assetId).requiredSkill)
 
 // correct — bind the read first, then reference the binding
-let asset = Assets.get(job.assetId)
+let asset = Asset.get(job.assetId)
 precondition job.skill == "" || tech.skills.contains(asset.requiredSkill)
 ```
 
@@ -721,7 +721,7 @@ An operation that answers its `error` variant leaves no trace (D-FAILURE-MODEL),
 ```ddd
 workflow Pay {
   create(id: Account id, amt: int) {
-    let a = Accounts.get(id)
+    let a = Account.get(id)
     let r = a.withdraw(amt)
     match r {
       int left => { }
@@ -775,7 +775,7 @@ switch (r) {
 workflow fulfil {
   function slaDays(priority: int): int = priority > 5 ? 1 : 5
   create(orderId: Order id) {
-    let order = Orders.get(orderId)
+    let order = Order.get(orderId)
     order.scheduleShipment(slaDays(order.priority))
   }
 }
@@ -832,10 +832,10 @@ channel sagaBus { carries: [OrderPlaced, PaymentReceived, Settled] }
 workflow fulfillment {
   orderId: Order id
   create(placed: OrderPlaced) by placed.order {
-    let order = Orders.get(placed.order)
+    let order = Order.get(placed.order)
   }
   on(paid: PaymentReceived) by paid.order {        // routed by paid.order
-    let order = Orders.get(orderId)            // orderId = the loaded instance's correlation
+    let order = Order.get(orderId)            // orderId = the loaded instance's correlation
     order.markSettled()
   }
 }
@@ -1159,8 +1159,8 @@ A workflow body writes once, at its end: its state row, every aggregate change a
 workflow transferCredit transactional(serializable) {
   create(payer: Customer id, payee: Customer id, amount: int) {
     precondition amount > 0
-    let srcCust = Customers.get(payer)
-    let dstCust = Customers.get(payee)
+    let srcCust = Customer.get(payer)
+    let dstCust = Customer.get(payee)
     srcCust.deductCredit(amount)
     dstCust.addCredit(amount)
   }

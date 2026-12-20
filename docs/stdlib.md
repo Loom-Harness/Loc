@@ -214,6 +214,7 @@ language: an authored declaration with one of them is refused with
 
 An amount with its currency, seen by a context that names either:
 
+<!-- ddd-fence: skip — intentional: shows the library the toolchain provides, which a model cannot declare -->
 ```ddd
 enum Currency { <the ISO 4217 codes> }   // written bare: `currency: EUR`
 valueObject Money { amount: money  currency: Currency }

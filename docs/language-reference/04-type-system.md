@@ -803,7 +803,7 @@ paged(T)    → { items: T[]; page: int; pageSize: int; total: int; totalPages: 
 ```
 
 ```ddd
-queryHandler ListOrders(region: string): Order paged { let r = Orders.all(InRegion(region))  return r }
+queryHandler ListOrders(region: string): Order paged { let r = Order.all(InRegion(region))  return r }
 ```
 
 > A carrier appears in a transport position — a `queryHandler` return or a payload field.  Repository reads are the contract verbs ([Repositories & queries](10-repositories-and-queries.md#reads-go-through-the-aggregate)); the implicit list read `all` is `T paged`.

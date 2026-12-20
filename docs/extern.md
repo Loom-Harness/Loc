@@ -392,7 +392,7 @@ other public operation:
 ```ddd
 workflow PlaceAndConfirm {
   create(orderId: Order id) {
-    let order = Orders.get(orderId)
+    let order = Order.get(orderId)
     order.confirm()   // confirm() is extern — workflow runs the dance
   }
 }

@@ -1498,6 +1498,7 @@ decimal`.
 `Money` and `Currency` are built-in: a model names them without declaring
 them, and a declaration of either name is refused (`loom.parse-error`).
 
+<!-- ddd-fence: skip — intentional: shows the library the toolchain provides, which a model cannot declare -->
 ```ddd
 // What the toolchain provides — not written in a model:
 enum Currency { AED, AFN, …, EUR, …, USD, … }        // the ISO 4217 codes

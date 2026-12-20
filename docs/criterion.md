@@ -82,7 +82,7 @@ context Sales {
   criterion HasManagerRole of bool = currentUser.role == manager
 
   // The match-everything criterion: a body that is exactly `true` reads every
-  // row (`Customers.all(AllCustomers, page: …)` in a workflow or handler).
+  // row (`Customer.all(AllCustomers, page: …)` in a workflow or handler).
   criterion AllCustomers of Customer = true
 }
 ```
@@ -145,7 +145,7 @@ criterion CustomersActiveInRegion(r: string) of Customer = ActiveCustomer && InR
 
 // A single-row read — the first active customer with that email:
 criterion ActiveByEmail(e: string) of Customer = ActiveCustomer && this.email == e
-// … if let c = Customers.find(ActiveByEmail(e)) { … }
+// … if let c = Customer.find(ActiveByEmail(e)) { … }
 
 // Invariants and operation preconditions inline criteria the same way.
 ```
@@ -171,7 +171,7 @@ reusable object:
 ```ddd
 criterion NamedLike(needle: string) of Customer = this.name == needle
 retrieval ByName(needle: string) of Customer { where NamedLike(needle) sort: [name asc] }
-// … Customers.all(NamedLike(needle)) and Customers.all(ByName(needle)) share it
+// … Customer.all(NamedLike(needle)) and Customer.all(ByName(needle)) share it
 ```
 
 | Backend | What the criterion reifies to |

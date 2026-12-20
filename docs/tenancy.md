@@ -868,7 +868,7 @@ orgs are gone.
 
 ### Sharing between partner orgs
 
-`with shareable(partners: Partner)` lets a row be shared with an org that is a
+`has shareable(partners: Partner)` lets a row be shared with an org that is a
 partner of the sharer's org, where `Partner` is the aggregate the tenancy
 block's `partnership using` entry binds. A plain `shareable` shares with people
 of the row's org only: its share has no grantee kind and no org, and a person
@@ -884,7 +884,7 @@ subdomain Ops {
     aggregate Org has crud { name: string }
     aggregate Partner is tenantOwned { }
     aggregate Doc is tenantOwned, has shareable(partners: Partner), crud { title: string }
-    policy { allow share on Doc when currentUser.role == "manager" }
+    policy { allow share on Doc when currentUser.role == manager }
   }
 }
 ```
@@ -1141,7 +1141,7 @@ event PlanRepriced { plan: Plan id }            // shared: carries no org
 workflow remind {
   plan: Plan id
   create(e: PlanRepriced) by e.plan {
-    let owing = Invoices.all(Owing) ignoring tenantOwned
+    let owing = Invoice.all(Owing) ignoring tenantOwned
     for o in owing {
       with organizationContext.org = o.tenantId { let reminder = Reminder.create(invoice: o.number, note: "repriced") }
     }

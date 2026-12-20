@@ -244,7 +244,7 @@ The saving shape is declared on the context's `resource` binding
 (`shape: { Cart: document }`), so **editing the binding changes the list wire**:
 
 ```ddd
-aggregate Cart with crud { name: string }
+aggregate Cart has crud { name: string }
 // resource … { for: Shopping, kind: state, use: pg }                              → GET /carts answers { items, page, pageSize, total, totalPages }
 // resource … { for: Shopping, kind: state, use: pg, shape: { Cart: document } }   → GET /carts answers [ { … }, … ]
 ```
@@ -379,7 +379,7 @@ mapped status), and an error answer rolls the whole command back:
 payload Receipt { left: int }
 error PaymentDeclined { available: int }
 commandHandler Charge(account: Account id, amt: int): Account or PaymentDeclined {
-  let a = Accounts.get(account)
+  let a = Account.get(account)
   let r = a.withdraw(amt)
   match r {
     int left => { return a }
@@ -495,7 +495,7 @@ domainService Pricing {
 }
 workflow Settle {
   create(orderId: Order id, code: string) {
-    let o = Orders.get(orderId)
+    let o = Order.get(orderId)
     let q = Pricing.quote(code)
     match q {
       Receipt rc => { o.touch() }

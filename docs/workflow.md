@@ -110,7 +110,7 @@ criterion DueOpen(asOf: datetime) of Ticket = dueAt < asOf && status == Open
 retrieval Due(asOf: datetime) of Ticket { where DueOpen(asOf) }
 
 // in the workflow / timer body
-let due = Tickets.all(Due(now()))
+let due = Ticket.all(Due(now()))
 for t in due { t.flagBreached() }
 ```
 
@@ -130,8 +130,8 @@ Directory`, while the workflow is in `context Dispatch`:
 ```ddd
 workflow scheduleWorkOrder transactional {
   create(workOrderId: WorkOrder id, assignTo: Technician id) {
-    let tech = Technicians.get(assignTo)   // ERROR — `Technicians` is Directory's
-    let wo   = WorkOrders.get(workOrderId) // fine — Dispatch's own
+    let tech = Technician.get(assignTo)   // ERROR — `Technicians` is Directory's
+    let wo   = WorkOrder.get(workOrderId) // fine — Dispatch's own
     wo.assign()
   }
 }
@@ -180,7 +180,7 @@ or branch on a nullable, so the lookup and the branch are one construct —
 ```ddd
 workflow ReserveSeat {
   create(c: ReserveSeat) {
-    if let seat = Seats.find(AvailableSeat) {
+    if let seat = Seat.find(AvailableSeat) {
       seat.reserve(c.holder)          // `seat` is non-null here; saved on exit of the branch
     } else {
       emit NoSeatAvailable { event: c.event }
@@ -215,7 +215,7 @@ bare `notFound` in an `if let` else names the lookup's aggregate
 
 ```ddd
 commandHandler EscalateOpen(customer: string) {
-  if let t = Tickets.find(OpenFor(customer)) { t.escalate() } else { notFound "no open ticket" }
+  if let t = Ticket.find(OpenFor(customer)) { t.escalate() } else { notFound "no open ticket" }
 }
 ```
 
@@ -252,7 +252,7 @@ refuses with `precondition` / `requires` or a declared `error` variant.
 
 ```ddd
 commandHandler BumpByCode(code: string, n: int) {
-  if let hit = Orders.findBy(code: code) { hit.bump(n) }
+  if let hit = Order.findBy(code: code) { hit.bump(n) }
 }
 ```
 
@@ -304,7 +304,7 @@ workflow FulfillOrder {
   function slaDays(priority: int): int = priority > 5 ? 1 : 5
 
   create(orderId: Order id, priority: int) {
-    let order = Orders.get(orderId)
+    let order = Order.get(orderId)
     order.scheduleShipment(slaDays(priority))   // ← call
   }
 }
@@ -374,8 +374,8 @@ workflow openAccount {
 
 workflow transfer transactional {
   create(fromAccount: Account id, toAccount: Account id, amount: int): int {
-    let source = Accounts.get(fromAccount)
-    let target = Accounts.get(toAccount)
+    let source = Account.get(fromAccount)
+    let target = Account.get(toAccount)
     source.withdraw(amount)
     target.deposit(amount)
     return source.balance          // read inside the tx, answered after commit
@@ -470,7 +470,7 @@ or from the `return` ending each arm of its terminal `match`:
 ```ddd
 workflow Pay transactional {
   create(account: Account id, amt: int): Receipt or PaymentDeclined {
-    let a = Accounts.get(account)
+    let a = Account.get(account)
     let r = a.withdraw(amt)
     match r {
       int left => { return Receipt { left: left } }
@@ -511,7 +511,7 @@ inside a payload.
 
   ```ddd
   let b = Batch.create(name: name)
-  let rows = Seeds.all(AnySeed, sort: [label asc], page: { offset: 0, limit: 100 })
+  let rows = Seed.all(AnySeed, sort: [label asc], page: { offset: 0, limit: 100 })
   for s in rows {
     let l = Line.create(batch: b.id, label: s.label)
   }
@@ -569,7 +569,7 @@ inside a payload.
   ```ddd
   workflow Pay {
     create(id: Account id, amt: int) {
-      let a = Accounts.get(id)
+      let a = Account.get(id)
       let r = a.withdraw(amt)        // int or Insufficient
       match r {
         int left => { }
@@ -692,8 +692,8 @@ at the end, and never a stale copy over the first:
 ```ddd
 workflow ReadTwice {
   create(o: Order id) {
-    if let first = Orders.find(o) { first.touch() }   // qty + 1, staged
-    let again = Orders.find(o)                        // the same copy: qty + 1
+    if let first = Order.find(o) { first.touch() }   // qty + 1, staged
+    let again = Order.find(o)                        // the same copy: qty + 1
     if let a = again { a.touch() }                    // qty + 2, written once
   }
 }
@@ -718,9 +718,9 @@ delete is written only at the end:
 ```ddd
 workflow DeleteThenRead {
   create(o: Order id) {
-    let gone = Orders.get(o)
+    let gone = Order.get(o)
     Order.remove(gone)                                  // staged
-    if let back = Orders.find(o) { back.boom() }         // absent: never runs
+    if let back = Order.find(o) { back.boom() }         // absent: never runs
   }
 }
 ```
@@ -806,7 +806,7 @@ read, and every read repeats the effect
 `transactional` accepts an optional SQL-92 isolation level:
 
 ```ddd
-workflow transferCredit(...) transactional(serializable) { ... }
+workflow TransferCredit transactional(serializable) { … }
 ```
 
 | DSL token | Postgres meaning | When to reach for it |
@@ -1042,7 +1042,7 @@ workflow Settle {
   create(orderId: Order id) { … }
 }
 commandHandler close(orderId: Order id) {
-  let o = Orders.get(orderId)
+  let o = Order.get(orderId)
   o.close()
 }
 ```

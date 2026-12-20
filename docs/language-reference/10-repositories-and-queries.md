@@ -39,7 +39,7 @@ On a `tenantOwned` aggregate a key is unique per tenant — `unique (tenantId, n
 ```ddd
 aggregate Invoice is tenantOwned has crud { number: string  amountDue: int  unique (tenantId, number) }
 
-let i = Invoices.getBy(number: n)        // this tenant's invoice `n`
+let i = Invoice.getBy(number: n)        // this tenant's invoice `n`
 ```
 
 ```ts
@@ -72,7 +72,7 @@ error  loom.repository-unknown
 
 ```ddd
 queryHandler OrderChangeCount(orderId: Order id): int {
-  let h = Orders.history(orderId)
+  let h = Order.history(orderId)
   return h.count
 }
 ```
@@ -118,7 +118,7 @@ A `queryHandler` returns the trail itself as `AuditEntry[]`, the built-in record
 
 ```ddd
 queryHandler OrderTrail(orderId: Order id): AuditEntry[] {
-  let h = Orders.history(orderId)
+  let h = Order.history(orderId)
   return h
 }
 api OrderingApi has routes(of: Ordering) { route GET "/orders/{orderId}/trail" -> Ordering.OrderTrail }
@@ -181,7 +181,7 @@ The read is gated like every read of the row: the aggregate's `policy { read …
 
 ```ddd
 queryHandler AccountEvents(id: Account id): AccountEvent paged {
-  let e = Accounts.events(id)
+  let e = Account.events(id)
   return e
 }
 ```
@@ -206,7 +206,7 @@ The frozen backends refuse the read with `loom.target-frozen-unsupported` (`read
 `sort:` orders an `all` over a criterion. It takes the same `SortItem`s a declared `retrieval` does: a structural path over the candidate (columnar only), each with an optional `asc` / `desc`. The order is completed by `id`, so it is total:
 
 ```ddd
-let recent = Orders.all(Active, sort: [placedAt desc, code], page: { limit: 20 })
+let recent = Order.all(Active, sort: [placedAt desc, code], page: { limit: 20 })
 ```
 
 The read lowers to a synthetic retrieval named after its shape (`findAllByActiveByPlacedAtDescThenCodeAsc`). `sort:` anywhere else is refused (`loom.repo-sort-placement`): a retrieval declares its own `sort:`, and no other call reads one.
@@ -310,7 +310,7 @@ A `criterion` body (and a `retrieval` `where`, a `projection` `where`, a capabil
 ```ddd
 // rejected: `.count` on a list is a projection needing a subquery
 criterion Busy of Order = this.lines.count > 0
-// … if let o = Orders.find(Busy) { … }
+// … if let o = Order.find(Busy) { … }
 ```
 
 ```
@@ -632,7 +632,7 @@ A paged handler may also page **every row** with the bare `Agg.all()`. It pages 
 
 ```ddd
 queryHandler ListOrders(): Order paged {
-  let r = Orders.all()
+  let r = Order.all()
   return r
 }
 api SalesApi has routes(of: Sales) { route GET "/reports/orders" -> Ordering.ListOrders }
@@ -664,7 +664,7 @@ result = await orders.all(page, page_size, sort, dir)
 
 ```ddd
 queryHandler ListBig(min: money): Order paged {
-  let r = Orders.all(HighValue(min))
+  let r = Order.all(HighValue(min))
   return r
 }
 api CatalogApi has routes(of: Sales) { route GET "/big" -> Catalog.ListBig }
@@ -726,7 +726,7 @@ A trailing `ignoring` clause on a read skips the query-filters a capability cont
 
 ```ddd
 criterion Big of Order = this.total > 1000
-// … let xs = Orders.all(Big()) ignoring softDeletable   — no `not is_deleted` term
+// … let xs = Order.all(Big()) ignoring softDeletable   — no `not is_deleted` term
 ```
 
 The per-backend output of a widened read is under [Widened single-row reads](#widened-single-row-reads) below; each backend drops exactly the named capabilities' filters (`IgnoreQueryFilters(["IsDeletedFilter"])` on .NET, a disabled Hibernate filter on Java, the term left out of the `where` on node / Python / Elixir).

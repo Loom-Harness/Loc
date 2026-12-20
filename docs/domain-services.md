@@ -45,7 +45,7 @@ context Pricing {
   domainService Registration {
     // reading — a read-only repository query
     operation isHolderFree(holder: string): bool {
-      return Accounts.findBy(holder: holder) == null
+      return Account.findBy(holder: holder) == null
     }
   }
 }
@@ -98,8 +98,8 @@ passed-in aggregates → orchestrator persists*. Persistence is the workflow's
 ```ddd
 workflow MoveMoney transactional {
   create(source: Account id, dest: Account id, amount: Money) {
-    let src = Accounts.get(source)            // orchestrator LOADS
-    let dst = Accounts.get(dest)
+    let src = Account.get(source)            // orchestrator LOADS
+    let dst = Account.get(dest)
     Transfer.run(src, dst, amount)            // service MUTATES src,dst; they auto-save at exit
   }
 }
@@ -115,8 +115,8 @@ written alone.
 ```ddd
 workflow Move transactional {
   create(s: Account id, d: Account id, amt: int) {
-    let src = Accounts.get(s)
-    let dst = Accounts.get(d)
+    let src = Account.get(s)
+    let dst = Account.get(d)
     let moved = Transfer.run(src, dst, amt)   // run(…): int
     precondition moved > 0
   }

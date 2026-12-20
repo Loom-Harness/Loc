@@ -468,7 +468,7 @@ The clause has exactly two homes: a query-time projection's `where` slot (*befor
 
 ```ddd
 criterion Big of Order = this.total > 1000
-// … let xs = Orders.all(Big()) ignoring *   — skips every capability filter
+// … let xs = Order.all(Big()) ignoring *   — skips every capability filter
 ```
 
 ## The built-in capabilities
