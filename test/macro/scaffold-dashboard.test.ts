@@ -1,4 +1,4 @@
-// M-T1.3 Phase 2 — `scaffoldDashboard`: a dashboard whose numbers come from
+// M-T1.3 Phase 2 — `dashboard`: a dashboard whose numbers come from
 // the DATABASE.
 //
 // Two halves, because a macro attaches to exactly one host (`MacroTarget`,
@@ -7,15 +7,12 @@
 // in the browser counts ONE PAGE), and the ui-side scaffold grows `Home` a row
 // of `Stat` tiles bound to it.  Both derive the projection name from
 // `_dashboard-shared.ts`, so a tile can never bind a projection the other half
-// didn't emit — the `scaffoldPaged`/`scaffoldPagedApi` split, applied again.
+// didn't emit — the `pagedHandler`/`pagedRoute` split, applied again.
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/index.js";
 
-const system = (
-  contextWith: string,
-  uiWith = "with scaffold(subdomains: [Sales])",
-) => `system Shop {
+const system = (contextWith: string, uiWith = "has scaffold(subdomains: [Sales])") => `system Shop {
   subdomain Sales {
     context Orders ${contextWith} {
       aggregate Order {
@@ -25,10 +22,9 @@ const system = (
         note: string?
         derived display: string = code
       }
-      repository Orders for Order { }
     }
   }
-  api SalesApi with scaffoldApi(of: Sales)
+  api SalesApi has routes(of: Sales)
   storage primarySql { type: postgres }
   resource ordersState { for: Orders, kind: state, use: primarySql }
   ui WebApp ${uiWith} { api Sales: SalesApi }
@@ -36,10 +32,10 @@ const system = (
   deployable web { platform: web design: mantine targets: api ui: WebApp { Sales: api } port: 3000 }
 }`;
 
-const WITH_DASHBOARD = system("with scaffoldHandlers, scaffoldDashboard");
-const WITHOUT = system("with scaffoldHandlers");
+const WITH_DASHBOARD = system("has handlers, dashboard");
+const WITHOUT = system("has handlers");
 
-describe("scaffoldDashboard — the projection half", () => {
+describe("dashboard — the projection half", () => {
   it("aggregates in SQL, not by folding rows", async () => {
     // The whole point: one `SELECT` with `COUNT(*)`/`SUM(...)`, nothing
     // materialised.  A page-side fold over `.all` would see one PAGE.
@@ -91,7 +87,7 @@ describe("scaffoldDashboard — the projection half", () => {
   });
 });
 
-describe("scaffoldDashboard — the page half", () => {
+describe("dashboard — the page half", () => {
   it("grows Home a KPI row bound to the projection", async () => {
     const home = (await generateSystemFiles(WITH_DASHBOARD)).get("web/src/pages/home.tsx")!;
     expect(home).toContain('import { useOrderTotals } from "../api/projections";');
@@ -128,25 +124,24 @@ describe("scaffoldDashboard — the page half", () => {
   });
 });
 
-describe("scaffoldDashboard — agreement between the halves", () => {
+describe("dashboard — agreement between the halves", () => {
   it("binds the page to a HAND-WRITTEN projection of the same name", async () => {
     // The ui side detects the projection structurally, so an author who writes
     // `OrderTotals` themselves gets the dashboard without the macro — and the
     // tiles follow THEIR field list, not the scaffold's.
     const handWritten = `system Shop {
   subdomain Sales {
-    context Orders with scaffoldHandlers {
+    context Orders has handlers {
       aggregate Order { code: string  total: money  derived display: string = code }
-      repository Orders for Order { }
       projection OrderTotals { placed: int
         from Order as o
         select placed = count() }
     }
   }
-  api SalesApi with scaffoldApi(of: Sales)
+  api SalesApi has routes(of: Sales)
   storage primarySql { type: postgres }
   resource ordersState { for: Orders, kind: state, use: primarySql }
-  ui WebApp with scaffold(subdomains: [Sales]) { api Sales: SalesApi }
+  ui WebApp has scaffold(subdomains: [Sales]) { api Sales: SalesApi }
   deployable api { platform: node contexts: [Orders] dataSources: [ordersState] serves: SalesApi port: 8080 }
   deployable web { platform: web design: mantine targets: api ui: WebApp { Sales: api } port: 3000 }
 }`;
@@ -161,15 +156,14 @@ describe("scaffoldDashboard — agreement between the halves", () => {
     // A hand-written one wins; re-emitting would be a duplicate declaration.
     const both = `system Shop {
   subdomain Sales {
-    context Orders with scaffoldHandlers, scaffoldDashboard {
+    context Orders has handlers, dashboard {
       aggregate Order { code: string  derived display: string = code }
-      repository Orders for Order { }
       projection OrderTotals { placed: int
         from Order as o
         select placed = count() }
     }
   }
-  api SalesApi with scaffoldApi(of: Sales)
+  api SalesApi has routes(of: Sales)
   storage primarySql { type: postgres }
   resource ordersState { for: Orders, kind: state, use: primarySql }
   deployable api { platform: node contexts: [Orders] dataSources: [ordersState] serves: SalesApi port: 8080 }

@@ -14,10 +14,23 @@
 
 import { ref } from "../_imports/symbol.js";
 import { refType, tsDefault, tsNamed, tsNamespace } from "../_imports/ts.js";
-import { authModule, barrel, NODE_MODULES, obsModule, resourceModule } from "./layout.js";
+import {
+  authModule,
+  barrel,
+  NODE_MODULES,
+  obsModule,
+  outboxModule,
+  resourceModule,
+  schedulerModule,
+} from "./layout.js";
 
 const TS_SYM = {
   PgBoss: tsNamed("pg-boss", "PgBoss"),
+  startRelayLoop: tsNamed(outboxModule("relay-loop"), "startRelayLoop"),
+  backoffMs: tsNamed(outboxModule("relay-loop"), "backoffMs"),
+  CronBoss: tsNamed(schedulerModule("cron-boss"), "CronBoss"),
+  createInProcessCronBoss: tsNamed(schedulerModule("cron-boss"), "createInProcessCronBoss"),
+  createIntervalTick: tsNamed(schedulerModule("interval-tick"), "createIntervalTick"),
   CronExpressionParser: tsNamed("cron-parser", "CronExpressionParser"),
   Ids: tsNamespace(barrel("ids"), "Ids"),
   AuditEntry: tsNamed(NODE_MODULES.entityHistory, "AuditEntry"),
@@ -57,7 +70,6 @@ const TS_SYM = {
   createInProcessDispatcher: tsNamed(NODE_MODULES.workflows, "createInProcessDispatcher"),
   createOutboxDispatcher: tsNamed(NODE_MODULES.workflows, "createOutboxDispatcher"),
   startOutboxRelay: tsNamed(NODE_MODULES.workflows, "startOutboxRelay"),
-  startRunSweep: tsNamed(NODE_MODULES.workflows, "startRunSweep"),
   realtimeTee: tsNamed(NODE_MODULES.realtime, "realtimeTee"),
   startTimerScheduler: tsNamed(NODE_MODULES.scheduler, "startTimerScheduler"),
   channelPublishTee: tsNamed(NODE_MODULES.channels, "channelPublishTee"),

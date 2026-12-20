@@ -32,7 +32,7 @@
 // because reaching it from here would mean re-baselining every backend golden.
 system HandlerTriad {
   subdomain D {
-    context Sales with scaffoldHandlers {
+    context Sales has handlers {
       aggregate Order {
         code: string
         status: string
@@ -41,12 +41,11 @@ system HandlerTriad {
         replaces: Order id
         operation cancel() { status := "cancelled" }
       }
-      repository Orders for Order { }
       // B: named `byId` on purpose — the name java used to special-case,
       // renaming the call to `getById` and re-wrapping its argument.
       criterion OrdersById(oid: Order id) of Order = replaces == oid
       queryHandler ListOrdersById(oid: Order id): Order[] {
-        let r = Orders.all(OrdersById(oid))
+        let r = Order.all(OrdersById(oid))
         return r
       }
 
@@ -60,7 +59,7 @@ system HandlerTriad {
       }
       // B: an `Agg id` path param flowing into the declared `byId` find.
       queryHandler CountReplacing(orderId: Order id): int {
-        let matches = Orders.all(OrdersById(orderId))
+        let matches = Order.all(OrdersById(orderId))
         return matches.count
       }
 
@@ -97,7 +96,7 @@ system HandlerTriad {
           // (the read-repo derivation only recognises a read that is the whole
           // expression).  This fixture takes the supported spelling on purpose
           // — its subject is the handler's handle, not that gate.
-          let hits = Orders.all(OrdersById(oid))
+          let hits = Order.all(OrdersById(oid))
           return hits.count > 0
         }
       }
@@ -111,7 +110,7 @@ system HandlerTriad {
       }
     }
   }
-  api A with scaffoldApi(of: D) {
+  api A has routes(of: D) {
     route POST "/echo/{text}" -> Sales.Echo
     route GET  "/sum/{a}/{b}" -> Sales.Sum
     route GET  "/orders/{orderId}/replacements" -> Sales.CountReplacing

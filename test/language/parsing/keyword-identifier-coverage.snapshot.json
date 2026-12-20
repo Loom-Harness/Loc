@@ -163,6 +163,16 @@
     "paramName",
     "stateField"
   ],
+  "attachment": [
+    "fieldName",
+    "fieldNameAfterField",
+    "lValue",
+    "memberAccess",
+    "migrationField",
+    "nameRef",
+    "paramName",
+    "stateField"
+  ],
   "audience": [
     "fieldName",
     "fieldNameAfterField",
@@ -860,6 +870,16 @@
     "stateField"
   ],
   "for": [],
+  "form": [
+    "fieldName",
+    "fieldNameAfterField",
+    "lValue",
+    "memberAccess",
+    "migrationField",
+    "nameRef",
+    "paramName",
+    "stateField"
+  ],
   "frame": [
     "fieldName",
     "fieldNameAfterField",
@@ -904,6 +924,16 @@
     "paramName",
     "stateField"
   ],
+  "grants": [
+    "fieldName",
+    "fieldNameAfterField",
+    "lValue",
+    "memberAccess",
+    "migrationField",
+    "nameRef",
+    "paramName",
+    "stateField"
+  ],
   "group": [
     "fieldName",
     "fieldNameAfterField",
@@ -915,6 +945,16 @@
     "stateField"
   ],
   "guid": [],
+  "has": [
+    "fieldName",
+    "fieldNameAfterField",
+    "lValue",
+    "memberAccess",
+    "migrationField",
+    "nameRef",
+    "paramName",
+    "stateField"
+  ],
   "header": [
     "fieldName",
     "fieldNameAfterField",
@@ -1053,6 +1093,16 @@
     "stateField"
   ],
   "invariant": [],
+  "is": [
+    "fieldName",
+    "fieldNameAfterField",
+    "lValue",
+    "memberAccess",
+    "migrationField",
+    "nameRef",
+    "paramName",
+    "stateField"
+  ],
   "isolationLevel": [
     "fieldName",
     "fieldNameAfterField",
@@ -1436,6 +1486,16 @@
     "paramName",
     "stateField"
   ],
+  "origins": [
+    "fieldName",
+    "fieldNameAfterField",
+    "lValue",
+    "memberAccess",
+    "migrationField",
+    "nameRef",
+    "paramName",
+    "stateField"
+  ],
   "overlap": [
     "fieldName",
     "fieldNameAfterField",
@@ -1487,6 +1547,26 @@
     "stateField"
   ],
   "parent": [
+    "fieldName",
+    "fieldNameAfterField",
+    "lValue",
+    "memberAccess",
+    "migrationField",
+    "nameRef",
+    "paramName",
+    "stateField"
+  ],
+  "part": [
+    "fieldName",
+    "fieldNameAfterField",
+    "lValue",
+    "memberAccess",
+    "migrationField",
+    "nameRef",
+    "paramName",
+    "stateField"
+  ],
+  "path": [
     "fieldName",
     "fieldNameAfterField",
     "lValue",
@@ -1749,6 +1829,16 @@
     "paramName",
     "stateField"
   ],
+  "reply": [
+    "fieldName",
+    "fieldNameAfterField",
+    "lValue",
+    "memberAccess",
+    "migrationField",
+    "nameRef",
+    "paramName",
+    "stateField"
+  ],
   "repository": [
     "fieldName",
     "fieldNameAfterField",
@@ -1833,6 +1923,16 @@
     "stateField"
   ],
   "return": [],
+  "roles": [
+    "fieldName",
+    "fieldNameAfterField",
+    "lValue",
+    "memberAccess",
+    "migrationField",
+    "nameRef",
+    "paramName",
+    "stateField"
+  ],
   "route": [
     "fieldName",
     "fieldNameAfterField",
@@ -2354,6 +2454,16 @@
     "paramName",
     "stateField"
   ],
+  "using": [
+    "fieldName",
+    "fieldNameAfterField",
+    "lValue",
+    "memberAccess",
+    "migrationField",
+    "nameRef",
+    "paramName",
+    "stateField"
+  ],
   "valueObject": [
     "fieldName",
     "fieldNameAfterField",
@@ -2375,6 +2485,16 @@
     "stateField"
   ],
   "verifies": [
+    "fieldName",
+    "fieldNameAfterField",
+    "lValue",
+    "memberAccess",
+    "migrationField",
+    "nameRef",
+    "paramName",
+    "stateField"
+  ],
+  "version": [
     "fieldName",
     "fieldNameAfterField",
     "lValue",

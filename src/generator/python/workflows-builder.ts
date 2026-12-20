@@ -100,14 +100,12 @@ import { type PySaveLines, pySaveRenderer } from "./stamp-call.js";
 import { pyNotFoundRaise, pyRuleParams } from "./wire-policy-py.js";
 import { esFns, esStateClass } from "./workflow-eventsourced-emit.js";
 import {
-  bodySteps,
-  type PyStepRendering,
-  pyStepLeaves,
-  runUndosLine,
+  bodySends,
+  type PySendRendering,
+  pySendLeaf,
   type SentRecordResolver,
   sendsNeedUser,
-  undoListDecl,
-} from "./workflow-steps-emit.js";
+} from "./workflow-send-emit.js";
 
 // ---------------------------------------------------------------------------
 // Workflow routes — `app/host/workflows_routes.py`, mounted at
@@ -419,13 +417,9 @@ function workflowRoute(
   sentRecord?: SentRecordResolver,
 ): string {
   const records: SentRecordResolver = sentRecord ?? (() => undefined);
-  // The step plan of the command body: every step joins the body's own
-  // transaction when it holds one.
-  const steps = bodySteps(
-    wf,
-    wf.statements,
-    bodyIsolation({ kind: "workflow", wf }, ctx, sys).holdsTransaction,
-  );
+  // The body's sends run on the body's own session, joining its transaction
+  // when it holds one.
+  const sends = bodySends(wf.statements);
   // A `requires`-guarded workflow declares its 403 outcome; a
   // currentUser-referencing one binds the actor off the request scope
   // before any rendered statement mentions the bare `current_user`.  A body
@@ -466,9 +460,6 @@ function workflowRoute(
     // Workflow narrative — `workflow_started` at the route entry; shared catalog
     // identity (field `workflow`) across every backend.
     `    ${PY.log}("${LogEvents.workflowStarted.level}", "${LogEvents.workflowStarted.event}", workflow=${JSON.stringify(wf.name)})`,
-    // The undos of the steps that have committed, run newest first when a later
-    // statement fails.
-    ...(steps?.hasUndo ? [undoListDecl("    ")] : []),
     // Everything from here to the 204 runs inside a `try`, so a run that
     // raises can log its TERMINAL event (`workflow_failed`) before the
     // exception continues to FastAPI's handler untouched.  Without it a failed
@@ -598,10 +589,7 @@ function workflowRoute(
       liveLetNames(wf.statements, wf.savesAtExit),
       saveLines,
       writeScopeContext(wf.statements, ctx),
-      steps && {
-        workflow: wf.name,
-        plan: steps.plan,
-        inLoop: steps.inLoop,
+      sends && {
         records,
         spelling: "module",
         bodySession: "session",
@@ -691,7 +679,6 @@ function workflowRoute(
   // `raise` re-raises the ORIGINAL exception with its traceback intact, so the
   // status FastAPI's handler picks is exactly what it was before.
   out.push("    except Exception as exc:");
-  if (steps?.hasUndo) out.push(runUndosLine(wf.name, "        "));
   out.push(
     `        ${PY.log}("${LogEvents.workflowFailed.level}", "${LogEvents.workflowFailed.event}", workflow=${JSON.stringify(wf.name)}, error=str(exc))`,
   );
@@ -882,8 +869,8 @@ export function pyWorkflowStmtTarget(
    *  workflow's command route, an explicit command handler); a reactor
    *  passes none. */
   writeScope?: WriteScopeContext,
-  /** How the body's `send` and `step` render; absent on a body that holds none. */
-  steps?: PyStepRendering,
+  /** How the body's `send` renders; absent on a body that holds none. */
+  sends?: PySendRendering,
 ): WorkflowStmtTarget {
   /** The awaited criterion retrieval run capped at one row — the
    *  single-result read behind `Repo.find(<Criterion>)` in a `let` and an
@@ -891,9 +878,9 @@ export function pyWorkflowStmtTarget(
   const runFirstRow = (repoName: string, retrievalName: string, args: readonly ExprIR[]): string =>
     `await ${DOMAIN_NAMES.python.binding(repoName)}.run_${DOMAIN_NAMES.python.stem(retrievalName)}(${[...args.map((a) => renderPyExpr(a, rctx)), "limit=1"].join(", ")})`;
   return {
-    ...(steps
-      ? pyStepLeaves(
-          steps,
+    ...(sends
+      ? pySendLeaf(
+          sends,
           (e) => renderPyExpr(e, rctx),
           (name) => !usedLets || usedLets.has(name),
         )

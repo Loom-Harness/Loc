@@ -133,7 +133,12 @@ import { gateRungs, type RequiresStmtIR } from "../util/op-gates.js";
 import { snapshotIdFor } from "../util/prov-id.js";
 import { UNRESOLVED_LAMBDA_PARAM_SHAPE } from "../util/unresolved-lambda-param.js";
 import { mapExprChildren } from "../util/walk.js";
-import { permissionByRuntime, subdomainNamed, subdomainPermissions } from "./lower-permissions.js";
+import {
+  catalogueString,
+  permissionByRuntime,
+  subdomainNamed,
+  subdomainPermissions,
+} from "./lower-permissions.js";
 import { lowerStatement } from "./lower-stmt.js";
 import {
   COMMAND_TYPE,
@@ -141,6 +146,7 @@ import {
   type Env,
   findAmbientEnumForValue,
   findApiOperations,
+  findApiRouteOperation,
   findDomainServiceByName,
   findEntityByName,
   findFunctionInEnv,
@@ -150,6 +156,7 @@ import {
   findValueObjectByName,
   inAggregate,
   lowerAtom,
+  lowerCandidate,
   lowerType,
   markUnchecked,
   USER_SHAPE_NAME,
@@ -978,6 +985,10 @@ function applySuffixToRecv(
       if (declared) callIR.resultType = declared;
       return { recv: callIR, recvType: declared ?? { kind: "primitive", name: "string" } };
     }
+    // `ship(row.id)`: a page action called with the arguments its control supplies.
+    if (recv.kind === "action-ref" && !recv.storeName && !recv.callArgs) {
+      return { recv: { ...recv, callArgs: args }, recvType: { kind: "primitive", name: "string" } };
+    }
     const callIR: ExprIR = {
       kind: "call",
       callKind: "free",
@@ -1185,6 +1196,46 @@ function applySuffixToRecv(
         return {
           recv: call,
           recvType: op?.responseType ?? { kind: "primitive", name: "string" },
+        };
+      }
+    }
+    // `<Api>.<handler>(args)`: an explicit `route` of the api, named by the handler it reaches.
+    // Only its path and query slots are arguments; a page reaches it as a link.
+    if (env.ui && recv.kind === "ref" && recv.refKind === "unknown") {
+      const route = findApiRouteOperation(recv.name, ms.member);
+      if (route) {
+        const callIR: ExprIR = {
+          kind: "call",
+          callKind: "page-api-op",
+          name: ms.member,
+          args,
+          ...(argNames.some((n) => n !== undefined) ? { argNames } : {}),
+          pageApiOp: {
+            apiName: recv.name,
+            operationId: route.id,
+            method: route.method,
+            path: route.path,
+            params: route.params.flatMap((p) =>
+              p.location === "path" || p.location === "query"
+                ? [
+                    {
+                      name: p.name,
+                      location: p.location,
+                      type: p.type,
+                      wire: p.wire,
+                    },
+                  ]
+                : [],
+            ),
+            errorStatuses: [],
+            kind: "route",
+            aggregate: "",
+            verb: route.id,
+          },
+        };
+        return {
+          recv: callIR,
+          recvType: route.responseType ?? { kind: "primitive", name: "string" },
         };
       }
     }
@@ -1553,7 +1604,12 @@ function applySuffixToRecv(
             operationId: opDef.id,
             method: opDef.method,
             path: opDef.path,
-            params: opDef.params.map((p) => ({ name: p.name, location: p.location, type: p.type })),
+            params: opDef.params.map((p) => ({
+              name: p.name,
+              location: p.location,
+              type: p.type,
+              wire: p.name,
+            })),
             errorStatuses: [...opDef.errorStatuses],
             kind: opDef.kind,
             aggregate: opDef.aggregate,
@@ -2367,11 +2423,8 @@ function inlineCriterion(c: Criterion, args: ExprIR[], env: Env): ExprIR {
   // fresh local scope but keep ctx / user / module-permissions so
   // `currentUser`, enum values, and sibling criteria still resolve.
   let bodyEnv: Env = { ...env, locals: new Map(), criterionArgs: undefined };
-  const targetType = lowerType(c.target);
-  if (targetType.kind === "entity") {
-    const candidate = findEntityByName(env, targetType.name);
-    if (candidate && isAggregate(candidate)) bodyEnv = inAggregate(bodyEnv, candidate);
-  }
+  const { aggregate: candidate } = lowerCandidate(env, c);
+  if (candidate) bodyEnv = inAggregate(bodyEnv, candidate);
   const argMap = new Map<string, ExprIR>();
   c.params.forEach((p, i) => {
     const a = args[i];
@@ -2398,6 +2451,65 @@ function inlineCriterion(c: Criterion, args: ExprIR[], env: Env): ExprIR {
 function lowerCanExpr(expr: CanExpr, env: Env): ExprIR {
   const unresolved: ExprIR = { kind: "ref", name: `can ${expr.op}`, refKind: "unknown" };
   const receiver = lowerExpr(expr.receiver, env);
+  // `can <Api>.<write>(args)` in a page or component: the api's routed probe `can<Write>`,
+  // read as `probe.data.allowed`.  An api that routes no probe leaves it unresolved, which the
+  // IR validator names (`loom.api-call-unrouted-probe`).
+  if (env.ui && receiver.kind === "ref" && receiver.refKind === "unknown") {
+    const probeId = `can${upperFirst(expr.op)}`;
+    const probe = findApiOperations(receiver.name)?.find(
+      (o) => o.id === probeId && o.kind === "gateProbe",
+    );
+    if (!probe) {
+      return {
+        kind: "ref",
+        name: `can ${receiver.name}.${expr.op}`,
+        refKind: "unknown",
+        type: { kind: "primitive", name: "bool" },
+      };
+    }
+    const args = expr.args.map((a) => lowerExpr(a, env));
+    const bool: TypeIR = { kind: "primitive", name: "bool" };
+    const call: ExprIR = {
+      kind: "call",
+      callKind: "page-api-op",
+      name: probe.id,
+      args,
+      argNames: args.map(() => "id"),
+      pageApiOp: {
+        apiName: receiver.name,
+        operationId: probe.id,
+        method: probe.method,
+        path: probe.path,
+        params: probe.params.map((p) => ({
+          name: p.name,
+          location: p.location,
+          type: p.type,
+          wire: p.name,
+        })),
+        errorStatuses: [...probe.errorStatuses],
+        kind: probe.kind,
+        aggregate: probe.aggregate,
+        verb: pageApiVerb(probe),
+      },
+    };
+    // The probe is a query with no `data` until it answers, so the read of `allowed` is
+    // null-safe and a trigger gated on it stays disabled meanwhile.
+    const answer: TypeIR = { kind: "optional", inner: bool };
+    const data: ExprIR = {
+      kind: "member",
+      receiver: call,
+      member: "data",
+      receiverType: bool,
+      memberType: answer,
+    };
+    return {
+      kind: "member",
+      receiver: data,
+      member: "allowed",
+      receiverType: answer,
+      memberType: bool,
+    };
+  }
   const receiverType = receiver.kind === "ref" ? receiver.type : undefined;
   if (receiverType?.kind !== "entity") return unresolved;
   const agg = findEntityByName(env, receiverType.name);
@@ -3188,7 +3300,7 @@ function resolveNameRef(name: string, env: Env, node?: AstNode): ExprIR {
   //   `exprUsesCurrentUser()` tests `refKind === "current-user"`, so an
   //   `unknown` here makes `loom.stamp-principal-without-auth` (phase ⑦,
   //   principal-guard-checks.ts) blind to the very model it exists to refuse.
-  //   `aggregate X with auditable` on a deployable with no auth then validated
+  //   `aggregate X is auditable` on a deployable with no auth then validated
   //   `0 error(s), 0 warning(s)` and emitted a DANGLING principal reference on
   //   all five backends — elixir `undefined variable "current_user"`, node
   //   `TS2304`, dotnet `CS0103`, java `cannot find symbol`, python a
@@ -3204,6 +3316,14 @@ function resolveNameRef(name: string, env: Env, node?: AstNode): ExprIR {
   // Deliberately LAST: an actual local/property/enum named `currentUser` still
   // shadows it in a system without auth, exactly as before.  Only the case that
   // previously dangled changes.
+  // A bare role (`currentUser.role == clerk`) or permission
+  // (`currentUser.permissions.contains(ordersRead)`) name of the catalogues: the
+  // string the claim carries on the wire.  After every binding, so a local or
+  // enum value of the same name still wins.
+  if (node) {
+    const cat = catalogueString(name, node);
+    if (cat !== undefined) return lit("string", cat);
+  }
   if (name === "currentUser") {
     return {
       kind: "ref",
@@ -3748,7 +3868,12 @@ export function pageApiOpCall(
       operationId: opDef.id,
       method: opDef.method,
       path: opDef.path,
-      params: opDef.params.map((p) => ({ name: p.name, location: p.location, type: p.type })),
+      params: opDef.params.map((p) => ({
+        name: p.name,
+        location: p.location,
+        type: p.type,
+        wire: p.name,
+      })),
       errorStatuses: [...opDef.errorStatuses],
       kind: opDef.kind,
       aggregate: opDef.aggregate,

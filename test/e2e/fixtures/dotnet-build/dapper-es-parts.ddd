@@ -7,7 +7,7 @@
 // combination builds under `dotnet build /warnaserror`.
 system LedgerParts {
   subdomain Core {
-    context Accounts with scaffoldHandlers {
+    context Accounts has handlers {
       event Opened { account: Account id, owner: string }
       event LineAdded { account: Account id, memo: string, amount: int }
 
@@ -33,12 +33,11 @@ system LedgerParts {
         apply(e: LineAdded) { balance := balance + e.amount }
       }
 
-      repository Accounts for Account { }
       criterion AccountsByOwner(owner: string) of Account = this.owner == owner
     }
   }
   storage pg { type: postgres }
   resource accountsLog { for: Accounts, kind: eventLog, use: pg }
-  api A with scaffoldApi(of: Core)
+  api A has routes(of: Core)
   deployable api { platform: dotnet { persistence: dapper }, contexts: [Accounts], dataSources: [accountsLog], serves: A, port: 4000 }
 }

@@ -59,11 +59,11 @@ function elixirSystem(members: string): string {
   return `
 system S {
   subdomain Sales {
-    context Selling with scaffoldHandlers {
+    context Selling has handlers {
 ${members}
     }
   }
-  api A with scaffoldApi(of: Sales)
+  api A has routes(of: Sales)
   storage pg { type: postgres }
   resource s { for: Selling, kind: state, use: pg }
   deployable d {
@@ -122,7 +122,7 @@ describe("vanilla Elixir domain-test emitter — no silent skips", () => {
           expect(o.status).not.toBe("open")
         }
       }
-      repository Orders for Order { }`),
+     `),
     );
     assertNoSkips("inline idiom corpus", files);
     // Sanity: the suite is actually non-empty (guards against a silent

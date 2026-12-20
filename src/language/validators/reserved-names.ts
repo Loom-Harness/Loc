@@ -8,7 +8,14 @@
 import type { AstNode, ValidationAcceptor } from "langium";
 import { diagMessage } from "../../diagnostics/messages.js";
 import { MONEY_DECLARATION_NAMES, RESERVED_BUILTIN_NAMES } from "../../util/builtin-type-names.js";
-import { isBoundedContext, type Model } from "../generated/ast.js";
+import { CONTRACT_VERBS } from "../../util/repository-contract.js";
+import {
+  isAggregate,
+  isBoundedContext,
+  isCreate,
+  isOperation,
+  type Model,
+} from "../generated/ast.js";
 import { originOf } from "../macro-origin.js";
 import { modelContents } from "./model-contents.js";
 
@@ -48,5 +55,22 @@ export function checkReservedBuiltinNames(model: Model, accept: ValidationAccept
           }),
       { node, property: "name", code: "loom.parse-error" },
     );
+  }
+}
+
+/** An aggregate's contract verbs (`get`, `all`, …) are its static reads; a
+ *  callable of the same name would shadow them. */
+export function checkReservedAggregateVerbs(model: Model, accept: ValidationAcceptor): void {
+  for (const node of modelContents(model)) {
+    if (!isAggregate(node)) continue;
+    for (const m of node.members ?? []) {
+      if (!(isCreate(m) || isOperation(m)) || !m.name || !CONTRACT_VERBS.has(m.name)) continue;
+      if (!isAuthored(m)) continue;
+      accept(
+        "error",
+        diagMessage("loom.reserved-aggregate-verb", { name: m.name, aggregate: node.name }),
+        { node: m, property: "name", code: "loom.reserved-aggregate-verb" },
+      );
+    }
   }
 }

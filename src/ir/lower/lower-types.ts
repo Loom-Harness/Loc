@@ -1,9 +1,12 @@
 import type { AstNode } from "langium";
 import { AstUtils } from "langium";
+import { auditEntryCandidate, isAuditEntryKeyword } from "../../language/builtin-audit-entries.js";
 import { contextMembers } from "../../language/builtin-libraries.js";
+import { catalogueEntry, permissionRuntimeString } from "../../language/catalogue.js";
 import type {
   Aggregate,
   BoundedContext,
+  Criterion,
   DomainService,
   EntityPart,
   EnumDecl,
@@ -17,6 +20,7 @@ import type {
   PostfixChain,
   Projection,
   Repository,
+  Retrieval,
   TypeAtom,
   TypeRef,
   ValueObject,
@@ -35,6 +39,7 @@ import {
   isIdType,
   isModel,
   isNamedType,
+  isNameRef,
   isOperation,
   isPayloadDecl,
   isPortDecl,
@@ -59,6 +64,7 @@ import type {
   UserIR,
 } from "../types/loom-ir.js";
 import type { ApiOperationIR } from "../util/api-surface.js";
+import type { RouteOperation } from "../util/route-operations.js";
 
 /** Synthetic entity name used to type the `currentUser` magic
  *  identifier.  Member access on the user shape resolves through
@@ -371,7 +377,7 @@ export function inScopeNames(env: Env): ScopeCandidate[] {
  *  body is lowered.  It backstops the `findXByName` lookups below, which only
  *  see the current context + same-document root: a declaration that lives in
  *  a *sibling document* — e.g. a `shared/` kernel `Money` VO referenced by a
- *  `crudish` update param, or by its own `plus` function returning a `Money
+ *  `crud` update param, or by its own `plus` function returning a `Money
  *  { … }` literal — isn't reachable env-locally, so a NamedType param
  *  collapses to `string` and a VO literal lowers to a `free` call (missing
  *  `new`).  Env-local resolution still wins first; this is a cross-document
@@ -408,6 +414,9 @@ export interface AmbientDeclIndex {
    *  needs it.  Only contexts behind a bound api are pre-lowered; a system
    *  with no api-bound resource never enters the pre-pass. */
   apiOperations: ReadonlyMap<string, readonly ApiOperationIR[]>;
+  /** The operations a bound api's explicit `route` entries expose, keyed by api name: what a
+   *  page's `<Api>.<handler>(…)` resolves against beside `apiOperations`. */
+  apiRouteOperations: ReadonlyMap<string, readonly RouteOperation[]>;
 }
 let ambientDeclIndex: AmbientDeclIndex = {
   valueObjects: new Map(),
@@ -416,12 +425,21 @@ let ambientDeclIndex: AmbientDeclIndex = {
   domainServices: new Map(),
   projections: new Map(),
   apiOperations: new Map(),
+  apiRouteOperations: new Map(),
 };
 
 /** The operation set of a bound `api`, or undefined when the name isn't one
  *  the pre-pass indexed (not bound by any resource, or unresolvable). */
 export function findApiOperations(apiName: string): readonly ApiOperationIR[] | undefined {
   return ambientDeclIndex.apiOperations.get(apiName);
+}
+
+/** The explicit-route operation `operationId` of a bound `api`, or undefined. */
+export function findApiRouteOperation(
+  apiName: string,
+  operationId: string,
+): RouteOperation | undefined {
+  return ambientDeclIndex.apiRouteOperations.get(apiName)?.find((o) => o.id === operationId);
 }
 
 export function setAmbientDeclIndex(index: AmbientDeclIndex): void {
@@ -545,7 +563,7 @@ function lowerBase(t: TypeRef | TypeAtom, env?: Env): TypeIR {
     // above), so `ref` stays undefined even though the decl is in scope.
     // Resolve the reference text against the lowering env so a synthesised
     // param keeps its value-object / enum type instead of collapsing to
-    // `string` (the bug that broke `crudish` update params on VO/enum
+    // `string` (the bug that broke `crud` update params on VO/enum
     // fields).
     // The `findXByName` lookups consult the project-global ambient decl
     // index as a final fallback, so a macro-emitted param typed by a
@@ -604,6 +622,22 @@ export function findEntityByName(env: Env, name: string): Aggregate | EntityPart
   return ambientDeclIndex.entities.get(name);
 }
 
+/** The candidate of a criterion's or retrieval's `of <T>`: its type, and the
+ *  aggregate when `T` is one.  The `AuditEntry` keyword names the built-in
+ *  aggregate in this position; every other type lowers as written. */
+export function lowerCandidate(
+  env: Env,
+  owner: Criterion | Retrieval,
+): { type: TypeIR; aggregate?: Aggregate } {
+  if (isAuditEntryKeyword(owner.target)) {
+    const agg = auditEntryCandidate(owner);
+    if (agg) return { type: entityTypeOf(agg), aggregate: agg };
+  }
+  const type = lowerType(owner.target);
+  const found = type.kind === "entity" ? findEntityByName(env, type.name) : undefined;
+  return { type, aggregate: found && isAggregate(found) ? found : undefined };
+}
+
 export function findValueObjectByName(env: Env, name: string): ValueObject | undefined {
   if (env.ctx) {
     for (const m of contextMembers(env.ctx)) {
@@ -642,7 +676,7 @@ export function findWorkflowByName(env: Env, name: string): Workflow | undefined
 
 /** Look up a context-level `enum` declaration by name.  Used by the
  *  env-aware NamedType fallback when a macro-emitted reference (e.g.
- *  `crudish`'s update params) lacks a `$refNode` and the Langium linker
+ *  `crud`'s update params) lacks a `$refNode` and the Langium linker
  *  left `ref` undefined. */
 export function findEnumByName(env: Env, name: string): EnumDecl | undefined {
   if (env.ctx) {
@@ -768,7 +802,7 @@ export function findOperationInEnv(env: Env, name: string): Operation | undefine
  *
  *  A MACRO-emitted node has no `$cstNode` (it was never parsed), so the raw
  *  CST lookup falls through to the useless placeholder `<expr>`.  That is
- *  exactly the case `crudish(requires: <Policy>)` produces — every gate on a
+ *  exactly the case `crud(requires: <Policy>)` produces — every gate on a
  *  macro-emitted create / update / destroy — so re-print the node from the
  *  AST instead: the same printer the LSP "unfold macro" action uses, which
  *  renders the synthesised `requires Manager()` back to `Manager()`.  The
@@ -776,13 +810,37 @@ export function findOperationInEnv(env: Env, name: string): Operation | undefine
  *  failing a build over, so an unprintable node keeps the placeholder. */
 export function cstText(node: AstNode | undefined): string {
   if (!node) return "";
-  const cst = (node as { $cstNode?: { text?: string } }).$cstNode;
-  if (cst?.text != null) return cst.text;
+  const cst = (node as { $cstNode?: { text?: string; offset?: number } }).$cstNode;
+  if (cst?.text != null) return withCatalogueStrings(node, cst.text, cst.offset ?? 0);
   try {
     return printExpr(node as Expression);
   } catch {
     return "<expr>";
   }
+}
+
+/** `text` (the source of `node`, starting at `offset`) with each bare role /
+ *  permission name written as the wire string it stands for, so a gate's label
+ *  reads as the comparison the server runs (`currentUser.role == clerk`). */
+function withCatalogueStrings(node: AstNode, text: string, offset: number): string {
+  const edits: { at: number; len: number; to: string }[] = [];
+  const visit = (n: AstNode): void => {
+    if (!isNameRef(n)) return;
+    const entry = catalogueEntry(n.name, n);
+    const cst = (n as { $cstNode?: { offset: number; length: number } }).$cstNode;
+    if (!entry || !cst) return;
+    const wire =
+      entry.kind === "role" ? entry.decl.name : permissionRuntimeString(entry.sub, entry.decl.name);
+    edits.push({ at: cst.offset - offset, len: cst.length, to: JSON.stringify(wire) });
+  };
+  visit(node);
+  for (const d of AstUtils.streamAllContents(node)) visit(d);
+  let out = text;
+  for (const e of edits.sort((a, b) => b.at - a.at)) {
+    if (e.at < 0 || e.at + e.len > out.length) continue;
+    out = out.slice(0, e.at) + e.to + out.slice(e.at + e.len);
+  }
+  return out;
 }
 
 /** The reference inside `t` (through `?` and `[]`) marked `unchecked`. */

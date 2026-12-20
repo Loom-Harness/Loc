@@ -26,6 +26,7 @@ import {
 } from "../event-stream-read.js";
 import { eventLogRunMethods } from "../in-memory-run.js";
 import { aggregateModule, authModule, barrel, NODE_MODULES, obsModule } from "../layout.js";
+import { ownHandle } from "../own-handle.js";
 import { synthProjectionFinds } from "../projection-finds.js";
 import {
   deserializeField,
@@ -63,6 +64,8 @@ export function renderMikroEventSourcedRepository(
   /** The deployable delivers an event of this context through the outbox
    *  (`raisesDurableEvents`); absent → the context's own durable channels. */
   durableOverride?: boolean,
+  /** The context's database, on a deployable with several (`ownHandle`). */
+  database?: string,
 ): string {
   const eventRow = eventRowClassOf(ctx.name);
   // With a durable channel in the context, the append and the outbox capture
@@ -162,7 +165,7 @@ export function renderMikroEventSourcedRepository(
     `    em: ${TT.EntityManager},`,
     `    events: ${TT.DomainEventDispatcher},`,
     "  ) {",
-    "    this.em = em;",
+    `    this.em = ${ownHandle(database, "em")};`,
     "    this.events = events;",
     "  }",
     "",

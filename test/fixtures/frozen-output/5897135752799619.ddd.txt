@@ -35,8 +35,8 @@
 // the hex mirror); `corpus-elixir-build.yml` covers it.
 system CollectionOpShapes {
   subdomain Sales {
-    context Sales with scaffoldHandlers {
-      aggregate Order with crudish {
+    context Sales has handlers {
+      aggregate Order has crud {
         customer: string
         discount: money
         codes: int[]
@@ -87,12 +87,11 @@ system CollectionOpShapes {
 
       // Auto-`findAll` only — the derived fields above are what this fixture
       // is for, and they ride every read route.
-      repository Orders for Order { }
 
     }
   }
 
-  api SalesApi with scaffoldApi(of: Sales)
+  api SalesApi has routes(of: Sales)
   storage primary { type: postgres }
   resource salesState { for: Sales, kind: state, use: primary }
   deployable d {

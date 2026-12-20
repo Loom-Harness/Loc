@@ -37,9 +37,9 @@ import { parseString } from "../../_helpers/parse.js";
 const SOURCE = `
 system M {
   subdomain S {
-    context C with scaffoldHandlers {
+    context C has handlers {
       enum Kind { A, B }
-      aggregate Cart with crudish {
+      aggregate Cart has crud {
         prices: money[]
         rates: decimal[]
         counts: int[]
@@ -47,10 +47,9 @@ system M {
         kinds: Kind[]
         one: money
       }
-      repository Carts for Cart { }
     }
   }
-  api A with scaffoldApi(of: S)
+  api A has routes(of: S)
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable d {

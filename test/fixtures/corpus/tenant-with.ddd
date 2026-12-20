@@ -1,0 +1,114 @@
+// `with organizationContext.org = x { … }` — the one construct that
+// reconfigures a provider for a scope (docs/tenancy.md → "The `with`
+// statement").
+//
+// Two frames enter an org:
+//   - `remind` reacts to the `crossTenant` event `PlanRepriced`: its frame has
+//     no org, so the block that enters each invoice's org is audited, not
+//     warned.  The reminder created inside is stamped with, and saved in, that
+//     org.
+//   - `RemindOrgHandler` runs in a request frame, so the block replaces the
+//     caller's org: the caller stays the caller (nothing becomes the system
+//     principal), and the row lands in the named org.
+//
+// The deployable platform is substituted per leg.
+system TenantWith {
+  user { id: string  tenantId: string  role: string }
+  roles { admin }
+
+  subdomain Core {
+    tenancy using Org
+    context Billing has handlers {
+      aggregate Org has crud {
+        name: string
+      }
+      aggregate Invoice is tenantOwned has crud {
+        number: string
+        amountDue: int
+      }
+      aggregate Reminder is tenantOwned has crud {
+        invoice: string
+        note: string
+      }
+      aggregate Plan has crud {
+        code: string
+        operation reprice() {
+          emit PlanRepriced { plan: this.id }
+        }
+      }
+      event PlanRepriced { plan: Plan id }
+
+      criterion Owing of Invoice = this.amountDue > 0
+
+      workflow remind {
+        plan: Plan id
+        create(e: PlanRepriced) by e.plan {
+          let owing = Invoice.all(Owing) ignoring tenantOwned
+          for o in owing {
+            with organizationContext.org = o.tenantId {
+              let reminder = Reminder.create(invoice: o.number, note: "repriced")
+            }
+          }
+        }
+      }
+      command RemindOrg { org: string, note: string }
+      commandHandler RemindOrgHandler(cmd: RemindOrg): int {
+        with organizationContext.org = cmd.org {
+          let reminder = Reminder.create(invoice: "handler", note: cmd.note)
+        }
+        return 1
+      }
+      // Who may found a tenant: the registry's create is the root-org create.
+      policy { write Org requires currentUser.role == admin }
+    }
+  }
+  api CoreApi has routes(of: Core) {
+    route POST "/remind-org" send Billing.RemindOrg
+  }
+  storage primary { type: postgres }
+  resource billingState { for: Billing, kind: state, use: primary }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Billing]
+    dataSources: [billingState]
+    serves: CoreApi
+    port: 4000
+    auth: required
+    tenant: user.tenantId
+  }
+
+  test e2e "a with block creates each reminder in the named org, from a reactor and from a request" against d {
+    as { id: "alice", tenantId: "acme", role: "clerk" }
+    let a1 = api.invoices.create({ number: "A-1", amountDue: 5 })
+    let a2 = api.invoices.create({ number: "A-2", amountDue: 0 })
+    as { id: "bob", tenantId: "globex", role: "clerk" }
+    let g1 = api.invoices.create({ number: "G-1", amountDue: 7 })
+
+    as { id: "alice", tenantId: "acme", role: "clerk" }
+    let basic = api.plans.create({ code: "basic" })
+    api.plans.reprice(basic)
+
+    // Each org sees the one reminder for its own owing invoice.
+    expect(api.reminders.all().total).toBe(1)
+    expect(api.remind.instances().count()).toBe(1)
+    api.remind.instance(basic)
+    // The invoices' own routes, inside the caller's tenant.
+    expect(api.invoices.getById(a1).number).toBe("A-1")
+    api.invoices.update(a1, { number: "A-1b", amountDue: 5 })
+    expect(api.invoices.getById(a1).number).toBe("A-1b")
+    expect(api.invoices.all().total).toBe(2)
+    api.invoices.destroy(a2)
+    expect(api.invoices.getById(a2)).toThrow(404)
+    as { id: "bob", tenantId: "globex", role: "clerk" }
+    expect(api.reminders.all().total).toBe(1)
+
+    // A request frame: acme's caller puts a reminder into globex.  The row is
+    // globex's, acme still sees only its own, and the caller stays alice.
+    as { id: "alice", tenantId: "acme", role: "clerk" }
+    let sent = api.billing.remindOrgHandler({ org: "globex", note: "from acme" })
+    expect(sent).toBe(1)
+    expect(api.reminders.all().total).toBe(1)
+    as { id: "bob", tenantId: "globex", role: "clerk" }
+    expect(api.reminders.all().total).toBe(2)
+  }
+}

@@ -149,7 +149,7 @@ function withResolvedNotFound(statuses: readonly number[], notFoundStatus: numbe
 //   Create request:            Create<Agg>Request
 //   Operation request:         <Op><Agg>Request  (aggregate-qualified — an
 //                              op name like `update` is shared across
-//                              aggregates, e.g. via crudish, so the DTO must
+//                              aggregates, e.g. via crud, so the DTO must
 //                              be qualified to avoid a schema-id collision)
 //   Workflow request:          <Wf>Request   (Pascal-cased workflow name)
 //   View response:             <View>Response
@@ -1890,7 +1890,7 @@ function renderOperationRequestSchema(
 ): string {
   const moduleName = refs(schemaName);
   // Optionality rides on the param's own type nullability — a nullable
-  // param (`description?` etc., as crudish's `update` carries through from
+  // param (`description?` etc., as crud's `update` carries through from
   // a nullable field) is NOT required.  Hono derives the same from
   // `zodFor` (nullable → `.nullish()` → optional in OpenAPI); hardcoding
   // `false` here made Phoenix mark those params required and tripped the

@@ -24,16 +24,15 @@ import { parseString } from "../../_helpers/parse.js";
 
 const SRC = `
 system S {
-  subdomain M { context C with scaffoldHandlers {
+  subdomain M { context C has handlers {
     command Place { code: string }
     query Quote { sku: string }
-    aggregate Order with crudish { code: string }
-    repository Orders for Order
+    aggregate Order has crud { code: string }
     commandHandler PlaceOrder(cmd: Place): Order id extern;
     queryHandler GetQuote(q: Quote): string extern;
     commandHandler Bump(n: int, note: string) extern;
   } }
-  api Api with scaffoldApi(of: M) {
+  api Api has routes(of: M) {
     route POST "/orders" send C.Place
     route GET "/quote" send C.Quote
     route POST "/bump" -> C.Bump
@@ -181,13 +180,12 @@ describe("extern impl declares the payloads its request names", () => {
   it("declares a payload an array parameter names", async () => {
     const files = await generateSystemFiles(`
 system S {
-  subdomain M { context C with scaffoldHandlers {
+  subdomain M { context C has handlers {
     payload Row { name: string  qty: int }
-    aggregate Order with crudish { code: string }
-    repository Orders for Order
+    aggregate Order has crud { code: string }
     commandHandler Import(rows: Row[]): int extern;
   } }
-  api Api with scaffoldApi(of: M) { route POST "/import" -> C.Import }
+  api Api has routes(of: M) { route POST "/import" -> C.Import }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable api { platform: node, contexts: [C], dataSources: [st], serves: Api, port: 3000 }

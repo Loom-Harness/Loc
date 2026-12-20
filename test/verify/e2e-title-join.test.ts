@@ -293,7 +293,7 @@ describe("ui-e2e spec-file suite normalization", () => {
       subdomain Core { context Core {
         aggregate Widget { operation touch() {} }
       } }
-      ui WebApp with scaffold(subdomains: [Core]) {}
+      ui WebApp has scaffold(subdomains: [Core]) {}
       deployable api    { platform: node   contexts: [Core]  serves: none }
       deployable webApp { platform: web design: mantine  targets: api  ui: WebApp }
       test e2e "creates a widget in the UI" against webApp verifies TC-001 { expect(1 + 1).toBe(2) }

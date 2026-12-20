@@ -227,7 +227,7 @@ export function collectVanillaLeaves(e: ExprIR, rc: RenderCtx, out: ProvLeaf[] =
 // `docs/provenance.md` is explicit — "inline trace capture at EVERY provenanced
 // write site" — so this re-captures the SAME write sites the op body declares,
 // against the changeset's APPLIED changes rather than a threaded `record`
-// struct.  `Ecto.Changeset.apply_changes/1` is the proposed row: for the crudish
+// struct.  `Ecto.Changeset.apply_changes/1` is the proposed row: for the crud
 // `<field> := <field>` shape the param and the cast column hold the same value,
 // so `record.<column>` renders both the leaf input and the `computedValue`
 // exactly as the op body would.
@@ -246,12 +246,12 @@ interface UpdateProvSite {
 }
 
 /** Provenanced write sites on the canonical `update` operation whose RHS this
- *  seam can faithfully render off the applied changeset.  `with crudish`
+ *  seam can faithfully render off the applied changeset.  `with crud`
  *  synthesises that operation; a hand-written `operation update` is skipped by
  *  `CRUD_RESERVED_NAMES` the same way, so both land here.
  *
  *  Every leaf must be a `param` or `this-prop` naming a real aggregate field —
- *  true for the crudish `<field> := <field>` shape — because the changeset
+ *  true for the crud `<field> := <field>` shape — because the changeset
  *  carries COLUMNS, not the operation's local bindings.  One unrenderable site
  *  disqualifies the whole operation (returns `[]`, i.e. the pre-existing
  *  behaviour) rather than emitting a `record.<unbound>` KeyError. */
@@ -371,7 +371,7 @@ function paramLeafNames(e: ExprIR, out: string[] = []): string[] {
   return out;
 }
 
-/** True when the aggregate's crudish-update path must re-capture provenance —
+/** True when the aggregate's crud-update path must re-capture provenance —
  *  gates the `__capture_provenance/1` helper AND the transactional `update`
  *  shape in `repository-emit`, so the two can never disagree.  False ⇒
  *  byte-identical output. */

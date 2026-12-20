@@ -66,11 +66,11 @@ import { fenceProblem } from "../_helpers/live-fences.js";
 //               and collecting its `.target` into a set (`names.add(st.target)`)
 //               — the hand-rolled "which loads does this body dereference" scan.
 //               → use `dereferencedLoads`.
-//   step-mode   a `mode: "own-commit" | "joins"` value built outside the plan,
-//               a `sendDelivery(…)` call outside the validators, or a `.holdsTransaction` /
-//               `.transactional` read in the step renderer — a backend
-//               choosing whether a step joins or commits on its own.
-//               → read the step's `mode` from `workflowSteps`.
+//   send-delivery a `sendDelivery(…)` call outside the validators, or a
+//               `.holdsTransaction` / `.transactional` read in a send renderer
+//               — a backend choosing where a send is delivered or what
+//               transaction it joins.  A send joins the body's transaction.
+//               → read `sendDelivery` / `bodyIsolation`.
 //   durable     `durableEventTypes(…).size` — the hand-spelled "does this
 //               context route events through the outbox" test.
 //               → use `hasDurableEvents`.
@@ -222,15 +222,6 @@ import { fenceProblem } from "../_helpers/live-fences.js";
 //               listed known difference).
 //               → render `workflowWritePoint`.
 //
-//   run         which bodies keep a run, its recorded steps and the values an
-//               undo saves are `workflowRun`'s; a reactor's run, its segments,
-//               the values it saves and the position it resumes at are
-//               `reactionRun`'s and `resumePosition`'s; the run table exists where
-//               `contextKeepsRuns` says.  A live backend's workflow envelope
-//               (`RUN_READERS`) reads `workflowRun`, and the migration builder
-//               and the node project emitter read `contextKeepsRuns`.
-//               → call `workflowRun` / `contextKeepsRuns`.
-//
 //   own-reads   a live backend's workflow command envelope
 //               (`WRITE_POINT_READERS`) must read `ownCopyAggregates`: which
 //               repositories a plain body reads through its own copies is the
@@ -379,10 +370,9 @@ interface Violation {
     | "handler-tx"
     | "reaction-level"
     | "hatch-wrapper"
-    | "step-mode"
+    | "send-delivery"
     | "write-point"
     | "write-point-reader"
-    | "run"
     | "own-reads";
   where: string;
   text: string;
@@ -549,39 +539,6 @@ function writePointViolations(): Violation[] {
     }
   }
   return out;
-}
-
-/** The files that must read the run plan, and the facts each reads. */
-const RUN_READERS: Readonly<Record<string, readonly string[]>> = {
-  "src/platform/hono/shared/workflow-builder.ts": ["workflowRun", "reactionRun", "resumePosition"],
-  "src/platform/hono/shared/emit.ts": ["contextKeepsRuns"],
-  "src/system/migrations-builder.ts": ["contextKeepsRuns"],
-};
-
-/** What a backend would spell if it decided a reactor run itself: the
- *  position it resumes at (`resumePosition`), or the handler a run records
- *  (`reactionHandler` / `CREATE_HANDLER`). */
-const RUN_RESPELLINGS: readonly RegExp[] = [/\bseq - 1\b/, /["'`]on:/, /handler: "create"/];
-
-/** A run reader that never asks the plan, or a backend that re-spells it. */
-function runViolations(): Violation[] {
-  const missing = Object.entries(RUN_READERS).flatMap(([file, facts]) => {
-    const text = fs.readFileSync(path.join(repoRoot, file), "utf8");
-    return facts
-      .filter((fact) => !new RegExp(`\\b${fact}\\(`).test(text))
-      .map((fact) => ({ rule: "run" as const, where: file, text: `never calls ${fact}` }));
-  });
-  const respelled = Object.keys(RUN_READERS)
-    .filter((file) => !file.startsWith("src/system/"))
-    .flatMap((file) => {
-      const text = fs.readFileSync(path.join(repoRoot, file), "utf8");
-      return RUN_RESPELLINGS.filter((re) => re.test(text)).map((re) => ({
-        rule: "run" as const,
-        where: file,
-        text: `re-spells a run decision (${re.source})`,
-      }));
-    });
-  return [...missing, ...respelled];
 }
 
 /** A deferral may not be parked further out than this. */
@@ -940,35 +897,26 @@ function scan(file: string): Violation[] {
     ) {
       out.push({ rule: "durable", where: at(n), text: n.getText(sf) });
     }
-    // step-mode: a backend chooses a step's mode or a send's delivery itself:
-    // it builds a `mode: "own-commit" | "joins"` value, calls `sendDelivery`, or
-    // reads the body's transaction (`.holdsTransaction` / `.transactional`)
-    // inside the step renderer instead of the step's planned `mode`.
-    if (
-      ts.isPropertyAssignment(n) &&
-      ts.isIdentifier(n.name) &&
-      n.name.text === "mode" &&
-      ts.isStringLiteralLike(n.initializer) &&
-      (n.initializer.text === "own-commit" || n.initializer.text === "joins")
-    ) {
-      out.push({ rule: "step-mode", where: at(n), text: n.getText(sf) });
-    }
+    // send-delivery: a backend chooses a send's delivery itself: it calls
+    // `sendDelivery`, or reads the body's transaction (`.holdsTransaction` /
+    // `.transactional`) inside the send renderer instead of joining the
+    // body's transaction.
     if (
       ts.isCallExpression(n) &&
       ts.isIdentifier(n.expression) &&
       n.expression.text === "sendDelivery" &&
       !/[\\/]ir[\\/]validate[\\/]/.test(sf.fileName)
     ) {
-      out.push({ rule: "step-mode", where: at(n), text: n.getText(sf) });
+      out.push({ rule: "send-delivery", where: at(n), text: n.getText(sf) });
     }
     if (
-      /workflow-steps-(builder|emit)|(java[\\/]emit|elixir[\\/]vanilla)[\\/]workflow-steps\.ts/.test(
+      /workflow-send-(builder|emit)|(java[\\/]emit|elixir[\\/]vanilla)[\\/]workflow-sends?\.ts/.test(
         sf.fileName,
       ) &&
       ts.isPropertyAccessExpression(n) &&
       (n.name.text === "holdsTransaction" || n.name.text === "transactional")
     ) {
-      out.push({ rule: "step-mode", where: at(n), text: n.getText(sf) });
+      out.push({ rule: "send-delivery", where: at(n), text: n.getText(sf) });
     }
     if (
       (ts.isFunctionDeclaration(n) || ts.isArrowFunction(n) || ts.isFunctionExpression(n)) &&
@@ -1286,7 +1234,6 @@ describe("workflow-plan census: plan facts are not recomputed outside src/ir/pla
     ...files.flatMap(scan),
     ...readerViolations(),
     ...writePointViolations(),
-    ...runViolations(),
     ...REACTION_READERS.filter(
       (rel) => !/\breactionBoundary\(/.test(fs.readFileSync(path.join(repoRoot, rel), "utf8")),
     ).map((rel) => ({
@@ -1391,8 +1338,8 @@ describe("workflow-plan census: plan facts are not recomputed outside src/ir/pla
     expect(hits.map((v) => `${v.where}  ${v.text}`)).toEqual([]);
   });
 
-  it("no backend chooses a step's mode or a send's delivery itself (read workflowSteps' mode)", () => {
-    const hits = violations.filter((v) => v.rule === "step-mode");
+  it("no backend chooses a send's delivery or transaction itself (read sendDelivery)", () => {
+    const hits = violations.filter((v) => v.rule === "send-delivery");
     expect(hits.map((v) => `${v.where}  ${v.text}`)).toEqual([]);
   });
 
@@ -1509,11 +1456,6 @@ describe("workflow-plan census: plan facts are not recomputed outside src/ir/pla
     const hits = violations.filter(
       (v) => v.rule === "write-point" || v.rule === "write-point-reader",
     );
-    expect(hits.map((v) => `${v.where}  ${v.text}`)).toEqual([]);
-  });
-
-  it("a workflow run is the plan's: which bodies keep one, and where its table lives (workflowRun)", () => {
-    const hits = violations.filter((v) => v.rule === "run");
     expect(hits.map((v) => `${v.where}  ${v.text}`)).toEqual([]);
   });
 

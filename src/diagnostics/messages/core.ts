@@ -304,11 +304,8 @@ export const messages = {
   "loom.unknown-page-element#computed-callee":
     `a call in a rendered slot has a computed callee — the thing being called is ` +
     `an expression, not a name the walker can resolve, so the frontend renders nothing ` +
-    `for it and in a text slot the content is silently DROPPED. The usual cause is ` +
-    `calling a page \`action\` with arguments: an action is referenced BY NAME in an ` +
-    `event slot (\`onClick: save\`) and takes its payload from the primitive, never ` +
-    `\`onClick: save(x)\`. Pass the value through page \`state\` or the primitive's own ` +
-    `props instead.`,
+    `for it and in a text slot the content is silently DROPPED. Call the callee by its ` +
+    `name: a primitive, a component, or a page \`action\` on a \`Button\`'s \`onClick:\`.`,
   "loom.unresolved-page-ref": (p: { where: unknown; name: unknown }) =>
     `\`${p.name}\` in a rendered slot names no route parameter, \`state\` field, ` +
     `\`derived\` binding, enclosing lambda parameter, or store field, so the frontend has ` +
@@ -360,9 +357,15 @@ export const messages = {
   // src/macros/expander.ts
   // ----------------------------------------------------------------------
   "loom.unknown-capability": (p: { cap: unknown }) =>
-    `Unknown capability '${p.cap}' in 'implements'.`,
+    `Unknown capability '${p.cap}': declare \`capability ${p.cap} { … }\`, or name one of the built-in capabilities after \`is\`.`,
+  "loom.macro-word-mismatch#macro": (p: { name: unknown }) =>
+    `'${p.name}' is a macro, not a capability: write \`has ${p.name}\`.`,
+  "loom.macro-word-mismatch#capability": (p: { name: unknown }) =>
+    `'${p.name}' is a capability, not a macro: write \`is ${p.name}\`.`,
+  "loom.macro-word-mismatch#event": (p: { name: unknown }) =>
+    `An event's header takes \`is\` items only: write \`is ${p.name}\`, not \`has ${p.name}\`.`,
   "loom.unknown-macro#top-level": (p: { name: unknown; listMacroNames: unknown }) =>
-    `Unknown macro or capability '${p.name}'.  Available macros: ${p.listMacroNames}.`,
+    `Unknown macro '${p.name}'.  Available macros: ${p.listMacroNames}.`,
   "loom.unknown-macro#nested": (p: {
     name: unknown;
     childName: unknown;
@@ -378,7 +381,7 @@ export const messages = {
     `Macro '${p.name}' threw during expansion: ${p.message}`,
   // Not a diagnostic of its own: the attribution any AST-phase diagnostic on a
   // macro-synthesised node is wrapped in (`DddDocumentValidator.toDiagnostic`),
-  // which keeps that diagnostic's code and moves it onto the `with` clause.
+  // which keeps that diagnostic's code and moves it onto the header item.
   "loom.macro-synthesised": (p: { message: unknown; macro: unknown }) =>
     `${String(p.message).replace(/\.\s*$/, "")} (in code synthesised by '${p.macro}')`,
   "loom.macro-non-ast-result": (p: { v1: unknown }) =>
@@ -390,18 +393,14 @@ export const messages = {
   "loom.macro-escapes-host#sibling":
     "Macro emitted a sibling declaration, but only an aggregate inside a context has a place " +
     "for siblings (its context).",
-  "loom.scaffold-aggregate-unserved": (p: { agg: unknown; context: unknown; repo: unknown }) =>
-    `scaffoldHandlers/scaffoldApi skip aggregate '${p.agg}' in context '${p.context}': it has no ` +
-    `repository, so nothing can load it by id and no handlers or routes are emitted for its ` +
-    `operations, create, or destroy.  Add \`repository ${p.repo} for ${p.agg} { }\` to serve it.`,
   "loom.scaffold-name-taken": (p: {
     context: unknown;
     name: unknown;
     kind: unknown;
     target: unknown;
   }) =>
-    `scaffoldHandlers cannot emit ${p.target} in context '${p.context}': the name '${p.name}' is already declared there (${p.kind} '${p.name}'). ` +
-    `A scaffold never takes over an authored name, and never skips one silently. Rename the ${p.kind}, or drop scaffoldHandlers.`,
+    `handlers cannot emit ${p.target} in context '${p.context}': the name '${p.name}' is already declared there (${p.kind} '${p.name}'). ` +
+    `A scaffold never takes over an authored name, and never skips one silently. Rename the ${p.kind}, or drop handlers.`,
   "loom.macro-arg-duplicate": (p: { name: unknown; macroName: unknown }) =>
     `Duplicate argument '${p.name}' in call to macro '${p.macroName}'.`,
   "loom.macro-arg-unknown": (p: { name: unknown; macroName: unknown; spec: unknown }) =>
@@ -451,6 +450,8 @@ export const messages = {
   // SET, so the reply is the nearest legal spelling plus a sample of the set.
   "loom.import-not-found": (p: { path: unknown; resolved: unknown }) =>
     `import "${p.path}" names no file: nothing exists at ${p.resolved}.`,
+  "loom.import-misplaced": () =>
+    "An 'import' comes before every declaration of the file.  Move it up, under the 'version' line.",
   "loom.parse-error#unexpected-token": (p: {
     found: unknown;
     suggestion: unknown;

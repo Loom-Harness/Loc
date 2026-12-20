@@ -21,9 +21,7 @@ async function diags(body: string) {
         subtotal: money
         operation clear() { subtotal := money("0") }
       }
-      repository Customers for Customer { }
       criterion CustomersByTier(tier: string) of Customer = this.tier == tier
-      repository Carts for Cart { }
       workflow Onboarding { create(c: Customer) { let z = 1 } }
       ${body}
     }
@@ -253,12 +251,10 @@ async function crossDiags(orderingBody: string) {
       subdomain Sales {
         context Billing {
           aggregate Customer { name: string }
-          repository Customers for Customer { }
           criterion CustomersByName(name: string) of Customer = this.name == name
         }
         context Ordering {
           aggregate Order { ref: string }
-          repository Orders for Order { }
           criterion OrdersByRef(ref: string) of Order = this.ref == ref
           ${orderingBody}
         }
@@ -370,7 +366,7 @@ describe("a repository read in MEMBER-RECEIVER position is refused, not mis-emit
     const d = await diags(`
       domainService Lookup {
         operation tierOf(c: Customer id): string {
-          return Customers.get(c).tier
+          return Customer.get(c).tier
         }
       }
     `);

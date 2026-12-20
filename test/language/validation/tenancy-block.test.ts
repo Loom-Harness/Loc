@@ -1,0 +1,109 @@
+// `tenancy using <Registry> { … }` in the registry's subdomain: one entry per
+// tenancy-wide binding.  An entry applies its kind's macro to the aggregate it
+// binds, with the entry's arguments, so `membership using Member(…)` is the
+// same model as `has tenantMembership(…)` on Member.
+//
+//   loom.tenancy-block-duplicate           — two blocks in one subdomain;
+//   loom.tenancy-block-registry-elsewhere  — the registry lives in another subdomain;
+//   loom.tenancy-entry-kind                — an entry kind that is no binding;
+//   loom.tenancy-entry-duplicate           — one kind twice;
+//   loom.tenancy-entry-unknown-aggregate   — the entry binds no declared aggregate.
+
+import { describe, expect, it } from "vitest";
+import type { System } from "../../../src/language/generated/ast.js";
+import { printStructural } from "../../../src/language/print/print-structural.js";
+import { buildLoomModel } from "../../_helpers/ir.js";
+import { parseString } from "../../_helpers/parse.js";
+
+const model = (block: string, opts: { memberWith?: string; extra?: string } = {}) => `
+  system S {
+    roles { admin grants [membersManage] }
+    user { id: string  tenantId: string  email: string?  emailVerified: bool?  permissions: string[] }
+    subdomain Core {
+      permissions { membersManage }
+      ${block}
+      context People {
+        aggregate Org { name: string }
+        policy Readers(): bool = currentUser.email != null
+        aggregate Member is tenantOwned${opts.memberWith ?? ""} { }
+      }
+    }
+    ${opts.extra ?? ""}
+  }`;
+
+const MEMBERSHIP =
+  "tenancy using Org { membership using Member(manage: membersManage, profileReaders: Readers) }";
+
+async function codes(src: string): Promise<string[]> {
+  const { diagnostics } = await parseString(src, { validate: true });
+  return diagnostics
+    .filter((d) => d.severity === 1)
+    .map((d) => String(d.code ?? ""))
+    .filter((c) => c.startsWith("loom.tenancy-"));
+}
+
+describe("tenancy using — accepted", () => {
+  it("parses in the registry's subdomain and validates clean", async () => {
+    const { diagnostics } = await parseString(model(MEMBERSHIP), { validate: true });
+    expect(diagnostics.filter((d) => d.severity === 1).map((d) => d.message)).toEqual([]);
+  });
+
+  it("a membership entry applies tenantMembership to the aggregate it binds", async () => {
+    const viaEntry = await buildLoomModel(model(MEMBERSHIP));
+    const viaWith = await buildLoomModel(
+      model("tenancy using Org", {
+        memberWith: " has tenantMembership(manage: membersManage, profileReaders: Readers)",
+      }),
+    );
+    const member = (m: typeof viaEntry) =>
+      m.systems[0]!.subdomains[0]!.contexts[0]!.aggregates.find((a) => a.name === "Member")!;
+    expect(member(viaEntry).capabilities).toContain("tenantMembership");
+    expect(member(viaEntry).fields.map((f) => f.name)).toEqual(
+      member(viaWith).fields.map((f) => f.name),
+    );
+    expect(viaEntry.systems[0]!.tenancy?.bindings).toEqual({ membership: "Member" });
+  });
+
+  it("prints back as written", async () => {
+    const { model: ast } = await parseString(model(MEMBERSHIP));
+    const sys = ast.members[0] as System;
+    const sub = sys.members.find((m) => m.$type === "Subdomain")!;
+    expect(printStructural(sub)).toContain(
+      "tenancy using Org {\n    membership using Member(manage: membersManage, profileReaders: Readers)\n  }",
+    );
+  });
+});
+
+describe("tenancy using — refused", () => {
+  it("two blocks in one subdomain", async () => {
+    expect(await codes(model(`${MEMBERSHIP}\n tenancy using Org`))).toContain(
+      "loom.tenancy-block-duplicate",
+    );
+  });
+
+  it("a registry declared in another subdomain", async () => {
+    const src = model("", {
+      extra: `subdomain Other { ${MEMBERSHIP} context X { aggregate Y { n: string } } }`,
+    });
+    expect(await codes(src)).toContain("loom.tenancy-block-registry-elsewhere");
+  });
+
+  it("an entry kind that is no binding", async () => {
+    expect(await codes(model("tenancy using Org { friendship using Member() }"))).toContain(
+      "loom.tenancy-entry-kind",
+    );
+  });
+
+  it("one kind twice", async () => {
+    const src = model(
+      "tenancy using Org { membership using Member(manage: membersManage, profileReaders: Readers)  membership using Member(manage: membersManage, profileReaders: Readers) }",
+    );
+    expect(await codes(src)).toContain("loom.tenancy-entry-duplicate");
+  });
+
+  it("an entry binding no declared aggregate", async () => {
+    expect(await codes(model("tenancy using Org { membership using Nobody() }"))).toContain(
+      "loom.tenancy-entry-unknown-aggregate",
+    );
+  });
+});

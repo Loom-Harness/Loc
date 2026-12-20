@@ -26,6 +26,7 @@ import { T, TT } from "../../../generator/typescript/ts-symbols.js";
 import { tsNotFoundThrow } from "../../../generator/typescript/wire-policy-ts.js";
 import { type CachedHandlerRead, cachedHandlerRead } from "../../../ir/plan/cache.js";
 import { EFFECT_KEY_HEADER } from "../../../ir/plan/effect-key.js";
+import { crossOrgEmits } from "../../../ir/plan/cross-org-emit.js";
 import { type EntryKind, requiresSignIn } from "../../../ir/plan/entry-surface.js";
 import { type BodyEntry, bodyGatePlan } from "../../../ir/plan/gate-ladder.js";
 import { handlerWritesHistory } from "../../../ir/plan/handler-audit.js";
@@ -56,7 +57,12 @@ import {
 import { bytesType } from "../../../ir/util/bytes-type.js";
 import { handlerAction } from "../../../ir/util/handler-action.js";
 import { bodyCreatesNeedCurrentUser } from "../../../ir/util/op-gates.js";
-import { reasonPhrase, wireStatus, wireTitle } from "../../../ir/util/wire-policy.js";
+import {
+  reasonPhrase,
+  successPhrase,
+  wireStatus,
+  wireTitle,
+} from "../../../ir/util/wire-policy.js";
 import { hatchStub } from "../../../util/hatch.js";
 import { ROW_VERSION_FIELD } from "../../../util/row-version.js";
 import { blankTsLiterals, dropUnusedModuleDecls } from "../../../util/ts-scan.js";
@@ -124,12 +130,13 @@ const CURRENT_USER_BIND = `    const currentUser = (httpCtx as unknown as { get(
 // types its 200 as that entity's `<Agg>Response`, imported from the aggregate's
 // own routes file (the same schema `http/views.ts` imports; single-registered
 // there so the spec keeps one `$ref`).  Its `repo.toWire(...)` body yields
-// exactly that shape, so schema and value agree under strict tsc.  Collection /
-// id / scalar / enum / VO returns keep `z.unknown()` — their `<expr> as unknown`
-// body cast is deliberately loose and a typed schema would reject it.
+// exactly that shape, so schema and value agree under strict tsc.  A plain
+// scalar or a record of plain scalars types its 200 too (`scalarWire`).
+// Collection / id / enum / VO returns keep `z.unknown()` — their
+// `<expr> as unknown` body cast is deliberately loose and a typed schema would
+// reject it.
 // ---------------------------------------------------------------------------
 
-import { claimsDerivedSlot } from "../../../generator/_api/explicit-route-mount.js";
 import { spellMarkers } from "../../../generator/_imports/symbol.js";
 import { requestComponentNamer } from "../../../generator/_openapi/request-component-names.js";
 import {
@@ -197,10 +204,13 @@ import {
 import {
   claimsDerivedCreate,
   type RoutedParamSource,
-  routeBindOf,
+  type RouteReplyPlan,
   routedErrorStatuses,
   routedParamBindings,
   routedParamSource,
+  routedWireName,
+  routeFormBody,
+  routeReplyPlan,
 } from "../../../ir/util/routed-handler.js";
 import { workflowEmits } from "../../../ir/util/walk.js";
 import { writeScopeContext } from "../../../ir/util/write-scope-guards.js";
@@ -221,14 +231,16 @@ import {
 } from "./routes-builder.js";
 import {
   collectReposForWorkflow,
+  dispatchWorkflowEvents,
   entryErrorAnswer,
   entryResultLines,
   honoWorkflowStmtTarget,
   mergeHandlerReadRepoRepos,
+  NO_CROSS_ORG,
   readRepoResolver,
   renderExprWithParams,
 } from "./workflow-builder.js";
-import type { SentRecord } from "./workflow-steps-builder.js";
+import type { SentRecord } from "./workflow-send-builder.js";
 
 // Response-boundary read masking (`mask unless`) for explicit handler routes —
 // the `httpCtx` twin of routes-builder's `maskUserBind`/`wireResp`.
@@ -312,6 +324,29 @@ export function pathParamZod(t: TypeIR, ctx: EnrichedBoundedContextIR): string {
     if (e) return `z.enum([${e.values.map((v) => JSON.stringify(v)).join(", ")}])`;
   }
   return "z.string()";
+}
+
+/** `expr` ready to take an `as` cast: a compound expression (`p !== null`)
+ *  is parenthesised, so the cast applies to all of it. */
+function castable(expr: string): string {
+  if (/^[\w.$]+$/.test(expr) || /^"[^"]*"$/.test(expr)) return expr;
+  // Already one parenthesised whole: its opening paren closes at the end.
+  if (expr.startsWith("(")) {
+    let depth = 0;
+    for (let i = 0; i < expr.length; i++) {
+      if (expr[i] === "(") depth++;
+      else if (expr[i] === ")" && --depth === 0) return i === expr.length - 1 ? expr : `(${expr})`;
+    }
+  }
+  return `(${expr})`;
+}
+
+/** A plain identifier: a wire name spelled bare as an object key or member. */
+const IDENT = /^[A-Za-z_$][\w$]*$/;
+
+/** An object key for wire name `wire`: bare when it is an identifier. */
+function wireKey(wire: string): string {
+  return IDENT.test(wire) ? wire : JSON.stringify(wire);
 }
 
 /** The wire schema and TypeScript type of a handler result whose wire value is
@@ -497,7 +532,7 @@ function emitPagedRunHandler(
     }
     paramExprs.set(b.param.name, local);
   }
-  // The handler's `requires` gates (`scaffoldPaged(requires:)` splices one) —
+  // The handler's `requires` gates (`pagedHandler(requires:)` splices one) —
   // a 403 before the read, rendered through the shared workflow stmt target.
   const gates = pagedRunGates(h);
   if (pagedRunGatesUseCurrentUser(h)) {
@@ -578,7 +613,77 @@ export function routedProblemResponseLines(
 /** Emit one `app.openapi(createRoute({...}), async (httpCtx) => {...})` block
  *  for a route → handler binding.  Returns lines at router-body indent base
  *  (`app.openapi(` at column 0; the file builder wraps them +2). */
+/** One explicit route.  A route with a `reply { … }` block answers through
+ *  `replyWith`, which lays the result record on the response by the route's
+ *  reply plan (`routeReplyPlan`): every success answer the body below writes is
+ *  routed there, and the success response it declares is the plan's. */
 function emitRouteHandler(
+  ...args: Parameters<typeof emitRouteHandlerBody>
+): ReturnType<typeof emitRouteHandlerBody> {
+  const [api, route, h, ctx] = args;
+  const out = emitRouteHandlerBody(...args);
+  const plan = routeReplyPlan(route, h, ctx);
+  if (!plan) return out;
+  const status = routeSuccess(api, route, h).status;
+  // A redirect's Location is checked against the deployable's own origin and
+  // its `origins:` before it is sent.
+  const redirect = status >= 300 && status < 400 ? (args[6]?.deployable.origins ?? []) : undefined;
+  const spec = replySpecLiteral(plan, redirect);
+  let declared = false;
+  return out.map((line) => {
+    if (!declared && line.startsWith(`      ${status}: { description: `)) {
+      declared = true;
+      return `      ${status}: ${replyResponseZod(plan, status, ctx)},`;
+    }
+    const m = /^(\s*)return httpCtx\.json\((.*), (\d+)\);$/.exec(line);
+    if (!m || Number(m[3]) !== status) return line;
+    // The reply is built at run time from the plan; its shape is the one the
+    // declared response names.
+    const value = m[2]!.replace(/ as unknown$/, "");
+    return `${m[1]}return replyWith(httpCtx, ${value} as unknown as Record<string, unknown>, ${status}, ${spec}) as never;`;
+  });
+}
+
+/** The `replyWith` spec of a reply plan, as a literal. */
+function replySpecLiteral(plan: RouteReplyPlan, redirect: readonly string[] | undefined): string {
+  const parts: string[] = [];
+  if (plan.rawBody)
+    parts.push(
+      `raw: { field: ${JSON.stringify(plan.rawBody.field)}, mediaType: ${JSON.stringify(plan.rawBody.mediaType)}, bytes: ${plan.rawBody.bytes} }`,
+    );
+  parts.push(
+    `headers: [${plan.headers.map((hd) => `[${JSON.stringify(hd.field)}, ${JSON.stringify(hd.header.toLowerCase())}]`).join(", ")}]`,
+  );
+  if (plan.attachment) parts.push(`attachment: ${JSON.stringify(plan.attachment)}`);
+  if (redirect) parts.push(`redirect: { origins: ${JSON.stringify(redirect)} }`);
+  return `{ ${parts.join(", ")} }`;
+}
+
+/** The success response a reply plan declares: the raw body's media type, or
+ *  the JSON of the fields it leaves, and its headers. */
+function replyResponseZod(
+  plan: RouteReplyPlan,
+  status: number,
+  ctx: EnrichedBoundedContextIR,
+): string {
+  const parts = [`description: ${JSON.stringify(successPhrase(status))}`];
+  const headers = plan.headers.map(
+    (hd) => `${JSON.stringify(hd.header)}: ${pathParamZod(hd.type, ctx)}`,
+  );
+  if (plan.attachment) headers.push(`"Content-Disposition": z.string()`);
+  if (headers.length > 0) parts.push(`headers: z.object({ ${headers.join(", ")} })`);
+  if (plan.rawBody)
+    parts.push(
+      `content: { ${JSON.stringify(plan.rawBody.mediaType)}: { schema: ${plan.rawBody.bytes ? `z.string().openapi({ format: "binary" })` : "z.string()"} } }`,
+    );
+  else if (plan.jsonFields.length > 0)
+    parts.push(
+      `content: { "application/json": { schema: z.object({ ${plan.jsonFields.map((f) => `${f.name}: ${zodForResponse(f.type, !!f.optional || f.type.kind === "optional")}`).join(", ")} }) } }`,
+    );
+  return `{ ${parts.join(", ")} }`;
+}
+
+function emitRouteHandlerBody(
   api: Pick<ApiIR, "name" | "routeStatuses">,
   route: RouteIR,
   h: Handler,
@@ -607,6 +712,9 @@ function emitRouteHandler(
   // no principal module, so a body there is handed no principal.
   const hostPrincipal =
     hatchHost === undefined || requiresSignIn(hatchHost.deployable, hatchHost.sys);
+  // The emits of the body that raise their event across orgs.
+  const tenancyHost = cacheHost?.sys ?? hatchHost?.sys;
+  const routeCrossOrg = tenancyHost ? crossOrgEmits(tenancyHost, h.statements) : NO_CROSS_ORG;
   // paged-run queryHandler: `queryHandler H(...): <Agg> paged { let r =
   // Repo.run(<Criterion>(args)); return r }`.  Handled before the generic path
   // (whose `returnEntity` → `wireTypeInfo` can't render a `paged` generic
@@ -627,25 +735,28 @@ function emitRouteHandler(
   // token, else the query string on a bodyless method, else the body), so the
   // wire is unchanged.  The location is `routedParamSource`'s — the rule the
   // e2e surface and every other backend read too.
-  type Slot = { name: string; type: TypeIR; source: RoutedParamSource };
+  // Each slot carries its wire name (`routedWireName`): the name its binding
+  // gives it, else the field's own.
+  type Slot = { name: string; type: TypeIR; source: RoutedParamSource; wire: string };
   const bodySlots: Slot[] = [];
   const pathSlots: Slot[] = [];
   const querySlots: Slot[] = [];
-  // A `send` route's binding block reads a field off a header or the raw body.
+  // A `send` route's binding block reads a field off a header, the raw body,
+  // or a form field or multipart part.
   const headerSlots: Slot[] = [];
+  const formSlots: Slot[] = [];
   let rawBodySlot: Slot | undefined;
+  const formBody = routeFormBody(route);
   const addSlot = (name: string, type: TypeIR): void => {
     const source = routedParamSource(name, route, false);
-    const slot = { name, type, source };
+    const slot = { name, type, source, wire: routedWireName(name, route) ?? name };
     if (source === "raw-body") rawBodySlot = slot;
     else if (source === "header") headerSlots.push(slot);
+    else if (source === "form" || source === "part") formSlots.push(slot);
     else (source === "path" ? pathSlots : source === "query" ? querySlots : bodySlots).push(slot);
   };
   /** The header a header slot reads, lower-cased as hono's validator keys it. */
-  const headerKey = (name: string): string => {
-    const b = routeBindOf(route, name);
-    return (b?.source === "header" ? b.header : name).toLowerCase();
-  };
+  const headerKey = (slot: Slot): string => slot.wire.toLowerCase();
   // Per-param materialisation: a record param builds an object literal from its
   // field slots; every other param binds one wire-coerced local.
   type Materialised =
@@ -719,13 +830,9 @@ function emitRouteHandler(
       ? cachedHandlerRead(cacheHost.sys, ctx, h, cacheHost.deployable)
       : undefined;
   const cachedResponseType = typedResponseName ? `z.infer<typeof ${typedResponseName}>` : "unknown";
-  // A plain scalar answer declares its own wire schema when the route takes
-  // over a slot of the derived surface, so its 200 reads as the derived route's
-  // does; any other route keeps the loose body.
-  const scalar =
-    hasReturn && !h.extern && claimsDerivedSlot(route, [ctx])
-      ? scalarWire(h.returnType, ctx)
-      : undefined;
+  // A plain scalar answer (or a record of plain scalars) declares its own wire
+  // schema, so the served 200 reads as the reference contract's does.
+  const scalar = hasReturn && !h.extern ? scalarWire(h.returnType, ctx) : undefined;
   // A collection answer keeps a loose body but declares the array, so the
   // served document reads as the reference contract's list does.
   const answersList =
@@ -767,17 +874,30 @@ function emitRouteHandler(
   const reqParts: string[] = [];
   if (pathSlots.length > 0) {
     reqParts.push(
-      `params: z.object({ ${pathSlots.map((s) => `${s.name}: ${pathParamZod(s.type, ctx)}`).join(", ")} })`,
+      `params: z.object({ ${pathSlots.map((s) => `${wireKey(s.wire)}: ${pathParamZod(s.type, ctx)}`).join(", ")} })`,
     );
   }
   if (querySlots.length > 0) {
     reqParts.push(
-      `query: z.object({ ${querySlots.map((s) => `${s.name}: ${pathParamZod(s.type, ctx)}`).join(", ")} })`,
+      `query: z.object({ ${querySlots.map((s) => `${wireKey(s.wire)}: ${pathParamZod(s.type, ctx)}`).join(", ")} })`,
     );
   }
   if (headerSlots.length > 0) {
     reqParts.push(
-      `headers: z.object({ ${headerSlots.map((s) => `${JSON.stringify(headerKey(s.name))}: z.string()${s.type.kind === "optional" ? ".optional()" : ""}`).join(", ")} })`,
+      `headers: z.object({ ${headerSlots.map((s) => `${JSON.stringify(headerKey(s))}: z.string()${s.type.kind === "optional" ? ".optional()" : ""}`).join(", ")} })`,
+    );
+  }
+  if (formBody) {
+    // A form field is text, parsed as a query value is; a `bytes` part is a
+    // file, a `string` part its text.
+    const media =
+      formBody === "multipart" ? "multipart/form-data" : "application/x-www-form-urlencoded";
+    const fieldZod = (s: Slot): string =>
+      s.source === "part" && bytesType(s.type.kind === "optional" ? s.type.inner : s.type)
+        ? `z.custom<File>((v) => v instanceof File).openapi({ type: "string", format: "binary" })${s.type.kind === "optional" ? ".optional()" : ""}`
+        : pathParamZod(s.type, ctx);
+    reqParts.push(
+      `body: { content: { "${media}": { schema: z.object({ ${formSlots.map((s) => `${wireKey(s.wire)}: ${fieldZod(s)}`).join(", ")} }) } }, required: true }`,
     );
   }
   if (rawBodySlot) {
@@ -860,6 +980,7 @@ function emitRouteHandler(
   if (keyed)
     out.push(`    ${T.beginPortKeys}(httpCtx.req.header(${JSON.stringify(EFFECT_KEY_HEADER)}));`);
   if (pathSlots.length > 0) out.push(`    const params = httpCtx.req.valid("param");`);
+  if (formBody) out.push(`    const __form = httpCtx.req.valid("form");`);
   if (querySlots.length > 0) out.push(`    const __query = httpCtx.req.valid("query");`);
   if (headerSlots.length > 0) out.push(`    const __headers = httpCtx.req.valid("header");`);
   if (rawBodySlot)
@@ -883,31 +1004,48 @@ function emitRouteHandler(
   // local; record → an object literal of wire-coerced fields), so every param
   // `ref` / `cmd.<field>` in the body renders against a local in scope.
   const paramExprs = new Map<string, string>();
-  const slotSource = new Map(
+  const slotOf = new Map(
     [
       ...pathSlots,
       ...querySlots,
       ...bodySlots,
       ...headerSlots,
+      ...formSlots,
       ...(rawBodySlot ? [rawBodySlot] : []),
-    ].map((sl) => [sl.name, sl.source]),
+    ].map((sl) => [sl.name, sl]),
   );
   const wireSrc = (name: string): string => {
-    const src = slotSource.get(name);
-    if (src === "raw-body") return "__rawBody";
-    if (src === "header") return `__headers[${JSON.stringify(headerKey(name))}]`;
-    return src === "path"
-      ? `params.${name}`
-      : src === "query"
-        ? `__query.${name}`
-        : `__body.${name}`;
+    const slot = slotOf.get(name)!;
+    const at = IDENT.test(slot.wire) ? `.${slot.wire}` : `[${JSON.stringify(slot.wire)}]`;
+    switch (slot.source) {
+      case "raw-body":
+        return "__rawBody";
+      case "header":
+        return `__headers[${JSON.stringify(headerKey(slot))}]`;
+      case "path":
+        return `params${at}`;
+      case "query":
+        return `__query${at}`;
+      case "form":
+      case "part":
+        return `__form${at}`;
+      default:
+        return `__body.${name}`;
+    }
   };
-  // The raw body is already the field's bytes; every other value is decoded
+  // The raw body is already the field's bytes and a `bytes` part is read
+  // from its file, up to the field's maximum; every other value is decoded
   // from its wire form.
-  const toDomain = (name: string, type: TypeIR): string =>
-    slotSource.get(name) === "raw-body"
-      ? wireSrc(name)
-      : wireToDomainExpr(wireSrc(name), type, ctx);
+  const toDomain = (name: string, type: TypeIR): string => {
+    const slot = slotOf.get(name)!;
+    if (slot.source === "raw-body") return wireSrc(name);
+    const bytes = bytesType(type.kind === "optional" ? type.inner : type);
+    if (slot.source === "part" && bytes)
+      return type.kind === "optional"
+        ? `(${wireSrc(name)} == null ? null : await readPart(${wireSrc(name)}, ${bytes.max}))`
+        : `await readPart(${wireSrc(name)}, ${bytes.max})`;
+    return wireToDomainExpr(wireSrc(name), type, ctx);
+  };
   // A server-sourced default (`now()` / `currentUser.*`) is filled HERE, where
   // the record is built: the request door, as on the derived create route.  A
   // `currentUser.*` default reads the principal, so it is bound first.
@@ -936,7 +1074,7 @@ function emitRouteHandler(
     }
     paramExprs.set(m.name, DOMAIN_NAMES.ts.binding(m.name));
   }
-  // A body that reads `currentUser` (a `requires` gate — `scaffoldGet` splices
+  // A body that reads `currentUser` (a `requires` gate — `getHandler` splices
   // the aggregate's read gate in — or an expression) needs it bound, exactly as
   // the workflow and aggregate routes bind it.
   if (
@@ -968,7 +1106,7 @@ function emitRouteHandler(
       out.push(
         success.body === "id-object"
           ? `    return httpCtx.json({ id: __result as string }, ${success.status});`
-          : `    return httpCtx.json(__result as ${looseCast}, ${success.status});`,
+          : `    return httpCtx.json(__result as ${scalar?.ts ?? looseCast}, ${success.status});`,
       );
     } else {
       out.push(`    await ${call};`);
@@ -1019,7 +1157,7 @@ function emitRouteHandler(
         out.push(
           success.body === "id-object"
             ? `    return httpCtx.json({ id: __result as string }, ${success.status});`
-            : `    return httpCtx.json(__result as ${looseCast}, ${success.status});`,
+            : `    return httpCtx.json(__result as ${scalar?.ts ?? looseCast}, ${success.status});`,
         );
       } else {
         out.push(`    await ${call};`);
@@ -1088,6 +1226,7 @@ function emitRouteHandler(
         "dispatch",
         cc,
         hostPrincipal,
+        tenancyHost,
       );
       dispatchSink.push(
         dispatchFunction(ctx.name, recordParam.name, onlyParam, body, usingMikro, ENTRY_RESULT_TS),
@@ -1103,7 +1242,18 @@ function emitRouteHandler(
       );
     } else {
       out.push(
-        ...entryHandlerBody(h, er, ctx, paramExprs, repos, usingMikro, "route", cc, hostPrincipal),
+        ...entryHandlerBody(
+          h,
+          er,
+          ctx,
+          paramExprs,
+          repos,
+          usingMikro,
+          "route",
+          cc,
+          hostPrincipal,
+          tenancyHost,
+        ),
       );
     }
     out.push(`  },`);
@@ -1129,9 +1279,7 @@ function emitRouteHandler(
   // in a transaction, its commit) has succeeded — the workflow route's sink.
   const hasEmit = workflowEmits(h.statements).length > 0;
   if (hasEmit) head.push(`    const workflowEvents: Events.DomainEvent[] = [];`);
-  const dispatchEmits = hasEmit
-    ? [`    for (const ev of workflowEvents) await events.dispatch(ev);`]
-    : [];
+  const dispatchEmits = hasEmit ? [dispatchWorkflowEvents("    ", routeCrossOrg.size > 0)] : [];
   for (const r of repos) {
     out.push(
       `    const ${DOMAIN_NAMES.ts.stem(r.repoName)} = new ${r.aggName}Repository(${handle}, ${dispatcher});`,
@@ -1177,6 +1325,7 @@ function emitRouteHandler(
           undefined,
           handle,
           hostPrincipal,
+          routeCrossOrg,
         ),
       ),
     ),
@@ -1259,7 +1408,7 @@ function emitRouteHandler(
             : typedResponseName
               ? `${wireRespH(retMasked, retRepoVar!, projected)} as z.infer<typeof ${typedResponseName}>`
               : `${wireRespH(retMasked, retRepoVar!, projected)}`
-          : `${encodedScalar(h.returnType, retExpr)} as ${scalar?.ts ?? bodyCast}`;
+          : `${castable(encodedScalar(h.returnType, retExpr))} as ${scalar?.ts ?? bodyCast}`;
     if (!inTx) out.push(...dispatchEmits);
     const inlineCache = cached && !dispatchesRecord ? cachedIdExpr(cached) : undefined;
     if (cached && inlineCache && success.body !== "id-object") {
@@ -1500,7 +1649,10 @@ function entryHandlerBody(
   cc?: RouteConcurrency,
   /** False in a deployable that resolves no caller (`requiresSignIn`). */
   principal = true,
+  /** The system's tenancy, which decides the body's cross-org emits. */
+  sys?: Pick<SystemIR, "tenancy">,
 ): string[] {
+  const crossOrg = sys ? crossOrgEmits(sys, h.statements) : NO_CROSS_ORG;
   const out: string[] = [];
   const all = [...repos];
   for (const arm of er.arms) {
@@ -1547,6 +1699,7 @@ function entryHandlerBody(
           undefined,
           undefined,
           principal,
+          crossOrg,
         ),
       ),
     ),
@@ -1600,14 +1753,14 @@ function entryHandlerBody(
     // An error answer rolled the command back: nothing is announced.
     out.push(`    if (!(${errorTest})) {`);
     out.push(`      await __deferred.flush();`);
-    if (hasEmit) out.push(`      for (const ev of workflowEvents) await events.dispatch(ev);`);
+    if (hasEmit) out.push(dispatchWorkflowEvents("      ", crossOrg.size > 0));
     out.push(`    }`);
     out.push(`    return handlerResult;`);
     return out;
   }
   out.push(...entryErrorAnswer(er, ctx, "    ", "handlerResult"));
   out.push(`    await __deferred.flush();`);
-  if (hasEmit) out.push(`    for (const ev of workflowEvents) await events.dispatch(ev);`);
+  if (hasEmit) out.push(dispatchWorkflowEvents("    ", crossOrg.size > 0));
   out.push(...entrySuccessAnswer(h, ctx));
   return out;
 }
@@ -2034,6 +2187,8 @@ export function buildExplicitRoutesFile(
     /\bversionETag\(/.test(bodyStr) ? "versionETag" : null,
     /\bdomainFloorProblem\(/.test(bodyStr) ? "domainFloorProblem" : null,
     /\breadRawBody\(/.test(bodyStr) ? "readRawBody" : null,
+    /\breadPart\(/.test(bodyStr) ? "readPart" : null,
+    /\breplyWith\(/.test(bodyStr) ? "replyWith" : null,
   ].filter((n): n is string => n !== null);
   imports.push(`import { ${problemNamed.join(", ")} } from "${NODE_MODULES.problemDetails}";`);
   if (hasSymbolRef("HTTPException"))

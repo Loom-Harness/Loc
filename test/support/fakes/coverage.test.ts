@@ -52,17 +52,16 @@ function requiredPairs(): { pair: string; unbindable: boolean }[] {
 function refusalProbe(sourceType: string, kind: string): string {
   return `system Probe {
   subdomain D {
-    context C with scaffoldHandlers {
+    context C has handlers {
       aggregate Account persistedAs: eventLog {
         balance: int = 0
         create() { emit Opened { account: id } }
         apply(e: Opened) { }
       }
-      repository Accounts for Account { }
       event Opened { account: Account id }
     }
   }
-  api A with scaffoldApi(of: D)
+  api A has routes(of: D)
   storage pg { type: postgres }
   storage probe { type: ${sourceType} }
   resource cState { for: C, kind: state, use: pg }
@@ -259,17 +258,33 @@ describe("coverage census", () => {
 
   it.runIf(process.env.LOOM_CENSUS_ONLINE === "1")(
     "no pending row leans on an issue GitHub reports closed",
-    async () => {
-      const closed = new Set<string>();
-      for (const issue of OPEN_TRACKING_ISSUES) {
-        const res = await fetch(
-          `https://api.github.com/repos/Loom-Harness/Loc/issues/${issue.slice(1)}`,
-          {
-            headers: process.env.GITHUB_TOKEN
-              ? { authorization: `Bearer ${process.env.GITHUB_TOKEN}` }
-              : {},
-          },
+    async (ctx) => {
+      // One request per tracking issue, all in flight at once: a serial walk
+      // spent the whole default timeout on round trips.  A network that does
+      // not answer at all skips the leg (it says nothing about the rows); an
+      // answer that is not OK still fails it.
+      const headers: Record<string, string> = process.env.GITHUB_TOKEN
+        ? { authorization: `Bearer ${process.env.GITHUB_TOKEN}` }
+        : {};
+      let answers: Array<{ issue: string; res: Response }>;
+      try {
+        answers = await Promise.all(
+          [...OPEN_TRACKING_ISSUES].map(async (issue) => ({
+            issue,
+            res: await fetch(
+              `https://api.github.com/repos/Loom-Harness/Loc/issues/${issue.slice(1)}`,
+              { headers, signal: AbortSignal.timeout(20_000) },
+            ),
+          })),
         );
+      } catch (e) {
+        ctx.skip(
+          `GitHub is unreachable (${(e as Error).message}); the live-issue leg proves nothing offline`,
+        );
+        return;
+      }
+      const closed = new Set<string>();
+      for (const { issue, res } of answers) {
         expect(res.ok, `GitHub answered ${res.status} for ${issue}`).toBe(true);
         if ((await res.json()).state === "closed") closed.add(issue);
       }
@@ -282,5 +297,6 @@ describe("coverage census", () => {
         }),
       ).toEqual([]);
     },
+    60_000,
   );
 });

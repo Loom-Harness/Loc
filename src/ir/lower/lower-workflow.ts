@@ -22,7 +22,6 @@ import {
   isAggregate,
   isApply,
   isAssignOrCallStmt,
-  isAsTenantStmt,
   isBoundedContext,
   isCallSuffix,
   isEmitStmt,
@@ -47,6 +46,7 @@ import {
   isReturnStmt,
   isSendStmt,
   isStepStmt,
+  isWithStmt,
   isWorkflow,
   isWorkflowCreateDecl,
 } from "../../language/generated/ast.js";
@@ -109,7 +109,7 @@ import {
   plural,
 } from "./lower-members.js";
 import { lowerSendFields, lowerSendResult, sendContext } from "./lower-send.js";
-import { matchStmtHasElse } from "./lower-stmt.js";
+import { emitEventOf, matchStmtHasElse } from "./lower-stmt.js";
 import {
   cstText,
   type Env,
@@ -945,8 +945,9 @@ function lowerWorkflowStatementInner(
   }
   if (isSendStmt(stmt)) return loweredSend(stmt.rhs, undefined, env);
   if (isStepStmt(stmt)) {
-    // A step is not a scope: a name its sends bind is read after it and by its
-    // `undo` body.
+    // Refused by the AST validator (`loom.workflow-steps-later-version`); the
+    // body lowers inline so a tolerant consumer of a refused document still
+    // sees its statements.
     const body = lowerWorkflowStatements(
       stmt.body,
       env,
@@ -955,33 +956,33 @@ function lowerWorkflowStatementInner(
       repoForAgg,
       saveResolver,
     );
-    const undo = stmt.hasUndo
-      ? lowerWorkflowStatements(
-          stmt.undo,
-          body.envAfter,
-          aggsByName,
-          reposByName,
-          repoForAgg,
-          saveResolver,
-        ).statements
-      : undefined;
-    return {
-      stmt: {
-        kind: "step",
-        name: stmt.name,
-        body: body.statements,
-        compensation: undo
-          ? { kind: "undo", body: undo }
-          : stmt.final
-            ? { kind: "final" }
-            : { kind: "none" },
-      },
-      envAfter: body.envAfter,
-    };
+    return { stmt: null, pre: body.statements, envAfter: body.envAfter };
   }
-  if (isAsTenantStmt(stmt)) {
-    const row = lowerExpr(stmt.row, env);
-    const rowType = passType(stmt.row, env);
+  if (isWithStmt(stmt)) {
+    // `organizationContext.org` and `currentUser` lower; the AST validator
+    // refuses every other provider, and a `currentUser` value that is neither
+    // `cause` nor a declared service principal.
+    if (stmt.provider === "currentUser") {
+      const name = isNameRef(stmt.value) ? stmt.value.name : "cause";
+      const body = lowerWorkflowStatements(
+        stmt.body,
+        env,
+        aggsByName,
+        reposByName,
+        repoForAgg,
+        saveResolver,
+      );
+      return {
+        stmt: {
+          kind: "with-user",
+          principal: name === "cause" ? { kind: "cause" } : { kind: "service", name },
+          body: body.statements,
+          savesInScope: computeSaves(body.statements, repoForAgg, undefined, saveResolver),
+        },
+        envAfter: env,
+      };
+    }
+    const org = lowerExpr(stmt.value, env);
     const body = lowerWorkflowStatements(
       stmt.body,
       env,
@@ -992,9 +993,8 @@ function lowerWorkflowStatementInner(
     );
     return {
       stmt: {
-        kind: "as-tenant",
-        row,
-        rowAggregate: rowType.kind === "entity" ? rowType.name : "Unknown",
+        kind: "with-org",
+        org,
         body: body.statements,
         savesInScope: computeSaves(body.statements, repoForAgg, undefined, saveResolver),
       },
@@ -1008,11 +1008,12 @@ function lowerWorkflowStatementInner(
     };
   }
   if (isEmitStmt(stmt)) {
+    const event = emitEventOf(stmt);
     return {
       stmt: {
         kind: "emit",
-        eventName: stmt.event?.ref?.name ?? "Unknown",
-        fields: lowerEmitFields(stmt.event?.ref, stmt.fields, env),
+        eventName: event?.name ?? "Unknown",
+        fields: lowerEmitFields(event, stmt.fields, env),
       },
       envAfter: env,
     };

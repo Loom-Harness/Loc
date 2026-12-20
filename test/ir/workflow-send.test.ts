@@ -1,7 +1,7 @@
-// Workflow `send` and `step` (D-WORKFLOW-STEPS): the grammar, the printer,
-// the lowering, the plan facts (`workflowSteps`, `sendDelivery`, `stepStores`,
-// `stepsNeedingCompensation`, `sendPrincipal`) and the validators.  Node and .NET
-// render a send; the other backends refuse it as `loom.target-unsupported`.
+// Workflow `send` (D-WORKFLOW-STEPS): the grammar, the printer, the lowering,
+// the plan facts (`sendDelivery`, `sendStores`, `sendPrincipal`) and the
+// validators, plus the refusal of `step` / `undo` / `final`
+// (`loom.workflow-steps-later-version`).
 
 import { AstUtils } from "langium";
 import { describe, expect, it } from "vitest";
@@ -11,15 +11,14 @@ import {
   keepsSendResults,
   sendDelivery,
   sendPrincipal,
+  sendStores,
   sendsIn,
-  stepStores,
-  stepsNeedingCompensation,
-  workflowSteps,
 } from "../../src/ir/plan/index.js";
 import type { WorkflowStmtIR } from "../../src/ir/types/loom-ir.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
-import { isStepStmt } from "../../src/language/generated/ast.js";
+import { isSendStmt } from "../../src/language/generated/ast.js";
 import { printStmt } from "../../src/language/print/print-stmt.js";
+import { diagText } from "../_helpers/diagnostics.js";
 import { parseString } from "../_helpers/parse.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
@@ -53,7 +52,7 @@ system S {
       // it; every body therefore also raises loom.handler-duplicate.
       commandHandler AuditTwo(cmd: Audit) { }
       queryHandler StockHandler(q: Stock): int { return 1 }
-      workflow Place${opts.header ?? ""} {
+      workflow Place${opts.header ?? " transactional"} {
         n: int
         create(qty: int) {
 ${body}
@@ -84,35 +83,26 @@ async function load(body: string, opts?: Parameters<typeof model>[1]) {
 }
 
 const LONE = `          send Release { qty: qty }`;
-const BLOCK = `          step reserve {
-            let r = send Reserve { qty: qty }
-          } undo {
-            send Release { qty: qty }
-          }
+const BLOCK = `          let r = send Reserve { qty: qty }
           match r {
             Reserved x => {}
             OutOfStock e => { notFound }
           }`;
 
 describe("grammar and printer", () => {
-  it("parses a step with undo, a bound send and a qualified send, and prints them back", async () => {
-    const { parsed } = await load(
-      `${BLOCK}\n          step bill { send Billing.Charge { amount: qty } } final`,
-    );
+  it("parses a bound send and a qualified send, and prints them back", async () => {
+    const { parsed } = await load(`${BLOCK}\n          send Billing.Charge { amount: qty }`);
     expect(parsed.errors.filter((e) => e.includes("Expecting"))).toEqual([]);
-    const steps: string[] = [];
+    const sends: string[] = [];
     for (const n of AstUtils.streamAllContents(parsed.model))
-      if (isStepStmt(n)) steps.push(printStmt(n));
-    expect(steps).toEqual([
-      "step reserve {\n  let r = send Reserve { qty: qty }\n} undo {\n  send Release { qty: qty }\n}",
-      "step bill {\n  send Billing.Charge { amount: qty }\n} final",
-    ]);
+      if (isSendStmt(n)) sends.push(printStmt(n));
+    expect(sends).toEqual(["send Billing.Charge { amount: qty }"]);
   });
 
   it("keeps `step`, `undo` and `final` usable as names", async () => {
     const parsed = await parseString(`
 system S { subdomain M { context C {
-  aggregate A with crudish {
+  aggregate A has crud {
     step: int
     final: bool
     operation undo(final: int) { step := final }
@@ -122,56 +112,61 @@ system S { subdomain M { context C {
   });
 });
 
+describe("workflow steps", () => {
+  // `step`, `undo` and `final` are one statement: each spelling is refused at
+  // the author's keyword with the later-version code.
+  const refused = async (body: string) =>
+    (await load(body)).parsed.diagnostics.filter(
+      (d) => d.code === "loom.workflow-steps-later-version",
+    );
+
+  it("refuses a bare step block", async () => {
+    expect(await refused(`          step reserve { send Release { qty: qty } }`)).toHaveLength(1);
+  });
+
+  it("refuses a step with undo", async () => {
+    expect(
+      await refused(
+        `          step reserve { send Release { qty: qty } } undo { send Release { qty: 0 } }`,
+      ),
+    ).toHaveLength(1);
+  });
+
+  it("refuses a final step", async () => {
+    expect(
+      await refused(`          step reserve { send Release { qty: qty } } final`),
+    ).toHaveLength(1);
+  });
+
+  it("points at the reaction pattern", async () => {
+    const [d] = await refused(`          step reserve { send Release { qty: qty } }`);
+    expect(d && diagText(d)).toContain("later language version");
+    expect(d && diagText(d)).toContain("on(e: E) by key");
+  });
+});
+
 describe("lowering", () => {
-  it("lowers a step block, its undo and a bound send with the handler's result", async () => {
+  it("lowers a bound send with the handler's result", async () => {
     const { body } = await load(BLOCK);
-    const step = body[0] as Extract<WorkflowStmtIR, { kind: "step" }>;
-    expect(step.kind).toBe("step");
-    expect(step.name).toBe("reserve");
-    const send = step.body[0] as Extract<WorkflowStmtIR, { kind: "send" }>;
+    const send = body[0] as Extract<WorkflowStmtIR, { kind: "send" }>;
     expect(send).toMatchObject({ kind: "send", context: "Ordering", record: "Reserve" });
     expect(send.result?.name).toBe("r");
     expect(send.result?.errorVariants).toEqual(["OutOfStock"]);
-    expect(step.compensation.kind).toBe("undo");
   });
 
   it("resolves a qualified record in its own context", async () => {
-    const { body } = await load(
-      `          step bill { send Billing.Charge { amount: qty } } final`,
-    );
-    const step = body[0] as Extract<WorkflowStmtIR, { kind: "step" }>;
-    expect(step.body[0]).toMatchObject({ kind: "send", context: "Billing", record: "Charge" });
-    expect(step.compensation).toEqual({ kind: "final" });
+    const { body } = await load(`          send Billing.Charge { amount: qty }`);
+    expect(body[0]).toMatchObject({ kind: "send", context: "Billing", record: "Charge" });
   });
 });
 
 describe("plan facts", () => {
-  it("workflowSteps: a lone send and a block commit on their own; in a transactional body they join", async () => {
-    const { body } = await load(`${LONE}\n${BLOCK}`);
-    expect(workflowSteps(body, false).map((s) => [s.name, s.kind, s.mode, s.compensation])).toEqual(
-      [
-        ["Release", "send", "own-commit", "none"],
-        ["reserve", "block", "own-commit", "undo"],
-      ],
-    );
-    expect(workflowSteps(body, true).every((s) => s.mode === "joins")).toBe(true);
-  });
-
-  it("stepsNeedingCompensation: a committed step followed by anything, or by a stateful end write", async () => {
-    const { body } = await load(`          step a { send Release { qty: 1 } }\n${LONE}`);
-    expect(stepsNeedingCompensation(body, false, false).map((s) => s.name)).toEqual(["a"]);
-    expect(stepsNeedingCompensation(body, true, true)).toEqual([]);
-    const last = (await load(`          step a { send Release { qty: 1 } }`)).body;
-    expect(stepsNeedingCompensation(last, false, false)).toEqual([]);
-    expect(stepsNeedingCompensation(last, false, true).map((s) => s.name)).toEqual(["a"]);
-  });
-
   it("sendDelivery: now on the deployable's storage; outbox from another deployable", async () => {
-    const one = await load(`          step bill { send Billing.Charge { amount: qty } } final`);
+    const one = await load(`          send Billing.Charge { amount: qty }`);
     const [s1] = sendsIn(one.body);
     const api = one.sys.deployables.find((d) => d.name === "api")!;
     expect(sendDelivery(s1!, one.ordering, api, one.sys)).toEqual({ kind: "now", storage: "pg" });
-    const remote = await load(`          step bill { send Billing.Charge { amount: qty } } final`, {
+    const remote = await load(`          send Billing.Charge { amount: qty }`, {
       billingHost: "billing",
     });
     const [s2] = sendsIn(remote.body);
@@ -182,10 +177,10 @@ describe("plan facts", () => {
     });
   });
 
-  it("stepStores: every reached storage with its reasons", async () => {
-    const { body, sys, ordering } = await load(BLOCK);
+  it("sendStores: every reached storage with its reasons", async () => {
+    const { body, sys, ordering } = await load(`${BLOCK}\n${LONE}`);
     const api = sys.deployables.find((d) => d.name === "api")!;
-    const stores = stepStores(sendsIn(body), ordering, api, sys, true);
+    const stores = sendStores(sendsIn(body), ordering, api, sys, true);
     expect([...stores.keys()]).toEqual(["pg"]);
     expect(stores.get("pg")!.map((r) => [r.kind, r.via, r.resource])).toEqual([
       ["own-state", "Ordering", "os"],
@@ -213,7 +208,7 @@ describe("validators", () => {
 
   it("refuses an unknown record, an unknown field and a missing field", async () => {
     const diags = await codesFor(
-      `          step a { send Nope { } } final\n          step b { send Reserve { qty: 1, extra: 2 } } final\n          step c { send Reserve { } } final`,
+      `          send Nope { }\n          send Reserve { qty: 1, extra: 2 }\n          send Reserve { }`,
     );
     const msgs = diags.filter((d) => d.code === "loom.workflow-send-record").map((d) => d.message);
     expect(msgs).toHaveLength(3);
@@ -224,7 +219,7 @@ describe("validators", () => {
 
   it("refuses a record caught by several handlers, and a bound send of a handler without a result", async () => {
     const diags = await codesFor(
-      `          step a { send Audit { qty: 1 } } final\n          step b { let x = send Release { qty: 1 } } final`,
+      `          send Audit { qty: 1 }\n          let x = send Release { qty: 1 }`,
     );
     const msgs = diags.filter((d) => d.code === "loom.workflow-send-handler").map((d) => d.message);
     expect(msgs).toHaveLength(2);
@@ -233,68 +228,40 @@ describe("validators", () => {
   });
 
   it("refuses an unmatched value-or-error result", async () => {
-    const diags = await codesFor(`          step a { let r = send Reserve { qty: 1 } } final`);
+    const diags = await codesFor(`          let r = send Reserve { qty: 1 }`);
     const hits = diags.filter((d) => d.code === "loom.workflow-send-result-unmatched");
     expect(hits).toHaveLength(1);
     expect(hits[0]!.message).toContain("can answer 'OutOfStock'");
   });
 
-  it("requires undo or final on a committed step that something follows", async () => {
-    const diags = await codesFor(`          step a { send Release { qty: 1 } }\n${LONE}`);
-    const hits = diags.filter((d) => d.code === "loom.workflow-step-undo-required");
-    expect(hits.map((d) => d.message)).toEqual([
-      expect.stringContaining("step 'a' commits on its own"),
-    ]);
-    // In a transactional workflow the step joins the body's transaction.
-    const joined = await codesFor(`          step a { send Release { qty: 1 } }\n${LONE}`, {
-      header: " transactional",
-    });
-    expect(joined.map((d) => d.code)).not.toContain("loom.workflow-step-undo-required");
-  });
-
-  it("refuses two steps of one workflow with the same name, wherever they sit", async () => {
-    const diags = await codesFor(
-      `          step a { send Release { qty: 1 } } final\n          if qty > 1 {\n            step a { send Release { qty: 2 } } final\n          }`,
-    );
+  it("requires `transactional` of a command create that sends a command, not a query", async () => {
+    const diags = await codesFor(LONE, { header: "" });
     expect(
-      diags.filter((d) => d.code === "loom.workflow-step-duplicate").map((d) => d.message),
-    ).toEqual([expect.stringContaining("two steps are named 'a'")]);
-    // Two lone sends of one record are two steps named after the record; only
-    // a written `step` name must be unique.
-    const lone = await codesFor(
-      `          send Release { qty: 1 }\n          send Release { qty: 2 }`,
-    );
-    expect(lone.map((d) => d.code)).not.toContain("loom.workflow-step-duplicate");
+      diags.filter((d) => d.code === "loom.workflow-implicit-transaction").map((d) => d.message),
+    ).toEqual([expect.stringContaining("its create sends a command")]);
+    const query = await codesFor(`          let s = send Stock { sku: "a" }`, { header: "" });
+    expect(query.map((d) => d.code)).not.toContain("loom.workflow-implicit-transaction");
+    const held = await codesFor(LONE, { header: " transactional" });
+    expect(held.map((d) => d.code)).not.toContain("loom.workflow-implicit-transaction");
   });
 
-  it("accepts a step inside a branch and a non-send statement inside a step", async () => {
+  it("accepts a send inside a branch", async () => {
     const diags = await codesFor(
-      `          if qty > 1 {\n            step a { let y = qty + 1  send Release { qty: y } } final\n          }\n          send Release { qty: 1 }`,
+      `          if qty > 1 {\n            let y = qty + 1\n            send Release { qty: y }\n          }\n          send Release { qty: 1 }`,
     );
     const errors = diags.filter((d) => d.severity === "error").map((d) => d.code);
     expect(errors).toEqual(["loom.handler-duplicate"]);
   });
 
-  it("a nested committed step owes undo or final when the enclosing body goes on", async () => {
-    const diags = await codesFor(
-      `          if qty > 1 {\n            step a { send Release { qty: 1 } }\n          }\n${LONE}`,
-    );
-    expect(
-      diags.filter((d) => d.code === "loom.workflow-step-undo-required").map((d) => d.message),
-    ).toEqual([expect.stringContaining("step 'a' commits on its own")]);
-  });
-
-  it("refuses a send to another deployable: in a step it cannot join, alone it needs the outbox", async () => {
-    const inStep = await codesFor(
-      `          step bill { send Billing.Charge { amount: 1 } } final`,
-      {
-        billingHost: "billing",
-      },
-    );
-    expect(inStep.map((d) => d.code)).toContain("loom.workflow-step-cross-storage");
-    expect(inStep.map((d) => d.code)).not.toContain("loom.workflow-send-outbox-unsupported");
+  it("refuses a send to another deployable: in a transactional body it cannot join, in any other it needs the outbox", async () => {
+    const held = await codesFor(`          send Billing.Charge { amount: 1 }`, {
+      billingHost: "billing",
+    });
+    expect(held.map((d) => d.code)).toContain("loom.workflow-step-cross-storage");
+    expect(held.map((d) => d.code)).not.toContain("loom.workflow-send-outbox-unsupported");
     const alone = await codesFor(`          send Billing.Charge { amount: 1 }`, {
       billingHost: "billing",
+      header: "",
     });
     const hit = alone.find((d) => d.code === "loom.workflow-send-outbox-unsupported");
     expect(hit?.message).toContain("'api' does not host context 'Billing'");
@@ -303,9 +270,10 @@ describe("validators", () => {
     expect(hit?.message).toContain("an event it listens to");
   });
 
-  it("a send to another database of the deployable runs by itself, with a hint; a step or a transactional body refuses it", async () => {
+  it("a send to another database of the deployable runs by itself, with a hint; a transactional body refuses it", async () => {
     const alone = await load(`          send Billing.Charge { amount: 1 }`, {
       billingStorage: true,
+      header: "",
     });
     const send = alone.wf.creates[0]!.statements[0] as Extract<WorkflowStmtIR, { kind: "send" }>;
     const api = alone.sys.deployables.find((d) => d.name === "api")!;
@@ -322,21 +290,21 @@ describe("validators", () => {
     const hint = alone.ir.find((d) => d.code === "loom.effect-in-transaction");
     expect(hint?.message).toContain("commits in database 'api_ledger' by itself");
 
-    const inStep = await codesFor(
-      `          step bill { send Billing.Charge { amount: 1 } } final`,
-      {
-        billingStorage: true,
-      },
-    );
-    expect(inStep.find((d) => d.code === "loom.workflow-step-cross-storage")?.message).toContain(
-      "Billing.Charge (another database of 'api', which commits by itself)",
-    );
     const transactional = await codesFor(`          send Billing.Charge { amount: 1 }`, {
       billingStorage: true,
       header: " transactional",
     });
     expect(transactional.map((d) => d.code)).toContain("loom.workflow-step-cross-storage");
     expect(transactional.map((d) => d.code)).not.toContain("loom.effect-in-transaction");
+    // The effect-keyed send renders on drizzle only.
+    const mikro = await codesFor(`          send Billing.Charge { amount: 1 }`, {
+      billingStorage: true,
+      header: "",
+      platform: "node { persistence: mikroorm }",
+    });
+    expect(
+      mikro.find((d) => d.code === "loom.datasource-several-databases-unsupported")?.message,
+    ).toContain("renders on `persistence: drizzle` only");
 
     const shared = await load(`          send Billing.Charge { amount: 1 }`);
     const sharedApi = shared.sys.deployables.find((d) => d.name === "api")!;
@@ -353,11 +321,11 @@ describe("validators", () => {
           "commandHandler ReleaseHandler(cmd: Release) { }",
           "      command StartChild { qty: int }",
           "      workflow Child { create(c: StartChild) { } }",
-          "      aggregate Item with crudish { n: int }",
-          "      repository Items for Item { }",
+          "      aggregate Item has crud { n: int }",
+          "     ",
           "      query Page { n: int }",
           "      queryHandler PageHandler(q: Page): Item paged {",
-          "        let r = Items.all()",
+          "        let r = Item.all()",
           "        return r",
           "      }",
         ].join("\n"),
@@ -424,8 +392,8 @@ describe("validators", () => {
 system S { subdomain M { context C {
   command Go { n: int }
   commandHandler GoHandler(cmd: Go) { }
-  aggregate A with crudish { n: int  operation bump() { send Go { n: 1 } } }
+  aggregate A has crud { n: int  operation bump() { send Go { n: 1 } } }
 } } }`);
-    expect(op.errors.join("\n")).toContain("a `send` or `step` sits in operation 'bump'");
+    expect(op.errors.join("\n")).toContain("a `send` sits in operation 'bump'");
   });
 });

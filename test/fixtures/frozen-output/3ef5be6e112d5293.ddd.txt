@@ -12,19 +12,18 @@
 // `sum / count`).
 system DecimalCallReductions {
   subdomain Matching {
-    context Matching with scaffoldHandlers {
+    context Matching has handlers {
       valueObject Attribute {
         name: string
         weight: decimal
       }
 
-      aggregate Provider with crudish {
+      aggregate Provider has crud {
         name: string
         attributes: Attribute[]
 
         function boosted(a: Attribute): decimal = a.weight * 2
       }
-      repository Providers for Provider { }
 
       domainService Scoring {
         operation weightOf(a: Attribute): decimal {
@@ -52,7 +51,7 @@ system DecimalCallReductions {
 
       workflow scoreProvider {
         create(provider: Provider id): ScoreCard id {
-          let p = Providers.get(provider)
+          let p = Provider.get(provider)
           let card = ScoreCard.create(provider: provider, label: p.name, total: Scoring.total(p), mean: Scoring.mean(p), boosted: Scoring.boostedTotal(p))
           return card.id
         }
@@ -60,7 +59,7 @@ system DecimalCallReductions {
     }
   }
 
-  api MatchingApi with scaffoldApi(of: Matching)
+  api MatchingApi has routes(of: Matching)
   storage primary { type: postgres }
   resource matchingState { for: Matching, kind: state, use: primary }
   deployable d {

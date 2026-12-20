@@ -1,4 +1,4 @@
-// The crudish `update` is a JSON Merge Patch (RFC 7396, RS-47): a key the body
+// The crud `update` is a JSON Merge Patch (RFC 7396, RS-47): a key the body
 // leaves out keeps the stored value, `null` clears an optional field, and a
 // value sets it.  `null` on a REQUIRED field is refused at the wire (422,
 // `"<field> is required"`) — a merge patch can remove only what may be absent.
@@ -22,13 +22,13 @@
 // that leaves `title` out.
 system MergePatchUpdate {
   subdomain Work {
-    context Desk with scaffoldHandlers {
+    context Desk has handlers {
       enum Priority { Low, High }
       valueObject Span {
         start: int
         end: int
       }
-      aggregate Memo with crudish {
+      aggregate Memo has crud {
         title: string
         note: string?
         pages: int
@@ -41,10 +41,9 @@ system MergePatchUpdate {
         invariant pagesCannotNegative: pages >= 0
         invariant memoHasAtLeast: minPages <= pages
       }
-      repository Memos for Memo { }
     }
   }
-  api DeskApi with scaffoldApi(of: Work)
+  api DeskApi has routes(of: Work)
   storage primary { type: postgres }
   resource deskState { for: Desk, kind: state, use: primary }
   deployable d {

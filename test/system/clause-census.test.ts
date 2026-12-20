@@ -18,7 +18,7 @@
 //
 // WHAT IT MEASURES, precisely: the surface fixtures AUTHOR, from a raw parse —
 // not the surface the pipeline eventually sees. A macro-expanded model contains
-// far more (every `with scaffold(...)` synthesizes pages, areas and menus), and
+// far more (every `has scaffold(...)` synthesizes pages, areas and menus), and
 // that is the point: a clause reachable ONLY through expansion has no
 // hand-written witness, so the emit path a human would take is unexercised.
 //
@@ -99,6 +99,8 @@ function censusByFile(): Map<string, Map<string, number>> {
 // §82 shape. Entries leave by gaining a fixture, not by being deleted.
 // ---------------------------------------------------------------------------
 const UNAUTHORED_CLAUSES: Record<string, string> = {
+  // The removed `as tenant o { … }` spelling parses only to be refused.
+  AsTenantStmt: "`as tenant o { … }` is a removed spelling, refused by `loom.removed-as-tenant`",
   // `Area` LEFT this register, the way an entry is supposed to: it gained a
   // fixture, not a deletion. `web/src/examples/dashboard-system.ddd` now
   // hand-authors `area Ops { page Dashboard … area Billing { page Invoices … } }`
@@ -115,15 +117,37 @@ const UNAUTHORED_CLAUSES: Record<string, string> = {
   // `test/generator/page-emit-identity.test.ts` + `test/ir/ui-page-identity-gate.test.ts`.
   //
   // Macro arguments of int kind. The stdlib macros in use take bools, refs and
-  // one string (`crudish(updateOnly: true)`, `scaffoldGet(of: X, key: "k")`), so
+  // one string (`crud(updateOnly: true)`, `getHandler(of: X, key: "k")`), so
   // the int arm of `MacroArgValue` has never been parsed from a fixture.
-  MacroArgInt: "no fixture passes an INT macro argument (`with m(n: 2)`)",
+  MacroArgInt: "no fixture passes an INT macro argument (`has m(n: 2)`)",
+  TenancyDecl: "the removed `tenancy by` line: it parses only to raise `loom.removed-tenancy-by`",
+  ImplementsDecl:
+    "the removed `implements <Cap>` member still parses so it can be refused (`loom.removed-implements`); no corpus fixture writes one",
+  Repository:
+    "the removed `repository` declaration still parses so it can be refused (`loom.removed-repository`); no corpus fixture writes one",
   // A storage `connection:` clause parses but no backend reads it, so every
   // authored form is refused (`loom.reserved-not-emitted`, an error).
+  // The removed `layout` and `menu { }` spellings still parse so the validator can
+  // refuse them (`loom.removed-layout`, `loom.removed-menu`); no fixture may author
+  // them, and the one that proves the refusal does not count as authoring.
+  Layout: "the removed `layout <Name> { … }` declaration, refused by loom.removed-layout",
+  LayoutMainSlot: "slot of the removed `layout` declaration",
+  LayoutNamedSlot: "slot of the removed `layout` declaration",
+  LayoutProp: "the removed page property `layout:`, refused by loom.removed-layout",
+  MenuBlock: "the removed ui-level `menu { }` block, refused by loom.removed-menu",
+  MenuLink: "link of the removed `menu { }` block",
+  MenuLinkProp: "property of a link of the removed `menu { }` block",
+  MenuMetaEntry: "entry of the page menu metadata the scaffold macros synthesise; never written",
+  MenuSection: "section of the removed `menu { }` block",
+  PageMenuMeta:
+    "page menu metadata only the scaffold macros synthesise; written, it is refused by loom.removed-menu",
   EnvConnectionSource: "storage `connection: env(…)` is reserved and not emitted",
   LiteralConnectionSource: "storage `connection: literal(…)` is reserved and not emitted",
   SecretConnectionSource: "storage `connection: secret(…)` is reserved and not emitted",
   ServiceConnectionSource: "storage `connection: service(…)` is reserved and not emitted",
+  // Workflow steps come in a later language version: every authored form is
+  // refused (`loom.workflow-steps-later-version`, an error).
+  StepStmt: "workflow `step`, `undo` and `final` are refused as a later language version",
 };
 
 describe("clause census — what the corpus authors, and what it never does", () => {

@@ -1,4 +1,4 @@
-// `with appendOnly`: a row is written once.  The capability is prelude source,
+// `is appendOnly`: a row is written once.  The capability is prelude source,
 // `precondition onUpdate, onDelete false else Immutable`, so the store refuses
 // every UPDATE and DELETE of the table's rows atomically with the write.
 //
@@ -10,17 +10,16 @@
 //     saves it changed, answers 409 `Immutable` and the row stands.
 system AppendOnlyLedger {
   subdomain Books {
-    context Ledger with scaffoldHandlers {
-      aggregate Entry with appendOnly {
+    context Ledger has handlers {
+      aggregate Entry is appendOnly {
         memo: string
         amount: int
         create(memo: string, amount: int) { }
       }
-      repository Entries for Entry { }
       commandHandler Amend(entryId: Entry id, memo: string): Entry id extern;
     }
   }
-  api BooksApi with scaffoldApi(of: Books) {
+  api BooksApi has routes(of: Books) {
     route POST "/amendments" -> Ledger.Amend
   }
   storage pg { type: postgres }

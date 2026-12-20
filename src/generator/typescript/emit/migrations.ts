@@ -156,7 +156,7 @@ const RUNTIME_GRANTS_MANIFEST = "runtime-grants.json";
  *  precondition is the constant `false`, whichever capability spells it): the
  *  runtime role keeps SELECT and INSERT on them, and loses the refused verb.
  *  Read from the plan fact, so a `precondition onUpdate false` and
- *  `with appendOnly` revoke alike. */
+ *  `is appendOnly` revoke alike. */
 function renderRuntimeGrants(
   chains: ReturnType<typeof chainHistories>,
   sys: Pick<SystemIR, "subdomains" | "deployables" | "dataSources"> | undefined,
@@ -554,8 +554,13 @@ async function migrateChain(em: EntityManager, root: string, chain: string, sche
   }
 }
 
-export async function migrate(em: EntityManager, config: { migrationsFolder: string }): Promise<void> {
-  for (const chain of readChains(config.migrationsFolder)) {
+// \`database\` names the database \`em\` connects to on a deployable with several:
+// only the chains that go in it are applied there.
+export async function migrate(em: EntityManager, config: { migrationsFolder: string; database?: string }): Promise<void> {
+  const chains = readChains(config.migrationsFolder).filter(
+    (c) => config.database === undefined || c.databases === undefined || c.databases.includes(config.database),
+  );
+  for (const chain of chains) {
     await migrateChain(em, config.migrationsFolder, chain.folder, chain.schema);
   }
 }

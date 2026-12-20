@@ -23,7 +23,6 @@ const SYSTEM = (body: string) => `
           }
           operation reschedule(to: datetime = this.eta) { eta := to }
         }
-        repository Shipments for Shipment { }
       }
     }
     ui WebApp {

@@ -3,7 +3,7 @@
 // from its metadata — the dispatching frame's event origin — stamps the row
 // with `tenant_id`, keys it by `(tenant_id, <key>)`, and every read
 // route applies the tenant floor against the request principal.  A fold over
-// `crossTenant` producers only (`Bookings`) keeps the unscoped shape.
+// shared events only (`Bookings`) keeps the unscoped shape.
 //
 // Also the event-origin accuracy folds depend on: a buffered dispatch runs in
 // the frame the event was raised in (dotnet `DomainEventDeferral`, node
@@ -114,9 +114,12 @@ function withoutLedger(src: string): string {
     .replace(/ {6}aggregate Ledger persistedAs[\s\S]*?\n {6}}\n/, "")
     .replace(/ {6}workflow topUp \{[\s\S]*?\n {6}}\n/, "")
     .replace("        on(e: Deposited) { deposited := e.amount }\n", "")
-    .replace("      repository Ledgers for Ledger { }\n", "")
-    .replace("      event Opened { ledger: Ledger id, owner: string }\n", "")
-    .replace("      event Deposited { ledger: Ledger id, acct: Acct id, amount: int }\n", "")
+    .replace("     \n", "")
+    .replace("      event Opened is tenantOwned { ledger: Ledger id, owner: string }\n", "")
+    .replace(
+      "      event Deposited is tenantOwned { ledger: Ledger id, acct: Acct id, amount: int }\n",
+      "",
+    )
     .replace("  resource mainLog { for: Main, kind: eventLog, use: pg }\n", "")
     .replace(
       "dataSources: [mainState, mainLog, registryState]",

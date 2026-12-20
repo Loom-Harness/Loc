@@ -159,6 +159,11 @@ export async function generateSystemFilesPyRoles(
   return withLegacyPyPaths(await generateSystemFiles(source, options));
 }
 
+/** A token in a multi-backend fixture standing for ` unchecked` on the node
+ *  variant only: a cross-deployable `X id` must say `unchecked` where it is
+ *  checked-or-refused (node), and a frozen backend refuses the marker. */
+export const UNCHECKED_ON_NODE = "__UNCHECKED_ON_NODE__";
+
 /**
  * One model, shown on several backends.  A context belongs to exactly one
  * deployable, so a fixture that compares backends declares ONE backend
@@ -179,7 +184,14 @@ export async function generateSystemFilesOnBackends(
 ): Promise<Map<string, string>> {
   const merged = new Map<string, string>();
   for (const [platform, name] of Object.entries(names) as [AnyBackendPlatform, string][]) {
-    const variant = renameDeployable(onBackend(source, deployable, platform), deployable, name);
+    const variant = renameDeployable(
+      onBackend(source, deployable, platform).replaceAll(
+        UNCHECKED_ON_NODE,
+        platform === "node" ? " unchecked" : "",
+      ),
+      deployable,
+      name,
+    );
     for (const [k, v] of await generateSystemFiles(variant, options)) {
       if (!merged.has(k)) merged.set(k, v);
     }
@@ -398,14 +410,14 @@ export async function generateBackendFiles(
   if (names.length === 0) {
     throw new Error("generateBackendFiles: the fixture declares no `context Name { … }` block");
   }
-  // `scaffoldApi(of: Fixture)` routes each context through the handlers
-  // `scaffoldHandlers` writes there.
+  // `routes(of: Fixture)` routes each context through the handlers
+  // `handlers` writes there.
   contexts = contexts.replace(
     /\bcontext\s+([A-Z]\w*)(?:\s+with\s+([^{]*?))?\s*\{/g,
     (whole, name: string, calls?: string) =>
-      calls && /\bscaffoldHandlers\b/.test(calls)
+      calls && /\bhandlers\b/.test(calls)
         ? whole
-        : `context ${name} with scaffoldHandlers${calls ? `, ${calls.trim()}` : ""} {`,
+        : `context ${name} has handlers${calls ? `, ${calls.trim()}` : ""} {`,
   );
   const eventLog = /persistedAs:\s*eventLog/.test(contexts);
   const resources = names.flatMap((c) => [
@@ -419,7 +431,7 @@ export async function generateBackendFiles(
     "  subdomain Fixture {",
     contexts,
     "  }",
-    "  api FixtureApi with scaffoldApi(of: Fixture)",
+    "  api FixtureApi has routes(of: Fixture)",
     "  storage pg { type: postgres }",
     ...resources,
     "  deployable app {",

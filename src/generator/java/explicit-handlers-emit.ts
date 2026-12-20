@@ -138,7 +138,7 @@ import {
   workflowBodyDerefNames,
 } from "./emit/workflow.js";
 import { JAVA_INSTANCE_READS_FIELD, javaInstanceReadsClass } from "./emit/workflow-instances.js";
-import { type SentRecordResolver, workflowBodies } from "./emit/workflow-steps.js";
+import { type SentRecordResolver, workflowBodies } from "./emit/workflow-send.js";
 import {
   AUDIT_RECORDS_FIELD,
   HTTP_METRICS_FIELD,
@@ -355,7 +355,7 @@ function renderPagedRunHandlerClass(
   const sigParams = [params, "int page", "int pageSize", "String sort", "String dir"]
     .filter(Boolean)
     .join(", ");
-  // The handler's `requires` gates (`scaffoldPaged(requires:)` splices one) —
+  // The handler's `requires` gates (`pagedHandler(requires:)` splices one) —
   // a ForbiddenException (→ 403) before the read; a gate reading `currentUser`
   // resolves the actor through the injected accessor.
   const usesUser = pagedRunGatesUseCurrentUser(h);

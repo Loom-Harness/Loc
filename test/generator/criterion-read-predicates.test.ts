@@ -26,18 +26,15 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 const src = (platform: string) => `
 system X {
   subdomain S { context C {
-    aggregate Pokemon with crudish { name: string }
-    aggregate Trainer with crudish { name: string  party: Pokemon id[] }
-    aggregate Product with crudish { price: money  name: string }
-    repository Pokemons for Pokemon
-    repository Trainers for Trainer
-    repository Products for Product
+    aggregate Pokemon has crud { name: string }
+    aggregate Trainer has crud { name: string  party: Pokemon id[] }
+    aggregate Product has crud { price: money  name: string }
     criterion CheaperThan(limit: money, offset: int) of Product = this.price < limit
     criterion HasPoke(p: Pokemon id) of Trainer = this.party.contains(p)
     criterion NamedWith(p: Pokemon id, n: string) of Trainer = this.party.contains(p) && this.name == n
-    queryHandler Cheap(limit: money, offset: int): Product[] { let r = Products.all(CheaperThan(limit, offset)) return r }
-    queryHandler Owners(p: Pokemon id): Trainer[] { let x = Trainers.all(HasPoke(p)) return x }
-    queryHandler OwnersNamed(p: Pokemon id, n: string): Trainer[] { let x = Trainers.all(NamedWith(p, n)) return x }
+    queryHandler Cheap(limit: money, offset: int): Product[] { let r = Product.all(CheaperThan(limit, offset)) return r }
+    queryHandler Owners(p: Pokemon id): Trainer[] { let x = Trainer.all(HasPoke(p)) return x }
+    queryHandler OwnersNamed(p: Pokemon id, n: string): Trainer[] { let x = Trainer.all(NamedWith(p, n)) return x }
   } }
   storage p { type: postgres }
   resource r { for: C, kind: state, use: p }
@@ -67,10 +64,9 @@ describe("a whole value object as a criterion operand is refused", () => {
 system X {
   subdomain S { context C {
     valueObject RefId { code: string }
-    aggregate Order with crudish { ref: RefId  alt: RefId? }
-    repository Orders for Order
+    aggregate Order has crud { ref: RefId  alt: RefId? }
     criterion Q(r: RefId, c: string) of Order = ${body}
-    queryHandler H(r: RefId, c: string): Order[] { let x = Orders.all(Q(r, c)) return x }
+    queryHandler H(r: RefId, c: string): Order[] { let x = Order.all(Q(r, c)) return x }
   } }
   storage p { type: postgres }
   resource s { for: C, kind: state, use: p }
@@ -108,10 +104,9 @@ system X {
   subdomain S { context C {
     valueObject Inner { code: string }
     valueObject Meta { inner: Inner  alt: Inner?  label: string }
-    aggregate Req with crudish { meta: Meta }
-    repository Reqs for Req
+    aggregate Req has crud { meta: Meta }
     criterion Q(i: Inner, c: string) of Req = ${body}
-    queryHandler H(i: Inner, c: string): Req[] { let x = Reqs.all(Q(i, c)) return x }
+    queryHandler H(i: Inner, c: string): Req[] { let x = Req.all(Q(i, c)) return x }
   } }
   storage p { type: postgres }
   resource s { for: C, kind: state, use: p }

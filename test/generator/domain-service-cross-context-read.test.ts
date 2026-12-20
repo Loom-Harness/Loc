@@ -41,14 +41,12 @@ system Shop {
   subdomain Sales {
     context Billing {
       aggregate Customer { name: string  unique (name) }
-      repository Customers for Customer
     }
     context Ordering {
       aggregate Order { ref: string }
-      repository Orders for Order { }
       domainService Naming {
         operation isFree(r: string): bool {
-          return Customers.findBy(name: r) == null
+          return Customer.findBy(name: r) == null
         }
       }
     }
@@ -71,7 +69,7 @@ system Shop {
  * it renders for the unresolved cross-context receiver.  Captured by
  * generating this exact system on each backend:
  *
- *   TS      `return Customers.findBy(r) === null;` in a file importing nothing
+ *   TS      `return Customer.findBy(r) === null;` in a file importing nothing
  *           that defines `Customers`               → TS2304.
  *   .NET    `Customers.FindBy(r)` in a static class → CS0103.
  *   Java    `Customers.findBy(r)`                   → "cannot find symbol".

@@ -40,9 +40,6 @@ export interface UiIR {
    *  its resolved `store-field` refs + `store-action` calls.  Empty when the
    *  ui declares none. */
   stores: StoreIR[];
-  /** Optional ui-level menu block.  When undefined the sidebar is
-   *  derived from each page's `menuMeta` (see spec §11). */
-  menu?: MenuBlockIR;
   /** UI api parameters.  Each entry maps a local handle name (used in
    *  page bodies as `<handle>.<aggregate>.<op>`) to an api the system
    *  declares.  Composition is supplied by the deployable that
@@ -150,7 +147,7 @@ export interface UiNotificationIR {
  *  (hide, rename, expose subset, version). */
 export interface ApiIR {
   name: string;
-  /** The subdomain the api covers whole: `with scaffoldApi(of: S)` names it; empty when the api's surface is only its explicit
+  /** The subdomain the api covers whole: `has routes(of: S)` names it; empty when the api's surface is only its explicit
    *  routes. */
   sourceModule: string;
   /** URL slug style for lifecycle actions surfaced by this api.
@@ -181,7 +178,7 @@ export interface ApiIR {
  *  reaches is never stored: `routeHandler` (`src/ir/plan/route-handler.ts`)
  *  answers it, through `handlerFor` for a sent record. */
 export interface RouteIR {
-  /** The macro that wrote this route (`scaffoldApi`); absent for one the
+  /** The macro that wrote this route (`routes`); absent for one the
    *  author wrote. */
   origin?: OriginRef;
   /** HTTP method — `GET` | `POST` | `PUT` | `PATCH` | `DELETE`. */
@@ -203,14 +200,29 @@ export type RouteBindingIR =
       /** The fields the binding block takes from outside the path, query and
        *  JSON body. */
       binds: RouteBindIR[];
+      /** The `reply { … }` block: how fields of the handler's result record
+       *  ride the response.  Empty when the route answers plain JSON. */
+      reply: RouteReplyIR[];
     }
   | { kind: "handler"; context: string; handler: string };
 
+/** One entry of a route's `reply { … }` block: a result-record field that is
+ *  the whole response body with a media type, a response header, or the
+ *  attachment's file name. */
+export type RouteReplyIR =
+  | { field: string; target: "raw-body"; mediaType: string }
+  | { field: string; target: "header"; header: string }
+  | { field: string; target: "attachment" };
+
 /** One entry of a `send` route's binding block: a record field bound to the
- *  raw request body or to a named request header. */
+ *  raw request body, or to a request part named on the wire — a header, a
+ *  query parameter, a path placeholder, a form field or a multipart part. */
 export type RouteBindIR =
   | { field: string; source: "raw-body" }
-  | { field: string; source: "header"; header: string };
+  | { field: string; source: RouteNamedSource; wire: string };
+
+/** The request sources a binding names on the wire. */
+export type RouteNamedSource = "header" | "query" | "path" | "form" | "part";
 
 /** UI api parameter — local handle + which api it expects. */
 export interface UiApiParamIR {
@@ -220,31 +232,6 @@ export interface UiApiParamIR {
   apiName: string;
 }
 
-/** Per-page layout selector.  Three discriminator variants:
- *  - `{ kind: "preset", name: "default" }` — wrapped by the
- *    deployable's AppShell chrome (the v1 default behaviour).
- *  - `{ kind: "preset", name: "none" }` — mounted at the top of the
- *    router with no chrome at all (v1 escape hatch).
- *  - `{ kind: "named", ref: string }` — wrapped by a named `layout`
- *    SystemMember declared in the same system.  The
- *    React generator emits one `<X>Layout` component per declared
- *    `LayoutIR` and routes pages through the matching layout-route. */
-export type PageLayoutIR =
-  | { kind: "preset"; name: "default" | "none" }
-  | { kind: "named"; ref: string };
-
-/** A named `layout <Name> { … }` SystemMember.  Each slot's
- *  body is a single page-body-shaped `ExprIR` evaluated against the
- *  same walker-stdlib + user-component scope as a page body.  The
- *  `main` slot is implicit — it's the React Router `<Outlet />`
- *  position; every layout has exactly one `main` (validator enforces). */
-export interface LayoutIR {
-  name: string;
-  header?: ExprIR;
-  sidebar?: ExprIR;
-  footer?: ExprIR;
-}
-
 /** A page declaration: route + parameters + reactive state + body. */
 /** A page's `requires` is its auth gate, same syntax as on operations. */
 export interface PageIR extends Sourced, ReadGated {
@@ -252,7 +239,7 @@ export interface PageIR extends Sourced, ReadGated {
   params: ParamIR[];
   /** Path-with-`:params` from `route: "..."`.  Always set for pages
    *  written in source; scaffold-synthesised pages set it directly in
-   *  the `with scaffold(...)` macro. */
+   *  the `has scaffold(...)` macro. */
   route?: string;
   /** Optional title expression.  May interpolate state / data refs. */
   title?: ExprIR;
@@ -273,8 +260,8 @@ export interface PageIR extends Sourced, ReadGated {
   /** Single body expression.  Conditional rendering uses `match` in
    *  the expression engine, not a guarded-declaration form. */
   body?: ExprIR;
-  /** Per-page menu metadata.  Read by the menu emitter when
-   *  no explicit ui-level menu block is declared. */
+  /** Per-page menu metadata the scaffold macros set; the menu emitter reads
+   *  it for the generated default shell's sidebar. */
   menuMeta?: MenuMetaIR;
   /** Explicit emit path override for walker-rendered
    *  pages.  When set, the page-emitter writes the rendered TSX to
@@ -288,13 +275,6 @@ export interface PageIR extends Sourced, ReadGated {
    *  (`src/pages/<area-path>/<page>.tsx`); empty for a top-level
    *  page.  Each segment is the snake-cased area name. */
   area: string[];
-  /** Optional layout selector.  When undefined, the page receives
-   *  the deployable's default app-shell chrome.  See `PageLayoutIR`
-   *  for the preset value set; undefined is intentionally distinct
-   *  from `{ kind: "preset", name: "default" }` to preserve the
-   *  v2-named-layout-inheritance posture (a ui-level layout supplies
-   *  the default when the page doesn't declare one). */
-  layout?: PageLayoutIR;
   /** Optional static page metadata projected into the generated
    *  `index.html` shell — `<meta name="description">`,
    *  `<meta property="og:image">`, and `<link rel="canonical">`.
@@ -359,40 +339,9 @@ export interface StateFieldIR {
   init?: ExprIR;
 }
 
-/** Per-page sidebar metadata.  Bare entries — validator
- *  enforces the allowed key names (`section` / `label` / `order` /
- *  `hidden`).  Same shape as `ThemeIR`'s entries: bare key + typed
- *  value, with the validator policing the surface. */
+/** Per-page sidebar metadata the scaffold macros set, read by the generated
+ *  default shell: bare keys `section` / `label` / `order` / `hidden`, each
+ *  with a typed value. */
 export interface MenuMetaIR {
   entries: { name: string; value: ExprIR }[];
 }
-
-/** A `menu { section "S" { link Page, link "L" -> "url" } }` block. */
-export interface MenuBlockIR {
-  sections: MenuSectionIR[];
-}
-
-export interface MenuSectionIR {
-  label: string;
-  links: MenuLinkIR[];
-}
-
-export type MenuLinkIR =
-  | {
-      kind: "page";
-      pageName: string;
-      /** The linked page's route, captured from the resolved cross-reference.
-       *  Role-named scaffold pages share a `pageName` (`List`) across
-       *  aggregates, so the menu emitter keys on this unique route to find the
-       *  exact target page (e.g. `link Orders.List` → `/orders`).  Undefined
-       *  only when the reference didn't resolve. */
-      route?: string;
-      /** Override props (`label`, `order`).  Validator checks the
-       *  allowed key names. */
-      props: { name: string; value: ExprIR }[];
-    }
-  | {
-      kind: "external";
-      label: string;
-      url: string;
-    };

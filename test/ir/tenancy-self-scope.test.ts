@@ -1,6 +1,6 @@
 // Derived registry self-scope filter (multi-tenancy Phase 1b, capstone
 // decision 4 — https://github.com/Loom-Harness/Loc/blob/cadbe3ba12fb833565704cb9d628c8f41b2090a8/docs/old/proposals/multi-tenancy-design-note.md): under
-// `tenancy by user.<claim> of <Registry>`, enrichment appends
+// `tenancy using <Registry>` with `tenant: user.<claim>`, enrichment appends
 // `this.id == currentUser.<claim>` to the registry's `contextFilters`
 // (origin `TENANCY_SELF_SCOPE_ORIGIN`) — the `tenantId ≡ <Registry>.id`
 // identity, DERIVED from the declaration, never written by the author.
@@ -33,18 +33,17 @@ function findAgg(ir: LoomModel, name: string): AggregateIR {
 const TENANCY_SRC = `
   system Billder {
     user { id: guid  tenantId: string }
-    tenancy by user.tenantId of Organization
     subdomain Billing {
-      context Invoicing with scaffoldHandlers {
-        aggregate Invoice with tenantOwned { number: string }
-        aggregate Plan crossTenant { code: string }
-        repository Invoices for Invoice { }
+      tenancy using Organization
+      context Invoicing has handlers {
+        aggregate Invoice is tenantOwned { number: string }
+        aggregate Plan { code: string }
       }
-      context Accounts with scaffoldHandlers {
+      context Accounts has handlers {
         aggregate Organization { name: string }
-        repository Organizations for Organization { }
       }
     }
+    deployable api { platform: node contexts: [Invoicing, Accounts] port: 3000 auth: required tenant: user.tenantId serves: none }
   }
 `;
 
@@ -88,14 +87,13 @@ describe("registry self-scope filter (enrichment derivation)", () => {
     expect(plan.contextFilters).toEqual([]);
   });
 
-  it("derives nothing without a `tenancy by` declaration (same-named aggregate)", async () => {
+  it("derives nothing without a tenancy (same-named aggregate)", async () => {
     const ir = await buildLoomModel(`
       system Plain {
         user { id: guid  tenantId: string }
         subdomain Core {
           context Accounts {
             aggregate Organization { name: string }
-            repository Organizations for Organization { }
           }
         }
       }
@@ -107,17 +105,17 @@ describe("registry self-scope filter (enrichment derivation)", () => {
     const ir = await buildLoomModel(`
       system Billder {
         user { id: guid  tenantId: string }
-        tenancy by user.tenantId of Organization
         subdomain Billing {
-          context Accounts with scaffoldHandlers {
+          tenancy using Organization
+          context Accounts has handlers {
             aggregate Organization {
               name: string
               active: bool
               filter this.active
             }
-            repository Organizations for Organization { }
           }
         }
+        deployable api { platform: node contexts: [Accounts] port: 3000 auth: required tenant: user.tenantId serves: none }
       }
     `);
     const org = findAgg(ir, "Organization");
@@ -243,14 +241,13 @@ describe("registry filter trips the principal-filter auth gate", () => {
       `
       system Billder {
         user { id: guid  tenantId: string }
-        tenancy by user.tenantId of Organization
         subdomain Billing {
-          context Accounts with scaffoldHandlers {
+          tenancy using Organization
+          context Accounts has handlers {
             aggregate Organization { name: string }
-            repository Organizations for Organization { }
           }
         }
-        api BillingApi with scaffoldApi(of: Billing)
+        api BillingApi has routes(of: Billing)
         storage primary { type: postgres }
         resource accountsState { for: Accounts, kind: state, use: primary }
         deployable d {
@@ -259,6 +256,7 @@ describe("registry filter trips the principal-filter auth gate", () => {
           dataSources: [accountsState]
           serves: BillingApi
           port: 4000
+          tenant: user.tenantId
         }
       }
     `,

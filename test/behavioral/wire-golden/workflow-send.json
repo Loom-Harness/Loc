@@ -1,0 +1,730 @@
+{
+  "case": "workflow-send",
+  "oracle": "node",
+  "entries": [
+    {
+      "seq": 0,
+      "method": "POST",
+      "path": "/api/accounts",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 1,
+      "method": "POST",
+      "path": "/api/accounts",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 2,
+      "method": "POST",
+      "path": "/api/workflows/send_fails",
+      "status": 422,
+      "body": {
+        "code": "problem.domain-floor",
+        "detail": "Business rule violated",
+        "instance": "/api/workflows/send_fails",
+        "status": 422,
+        "title": "Unprocessable Entity",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 3,
+      "method": "GET",
+      "path": "/api/accounts/{id}",
+      "status": 200,
+      "body": {
+        "bal": 0,
+        "id": "<volatile:key>",
+        "last": 0,
+        "name": "a",
+        "rowVersion": 1
+      }
+    },
+    {
+      "seq": 4,
+      "method": "GET",
+      "path": "/api/entries",
+      "status": 200,
+      "body": {
+        "items": [],
+        "page": 1,
+        "pageSize": 20,
+        "total": 0,
+        "totalPages": 0
+      }
+    },
+    {
+      "seq": 5,
+      "method": "POST",
+      "path": "/api/workflows/tx_fails",
+      "status": 422,
+      "body": {
+        "code": "problem.domain-floor",
+        "detail": "Business rule violated",
+        "instance": "/api/workflows/tx_fails",
+        "status": 422,
+        "title": "Unprocessable Entity",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 6,
+      "method": "GET",
+      "path": "/api/accounts/{id}",
+      "status": 200,
+      "body": {
+        "bal": 0,
+        "id": "<volatile:key>",
+        "last": 0,
+        "name": "a",
+        "rowVersion": 1
+      }
+    },
+    {
+      "seq": 7,
+      "method": "GET",
+      "path": "/api/entries",
+      "status": 200,
+      "body": {
+        "items": [],
+        "page": 1,
+        "pageSize": 20,
+        "total": 0,
+        "totalPages": 0
+      }
+    },
+    {
+      "seq": 8,
+      "method": "POST",
+      "path": "/api/workflows/tx_ok",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 9,
+      "method": "GET",
+      "path": "/api/accounts/{id}",
+      "status": 200,
+      "body": {
+        "bal": 5,
+        "id": "<volatile:key>",
+        "last": 0,
+        "name": "a",
+        "rowVersion": 3
+      }
+    },
+    {
+      "seq": 10,
+      "method": "GET",
+      "path": "/api/entries",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "id": "<volatile:key>",
+            "n": 2,
+            "rowVersion": 1
+          },
+          {
+            "id": "<volatile:key>",
+            "n": 3,
+            "rowVersion": 1
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 11,
+      "method": "POST",
+      "path": "/api/workflows/tolerant",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 12,
+      "method": "GET",
+      "path": "/api/accounts/{id}",
+      "status": 200,
+      "body": {
+        "bal": 7,
+        "id": "<volatile:key>",
+        "last": 0,
+        "name": "a",
+        "rowVersion": 5
+      }
+    },
+    {
+      "seq": 13,
+      "method": "GET",
+      "path": "/api/accounts/{id}",
+      "status": 200,
+      "body": {
+        "bal": 7,
+        "id": "<volatile:key>",
+        "last": 0,
+        "name": "a",
+        "rowVersion": 5
+      }
+    },
+    {
+      "seq": 14,
+      "method": "POST",
+      "path": "/api/workflows/tolerant",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 15,
+      "method": "GET",
+      "path": "/api/accounts/{id}",
+      "status": 200,
+      "body": {
+        "bal": 6,
+        "id": "<volatile:key>",
+        "last": 3,
+        "name": "a",
+        "rowVersion": 8
+      }
+    },
+    {
+      "seq": 16,
+      "method": "GET",
+      "path": "/api/accounts/{id}",
+      "status": 200,
+      "body": {
+        "bal": 6,
+        "id": "<volatile:key>",
+        "last": 3,
+        "name": "a",
+        "rowVersion": 8
+      }
+    },
+    {
+      "seq": 17,
+      "method": "GET",
+      "path": "/api/entries",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "id": "<volatile:key>",
+            "n": 2,
+            "rowVersion": 1
+          },
+          {
+            "id": "<volatile:key>",
+            "n": 3,
+            "rowVersion": 1
+          },
+          {
+            "id": "<volatile:key>",
+            "n": 1,
+            "rowVersion": 1
+          },
+          {
+            "id": "<volatile:key>",
+            "n": 1,
+            "rowVersion": 1
+          },
+          {
+            "id": "<volatile:key>",
+            "n": 1,
+            "rowVersion": 1
+          },
+          {
+            "id": "<volatile:key>",
+            "n": 1,
+            "rowVersion": 1
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 6,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 18,
+      "method": "POST",
+      "path": "/api/workflows/doubled",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 19,
+      "method": "GET",
+      "path": "/api/accounts/{id}",
+      "status": 200,
+      "body": {
+        "bal": 14,
+        "id": "<volatile:key>",
+        "last": 3,
+        "name": "a",
+        "rowVersion": 9
+      }
+    },
+    {
+      "seq": 20,
+      "method": "GET",
+      "path": "/api/entries",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "id": "<volatile:key>",
+            "n": 2,
+            "rowVersion": 1
+          },
+          {
+            "id": "<volatile:key>",
+            "n": 3,
+            "rowVersion": 1
+          },
+          {
+            "id": "<volatile:key>",
+            "n": 1,
+            "rowVersion": 1
+          },
+          {
+            "id": "<volatile:key>",
+            "n": 1,
+            "rowVersion": 1
+          },
+          {
+            "id": "<volatile:key>",
+            "n": 1,
+            "rowVersion": 1
+          },
+          {
+            "id": "<volatile:key>",
+            "n": 1,
+            "rowVersion": 1
+          },
+          {
+            "id": "<volatile:key>",
+            "n": 8,
+            "rowVersion": 1
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 7,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 21,
+      "method": "POST",
+      "path": "/api/workflows/collect",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 22,
+      "method": "GET",
+      "path": "/api/accounts/{id}",
+      "status": 200,
+      "body": {
+        "bal": 24,
+        "id": "<volatile:key>",
+        "last": 3,
+        "name": "a",
+        "rowVersion": 10
+      }
+    },
+    {
+      "seq": 23,
+      "method": "GET",
+      "path": "/api/accounts/{id}",
+      "status": 200,
+      "body": {
+        "bal": 20,
+        "id": "<volatile:key>",
+        "last": 0,
+        "name": "b",
+        "rowVersion": 2
+      }
+    },
+    {
+      "seq": 24,
+      "method": "GET",
+      "path": "/api/entries",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "id": "<volatile:key>",
+            "n": 2,
+            "rowVersion": 1
+          },
+          {
+            "id": "<volatile:key>",
+            "n": 3,
+            "rowVersion": 1
+          },
+          {
+            "id": "<volatile:key>",
+            "n": 1,
+            "rowVersion": 1
+          },
+          {
+            "id": "<volatile:key>",
+            "n": 1,
+            "rowVersion": 1
+          },
+          {
+            "id": "<volatile:key>",
+            "n": 1,
+            "rowVersion": 1
+          },
+          {
+            "id": "<volatile:key>",
+            "n": 1,
+            "rowVersion": 1
+          },
+          {
+            "id": "<volatile:key>",
+            "n": 8,
+            "rowVersion": 1
+          },
+          {
+            "id": "<volatile:key>",
+            "n": 10,
+            "rowVersion": 1
+          },
+          {
+            "id": "<volatile:key>",
+            "n": 20,
+            "rowVersion": 1
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 9,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 25,
+      "method": "POST",
+      "path": "/api/workflows/withdraw",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 26,
+      "method": "GET",
+      "path": "/api/accounts/{id}",
+      "status": 200,
+      "body": {
+        "bal": 24,
+        "id": "<volatile:key>",
+        "last": -1,
+        "name": "a",
+        "rowVersion": 11
+      }
+    },
+    {
+      "seq": 27,
+      "method": "POST",
+      "path": "/api/workflows/withdraw",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 28,
+      "method": "GET",
+      "path": "/api/accounts/{id}",
+      "status": 200,
+      "body": {
+        "bal": 20,
+        "id": "<volatile:key>",
+        "last": 4,
+        "name": "a",
+        "rowVersion": 12
+      }
+    },
+    {
+      "seq": 29,
+      "method": "GET",
+      "path": "/api/accounts/{id}",
+      "status": 200,
+      "body": {
+        "bal": 20,
+        "id": "<volatile:key>",
+        "last": 4,
+        "name": "a",
+        "rowVersion": 12
+      }
+    },
+    {
+      "seq": 30,
+      "method": "POST",
+      "path": "/api/accounts",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 31,
+      "method": "POST",
+      "path": "/api/accounts/{id}/credit",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 32,
+      "method": "GET",
+      "path": "/api/workflows/noter/instances/{id}",
+      "status": 200,
+      "body": {
+        "a": "<uuid>"
+      }
+    },
+    {
+      "seq": 33,
+      "method": "GET",
+      "path": "/api/workflows/noter/instances",
+      "status": 200,
+      "body": [
+        {
+          "a": "<uuid>"
+        },
+        {
+          "a": "<uuid>"
+        },
+        {
+          "a": "<uuid>"
+        }
+      ]
+    },
+    {
+      "seq": 34,
+      "method": "POST",
+      "path": "/api/accounts/{id}/debit",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 35,
+      "method": "POST",
+      "path": "/api/accounts/{id}/set_last",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 36,
+      "method": "POST",
+      "path": "/api/accounts/{id}/take",
+      "status": 200,
+      "body": {
+        "type": "int",
+        "value": 0
+      }
+    },
+    {
+      "seq": 37,
+      "method": "POST",
+      "path": "/api/accounts/{id}/take",
+      "status": 409,
+      "body": {
+        "code": "Ledger.Short.message",
+        "detail": "Short",
+        "have": 0,
+        "instance": "/api/accounts/{id}/take",
+        "params": {
+          "have": 0
+        },
+        "status": 409,
+        "title": "Short",
+        "type": "/errors/short"
+      }
+    },
+    {
+      "seq": 38,
+      "method": "POST",
+      "path": "/api/accounts/{id}/update",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 39,
+      "method": "GET",
+      "path": "/api/accounts",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "bal": 20,
+            "id": "<volatile:key>",
+            "last": 4,
+            "name": "a",
+            "rowVersion": 12
+          },
+          {
+            "bal": 20,
+            "id": "<volatile:key>",
+            "last": 0,
+            "name": "b",
+            "rowVersion": 2
+          },
+          {
+            "bal": 1,
+            "id": "<volatile:key>",
+            "last": 7,
+            "name": "c2",
+            "rowVersion": 6
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 3,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 40,
+      "method": "POST",
+      "path": "/api/entries",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 41,
+      "method": "GET",
+      "path": "/api/entries/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "n": 0,
+        "rowVersion": 1
+      }
+    },
+    {
+      "seq": 42,
+      "method": "POST",
+      "path": "/api/entries/{id}/update",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 43,
+      "method": "DELETE",
+      "path": "/api/entries/{id}",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 44,
+      "method": "DELETE",
+      "path": "/api/accounts/{id}",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 45,
+      "method": "DELETE",
+      "path": "/api/accounts/{id}",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 46,
+      "method": "DELETE",
+      "path": "/api/accounts/{id}",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 47,
+      "method": "PATCH",
+      "path": "/api/accounts",
+      "status": 405,
+      "body": {
+        "code": "problem.method-not-allowed",
+        "detail": "method PATCH is not supported for /api/accounts",
+        "instance": "/api/accounts",
+        "status": 405,
+        "title": "Method Not Allowed",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 48,
+      "method": "GET",
+      "path": "/__loom_no_such_path",
+      "status": 404,
+      "body": {
+        "code": "problem.no-route",
+        "detail": "no route for GET /__loom_no_such_path",
+        "instance": "/__loom_no_such_path",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 49,
+      "method": "POST",
+      "path": "/api/accounts",
+      "status": 400,
+      "body": {
+        "code": "problem.malformed-body",
+        "detail": "Malformed JSON in request body",
+        "instance": "/api/accounts",
+        "status": 400,
+        "title": "Bad Request",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 50,
+      "method": "GET",
+      "path": "/api/workflows/noter/instances/{id}",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Noter {id} not found",
+        "instance": "/api/workflows/noter/instances/{id}",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 51,
+      "method": "POST",
+      "path": "/api/accounts/{id}/credit",
+      "status": 422,
+      "body": {
+        "code": "problem.field-invalid",
+        "detail": "One or more fields are invalid.",
+        "errors": [
+          {
+            "code": "field.missing",
+            "message": "n is required",
+            "pointer": "/n"
+          }
+        ],
+        "instance": "/api/accounts/{id}/credit",
+        "status": 422,
+        "title": "Validation failed",
+        "type": "about:blank"
+      }
+    }
+  ]
+}

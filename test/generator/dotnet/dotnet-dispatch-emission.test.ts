@@ -95,13 +95,11 @@ describe(".NET in-process event dispatch emission", () => {
     // pipeline, so ExecutionContextBehavior has already opened its frame.
     const src = `context Fulfillment {
   aggregate Order { customerId: string  status: string  total: int }
-  repository Orders for Order { }
   aggregate Shipment {
     orderRef: Order id
     status: string
     operation markTracked() audited { status := "Tracked" }
   }
-  repository Shipments for Shipment { }
   event OrderPlaced { order: Order id, at: datetime }
   event ShipmentRequested { shipment: Shipment id, order: Order id, at: datetime }
   channel Lifecycle { carries: [OrderPlaced, ShipmentRequested]  delivery: broadcast  retention: ephemeral }
@@ -113,7 +111,7 @@ describe(".NET in-process event dispatch emission", () => {
       emit ShipmentRequested { shipment: ship.id, order: p.order, at: now() }
     }
     on(s: ShipmentRequested) by s.order {
-      let ship = Shipments.get(s.shipment)
+      let ship = Shipment.get(s.shipment)
       ship.markTracked()
     }
   }

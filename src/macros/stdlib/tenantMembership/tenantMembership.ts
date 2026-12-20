@@ -1,25 +1,37 @@
-// `tenantMembership` — what `with tenantOwned, tenantMembership(profileReaders: P)`
-// on aggregate H unfolds to.  H is one person's membership of one tenant: the
-// same user holds a row in each tenant they belong to, so "erase this user"
-// is a fan-out across tenants.
+// `tenantMembership` — what `is tenantOwned has tenantMembership(manage: P,
+// profileReaders: R)` on aggregate H unfolds to.  H is one person's membership
+// of one tenant: the same user holds a row in each tenant they belong to, so
+// "erase this user" is a fan-out across tenants.
+//
+// Joining is a pending row addressed by e-mail.  An admin invites an e-mail
+// with a role; the row has no user yet.  The first request whose principal
+// carries that e-mail, verified, binds it: the server sets `user`, copies the
+// name from the token and makes the row active (`membership-role.ts`).  There
+// is no accept step and no separate invite record.
 //
 // Into H itself:
-//   user, role, name, email, status (`HStatus`, default active)
+//   user (optional until bound), role, name, email, invitedAt,
+//   status (`HStatus`: invited | active | left | revoked | erased; default
+//   invited)
 //   derived org: string = tenantId — the row's tenant on the wire (`tenantId`
 //     itself is internal), so the feed below can name each org
-//   create(user, role, name, email)
+//   create(email, role) — the invite, whose request carries only these two
+//     (the bind writes `user`): `requires currentUser.isSystem ||
+//     currentUser.permissions.contains(P)`, raises `HInvited`
+//   operation changeRole(role), revoke() — the same gate (`remove` is the
+//     repository's read name)
 //   operation leave()   — the member's own act (`requires user == currentUser.id`)
 //   operation erase()   — blanks name and email, status erased
-// `name` and `email` are `sensitive(pii)` and read-masked `unless P()`: a
-// served sensitive field must say who reads it, and `mask unless` sees only
-// `currentUser`, so the author names the policy `P` (a parameterless function
-// policy) that holds for a caller allowed to see profiles.
+// `name` and `email` are `sensitive(pii)` and read-masked `unless R()`; with no
+// `profileReaders` nobody reads them (`mask unless false`).
 //
 // As siblings of H, in its context:
-//   enum HStatus { active left erased }
-//   aggregate HErasure crossTenant — the data subject's request to erase every
-//     membership they hold; its create emits HUserErased
-//   event HUserErased crossTenant
+//   enum HStatus { invited active left revoked erased }
+//   event HInvited is tenantOwned { member, email, role } — the hook an author
+//     sends mail from; it carries the invited row's org
+//   aggregate HErasure — shared data: the data subject's request to erase
+//     every membership they hold; its create emits HUserErased
+//   event HUserErased — shared (no org)
 //   repository <Hs> for H
 //   criterion HOfUser(u) of H = user == u
 //   criterion ActiveHOfUser(u) of H = user == u && status == HStatus.active
@@ -28,21 +40,26 @@
 //     author routes it from an api, `route GET "/…" -> Ctx.ListMyHs`
 //   workflow HEraseEverywhere — on HUserErased, reads every membership of that
 //     user across tenants (`ignoring tenantOwned`) and runs `erase()` on each
-//     inside `as tenant m { … }`, the row's own tenant
+//     inside `with organizationContext.org = m.tenantId { … }`, the row's own tenant
 //
-// The policy `P` is the author's and is not emitted.  Every member is an
-// ordinary declaration: a same-named authored one wins (override-by-name), and
-// `unfold` ejects them as editable source.
+// The permission `P` and the policy `R` are the author's and are not emitted.
+// Every member is an ordinary declaration: a same-named authored one wins
+// (override-by-name), and `unfold` ejects them as editable source.
 
 import { diagMessage } from "../../../diagnostics/messages.js";
+import { headerCalls } from "../../../language/decl-header.js";
 import { plural } from "../../../util/naming.js";
-import { membershipFeedHandlerName } from "../../../util/principal.js";
+import {
+  INVITE_EMAIL_CLAIM,
+  INVITE_VERIFIED_CLAIM,
+  membershipFeedHandlerName,
+} from "../../../util/principal.js";
 import type { AggregateMember, ContextMember, Expression, TypeRef } from "../../api/index.js";
 import {
   aggregate,
   assignStmt,
-  asTenantStmt,
   binaryExpr,
+  boolLit,
   callExpr,
   callStmt,
   cloneTypeRef,
@@ -62,6 +79,7 @@ import {
   memberAccess,
   namedType,
   nameRef,
+  nowExpr,
   nullLit,
   objectLit,
   operation,
@@ -74,6 +92,7 @@ import {
   returnStmt,
   selfId,
   stringLit,
+  withStmt,
   workflowCreate,
   workflowDecl,
 } from "../../api/index.js";
@@ -82,6 +101,7 @@ import {
 function names(host: string) {
   return {
     status: `${host}Status`,
+    invited: `${host}Invited`,
     erasure: `${host}Erasure`,
     erased: `${host}UserErased`,
     repository: plural(host),
@@ -103,21 +123,25 @@ const userType = (t: TypeRef | undefined, optional = false): TypeRef => {
  *  user's membership count, and a bound rather than "all rows". */
 const FAN_OUT_LIMIT = 1000;
 
-/** `aggregate H with tenantOwned, tenantMembership(profileReaders: P)`:
+/** `aggregate H is tenantOwned has tenantMembership(manage: P, profileReaders: R)`:
  *  emits the membership surface.  A marker: H keeps the `tenantMembership`
- *  tag.  Refused without a `tenancy by`, without `tenantOwned` on H, and
- *  without `profileReaders`. */
+ *  tag.  Refused without a tenancy, without `tenantOwned` on H, without
+ *  `manage`, and without `email`, `emailVerified` and `permissions` on the
+ *  principal. */
 export default defineMacro({
   name: "tenantMembership",
   target: "aggregate",
   marker: true,
   params: {
+    /** The permission that gates inviting, re-roling and removing members. */
+    manage: { kind: "ref", of: "Permission", optional: true },
     /** The parameterless function-form `policy` that names who reads the
-     *  member's `name` and `email`; spliced as `mask unless <Policy>()`. */
+     *  member's `name` and `email`; spliced as `mask unless <Policy>()`.
+     *  Absent, nobody reads them. */
     profileReaders: { kind: "ref", of: "Policy", optional: true },
   },
   description:
-    "Tenant membership: the member fields and operations, and the erase-everywhere fan-out across tenants.",
+    "Tenant membership: invite by e-mail, the member fields and operations, and the erase-everywhere fan-out across tenants.",
   expand: (ctx) => {
     const host = ctx.target;
     const refuse = (message: string, code: `loom.${string}`): ContextMember[] => {
@@ -129,54 +153,105 @@ export default defineMacro({
         diagMessage("loom.tenant-membership-no-tenancy", { name: host.name }),
         "loom.tenant-membership-no-tenancy",
       );
-    if (!host.withClause?.calls.some((c) => c.name === "tenantOwned"))
+    if (!headerCalls(host.header).some((c) => c.name === "tenantOwned"))
       return refuse(
         diagMessage("loom.tenant-membership-not-tenant-owned", { name: host.name }),
         "loom.tenant-membership-not-tenant-owned",
       );
+    const manage = (ctx.args.manage as { name?: string } | undefined)?.name;
+    if (!manage)
+      return refuse(
+        diagMessage("loom.tenant-membership-no-manage", { name: host.name }),
+        "loom.tenant-membership-no-manage",
+      );
+    const userFields = ctx.facts.userFields ?? new Set<string>();
+    const missing = [INVITE_EMAIL_CLAIM, INVITE_VERIFIED_CLAIM, "permissions"].filter(
+      (f) => !userFields.has(f),
+    );
+    if (missing.length > 0)
+      return refuse(
+        diagMessage("loom.tenant-membership-user-fields", {
+          name: host.name,
+          missing: missing.map((f) => `\`${f}\``).join(", "),
+        }),
+        "loom.tenant-membership-user-fields",
+      );
     const readers = ctx.args.profileReaders as
       | { name?: string; params?: readonly unknown[] }
       | undefined;
-    if (!readers?.name)
-      return refuse(
-        diagMessage("loom.tenant-membership-no-readers", { name: host.name }),
-        "loom.tenant-membership-no-readers",
-      );
-    if ((readers.params?.length ?? 0) > 0) {
+    if ((readers?.params?.length ?? 0) > 0) {
       throw new Error(
-        `profileReaders: policy '${readers.name}' takes ${readers.params?.length} parameter(s); ` +
+        `profileReaders: policy '${readers?.name}' takes ${readers?.params?.length} parameter(s); ` +
           "tenantMembership can only call a parameterless policy — wrap it in one " +
-          `(\`policy Readers(): bool = ${readers.name}(...)\`)`,
+          `(\`policy Readers(): bool = ${readers?.name}(...)\`)`,
       );
     }
-    const readerName = readers.name;
+    const readerName = readers?.name;
     const n = names(host.name);
     const uid = ctx.facts.userIdType;
-    const mask = (): Expression => callExpr(readerName, []);
+    const mask = (): Expression => (readerName ? callExpr(readerName, []) : boolLit(false));
+    const manages = (): Expression =>
+      binaryExpr(
+        memberAccess(nameRef("currentUser"), "isSystem"),
+        "||",
+        memberAccess(memberAccess(nameRef("currentUser"), "permissions"), "contains", {
+          call: true,
+          args: [nameRef(manage)],
+        }),
+      );
+    const live = (): Expression =>
+      binaryExpr(
+        binaryExpr(nameRef("status"), "==", status("active")),
+        "||",
+        binaryExpr(nameRef("status"), "==", status("invited")),
+      );
     const status = (member: string): Expression => memberAccess(nameRef(n.status), member);
 
     const members: AggregateMember[] = [
-      field("user", userType(uid)),
+      field("user", userType(uid, true)),
       field("role", primType("string")),
-      field("name", primType("string"), { sensitive: ["pii"], maskUnless: mask() }),
+      field("name", primType("string"), {
+        sensitive: ["pii"],
+        maskUnless: mask(),
+        default: stringLit(""),
+      }),
       field("email", primType("string", { optional: true }), {
         sensitive: ["pii"],
         maskUnless: mask(),
       }),
+      field("invitedAt", primType("datetime", { optional: true }), {
+        access: "managed",
+        default: nowExpr(),
+      }),
       derivedProp("org", primType("string"), nameRef("tenantId")),
-      field("status", namedType(n.status), { access: "managed", default: status("active") }),
+      field("status", namedType(n.status), { access: "managed", default: status("invited") }),
       create(
+        [param("email", primType("string", { optional: true })), param("role", primType("string"))],
         [
-          param("user", userType(uid)),
-          param("role", primType("string")),
-          param("name", primType("string")),
-          param("email", primType("string", { optional: true })),
-        ],
-        [
-          assignStmt("user", nameRef("user")),
-          assignStmt("role", nameRef("role")),
-          assignStmt("name", nameRef("name")),
+          requiresStmt(manages()),
+          preconditionStmt(binaryExpr(nameRef("email"), "!=", nullLit())),
           assignStmt("email", nameRef("email")),
+          assignStmt("role", nameRef("role")),
+          emitStmt(n.invited, [
+            { name: "member", value: selfId() },
+            // Never empty: the precondition above refuses a missing e-mail.
+            { name: "email", value: binaryExpr(nameRef("email"), "??", stringLit("")) },
+            { name: "role", value: nameRef("role") },
+          ]),
+        ],
+      ) as AggregateMember,
+      operation(
+        "changeRole",
+        [param("role", primType("string"))],
+        [requiresStmt(manages()), preconditionStmt(live()), assignStmt("role", nameRef("role"))],
+      ) as AggregateMember,
+      operation(
+        "revoke",
+        [],
+        [
+          requiresStmt(manages()),
+          preconditionStmt(live()),
+          assignStmt("status", status("revoked")),
         ],
       ) as AggregateMember,
       operation(
@@ -202,29 +277,32 @@ export default defineMacro({
     ];
 
     const siblings: ContextMember[] = [
-      enumDecl(n.status, ["active", "left", "erased"]),
-      aggregate(
-        n.erasure,
+      enumDecl(n.status, ["invited", "active", "left", "revoked", "erased"]),
+      eventDecl(
+        n.invited,
         [
-          field("user", userType(uid)),
-          create(
-            [param("user", userType(uid))],
-            [
-              requiresStmt(
-                binaryExpr(nameRef("user"), "==", memberAccess(nameRef("currentUser"), "id")),
-              ),
-              emitStmt(n.erased, [
-                { name: "erasure", value: selfId() },
-                { name: "user", value: nameRef("user") },
-              ]),
-            ],
-          ) as AggregateMember,
+          field("member", idRef(host.name)),
+          field("email", primType("string"), { sensitive: ["pii"] }),
+          field("role", primType("string")),
         ],
-        { crossTenant: true },
+        { is: ["tenantOwned"] },
       ),
-      eventDecl(n.erased, [field("erasure", idRef(n.erasure)), field("user", userType(uid))], {
-        crossTenant: true,
-      }),
+      aggregate(n.erasure, [
+        field("user", userType(uid)),
+        create(
+          [param("user", userType(uid))],
+          [
+            requiresStmt(
+              binaryExpr(nameRef("user"), "==", memberAccess(nameRef("currentUser"), "id")),
+            ),
+            emitStmt(n.erased, [
+              { name: "erasure", value: selfId() },
+              { name: "user", value: nameRef("user") },
+            ]),
+          ],
+        ) as AggregateMember,
+      ]),
+      eventDecl(n.erased, [field("erasure", idRef(n.erasure)), field("user", userType(uid))]),
       repositoryDecl(n.repository, host.name),
       criterionDecl(
         n.criterion,
@@ -283,7 +361,11 @@ export default defineMacro({
                 "tenantOwned",
               ),
             ),
-            forStmt("m", nameRef("rows"), [asTenantStmt(nameRef("m"), [callStmt(["m", "erase"])])]),
+            forStmt("m", nameRef("rows"), [
+              withStmt("organizationContext.org", memberAccess(nameRef("m"), "tenantId"), [
+                callStmt(["m", "erase"]),
+              ]),
+            ]),
           ],
           { correlation: memberAccess(nameRef("e"), "erasure") },
         ),

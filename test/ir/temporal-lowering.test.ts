@@ -32,7 +32,6 @@ const SRC = `
         return span < window
       }
     }
-    repository Invoices for Invoice { }
   }
 `;
 
@@ -83,7 +82,6 @@ describe("A5 — duration lowering", () => {
           function days(n: int): int = n * 2
           derived d: int = days(3)
         }
-        repository As for A { }
       }
     `);
     const a = allAggregates(loom).find((agg) => agg.name === "A")!;
@@ -98,7 +96,6 @@ describe("A5 — duration lowering", () => {
           x: int
           operation f() { let d = days(1, 2) }
         }
-        repository As for A { }
       }
     `);
     const a = allAggregates(loom).find((agg) => agg.name === "A")!;

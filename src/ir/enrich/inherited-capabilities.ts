@@ -1,7 +1,7 @@
 // Phase ⑥ — a concrete aggregate inherits its abstract bases' capabilities
 // (D-INHERITED-CAPABILITIES).
 //
-// `Car extends Vehicle` where `Vehicle with softDeletable`: a `Car` IS a
+// `Car extends Vehicle` where `Vehicle is softDeletable`: a `Car` IS a
 // `Vehicle`, so the base's capability filters, its bare `filter` declarations,
 // its stamps, its capability tags and its `crossTenant` stance apply to every
 // concrete.  Lowering records them only on the declaring aggregate (it reads
@@ -20,7 +20,7 @@
 // concrete.
 //
 // A concrete that re-applies a capability its base already applies (both say
-// `with tenantOwned`) contributes that capability's filter once: the
+// `is tenantOwned`) contributes that capability's filter once: the
 // inherited entry wins and the concrete's own copy is dropped, so the filter is
 // not applied twice and the prefix invariant above holds.  Stamps carry no
 // capability origin, so they dedupe per assignment: an own assignment to a
@@ -119,8 +119,7 @@ export function inheritBaseCapabilities(aggs: readonly AggregateIR[]): Aggregate
       baseCaps.length === 0 &&
       baseStamps.length === 0 &&
       basePreconditions.length === 0 &&
-      baseObservers.length === 0 &&
-      !base.crossTenant
+      baseObservers.length === 0
     ) {
       merged.set(a.name, a);
       return a;
@@ -141,7 +140,6 @@ export function inheritBaseCapabilities(aggs: readonly AggregateIR[]): Aggregate
         ? { observers: mergeObservers(baseObservers, a.observers ?? []) }
         : {}),
       capabilities: caps,
-      crossTenant: a.crossTenant || base.crossTenant,
     };
     merged.set(a.name, out);
     return out;

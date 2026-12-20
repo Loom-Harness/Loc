@@ -19,7 +19,6 @@ const UNIT_MISUSE = `
             expect(e.at).toBeSameInstant("2024-01-01T00:00:00Z")
           }
         }
-        repository Entries for Entry { }
       }
     }
   }
@@ -29,10 +28,9 @@ const E2E_OK = `
   system S {
     subdomain D {
       context C {
-        aggregate Entry with crudish {
+        aggregate Entry has crud {
           at: datetime
         }
-        repository Entries for Entry { }
       }
     }
     deployable api { platform: node, contexts: [C], port: 3000, serves: none

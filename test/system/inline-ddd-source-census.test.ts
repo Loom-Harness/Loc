@@ -68,8 +68,8 @@ const DELIBERATELY_UNPARSEABLE: readonly { file: string; contains?: string; why:
   },
   {
     file: "test/ir/tenancy-claim-binding.test.ts",
-    contains: "tenancy by user.\n",
-    why: "a `tenancy` declaration with its claim not yet typed — the macro expander must expand it without throwing",
+    contains: "tenant: user. serves",
+    why: "a deployable's `tenant:` claim not yet typed — the macro expander must expand it without throwing",
   },
   {
     file: "test/playground/builder-recovered-ast.test.ts",

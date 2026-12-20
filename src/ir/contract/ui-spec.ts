@@ -17,14 +17,9 @@ import type {
   DerivedIR,
   ExprIR,
   FrameIR,
-  LayoutIR,
-  MenuBlockIR,
-  MenuLinkIR,
   MenuMetaIR,
-  MenuSectionIR,
   MessageIR,
   PageIR,
-  PageLayoutIR,
   PageMetadataIR,
   ParamIR,
   PathIR,
@@ -172,6 +167,7 @@ export const exprRule: Rule = union<ExprIR>("ExprIR", {
           name: keep,
           location: keep,
           type: typeRule,
+          wire: keep,
         }),
       ),
       errorStatuses: keep,
@@ -186,7 +182,13 @@ export const exprRule: Rule = union<ExprIR>("ExprIR", {
     storeAction: record<StoreAction>("StoreAction", { store: keep, action: keep }),
     origin: drop,
   },
-  "action-ref": { actionName: keep, paramType: typeRule, storeName: keep, origin: drop },
+  "action-ref": {
+    actionName: keep,
+    paramType: typeRule,
+    callArgs: exprs,
+    storeName: keep,
+    origin: drop,
+  },
   lambda: { param: keep, body: expr, block: stmts, origin: drop },
   new: { partName: keep, fields: named, nested: keep, origin: drop },
   object: { fields: named, origin: drop },
@@ -320,11 +322,6 @@ const state = record<StateFieldIR>("StateFieldIR", { name: keep, type: typeRule,
 const derived = record<DerivedIR>("DerivedIR", { name: keep, type: typeRule, expr });
 const action = record<ActionIR>("ActionIR", { name: keep, params: list(param), body: stmts });
 
-const menuLink = union<MenuLinkIR>("MenuLinkIR", {
-  page: { pageName: keep, route: keep, props: named },
-  external: { label: keep, url: keep },
-});
-
 const pageSpec: Spec<PageIR> = {
   name: keep,
   params: list(param),
@@ -338,7 +335,6 @@ const pageSpec: Spec<PageIR> = {
   menuMeta: record<MenuMetaIR>("MenuMetaIR", { entries: named }),
   emitPath: keep,
   area: keep,
-  layout: union<PageLayoutIR>("PageLayoutIR", { preset: { name: keep }, named: { ref: keep } }),
   metadata: record<PageMetadataIR>("PageMetadataIR", {
     description: keep,
     ogImage: keep,
@@ -374,9 +370,6 @@ export const uiRule = record<UiIR>("UiIR", {
       actions: list(action),
     }),
   ),
-  menu: record<MenuBlockIR>("MenuBlockIR", {
-    sections: list(record<MenuSectionIR>("MenuSectionIR", { label: keep, links: list(menuLink) })),
-  }),
   apiParams: list(record<UiApiParamIR>("UiApiParamIR", { name: keep, apiName: keep })),
   channelParams: list(
     record<UiChannelParamIR>("UiChannelParamIR", {
@@ -406,11 +399,4 @@ export const uiRule = record<UiIR>("UiIR", {
   ),
   frames: list(record<FrameIR>("FrameIR", { area: keep, markup: expr, externPath: keep })),
   subframes: list(record<SubframeIR>("SubframeIR", { area: keep, markup: expr })),
-});
-
-export const layoutRule = record<LayoutIR>("LayoutIR", {
-  name: keep,
-  header: expr,
-  sidebar: expr,
-  footer: expr,
 });

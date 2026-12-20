@@ -108,6 +108,8 @@ export function printStmt(node: Statement): string {
     }
     case "AsTenantStmt":
       return stmtBlock(`as tenant ${printExpr(node.row)}`, node.body);
+    case "WithStmt":
+      return stmtBlock(`with ${node.provider} = ${printExpr(node.value)}`, node.body);
     default: {
       const exhaustive: never = node;
       throw new Error(`printStmt: unhandled node ${(exhaustive as { $type: string }).$type}`);
@@ -128,7 +130,11 @@ function printLValue(lv: LValue): string {
   // An explicit `this.` prefix is part of the source the user wrote and part of
   // what the path MEANS (it is what un-shadows a same-named parameter), so
   // `unfold` must eject it verbatim rather than normalising it away.
-  const path = [...(lv.thisRef ? ["this"] : []), lv.head, ...lv.tail].join(".");
+  const path = [
+    ...(lv.thisRef ? ["this"] : []),
+    (lv as { $sourceName?: string }).$sourceName ?? lv.head,
+    ...lv.tail,
+  ].join(".");
   return lv.call ? printCall(path, lv.args) : path;
 }
 

@@ -18,14 +18,14 @@ const LAUNCHER = `page Launcher { route: "/launch" title: "Apps" body: Stack { A
 const model = (extraPart: boolean): string => `
 system Gw {
   subdomain Catalog { context Catalog {
-    aggregate Product with crudish { sku: string }
+    aggregate Product has crud { sku: string }
   } }
-  ui Back with scaffold(subdomains: [Catalog]) { ${LAUNCHER} }
-  ui Shop with scaffold(subdomains: [Catalog]) { framework: vue ${LAUNCHER} }
-  ui Kiosk with scaffold(subdomains: [Catalog]) { framework: svelte ${LAUNCHER} }
-  ui Ops with scaffold(subdomains: [Catalog]) { framework: angular ${LAUNCHER} }
-  ui Fz with scaffold(subdomains: [Catalog]) { framework: feliz ${LAUNCHER} }
-  ui Mob with scaffold(subdomains: [Catalog]) { framework: flutter ${LAUNCHER} }
+  ui Back has scaffold(subdomains: [Catalog]) { ${LAUNCHER} }
+  ui Shop has scaffold(subdomains: [Catalog]) { framework: vue ${LAUNCHER} }
+  ui Kiosk has scaffold(subdomains: [Catalog]) { framework: svelte ${LAUNCHER} }
+  ui Ops has scaffold(subdomains: [Catalog]) { framework: angular ${LAUNCHER} }
+  ui Fz has scaffold(subdomains: [Catalog]) { framework: feliz ${LAUNCHER} }
+  ui Mob has scaffold(subdomains: [Catalog]) { framework: flutter ${LAUNCHER} }
   storage primary { type: postgres }
   resource catalogState { for: Catalog, kind: state, use: primary }
   deployable admin { platform: node contexts: [Catalog] dataSources: [catalogState] port: 3000  serves: none }

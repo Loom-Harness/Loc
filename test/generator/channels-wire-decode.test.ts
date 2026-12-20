@@ -51,7 +51,7 @@ system Ops {
         closedAt: datetime?
         priority: Priority
       }
-      aggregate WorkOrder with crudish {
+      aggregate WorkOrder has crud {
         state: string = "open"
         derived display: string = state
         operation complete() {
@@ -67,16 +67,14 @@ system Ops {
           emit WorkOrderCancelled { workOrder: id, at: now(), reason: "no access" }
         }
       }
-      repository WorkOrders for WorkOrder { }
       channel WorkOrderLifecycle { carries: [WorkOrderCompleted, WorkOrderCancelled]  delivery: broadcast  retention: ephemeral }
     }
     context Notify {
-      aggregate Notification with crudish {
-        workOrder: Work.WorkOrder id
+      aggregate Notification has crud {
+        workOrder: Work.WorkOrder id unchecked
         sentAt: datetime
         derived display: string = \`n {workOrder}\`
       }
-      repository Notifications for Notification { }
       workflow onCompleted {
         workOrderId: Work.WorkOrder id
         create(e: Work.WorkOrderCompleted) by e.workOrder {
@@ -291,21 +289,19 @@ system Multi {
   subdomain S {
     context Producer {
       published event Done { job: Job id  at: datetime }
-      aggregate Job with crudish {
+      aggregate Job has crud {
         state: string = "open"
         derived display: string = state
         operation finish() { state := "done"  emit Done { job: id, at: now() } }
       }
-      repository Jobs for Job { }
       channel Lifecycle { carries: Done  delivery: broadcast  retention: ephemeral }
     }
     context Consumer {
-      aggregate Receipt with crudish {
-        job: Producer.Job id
+      aggregate Receipt has crud {
+        job: Producer.Job id__UNCHECKED_ON_NODE__
         seenAt: datetime
         derived display: string = \`r {job}\`
       }
-      repository Receipts for Receipt { }
       workflow onDone {
         jobId: Producer.Job id
         create(e: Producer.Done) by e.job { let r = Receipt.create(job: e.job, seenAt: e.at) }

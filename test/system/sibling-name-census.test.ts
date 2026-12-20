@@ -12,6 +12,7 @@
 
 import { AstUtils } from "langium";
 import { describe, expect, it } from "vitest";
+import { headerCalls } from "../../src/language/decl-header.js";
 import { type Aggregate, isAggregate, type MacroCall } from "../../src/language/generated/ast.js";
 import type { MacroFacts, OriginToken } from "../../src/macros/api/define.js";
 import { _withOrigin } from "../../src/macros/api/factories.js";
@@ -23,17 +24,17 @@ import { parseString } from "../_helpers/parse.js";
 
 loadStdlibMacros();
 
-/** Two hosts of one context, both carrying `with <macro>`, in a system whose
+/** Two hosts of one context, both carrying `has <macro>`, in a system whose
  *  facts every stdlib aggregate macro can expand under. */
 const probe = (macro: string): string => `
 system S {
   user { id: string  tenantId: string  role: string }
-  tenancy by user.tenantId of Org
   subdomain M {
+    tenancy using Org
     context C {
-      aggregate Org { name: string  implements tenantRegistry }
-      aggregate Alpha with tenantOwned, softDeletable, ${macro} { title: string }
-      aggregate Beta with tenantOwned, softDeletable, ${macro} { title: string }
+      aggregate Org is tenantRegistry { name: string }
+      aggregate Alpha is tenantOwned, softDeletable has ${macro} { title: string }
+      aggregate Beta is tenantOwned, softDeletable has ${macro} { title: string }
     }
   }
 }`;
@@ -73,7 +74,7 @@ async function collisions(
   const byName = new Map<string, string[]>();
   let emitted = 0;
   for (const host of AstUtils.streamAllContents(model).filter(isAggregate)) {
-    for (const call of host.withClause?.calls ?? []) {
+    for (const call of headerCalls(host.header)) {
       if (call.name !== macro) continue;
       const names = new Set(siblingNames(host, call, facts));
       emitted += names.size;

@@ -22,7 +22,6 @@ const SYS = (members: string) => `
           operation touch() { code := "t" }
           ${members}
         }
-        repository As for A { }
       }
     }
   }
@@ -37,7 +36,6 @@ const CTX = (members: string) => `
           code: string
           operation touch() { code := "t" }
         }
-        repository As for A { }
         ${members}
       }
     }
@@ -93,7 +91,7 @@ describe("statement match — lowering", () => {
   it("a handler arm that mutates its binding saves it at the arm's end, not at exit", async () => {
     const ctx = await context(
       CTX(`commandHandler Close(aId: A id) {
-             let found = As.find(aId)
+             let found = A.find(aId)
              match found {
                A x => { x.touch() }
                else => { notFound }
@@ -116,7 +114,7 @@ describe("statement match — lowering", () => {
              operation judge(code: string): string or NF { return code }
            }
            commandHandler Mark(aId: A id, code: string) {
-             let a = As.get(aId)
+             let a = A.get(aId)
              let v = Vet.judge(code)
              match v {
                string s => { a.touch() }

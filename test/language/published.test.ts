@@ -26,8 +26,7 @@ system S {
     enum Priority { Low, High }
     valueObject Note { text: string }
     published valueObject Line { qty: int }
-    aggregate Order with crudish { priority: Priority }
-    repository Orders for Order
+    aggregate Order has crud { priority: Priority }
 ${body}
   }
 }`;
@@ -40,7 +39,7 @@ ${body}
     ["an optional element", "published event E { n: Note? }"],
     ["a union arm", "published payload U = Note or Line"],
   ])("fires on %s", async (_, decl) => {
-    expect(await codes(src(decl))).toEqual([`9 ${CARRIES}`]);
+    expect(await codes(src(decl))).toEqual([`8 ${CARRIES}`]);
   });
 
   it.each([
@@ -80,8 +79,7 @@ system S {
     ${mark}enum Kind { Card, Cash }
     ${mark}event Invoiced { invoice: Invoice id }
     ${mark}command Charge { amount: int }
-    aggregate Invoice with crudish { amount: int }
-    repository Invoices for Invoice
+    aggregate Invoice has crud { amount: int }
   }
   context Ledger {
 ${use}
@@ -89,7 +87,7 @@ ${use}
 }`;
 
   const uses: [string, string][] = [
-    ["a type", "    aggregate Entry with crudish { kind: Billing.Kind }"],
+    ["a type", "    aggregate Entry has crud { kind: Billing.Kind }"],
     ["a workflow subscription", "    workflow book { on(e: Billing.Invoiced) { } }"],
     [
       "a projection fold",
@@ -113,12 +111,7 @@ ${use}
 
   it("accepts another context's aggregate id without a word", async () => {
     expect(
-      await codes(
-        src(
-          "",
-          "    aggregate Entry with crudish { invoice: Billing.Invoice id }\n    repository Entries for Entry",
-        ),
-      ),
+      await codes(src("", "    aggregate Entry has crud { invoice: Billing.Invoice id }\n   ")),
     ).toEqual([]);
   });
 });
@@ -130,7 +123,7 @@ describe("`published` as a name", () => {
 system S {
   context Blog {
     enum Status { draft, published }
-    aggregate Post with crudish { status: Status  published: bool }
+    aggregate Post has crud { status: Status  published: bool }
   }
 }`),
     ).toEqual([]);
@@ -146,7 +139,7 @@ system S {
     published valueObject Line { qty: int }
     published command PlaceOrder { qty: int }
     published payload Either = Line or PlaceOrder
-    published event OrderPlaced crossTenant { qty: int }
+    published event OrderPlaced { qty: int }
     event Internal { qty: int }
   }
 }`);
@@ -157,7 +150,7 @@ system S {
       "published valueObject Line",
       "published command PlaceOrder",
       "published payload Either = Line or PlaceOrder",
-      "published event OrderPlaced crossTenant",
+      "published event OrderPlaced",
     ]) {
       expect(printed).toContain(line);
     }

@@ -41,17 +41,15 @@ function sys(opts: {
 }): string {
   return `
 system S {
+  roles { admin }
   user { id: guid  orgId: string  role: string }
   auth { enforcement: ${opts.enforcement ?? "opt"}  oidc { issuer: "https://idp.example.com"  clientId: "app" } }
-  tenancy by user.orgId of Org
-  subdomain Ops { context Work with scaffoldHandlers {
-    aggregate Org with crudish { name: string }
-    aggregate WorkOrder with tenantOwned${opts.caps ?? ""}, crudish { ref: string  amount: money }
-    repository Orgs for Org { }
-    repository WorkOrders for WorkOrder
+  subdomain Ops { tenancy using Org context Work has handlers {
+    aggregate Org has crud { name: string }
+    aggregate WorkOrder is tenantOwned${opts.caps ?? ""}, crud { ref: string  amount: money }
     criterion ByRef(ref: string) of WorkOrder = this.ref == ref
     queryHandler ListByRef(ref: string): WorkOrder[] {
-      let r = WorkOrders.all(ByRef(ref))${opts.findIgnoring ?? ""}
+      let r = WorkOrder.all(ByRef(ref))${opts.findIgnoring ?? ""}
       return r
     }
     projection PlatformRevenue {
@@ -59,12 +57,12 @@ system S {
       from WorkOrder as w${opts.projectionIgnoring ?? ""}
       select revenue = sum(w.amount)
     }
-    policy { write Org requires currentUser.role == "admin" }
+    policy { write Org requires currentUser.role == admin }
   } }
-  api Api with scaffoldApi(of: Ops)
+  api Api has routes(of: Ops)
   storage pg { type: postgres }
   resource st { for: Work, kind: state, use: pg }
-  deployable api { platform: node contexts: [Work] dataSources: [st] serves: Api port: 3000 auth: required }
+  deployable api { platform: node contexts: [Work] dataSources: [st] serves: Api port: 3000 auth: required tenant: user.orgId }
 }`;
 }
 
@@ -122,21 +120,19 @@ describe("loom.tenancy-filter-bypass — the tenancy escape hatch is loud", () =
   it("stays silent on `ignoring *` over an aggregate with no tenancy filter", async () => {
     const { errors, bypass } = await diagnose(`
 system S {
+  roles { admin }
   user { id: guid  orgId: string }
   auth { enforcement: opt  oidc { issuer: "https://idp.example.com"  clientId: "app" } }
-  tenancy by user.orgId of Org
-  subdomain Ops { context Work with scaffoldHandlers {
-    aggregate Org with crudish { name: string }
-    aggregate Catalog crossTenant, with softDeletable, crudish { sku: string }
-    repository Orgs for Org { }
-    repository Catalogs for Catalog { }
+  subdomain Ops { tenancy using Org context Work has handlers {
+    aggregate Org has crud { name: string }
+    aggregate Catalog is softDeletable has crud { sku: string }
     criterion CatalogsBySku(sku: string) of Catalog = this.sku == sku
     policy { write Org requires currentUser.isSystem }
   } }
-  api Api with scaffoldApi(of: Ops)
+  api Api has routes(of: Ops)
   storage pg { type: postgres }
   resource st { for: Work, kind: state, use: pg }
-  deployable api { platform: node contexts: [Work] dataSources: [st] serves: Api port: 3000 auth: required }
+  deployable api { platform: node contexts: [Work] dataSources: [st] serves: Api port: 3000 auth: required tenant: user.orgId }
 }`);
     expect(errors).toEqual([]);
     expect(bypass).toEqual([]);
@@ -145,12 +141,11 @@ system S {
   it("stays silent on a system that declares no tenancy at all", async () => {
     const { errors, bypass } = await diagnose(`
 system S {
-  subdomain Ops { context Work with scaffoldHandlers {
-    aggregate WorkOrder with softDeletable, crudish { ref: string }
-    repository WorkOrders for WorkOrder { }
+  subdomain Ops { context Work has handlers {
+    aggregate WorkOrder is softDeletable has crud { ref: string }
     criterion WorkOrdersByRef(ref: string) of WorkOrder = this.ref == ref
   } }
-  api Api with scaffoldApi(of: Ops)
+  api Api has routes(of: Ops)
   storage pg { type: postgres }
   resource st { for: Work, kind: state, use: pg }
   deployable api { platform: node contexts: [Work] dataSources: [st] serves: Api port: 3000 }

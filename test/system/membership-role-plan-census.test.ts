@@ -20,6 +20,8 @@ const SANCTIONED = new Set([
   "src/macros/stdlib/index.ts",
   "src/macros/stdlib/tenantMembership/tenantMembership.ts",
   "src/language/typing/decl-index.ts",
+  // The tenancy block's `membership using` entry applies the membership macro.
+  "src/macros/expander.ts",
   "src/diagnostics/messages/tenancy.ts",
   "src/util/post-freeze-constructs.ts",
 ]);

@@ -19,18 +19,18 @@
 //   header      #7196 + #7277   `with a, b(x)` → `is a, has b(x)`; `implements C` → `is C`;
 //                               aggregate `audited` → `is changeAudited`; `auditable` →
 //                               `timestamped, attributed`; callable `audited` removed
-//   macro-names #7197           scaffoldHandlers → handlers, scaffoldApi → routes, …
+//   macro-names #7197           handlers → handlers, routes → routes, …
 //   valueobject #5827/830       `valueobject` → `valueObject`
 //   where       #831            retrieval `where: e` → `where e`
 //   event-sourced #829          workflow `eventSourced` → `persistedAs: eventLog`
 //   backfill    #5829           migration `T.f = e` → `T.f := e`
 //   union       #828            named union `A | B` → `A or B`
-//   repository  #7147           `repository R for A` deleted; `R.verb(` → `A.verb(`
+//   repository  #7147           `` deleted; `R.verb(` → `A.verb(`
 //   serves-none #6228 row       backend deployable without `serves:` gains `serves: none`
 //
 // Not scripted here (hand or later pass; see the plan on #6228): `pages(of: [Api])`
 // + `home` (needs the api that serves each domain ref), workflow `step`/`undo`/`final`
-// bodies (#7356, by hand), durations (#5828), `shape:` moves (#3898), suffix-free
+// bodies (#7356, by hand), durations (#5828), `shape:` / `inheritanceUsing:` moves (`scripts/codemod-binding-layout.mjs`), suffix-free
 // records (#7288), header-clause gates (#7199), frozen-only forms (#7198).
 
 import { execSync } from "node:child_process";
@@ -77,13 +77,13 @@ const PRELUDE_CAPS = [
   "accessRecord",
 ];
 const MACRO_RENAMES = {
-  scaffoldHandlers: "handlers",
-  scaffoldGet: "getHandler",
-  scaffoldPaged: "pagedHandler",
-  scaffoldApi: "routes",
-  scaffoldGetApi: "getRoute",
-  scaffoldPagedApi: "pagedRoute",
-  scaffoldDashboard: "dashboard",
+  handlers: "handlers",
+  getHandler: "getHandler",
+  pagedHandler: "pagedHandler",
+  routes: "routes",
+  getRoute: "getRoute",
+  pagedRoute: "pagedRoute",
+  dashboard: "dashboard",
   shareable: "sharing",
   tenantMembership: "membership",
 };
@@ -104,7 +104,9 @@ const pad = (m) => "node".padEnd(m.length, " ");
 
 /** Every source unit: { kind, file, text, offset, apply(newInnerText) → edits on the file } */
 function* units() {
-  for (const f of git("git ls-files '*.ddd'")) {
+  for (const f of git(
+    "git ls-files '*.ddd' 'test/e2e/fixtures/feliz-build/*.ddd.txt' 'test/e2e/fixtures/flutter-build/*.ddd.txt'",
+  )) {
     yield { kind: "ddd", file: f, text: fs.readFileSync(path.join(ROOT, f), "utf8"), base: 0 };
   }
   for (const f of git("git ls-files 'test/**/*.ts'")) {
@@ -303,6 +305,17 @@ function backfillPass(ast, _text, edits) {
   });
 }
 
+const CONTRACT_VERBS = new Set([
+  "get",
+  "find",
+  "getBy",
+  "findBy",
+  "all",
+  "remove",
+  "history",
+  "events",
+]);
+
 function repositoryPass(ast, text, edits, stats) {
   const repos = new Map();
   walk(ast, (n) => {
@@ -319,6 +332,15 @@ function repositoryPass(ast, text, edits, stats) {
     const r = repos.get(leaf.text);
     // a context may share the repository's name (`Products`): only a NameRef is a use
     if (!r || leaf.astNode?.$type !== "NameRef") continue;
+    // only the head of a contract-verb read (`Products.all(…)`): the same name can
+    // be an api handle (`of: Projects.Project.all`) or a local
+    const chain = leaf.astNode.$container;
+    const first =
+      chain?.$type === "PostfixChain" && chain.head === leaf.astNode
+        ? chain.suffixes?.[0]
+        : undefined;
+    if (first?.$type !== "MemberSuffix" || !first.call || !CONTRACT_VERBS.has(first.member))
+      continue;
     const inside = [...repos.values()].some(
       (x) => leaf.offset >= x.$cstNode.offset && leaf.end <= x.$cstNode.end,
     );

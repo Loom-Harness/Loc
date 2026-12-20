@@ -28,20 +28,19 @@ type Backend = (typeof BACKENDS)[number];
 function systemFor(platform: Backend, extraVoMembers = ""): string {
   return `system Ports {
   subdomain Harbour {
-    context Docking with scaffoldHandlers {
+    context Docking has handlers {
       valueObject Berth {
         pier: string
         position: int
         ${extraVoMembers}
       }
-      aggregate Dock with crudish {
+      aggregate Dock has crud {
         name: string
         berth: Berth
         function isAt(pier: string, position: int): bool = berth.equals(Berth { pier: pier, position: position })
         function movedFrom(other: Berth): bool = !berth.equals(other)
         function sameAs(other: Berth): bool = berth == other
       }
-      repository Docks for Dock { }
       test "value objects compare by value" {
         let a = Berth { pier: "A", position: 3 }
         expect(a.equals(Berth { pier: "A", position: 3 })).toBe(true)
@@ -49,7 +48,7 @@ function systemFor(platform: Backend, extraVoMembers = ""): string {
       }
     }
   }
-  api DockingApi with scaffoldApi(of: Harbour)
+  api DockingApi has routes(of: Harbour)
   storage primary { type: postgres }
   resource dockingState { for: Docking, kind: state, use: primary }
   deployable d {

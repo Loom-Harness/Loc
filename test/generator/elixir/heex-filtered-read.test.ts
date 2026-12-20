@@ -32,7 +32,7 @@ import { generateSystemFilesUnchecked } from "../../_helpers/index.js";
 import { parseString } from "../../_helpers/parse.js";
 
 describe("a page read that names nothing is refused, not substituted", () => {
-  // `findAllByLiveItems` exists only where `scaffoldPaged` synthesized it.
+  // `findAllByLiveItems` exists only where `pagedHandler` synthesized it.
   // Without that macro the criterion is declared but no find is — the exact
   // shape the audit hit, and the one that used to render the whole table.
   const UNDECLARED = `
@@ -45,7 +45,6 @@ system HeexUnresolved {
         st: St
         derived display: string = name
       }
-      repository Items for Item { }
       criterion LiveItems of Item = st == Live
     }
   }

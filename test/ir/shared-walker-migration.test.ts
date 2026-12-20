@@ -74,13 +74,12 @@ describe("shared walker migration — repo-read inside a match arm", () => {
         aggregate Account {
           holder: string
         }
-        repository Accounts for Account { }
         criterion AccountsByHolder(holder: string) of Account = this.holder == holder
         domainService Lookup {
           operation pick(holder: string, useAlt: bool): Account? {
             return match {
-              (useAlt) => Accounts.find(AccountsByHolder(holder)),
-              else => Accounts.find(AccountsByHolder(holder))
+              (useAlt) => Account.find(AccountsByHolder(holder)),
+              else => Account.find(AccountsByHolder(holder))
             }
           }
         }
@@ -99,12 +98,11 @@ describe("shared walker migration — files.put nested in a for-each body", () =
     system Sys {
       subdomain Sales { context Sales {
         aggregate Order { name: string }
-        repository Orders for Order { }
         criterion Named of Order = name != ""
         retrieval AllOrders of Order = Named
         workflow Archive {
           create(name: string) {
-            let os = Orders.all(AllOrders)
+            let os = Order.all(AllOrders)
             for o in os {
               salesFiles.put("k/" + o.name, o.name)
             }

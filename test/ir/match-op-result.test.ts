@@ -29,7 +29,6 @@ const SYS = (members: string, platform = "node") => `
           }
           operation deposit(amt: int): int { balance := balance + amt  return balance }
         }
-        repository Accounts for Account { }
         domainService Transfer {
           operation run(src: Account, dst: Account, amount: int): int {
             src.deposit(0 - amount)
@@ -70,7 +69,7 @@ async function errorCodes(src: string): Promise<string[]> {
 const PAY = (arms: string) => `
   workflow Pay {
     create(id: Account id, amt: int) {
-      let a = Accounts.get(id)
+      let a = Account.get(id)
       let r = a.withdraw(amt)
       match r { ${arms} }
     }
@@ -117,7 +116,7 @@ describe("let-bound mutating call — lowering", () => {
   it("a result with no error variant is saved at exit, like the bare statement", async () => {
     const ctx = await lowered(
       SYS(`workflow Top { create(id: Account id) {
-        let a = Accounts.get(id)
+        let a = Account.get(id)
         let n = a.deposit(1)
         precondition n > 0
       } }`),
@@ -133,8 +132,8 @@ describe("let-bound mutating call — lowering", () => {
   it("a let-bound mutating service call saves its mutated args at exit", async () => {
     const ctx = await lowered(
       SYS(`workflow Move transactional { create(s: Account id, d: Account id, amt: int) {
-        let src = Accounts.get(s)
-        let dst = Accounts.get(d)
+        let src = Account.get(s)
+        let dst = Account.get(d)
         let moved = Transfer.run(src, dst, amt)
       } }`),
     );
@@ -151,8 +150,8 @@ describe("let-bound mutating call — lowering", () => {
   it("a guarded service call saves its mutated args in the success arm", async () => {
     const ctx = await lowered(
       SYS(`workflow Move { create(s: Account id, d: Account id, amt: int) {
-        let src = Accounts.get(s)
-        let dst = Accounts.get(d)
+        let src = Account.get(s)
+        let dst = Account.get(d)
         let r = Transfer.tryRun(src, dst, amt)
         match r { int n => { } Insufficient e => { } }
       } }`),
@@ -170,7 +169,7 @@ describe("let-bound mutating call — lowering", () => {
   it("a command handler lowers the same way", async () => {
     const ctx = await lowered(
       SYS(`commandHandler Pay(id: Account id, amt: int) {
-        let a = Accounts.get(id)
+        let a = Account.get(id)
         let r = a.withdraw(amt)
         match r { int n => { } Insufficient e => { notFound } }
       }`),
@@ -188,8 +187,8 @@ describe("let-bound mutating call — validation", () => {
     expect(
       await errorCodes(
         SYS(`workflow Move transactional { create(s: Account id, d: Account id, amt: int) {
-          let src = Accounts.get(s)
-          let dst = Accounts.get(d)
+          let src = Account.get(s)
+          let dst = Account.get(d)
           let moved = Transfer.run(src, dst, amt)
           precondition moved > 0
         } }`),
@@ -201,7 +200,7 @@ describe("let-bound mutating call — validation", () => {
     expect(
       await errorCodes(
         SYS(`workflow Pay { create(id: Account id, amt: int) {
-          let a = Accounts.get(id)
+          let a = Account.get(id)
           let r = a.withdraw(amt)
           let s = r
           match s { int n => { } Insufficient e => { } }
@@ -223,7 +222,7 @@ describe("let-bound mutating call — validation", () => {
   it("refuses another change to the guarded aggregate in the same body", async () => {
     const { model } = await parseString(
       SYS(`workflow Pay { create(id: Account id, amt: int) {
-        let a = Accounts.get(id)
+        let a = Account.get(id)
         a.deposit(1)
         let r = a.withdraw(amt)
         match r { int n => { } Insufficient e => { } }
@@ -242,7 +241,7 @@ describe("let-bound mutating call — validation", () => {
     expect(
       await errorCodes(
         SYS(`workflow Top { create(id: Account id) {
-          let a = Accounts.get(id)
+          let a = Account.get(id)
           let n = a.deposit(1) + 1
           precondition n > 0
         } }`),

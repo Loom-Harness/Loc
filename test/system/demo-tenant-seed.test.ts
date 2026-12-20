@@ -1,6 +1,6 @@
 // The bundled dev Keycloak's demo TENANT (eval-closure item #26).
 //
-// Under `tenancy by user.<claim> of <Registry>` the realm used to seed the demo
+// Under a tenancy the realm used to seed the demo
 // user's tenancy claim as `demo-<claim>` — not a uuid — and ship no registry
 // row.  Every registry repository's self-scope matches `<registry>.id = <claim>`
 // only for a uuid claim, so the demo user's registry list was permanently
@@ -19,19 +19,17 @@ const system = (platform: string, authBlock: string) => `
 system Billing {
   user { id: string  orgId: string  role: string  permissions: string[] }
   ${authBlock}
-  tenancy by user.orgId of Org
   subdomain Money {
+    tenancy using Org
     permissions { manageOrgs }
-    context Invoicing with scaffoldHandlers {
+    context Invoicing has handlers {
       aggregate Org { name: string  seats: int  active: bool }
-      aggregate Invoice with tenantOwned { number: string }
-      repository Orgs for Org { }
-      repository Invoices for Invoice { }
+      aggregate Invoice is tenantOwned { number: string }
     }
   }
   storage primary { type: postgres }
   resource invState { for: Invoicing, kind: state, use: primary }
-  api MoneyApi with scaffoldApi(of: Money)
+  api MoneyApi has routes(of: Money)
   deployable d {
     platform: ${platformSource(platform)}
     contexts: [Invoicing]
@@ -39,6 +37,7 @@ system Billing {
     dataSources: [invState]
     port: 4000
     auth: required
+    tenant: user.orgId
   }
 }`;
 
@@ -98,7 +97,7 @@ describe("the bundled Keycloak's demo tenant exists (#26)", () => {
   it("elixir: an auditable registry has no timestamps() pair, so the raw INSERT names neither column", async () => {
     const src = system("elixir", KEYCLOAK).replace(
       "aggregate Org { name: string  seats: int  active: bool }",
-      "aggregate Org with auditable { name: string  seats: int  active: bool }",
+      "aggregate Org is auditable { name: string  seats: int  active: bool }",
     );
     const files = await generateSystemFiles(src);
     const seeds = [...files].find(([p]) => p.endsWith("/invoicing/seeds.ex"))?.[1];

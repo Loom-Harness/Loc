@@ -30,7 +30,7 @@
 /** A construct the frozen targets do not render.  Spelled like a capability
  *  key: `<kind>:<name>@<position>` (`expr:undo@body`, `primitive:Tour@body`). */
 export type PostFreezeConstruct =
-  | "stmt:asTenant@workflow"
+  | "stmt:withOrg@workflow"
   /** A projection reading another context's aggregate under its read gate,
    *  or joining an aggregate with a `mask unless` field: the read applies the
    *  producer's read contract (`producerReadContract`, `src/ir/plan/gathered-read.ts`). */
@@ -43,6 +43,10 @@ export type PostFreezeConstruct =
    *  (its gates-only body) or `extern` operation: the wrapper checks it before
    *  the hand-written code runs (`handlerHatch(…).steps`, `src/ir/plan/handler-hatch.ts`). */
   | "gate:requires@extern"
+  /** A deployable whose `tenant:` source is a `header` or a `path`: the
+   *  request names its org and passes the org-switch gate with no home org
+   *  (`tenantSourceOf`, `src/ir/plan/tenant-source.ts`). */
+  | "tenant:namedSource@deployable"
   /** A hand-written (`extern`) command or query handler declaring a `T or E`
    *  result: the wrapper rolls a declared error back and answers it at its
    *  status (the call step's `declaredErrors`, `src/ir/plan/handler-hatch.ts`). */
@@ -94,14 +98,23 @@ export type PostFreezeConstruct =
    *  the quantified aggregate's repository (`guardedOpCalls`,
    *  `src/ir/validate/checks/exists-checks.ts`). */
   | "call:guardedOp@body"
-  /** A `crossTenant` rung (`allow crossTenant [write] on X when …`): the
-   *  callers its `when` admits reach every tenant's rows, an arm of the row
-   *  scope that stands without the tenant floor (`src/ir/util/row-scope.ts`). */
-  | "policy:crossTenantRung@context"
+  /** `exists <Agg>` over an aggregate of another context on the same database:
+   *  the subquery and the in-app gate read that context's rows inside its read
+   *  scope (`src/ir/validate/checks/exists-checks.ts`). */
+  | "expr:existsCrossContext@query"
+  /** The registry rung (`allow [write] on <Registry> when …`): the callers
+   *  its `when` admits reach every org's registry row, an arm of the row scope
+   *  that stands without the tenant floor (`src/ir/util/row-scope.ts`). */
+  | "policy:registryRung@context"
   /** A `tenantMembership` aggregate: every request into an org needs the
    *  caller's active membership there, and `currentUser.role` is that
    *  membership's role, not a token claim (`src/ir/plan/membership-role.ts`). */
   | "read:membershipRole@principal"
+  /** `currentUser.permissions` in a system whose `roles { }` catalogue grants
+   *  permissions: a member's permissions are their role's grants, and without
+   *  membership the token role's grants join the token's
+   *  (`src/ir/plan/effective-permissions.ts`). */
+  | "read:roleGrants@principal"
   /** An `accessRecord` aggregate: a switch of the operating org to an org
    *  other than the caller's home org needs a reason and writes the record
    *  (`src/ir/plan/access-record.ts`). */
@@ -117,7 +130,7 @@ export type PostFreezeConstruct =
   | "markup:frame@ui"
   /** A queryHandler body reading a query-time projection (`P.all()`,
    *  `P.get()`, `P(args).all()`): the handler calls the reader the
-   *  projection's derived route calls.  The reads the `scaffoldHandlers` macro
+   *  projection's derived route calls.  The reads the `handlers` macro
    *  writes are not refused: a frozen backend omits them and answers the slot
    *  through the derived route (`src/system/deployable-view.ts`). */
   | "read:queryProjection@queryHandler"
@@ -129,6 +142,10 @@ export type PostFreezeConstruct =
    *  "X-Signature" }`): the route reads the bound fields off the raw body and
    *  the headers (`routedParamSource`, `src/ir/util/routed-handler.ts`). */
   | "binding:send@route"
+  /** A route's `reply { … }` block (`{ content: raw body "text/csv", name:
+   *  attachment }`): the route writes result-record fields to the raw body, the
+   *  response headers and the attachment's file name. */
+  | "reply:route@api"
   /** A `bytes(max: N)` field on a request record: the request door reads it
    *  as a raw body or a base64 JSON string and refuses one over its maximum. */
   | "type:bytes@record"
@@ -152,6 +169,10 @@ export type PostFreezeConstruct =
    *  resolved against the api's routed operations and rendered through the
    *  operation's hooks. */
   | "call:apiOperation@page"
+  /** A page action called with arguments where a control stands
+   *  (`onClick: ship(row.id)`): the control hands the action its payload at
+   *  render time. */
+  | "call:actionArgs@page"
   /** An `X id unchecked` field of an aggregate or part: the reference is
    *  stored as given — no admission probe, no foreign key — and following it
    *  yields `X?` (`src/ir/plan/ref-scope.ts`). */
@@ -163,14 +184,18 @@ export type PostFreezeConstruct =
   /** A `port` declared in a context (target-language.md §10): its adapter
    *  binding, the calls on it and their effect key render on the live
    *  targets only (`src/ir/plan/ports.ts`). */
-  | "decl:port@context";
+  | "decl:port@context"
+  /** `unique (…) ignoring tenantOwned`: a key on tenant-owned data unique
+   *  across every org (`uniqueKeyFields`, `src/ir/plan/unique-key.ts`). */
+  | "key:ignoringTenant@unique";
 
 /** Every post-freeze construct, in a stable order. */
 export const POST_FREEZE_CONSTRUCTS: readonly PostFreezeConstruct[] = [
-  "stmt:asTenant@workflow",
+  "stmt:withOrg@workflow",
   "read:producerPolicy@projection",
   "aggregate:builtin@context",
   "gate:requires@extern",
+  "tenant:namedSource@deployable",
   "result:declaredError@externHandler",
   "result:multiSuccess@handler",
   "result:perArmMatch@entry",
@@ -184,14 +209,17 @@ export const POST_FREEZE_CONSTRUCTS: readonly PostFreezeConstruct[] = [
   "expr:moneyDisplay@ui",
   "call:createAction@eventLog",
   "call:guardedOp@body",
-  "policy:crossTenantRung@context",
+  "expr:existsCrossContext@query",
+  "policy:registryRung@context",
   "read:membershipRole@principal",
+  "read:roleGrants@principal",
   "aggregate:accessRecord@context",
   "read:historyActors@context",
   "markup:frame@ui",
   "read:queryProjection@queryHandler",
   "effect:signOut@action",
   "binding:send@route",
+  "reply:route@api",
   "type:bytes@record",
   "ref:unchecked@aggregate",
   "send:workflowStart@workflow",
@@ -199,8 +227,10 @@ export const POST_FREEZE_CONSTRUCTS: readonly PostFreezeConstruct[] = [
   "expr:snapshot@body",
   "member:observe@aggregate",
   "call:apiOperation@page",
+  "call:actionArgs@page",
   "storage:severalDatabases@deployable",
   "decl:port@context",
+  "key:ignoringTenant@unique",
 ];
 
 /** Pack primitive-template ids a post-freeze primitive adds.  A frozen pack

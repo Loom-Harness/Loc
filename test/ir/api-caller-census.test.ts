@@ -35,7 +35,7 @@
 //
 // RATCHET, not big-bang.  The uncovered set today is 13 operations (216 at
 // #2380 → 210 once `destroy`/`all` became reachable in #2429 → 126 once the
-// `crudish` `update` class was drained → 13 once `destroy` + `all` and their
+// `crud` `update` class was drained → 13 once `destroy` + `all` and their
 // tails were); each is an explicit entry in `UNCALLED_PINS`
 // (`api-caller-census-pins.ts`) with a reason, and NONE of the 13 is an
 // un-authored test any more — every one names a route the `test e2e` surface
@@ -645,10 +645,13 @@ describe("api caller census — cross-checked against the wire goldens", () => {
       const fromGolden = new Set<string>();
       for (const e of goldenFor(c.key)!.entries) {
         const method = e.method.toLowerCase();
-        const p = e.path.split("?")[0] as string;
-        const id =
+        const full = e.path.split("?")[0] as string;
+        const find = (p: string) =>
           byRoute.get(`${method} ${p}`) ??
           routed.find((r) => r.method === method && r.re.test(p))?.id;
+        // A `tenant: path` deployable is called as `/<org id>/…`; the org id is
+        // the source, not part of the route.
+        const id = find(full) ?? (full.startsWith("/{id}/") ? find(full.slice(5)) : undefined);
         // Unmapped routes are the NOT-LIFTED classes (projection reads,
         // workflows) — `apiSurfaceCoverage.notLifted`, out of scope by design.
         // A `can_<op>` probe has no e2e verb: when the fixture's authz ladder
@@ -675,11 +678,10 @@ const MUT_HEAD = `
 system Mut {
   subdomain Core {
     context Ops {
-      aggregate Widget with crudish {
+      aggregate Widget has crud {
         name: string
         operation rename(to: string) { name := to }
       }
-      repository Widgets for Widget { }
     }
   }
   storage primary { type: postgres }

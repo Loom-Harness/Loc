@@ -49,7 +49,8 @@ export function reposNeeded(
             s.savesInThen.forEach(add);
             s.savesInElse.forEach(add);
             break;
-          case "as-tenant":
+          case "with-user":
+          case "with-org":
             s.savesInScope.forEach(add);
             break;
           case "variant-match":
@@ -72,7 +73,6 @@ export function reposNeeded(
           case "domain-service-call":
           case "not-found":
           case "send":
-          case "step":
           // A created aggregate is saved at exit (or by its branch), so its
           // save names the repository.
           case "factory-let":

@@ -14,15 +14,14 @@ import { generateBackendFiles } from "../../_helpers/generate.js";
 const READING_SRC = `
   context Banking {
     valueObject Cost { amount: decimal currency: string }
-    aggregate Account with crudish {
+    aggregate Account has crud {
       holder: string
       balance: Cost
     }
-    repository Accounts for Account { }
     criterion AccountsByHolder(holder: string) of Account = this.holder == holder
     domainService Registration {
       operation isEmailAvailable(holder: string): bool {
-        return Accounts.find(AccountsByHolder(holder)) == null
+        return Account.find(AccountsByHolder(holder)) == null
       }
     }
     domainService FeeQuote {
@@ -93,8 +92,6 @@ describe("typescript generator — pure domainService stays byte-identical", () 
       error CouponExpired { code: string }
       aggregate Customer { tier: string }
       aggregate Cart { subtotal: money }
-      repository Customers for Customer { }
-      repository Carts for Cart { }
       domainService Pricing {
         operation quote(cart: Cart, customer: Customer): money {
           return cart.subtotal

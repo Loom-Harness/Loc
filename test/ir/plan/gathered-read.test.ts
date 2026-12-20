@@ -18,20 +18,18 @@ import { parseValid } from "../../_helpers/parse.js";
 
 const SRC = `
 system S {
+  roles { ops manager admin }
   user { id: guid  tenantId: string  role: string }
-  tenancy by user.tenantId of Organization
   subdomain Sales {
-    context Customers with scaffoldHandlers {
-      aggregate Customer with tenantOwned, crudish {
+    context Customers has handlers {
+      aggregate Customer is tenantOwned has crud {
         name: string
-        email: string mask unless currentUser.role == "ops"
+        email: string mask unless currentUser.role == ops
       }
-      repository Customers for Customer
-      policy { read Customer requires currentUser.role == "manager" }
+      policy { read Customer requires currentUser.role == manager }
     }
-    context Orders with scaffoldHandlers {
-      aggregate Order with crudish { customer: Customers.Customer id  total: int }
-      repository Orders for Order
+    context Orders has handlers {
+      aggregate Order has crud { customer: Customers.Customer id  total: int }
       projection OrdersWithName {
         total: int
         name: string
@@ -40,11 +38,12 @@ system S {
         select total = o.total, name = c.name
       }
     }
-    context Archive with scaffoldHandlers {
-      aggregate Box with crudish { label: string }
+    context Archive has handlers {
+      aggregate Box has crud { label: string }
     }
   }
   subdomain Ops {
+    tenancy using Organization
     context Reports {
       projection CustomerNames {
         name: string
@@ -53,11 +52,11 @@ system S {
       }
     }
     context Accounts {
-      aggregate Organization with crudish { name: string }
-      policy { write Organization requires currentUser.role == "admin" }
+      aggregate Organization has crud { name: string }
+      policy { write Organization requires currentUser.role == admin }
     }
   }
-  api SalesApi with scaffoldApi(of: Sales)
+  api SalesApi has routes(of: Sales)
   storage pg { type: postgres }
   storage other { type: postgres }
   resource customersState { for: Customers, kind: state, use: pg }
@@ -71,6 +70,7 @@ system S {
     serves: SalesApi
     port: 4000
     auth: required
+    tenant: user.tenantId
   }
   deployable e {
     platform: node
@@ -78,6 +78,7 @@ system S {
     dataSources: [ordersState]
     port: 4001
     auth: required
+    tenant: user.tenantId
     serves: none
 }
 }`;

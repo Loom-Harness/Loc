@@ -16,7 +16,6 @@ export const segments = [
   "targets",
   "serves",
   "api",
-  "route",
   "subdomain",
   "hosted",
   "config",
@@ -28,6 +27,9 @@ export const segments = [
   "cache",
   "gateway",
 ] as const;
+
+/** The parameters of a diagnostic about one entry of a binding's layout map. */
+type LayoutEntryParams = { name: unknown; clause: unknown; aggregate: unknown };
 
 export const messages = {
   "loom.api-call-unmatched": (p: { site: unknown; api: unknown; operation: unknown }) =>
@@ -60,19 +62,31 @@ export const messages = {
     arg: unknown;
     params: unknown;
   }) =>
-    `${p.site} calls \`${p.api}.${p.operation}(…)\` with '${p.arg}', which is no parameter of that ` +
-    `operation.  Its parameters: ${p.params}.`,
+    `${p.site} calls \`${p.api}.${p.operation}(…)\` with '${p.arg}', which is no parameter of that operation.  Its parameters: ${p.params}.`,
   "loom.api-call-argument#missing": (p: {
     site: unknown;
     api: unknown;
     operation: unknown;
     arg: unknown;
   }) =>
-    `${p.site} calls \`${p.api}.${p.operation}(…)\` without '${p.arg}', a required parameter of that ` +
-    `operation.`,
+    `${p.site} calls \`${p.api}.${p.operation}(…)\` without '${p.arg}', a required parameter of that operation.`,
+  "loom.api-call-argument#route": (p: { site: unknown; api: unknown; operation: unknown }) =>
+    `${p.site} uses the route \`${p.api}.${p.operation}\` outside an \`Anchor { href: … }\`; only a GET one is a link.`,
+  "loom.api-call-argument#route-unlinkable": (p: {
+    site: unknown;
+    api: unknown;
+    operation: unknown;
+    fields: unknown;
+  }) =>
+    `${p.site} links to \`${p.api}.${p.operation}\`, but the route reads '${p.fields}' from outside its path and query string, which a link cannot send.  Bind those fields with \`path "…"\` or \`query "…"\`.`,
+  "loom.api-call-argument#href": (p: { site: unknown }) =>
+    `${p.site} gives an \`Anchor\` an \`href:\` that is no api route; \`href:\` takes \`<Api>.<route>(…)\`, \`to:\` an in-app path.`,
+  "loom.api-call-unrouted-probe": (p: { site: unknown; api: unknown; operation: unknown }) =>
+    `${p.site} asks \`can ${p.api}.${p.operation}(…)\`, but ${p.api} routes no probe for it; only a write with a \`when\` has one.`,
+  "loom.api-call-argument#onresult": (p: { site: unknown; reason: unknown }) =>
+    `${p.site} has an \`onResult:\` a form cannot run: ${p.reason}.`,
   "loom.api-call-argument#bare": (p: { site: unknown; api: unknown; operation: unknown }) =>
-    `${p.site} names \`${p.api}.${p.operation}\` without calling it.  Only an \`OperationForm\` takes ` +
-    `an api operation by name, and only a write on an aggregate (\`OperationForm { ${p.api}.<operation> }\`).`,
+    `${p.site} names \`${p.api}.${p.operation}\` without calling it; only an \`OperationForm\` takes a write on an aggregate by name.`,
   "loom.api-call-unserved": (p: {
     site: unknown;
     api: unknown;
@@ -84,8 +98,7 @@ export const messages = {
   }) =>
     `${p.site} of ui '${p.ui}' calls \`${p.api}.${p.operation}(…)\`, but frontend deployable ` +
     `'${p.deployable}' is generated against '${p.backend}', which serves only [${p.served}].  A page ` +
-    `calls only operations of the apis its backend serves.  Add '${p.api}' to the \`serves:\` of ` +
-    `'${p.backend}', or call an operation of a served api.`,
+    `calls only operations of the apis its backend serves.  Add '${p.api}' to the \`serves:\` of '${p.backend}', or call an operation of a served api.`,
   "loom.anonymous-route-tenant-data": (p: { route: unknown; names: unknown }) =>
     `${p.route} is answered without sign-in (its only gate is \`requires true\`), but it reaches the tenant-owned rows of ${p.names}.  An anonymous caller has no tenant, so there is no tenant its reads could be scoped to or its writes stamped with.  Gate the route on the signed-in caller (\`requires currentUser.…\`), or serve data that is not tenant-owned.`,
   "loom.cache-read-uncached#event-sourced": (p: { aggregate: unknown; resource: unknown }) =>
@@ -155,10 +168,6 @@ export const messages = {
     `kind '${p.kind}' requires a storage of type ${p.requires}.`,
   "loom.resource-knob-kind-mismatch#ttl": (p: { name: unknown; kind: unknown }) =>
     `resource '${p.name}': 'ttl' is only meaningful on kind: cache. Got kind: ${p.kind}.`,
-  "loom.resource-knob-kind-mismatch#every": (p: { name: unknown; kind: unknown }) =>
-    `resource '${p.name}': 'every' is a snapshot-policy knob; valid on kind: eventLog or kind: snapshot. Got kind: ${p.kind}.`,
-  "loom.resource-knob-kind-mismatch#retain": (p: { name: unknown; kind: unknown }) =>
-    `resource '${p.name}': 'retain' is a snapshot-policy knob; valid on kind: eventLog or kind: snapshot. Got kind: ${p.kind}.`,
   "loom.resource-knob-kind-mismatch#isolation-on-cache": (p: { name: unknown }) =>
     `resource '${p.name}': 'isolationLevel' is not meaningful on kind: cache (no transactional semantics).`,
   "loom.resource-knob-storage-mismatch#schema": (p: { name: unknown; storageType: unknown }) =>
@@ -172,6 +181,24 @@ export const messages = {
     `resource '${p.name}': 'keyPrefix' is only meaningful on a key-value storage (redis / inMemory). Got '${p.storageType}'.`,
   "loom.resource-knob-storage-mismatch#isolation": (p: { name: unknown; storageType: unknown }) =>
     `resource '${p.name}': 'isolationLevel' is only meaningful on a relational storage (postgres / mysql / sqlite / inMemory). Got '${p.storageType}'.`,
+  // A binding's `shape:` / `inheritanceUsing:` per-aggregate maps.
+  "loom.resource-layout-on-event-sourced": (p: LayoutEntryParams) =>
+    `resource '${p.name}': \`${p.clause}: { ${p.aggregate}: … }\` names '${p.aggregate}', which is ` +
+    `event-sourced (\`persistedAs: eventLog\`).  An event log is stored as a stream with no ` +
+    `table layout to choose, so \`shape:\` and \`inheritanceUsing:\` apply to state-stored ` +
+    `aggregates only.  Drop the entry, or drop \`persistedAs: eventLog\` if you meant state storage.`,
+  "loom.resource-layout-unknown-aggregate": (
+    p: LayoutEntryParams & { context: unknown; suggestion?: unknown },
+  ) =>
+    `resource '${p.name}': \`${p.clause}: { ${p.aggregate}: … }\` names '${p.aggregate}', which is ` +
+    `not an aggregate of context '${p.context}'.` +
+    didYouMean(p.suggestion),
+  "loom.resource-layout-not-state": (p: { name: unknown; clause: unknown; kind: unknown }) =>
+    `resource '${p.name}': \`${p.clause}:\` is the layout of a state-stored aggregate, so it is ` +
+    `written on the context's \`kind: state\` binding.  This binding is \`kind: ${p.kind}\`.`,
+  "loom.resource-layout-duplicate": (p: LayoutEntryParams) =>
+    `resource '${p.name}': \`${p.clause}:\` names '${p.aggregate}' more than once.  An aggregate ` +
+    `has one ${p.clause}.`,
   "loom.resource-api-target-kind": (p: { name: unknown; apiName: unknown; kind: unknown }) =>
     `resource '${p.name}' binds api '${p.apiName}', which is only valid on kind: api.  ` +
     `Got kind: ${p.kind}.  Bind a storage for kind '${p.kind}', or change the kind to 'api'.`,
@@ -262,11 +289,13 @@ export const messages = {
     resources: unknown;
   }) =>
     `Deployable '${p.name}' binds ${p.resources} of context '${p.context}' to ${p.storages}.  A context lives in one database: its state, snapshot and eventLog tables are in its one migration chain.  Bind every database resource of '${p.context}' to one storage.`,
-  "loom.datasource-several-databases-unsupported#mikroorm": (p: {
-    name: unknown;
-    databases: unknown;
+  "loom.datasource-several-databases-unsupported#send": (p: {
+    owner: unknown;
+    record: unknown;
+    database: unknown;
+    deployable: unknown;
   }) =>
-    `Deployable '${p.name}' keeps state in several databases (${p.databases}) and uses \`persistence: mikroorm\`, which opens one connection.  Use the default persistence, or bind every state resource of '${p.name}' to one storage.`,
+    `${p.owner}: \`send ${p.record}\` commits in database '${p.database}' by itself, which deployable '${p.deployable}' renders on \`persistence: drizzle\` only.  Bind both contexts' state resources to one storage, or use the default persistence.`,
   "loom.datasource-several-databases-unsupported#projection": (p: {
     projection: unknown;
     source: unknown;
@@ -283,11 +312,11 @@ export const messages = {
   "loom.serves-none-with-apis": (p: { name: unknown }) =>
     `Deployable '${p.name}' writes 'serves: none' and also lists apis. Keep one: 'serves: none' or the list.`,
   "loom.serves-unknown-api": (p: { name: unknown; apiName: unknown }) =>
-    `Deployable '${p.name}' serves undeclared api '${p.apiName}'. Declare 'api ${p.apiName} with scaffoldApi(of: <Subdomain>)' at system scope.`,
+    `Deployable '${p.name}' serves undeclared api '${p.apiName}'. Declare 'api ${p.apiName} has routes(of: <Subdomain>)' at system scope.`,
   "loom.serves-duplicate-api": (p: { name: unknown; apiName: unknown }) =>
     `Deployable '${p.name}' lists api '${p.apiName}' more than once in its 'serves:' list.`,
   "loom.api-no-surface": (p: { name: unknown }) =>
-    `api '${p.name}' declares no surface: it has no 'with' macro and no 'route', so serving it serves nothing. Add 'with scaffoldApi(of: <Subdomain>)', declare routes, or remove the api.`,
+    `api '${p.name}' declares no surface: it has no 'has' macro and no 'route', so serving it serves nothing. Add 'has routes(of: <Subdomain>)', declare routes, or remove the api.`,
 
   // ----------------------------------------------------------------------
   // src/language/validators/duplicates.ts
@@ -340,61 +369,6 @@ export const messages = {
     plural: boolean;
   }) =>
     `Api '${p.first}', served by deployable '${p.name}', declares ${p.plural ? "routes" : "route"} ${p.labels} more than once, but a deployable mounts each method and path once. Remove the repeated ${p.plural ? "routes" : "route"}.`,
-  "loom.route-send-record": (p: { label: unknown; record: unknown; context: unknown }) =>
-    `route '${p.label}' sends '${p.context}.${p.record}', but '${p.context}' declares no \`command\` or \`query\` record named '${p.record}'.`,
-  "loom.route-send-placeholder": (p: { label: unknown; record: unknown; placeholder: unknown }) =>
-    `route '${p.label}' sends '${p.record}', but its path placeholder '{${p.placeholder}}' names no field of '${p.record}'. A path placeholder binds the record field of the same name.`,
-  "loom.route-send-binding#unknown-field": (p: {
-    label: unknown;
-    record: unknown;
-    field: unknown;
-  }) => `route '${p.label}' binds '${p.field}', which is not a field of '${p.record}'.`,
-  "loom.route-send-binding#raw-body-twice": (p: { label: unknown; record: unknown }) =>
-    `route '${p.label}' binds the raw body to more than one field of '${p.record}'; a request has one body.`,
-  "loom.route-send-binding#path-field": (p: { label: unknown; field: unknown }) =>
-    `route '${p.label}' binds '${p.field}' in its binding block, but its path placeholder '{${p.field}}' binds it too. Bind each field once.`,
-  "loom.route-send-binding#raw-body-type": (p: {
-    label: unknown;
-    record: unknown;
-    field: unknown;
-  }) =>
-    `route '${p.label}' binds the raw body to '${p.record}.${p.field}', which is not a byte string. Declare it \`${p.field}: bytes(max: N)\` — the maximum is the largest body the route reads.`,
-  "loom.route-send-binding#header-type": (p: {
-    label: unknown;
-    record: unknown;
-    field: unknown;
-    header: unknown;
-  }) =>
-    `route '${p.label}' binds header "${p.header}" to '${p.record}.${p.field}', which is not a \`string\`. A header is text: declare the field \`string\` (or \`string?\` when the header may be absent).`,
-  "loom.route-send-binding#raw-body-method": (p: { label: unknown; method: unknown }) =>
-    `route '${p.label}' binds the raw body, but a ${p.method} request carries no body. Use POST, PUT or PATCH.`,
-  "loom.route-send-binding#raw-body-json-field": (p: {
-    label: unknown;
-    record: unknown;
-    fields: unknown;
-  }) =>
-    `route '${p.label}' binds the raw body, so the request body is those bytes, not JSON — but '${p.record}' field '${p.fields}' would ride a JSON body. Bind it to a header or a path placeholder.`,
-  "loom.route-send-handler#none": (p: { label: unknown; record: unknown; kind: unknown }) =>
-    `route '${p.label}' sends '${p.record}', but no ${p.kind === "query" ? "queryHandler" : "commandHandler"} takes '${p.record}' as its only parameter. Declare its one handler.`,
-  "loom.route-send-handler#several": (p: { label: unknown; record: unknown; handlers: unknown }) =>
-    `route '${p.label}' sends '${p.record}', which '${p.handlers}' all catch. A record has exactly one handler.`,
-  "loom.route-handler-unresolved#api-route-targets-context": (p: {
-    name: unknown;
-    label: unknown;
-    context: unknown;
-  }) =>
-    `api '${p.name}': route '${p.label}' targets context '${p.context}', ` +
-    `which is not a bounded context in this model.`,
-  "loom.route-handler-unresolved#api-route-targets-but-context": (p: {
-    name: unknown;
-    label: unknown;
-    context: unknown;
-    handler: unknown;
-  }) =>
-    `api '${p.name}': route '${p.label}' targets '${p.context}.${p.handler}', ` +
-    `but context '${p.context}' has no commandHandler or queryHandler ` +
-    `named '${p.handler}'.`,
-
   // ----------------------------------------------------------------------
   // src/ir/validate/checks/ui-framework-checks.ts — the two LiveView
   // component-HOISTING collisions (§18 emitter sentinels).  Both used to be a
@@ -549,13 +523,22 @@ export const messages = {
     code: unknown;
     created: unknown;
   }) =>
-    `api '${p.name}' declares 'httpStatus ${p.record} -> ${p.code}' for the command record '${p.record}' that one of its routes sends. A route's success status can only be ${p.created} (Created); every other route answers 200, or 204 without a result body. Write 'httpStatus ${p.record} -> ${p.created}' or drop the line.`,
+    `api '${p.name}' declares 'httpStatus ${p.record} -> ${p.code}' for the record '${p.record}' that one of its routes sends. A route's success status can only be ${p.created} (Created) or a redirect (301, 302, 303, 307, 308) whose reply names a \`header "Location"\`; every other route answers 200, or 204 without a result body. Write 'httpStatus ${p.record} -> ${p.created}' or drop the line.`,
+  "loom.api-status-command-code#redirect-location": (p: {
+    name: unknown;
+    record: unknown;
+    code: unknown;
+    label: unknown;
+  }) =>
+    `api '${p.name}' declares 'httpStatus ${p.record} -> ${p.code}', a redirect, but route '${p.label}' sends '${p.record}' with no \`header "Location"\` in its reply. A redirect names its target: bind a result field to it (\`reply { url: header "Location" }\`).`,
+  "loom.deployable-origin": (p: { name: unknown; origin: unknown }) =>
+    `deployable '${p.name}' lists origin "${p.origin}", which is not an origin. Write the scheme and host, and the port if any, with no path: "https://shop.example".`,
   "loom.api-status-unknown": (p: { name: unknown; record: unknown }) =>
-    `api '${p.name}' declares 'httpStatus ${p.record} -> …', but '${p.record}' is neither an error record this api can return nor a command record one of its routes sends. Name an 'error' record (or a stdlib error such as NotFound) to set its status, or the command record of a route ('route POST "/x" send Ctx.${p.record}') to declare 201.`,
+    `api '${p.name}' declares 'httpStatus ${p.record} -> …', but '${p.record}' is neither an error record this api can return nor a record one of its routes sends. Name an 'error' record (or a stdlib error such as NotFound) to set its status, or the command record of a route ('route POST "/x" send Ctx.${p.record}') to declare 201.`,
 
   // --- the M-T9.56 drain of `ddd-validator.ts` ----------------------------
   "loom.api-from-removed": (p: { name: unknown; sub: unknown }) =>
-    `api '${p.name}' names its subdomain with 'from ${p.sub}', which is not part of the language. Write 'api ${p.name} with scaffoldApi(of: ${p.sub})', and give each context of '${p.sub}' 'with scaffoldHandlers'.`,
+    `api '${p.name}' names its subdomain with 'from ${p.sub}', which is not part of the language. Write 'api ${p.name} has routes(of: ${p.sub})', and give each context of '${p.sub}' 'has handlers'.`,
   "loom.subdomain-conflicting-urlstyle": (p: {
     name: unknown;
     style: unknown;
@@ -568,7 +551,7 @@ export const messages = {
   // src/macros/expander.ts
   // ----------------------------------------------------------------------
   "loom.capability-shadowed-by-macro": (p: { name: unknown }) =>
-    `capability '${p.name}' has the name of a built-in macro, and 'with ${p.name}' always runs the macro, ` +
+    `capability '${p.name}' has the name of a built-in macro, and 'has ${p.name}' always runs the macro, ` +
     `so this capability is never applied.  Rename it.`,
   "loom.capability-host-invalid": (p: { name: unknown; hostKind: unknown }) =>
     `Capability '${p.name}' can only be applied to an aggregate or context (got '${p.hostKind}').  ` +

@@ -28,6 +28,7 @@ import { blankTsLiterals } from "../../../util/ts-scan.js";
 import { tsImportSlot } from "../../_imports/ts.js";
 import { DOMAIN_NAMES } from "../../_symbols/plan.js";
 import { aggregateModule, authModule, barrel, NODE_MODULES, obsModule } from "../layout.js";
+import { ownHandle } from "../own-handle.js";
 import { findParamBindings, pagedEnvelopeLiteral, pagedLocalNames } from "../paged-locals.js";
 import { synthProjectionFinds } from "../projection-finds.js";
 import {
@@ -134,6 +135,8 @@ export function renderMikroEmbeddedRepository(
   agg: EnrichedAggregateIR,
   repo: RepositoryIR | undefined,
   ctx: EnrichedBoundedContextIR,
+  /** The context's database, on a deployable with several (`ownHandle`). */
+  database?: string,
 ): string {
   const row = rowClassOf(agg.name);
   const idVar = `${TT.Ids}.${agg.name}Id`;
@@ -182,7 +185,7 @@ export function renderMikroEmbeddedRepository(
       ].join("\n")
     : `    await em.upsert(${row}, rootRow);`;
 
-  // Versioned optimistic-concurrency save (M-T3.4, default-on via `crudish`) —
+  // Versioned optimistic-concurrency save (M-T3.4, default-on via `crud`) —
   // the embedded analogue of the relational `versionedSaveLines` and the drizzle
   // embedded builder's guarded write.  `rootEntries` already carries `version:
   // aggregate.version` (a projected field); the guarded path drops it and stamps
@@ -365,7 +368,7 @@ export function renderMikroEmbeddedRepository(
     `    em: ${TT.EntityManager},`,
     `    events: ${TT.DomainEventDispatcher},`,
     `  ) {`,
-    `    this.em = em;`,
+    `    this.em = ${ownHandle(database, "em")};`,
     `    this.events = events;`,
     `  }`,
     "",

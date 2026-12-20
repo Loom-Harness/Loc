@@ -16,7 +16,7 @@ resource    the configured binding — `resource X { for: Ctx, kind, use: storag
 need        what the context requires (kind + capabilities) — derived, never authored
 sourceType  built-in technology descriptor (postgres, s3, rabbitmq, …) — platform-internal
             per kind it declares: capabilities + interfaces
-kind        semantic role:  state | eventLog | snapshot | cache | replica
+kind        semantic role:  state | eventLog | cache
                             | objectStore | queue | api | mailer
 capability  refines a kind (crud, blob, signedUrl, enqueue, …) — registry data
 interface   access mode (sql / rest / amqp / sdk) — selected per kind, derived
@@ -88,9 +88,7 @@ infrastructure roles:
 |---|---|---|
 | `state` | primary state store | postgres, mysql, sqlite, inMemory |
 | `eventLog` | event stream | postgres, mysql, sqlite, inMemory, kafka |
-| `snapshot` | event-sourced snapshot | postgres, mysql, sqlite, inMemory |
 | `cache` | derived cache | redis, inMemory |
-| `replica` | read replica | postgres, mysql, sqlite |
 | `objectStore` | blob storage | s3, localDisk |
 | `queue` | message queue | rabbitmq |
 | `api` | external HTTP API | restApi |
@@ -114,9 +112,11 @@ secret in your deployment to send through a real relay.
 
 The validator rejects a `kind` on an incompatible sourceType
 (`loom.resource-kind-storage-mismatch`, raised in `src/language/validators/datasource.ts`).
-The resource knobs are validated the same way: `ttl` / `every` / `retain` / `isolationLevel` on a kind that has no use for them is `loom.resource-knob-kind-mismatch`; `schema` / `tablePrefix` / `keyPrefix` / `isolationLevel` on a storage type that cannot honour them is `loom.resource-knob-storage-mismatch`. The persistence kinds (`state`/`snapshot`/`replica`)
-are modelled internally as capabilities under a `database` infra-kind; that
-reframe stays inside the registry — the surface keeps the fine-grained names.
+The resource knobs are validated the same way: `ttl` / `isolationLevel` on a kind that has no use for them is `loom.resource-knob-kind-mismatch`; `schema` / `tablePrefix` / `keyPrefix` / `isolationLevel` on a storage type that cannot honour them is `loom.resource-knob-storage-mismatch`. The persistence kind (`state`)
+is modelled internally as a capability under a `database` infra-kind; that
+reframe stays inside the registry.
+
+The `snapshot` and `replica` kinds and the `every` / `retain` knobs do not exist: each is refused with `loom.removed-resource-kind` / `loom.removed-resource-knob`. A `ttl` takes a duration (`60s`, `5m`, `1h`, `1d`); a bare number is refused with `loom.removed-resource-knob`.
 
 ### Unknown storage types
 
@@ -135,7 +135,7 @@ is accepted the same way, with no grammar change.
 
 ### Manual indexes — `index: [...]`
 
-A `state`/`replica` resource may declare **manual performance indexes** — pure
+A `state` resource may declare **manual performance indexes** — pure
 infrastructure, never on the aggregate (uniqueness stays the domain `unique (...)`
 invariant; these are non-unique). Each entry names the entity **explicitly** —
 `Entity.col` is single-column, `Entity.(a, b)` composite — because the binding
@@ -260,7 +260,7 @@ resource (`get`, `list`, `signedUrl`, `stats`, the `api` `get`) and answers
 (`loom.resource-read-gate-placement`). A page body never reaches a resource.
 
 ```ddd
-policy { read jobs requires currentUser.role == "agent" }
+policy { read jobs requires currentUser.role == agent }
 queryHandler JobStats(): QueueStats {
   let s = jobs.stats()
   return s
@@ -419,7 +419,7 @@ write.  Lists, `findAll`, criterion and paged reads always go to the database.
 
 ```ddd
 storage hotCache { type: redis }   // or `type: inMemory` (one deployable, one process)
-resource catalogCache { for: Catalog, kind: cache, use: hotCache, keyPrefix: "shop", ttl: 120 }
+resource catalogCache { for: Catalog, kind: cache, use: hotCache, keyPrefix: "shop", ttl: 2m }
 deployable api { platform: node, contexts: [Catalog], dataSources: [catalogState, catalogCache], … }
 ```
 
@@ -441,7 +441,7 @@ backend composes a key or an eviction set of its own
 - **Eviction** — every write of an aggregate reaches its repository's `save`
   (create, update, operation, workflow / handler / reactor write, soft delete)
   or `delete`; both evict the id's whole entry, every scope at once.
-- **ttl** — `ttl:` seconds, default 60.
+- **ttl** — `ttl:` a duration (`60s`, `5m`, `1h`, `1d`), default `60s`.
 - **Entry** — one envelope on every backend, so backends sharing a redis read
   each other's entries: the value under the key is a JSON object mapping each
   scope fingerprint to `{"body": "<the wire answer's JSON text>", "etag":
@@ -493,7 +493,7 @@ container per service; scaling either by hand (editing the manifest,
 `docker compose up --scale`) is outside what the generator can check, so
 keeping one instance there is the operator's job.
 
-The node read, for `Item with tenantOwned` and a `cost` masked unless
+The node read, for `Item is tenantOwned` and a `cost` masked unless
 `currentUser.role == "manager"`:
 
 ```ts
@@ -530,13 +530,11 @@ So when the callee is another Loom deployable, bind the **api**, not a storage:
 ```ddd
 system Acme {
   subdomain Core {
-    context Orders with scaffoldHandlers {
-      aggregate Order with crudish { code: string  status: string }
-      repository Orders for Order { }
+    context Orders has handlers {
+      aggregate Order has crud { code: string  status: string }
     }
-    context Shipping with scaffoldHandlers {
-      aggregate Shipment with crudish { orderCode: string  status: string }
-      repository Shipments for Shipment { }
+    context Shipping has handlers {
+      aggregate Shipment has crud { orderCode: string  status: string }
       workflow fulfil {
         create(orderId: Orders.Order id) {
           let o = orders.getOrderById(orderId)     // typed in-system call
@@ -545,7 +543,7 @@ system Acme {
       }
     }
   }
-  api OrdersApi with scaffoldApi(of: Core)
+  api OrdersApi has routes(of: Core)
   storage primary { type: postgres }
   resource ordersState   { for: Orders,   kind: state, use: primary }
   resource shippingState { for: Shipping, kind: state, use: primary }
@@ -733,7 +731,7 @@ commit calls `orders` again with the same effect key, and `orders` replays the
 first `201`: one order. The keys and the store render on `platform: node`; the
 frozen backends send no key and keep no answers.
 
-#### A reactor that asks resumes forward after a crash
+#### A reaction that dies after a call
 
 A reaction that dies between a call and its own commit is delivered again: the
 inbox claim is in the same transaction as the state write, so the redelivery

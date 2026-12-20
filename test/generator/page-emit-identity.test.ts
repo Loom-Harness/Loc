@@ -11,7 +11,7 @@
 // wrote, or collided with a same-named page in another area.
 //
 // No `.ddd` in the repo hand-authored an `area { … }` block (every area came
-// from `with scaffold(...)`, which only emits flat single-level ones), so the
+// from `has scaffold(...)`, which only emits flat single-level ones), so the
 // whole family shipped uncovered.  These are the regression pins; the compile
 // half lives in the per-PR frontend build gates, which now see a nested area
 // through `web/src/examples/dashboard-system.ddd`.
@@ -26,12 +26,11 @@ import { generateSystemFiles } from "../_helpers/generate.js";
 const DUPLICATE_NAME_ACROSS_AREAS = (extraDeployables: string, framework = "") => `
   system AreaProbe {
     subdomain Sales {
-      context Orders with scaffoldHandlers {
+      context Orders has handlers {
         aggregate Order { code: string  derived display: string = code }
-        repository Orders for Order { }
       }
     }
-    api SalesApi with scaffoldApi(of: Sales)
+    api SalesApi has routes(of: Sales)
     storage pg { type: postgres }
     resource ordersState { for: Orders, kind: state, use: pg }
     ui WebApp {
@@ -68,12 +67,11 @@ describe("D1 — React router imports the module the page emitter wrote", () => 
   const NESTED = `
     system Nested {
       subdomain Sales {
-        context Orders with scaffoldHandlers {
+        context Orders has handlers {
           aggregate Order { code: string  derived display: string = code }
-          repository Orders for Order { }
         }
       }
-      api SalesApi with scaffoldApi(of: Sales)
+      api SalesApi has routes(of: Sales)
       storage pg { type: postgres }
       resource ordersState { for: Orders, kind: state, use: pg }
       ui WebApp {
@@ -145,15 +143,14 @@ describe("D2 — the App shell imports where the conventional page really landed
     const files = await generateSystemFiles(`
       system Override {
         subdomain Sales {
-          context Orders with scaffoldHandlers {
-            aggregate Order with crudish { code: string  derived display: string = code }
-            repository Orders for Order { }
+          context Orders has handlers {
+            aggregate Order has crud { code: string  derived display: string = code }
           }
         }
-        api SalesApi with scaffoldApi(of: Sales)
+        api SalesApi has routes(of: Sales)
         storage pg { type: postgres }
         resource ordersState { for: Orders, kind: state, use: pg }
-        ui WebApp with scaffold(aggregates: [Order]) {
+        ui WebApp has scaffold(aggregates: [Order]) {
           api Sales: SalesApi
           area Sales {
             area Orders {
@@ -261,12 +258,11 @@ describe("area-less pages keep their pre-existing identifiers", () => {
     const files = await generateSystemFiles(`
       system Flat {
         subdomain Sales {
-          context Orders with scaffoldHandlers {
+          context Orders has handlers {
             aggregate Order { code: string  derived display: string = code }
-            repository Orders for Order { }
           }
         }
-        api SalesApi with scaffoldApi(of: Sales)
+        api SalesApi has routes(of: Sales)
         storage pg { type: postgres }
         resource ordersState { for: Orders, kind: state, use: pg }
         ui WebApp {

@@ -1,7 +1,7 @@
 
 system VoCrossContext {
   subdomain Commerce {
-    context Directory with scaffoldHandlers {
+    context Directory has handlers {
       published valueObject Geo {
         lat: decimal
         lng: decimal
@@ -10,21 +10,19 @@ system VoCrossContext {
         line1: string
         geo: Geo
       }
-      aggregate Person with crudish {
+      aggregate Person has crud {
         name: string
         home: Addr
       }
-      repository Persons for Person { }
     }
-    context Billing with scaffoldHandlers {
-      aggregate Receipt with crudish {
+    context Billing has handlers {
+      aggregate Receipt has crud {
         reference: string
         shipTo: Directory.Addr
       }
-      repository Receipts for Receipt { }
     }
   }
-  api CommerceApi with scaffoldApi(of: Commerce)
+  api CommerceApi has routes(of: Commerce)
   storage primary { type: postgres }
   resource directoryState { for: Directory, kind: state, use: primary }
   resource billingState { for: Billing, kind: state, use: primary }

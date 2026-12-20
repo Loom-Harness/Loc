@@ -22,7 +22,7 @@ signed-off broker design:
 system Acme {
   subdomain Sales {
     context Orders {
-      aggregate Order with crudish {
+      aggregate Order has crud {
         customerId: string
         status: string
         operation place() {
@@ -31,15 +31,13 @@ system Acme {
           emit OrderPlaced { order: id, at: now() }
         }
       }
-      repository Orders for Order {}
       published event OrderPlaced { order: Order id, at: datetime }
       channel Lifecycle { carries: OrderPlaced }      // broadcast/ephemeral defaults
     }
   }
   subdomain Fulfilment {
     context Shipping {
-      aggregate Shipment with crudish { orderRef: Orders.Order id  status: string }
-      repository Shipments for Shipment {}
+      aggregate Shipment has crud { orderRef: Orders.Order id  status: string }
       workflow Fulfil {
         orderId: Orders.Order id
         create(p: Orders.OrderPlaced) by p.order {          // starts on the foreign event

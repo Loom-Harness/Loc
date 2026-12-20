@@ -14,7 +14,7 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 const SOURCE = (platform: string) => `
 system Shop {
   subdomain D {
-    context Sales with scaffoldHandlers {
+    context Sales has handlers {
       error Rejected { reason: string }
       payload Receipt { code: string }
       domainService Pricing {
@@ -25,7 +25,7 @@ system Shop {
           return Rejected { reason: "empty" }
         }
       }
-      aggregate Order with crudish {
+      aggregate Order has crud {
         code: string
         note: string?
         operation probe(): string or Rejected { return code }
@@ -44,9 +44,8 @@ system Shop {
         }
         operation touch() { code := "t" }
       }
-      repository Orders for Order
       commandHandler Close(orderId: Order id) {
-        let o = Orders.find(orderId)
+        let o = Order.find(orderId)
         match o {
           Order x => { x.touch() }
           else => { notFound }
@@ -54,7 +53,7 @@ system Shop {
       }
       workflow Settle {
         create(orderId: Order id, code: string) {
-          let o = Orders.get(orderId)
+          let o = Order.get(orderId)
           let q = Pricing.quote(code)
           match q {
             Receipt rc => { o.touch() }
@@ -64,7 +63,7 @@ system Shop {
       }
     }
   }
-  api A with scaffoldApi(of: D) {
+  api A has routes(of: D) {
     httpStatus Rejected -> 409
     route POST "/orders/{orderId}/close" -> Sales.Close
   }
@@ -194,7 +193,7 @@ describe("statement match — dotnet / java / python handler and workflow bodies
 const ELIXIR_SOURCE = `
 system Shop {
   subdomain D {
-    context Sales with scaffoldHandlers {
+    context Sales has handlers {
       error Rejected { reason: string }
       payload Receipt { code: string }
       event Settled { orderId: Order id }
@@ -214,7 +213,7 @@ system Shop {
           }
         }
       }
-      aggregate Order with crudish {
+      aggregate Order has crud {
         code: string
         note: string?
         operation annotate(n: string?) {
@@ -232,9 +231,8 @@ system Shop {
         }
         operation touch() { code := "t" }
       }
-      repository Orders for Order
       commandHandler Close(orderId: Order id) {
-        let o = Orders.find(orderId)
+        let o = Order.find(orderId)
         match o {
           Order x => { x.touch() }
           else => { notFound }
@@ -242,7 +240,7 @@ system Shop {
       }
       workflow Settle {
         create(orderId: Order id, code: string) {
-          let o = Orders.get(orderId)
+          let o = Order.get(orderId)
           let q = Pricing.quote(code)
           match q {
             Receipt rc => { o.touch() }
@@ -258,7 +256,7 @@ system Shop {
         orderId: Order id
         create(e: Settled) by e.orderId { }
         on(e: Settled) {
-          let o = Orders.find(e.orderId)
+          let o = Order.find(e.orderId)
           match o {
             Order x => { x.touch() }
             else => { }
@@ -267,7 +265,7 @@ system Shop {
       }
     }
   }
-  api A with scaffoldApi(of: D) {
+  api A has routes(of: D) {
     httpStatus Rejected -> 409
     route POST "/orders/{orderId}/close" -> Sales.Close
   }

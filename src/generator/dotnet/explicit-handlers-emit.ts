@@ -152,7 +152,7 @@ import {
   workflowInstanceReadsClass,
   workflowReadingServiceCallResolver,
 } from "./workflow-emit.js";
-import type { SentRecordResolver } from "./workflow-steps-emit.js";
+import type { SentRecordResolver } from "./workflow-send-emit.js";
 
 const INDENT = "        ";
 
@@ -758,7 +758,7 @@ function renderPagedQueryHandlerClass(
   const callArgs = [...critArgs, "query.Page", "query.PageSize", "query.Sort", "query.Dir"].join(
     ", ",
   );
-  // The handler's `requires` gates (`scaffoldPaged(requires:)` splices one) —
+  // The handler's `requires` gates (`pagedHandler(requires:)` splices one) —
   // a ForbiddenException (→ 403) before the read; a gate reading `currentUser`
   // resolves the actor through the injected accessor.
   const gates = pagedRunGates(h);
@@ -1208,7 +1208,7 @@ function handlerResultCs(h: Handler, t: TypeIR, ns: string): string {
 
 /** Write an explicit handler's record / handler class, REPLACING the auto-CQRS
  *  slice of the same name when there is one.  A `commandHandler CreateOrder`
- *  (hand-written, or synthesised by `with scaffoldHandlers`) lands on exactly
+ *  (hand-written, or synthesised by `with handlers`) lands on exactly
  *  the path the aggregate's auto `create` slice already wrote
  *  (`Application/Orders/Commands/CreateOrderCommand.cs`), and the declared
  *  application layer is the authoritative one — so this is a deliberate

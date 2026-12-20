@@ -192,10 +192,10 @@ describe("auth block — validation", () => {
     const { errors } = await parseModel(
       `system Acme {
         ${USER}
-        subdomain S { context C with scaffoldHandlers { aggregate Item with crudish { name: string } repository Items for Item {} } }
-        api SApi with scaffoldApi(of: S)
+        subdomain S { context C has handlers { aggregate Item has crud { name: string } } }
+        api SApi has routes(of: S)
         deployable api { platform: node contexts: [C] serves: SApi port: 8080 }
-        ui W with scaffold(subdomains: [S]) { }
+        ui W has scaffold(subdomains: [S]) { }
         deployable web { platform: web design: mantine targets: api ui: W auth: ui }
       }`,
     );
@@ -208,8 +208,8 @@ describe("auth block — validation", () => {
     const { errors } = await parseModel(
       `system Acme {
         ${USER}
-        subdomain S { context C with scaffoldHandlers { aggregate Item with crudish { name: string } repository Items for Item {} } }
-        api SApi with scaffoldApi(of: S)
+        subdomain S { context C has handlers { aggregate Item has crud { name: string } } }
+        api SApi has routes(of: S)
         deployable api { platform: node contexts: [C] serves: SApi port: 8080 auth: ui }
       }`,
     );

@@ -29,7 +29,7 @@ const SYS = (enumDecl: string, extra = "") => `system M {
   subdomain S { context C {
     ${enumDecl}
     valueObject Spot { label: string  status: Status? }
-    aggregate Order with crudish {
+    aggregate Order has crud {
       title: string
       status: Status
       prior: Status?
@@ -38,7 +38,6 @@ const SYS = (enumDecl: string, extra = "") => `system M {
       contains lines: Line[]
       entity Line { qty: int  status: Status }
     }
-    repository Orders for Order { }
     ${extra}
   } }
   storage p { type: postgres }  resource r { for: C, kind: state, use: p }
@@ -95,7 +94,7 @@ describe("enum value rename — parsing, lowering, printing", () => {
   it("a root-level enum lowers with no context", async () => {
     const src = `enum Level { Low, High }
 system M { subdomain S { context C {
-  aggregate T with crudish { level: Level }  repository Ts for T { }
+  aggregate T has crud { level: Level } 
 } } }
 migration "m" { Level.Lo -> Low }`;
     const { model } = await parseString(src, { validate: false });
@@ -231,12 +230,10 @@ describe("enum value rename — the migration chain", () => {
     const doc = (e: string) => `system M {
   subdomain S { context C {
     ${e}
-    aggregate Note shape: document with crudish { title: string  status: Status }
-    aggregate Order with crudish { status: Status }
-    repository Notes for Note { }
-    repository Orders for Order { }
+    aggregate Note has crud { title: string  status: Status }
+    aggregate Order has crud { status: Status }
   } }
-  storage p { type: postgres }  resource r { for: C, kind: state, use: p }
+  storage p { type: postgres }  resource r { for: C, kind: state, use: p, shape: { Note: document } }
   deployable api { platform: node, contexts: [C], dataSources: [r], port: 3000, serves: none }
 }`;
     const { second, warnings } = await evolve(doc(V1), `${doc(V2)}\n${RENAME}`);

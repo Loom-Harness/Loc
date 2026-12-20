@@ -102,6 +102,7 @@ jobs:
     name: corpus × tsc (Hono/node)
     steps:
       - uses: actions/checkout@v6
+      - uses: ./.github/actions/docker-mirror
       - uses: actions/setup-node@v6
         with:
           node-version: '22'
@@ -127,6 +128,7 @@ jobs:
     name: corpus × dotnet (.NET)
     steps:
       - uses: actions/checkout@v6
+      - uses: ./.github/actions/docker-mirror
       - uses: actions/setup-node@v6
         with:
           node-version: '22'
@@ -165,6 +167,7 @@ jobs:
     name: corpus × dotnet (Dapper)
     steps:
       - uses: actions/checkout@v6
+      - uses: ./.github/actions/docker-mirror
       - uses: actions/setup-node@v6
         with:
           node-version: '22'
@@ -197,9 +200,14 @@ jobs:
     if: needs.frozen-scope.outputs.run == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 45
-    name: corpus × java (Spring Boot)
+    name: corpus × java (Spring Boot) ${{ matrix.shard }}/3
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
     steps:
       - uses: actions/checkout@v6
+      - uses: ./.github/actions/docker-mirror
       - uses: actions/setup-node@v6
         with:
           node-version: '22'
@@ -232,6 +240,8 @@ jobs:
       - name: javac -Xlint:all -Werror for every generated project
         run: install -D -m 0644 test/e2e/support/java-werror.init.gradle ~/.gradle/init.d/java-werror.gradle
       - name: gradle build against every corpus feature
+        env:
+          LOOM_CORPUS_JAVA_SHARD: ${{ matrix.shard }}/3
         run: npm run test:java-corpus
 
   # Python/FastAPI — uv sync + ruff + mypy --strict (+ pytest) for every
@@ -249,6 +259,7 @@ jobs:
     name: corpus × python (FastAPI)
     steps:
       - uses: actions/checkout@v6
+      - uses: ./.github/actions/docker-mirror
       - uses: actions/setup-node@v6
         with:
           node-version: '22'

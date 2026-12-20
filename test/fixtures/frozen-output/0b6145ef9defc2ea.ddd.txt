@@ -18,22 +18,22 @@
 //
 // The deployable platform is substituted per leg.
 system PrincipalCopy {
+  roles { admin clerk }
   user { id: string  tenantId: string  role: string  permissions: string[]  email: string?  nickname: string? }
 
-  tenancy by user.tenantId of Org
-
   subdomain Core {
+    tenancy using Org
     permissions { file }
     sensitivity { pii }
-    context Notes with scaffoldHandlers {
-      aggregate Org with crudish {
+    context Notes has handlers {
+      aggregate Org has crud {
         name: string
       }
       // A new tenant is founded by an admin only.
-      policy { write Org requires currentUser.role == "admin" }
-      aggregate Note audited with tenantOwned, auditable {
+      policy { write Org requires currentUser.role == admin }
+      aggregate Note audited is tenantOwned, auditable {
         body: string
-        phone: string? sensitive(pii) mask unless currentUser.role == "clerk"
+        phone: string? sensitive(pii) mask unless currentUser.role == clerk
         create(body: string) {
           body := body
         }
@@ -43,12 +43,12 @@ system PrincipalCopy {
           emit NoteFiled { note: id, body: body }
         }
       }
-      event NoteFiled { note: Note id  body: string }
-      aggregate Receipt with tenantOwned, auditable, crudish {
+      event NoteFiled is tenantOwned { note: Note id  body: string }
+      aggregate Receipt is tenantOwned, auditable has crud {
         note: string
       }
       // Seeded at first boot: no user is behind the save at all.
-      aggregate Topic crossTenant with auditable, crudish {
+      aggregate Topic is auditable has crud {
         title: string
       }
       seed { Topic { title: "general" } }
@@ -60,7 +60,7 @@ system PrincipalCopy {
       }
     }
   }
-  api NotesApi with scaffoldApi(of: Core)
+  api NotesApi has routes(of: Core)
   storage primary { type: postgres }
   resource notesState { for: Notes, kind: state, use: primary }
   deployable d {
@@ -70,6 +70,7 @@ system PrincipalCopy {
     serves: NotesApi
     port: 4000
     auth: required
+    tenant: user.tenantId
   }
 
   test e2e "the audit actor is the fixed copy of the caller" against d {

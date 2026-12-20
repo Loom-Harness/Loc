@@ -36,10 +36,10 @@ async function emit(src: string): Promise<Map<string, string>> {
  *  compose OVER another decorator (the fold) rather than sit alone. */
 const sys = (persistence: string, frontend: boolean) => `
 system M {
-  api A with scaffoldApi(of: Sales)
+  api A has routes(of: Sales)
   subdomain Sales {
-    context Orders with scaffoldHandlers {
-      aggregate Order with crudish {
+    context Orders has handlers {
+      aggregate Order has crud {
         status: string
         operation place() {
           precondition status == "Draft"
@@ -47,7 +47,6 @@ system M {
           emit OrderPlaced { orderRef: id, at: now() }
         }
       }
-      repository Orders for Order { }
       event OrderPlaced { orderRef: Order id, at: datetime }
       channel Live { carries: OrderPlaced  delivery: broadcast  retention: ephemeral }
       projection Board keyed by orderRef {

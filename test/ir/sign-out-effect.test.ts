@@ -21,8 +21,8 @@ system Demo {
     sessions: cookie
     claims: { role: "realm_access.roles" }
   }
-  subdomain S { context C with scaffoldHandlers { aggregate Order with crudish { customerId: string } } }
-  api A with scaffoldApi(of: S)
+  subdomain S { context C has handlers { aggregate Order has crud { customerId: string } } }
+  api A has routes(of: S)
   ui Web {
     framework: ${frontend}
     api C: A

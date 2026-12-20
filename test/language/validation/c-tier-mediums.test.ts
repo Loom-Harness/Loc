@@ -23,7 +23,6 @@ describe("C1 — emit/function literal promotion parity", () => {
           x: int
           operation price() { emit Priced { amount: 5 } }
         }
-        repository As for A { }
       }
     `);
     expect(
@@ -39,7 +38,6 @@ describe("C1 — emit/function literal promotion parity", () => {
           x: int
           function fee(): money = 0
         }
-        repository As for A { }
       }
     `);
     expect(
@@ -56,7 +54,6 @@ describe("C1 — emit/function literal promotion parity", () => {
           x: int
           operation price() { emit Priced { amount: "nope" } }
         }
-        repository As for A { }
       }
     `);
     expect(
@@ -75,8 +72,6 @@ describe("C2 — create/destroy params join the bare-aggregate type check", () =
           total: int
           create(c: Customer) { }
         }
-        repository Cs for Customer { }
-        repository Os for Order { }
       }
     `);
     expect(
@@ -93,8 +88,6 @@ describe("C2 — create/destroy params join the bare-aggregate type check", () =
           total: int
           create(c: Customer id) { }
         }
-        repository Cs for Customer { }
-        repository Os for Order { }
       }
     `);
     expect(
@@ -112,7 +105,6 @@ describe("C3 — member-call statements are validated", () => {
           total: money
           operation f() { total.bogus() }
         }
-        repository As for A { }
       }
     `);
     expect(
@@ -132,7 +124,6 @@ describe("C3 — member-call statements are validated", () => {
           }
           operation f() { addr.normalized() }
         }
-        repository As for A { }
       }
     `);
     expect(
@@ -151,7 +142,6 @@ describe("C4 — a file-scope value object is not callable", () => {
           x: int
           operation f() { let p = Price(1)  x := 0 }
         }
-        repository As for A { }
       }
     `);
     expect(
@@ -164,8 +154,8 @@ describe("C4 — a file-scope value object is not callable", () => {
 describe("C7 — hosts:-mounted uis get api-binding validation", () => {
   const withHostedUiApiParam = (mount: string) => `
     system S {
-      subdomain M { context Sales { aggregate A { x: int } repository As for A { } } }
-      api SalesApi with scaffoldApi(of: Sales)
+      subdomain M { context Sales { aggregate A { x: int } } }
+      api SalesApi has routes(of: Sales)
       ui WebApp { framework: react  api Sales: SalesApi }
       storage pg { type: postgres }
       resource s { for: Sales, kind: state, use: pg }
@@ -200,7 +190,6 @@ describe("C11 — bare collection accessors are rejected", () => {
           entity Line { price: money }
           derived total: money = lines.sum
         }
-        repository Os for Order { }
       }
     `);
     expect(
@@ -217,7 +206,6 @@ describe("C11 — bare collection accessors are rejected", () => {
           entity Line { price: money }
           derived total: money = lines.sum(l => l.price)
         }
-        repository Os for Order { }
       }
     `);
     expect(
@@ -234,7 +222,6 @@ describe("C11 — bare collection accessors are rejected", () => {
           entity Line { price: money }
           derived n: int = lines.count
         }
-        repository Os for Order { }
       }
     `);
     expect(

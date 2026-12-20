@@ -22,7 +22,6 @@
 
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { outsideCallClass, workflowTransactionBodies } from "../../plan/index.js";
-import { reactionRun } from "../../plan/workflow-run.js";
 import type { BoundedContextIR, ExprIR, WorkflowStmtIR } from "../../types/loom-ir.js";
 import { walkWorkflowStmtExprsDeep } from "../../util/walk.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
@@ -69,11 +68,7 @@ export function validateTransactionHints(ctx: BoundedContextIR, diags: LoomDiagn
   for (const wf of ctx.workflows) {
     for (const body of workflowTransactionBodies(wf)) {
       const where = `workflow '${wf.name}' ${body.label}`;
-      // A reactor that keeps a run makes each api call outside any
-      // transaction, as a durable step (`reactionRun`).
-      const run = body.on && reactionRun(wf, body.on.event, body.on.param, ctx);
-      const calls = new Set(run ? run.segments.flatMap((s) => (s.call ? [s.call.stmt] : [])) : []);
-      for (const call of effectCalls(body.statements.filter((st) => !calls.has(st)))) {
+      for (const call of effectCalls(body.statements)) {
         diags.push({
           severity: "warning",
           code: "loom.effect-in-transaction",

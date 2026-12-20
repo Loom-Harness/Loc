@@ -166,6 +166,9 @@ export type ExprIR = (
       kind: "action-ref";
       actionName: string;
       paramType?: TypeIR;
+      /** The arguments of `onClick: ship(row.id)`: the action runs with these when the control
+       *  fires, evaluated where the control stands (a row binding is in scope there). */
+      callArgs?: ExprIR[];
       /** Set when the handler reference is a bare STORE action (`onClick:
        *  Cart.clear`) rather than a sibling page/component action — the store
        *  analogue of a page `action-ref`.  Backends bind it through the store
@@ -684,11 +687,14 @@ export type CallTarget =
           name: string;
           location: "path" | "query" | "body";
           type: TypeIR;
+          /** The slot's name on the wire: the field's own, or the one an
+           *  explicit route's binding gives it (`text: query "q"`). */
+          wire: string;
         }[];
         errorStatuses: readonly number[];
         /** The operation's kind (`ApiOperationIR.kind`): a read (`getById`, `find`) or a write. */
-        kind: "create" | "getById" | "destroy" | "operation" | "gateProbe" | "find";
-        /** The aggregate the operation belongs to. */
+        kind: "create" | "getById" | "destroy" | "operation" | "gateProbe" | "find" | "route";
+        /** The aggregate the operation belongs to; empty for an explicit `route`. */
         aggregate: string;
         /** What the operation is called on its aggregate: `create`, `byId`, `delete`, the
          *  operation's own name, or the find's name (`all` for the list). */

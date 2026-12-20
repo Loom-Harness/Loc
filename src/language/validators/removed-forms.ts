@@ -5,23 +5,128 @@
 import type { ValidationAcceptor } from "langium";
 import { diagMessage } from "../../diagnostics/messages.js";
 import {
+  isAggregate,
+  isAsTenantStmt,
   isColumnStep,
+  isEventDecl,
+  isHeaderItem,
+  isImplementsDecl,
+  isLayout,
+  isLayoutProp,
+  isMenuBlock,
+  isPageMenuMeta,
   isPayloadDecl,
+  isPolicyReadRule,
+  isRepository,
+  isResource,
   isRetrieval,
+  isTenancyDecl,
   isValueObject,
   isWorkflow,
   type Model,
+  type Resource,
 } from "../generated/ast.js";
 import { modelContents } from "./model-contents.js";
 
+/** The dropped knobs of a `resource`, as (AST property, keyword the author wrote). */
+const REMOVED_KNOBS = [
+  ["legacyEvery", "every"],
+  ["legacyRetain", "retain"],
+  ["legacyTtl", "ttl"],
+] as const;
+
+function checkRemovedResource(node: Resource, accept: ValidationAcceptor): void {
+  if (node.legacyKind) {
+    accept("error", diagMessage("loom.removed-resource-kind", { kind: node.legacyKind }), {
+      node,
+      property: "legacyKind",
+      code: "loom.removed-resource-kind",
+    });
+  }
+  for (const [property, knob] of REMOVED_KNOBS) {
+    if (node[property] != null) {
+      accept("error", diagMessage("loom.removed-resource-knob", { knob }), {
+        node,
+        property,
+        code: "loom.removed-resource-knob",
+      });
+    }
+  }
+}
+
 export function checkRemovedForms(model: Model, accept: ValidationAcceptor): void {
   for (const node of modelContents(model)) {
+    if (isResource(node)) checkRemovedResource(node, accept);
     if (isValueObject(node) && node.legacySpelling) {
       accept("error", diagMessage("loom.removed-valueobject", {}), {
         node,
         keyword: "valueobject",
         code: "loom.removed-valueobject",
       });
+    }
+    if (isTenancyDecl(node)) {
+      accept(
+        "error",
+        diagMessage("loom.removed-tenancy-by", {
+          claim: node.claim?.$refText ?? "<claim>",
+          registry: node.registry?.$refText ?? "<Registry>",
+        }),
+        { node, keyword: "by", code: "loom.removed-tenancy-by" },
+      );
+    }
+    if (isAsTenantStmt(node)) {
+      accept("error", diagMessage("loom.removed-as-tenant", {}), {
+        node,
+        property: "legacyAsTenant",
+        code: "loom.removed-as-tenant",
+      });
+    }
+    // An aggregate's own repository node is spliced in by the macro layer
+    // (`macros/stdlib/aggregate-repositories.ts`) and carries no source text; one
+    // an author wrote does.
+    if (isRepository(node) && node.$cstNode) {
+      accept("error", diagMessage("loom.removed-repository", { name: node.name }), {
+        node,
+        property: "name",
+        code: "loom.removed-repository",
+      });
+    }
+    if (isHeaderItem(node) && node.legacyWith) {
+      accept("error", diagMessage("loom.removed-with-header", {}), {
+        node,
+        property: "legacyWith",
+        code: "loom.removed-with-header",
+      });
+    }
+    // A capability application a macro emitted carries no source text; one an
+    // author wrote does.
+    if (isImplementsDecl(node) && node.$cstNode) {
+      accept("error", diagMessage("loom.removed-implements", { cap: node.cap }), {
+        node,
+        property: "cap",
+        code: "loom.removed-implements",
+      });
+    }
+    // `crossTenant` left the language: an aggregate or event outside a
+    // `has multitenancy` context is shared already.
+    if ((isAggregate(node) || isEventDecl(node)) && node.crossTenant) {
+      accept("error", diagMessage("loom.removed-cross-tenant", { name: node.name }), {
+        node,
+        property: "crossTenant",
+        code: "loom.removed-cross-tenant",
+      });
+    }
+    // …and from policy rules: cross-org reach is a share record or the
+    // registry rung, both spelled without it.
+    if (isPolicyReadRule(node) && node.crossTenant) {
+      accept(
+        "error",
+        diagMessage("loom.removed-cross-tenant#policy", {
+          target: node.target,
+          verb: node.verb === "write" ? "write " : "",
+        }),
+        { node, property: "crossTenant", code: "loom.removed-cross-tenant" },
+      );
     }
     if (isWorkflow(node) && node.legacyEventSourced) {
       accept("error", diagMessage("loom.removed-event-sourced", {}), {
@@ -42,6 +147,47 @@ export function checkRemovedForms(model: Model, accept: ValidationAcceptor): voi
         node,
         property: "legacyBar",
         code: "loom.removed-union-bar",
+      });
+    }
+    if (isAggregate(node) && node.legacyShape) {
+      accept(
+        "error",
+        diagMessage("loom.removed-aggregate-layout-header", {
+          clause: "shape",
+          value: node.legacyShape,
+        }),
+        { node, property: "legacyShape", code: "loom.removed-aggregate-layout-header" },
+      );
+    }
+    if (isAggregate(node) && node.legacyInheritanceUsing) {
+      accept(
+        "error",
+        diagMessage("loom.removed-aggregate-layout-header", {
+          clause: "inheritanceUsing",
+          value: node.legacyInheritanceUsing,
+        }),
+        { node, property: "legacyInheritanceUsing", code: "loom.removed-aggregate-layout-header" },
+      );
+    }
+    if (isResource(node) && node.legacyShape) {
+      accept(
+        "error",
+        diagMessage("loom.removed-binding-shape-scalar", { value: node.legacyShape }),
+        { node, property: "legacyShape", code: "loom.removed-binding-shape-scalar" },
+      );
+    }
+    if ((isLayout(node) || isLayoutProp(node)) && node.legacySpelling) {
+      accept("error", diagMessage("loom.removed-layout", {}), {
+        node,
+        keyword: "layout",
+        code: "loom.removed-layout",
+      });
+    }
+    if ((isMenuBlock(node) || isPageMenuMeta(node)) && node.legacySpelling) {
+      accept("error", diagMessage("loom.removed-menu", {}), {
+        node,
+        keyword: "menu",
+        code: "loom.removed-menu",
       });
     }
     if (isRetrieval(node) && node.legacyColon) {

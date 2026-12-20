@@ -18,7 +18,6 @@ const SRC = `
         status := Cancelled
       }
     }
-    repository Orders for Order { }
   }
 `;
 
@@ -51,7 +50,7 @@ describe("hono routes — when canCommand gate", () => {
     expect(api).toContain('path: "/orders/{id}/can_cancel"');
     expect(api).toContain("schema: z.object({ allowed: z.boolean() })");
     expect(dispatch).toContain(
-      "return ({ allowed: ((o.status !== OrderStatus.Shipped && o.status !== OrderStatus.Cancelled)) }) as unknown;",
+      "return ({ allowed: ((o.status !== OrderStatus.Shipped && o.status !== OrderStatus.Cancelled)) }) as { allowed: boolean };",
     );
   });
 
@@ -69,7 +68,6 @@ describe("hono routes — when canCommand gate", () => {
             note: string
             operation touch() { note := "x" }
           }
-          repository Plains for Plain { }
         }
       `,
       "node",

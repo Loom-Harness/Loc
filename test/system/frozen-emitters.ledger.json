@@ -1,5 +1,16 @@
 [
   {
+    "kind": "flow-through",
+    "why": "A switch over the call kinds takes the page-only `page-api-op` arm, a frontend call a backend expression never carries; no emitted byte changes.",
+    "reviewUntil": "2027-01-14",
+    "files": {
+      "src/generator/dotnet/render-expr.ts": "e32b3eb0fe1b2fcb5ec31399a0d2e34e07a87727c24b66e46c6b4a0910675e44",
+      "src/generator/elixir/render-expr.ts": "481e57d2fb802e4ed6beb08a63a624e892965253350c439ee19c4f5ef56513c4",
+      "src/generator/java/render-expr.ts": "e58af5377dcd96b73679534cf2acf487f9353e596941c2457d6f717273bd760a",
+      "src/generator/python/render-expr.ts": "d3f837e6e1734e61ce9ee7dccd8199f02d6cdf9f061ab66070a0ce6a771613c8"
+    }
+  },
+  {
     "kind": "byte-identical",
     "why": "the elixir operation ladder switch names the new read rung, which only a live backend's ladder carries; frozen output unchanged",
     "reviewUntil": "2027-01-14",
@@ -16,34 +27,90 @@
     }
   },
   {
-    "kind": "byte-identical",
-    "why": "Rename the internal ReadPort identifiers to ReadRepo so they do not collide with the new port construct (#6368 P0); capture-corpus-snapshot: BYTE-IDENTICAL over 1430 cells. The dotnet/java/python render-expr.ts contents also carry the page-api-op flow-through declared in the first entry, which this declaration supersedes for those three files.",
-    "reviewUntil": "2027-01-15",
+    "kind": "refusal",
+    "why": "workflow steps (step, undo, final) are refused as loom.workflow-steps-later-version and a command create that sends a command must be transactional, so the frozen emitters drop the step runner, undo stack and per-send commit and render a send only inside the body's transaction",
+    "reviewUntil": "2027-01-14",
     "files": {
-      "src/generator/dotnet/emit/domain-service.ts": "919a16ad7c6e0228867194e3c3a6d0c687e6d016f7c461bbbd9f09ac0ae29dc9",
-      "src/generator/dotnet/emit/program.ts": "7953fb05f8a2afe67c6a673e842aa061dce464b85758bc5175968a9d0fcc2f5c",
-      "src/generator/dotnet/explicit-handlers-emit.ts": "9a17df507f8137b10208d24ff5002762fb7fa4a2e8cecc2f6df3994cbfd5b7a9",
-      "src/generator/dotnet/workflow-emit.ts": "5f62523ddcf7299e63c74e8044fba494422ccd9e96436c87697759a63ab421aa",
-      "src/generator/elixir/domain-service-emit.ts": "bb14307b4a84adac2d64ce3440f3667dd9630c5138fe0ca81f76a3d02bd918d2",
-      "src/generator/elixir/vanilla/workflow-execution-emit.ts": "800736d0d9cdad9c79f1132d29f3cfeeb08233ffe81cfc05679f9e1f2f693379",
-      "src/generator/java/emit/domain-service.ts": "18ec27e40b083b2437c416c02bc044560d30b6627eccfb63d00b27c24300ade7",
-      "src/generator/java/emit/workflow.ts": "2ac39e75435ed3d65dd98b84f449983849f6987b3b53e68f08515f0eb60ed560",
-      "src/generator/java/explicit-handlers-emit.ts": "c137e163130c720fb617f53b8a203d87cd674b67c3ac7b65cf67c7488df68bd7",
-      "src/generator/python/emit/domain-service.ts": "938d4123ef5a5cd84f7cd87ce983f60fbf24cd8356e7844ea664a127b3fc87b4",
-      "src/generator/python/explicit-handlers-emit.ts": "9112f9c5a5e307456df37f10204097b4f9569577aede0fdc13a02f67640d7b4f",
-      "src/generator/python/repository-port-builder.ts": "3ac31d801d472d86d790c1521fc1017a357346057f172d96188d2aef680ed48a",
-      "src/generator/python/workflows-builder.ts": "eade829c5622a100fd3559f16f300096f85b493cabc4a075845807207156ca1b"
+      "src/generator/dotnet/emit/api.ts": "fb32c74d5ec6916a2f74693e740984679fbe2e5e14bee885398c7c9b876986b9",
+      "src/generator/dotnet/explicit-handlers-emit.ts": "6acc8652953cf667783cabc6127fb56726cacf47da0e3fc2dba6ca01d9b76a1f",
+      "src/generator/dotnet/index.ts": "b72fd381676adc28735f2f9a19c5239a531a34f8fdf1323745c0326ccb1b8368",
+      "src/generator/dotnet/layout.ts": "c267962c4a062699b8c646106b0d06b71a986c5aad178d2e895eae2ae5e1c71e",
+      "src/generator/dotnet/workflow-emit.ts": "2ba514dbbb87dffdc85f9f9d32b8583ddbfdcdebfaf15ab74ab2690c8b2cacb7",
+      "src/generator/dotnet/workflow-send-emit.ts": "69b6951987bbc89c6055446312f684e15ac316564db28ec44a395498c387a9ee",
+      "src/generator/dotnet/workflow-steps-emit.ts": null,
+      "src/generator/elixir/dispatch-emit.ts": "cbb6e5ff97847b3430c320d1e80bfd341bc42eb800f98f848102ef9be81e4d5a",
+      "src/generator/elixir/reactor-target.ts": "1b9331c0319367e9a0c47818ec5665ce78a952539d8e71a3792df8dd18cc9a1f",
+      "src/generator/elixir/vanilla/explicit-handlers-emit.ts": "aa2d516188190bb5be3198725e62b2141c3c8211ce7fc01209d749d712686207",
+      "src/generator/elixir/vanilla/index.ts": "73c7641cd21b4f8bdab7a8f430c1ce7f34017ceb7a775de5fef426715af91f62",
+      "src/generator/elixir/vanilla/workflow-eventsourced-emit.ts": "9d2587d08e582682d83f1f6abb24179879813917ef5e9de2d4641426391a07f7",
+      "src/generator/elixir/vanilla/workflow-execution-emit.ts": "5ffaf7fde573100f0083b8f9992b475e73edfbe1c8fc9ec694052643f8a4c7cf",
+      "src/generator/elixir/vanilla/workflow-sends.ts": "c44c3198e89bcee4eeed96943df8d768db35247884c1182d1229b22942af5e22",
+      "src/generator/elixir/vanilla/workflow-steps.ts": null,
+      "src/generator/java/emit/api.ts": "89ee94f76f4ecf5eeaf7dbe093dab8e268eed86b4218a0be619619297c84c601",
+      "src/generator/java/emit/dispatch.ts": "7bdddd5bb9d224ffacf10ab3c678f9323c9946ad78f9495dd047ed07fe9f5017",
+      "src/generator/java/emit/workflow-send.ts": "49675cda9764cd09e55f82882ded66a102fd0e91d633aff9ecae9b26fa199fd2",
+      "src/generator/java/emit/workflow-steps.ts": null,
+      "src/generator/java/emit/workflow.ts": "5d639cfbd5428c2122b5651806fdc74551253717c20c941d3e1fd158ec41b4f4",
+      "src/generator/java/explicit-handlers-emit.ts": "010c9bc85d972996ebd04a09d48da0ba1e08625810186f4d2c6fd133515d5998",
+      "src/generator/java/index.ts": "3d9544efc1ea862b24fb6ec155d70f0b26ce255a670ca0087e533dd0d957bff7",
+      "src/generator/python/dispatch-builder.ts": "7d7dfb12c798f2acf7efa6c90e19483b37ebaaff153c6e1d4f36605208ed3296",
+      "src/generator/python/explicit-handlers-emit.ts": "b8fca5d3d1203727c65ad2a25dd620cfe1eecfb20c3108f4151334e136b7f8af",
+      "src/generator/python/index.ts": "920df875fbfdfb831185680a77e3ba241c8ec8a8ae8dcf5a8fd6aa6257233931",
+      "src/generator/python/layout.ts": "de4e8b6a56d6a2aba5dd0444ff1cda3558a861184e7285b4c8da274c772ae636",
+      "src/generator/python/workflow-send-emit.ts": "40c9a55822d535b4ae07b2c37c91ab37207a827c0e0c5e64cb3d5a43d89d1be3",
+      "src/generator/python/workflow-steps-emit.ts": null,
+      "src/generator/python/workflows-builder.ts": "fe957d80b823f014cf84d4876d277bc18f37af393263aa4f4468b4b8fecf6957"
     }
   },
   {
     "kind": "flow-through",
-    "why": "A switch over the call kinds takes the post-freeze port-op arm in its plain-call fall-through; phase 7 refuses a port on every frozen target (decl:port@context), so the arm is unreachable (#6368 P1). These contents also carry the earlier declarations of the same files (the page-api-op flow-through and the ReadRepo rename), which this one supersedes.",
-    "reviewUntil": "2027-01-15",
+    "why": "The macro `crudish` is spelled `crud` and the `scaffold*` handler/route macros are spelled `handlers`, `routes` and so on: comments and the give-up text of a DestroyForm that names the macro carry the new spelling; no generated byte of a model that builds changes.",
+    "reviewUntil": "2027-01-14",
     "files": {
-      "src/generator/dotnet/render-expr.ts": "3a231096f3d2dd8c0a3e5d233e832218c8d57bfb7f64ec96daf879665ebf7dac",
-      "src/generator/elixir/render-expr.ts": "d2235699882829e866650d63ab51142332801fcd7ab4ca9ac26494534e80edb9",
-      "src/generator/java/render-expr.ts": "f10038046f26cec75560c06f7606c3e39ab9529ad87ddcc3be050ff4a45f1dc0",
-      "src/generator/python/render-expr.ts": "c549aebce7a8311af4089ee5412eef21f38ba24fb655ffb219cb5d3c50e8e283"
+      "src/generator/angular/api-module.ts": "e76159fce6d29d6d8a48b180abba9bc5f30d11a10aff8b73b31f0ba79432de87",
+      "src/generator/angular/destroy-form.ts": "8e2a9d3a98404d96a57da4e38aef9212d435eef3d79c67621bd49a2b6f86f2d5",
+      "src/generator/dotnet/bcl-collision.ts": "aa88815ba672a3128038a0911b2a868054118e16c3d659f85b80eb01a9c24e19",
+      "src/generator/dotnet/cqrs/commands.ts": "f907caf76df4a6190dd0ad301b15c1e91947f8feb23c20cee268191358a33b0f",
+      "src/generator/dotnet/cqrs/controller.ts": "70bda61b0927d41fe95b49f88609b3d61e9ffb92be5eaff730c8533ad75eb4a4",
+      "src/generator/dotnet/cqrs/dtos.ts": "d9343f72a66d67648364ca28b77511a0206ba00b3682669f5c25eb39d67c4595",
+      "src/generator/dotnet/emit/dapper.ts": "fc2a4796171281eb3143fce5d47f13fe12072558cf4624d321ab7c35bbc81797",
+      "src/generator/dotnet/emit/repository.ts": "b81ff79aa21d17cf2547cde6fb50029c730f6fda7348087a8fcc8d4d7d30edea",
+      "src/generator/elixir/api-emit.ts": "06c1bb8a141346eced7f121da6dc6492c79f804c93dcf9eeb38e255e824aa5e5",
+      "src/generator/elixir/heex-form.ts": "a015bb3d6686c7f4412e66407b9162412e3e761b547cd4684d60f4da2019d397",
+      "src/generator/elixir/vanilla/api-emit.ts": "01ba0da44b0b4b846ea9a303020c40d52c7631258631b4a8cf9f49c4a06f0083",
+      "src/generator/elixir/vanilla/context-emit.ts": "9523946d220ff06513d082f44fa2b528979f0c26969d49d97209a0a768a002f9",
+      "src/generator/elixir/vanilla/gate.ts": "b600e74f13e60819a361e6babe10ce5f93b8ce3cb8e63adfc67e2d13848da8b6",
+      "src/generator/elixir/vanilla/openapi-emit.ts": "d43729899665e715a4c07a870bf7104f106f8ea3f4221436b8f7150f7f8ec116",
+      "src/generator/elixir/vanilla/provenance-emit.ts": "1550fdd6bf3545d5370dcd611b1ebea4454e611125f1dc4f546c9742b134a610",
+      "src/generator/elixir/vanilla/rest-surface.ts": "004b962de6f3d2eace98e4a2b98f47a000f697f68fb14ae2cdd4721af14faad7",
+      "src/generator/python/routes-builder.ts": "35aaa1d7984b20783b7ed8013594670bfeb97227cbdcec67eca6b9669ea6ef4e",
+      "src/generator/vue/walker/destroy-form.ts": "5eea4f37d5d5dacaa9381c3fda2f59d63aa4714ae00025f1f60ae7fa59192100"
+    }
+  },
+  {
+    "kind": "refusal",
+    "why": "layout declarations, a page's layout: and a ui's explicit menu { } are refused by the language (loom.removed-layout, loom.removed-menu), so the frozen emitters' named-layout, route-group, nested-router and explicit-menu rendering is deleted; the default shell is unchanged",
+    "reviewUntil": "2027-01-16",
+    "files": {
+      "src/generator/angular/from-contract.ts": "327528c45348e100dce94f54a7a582f739efee75c9ad657e14fc5c0c868cff59",
+      "src/generator/elixir/sidebar-emit.ts": "596829c4c6469fca428994dc106074ad2573d7c56bc7edaf46005e92708c4065",
+      "src/generator/feliz/from-contract.ts": "e92525623461151ad5c9d3430c29c13ad26aa37bc579b08d60c66d4487412b42",
+      "src/generator/flutter/from-contract.ts": "703d819bf95e762e9810c276f83042cc366a9cf43f05d61837c318d531417750",
+      "src/generator/flutter/menu-emit.ts": "09168330ca200f1a81408449a6a853e8b05f9856b5204f6bde494735beb8ce6e",
+      "src/generator/svelte/from-contract.ts": "699c73fa6e562f49ecd1dbaf9d499272a7b396fd11bdeaeda136eb00c7abe035",
+      "src/generator/svelte/layouts-emitter.ts": null,
+      "src/generator/svelte/routes-emitter.ts": "17651e1c8015a85d7cedb22cacd1ddc0a54e3fca6eb974c48e83af3359482955",
+      "src/generator/vue/from-contract.ts": "343a8a8db43867f2aae32bf5a39a2542c58876393e4b2787993b5b7bd700b987",
+      "src/generator/vue/layouts-emitter.ts": null,
+      "vue/app-root.hbs": null
+    }
+  },
+  {
+    "kind": "byte-identical",
+    "why": "localeSwitcherImport loses its export: the svelte layouts emitter that imported it is deleted, so only page-shell uses it; no emitted byte changes",
+    "reviewUntil": "2027-01-16",
+    "files": {
+      "src/generator/svelte/walker/page-shell.ts": "3853d1d7638b31120c4b802836eca2f07ef16e375e5cbc00e7f12e71a8b5b3d9"
     }
   }
 ]

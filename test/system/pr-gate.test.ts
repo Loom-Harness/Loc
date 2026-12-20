@@ -19,22 +19,29 @@ import {
   apiFetch,
   CONFLICT_SUMMARY,
   currentGateState,
+  dispatchSuccessor,
   evaluate,
   evaluateOnce,
+  evaluateSha,
   existingGateRunId,
   fetchCheckRuns,
+  GATE_WORKFLOW,
+  HANDOFF_MAX,
   isRetryableStatus,
   latestPerName,
   liveRuns,
   publishCheck,
+  reconcileTargets,
   retryDelayMs,
   SELF_NAMES,
+  shouldHandOff,
   shouldWatchTail,
   sweepShouldPost,
   TAIL_BUDGET_MS,
   TAIL_PENDING_MAX,
   TAIL_POLL_MS,
   verdict,
+  watchdogShouldPost,
   watchTail,
   // @ts-expect-error — plain-JS module with no declaration file, so its
   // bindings are `any`.  The runtime shape is pinned by the assertions below;
@@ -589,7 +596,8 @@ function jobGuard(job: string): string {
   expect(start, `the ${job} job lost its if: guard`).toBeGreaterThan(-1);
   const runsOn = block.indexOf("runs-on:", start);
   const concurrency = block.indexOf("concurrency:", start);
-  const end = Math.min(...[runsOn, concurrency].filter((i) => i > -1));
+  const permissions = block.indexOf("permissions:", start);
+  const end = Math.min(...[runsOn, concurrency, permissions].filter((i) => i > -1));
   return block
     .slice(start, end)
     .split("\n")
@@ -598,6 +606,69 @@ function jobGuard(job: string): string {
 }
 
 const evalJobGuard = () => jobGuard("pr-gate-eval");
+
+/** Evaluate the subset of the Actions expression language the `if:` guards
+ *  here use: `'literal'`, dotted context paths (absent ⇒ null), `==`, `!=`,
+ *  `!`, `&&`, `||` and parentheses.  Anything else throws, so a guard that
+ *  grows a construct this does not know fails loudly instead of misreading. */
+function evalGhExpr(src: string, ctx: Record<string, unknown>): boolean {
+  const tokens = src.match(/'[^']*'|==|!=|&&|\|\||[!()]|[A-Za-z_][\w.-]*|\S/g) ?? [];
+  let i = 0;
+  const peek = () => tokens[i];
+  const take = (t?: string) => {
+    const tok = tokens[i++];
+    if (t !== undefined && tok !== t) throw new Error(`expected ${t}, got ${tok} in ${src}`);
+    return tok;
+  };
+  const truthy = (v: unknown) => v !== null && v !== undefined && v !== false && v !== "";
+  const primary = (): unknown => {
+    const tok = take();
+    if (tok === "(") {
+      const v = or();
+      take(")");
+      return v;
+    }
+    if (tok === "!") return !truthy(primary());
+    if (tok?.startsWith("'")) return tok.slice(1, -1);
+    if (tok && /^[A-Za-z_]/.test(tok)) {
+      if (tok === "true" || tok === "false") return tok === "true";
+      return tok
+        .split(".")
+        .reduce<unknown>((o, k) => (o as Record<string, unknown> | null)?.[k] ?? null, ctx);
+    }
+    throw new Error(`unsupported token ${tok} in ${src}`);
+  };
+  const cmp = (): unknown => {
+    const l = primary();
+    if (peek() === "==" || peek() === "!=") {
+      const op = take();
+      const r = primary();
+      return op === "==" ? l === r : l !== r;
+    }
+    return l;
+  };
+  const and = (): unknown => {
+    let v = cmp();
+    while (peek() === "&&") {
+      take();
+      const r = cmp();
+      v = truthy(v) && truthy(r);
+    }
+    return v;
+  };
+  const or = (): unknown => {
+    let v = and();
+    while (peek() === "||") {
+      take();
+      const r = and();
+      v = truthy(v) || truthy(r);
+    }
+    return v;
+  };
+  const v = or();
+  if (i !== tokens.length) throw new Error(`trailing ${tokens.slice(i).join(" ")} in ${src}`);
+  return truthy(v);
+}
 const sweepJobGuard = () => jobGuard("sweep");
 
 /** The sweep job's OWN concurrency block — the workflow-level one is keyed per
@@ -684,6 +755,58 @@ describe("pr-gate survives a SHA whose evaluations stop arriving", () => {
     // contexts whose head SHA this gate publishes on.
     expect(guard).toContain("github.event.workflow_run.event == 'pull_request'");
     expect(guard).toContain("github.event.workflow_run.event == 'merge_group'");
+  });
+
+  // The guard is EVALUATED, not grepped.  Every completion of a PR or
+  // merge-group run starts an evaluation, whatever its conclusion — a skipped
+  // run's check runs can still move the verdict (they retire a superseded
+  // suite's cancelled corpse), so skipping it can skip the evaluation that
+  // would have been last.  A `workflow_dispatch` evaluates only with a SHA
+  // (the hand-off successor); without one it is the sweep's.
+  it.each([
+    ["pull_request", undefined, undefined, undefined, true],
+    ["merge_group", undefined, undefined, undefined, true],
+    ["workflow_run", "pull_request", "failure", undefined, true],
+    ["workflow_run", "merge_group", "failure", undefined, true],
+    ["workflow_run", "pull_request", "success", undefined, true],
+    ["workflow_run", "pull_request", "cancelled", undefined, true],
+    ["workflow_run", "merge_group", "timed_out", undefined, true],
+    ["workflow_run", "pull_request", "action_required", undefined, true],
+    ["workflow_run", "pull_request", "skipped", undefined, true],
+    ["workflow_run", "merge_group", "skipped", undefined, true],
+    ["workflow_run", "push", "failure", undefined, false],
+    ["schedule", undefined, undefined, undefined, false],
+    ["workflow_dispatch", undefined, undefined, "b1fec757", true],
+    ["workflow_dispatch", undefined, undefined, "", false],
+  ] as const)("on %s (run event %s, conclusion %s, head_sha input %s) evaluates: %s", (eventName, runEvent, conclusion, headSha, runs) => {
+    const guard = evalJobGuard().replace(/^\s*if:\s*>-?/, "");
+    const ctx = {
+      github: {
+        event_name: eventName,
+        event: runEvent ? { workflow_run: { event: runEvent, conclusion } } : {},
+      },
+      inputs: headSha === undefined ? {} : { head_sha: headSha },
+    };
+    expect(evalGhExpr(guard, ctx), guard).toBe(runs);
+  });
+
+  it.each([
+    ["schedule", undefined, true],
+    ["workflow_dispatch", "", true],
+    ["workflow_dispatch", "b1fec757", false],
+    ["pull_request", undefined, false],
+    ["merge_group", undefined, false],
+  ] as const)("the sweep on %s (head_sha input %s) runs: %s", (eventName, headSha, runs) => {
+    const guard = sweepJobGuard()
+      .replace(/^\s*if:\s*>-?/, "")
+      // The throttle arm calls functions the evaluator does not model; it is
+      // pinned by its own case below and is false on every event listed here.
+      .replace(/\|\|\s*\(github\.event_name == 'workflow_run'[\s\S]*$/, "");
+    const ctx = {
+      github: { event_name: eventName, event: {} },
+      inputs: headSha === undefined ? {} : { head_sha: headSha },
+    };
+    expect(evalGhExpr(guard, ctx), guard).toBe(runs);
   });
 
   it("the sweep runs on ACTIVITY, not only on the cron that does not fire", () => {
@@ -849,10 +972,11 @@ describe("apiFetch — github.com's transient 5xx is not a verdict", () => {
     const src = readFileSync(path.join(repoRoot, "scripts/pr-gate.mjs"), "utf8");
     const bare = src.match(/await fetch\(/g) ?? [];
     expect(bare, "a call site still calls fetch directly instead of apiFetch").toEqual([]);
-    // Four GitHub endpoints: list check runs, list open PRs, read one PR's
-    // mergeable state, publish the check.  (Counted excluding `apiFetch`'s
-    // own definition.)
-    expect((src.match(/(?<!function )\bapiFetch\(/g) ?? []).length).toBe(4);
+    // Six GitHub endpoints: list check runs, list open PRs, list the
+    // merge-queue refs, read one PR's mergeable state, publish the check,
+    // dispatch a hand-off successor.  (Counted excluding `apiFetch`'s own
+    // definition.)
+    expect((src.match(/(?<!function )\bapiFetch\(/g) ?? []).length).toBe(6);
   });
 });
 
@@ -1198,9 +1322,9 @@ describe("the tail watch is actually wired in — a pure function nobody calls i
     // §90's lesson: verifying that a mechanism EXISTS is not verifying it
     // reaches the thing it names.  Every arm above would stay green with the
     // call site deleted.
-    expect(script()).toMatch(
-      /if \(shouldWatchTail\(snapshot\)\) await watchTail\(repo, sha, token, v\)/,
-    );
+    expect(script()).toMatch(/if \(!shouldWatchTail\(snapshot\)\) return/);
+    expect(script()).toMatch(/await watchTail\(repo, sha, token, v, opts\)/);
+    expect(script()).toMatch(/await evaluateSha\(repo, sha, token, generation, ref\)/);
   });
 
   it("the eval job's timeout leaves room for the whole budget", () => {
@@ -1226,5 +1350,270 @@ describe("the tail watch is actually wired in — a pure function nobody calls i
     expect(TAIL_PENDING_MAX).toBeLessThanOrEqual(12);
     expect(TAIL_BUDGET_MS).toBeLessThanOrEqual(20 * 60_000);
     expect(TAIL_POLL_MS).toBeLessThanOrEqual(60_000);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// The hand-off, replayed on a merge-queue head (b1fec757,
+// 2026-12-17), from the repo-wide `PR gate` run list and each evaluation's
+// job log.  Minutes after the group formed at 06:50Z:
+//
+//   15.3  completion delivered → watcher (run 257994), 6 outstanding
+//   17.0  completion delivered → run 257998, pending behind the watcher
+//   30.8  257994's budget runs out; 257998 starts and watches
+//   46.8  257998's budget runs out — `test (corpus censuses)` still running
+//   54.0  `test (corpus censuses)` / `tests passed` complete; the dispatch for
+//         that completion is NEVER created, and the head sits at in_progress
+//         until a hand re-run at 81.2.
+//
+// The simulator serialises runs the way the per-SHA concurrency group does
+// (one running, the newest pending survives) and drives the REAL
+// `evaluateSha` / `watchTail` through a GitHub double on a virtual clock.  A
+// `workflow_dispatch` POST from the gate is a run queued at the moment it is
+// made — the only dispatch the double can deliver that the event stream did
+// not.
+// ---------------------------------------------------------------------------
+
+describe("the hand-off — replaying the b1fec757 merge-group park", () => {
+  const MIN = 60_000;
+  interface Leg {
+    name: string;
+    doneAt: number;
+    conclusion?: string;
+  }
+  const LEGS: Leg[] = [
+    { name: "behavioral-passed", doneAt: 15.3 * MIN },
+    { name: "migration-evolution-e2e-passed", doneAt: 16.4 * MIN },
+    { name: "corpus-build-passed", doneAt: 17 * MIN },
+    { name: "test (corpus censuses)", doneAt: 53.9 * MIN },
+    { name: "tests passed", doneAt: 54 * MIN },
+    { name: "check", doneAt: 1.8 * MIN },
+  ];
+
+  /** Run the timeline.  `delivered` are the completion dispatches GitHub
+   *  actually created runs for; `evaluate` is the code under test for one run. */
+  async function replay(
+    legs: Leg[],
+    delivered: number[],
+    evaluate: (opts: Record<string, unknown>, generation: number) => Promise<unknown>,
+    horizon = 90 * MIN,
+  ) {
+    let t = 0;
+    const published: { at: number; status: string; conclusion?: string }[] = [];
+    const queued: { at: number; generation: number }[] = delivered.map((at) => ({
+      at,
+      generation: 0,
+    }));
+    let dispatches = 0;
+    const fetchImpl = async (url: string, init: RequestInit = {}) => {
+      if (url.includes("/check-runs?")) {
+        const runs = legs.map((l, i) => ({
+          id: i + 1,
+          name: l.name,
+          status: t >= l.doneAt ? "completed" : "in_progress",
+          conclusion: t >= l.doneAt ? (l.conclusion ?? "success") : null,
+          check_suite: { id: 1 },
+        }));
+        return {
+          ok: true,
+          status: 200,
+          text: async () => "",
+          json: async () => ({ total_count: runs.length, check_runs: runs }),
+        } as unknown as Response;
+      }
+      const body = JSON.parse(init.body as string);
+      if (url.endsWith("/dispatches")) {
+        dispatches += 1;
+        queued.push({ at: t, generation: Number(body.inputs.generation) });
+        expect(body.inputs.head_sha).toBe("b1fec757");
+        expect(body.ref).toBe("main");
+        return { ok: true, status: 204, text: async () => "" } as unknown as Response;
+      }
+      published.push({ at: t, status: body.status, conclusion: body.conclusion });
+      return { ok: true, status: 200, text: async () => "" } as unknown as Response;
+    };
+    const opts = {
+      fetchImpl,
+      now: () => t,
+      sleep: async (ms: number) => {
+        t += ms;
+      },
+      onRetry: () => {},
+      log: () => {},
+    };
+    // One running, the newest pending survives: when the group frees, every
+    // run queued by then collapses to the newest of them.
+    while (t < horizon) {
+      const ready = queued.filter((q) => q.at <= t);
+      const next = ready.length > 0 ? ready.at(-1) : queued.sort((a, b) => a.at - b.at)[0];
+      if (!next) break;
+      for (const q of ready.length > 0 ? ready : [next]) queued.splice(queued.indexOf(q), 1);
+      t = Math.max(t, next.at);
+      await evaluate(opts, next.generation);
+    }
+    return { published, dispatches };
+  }
+
+  const DELIVERED = [15.3 * MIN, 17 * MIN];
+  const finalState = (published: { status: string; conclusion?: string }[]) => {
+    const last = published.at(-1);
+    return last?.status === "completed" ? last.conclusion : "in_progress";
+  };
+
+  it("CONTROL — the pre-fix path (watch, then exit) leaves the head at in_progress", async () => {
+    // The mutation proof: the single-SHA path exactly as it ran on 2026-12-17.
+    const { published, dispatches } = await replay(LEGS, DELIVERED, async (opts) => {
+      const { snapshot, verdict: v } = await evaluateOnce("o/r", "b1fec757", "t", opts);
+      if (shouldWatchTail(snapshot)) await watchTail("o/r", "b1fec757", "t", v, opts);
+    });
+    expect(dispatches).toBe(0);
+    expect(finalState(published)).toBe("in_progress");
+  });
+
+  it("with the hand-off, the same timeline goes green within a poll of the last check", async () => {
+    const { published, dispatches } = await replay(LEGS, DELIVERED, (opts, generation) =>
+      evaluateSha("o/r", "b1fec757", "t", generation, "main", opts),
+    );
+    expect(finalState(published)).toBe("success");
+    const green = published.find((p) => p.conclusion === "success");
+    expect(green?.at).toBeGreaterThanOrEqual(54 * MIN);
+    expect(green?.at).toBeLessThanOrEqual(54 * MIN + TAIL_POLL_MS);
+    expect(dispatches).toBeGreaterThan(0);
+    expect(dispatches).toBeLessThanOrEqual(HANDOFF_MAX);
+  });
+
+  it("stops handing off at the cap — a check that never finishes does not hold a runner forever", async () => {
+    const stuck = LEGS.map((l) =>
+      l.name === "test (corpus censuses)" ? { ...l, doneAt: Number.POSITIVE_INFINITY } : l,
+    );
+    const { published, dispatches } = await replay(
+      stuck,
+      DELIVERED,
+      (opts, generation) => evaluateSha("o/r", "b1fec757", "t", generation, "main", opts),
+      400 * MIN,
+    );
+    expect(dispatches).toBe(HANDOFF_MAX);
+    expect(finalState(published)).toBe("in_progress");
+  });
+
+  it("a red tail never hands off — failure is terminal", async () => {
+    const red = LEGS.map((l) =>
+      l.name === "test (corpus censuses)" ? { ...l, conclusion: "failure" } : l,
+    );
+    const { published, dispatches } = await replay(red, DELIVERED, (opts, generation) =>
+      evaluateSha("o/r", "b1fec757", "t", generation, "main", opts),
+    );
+    expect(finalState(published)).toBe("failure");
+    expect(dispatches).toBeLessThanOrEqual(HANDOFF_MAX);
+  });
+
+  it("shouldHandOff: near-green and under the cap only", () => {
+    const snap = (total: number, pending: number, failed = 0) => ({
+      total,
+      pending: Array.from({ length: pending }, (_, i) => `p${i}`),
+      failed: Array.from({ length: failed }, (_, i) => `f${i}`),
+    });
+    expect(shouldHandOff(snap(46, 1), 0)).toBe(true);
+    expect(shouldHandOff(snap(46, 1), HANDOFF_MAX - 1)).toBe(true);
+    expect(shouldHandOff(snap(46, 1), HANDOFF_MAX)).toBe(false);
+    expect(shouldHandOff(snap(46, 0), 0)).toBe(false);
+    expect(shouldHandOff(snap(46, 1, 1), 0)).toBe(false);
+    expect(shouldHandOff(snap(46, TAIL_PENDING_MAX + 1), 0)).toBe(false);
+    expect(shouldHandOff(null, 0)).toBe(false);
+  });
+
+  it("dispatchSuccessor throws on a refused dispatch rather than exiting green", async () => {
+    const fetchImpl = async () =>
+      ({ ok: false, status: 403, text: async () => "forbidden" }) as unknown as Response;
+    await expect(
+      dispatchSuccessor("o/r", "sha", "t", 1, "main", {
+        fetchImpl,
+        sleep: async () => {},
+        onRetry: () => {},
+      }),
+    ).rejects.toThrow(/403 dispatching the successor/);
+  });
+});
+
+describe("the hand-off is wired into pr-gate.yml", () => {
+  const src = readFileSync(path.join(workflowsDir, GATE_WORKFLOW), "utf8");
+
+  it("the dispatched workflow is this gate, and it takes the SHA and generation inputs", () => {
+    const dispatch = src.slice(src.indexOf("  workflow_dispatch:"), src.indexOf("  workflow_run:"));
+    expect(dispatch).toMatch(/^ {6}head_sha:/m);
+    expect(dispatch).toMatch(/^ {6}generation:/m);
+  });
+
+  it("the successor joins its SHA's concurrency group, so it waits for the watcher", () => {
+    // Without `inputs.head_sha` in the key the successor lands in `no-sha`,
+    // runs alongside the watcher, and two evaluations of one SHA race.
+    expect(concurrencyBlock().group).toContain("inputs.head_sha");
+  });
+
+  it("the eval job may dispatch, and still may publish", () => {
+    const block = jobBlock("pr-gate-eval");
+    expect(block).toMatch(/^ {6}actions:\s*write\s*$/m);
+    expect(block).toMatch(/^ {6}checks:\s*write\s*$/m);
+    expect(block).toMatch(/HEAD_SHA:.*inputs\.head_sha/);
+    expect(block).toMatch(/HANDOFF_GENERATION:/);
+  });
+});
+
+describe("the reconcilers reach merge-group heads, and the watchdog posts only stuck ones", () => {
+  it("reconcileTargets visits every open PR head and every live queue head, once each", () => {
+    const targets = reconcileTargets(
+      [
+        { number: 7572, sha: "aaa" },
+        { number: 7597, sha: "bbb" },
+      ],
+      [
+        { label: "gh-readonly-queue/main/pr-7565-281deb4d", sha: "b1fec757" },
+        { label: "gh-readonly-queue/main/pr-7597-b1fec757", sha: "bbb" },
+      ],
+    );
+    expect(targets.map((t: { sha: string }) => t.sha)).toEqual(["aaa", "bbb", "b1fec757"]);
+    expect(targets.find((t: { sha: string }) => t.sha === "b1fec757")?.pr).toBeNull();
+  });
+
+  it("watchdogShouldPost: a finished head under a parked gate, and nothing else", () => {
+    // The b1fec757 park: every check green, gate in_progress.
+    expect(watchdogShouldPost("pending", { state: "success" })).toBe(true);
+    expect(watchdogShouldPost("absent", { state: "success" })).toBe(true);
+    expect(watchdogShouldPost("pending", { state: "failure" })).toBe(true);
+    expect(watchdogShouldPost("failure", { state: "success" })).toBe(true);
+    // Checks still running belong to the event path and the tail watch.
+    expect(watchdogShouldPost("pending", { state: "pending" })).toBe(false);
+    expect(watchdogShouldPost("absent", { state: "pending" })).toBe(false);
+    // Already right: no churn.
+    expect(watchdogShouldPost("success", { state: "success" })).toBe(false);
+  });
+
+  it("the parked snapshot is one the watchdog posts on", () => {
+    const runs = [
+      { name: "tests passed", status: "completed", conclusion: "success" },
+      { name: "test (corpus censuses)", status: "completed", conclusion: "success" },
+      { name: "pr-gate", status: "in_progress", conclusion: null },
+    ];
+    const v = verdict(evaluate(runs, SELF_NAMES));
+    expect(watchdogShouldPost(currentGateState(runs), v)).toBe(true);
+  });
+
+  it("the script reconciles queue heads and runs the watchdog mode the workflow selects", () => {
+    const script = readFileSync(path.join(repoRoot, "scripts/pr-gate.mjs"), "utf8");
+    expect(script).toMatch(/const targets = reconcileTargets\(prs, queue\)/);
+    expect(script).toMatch(/matching-refs\/heads\/\$\{QUEUE_REF_PREFIX\}/);
+    expect(script).toMatch(
+      /PR_GATE_MODE === "watchdog"\) \{\s*await reconcile\(repo, token, watchdogShouldPost/,
+    );
+    expect(script).toMatch(/await reconcile\(repo, token, sweepShouldPost, "sweep"\)/);
+  });
+
+  it("pr-gate-watchdog.yml runs the watchdog mode on a cron with the rights it needs", () => {
+    const wd = readFileSync(path.join(workflowsDir, "pr-gate-watchdog.yml"), "utf8");
+    expect(wd).toMatch(/^ {2}schedule:/m);
+    expect(wd).toMatch(/PR_GATE_MODE:\s*watchdog/);
+    expect(wd).toMatch(/^ {2}checks:\s*write/m);
+    expect(wd).toMatch(/^ {2}pull-requests:\s*read/m);
+    expect(wd).toMatch(/run: node scripts\/pr-gate\.mjs/);
   });
 });

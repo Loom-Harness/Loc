@@ -1,5 +1,5 @@
-// The twin of `policy-row-rules` spelled with `scaffoldHandlers` +
-// `scaffoldApi(of:)`: every route runs a scaffolded handler instead of the
+// The twin of `policy-row-rules` spelled with `handlers` +
+// `routes(of:)`: every route runs a scaffolded handler instead of the
 // derived route, and answers what the derived route answers.  The scaffolded
 // `Get<Agg>ById` reads through the READ scope, as the derived `GET /…/{id}`
 // does, so a row the caller may read but not write — a share's read-only row
@@ -13,41 +13,35 @@
 //                and write none.
 //   * `Ledger` — `deny write`: a read-only aggregate its creator still reads.
 system PolicyRowRulesScaffolded {
+  roles { manager agent clerk reviewer }
   user { id: string  tenantId: string  role: string }
 
-  tenancy by user.tenantId of Org
-
   subdomain Core {
-    context Catalog with scaffoldHandlers {
-      aggregate Org with crudish {
+    tenancy using Org
+    context Catalog has handlers {
+      aggregate Org has crud {
         name: string
       }
-      aggregate Category with tenantOwned, crudish {
+      aggregate Category is tenantOwned has crud {
         name: string
       }
-      aggregate CategoryShare with tenantOwned, crudish {
+      aggregate CategoryShare is tenantOwned has crud {
         category: Category id
         grantee: string
         write: bool
       }
-      aggregate Product with tenantOwned, crudish {
+      aggregate Product is tenantOwned has crud {
         name: string
         category: Category id
       }
-      aggregate Note with tenantOwned, auditable, crudish {
+      aggregate Note is tenantOwned, auditable has crud {
         body: string
       }
-      aggregate Ledger with tenantOwned, crudish {
+      aggregate Ledger is tenantOwned has crud {
         label: string
       }
       // Who may found a tenant: the registry's create is the root-org create.
-      policy { write Org requires currentUser.role == "manager" }
-      repository OrgRepo for Org { }
-      repository CategoryRepo for Category { }
-      repository CategoryShareRepo for CategoryShare { }
-      repository ProductRepo for Product { }
-      repository NoteRepo for Note { }
-      repository LedgerRepo for Ledger { }
+      policy { write Org requires currentUser.role == manager }
 
       policy GranteeIsMe(s: CategoryShare): bool = s.grantee == currentUser.tenantId
       policy SharedWithMe(p: Product): bool =
@@ -57,18 +51,18 @@ system PolicyRowRulesScaffolded {
         allow read on CategoryShare as s where GranteeIsMe(s)
         allow on Category as c where exists CategoryShare as s where s.category == c.id && s.tenantId == c.tenantId && s.grantee == currentUser.tenantId
         allow on Product as p where SharedWithMe(p)
-        allow local on Note when currentUser.role == "manager"
-        allow write local on Note when currentUser.role == "manager"
-        allow local on Note when currentUser.role == "agent"
-        allow write local on Note when currentUser.role == "agent"
-        allow own on Note when currentUser.role == "clerk"
-        allow write own on Note when currentUser.role == "clerk"
-        allow local on Note as n when currentUser.role == "reviewer" where n.body != "draft"
+        allow local on Note when currentUser.role == manager
+        allow write local on Note when currentUser.role == manager
+        allow local on Note when currentUser.role == agent
+        allow write local on Note when currentUser.role == agent
+        allow own on Note when currentUser.role == clerk
+        allow write own on Note when currentUser.role == clerk
+        allow local on Note as n when currentUser.role == reviewer where n.body != "draft"
         deny write on Ledger
       }
     }
   }
-  api CatalogApi with scaffoldApi(of: Core)
+  api CatalogApi has routes(of: Core)
   storage primary { type: postgres }
   resource catalogState { for: Catalog, kind: state, use: primary }
   deployable d {
@@ -78,6 +72,7 @@ system PolicyRowRulesScaffolded {
     serves: CatalogApi
     port: 4000
     auth: required
+    tenant: user.tenantId
   }
 
   test e2e "row rules open shared categories and their products to the grantee org" against d {

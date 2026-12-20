@@ -39,13 +39,6 @@ export interface ResultBound {
   result?: CallResultBindingIR;
 }
 
-/** What undoes a committed `step`: its `undo { … }` body, `final` (the step
- *  is never undone), or nothing written. */
-export type StepCompensationIR =
-  | { kind: "undo"; body: WorkflowStmtIR[] }
-  | { kind: "final" }
-  | { kind: "none" };
-
 export type WorkflowStmtIR = (
   | ({ kind: "precondition"; expr: ExprIR; source: string } & Messaged)
   | {
@@ -349,28 +342,29 @@ export type WorkflowStmtIR = (
       fields: { name: string; value: ExprIR }[];
     } & ResultBound)
   | {
-      // `as tenant <row> { … }` — the tenant scope block of a tenant-less body:
-      // the body runs as the system principal of `row`'s tenant.  `row` is a
-      // registry row or a tenant-owned row the body read under `ignoring
-      // tenantOwned`; `rowAggregate` names its aggregate.
-      kind: "as-tenant";
-      row: ExprIR;
-      rowAggregate: string;
+      // `with organizationContext.org = <org> { … }` — the body runs with the
+      // operating org replaced by `org`.  The caller stays the caller (nothing
+      // becomes the system principal, `causedBy` never changes); inside the
+      // block filters, stamps, gates, masks, nested calls, sends and local
+      // emits read the new org.
+      kind: "with-org";
+      org: ExprIR;
       body: WorkflowStmtIR[];
       /** What the body creates or mutates, saved at the block's end, inside
-       *  the tenant's frame — like a branch's saves, never hoisted to the
-       *  body's exit. */
+       *  the new org's frame. */
       savesInScope: { name: string; aggName: string; repoName: string }[];
     }
   | {
-      // `step <name> { … }` — a named group of sends that commits as one
-      // transaction (`workflowSteps`, `src/ir/plan/workflow-steps.ts`).
-      // `compensation` is the step's `undo { … }` body, `final` (never
-      // undone), or `none`.
-      kind: "step";
-      name: string;
+      // `with currentUser = Janitor | cause { … }` — the body runs as another
+      // principal: a declared service principal (its role's grants in every
+      // tenant), or `cause`, the user whose request raised the event.  The
+      // operating tenant and `causedBy` do not change.
+      kind: "with-user";
+      principal: { kind: "service"; name: string } | { kind: "cause" };
       body: WorkflowStmtIR[];
-      compensation: StepCompensationIR;
+      /** What the body creates or mutates, saved at the block's end, inside
+       *  the principal's frame. */
+      savesInScope: { name: string; aggName: string; repoName: string }[];
     }
   | ({
       // `match <subject> { V b => { … } … else => { … } }` used for its

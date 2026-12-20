@@ -11,7 +11,7 @@ system S {
   subdomain HR {
     ${catalogue}
     context People {
-      aggregate Person with crudish { name: string  ${field} }
+      aggregate Person has crud { name: string  ${field} }
     }
   }
 }`;

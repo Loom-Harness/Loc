@@ -60,7 +60,7 @@ function monacoUriFor(activePath: string): monaco.Uri {
 /** After a workspace edit lands in the model (e.g. applying an "Unfold
  *  macro" code action), scroll the edited range into view if it's outside
  *  the viewport. A code action can splice new content anywhere in the
- *  document — `crudish`'s materialized operations always land just before
+ *  document — `crud`'s materialized operations always land just before
  *  the aggregate's closing `}`, which for a non-trivial aggregate is often
  *  many lines below the cursor the user invoked the action from — and
  *  nothing else in the editor pipeline reveals it, so applying the action

@@ -17,22 +17,21 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 const system = (platform: string) => `
 system Clinic {
   subdomain Care {
-    context Clinic with scaffoldHandlers {
-      aggregate Patient with crudish {
+    context Clinic has handlers {
+      aggregate Patient has crud {
         name: string
         date: date
         derived year: int = date.year()
         derived gap: int = date.daysUntil(date)
       }
-      repository Patients for Patient
       criterion Before(cutoff: date) of Patient = this.date < cutoff
       queryHandler ListBefore(cutoff: date): Patient[] {
-        let r = Patients.all(Before(cutoff))
+        let r = Patient.all(Before(cutoff))
         return r
       }
     }
   }
-  api ClinicApi with scaffoldApi(of: Care)
+  api ClinicApi has routes(of: Care)
   storage primary { type: postgres }
   resource clinicState { for: Clinic, kind: state, use: primary }
   deployable d { platform: ${platformSource(platform)} contexts: [Clinic] dataSources: [clinicState] serves: ClinicApi port: 4000 }

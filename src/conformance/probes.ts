@@ -4,7 +4,7 @@
 // A probe is data: the principals it needs, the requests it makes as each of
 // them, and what each answer must be.  Every probe names the model rule it
 // tests (`ProbeRule`), so a failure reads "requires: Invoice.writeOff requires
-// currentUser.role == "agent"", never only "expected 403, got 204".
+// currentUser.role == agent", never only "expected 403, got 204".
 //
 // What is probed is decided per entry kind (`ENTRY_KIND_PROBES`), per gate
 // rung (`GATE_STEP_PROBES`) and per mask point (`MASK_POINT_PROBES`): each
@@ -35,6 +35,7 @@ import { responseMaskedFields } from "../ir/plan/mask-points.js";
 import type { ProbeSubject } from "../ir/plan/probe-requirements.js";
 import { PROMISE_OF_RULE_KIND, type ProbeRuleKind, type PromiseId } from "../ir/plan/promises.js";
 import type { RowScopeVia } from "../ir/plan/route-scope.js";
+import { tenantSourceOf } from "../ir/plan/tenant-source.js";
 import type {
   AggregateIR,
   BoundedContextIR,
@@ -54,7 +55,7 @@ export type RuleKind = ProbeRuleKind;
 /** The model rule a probe tests, as a reader of a failure sees it. */
 export interface ProbeRule {
   readonly kind: RuleKind;
-  /** e.g. `requires: Invoice.writeOff requires currentUser.role == "agent"`. */
+  /** e.g. `requires: Invoice.writeOff requires currentUser.role == agent`. */
   readonly statement: string;
   /** The promise this probe proves when its rule kind alone does not say
    *  (the foreign-row probe proves P-9 under a tenancy rule). */
@@ -358,6 +359,8 @@ class Generator {
   private readonly entries: Entry[];
   private readonly rules = new Map<Entry, EntryRules>();
   private readonly tenantField: string | undefined;
+  private readonly orgNamedByRequest: boolean;
+  private readonly sourceKind: string;
   private readonly userFields: { name: string; type: TypeIR; optional: boolean }[];
 
   constructor(private readonly a: ProbeArgs) {
@@ -376,6 +379,9 @@ class Generator {
     const auth = { claims: a.sys.auth?.claims ?? [] };
     for (const f of this.userFields) this.claimPaths[f.name] = claimPathFor(f.name, auth);
     this.tenantField = a.sys.tenancy?.claimField;
+    const source = tenantSourceOf(a.sys, a.deployable);
+    this.sourceKind = source?.kind ?? "claim";
+    this.orgNamedByRequest = source !== undefined && source.kind !== "claim";
     const tf = this.userFields.find((f) => f.name === this.tenantField);
     this.tenantFormat =
       tf && (tf.type.kind === "id" || (tf.type.kind === "primitive" && tf.type.name === "guid"))
@@ -391,6 +397,17 @@ class Generator {
       const denied = this.refusingGates(entry).some((g) => isLiteralFalse(g.expr));
       for (const family of familiesOf(entry.kind)) {
         if (denied && family !== "authn" && family !== "requires") continue;
+        // A header or path source names the org per request and the caller has
+        // no home org: a probe would have to enter an org by membership, which
+        // the planner cannot yet set up.  Only the sign-in probe needs no org.
+        if (this.orgNamedByRequest && family !== "authn") {
+          this.notProbed.push({
+            entry: entryLabel(entry),
+            rule: { kind: "entry", statement: `${family} on ${entryLabel(entry)}` },
+            reason: `the deployable names its org by ${this.sourceKind} and the caller has no home org: a probe needs an org it is a member of, which the gate cannot set up yet`,
+          });
+          continue;
+        }
         try {
           this.family(entry, family);
         } catch (err) {
@@ -747,7 +764,7 @@ class Generator {
     const aggName = owner.agg.name;
     const rule: ProbeRule = {
       kind: "tenancy",
-      statement: `tenancy: ${aggName} ${stance ?? entry.tenancy} under \`tenancy by user.${this.tenantField}\``,
+      statement: `tenancy: ${aggName} ${stance ?? entry.tenancy} under \`tenant: user.${this.tenantField}\``,
     };
     if (entry.kind === "create") {
       if (stance !== "tenantOwned" || !this.tenantField) return;
