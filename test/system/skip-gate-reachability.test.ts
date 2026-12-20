@@ -314,8 +314,6 @@ const varsOfScript = (body: string): string[] =>
 const ON_DEMAND_SCRIPTS: Readonly<Record<string, string>> = {
   "test:language-cut":
     "takes the snapshot of a language version and refuses while the corpus gap register is non-empty; run once, by hand, at the version cut",
-  "test:runtime-role":
-    "boots the generated node backend against docker Postgres and proves the runtime role cannot UPDATE an appendOnly table; run locally on demand until it has a CI leg (#7405)",
   "test:conformance-gate":
     "M2's exit check for the conformance gate: installs the exit model's generated node backend and boots it against the Postgres LOOM_CONFORMANCE_DATABASE_URL names; run locally on demand until it has a CI leg (#6920)",
   "test:skeleton-form-c":
