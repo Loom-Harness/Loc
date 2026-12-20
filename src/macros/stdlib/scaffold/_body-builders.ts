@@ -28,11 +28,12 @@ import type {
   ValueObject,
   Workflow,
 } from "../../../language/generated/ast.js";
+import { hasPermissionQuery } from "../../../language/op-gate-params.js";
 import { aggregateServesHistory } from "../../../util/audit-ast.js";
 import { AUDIT_HISTORY_FIND } from "../../../util/audit-names.js";
 import { CAPABILITIES_TAG } from "../../../util/capability-tag.js";
 import { plural, snake, upperFirst } from "../../../util/naming.js";
-import { camelId, opGetById, opList } from "../../../util/openapi-ids.js";
+import { camelId, opGetById, opList, opOperation } from "../../../util/openapi-ids.js";
 import { PRINCIPAL_TYPE_NAME } from "../../../util/principal.js";
 import { PROVENANCE_VALUE_FIELD } from "../../../util/provenance-carrier.js";
 import { routeSegmentFor } from "../../../util/storage-names.js";
@@ -40,11 +41,13 @@ import {
   binaryExpr,
   boolLit,
   callExpr,
+  canExpr,
   intLit,
   lambda,
   memberAccess,
   modelTextExpr,
   nameRefExpr,
+  not,
   stringLit,
   ternaryExpr,
 } from "../../api/index.js";
@@ -135,7 +138,13 @@ function removesRecordFromReads(op: Operation): boolean {
  *  as an `Action` with `then: navigate("/<plural>")` instead, which is the same
  *  shape `DestroyForm` already uses for the hard delete: do the thing, then
  *  leave the page that no longer has anything to show. */
-export function scaffoldOperations(agg: Aggregate, instanceVar?: string): Expression {
+export function scaffoldOperations(
+  agg: Aggregate,
+  instanceVar?: string,
+  /** The api the page writes through (`pages(of: [SalesApi])`): each form names
+   *  the api's operation (`OperationForm { SalesApi.shipOrder }`). */
+  api?: string,
+): Expression {
   const slug = routeSegmentFor(agg.name);
   const publicOps = agg.members.filter(
     (m): m is Operation => m.$type === "Operation" && !m.private,
@@ -147,16 +156,21 @@ export function scaffoldOperations(agg: Aggregate, instanceVar?: string): Expres
   // that record (the `seedsOpFormRecord` record-threading path).  Without it,
   // fall back to the by-name shape (`of:/op:`, id from the route, no record).
   const opForm = (op: Operation): Expression =>
-    instanceVar
+    api
       ? callExpr("OperationForm", [
-          { value: memberAccess(nameRefExpr(instanceVar), op.name) },
+          { value: memberAccess(nameRefExpr(api), camelId(opOperation(agg.name, op.name))) },
           { name: "testid", value: stringLit(`${slug}-op-${op.name}`) },
         ])
-      : callExpr("OperationForm", [
-          { name: "of", value: nameRefExpr(agg.name) },
-          { name: "op", value: nameRefExpr(op.name) },
-          { name: "testid", value: stringLit(`${slug}-op-${op.name}`) },
-        ]);
+      : instanceVar
+        ? callExpr("OperationForm", [
+            { value: memberAccess(nameRefExpr(instanceVar), op.name) },
+            { name: "testid", value: stringLit(`${slug}-op-${op.name}`) },
+          ])
+        : callExpr("OperationForm", [
+            { name: "of", value: nameRefExpr(agg.name) },
+            { name: "op", value: nameRefExpr(op.name) },
+            { name: "testid", value: stringLit(`${slug}-op-${op.name}`) },
+          ]);
   // The leave-the-page shape.  `Action` needs an in-scope record to read the id
   // off (`<record>.<op>`), so it only applies inside the Detail QueryView's
   // `data` lambda; without one the op keeps its modal.
@@ -186,6 +200,19 @@ export function scaffoldOperations(agg: Aggregate, instanceVar?: string): Expres
                   { value: labelOf(agg.name, op.name) },
                   { name: "emphasis", value: stringLit(i === 0 ? "primary" : "secondary") },
                   { name: "testid", value: stringLit(`${slug}-op-${op.name}`) },
+                  // A `when`-gated write is offered while the api's probe allows it.
+                  ...(api && hasPermissionQuery(op)
+                    ? [
+                        {
+                          name: "disabled",
+                          value: not(
+                            canExpr(api, camelId(opOperation(agg.name, op.name)), [
+                              nameRefExpr("id"),
+                            ]),
+                          ),
+                        },
+                      ]
+                    : []),
                 ]),
               },
             ]),
@@ -684,7 +711,8 @@ export function scaffoldDetailsParts(
   // `this.<field>` param default from the in-scope loaded record (`data`).
   const hasPublicOps = agg.members.some((m) => m.$type === "Operation" && !m.private);
   const dataExtras: Expression[] = [...related];
-  if (opts.withOperations && hasPublicOps) dataExtras.push(scaffoldOperations(agg, cellVar));
+  if (opts.withOperations && hasPublicOps)
+    dataExtras.push(scaffoldOperations(agg, cellVar, opts.api));
   const dataBody =
     dataExtras.length === 0
       ? card
