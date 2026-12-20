@@ -782,6 +782,10 @@ function lowerSystem(sys: System, extraMembers: ReadonlyArray<SystemMember> = []
         if (bound && (entry.kind === "membership" || entry.kind === "partnership")) {
           tenancy.bindings = { ...tenancy.bindings, [entry.kind]: bound };
         }
+        const ttl = entry.binding?.args.find((a) => a.name === "inviteTtl")?.value;
+        if (entry.kind === "membership" && ttl?.$type === "MacroArgInt") {
+          tenancy.inviteTtlDays = ttl.int;
+        }
       }
     }
   }

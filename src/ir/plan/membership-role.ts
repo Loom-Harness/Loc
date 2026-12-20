@@ -1,6 +1,6 @@
 // The membership aggregate and what `currentUser.role` reads from it.
 //
-// A system with a `tenantMembership` aggregate (`src/macros/stdlib/
+// A system whose tenancy block binds `membership using H(…)` (`src/macros/stdlib/
 // tenantMembership/`) has one row per user per tenant.  There, `currentUser.role`
 // is not a token claim: it is the `role` of the caller's ACTIVE membership row —
 // `user == currentUser.id`, `tenantId` the request's operating org (the org the
@@ -25,6 +25,7 @@
 
 import {
   INVITE_EMAIL_CLAIM,
+  INVITE_TTL_DAYS,
   INVITE_VERIFIED_CLAIM,
   membershipFeedHandlerName,
   PRINCIPAL_ROLE,
@@ -73,16 +74,16 @@ export interface MembershipBindPlan {
   readonly nameClaim: string | undefined;
 }
 
-/** Days a pending membership stays bindable. */
-const INVITE_TTL_DAYS = 14;
-
-/** The membership aggregate of `sys`, or `undefined` when it declares none.
- *  The first one in declaration order when there are several. */
+/** The membership aggregate of `sys` — the one the tenancy block's
+ *  `membership using` entry binds — or `undefined` when it binds none. */
 export function membershipRole(sys: SystemIR): MembershipRolePlan | undefined {
+  const bound = sys.tenancy?.bindings?.membership;
+  if (!bound) return undefined;
   for (const sd of sys.subdomains) {
     for (const context of sd.contexts) {
       for (const aggregate of context.aggregates) {
-        if (!aggregate.capabilities?.includes(TENANT_MEMBERSHIP_CAPABILITY)) continue;
+        if (aggregate.name !== bound) continue;
+        if (!aggregate.capabilities?.includes(TENANT_MEMBERSHIP_CAPABILITY)) return undefined;
         return {
           aggregate,
           context,
@@ -97,7 +98,7 @@ export function membershipRole(sys: SystemIR): MembershipRolePlan | undefined {
             emailField: "email",
             invitedAtField: "invitedAt",
             nameField: "name",
-            ttlDays: INVITE_TTL_DAYS,
+            ttlDays: sys.tenancy?.inviteTtlDays ?? INVITE_TTL_DAYS,
             emailClaim: INVITE_EMAIL_CLAIM,
             verifiedClaim: INVITE_VERIFIED_CLAIM,
             nameClaim: sys.user?.fields.some((f) => f.name === "name") ? "name" : undefined,

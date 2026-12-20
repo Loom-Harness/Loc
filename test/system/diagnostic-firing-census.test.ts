@@ -5491,15 +5491,28 @@ system S {
   "loom.tenancy-test-org-unknown": tenantSourceSys({
     e2e: '  test e2e "t" against d { in { org: nope } }',
   }),
+  // An invite that could never bind: zero days.
+  "loom.tenant-membership-invite-ttl": `
+system S {
+  user { id: string  tenantId: string  email: string? }
+  subdomain M {
+    tenancy using Org { membership using Member(inviteTtl: 0) }
+    context C has handlers {
+      aggregate Org has crud { name: string }
+      aggregate Member is tenantOwned { }
+      policy { write Org requires currentUser.tenantId == "root" }
+    }
+  }
+}`,
   // `tenantMembership` without the permission that gates managing members.
   "loom.tenant-membership-no-manage": `
 system S {
   user { id: string  tenantId: string  email: string?  emailVerified: bool?  permissions: string[] }
   subdomain M {
-    tenancy using Org
+    tenancy using Org { membership using Member() }
     context C has handlers {
       aggregate Org has crud { name: string }
-      aggregate Member is tenantOwned has tenantMembership { }
+      aggregate Member is tenantOwned { }
       policy { write Org requires currentUser.tenantId == "root" }
     }
   }
@@ -5509,16 +5522,29 @@ context C {
   policy Readers(): bool = currentUser.email != null
   aggregate Member is tenantOwned has tenantMembership(profileReaders: Readers) { }
 }`,
-  // `tenantMembership` on an aggregate every caller already reads.
-  "loom.tenant-membership-not-tenant-owned": `
+  // `tenantMembership` applied by hand, not through the tenancy block.
+  "loom.tenant-membership-not-bound": `
 system S {
   user { id: string  tenantId: string  email: string? }
   subdomain M {
     tenancy using Org
     context C has handlers {
       aggregate Org has crud { name: string }
+      aggregate Member is tenantOwned has tenantMembership { }
+      policy { write Org requires currentUser.tenantId == "root" }
+    }
+  }
+}`,
+  // `membership using` an aggregate every caller already reads.
+  "loom.tenant-membership-not-tenant-owned": `
+system S {
+  user { id: string  tenantId: string  email: string? }
+  subdomain M {
+    tenancy using Org { membership using Member(profileReaders: Readers) }
+    context C has handlers {
+      aggregate Org has crud { name: string }
       policy Readers(): bool = currentUser.email != null
-      aggregate Member has tenantMembership(profileReaders: Readers) { }
+      aggregate Member { }
       policy { write Org requires currentUser.tenantId == "root" }
     }
   }
@@ -5529,11 +5555,11 @@ system S {
   roles { admin grants [manage] }
   user { id: string  tenantId: string  permissions: string[] }
   subdomain M {
-    tenancy using Org
+    tenancy using Org { membership using Member(manage: manage) }
     permissions { manage }
     context C has handlers {
       aggregate Org has crud { name: string }
-      aggregate Member is tenantOwned has tenantMembership(manage: manage) { }
+      aggregate Member is tenantOwned { }
       policy { write Org requires currentUser.tenantId == "root" }
     }
   }

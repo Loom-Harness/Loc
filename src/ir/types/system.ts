@@ -321,6 +321,8 @@ export interface TenancyIR {
   /** The aggregates the registry subdomain's `tenancy using <Registry> { … }`
    *  entries bind, by kind: `membership using M(…)`, `partnership using P(…)`. */
   bindings?: { membership?: string; partnership?: string };
+  /** The `membership using M(inviteTtl: N)` days, when the entry writes one. */
+  inviteTtlDays?: number;
 }
 
 /** End-to-end test that targets a running deployable. */
