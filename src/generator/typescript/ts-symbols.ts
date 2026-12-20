@@ -14,10 +14,19 @@
 
 import { ref } from "../_imports/symbol.js";
 import { refType, tsDefault, tsNamed, tsNamespace } from "../_imports/ts.js";
-import { authModule, barrel, NODE_MODULES, obsModule, schedulerModule } from "./layout.js";
+import {
+  authModule,
+  barrel,
+  NODE_MODULES,
+  obsModule,
+  outboxModule,
+  schedulerModule,
+} from "./layout.js";
 
 const TS_SYM = {
   PgBoss: tsNamed("pg-boss", "PgBoss"),
+  startRelayLoop: tsNamed(outboxModule("relay-loop"), "startRelayLoop"),
+  backoffMs: tsNamed(outboxModule("relay-loop"), "backoffMs"),
   CronBoss: tsNamed(schedulerModule("cron-boss"), "CronBoss"),
   createInProcessCronBoss: tsNamed(schedulerModule("cron-boss"), "createInProcessCronBoss"),
   createIntervalTick: tsNamed(schedulerModule("interval-tick"), "createIntervalTick"),

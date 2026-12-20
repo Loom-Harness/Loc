@@ -46,7 +46,7 @@ system S {
           done := true
         }
       }
-      event Shipped { order: Order id, at: datetime }
+      event Shipped is tenantOwned { order: Order id, at: datetime }
       aggregate Box has crud {
         label: string
         derived display: string = label
@@ -153,11 +153,11 @@ describe("currentUser.isSystem — the language surface", () => {
 const timer = (read: "scoped" | "anyTenant" | "findScoped" | "findAnyTenant") => `
 system Sweeper {
   user { id: guid  tenantId: string }
-  tenancy by user.tenantId of Organization
   subdomain Ops {
+    tenancy using Organization
     context Jobs {
-      aggregate Sweep crossTenant { runId: string }
-      event SweepTick { sweep: Sweep id, at: datetime }
+      aggregate Sweep { runId: string }
+      event SweepTick is tenantOwned { sweep: Sweep id, at: datetime }
       aggregate Job is tenantOwned has crud {
         code: string
         done: bool
@@ -186,7 +186,7 @@ system Sweeper {
   storage pg { type: postgres }
   resource js { for: Jobs, kind: state, use: pg }
   resource acc { for: Accounts, kind: state, use: pg }
-  deployable api { platform: node, contexts: [Jobs, Accounts], dataSources: [js, acc], port: 4000, auth: required, serves: none }
+  deployable api { platform: node, contexts: [Jobs, Accounts], dataSources: [js, acc], port: 4000, auth: required, tenant: user.tenantId, serves: none }
   timerSource nightly { for: SweepTick, cron: "0 3 * * *" }
 }`;
 
@@ -214,8 +214,8 @@ describe("loom.timer-tenant-read (ruling D1)", () => {
         }`,
       )
       .replace(
-        "event SweepTick { sweep: Sweep id, at: datetime }",
-        "event SweepTick { sweep: Sweep id, job: Job id, at: datetime }",
+        "event SweepTick is tenantOwned { sweep: Sweep id, at: datetime }",
+        "event SweepTick is tenantOwned { sweep: Sweep id, job: Job id, at: datetime }",
       );
     const { ir } = await diags(src);
     const hit = ir.filter((d) => d.code === "loom.timer-tenant-read");

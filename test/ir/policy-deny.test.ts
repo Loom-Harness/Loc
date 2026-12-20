@@ -22,8 +22,8 @@ import { parseString } from "../_helpers/parse.js";
 const hierarchy = (opts: { policy: string; extra?: string }): string => `
   system Shop {
     user { id: guid  tenantId: string }
-    tenancy by user.tenantId of Org
     subdomain S {
+      tenancy using Org
       context C has handlers {
         aggregate Invoice is tenantOwned has crud { amount: int }
         aggregate Order is tenantOwned has crud { total: int }
@@ -46,6 +46,7 @@ const hierarchy = (opts: { policy: string; extra?: string }): string => `
       serves: ShopApi
       port: 3001
       auth: required
+      tenant: user.tenantId
     }
   }
 `;
@@ -147,7 +148,7 @@ describe("policy deny — enrichment composition", () => {
   it("works on a NON-tenant-owned aggregate (deny is not gated on tenantOwned)", async () => {
     const model = await buildLoomModel(
       hierarchy({
-        extra: "aggregate Plan crossTenant has crud { tier: string }",
+        extra: "aggregate Plan has crud { tier: string }",
         policy: "deny write on Plan",
       }),
     );

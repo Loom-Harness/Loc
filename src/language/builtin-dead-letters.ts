@@ -13,7 +13,7 @@
 //   repository DeadLetters for DeadLetter
 //   response DeadLetterResponse { …the same fields… }
 //
-// Under a `tenancy by` system the aggregate is tenant-owned, exactly as
+// Under a system with a tenancy the aggregate is tenant-owned, exactly as
 // `is tenantOwned` would make it: an internal `tenantId` (the row's tenant)
 // and the tenant floor `this.tenantId == organizationContext.org`.
 //
@@ -46,8 +46,8 @@ import {
   type Aggregate,
   type BoundedContext,
   isChannel,
+  isSubdomain,
   isSystem,
-  isTenancyDecl,
   type Repository,
   type TypeRef,
 } from "./generated/ast.js";
@@ -64,10 +64,10 @@ export function declaresDurableChannel(ctx: BoundedContext): boolean {
   return ctx.members.some((m) => isChannel(m) && (m.retention === "log" || m.retention === "work"));
 }
 
-/** Does the system around `ctx` declare `tenancy by`? */
+/** Does the system around `ctx` declare a `tenancy using` block? */
 export function underTenancy(ctx: BoundedContext): boolean {
   const sys = AstUtils.getContainerOfType(ctx, isSystem);
-  return !!sys?.members.some(isTenancyDecl);
+  return !!sys?.members.some((m) => isSubdomain(m) && m.tenancies.length > 0);
 }
 
 function typeOf(f: BuiltinField): TypeRef {

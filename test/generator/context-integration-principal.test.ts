@@ -16,8 +16,8 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 const src = (platform: string) => `
 system P {
   user { id: guid  tenantId: string  roles: string[] }
-  tenancy by user.tenantId of Org
   subdomain S {
+    tenancy using Org
     context C has handlers {
       aggregate Org has crud { name: string }
       aggregate Note is tenantOwned has crud { text: string }
@@ -38,7 +38,7 @@ system P {
   api A has routes(of: S)
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable d { platform: ${platformSource(platform)}  contexts: [C]  dataSources: [st]  serves: A  port: 4000  auth: required }
+  deployable d { platform: ${platformSource(platform)}  contexts: [C]  dataSources: [st]  serves: A  port: 4000  auth: required tenant: user.tenantId }
 }`;
 
 const get = (files: Map<string, string>, suffix: string): string => {

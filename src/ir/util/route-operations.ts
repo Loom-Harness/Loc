@@ -17,6 +17,9 @@ export interface RouteOperationParam {
   readonly name: string;
   readonly type: TypeIR;
   readonly location: RoutedParamSource;
+  /** The name it carries on the wire: its binding's (`text: query "q"`
+   *  rides as `q`), else its own. */
+  readonly wire: string;
 }
 
 /** An explicit route as a page sees it. */
@@ -44,7 +47,7 @@ export function routeOperationsOf(
     const id = camelId(opHandler(h.name));
     if (out.some((o) => o.id === id)) continue;
     const params = routedParamBindings(route, h, resolved.context).flatMap((b) =>
-      b.slots.map((s) => ({ name: s.name, type: s.type, location: s.source })),
+      b.slots.map((s) => ({ name: s.name, type: s.type, location: s.source, wire: s.wire })),
     );
     out.push({
       id,

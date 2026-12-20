@@ -25,8 +25,8 @@ system RealtimeShop {
       operation markTracked() { status := "Tracked" }
     }
 
-    event OrderPlaced { order: Order id, at: datetime }
-    event ShipmentRequested { shipment: Shipment id, order: Order id, at: datetime }
+    event OrderPlaced is tenantOwned { order: Order id, at: datetime }
+    event ShipmentRequested is tenantOwned { shipment: Shipment id, order: Order id, at: datetime }
 ${channel}
     workflow OrderFulfillment {
       orderId: Order id
@@ -132,13 +132,13 @@ describe("realtime SSE wire — .NET (delivery: broadcast)", () => {
 const TENANT_SYSTEM = `
 system TenantShop {
   user { id: guid  tenantId: string }
-  tenancy by user.tenantId of Organization
   subdomain Core {
+    tenancy using Organization
     context Fulfillment has handlers {
       aggregate Order is tenantOwned has crud { status: string }
-      aggregate Plan crossTenant has crud { title: string }
-      event OrderPlaced { order: Order id, at: datetime }
-      event PlanPublished crossTenant { plan: Plan id, at: datetime }
+      aggregate Plan has crud { title: string }
+      event OrderPlaced is tenantOwned { order: Order id, at: datetime }
+      event PlanPublished { plan: Plan id, at: datetime }
       channel Lifecycle { carries: [OrderPlaced, PlanPublished]  delivery: broadcast  retention: ephemeral }
     }
     context Accounts has handlers {
@@ -157,6 +157,7 @@ system TenantShop {
     serves: FulfillmentApi
     port: 8080
     auth: required
+    tenant: user.tenantId
   }
 }
 `;

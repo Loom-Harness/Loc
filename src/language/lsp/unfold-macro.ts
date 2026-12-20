@@ -48,7 +48,7 @@ import {
   isBoundedContext,
   isCapability,
   isImplementsDecl,
-  isTenancyDecl,
+  isTenancyBlock,
   isUserBlock,
   type MacroCall,
   type Model,
@@ -68,7 +68,7 @@ function factsFor(document: LangiumDocument): MacroFacts {
   const model = document.parseResult?.value as Model | undefined;
   const facts: MacroFacts = {};
   for (const node of model ? AstUtils.streamAllContents(model) : []) {
-    if (isTenancyDecl(node) && node.registry?.$refText)
+    if (isTenancyBlock(node) && node.registry?.$refText)
       facts.tenancyRegistry = node.registry.$refText;
     if (isUserBlock(node)) {
       const id = node.fields.find((f) => f.name === "id");

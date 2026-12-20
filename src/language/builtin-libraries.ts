@@ -14,11 +14,11 @@
 //   LoomDeadLetters  aggregate DeadLetter, repository DeadLetters,
 //                    response DeadLetterResponse — seen by a context that
 //                    declares a durable channel; tenant-owned under a
-//                    `tenancy by` system (`builtin-dead-letters.ts`)
+//                    tenancy (`builtin-dead-letters.ts`)
 //   LoomAuditEntries enum AuditKind, aggregate AuditEntry (append-only),
 //                    repository AuditEntries, response AuditEntryResponse —
 //                    seen by a context that names the audit store; tenant-owned
-//                    under a `tenancy by` system (`builtin-audit-entries.ts`)
+//                    under a system with a tenancy (`builtin-audit-entries.ts`)
 //
 // Name resolution (the scope provider, the typing pass's `DeclIndex`, the name
 // gate, and the lowering's context lookups) answers these names for such a

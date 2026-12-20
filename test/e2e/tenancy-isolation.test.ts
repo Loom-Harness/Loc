@@ -17,7 +17,7 @@ import {
 // ---------------------------------------------------------------------------
 // Cross-tenant isolation — the runtime leak test for first-class multi-tenancy
 // (docs/tenancy.md), NODE/Hono backend.  Generates the corpus fixture
-// `tenancy-owned.ddd` (`tenancy by user.tenantId of Organization` + a
+// `tenancy-owned.ddd` (`tenancy using Organization` + a
 // `is tenantOwned` aggregate), boots it against a throwaway postgres
 // (migrations apply at boot), then runs the shared isolation + registry
 // bootstrap assertions driving two principals via `x-dev-claims`.

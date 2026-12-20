@@ -1,8 +1,8 @@
 // Gate for D-TENANCY-DEFAULT, D-TENANCY-REGISTRY (docs/decisions).
 // IR-level tenancy checks (multi-tenancy Phase 1a, slice 1a.3 —
-// https://github.com/Loom-Harness/Loc/blob/cadbe3ba12fb833565704cb9d628c8f41b2090a8/docs/old/plans/multi-tenancy-implementation.md §1): the explicit-stance lint
-// (registry + abstract exemptions), stance markers without a `tenancy by`
-// declaration, and conflicting markers.  Stance is derived per aggregate via
+// https://github.com/Loom-Harness/Loc/blob/cadbe3ba12fb833565704cb9d628c8f41b2090a8/docs/old/plans/multi-tenancy-implementation.md §1): shared data needs no
+// marker, `tenantOwned` without a `tenancy by` declaration, and a marked
+// registry.  Stance is derived per aggregate via
 // `classifyTenantStance` (derive-don't-stamp).  Registry existence is the
 // LINKER's job since 1b.1 (`of` is a real `[Aggregate:ID]` cross-reference —
 // covered in `test/language/validation/tenancy.test.ts`), so there is no
@@ -18,11 +18,7 @@ import { buildLoomModel } from "../_helpers/ir.js";
 import { parseString } from "../_helpers/parse.js";
 
 const TENANCY_CODES = new Set([
-  "loom.tenancy-stance-unmarked",
   "loom.tenant-owned-without-tenancy",
-  "loom.cross-tenant-without-tenancy",
-  "loom.tenancy-conflicting-stance",
-  "loom.tenancy-inherited-stance-conflict",
   "loom.tenancy-registry-marked",
   "loom.tenant-owned-claim-type",
   "loom.tenant-registry-without-tenancy",
@@ -46,8 +42,8 @@ describe("registry existence is the linker's job (1b.1) — no IR code fires", (
     const diags = await tenancyDiags(`
       system Billder {
         user { id: guid  tenantId: string }
-        tenancy by user.tenantId of Organization
         subdomain Billing {
+          tenancy using Organization
           context Invoicing {
             aggregate Invoice is tenantOwned { number: string }
           }
@@ -58,58 +54,22 @@ describe("registry existence is the linker's job (1b.1) — no IR code fires", (
   });
 });
 
-describe("loom.tenancy-stance-unmarked", () => {
-  it("errors on an unmarked aggregate under a `tenancy by` system, suggesting the fix", async () => {
+// D-TENANCY-DEFAULT: no silent default — an aggregate without `tenantOwned` is shared data, with no marker.
+describe("shared data needs no marker", () => {
+  it("an aggregate outside tenant data is shared, with no diagnostic", async () => {
     const diags = await tenancyDiags(`
       system Billder {
         user { id: guid  tenantId: string }
-        tenancy by user.tenantId of Organization
         subdomain Billing {
-          context Invoicing {
-            aggregate Shipment { code: string }
+          context Accounts {
             aggregate Organization { name: string }
+            aggregate Invoice { number: string }
           }
         }
       }
     `);
-    expect(diags).toHaveLength(1);
-    expect(diags[0]).toMatchObject({
-      severity: "error",
-      code: "loom.tenancy-stance-unmarked",
-      source: "Invoicing/Shipment",
-    });
-    expect(diags[0]!.message).toContain(
-      "aggregate 'Shipment' declares no tenancy stance; add `is tenantOwned` (tenant data) or `crossTenant` (shared data)",
-    );
+    expect(diags).toEqual([]);
   });
-
-  it("exempts abstract bases; the requirement falls on the concretes", async () => {
-    const diags = await tenancyDiags(`
-      system Billder {
-        user { id: guid  tenantId: string }
-        tenancy by user.tenantId of Organization
-        subdomain Billing {
-          context Invoicing {
-            abstract aggregate Document { title: string }
-            aggregate Invoice extends Document { number: string }
-            aggregate Organization { name: string }
-          }
-        }
-      }
-    `);
-    // The abstract base is exempt; the unmarked concrete is not.
-    expect(diags.map((d) => [d.code, d.source])).toEqual([
-      ["loom.tenancy-stance-unmarked", "Invoicing/Invoice"],
-    ]);
-  });
-
-  // -------------------------------------------------------------------------
-  // Inheritance × stance.
-  //
-  // The enrich pass merges a base's fields, capabilities, filters, stamps and
-  // stance onto every subtype, so a subtype inherits its base's side and may
-  // not declare the opposite one.
-  // -------------------------------------------------------------------------
 
   it("a concrete inherits the stance its abstract base declares", async () => {
     // D-INHERITED-CAPABILITIES: the base's `tenantOwned` — its filter, its stamp
@@ -118,71 +78,14 @@ describe("loom.tenancy-stance-unmarked", () => {
     const diags = await tenancyDiags(`
       system Fleets {
         user { id: guid  tenantId: string }
-        tenancy by user.tenantId of Org
         subdomain D {
+          tenancy using Org
           context Fleet {
             abstract aggregate Vehicle is tenantOwned { name: string }
             aggregate Car extends Vehicle { doors: int }
-            abstract aggregate Plan crossTenant { title: string }
+            abstract aggregate Plan { title: string }
             aggregate Tier extends Plan { rank: int }
             aggregate Org { title: string }
-          }
-        }
-      }
-    `);
-    expect(diags).toEqual([]);
-  });
-
-  it("rejects a `crossTenant` subtype of a `tenantOwned` base", async () => {
-    // C11: this parsed 0 errors on all five backends.  The base's capability
-    // still contributes `tenant_id NOT NULL` to the shared row, but nothing
-    // stamps it and nothing filters by it — node/python persist every row under
-    // tenant "" with no isolation at all, while java/.NET/elixir cannot insert.
-    // It is also the exact spelling C10's old message recommended.
-    const diags = await tenancyDiags(`
-      system Fleets {
-        user { id: guid  tenantId: string }
-        tenancy by user.tenantId of Org
-        subdomain D {
-          context Fleet {
-            abstract aggregate Vehicle is tenantOwned { name: string }
-            aggregate Car extends Vehicle crossTenant { doors: int }
-            aggregate Org { title: string }
-          }
-        }
-      }
-    `);
-    expect(diags.map((d) => [d.code, d.source])).toEqual([
-      ["loom.tenancy-inherited-stance-conflict", "Fleet/Car"],
-    ]);
-    expect(diags[0]!.severity).toBe("error");
-    expect(diags[0]!.message).toContain("declares `crossTenant` but its abstract base 'Vehicle'");
-    expect(diags[0]!.message).toContain("would be both tenant data and shared data");
-  });
-
-  it("accepts a subtype that repeats the base's stance", async () => {
-    const diags = await tenancyDiags(`
-      system Fleets {
-        user { id: guid  tenantId: string }
-        tenancy by user.tenantId of Org
-        subdomain D {
-          context Fleet {
-            abstract aggregate Vehicle is tenantOwned { name: string }
-            aggregate Car extends Vehicle is tenantOwned { doors: int }
-            aggregate Org { title: string }
-          }
-        }
-      }
-    `);
-    expect(diags).toEqual([]);
-  });
-
-  it("does not fire on a system without a tenancy declaration", async () => {
-    const diags = await tenancyDiags(`
-      system Plain {
-        subdomain M {
-          context C {
-            aggregate Order { subject: string }
           }
         }
       }
@@ -210,76 +113,32 @@ describe("stance markers without a tenancy declaration", () => {
       source: "C/Invoice",
     });
   });
-
-  it("warns on `crossTenant` without `tenancy by` (loom.cross-tenant-without-tenancy)", async () => {
-    const diags = await tenancyDiags(`
-      system Plain {
-        subdomain M {
-          context C {
-            aggregate Plan crossTenant { code: string }
-          }
-        }
-      }
-    `);
-    expect(diags).toHaveLength(1);
-    expect(diags[0]).toMatchObject({
-      severity: "warning",
-      code: "loom.cross-tenant-without-tenancy",
-      source: "C/Plan",
-    });
-  });
-});
-
-describe("loom.tenancy-conflicting-stance", () => {
-  it("errors when one aggregate carries both markers", async () => {
-    const diags = await tenancyDiags(`
-      system Billder {
-        user { id: guid  tenantId: string }
-        tenancy by user.tenantId of Organization
-        subdomain Billing {
-          context Invoicing {
-            aggregate Invoice crossTenant is tenantOwned { number: string }
-            aggregate Organization { name: string }
-          }
-        }
-      }
-    `);
-    expect(diags).toHaveLength(1);
-    expect(diags[0]).toMatchObject({
-      severity: "error",
-      code: "loom.tenancy-conflicting-stance",
-      source: "Invoicing/Invoice",
-    });
-  });
 });
 
 describe("loom.tenancy-registry-marked", () => {
-  it("errors when the registry is marked crossTenant", async () => {
+  it("errors when a `has multitenancy` context holds the registry", async () => {
     const diags = await tenancyDiags(`
       system Billder {
         user { id: guid  tenantId: string }
-        tenancy by user.tenantId of Organization
         subdomain Billing {
-          context Accounts {
-            aggregate Organization crossTenant { name: string }
+          tenancy using Organization
+          context Accounts has multitenancy {
+            aggregate Organization { name: string }
+            aggregate Invoice { number: string }
           }
         }
       }
     `);
-    expect(diags).toHaveLength(1);
-    expect(diags[0]).toMatchObject({
-      severity: "error",
-      code: "loom.tenancy-registry-marked",
-      source: "Accounts/Organization",
-    });
+    expect(diags.map((d) => d.code)).toEqual(["loom.tenancy-registry-marked"]);
+    expect(diags[0]!.message).toContain("move the registry to a context of its own");
   });
 
   it("errors when the registry is marked with tenantOwned", async () => {
     const diags = await tenancyDiags(`
       system Billder {
         user { id: guid  tenantId: string }
-        tenancy by user.tenantId of Organization
         subdomain Billing {
+          tenancy using Organization
           context Accounts {
             aggregate Organization is tenantOwned { name: string }
           }
@@ -296,15 +155,15 @@ describe("loom.tenancy-registry-marked", () => {
 });
 
 describe("the plan §1 worked example", () => {
-  // Organization registry unmarked + exempt; Plan crossTenant;
+  // Organization registry; Plan shared (no marker);
   // Invoice/Customer with tenantOwned — zero tenancy diagnostics.
   const WORKED_EXAMPLE = `
     system Billder {
       user { id: guid  email: string  tenantId: string }
-      tenancy by user.tenantId of Organization
       subdomain Billing {
+        tenancy using Organization
         context Catalog {
-          aggregate Plan crossTenant { code: string  monthlyPrice: decimal }
+          aggregate Plan { code: string  monthlyPrice: decimal }
         }
         context Invoicing {
           aggregate Invoice is tenantOwned { number: string  amountDue: decimal }
@@ -338,13 +197,14 @@ describe("loom.tenant-owned-claim-type (1b-tail)", () => {
   const sys = (claimType: string, agg: string) => `
     system Billder {
       user { id: guid  tenantId: ${claimType} }
-      tenancy by user.tenantId of Organization
       subdomain Billing {
+        tenancy using Organization
         context Invoicing {
           ${agg}
           aggregate Organization { name: string }
         }
       }
+      deployable api { platform: node contexts: [Invoicing] port: 3000 auth: required tenant: user.tenantId serves: none }
     }
   `;
 
@@ -358,7 +218,7 @@ describe("loom.tenant-owned-claim-type (1b-tail)", () => {
   });
 
   it("does not fire for a registry-only system with a guid claim (same-typed self-scope)", async () => {
-    const diags = await tenancyDiags(sys("guid", `aggregate Plan crossTenant { code: string }`));
+    const diags = await tenancyDiags(sys("guid", `aggregate Plan { code: string }`));
     expect(diags.filter((d) => d.code === "loom.tenant-owned-claim-type")).toEqual([]);
   });
 
@@ -383,8 +243,8 @@ describe("tenantRegistry structural checks", () => {
     const diags = await tenancyDiags(`
       system Billder {
         user { id: guid  tenantId: string }
-        tenancy by user.tenantId of Organization
         subdomain Platform {
+          tenancy using Organization
           context Accounts {
             aggregate Organization is tenantRegistry {
               name: string
@@ -417,8 +277,8 @@ describe("tenantRegistry structural checks", () => {
     const diags = await tenancyDiags(`
       system Billder {
         user { id: guid  tenantId: string }
-        tenancy by user.tenantId of Organization
         subdomain Platform {
+          tenancy using Organization
           context Accounts {
             aggregate Organization is tenantRegistry {
               name: string
@@ -437,8 +297,8 @@ describe("tenantRegistry structural checks", () => {
     const diags = await tenancyDiags(`
       system Billder {
         user { id: guid  tenantId: string }
-        tenancy by user.tenantId of Organization
         subdomain Platform {
+          tenancy using Organization
           context Accounts {
             aggregate Organization { name: string }
             aggregate Division is tenantRegistry {

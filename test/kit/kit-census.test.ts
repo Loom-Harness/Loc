@@ -30,6 +30,9 @@ describe("runtime kit census", () => {
       // The scheduler kit ships with a deployable that owns timers; its
       // verbatim-copy check is in test/platform/hono-timer-scheduler.test.ts.
       if (f.startsWith("platform/scheduler/")) continue;
+      // The outbox kit ships with a deployable that has a durable channel; its
+      // verbatim-copy check is in test/generator/typescript/outbox-emission.test.ts.
+      if (f.startsWith("platform/outbox/")) continue;
       expect(out.get(f), `${f} is not emitted by any kit consumer`).toBe(
         readFileSync(join(root, f), "utf8"),
       );

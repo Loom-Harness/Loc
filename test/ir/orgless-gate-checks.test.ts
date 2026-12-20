@@ -1,5 +1,5 @@
 // `loom.tenancy-orgless-gate` (`src/ir/validate/checks/orgless-gate-checks.ts`):
-// a gate on shared (`crossTenant`) data may not read the caller's role in an
+// a gate on shared data may not read the caller's role in an
 // org or the operating org; permissions are fine, and the registry is exempt.
 // The runtime half (a permission gate on shared data admits any org's holder)
 // is the `orgless-gate` corpus fixture.
@@ -16,12 +16,12 @@ const sys = (planMembers: string, policy: string) => `
 system S {
   roles { admin, clerk }
   user { id: guid  tenantId: string  role: string  permissions: string[] }
-  tenancy by user.tenantId of Org
   subdomain D {
+    tenancy using Org
     permissions { manage }
     context C has handlers {
       aggregate Org has crud { name: string }
-      aggregate Plan crossTenant has crud { code: string ${planMembers} }
+      aggregate Plan has crud { code: string ${planMembers} }
       policy {
         ${policy}
         write Org requires currentUser.role == admin
@@ -31,7 +31,7 @@ system S {
   api Api has routes(of: D)
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable api { platform: node contexts: [C] dataSources: [st] serves: Api port: 3000 auth: required }
+  deployable api { platform: node contexts: [C] dataSources: [st] serves: Api port: 3000 auth: required tenant: user.tenantId }
 }`;
 
 async function fired(src: string): Promise<string[]> {
@@ -81,9 +81,9 @@ describe("loom.tenancy-orgless-gate — workflow instances", () => {
   const wf = (event: string) =>
     sys("operation reprice() { emit PlanRepriced { plan: id } }", "").replace(
       "      policy {",
-      `      event PlanRepriced crossTenant { plan: Plan id }
+      `      event PlanRepriced { plan: Plan id }
       aggregate Bill is tenantOwned has crud { n: int  operation issue() { emit BillIssued { bill: id } } }
-      event BillIssued { bill: Bill id }
+      event BillIssued is tenantOwned { bill: Bill id }
       workflow watch requires currentUser.role == admin {
         ${event === "PlanRepriced" ? "ref: Plan id" : "ref: Bill id"}
         create(e: ${event}) by ${event === "PlanRepriced" ? "e.plan" : "e.bill"} { }
@@ -91,7 +91,7 @@ describe("loom.tenancy-orgless-gate — workflow instances", () => {
       policy {`,
     );
 
-  it("refuses a role read gate on instances a crossTenant event starts", async () => {
+  it("refuses a role read gate on instances a shared event starts", async () => {
     const msgs = await fired(wf("PlanRepriced"));
     expect(msgs).toHaveLength(1);
     expect(msgs[0]).toContain("workflow 'watch'");
@@ -115,12 +115,12 @@ describe("loom.tenancy-orgless-gate — dead letters", () => {
     );
   const shared = SRC.replace(
     "      channel Lifecycle { carries: OrderPlaced  delivery: queue  retention: work }",
-    `      aggregate Plan crossTenant has crud { code: string  operation reprice() { emit PlanRepriced { plan: id } } }
-      event PlanRepriced crossTenant { plan: Plan id }
+    `      aggregate Plan has crud { code: string  operation reprice() { emit PlanRepriced { plan: id } } }
+      event PlanRepriced { plan: Plan id }
       channel Lifecycle { carries: [OrderPlaced, PlanRepriced]  delivery: queue  retention: work }`,
   );
 
-  it("refuses a role gate when a durable channel carries a crossTenant event", async () => {
+  it("refuses a role gate when a durable channel carries a shared event", async () => {
     const msgs = await fired(shared);
     expect(msgs).toHaveLength(1);
     expect(msgs[0]).toContain("gates the dead letters");

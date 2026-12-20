@@ -3,7 +3,7 @@
 //
 // A folded projection (`projection P keyed by k { on(e: Ev) { … } }`) writes
 // rows no tenant command owns: the fold runs when an event is dispatched.  Under
-// `tenancy by`, an event raised by a `tenantOwned` aggregate (state or
+// a tenancy, an event raised by a `tenantOwned` aggregate (state or
 // event-sourced) carries its tenant as METADATA — the dispatching frame's event
 // origin (`tenantid` on the outbox row and the CloudEvents envelope; the stream's tenant for an event-sourced stream, see
 // `stream-tenancy.ts`).  A scoped fold therefore:
@@ -20,7 +20,7 @@
 // one event-org fact (`eventOrg`, `src/ir/util/tenant-stance.ts`), across the whole system (a
 // fold may consume another context's events over a channel):
 //
-//   - `unscoped` — no `tenancy by`;
+//   - `unscoped` — no tenancy;
 //   - `exempt`   — every folded event is org-less (`crossTenant`): there is no
 //                  tenant to leak, so the fold carries no tenant column and
 //                  reads unscoped;

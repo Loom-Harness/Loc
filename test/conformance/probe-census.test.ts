@@ -75,7 +75,8 @@ const RULE_KINDS: readonly RuleKind[] = [
  *  caller's membership row, never a claim, so no claim values satisfy a role
  *  gate, and its registry gate, its row-owner `leave` gate and its
  *  operation-only `email` fall outside the planner as well.  Four each are
- *  access-record's and org-context's: the switch gate writes the access-record
+ *  access-record's, org-context's and registry-rung's (the registry rung needs an
+ *  access record): the switch gate writes the access-record
  *  aggregate, which has no create to seed a row through.  One is
  *  scaffold-exists-gated-op's `relabel` gate: it reads another aggregate's
  *  table through `exists`, so the planner has no value to satisfy it.  Two
@@ -85,8 +86,26 @@ const RULE_KINDS: readonly RuleKind[] = [
  *  change-audited's `test e2e` reads the rows its observers append.  Twenty-five
  *  are effective-permissions', for tenant-membership's reasons: its permission
  *  gates are met by a membership role's grants, never by claim values, and the
- *  planner seeds no membership; its `test e2e` drives each gate from both sides. */
-const NOT_PROBED_CEILING = 160;
+ *  planner seeds no membership; its `test e2e` drives each gate from both sides.
+ *  Fifteen more are the membership's invite, `changeRole` and `revoke` gates
+ *  across those fixtures: they admit a holder of the manage permission, which
+ *  only a membership role grants.
+ *  Six are exists-cross-context's: `Doc`'s create gate and its `Passed`
+ *  criterion read `Pass` through `exists`, so, as with `relabel`, the planner
+ *  has no value to satisfy them; that fixture's `test e2e` drives both arms.
+ *  Ten are tenant-links-sharing's `DocShare` surface, as `shareable`'s are: its
+ *  create and revoke gates read rows through `exists` and its grantee
+ *  invariants admit no value the planner derives; that fixture's `test e2e`
+ *  drives the share through a link, an unlink and a re-link.
+ *  Six are tenant-membership's `DocShare` surface likewise: its create also
+ *  reads the grantee's membership row through `exists`, and that fixture's
+ *  `test e2e` drives both arms.  One hundred and fifty-six
+ *  are the two `tenant: header` / `tenant: path` fixtures' (tenant-source,
+ *  tenant-source-path): the deployable names its org per request and the caller
+ *  has no home org, so every family but sign-in needs an org the gate cannot yet
+ *  enter by membership; each is reported with that reason.  Their membership's
+ *  invite, `changeRole` and `revoke` gates count in each of those families too. */
+const NOT_PROBED_CEILING = 381;
 
 describe("probe decision tables", () => {
   it("decide every entry kind, gate rung, mask point and row-scope route", () => {
@@ -133,7 +152,7 @@ describe("probe census over the corpus", async () => {
       };
       const node =
         meta.backends === "ALL" || (Array.isArray(meta.backends) && meta.backends.includes("node"));
-      return node && /\bauth\s*:\s*required|\btenancy by\b|mask unless/.test(text);
+      return node && /\bauth\s*:\s*required|\btenancy using\b|mask unless/.test(text);
     });
   const reached = new Set<RuleKind>();
   const disagreements = new Set<string>();

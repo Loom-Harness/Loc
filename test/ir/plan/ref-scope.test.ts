@@ -13,12 +13,12 @@ import { buildLoomModel, enrichedContexts } from "../../_helpers/ir.js";
 const SRC = `
 system R {
   user { id: string  tenantId: string }
-  tenancy by user.tenantId of Org
   subdomain Core {
+    tenancy using Org
     context Main has handlers {
       aggregate Org has crud { name: string }
       aggregate Invoice is tenantOwned has crud { number: string }
-      aggregate Plan crossTenant has crud { code: string }
+      aggregate Plan has crud { code: string }
       aggregate Payment is tenantOwned has crud {
         invoice: Invoice id
         backup: Invoice id?
@@ -38,7 +38,7 @@ system R {
   storage pg { type: postgres }
   resource st { for: Main, kind: state, use: pg }
   resource ot { for: Other, kind: state, use: pg }
-  deployable d { platform: node, contexts: [Main, Other], dataSources: [st, ot], serves: MainApi, port: 3000, auth: required }
+  deployable d { platform: node, contexts: [Main, Other], dataSources: [st, ot], serves: MainApi, port: 3000, auth: required tenant: user.tenantId }
 }
 `;
 

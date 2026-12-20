@@ -17,9 +17,8 @@ system SiblingReadPolicy {
   roles { manager }
   user { id: string  tenantId: string  role: string }
 
-  tenancy by user.tenantId of Org
-
   subdomain Sales {
+    tenancy using Org
     context Accounts has handlers {
       aggregate Org { name: string }
     }
@@ -93,6 +92,7 @@ system SiblingReadPolicy {
     serves: SalesApi
     port: 4000
     auth: required
+    tenant: user.tenantId
   }
 
   test e2e "a sibling read applies the producer's gate, row scope and masks" against d {

@@ -204,7 +204,7 @@ describe("seed — event-sourced rows (M-T6.52, F2-SEED-EVENTSOURCED)", () => {
   it("accepts a domain seed row on an event-sourced aggregate — it appends the creation event", async () => {
     const { errors } = await parseString(
       wrap(`
-        event Opened { account: Account id, owner: string }
+        event Opened is tenantOwned { account: Account id, owner: string }
         aggregate Account persistedAs: eventLog {
           owner: string
           balance: int
@@ -220,7 +220,7 @@ describe("seed — event-sourced rows (M-T6.52, F2-SEED-EVENTSOURCED)", () => {
   it("flags a `raw` seed row on an event-sourced aggregate — its table is the event stream, not per-field columns", async () => {
     const { errors } = await parseString(
       wrap(`
-        event Opened { account: Account id, owner: string }
+        event Opened is tenantOwned { account: Account id, owner: string }
         aggregate Account persistedAs: eventLog {
           owner: string
           create open(owner: string) { emit Opened { account: id, owner: owner } }
@@ -239,7 +239,7 @@ describe("seed — event-sourced rows (M-T6.52, F2-SEED-EVENTSOURCED)", () => {
   it("flags a domain seed row on an event-sourced aggregate with no `create` — nothing to append", async () => {
     const { errors } = await parseString(
       wrap(`
-        event Opened { account: Account id, owner: string }
+        event Opened is tenantOwned { account: Account id, owner: string }
         aggregate Account persistedAs: eventLog {
           owner: string
           apply(e: Opened) { owner := e.owner }
@@ -269,8 +269,7 @@ describe("seed — event-sourced rows (M-T6.52, F2-SEED-EVENTSOURCED)", () => {
 describe("seed — tenantOwned domain path (F2-SEED-TENANT-NULL)", () => {
   const sys = (seedBlock: string) => `system S {
     user { id: guid  tenantId: string }
-    tenancy by user.tenantId of Org
-    subdomain M { context C {
+    subdomain M { tenancy using Org context C {
       aggregate Invoice is tenantOwned has crud { label: string  amount: int }
       aggregate Org has crud { name: string }
       ${seedBlock}
