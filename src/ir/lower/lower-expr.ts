@@ -984,6 +984,10 @@ function applySuffixToRecv(
       if (declared) callIR.resultType = declared;
       return { recv: callIR, recvType: declared ?? { kind: "primitive", name: "string" } };
     }
+    // `ship(row.id)`: a page action called with the arguments its control supplies.
+    if (recv.kind === "action-ref" && !recv.storeName && !recv.callArgs) {
+      return { recv: { ...recv, callArgs: args }, recvType: { kind: "primitive", name: "string" } };
+    }
     const callIR: ExprIR = {
       kind: "call",
       callKind: "free",
@@ -1203,7 +1207,14 @@ function applySuffixToRecv(
             path: route.path,
             params: route.params.flatMap((p) =>
               p.location === "path" || p.location === "query"
-                ? [{ name: p.name, location: p.location, type: p.type }]
+                ? [
+                    {
+                      name: p.name,
+                      location: p.location,
+                      type: p.type,
+                      wire: p.wire,
+                    },
+                  ]
                 : [],
             ),
             errorStatuses: [],
@@ -1583,7 +1594,12 @@ function applySuffixToRecv(
             operationId: opDef.id,
             method: opDef.method,
             path: opDef.path,
-            params: opDef.params.map((p) => ({ name: p.name, location: p.location, type: p.type })),
+            params: opDef.params.map((p) => ({
+              name: p.name,
+              location: p.location,
+              type: p.type,
+              wire: p.name,
+            })),
             errorStatuses: [...opDef.errorStatuses],
             kind: opDef.kind,
             aggregate: opDef.aggregate,
@@ -2454,7 +2470,12 @@ function lowerCanExpr(expr: CanExpr, env: Env): ExprIR {
         operationId: probe.id,
         method: probe.method,
         path: probe.path,
-        params: probe.params.map((p) => ({ name: p.name, location: p.location, type: p.type })),
+        params: probe.params.map((p) => ({
+          name: p.name,
+          location: p.location,
+          type: p.type,
+          wire: p.name,
+        })),
         errorStatuses: [...probe.errorStatuses],
         kind: probe.kind,
         aggregate: probe.aggregate,
@@ -3804,7 +3825,12 @@ export function pageApiOpCall(
       operationId: opDef.id,
       method: opDef.method,
       path: opDef.path,
-      params: opDef.params.map((p) => ({ name: p.name, location: p.location, type: p.type })),
+      params: opDef.params.map((p) => ({
+        name: p.name,
+        location: p.location,
+        type: p.type,
+        wire: p.name,
+      })),
       errorStatuses: [...opDef.errorStatuses],
       kind: opDef.kind,
       aggregate: opDef.aggregate,

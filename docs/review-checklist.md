@@ -79,8 +79,8 @@ Seed cross-references stay explicit ids; no `@handle` reference syntax is added
 to seed datasets.
 
 ### D-TENANCY-SCOPE
-The per-aggregate tenancy stance stays two values (`tenantOwned` /
-`crossTenant`); no `platform` scope value is added.
+The per-aggregate tenancy stance stays two values (tenant data, carrying
+`tenantOwned`, and shared data); no `platform` scope value is added.
 
 ### D-NO-MIXED-FOUNDATION
 Superseded with the foundation axis: no per-aggregate or per-deployable

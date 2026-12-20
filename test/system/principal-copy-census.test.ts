@@ -47,8 +47,8 @@ const MODEL = `
 system S {
   roles { admin }
   user { id: string  tenantId: string  role: string  permissions: string[]  nickname: string? }
-  tenancy by user.tenantId of Org
   subdomain M {
+    tenancy using Org
     context C has handlers {
       aggregate Org has crud { name: string }
       policy { write Org requires currentUser.role == admin }
@@ -58,7 +58,7 @@ system S {
         operation file() { emit NoteFiled { note: id } }
         destroy { }
       }
-      event NoteFiled { note: Note id }
+      event NoteFiled is tenantOwned { note: Note id }
       aggregate Receipt is tenantOwned has crud { n: int }
       workflow ack {
         note: Note id
@@ -69,7 +69,7 @@ system S {
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   api A has routes(of: M)
-  deployable api { platform: node contexts: [C] dataSources: [st] serves: A port: 3000 auth: required }
+  deployable api { platform: node contexts: [C] dataSources: [st] serves: A port: 3000 auth: required tenant: user.tenantId }
 }
 `;
 

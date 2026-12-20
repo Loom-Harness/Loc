@@ -9,7 +9,7 @@
 // `tenantOwned` read policy (`this.tenantId == currentUser.<claim>`), the
 // canonical multi-tenancy scoping column.  Row column and principal claim are
 // DIFFERENT names: the capability owns `tenantId` on the row, while the
-// principal side is whatever `tenancy by user.<claim>` bound, so the plan
+// principal side is whatever `tenant: user.<claim>` bound, so the plan
 // carries the claim and each backend cases it for its own principal type.
 //
 // Which events go to a room is the event-org fact (`eventOrg`, `tenant-stance.ts`):
@@ -47,7 +47,7 @@ export interface RealtimeRoomPlan {
    *  `type` alone, which is the point: no scalar payload crosses tenants. */
   readonly eventIdFields: ReadonlyMap<string, readonly string[]>;
   /** The principal member holding the tenant room key — the system's
-   *  `tenancy by user.<claim>`.  Each backend cases it for its own principal
+   *  `tenant: user.<claim>`.  Each backend cases it for its own principal
    *  type (`OrgId` / `orgId` / `org_id`); NONE may spell `tenantId`, which is
    *  the ROW column, not the claim. */
   readonly tenantClaimField: string;
