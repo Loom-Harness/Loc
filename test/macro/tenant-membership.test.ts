@@ -79,7 +79,7 @@ const HAND = `
       event MemberUserErased { erasure: MemberErasure id  user: string }
       criterion MemberOfUser(u: string) of Member = user == u
       criterion ActiveMemberOfUser(u: string) of Member = user == u && status == MemberStatus.active
-      queryHandler ListMyMembers(): Member[] {
+      queryHandler MyMemberships(): Member[] {
         let r = Member.all(ActiveMemberOfUser(currentUser.id)) ignoring tenantOwned
         return r
       }

@@ -1,4 +1,11 @@
-import type { Api, ApiStatus, Route, Subdomain } from "../../../language/generated/ast.js";
+import {
+  type Api,
+  type ApiStatus,
+  isAggregate,
+  type Route,
+  type Subdomain,
+} from "../../../language/generated/ast.js";
+import { MEMBERSHIP_FEED_HANDLER, MEMBERSHIP_FEED_PATH } from "../../../util/principal.js";
 import { defineMacro, handlerRef, httpStatus, route, sendRoute } from "../../api/index.js";
 import {
   canHandlerName,
@@ -76,7 +83,7 @@ export default defineMacro({
   params: {
     of: { kind: "ref", of: "Subdomain" },
   },
-  expand({ args, target }) {
+  expand({ args, target, facts }) {
     const sub = args.of as Subdomain;
     const out: (Route | ApiStatus)[] = [];
     // A route the api's author wrote owns its slot (D-EXPLICIT-ROUTE-WINS), so
@@ -175,6 +182,14 @@ export default defineMacro({
             ? sendRoute("GET", path, ctx.name, queryRecordName(handler))
             : route("GET", path, handlerRef(ctx.name, handler)),
         );
+      }
+      // The tenancy's membership feed, org-less: the org switcher's "your
+      // orgs" source.  The membership macro emits its handler.
+      const holdsMembership = (ctx.members ?? []).some(
+        (m) => isAggregate(m) && m.name === facts?.membership,
+      );
+      if (holdsMembership && !authored.has(routeSlotOf("GET", MEMBERSHIP_FEED_PATH))) {
+        out.push(route("GET", MEMBERSHIP_FEED_PATH, handlerRef(ctx.name, MEMBERSHIP_FEED_HANDLER)));
       }
     }
     return out;

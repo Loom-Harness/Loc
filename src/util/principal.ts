@@ -7,7 +7,6 @@
 // and the built-in `auditable` capability references the principal id as
 // `User id` — both go through this single name so a reference to the principal
 // stays distinguishable from a (hypothetical) domain aggregate of the same name.
-import { plural } from "./naming.js";
 
 export const PRINCIPAL_TYPE_NAME = "User";
 
@@ -51,11 +50,12 @@ export const INVITE_VERIFIED_CLAIM = "emailVerified";
  *  writes no `inviteTtl:`. */
 export const INVITE_TTL_DAYS = 14;
 
-/** The name of the query handler `tenantMembership` emits on host `host`: the
- *  caller's own active memberships in every tenant. */
-export function membershipFeedHandlerName(host: string): string {
-  return `ListMy${plural(host)}`;
-}
+/** The query handler `tenantMembership` emits: the caller's own active
+ *  memberships in every tenant, the org switcher's "your orgs" source. */
+export const MEMBERSHIP_FEED_HANDLER = "MyMemberships";
+
+/** The org-less path `routes` mounts the membership feed on. */
+export const MEMBERSHIP_FEED_PATH = "/me/memberships";
 
 /** The system principal's runtime-only `causedBy` slot — the id of the user
  *  whose request raised the event a reactor runs for (null for a timer tick).

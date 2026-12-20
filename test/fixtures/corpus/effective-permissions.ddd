@@ -46,9 +46,7 @@ system Perms {
       }
     }
   }
-  api PermsApi has routes(of: Shop) {
-    route GET "/members/mine" -> Sales.ListMyMembers
-  }
+  api PermsApi has routes(of: Shop)
   storage primary { type: postgres }
   resource state { for: Sales, kind: state, use: primary }
   deployable d {
@@ -81,7 +79,7 @@ system Perms {
     as { id: "ada", tenantId: "acme", permissions: [] }
     api.members.create({ email: "zoe@x.test", role: "clerk" })
     as { id: "zoe", tenantId: "acme", email: "zoe@x.test", emailVerified: true, permissions: [] }
-    expect(api.sales.listMyMembers().first().role).toBe("clerk")
+    expect(api.sales.myMemberships().first().role).toBe("clerk")
   }
 
   test e2e "the erasure fan-out runs as the system principal" against d {

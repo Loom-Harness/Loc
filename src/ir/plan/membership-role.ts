@@ -27,7 +27,7 @@ import {
   INVITE_EMAIL_CLAIM,
   INVITE_TTL_DAYS,
   INVITE_VERIFIED_CLAIM,
-  membershipFeedHandlerName,
+  MEMBERSHIP_FEED_HANDLER,
   PRINCIPAL_ROLE,
   TENANT_MEMBERSHIP_CAPABILITY,
 } from "../../util/principal.js";
@@ -138,12 +138,12 @@ export function membershipRoleExemptRoutes(surface: EntrySurface, sys: SystemIR)
   const plan = membershipRole(sys);
   if (!plan) return [];
   const registry = sys.tenancy?.registryName;
-  const feed = membershipFeedHandlerName(plan.aggregate.name);
   const out: string[] = [];
   for (const e of surface.entries) {
     if (e.trigger.via !== "http") continue;
     const founds = registry !== undefined && e.kind === "create" && e.owner.aggregate === registry;
-    const isFeed = e.owner.context === plan.context.name && e.owner.handler === feed;
+    const isFeed =
+      e.owner.context === plan.context.name && e.owner.handler === MEMBERSHIP_FEED_HANDLER;
     if (!founds && !isFeed && e.kind !== "authMe") continue;
     out.push(`${e.trigger.method.toUpperCase()} ${e.trigger.path}`);
   }

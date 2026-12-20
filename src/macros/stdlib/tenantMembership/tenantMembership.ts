@@ -38,9 +38,9 @@
 //   repository <Hs> for H
 //   criterion HOfUser(u) of H = user == u
 //   criterion ActiveHOfUser(u) of H = user == u && status == HStatus.active
-//   queryHandler ListMyHs(): H[] — the caller's own active memberships in
-//     every tenant (`ignoring tenantOwned`: the org switcher's feed); the
-//     author routes it from an api, `route GET "/…" -> Ctx.ListMyHs`
+//   queryHandler MyMemberships(): H[] — the caller's own active memberships in
+//     every tenant (`ignoring tenantOwned`: the org switcher's feed); `routes`
+//     mounts it org-less, `route GET "/me/memberships" -> Ctx.MyMemberships`
 //   workflow HEraseEverywhere — on HUserErased, reads every membership of that
 //     user across tenants (`ignoring tenantOwned`) and runs `erase()` on each
 //     inside `with organizationContext.org = m.tenantId { … }`, the row's own tenant
@@ -57,7 +57,7 @@ import {
   INVITE_EMAIL_CLAIM,
   INVITE_TTL_DAYS,
   INVITE_VERIFIED_CLAIM,
-  membershipFeedHandlerName,
+  MEMBERSHIP_FEED_HANDLER,
 } from "../../../util/principal.js";
 import type { AggregateMember, ContextMember, Expression, TypeRef } from "../../api/index.js";
 import {
@@ -112,7 +112,7 @@ function names(host: string) {
     repository: plural(host),
     criterion: `${host}OfUser`,
     activeCriterion: `Active${host}OfUser`,
-    feed: membershipFeedHandlerName(host),
+    feed: MEMBERSHIP_FEED_HANDLER,
     workflow: `${host}EraseEverywhere`,
   };
 }

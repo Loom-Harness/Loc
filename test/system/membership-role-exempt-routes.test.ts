@@ -25,7 +25,7 @@ describe("membershipRoleExemptRoutes", () => {
     const surface = entrySurface({ deployable: d, contexts, sys });
     expect(membershipRoleExemptRoutes(surface, sys).sort()).toEqual([
       "GET /api/auth/me",
-      "GET /api/members/mine",
+      "GET /api/me/memberships",
       "POST /api/orgs",
     ]);
   });
