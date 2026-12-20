@@ -27,8 +27,7 @@ system Acme {
     context S has handlers {
       aggregate Order {
         name: string
-        operation rename(newName: string) {
-          requires currentUser.role == admin
+        operation rename(newName: string) requires currentUser.role == admin {
           name := newName
         }
         test "renaming to empty is rejected" {

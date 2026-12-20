@@ -5,7 +5,7 @@
 //                    — seen by a context that calls a parse method
 //                      (`builtin-parse.ts`)
 //   LoomSharing      enum ShareGranteeKind { Org, User }
-//                    — seen by a context holding an aggregate `has shareable`
+//                    — seen by a context holding an aggregate `has sharing`
 //                      (the `<X>Share` aggregates that macro emits type their
 //                      `granteeKind` by it)
 //   LoomMoney        enum Currency { <ISO 4217> }, valueObject Money
@@ -70,8 +70,8 @@ interface LibrarySpec {
 const builtinDocument = (path: string): LangiumDocument =>
   ({ uri: URI.parse(`builtin:///loom/${path}`) }) as LangiumDocument;
 
-/** The `shareable` macro's name, as a context's aggregates spell it. */
-const SHAREABLE = "shareable";
+/** The `sharing` macro's name, as a context's aggregates spell it. */
+const SHARING = "sharing";
 
 const SPECS: readonly LibrarySpec[] = [
   {
@@ -86,7 +86,7 @@ const SPECS: readonly LibrarySpec[] = [
     members: () => [enumDecl(SHARE_GRANTEE_KIND, SHARE_GRANTEE_KINDS)],
     usedBy: (ctx) =>
       (ctx.members ?? []).some(
-        (m) => isAggregate(m) && headerCalls(m.header).some((c) => c.name === SHAREABLE),
+        (m) => isAggregate(m) && headerCalls(m.header).some((c) => c.name === SHARING),
       ),
   },
   {

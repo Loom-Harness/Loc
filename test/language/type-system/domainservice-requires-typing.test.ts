@@ -24,8 +24,7 @@ const system = (): string => `
   context Sales {
     aggregate Order {
       qty: int
-      operation cancel() {
-        requires Rules.isCancellable(this.qty)
+      operation cancel() requires Rules.isCancellable(this.qty) {
       }
     }
     domainService Rules {
@@ -45,8 +44,7 @@ const systemWithIntReturn = (): string => `
   context Sales {
     aggregate Order {
       qty: int
-      operation cancel() {
-        requires Rules.qtyOf(this.qty)
+      operation cancel() requires Rules.qtyOf(this.qty) {
       }
     }
     domainService Rules {
@@ -68,8 +66,7 @@ const systemWithAndTrue = (): string => `
   context Sales {
     aggregate Order {
       qty: int
-      operation cancel() {
-        requires Rules.isCancellable(this.qty) && true
+      operation cancel() requires Rules.isCancellable(this.qty) && true {
       }
     }
     domainService Rules {

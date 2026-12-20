@@ -368,12 +368,10 @@ aggregate Rack {
   label: string
   category: Category id
   // 403 unless the category is shared with the caller
-  create(label: string, category: Category id) {
-    requires exists CategoryShare as s where s.category == category && s.grantee == currentUser.id
+  create(label: string, category: Category id) requires exists CategoryShare as s where s.category == category && s.grantee == currentUser.id {
   }
   // 409 while no live share of the rack's category exists; 403 when another rack has the label
-  operation relabel(to: string) when exists CategoryShare as s where s.category == this.category {
-    requires !exists Rack as o where o.label == to && o.category == this.category && o.id != this.id
+  operation relabel(to: string) requires !exists Rack as o where o.label == to && o.category == this.category && o.id != this.id when exists CategoryShare as s where s.category == this.category {
     label := to
   }
 }

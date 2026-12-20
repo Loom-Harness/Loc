@@ -553,6 +553,9 @@ export const messages = {
   "loom.capability-shadowed-by-macro": (p: { name: unknown }) =>
     `capability '${p.name}' has the name of a built-in macro, and 'has ${p.name}' always runs the macro, ` +
     `so this capability is never applied.  Rename it.`,
+  "loom.capability-shadowed-by-macro#planned": (p: { name: unknown }) =>
+    `capability '${p.name}' takes the name of a stdlib macro planned after version 1, and 'has ${p.name}' ` +
+    `will run the macro once it ships.  Rename it.`,
   "loom.capability-host-invalid": (p: { name: unknown; hostKind: unknown }) =>
     `Capability '${p.name}' can only be applied to an aggregate or context (got '${p.hostKind}').  ` +
     "A capability is a pure mixin over domain state, not a UI or API concern.",

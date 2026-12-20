@@ -29,8 +29,7 @@ system S {
         code: string
         done: bool
         derived display: string = code
-        operation finish() {
-          requires ${gate}
+        operation finish() requires ${gate} {
           done := true
         }
       }

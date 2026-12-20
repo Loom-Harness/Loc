@@ -819,8 +819,7 @@ aggregate Claim has crud {
   status: ClaimStatus immutable          // off the generic update's input …
   description: string
 
-  operation approve() {
-    requires currentUser.permissions.contains(permissions.claimsApprove)
+  operation approve() requires currentUser.permissions.contains(permissions.claimsApprove) {
     precondition status == UnderReview
     status := Approved                   // … but this still assigns it
   }
@@ -1090,8 +1089,7 @@ tests it:
 ```ddd
 user { customerId: Customer id? }
 workflow openTicket {
-  create(subject: string, onBehalfOf: Customer id) {
-    requires currentUser.customerId != null || IsAgent()
+  create(subject: string, onBehalfOf: Customer id) requires currentUser.customerId != null || IsAgent() {
     // requester: currentUser.customerId            ← loom.create-field-type
     let t = Ticket.create(subject: subject,
       requester: currentUser.customerId != null ? currentUser.customerId : onBehalfOf)

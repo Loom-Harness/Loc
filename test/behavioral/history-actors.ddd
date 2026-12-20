@@ -33,8 +33,7 @@ system HistoryActors {
 
       policy MemberProfileReader(): bool = currentUser.email != null
       aggregate Member is tenantOwned has tenantMembership(manage: membersManage, profileReaders: MemberProfileReader) {
-        operation rename(to: string) {
-          requires currentUser.role == admin
+        operation rename(to: string) requires currentUser.role == admin {
           name := to
         }
       }

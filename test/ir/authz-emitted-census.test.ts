@@ -213,15 +213,13 @@ const GATE_SHAPES = `system GateShapes {
         where t.open == true
         select total = count()
       }
-      commandHandler Stamp(text: string): string {
-        requires currentUser.role == stamper
+      commandHandler Stamp(text: string): string requires currentUser.role == stamper {
         return text
       }
       workflow Escalation requires currentUser.role == supervisor {
         ticketId: Ticket id
         stage: string
-        create start(ticket: Ticket id) {
-          requires currentUser.role == clerk
+        create start(ticket: Ticket id) requires currentUser.role == clerk {
           ticketId := ticket
           stage := "started"
         }

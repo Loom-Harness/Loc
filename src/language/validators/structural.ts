@@ -355,15 +355,17 @@ function checkWorkflow(wf: Workflow, accept: ValidationAcceptor): void {
   // `envForNode` resolves the enclosing create params.
   for (const m of wf.members) {
     if (!isWorkflowCreateDecl(m)) continue;
-    if (!m.gate) continue;
-    const gt = typeOf(m.gate, envForNode(m.gate));
-    if (gt.kind !== "primitive" || gt.name !== "bool") {
-      accept("error", diagMessage("loom.requires-not-bool", { actual: typeToString(gt) }), {
-        node: m,
-        property: "gate",
-        code: "loom.requires-not-bool",
-      });
-    }
+    m.gates.forEach((gate, index) => {
+      const gt = typeOf(gate, envForNode(gate));
+      if (gt.kind !== "primitive" || gt.name !== "bool") {
+        accept("error", diagMessage("loom.requires-not-bool", { actual: typeToString(gt) }), {
+          node: m,
+          property: "gates",
+          index,
+          code: "loom.requires-not-bool",
+        });
+      }
+    });
   }
 
   // M-T6.18 gap #3 — a workflow's create / on / apply bodies and its

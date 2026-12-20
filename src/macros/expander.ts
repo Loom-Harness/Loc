@@ -68,6 +68,7 @@ import {
 } from "../language/generated/ast.js";
 import { CAPABILITIES_TAG, FILTER_ORIGIN_TAG } from "../util/capability-tag.js";
 import { snake } from "../util/naming.js";
+import { PLANNED_MACRO_NAMES } from "../util/planned-builtin-names.js";
 import { ORG_CONTEXT_ACCESSOR, ORG_CONTEXT_ORG } from "../util/principal.js";
 import { ROW_VERSION_COLUMN, ROW_VERSION_FIELD } from "../util/row-version.js";
 import { readArgBool, readArgInt, readArgRef, readArgRefs, readArgString } from "./api/_read.js";
@@ -131,6 +132,9 @@ const RETIRED_MACRO_NAMES: Readonly<Record<string, string>> = {
   scaffoldGetApi: "getRoute",
   scaffoldPagedApi: "pagedRoute",
   scaffoldDashboard: "dashboard",
+  shareable: "sharing",
+  scaffoldDisclosures: "disclosuresHandler",
+  scaffoldDisclosuresApi: "disclosuresRoute",
 };
 
 const _diagnosticsByDoc = new WeakMap<LangiumDocument, ExpansionDiagnostic[]>();
@@ -327,6 +331,14 @@ function expandModel(model: Model, doc: LangiumDocument, shared?: LangiumSharedS
         severity: "error",
         code: "loom.capability-shadowed-by-macro",
         message: diagMessage("loom.capability-shadowed-by-macro", { name: node.name }),
+        node,
+        property: "name",
+      });
+    } else if (isCapability(node) && PLANNED_MACRO_NAMES.has(node.name)) {
+      recordDiagnostic(doc, {
+        severity: "error",
+        code: "loom.capability-shadowed-by-macro",
+        message: diagMessage("loom.capability-shadowed-by-macro#planned", { name: node.name }),
         node,
         property: "name",
       });
@@ -907,9 +919,10 @@ function expandOneCall(
     if (isSibling(item)) siblings.push(item);
     else flat.push(item);
   }
-  // A marker macro records its name the way the same-named capability would,
-  // at the same point in the `with` list, so the tag order is unchanged.
-  if (macro.marker && hostKind === "aggregate") tagCapability(host as Aggregate, name);
+  // A marker macro records its tag the way the same-named capability would,
+  // at the same point in the header, so the tag order is unchanged.
+  if (macro.marker && hostKind === "aggregate")
+    tagCapability(host as Aggregate, typeof macro.marker === "string" ? macro.marker : name);
   spliceMembers(host, hostKind, flat, call, doc);
   if (siblings.length > 0) spliceSiblings(host, siblings, call, doc, inv, buildRef);
 }

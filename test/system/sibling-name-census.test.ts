@@ -94,11 +94,11 @@ describe("sibling-name census — no two expansions in one context emit the same
 
   it("probes a non-trivial set, including a sibling-emitting macro", async () => {
     expectReach("aggregate macros", aggregateMacros.length, 3);
-    expect(aggregateMacros.map((m) => m.name)).toContain("shareable");
-    // Both `shareable` expansions reach the recorder: six siblings each (the
+    expect(aggregateMacros.map((m) => m.name)).toContain("sharing");
+    // Both `sharing` expansions reach the recorder: six siblings each (the
     // share aggregate, two events, two policy functions, the rules).
-    const { emitted } = await collisions(probe("shareable"), "shareable");
-    expectReach("siblings two `shareable` expansions emit", emitted, 12);
+    const { emitted } = await collisions(probe("sharing"), "sharing");
+    expectReach("siblings two `sharing` expansions emit", emitted, 12);
   });
 
   for (const macro of aggregateMacros) {

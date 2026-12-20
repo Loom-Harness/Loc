@@ -58,6 +58,7 @@ import { isGuardedCall } from "../util/effects.js";
 import { blockAlwaysReturns, normalizeEarlyReturns } from "../util/if-normal-form.js";
 import { walkWorkflowStmtChildren } from "../util/walk.js";
 import { lowerCallableParams } from "./callable-params.js";
+import { gatedBody } from "./header-gates.js";
 import { lowerExpr, lowerExprInContext, retargetEnumValue } from "./lower-expr.js";
 import { lowerStatement, returnVariantOf } from "./lower-stmt.js";
 import { cstText, type Env, inPart, lowerType, markUnchecked, withLocal } from "./lower-types.js";
@@ -338,18 +339,20 @@ export function lowerOperation(op: Operation, outer: Env): OperationIR {
   // currentUser + resource).  Unlike `when`, params ARE in scope (an authz
   // check is routinely arg-aware), and `this` resolves against the loaded
   // aggregate (post-load evaluation, before mutations run).
-  if (op.gate) {
+  if (op.gates.length > 0) {
     let gateEnv = env;
     for (const p of op.params) {
       gateEnv = withLocal(gateEnv, p.name, "param", lowerType(p.type, env));
     }
     ir.statements = [
-      {
-        kind: "requires",
-        expr: lowerExpr(op.gate, gateEnv),
-        source: cstText(op.gate),
-        origin: originFor(op),
-      },
+      ...op.gates.map(
+        (g): StmtIR => ({
+          kind: "requires",
+          expr: lowerExpr(g, gateEnv),
+          source: cstText(g),
+          origin: originFor(op),
+        }),
+      ),
       ...ir.statements,
     ];
   }
@@ -372,7 +375,7 @@ export function lowerCreate(c: Create, env: Env): OperationIR {
       name: c.name ?? "create",
       canonical: c.name == null,
       params: c.params,
-      body: c.body,
+      body: gatedBody(c),
       visibility: "public",
       extern: false,
       audited: c.audited ?? false,
@@ -390,7 +393,7 @@ export function lowerDestroy(d: Destroy, env: Env): OperationIR {
       name: d.name ?? "destroy",
       canonical: d.name == null,
       params: d.params,
-      body: d.body,
+      body: gatedBody(d),
       visibility: "public",
       extern: false,
       audited: d.audited ?? false,

@@ -26,8 +26,7 @@ system AuthArray {
         name: string
         tags: string[]?
         active: bool
-        operation deactivate() {
-          requires currentUser.role == admin
+        operation deactivate() requires currentUser.role == admin {
           active := false
         }
         // A DOMAIN-tier test can no longer assert the authorization gate: the

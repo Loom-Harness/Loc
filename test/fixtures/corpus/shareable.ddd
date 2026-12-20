@@ -23,7 +23,7 @@ system Sharing {
       aggregate Org is tenantRegistry has crud {
         name: string
       }
-      aggregate Category is tenantOwned, auditable, softDeletable has shareable, softDelete, crud {
+      aggregate Category is tenantOwned, auditable, softDeletable has sharing, softDelete, crud {
         name: string
         secret: string? mask unless currentUser.role == manager
         operation rename(to: string) {
@@ -43,7 +43,7 @@ system Sharing {
         }
       }
 
-      // `has shareable` unfolds to CategoryShare (+ its events),
+      // `has sharing` unfolds to CategoryShare (+ its events),
       // CategoryGranteeIsMe / CategorySharedWithMe and the CategorySharing
       // read/write rules; who may share is this rule.
       policy {

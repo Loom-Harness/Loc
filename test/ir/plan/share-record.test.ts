@@ -30,8 +30,7 @@ const SHARE =
   "aggregate DocShare is tenantOwned has crud { doc: Doc id  grantee: string  write: bool }";
 const GUARDED_SHARE = `aggregate DocShare is tenantOwned has crud(updateOnly: true) {
   doc: Doc id  grantee: string  write: bool
-  create(doc: Doc id, grantee: string, write: bool) {
-    requires exists Doc for write as x where x.id == doc
+  create(doc: Doc id, grantee: string, write: bool) requires exists Doc for write as x where x.id == doc {
     doc := doc  grantee := grantee  write := write
   }
   destroy { }
