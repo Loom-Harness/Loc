@@ -19,10 +19,10 @@ import {
   type Operation,
 } from "./generated/ast.js";
 
-/** The operation's `requires` gate expressions: the signature gate, then each
+/** The operation's `requires` gate expressions: the header gates, then each
  *  `requires` the body starts with. */
 export function requiresGateExprs(op: Operation): Expression[] {
-  const out: Expression[] = op.gate ? [op.gate] : [];
+  const out: Expression[] = [...op.gates];
   for (const st of op.body) {
     if (!isRequiresStmt(st)) break;
     out.push(st.expr);

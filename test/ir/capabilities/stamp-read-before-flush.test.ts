@@ -24,7 +24,7 @@ describe("stamp-read-before-flush (capability-stamp-dedup §7)", () => {
         subdomain M { context C {
           aggregate Order is auditable {
             code: string
-            operation touch() { requires this.updatedAt != now() }
+            operation touch() requires this.updatedAt != now() { }
           }
         }}
       }
@@ -72,7 +72,7 @@ describe("stamp-read-before-flush (capability-stamp-dedup §7)", () => {
           aggregate Order {
             code: string
             updatedAt: datetime
-            operation touch() { requires this.updatedAt != now() }
+            operation touch() requires this.updatedAt != now() { }
           }
         }}
       }

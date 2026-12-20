@@ -32,10 +32,10 @@ runs at the row-reading rung, as does a `mask unless` write gate
 `/{id}`) runs every concrete's list-read gate before its load (`readLadder`),
 and its derived operations declare that 403.
 
-Only an operation body's leading run of `requires` is on the ladder. A later
-`requires` runs in the domain method, after the load, `If-Match` and `when`;
-the compiler warns (`loom.requires-not-leading`) when such a gate reads no field
-and no `let`, since then it can move into the leading run unchanged.
+An operation's gates are its header `requires` clauses, and all of them are on
+the ladder: a `requires` statement in an operation body is an error
+(`loom.requires-in-body`), so no gate runs in the domain method after the load,
+`If-Match` and `when`.
 
 **Why.** A caller refused at the row-independent gate gets the same 403 for an
 existing id, a missing id, a stale `If-Match` and a row in the wrong state, so

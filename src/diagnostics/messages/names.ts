@@ -57,6 +57,9 @@ export const messages = {
     `${p.keyword} '${p.name}' is named like a type the generated code binds — ${p.binders} — ` +
     `so the generated project would bind two types to one name and not build. The name is ` +
     `refused on every target so the model stays portable; rename the declaration.`,
+  "loom.reserved-type-name#planned": (p: { keyword: unknown; name: unknown }) =>
+    `${p.keyword} '${p.name}' takes the name of a built-in type planned after version 1, so the ` +
+    `name would read two ways once it ships. Rename the declaration.`,
   "loom.reserved-type-name#context": (p: { name: unknown; reason: unknown }) =>
     `context '${p.name}' takes a reserved name: ${p.reason}. Rename the context.`,
 

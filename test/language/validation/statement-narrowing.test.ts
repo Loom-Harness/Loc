@@ -76,7 +76,7 @@ describe("statement narrowing — refused", () => {
       'operation a() { if note != null { name := "x" }  name := note.trim() }',
     ],
     ["the then block of `if == null`", "operation a() { if note == null { name := note.trim() } }"],
-    ["a `requires` guard", "operation a() { requires note != null  name := note.trim() }"],
+    ["a `requires` guard", "operation a() requires note != null { name := note.trim() }"],
     [
       "a region that writes the path",
       "operation a() { if note != null { note := null  name := note.trim() } }",

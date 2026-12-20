@@ -63,14 +63,14 @@ describe("loom.tenancy-orgless-gate", () => {
 
   it("refuses the role in an operation's requires", async () => {
     const msgs = await fired(
-      sys('operation retire() { requires currentUser.role == admin  code := "x" }', ""),
+      sys('operation retire() requires currentUser.role == admin { code := "x" }', ""),
     );
     expect(msgs).toHaveLength(1);
   });
 
   it("refuses the operating org", async () => {
     const msgs = await fired(
-      sys('operation retire() { requires organizationContext.org != null  code := "x" }', ""),
+      sys('operation retire() requires organizationContext.org != null { code := "x" }', ""),
     );
     expect(msgs).toHaveLength(1);
     expect(msgs[0]).toContain("'organizationContext.org'");

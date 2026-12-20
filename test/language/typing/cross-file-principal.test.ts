@@ -37,8 +37,7 @@ const HR = `subdomain People {
     aggregate Employee {
       title: string
       derived pay: Cost = Cost { amount: 1.0, currency: "USD" }
-      operation promote() {
-        requires currentUser.permissions.contains("people.manage")
+      operation promote() requires currentUser.permissions.contains("people.manage") {
         title := "lead"
       }
     }
