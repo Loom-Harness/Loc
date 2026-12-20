@@ -1,29 +1,43 @@
-// Every ```ddd fence a reader can see parses.
+// Every ```ddd fence a reader can see parses, in the language as it is now.
 //
 // `first-run-examples-parse.test.ts` VALIDATES the fences that are whole
 // programs (`system …`) and syntax-checks `subdomain` / `context` fragments.
 // That leaves most fences — a lone aggregate, an operation, a page body, a
 // `deployable`, a sketch with `…` — unread, and those are where stale syntax
-// accumulates.  This gate asks the weaker SYNTAX question of every fence: is
-// there a minimal host the fragment parses in?
+// accumulates.  This gate asks two questions of every fence.
 //
-// A fence passes when, as written or with its elision markers (`…` / `...`)
-// removed, ANY host below parses it with no lexer or parser error.  The hosts
-// are the places a fragment can legitimately live: as a whole file, split by
+// SYNTAX: is there a minimal host the fragment parses in?  A fence passes
+// when, as written or with its elision markers (`…` / `...`) removed, ANY
+// host below parses it with no lexer or parser error.  The hosts are the
+// places a fragment can legitimately live: as a whole file, split by
 // declaration kind into system / subdomain / context / aggregate / ui / api
-// members, as statements in an operation or test body, as a page body.  A
-// fence none of them accepts is either stale syntax (fix the doc) or a block
-// that is invalid on purpose (a doc showing an error); both go on WAIVERS —
-// an explicit, ratcheted list: a waiver whose fence now parses, or whose
-// marker no longer matches exactly one fence, fails the gate.
+// members, as statements in an operation or test body, as a page body.
 //
-// The adopter-path docs (ADOPTER_DOCS) take no stale-syntax waiver at all:
-// only blocks that are invalid on purpose.
+// CURRENT: does it avoid every removed form?  A removed spelling still parses
+// (so its error can name the replacement), which makes the syntax question
+// blind to it.  The fence is validated in the first host that parses it, and
+// any removed-form diagnostic (`REMOVED_FORM`) fails it; so does a read
+// through a plural repository name (`Orders.get(id)`), since an aggregate is
+// read by its own name (`Order.get(id)`) — in a fragment the aggregate is
+// often undeclared, so that check reads the text, and skips a receiver the
+// fence also names as a type (a projection is read by its own name).
+//
+// A fence that fails on purpose (a doc showing an error, a template
+// placeholder) or stale syntax awaiting a tracked fix carries an opt-out
+// marker on the line right above it:
+//
+//   <!-- ddd-fence: skip — intentional: <why> -->
+//   <!-- ddd-fence: skip — #NNNN -->
+//
+// The opt-outs ratchet: their count must equal OPT_OUT_CEILING (adding one is
+// a reviewed edit of the ceiling; removing one lowers it), a marked fence
+// that passes both checks fails, and the adopter-path docs (ADOPTER_DOCS)
+// take only `intentional:` opt-outs.
 
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
-import { describe, expect, it } from "vitest";
-import { parseRawResult } from "../_helpers/index.js";
+import { beforeAll, describe, expect, it } from "vitest";
+import { parseRawResult, parseString } from "../_helpers/index.js";
 
 const ROOT = join(import.meta.dirname, "..", "..");
 
@@ -38,40 +52,16 @@ const ADOPTER_DOCS: readonly RegExp[] = [
   /^examples\/[^/]+\.md$/,
 ];
 
-type Waiver = {
-  readonly doc: string;
-  /** Text unique to the one fence this waiver covers. */
-  readonly marker: string;
-  /** `intentional: <why>` for a block that is invalid on purpose; otherwise
-   *  the issue that tracks fixing the doc (`#NNNN`). */
-  readonly why: string;
-};
+/** The number of fences that carry an opt-out marker.  Exact, both ways. */
+const OPT_OUT_CEILING = 4;
 
-const WAIVERS: readonly Waiver[] = [
-  // Invalid on purpose.
-  {
-    doc: "docs/language-reference/AUTHORING.md",
-    marker: "<minimal .ddd source that isolates this feature>",
-    why: "intentional: the chapter template's placeholder",
-  },
-  {
-    doc: "docs/provenance.md",
-    marker: "total: int = 0 provenanced",
-    why: "intentional: shows the parse error next to the fix",
-  },
-  {
-    doc: "docs/language.md",
-    marker: "What the toolchain provides — not written in a model:",
-    why: "intentional: shows the library the toolchain provides, which a model cannot declare",
-  },
-  {
-    doc: "docs/stdlib.md",
-    marker: "enum Currency { <the ISO 4217 codes> }",
-    why: "intentional: shows the library the toolchain provides, which a model cannot declare",
-  },
-  // Stale syntax, tracked per doc.
-  { doc: "docs/workflow.md", marker: "workflow transferCredit(...)", why: "#3631" },
-];
+/** The codes that name a removed or later-version form. */
+const REMOVED_FORM = /^loom\.(removed-[a-z-]+|api-from-removed|workflow-steps-later-version)$/;
+
+/** A repository verb on a plural PascalCase receiver: the removed
+ *  `repository` declaration's name, where the aggregate's own name goes. */
+const PLURAL_REPOSITORY_READ =
+  /\b([A-Z][A-Za-z0-9]*[^s]s)\.(get|find|all|getBy|findBy|remove|history|events)\(/g;
 
 // ---------------------------------------------------------------------------
 
@@ -88,6 +78,8 @@ function mdFiles(dir: string, acc: string[] = []): string[] {
 
 const CORPUS = [
   join(ROOT, "README.md"),
+  join(ROOT, "CLAUDE.md"),
+  ...mdFiles(join(ROOT, ".claude", "skills")),
   ...mdFiles(join(ROOT, "docs")),
   ...mdFiles(join(ROOT, "examples")),
   ...mdFiles(join(ROOT, "journey")),
@@ -97,16 +89,29 @@ const CORPUS = [
   join(ROOT, "vscode", "README.md"),
 ].filter(existsSync);
 
-type Fence = { readonly rel: string; readonly line: number; readonly text: string };
+type Fence = {
+  readonly rel: string;
+  readonly line: number;
+  readonly text: string;
+  /** The opt-out marker's reason, when the line above the fence carries one. */
+  readonly optOut?: string;
+};
+
+const OPT_OUT = /^\s*<!-- ddd-fence: skip — (.+?) -->\s*$/;
 
 function fencesOf(file: string): Fence[] {
   const md = readFileSync(file, "utf8");
   const rel = relative(ROOT, file);
-  return [...md.matchAll(/```(?:ddd|loom)[^\n]*\n([\s\S]*?)```/g)].map((m) => ({
-    rel,
-    line: md.slice(0, m.index).split("\n").length,
-    text: m[1] ?? "",
-  }));
+  return [...md.matchAll(/```(?:ddd|loom)[^\n]*\n([\s\S]*?)```/g)].map((m) => {
+    const before = md.slice(0, m.index).split("\n");
+    const above = before[before.length - 2] ?? "";
+    return {
+      rel,
+      line: before.length,
+      text: m[1] ?? "",
+      optOut: above.match(OPT_OUT)?.[1],
+    };
+  });
 }
 
 // --- the hosts -------------------------------------------------------------
@@ -269,47 +274,96 @@ function firstError(text: string): string {
 
 // ---------------------------------------------------------------------------
 
-describe("every ```ddd fence in the docs parses in some minimal host", () => {
-  const fences = CORPUS.flatMap(fencesOf);
-  const failing = fences.filter((f) => !fenceParses(f.text));
-  const waiverFor = (f: Fence) =>
-    WAIVERS.filter((w) => w.doc === f.rel && f.text.includes(w.marker));
+/** The first host that parses the fence, as the text to validate. */
+function parsingHost(text: string): string | undefined {
+  for (const variant of [dedent(text), deElided(dedent(text))])
+    for (const host of HOSTS) {
+      const source = host(variant);
+      if (parses(source)) return source;
+    }
+  return undefined;
+}
+
+/** The removed forms a fence uses, as `code: message` lines. */
+async function removedForms(text: string): Promise<string[]> {
+  // A receiver the fence also names as a type or declaration (a projection
+  // `Totals`, read by its own name) is no repository.
+  const plural = [...text.matchAll(PLURAL_REPOSITORY_READ)]
+    .filter((m) => !new RegExp(`\\b${m[1]}\\b(?!\\.)`).test(text))
+    .map((m) => `plural repository read: ${m[0]}…) — read the aggregate by its own name`);
+  const source = parsingHost(text);
+  if (!source) return plural;
+  const { diagnostics } = await parseString(source, { validate: true });
+  const removed = diagnostics
+    .filter((d) => REMOVED_FORM.test(String(d.code ?? "")))
+    .map((d) => `${String(d.code)}: ${d.message}`);
+  return [...new Set([...removed, ...plural])];
+}
+
+const fences = CORPUS.flatMap(fencesOf);
+
+/** Every fence's findings: its first parse error, or its removed forms. */
+const findings = async (): Promise<Map<Fence, string[]>> => {
+  const out = new Map<Fence, string[]>();
+  for (const f of fences) {
+    if (!fenceParses(f.text)) out.set(f, [`parse: ${firstError(f.text)}`]);
+    else {
+      const removed = await removedForms(f.text);
+      if (removed.length) out.set(f, removed);
+    }
+  }
+  return out;
+};
+
+describe("every ```ddd fence in the docs parses, in the current language", () => {
+  let found = new Map<Fence, string[]>();
+  beforeAll(async () => {
+    found = await findings();
+  }, 300_000);
 
   it("reaches a real corpus", () => {
     // A matcher that silently found nothing would pass every check below.
     expect(fences.length).toBeGreaterThan(400);
     expect(new Set(fences.map((f) => f.rel)).size).toBeGreaterThan(40);
+    expect(fences.some((f) => f.rel.startsWith(".claude/skills/"))).toBe(true);
   });
 
-  it("every failing fence is fixed or waived", () => {
-    const unwaived = failing
-      .filter((f) => waiverFor(f).length === 0)
+  it("every failing fence is fixed or opted out", () => {
+    const unmarked = [...found]
+      .filter(([f]) => f.optOut === undefined)
       .map(
-        (f) => `${f.rel}:${f.line} — ${firstError(f.text)}\n    ${f.text.trim().split("\n")[0]}`,
+        ([f, why]) =>
+          `${f.rel}:${f.line} — ${why.join("\n      ")}\n    ${f.text.trim().split("\n")[0]}`,
       );
-    expect(unwaived, "fix the fence, or waive it below with the tracking issue").toEqual([]);
+    expect(unmarked, "fix the fence, or mark it `<!-- ddd-fence: skip — … -->`").toEqual([]);
   });
 
-  it("the adopter-path docs waive only blocks that are invalid on purpose", () => {
-    const bad = WAIVERS.filter(
-      (w) => ADOPTER_DOCS.some((re) => re.test(w.doc)) && !w.why.startsWith("intentional:"),
-    ).map((w) => `${w.doc}: ${w.marker}`);
+  it("every opted-out fence still fails (the markers ratchet)", () => {
+    const stale = fences
+      .filter((f) => f.optOut !== undefined && !found.has(f))
+      .map((f) => `${f.rel}:${f.line}`);
+    expect(stale, "the fence passes now: delete its marker and lower OPT_OUT_CEILING").toEqual([]);
+  });
+
+  it("the opt-outs give a reason and match the ceiling exactly", () => {
+    const marked = fences.filter((f) => f.optOut !== undefined);
+    for (const f of marked)
+      expect(f.optOut, `${f.rel}:${f.line}`).toMatch(/^(intentional: .+|#\d+)$/);
+    expect(
+      marked.length,
+      "a new opt-out raises OPT_OUT_CEILING in review; a removed one lowers it",
+    ).toBe(OPT_OUT_CEILING);
+  });
+
+  it("the adopter-path docs opt out only blocks that are invalid on purpose", () => {
+    const bad = fences
+      .filter(
+        (f) =>
+          f.optOut !== undefined &&
+          ADOPTER_DOCS.some((re) => re.test(f.rel)) &&
+          !f.optOut.startsWith("intentional:"),
+      )
+      .map((f) => `${f.rel}:${f.line}`);
     expect(bad).toEqual([]);
-  });
-
-  it("no fence is waived twice (a duplicate entry outlives its fix)", () => {
-    const keys = WAIVERS.map((w) => `${w.doc} :: ${w.marker}`);
-    expect(keys.filter((k, i) => keys.indexOf(k) !== i)).toEqual([]);
-  });
-
-  it("every waiver names a fence that still fails (the list ratchets)", () => {
-    const stale = WAIVERS.filter((w) => {
-      const hits = fences.filter((f) => f.rel === w.doc && f.text.includes(w.marker));
-      return hits.length !== 1 || fenceParses(hits[0]!.text);
-    }).map((w) => `${w.doc}: ${w.marker}`);
-    expect(stale, "the fence parses now (delete the waiver) or the marker is ambiguous").toEqual(
-      [],
-    );
-    for (const w of WAIVERS) expect(w.why).toMatch(/^(intentional: .+|#\d+)$/);
   });
 });

@@ -101,10 +101,8 @@ export function renderStdlibMarkdown(): string {
   out.push("");
   out.push(
     "Built-in operations on a scalar receiver.  A `queryable` op may appear in a",
-    "`find … where` predicate (and criterion / capability filters); a",
-    "non-queryable one in that position is rejected — `loom.find-where-not-queryable`",
-    "on a repository find, `loom.criterion-not-selectable` on a criterion or",
-    "capability `filter` — rather than silently degrading.",
+    "criterion or capability `filter` predicate; a non-queryable one there is",
+    "rejected (`loom.criterion-not-selectable`) rather than silently degrading.",
     "",
     "`startsWith` is the one BOOL-returning queryable op, so it stands alone as a",
     "whole predicate (`filter this.code.startsWith(p)`) instead of feeding a",
@@ -153,7 +151,7 @@ export function renderStdlibMarkdown(): string {
     "Phoenix but a native scalar on Feliz and Flutter; `first` / `firstOrNull`",
     "differ on emptiness and on the optional type; `distinct` / `contains` need",
     "value equality, which Flutter's generated models do not define.  For those,",
-    "compute the value in a repository `find`, an aggregate `derived`, or a",
+    "compute the value in an aggregate `derived` or a",
     "`projection` read model and bind the result in the page.  See",
     "[`page-metamodel.md` §8.1](page-metamodel.md).",
     "",
@@ -213,6 +211,7 @@ export function renderStdlibMarkdown(): string {
   out.push(
     "An amount with its currency, seen by a context that names either:",
     "",
+    "<!-- ddd-fence: skip — intentional: shows the library the toolchain provides, which a model cannot declare -->",
     "```ddd",
     "enum Currency { <the ISO 4217 codes> }   // written bare: `currency: EUR`",
     "valueObject Money { amount: money  currency: Currency }",

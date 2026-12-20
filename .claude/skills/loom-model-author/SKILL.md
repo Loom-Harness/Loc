@@ -50,7 +50,7 @@ of default-deny errors), so compile early and often.
 | --- | --- |
 | "How do I …" | `docs/how-do-i.md` |
 | A function on a string, date, list, money | `docs/stdlib.md` (authoritative for what exists today) |
-| `with …` capabilities (versioned, auditable, softDeletable, tenantOwned) | `docs/capabilities.md` |
+| `is …` capabilities (versioned, auditable, softDeletable, tenantOwned) | `docs/capabilities.md` |
 | Who may call what; row visibility; masks | `docs/auth.md` |
 | Workflows, sagas, timers | `docs/workflow.md`, `examples/timers.ddd` |
 | Records, `T or E`, paging | `docs/payloads.md` |
@@ -58,8 +58,8 @@ of default-deny errors), so compile early and often.
 | Complete working models | `examples/*.ddd`, `test/fixtures/corpus/*.ddd` (grep them for a keyword) |
 | Where the language is going | `docs/target-language.md` — **direction only**. A row marked "coming" does not parse today; do not write it. |
 
-`docs/language.md` is long and partly stale (its `repository … { find … }` form
-no longer exists). Prefer the topic docs and the corpus.
+`docs/language.md` is long; for a topic, the topic docs and the corpus are
+quicker to read.
 
 MCP tools (`src/tools/`): `loom_validate`, `loom_hover` and `loom_quickfix` on the
 refused line often name the construct you were looking for.

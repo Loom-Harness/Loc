@@ -14,7 +14,7 @@
 //   • subdomain `permissions { ... }` → typed `permissions.<name>`.
 //   • `requires <expr>` authorization gate (HTTP 403) vs `precondition`
 //     domain gate (HTTP 400).
-//   • row-level visibility: a repository find and a view filtered by
+//   • row-level visibility: criteria filtered by
 //     `currentUser`.
 //   • the `audit` + `softDelete` capability macros (context) paired with
 //     `auditable` + `softDeletable` (aggregate) — the canonical
@@ -87,8 +87,8 @@ system Helpdesk {
         }
       }
 
-      // Row-level visibility: both the find and the view scope their
-      // result to the requesting user via `currentUser` (slice 1C).
+      // Row-level visibility: both criteria scope their result to the
+      // requesting user via `currentUser`.
       criterion TicketsMine of Ticket = assignee == currentUser.id
       criterion TicketsOpenInTenant of Ticket = tenantId == currentUser.tenantId && status == Open
     }
