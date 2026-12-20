@@ -1687,7 +1687,6 @@ function boundBy(inv: Inventory, kind: string): string | undefined {
   return undefined;
 }
 
-
 function resolveRef(inv: Inventory, kinds: RefKinds, name: string): AstNode | undefined {
   for (const kind of typeof kinds === "string" ? [kinds] : kinds) {
     const hit = inv[kind].get(name);
