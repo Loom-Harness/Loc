@@ -28,9 +28,9 @@ import {
   INVITE_VERIFIED_CLAIM,
   membershipFeedHandlerName,
   PRINCIPAL_ROLE,
-  TENANT_MEMBERSHIP_CAPABILITY,
 } from "../../util/principal.js";
 import type { AggregateIR, BoundedContextIR, RepositoryIR, SystemIR } from "../types/loom-ir.js";
+import { membershipAggregateOf } from "../util/membership-aggregate.js";
 import { orgContextPlan } from "../util/org-context.js";
 import { TENANT_OWNED_TENANT_ID_FIELD } from "../util/tenant-stance.js";
 import type { EntrySurface } from "./entry-surface.js";
@@ -79,34 +79,29 @@ const INVITE_TTL_DAYS = 14;
 /** The membership aggregate of `sys`, or `undefined` when it declares none.
  *  The first one in declaration order when there are several. */
 export function membershipRole(sys: SystemIR): MembershipRolePlan | undefined {
-  for (const sd of sys.subdomains) {
-    for (const context of sd.contexts) {
-      for (const aggregate of context.aggregates) {
-        if (!aggregate.capabilities?.includes(TENANT_MEMBERSHIP_CAPABILITY)) continue;
-        return {
-          aggregate,
-          context,
-          repository: (context.repositories ?? []).find((r) => r.aggregateName === aggregate.name),
-          userField: "user",
-          roleField: PRINCIPAL_ROLE,
-          statusField: "status",
-          activeValue: "active",
-          tenantField: TENANT_OWNED_TENANT_ID_FIELD,
-          bind: {
-            invitedValue: "invited",
-            emailField: "email",
-            invitedAtField: "invitedAt",
-            nameField: "name",
-            ttlDays: INVITE_TTL_DAYS,
-            emailClaim: INVITE_EMAIL_CLAIM,
-            verifiedClaim: INVITE_VERIFIED_CLAIM,
-            nameClaim: sys.user?.fields.some((f) => f.name === "name") ? "name" : undefined,
-          },
-        };
-      }
-    }
-  }
-  return undefined;
+  const found = membershipAggregateOf(sys);
+  if (!found) return undefined;
+  const { aggregate, context } = found;
+  return {
+    aggregate,
+    context,
+    repository: (context.repositories ?? []).find((r) => r.aggregateName === aggregate.name),
+    userField: "user",
+    roleField: PRINCIPAL_ROLE,
+    statusField: "status",
+    activeValue: "active",
+    tenantField: TENANT_OWNED_TENANT_ID_FIELD,
+    bind: {
+      invitedValue: "invited",
+      emailField: "email",
+      invitedAtField: "invitedAt",
+      nameField: "name",
+      ttlDays: INVITE_TTL_DAYS,
+      emailClaim: INVITE_EMAIL_CLAIM,
+      verifiedClaim: INVITE_VERIFIED_CLAIM,
+      nameClaim: sys.user?.fields.some((f) => f.name === "name") ? "name" : undefined,
+    },
+  };
 }
 
 /** The membership whose active rows admit an operating-org switch on a

@@ -5,7 +5,6 @@ import { plural, snake } from "../../util/naming.js";
 import { PRINCIPAL_IS_SYSTEM, PRINCIPAL_OPERATING_ORG } from "../../util/principal.js";
 import { isKeyLookupOp, retrievalBaseName } from "../../util/repository-contract.js";
 import { defaultInterfaceFor } from "../../util/source-types.js";
-import { membershipRole } from "../plan/membership-role.js";
 import {
   forEachGenericInstance,
   genericInstanceName,
@@ -69,6 +68,7 @@ import { explicitRouteSlot } from "../util/api-surface.js";
 import { aggServesHistory, buildHistoryFind } from "../util/audit-history.js";
 import { declaredResponseFor } from "../util/declared-response.js";
 import { isTpcConcrete, isTphConcrete } from "../util/inheritance.js";
+import { membershipAggregateOf } from "../util/membership-aggregate.js";
 import { nullSafeFilter } from "../util/null-safe-filter.js";
 import { pagedRunFindName, pagedRunReadsList, pagedRunStmt } from "../util/paged-run.js";
 import { responseWireFor } from "../util/response-wire.js";
@@ -584,7 +584,7 @@ function applyRegistryReadWidening(m: EnrichedSubdomainIR, sys: SystemIR): Enric
   const tenancy = sys.tenancy;
   const registry = tenancy?.registryName;
   if (!tenancy || !registry) return m;
-  const membership = membershipRole(sys)?.aggregate;
+  const membership = membershipAggregateOf(sys)?.aggregate;
   const orgMember = tenancy.claimField || PRINCIPAL_OPERATING_ORG;
   const orgType: TypeIR | undefined = tenancy.claimField
     ? sys.user?.fields.find((f) => f.name === tenancy.claimField)?.type
@@ -635,7 +635,9 @@ function applyRegistryReadWidening(m: EnrichedSubdomainIR, sys: SystemIR): Enric
         return {
           ...agg,
           contextFilters: filters,
-          writeScopeFilter: agg.writeScopeFilter ?? prior,
+          // The member read widens reads only; the system read is the system
+          // principal's, which no write rule narrows.
+          ...(member ? { writeScopeFilter: agg.writeScopeFilter ?? prior } : {}),
         };
       }),
     })),
