@@ -9,22 +9,22 @@
 // find predicates.
 
 system DapperNet {
-  api OrdersApi with scaffoldApi(of: Sales)
+  api OrdersApi has routes(of: Sales)
 
   subdomain Sales {
-    context Orders with scaffoldHandlers {
+    context Orders has handlers {
       enum Status { Draft, Confirmed, Shipped }
 
-      aggregate Customer with crudish {
+      aggregate Customer has crud {
         name:   string
         active: bool
       }
 
-      aggregate Tag with crudish {
+      aggregate Tag has crud {
         label: string
       }
 
-      aggregate Order with crudish {
+      aggregate Order has crud {
         customerId: Customer id
         status:     Status
         total:      Money
@@ -36,12 +36,9 @@ system DapperNet {
         tags:       Tag id[]
       }
 
-      repository Customers for Customer { }
       criterion CustomersByName(name: string) of Customer = this.name == name
 
-      repository Tags for Tag { }
 
-      repository Orders for Order { }
       criterion OrdersByCustomer(customerId: Customer id) of Order = this.customerId == customerId
       criterion OrdersByQuantity(quantity: int) of Order = this.quantity >= quantity
       // Reference-collection membership → EXISTS subquery over order_tags.

@@ -13,7 +13,7 @@ const BUTTON_SOURCE = `
   system Smoke {
     subdomain Sales {
       context Orders {
-        aggregate Order with crudish { total: int }
+        aggregate Order has crud { total: int }
       }
     }
     ui Web {
@@ -77,7 +77,7 @@ const INLINE_SOURCE = `
   system Smoke {
     subdomain Sales {
       context Orders {
-        aggregate Order with crudish { total: int }
+        aggregate Order has crud { total: int }
       }
     }
     ui Web {

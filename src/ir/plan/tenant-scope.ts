@@ -5,7 +5,7 @@
 // tick or to a `crossTenant` event.  It runs as the system principal with no
 // tenant, so tenant work — creating a tenant-owned row, raising a tenant
 // event, sending a command — has no tenant to run in.  It does that work only
-// inside a tenant scope block, `as tenant o { … }`, whose body runs as the
+// inside a `with organizationContext.org = o.tenantId { … }` block, whose body runs as the
 // system principal of row `o`'s tenant:
 //
 //   - a registry row (the tenant registry) is its own tenant — `o.id`;
@@ -23,7 +23,11 @@ import type {
 } from "../types/loom-ir.js";
 import { tenancySlot } from "../util/row-scope.js";
 import { reactorBodies } from "../util/system-principal.js";
-import { TENANCY_SELF_SCOPE_ORIGIN, TENANT_OWNED_TENANT_ID_FIELD } from "../util/tenant-stance.js";
+import {
+  eventOrg,
+  TENANCY_SELF_SCOPE_ORIGIN,
+  TENANT_OWNED_TENANT_ID_FIELD,
+} from "../util/tenant-stance.js";
 
 /** Why a body has no tenant. */
 export type TenantlessReason = "timer" | "cross-tenant-event";
@@ -41,7 +45,7 @@ export interface TenantlessBody {
  *  the timers and every context's events (a reactor may react to another
  *  context's event). */
 export function tenantlessBodies(ctx: BoundedContextIR, sys: SystemIR): TenantlessBody[] {
-  // Without `tenancy by` no body has a tenant to lack.
+  // Without a tenancy no body has a tenant to lack.
   if (!sys.tenancy) return [];
   const ticks = new Set(
     (sys.timerSources ?? []).filter((t) => t.context === ctx.name).map((t) => t.event),
@@ -60,14 +64,15 @@ export function tenantlessBodies(ctx: BoundedContextIR, sys: SystemIR): Tenantle
   return out;
 }
 
-/** True when `name` is declared `event … crossTenant` — in `ctx` first, then
- *  in any context of `sys`. */
+/** True when the event `name` carries no org under `sys` (`eventOrg`) — found
+ *  in `ctx` first, then in any context of `sys`. */
 export function isCrossTenantEvent(
   name: string,
   ctx: Pick<BoundedContextIR, "events">,
   sys: SystemIR,
 ): boolean {
-  return eventNamed(name, ctx, sys)?.crossTenant === true;
+  const ev = eventNamed(name, ctx, sys);
+  return sys.tenancy !== undefined && ev !== undefined && eventOrg(sys, ev) === "none";
 }
 
 function eventNamed(

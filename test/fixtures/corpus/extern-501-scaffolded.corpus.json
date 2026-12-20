@@ -8,5 +8,5 @@
     "python",
     "vanilla"
   ],
-  "note": "the twin of `error-codes`' `ship` refusal spelled with `scaffoldHandlers` + `scaffoldApi(of:)`"
+  "note": "the twin of `error-codes`' `ship` refusal spelled with `handlers` + `routes(of:)`"
 }

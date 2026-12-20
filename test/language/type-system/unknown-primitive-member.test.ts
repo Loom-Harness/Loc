@@ -39,7 +39,7 @@ import { describe, expect, it } from "vitest";
 import { parseString } from "../../_helpers/index.js";
 
 const wrap = (body: string, extra = "") => `system S {
-  subdomain M { context C with scaffoldHandlers {
+  subdomain M { context C has handlers {
     ${body}
     ${extra}
   } }
@@ -57,11 +57,11 @@ describe("loom.unknown-primitive-member — invented member read on a primitive"
   // --- fires ---------------------------------------------------------------
 
   it("flags an invented member on a `string`, and names what IS available", async () => {
-    const e = await errs(`aggregate A with crudish {
+    const e = await errs(`aggregate A has crud {
         s: string
         derived bad: string = s.totallyMadeUpMember
       }
-      repository As for A { }`);
+     `);
     expect(primErrs(e), e.join("\n")).toHaveLength(1);
     expect(e.join("\n")).toMatch(/'totallyMadeUpMember' is not a member of 'string'/);
     // The tail enumerates the real surface — the field table first, then the
@@ -73,11 +73,11 @@ describe("loom.unknown-primitive-member — invented member read on a primitive"
   });
 
   it("flags an invented member on an `int`", async () => {
-    const e = await errs(`aggregate A with crudish {
+    const e = await errs(`aggregate A has crud {
         n: int
         derived bad: string = n.alsoInvented
       }
-      repository As for A { }`);
+     `);
     expect(primErrs(e), e.join("\n")).toHaveLength(1);
     expect(e.join("\n")).toMatch(/'alsoInvented' is not a member of 'int'/);
   });
@@ -86,11 +86,11 @@ describe("loom.unknown-primitive-member — invented member read on a primitive"
     // The 20-minutes-lost case: `money` LOOKS like a record because every
     // other language models it as one. The message has to say that Loom's
     // `money` is the decimal itself, and show the record to declare instead.
-    const e = await errs(`aggregate A with crudish {
+    const e = await errs(`aggregate A has crud {
         m: money
         derived bad: string = m.amount
       }
-      repository As for A { }`);
+     `);
     expect(primErrs(e), e.join("\n")).toHaveLength(1);
     const text = e.join("\n");
     expect(text).toMatch(/'amount' is not a member of 'money'/);
@@ -103,17 +103,17 @@ describe("loom.unknown-primitive-member — invented member read on a primitive"
     // `invariant limit.amount > deductible.amount` over two `money` fields:
     // it validated clean, and python/elixir emitted it as a rule that can
     // never hold. Both reads are reported, at their own file:line:col.
-    const e = await errs(`aggregate Cover with crudish {
+    const e = await errs(`aggregate Cover has crud {
         limit: money
         deductible: money
         invariant limit.amount > deductible.amount
       }
-      repository Covers for Cover { }`);
+     `);
     expect(primErrs(e), e.join("\n")).toHaveLength(2);
   });
 
   it("flags a member on `datetime`, `bool` and `guid` alike", async () => {
-    const e = await errs(`aggregate A with crudish {
+    const e = await errs(`aggregate A has crud {
         at: datetime
         flag: bool
         gid: guid
@@ -121,7 +121,7 @@ describe("loom.unknown-primitive-member — invented member read on a primitive"
         derived b2: string = flag.value
         derived b3: string = gid.rawValue
       }
-      repository As for A { }`);
+     `);
     expect(primErrs(e), e.join("\n")).toHaveLength(3);
     expect(e.join("\n")).toMatch(/'year' is not a member of 'datetime'/);
     expect(e.join("\n")).toMatch(/'value' is not a member of 'bool'/);
@@ -132,32 +132,32 @@ describe("loom.unknown-primitive-member — invented member read on a primitive"
     // Membership and nullability are different questions, and member
     // RESOLUTION unwraps a single optional level everywhere else. An unknown
     // member outranks the deref: there is nothing to deref to.
-    const e = await errs(`aggregate A with crudish {
+    const e = await errs(`aggregate A has crud {
         nickname: string?
         derived bad: string = nickname.totallyMadeUp
       }
-      repository As for A { }`);
+     `);
     expect(primErrs(e), e.join("\n")).toHaveLength(1);
     expect(e.join("\n")).toMatch(/'totallyMadeUp' is not a member of 'string'/);
   });
 
   it("flags a member on `json` — the interior is deliberately unmodelled", async () => {
-    const e = await errs(`aggregate A with crudish {
+    const e = await errs(`aggregate A has crud {
         blob: json
         derived bad: string = blob.anything
       }
-      repository As for A { }`);
+     `);
     expect(primErrs(e), e.join("\n")).toHaveLength(1);
     expect(e.join("\n")).toMatch(/'json' is an OPAQUE blob/);
     expect(e.join("\n")).toMatch(/valueobject/);
   });
 
   it("flags a member on `File` — it has a wire shape, but not a readable one", async () => {
-    const e = await errs(`aggregate A with crudish {
+    const e = await errs(`aggregate A has crud {
         attachment: File
         derived bad: string = attachment.url
       }
-      repository As for A { }`);
+     `);
     expect(primErrs(e), e.join("\n")).toHaveLength(1);
     expect(e.join("\n")).toMatch(/wire-only REFERENCE/);
     expect(e.join("\n")).toMatch(/FileLink/);
@@ -182,11 +182,10 @@ describe("loom.unknown-primitive-member — invented member read on a primitive"
   // Measured on `main` before this split was drawn.
   const uiSystem = (memberRead: string) => `
 system S {
-  subdomain M { context C with scaffoldHandlers {
-    aggregate A with crudish { attachment: File }
-    repository As for A { }
+  subdomain M { context C has handlers {
+    aggregate A has crud { attachment: File }
   } }
-  api Api with scaffoldApi(of: M)
+  api Api has routes(of: M)
   ui Web {
     component Brochure(doc: File) { body: Text { ${memberRead} } }
   }
@@ -219,11 +218,11 @@ system S {
   });
 
   it("reports once, without cascading down the chain", async () => {
-    const e = await errs(`aggregate A with crudish {
+    const e = await errs(`aggregate A has crud {
         s: string
         derived bad: string = s.bogus.deeper
       }
-      repository As for A { }`);
+     `);
     expect(primErrs(e), e.join("\n")).toHaveLength(1);
   });
 
@@ -231,27 +230,27 @@ system S {
 
   it("accepts `string.length` — the one field-shaped scalar member", async () => {
     // 224 sites in the corpus. This is why the gate reads a table.
-    const e = await errs(`aggregate A with crudish {
+    const e = await errs(`aggregate A has crud {
         s: string
         derived n: int = s.length
         invariant s.length > 2
       }
-      repository As for A { }`);
+     `);
     expect(primErrs(e), e.join("\n")).toHaveLength(0);
     expect(e, e.join("\n")).toHaveLength(0);
   });
 
   it("accepts `string.length` on an OPTIONAL string", async () => {
-    const e = await errs(`aggregate A with crudish {
+    const e = await errs(`aggregate A has crud {
         nickname: string?
         derived n: int = nickname.length
       }
-      repository As for A { }`);
+     `);
     expect(primErrs(e), e.join("\n")).toHaveLength(0);
   });
 
   it("accepts intrinsic CALLS on every scalar receiver", async () => {
-    const e = await errs(`aggregate A with crudish {
+    const e = await errs(`aggregate A has crud {
         s: string
         n: int
         m: money
@@ -260,7 +259,7 @@ system S {
         derived a: int = n.abs()
         derived r: money = m.round(2)
       }
-      repository As for A { }`);
+     `);
     expect(primErrs(e), e.join("\n")).toHaveLength(0);
     expect(e, e.join("\n")).toHaveLength(0);
   });
@@ -268,11 +267,11 @@ system S {
   it("leaves a reachable name written BARE to `loom.intrinsic-bare`", async () => {
     // `s.trim` (the call's parens forgotten) is a different mistake with a
     // different fix, and it already had a code. One mistake, one diagnostic.
-    const e = await errs(`aggregate A with crudish {
+    const e = await errs(`aggregate A has crud {
         s: string
         derived bad: string = s.trim
       }
-      repository As for A { }`);
+     `);
     expect(primErrs(e), e.join("\n")).toHaveLength(0);
     expect(e.join("\n")).toMatch(/'trim'/);
     expect(e.length, e.join("\n")).toBe(1);
@@ -282,22 +281,22 @@ system S {
     // The string regex operation is reachable but is not a catalogue row, so
     // `absentPrimitiveMember` resolves the name and the bare form is reported
     // as the missing call it is (previously: no diagnostic at all).
-    const e = await errs(`aggregate A with crudish {
+    const e = await errs(`aggregate A has crud {
         s: string
         derived bad: string = s.matches
       }
-      repository As for A { }`);
+     `);
     expect(primErrs(e), e.join("\n")).toHaveLength(0);
     expect(e.length, e.join("\n")).toBe(1);
     expect(e.join("\n")).toMatch(/'matches'/);
   });
 
   it("leaves an unknown CALL to `loom.intrinsic-unknown`", async () => {
-    const e = await errs(`aggregate A with crudish {
+    const e = await errs(`aggregate A has crud {
         s: string
         derived bad: string = s.totallyMadeUp()
       }
-      repository As for A { }`);
+     `);
     expect(primErrs(e), e.join("\n")).toHaveLength(0);
     expect(e.length, e.join("\n")).toBe(1);
     expect(e.join("\n")).toMatch(/no intrinsic '\.totallyMadeUp\(\)'/);
@@ -306,50 +305,50 @@ system S {
   // --- non-primitive receivers are untouched -------------------------------
 
   it("does not touch collection member reads (`.count`, `.where(λ)`)", async () => {
-    const e = await errs(`aggregate Order with crudish {
+    const e = await errs(`aggregate Order has crud {
         code: string
         contains lines: Line[]
         derived n: int = lines.count
         derived anyQty: bool = lines.any(l => l.qty > 0)
         entity Line { qty: int }
       }
-      repository Orders for Order { }`);
+     `);
     expect(primErrs(e), e.join("\n")).toHaveLength(0);
     expect(e, e.join("\n")).toHaveLength(0);
   });
 
   it("leaves a record's unknown member to `loom.unknown-member`", async () => {
-    const e = await errs(`aggregate Order with crudish {
+    const e = await errs(`aggregate Order has crud {
         code: string
         contains lines: Line[]
         derived n: int = lines.count
         derived bad: bool = lines.any(l => l.nope > 0)
         entity Line { qty: int }
       }
-      repository Orders for Order { }`);
+     `);
     expect(primErrs(e), e.join("\n")).toHaveLength(0);
     expect(e.join("\n")).toMatch(/'nope' is not a member of 'Line'/);
   });
 
   it("does not touch a value-object member read", async () => {
     const e = await errs(`valueObject Cost2 { amount: money  currency: string }
-      aggregate A with crudish {
+      aggregate A has crud {
         price: Cost2
         derived amt: money = price.amount
         derived cur: string = price.currency
       }
-      repository As for A { }`);
+     `);
     expect(primErrs(e), e.join("\n")).toHaveLength(0);
     expect(e, e.join("\n")).toHaveLength(0);
   });
 
   it("does not touch an enum-value reference", async () => {
     const e = await errs(`enum Status { open, closed }
-      aggregate A with crudish {
+      aggregate A has crud {
         status: Status
         derived isOpen: bool = status == Status.open
       }
-      repository As for A { }`);
+     `);
     expect(primErrs(e), e.join("\n")).toHaveLength(0);
     expect(e, e.join("\n")).toHaveLength(0);
   });
@@ -360,7 +359,7 @@ describe("loom.unknown-primitive-member — the negated matcher prefix", () => {
   // `.not` on a primitive receiver.  `.not` is the matcher's prefix, not a
   // member of the subject, and must not read as an invented field.
   it("accepts `.not.<matcher>` over a primitive subject in a test body", async () => {
-    const e = await errs(`aggregate A with crudish {
+    const e = await errs(`aggregate A has crud {
       at: datetime
       name: string
       test "negated matchers on primitives" {
@@ -373,7 +372,7 @@ describe("loom.unknown-primitive-member — the negated matcher prefix", () => {
   });
 
   it("still flags `.not` that is NOT followed by a matcher", async () => {
-    const e = await errs(`aggregate A with crudish {
+    const e = await errs(`aggregate A has crud {
       name: string
       derived bad: string = name.not
     }`);

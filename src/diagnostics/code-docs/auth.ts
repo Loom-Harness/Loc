@@ -7,7 +7,7 @@ import { RUNTIME_HEADERS } from "../../util/runtime-wire-names.js";
 
 export const anchors: Readonly<Record<string, string>> = {
   // --- src/language/validators/structural.ts (M-T9.56 drain) --------------
-  "loom.audit-entry-position": "10-repositories-and-queries.md#repository--the-read-contract",
+  "loom.audit-entry-position": "10-repositories-and-queries.md#reads-go-through-the-aggregate",
   "loom.audited-no-command": "22-macros.md#audit--the-built-in-capability-auditable",
 
   // --- src/language/validators/types.ts (M-T9.56 drain) --------------------
@@ -49,6 +49,7 @@ export const anchors: Readonly<Record<string, string>> = {
   "loom.policy-row-not-queryable": "17-auth.md#row-rules-when-and-own",
   "loom.policy-share-not-shareable": "17-auth.md#sharing--shareable",
   "loom.policy-when-not-caller-only": "17-auth.md#row-rules-when-and-own",
+  "loom.policy-rung-not-registry": "17-auth.md#row-rules-when-and-own",
   "loom.policy-cross-tenant-unanchored": "17-auth.md#sharing--shareable",
   "loom.policy-own-no-creator": "17-auth.md#row-rules-when-and-own",
   "loom.policy-scope-inheritance-unsupported": "17-auth.md#row-rules-when-and-own",

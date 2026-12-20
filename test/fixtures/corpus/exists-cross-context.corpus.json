@@ -1,0 +1,65 @@
+{
+  "title": "`exists` over another context's aggregate on the same database: an in-app create gate and a criterion, each inside the quantified aggregate's read scope",
+  "doc": "language",
+  "backends": [
+    "node"
+  ],
+  "frozenRefused": [
+    "dotnet",
+    "java",
+    "python",
+    "vanilla"
+  ],
+  "apiCaller": {
+    "//": "The fixture's subject is the create gate and the criterion read across contexts; the registry's routes and Pass's own reads and update are driven elsewhere.",
+    "uncalled": {
+      "route:DELETE /api/passes/{id}": "destroy",
+      "route:GET /api/docs/{id}": "getById",
+      "route:GET /api/docs": "autoFindAll",
+      "route:GET /api/passes": "autoFindAll",
+      "route:GET /api/orgs": "tenantRegistryRow",
+      "route:POST /api/orgs": "tenantRegistryRow",
+      "route:DELETE /api/orgs/{id}": "tenantRegistryRow",
+      "route:GET /api/orgs/{id}": "tenantRegistryRow",
+      "route:POST /api/orgs/{id}/update": "tenantRegistryRow"
+    }
+  },
+  "authzGate": {
+    "//": "The tenant floor's refusal arms are the tenancy fixtures' subject; here the cross-context reads staying inside the other org's floor is the e2e body itself.",
+    "create POST /api/docs": "sharedTenancyIdentity",
+    "create POST /api/orgs": "sharedTenancyIdentity",
+    "create POST /api/passes": "sharedTenancyIdentity",
+    "destroy DELETE /api/orgs/{id}": "sharedTenancyIdentity",
+    "destroy DELETE /api/passes/{id}": "sharedTenancyIdentity",
+    "explicitHandler DELETE /api/passes/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/docs/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/docs": "sharedTenancyIdentity",
+    "explicitHandler GET /api/docs/passed": "sharedTenancyIdentity",
+    "explicitHandler GET /api/passes/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/passes": "sharedTenancyIdentity",
+    "explicitHandler POST /api/passes/{id}/update": "sharedTenancyIdentity",
+    "find GET /api/docs": "sharedTenancyIdentity",
+    "find GET /api/orgs": "sharedTenancyIdentity",
+    "find GET /api/passes": "sharedTenancyIdentity",
+    "getById GET /api/docs/{id}": "sharedTenancyIdentity",
+    "getById GET /api/orgs/{id}": "sharedTenancyIdentity",
+    "getById GET /api/passes/{id}": "sharedTenancyIdentity",
+    "operation POST /api/orgs/{id}/update": "sharedTenancyIdentity",
+    "operation POST /api/passes/{id}/update": "sharedTenancyIdentity",
+    "explicitHandler DELETE /api/orgs/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/orgs/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/orgs": "sharedTenancyIdentity",
+    "explicitHandler POST /api/orgs/{id}/update": "sharedTenancyIdentity"
+  },
+  "behavioural": {
+    "xfail": {
+      "mikroorm": {
+        "//": "`exists` over another context's aggregate renders on drizzle only; under mikroorm it refuses at generate time with loom.exists-cross-context (registered under #7652).",
+        "issue": "#7652",
+        "expect": "error",
+        "match": "loom\\.exists-cross-context",
+        "reason": "cross-context `exists` renders on drizzle only; `persistence: mikroorm` refuses it honestly at generate time"
+      }
+    }
+  }
+}

@@ -5,6 +5,7 @@ import { type PageIR, type UiIR, uiUsesMoney } from "../../ir/types/loom-ir.js";
 import type { OriginRef } from "../../ir/types/origin.js";
 import { uiUsesChart } from "../../ir/util/chart.js";
 import { uiUsesCodeBlock } from "../../ir/util/code-block.js";
+import { namedInstanceWritesOf } from "../../ir/util/named-instance-writes.js";
 import { classifyPage } from "../../ir/util/page-kind.js";
 import { API_BASE_PATH } from "../../util/api-base.js";
 import { emissionSink } from "../../util/emission-sink.js";
@@ -31,7 +32,7 @@ import { e2eHarnessFiles, e2eSignsIn } from "../_frontend/e2e-harness.js";
 import { componentImportSpecifier, externComponentNamesOf } from "../_frontend/extern-shim.js";
 import { formTextModuleTs } from "../_frontend/form-text-runtime.js";
 import {
-  renderI18nModule,
+  renderI18nParams,
   renderLocaleCatalog,
   renderTranslatedCatalogs,
   type TranslationCatalogs,
@@ -83,7 +84,6 @@ import {
   walkFrames,
   walkSubframes,
 } from "./frames-emitter.js";
-import { prepareNamedLayouts } from "./layouts-emitter.js";
 import { renderLocaleSwitcherModule } from "./locale-switcher.js";
 import { deriveSidebarFromUi } from "./menu-emitter.js";
 import { deriveExtraRoutesFromUi, emitPagesForUi } from "./pages-emitter.js";
@@ -220,6 +220,7 @@ export function generateReactFromContract(
   // `ui.pages` for both pages and page-objects (single source).
   // A synthesized paged find is reachable only through the explicit route
   // the backend serves for it, so its hook binds to that route (or is absent).
+  const perCallOps = namedInstanceWritesOf(contractUi.uis);
   for (const agg of aggregates) {
     const finds = clientFinds(contract, agg.name, host.serves);
     out.set(
@@ -230,6 +231,7 @@ export function generateReactFromContract(
         operations: contract.wire.operations,
         responses: contract.wire.responses,
         records: contract.wire.records,
+        perCallOps,
       }),
     );
   }
@@ -255,8 +257,7 @@ export function generateReactFromContract(
   // React (a `t()` return in a JSX text node), not at compile time — safe, and
   // the reason the emitted default keeps its raw source form.
   const i18nEnabled =
-    collectUiMessages(ui, contractUi.layouts).length > 0 ||
-    uiUsesLocaleSwitcher(ui, contractUi.components);
+    collectUiMessages(ui).length > 0 || uiUsesLocaleSwitcher(ui, contractUi.components);
   // Whether the app ships two or more locales (the source plus at least one
   // translated catalog) — the condition for the shell header's switcher.  Set
   // where the translated catalogs are emitted, below.
@@ -267,7 +268,6 @@ export function generateReactFromContract(
   pack.setChromeI18n(i18nEnabled);
   const packChrome = packChromeCatalog(pack.manifest);
   const formScope = {
-    layouts: contractUi.layouts,
     model: walkerModelOfContract(contract, contextNames, "contexts"),
     sentences: pack.manifest.sentenceChrome ?? [],
     implicitModelText: tsxTarget.modelTextImplicitSites === true,
@@ -307,9 +307,10 @@ export function generateReactFromContract(
     for (const [locale, content] of translated) {
       out.set(`src/locales/${locale}.json`, content);
     }
+    out.set("src/i18n.ts", kitFile("react", "src/i18n.ts"));
     out.set(
-      "src/i18n.ts",
-      renderI18nModule(systemNamespace(host.system), [...translated.keys()], host.sourceLocale),
+      "src/i18n.params.ts",
+      renderI18nParams(systemNamespace(host.system), [...translated.keys()], host.sourceLocale),
     );
     // The React binding of that store (`useLocale`, `LocaleSwitcher`).
     out.set("src/lib/locale-switcher.tsx", renderLocaleSwitcherModule());
@@ -366,17 +367,16 @@ export function generateReactFromContract(
   out.set("e2e/package.json", e2ePackageJson(e2ePackageName(host.system, host.deployable)));
   out.set("e2e/tsconfig.json", E2E_TSCONFIG_JSON);
 
-  // `api.delete` helper only when some served aggregate has a canonical
-  // destroy (declared or via `crudish`) — keeps the shared client
-  // byte-identical for projects without any hard-delete.
-  const hasDelete = aggregates.some((agg) =>
-    contract.wire.operations.some((o) => o.aggregate === agg.name && o.kind === "destroy"),
-  );
   // `authUi` computed above (before page emission, which consumes it for the
   // `page { requires … }` gate).  Drives the session client + route guard emits.
+  out.set("src/api/client.ts", kitFile("react", "src/api/client.ts"));
   out.set(
-    "src/api/client.ts",
-    renderShellFile("api-client", { hasDelete, hasAuthUi: authUi, i18nEnabled }, pack),
+    "src/api/client.params.ts",
+    [
+      i18nEnabled ? `import { getLocale } from "../i18n";\n\n` : "",
+      `export const HAS_AUTH_UI: boolean = ${authUi};\n`,
+      `export const localeHeader: (() => string) | undefined = ${i18nEnabled ? "getLocale" : "undefined"};\n`,
+    ].join(""),
   );
   out.set("src/api/config.ts", kitFile("react", "src/api/config.ts"));
   out.set(
@@ -474,7 +474,7 @@ export function generateReactFromContract(
   // can mount them.  Pages that override a scaffolded shape at the
   // conventional name keep the conventional path and are routed
   // by the per-aggregate / -workflow loop in
-  // `prepareAppShellVM`.  Pages with `layout: none` go to a
+  // `prepareAppShellVM`.  Pages under `frame: none` go to a
   // separate `outOfShell` channel that mounts as sibling routes
   // outside the AppShell chrome.
   const extraRouteSplit = deriveExtraRoutesFromUi(ui, contractUi.components, pageCtx);
@@ -482,20 +482,6 @@ export function generateReactFromContract(
   const outOfShellRoutes = extraRouteSplit.outOfShell;
   // Menu links to a gated page render behind that page's gate.
   const navGates = navLinkGates(ui, authUi);
-  // step 2: walk each declared `layout <Name>` referenced by
-  // a page in this ui into pre-built `NamedLayoutVM`s (slot JSX +
-  // route bucket + the imports the slot JSX needs).  The shell
-  // template renders one `<XLayout>` component + matching
-  // `<Route element={<XLayout />}>` block per entry.
-  const layoutPrep = prepareNamedLayouts(
-    ui,
-    contractUi.layouts,
-    pack,
-    extraRouteSplit.namedLayouts ?? new Map(),
-    contractUi.components,
-    i18nEnabled,
-    navGates,
-  );
   // The `frame:` clauses: the ui's own replaces the default shell, an area's
   // becomes a layout route of its own (`frames-emitter.ts`).
   const walkedFrames = walkFrames(ui, pack, contractUi.components, i18nEnabled, navGates);
@@ -512,12 +498,6 @@ export function generateReactFromContract(
     .filter((f) => f.key !== "")
     .map((f) => ({
       name: f.name.replace(/Layout$/, ""),
-      hasHeader: false,
-      headerJsx: "",
-      hasSidebar: false,
-      sidebarJsx: "",
-      hasFooter: false,
-      footerJsx: "",
       usesNavigate: f.usesNavigate,
       usesCurrentUser: f.usesCurrentUser,
       routes: extraRouteSplit.areaFrames.get(f.key) ?? [],
@@ -542,9 +522,8 @@ export function generateReactFromContract(
     shellRoutesJsx: subframeRoutesJsx(extraRouteSplit.subframed, { kind: "shell" }, 8),
     outOfShellRoutesJsx: subframeRoutesJsx(extraRouteSplit.subframed, { kind: "outOfShell" }, 6),
   };
-  const namedLayouts = [...layoutPrep.namedLayouts, ...areaFrameLayouts];
+  const namedLayouts = areaFrameLayouts;
   const layoutImports = [
-    ...layoutPrep.extraImports,
     ...frameImports(
       [...walkedFrames, ...walkedSubframes],
       externComponentNamesOf(contractUi.components, ui.components),
@@ -595,12 +574,8 @@ export function generateReactFromContract(
   // the per-workflow pages still mount.
   const hasWorkflowsIndex = ui.pages.some((p) => kindOf(p).kind === "workflows-index");
 
-  // When the ui block declares an explicit `menu { … }`, its derived sidebar
-  // REPLACES the default Aggregates / Workflows grouping.  With no menu block
-  // the ui's own custom pages are MERGED into that default instead (M-FT.6 /
-  // finding C1) — a hand-written page carrying `menu { section: "Work" }` used
-  // to erase every scaffolded link, and one carrying no `menu` block at all had
-  // no link of its own.  `sidebarOverride` is `undefined` only when nothing is
+  // The ui's own custom pages are MERGED into the default Aggregates / Workflows
+  // grouping.  `sidebarOverride` is `undefined` only when nothing is
   // derivable; the AppShell preparer then falls back to its own default shape.
   const sidebarOverride = deriveSidebarFromUi(
     ui,
@@ -661,7 +636,7 @@ export function generateReactFromContract(
     out.set("src/lib/apps.tsx", renderAppsModule(i18nEnabled));
   }
   // Home is synthesised by the scaffold expander whenever the
-  // ui declares `with scaffold(...)`.  Explicit-page-only uis
+  // ui declares `has scaffold(...)`.  Explicit-page-only uis
   // (no scaffold) produce no Home page and the AppShell preparer
   // skips the `/` route — the user's explicit `/`-routed page (if
   // any) takes its place.

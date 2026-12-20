@@ -1,4 +1,4 @@
-// Feliz scaffold runtime smoke — drives a `with scaffold(...)`-generated CRUD app
+// Feliz scaffold runtime smoke — drives a `has scaffold(...)`-generated CRUD app
 // (Home / List / New / Detail) in headless Chromium.  Proves the scaffold
 // primitives (Toolbar / Breadcrumbs / Paper / Table / IdLink / Alert / Skeleton
 // / Empty / KeyValueRow) actually RENDER and the app routes + runs — the e2e

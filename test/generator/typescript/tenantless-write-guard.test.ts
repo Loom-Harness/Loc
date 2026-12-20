@@ -8,17 +8,17 @@ import { generateSystemFiles } from "../../_helpers/generate.js";
 const SRC = `
 system S {
   user { id: string  tenantId: string }
-  tenancy by user.tenantId of Org
   subdomain M {
+    tenancy using Org
     context C {
-      aggregate Org with crudish { name: string }
-      aggregate Doc with tenantOwned, crudish { title: string }
+      aggregate Org has crud { name: string }
+      aggregate Doc is tenantOwned has crud { title: string }
       policy { write Org requires currentUser.isSystem }
     }
   }
   storage primary { type: postgres }
   resource st { for: C, kind: state, use: primary }
-  deployable d { platform: node  contexts: [C]  dataSources: [st]  port: 4000  auth: required   serves: none
+  deployable d { platform: node  contexts: [C]  dataSources: [st]  port: 4000  auth: required tenant: user.tenantId   serves: none
 }
 }`;
 

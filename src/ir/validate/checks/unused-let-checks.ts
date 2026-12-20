@@ -118,8 +118,6 @@ function unreadWorkflowLets(
         case "send":
           if (s.result) lets.push({ name: s.result.name, origin: s.origin });
           break;
-        case "step":
-          break;
         case "assign":
           if (s.target.segments[0]) used.add(s.target.segments[0]);
           break;
@@ -131,7 +129,7 @@ function unreadWorkflowLets(
           saved(s.savesInThen);
           saved(s.savesInElse);
           break;
-        case "as-tenant":
+        case "with-user":
         case "with-org":
           saved(s.savesInScope);
           break;

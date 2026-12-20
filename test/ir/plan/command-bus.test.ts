@@ -11,26 +11,25 @@ const base = (extra: string): string => `
 system Shop {
   subdomain Sales {
     context Ordering {
-      aggregate Order with crudish {
+      aggregate Order has crud {
         carrier: string?
         operation ship(c: string) { carrier := c }
       }
-      repository Orders for Order { }
       command ShipOrder { orderId: Order id  carrier: string }
       query GetOrder { orderId: Order id }
       command StartFulfilment { orderId: Order id }
       command Orphan { orderId: Order id }
       commandHandler ShipOrderHandler(cmd: ShipOrder) {
-        let o = Orders.get(cmd.orderId)
+        let o = Order.get(cmd.orderId)
         o.ship(cmd.carrier)
       }
       queryHandler GetOrderHandler(q: GetOrder): Order {
-        let o = Orders.get(q.orderId)
+        let o = Order.get(q.orderId)
         return o
       }
       workflow Fulfilment {
         create(cmd: StartFulfilment) {
-          let o = Orders.get(cmd.orderId)
+          let o = Order.get(cmd.orderId)
           o.ship("dhl")
         }
       }
@@ -91,7 +90,7 @@ describe("handlerFor", () => {
   it("lists two candidates and answers nothing when two handlers catch a record", async () => {
     const ctx = await ordering(`
       commandHandler ShipOrderAgain(cmd: ShipOrder) {
-        let o = Orders.get(cmd.orderId)
+        let o = Order.get(cmd.orderId)
         o.ship(cmd.carrier)
       }`);
     expect(handlersOf(ctx, "ShipOrder").map((b) => b.handler.name)).toEqual([
@@ -104,7 +103,7 @@ describe("handlerFor", () => {
   it("does not count a handler of the other kind as a candidate", async () => {
     const ctx = await ordering(`
       queryHandler WrongKind(q: ShipOrder): Order {
-        let o = Orders.get(q.orderId)
+        let o = Order.get(q.orderId)
         return o
       }`);
     expect(handlersOf(ctx, "ShipOrder").map((b) => b.handler.name)).toEqual(["ShipOrderHandler"]);
@@ -113,7 +112,7 @@ describe("handlerFor", () => {
   it("does not count a handler with a scalar parameter", async () => {
     const ctx = await ordering(`
       commandHandler Scalar(orderId: Order id) {
-        let o = Orders.get(orderId)
+        let o = Order.get(orderId)
         o.ship("x")
       }`);
     expect(handlersOf(ctx, "Orphan")).toEqual([]);

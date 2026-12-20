@@ -1,7 +1,7 @@
 // React canonical-destroy consumption — the per-aggregate API module emits
 // a `useDelete<Agg>` mutation hook, and the shared client gains an
 // `api.delete` helper, ONLY when some served aggregate has a canonical
-// (unnamed) destroy (declared or via `crudish`).  Plain aggregates'
+// (unnamed) destroy (declared or via `crud`).  Plain aggregates'
 // modules — and projects with no hard-delete at all — stay byte-identical.
 // Mirrors the Hono / .NET destroy slices.
 
@@ -11,17 +11,15 @@ import { generateSystemFiles } from "../../_helpers/index.js";
 const FIXTURE = `
   system S {
     subdomain Ops {
-      context Ops with scaffoldHandlers {
-        aggregate Widget with crudish {
+      context Ops has handlers {
+        aggregate Widget has crud {
           label: string
           size: int
         }
         aggregate Gadget { name: string }
-        repository Widgets for Widget { }
-        repository Gadgets for Gadget { }
       }
     }
-    api OpsApi with scaffoldApi(of: Ops)
+    api OpsApi has routes(of: Ops)
     ui WebApp {
       api Ops: OpsApi
       page List {
@@ -40,7 +38,7 @@ const FIXTURE = `
 `;
 
 describe("React canonical-destroy → useDelete hook", () => {
-  it("emits useDelete<Agg> for the crudish aggregate", async () => {
+  it("emits useDelete<Agg> for the crud aggregate", async () => {
     const files = await generateSystemFiles(FIXTURE);
     const mod = files.get("web/src/api/widget.ts");
     expect(mod, "widget.ts api module should be emitted").toBeDefined();
@@ -51,10 +49,8 @@ describe("React canonical-destroy → useDelete hook", () => {
   it("adds the api.delete helper to the shared client", async () => {
     const files = await generateSystemFiles(FIXTURE);
     const client = files.get("web/src/api/client.ts");
-    // Routes through `request` (aliased to rawFetch without auth: ui, the
-    // 401-refresh wrapper under it) — same shape as get/post.
+    // Routes through `request` — same shape as get/post.
     expect(client).toContain('delete: (path: string) => request(path, { method: "DELETE" })');
-    expect(client).toContain("const request = rawFetch;");
   });
 
   it("does NOT emit useDelete for a plain aggregate (gating)", async () => {

@@ -2,7 +2,7 @@
 // declared `<Agg>Response` / `<Part>Response` record.
 //
 // The record is the read contract: every exposed context carries one per
-// aggregate and part (`scaffoldHandlers`, the splice for a
+// aggregate and part (`handlers`, the splice for a
 // context a deployable hosts directly, or a hand-written record).  A serializer
 // walks rows, not records, so this turns the record into the row list it
 // renders:

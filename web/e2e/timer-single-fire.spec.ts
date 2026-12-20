@@ -31,8 +31,8 @@ test("an every: timer fires once per period", async ({ page }) => {
     const source = await readEditorSource(page);
     const edited = source
       .replace(
-        "      repository Orders for Order\n",
-        "      repository Orders for Order\n" +
+        "     \n",
+        "     \n" +
           "      aggregate Sweep { note: string }\n" +
           "      event SweepTick { sweep: Sweep id, at: datetime }\n" +
           "      workflow SweepRun {\n" +

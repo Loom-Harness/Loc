@@ -17,7 +17,7 @@
 //
 //   carrier                         node        dotnet      java        python      elixir
 //   `getBy(code: c)` (a unique key) repository  repository  repository  repository  handler
-//   `find(C)` + `notFound` (scaffoldGet)
+//   `find(C)` + `notFound` (getHandler)
 //                                   route       handler     handler     handler     handler
 //
 // Which arm throws is a per-backend EMISSION choice, so the matrix is written
@@ -37,22 +37,21 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 
 /** One canonical single-backend system per platform: a natural-key read
  *  (`getBy` over `unique (code)`) and a criterion read, each put on the wire
- *  by `scaffoldGet` / `scaffoldGetApi`. */
+ *  by `getHandler` / `getRoute`. */
 function systemFor(platform: string, port: number): string {
   return `
 system S {
   subdomain M {
-    context C with scaffoldHandlers, scaffoldGet(of: ByStatus), scaffoldGet(of: Order, key: "code") {
+    context C has handlers, getHandler(of: ByStatus), getHandler(of: Order, key: "code") {
       aggregate Order {
         code: string
         status: string
         unique (code)
       }
-      repository Orders for Order
       criterion ByStatus(status: string) of Order = this.status == status
     }
   }
-  api OrdersApi with scaffoldApi(of: M), scaffoldGetApi(of: ByStatus), scaffoldGetApi(of: Order, key: "code")
+  api OrdersApi has routes(of: M), getRoute(of: ByStatus), getRoute(of: Order, key: "code")
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable api {

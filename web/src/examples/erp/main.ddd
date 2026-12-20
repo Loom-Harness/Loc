@@ -65,6 +65,7 @@ import "./hr.ddd"
 import "./deploy.ddd"
 
 system AcmeErp {
+  roles { hr }
 
   // The JWT claim shape the Finance/HR verifier middleware decodes per
   // request; every `currentUser.<field>` below type-checks against it.

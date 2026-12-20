@@ -1,4 +1,4 @@
-// PARAMETERISED query-time projections read through `scaffoldHandlers`
+// PARAMETERISED query-time projections read through `handlers`
 // (ruling 947): a scalar parameter — decimal, bool, date, an enum, an optional
 // `T?` besides `int` and `X id` — becomes a field of the read's `<Handler>Query`
 // record, bound off the query string and checked like an operation input
@@ -9,12 +9,12 @@ system ScaffoldProjectionParamsSys {
   user { id: string }
 
   subdomain Matching {
-    context Ranking with scaffoldHandlers {
-      aggregate Run with crudish {
+    context Ranking has handlers {
+      aggregate Run has crud {
         label: string
       }
 
-      aggregate MatchResult with crudish {
+      aggregate MatchResult has crud {
         run: Run id
         provider: string
         score: decimal
@@ -23,8 +23,6 @@ system ScaffoldProjectionParamsSys {
         matchedOn: date
       }
 
-      repository Runs for Run { }
-      repository MatchResults for MatchResult { }
 
       // GROUPED + an id param.
       projection RunOutcome(r: Run id) {
@@ -63,7 +61,7 @@ system ScaffoldProjectionParamsSys {
     }
   }
 
-  api RankingApi with scaffoldApi(of: Matching)
+  api RankingApi has routes(of: Matching)
 
   storage pg { type: postgres }
   resource runsState { for: Ranking, kind: state, use: pg }

@@ -56,7 +56,7 @@ import {
   isRequiresStmt,
   isReturnStmt,
   isStringLit,
-  isTenancyDecl,
+  isTenancyBlock,
   isTernaryExpr,
   isTestE2E,
   isUi,
@@ -311,7 +311,7 @@ export function checkUnknownMemberAccess(model: Model, accept: ValidationAccepto
         // SOURCE-WRITTEN ACCESSES ONLY (`ms.$cstNode`).  A capability / macro
         // splice carries no CST node, and a claim it reads is not text the
         // author wrote: the `tenantOwned` capability reads the claim
-        // `tenancy by user.<claim>` declares, or `tenantId` when the workspace
+        // `tenant: user.<claim>` declares, or `tenantId` when the workspace
         // declares no tenancy, and the tenancy checks own that pairing.  A
         // hand-written access always has a CST node, and where a macro CLONES
         // a user expression the original still carries its own CST and is
@@ -807,13 +807,22 @@ function isOrgContextOrg(e: Expression | undefined): boolean {
   );
 }
 
-/** Is `t` (optionally) the `id` of the `tenancy by … of <Registry>` aggregate? */
+/** `<row>.tenantId` — a tenant-owned row's org, the tenancy claim's text.  Like
+ *  `organizationContext.org` it names a registry row, so `==` / `!=` against a
+ *  `<Registry> id` (a link row's `other`) is admitted and compared as text. */
+function isRowTenantId(e: Expression | undefined): boolean {
+  if (!e || !isPostfixChain(e) || e.suffixes.length === 0) return false;
+  const last = e.suffixes[e.suffixes.length - 1]!;
+  return isMemberSuffix(last) && !last.call && last.member === "tenantId";
+}
+
+/** Is `t` (optionally) the `id` of the `tenancy using <Registry>` aggregate? */
 function isRegistryIdTy(t: Ty, from: AstNode): boolean {
   const inner = t.kind === "optional" ? t.inner : t;
   if (inner.kind !== "id") return false;
   const root = AstUtils.findRootNode(from);
   for (const node of modelContents(root)) {
-    if (isTenancyDecl(node)) return node.registry?.$refText === inner.name;
+    if (isTenancyBlock(node)) return node.registry?.$refText === inner.name;
   }
   return false;
 }
@@ -908,8 +917,9 @@ export function checkSingleBinaryOperands(chain: BinaryChain, accept: Validation
     if (op === "==" || op === "!=" || op === "<" || op === "<=" || op === ">" || op === ">=") {
       const orgBridge =
         (op === "==" || op === "!=") &&
-        ((isOrgContextOrg(rhsExpr) && isRegistryIdTy(lt, chain)) ||
-          (isOrgContextOrg(leftExprForPromotion) && isRegistryIdTy(rt, chain)));
+        (((isOrgContextOrg(rhsExpr) || isRowTenantId(rhsExpr)) && isRegistryIdTy(lt, chain)) ||
+          ((isOrgContextOrg(leftExprForPromotion) || isRowTenantId(leftExprForPromotion)) &&
+            isRegistryIdTy(rt, chain)));
       if (!orgBridge && !comparable(lt, rt)) {
         // The shadowed-enum-case case (finding F13).  `status == Open` reads
         // as an enum comparison, but a same-named criterion / policy function

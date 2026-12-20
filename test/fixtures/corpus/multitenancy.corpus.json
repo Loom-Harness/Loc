@@ -1,0 +1,36 @@
+{
+  "title": "`has multitenancy`: a multitenant context keeps each org's rows; a context without it is shared data every org reads, its events folding into one row",
+  "doc": "tenancy",
+  "backends": "ALL",
+  "apiCaller": {
+    "//": "The fixture's subject is which data carries an org; the registry (`Org`) serves no rows the harness principal can read.",
+    "uncalled": {
+      "route:GET /api/orgs/{id}": "getById",
+      "route:POST /api/orgs": "create",
+      "route:POST /api/orgs/{id}/update": "crudishUpdate",
+      "route:DELETE /api/orgs/{id}": "destroy",
+      "route:GET /api/orgs": "autoFindAll"
+    }
+  },
+  "authzGate": {
+    "//": "The tenant floor's refusal arms are the tenancy fixtures' subject; here the cross-org statement is the e2e body itself (another org cannot see the invoice, both read the shared plan).",
+    "create POST /api/orgs": "sharedTenancyIdentity",
+    "getById GET /api/orgs/{id}": "sharedTenancyIdentity",
+    "destroy DELETE /api/orgs/{id}": "sharedTenancyIdentity",
+    "operation POST /api/orgs/{id}/update": "sharedTenancyIdentity",
+    "find GET /api/orgs": "sharedTenancyIdentity",
+    "explicitHandler DELETE /api/orgs/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/orgs/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/orgs": "sharedTenancyIdentity",
+    "explicitHandler POST /api/orgs/{id}/update": "sharedTenancyIdentity",
+    "create POST /api/invoices": "sharedTenancyIdentity",
+    "getById GET /api/invoices/{id}": "sharedTenancyIdentity",
+    "destroy DELETE /api/invoices/{id}": "sharedTenancyIdentity",
+    "operation POST /api/invoices/{id}/update": "sharedTenancyIdentity",
+    "find GET /api/invoices": "sharedTenancyIdentity",
+    "explicitHandler DELETE /api/invoices/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/invoices/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/invoices": "sharedTenancyIdentity",
+    "explicitHandler POST /api/invoices/{id}/update": "sharedTenancyIdentity"
+  }
+}

@@ -1,0 +1,42 @@
+{
+  "title": "Route `reply { … }` block — a result field as the raw body with a media type, a response header, the attachment's file name",
+  "doc": "payloads",
+  "backends": [
+    "node"
+  ],
+  "note": "the frozen backends refuse the reply block with `loom.target-frozen-unsupported`",
+  "behavioural": {
+    "xfail": {
+      "dotnet": {
+        "issue": "#7146",
+        "expect": "error",
+        "match": "loom.target-frozen-unsupported",
+        "reason": "frozen target: a route's `reply { … }` block renders on node only"
+      },
+      "dapper": {
+        "issue": "#7146",
+        "expect": "error",
+        "match": "loom.target-frozen-unsupported",
+        "reason": "frozen target: a route's `reply { … }` block renders on node only"
+      },
+      "java": {
+        "issue": "#7146",
+        "expect": "error",
+        "match": "loom.target-frozen-unsupported",
+        "reason": "frozen target: a route's `reply { … }` block renders on node only"
+      },
+      "python": {
+        "issue": "#7146",
+        "expect": "error",
+        "match": "loom.target-frozen-unsupported",
+        "reason": "frozen target: a route's `reply { … }` block renders on node only"
+      },
+      "elixir": {
+        "issue": "#7146",
+        "expect": "error",
+        "match": "loom.target-frozen-unsupported",
+        "reason": "frozen target: a route's `reply { … }` block renders on node only"
+      }
+    }
+  }
+}

@@ -14,7 +14,7 @@ D-TENANCY-HIERARCHY and amends D-TENANCY-REGISTRY.
    event attribute. `tenantOwned` provides exactly `tenantId`, its stamp and
    its filter.
 
-3. **The tenant registry has no hierarchy.** `implements tenantRegistry` is a
+3. **The tenant registry has no hierarchy.** `is tenantRegistry` is a
    marker: it adds no field. A registry row is visible to its own org only,
    plus the registry rule an author writes. Cross-org reach comes from three
    things only: a membership, a share record naming one org or one user, and
@@ -45,8 +45,8 @@ D-TENANCY-HIERARCHY and amends D-TENANCY-REGISTRY.
    switch gate admits the home org only.
 
 7. **Data locality.** A tenant (the owning org) is the unit of data locality:
-   tenant-owned data references another tenant's data only through
-   `crossTenant` reads or reference data.
+   tenant-owned data references another tenant's data only through a share
+   record, the registry rung, or reference data.
 
 **Alternatives rejected.**
 

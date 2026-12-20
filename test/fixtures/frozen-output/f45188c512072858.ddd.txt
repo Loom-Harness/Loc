@@ -2,17 +2,16 @@
 system Sys {
   capability softDeletable { isDeleted: bool  filter this.isDeleted == false }
   subdomain Sales {
-    context Docs with scaffoldHandlers {
-      aggregate Doc with softDeletable {
+    context Docs has handlers {
+      aggregate Doc is softDeletable {
         subject: string
         total: int
         
       }
-      repository Docs for Doc
       
       criterion Recent of Doc = this.subject != ""
       queryHandler GetRecent(): Doc {
-        if let d = Docs.find(Recent) ignoring softDeletable {
+        if let d = Doc.find(Recent) ignoring softDeletable {
           return d
         } else {
           notFound
@@ -20,7 +19,7 @@ system Sys {
       }
     }
   }
-  api DocsApi with scaffoldApi(of: Sales)
+  api DocsApi has routes(of: Sales)
   storage primary { type: postgres }
   resource docsState { for: Docs, kind: state, use: primary }
   deployable api {

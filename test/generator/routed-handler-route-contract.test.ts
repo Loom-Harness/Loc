@@ -1,6 +1,6 @@
 // The routed-handler route contract, uniform across the five backends: a routed
 // `queryHandler` (hand-written `route GET … -> Ctx.Handler`, or the
-// `scaffoldGet` + `scaffoldGetApi` pair) answers
+// `getHandler` + `getRoute` pair) answers
 //   - a `T?` entity miss as the find-absence 404, never a `toWire(null)` crash
 //     or an empty-bodied 200;
 //   - a `money` query param through the RS-42 grammar guard on .NET;
@@ -15,30 +15,29 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 const PLATFORMS = ["node", "python", "dotnet", "java", "elixir"] as const;
 type Platform = (typeof PLATFORMS)[number];
 
-const src = (platform: Platform, repo = "Orders") => `
+const src = (platform: Platform) => `
 system S {
   subdomain Sales {
-    context Orders with scaffoldHandlers {
-      aggregate Order with crudish { code: string  total: money }
-      repository ${repo} for Order
+    context Orders has handlers {
+      aggregate Order has crud { code: string  total: money }
       criterion ByCode(code: string) of Order = this.code == code
       criterion Uni(result: string, problem: string) of Order = this.code == result
       criterion Big(min: money) of Order = this.total > min
       queryHandler OrderByCode(c: string): Order? {
-        let x = ${repo}.find(ByCode(c))
+        let x = Order.find(ByCode(c))
         return x
       }
       queryHandler OrderByUni(result: string, problem: string): Order? {
-        let x = ${repo}.find(Uni(result, problem))
+        let x = Order.find(Uni(result, problem))
         return x
       }
       queryHandler OrderBig(min: money): Order? {
-        let x = ${repo}.find(Big(min))
+        let x = Order.find(Big(min))
         return x
       }
     }
   }
-  api A with scaffoldApi(of: Sales) {
+  api A has routes(of: Sales) {
     route GET "/orders/by_code" -> Orders.OrderByCode
     route GET "/orders/uni" -> Orders.OrderByUni
     route GET "/orders/big" -> Orders.OrderBig
@@ -49,8 +48,8 @@ system S {
 }
 `;
 
-async function file(platform: Platform, suffix: string, repo?: string): Promise<string> {
-  const files = await generateSystemFiles(src(platform, repo));
+async function file(platform: Platform, suffix: string): Promise<string> {
+  const files = await generateSystemFiles(src(platform));
   const key = dotnetPaths(files, suffix)[0];
   expect(key, `${suffix} not emitted for ${platform}`).toBeDefined();
   return files.get(key!)!;
@@ -77,13 +76,12 @@ describe("a routed `T?` entity return answers its miss as the find-absence 404",
     const files = await generateSystemFiles(`
 system S {
   subdomain Sales {
-    context Orders with scaffoldHandlers, scaffoldGet(of: ByCode) {
-      aggregate Order with crudish { code: string  total: int }
-      repository Orders for Order
+    context Orders has handlers, getHandler(of: ByCode) {
+      aggregate Order has crud { code: string  total: int }
       criterion ByCode(code: string) of Order = this.code == code
     }
   }
-  api A with scaffoldApi(of: Sales), scaffoldGetApi(of: ByCode)
+  api A has routes(of: Sales), getRoute(of: ByCode)
   storage pg { type: postgres }
   resource s { for: Orders, kind: state, use: pg }
   deployable d { platform: node, contexts: [Orders], dataSources: [s], serves: A, port: 5001 }

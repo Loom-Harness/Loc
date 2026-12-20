@@ -27,7 +27,6 @@ const SYS = (type: string, extra = "") => `system T {
   subdomain S { context C {
     ${extra}
     aggregate Doc { title: ${type}  derived display: string = "x" }
-    repository Docs for Doc { }
   } }
   storage p { type: postgres }  resource r { for: C, kind: state, use: p }
   deployable api { platform: node, contexts: [C], dataSources: [r], port: 3000, serves: none }
@@ -87,19 +86,18 @@ describe("an unknown type reports as a type, not as a dangling reference", () =>
 
   it("a NON-type unresolved reference keeps Langium's wording", async () => {
     // The rewrite is scoped to `NamedDecl`, the reference type both type
-    // positions use.  Everything else — a missing ui, page, aggregate in a
-    // `repository … for`, … — is untouched.
+    // positions use.  Everything else — a missing ui, page, context in a
+    // deployable's `contexts:`, … — is untouched.
     const { doc } = await parseString(`system T {
       subdomain S { context C {
         aggregate Doc { title: string  derived display: string = "x" }
-        repository Docs for Nope { }
       } }
       storage p { type: postgres }  resource r { for: C, kind: state, use: p }
-      deployable api { platform: node, contexts: [C], dataSources: [r], port: 3000, serves: none
+      deployable api { platform: node, contexts: [C, Nope], dataSources: [r], port: 3000, serves: none
 }
     }`);
     const e = extractErrors(doc.diagnostics).join("\n");
-    expect(e).toContain("Could not resolve reference to Aggregate named 'Nope'.");
+    expect(e).toContain("Could not resolve reference to BoundedContext named 'Nope'.");
     expect(e).not.toContain("Unknown type 'Nope'");
   });
 
@@ -122,7 +120,6 @@ describe("an enum value in a variant-match arm points at the predicate form", ()
         derived display: string = "x"
         function slaHours(p: Priority): int = match p { Urgent => 4, Low => 48 }
       }
-      repository Tickets for Ticket { }
     } }
   }`;
 

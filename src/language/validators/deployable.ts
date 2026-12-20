@@ -121,6 +121,7 @@ export function checkDeployable(
   //          flow through `ui.pages`, which the `scaffold` stdlib macro
   //          populates for the bulk-CRUD case.
   checkDeployablePlatform(d, accept);
+  checkTenantSourceWord(d, accept);
   checkDeployableRealizationAxes(d, accept);
   checkGatewayDeployable(d, accept);
   // D-PHOENIX-SURFACE: `hosts:` is a UI mount on equal footing with the
@@ -299,6 +300,17 @@ function knownPlatformMenu(): string {
   ]
     .map((p) => `'${p}'`)
     .join(", ");
+}
+
+/** `tenant: <word> "…"` — the word is `header` or `path`; `user.<claim>` is the
+ *  third spelling and has no word. */
+function checkTenantSourceWord(d: Deployable, accept: ValidationAcceptor): void {
+  const t = d.tenant;
+  if (!t || t.claim || t.via === "header" || t.via === "path") return;
+  accept("error", diagMessage("loom.tenancy-source-unknown", { deployable: d.name, word: t.via }), {
+    node: t,
+    code: "loom.tenancy-source-unknown",
+  });
 }
 
 export function checkDeployablePlatform(d: Deployable, accept: ValidationAcceptor): void {

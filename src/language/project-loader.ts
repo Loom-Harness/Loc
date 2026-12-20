@@ -5,6 +5,7 @@ import { URI } from "langium";
 import type { LangiumSharedServices } from "langium/lsp";
 import { diagMessage } from "../diagnostics/messages.js";
 import { type ImportStmt, isModel, type Model } from "./generated/ast.js";
+import { mismatchedLanguageVersion } from "./language-version.js";
 
 /**
  * Loads a multi-file Loom project starting from `entryUri` and
@@ -63,7 +64,13 @@ export async function loadProject(
       return doc;
     }
 
-    for (const imp of model.imports ?? []) {
+    // A file written for another language version is reported by its
+    // `loom.version-mismatch` alone (`DddDocumentValidator`); its imports are
+    // read against the same wrong grammar, so they are not followed.
+    const imports = mismatchedLanguageVersion(doc.textDocument.getText())
+      ? []
+      : (model.imports ?? []);
+    for (const imp of imports) {
       const rawPath = imp.path;
       if (!rawPath) continue;
       const importerDir = path.dirname(uri.fsPath);

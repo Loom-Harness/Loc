@@ -9,6 +9,7 @@ export const anchors: Readonly<Record<string, string>> = {
   "loom.api-use-not-a-call": "../page-metamodel.md#calling-an-api-operation",
   "loom.api-call-unknown-operation": "../page-metamodel.md#calling-an-api-operation",
   "loom.api-call-argument": "../page-metamodel.md#calling-an-api-operation",
+  "loom.api-call-unrouted-probe": "../page-metamodel.md#calling-an-api-operation",
   "loom.api-call-unserved": "../page-metamodel.md#calling-an-api-operation",
   "loom.anonymous-route-tenant-data": "17-auth.md#anonymous-routes--requires-true",
   "loom.api-call-principal-unsupported": "../auth.md#calling-an-api-that-requires-auth",
@@ -21,6 +22,7 @@ export const anchors: Readonly<Record<string, string>> = {
     "09-payloads-and-unions.md#error--httpstatus--exception-less-problemdetails",
   "loom.api-status-unknown":
     "09-payloads-and-unions.md#error--httpstatus--exception-less-problemdetails",
+  "loom.deployable-origin": "14-apis-storage-resources-channels.md#redirects-and-origins",
   "loom.api-from-removed": "14-apis-storage-resources-channels.md#api",
 
   // --- src/language/validators/structural.ts (M-T9.56 drain) --------------
@@ -52,6 +54,14 @@ export const anchors: Readonly<Record<string, string>> = {
 
   // --- src/language/validators/datasource.ts (M-T9.56 drain) --------------
   "loom.storage-type-unknown": "14-apis-storage-resources-channels.md#storage",
+  "loom.resource-layout-on-event-sourced":
+    "14-apis-storage-resources-channels.md#per-aggregate-layout-shape-and-inheritanceusing",
+  "loom.resource-layout-unknown-aggregate":
+    "14-apis-storage-resources-channels.md#per-aggregate-layout-shape-and-inheritanceusing",
+  "loom.resource-layout-not-state":
+    "14-apis-storage-resources-channels.md#per-aggregate-layout-shape-and-inheritanceusing",
+  "loom.resource-layout-duplicate":
+    "14-apis-storage-resources-channels.md#per-aggregate-layout-shape-and-inheritanceusing",
   "loom.resource-kind-storage-mismatch":
     "14-apis-storage-resources-channels.md#the-kind--storage-matrix",
   "loom.resource-knob-kind-mismatch":
@@ -75,14 +85,6 @@ export const anchors: Readonly<Record<string, string>> = {
   "loom.serves-duplicate-api":
     "14-apis-storage-resources-channels.md#serves-and-the-openapi-document",
   "loom.api-unserved": "14-apis-storage-resources-channels.md#serves-and-the-openapi-document",
-  "loom.route-send-record":
-    "14-apis-storage-resources-channels.md#send--a-route-carries-a-request-record",
-  "loom.route-send-placeholder":
-    "14-apis-storage-resources-channels.md#send--a-route-carries-a-request-record",
-  "loom.route-send-binding":
-    "14-apis-storage-resources-channels.md#send--a-route-carries-a-request-record",
-  "loom.route-send-handler":
-    "14-apis-storage-resources-channels.md#send--a-route-carries-a-request-record",
   "loom.api-no-surface": "14-apis-storage-resources-channels.md#api",
   "loom.serves-context-unhosted":
     "14-apis-storage-resources-channels.md#serves-and-the-openapi-document",

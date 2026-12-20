@@ -45,7 +45,6 @@ system FieldOps {
       aggregate Technician {
         name: string
       }
-      repository Technicians for Technician { }
 
       aggregate Job {
         technicianId: Technician id
@@ -53,10 +52,9 @@ system FieldOps {
 
         operation assign(assignTo: Technician id) {
           technicianId := assignTo
-          assignedName := Technicians.get(assignTo).name
+          assignedName := Technician.get(assignTo).name
         }
       }
-      repository Jobs for Job { }
     }
   }
   storage primary { type: postgres }

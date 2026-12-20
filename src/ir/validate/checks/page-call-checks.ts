@@ -10,8 +10,10 @@
 
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { descriptorFor } from "../../../platform/metadata.js";
-import { callParameters, pageCallsOf } from "../../plan/page-calls.js";
+import { formResultSitesOf } from "../../plan/form-result.js";
+import { callParameters, pageCallsOf, pageLinksOf } from "../../plan/page-calls.js";
 import type { SystemIR } from "../../types/loom-ir.js";
+import { routeOperationsOf } from "../../util/route-operations.js";
 import { apisServedBy } from "../../util/routed-handler.js";
 import { walkStmtsDeep } from "../../util/walk.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
@@ -25,8 +27,44 @@ export function validatePageCalls(sys: SystemIR, diags: LoomDiagnostic[]): void 
     diags.push(d);
   };
   for (const ui of sys.uis) {
+    for (const f of formResultSitesOf(ui)) {
+      const bad = !f.bareOperand
+        ? "`onResult:` belongs to an `OperationForm` that names an api operation (`OperationForm { SalesApi.shipOrder, onResult: … }`)"
+        : !f.plan
+          ? "`onResult:` is `r => match r { <Variant> v => <effect> }`"
+          : [
+                ...f.plan.arms.filter((a) => !a.effect).map((a) => `the arm for ${a.variant}`),
+                ...(f.plan.otherwise && !f.plan.otherwise.effect ? ["the `else` arm"] : []),
+              ].length > 0
+            ? `a form arm is \`toast(<text>)\`; ${[
+                ...f.plan.arms.filter((a) => !a.effect).map((a) => `the arm for ${a.variant}`),
+                ...(f.plan.otherwise && !f.plan.otherwise.effect ? ["the `else` arm"] : []),
+              ].join(", ")} is neither`
+            : undefined;
+      if (bad) {
+        once({
+          severity: "error",
+          code: "loom.api-call-argument",
+          message: diagMessage("loom.api-call-argument#onresult", { site: f.site, reason: bad }),
+          source: `${ui.name}/${f.site}`,
+        });
+      }
+    }
     const calls = pageCallsOf(ui, sys);
     for (const c of calls) {
+      if (c.unroutedProbe) {
+        once({
+          severity: "error",
+          code: "loom.api-call-unrouted-probe",
+          message: diagMessage("loom.api-call-unrouted-probe", {
+            site: c.site,
+            api: c.api,
+            operation: c.operation,
+          }),
+          source: `${ui.name}/${c.site}`,
+        });
+        continue;
+      }
       if (!c.resolved) {
         once({
           severity: "error",
@@ -56,6 +94,47 @@ export function validatePageCalls(sys: SystemIR, diags: LoomDiagnostic[]): void 
           });
         }
         continue;
+      }
+      if (op.kind === "route" && (!c.linkOperand || op.method !== "GET")) {
+        once({
+          severity: "error",
+          code: "loom.api-call-argument",
+          message: diagMessage("loom.api-call-argument#route", {
+            site: c.site,
+            api: c.api,
+            operation: c.operation,
+          }),
+          source: `${ui.name}/${c.site}`,
+        });
+        continue;
+      }
+      if (op.kind === "route") {
+        // A link sends only a path and a query string: a route that reads a
+        // field off a header (or anything else) cannot be reached by one.
+        const api = sys.apis.find((a) => a.name === c.api);
+        const route = api
+          ? routeOperationsOf(
+              api.routes,
+              sys.subdomains.flatMap((sd) => sd.contexts),
+            ).find((r) => r.id === op.operationId)
+          : undefined;
+        const unlinkable = (route?.params ?? []).filter(
+          (p) => p.location !== "path" && p.location !== "query",
+        );
+        if (unlinkable.length > 0) {
+          once({
+            severity: "error",
+            code: "loom.api-call-argument",
+            message: diagMessage("loom.api-call-argument#route-unlinkable", {
+              site: c.site,
+              api: c.api,
+              operation: c.operation,
+              fields: unlinkable.map((p) => p.name).join("', '"),
+            }),
+            source: `${ui.name}/${c.site}`,
+          });
+          continue;
+        }
       }
       const spec = callParameters(op, sys);
       const params = spec.map((p) => p.name);
@@ -131,6 +210,21 @@ export function validatePageCalls(sys: SystemIR, diags: LoomDiagnostic[]): void 
           });
         }
       }
+    }
+    for (const l of pageLinksOf(ui, sys)) {
+      if (
+        l.href.kind === "call" &&
+        l.href.callKind === "page-api-op" &&
+        l.href.pageApiOp.kind === "route"
+      ) {
+        continue;
+      }
+      once({
+        severity: "error",
+        code: "loom.api-call-argument",
+        message: diagMessage("loom.api-call-argument#href", { site: l.site }),
+        source: `${ui.name}/${l.site}`,
+      });
     }
     // Reach: the apis the ui's backend serves.
     const reachable = calls.filter((c) => c.resolved);

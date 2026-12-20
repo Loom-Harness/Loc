@@ -35,15 +35,14 @@ import { generateSystemFiles } from "../../_helpers/generate.js";
  *  asset-transform one). */
 const src = (frontend: string, design: string) => `
 system Wellformed {
-  subdomain S { context C with scaffoldHandlers {
+  subdomain S { context C has handlers {
     enum Visibility { Private, Public }
-    aggregate Product with crudish {
+    aggregate Product has crud {
       name: string
       price: money
       visibility: Visibility
       derived display: string = name
     }
-    repository Products for Product { }
     projection ByVisibility {
       visibility: Visibility
       productCount: int
@@ -53,7 +52,7 @@ system Wellformed {
       select visibility = p.visibility, productCount = count(), revenue = sum(p.price)
     }
   } }
-  api CApi with scaffoldApi(of: S)
+  api CApi has routes(of: S)
   ui W {
     framework: ${frontend}
     api C: CApi

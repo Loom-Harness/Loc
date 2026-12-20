@@ -7,7 +7,7 @@
 // subscription exist" instead emits no consumer here, and the fold never runs.
 system ChannelsBrokerProjectionSys {
   subdomain Sales {
-    context Orders with scaffoldHandlers {
+    context Orders has handlers {
       aggregate Order {
         customerId: string
         status: string
@@ -17,7 +17,6 @@ system ChannelsBrokerProjectionSys {
           emit OrderPlaced { order: id, at: now() }
         }
       }
-      repository Orders for Order { }
       published event OrderPlaced { order: Order id, at: datetime }
       channel Lifecycle {
         carries: OrderPlaced
@@ -27,12 +26,11 @@ system ChannelsBrokerProjectionSys {
     }
   }
   subdomain Fulfilment {
-    context Shipping with scaffoldHandlers {
+    context Shipping has handlers {
       aggregate Shipment {
         orderRef: Orders.Order id
         status: string
       }
-      repository Shipments for Shipment { }
       projection OrderBook keyed by order {
         order: Orders.Order id
         status: string
@@ -40,8 +38,8 @@ system ChannelsBrokerProjectionSys {
       }
     }
   }
-  api OrdersApi with scaffoldApi(of: Sales)
-  api ShippingApi with scaffoldApi(of: Fulfilment)
+  api OrdersApi has routes(of: Sales)
+  api ShippingApi has routes(of: Fulfilment)
   storage sales { type: postgres }
   storage shipping { type: postgres }
   storage bus { type: rabbitmq }

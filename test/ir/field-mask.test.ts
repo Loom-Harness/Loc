@@ -12,11 +12,12 @@ import { parseString } from "../_helpers/parse.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 const sys = (fieldClause: string, plat = "node") => `system S {
+  roles { admin }
   user { id: string  role: string  permissions: string[] }
   subdomain M {
     permissions { unmask }
     context C {
-      aggregate P with crudish {
+      aggregate P has crud {
         name: string
         salary: decimal ${fieldClause}
       }
@@ -73,11 +74,12 @@ describe("field mask — IR gates", () => {
 
   it("rejects a masked aggregate as a query-time projection source (would leak)", async () => {
     const src = `system S {
+  roles { admin }
   user { id: string  role: string  permissions: string[] }
   subdomain M {
     permissions { unmask }
     context C {
-      aggregate P with crudish {
+      aggregate P has crud {
         name: string
         salary: decimal mask unless currentUser.permissions.contains(permissions.unmask)
       }
@@ -103,17 +105,17 @@ describe("field mask — IR gates", () => {
   // backend refuses the join, and a mask on a contained part — which no join
   // redacts — is refused everywhere, like a masked `from` source.
   const joinSystem = (opts: { plat?: string; partMask?: boolean; sibling?: boolean } = {}) => {
-    const customer = `aggregate Customer with crudish {
+    const customer = `aggregate Customer has crud {
         name: string
-        ssn: string mask unless currentUser.role == "admin"${
+        ssn: string mask unless currentUser.role == admin${
           opts.partMask
             ? `
         contains notes: Note[]
-        entity Note { body: string mask unless currentUser.role == "admin" }`
+        entity Note { body: string mask unless currentUser.role == admin }`
             : ""
         }
       }`;
-    const order = `aggregate Order with crudish {
+    const order = `aggregate Order has crud {
         customerId: ${opts.sibling ? "Crm.Customer" : "Customer"} id
         total: int
       }
@@ -138,6 +140,7 @@ describe("field mask — IR gates", () => {
   resource st { for: C, kind: state, use: db }`
       : "resource st { for: C, kind: state, use: db }";
     return `system S {
+  roles { admin }
   user { id: string  role: string }
   subdomain M {
     ${contexts}
@@ -197,6 +200,7 @@ describe("field mask — IR gates", () => {
   // value into a folded read model reached exactly the same cleartext row on
   // all five backends, with no unusual syntax and a clean `ddd parse`.
   const foldSystem = (emitFields: string) => `system S {
+  roles { admin }
   user { id: string  role: string  permissions: string[] }
   subdomain M {
     permissions { unmask }
@@ -211,7 +215,6 @@ describe("field mask — IR gates", () => {
           emit Raised { ${emitFields} }
         }
       }
-      repository Ps for P { }
       projection SalaryBoard keyed by who {
         who: P id
         newSalary: money

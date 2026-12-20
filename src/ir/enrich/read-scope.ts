@@ -1,7 +1,7 @@
 // Phase ⑥ read fact — `readScope`: every restriction a read of an aggregate
 // must apply, in one ordered, typed list.
 //
-// A read of `Car` (a TPH concrete of `Vehicle with softDeletable`, in a
+// A read of `Car` (a TPH concrete of `Vehicle is softDeletable`, in a
 // `tenantOwned` hierarchy, with `filter this.seats > 0`) must apply four things:
 // the `kind = 'Car'` discriminator, the inherited `softDeletable` filter, the
 // tenancy stance's predicate, and the bare filter.  Every one of those is

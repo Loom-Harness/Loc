@@ -32,7 +32,7 @@ toolchain does today.
 | --- | --- | --- |
 | Name a filter and reuse it | A `criterion`, or a `retrieval` with a sort | [`criterion.md`](criterion.md) |
 | Show a joined or aggregated view | A `projection` | [`language.md`](language.md) |
-| Put counts and sums on a home page | `scaffoldDashboard` | [`scaffold-macros.md`](scaffold-macros.md) |
+| Put counts and sums on a home page | `dashboard` | [`scaffold-macros.md`](scaffold-macros.md) |
 | Return a list in pages | The `paged` carrier | [`payloads.md`](payloads.md) |
 | Read one type through its base | An abstract aggregate and `find all <Base>` | [`inheritance.md`](inheritance.md) |
 
@@ -43,9 +43,9 @@ toolchain does today.
 | Sign users in | An OIDC provider; the generated app runs the code flow | [`auth.md`](auth.md) |
 | Gate an action by permission | `permissions { }` and `requires` | [`auth.md`](auth.md) |
 | Let users see only some rows | Row rules in `policy { }` | [`auth.md`](auth.md) |
-| Share one row with another user or organisation | `shareable` | [`auth.md`](auth.md) |
+| Share one row with a person of its organisation, or with a partner organisation | `shareable`, `shareable(partners: P)` | [`auth.md`](auth.md), [`tenancy.md`](tenancy.md) |
 | Hide a field from some roles | `mask unless` | [`auth.md`](auth.md) |
-| Keep each customer's data apart | `tenancy by …` and `tenantOwned` | [`tenancy.md`](tenancy.md) |
+| Keep each customer's data apart | `tenancy using …` and `tenantOwned` | [`tenancy.md`](tenancy.md) |
 | Model organisations and switch between them | The flat tenant registry and `organizationContext` | [`tenancy.md`](tenancy.md) |
 | Record who changed what | `auditable` | [`audit.md`](audit.md) |
 | Delete without losing the row | `softDeletable` | [`capabilities.md`](capabilities.md) |
@@ -94,7 +94,7 @@ What Loom leaves to other systems is on [`boundaries.md`](boundaries.md).
 
 ```text
 context Storefront {                      // no multitenancy: anyone may read it
-  aggregate PublicProduct has crudish { shop: string  name: string  price: Money }
+  aggregate PublicProduct has crud { shop: string  name: string  price: Money }
 }
 workflow Publish { on(e: ProductPublished) by e.product { send UpsertPublicProduct { … } } }
 ```

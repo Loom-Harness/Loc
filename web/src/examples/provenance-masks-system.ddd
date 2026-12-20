@@ -38,6 +38,7 @@
 //      {"role": "hr"} brings everything back.
 
 system Payroll {
+  roles { hr admin }
 
   user {
     id: string
@@ -51,45 +52,44 @@ system Payroll {
   }
 
   subdomain People {
-    context Staff with scaffoldHandlers, scaffoldPaged(of: TopPerformers), scaffoldPaged(of: HighEarners) {
+    context Staff has handlers, pagedHandler(of: TopPerformers), pagedHandler(of: HighEarners) {
 
       enum Level { Junior, Mid, Senior }
 
-      aggregate Department with crudish {
+      aggregate Department has crud {
         name: string check departmentNameIsRequired: name.trim().length > 0
-        budget: money mask unless currentUser.role == "hr" || currentUser.role == "admin"
+        budget: money mask unless currentUser.role == hr || currentUser.role == admin
         headcount: int provenanced immutable
-        payroll: money provenanced immutable mask unless currentUser.role == "hr" || currentUser.role == "admin"
-        costPerHead: money provenanced immutable mask unless currentUser.role == "hr" || currentUser.role == "admin"
+        payroll: money provenanced immutable mask unless currentUser.role == hr || currentUser.role == admin
+        costPerHead: money provenanced immutable mask unless currentUser.role == hr || currentUser.role == admin
         derived headroom: money = budget - payroll
         derived overBudget: bool = payroll > budget
 
         operation startMonth() {
-          requires currentUser.role == "hr" || currentUser.role == "admin"
+          requires currentUser.role == hr || currentUser.role == admin
           headcount := 0
           payroll := budget * 0
         }
         operation addCost(cost: money) {
-          requires currentUser.role == "hr" || currentUser.role == "admin"
+          requires currentUser.role == hr || currentUser.role == admin
           headcount := headcount + 1
           payroll := payroll + cost
         }
         operation finishMonth() {
-          requires currentUser.role == "hr" || currentUser.role == "admin"
+          requires currentUser.role == hr || currentUser.role == admin
           precondition departmentMustHaveStaffToCloseTheMonth: headcount > 0
           costPerHead := payroll / headcount
         }
         derived display: string = name
       }
-      repository Departments for Department { }
 
-      aggregate Employee with crudish {
+      aggregate Employee has crud {
         name: string check employeeNameIsRequired: name.trim().length > 0
         title: string check jobTitleIsRequired: title.trim().length > 0
         level: Level
         department: Department id
-        salary: money mask unless currentUser.role == "hr" || currentUser.role == "admin"
-        bonus: money provenanced immutable mask unless currentUser.role == "hr" || currentUser.role == "admin"
+        salary: money mask unless currentUser.role == hr || currentUser.role == admin
+        bonus: money provenanced immutable mask unless currentUser.role == hr || currentUser.role == admin
         rating: int provenanced immutable
         derived totalComp: money = salary + bonus
         derived standing: string = rating >= 12 ? "Exceeds" : rating >= 8 ? "Meets" : "Developing"
@@ -101,17 +101,16 @@ system Payroll {
           rating := goals * 2 + peers
         }
         operation awardBonus(percent: int) {
-          requires currentUser.role == "hr" || currentUser.role == "admin"
+          requires currentUser.role == hr || currentUser.role == admin
           precondition bonusPercentMustBeFromZeroToThirty: percent >= 0 && percent <= 30
           bonus := salary * percent / 100 + salary * rating / 1000
         }
         operation resetBonus() {
-          requires currentUser.role == "hr" || currentUser.role == "admin"
+          requires currentUser.role == hr || currentUser.role == admin
           bonus := salary * 0
         }
         derived display: string = name
       }
-      repository Employees for Employee { }
 
       seed default raw {
         Department { id: "0f000000-0000-4000-8000-000000000001", name: "Engineering", budget: 400000, headcount: 0, payroll: 0, costPerHead: 0 }
@@ -129,10 +128,10 @@ system Payroll {
 
       workflow closeMonth transactional {
         create(department: Department id) {
-          requires currentUser.role == "hr" || currentUser.role == "admin"
-          let d = Departments.get(department)
+          requires currentUser.role == hr || currentUser.role == admin
+          let d = Department.get(department)
           d.startMonth()
-          let staff = Employees.all(InDepartment(department), page: { offset: 0, limit: 500 })
+          let staff = Employee.all(InDepartment(department), page: { offset: 0, limit: 500 })
           for e in staff { d.addCost(e.salary + e.bonus) }
           d.finishMonth()
         }
@@ -140,9 +139,9 @@ system Payroll {
     }
   }
 
-  api PayrollApi with scaffoldApi(of: People), scaffoldPagedApi(of: TopPerformers), scaffoldPagedApi(of: HighEarners)
+  api PayrollApi has routes(of: People), pagedRoute(of: TopPerformers), pagedRoute(of: HighEarners)
 
-  ui PayrollWeb with scaffold(subdomains: [People]) {
+  ui PayrollWeb has scaffold(subdomains: [People]) {
     api People: PayrollApi
 
     // A hand-written explanation page: each provenanced value with its rule

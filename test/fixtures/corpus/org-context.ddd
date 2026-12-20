@@ -17,21 +17,20 @@
 //   - `Org` is the flat tenant registry: no org reaches another through a
 //     hierarchy, so a switch to any org other than the home org is refused
 //     unless a registry rule or a membership admits it.
-//   - A registry `crossTenant` rule widens the registry's read scope: an org naming a
-//     `steward` org is readable by that steward — and so a caller from the
-//     steward org may switch into it, and its writes there are stamped with
-//     the switched org (D-SHARING; the switch admits any org the caller can
-//     read on the registry).
+//   - The registry rung widens the registry's read scope: a caller with the
+//     `steward` role reads every org's registry row — and so may switch into
+//     any org, and its writes there are stamped with the switched org (the
+//     switch admits any org the caller can read on the registry).
 //
 // The deployable platform is substituted per leg (node/python/java/dotnet/elixir).
 system OrgContext {
+  roles { admin steward }
   user { id: guid  tenantId: string  role: string }
 
-  tenancy by user.tenantId of Org
-
   subdomain Core {
-    context Books with scaffoldHandlers {
-      aggregate Account with tenantOwned, crudish {
+    tenancy using Org
+    context Books has handlers {
+      aggregate Account is tenantOwned has crud {
         label: string
         scope: string?
         // Records the operating org the call ran under, on the wire.
@@ -39,28 +38,24 @@ system OrgContext {
           scope := organizationContext.org
         }
       }
-      aggregate Org with crudish {
+      aggregate Org is tenantRegistry has crud {
         name: string
-        steward: string?
-        implements tenantRegistry
       }
       policy {
-        allow crossTenant read on Org as o where o.steward == currentUser.tenantId
+        allow on Org when currentUser.role == steward
       }
 
-      // The steward rule lets a caller operate in an org other than its home
+      // The registry rung lets a caller operate in an org other than its home
       // org, so the system records each such switch (`x-access-reason`).
-      aggregate AccessRecord with tenantOwned, accessRecord { }
-      policy { read AccessRecord requires currentUser.role == "admin" }
+      aggregate AccessRecord is tenantOwned, accessRecord { }
+      policy { read AccessRecord requires currentUser.role == admin }
 
-      repository Accounts for Account { }
-      repository Orgs for Org { }
       // Who may found a tenant: the registry's create is the root-org create.
-      policy { write Org requires currentUser.role == "admin" }
+      policy { write Org requires currentUser.role == admin }
     }
   }
 
-  api BooksApi with scaffoldApi(of: Core)
+  api BooksApi has routes(of: Core)
   storage primary { type: postgres }
   resource booksState { for: Books, kind: state, use: primary }
   deployable d {
@@ -70,5 +65,6 @@ system OrgContext {
     serves: BooksApi
     port: 4000
     auth: required
+    tenant: user.tenantId
   }
 }

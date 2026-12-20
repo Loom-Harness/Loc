@@ -1,0 +1,98 @@
+// Effective permissions with membership: inside an org where the caller holds
+// an active membership, `currentUser.permissions` is the membership role's
+// catalogue grants, and the token's own `permissions` do not apply there.
+//
+// `close` is gated on `ordersClose`, which only `manager` grants; adding a
+// member is gated on `membersAdd`, which only `admin` grants.  A clerk whose
+// token carries `shop.ordersClose` is still refused, and a manager whose token
+// carries nothing is admitted.  The own-memberships feed is tenant-less and
+// needs no permission.  Members join by invite and bind on their first request
+// with the invited e-mail, verified.
+system Perms {
+  roles {
+    admin grants [membersAdd]
+    manager grants [ordersClose, ordersRead]
+    clerk grants [ordersRead]
+  }
+  user { id: string  tenantId: string  email: string?  emailVerified: bool?  permissions: string[] }
+
+  subdomain Shop {
+    tenancy using Org
+    sensitivity { pii }
+    permissions { ordersClose  ordersRead  membersAdd }
+    context Sales has handlers {
+      aggregate Org has crud {
+        name: string
+      }
+
+      policy ProfileReader(): bool = currentUser.permissions.contains(membersAdd)
+      aggregate Member is tenantOwned has tenantMembership(manage: membersAdd, profileReaders: ProfileReader) { }
+
+      aggregate Order is tenantOwned has crud {
+        title: string
+        open: bool immutable = true
+
+        operation close() {
+          requires currentUser.permissions.contains(ordersClose)
+          open := false
+        }
+      }
+
+      seed default raw {
+        Member { id: "00000000-0000-4000-8000-000000000001", tenantId: "acme", user: "ada", role: "admin", name: "Ada", status: "active" }
+      }
+
+      policy {
+        write Org requires currentUser.tenantId == "root"
+      }
+    }
+  }
+  api PermsApi has routes(of: Shop) {
+    route GET "/members/mine" -> Sales.ListMyMembers
+  }
+  storage primary { type: postgres }
+  resource state { for: Sales, kind: state, use: primary }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Sales]
+    dataSources: [state]
+    serves: PermsApi
+    port: 4000
+    auth: required
+    tenant: user.tenantId
+  }
+
+  test e2e "a member's permissions are the role's grants, not the token's" against d {
+    as { id: "ada", tenantId: "acme", permissions: [] }
+    api.members.create({ email: "cleo@x.test", role: "clerk" })
+    api.members.create({ email: "max@x.test", role: "manager" })
+    let o = api.orders.create({ title: "Desk" })
+    as { id: "cleo", tenantId: "acme", email: "cleo@x.test", emailVerified: true, permissions: ["shop.ordersClose"] }
+    expect(api.orders.close(o)).toThrow(403)
+    as { id: "max", tenantId: "acme", email: "max@x.test", emailVerified: true, permissions: [] }
+    api.orders.close(o)
+    expect(api.orders.getById(o).open).toBe(false)
+  }
+
+  test e2e "the token's permissions do not admit a member to a gate their role does not grant" against d {
+    as { id: "ada", tenantId: "acme", permissions: [] }
+    api.members.create({ email: "max@x.test", role: "manager" })
+    as { id: "max", tenantId: "acme", email: "max@x.test", emailVerified: true, permissions: ["shop.membersAdd"] }
+    expect(api.members.create({ email: "zoe@x.test", role: "clerk" })).toThrow(403)
+    as { id: "ada", tenantId: "acme", permissions: [] }
+    api.members.create({ email: "zoe@x.test", role: "clerk" })
+    as { id: "zoe", tenantId: "acme", email: "zoe@x.test", emailVerified: true, permissions: [] }
+    expect(api.sales.listMyMembers().first().role).toBe("clerk")
+  }
+
+  test e2e "the erasure fan-out runs as the system principal" against d {
+    as { id: "ada", tenantId: "acme", permissions: [] }
+    let f = api.members.create({ email: "fay@x.test", role: "clerk" })
+    as { id: "fay", tenantId: "acme", email: "fay@x.test", emailVerified: true, permissions: [] }
+    let r = api.memberErasures.create({ user: "fay" })
+    as { id: "ada", tenantId: "acme", permissions: [] }
+    expect(api.members.getById(f).status).toBe("erased")
+    expect(api.memberEraseEverywhere.instances().count()).toBe(1)
+    api.memberEraseEverywhere.instance(r)
+  }
+}

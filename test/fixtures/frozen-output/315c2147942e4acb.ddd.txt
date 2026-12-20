@@ -1,9 +1,9 @@
 
 system S {
   subdomain O {
-    context O with scaffoldHandlers {
+    context O has handlers {
       error NotFound { resource: string }
-      aggregate Note shape: document with crudish {
+      aggregate Note has crud {
         title: string
         count: int
         // Guarded NAMED (mutating scalar) op.
@@ -22,12 +22,11 @@ system S {
           count := count + 1
         }
       }
-      repository Notes for Note { }
     }
   }
-  api A with scaffoldApi(of: O)
+  api A has routes(of: O)
   storage pg { type: postgres }
-  resource st { for: O, kind: state, use: pg }
+  resource st { for: O, kind: state, use: pg, shape: { Note: document } }
   deployable api {
     platform: elixir
     design: coreComponents

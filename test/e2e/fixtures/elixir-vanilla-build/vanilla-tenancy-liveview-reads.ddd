@@ -21,8 +21,8 @@ system TenancyShopLive {
   }
 
   subdomain Core {
-    context Ledger with scaffoldHandlers, scaffoldPaged(of: AccountsWithMinBalance) {
-      aggregate Account with crudish {
+    context Ledger has handlers, pagedHandler(of: AccountsWithMinBalance) {
+      aggregate Account has crud {
         tenantId: string
         balance: int
         // Always-on row scoping: every read is constrained to the principal's tenant.
@@ -34,8 +34,7 @@ system TenancyShopLive {
           expect(a.balance).toBe(5)
         }
       }
-      repository Accounts for Account
-      // A criterion read (its `scaffoldPaged` find) exercises the
+      // A criterion read (its `pagedHandler` find) exercises the
       // threaded-actor find path.
       criterion AccountsWithMinBalance(min: int) of Account = this.balance >= min
     }
@@ -44,8 +43,8 @@ system TenancyShopLive {
   storage primary { type: postgres }
   resource ledgerState { for: Ledger, kind: state, use: primary, index: [Account.tenantId, Account.balance] }
 
-  api LedgerApi with scaffoldApi(of: Core), scaffoldPagedApi(of: AccountsWithMinBalance)
-  ui Web with scaffold(subdomains: [Core]) {
+  api LedgerApi has routes(of: Core), pagedRoute(of: AccountsWithMinBalance)
+  ui Web has scaffold(subdomains: [Core]) {
     page Rich {
       route: "/rich"
       state { min: int = 0 }

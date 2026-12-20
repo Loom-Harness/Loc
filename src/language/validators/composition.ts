@@ -76,7 +76,7 @@ function importClosure(model: Model, services: DddServices): Set<string> {
  *
  *  Exported because "is this fact declared ANYWHERE in the composed project?"
  *  is not specific to composition checks: a deployment member that folds into
- *  the project's single system (`user`, `theme`, `tenancy by`) may be written
+ *  the project's single system (`user`, `theme`) may be written
  *  in any file of the import graph, so every validator asking about one has to
  *  look through the same closure. */
 export function composedRoots(model: Model, services: DddServices | undefined): Model[] {

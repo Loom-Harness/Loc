@@ -33,40 +33,37 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 // document-shaped and read-DENIED.  `Org` is the tenant registry.
 const system = (platform: string) => `
   system DocPolicy {
+    roles { admin }
     user { id: guid  role: string  tenantId: string }
-    tenancy by user.tenantId of Org
     subdomain S {
-      context C with scaffoldHandlers {
-        aggregate Thing shape: document, with crudish, tenantOwned {
+      tenancy using Org
+      context C has handlers {
+        aggregate Thing has crud, is tenantOwned {
           label: string
           amount: int = 0
         }
-        aggregate Note shape: document, with crudish, tenantOwned {
+        aggregate Note has crud, is tenantOwned {
           body: string
         }
-        repository Things for Thing
         criterion Labelled(l: string) of Thing = this.label == l
         queryHandler GetLabelled(l: string): Thing {
-          if let t = Things.find(Labelled(l)) { return t } else { notFound }
+          if let t = Thing.find(Labelled(l)) { return t } else { notFound }
         }
-        repository Notes for Note
         policy {
           allow local on Thing
           deny on Note
         }
       }
-      context R with scaffoldHandlers {
-        aggregate Org with crudish {
+      context R has handlers {
+        aggregate Org is tenantRegistry has crud {
           name: string
-          implements tenantRegistry
         }
-        repository Orgs for Org
-        policy { write Org requires currentUser.role == "admin" }
+        policy { write Org requires currentUser.role == admin }
       }
     }
-    api DocApi with scaffoldApi(of: S) { route GET "/things/labelled" -> C.GetLabelled }
+    api DocApi has routes(of: S) { route GET "/things/labelled" -> C.GetLabelled }
     storage primarySql { type: postgres }
-    resource cState { for: C, kind: state, use: primarySql }
+    resource cState { for: C, kind: state, use: primarySql, shape: { Thing: document, Note: document } }
     resource rState { for: R, kind: state, use: primarySql }
     deployable api {
       platform: ${platformSource(platform)}
@@ -74,7 +71,7 @@ const system = (platform: string) => `
       dataSources: [cState, rState]
       serves: DocApi
       port: 3001
-      auth: required
+      auth: required tenant: user.tenantId
     }
   }
 `;

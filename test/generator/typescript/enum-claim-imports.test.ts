@@ -10,19 +10,18 @@ const SRC = `
 system E {
   user { id: string  tier: Tier }
   subdomain S {
-    context C with scaffoldHandlers {
+    context C has handlers {
       enum Tier { Gold, Silver }
-      aggregate Note with crudish {
+      aggregate Note has crud {
         body: string
         operation pin() { requires currentUser.tier == Gold }
       }
       policy { read Note requires true }
-      repository Notes for Note
     }
   }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  api SApi with scaffoldApi(of: S)
+  api SApi has routes(of: S)
   deployable api { platform: node, contexts: [C], dataSources: [st], port: 3000, auth: required, serves: SApi }
 }
 `;

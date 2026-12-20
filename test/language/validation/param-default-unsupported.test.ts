@@ -18,11 +18,10 @@ const sys = (body: string) => `
 system Demo {
   subdomain S {
     context C {
-      aggregate Thing with crudish {
+      aggregate Thing has crud {
         name: string
         operation bump(by: int = 1) { }
       }
-      repository Things for Thing { }
 ${body}
     }
   }
@@ -52,7 +51,6 @@ describe("loom.param-default-unsupported", () => {
           name: string
           function twice(x: int = 2): int = x + x
         }
-        repository Things for Thing { }
       }`,
       { validate: true },
     );

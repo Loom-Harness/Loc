@@ -1,20 +1,19 @@
 
 system Shop {
   subdomain Sales {
-    context Orders with scaffoldHandlers {
+    context Orders has handlers {
       criterion Pending(d: bool) of Order = this.open == d
       aggregate Order {
         open: bool
         operation confirm() { open := false }
         operation close() { open := false }
       }
-      repository Orders for Order { }
       domainService Adjust {
         operation run(target: Order) { target.confirm() }
       }
       workflow serviceInIfLet {
         create(d: bool) {
-          if let o = Orders.find(Pending(d)) {
+          if let o = Order.find(Pending(d)) {
             Adjust.run(o)
           }
         }
@@ -24,7 +23,7 @@ system Shop {
       }
       workflow guardedServiceInIfLet {
         create(d: bool) {
-          if let o = Orders.find(Pending(d)) {
+          if let o = Order.find(Pending(d)) {
             precondition d
             Shut.run(o)
             o.confirm()
@@ -33,7 +32,7 @@ system Shop {
       }
       workflow confirmById transactional {
         create(orderId: Order id) {
-          if let o = Orders.find(orderId) {
+          if let o = Order.find(orderId) {
             o.confirm()
           } else {
             notFound
@@ -43,7 +42,7 @@ system Shop {
       event Seen { order: Order id }
       workflow emitOnlyInIfLet {
         create(d: bool) {
-          if let o = Orders.find(Pending(d)) {
+          if let o = Order.find(Pending(d)) {
             emit Seen { order: o.id }
           }
         }
@@ -52,7 +51,7 @@ system Shop {
         orderId: Order id
         seen: int
         create(orderId: Order id, d: bool) {
-          if let o = Orders.find(Pending(d)) {
+          if let o = Order.find(Pending(d)) {
             seen := 1
             o.confirm()
           }
@@ -60,7 +59,7 @@ system Shop {
       }
     }
   }
-  api OrdersApi with scaffoldApi(of: Sales)
+  api OrdersApi has routes(of: Sales)
   storage primary { type: postgres }
   resource ordersState { for: Orders, kind: state, use: primary }
   deployable api {

@@ -5,13 +5,11 @@
 // inline in-process dispatch.
 context Fulfillment {
   aggregate Order { customerId: string  status: string  total: int }
-  repository Orders for Order { }
   aggregate Shipment {
     orderRef: Order id
     status: string
     operation markTracked() { status := "Tracked" }
   }
-  repository Shipments for Shipment { }
 
   event OrderPlaced { order: Order id, at: datetime }
   event ShipmentRequested { shipment: Shipment id, order: Order id, at: datetime }
@@ -34,7 +32,7 @@ context Fulfillment {
 
     // Continuation: routes to the started instance by order; marks the shipment.
     on(s: ShipmentRequested) by s.order {
-      let ship = Shipments.get(s.shipment)
+      let ship = Shipment.get(s.shipment)
       ship.markTracked()
     }
   }

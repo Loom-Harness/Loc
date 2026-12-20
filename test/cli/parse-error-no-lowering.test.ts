@@ -38,7 +38,6 @@ const BROKEN_APPLY = `system Ledger {
           owner := "x"
         }
       }
-      repository Accounts for Account { }
     }
   }
   storage pg { type: postgres }

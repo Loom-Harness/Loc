@@ -100,7 +100,6 @@ describe("extern components — action params (Tier 2)", () => {
     system S {
       subdomain M { context C {
         aggregate Order { status: string }
-        repository Orders for Order { }
       } }
       ui WebApp {
         component OrderGrid(orders: Order[], onPick: action(Order), onRefresh: action?)

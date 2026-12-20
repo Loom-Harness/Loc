@@ -1,7 +1,7 @@
 // The handler-action plan (`src/ir/util/handler-action.ts`): a handler whose
 // body is one aggregate action is that action, whoever wrote the body.  The
 // entry surface gives such a route the action's entry kind, gates and tenancy
-// stance, so the route a `scaffoldApi` writes into a `scaffoldHandlers` body
+// stance, so the route a `routes` writes into a `handlers` body
 // states the same promises as the aggregate's own route for that action.
 
 import { describe, expect, it } from "vitest";
@@ -12,22 +12,22 @@ import { buildLoomModel } from "../../_helpers/index.js";
 
 const MODEL = (handlers: string) => `
 system Shop {
+  roles { agent clerk }
   user { id: string  tenantId: string  role: string }
-  tenancy by user.tenantId of Org
   subdomain Sales {
-    context Orders with scaffoldHandlers {
+    tenancy using Org
+    context Orders has handlers {
       aggregate Org { name: string }
-      aggregate Order with tenantOwned, crudish {
+      aggregate Order is tenantOwned has crud {
         code: string
         closed: bool = false
-        operation close() requires currentUser.role == "agent" when !closed { closed := true }
+        operation close() requires currentUser.role == agent when !closed { closed := true }
       }
-      repository Orders for Order
-      policy { read Order requires currentUser.role == "clerk" }
+      policy { read Order requires currentUser.role == clerk }
       ${handlers}
     }
   }
-  api ShopApi with scaffoldApi(of: Sales) {
+  api ShopApi has routes(of: Sales) {
     route POST "/orders/{id}/close_twice" -> Orders.CloseTwice
   }
   storage primary { type: postgres }

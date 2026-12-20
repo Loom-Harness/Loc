@@ -57,6 +57,7 @@
 //     statement outright, and on the other four backends it is dead code.
 
 import type { AstNode, ValidationAcceptor } from "langium";
+import { AstUtils } from "langium";
 import { diagMessage } from "../../diagnostics/messages.js";
 import {
   type Expression,
@@ -74,6 +75,7 @@ import {
   isIfLetStmt,
   isMatchStmt,
   isMemberSuffix,
+  isNameRef,
   isNotFoundStmt,
   isOnDecl,
   isOperation,
@@ -82,8 +84,10 @@ import {
   isProjectionOn,
   isQueryHandler,
   isSendStmt,
+  isServicePrincipal,
   isStepStmt,
   isStore,
+  isSystem,
   isUi,
   isWithStmt,
   isWorkflowCreateDecl,
@@ -247,10 +251,19 @@ export function checkStatementPlacement(model: Model, accept: ValidationAcceptor
       });
       continue;
     }
-    // `send` / `step` — a workflow body only.  Outside a workflow or handler
-    // body no lowerer has a form for them; a handler body is refused at phase
-    // ⑦ with its own reason (`workflow-send-checks.ts`).
-    if (isSendStmt(node) || isStepStmt(node)) {
+    // `step` / `undo` / `final` — a later language version, refused wherever
+    // they appear.
+    if (isStepStmt(node)) {
+      accept("error", diagMessage("loom.workflow-steps-later-version"), {
+        node,
+        code: "loom.workflow-steps-later-version",
+      });
+      continue;
+    }
+    // `send` — a workflow body only.  Outside a workflow or handler body no
+    // lowerer has a form for it; a handler body is refused at phase ⑦ with
+    // its own reason (`workflow-send-checks.ts`).
+    if (isSendStmt(node)) {
       if (zoneOf(node) === "workflow") continue;
       accept(
         "error",
@@ -260,19 +273,21 @@ export function checkStatementPlacement(model: Model, accept: ValidationAcceptor
       continue;
     }
     // `with <provider> = <value> { … }` — the one construct that reconfigures
-    // a provider for a scope.  Only `organizationContext.org` exists; `currentUser`
-    // is refused until the service-principal declaration lands.  A workflow or
-    // handler body only.
+    // a provider for a scope: `organizationContext.org = <org>`, or
+    // `currentUser = cause | <service principal>`.  A workflow or handler body
+    // only.
     if (isWithStmt(node)) {
       if (node.provider === "currentUser") {
-        accept("error", diagMessage("loom.with-provider#current-user", {}), {
-          node,
-          property: "provider",
-          code: "loom.with-provider",
-        });
-        continue;
-      }
-      if (node.provider !== "organizationContext.org") {
+        const name = isNameRef(node.value) ? node.value.name : undefined;
+        if (name === undefined || (name !== WITH_CAUSE && !servicePrincipalNamed(node, name))) {
+          accept("error", diagMessage("loom.with-provider#current-user", {}), {
+            node,
+            property: "value",
+            code: "loom.with-provider",
+          });
+          continue;
+        }
+      } else if (node.provider !== "organizationContext.org") {
         accept("error", diagMessage("loom.with-provider#unknown", { provider: node.provider }), {
           node,
           property: "provider",
@@ -299,4 +314,14 @@ export function checkStatementPlacement(model: Model, accept: ValidationAcceptor
       });
     }
   }
+}
+
+/** `with currentUser = cause { … }` — the user whose request raised the event
+ *  the body reacts to. */
+const WITH_CAUSE = "cause";
+
+/** Whether the enclosing system declares service principal `user <name>`. */
+function servicePrincipalNamed(node: AstNode, name: string): boolean {
+  const sys = AstUtils.getContainerOfType(node, isSystem);
+  return sys?.members.some((m) => isServicePrincipal(m) && m.name === name) ?? false;
 }

@@ -20,9 +20,8 @@ import { buildLoomModelUnchecked } from "../../_helpers/index.js";
 // --- (b) own-state assign on an UNCORRELATED command workflow. -------------
 const UNCORRELATED_OWN_STATE_SRC = `system PyUncorrelatedOwnState {
   subdomain C {
-    context C with scaffoldHandlers {
+    context C has handlers {
       aggregate Order { status: string }
-      repository Orders for Order {}
       domainService Fee {
         operation quote(base: int): int { return base + 1 }
       }
@@ -32,7 +31,7 @@ const UNCORRELATED_OWN_STATE_SRC = `system PyUncorrelatedOwnState {
       }
     }
   }
-  api A with scaffoldApi(of: C)
+  api A has routes(of: C)
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable d { platform: python  contexts: [C]  dataSources: [st]  serves: A  port: 4000 }

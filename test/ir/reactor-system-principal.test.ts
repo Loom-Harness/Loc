@@ -37,7 +37,7 @@ system S {
   subdomain D {
     permissions { close }
     context Ord {
-      aggregate Order with crudish {
+      aggregate Order has crud {
         code: string
         done: bool
         derived display: string = code
@@ -46,18 +46,16 @@ system S {
           done := true
         }
       }
-      repository Orders for Order { }
-      event Shipped { order: Order id, at: datetime }
-      aggregate Box with crudish {
+      event Shipped is tenantOwned { order: Order id, at: datetime }
+      aggregate Box has crud {
         label: string
         derived display: string = label
         operation ship(o: Order id) { emit Shipped { order: o, at: now() } }
       }
-      repository Boxes for Box { }
       workflow closeOrder {
         orderRef: Order id
         ${trigger} {
-          let o = Orders.get(${trigger.startsWith("create(orderRef") ? "orderRef" : "e.order"})
+          let o = Order.get(${trigger.startsWith("create(orderRef") ? "orderRef" : "e.order"})
           o.finish()
         }
       }
@@ -155,41 +153,40 @@ describe("currentUser.isSystem — the language surface", () => {
 const timer = (read: "scoped" | "anyTenant" | "findScoped" | "findAnyTenant") => `
 system Sweeper {
   user { id: guid  tenantId: string }
-  tenancy by user.tenantId of Organization
   subdomain Ops {
+    tenancy using Organization
     context Jobs {
-      aggregate Sweep crossTenant { runId: string }
-      event SweepTick { sweep: Sweep id, at: datetime }
-      aggregate Job with tenantOwned, crudish {
+      aggregate Sweep { runId: string }
+      event SweepTick is tenantOwned { sweep: Sweep id, at: datetime }
+      aggregate Job is tenantOwned has crud {
         code: string
         done: bool
         derived display: string = code
         operation close() { done := true }
       }
-      repository Jobs for Job
       criterion ByCode(c: string) of Job = this.code == c
       workflow sweepRun {
         sweep: Sweep id
         create(t: SweepTick) by t.sweep {
           ${
             read === "scoped" || read === "anyTenant"
-              ? `let js = Jobs.all(ByCode("x"))${read === "anyTenant" ? " ignoring tenantOwned" : ""}
+              ? `let js = Job.all(ByCode("x"))${read === "anyTenant" ? " ignoring tenantOwned" : ""}
           for j in js { j.close() }`
-              : `let j = Jobs.find(ByCode("x"))${read === "findAnyTenant" ? " ignoring tenantOwned" : ""}
+              : `let j = Job.find(ByCode("x"))${read === "findAnyTenant" ? " ignoring tenantOwned" : ""}
           if let k = j { k.close() }`
           }
         }
       }
     }
     context Accounts {
-      aggregate Organization with crudish { name: string }
+      aggregate Organization has crud { name: string }
       policy { write Organization requires currentUser.isSystem }
     }
   }
   storage pg { type: postgres }
   resource js { for: Jobs, kind: state, use: pg }
   resource acc { for: Accounts, kind: state, use: pg }
-  deployable api { platform: node, contexts: [Jobs, Accounts], dataSources: [js, acc], port: 4000, auth: required, serves: none }
+  deployable api { platform: node, contexts: [Jobs, Accounts], dataSources: [js, acc], port: 4000, auth: required, tenant: user.tenantId, serves: none }
   timerSource nightly { for: SweepTick, cron: "0 3 * * *" }
 }`;
 
@@ -208,17 +205,17 @@ describe("loom.timer-tenant-read (ruling D1)", () => {
     const src = timer("scoped")
       .replace(
         `create(t: SweepTick) by t.sweep {
-          let js = Jobs.all(ByCode("x"))
+          let js = Job.all(ByCode("x"))
           for j in js { j.close() }
         }`,
         `create(t: SweepTick) by t.sweep {
-          let j = Jobs.get(t.job)
+          let j = Job.get(t.job)
           j.close()
         }`,
       )
       .replace(
-        "event SweepTick { sweep: Sweep id, at: datetime }",
-        "event SweepTick { sweep: Sweep id, job: Job id, at: datetime }",
+        "event SweepTick is tenantOwned { sweep: Sweep id, at: datetime }",
+        "event SweepTick is tenantOwned { sweep: Sweep id, job: Job id, at: datetime }",
       );
     const { ir } = await diags(src);
     const hit = ir.filter((d) => d.code === "loom.timer-tenant-read");

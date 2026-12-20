@@ -125,7 +125,7 @@ const SYSTEM_SYNTAX = `context C {
   command PlaceCmd { code: string }
   commandHandler place(cmd: PlaceCmd) { }
 }
-api OrdApi with scaffoldApi(of: C) {
+api OrdApi has routes(of: C) {
   route POST "/place" -> C.place
 }
 system S {
@@ -146,7 +146,10 @@ system S {
   deployable web { platform: web, targets: api, ui: Web, port: 3001 }
 }`;
 
-/** Batch 4's sample: the declaration heads of the words that were held hard
+/** (Parser-only samples: the `repository … for` heads still parse, and the AST snapshot
+ *  pins them; `loom.removed-repository` is a validator refusal these never reach.)
+ *
+ *  Batch 4's sample: the declaration heads of the words that were held hard
  *  only because a generated backend broke on them — `import`, `system`,
  *  `enum`, `abstract aggregate … extends`, `repository … for`, and the
  *  `platform: web` value. */
@@ -212,8 +215,7 @@ system S {
   {
     word: "of",
     promoted: true,
-    // `criterion … of T`, `retrieval … of T` (both bodies), and the
-    // system-level `tenancy by user.<claim> of <Registry>`.
+    // `criterion … of T` and `retrieval … of T` (both bodies).
     hard: `context C {
   aggregate Order { total: int  tenantId: string }
   criterion Big() of Order = this.total > 10
@@ -223,10 +225,6 @@ system S {
     where this.total > floor
     sort: [total desc]
   }
-}
-system S {
-  user { tenantId: string }
-  tenancy by user.tenantId of Order
 }`,
   },
   {
@@ -271,7 +269,7 @@ system S {
   command PlaceCmd { code: string }
   commandHandler place(cmd: PlaceCmd) { }
 }
-api OrdApi with scaffoldApi(of: C) {
+api OrdApi has routes(of: C) {
   route POST "/place" -> C.place
 }
 ui U {
@@ -314,17 +312,20 @@ system S {
   {
     word: "user",
     promoted: true,
-    // The system-wide claim shape, and the `tenancy by user.<claim>` clause
-    // that reads through it.
-    hard: `context C {
-  aggregate Org with tenantRegistry, crudish { name: string  derived display: string = name }
-  aggregate Doc with tenantOwned, crudish { title: string }
-  repository Orgs for Org { }
-  repository Docs for Doc { }
-}
-system S {
+    // The system-wide claim shape, and a deployable's `tenant: user.<claim>`
+    // clause that reads through it.
+    hard: `system S {
   user { id: guid  orgId: string }
-  tenancy by user.orgId of Org
+  subdomain M {
+    tenancy using Org
+    context C {
+      aggregate Org is tenantRegistry has crud { name: string  derived display: string = name }
+      aggregate Doc is tenantOwned has crud { title: string }
+      repository Orgs for Org { }
+      repository Docs for Doc { }
+    }
+  }
+  deployable d { platform: node contexts: [C] port: 3000 auth: required tenant: user.orgId serves: none }
 }`,
   },
   {

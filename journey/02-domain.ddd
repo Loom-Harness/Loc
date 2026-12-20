@@ -1,13 +1,13 @@
 // Stage 2 — real domain, still scaffolded UI.
-// The todo grows a lifecycle: a status enum with guarded transitions,
+// The todo grows a lifecycle: a status enum is guarded transitions,
 // priority, an optional due date, invariants, derived fields, domain
-// operations (not just CRUD), and events. Crucially `with crudish` still
+// operations (not just CRUD), and events. Crucially `has crud` still
 // composes with hand-written operations — you keep the free CRUD and add
 // domain behaviour on top.
 system Todo {
 
   subdomain Core {
-    context Tasks with scaffoldHandlers {
+    context Tasks has handlers {
 
       enum Status { Open, InProgress, Done }
       enum Priority { Low, Normal, High, Urgent }
@@ -16,7 +16,7 @@ system Todo {
       event TaskCompleted { task: Task id, at: datetime }
       event TaskReopened  { task: Task id, at: datetime }
 
-      aggregate Task with crudish {
+      aggregate Task has crud {
         title: string
         status: Status immutable   // moved only by the guarded transitions below
         priority: Priority
@@ -74,17 +74,16 @@ system Todo {
         }
       }
 
-      repository Tasks for Task { }
       criterion TasksByStatus(status: Status) of Task = this.status == status
     }
   }
 
-  ui WebApp with scaffold(subdomains: [Core]) { }
+  ui WebApp has scaffold(subdomains: [Core]) { }
 
   storage primary { type: postgres }
   resource appState { for: Tasks, kind: state, use: primary, index: [Task.status] }
 
-  api CoreApi with scaffoldApi(of: Core)
+  api CoreApi has routes(of: Core)
   deployable api {
     platform: node
     contexts: [Tasks]

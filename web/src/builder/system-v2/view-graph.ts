@@ -6,6 +6,7 @@
 // the current path, return the nodes + edges (with deterministic positions)
 // for that level. The pane wraps it with state + React Flow rendering.
 
+import { wordedCalls } from "../../../../src/language/decl-header.js";
 import type {
   Aggregate,
   AggregateMember,
@@ -28,7 +29,6 @@ import type {
   EnumDecl,
   FilterDecl,
   ImplementsDecl,
-  Layout,
   Migration,
   Model,
   PayloadDecl,
@@ -49,7 +49,6 @@ import type {
   Statement,
   System,
   SystemMember,
-  TenancyDecl,
   TestBlock,
   TestE2E,
   ThemeBlock,
@@ -137,7 +136,6 @@ export type ViewKind =
   | "channelsource"
   | "timer"
   | "capability"
-  | "layout"
   | "teste2e"
   // model (root) members:
   | "migration"
@@ -560,7 +558,6 @@ const SYSTEM_ORDER: readonly ViewKind[] = [
   "channelsource",
   "timer",
   "capability",
-  "layout",
   "teste2e",
 ];
 
@@ -573,9 +570,23 @@ function systemView(ast: Model, name: string): ViewGraph {
   for (const m of sys.members as SystemMember[]) {
     const childName = (m as { name?: string }).name;
     switch (m.$type) {
-      case "Subdomain":
+      case "Subdomain": {
         if (childName) items.push({ id: nid("subdomain", childName), kind: "subdomain", name: childName });
+        // A `tenancy using <Registry>` block: its claim is the one the
+        // deployables' `tenant: user.<claim>` name.
+        const claim = sys.members
+          .map((d) => (d.$type === "Deployable" ? (d as Deployable).tenant?.claim?.$refText : undefined))
+          .find((c): c is string => !!c);
+        for (const t of (m as Subdomain).tenancies) {
+          items.push({
+            id: `tenancy:${next("tenancy")}`,
+            kind: "tenancy",
+            name: "tenancy",
+            summary: [`using ${t.registry?.$refText ?? "?"}`, ...(claim ? [`claim user.${claim}`] : [])],
+          });
+        }
         break;
+      }
       case "BoundedContext":
         if (childName) items.push({ id: nid("context", childName), kind: "context", name: childName });
         break;
@@ -595,16 +606,6 @@ function systemView(ast: Model, name: string): ViewGraph {
         }
         break;
       // ---- read-only system-scope declarations ------------------------
-      case "TenancyDecl": {
-        const t = m as TenancyDecl;
-        items.push({
-          id: `tenancy:${next("tenancy")}`,
-          kind: "tenancy",
-          name: "tenancy",
-          summary: [`by user.${t.claim?.$refText ?? "?"}`, `of ${t.registry?.$refText ?? "?"}`],
-        });
-        break;
-      }
       case "AuthBlock": {
         const a = m as AuthBlock;
         items.push({
@@ -686,18 +687,6 @@ function systemView(ast: Model, name: string): ViewGraph {
           kind: "capability",
           name: c.name,
           summary: [plural(c.members.length, "member")],
-        });
-        break;
-      }
-      case "Layout": {
-        const l = m as Layout;
-        items.push({
-          id: nid("layout", l.name),
-          kind: "layout",
-          name: l.name,
-          summary: [
-            `slots: ${l.slots.map((s) => (s.$type === "LayoutMainSlot" ? "main" : s.name)).join(", ")}`,
-          ],
         });
         break;
       }
@@ -1406,16 +1395,17 @@ function aggregateView(ast: Model, name: string): ViewGraph {
     .map((b) => b.key)
     .filter((k) => !k.startsWith("op:"));
   let lifecycleIndex = 0;
-  // `with auditable, tenantOwned(...)` on the aggregate header — one compact
+  // `is auditable, has tenantOwned(...)` on the aggregate header — one compact
   // node listing the capability mixins, so the members the macro layer splices
   // in aren't attributed to thin air.
-  if (agg.withClause && agg.withClause.calls.length > 0) {
+  const headerItems = wordedCalls(agg.header);
+  if (headerItems.length > 0) {
     items.push({
       id: "with:0",
       kind: "with",
-      name: "with",
+      name: "header",
       readsOf: EMPTY,
-      summary: agg.withClause.calls.map((c) => cstText(c)),
+      summary: headerItems.map((i) => `${i.word} ${cstText(i.call)}`),
     });
   }
   for (const m of agg.members as AggregateMember[]) {

@@ -24,13 +24,12 @@ const CODE = "loom.unknown-page-element";
 const wrap = (uiBody: string) => `
 system Demo {
   subdomain S {
-    context C with scaffoldHandlers {
+    context C has handlers {
       valueObject Cost { amount: decimal  currency: string }
       aggregate Customer { name: string }
-      repository Customers for Customer { }
     }
   }
-  api A with scaffoldApi(of: S)
+  api A has routes(of: S)
   ui Web {
     framework: react
     api C: A
@@ -75,7 +74,8 @@ describe("loom.unknown-page-element — the gate", () => {
     ).toContain(CODE);
   });
 
-  // M-FT.4 / field finding F14 — the call form of a page ACTION.
+  // A call whose callee is itself a call result.  (A page ACTION called with arguments on a
+  // button's `onClick:` is legal.)
   //
   // `onClick: pick("LOOM")` lowers to a call whose CALLEE is not a plain
   // identifier (the head resolved to an `action-ref`), so `lower-expr.ts`
@@ -92,15 +92,14 @@ describe("loom.unknown-page-element — the gate", () => {
               route: "/x"
               state { picked: string = "" }
               action pick(v: string) { picked := v }
-              body: Stack { Button { "Pick", onClick: pick("LOOM") } }
+              body: Stack { Button { "Pick", onClick: pick("LOOM")("x") } }
             }`),
     );
     const d = validateLoomModel(enrichLoomModel(lowerModel(model))).find((x) => x.code === CODE);
     expect(d, "the action-call form must still be gated").toBeDefined();
     expect(d?.message).not.toContain("<expr>");
     // …and it names the real cause and the real fix.
-    expect(d?.message).toContain("action");
-    expect(d?.message).toContain("onClick: save");
+    expect(d?.message).toContain("computed callee");
   });
 
   it("reports ONE diagnostic per (host, name)", async () => {

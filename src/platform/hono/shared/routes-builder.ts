@@ -725,7 +725,7 @@ export function buildRoutesFile(
 
   // Request schemas — Create, per-public-operation, per-find query.
   // The create schema + route are gated on `hasCreate`: an aggregate
-  // that declares no create (explicit/`crudish` → `canonicalCreate`) is
+  // that declares no create (explicit/`crud` → `canonicalCreate`) is
   // not constructible over HTTP and emits neither.  `forCreateInput`
   // excludes server-controlled fields (`managed`, `token`, `internal`)
   // from the client-supplied payload, keeping `immutable` (settable on
@@ -1355,8 +1355,8 @@ export function buildRoutesFile(
 
   // Canonical destroy → DELETE /{id} (hard delete).  Gated on the IR
   // lifecycle: emitted only when the aggregate has an unnamed `destroy`
-  // (declared or via `crudish`), so plain aggregates' route files are
-  // unchanged.  crudish's destroy is empty-bodied — load (404 guard),
+  // (declared or via `crud`), so plain aggregates' route files are
+  // unchanged.  crud's destroy is empty-bodied — load (404 guard),
   // then hard-delete (children/join rows cascade via FK).
   if (derivedDestroy) {
     // The still-referenced refusal (`ReferencedInUse`, 409 unless `httpStatus`

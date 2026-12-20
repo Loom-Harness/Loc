@@ -159,9 +159,13 @@ export function emitButton(
   } else if (onClickAction) {
     ctx.usedActions?.add(onClickAction.actionName);
     const handler = actionHandlerName(onClickAction.actionName, ctx.target);
+    // `onClick: ship(row.id)` hands the action the arguments the control stands beside.
+    const supplied = onClickAction.callArgs?.map((a) => emitExpr(a, ctx)).join(", ");
     onClickHandler = ctx.target.renderEventHandler
-      ? ctx.target.renderEventHandler([`${handler}();`], undefined)
-      : handler;
+      ? ctx.target.renderEventHandler([`${handler}(${supplied ?? ""});`], undefined)
+      : supplied !== undefined
+        ? `() => ${handler}(${supplied})`
+        : handler;
   } else if (onClick && (onClick.block || onClick.body)) {
     onClickHandler = emitLambdaBody(onClick, ctx);
   } else {

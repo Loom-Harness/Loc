@@ -2,7 +2,7 @@
 //
 // An aggregate's tenancy *stance* is a pure function of facts already on
 // the IR — the `crossTenant` header flag, `tenantOwned` capability
-// membership, and the system's `tenancy by … of <Registry>` declaration —
+// membership, and the system's `tenancy using <Registry>` declaration —
 // so it is derived on demand (the `classifyPage` pattern in
 // `page-kind.ts`), never stamped onto AggregateIR.
 
@@ -10,18 +10,18 @@ import { PRINCIPAL_OPERATING_ORG } from "../../util/principal.js";
 import type { AggregateIR, EventIR, ExprIR, SystemIR, TypeIR } from "../types/loom-ir.js";
 
 /** The prelude capability that marks an aggregate as tenant-scoped
- *  (`with tenantOwned` — see `src/macros/prelude.ts`). */
+ *  (`is tenantOwned` — see `src/macros/prelude.ts`). */
 export const TENANT_OWNED_CAPABILITY = "tenantOwned";
 
 /** The prelude marker capability that names the tenant registry
- *  (`implements tenantRegistry`).  It provides no field: the registry is flat
+ *  (`is tenantRegistry`).  It provides no field: the registry is flat
  *  (D-TENANCY-FLAT).  Only the registry (the `of <Registry>` target) may carry
  *  it.  See `src/macros/prelude.ts`. */
 const TENANT_REGISTRY_CAPABILITY = "tenantRegistry";
 
 /** `contextFilterOrigins` marker for the DERIVED registry self-scope filter
- *  (tenancy.md): under `tenancy by
- *  user.<claim> of <Registry>`, enrichment appends `this.id ==
+ *  (tenancy.md): under
+ *  `tenancy using <Registry>`, enrichment appends `this.id ==
  *  currentUser.<claim>` to the registry's `contextFilters` — the
  *  `tenantId ≡ <Registry>.id` identity, never written by the author.  The
  *  origin marks provenance (and makes the enrichment pass idempotent); it is
@@ -190,8 +190,8 @@ function stringPrincipalClaim(x: ExprIR): string | undefined {
  *
  *  This is a ROW column name, owned by the capability and not the author's to
  *  choose, so it is a constant.  It is deliberately NOT the principal-side
- *  name: the claim the row is compared against is whatever `tenancy by
- *  user.<claim>` declared, which is a per-system fact and travels as an
+ *  name: the claim the row is compared against is whatever
+ *  `tenant: user.<claim>` names, which is a per-system fact and travels as an
  *  argument (see {@link buildTenantFloorFilter}).  The two coincide in every
  *  fixture that declares the claim as `tenantId`, which is exactly how they
  *  stayed conflated — see `tenancy-claim-name.ddd`. */
@@ -199,7 +199,7 @@ export const TENANT_OWNED_TENANT_ID_FIELD = "tenantId";
 
 /** The flat tenant FLOOR predicate `this.tenantId == organizationContext.org`
  *  — the exact ExprIR shape the `tenantOwned` prelude capability filter lowers
- *  to under a `tenancy by` system (`src/macros/prelude.ts`): the row column
+ *  to under a system with a tenancy (`src/macros/prelude.ts`): the row column
  *  {@link TENANT_OWNED_TENANT_ID_FIELD} against the derived principal member
  *  {@link PRINCIPAL_OPERATING_ORG}, the operating org.  Rebuilt here for the
  *  consumers that need the floor as a standalone predicate; every backend
@@ -257,7 +257,7 @@ export function isDenyFilter(e: ExprIR): boolean {
 }
 
 /** The PRINCIPAL member the tenant floor compares against — the system's
- *  declared `tenancy by user.<claim>`, falling back to
+ *  declared `tenant: user.<claim>`, falling back to
  *  {@link TENANT_OWNED_TENANT_ID_FIELD} when the system declares no tenancy
  *  (the status-quo shape; a `tenantOwned` aggregate without a tenancy
  *  declaration is a phase-⑦ diagnostic, not something to silently re-point).
@@ -304,31 +304,33 @@ export function hasTenantRegistry(agg: Pick<AggregateIR, "capabilities">): boole
 
 /** Classify an aggregate's tenancy stance under its system.
  *
- *  Precedence: the registry role wins (the `of`-target is self-keyed —
- *  neither marker fits it; a *marked* registry is a dedicated diagnostic,
- *  `loom.tenancy-registry-marked`), then `tenantOwned`, then `crossTenant`.
- *  An aggregate carrying BOTH markers classifies as `tenantOwned` here —
- *  the contradiction itself is `loom.tenancy-conflicting-stance`, checked
- *  from the raw flags, not a stance. */
+ *  Under `tenancy by`, the registry is its own stance (each row is an org),
+ *  an aggregate carrying `tenantOwned` (written, or applied by its context's
+ *  `has multitenancy`) is tenant data, and every other aggregate is shared
+ *  data, the `crossTenant` stance: every org reads it.  Without tenancy every
+ *  aggregate is `unscoped`. */
 export function classifyTenantStance(
-  agg: Pick<AggregateIR, "name" | "crossTenant" | "capabilities">,
+  agg: Pick<AggregateIR, "name" | "capabilities">,
   sys: Pick<SystemIR, "tenancy">,
 ): TenantStance {
-  if (sys.tenancy && agg.name === sys.tenancy.registryName) return "registry";
+  if (!sys.tenancy) return hasTenantOwned(agg) ? "tenantOwned" : "unscoped";
+  if (agg.name === sys.tenancy.registryName) return "registry";
   if (hasTenantOwned(agg)) return "tenantOwned";
-  if (agg.crossTenant) return "crossTenant";
-  return "unscoped";
+  return "crossTenant";
 }
 
 /** `"org"` — the event carries an org on its envelope, its delivery rows and
  *  its fold rows; `"none"` — it carries none and is shared by every org. */
 export type EventOrg = "org" | "none";
 
-/** The org stance of `event` under `sys`. */
+/** The org stance of `event` under `sys`: under `tenancy by` an event
+ *  carrying `tenantOwned` (written `event X is tenantOwned`, or applied by its
+ *  context's `has multitenancy`) carries the org of the row it is raised on,
+ *  else the raiser's; every other event is shared. */
 export function eventOrg(
   sys: Pick<SystemIR, "tenancy"> | undefined,
-  event: Pick<EventIR, "crossTenant">,
+  event: Pick<EventIR, "capabilities">,
 ): EventOrg {
   if (!sys?.tenancy) return "none";
-  return event.crossTenant ? "none" : "org";
+  return (event.capabilities ?? []).includes(TENANT_OWNED_CAPABILITY) ? "org" : "none";
 }

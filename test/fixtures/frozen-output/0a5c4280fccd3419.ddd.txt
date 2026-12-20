@@ -9,9 +9,8 @@ system Fm {
       operation finish() { precondition isOpen() status := Done }
       operation rename(newTitle: string) { precondition isOpen() title := newTitle }
     }
-    repository Tasks for Task { }
   } }
-  ui App with scaffold(subdomains: [S]) { }
+  ui App has scaffold(subdomains: [S]) { }
   storage db { type: postgres }
   resource st { for: C, kind: state, use: db }
   deployable api { platform: node contexts: [C] dataSources: [st] port: 3000  serves: none }

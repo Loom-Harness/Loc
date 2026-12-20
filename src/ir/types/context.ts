@@ -42,9 +42,11 @@ export interface ValueObjectIR extends Sourced {
 export interface EventIR extends Sourced {
   name: string;
   fields: FieldIR[];
-  /** `event X crossTenant { … }` — the event carries no tenant; a reaction to
-   *  it is a tenant-less body.  Absent on a tenant event. */
-  crossTenant?: true;
+  /** The capabilities the event carries: its own `is <Cap>` items and every
+   *  capability applied to its context (`has multitenancy` applies
+   *  `tenantOwned`).  Under `tenancy by`, `tenantOwned` gives the event an org
+   *  (`eventOrg`). */
+  capabilities?: string[];
   /** `published` on the declaration: other contexts may use it.  Absent on
    *  a declaration internal to its context.  Read only through
    *  `src/ir/plan/published-part.ts`. */
@@ -434,10 +436,9 @@ export interface BoundedContextIR extends Sourced {
    *  this context — composed by enrichment into the aggregate's
    *  `writeScopeFilter`.  Empty when the context declares none. */
   policyWriteLevels: PolicyWriteLevelIR[];
-  /** `policy { allow [crossTenant] [write] on X as x where … }` row rules
-   *  declared in this context (D-SHARING).  Consumed by the row-scope plan:
-   *  a share opens rows outside the caller's reach, a `crossTenant` rule rows
-   *  outside the floor through it.  Empty when the context declares none. */
+  /** `policy { allow [write] on X as x where … }` share rules declared in
+   *  this context (D-SHARING).  Consumed by the row-scope plan: a share opens
+   *  rows outside the caller's reach.  Empty when the context declares none. */
   policyRowRules: PolicyRowRuleIR[];
   /** Per-aggregate DENY carve-outs declared by `policy { deny [write] on X }`
    *  blocks in this context.  Each entry names an aggregate
@@ -506,9 +507,9 @@ export interface PolicyReadGateIR extends Sourced {
 
 /** A policy level (D-SHARING): `local` — the operating org's rows, the
  *  tenant floor; `own` — the operating org's rows the caller created (the
- *  floor AND `createdBy == currentUser.id`); `crossTenant` — every tenant's
- *  rows, the floor dropped (the rung `allow crossTenant on X when …`, whose
- *  `when` phase ⑦ requires). */
+ *  floor AND `createdBy == currentUser.id`); `crossTenant` — every org's
+ *  registry row, the floor dropped (the registry rung `allow on <Registry>
+ *  when …`, whose `when` and target phase ⑦ check). */
 export type PolicyLevel = "local" | "own" | "crossTenant";
 
 /** One `allow <level> on <Aggregate> [as x] [when <expr>] [where <expr>]` rule
@@ -544,11 +545,10 @@ export interface PolicyWriteLevelIR extends CallerConditioned {
   source: string;
 }
 
-/** One `allow [crossTenant] [write] on <Aggregate> as <row> where <predicate>`
- *  row rule lowered from a `policy {}` block (D-SHARING).  A share (no
- *  `crossTenant`) adds the rows its predicate admits whatever the caller's
- *  reach, and must go through a share record (`src/ir/plan/share-record.ts`);
- *  a `crossTenant` rule adds rows outside the floor through the reach.  The
+/** One `allow [write] on <Aggregate> as <row> where <predicate>` share rule
+ *  lowered from a `policy {}` block (D-SHARING).  It adds the rows its
+ *  predicate admits whatever the caller's reach, and must go through a share
+ *  record (`src/ir/plan/share-record.ts`).  The
  *  rules of one aggregate and access OR together, and `deny` still wins.  The
  *  predicate is compiled into the query, so it must be queryable
  *  (`loom.policy-row-not-queryable`). */
@@ -557,10 +557,6 @@ export interface PolicyRowRuleIR {
   aggregate: string;
   /** Which scope the rule widens. */
   access: "read" | "write";
-  /** `allow crossTenant … on X as x where …` — the rule reaches rows outside
-   *  the tenant floor, through the caller's level (a CrossTenantRules term of
-   *  the row-scope law).  Absent on a share rule. */
-  crossTenant?: true;
   /** The `as <row>` binding, kept for diagnostics.  The predicate names the
    *  row as `this`: lowering resolves the binding to the filtered row. */
   binding: string;
@@ -614,6 +610,8 @@ export interface SeedIR {
 export interface SeedRowIR {
   /** Target aggregate name. */
   aggregate: string;
+  /** The row's label (`Org acme { … }`), when it carries one. */
+  label?: string;
   /** Field initialisers, fully-resolved to `ExprIR`. */
   fields: { name: string; value: ExprIR }[];
 }
