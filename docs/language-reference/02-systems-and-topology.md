@@ -2,13 +2,13 @@
 
 The outermost shells: a `system` groups `subdomain`s and `context`s (the pure domain) and then describes how to *ship* that domain as one or more `deployable`s — each pinned to a backend or frontend platform, bound to its contexts and data sources, and composed into a single `docker compose` stack. Reach for this chapter when you're deciding what runs where, on which stack, behind which UI, and how the pieces wire together.
 
-> **Grammar:** `System`, `SystemMember`, `Subdomain`, `BoundedContext`, `Deployable`, `UiSugarBinding` / `UiComposeBinding`, `Platform`, `Framework`, `DesignPack`, `ThemeBlock`, `I18nBlock`, `TenancyDecl` · **Validators:** `checkDeployable` / `checkDeployablePlatform` / `checkDeployableRealizationAxes` (`src/language/validators/deployable.ts`) — `loom.ui-binding-unmountable-platform`, `loom.ui-framework-unhostable`, `loom.<framework>-deployable-missing-ui`, `loom.platform-knob-out-of-menu`; `loom.top-level-domain-needs-single-system`, `loom.duplicate-theme-block` (`composition.ts`); `checkTheme` + `loom.a11y-theme-contrast` (`ui.ts`, `a11y.ts`); `checkI18nBlock` — `loom.i18n-source-invalid`, `loom.i18n-duplicate` (`ui.ts`, `ddd-validator.ts`); `loom.duplicate-host-port`, `loom.duplicate-service-slug`, `loom.channelsource-unbound`, `loom.deployable-channel-unrelated`, `loom.file-field-needs-object-storage` (`src/ir/validate/checks/system-checks.ts`); `loom.tenancy-*` (`tenancy.ts`) · **Docs:** [`../architecture.md`](../architecture.md), [`../platforms.md`](../platforms.md), [`../design-packs.md`](../design-packs.md), [`../tenancy.md`](../tenancy.md), [`../channels.md`](../channels.md)
+> **Grammar:** `System`, `SystemMember`, `Subdomain`, `BoundedContext`, `Deployable`, `UiSugarBinding` / `UiComposeBinding`, `Platform`, `Framework`, `DesignPack`, `ThemeBlock`, `I18nBlock`, `TenancyBlock` · **Validators:** `checkDeployable` / `checkDeployablePlatform` / `checkDeployableRealizationAxes` (`src/language/validators/deployable.ts`) — `loom.ui-binding-unmountable-platform`, `loom.ui-framework-unhostable`, `loom.<framework>-deployable-missing-ui`, `loom.platform-knob-out-of-menu`; `loom.top-level-domain-needs-single-system`, `loom.duplicate-theme-block` (`composition.ts`); `checkTheme` + `loom.a11y-theme-contrast` (`ui.ts`, `a11y.ts`); `checkI18nBlock` — `loom.i18n-source-invalid`, `loom.i18n-duplicate` (`ui.ts`, `ddd-validator.ts`); `loom.duplicate-host-port`, `loom.duplicate-service-slug`, `loom.channelsource-unbound`, `loom.deployable-channel-unrelated`, `loom.file-field-needs-object-storage` (`src/ir/validate/checks/system-checks.ts`); `loom.tenancy-*` (`tenancy.ts`) · **Docs:** [`../architecture.md`](../architecture.md), [`../platforms.md`](../platforms.md), [`../design-packs.md`](../design-packs.md), [`../tenancy.md`](../tenancy.md), [`../channels.md`](../channels.md)
 
 Everything below was generated from one scratch system (`system Shop` — one `Orders` context served by five backend deployables, one per platform, plus a React, a Feliz and a Flutter frontend) via `node bin/cli.js generate system shop.ddd -o out`. The compose stanzas and directory trees are excerpted verbatim from that run.
 
 ## `system`
 
-`'system' name=ID '{' members* '}'` — the top-level deployment grouping. Its member vocabulary (`SystemMember`) is: `subdomain`, `context`, `deployable`, `storage`, `resource`, `channelSource`, `timerSource`, `api`, `ui`, `theme`, `i18n`, `user`, `auth`, `capability`, a top-level `function`, and `test e2e`. Most of these are *also* admissible at file top level and fold into the project's single `system`; the exception that only parses **inside** `system { … }` is `timerSource`. Tenancy is declared in a subdomain (see [Tenancy](#tenancy-using-registry)).
+`'system' name=ID '{' members* '}'` — the top-level deployment grouping. Its member vocabulary (`SystemMember`) is: `subdomain`, `context`, `deployable`, `storage`, `resource`, `channelSource`, `timerSource`, `api`, `ui`, `theme`, `i18n`, `user`, a service principal `user Name { role: … }`, `roles`, `auth`, `capability`, a top-level `function`, and `test e2e`. Most of these are *also* admissible at file top level and fold into the project's single `system`; the exception that only parses **inside** `system { … }` is `timerSource`. Tenancy is declared in a subdomain (see [Tenancy](#tenancy-using-registry)).
 
 ```ddd
 system Shop {
@@ -30,15 +30,15 @@ No generated tab: `system` is a container; its members emit, it does not.
 ## `subdomain` & `context`
 
 ```
-Subdomain:      'subdomain' name=ID '{' (contexts | permissions)* '}'
+Subdomain:      'subdomain' name=ID '{' (contexts | permissions | sensitivity | tenancies)* '}'
 BoundedContext: 'context' name=ID header=DeclHeader? '{' members* '}'
 ```
 
-A `subdomain` is a **logical grouping** with no code of its own — it clusters `context`s (and an optional `permissions { … }` catalogue, [Auth](17-auth.md)). A `context` is the **bounded context**: it owns the domain declarations and is the unit a deployable hosts and an api derives from.
+A `subdomain` is a **logical grouping** with no code of its own — it clusters `context`s (and optional `permissions { … }` and `sensitivity { … }` catalogues, [Auth](17-auth.md), and the `tenancy using` block, [below](#tenancy-using-registry)). A `context` is the **bounded context**: it owns the domain declarations and is the unit a deployable hosts and an api derives from.
 
 | Lives in `subdomain` | Lives in `context` (`ContextMember`) |
 |---|---|
-| `context` children, `permissions { … }` | `enum`, `valueObject`, `aggregate`, `event`, `payload`/`command`/`query`/`response`/`error`, `repository`, `workflow`, `projection`, `criterion`, `retrieval`, `seed`, `channel`, `domainService`, `policy`, `commandHandler` / `queryHandler`, `filter` / `stamp` / `implements`, a hoisted `test … for <Aggregate>` |
+| `context` children, `permissions { … }`, `sensitivity { … }`, `tenancy using …` | `enum`, `valueObject`, `aggregate`, `event`, `payload`/`command`/`query`/`response`/`error`, `workflow`, `projection`, `criterion`, `retrieval`, `seed`, `channel`, `domainService`, `policy`, `commandHandler` / `queryHandler`, `filter` / `stamp`, a hoisted `test … for <Aggregate>` |
 
 ```ddd
 subdomain Sales {
@@ -790,14 +790,15 @@ TenancyEntry: kind=ID 'using' binding=MacroCall;
 TenantSource: 'user' '.' claim=[UserField] | ('header' | 'path') name=STRING;   // deployable `tenant:` clause
 ```
 
-A system-level declaration (a `SystemMember` **only** — it does not parse at file top level) naming which `user { … }` claim partitions the data and which aggregate is the tenant registry. Both halves are real cross-references: the claim resolves against the system's `user { … }` fields, the registry against the aggregates. At most one per system (`loom.tenancy-duplicate`); the claim must be a `string` (`loom.tenant-owned-claim-type`). A context that `has multitenancy` holds tenant data: every aggregate in it is `tenantOwned` (stamped + filtered) and every event carries an org. `is tenantOwned` marks one aggregate or event of another context the same way, and `is tenantRegistry` marks the flat registry, which lives outside a `has multitenancy` context (`loom.tenancy-registry-marked`). Every other aggregate is shared reference data, read by every org, with no marker.
+A subdomain member naming the tenant registry: the block lives in the subdomain that declares the registry (`loom.tenancy-block-registry-elsewhere`), a subdomain holds at most one (`loom.tenancy-block-duplicate`), and the block writes `is tenantRegistry` on the registry, so the author never marks it. Its entries bind an author's aggregate to a runtime concept: `membership using Member(…)` and `partnership using Partner(…)` (`loom.tenancy-entry-kind`, `loom.tenancy-entry-duplicate`, `loom.tenancy-entry-unknown-aggregate`). How a request names its org is the backend deployable's `tenant:` clause — `tenant: user.<claim>` (the token claim, a `string`: `loom.tenant-owned-claim-type`), `tenant: header "<name>"` or `tenant: path "<param>"`; a deployable that serves tenant data without one is `loom.tenancy-tenant-missing`. A context that `has multitenancy` holds tenant data: every aggregate in it is `tenantOwned` (stamped + filtered) and every event carries an org. `is tenantOwned` marks one aggregate or event of another context the same way. The registry lives outside a `has multitenancy` context (`loom.tenancy-registry-marked`). Every other aggregate is shared reference data, read by every org, with no marker.
 
 ```ddd
 system Shop {
   user { id: guid  tenantId: string }
   subdomain Sales {
+    tenancy using Org
     context Accounts {
-      aggregate Org is tenantRegistry { name: string }
+      aggregate Org { name: string }               // the registry
     }
     context Orders has multitenancy {
       aggregate Order { reference: string }        // tenant data

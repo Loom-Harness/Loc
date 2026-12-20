@@ -1,6 +1,6 @@
 # 5. Expressions
 
-The one expression language shared by invariants, derived fields, operation bodies, repository `find` filters, `criterion` predicates, projection `select` clauses, and page bodies. Every backend consumes the *same* fully-resolved `ExprIR` — names already carry a `refKind`, member accesses a `receiverType`, calls a `callKind` — so the only thing that differs across targets is leaf spelling: operator syntax, money arithmetic, and collection-op shape. This chapter shows that divergence directly.
+The one expression language shared by invariants, derived fields, operation bodies, `criterion` and `retrieval` predicates, projection `select` clauses, and page bodies. Every backend consumes the *same* fully-resolved `ExprIR` — names already carry a `refKind`, member accesses a `receiverType`, calls a `callKind` — so the only thing that differs across targets is leaf spelling: operator syntax, money arithmetic, and collection-op shape. This chapter shows that divergence directly.
 
 > **Grammar:** `Expression` (`Lambda` · `MatchExpr` · `TernaryExpr`), `OrExpr`..`MultiplicativeExpr`, `UnaryExpr`, `PostfixExpr` / `PostfixSuffix` (`MemberSuffix` / `CallSuffix`), `CallArg`, `PrimaryExpr` (`LiteralExpr`, `NowExpr`, `ThisRef`, `IdRef`, `NameRef`, `ParenExpr`, `ListLit`, `TemplateString` / `TemplateHole`, `PrimitiveConversion`, `BuilderCall`, `ObjectLit`), `MatchSubject` (`AwaitExpr`), `VariantArm` · **Validators:** `loom.ternary-condition` / `loom.ternary-branches`, `loom.intrinsic-*`, `loom.interp-format-unknown` / `loom.interp-format-invalid` / `loom.interp-hole-type` / `loom.interp-format-in-domain`, `loom.intrinsic-format-pattern`, `loom.duration-arity` / `loom.duration-arg-type`, `loom.distinct-non-scalar` / `loom.avg-non-numeric` / `loom.join-non-string` / `loom.reduction-non-comparable` / `loom.bare-collection-accessor`, `loom.collection-op-in-ui` / `loom.frontend-collection-op-unsupported`, `loom.user-visible-concat`, `loom.match-*`, `loom.money-literal-malformed`, `loom.unknown-name` / `loom.unknown-member` / `loom.unknown-user-claim`, `loom.call-arg-count` / `loom.call-arg-type` / `loom.call-arg-unknown` / `loom.call-arg-duplicate` (`src/language/validators/types.ts`, `temporal.ts`, `template.ts`, `match.ts`, `i18n-strings.ts`, `statements.ts`) · **Lowering:** [`lower-expr.ts`](../../src/ir/lower/lower-expr.ts); shared dispatch in [`_expr/target.ts`](../../src/generator/_expr/target.ts) · **Docs:** [`../stdlib.md`](../stdlib.md), [`../criterion.md`](../criterion.md), [`../language.md`](../language.md)
 
@@ -219,7 +219,7 @@ Decimal.compare(record.subtotal, Decimal.new("100.00")) == :gt
 ```
 ::: end
 
-Inside a repository `find … where subtotal > money("100.00")` the same predicate is pushed down to the query layer instead — `gt(schema.orders.subtotal, "100.00")` (Drizzle), `x.Subtotal > 100.00m` (EF), `where e.subtotal > 100.00` (JPQL), `OrderRow.subtotal > Decimal("100.00")` (SQLAlchemy), `where: record.subtotal > 100.00` (Ecto). Java division emits `divide(r, MathContext.DECIMAL128)` (a bare `BigDecimal.divide` throws on non-terminating expansions), and the `==`/`!=`/`<`… set maps to `compareTo(...) </==/> 0`; Elixir native code maps `<=` to `Decimal.compare(...) in [:lt, :eq]`.
+Inside a `criterion … = this.subtotal > money("100.00")` the same predicate is pushed down to the query layer instead — `gt(schema.orders.subtotal, "100.00")` (Drizzle), `x.Subtotal > 100.00m` (EF), `where e.subtotal > 100.00` (JPQL), `OrderRow.subtotal > Decimal("100.00")` (SQLAlchemy), `where: record.subtotal > 100.00` (Ecto). Java division emits `divide(r, MathContext.DECIMAL128)` (a bare `BigDecimal.divide` throws on non-terminating expansions), and the `==`/`!=`/`<`… set maps to `compareTo(...) </==/> 0`; Elixir native code maps `<=` to `Decimal.compare(...) in [:lt, :eq]`.
 
 ## Comparison, logical & unary
 
@@ -583,7 +583,7 @@ aggregate Product {
 criterion ProductsTaggedWith(t: Tag id) of Product = tags.contains(t)
 ```
 
-The `tags.contains(t)` filter, run as `Products.all(ProductsTaggedWith(t))` (see [Repositories](10-repositories-and-queries.md)):
+The `tags.contains(t)` filter, run as `Product.all(ProductsTaggedWith(t))` (see [Repositories](10-repositories-and-queries.md)):
 
 ::: tabs backend
 == node
@@ -888,4 +888,4 @@ Four identifiers resolve specially in expression position, plus the implicit `th
 
 ---
 
-Filters in repository `find` clauses, criteria, and projections are this same expression language under a different validator lens (they must be *queryable* — translatable to SQL/Ecto; a non-queryable predicate is `loom.find-where-not-queryable` / `loom.retrieval-where-not-queryable` / `loom.projection-where-not-queryable`, one code per read surface). See [`../criterion.md`](../criterion.md) for the predicate-specification surface and the queryability rules; [Statements](06-behavior-and-statements.md) for the `:=` / `+=` / `let` / `emit` forms that expressions appear inside.
+Filters in criteria, retrievals and projections are this same expression language under a different validator lens (they must be *queryable* — translatable to SQL/Ecto; a non-queryable retrieval or projection predicate is `loom.retrieval-where-not-queryable` / `loom.projection-where-not-queryable`, one code per read surface). See [`../criterion.md`](../criterion.md) for the predicate-specification surface and the queryability rules; [Statements](06-behavior-and-statements.md) for the `:=` / `+=` / `let` / `emit` forms that expressions appear inside.

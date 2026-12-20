@@ -18,11 +18,10 @@ Design record: [`proposals/multi-tenancy-design-note.md`](https://github.com/Loo
 [D-TENANCY-FLAT](decisions/D-TENANCY-FLAT.md).
 
 > **Target (coming).** The rest of this page describes the compiler as it is. The destination, with its status column, is [`target-language.md`](target-language.md) section 8:
-> - `tenancy by user.<claim> of <Registry>` becomes one block in the subdomain that owns the registry, `tenancy using <Registry> { membership using …  partnership using … }`. The block writes `is tenantRegistry` and the membership capability, so neither is authored, and the claim half is the deployable's `tenant: user.<claim>`. `tenancy by` and `tenancy of` are refused with an error that points to the block.
-> - A context joins with `has multitenancy` (`has multitenancy(Labs)` when the system has several tenancies); a deployable serves one tenancy.
-> - One word, tenant: `organizationContext.org` becomes `currentTenant`, `x-org-context` becomes `x-tenant-context`, `operatingOrg` becomes `operatingTenant`, `in { org: … }` becomes `in { tenant: … }`.
+> - A system may declare several tenancies; a context names the one it joins (`has multitenancy(Labs)`), and a deployable serves one tenancy.
+> - One word, tenant: the operating tenant is `currentTenant` (`with currentTenant = x { … }`), the switch header `x-tenant-context`, the caller field `operatingTenant`, and a test names its tenant with `in { tenant: … }`.
 > - `AccessRecord` is built in, like `DeadLetter`: the author writes only its read gate.
-> - Tenants are linked by `partnership using Partner(manage: …)`: two rows, one in each tenant, linked while both exist, written and removed by an admin or the seed. A plain `has sharing` stays in the tenant; `has sharing(partners: Partner)` reaches linked tenants, and a cross-tenant emit passes while the tenants are linked.
+> - The sharing macro is `has sharing` / `has sharing(partners: Partner)`.
 
 ## Surface
 
@@ -397,7 +396,7 @@ The tenant fields only ever come from a capability the model names: a context's
 | `loom.removed-cross-tenant` | an aggregate or event header, or a policy rule, carries the word `crossTenant`; drop it — data outside a `has multitenancy` context is shared, and a policy rule widens across orgs only through a share record or the registry rung | error |
 | `loom.tenancy-claim-type-mismatch` | the claim's type can't bind against the registry's `ids` type (see the id-vs-claim rule above) | error |
 | `loom.tenant-owned-claim-type` | a `tenantOwned` aggregate exists but the claim isn't `string` (the capability's field is `tenantId: string`; a `guid` claim mis-compiles typed backends — declare the claim `string`, guid values round-trip as text) | error |
-| `loom.tenancy-filter-bypass` | a read (`find` / query-time `projection` / inline `Repo.all`) whose `ignoring` clause drops the tenant floor or the registry self-scope — see [`ignoring` and the tenant filter](#ignoring-and-the-tenant-filter). Independent of `auth { enforcement: }` | warning |
+| `loom.tenancy-filter-bypass` | a read (`find` / query-time `projection` / inline `<Agg>.all`) whose `ignoring` clause drops the tenant floor or the registry self-scope — see [`ignoring` and the tenant filter](#ignoring-and-the-tenant-filter). Independent of `auth { enforcement: }` | warning |
 | `loom.tenancy-folded-projection-mixed` | a folded projection over a shared (org-less) event AND a tenant event — see [Folded projections](#folded-projections--rows-carry-the-events-tenant); split it in two | error |
 | `loom.tenancy-orgless-gate` | a gate on org-less rows (a shared aggregate's policy gates, row rules and `requires`; an org-less workflow's instance read gate; the dead letters once some can have no org) reading `currentUser.role` or `organizationContext` — see [An event's org and shared data](#an-events-org-and-shared-data) | error |
 | `loom.tenancy-orgless-ref` | a shared aggregate or event holding an `X id` (in a list, an optional or a value object) of a `tenantOwned` aggregate — see [An event's org and shared data](#an-events-org-and-shared-data) | error |
@@ -735,7 +734,7 @@ writes in exactly the tenant its event came from.
 A `timerSource` tick has no originating request and therefore **no
 tenant** — a tenant-owned read in a timer-driven reactor would match nothing —
 so it must be explicitly cross-tenant: widen the read with `ignoring
-tenantOwned` (`Repo.all(C) ignoring tenantOwned`, `Repo.getBy(…) ignoring
+tenantOwned` (`<Agg>.all(C) ignoring tenantOwned`, `<Agg>.getBy(…) ignoring
 tenantOwned`), or `loom.timer-tenant-read` (error) refuses it.
 
 ```ddd
@@ -841,7 +840,7 @@ differ, the emit crosses orgs, and it passes only while they are partners:
 `x` holds a partner row naming the sending org, as the rows stand inside the
 emitting transaction. Between orgs that are not partners the emit is refused
 (403) and the body's work rolls back. A block entered from no org (a timer
-tick, a `crossTenant` reaction) sends from no org, so nothing is checked.
+tick, a reaction to a shared event) sends from no org, so nothing is checked.
 
 The event keeps the org it was raised in: its delivery row, its reactions and
 its channel envelope run in `x`, although the block has closed by the time the

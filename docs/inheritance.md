@@ -36,10 +36,9 @@ resource partiesState {
 ```
 
 - **`abstract aggregate <Name>`** — a base that is never instantiated directly.
-  It owns no table, repository, controller, or routes. It may declare fields
+  It owns no table, controller, or routes. It may declare fields
   (and derived getters); it may **not** declare lifecycle behaviour
-  (`create` / `operation`) or a `repository` (`loom.abstract-aggregate-behavior`,
-  `loom.abstract-repository`).
+  (`create` / `operation`, `loom.abstract-aggregate-behavior`).
 - **`aggregate <X> extends <Base>`** — a concrete subtype. `<Base>` must be an
   `abstract aggregate` in the same context (`loom.extends-non-abstract`,
   `loom.extends-self`).
@@ -110,7 +109,7 @@ is destructive (its rows lose their type), so it needs `--allow-destructive`.
 ### Polymorphic reads (`find all <Base>`)
 
 Both strategies provide a polymorphic read home that returns the union of all
-concrete subtypes. The abstract base owns no repository, so the reader is emitted
+concrete subtypes. The abstract base has no rows of its own, so the reader is emitted
 per backend as infrastructure.
 
 The contract is **one native read**: every row comes back as
@@ -350,7 +349,6 @@ the 409 and the cross-concrete 201 on all five SQL backends.
 | `loom.inheritance-modifier-misplaced` | an `inheritanceUsing:` entry for an aggregate that is neither an abstract base nor a subtype |
 | `loom.abstract-aggregate-behavior` | an abstract base declares `create` / `operation` lifecycle behaviour |
 | `loom.abstract-aggregate-contains` | an abstract base declares `contains` — the base owns no repository and concretes do not inherit its parts, so the part's table would have no reader and no writer. Declare the containment on each concrete instead |
-| `loom.abstract-repository` | a `repository` targets an abstract base |
 | `loom.polymorphic-id-ref-unsupported` | a `<Base> id` reference to an `ownTable` (TPC) base |
 | `loom.unique-tpc-not-hierarchy-wide` | **warning** — an `ownTable` (TPC) base with two or more concretes declares `unique (…)`. Each concrete table enforces the key on its own, but nothing spans the sibling tables (see [below](#unique-keys-on-a-tpc-base--loomunique-tpc-not-hierarchy-wide)) |
 | `loom.es-tph-forced-own-table` | a document / embedded concrete under a TPH base must carry an `ownTable` entry (D-EMBEDDED-TPH); an event-sourced concrete is `ownTable` by derivation |
@@ -427,13 +425,12 @@ standalone entity type with filters of its own.
 ## Deferred (gated, not emitted)
 
 - **Mixed strategy (proposal Pattern 3)** — a per-concrete `inheritanceUsing: { <Agg>: ownTable }` entry
-  override of a TPH base, and the `UNION ALL` `find all <Base>` it would require,
+  override of a TPH base, and the `UNION ALL` polymorphic read it would require,
   are rejected (`loom.tph-own-override-unsupported`,
   `loom.polymorphic-id-ref-mixed-strategy`).
-- **`contains` on a TPH concrete (proposal Pattern 4)** — now **supported**: the
+- **`contains` on a TPH concrete (proposal Pattern 4)** — **supported**: the
   part emits its own table FK'd to the shared base table (TPT-via-`contains`,
-  since a TPH concrete's id is the shared-table row id); `loom.tph-contains-unsupported`
-  is no longer emitted. TPC concretes are unaffected — each is a standalone table
+  since a TPH concrete's id is the shared-table row id). TPC concretes are unaffected — each is a standalone table
   and its parts join normally.
 - **TPH on React** — N/A; the frontend consumes the concrete wire shapes, it
   does not own storage. TPH ships on node/Hono (`kind` column), .NET (EF Core

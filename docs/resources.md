@@ -494,7 +494,7 @@ container per service; scaling either by hand (editing the manifest,
 keeping one instance there is the operator's job.
 
 The node read, for `Item is tenantOwned` and a `cost` masked unless
-`currentUser.role == "manager"`:
+`currentUser.role == manager`:
 
 ```ts
 // <api>/item.routes.ts — GET /{id}

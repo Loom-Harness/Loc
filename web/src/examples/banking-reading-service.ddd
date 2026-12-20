@@ -1,7 +1,7 @@
 // Domain-services rev.4 Slice 1 — the `reading` tier on TS / Hono (trailblazer).
 //
 // `Registration.isEmailAvailable` is a READING-tier domainService: it runs a
-// read-only repository query (`Accounts.findBy(holder: …)`), so its generated declaration
+// read-only repository query (`Account.findBy(holder: …)`), so its generated declaration
 // takes a read-port handle (`accounts: AccountRepository`) that the orchestrating
 // `RegisterAccount` workflow constructs and supplies.  `FeeQuote` is a PURE
 // service (no handle — byte-identical to the pre-rev.4 shell).

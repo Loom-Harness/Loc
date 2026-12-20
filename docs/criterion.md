@@ -8,51 +8,45 @@ the DSL. It names a cross-aggregate domain rule ("active customer",
 place instead of being inlined and duplicated across `where` clauses and
 guards.
 
-> **Status.** This ships the *core* of
-> [`docs/old/proposals/criterion.md`](https://github.com/Loom-Harness/Loc/blob/cadbe3ba12fb833565704cb9d628c8f41b2090a8/docs/old/proposals/criterion.md): the
-> `criterion` declaration, body validation, and **inline use** in every
-> existing boolean-expression position. A criterion referenced by a
-> [`retrieval`](#reification-retrieval-criteria)'s or a `find`'s
-> `where` additionally **reifies** — it emits a named, constructed
-> predicate object on every backend rather than dissolving at compile time
-> (see "Reification" below). `when <predicate>` operation guards with their
-> auto-exposed side-effect-free `GET /<plural>/{id}/can_<op>` endpoints are
-> **shipped on all five backends** — node / .NET / python / elixir / java (a
-> false gate → 409 Disallowed; the companion returns `{ allowed }`).
-> `Repo.all(<Criterion>, page?)` from workflow bodies is **shipped on every
-> backend** — it desugars to a synthetic `findAllBy<Criterion>` retrieval (the
-> enrich pass materialises it from the context's criteria), so it rides the
-> existing retrieval pipeline.  `Repo.all(<Retrieval>(args), page?)` runs a
-> named retrieval the same way.  A criterion and a retrieval may not share a
-> name in one context (`loom.criterion-retrieval-name-clash`, an error), so
-> `all(<Name>)` always means exactly one of them.  Ordering is the `sort:`
-> argument — `Repo.all(<Criterion>, sort: [placedAt desc], page?)` — or a
-> named `retrieval`'s `sort:` ([D-REPO-VERBS](decisions/D-REPO-VERBS.md); the anonymous
-> `retrieval { … }` literal is gone).  A repository declares **no reads of its
-> own** — `find` declarations are removed ([D-FINDDECL-REMOVED](decisions/D-FINDDECL-REMOVED.md);
-> a leftover `find` is a parse error).  A list read is a criterion (or a
-> named `retrieval`) passed to `all`, exposed with `pagedHandler(of: …)` +
-> `pagedRoute(of: …)` when a client must call it; a single-row read over
-> a declared `unique (…)` key is `Repo.getBy(<col>: v)` / `Repo.findBy(…)`
-> ([D-REPO-KEY-LOOKUP](decisions/D-REPO-KEY-LOOKUP.md)), and over any other predicate a
-> criterion read with `Repo.find(<Criterion>)` (exposed with `getHandler`).  The
-call sites at `find(C)`.  The
-> single-result `Repo.find(<Criterion>)` is **shipped on every backend** as the
-> source of an `if let` workflow statement — `if let x = Repo.find(<Criterion>)
+> **Status.** The `criterion` declaration, body validation and **inline
+> use** in every boolean-expression position ship on every backend
+> (design record:
+> [`docs/old/proposals/criterion.md`](https://github.com/Loom-Harness/Loc/blob/cadbe3ba12fb833565704cb9d628c8f41b2090a8/docs/old/proposals/criterion.md)).
+> A criterion referenced by a [`retrieval`](#reification-retrieval-criteria)'s
+> `where` or passed to a read additionally **reifies** — it emits a named,
+> constructed predicate object on every backend rather than dissolving at
+> compile time (see "Reification" below). `when <predicate>` operation guards
+> with their side-effect-free `GET /<plural>/{id}/can_<op>` endpoints ship on
+> all five backends (a false gate → 409 Disallowed; the companion returns
+> `{ allowed }`). An aggregate is read through its own name: `Order.all(<Criterion>,
+> page?)` desugars to a synthetic `findAllBy<Criterion>` retrieval (the enrich
+> pass materialises it from the context's criteria), and
+> `Order.all(<Retrieval>(args), page?)` runs a named retrieval the same way. A
+> criterion and a retrieval may not share a name in one context
+> (`loom.criterion-retrieval-name-clash`, an error), so `all(<Name>)` always
+> means exactly one of them. Ordering is the `sort:` argument —
+> `Order.all(<Criterion>, sort: [placedAt desc], page?)` — or a named
+> `retrieval`'s `sort:` ([D-REPO-VERBS](decisions/D-REPO-VERBS.md)). There are
+> no declared finds ([D-FINDDECL-REMOVED](decisions/D-FINDDECL-REMOVED.md)): a
+> list read is a criterion (or a named `retrieval`) passed to `all`, exposed with
+> `pagedHandler(of: …)` + `pagedRoute(of: …)` when a client must call it; a
+> single-row read over a declared `unique (…)` key is `Order.getBy(<col>: v)` /
+> `Order.findBy(…)` ([D-REPO-KEY-LOOKUP](decisions/D-REPO-KEY-LOOKUP.md)), and
+> over any other predicate a criterion read with `Order.find(<Criterion>)`
+> (exposed with `getHandler`). The single-result `find(<Criterion>)` is the
+> source of an `if let` workflow statement — `if let x = Customer.find(<Criterion>)
 > { … } else { … }` — which binds the first match (non-null) in the then-branch
-> and runs `else` on no match, and bound by a plain `let`
-> (`let c = Customers.find(ByEmail(e))` binds `Customer?`).  Both ride the same
+> and runs `else` on no match, and is bound by a plain `let`
+> (`let c = Customer.find(ByEmail(e))` binds `Customer?`). Both ride the same
 > shared `findAllBy<Criterion>` retrieval as `findAll`, capped at one row, so no
-> public endpoint leaks.  A composed
-> anonymous `where:` and the `from <Criterion>(args)` parameter binding are
-> **not yet shipped**.
+> public endpoint leaks.
 
 A criterion body may quantify over another aggregate of the same context with
 `exists <Aggregate> [for write] as <row> where <predicate>`, which every backend
 compiles to a correlated SQL `EXISTS` subquery carrying that aggregate's own read
 scope (and, with `for write`, its write scope). A criterion inlined into an
 operation's `when` keeps its `exists`: the handler evaluates it as a single-row
-read on the quantified aggregate's repository. See
+read on the quantified aggregate. See
 [the queryable subset](language-reference/10-repositories-and-queries.md#exists--quantifying-over-another-aggregate).
 
 A criterion or retrieval may take the built-in audit store as its candidate: in `of` position the keyword `AuditEntry` names the aggregate, not the history record (`criterion DisclosuresOf(row: string) of AuditEntry = targetId == row && kind != change`, read with `AuditEntries.all(DisclosuresOf(id))`).
@@ -161,7 +155,7 @@ involved; criteria ride the existing `where`→SQL path on every backend.
 
 There are positions where a criterion is **not** dissolved into its host:
 when a [`retrieval`](https://github.com/Loom-Harness/Loc/blob/cadbe3ba12fb833565704cb9d628c8f41b2090a8/docs/old/proposals/retrieval.md)'s `where` (including the
-retrieval a `Repo.all(<Criterion>)` / `find(<Criterion>)` runs) is *exactly* a
+retrieval an `Order.all(<Criterion>)` / `find(<Criterion>)` runs) is *exactly* a
 named criterion reference. There the
 criterion **reifies** — the backend emits a named, constructed predicate
 object (the Specification pattern made real in generated code) that the
@@ -224,16 +218,11 @@ and workflow calls are already excluded by the grammar.
 
 ## Advisories — the compiler steers you toward criteria
 
-One **error** and one **warning** steer you toward the criterion / retrieval /
-index model:
+One **warning** steers you toward the criterion / retrieval / index model:
 
 | Code | Fires when | Steers you to |
 |---|---|---|
-| `loom.list-find-removed` (error) | A `repository` declares a `find` returning a collection (`: T[]` / `T paged`) other than `find all` — a bespoke list finder accreting on the repo. | Pass a criterion to `all` (`Repo.all(<Criterion>(args))`) or name a `retrieval` instead; put it on the wire with `pagedHandler(of: <it>)` on the context and `pagedRoute(of: <it>)` on the api. A unique-key reconstitution find returning a single `T` / `T?` stays fine. |
-| `loom.index-suggestion` (warning) | A field is read on a query filter — a `find … where`, a reified `filter`, a `criterion` body or a `retrieval`'s `where` — but has no index. | Add `index: <Agg>.<field>` on the aggregate's `kind: state` resource — the column then shows up in the migration. |
-
-> The index suggestion follows the migration: a `find … where` rewritten as a
-> `criterion` + `retrieval` keeps earning the same `loom.index-suggestion`.
+| `loom.index-suggestion` (warning) | A field is read on a query filter — a reified `filter`, a `criterion` body or a `retrieval`'s `where` — but has no index. | Add `index: <Agg>.<field>` on the aggregate's `kind: state` resource — the column then shows up in the migration. |
 
 The intent is "pit of success": the compiler notices a performance smell in a
 DDD model — an unusual and welcome nudge — and points at the idiomatic fix
@@ -246,4 +235,4 @@ before it becomes a slow query in production.
 - [`docs/old/proposals/reified-criteria.md`](https://github.com/Loom-Harness/Loc/blob/cadbe3ba12fb833565704cb9d628c8f41b2090a8/docs/old/proposals/reified-criteria.md) —
   the Specification-reification design (shipped for retrieval criteria;
   the remaining-work register for `find` / capability-filter reification).
-- [`docs/workflow.md`](workflow.md) — repository finds.
+- [`docs/workflow.md`](workflow.md) — reads in workflow bodies.

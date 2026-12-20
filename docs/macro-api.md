@@ -97,7 +97,7 @@ Note that `requires` is admissible as a macro-arg NAME (and only there —
 `MacroArgName` in the grammar), so the parameter can be spelled with the
 same word the gate itself uses.
 
-A user-typed `with myMacro(target: NonExistent)` errors at parse
+A user-typed `has myMacro(target: NonExistent)` errors at parse
 time with the same "no such X" diagnostic any other reference would.
 
 ## `expand(ctx)` — the body

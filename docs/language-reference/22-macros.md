@@ -56,7 +56,7 @@ Thirteen macros ship in [`src/macros/stdlib/`](../../src/macros/stdlib/), regist
 | `softDeleteByDefault` | `context` | — | `is softDeletable` + `has softDelete` on every child aggregate |
 | `dashboard` | `context` | — | one singleton query-time `projection` per aggregate (row count + a sum per numeric/money field, and a per-day series when a date field exists) |
 | `handlers` | `context` | — | the contract records (`command`/`query`/`response`) + a `commandHandler`/`queryHandler` per operation, create, find and get-by-id read, a `can<Op><Agg>` permission query per operation whose gates read no parameter, and an unrouted `List<Aggs>` paged handler per single-table relational aggregate |
-| `pagedHandler` | `context` | `of: Criterion \| Retrieval`, `requires?: Policy` | a paged `queryHandler` over the read-only port (`Repo.all(<read>)`), optionally gated |
+| `pagedHandler` | `context` | `of: Criterion \| Retrieval`, `requires?: Policy` | a paged `queryHandler` over the read-only port (`Agg.all(<read>)`), optionally gated |
 | `getHandler` | `context` | `of: Criterion \| Aggregate`, `key?: string`, `requires?: Policy` | a single-row `queryHandler` answering a criterion's first match or a unique key's row, 404 on a miss, optionally gated |
 | `routes` | `api` | `of: Subdomain` | one `route` per handler `handlers` emits for the subdomain |
 | `pagedRoute` | `api` | `of: Criterion \| Retrieval` | the `GET …/projections/<read>` route binding to `pagedHandler`'s handler |
@@ -359,7 +359,7 @@ context Sales has handlers {
 == expanded
 ```ddd
 commandHandler CloseOrder(cmd: CloseOrderCommand): Order or Unsettled {
-  let o = OrderRepo.get(cmd.id)
+  let o = Order.get(cmd.id)
   let r = o.close()
   match r {
     Order v => { return v }

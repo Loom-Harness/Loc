@@ -71,19 +71,18 @@ context Sales {
 | `precondition Expr` | Workflow-level guard.  Failure → 422 (`DomainException` / `DomainError`) — RS-15. |
 | `requires Expr` | Authorization guard.  Same syntactic shape as `precondition`, but failure → 403 (`ForbiddenException` / `ForbiddenError`).  Use this for `currentUser`-based permission checks; use `precondition` for business-rule checks. |
 | `let x = Agg.create(field: expr, ...)` | Factory call (named or positional arguments).  Written at the workflow's one write point. |
-| `let x = Repo.get(idExpr)` | Load by id; throws `AggregateNotFound` (→ 404) if missing.  Result is non-nullable. |
-| `let x = Repo.<find>(args)` | Call any repo-declared find whose return is a single non-nullable aggregate.  A plain `let` can't bind an array result. |
-| `let x = Repo.find(<Criterion>)` / `Repo.find(id)` / `Repo.findBy(<col>: v)` / a `T?` find | An **optional** read: `x` is `T?` — the first match, or none.  Read it through a null test (`precondition x != null`, `x ?? y`) or narrow it with `if let`; a member read or an op-call on it before that is `loom.nullable-receiver`. |
-| `let xs = Repo.all(<Retrieval>(args), page?)` / `let xs = Repo.all(<Criterion>, page?)` | Bind an aggregate **array**; consumable only by a `for` loop. |
+| `let x = Agg.get(idExpr)` | Load by id; throws `AggregateNotFound` (→ 404) if missing.  Result is non-nullable. |
+| `let x = Agg.find(<Criterion>)` / `Agg.find(id)` / `Agg.findBy(<col>: v)` | An **optional** read: `x` is `T?` — the first match, or none.  Read it through a null test (`precondition x != null`, `x ?? y`) or narrow it with `if let`; a member read or an op-call on it before that is `loom.nullable-receiver`. |
+| `let xs = Agg.all(<Retrieval>(args), page?)` / `let xs = Agg.all(<Criterion>, page?)` | Bind an aggregate **array**; consumable only by a `for` loop. |
 | `for x in xs { ... }` | Iterate an aggregate array, binding each element to `x`; each iteration's changes are written at the workflow's one write point, in iteration order. |
-| `if let x = Repo.find(<Criterion>) { ... } else { ... }` / `if let x = Repo.findBy(<col>: v, ...) { ... }` / `if let x = Repo.find(id) { ... }` / `if let x = y { ... }` | Look up a **single** aggregate by criterion (the shared `findAllBy<Criterion>` retrieval, capped at one row), by a declared `unique (…)` key (`findBy`), by id (`findById`), or through a declared optional `find` (`T?`) — or narrow an optional binding `y` already in scope (no second read).  `x` is bound (non-null) only in the then-branch; `else` runs on no match.  `else` is optional. |
+| `if let x = Agg.find(<Criterion>) { ... } else { ... }` / `if let x = Agg.findBy(<col>: v, ...) { ... }` / `if let x = Agg.find(id) { ... }` / `if let x = y { ... }` | Look up a **single** aggregate by criterion (the shared `findAllBy<Criterion>` retrieval, capped at one row), by a declared `unique (…)` key (`findBy`), by id (`findById`) — or narrow an optional binding `y` already in scope (no second read).  `x` is bound (non-null) only in the then-branch; `else` runs on no match.  `else` is optional. |
 | `if cond { ... } else if cond { ... } else { ... }` | Branch on a boolean.  Each branch is its own scope; the rows the taken branch changes (its own bindings and the ones declared before the `if`) are written at the workflow's one write point, and a row it leaves alone is not written.  `else` is optional. |
 | `notFound` / `notFound "detail"` | End the body with the standard ProblemDetails 404 — the same response a `get` miss produces.  Workflow / handler bodies only (`loom.not-found-placement`), last in its block (`loom.not-found-unreachable`).  The canonical home is the `else` of an `if let`; see below. |
 | `name.opName(args)` | Invoke a public operation on a let-bound aggregate.  The op's own preconditions / invariants run inside that call. |
 | `let x = expr` | Plain expression binding. |
 | `emit EventName { field: expr, ... }` | Workflow-level event.  Event must be declared in the same context.  A durable one writes its outbox rows in the workflow's commit; the rest drain through `IDomainEventDispatcher` after it. |
 
-Every `Repo.…` form above names a repository of the workflow's **own
+Every `Agg.…` form above reads an aggregate of the workflow's **own
 context** — see below.
 
 ### A `when`-gated operation in a `for` loop is gated per row
@@ -119,26 +118,26 @@ already `Breached`, and the first of them would abort the sweep.
 
 ### Repositories are context-local — `loom.workflow-cross-context-repository`
 
-A workflow orchestrates the aggregates of ONE bounded context.  Naming a
-repository declared in another context is an error
+A workflow orchestrates the aggregates of ONE bounded context.  Reading an
+aggregate declared in another context is an error
 (`loom.workflow-cross-context-repository`), even when both contexts ride the
 same deployable and share one transaction:
 
-A fragment, deliberately REJECTED — `Technicians` is declared in `context
+A fragment, deliberately REJECTED — `Technician` is declared in `context
 Directory`, while the workflow is in `context Dispatch`:
 
 ```ddd
 workflow scheduleWorkOrder transactional {
   create(workOrderId: WorkOrder id, assignTo: Technician id) {
-    let tech = Technician.get(assignTo)   // ERROR — `Technicians` is Directory's
+    let tech = Technician.get(assignTo)   // ERROR — `Technician` is Directory's
     let wo   = WorkOrder.get(workOrderId) // fine — Dispatch's own
     wo.assign()
   }
 }
 ```
 
-Lowering resolves a `let` read against the enclosing context's repositories
-alone, so a foreign name never becomes a repository load at all;
+Lowering resolves a `let` read against the enclosing context's aggregates
+alone, so a foreign name never becomes a load at all;
 `loom.workflow-cross-context-repository` refuses it before a backend renders a receiver it never defines.
 
 Reach the other context at its **public surface** instead — the same two
@@ -146,8 +145,7 @@ sanctioned crossings [`domain-services.md`](domain-services.md#cross-context-dat
 names: call `Directory`'s api through a `resource { kind: api }` binding, or
 consume `Directory`'s published events.  To use event-fed data **inside a
 workflow**, fold the events into a local **replica aggregate** and read that
-through its repository — a workflow loads data only through its own context's
-repositories:
+by its own name — a workflow loads only its own context's aggregates:
 
 ```ddd
 aggregate TechReplica { tech: Technician id immutable  unique (tech)  skills: string[] }
@@ -172,7 +170,7 @@ one transaction, they belong in the same context.
 
 ### `if let` — single-result criterion lookup
 
-`Repo.find(<Criterion>)` is the single-result sibling of `Repo.all`: it
+`Agg.find(<Criterion>)` is the single-result sibling of `Agg.all`: it
 returns an optional aggregate.  A workflow body has no standalone way to bind
 or branch on a nullable, so the lookup and the branch are one construct —
 `if let`:
@@ -195,15 +193,15 @@ Both `find` and `all` over one criterion share a single internal
 end of their branch.
 
 The source may also be a **natural-key read** — `if let o =
-Orders.findBy(code: c.code) { … }` over an aggregate declaring `unique (code)`
+Order.findBy(code: c.code) { … }` over an aggregate declaring `unique (code)`
 ([chapter 10](language-reference/10-repositories-and-queries.md#natural-key-reads--getby--findby)).
 The generated code calls the repository's `findByCode` method (derived from the
 call; no retrieval is synthesised) and branches on presence, exactly as above;
 the same form works in a `commandHandler` / `queryHandler` body, and a trailing
-`ignoring …` widens the read.  `if let o = Orders.find(c.oid) { … }` reads
+`ignoring …` widens the read.  `if let o = Order.find(c.oid) { … }` reads
 by id.  Any other source (`get`, `getBy`, a binding that is not optional)
 is `loom.iflet-bad-source`.  A row the body must have reads with
-`let o = Orders.getBy(code: c.code)` — a miss answers the standard 404.
+`let o = Order.getBy(code: c.code)` — a miss answers the standard 404.
 
 A criterion read has no uniqueness guarantee, so there is no must-exist
 `get(<Criterion>)`.  A body that needs the row spells the miss: `notFound`
@@ -527,12 +525,12 @@ inside a payload.
     await lines.save(l);
   }
   ```
-- **Loaded aggregates** (`Repo.get` etc.) are saved only if at
+- **Loaded aggregates** (`Order.get` etc.) are saved only if at
   least one operation was invoked on them inside the workflow body.
-- **There is no save statement.**  An explicit `Repo.save(x)` (or
+- **There is no save statement.**  An explicit `Order.save(x)` (or
   `insert` / `update` / `add` / `commit`) in a workflow or handler body
   is an error, `loom.workflow-explicit-save`: the exit save above is the
-  one way a body persists.  `Repo.remove(x)` is the
+  one way a body persists.  `Order.remove(x)` is the
   one repository write a body states, and the removed aggregate is not
   saved again on the way out.
 - **State needs a key.**  A command `create` that assigns workflow state

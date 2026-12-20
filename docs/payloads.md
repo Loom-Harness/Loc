@@ -258,7 +258,7 @@ aggregate Cart has crud { name: string }
 
 A page that reads such a list through `QueryView` pages on the client; a
 `queryHandler … paged` over a document aggregate still answers the envelope,
-paged by the repository's synthesised find. Clients and generated pages are typed
+paged by the synthesised list read. Clients and generated pages are typed
 from the declared contract, so a change of `shape:` regenerates both sides
 together; a hand-written client that read `items` off the list must be updated
 when the binding flips an aggregate to `document` or `embedded`.
@@ -285,7 +285,7 @@ aggregate Order {
 }
 ```
 
-(A repository read never returns a union — see [Union finds are removed](#union-finds-are-removed) below.)
+(An aggregate read never returns a union — see [Reads answer `T?` or 404](#reads-answer-t-or-404) below.)
 
 **Named `payload Foo = A or B`** — declared up front, reusable, identity by name:
 
@@ -312,7 +312,7 @@ data:
 The variant **tag** is the variant type's name (`Order`, `NotFound`, `none`, …).
 All five backends derive this shape from one resolver, so the wire is identical
 by construction. This tagged form is emitted for **exception-less operation
-returns** — *not* repository finds (next):
+returns** — *not* aggregate reads (next):
 
 | Backend | union emission |
 |---|---|
@@ -347,14 +347,12 @@ in `src/generator/_payload/union-wire.ts`, and is gated by
 `test/conformance/op-union-openapi-parity.test.ts`. (Elixir names its modules
 upper-first: `StringOrNotFoundSuccess`.)
 
-### Union finds are removed
+### Reads answer `T?` or 404
 
-A repository `find` once returned the absence shape `Order or NotFound` /
-`Order option`, answered untagged at a status code.  `find` declarations are
-removed ([D-FINDDECL-REMOVED](decisions/D-FINDDECL-REMOVED.md)) and the 2026-10-25 ruling dropped
-the shape: a miss is `T?` (`findById` / `findBy` / `find(<Criterion>)`), and a
-must-exist read (`getById` / `getBy`) answers the standard ProblemDetails
-`404`.  The tagged `oneOf` is the union wire, for operation returns.
+An aggregate read never returns a union ([D-FINDDECL-REMOVED](decisions/D-FINDDECL-REMOVED.md)):
+a miss is `T?` (`find` / `findBy` / `find(<Criterion>)`), and a must-exist read
+(`get` / `getBy`) answers the standard ProblemDetails `404`.  The tagged `oneOf`
+is the union wire, for operation returns.
 
 ### Precedence
 
@@ -418,8 +416,7 @@ position table is in
 | `loom.union-variant-not-carrier` | A `slot` variant — every variant must be a carrier type. |
 | `loom.union-position` | An inline `or` union outside an operation return, or outside a `commandHandler` / `queryHandler` result, or a workflow `create` result with an `error` variant (a payload field included); a named union outside a `create` / handler parameter or a union variant. |
 | `loom.transport-type-position` | An event or payload record named as a type outside a transport boundary (a workflow `create`, a handler's contract, a union variant) — a stored field or a domain signature. |
-| `loom.union-find-shape-unsupported` | A union find that isn't the absence shape `Agg or <error>` / `Agg?` (exactly the aggregate + one `none`/`error{resource}` variant). |
-| `loom.union-read-undiscriminated` | A member read (`r.code`) or an operation call (`r.touch()`) straight through an `or`-union value — a union find's result or an `or`-returning operation's — outside a variant `match` arm. Discriminate it first (`match r { Order o => o.code, else => … }`); a find declared `: Order` answers 404 on a miss instead. |
+| `loom.union-read-undiscriminated` | A member read (`r.code`) or an operation call (`r.touch()`) straight through an `or`-union value — an `or`-returning operation's result — outside a variant `match` arm. Discriminate it first (`match r { Order o => o.code, else => … }`). |
 | `loom.generic-arg-not-carrier` | A non-carrier or nested carrier argument to `paged`. |
 | `loom.generic-position` | A generic carrier outside a transport position. |
 
