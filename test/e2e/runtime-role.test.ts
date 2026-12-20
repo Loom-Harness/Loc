@@ -75,6 +75,9 @@ async function withRuntimeRole(fixture: string, body: (b: Booted) => Promise<voi
     resetDatabase(server, "d");
     const owner = urlFor(server, server.user, server.password, "d");
     const pg0 = urlFor(server, server.user, server.password, "postgres");
+    // Roles are cluster-wide: on a shared server (LOOM_MIGRATION_PG_URL) the
+    // previous case's role outlives its dropped database.
+    expect(run(pg0, `DROP ROLE IF EXISTS ${ROLE}`).ok).toBe(true);
     expect(run(pg0, `CREATE ROLE ${ROLE} LOGIN PASSWORD '${ROLE}'`).ok).toBe(true);
     expect(run(pg0, `GRANT CONNECT ON DATABASE d TO ${ROLE}`).ok).toBe(true);
 
