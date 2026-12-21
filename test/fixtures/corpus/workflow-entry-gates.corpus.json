@@ -1,0 +1,9 @@
+{
+  "//": "Gate for #7427 (a workflow remove skips the destroy requires) and #4522 (a command workflow skips the policy read gate).",
+  "title": "a workflow body runs the destroy gate on a remove and the read gate on a command workflow's loads",
+  "doc": "auth",
+  "backends": [
+    "node"
+  ],
+  "note": "the frozen backends render neither gate in a workflow body"
+}

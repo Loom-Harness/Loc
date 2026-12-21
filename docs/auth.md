@@ -933,6 +933,13 @@ underneath it would make Phoenix enforce a rule the other four do not, and would
 fail closed for every principal-less internal caller (a timer, a seed, a saga).
 `delete_<agg>` splits the same way for a workflow `destroy` step.
 
+**A `remove` is different from a create.**  On node, a workflow or reactor body
+that writes `Repo.remove(x)` runs the aggregate's `destroy` gates ahead of the
+delete, a reactor's against the system principal, and `remove` on an aggregate
+with no `destroy` is `loom.workflow-remove-without-destroy`.  A command-started
+workflow `create` also refuses whoever `policy { read X requires … }` refuses
+before it loads an `X`.  The frozen backends render neither.
+
 **An event-sourced lifecycle guard: supported on `elixir`, refused on the other
 four.**  Placement decides it, so this is a per-backend fact rather than a
 property of event sourcing.  Phoenix hoists a lifecycle gate to the **context
