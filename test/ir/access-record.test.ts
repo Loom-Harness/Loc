@@ -52,7 +52,9 @@ async function enriched(source: string) {
 
 async function parseCodes(source: string): Promise<string[]> {
   const { diagnostics } = await parseString(source);
-  return diagnostics.map((d) => String(d.code ?? "")).filter((c) => c.startsWith("loom.access-record"));
+  return diagnostics
+    .map((d) => String(d.code ?? ""))
+    .filter((c) => c.startsWith("loom.access-record"));
 }
 
 describe("the access record is built in where a switch can leave the home org", () => {
