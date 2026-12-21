@@ -745,7 +745,34 @@ if (role === null && user.isSystem !== true && user.email != null && user.emailV
 
 An active membership also admits the operating-org switch: a caller whose `x-org-context` names an org in which they hold an active row of H operates in that org, whatever their home org ([`tenancy.md`](../tenancy.md)).
 
-`tenantMembership` writes no founder membership: creating an org writes no row of H in it, so the model's own code invites an org's first member (a seed row, or a `create` by a caller holding `M`, the system principal included).
+With `founderRole: F`, the membership also writes the founding listener, `workflow HFounding` (`MemberFounding` for `Member`), which reacts to [`<Registry>Founded`](../tenancy.md#founding-an-org--registryfounded):
+
+```ddd
+tenancy using Org { membership using Member(manage: membersManage, founderRole: admin) }
+// unfold:
+//   workflow MemberFounding {
+//     org: Org id
+//     create(e: OrgFounded) by e.org {
+//       if e.owner != null {
+//         with organizationContext.org = e.org {
+//           let invite = Member.create(email: e.owner, role: admin)
+//         }
+//       }
+//     }
+//   }
+```
+
+```ts
+// node: host/workflows.ts — the reactor the dispatcher runs on OrgFounded
+if (e.owner !== null) {
+  await runInOrg(e.org, { site: "People" }, async (currentUser) => {
+    const invite = Member.create({ email: e.owner, role: "admin" });
+    await members.save(invite);
+  });
+}
+```
+
+So an org founded with an `owner` e-mail gets a pending row for that e-mail in the founder role, which binds on the first request that carries it verified; an org founded with none (a seeded one) invites nobody. Without `founderRole:`, creating an org writes no row of H, and the model's own code invites the first member (a seed row, or a `create` by a caller holding `M`, the system principal included).
 
 `P` is the author's own parameterless function policy and is not emitted: a served sensitive field must say who reads it, and `mask unless` reads only `currentUser`. `M` is a permission of the catalogue, granted to the roles that manage members in `roles { }`.
 
