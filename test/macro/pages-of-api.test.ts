@@ -146,3 +146,24 @@ describe("pages(of: [Api]) over an audited aggregate with handlers", () => {
     expect(files.get("fe/src/api/routes.ts")).toContain('from "./projections"');
   });
 });
+
+describe("scaffold(...) reads through the api that routes the subdomain", () => {
+  const wf = system(SCAFFOLD).replace(
+    "aggregate Note has crud { text: string }",
+    "aggregate Note has crud { text: string }\n      workflow Fulfillment {\n        orderId: Order id\n        create(orderId: Order id) { }\n      }",
+  );
+
+  it("writes the aggregate and workflow-instance reads as api route calls on React/shadcn", async () => {
+    const files = await generateSystemFiles(wf);
+    const list = files.get("fe/src/pages/workflows/fulfillment/instances.tsx");
+    expect(list).toContain('useListFulfillmentInstances } from "../../../api/routes"');
+    const detail = files.get("fe/src/pages/workflows/fulfillment/instance_detail.tsx");
+    expect(detail).toContain("useGetFulfillmentInstance");
+    expect(files.get("fe/src/api/workflows.ts")).toBeDefined();
+  });
+
+  it("keeps the aggregate-shaped reads on a frozen design pack", async () => {
+    const files = await generateSystemFiles(system(SCAFFOLD, "mantine"));
+    expect(files.get("fe/src/api/routes.ts")).toBeUndefined();
+  });
+});

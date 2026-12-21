@@ -1,10 +1,7 @@
-import { AstUtils } from "langium";
-import { apiCoveredSubdomain } from "../../../language/api-subdomain.js";
 import type { Api } from "../../../language/generated/ast.js";
-import { isBoundedContext } from "../../../language/generated/ast.js";
-import type { Aggregate, BoundedContext, Ui } from "../../api/index.js";
+import type { Aggregate, Ui } from "../../api/index.js";
 import { aggregatesIn, defineMacro } from "../../api/index.js";
-import { areaForAggregate, homePage } from "./_pages.js";
+import { apiContexts, areaForAggregate, homePage } from "./_pages.js";
 import { declaresRootPage } from "./scaffold.macro.js";
 
 /** `ui Web has pages(of: [SalesApi])`: the pages a ui builds from the apis it
@@ -47,15 +44,3 @@ export default defineMacro({
     return out as never[];
   },
 });
-
-function apiContexts(api: Api): BoundedContext[] {
-  const out: BoundedContext[] = [...(apiCoveredSubdomain(api)?.contexts ?? [])];
-  const named = new Set(
-    (api.routes ?? []).map((r) => (r.target ?? r.sends)?.context?.$refText).filter(Boolean),
-  );
-  if (named.size === 0) return out;
-  for (const node of AstUtils.streamAllContents(AstUtils.findRootNode(api))) {
-    if (isBoundedContext(node) && named.has(node.name) && !out.includes(node)) out.push(node);
-  }
-  return out;
-}

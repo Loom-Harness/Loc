@@ -1,4 +1,4 @@
-import type { Page, Workflow } from "../../api/index.js";
+import type { Page, Ui, Workflow } from "../../api/index.js";
 import { defineMacro } from "../../api/index.js";
 import {
   pageForWorkflow,
@@ -20,7 +20,7 @@ export default defineMacro({
   params: {
     of: { kind: "ref", of: "Workflow" },
   },
-  expand({ args }) {
+  expand({ target, args }) {
     const wf = args.of as Workflow;
     const pages: Page[] = [];
     // An event-triggered-only workflow runs via the in-process dispatch
@@ -28,7 +28,7 @@ export default defineMacro({
     if (!workflowIsEventTriggeredOnly(wf)) pages.push(pageForWorkflow(wf));
     // A correlation-bearing workflow also gets read-only instance pages
     // (workflow-instance-visibility.md) — additive, independent of the form.
-    if (workflowIsObservable(wf)) pages.push(...pagesForWorkflowInstances(wf));
+    if (workflowIsObservable(wf)) pages.push(...pagesForWorkflowInstances(wf, target as Ui));
     return pages;
   },
 });

@@ -59,7 +59,11 @@ import {
 } from "../../api/index.js";
 import { VERSIONED_TOKEN_FIELD } from "../../prelude.js";
 import { ROW_COUNT } from "./_dashboard-shared.js";
-import { historyHandlerName } from "./_handlers-shared.js";
+import {
+  historyHandlerName,
+  instanceGetHandlerName,
+  instanceListHandlerName,
+} from "./_handlers-shared.js";
 
 // Model-derived WORDS — a type's name, a field's label, an operation's name —
 // are emitted as `label(…)` / `plural(…)` calls, never as English literals, so
@@ -477,7 +481,7 @@ export function scaffoldWorkflowsIndex(workflows: readonly Workflow[]): Expressi
  *  list page body.  The correlation
  *  column links to the instance detail (an `Anchor`, not an `IdLink`), the rest
  *  dispatch by type; `rowTestid` keys on the correlation field. */
-export function scaffoldInstanceList(wf: Workflow): Expression {
+export function scaffoldInstanceList(wf: Workflow, api?: string): Expression {
   const slug = snake(wf.name);
   const humanWf = humanize(wf.name);
   const lowerWf = humanWf.toLowerCase();
@@ -571,7 +575,15 @@ export function scaffoldInstanceList(wf: Workflow): Expression {
     },
     {
       value: callExpr("QueryView", [
-        { name: "of", value: memberAccess(queryRoot(), "all") },
+        {
+          name: "of",
+          value: api
+            ? memberAccess(nameRefExpr(api), camelId(opHandler(instanceListHandlerName(wf.name))), {
+                call: true,
+                args: [],
+              })
+            : memberAccess(queryRoot(), "all"),
+        },
         { name: "loading", value: callExpr("Skeleton", [{ name: "count", value: intLit(5) }]) },
         {
           name: "error",
@@ -591,7 +603,7 @@ export function scaffoldInstanceList(wf: Workflow): Expression {
 /** `scaffoldInstanceDetails` — scaffolds a workflow instance's detail page body:
  *  a `QueryView` (by id) over a `Card` of `KeyValueRow`s, one per instance field
  *  (arrays skipped, value-objects rendered as `Text`). */
-export function scaffoldInstanceDetails(wf: Workflow): Expression {
+export function scaffoldInstanceDetails(wf: Workflow, api?: string): Expression {
   const slug = snake(wf.name);
   const humanWf = humanize(wf.name);
   const lowerWf = humanWf.toLowerCase();
@@ -639,7 +651,12 @@ export function scaffoldInstanceDetails(wf: Workflow): Expression {
       value: callExpr("QueryView", [
         {
           name: "of",
-          value: memberAccess(queryRoot(), "byId", { call: true, args: [nameRefExpr("id")] }),
+          value: api
+            ? memberAccess(nameRefExpr(api), camelId(opHandler(instanceGetHandlerName(wf.name))), {
+                call: true,
+                namedArgs: [{ name: "id", value: nameRefExpr("id") }],
+              })
+            : memberAccess(queryRoot(), "byId", { call: true, args: [nameRefExpr("id")] }),
         },
         { name: "single", value: boolLit(true) },
         { name: "loading", value: callExpr("Skeleton", [{ name: "count", value: intLit(3) }]) },
