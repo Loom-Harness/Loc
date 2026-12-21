@@ -7,7 +7,7 @@
 
 import { AstUtils } from "langium";
 import { describe, expect, it } from "vitest";
-import { isAggregate, isEventDecl } from "../../src/language/generated/ast.js";
+import { isAggregate, isBoundedContext, isEventDecl } from "../../src/language/generated/ast.js";
 import { printStructural } from "../../src/language/print/print-structural.js";
 import { parseString } from "../_helpers/parse.js";
 
@@ -77,5 +77,48 @@ describe("the tenancy block writes the founding", () => {
     expect(events).toEqual(["published event OrgFounded {\n  org: Org id,\n  owner: string?\n}"]);
     expect(org.match(/owner: string\?/g)).toHaveLength(1);
     expect(org.match(/emit OrgFounded/g)).toHaveLength(1);
+  });
+});
+
+/** The printed members of `People` the search writes, in member order. */
+async function search(source: string): Promise<string[]> {
+  const { model: ast, errors } = await parseString(source);
+  expect(errors).toEqual([]);
+  return [...AstUtils.streamAllContents(ast)]
+    .filter(
+      (n) =>
+        isBoundedContext(n.$container) &&
+        ["SearchOrgs", "SearchOrgsMatch"].includes((n as { name?: string }).name ?? ""),
+    )
+    .map((n) => printStructural(n));
+}
+
+describe("the tenancy block writes the registry's search", () => {
+  it("writes the query record, the match over every string field, and the paged handler", async () => {
+    const got = await search(
+      model({ org: "has crud { name: string  slug: string  note: string? }" }),
+    );
+    expect(got).toEqual([
+      "query SearchOrgs {\n  q: string?\n}",
+      "criterion SearchOrgsMatch(q: string) of Org = this.name.toLower().contains(q.toLower()) || this.slug.toLower().contains(q.toLower())",
+      'queryHandler SearchOrgs(query: SearchOrgs): Org paged {\n  let r = Org.all(SearchOrgsMatch(query.q ?? ""))\n  return r\n}',
+    ]);
+  });
+
+  it("writes nothing without a membership, or on a registry with no string field", async () => {
+    expect(await search(model({ membership: false }))).toEqual([]);
+    expect(await search(model({ org: "has crud { size: int }" }))).toEqual([]);
+  });
+
+  it("keeps the text `unfold` ejects", async () => {
+    const authored = `query SearchOrgs { q: string? }
+      criterion SearchOrgsMatch(q: string) of Org = this.name.contains(q)
+      queryHandler SearchOrgs(query: SearchOrgs): Org paged {
+        let r = Org.all(SearchOrgsMatch(query.q ?? ""))
+        return r
+      }`;
+    const got = await search(model({ extra: authored }));
+    expect(got).toHaveLength(3);
+    expect(got[1]).toBe("criterion SearchOrgsMatch(q: string) of Org = this.name.contains(q)");
   });
 });
