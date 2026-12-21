@@ -1,5 +1,7 @@
+import { AstUtils } from "langium";
 import type { Api } from "../../../language/generated/ast.js";
 import { type Area, isArea, isPage, isRouteProp } from "../../../language/generated/ast.js";
+import { apiSuggestion } from "../../../language/scaffold-api.js";
 import type { Aggregate, BoundedContext, Subdomain, Ui, Workflow } from "../../api/index.js";
 import { aggregatesIn, defineMacro, originOf, workflowsIn } from "../../api/index.js";
 import {
@@ -27,6 +29,19 @@ import {
  * stay as direct emissions here because they're emitted once per
  * UI regardless of what's being scaffolded.  Override-by-name lets
  * the user replace any of them by writing the page explicitly. */
+/** The contexts the arguments of a `scaffold(...)` cover. */
+function coveredContexts(args: Record<string, unknown>): BoundedContext[] {
+  const out: BoundedContext[] = [];
+  const add = (c: BoundedContext | undefined): void => {
+    if (c && !out.includes(c)) out.push(c);
+  };
+  for (const m of args.subdomains as readonly Subdomain[]) for (const c of m.contexts ?? []) add(c);
+  for (const c of args.contexts as readonly BoundedContext[]) add(c);
+  for (const a of args.aggregates as readonly Aggregate[]) add(a.$container as BoundedContext);
+  for (const w of args.workflows as readonly Workflow[]) add(w.$container as BoundedContext);
+  return out;
+}
+
 export default defineMacro({
   name: "scaffold",
   target: "ui",
@@ -47,7 +62,16 @@ export default defineMacro({
     const out: unknown[] = [];
     const apis = (args.api as readonly Api[] | undefined) ?? [];
     const apiArg = apis.length > 0 ? { api: apis } : {};
-    scaffoldApiOf(target as Ui, apis, undefined, error);
+    const covered = coveredContexts(args);
+    scaffoldApiOf(
+      target as Ui,
+      apis,
+      undefined,
+      error,
+      undefined,
+      undefined,
+      apiSuggestion(AstUtils.findRootNode(target as Ui), covered),
+    );
 
     for (const m of args.subdomains as readonly Subdomain[]) {
       out.push(...invokeMacro("scaffoldSubdomain", { target, args: { of: m, ...apiArg } }));
@@ -90,6 +114,7 @@ export default defineMacro({
           undefined,
           agg.name,
           error,
+          apiSuggestion(AstUtils.findRootNode(target as Ui), [agg.$container as BoundedContext]),
         );
       }
     }
