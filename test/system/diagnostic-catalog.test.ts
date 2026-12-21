@@ -137,6 +137,7 @@ function catalogedSources(): string[] {
   out.push(path.join("src", "language", "parse-errors.ts"));
   out.push(path.join("src", "language", "misplaced-declaration.ts"));
   out.push(path.join("src", "language", "storage-config-key.ts"));
+  out.push(path.join("src", "language", "channel-tenant-clause.ts"));
   // Phase ⑨ — the migration derivation's own refusals (F-018).  Like the
   // `_expr/target.ts` entry above, these are THROWN errors whose `code` is a
   // class property, not `accept()`/object-literal sites, so only the orphan
