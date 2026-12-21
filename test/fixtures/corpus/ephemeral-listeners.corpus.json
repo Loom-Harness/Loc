@@ -1,0 +1,8 @@
+{
+  "title": "an event carried only by ephemeral channels has at-most-once listeners, server-side ones included; a durable carrying channel keeps them durable",
+  "doc": "channels",
+  "backends": [
+    "node"
+  ],
+  "note": "Row 962 (docs/target-language.md section 5).  Shape A (`OrderPlaced`, only the ephemeral `Live` carries it): the listener runs once inline after the commit as the system principal, and a failing one leaves no effect and no parked delivery row.  Shape B (`OrderShipped`, the durable `Feed` also carries it): the fold is delivered through a delivery row.  Redelivery itself is not observable from `test e2e` (#5839); the at-most-once rule is pinned by test/ir/plan/channel-plan.test.ts.  The frozen backends keep the inline at-most-once delivery for every listener of an event no durable channel carries and take no new rendering, so the durability contrast is node's."
+}

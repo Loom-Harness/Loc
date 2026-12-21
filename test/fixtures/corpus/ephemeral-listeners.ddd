@@ -1,0 +1,122 @@
+// An event carried only by `retention: ephemeral` channels has at-most-once
+// listeners, server-side ones included; while any carrying channel is durable,
+// its server-side listeners stay durable (docs/target-language.md section 5,
+// docs/channels.md → "Event routing").
+//
+// `OrderPlaced` rides only the ephemeral `Live` channel.  Its listener, the
+// `Acknowledge` workflow, runs inline after the commit, once, as the system
+// principal: the receipt it creates records `currentUser.isSystem`.  When it
+// fails, the command keeps its reply and the listener's effect stays absent —
+// no delivery row is written, so nothing retries it and nothing parks as a
+// dead letter.
+//
+// `OrderShipped` rides `Live` and the durable `Feed`, so its listener (the
+// `Shipments` fold) is delivered through a delivery row after the commit, as in
+// `delivered-event.ddd`.
+system EphemeralListenersSys {
+  user { id: string  role: string }
+  subdomain Shop {
+    context Orders has handlers {
+      aggregate Order has crud {
+        customer: string
+        status: string
+        operation place() {
+          precondition status == "Draft"
+          status := "Placed"
+          emit OrderPlaced { order: id, customer: customer }
+        }
+        operation ship() {
+          precondition status == "Placed"
+          status := "Shipped"
+          emit OrderShipped { order: id, customer: customer }
+        }
+      }
+      event OrderPlaced { order: Order id, customer: string }
+      event OrderShipped { order: Order id, customer: string }
+      channel Live { carries: [OrderPlaced, OrderShipped]  delivery: broadcast  retention: ephemeral }
+      channel Feed { carries: OrderShipped  delivery: queue  retention: work }
+
+      aggregate Receipt has crud {
+        order: Order id
+        customer: string
+        bySystem: bool
+      }
+      // Receipts are the listener's to write: a caller is refused on every
+      // write route.
+      policy { write Receipt requires currentUser.isSystem }
+      // Refuses one customer: the deterministic stand-in for a listener failure.
+      workflow Acknowledge {
+        order: Order id
+        create(e: OrderPlaced) by e.order {
+          precondition e.customer != "boom"
+          let r = Receipt.create(order: e.order, customer: e.customer, bySystem: currentUser.isSystem)
+        }
+      }
+      projection Shipments keyed by order {
+        order: Order id
+        shipped: int
+        on(e: OrderShipped) {
+          shipped += 1
+        }
+      }
+      queryHandler Stuck(): DeadLetter paged {
+        let r = DeadLetter.all()
+        return r
+      }
+    }
+  }
+  api ShopApi has routes(of: Shop) {
+    route GET "/ops/stuck" -> Orders.Stuck
+  }
+  storage pg { type: postgres }
+  resource ordersState { for: Orders, kind: state, use: pg }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Orders]
+    dataSources: [ordersState]
+    serves: ShopApi
+    port: 4000
+    auth: required
+  }
+
+  test e2e "an ephemeral-only event's listener runs once inline, and a durable channel keeps it durable" against d {
+    // Shape A: the listener ran once, after the commit, as the system principal.
+    let ok = api.orders.create({ customer: "c-1", status: "Draft" })
+    api.orders.place(ok)
+    expect(api.receipts.all().total).toBe(1)
+    let receipt = api.receipts.all().items.first()
+    expect(receipt.customer).toBe("c-1")
+    expect(receipt.bySystem).toBe(true)
+    expect(api.acknowledge.instance(ok).order).toBe(ok.id)
+    expect(api.acknowledge.instances().count()).toBe(1)
+
+    // Shape A, failing: the command answers 2xx with its write committed, the
+    // listener's effect is absent, and no delivery row parks.
+    let bad = api.orders.create({ customer: "boom", status: "Draft" })
+    api.orders.place(bad)
+    expect(api.orders.getById(bad).status).toBe("Placed")
+    expect(api.receipts.all().total).toBe(1)
+    expect(api.acknowledge.instance(bad)).toThrow(404)
+    expect(api.orders.stuck().total).toBe(0)
+
+    // Shape B: a durable channel also carries the event, so its fold is
+    // delivered after the commit, once.
+    api.orders.ship(ok)
+    expect(api.shipments.byKey(ok.id).shipped).toBe(1)
+    expect(api.shipments.list().count()).toBe(1)
+    expect(api.orders.stuck().total).toBe(0)
+
+    // The remaining derived routes, on rows no listener reacts to.
+    expect(api.orders.all().items.length).toBe(2)
+    let spare = api.orders.create({ customer: "c-3", status: "Closed" })
+    api.orders.update(spare, { customer: "c-4", status: "Closed" })
+    expect(api.orders.getById(spare).customer).toBe("c-4")
+    api.orders.destroy(spare)
+    expect(api.orders.getById(spare)).toThrow(404)
+    // A caller is not the system principal: the receipt write gate refuses it.
+    expect(api.receipts.create({ order: ok.id, customer: "manual", bySystem: false })).toThrow(403)
+    expect(api.receipts.update(receipt, { order: ok.id, customer: "edited", bySystem: false })).toThrow(403)
+    expect(api.receipts.destroy(receipt)).toThrow(403)
+    expect(api.receipts.getById(receipt).customer).toBe("c-1")
+  }
+}
