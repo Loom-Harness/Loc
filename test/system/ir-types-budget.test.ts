@@ -70,7 +70,7 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   // carries `can` only where a permission query `can o.op()` lowered to it; a
   // page's api call carries `paged` only on a list read that answers one page and
   // `responseType` only on an explicit route.
-  "expr.ts": 39,
+  "expr.ts": 40,
 
   // Kept: `AssociationIR.unchecked` is absent on a checked collection; the join table
   // reads it to leave the target column without a foreign key.  `UniqueKeyIR.ignoring`
