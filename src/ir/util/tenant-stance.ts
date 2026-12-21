@@ -136,6 +136,21 @@ export function buildRegistrySystemRead(orgMember: string, orgType: TypeIR): Exp
   };
 }
 
+/** `floor` without the member read `floor || <member read>` widens it by, or
+ *  `floor` itself when it carries none: a write loads only the operating org's
+ *  row, so its scope is the floor the read widening was added to. */
+export function withoutRegistryMemberRead(floor: ExprIR): ExprIR {
+  if (
+    floor.kind === "binary" &&
+    floor.op === "||" &&
+    floor.right.kind === "exists" &&
+    floor.right.ignoring !== undefined
+  ) {
+    return floor.left;
+  }
+  return floor;
+}
+
 /** The registry's member read: `exists <Member> as m ignoring tenantOwned
  *  where m.user == currentUser.id && m.tenantId == this.id && m.status ==
  *  <Status>.active` — a caller with an active membership in a row's org reads

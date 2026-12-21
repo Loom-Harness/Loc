@@ -106,11 +106,16 @@ const RULE_KINDS: readonly RuleKind[] = [
  *  tenant-source-path): the deployable names its org per request and the caller
  *  has no home org, so every family but sign-in needs an org the gate cannot yet
  *  enter by membership; each is reported with that reason.  Their membership's
- *  invite, `changeRole` and `revoke` gates count in each of those families too.
- *  Eighteen are registry-founded's: its membership's gates, for the reasons
+ *  invite, `changeRole` and `revoke` gates count in each of those families too,
+ *  as does the own-memberships feed `routes` mounts at `/me/memberships`.
+ *  Thirty-three are support-cause's: effective-permissions' membership surface,
+ *  plus a registry rung and writes keyed on the support org's id, which no
+ *  claim value the planner derives satisfies; that fixture's `test e2e`
+ *  drives the support person, the member and the clerk.  Eighteen are
+ *  registry-founded's: its membership's gates, for the reasons
  *  tenant-membership's are; its `test e2e` drives the founding both with and
  *  without an owner. */
-const NOT_PROBED_CEILING = 407;
+const NOT_PROBED_CEILING = 445;
 
 describe("probe decision tables", () => {
   it("decide every entry kind, gate rung, mask point and row-scope route", () => {

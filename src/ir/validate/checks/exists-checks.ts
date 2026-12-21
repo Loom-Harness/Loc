@@ -49,6 +49,7 @@ type ExistsIR = Extract<ExprIR, { kind: "exists" }>;
 const QUERY_SITES: ReadonlySet<string> = new Set([
   "AggregateIR.contextFilters",
   "AggregateIR.contextFilterRefs",
+  "AggregateIR.tenancyFloor",
   "AggregateIR.writeScopeFilter",
   "PolicyRowRuleIR.where",
   "CriterionIR.body",

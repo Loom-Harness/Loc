@@ -1029,6 +1029,11 @@ server-defaults-scaffolded.ddd d/desk-api/ticket.routes.ts repository support/ti
 service-decimal-chain.ddd d/insurance-api/policy.routes.ts repository underwriting/policy.repository
 service-decimal-chain.ddd d/insurance-api/routes.ts host-schema host/schema
 service-decimal-chain.ddd d/insurance-api/routes.ts repository underwriting/policy.repository
+service-principal.ddd d/shop-api/order.routes.ts repository sales/order.repository
+service-principal.ddd d/shop-api/org.routes.ts repository sales/org.repository
+service-principal.ddd d/shop-api/routes.ts host-schema host/schema
+service-principal.ddd d/shop-api/routes.ts repository sales/order.repository
+service-principal.ddd d/shop-api/routes.ts repository sales/org.repository
 several-databases-seed.ddd shop/shop-api/bill.routes.ts repository billing/bill.repository
 several-databases-seed.ddd shop/shop-api/order.routes.ts repository sales/order.repository
 several-databases-seed.ddd shop/shop-api/routes.ts host-schema host/schema
@@ -1090,6 +1095,16 @@ stateless-reactor.ddd d/sales-api/shipment.routes.ts repository sales/shipment.r
 substring-filter.ddd d/notes-api/note.routes.ts repository notes/note.repository
 substring-filter.ddd d/notes-api/routes.ts host-schema host/schema
 substring-filter.ddd d/notes-api/routes.ts repository notes/note.repository
+support-cause.ddd d/shop-api/accessRecord.routes.ts repository sales/accessRecord.repository
+support-cause.ddd d/shop-api/member.routes.ts repository sales/member.repository
+support-cause.ddd d/shop-api/memberErasure.routes.ts aggregate sales/memberErasure
+support-cause.ddd d/shop-api/memberErasure.routes.ts repository sales/memberErasure.repository
+support-cause.ddd d/shop-api/order.routes.ts repository sales/order.repository
+support-cause.ddd d/shop-api/org.routes.ts repository sales/org.repository
+support-cause.ddd d/shop-api/routes.ts host-schema host/schema
+support-cause.ddd d/shop-api/routes.ts repository sales/member.repository
+support-cause.ddd d/shop-api/routes.ts repository sales/order.repository
+support-cause.ddd d/shop-api/routes.ts repository sales/org.repository
 target-reserved-words.ddd d/words-api/keywords.routes.ts repository lexicon/keywords.repository
 target-reserved-words.ddd d/words-api/routes.ts host-schema host/schema
 target-reserved-words.ddd d/words-api/routes.ts repository lexicon/keywords.repository
@@ -1447,8 +1462,3 @@ workflow-tx-continuation.ddd d/bank-api/routes.ts repository ledger/note.reposit
 workflow-vo-param-enum.ddd d/policies-api/quote.routes.ts repository policies/quote.repository
 workflow-vo-param-enum.ddd d/policies-api/routes.ts host-schema host/schema
 workflow-vo-param-enum.ddd d/policies-api/routes.ts repository policies/quote.repository
-service-principal.ddd d/shop-api/order.routes.ts repository sales/order.repository
-service-principal.ddd d/shop-api/org.routes.ts repository sales/org.repository
-service-principal.ddd d/shop-api/routes.ts host-schema host/schema
-service-principal.ddd d/shop-api/routes.ts repository sales/order.repository
-service-principal.ddd d/shop-api/routes.ts repository sales/org.repository

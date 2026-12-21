@@ -4331,7 +4331,8 @@ export function honoWorkflowStmtTarget(
         `${indent}  void currentUser;`,
         ...bodyLines,
         ...blockSaves(`${indent}  `, st.savesInScope),
-        `${indent}});`,
+        // The cause's lookups read through the body's own transaction.
+        `${indent}}${st.principal.kind === "cause" ? `, ${existsHandle ?? "db"}` : ""});`,
       ];
     },
     if: (st, indent, thenLines, elseLines) => {

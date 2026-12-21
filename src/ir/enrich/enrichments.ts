@@ -72,7 +72,7 @@ import { membershipAggregateOf } from "../util/membership-aggregate.js";
 import { nullSafeFilter } from "../util/null-safe-filter.js";
 import { pagedRunFindName, pagedRunReadsList, pagedRunStmt } from "../util/paged-run.js";
 import { responseWireFor } from "../util/response-wire.js";
-import { tenancySlot } from "../util/row-scope.js";
+import { composeRowScope, rowScope, tenancySlot } from "../util/row-scope.js";
 import {
   buildDenyFilter,
   buildRegistryMemberRead,
@@ -630,9 +630,23 @@ function applyRegistryMemberRead(m: EnrichedSubdomainIR, sys: SystemIR): Enriche
         });
         const member = membership && buildRegistryMemberRead(agg, membership, principalId);
         if (!member) return agg;
-        const widenedScope = or(prior, member);
         const filters = [...agg.contextFilters];
-        filters[slot] = widenedScope;
+        if (agg.tenancyFloor !== undefined) {
+          // A policy-shaped registry: the member read widens the floor the row
+          // scope composes from, so the read composite is the fact's rendering
+          // of the widened floor; the write composite keeps the bare floor
+          // (`rowScope` strips the widening for a write).
+          const widened = { ...agg, tenancyFloor: or(agg.tenancyFloor, member) };
+          const policy = {
+            policyReadLevels: ctx.policyReadLevels ?? [],
+            policyWriteLevels: ctx.policyWriteLevels ?? [],
+            policyRowRules: ctx.policyRowRules ?? [],
+            policyDenies: ctx.policyDenies ?? [],
+          };
+          filters[slot] = composeRowScope(rowScope(widened, "read", policy, principalId))!;
+          return { ...widened, contextFilters: filters };
+        }
+        filters[slot] = or(prior, member);
         return {
           ...agg,
           contextFilters: filters,
