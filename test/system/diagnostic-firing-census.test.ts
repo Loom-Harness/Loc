@@ -5727,6 +5727,25 @@ system S {
   "loom.throw-kind-outside-tothrow": throwKindProbe({
     unitBody: `          expect(wo.reference).toBe(invariant)`,
   }),
+  // A timer fires with no org, so its tick must carry none.
+  "loom.timer-event-org": `
+system TimerOrg {
+  user { id: guid  tenantId: string }
+  subdomain Ops {
+    tenancy using Organization
+    context Jobs has handlers {
+      aggregate Sweep { runId: string }
+      event SweepTick is tenantOwned { sweep: Sweep id, at: datetime }
+      workflow sweepRun {
+        sweep: Sweep id
+        create(t: SweepTick) by t.sweep { }
+      }
+      aggregate Organization has crud { name: string }
+      policy { write Organization requires currentUser.isSystem }
+    }
+  }
+  timerSource nightly { for: SweepTick, cron: "0 3 * * *" }
+}`,
   // Ruling D1 — a timer tick has no tenant, so a tenant-scoped read from its
   // reactor must say `ignoring tenantOwned`.
   "loom.timer-tenant-read": `
@@ -5736,7 +5755,7 @@ system TimerTenant {
     tenancy using Organization
     context Jobs has handlers {
       aggregate Sweep { runId: string }
-      event SweepTick is tenantOwned { sweep: Sweep id, at: datetime }
+      event SweepTick { sweep: Sweep id, at: datetime }
       aggregate Job is tenantOwned has crud {
         code: string
         done: bool

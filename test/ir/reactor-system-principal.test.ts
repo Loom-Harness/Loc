@@ -148,7 +148,8 @@ describe("currentUser.isSystem — the language surface", () => {
   });
 });
 
-/** A timer tick drives an event starter that reads a tenant-owned aggregate. */
+/** A timer tick (org-less: a timer fires with no org) drives an event starter
+ *  that reads a tenant-owned aggregate. */
 const timer = (read: "scoped" | "anyTenant" | "findScoped" | "findAnyTenant") => `
 system Sweeper {
   user { id: guid  tenantId: string }
@@ -156,7 +157,7 @@ system Sweeper {
     tenancy using Organization
     context Jobs {
       aggregate Sweep { runId: string }
-      event SweepTick is tenantOwned { sweep: Sweep id, at: datetime }
+      event SweepTick { sweep: Sweep id, at: datetime }
       aggregate Job is tenantOwned has crud {
         code: string
         done: bool
@@ -213,8 +214,8 @@ describe("loom.timer-tenant-read (ruling D1)", () => {
         }`,
       )
       .replace(
-        "event SweepTick is tenantOwned { sweep: Sweep id, at: datetime }",
-        "event SweepTick is tenantOwned { sweep: Sweep id, job: Job id, at: datetime }",
+        "event SweepTick { sweep: Sweep id, at: datetime }",
+        "event SweepTick { sweep: Sweep id, job: Job id, at: datetime }",
       );
     const { ir } = await diags(src);
     const hit = ir.filter((d) => d.code === "loom.timer-tenant-read");

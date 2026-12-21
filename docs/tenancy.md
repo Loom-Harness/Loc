@@ -942,6 +942,15 @@ The event keeps the org it was raised in: its delivery row, its reactions and
 its channel envelope run in `x`, although the block has closed by the time the
 body's events are recorded and dispatched.
 
+A delivery between orgs carries only the system and the sending org. The
+sending user stays behind: the event reaches `x` with no `causedBy` and no copy
+of the raiser, so its reaction's save is stamped by the system id, the copy of
+the reaction's principal names the sending org as `homeOrg` with `causedBy`
+null, and `with currentUser = cause { … }` there has no cause, as on a timer
+tick. The sending side's `cross_org_emit` audit line keeps `causedBy`. An event
+raised on a row of another org (a write through a share) is delivered the same
+way.
+
 ```ddd
 event Pinged { text: string }
 command Ping { to: Org id, text: string }
@@ -1271,7 +1280,8 @@ applied by its context's `has multitenancy`) is a **tenant event**: it carries
 the tenant of the row it is raised on, else the raiser's. Every other event is
 **shared** (org-less): it carries no tenant, and is raised only by its timer, an
 operation of a shared aggregate, or a reaction to another shared event
-(`loom.cross-tenant-event-raised`). A ui may listen to a shared event: its
+(`loom.cross-tenant-event-raised`). A timer fires with no org, so its tick is
+always shared (`loom.timer-event-org`). A ui may listen to a shared event: its
 channel is `delivery: broadcast`, so one message reaches every signed-in
 browser, whichever org it operates in. The event must be `published` and carry
 no masked field, since no caller's mask applies to a broadcast
@@ -1310,7 +1320,7 @@ await runInOrg(o.tenantId, { site: "Billing:1584" }, async (currentUser) => {
 
 ### The `with` statement
 
-`with organizationContext.org = <org id> { … }` runs its body in the named org in any workflow or handler body, a request frame included, and wraps the emits of an aggregate operation (see "Events between partner orgs"). The caller stays the caller, `causedBy` never changes, and inside the block filters, stamps, gates, masks and sends read the named org. Each entry writes an `org-override` log line; replacing an org the frame already has warns (`loom.with-org-override`) unless the block only raises events across orgs, entering one from a tenant-less body (a timer tick, a reaction to a shared event) does not. Reference: [`language-reference/17-auth.md`](language-reference/17-auth.md#the-with-statement).
+`with organizationContext.org = <org id> { … }` runs its body in the named org in any workflow or handler body, a request frame included, and wraps the emits of an aggregate operation (see "Events between partner orgs"). The caller stays the caller, the frame keeps its `causedBy`, an event the block raises in another org reaches it without the user, and inside the block filters, stamps, gates, masks and sends read the named org. Each entry writes an `org-override` log line; replacing an org the frame already has warns (`loom.with-org-override`) unless the block only raises events across orgs, entering one from a tenant-less body (a timer tick, a reaction to a shared event) does not. Reference: [`language-reference/17-auth.md`](language-reference/17-auth.md#the-with-statement).
 
 ## `organizationContext` — the operating scope and its switch gate
 

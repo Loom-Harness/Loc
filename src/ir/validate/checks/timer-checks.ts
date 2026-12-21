@@ -1,10 +1,11 @@
 // -------------------------------------------------------------------------
-// Timer-source checks (scheduling.md, M-T4.1) — `timerSource` fires a plain
+// Timer-source checks (scheduling.md) — `timerSource` fires a plain
 // event on a wall-clock cadence, which workflows react to via the existing
 // `on`/`create … by` triggers.  These gates keep the "time as an event source"
 // model safe: the for-event must be a dedicated infrastructure tick (not a
 // domain event some aggregate also emits), the owning deployable must bind a
 // relational `state` resource (the single-fire advisory lock needs Postgres),
+// the for-event carries no org (a timer fires in none),
 // exactly one cadence field is set and is well-formed, and something actually
 // reacts to the tick.
 // -------------------------------------------------------------------------
@@ -19,6 +20,7 @@ import type {
   TimerSourceIR,
   WorkflowStmtIR,
 } from "../../types/loom-ir.js";
+import { eventOrg } from "../../util/tenant-stance.js";
 import { walkStmtChildren, workflowEmits } from "../../util/walk.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 
@@ -79,6 +81,18 @@ export function validateTimerSources(sys: SystemIR, diags: LoomDiagnostic[]): vo
             event: ts.event,
             ctxName: ctx.name,
           }),
+          source: sys.name,
+        });
+      }
+      // ── loom.timer-event-org ──────────────────────────────────────────────
+      // A timer fires with no org, so its tick carries none: an event that
+      // carries an org would be raised with no org to carry.  A reaction
+      // enters each org with `with organizationContext.org = … { … }`.
+      if (eventOrg(sys, eventDecl) === "org") {
+        diags.push({
+          severity: "error",
+          code: "loom.timer-event-org",
+          message: diagMessage("loom.timer-event-org", { name: ts.name, event: ts.event }),
           source: sys.name,
         });
       }
