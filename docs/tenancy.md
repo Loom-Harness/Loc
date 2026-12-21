@@ -1386,7 +1386,7 @@ policy {
   read AccessRecord requires currentUser.role == admin || currentUser.role == support
 }
 queryHandler Accesses(): AccessRecordResponse paged {
-  let r = AccessRecords.all()
+  let r = AccessRecord.all()
   return r
 }
 ```
@@ -1397,7 +1397,7 @@ the switch gate's: Loom code never writes one (`loom.builtin-readonly`). Until
 a `policy { read AccessRecord requires … }` line names who reads them, every
 read of them answers 403, whatever the `enforcement:`. It is read like any
 aggregate: its derived list and by-id routes (`GET /api/access_records`), or
-`AccessRecords.all()` in a handler, as above. Writing `is accessRecord` on an
+`AccessRecord.all()` in a handler, as above. Writing `is accessRecord` on an
 aggregate is `loom.access-record-builtin`.
 
 On node the auth middleware, after it admits the switch and before any handler

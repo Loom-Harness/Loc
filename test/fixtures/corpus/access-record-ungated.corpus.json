@@ -10,5 +10,58 @@
     "python",
     "vanilla"
   ],
-  "note": "The switch gate and the built-in are rendered on node only, so the frozen backends refuse the registry rung (`loom.target-frozen-unsupported`).  `access-record` is the same system with the gate."
+  "note": "The switch gate and the built-in are rendered on node only, so the frozen backends refuse the registry rung (`loom.target-frozen-unsupported`).  `access-record` is the same system with the gate.",
+  "typing": {
+    "unknown{no-rule}": {
+      "n": 2,
+      "why": "the two seed rows (`Org acme`, `Org globex`): the pass has no rule for a seed row",
+      "issue": "#5931"
+    }
+  },
+  "authzLadder": {
+    "//": "No gate names who may read the access record, so both harness principals are refused both reads.",
+    "seed": [
+      {
+        "path": "/api/notes",
+        "body": {
+          "text": "ladder"
+        }
+      }
+    ],
+    "gated": [
+      {
+        "label": "access-record list read",
+        "method": "GET",
+        "path": "/api/access_records"
+      },
+      {
+        "label": "access-record handler read",
+        "method": "GET",
+        "path": "/api/access"
+      }
+    ],
+    "arms": {
+      "anonymous": null,
+      "unauthorized": 403,
+      "authorized": 403
+    },
+    "anonymousNote": "dev-stub verifier accepts every request \u2014 no anonymous caller exists"
+  },
+  "authzGate": {
+    "//": "The registry's reads keep its self-scope, a tenancy predicate both harness identities share; the cross-org statement is the e2e body itself (support reads every org's row and enters one). The access-record by-id read cannot be addressed by the ladder: no request creates an access record.",
+    "getById GET /api/orgs/{id}": "sharedTenancyIdentity",
+    "find GET /api/orgs": "sharedTenancyIdentity",
+    "explicitHandler GET /api/orgs/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/orgs": "sharedTenancyIdentity",
+    "getById GET /api/access_records/{id}": "oneSeededId",
+    "create POST /api/notes": "sharedTenancyIdentity",
+    "getById GET /api/notes/{id}": "sharedTenancyIdentity",
+    "destroy DELETE /api/notes/{id}": "sharedTenancyIdentity",
+    "operation POST /api/notes/{id}/update": "sharedTenancyIdentity",
+    "find GET /api/notes": "sharedTenancyIdentity",
+    "explicitHandler GET /api/notes/{id}": "sharedTenancyIdentity",
+    "explicitHandler POST /api/notes/{id}/update": "sharedTenancyIdentity",
+    "explicitHandler DELETE /api/notes/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/notes": "sharedTenancyIdentity"
+  }
 }

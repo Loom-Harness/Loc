@@ -909,13 +909,13 @@ export async function assertShareable(base: string): Promise<void> {
 //
 //   a. a switch to another org with no reason, an empty one or one
 //      over the limit is 400 problem+json, and writes nothing;
-//   b. with a reason it is admitted, and an admin of that org reads one record
+//   b. with a reason it is admitted, and an agent of that org reads one record
 //      (actor, reason, count 1);
 //   c. the same switch again the same day is the same row, count 2;
 //   d. a different reason is a second row;
 //   e. a switch to the caller's home org needs no reason and writes no
 //      record, and neither does no switch at all;
-//   f. a caller who is neither admin nor support cannot read the records;
+//   f. a caller who is neither agent nor support cannot read the records;
 //   g. concurrent first switches of a day still make one row.
 // ---------------------------------------------------------------------------
 
@@ -925,19 +925,10 @@ export async function assertAccessRecord(base: string, pg: Postgres): Promise<vo
   const uuid = (): string => crypto.randomUUID();
   const supportId = uuid();
 
-  async function createOrg(name: string): Promise<string> {
-    const r = await fetch(`${base}/api/orgs`, {
-      method: "POST",
-      headers: { "content-type": "application/json" }, // claim-less signup
-      body: JSON.stringify({ name }),
-    });
-    expect(r.status, await r.clone().text()).toBe(201);
-    return ((await r.json()) as { id: string }).id;
-  }
-
-  // Two flat orgs; the support caller's home is `top1`.
-  const top1 = await createOrg("Top1");
-  const top2 = await createOrg("Top2");
+  // The fixture's two seeded flat orgs (`acme`, `globex`); the support
+  // caller's home is `top1`.
+  const top1 = "00000000-0000-4000-8000-0000000000a1";
+  const top2 = "00000000-0000-4000-8000-0000000000b2";
 
   /** A support caller from `top1`, operating in `org` for `reason`. */
   function support(org?: string, reason?: string): Record<string, string> {
@@ -951,7 +942,7 @@ export async function assertAccessRecord(base: string, pg: Postgres): Promise<vo
     fetch(`${base}/api/access_records`, { headers });
   type Record_ = { actor: string; reason: string; count: number };
   async function recordsIn(org: string): Promise<Record_[]> {
-    const r = await list(principal(org, "admin", uuid()));
+    const r = await list(principal(org, "agent", uuid()));
     expect(r.status, await r.clone().text()).toBe(200);
     return rows<Record_>(await r.json());
   }
@@ -1026,7 +1017,7 @@ export async function assertAccessRecord(base: string, pg: Postgres): Promise<vo
     ["audit-2", 1],
   ]);
 
-  // === (f) Neither admin nor support: no read of the records. ===
+  // === (f) Neither agent nor support: no read of the records. ===
   const clerk = await list(principal(top2, "clerk", uuid()));
   expect(clerk.status).toBe(403);
   const clerkSwitch = await list({

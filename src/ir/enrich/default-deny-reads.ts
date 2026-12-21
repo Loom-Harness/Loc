@@ -1,5 +1,6 @@
 // Phase ⑥ — the compiler-derived reads fail CLOSED under `denyByDefault`,
-// and a built-in aggregate's reads fail closed under every enforcement.
+// and a `refusedUntilGated` built-in's reads (`AccessRecord`) fail closed under
+// every enforcement.
 //
 // Every concrete aggregate serves a list read (`GET /<aggs>`, backed by the
 // repository find `all` — usually the one `ensureFindAll` injects) and a by-id
@@ -21,6 +22,7 @@
 // `loom.default-deny-by-id-ungated`) and tells the author which declaration
 // restores access.
 
+import { builtinDescriptor } from "../../util/builtin-aggregates.js";
 import type { EnrichedSubdomainIR, QueryHandlerIR, SystemIR } from "../types/loom-ir.js";
 import { type HandlerActionContext, handlerAction } from "../util/handler-action.js";
 import { DEFAULT_DENY_GATE, defaultDenyGuardedContexts } from "../util/read-gates.js";
@@ -30,9 +32,13 @@ export function applyDefaultDenyReads(m: EnrichedSubdomainIR, sys: SystemIR): En
   return {
     ...m,
     contexts: m.contexts.map((c) => {
-      // A built-in aggregate's rows are the runtime's: whatever the
-      // enforcement, a read of one is refused until a `policy` line gates it.
-      const builtins = new Set(c.aggregates.filter((a) => a.builtin).map((a) => a.name));
+      // A built-in whose descriptor says so is refused until a `policy` line
+      // gates it, whatever the enforcement.
+      const builtins = new Set(
+        c.aggregates
+          .filter((a) => a.builtin && builtinDescriptor(a.name).refusedUntilGated)
+          .map((a) => a.name),
+      );
       const denies = (aggregateName: string): boolean =>
         guarded.has(c.name) || builtins.has(aggregateName);
       if (!c.repositories.some((r) => denies(r.aggregateName))) return c;

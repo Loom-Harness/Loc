@@ -4,17 +4,17 @@
 // guards the read, never the write.  `access-record.ddd` is the same system
 // with the gate.
 system UngatedAccessRecords {
-  roles { support admin }
+  roles { support agent }
   user { id: string  tenantId: string  role: string }
 
   subdomain Core {
     tenancy using Org
     context Books has handlers {
-      aggregate Account is tenantOwned has crud {
-        label: string
-      }
-      aggregate Org has crud {
+      aggregate Org {
         name: string
+      }
+      aggregate Note is tenantOwned has crud {
+        text: string
       }
 
       seed default raw {
@@ -24,13 +24,12 @@ system UngatedAccessRecords {
 
       // The built-in access record, read through the ordinary repository.
       queryHandler Accesses(): AccessRecordResponse paged {
-        let r = AccessRecords.all()
+        let r = AccessRecord.all()
         return r
       }
 
       policy {
         allow on Org when currentUser.role == support
-        write Org requires currentUser.role == admin
       }
     }
   }
@@ -52,11 +51,17 @@ system UngatedAccessRecords {
 
   test e2e "no one reads the access records before a gate names who may" against d {
     as { id: "sam", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "support" }
+    expect(api.orgs.all().total).toBe(2)
+    expect(api.orgs.getById("00000000-0000-4000-8000-0000000000b2").name).toBe("Globex")
     in { org: globex, reason: "ticket 4711" }
-    expect(api.accounts.all().total).toBe(0)
+    let n = api.notes.create({ text: "checked" })
+    api.notes.update(n, { text: "checked twice" })
+    expect(api.notes.getById(n).text).toBe("checked twice")
+    expect(api.notes.all().total).toBe(1)
+    api.notes.destroy(n)
     expect(api.books.accesses()).toThrow(403)
 
-    as { id: "gina", tenantId: "00000000-0000-4000-8000-0000000000b2", role: "admin" }
+    as { id: "gina", tenantId: "00000000-0000-4000-8000-0000000000b2", role: "agent" }
     in { org: globex }
     expect(api.books.accesses()).toThrow(403)
   }

@@ -35,7 +35,7 @@ system RegistryRung {
 
       // The built-in access record, read through the ordinary repository.
       queryHandler Accesses(): AccessRecordResponse paged {
-        let r = AccessRecords.all()
+        let r = AccessRecord.all()
         return r
       }
 
