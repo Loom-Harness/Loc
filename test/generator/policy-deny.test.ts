@@ -22,7 +22,7 @@ const system = (platform: string) => `
       context C has handlers {
         aggregate Account is tenantOwned has crud { balance: int }
         aggregate Secret is tenantOwned has crud { code: string }
-        aggregate Org is tenantRegistry {
+        aggregate Org {
           name: string
         }
         policy {
@@ -104,7 +104,7 @@ describe("policy deny write — drizzle non-relational shapes (embedded / docume
           }
         }
         context Registry has handlers {
-          aggregate Org is tenantRegistry has crud { name: string }
+          aggregate Org has crud { name: string }
           policy { write Org requires currentUser.isSystem }
         }
       }
@@ -229,7 +229,7 @@ describe("policy deny write — MikroORM blob shapes (document / event-sourced)"
           }
         }
         context Registry has handlers {
-          aggregate Org is tenantRegistry has crud { name: string }
+          aggregate Org has crud { name: string }
           policy { write Org requires currentUser.isSystem }
         }
       }

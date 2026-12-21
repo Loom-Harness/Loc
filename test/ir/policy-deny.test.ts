@@ -28,7 +28,7 @@ const hierarchy = (opts: { policy: string; extra?: string }): string => `
         aggregate Invoice is tenantOwned has crud { amount: int }
         aggregate Order is tenantOwned has crud { total: int }
         ${opts.extra ?? ""}
-        aggregate Org is tenantRegistry {
+        aggregate Org {
           name: string
         }
         policy Reach {

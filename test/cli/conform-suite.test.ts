@@ -16,7 +16,7 @@ system H {
   subdomain S {
     tenancy using Org
     context Desk has handlers {
-      aggregate Org is tenantRegistry { name: string }
+      aggregate Org { name: string }
       aggregate Ticket is tenantOwned has crud { title: string }
     }
   }

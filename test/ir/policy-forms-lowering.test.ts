@@ -21,7 +21,7 @@ system S {
   subdomain M {
     tenancy using Org
     context C has handlers {
-      aggregate Org is tenantRegistry has crud { name: string }
+      aggregate Org has crud { name: string }
       aggregate Doc is tenantOwned, auditable has crud { title: string  open: bool }
       policy { ${policy} }${founded ? FOUNDED : ""}
     }

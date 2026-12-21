@@ -46,54 +46,6 @@ function typeName(t: TypeIR): string {
   return t.kind === "primitive" ? t.name : t.kind;
 }
 
-/** Structural checks for the `tenantRegistry` marker capability (tenancy.md):
- *  it applies only under a system with a tenancy, and only to the aggregate
- *  the `tenancy using <Registry>` block names. */
-function validateTenantRegistry(sys: SystemIR, diags: LoomDiagnostic[]): void {
-  const registries: { ctx: string; agg: string }[] = [];
-  for (const mod of sys.subdomains) {
-    for (const ctx of mod.contexts) {
-      for (const agg of ctx.aggregates) {
-        if (hasTenantRegistry(agg)) registries.push({ ctx: ctx.name, agg: agg.name });
-      }
-    }
-  }
-  if (registries.length === 0) return;
-
-  // The tree has no meaning without a tenancy that names
-  // the registry — fail-closed.
-  if (!sys.tenancy) {
-    for (const r of registries) {
-      diags.push({
-        severity: "error",
-        code: "loom.tenant-registry-without-tenancy",
-        message: diagMessage("loom.tenant-registry-without-tenancy", {
-          agg: r.agg,
-          name: sys.name,
-        }),
-        source: `${r.ctx}/${r.agg}`,
-      });
-    }
-    return;
-  }
-
-  // The tenancy block writes the marker on its registry; a marker anywhere else
-  // was authored on the wrong aggregate.  A second registry is a second block,
-  // which the block validator refuses (`loom.tenancy-registry-duplicate`).
-  for (const r of registries) {
-    if (r.agg === sys.tenancy.registryName) continue;
-    diags.push({
-      severity: "error",
-      code: "loom.tenancy-registry-not-target",
-      message: diagMessage("loom.tenancy-registry-not-target", {
-        agg: r.agg,
-        registryName: sys.tenancy.registryName,
-      }),
-      source: `${r.ctx}/${r.agg}`,
-    });
-  }
-}
-
 /** A `when` condition's identity for the duplicate check: two level rules for
  *  one aggregate are ambiguous only when they admit the same callers. */
 function whenKey(when: ExprIR | undefined): string {
@@ -619,7 +571,6 @@ export function validateTenancy(sys: SystemIR, diags: LoomDiagnostic[]): void {
   validateTenantSources(sys, diags);
   validateRootCreateGated(sys, diags);
   validateOrgContextGate(sys, diags);
-  validateTenantRegistry(sys, diags);
   validateRegistryConstructible(sys, diags);
   validatePolicyReadLevels(sys, diags);
   validatePolicyWriteLevels(sys, diags);

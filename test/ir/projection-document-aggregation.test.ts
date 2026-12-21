@@ -85,7 +85,7 @@ system S {
   subdomain Sales {
     tenancy using Tenant
     context Orders has handlers {
-      aggregate Tenant is tenantRegistry has crud { slug: string }
+      aggregate Tenant has crud { slug: string }
       ${aggHeader}
       ${projection}
     }
@@ -337,7 +337,7 @@ system S {
   subdomain Sales {
     tenancy using Tenant
     context Orders has handlers, dashboard {
-      aggregate Tenant is tenantRegistry has crud { slug: string }
+      aggregate Tenant has crud { slug: string }
       aggregate Doc is tenantOwned, softDeletable, has crud {
         total: int
         createdAt: datetime

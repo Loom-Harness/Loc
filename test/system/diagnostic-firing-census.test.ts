@@ -637,7 +637,7 @@ system S {
   roles { support }
   user { id: guid  tenantId: string  role: string }
   subdomain M { tenancy using Org context C has handlers {
-    aggregate Org is tenantRegistry has crud { name: string }
+    aggregate Org has crud { name: string }
     aggregate Record is tenantOwned, accessRecord { }
     policy { allow on Org when currentUser.role == support  write Org requires true }
   } }
@@ -1509,7 +1509,7 @@ system S {
   subdomain M {
     tenancy using Org
     context C has handlers {
-      aggregate Org is tenantRegistry has crud { name: string }
+      aggregate Org has crud { name: string }
       aggregate Doc is tenantOwned has crud { title: string }
       policy { allow on Org }
       policy { write Org requires currentUser.role == admin }
@@ -3336,7 +3336,7 @@ system OrgCtx {
         scope: string?
         operation stampScope() { scope := organizationContext.org }
       }
-      aggregate Org is tenantRegistry { name: string }
+      aggregate Org { name: string }
     }
   }
   storage primary { type: postgres }
@@ -3358,7 +3358,7 @@ system OrgCtx {
         scope: string?
         operation note() { scope := organizationContext.tenantId }
       }
-      aggregate Org is tenantRegistry has crud { name: string }
+      aggregate Org has crud { name: string }
       policy { write Org requires currentUser.isSystem }
     }
   }
@@ -3764,7 +3764,7 @@ system S {
   subdomain M {
     tenancy using Org
     context C has handlers {
-      aggregate Org is tenantRegistry has crud { name: string }
+      aggregate Org has crud { name: string }
       aggregate Doc is tenantOwned has crud { title: string }
       policy { allow on Doc when currentUser.role == admin }
       policy { write Org requires currentUser.role == admin }
@@ -3989,7 +3989,7 @@ system S {
 system S {
   user { id: guid  org: string }
   subdomain Sales { tenancy using Tenant context Orders has handlers {
-    aggregate Tenant is tenantRegistry has crud { slug: string }
+    aggregate Tenant has crud { slug: string }
     aggregate Order shape: document, is tenantOwned, softDeletable has crud { code: string }
     projection OrderVolume {
       rows: int
@@ -4936,7 +4936,7 @@ system S {
   subdomain M {
     tenancy using Org
     context A has handlers {
-      aggregate Org is tenantRegistry has crud { name: string }
+      aggregate Org has crud { name: string }
       aggregate Doc is tenantOwned has sharing, crud { title: string }
       policy { write Org requires currentUser.role == admin }
     }
@@ -5534,6 +5534,14 @@ system S {
       policy { write Org requires currentUser.tenantId == "root" }
     }
   }
+}`,
+  // `is tenantRegistry` written by hand: the `tenancy using` block writes the marker.
+  "loom.tenant-registry-authored": `
+system S {
+  user { id: guid  tenantId: string }
+  subdomain M { tenancy using Org context C {
+    aggregate Org is tenantRegistry { name: string }
+  } }
 }`,
   "loom.tenant-registry-not-constructible": `
 system Billder {

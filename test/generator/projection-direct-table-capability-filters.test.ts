@@ -73,7 +73,7 @@ const tenancySystem = (platform: string) => `
           code: string
           total: money
         }
-        aggregate Org is tenantRegistry has crud {
+        aggregate Org has crud {
           name: string
         }
         projection OrderVolume {

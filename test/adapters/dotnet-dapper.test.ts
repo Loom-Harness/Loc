@@ -1402,7 +1402,7 @@ system H {
     tenancy using Org
     context O has handlers {
       aggregate Account is tenantOwned has crud { balance: int }
-      aggregate Org is tenantRegistry has crud {
+      aggregate Org has crud {
         name: string
       }
       policy { allow local on Account }

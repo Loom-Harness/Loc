@@ -128,7 +128,7 @@ system S {
   subdomain M {
     tenancy using Org
     context C {
-      aggregate Org is tenantRegistry { name: string }
+      aggregate Org { name: string }
       aggregate Doc has ${NOTE} { title: string }
     }
   }

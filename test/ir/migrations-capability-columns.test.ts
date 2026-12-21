@@ -27,7 +27,7 @@ system Bank {
   subdomain Banking {
     ${opts.tenancy ? "tenancy using Org" : ""}
     context Accounts {
-      ${opts.tenancy ? "aggregate Org is tenantRegistry has crud { name: string }\n     " : ""}
+      ${opts.tenancy ? "aggregate Org has crud { name: string }\n     " : ""}
       aggregate Account ${accountWith} { number: string }
     }
   }

@@ -36,7 +36,7 @@ system F3 {
         name: string
         operation rename(n: string) { name := n }
       }
-      aggregate Org is tenantRegistry has crud { name: string }
+      aggregate Org has crud { name: string }
       criterion AnyLedger of Ledger = hits >= 0
       criterion AnyTag of Tag = name != ""
       workflow touchLedgers transactional {

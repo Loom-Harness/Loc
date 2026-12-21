@@ -109,7 +109,7 @@ system RtTenant {
   subdomain Sales {
     tenancy using Tenant
     context Sales has handlers {
-      aggregate Tenant is tenantRegistry { name: string }
+      aggregate Tenant { name: string }
       aggregate Order is tenantOwned {
         customerId: string
         status: string

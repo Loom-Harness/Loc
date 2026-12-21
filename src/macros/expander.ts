@@ -537,9 +537,10 @@ function expandHost(
     }
   }
   // The `tenancy using <Registry>` block writes `is tenantRegistry` on its
-  // registry, as a capability application with no source text, so `unfold`
-  // prints it as an `is` item.  A registry whose header already names it (the
-  // text `unfold` ejects) keeps the one application.
+  // registry, as a capability application with no source text.  It is the one
+  // way to mark the registry: an authored application is refused
+  // (`loom.tenant-registry-authored`), and `unfold` does not print the marker,
+  // since the block writes it again.
   if (kind === "aggregate" && (host as Aggregate).name === inv.tenancyRegistry) {
     writeRegistryMarker(host as Aggregate);
     if (boundBy(inv, "membership")) {
@@ -558,6 +559,10 @@ function expandHost(
     const members = [...((host as { members?: AstNode[] }).members ?? [])];
     for (const m of members) {
       if (!isImplementsDecl(m) || !m.cap) continue;
+      if (m.cap === REGISTRY_MARKER && m.$cstNode) {
+        refuseAuthoredRegistryMarker(host, m, "cap", doc);
+        continue;
+      }
       const capDecl = inv.Capability.get(m.cap);
       if (capDecl) {
         expandCapability(capDecl, host, kind, m, doc, buildRef, inv);
@@ -589,11 +594,9 @@ function expandHost(
 /** The capability the `tenancy using <Registry>` block writes on its registry. */
 const REGISTRY_MARKER = "tenantRegistry";
 
-/** Append `is tenantRegistry` to the registry's members unless its header or
- *  members already apply it. */
+/** Append `is tenantRegistry` to the registry's members.  An authored
+ *  application is refused and not applied, so the block's is the only one. */
 function writeRegistryMarker(agg: Aggregate): void {
-  if (headerCalls(agg.header).some((c) => c.name === REGISTRY_MARKER)) return;
-  if (agg.members.some((m) => isImplementsDecl(m) && m.cap === REGISTRY_MARKER)) return;
   const marker = {
     $type: "ImplementsDecl",
     cap: REGISTRY_MARKER,
@@ -602,6 +605,24 @@ function writeRegistryMarker(agg: Aggregate): void {
     $containerIndex: agg.members.length,
   };
   (agg.members as unknown[]).push(marker);
+}
+
+/** Refuse a hand-written `tenantRegistry`: the `tenancy using <Registry>` block
+ *  names the registry and writes the marker on it, so an authored one is either
+ *  redundant (on the registry) or wrong (anywhere else). */
+function refuseAuthoredRegistryMarker(
+  host: { name?: string },
+  node: AstNode,
+  property: string,
+  doc: LangiumDocument,
+): void {
+  recordDiagnostic(doc, {
+    severity: "error",
+    code: "loom.tenant-registry-authored",
+    message: diagMessage("loom.tenant-registry-authored", { name: host.name ?? "" }),
+    node,
+    property,
+  });
 }
 
 /** The create param that carries the founder's e-mail into `<Registry>Founded`. */
@@ -814,6 +835,10 @@ function expandOneCall(
     // collision; `loom.capability-shadowed-by-macro` refuses the colliding
     // declaration, so the collision never passes quietly.
     const cap = word === "has" ? undefined : inv.Capability.get(name);
+    if (cap && name === REGISTRY_MARKER) {
+      refuseAuthoredRegistryMarker(host, call, "name", doc);
+      return;
+    }
     const mismatch =
       word === "is" && !cap && lookupMacro(name)
         ? "macro"

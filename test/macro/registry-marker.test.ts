@@ -1,24 +1,26 @@
-// The `tenancy using <Registry>` block writes `is tenantRegistry` on its
-// registry (#7190).  An author does not write the marker; `unfold` shows it.
+// Gate for D-TENANCY-REGISTRY (docs/decisions): the `tenancy using <Registry>`
+// block writes `is tenantRegistry` on its registry.  An author does not write
+// the marker — a hand-written one is refused, on the registry and anywhere
+// else — and `unfold` leaves it to the block.
 // Spelling with no wire effect: the marker provides no field, so no booted tier
-// observes whether it was applied — the IR's capability list and the printed
-// unfold text are the only places it shows.
+// observes whether it was applied — the IR's capability list, the refusal and
+// the printed unfold text are the only places it shows.
 
 import { AstUtils } from "langium";
 import { describe, expect, it } from "vitest";
 import { isAggregate } from "../../src/language/generated/ast.js";
 import { printStructural } from "../../src/language/print/print-structural.js";
 import { buildLoomModel } from "../_helpers/ir.js";
-import { parseValid } from "../_helpers/parse.js";
+import { parseString, parseValid } from "../_helpers/parse.js";
 
-const model = (registryHeader: string) => `
+const model = (registryHeader: string, tagHeader = "") => `
   system S {
     user { id: string  tenantId: string }
     subdomain Core {
       tenancy using Org
       context Dir {
         aggregate Org${registryHeader} { name: string }
-        aggregate Tag { label: string }
+        aggregate Tag${tagHeader} { label: string }
       }
       context Sales has multitenancy {
         aggregate Note { text: string }
@@ -38,22 +40,38 @@ async function capsOf(source: string): Promise<Record<string, string[]>> {
   return out;
 }
 
+async function refusals(source: string): Promise<string[]> {
+  const { diagnostics } = await parseString(source);
+  return diagnostics
+    .filter((d) => String(d.code ?? "") === "loom.tenant-registry-authored")
+    .map((d) => d.message);
+}
+
 describe("the tenancy block writes `is tenantRegistry` on its registry", () => {
   it("marks the registry, and only the registry", async () => {
     expect(await capsOf(model(""))).toEqual({ Org: ["tenantRegistry"], Tag: [], Note: [] });
+    expect(await refusals(model(""))).toEqual([]);
   });
 
-  it("applies the marker once when the header already names it (unfold's output re-parses)", async () => {
-    expect(await capsOf(model(" is tenantRegistry"))).toEqual({
-      Org: ["tenantRegistry"],
-      Tag: [],
-      Note: [],
-    });
+  it("refuses `is tenantRegistry` written on the registry itself", async () => {
+    expect(await refusals(model(" is tenantRegistry"))).toEqual([
+      "aggregate 'Org' applies `tenantRegistry` by hand.  The registry is named by the tenancy: " +
+        "write `tenancy using Org { … }` in its subdomain, and drop `is tenantRegistry` — the " +
+        "block writes the marker on its registry.",
+    ]);
   });
 
-  it("unfold prints the written marker as an `is` item", async () => {
+  it("refuses `is tenantRegistry` written on another aggregate", async () => {
+    expect(await refusals(model("", " is tenantRegistry"))).toHaveLength(1);
+  });
+
+  it("unfold leaves the marker to the block, and its text re-parses clean", async () => {
     const parsed = await parseValid(model(""));
     const org = AstUtils.streamAllContents(parsed).find((n) => isAggregate(n) && n.name === "Org");
-    expect(printStructural(org!)).toMatch(/^aggregate Org is tenantRegistry \{/);
+    const printed = printStructural(org!);
+    expect(printed).toMatch(/^aggregate Org \{/);
+    expect(printed).not.toContain("tenantRegistry");
+    const reparsed = model("").replace("aggregate Org { name: string }", printed);
+    expect(await capsOf(reparsed)).toEqual({ Org: ["tenantRegistry"], Tag: [], Note: [] });
   });
 });

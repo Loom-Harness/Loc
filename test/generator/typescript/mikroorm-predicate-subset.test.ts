@@ -211,7 +211,7 @@ describe("a principal-referencing criterion read agrees with its caller", () => 
         aggregate Doc is tenantOwned has crud {
           title: string
         }
-        aggregate Org is tenantRegistry has crud { name: string }
+        aggregate Org has crud { name: string }
         policy { write Org requires currentUser.isSystem }
       `)
       .replace("subdomain D {", "subdomain D {\n    tenancy using Org")

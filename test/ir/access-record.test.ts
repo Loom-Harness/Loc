@@ -22,7 +22,7 @@ system S {
   subdomain M {
     tenancy using Org
     context C has handlers {
-      aggregate Org is tenantRegistry has crud { name: string }
+      aggregate Org has crud { name: string }
       aggregate Note is tenantOwned has crud { text: string }
       ${opts.aggregate ?? ""}
       policy {

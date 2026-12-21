@@ -405,7 +405,7 @@ system W {
         hits: int = 0
         operation touch() { hits := hits + 1 }
       }
-      aggregate Org is tenantRegistry has crud { name: string }
+      aggregate Org has crud { name: string }
       criterion AnyLedger of Ledger = hits >= 0
       workflow touchLedgers transactional {
         create() {
@@ -431,7 +431,7 @@ system W {
   subdomain Core {
     tenancy using Org
     context Main has handlers {
-      aggregate Org is tenantRegistry has crud { name: string }
+      aggregate Org has crud { name: string }
       aggregate Doc is tenantOwned has sharing, crud { title: string }
       policy { allow share on Doc when currentUser.role == manager }
       policy { write Org requires currentUser.role == admin }
@@ -514,7 +514,7 @@ system W {
   subdomain Core {
     tenancy using Org
     context A has handlers {
-      aggregate Org is tenantRegistry has crud { name: string }
+      aggregate Org has crud { name: string }
       aggregate Doc is tenantOwned has sharing, crud { title: string }
       policy { write Org requires currentUser.role == admin }
     }

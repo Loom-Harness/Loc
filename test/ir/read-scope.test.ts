@@ -28,7 +28,7 @@ system Fleets {
         filter this.seats > 0
       }
       aggregate Truck extends Vehicle { payload: int }
-      aggregate Org is tenantRegistry has crud {
+      aggregate Org has crud {
         name: string
       }
       aggregate Account is tenantOwned has crud { label: string }
