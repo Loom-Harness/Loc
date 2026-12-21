@@ -92,6 +92,7 @@ import type {
   TypeAtom,
   TypeRef,
   UnaryExpr,
+  VariantArm,
   VariantStmtArm,
 } from "../../language/generated/ast.js";
 
@@ -286,6 +287,10 @@ export function mkMatchArm(shape: AstLiteral<MatchArm>): MatchArm {
 
 export function mkMatchStmt(shape: AstLiteral<MatchStmt>): MatchStmt {
   return mkAst<MatchStmt>(shape);
+}
+
+export function mkVariantArm(shape: AstLiteral<VariantArm>): VariantArm {
+  return mkAst<VariantArm>(shape);
 }
 
 export function mkVariantStmtArm(shape: AstLiteral<VariantStmtArm>): VariantStmtArm {

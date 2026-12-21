@@ -25,14 +25,14 @@
 // there is nothing to share.
 // ---------------------------------------------------------------------------
 
-import { APP_SHELL_CHROME, chromeKey } from "../_walker/i18n-chrome.js";
+import { APP_SHELL_CHROME, CRASH_PANEL_CHROME, chromeKey } from "../_walker/i18n-chrome.js";
 
 /** The `chrome.<name>` key + its source-language English, resolved once.
  *  Throws on an unknown name — a typo'd chrome key would otherwise emit
  *  `undefined` into a generated shell. */
 function entry(name: string): { key: string; english: string } {
   const key = chromeKey(name);
-  const english = APP_SHELL_CHROME[key];
+  const english = APP_SHELL_CHROME[key] ?? CRASH_PANEL_CHROME[key];
   if (english === undefined) {
     throw new Error(
       `unknown app-shell chrome '${name}' — add it to APP_SHELL_CHROME in _walker/i18n-chrome.ts`,

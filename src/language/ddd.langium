@@ -144,7 +144,7 @@ TableRename:
     | (fromTable=ID '->' to=ID);
 
 SystemMember:
-    Subdomain | Deployable | BoundedContext | TestE2E | UserBlock | ServicePrincipal | RolesBlock | AuthBlock | TenancyDecl | ThemeBlock | Ui | Api | Storage | Resource | ChannelSource | TimerSource | Layout | Capability | FunctionDecl | I18nBlock;
+    Subdomain | Deployable | BoundedContext | TestE2E | UserBlock | ServicePrincipal | RolesBlock | AuthBlock | TenancyDecl | ThemeBlock | Ui | Api | Storage | Resource | ChannelSource | TimerSource | Layout | Capability | FunctionDecl | I18nBlock | Adapter;
 
 // System-level i18n settings.  `source` names the language the `.ddd` text is
 // written in (a BCP-47 tag); it defaults to `en` when the block is absent.  At
@@ -411,6 +411,9 @@ Deployable:
             // (c) every aggregate's required kind has a matching dataSource for
             // its hosting context.
           | ('dataSources' ':' '[' dataSourceRefs+=[Resource:LooseName] (',' dataSourceRefs+=[Resource:LooseName])* ','? ']' ','?)
+            // The hand-written adapter bound to each port of the hosted
+            // contexts, one per port (target-language.md §10).
+          | ('adapters' ':' '[' adapters+=[Adapter:ID] (',' adapters+=[Adapter:ID])* ','? ']' ','?)
             // The deployable's channelSource bindings — the messaging twin of
             // `dataSources:` (channels.md §"Surface — transport binding",
             // M-T4.4).  Each ref points at a system-level `channelSource`
@@ -815,6 +818,20 @@ Storage:
         )*
     '}';
 
+// A hand-written adapter for a port (target-language.md §10).  Its settings
+// are header parameters read from environment variables with derived names
+// (`STRIPE_GATEWAY_API_KEY`), and `use:` optionally hands it a storage's
+// client and base URL.  Always hand-written, so it carries no `extern`.
+//
+//   adapter StripeGateway(apiKey: string secret, region: string?) for Billing.PaymentGateway { use: stripeApi }
+Adapter:
+    'adapter' name=ID ('(' (params+=AdapterParam (',' params+=AdapterParam)* ','?)? ')')?
+    'for' port=[PortDecl:ContextQualifiedName]
+    ('{' ('use' ':' use=[Storage:LooseName] ','?)? '}')?;
+
+AdapterParam:
+    name=LooseName ':' type=TypeRef (secret?='secret')?;
+
 // Generic vendor-parameter map.  Keys are validated per sourceType against
 // the registry's config schema in IR validation; no per-vendor clause
 // keywords are introduced.  Every value is a string: no sourceType declares
@@ -1167,7 +1184,7 @@ type Targetable =
   | EventDecl | PayloadDecl | Repository | Retrieval | Create | Destroy | Operation
   | Property | Containment | DerivedProp | Invariant | PreconditionStmt | FunctionDecl
   | PolicyDecl | PermissionDecl | CommandHandler | QueryHandler | Projection | Criterion
-  | DomainService | DomainServiceOperation | Channel | ChannelSource | Storage | Resource
+  | DomainService | DomainServiceOperation | PortDecl | PortOperation | Adapter | Channel | ChannelSource | Storage | Resource
   | Store | StateField | TimerSource | Workflow | WorkflowCreateDecl
   | Deployable | Api | Ui | Area | Page | Component | ActionDecl | UiFunction | Layout
   | LayoutNamedSlot | Capability | UserField;
@@ -1189,7 +1206,7 @@ ContextName returns string:
 
 ContextMember:
     EnumDecl | ValueObject | Aggregate | EventDecl | PayloadDecl | Repository | Workflow
-    | Seed | Criterion | Retrieval | FilterDecl | StampDecl | SavePrecondition | ObserveDecl | ImplementsDecl | Channel | DomainService
+    | Seed | Criterion | Retrieval | FilterDecl | StampDecl | SavePrecondition | ObserveDecl | ImplementsDecl | Channel | DomainService | PortDecl
     | Projection | PolicyDecl | CommandHandler | QueryHandler
     // A unit `test` hoisted out of its aggregate, sitting beside it in the
     // context.  Requires a `for <Aggregate>` head naming its home.
@@ -1208,8 +1225,8 @@ ContextMember:
 // handler).  Layering contracts (queryHandler must not save; a
 // commandHandler may touch only one aggregate) are enforced by the IR
 // validator, not the grammar.
-// An `extern` handler (`commandHandler H(c: C): R extern;`) declares the
-// signature (params + return contract) but hands the implementation to a
+// An `extern` handler (`commandHandler H(c: C): R requires g extern;`) declares
+// the signature (params, header gates, return contract) but hands the implementation to a
 // scaffold-once, user-owned impl file the generated dispatch calls (one
 // external-service call around one aggregate).  `'{' … '}' | ';'` is the discriminator (distinct tokens — the
 // AST stays non-recursive, mirroring FunctionDecl's `'=' | '{'`); the
@@ -1218,12 +1235,12 @@ ContextMember:
 // grammar.
 CommandHandler:
     CallableLeadModifiers 'commandHandler' name=ID '(' (params+=Parameter (',' params+=Parameter)* ','?)? ')'
-        (':' returnType=TypeRef)? CallableSigModifiers CallableGates
+        (':' returnType=TypeRef)? CallableGates CallableSigModifiers
         ( '{' body+=Statement* '}' | ';' );
 
 QueryHandler:
     CallableLeadModifiers 'queryHandler' name=ID '(' (params+=Parameter (',' params+=Parameter)* ','?)? ')'
-        ':' returnType=TypeRef CallableSigModifiers CallableGates
+        ':' returnType=TypeRef CallableGates CallableSigModifiers
         ( '{' body+=Statement* '}' | ';' );
 
 EnumDecl:
@@ -2152,6 +2169,27 @@ DomainService:
         (operations+=DomainServiceOperation | tests+=TestBlock)*
     '}';
 
+// A port: an outside system a context reaches through a hand-written adapter
+// (target-language.md §10).  Each operation is a `read` (no outside effect)
+// or an `effect`; it has no body.  A body calls it with the port as receiver
+// (`PaymentGateway.charge(token: t, amount: a)`), lowered to a Call with
+// `callKind: "port-op"`.  `port: 3000` on a deployable is a different
+// position: `port` opens a context member only here.
+//
+//   port PaymentGateway {
+//     effect charge(token: string, amount: money): ChargeRef or CardDeclined
+//     read   verify(payload: string, signature: string): bool
+//   }
+PortDecl:
+    'port' name=ID '{' operations+=PortOperation* '}';
+
+// The kind is a plain identifier, not a keyword, so `read` and `effect` stay
+// free as names everywhere else; a kind other than `read` or `effect` is
+// `loom.port-op-kind`.
+PortOperation:
+    kind=ID name=(ID | 'write' | 'exists' | 'bytes' | 'unchecked') '(' (params+=Parameter (',' params+=Parameter)* ','?)? ')'
+    (':' returnType=TypeRef)?;
+
 // Statement body ONLY (no `= Expression` shorthand — deferred).
 // Reuses the existing `Parameter` / `TypeRef` / `Statement` rules; the
 // `TypeRef` already parses `or`-unions (`Money or CouponExpired`).  Does
@@ -2345,8 +2383,17 @@ fragment CallableLeadModifiers:
 fragment CallableSigModifiers:
     (extern?='extern')? (audited?='audited')?;
 
+// A callable's gates live in its header (D-HEADER-GATES): one `requires` clause
+// per gate, in the order they run, then the `when` state gate.  Each clause
+// lowers to its own leading `requires`, so `requires a requires b` keeps two
+// separate 403 checks.  A `requires` statement in an operation body, or before
+// the first binding of a handler / workflow body, is an error
+// (`loom.requires-in-body`).  A gate is a `CondExpr`, as an `if` condition is:
+// the declaration's body block follows it, and a full `Expression` would read
+// `requires currentUser.role == admin { … }` as a builder call `admin { … }`.
+// A `??` or ternary gate is parenthesised.
 fragment CallableGates:
-    ('requires' gate=Expression)? ('when' when=Expression)?;
+    ('requires' gates+=CondExpr)* ('when' when=Expression)?;
 
 // A pure helper over its parameters.  Two body forms:
 //   `= Expression`        — expression form; SQL-inlinable like a `criterion`.
@@ -2472,7 +2519,7 @@ CommonSoftKeywords returns string:
 // repository `all(…)` sort slot on `PostfixSuffix`, never an ordinary named
 // argument whose value is a list (`[code]` would parse both ways).
 SoftKeywordsExceptSort returns string:
-      'abstract' | 'action' | 'against' | 'aggregates' | 'allow' | 'angular' | 'app' | 'apps' | 'at' | 'attachment'
+      'abstract' | 'action' | 'adapter' | 'adapters' | 'against' | 'aggregates' | 'allow' | 'angular' | 'app' | 'apps' | 'at' | 'attachment'
       | 'api' | 'area' | 'asc' | 'audience' | 'audited' | 'auth' | 'bind'
       | 'body' | 'bytes' | 'broadcast' | 'by' | 'cache' | 'can' | 'canonical' | 'capability' | 'carries' | 'channel'
       | 'channels' | 'channelSource' | 'check' | 'claims' | 'clientId' | 'clientSecret'
@@ -3102,7 +3149,14 @@ CondPrimaryExpr infers Expression:
     | NowExpr
     | ThisRef
     | IdRef
+    | CondExistsExpr
     | NameRef;
+
+// `exists … where <cond>` in a condition position: the predicate is a
+// `CondExpr`, so a header gate `requires exists X as x where x.a == b { … }`
+// keeps its body block.  Same AST node as `ExistsExpr`.
+CondExistsExpr infers Expression:
+    {infer ExistsExpr} 'exists' aggregate=[Aggregate:ID] (forWrite?='for' 'write')? 'as' binding=ID 'where' where=CondExpr;
 
 PostfixSuffix:
       {infer MemberSuffix} '.' member=MemberName

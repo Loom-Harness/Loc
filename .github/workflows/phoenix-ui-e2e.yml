@@ -51,7 +51,7 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  # Frozen-target leg: runs when the frozen-output lock changes, on the `run-frozen`
+  # Frozen-target leg: runs on the `run-frozen`
   # label, nightly and on dispatch -- never in the merge queue.  The decision is
   # scripts/frozen-scope.mjs; docs/ci-gating.md -> "Frozen-target legs".
   frozen-scope:

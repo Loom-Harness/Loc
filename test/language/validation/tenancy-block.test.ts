@@ -1,7 +1,8 @@
 // `tenancy using <Registry> { … }` in the registry's subdomain: one entry per
 // tenancy-wide binding.  An entry applies its kind's macro to the aggregate it
 // binds, with the entry's arguments, so `membership using Member(…)` is the
-// same model as `has tenantMembership(…)` on Member.
+// same model as the capability written out on Member, and writing it by hand is
+// refused (`loom.tenant-membership-not-bound`).
 //
 //   loom.tenancy-block-duplicate           — two blocks in one subdomain;
 //   loom.tenancy-registry-duplicate        — a second block in another subdomain;
@@ -11,6 +12,7 @@
 //   loom.tenancy-entry-unknown-aggregate   — the entry binds no declared aggregate.
 
 import { describe, expect, it } from "vitest";
+import { membershipRole } from "../../../src/ir/plan/membership-role.js";
 import type { System } from "../../../src/language/generated/ast.js";
 import { printStructural } from "../../../src/language/print/print-structural.js";
 import { buildLoomModel } from "../../_helpers/ir.js";
@@ -51,18 +53,35 @@ describe("tenancy using — accepted", () => {
 
   it("a membership entry applies tenantMembership to the aggregate it binds", async () => {
     const viaEntry = await buildLoomModel(model(MEMBERSHIP));
-    const viaWith = await buildLoomModel(
+    const member = viaEntry.systems[0]!.subdomains[0]!.contexts[0]!.aggregates.find(
+      (a) => a.name === "Member",
+    )!;
+    expect(member.capabilities).toContain("tenantMembership");
+    expect(member.fields.map((f) => f.name)).toEqual(
+      expect.arrayContaining(["user", "role", "name", "email", "invitedAt", "status"]),
+    );
+    expect(viaEntry.systems[0]!.tenancy?.bindings).toEqual({ membership: "Member" });
+  });
+
+  it("the role lookup reads the entry: its aggregate and its invite lifetime", async () => {
+    const plan = (src: string) => buildLoomModel(src).then((m) => membershipRole(m.systems[0]!));
+    expect((await plan(model(MEMBERSHIP)))?.aggregate.name).toBe("Member");
+    expect((await plan(model(MEMBERSHIP)))?.bind.ttlDays).toBe(14);
+    const ttl = MEMBERSHIP.replace(
+      "profileReaders: Readers",
+      "profileReaders: Readers, inviteTtl: 3",
+    );
+    expect((await plan(model(ttl)))?.bind.ttlDays).toBe(3);
+  });
+
+  it("applying tenantMembership by hand is refused", async () => {
+    const { diagnostics } = await parseString(
       model("tenancy using Org", {
         memberWith: " has tenantMembership(manage: membersManage, profileReaders: Readers)",
       }),
+      { validate: true },
     );
-    const member = (m: typeof viaEntry) =>
-      m.systems[0]!.subdomains[0]!.contexts[0]!.aggregates.find((a) => a.name === "Member")!;
-    expect(member(viaEntry).capabilities).toContain("tenantMembership");
-    expect(member(viaEntry).fields.map((f) => f.name)).toEqual(
-      member(viaWith).fields.map((f) => f.name),
-    );
-    expect(viaEntry.systems[0]!.tenancy?.bindings).toEqual({ membership: "Member" });
+    expect(diagnostics.map((d) => d.code)).toContain("loom.tenant-membership-not-bound");
   });
 
   it("prints back as written", async () => {

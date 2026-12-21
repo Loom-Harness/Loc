@@ -94,6 +94,7 @@ import {
 import {
   type ByIdLoadScope,
   bodyIsolation,
+  bodyPorts,
   byIdLoadScope,
   callsAuditedOp,
   commandCreateReturnsSelf,
@@ -115,11 +116,11 @@ import {
   type SendIR,
   sendPrincipal,
   sendsIn,
-  serviceOpReadPorts,
-  serviceReadPorts,
+  serviceOpReadRepos,
+  serviceReadRepos,
   stateZero,
   subscriptionHandler,
-  withReadPortRepos,
+  withReadRepoRepos,
   workflowConsumerKey,
   workflowNeedsCurrentUser,
   workflowRouteErrorStatuses,
@@ -1507,11 +1508,11 @@ function emitWorkflowRoute(
   }
   // Repos used by this workflow.  Construct on the request `db` for
   // non-transactional; deferred construction inside the tx callback
-  // for transactional.  Includes the read-port repos any `reading`-tier
+  // for transactional.  Includes the read-repo repos any `reading`-tier
   // domain-service call needs (domain-services.md rev. 4): the workflow
   // constructs `new <Agg>Repository(...)` for them so the service is handed a
   // live handle even when the workflow body never reads that repo itself.
-  const reposNeeded = mergeReadPortRepos(collectReposForWorkflow(wf), wf, ctx);
+  const reposNeeded = mergeReadRepoRepos(collectReposForWorkflow(wf), wf, ctx);
   // A body that re-checks a held row's write scope runs in one transaction,
   // so a row outside the scope fails the whole command and rolls back the
   // rows it already changed.
@@ -1562,7 +1563,7 @@ function emitWorkflowRoute(
     );
   }
   const renderValue = (e: ExprIR) =>
-    renderExprWithParams(e, paramExprs, wfThis, readPortResolver(ctx));
+    renderExprWithParams(e, paramExprs, wfThis, readRepoResolver(ctx));
   const selfRow = rawRowWireExpr("state", rawInstantFields(wf.instanceWireShape));
   const resultAssign = (ind: string): string[] =>
     er
@@ -3242,6 +3243,7 @@ function emitHandlerFn(
   out.push(`  ${paramName}: Events.${eventName},`);
   out.push(`): Promise<void> {`);
   out.push(...bindSystemPrincipal(statements, ctx, records));
+  out.push(...portKeyLines(statements, paramName));
   // The reaction's calls to other deployables, and its sends to another
   // database, are keyed under the id of the message that started it, so a
   // redelivery repeats the same keys (`EFFECT_KEY_BASES`).
@@ -3435,6 +3437,7 @@ function emitEventSourcedHandlerFn(
   out.push(`  ${paramName}: Events.${eventName},`);
   out.push(`): Promise<void> {`);
   out.push(...bindSystemPrincipal(statements, ctx, records));
+  out.push(...portKeyLines(statements, paramName));
   // The reaction's calls to other deployables, and its sends to another
   // database, are keyed under the id of the message that started it, so a
   // redelivery repeats the same keys (`EFFECT_KEY_BASES`).
@@ -3874,15 +3877,15 @@ export function honoWorkflowStmtTarget(
   /** The body's emits that raise their event across orgs (`crossOrgEmits`). */
   crossOrg: ReadonlySet<WorkflowStmtIR> = NO_CROSS_ORG,
 ): LiveWorkflowStmtTarget {
-  // Read-port wiring (domain-services.md rev. 4): a `reading`-tier
+  // Read-repo wiring (domain-services.md rev. 4): a `reading`-tier
   // domain-service call is supplied its repository handle(s) ahead of the user
   // args.  The handle var is the repository stem — the SAME var the workflow
   // constructs for that repo (`collectReposForWorkflow` includes service ports),
   // so a service reading `Accounts` is passed the workflow's `accounts` repo.
   // PURE services resolve to `[]` → byte-identical.
-  const readPortArgs = readPortResolver(ctx);
+  const readRepoArgs = readRepoResolver(ctx);
   const renderArg = (e: ExprIR): string =>
-    renderExprWithParams(e, paramExprs, thisName, readPortArgs);
+    renderExprWithParams(e, paramExprs, thisName, readRepoArgs);
   // A gate refuses with 403: `this` is the aggregate the call changes, and a
   // parameter is the argument the call passes for it.  On a merge patch, a
   // mask write gate runs only when the request carries the masked key:
@@ -4407,7 +4410,7 @@ export function honoWorkflowStmtTarget(
     resourceCall: (st, indent) => [`${indent}${renderArg(st.call)};`],
     // Bare `Transfer.run(src, dst, amount)` domain-service call
     // (domain-services.md rev. 4, the `mutating` tier).  `renderArg` produces
-    // the backend call (read-port-aware; `(await …)` for a reading service);
+    // the backend call (read-repo-aware; `(await …)` for a reading service);
     // emit as a statement (`const r = …` when bound).  The mutated aggregate
     // args persist via the workflow's exit-saves (`savesAtExit`), emitted after
     // the body — or, for a guarded result, at the end of the `match` arms
@@ -4532,10 +4535,10 @@ export function renderExprWithParams(
   e: ExprIR,
   paramExprs: Map<string, string>,
   thisName = "this",
-  /** Resolver for the read-port handle args a `reading`-tier domain-service
+  /** Resolver for the read-repo handle args a `reading`-tier domain-service
    *  call takes (domain-services.md rev. 4); threaded onto the TS render
    *  context.  Undefined ⇒ no prepend (pure-service / non-workflow callers). */
-  readPortArgs?: (service: string, op: string) => string[],
+  readRepoArgs?: (service: string, op: string) => string[],
 ): string {
   // Workflow params are local consts now; ExprIR `ref` nodes for them
   // already carry refKind="param" and the bare name.  renderTsExpr
@@ -4547,42 +4550,42 @@ export function renderExprWithParams(
   // dispatcher handler passes the loaded state-row local so
   // `this.<field>` renders as `state.field` (persisted correlation).
   void paramExprs;
-  return renderTsExpr(e, { thisName, readPortArgs });
+  return renderTsExpr(e, { thisName, readRepoArgs });
 }
 
-/** Build the read-port resolver for a workflow's `reading`-tier domain-service
+/** Build the read-repo resolver for a workflow's `reading`-tier domain-service
  *  calls (domain-services.md rev. 4).  Given a `<service>.<op>` call,
  *  returns the repository handle var names (the repository stem) to prepend — the
- *  read-ports the service operation consumes (derived from its body), in order.
+ *  read-repos the service operation consumes (derived from its body), in order.
  *  A pure service op has no ports, so the resolver returns `[]` and the call
  *  renders byte-identically. */
-export function readPortResolver(ctx: BoundedContextIR): (service: string, op: string) => string[] {
+export function readRepoResolver(ctx: BoundedContextIR): (service: string, op: string) => string[] {
   return (service, op) =>
-    serviceOpReadPorts(ctx, service, op).map((p) => DOMAIN_NAMES.ts.stem(p.repo));
+    serviceOpReadRepos(ctx, service, op).map((p) => DOMAIN_NAMES.ts.stem(p.repo));
 }
 
-/** Merge a workflow's directly-used repos with the read-port repos its
+/** Merge a workflow's directly-used repos with the read-repo repos its
  *  `reading`-tier domain-service calls require, de-duplicated by repository
  *  name (a repo the workflow already constructs is not added twice).  Service
  *  ports append after the workflow's own repos so a port-only project stays a
  *  pure extension. */
-function mergeReadPortRepos(
+function mergeReadRepoRepos(
   own: { repoName: string; aggName: string }[],
   wf: WorkflowIR,
   ctx: BoundedContextIR,
 ): { repoName: string; aggName: string }[] {
-  return withReadPortRepos(own, serviceReadPorts(wf.statements, [], ctx));
+  return withReadRepoRepos(own, serviceReadRepos(wf.statements, [], ctx));
 }
 
-/** The statements-and-expressions form of {@link mergeReadPortRepos}, for the
+/** The statements-and-expressions form of {@link mergeReadRepoRepos}, for the
  *  explicit-handler builder. */
-export function mergeHandlerReadPortRepos(
+export function mergeHandlerReadRepoRepos(
   own: { repoName: string; aggName: string }[],
   statements: WorkflowStmtIR[],
   extraExprs: readonly ExprIR[],
   ctx: BoundedContextIR,
 ): { repoName: string; aggName: string }[] {
-  return withReadPortRepos(own, serviceReadPorts(statements, extraExprs, ctx));
+  return withReadRepoRepos(own, serviceReadRepos(statements, extraExprs, ctx));
 }
 
 export function collectReposForWorkflow(wf: {
@@ -4719,4 +4722,14 @@ function collectUsedValueObjects(ctx: BoundedContextIR) {
 function collectUsedEnums(ctx: BoundedContextIR) {
   const { enums } = collectReachableTypes(workflowSchemaSeeds(ctx), valueObjectPool(ctx));
   return enumPool(ctx).filter((e) => enums.has(e.name));
+}
+
+/** A reaction whose body calls a port effect keys it under the id of the
+ *  message that started it (`PORT_EFFECT_KEY_BASES`), so a redelivery sends
+ *  the same keys in the same order. */
+function portKeyLines(statements: readonly WorkflowStmtIR[], paramName: string): string[] {
+  if (!bodyPorts(statements).some((p) => p.kind === "effect")) return [];
+  return [
+    `  ${T.beginPortKeys}((${paramName} as { ${DELIVERY_ENVELOPE.eventIdKey}?: string }).${DELIVERY_ENVELOPE.eventIdKey});`,
+  ];
 }

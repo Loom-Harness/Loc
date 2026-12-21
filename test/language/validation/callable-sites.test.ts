@@ -86,11 +86,11 @@ describe("loom.callable-modifier-not-allowed-here — the declared legality tabl
     );
   });
 
-  it("explains a gate on a lifecycle `create`", async () => {
+  it("explains a `when` on a lifecycle `create`", async () => {
     await expectExplained(
       `      aggregate Thing {
         name: string
-        create mk(name: string) requires true { name := name }
+        create mk(name: string) when true { name := name }
       }
      `,
       "A lifecycle action has no LOADED instance to gate",

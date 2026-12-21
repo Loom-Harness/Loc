@@ -17,7 +17,7 @@ system Perms {
   user { id: string  tenantId: string  email: string?  emailVerified: bool?  permissions: string[] }
 
   subdomain Shop {
-    tenancy using Org
+    tenancy using Org { membership using Member(manage: membersAdd, profileReaders: ProfileReader) }
     sensitivity { pii }
     permissions { ordersClose  ordersRead  membersAdd }
     context Sales has handlers {
@@ -26,14 +26,13 @@ system Perms {
       }
 
       policy ProfileReader(): bool = currentUser.permissions.contains(membersAdd)
-      aggregate Member is tenantOwned has tenantMembership(manage: membersAdd, profileReaders: ProfileReader) { }
+      aggregate Member is tenantOwned { }
 
       aggregate Order is tenantOwned has crud {
         title: string
         open: bool immutable = true
 
-        operation close() {
-          requires currentUser.permissions.contains(ordersClose)
+        operation close() requires currentUser.permissions.contains(ordersClose) {
           open := false
         }
       }

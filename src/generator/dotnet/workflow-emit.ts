@@ -13,7 +13,7 @@ import {
   reactionBoundary,
   reposNeeded,
   resourceCalls,
-  serviceOpReadPorts,
+  serviceOpReadRepos,
   servicesCalled,
   subscriptionHandler,
   workflowConsumerKey,
@@ -1602,7 +1602,7 @@ function renderHandler(
   // `await _registration.IsEmailAvailableAsync(...)` — rather than the static
   // `Registration.IsEmailAvailable(...)` a pure service emits.  The container
   // threads the service's own read-repository, so the workflow injects only the
-  // service, NOT that repo (the .NET divergence from the TS read-port arg).
+  // service, NOT that repo (the .NET divergence from the TS read-repo arg).
   const readingServices = collectReadingServices(wf, ctx);
   for (const svcName of readingServices) {
     fields.push(
@@ -2575,7 +2575,7 @@ export function renderExprWithCmdParams(
 /** The distinct `reading`-tier domain SERVICES a workflow body calls
  *  (domain-services.md rev. 4) — the services the handler must inject.
  *  A service is `reading` when a called operation consumes at least one
- *  read-port; a PURE-only service is excluded (its calls stay the static shape,
+ *  read-repo; a PURE-only service is excluded (its calls stay the static shape,
  *  needing no injection).  De-duplicated by service name. */
 export function collectReadingServices(wf: WorkflowIR, ctx: EnrichedBoundedContextIR): Set<string> {
   return new Set(servicesCalled(wf.statements, ctx, "reading"));
@@ -2589,7 +2589,7 @@ export function workflowReadingServiceCallResolver(
   ctx: EnrichedBoundedContextIR,
 ): NonNullable<CsRenderContext["domainServiceReadingCall"]> {
   return (service, op) => {
-    if (serviceOpReadPorts(ctx, service, op).length === 0) return undefined;
+    if (serviceOpReadRepos(ctx, service, op).length === 0) return undefined;
     return {
       receiver: `_${DOMAIN_NAMES.csharp.stem(service)}`,
       method: `${DOMAIN_NAMES.csharp.op(op)}Async`,

@@ -95,6 +95,7 @@ export type NamedDeclKind =
   | "Retrieval"
   | "Policy"
   | "Permission"
+  | "Role"
   | "Api";
 
 /** A declared parameter list: name -> spec. */
@@ -207,12 +208,12 @@ export interface MacroDefinition<
    * than contribute to it — document order would otherwise show them a
    * context's aggregates before those are expanded. */
   late?: boolean;
-  /** The host keeps the macro's name as a capability tag (the annotation
-   * lowering's `collectCapabilities` reads), as a same-named prelude
-   * capability would record it.  For a macro that REPLACES a marker
-   * capability: without it, the macro shadows the capability and the tag that
-   * downstream gates key on is lost. */
-  marker?: boolean;
+  /** The host keeps a capability tag (the annotation lowering's
+   * `collectCapabilities` reads), as a prelude capability would record it:
+   * `true` tags the macro's own name, a string names the tag (`has sharing`
+   * makes its host `shareable`).  Without it the tag that downstream gates
+   * key on is lost. */
+  marker?: boolean | string;
   /** The expansion function.  Returns the list of members to
    * splice into the host, plus any siblings marked with `ctx.sibling`.
    * Members MUST be constructed via the factories so they carry origin

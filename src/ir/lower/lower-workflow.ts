@@ -87,6 +87,7 @@ import {
   type SaveResolver,
 } from "../util/domain-service-tier.js";
 import { lowerCallableParams } from "./callable-params.js";
+import { gatedBody } from "./header-gates.js";
 import { type HoistableRead, hoistableReads, hoistableReadsInExpr } from "./hoist-reads.js";
 import { resolveBypass } from "./lower-capabilities.js";
 import {
@@ -97,6 +98,7 @@ import {
   lowerExpr,
   lowerExprAsDeclared,
   lowerExprInContext,
+  lowerPortCall,
   passType,
 } from "./lower-expr.js";
 import {
@@ -267,9 +269,11 @@ function lowerWorkflowCreate(
   // instance) and prepended, reusing the workflow renderer's `requires`→403
   // (`ensure(_, :forbidden)` / `ForbiddenError`) path with no new emitter.
   const gateEnv = inner;
-  const statements: WorkflowStmtIR[] = c.gate
-    ? [{ kind: "requires", expr: lowerExpr(c.gate, gateEnv), source: cstText(c.gate) }]
-    : [];
+  const statements: WorkflowStmtIR[] = c.gates.map((g) => ({
+    kind: "requires",
+    expr: lowerExpr(g, gateEnv),
+    source: cstText(g),
+  }));
   // A terminal `return <expr>` (the `create(…): T` result) is held apart as
   // `returnValue`, exactly as `lowerHandlerBody` does for a commandHandler —
   // the workflow statement vocabulary has no `return` arm.  Placement (last,
@@ -360,7 +364,7 @@ export function lowerCommandHandler(
       params,
       extern: true,
       ...(h.returnType ? { returnType: lowerType(h.returnType, env) } : {}),
-      statements: lowerExternGates(h.body, inner, ctx, lowered),
+      statements: lowerExternGates(gatedBody(h), inner, ctx, lowered),
       savesAtExit: [],
       returnTags: [],
     };
@@ -371,7 +375,7 @@ export function lowerCommandHandler(
   // value), so a return left in `statements` lowers to the `__bad__` sentinel.
   const declared = h.returnType ? lowerType(h.returnType, env) : undefined;
   const { statements, returnValue, returnTags } = lowerEntryBody(
-    h.body,
+    gatedBody(h),
     inner,
     { aggsByName, reposByName, repoForAgg, saveResolver },
     declared,
@@ -440,14 +444,14 @@ export function lowerQueryHandler(
       params,
       extern: true,
       returnType: lowerType(h.returnType, env),
-      statements: lowerExternGates(h.body, inner, ctx, lowered),
+      statements: lowerExternGates(gatedBody(h), inner, ctx, lowered),
       savesAtExit: [],
       returnTags: [],
     };
   }
   const declared = lowerType(h.returnType, env);
   const { statements, returnValue, returnTags } = lowerEntryBody(
-    h.body,
+    gatedBody(h),
     inner,
     { aggsByName, reposByName, repoForAgg, saveResolver },
     declared,
@@ -1712,6 +1716,19 @@ function lowerWorkflowStatementInner(
             envAfter: env,
           };
         }
+      }
+      // `PaymentGateway.notify(ref: r)` — a port operation written as a
+      // statement, its result (if any) discarded.  An outside call, like a
+      // bare resource verb, so it rides the same statement.
+      if (!env.locals.has(lv.head)) {
+        const port = lowerPortCall(
+          env,
+          lv.head,
+          lv.tail[0]!,
+          (lv.args ?? []).map((a) => lowerExpr(a.value, env)),
+          (lv.args ?? []).map((a) => a.name || undefined),
+        );
+        if (port) return { stmt: { kind: "resource-call", call: port }, envAfter: env };
       }
       // `<Repo>.remove(o)` — a repository DELETE
       // (destroy) call written as a bare handler statement.  Recognised BEFORE

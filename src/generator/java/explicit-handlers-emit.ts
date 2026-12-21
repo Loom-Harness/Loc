@@ -67,7 +67,7 @@ import { wireTypeInfo } from "../../ir/types/wire-types.js";
 import {
   domainServicesCalled,
   isReadingServiceOp,
-} from "../../ir/util/domain-service-read-ports.js";
+} from "../../ir/util/domain-service-read-repos.js";
 import { entryResult } from "../../ir/util/entry-result.js";
 import {
   normalizeHandlerReturn,

@@ -88,7 +88,7 @@ describe("loom.unknown-name — unresolved bare identifier", () => {
   it("flags a typo'd head inside a lambda body", async () => {
     const e = await errs(`aggregate Order { total: int
       lines: Line id[]
-      operation f() { requires lines.all(l => amout > 0) } }
+      operation f() requires lines.all(l => amout > 0) { } }
       aggregate Line { qty: int }`);
     expect(unknownName(e), e.join("\n")).toHaveLength(1);
     expect(e.join("\n")).toMatch(/Unknown name 'amout'/);

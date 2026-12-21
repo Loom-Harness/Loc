@@ -7,7 +7,7 @@ system Acme {
       aggregate Customer {
         name: string
         status: string
-        operation confirm() { requires currentUser.role == manager  status := "confirmed" }
+        operation confirm() requires currentUser.role == manager {  status := "confirmed" }
         operation cancel() { status := "cancelled" }
       }
     }

@@ -756,6 +756,12 @@ policy-row-rules.ddd d/catalog-api/routes.ts repository catalog/categoryShare.re
 policy-row-rules.ddd d/catalog-api/routes.ts repository catalog/note.repository
 policy-row-rules.ddd d/catalog-api/routes.ts repository catalog/org.repository
 policy-row-rules.ddd d/catalog-api/routes.ts repository catalog/product.repository
+ports.ddd d/billing-api/deadLetter.routes.ts repository billing/deadLetter.repository
+ports.ddd d/billing-api/order.routes.ts repository billing/order.repository
+ports.ddd d/billing-api/receipt.routes.ts repository billing/receipt.repository
+ports.ddd d/billing-api/routes.ts host-schema host/schema
+ports.ddd d/billing-api/routes.ts repository billing/order.repository
+ports.ddd d/billing-api/routes.ts repository billing/receipt.repository
 prefix-filter.ddd d/docs-api/doc.routes.ts repository docs/doc.repository
 prefix-filter.ddd d/docs-api/routes.ts host-schema host/schema
 prefix-filter.ddd d/docs-api/routes.ts repository docs/doc.repository

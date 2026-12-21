@@ -109,8 +109,13 @@ export const messages = {
     `raised only by its timer, a shared aggregate, or a reaction to another shared event — never ` +
     `from tenant data; mark it \`is tenantOwned\` to give it the raising row's org.`,
   "loom.cross-tenant-event-ui": (p: { ui: unknown; event: unknown }) =>
-    `ui '${p.ui}' listens to the shared event '${p.event}', which carries no org.  Tenants see only the ` +
-    `per-tenant events it fans out into; listen to one of those.`,
+    `ui '${p.ui}' listens to the shared event '${p.event}', which carries no org, so its broadcast ` +
+    `reaches every org's browsers: declare it \`published event ${p.event}\` to make it a contract ` +
+    `every org reads, or listen to a per-org event instead.`,
+  "loom.cross-tenant-event-ui#masked": (p: { ui: unknown; event: unknown; field: unknown }) =>
+    `ui '${p.ui}' listens to the shared event '${p.event}', whose field '${p.field}' is masked.  A ` +
+    `shared event is broadcast to every signed-in browser at once, so no caller's mask can apply: drop ` +
+    `\`mask unless\` from '${p.field}', or leave the field off the event.`,
   "loom.share-create-ungated": (p: { source: unknown; aggregate: unknown; record: unknown }) =>
     `\`${p.source}\` grants write on '${p.aggregate}' through '${p.record}', so creating a ` +
     `'${p.record}' row grants write.  Every \`create\` of '${p.record}' must require that the ` +
@@ -159,7 +164,7 @@ export const messages = {
   "loom.shareable-no-tenancy": (p: { name: unknown }) =>
     `aggregate '${p.name}' is \`shareable\`, but the system declares no \`tenancy using <Registry>\` block: ` +
     `a share names its grantee by registry org, and visibility beyond one's org needs an org to start from.  ` +
-    `Declare the tenancy, or drop \`shareable\`.`,
+    `Declare the tenancy, or drop \`has sharing\`.`,
   "loom.share-partners-not-partnership": (p: {
     name: unknown;
     partners: unknown;
@@ -171,7 +176,7 @@ export const messages = {
     `drop \`partners:\` to share inside the org.`,
   "loom.shareable-not-tenant-owned": (p: { name: unknown }) =>
     `aggregate '${p.name}' is \`shareable\` but not \`tenantOwned\`: its rows are already visible to every ` +
-    `caller, so a share opens nothing.  Add \`is tenantOwned\`, or drop \`shareable\`.`,
+    `caller, so a share opens nothing.  Add \`is tenantOwned\`, or drop \`has sharing\`.`,
   // ----------------------------------------------------------------------
   // `tenantMembership` — src/macros/stdlib/tenantMembership/tenantMembership.ts
   // ----------------------------------------------------------------------
@@ -179,9 +184,15 @@ export const messages = {
     `aggregate '${p.name}' is a \`tenantMembership\`, but the system declares no \`tenancy using <Registry>\` block: ` +
     `a membership is one row per tenant the user belongs to, and without a tenancy there is no tenant to hold it in.  ` +
     `Declare the tenancy, or drop \`tenantMembership\`.`,
+  "loom.tenant-membership-not-bound": (p: { name: unknown; registry: unknown }) =>
+    `aggregate '${p.name}' applies \`tenantMembership\` by hand.  Membership is a binding of the tenancy: write ` +
+    `\`membership using ${p.name}(manage: <permission>)\` in the \`tenancy using ${p.registry} { … }\` block.`,
   "loom.tenant-membership-not-tenant-owned": (p: { name: unknown }) =>
-    `aggregate '${p.name}' is a \`tenantMembership\` but not \`tenantOwned\`: a membership belongs to one tenant, ` +
-    `and erasing a user fans out across those tenants.  Add \`is tenantOwned\`, or drop \`tenantMembership\`.`,
+    `aggregate '${p.name}' is bound by \`membership using\` but is not tenant data: a membership belongs to one tenant, ` +
+    `and erasing a user fans out across those tenants.  Put '${p.name}' in a \`has multitenancy\` context, or add \`is tenantOwned\` to it.`,
+  "loom.tenant-membership-invite-ttl": (p: { name: unknown }) =>
+    `\`membership using ${p.name}(inviteTtl: …)\` must be at least 1: it is the number of days a pending membership ` +
+    `stays bindable by its invitee's first verified sign-in.`,
   "loom.tenant-membership-no-manage": (p: { name: unknown }) =>
     `aggregate '${p.name}' is a \`tenantMembership\` with no \`manage\`: inviting, re-roling and removing members ` +
     `is gated by a named permission that roles grant.  Write \`tenantMembership(manage: <permission>)\`, and grant ` +

@@ -119,8 +119,7 @@ subdomain Selling {
   context Selling {
     aggregate Order {
       status: string = "new"
-      operation refund() {
-        requires currentUser.permissions.contains(permissions.refund)
+      operation refund() requires currentUser.permissions.contains(permissions.refund) {
         status := "refunded"
       }
       test "the default test principal passes a requires gate" {

@@ -68,6 +68,46 @@ describe("pages(of: [Api])", () => {
     for (const [path, text] of before) expect(after.get(path), path).toBe(text);
   });
 
+  it("gates a `when`-gated write's trigger on the api's probe, written as source", async () => {
+    const gated = system(PAGES).replace(
+      "operation ship(carrier: string) { }",
+      "shipped: bool = false\n        operation ship(carrier: string) when !shipped { shipped := true }",
+    );
+    const { model } = await parseString(gated);
+    const sys = model.members.find((m) => m.$type === "System") as { members: { $type: string }[] };
+    const printed = printStructural(sys.members.find((m): m is Ui => m.$type === "Ui") as Ui);
+    // Spelling of the macro's own output: the form names the write, the trigger the probe.
+    expect(printed).toContain("OperationForm(SalesApi.shipOrder");
+    expect(printed).toContain("disabled: !can SalesApi.shipOrder(id)");
+    expect(printed).not.toContain("disabled: !can SalesApi.updateOrder");
+    const detail = (await generateSystemFiles(gated)).get("fe/src/pages/orders/detail.tsx") ?? "";
+    // Wiring: one probe, the trigger's own; the form adds no second one.
+    expect(detail.match(/useCanShipOrder\(/g)).toHaveLength(1);
+    expect(detail).toContain("disabled={ (!orderCanShip.data?.allowed) }");
+  });
+
+  it("writes the result arms of a write that answers T or E", async () => {
+    const src = system(PAGES)
+      .replace(
+        "      aggregate Order has crud {",
+        "      error Rejected { reason: string }\n      aggregate Order has crud {",
+      )
+      .replace(
+        "operation ship(carrier: string) { }",
+        "operation ship(carrier: string): Order or Rejected { return Rejected { reason: carrier } }",
+      );
+    const { model } = await parseString(src);
+    const sys = model.members.find((m) => m.$type === "System") as { members: { $type: string }[] };
+    const printed = printStructural(sys.members.find((m): m is Ui => m.$type === "Ui") as Ui);
+    // Spelling of the macro's own output.
+    expect(printed).toMatch(
+      /OperationForm\(\s*SalesApi\.shipOrder,\s*onResult: r => match r \{\s*Order => toast\("Ship succeeded"\),\s*Rejected => toast\("Ship failed: Rejected"\)\s*\}/,
+    );
+    const codes = validateLoomModel(enrichLoomModel(lowerModel(model))).map((d) => d.code);
+    expect(codes).not.toContain("loom.unhandled-result");
+    expect(codes).not.toContain("loom.match-unknown-variant");
+  });
+
   it("is refused on a frozen ui", async () => {
     const { model } = await parseString(system(PAGES.replace("react", "vue"), "shadcnVue"));
     const codes = validateLoomModel(enrichLoomModel(lowerModel(model))).map((d) => d.code);

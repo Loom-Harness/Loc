@@ -43,7 +43,7 @@ import type {
   OperationIR,
   StmtIR,
 } from "../../ir/types/loom-ir.js";
-import { readPortsForOperation } from "../../ir/util/domain-service-read-ports.js";
+import { readReposForOperation } from "../../ir/util/domain-service-read-repos.js";
 import {
   aggregateOpResolver,
   classifyDomainServiceTier,
@@ -63,7 +63,7 @@ import { opCallParamFields } from "./vanilla/workflow-execution-emit.js";
 // Tier-driven placement (domain-services.md rev. 4; Elixir decision B)
 //
 // Elixir is the structural OUTLIER among the five backends.  Where the others
-// thread a read-port HANDLE (param / injected repo) into a service that stays a
+// thread a read-repo HANDLE (param / injected repo) into a service that stays a
 // standalone unit, Elixir has the ambient `Repo` for free — so the divergence is
 // PLACEMENT, not a handle:
 //
@@ -78,7 +78,7 @@ import { opCallParamFields } from "./vanilla/workflow-execution-emit.js";
 // emitter SKIPS a reading op from the `Domain.Services` module (and skips the
 // whole module when every op is reading), and `context-emit.ts` ADDS the reading
 // op as a context fn via `renderReadingServiceContextFn`.  A reading op whose
-// read-ports span MORE THAN ONE context would need a standalone module taking
+// read-repos span MORE THAN ONE context would need a standalone module taking
 // explicit `Repo`/context args — but that shape is STRUCTURALLY UNREACHABLE
 // (see `readingIsSingleContext`), and the cross-context body that motivated it
 // is refused at phase ⑦ by `loom.domain-service-cross-context-read`.  It used
@@ -87,13 +87,13 @@ import { opCallParamFields } from "./vanilla/workflow-execution-emit.js";
 // compiling landmine is strictly worse than failing the build.
 // ---------------------------------------------------------------------------
 
-/** True when a reading op's read-ports all resolve to ONE context (this
+/** True when a reading op's read-repos all resolve to ONE context (this
  *  service's own) — the single-context case, emitted as a context fn.  A
  *  port whose repository is not declared in `ctx` means the read spans another
  *  context (out of scope) — then we keep the standalone module form.
  *
- *  CURRENTLY ALWAYS TRUE — kept DEFENSIVE, not load-bearing.  A read-port is
- *  derived from a `repo-read` Call (`readPortsForOperation`), and
+ *  CURRENTLY ALWAYS TRUE — kept DEFENSIVE, not load-bearing.  A read-repo is
+ *  derived from a `repo-read` Call (`readReposForOperation`), and
  *  `lowerDomainService` resolves reads only against `env.ctx.members`, so a
  *  port can never name a repository outside the service's own context: the
  *  cross-context body it was written to catch never reaches this predicate.
@@ -113,7 +113,7 @@ export function readingIsSingleContext(
   ctx: BoundedContextIR,
 ): boolean {
   const localRepos = new Set(ctx.repositories.map((r) => r.name));
-  return readPortsForOperation(op).every((p) => localRepos.has(p.repo));
+  return readReposForOperation(op).every((p) => localRepos.has(p.repo));
 }
 
 /** Does this op lower to a context FUNCTION (single-context `reading`) rather
@@ -410,7 +410,7 @@ function renderOperation(
   // A standalone `Domain.Services` module carries no `__ref_id_list/1`; a
   // reading op rendered onto the context module (`ctxOverride`) does.
   if (!ctxOverride) renderCtx.noRefIdListHelper = true;
-  // Out-of-scope guard: a `reading` op whose read-ports span MORE THAN ONE
+  // Out-of-scope guard: a `reading` op whose read-repos span MORE THAN ONE
   // context can't be a single-context fn, so it stays in the `Domain.Services`
   // module — but the module has no ambient `Repo`/context to resolve its repo
   // reads.  That shape is not emitted; flag it (a reviewed limitation,
@@ -451,7 +451,7 @@ function renderOperation(
     // runtime `raise` — the worst shape a gap can take: it compiles, ships, and
     // blows up on the first call in production, carrying a message no `loom.*`
     // code indexes.  It is also STRUCTURALLY UNREACHABLE (see
-    // `readingIsSingleContext` above): a read-port comes from a `repo-read`
+    // `readingIsSingleContext` above): a read-repo comes from a `repo-read`
     // Call, and `lowerDomainService` builds `serviceRepos` from
     // `env.ctx.members` alone, so a port can never name a repository outside
     // this service's own context.  The body that MOTIVATED the branch — a
@@ -464,7 +464,7 @@ function renderOperation(
     throw new Error(
       diagMessage("loom.domain-service-cross-context-read#elixir-emit-invariant", {
         operation: op.name,
-        ports: readPortsForOperation(op)
+        ports: readReposForOperation(op)
           .map((port) => port.repo)
           .join(", "),
       }),

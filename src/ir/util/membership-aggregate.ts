@@ -1,5 +1,6 @@
-// Which aggregate is the system's membership table: the first one carrying the
-// `tenantMembership` capability, in declaration order.  The membership plan
+// Which aggregate is the system's membership table: the one the tenancy
+// block's `membership using` entry binds, when it carries the
+// `tenantMembership` capability.  The membership plan
 // (`src/ir/plan/membership-role.ts`) builds every membership fact on it, and
 // the enrichment pass reads it here because `ir/enrich` may not import
 // `ir/plan`.  One question, one answer.
@@ -7,15 +8,19 @@
 import { TENANT_MEMBERSHIP_CAPABILITY } from "../../util/principal.js";
 import type { AggregateIR, BoundedContextIR, SystemIR } from "../types/loom-ir.js";
 
-/** The membership aggregate of `sys` and its context, or `undefined` when it
- *  declares none. */
+/** The membership aggregate of `sys` and its context, or `undefined` when the
+ *  tenancy binds none. */
 export function membershipAggregateOf(
-  sys: Pick<SystemIR, "subdomains">,
+  sys: Pick<SystemIR, "subdomains" | "tenancy">,
 ): { aggregate: AggregateIR; context: BoundedContextIR } | undefined {
+  const bound = sys.tenancy?.bindings?.membership;
+  if (!bound) return undefined;
   for (const sd of sys.subdomains)
     for (const context of sd.contexts)
       for (const aggregate of context.aggregates)
-        if (aggregate.capabilities?.includes(TENANT_MEMBERSHIP_CAPABILITY))
-          return { aggregate, context };
+        if (aggregate.name === bound)
+          return aggregate.capabilities?.includes(TENANT_MEMBERSHIP_CAPABILITY)
+            ? { aggregate, context }
+            : undefined;
   return undefined;
 }

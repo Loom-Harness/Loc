@@ -119,6 +119,10 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
     note: "Every other expression kind (enumerated explicitly) is rejected by toastMessageProblem, which mirrors renderMessageExpr arm for arm.",
   },
 
+  "src/generator/_frontend/routes-module.ts#buildRoutesApiModule": {
+    invariant:
+      "Every schema a route's return type spells is an `<Entity>Response`, a value-object or enum `<Name>Schema` or the audit-entry schema, each exported by the api module of the aggregate that owns it, and the route read's handler return type is a declared record, value object or scalar of a served context.",
+  },
   "src/generator/_frontend/shell-chrome.ts#entry": {
     invariant:
       "Chrome names are hard-coded string literals at every call site, all present in APP_SHELL_CHROME. (src/generator/svelte/index.ts:436-454; src/generator/elixir/vanilla/shell-emit.ts:233)",
@@ -736,7 +740,7 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
   },
   "src/generator/elixir/domain-service-emit.ts#renderOperation": {
     invariant:
-      "A read-port can only name a repository of the service's own context because lowerDomainService builds serviceRepos from its own context, so readingIsSingleContext is always true (cross-context reads lower to an unresolved ref refused by loom.domain-service-cross-context-read). (src/ir/lower/lower-domain-service.ts:29-33 (serviceRepos built from env.ctx.members only))",
+      "A read-repo can only name a repository of the service's own context because lowerDomainService builds serviceRepos from its own context, so readingIsSingleContext is always true (cross-context reads lower to an unresolved ref refused by loom.domain-service-cross-context-read). (src/ir/lower/lower-domain-service.ts:29-33 (serviceRepos built from env.ctx.members only))",
   },
   "src/generator/elixir/domain-service-emit.ts#renderOperation$2": {
     guardedBy: ["loom.elixir-match-stmt-unsupported"],

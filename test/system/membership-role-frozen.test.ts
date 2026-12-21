@@ -14,15 +14,14 @@ system Mem {
   roles { admin }
   user { id: string  tenantId: string  email: string?  emailVerified: bool?  permissions: string[] }
   subdomain Core {
-    tenancy using Org
+    tenancy using Org { membership using Member(manage: membersManage, profileReaders: Readers) }
     permissions { membersManage }
     sensitivity { pii }
     context People has handlers {
       aggregate Org has crud { name: string }
       policy Readers(): bool = currentUser.email != null
-      aggregate Member is tenantOwned has tenantMembership(manage: membersManage, profileReaders: Readers) {
-        operation rename(to: string) {
-          requires currentUser.role == admin
+      aggregate Member is tenantOwned {
+        operation rename(to: string) requires currentUser.role == admin {
           name := to
         }
       }
@@ -71,7 +70,7 @@ describe("currentUser.role without a role claim", () => {
   it("types in a system with a membership aggregate and is refused without one", async () => {
     await expect(parseValid(system("node"))).resolves.toBeDefined();
     const without = system("node")
-      .replace(" has tenantMembership(manage: membersManage, profileReaders: Readers)", "")
+      .replace(" { membership using Member(manage: membersManage, profileReaders: Readers) }", "")
       .replace("sensitivity { pii }", "");
     await expect(parseValid(without)).rejects.toThrow(/not a claim on the principal/);
   });

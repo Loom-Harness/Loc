@@ -263,6 +263,21 @@ export interface DomainServiceIR {
   tests: TestIR[];
 }
 
+/** A `port` (target-language.md §10): an outside system a context reaches
+ *  through a hand-written adapter.  Its operations carry no body. */
+export interface PortIR {
+  name: string;
+  operations: PortOperationIR[];
+}
+
+/** One operation of a `port`: a `read` causes no outside effect, an `effect`
+ *  does (it carries an effect key and is refused in a query handler). */
+export interface PortOperationIR extends Returns {
+  name: string;
+  kind: "read" | "effect";
+  params: ParamIR[];
+}
+
 /** One operation of a `domainService` (domain-services.md).  Mirrors the
  *  param/return/body shape of an aggregate `OperationIR`, but is always
  *  non-mutating (no `this`) — there is no `mutating` field to stamp; the
@@ -350,6 +365,9 @@ export interface BoundedContextIR extends Sourced {
   /** Stateless pure-calculator domain services declared in this context
    *  (domain-services.md, v1 Shape A). */
   domainServices: DomainServiceIR[];
+  /** Ports declared in this context (target-language.md §10): the outside
+   *  systems its handlers and workflows reach through a hand-written adapter. */
+  ports: PortIR[];
   /** Channel declarations in this context (channels.md) — the
    *  publisher-side transport contracts over this context's events. */
   channels: ChannelIR[];

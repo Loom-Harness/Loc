@@ -15,7 +15,7 @@
 // `scaffoldWorkflowsIndex` dashboards.  Each builds its FINAL body here — there
 // is no sentinel layer and no later expansion pass.
 
-import { AstUtils } from "langium";
+import { type AstNode, AstUtils } from "langium";
 import type {
   Aggregate,
   Containment,
@@ -24,15 +24,18 @@ import type {
   Expression,
   Operation,
   Property,
+  TypeAtom,
   TypeRef,
   ValueObject,
   Workflow,
 } from "../../../language/generated/ast.js";
+import { isPayloadDecl } from "../../../language/generated/ast.js";
+import { hasPermissionQuery } from "../../../language/op-gate-params.js";
 import { aggregateServesHistory } from "../../../util/audit-ast.js";
 import { AUDIT_HISTORY_FIND } from "../../../util/audit-names.js";
 import { CAPABILITIES_TAG } from "../../../util/capability-tag.js";
 import { plural, snake, upperFirst } from "../../../util/naming.js";
-import { camelId, opGetById, opList } from "../../../util/openapi-ids.js";
+import { camelId, opGetById, opList, opOperation } from "../../../util/openapi-ids.js";
 import { PRINCIPAL_TYPE_NAME } from "../../../util/principal.js";
 import { PROVENANCE_VALUE_FIELD } from "../../../util/provenance-carrier.js";
 import { routeSegmentFor } from "../../../util/storage-names.js";
@@ -40,13 +43,17 @@ import {
   binaryExpr,
   boolLit,
   callExpr,
+  canExpr,
+  cloneTypeHead,
   intLit,
   lambda,
   memberAccess,
   modelTextExpr,
   nameRefExpr,
+  not,
   stringLit,
   ternaryExpr,
+  variantMatch,
 } from "../../api/index.js";
 import { VERSIONED_TOKEN_FIELD } from "../../prelude.js";
 import { ROW_COUNT } from "./_dashboard-shared.js";
@@ -135,7 +142,13 @@ function removesRecordFromReads(op: Operation): boolean {
  *  as an `Action` with `then: navigate("/<plural>")` instead, which is the same
  *  shape `DestroyForm` already uses for the hard delete: do the thing, then
  *  leave the page that no longer has anything to show. */
-export function scaffoldOperations(agg: Aggregate, instanceVar?: string): Expression {
+export function scaffoldOperations(
+  agg: Aggregate,
+  instanceVar?: string,
+  /** The api the page writes through (`pages(of: [SalesApi])`): each form names
+   *  the api's operation (`OperationForm { SalesApi.shipOrder }`). */
+  api?: string,
+): Expression {
   const slug = routeSegmentFor(agg.name);
   const publicOps = agg.members.filter(
     (m): m is Operation => m.$type === "Operation" && !m.private,
@@ -147,16 +160,47 @@ export function scaffoldOperations(agg: Aggregate, instanceVar?: string): Expres
   // that record (the `seedsOpFormRecord` record-threading path).  Without it,
   // fall back to the by-name shape (`of:/op:`, id from the route, no record).
   const opForm = (op: Operation): Expression =>
-    instanceVar
+    api
       ? callExpr("OperationForm", [
-          { value: memberAccess(nameRefExpr(instanceVar), op.name) },
+          { value: memberAccess(nameRefExpr(api), camelId(opOperation(agg.name, op.name))) },
+          ...resultArms(op),
           { name: "testid", value: stringLit(`${slug}-op-${op.name}`) },
         ])
-      : callExpr("OperationForm", [
-          { name: "of", value: nameRefExpr(agg.name) },
-          { name: "op", value: nameRefExpr(op.name) },
-          { name: "testid", value: stringLit(`${slug}-op-${op.name}`) },
-        ]);
+      : instanceVar
+        ? callExpr("OperationForm", [
+            { value: memberAccess(nameRefExpr(instanceVar), op.name) },
+            { name: "testid", value: stringLit(`${slug}-op-${op.name}`) },
+          ])
+        : callExpr("OperationForm", [
+            { name: "of", value: nameRefExpr(agg.name) },
+            { name: "op", value: nameRefExpr(op.name) },
+            { name: "testid", value: stringLit(`${slug}-op-${op.name}`) },
+          ]);
+  // A write that answers `T or E` matches its result: the success arm toasts
+  // what the form's own default says, each error arm names its failure.
+  const resultArms = (op: Operation): { name: string; value: Expression }[] => {
+    const ret = op.returnType;
+    if (!ret || ret.alternatives.length === 0) return [];
+    const human = humanize(op.name);
+    const arm = (variant: TypeRef | TypeAtom, text: string) => ({
+      variant: withRecordTarget(cloneTypeHead(variant), agg),
+      value: callExpr("toast", [{ value: stringLit(text) }]),
+    });
+    return [
+      {
+        name: "onResult",
+        value: lambda(
+          "r",
+          variantMatch(nameRefExpr("r"), [
+            arm(ret, `${human} succeeded`),
+            ...ret.alternatives.map((alt) =>
+              arm(alt, `${human} failed: ${humanize(variantName(alt))}`),
+            ),
+          ]),
+        ),
+      },
+    ];
+  };
   // The leave-the-page shape.  `Action` needs an in-scope record to read the id
   // off (`<record>.<op>`), so it only applies inside the Detail QueryView's
   // `data` lambda; without one the op keeps its modal.
@@ -186,6 +230,19 @@ export function scaffoldOperations(agg: Aggregate, instanceVar?: string): Expres
                   { value: labelOf(agg.name, op.name) },
                   { name: "emphasis", value: stringLit(i === 0 ? "primary" : "secondary") },
                   { name: "testid", value: stringLit(`${slug}-op-${op.name}`) },
+                  // A `when`-gated write is offered while the api's probe allows it.
+                  ...(api && hasPermissionQuery(op)
+                    ? [
+                        {
+                          name: "disabled",
+                          value: not(
+                            canExpr(api, camelId(opOperation(agg.name, op.name)), [
+                              nameRefExpr("id"),
+                            ]),
+                          ),
+                        },
+                      ]
+                    : []),
                 ]),
               },
             ]),
@@ -684,7 +741,8 @@ export function scaffoldDetailsParts(
   // `this.<field>` param default from the in-scope loaded record (`data`).
   const hasPublicOps = agg.members.some((m) => m.$type === "Operation" && !m.private);
   const dataExtras: Expression[] = [...related];
-  if (opts.withOperations && hasPublicOps) dataExtras.push(scaffoldOperations(agg, cellVar));
+  if (opts.withOperations && hasPublicOps)
+    dataExtras.push(scaffoldOperations(agg, cellVar, opts.api));
   const dataBody =
     dataExtras.length === 0
       ? card
@@ -1757,4 +1815,26 @@ function humanize(s: string): string {
     .split(/\s+/)
     .filter(Boolean);
   return parts.map((p) => p.charAt(0).toUpperCase() + p.slice(1)).join(" ");
+}
+
+/** The name a union variant's type names (`Rejected` in `Order or Rejected`). */
+function variantName(t: TypeAtom): string {
+  const b = t.base as { $type: string; target?: { $refText: string }; name?: string };
+  return b.target?.$refText ?? b.name ?? "";
+}
+
+/** A synthesised reference is re-read by name where it lands, and a page sees
+ *  no context's records; an error record the operation returns is therefore
+ *  carried to its declaration (the operation's context, else the file root). */
+function withRecordTarget(t: TypeRef, agg: Aggregate): TypeRef {
+  const base = t.base as { $type: string; target?: { $refText: string; ref?: unknown } };
+  if (base.$type !== "NamedType" || !base.target) return t;
+  const name = base.target.$refText;
+  const ctx = agg.$container as { members?: readonly AstNode[] } | undefined;
+  const root = AstUtils.findRootNode(agg) as { members?: readonly AstNode[] };
+  const decl = [...(ctx?.members ?? []), ...(root.members ?? [])].find(
+    (m) => isPayloadDecl(m) && m.name === name,
+  );
+  if (decl) base.target = { $refText: name, ref: decl } as never;
+  return t;
 }

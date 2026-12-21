@@ -10,7 +10,7 @@ system TenantSource {
   user { id: string  tenantId: string  email: string?  emailVerified: bool?  permissions: string[] }
 
   subdomain Core {
-    tenancy using Org
+    tenancy using Org { membership using Member(manage: membersManage, profileReaders: MemberProfileReader) }
     permissions { membersManage }
     sensitivity { pii }
     context People has handlers {
@@ -23,7 +23,7 @@ system TenantSource {
       }
 
       policy MemberProfileReader(): bool = currentUser.email != null
-      aggregate Member is tenantOwned has tenantMembership(manage: membersManage, profileReaders: MemberProfileReader) { }
+      aggregate Member is tenantOwned { }
 
 
       seed default raw {

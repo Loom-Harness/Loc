@@ -41,7 +41,7 @@ context Accounts {
 }
 ```
 
-The pure tier is a stateless static/module function everywhere; the reading tier diverges by idiom — a read-port **parameter** on node/python, a **DI'd** class/bean on .NET/Java, a **context function** over the ambient `Repo` on Elixir:
+The pure tier is a stateless static/module function everywhere; the reading tier diverges by idiom — a read-repository **parameter** on node/python, a **DI'd** class/bean on .NET/Java, a **context function** over the ambient `Repo` on Elixir:
 
 ::: tabs backend
 == node

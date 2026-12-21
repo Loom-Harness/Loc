@@ -22,7 +22,7 @@ system HistoryActors {
   user Janitor { role: janitor }
 
   subdomain Core {
-    tenancy using Org
+    tenancy using Org { membership using Member(manage: membersManage, profileReaders: MemberProfileReader) }
     sensitivity { pii }
     permissions { membersManage }
     context People has handlers {
@@ -32,9 +32,8 @@ system HistoryActors {
       }
 
       policy MemberProfileReader(): bool = currentUser.email != null
-      aggregate Member is tenantOwned has tenantMembership(manage: membersManage, profileReaders: MemberProfileReader) {
-        operation rename(to: string) {
-          requires currentUser.role == admin
+      aggregate Member is tenantOwned {
+        operation rename(to: string) requires currentUser.role == admin {
           name := to
         }
       }

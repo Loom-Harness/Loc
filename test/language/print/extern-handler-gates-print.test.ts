@@ -1,6 +1,6 @@
-// An `extern` handler's gates-only body survives printing: a bodyless handler
-// prints `;`, a gated one prints its `requires` statements, and the printed
-// form re-parses to the same gates.
+// An `extern` handler's header gates survive printing: a bodyless handler
+// prints `;`, a gated one prints its `requires` clauses before `extern`, and
+// the printed form re-parses to the same gates.
 
 import { AstUtils } from "langium";
 import { describe, expect, it } from "vitest";
@@ -16,8 +16,8 @@ const SRC = `system S {
   subdomain M {
     context C {
       aggregate Order { code: string }
-      commandHandler Place(code: string): Order id extern { requires code != "" }
-      queryHandler Quote(code: string): string extern { requires true }
+      commandHandler Place(code: string): Order id requires code != "" extern;
+      queryHandler Quote(code: string): string requires true extern;
       commandHandler Plain(code: string): Order id extern;
     }
   }
@@ -36,12 +36,14 @@ function handlers(model: Model) {
 }
 
 describe("printing an extern handler", () => {
-  it("keeps a gates-only body and prints a bodyless one as `;`", async () => {
+  it("prints the header gates before `extern` and a bodyless handler as `;`", async () => {
     const { model, errors } = await parseString(SRC);
     expect(errors).toEqual([]);
     const printed = handlers(model).map((h) => printStructural(h));
-    expect(printed[0]).toContain('requires code != ""');
-    expect(printed[1]).toContain("requires true");
+    expect(printed[0]).toBe(
+      'commandHandler Place(code: string): Order id requires code != "" extern;',
+    );
+    expect(printed[1]).toBe("queryHandler Quote(code: string): string requires true extern;");
     expect(printed[2]).toBe("commandHandler Plain(code: string): Order id extern;");
   });
 
@@ -54,6 +56,7 @@ describe("printing an extern handler", () => {
     );
     const { model: again, errors } = await parseString(reprinted);
     expect(errors).toEqual([]);
-    expect(handlers(again)[0]!.body.map((s) => s.$type)).toEqual(["RequiresStmt"]);
+    expect(handlers(again)[0]!.gates).toHaveLength(1);
+    expect(handlers(again)[0]!.body).toEqual([]);
   });
 });

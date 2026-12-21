@@ -6,7 +6,7 @@ import {
   nestedSaves,
   reposNeeded,
   type SaveEntry,
-  serviceOpReadPorts,
+  serviceOpReadRepos,
   servicesCalled,
   workflowPostBody,
   workflowRunsInTransaction,
@@ -1019,7 +1019,7 @@ function renderCtxFor(ctx: EnrichedBoundedContextIR, wctx: WorkflowCtx): JavaRen
   // (domain-services.md rev. 4) — a pure-service call resolves to `false` and
   // stays a static call, byte-identical.
   const serviceReading = (service: string, op: string): boolean =>
-    serviceOpReadPorts(ctx, service, op).length > 0;
+    serviceOpReadRepos(ctx, service, op).length > 0;
   return wctx.resourceClasses?.size
     ? { ...baseRenderCtx, serviceReading, resourceClasses: wctx.resourceClasses }
     : { ...baseRenderCtx, serviceReading };

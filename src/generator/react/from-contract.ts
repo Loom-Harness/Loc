@@ -1,10 +1,11 @@
 import type { FrontendContract } from "../../ir/contract/frontend-contract.js";
 import type { FrontendHost } from "../../ir/contract/host.js";
 import { navLinkGates } from "../../ir/plan/nav-link-gate.js";
-import { type PageIR, type UiIR, uiUsesMoney } from "../../ir/types/loom-ir.js";
+import { type ExprIR, type PageIR, type UiIR, uiUsesMoney } from "../../ir/types/loom-ir.js";
 import type { OriginRef } from "../../ir/types/origin.js";
 import { uiUsesChart } from "../../ir/util/chart.js";
 import { uiUsesCodeBlock } from "../../ir/util/code-block.js";
+import { forEachUiExpr } from "../../ir/util/model-exprs.js";
 import { namedInstanceWritesOf } from "../../ir/util/named-instance-writes.js";
 import { classifyPage } from "../../ir/util/page-kind.js";
 import { API_BASE_PATH } from "../../util/api-base.js";
@@ -48,6 +49,7 @@ import { emitPageObjectsForUi } from "../_frontend/page-objects-emit.js";
 import { buildProjectionsApiModule } from "../_frontend/projections-module.js";
 import { renderRealtimeClient } from "../_frontend/realtime.js";
 import { REFUSAL_TOAST_PATH, refusalToastTs } from "../_frontend/refusal-toast.js";
+import { buildRoutesApiModule, type RouteRead } from "../_frontend/routes-module.js";
 import { jsxChromeText as shellChromeText } from "../_frontend/shell-chrome.js";
 import { brandTokens, prepareThemeFonts, withFontImports } from "../_frontend/theme-preparer.js";
 import { contractUsesMoney, contractUsesProvenance } from "../_frontend/usage-flags.js";
@@ -236,6 +238,18 @@ export function generateReactFromContract(
     );
   }
 
+  const routeReads = routeReadsOf(ui);
+  if (routeReads.length > 0) {
+    const exported = new Map<string, string>();
+    for (const [path, src] of out) {
+      if (!path.startsWith("src/api/")) continue;
+      for (const m of src.matchAll(/^export const (\w+) =/gm)) {
+        if (!exported.has(m[1]!)) exported.set(m[1]!, `./${path.slice("src/api/".length, -3)}`);
+      }
+    }
+    out.set("src/api/routes.ts", buildRoutesApiModule(routeReads, exported));
+  }
+
   const workflows = [...clientWorkflows(contract, contextNames)].sort((a, b) =>
     a.name.localeCompare(b.name),
   );
@@ -272,6 +286,7 @@ export function generateReactFromContract(
     sentences: pack.manifest.sentenceChrome ?? [],
     implicitModelText: tsxTarget.modelTextImplicitSites === true,
     sessionView: authUi,
+    crashPanel: pack.manifest.crashPanel === true,
     menuPageNames: navPageNameFallbacks(ui, pageCtx),
   };
   const emitCtx = {
@@ -833,3 +848,31 @@ function staticTitleOf(page: PageIR | undefined): string | undefined {
 
 // smokeSpec moved to src/generator/_frontend/smoke-spec.ts (shared
 // with the Svelte + Vue frontends — it drives routes, not framework code).
+
+/** The explicit GET routes `ui` reads (not links), one per operation id.  An `Anchor`'s `href:`
+ *  operand is a link; every other route call is a read. */
+function routeReadsOf(ui: UiIR): RouteRead[] {
+  const links = new Set<ExprIR>();
+  forEachUiExpr(ui, ({ expr: e }) => {
+    if (e.kind !== "call" || e.name !== "Anchor") return;
+    const i = (e.argNames ?? []).indexOf("href");
+    if (i >= 0) links.add(e.args[i]!);
+  });
+  const reads = new Map<string, RouteRead>();
+  forEachUiExpr(ui, ({ expr: e }) => {
+    if (e.kind !== "call" || e.callKind !== "page-api-op" || links.has(e)) return;
+    const op = e.pageApiOp;
+    if (op.kind !== "route" || !op.responseType) return;
+    reads.set(op.operationId, {
+      operationId: op.operationId,
+      path: op.path,
+      params: op.params.map((p) => ({
+        name: p.name,
+        location: p.location as "path" | "query",
+        wire: p.wire,
+      })),
+      returnType: op.responseType,
+    });
+  });
+  return [...reads.values()];
+}

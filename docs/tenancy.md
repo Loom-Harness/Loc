@@ -964,9 +964,9 @@ orgs are gone.
 
 ### Sharing between partner orgs
 
-`has shareable(partners: Partner)` lets a row be shared with an org that is a
+`has sharing(partners: Partner)` lets a row be shared with an org that is a
 partner of the sharer's org, where `Partner` is the aggregate the tenancy
-block's `partnership using` entry binds. A plain `shareable` shares with people
+block's `partnership using` entry binds. A plain `has sharing` shares with people
 of the row's org only: its share has no grantee kind and no org, and a person
 share counts only while the grantee operates in the row's org.
 With `tenantMembership`, a person grantee must be an active member of the
@@ -979,7 +979,7 @@ subdomain Ops {
   context Directory {
     aggregate Org has crud { name: string }
     aggregate Partner is tenantOwned { }
-    aggregate Doc is tenantOwned, has shareable(partners: Partner), crud { title: string }
+    aggregate Doc is tenantOwned, has sharing(partners: Partner), crud { title: string }
     policy { allow share on Doc when currentUser.role == manager }
   }
 }
@@ -1045,8 +1045,7 @@ aggregate Org has crud { name: string }
 aggregate AccessRecord is tenantOwned, accessRecord { }
 
 criterion Any of Customer = this.name != ""
-queryHandler EveryOrgCustomers(): Customer[] {
-  requires currentUser.permissions.contains(support)
+queryHandler EveryOrgCustomers(): Customer[] requires currentUser.permissions.contains(support) {
   let xs = Customer.all(Any()) ignoring tenantOwned
   return xs
 }
@@ -1123,8 +1122,7 @@ context Catalog {
     category: Category id
     grantee: string
     write: bool
-    create(category: Category id, grantee: string, write: bool) {
-      requires exists Category for write as c where c.id == category
+    create(category: Category id, grantee: string, write: bool) requires exists Category for write as c where c.id == category {
       category := category
       grantee := grantee
       write := write
@@ -1223,7 +1221,10 @@ applied by its context's `has multitenancy`) is a **tenant event**: it carries
 the tenant of the row it is raised on, else the raiser's. Every other event is
 **shared** (org-less): it carries no tenant, and is raised only by its timer, an
 operation of a shared aggregate, or a reaction to another shared event
-(`loom.cross-tenant-event-raised`); no ui listens to one
+(`loom.cross-tenant-event-raised`). A ui may listen to a shared event: its
+channel is `delivery: broadcast`, so one message reaches every signed-in
+browser, whichever org it operates in. The event must be `published` and carry
+no masked field, since no caller's mask applies to a broadcast
 (`loom.cross-tenant-event-ui`).
 
 A reaction to a timer tick or a shared event is **tenant-less**: it runs
@@ -1452,14 +1453,20 @@ the node `org-context` leg of `tenancy-e2e` (`npm run test:tenancy-org-context`)
 An audited row's history (`GET /<aggregates>/{id}/history`,
 [`audit.md`](audit.md)) names each entry's actor. The audit row keeps only the
 copy of the principal (`id`, `homeOrg`, `operatingOrg`, …), never a name. In a
-system with a `tenantMembership` aggregate the name is looked up when the
-history is **read**, from the membership rows of the tenant that owns the viewed
-row, and is never written back: renaming a member renames them in every past
-entry.
+system whose tenancy block binds `membership using Member(…)` the name is
+looked up when the history is **read**, from the membership rows of the tenant
+that owns the viewed row, and is never written back: renaming a member renames
+them in every past entry.
 
 ```ddd
-aggregate Member is tenantOwned has tenantMembership(manage: membersManage, profileReaders: MemberProfileReader) { }
-aggregate Account audited is tenantOwned has crud { label: string }
+subdomain People {
+  tenancy using Org { membership using Member(manage: membersManage, profileReaders: MemberProfileReader) }
+  context People {
+    aggregate Org { name: string }
+    aggregate Member is tenantOwned { }
+    aggregate Account audited is tenantOwned has crud { label: string }
+  }
+}
 ```
 
 Each actor resolves to one of four kinds, tried in this order:

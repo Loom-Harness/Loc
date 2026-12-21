@@ -170,8 +170,7 @@ describe("emitted Python never reads `current_user` in a def that never bound it
     const files = await generateSystemFiles(
       system(`      criterion Mine() of WorkOrder = this.technicianUserId == currentUser.id
       retrieval MyOrders() of WorkOrder { where Mine() }
-      queryHandler GetMineAnywhere(): WorkOrder {
-        requires currentUser.id != ""
+      queryHandler GetMineAnywhere(): WorkOrder requires currentUser.id != "" {
         if let x = WorkOrder.find(Mine()) ignoring * { return x } else { notFound "not_found" }
       }`),
     );

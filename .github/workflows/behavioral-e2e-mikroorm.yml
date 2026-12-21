@@ -19,33 +19,17 @@ name: Behavioral e2e — node/Hono (MikroORM)
 # (run-dotnet.mjs / run-python.mjs): generate → npm install → boot → dispatch.
 
 on:
-  # Nightly run on main: this leg is not in the merge queue, so the nightly
-  # run is what checks it against the combined tree (docs/ci-gating.md,
+  # Every 2 hours and nightly on main: this leg is not in the merge queue and a
+  # PR runs it only when it edits the MikroORM emitter, so the scheduled runs
+  # are what check it against the combined tree (docs/ci-gating.md,
   # "Post-merge net").
   schedule:
     - cron: '51 1 * * *'
+    - cron: '23 */2 * * *'
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
     paths:
       - 'src/generator/typescript/emit/mikroorm.ts'
-      - 'src/platform/hono/**'
-      - 'src/generator/_adapters/**'
-      - 'src/ir/**'
-      - 'src/generator/_expr/**'
-      - 'web/src/testing/**'
-      - 'test/behavioral/**'
-      - 'test/support/fakes/**'
-      # The typed corpus manifest + its fixtures are this tier's CASE LIST:
-      # `cases.mjs` derives every feature case from them, so a fixture that
-      # grows a `test e2e`/`test` block mints a case (and needs a wire golden)
-      # here.  Without this a pure-fixture PR fires none of the behavioural
-      # legs — `corpus-build.yml` watches the same dir for the compile tier.
-      - 'test/fixtures/corpus/**'
-      # The cross-backend wire differential (M-T9.11): a change to the differ or
-      # to the canonical goldens must re-verify THIS backend against them.
-      - 'test/_helpers/wire-record.ts'
-      - 'test/_helpers/wire-waivers.ts'
-      - 'test/_helpers/response-diff.ts'
       - '.github/workflows/behavioral-e2e-mikroorm.yml'
   workflow_dispatch:
 

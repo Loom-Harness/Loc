@@ -9,7 +9,7 @@
 // The dialog closes after a success arm; an error arm leaves it open.  An arm that names page state, or any other call, is refused by the checks; the
 // emitters read this plan and render only what it admits.
 
-import type { ExprIR, UiIR } from "../types/loom-ir.js";
+import type { ExprIR, SystemIR, TypeIR, UiIR } from "../types/loom-ir.js";
 import { walkExprDeep } from "../util/walk.js";
 
 /** What an arm does in the form. */
@@ -113,4 +113,69 @@ export function formResultSitesOf(ui: UiIR): readonly FormResultSite[] {
     scan(p.route ? `page ${p.name} (${p.route})` : `page ${p.name}`, p.body);
   for (const c of ui.components) scan(`component ${c.name}`, c.body);
   return out;
+}
+
+/** One `OperationForm { <Api>.<write> }` whose write answers `T or E` and that
+ *  carries no `onResult:`: the error variants would be dropped. */
+export interface UnmatchedFormSite {
+  readonly site: string;
+  readonly api: string;
+  readonly operation: string;
+  /** The written result union (`Order or Rejected`). */
+  readonly result: string;
+  /** The error variants left unmatched. */
+  readonly errors: readonly string[];
+}
+
+/** Every api-write form of `ui` whose result has error variants and no `onResult:`. */
+export function unmatchedApiFormsOf(
+  ui: UiIR,
+  sys: Pick<SystemIR, "subdomains">,
+): readonly UnmatchedFormSite[] {
+  const out: UnmatchedFormSite[] = [];
+  const scan = (site: string, body: ExprIR | undefined): void => {
+    if (!body) return;
+    walkExprDeep(body, (e) => {
+      if (e.kind !== "call" || e.name !== "OperationForm") return;
+      if ((e.argNames?.indexOf("onResult") ?? -1) >= 0) return;
+      const operand = e.args.find((_, i) => !e.argNames?.[i]);
+      if (operand?.kind !== "call" || operand.callKind !== "page-api-op") return;
+      const op = operand.pageApiOp;
+      if (op.bare !== true || op.kind !== "operation") return;
+      const result = operationResult(sys, op.aggregate, op.verb);
+      if (result?.kind !== "union") return;
+      const names = result.variants.map(variantLabel);
+      const errors = result.variants
+        .filter((v) => !(v.kind === "entity" && v.declKind === "aggregate"))
+        .map(variantLabel);
+      if (errors.length === 0) return;
+      out.push({
+        site,
+        api: op.apiName,
+        operation: op.operationId,
+        result: names.join(" or "),
+        errors,
+      });
+    });
+  };
+  for (const p of ui.pages)
+    scan(p.route ? `page ${p.name} (${p.route})` : `page ${p.name}`, p.body);
+  for (const c of ui.components) scan(`component ${c.name}`, c.body);
+  return out;
+}
+
+function operationResult(
+  sys: Pick<SystemIR, "subdomains">,
+  aggregate: string,
+  operation: string,
+): TypeIR | undefined {
+  for (const sd of sys.subdomains)
+    for (const c of sd.contexts)
+      for (const a of c.aggregates)
+        if (a.name === aggregate) return a.operations.find((o) => o.name === operation)?.returnType;
+  return undefined;
+}
+
+function variantLabel(t: TypeIR): string {
+  return "name" in t ? String(t.name) : t.kind;
 }

@@ -47,6 +47,10 @@ export function macroCreateNarrows(macroName: string | undefined): boolean {
 export const INVITE_EMAIL_CLAIM = "email";
 export const INVITE_VERIFIED_CLAIM = "emailVerified";
 
+/** Days a pending membership stays bindable when the `membership using` entry
+ *  writes no `inviteTtl:`. */
+export const INVITE_TTL_DAYS = 14;
+
 /** The name of the query handler `tenantMembership` emits on host `host`: the
  *  caller's own active memberships in every tenant. */
 export function membershipFeedHandlerName(host: string): string {

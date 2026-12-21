@@ -213,15 +213,15 @@ v1 floor); the **reading**/**mutating** tiers diverge by idiom:
 
 | Backend | Pure | Reading (read handle) | Mutating (persistence) |
 |---|---|---|---|
-| **TS / Hono** | `export namespace Pricing` | read-port **parameter** (`accounts: AccountRepository`) | orchestrator `repository.save(arg, tx)` in `db.transaction` |
+| **TS / Hono** | `export namespace Pricing` | read-repository **parameter** (`accounts: AccountRepository`) | orchestrator `repository.save(arg, tx)` in `db.transaction` |
 | **.NET / EF** | `public static class` | **DI'd** service (`sealed class` + injected `IAccountRepository`, `AsNoTracking`) | tracked entities flush at `SaveChangesAsync` |
 | **Java / Spring** | static utility class | **`@Service` bean** (`@Transactional(readOnly = true)`) | managed entities flush at `@Transactional` |
-| **Python / FastAPI** | bare module functions | read-port **parameter** (`accounts`/`session`) | session UoW `commit()` |
+| **Python / FastAPI** | bare module functions | read-repository **parameter** (`accounts`/`session`) | session UoW `commit()` |
 | **Elixir / Phoenix** | `App.Domain.Services.Pricing` module | a **context function** (ambient `Repo`) | inlines into the workflow's `with`-chain; each mutated arg routes to its context mutating fn (`Repo.update`), atomic via `Repo.transaction` |
 
 All three tiers ship on all five backends
 (`src/generator/{typescript,dotnet,java,python,elixir}/…/domain-service*`,
-the shared `src/ir/util/domain-service-{tier,read-ports}.ts`, and the
+the shared `src/ir/util/domain-service-{tier,read-repos}.ts`, and the
 `computeSaves` mutated-arg derivation in `src/ir/lower/lower-members.ts`).
 
 ## Companion: `function` block body
