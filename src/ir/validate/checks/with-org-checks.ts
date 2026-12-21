@@ -240,8 +240,8 @@ function checkWith(
 /** True when the block's body is one or more emits, each raised across orgs
  *  (`crossOrgEmits`): the block reads and writes nothing in the named org. */
 function onlyCrossOrgEmits(s: WithOrg, sys: SystemIR): boolean {
-  const crossing = crossOrgEmits(sys, [s]);
-  return s.body.length > 0 && s.body.every((st) => st.kind === "emit" && crossing.has(st));
+  const crossing: ReadonlySet<WorkflowStmtIR> = crossOrgEmits(sys, [s]);
+  return s.body.length > 0 && s.body.every((st) => crossing.has(st));
 }
 
 function orgValueType(e: ExprIR): TypeIR | undefined {

@@ -88,7 +88,10 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
 
   "queries.ts": 0,
 
-  "stmt.ts": 9,
+  // Kept: an operation `emit`'s `inOrg`, absent on every emit outside a
+  // `with organizationContext.org = …` block (the event is raised in the
+  // operation's own org).
+  "stmt.ts": 10,
 
   // Kept: the declared-or-absent system blocks (`user`, `auth`, `tenancy`,
   // `theme`, the service principals — absent keeps a system that declares

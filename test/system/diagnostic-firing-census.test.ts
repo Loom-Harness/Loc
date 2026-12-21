@@ -6427,6 +6427,22 @@ system VanillaActor {
       operation addLine(qty: int) when qty > 0 { total := total + qty }
     }
    `),
+  // An operation's `with organizationContext.org` block holds only emits.
+  "loom.with-operation": `
+system S {
+  user { id: string  tenantId: string  role: string }
+  subdomain M {
+    tenancy using Org
+    context C has handlers {
+      aggregate Org has crud { name: string }
+      aggregate Note is tenantOwned has crud {
+        text: string
+        operation touch(o: string) { with organizationContext.org = o { text := "x" } }
+      }
+      policy { write Org requires currentUser.role == "admin" }
+    }
+  }
+}`,
   // A request-frame block replaces the caller's org.
   "loom.with-org-override": `
 system S {
@@ -6475,22 +6491,6 @@ system S {
         with organizationContext.org = cmd.org { }
         return 1
       }
-    }
-  }
-}`,
-  // An operation's `with organizationContext.org` block holds only emits.
-  "loom.with-operation": `
-system S {
-  user { id: string  tenantId: string  role: string }
-  subdomain M {
-    tenancy using Org
-    context C has handlers {
-      aggregate Org has crud { name: string }
-      aggregate Note is tenantOwned has crud {
-        text: string
-        operation touch(o: string) { with organizationContext.org = o { text := "x" } }
-      }
-      policy { write Org requires currentUser.role == "admin" }
     }
   }
 }`,

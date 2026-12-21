@@ -973,7 +973,7 @@ admitted event in the org it was raised in.
 ```ddd
 aggregate Bulletin is tenantOwned has crud {
   text: string
-  operation tell(partner: Org id) requires currentUser.role == "manager" {
+  operation tell(partner: Org id) {
     with organizationContext.org = partner {
       emit Told { text: text }        // the save refuses it unless `partner` is a partner org
     }
