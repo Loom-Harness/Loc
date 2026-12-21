@@ -8,6 +8,7 @@ import {
   hasCreate,
   isRequiredCreateInput,
 } from "../../../ir/enrich/wire-projection.js";
+import { inputOnlyCreateParams } from "../../../ir/plan/input-only-create.js";
 import { snapshottedAggregates } from "../../../ir/plan/snapshot.js";
 import type {
   AggregateIR,
@@ -112,6 +113,9 @@ interface EntityShape {
    *  (`createBodyParams`); empty for an entity part and for a create with
    *  nothing to render. */
   createParams: ParamIR[];
+  /** The create's input-only params (`inputOnlyCreateParams`): on the factory
+   *  input beside `createInputs`, never stored. */
+  inputOnlyParams: ParamIR[];
   createBody: StmtIR[];
   /** True when the create body reads `currentUser`: the factory and the
    *  private body method then take a trailing `currentUser` argument, as an
@@ -287,6 +291,7 @@ function rootShape(a: AggregateIR): EntityShape {
     fields: a.fields,
     createInputs: createInputFields(a),
     createParams: createBodyParams(a),
+    inputOnlyParams: inputOnlyCreateParams(a),
     createBody: createBodyStatements(a),
     createUsesUser: createBodyUsesCurrentUser(a),
     contains: a.contains,
@@ -316,6 +321,7 @@ function partShape(p: EntityPartIR, root: AggregateIR): EntityShape {
     fields: p.fields,
     createInputs: [],
     createParams: [],
+    inputOnlyParams: [],
     createBody: [],
     createUsesUser: false,
     contains: p.contains,
@@ -908,9 +914,14 @@ function renderEntity(
   // so an omitted optional input is `null` (or its default) there too, never
   // `undefined`.  A param naming no create-input field reads the input as is.
   const createInputByName = new Map(createInputs.map((f) => [f.name, f]));
+  const inputOnlyOptional = new Set(
+    e.inputOnlyParams.filter((p) => p.type.kind === "optional").map((p) => p.name),
+  );
   const createBodyArg = (name: string): string => {
     const f = createInputByName.get(name);
-    return f ? fieldInit(f) : `input.${name}`;
+    if (f) return fieldInit(f);
+    // An omitted optional input-only param reads `null` in the body.
+    return inputOnlyOptional.has(name) ? `input.${name} ?? null` : `input.${name}`;
   };
   // Factory shape helpers.  An extern root is an ABSTRACT base whose concrete
   // subclass (`${e.name}`, scaffold-once) is what callers reference, so its
@@ -998,12 +1009,16 @@ function renderEntity(
             // `Item.create({ name: "N" })` compile, and what makes the emitted
             // `test "an omitted default is applied at construction"` a real
             // assertion instead of one the emitter pre-satisfied.
-            `input: { ${createInputs
-              .map(
+            `input: { ${[
+              ...createInputs.map(
                 (f) =>
                   `${f.name}${f.optional || factoryDefault(f) !== undefined ? "?" : ""}: ${renderTsType(f.type)}`,
-              )
-              .join("; ")} }${e.createUsesUser ? `, currentUser: ${TT.User}` : ""}`,
+              ),
+              // An input-only param rides the input into the create body.
+              ...e.inputOnlyParams.map(
+                (p) => `${p.name}${p.type.kind === "optional" ? "?" : ""}: ${renderTsType(p.type)}`,
+              ),
+            ].join("; ")} }${e.createUsesUser ? `, currentUser: ${TT.User}` : ""}`,
             e.name,
           ),
           `    ${createBodyName ? "const inst = " : "return "}${newSelfCallee}({`,

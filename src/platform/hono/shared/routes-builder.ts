@@ -114,6 +114,7 @@ import {
   type QueryParamMismatchKind,
   servesDerivedRoute,
 } from "../../../ir/plan/index.js";
+import { inputOnlyCreateParams } from "../../../ir/plan/input-only-create.js";
 import { aggregateWireMasked } from "../../../ir/plan/mask-points.js";
 import { observerAppendTargets } from "../../../ir/plan/observers.js";
 import { historyRouteStatuses } from "../../../ir/plan/read-route-status.js";
@@ -776,12 +777,20 @@ export function buildRoutesFile(
     default?: import("../../../ir/types/loom-ir.js").ExprIR;
   }[] = esCreate
     ? esCreate.params.map((p) => ({ name: p.name, type: p.type, optional: false }))
-    : createInputFields(agg).map((f) => ({
-        name: f.name,
-        type: f.type,
-        optional: !!f.optional,
-        default: wireCreateDefault(f),
-      }));
+    : [
+        ...createInputFields(agg).map((f) => ({
+          name: f.name,
+          type: f.type,
+          optional: !!f.optional,
+          default: wireCreateDefault(f),
+        })),
+        // An input-only create param rides the request into the create body.
+        ...inputOnlyCreateParams(agg).map((p) => ({
+          name: p.name,
+          type: p.type,
+          optional: p.type.kind === "optional",
+        })),
+      ];
   // The create fields the door fills per request from a server-sourced default
   // (`now()` / `currentUser.*`): wire-optional, coalesced at the factory call.
   const serverDefaulted = new Map(

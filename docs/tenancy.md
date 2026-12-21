@@ -794,6 +794,51 @@ registry (`loom.tenancy-registry-duplicate`); a marker written by hand applies
 only under a tenancy (`loom.tenant-registry-without-tenancy`) and only on the
 aggregate the block names (`loom.tenancy-registry-not-target`).
 
+## Founding an org — `<Registry>Founded`
+
+Where the tenancy binds a membership, the `tenancy using <Registry>` block
+writes the founding beside the registry: `published event <Registry>Founded
+{ org: <Registry> id, owner: string? }` (`owner` is `sensitive(pii)` when the
+subdomain's catalogue declares `pii`), and an input-only `owner` parameter on
+the registry's canonical create, which raises the event. The registry's context
+holds no tenant data, so the event carries no org. `owner` is the founder's
+e-mail: the create request takes it, the event carries it, and the registry row
+does not store it. An org created with no owner, such as a seeded one, raises
+the event with none. `unfold` shows the event and the parameter. A declared
+event of that name, or a create that already takes `owner`, is the author's and
+is kept.
+
+```ddd
+subdomain Core {
+  tenancy using Org { membership using Member(manage: membersManage, profileReaders: Readers) }
+  sensitivity { pii }
+  context People has handlers {
+    aggregate Org has crud { name: string }
+    // unfold:
+    //   aggregate Org is tenantRegistry has crud {
+    //     name: string
+    //     create(name: string, owner: string?) { emit OrgFounded { org: id, owner: owner } }
+    //   }
+    //   published event OrgFounded { org: Org id, owner: string? sensitive(pii) }
+  }
+}
+```
+
+```ts
+// node: people/org.ts
+static create(input: { name: string; owner?: string | null }): Org {
+  const inst = new Org({ id: Ids.newOrgId(), name: input.name, rowVersion: 1 });
+  inst._createBody(input.owner ?? null);
+  return inst;
+}
+// people-api/org.routes.ts
+export const CreateOrgRequest = z.object({ name: z.string()…, owner: z.string().nullish() });
+```
+
+A create parameter that names no field is input only whenever the create's body
+reads it ([`06-behavior-and-statements.md`](language-reference/06-behavior-and-statements.md));
+the frozen targets refuse it (`loom.target-frozen-unsupported`).
+
 ## Partnership between orgs
 
 Two orgs are partners when each holds a row of the partnership aggregate
