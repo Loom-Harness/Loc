@@ -45,7 +45,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const claimsOf = (id) =>
   Buffer.from(JSON.stringify({ id, tenantId: "shared", email: `${id}@x.test` })).toString("base64");
 
-/** A browser of `org` on the stream: counts the `NoteTouched` frames it reads. */
+/** A browser of `org` on the stream: counts the frames it reads per event type. */
 async function browser(app, user, org) {
   const abort = new AbortController();
   const res = await app.fetch(
@@ -56,14 +56,16 @@ async function browser(app, user, org) {
   );
   const reader = res.body.getReader();
   const decoder = new TextDecoder();
-  const state = { frames: 0, status: res.status };
+  const state = { frames: 0, notices: 0, status: res.status };
   let text = "";
   void (async () => {
     for (;;) {
       const { value, done } = await reader.read().catch(() => ({ done: true }));
       if (done) return;
       text += decoder.decode(value, { stream: true });
-      state.frames = text.split("\n").filter((l) => l === "event: NoteTouched").length;
+      const lines = text.split("\n");
+      state.frames = lines.filter((l) => l === "event: NoteTouched").length;
+      state.notices = lines.filter((l) => l === "event: ProductNotice").length;
     }
   })();
   return {
@@ -117,6 +119,16 @@ async function run(mod) {
       "the browser of another org never receives it",
       onGlobex.state.status === 200 && onGlobex.state.frames === 0,
       { globex: onGlobex.state },
+    );
+    const product = await post("/api/products", "ann", ACME, { title: "Widget" });
+    await post(`/api/products/${product.body.id}/announce`, "ann", ACME, { text: "back in stock" });
+    for (let i = 0; i < 100 && (onAcme.state.notices < 1 || onGlobex.state.notices < 1); i += 1)
+      await sleep(20);
+    await sleep(150);
+    check(
+      "an org-less event on a broadcast channel reaches every org's browser once",
+      onAcme.state.notices === 1 && onGlobex.state.notices === 1,
+      { acme: onAcme.state, globex: onGlobex.state },
     );
   } catch (err) {
     check("harness", false, err instanceof Error ? err.stack : String(err));
