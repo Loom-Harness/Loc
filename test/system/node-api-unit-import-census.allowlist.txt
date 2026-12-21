@@ -362,6 +362,9 @@ event-stream.ddd d/banking-api/card.routes.ts repository banking/card.repository
 event-stream.ddd d/banking-api/routes.ts host-schema host/schema
 event-stream.ddd d/banking-api/routes.ts repository banking/account.repository
 event-stream.ddd d/banking-api/routes.ts repository banking/card.repository
+eventlog-collections.ddd d/rack-api/rack.routes.ts repository shelving/rack.repository
+eventlog-collections.ddd d/rack-api/routes.ts host-schema host/schema
+eventlog-collections.ddd d/rack-api/routes.ts repository shelving/rack.repository
 eventlog-create-action.ddd d/ledger-api/account.routes.ts repository accounts/account.repository
 eventlog-create-action.ddd d/ledger-api/routes.ts aggregate accounts/account
 eventlog-create-action.ddd d/ledger-api/routes.ts host-schema host/schema

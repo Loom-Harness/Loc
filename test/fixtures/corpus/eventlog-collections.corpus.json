@@ -1,0 +1,14 @@
+{
+  "title": "collection fields of a `persistedAs: eventLog` aggregate start empty",
+  "doc": "workflow",
+  "backends": [
+    "node"
+  ],
+  "note": "node only: the frozen backends answer 500 on the first append to an unset collection",
+  "apiCaller": {
+    "uncalled": {
+      "route:GET /api/racks": "autoFindAll",
+      "route:GET /api/racks/{id}/events": "eventStream"
+    }
+  }
+}

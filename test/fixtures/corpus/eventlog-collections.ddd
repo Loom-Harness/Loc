@@ -1,0 +1,58 @@
+// Collection fields on an event-sourced aggregate.  The appliers only ever
+// `+=` them, so the first event of a stream appends to a field nothing has
+// assigned: a scalar list, an `X id[]` list and a contained-part list must all
+// start empty, both on `create` and when a stored stream is folded on load.
+system Racks {
+  subdomain Core {
+    context Shelving has handlers {
+      event Opened { rack: Rack id, tag: int, partner: Rack id }
+      event Tagged { rack: Rack id, tag: int }
+      event Noted { rack: Rack id, text: string }
+      aggregate Rack persistedAs: eventLog {
+        tags: int[]
+        partners: Rack id[]
+        // No event of the first stream below appends here before the read, so
+        // an empty list has to come from the fold's own starting state.
+        untouched: string[]
+        contains notes: Note[]
+        entity Note { text: string }
+        create open(first: int, partner: Rack id) { emit Opened { rack: id, tag: first, partner: partner } }
+        operation tag(value: int) { emit Tagged { rack: id, tag: value } }
+        operation note(text: string) { emit Noted { rack: id, text: text } }
+        apply(e: Opened) { tags += e.tag  partners += e.partner }
+        apply(e: Tagged) { tags += e.tag }
+        apply(e: Noted) { notes += Note { text: e.text } }
+      }
+    }
+  }
+  api RackApi has routes(of: Core)
+  storage pg { type: postgres }
+  resource rackLog { for: Shelving, kind: eventLog, use: pg }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Shelving]
+    dataSources: [rackLog]
+    serves: RackApi
+    port: 4000
+  }
+
+  test e2e "collections of an event-sourced aggregate start empty and fold" against d {
+    let other = api.racks.create({ first: 1, partner: "00000000-0000-0000-0000-000000000001" })
+    let fresh = api.racks.getById(other)
+    expect(fresh.tags.count()).toBe(1)
+    expect(fresh.partners.count()).toBe(1)
+    expect(fresh.untouched.count()).toBe(0)
+    expect(fresh.notes.count()).toBe(0)
+
+    let rack = api.racks.create({ first: 5, partner: other.id })
+    api.racks.tag(rack, { value: 7 })
+    api.racks.note(rack, { text: "top shelf" })
+    let read = api.racks.getById(rack)
+    expect(read.tags.count()).toBe(2)
+    expect(read.tags.contains(5)).toBe(true)
+    expect(read.tags.contains(7)).toBe(true)
+    expect(read.partners.count()).toBe(1)
+    expect(read.notes.count()).toBe(1)
+    expect(read.untouched.count()).toBe(0)
+  }
+}
