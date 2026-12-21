@@ -68,11 +68,14 @@ import { explicitRouteSlot } from "../util/api-surface.js";
 import { aggServesHistory, buildHistoryFind } from "../util/audit-history.js";
 import { declaredResponseFor } from "../util/declared-response.js";
 import { isTpcConcrete, isTphConcrete } from "../util/inheritance.js";
+import { membershipAggregateOf } from "../util/membership-aggregate.js";
 import { nullSafeFilter } from "../util/null-safe-filter.js";
 import { pagedRunFindName, pagedRunReadsList, pagedRunStmt } from "../util/paged-run.js";
 import { responseWireFor } from "../util/response-wire.js";
+import { tenancySlot } from "../util/row-scope.js";
 import {
   buildDenyFilter,
+  buildRegistryMemberRead,
   buildRegistrySelfScopeFilter,
   isDenyFilter,
   TENANCY_SELF_SCOPE_ORIGIN,
@@ -309,6 +312,7 @@ function enrichSystem(
     // Level rules (`own`, `when`) and row rules compose each aggregate's read
     // and write scope (`policy-scopes.ts`); deny then ANDs on top, so it wins.
     .map((m) => applyPolicyScopes(m, sys))
+    .map((m) => applyRegistryMemberRead(m, sys))
     .map((m) => applyPolicyDenies(m))
     // The bundled dev Keycloak's demo tenant gets a first-boot registry row
     // whose id is the demo user's tenancy claim (#26).  See `demo-tenant.ts`.
@@ -559,6 +563,61 @@ function applyRegistrySelfScope(m: EnrichedSubdomainIR, sys: SystemIR): Enriched
           ],
           contextFilterRefs: [...agg.contextFilterRefs, undefined],
           contextFilterOrigins: [...agg.contextFilterOrigins, TENANCY_SELF_SCOPE_ORIGIN],
+        };
+      }),
+    })),
+  };
+}
+
+/** With a membership, a caller also READS the registry row of every org they
+ *  hold an active membership in, from any operating org (#7368 Q12): the
+ *  registry's tenancy slot gains `|| exists <Member> …`
+ *  (`buildRegistryMemberRead`).  A write still loads only the operating org's
+ *  row (or one the write rung admits): the write scope is the slot as it stood
+ *  before the widening, so a gate reading `currentUser.role` reads the role in
+ *  that row's org (Q8).  Runs after the policy composition, which leaves the
+ *  slot holding the floor and any rung, and before `deny`, whose write
+ *  sentinel it keeps. */
+function applyRegistryMemberRead(m: EnrichedSubdomainIR, sys: SystemIR): EnrichedSubdomainIR {
+  const registry = sys.tenancy?.registryName;
+  const membership = membershipAggregateOf(sys)?.aggregate;
+  if (!registry || !membership) return m;
+  const principalId: TypeIR = sys.user?.fields.find((f) => f.name === "id")?.type ?? {
+    kind: "primitive",
+    name: "string",
+  };
+  const bool: TypeIR = { kind: "primitive", name: "bool" };
+  return {
+    ...m,
+    contexts: m.contexts.map((ctx) => ({
+      ...ctx,
+      aggregates: ctx.aggregates.map((agg) => {
+        if (agg.name !== registry) return agg;
+        const slot = tenancySlot(agg);
+        const prior = slot === undefined ? undefined : agg.contextFilters[slot];
+        if (slot === undefined || prior === undefined) return agg;
+        // Already widened (second enrichment pass) — keep byte-identical.
+        let widened = false;
+        walkExprDeep(prior, (x) => {
+          if (x.kind === "exists" && x.ignoring !== undefined) widened = true;
+        });
+        if (widened) return agg;
+        const read = buildRegistryMemberRead(agg, membership, principalId);
+        if (!read) return agg;
+        const filters = [...agg.contextFilters];
+        filters[slot] = {
+          kind: "binary",
+          op: "||",
+          left: prior,
+          right: read,
+          leftType: bool,
+          rightType: bool,
+          resultType: bool,
+        };
+        return {
+          ...agg,
+          contextFilters: filters,
+          writeScopeFilter: agg.writeScopeFilter ?? prior,
         };
       }),
     })),

@@ -68,6 +68,86 @@
     },
     {
       "seq": 4,
+      "method": "GET",
+      "path": "/api/orgs/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "name": "Globex",
+        "rowVersion": 1
+      }
+    },
+    {
+      "seq": 5,
+      "method": "GET",
+      "path": "/api/orgs",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "id": "<volatile:key>",
+            "name": "Acme",
+            "rowVersion": 1
+          },
+          {
+            "id": "<volatile:key>",
+            "name": "Globex",
+            "rowVersion": 1
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 6,
+      "method": "POST",
+      "path": "/api/orgs/{id}/update",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Org {id} not found",
+        "instance": "/api/orgs/{id}/update",
+        "params": {
+          "type": "People.Org"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 7,
+      "method": "GET",
+      "path": "/api/orgs/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "name": "Globex",
+        "rowVersion": 1
+      }
+    },
+    {
+      "seq": 8,
+      "method": "GET",
+      "path": "/api/orgs/{id}",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Org {id} not found",
+        "instance": "/api/orgs/{id}",
+        "params": {
+          "type": "People.Org"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 9,
       "method": "PATCH",
       "path": "/api/orgs",
       "status": 405,
@@ -81,7 +161,7 @@
       }
     },
     {
-      "seq": 5,
+      "seq": 10,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -95,7 +175,7 @@
       }
     },
     {
-      "seq": 6,
+      "seq": 11,
       "method": "POST",
       "path": "/api/orgs",
       "status": 400,
@@ -109,7 +189,7 @@
       }
     },
     {
-      "seq": 7,
+      "seq": 12,
       "method": "GET",
       "path": "/api/auth/me",
       "status": 200,

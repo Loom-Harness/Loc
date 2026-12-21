@@ -498,7 +498,11 @@ export function lowerToDrizzle(
     else rows.set(e.binding, shadowed);
     if (pred === null) return null;
     const scope = drizzleScopeConjuncts(inner, innerCtx);
-    const terms = [pred, ...(scope.kind ? [scope.kind] : []), ...scope.filters.map((f) => f.expr)];
+    const dropped = new Set(e.ignoring ?? []);
+    const filters = scope.filters.filter(
+      (f) => f.capability === undefined || !dropped.has(f.capability),
+    );
+    const terms = [pred, ...(scope.kind ? [scope.kind] : []), ...filters.map((f) => f.expr)];
     ops.add("sql");
     const where = terms.length === 1 ? pred : `and(${terms.join(", ")})`;
     if (terms.length > 1) ops.add("and");

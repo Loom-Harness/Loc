@@ -126,7 +126,7 @@ const WAIVERS: Readonly<Record<string, Waiver>> = {
   ),
   "src/ir/plan/unique-key.ts#uniqueKeyPerOrg#hasTenantOwned": tenantOwned("The per-org unique key"),
   // -- tenantMembership -----------------------------------------------------
-  "src/ir/plan/membership-role.ts#membershipRole#TENANT_MEMBERSHIP_CAPABILITY": {
+  "src/ir/plan/membership-role.ts#membershipRole#membershipAggregateOf": {
     deferred:
       "The membership plan finds the membership aggregate by the `tenantMembership` tag the " +
       "macro leaves; the macro declares no member that marks the aggregate as the membership " +

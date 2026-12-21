@@ -462,10 +462,16 @@ export function polymorphicReadFor(
 /** The read restrictions an `exists` over `aggregate` ANDs into its subquery:
  *  every predicate a plain read of it applies.  Empty when `aggregate` is not
  *  in `pool` (the validator has refused that quantifier). */
-export function existsScopePredicates(aggregate: string, pool: AggPool): ExprIR[] {
+export function existsScopePredicates(
+  aggregate: string,
+  pool: AggPool,
+  ignoring: readonly string[] = [],
+): ExprIR[] {
   const agg = pool.find((a) => a.name === aggregate);
   if (!agg) return [];
-  return readFilterRestrictions(readScopeFor(agg, pool)).map((r) => r.predicate);
+  return readFilterRestrictions(readScopeFor(agg, pool))
+    .filter((r) => r.capability === undefined || !ignoring.includes(r.capability))
+    .map((r) => r.predicate);
 }
 
 /** `exprUsesCurrentUser`, counting the read scope every `exists` inside `e`
@@ -481,7 +487,9 @@ function readsPrincipal(e: ExprIR | undefined, pool: AggPool, seen: Set<string>)
   walkExprDeep(e, (x) => {
     if (found || x.kind !== "exists" || seen.has(x.aggregate)) return;
     seen.add(x.aggregate);
-    found = existsScopePredicates(x.aggregate, pool).some((p) => readsPrincipal(p, pool, seen));
+    found = existsScopePredicates(x.aggregate, pool, x.ignoring).some((p) =>
+      readsPrincipal(p, pool, seen),
+    );
   });
   return found;
 }
@@ -497,7 +505,7 @@ export function withExistsScopes(exprs: readonly ExprIR[], pool: AggPool): ExprI
     walkExprDeep(out[i], (x) => {
       if (x.kind !== "exists" || seen.has(x.aggregate)) return;
       seen.add(x.aggregate);
-      out.push(...existsScopePredicates(x.aggregate, pool));
+      out.push(...existsScopePredicates(x.aggregate, pool, x.ignoring));
     });
   }
   return out;
