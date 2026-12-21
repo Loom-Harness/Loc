@@ -1,6 +1,7 @@
 // The `in { org: <name>, reason: "…" }` test line: the operating context of the
-// requests after it.  `org` names a row of the registry's `seed` block by its
-// label; a name with no seed row (or two) is an error, as is the line outside a
+// requests after it.  `org` names a `let` bound above the line (the record a
+// create returned, or an id), else a row of the registry's `seed` block by its
+// label; a name that is neither is an error, as is the line outside a
 // `test e2e` against a backend.
 
 import { diagMessage } from "../../../diagnostics/messages.js";
@@ -46,7 +47,11 @@ function validateE2E(sys: SystemIR, diags: LoomDiagnostic[]): void {
       });
       continue;
     }
-    for (const line of lines) {
+    // A `let` bound above the line names the org it holds, a founded one say.
+    const bound = new Set<string>();
+    for (const line of t.statements) {
+      if (line.kind === "let") bound.add(line.name);
+      if (line.kind !== "org-context") continue;
       if (!sys.tenancy) {
         diags.push({
           severity: "error",
@@ -63,7 +68,7 @@ function validateE2E(sys: SystemIR, diags: LoomDiagnostic[]): void {
           source,
           message: diagMessage("loom.tenancy-test-org-missing", { test: t.name }),
         });
-      } else if (seededOrgId(sys, line.org) === undefined) {
+      } else if (!bound.has(line.org) && seededOrgId(sys, line.org) === undefined) {
         diags.push({
           severity: "error",
           code: "loom.tenancy-test-org-unknown",

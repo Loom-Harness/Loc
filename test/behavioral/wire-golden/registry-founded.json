@@ -501,6 +501,45 @@
     },
     {
       "seq": 19,
+      "method": "POST",
+      "path": "/api/orgs",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 20,
+      "method": "GET",
+      "path": "/api/orgs/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "name": "Vandelay",
+        "rowVersion": 1
+      }
+    },
+    {
+      "seq": 21,
+      "method": "GET",
+      "path": "/api/me/memberships",
+      "status": 200,
+      "body": [
+        {
+          "email": "art@vandelay.test",
+          "id": "<volatile:key>",
+          "invitedAt": null,
+          "name": "",
+          "org": "<uuid>",
+          "role": "admin",
+          "rowVersion": 1,
+          "status": "active",
+          "user": "art"
+        }
+      ]
+    },
+    {
+      "seq": 22,
       "method": "PATCH",
       "path": "/api/orgs",
       "status": 405,
@@ -514,7 +553,7 @@
       }
     },
     {
-      "seq": 20,
+      "seq": 23,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -528,7 +567,7 @@
       }
     },
     {
-      "seq": 21,
+      "seq": 24,
       "method": "POST",
       "path": "/api/orgs",
       "status": 400,
@@ -542,7 +581,7 @@
       }
     },
     {
-      "seq": 22,
+      "seq": 25,
       "method": "GET",
       "path": "/api/auth/me",
       "status": 200,
