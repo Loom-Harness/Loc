@@ -3528,6 +3528,7 @@ system S {
   ),
   // A member off an explicitly-paged `QueryView` binding that the paged
   // envelope does not carry.
+  "loom.page-unlinked": uiMembers('page ThingView { route: "/things/:id"  body: Text { "t" } }'),
   "loom.paged-envelope-unknown-member": uiPage(
     `QueryView { of: Catalog.Item.all, paged: true, data: rows => Text { rows.frob } }`,
   ),

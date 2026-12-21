@@ -107,7 +107,7 @@ system Todo {
               rows: rows,
               striped: true,
               rowTestid: t => "task-row-" + t.id,
-              Column { "Task", t => Text { t.title } },
+              Column { "Task", t => Anchor { t.title, to: "/tasks/" + t.id } },
               Column { "Status", t => EnumBadge { t.status } },
               Column { "Priority", t => EnumBadge { t.priority } },
               Column { "Actions", t => TaskActions(task: t) }
@@ -236,7 +236,7 @@ system Todo {
               rows: rows,
               striped: true,
               rowTestid: t => "task-row-" + t.id,
-              Column { "Task", t => Text { t.title } },
+              Column { "Task", t => Anchor { t.title, to: "/tasks/" + t.id } },
               Column { "Status", t => EnumBadge { t.status } },
               Column { "Priority", t => EnumBadge { t.priority } },
               Column { "Actions", t => TaskActions(task: t) }
