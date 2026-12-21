@@ -6,7 +6,7 @@
 // partners: org `x` holds a row of the `partnership using P` aggregate whose
 // `other` names the sending org.  The check reads the partner rows as they
 // stand when the event is raised; a frame that had no org (a timer tick, a
-// `crossTenant` reaction) sends from no org, so nothing is checked.
+// reaction to a shared event) sends from no org, so nothing is checked.
 //
 // The event is raised in `x`: it carries `x`'s origin, so its delivery row,
 // its reactors and its channel envelope run in `x` although the frame has

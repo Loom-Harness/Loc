@@ -582,7 +582,7 @@
     {
       "seq": 36,
       "method": "GET",
-      "path": "/api/seen-by",
+      "path": "/api/sightings",
       "status": 200,
       "body": {
         "items": [
@@ -597,6 +597,7 @@
               "role": null
             },
             "id": "<volatile:key>",
+            "rowVersion": 1,
             "text": "hello"
           },
           {
@@ -610,6 +611,7 @@
               "role": null
             },
             "id": "<volatile:key>",
+            "rowVersion": 1,
             "text": "who"
           }
         ],

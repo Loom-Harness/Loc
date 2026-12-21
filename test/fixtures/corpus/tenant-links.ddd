@@ -68,11 +68,6 @@ system TenantLinks {
         actor: json?
         create(text: string, actor: json?) { }
       }
-      response SightingResponse { text: string  actor: json? }
-      queryHandler SeenBy(): SightingResponse paged {
-        let r = Sighting.all()
-        return r
-      }
       event Pinged is tenantOwned { text: string }
       command Ping { to: Org id, text: string }
       commandHandler PingHandler(cmd: Ping): int {
@@ -116,7 +111,6 @@ system TenantLinks {
     route POST "/partners/link" send Directory.LinkPartner
     route POST "/partners/unlink" send Directory.UnlinkPartner
     route POST "/ping" send Directory.Ping
-    route GET "/seen-by" -> Directory.SeenBy
   }
   storage primary { type: postgres }
   resource directoryState { for: Directory, kind: state, use: primary }
@@ -216,7 +210,7 @@ system TenantLinks {
     expect(n.updatedBy).toBe("00000000-0000-0000-0000-000000000000")
     // The copy of the principal the save ran as is the system sent from acme
     // (`homeOrg`), with no user (`causedBy` null); the wire golden keeps it.
-    let seen = api.directory.seenBy().items.where(x => x.text == "who").first()
+    let seen = api.sightings.all().items.where(x => x.text == "who").first()
     expect(seen.actor).not.toBeNull()
 
     // An operation's event delivered into a partner org leaves its user
