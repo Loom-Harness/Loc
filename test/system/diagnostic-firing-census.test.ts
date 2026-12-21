@@ -688,6 +688,47 @@ system S {
   deployable api { platform: node, contexts: [C], dataSources: [st], serves: A, port: 3000 }
   deployable web { platform: web, design: shadcn, targets: api, ui: Web { C: api }, port: 3001 }
 }`,
+  // An adapter bound by a deployable that does not host its port's context.
+  "loom.adapter-port-not-hosted": `
+system S {
+  subdomain D {
+    context Billing has handlers {
+      aggregate Invoice has crud { email: string }
+      port Gateway { read quote(amount: int): int }
+    }
+    context Shop has handlers { aggregate Order has crud { code: string } }
+  }
+  storage pg { type: postgres }
+  resource st { for: Shop, kind: state, use: pg }
+  adapter Fake for Billing.Gateway
+  deployable d { platform: node, contexts: [Shop], dataSources: [st], adapters: [Fake], port: 4000 }
+}`,
+  // An adapter setting an environment variable cannot carry.
+  "loom.adapter-setting-type": `
+system S {
+  subdomain D { context Billing has handlers {
+    aggregate Invoice has crud { email: string }
+    port Gateway { read quote(amount: int): int }
+  } }
+  api A has routes(of: D)
+  storage pg { type: postgres }
+  resource st { for: Billing, kind: state, use: pg }
+  adapter Fake(limits: int[]) for Billing.Gateway
+  deployable d { platform: node, contexts: [Billing], dataSources: [st], adapters: [Fake], serves: A, port: 4000 }
+}`,
+  // An adapter whose `use:` storage is not a restApi.
+  "loom.adapter-use-not-rest": `
+system S {
+  subdomain D { context Billing has handlers {
+    aggregate Invoice has crud { email: string }
+    port Gateway { read quote(amount: int): int }
+  } }
+  api A has routes(of: D)
+  storage pg { type: postgres }
+  resource st { for: Billing, kind: state, use: pg }
+  adapter Fake for Billing.Gateway { use: pg }
+  deployable d { platform: node, contexts: [Billing], dataSources: [st], adapters: [Fake], serves: A, port: 4000 }
+}`,
   // F-114.  An aggregate with no `create`, no `has crud`, nothing that
   // builds one and no seed row: `POST /policies` is 405 and the table can only
   // ever be empty.  The `Claim` beside it is the control — it carries
@@ -3817,6 +3858,67 @@ system S {
       policy { write Org requires currentUser.role == admin }
     }
   }
+}`,
+  // Two adapters bound to one port in one deployable.
+  "loom.port-ambiguous": `
+system S {
+  subdomain D { context Billing has handlers {
+    aggregate Invoice has crud { email: string }
+    port Gateway { read quote(amount: int): int }
+  } }
+  api A has routes(of: D)
+  storage pg { type: postgres }
+  resource st { for: Billing, kind: state, use: pg }
+  adapter Fake for Billing.Gateway
+  adapter Other for Billing.Gateway
+  deployable d { platform: node, contexts: [Billing], dataSources: [st], adapters: [Fake, Other], serves: A, port: 4000 }
+}`,
+  // A port called from an aggregate operation, where no adapter is in scope.
+  "loom.port-call-placement": `
+system S {
+  subdomain D { context Billing has handlers {
+    aggregate Invoice has crud { email: string }
+    port Gateway { read quote(amount: int): int }
+    domainService Calc { operation total(x: int): int { return Gateway.quote(amount: x) } }
+  } }
+  api A has routes(of: D)
+  storage pg { type: postgres }
+  resource st { for: Billing, kind: state, use: pg }
+  deployable d { platform: node, contexts: [Billing], dataSources: [st], serves: A, port: 4000 }
+}`,
+  // A port operation marked neither `read` nor `effect`.
+  "loom.port-op-kind": `
+system S {
+  subdomain D { context Billing has handlers {
+    aggregate Invoice has crud { email: string }
+    port Gateway { fetch quote(amount: int): int }
+  } }
+}`,
+  // A port operation taking an aggregate.
+  "loom.port-type-not-allowed": `
+system S {
+  subdomain D { context Billing has handlers {
+    aggregate Invoice has crud { email: string }
+    port Gateway { read quote(amount: int): int }
+    port Store { effect keep(inv: Invoice): bool }
+  } }
+  api A has routes(of: D)
+  storage pg { type: postgres }
+  resource st { for: Billing, kind: state, use: pg }
+  deployable d { platform: node, contexts: [Billing], dataSources: [st], serves: A, port: 4000 }
+}`,
+  // A node deployable hosting a port with no adapter bound.
+  "loom.port-unbound": `
+system S {
+  subdomain D { context Billing has handlers {
+    aggregate Invoice has crud { email: string }
+    port Gateway { read quote(amount: int): int }
+
+  } }
+  api A has routes(of: D)
+  storage pg { type: postgres }
+  resource st { for: Billing, kind: state, use: pg }
+  deployable d { platform: node, contexts: [Billing], dataSources: [st], serves: A, port: 4000 }
 }`,
   "loom.precondition-not-bool": orderOps("operation p() { precondition name }"),
   // A running total over an optional field with nothing to start from.

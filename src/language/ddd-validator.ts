@@ -90,6 +90,7 @@ import {
   checkPayloads,
   checkPermissionImplies,
   checkPolicyFns,
+  checkPortOperationKinds,
   checkPredicateSlotArgs,
   checkPrimitiveConversions,
   checkProjectSingletons,
@@ -482,6 +483,8 @@ export class DddValidator {
     // An `A or E` result dropped by a call statement or an unread `let`
     // (loom.unhandled-result).
     guard("unhandled-results", model, () => checkUnhandledResults(model, accept));
+    // A port operation is `read` or `effect` (loom.port-op-kind).
+    guard("port-op-kinds", model, () => checkPortOperationKinds(model, accept));
     // Unresolved bare-identifier heads (`total := amout`, `let x = amout`):
     // a `NameRef` is not a cross-reference, so an unresolvable head types as
     // `T.unknown` and every downstream gate suppresses on it — the finding-1

@@ -22,7 +22,7 @@
 // (`Pricing.Quote(cart, customer)`) is rendered by `CS_TARGET.domainServiceCall`
 // (render-expr.ts).
 
-import { domainServiceReadPorts } from "../../../ir/plan/index.js";
+import { domainServiceReadRepos } from "../../../ir/plan/index.js";
 import { unionInstanceName } from "../../../ir/stdlib/unions.js";
 import type {
   BoundedContextIR,
@@ -32,9 +32,9 @@ import type {
   TypeIR,
 } from "../../../ir/types/loom-ir.js";
 import {
-  type ReadPort,
-  readPortsForOperation,
-} from "../../../ir/util/domain-service-read-ports.js";
+  type ReadRepo,
+  readReposForOperation,
+} from "../../../ir/util/domain-service-read-repos.js";
 import { lines } from "../../../util/code-builder.js";
 import { lowerFirst, plural, upperFirst } from "../../../util/naming.js";
 import { type UnionMember, unionMembers } from "../../_payload/union-wire.js";
@@ -45,19 +45,19 @@ import type { CsRenderContext } from "../render-expr.js";
 import { renderCsType } from "../render-expr.js";
 import { collectCsStmtUsings, renderCsStatements } from "../render-stmt.js";
 
-/** The injected-repository field name for a read-port (`Accounts` → `_accounts`).
+/** The injected-repository field name for a read-repo (`Accounts` → `_accounts`).
  *  Mirrors the workflow handler's repo-field convention so the call sites read
  *  the same — `_<lowerFirst(repo)>`. */
 function portFieldName(repo: string): string {
   return `_${lowerFirst(repo)}`;
 }
 
-/** The distinct read-ports a domain SERVICE consumes across all its operations,
+/** The distinct read-repos a domain SERVICE consumes across all its operations,
  *  in first-read order, de-duplicated by repository.  A service is `reading`
  *  (a DI'd `sealed class`) exactly when this is non-empty; a `pure` service has
  *  no ports and stays a `public static class` (byte-identical). */
-function serviceReadPorts(svc: DomainServiceIR): ReadPort[] {
-  return domainServiceReadPorts(svc);
+function serviceReadRepos(svc: DomainServiceIR): ReadRepo[] {
+  return domainServiceReadRepos(svc);
 }
 
 /** Render context for a domain-service operation body.  A `reading` op carries a
@@ -125,14 +125,14 @@ function renderDomainService(
     if (op.returnType) addAggregateNamespaces(op.returnType, ctx, ns, usings);
   }
 
-  // Read-ports (domain-services.md rev. 4): a `reading`-tier service
+  // Read-repos (domain-services.md rev. 4): a `reading`-tier service
   // reads repositories, so on .NET / EF it CANNOT stay a static class (the read
   // needs the scoped repository, hence the scoped DbContext).  It becomes a DI'd
   // `sealed class` with one constructor-injected `I<Aggregate>Repository` per
-  // distinct read-port.  A `pure` service has no ports → stays `public static
+  // distinct read-repo.  A `pure` service has no ports → stays `public static
   // class` (byte-identical).  The injected interfaces live under the aggregate's
   // `Domain.<Plural>` namespace.
-  const ports = serviceReadPorts(svc);
+  const ports = serviceReadRepos(svc);
   const reading = ports.length > 0;
   for (const p of ports) usings.add(`${ns}.${ROLE_ROOT.Domain}.${plural(p.aggregate)}`);
 
@@ -222,7 +222,7 @@ function addAggregateNamespaces(
 
 /** Render one operation.  In a `pure` (static) service every op is `public
  *  static`.  In a `reading` (sealed) service an op is an instance method; if THIS
- *  op reads a repository (has read-ports) it becomes `async Task<…>` with a
+ *  op reads a repository (has read-repos) it becomes `async Task<…>` with a
  *  trailing `CancellationToken cancellationToken = default`, and its `repo-read`
  *  Calls render against the injected `_<repo>` fields
  *  (domain-services.md rev. 4).  A non-reading op inside a reading service stays a synchronous
@@ -232,7 +232,7 @@ function renderOperation(
   ctx: BoundedContextIR,
   serviceIsReading: boolean,
 ): string {
-  const opReads = readPortsForOperation(op).length > 0;
+  const opReads = readReposForOperation(op).length > 0;
   const userParams = op.params.map(
     (p) => `${renderCsType(p.type)} ${DOMAIN_NAMES.csharp.binding(p.name)}`,
   );

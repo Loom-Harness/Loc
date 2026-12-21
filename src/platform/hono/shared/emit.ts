@@ -276,6 +276,7 @@ import { UUID_WIRE_REGEX_LITERAL } from "../../../util/uuid-wire.js";
 import { emitApiClientModule } from "./adapters/api-client.js";
 import { DRIZZLE_CONNECTION_SETUP } from "./adapters/drizzle-persistence.js";
 import { layeredStyleAdapter } from "./adapters/layered-style.js";
+import { emitPortsRuntime } from "./adapters/ports-runtime.js";
 import { resourceAdapterFor } from "./adapters/resource-clients.js";
 import { emitAuthFiles } from "./auth-emit.js";
 import { asModule, renderContextBarrels, withReexports } from "./context-barrels.js";
@@ -2371,6 +2372,12 @@ export function generateTypeScriptForContexts(
   if (apiClient.length > 0) {
     out.set(resourceFile("api-clients"), `${apiClient.join("\n")}\n`);
   }
+  // Ports (target-language.md §10): the port interfaces, the bound adapters,
+  // `callPort` and the boot-time settings check; imported at boot so a missing
+  // setting stops the process before it serves.
+  const portFiles = emitPortsRuntime(system.sys, system.deployable, contexts);
+  for (const [path, content] of portFiles) out.set(path, content);
+  if (portFiles.size > 0) resourceImports.push(`import "${resourceModule("ports")}";`);
 
   // TimerSource scheduling (scheduling.md, M-T4.1).  A timer's emit owner is
   // DERIVED: the deployable whose subdomain `migrationsOwner` owns the

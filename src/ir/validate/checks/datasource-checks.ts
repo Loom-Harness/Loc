@@ -768,7 +768,7 @@ export function validateSeveralDatabases(sys: SystemIR, diags: LoomDiagnostic[])
       if (!ctx) continue;
       for (const p of ctx.projections ?? []) {
         for (const s of gatheredRead(p, ctx, { contexts, subdomainOf, deployment: { sys, dep } })) {
-          if (s.form !== "readPort") continue;
+          if (s.form !== "readRepo") continue;
           diags.push({
             severity: "error",
             code: "loom.datasource-several-databases-unsupported",

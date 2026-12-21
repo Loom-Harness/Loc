@@ -361,14 +361,14 @@ export const messages = {
   // branch that used to emit a `def` whose body was a RUNTIME `raise` — code
   // that compiles, ships, and fails on first call.  Structurally unreachable:
   // `lowerDomainService` resolves a service's repository reads against
-  // `env.ctx.members` alone, so a read-port can never name a foreign
+  // `env.ctx.members` alone, so a read-repo can never name a foreign
   // repository, and the shape that motivated the branch is refused at phase ⑦
   // by the code above.
   "loom.domain-service-cross-context-read#elixir-emit-invariant": (p: {
     operation: unknown;
     ports: unknown;
   }) =>
-    `internal: elixir domain-service operation '${p.operation}' has read-ports outside its own context (${p.ports}). Lowering cannot produce that shape, and the IR validator's cross-context-read gate refuses the body that would want it — reaching here means a hand-built IR bypassed both.`,
+    `internal: elixir domain-service operation '${p.operation}' has read-repos outside its own context (${p.ports}). Lowering cannot produce that shape, and the IR validator's cross-context-read gate refuses the body that would want it — reaching here means a hand-built IR bypassed both.`,
   "loom.domain-service-single-aggregate": (p: { name: unknown }) =>
     `domainService '${p.name}': every operation takes a single aggregate parameter — consider declaring the behaviour as an 'operation' on that aggregate instead of a domain service.`,
 

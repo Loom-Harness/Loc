@@ -15,7 +15,7 @@ import { LIVE_FENCES } from "../_helpers/live-fences.js";
 // "a") … else if (x.kind === "b") …` chain), the union grows a new member,
 // and the switch silently falls through its `default` — a `currentUser`
 // hidden in a `match` arm never threads the auth param, a `repo-read` nested
-// in a for-each body never derives a read-port, an emitter drops a whole
+// in a for-each body never derives a read-repo, an emitter drops a whole
 // construct with no compiler signal.  `src/ir/util/walk.ts` is the shared,
 // `never`-checked shallow walker every TRAVERSAL should ride instead of
 // re-deriving its own child enumeration; but a KIND-SPECIFIC DISPATCH (an
@@ -804,7 +804,7 @@ const WAIVERS: Record<string, Waiver> = {
   // hotspot-split entry.  All four fences had lifted; CR1-d drained the
   // thirteen sites they covered — four migrated onto `walk.ts`, nine given an
   // explicit `never`-check.  One of them (`workflow-builder.ts#exprChildren`
-  // feeding `serviceReadPorts`) was carrying a live defect: a `reading`-tier
+  // feeding `serviceReadRepos`) was carrying a live defect: a `reading`-tier
   // domain-service call inside a `match` arm derived no read port, and the
   // emitted Hono workflow handler named an undeclared repository binding.
   //

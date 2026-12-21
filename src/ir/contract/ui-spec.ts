@@ -179,6 +179,7 @@ export const exprRule: Rule = union<ExprIR>("ExprIR", {
       paged: keep,
     }),
     serviceRef: deny("a domain-service call never ships to a frontend"),
+    portRef: deny("a port call never ships to a frontend"),
     repoRead: deny(DOMAIN_READ),
     storeAction: record<StoreAction>("StoreAction", { store: keep, action: keep }),
     origin: drop,

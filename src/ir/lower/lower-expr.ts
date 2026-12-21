@@ -153,6 +153,7 @@ import {
   findFunctionInEnv,
   findOperationInEnv,
   findPayloadByName,
+  findPortByName,
   findValueObjectByName,
   inAggregate,
   lowerAtom,
@@ -1141,6 +1142,15 @@ function applySuffixToRecv(
         const declared = opDecl?.returnType ? lowerType(opDecl.returnType, env) : undefined;
         if (declared) callIR.resultType = declared;
         return { recv: callIR, recvType: declared ?? { kind: "primitive", name: "string" } };
+      }
+      // `PaymentGateway.charge(token: t)` — an operation on a port of this
+      // context, the port as receiver (target-language.md §10).
+      const callIR = lowerPortCall(env, recv.name, ms.member, args, argNames);
+      if (callIR) {
+        return {
+          recv: callIR,
+          recvType: callIR.resultType ?? { kind: "primitive", name: "string" },
+        };
       }
     }
     // `s.toInt()` — a parse method on a string is a call into the context's
@@ -2858,6 +2868,39 @@ function calleeParams(name: string, env: Env): { name: string; type: TypeIR }[] 
  *  `[a, b]`, so every backend renders the positional call it means.  A call
  *  the validator refuses (unknown or doubled name, wrong count) is left as
  *  written. */
+/** `PaymentGateway.charge(token: t)`: an operation on a port of the body's own
+ *  context, the port as receiver (target-language.md §10), as a `port-op`
+ *  call.  Undefined when `portName` names no port of the context or `opName`
+ *  no operation of it.  One lowering for the call as a value and as a bare
+ *  statement. */
+export function lowerPortCall(
+  env: Env,
+  portName: string,
+  opName: string,
+  args: ExprIR[],
+  argNames: (string | undefined)[],
+): Extract<ExprIR, { kind: "call" }> | undefined {
+  const port = findPortByName(env, portName);
+  const portOp = port?.operations.find((o) => o.name === opName);
+  if (!port || !portOp || !env.ctx) return undefined;
+  const bound = bindNamedArgs(portOp.params, args, argNames);
+  const declared = portOp.returnType ? lowerType(portOp.returnType, env) : undefined;
+  return {
+    kind: "call",
+    callKind: "port-op",
+    name: opName,
+    args: bound.args,
+    ...(argNames.some((n) => n !== undefined) ? { argNames: bound.argNames } : {}),
+    portRef: {
+      context: env.ctx.name,
+      port: port.name,
+      op: portOp.name,
+      kind: portOp.kind === "effect" ? "effect" : "read",
+    },
+    ...(declared ? { resultType: declared } : {}),
+  };
+}
+
 function bindNamedArgs<T>(
   params: ReadonlyArray<{ name: string }> | undefined,
   args: T[],

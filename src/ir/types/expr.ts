@@ -53,6 +53,7 @@ export type CallKind =
   | "page-api-op" // a TYPED call on an api declaration from a page/component body (`SalesApi.shipOrder(…)`)
   | "repo-read" // a read-only repository query in a `reading` domain-service body (domain-services.md rev. 4)
   | "domain-service" // a member call on a `domainService` (domain-services.md)
+  | "port-op" // an operation on a `port`, the port as receiver (`PaymentGateway.charge(…)`)
   | "action" // a bare call to a SIBLING page/component `action` (Proposal A Stage 1)
   | "store-action" // a `<Store>.<action>(…)` call from a page/component/store body (Stage 5)
   | "free"; // unresolved free call
@@ -716,6 +717,13 @@ export type CallTarget =
       serviceRef: { service: string; op: string };
     }
   | {
+      callKind: "port-op";
+      /** The resolved port, its context, the operation invoked and whether it is a `read` or an
+       *  `effect` (target-language.md §10).  Backends render the call against the bound adapter
+       *  without re-resolving the receiver. */
+      portRef: PortRefIR;
+    }
+  | {
       callKind: "repo-read";
       /** A read-only repository query (domain-services.md rev. 4, the `reading` tier) in a
        *  domain-service operation body (`Accounts.byHolder(h)` / `Repo.find/findAll/run`). Fully
@@ -760,4 +768,13 @@ export interface ExistsReadIR {
   find: string;
   /** One argument per find parameter, in the gate's own scope. */
   args: ExprIR[];
+}
+
+/** A resolved call target on a `port`: the declaring context, the port, the operation, and
+ *  whether the operation is a `read` (no outside effect) or an `effect`. */
+export interface PortRefIR {
+  context: string;
+  port: string;
+  op: string;
+  kind: "read" | "effect";
 }
