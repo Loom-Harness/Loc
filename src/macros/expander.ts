@@ -91,6 +91,7 @@ import { aggregateRepositories, rewriteAggregateReads } from "./stdlib/aggregate
 import { autoPagePagedTables } from "./stdlib/auto-paged-table.js";
 import { eventStreamUnions } from "./stdlib/event-stream-union.js";
 import { queueStatsRecords } from "./stdlib/queue-stats-record.js";
+import { writeRegistrySearch } from "./stdlib/registry-search.js";
 import { contractRecords } from "./stdlib/scaffold/_contracts-shared.js";
 
 // The deep-clone reference rebuilder `copyAstNode` expects — the
@@ -537,7 +538,10 @@ function expandHost(
   // text `unfold` ejects) keeps the one application.
   if (kind === "aggregate" && (host as Aggregate).name === inv.tenancyRegistry) {
     writeRegistryMarker(host as Aggregate);
-    if (boundBy(inv, "membership")) writeFounding(host as Aggregate);
+    if (boundBy(inv, "membership")) {
+      writeFounding(host as Aggregate);
+      writeRegistrySearch(host as Aggregate);
+    }
   }
   // A capability application a macro emitted on its host (`applyCapability`, an
   // `ImplementsDecl` member with no source text) — the same application as an

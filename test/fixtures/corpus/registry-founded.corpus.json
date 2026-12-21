@@ -57,6 +57,7 @@
     "explicitHandler POST /api/members/{id}/leave": "sharedTenancyIdentity",
     "explicitHandler POST /api/members/{id}/erase": "sharedTenancyIdentity",
     "explicitHandler GET /api/orgs": "sharedTenancyIdentity",
+    "explicitHandler GET /api/orgs/search": "sharedTenancyIdentity",
     "explicitHandler GET /api/members": "sharedTenancyIdentity",
     "explicitHandler GET /api/me/memberships": "sharedTenancyIdentity"
   },

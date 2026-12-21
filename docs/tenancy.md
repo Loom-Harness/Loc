@@ -847,6 +847,42 @@ A create parameter that names no field is input only whenever the create's body
 reads it ([`06-behavior-and-statements.md`](language-reference/06-behavior-and-statements.md));
 the frozen targets refuse it (`loom.target-frozen-unsupported`).
 
+## Searching the registry — `Search<Registries>`
+
+Where the tenancy binds a membership, the block also writes the registry's
+search: a `query` record, a criterion and a paged query handler. An org
+switcher reads it beside the caller's memberships, so its support section is a
+search box rather than the whole list. `q` matches a substring of any of the
+registry's own required `string` fields, ignoring case, and an absent `q`
+matches every row. The read runs under the registry's read rules, so a caller
+pages only through the orgs it may read. The handler is not routed: the api
+names its route. A registry with no required `string` field gets no search. A
+context member already named `Search<Registries>` or `Search<Registries>Match`
+is the author's, and nothing is written.
+
+```ddd
+context People has handlers {
+  aggregate Org has crud { name: string }
+  // unfold:
+  //   query SearchOrgs { q: string? }
+  //   criterion SearchOrgsMatch(q: string) of Org = this.name.toLower().contains(q.toLower())
+  //   queryHandler SearchOrgs(query: SearchOrgs): Org paged {
+  //     let r = Org.all(SearchOrgsMatch(query.q ?? ""))
+  //     return r
+  //   }
+}
+api PeopleApi has routes(of: Core) {
+  route GET "/orgs/search" send People.SearchOrgs
+}
+```
+
+```ts
+// node: people/org.repository.ts — the match ANDs with the registry's read scope
+const searchOrgsMatchCriterion = (q: string) => sql`strpos(${sql`lower(${schema.orgs.name})`}, ${q.toLowerCase()}) > 0`;
+const rootRows = await this.db.select().from(schema.orgs)
+  .where(and(searchOrgsMatchCriterion(q), orgScope())).orderBy(orderBy, asc(schema.orgs.id)).limit(pageSize).offset(offset);
+```
+
 ## Partnership between orgs
 
 Two orgs are partners when each holds a row of the partnership aggregate
