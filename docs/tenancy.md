@@ -1271,7 +1271,8 @@ applied by its context's `has multitenancy`) is a **tenant event**: it carries
 the tenant of the row it is raised on, else the raiser's. Every other event is
 **shared** (org-less): it carries no tenant, and is raised only by its timer, an
 operation of a shared aggregate, or a reaction to another shared event
-(`loom.cross-tenant-event-raised`). A ui may listen to a shared event: its
+(`loom.cross-tenant-event-raised`). A timer fires with no org, so its tick is
+always shared (`loom.timer-event-org`). A ui may listen to a shared event: its
 channel is `delivery: broadcast`, so one message reaches every signed-in
 browser, whichever org it operates in. The event must be `published` and carry
 no masked field, since no caller's mask applies to a broadcast

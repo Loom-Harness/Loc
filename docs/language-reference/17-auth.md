@@ -1147,12 +1147,13 @@ workflow nightly {
 }
 ```
 
-A shared event is raised only by its timer, an operation of a shared aggregate, or a reaction to another shared event; no ui listens to one.
+A shared event is raised only by its timer, an operation of a shared aggregate, or a reaction to another shared event; no ui listens to one. A timer's tick is always shared: a timer fires with no org.
 
 | Situation | Diagnostic |
 | --- | --- |
 | A tenant-less body creates a tenant-owned row, raises a tenant event or sends outside a `with organizationContext.org` block (`#create` / `#emit` / `#send`), or — reacting to a shared event — reads a tenant-owned aggregate without `ignoring tenantOwned` (`#read`) | `loom.tenantless-tenant-work` |
 | `as tenant o { … }` (removed; write the `with` form) | `loom.removed-as-tenant` |
+| A `timerSource`'s `for:` event carries an org (a timer fires with none: declare the tick org-less) | `loom.timer-event-org` |
 | A shared (org-less) event raised from a tenant's request or reaction | `loom.cross-tenant-event-raised` |
 | A ui listening to a shared (org-less) event that is not `published`, or that carries a masked field | `loom.cross-tenant-event-ui` |
 

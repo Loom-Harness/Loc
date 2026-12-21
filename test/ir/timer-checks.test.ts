@@ -1,9 +1,10 @@
-// timerSource — IR lowering + IR-level validation (scheduling.md, M-T4.1).
+// timerSource — IR lowering + IR-level validation (scheduling.md).
 //
 // Lowering normalises the cadence to the discriminated `TimerCadenceIR` and
 // resolves the for-event's context; the IR checks cover the cross-cutting
-// semantics the AST cadence validator can't: infra-emitted event shape,
-// single-fire state requirement, and the dead-config unbound warning.
+// semantics the AST cadence validator can't: infra-emitted event shape, an
+// org-less tick, single-fire state requirement, and the dead-config unbound
+// warning.
 
 import { describe, expect, it } from "vitest";
 import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
@@ -15,6 +16,7 @@ import { buildLoomModel } from "../_helpers/ir.js";
 import { parseString } from "../_helpers/parse.js";
 
 const TIMER_CODES = new Set([
+  "loom.timer-event-org",
   "loom.timer-event-shape",
   "loom.timer-needs-state",
   "loom.timer-source-unbound",
@@ -220,5 +222,51 @@ describe("timerSource IR validation", () => {
     expect(await timerDiags(src)).toEqual([]);
     // sanity: allContexts still resolves (guards a vacuous pass)
     expect(allContexts(await buildLoomModel(src)).length).toBeGreaterThan(0);
+  });
+
+  // Under tenancy: a tick that carries an org, written on the event or applied
+  // by its context's `has multitenancy`, against an org-less one.
+  const tenantTick = (ctxHas: string, eventIs: string) => `
+    system S {
+      user { id: guid  tenantId: string }
+      subdomain M {
+        tenancy using Org
+        context R has handlers { aggregate Org has crud { name: string } }
+        context C ${ctxHas} {
+          aggregate Run { n: string }
+          event Tick ${eventIs} { run: Run id, at: datetime }
+          workflow OnTick { run: Run id  create(t: Tick) by t.run { } }
+        }
+      }
+      storage pg { type: postgres }
+      resource st { for: C, kind: state, use: pg }
+      resource rt { for: R, kind: state, use: pg }
+      api Api has routes(of: M)
+      deployable d { platform: node, contexts: [C, R], dataSources: [st, rt], serves: Api, port: 4000, tenant: user.tenantId }
+      timerSource t { for: Tick, every: 30s }
+    }
+  `;
+
+  it("loom.timer-event-org: a timer's tick that carries an org is refused, naming the fix", async () => {
+    const diags = await timerDiags(tenantTick("has handlers", "is tenantOwned"));
+    const org = diags.filter((d) => d.code === "loom.timer-event-org");
+    expect(org).toHaveLength(1);
+    expect(org[0].severity).toBe("error");
+    expect(org[0].message).toBe(
+      "timerSource 't' fires 'Tick', which carries an org (`is tenantOwned`, written or applied by its " +
+        "context's `has multitenancy`), but a timer fires with no org.  Declare the tick org-less — no " +
+        "`is tenantOwned`, in a context without `has multitenancy` — and enter each org in its reaction " +
+        "with `with organizationContext.org = … { … }`.",
+    );
+  });
+
+  it("loom.timer-event-org: a tick in a `has multitenancy` context carries an org too", async () => {
+    const diags = await timerDiags(tenantTick("has handlers, multitenancy", ""));
+    expect(diags.filter((d) => d.code === "loom.timer-event-org")).toHaveLength(1);
+  });
+
+  it("loom.timer-event-org: silent on an org-less tick", async () => {
+    const diags = await timerDiags(tenantTick("has handlers", ""));
+    expect(diags.filter((d) => d.code === "loom.timer-event-org")).toEqual([]);
   });
 });
