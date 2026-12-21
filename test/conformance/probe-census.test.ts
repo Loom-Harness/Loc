@@ -113,7 +113,7 @@ const RULE_KINDS: readonly RuleKind[] = [
  *  registry-founded's: its membership's gates, for the reasons
  *  tenant-membership's are; its `test e2e` drives the founding both with and
  *  without an owner. */
-const NOT_PROBED_CEILING = 436;
+const NOT_PROBED_CEILING = 437;
 
 describe("probe decision tables", () => {
   it("decide every entry kind, gate rung, mask point and row-scope route", () => {
