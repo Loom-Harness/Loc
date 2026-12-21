@@ -1,5 +1,5 @@
 import type { Api } from "../../../language/generated/ast.js";
-import type { Aggregate, Ui } from "../../api/index.js";
+import type { Aggregate, BoundedContext, Ui } from "../../api/index.js";
 import { defineMacro } from "../../api/index.js";
 import { areaForAggregate, scaffoldApiOf } from "./_pages.js";
 
@@ -21,7 +21,7 @@ export default defineMacro({
     "`scaffoldSubdomain` / `scaffold` for each aggregate they cover.",
   params: {
     of: { kind: "ref", of: "Aggregate" },
-    api: { kind: "ref", of: "Api", optional: true },
+    api: { kind: "refList", of: "Api", default: [] },
   },
   expand({ args, target }) {
     const agg = args.of as Aggregate;
@@ -38,7 +38,15 @@ export default defineMacro({
     // so the generated page tree groups by aggregate and unfolds to a real
     // area block.
     return [
-      areaForAggregate(agg, target as Ui, scaffoldApiOf(target as Ui, args.api as Api | undefined)),
+      areaForAggregate(
+        agg,
+        target as Ui,
+        scaffoldApiOf(
+          target as Ui,
+          (args.api as readonly Api[] | undefined) ?? [],
+          agg.$container as BoundedContext,
+        ),
+      ),
     ];
   },
 });

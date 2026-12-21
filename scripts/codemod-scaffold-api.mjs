@@ -79,7 +79,7 @@ for (const file of process.argv.slice(2)) {
       missing++;
       continue;
     }
-    out += `${text.slice(last, close)}${args.trim() === "" ? "" : ", "}api: ${api}`;
+    out += `${text.slice(last, close)}${args.trim() === "" ? "" : ", "}api: [${api}]`;
     last = close;
     changed = true;
   }

@@ -28,7 +28,7 @@ const SRC = `
       }
     }
     api SalesApi has routes(of: Sales)
-    ui WebApp has scaffold(aggregates: [Order], api: SalesApi) {
+    ui WebApp has scaffold(aggregates: [Order], api: [SalesApi]) {
       api Sales: SalesApi
     }
     storage loomDb { type: postgres }

@@ -175,7 +175,7 @@ system Tracker {
   }
   storage db { type: postgres }
   resource trackState { for: Tracking, kind: state, use: db }
-  ui WebApp has scaffold(subdomains: [Work], api: TrackerApi) { api Tracker: TrackerApi }
+  ui WebApp has scaffold(subdomains: [Work], api: [TrackerApi]) { api Tracker: TrackerApi }
   deployable api { platform: node contexts: [Tracking] dataSources: [trackState] serves: TrackerApi port: 3000 }
   deployable web { platform: web targets: api ui: WebApp { Tracker: api } port: 3001 design: mui }
 }

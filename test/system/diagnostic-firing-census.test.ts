@@ -1516,7 +1516,7 @@ system RtShop {
   storage primary { type: postgres }
   resource st { for: Fulfillment, kind: state, use: primary }
   api FulfillmentApi has routes(of: Shipping)
-  ui WebApp has scaffold(subdomains: [Shipping], api: FulfillmentApi) {
+  ui WebApp has scaffold(subdomains: [Shipping], api: [FulfillmentApi]) {
     api Fulfillment: FulfillmentApi
     channel Live: Fulfillment.Lifecycle
     on Live.OrderPlaced(e) { toast("placed") }
@@ -5715,7 +5715,7 @@ system S {
     aggregate Thing has crud { name: string }
   } }
   api A has routes(of: D)
-  ui W has scaffold(subdomains: [D], api: A) { }
+  ui W has scaffold(subdomains: [D], api: [A]) { }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable api { platform: node, contexts: [C], dataSources: [st], serves: A, port: 3000 }
@@ -5737,7 +5737,7 @@ system S {
     aggregate Thing has crud { name: string }
   } }
   api A has routes(of: D)
-  ui W has scaffold(subdomains: [D], api: A) { }
+  ui W has scaffold(subdomains: [D], api: [A]) { }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable api { platform: node, contexts: [C], dataSources: [st], serves: A, port: 3000 }
@@ -5841,7 +5841,7 @@ system S {
   } }
   api OneApi has routes(of: One)
   api TwoApi has routes(of: Two)
-  ui U has scaffold(subdomains: [One, Two], api: OneApi) { }
+  ui U has scaffold(subdomains: [One, Two], api: [OneApi]) { }
   storage pg { type: postgres }
   resource aState { for: A, kind: state, use: pg }
   resource bState { for: B, kind: state, use: pg }

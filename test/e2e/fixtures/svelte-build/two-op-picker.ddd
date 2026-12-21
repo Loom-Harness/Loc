@@ -51,7 +51,7 @@ system Freight {
 
   api ShippingApi has routes(of: Core)
 
-  ui WebApp has scaffold(subdomains: [Core], api: ShippingApi) {
+  ui WebApp has scaffold(subdomains: [Core], api: [ShippingApi]) {
     framework: svelte
     api Shipping: ShippingApi
   }

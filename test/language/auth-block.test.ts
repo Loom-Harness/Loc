@@ -195,7 +195,7 @@ describe("auth block — validation", () => {
         subdomain S { context C has handlers { aggregate Item has crud { name: string } } }
         api SApi has routes(of: S)
         deployable api { platform: node contexts: [C] serves: SApi port: 8080 }
-        ui W has scaffold(subdomains: [S], api: SApi) { }
+        ui W has scaffold(subdomains: [S], api: [SApi]) { }
         deployable web { platform: web design: mantine targets: api ui: W auth: ui }
       }`,
     );

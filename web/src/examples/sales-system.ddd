@@ -154,7 +154,7 @@ system SalesSystem {
 
   // Hono backend — runs in the playground's runtime worker
   // (PGlite under the hood).
-  ui WebApp has scaffold(subdomains: [Sales], api: SalesApi) {
+  ui WebApp has scaffold(subdomains: [Sales], api: [SalesApi]) {
   }
 
   storage primary { type: postgres }

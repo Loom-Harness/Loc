@@ -78,7 +78,7 @@ function model(backend: string, frontend: string | null, userVersion: boolean): 
   api A has routes(of: S)
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg, shape: { Art: document, Ord: embedded } }
-  ui Web has scaffold(subdomains: [S], api: A) { ${webFramework} }
+  ui Web has scaffold(subdomains: [S], api: [A]) { ${webFramework} }
   ${be}${fe}
 }
 `;

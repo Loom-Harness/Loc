@@ -40,7 +40,7 @@ system Split {
   resource productsState { for: Products, kind: state, use: primarySql }
   resource ordersState { for: Orders, kind: state, use: primarySql }
   resource pricesState { for: Prices, kind: state, use: primarySql }
-  ui WebApp has scaffold(subdomains: [Sales], api: SalesApi) { api Sales: SalesApi }
+  ui WebApp has scaffold(subdomains: [Sales], api: [SalesApi]) { api Sales: SalesApi }
   deployable api        { platform: dotnet contexts: [Orders] dataSources: [ordersState] serves: SalesApi port: 8080 }
   deployable catalogApi { platform: dotnet contexts: [Prices] dataSources: [pricesState] serves: PricingApi port: 8081 }
   deployable catalogWeb { platform: node contexts: [Products] dataSources: [productsState] serves: CatalogApi port: 3000 }

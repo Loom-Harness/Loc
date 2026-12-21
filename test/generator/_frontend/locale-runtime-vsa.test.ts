@@ -28,7 +28,7 @@ const system = (
       }
     }
     api DemoApi has routes(of: S)
-    ui Web has scaffold(subdomains: [S], api: DemoApi) {
+    ui Web has scaffold(subdomains: [S], api: [DemoApi]) {
       framework: ${framework}
       api Ops: DemoApi${uiBody}
     }
@@ -393,7 +393,7 @@ describe("one locale for text, formatting and the API", () => {
       const design = { vue: "vuetify", svelte: "flowbite", angular: "angularMaterial" }[framework];
       // The scaffold's own pages carry text, so use a hand-written ui.
       const src = system(framework, design, off)
-        .replace("ui Web has scaffold(subdomains: [S], api: DemoApi) {", "ui Web {")
+        .replace("ui Web has scaffold(subdomains: [S], api: [DemoApi]) {", "ui Web {")
         .replace(/\n\s*framework: \w+/, `\n      framework: ${framework}`);
       const files = await generateSystemFiles(src);
       expect(file(files, "src/lib/locale.ts")).toBeUndefined();
@@ -427,7 +427,7 @@ describe("LocaleSwitcher primitive", () => {
   ] as const) {
     it(`${framework}: ships the locale runtime when the switcher is the only i18n-relevant thing`, async () => {
       const src = system(framework, design, alone)
-        .replace("ui Web has scaffold(subdomains: [S], api: DemoApi) {", "ui Web {")
+        .replace("ui Web has scaffold(subdomains: [S], api: [DemoApi]) {", "ui Web {")
         .replace(/\n\s*framework: \w+/, `\n      framework: ${framework}`);
       const files = await generateSystemFiles(src);
       expect(file(files, runtime)).toBeDefined();

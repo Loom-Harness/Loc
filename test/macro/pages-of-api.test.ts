@@ -35,7 +35,7 @@ system Shop {
 }`;
 
 const PAGES = "ui Web has pages(of: [SalesApi]) { framework: react }";
-const SCAFFOLD = "ui Web has scaffold(subdomains: [Sales], api: SalesApi) { framework: react }";
+const SCAFFOLD = "ui Web has scaffold(subdomains: [Sales], api: [SalesApi]) { framework: react }";
 
 const pagesOf = (files: Map<string, string>): Map<string, string> =>
   new Map([...files].filter(([path]) => path.startsWith("fe/src/pages/")));
@@ -168,7 +168,7 @@ describe("scaffold(...) reads through the api that routes the subdomain", () => 
   });
 
   it("requires the api to be named on React/shadcn", async () => {
-    const { errors } = await parseString(system(SCAFFOLD.replace(", api: SalesApi", "")));
+    const { errors } = await parseString(system(SCAFFOLD.replace(", api: [SalesApi]", "")));
     expect(errors.filter((e) => e.includes("`scaffold(...)` names none"))).toHaveLength(1);
   });
 

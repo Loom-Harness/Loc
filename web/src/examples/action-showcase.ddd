@@ -28,7 +28,7 @@ system ActionShowcase {
 
   api SalesApi has routes(of: Sales)
 
-  ui WebApp has scaffold(aggregates: [Order], api: SalesApi) {
+  ui WebApp has scaffold(aggregates: [Order], api: [SalesApi]) {
     api Sales: SalesApi
 
     // Hand-authored panel: instance-qualified Action buttons bound to

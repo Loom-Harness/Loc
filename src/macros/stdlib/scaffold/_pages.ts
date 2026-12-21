@@ -11,6 +11,7 @@ import { apiCoveredSubdomain } from "../../../language/api-subdomain.js";
 import { declaredShapeOf } from "../../../language/binding-layout.js";
 import { headerCalls } from "../../../language/decl-header.js";
 import { type Api, isBoundedContext, isDeployable } from "../../../language/generated/ast.js";
+import { hostReadsThroughApis } from "../../../platform/reads-through-apis.js";
 import { plural, snake, upperFirst } from "../../../util/naming.js";
 import { camelId, opHandler } from "../../../util/openapi-ids.js";
 import { routeSegmentFor } from "../../../util/storage-names.js";
@@ -67,12 +68,22 @@ export function apiContexts(api: Api): BoundedContext[] {
  *  that hosts it: page calls on an api render there only, so a scaffold on any other target keeps
  *  its aggregate-shaped reads. */
 function uiReadsThroughApis(ui: Ui): boolean {
-  if (ui.framework !== "react") return false;
   const hosts = AstUtils.streamAllContents(AstUtils.findRootNode(ui))
     .filter(isDeployable)
-    .filter((d) => (d.uiCompose?.ref ?? d.uiSugar?.ref)?.$refText === ui.name)
+    .filter((d) =>
+      [d.uiCompose?.ref, d.uiSugar?.ref, ...d.hosts].some((r) => r?.$refText === ui.name),
+    )
     .toArray();
-  return hosts.length > 0 && hosts.every((d) => d.design?.startsWith("shadcn") === true);
+  return (
+    hosts.length > 0 &&
+    hosts.every((d) =>
+      hostReadsThroughApis({
+        platform: d.platform ?? "",
+        framework: ui.framework,
+        design: d.design,
+      }),
+    )
+  );
 }
 
 /** The api a `scaffold(...)` reads through: the one it names (`api: SalesApi`), on the reference
@@ -81,18 +92,19 @@ function uiReadsThroughApis(ui: Ui): boolean {
  *  (when given), which only the top-level `scaffold` passes, so the refusal is raised once. */
 export function scaffoldApiOf(
   ui: Ui,
-  api: Api | undefined,
+  apis: readonly Api[],
+  ctx?: BoundedContext,
   error?: (code: `loom.${string}`, message: string) => void,
 ): string | undefined {
   if (!uiReadsThroughApis(ui)) return undefined;
-  if (!api) {
+  if (apis.length === 0) {
     error?.(
       "loom.scaffold-api-required",
       diagMessage("loom.scaffold-api-required", { ui: ui.name }),
     );
     return undefined;
   }
-  return api.name;
+  return ctx ? apis.find((a) => apiContexts(a).includes(ctx))?.name : undefined;
 }
 
 /** Group an aggregate's List/New/Detail pages under a per-aggregate `area`

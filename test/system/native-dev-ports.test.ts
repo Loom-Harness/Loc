@@ -36,7 +36,7 @@ function model(backend: string, frontend?: { framework: string; design?: string 
     resource state { for: Scheduling, kind: state, use: primary }
     ${
       frontend
-        ? `${referencePair ? "api CareApi has routes(of: Care)\n    " : ""}ui Front has scaffold(subdomains: [Care]${referencePair ? ", api: CareApi" : ""}) {${felizHost ? "" : ` framework: ${frontend.framework}`} }`
+        ? `${referencePair ? "api CareApi has routes(of: Care)\n    " : ""}ui Front has scaffold(subdomains: [Care]${referencePair ? ", api: [CareApi]" : ""}) {${felizHost ? "" : ` framework: ${frontend.framework}`} }`
         : ""
     }
     deployable api {

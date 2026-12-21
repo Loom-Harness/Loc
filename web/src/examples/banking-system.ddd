@@ -170,7 +170,7 @@ system BankingSystem {
     }
   }
 
-  ui WebApp has scaffold(subdomains: [Banking], api: BankingApi) {
+  ui WebApp has scaffold(subdomains: [Banking], api: [BankingApi]) {
   }
 
   storage primary { type: postgres }

@@ -1,7 +1,6 @@
 {
   "examples/acme-order-explicit.ddd :: ir-differs": 29,
   "examples/acme.ddd :: ir-differs": 5,
-  "examples/quickstart.ddd :: ir-differs": 4,
   "examples/sales-ui.ddd :: ir-differs": 35,
   "examples/sales.ddd :: unknown{no-rule}": 1,
   "examples/sales.ddd :: unknown{unresolved-name}": 1,
@@ -352,8 +351,6 @@
   "web/src/examples/storybook-mantine.ddd :: ir-differs": 11,
   "web/src/examples/storybook-mui-v7.ddd :: ir-differs": 11,
   "web/src/examples/storybook-mui.ddd :: ir-differs": 11,
-  "web/src/examples/storybook-shadcn-v4.ddd :: ir-differs": 11,
-  "web/src/examples/storybook-shadcn.ddd :: ir-differs": 11,
   "web/src/examples/subform-showcase.ddd :: ir-differs": 2,
   "web/src/examples/svelte-data-grid.ddd :: ir-differs": 10,
   "web/src/examples/svelte-file-upload.ddd :: ir-differs": 4,

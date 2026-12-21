@@ -158,7 +158,7 @@ const SCAFFOLD: Case = {
         }
       }
       api SalesApi has routes(of: Sales)
-      ui WebApp has scaffold(subdomains: [Sales], api: SalesApi) {
+      ui WebApp has scaffold(subdomains: [Sales], api: [SalesApi]) {
         framework: vue
         api Sales: SalesApi
         page ShopPage {

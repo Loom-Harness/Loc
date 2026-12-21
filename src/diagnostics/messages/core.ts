@@ -403,7 +403,7 @@ export const messages = {
     `A scaffold never takes over an authored name, and never skips one silently. Rename the ${p.kind}, or drop handlers.`,
   "loom.scaffold-api-required": (p: { ui: unknown }) =>
     `ui '${p.ui}' scaffolds pages that read through an api, but its \`scaffold(...)\` names none. ` +
-    `Name the api the pages call: \`has scaffold(subdomains: [Sales], api: SalesApi)\`. Declare the api first when the system has none.`,
+    `Name the api the pages call: \`has scaffold(subdomains: [Sales], api: [SalesApi])\`. Declare the api first when the system has none.`,
   "loom.macro-arg-duplicate": (p: { name: unknown; macroName: unknown }) =>
     `Duplicate argument '${p.name}' in call to macro '${p.macroName}'.`,
   "loom.macro-arg-unknown": (p: { name: unknown; macroName: unknown; spec: unknown }) =>

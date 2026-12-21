@@ -88,7 +88,7 @@ const hits = async (src: string) => (await diags(src)).filter((d) => d.code === 
 describe(CODE, () => {
   it("fires for a scaffolded subdomain the targets: backend does not serve (no api handle)", async () => {
     const found = await hits(
-      system({ scaffold: "has scaffold(subdomains: [Notes, Tasks], api: NotesApi)" }),
+      system({ scaffold: "has scaffold(subdomains: [Notes, Tasks], api: [NotesApi])" }),
     );
     // Once per unserved context — not once per page.
     expect(found).toHaveLength(1);
@@ -110,7 +110,7 @@ describe(CODE, () => {
   it("fires when the scaffold routes the unserved aggregate through a bound handle", async () => {
     const found = await hits(
       system({
-        scaffold: "has scaffold(subdomains: [Notes, Tasks], api: NotesApi)",
+        scaffold: "has scaffold(subdomains: [Notes, Tasks], api: [NotesApi])",
         uiMembers: "api Notes: NotesApi",
         binding: " { Notes: api }",
       }),
@@ -134,7 +134,7 @@ describe(CODE, () => {
   it("fires on every frontend, not just a react web bundle", async () => {
     for (const frontend of ["react", "vue", "svelte", "angular", "feliz", "flutter"]) {
       const found = await hits(
-        system({ scaffold: "has scaffold(subdomains: [Notes, Tasks], api: NotesApi)", frontend }),
+        system({ scaffold: "has scaffold(subdomains: [Notes, Tasks], api: [NotesApi])", frontend }),
       );
       expect(
         found.map((d) => d.source),
@@ -145,7 +145,7 @@ describe(CODE, () => {
 
   it("stays silent when the scaffold selects only served subdomains", async () => {
     expect(
-      await hits(system({ scaffold: "has scaffold(subdomains: [Notes], api: NotesApi)" })),
+      await hits(system({ scaffold: "has scaffold(subdomains: [Notes], api: [NotesApi])" })),
     ).toEqual([]);
   });
 
@@ -153,7 +153,7 @@ describe(CODE, () => {
     expect(
       await hits(
         system({
-          scaffold: "has scaffold(subdomains: [Notes, Tasks], api: NotesApi)",
+          scaffold: "has scaffold(subdomains: [Notes, Tasks], api: [NotesApi])",
           apiContexts: "[NotesCtx, TasksCtx]",
           apiServes: "[NotesApi, TasksApi]",
           apiDataSources: "[notesState, tasksState]",

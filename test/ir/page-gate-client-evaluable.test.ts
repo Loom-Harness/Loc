@@ -83,7 +83,7 @@ system Shop {
     auth: required
     port: 8080
   }
-  ui WebApp has scaffold(subdomains: [Warehouse], api: StockApi) {
+  ui WebApp has scaffold(subdomains: [Warehouse], api: [StockApi]) {
     api Warehouse: StockApi${page}
   }
   deployable webApp {

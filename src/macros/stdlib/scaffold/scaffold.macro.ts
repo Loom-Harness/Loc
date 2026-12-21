@@ -41,13 +41,13 @@ export default defineMacro({
     workflows: { kind: "refList", of: "Workflow" },
     contexts: { kind: "refList", of: "BoundedContext" },
     subdomains: { kind: "refList", of: "Subdomain" },
-    api: { kind: "ref", of: "Api", optional: true },
+    api: { kind: "refList", of: "Api", default: [] },
   },
   expand({ target, args, invokeMacro, error }) {
     const out: unknown[] = [];
-    const api = args.api as Api | undefined;
-    const apiArg = api ? { api } : {};
-    const scaffoldApi = scaffoldApiOf(target as Ui, api, error);
+    const apis = (args.api as readonly Api[] | undefined) ?? [];
+    const apiArg = apis.length > 0 ? { api: apis } : {};
+    scaffoldApiOf(target as Ui, apis, undefined, error);
 
     for (const m of args.subdomains as readonly Subdomain[]) {
       out.push(...invokeMacro("scaffoldSubdomain", { target, args: { of: m, ...apiArg } }));
@@ -106,7 +106,7 @@ export default defineMacro({
           // client-side fold over one page of rows (M-T1.3).
           allAggregates,
           target as Ui,
-          () => scaffoldApi,
+          (agg) => scaffoldApiOf(target as Ui, apis, agg.$container as BoundedContext),
         ),
       );
     }

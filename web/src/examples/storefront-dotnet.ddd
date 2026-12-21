@@ -143,7 +143,7 @@ system StorefrontDotnet {
     }
   }
 
-  ui WebApp has scaffold(subdomains: [Storefront], api: StorefrontApi) {
+  ui WebApp has scaffold(subdomains: [Storefront], api: [StorefrontApi]) {
   }
 
   storage primary { type: postgres }

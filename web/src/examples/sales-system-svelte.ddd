@@ -133,7 +133,7 @@ system SalesSystem {
     }
   }
 
-  ui WebApp has scaffold(subdomains: [Sales], api: SalesApi) {
+  ui WebApp has scaffold(subdomains: [Sales], api: [SalesApi]) {
     framework: svelte
   }
 

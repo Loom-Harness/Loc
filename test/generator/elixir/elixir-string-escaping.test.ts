@@ -105,7 +105,7 @@ const HOSTILE_TOAST = `system HostileToast {
     }
   }
   api OrdersApi has routes(of: Sales)
-  ui Admin has scaffold(subdomains: [Sales], api: OrdersApi) {
+  ui Admin has scaffold(subdomains: [Sales], api: [OrdersApi]) {
     api Orders: OrdersApi
     channel Live: Orders.Live
     on Live.OrderPlaced(e) { toast("Order placed #{System.halt(9)}") }
