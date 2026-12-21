@@ -29,18 +29,20 @@ export default defineMacro({
     const ui = target as Ui;
     const out: unknown[] = [];
     const all: Aggregate[] = [];
+    const apiOf = new Map<Aggregate, string>();
     for (const api of args.of as readonly Api[]) {
       for (const ctx of apiContexts(api)) {
         for (const agg of aggregatesIn(ctx)) {
           // An abstract base serves no routes of its own; its subtypes get pages.
           if (agg.isAbstract || all.includes(agg)) continue;
           all.push(agg);
+          apiOf.set(agg, api.name);
           out.push(areaForAggregate(agg, ui, api.name));
         }
       }
     }
     if (all.length > 0 && !declaresRootPage(ui.members)) {
-      out.push(homePage({ aggregates: all.length, workflows: 0 }, all, ui));
+      out.push(homePage({ aggregates: all.length, workflows: 0 }, all, ui, (a) => apiOf.get(a)));
     }
     return out as never[];
   },

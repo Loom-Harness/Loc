@@ -6,9 +6,19 @@
 // macros and the top-level composer share one source of truth.
 
 import { declaredShapeOf } from "../../../language/binding-layout.js";
+import { headerCalls } from "../../../language/decl-header.js";
 import { plural, snake, upperFirst } from "../../../util/naming.js";
+import { camelId, opHandler } from "../../../util/openapi-ids.js";
 import { routeSegmentFor } from "../../../util/storage-names.js";
-import type { Aggregate, Area, Expression, Page, Ui, Workflow } from "../../api/index.js";
+import type {
+  Aggregate,
+  Area,
+  BoundedContext,
+  Expression,
+  Page,
+  Ui,
+  Workflow,
+} from "../../api/index.js";
 import { area, boolLit, callExpr, modelTextExpr, page, stringLit } from "../../api/index.js";
 import {
   listReadGateForAggregate,
@@ -23,6 +33,7 @@ import {
   scaffoldWorkflowsIndex,
 } from "./_body-builders.js";
 import { dashboardFieldsFor, summableFields } from "./_dashboard-shared.js";
+import { queryProjectionReadTargets } from "./_handlers-shared.js";
 import { cloneGateInliningPolicies } from "./_policy-inline.js";
 
 /** The ui's first api handle (`api <name>: <Api>`), or `undefined` when the ui
@@ -256,6 +267,8 @@ export function homePage(
    *  page byte-identical. */
   aggregates: readonly Aggregate[] = [],
   ui?: Ui,
+  /** The api each aggregate's pages read through (`pages(of: [SalesApi])`). */
+  apiFor?: (agg: Aggregate) => string | undefined,
 ): Page {
   const apiHandle = ui ? firstApiHandle(ui) : undefined;
   const kpis = aggregates.flatMap((agg) => {
@@ -266,7 +279,8 @@ export function homePage(
     const moneyFields = summableFields(agg)
       .filter((f) => f.primitive === "money")
       .map((f) => `${f.name}Sum`);
-    return [{ aggregate: agg.name, apiHandle, ...found, moneyFields }];
+    const route = projectionRouteFor(agg, found.projection, apiFor?.(agg));
+    return [{ aggregate: agg.name, apiHandle, ...(route ? { route } : {}), ...found, moneyFields }];
   });
   return page({
     name: "Home",
@@ -292,6 +306,21 @@ export function homePage(
     }),
     menu: { hidden: boolLit(true) },
   });
+}
+
+/** The api operation that reads an aggregate's dashboard projection, when the page reads
+ *  through an api and the context's `has handlers` writes the projection's `Get<P>` read. */
+function projectionRouteFor(
+  agg: Aggregate,
+  projection: string,
+  api: string | undefined,
+): { api: string; operationId: string } | undefined {
+  const ctx = agg.$container as BoundedContext | undefined;
+  if (!api || !ctx || !headerCalls(ctx.header).some((c) => c.name === "handlers")) return undefined;
+  const target = queryProjectionReadTargets(ctx).find(
+    (t) => t.projection.name === projection && t.shape === "one" && t.params.length === 0,
+  );
+  return target ? { api, operationId: camelId(opHandler(target.handler)) } : undefined;
 }
 
 export function workflowsIndexPage(workflows: readonly Workflow[]): Page {

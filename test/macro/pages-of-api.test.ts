@@ -132,4 +132,17 @@ describe("pages(of: [Api]) over an audited aggregate with handlers", () => {
     expect(detail).toContain('useGetOrderHistory } from "../../api/routes"');
     expect(detail).not.toContain("useHistoryOrder");
   });
+
+  it("reads the Home KPI row through the api's route to Get<Agg>Totals", async () => {
+    const withDashboard = audited.replace(
+      "context Ordering has handlers {",
+      "context Ordering has handlers, dashboard {",
+    );
+    const files = await generateSystemFiles(withDashboard);
+    const home = files.get("fe/src/pages/home.tsx");
+    expect(home).toContain('useGetOrderTotals } from "../api/routes"');
+    // One record, not a list: the row binds when present.
+    expect(home).not.toContain("getOrderTotals.data.length");
+    expect(files.get("fe/src/api/routes.ts")).toContain('from "./projections"');
+  });
 });

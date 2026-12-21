@@ -304,6 +304,9 @@ export function scaffoldHome(
   kpis: readonly {
     aggregate: string;
     apiHandle?: string;
+    /** The api operation reading the projection (`SalesApi.getOrderTotals()`), when the page
+     *  reads through an api that routes the projection's handler. */
+    route?: { api: string; operationId: string };
     projection: string;
     fields: string[];
     /** Which of `fields` hold money, so their tiles render through `Money`.
@@ -385,15 +388,18 @@ export function scaffoldHome(
 function kpiRow(k: {
   aggregate: string;
   apiHandle?: string;
+  route?: { api: string; operationId: string };
   projection: string;
   fields: string[];
   moneyFields?: readonly string[];
 }): Expression {
   const money = new Set(k.moneyFields ?? []);
   const row = "t";
-  const source = k.apiHandle
-    ? memberAccess(nameRefExpr(k.apiHandle), k.projection)
-    : nameRefExpr(k.projection);
+  const source = k.route
+    ? memberAccess(nameRefExpr(k.route.api), k.route.operationId, { call: true, args: [] })
+    : k.apiHandle
+      ? memberAccess(nameRefExpr(k.apiHandle), k.projection)
+      : nameRefExpr(k.projection);
   const tiles: Array<{ name?: string; value: Expression }> = k.fields.map((f) => {
     const read = memberAccess(nameRefExpr(row), f);
     return {
