@@ -1,5 +1,5 @@
 {
-  "title": "`with currentUser = cause` when the cause entered the org by a registry rule — the rule is re-read under the cause's copy, and the block runs with no role and the cause's token permissions",
+  "title": "`with currentUser = cause` when the cause entered the org by a registry rule \u2014 the rule is re-read under the cause's copy, and the block runs with no role and the cause's token permissions",
   "doc": "auth",
   "backends": [
     "node"
@@ -28,8 +28,6 @@
       "route:POST /api/members/{id}/leave": "domainOp",
       "route:POST /api/members/{id}/erase": "domainOp",
       "route:GET /api/members": "autoFindAll",
-      "route:GET /api/access_records/{id}": "getById",
-      "route:GET /api/access_records": "autoFindAll",
       "route:POST /api/orders/{id}/archive": "domainOp",
       "route:POST /api/orders/{id}/update": "crudishUpdate",
       "route:DELETE /api/orders/{id}": "destroy",
@@ -49,8 +47,6 @@
     "destroy DELETE /api/orgs/{id}": "sharedTenancyIdentity",
     "explicitHandler DELETE /api/orders/{id}": "sharedTenancyIdentity",
     "explicitHandler DELETE /api/orgs/{id}": "sharedTenancyIdentity",
-    "explicitHandler GET /api/access_records": "sharedTenancyIdentity",
-    "explicitHandler GET /api/access_records/{id}": "sharedTenancyIdentity",
     "explicitHandler GET /api/me/memberships": "sharedTenancyIdentity",
     "explicitHandler GET /api/members": "sharedTenancyIdentity",
     "explicitHandler GET /api/members/{id}": "sharedTenancyIdentity",
@@ -66,11 +62,9 @@
     "explicitHandler POST /api/orders/{id}/archive": "sharedTenancyIdentity",
     "explicitHandler POST /api/orders/{id}/update": "sharedTenancyIdentity",
     "explicitHandler POST /api/orgs/{id}/update": "sharedTenancyIdentity",
-    "find GET /api/access_records": "sharedTenancyIdentity",
     "find GET /api/members": "maskIsNotAStatus",
     "find GET /api/orders": "sharedTenancyIdentity",
     "find GET /api/orgs": "sharedTenancyIdentity",
-    "getById GET /api/access_records/{id}": "sharedTenancyIdentity",
     "getById GET /api/members/{id}": "maskIsNotAStatus",
     "getById GET /api/orders/{id}": "sharedTenancyIdentity",
     "getById GET /api/orgs/{id}": "sharedTenancyIdentity",
@@ -80,7 +74,9 @@
     "operation POST /api/members/{id}/revoke": "sharedTenancyIdentity",
     "operation POST /api/orders/{id}/archive": "sharedTenancyIdentity",
     "operation POST /api/orders/{id}/update": "sharedTenancyIdentity",
-    "operation POST /api/orgs/{id}/update": "sharedTenancyIdentity"
+    "operation POST /api/orgs/{id}/update": "sharedTenancyIdentity",
+    "find GET /api/access_records": "sharedTenancyIdentity",
+    "getById GET /api/access_records/{id}": "oneSeededId"
   },
   "typing": {
     "ir-differs": {

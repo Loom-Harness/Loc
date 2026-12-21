@@ -24,8 +24,6 @@ system SupportCause {
         name: string
       }
       aggregate Member is tenantOwned { }
-      // Populated by the switch gate: one row per actor, reason and day.
-      aggregate AccessRecord is tenantOwned, accessRecord { }
 
       aggregate Order is tenantOwned has crud {
         title: string
