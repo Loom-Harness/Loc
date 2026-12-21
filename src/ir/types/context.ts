@@ -1,6 +1,7 @@
 import type { AggregateIR, TestIR } from "./aggregate.js";
 import type { ExprIR } from "./expr.js";
 import type { DerivedIR, FieldIR, FunctionIR, InvariantIR, ParamIR, Returns } from "./members.js";
+import type { OriginRef } from "./origin.js";
 import type { ProjectionIR } from "./projection.js";
 import type { StmtIR } from "./stmt.js";
 import type { GenericCtorName, PayloadKind, Sourced, TypeIR } from "./types.js";
@@ -286,6 +287,8 @@ export interface DomainServiceOperationIR extends Returns {
   name: string;
   params: ParamIR[];
   body: StmtIR[];
+  /** Source position of the operation declaration. */
+  origin?: OriginRef;
 }
 
 /** One `sort` term of a retrieval — a structural path through the

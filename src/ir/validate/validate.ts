@@ -197,8 +197,8 @@ import { validateUpdateGateSuggestions } from "./checks/update-gate-suggestion-c
 import { validateValueObjectNoRequiredField } from "./checks/valueobject-no-required-field-checks.js";
 import { validateWithOrg } from "./checks/with-org-checks.js";
 import {
+  validateBareListReads,
   validateEventChannelAmbiguous,
-  validateHandlerCollectionLets,
   validateHandlerInlineRepoCalls,
   validateWorkflows,
 } from "./checks/workflow-checks.js";
@@ -501,7 +501,7 @@ export function validateLoomModel(
     // cannot hoist into a `let` (the workflow bodies get it inside
     // `validateWorkflows`).
     validateHandlerInlineRepoCalls(c, diags);
-    validateHandlerCollectionLets(c, diags);
+    validateBareListReads(c, diags);
     validateOptionalBindings(c, diags);
     // Ruling D1: a reactor's gates are evaluated against the system principal;
     // warn on one it can never satisfy.
