@@ -138,7 +138,7 @@ const registry = (membership: string, createGate: string) => `
 system S {
   user { id: guid  tenantId: string  role: string  email: string?  emailVerified: bool?  permissions: string[] }
   subdomain D {
-    tenancy using Org
+    tenancy using Org${membership ? " { membership using Member(manage: membersManage, profileReaders: Readers) }" : ""}
     permissions { found, membersManage }
     context C has handlers {
       aggregate Org has crud { name: string }
@@ -155,7 +155,7 @@ system S {
 }`;
 
 const MEMBERSHIP = `policy Readers(): bool = currentUser.email != null
-      aggregate Member is tenantOwned has tenantMembership(manage: membersManage, profileReaders: Readers) { }`;
+      aggregate Member is tenantOwned { }`;
 
 describe("loom.tenancy-orgless-gate — the registry create", () => {
   it("refuses the role where membership makes it a role in an org", async () => {
