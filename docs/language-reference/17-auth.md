@@ -748,18 +748,29 @@ An active membership also admits the operating-org switch: a caller whose `x-org
 With `founderRole: F`, the membership also writes the founding listener, `workflow HFounding` (`MemberFounding` for `Member`), which reacts to [`<Registry>Founded`](../tenancy.md#founding-an-org--registryfounded):
 
 ```ddd
-tenancy using Org { membership using Member(manage: membersManage, founderRole: admin) }
-// unfold:
-//   workflow MemberFounding {
-//     org: Org id
-//     create(e: OrgFounded) by e.org {
-//       if e.owner != null {
-//         with organizationContext.org = e.org {
-//           let invite = Member.create(email: e.owner, role: admin)
-//         }
-//       }
-//     }
-//   }
+system Shop {
+  user { id: string  tenantId: string  email: string?  emailVerified: bool?  permissions: string[] }
+  roles { admin grants [membersManage] }
+  subdomain Core {
+    tenancy using Org { membership using Member(manage: membersManage, founderRole: admin) }
+    permissions { membersManage }
+    context People {
+      aggregate Org has crud { name: string }
+      aggregate Member is tenantOwned { }
+      // unfold:
+      //   workflow MemberFounding {
+      //     org: Org id
+      //     create(e: OrgFounded) by e.org {
+      //       if e.owner != null {
+      //         with organizationContext.org = e.org {
+      //           let invite = Member.create(email: e.owner, role: admin)
+      //         }
+      //       }
+      //     }
+      //   }
+    }
+  }
+}
 ```
 
 ```ts
