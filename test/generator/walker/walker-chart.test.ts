@@ -46,7 +46,7 @@ system Shop {
   storage primarySql { type: postgres }
   resource ordersState { for: Orders, kind: state, use: primarySql }
 
-  ui WebApp has scaffold(subdomains: [Sales]) {
+  ui WebApp has scaffold(subdomains: [Sales], api: [SalesApi]) {
     api Sales: SalesApi
     page Dash {
       route: "/dash"

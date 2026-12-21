@@ -155,7 +155,7 @@ system SalesSystem {
     }
   }
 
-  ui WebApp has scaffold(subdomains: [Sales]) {
+  ui WebApp has scaffold(subdomains: [Sales], api: [SalesApi]) {
   }
 
   storage primary { type: postgres }

@@ -135,7 +135,7 @@ system Payroll {
 
   api PayrollApi has routes(of: People), pagedRoute(of: TopPerformers), pagedRoute(of: HighEarners)
 
-  ui PayrollWeb has scaffold(subdomains: [People]) {
+  ui PayrollWeb has scaffold(subdomains: [People], api: [PayrollApi]) {
     api People: PayrollApi
 
     // A hand-written explanation page: each provenanced value with its rule

@@ -15,7 +15,7 @@ const SYSTEM = `
     api A has routes(of: M)
     storage db { type: postgres }
     resource st { for: C, kind: state, use: db }
-    ui WebApp has scaffold(aggregates: [Order]) {
+    ui WebApp has scaffold(aggregates: [Order], api: [A]) {
       api Sales: A
       page Reports {
         route: "/reports"

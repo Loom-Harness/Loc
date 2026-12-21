@@ -38,7 +38,7 @@ system AuditUi {
   subdomain Shop { context Shop has handlers {
     aggregate Widget is auditable has crud { code: string }
   } }
-  ui Console has scaffold(subdomains: [Shop]) { ${own ? "" : `framework: ${frontend}`} }
+  ui Console has scaffold(subdomains: [Shop], api: [ShopApi]) { ${own ? "" : `framework: ${frontend}`} }
   api ShopApi has routes(of: Shop)
   storage primary { type: postgres }
   resource shopState { for: Shop, kind: state, use: primary }
@@ -55,7 +55,7 @@ system AuditUi {
   subdomain Shop { context Shop has handlers {
     aggregate Widget is auditable has crud { code: string }
   } }
-  ui Console has scaffold(subdomains: [Shop]) { }
+  ui Console has scaffold(subdomains: [Shop], api: [ShopApi]) { }
   api ShopApi has routes(of: Shop)
   storage primary { type: postgres }
   resource shopState { for: Shop, kind: state, use: primary }
@@ -73,7 +73,7 @@ system Refs {
     aggregate User has crud { email: string }
     aggregate Widget has crud { code: string  owner: User id }
   } }
-  ui Console has scaffold(subdomains: [Shop]) { }
+  ui Console has scaffold(subdomains: [Shop], api: [ShopApi]) { }
   api ShopApi has routes(of: Shop)
   storage primary { type: postgres }
   resource shopState { for: Shop, kind: state, use: primary }
@@ -147,7 +147,7 @@ system HandWritten {
   subdomain Shop { context Shop has handlers {
     aggregate Widget has crud { code: string  owner: User id }
   } }
-  ui Console has scaffold(subdomains: [Shop]) { }
+  ui Console has scaffold(subdomains: [Shop], api: [ShopApi]) { }
   api ShopApi has routes(of: Shop)
   storage primary { type: postgres }
   resource shopState { for: Shop, kind: state, use: primary }

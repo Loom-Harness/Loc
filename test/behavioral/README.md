@@ -163,6 +163,13 @@ the runner's RSS.
   committed file is named `.pw.ts` so the repo's vitest run never discovers
   it). Gates in `behavioral-ui-e2e.yml` after the emitted round-trips; run:
   `node paged-ui.mjs`.
+- **route-read-ui** — a page that reads an api route, in a browser
+  (`route-read-ui.mjs`, fixture `route-read-ui.ddd`, spec `route-read-ui.pw.ts`,
+  copied in as `route-read-ui.spec.ts`). `pages(of: [DeskApi])` writes the Detail
+  History read as `DeskApi.getTicketHistory(id: id)` and the Home KPI read as
+  `DeskApi.getTicketTotals()`; the spec proves the built page renders what those
+  routes answer and requests the route's path. Same one-origin stack as `can-ui`;
+  run: `node route-read-ui.mjs`.
 - **can-ui** — the permission query in a browser (`can-ui.mjs`, fixture
   `can-ui.ddd`, spec `can-ui.pw.ts`, copied in as `can-ui.spec.ts`). On the
   same one-origin stack as `paged-ui`, the detail page disables `Close` once

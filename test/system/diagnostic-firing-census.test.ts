@@ -1486,7 +1486,7 @@ system RtShop {
   storage primary { type: postgres }
   resource st { for: Fulfillment, kind: state, use: primary }
   api FulfillmentApi has routes(of: Shipping)
-  ui WebApp has scaffold(subdomains: [Shipping]) {
+  ui WebApp has scaffold(subdomains: [Shipping], api: [FulfillmentApi]) {
     api Fulfillment: FulfillmentApi
     channel Live: Fulfillment.Lifecycle
     on Live.OrderPlaced(e) { toast("placed") }
@@ -4780,6 +4780,19 @@ system S {
       n: int
       precondition onDelete persisted.n == n else Nope
     }`),
+  // A React/shadcn ui whose `scaffold(...)` names no api to read through.
+  "loom.scaffold-api-required": `
+system S {
+  subdomain Sub { context C has handlers {
+    aggregate Order has crud { name: string }
+  } }
+  api SubApi has routes(of: Sub)
+  storage db { type: postgres }
+  resource st { for: C, kind: state, use: db }
+  deployable svc { platform: node, contexts: [C], dataSources: [st], serves: SubApi, port: 3000 }
+  ui Web has scaffold(subdomains: [Sub]) { framework: react }
+  deployable fe { platform: web, design: shadcn, targets: svc, ui: Web, port: 3001 }
+}`,
   // A hand-written `command` holding the name the scaffold would give the
   // `ship` operation's handler.
   "loom.scaffold-name-taken": `
@@ -5680,7 +5693,7 @@ system S {
     aggregate Thing has crud { name: string }
   } }
   api A has routes(of: D)
-  ui W has scaffold(subdomains: [D]) { }
+  ui W has scaffold(subdomains: [D], api: [A]) { }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable api { platform: node, contexts: [C], dataSources: [st], serves: A, port: 3000 }
@@ -5702,7 +5715,7 @@ system S {
     aggregate Thing has crud { name: string }
   } }
   api A has routes(of: D)
-  ui W has scaffold(subdomains: [D]) { }
+  ui W has scaffold(subdomains: [D], api: [A]) { }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable api { platform: node, contexts: [C], dataSources: [st], serves: A, port: 3000 }
@@ -5806,7 +5819,7 @@ system S {
   } }
   api OneApi has routes(of: One)
   api TwoApi has routes(of: Two)
-  ui U has scaffold(subdomains: [One, Two]) { }
+  ui U has scaffold(subdomains: [One, Two], api: [OneApi]) { }
   storage pg { type: postgres }
   resource aState { for: A, kind: state, use: pg }
   resource bState { for: B, kind: state, use: pg }

@@ -34,7 +34,7 @@ const SHOP = `system Shop {
   api SalesApi has routes(of: Sales)
   api PricingApi has routes(of: Pricing)
   api CatalogApi has routes(of: Catalog)
-  ui WebApp has scaffold(subdomains: [Sales]) { }
+  ui WebApp has scaffold(subdomains: [Sales], api: [SalesApi]) { }
   deployable api { platform: dotnet, contexts: [Orders], dataSources: [ordersState], serves: SalesApi, port: 8080 }
   deployable catalogApi { platform: dotnet, contexts: [Prices], dataSources: [pricesState], serves: PricingApi, port: 8081 }
   deployable catalogWeb { platform: node, contexts: [Products], dataSources: [productsState], serves: CatalogApi, port: 3000 }
@@ -69,10 +69,13 @@ describe("analyzeDeployables", () => {
     // The frontend scaffolds `catalogWeb`'s Catalog so it can read every page
     // from it, then targets it.
     const source = SHOP.replaceAll("platform: dotnet", "platform: node")
-      .replace("scaffold(subdomains: [Sales])", "scaffold(subdomains: [Catalog])")
+      .replace(
+        "scaffold(subdomains: [Sales], api: [SalesApi])",
+        "scaffold(subdomains: [Catalog], api: [CatalogApi])",
+      )
       .replace("targets: api", "targets: catalogWeb");
     expect(source).toContain("targets: catalogWeb");
-    expect(source).toContain("scaffold(subdomains: [Catalog])");
+    expect(source).toContain("scaffold(subdomains: [Catalog], api: [CatalogApi])");
     const out = analyzeDeployables(await tree(source));
     expect(out.backends).toEqual([
       "catalog_web/host/app.ts",

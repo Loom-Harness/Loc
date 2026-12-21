@@ -42,7 +42,7 @@ system Helpdesk {
     auth: required
   }
 
-  ui WebApp has scaffold(subdomains: [Support]) { }
+  ui WebApp has scaffold(subdomains: [Support], api: [SupportApi]) { }
   deployable web {
     platform: web
     design: mantine

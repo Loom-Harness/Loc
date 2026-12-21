@@ -35,7 +35,7 @@ system Shop {
 }`;
 
 const PAGES = "ui Web has pages(of: [SalesApi]) { framework: react }";
-const SCAFFOLD = "ui Web has scaffold(subdomains: [Sales]) { framework: react }";
+const SCAFFOLD = "ui Web has scaffold(subdomains: [Sales], api: [SalesApi]) { framework: react }";
 
 const pagesOf = (files: Map<string, string>): Map<string, string> =>
   new Map([...files].filter(([path]) => path.startsWith("fe/src/pages/")));
@@ -112,5 +112,68 @@ describe("pages(of: [Api])", () => {
     const { model } = await parseString(system(PAGES.replace("react", "vue"), "shadcnVue"));
     const codes = validateLoomModel(enrichLoomModel(lowerModel(model))).map((d) => d.code);
     expect(codes).toContain("loom.target-frozen-unsupported");
+  });
+});
+
+describe("pages(of: [Api]) over an audited aggregate with handlers", () => {
+  const audited = system(PAGES)
+    .replace("context Ordering has handlers {", "context Ordering has handlers {")
+    .replace("aggregate Order has crud {", "aggregate Order audited has crud {");
+
+  it("reads the history through the api's route to Get<Agg>History", async () => {
+    const { model } = await parseString(audited);
+    const sys = model.members.find((m) => m.$type === "System") as { members: { $type: string }[] };
+    const printed = printStructural(sys.members.find((m): m is Ui => m.$type === "Ui") as Ui);
+    // Spelling of the macro's own output.
+    expect(printed).toContain("SalesApi.getOrderHistory(id: id)");
+    const detail = pagesOf(await generateSystemFiles(audited)).get(
+      "fe/src/pages/orders/detail.tsx",
+    );
+    expect(detail).toContain('useGetOrderHistory } from "../../api/routes"');
+    expect(detail).not.toContain("useHistoryOrder");
+  });
+
+  it("reads the Home KPI row through the api's route to Get<Agg>Totals", async () => {
+    const withDashboard = audited.replace(
+      "context Ordering has handlers {",
+      "context Ordering has handlers, dashboard {",
+    );
+    const files = await generateSystemFiles(withDashboard);
+    const home = files.get("fe/src/pages/home.tsx");
+    expect(home).toContain('useGetOrderTotals } from "../api/routes"');
+    // One record, not a list: the row binds when present.
+    expect(home).not.toContain("getOrderTotals.data.length");
+    expect(files.get("fe/src/api/routes.ts")).toContain('from "./projections"');
+  });
+});
+
+describe("scaffold(...) reads through the api that routes the subdomain", () => {
+  const wf = system(SCAFFOLD).replace(
+    "aggregate Note has crud { text: string }",
+    "aggregate Note has crud { text: string }\n      workflow Fulfillment {\n        orderId: Order id\n        create(orderId: Order id) { }\n      }",
+  );
+
+  it("writes the aggregate and workflow-instance reads as api route calls on React/shadcn", async () => {
+    const files = await generateSystemFiles(wf);
+    const list = files.get("fe/src/pages/workflows/fulfillment/instances.tsx");
+    expect(list).toContain('useListFulfillmentInstances } from "../../../api/routes"');
+    const detail = files.get("fe/src/pages/workflows/fulfillment/instance_detail.tsx");
+    expect(detail).toContain("useGetFulfillmentInstance");
+    expect(files.get("fe/src/api/workflows.ts")).toBeDefined();
+  });
+
+  it("keeps the aggregate-shaped reads on a frozen design pack", async () => {
+    const files = await generateSystemFiles(system(SCAFFOLD, "mantine"));
+    expect(files.get("fe/src/api/routes.ts")).toBeUndefined();
+  });
+
+  it("requires the api to be named on React/shadcn", async () => {
+    const { errors } = await parseString(system(SCAFFOLD.replace(", api: [SalesApi]", "")));
+    expect(errors.filter((e) => e.includes("`scaffold(...)` names none"))).toHaveLength(1);
+  });
+
+  it("takes the api on another target and ignores it", async () => {
+    const files = await generateSystemFiles(system(SCAFFOLD, "mantine"));
+    expect(files.get("fe/src/api/routes.ts")).toBeUndefined();
   });
 });

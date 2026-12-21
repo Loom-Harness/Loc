@@ -42,7 +42,7 @@ system OccDemo {
     }
   }
 ${backend}
-  ui Web has scaffold(subdomains: [S]) {
+  ui Web has scaffold(subdomains: [S], api: [CApi]) {
     framework: ${framework}
     api S: CApi
   }
