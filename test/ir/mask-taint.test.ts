@@ -262,14 +262,14 @@ describe("visibility taint — log, event and uniqueness sinks", () => {
     const leak = await codes(
       sinkSys(
         "operation ping() { emit Pinged { p: id, ssn: ssn } }",
-        "event Pinged { p: P id  ssn: string }\n    channel Out { carries: Pinged }",
+        "event Pinged { p: P id  ssn: string }\n    channel Out { carries: Pinged  retention: ephemeral }",
       ),
     );
     expect(leak).toContain("loom.field-mask-event-channel");
     const clean = await codes(
       sinkSys(
         "operation ping() { emit Pinged { p: id, ssn: name } }",
-        "event Pinged { p: P id  ssn: string }\n    channel Out { carries: Pinged }",
+        "event Pinged { p: P id  ssn: string }\n    channel Out { carries: Pinged  retention: ephemeral }",
       ),
     );
     expect(clean).not.toContain("loom.field-mask-event-channel");

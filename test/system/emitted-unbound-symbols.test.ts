@@ -85,7 +85,7 @@ system ScopeWf {
       title: string
       operation submit() { emit Submitted { doc: id } }
     }
-    channel Flow { carries: Submitted }
+    channel Flow { carries: Submitted  retention: ephemeral }
     workflow Review {
       doc: Doc id
       claimState: ClaimState
