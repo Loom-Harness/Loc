@@ -5,5 +5,5 @@
   "backends": [
     "node"
   ],
-  "note": "the frozen backends render neither gate in a workflow body"
+  "note": "the frozen backends render no destroy gate on a workflow remove"
 }

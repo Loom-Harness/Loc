@@ -938,7 +938,8 @@ that writes `Repo.remove(x)` runs the aggregate's `destroy` gates ahead of the
 delete, a reactor's against the system principal, and `remove` on an aggregate
 with no `destroy` is `loom.workflow-remove-without-destroy`.  A command-started
 workflow `create` also refuses whoever `policy { read X requires … }` refuses
-before it loads an `X`.  The frozen backends render neither.
+before it loads an `X` — a leading `requires`, so every backend renders it.
+The destroy gate on a `remove` is rendered by node only.
 
 **An event-sourced lifecycle guard: supported on `elixir`, refused on the other
 four.**  Placement decides it, so this is a per-backend fact rather than a
