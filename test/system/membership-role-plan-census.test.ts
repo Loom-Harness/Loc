@@ -16,6 +16,8 @@ const ROOT = path.resolve(__dirname, "../..");
 
 const SANCTIONED = new Set([
   "src/ir/plan/membership-role.ts",
+  // The plan's aggregate lookup, which enrichment reads (it may not import ir/plan).
+  "src/ir/util/membership-aggregate.ts",
   "src/util/principal.ts",
   "src/macros/stdlib/index.ts",
   "src/macros/stdlib/tenantMembership/tenantMembership.ts",

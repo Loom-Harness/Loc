@@ -7,7 +7,7 @@
 // resolves reads against from the ENCLOSING context's members alone, so the
 // receiver never lowers to a `repo-read` Call — it stays a `ref` with
 // `refKind: "unknown"`.  Consequences, all silent before the gate:
-// `classifyDomainServiceTier` calls the op `pure`, `readPortsForOperation`
+// `classifyDomainServiceTier` calls the op `pure`, `readReposForOperation`
 // derives no port so no backend threads a repository handle in, and every
 // backend renders the unresolved receiver VERBATIM.
 //

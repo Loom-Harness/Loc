@@ -85,6 +85,15 @@ const orderCanShip = useCanShipOrder(id);
 <ShipOpModal mut={ ship } disabled={ (!orderCanShip.data?.allowed) } disabledReason={ … } />
 ```
 
+A write that answers `T or E` gets its result arms written out, a toast per variant:
+
+```ddd
+OperationForm(SalesApi.shipOrder, onResult: r => match r {
+  Order => toast("Ship succeeded"),
+  Rejected => toast("Ship failed: Rejected")
+}, testid: "orders-op-ship")
+```
+
 Inside the record's `QueryView`, the form acts on that record and opens on its current values, as
 `OperationForm(data.ship)` does. The trigger stays disabled until the probe answers. The pages render what
 `scaffold` renders over the same subdomain, apart from that gate. The create form, the removal actions,

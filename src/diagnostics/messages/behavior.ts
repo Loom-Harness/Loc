@@ -246,6 +246,15 @@ export const messages = {
   "loom.unhandled-result": (p: { call: unknown; type: unknown; errors: unknown }) =>
     `'${p.call}' returns '${p.type}' and its ${p.errors} case is discarded. ` +
     `Match it, return it from a caller whose declared result admits it, or bind it with 'let' and use it.`,
+  "loom.unhandled-result#form": (p: {
+    site: unknown;
+    api: unknown;
+    operation: unknown;
+    type: unknown;
+    errors: unknown;
+  }) =>
+    `${p.site}: the OperationForm over '${p.api}.${p.operation}' drops its ${p.errors} case: the write returns '${p.type}'. ` +
+    `Match it in the form: 'onResult: r => match r { <Variant> v => toast(…) }', one arm per variant.`,
   "loom.unhandled-result#unread-let": (p: { name: unknown; type: unknown; errors: unknown }) =>
     `'let ${p.name}' holds a '${p.type}' that is never read, so its ${p.errors} case is discarded. ` +
     `Match it, return it, or use it.`,
@@ -352,14 +361,14 @@ export const messages = {
   // branch that used to emit a `def` whose body was a RUNTIME `raise` — code
   // that compiles, ships, and fails on first call.  Structurally unreachable:
   // `lowerDomainService` resolves a service's repository reads against
-  // `env.ctx.members` alone, so a read-port can never name a foreign
+  // `env.ctx.members` alone, so a read-repo can never name a foreign
   // repository, and the shape that motivated the branch is refused at phase ⑦
   // by the code above.
   "loom.domain-service-cross-context-read#elixir-emit-invariant": (p: {
     operation: unknown;
     ports: unknown;
   }) =>
-    `internal: elixir domain-service operation '${p.operation}' has read-ports outside its own context (${p.ports}). Lowering cannot produce that shape, and the IR validator's cross-context-read gate refuses the body that would want it — reaching here means a hand-built IR bypassed both.`,
+    `internal: elixir domain-service operation '${p.operation}' has read-repos outside its own context (${p.ports}). Lowering cannot produce that shape, and the IR validator's cross-context-read gate refuses the body that would want it — reaching here means a hand-built IR bypassed both.`,
   "loom.domain-service-single-aggregate": (p: { name: unknown }) =>
     `domainService '${p.name}': every operation takes a single aggregate parameter — consider declaring the behaviour as an 'operation' on that aggregate instead of a domain service.`,
 

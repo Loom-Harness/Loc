@@ -40,9 +40,6 @@ on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
     paths:
-      - 'test/system/frozen-output/**'
-      - 'test/fixtures/frozen-output/**'
-      - 'test/_helpers/frozen-output-lock.ts'
       # Every phase `generate system` walks, whatever the backend: parse ->
       # macro expand -> lower -> enrich -> IR validate -> compose, plus the
       # util/ leaves (naming, code-builder, platform-axes) every emitter
@@ -80,7 +77,7 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # Frozen-target leg: runs when the frozen-output lock changes, on the `run-frozen`
+  # Frozen-target leg: runs on the `run-frozen`
   # label, nightly and on dispatch -- never in the merge queue.  The decision is
   # scripts/frozen-scope.mjs; docs/ci-gating.md -> "Frozen-target legs".
   frozen-scope:

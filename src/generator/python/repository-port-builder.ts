@@ -6,7 +6,7 @@
 // one `<context>/domain.py` file (the pooling convention
 // `<context>/contracts.py` / `<context>/contracts.py` already use).  The
 // domain SERVICE (`<context>/domain.py`) type-annotates its
-// read-port parameters against the Protocol — never the concrete
+// read-repo parameters against the Protocol — never the concrete
 // `<context>.repository.*` class — so the one backward edge into
 // infrastructure is gone.  Java models this exactly (a domain-package
 // `interface <Agg>Repository`); this brings the Python backend to parity.

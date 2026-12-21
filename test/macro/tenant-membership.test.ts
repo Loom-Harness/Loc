@@ -123,6 +123,13 @@ describe("`membership using` — the `tenantMembership` macro", () => {
   it("expands to the hand-written declarations", async () => {
     const hand = await declarations(system(HAND));
     const macro = await declarations(system(MACRO, ENTRY));
+    // The tenancy block, not this macro, writes the founding (`OrgFounded` and
+    // the registry create's `owner`) once a membership exists:
+    // `test/macro/registry-founding.test.ts` pins it.
+    for (const key of ["EventDecl OrgFounded", "Aggregate Org"]) {
+      hand.delete(key);
+      macro.delete(key);
+    }
     expect([...macro.keys()].sort()).toEqual([...hand.keys()].sort());
     for (const [key, text] of hand) {
       const got = macro.get(key)!;

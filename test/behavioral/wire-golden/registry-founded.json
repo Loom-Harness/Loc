@@ -1,0 +1,407 @@
+{
+  "case": "registry-founded",
+  "oracle": "node",
+  "entries": [
+    {
+      "seq": 0,
+      "method": "POST",
+      "path": "/api/orgs",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 1,
+      "method": "GET",
+      "path": "/api/foundings",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "id": "<volatile:key>",
+            "org": "<uuid>",
+            "owner": "ann@acme.test",
+            "rowVersion": 1,
+            "seen": "<uuid>"
+          },
+          {
+            "id": "<volatile:key>",
+            "org": "<uuid>",
+            "owner": "ann@acme.test",
+            "rowVersion": 1,
+            "seen": "<uuid>"
+          },
+          {
+            "id": "<volatile:key>",
+            "org": "<uuid>",
+            "owner": "ann@acme.test",
+            "rowVersion": 1,
+            "seen": "<uuid>"
+          },
+          {
+            "id": "<volatile:key>",
+            "org": "<uuid>",
+            "owner": "ann@acme.test",
+            "rowVersion": 1,
+            "seen": "<uuid>"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 4,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 2,
+      "method": "POST",
+      "path": "/api/orgs",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 3,
+      "method": "GET",
+      "path": "/api/foundings",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "id": "<volatile:key>",
+            "org": "<uuid>",
+            "owner": "ann@acme.test",
+            "rowVersion": 1,
+            "seen": "<uuid>"
+          },
+          {
+            "id": "<volatile:key>",
+            "org": "<uuid>",
+            "owner": "ann@acme.test",
+            "rowVersion": 1,
+            "seen": "<uuid>"
+          },
+          {
+            "id": "<volatile:key>",
+            "org": "<uuid>",
+            "owner": "ann@acme.test",
+            "rowVersion": 1,
+            "seen": "<uuid>"
+          },
+          {
+            "id": "<volatile:key>",
+            "org": "<uuid>",
+            "owner": "ann@acme.test",
+            "rowVersion": 1,
+            "seen": "<uuid>"
+          },
+          {
+            "id": "<volatile:key>",
+            "org": "<uuid>",
+            "owner": null,
+            "rowVersion": 1,
+            "seen": "<uuid>"
+          },
+          {
+            "id": "<volatile:key>",
+            "org": "<uuid>",
+            "owner": null,
+            "rowVersion": 1,
+            "seen": "<uuid>"
+          },
+          {
+            "id": "<volatile:key>",
+            "org": "<uuid>",
+            "owner": null,
+            "rowVersion": 1,
+            "seen": "<uuid>"
+          },
+          {
+            "id": "<volatile:key>",
+            "org": "<uuid>",
+            "owner": null,
+            "rowVersion": 1,
+            "seen": "<uuid>"
+          },
+          {
+            "id": "<volatile:key>",
+            "org": "<uuid>",
+            "owner": null,
+            "rowVersion": 1,
+            "seen": "<uuid>"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 9,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 4,
+      "method": "POST",
+      "path": "/api/orgs",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 5,
+      "method": "GET",
+      "path": "/api/foundings",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "id": "<volatile:key>",
+            "org": "<uuid>",
+            "owner": "ann@acme.test",
+            "rowVersion": 1,
+            "seen": "<uuid>"
+          },
+          {
+            "id": "<volatile:key>",
+            "org": "<uuid>",
+            "owner": "ann@acme.test",
+            "rowVersion": 1,
+            "seen": "<uuid>"
+          },
+          {
+            "id": "<volatile:key>",
+            "org": "<uuid>",
+            "owner": "ann@acme.test",
+            "rowVersion": 1,
+            "seen": "<uuid>"
+          },
+          {
+            "id": "<volatile:key>",
+            "org": "<uuid>",
+            "owner": "ann@acme.test",
+            "rowVersion": 1,
+            "seen": "<uuid>"
+          },
+          {
+            "id": "<volatile:key>",
+            "org": "<uuid>",
+            "owner": null,
+            "rowVersion": 1,
+            "seen": "<uuid>"
+          },
+          {
+            "id": "<volatile:key>",
+            "org": "<uuid>",
+            "owner": null,
+            "rowVersion": 1,
+            "seen": "<uuid>"
+          },
+          {
+            "id": "<volatile:key>",
+            "org": "<uuid>",
+            "owner": null,
+            "rowVersion": 1,
+            "seen": "<uuid>"
+          },
+          {
+            "id": "<volatile:key>",
+            "org": "<uuid>",
+            "owner": null,
+            "rowVersion": 1,
+            "seen": "<uuid>"
+          },
+          {
+            "id": "<volatile:key>",
+            "org": "<uuid>",
+            "owner": null,
+            "rowVersion": 1,
+            "seen": "<uuid>"
+          },
+          {
+            "id": "<volatile:key>",
+            "org": "<uuid>",
+            "owner": null,
+            "rowVersion": 1,
+            "seen": "<uuid>"
+          },
+          {
+            "id": "<volatile:key>",
+            "org": "<uuid>",
+            "owner": null,
+            "rowVersion": 1,
+            "seen": "<uuid>"
+          },
+          {
+            "id": "<volatile:key>",
+            "org": "<uuid>",
+            "owner": null,
+            "rowVersion": 1,
+            "seen": "<uuid>"
+          },
+          {
+            "id": "<volatile:key>",
+            "org": "<uuid>",
+            "owner": null,
+            "rowVersion": 1,
+            "seen": "<uuid>"
+          },
+          {
+            "id": "<volatile:key>",
+            "org": "<uuid>",
+            "owner": null,
+            "rowVersion": 1,
+            "seen": "<uuid>"
+          },
+          {
+            "id": "<volatile:key>",
+            "org": "<uuid>",
+            "owner": null,
+            "rowVersion": 1,
+            "seen": "<uuid>"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 15,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 6,
+      "method": "GET",
+      "path": "/api/orgs/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "name": "Globex",
+        "rowVersion": 1
+      }
+    },
+    {
+      "seq": 7,
+      "method": "GET",
+      "path": "/api/orgs",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "id": "<volatile:key>",
+            "name": "Acme",
+            "rowVersion": 1
+          },
+          {
+            "id": "<volatile:key>",
+            "name": "Globex",
+            "rowVersion": 1
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 8,
+      "method": "POST",
+      "path": "/api/orgs/{id}/update",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Org {id} not found",
+        "instance": "/api/orgs/{id}/update",
+        "params": {
+          "type": "People.Org"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 9,
+      "method": "GET",
+      "path": "/api/orgs/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "name": "Globex",
+        "rowVersion": 1
+      }
+    },
+    {
+      "seq": 10,
+      "method": "GET",
+      "path": "/api/orgs/{id}",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Org {id} not found",
+        "instance": "/api/orgs/{id}",
+        "params": {
+          "type": "People.Org"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 11,
+      "method": "PATCH",
+      "path": "/api/orgs",
+      "status": 405,
+      "body": {
+        "code": "problem.method-not-allowed",
+        "detail": "method PATCH is not supported for /api/orgs",
+        "instance": "/api/orgs",
+        "status": 405,
+        "title": "Method Not Allowed",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 12,
+      "method": "GET",
+      "path": "/__loom_no_such_path",
+      "status": 404,
+      "body": {
+        "code": "problem.no-route",
+        "detail": "no route for GET /__loom_no_such_path",
+        "instance": "/__loom_no_such_path",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 13,
+      "method": "POST",
+      "path": "/api/orgs",
+      "status": 400,
+      "body": {
+        "code": "problem.malformed-body",
+        "detail": "Malformed JSON in request body",
+        "instance": "/api/orgs",
+        "status": 400,
+        "title": "Bad Request",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 14,
+      "method": "GET",
+      "path": "/api/auth/me",
+      "status": 200,
+      "body": {
+        "email": null,
+        "emailVerified": null,
+        "id": "<volatile:key>",
+        "permissions": [],
+        "role": null,
+        "tenantId": "<volatile:key>"
+      }
+    }
+  ]
+}

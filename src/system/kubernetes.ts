@@ -11,6 +11,7 @@ import {
   channelTransportStorageNames,
 } from "../generator/_channels/bindings.js";
 import { OTEL_ENDPOINT_ENV, OTEL_SERVICE_NAME_ENV } from "../generator/_obs/tracing.js";
+import { adapterSettings, portBinding } from "../ir/plan/ports.js";
 import type { DeployableIR, SystemIR } from "../ir/types/loom-ir.js";
 import { apiResourceBindings } from "../ir/util/api-resource-binding.js";
 import { gatewaysOf } from "../ir/util/gateway.js";
@@ -243,6 +244,17 @@ export function buildWorkloads(sys: SystemIR): WorkloadModel[] {
       if (!platform.facts.frozen) {
         const k = RUNTIME_ENV.scrapeToken;
         secretEnv.push({ name: k, secretKey: `${name}-${kName(k)}`, value: DEV_SCRAPE_TOKEN });
+      }
+    }
+    // An adapter's `secret` setting (target-language.md §10) is a Secret the
+    // operator fills, never a ConfigMap value.
+    if (!platform.isFrontend) {
+      for (const b of portBinding(sys, d)) {
+        if (b.adapters.length !== 1) continue;
+        for (const st of adapterSettings(b.adapters[0]!)) {
+          if (st.secret)
+            secretEnv.push({ name: st.env, secretKey: `${name}-${kName(st.env)}`, value: "" });
+        }
       }
     }
     // The env contract's `boot` and `deploy` tiers, minus what the groups

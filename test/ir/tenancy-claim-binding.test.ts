@@ -87,11 +87,15 @@ describe("tenancy claim binding — tenantOwned principal side", () => {
 
   it("the registry self-scope reads the DECLARED claim", async () => {
     const ir = await buildLoomModel(src("orgId"));
+    // On a live host the slot is `<own> || <system read>`; both read the claim.
     const registryClaim = findAgg(ir, "Organization").contextFilters![0]!;
-    expect(registryClaim).toMatchObject({ right: { member: "orgId" } });
+    expect(registryClaim).toMatchObject({
+      left: { right: { member: "orgId" } },
+      right: { right: { left: { member: "orgId" } } },
+    });
   });
 
-  it("falls back to `currentUser.tenantId` without a `tenancy by`", async () => {
+  it("falls back to `currentUser.tenantId` without a tenancy", async () => {
     const inv = findAgg(
       await buildLoomModel(`
         system Billder {

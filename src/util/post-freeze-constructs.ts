@@ -181,9 +181,17 @@ export type PostFreezeConstruct =
    *  (`databasesOf`, `src/ir/util/databases.ts`): one connection per
    *  database, each context's code on its own. */
   | "storage:severalDatabases@deployable"
+  /** A `port` declared in a context (target-language.md §10): its adapter
+   *  binding, the calls on it and their effect key render on the live
+   *  targets only (`src/ir/plan/ports.ts`). */
+  | "decl:port@context"
   /** `unique (…) ignoring tenantOwned`: a key on tenant-owned data unique
    *  across every org (`uniqueKeyFields`, `src/ir/plan/unique-key.ts`). */
-  | "key:ignoringTenant@unique";
+  | "key:ignoringTenant@unique"
+  /** A create param naming no field that the create's body reads: input only,
+   *  carried on the request and never stored (`inputOnlyCreateParams`,
+   *  `src/ir/plan/input-only-create.ts`). */
+  | "param:inputOnly@create";
 
 /** Every post-freeze construct, in a stable order. */
 export const POST_FREEZE_CONSTRUCTS: readonly PostFreezeConstruct[] = [
@@ -225,7 +233,9 @@ export const POST_FREEZE_CONSTRUCTS: readonly PostFreezeConstruct[] = [
   "call:apiOperation@page",
   "call:actionArgs@page",
   "storage:severalDatabases@deployable",
+  "decl:port@context",
   "key:ignoringTenant@unique",
+  "param:inputOnly@create",
 ];
 
 /** Pack primitive-template ids a post-freeze primitive adds.  A frozen pack

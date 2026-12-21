@@ -1,0 +1,107 @@
+// Surface fixture: the authorization layer no shipped model writes — a role
+// catalogue with `grants`, a permission that `implies` others, a cookie
+// session with an OIDC client secret and scopes, `denyByDefault`, a declared
+// service principal run through `with currentUser`, the policy ladder (`read`
+// gate, `allow local` / `allow own`, `deny`, `allow share`),
+// the audit store, a `can` query, and a test that runs `as { … }` a principal.
+version 0
+
+system Desk {
+  roles {
+    clerk grants [ordersRead]
+    manager grants [ordersRead, ordersArchive]
+    janitor grants [ordersArchive]
+  }
+  user { id: string  tenantId: string  role: string  permissions: string[] }
+  user Janitor { role: janitor }
+
+  auth {
+    provider: keycloak
+    sessions: cookie
+    enforcement: denyByDefault
+    oidc {
+      issuer: env("OIDC_ISSUER")
+      clientId: env("OIDC_CLIENT_ID")
+      clientSecret: env("OIDC_CLIENT_SECRET")
+      scopes: ["openid", "profile"]
+    }
+  }
+
+  subdomain Shop {
+    tenancy using Org
+    permissions {
+      ordersRead
+      ordersArchive implies ordersRead
+    }
+    context Sales has handlers {
+      aggregate Org is tenantRegistry has crud {
+        name: string
+      }
+      aggregate Order is tenantOwned, auditable has sharing, crud {
+        title: string
+        archived: bool immutable = false
+
+        operation archive() requires currentUser.permissions.contains(ordersArchive) {
+          archived := true
+        }
+      }
+      aggregate Note is tenantOwned has crud {
+        body: string
+      }
+      aggregate Secret is tenantOwned has crud {
+        body: string
+      }
+
+      command Sweep { order: Order id }
+      commandHandler SweepAsJanitor(cmd: Sweep): int requires currentUser.role == manager {
+        with currentUser = Janitor {
+          let o = Order.get(cmd.order)
+          o.archive()
+        }
+        return 1
+      }
+      queryHandler MayArchive(order: Order id): bool requires currentUser.role == manager {
+        let o = Order.get(order)
+        return can o.archive()
+      }
+
+      policy {
+        read Order requires currentUser.role == clerk || currentUser.role == manager
+        allow local on Order
+        allow write own on Order when currentUser.role == manager
+        allow share on Order when currentUser.role == manager
+        deny on Secret
+        read AuditEntry requires currentUser.role == manager
+        write Org requires currentUser.role == manager
+        write Order requires currentUser.role == manager
+        write Note requires currentUser.role == manager
+        write Secret requires currentUser.role == manager
+        read Org requires currentUser.role == manager
+        read Note requires currentUser.role == manager
+        read Secret requires currentUser.role == manager
+      }
+    }
+  }
+
+  api ShopApi has routes(of: Shop) {
+    route POST "/orders/sweep" send Sales.Sweep
+  }
+  storage primary { type: postgres }
+  resource salesState { for: Sales, kind: state, use: primary }
+  deployable d {
+    platform: node
+    contexts: [Sales]
+    dataSources: [salesState]
+    serves: ShopApi
+    port: 4000
+    auth: required
+    tenant: user.tenantId
+  }
+
+  test e2e "a manager sweeps an order as the janitor" against d {
+    as { id: "mia", tenantId: "acme", role: "manager", permissions: [] }
+    let o = api.orders.create({ title: "Desk" })
+    expect(api.sales.sweepAsJanitor({ order: o.id })).toBe(1)
+    expect(api.orders.getById(o).archived).toBe(true)
+  }
+}

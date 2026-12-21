@@ -77,8 +77,15 @@ export function renderChannelsModule(
    *  that origin (`auth/middleware.ts` `runAsEventOrigin`), so a reactor in
    *  this deployable runs in the tenant that raised the event elsewhere. */
   carriesOrigin = false,
+  /** The org-less (shared) events (`orglessEventNames`): their envelope names
+   *  no org, so the consumer's reaction runs tenant-less. */
+  orgless: ReadonlySet<string> = new Set(),
 ): string {
   const topo = topologyOf(bindings);
+  const sharedCarried = carriedEvents
+    .map((e) => e.name)
+    .filter((n) => orgless.has(n))
+    .sort();
   const vos: WireValueObjectFields = new Map(valueObjects.map((v) => [v.name, v.fields] as const));
   const unique = uniqueBindings(bindings);
   const hasRedis = unique.some((b) => b.transport === "redis");
@@ -743,7 +750,13 @@ export function renderChannelsModule(
       `    time: ${tsEnvelopeInstant("new Date()")},`,
       '    datacontenttype: "application/json",',
       `    ${DELIVERY_ENVELOPE.attr.channel}: address,`,
-      ...(carriesOrigin ? [`    ...originAttributes(${T.currentEventOrigin}()),`] : []),
+      ...(carriesOrigin
+        ? [
+            sharedCarried.length === 0
+              ? `    ...originAttributes(${T.currentEventOrigin}()),`
+              : `    ...originAttributes(${JSON.stringify(sharedCarried)}.includes(type) ? ${T.orglessOrigin}(${T.currentEventOrigin}()) : ${T.currentEventOrigin}()),`,
+          ]
+        : []),
       ...(hasKafka
         ? [
             `    ...(keyValue === undefined || keyValue === null ? {} : { ${DELIVERY_ENVELOPE.attr.partitionKey}: String(keyValue) }),`,

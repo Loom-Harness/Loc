@@ -37,7 +37,8 @@ on:
     types: [opened, synchronize, reopened, ready_for_review]
     paths:
       - 'web/**'
-      - 'src/**'
+      - 'src/generator/_walker/**'
+      - 'src/generator/react/**'
       - '.github/workflows/playground-e2e-no-network.yml'
   workflow_dispatch:
 

@@ -6,6 +6,14 @@ import { HAS_AUTH_UI, localeHeader } from "./client.params";
 
 const log = getLogger("api");
 
+/** One id per page load, sent as `X-Correlation-Id` on every request: the
+ *  backend's log lines for this load carry it, and the crash panel shows it, so
+ *  a reported crash leads to its requests. */
+export const CORRELATION_ID: string =
+  typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+    ? crypto.randomUUID()
+    : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+
 export class ApiError extends Error {
   status: number;
   // `body` retains the parsed error response (an RFC 7807 ProblemDetails on a
@@ -64,6 +72,7 @@ async function rawFetch(path: string, init?: RequestInit): Promise<unknown> {
     ...(HAS_AUTH_UI ? { credentials: "include" as const } : {}),
     headers: {
       "content-type": "application/json",
+      "x-correlation-id": CORRELATION_ID,
       // The backend negotiates its own locale from this header, so it answers
       // in the language the UI is showing.
       ...(localeHeader ? { "accept-language": localeHeader() } : {}),
@@ -132,7 +141,10 @@ async function rawUpload(path: string, form: FormData): Promise<unknown> {
   const r = await fetch(`${API_BASE_URL}${path}`, {
     method: "POST",
     body: form,
-    ...(localeHeader ? { headers: { "accept-language": localeHeader() } } : {}),
+    headers: {
+      "x-correlation-id": CORRELATION_ID,
+      ...(localeHeader ? { "accept-language": localeHeader() } : {}),
+    },
     ...(HAS_AUTH_UI ? { credentials: "include" as const } : {}),
   });
   const text = await r.text();

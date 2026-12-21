@@ -106,7 +106,21 @@ export function declaredCreateParams(
  *  to, in order. */
 export function factoryInputNames(agg: Aggregate, member: string = FACTORY_MEMBER): string[] {
   const declared = declaredCreateParams(agg, member);
-  return declared ? declared.map((p) => p.name) : factoryInputFieldNames(agg);
+  if (declared) return declared.map((p) => p.name);
+  return [...factoryInputFieldNames(agg), ...inputOnlyParamNames(agg, member)];
+}
+
+/** The canonical create's params that name no property: input only, carried
+ *  into the create's body and never stored (`src/ir/plan/input-only-create.ts`
+ *  is the IR twin; `loom.create-param-not-a-field` refuses one the body does
+ *  not read).  A macro-written create (`has crud`) states the full field input,
+ *  so its input-only params follow the fields. */
+function inputOnlyParamNames(agg: Aggregate, member: string): string[] {
+  if (member !== FACTORY_MEMBER || agg.persistedAs === "eventLog") return [];
+  const create = agg.members.find((m) => isCreate(m) && !m.name);
+  if (!create || !isCreate(create)) return [];
+  const props = new Set(chainProperties(agg).map((p) => p.name));
+  return create.params.map((p) => p.name).filter((n) => !props.has(n));
 }
 
 /** The properties an aggregate carries through its full `extends` chain,

@@ -24,6 +24,7 @@
 import type { ExprIR, TypeIR } from "../../../ir/types/loom-ir.js";
 import { requireFrontendAxes } from "../../../util/frontend-axes.js";
 import { optionalChainedMemberRead } from "../../_frontend/optional-member.js";
+import { routeHookName } from "../../_frontend/routes-module.js";
 import { escapeHtmlAttr } from "../../_walker/a11y-emit.js";
 import type { DetectedApiCall } from "../../_walker/api-hook-detector.js";
 import { jsExprLeaves } from "../../_walker/js-expr-leaves.js";
@@ -258,6 +259,15 @@ export const tsxTarget: LiveWalkerTarget = {
         varName: isAll ? `all${wf}Instances` : `${lowerFirstName(detected.aggregateName)}Instance`,
         hookName: isAll ? `useAll${wf}Instances` : `use${wf}InstanceById`,
         importFrom: "../api/workflows",
+        argsRendered: detected.args.map(renderArg),
+      };
+    }
+    if (detected.kind === "route") {
+      // `SalesApi.getOrderHistory(id: x)` → useGetOrderHistory(x), in `../api/routes`.
+      return {
+        varName: lowerFirstName(detected.aggregateName),
+        hookName: routeHookName(detected.aggregateName),
+        importFrom: "../api/routes",
         argsRendered: detected.args.map(renderArg),
       };
     }

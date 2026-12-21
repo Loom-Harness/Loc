@@ -26,12 +26,14 @@ import { T, TT } from "../../../generator/typescript/ts-symbols.js";
 import { tsNotFoundThrow } from "../../../generator/typescript/wire-policy-ts.js";
 import { type CachedHandlerRead, cachedHandlerRead } from "../../../ir/plan/cache.js";
 import { crossOrgEmits } from "../../../ir/plan/cross-org-emit.js";
+import { EFFECT_KEY_HEADER } from "../../../ir/plan/effect-key.js";
 import { type EntryKind, requiresSignIn } from "../../../ir/plan/entry-surface.js";
 import { type BodyEntry, bodyGatePlan } from "../../../ir/plan/gate-ladder.js";
 import { handlerWritesHistory } from "../../../ir/plan/handler-audit.js";
 import { type HatchHost, handlerHatch } from "../../../ir/plan/handler-hatch.js";
 import {
   bodyIsolation,
+  bodyPorts,
   byIdLoadScope,
   handlerNeedsCurrentUser,
   handlerScope,
@@ -233,9 +235,9 @@ import {
   entryErrorAnswer,
   entryResultLines,
   honoWorkflowStmtTarget,
-  mergeHandlerReadPortRepos,
+  mergeHandlerReadRepoRepos,
   NO_CROSS_ORG,
-  readPortResolver,
+  readRepoResolver,
   renderExprWithParams,
 } from "./workflow-builder.js";
 import type { SentRecord } from "./workflow-send-builder.js";
@@ -262,11 +264,16 @@ type Handler = CommandHandlerIR | QueryHandlerIR;
 // still wires up identically (metadata + param coercion), but instead of a
 // rendered workflow body it calls a scaffold-once, user-owned impl module the
 // user fills in.  The impl path/name is DETERMINISTIC and stable forever
-// (renames would orphan user code): `src/application/<kebab>-handler-impl.ts`
+// (renames would orphan user code): `<context>/<kebab>-handler-impl.ts`
 // exporting `<camelName>Impl`.
 
-/** Kebab basename of a handler impl file (`PlaceOrder` → `place-order`). */
-const handlerKebab = (name: string): string => snake(name).replace(/_/g, "-");
+/** Kebab basename of a handler impl file (`PlaceOrder` → `place-order`).  A
+ *  name that already ends in `Handler` keeps one: the file adds the suffix
+ *  (`ChargeInvoiceHandler` → `charge-invoice`, so `charge-invoice-handler-impl.ts`). */
+const handlerKebab = (name: string): string => {
+  const stem = name.length > "Handler".length ? name.replace(/Handler$/, "") : name;
+  return snake(stem).replace(/_/g, "-");
+};
 /** The system and deployable a route is served on. */
 export interface CacheHost {
   readonly sys: SystemIR;
@@ -966,6 +973,14 @@ function emitRouteHandlerBody(
   }
   out.push(`  }),`);
   out.push(`  async (httpCtx) => {`);
+  // A port effect is keyed under the request's Idempotency-Key, else this
+  // execution (`PORT_EFFECT_KEY_BASES`).  A hand-written body's calls are not
+  // known, so a body whose `ctx` carries ports is keyed whenever it runs.
+  const keyed = h.extern
+    ? (handlerHatch(h, ctx, hatchHost)?.ctx.ports.length ?? 0) > 0
+    : bodyPorts(h.statements, [h.returnValue]).some((p) => p.kind === "effect");
+  if (keyed)
+    out.push(`    ${T.beginPortKeys}(httpCtx.req.header(${JSON.stringify(EFFECT_KEY_HEADER)}));`);
   if (pathSlots.length > 0) out.push(`    const params = httpCtx.req.valid("param");`);
   if (formBody) out.push(`    const __form = httpCtx.req.valid("form");`);
   if (querySlots.length > 0) out.push(`    const __query = httpCtx.req.valid("query");`);
@@ -1162,7 +1177,7 @@ function emitRouteHandlerBody(
   // routes).  `getById` throws AggregateNotFoundError → 404 via onError, so a
   // load needs no explicit guard.
   // A handler orchestrates `reading`-tier domain services exactly as a workflow
-  // does, so it must construct the read-port repositories those services take —
+  // does, so it must construct the read-repo repositories those services take —
   // even when its own body never reads them directly.  It did not, and it also
   // rendered its `return` expression without the port resolver, so
   // `return Registration.isHolderFree(holder)` emitted an arity-short,
@@ -1186,7 +1201,7 @@ function emitRouteHandlerBody(
     out.push(`    const __cc: ${CONCURRENCY_CARRIER_TS} = ${ifMatch};`);
   }
   const bodyStart = out.length;
-  const repos = mergeHandlerReadPortRepos(
+  const repos = mergeHandlerReadRepoRepos(
     collectReposForWorkflow(h),
     h.statements,
     hasReturn && h.returnValue ? [h.returnValue] : [],
@@ -1287,7 +1302,7 @@ function emitRouteHandlerBody(
   }
   // Load → mutate → save body, rendered through the shared Hono workflow stmt
   // target (handlers carry no `this` state, so the default `thisName` is inert).
-  const readPortArgs = readPortResolver(ctx);
+  const readRepoArgs = readRepoResolver(ctx);
   const historyScope = { handle, repoVarByAgg, usingMikro };
   const announcer = handlerAnnouncer(ctx, h.savesAtExit, historyScope);
   const chunks = renderWorkflowStmtChunks(
@@ -1324,7 +1339,7 @@ function emitRouteHandlerBody(
       out.push(
         ...concurrencyLines(cc, {
           loaded: DOMAIN_NAMES.ts.binding(cc.loadedVar),
-          id: renderExprWithParams(cc.idArg, paramExprs, "this", readPortArgs),
+          id: renderExprWithParams(cc.idArg, paramExprs, "this", readRepoArgs),
           viaDispatch: !!dispatchesRecord,
           sendsETag: !!routeCc,
           pad: "    ",
@@ -1345,7 +1360,7 @@ function emitRouteHandlerBody(
     ),
   );
   if (hasReturn) {
-    const retExpr = renderExprWithParams(h.returnValue!, paramExprs, "this", readPortArgs);
+    const retExpr = renderExprWithParams(h.returnValue!, paramExprs, "this", readRepoArgs);
     // A domain entity/part return projects to its wire shape via the owning
     // repo's `toWire(...)`; a collection maps each element.  A single-entity
     // return additionally casts to the typed 200's inferred schema (the
@@ -1660,7 +1675,7 @@ function entryHandlerBody(
       `        const ${DOMAIN_NAMES.ts.stem(r.repoName)} = new ${r.aggName}Repository(tx, __deferred);`,
     );
   }
-  const readPortArgs = readPortResolver(ctx);
+  const readRepoArgs = readRepoResolver(ctx);
   const scope = handlerScope(
     h,
     (ctx.queryHandlers ?? []).includes(h as QueryHandlerIR) ? "query" : "command",
@@ -1697,7 +1712,7 @@ function entryHandlerBody(
           ...chunk,
           ...concurrencyLines(cc, {
             loaded: DOMAIN_NAMES.ts.binding(cc.loadedVar),
-            id: renderExprWithParams(cc.idArg, paramExprs, "this", readPortArgs),
+            id: renderExprWithParams(cc.idArg, paramExprs, "this", readRepoArgs),
             viaDispatch: mode === "dispatch",
             sendsETag: false,
             pad: "        ",
@@ -1724,7 +1739,7 @@ function entryHandlerBody(
   out.push(
     ...entryResultLines(
       er,
-      (e) => renderExprWithParams(e, paramExprs, "this", readPortArgs),
+      (e) => renderExprWithParams(e, paramExprs, "this", readRepoArgs),
       repoVarByAgg,
       "{}",
       "        ",
@@ -2530,7 +2545,7 @@ function renderExternHandlerImpl(
   const kind = (ctx.queryHandlers ?? []).includes(h as QueryHandlerIR)
     ? "queryHandler"
     : "commandHandler";
-  const throwMsg = `extern ${kind} '${h.name}' is not implemented — fill in src/${externImplFilePath(ctx.name, h.name)}`;
+  const throwMsg = `extern ${kind} '${h.name}' is not implemented — fill in ${externImplFilePath(ctx.name, h.name)}`;
   // Import scan: blank string literals, then look for whole-word references so
   // the header only imports the domain types the signature actually names.
   // `renderTsType` namespaces ids (`Ids.<Agg>Id`), leaves entities / value
@@ -2558,8 +2573,7 @@ function renderExternHandlerImpl(
 // regeneration never overwrites it, so your implementation survives.
 // Replace the \`throw\` with the extern handler's real logic
 // (the one external-service call this handler wraps).  \`ctx\` is what the
-// generated wrapper gives it: the context's repositories inside the handler's
-// unit of work, \`emit\` for its events, and the caller.
+// generated wrapper gives it; its interface below lists what it reaches.
 ${imports.join("\n")}
 
 ${contract.decl}

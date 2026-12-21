@@ -56,6 +56,7 @@ import { validateOptionalBindings } from "./checks/optional-binding-checks.js";
 import { validateOrglessGates } from "./checks/orgless-gate-checks.js";
 import { validatePagedParamNames } from "./checks/paged-param-checks.js";
 import { validatePersistedCollectionPositions } from "./checks/persisted-collection-checks.js";
+import { validatePortBindings, validatePortContext } from "./checks/port-checks.js";
 import { validateProjections } from "./checks/projection-checks.js";
 import { validateProjectionForeignSources } from "./checks/projection-foreign-source-checks.js";
 import {
@@ -217,6 +218,7 @@ export { firstNonQueryableNode } from "./checks/shared.js";
 
 import { validateLoweringViolations } from "./checks/lowering-checks.js";
 import { validatePageCalls } from "./checks/page-call-checks.js";
+import { validateUnlinkedPages } from "./checks/page-unlinked.js";
 import { validateUnresolvedTypes } from "./checks/unresolved-type-checks.js";
 
 // ---------------------------------------------------------------------------
@@ -335,6 +337,7 @@ export function validateLoomModel(
     // is refused here rather than failing on a generated page.
     validateUiReadsServed(sys, diags);
     validatePageCalls(sys, diags);
+    validateUnlinkedPages(sys, diags);
     // Every construct × position a deployable's target cannot render, read off
     // the capability table (`src/util/target-capabilities.ts`).
     validateTargetCapabilities(sys, diags);
@@ -403,11 +406,14 @@ export function validateLoomModel(
     for (const mod of sys.subdomains) {
       for (const ctx of mod.contexts) validateLoopGateImplication(ctx, diags);
     }
-    // Advisories `loom.effect-in-transaction` / `loom.effect-in-query` (an
-    // outside effect inside a database transaction or a query handler).
+    // Advisory `loom.effect-in-transaction` (an outside effect inside a
+    // database transaction) and error `loom.effect-in-query` (one in a query
+    // handler).
     for (const mod of sys.subdomains) {
       for (const ctx of mod.contexts) validateTransactionHints(ctx, diags);
     }
+    // `loom.port-unbound`: a hosted port with no adapter in `adapters:`.
+    validatePortBindings(sys, diags);
     // Advisory `loom.crud-hard-delete`: a `softDeletable` aggregate whose
     // `crud`-synthesised `destroy` is a hard DELETE (documented; the remedy
     // is `crud(updateOnly: true)` + `softDelete`).  Same advisory channel.
@@ -507,6 +513,7 @@ export function validateLoomModel(
     validateContainmentCycles(c, diags);
     validatePermissionRefs(c, diags);
     validateResourceOpPlacement(c, diags);
+    validatePortContext(c, diags);
     validateLifecycleBodyDropped(c, diags, backendPlatformsByContext.get(c.name) ?? new Set());
     validateNamedLifecycleDropped(c, diags);
     validateUnmappedErrorStatuses(c, diags);

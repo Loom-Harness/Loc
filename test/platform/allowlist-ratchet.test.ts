@@ -144,7 +144,11 @@ const REGISTERED: Ratchet[] = [
     // registry, which showcase.ddd does not declare (it carries no tenancy);
     // covered by corpus/tenant-source and corpus/tenant-source-path with their
     // wire goldens.
-    max: 44,
+    // 44 -> 48: +PortDecl +PortOperation +Adapter +AdapterParam — a `port` and
+    // the `adapter` that binds it render on node only and every frozen backend
+    // refuses them, while showcase.ddd generates on all five; covered by the
+    // ports corpus fixture (#6368, open).
+    max: 48,
   },
   // Per-backend corpus compile-tier skips (a widening gate FIXES the emitter
   // and drops the entry — see each file's header).

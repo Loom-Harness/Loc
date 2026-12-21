@@ -76,7 +76,7 @@ function handlerBody(src: string, operationId: string): string {
 }
 
 describe("node/Hono handler → reading domain service", () => {
-  it("the reading call gets its read-port handle, ahead of the user args", async () => {
+  it("the reading call gets its read-repo handle, ahead of the user args", async () => {
     const body = handlerBody(await routes(), "holderFree");
     expect(body).toContain("Registration.isHolderFree(accounts, holder)");
   });

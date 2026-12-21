@@ -1,0 +1,115 @@
+// `<Registry>Founded` (docs/tenancy.md → "Founding an org").  Where the tenancy
+// binds a membership, the tenancy block writes `published event OrgFounded
+// { org, owner }` beside the registry, and the registry's create takes the
+// founder's e-mail as the input-only param `owner` (never stored) and raises
+// the event with no org.  `unfold` shows both.
+//
+// A member reads the registry row of every org they hold an active membership
+// in, from any operating org (docs/tenancy.md → "The registry").
+//
+// The listener runs as the system principal in a frame with no org, where the
+// registry reads every org: it writes one `Founding` row per org `Org.all()`
+// returns there, the seeded orgs included.
+//
+// The shared `Founding` rows written by a listener on the event show what it
+// carried: the new org's id and the owner the create request named, or none
+// when the request names no owner.
+system RegistryFounded {
+  user { id: string  tenantId: string  email: string?  emailVerified: bool?  permissions: string[] }
+  roles { admin grants [found, membersManage] }
+
+  subdomain Core {
+    tenancy using Org { membership using Member(manage: membersManage, profileReaders: MemberProfileReader) }
+    permissions { found, membersManage }
+    sensitivity { pii }
+    context People has handlers {
+      aggregate Org has crud {
+        name: string
+      }
+      policy MemberProfileReader(): bool = currentUser.email != null
+      aggregate Member is tenantOwned { }
+
+      aggregate Founding has crud {
+        org: Org id
+        owner: string?
+        seen: Org id
+      }
+      criterion Named of Org = this.name != ""
+      workflow RecordFounding {
+        org: Org id
+        create(e: OrgFounded) by e.org {
+          let registered = Org.all(Named, page: { offset: 0, limit: 100 })
+          for o in registered {
+            let f = Founding.create(org: e.org, owner: e.owner, seen: o.id)
+          }
+        }
+      }
+
+      seed default raw {
+        Org acme { id: "00000000-0000-4000-8000-0000000000a1", name: "Acme" }
+        Org globex { id: "00000000-0000-4000-8000-0000000000b2", name: "Globex" }
+        Org initech { id: "00000000-0000-4000-8000-0000000000c3", name: "Initech" }
+        Member { id: "00000000-0000-4000-8000-000000000001", tenantId: "00000000-0000-4000-8000-0000000000a1", user: "ann", role: admin, name: "Ann", status: "active" }
+        Member { id: "00000000-0000-4000-8000-000000000002", tenantId: "00000000-0000-4000-8000-0000000000b2", user: "ann", role: admin, name: "Ann", status: "active" }
+        Member { id: "00000000-0000-4000-8000-000000000003", tenantId: "00000000-0000-4000-8000-0000000000c3", user: "ann", role: admin, name: "Ann", status: "left" }
+      }
+
+      policy {
+        write Org requires currentUser.permissions.contains(permissions.found)
+      }
+    }
+  }
+  api PeopleApi has routes(of: Core)
+  storage primary { type: postgres }
+  resource state { for: People, kind: state, use: primary }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [People]
+    dataSources: [state]
+    serves: PeopleApi
+    port: 4000
+    auth: required
+    tenant: user.tenantId
+  }
+
+  test e2e "a founded org's event carries the owner the create request named" against d {
+    as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1", permissions: ["core.found"] }
+    let o = api.orgs.create({ name: "Acme", owner: "ann@acme.test" })
+    let found = api.foundings.all().items.where(f => f.org == o.id)
+    expect(found.first().owner).toBe("ann@acme.test")
+  }
+
+  test e2e "the founding listener, with no org, reads every org in the registry" against d {
+    as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1", permissions: ["core.found"] }
+    let o = api.orgs.create({ name: "Hooli" })
+    let found = api.foundings.all().items.where(f => f.org == o.id)
+    expect(found.length >= 4).toBe(true)
+  }
+
+  test e2e "an org founded with no owner raises the event with none" against d {
+    as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1", permissions: ["core.found"] }
+    let o = api.orgs.create({ name: "Solo" })
+    let found = api.foundings.all().items.where(f => f.org == o.id)
+    expect(found.first().owner).toBe(null)
+  }
+
+  test e2e "a member reads the registry row of every org they belong to, from any org" against d {
+    as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1", permissions: [] }
+    expect(api.orgs.getById("00000000-0000-4000-8000-0000000000b2").name).toBe("Globex")
+    let names = api.orgs.all().items.map(o => o.name)
+    expect(names.contains("Acme")).toBe(true)
+    expect(names.contains("Globex")).toBe(true)
+    expect(names.contains("Initech")).toBe(false)
+  }
+
+  test e2e "a member reads another org's row but writes only the org they operate in" against d {
+    as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1", permissions: ["core.found"] }
+    expect(api.orgs.update("00000000-0000-4000-8000-0000000000b2", { name: "Globex Corp" })).toThrow(404)
+    expect(api.orgs.getById("00000000-0000-4000-8000-0000000000b2").name).toBe("Globex")
+  }
+
+  test e2e "a membership that has ended reads no row" against d {
+    as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1", permissions: [] }
+    expect(api.orgs.getById("00000000-0000-4000-8000-0000000000c3")).toThrow(404)
+  }
+}

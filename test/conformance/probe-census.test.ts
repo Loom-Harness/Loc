@@ -109,8 +109,11 @@ const RULE_KINDS: readonly RuleKind[] = [
  *  Thirty-three are support-cause's: effective-permissions' membership surface,
  *  plus a registry rung and writes keyed on the support org's id, which no
  *  claim value the planner derives satisfies; that fixture's `test e2e`
- *  drives the support person, the member and the clerk. */
-const NOT_PROBED_CEILING = 418;
+ *  drives the support person, the member and the clerk.  Eighteen are
+ *  registry-founded's: its membership's gates, for the reasons
+ *  tenant-membership's are; its `test e2e` drives the founding both with and
+ *  without an owner. */
+const NOT_PROBED_CEILING = 436;
 
 describe("probe decision tables", () => {
   it("decide every entry kind, gate rung, mask point and row-scope route", () => {

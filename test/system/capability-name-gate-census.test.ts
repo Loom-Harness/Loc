@@ -121,12 +121,15 @@ const WAIVERS: Readonly<Record<string, Waiver>> = {
   "src/ir/plan/event-org.ts#orglessTenantRefs#eventOrg": tenantOwned(
     "The org-less reference check",
   ),
+  "src/ir/plan/event-org.ts#orglessEventNames#eventOrg": tenantOwned(
+    "The tenant-less reaction frame",
+  ),
   "src/ir/plan/tenant-scope.ts#isCrossTenantEvent#eventOrg": tenantOwned(
     "The tenant-less body check",
   ),
   "src/ir/plan/unique-key.ts#uniqueKeyPerOrg#hasTenantOwned": tenantOwned("The per-org unique key"),
   // -- tenantMembership -----------------------------------------------------
-  "src/ir/plan/membership-role.ts#membershipRole#TENANT_MEMBERSHIP_CAPABILITY": {
+  "src/ir/plan/membership-role.ts#membershipRole#membershipAggregateOf": {
     deferred:
       "The membership plan finds the membership aggregate by the `tenantMembership` tag the " +
       "macro leaves; the macro declares no member that marks the aggregate as the membership " +

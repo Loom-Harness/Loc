@@ -12,6 +12,7 @@ export const anchors: Readonly<Record<string, string>> = {
   "loom.link-args": "15-ui-pages-structure.md#typed-page-links",
   "loom.link-arg-type": "15-ui-pages-structure.md#typed-page-links",
   "loom.frame-duplicate": "15-ui-pages-structure.md#frames",
+  "loom.frame-local-state": "15-ui-pages-structure.md#frames",
   "loom.frame-value": "15-ui-pages-structure.md#frames",
   "loom.frame-misplaced": "15-ui-pages-structure.md#frames",
   "loom.frame-banner-field": "15-ui-pages-structure.md#frames",

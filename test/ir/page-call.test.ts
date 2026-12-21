@@ -269,6 +269,14 @@ system S {
     expect(found.join("\n")).toMatch(/loom\.api-call-argument: .*neither/);
   });
 
+  it("refuses a form over a T-or-E write that leaves the result unmatched", async () => {
+    const found = await problems("SalesApi.shipOrder");
+    expect(found).toHaveLength(1);
+    expect(found[0]).toMatch(/^loom\.unhandled-result: .*drops its Rejected case/);
+    // The aggregate-shaped form keeps its default handling.
+    expect(await problems("of: Order, op: ship")).toEqual([]);
+  });
+
   it("refuses onResult on a form that names no api operation", async () => {
     const found = await problems(
       'of: Order, op: ship, onResult: r => match r { Order o => toast("x") }',
@@ -322,10 +330,10 @@ describe("an explicit api route a page links to", () => {
     expect(await problems(link)).toEqual([]);
   });
 
-  it("refuses the route anywhere but an Anchor href", async () => {
-    expect(await problems('Text { SalesApi.listOrdersByCustomer(customerId: "c1") }')).toContain(
-      "loom.api-call-argument",
-    );
+  it("refuses a route no call names", async () => {
+    expect(
+      await problems("Text { SalesApi.listOrdersByCustomer(customerId: 1, nope: 2) }"),
+    ).toContain("loom.api-call-argument");
   });
 
   it("refuses an href that is no api route", async () => {
@@ -465,5 +473,84 @@ describe("a link to a route that binds wire names", () => {
       .filter((d) => d.code === "loom.api-call-argument")
       .map((d) => d.message);
     expect(msgs.join("\n")).toContain("reads 'trace' from outside its path and query string");
+  });
+});
+
+describe("a page reads an explicit route", () => {
+  const model = (apiBody: string, body: string, frontend = "react") => `system S {
+  subdomain Sales {
+    context SalesCtx has handlers {
+      aggregate Order has crud { customerId: string }
+      response OrdersCsv { content: string  name: string }
+      response Target { url: string }
+      query ExportOrders { code: string }
+      query Go { code: string }
+      queryHandler ExportOrders(q: ExportOrders): OrdersCsv requires true extern;
+      queryHandler Go(q: Go): Target { return Target { url: "/landing/" + q.code } }
+      criterion OrdersByCustomer(customerId: string) of Order = this.customerId == customerId
+      queryHandler ListByCustomer(customerId: string): Order[] {
+        let r = Order.all(OrdersByCustomer(customerId))
+        return r
+      }
+      commandHandler Touch(customerId: string): Order[] requires true extern;
+    }
+  }
+  api SalesApi has routes(of: Sales) {
+    ${apiBody}
+  }
+  storage db { type: postgres }
+  resource st { for: SalesCtx, kind: state, use: db }
+  deployable api { platform: node, contexts: [SalesCtx], dataSources: [st], serves: SalesApi, port: 3000 }
+  ui Web {
+    framework: ${frontend}
+    page Board {
+      route: "/board"
+      body: ${body}
+    }
+  }
+  deployable web { platform: web${frontend === "react" ? ", design: shadcn" : designClauseFor(frontend)}, targets: api, ui: Web, port: 3001 }
+}
+`;
+  const reasons = async (apiBody: string, body: string, frontend?: string) =>
+    validateLoomModel(await lowered(model(apiBody, body, frontend)))
+      .filter((d) => d.severity === "error")
+      .map((d) => d.code);
+  const msgs = async (apiBody: string, body: string) =>
+    validateLoomModel(await lowered(model(apiBody, body)))
+      .filter((d) => d.code === "loom.api-call-argument")
+      .map((d) => d.message)
+      .join("\n");
+  const json = 'route GET "/orders/by_customer/{customerId}" -> SalesCtx.ListByCustomer';
+  const read = 'QueryView { of: SalesApi.listByCustomer(customerId: "c1") }';
+
+  it("admits a read of a GET route that answers JSON", async () => {
+    expect(await reasons(json, read)).toEqual([]);
+  });
+
+  it("refuses a read of a raw-body route", async () => {
+    const api =
+      'route GET "/orders.csv" send SalesCtx.ExportOrders { code: query "c" } reply { content: raw body "text/csv", name: attachment }';
+    expect(await msgs(api, 'QueryView { of: SalesApi.exportOrders(code: "c") }')).toMatch(
+      /raw body/,
+    );
+  });
+
+  it("refuses a read of a redirecting route", async () => {
+    const api =
+      'httpStatus Go -> 302\n    route GET "/s/{code}" send SalesCtx.Go { code: path "code" } reply { url: header "Location" }';
+    expect(await msgs(api, 'QueryView { of: SalesApi.go(code: "c") }')).toMatch(/redirect/);
+  });
+
+  it("refuses a read of a route that is not a GET", async () => {
+    expect(
+      await reasons(
+        'route POST "/touch/{customerId}" -> SalesCtx.Touch',
+        'QueryView { of: SalesApi.touch(customerId: "c") }',
+      ),
+    ).toContain("loom.api-call-argument");
+  });
+
+  it("refuses the read on a frozen frontend", async () => {
+    expect(await reasons(json, read, "vue")).toContain("loom.target-frozen-unsupported");
   });
 });

@@ -124,10 +124,6 @@ on:
       - 'test/e2e/support/tenancy-isolation-harness.ts'
       - 'test/fixtures/corpus/tenancy-owned.ddd'
       - 'test/fixtures/corpus/tenancy-hierarchy.ddd'
-      # The frozen-output lock: a re-mint PR runs the frozen cells (scripts/ci-cells.mjs).
-      - 'test/system/frozen-output/**'
-      - 'test/fixtures/frozen-output/**'
-      - 'test/_helpers/frozen-output-lock.ts'
       - '.github/workflows/tenancy-e2e.yml'
 
 permissions:
@@ -143,7 +139,7 @@ concurrency:
 
 jobs:
   # Cell selection: the node cells keep this workflow's tier; every frozen-backend
-  # cell runs only when the frozen-scope decision says so (lock re-mint, `run-frozen`,
+  # cell runs only when the frozen-scope decision says so (`run-frozen`,
   # nightly, dispatch) -- never in the merge queue.  scripts/ci-cells.mjs;
   # docs/ci-gating.md -> "Frozen-target legs".
   cells:

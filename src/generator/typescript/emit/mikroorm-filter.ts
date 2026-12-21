@@ -738,7 +738,7 @@ function existsSql(e: Extract<ExprIR, { kind: "exists" }>, sc: ExistsSqlScope): 
   // The quantified aggregate's own read scope, over its own alias, reading the
   // AMBIENT principal: the enclosing read may not have threaded one.
   const own: ExistsSqlScope = { ...sc, outer: alias, rows, acc: AMBIENT_PRINCIPAL };
-  for (const pred of existsScopePredicates(inner.name, sc.aggs)) {
+  for (const pred of existsScopePredicates(inner.name, sc.aggs, e.ignoring)) {
     const t = rawPredicateSql(pred, own);
     if (t === null) return null;
     terms.push(t);

@@ -144,7 +144,7 @@ TableRename:
     | (fromTable=ID '->' to=ID);
 
 SystemMember:
-    Subdomain | Deployable | BoundedContext | TestE2E | UserBlock | ServicePrincipal | RolesBlock | AuthBlock | TenancyDecl | ThemeBlock | Ui | Api | Storage | Resource | ChannelSource | TimerSource | Layout | Capability | FunctionDecl | I18nBlock;
+    Subdomain | Deployable | BoundedContext | TestE2E | UserBlock | ServicePrincipal | RolesBlock | AuthBlock | TenancyDecl | ThemeBlock | Ui | Api | Storage | Resource | ChannelSource | TimerSource | Layout | Capability | FunctionDecl | I18nBlock | Adapter;
 
 // System-level i18n settings.  `source` names the language the `.ddd` text is
 // written in (a BCP-47 tag); it defaults to `en` when the block is absent.  At
@@ -411,6 +411,9 @@ Deployable:
             // (c) every aggregate's required kind has a matching dataSource for
             // its hosting context.
           | ('dataSources' ':' '[' dataSourceRefs+=[Resource:LooseName] (',' dataSourceRefs+=[Resource:LooseName])* ','? ']' ','?)
+            // The hand-written adapter bound to each port of the hosted
+            // contexts, one per port (target-language.md §10).
+          | ('adapters' ':' '[' adapters+=[Adapter:ID] (',' adapters+=[Adapter:ID])* ','? ']' ','?)
             // The deployable's channelSource bindings — the messaging twin of
             // `dataSources:` (channels.md §"Surface — transport binding",
             // M-T4.4).  Each ref points at a system-level `channelSource`
@@ -815,6 +818,20 @@ Storage:
         )*
     '}';
 
+// A hand-written adapter for a port (target-language.md §10).  Its settings
+// are header parameters read from environment variables with derived names
+// (`STRIPE_GATEWAY_API_KEY`), and `use:` optionally hands it a storage's
+// client and base URL.  Always hand-written, so it carries no `extern`.
+//
+//   adapter StripeGateway(apiKey: string secret, region: string?) for Billing.PaymentGateway { use: stripeApi }
+Adapter:
+    'adapter' name=ID ('(' (params+=AdapterParam (',' params+=AdapterParam)* ','?)? ')')?
+    'for' port=[PortDecl:ContextQualifiedName]
+    ('{' ('use' ':' use=[Storage:LooseName] ','?)? '}')?;
+
+AdapterParam:
+    name=LooseName ':' type=TypeRef (secret?='secret')?;
+
 // Generic vendor-parameter map.  Keys are validated per sourceType against
 // the registry's config schema in IR validation; no per-vendor clause
 // keywords are introduced.  Every value is a string: no sourceType declares
@@ -1167,7 +1184,7 @@ type Targetable =
   | EventDecl | PayloadDecl | Repository | Retrieval | Create | Destroy | Operation
   | Property | Containment | DerivedProp | Invariant | PreconditionStmt | FunctionDecl
   | PolicyDecl | PermissionDecl | CommandHandler | QueryHandler | Projection | Criterion
-  | DomainService | DomainServiceOperation | Channel | ChannelSource | Storage | Resource
+  | DomainService | DomainServiceOperation | PortDecl | PortOperation | Adapter | Channel | ChannelSource | Storage | Resource
   | Store | StateField | TimerSource | Workflow | WorkflowCreateDecl
   | Deployable | Api | Ui | Area | Page | Component | ActionDecl | UiFunction | Layout
   | LayoutNamedSlot | Capability | UserField;
@@ -1189,7 +1206,7 @@ ContextName returns string:
 
 ContextMember:
     EnumDecl | ValueObject | Aggregate | EventDecl | PayloadDecl | Repository | Workflow
-    | Seed | Criterion | Retrieval | FilterDecl | StampDecl | SavePrecondition | ObserveDecl | ImplementsDecl | Channel | DomainService
+    | Seed | Criterion | Retrieval | FilterDecl | StampDecl | SavePrecondition | ObserveDecl | ImplementsDecl | Channel | DomainService | PortDecl
     | Projection | PolicyDecl | CommandHandler | QueryHandler
     // A unit `test` hoisted out of its aggregate, sitting beside it in the
     // context.  Requires a `for <Aggregate>` head naming its home.
@@ -2152,6 +2169,27 @@ DomainService:
         (operations+=DomainServiceOperation | tests+=TestBlock)*
     '}';
 
+// A port: an outside system a context reaches through a hand-written adapter
+// (target-language.md §10).  Each operation is a `read` (no outside effect)
+// or an `effect`; it has no body.  A body calls it with the port as receiver
+// (`PaymentGateway.charge(token: t, amount: a)`), lowered to a Call with
+// `callKind: "port-op"`.  `port: 3000` on a deployable is a different
+// position: `port` opens a context member only here.
+//
+//   port PaymentGateway {
+//     effect charge(token: string, amount: money): ChargeRef or CardDeclined
+//     read   verify(payload: string, signature: string): bool
+//   }
+PortDecl:
+    'port' name=ID '{' operations+=PortOperation* '}';
+
+// The kind is a plain identifier, not a keyword, so `read` and `effect` stay
+// free as names everywhere else; a kind other than `read` or `effect` is
+// `loom.port-op-kind`.
+PortOperation:
+    kind=ID name=(ID | 'write' | 'exists' | 'bytes' | 'unchecked') '(' (params+=Parameter (',' params+=Parameter)* ','?)? ')'
+    (':' returnType=TypeRef)?;
+
 // Statement body ONLY (no `= Expression` shorthand — deferred).
 // Reuses the existing `Parameter` / `TypeRef` / `Statement` rules; the
 // `TypeRef` already parses `or`-unions (`Money or CouponExpired`).  Does
@@ -2481,7 +2519,7 @@ CommonSoftKeywords returns string:
 // repository `all(…)` sort slot on `PostfixSuffix`, never an ordinary named
 // argument whose value is a list (`[code]` would parse both ways).
 SoftKeywordsExceptSort returns string:
-      'abstract' | 'action' | 'against' | 'aggregates' | 'allow' | 'angular' | 'app' | 'apps' | 'at' | 'attachment'
+      'abstract' | 'action' | 'adapter' | 'adapters' | 'against' | 'aggregates' | 'allow' | 'angular' | 'app' | 'apps' | 'at' | 'attachment'
       | 'api' | 'area' | 'asc' | 'audience' | 'audited' | 'auth' | 'bind'
       | 'body' | 'bytes' | 'broadcast' | 'by' | 'cache' | 'can' | 'canonical' | 'capability' | 'carries' | 'channel'
       | 'channels' | 'channelSource' | 'check' | 'claims' | 'clientId' | 'clientSecret'

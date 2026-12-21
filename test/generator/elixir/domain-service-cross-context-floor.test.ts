@@ -29,7 +29,7 @@ import { readingIsSingleContext } from "../../../src/generator/elixir/domain-ser
 import { enrichLoomModel } from "../../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../../src/ir/lower/lower.js";
 import { allContexts } from "../../../src/ir/types/loom-ir.js";
-import { readPortsForOperation } from "../../../src/ir/util/domain-service-read-ports.js";
+import { readReposForOperation } from "../../../src/ir/util/domain-service-read-repos.js";
 import { validateLoomModel } from "../../../src/ir/validate/validate.js";
 import { parseString } from "../../_helpers/parse.js";
 
@@ -81,7 +81,7 @@ describe("the elixir cross-context reading branch is structurally dead", () => {
       for (const ctx of allContexts(loom)) {
         for (const svc of ctx.domainServices) {
           for (const op of svc.operations) {
-            portsSeen += readPortsForOperation(op).length;
+            portsSeen += readReposForOperation(op).length;
             expect(
               readingIsSingleContext(op, ctx),
               `'${svc.name}.${op.name}' produced a read port outside context '${ctx.name}' — ` +

@@ -455,9 +455,15 @@ export function createRequestMembers(
   agg: Aggregate,
   create: Create,
 ): readonly (Property | Parameter)[] {
-  return agg.persistedAs === "eventLog"
-    ? create.params
-    : createInputProperties(agg, { inherited: true });
+  if (agg.persistedAs === "eventLog") return create.params;
+  const fields = createInputProperties(agg, { inherited: true });
+  // A param naming no field is input only (the create's body reads it, which
+  // `loom.create-param-not-a-field` holds): the request carries it too.
+  const named = new Set(
+    agg.members.flatMap((m) => (m.$type === "Property" ? [(m as Property).name] : [])),
+  );
+  for (const f of fields) named.add(f.name);
+  return [...fields, ...create.params.filter((p) => !named.has(p.name))];
 }
 
 /** The derived handler name for a target — the single source of truth both

@@ -15,7 +15,7 @@
 // `scaffoldWorkflowsIndex` dashboards.  Each builds its FINAL body here — there
 // is no sentinel layer and no later expansion pass.
 
-import { AstUtils } from "langium";
+import { type AstNode, AstUtils } from "langium";
 import type {
   Aggregate,
   Containment,
@@ -24,10 +24,12 @@ import type {
   Expression,
   Operation,
   Property,
+  TypeAtom,
   TypeRef,
   ValueObject,
   Workflow,
 } from "../../../language/generated/ast.js";
+import { isPayloadDecl } from "../../../language/generated/ast.js";
 import { hasPermissionQuery } from "../../../language/op-gate-params.js";
 import { aggregateServesHistory } from "../../../util/audit-ast.js";
 import { AUDIT_HISTORY_FIND } from "../../../util/audit-names.js";
@@ -42,6 +44,7 @@ import {
   boolLit,
   callExpr,
   canExpr,
+  cloneTypeHead,
   intLit,
   lambda,
   memberAccess,
@@ -50,6 +53,7 @@ import {
   not,
   stringLit,
   ternaryExpr,
+  variantMatch,
 } from "../../api/index.js";
 import { VERSIONED_TOKEN_FIELD } from "../../prelude.js";
 import { ROW_COUNT } from "./_dashboard-shared.js";
@@ -159,6 +163,7 @@ export function scaffoldOperations(
     api
       ? callExpr("OperationForm", [
           { value: memberAccess(nameRefExpr(api), camelId(opOperation(agg.name, op.name))) },
+          ...resultArms(op),
           { name: "testid", value: stringLit(`${slug}-op-${op.name}`) },
         ])
       : instanceVar
@@ -171,6 +176,31 @@ export function scaffoldOperations(
             { name: "op", value: nameRefExpr(op.name) },
             { name: "testid", value: stringLit(`${slug}-op-${op.name}`) },
           ]);
+  // A write that answers `T or E` matches its result: the success arm toasts
+  // what the form's own default says, each error arm names its failure.
+  const resultArms = (op: Operation): { name: string; value: Expression }[] => {
+    const ret = op.returnType;
+    if (!ret || ret.alternatives.length === 0) return [];
+    const human = humanize(op.name);
+    const arm = (variant: TypeRef | TypeAtom, text: string) => ({
+      variant: withRecordTarget(cloneTypeHead(variant), agg),
+      value: callExpr("toast", [{ value: stringLit(text) }]),
+    });
+    return [
+      {
+        name: "onResult",
+        value: lambda(
+          "r",
+          variantMatch(nameRefExpr("r"), [
+            arm(ret, `${human} succeeded`),
+            ...ret.alternatives.map((alt) =>
+              arm(alt, `${human} failed: ${humanize(variantName(alt))}`),
+            ),
+          ]),
+        ),
+      },
+    ];
+  };
   // The leave-the-page shape.  `Action` needs an in-scope record to read the id
   // off (`<record>.<op>`), so it only applies inside the Detail QueryView's
   // `data` lambda; without one the op keeps its modal.
@@ -1785,4 +1815,26 @@ function humanize(s: string): string {
     .split(/\s+/)
     .filter(Boolean);
   return parts.map((p) => p.charAt(0).toUpperCase() + p.slice(1)).join(" ");
+}
+
+/** The name a union variant's type names (`Rejected` in `Order or Rejected`). */
+function variantName(t: TypeAtom): string {
+  const b = t.base as { $type: string; target?: { $refText: string }; name?: string };
+  return b.target?.$refText ?? b.name ?? "";
+}
+
+/** A synthesised reference is re-read by name where it lands, and a page sees
+ *  no context's records; an error record the operation returns is therefore
+ *  carried to its declaration (the operation's context, else the file root). */
+function withRecordTarget(t: TypeRef, agg: Aggregate): TypeRef {
+  const base = t.base as { $type: string; target?: { $refText: string; ref?: unknown } };
+  if (base.$type !== "NamedType" || !base.target) return t;
+  const name = base.target.$refText;
+  const ctx = agg.$container as { members?: readonly AstNode[] } | undefined;
+  const root = AstUtils.findRootNode(agg) as { members?: readonly AstNode[] };
+  const decl = [...(ctx?.members ?? []), ...(root.members ?? [])].find(
+    (m) => isPayloadDecl(m) && m.name === name,
+  );
+  if (decl) base.target = { $refText: name, ref: decl } as never;
+  return t;
 }

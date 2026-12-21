@@ -19,6 +19,7 @@ import { savePreconditionArmLines } from "../../../generator/typescript/save-pre
 import { T } from "../../../generator/typescript/ts-symbols.js";
 import { domainFloorAnswer } from "../../../generator/typescript/value-object-problem.js";
 import { aggregateCanConflict } from "../../../ir/enrich/version-check.js";
+import { UPSTREAM_FAILED } from "../../../ir/plan/ports.js";
 import { referencedDeleteAnswer } from "../../../ir/plan/referenced-delete.js";
 import type {
   AggregateIR,
@@ -98,6 +99,9 @@ export function errorLadderLines(scope: ErrorLadderScope): string[] {
   if (hasUniqueKeys) statuses.add(uniquenessStatus);
   if (canConflict) statuses.add(concurrencyStatus);
   if (scope.externBody) statuses.add(notImplementedStatus);
+  // A port call that failed in a way its operation does not declare.
+  const callsPorts = contexts.some((c) => (c.ports?.length ?? 0) > 0);
+  if (callsPorts) statuses.add(UPSTREAM_FAILED.status);
   const referenced = referencedDeleteAnswer({ structuralErrorStatuses: structuralMap });
   if (scope.referencedDelete) statuses.add(referenced.status);
   const union = [...statuses].sort((a, b) => a - b).join(" | ");
@@ -206,6 +210,14 @@ export function errorLadderLines(scope: ErrorLadderScope): string[] {
     );
     lines.push(
       `      return problem(${notImplementedStatus}, ${JSON.stringify(wireTitle("not-implemented"))}, ${JSON.stringify(wireFixedDetail("not-implemented"))}, ${JSON.stringify(wireCode("not-implemented"))});`,
+    );
+    lines.push(`    }`);
+  }
+  // A port call that threw or timed out (`callPort` logged it): 502.
+  if (callsPorts) {
+    lines.push(`    if (err instanceof ${T.UpstreamFailed}) {`);
+    lines.push(
+      `      return problem(${UPSTREAM_FAILED.status}, ${JSON.stringify(UPSTREAM_FAILED.title)}, ${JSON.stringify(UPSTREAM_FAILED.detail)}, ${JSON.stringify(UPSTREAM_FAILED.code)});`,
     );
     lines.push(`    }`);
   }

@@ -75,7 +75,7 @@ const USE_SITE_EMITTERS: Readonly<Record<string, readonly CasingWaiver[]>> = {
   ],
   "src/platform/hono/shared/workflow-eventsourced-builder.ts": [],
   "src/platform/hono/shared/explicit-handlers-builder.ts": [
-    { call: "snake(name)", count: 1, standing: "file stem of the extern handler module" },
+    { call: "snake(stem)", count: 1, standing: "file stem of the extern handler module" },
   ],
   "src/generator/python/workflows-builder.ts": [
     { call: "snake(wf.name)", count: 2, standing: "route segment of the workflow's endpoints" },

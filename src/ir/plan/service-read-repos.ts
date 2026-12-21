@@ -13,22 +13,22 @@ import type {
   ExprIR,
   WorkflowStmtIR,
 } from "../types/loom-ir.js";
-import { type ReadPort, readPortsForOperation } from "../util/domain-service-read-ports.js";
+import { type ReadRepo, readReposForOperation } from "../util/domain-service-read-repos.js";
 import { walkExprDeep, walkWorkflowStmtExprsDeep } from "../util/walk.js";
 
-export type { ReadPort };
+export type { ReadRepo };
 
 /** The read ports the call `service.op` consumes, in order; `[]` for a pure
  *  operation or an unknown one. */
-export function serviceOpReadPorts(
+export function serviceOpReadRepos(
   ctx: Pick<BoundedContextIR, "domainServices">,
   service: string,
   op: string,
-): ReadPort[] {
+): ReadRepo[] {
   const operation = (ctx.domainServices ?? [])
     .find((s) => s.name === service)
     ?.operations.find((o) => o.name === op);
-  return operation ? readPortsForOperation(operation) : [];
+  return operation ? readReposForOperation(operation) : [];
 }
 
 /** Every domain-service call in `statements` (and `extra` expressions), at any
@@ -50,14 +50,14 @@ function serviceCallsIn(
 
 /** The read ports every domain-service call in a body needs, de-duplicated by
  *  repository, in first-read order. */
-export function serviceReadPorts(
+export function serviceReadRepos(
   statements: readonly WorkflowStmtIR[],
   extra: readonly (ExprIR | undefined)[],
   ctx: Pick<BoundedContextIR, "domainServices">,
-): ReadPort[] {
-  const byRepo = new Map<string, ReadPort>();
+): ReadRepo[] {
+  const byRepo = new Map<string, ReadRepo>();
   for (const call of serviceCallsIn(statements, extra)) {
-    for (const p of serviceOpReadPorts(ctx, call.service, call.op)) {
+    for (const p of serviceOpReadRepos(ctx, call.service, call.op)) {
       if (!byRepo.has(p.repo)) byRepo.set(p.repo, p);
     }
   }
@@ -78,7 +78,7 @@ export function servicesCalled(
       .find((s) => s.name === call.service)
       ?.operations.some((o) => o.name === call.op);
     if (!known) continue;
-    const reads = serviceOpReadPorts(ctx, call.service, call.op).length > 0;
+    const reads = serviceOpReadRepos(ctx, call.service, call.op).length > 0;
     if (reads === (tier === "reading")) out.add(call.service);
   }
   return [...out];
@@ -87,10 +87,10 @@ export function servicesCalled(
 /** The distinct read ports a service consumes across all its operations,
  *  de-duplicated by repository, in first-read order.  Non-empty exactly when
  *  the service is `reading`. */
-export function domainServiceReadPorts(svc: DomainServiceIR): ReadPort[] {
-  const byRepo = new Map<string, ReadPort>();
+export function domainServiceReadRepos(svc: DomainServiceIR): ReadRepo[] {
+  const byRepo = new Map<string, ReadRepo>();
   for (const op of svc.operations) {
-    for (const p of readPortsForOperation(op)) {
+    for (const p of readReposForOperation(op)) {
       if (!byRepo.has(p.repo)) byRepo.set(p.repo, p);
     }
   }
@@ -99,9 +99,9 @@ export function domainServiceReadPorts(svc: DomainServiceIR): ReadPort[] {
 
 /** `own` repositories followed by each read port's repository not already in
  *  `own` — service ports append after a body's own repositories. */
-export function withReadPortRepos(
+export function withReadRepoRepos(
   own: readonly { repoName: string; aggName: string }[],
-  ports: readonly ReadPort[],
+  ports: readonly ReadRepo[],
 ): { repoName: string; aggName: string }[] {
   const seen = new Set(own.map((r) => r.repoName));
   const out = [...own];
