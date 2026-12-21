@@ -174,6 +174,7 @@ export function enrichLoomModel(loom: RawLoomModel): EnrichedLoomModel {
     rootPayloads,
     components: loom.components,
     requirements: loom.requirements,
+    language: loom.language,
     solutions: loom.solutions,
     testCases: loom.testCases,
     renameIntents: loom.renameIntents,
