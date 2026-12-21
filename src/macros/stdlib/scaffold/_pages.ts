@@ -9,7 +9,7 @@ import { AstUtils } from "langium";
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { declaredShapeOf } from "../../../language/binding-layout.js";
 import { headerCalls } from "../../../language/decl-header.js";
-import { type Api, isBoundedContext, isDeployable } from "../../../language/generated/ast.js";
+import { type Api, isDeployable } from "../../../language/generated/ast.js";
 import { apiContexts } from "../../../language/scaffold-api.js";
 import { hostReadsThroughApis } from "../../../platform/reads-through-apis.js";
 import { plural, snake, upperFirst } from "../../../util/naming.js";
