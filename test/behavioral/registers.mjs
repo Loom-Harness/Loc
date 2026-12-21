@@ -144,6 +144,10 @@ export const ADAPTER_ONLY_CASES = {
     // deletes and re-inserts them and passes.
     "contained-part-rebuild":
       "#4136 — EF loses a rebuilt part's nested owned children (M-T6.96); the Dapper adapter passes it",
+    // EF's query filter cannot spell the membership and is refused; Dapper
+    // writes its own join-table SQL.
+    "exists-ref-membership":
+      "#7441 — the default .NET adapter refuses a membership in a row filter; Dapper emits it",
   },
 };
 
