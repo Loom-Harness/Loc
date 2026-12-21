@@ -31,6 +31,7 @@ import type {
   Model,
   PayloadDecl,
   PolicyDecl,
+  PortDecl,
   Projection,
   QueryHandler,
   Repository,
@@ -57,6 +58,7 @@ import {
   isModel,
   isPayloadDecl,
   isPolicyDecl,
+  isPortDecl,
   isProjection,
   isQueryHandler,
   isRepository,
@@ -84,6 +86,7 @@ export interface DeclKinds {
   retrieval: Retrieval;
   policy: PolicyDecl;
   service: DomainService;
+  port: PortDecl;
   repository: Repository;
   /** Top-level (ambient) helper functions — at file root or in a `system`. */
   function: FunctionDecl;
@@ -103,6 +106,7 @@ const GUARDS: { [K in DeclKind]: (n: AstNode) => n is DeclKinds[K] } = {
   retrieval: isRetrieval,
   policy: isPolicyDecl,
   service: isDomainService,
+  port: isPortDecl,
   repository: isRepository,
   function: isFunctionDecl,
 };
@@ -203,6 +207,7 @@ export class DeclIndex {
         isRetrieval(n) ||
         isPolicyDecl(n) ||
         isDomainService(n) ||
+        isPortDecl(n) ||
         isRepository(n)
       ) {
         this.add((n as { name?: string }).name, n);

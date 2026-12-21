@@ -49,8 +49,7 @@ system Census {
         name: string
         qty: int
         invariant qty >= 0
-        operation bump() {
-          requires currentUser.level > 2
+        operation bump() requires currentUser.level > 2 {
           precondition qty < 100
           qty := qty + 1
         }

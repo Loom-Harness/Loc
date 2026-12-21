@@ -40,9 +40,8 @@ export const ADVISORY_CODES: ReadonlySet<string> = new Set([
   // read's predicate does not syntactically carry — the data may still
   // satisfy it (`src/ir/validate/checks/loop-gate-implication-checks.ts`).
   "loom.loop-gate-not-implied",
-  // A call that causes an outside effect inside a database transaction or a
-  // query handler (`src/ir/validate/checks/transaction-hint-checks.ts`).
-  "loom.effect-in-query",
+  // A call that causes an outside effect inside a database transaction
+  // (`src/ir/validate/checks/transaction-hint-checks.ts`).
   "loom.effect-in-transaction",
   // A stored optional value object with no required field: absent and
   // present-with-every-field-unset are the same all-NULL row

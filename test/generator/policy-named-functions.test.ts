@@ -23,9 +23,7 @@ const system = (platform: string) => `
         aggregate Order {
           amount: money
           status: OrderStatus
-          operation approve() {
-            requires CanApprove(amount)
-            requires IsManager()
+          operation approve() requires CanApprove(amount) requires IsManager() {
             status := OrderStatus.Approved
           }
         }

@@ -69,6 +69,7 @@ import {
 } from "../language/generated/ast.js";
 import { CAPABILITIES_TAG, FILTER_ORIGIN_TAG } from "../util/capability-tag.js";
 import { snake } from "../util/naming.js";
+import { PLANNED_MACRO_NAMES } from "../util/planned-builtin-names.js";
 import { ORG_CONTEXT_ACCESSOR, ORG_CONTEXT_ORG } from "../util/principal.js";
 import { ROW_VERSION_COLUMN, ROW_VERSION_FIELD } from "../util/row-version.js";
 import { readArgBool, readArgInt, readArgRef, readArgRefs, readArgString } from "./api/_read.js";
@@ -142,6 +143,9 @@ const RETIRED_MACRO_NAMES: Readonly<Record<string, string>> = {
   scaffoldGetApi: "getRoute",
   scaffoldPagedApi: "pagedRoute",
   scaffoldDashboard: "dashboard",
+  shareable: "sharing",
+  scaffoldDisclosures: "disclosuresHandler",
+  scaffoldDisclosuresApi: "disclosuresRoute",
 };
 
 const _diagnosticsByDoc = new WeakMap<LangiumDocument, ExpansionDiagnostic[]>();
@@ -213,6 +217,8 @@ interface Inventory {
   /** Declared permissions (`permissions { ordersRead }`) keyed by name — the
    *  `manage:` target of `tenantMembership` and `partnership`. */
   Permission: Map<string, AstNode>;
+  /** The `roles { … }` catalogue's role names. */
+  Role: Map<string, AstNode>;
   /** Api declarations keyed by name — the `of:` target of the ui's `pages`. */
   Api: Map<string, AstNode>;
   /** Typed capability declarations (typed-capabilities.md) keyed by name.
@@ -251,6 +257,7 @@ function buildInventory(model: Model, shared?: LangiumSharedServices): Inventory
     Retrieval: new Map(),
     Policy: new Map(),
     Permission: new Map(),
+    Role: new Map(),
     Api: new Map(),
     Capability: new Map(),
     servedContexts: new Set(),
@@ -273,6 +280,7 @@ function buildInventory(model: Model, shared?: LangiumSharedServices): Inventory
       // `policy X(): bool = …` from the read-ladder `policy X { … }`.
       else if (isPolicyDecl(node) && node.returnType) inv.Policy.set(named.name, node);
       else if (node.$type === "PermissionDecl") inv.Permission.set(named.name, node);
+      else if (node.$type === "RoleDecl") inv.Role.set(named.name, node);
       else if (node.$type === "Api") inv.Api.set(named.name, node);
       else if (isCapability(node)) inv.Capability.set(named.name, node);
       if (isDeployable(node)) {
@@ -338,6 +346,14 @@ function expandModel(model: Model, doc: LangiumDocument, shared?: LangiumSharedS
         severity: "error",
         code: "loom.capability-shadowed-by-macro",
         message: diagMessage("loom.capability-shadowed-by-macro", { name: node.name }),
+        node,
+        property: "name",
+      });
+    } else if (isCapability(node) && PLANNED_MACRO_NAMES.has(node.name)) {
+      recordDiagnostic(doc, {
+        severity: "error",
+        code: "loom.capability-shadowed-by-macro",
+        message: diagMessage("loom.capability-shadowed-by-macro#planned", { name: node.name }),
         node,
         property: "name",
       });
@@ -521,7 +537,7 @@ function expandHost(
   // text `unfold` ejects) keeps the one application.
   if (kind === "aggregate" && (host as Aggregate).name === inv.tenancyRegistry) {
     writeRegistryMarker(host as Aggregate);
-    if (membershipAggregate(inv)) writeFounding(host as Aggregate);
+    if (boundBy(inv, "membership")) writeFounding(host as Aggregate);
   }
   // A capability application a macro emitted on its host (`applyCapability`, an
   // `ImplementsDecl` member with no source text) — the same application as an
@@ -976,7 +992,7 @@ function expandOneCall(
           userIdType: inv.userIdType,
           userFields: inv.userFields,
           partnership: boundBy(inv, "partnership"),
-          membership: membershipAggregate(inv),
+          membership: boundBy(inv, "membership"),
         },
       }),
     );
@@ -1004,9 +1020,10 @@ function expandOneCall(
     if (isSibling(item)) siblings.push(item);
     else flat.push(item);
   }
-  // A marker macro records its name the way the same-named capability would,
-  // at the same point in the `with` list, so the tag order is unchanged.
-  if (macro.marker && hostKind === "aggregate") tagCapability(host as Aggregate, name);
+  // A marker macro records its tag the way the same-named capability would,
+  // at the same point in the header, so the tag order is unchanged.
+  if (macro.marker && hostKind === "aggregate")
+    tagCapability(host as Aggregate, typeof macro.marker === "string" ? macro.marker : name);
   spliceMembers(host, hostKind, flat, call, doc);
   if (siblings.length > 0) spliceSiblings(host, siblings, call, doc, inv, buildRef);
 }
@@ -1738,17 +1755,6 @@ export function collectUnresolvedMacroRefs(
 function boundBy(inv: Inventory, kind: string): string | undefined {
   for (const [name, entries] of inv.tenancyEntries) {
     if (entries.some((e) => e.kind === kind)) return name;
-  }
-  return undefined;
-}
-
-/** The membership aggregate: the one the tenancy block's `membership using`
- *  entry binds, else the one carrying `tenantMembership` by hand. */
-function membershipAggregate(inv: Inventory): string | undefined {
-  const bound = boundBy(inv, "membership");
-  if (bound) return bound;
-  for (const [name, agg] of inv.Aggregate) {
-    if (headerCalls(hostHeader(agg)).some((c) => c.name === "tenantMembership")) return name;
   }
   return undefined;
 }

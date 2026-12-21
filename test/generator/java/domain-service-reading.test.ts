@@ -3,11 +3,11 @@
 // Slice 1).  A service whose body runs read-only repository queries
 // (`Accounts.find(AccountsByHolder(holder))`, lowered to a `repo-read` Call) becomes a Spring
 // `@Service` bean with one constructor-injected `<Aggregate>Repository` per
-// read-port; the read methods carry `@Transactional(readOnly = true)` and the
+// read-repo; the read methods carry `@Transactional(readOnly = true)` and the
 // `repo-read` arm renders against the injected field
 // (`accountsRepository.runFindAllByAccountsByHolder(holder)`).  The orchestrating workflow
 // constructor-injects the service bean and calls it as an INSTANCE call
-// (`registration.isEmailAvailable(source)`).  A PURE service (no read-ports)
+// (`registration.isEmailAvailable(source)`).  A PURE service (no read-repos)
 // stays the static utility class — BYTE-IDENTICAL to the pre-rev.4 shell.
 // ---------------------------------------------------------------------------
 
@@ -73,7 +73,7 @@ describe("java generator — reading-tier domainService", () => {
     expect(svc).toBeDefined();
     expect(svc!).toContain("@Service");
     expect(svc!).toContain("public class Registration {");
-    // Constructor-injected repository, one per read-port.
+    // Constructor-injected repository, one per read-repo.
     expect(svc!).toContain("private final AccountRepository accountsRepository;");
     expect(svc!).toContain("public Registration(AccountRepository accountsRepository) {");
     expect(svc!).toContain("this.accountsRepository = accountsRepository;");

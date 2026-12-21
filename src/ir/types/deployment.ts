@@ -195,6 +195,9 @@ export interface DeployableIR extends Sourced {
   /** Names of bounded contexts hosted by this deployable.  For a
    * frontend, inherited from the targeted backend deployable. */
   contextNames: string[];
+  /** The adapters this deployable binds, one per hosted port
+   *  (target-language.md §10). */
+  adapterNames?: string[];
   /** Names of dataSource declarations the deployable wires up.
    *  Empty for frontend-only deployables.  Validator enforces that
    *  every listed dataSource's `for:` is one of `contextNames`. */

@@ -65,6 +65,9 @@ export const messages = {
     p.clause === "subframe"
       ? `${p.scope} declares more than one \`subframe:\`.  An area has one sub-frame; a sub-frame in a nested area stacks inside it.`
       : `${p.scope} declares more than one \`frame:\`.  A scope has one frame; an area's \`frame:\` replaces the inherited one.`,
+  "loom.frame-local-state": (p: { component: unknown; region: unknown }) =>
+    `The frame's \`${p.region}\` region renders component '${p.component}', which holds local \`state\`. ` +
+    "A frame stays mounted across navigation, so that state would outlive every page; keep it in a `store`.",
   "loom.frame-value": () =>
     'A `frame:` is `Frame { banner: …, nav: …, … }`, `extern from "<path>"` for a hand-written frame, or `none` to render the pages below it without a frame.',
   "loom.frame-misplaced": (p: { primitive?: unknown }) =>
@@ -231,6 +234,9 @@ export const messages = {
     `component '${p.name}' shadows a walker-stdlib primitive — the page-body dispatcher ` +
     `resolves '${p.name}(...)' to the primitive, so this component is emitted and never ` +
     `rendered.  Pick a different name.`,
+  "loom.component-shadows-stdlib#planned": (p: { name: unknown }) =>
+    `component '${p.name}' takes the name of a page primitive planned after version 1, so the ` +
+    `page-body dispatcher would resolve '${p.name}(...)' to the primitive once it ships.  Pick a different name.`,
   "loom.ui-handler-refetch-target#refetch-in-needs-at-least": (p: { where: unknown }) =>
     `'refetch(…)' in ${p.where} needs at least one aggregate to refetch, e.g. 'refetch(Order)'.`,
   "loom.ui-handler-refetch-target#refetch-arguments-in-must": (p: { where: unknown }) =>

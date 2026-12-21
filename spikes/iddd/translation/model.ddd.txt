@@ -73,8 +73,7 @@ system SaaSOvation {
         // Tenant(...) constructor.  Founding a tenant must be gated
         // (loom.tenancy-root-create-ungated); `requires` is only legal as a
         // body statement of a create, not as a header clause.
-        create(name: string, description: string) {
-          requires currentUser.role == platformAdmin
+        create(name: string, description: string) requires currentUser.role == platformAdmin {
           emit TenantProvisioned { tenant: id }
         }
 

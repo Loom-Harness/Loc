@@ -1,5 +1,8 @@
-// `tenantMembership` — what `is tenantOwned has tenantMembership(manage: P,
-// profileReaders: R)` on aggregate H unfolds to.  H is one person's membership
+// `tenantMembership` — what the tenancy block's `membership using H(manage: P,
+// profileReaders: R, founderRole: F, inviteTtl: D)` entry writes on aggregate H,
+// which is tenant data (`is tenantOwned`, or in a `has multitenancy` context).
+// Applying it by hand is refused: membership is a binding of the tenancy, and
+// the role lookup reads the block.  H is one person's membership
 // of one tenant: the same user holds a row in each tenant they belong to, so
 // "erase this user" is a fan-out across tenants.
 //
@@ -48,9 +51,11 @@
 
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { headerCalls } from "../../../language/decl-header.js";
+import { type Aggregate, isBoundedContext } from "../../../language/generated/ast.js";
 import { plural } from "../../../util/naming.js";
 import {
   INVITE_EMAIL_CLAIM,
+  INVITE_TTL_DAYS,
   INVITE_VERIFIED_CLAIM,
   membershipFeedHandlerName,
 } from "../../../util/principal.js";
@@ -123,6 +128,15 @@ const userType = (t: TypeRef | undefined, optional = false): TypeRef => {
  *  user's membership count, and a bound rather than "all rows". */
 const FAN_OUT_LIMIT = 1000;
 
+/** H is tenant data: `is tenantOwned` on H, or a `has multitenancy` context. */
+function isTenantData(host: Aggregate): boolean {
+  if (headerCalls(host.header).some((c) => c.name === "tenantOwned")) return true;
+  const context = host.$container;
+  return (
+    isBoundedContext(context) && headerCalls(context.header).some((c) => c.name === "multitenancy")
+  );
+}
+
 /** `aggregate H is tenantOwned has tenantMembership(manage: P, profileReaders: R)`:
  *  emits the membership surface.  A marker: H keeps the `tenantMembership`
  *  tag.  Refused without a tenancy, without `tenantOwned` on H, without
@@ -139,6 +153,10 @@ export default defineMacro({
      *  member's `name` and `email`; spliced as `mask unless <Policy>()`.
      *  Absent, nobody reads them. */
     profileReaders: { kind: "ref", of: "Policy", optional: true },
+    /** The catalogue role an org's founding owner is invited with. */
+    founderRole: { kind: "ref", of: "Role", optional: true },
+    /** Days a pending membership stays bindable (read by `membership-role.ts`). */
+    inviteTtl: { kind: "int", default: INVITE_TTL_DAYS },
   },
   description:
     "Tenant membership: invite by e-mail, the member fields and operations, and the erase-everywhere fan-out across tenants.",
@@ -153,7 +171,20 @@ export default defineMacro({
         diagMessage("loom.tenant-membership-no-tenancy", { name: host.name }),
         "loom.tenant-membership-no-tenancy",
       );
-    if (!headerCalls(host.header).some((c) => c.name === "tenantOwned"))
+    if (ctx.facts.membership !== host.name)
+      return refuse(
+        diagMessage("loom.tenant-membership-not-bound", {
+          name: host.name,
+          registry: ctx.facts.tenancyRegistry,
+        }),
+        "loom.tenant-membership-not-bound",
+      );
+    if ((ctx.args.inviteTtl as number) < 1)
+      return refuse(
+        diagMessage("loom.tenant-membership-invite-ttl", { name: host.name }),
+        "loom.tenant-membership-invite-ttl",
+      );
+    if (!isTenantData(host))
       return refuse(
         diagMessage("loom.tenant-membership-not-tenant-owned", { name: host.name }),
         "loom.tenant-membership-not-tenant-owned",

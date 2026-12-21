@@ -66,8 +66,7 @@ system Demo2 {
         total: Cost
         placedAt: datetime
         status: string = "open"
-        operation cancel() {
-          requires currentUser.role == admin
+        operation cancel() requires currentUser.role == admin {
           precondition status == "open"
           status := "cancelled"
         }

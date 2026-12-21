@@ -59,14 +59,17 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   // and a gateway's `gathers` / `apps` (absent on every other deployable, and
   // `apps` on a gateway that lists none), and a subdomain's `sensitivityTags`
   // (absent when it declares no `sensitivity` catalogue), and a deployable's
-  // `tenant` source (absent when it declares no `tenant:` clause).
-  "deployment.ts": 22,
+  // `tenant` source (absent when it declares no `tenant:` clause) and its
+  // `adapterNames` (absent when it binds no adapter, so a model without ports
+  // lowers to the IR it always did).
+  "deployment.ts": 23,
 
   // `exists` carries `forWrite` (only on `for write`), `read` (only in an
   // in-app gate position; a query-position quantifier has no read) and
   // `ignoring` (only on the registry's derived member read); a `paren`
   // carries `can` only where a permission query `can o.op()` lowered to it; a
-  // page's api call carries `paged` only on a list read that answers one page.
+  // page's api call carries `paged` only on a list read that answers one page and
+  // `responseType` only on an explicit route.
   "expr.ts": 39,
 
   // Kept: `AssociationIR.unchecked` is absent on a checked collection; the join table
@@ -92,9 +95,12 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   // none byte-identical), each theme token (absent = the design pack's default), the OIDC
   // endpoints a preset may leave unset, the auth preset name, the principal's
   // tenancy registry, the tenancy block's two bindings (a block may bind
-  // neither, and a system may declare no block), a timer's inert clauses, and a storage's instance /
-  // connection (absent = derived by the orchestrator).
-  "system.ts": 30,
+  // neither, and a system may declare no block) and the membership entry's
+  // `inviteTtl:` (absent = the default lifetime), a timer's inert clauses, and a storage's instance /
+  // connection (absent = derived by the orchestrator), the system's
+  // `adapters` (absent when it declares none) and an adapter's `use:` storage
+  // (absent when it reaches no `restApi`).
+  "system.ts": 33,
 
   // A requirement's long-form body: every key but `type` and `title` is
   // optional in the source.

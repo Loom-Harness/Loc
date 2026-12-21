@@ -3,11 +3,13 @@
 import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { CORRELATION_ID } from "./api/client";
 import React from "react";
 {{else}}import { Routes, Route, Link as RouterLink, useLocation, {{#if anyLayoutUsesNavigate}}useNavigate, {{/if}}Outlet } from "{{routerPackage}}";
 import { Loader2, Menu } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { CORRELATION_ID } from "./api/client";
 import { cn } from "@/lib/utils";
 import React, { useState } from "react";
 {{/if}}
@@ -33,17 +35,25 @@ class AppErrorBoundary extends React.Component<
   }
   override componentDidCatch(error: Error, info: React.ErrorInfo) {
     // eslint-disable-next-line no-console
-    console.error("App error boundary caught:", error, info.componentStack);
+    console.error(`App error boundary caught (correlation id ${CORRELATION_ID}):`, error, info.componentStack);
   }
   override render() {
     if (this.state.error) {
+      // The crash panel: the frame stays standing; the panel names this page
+      // load's correlation id, which every request it made carried, and offers
+      // a reload.  The error's own text goes to the console, not the page.
       return (
         <div data-testid="app-error" className="p-4 flex flex-col gap-4">
           <Alert variant="destructive">
             <AlertTitle>{{{errorTitleText}}}</AlertTitle>
-            <AlertDescription>{this.state.error.message}</AlertDescription>
+            <AlertDescription>
+              {{{crashReferenceText}}}: <code data-testid="app-error-correlation-id">{CORRELATION_ID}</code>
+            </AlertDescription>
           </Alert>
-          <div>
+          <div className="flex gap-2">
+            <Button data-testid="app-error-reload" onClick={() => window.location.reload()}>
+              {{{reloadText}}}
+            </Button>
             <Button
               variant="outline"
               onClick={() => {

@@ -91,7 +91,7 @@ export type ReadRelation = "own" | "sibling" | "otherSubdomain";
 /** How the generated code reaches a source's rows: one SQL query over a shared
  *  storage, the producer's read port within one deployable, or the producer's
  *  API from another deployable. */
-export type ReadForm = "sql" | "readPort" | "api";
+export type ReadForm = "sql" | "readRepo" | "api";
 
 /** One aggregate a projection reads, with what a read of it must apply. */
 export interface GatheredSource {
@@ -197,7 +197,7 @@ function formOf(reader: string, producer: string, scope: GatherScope<Ctx>): Read
   if (!d) return undefined;
   if (reader === producer) return "sql";
   if (!d.dep.contextNames.includes(producer)) return "api";
-  return sharesStorage(d.dep, d.sys, reader, producer) === true ? "sql" : "readPort";
+  return sharesStorage(d.dep, d.sys, reader, producer) === true ? "sql" : "readRepo";
 }
 
 /** What a reader renders on one source it reads: the producer's read

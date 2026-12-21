@@ -230,7 +230,7 @@ function checkOperationBody(
 // `refKind: "unknown"`.  That has three consequences, all silent:
 //
 //   1. `classifyDomainServiceTier` sees no `repo-read` and calls the op `pure`,
-//   2. `readPortsForOperation` yields no port, so no backend threads a
+//   2. `readReposForOperation` yields no port, so no backend threads a
 //      repository handle in, and
 //   3. every backend renders the unresolved receiver verbatim.
 //

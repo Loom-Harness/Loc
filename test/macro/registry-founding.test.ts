@@ -11,15 +11,15 @@ import { isAggregate, isEventDecl } from "../../src/language/generated/ast.js";
 import { printStructural } from "../../src/language/print/print-structural.js";
 import { parseString } from "../_helpers/parse.js";
 
-const MEMBERSHIP =
-  "aggregate Member is tenantOwned has tenantMembership(manage: membersManage, profileReaders: Readers) { }";
+const MEMBERSHIP = "aggregate Member is tenantOwned { }";
+const BINDING = " { membership using Member(manage: membersManage, profileReaders: Readers) }";
 
 const model = (opts: { membership?: boolean; pii?: boolean; extra?: string; org?: string }) => `
 system S {
   roles { admin grants [membersManage] }
   user { id: string  tenantId: string  email: string?  emailVerified: bool?  permissions: string[] }
   subdomain Core {
-    tenancy using Org
+    tenancy using Org${opts.membership === false ? "" : BINDING}
     ${opts.pii === false ? "" : "sensitivity { pii }"}
     permissions { membersManage }
     context People {

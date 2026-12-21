@@ -2,7 +2,7 @@ import type { CachedByIdRead } from "../../../ir/plan/cache.js";
 import { FROZEN_SYSTEM_TABLES } from "../../../ir/plan/system-tables.js";
 import type { BoundedContextIR, FieldIR } from "../../../ir/types/loom-ir.js";
 import { contextStaticSubpathRoutes } from "../../../ir/util/api-surface.js";
-import { readPortsForOperation } from "../../../ir/util/domain-service-read-ports.js";
+import { readReposForOperation } from "../../../ir/util/domain-service-read-repos.js";
 import { isRefCollectionType } from "../../../ir/util/ref-collection.js";
 import { wireStatus } from "../../../ir/util/wire-policy.js";
 import { AUTH_BASE_PATH } from "../../../util/api-base.js";
@@ -696,12 +696,12 @@ ${
 
   // Reading-tier domain services (domain-services.md rev. 4): a
   // `reading` service is a DI'd `sealed class` (it injects an
-  // I<Aggregate>Repository per read-port), so it must be registered as a scoped
+  // I<Aggregate>Repository per read-repo), so it must be registered as a scoped
   // service the orchestrating workflow handler can inject.  A `pure` service is
   // a static class — nothing to register.  Leading newline keeps Program.cs
   // byte-identical when no reading service is present.
   const readingServiceRegistrations = (ctx.domainServices ?? [])
-    .filter((svc) => svc.operations.some((op) => readPortsForOperation(op).length > 0))
+    .filter((svc) => svc.operations.some((op) => readReposForOperation(op).length > 0))
     .map(
       (svc) =>
         `builder.Services.AddScoped<${ns}.${ROLE_ROOT.Domain}.Services.${upperFirst(svc.name)}>();`,

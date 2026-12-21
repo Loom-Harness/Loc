@@ -1,0 +1,100 @@
+// ---------------------------------------------------------------------------
+// Frontend API module for the EXPLICIT ROUTES a page reads — one file at
+// `src/api/routes.ts`, one `use<OperationId>` hook per GET route a page calls
+// by its handler name (`SalesApi.getOrderHistory(id: id)`).
+//
+// The response schema is the one the aggregate modules already export: a hook
+// parses with `zodForResponse(returnType)`, and every schema name it spells is
+// imported from the module that defines it, never re-emitted, so a route's
+// body and the aggregate hook's body cannot drift.
+// ---------------------------------------------------------------------------
+
+import type { TypeIR } from "../../ir/types/loom-ir.js";
+import { API_BASE_PATH } from "../../util/api-base.js";
+import { upperFirst } from "../../util/naming.js";
+import { zodForResponse } from "./api-module.js";
+
+/** One route a page reads. */
+export interface RouteRead {
+  operationId: string;
+  /** Absolute wire path, `API_BASE_PATH` included (`/api/orders/{id}/history`). */
+  path: string;
+  params: readonly { name: string; location: "path" | "query"; wire: string }[];
+  returnType: TypeIR;
+}
+
+/** The hook a route read binds: `use<OperationId>`. */
+export function routeHookName(operationId: string): string {
+  return `use${upperFirst(operationId)}`;
+}
+
+/** `exports` maps each schema name to the module (`./order`) that exports it. */
+export function buildRoutesApiModule(
+  reads: readonly RouteRead[],
+  exports: ReadonlyMap<string, string>,
+  options: { queryPackage?: string } = {},
+): string {
+  const queryPackage = options.queryPackage ?? "@tanstack/react-query";
+  const body: string[] = [];
+  const needed = new Map<string, Set<string>>();
+  let usesSeg = false;
+  for (const r of reads) {
+    const schema = zodForResponse(r.returnType, false);
+    for (const name of schema.match(/\b[A-Z]\w*(?:Schema|Response)\b/g) ?? []) {
+      const from = exports.get(name);
+      if (!from)
+        throw new Error(`internal: no api module exports '${name}' for route '${r.operationId}'`);
+      needed.set(from, (needed.get(from) ?? new Set()).add(name));
+    }
+    const signature = r.params
+      .map((p) =>
+        p.location === "path"
+          ? `${p.name}: string | undefined`
+          : `${p.name}?: string | number | boolean | null`,
+      )
+      .join(", ");
+    const pathParams = r.params.filter((p) => p.location === "path");
+    const queryParams = r.params.filter((p) => p.location === "query");
+    const template = r.path.slice(API_BASE_PATH.length).replace(/\{([^}]+)\}/g, (_m, w: string) => {
+      const p = pathParams.find((q) => q.wire === w);
+      usesSeg = true;
+      return `\${seg(${p ? p.name : w})}`;
+    });
+    const enabled =
+      pathParams.length > 0 ? pathParams.map((p) => `!!${p.name}`).join(" && ") : "true";
+    body.push(`export function ${routeHookName(r.operationId)}(${signature}) {`);
+    body.push(`  return useQuery({`);
+    body.push(
+      `    queryKey: ["route", ${JSON.stringify(r.operationId)}, ${r.params.map((p) => p.name).join(", ")}],`,
+    );
+    body.push(`    enabled: ${enabled},`);
+    body.push(`    queryFn: async () => {`);
+    if (queryParams.length > 0) {
+      body.push(
+        `      const qs = new URLSearchParams([${queryParams
+          .map((p) => `[${JSON.stringify(p.wire)}, ${p.name}] as const`)
+          .join(
+            ", ",
+          )}].flatMap(([k, v]) => (v == null ? [] : [[k, String(v)] as [string, string]]))).toString();`,
+      );
+      body.push(`      const r = await api.get(\`${template}\${qs ? \`?\${qs}\` : ""}\`);`);
+    } else {
+      body.push(`      const r = await api.get(\`${template}\`);`);
+    }
+    body.push(`      return ${schema}.parse(r);`);
+    body.push(`    },`);
+    body.push(`  });`);
+    body.push(`}`, "");
+  }
+  const lines = [
+    "// Auto-generated.  Do not edit by hand.",
+    `import { z } from "zod";`,
+    `import { useQuery } from "${queryPackage}";`,
+  ];
+  lines.push(usesSeg ? `import { api, seg } from "./client";` : `import { api } from "./client";`);
+  for (const [from, names] of [...needed].sort(([a], [b]) => a.localeCompare(b))) {
+    lines.push(`import { ${[...names].sort().join(", ")} } from "${from}";`);
+  }
+  lines.push("", ...body);
+  return lines.join("\n");
+}

@@ -290,7 +290,7 @@ describe("an entry no caller passes", async () => {
     context Ops has handlers {
       aggregate Thing {
         name: string
-        create(name: string) { requires currentUser.role == agent }
+        create(name: string) requires currentUser.role == agent { }
       }
     }
   }

@@ -342,13 +342,13 @@ shadows a top-level `component Hero` reachable through imports.
 | Aggregate | `(order: Order)` | Strongly-typed aggregate instance — `order.confirm` resolves to the operation and the walker hoists the mutation hook into the calling page. See `web/src/examples/action-showcase.ddd`. |
 | `slot` | `(heading: slot, primaryAction: slot)` | Element-shaped marker — the caller passes any walker expression (`Heading { … }`, `Action { order.confirm }`, even a nested component invocation) and the component body renders it via a bare ref (`Stack { heading }`). Slots are walked in the **caller's** scope, so refs / aggregate ops / route params resolve against the calling page. `slot?` marks an optional slot. |
 
-Slot params unlock generic structural components: a `DetailView` declares
+Slot params unlock generic structural components: a `DetailCard` declares
 where the heading, summary, and action positions sit; each call site fills
 them with site-specific JSX. Every component invocation is implicitly a slot
 value, so components nest into each other's slots without further ceremony.
 
 ```ddd
-component DetailView(heading: slot, primaryAction: slot, secondaryAction: slot?) {
+component DetailCard(heading: slot, primaryAction: slot, secondaryAction: slot?) {
   body: Stack {
     heading,
     Toolbar { primaryAction, secondaryAction }
@@ -357,7 +357,7 @@ component DetailView(heading: slot, primaryAction: slot, secondaryAction: slot?)
 
 page OrderDetail(order: Order) {
   route: "/orders/:id"
-  body: DetailView {
+  body: DetailCard {
     heading:        Heading { "Order #" + order.id, level: 2 },
     primaryAction:  Action { order.confirm, then: navigate(Home) },
     // secondaryAction is `slot?` — omitting it is admitted.
@@ -852,7 +852,10 @@ page OrderDetail {
 }
 ```
 
-It renders the same form as `OperationForm { of: Order, op: ship }`. Naming an operation without
+It renders the same form as `OperationForm { of: Order, op: ship }`. Inside a `QueryView` whose `data`
+is a record of the write's aggregate, the form acts on that record and opens on its current values, as
+`OperationForm { data.ship }` does. In a `Modal`, the trigger's `disabled: !can SalesApi.shipOrder(id)` is
+the form's gate; a form that names an api write adds no probe of its own. Naming an operation without
 calling it anywhere else, or naming a read, is `loom.api-call-argument`.
 
 `onResult:` matches the write's result. The operation declares `Order or Rejected`; an arm names a
@@ -876,7 +879,8 @@ if (problem?.type === "/errors/rejected") { const e = problem; sonnerToast.error
 ```
 
 An arm that is not a `toast`, a lambda that is not `r => match r { … }`, or `onResult:` on a form that
-names no api operation is `loom.api-call-argument`.
+names no api operation is `loom.api-call-argument`. A form over an api write that answers `T or E` and
+carries no `onResult:` drops the error case, which is `loom.unhandled-result`.
 
 An explicit `route` of the api is named by the handler it reaches (`route GET "/orders/by_customer/{customerId}"
 -> SalesCtx.ListOrdersByCustomer` is `SalesApi.listOrdersByCustomer`), and a page reaches it as a link: only a GET

@@ -1,16 +1,5 @@
 [
   {
-    "kind": "flow-through",
-    "why": "A switch over the call kinds takes the page-only `page-api-op` arm, a frontend call a backend expression never carries; no emitted byte changes.",
-    "reviewUntil": "2027-01-14",
-    "files": {
-      "src/generator/dotnet/render-expr.ts": "e32b3eb0fe1b2fcb5ec31399a0d2e34e07a87727c24b66e46c6b4a0910675e44",
-      "src/generator/elixir/render-expr.ts": "481e57d2fb802e4ed6beb08a63a624e892965253350c439ee19c4f5ef56513c4",
-      "src/generator/java/render-expr.ts": "e58af5377dcd96b73679534cf2acf487f9353e596941c2457d6f717273bd760a",
-      "src/generator/python/render-expr.ts": "d3f837e6e1734e61ce9ee7dccd8199f02d6cdf9f061ab66070a0ce6a771613c8"
-    }
-  },
-  {
     "kind": "byte-identical",
     "why": "the elixir operation ladder switch names the new read rung, which only a live backend's ladder carries; frozen output unchanged",
     "reviewUntil": "2027-01-14",
@@ -32,10 +21,8 @@
     "reviewUntil": "2027-01-14",
     "files": {
       "src/generator/dotnet/emit/api.ts": "fb32c74d5ec6916a2f74693e740984679fbe2e5e14bee885398c7c9b876986b9",
-      "src/generator/dotnet/explicit-handlers-emit.ts": "6acc8652953cf667783cabc6127fb56726cacf47da0e3fc2dba6ca01d9b76a1f",
       "src/generator/dotnet/index.ts": "b72fd381676adc28735f2f9a19c5239a531a34f8fdf1323745c0326ccb1b8368",
       "src/generator/dotnet/layout.ts": "c267962c4a062699b8c646106b0d06b71a986c5aad178d2e895eae2ae5e1c71e",
-      "src/generator/dotnet/workflow-emit.ts": "2ba514dbbb87dffdc85f9f9d32b8583ddbfdcdebfaf15ab74ab2690c8b2cacb7",
       "src/generator/dotnet/workflow-send-emit.ts": "69b6951987bbc89c6055446312f684e15ac316564db28ec44a395498c387a9ee",
       "src/generator/dotnet/workflow-steps-emit.ts": null,
       "src/generator/elixir/dispatch-emit.ts": "cbb6e5ff97847b3430c320d1e80bfd341bc42eb800f98f848102ef9be81e4d5a",
@@ -43,23 +30,18 @@
       "src/generator/elixir/vanilla/explicit-handlers-emit.ts": "aa2d516188190bb5be3198725e62b2141c3c8211ce7fc01209d749d712686207",
       "src/generator/elixir/vanilla/index.ts": "73c7641cd21b4f8bdab7a8f430c1ce7f34017ceb7a775de5fef426715af91f62",
       "src/generator/elixir/vanilla/workflow-eventsourced-emit.ts": "9d2587d08e582682d83f1f6abb24179879813917ef5e9de2d4641426391a07f7",
-      "src/generator/elixir/vanilla/workflow-execution-emit.ts": "5ffaf7fde573100f0083b8f9992b475e73edfbe1c8fc9ec694052643f8a4c7cf",
       "src/generator/elixir/vanilla/workflow-sends.ts": "c44c3198e89bcee4eeed96943df8d768db35247884c1182d1229b22942af5e22",
       "src/generator/elixir/vanilla/workflow-steps.ts": null,
       "src/generator/java/emit/api.ts": "89ee94f76f4ecf5eeaf7dbe093dab8e268eed86b4218a0be619619297c84c601",
       "src/generator/java/emit/dispatch.ts": "7bdddd5bb9d224ffacf10ab3c678f9323c9946ad78f9495dd047ed07fe9f5017",
       "src/generator/java/emit/workflow-send.ts": "49675cda9764cd09e55f82882ded66a102fd0e91d633aff9ecae9b26fa199fd2",
       "src/generator/java/emit/workflow-steps.ts": null,
-      "src/generator/java/emit/workflow.ts": "5d639cfbd5428c2122b5651806fdc74551253717c20c941d3e1fd158ec41b4f4",
-      "src/generator/java/explicit-handlers-emit.ts": "010c9bc85d972996ebd04a09d48da0ba1e08625810186f4d2c6fd133515d5998",
       "src/generator/java/index.ts": "3d9544efc1ea862b24fb6ec155d70f0b26ce255a670ca0087e533dd0d957bff7",
       "src/generator/python/dispatch-builder.ts": "7d7dfb12c798f2acf7efa6c90e19483b37ebaaff153c6e1d4f36605208ed3296",
-      "src/generator/python/explicit-handlers-emit.ts": "b8fca5d3d1203727c65ad2a25dd620cfe1eecfb20c3108f4151334e136b7f8af",
       "src/generator/python/index.ts": "920df875fbfdfb831185680a77e3ba241c8ec8a8ae8dcf5a8fd6aa6257233931",
       "src/generator/python/layout.ts": "de4e8b6a56d6a2aba5dd0444ff1cda3558a861184e7285b4c8da274c772ae636",
       "src/generator/python/workflow-send-emit.ts": "40c9a55822d535b4ae07b2c37c91ab37207a827c0e0c5e64cb3d5a43d89d1be3",
-      "src/generator/python/workflow-steps-emit.ts": null,
-      "src/generator/python/workflows-builder.ts": "fe957d80b823f014cf84d4876d277bc18f37af393263aa4f4468b4b8fecf6957"
+      "src/generator/python/workflow-steps-emit.ts": null
     }
   },
   {
@@ -111,6 +93,37 @@
     "reviewUntil": "2027-01-16",
     "files": {
       "src/generator/svelte/walker/page-shell.ts": "3853d1d7638b31120c4b802836eca2f07ef16e375e5cbc00e7f12e71a8b5b3d9"
+    }
+  },
+  {
+    "kind": "byte-identical",
+    "why": "Rename the internal ReadPort identifiers to ReadRepo so they do not collide with the new port construct; frozen output is unchanged (frozen-output-lock). These contents also carry the steps-refusal declaration of the same files, which this one supersedes for them.",
+    "reviewUntil": "2027-01-19",
+    "files": {
+      "src/generator/dotnet/emit/domain-service.ts": "919a16ad7c6e0228867194e3c3a6d0c687e6d016f7c461bbbd9f09ac0ae29dc9",
+      "src/generator/dotnet/emit/program.ts": "7953fb05f8a2afe67c6a673e842aa061dce464b85758bc5175968a9d0fcc2f5c",
+      "src/generator/dotnet/explicit-handlers-emit.ts": "5584c702f846141da8627c9c18d5f25817b0d6ac51965449a0c3f2abb49659f2",
+      "src/generator/dotnet/workflow-emit.ts": "4b69edf392e593598cd45c4a1f4b52b5902356f9fd13d6e3246aeca718eda365",
+      "src/generator/elixir/domain-service-emit.ts": "bb14307b4a84adac2d64ce3440f3667dd9630c5138fe0ca81f76a3d02bd918d2",
+      "src/generator/elixir/vanilla/workflow-execution-emit.ts": "0744a18d658ed5d5bd75359ce719e77bfa49ed6d2ddeac4c56044e5c2e928df1",
+      "src/generator/java/emit/domain-service.ts": "18ec27e40b083b2437c416c02bc044560d30b6627eccfb63d00b27c24300ade7",
+      "src/generator/java/emit/workflow.ts": "cc5b16fdbe7b33b521e90b4d802ae2bb8e1481e40f62f37635f3a77be61b2142",
+      "src/generator/java/explicit-handlers-emit.ts": "e7e9ff2bac6ddb9911596f12e601d40d540b03e5f573f0399b3890081de2ac8b",
+      "src/generator/python/emit/domain-service.ts": "938d4123ef5a5cd84f7cd87ce983f60fbf24cd8356e7844ea664a127b3fc87b4",
+      "src/generator/python/explicit-handlers-emit.ts": "a2fbd8a9dbf180087e5ffc422cf4132dcada6a76ef5eb272cc8365f158fa4bf4",
+      "src/generator/python/repository-port-builder.ts": "3ac31d801d472d86d790c1521fc1017a357346057f172d96188d2aef680ed48a",
+      "src/generator/python/workflows-builder.ts": "c7b0189f6af32182a7ab6029e9daa6fc5c8060ac410b54a3ea7870a7ea213255"
+    }
+  },
+  {
+    "kind": "flow-through",
+    "why": "A switch over the call kinds takes the post-freeze port-op arm in its plain-call fall-through; phase 7 refuses a port on every frozen target (decl:port@context), so the arm is unreachable. These contents also carry the page-api-op flow-through and the ReadRepo rename, which this one supersedes for these files.",
+    "reviewUntil": "2027-01-19",
+    "files": {
+      "src/generator/dotnet/render-expr.ts": "3a231096f3d2dd8c0a3e5d233e832218c8d57bfb7f64ec96daf879665ebf7dac",
+      "src/generator/elixir/render-expr.ts": "d2235699882829e866650d63ab51142332801fcd7ab4ca9ac26494534e80edb9",
+      "src/generator/java/render-expr.ts": "f10038046f26cec75560c06f7606c3e39ab9529ad87ddcc3be050ff4a45f1dc0",
+      "src/generator/python/render-expr.ts": "c549aebce7a8311af4089ee5412eef21f38ba24fb655ffb219cb5d3c50e8e283"
     }
   }
 ]

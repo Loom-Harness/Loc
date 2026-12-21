@@ -1,4 +1,4 @@
-// `shareable(partners: Partner)` — a row shared with another org only while the
+// `sharing(partners: Partner)` — a row shared with another org only while the
 // two orgs are partners (docs/tenancy.md → "Sharing between partner orgs").
 //
 //   - An org grantee must be a partner of the sharer's org: a share with an
@@ -29,7 +29,7 @@ system TenantLinksSharing {
         Partner { id: "b0000000-0000-4000-8000-000000000001", tenantId: "a0000000-0000-4000-8000-000000000001", other: "a0000000-0000-4000-8000-000000000002" }
         Partner { id: "b0000000-0000-4000-8000-000000000002", tenantId: "a0000000-0000-4000-8000-000000000002", other: "a0000000-0000-4000-8000-000000000001" }
       }
-      aggregate Doc is tenantOwned, has shareable(partners: Partner), crud {
+      aggregate Doc is tenantOwned, has sharing(partners: Partner), crud {
         title: string
       }
       policy { allow share on Doc when currentUser.role == manager }

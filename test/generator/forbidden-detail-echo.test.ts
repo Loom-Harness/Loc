@@ -30,11 +30,9 @@ system Helpdesk {
       aggregate Ticket {
         subject: string
         open: bool
-        create(subject: string, open: bool) {
-          requires currentUser.role == agent
+        create(subject: string, open: bool) requires currentUser.role == agent {
         }
-        operation close() {
-          requires currentUser.role == agent
+        operation close() requires currentUser.role == agent {
           open := false
         }
       }

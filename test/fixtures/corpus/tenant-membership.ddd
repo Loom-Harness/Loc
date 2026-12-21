@@ -1,9 +1,9 @@
-// A user holds one membership row per tenant they belong to.  `tenantMembership`
-// unfolds to the member fields and operations, the invite by e-mail, the
-// cross-tenant erasure request and the workflow that blanks every membership of
-// the erased user, each inside that row's own tenant.  The member's name and
-// email are masked from callers the authored `MemberProfileReader` policy
-// refuses.
+// A user holds one membership row per tenant they belong to.  The tenancy
+// block's `membership using Member(…)` entry unfolds to the member fields and
+// operations, the invite by e-mail, the cross-tenant erasure request and the
+// workflow that blanks every membership of the erased user, each inside that
+// row's own tenant.  The member's name and email are masked from callers the
+// authored `MemberProfileReader` policy refuses.
 //
 // A member joins by invite: an admin holding `membersManage` (the `admin` role's
 // grant) invites an e-mail with a role, and the invitee's first request whose
@@ -37,7 +37,7 @@ system Mem {
   user { id: string  tenantId: string  email: string?  emailVerified: bool?  permissions: string[] }
 
   subdomain Core {
-    tenancy using Org
+    tenancy using Org { membership using Member(manage: membersManage, profileReaders: MemberProfileReader) }
     sensitivity { pii }
     permissions { membersManage }
     context People has handlers {
@@ -46,14 +46,13 @@ system Mem {
       }
 
       policy MemberProfileReader(): bool = currentUser.email != null
-      aggregate Member audited is tenantOwned has tenantMembership(manage: membersManage, profileReaders: MemberProfileReader) {
-        operation rename(to: string) {
-          requires currentUser.role == admin
+      aggregate Member audited is tenantOwned {
+        operation rename(to: string) requires currentUser.role == admin {
           name := to
         }
       }
 
-      aggregate Doc is tenantOwned, auditable has shareable, crud {
+      aggregate Doc is tenantOwned, auditable has sharing, crud {
         title: string
       }
       policy {

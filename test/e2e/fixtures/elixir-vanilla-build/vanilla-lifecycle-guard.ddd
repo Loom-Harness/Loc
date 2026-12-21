@@ -34,13 +34,11 @@ system LifecycleGuardUi {
         reference: string
         quantity: int = 0
 
-        create(reference: string) {
-          requires currentUser.role == manager
+        create(reference: string) requires currentUser.role == manager {
         }
 
         // Principal AND row — the loaded record is the receiver.
-        destroy {
-          requires currentUser.role == manager && quantity == 0
+        destroy requires currentUser.role == manager && quantity == 0 {
         }
       }
 
@@ -49,12 +47,10 @@ system LifecycleGuardUi {
       aggregate Crate {
         label: string
 
-        create(label: string) {
-          requires currentUser.role == manager
+        create(label: string) requires currentUser.role == manager {
         }
 
-        destroy {
-          requires currentUser.role == manager
+        destroy requires currentUser.role == manager {
         }
       }
     }

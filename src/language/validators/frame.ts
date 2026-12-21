@@ -13,19 +13,26 @@
 //     (`loom.frame-banner-field`);
 //   - an area's frame has no not-found region (`loom.frame-not-found-area`):
 //     an area adds no route prefix, so no unknown address belongs to it;
+//   - a frame region holds no local state (`loom.frame-local-state`): the frame
+//     stays mounted across navigation, so state there would outlive every page;
+//     state that does is a `store`;
 //   - `NavLink { Page() }` names a page without parameters
 //     (`loom.link-navlink-target`, `loom.link-navlink-params`) and has a label:
 //     its own `label:` or the page's constant title (`loom.link-navlink-label`).
 
-import type { AstNode, ValidationAcceptor } from "langium";
+import { type AstNode, AstUtils, type ValidationAcceptor } from "langium";
 import { diagMessage } from "../../diagnostics/messages.js";
 import {
   type Area,
+  type Component,
   isArea,
   isBuilderCall,
+  isComponent,
   isFrameClause,
   isNameRef,
   isObjectLit,
+  isPostfixChain,
+  isStateBlock,
   isSubframeClause,
   isUi,
   type Model,
@@ -43,6 +50,8 @@ export function checkFrames(model: Model, accept: ValidationAcceptor): void {
     if (isUi(node) || isArea(node)) checkScope(node, accept);
     if (isBuilderCall(node) && node.type === FRAME) checkFrameCall(node, accept);
     if (isBuilderCall(node) && node.type === SUBFRAME) checkSubframeCall(node, accept);
+    if (isBuilderCall(node) && (node.type === FRAME || node.type === SUBFRAME))
+      checkRegionState(model, node, accept);
     if (isBuilderCall(node) && node.type === NAV_LINK) checkNavLink(node, accept);
   }
 }
@@ -188,4 +197,60 @@ function checkNavLink(call: Parameters<typeof navLinkTarget>[0], accept: Validat
       code: "loom.link-navlink-label",
     });
   }
+}
+
+/** Every component a frame region renders, directly or through another
+ *  component, that declares `state { … }`. */
+function checkRegionState(
+  model: Model,
+  call: AstNode & { entries: { name?: string; value: AstNode }[] },
+  accept: ValidationAcceptor,
+): void {
+  const components = new Map<string, Component>();
+  for (const n of modelContents(model)) if (isComponent(n)) components.set(n.name, n);
+  const stateful = new Map<string, boolean>();
+  const holdsState = (c: Component, seen: Set<string>): boolean => {
+    const known = stateful.get(c.name);
+    if (known !== undefined) return known;
+    if (seen.has(c.name)) return false;
+    seen.add(c.name);
+    const own = c.decls.some(isStateBlock);
+    const nested =
+      c.body !== undefined &&
+      rendered(c.body).some((name) => {
+        const inner = components.get(name);
+        return inner !== undefined && holdsState(inner, seen);
+      });
+    stateful.set(c.name, own || nested);
+    return own || nested;
+  };
+  for (const entry of call.entries) {
+    for (const node of AstUtils.streamAst(entry.value)) {
+      const name = renderedName(node);
+      const c = name === undefined ? undefined : components.get(name);
+      if (!c || !holdsState(c, new Set())) continue;
+      accept(
+        "error",
+        diagMessage("loom.frame-local-state", { component: c.name, region: entry.name ?? "" }),
+        { node, code: "loom.frame-local-state" },
+      );
+    }
+  }
+}
+
+/** The component names an expression renders (`MainNav {}`, `MainNav()`). */
+function rendered(e: AstNode): string[] {
+  const out: string[] = [];
+  for (const node of AstUtils.streamAst(e)) {
+    const name = renderedName(node);
+    if (name !== undefined) out.push(name);
+  }
+  return out;
+}
+
+function renderedName(node: AstNode): string | undefined {
+  if (isBuilderCall(node)) return node.type;
+  if (isPostfixChain(node) && isNameRef(node.head) && node.suffixes[0]?.$type === "CallSuffix")
+    return node.head.name;
+  return undefined;
 }

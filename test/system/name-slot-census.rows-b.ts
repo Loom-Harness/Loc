@@ -215,6 +215,10 @@ system S {
       "nope",
     ),
   },
+  "PortOperation.kind": {
+    resolves: "loom.port-op-kind",
+    fixture: fx(thing(undefined, "    port Gateway { fetch quote(amount: int): int }"), "fetch"),
+  },
   "PolicyReadRule.effect": {
     resolves: "loom.policy-unknown-rule",
     fixture: fx(

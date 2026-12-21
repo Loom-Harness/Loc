@@ -87,8 +87,7 @@ describe("validator — the lifecycle body no backend renders", () => {
     const codes = await codesForWithAuth(`
       aggregate Order {
         code: string
-        create(code: string) {
-          requires currentUser.role == admin
+        create(code: string) requires currentUser.role == admin {
           code := code
         }
       }`);
@@ -103,7 +102,7 @@ describe("validator — the lifecycle body no backend renders", () => {
       aggregate Order {
         code: string
         status: string
-        destroy() { requires currentUser.role == admin && status == "draft" }
+        destroy() requires currentUser.role == admin && status == "draft" { }
       }`);
     expect(codes).toEqual([]);
   });
@@ -175,8 +174,7 @@ describe("validator — the lifecycle body no backend renders", () => {
       event Opened { order: Order id }
       aggregate Order persistedAs: eventLog {
         code: string
-        create(code: string) {
-          requires currentUser.role == admin
+        create(code: string) requires currentUser.role == admin {
           emit Opened { order: id }
         }
         apply(e: Opened) { }

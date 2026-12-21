@@ -523,7 +523,10 @@ export function buildApiModule(agg: FrontendAggregate, options: ApiModuleOptions
     // key nests under the record's (`["<tag>", id, …]`), so every mutation
     // that invalidates the record — this op's included — re-queries it.
     if (op.gated) {
-      lines.push(`export function useCan${upperFirst(op.name)}${agg.name}(${idParam}) {`);
+      // A page's `can <Api>.<write>(id)` passes the route id, which is absent
+      // until the route matches; `enabled` holds the query until it is there.
+      const probeIdParam = isVueQuery ? idParam : "id: string | undefined";
+      lines.push(`export function useCan${upperFirst(op.name)}${agg.name}(${probeIdParam}) {`);
       lines.push(`  return useQuery({`);
       // Vue: reactive options, so a getter id re-keys (and enables) the
       // probe once the record it reads has loaded.

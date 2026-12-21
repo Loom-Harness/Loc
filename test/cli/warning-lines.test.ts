@@ -63,7 +63,7 @@ ${aggs
   .map(
     (a) => `      aggregate ${a} {
         label: string
-        create(label: string) { requires currentUser.sub != "" }
+        create(label: string) requires currentUser.sub != "" { }
       }
 `,
   )

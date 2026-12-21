@@ -1,6 +1,7 @@
 import type { TestClauses, TestStmtIR } from "./aggregate.js";
 import type { DataSourceIR, DeployableIR, SubdomainIR } from "./deployment.js";
 import type { FieldIR } from "./members.js";
+import type { TypeIR } from "./types.js";
 import type { ApiIR, UiIR } from "./ui.js";
 
 /** A deployment plan: subdomains grouping bounded contexts, plus the
@@ -78,6 +79,9 @@ export interface SystemIR {
    *  here): the backend deployable whose `migrationsOwner` owns the for-event's
    *  context emits the scheduler, so single-fire lock and DB owner coincide. */
   timerSources: TimerSourceIR[];
+  /** Hand-written adapters for ports (target-language.md §10), at system
+   *  scope; a deployable binds one per hosted port in `adapters:`. */
+  adapters?: AdapterIR[];
 }
 
 /** Physical binding of a `channel` to a `storage` (channels.md).
@@ -317,6 +321,8 @@ export interface TenancyIR {
   /** The aggregates the registry subdomain's `tenancy using <Registry> { … }`
    *  entries bind, by kind: `membership using M(…)`, `partnership using P(…)`. */
   bindings?: { membership?: string; partnership?: string };
+  /** The `membership using M(inviteTtl: N)` days, when the entry writes one. */
+  inviteTtlDays?: number;
 }
 
 /** End-to-end test that targets a running deployable. */
@@ -328,4 +334,23 @@ export interface TestE2EIR extends TestClauses {
   kind: "api" | "ui";
   deployableName: string;
   statements: TestStmtIR[];
+}
+
+/** An `adapter X(params) for Ctx.Port { use: s }` (target-language.md §10). */
+export interface AdapterIR {
+  name: string;
+  /** The port it implements and the context declaring it. */
+  context: string;
+  port: string;
+  /** Its settings, each read from an environment variable at boot. */
+  params: AdapterParamIR[];
+  /** The storage whose client and base URL it receives (`use:`). */
+  use?: string;
+}
+
+export interface AdapterParamIR {
+  name: string;
+  type: TypeIR;
+  /** `secret`: its value never reaches a log or a generated file. */
+  secret: boolean;
 }

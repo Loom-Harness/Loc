@@ -795,8 +795,9 @@ database, so the compiler names it with the advisory
 build).  An effect that must happen exactly when a command's change commits
 belongs in a reactor on an event the command emits; a reaction's own effect
 repeats if its event is redelivered, so make it safe to repeat.  A query
-handler that makes an effect call gets **`loom.effect-in-query`**: a query is a
-read, and every read repeats the effect
+handler that makes an effect call is refused with the error
+**`loom.effect-in-query`**: a query is a read, and every read would repeat the
+effect
 ([`resources.md`](resources.md#resource-calls-inside-a-transaction)).
 
 ### Isolation levels

@@ -12,9 +12,14 @@ import { refType, tsNamed, tsNamespace } from "../../../generator/_imports/ts.js
 import { renderHonoStoreLogCall } from "../../../generator/_obs/render-hono.js";
 import { DOMAIN_NAMES } from "../../../generator/_symbols/plan.js";
 import { renderWorkflowStmtChunks } from "../../../generator/_workflow/stmt-target.js";
-import { authModule, barrel, repositoryModule } from "../../../generator/typescript/layout.js";
+import {
+  authModule,
+  barrel,
+  repositoryModule,
+  resourceModule,
+} from "../../../generator/typescript/layout.js";
 import { renderTsType } from "../../../generator/typescript/render-expr.js";
-import { T } from "../../../generator/typescript/ts-symbols.js";
+import { T, TT } from "../../../generator/typescript/ts-symbols.js";
 import { bodyGatePlan } from "../../../ir/plan/gate-ladder.js";
 import type { HandlerHatch } from "../../../ir/plan/handler-hatch.js";
 import { byIdLoadScope } from "../../../ir/plan/load-scope.js";
@@ -189,10 +194,16 @@ function callLines(
   const call = [
     `${pad}  ${env.hasReturn ? "__result = " : ""}await ${env.implFn}(${requestExpr(hatch, env)}, {`,
     `${pad}    repositories: { ${repos.join(", ")} },`,
-    `${pad}    emit: (event) => {`,
-    `${pad}      workflowEvents.push(event);`,
-    `${pad}    },`,
+    ...(hatch.ctx.emit
+      ? [`${pad}    emit: (event) => {`, `${pad}      workflowEvents.push(event);`, `${pad}    },`]
+      : []),
     ...(hatch.ctx.principal ? [`${pad}    currentUser,`] : []),
+    ...(hatch.ctx.ports.length > 0
+      ? [
+          `${pad}    ports: ${T.portCalls}.${hatch.owner.split(".")[0]},`,
+          `${pad}    idempotencyKey: ${T.currentKeyBase}(),`,
+        ]
+      : []),
     `${pad}  });`,
   ];
   return [
@@ -224,13 +235,16 @@ export function renderHatchContract(
   );
   const decl = [
     `/** What the hand-written body reaches: this context's repositories (inside the`,
-    ` *  handler's unit of work), \`emit\` for its events${hasUser ? ", and the caller" : ""}. */`,
+    ` *  handler's unit of work)${hatch.ctx.emit ? ", `emit` for its events" : ""}${hasUser ? ", the caller" : ""}${hatch.ctx.ports.length > 0 ? ", its ports and the effect key" : ""}. */`,
     `export interface ${hatchCtxName(h)} {`,
     repos.length > 0
       ? `  repositories: { ${repos.join("; ")} };`
       : `  repositories: Record<string, never>;`,
-    `  emit(event: ${refType(tsNamespace(barrel("events"), "Events"))}.DomainEvent): void;`,
+    ...(hatch.ctx.emit
+      ? [`  emit(event: ${refType(tsNamespace(barrel("events"), "Events"))}.DomainEvent): void;`]
+      : []),
     ...(hasUser ? [`  currentUser?: ${refType(tsNamed(authModule("user-types"), "User"))};`] : []),
+    ...portLines(hatch, ctx),
     `}`,
   ].join("\n");
   let requestType: string;
@@ -256,4 +270,19 @@ export function renderHatchContract(
     decl: payloadDecls.length > 0 ? `${payloadDecls.join("\n")}\n\n${decl}` : decl,
     requestType,
   };
+}
+
+/** The contract's `ports` (each operation without its trailing effect options,
+ *  which the wrapper supplies) and `idempotencyKey`, for a context with ports. */
+function portLines(hatch: HandlerHatch, ctx: BoundedContextIR): string[] {
+  if (hatch.ctx.ports.length === 0) return [];
+  const module = resourceModule("ports");
+  const calls = hatch.ctx.ports.map(
+    (port) => `${port}: ${TT.PortCallsOf}<${refType(tsNamed(module, `${ctx.name}$${port}`))}>`,
+  );
+  return [
+    `  ports: { ${calls.join("; ")} };`,
+    `  /** The base of this execution's effect keys. */`,
+    `  idempotencyKey: string;`,
+  ];
 }
