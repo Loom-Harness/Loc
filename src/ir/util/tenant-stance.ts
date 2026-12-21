@@ -6,7 +6,7 @@
 // so it is derived on demand (the `classifyPage` pattern in
 // `page-kind.ts`), never stamped onto AggregateIR.
 
-import { PRINCIPAL_OPERATING_ORG } from "../../util/principal.js";
+import { PRINCIPAL_IS_SYSTEM, PRINCIPAL_OPERATING_ORG } from "../../util/principal.js";
 import type { AggregateIR, EventIR, ExprIR, SystemIR, TypeIR } from "../types/loom-ir.js";
 
 /** The prelude capability that marks an aggregate as tenant-scoped
@@ -89,6 +89,50 @@ export function buildRegistrySelfScopeFilter(
     },
     leftType: idType,
     resultType: { kind: "primitive", name: "bool" },
+  };
+}
+
+/** The registry's system read: `currentUser.isSystem == true &&
+ *  currentUser.<org> == ""` — the system principal in a frame with no org (a
+ *  timer tick, a reaction to a shared event) reads every registry row, so a
+ *  per-org job can iterate `Org.all()` (#7368 Q14).  Both halves read only the
+ *  principal, so every renderer folds the term to a constant per request; a
+ *  system principal acting for an org (a reaction to that org's event) carries
+ *  the org and keeps its own row only. */
+export function buildRegistrySystemRead(orgMember: string, orgType: TypeIR): ExprIR {
+  const bool: TypeIR = { kind: "primitive", name: "bool" };
+  const userShape: TypeIR = { kind: "entity", name: "__User__", declKind: "principal" };
+  const claim = (member: string, type: TypeIR): ExprIR => ({
+    kind: "member",
+    receiver: { kind: "ref", name: "currentUser", refKind: "current-user", type: userShape },
+    member,
+    receiverType: userShape,
+    memberType: type,
+  });
+  return {
+    kind: "binary",
+    op: "&&",
+    left: {
+      kind: "binary",
+      op: "==",
+      left: claim(PRINCIPAL_IS_SYSTEM, bool),
+      right: { kind: "literal", lit: "bool", value: "true" },
+      leftType: bool,
+      rightType: bool,
+      resultType: bool,
+    },
+    right: {
+      kind: "binary",
+      op: "==",
+      left: claim(orgMember, orgType),
+      right: { kind: "literal", lit: "string", value: "" },
+      leftType: orgType,
+      rightType: { kind: "primitive", name: "string" },
+      resultType: bool,
+    },
+    leftType: bool,
+    rightType: bool,
+    resultType: bool,
   };
 }
 

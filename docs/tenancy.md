@@ -775,11 +775,14 @@ names — a built-in prelude capability (`src/macros/prelude.ts`, next to
 single application. A registry
 row is visible to its own org only, plus a registry rule an author writes (see
 [the access reason](#the-access-reason-and-the-access-record)). Where the
-tenancy binds a membership, a caller also reads the row of every org they hold
-an active membership in, from any operating org: the registry's read filter is
+tenancy binds a membership, a caller also reads (never writes) the row of every
+org they hold an active membership in, from any operating org: the registry's read filter is
 `this.id == <operating org> || exists Member as m where m.user ==
 currentUser.id && m.tenantId == this.id && m.status == active`, and that
-`exists` looks past the membership's own tenant floor. An app that
+`exists` looks past the membership's own tenant floor. The system principal
+in a frame with no org (a timer tick, a reaction to a shared event) reads every
+registry row: the self-scope also admits `currentUser.isSystem` with an empty
+org. An app that
 wants a hierarchy of orgs keeps an ordinary field on the registry; it has no
 access meaning, and a parent org does not see its child orgs' rows.
 
@@ -1189,8 +1192,10 @@ no masked field, since no caller's mask applies to a broadcast
 (`loom.cross-tenant-event-ui`).
 
 A reaction to a timer tick or a shared event is **tenant-less**: it runs
-as the system principal with no tenant. It reads every tenant's rows under
-`ignoring tenantOwned`, and does tenant work — creates a tenant-owned row,
+as the system principal with no tenant, whichever org raised the event (its
+frame, the outbox row and the channel envelope all carry no org). It reads
+every registry row, so a per-org job iterates the registry, and every
+tenant's rows under `ignoring tenantOwned`, and does tenant work — creates a tenant-owned row,
 raises a tenant event, sends — only inside a tenant scope block
 (`loom.tenantless-tenant-work`):
 

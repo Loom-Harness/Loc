@@ -1,4 +1,4 @@
-import { descriptorFor } from "../../platform/metadata.js";
+import { descriptorFor, factsFor } from "../../platform/metadata.js";
 import { defaultErrorStatus, STRUCTURAL_CONFLICT_ERRORS } from "../../util/error-defaults.js";
 import { eventStreamUnionName } from "../../util/event-stream.js";
 import { plural, snake } from "../../util/naming.js";
@@ -77,6 +77,7 @@ import {
   buildDenyFilter,
   buildRegistryMemberRead,
   buildRegistrySelfScopeFilter,
+  buildRegistrySystemRead,
   isDenyFilter,
   TENANCY_SELF_SCOPE_ORIGIN,
   tenancyClaimBinding,
@@ -555,12 +556,28 @@ function applyRegistrySelfScope(m: EnrichedSubdomainIR, sys: SystemIR): Enriched
         // Incompatible claim type: derive nothing — IR validation rejects
         // the model (`loom.tenancy-claim-type-mismatch`).
         if (tenancy.claimField && tenancyClaimBinding(claimType) === "mismatch") return agg;
+        // The system principal in a frame with no org reads (and writes) every
+        // registry row (#7368 Q14); it renders where every host of the registry
+        // is a live target, so a frozen host keeps the scope it was locked with.
+        const selfScope = (r: typeof agg, ctxName: string): ExprIR => {
+          const own = buildRegistrySelfScopeFilter(r, member, claimType);
+          const hosts = sys.deployables.filter((d) => d.contextNames.includes(ctxName));
+          const live =
+            hosts.length > 0 && hosts.every((d) => factsFor(d.platform)?.frozen === false);
+          if (!live) return own;
+          return {
+            kind: "binary",
+            op: "||",
+            left: own,
+            right: buildRegistrySystemRead(member, claimType),
+            leftType: { kind: "primitive", name: "bool" },
+            rightType: { kind: "primitive", name: "bool" },
+            resultType: { kind: "primitive", name: "bool" },
+          };
+        };
         return {
           ...agg,
-          contextFilters: [
-            ...agg.contextFilters,
-            buildRegistrySelfScopeFilter(agg, member, claimType),
-          ],
+          contextFilters: [...agg.contextFilters, selfScope(agg, ctx.name)],
           contextFilterRefs: [...agg.contextFilterRefs, undefined],
           contextFilterOrigins: [...agg.contextFilterOrigins, TENANCY_SELF_SCOPE_ORIGIN],
         };
@@ -602,18 +619,20 @@ function applyRegistryMemberRead(m: EnrichedSubdomainIR, sys: SystemIR): Enriche
           if (x.kind === "exists" && x.ignoring !== undefined) widened = true;
         });
         if (widened) return agg;
-        const read = buildRegistryMemberRead(agg, membership, principalId);
-        if (!read) return agg;
-        const filters = [...agg.contextFilters];
-        filters[slot] = {
+        const or = (left: ExprIR, right: ExprIR): ExprIR => ({
           kind: "binary",
           op: "||",
-          left: prior,
-          right: read,
+          left,
+          right,
           leftType: bool,
           rightType: bool,
           resultType: bool,
-        };
+        });
+        const member = membership && buildRegistryMemberRead(agg, membership, principalId);
+        if (!member) return agg;
+        const widenedScope = or(prior, member);
+        const filters = [...agg.contextFilters];
+        filters[slot] = widenedScope;
         return {
           ...agg,
           contextFilters: filters,

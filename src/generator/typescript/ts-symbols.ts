@@ -46,6 +46,7 @@ const TS_SYM = {
   requireCurrentUser: tsNamed(authModule("middleware"), "requireCurrentUser"),
   EventOrigin: tsNamed(authModule("middleware"), "EventOrigin"),
   runAsEventOrigin: tsNamed(authModule("middleware"), "runAsEventOrigin"),
+  orglessOrigin: tsNamed(authModule("middleware"), "orglessOrigin"),
   systemPrincipalFor: tsNamed(authModule("middleware"), "systemPrincipalFor"),
   runInRowTenant: tsNamed(authModule("middleware"), "runInRowTenant"),
   withOpenApiSecurity: tsNamed(authModule("openapi-security"), "withOpenApiSecurity"),
