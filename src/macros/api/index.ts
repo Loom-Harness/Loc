@@ -93,6 +93,7 @@ export {
   httpStatus,
   idRef,
   ifLetStmt,
+  ifStmt,
   ignoring,
   invariant,
   letStmt,

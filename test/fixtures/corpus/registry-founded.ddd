@@ -7,6 +7,10 @@
 // A member reads the registry row of every org they hold an active membership
 // in, from any operating org (docs/tenancy.md → "The registry").
 //
+// With `founderRole:`, the membership writes the founding listener
+// (`MemberFounding`): an org founded with an owner invites that e-mail as its
+// first member, in the founder role; one founded with none invites nobody.
+//
 // The listener runs as the system principal in a frame with no org, where the
 // registry reads every org: it writes one `Founding` row per org `Org.all()`
 // returns there, the seeded orgs included.
@@ -23,7 +27,7 @@ system RegistryFounded {
   roles { admin grants [found, membersManage] }
 
   subdomain Core {
-    tenancy using Org { membership using Member(manage: membersManage, profileReaders: MemberProfileReader) }
+    tenancy using Org { membership using Member(manage: membersManage, profileReaders: MemberProfileReader, founderRole: admin) }
     permissions { found, membersManage }
     sensitivity { pii }
     context People has handlers {
@@ -37,6 +41,17 @@ system RegistryFounded {
         org: Org id
         owner: string?
         seen: Org id
+      }
+      // The founder's invite, as the membership's `MemberInvited` carried it.
+      aggregate InviteLog has crud {
+        email: string
+        role: string
+      }
+      workflow RecordInvite {
+        member: Member id
+        create(e: MemberInvited) by e.member {
+          let l = InviteLog.create(email: e.email, role: e.role)
+        }
       }
       criterion Named of Org = this.name != ""
       workflow RecordFounding {
@@ -128,5 +143,20 @@ system RegistryFounded {
   test e2e "a membership that has ended reads no row" against d {
     as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1", permissions: [] }
     expect(api.orgs.getById("00000000-0000-4000-8000-0000000000c3")).toThrow(404)
+  }
+
+  test e2e "founding an org with an owner invites them as its first member in the founder role" against d {
+    as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1", permissions: ["core.found"] }
+    let o = api.orgs.create({ name: "Umbrella", owner: "fay@umbrella.test" })
+    let sent = api.inviteLogs.all().items.where(l => l.email == "fay@umbrella.test")
+    expect(sent.length).toBe(1)
+    expect(sent.first().role).toBe("admin")
+  }
+
+  test e2e "an org founded with no owner invites nobody" against d {
+    as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1", permissions: ["core.found"] }
+    let before = api.inviteLogs.all().items.length
+    let o = api.orgs.create({ name: "Quiet" })
+    expect(api.inviteLogs.all().items.length).toBe(before)
   }
 }

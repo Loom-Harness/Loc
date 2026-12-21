@@ -44,6 +44,7 @@ import type {
   IdRef,
   IdType,
   IfLetStmt,
+  IfStmt,
   Invariant,
   LetStmt,
   LValue,
@@ -2235,6 +2236,20 @@ export function workflowCreate(
   attachGates(node, split.gates);
   body.forEach((s, i) => {
     setContainer(s, node, "body", i);
+  });
+  return node;
+}
+
+/** `if <cond> { … }` — a conditional block with no `else`. */
+export function ifStmt(cond: Expression, thenBody: Statement[]): IfStmt {
+  const origin = currentOrigin();
+  const node: IfStmt = tag(
+    mkAst<IfStmt>({ $type: "IfStmt", cond, thenBody, elseBody: [] }),
+    origin,
+  );
+  setContainer(cond, node, "cond");
+  thenBody.forEach((s, i) => {
+    setContainer(s, node, "thenBody", i);
   });
   return node;
 }

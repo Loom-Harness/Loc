@@ -31,7 +31,15 @@
       "route:GET /api/workflows/record_founding/instances/{id}": "getById",
       "route:GET /api/workflows/member_erase_everywhere/instances": "autoFindAll",
       "route:GET /api/workflows/member_erase_everywhere/instances/{id}": "getById",
-      "route:GET /api/me/memberships": "autoFindAll"
+      "route:GET /api/me/memberships": "autoFindAll",
+      "route:GET /api/workflows/record_invite/instances": "autoFindAll",
+      "route:GET /api/workflows/record_invite/instances/{id}": "getById",
+      "route:GET /api/workflows/member_founding/instances": "autoFindAll",
+      "route:GET /api/workflows/member_founding/instances/{id}": "getById",
+      "route:GET /api/invite_logs/{id}": "getById",
+      "route:POST /api/invite_logs": "create",
+      "route:POST /api/invite_logs/{id}/update": "crudishUpdate",
+      "route:DELETE /api/invite_logs/{id}": "destroy"
     }
   },
   "authzGate": {
@@ -63,8 +71,8 @@
   },
   "typing": {
     "ir-differs": {
-      "n": 3,
-      "why": "bare `null` literals (the membership erase operation's `email := null`, one synthesised beside it, and the invite's `email != null` precondition): the pass types them never?, the IR's untyped null literal carries the string placeholder"
+      "n": 4,
+      "why": "bare `null` literals (the membership erase operation's `email := null`, one synthesised beside it, the invite's `email != null` precondition, and the founding listener's `owner != null`): the pass types them never?, the IR's untyped null literal carries the string placeholder"
     },
     "unknown{no-rule}": {
       "n": 8,

@@ -41,6 +41,10 @@
 //   queryHandler MyMemberships(): H[] — the caller's own active memberships in
 //     every tenant (`ignoring tenantOwned`: the org switcher's feed); `routes`
 //     mounts it org-less, `route GET "/me/memberships" -> Ctx.MyMemberships`
+//   workflow HFounding — with `founderRole: F`, on <Registry>Founded: unless
+//     the org names no owner, `H.create(email: e.owner, role: F)` inside `with
+//     organizationContext.org = e.org { … }`, so the founder's invite is a row
+//     of the new org
 //   workflow HEraseEverywhere — on HUserErased, reads every membership of that
 //     user across tenants (`ignoring tenantOwned`) and runs `erase()` on each
 //     inside `with organizationContext.org = m.tenantId { … }`, the row's own tenant
@@ -78,6 +82,7 @@ import {
   field,
   forStmt,
   idRef,
+  ifStmt,
   ignoring,
   intLit,
   letStmt,
@@ -114,6 +119,7 @@ function names(host: string) {
     activeCriterion: `Active${host}OfUser`,
     feed: MEMBERSHIP_FEED_HANDLER,
     workflow: `${host}EraseEverywhere`,
+    founding: `${host}Founding`,
   };
 }
 
@@ -402,6 +408,36 @@ export default defineMacro({
         ),
       ]),
     ];
+    const founderRole = (ctx.args.founderRole as { name?: string } | undefined)?.name;
+    if (founderRole) {
+      const event = `${ctx.facts.tenancyRegistry}Founded`;
+      const founded = (member: string): Expression => memberAccess(nameRef("e"), member);
+      siblings.push(
+        workflowDecl(n.founding, [
+          field("org", idRef(ctx.facts.tenancyRegistry)),
+          workflowCreate(
+            [param("e", namedType(event))],
+            [
+              ifStmt(binaryExpr(founded("owner"), "!=", nullLit()), [
+                withStmt("organizationContext.org", founded("org"), [
+                  letStmt(
+                    "invite",
+                    memberAccess(nameRef(host.name), "create", {
+                      call: true,
+                      namedArgs: [
+                        { name: "email", value: founded("owner") },
+                        { name: "role", value: nameRef(founderRole) },
+                      ],
+                    }),
+                  ),
+                ]),
+              ]),
+            ],
+            { correlation: founded("org") },
+          ),
+        ]),
+      );
+    }
     return [...members, ...siblings.map((s) => ctx.sibling!(s))];
   },
 });
