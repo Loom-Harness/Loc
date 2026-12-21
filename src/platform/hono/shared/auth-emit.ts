@@ -605,7 +605,7 @@ function renderMiddleware(
         `  const homeUser: User = { ${claimsSpread}, operatingOrg: homeOrg };`,
         "  const frame = requestContext();",
         "  if (frame) frame.currentUser = homeUser;",
-        `  const operatingOrg = await orgContextFor(homeOrg, requestedOrgContext${admitsMember ? `, String(claims.${idField ?? "id"})` : ""});`,
+        `  const operatingOrg = await orgContextFor(homeOrg, requestedOrgContext${admitsMember ? `, String(claims.${idField ?? "id"}), homeUser` : ""});`,
         '  if (operatingOrg === null) return orgContextForbidden(c, requestedOrgContext ?? "", homeOrg);',
         ...(recordsAccess
           ? [
@@ -729,7 +729,7 @@ export function registerOrgRegistry(registry: OrgRegistry): void {
      : "no other org (this deployable does not host the registry),"
 }
  *  and \`null\` (refuse) otherwise — fail-closed. */
-async function orgContextFor(homeOrg: string, requested: string | undefined${admitsMember ? ", userId: string" : ""}): Promise<string | null> {
+async function orgContextFor(homeOrg: string, requested: string | undefined${admitsMember ? ", userId: string, principal: User" : ""}): Promise<string | null> {
   if (requested === undefined || requested === "") return homeOrg;
   ${named ? "" : 'if (homeOrg === "") return null;'}
   if (requested === homeOrg) return requested;
@@ -739,6 +739,10 @@ async function orgContextFor(homeOrg: string, requested: string | undefined${adm
       : admitsMember
         ? `if (orgRegistry === null) return null;
   if (await orgRegistry.canRead(requested)) return requested;
+  if (await orgRegistry.isMember(userId, requested)) return requested;
+  // An invite this request's verified e-mail claims is bound first, so the
+  // switch admits the caller into the org that just invited them.
+  if (!(await bindPendingInvites(principal))) return null;
   return (await orgRegistry.isMember(userId, requested)) ? requested : null;`
         : "return orgRegistry !== null && (await orgRegistry.canRead(requested)) ? requested : null;"
   }
@@ -825,12 +829,29 @@ export interface MembershipRoles {
   bind(userId: string, email: string, name: string | null): Promise<void>;
 }
 
-/** Binds \`currentUser.role\` to the caller's active membership in the operating
+${
+  admitsMember
+    ? `/** The invite bind the operating-org switch runs, registered by
+ *  \`membershipRoleMiddleware\`; unbound, no invite is claimed. */
+let pendingBinder: MembershipRoles["bind"] | null = null;
+
+/** Claim the invites addressed to the caller's verified e-mail; false when
+ *  there is nothing to claim them with. */
+async function bindPendingInvites(user: User): Promise<boolean> {
+  if (pendingBinder === null || user.isSystem === true) return false;
+  if (user.${bindEmail} == null || user.${bindVerified} !== true) return false;
+  await pendingBinder(String(user.${membershipIdField}), String(user.${bindEmail}), ${bindName});
+  return true;
+}
+
+`
+    : ""
+}/** Binds \`currentUser.role\` to the caller's active membership in the operating
  *  org; the token's own role claim is never read.  A caller with no active
  *  membership there is refused 403 (RFC 7807), whether or not the request reads
  *  the role, except on \`MEMBERSHIP_ROLE_EXEMPT_ROUTES\`. */
 export function membershipRoleMiddleware(roles: MembershipRoles) {
-  bindOrgRoleLookup((userId, org, handle) => roles.roleOf(userId, org, handle));
+  bindOrgRoleLookup((userId, org, handle) => roles.roleOf(userId, org, handle));${admitsMember ? "\n  pendingBinder = (userId, email, name) => roles.bind(userId, email, name);" : ""}
   return createMiddleware<{ Variables: { currentUser: User${accessVar} } }>(async (c, next) => {
     const user = c.get("currentUser");
     if (!user) {

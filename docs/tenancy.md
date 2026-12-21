@@ -68,7 +68,9 @@ system Billder {
   org-less routes outside the `/<org id>` prefix. The contract records the
   source as `x-tenant-source`, and `in { org: acme }` in a `test e2e` (`acme`
   is the label of a registry `seed` row, `Org acme { id: …, name: "Acme" }`) sends the org the way the target
-  deployable's source says. Header and path sources render on the reference
+  deployable's source says; `in { org: o }` also takes a `let` bound earlier in
+  the test (the record a create returned, or an id), so a test can act in an org
+  it founded. Header and path sources render on the reference
   pair (node) and are refused on frozen targets
   (`loom.target-frozen-unsupported`). A backend deployable that serves
   tenant data (hosts a `tenantOwned` aggregate or the registry) and declares
