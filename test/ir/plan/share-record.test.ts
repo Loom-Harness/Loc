@@ -129,10 +129,7 @@ describe("widening is a share record or the registry rung (rows 997, 1004)", () 
     expect(doc[0]).toMatch(
       /^loom.policy-cross-tenant-unanchored .*without an `exists` over a share record/,
     );
-    const org = await errors(
-      "aggregate AccessRecord is tenantOwned, accessRecord { }",
-      "allow read on Org as o where o.steward == currentUser.tenantId",
-    );
+    const org = await errors("", "allow read on Org as o where o.steward == currentUser.tenantId");
     expect(org).toHaveLength(1);
     expect(org[0]).toMatch(/^loom.policy-cross-tenant-unanchored .*the registry rung/);
   });

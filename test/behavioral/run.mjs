@@ -459,6 +459,12 @@ async function runCase(c) {
         /export function createChannelTransports\b/.test(readFileSync(channelsPath, "utf8")) &&
         existsSync(bootPath)) ||
       relayBoot;
+    // The operating-org switch gate reads the registry and writes the access
+    // record through what `bootApp` binds (`registerOrgRegistry`,
+    // `registerAccessRecorder`); booted through `createApp` alone it admits no
+    // foreign org.  Such a deployable boots like its entrypoint too.
+    const registryBoot =
+      existsSync(bootPath) && /\bregisterOrgRegistry\(/.test(readFileSync(bootPath, "utf8"));
     // The outbox a channel-bound deployable's relay drains: its table as the
     // generated schema names it, its pending rows as every backend selects them.
     // `host/schema.ts` is the barrel over the contexts' and the platform's
@@ -474,7 +480,7 @@ async function runCase(c) {
     writeFileSync(entry, entrySource({
       deplDir, e2eFile, unitFiles, traceFile, serviceSlugs, authMode, bearerToken, unauthorizedToken,
       authzLadder: AUTHZ_LADDERS[c.name] ?? null,
-      seedFile, mountsFiles, channelBoot, outboxDrain,
+      seedFile, mountsFiles, channelBoot: channelBoot || registryBoot, outboxDrain,
     }));
     await build({ entryPoints: [entry], outfile: bundle, bundle: true, platform: "node", format: "esm", target: "node20", packages: "external", logLevel: "warning" });
     // A gated broker counts the backend's boot from here (the worker boots it).

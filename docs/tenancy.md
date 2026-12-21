@@ -20,7 +20,6 @@ Design record: [`proposals/multi-tenancy-design-note.md`](https://github.com/Loo
 > **Target (coming).** The rest of this page describes the compiler as it is. The destination, with its status column, is [`target-language.md`](target-language.md) section 8:
 > - A system may declare several tenancies; a context names the one it joins (`has multitenancy(Labs)`), and a deployable serves one tenancy.
 > - One word, tenant: the operating tenant is `currentTenant` (`with currentTenant = x { … }`), the switch header `x-tenant-context`, the caller field `operatingTenant`, and a test names its tenant with `in { tenant: … }`.
-> - `AccessRecord` is built in, like `DeadLetter`: the author writes only its read gate.
 > - The sharing macro is `has sharing` / `has sharing(partners: Partner)`.
 
 ## Surface
@@ -1042,7 +1041,6 @@ permission:
 
 ```ddd
 aggregate Org has crud { name: string }
-aggregate AccessRecord is tenantOwned, accessRecord { }
 
 criterion Any of Customer = this.name != ""
 queryHandler EveryOrgCustomers(): Customer[] requires currentUser.permissions.contains(support) {
@@ -1377,25 +1375,30 @@ A switch of the operating org to **an org other than the caller's home org**
 needs a reason and leaves a record. Which switches can reach another org is the
 registry's read scope: the switch admits an org the caller can read there, and
 the registry rung (`allow on <Registry> when …`) lets the callers its `when`
-admits read, and so switch into, every org. A system with the rung must
-declare an aggregate that implements the prelude
-capability `accessRecord` (`loom.access-record-required`), is `tenantOwned`
-(`loom.access-record-not-tenant-owned`) and lives in the registry's context
-(`loom.access-record-wrong-context`), because the gate writes it where the
-registry is hosted.
+admits read, and so switch into, every org. Where the rung exists, the
+registry's context carries the built-in `AccessRecord`, like `DeadLetter`:
+nothing is declared, and the author writes only its read gate.
 
 ```ddd
 aggregate Org has crud { name: string }
-aggregate AccessRecord is tenantOwned, accessRecord { }
 policy {
   allow on Org when currentUser.role == support
   read AccessRecord requires currentUser.role == admin || currentUser.role == support
 }
+queryHandler Accesses(): AccessRecordResponse paged {
+  let r = AccessRecords.all()
+  return r
+}
 ```
 
-`accessRecord` contributes `actor` (the caller's id), `reason`, `firstSeen`,
-`lastSeen` and `count`, all `managed`; the operating org is the row's tenant.
-Who reads the records is the author's own `policy`, as above.
+`AccessRecord` has `actor` (the caller's id), `reason`, `firstSeen`,
+`lastSeen` and `count`; the operating org is the row's tenant. Its rows are
+the switch gate's: Loom code never writes one (`loom.builtin-readonly`). Until
+a `policy { read AccessRecord requires … }` line names who reads them, every
+read of them answers 403, whatever the `enforcement:`. It is read like any
+aggregate: its derived list and by-id routes (`GET /api/access_records`), or
+`AccessRecords.all()` in a handler, as above. Writing `is accessRecord` on an
+aggregate is `loom.access-record-builtin`.
 
 On node the auth middleware, after it admits the switch and before any handler
 runs:
@@ -1435,18 +1438,17 @@ if (operatingOrg !== homeOrg) {
 The write is one transaction: an advisory lock on the (org, actor, reason, UTC
 day) key, an `UPDATE` of the day's row, and an `INSERT` only when the `UPDATE`
 found none. The row has no unique index to arbitrate on, so the lock is what
-keeps two concurrent first switches from making two rows. Fields of the host the
-capability does not provide must be optional or defaulted, since the gate writes
-the row directly. An in-system call forwards `x-access-reason` with
-`x-org-context`. The frozen backends refuse the aggregate
-(`loom.target-frozen-unsupported`). The runtime proof is the `accessRecord` case of
-the node `org-context` leg of `tenancy-e2e` (`npm run test:tenancy-org-context`).
+keeps two concurrent first switches from making two rows. An in-system call
+forwards `x-access-reason` with `x-org-context`. The frozen backends refuse the
+registry rung that writes it (`loom.target-frozen-unsupported`). The
+`access-record` and `access-record-ungated` corpus fixtures switch with
+`in { org: …, reason: … }` in their `test e2e` blocks; the refused-reason arms,
+the home-org switch and concurrency are the `accessRecord` case of the node
+`org-context` leg of `tenancy-e2e` (`npm run test:tenancy-org-context`).
 
 | Code | When |
 |---|---|
-| `loom.access-record-required` | the registry has a read rung and no aggregate implements `accessRecord` |
-| `loom.access-record-not-tenant-owned` | the `accessRecord` aggregate is not `tenantOwned` |
-| `loom.access-record-wrong-context` | the `accessRecord` aggregate is not in the registry's context |
+| `loom.access-record-builtin` | an aggregate is written `is accessRecord`: the access record is the built-in `AccessRecord` |
 
 ## Who acted, in a tenant's history
 

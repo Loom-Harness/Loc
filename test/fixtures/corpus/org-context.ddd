@@ -46,8 +46,8 @@ system OrgContext {
       }
 
       // The registry rung lets a caller operate in an org other than its home
-      // org, so the system records each such switch (`x-access-reason`).
-      aggregate AccessRecord is tenantOwned, accessRecord { }
+      // org, so each such switch writes the built-in `AccessRecord`
+      // (`x-access-reason`).
       policy { read AccessRecord requires currentUser.role == admin }
 
       // Who may found a tenant: the registry's create is the root-org create.

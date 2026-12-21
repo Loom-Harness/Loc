@@ -1,0 +1,14 @@
+{
+  "title": "The built-in `AccessRecord` before its gate \u2014 every read of it is refused (403) until a `policy` line gates it, while the switch still writes it",
+  "doc": "tenancy",
+  "backends": [
+    "node"
+  ],
+  "frozenRefused": [
+    "dotnet",
+    "java",
+    "python",
+    "vanilla"
+  ],
+  "note": "The switch gate and the built-in are rendered on node only, so the frozen backends refuse the registry rung (`loom.target-frozen-unsupported`).  `access-record` is the same system with the gate."
+}

@@ -48,8 +48,9 @@ describe("organizationContext — the accepted model", () => {
     const diags = (await validate(on("node"))).diagnostics.filter((d) => d.severity === "error");
     expect(diags.map((d) => `${d.code}: ${d.message}`)).toEqual([]);
   });
-  // The fixture declares an `accessRecord`, a construct added after the freeze:
-  // the frozen backends refuse it, and that refusal is their only error.
+  // The fixture's registry rung writes the built-in access record, a construct
+  // added after the freeze: the frozen backends refuse it, and that refusal is
+  // their only error.
   for (const platform of ["dotnet", "java", "python", "elixir"]) {
     it(`the corpus fixture is refused on frozen ${platform} by the freeze alone`, async () => {
       const errors = (await validate(on(platform))).diagnostics.filter(

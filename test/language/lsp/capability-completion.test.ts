@@ -37,7 +37,6 @@ system D { subdomain M { context C {
         "tenantRegistry",
         "versioned",
         "appendOnly",
-        "accessRecord",
         "changeAudited",
         "orgScoped",
       ],

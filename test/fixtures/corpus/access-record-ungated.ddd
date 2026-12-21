@@ -1,0 +1,63 @@
+// The built-in `AccessRecord` before its gate — a read of it is refused (403)
+// until a `policy { read AccessRecord requires … }` line names who may read
+// it, as for every built-in.  The switch still writes the record: the gate
+// guards the read, never the write.  `access-record.ddd` is the same system
+// with the gate.
+system UngatedAccessRecords {
+  roles { support admin }
+  user { id: string  tenantId: string  role: string }
+
+  subdomain Core {
+    tenancy using Org
+    context Books has handlers {
+      aggregate Account is tenantOwned has crud {
+        label: string
+      }
+      aggregate Org has crud {
+        name: string
+      }
+
+      seed default raw {
+        Org acme { id: "00000000-0000-4000-8000-0000000000a1", name: "Acme" }
+        Org globex { id: "00000000-0000-4000-8000-0000000000b2", name: "Globex" }
+      }
+
+      // The built-in access record, read through the ordinary repository.
+      queryHandler Accesses(): AccessRecordResponse paged {
+        let r = AccessRecords.all()
+        return r
+      }
+
+      policy {
+        allow on Org when currentUser.role == support
+        write Org requires currentUser.role == admin
+      }
+    }
+  }
+
+  api BooksApi has routes(of: Core) {
+    route GET "/access" -> Books.Accesses
+  }
+  storage primary { type: postgres }
+  resource booksState { for: Books, kind: state, use: primary }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Books]
+    dataSources: [booksState]
+    serves: BooksApi
+    port: 4000
+    auth: required
+    tenant: user.tenantId
+  }
+
+  test e2e "no one reads the access records before a gate names who may" against d {
+    as { id: "sam", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "support" }
+    in { org: globex, reason: "ticket 4711" }
+    expect(api.accounts.all().total).toBe(0)
+    expect(api.books.accesses()).toThrow(403)
+
+    as { id: "gina", tenantId: "00000000-0000-4000-8000-0000000000b2", role: "admin" }
+    in { org: globex }
+    expect(api.books.accesses()).toThrow(403)
+  }
+}

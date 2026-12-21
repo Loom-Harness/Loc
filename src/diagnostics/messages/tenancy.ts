@@ -215,25 +215,12 @@ export const messages = {
     `aggregate '${p.name}' is bound by \`partnership using\` but is not \`tenantOwned\`: a partnership is one row ` +
     `in each of the two orgs.  Add \`with tenantOwned\` to '${p.name}'.`,
   // ----------------------------------------------------------------------
-  // `accessRecord` — src/ir/validate/checks/access-record-checks.ts
+  // The built-in `AccessRecord` — src/macros/expander.ts
   // ----------------------------------------------------------------------
-  "loom.access-record-required": (p: { registry: unknown }) =>
-    `the tenancy registry '${p.registry}' has a read rung (\`allow on ${p.registry} when …\`), so a caller it admits may switch the ` +
-    `operating org to an org other than its home org, and no aggregate records those switches.  ` +
-    `Declare one: \`aggregate AccessRecord is tenantOwned, accessRecord { }\`, with a \`policy { read AccessRecord ` +
-    `requires … }\` that names who may read it.`,
-  "loom.access-record-not-tenant-owned": (p: { name: unknown }) =>
-    `aggregate '${p.name}' is an \`accessRecord\` but not \`tenantOwned\`: the record is written in the org the caller ` +
-    `switched into, and that org is the row's tenant.  Add \`is tenantOwned\`, or drop \`accessRecord\`.`,
-  "loom.access-record-wrong-context": (p: {
-    name: unknown;
-    context: unknown;
-    registry: unknown;
-    registryContext: unknown;
-  }) =>
-    `aggregate '${p.name}' is an \`accessRecord\` in context '${p.context}', but the tenancy registry '${p.registry}' ` +
-    `is in '${p.registryContext}': the switch gate writes the record on the deployable that hosts the registry.  ` +
-    `Move '${p.name}' into '${p.registryContext}'.`,
+  "loom.access-record-builtin": (p: { name: unknown }) =>
+    `'${p.name}' is written \`is accessRecord\`, but the access record is built in: \`AccessRecord\` exists ` +
+    `in the tenancy registry's context wherever the registry rung lets a caller switch into a foreign org, and ` +
+    `the switch gate writes it.  Drop the declaration and gate its read: \`policy { read AccessRecord requires … }\`.`,
   "loom.share-host-bypass": (p: {
     deployable: unknown;
     projection: unknown;

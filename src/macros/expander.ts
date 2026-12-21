@@ -70,7 +70,11 @@ import {
 import { CAPABILITIES_TAG, FILTER_ORIGIN_TAG } from "../util/capability-tag.js";
 import { snake } from "../util/naming.js";
 import { PLANNED_MACRO_NAMES } from "../util/planned-builtin-names.js";
-import { ORG_CONTEXT_ACCESSOR, ORG_CONTEXT_ORG } from "../util/principal.js";
+import {
+  ACCESS_RECORD_CAPABILITY,
+  ORG_CONTEXT_ACCESSOR,
+  ORG_CONTEXT_ORG,
+} from "../util/principal.js";
 import { ROW_VERSION_COLUMN, ROW_VERSION_FIELD } from "../util/row-version.js";
 import { readArgBool, readArgInt, readArgRef, readArgRefs, readArgString } from "./api/_read.js";
 import type { MacroDefinition, OriginToken, ParamSpec, ParamType, RefKinds } from "./api/define.js";
@@ -848,10 +852,15 @@ function expandOneCall(
       return;
     }
     if (word === "is") {
+      // The access record is a built-in the switch gate writes; an authored
+      // aggregate carrying it would hold fields nothing fills.
+      const builtin = name === ACCESS_RECORD_CAPABILITY;
       recordDiagnostic(doc, {
         severity: "error",
-        code: "loom.unknown-capability",
-        message: diagMessage("loom.unknown-capability", { cap: name }),
+        code: builtin ? "loom.access-record-builtin" : "loom.unknown-capability",
+        message: builtin
+          ? diagMessage("loom.access-record-builtin", { name: host.name ?? "" })
+          : diagMessage("loom.unknown-capability", { cap: name }),
         node: call,
         property: "name",
       });

@@ -1,5 +1,5 @@
-// Phase ⑥ — the compiler-derived reads fail CLOSED under `denyByDefault`
-// (mission M-T3.19).
+// Phase ⑥ — the compiler-derived reads fail CLOSED under `denyByDefault`,
+// and a built-in aggregate's reads fail closed under every enforcement.
 //
 // Every concrete aggregate serves a list read (`GET /<aggs>`, backed by the
 // repository find `all` — usually the one `ensureFindAll` injects) and a by-id
@@ -27,20 +27,28 @@ import { DEFAULT_DENY_GATE, defaultDenyGuardedContexts } from "../util/read-gate
 
 export function applyDefaultDenyReads(m: EnrichedSubdomainIR, sys: SystemIR): EnrichedSubdomainIR {
   const guarded = defaultDenyGuardedContexts(sys);
-  if (guarded.size === 0) return m;
   return {
     ...m,
     contexts: m.contexts.map((c) => {
-      if (!guarded.has(c.name)) return c;
-      const repositories = c.repositories.map((r) => ({
-        ...r,
-        readsDefaultDenied: true,
-        finds: r.finds.map((f) =>
-          f.name === "all" && !f.requires
-            ? { ...f, requires: DEFAULT_DENY_GATE(), defaultDenied: true }
-            : f,
-        ),
-      }));
+      // A built-in aggregate's rows are the runtime's: whatever the
+      // enforcement, a read of one is refused until a `policy` line gates it.
+      const builtins = new Set(c.aggregates.filter((a) => a.builtin).map((a) => a.name));
+      const denies = (aggregateName: string): boolean =>
+        guarded.has(c.name) || builtins.has(aggregateName);
+      if (!c.repositories.some((r) => denies(r.aggregateName))) return c;
+      const repositories = c.repositories.map((r) =>
+        denies(r.aggregateName)
+          ? {
+              ...r,
+              readsDefaultDenied: true as const,
+              finds: r.finds.map((f) =>
+                f.name === "all" && !f.requires
+                  ? { ...f, requires: DEFAULT_DENY_GATE(), defaultDenied: true }
+                  : f,
+              ),
+            }
+          : r,
+      );
       const ctx = { aggregates: c.aggregates, repositories };
       return {
         ...c,

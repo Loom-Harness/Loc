@@ -205,11 +205,4 @@ export const ARG_ROWS: Readonly<Record<string, ArgRow>> = {
       "zzzNotAParam",
     ),
   },
-  accessRecord: {
-    resolves: "loom.macro-arg-unknown",
-    fixture: fx(
-      `system S { user { id: guid  tenantId: string  role: string } subdomain M { tenancy using Org context C { aggregate Org is tenantRegistry has crud { name: string } aggregate Note is tenantOwned has crud { text: string } aggregate AccessLog is tenantOwned, accessRecord(zzzNotAParam: 1) { } policy { write Org requires currentUser.tenantId == "root" } } } }`,
-      "zzzNotAParam",
-    ),
-  },
 };

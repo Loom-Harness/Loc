@@ -1,23 +1,20 @@
-// `accessRecord` — a switch of the operating org (`x-org-context`) to an org
-// other than the caller's home org needs a reason (`x-access-reason`) and
-// leaves a record in the operating org.
+// The built-in `AccessRecord` — a switch of the operating org (`x-org-context`)
+// to an org other than the caller's home org needs a reason
+// (`x-access-reason`) and leaves a record in the operating org.
 //
 //   - `Org` is the flat tenant registry.  The registry rung `allow on Org
-//     when …` lets a support caller read — and so switch into — every org.  A switch to
-//     the home org needs no reason and writes nothing.
-//   - `AccessRecord` implements `accessRecord`: per actor, reason and UTC day
-//     the gate writes one row in the operating org (first and last time seen,
-//     and a count).  It is `tenantOwned`, so the operating org is the row's
-//     tenant, and the author's read gate decides who reads it: the org's
-//     admins and support.
-//   - Without such an aggregate the system is refused
-//     (`loom.access-record-required`).
+//     when …` lets a support caller read — and so switch into — every org.  A
+//     switch to the home org needs no reason and writes nothing.
+//   - `AccessRecord` is built in: nothing declares it.  Per actor, reason and
+//     UTC day the gate writes one row in the operating org (first and last
+//     time seen, and a count); the operating org is the row's tenant.
+//   - The author writes only its read gate.  Until one exists a read of it is
+//     refused (403), like `DeadLetter`; here the org's admins and support read it.
 //
-// The header is a request fact the `test e2e` vocabulary cannot set, so the
-// runtime half is the booted `accessRecord` case of the node `tenancy-org-context` leg of tenancy-e2e.
+// `in { org: …, reason: … }` sends the switch and its reason.
 system AccessRecords {
-  roles { support admin }
-  user { id: guid  tenantId: string  role: string }
+  roles { support admin clerk }
+  user { id: string  tenantId: string  role: string }
 
   subdomain Core {
     tenancy using Org
@@ -25,12 +22,20 @@ system AccessRecords {
       aggregate Account is tenantOwned has crud {
         label: string
       }
-      // Populated out of band: the switch gate writes it, no request creates one.
-      aggregate AccessRecord is tenantOwned, accessRecord { }
       aggregate Org has crud {
         name: string
       }
 
+      seed default raw {
+        Org acme { id: "00000000-0000-4000-8000-0000000000a1", name: "Acme" }
+        Org globex { id: "00000000-0000-4000-8000-0000000000b2", name: "Globex" }
+      }
+
+      // The built-in access record, read through the ordinary repository.
+      queryHandler Accesses(): AccessRecordResponse paged {
+        let r = AccessRecords.all()
+        return r
+      }
 
       policy {
         // Support reads every org's registry row, so may switch into any org.
@@ -43,7 +48,9 @@ system AccessRecords {
     }
   }
 
-  api BooksApi has routes(of: Core)
+  api BooksApi has routes(of: Core) {
+    route GET "/access" -> Books.Accesses
+  }
   storage primary { type: postgres }
   resource booksState { for: Books, kind: state, use: primary }
   deployable d {
@@ -54,5 +61,31 @@ system AccessRecords {
     port: 4000
     auth: required
     tenant: user.tenantId
+  }
+
+  test e2e "a switch into a foreign org writes one record per reason and day" against d {
+    // Support from Acme enters Globex twice for one reason, once for another.
+    as { id: "sam", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "support" }
+    in { org: globex, reason: "ticket 4711" }
+    expect(api.accounts.all().total).toBe(0)
+    expect(api.accounts.all().total).toBe(0)
+    in { org: globex, reason: "ticket 4712" }
+    expect(api.accounts.all().total).toBe(0)
+
+    // Globex's admin reads the records at home: one row per reason.
+    as { id: "gina", tenantId: "00000000-0000-4000-8000-0000000000b2", role: "admin" }
+    in { org: globex }
+    let records = api.books.accesses()
+    expect(records.total).toBe(2)
+
+    // A clerk is not admitted by the gate.
+    as { id: "carl", tenantId: "00000000-0000-4000-8000-0000000000b2", role: "clerk" }
+    in { org: globex }
+    expect(api.books.accesses()).toThrow(403)
+
+    // Acme was only left, never entered: its admin reads no record.
+    as { id: "ada", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "admin" }
+    in { org: acme }
+    expect(api.books.accesses().total).toBe(0)
   }
 }
