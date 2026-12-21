@@ -8,6 +8,10 @@
 // the request happened to arrive in.  The registry is exempt: each of its rows
 // is an org, and the role there is the caller's role in that row's org.
 //
+// A create of the registry founds an org, so no org exists yet to operate in,
+// and where a membership aggregate makes `currentUser.role` the caller's role
+// in an org, none exists to hold a role in: its own gate reads the token only.
+//
 // The same holds for the other rows that can have no org:
 //   - the instances of a workflow some `create` entry starts from a tenant-less
 //     frame (a timer tick or a shared event, `tenantlessBodies`): its
@@ -21,9 +25,11 @@ import { diagMessage } from "../../../diagnostics/messages.js";
 import { DEAD_LETTER } from "../../../util/builtin-type-names.js";
 import { PRINCIPAL_ROLE } from "../../../util/principal.js";
 import { aggregateIsOrgless } from "../../plan/event-org.js";
+import { membershipRole } from "../../plan/membership-role.js";
 import { tenantlessBodies } from "../../plan/tenant-scope.js";
 import type { AggregateIR, BoundedContextIR, ExprIR, SystemIR } from "../../types/loom-ir.js";
-import { callerGates } from "../../util/op-gates.js";
+import { canonicalCreate } from "../../util/canonical-lifecycle.js";
+import { callerGates, lifecycleGates } from "../../util/op-gates.js";
 import { isOrgContextRead } from "../../util/org-context.js";
 import { eventOrg } from "../../util/tenant-stance.js";
 import { walkExprDeep } from "../../util/walk.js";
@@ -102,6 +108,32 @@ export function validateOrglessGates(sys: SystemIR, diags: LoomDiagnostic[]): vo
             message: diagMessage("loom.tenancy-orgless-gate", { name: agg.name, site, read }),
             source: `${ctx.name}/${agg.name}`,
             origin: agg.origin,
+          });
+        }
+      }
+      const registry = ctx.aggregates.find((a) => a.name === sys.tenancy?.registryName);
+      // Without a membership aggregate `currentUser.role` is a token claim,
+      // which a founding gate may read.
+      const membered = membershipRole(sys) !== undefined;
+      if (registry) {
+        const creates = new Set(
+          [canonicalCreate(registry), ...(registry.creates ?? [])].filter((c) => c != null),
+        );
+        for (const create of creates) {
+          const read = lifecycleGates(create)
+            .map((g) => orgRead(g.expr))
+            .find((r) => r === "organizationContext.org" || (r !== undefined && membered));
+          if (!read) continue;
+          diags.push({
+            severity: "error",
+            code: "loom.tenancy-orgless-gate",
+            message: diagMessage("loom.tenancy-orgless-gate#registry-create", {
+              registry: registry.name,
+              create: create.name,
+              read,
+            }),
+            source: `${ctx.name}/${registry.name}.${create.name}`,
+            origin: create.origin ?? registry.origin,
           });
         }
       }
