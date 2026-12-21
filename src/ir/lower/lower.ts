@@ -640,14 +640,6 @@ function lowerProjectBody(models: ReadonlyArray<Model>): RawLoomModel {
  *  is left to the validator. */
 export function mergeLoomModels(models: RawLoomModel[]): RawLoomModel {
   if (models.length === 1) return models[0]!;
-  const merged = mergedLoomModel(models);
-  setDeclaredPlurals(
-    new Map(merged.language.flatMap((t) => (t.plural ? [[t.name, t.plural] as const] : []))),
-  );
-  return merged;
-}
-
-function mergedLoomModel(models: RawLoomModel[]): RawLoomModel {
   return {
     systems: models.flatMap((m) => m.systems),
     contexts: models.flatMap((m) => m.contexts),

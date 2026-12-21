@@ -20,6 +20,13 @@ function isBlank(s: string): bool = s.trim().length == 0
 // ---------------------------------------------------------------------------
 // Traceability artifacts (sit above the model).
 // ---------------------------------------------------------------------------
+language Ubiquitous {
+  term Person {
+    plural: People
+    description: "Someone who places or receives orders."
+  }
+}
+
 requirement US-001 {
     type: UserStory
     title: "An engineer can register a project and run a pipeline"

@@ -1,7 +1,7 @@
 import { descriptorFor } from "../../platform/metadata.js";
 import { defaultErrorStatus, STRUCTURAL_CONFLICT_ERRORS } from "../../util/error-defaults.js";
 import { eventStreamUnionName } from "../../util/event-stream.js";
-import { plural, snake } from "../../util/naming.js";
+import { plural, setDeclaredPlurals, snake } from "../../util/naming.js";
 import { PRINCIPAL_OPERATING_ORG } from "../../util/principal.js";
 import { isKeyLookupOp, retrievalBaseName } from "../../util/repository-contract.js";
 import { defaultInterfaceFor } from "../../util/source-types.js";
@@ -140,6 +140,11 @@ import { applyShareGates } from "./share-gates.js";
 // ---------------------------------------------------------------------------
 
 export function enrichLoomModel(loom: RawLoomModel): EnrichedLoomModel {
+  // The merged model carries every file's dictionary; install it before any
+  // emitter names an aggregate's plural.
+  setDeclaredPlurals(
+    new Map(loom.language.flatMap((t) => (t.plural ? [[t.name, t.plural] as const] : []))),
+  );
   // Root-level VOs / enums are visible from every context as an
   // implicit shared kernel (see docs/multi-file-source.md).  We fold
   // them into each context's effective VO / enum list so every
