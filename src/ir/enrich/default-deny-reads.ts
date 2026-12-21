@@ -1,5 +1,6 @@
-// Phase ⑥ — the compiler-derived reads fail CLOSED under `denyByDefault`
-// (mission M-T3.19).
+// Phase ⑥ — the compiler-derived reads fail CLOSED under `denyByDefault`,
+// and a `refusedUntilGated` built-in's reads (`AccessRecord`) fail closed under
+// every enforcement.
 //
 // Every concrete aggregate serves a list read (`GET /<aggs>`, backed by the
 // repository find `all` — usually the one `ensureFindAll` injects) and a by-id
@@ -21,26 +22,39 @@
 // `loom.default-deny-by-id-ungated`) and tells the author which declaration
 // restores access.
 
+import { builtinDescriptor } from "../../util/builtin-aggregates.js";
 import type { EnrichedSubdomainIR, QueryHandlerIR, SystemIR } from "../types/loom-ir.js";
 import { type HandlerActionContext, handlerAction } from "../util/handler-action.js";
 import { DEFAULT_DENY_GATE, defaultDenyGuardedContexts } from "../util/read-gates.js";
 
 export function applyDefaultDenyReads(m: EnrichedSubdomainIR, sys: SystemIR): EnrichedSubdomainIR {
   const guarded = defaultDenyGuardedContexts(sys);
-  if (guarded.size === 0) return m;
   return {
     ...m,
     contexts: m.contexts.map((c) => {
-      if (!guarded.has(c.name)) return c;
-      const repositories = c.repositories.map((r) => ({
-        ...r,
-        readsDefaultDenied: true,
-        finds: r.finds.map((f) =>
-          f.name === "all" && !f.requires
-            ? { ...f, requires: DEFAULT_DENY_GATE(), defaultDenied: true }
-            : f,
-        ),
-      }));
+      // A built-in whose descriptor says so is refused until a `policy` line
+      // gates it, whatever the enforcement.
+      const builtins = new Set(
+        c.aggregates
+          .filter((a) => a.builtin && builtinDescriptor(a.name).refusedUntilGated)
+          .map((a) => a.name),
+      );
+      const denies = (aggregateName: string): boolean =>
+        guarded.has(c.name) || builtins.has(aggregateName);
+      if (!c.repositories.some((r) => denies(r.aggregateName))) return c;
+      const repositories = c.repositories.map((r) =>
+        denies(r.aggregateName)
+          ? {
+              ...r,
+              readsDefaultDenied: true as const,
+              finds: r.finds.map((f) =>
+                f.name === "all" && !f.requires
+                  ? { ...f, requires: DEFAULT_DENY_GATE(), defaultDenied: true }
+                  : f,
+              ),
+            }
+          : r,
+      );
       const ctx = { aggregates: c.aggregates, repositories };
       return {
         ...c,

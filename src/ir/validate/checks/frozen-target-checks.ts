@@ -27,7 +27,7 @@ import {
 } from "../../../util/post-freeze-constructs.js";
 import { QUEUE_STATS_VERB } from "../../../util/queue-stats.js";
 import { builtinNamesIn, withBuiltinsWhereLive } from "../../enrich/builtin-hosting.js";
-import { accessRecord } from "../../plan/access-record.js";
+import { switchLeavesHomeOrg } from "../../plan/access-record.js";
 import {
   effectivePermissions,
   isPrincipalPermissionsRead,
@@ -66,6 +66,7 @@ import { bytesType } from "../../util/bytes-type.js";
 import { contextDatabase, databasesOf } from "../../util/databases.js";
 import { answersPerArm, type EntryResult, entryResult } from "../../util/entry-result.js";
 import { forEachContextExpr, forEachUiExpr } from "../../util/model-exprs.js";
+import { registryContextName } from "../../util/org-context.js";
 import { uiSignOutHosts } from "../../util/sign-out-effect.js";
 import { isPrincipalRoleRead } from "../../util/system-principal.js";
 import { bodyUsesPrimitive } from "../../util/uses-primitive.js";
@@ -732,14 +733,16 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
   },
   "aggregate:accessRecord@context": {
     label: "an access record (a reason for a switch outside the top org, and the record it writes)",
+    // The registry rung lets a caller switch into a foreign org, and every such
+    // switch writes the built-in `AccessRecord`, which only a live backend serves.
     backend: (ctx, sys) => {
-      const plan = accessRecord(sys);
-      if (plan === undefined || plan.context.name !== ctx.name) return [];
+      if (ctx.name !== registryContextName(sys) || !switchLeavesHomeOrg(sys)) return [];
+      const registry = sys.tenancy?.registryName as string;
       return [
         {
-          what: `aggregate '${plan.aggregate.name}'`,
-          source: `${ctx.name}/${plan.aggregate.name}`,
-          origin: plan.aggregate.origin,
+          what: `the registry rung on '${registry}' (it writes the built-in AccessRecord)`,
+          source: `${ctx.name}/${registry}`,
+          origin: ctx.aggregates.find((a) => a.name === registry)?.origin,
         },
       ];
     },

@@ -16,6 +16,9 @@
 // Pure data, zero dependencies beyond the name lists.
 
 import {
+  ACCESS_RECORD,
+  ACCESS_RECORD_RESPONSE,
+  ACCESS_RECORDS,
   AUDIT_ENTRIES,
   AUDIT_ENTRY_AGGREGATE,
   AUDIT_ENTRY_RESPONSE,
@@ -102,6 +105,9 @@ export interface BuiltinAggregate {
   /** Capabilities its declaration carries (prelude names): `appendOnly` makes
    *  its save refuse every update and delete. */
   readonly capabilities: readonly string[];
+  /** Its reads are refused (403) until a `policy { read <Name> requires … }`
+   *  line gates them, whatever the system's `enforcement:`. */
+  readonly refusedUntilGated?: true;
   readonly fields: readonly BuiltinField[];
   readonly operations: readonly BuiltinOperation[];
 }
@@ -284,8 +290,66 @@ export const AUDIT_STORE: BuiltinAggregate = {
   operations: [],
 };
 
+/** The access record: what a switch of the operating org into an org other
+ *  than the caller's home org leaves behind, in the operating org's own
+ *  `access_records` table.  One row per actor, reason and UTC day: the switch
+ *  gate inserts the day's first row and moves `lastSeen` and `count` on every
+ *  repeat. */
+export const ACCESS_RECORD_AGGREGATE: BuiltinAggregate = {
+  name: ACCESS_RECORD,
+  repository: ACCESS_RECORDS,
+  response: ACCESS_RECORD_RESPONSE,
+  seenBy:
+    "the tenancy registry's context, where the registry rung (`allow on <Registry> when …`) lets a caller switch into a foreign org",
+  store: { kind: "context", indexes: [["actor", "reason"]] },
+  capabilities: [],
+  refusedUntilGated: true,
+  fields: [
+    {
+      name: "actor",
+      type: "string",
+      optional: false,
+      column: "actor",
+      doc: "the principal id of the caller who switched",
+    },
+    {
+      name: "reason",
+      type: "string",
+      optional: false,
+      column: "reason",
+      doc: "the access reason the caller gave (`x-access-reason`)",
+    },
+    {
+      name: "firstSeen",
+      type: "datetime",
+      optional: false,
+      column: "first_seen",
+      doc: "the day's first switch for this actor and reason",
+    },
+    {
+      name: "lastSeen",
+      type: "datetime",
+      optional: false,
+      column: "last_seen",
+      doc: "the day's latest switch for this actor and reason",
+    },
+    {
+      name: "count",
+      type: "int",
+      optional: false,
+      column: "count",
+      doc: "the switches that day for this actor and reason",
+    },
+  ],
+  operations: [],
+};
+
 /** Every built-in aggregate, in a stable order. */
-export const BUILTIN_AGGREGATES: readonly BuiltinAggregate[] = [DEAD_LETTER_AGGREGATE, AUDIT_STORE];
+export const BUILTIN_AGGREGATES: readonly BuiltinAggregate[] = [
+  DEAD_LETTER_AGGREGATE,
+  AUDIT_STORE,
+  ACCESS_RECORD_AGGREGATE,
+];
 
 /** The descriptor of the built-in aggregate whose rows live in a runtime table
  *  (`store.kind === "outbox"`): a view over that table rather than a table of

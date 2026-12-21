@@ -1,5 +1,5 @@
 {
-  "title": "`accessRecord` \u2014 a switch of the operating org to an org other than the caller's home org needs `x-access-reason` and writes one record per actor, reason and UTC day in the operating org",
+  "title": "The built-in `AccessRecord` \u2014 a switch of the operating org to an org other than the caller's home org needs `x-access-reason` and writes one record per actor, reason and UTC day in the operating org",
   "doc": "tenancy",
   "backends": [
     "node"
@@ -10,9 +10,58 @@
     "python",
     "vanilla"
   ],
-  "note": "The access record is written by the node auth middleware's switch gate, and the gate is rendered on node only, so the frozen backends refuse the aggregate (`loom.target-frozen-unsupported`).  No `test e2e` block and no wire golden: the subject is two REQUEST HEADERS the `test e2e` vocabulary cannot set, and no wire shape is new.  The runtime proof \u2014 a switch outside the top org without a reason is 400 with no write, with a reason is admitted and recorded, a repeat the same day with the same reason counts up one row, a new reason is a new row, a switch inside the top org needs no reason and writes nothing, and the records are readable by admins and support only \u2014 is the booted `accessRecord` case of the node `tenancy-org-context` leg of tenancy-e2e.",
-  "apiCaller": {
-    "e2eLess": "RUNTIME HOME IS TENANCY-E2E (`accessRecord`).  The subject is a pair of REQUEST HEADERS (`x-org-context`, `x-access-reason`) that the auth middleware reads before routing, which the `test e2e` vocabulary cannot set (like `org-context`).  The booted `accessRecord` case drives all six arms."
+  "note": "The access record is written by the node auth middleware's switch gate, and the gate is rendered on node only, so the frozen backends refuse the registry rung that writes it (`loom.target-frozen-unsupported`).  The `test e2e` block switches with `in { org, reason }`; the refused-reason arms (400), the home-org switch and concurrency are the booted `accessRecord` case of the node `tenancy-org-context` leg of tenancy-e2e.",
+  "typing": {
+    "unknown{no-rule}": {
+      "n": 2,
+      "why": "the two seed rows (`Org acme`, `Org globex`): the pass has no rule for a seed row",
+      "issue": "#5931"
+    }
   },
-  "behaviouralAbsent": "the subject is two REQUEST HEADERS (`x-org-context`, `x-access-reason`) the auth middleware reads before routing, and the `test e2e` vocabulary cannot set one.  The runtime half is the booted `accessRecord` case of the node `tenancy-org-context` leg of tenancy-e2e on node (the only backend that renders the gate).  BY DESIGN for the corpus tier: the runtime half is gated by that leg"
+  "authzLadder": {
+    "//": "The access-record read gate (role `agent`) is what the harness principals discriminate: the unauthorized principal is refused both reads.",
+    "seed": [
+      {
+        "path": "/api/notes",
+        "body": {
+          "text": "ladder"
+        }
+      }
+    ],
+    "gated": [
+      {
+        "label": "access-record list read",
+        "method": "GET",
+        "path": "/api/access_records"
+      },
+      {
+        "label": "access-record handler read",
+        "method": "GET",
+        "path": "/api/access?reason=audit"
+      }
+    ],
+    "arms": {
+      "anonymous": null,
+      "unauthorized": 403,
+      "authorized": 200
+    },
+    "anonymousNote": "dev-stub verifier accepts every request \u2014 no anonymous caller exists"
+  },
+  "authzGate": {
+    "//": "The registry's reads keep its self-scope, a tenancy predicate both harness identities share; the cross-org statement is the e2e body itself (support reads every org's row and enters one). The access-record by-id read cannot be addressed by the ladder: no request creates an access record.",
+    "getById GET /api/orgs/{id}": "sharedTenancyIdentity",
+    "find GET /api/orgs": "sharedTenancyIdentity",
+    "explicitHandler GET /api/orgs/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/orgs": "sharedTenancyIdentity",
+    "getById GET /api/access_records/{id}": "oneSeededId",
+    "create POST /api/notes": "sharedTenancyIdentity",
+    "getById GET /api/notes/{id}": "sharedTenancyIdentity",
+    "destroy DELETE /api/notes/{id}": "sharedTenancyIdentity",
+    "operation POST /api/notes/{id}/update": "sharedTenancyIdentity",
+    "find GET /api/notes": "sharedTenancyIdentity",
+    "explicitHandler GET /api/notes/{id}": "sharedTenancyIdentity",
+    "explicitHandler POST /api/notes/{id}/update": "sharedTenancyIdentity",
+    "explicitHandler DELETE /api/notes/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/notes": "sharedTenancyIdentity"
+  }
 }

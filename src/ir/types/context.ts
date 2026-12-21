@@ -159,9 +159,9 @@ export interface FindIR extends Bypassing, ReadGated, Filtered, CriterionReified
   /** `requires` is the DENY gate enrichment synthesised (a `false` literal),
    *  not one the author wrote (M-T3.19).  Set on the list read (`all`) — and
    *  on the by-id read `byIdRouteFind` synthesises — of a repository marked
-   *  `readsDefaultDenied`, when the author declared no gate for it: under
-   *  `denyByDefault` that read fails closed (403 before the load) on every
-   *  backend, and the validator still reports it as ungated. */
+   *  `readsDefaultDenied`, when the author declared no gate for it: that read
+   *  fails closed (403 before the load) on every backend, and under
+   *  `denyByDefault` the validator still reports it as ungated. */
   defaultDenied: boolean;
 }
 
@@ -207,7 +207,7 @@ export interface RepositoryIR extends Sourced {
    *  resolved for `op.audited`; a separate field makes consumption OPT-IN, so
    *  a backend that has not ported history emits nothing instead of garbage. */
   historyFind?: FindIR;
-  /** Set by enrichment (M-T3.19) when the aggregate is served by an
+  /** Set by enrichment when the aggregate is a `refusedUntilGated` built-in, or served by an
    *  `auth: required` backend under `enforcement: denyByDefault`: its two
    *  compiler-derived reads (list, by-id) fail CLOSED unless the author
    *  declares `policy { read X requires <expr> }`.  A system-composition fact the

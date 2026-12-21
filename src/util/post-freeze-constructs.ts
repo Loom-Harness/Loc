@@ -115,9 +115,9 @@ export type PostFreezeConstruct =
    *  membership the token role's grants join the token's
    *  (`src/ir/plan/effective-permissions.ts`). */
   | "read:roleGrants@principal"
-  /** An `accessRecord` aggregate: a switch of the operating org to an org
-   *  other than the caller's home org needs a reason and writes the record
-   *  (`src/ir/plan/access-record.ts`). */
+  /** The registry rung's access record: a switch of the operating org to an
+   *  org other than the caller's home org needs a reason and writes the
+   *  built-in `AccessRecord` (`src/ir/plan/access-record.ts`). */
   | "aggregate:accessRecord@context"
   /** An audited aggregate's history in a system with a `tenantMembership`
    *  aggregate: each entry's actor is resolved when the trail is read, from the

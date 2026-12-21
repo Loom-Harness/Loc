@@ -102,7 +102,7 @@ export const ORG_CONTEXT_HEADER = "x-org-context";
 
 /** The request header that gives the reason for an operating-org switch to an
  *  org other than the caller's home org.  Required there when the system
- *  has an `accessRecord` aggregate, which the switch then writes to. */
+ *  carries the built-in `AccessRecord`, which the switch then writes to. */
 export const ACCESS_REASON_HEADER = "x-access-reason";
 
 /** The internal header a `tenant: path` deployable carries the path's org id in, after
@@ -112,9 +112,9 @@ export const TENANT_PATH_HEADER = "x-org-from-path";
 /** The longest reason, in characters after trimming; a longer one is refused. */
 export const ACCESS_REASON_MAX_LENGTH = 200;
 
-/** The prelude capability that makes an aggregate the system's access record:
- *  one row per actor, reason and UTC day for each switch away from the home org
- *  (`src/ir/plan/access-record.ts`). */
+/** The retired capability name `is accessRecord`: the access record is the
+ *  built-in `AccessRecord` (`src/util/builtin-aggregates.ts`), and an aggregate
+ *  that names it is refused (`loom.access-record-builtin`). */
 export const ACCESS_RECORD_CAPABILITY = "accessRecord";
 
 /** The access record's fields, in declaration order.  The row's tenant is the

@@ -49,7 +49,6 @@ system HistoryActors {
         }
         return 1
       }
-      aggregate AccessRecord is tenantOwned, accessRecord { }
 
 
       seed default raw {

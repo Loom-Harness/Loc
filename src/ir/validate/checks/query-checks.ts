@@ -4,8 +4,10 @@
 // -------------------------------------------------------------------------
 
 import { diagMessage } from "../../../diagnostics/messages.js";
+import { builtinAggregate } from "../../../util/builtin-aggregates.js";
 import { nearestName } from "../../../util/edit-distance.js";
 import { verbsForKind } from "../../../util/resource-verbs.js";
+import { liveHostedContexts } from "../../enrich/builtin-hosting.js";
 import { isMoneyType } from "../../plan/money-ops.js";
 import type {
   AggregateIR,
@@ -554,7 +556,14 @@ export function validatePolicyReadGates(
     }
     seenGate.add(`${verb} ${rule.aggregate}`);
     const isResource = verb === "read" && resources.has(rule.aggregate);
-    if (!isResource && !ctx.aggregates.some((a) => a.name === rule.aggregate)) {
+    // A built-in exists only where a live backend serves it; a context no live
+    // backend hosts dropped it, and the freeze refuses the use
+    // (`loom.target-frozen-unsupported`).
+    const droppedBuiltin =
+      sys !== undefined &&
+      builtinAggregate(rule.aggregate) !== undefined &&
+      !liveHostedContexts(sys).has(ctx.name);
+    if (!isResource && !droppedBuiltin && !ctx.aggregates.some((a) => a.name === rule.aggregate)) {
       diags.push({
         severity: "error",
         code: "loom.policy-unknown-aggregate",
