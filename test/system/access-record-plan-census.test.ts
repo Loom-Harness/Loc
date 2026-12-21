@@ -1,11 +1,12 @@
-// Census: which aggregate is the system's access record, and whether a switch
+// Census: where the system's built-in access record is, and whether a switch
 // can leave the caller's top-level org, is decided once, in
-// `src/ir/plan/access-record.ts`.  A backend or validator that spells the
-// capability tag, or tests an aggregate's capabilities for it, has re-derived
-// the decision: it asks `accessRecord(sys)` / `switchLeavesHomeOrg(sys)` instead.
+// `src/ir/plan/access-record.ts`.  A backend or validator that spells the old
+// capability tag has re-derived the decision: it asks `accessRecord(sys)` /
+// `switchLeavesHomeOrg(sys)` instead.
 //
-// The only other readers of the tag are the prelude that declares the
-// capability and the constant it is declared under.
+// The only other readers of the tag are the expander, which refuses
+// `is accessRecord` written by hand, the constant it is spelled under, and the
+// refusal's message.
 
 import fs from "node:fs";
 import path from "node:path";
@@ -15,9 +16,8 @@ import { expectReach } from "../_helpers/census-reach.js";
 const ROOT = path.resolve(__dirname, "../..");
 
 const SANCTIONED = new Set([
-  "src/ir/plan/access-record.ts",
   "src/util/principal.ts",
-  "src/macros/prelude.ts",
+  "src/macros/expander.ts",
   "src/diagnostics/messages/tenancy.ts",
   "src/util/post-freeze-constructs.ts",
 ]);
@@ -39,7 +39,7 @@ describe("access-record plan census", () => {
     expectReach("source files", files.length, 500);
   });
 
-  it("only the plan and the prelude name the capability", () => {
+  it("only the expander names the capability", () => {
     const offenders = files.filter(
       (f) => !SANCTIONED.has(f) && SPELLING.test(fs.readFileSync(path.join(ROOT, f), "utf8")),
     );

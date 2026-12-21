@@ -855,9 +855,16 @@ return { ...row, tenantId: currentUser.operatingOrg };
 
 ### The access reason and the access record
 
-A switch to an org other than the caller's home org needs an `x-access-reason` header (400 without one) and writes an `accessRecord` row, per actor, reason and UTC day, in the operating org. A system whose registry has a read rung (`allow on <Registry> when …`) declares that aggregate (`loom.access-record-required`); it is `tenantOwned` (`loom.access-record-not-tenant-owned`) and lives in the registry's context (`loom.access-record-wrong-context`). The rules, the generated middleware and the write are in [`../tenancy.md`](../tenancy.md#the-access-reason-and-the-access-record).
+A switch to an org other than the caller's home org needs an `x-access-reason` header (400 without one) and writes a row of the built-in `AccessRecord`, per actor, reason and UTC day, in the operating org. The registry's context carries `AccessRecord` wherever the registry has a read rung (`allow on <Registry> when …`); nothing is declared, every read of it answers 403 until a `policy` line gates it, and writing `is accessRecord` on an aggregate is `loom.access-record-builtin`. The rules, the generated middleware and the write are in [`../tenancy.md`](../tenancy.md#the-access-reason-and-the-access-record).
 
 ```ddd
-aggregate AccessRecord is tenantOwned, accessRecord { }
-policy { allow on Org when currentUser.role == support }
+policy {
+  allow on Org when currentUser.role == support
+  read AccessRecord requires currentUser.role == admin
+}
+```
+
+```ts
+// boot.ts (generated): the switch gate's write
+registerAccessRecorder({ async record(actor, org, reason) { /* lock, UPDATE the day's row, else INSERT */ } });
 ```

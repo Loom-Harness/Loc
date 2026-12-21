@@ -204,7 +204,7 @@ language: an authored declaration with one of them is refused with
 - Built-in declarations: `ParseTarget`, `ParseFailure`, `TextParser` (the text parse service, seen by a
   context that parses text) and `ShareGranteeKind` (`enum { Org, User }`,
   a share's grantee kind, seen by a context holding an aggregate `has sharing`).
-- Built-in aggregates: `DeadLetter`, `DeadLetters`, `DeadLetterResponse`, `AuditEntry`, `AuditEntries`, `AuditEntryResponse`, `AuditKind` (each aggregate, its
+- Built-in aggregates: `DeadLetter`, `DeadLetters`, `DeadLetterResponse`, `AuditEntry`, `AuditEntries`, `AuditEntryResponse`, `AuditKind`, `AccessRecord`, `AccessRecords`, `AccessRecordResponse` (each aggregate, its
   repository and its response record; see below).
 - Money: `Money`, `Currency` (see below).
 
@@ -306,6 +306,20 @@ Seen by a context that names `AuditEntry` or `AuditEntries`; read through `Audit
 | `at` | `datetime` | when the line was written |
 
 Its rows live in a table of the context's own (`audit_entries`), written once: every update and delete is refused (`Immutable`, 409).
+
+### `AccessRecord`
+
+Seen by the tenancy registry's context, where the registry rung (`allow on <Registry> when …`) lets a caller switch into a foreign org; read through `AccessRecords`, answered as `AccessRecordResponse`.
+
+| Field | Type | |
+|---|---|---|
+| `actor` | `string` | the principal id of the caller who switched |
+| `reason` | `string` | the access reason the caller gave (`x-access-reason`) |
+| `firstSeen` | `datetime` | the day's first switch for this actor and reason |
+| `lastSeen` | `datetime` | the day's latest switch for this actor and reason |
+| `count` | `int` | the switches that day for this actor and reason |
+
+Its rows live in a table of the context's own (`access_records`).
 
 ## Layer 1 — the ambient prelude
 

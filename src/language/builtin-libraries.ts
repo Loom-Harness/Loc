@@ -15,6 +15,11 @@
 //                    response DeadLetterResponse — seen by a context that
 //                    declares a durable channel; tenant-owned under a
 //                    tenancy (`builtin-dead-letters.ts`)
+//   LoomAccessRecords aggregate AccessRecord, repository AccessRecords,
+//                    response AccessRecordResponse — seen by the tenancy
+//                    registry's context where the registry rung lets a caller
+//                    switch into a foreign org; tenant-owned
+//                    (`builtin-access-records.ts`)
 //   LoomAuditEntries enum AuditKind, aggregate AuditEntry (append-only),
 //                    repository AuditEntries, response AuditEntryResponse —
 //                    seen by a context that names the audit store; tenant-owned
@@ -32,12 +37,13 @@
 import { type AstNode, AstUtils, type LangiumDocument, URI } from "langium";
 import { mkAst } from "../macros/api/_mk.js";
 import { enumDecl } from "../macros/api/index.js";
-import { DEAD_LETTER_AGGREGATE } from "../util/builtin-aggregates.js";
+import { ACCESS_RECORD_AGGREGATE, DEAD_LETTER_AGGREGATE } from "../util/builtin-aggregates.js";
 import {
   RESERVED_BUILTIN_NAMES,
   SHARE_GRANTEE_KIND,
   SHARE_GRANTEE_KINDS,
 } from "../util/builtin-type-names.js";
+import { recordsAccess } from "./builtin-access-records.js";
 import { auditStoreMembers, usesAuditStore } from "./builtin-audit-entries.js";
 import {
   builtinAggregateMembers,
@@ -118,6 +124,12 @@ const SPECS: readonly LibrarySpec[] = [
     document: builtinDocument("tenant-audit-entries.ddd"),
     members: () => auditStoreMembers(true),
     usedBy: (ctx) => usesAuditStore(ctx) && underTenancy(ctx),
+  },
+  {
+    name: "LoomAccessRecords",
+    document: builtinDocument("access-records.ddd"),
+    members: () => builtinAggregateMembers(ACCESS_RECORD_AGGREGATE, true),
+    usedBy: recordsAccess,
   },
 ];
 

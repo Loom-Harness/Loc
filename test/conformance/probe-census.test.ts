@@ -74,10 +74,12 @@ const RULE_KINDS: readonly RuleKind[] = [
  *  tenant-membership's: under `tenantMembership` the role comes from the
  *  caller's membership row, never a claim, so no claim values satisfy a role
  *  gate, and its registry gate, its row-owner `leave` gate and its
- *  operation-only `email` fall outside the planner as well.  Four each are
- *  access-record's, org-context's and registry-rung's (the registry rung needs an
- *  access record): the switch gate writes the access-record
- *  aggregate, which has no create to seed a row through.  One is
+ *  operation-only `email` fall outside the planner as well.  Four are
+ *  org-context's, five registry-rung's (its `GET /access` handler route too),
+ *  seven access-record's and four access-record-ungated's: the registry rung
+ *  brings the built-in `AccessRecord`, which only the switch gate writes, and
+ *  the last two fixtures' registry `Org` has no create (its rows are seeded),
+ *  so no probe can seed a row for either.  One is
  *  scaffold-exists-gated-op's `relabel` gate: it reads another aggregate's
  *  table through `exists`, so the planner has no value to satisfy it.  Two
  *  are audit-entry-store's by-id read, and two change-audited's (the by-id read and its `read AuditEntry` gate): the built-in
@@ -108,7 +110,7 @@ const RULE_KINDS: readonly RuleKind[] = [
  *  Eighteen are registry-founded's: its membership's gates, for the reasons
  *  tenant-membership's are; its `test e2e` drives the founding both with and
  *  without an owner. */
-const NOT_PROBED_CEILING = 399;
+const NOT_PROBED_CEILING = 407;
 
 describe("probe decision tables", () => {
   it("decide every entry kind, gate rung, mask point and row-scope route", () => {

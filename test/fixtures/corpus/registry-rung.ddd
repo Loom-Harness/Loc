@@ -26,15 +26,17 @@ system RegistryRung {
         name: string
       }
 
-      // The rung lets support switch into any org, so the system records each
-      // such switch.  Populated out of band: the switch gate writes it.
-      aggregate AccessRecord is tenantOwned, accessRecord { }
-
       // Cross-org reach is code: the permission gate, then the bypass.
       criterion Any of Customer = this.name != ""
       queryHandler EveryOrgCustomers(): Customer[] requires currentUser.permissions.contains(manage) {
         let xs = Customer.all(Any()) ignoring tenantOwned
         return xs
+      }
+
+      // The built-in access record, read through the ordinary repository.
+      queryHandler Accesses(): AccessRecordResponse paged {
+        let r = AccessRecord.all()
+        return r
       }
 
       policy {
@@ -49,6 +51,7 @@ system RegistryRung {
   }
   api SalesApi has routes(of: Ops) {
     route GET "/customers/every_org" -> Sales.EveryOrgCustomers
+    route GET "/access" -> Sales.Accesses
   }
   storage primary { type: postgres }
   resource salesState { for: Sales, kind: state, use: primary }
@@ -84,10 +87,9 @@ system RegistryRung {
     expect(api.orgs.all().total).toBe(0)
 
     // The access records are the agent's to read: support is refused.
-    expect(api.accessRecords.all()).toThrow(403)
+    expect(api.sales.accesses()).toThrow(403)
     as { id: "ada", tenantId: "acme", role: "agent", permissions: [] }
-    expect(api.accessRecords.all().total).toBe(0)
-    expect(api.accessRecords.getById("00000000-0000-4000-8000-000000000001")).toThrow(404)
+    expect(api.sales.accesses().total).toBe(0)
   }
 
   test e2e "every org's customers are read in code, behind the permission" against d {

@@ -631,45 +631,15 @@ const FIRING_FIXTURES: Record<string, string> = {
     }
     aggregate Customer extends Party has crud { creditLimit: int }
    `),
-  // An `accessRecord` that is not `tenantOwned`: the record's tenant is the operating org.
-  "loom.access-record-not-tenant-owned": `
+  // `is accessRecord` written by hand: the access record is the built-in `AccessRecord`.
+  "loom.access-record-builtin": `
 system S {
   roles { support }
   user { id: guid  tenantId: string  role: string }
   subdomain M { tenancy using Org context C has handlers {
     aggregate Org is tenantRegistry has crud { name: string }
-    aggregate Note is tenantOwned has crud { text: string }
-    policy { allow on Org when currentUser.role == support  write Org requires true }
-    aggregate Record is accessRecord { }
-    policy { read Record requires true }
-  } }
-}`,
-  // The registry rung lets a caller switch outside its top org, and nothing records it.
-  "loom.access-record-required": `
-system S {
-  roles { support }
-  user { id: guid  tenantId: string  role: string }
-  subdomain M { tenancy using Org context C has handlers {
-    aggregate Org is tenantRegistry has crud { name: string }
-    aggregate Note is tenantOwned has crud { text: string }
-    policy { allow on Org when currentUser.role == support  write Org requires true }
-
-  } }
-  deployable api { platform: node contexts: [C] port: 3000 auth: required tenant: user.tenantId serves: none }
-}`,
-  // An `accessRecord` outside the registry's context: the gate writes it where the registry is hosted.
-  "loom.access-record-wrong-context": `
-system S {
-  roles { support }
-  user { id: guid  tenantId: string  role: string }
-  subdomain M { tenancy using Org context C has handlers {
-    aggregate Org is tenantRegistry has crud { name: string }
-    aggregate Note is tenantOwned has crud { text: string }
-    policy { allow on Org when currentUser.role == support  write Org requires true }
-  } }
-  subdomain N { context D {
     aggregate Record is tenantOwned, accessRecord { }
-    policy { read Record requires true }
+    policy { allow on Org when currentUser.role == support  write Org requires true }
   } }
 }`,
   // `signOut()` on a frontend whose deployable declares no `auth: ui`: no session to end.
