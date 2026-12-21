@@ -23,7 +23,28 @@ export function snake(input: string): string {
     .toLowerCase();
 }
 
+let declaredPlurals: ReadonlyMap<string, string> = new Map();
+
+/** Installs the plurals a model's `language` dictionary declares (term name →
+ *  plural, spelled as written).  Called once per lowering, before any emitter
+ *  runs; the registry is process-wide because `plural` has hundreds of
+ *  call sites with no model in hand. */
+export function setDeclaredPlurals(terms: ReadonlyMap<string, string>): void {
+  declaredPlurals = terms;
+}
+
 export function plural(input: string): string {
+  if (declaredPlurals.size > 0) {
+    const key = input
+      .split("_")
+      .map((w) => upperFirst(w))
+      .join("");
+    const declared = declaredPlurals.get(key);
+    if (declared !== undefined) {
+      if (input.includes("_")) return snake(declared);
+      return /^[a-z]/.test(input) ? lowerFirst(declared) : declared;
+    }
+  }
   if (input.endsWith("y") && !/[aeiou]y$/.test(input)) {
     return input.slice(0, -1) + "ies";
   }

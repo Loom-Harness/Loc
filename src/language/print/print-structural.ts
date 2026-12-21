@@ -27,6 +27,7 @@ import type {
   FunctionDecl,
   I18nBlock,
   Invariant,
+  LanguageDecl,
   Layout,
   LayoutNamedSlot,
   MenuBlock,
@@ -251,6 +252,8 @@ export function printStructural(node: AstNode): string {
       return printProjection(node as import("../generated/ast.js").Projection);
     case "Migration":
       return printMigration(node as import("../generated/ast.js").Migration);
+    case "LanguageDecl":
+      return printLanguage(node as LanguageDecl);
     case "Requirement":
       return printRequirement(node as Requirement);
     case "Solution":
@@ -1436,6 +1439,14 @@ function printMigration(node: import("../generated/ast.js").Migration): string {
         ? `${s.owner.$refText}.${s.field} := ${printExpr(s.value)}`
         : `${s.owner.$refText}.${s.field} -> ${s.renamedTo}`;
     }),
+  );
+}
+
+function printLanguage(node: LanguageDecl): string {
+  return block(`language ${node.name}`, () =>
+    node.terms.map((t) =>
+      block(`term ${t.name}`, () => t.props.map((p) => `${p.name}: ${printExpr(p.value)}`)),
+    ),
   );
 }
 
