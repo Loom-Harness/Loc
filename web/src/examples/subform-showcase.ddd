@@ -43,6 +43,22 @@ system SubformShowcase {
         name: string
         fee: money
       }
+      // An operation answering `<payload> or <error>`: the api module declares
+      // the payload's response schema, once, for every operation that returns
+      // it.
+      enum Carrier { Post, Courier }
+      valueObject Tracking {
+        code: string
+        carrier: Carrier
+      }
+      payload Dispatched {
+        tracking: Tracking
+        via: Carrier
+        pieces: int
+      }
+      error NotDispatchable {
+        reason: string
+      }
       aggregate Order has crud {
         reference: string
         items: LineItem[]
@@ -56,6 +72,12 @@ system SubformShowcase {
           courier := courier
           tags := tags
         }
+        operation dispatch(): Dispatched or NotDispatchable {
+          return Dispatched { tracking: Tracking { code: reference, carrier: Post }, via: Post, pieces: 1 }
+        }
+        operation redispatch(): Dispatched or NotDispatchable {
+          return Dispatched { tracking: Tracking { code: reference, carrier: Courier }, via: Courier, pieces: 1 }
+        }
       }
       // The workflow form is the third form declaration of a pack.
       workflow OpenOrder {
@@ -66,7 +88,9 @@ system SubformShowcase {
     }
   }
 
-  api ShopApi has routes(of: Sales)
+  api ShopApi has routes(of: Sales) {
+    httpStatus NotDispatchable -> 409
+  }
 
   ui WebApp has scaffold(subdomains: [Sales], api: [ShopApi]) {
     api Shop: ShopApi
@@ -74,6 +98,28 @@ system SubformShowcase {
     page Home {
       route: "/"
       body: Heading { "Sub-form showcase", level: 1 }
+    }
+
+    page Dispatch(id: Order id) {
+      route: "/orders/:id/dispatch"
+      state { message: string = "" }
+      action ship() {
+        match await Shop.Order.dispatch() {
+          Dispatched d => { message := d.tracking.code }
+          NotDispatchable e => { message := e.reason }
+        }
+      }
+      action again() {
+        match await Shop.Order.redispatch() {
+          Dispatched d => { message := d.tracking.code }
+          NotDispatchable e => { message := e.reason }
+        }
+      }
+      body: Stack {
+        Text { message },
+        Button { "Dispatch", onClick: ship },
+        Button { "Again", onClick: again }
+      }
     }
   }
 

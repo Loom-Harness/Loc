@@ -75,6 +75,7 @@ function serialize(m: FrontendAggregate, probes: readonly string[]) {
     parts: m.parts,
     enums: m.enums.map((e) => ({ name: e.name, values: e.values })),
     valueObjectSchemas: m.valueObjects.map((v) => emitValueObjectSchema(v).join("\n")),
+    unionRecords: sourceFree(m.unionRecords),
     usesMoney: m.usesMoney,
     carriesProvenance: m.carriesProvenance,
     errorRecords: Object.fromEntries(errorNames.map((n) => [n, m.errorRecord(n) ?? null])),
