@@ -37,6 +37,7 @@ export const anchors: Readonly<Record<string, string>> = {
   "loom.partnership-no-tenancy": "../tenancy.md#partnership-between-orgs",
   "loom.partnership-not-bound": "../tenancy.md#partnership-between-orgs",
   "loom.partnership-not-tenant-owned": "../tenancy.md#partnership-between-orgs",
+  "loom.tenant-registry-authored": "../tenancy.md#the-tenancy-block",
   "loom.access-record-builtin":
     "02-systems-and-topology.md#the-access-reason-and-the-access-record",
   "loom.share-host-bypass": "17-auth.md#sharing--shareable",

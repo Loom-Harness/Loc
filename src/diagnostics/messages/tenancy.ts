@@ -226,6 +226,11 @@ export const messages = {
   "loom.partnership-not-tenant-owned": (p: { name: unknown }) =>
     `aggregate '${p.name}' is bound by \`partnership using\` but is not \`tenantOwned\`: a partnership is one row ` +
     `in each of the two orgs.  Add \`with tenantOwned\` to '${p.name}'.`,
+  // The registry marker the `tenancy using` block writes — src/macros/expander.ts
+  "loom.tenant-registry-authored": (p: { name: unknown }) =>
+    `aggregate '${p.name}' applies \`tenantRegistry\` by hand.  The registry is named by the ` +
+    `tenancy: write \`tenancy using ${p.name} { … }\` in its subdomain, and drop ` +
+    `\`is tenantRegistry\` — the block writes the marker on its registry.`,
   // ----------------------------------------------------------------------
   // The built-in `AccessRecord` — src/macros/expander.ts
   // ----------------------------------------------------------------------
@@ -405,10 +410,6 @@ export const messages = {
     `the auth middleware's fail-closed 'x-org-context' switch gate, and a deployable with no ` +
     `auth has no gate: the read would be an unvalidated caller-submitted value.  Add ` +
     `'auth: required' to '${p.dep}'.`,
-  "loom.tenant-registry-without-tenancy": (p: { agg: unknown; name: unknown }) =>
-    `aggregate '${p.agg}' is marked 'tenantRegistry' but system '${p.name}' declares no ` +
-    `'tenancy using <Registry>' block.  The block names the registry and writes the ` +
-    `marker on it — add 'tenancy using ${p.agg}' to its subdomain and drop 'is tenantRegistry'.`,
   "loom.tenancy-registry-duplicate": (p: {
     name: unknown;
     length: unknown;
@@ -418,10 +419,6 @@ export const messages = {
     `system '${p.name}' has ${p.length} 'tenancy using' blocks (${p.registries}); a system ` +
     `has one tenant registry, named by one block in the registry's subdomain — keep ` +
     `'tenancy using ${p.registryName}' and drop the others.`,
-  "loom.tenancy-registry-not-target": (p: { agg: unknown; registryName: unknown }) =>
-    `aggregate '${p.agg}' is marked 'tenantRegistry' but the tenancy registry is ` +
-    `'${p.registryName}' ('tenancy using ${p.registryName}').  The tenancy block writes ` +
-    `the marker on its registry — drop 'is tenantRegistry' from '${p.agg}'.`,
   "loom.tenancy-claim-type-mismatch": (p: {
     name: unknown;
     claimField: unknown;

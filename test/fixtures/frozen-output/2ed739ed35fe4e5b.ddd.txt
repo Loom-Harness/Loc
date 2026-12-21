@@ -46,7 +46,7 @@ system TenantHierarchy {
         operation touch() { hits := hits + 1 }
       }
       // The tenant registry; `parent` is an ordinary optional field.
-      aggregate Org is tenantRegistry has crud {
+      aggregate Org has crud {
         name: string
         parent: Org id?
       }

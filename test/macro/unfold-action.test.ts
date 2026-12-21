@@ -417,7 +417,7 @@ system S {
   subdomain M {
     tenancy using Org
     context C {
-      aggregate Org is tenantRegistry has crud { name: string }
+      aggregate Org has crud { name: string }
       aggregate Doc is tenantOwned has sharing, crud {
         title: string
       }

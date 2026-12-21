@@ -20,7 +20,7 @@ system S {
   subdomain M {
     tenancy using Org
     context C${ctxHead} {
-      aggregate Org is tenantRegistry has crud { name: string }
+      aggregate Org has crud { name: string }
       ${docDecl}
     }
   }

@@ -27,9 +27,9 @@ const parentType = (agg: AggregateIR) => agg.fields.find((f) => f.name === "pare
 describe("`Self id` anchored capability type (typed-capabilities.md)", () => {
   it("resolves to the implementing aggregate's own type", async () => {
     const ir = await buildLoomModel(`
-      capability tenantRegistry { parent: Self id? }
+      capability regionTree { parent: Self id? }
       system D { subdomain M { context C {
-        aggregate Org is tenantRegistry { name: string }
+        aggregate Org is regionTree { name: string }
       }}}
     `);
     expect(parentType(findAgg(ir, "Org"))).toEqual({
@@ -40,10 +40,10 @@ describe("`Self id` anchored capability type (typed-capabilities.md)", () => {
 
   it("resolves per implementor (one capability, two aggregates)", async () => {
     const ir = await buildLoomModel(`
-      capability tenantRegistry { parent: Self id? }
+      capability regionTree { parent: Self id? }
       system D { subdomain M { context C {
-        aggregate Org is tenantRegistry { name: string }
-        aggregate Region is tenantRegistry { label: string }
+        aggregate Org is regionTree { name: string }
+        aggregate Region is regionTree { label: string }
       }}}
     `);
     expect(
@@ -56,9 +56,9 @@ describe("`Self id` anchored capability type (typed-capabilities.md)", () => {
 
   it("`with <Cap>`(Self) == a hand-written self-referential field", async () => {
     const viaCapability = await buildLoomModel(`
-      capability tenantRegistry { parent: Self id? }
+      capability regionTree { parent: Self id? }
       system D { subdomain M { context C {
-        aggregate Org is tenantRegistry { name: string }
+        aggregate Org is regionTree { name: string }
       }}}
     `);
     const handWritten = await buildLoomModel(`

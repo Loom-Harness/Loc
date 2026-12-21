@@ -934,11 +934,21 @@ function isAppliedCapability(m: { $type: string; $cstNode?: unknown }): boolean 
   return m.$type === "ImplementsDecl" && !m.$cstNode;
 }
 
+/** The registry marker: only the `tenancy using <Registry>` block writes it, and
+ *  an authored one is refused, so the printed text leaves it to the block. */
+const BLOCK_WRITTEN_CAPABILITY = "tenantRegistry";
+
 function appliedCapabilities(host: {
   members: readonly { $type: string; $cstNode?: unknown }[];
 }): string[] {
   return host.members.flatMap((m) =>
-    isAppliedCapability(m) && "cap" in m && typeof m.cap === "string" && m.cap ? [m.cap] : [],
+    isAppliedCapability(m) &&
+    "cap" in m &&
+    typeof m.cap === "string" &&
+    m.cap &&
+    m.cap !== BLOCK_WRITTEN_CAPABILITY
+      ? [m.cap]
+      : [],
   );
 }
 

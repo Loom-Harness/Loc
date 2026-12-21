@@ -32,7 +32,7 @@ system S {
   subdomain M {
     tenancy using Org
     context C {
-      aggregate Org is tenantRegistry { name: string }
+      aggregate Org { name: string }
       aggregate Alpha is tenantOwned, softDeletable has ${macro} { title: string }
       aggregate Beta is tenantOwned, softDeletable has ${macro} { title: string }
     }

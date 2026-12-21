@@ -21,7 +21,7 @@ const shop = (opts: { policy: string; extra?: string }): string => `
         aggregate Invoice is tenantOwned { amount: int }
         aggregate Order is tenantOwned { total: int }
         ${opts.extra ?? ""}
-        aggregate Org is tenantRegistry {
+        aggregate Org {
           name: string
         }
         policy Reach {

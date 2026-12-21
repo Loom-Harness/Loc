@@ -194,12 +194,12 @@ export const ARG_ROWS: Readonly<Record<string, ArgRow>> = {
   tenantOwned: {
     resolves: "loom.macro-arg-unknown",
     fixture: fx(
-      `system S { user { id: guid  tenantId: string  role: string } subdomain M { tenancy using Org context C { aggregate Org is tenantRegistry has crud { name: string } aggregate Note is tenantOwned(zzzNotAParam: 1) has crud { text: string } policy { write Org requires currentUser.tenantId == "root" } } } }`,
+      `system S { user { id: guid  tenantId: string  role: string } subdomain M { tenancy using Org context C { aggregate Org has crud { name: string } aggregate Note is tenantOwned(zzzNotAParam: 1) has crud { text: string } policy { write Org requires currentUser.tenantId == "root" } } } }`,
       "zzzNotAParam",
     ),
   },
   tenantRegistry: {
-    resolves: "loom.macro-arg-unknown",
+    resolves: "loom.tenant-registry-authored",
     fixture: fx(
       `system S { user { id: guid  tenantId: string  role: string } subdomain M { tenancy using Org context C { aggregate Org is tenantRegistry(zzzNotAParam: 1) has crud { name: string } aggregate Note is tenantOwned has crud { text: string } policy { write Org requires currentUser.tenantId == "root" } } } }`,
       "zzzNotAParam",

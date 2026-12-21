@@ -87,7 +87,7 @@ system PolicyDocument {
     // The registry lives in its own context so its state resource is separate
     // from the document-shaped subject's.
     context Registry has handlers {
-      aggregate Org is tenantRegistry has crud {
+      aggregate Org has crud {
         name: string
       }
       // Who may found a tenant: the registry's create is the root-org create.
