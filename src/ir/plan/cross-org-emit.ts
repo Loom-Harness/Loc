@@ -10,7 +10,11 @@
 //
 // The event is raised in `x`: it carries `x`'s origin, so its delivery row,
 // its reactors and its channel envelope run in `x` although the frame has
-// closed by the time the body's events are recorded and dispatched.
+// closed by the time the body's events are recorded and dispatched.  A
+// delivery between two orgs carries only the system and the sending org
+// (docs/target-language.md, "The caller on every copy"): the origin has no
+// user (`causedBy`) and no copy of the raiser, and names the sending org; the
+// sending side's `cross_org_emit` audit line keeps the user.
 //
 // The link's own events (`<P>Linked`, `<P>Unlinked`) are exempt: they record
 // the partnership itself, raised by an admin who holds the link permission,
