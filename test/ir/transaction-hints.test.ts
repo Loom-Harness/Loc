@@ -3,8 +3,8 @@
 // database transaction — a command handler, a `transactional` workflow's
 // command create, a reaction), `loom.effect-in-query` (the same call in a
 // query handler), both from the read/effect flag on each resource verb and the
-// method of a remote api call.  Both ride the `Suggestions:` channel, so
-// neither fails a build.  A workflow body writes once, at its end, so a
+// method of a remote api call.  The first rides the `Suggestions:` channel and
+// never fails a build; the second is an error.  A workflow body writes once, at its end, so a
 // writing loop or branch earns no hint.
 
 import { describe, expect, it } from "vitest";
@@ -145,7 +145,8 @@ system S {
     expect(hits.map((h) => h.message)).toEqual([
       expect.stringContaining("queryHandler 'Peek': 'mail.send(…)' causes an outside effect"),
     ]);
-    expect(isAdvisoryCode(hits[0]!.code)).toBe(true);
+    expect(hits[0]!.severity).toBe("error");
+    expect(isAdvisoryCode(hits[0]!.code)).toBe(false);
     expect(await hints(src, CODE)).toEqual([]);
   });
 

@@ -696,6 +696,19 @@ system DevPlatform {
             body: Stack { Heading { "Projects", level: 2 }, QueryView { of: Projects.Project.all, loading: Skeleton { count: 5 }, error: Alert { "Couldn't load projects" }, empty: Empty { "No rows." }, data: rows => Paper { Table { Column { "Name", o => Text { o.name } }, Column { "Description", o => Text { o.description } }, Column { "Visibility", o => EnumBadge { o.visibility } }, Column { "Active", o => Text { o.active ? "Yes" : "No" } }, Column { "Sequence", o => Text { o.sequence } }, Column { "External Id", o => Text { o.externalId } }, Column { "Budget", o => Text { o.budget } }, Column { "Created At", o => DateDisplay { o.createdAt } }, rows: rows, striped: true, highlight: true, sticky: true, keyExpr: "idx" } } }, testid: "projects-browse" }
         }
 
+        // Build lookup — the way into `BuildDesk`: this ui reads no builds, so
+        // the build is opened by its id.
+        page BuildLookup {
+            route: "/builds/lookup"
+            title: "Open a build"
+            state { buildId: string = "" }
+            body: Stack {
+                Field { "Build id", bind: buildId },
+                Anchor { "Edit build", to: "/builds/" + buildId + "/edit" },
+                testid: "builds-lookup"
+            }
+        }
+
         // Kitchen-sink page — the remaining walker primitives + the page
         // metadata props (description / ogImage / canonical) + Sticky.
         page Kitchen {

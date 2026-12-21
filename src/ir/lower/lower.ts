@@ -49,6 +49,7 @@ import type {
   ValueObject,
 } from "../../language/generated/ast.js";
 import {
+  isAdapter,
   isAggregate,
   isApi,
   isApply,
@@ -77,6 +78,7 @@ import {
   isObjectLit,
   isOperation,
   isPayloadDecl,
+  isPortDecl,
   isProjection,
   isProperty,
   isQueryHandler,
@@ -141,6 +143,7 @@ import type {
   LoadSegmentIR,
   PayloadIR,
   PermissionDeclIR,
+  PortIR,
   ProjectionIR,
   QueryHandlerIR,
   RawLoomModel,
@@ -220,6 +223,7 @@ import {
 } from "./lower-members.js";
 import { lowerRoles, subdomainPermissions } from "./lower-permissions.js";
 import { lowerPolicyRules } from "./lower-policy.js";
+import { lowerAdapter, lowerPort } from "./lower-port.js";
 import { lowerProjection } from "./lower-projection.js";
 import { lowerRequirement, lowerSolution, lowerTestCase } from "./lower-requirements.js";
 import { lowerStatement } from "./lower-stmt.js";
@@ -778,6 +782,10 @@ function lowerSystem(sys: System, extraMembers: ReadonlyArray<SystemMember> = []
         if (bound && (entry.kind === "membership" || entry.kind === "partnership")) {
           tenancy.bindings = { ...tenancy.bindings, [entry.kind]: bound };
         }
+        const ttl = entry.binding?.args.find((a) => a.name === "inviteTtl")?.value;
+        if (entry.kind === "membership" && ttl?.$type === "MacroArgInt") {
+          tenancy.inviteTtlDays = ttl.int;
+        }
       }
     }
   }
@@ -999,6 +1007,7 @@ function lowerSystem(sys: System, extraMembers: ReadonlyArray<SystemMember> = []
         ...(ts.overlap ? { overlap: true } : {}),
       }),
     );
+  const adapters = members.filter(isAdapter).map((a) => lowerAdapter(a, { locals: new Map() }));
   const built: SystemIR = {
     name: sys.name,
     subdomains,
@@ -1017,6 +1026,7 @@ function lowerSystem(sys: System, extraMembers: ReadonlyArray<SystemMember> = []
     dataSources,
     channelSources,
     timerSources,
+    ...(adapters.length > 0 ? { adapters } : {}),
   };
   // Scaffold post-passes.  A page's kind (`<Agg>` list/new/detail, `<Wf>`
   // form/instances, `<View>`, the singleton dashboards, or `custom`) is derived
@@ -1533,6 +1543,7 @@ function lowerContext(
   const queryHandlers: QueryHandlerIR[] = [];
   const criteria: CriterionIR[] = [];
   const domainServices: DomainServiceIR[] = [];
+  const ports: PortIR[] = [];
   const channels: ChannelIR[] = [];
   const projections: ProjectionIR[] = [];
   const retrievals: RetrievalIR[] = [];
@@ -1568,6 +1579,7 @@ function lowerContext(
       );
     } else if (isRepository(m)) repositories.push(lowerRepository(m));
     else if (isDomainService(m)) domainServices.push(lowerDomainService(m, env));
+    else if (isPortDecl(m)) ports.push(lowerPort(m, env));
     else if (isCriterion(m)) criteria.push(lowerCriterion(m, env));
     else if (isChannel(m)) channels.push(lowerChannel(m));
     else if (isProjection(m)) projections.push(lowerProjection(m, env));
@@ -1628,6 +1640,7 @@ function lowerContext(
     queryHandlers,
     criteria,
     domainServices,
+    ports,
     channels,
     projections,
     retrievals,

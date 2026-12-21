@@ -60,6 +60,7 @@ export { checkPageLinks } from "./page-link.js";
 export { checkPayloads } from "./payload.js";
 export { checkPermissionImplies } from "./permissions.js";
 export { checkPolicyFns } from "./policy-fn.js";
+export { checkPortOperationKinds } from "./port.js";
 export { checkForeignInternal, checkPublished } from "./published.js";
 export { checkQueueStatsName } from "./queue-stats.js";
 export { checkRemovedForms } from "./removed-forms.js";

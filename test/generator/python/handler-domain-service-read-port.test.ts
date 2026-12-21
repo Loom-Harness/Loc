@@ -2,11 +2,11 @@
 // python arm (ledger `M-T5.14-reading-service-readport-not-threaded`, issue
 // #2649).
 //
-// `domain-services.md` rev. 4: a `reading` operation declares one read-port
+// `domain-services.md` rev. 4: a `reading` operation declares one read-repo
 // repository PARAMETER per repository it reads, and the ORCHESTRATOR supplies
 // the handle at the call site.  The workflow builder does; the explicit
 // `commandHandler`/`queryHandler` emitter did not — it built its render context
-// with no `readPortArgs` resolver and had no `app.domain.services.*` import line
+// with no `readRepoArgs` resolver and had no `app.domain.services.*` import line
 // at all.  So the emitted handler was wrong three ways at once:
 //
 //   free = is_holder_free(holder)          # no import  → ruff F821
@@ -16,8 +16,8 @@
 // against `async def is_holder_free(accounts: AccountRepositoryPort, holder: str)`.
 //
 // The fix reuses the workflow builder's three pieces rather than growing a
-// second derivation — `pyReadPortResolver`, `collectServiceReadPorts` and the
-// shared `readPortsForOperation` (`src/ir/util/domain-service-read-ports.ts`).
+// second derivation — `pyReadRepoResolver`, `collectServiceReadRepos` and the
+// shared `readReposForOperation` (`src/ir/util/domain-service-read-repos.ts`).
 //
 // The PURE tier is the control: zero ports, so its call must stay a bare
 // synchronous `quote(...)` with no handle and no `await` — a fix that awaited

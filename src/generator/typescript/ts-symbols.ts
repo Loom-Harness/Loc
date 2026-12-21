@@ -20,6 +20,7 @@ import {
   NODE_MODULES,
   obsModule,
   outboxModule,
+  resourceModule,
   schedulerModule,
 } from "./layout.js";
 
@@ -125,6 +126,13 @@ const TS_SYM = {
   DisallowedError: tsNamed(NODE_MODULES.errors, "DisallowedError"),
   ForbiddenError: tsNamed(NODE_MODULES.errors, "ForbiddenError"),
   ExternHandlerError: tsNamed(NODE_MODULES.errors, "ExternHandlerError"),
+  callPort: tsNamed(resourceModule("ports"), "callPort"),
+  ports: tsNamed(resourceModule("ports"), "ports"),
+  beginPortKeys: tsNamed(resourceModule("ports"), "beginPortKeys"),
+  portCalls: tsNamed(resourceModule("ports"), "portCalls"),
+  currentKeyBase: tsNamed(resourceModule("ports"), "currentKeyBase"),
+  UpstreamFailed: tsNamed(resourceModule("port-kit"), "UpstreamFailed"),
+  PortCallsOf: tsNamed(resourceModule("port-kit"), "PortCallsOf"),
   ProblemDetails: tsNamed(NODE_MODULES.problemDetails, "ProblemDetails"),
   UuidString: tsNamed(NODE_MODULES.problemDetails, "UuidString"),
   EntityManager: tsNamed("@mikro-orm/postgresql", "EntityManager"),

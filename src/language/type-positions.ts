@@ -57,6 +57,8 @@ export type TypePosition =
   | "function-return"
   | "create-param"
   | "create-return"
+  | "port-param"
+  | "port-return"
   | "command-handler-param"
   | "command-handler-return"
   | "query-handler-param"
@@ -83,6 +85,8 @@ export const TYPE_POSITIONS: readonly { position: TypePosition; label: string }[
   { position: "function-return", label: "a function return" },
   { position: "create-param", label: "a workflow `create` parameter" },
   { position: "create-return", label: "a workflow `create` result" },
+  { position: "port-param", label: "a port operation parameter" },
+  { position: "port-return", label: "a port operation return" },
   { position: "command-handler-param", label: "a commandHandler parameter" },
   { position: "command-handler-return", label: "a commandHandler return" },
   { position: "query-handler-param", label: "a queryHandler parameter" },
@@ -123,6 +127,8 @@ interface FormRow {
  *  boundaries.  Anywhere else it would type a stored value or a domain
  *  signature with a wire record. */
 const TRANSPORT_BOUNDARY: Partial<Record<TypePosition, "allowed">> = {
+  "port-param": "allowed",
+  "port-return": "allowed",
   "create-param": "allowed",
   "create-return": "allowed",
   "command-handler-param": "allowed",
@@ -140,6 +146,7 @@ const ROWS: Readonly<Record<TypeForm, FormRow>> = {
     admits: {
       "operation-return": "allowed",
       "domain-service-return": "allowed",
+      "port-return": "allowed",
       "create-return": "with-error-variant",
       "command-handler-return": "allowed",
       "query-handler-return": "allowed",
@@ -199,13 +206,13 @@ const ROWS: Readonly<Record<TypeForm, FormRow>> = {
     admits: { "query-handler-return": "allowed" },
     refusal: { code: "loom.event-stream-position" },
   },
-  // `bytes(max: N)` — an opaque byte string.  It crosses only a request door,
-  // so it stands only on a `command` / `query` record a route sends (the
-  // record kind is checked beside the table).  A stored one needs the size rule
-  // on every persisting path, which no backend carries.
+  // `bytes(max: N)` — an opaque byte string.  It crosses a request door, so it
+  // stands on a `command` / `query` record a route sends (the record kind is
+  // checked beside the table), and it crosses a port.  A stored one needs the
+  // size rule on every persisting path, which no backend carries.
   bytes: {
     label: "`bytes(max: N)`",
-    admits: { "payload-field": "allowed" },
+    admits: { "payload-field": "allowed", "port-param": "allowed", "port-return": "allowed" },
     refusal: { code: "loom.bytes-position" },
   },
 };
@@ -261,6 +268,8 @@ export function typeRefPosition(t: AstNode): TypePosition {
         return "operation-return";
       case "DomainServiceOperation":
         return "domain-service-return";
+      case "PortOperation":
+        return "port-return";
       case "FunctionDecl":
         return "function-return";
       case "WorkflowCreateDecl":
@@ -298,6 +307,8 @@ export function typeRefPosition(t: AstNode): TypePosition {
         return "operation-param";
       case "DomainServiceOperation":
         return "domain-service-param";
+      case "PortOperation":
+        return "port-param";
       case "FunctionDecl":
         return "function-param";
       case "WorkflowCreateDecl":

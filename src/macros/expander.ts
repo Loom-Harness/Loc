@@ -217,6 +217,8 @@ interface Inventory {
   /** Declared permissions (`permissions { ordersRead }`) keyed by name — the
    *  `manage:` target of `tenantMembership` and `partnership`. */
   Permission: Map<string, AstNode>;
+  /** The `roles { … }` catalogue's role names. */
+  Role: Map<string, AstNode>;
   /** Api declarations keyed by name — the `of:` target of the ui's `pages`. */
   Api: Map<string, AstNode>;
   /** Typed capability declarations (typed-capabilities.md) keyed by name.
@@ -255,6 +257,7 @@ function buildInventory(model: Model, shared?: LangiumSharedServices): Inventory
     Retrieval: new Map(),
     Policy: new Map(),
     Permission: new Map(),
+    Role: new Map(),
     Api: new Map(),
     Capability: new Map(),
     servedContexts: new Set(),
@@ -277,6 +280,7 @@ function buildInventory(model: Model, shared?: LangiumSharedServices): Inventory
       // `policy X(): bool = …` from the read-ladder `policy X { … }`.
       else if (isPolicyDecl(node) && node.returnType) inv.Policy.set(named.name, node);
       else if (node.$type === "PermissionDecl") inv.Permission.set(named.name, node);
+      else if (node.$type === "RoleDecl") inv.Role.set(named.name, node);
       else if (node.$type === "Api") inv.Api.set(named.name, node);
       else if (isCapability(node)) inv.Capability.set(named.name, node);
       if (isDeployable(node)) {
@@ -533,7 +537,7 @@ function expandHost(
   // text `unfold` ejects) keeps the one application.
   if (kind === "aggregate" && (host as Aggregate).name === inv.tenancyRegistry) {
     writeRegistryMarker(host as Aggregate);
-    if (membershipAggregate(inv)) writeFounding(host as Aggregate);
+    if (boundBy(inv, "membership")) writeFounding(host as Aggregate);
   }
   // A capability application a macro emitted on its host (`applyCapability`, an
   // `ImplementsDecl` member with no source text) — the same application as an
@@ -988,7 +992,7 @@ function expandOneCall(
           userIdType: inv.userIdType,
           userFields: inv.userFields,
           partnership: boundBy(inv, "partnership"),
-          membership: membershipAggregate(inv),
+          membership: boundBy(inv, "membership"),
         },
       }),
     );
@@ -1751,17 +1755,6 @@ export function collectUnresolvedMacroRefs(
 function boundBy(inv: Inventory, kind: string): string | undefined {
   for (const [name, entries] of inv.tenancyEntries) {
     if (entries.some((e) => e.kind === kind)) return name;
-  }
-  return undefined;
-}
-
-/** The membership aggregate: the one the tenancy block's `membership using`
- *  entry binds, else the one carrying `tenantMembership` by hand. */
-function membershipAggregate(inv: Inventory): string | undefined {
-  const bound = boundBy(inv, "membership");
-  if (bound) return bound;
-  for (const [name, agg] of inv.Aggregate) {
-    if (headerCalls(hostHeader(agg)).some((c) => c.name === "tenantMembership")) return name;
   }
   return undefined;
 }

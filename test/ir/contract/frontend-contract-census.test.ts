@@ -141,6 +141,7 @@ const SHIPPED: Record<string, string[] | null> = {
     "paged",
     "params",
     "path",
+    "responseType",
     "verb",
   ],
   PageApiOpParam: ["location", "name", "type", "wire"],

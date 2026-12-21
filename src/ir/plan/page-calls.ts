@@ -7,11 +7,15 @@
 // method call on the api's name).  The reach check, the argument check and the
 // renderers read this list; none of them re-derives it.
 
+import { camelId, opHandler } from "../../util/openapi-ids.js";
 import { PAGING_CONTROLS } from "../../util/paging-controls.js";
 import { isRequiredCreateInput } from "../enrich/wire-projection.js";
 import type { ExprIR, SystemIR, UiIR } from "../types/loom-ir.js";
+import { routeReplyPlan } from "../util/routed-handler.js";
 import { walkExprDeep, walkStmtExprsDeep } from "../util/walk.js";
 import { createRequestFields } from "./create-request.js";
+import { resolveRoute } from "./route-handler.js";
+import { routeSuccess } from "./route-success.js";
 
 type PageApiCallExpr = Extract<ExprIR, { kind: "call"; callKind: "page-api-op" }>;
 type MethodCallExpr = Extract<ExprIR, { kind: "method-call" }>;
@@ -147,4 +151,28 @@ export function callParameters(
   }
   if (op.paged) for (const name of PAGING_CONTROLS) out.push({ name, required: false });
   return out;
+}
+
+/** Why a page may not READ the explicit route `op` names (`QueryView`, `use`,
+ *  `match await`), or undefined when it may.  A page reads a GET route that
+ *  answers a JSON body; a route that answers a raw body or a redirect is reached
+ *  only as a link, and any other method not at all. */
+export function routeReadRefusal(
+  op: PageApiCallExpr["pageApiOp"],
+  sys: Pick<SystemIR, "apis" | "subdomains">,
+): "method" | "raw-body" | "redirect" | undefined {
+  if (op.kind !== "route") return undefined;
+  if (op.method.toUpperCase() !== "GET") return "method";
+  const api = sys.apis.find((a) => a.name === op.apiName);
+  const contexts = sys.subdomains.flatMap((sd) => sd.contexts);
+  for (const route of api?.routes ?? []) {
+    const resolved = resolveRoute(route, contexts);
+    if (!resolved || camelId(opHandler(resolved.routed.handler.name)) !== op.operationId) continue;
+    const h = resolved.routed.handler;
+    if (routeReplyPlan(route, h, resolved.context)?.rawBody) return "raw-body";
+    const status = routeSuccess(api!, route, h).status;
+    if (status >= 300 && status < 400) return "redirect";
+    return undefined;
+  }
+  return undefined;
 }

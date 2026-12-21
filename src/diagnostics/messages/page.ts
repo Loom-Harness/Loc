@@ -28,6 +28,9 @@ export const segments = [
 ] as const;
 
 export const messages = {
+  "loom.page-unlinked": (p: { page: unknown; route: unknown }) =>
+    `Page '${p.page}' (${p.route}) is unlinked: no menu entry or link points to it. ` +
+    "It still builds; link it from the frame's `nav:` (`NavLink { Page() }`), a page, or reach it by URL on purpose.",
   // ----------------------------------------------------------------------
   // src/language/validators/builder-call.ts — `Dropdown`'s shape
   // ----------------------------------------------------------------------

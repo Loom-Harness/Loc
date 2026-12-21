@@ -64,6 +64,8 @@ const SITES: Record<Exclude<TypePosition, "other">, Site> = {
   "operation-return": { agg: "operation go(): %T { return Ok { n: 1 } }" },
   "domain-service-param": { ctx: "domainService D { operation go(f: %T): int { return 1 } }" },
   "domain-service-return": { ctx: "domainService D { operation go(): %T { return Ok { n: 1 } } }" },
+  "port-param": { ctx: "port P { effect go(f: %T): int }" },
+  "port-return": { ctx: "port P { read go(): %T }" },
   "function-param": { agg: "function fx(f: %T): int = 1" },
   "function-return": { agg: "function fy(): %T = n" },
   "create-param": { ctx: "workflow W { create(c: %T) { let x = X.create(n: 1) } }" },

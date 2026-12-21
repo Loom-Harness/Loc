@@ -129,12 +129,12 @@ import { fenceProblem } from "../_helpers/live-fences.js";
 //               read" scan.  A diagnostic scan that also pushes a finding is
 //               not a name set and is not flagged.
 //               → use `refsRead` / `namesUsed`.
-//   read-ports  a function or callback that both looks a service operation up
-//               (`.operations.find(…)`) and asks `readPortsForOperation` — the
+//   read-repos  a function or callback that both looks a service operation up
+//               (`.operations.find(…)`) and asks `readReposForOperation` — the
 //               hand-rolled "which repositories does this service call need"
 //               resolver.
-//               → use `serviceOpReadPorts` / `serviceReadPorts` /
-//               `servicesCalled` / `domainServiceReadPorts`.
+//               → use `serviceOpReadRepos` / `serviceReadRepos` /
+//               `servicesCalled` / `domainServiceReadRepos`.
 //   state-required  a `||` of a `.name === corr` test and a `.optional` read
 //               — the hand-spelled "which state fields need a zero" skip.
 //               → use `requiredStateFields`.
@@ -354,7 +354,7 @@ interface Violation {
     | "event-log"
     | "repos"
     | "refs-read"
-    | "read-ports"
+    | "read-repos"
     | "state-required"
     | "state-zero"
     | "guarded"
@@ -939,7 +939,7 @@ function scan(file: string): Violation[] {
         if (
           ts.isCallExpression(m) &&
           ts.isIdentifier(m.expression) &&
-          m.expression.text === "readPortsForOperation"
+          m.expression.text === "readReposForOperation"
         ) {
           ports = true;
         }
@@ -947,7 +947,7 @@ function scan(file: string): Violation[] {
       };
       ts.forEachChild(n.body, look);
       if (lookup && ports)
-        out.push({ rule: "read-ports", where: at(n), text: "service-op port lookup" });
+        out.push({ rule: "read-repos", where: at(n), text: "service-op port lookup" });
     }
     if (
       ts.isBinaryExpression(n) &&
@@ -1398,8 +1398,8 @@ describe("workflow-plan census: plan facts are not recomputed outside src/ir/pla
     expect(hits.map((v) => `${v.where}  ${v.text}`)).toEqual([]);
   });
 
-  it("no backend re-resolves a service call's read ports (use serviceOpReadPorts / serviceReadPorts / servicesCalled)", () => {
-    const hits = violations.filter((v) => v.rule === "read-ports");
+  it("no backend re-resolves a service call's read ports (use serviceOpReadRepos / serviceReadRepos / servicesCalled)", () => {
+    const hits = violations.filter((v) => v.rule === "read-repos");
     expect(hits.map((v) => `${v.where}  ${v.text}`)).toEqual([]);
   });
 

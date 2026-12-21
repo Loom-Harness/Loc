@@ -31,6 +31,7 @@ import {
   chainKey,
   migrationChains,
 } from "../ir/plan/migration-chains.js";
+import { adapterSettings, portBinding } from "../ir/plan/ports.js";
 import type {
   ApiIR,
   DeployableIR,
@@ -1887,6 +1888,17 @@ function renderDeployableService(d: DeployableIR, sys: SystemIR): string[] {
   }
   for (const b of s3Bindings) {
     lines.push(`    ${b.envVar}: ${JSON.stringify(b.url)}`);
+  }
+  // Adapter settings (target-language.md §10) pass through from the host's
+  // environment: a value is the deployment's, never the model's.  A required
+  // one left unset stops the service at boot, naming it.
+  if (!platform.isFrontend) {
+    for (const b of portBinding(sys, d)) {
+      if (b.adapters.length !== 1) continue;
+      for (const st of adapterSettings(b.adapters[0]!)) {
+        lines.push(`    ${st.env}: \${${st.env}${st.optional ? ":-" : ""}}`);
+      }
+    }
   }
   if (s3Bindings.length > 0) {
     // The sidecar's dev credentials, under the names every S3 SDK reads.

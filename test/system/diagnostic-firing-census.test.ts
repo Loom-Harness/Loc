@@ -688,6 +688,47 @@ system S {
   deployable api { platform: node, contexts: [C], dataSources: [st], serves: A, port: 3000 }
   deployable web { platform: web, design: shadcn, targets: api, ui: Web { C: api }, port: 3001 }
 }`,
+  // An adapter bound by a deployable that does not host its port's context.
+  "loom.adapter-port-not-hosted": `
+system S {
+  subdomain D {
+    context Billing has handlers {
+      aggregate Invoice has crud { email: string }
+      port Gateway { read quote(amount: int): int }
+    }
+    context Shop has handlers { aggregate Order has crud { code: string } }
+  }
+  storage pg { type: postgres }
+  resource st { for: Shop, kind: state, use: pg }
+  adapter Fake for Billing.Gateway
+  deployable d { platform: node, contexts: [Shop], dataSources: [st], adapters: [Fake], port: 4000 }
+}`,
+  // An adapter setting an environment variable cannot carry.
+  "loom.adapter-setting-type": `
+system S {
+  subdomain D { context Billing has handlers {
+    aggregate Invoice has crud { email: string }
+    port Gateway { read quote(amount: int): int }
+  } }
+  api A has routes(of: D)
+  storage pg { type: postgres }
+  resource st { for: Billing, kind: state, use: pg }
+  adapter Fake(limits: int[]) for Billing.Gateway
+  deployable d { platform: node, contexts: [Billing], dataSources: [st], adapters: [Fake], serves: A, port: 4000 }
+}`,
+  // An adapter whose `use:` storage is not a restApi.
+  "loom.adapter-use-not-rest": `
+system S {
+  subdomain D { context Billing has handlers {
+    aggregate Invoice has crud { email: string }
+    port Gateway { read quote(amount: int): int }
+  } }
+  api A has routes(of: D)
+  storage pg { type: postgres }
+  resource st { for: Billing, kind: state, use: pg }
+  adapter Fake for Billing.Gateway { use: pg }
+  deployable d { platform: node, contexts: [Billing], dataSources: [st], adapters: [Fake], serves: A, port: 4000 }
+}`,
   // F-114.  An aggregate with no `create`, no `has crud`, nothing that
   // builds one and no seed row: `POST /policies` is 405 and the table can only
   // ever be empty.  The `Claim` beside it is the control — it carries
@@ -2539,6 +2580,9 @@ system P {
 }`,
   "loom.frame-banner-field": uiMembers('frame: Frame { banner: { left: Text { "x" } } }'),
   "loom.frame-duplicate": uiMembers("frame: none  frame: none"),
+  "loom.frame-local-state": uiMembers(
+    'component Picker() { state { open: bool = false }  body: Text { "p" } }  frame: Frame { nav: Picker {} }',
+  ),
   "loom.frame-misplaced": uiMembers('page P { route: "/p"  body: Frame { } }'),
   "loom.frame-not-found-area": uiMembers(
     'area A { frame: Frame { notFound: Text { "x" } }  page P { route: "/p"  body: Text { "p" } } }',
@@ -3484,6 +3528,7 @@ system S {
   ),
   // A member off an explicitly-paged `QueryView` binding that the paged
   // envelope does not carry.
+  "loom.page-unlinked": uiMembers('page ThingView { route: "/things/:id"  body: Text { "t" } }'),
   "loom.paged-envelope-unknown-member": uiPage(
     `QueryView { of: Catalog.Item.all, paged: true, data: rows => Text { rows.frob } }`,
   ),
@@ -3814,6 +3859,67 @@ system S {
       policy { write Org requires currentUser.role == admin }
     }
   }
+}`,
+  // Two adapters bound to one port in one deployable.
+  "loom.port-ambiguous": `
+system S {
+  subdomain D { context Billing has handlers {
+    aggregate Invoice has crud { email: string }
+    port Gateway { read quote(amount: int): int }
+  } }
+  api A has routes(of: D)
+  storage pg { type: postgres }
+  resource st { for: Billing, kind: state, use: pg }
+  adapter Fake for Billing.Gateway
+  adapter Other for Billing.Gateway
+  deployable d { platform: node, contexts: [Billing], dataSources: [st], adapters: [Fake, Other], serves: A, port: 4000 }
+}`,
+  // A port called from an aggregate operation, where no adapter is in scope.
+  "loom.port-call-placement": `
+system S {
+  subdomain D { context Billing has handlers {
+    aggregate Invoice has crud { email: string }
+    port Gateway { read quote(amount: int): int }
+    domainService Calc { operation total(x: int): int { return Gateway.quote(amount: x) } }
+  } }
+  api A has routes(of: D)
+  storage pg { type: postgres }
+  resource st { for: Billing, kind: state, use: pg }
+  deployable d { platform: node, contexts: [Billing], dataSources: [st], serves: A, port: 4000 }
+}`,
+  // A port operation marked neither `read` nor `effect`.
+  "loom.port-op-kind": `
+system S {
+  subdomain D { context Billing has handlers {
+    aggregate Invoice has crud { email: string }
+    port Gateway { fetch quote(amount: int): int }
+  } }
+}`,
+  // A port operation taking an aggregate.
+  "loom.port-type-not-allowed": `
+system S {
+  subdomain D { context Billing has handlers {
+    aggregate Invoice has crud { email: string }
+    port Gateway { read quote(amount: int): int }
+    port Store { effect keep(inv: Invoice): bool }
+  } }
+  api A has routes(of: D)
+  storage pg { type: postgres }
+  resource st { for: Billing, kind: state, use: pg }
+  deployable d { platform: node, contexts: [Billing], dataSources: [st], serves: A, port: 4000 }
+}`,
+  // A node deployable hosting a port with no adapter bound.
+  "loom.port-unbound": `
+system S {
+  subdomain D { context Billing has handlers {
+    aggregate Invoice has crud { email: string }
+    port Gateway { read quote(amount: int): int }
+
+  } }
+  api A has routes(of: D)
+  storage pg { type: postgres }
+  resource st { for: Billing, kind: state, use: pg }
+  deployable d { platform: node, contexts: [Billing], dataSources: [st], serves: A, port: 4000 }
 }`,
   "loom.precondition-not-bool": orderOps("operation p() { precondition name }"),
   // A running total over an optional field with nothing to start from.
@@ -5386,15 +5492,28 @@ system S {
   "loom.tenancy-test-org-unknown": tenantSourceSys({
     e2e: '  test e2e "t" against d { in { org: nope } }',
   }),
+  // An invite that could never bind: zero days.
+  "loom.tenant-membership-invite-ttl": `
+system S {
+  user { id: string  tenantId: string  email: string? }
+  subdomain M {
+    tenancy using Org { membership using Member(inviteTtl: 0) }
+    context C has handlers {
+      aggregate Org has crud { name: string }
+      aggregate Member is tenantOwned { }
+      policy { write Org requires currentUser.tenantId == "root" }
+    }
+  }
+}`,
   // `tenantMembership` without the permission that gates managing members.
   "loom.tenant-membership-no-manage": `
 system S {
   user { id: string  tenantId: string  email: string?  emailVerified: bool?  permissions: string[] }
   subdomain M {
-    tenancy using Org
+    tenancy using Org { membership using Member() }
     context C has handlers {
       aggregate Org has crud { name: string }
-      aggregate Member is tenantOwned has tenantMembership { }
+      aggregate Member is tenantOwned { }
       policy { write Org requires currentUser.tenantId == "root" }
     }
   }
@@ -5404,16 +5523,29 @@ context C {
   policy Readers(): bool = currentUser.email != null
   aggregate Member is tenantOwned has tenantMembership(profileReaders: Readers) { }
 }`,
-  // `tenantMembership` on an aggregate every caller already reads.
-  "loom.tenant-membership-not-tenant-owned": `
+  // `tenantMembership` applied by hand, not through the tenancy block.
+  "loom.tenant-membership-not-bound": `
 system S {
   user { id: string  tenantId: string  email: string? }
   subdomain M {
     tenancy using Org
     context C has handlers {
       aggregate Org has crud { name: string }
+      aggregate Member is tenantOwned has tenantMembership { }
+      policy { write Org requires currentUser.tenantId == "root" }
+    }
+  }
+}`,
+  // `membership using` an aggregate every caller already reads.
+  "loom.tenant-membership-not-tenant-owned": `
+system S {
+  user { id: string  tenantId: string  email: string? }
+  subdomain M {
+    tenancy using Org { membership using Member(profileReaders: Readers) }
+    context C has handlers {
+      aggregate Org has crud { name: string }
       policy Readers(): bool = currentUser.email != null
-      aggregate Member has tenantMembership(profileReaders: Readers) { }
+      aggregate Member { }
       policy { write Org requires currentUser.tenantId == "root" }
     }
   }
@@ -5424,11 +5556,11 @@ system S {
   roles { admin grants [manage] }
   user { id: string  tenantId: string  permissions: string[] }
   subdomain M {
-    tenancy using Org
+    tenancy using Org { membership using Member(manage: manage) }
     permissions { manage }
     context C has handlers {
       aggregate Org has crud { name: string }
-      aggregate Member is tenantOwned has tenantMembership(manage: manage) { }
+      aggregate Member is tenantOwned { }
       policy { write Org requires currentUser.tenantId == "root" }
     }
   }

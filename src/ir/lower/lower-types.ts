@@ -16,6 +16,7 @@ import type {
   Model,
   Operation,
   PayloadDecl,
+  PortDecl,
   PostfixChain,
   Projection,
   Repository,
@@ -41,6 +42,7 @@ import {
   isNameRef,
   isOperation,
   isPayloadDecl,
+  isPortDecl,
   isPrimitiveType,
   isProjection,
   isProperty,
@@ -453,6 +455,16 @@ export function findDomainServiceByName(env: Env, name: string): DomainService |
     }
   }
   return ambientDeclIndex.domainServices.get(name);
+}
+
+/** The `port` of this name declared in the body's own context.  A port belongs
+ *  to one context, and only that context's bodies call it. */
+export function findPortByName(env: Env, name: string): PortDecl | undefined {
+  if (!env.ctx) return undefined;
+  for (const m of contextMembers(env.ctx)) {
+    if (isPortDecl(m) && m.name === name) return m;
+  }
+  return undefined;
 }
 
 export function lowerType(t: TypeRef | undefined, env?: Env): TypeIR {

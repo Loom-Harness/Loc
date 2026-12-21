@@ -1404,14 +1404,20 @@ the node `org-context` leg of `tenancy-e2e` (`npm run test:tenancy-org-context`)
 An audited row's history (`GET /<aggregates>/{id}/history`,
 [`audit.md`](audit.md)) names each entry's actor. The audit row keeps only the
 copy of the principal (`id`, `homeOrg`, `operatingOrg`, …), never a name. In a
-system with a `tenantMembership` aggregate the name is looked up when the
-history is **read**, from the membership rows of the tenant that owns the viewed
-row, and is never written back: renaming a member renames them in every past
-entry.
+system whose tenancy block binds `membership using Member(…)` the name is
+looked up when the history is **read**, from the membership rows of the tenant
+that owns the viewed row, and is never written back: renaming a member renames
+them in every past entry.
 
 ```ddd
-aggregate Member is tenantOwned has tenantMembership(manage: membersManage, profileReaders: MemberProfileReader) { }
-aggregate Account audited is tenantOwned has crud { label: string }
+subdomain People {
+  tenancy using Org { membership using Member(manage: membersManage, profileReaders: MemberProfileReader) }
+  context People {
+    aggregate Org { name: string }
+    aggregate Member is tenantOwned { }
+    aggregate Account audited is tenantOwned has crud { label: string }
+  }
+}
 ```
 
 Each actor resolves to one of four kinds, tried in this order:
