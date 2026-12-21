@@ -86,6 +86,7 @@ import { apiCallSteps, EFFECT_KEY_HEADER } from "../../../ir/plan/effect-key.js"
 import { orglessEventNames } from "../../../ir/plan/event-org.js";
 import {
   type BodyGatePlan,
+  bodyCallGatesUseCurrentUser,
   bodyGatePlan,
   type HoistedGate,
   instanceLadder,
@@ -391,6 +392,7 @@ export function startUsesUser(
   const wf = start.body;
   return (
     workflowNeedsCurrentUser(wf, ctx) ||
+    bodyCallGatesUseCurrentUser(wf.statements, ctx, "in-process") ||
     bodyCreatesNeedCurrentUser(wf.statements, ctx) ||
     sendsNeedUser(wf.statements, records)
   );
@@ -1497,6 +1499,7 @@ function emitWorkflowRoute(
   // itself never names it.
   if (
     workflowNeedsCurrentUser(wf, ctx) ||
+    bodyCallGatesUseCurrentUser(wf.statements, ctx, "in-process") ||
     bodyCreatesNeedCurrentUser(wf.statements, ctx) ||
     sendsNeedUser(wf.statements, records)
   ) {
@@ -2169,6 +2172,7 @@ function bindSystemPrincipal(
   records: ReadonlyMap<string, SentRecord>,
 ): string[] {
   return reactorNeedsPrincipal(statements, ctx) ||
+    bodyCallGatesUseCurrentUser(statements, ctx, "in-process") ||
     bodyCreatesNeedCurrentUser(statements, ctx) ||
     sendsNeedUser(statements, records)
     ? [principalBinding({ reaction: true }, "  ")]

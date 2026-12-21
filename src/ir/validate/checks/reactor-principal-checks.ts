@@ -24,6 +24,7 @@
 
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { repoOpVerb } from "../../../util/repository-contract.js";
+import { callGates } from "../../plan/gate-ladder.js";
 import {
   type BoundedContextIR,
   type ExprIR,
@@ -70,6 +71,12 @@ export function validateReactorGates(ctx: BoundedContextIR, diags: LoomDiagnosti
       eachStmt(body.statements, (s) => {
         if (s.kind === "requires") {
           if (gateExcludesSystem(s.expr)) report(`its own \`requires\``, s.source);
+          return;
+        }
+        if (s.kind === "repo-delete") {
+          for (const g of callGates(s, ctx, "in-process")) {
+            if (gateExcludesSystem(g.expr)) report(`remove of ${s.aggName}`, g.source);
+          }
           return;
         }
         if (s.kind !== "op-call") return;
