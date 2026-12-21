@@ -451,7 +451,7 @@ describe.skipIf(!ENABLED)(
     // session client (src/auth/session.ts) + route guard
     // (src/auth/AuthGate.tsx), wraps <App/> in <AuthGate>, and sends
     // credentials.  Generated via `generate system` and the emitted `web/`
-    // React project is type-checked against the real React / Mantine types.
+    // React project is type-checked against the real React / shadcn types.
     // DEBT-01: a principal-referencing (tenancy) capability filter
     // (`filter this.tenantId == currentUser.tenantId`) AND-ed into every root
     // read via the ambient `requireCurrentUser()` accessor.  Generated via
