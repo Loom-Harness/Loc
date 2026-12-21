@@ -30,7 +30,7 @@ import {
   translatingPages,
   unboundTranslateCalls,
 } from "../_helpers/emitted-scope.js";
-import { generateSystemFiles } from "../_helpers/index.js";
+import { generateSystemFiles, generateSystemFilesUnchecked } from "../_helpers/index.js";
 import { withoutRefusedThemeTokens } from "../_helpers/theme.js";
 import { reactBuildExamples, reactBuildPacks, reactPackId } from "../e2e/react-build-cases.js";
 
@@ -52,6 +52,12 @@ function injectDesign(src: string, qualified: string): string {
   return withoutRefusedThemeTokens(rewriteDesign(src, qualified), qualified.split("@")[0]!);
 }
 
+/** Examples that deploy frozen packs beside shadcn: their ui keeps aggregate-shaped reads. */
+const KEEPS_AGGREGATE_READS: ReadonlySet<string> = new Set([
+  "examples/showcase.ddd",
+  "web/src/examples/provenance-masks-system.ddd",
+]);
+
 describe("emitted pages never call `t(` without binding it — the full react matrix", () => {
   // One `it` per EXAMPLE (packs looped inside): 20 cases rather than 160 keeps
   // the reporter readable, while a failure still names the exact pack and file.
@@ -62,7 +68,13 @@ describe("emitted pages never call `t(` without binding it — the full react ma
 
       for (const pack of reactBuildPacks) {
         const id = reactPackId(pack);
-        const files = await generateSystemFiles(forReferencePair(injectDesign(source, id)));
+        const injected = forReferencePair(injectDesign(source, id));
+        const files = KEEPS_AGGREGATE_READS.has(example.ddd)
+          ? await generateSystemFilesUnchecked(
+              injected,
+              "the example deploys frozen packs beside shadcn and keeps its aggregate-shaped reads; this sweep reads the emitted pages, which the reference pair's read refusal does not change",
+            )
+          : await generateSystemFiles(injected);
 
         // Per-cell floor: a cell that emitted nothing would contribute an
         // empty offender list and read as a pass.
