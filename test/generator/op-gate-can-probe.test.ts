@@ -43,7 +43,7 @@ system Library {
   }
   storage primary { type: postgres }
   resource appState { for: Projects, kind: state, use: primary }
-  deployable api { platform: node, contexts: [Projects], dataSources: [appState], port: 3000, serves: none }
+  deployable api { platform: node, contexts: [Projects], dataSources: [appState], port: 3000, serves: CoreApi }
   deployable web { platform: ${platformOf(target)}, targets: api, ui: WebApp, port: 3001${design ? `, design: ${design}` : designClauseFor(platformOf(target))} }
 }
 `;
@@ -74,7 +74,11 @@ const CASES: Case[] = [
     target: "react",
     design,
     client: "/can_complete`",
-    disabled: "disabled={ canComplete.data?.allowed === false } disabledReason=",
+    // The reference pair's scaffold asks the probe through the api (`can SalesApi.completeTask(id)`).
+    disabled:
+      design === "shadcn"
+        ? "disabled={ (!taskCanComplete.data?.allowed) } disabledReason="
+        : "disabled={ canComplete.data?.allowed === false } disabledReason=",
     ungated: /canRename|can_rename/,
   })),
   ...["shadcnVue", "vuetify"].map((design) => ({

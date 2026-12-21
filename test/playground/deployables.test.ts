@@ -69,10 +69,13 @@ describe("analyzeDeployables", () => {
     // The frontend scaffolds `catalogWeb`'s Catalog so it can read every page
     // from it, then targets it.
     const source = SHOP.replaceAll("platform: dotnet", "platform: node")
-      .replace("scaffold(subdomains: [Sales])", "scaffold(subdomains: [Catalog])")
+      .replace(
+        "scaffold(subdomains: [Sales], api: [SalesApi])",
+        "scaffold(subdomains: [Catalog], api: [CatalogApi])",
+      )
       .replace("targets: api", "targets: catalogWeb");
     expect(source).toContain("targets: catalogWeb");
-    expect(source).toContain("scaffold(subdomains: [Catalog])");
+    expect(source).toContain("scaffold(subdomains: [Catalog], api: [CatalogApi])");
     const out = analyzeDeployables(await tree(source));
     expect(out.backends).toEqual([
       "catalog_web/host/app.ts",
