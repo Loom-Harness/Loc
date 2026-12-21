@@ -114,3 +114,22 @@ describe("pages(of: [Api])", () => {
     expect(codes).toContain("loom.target-frozen-unsupported");
   });
 });
+
+describe("pages(of: [Api]) over an audited aggregate with handlers", () => {
+  const audited = system(PAGES)
+    .replace("context Ordering has handlers {", "context Ordering has handlers {")
+    .replace("aggregate Order has crud {", "aggregate Order audited has crud {");
+
+  it("reads the history through the api's route to Get<Agg>History", async () => {
+    const { model } = await parseString(audited);
+    const sys = model.members.find((m) => m.$type === "System") as { members: { $type: string }[] };
+    const printed = printStructural(sys.members.find((m): m is Ui => m.$type === "Ui") as Ui);
+    // Spelling of the macro's own output.
+    expect(printed).toContain("SalesApi.getOrderHistory(id: id)");
+    const detail = pagesOf(await generateSystemFiles(audited)).get(
+      "fe/src/pages/orders/detail.tsx",
+    );
+    expect(detail).toContain('useGetOrderHistory } from "../../api/routes"');
+    expect(detail).not.toContain("useHistoryOrder");
+  });
+});

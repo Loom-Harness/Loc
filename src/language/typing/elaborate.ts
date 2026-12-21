@@ -39,6 +39,7 @@ import {
   opCreate,
   opDestroy,
   opGetById,
+  opHandler,
   opList,
   opOperation,
 } from "../../util/openapi-ids.js";
@@ -1659,6 +1660,11 @@ export class Elaborator {
    *  named by the shared operationId tokens. */
   private apiOperationType(api: Api, opId: string, scope: Scope): Ty | undefined {
     for (const ctx of this.apiContexts(api)) {
+      // A handler the api routes (`SalesApi.getOrderHistory(id: id)`): its declared return type.
+      for (const h of ctx.members) {
+        if (isQueryHandler(h) && h.returnType && opId === camelId(opHandler(h.name)))
+          return this.resolveType(h.returnType, scope);
+      }
       for (const agg of ctx.members) {
         if (!isAggregate(agg) || agg.isAbstract) continue;
         const row = Ty.record({ of: "aggregate", ref: agg });
