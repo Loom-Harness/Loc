@@ -46,6 +46,7 @@
 // Usage:
 //   node scripts/flake-budget.mjs [--repo owner/name] [--out report.json]
 //                                 [--markdown report.md] [--window 20]
+//                                 [--snapshot snapshot.json]
 
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import * as path from "node:path";
@@ -489,6 +490,47 @@ export function buildReport(summaries, meta = {}) {
   };
 }
 
+/** Merged PRs the re-run count looks back over. */
+export const SNAPSHOT_PR_DAYS = 7;
+/** Cap on PRs inspected (one Actions API call each). */
+export const SNAPSHOT_PR_LIMIT = 40;
+
+/**
+ * Re-runs per merged PR: `run_attempt - 1` summed over every workflow run on
+ * the PR's head SHA, then averaged over the PRs.
+ * @param {ReadonlyArray<{number: number, runs: ReadonlyArray<{run_attempt?: number}>}>} prs
+ */
+export function rerunsPerMergedPr(prs) {
+  const per = prs.map((p) => ({
+    number: p.number,
+    reruns: p.runs.reduce((n, r) => n + Math.max(0, (r.run_attempt ?? 1) - 1), 0),
+  }));
+  const total = per.reduce((n, p) => n + p.reruns, 0);
+  return {
+    prs: per.length,
+    totalReruns: total,
+    perMergedPr: per.length === 0 ? null : total / per.length,
+    perPr: per,
+  };
+}
+
+/** The nightly snapshot: per-leg pass rates plus re-runs per merged PR. */
+export function buildSnapshot(report, reruns) {
+  return {
+    generatedAt: report.generatedAt,
+    repo: report.repo,
+    window: report.window,
+    legs: report.legs.map((s) => ({
+      file: s.file,
+      status: s.status,
+      runs: s.considered,
+      firstAttemptPassRate: s.passRate,
+      finalPassRate: s.finalPassRate,
+    })),
+    reruns,
+  };
+}
+
 // ---------------------------------------------------------------------------
 // main() — the only part that touches the network
 // ---------------------------------------------------------------------------
@@ -534,6 +576,38 @@ async function fetchRuns(repo, leg, token) {
   return runs.sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
 }
 
+async function ghJson(url, token) {
+  const res = await fetch(`https://api.github.com/${url}`, {
+    headers: {
+      accept: "application/vnd.github+json",
+      "x-github-api-version": "2022-11-28",
+      ...(token ? { authorization: `Bearer ${token}` } : {}),
+    },
+  });
+  if (!res.ok) throw new Error(`${res.status} ${res.statusText} for ${url}`);
+  return res.json();
+}
+
+async function fetchMergedPrRuns(repo, token, now) {
+  const since = now.getTime() - SNAPSHOT_PR_DAYS * 86_400_000;
+  const pulls = await ghJson(
+    `repos/${repo}/pulls?state=closed&sort=updated&direction=desc&per_page=100`,
+    token,
+  );
+  const merged = pulls
+    .filter((p) => p.merged_at && Date.parse(p.merged_at) >= since)
+    .slice(0, SNAPSHOT_PR_LIMIT);
+  const out = [];
+  for (const p of merged) {
+    const body = await ghJson(
+      `repos/${repo}/actions/runs?head_sha=${p.head.sha}&per_page=100&exclude_pull_requests=false`,
+      token,
+    );
+    out.push({ number: p.number, runs: body.workflow_runs ?? [] });
+  }
+  return out;
+}
+
 async function main() {
   const here = path.dirname(fileURLToPath(import.meta.url));
   const workflowsDir = path.resolve(here, "../.github/workflows");
@@ -559,6 +633,11 @@ async function main() {
   const mdOut = arg("--markdown", "");
   if (jsonOut) writeFileSync(jsonOut, `${JSON.stringify(report, null, 2)}\n`);
   if (mdOut) writeFileSync(mdOut, `${report.markdown}\n`);
+  const snapOut = arg("--snapshot", "");
+  if (snapOut) {
+    const reruns = rerunsPerMergedPr(await fetchMergedPrRuns(repo, token, now));
+    writeFileSync(snapOut, `${JSON.stringify(buildSnapshot(report, reruns), null, 2)}\n`);
+  }
   if (!jsonOut && !mdOut) process.stdout.write(`${report.markdown}\n`);
   else
     process.stdout.write(
