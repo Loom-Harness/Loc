@@ -1179,6 +1179,8 @@ tenant-links.ddd d/ops-api/org.routes.ts repository directory/org.repository
 tenant-links.ddd d/ops-api/partner.routes.ts aggregate directory/partner
 tenant-links.ddd d/ops-api/partner.routes.ts repository directory/partner.repository
 tenant-links.ddd d/ops-api/routes.ts host-schema host/schema
+tenant-links.ddd d/ops-api/sighting.routes.ts aggregate directory/sighting
+tenant-links.ddd d/ops-api/sighting.routes.ts repository directory/sighting.repository
 tenant-membership.ddd d/mem-api/doc.routes.ts repository people/doc.repository
 tenant-membership.ddd d/mem-api/docShare.routes.ts aggregate people/docShare
 tenant-membership.ddd d/mem-api/docShare.routes.ts host-schema host/schema
