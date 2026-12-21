@@ -77,7 +77,7 @@ concurrency:
 
 jobs:
   # Cell selection: the node cells keep this workflow's tier; every frozen-backend
-  # cell runs only when the frozen-scope decision says so (lock re-mint, `run-frozen`,
+  # cell runs only when the frozen-scope decision says so (`run-frozen`,
   # nightly, dispatch) -- never in the merge queue.  scripts/ci-cells.mjs;
   # docs/ci-gating.md -> "Frozen-target legs".
   cells:

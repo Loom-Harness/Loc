@@ -471,9 +471,15 @@ interface TierDeclaration {
 const PR_TIER_DECLARED: Record<string, TierDeclaration> = {
   "behavioral-e2e-mikroorm.yml": {
     reason:
-      "behavioural family: the node backend on the MikroORM adapter, booted against a real postgres because @mikro-orm/postgresql cannot use PGlite. The unfiltered nightly `schedule:` run on main covers the full generation path.",
+      "behavioural family: the node backend on the MikroORM adapter, booted against a real postgres because @mikro-orm/postgresql cannot use PGlite. Its pull_request block is narrowed to the MikroORM emitter; the scheduled runs on main (every 2 hours and nightly) cover the full generation path.",
     costMin: 10.9,
     measured: "2026-09-21",
+  },
+  "behavioral-ui-e2e.yml": {
+    reason:
+      "the React/Mantine UI round-trip: its pull_request block is narrowed to the frontend surface it renders (web/**, the walker, the react emitters) and the harness. The unfiltered nightly `schedule:` run on main covers the full generation path.",
+    costMin: 9.4,
+    measured: "2026-12-21",
   },
   "multi-backend-e2e.yml": {
     reason:
