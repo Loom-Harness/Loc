@@ -53,6 +53,7 @@ import {
   isDenyFilter,
   TENANCY_SELF_SCOPE_ORIGIN,
   TENANT_OWNED_CAPABILITY,
+  withoutRegistryMemberRead,
 } from "./tenant-stance.js";
 import { walkExprDeep } from "./walk.js";
 
@@ -145,7 +146,11 @@ export function rowScope(
   idType: TypeIR,
 ): RowScope {
   const slot = tenancySlot(agg);
-  const floor = slot === undefined ? undefined : (agg.tenancyFloor ?? agg.contextFilters[slot]);
+  const readFloor = slot === undefined ? undefined : (agg.tenancyFloor ?? agg.contextFilters[slot]);
+  const floor =
+    readFloor !== undefined && access === "write"
+      ? withoutRegistryMemberRead(readFloor)
+      : readFloor;
   const base = agg.contextFilters.filter((f, i) => i !== slot && !isDenyFilter(f));
   const shaped = floor !== undefined && policyShapes(agg);
   const levels = shaped
