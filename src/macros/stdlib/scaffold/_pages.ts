@@ -95,6 +95,9 @@ export function scaffoldApiOf(
   apis: readonly Api[],
   ctx?: BoundedContext,
   error?: (code: `loom.${string}`, message: string) => void,
+  /** The aggregate or workflow asking, named in the refusal when no listed api routes its context. */
+  subject?: string,
+  unrouted?: (code: `loom.${string}`, message: string) => void,
 ): string | undefined {
   if (!uiReadsThroughApis(ui)) return undefined;
   if (apis.length === 0) {
@@ -104,7 +107,14 @@ export function scaffoldApiOf(
     );
     return undefined;
   }
-  return ctx ? apis.find((a) => apiContexts(a).includes(ctx))?.name : undefined;
+  const routing = ctx ? apis.find((a) => apiContexts(a).includes(ctx))?.name : undefined;
+  if (ctx && routing === undefined && unrouted) {
+    unrouted(
+      "loom.scaffold-api-unrouted",
+      diagMessage("loom.scaffold-api-unrouted", { ui: ui.name, name: subject ?? ctx.name }),
+    );
+  }
+  return routing;
 }
 
 /** Group an aggregate's List/New/Detail pages under a per-aggregate `area`

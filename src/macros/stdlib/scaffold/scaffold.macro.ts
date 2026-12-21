@@ -79,6 +79,20 @@ export default defineMacro({
       ...contexts.flatMap((c) => workflowsIn(c)),
       ...subdomains.flatMap((m) => workflowsIn(m)),
     ];
+    // An aggregate or workflow no listed api routes would be read by name, which the reference
+    // pair does not render: refused here, once per declaration.
+    for (const agg of allAggregates) {
+      if (!agg.isAbstract) {
+        scaffoldApiOf(
+          target as Ui,
+          apis,
+          agg.$container as BoundedContext,
+          undefined,
+          agg.name,
+          error,
+        );
+      }
+    }
     // Gate Home on the args (not the expanded inventory) so a `scaffold` over an
     // empty context still gets a landing page, matching prior behaviour.
     const hasAnyWork =

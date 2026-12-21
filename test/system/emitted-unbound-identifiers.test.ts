@@ -23,6 +23,7 @@
 
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { forReferencePair } from "../_helpers/api-reads.js";
 import { injectDesign as rewriteDesign } from "../_helpers/design-inject.js";
 import {
   FRONTEND_SCOPES,
@@ -61,7 +62,7 @@ describe("emitted pages never call `t(` without binding it — the full react ma
 
       for (const pack of reactBuildPacks) {
         const id = reactPackId(pack);
-        const files = await generateSystemFiles(injectDesign(source, id));
+        const files = await generateSystemFiles(forReferencePair(injectDesign(source, id)));
 
         // Per-cell floor: a cell that emitted nothing would contribute an
         // empty offender list and read as a pass.

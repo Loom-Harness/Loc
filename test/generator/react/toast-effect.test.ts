@@ -120,10 +120,9 @@ describe("React `toast()` effect", () => {
 describe("React `toast()` effect beside the shadcn operation dialog", () => {
   it("binds `toast` once: the pack's sonner toast is aliased", async () => {
     const { readFileSync } = await import("node:fs");
-    const src = readFileSync("web/src/examples/action-showcase.ddd", "utf8").replace(
-      "design: mantine",
-      "design: shadcn",
-    );
+    const src = readFileSync("web/src/examples/action-showcase.ddd", "utf8")
+      .replace("design: mantine", "design: shadcn")
+      .replace("Sales.Order.byId(id)", "SalesApi.getOrderById(id: id)");
     const files = await generateSystemFiles(src);
     const tsx = [...files].find(([p]) => p.endsWith("components/OrderActions.tsx"))?.[1] ?? "";
     expect(tsx).toContain('import { toast } from "../lib/toast";');

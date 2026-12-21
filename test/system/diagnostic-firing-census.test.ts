@@ -4800,6 +4800,22 @@ system S {
   ui Web has scaffold(subdomains: [Sub]) { framework: react }
   deployable fe { platform: web, design: shadcn, targets: svc, ui: Web, port: 3001 }
 }`,
+  // A scaffold whose listed apis route no context of one of its aggregates.
+  "loom.scaffold-api-unrouted": `
+system S {
+  subdomain Sub { context C has handlers {
+    aggregate Order has crud { name: string }
+  } }
+  subdomain Other { context D has handlers {
+    aggregate Item has crud { name: string }
+  } }
+  api SubApi has routes(of: Sub)
+  storage db { type: postgres }
+  resource st { for: C, kind: state, use: db }
+  deployable svc { platform: node, contexts: [C], dataSources: [st], serves: SubApi, port: 3000 }
+  ui Web has scaffold(subdomains: [Sub, Other], api: [SubApi]) { framework: react }
+  deployable fe { platform: web, design: shadcn, targets: svc, ui: Web, port: 3001 }
+}`,
   // A hand-written `command` holding the name the scaffold would give the
   // `ship` operation's handler.
   "loom.scaffold-name-taken": `
@@ -6133,6 +6149,22 @@ system P {
   // `findAllBySellable` is the shape a criterion gets only where `pagedHandler`
   // synthesizes it; without that macro the criterion exists and the find does
   // not, and the read used to become the unfiltered list on Phoenix.
+  // A hand-written aggregate-shaped read on the reference pair.
+  "loom.ui-read-api-shaped": `
+system S {
+  subdomain Sub { context C has handlers {
+    aggregate Order has crud { name: string }
+  } }
+  api SubApi has routes(of: Sub)
+  storage db { type: postgres }
+  resource st { for: C, kind: state, use: db }
+  deployable svc { platform: node, contexts: [C], dataSources: [st], serves: SubApi, port: 3000 }
+  ui Web {
+    framework: react
+    page Board { route: "/board"  body: QueryView { of: Order.all, data: rows => Text { "x" } } }
+  }
+  deployable fe { platform: web, design: shadcn, targets: svc, ui: Web, port: 3001 }
+}`,
   "loom.ui-read-unresolved": `
 system S {
   subdomain Sub { context C has handlers {
