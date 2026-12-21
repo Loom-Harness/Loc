@@ -628,6 +628,24 @@ describe.skipIf(!ENABLED)(
       }
     }, 300_000);
 
+    // Two backends each own the built-in `DeadLetter`; the frontend reads one of
+    // them, and its dead-letter client must declare that backend's surface once.
+    it("system react over one of two backends that both own DeadLetter — web project type-checks", () => {
+      const outDir = fs.mkdtempSync(path.join(os.tmpdir(), "loom-tsc-deadletter-"));
+      try {
+        execSync(
+          `node ${cli} generate system test/e2e/fixtures/ts-build/dead-letters-two-backends.ddd -o ${outDir}`,
+          { stdio: "inherit", cwd: repoRoot },
+        );
+        const proj = path.join(outDir, "web");
+        expect(fs.existsSync(path.join(proj, "src", "api", "deadLetter.ts"))).toBe(true);
+        installGeneratedProject(proj, { timeout: 180_000 });
+        execSync(`npx tsc --noEmit`, { cwd: proj, stdio: "inherit", timeout: 120_000 });
+      } finally {
+        fs.rmSync(outDir, { recursive: true, force: true });
+      }
+    }, 300_000);
+
     // Event sourcing (appliers A2): a `persistedAs: eventLog` aggregate emits
     // the `<agg>_events` stream table, the `_apply`/`_fromEvents` fold, the
     // record-and-fold `emit`, the shell-+emit-body `create` factory, and the
