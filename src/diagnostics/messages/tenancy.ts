@@ -109,8 +109,13 @@ export const messages = {
     `raised only by its timer, a shared aggregate, or a reaction to another shared event — never ` +
     `from tenant data; mark it \`is tenantOwned\` to give it the raising row's org.`,
   "loom.cross-tenant-event-ui": (p: { ui: unknown; event: unknown }) =>
-    `ui '${p.ui}' listens to the shared event '${p.event}', which carries no org.  Tenants see only the ` +
-    `per-tenant events it fans out into; listen to one of those.`,
+    `ui '${p.ui}' listens to the shared event '${p.event}', which carries no org, so its broadcast ` +
+    `reaches every org's browsers: declare it \`published event ${p.event}\` to make it a contract ` +
+    `every org reads, or listen to a per-org event instead.`,
+  "loom.cross-tenant-event-ui#masked": (p: { ui: unknown; event: unknown; field: unknown }) =>
+    `ui '${p.ui}' listens to the shared event '${p.event}', whose field '${p.field}' is masked.  A ` +
+    `shared event is broadcast to every signed-in browser at once, so no caller's mask can apply: drop ` +
+    `\`mask unless\` from '${p.field}', or leave the field off the event.`,
   "loom.share-create-ungated": (p: { source: unknown; aggregate: unknown; record: unknown }) =>
     `\`${p.source}\` grants write on '${p.aggregate}' through '${p.record}', so creating a ` +
     `'${p.record}' row grants write.  Every \`create\` of '${p.record}' must require that the ` +
@@ -365,6 +370,14 @@ export const messages = {
     `starts from a tick or a shared event, so some of its instances belong to no org and ` +
     `the caller's role in an org or the operating org cannot decide who reads them. Gate it on ` +
     `the token's permissions instead (\`currentUser.permissions.contains(…)\`).`,
+  "loom.tenancy-orgless-gate#registry-create": (p: {
+    registry: unknown;
+    create: unknown;
+    read: unknown;
+  }) =>
+    `'${p.registry}.${p.create}' founds a new org and its gate reads '${p.read}', but no org ` +
+    `exists yet: the caller holds no role in it and does not operate in it.  Gate the create ` +
+    `on the token's permissions instead (\`requires currentUser.permissions.contains(…)\`).`,
   "loom.tenancy-orgless-gate#dead-letter": (p: { site: unknown; read: unknown }) =>
     `\`${p.site}\` gates the dead letters on '${p.read}', but a shared event on a durable ` +
     `channel, or a reaction to a tick or a shared event, has no org, so a delivery parked ` +

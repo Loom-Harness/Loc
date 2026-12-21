@@ -15,10 +15,10 @@ import { CORPUS } from "../fixtures/corpus/manifest.js";
 
 /** The fixtures each frozen backend owes back when it is unfrozen. */
 const UNFREEZE_DEBT: Readonly<Partial<Record<Backend, number>>> = {
-  dotnet: 31,
-  java: 31,
-  python: 31,
-  vanilla: 31,
+  dotnet: 32,
+  java: 32,
+  python: 32,
+  vanilla: 32,
 };
 
 const refusals = CORPUS.flatMap((f) => (f.frozenRefused ?? []).map((b) => ({ id: f.id, b })));

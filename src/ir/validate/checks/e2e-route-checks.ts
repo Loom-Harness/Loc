@@ -40,6 +40,7 @@ import { nearestName } from "../../../util/edit-distance.js";
 import { lowerFirst, plural, snake } from "../../../util/naming.js";
 import { routeSegmentFor } from "../../../util/storage-names.js";
 import { buildCreateInput, isRequiredCreateInput } from "../../enrich/wire-projection.js";
+import { inputOnlyCreateParams } from "../../plan/input-only-create.js";
 import { polymorphicReadOperations } from "../../plan/repo-polymorphic.js";
 import { workflowRequestParams } from "../../plan/workflow-request.js";
 import { PAGED_QUERY_PARAMS } from "../../stdlib/generics.js";
@@ -819,9 +820,10 @@ function checkProjectionReadArgs(
 }
 
 /** The create-input contract as the WIRE carries it: the reified
- *  `createInput` for a state-backed aggregate, or the create action's params
- *  for an event-sourced one — the exact split every backend's create-request
- *  schema makes (`routes-builder.ts`'s `esCreate` fork). */
+ *  `createInput` and the create's input-only params for a state-backed
+ *  aggregate, or the create action's params for an event-sourced one — the
+ *  exact split every backend's create-request schema makes
+ *  (`routes-builder.ts`'s `esCreate` fork). */
 function createBodyContract(agg: AggregateIR): { name: string; type: TypeIR; required: boolean }[] {
   if (agg.persistedAs === "eventLog") {
     const create = agg.creates?.[0];
@@ -832,11 +834,18 @@ function createBodyContract(agg: AggregateIR): { name: string; type: TypeIR; req
       required: isRequiredCreateInput(p),
     }));
   }
-  return buildCreateInput(agg).map((c) => ({
-    name: c.field.name,
-    type: c.field.type,
-    required: c.requiredInput,
-  }));
+  return [
+    ...buildCreateInput(agg).map((c) => ({
+      name: c.field.name,
+      type: c.field.type,
+      required: c.requiredInput,
+    })),
+    ...inputOnlyCreateParams(agg).map((p) => ({
+      name: p.name,
+      type: p.type,
+      required: isRequiredCreateInput(p),
+    })),
+  ];
 }
 
 function checkApiPayload(

@@ -40,6 +40,7 @@ import {
 import { appliesProducerPolicy, gatheredRead, subdomainLookup } from "../../plan/gathered-read.js";
 import { historyActor, resolvesHistoryActors } from "../../plan/history-actor.js";
 import { historySchemas, keepsHistory } from "../../plan/history-tables.js";
+import { inputOnlyCreateParams } from "../../plan/input-only-create.js";
 import { membershipRole } from "../../plan/membership-role.js";
 import { moneyDisplayValue, moneyOpPlan, moneySumPlan } from "../../plan/money-ops.js";
 import { hasObservers } from "../../plan/observers.js";
@@ -138,6 +139,17 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
             source: `${ctx.name}/${a.name}`,
             origin: a.origin,
           })),
+      ),
+  },
+  "param:inputOnly@create": {
+    label: "an input-only create param (named by no field, read by the create's body)",
+    backend: (ctx) =>
+      ctx.aggregates.flatMap((a) =>
+        inputOnlyCreateParams(a).map((p) => ({
+          what: `'${ctx.name}.${a.name}.create' param '${p.name}'`,
+          source: `${ctx.name}/${a.name}`,
+          origin: a.origin,
+        })),
       ),
   },
   "ref:unchecked@aggregate": {

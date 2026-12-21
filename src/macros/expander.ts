@@ -37,6 +37,7 @@ import {
   type Api,
   type BoundedContext,
   type Capability,
+  type Create as CreateDecl,
   type EventDecl,
   isAggregate,
   isApi,
@@ -73,7 +74,17 @@ import { ORG_CONTEXT_ACCESSOR, ORG_CONTEXT_ORG } from "../util/principal.js";
 import { ROW_VERSION_COLUMN, ROW_VERSION_FIELD } from "../util/row-version.js";
 import { readArgBool, readArgInt, readArgRef, readArgRefs, readArgString } from "./api/_read.js";
 import type { MacroDefinition, OriginToken, ParamSpec, ParamType, RefKinds } from "./api/define.js";
-import { _withOrigin } from "./api/factories.js";
+import {
+  _withOrigin,
+  emitStmt,
+  eventDecl,
+  field,
+  idRef,
+  nameRef,
+  param,
+  primType,
+  selfId,
+} from "./api/factories.js";
 import { builtinCapabilities } from "./prelude.js";
 import { allMacros, lookupMacro } from "./registry.js";
 import { aggregateRepositories, rewriteAggregateReads } from "./stdlib/aggregate-repositories.js";
@@ -526,6 +537,7 @@ function expandHost(
   // text `unfold` ejects) keeps the one application.
   if (kind === "aggregate" && (host as Aggregate).name === inv.tenancyRegistry) {
     writeRegistryMarker(host as Aggregate);
+    if (boundBy(inv, "membership")) writeFounding(host as Aggregate);
   }
   // A capability application a macro emitted on its host (`applyCapability`, an
   // `ImplementsDecl` member with no source text) — the same application as an
@@ -582,6 +594,66 @@ function writeRegistryMarker(agg: Aggregate): void {
     $containerIndex: agg.members.length,
   };
   (agg.members as unknown[]).push(marker);
+}
+
+/** The create param that carries the founder's e-mail into `<Registry>Founded`. */
+const FOUNDING_OWNER = "owner";
+
+/** Where the tenancy binds a membership, the registry announces each org it
+ *  founds: `published event <Registry>Founded { org: <Registry> id, owner:
+ *  string? }` beside it, and its canonical create takes the founder's e-mail
+ *  as the input-only param `owner` and raises the event with no org (the
+ *  registry's context holds no tenant data).  The membership's founding
+ *  listener reads it.  A declared event of that name, or a create that already
+ *  takes `owner` (the text `unfold` ejects), is the author's and is kept. */
+function writeFounding(agg: Aggregate): void {
+  const ctx = agg.$container;
+  if (!isBoundedContext(ctx)) return;
+  const event = `${agg.name}Founded`;
+  if (!ctx.members.some((m) => isEventDecl(m) && m.name === event)) {
+    const pii = subdomainDeclaresTag(ctx, "pii");
+    const decl = eventDecl(event, [
+      field("org", idRef(agg.name)),
+      field(FOUNDING_OWNER, primType("string", { optional: true }), {
+        ...(pii ? { sensitive: ["pii"] } : {}),
+      }),
+    ]);
+    (decl as { published: boolean }).published = true;
+    Object.assign(decl, {
+      $container: ctx,
+      $containerProperty: "members",
+      $containerIndex: ctx.members.length,
+    });
+    (ctx.members as unknown[]).push(decl);
+  }
+  const create = agg.members.find(
+    (m): m is CreateDecl => m.$type === "Create" && !(m as CreateDecl).name,
+  );
+  if (!create || create.params.some((p) => p.name === FOUNDING_OWNER)) return;
+  const owner = param(FOUNDING_OWNER, primType("string", { optional: true }));
+  Object.assign(owner, {
+    $container: create,
+    $containerProperty: "params",
+    $containerIndex: create.params.length,
+  });
+  create.params.push(owner);
+  const raise = emitStmt(event, [
+    { name: "org", value: selfId() },
+    { name: FOUNDING_OWNER, value: nameRef(FOUNDING_OWNER) },
+  ]);
+  Object.assign(raise, {
+    $container: create,
+    $containerProperty: "body",
+    $containerIndex: create.body.length,
+  });
+  create.body.push(raise);
+}
+
+/** True when the context's subdomain catalogue (`sensitivity { … }`) declares
+ *  `tag`: a field of its contexts may carry only the tags it declares. */
+function subdomainDeclaresTag(ctx: BoundedContext, tag: string): boolean {
+  const sub = ctx.$container;
+  return isSubdomain(sub) && sub.sensitivity.some((c) => c.tags.includes(tag));
 }
 
 /** Make an aggregate optimistically versioned by default.  Splices the

@@ -394,6 +394,21 @@ channelSource liveBus { for: Live, use: cache }
 deployable api { … channels: [liveBus] }
 ```
 
+In a system with tenancy, a tenant event reaches only the browsers of its org
+(the stream's room is the org the request operates in). A shared (org-less)
+event reaches every signed-in browser, one message each, whichever org it
+operates in; a ui may listen to it when it is `published` and carries no masked
+field (`loom.cross-tenant-event-ui`):
+
+```
+context Catalog has handlers {
+  aggregate Product has crud { title: string  operation announce(text: string) { emit ProductNotice { product: id, text: text } } }
+  published event ProductNotice { product: Product id  text: string }
+  channel Notices { carries: ProductNotice  delivery: broadcast  retention: ephemeral }
+}
+ui Web { channel N: Catalog.Notices  on N.ProductNotice(e) { toast(e.text) } … }
+```
+
 The producing replica hands the event to the broker only, and every replica, the producer included, consumes it back and writes it to its own browsers once (`channelPlan(...).streamedFromBroker`; node runs the consumer for it even when no server-side reactor listens).  Without such a binding the event reaches only the browsers connected to the replica that raised it, and the validator warns (`loom.ui-event-single-replica`).
 
 ## Testing

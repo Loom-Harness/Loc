@@ -5,7 +5,7 @@
 // declared `command` record (`Create<Agg>Command`, `<Op><Agg>Command`).  Every
 // backend's request-DTO / request-schema emitter reads the IR inputs
 // instead: a state-based aggregate's canonical create takes
-// `createInputFields(agg)`, an event-sourced one its single `create` action's
+// `createInputFields(agg)` and its input-only params, an event-sourced one its single `create` action's
 // params, and an operation its params.  A record addressing one existing
 // aggregate states its `id` ahead of those inputs — the field the route's
 // `{id}` binds, which no DTO carries because it never rides in the body — so
@@ -19,6 +19,7 @@ import { describe, expect, it } from "vitest";
 import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
 import { createInputFields } from "../../src/ir/enrich/wire-projection.js";
 import { lowerModel } from "../../src/ir/lower/lower.js";
+import { inputOnlyCreateParams } from "../../src/ir/plan/input-only-create.js";
 import type { ExprIR, PayloadIR, TypeIR } from "../../src/ir/types/loom-ir.js";
 import { emitsRestCreate } from "../../src/ir/util/canonical-lifecycle.js";
 import { declaredResponseFor } from "../../src/ir/util/declared-response.js";
@@ -108,12 +109,20 @@ describe("command records agree with the request DTOs (corpus census)", () => {
                       optional: false,
                       default: p.default,
                     }))
-                  : createInputFields(agg).map((f) => ({
-                      name: f.name,
-                      type: f.type,
-                      optional: !!f.optional,
-                      default: f.default,
-                    }));
+                  : [
+                      ...createInputFields(agg).map((f) => ({
+                        name: f.name,
+                        type: f.type,
+                        optional: !!f.optional,
+                        default: f.default,
+                      })),
+                      // An input-only create param rides the request too.
+                      ...inputOnlyCreateParams(agg).map((p) => ({
+                        name: p.name,
+                        type: p.type.kind === "optional" ? p.type.inner : p.type,
+                        optional: p.type.kind === "optional",
+                      })),
+                    ];
                 const verb = es?.name ? upperFirst(es.name) : "Create";
                 compare(`${verb}${agg.name}Command`, dto);
               }

@@ -398,7 +398,7 @@ The tenant fields only ever come from a capability the model names: a context's
 | `loom.tenant-owned-claim-type` | a `tenantOwned` aggregate exists but the claim isn't `string` (the capability's field is `tenantId: string`; a `guid` claim mis-compiles typed backends — declare the claim `string`, guid values round-trip as text) | error |
 | `loom.tenancy-filter-bypass` | a read (`find` / query-time `projection` / inline `<Agg>.all`) whose `ignoring` clause drops the tenant floor or the registry self-scope — see [`ignoring` and the tenant filter](#ignoring-and-the-tenant-filter). Independent of `auth { enforcement: }` | warning |
 | `loom.tenancy-folded-projection-mixed` | a folded projection over a shared (org-less) event AND a tenant event — see [Folded projections](#folded-projections--rows-carry-the-events-tenant); split it in two | error |
-| `loom.tenancy-orgless-gate` | a gate on org-less rows (a shared aggregate's policy gates, row rules and `requires`; an org-less workflow's instance read gate; the dead letters once some can have no org) reading `currentUser.role` or `organizationContext` — see [An event's org and shared data](#an-events-org-and-shared-data) | error |
+| `loom.tenancy-orgless-gate` | a gate on org-less rows (a shared aggregate's policy gates, row rules and `requires`; an org-less workflow's instance read gate; the dead letters once some can have no org; the registry's create) reading `currentUser.role` or `organizationContext` — see [An event's org and shared data](#an-events-org-and-shared-data) | error |
 | `loom.tenancy-orgless-ref` | a shared aggregate or event holding an `X id` (in a list, an optional or a value object) of a `tenantOwned` aggregate — see [An event's org and shared data](#an-events-org-and-shared-data) | error |
 | `loom.tenancy-projection-over-scoped-fold` | a query-time projection `from <P>` over a tenant-scoped folded projection `P`: the query path reads its rows without the fold's tenant scope | error |
 
@@ -695,7 +695,12 @@ it may reference the registry and other shared data. A gate on shared data — a
 token's `permissions`, never `currentUser.role` or `organizationContext`
 (`loom.tenancy-orgless-gate`): no org frames a request on a shared row, so the
 caller's role in an org would admit or refuse them by whichever org the request
-arrived in. The registry is exempt: each of its rows is an org. The same holds
+arrived in. The registry is exempt: each of its rows is an org, and the role
+there is the caller's role in that row's org. Its create is not: it founds an
+org, so no org exists yet to operate in, and where a membership aggregate makes
+`currentUser.role` the caller's role in an org, none exists yet to hold a role
+in. The create's gates, including a `write <Registry>` rule, read the token
+(`currentUser.permissions`, and the role where it is a token claim). The same holds
 for two other kinds of row that can have no org: the instances of a workflow
 that some `create` starts from a tick or a shared event (its header read gate),
 and the dead letters, once a durable channel carries a shared event or a
@@ -788,6 +793,51 @@ Structural verification: a system has one `tenancy using` block, so one
 registry (`loom.tenancy-registry-duplicate`); a marker written by hand applies
 only under a tenancy (`loom.tenant-registry-without-tenancy`) and only on the
 aggregate the block names (`loom.tenancy-registry-not-target`).
+
+## Founding an org — `<Registry>Founded`
+
+Where the tenancy binds a membership, the `tenancy using <Registry>` block
+writes the founding beside the registry: `published event <Registry>Founded
+{ org: <Registry> id, owner: string? }` (`owner` is `sensitive(pii)` when the
+subdomain's catalogue declares `pii`), and an input-only `owner` parameter on
+the registry's canonical create, which raises the event. The registry's context
+holds no tenant data, so the event carries no org. `owner` is the founder's
+e-mail: the create request takes it, the event carries it, and the registry row
+does not store it. An org created with no owner, such as a seeded one, raises
+the event with none. `unfold` shows the event and the parameter. A declared
+event of that name, or a create that already takes `owner`, is the author's and
+is kept.
+
+```ddd
+subdomain Core {
+  tenancy using Org { membership using Member(manage: membersManage, profileReaders: Readers) }
+  sensitivity { pii }
+  context People has handlers {
+    aggregate Org has crud { name: string }
+    // unfold:
+    //   aggregate Org is tenantRegistry has crud {
+    //     name: string
+    //     create(name: string, owner: string?) { emit OrgFounded { org: id, owner: owner } }
+    //   }
+    //   published event OrgFounded { org: Org id, owner: string? sensitive(pii) }
+  }
+}
+```
+
+```ts
+// node: people/org.ts
+static create(input: { name: string; owner?: string | null }): Org {
+  const inst = new Org({ id: Ids.newOrgId(), name: input.name, rowVersion: 1 });
+  inst._createBody(input.owner ?? null);
+  return inst;
+}
+// people-api/org.routes.ts
+export const CreateOrgRequest = z.object({ name: z.string()…, owner: z.string().nullish() });
+```
+
+A create parameter that names no field is input only whenever the create's body
+reads it ([`06-behavior-and-statements.md`](language-reference/06-behavior-and-statements.md));
+the frozen targets refuse it (`loom.target-frozen-unsupported`).
 
 ## Partnership between orgs
 
@@ -1127,7 +1177,10 @@ applied by its context's `has multitenancy`) is a **tenant event**: it carries
 the tenant of the row it is raised on, else the raiser's. Every other event is
 **shared** (org-less): it carries no tenant, and is raised only by its timer, an
 operation of a shared aggregate, or a reaction to another shared event
-(`loom.cross-tenant-event-raised`); no ui listens to one
+(`loom.cross-tenant-event-raised`). A ui may listen to a shared event: its
+channel is `delivery: broadcast`, so one message reaches every signed-in
+browser, whichever org it operates in. The event must be `published` and carry
+no masked field, since no caller's mask applies to a broadcast
 (`loom.cross-tenant-event-ui`).
 
 A reaction to a timer tick or a shared event is **tenant-less**: it runs

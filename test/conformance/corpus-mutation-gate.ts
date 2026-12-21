@@ -49,7 +49,12 @@ import { mutationsFor } from "../fixtures/corpus/mutations.js";
 // to need one is the better answer than documenting one.
 // ---------------------------------------------------------------------------
 
-const FEATURES = CORPUS;
+/** The gate runs as `CORPUS_MUTATION_SLICES` test files (`corpus-mutation-<i>of<N>.test.ts`),
+ *  each owning the features whose manifest index ≡ i-1 (mod N), so the CI
+ *  corpus shards can place the slices independently instead of one file
+ *  carrying the whole cross-product.  Every feature is in exactly one slice
+ *  by construction; `corpus-mutation-slices.test.ts` pins the file set. */
+export const CORPUS_MUTATION_SLICES = 6;
 
 /** The `loom.*` codes carried by a parse's error diagnostics.  The code lives on
  *  `Diagnostic.code` (or `data.code` for the IR phase) — NOT in the rendered
@@ -100,48 +105,53 @@ async function emitOn(source: string, backend: Backend): Promise<Map<string, str
   return generateSystems(model).files;
 }
 
-describe("corpus mutation — reject with a loom.* code, or emit on every declared backend", () => {
-  for (const feature of FEATURES) {
-    const source = corpusSource(feature.id);
+export function defineCorpusMutation(slice: number, of: number): void {
+  if (of !== CORPUS_MUTATION_SLICES)
+    throw new Error(`slice count ${of} != ${CORPUS_MUTATION_SLICES}`);
+  const features = CORPUS.filter((_, i) => i % of === slice - 1);
+  describe(`corpus mutation ${slice}/${of} — reject with a loom.* code, or emit on every declared backend`, () => {
+    for (const feature of features) {
+      const source = corpusSource(feature.id);
 
-    for (const mutation of mutationsFor()) {
-      it(`${feature.id} x ${mutation.id}`, async () => {
-        // The mutation needs the fixture's AST to pick its site; parse the
-        // canonical source on `node` (the platform token is irrelevant to the
-        // domain shape the mutation edits).
-        const { model } = await parseString(
-          source.replaceAll("__PLATFORM__", platformSource("node")),
-          {
-            validate: false,
-          },
-        );
-        const mutated = mutation.apply(source, model);
-        if (mutated === null) return; // seam absent from this fixture
+      for (const mutation of mutationsFor()) {
+        it(`${feature.id} x ${mutation.id}`, async () => {
+          // The mutation needs the fixture's AST to pick its site; parse the
+          // canonical source on `node` (the platform token is irrelevant to the
+          // domain shape the mutation edits).
+          const { model } = await parseString(
+            source.replaceAll("__PLATFORM__", platformSource("node")),
+            {
+              validate: false,
+            },
+          );
+          const mutated = mutation.apply(source, model);
+          if (mutated === null) return; // seam absent from this fixture
 
-        // Arm 1 — rejected.  Honest, PROVIDED a `loom.*` rule owns the refusal:
-        // a bare parser error or an unresolved-reference cascade would mean the
-        // mutation broke the program by accident, not that the seam was caught.
-        const verdict = await validateOnce(mutated);
-        if (!verdict.ok) {
-          expect(
-            verdict.codes,
-            `${feature.id} x ${mutation.id} was rejected, but by no loom.* rule ` +
-              `(seam: ${mutation.seam})\n${verdict.errors.join("\n")}`,
-          ).not.toHaveLength(0);
-          return;
-        }
+          // Arm 1 — rejected.  Honest, PROVIDED a `loom.*` rule owns the refusal:
+          // a bare parser error or an unresolved-reference cascade would mean the
+          // mutation broke the program by accident, not that the seam was caught.
+          const verdict = await validateOnce(mutated);
+          if (!verdict.ok) {
+            expect(
+              verdict.codes,
+              `${feature.id} x ${mutation.id} was rejected, but by no loom.* rule ` +
+                `(seam: ${mutation.seam})\n${verdict.errors.join("\n")}`,
+            ).not.toHaveLength(0);
+            return;
+          }
 
-        // Arm 2 — accepted, so it must emit on every backend the feature
-        // declares.  This is where an accepted-but-broken model surfaces.
-        for (const backend of feature.backends) {
-          const files = await emitOn(mutated, backend);
-          expect(
-            files.size,
-            `${feature.id} x ${mutation.id} accepted but emitted no files on ` +
-              `${BACKEND_LABEL[backend]} (seam: ${mutation.seam})`,
-          ).toBeGreaterThan(0);
-        }
-      });
+          // Arm 2 — accepted, so it must emit on every backend the feature
+          // declares.  This is where an accepted-but-broken model surfaces.
+          for (const backend of feature.backends) {
+            const files = await emitOn(mutated, backend);
+            expect(
+              files.size,
+              `${feature.id} x ${mutation.id} accepted but emitted no files on ` +
+                `${BACKEND_LABEL[backend]} (seam: ${mutation.seam})`,
+            ).toBeGreaterThan(0);
+          }
+        });
+      }
     }
-  }
-});
+  });
+}
