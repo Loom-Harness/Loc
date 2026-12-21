@@ -1,0 +1,9 @@
+{
+  "//": "Gate for #5231 (reactor read ports), #5323 / #7703 (a let named like the repository binding), #5950 (two on() handlers of one event) and #7437 (value object in a union success variant).",
+  "title": "workflow and reactor bodies: service read ports, a let named like its repository, two handlers of one event, a value object in a union result",
+  "doc": "workflow",
+  "backends": [
+    "node"
+  ],
+  "note": "the frozen backends have their own emitters for these shapes, not verified here"
+}
