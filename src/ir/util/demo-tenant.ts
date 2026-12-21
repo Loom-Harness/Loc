@@ -29,6 +29,17 @@ export const DEMO_TENANT_ID = "00000000-0000-4000-8000-00000000de40";
 /** The seed dataset carrying the demo tenant's registry row. */
 export const DEMO_TENANT_DATASET = "loomDemoTenant";
 
+/** The dev realm's user for a catalogue role, and the e-mail its token
+ *  carries — the invite the demo tenant seeds names the same address. */
+export function demoRoleUser(role: string): string {
+  // `demo-role-`: a catalogue may name a role `admin`, and `demo-admin` is the
+  // every-permission user.
+  return `demo-role-${role}`;
+}
+export function demoRoleEmail(role: string): string {
+  return `${demoRoleUser(role)}@example.com`;
+}
+
 /** True when the generated compose stack bundles the dev Keycloak — i.e. the
  *  system declares an OIDC `auth { … }` block, whatever its provider.
  *

@@ -488,7 +488,8 @@ describe("bundled dev Keycloak realm — usable under denyByDefault (D8)", () =>
 
   it("seeds no `demo-admin` when the system declares no permission", async () => {
     const realm = await realmFor(system(KEYCLOAK));
-    expect(realm.users.map((u) => u.username)).toEqual(["demo"]);
+    // The other user is the catalogue role's (`demo-role-agent`).
+    expect(realm.users.map((u) => u.username)).toEqual(["demo", "demo-role-agent"]);
   });
 
   it("seeds an id-typed claim with a UUID, never `demo-<name>`", async () => {
