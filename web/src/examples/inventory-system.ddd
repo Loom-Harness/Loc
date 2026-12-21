@@ -106,7 +106,7 @@ system InventorySystem {
     }
   }
 
-  ui WebApp has scaffold(subdomains: [Inventory], api: InventoryApi) {
+  ui WebApp has scaffold(subdomains: [Inventory], api: [InventoryApi]) {
   }
 
   storage primary { type: postgres }

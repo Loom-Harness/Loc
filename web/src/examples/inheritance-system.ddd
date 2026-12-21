@@ -94,7 +94,7 @@ system InheritanceSystem {
     }
   }
 
-  ui WebApp has scaffold(subdomains: [Wallet], api: WalletApi) {
+  ui WebApp has scaffold(subdomains: [Wallet], api: [WalletApi]) {
   }
 
   storage primary { type: postgres }

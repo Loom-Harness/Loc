@@ -24,7 +24,7 @@ const SOURCE = `
     storage primary { type: postgres }
     resource ordersState { for: Orders, kind: state, use: primary }
     api SalesApi has routes(of: Sales)
-    ui WebApp has scaffold(subdomains: [Sales], api: SalesApi) {
+    ui WebApp has scaffold(subdomains: [Sales], api: [SalesApi]) {
       component StatusPill(label: string) {
         body: Stack { Badge { label } }
       }

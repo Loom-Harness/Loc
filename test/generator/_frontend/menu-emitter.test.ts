@@ -47,7 +47,7 @@ const HEAD = `
 const CUSTOM = `
 system Shop {
 ${HEAD}
-  ui WebApp has scaffold(subdomains: [Sales], api: SalesApi) {
+  ui WebApp has scaffold(subdomains: [Sales], api: [SalesApi]) {
     api Sales: SalesApi
     area Ops {
       page Dashboard { route: "/ops/dashboard" title: "Ops dashboard" body: Heading { "Ops" } }
@@ -64,7 +64,7 @@ ${HEAD}
 const SCAFFOLD_ONLY = `
 system Shop3 {
 ${HEAD}
-  ui WebApp has scaffold(subdomains: [Sales], api: SalesApi) {
+  ui WebApp has scaffold(subdomains: [Sales], api: [SalesApi]) {
     api Sales: SalesApi
   }
   deployable web { platform: web design: mantine targets: api ui: WebApp { Sales: api } port: 3001 }

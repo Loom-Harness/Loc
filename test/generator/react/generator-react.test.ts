@@ -365,7 +365,7 @@ describe("react generator", () => {
             }
           }
           api SalesApi has routes(of: Sales)
-          ui WebApp has scaffold(subdomains: [Sales], api: SalesApi) {
+          ui WebApp has scaffold(subdomains: [Sales], api: [SalesApi]) {
             api Sales: SalesApi
             ${page}
           }

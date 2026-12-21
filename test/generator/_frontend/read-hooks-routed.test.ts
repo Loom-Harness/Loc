@@ -104,7 +104,7 @@ system P {
     }
   }
   api PApi has routes(of: S)${apiMacro}
-  ui WebApp has scaffold(subdomains: [S], api: PApi) { }
+  ui WebApp has scaffold(subdomains: [S], api: [PApi]) { }
   storage primary { type: postgres }
   resource s { for: C, kind: state, use: primary }
   deployable api { platform: node  contexts: [C]  dataSources: [s]  serves: PApi  port: 3000 }
@@ -127,7 +127,7 @@ system P {
   const READING = (apiMacro: string, webPlatform = "web"): string =>
     FIXTURE(apiMacro)
       .replace(
-        "ui WebApp has scaffold(subdomains: [S], api: PApi) { }",
+        "ui WebApp has scaffold(subdomains: [S], api: [PApi]) { }",
         `ui WebApp {
     page Mine {
       route: "/mine"

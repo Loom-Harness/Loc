@@ -1516,7 +1516,7 @@ system RtShop {
   storage primary { type: postgres }
   resource st { for: Fulfillment, kind: state, use: primary }
   api FulfillmentApi has routes(of: Shipping)
-  ui WebApp has scaffold(subdomains: [Shipping], api: FulfillmentApi) {
+  ui WebApp has scaffold(subdomains: [Shipping], api: [FulfillmentApi]) {
     api Fulfillment: FulfillmentApi
     channel Live: Fulfillment.Lifecycle
     on Live.OrderPlaced(e) { toast("placed") }
@@ -5715,7 +5715,7 @@ system S {
     aggregate Thing has crud { name: string }
   } }
   api A has routes(of: D)
-  ui W has scaffold(subdomains: [D], api: A) { }
+  ui W has scaffold(subdomains: [D], api: [A]) { }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable api { platform: node, contexts: [C], dataSources: [st], serves: A, port: 3000 }
@@ -5737,7 +5737,7 @@ system S {
     aggregate Thing has crud { name: string }
   } }
   api A has routes(of: D)
-  ui W has scaffold(subdomains: [D], api: A) { }
+  ui W has scaffold(subdomains: [D], api: [A]) { }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable api { platform: node, contexts: [C], dataSources: [st], serves: A, port: 3000 }
@@ -5841,7 +5841,7 @@ system S {
   } }
   api OneApi has routes(of: One)
   api TwoApi has routes(of: Two)
-  ui U has scaffold(subdomains: [One, Two], api: OneApi) { }
+  ui U has scaffold(subdomains: [One, Two], api: [OneApi]) { }
   storage pg { type: postgres }
   resource aState { for: A, kind: state, use: pg }
   resource bState { for: B, kind: state, use: pg }
@@ -6129,6 +6129,22 @@ system P {
   // `findAllBySellable` is the shape a criterion gets only where `pagedHandler`
   // synthesizes it; without that macro the criterion exists and the find does
   // not, and the read used to become the unfiltered list on Phoenix.
+  // A hand-written aggregate-shaped read on the reference pair.
+  "loom.ui-read-api-shaped": `
+system S {
+  subdomain Sub { context C has handlers {
+    aggregate Order has crud { name: string }
+  } }
+  api SubApi has routes(of: Sub)
+  storage db { type: postgres }
+  resource st { for: C, kind: state, use: db }
+  deployable svc { platform: node, contexts: [C], dataSources: [st], serves: SubApi, port: 3000 }
+  ui Web {
+    framework: react
+    page Board { route: "/board"  body: QueryView { of: Order.all, data: rows => Text { "x" } } }
+  }
+  deployable fe { platform: web, design: shadcn, targets: svc, ui: Web, port: 3001 }
+}`,
   "loom.ui-read-unresolved": `
 system S {
   subdomain Sub { context C has handlers {

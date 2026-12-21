@@ -44,7 +44,7 @@ system SubformShowcase {
 
   api ShopApi has routes(of: Sales)
 
-  ui WebApp has scaffold(aggregates: [Order], api: ShopApi) {
+  ui WebApp has scaffold(aggregates: [Order], api: [ShopApi]) {
     api Shop: ShopApi
 
     page Home {

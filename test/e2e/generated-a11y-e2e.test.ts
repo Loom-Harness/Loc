@@ -104,7 +104,7 @@ function scaffoldSystem(profile: FrameworkProfile): string {
           }
         }
       }
-      ui WebApp has scaffold(subdomains: [Sales], api: SalesApi) { ${frameworkClause} }
+      ui WebApp has scaffold(subdomains: [Sales], api: [SalesApi]) { ${frameworkClause} }
       storage primary { type: postgres }
       resource ordersState { for: Orders, kind: state, use: primary }
       api SalesApi has routes(of: Sales)

@@ -34,7 +34,7 @@ system Sales {
 
   api SalesApi has routes(of: Sales)
 
-  ui SalesAdmin has scaffold(subdomains: [Sales], api: SalesApi) {
+  ui SalesAdmin has scaffold(subdomains: [Sales], api: [SalesApi]) {
     api Sales: SalesApi
   }
 

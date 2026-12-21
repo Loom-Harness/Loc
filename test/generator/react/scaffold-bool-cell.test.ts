@@ -25,7 +25,7 @@ system Acme {
     }
   }
   api PeopleApi has routes(of: People)
-  ui WebApp has scaffold(subdomains: [People], api: PeopleApi) {
+  ui WebApp has scaffold(subdomains: [People], api: [PeopleApi]) {
     api People: PeopleApi
   }
   storage primarySql { type: postgres }

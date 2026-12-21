@@ -26,7 +26,7 @@ system Clinic {
   api CareApi has routes(of: Care)
   storage db { type: postgres }
   resource st { for: Patients, kind: state, use: db }
-  ui Web has scaffold(subdomains: [Care], api: CareApi) { api Care: CareApi }
+  ui Web has scaffold(subdomains: [Care], api: [CareApi]) { api Care: CareApi }
   deployable api { platform: node contexts: [Patients] dataSources: [st] serves: CareApi port: 3000 }
   deployable web { platform: web design: "shadcn@v4" targets: api ui: Web { Care: api } port: 3001 }
 }

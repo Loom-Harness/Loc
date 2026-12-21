@@ -60,7 +60,7 @@ ${opts.unitBody}
     }
   }
 
-  ui WebApp has scaffold(subdomains: [D], api: TicketApi) { }
+  ui WebApp has scaffold(subdomains: [D], api: [TicketApi]) { }
   api TicketApi has routes(of: D)
   storage primary { type: postgres }
   resource cState { for: C, kind: state, use: primary }

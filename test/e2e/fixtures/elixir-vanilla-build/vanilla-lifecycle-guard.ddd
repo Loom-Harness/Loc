@@ -66,7 +66,7 @@ system LifecycleGuardUi {
   // …and the two hand-written pages carry a `DestroyForm`, the OTHER LiveView
   // caller (the scaffolded detail page has no delete button, so scaffold alone
   // does not reach `destroy_<agg>!`).
-  ui Console has scaffold(subdomains: [Ops], api: WarehouseApi) {
+  ui Console has scaffold(subdomains: [Ops], api: [WarehouseApi]) {
     page ShipmentAdmin(id: Shipment id) {
       route: "/shipment-admin/:id"
       body: Stack {

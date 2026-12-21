@@ -54,7 +54,7 @@ system OrderingSystem {
     }
   }
 
-  ui WebApp has scaffold(subdomains: [Ordering], api: OrderingApi) {
+  ui WebApp has scaffold(subdomains: [Ordering], api: [OrderingApi]) {
   }
 
   storage primary { type: postgres }

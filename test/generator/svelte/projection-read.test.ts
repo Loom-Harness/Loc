@@ -45,7 +45,7 @@ system Shop {
   storage primarySql { type: postgres }
   resource ordersState { for: Orders, kind: state, use: primarySql }
 
-  ui WebApp has scaffold(subdomains: [Sales], api: SalesApi) {
+  ui WebApp has scaffold(subdomains: [Sales], api: [SalesApi]) {
     framework: svelte
     api Sales: SalesApi
     page Dash {
@@ -136,7 +136,7 @@ describe("svelte projection client", () => {
   api SalesApi has routes(of: Sales)
   storage primarySql { type: postgres }
   resource ordersState { for: Orders, kind: state, use: primarySql }
-  ui WebApp has scaffold(subdomains: [Sales], api: SalesApi) {
+  ui WebApp has scaffold(subdomains: [Sales], api: [SalesApi]) {
     framework: svelte
     api Sales: SalesApi
     page Dash { route: "/dash"  title: "D"  body: Stack { Text { "hi" } } }

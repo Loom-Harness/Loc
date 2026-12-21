@@ -75,7 +75,7 @@ system OptFields {
 
   api TrackingApi has routes(of: Core)
 
-  ui WebApp has scaffold(subdomains: [Core], api: TrackingApi) {
+  ui WebApp has scaffold(subdomains: [Core], api: [TrackingApi]) {
     framework: svelte
     api Tracking: TrackingApi
   }

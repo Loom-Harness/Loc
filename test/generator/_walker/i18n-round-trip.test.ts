@@ -43,7 +43,15 @@ import { loadPack, resolvePackDir } from "../../../src/generator/_packs/loader-f
 import { shellChromeAria, shellChromeText } from "../../../src/generator/elixir/i18n.js";
 import { uiCapabilityOfFrameworkOrPlatform } from "../../../src/util/target-capabilities.js";
 import { USER_VISIBLE_SLOTS } from "../../../src/util/user-visible-slots.js";
-import { generateSystemFiles } from "../../_helpers/index.js";
+import { forReferencePair } from "../../_helpers/api-reads.js";
+import { generateSystemFiles as generateRaw } from "../../_helpers/index.js";
+
+const generateSystemFiles = (src: string, ...rest: unknown[]) =>
+  (generateRaw as (src: string, ...rest: unknown[]) => ReturnType<typeof generateRaw>)(
+    forReferencePair(src),
+    ...rest,
+  );
+
 import { designClauseFor, platformSource } from "../../fixtures/corpus/backends.js";
 
 // --- the fixture -------------------------------------------------------------
@@ -186,7 +194,7 @@ const hasTitledPage = (t: FrontendTarget): boolean => t.platform !== "elixir";
  *  pages' own menu metadata — the path those keys exist for. */
 function uiBlock(t: FrontendTarget): string {
   return `
-  ui WebApp has scaffold(aggregates: [Product, Review], api: ShopApi) {
+  ui WebApp has scaffold(aggregates: [Product, Review], api: [ShopApi]) {
     ${t.framework ? `framework: ${t.framework}` : ""}
     api Shop: ShopApi
     page Probe {

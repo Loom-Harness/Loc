@@ -30,7 +30,7 @@ const SRC = `
       aggregate Tag has crud { label: string }
     } }
     api SalesApi has routes(of: Sub)
-    ui WebApp has scaffold(subdomains: [Sub], api: SalesApi) { api Sub: SalesApi }
+    ui WebApp has scaffold(subdomains: [Sub], api: [SalesApi]) { api Sub: SalesApi }
     storage loomDb { type: postgres }
     resource salesState { for: Sales, kind: state, use: loomDb }
     deployable api { platform: node, contexts: [Sales], dataSources: [salesState], serves: SalesApi, port: 3000 }

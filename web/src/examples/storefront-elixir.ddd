@@ -143,7 +143,7 @@ system StorefrontPhoenix {
 
   api StorefrontApi has routes(of: Storefront)
 
-  ui WebApp has scaffold(subdomains: [Storefront], api: StorefrontApi) {
+  ui WebApp has scaffold(subdomains: [Storefront], api: [StorefrontApi]) {
   }
 
   storage primary { type: postgres }

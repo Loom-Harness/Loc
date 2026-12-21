@@ -1,3 +1,4 @@
+import type { Api } from "../../../language/generated/ast.js";
 import type { BoundedContext } from "../../api/index.js";
 import { aggregatesIn, defineMacro, workflowsIn } from "../../api/index.js";
 
@@ -18,7 +19,7 @@ export default defineMacro({
     "scaffold-macro family.",
   params: {
     of: { kind: "ref", of: "BoundedContext" },
-    api: { kind: "ref", of: "Api", optional: true },
+    api: { kind: "refList", of: "Api", default: [] },
   },
   expand({ target, args, invokeMacro }) {
     const ctx = args.of as BoundedContext;
@@ -27,7 +28,12 @@ export default defineMacro({
       out.push(
         ...invokeMacro("scaffoldAggregate", {
           target,
-          args: { of: a, ...(args.api ? { api: args.api } : {}) },
+          args: {
+            of: a,
+            ...(((args.api as readonly Api[] | undefined) ?? []).length > 0
+              ? { api: args.api }
+              : {}),
+          },
         }),
       );
     }
@@ -35,7 +41,12 @@ export default defineMacro({
       out.push(
         ...invokeMacro("scaffoldWorkflow", {
           target,
-          args: { of: w, ...(args.api ? { api: args.api } : {}) },
+          args: {
+            of: w,
+            ...(((args.api as readonly Api[] | undefined) ?? []).length > 0
+              ? { api: args.api }
+              : {}),
+          },
         }),
       );
     }

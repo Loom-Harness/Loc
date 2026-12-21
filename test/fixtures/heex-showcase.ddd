@@ -96,7 +96,7 @@ system HeexShowcase {
   resource shopState { for: Shop, kind: state, use: primary }
   resource shopBlobs { for: Shop, kind: objectStore, use: blobs }
 
-  ui Web has scaffold(subdomains: [Shop], api: ShopApi) {
+  ui Web has scaffold(subdomains: [Shop], api: [ShopApi]) {
     api S: ShopApi
 
     store Basket {

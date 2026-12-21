@@ -35,7 +35,7 @@ system Shop {
 }`;
 
 const PAGES = "ui Web has pages(of: [SalesApi]) { framework: react }";
-const SCAFFOLD = "ui Web has scaffold(subdomains: [Sales], api: SalesApi) { framework: react }";
+const SCAFFOLD = "ui Web has scaffold(subdomains: [Sales], api: [SalesApi]) { framework: react }";
 
 const pagesOf = (files: Map<string, string>): Map<string, string> =>
   new Map([...files].filter(([path]) => path.startsWith("fe/src/pages/")));
@@ -168,12 +168,29 @@ describe("scaffold(...) reads through the api that routes the subdomain", () => 
   });
 
   it("requires the api to be named on React/shadcn", async () => {
-    const { errors } = await parseString(system(SCAFFOLD.replace(", api: SalesApi", "")));
+    const { errors } = await parseString(system(SCAFFOLD.replace(", api: [SalesApi]", "")));
     expect(errors.filter((e) => e.includes("`scaffold(...)` names none"))).toHaveLength(1);
   });
 
   it("takes the api on another target and ignores it", async () => {
     const files = await generateSystemFiles(system(SCAFFOLD, "mantine"));
     expect(files.get("fe/src/api/routes.ts")).toBeUndefined();
+  });
+});
+
+describe("a hand-written aggregate-shaped read", () => {
+  const read =
+    'ui Web { framework: react page Board { route: "/board" body: QueryView { of: Order.all, data: rows => Text { "x" } } } }';
+  const codes = async (design: string): Promise<string[]> => {
+    const { model } = await parseString(system(read, design));
+    return validateLoomModel(enrichLoomModel(lowerModel(model))).map((d) => d.code);
+  };
+
+  it("is refused on React/shadcn, where a page reads an api", async () => {
+    expect(await codes("shadcn")).toContain("loom.ui-read-api-shaped");
+  });
+
+  it("is kept on another design pack", async () => {
+    expect(await codes("mantine")).not.toContain("loom.ui-read-api-shaped");
   });
 });

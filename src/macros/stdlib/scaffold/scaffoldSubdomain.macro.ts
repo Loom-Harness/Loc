@@ -1,3 +1,4 @@
+import type { Api } from "../../../language/generated/ast.js";
 import type { Subdomain } from "../../api/index.js";
 import { defineMacro } from "../../api/index.js";
 
@@ -17,7 +18,7 @@ export default defineMacro({
     "subdomain.  Mid-level composer in the scaffold-macro family.",
   params: {
     of: { kind: "ref", of: "Subdomain" },
-    api: { kind: "ref", of: "Api", optional: true },
+    api: { kind: "refList", of: "Api", default: [] },
   },
   expand({ target, args, invokeMacro }) {
     const mod = args.of as Subdomain;
@@ -26,7 +27,12 @@ export default defineMacro({
       out.push(
         ...invokeMacro("scaffoldContext", {
           target,
-          args: { of: ctx, ...(args.api ? { api: args.api } : {}) },
+          args: {
+            of: ctx,
+            ...(((args.api as readonly Api[] | undefined) ?? []).length > 0
+              ? { api: args.api }
+              : {}),
+          },
         }),
       );
     }

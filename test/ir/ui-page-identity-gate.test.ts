@@ -122,7 +122,7 @@ describe("loom.ui-page-path-collision", () => {
       `
       system Clash {
         ${PRELUDE}
-        ui WebApp has scaffold(workflows: [ship], api: SalesApi) {
+        ui WebApp has scaffold(workflows: [ship], api: [SalesApi]) {
           api Sales: SalesApi
           area Workflows {
             page Ship {
@@ -179,7 +179,7 @@ describe("loom.ui-page-slot-collision", () => {
       `
       system Slot {
         ${PRELUDE}
-        ui WebApp has scaffold(aggregates: [Order], api: SalesApi) {
+        ui WebApp has scaffold(aggregates: [Order], api: [SalesApi]) {
           api Sales: SalesApi
           area Sales {
             area Orders {
@@ -208,7 +208,7 @@ describe("loom.ui-page-slot-collision", () => {
       `
       system Ok {
         ${PRELUDE}
-        ui WebApp has scaffold(aggregates: [Order], api: SalesApi) {
+        ui WebApp has scaffold(aggregates: [Order], api: [SalesApi]) {
           api Sales: SalesApi
           area Orders {
             page List {
@@ -238,7 +238,7 @@ describe("loom.ui-page-slot-collision", () => {
         api ShopApi has routes(of: Sales)
         storage pg { type: postgres }
         resource ordersState { for: Orders, kind: state, use: pg }
-        ui App has scaffold(aggregates: [Product, Customer], api: ShopApi) { api Shop: ShopApi }
+        ui App has scaffold(aggregates: [Product, Customer], api: [ShopApi]) { api Shop: ShopApi }
         deployable api { platform: node, contexts: [Orders], dataSources: [ordersState], serves: ShopApi, port: 3000 }
         deployable web { platform: web design: mantine, targets: api, ui: App { Shop: api }, port: 3001 }
       }

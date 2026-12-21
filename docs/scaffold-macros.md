@@ -57,11 +57,11 @@ per-element composers, which fan out to leaf macros.
 
 On the React/shadcn ui, `scaffold(...)` names the api its pages call, and there is no lookup of one: a
 `scaffold` without `api:` is `loom.scaffold-api-required`. `scaffoldSubdomain`, `scaffoldContext`,
-`scaffoldAggregate` and `scaffoldWorkflow` take the same argument, so `unfold` keeps it at every level.
+`scaffoldAggregate` and `scaffoldWorkflow` take the same argument (a list of apis; each aggregate reads through the one that routes its context), so `unfold` keeps it at every level.
 Another target takes the argument and keeps its aggregate-shaped reads.
 
 ```ddd
-ui Web has scaffold(subdomains: [Sales], api: SalesApi) { framework: react }
+ui Web has scaffold(subdomains: [Sales], api: [SalesApi]) { framework: react }
 ```
 
 ```ddd

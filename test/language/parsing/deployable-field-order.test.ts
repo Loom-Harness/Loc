@@ -30,7 +30,8 @@ describe("deployable field order-independence", () => {
         subdomain Core { context C {
           aggregate Thing has crud { title: string }
         } }
-        ui WebApp has scaffold(subdomains: [Core]) { }
+        api CoreApi has routes(of: Core)
+        ui WebApp has scaffold(subdomains: [Core], api: [CoreApi]) { }
         storage primary { type: postgres }
         resource cState { for: C, kind: state, use: primary }
 
@@ -73,7 +74,8 @@ describe("deployable field order-independence", () => {
         subdomain Core { context C {
           aggregate Thing has crud { title: string }
         } }
-        ui WebApp has scaffold(subdomains: [Core]) { }
+        api CoreApi has routes(of: Core)
+        ui WebApp has scaffold(subdomains: [Core], api: [CoreApi]) { }
         storage primary { type: postgres }
         resource cState { for: C, kind: state, use: primary }
 
