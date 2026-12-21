@@ -1,8 +1,10 @@
+import type { Api } from "../../../language/generated/ast.js";
 import type { Page, Ui, Workflow } from "../../api/index.js";
 import { defineMacro } from "../../api/index.js";
 import {
   pageForWorkflow,
   pagesForWorkflowInstances,
+  scaffoldApiOf,
   workflowIsEventTriggeredOnly,
   workflowIsObservable,
 } from "./_pages.js";
@@ -19,6 +21,7 @@ export default defineMacro({
     "`scaffoldSubdomain` / `scaffold` for each workflow they cover.",
   params: {
     of: { kind: "ref", of: "Workflow" },
+    api: { kind: "ref", of: "Api", optional: true },
   },
   expand({ target, args }) {
     const wf = args.of as Workflow;
@@ -28,7 +31,10 @@ export default defineMacro({
     if (!workflowIsEventTriggeredOnly(wf)) pages.push(pageForWorkflow(wf));
     // A correlation-bearing workflow also gets read-only instance pages
     // (workflow-instance-visibility.md) — additive, independent of the form.
-    if (workflowIsObservable(wf)) pages.push(...pagesForWorkflowInstances(wf, target as Ui));
+    if (workflowIsObservable(wf))
+      pages.push(
+        ...pagesForWorkflowInstances(wf, scaffoldApiOf(target as Ui, args.api as Api | undefined)),
+      );
     return pages;
   },
 });

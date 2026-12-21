@@ -33,7 +33,7 @@ system Acme {
     }
   }
   api OrdersApi has routes(of: Core)
-  ui Console has scaffold(aggregates: [Order]) {
+  ui Console has scaffold(aggregates: [Order], api: OrdersApi) {
   }
   storage primary { type: postgres }
   resource ordersState { for: Orders, kind: state, use: primary }

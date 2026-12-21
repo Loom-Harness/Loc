@@ -17,7 +17,7 @@ system S {
     aggregate Thing has crud { name: string }
   } }
   api A has routes(of: D)
-  ui W has scaffold(subdomains: [D]) { }
+  ui W has scaffold(subdomains: [D], api: A) { }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable api { platform: node, contexts: [C], dataSources: [st], serves: A, port: 3000 }

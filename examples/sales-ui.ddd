@@ -5,7 +5,7 @@
 // shell).  The page surface is documented in docs/page-metamodel.md.
 //
 // Shown:
-//   1. `has scaffold(...)`   — List / New / Detail pages for aggregates,
+//   1. `has scaffold(..., api: SalesApi)`   — List / New / Detail pages for aggregates,
 //                               plus a Form page for the placeOrder workflow
 //   2. `component`            — a typed region tree with instance actions
 //   3. a query page           — QueryView over a repository read
@@ -80,7 +80,7 @@ system SalesAdminApp {
 
   api SalesApi has routes(of: Sales)
 
-  ui SalesAdmin has scaffold(aggregates: [Customer, Product], workflows: [placeOrder]) {
+  ui SalesAdmin has scaffold(aggregates: [Customer, Product], workflows: [placeOrder], api: SalesApi) {
     api Sales: SalesApi
 
     // ── 2. Reusable component ──────────────────────────────────────

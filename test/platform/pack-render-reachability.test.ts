@@ -480,7 +480,7 @@ system Shop {
   storage blobs { type: localDisk }
   resource ordState { for: Ordering, kind: state, use: db }
   resource ordFiles { for: Ordering, kind: objectStore, use: blobs }
-  ui WebApp has scaffold(subdomains: [Sales]) {
+  ui WebApp has scaffold(subdomains: [Sales], api: ShopApi) {
     framework: ${framework}
     api Shop: ShopApi
     page Board {

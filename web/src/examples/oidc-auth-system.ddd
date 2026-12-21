@@ -62,7 +62,7 @@ system Desk {
   resource noteState { for: Notes, kind: state, use: primary }
   api DeskApi has routes(of: Support)
 
-  ui DeskWeb has scaffold(subdomains: [Support]) {
+  ui DeskWeb has scaffold(subdomains: [Support], api: DeskApi) {
   }
 
   deployable api {

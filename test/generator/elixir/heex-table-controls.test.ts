@@ -31,7 +31,7 @@ system Shop {
     }
   }
   api ShopApi has routes(of: M)
-  ui ShopUi has scaffold(subdomains: [M]) { }
+  ui ShopUi has scaffold(subdomains: [M], api: ShopApi) { }
   storage loomDb { type: postgres }
   resource cState { for: C, kind: state, use: loomDb }
   deployable phoenixApp {
@@ -97,7 +97,7 @@ system Sales {
     }
   }
   api SalesApi has routes(of: M)
-  ui SalesUi has scaffold(subdomains: [M]) { }
+  ui SalesUi has scaffold(subdomains: [M], api: SalesApi) { }
   storage loomDb { type: postgres }
   resource cState { for: C, kind: state, use: loomDb, shape: { Order: document } }
   deployable phoenixApp {

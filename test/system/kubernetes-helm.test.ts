@@ -27,7 +27,7 @@ system Shop {
   storage primary { type: postgres }
   resource st { for: Products, kind: state, use: primary }
   api ShopApi has routes(of: Catalog)
-  ui Storefront has scaffold(subdomains: [Catalog]) { }
+  ui Storefront has scaffold(subdomains: [Catalog], api: ShopApi) { }
   deployable api { platform: node contexts: [Products] serves: ShopApi dataSources: [st] port: 8080 }
   deployable web { platform: web design: mantine targets: api ui: Storefront port: 3000 }
 }`;

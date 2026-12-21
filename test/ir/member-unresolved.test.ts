@@ -101,7 +101,7 @@ system X {
     aggregate Order has crud { total: int  derived display: string = "x" }
   } }
   api OrderApi has routes(of: S)
-  ui Web has scaffold(subdomains: [S]) {
+  ui Web has scaffold(subdomains: [S], api: OrderApi) {
     framework: react
     api S: OrderApi
     page Bad(id: Order id) {

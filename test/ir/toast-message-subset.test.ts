@@ -56,7 +56,7 @@ system RtShop {
   storage primary { type: postgres }
   resource st { for: Fulfillment, kind: state, use: primary }
   api FulfillmentApi has routes(of: Shipping)
-  ui WebApp has scaffold(subdomains: [Shipping]) {
+  ui WebApp has scaffold(subdomains: [Shipping], api: FulfillmentApi) {
     api Fulfillment: FulfillmentApi
     channel Live: Fulfillment.Lifecycle
     on Live.OrderPlaced(e) { ${toast} }

@@ -25,7 +25,7 @@ system Demo {
     }
   }
   api TasksApi has routes(of: Core), pagedRoute(of: TasksInProject) { }
-  ui WebApp has scaffold(subdomains: [Core]) { }
+  ui WebApp has scaffold(subdomains: [Core], api: TasksApi) { }
   storage primary { type: postgres }
   resource appState { for: Projects, kind: state, use: primary }
   deployable api {

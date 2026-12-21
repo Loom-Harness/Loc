@@ -54,7 +54,7 @@ system Detail {
     }
   }
   api PeopleApi has routes(of: People)
-  ui WebApp has scaffold(subdomains: [People]) {
+  ui WebApp has scaffold(subdomains: [People], api: PeopleApi) {
     framework: ${framework}
     api People: PeopleApi
   }

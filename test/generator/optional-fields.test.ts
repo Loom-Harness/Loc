@@ -40,7 +40,7 @@ const SOURCE = (framework: "angular" | "svelte" | "react" | "vue", design: strin
       }
     }
     api TrackingApi has routes(of: Core)
-    ui WebApp has scaffold(subdomains: [Core]) {
+    ui WebApp has scaffold(subdomains: [Core], api: TrackingApi) {
       framework: ${framework}
       api Tracking: TrackingApi
     }

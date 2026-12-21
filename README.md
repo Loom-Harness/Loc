@@ -156,7 +156,7 @@ system Acme {
   api CatalogApi has routes(of: Catalog)
   deployable api { platform: node, contexts: [Orders, Products], dataSources: [orderState, productState], port: 3000, serves: [SalesApi, CatalogApi] }
 
-  ui WebApp has scaffold(subdomains: [Sales, Catalog]) { }
+  ui WebApp has scaffold(subdomains: [Sales, Catalog], api: SalesApi) { }
 
   // React frontend targets any backend; design pack swappable.
   deployable webApp {

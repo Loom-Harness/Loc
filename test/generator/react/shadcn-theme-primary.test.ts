@@ -17,7 +17,7 @@ system Shop {
   api SalesApi has routes(of: Sales)
   storage primarySql { type: postgres }
   resource ordersState { for: Orders, kind: state, use: primarySql }
-  ui WebApp has scaffold(subdomains: [Sales]) { api Sales: SalesApi }
+  ui WebApp has scaffold(subdomains: [Sales], api: SalesApi) { api Sales: SalesApi }
   deployable api { platform: node contexts: [Orders] dataSources: [ordersState] serves: SalesApi port: 8080 }
   deployable web { platform: web design: "shadcn@v4" targets: api ui: WebApp { Sales: api } port: 3000 }
 }

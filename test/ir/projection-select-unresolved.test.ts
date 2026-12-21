@@ -230,7 +230,7 @@ describe("loom.ui-projection-read-unsupported — the FLAVOUR half (every target
   storage primarySql { type: postgres }
   resource ordersState { for: Orders, kind: state, use: primarySql }
 
-  ui WebApp has scaffold(subdomains: [Sales]) {
+  ui WebApp has scaffold(subdomains: [Sales], api: SalesApi) {
     api Sales: SalesApi
     page Dash {
       route: "/dash"
@@ -303,7 +303,7 @@ describe("loom.ui-projection-read-unsupported — the FRAMEWORK half", () => {
   storage primarySql { type: postgres }
   resource ordersState { for: Orders, kind: state, use: primarySql }
 
-  ui WebApp has scaffold(subdomains: [Sales]) {
+  ui WebApp has scaffold(subdomains: [Sales], api: SalesApi) {
     ${isWeb(framework) ? `framework: ${framework}` : ""}
     api Sales: SalesApi
     page Dash {

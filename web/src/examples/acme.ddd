@@ -105,7 +105,7 @@ system Acme {
         port: 8080
     }
 
-    ui WebApp has scaffold(subdomains: [Catalog, Sales]) {
+    ui WebApp has scaffold(subdomains: [Catalog, Sales], api: CatalogApi) {
     }
 
     // React + React Query + Zod + Mantine frontend.  Inherits its

@@ -17,12 +17,18 @@ export default defineMacro({
     "subdomain.  Mid-level composer in the scaffold-macro family.",
   params: {
     of: { kind: "ref", of: "Subdomain" },
+    api: { kind: "ref", of: "Api", optional: true },
   },
   expand({ target, args, invokeMacro }) {
     const mod = args.of as Subdomain;
     const out: unknown[] = [];
     for (const ctx of mod.contexts ?? []) {
-      out.push(...invokeMacro("scaffoldContext", { target, args: { of: ctx } }));
+      out.push(
+        ...invokeMacro("scaffoldContext", {
+          target,
+          args: { of: ctx, ...(args.api ? { api: args.api } : {}) },
+        }),
+      );
     }
     return out as never[];
   },

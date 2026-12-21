@@ -49,7 +49,7 @@ const containmentSystem = (frontend: string): string => `
         }
       }
     }
-    ui Web has scaffold(subdomains: [Ops]) { ${isFeliz(frontend) ? "" : `framework: ${frontend} `}}
+    ui Web has scaffold(subdomains: [Ops], api: OpsApi) { ${isFeliz(frontend) ? "" : `framework: ${frontend} `}}
     api OpsApi has routes(of: Ops)
     storage primary { type: postgres }
     resource workState { for: Work, kind: state, use: primary }

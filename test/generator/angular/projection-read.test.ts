@@ -49,7 +49,7 @@ system Shop {
   storage primarySql { type: postgres }
   resource ordersState { for: Orders, kind: state, use: primarySql }
 
-  ui WebApp has scaffold(subdomains: [Sales]) {
+  ui WebApp has scaffold(subdomains: [Sales], api: SalesApi) {
     framework: angular
     api Sales: SalesApi
     page Dash {
@@ -145,7 +145,7 @@ describe("angular projection client — the forked emitter", () => {
   api SalesApi has routes(of: Sales)
   storage primarySql { type: postgres }
   resource ordersState { for: Orders, kind: state, use: primarySql }
-  ui WebApp has scaffold(subdomains: [Sales]) {
+  ui WebApp has scaffold(subdomains: [Sales], api: SalesApi) {
     framework: angular
     api Sales: SalesApi
     page Dash { route: "/dash"  title: "D"  body: Stack { Text { "hi" } } }

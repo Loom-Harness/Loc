@@ -12,7 +12,10 @@
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/index.js";
 
-const system = (contextWith: string, uiWith = "has scaffold(subdomains: [Sales])") => `system Shop {
+const system = (
+  contextWith: string,
+  uiWith = "has scaffold(subdomains: [Sales], api: SalesApi)",
+) => `system Shop {
   subdomain Sales {
     context Orders ${contextWith} {
       aggregate Order {
@@ -141,7 +144,7 @@ describe("dashboard — agreement between the halves", () => {
   api SalesApi has routes(of: Sales)
   storage primarySql { type: postgres }
   resource ordersState { for: Orders, kind: state, use: primarySql }
-  ui WebApp has scaffold(subdomains: [Sales]) { api Sales: SalesApi }
+  ui WebApp has scaffold(subdomains: [Sales], api: SalesApi) { api Sales: SalesApi }
   deployable api { platform: node contexts: [Orders] dataSources: [ordersState] serves: SalesApi port: 8080 }
   deployable web { platform: web design: mantine targets: api ui: WebApp { Sales: api } port: 3000 }
 }`;

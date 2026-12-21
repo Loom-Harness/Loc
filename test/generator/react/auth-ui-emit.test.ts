@@ -24,7 +24,7 @@ system Helpdesk {
   resource st { for: Tickets, kind: state, use: primary }
   api SupportApi has routes(of: Support)
   deployable api { platform: node contexts: [Tickets] serves: SupportApi dataSources: [st] port: 8080 auth: required }
-  ui WebApp has scaffold(subdomains: [Support]) { }
+  ui WebApp has scaffold(subdomains: [Support], api: SupportApi) { }
   deployable web { platform: web targets: api ui: WebApp port: 3001 design: ${design ?? "mantine"}${authUi ? " auth: ui" : ""} }
 }
 `;

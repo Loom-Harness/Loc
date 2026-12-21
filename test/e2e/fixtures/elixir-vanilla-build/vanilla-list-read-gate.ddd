@@ -44,7 +44,7 @@ system Sales {
   // pager — which is what makes the emitter produce the Table-control reload
   // clauses.  A hand-written Table with no controls compiles the first-load
   // seam only, leaving the reload seams unbuilt.
-  ui SalesAdmin has scaffold(subdomains: [Sales]) {
+  ui SalesAdmin has scaffold(subdomains: [Sales], api: SalesApi) {
     api Sales: SalesApi
   }
 

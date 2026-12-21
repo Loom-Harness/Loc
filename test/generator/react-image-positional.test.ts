@@ -17,7 +17,7 @@ system Acme {
     }
   }
   api SalesApi has routes(of: Sales)
-  ui WebApp has scaffold(subdomains: [Sales]) {
+  ui WebApp has scaffold(subdomains: [Sales], api: SalesApi) {
     api Sales: SalesApi
     page Brand {
       route: "/brand"

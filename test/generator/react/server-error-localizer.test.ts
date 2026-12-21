@@ -26,7 +26,7 @@ const SYSTEM = (pageBody: string) => `
       }
     }
     api SalesApi has routes(of: Sales)
-    ui Web has scaffold(subdomains: [Sales]) {
+    ui Web has scaffold(subdomains: [Sales], api: SalesApi) {
       api Sales: SalesApi
       page Home { route: "/" body: ${pageBody} }
     }
@@ -179,7 +179,10 @@ describe("React — server errors are localized by code", () => {
 
   it("an app without a catalog shows the English the server sent", async () => {
     // No scaffold and no authored string: nothing turns i18n on.
-    const plain = SYSTEM(`Stack { }`).replace(" has scaffold(subdomains: [Sales])", "");
+    const plain = SYSTEM(`Stack { }`).replace(
+      " has scaffold(subdomains: [Sales], api: SalesApi)",
+      "",
+    );
     const files = await generateSystemFiles(plain);
     expect([...files.keys()].some((p) => p.endsWith("src/i18n.ts"))).toBe(false);
     const source = fileOf(files, "web/src/lib/apply-server-errors.ts");

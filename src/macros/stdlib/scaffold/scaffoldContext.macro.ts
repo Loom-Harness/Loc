@@ -18,15 +18,26 @@ export default defineMacro({
     "scaffold-macro family.",
   params: {
     of: { kind: "ref", of: "BoundedContext" },
+    api: { kind: "ref", of: "Api", optional: true },
   },
   expand({ target, args, invokeMacro }) {
     const ctx = args.of as BoundedContext;
     const out: unknown[] = [];
     for (const a of aggregatesIn(ctx)) {
-      out.push(...invokeMacro("scaffoldAggregate", { target, args: { of: a } }));
+      out.push(
+        ...invokeMacro("scaffoldAggregate", {
+          target,
+          args: { of: a, ...(args.api ? { api: args.api } : {}) },
+        }),
+      );
     }
     for (const w of workflowsIn(ctx)) {
-      out.push(...invokeMacro("scaffoldWorkflow", { target, args: { of: w } }));
+      out.push(
+        ...invokeMacro("scaffoldWorkflow", {
+          target,
+          args: { of: w, ...(args.api ? { api: args.api } : {}) },
+        }),
+      );
     }
     return out as never[];
   },

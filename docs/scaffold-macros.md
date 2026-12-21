@@ -53,6 +53,26 @@ per-element composers, which fan out to leaf macros.
 
 | `dashboard` | `context` | One singleton query-time `projection` per aggregate — a row count plus a sum per numeric/money field, aggregated in SQL. |
 
+### `api:` — the api a scaffold reads through
+
+On the React/shadcn ui, `scaffold(...)` names the api its pages call, and there is no lookup of one: a
+`scaffold` without `api:` is `loom.scaffold-api-required`. `scaffoldSubdomain`, `scaffoldContext`,
+`scaffoldAggregate` and `scaffoldWorkflow` take the same argument, so `unfold` keeps it at every level.
+Another target takes the argument and keeps its aggregate-shaped reads.
+
+```ddd
+ui Web has scaffold(subdomains: [Sales], api: SalesApi) { framework: react }
+```
+
+```ddd
+QueryView { of: SalesApi.getOrderById(id: id), single: true, … }
+QueryView { of: SalesApi.getOrderHistory(id: id), … }     // `has handlers`, audited aggregate
+QueryView { of: SalesApi.listFulfillmentInstances(), … }  // `has handlers`, observable workflow
+```
+
+`node scripts/codemod-scaffold-api.mjs <file>…` adds `api:` to existing headers: the api the ui binds
+(`api D: DeskApi`), else the first api of the system.
+
 ### `pages(of: [Api])` — pages built from the apis a ui calls
 
 On the React/shadcn ui, `pages(of: [...])` takes apis. Every aggregate an api routes (the contexts of the

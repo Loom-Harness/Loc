@@ -65,7 +65,7 @@ const DOMAIN = `
 
 const frontendSystem = (framework: string, pack: string): string => `
 system Budget {${DOMAIN}
-  ui Web has scaffold(aggregates: [Customer, Order]) {
+  ui Web has scaffold(aggregates: [Customer, Order], api: SalesApi) {
     framework: ${framework}
     api Sales: SalesApi
   }

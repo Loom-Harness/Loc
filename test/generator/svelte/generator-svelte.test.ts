@@ -44,7 +44,7 @@ system Shop {
     api SalesApi has routes(of: Sales)
     storage primarySql { type: postgres }
     resource ordersState { for: Orders, kind: state, use: primarySql }
-    ui WebApp has scaffold(subdomains: [Sales]) {
+    ui WebApp has scaffold(subdomains: [Sales], api: SalesApi) {
         framework: svelte
         api Sales: SalesApi
         page Welcome {

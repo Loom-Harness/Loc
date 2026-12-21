@@ -141,7 +141,7 @@ describe("timerSource IR validation", () => {
         }}
         storage pg { type: postgres }
         api Api has routes(of: M)
-        ui Web has scaffold(subdomains: [M]) { }
+        ui Web has scaffold(subdomains: [M], api: Api) { }
         deployable web { platform: web design: mantine, targets: Api, serves: Web, port: 3000 }
         timerSource t { for: Tick, cron: "*/5 * * * *" }
       }

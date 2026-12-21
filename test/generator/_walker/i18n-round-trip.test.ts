@@ -186,7 +186,7 @@ const hasTitledPage = (t: FrontendTarget): boolean => t.platform !== "elixir";
  *  pages' own menu metadata — the path those keys exist for. */
 function uiBlock(t: FrontendTarget): string {
   return `
-  ui WebApp has scaffold(aggregates: [Product, Review]) {
+  ui WebApp has scaffold(aggregates: [Product, Review], api: ShopApi) {
     ${t.framework ? `framework: ${t.framework}` : ""}
     api Shop: ShopApi
     page Probe {

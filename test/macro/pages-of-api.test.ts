@@ -35,7 +35,7 @@ system Shop {
 }`;
 
 const PAGES = "ui Web has pages(of: [SalesApi]) { framework: react }";
-const SCAFFOLD = "ui Web has scaffold(subdomains: [Sales]) { framework: react }";
+const SCAFFOLD = "ui Web has scaffold(subdomains: [Sales], api: SalesApi) { framework: react }";
 
 const pagesOf = (files: Map<string, string>): Map<string, string> =>
   new Map([...files].filter(([path]) => path.startsWith("fe/src/pages/")));
@@ -163,6 +163,16 @@ describe("scaffold(...) reads through the api that routes the subdomain", () => 
   });
 
   it("keeps the aggregate-shaped reads on a frozen design pack", async () => {
+    const files = await generateSystemFiles(system(SCAFFOLD, "mantine"));
+    expect(files.get("fe/src/api/routes.ts")).toBeUndefined();
+  });
+
+  it("requires the api to be named on React/shadcn", async () => {
+    const { errors } = await parseString(system(SCAFFOLD.replace(", api: SalesApi", "")));
+    expect(errors.filter((e) => e.includes("`scaffold(...)` names none"))).toHaveLength(1);
+  });
+
+  it("takes the api on another target and ignores it", async () => {
     const files = await generateSystemFiles(system(SCAFFOLD, "mantine"));
     expect(files.get("fe/src/api/routes.ts")).toBeUndefined();
   });

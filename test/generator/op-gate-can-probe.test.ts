@@ -38,7 +38,7 @@ system Library {
     }
   }
   api CoreApi has routes(of: Core)
-  ui WebApp has scaffold(subdomains: [Core]) {
+  ui WebApp has scaffold(subdomains: [Core], api: CoreApi) {
     ${frameworkClause(target)}
   }
   storage primary { type: postgres }

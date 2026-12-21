@@ -46,7 +46,7 @@ system Helpdesk {
   storage primary { type: postgres }
   resource st { for: Tickets, kind: state, use: primary }
   api SApi has routes(of: Support)
-  ui Web has scaffold(subdomains: [Support]) { framework: react  api Support: SApi }
+  ui Web has scaffold(subdomains: [Support], api: SApi) { framework: react  api Support: SApi }
   deployable api { platform: node contexts: [Tickets] serves: SApi dataSources: [st] port: 8080 auth: required }
   deployable web { platform: web design: mantine targets: api ui: Web { Support: api } port: 3007 auth: ui }
 }`;

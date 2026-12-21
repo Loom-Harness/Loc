@@ -67,11 +67,11 @@ system Shared {
   resource alphaState { for: Alpha, kind: state, use: pg }
   resource betaState  { for: Beta,  kind: state, use: pg }
   deployable apiNet  { platform: dotnet, contexts: [Alpha, Beta], dataSources: [alphaState, betaState], serves: [LeftApi, RightApi], port: 8080 }
-  ui WebReact  has scaffold(subdomains: [Left, Right]) { framework: react   api Left: LeftApi  api Right: RightApi }
-  ui WebVue    has scaffold(subdomains: [Left, Right]) { framework: vue     api Left: LeftApi  api Right: RightApi }
-  ui WebSvelte has scaffold(subdomains: [Left, Right]) { framework: svelte  api Left: LeftApi  api Right: RightApi }
-  ui WebNg     has scaffold(subdomains: [Left, Right]) { framework: angular api Left: LeftApi  api Right: RightApi }
-  ui WebFl     has scaffold(subdomains: [Left, Right]) { framework: flutter api Left: LeftApi  api Right: RightApi }
+  ui WebReact  has scaffold(subdomains: [Left, Right], api: LeftApi) { framework: react   api Left: LeftApi  api Right: RightApi }
+  ui WebVue    has scaffold(subdomains: [Left, Right], api: LeftApi) { framework: vue     api Left: LeftApi  api Right: RightApi }
+  ui WebSvelte has scaffold(subdomains: [Left, Right], api: LeftApi) { framework: svelte  api Left: LeftApi  api Right: RightApi }
+  ui WebNg     has scaffold(subdomains: [Left, Right], api: LeftApi) { framework: angular api Left: LeftApi  api Right: RightApi }
+  ui WebFl     has scaffold(subdomains: [Left, Right], api: LeftApi) { framework: flutter api Left: LeftApi  api Right: RightApi }
   deployable webReact  { platform: web design: mantine, targets: apiNet, ui: WebReact  { Left: apiNet, Right: apiNet }, port: 3001 }
   deployable webVue    { platform: web design: vuetify, targets: apiNet, ui: WebVue    { Left: apiNet, Right: apiNet }, port: 3002 }
   deployable webSvelte { platform: web design: shadcnSvelte, targets: apiNet, ui: WebSvelte { Left: apiNet, Right: apiNet }, port: 3003 }

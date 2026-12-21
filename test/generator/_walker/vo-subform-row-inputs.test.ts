@@ -49,7 +49,7 @@ system Freight {
     }
   }
   api OpsApi has routes(of: Ops)
-  ui Web has scaffold(aggregates: [Cargo, Voyage, Location]) { }
+  ui Web has scaffold(aggregates: [Cargo, Voyage, Location], api: OpsApi) { }
   storage pg { type: postgres }
   resource st { for: Shipping, kind: state, use: pg }
   deployable api { platform: node, contexts: [Shipping], dataSources: [st], serves: OpsApi, port: 4000 }

@@ -12,7 +12,7 @@ system S { subdomain M { context C has handlers {
     operation cancel(reason: string = "customer request") { status := reason } }
   } }
   api Api has routes(of: M)
-  ui Web has scaffold(aggregates: [Order]) { ${frontend === "feliz" ? "" : `framework: ${frontend} `}api C: Api
+  ui Web has scaffold(aggregates: [Order], api: Api) { ${frontend === "feliz" ? "" : `framework: ${frontend} `}api C: Api
     page NewOrder { route: "/orders/create" body: CreateForm { of: Order } } }
   storage loomDb { type: postgres }
   resource cState { for: C, kind: state, use: loomDb }

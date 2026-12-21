@@ -1,7 +1,13 @@
+import type { Api } from "../../../language/generated/ast.js";
 import { type Area, isArea, isPage, isRouteProp } from "../../../language/generated/ast.js";
 import type { Aggregate, BoundedContext, Subdomain, Ui, Workflow } from "../../api/index.js";
 import { aggregatesIn, defineMacro, originOf, workflowsIn } from "../../api/index.js";
-import { homePage, workflowIsEventTriggeredOnly, workflowsIndexPage } from "./_pages.js";
+import {
+  homePage,
+  scaffoldApiOf,
+  workflowIsEventTriggeredOnly,
+  workflowsIndexPage,
+} from "./_pages.js";
 
 /** Top of the scaffold-macro family: takes any combination of
  * subdomains / contexts / aggregates / workflows, then fans
@@ -35,21 +41,25 @@ export default defineMacro({
     workflows: { kind: "refList", of: "Workflow" },
     contexts: { kind: "refList", of: "BoundedContext" },
     subdomains: { kind: "refList", of: "Subdomain" },
+    api: { kind: "ref", of: "Api", optional: true },
   },
-  expand({ target, args, invokeMacro }) {
+  expand({ target, args, invokeMacro, error }) {
     const out: unknown[] = [];
+    const api = args.api as Api | undefined;
+    const apiArg = api ? { api } : {};
+    const scaffoldApi = scaffoldApiOf(target as Ui, api, error);
 
     for (const m of args.subdomains as readonly Subdomain[]) {
-      out.push(...invokeMacro("scaffoldSubdomain", { target, args: { of: m } }));
+      out.push(...invokeMacro("scaffoldSubdomain", { target, args: { of: m, ...apiArg } }));
     }
     for (const c of args.contexts as readonly BoundedContext[]) {
-      out.push(...invokeMacro("scaffoldContext", { target, args: { of: c } }));
+      out.push(...invokeMacro("scaffoldContext", { target, args: { of: c, ...apiArg } }));
     }
     for (const a of args.aggregates as readonly Aggregate[]) {
-      out.push(...invokeMacro("scaffoldAggregate", { target, args: { of: a } }));
+      out.push(...invokeMacro("scaffoldAggregate", { target, args: { of: a, ...apiArg } }));
     }
     for (const w of args.workflows as readonly Workflow[]) {
-      out.push(...invokeMacro("scaffoldWorkflow", { target, args: { of: w } }));
+      out.push(...invokeMacro("scaffoldWorkflow", { target, args: { of: w, ...apiArg } }));
     }
 
     // Shared singleton dashboard pages.  These are ordinary scaffold pages now:
@@ -96,6 +106,7 @@ export default defineMacro({
           // client-side fold over one page of rows (M-T1.3).
           allAggregates,
           target as Ui,
+          () => scaffoldApi,
         ),
       );
     }

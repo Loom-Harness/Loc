@@ -31,13 +31,13 @@ const API =
 
 const web = (framework: string): Target => ({
   name: framework,
-  ui: `ui Web has scaffold(subdomains: [Sales]) { framework: ${framework} }`,
+  ui: `ui Web has scaffold(subdomains: [Sales], api: SalesApi) { framework: ${framework} }`,
   deployables: `${API}\n  deployable web { platform: web${designClauseFor(framework)}  targets: api  ui: Web  port: 3001 }`,
 });
 
 const own = (platform: string): Target => ({
   name: platform,
-  ui: "ui Web has scaffold(subdomains: [Sales]) { }",
+  ui: "ui Web has scaffold(subdomains: [Sales], api: SalesApi) { }",
   deployables: `${API}\n  deployable web { platform: ${platform}${designClauseFor(platform)}  targets: api  ui: Web  port: 3001 }`,
 });
 
@@ -50,7 +50,7 @@ const TARGETS: Target[] = [
   own("flutter"),
   {
     name: "phoenixLiveView",
-    ui: "ui Web has scaffold(subdomains: [Sales]) { api S: SalesApi }",
+    ui: "ui Web has scaffold(subdomains: [Sales], api: SalesApi) { api S: SalesApi }",
     deployables:
       "deployable api { platform: elixir design: coreComponents  contexts: [Sales]  dataSources: [st]  serves: SalesApi  ui: Web { S: api }  port: 3000 }",
   },

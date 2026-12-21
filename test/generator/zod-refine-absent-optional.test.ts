@@ -57,7 +57,7 @@ const SOURCE = `
       }
     }
     api TrackingApi has routes(of: Work)
-    ui Console has scaffold(subdomains: [Work]) {
+    ui Console has scaffold(subdomains: [Work], api: TrackingApi) {
       api Tracking: TrackingApi
     }
     storage db { type: postgres }

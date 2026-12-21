@@ -27,7 +27,7 @@
 // The hand-written pages live inside NESTED `area { … }` blocks, which is the
 // second thing this example is here to pin.  Until this file grew them, not one
 // `.ddd` in the repo hand-authored an `area` — every area came from
-// `has scaffold(...)`, which only ever emits flat single-level ones — so the
+// `has scaffold(..., api: SalesApi)`, which only ever emits flat single-level ones — so the
 // whole area code path shipped uncovered.  It was broken: a page inside an area
 // lands at `src/pages/<area-path>/<page>.tsx`, but React's router reconstructed
 // its import as `./pages/<page>` by convention, so the generated app did not
@@ -89,7 +89,7 @@ system DashboardShop {
     storage primarySql { type: postgres }
     resource ordersState { for: Orders, kind: state, use: primarySql }
 
-    ui WebApp has scaffold(subdomains: [Sales]) {
+    ui WebApp has scaffold(subdomains: [Sales], api: SalesApi) {
         api Sales: SalesApi
 
         area Ops {
