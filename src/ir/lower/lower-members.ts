@@ -60,7 +60,7 @@ import { walkWorkflowStmtChildren } from "../util/walk.js";
 import { lowerCallableParams } from "./callable-params.js";
 import { gatedBody } from "./header-gates.js";
 import { lowerExpr, lowerExprInContext, retargetEnumValue } from "./lower-expr.js";
-import { lowerStatement, returnVariantOf } from "./lower-stmt.js";
+import { lowerBodyStatement, lowerStatement, returnVariantOf } from "./lower-stmt.js";
 import { cstText, type Env, inPart, lowerType, markUnchecked, withLocal } from "./lower-types.js";
 import { originFor } from "./origin.js";
 import { lowerRuleMessage } from "./rule-message.js";
@@ -455,8 +455,8 @@ function lowerActionBody(spec: ActionSpec, env: Env): OperationIR {
   }
   const stmts: StmtIR[] = [];
   for (const s of spec.body) {
-    const result = lowerStatement(s, inner);
-    stmts.push(result.stmt);
+    const result = lowerBodyStatement(s, inner);
+    stmts.push(...result.stmts);
     inner = result.envAfter;
   }
   const tail = fallThroughReturn(spec, stmts);

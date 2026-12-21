@@ -46,7 +46,7 @@ import {
   repoTableName,
 } from "./repository-find-predicate.js";
 import { savePreconditionGuardedWrite } from "./repository-guarded-write.js";
-import { inRowTenant } from "./row-tenant.js";
+import { crossOrgSaveCheck, dispatchSavedEvent, inRowTenant } from "./row-tenant.js";
 import { expectedParam } from "./save-precondition-repo.js";
 import {
   applySavedVersion,
@@ -333,6 +333,9 @@ export function saveMethod(
   ctx: EnrichedBoundedContextIR,
   emitTrace = false,
   foreign: readonly ForeignProbe[] = [],
+  /** An operation of `agg` raises events in another org
+   *  (`aggregateCrossOrgEmits`): the save checks them and keeps their org. */
+  crossOrg = false,
 ): string {
   if (agg.builtin && runtimeTableStore(agg.name)) return builtinSaveMethod(agg, ctx);
   // Inner body of the save transaction at 6-space indent.  Built into a
@@ -365,7 +368,10 @@ export function saveMethod(
     `    const pendingEvents = aggregate.pullEvents();`,
     `    let dispatchAfterCommit = pendingEvents;`,
   ];
-  const recordLine = `      dispatchAfterCommit = (await ${inRowTenant(agg, "this.events.recordDurable?.(pendingEvents, tx)")}) ?? pendingEvents;`;
+  const recordLine = [
+    ...(crossOrg ? [crossOrgSaveCheck("      ", "tx")] : []),
+    `      dispatchAfterCommit = (await ${inRowTenant(agg, "this.events.recordDurable?.(pendingEvents, tx)")}) ?? pendingEvents;`,
+  ];
   const versioned = rowVersionGuarded(agg);
   // `observe` (src/ir/plan/observers.ts): the row as stored before the write
   // is loaded first (null for a new row), the observers run after the write
@@ -383,7 +389,7 @@ export function saveMethod(
           `    try {`,
           `      await this.db.transaction(async (tx) => {`,
           ...body.map((l) => `  ${l}`),
-          `  ${recordLine}`,
+          ...recordLine.map((l) => `  ${l}`),
           `      });`,
           `      ${renderHonoStoreLogCall("txCommit", `aggregate: "${agg.name}", id: aggregate.id as string`)}`,
           `    } catch (txErr) {`,
@@ -391,7 +397,7 @@ export function saveMethod(
           `      throw txErr;`,
           `    }`,
         ]
-      : [`    await this.db.transaction(async (tx) => {`, ...body, recordLine, `    });`],
+      : [`    await this.db.transaction(async (tx) => {`, ...body, ...recordLine, `    });`],
     versioned && applySavedVersion("    "),
     `    ${renderHonoStoreLogCall("repositorySave", `aggregate: "${agg.name}", id: aggregate.id as string`)}`,
     "",
@@ -414,7 +420,7 @@ export function saveMethod(
     // `event_type` (not `event`) so it doesn't collide with the envelope's
     // `event` key.
     `      ${renderHonoStoreLogCall("eventDispatched", `event_type: (event as { type: string }).type, aggregate: "${agg.name}", id: aggregate.id as string`)}`,
-    `      await ${inRowTenant(agg, "this.events.dispatch(event)")};`,
+    `      await ${dispatchSavedEvent(agg, crossOrg)};`,
     `    }`,
     `  }`,
   );

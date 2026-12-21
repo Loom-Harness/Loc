@@ -6478,7 +6478,24 @@ system S {
     }
   }
 }`,
-  // `with` outside a workflow or handler body.
+  // An operation's `with organizationContext.org` block holds only emits.
+  "loom.with-operation": `
+system S {
+  user { id: string  tenantId: string  role: string }
+  subdomain M {
+    tenancy using Org
+    context C has handlers {
+      aggregate Org has crud { name: string }
+      aggregate Note is tenantOwned has crud {
+        text: string
+        operation touch(o: string) { with organizationContext.org = o { text := "x" } }
+      }
+      policy { write Org requires currentUser.role == "admin" }
+    }
+  }
+}`,
+  // `with` outside a workflow or handler body (an operation takes only the
+  // org block around its emits).
   "loom.with-placement": `
 system S {
   user { id: string  tenantId: string  role: string }
@@ -6488,7 +6505,7 @@ system S {
       aggregate Org has crud { name: string }
       aggregate Note is tenantOwned has crud {
         text: string
-        operation touch(o: string) { with organizationContext.org = o { } }
+        operation touch() { with currentUser = cause { } }
       }
       policy { write Org requires currentUser.role == "admin" }
     }

@@ -44,6 +44,7 @@ export const anchors: Readonly<Record<string, string>> = {
   "loom.tenantless-tenant-work": "17-auth.md#tenant-less-bodies",
   "loom.with-provider": "17-auth.md#the-with-statement",
   "loom.with-placement": "17-auth.md#the-with-statement",
+  "loom.with-operation": "17-auth.md#the-with-statement",
   "loom.with-org-without-tenancy": "17-auth.md#the-with-statement",
   "loom.with-org-value": "17-auth.md#the-with-statement",
   "loom.with-org-override": "17-auth.md#the-with-statement",

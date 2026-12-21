@@ -1118,12 +1118,13 @@ await runInOrg(cmd.org, { site: "Billing:1877" }, async (currentUser) => {
 });
 ```
 
-Every entry writes one structured `org-override` log line (provider, value, site, `causedBy`, and whether the frame had an org before). A block that replaces an org the frame already has also warns (`loom.with-org-override`); a block in a tenant-less body (a timer tick or a reaction to a shared event) enters an org from a frame that has none, so it is audited and not warned. `as tenant o { … }` is refused (`loom.removed-as-tenant`).
+Every entry writes one structured `org-override` log line (provider, value, site, `causedBy`, and whether the frame had an org before). A block that replaces an org the frame already has also warns (`loom.with-org-override`), unless its body is only emits that cross orgs (each passes the partner check instead); a block in a tenant-less body (a timer tick or a reaction to a shared event) enters an org from a frame that has none, so it is audited and not warned. `as tenant o { … }` is refused (`loom.removed-as-tenant`).
 
 | Situation | Diagnostic |
 | --- | --- |
 | `with` over a provider other than `organizationContext.org` or `currentUser`, or `with currentUser =` a value that is neither `cause` nor a declared `user X` | `loom.with-provider` |
-| `with` outside a workflow or handler body | `loom.with-placement` |
+| `with` outside a workflow or handler body, other than `with organizationContext.org` around the emits of an aggregate operation | `loom.with-placement` |
+| an aggregate operation's `with organizationContext.org` block holding anything but `emit`, or on an aggregate whose save cannot check it (event-sourced, document or embedded rows, `persistence: mikroorm`) — [Events between partner orgs](../tenancy.md#events-between-partner-orgs) | `loom.with-operation` |
 | `with organizationContext.org` in a system with no tenancy | `loom.with-org-without-tenancy` |
 | The value is not an org id | `loom.with-org-value` |
 | The block replaces an org the frame has (warning) | `loom.with-org-override` |

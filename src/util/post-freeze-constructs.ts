@@ -31,6 +31,11 @@
  *  key: `<kind>:<name>@<position>` (`expr:undo@body`, `primitive:Tour@body`). */
 export type PostFreezeConstruct =
   | "stmt:withOrg@workflow"
+  /** An aggregate operation raising an event in another org (an `emit`
+   *  inside its `with organizationContext.org = …` block): the save checks it
+   *  against the partner rows and keeps its org
+   *  (`aggregateCrossOrgEmits`, `src/ir/plan/cross-org-emit.ts`). */
+  | "stmt:withOrg@operation"
   /** A projection reading another context's aggregate under its read gate,
    *  or joining an aggregate with a `mask unless` field: the read applies the
    *  producer's read contract (`producerReadContract`, `src/ir/plan/gathered-read.ts`). */
@@ -196,6 +201,7 @@ export type PostFreezeConstruct =
 /** Every post-freeze construct, in a stable order. */
 export const POST_FREEZE_CONSTRUCTS: readonly PostFreezeConstruct[] = [
   "stmt:withOrg@workflow",
+  "stmt:withOrg@operation",
   "read:producerPolicy@projection",
   "aggregate:builtin@context",
   "gate:requires@extern",

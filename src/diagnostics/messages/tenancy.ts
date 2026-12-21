@@ -93,7 +93,19 @@ export const messages = {
     `\`with ${p.provider} = …\`: only \`organizationContext.org\` and \`currentUser\` can be ` +
     "reconfigured by `with`.",
   "loom.with-placement": (p: { owner: unknown }) =>
-    `\`with organizationContext.org = …\` is written in a workflow or handler body; this one is in ${p.owner}.`,
+    `\`with organizationContext.org = …\` is written in a workflow or handler body, or around ` +
+    `the emits of an aggregate operation; this one is in ${p.owner}.`,
+  "loom.with-operation#body": (p: { owner: unknown }) =>
+    `\`with organizationContext.org = …\` in ${p.owner} holds only \`emit\` statements: an ` +
+    "operation reads and writes its own row, so raising events in the named org is all the block " +
+    "does there.  Move the statement out of the block, or do the work in a workflow or handler.",
+  "loom.with-operation#event-log": (p: { aggregate: unknown; op: unknown }) =>
+    `operation '${p.aggregate}.${p.op}' raises an event in another org, but '${p.aggregate}' is ` +
+    "event-sourced: its events are its own stream's.  Raise the event from a workflow or handler.",
+  "loom.with-operation#persistence": (p: { aggregate: unknown; op: unknown; why: unknown }) =>
+    `operation '${p.aggregate}.${p.op}' raises an event in another org, which the save of ` +
+    `'${p.aggregate}' checks and tags only on the relational drizzle save; ${p.why}.  Raise the ` +
+    "event from a workflow or handler.",
   "loom.with-org-without-tenancy": (p: { system: unknown }) =>
     `\`with organizationContext.org = …\` in system '${p.system}', which declares no tenancy: ` +
     "there is no org to run in.",

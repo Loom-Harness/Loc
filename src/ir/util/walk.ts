@@ -175,6 +175,7 @@ export function walkStmtChildren(
       visit(s.value);
       break;
     case "emit":
+      if (s.inOrg) visit(s.inOrg);
       for (const f of s.fields) visit(f.value);
       break;
     case "append":
@@ -400,7 +401,11 @@ export function mapStmtChildExprs(s: StmtIR, f: (child: ExprIR) => ExprIR): Stmt
     case "return":
       return { ...s, value: f(s.value) };
     case "emit":
-      return { ...s, fields: s.fields.map((fl) => ({ ...fl, value: f(fl.value) })) };
+      return {
+        ...s,
+        ...(s.inOrg ? { inOrg: f(s.inOrg) } : {}),
+        fields: s.fields.map((fl) => ({ ...fl, value: f(fl.value) })),
+      };
     case "append":
       return { ...s, args: s.args.map((a) => ({ ...a, value: f(a.value) })) };
     case "call":

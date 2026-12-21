@@ -17,15 +17,30 @@
 // and an unlink raises its notice after the rows that relate the orgs are
 // gone.
 //
+// An aggregate `operation` writes the block around its emits only
+// (`loom.with-operation`): `operation tell(p: Org id) { with
+// organizationContext.org = p { emit E { … } } }` raises `E` in `p` on behalf
+// of the org the operation runs in.  The operation's save makes the same
+// partner check, on the save's transaction, and keeps the event's org for its
+// delivery row and its dispatch.
+//
 // This module decides which emits cross orgs and which rows relate two orgs;
 // each backend renders the check and the origin tag.
 
 import { partnershipNames } from "../../util/partnership-names.js";
-import type { AggregateIR, BoundedContextIR, SystemIR, WorkflowStmtIR } from "../types/loom-ir.js";
+import type {
+  AggregateIR,
+  BoundedContextIR,
+  StmtIR,
+  SystemIR,
+  WorkflowStmtIR,
+} from "../types/loom-ir.js";
 import { TENANT_OWNED_TENANT_ID_FIELD } from "../util/tenant-stance.js";
-import { walkWorkflowStmtChildren } from "../util/walk.js";
+import { walkStmtsDeep, walkWorkflowStmtChildren } from "../util/walk.js";
 
 type EmitStmt = Extract<WorkflowStmtIR, { kind: "emit" }>;
+/** An operation-body `emit`. */
+export type DomainEmit = Extract<StmtIR, { kind: "emit" }>;
 
 /** The events the `partnership using P` binding raises about its own rows. */
 function linkEvents(sys: Pick<SystemIR, "tenancy">): ReadonlySet<string> {
@@ -51,6 +66,37 @@ export function crossOrgEmits(
     walkWorkflowStmtChildren(s, { workflowStmt: (c) => visit(c, nested) });
   };
   for (const s of stmts) visit(s, false);
+  return out;
+}
+
+/** The `emit` statements of an operation body that raise their event in
+ *  another org (`inOrg`, the operation's `with organizationContext.org = …`
+ *  block), except the partnership binding's own events, which are raised in
+ *  the operation's own org. */
+export function operationCrossOrgEmits(
+  sys: Pick<SystemIR, "tenancy">,
+  stmts: readonly StmtIR[],
+): ReadonlySet<DomainEmit> {
+  const out = new Set<DomainEmit>();
+  const exempt = linkEvents(sys);
+  for (const root of stmts) {
+    walkStmtsDeep(root, (s) => {
+      if (s.kind === "emit" && s.inOrg !== undefined && !exempt.has(s.eventName)) out.add(s);
+    });
+  }
+  return out;
+}
+
+/** Every operation emit of `agg` that raises its event in another org: its
+ *  save checks each such event against the partner rows and keeps its org. */
+export function aggregateCrossOrgEmits(
+  sys: Pick<SystemIR, "tenancy">,
+  agg: Pick<AggregateIR, "operations">,
+): ReadonlySet<DomainEmit> {
+  const out = new Set<DomainEmit>();
+  for (const op of agg.operations) {
+    for (const e of operationCrossOrgEmits(sys, op.statements)) out.add(e);
+  }
   return out;
 }
 
@@ -123,6 +169,10 @@ function contextCrossOrgEmits(
  *  then carry the frame's sending org and the partner check. */
 export function systemHasCrossOrgEmits(sys: SystemIR): boolean {
   return sys.subdomains.some((sd) =>
-    sd.contexts.some((ctx) => contextCrossOrgEmits(sys, ctx).size > 0),
+    sd.contexts.some(
+      (ctx) =>
+        contextCrossOrgEmits(sys, ctx).size > 0 ||
+        ctx.aggregates.some((agg) => aggregateCrossOrgEmits(sys, agg).size > 0),
+    ),
   );
 }

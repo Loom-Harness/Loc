@@ -9,7 +9,11 @@ import { renderCommandModule } from "../../../generator/typescript/emit/observe.
 import type { ForeignProbe } from "../../../generator/typescript/ref-admission.js";
 import { auditSensitiveFields } from "../../../ir/plan/audit-snapshot.js";
 import { cachePlanFor } from "../../../ir/plan/cache.js";
-import { hostedPartnerLink, systemHasCrossOrgEmits } from "../../../ir/plan/cross-org-emit.js";
+import {
+  aggregateCrossOrgEmits,
+  hostedPartnerLink,
+  systemHasCrossOrgEmits,
+} from "../../../ir/plan/cross-org-emit.js";
 import { deliveryRows } from "../../../ir/plan/delivery.js";
 import { keepsIdempotencyStore } from "../../../ir/plan/effect-key.js";
 import { orglessEventNames } from "../../../ir/plan/event-org.js";
@@ -194,6 +198,7 @@ import {
   isMaterializedProjection,
   isQueryTimeProjection,
   type RepositoryIR,
+  type StmtIR,
   type SystemIR,
   type TimerSourceIR,
   type UserIR,
@@ -1935,6 +1940,10 @@ export function generateTypeScriptForContexts(
         const target = producer?.aggregates.find((a) => a.name === ref.target);
         return producer && target ? [{ ref, target, producer }] : [];
       });
+  // The operation emits that raise their event in another org: tagged with
+  // that org by the aggregate, checked and dispatched there by its save.
+  const crossOrgOf = (agg: EnrichedAggregateIR): ReadonlySet<StmtIR> =>
+    system ? aggregateCrossOrgEmits(system.sys, agg) : new Set();
   for (const ctx of contexts) {
     // Scaffold-once impl modules for any extern commandHandler / queryHandler.
     // No-op (byte-identical) for a context with none.
@@ -1950,7 +1959,14 @@ export function generateTypeScriptForContexts(
       // Only collected when a recorder is actually threaded in — a
       // no-sourcemap run pays no per-statement bookkeeping cost.
       const opFragments: OpFragment[] | undefined = sourcemap ? [] : undefined;
-      const aggContent = renderAggregate(agg, ctx, emitProvenance, emitTrace, opFragments);
+      const aggContent = renderAggregate(
+        agg,
+        ctx,
+        emitProvenance,
+        emitTrace,
+        opFragments,
+        crossOrgOf(agg),
+      );
       // Extern operations (docs/extern.md): the aggregate is emitted as an
       // abstract `<Agg>Base` (`<agg>.base.ts`, generated) plus the user's
       // concrete `<Agg>` subclass (`<agg>.extern.ts`, a hatch file) that
@@ -2047,6 +2063,7 @@ export function generateTypeScriptForContexts(
                   emitTrace,
                   foreignProbesFor(agg, ctx),
                   databaseOfContext(ctx.name),
+                  crossOrgOf(agg).size > 0,
                 );
       place(
         ctx.name,
