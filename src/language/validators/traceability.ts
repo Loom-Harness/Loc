@@ -9,6 +9,7 @@ import {
   isExpectStmt,
   isTestBlock,
   isTestE2E,
+  type LanguageDecl,
   type ListLit,
   type Model,
   type Requirement,
@@ -27,6 +28,7 @@ export function checkTraceability(
   accept: ValidationAcceptor,
   services?: DddServices,
 ): void {
+  checkLanguage(model, accept);
   const ALLOWED_KEYS = new Set([
     "type",
     "title",
@@ -248,5 +250,46 @@ function checkVerifyingTestsAssert(model: Model, accept: ValidationAcceptor): vo
       }),
       { node, property: "verifies", code: "loom.test-verifies-without-expect" },
     );
+  }
+}
+
+/** Validate `language` dictionaries: the term property keys (`plural`,
+ *  `description`), their value shapes and duplicate terms. */
+function checkLanguage(model: Model, accept: ValidationAcceptor): void {
+  const KEYS = ["plural", "description"];
+  const seen = new Set<string>();
+  for (const decl of model.members) {
+    if (decl.$type !== "LanguageDecl") continue;
+    for (const term of (decl as LanguageDecl).terms) {
+      if (seen.has(term.name)) {
+        accept("error", diagMessage("loom.language-term-duplicate", { name: term.name }), {
+          node: term,
+          property: "name",
+          code: "loom.language-term-duplicate",
+        });
+      }
+      seen.add(term.name);
+      for (const p of term.props) {
+        if (!KEYS.includes(p.name)) {
+          accept(
+            "error",
+            diagMessage("loom.language-term-property-unknown", {
+              name: p.name,
+              known: KEYS.join(", "),
+            }),
+            { node: p, property: "name", code: "loom.language-term-property-unknown" },
+          );
+          continue;
+        }
+        const want = p.name === "plural" ? "NameRef" : "StringLit";
+        if (p.value.$type !== want) {
+          accept("error", diagMessage("loom.language-term-value-invalid", { name: p.name }), {
+            node: p,
+            property: "value",
+            code: "loom.language-term-value-invalid",
+          });
+        }
+      }
+    }
   }
 }

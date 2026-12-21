@@ -22,6 +22,9 @@ export const anchors: Readonly<Record<string, string>> = {
 
   // --- src/language/validators/traceability.ts (M-T9.56 drain) ------------
   "loom.requirement-property-unknown": "19-requirements-traceability.md#requirement",
+  "loom.language-term-property-unknown": "24-language-dictionary.md#term",
+  "loom.language-term-duplicate": "24-language-dictionary.md#term",
+  "loom.language-term-value-invalid": "24-language-dictionary.md#term",
   "loom.requirement-property-duplicate": "19-requirements-traceability.md#requirement",
   "loom.requirement-property-missing": "19-requirements-traceability.md#requirement",
   "loom.requirement-type-invalid": "19-requirements-traceability.md#requirement",

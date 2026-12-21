@@ -2956,6 +2956,13 @@ system P {
   deployable api { platform: node contexts: [C] dataSources: [st] serves: Api port: 3000 }
   deployable app { platform: web design: mantine targets: api ui: WebApp { C: api } port: 3001 }
 }`,
+  "loom.language-term-duplicate": requirements(
+    "language L { term Thing { plural: Things } term Thing { plural: Thingz } }",
+  ),
+  "loom.language-term-property-unknown": requirements("language L { term Thing { avoid: Item } }"),
+  "loom.language-term-value-invalid": requirements(
+    'language L { term Thing { plural: "Things" } }',
+  ),
   "loom.let-type-mismatch": orderOps('operation bad() { let n: int = "x" }'),
   // A locator matcher (`toHaveText` / `toHaveCount` / `toBeVisible`) reads a
   // DOM node, so its receiver has to be a field read on a row the test has on
