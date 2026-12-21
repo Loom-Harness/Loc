@@ -6,7 +6,7 @@ system W {
     aggregate Ticket is auditable {
       subject: string
       priority: Priority
-      create(subject: string, priority: Priority) { requires true }
+      create(subject: string, priority: Priority) requires true { }
     }
     policy { read Ticket requires true }
     aggregate Tag {

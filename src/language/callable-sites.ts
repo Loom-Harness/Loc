@@ -43,14 +43,12 @@ export type CallableClause = "requires" | "when";
 export type CallableFeature = CallableModifier | CallableClause;
 
 /** The AST property each feature is parsed into, and the keyword an author
- *  wrote to get it there.  `requires` lands on `gate` because that property
- *  predates the fragment (`Operation` / `WorkflowCreateDecl`
- *  already spelled it that way); renaming it would be a churn with no reader. */
+ *  wrote to get it there.  `requires` collects one expression per clause. */
 export const CALLABLE_FEATURE_PROPERTY: Readonly<Record<CallableFeature, string>> = {
   private: "private",
   extern: "extern",
   audited: "audited",
-  requires: "gate",
+  requires: "gates",
   when: "when",
 };
 
@@ -96,22 +94,22 @@ export const CALLABLE_SITES = {
     clauses: ["requires", "when"],
     why: "lifecycle",
   },
-  // `create` / `destroy` carry `audited` (the lifecycle audit row) but no
-  // gate: authorizing a factory is `requires` on the API/route surface today,
-  // not on the member, and `when` is a canCommand gate over a LOADED instance —
-  // which a factory does not have.
+  // `create` / `destroy` carry `audited` (the lifecycle audit row) and the
+  // header gate (the caller-side 403, hoisted like an operation's), but no
+  // `when`: that is a canCommand gate over a LOADED instance — which a factory
+  // does not have.
   Create: {
     keyword: "create",
     label: "a create",
     modifiers: ["audited"],
-    clauses: [],
+    clauses: ["requires"],
     why: "lifecycle",
   },
   Destroy: {
     keyword: "destroy",
     label: "a destroy",
     modifiers: ["audited"],
-    clauses: [],
+    clauses: ["requires"],
     why: "lifecycle",
   },
   // An applier is a pure fold replayed from the event log: it must produce the
@@ -137,19 +135,20 @@ export const CALLABLE_SITES = {
   },
   // A handler is dispatched by the API layer, not routed per instance: it
   // carries `extern` (the user-implemented form, `commandHandler H(…): R
-  // extern;`) and nothing else.
+  // requires g extern;`) and its header gate, and no `when` (no loaded
+  // instance to evaluate it against).
   CommandHandler: {
     keyword: "commandHandler",
     label: "a command handler",
     modifiers: ["extern"],
-    clauses: [],
+    clauses: ["requires"],
     why: "handler",
   },
   QueryHandler: {
     keyword: "queryHandler",
     label: "a query handler",
     modifiers: ["extern"],
-    clauses: [],
+    clauses: ["requires"],
     why: "handler",
   },
   // The design's worked example.  A domain service is a stateless,

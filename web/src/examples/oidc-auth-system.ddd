@@ -49,8 +49,7 @@ system Desk {
         body: string check noteBodyIsRequired: body.trim().length > 0
         open: bool immutable
 
-        operation close() {
-          requires currentUser.permissions.contains(permissions.closeNotes)
+        operation close() requires currentUser.permissions.contains(permissions.closeNotes) {
           open := false
         }
       }

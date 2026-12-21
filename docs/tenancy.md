@@ -920,9 +920,9 @@ orgs are gone.
 
 ### Sharing between partner orgs
 
-`has shareable(partners: Partner)` lets a row be shared with an org that is a
+`has sharing(partners: Partner)` lets a row be shared with an org that is a
 partner of the sharer's org, where `Partner` is the aggregate the tenancy
-block's `partnership using` entry binds. A plain `shareable` shares with people
+block's `partnership using` entry binds. A plain `has sharing` shares with people
 of the row's org only: its share has no grantee kind and no org, and a person
 share counts only while the grantee operates in the row's org.
 With `tenantMembership`, a person grantee must be an active member of the
@@ -935,7 +935,7 @@ subdomain Ops {
   context Directory {
     aggregate Org has crud { name: string }
     aggregate Partner is tenantOwned { }
-    aggregate Doc is tenantOwned, has shareable(partners: Partner), crud { title: string }
+    aggregate Doc is tenantOwned, has sharing(partners: Partner), crud { title: string }
     policy { allow share on Doc when currentUser.role == manager }
   }
 }
@@ -1001,8 +1001,7 @@ aggregate Org has crud { name: string }
 aggregate AccessRecord is tenantOwned, accessRecord { }
 
 criterion Any of Customer = this.name != ""
-queryHandler EveryOrgCustomers(): Customer[] {
-  requires currentUser.permissions.contains(support)
+queryHandler EveryOrgCustomers(): Customer[] requires currentUser.permissions.contains(support) {
   let xs = Customer.all(Any()) ignoring tenantOwned
   return xs
 }
@@ -1079,8 +1078,7 @@ context Catalog {
     category: Category id
     grantee: string
     write: bool
-    create(category: Category id, grantee: string, write: bool) {
-      requires exists Category for write as c where c.id == category
+    create(category: Category id, grantee: string, write: bool) requires exists Category for write as c where c.id == category {
       category := category
       grantee := grantee
       write := write

@@ -30,8 +30,7 @@ system ServicePrincipal {
         title: string
         archived: bool immutable = false
 
-        operation archive() {
-          requires currentUser.permissions.contains(ordersArchive)
+        operation archive() requires currentUser.permissions.contains(ordersArchive) {
           archived := true
         }
       }

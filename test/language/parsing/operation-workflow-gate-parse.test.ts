@@ -87,7 +87,7 @@ describe("operation / workflow requires gate parsing", () => {
     expect(errors).toEqual([]);
     const op = firstOperation(model);
     expect(op.name).toBe("close");
-    expect(op.gate).toBeDefined();
+    expect(op.gates).toHaveLength(1);
   });
 
   it("parses `requires` alongside `when` on the same operation (requires then when)", async () => {
@@ -96,20 +96,20 @@ describe("operation / workflow requires gate parsing", () => {
     );
     expect(errors).toEqual([]);
     const op = firstOperation(model);
-    expect(op.gate).toBeDefined();
+    expect(op.gates).toHaveLength(1);
     expect(op.when).toBeDefined();
   });
 
   it("an ungated operation has no gate (back-compat)", async () => {
     const { model, errors } = await parseString(wrap("operation close() { open := false }"));
     expect(errors).toEqual([]);
-    expect(firstOperation(model).gate).toBeUndefined();
+    expect(firstOperation(model).gates).toEqual([]);
   });
 
   it("parses a `requires` gate on a workflow create starter", async () => {
     const { model, errors } = await parseString(wrap("operation close() { open := false }"));
     expect(errors).toEqual([]);
-    expect(firstCreate(model).gate).toBeDefined();
+    expect(firstCreate(model).gates).toHaveLength(1);
   });
 
   // The workflow HEADER gate (M-T3.15 A2) — distinct from the create
@@ -139,9 +139,9 @@ describe("operation / workflow requires gate parsing", () => {
     expect(wf.gate, "workflow header gate").toBeDefined();
     // The starter keeps its OWN gate — the header one did not swallow it.
     const create = wf.members.find((m) => m.$type === "WorkflowCreateDecl") as {
-      gate?: unknown;
+      gates: unknown[];
     };
-    expect(create.gate, "create starter gate").toBeDefined();
+    expect(create.gates, "create starter gate").toHaveLength(1);
 
     const printed = printStructural(wf);
     expect(printed).toContain("workflow Escalation requires currentUser.role == supervisor");

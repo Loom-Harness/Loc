@@ -144,8 +144,7 @@ system MyMeetings {
         derived display: string = name
         // The proposer is a create input pinned to the caller: a stamp from
         // currentUser lands at INSERT, after the create body emitted the event.
-        create(name: string, description: string, location: GroupLocation, proposalMember: Member id) {
-          requires IsMe(proposalMember)
+        create(name: string, description: string, location: GroupLocation, proposalMember: Member id) requires IsMe(proposalMember) {
           emit MeetingGroupProposed {
             proposal: id, name: name, description: description, proposalMember: proposalMember,
             proposalDate: now(), city: location.city, countryCode: location.countryCode
@@ -175,8 +174,7 @@ system MyMeetings {
         function isPaid(): bool = paymentDateTo != null && paymentDateTo >= now()
         // No `create`: only the AcceptProposal reactor founds a group.
 
-        operation editGeneralAttributes(name: string, description: string, location: GroupLocation) {
-          requires IsGroupOrganizer(this.id)
+        operation editGeneralAttributes(name: string, description: string, location: GroupLocation) requires IsGroupOrganizer(this.id) {
           this.name := name
           this.description := description
           this.location := location
@@ -206,8 +204,7 @@ system MyMeetings {
           role := Organizer
         }
 
-        operation rejoin() when !isActive {
-          requires IsMe(member)
+        operation rejoin() requires IsMe(member) when !isActive {
           isActive := true
           role := Member
           joinedDate := now()
@@ -216,8 +213,7 @@ system MyMeetings {
         }
 
         // NotActualGroupMemberCannotLeaveGroupRule (409).
-        operation leave() when isActive {
-          requires IsMe(member)
+        operation leave() requires IsMe(member) when isActive {
           isActive := false
           leaveDate := now()
           emit MeetingGroupMemberLeftGroup { group: group, member: member }
@@ -297,15 +293,13 @@ system MyMeetings {
 
         // IsSystem() keeps the create route closed: createMeeting is the creator.
         create(meetingGroup: MeetingGroup id, title: string, term: MeetingTerm, description: string,
-               location: MeetingLocation, limits: MeetingLimits, rsvpTerm: Term, eventFee: Money?, creator: Member id) {
-          requires IsSystem()
+               location: MeetingLocation, limits: MeetingLimits, rsvpTerm: Term, eventFee: Money?, creator: Member id) requires IsSystem() {
         }
 
         // Upstream CreateNew seats every host (or the creator) inside the
         // constructor.  A list cannot be iterated, so the workflow seats the
         // creator and further hosts are seated one call at a time.
-        operation seatFirstHost(m: Member id) when attendees.count == 0 {
-          requires IsSystem() || IsMe(m)
+        operation seatFirstHost(m: Member id) requires IsSystem() || IsMe(m) when attendees.count == 0 {
           attendees += MeetingAttendee {
             attendee: m, decisionDate: now(), role: Host, guestsNumber: 0,
             decisionChanged: false, isRemoved: false, isFeePaid: false
@@ -314,9 +308,7 @@ system MyMeetings {
         }
 
         // MeetingHostMustBeAMeetingGroupMemberRule, per host.
-        operation seatHost(m: Member id) when notStarted() {
-          requires IsMe(creator)
-          requires exists MeetingGroupMember as gm where gm.group == this.meetingGroup && gm.member == m && gm.isActive
+        operation seatHost(m: Member id) requires IsMe(creator) requires exists MeetingGroupMember as gm where gm.group == this.meetingGroup && gm.member == m && gm.isActive when notStarted() {
           precondition hostCannotBeSeatedTwice: !isActiveAttendee(m)
           attendees += MeetingAttendee {
             attendee: m, decisionDate: now(), role: Host, guestsNumber: 0,
@@ -327,8 +319,7 @@ system MyMeetings {
 
         // Upstream's handler has no authorization; the organizer gate is added.
         operation changeMainAttributes(title: string, term: MeetingTerm, description: string, location: MeetingLocation,
-                                       limits: MeetingLimits, rsvpTerm: Term, eventFee: Money?) {
-          requires IsGroupOrganizer(this.meetingGroup) || isActiveHost(currentUser.memberId)
+                                       limits: MeetingLimits, rsvpTerm: Term, eventFee: Money?) requires IsGroupOrganizer(this.meetingGroup) || isActiveHost(currentUser.memberId) {
           precondition attendeesLimitCannotBeChangedToSmallerThanActiveAttendees:
             limits.attendeesLimit == null || limits.attendeesLimit >= activeAttendeesWithGuests()
           this.title := title
@@ -343,9 +334,8 @@ system MyMeetings {
           emit MeetingMainAttributesChanged { meeting: id }
         }
 
-        operation addAttendee(guestsNumber: int) when notStarted() {
+        operation addAttendee(guestsNumber: int) requires IsGroupMember(this.meetingGroup) when notStarted() {
           // MeetingAttendeeMustBeAMemberOfGroupRule (403)
-          requires IsGroupMember(this.meetingGroup)
           precondition attendeeCanBeAddedOnlyInRsvpTerm: effectiveRsvpTerm.isInTerm(now())
           precondition memberCannotBeAnAttendeeOfMeetingMoreThanOnce: !isActiveAttendee(currentUser.memberId)
           precondition meetingGuestsNumberIsAboveLimit: !(limits.guestsLimit > 0 && limits.guestsLimit < guestsNumber)
@@ -405,9 +395,8 @@ system MyMeetings {
           emit MeetingNotAttendeeChangedDecision { meeting: id, member: n.member }
         }
 
-        operation signUpMemberToWaitlist() when notStarted() {
+        operation signUpMemberToWaitlist() requires IsGroupMember(this.meetingGroup) when notStarted() {
           // MemberOnWaitlistMustBeAMemberOfGroupRule (403)
-          requires IsGroupMember(this.meetingGroup)
           precondition waitlistSignUpOnlyInRsvpTerm: effectiveRsvpTerm.isInTerm(now())
           precondition memberCannotBeMoreThanOnceOnMeetingWaitlist: !isActiveOnWaitlist(currentUser.memberId)
           waitlist += MeetingWaitlistMember { member: currentUser.memberId, signUpDate: now(), isSignedOff: false, isMovedToAttendees: false }
@@ -425,9 +414,8 @@ system MyMeetings {
           emit MemberSignedOffFromMeetingWaitlist { meeting: id, member: currentUser.memberId }
         }
 
-        operation setHostRole(newHost: Member id) when notStarted() {
+        operation setHostRole(newHost: Member id) requires isActiveHost(currentUser.memberId) || IsGroupOrganizer(this.meetingGroup) when notStarted() {
           // OnlyMeetingOrGroupOrganizerCanSetMeetingMemberRolesRule (403)
-          requires isActiveHost(currentUser.memberId) || IsGroupOrganizer(this.meetingGroup)
           precondition onlyMeetingAttendeeCanHaveChangedRole: isActiveAttendee(newHost)
           let a = attendees.where(x => x.attendee == newHost && !x.decisionChanged).first
           attendees -= a
@@ -439,8 +427,7 @@ system MyMeetings {
           emit NewMeetingHostSet { meeting: id, host: newHost }
         }
 
-        operation setAttendeeRole(member: Member id) when notStarted() {
-          requires isActiveHost(currentUser.memberId) || IsGroupOrganizer(this.meetingGroup)
+        operation setAttendeeRole(member: Member id) requires isActiveHost(currentUser.memberId) || IsGroupOrganizer(this.meetingGroup) when notStarted() {
           precondition onlyMeetingAttendeeCanBeSetAsAttendee: isActiveAttendee(member)
           let a = attendees.where(x => x.attendee == member && !x.decisionChanged).first
           precondition memberCannotHaveSetAttendeeRoleMoreThanOnce: a.role != Attendee
@@ -457,8 +444,7 @@ system MyMeetings {
         }
 
         // Upstream's handler has no authorization; the organizer/host gate is added.
-        operation cancel() when notStarted() {
-          requires IsGroupOrganizer(this.meetingGroup) || isActiveHost(currentUser.memberId)
+        operation cancel() requires IsGroupOrganizer(this.meetingGroup) || isActiveHost(currentUser.memberId) when notStarted() {
           if !isCanceled {
             isCanceled := true
             cancelDate := now()
@@ -467,8 +453,7 @@ system MyMeetings {
           }
         }
 
-        operation removeAttendee(attendee: Member id, reason: string) when notStarted() {
-          requires IsGroupOrganizer(this.meetingGroup) || isActiveHost(currentUser.memberId)
+        operation removeAttendee(attendee: Member id, reason: string) requires IsGroupOrganizer(this.meetingGroup) || isActiveHost(currentUser.memberId) when notStarted() {
           precondition onlyActiveAttendeeCanBeRemovedFromMeeting: isActiveAttendee(attendee)
           precondition reasonOfRemovingAttendeeFromMeetingMustBeProvided: reason.trim().length > 0
           let a = attendees.where(x => x.attendee == attendee && !x.decisionChanged).first
@@ -499,21 +484,18 @@ system MyMeetings {
         meeting: Meeting id immutable
         isCommentingEnabled: bool managed = true
         unique (meeting)
-        create(meeting: Meeting id) {
-          requires IsSystem()
+        create(meeting: Meeting id) requires IsSystem() {
           emit MeetingCommentingConfigurationCreated { meeting: meeting, enabled: true }
         }
-        operation enableCommenting() {
+        operation enableCommenting() requires IsOrganizerOfMeetingGroup(this.meeting) {
           // MeetingCommentingCanBeEnabledOnlyByGroupOrganizerRule (403)
-          requires IsOrganizerOfMeetingGroup(this.meeting)
           if !isCommentingEnabled {
             isCommentingEnabled := true
             emit MeetingCommentingEnabled { meeting: meeting }
           }
         }
-        operation disableCommenting() {
+        operation disableCommenting() requires IsOrganizerOfMeetingGroup(this.meeting) {
           // MeetingCommentingCanBeDisabledOnlyByGroupOrganizerRule (403)
-          requires IsOrganizerOfMeetingGroup(this.meeting)
           if isCommentingEnabled {
             isCommentingEnabled := false
             emit MeetingCommentingDisabled { meeting: meeting }
@@ -536,14 +518,10 @@ system MyMeetings {
         invariant commentTextMustBeProvided: comment.trim().length > 0
 
         // AddMeetingComment and AddMeetingCommentReply in one create.
-        create(meeting: Meeting id, author: Member id, inReplyTo: MeetingComment id?, comment: string) {
-          requires IsMe(author)
+        create(meeting: Meeting id, author: Member id, inReplyTo: MeetingComment id?, comment: string) requires IsMe(author) requires IsMemberOfMeetingGroup(meeting) requires CommentingEnabled(meeting) requires inReplyTo == null || (exists MeetingComment as p where p.id == inReplyTo && p.meeting == meeting) {
           // CommentCanBeAddedOnlyByMeetingGroupMemberRule (403)
-          requires IsMemberOfMeetingGroup(meeting)
           // CommentCanBeCreatedOnlyIfCommentingForMeetingEnabledRule (403, upstream 409-ish)
-          requires CommentingEnabled(meeting)
           // A reply answers a comment of the same meeting.
-          requires inReplyTo == null || (exists MeetingComment as p where p.id == inReplyTo && p.meeting == meeting)
         }
         // Upstream raises MeetingCommentAdded for a comment and
         // ReplyToMeetingCommentAdded for a reply; a create body cannot branch,
@@ -552,20 +530,17 @@ system MyMeetings {
         observe onCreate when inReplyTo != null { emit ReplyToMeetingCommentAdded { comment: id, inReplyTo: inReplyTo, text: comment } }
 
         // CommentCanBeEditedOnlyIfCommentingForMeetingEnabledRule (409)
-        operation edit(editedComment: string) when CommentingEnabled(this.meeting) {
+        operation edit(editedComment: string) requires IsMe(author) when CommentingEnabled(this.meeting) {
           // MeetingCommentCanBeEditedOnlyByAuthorRule (403)
-          requires IsMe(author)
           precondition editedCommentTextMustBeProvided: editedComment.trim().length > 0
           comment := editedComment
           editDate := now()
           emit MeetingCommentEdited { comment: id, text: editedComment }
         }
 
-        operation remove(reason: string?) {
+        operation remove(reason: string?) requires IsMe(author) || IsOrganizerOfMeetingGroup(this.meeting) requires reason == null || reason == "" || IsOrganizerOfMeetingGroup(this.meeting) {
           // MeetingCommentCanBeRemovedOnlyByAuthorOrGroupOrganizerRule (403)
-          requires IsMe(author) || IsOrganizerOfMeetingGroup(this.meeting)
           // RemovingReasonCanBeProvidedOnlyByGroupOrganizerRule (403)
-          requires reason == null || reason == "" || IsOrganizerOfMeetingGroup(this.meeting)
           isRemoved := true
           removedByReason := reason ?? ""
           emit MeetingCommentRemoved { comment: id }
@@ -578,14 +553,11 @@ system MyMeetings {
         member: Member id immutable
         // CommentCannotBeLikedByTheSameMemberMoreThanOnceRule — set-level, 409.
         unique (comment, member)
-        create(comment: MeetingComment id, member: Member id) {
-          requires IsMe(member)
+        create(comment: MeetingComment id, member: Member id) requires IsMe(member) requires exists MeetingComment as c where c.id == comment && (exists Meeting as m where m.id == c.meeting && (exists MeetingGroupMember as gm where gm.group == m.meetingGroup && gm.member == currentUser.memberId && gm.isActive)) {
           // CommentCanBeLikedOnlyByMeetingGroupMemberRule (403)
-          requires exists MeetingComment as c where c.id == comment && (exists Meeting as m where m.id == c.meeting && (exists MeetingGroupMember as gm where gm.group == m.meetingGroup && gm.member == currentUser.memberId && gm.isActive))
           emit MeetingCommentLiked { comment: comment, member: member }
         }
-        destroy {
-          requires IsMe(member)
+        destroy requires IsMe(member) {
         }
         observe onDelete { emit MeetingCommentUnliked { comment: comment, member: member } }
       }
@@ -597,8 +569,7 @@ system MyMeetings {
         member: Member id immutable
         expirationDate: datetime
         unique (member)
-        create(member: Member id, expirationDate: datetime) {
-          requires IsSystem()
+        create(member: Member id, expirationDate: datetime) requires IsSystem() {
           emit MemberSubscriptionExpirationDateChanged { member: member, expirationDate: expirationDate }
         }
         operation changeExpirationDate(d: datetime) requires IsSystem() {
@@ -730,8 +701,7 @@ system MyMeetings {
         unique (proposal)
 
         create(proposal: Meetings.MeetingGroupProposal id, name: string, description: string, city: string,
-               countryCode: string, proposalMember: Meetings.Member id, proposalDate: datetime) {
-          requires currentUser.isSystem
+               countryCode: string, proposalMember: Meetings.Member id, proposalDate: datetime) requires currentUser.isSystem {
           emit MeetingGroupProposalVerificationRequested { proposal: proposal }
         }
 
@@ -793,7 +763,7 @@ system MyMeetings {
         member: Meetings.Member id immutable
         derived display: string = `payer of {member}`
         unique (member)
-        create(member: Meetings.Member id) { requires currentUser.isSystem }
+        create(member: Meetings.Member id) requires currentUser.isSystem { }
       }
 
       // Price list items: state-stored here (upstream event-sourced); a workflow
@@ -807,11 +777,9 @@ system MyMeetings {
         derived display: string = countryCode
         // ValueOfMoneyMustNotBeNegativeRule
         invariant valueOfMoneyMustNotBeNegative: price.amount >= money("0")
-        create(countryCode: string, period: SubscriptionPeriod, category: PriceListItemCategory, price: Money) {
-          requires PriceListManager()
+        create(countryCode: string, period: SubscriptionPeriod, category: PriceListItemCategory, price: Money) requires PriceListManager() {
         }
-        operation changeAttributes(countryCode: string, period: SubscriptionPeriod, category: PriceListItemCategory, price: Money) {
-          requires PriceListManager()
+        operation changeAttributes(countryCode: string, period: SubscriptionPeriod, category: PriceListItemCategory, price: Money) requires PriceListManager() {
           this.countryCode := countryCode
           this.period := period
           this.category := category
@@ -838,13 +806,11 @@ system MyMeetings {
         countryCode: string immutable
         value: Money immutable
         status: PaymentStatus managed = WaitingForPayment
-        create(payer: Payer id, period: SubscriptionPeriod, countryCode: string, value: Money) {
-          requires currentUser.isSystem
+        create(payer: Payer id, period: SubscriptionPeriod, countryCode: string, value: Money) requires currentUser.isSystem {
           emit SubscriptionPaymentCreated { payment: id, payer: payer, period: period, countryCode: countryCode, value: value }
         }
         // Upstream: any member holding RegisterPayment (every member) marks any payment paid.
-        operation markAsPaid() when status == WaitingForPayment {
-          requires PaysFor(this.payer)
+        operation markAsPaid() requires PaysFor(this.payer) when status == WaitingForPayment {
           status := Paid
           emit SubscriptionPaymentPaid { payment: id }
         }
@@ -861,12 +827,10 @@ system MyMeetings {
         countryCode: string immutable
         value: Money immutable
         status: PaymentStatus managed = WaitingForPayment
-        create(payer: Payer id, subscription: Subscription id, period: SubscriptionPeriod, countryCode: string, value: Money) {
-          requires currentUser.isSystem
+        create(payer: Payer id, subscription: Subscription id, period: SubscriptionPeriod, countryCode: string, value: Money) requires currentUser.isSystem {
           emit SubscriptionRenewalPaymentCreated { payment: id, payer: payer, subscription: subscription, period: period, countryCode: countryCode, value: value }
         }
-        operation markAsPaid() when status == WaitingForPayment {
-          requires PaysFor(this.payer)
+        operation markAsPaid() requires PaysFor(this.payer) when status == WaitingForPayment {
           status := Paid
           emit SubscriptionRenewalPaymentPaid { payment: id }
         }
@@ -883,8 +847,7 @@ system MyMeetings {
         // (calendar `addMonths` is not in today's language).
         function daysOf(p: SubscriptionPeriod): int = p == Month ? 30 : 180
         stamp onCreate { expirationDate := now() + days(30) }
-        create(payer: Payer id, countryCode: string) {
-          requires currentUser.isSystem
+        create(payer: Payer id, countryCode: string) requires currentUser.isSystem {
         }
         // The creation's period is applied right after create (a create body
         // cannot assign, and a stamp cannot read a create param).
@@ -911,13 +874,11 @@ system MyMeetings {
         meeting: Meetings.Meeting id immutable
         value: Money immutable
         status: PaymentStatus managed = WaitingForPayment
-        create(payer: Payer id, meeting: Meetings.Meeting id, value: Money) {
-          requires currentUser.isSystem
+        create(payer: Payer id, meeting: Meetings.Meeting id, value: Money) requires currentUser.isSystem {
           emit MeetingFeeCreated { fee: id, payer: payer, meeting: meeting, value: value }
         }
         // Upstream pays through a separate MeetingFeePayment aggregate (not modelled).
-        operation markAsPaid() when status == WaitingForPayment {
-          requires PaysFor(this.payer)
+        operation markAsPaid() requires PaysFor(this.payer) when status == WaitingForPayment {
           status := Paid
           emit MeetingFeePaidHere { fee: id }
         }

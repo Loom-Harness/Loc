@@ -94,7 +94,7 @@ describe("loom.resource-op-outside-workflow — the gate", () => {
       await codes(`
         aggregate Order {
           name: string
-          create(name: string) { requires salesFiles.list("orders/").count == 0 }
+          create(name: string) requires salesFiles.list("orders/").count == 0 { }
         }
       `),
     ).toContain(CODE);

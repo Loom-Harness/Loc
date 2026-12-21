@@ -1,4 +1,4 @@
-# Macros — `scaffold`, `crud`, `softDelete`, `shareable`
+# Macros — `scaffold`, `crud`, `softDelete`, `sharing`
 
 Macros are compile-time `has <name>(...)` header items that splice
 declarations into the host AST before lowering.  They expand to
@@ -69,10 +69,27 @@ QueryView { of: SalesApi.allOrder(page: pageNum, pageSize: 10, sortKey: sortKey,
 QueryView { of: SalesApi.getOrderById(id: id), single: true, … }
 ```
 
-The pages render what `scaffold` renders over the same subdomain (`useAllOrders({ page: pageNum, … })`,
-`useOrderById(id)`). The create and operation forms, the history section and the Home tiles keep their
-`scaffold` spelling; workflow pages are not built. A frozen ui refuses the api calls
-(`loom.target-frozen-unsupported`).
+Each operation form on the Detail page names the api's write, and a `when`-gated write's trigger states
+its gate as the api's probe:
+
+```ddd
+Modal(
+  OperationForm(SalesApi.shipOrder, testid: "orders-op-ship"),
+  title: label(Order.ship),
+  trigger: Button(label(Order.ship), emphasis: "primary", testid: "orders-op-ship", disabled: !can SalesApi.shipOrder(id))
+)
+```
+
+```tsx
+const orderCanShip = useCanShipOrder(id);
+<ShipOpModal mut={ ship } disabled={ (!orderCanShip.data?.allowed) } disabledReason={ … } />
+```
+
+Inside the record's `QueryView`, the form acts on that record and opens on its current values, as
+`OperationForm(data.ship)` does. The trigger stays disabled until the probe answers. The pages render what
+`scaffold` renders over the same subdomain, apart from that gate. The create form, the removal actions,
+the history section and the Home tiles keep their `scaffold` spelling; workflow pages are not built. A
+frozen ui refuses the api calls (`loom.target-frozen-unsupported`).
 
 `scaffoldAggregate` and `scaffoldWorkflow` are the
 **leaves** — they don't invoke other macros.  Everything else is a
@@ -91,8 +108,8 @@ aggregate Ticket is auditable {
   customer: Customer id
   derived display: string = number + " " + subject
   derived isOpen: bool = status != Resolved && status != Closed
-  operation assign(agent: Agent id) when isOpen { requires currentUser.role == agent … }
-  operation close() when isOpen { requires currentUser.role == agent || currentUser.customerId == customer … }
+  operation assign(agent: Agent id) requires currentUser.role == agent when (isOpen) { … }
+  operation close() requires currentUser.role == agent || currentUser.customerId == customer when (isOpen) { … }
 }
 policy { read Ticket requires currentUser.role == agent }
 ```
@@ -229,8 +246,7 @@ expands to (unfold ejects exactly this):
 
 ```ddd
 query ListTaskByTasksInProjectQuery { p: Project id }
-queryHandler ListTaskByTasksInProject(query: ListTaskByTasksInProjectQuery): Task paged {
-  requires Members()
+queryHandler ListTaskByTasksInProject(query: ListTaskByTasksInProjectQuery): Task paged requires Members() {
   let r = Task.all(TasksInProject(query.p))
   return r
 }
@@ -268,8 +284,7 @@ expands to (unfold ejects exactly this):
 
 ```ddd
 query GetOrderByCodeQuery { code: string }
-queryHandler GetOrderByCode(query: GetOrderByCodeQuery): Order {
-  requires Clerks()
+queryHandler GetOrderByCode(query: GetOrderByCodeQuery): Order requires Clerks() {
   if let x = Order.find(ByCode(query.code)) {
     return x
   } else {
@@ -715,7 +730,7 @@ aggregate Product has crud(requires: CatalogManager) {
   sku: string
 
   // A hand-written member still carries its own gate, as always.
-  operation view() { requires true }
+  operation view() requires true { }
 }
 ```
 
@@ -723,18 +738,15 @@ Source-equivalent — the macro splices exactly the statement you would
 have hand-written, first in each body:
 
 ```ddd
-create(sku: string) {
-  requires CatalogManager()
+create(sku: string) requires CatalogManager() {
   sku := sku
 }
 
-operation update(sku: string) {
-  requires CatalogManager()
+operation update(sku: string) requires CatalogManager() {
   sku := sku
 }
 
-destroy {
-  requires CatalogManager()
+destroy requires CatalogManager() {
 }
 ```
 
@@ -850,18 +862,18 @@ aggregate Order is softDeletable has softDelete(requires: RecordsManager) { … 
 context Sales has softDeleteByDefault(requires: RecordsManager) { … }
 ```
 
-## `shareable` — row sharing, emitted beside the aggregate
+## `sharing` — row sharing, emitted beside the aggregate
 
-`has shareable` on a `tenantOwned` aggregate X emits its share surface as
+`has sharing` on a `tenantOwned` aggregate X emits its share surface as
 **siblings** of X, into X's context, and tags X `shareable` (what
 `allow share on X` names). Every emitted name carries X. A plain share names
-one person of the row's org; `shareable(partners: P)` adds an org grantee,
+one person of the row's org; `sharing(partners: P)` adds an org grantee,
 typed by the stdlib's grantee-kind enum `ShareGranteeKind`
 ([`stdlib.md`](stdlib.md#reserved-built-in-names)), so no expansion emits it:
 
 ```ddd
 context Catalog {
-  aggregate Category is tenantOwned has shareable { name: string }
+  aggregate Category is tenantOwned has sharing { name: string }
 }
 ```
 The unfold adds, beside `Category` (abridged — the share aggregate's `create`
@@ -882,7 +894,7 @@ policy CategorySharedWithMe(x: Category): bool =
   exists CategoryShare as s where s.category == x.id && CategoryGranteeIsMe(s)
 ```
 
-`unfold` keeps the `has shareable` (the tag stays) and prints only what the
+`unfold` keeps the `has sharing` (the tag stays) and prints only what the
 context does not already declare. The semantics are in
 [`auth.md`](auth.md#sharing--shareable).
 

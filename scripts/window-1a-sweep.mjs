@@ -27,6 +27,10 @@
 //   union       #828            named union `A | B` → `A or B`
 //   repository  #7147           `` deleted; `R.verb(` → `A.verb(`
 //   serves-none #6228 row       backend deployable without `serves:` gains `serves: none`
+//   sharing     #7197           `has shareable` → `has sharing`
+//   gates       #7657           a leading body `requires` run → header `requires` clauses;
+//                               `extern { requires e }` → `requires e extern;`
+//   disclosures #6228           `scaffoldDisclosures*` → the handler/route names
 //
 // Not scripted here (hand or later pass; see the plan on #6228): `pages(of: [Api])`
 // + `home` (needs the api that serves each domain ref), workflow `step`/`undo`/`final`
@@ -58,6 +62,9 @@ const ALL_PASSES = [
   "union",
   "repository",
   "serves-none",
+  "sharing",
+  "gates",
+  "disclosures",
 ];
 const ROWS = new Set((opt("rows") ?? ALL_PASSES.join(",")).split(","));
 for (const r of ROWS) if (!ALL_PASSES.includes(r)) throw new Error(`unknown pass ${r}`);
@@ -92,11 +99,16 @@ const OLD_WORDS =
 const BACKEND_PLATFORMS = new Set(["node", "dotnet", "elixir", "java", "python"]);
 
 // ---------------------------------------------------------------- sources
+/** Tests whose subject is a retired spelling: they keep it on purpose. */
+const KEEP_OLD_SPELLING = new Set([
+  "test/language/validation/requires-in-body.test.ts",
+  "test/language/validation/planned-builtin-names.test.ts",
+]);
 const git = (c) =>
   execSync(c, { cwd: ROOT, encoding: "utf8", maxBuffer: 1 << 28 })
     .trim()
     .split("\n")
-    .filter(Boolean);
+    .filter((f) => f && fs.existsSync(path.join(ROOT, f)) && !KEEP_OLD_SPELLING.has(f));
 
 /** `__PLATFORM__` is a corpus template token; swap a same-length token so offsets survive. */
 const TOKEN = /__PLATFORM__/g;
@@ -105,7 +117,7 @@ const pad = (m) => "node".padEnd(m.length, " ");
 /** Every source unit: { kind, file, text, offset, apply(newInnerText) → edits on the file } */
 function* units() {
   for (const f of git(
-    "git ls-files '*.ddd' 'test/e2e/fixtures/feliz-build/*.ddd.txt' 'test/e2e/fixtures/flutter-build/*.ddd.txt'",
+    "git ls-files '*.ddd' 'test/e2e/fixtures/feliz-build/*.ddd.txt' 'test/e2e/fixtures/flutter-build/*.ddd.txt' 'spikes/**/*.ddd.txt' 'test/fixtures/frozen-output/*.ddd.txt'",
   )) {
     yield { kind: "ddd", file: f, text: fs.readFileSync(path.join(ROOT, f), "utf8"), base: 0 };
   }
@@ -154,10 +166,9 @@ function walk(node, fn) {
   fn(node);
   for (const [k, v] of Object.entries(node)) {
     if (k.startsWith("$")) continue;
-    if (Array.isArray(v))
-      for (const c of v)
-        if (c && typeof c === "object" && c.$type) walk(c, fn);
-        else if (v && typeof v === "object" && v.$type && k !== "ref") walk(v, fn);
+    if (Array.isArray(v)) {
+      for (const c of v) if (c && typeof c === "object" && c.$type) walk(c, fn);
+    } else if (v && typeof v === "object" && v.$type && k !== "ref") walk(v, fn);
   }
 }
 const kw = (node, word) => GrammarUtils.findNodesForKeyword(node.$cstNode, word);
@@ -363,6 +374,111 @@ function servesNonePass(ast, text, edits) {
   });
 }
 
+const DISCLOSURE_RENAMES = {
+  scaffoldDisclosures: "disclosuresHandler",
+  scaffoldDisclosuresApi: "disclosuresRoute",
+};
+
+// gates (#7657): a gate lives in the declaration header.  An operation / create / destroy
+// body's leading `requires` run, and a handler / workflow-entry body's `requires` run before
+// its first statement, become repeated header clauses in source order (`requires a requires b`),
+// placed before `when` and before an `extern` that follows the gates.  One clause per statement
+// keeps the lowered IR identical: each header clause lowers to its own leading `requires`.
+// Anything else (a `requires` after another statement in an operation body) is reported, not moved.
+const GATES_MANUAL = [];
+let curUnit;
+const GATE_OPS = new Set(["Operation", "Create", "Destroy"]);
+const GATE_ENTRIES = new Set(["CommandHandler", "QueryHandler", "WorkflowCreateDecl", "OnDecl"]);
+function gatesPass(ast, text, edits, stats) {
+  walk(ast, (n) => {
+    const op = GATE_OPS.has(n.$type);
+    if (!op && !GATE_ENTRIES.has(n.$type)) return;
+    const body = n.body ?? [];
+    let lead = 0;
+    while (lead < body.length && body[lead].$type === "RequiresStmt") lead++;
+    // an operation's later `requires` has no header spelling that keeps its meaning
+    let bound = false;
+    for (let i = lead; i < body.length; i++) {
+      const t = body[i].$type;
+      if (t === "LetStmt" || t === "IfLetStmt") bound = true;
+      const stray = [];
+      walk(body[i], (x) => x.$type === "RequiresStmt" && stray.push(x));
+      if (stray.length && (op || (!bound && t === "RequiresStmt"))) {
+        GATES_MANUAL.push(
+          `${curUnit?.file}:${curUnit?.line ?? ""} ${n.$type} ${n.name ?? ""}: ${stray[0].$cstNode.text}`,
+        );
+      }
+    }
+    if (!lead) return;
+    const clauses = body
+      .slice(0, lead)
+      .map((r) => ` requires ${r.expr.$cstNode.text}`)
+      .join("");
+    const own = (w) => kw(n, w)[0];
+    const externTok = n.extern ? own("extern") : undefined;
+    const open = own("{");
+    const close = [...kw(n, "}")].pop();
+    if (
+      n.extern &&
+      GATE_ENTRIES.has(n.$type) &&
+      externTok &&
+      open &&
+      close &&
+      lead === body.length
+    ) {
+      // `extern { requires e }` → `requires e extern;`
+      let a = externTok.offset;
+      while (a > 0 && text[a - 1] === " ") a--;
+      edits.push({ start: a, end: a, text: clauses, pass: "gates" });
+      let b = open.offset;
+      while (b > 0 && text[b - 1] === " ") b--;
+      edits.push({ start: b, end: close.end, text: ";", pass: "gates" });
+      stats.gates = (stats.gates ?? 0) + lead;
+      return;
+    }
+    const at = own("when") ?? open;
+    if (!at) return;
+    let a = at.offset;
+    while (a > 0 && text[a - 1] === " ") a--;
+    edits.push({ start: a, end: a, text: clauses, pass: "gates" });
+    // a trailing `// comment` on a moved statement goes above the header
+    const lineStart = (o) => text.lastIndexOf("\n", o - 1) + 1;
+    const headStart = lineStart(n.$cstNode.offset);
+    const indent = /^[ \t]*/.exec(text.slice(headStart))[0];
+    const notes = [];
+    for (const r of body.slice(0, lead)) {
+      let end = r.$cstNode.end;
+      const tail = /^[ \t]*(\/\/[^\n]*)/.exec(text.slice(end));
+      if (tail) {
+        notes.push(tail[1]);
+        end += tail[0].length;
+      }
+      const d = deleteSpan(text, r.$cstNode.offset, end);
+      edits.push({ ...d, text: "", pass: "gates" });
+    }
+    if (notes.length)
+      edits.push({
+        start: headStart,
+        end: headStart,
+        text: notes.map((c) => `${indent}${c}\n`).join(""),
+        pass: "gates",
+      });
+    stats.gates = (stats.gates ?? 0) + lead;
+  });
+}
+
+/** A macro-call rename pass over a fixed old → new map. */
+function renamePass(map, pass) {
+  return (ast, _text, edits, stats) => {
+    walk(ast, (n) => {
+      if (n.$type !== "MacroCall" || !map[n.name]) return;
+      const s = n.$cstNode.offset;
+      edits.push({ start: s, end: s + n.name.length, text: map[n.name], pass });
+      stats[pass] = (stats[pass] ?? 0) + 1;
+    });
+  };
+}
+
 const PASS_FNS = {
   header: headerPass,
   "macro-names": macroNamesPass,
@@ -378,6 +494,9 @@ const PASS_FNS = {
   union: keywordPass("PayloadDecl", "|", "or", "union"),
   repository: repositoryPass,
   "serves-none": servesNonePass,
+  sharing: renamePass({ shareable: "sharing" }, "sharing"),
+  gates: gatesPass,
+  disclosures: renamePass(DISCLOSURE_RENAMES, "disclosures"),
 };
 
 // ---------------------------------------------------------------- driver
@@ -491,6 +610,7 @@ for (const u of allUnits) {
     continue;
   }
   caps = capsFor(u);
+  curUnit = u;
   const r = sweepText(u.text, u);
   if (r.unparseable) {
     const where = `${u.file}${u.line ? `:${u.line}` : ""}`;
@@ -542,6 +662,88 @@ if (flag("write")) {
       const out = src.replace(re, to);
       if (out !== src) fs.writeFileSync(abs, out);
     }
+  }
+}
+
+report.gatesManual = GATES_MANUAL;
+// gates, text tail: the inline models of `test/**/*.ts` the AST pass cannot parse
+// (interpolated, or holding a deliberate error) are rewritten line by line, for the
+// two shapes they use: `<header> { requires e }` on one line, and a header line ending
+// in `{` followed by a run of `requires` lines.
+const CALLABLE_HEAD =
+  /^\s*(?:private\s+)?(?:operation|create|destroy|commandHandler|queryHandler)\b/;
+function headerWithGates(head, gates) {
+  const clauses = gates.map((g) => ` requires ${g}`).join("");
+  const when = head.search(/\swhen\s/);
+  if (when >= 0) return head.slice(0, when) + clauses + head.slice(when);
+  return head.trimEnd() + clauses;
+}
+// `operation x() { requires e  stmt … }` inside a one-line model: the gate ends
+// at the double space that separates statements in an inline model.
+const INLINE_GATE =
+  /\b((?:operation|create|destroy|commandHandler|queryHandler)\b[^{}\n`]*?)\s*\{ requires (\S(?:[^{}\n]*?\S)?) {2}(?=\S)/g;
+function gatesText(src0) {
+  const src = src0.replace(INLINE_GATE, (_m, head, gate) => {
+    const when = head.search(/\swhen\s/);
+    const h =
+      when >= 0
+        ? `${head.slice(0, when)} requires ${gate}${head.slice(when)}`
+        : `${head} requires ${gate}`;
+    return `${h} { `;
+  });
+  const lines = src.split("\n");
+  const out = [];
+  // a domain-service operation keeps its body `requires` (not a gate site)
+  let depth = 0;
+  let serviceDepth = -1;
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    if (serviceDepth < 0 && /\bdomainService\s+\w+\s*\{/.test(line)) serviceDepth = depth;
+    depth += (line.match(/\{/g) ?? []).length - (line.match(/\}/g) ?? []).length;
+    if (serviceDepth >= 0 && depth <= serviceDepth) serviceDepth = -1;
+    if (serviceDepth >= 0 || !CALLABLE_HEAD.test(line)) {
+      out.push(line);
+      continue;
+    }
+    const one = /^(.*?)\s*(extern\s*)?\{\s*requires\s+((?:(?! {2})[^{}])+?)\s*\}(\s*)$/.exec(line);
+    if (one && !one[1].includes("{")) {
+      // an elided body (`{ requires e … }`) keeps its ellipsis in the body
+      const elided = /\s*…$/.test(one[3]);
+      if (elided) one[3] = one[3].replace(/\s*…$/, "");
+      out.push(
+        one[2]
+          ? `${headerWithGates(one[1], [one[3]])} extern;${one[4]}`
+          : `${headerWithGates(one[1], [one[3]])} { ${elided ? "… " : ""}}${one[4]}`,
+      );
+      continue;
+    }
+    const open = /^(.*?)\s*\{\s*$/.exec(line);
+    if (open && !open[1].includes("{")) {
+      const gates = [];
+      let j = i + 1;
+      for (; j < lines.length; j++) {
+        const m = /^\s*requires\s+(.+?)\s*$/.exec(lines[j]);
+        if (!m) break;
+        gates.push(m[1]);
+      }
+      if (gates.length) {
+        out.push(`${headerWithGates(open[1], gates)} {`);
+        i = j - 1;
+        continue;
+      }
+    }
+    out.push(line);
+  }
+  return out.join("\n");
+}
+if (flag("write") && ROWS.has("gates")) {
+  for (const f of git(
+    "git ls-files 'test/**/*.ts' '*.ddd' '*.ddd.txt' 'docs/**/*.md' '*.md' '.claude/skills/**/*.md'",
+  )) {
+    const abs = path.join(ROOT, f);
+    const src = fs.readFileSync(abs, "utf8");
+    const nu = gatesText(src);
+    if (nu !== src) fs.writeFileSync(abs, nu);
   }
 }
 

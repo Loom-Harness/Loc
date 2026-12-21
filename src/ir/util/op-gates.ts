@@ -8,16 +8,16 @@
 // which makes it uncallable from a saga, a seed, or a timer without
 // fabricating a principal.
 //
-// Both spellings of the gate arrive here as the same thing.  A HEADER gate
-// (`operation close() requires <e> { … }`) is lowered to a synthetic `requires`
-// StmtIR prepended to the body (`lower-members.ts`), so by the time a generator
-// sees an operation, header and first-body forms are indistinguishable — a
-// LEADING RUN of `requires` statements.  That run is what hoists.
+// A gate is written in the operation header (`operation close() requires <e>
+// { … }`; a body `requires` is `loom.requires-in-body`).  Each header clause is
+// lowered to a synthetic `requires` StmtIR prepended to the body
+// (`lower-members.ts`), so a generator sees a LEADING RUN of `requires`
+// statements.  That run is what hoists.
 //
-// Only the leading run.  A `requires` further down a body sits after statements
-// that may have mutated the aggregate or bound `let`s it reads; hoisting it
+// Only the leading run.  A `requires` the IR places further down (a mask write
+// gate) sits after statements that may have mutated the aggregate; hoisting it
 // would change WHEN it evaluates, not just where it lives.  Those stay put and
-// keep rendering through each backend's `render-stmt.ts` exactly as before.
+// render through each backend's `render-stmt.ts`.
 //
 // Derive, don't stamp (CLAUDE.md): this is a pure function of `op.statements`,
 // so it is computed on demand at each emission site rather than stored as an

@@ -43,25 +43,21 @@ const HAND = `
         invitedAt: datetime? managed = now()
         derived org: string = tenantId
         status: MemberStatus managed = MemberStatus.invited
-        create(email: string?, role: string) {
-          requires currentUser.isSystem || currentUser.permissions.contains(membersManage)
+        create(email: string?, role: string) requires currentUser.isSystem || currentUser.permissions.contains(membersManage) {
           precondition email != null
           email := email
           role := role
           emit MemberInvited { member: id, email: email ?? "", role: role }
         }
-        operation changeRole(role: string) {
-          requires currentUser.isSystem || currentUser.permissions.contains(membersManage)
+        operation changeRole(role: string) requires currentUser.isSystem || currentUser.permissions.contains(membersManage) {
           precondition status == MemberStatus.active || status == MemberStatus.invited
           role := role
         }
-        operation revoke() {
-          requires currentUser.isSystem || currentUser.permissions.contains(membersManage)
+        operation revoke() requires currentUser.isSystem || currentUser.permissions.contains(membersManage) {
           precondition status == MemberStatus.active || status == MemberStatus.invited
           status := MemberStatus.revoked
         }
-        operation leave() {
-          requires user == currentUser.id
+        operation leave() requires user == currentUser.id {
           precondition status == MemberStatus.active
           status := MemberStatus.left
         }
@@ -73,8 +69,7 @@ const HAND = `
       }
       aggregate MemberErasure {
         user: string
-        create(user: string) {
-          requires user == currentUser.id
+        create(user: string) requires user == currentUser.id {
           emit MemberUserErased { erasure: id, user: user }
         }
       }
