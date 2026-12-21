@@ -45,6 +45,12 @@
 // The zone is decided by CONTAINMENT and nothing else, which is why this is a
 // single `streamAllContents` pass rather than a hook per body owner.
 //
+// `with organizationContext.org = <org> { … }` rides it too: a workflow or
+// handler body takes any body, and an aggregate `operation` takes the block
+// around its emits only (`loom.with-operation#body`) — a domain method reads
+// no repository and saves nothing, so raising events in another org is the
+// one thing the block does there.
+//
 // `notFound` rides the same pass with two rules of its own:
 //
 //   - `loom.not-found-placement` — workflow / handler bodies only.  It answers
@@ -70,6 +76,7 @@ import {
   isCreate,
   isDestroy,
   isDomainServiceOperation,
+  isEmitStmt,
   isForStmt,
   isFunctionDecl,
   isIfLetStmt,
@@ -295,13 +302,22 @@ export function checkStatementPlacement(model: Model, accept: ValidationAcceptor
         });
         continue;
       }
-      if (zoneOf(node) !== "workflow") {
-        accept("error", diagMessage("loom.with-placement", { owner: describeOwner(node) }), {
-          node,
-          property: "provider",
-          code: "loom.with-placement",
-        });
+      if (zoneOf(node) === "workflow") continue;
+      if (node.provider === "organizationContext.org" && inAggregateOperation(node)) {
+        for (const st of node.body) {
+          if (isEmitStmt(st)) continue;
+          accept("error", diagMessage("loom.with-operation#body", { owner: describeOwner(node) }), {
+            node: st,
+            code: "loom.with-operation",
+          });
+        }
+        continue;
       }
+      accept("error", diagMessage("loom.with-placement", { owner: describeOwner(node) }), {
+        node,
+        property: "provider",
+        code: "loom.with-placement",
+      });
       continue;
     }
     // `for … in …` — workflow / handler bodies only TODAY (M-T5.30).
@@ -314,6 +330,25 @@ export function checkStatementPlacement(model: Model, accept: ValidationAcceptor
       });
     }
   }
+}
+
+/** True when the nearest body owning `node` is an aggregate `operation`. */
+function inAggregateOperation(node: AstNode): boolean {
+  for (let c: AstNode | undefined = node.$container; c; c = c.$container) {
+    if (isOperation(c)) return true;
+    if (
+      isCreate(c) ||
+      isDestroy(c) ||
+      isApply(c) ||
+      isFunctionDecl(c) ||
+      isDomainServiceOperation(c) ||
+      isProjectionOn(c) ||
+      isActionDecl(c)
+    ) {
+      return false;
+    }
+  }
+  return false;
 }
 
 /** `with currentUser = cause { … }` — the user whose request raised the event

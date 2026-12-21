@@ -14,6 +14,10 @@
 //     orgs: it passes while the two orgs are partners and its reaction runs
 //     in `x`; between orgs that are not partners it is refused (403) and
 //     nothing is raised.  The link's own `PartnerUnlinked` notice is exempt.
+//   - An aggregate operation raises an event in another org the same way:
+//     its save checks the partner rows on its own transaction, so a tell to a
+//     partner reacts in the partner's org and a tell to a stranger is refused
+//     (403) with nothing written, not even the operation's own change.
 //
 // `Partner` sits beside the registry: a cross-context `Org id` is read as the
 // caller by the save probe (#7602).  The registry ids are fixed by the raw seed
@@ -59,6 +63,28 @@ system TenantLinks {
       workflow Notify {
         on(e: Pinged) {
           let n = Notice.create(text: e.text)
+        }
+      }
+      // A bulletin an org tells a partner about: the operation raises `Told`
+      // in the named org, so its save refuses it unless the two orgs are
+      // partners, and the reaction runs in the named org.
+      aggregate Bulletin is tenantOwned has crud {
+        text: string
+        told: int = 0
+        operation tell(partner: Org id) {
+          told := told + 1
+          with organizationContext.org = partner {
+            emit Told { text: text }
+          }
+        }
+      }
+      aggregate Heard is tenantOwned has crud {
+        text: string
+      }
+      event Told is tenantOwned { text: string }
+      workflow Listen {
+        on(e: Told) {
+          let h = Heard.create(text: e.text)
         }
       }
       // Who may found a tenant: the registry's create is the root-org create.
@@ -136,5 +162,25 @@ system TenantLinks {
     // An event raised in the caller's own org crosses nothing.
     expect(api.directory.pingHandler({ to: "a0000000-0000-4000-8000-000000000002", text: "self" })).toBe(1)
     expect(api.notices.all().total).toBe(1)
+  }
+
+  test e2e "an operation raises an event in a partner org only, and it reacts there" against d {
+    // acme tells initech, its partner: the event reacts in initech.
+    as { id: "ann", tenantId: "a0000000-0000-4000-8000-000000000001", role: "clerk" }
+    let b = api.bulletins.create({ text: "news" })
+    api.bulletins.tell(b.id, { partner: "a0000000-0000-4000-8000-000000000003" })
+    expect(api.bulletins.getById(b.id).told).toBe(1)
+    expect(api.heards.all().total).toBe(0)
+    as { id: "ivy", tenantId: "a0000000-0000-4000-8000-000000000003", role: "clerk" }
+    expect(api.heards.all().total).toBe(1)
+    expect(api.heards.all().items.first().text).toBe("news")
+
+    // acme tells globex, a stranger: refused, and the save writes nothing.
+    as { id: "ann", tenantId: "a0000000-0000-4000-8000-000000000001", role: "clerk" }
+    expect(api.bulletins.tell(b.id, { partner: "a0000000-0000-4000-8000-000000000002" })).toThrow(403)
+    expect(api.bulletins.getById(b.id).told).toBe(1)
+    expect(api.bulletins.all().total).toBe(1)
+    as { id: "gus", tenantId: "a0000000-0000-4000-8000-000000000002", role: "clerk" }
+    expect(api.heards.all().total).toBe(0)
   }
 }

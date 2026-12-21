@@ -28,6 +28,7 @@ import {
 import { QUEUE_STATS_VERB } from "../../../util/queue-stats.js";
 import { builtinNamesIn, withBuiltinsWhereLive } from "../../enrich/builtin-hosting.js";
 import { switchLeavesHomeOrg } from "../../plan/access-record.js";
+import { operationCrossOrgEmits } from "../../plan/cross-org-emit.js";
 import {
   effectivePermissions,
   isPrincipalPermissionsRead,
@@ -338,6 +339,19 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
       }
       return uses;
     },
+  },
+  "stmt:withOrg@operation": {
+    label: "events an operation raises in another org",
+    backend: (ctx, sys) =>
+      ctx.aggregates.flatMap((agg) =>
+        agg.operations
+          .filter((op) => operationCrossOrgEmits(sys, op.statements).size > 0)
+          .map((op) => ({
+            what: `operation '${agg.name}.${op.name}'`,
+            source: `${ctx.name}/${agg.name}.${op.name}`,
+            origin: op.origin ?? agg.origin,
+          })),
+      ),
   },
   "read:producerPolicy@projection": {
     label: "another context's read gate or a joined aggregate's masks",

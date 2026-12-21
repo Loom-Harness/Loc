@@ -961,6 +961,58 @@ they record the link itself, raised by an admin who holds the link
 permission, and an unlink raises its notice after the rows that related the
 orgs are gone.
 
+An aggregate `operation` raises an event in another org the same way. There
+the block holds only `emit` statements (`loom.with-operation`): an operation
+reads and writes its own row, so raising events in the named org is all the
+block does. Each event carries the org it is raised in and the org the
+operation ran in, and the operation's save makes the partner check on its own
+transaction: between orgs that are not partners the save is refused (403) and
+writes nothing, the operation's own change included. The save dispatches each
+admitted event in the org it was raised in.
+
+```ddd
+aggregate Bulletin is tenantOwned has crud {
+  text: string
+  operation tell(partner: Org id) {
+    with organizationContext.org = partner {
+      emit Told { text: text }        // the save refuses it unless `partner` is a partner org
+    }
+  }
+}
+```
+
+```ts
+// directory/bulletin.ts
+public tell(partner: Ids.OrgId): void {
+  this._events.push(raiseInOrg<Events.DomainEvent>(partner, { type: "Told", text: this._text }));
+  this._assertInvariants();
+}
+
+// directory/bulletin.repository.ts, inside save()'s transaction
+for (const event of pendingEvents) if (!(await crossOrgRaiseAllowed(event, tx))) throw new ForbiddenError(`Forbidden: ${(event as { type: string }).type} crosses to an org that is not a partner of the sending org`);
+// … and after commit
+await runInRowTenant(aggregate.tenantId, async () => runAsRaised(event, () => this.events.dispatch(event)));
+```
+
+The save is the relational one: an operation on an event-sourced aggregate
+(its events are its own stream's), on an aggregate saved as a document or as
+embedded rows, or behind `persistence: mikroorm` does not raise events in
+another org (`loom.with-operation`); raise the event from a workflow or
+handler there.
+
+Every admitted event between two orgs writes a `cross_org_emit` audit line
+naming the event type and the two orgs, beside the `org-override` line the
+block's entry writes:
+
+```json
+{ "event": "cross_org_emit", "event_type": "Told", "from": "<acme>", "to": "<initech>", "causedBy": "ann" }
+```
+
+A block whose body is only emits that cross orgs does not warn as an override
+(`loom.with-org-override`): it reads and writes nothing in the named org, and
+the partner check governs each emit. A block that does anything else, or
+nothing, still warns.
+
 ### Sharing between partner orgs
 
 `has sharing(partners: Partner)` lets a row be shared with an org that is a
@@ -1258,7 +1310,7 @@ await runInOrg(o.tenantId, { site: "Billing:1584" }, async (currentUser) => {
 
 ### The `with` statement
 
-`with organizationContext.org = <org id> { … }` runs its body in the named org in any workflow or handler body, a request frame included. The caller stays the caller, `causedBy` never changes, and inside the block filters, stamps, gates, masks and sends read the named org. Each entry writes an `org-override` log line; replacing an org the frame already has warns (`loom.with-org-override`), entering one from a tenant-less body (a timer tick, a reaction to a shared event) does not. Reference: [`language-reference/17-auth.md`](language-reference/17-auth.md#the-with-statement).
+`with organizationContext.org = <org id> { … }` runs its body in the named org in any workflow or handler body, a request frame included, and wraps the emits of an aggregate operation (see "Events between partner orgs"). The caller stays the caller, `causedBy` never changes, and inside the block filters, stamps, gates, masks and sends read the named org. Each entry writes an `org-override` log line; replacing an org the frame already has warns (`loom.with-org-override`) unless the block only raises events across orgs, entering one from a tenant-less body (a timer tick, a reaction to a shared event) does not. Reference: [`language-reference/17-auth.md`](language-reference/17-auth.md#the-with-statement).
 
 ## `organizationContext` — the operating scope and its switch gate
 

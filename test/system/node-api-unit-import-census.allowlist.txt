@@ -1168,6 +1168,10 @@ tenant-links-sharing.ddd d/ops-api/routes.ts host-schema host/schema
 tenant-links-sharing.ddd d/ops-api/routes.ts repository directory/doc.repository
 tenant-links-sharing.ddd d/ops-api/routes.ts repository directory/org.repository
 tenant-links-sharing.ddd d/ops-api/routes.ts repository directory/partner.repository
+tenant-links.ddd d/ops-api/bulletin.routes.ts aggregate directory/bulletin
+tenant-links.ddd d/ops-api/bulletin.routes.ts repository directory/bulletin.repository
+tenant-links.ddd d/ops-api/heard.routes.ts aggregate directory/heard
+tenant-links.ddd d/ops-api/heard.routes.ts repository directory/heard.repository
 tenant-links.ddd d/ops-api/notice.routes.ts aggregate directory/notice
 tenant-links.ddd d/ops-api/notice.routes.ts repository directory/notice.repository
 tenant-links.ddd d/ops-api/org.routes.ts aggregate directory/org

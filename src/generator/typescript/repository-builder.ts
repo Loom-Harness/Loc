@@ -77,6 +77,9 @@ export function buildRepositoryFile(
   foreign: readonly ForeignProbe[] = [],
   /** The context's database, on a deployable with several (`ownHandle`). */
   database?: string,
+  /** An operation of `agg` raises events in another org
+   *  (`aggregateCrossOrgEmits`): the save checks them and keeps their org. */
+  crossOrg = false,
 ): string {
   // The `drizzle-orm` import is derived from the RENDERED BODY at the bottom of
   // this function (`drizzleImportLine`), not from a candidate walk up here.
@@ -173,7 +176,7 @@ export function buildRepositoryFile(
   // expressions.  Same hydration path as the array-return finds; filter is a
   // single `inArray`.
   const findManyByIdsM = findManyByIdsMethod(agg, ctx, filterPred);
-  const saveM = saveMethod(agg, ctx, emitTrace, foreign);
+  const saveM = saveMethod(agg, ctx, emitTrace, foreign, crossOrg);
   // Hard delete — emitted only when the aggregate has a canonical `destroy`
   // (declared or via `crud`), so plain aggregates' repos are unchanged.
   const deleteM = canonicalDestroy(agg) ? deleteMethod(agg, ctx) : null;

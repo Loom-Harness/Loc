@@ -156,6 +156,9 @@ export function renderAggregate(
   emitProvenance = false,
   emitTrace = false,
   opFragments?: OpFragment[],
+  /** The operation emits that raise their event in another org
+   *  (`aggregateCrossOrgEmits`). */
+  crossOrg: ReadonlySet<StmtIR> = new Set(),
 ): string {
   const valueObjectAliases = valueObjectPool(ctx).map((v) => v.name);
   const enumAliases = enumPool(ctx).map((e) => e.name);
@@ -180,6 +183,7 @@ export function renderAggregate(
     emitTrace,
     opFragments,
     snapshottedAggregates(ctx).has(agg.name) ? renderToSnapshot(agg, ctx) : undefined,
+    crossOrg,
   );
   // When any aggregate op references `currentUser` we pull the User
   // type from the auth/ package so the operation's `currentUser:
@@ -397,6 +401,7 @@ function renderEntity(
   emitTrace = false,
   opFragments?: OpFragment[],
   snapshotMethod?: string[],
+  crossOrg: ReadonlySet<StmtIR> = new Set(),
 ): string {
   const assertName = invariantHelperName(e);
   const containsType = (c: ContainmentIR): string =>
@@ -754,6 +759,7 @@ function renderEntity(
       op: op.name,
       eventSourced: e.eventSourced,
       domainFloorCodes: true,
+      ...(crossOrg.size > 0 ? { crossOrg } : {}),
       ...(op.returnType && e.invariants.length > 0
         ? {
             assertBeforeReturn: emitTrace
