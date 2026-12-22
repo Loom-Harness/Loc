@@ -4696,6 +4696,21 @@ system S {
     "    } }\n" +
     "}",
 
+  // A route reads an event off a public request body.
+  "loom.route-param-undecodable": `
+system S {
+  subdomain M { context C has handlers {
+    aggregate P has crud { name: string }
+    event Renamed { p: P id }
+    queryHandler OnRenamed(e: Renamed): string extern;
+  } }
+  api A has routes(of: M) {
+    route POST "/e" -> C.OnRenamed
+  }
+  storage pg { type: postgres }
+  resource st { for: C, kind: state, use: pg }
+  deployable api { platform: node contexts: [C] dataSources: [st] serves: A port: 8080 }
+}`,
   // A reply block on a route whose handler returns no declared record.
   "loom.route-reply": `
 system S {

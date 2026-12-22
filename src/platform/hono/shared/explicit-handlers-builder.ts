@@ -59,9 +59,11 @@ import {
   serverDefaultedFields,
   serverDefaultsReadPrincipal,
 } from "../../../ir/plan/server-default.js";
+import type { PayloadIR } from "../../../ir/types/loom-ir.js";
 import { bytesType } from "../../../ir/util/bytes-type.js";
 import { handlerAction } from "../../../ir/util/handler-action.js";
 import { bodyCreatesNeedCurrentUser } from "../../../ir/util/op-gates.js";
+import { wholeRecord } from "../../../ir/util/request-record.js";
 import { responseMaskPlan, responseWireFor } from "../../../ir/util/response-wire.js";
 import {
   reasonPhrase,
@@ -83,6 +85,7 @@ import {
   renderHatchWrapper,
 } from "./hatch-wrapper.js";
 import { projectionWireName } from "./projection-builder.js";
+import { bodyZod, recordFieldSeeds, recordSchemaDecl } from "./record-body.js";
 import { answersReferencedDelete } from "./referenced-delete.js";
 
 /** A route handler body's binding of the request principal. */
@@ -979,7 +982,7 @@ function emitRouteHandlerBody(
     );
   }
   if (bodySlots.length > 0) {
-    const inline = `z.object({ ${bodySlots.map((s) => `${s.name}: ${zodFor(s.type)}`).join(", ")} })`;
+    const inline = `z.object({ ${bodySlots.map((s) => `${s.name}: ${bodyZod(s.type, ctx)}`).join(", ")} })`;
     reqParts.push(`body: { content: { "application/json": { schema: ${namedBody ?? inline} } } }`);
   }
   // A parameterless command that takes over the derived create slot answers
@@ -1117,7 +1120,7 @@ function emitRouteHandlerBody(
       return type.kind === "optional"
         ? `(${wireSrc(name)} == null ? null : await readPart(${wireSrc(name)}, ${bytes.max}))`
         : `await readPart(${wireSrc(name)}, ${bytes.max})`;
-    return wireToDomainExpr(wireSrc(name), type, ctx);
+    return wireToDomainExpr(wireSrc(name), type, ctx, true);
   };
   // A server-sourced default (`now()` / `currentUser.*`) is filled HERE, where
   // the record is built: the request door, as on the derived create route.  A
@@ -1970,6 +1973,17 @@ export function buildExplicitRoutesFile(
   // whose type resolves to a value object / enum is rendered by `zodFor` as a
   // bare `<Name>Schema` reference, so that schema must be declared in-scope.
   const bodySchemaSeeds: TypeIR[] = [];
+  // Whole transport records a body carries, each declared as its own schema.
+  const bodyRecords = new Map<string, { record: PayloadIR; ctx: EnrichedBoundedContextIR }>();
+  const seedBody = (t: TypeIR, ctx: EnrichedBoundedContextIR): void => {
+    const record = wholeRecord(t, ctx);
+    if (!record) {
+      bodySchemaSeeds.push(t);
+      return;
+    }
+    bodyRecords.set(record.name, { record, ctx });
+    bodySchemaSeeds.push(...recordFieldSeeds(record, ctx));
+  };
   // Entity-return response schemas (`<Entity>Response`) → the aggregate routes
   // file that exports them (the same import `http/views.ts` uses), so the typed
   // 200 body resolves in-scope without re-declaring the composite schema.
@@ -2009,9 +2023,9 @@ export function buildExplicitRoutesFile(
     for (const p of h.params) {
       const rec = requestRecordFor(p.type, ctx);
       if (rec) {
-        for (const f of rec.fields) if (inBody(f.name)) bodySchemaSeeds.push(f.type);
+        for (const f of rec.fields) if (inBody(f.name)) seedBody(f.type, ctx);
       } else if (inBody(p.name)) {
-        bodySchemaSeeds.push(p.type);
+        seedBody(p.type, ctx);
       }
     }
     // A single aggregate/entity return (DSL-bodied, wire-projected) imports its
@@ -2174,6 +2188,8 @@ export function buildExplicitRoutesFile(
       ),
     );
   }
+  for (const { record, ctx } of bodyRecords.values())
+    schemaDecls.push(recordSchemaDecl(record, ctx));
   // A union's arms name the enum and value-object schemas, so they are
   // declared after them (a `const` is unusable before its declaration).  An
   // arm holding a provenanced field names the shared lineage schema.
@@ -2257,7 +2273,10 @@ export function buildExplicitRoutesFile(
   const problemNamed = [
     /\bframeworkProblemBody\b/.test(bodyStr) ? "frameworkProblemBody" : null,
     hasSymbolRef("ProblemDetails") ? "ProblemDetails" : null,
-    hasSymbolRef("UuidString") ? "UuidString" : null,
+    hasSymbolRef("UuidString") ||
+    stripLiterals(spellMarkers(schemaDecls.join("\n"))).includes("UuidString")
+      ? "UuidString"
+      : null,
     "newApp",
     /\bproblemParams\(/.test(bodyStr) ? "problemParams" : null,
     /\brequireJsonContentType\(/.test(bodyStr) ? "requireJsonContentType" : null,

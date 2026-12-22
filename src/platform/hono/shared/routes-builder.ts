@@ -3274,7 +3274,15 @@ export function serverDefaultCoalesce(wireSrc: string, wire: string, dflt: ExprI
   return `${wireSrc} !== undefined ? ${wire} : ${renderTsExpr(dflt)}`;
 }
 
-export function wireToDomainExpr(expr: string, t: TypeIR, ctx?: BoundedContextIR): string {
+export function wireToDomainExpr(
+  expr: string,
+  t: TypeIR,
+  ctx?: BoundedContextIR,
+  /** The caller validated the body against the union's schema
+   *  (`recordSchemaDecl`), so a named union is rebuilt arm by arm; without one
+   *  it passes through as parsed. */
+  unions = false,
+): string {
   const bytes = bytesType(t);
   if (bytes) {
     const decoded = `new Uint8Array(Buffer.from(${bytes.optional ? "v" : expr}, "base64"))`;
@@ -3284,7 +3292,7 @@ export function wireToDomainExpr(expr: string, t: TypeIR, ctx?: BoundedContextIR
   }
   const info = wireTypeInfo(t, "request");
   if (info.isNullable) {
-    return `(${expr} == null ? null : ${wireToDomainExpr(expr, peelNullable(t), ctx)})`;
+    return `(${expr} == null ? null : ${wireToDomainExpr(expr, peelNullable(t), ctx, unions)})`;
   }
   if (info.isCollection) {
     // Explicit `any` — same rationale as zod-refine.ts's `.refine((data: any)
@@ -3294,7 +3302,7 @@ export function wireToDomainExpr(expr: string, t: TypeIR, ctx?: BoundedContextIR
     // inferred. The real safety is the zod runtime validation upstream of
     // this conversion, not this expression's static type.
     // An object literal is parenthesised: a bare `{` after `=>` is a block.
-    const element = wireToDomainExpr("e", peelCollection(t), ctx);
+    const element = wireToDomainExpr("e", peelCollection(t), ctx, unions);
     return `${expr}.map((e: any) => ${element.startsWith("{") ? `(${element})` : element})`;
   }
   switch (info.refKind) {
@@ -3323,8 +3331,9 @@ export function wireToDomainExpr(expr: string, t: TypeIR, ctx?: BoundedContextIR
       // `Agg.create({ ref: c.<idField> })` downstream is a TS2322
       // (`string` is not assignable to `CargoId`).  Every other `entity` here
       // is a containment part, which keeps the pass-through.
-      const pl = ctx?.payloads.find((p) => p.name === info.base && !p.variants);
+      const pl = ctx?.payloads.find((p) => p.name === info.base);
       if (!pl) return expr;
+      if (pl.variants) return unions ? unionWireToDomain(expr, pl.variants, ctx!) : expr;
       const entries = pl.fields
         .map((f) => `${f.name}: ${wireToDomainExpr(`${expr}.${f.name}`, f.type, ctx)}`)
         .join(", ");
@@ -3335,6 +3344,31 @@ export function wireToDomainExpr(expr: string, t: TypeIR, ctx?: BoundedContextIR
       // scalar — the carrier is a serialization shape, not an in-memory one.
       throw new Error(PROVENANCED_REQUEST_ERROR);
   }
+}
+
+/** A named union off the tagged `type` wire: each arm rebuilt with its own
+ *  fields coerced, a scalar arm's under `value`. */
+function unionWireToDomain(expr: string, variants: TypeIR[], ctx: BoundedContextIR): string {
+  const arms = variants.map((v) => {
+    const tag = JSON.stringify(variantTag(v));
+    // A value-object arm is the object itself, tagged: its domain type keeps
+    // the class's members.
+    if (v.kind === "valueobject")
+      return {
+        tag,
+        object: `Object.assign(${wireToDomainExpr("u", v, ctx)}, { type: ${tag} as const })`,
+      };
+    const record = v.kind === "entity" ? ctx.payloads.find((p) => p.name === v.name) : undefined;
+    const data = record
+      ? record.fields.map((f) => `${f.name}: ${wireToDomainExpr(`u.${f.name}`, f.type, ctx)}`)
+      : v.kind === "none"
+        ? []
+        : [`value: ${wireToDomainExpr("u.value", v, ctx)}`];
+    return { tag, object: `{ ${[`type: ${tag} as const`, ...data].join(", ")} }` };
+  });
+  const last = arms.pop()!;
+  const chain = arms.map((a) => `u.type === ${a.tag} ? ${a.object} : `).join("");
+  return `((u: any) => ${chain}${last.object})(${expr})`;
 }
 
 /** The shared lineage schema a provenanced field's `<field>_provenance` key

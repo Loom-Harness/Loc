@@ -90,6 +90,37 @@ export const messages = {
     `route '${p.label}' sends '${p.record}', but no ${p.kind === "query" ? "queryHandler" : "commandHandler"} takes '${p.record}' as its only parameter. Declare its one handler.`,
   "loom.route-send-handler#several": (p: { label: unknown; record: unknown; handlers: unknown }) =>
     `route '${p.label}' sends '${p.record}', which '${p.handlers}' all catch. A record has exactly one handler.`,
+  "loom.route-param-undecodable#event": (p: {
+    label: unknown;
+    handler: unknown;
+    param: unknown;
+    record: unknown;
+  }) =>
+    `route '${p.label}': handler '${p.handler}' takes '${p.param}: ${p.record}', an event.  A request body shaped as an event would let any caller forge a fact the system raises.  Declare a \`command\` or \`payload\` record with the fields the caller sends.`,
+  "loom.route-param-undecodable#variant": (p: {
+    label: unknown;
+    handler: unknown;
+    param: unknown;
+    record: unknown;
+    variant: unknown;
+  }) =>
+    `route '${p.label}': handler '${p.handler}' takes '${p.param}: ${p.record}', whose variant '${p.variant}' cannot be read from a request body.  A union a route takes holds records, value objects and scalars: replace an aggregate with its '<Aggregate> id', list a nested union's variants in this one, and wrap a list of records in a record of its own.`,
+  "loom.route-param-undecodable#nested": (p: {
+    label: unknown;
+    handler: unknown;
+    param: unknown;
+    record: unknown;
+    nested: unknown;
+  }) =>
+    `route '${p.label}': handler '${p.handler}' takes '${p.param}: ${p.record}', and '${p.nested}' is the answer the server gives for an aggregate or part, not a request.  Declare a \`command\` or \`payload\` record with the fields the caller sends.`,
+  "loom.route-param-undecodable#source": (p: {
+    label: unknown;
+    handler: unknown;
+    param: unknown;
+    record: unknown;
+    from: unknown;
+  }) =>
+    `route '${p.label}': handler '${p.handler}' takes '${p.param}: ${p.record}' from the ${p.from}, which carries text, not a record.  Use a method with a body (\`POST\` / \`PUT\` / \`PATCH\`), or take the record's values as scalar parameters.`,
   "loom.route-handler-unresolved#api-route-targets-context": (p: {
     name: unknown;
     label: unknown;
