@@ -226,6 +226,8 @@ system P {
   deployable d { platform: node contexts: [Orders] dataSources: [st] port: 3000   serves: none
 }
 }
+
+language Domain { term Party { plural: Parties } term Person { plural: Persons } }
 `);
     const ops = deriveContextOperations(orders(model));
     expect(ops.some((o) => o.aggregate === "Party")).toBe(false);

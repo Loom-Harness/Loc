@@ -65,7 +65,9 @@ const DOMAIN = `
       }
     }
   }
-  api WorkApi has routes(of: Work)`;
+  api WorkApi has routes(of: Work)
+language Domain { term Ticket { plural: Tickets } }
+`;
 
 // --- targets -----------------------------------------------------------------
 

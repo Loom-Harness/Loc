@@ -263,7 +263,9 @@ describe("deny-by-default", async () => {
   storage primary { type: postgres }
   resource opsState { for: Ops, kind: state, use: primary }
   deployable d { platform: node  contexts: [Ops]  dataSources: [opsState]  serves: OpsApi  auth: required }
-}`;
+}
+language Domain { term Thing { plural: Things } }
+`;
   const set = probesOf(await loadSource(src));
 
   it("refuses every caller on an aggregate read nobody gated", () => {
@@ -298,7 +300,9 @@ describe("an entry no caller passes", async () => {
   storage primary { type: postgres }
   resource opsState { for: Ops, kind: state, use: primary }
   deployable d { platform: node  contexts: [Ops]  dataSources: [opsState]  serves: OpsApi  auth: required }
-}`;
+}
+language Domain { term Thing { plural: Things } }
+`;
   const set = probesOf(await loadSource(src));
 
   it("is probed for its authentication and its deny alone", () => {

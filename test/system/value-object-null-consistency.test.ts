@@ -66,6 +66,8 @@ system VO {
   resource cState { for: C, kind: state, use: loomDb }
   deployable h { platform: node   contexts: [C] dataSources: [cState] serves: SApi port: 3000 }
 }
+
+language Domain { term Order { plural: Orders } }
 `;
 
 /** The one model generated once per backend, each under its own deployable

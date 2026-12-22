@@ -82,7 +82,9 @@ function contextOf(model: Model, name: string): BoundedContext {
 const SOURCE = `
 context C {
   aggregate Doc has ${NOTE} { title: string }
-}`;
+}
+language Domain { term Doc { plural: Docs } }
+`;
 
 describe("macro sibling emission", () => {
   it("splices siblings into the host's context and tags a marker host", async () => {
@@ -112,7 +114,9 @@ describe("macro sibling emission", () => {
 context C {
   aggregate Doc has ${NOTE} { title: string }
   enum DocKind { Z }
-}`);
+}
+language Domain { term Doc { plural: Docs } }
+`);
     expect(errors).toEqual([]);
     const kinds = contextOf(model, "C").members.filter(
       (m) => isEnumDecl(m) && m.name === "DocKind",
@@ -132,7 +136,9 @@ system S {
       aggregate Doc has ${NOTE} { title: string }
     }
   }
-}`);
+}
+language Domain { term Org { plural: Orgs } term Doc { plural: Docs } }
+`);
     const names = contextOf(model, "C").members.map((m) => (m as { name?: string }).name);
     expect(names).toContain("DocOrgKind");
   });
@@ -141,7 +147,9 @@ system S {
     const { model, diagnostics } = await parseString(`
 context C has ${CTX_SIBLING} {
   aggregate Doc { title: string }
-}`);
+}
+language Domain { term Doc { plural: Docs } }
+`);
     expect(diagnostics.map((d) => d.code)).toContain("loom.macro-escapes-host");
     expect([...AstUtils.streamAllContents(model)].some(isEnumDecl)).toBe(false);
   });
@@ -201,6 +209,8 @@ describe("unfold of a sibling-emitting marker macro", () => {
     title: string
   }
 }
+
+language Domain { term Doc { plural: Docs } }
 `;
     const { actions, uri } = await unfoldActions(source);
     expect(actions).toHaveLength(1);

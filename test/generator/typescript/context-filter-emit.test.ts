@@ -25,6 +25,8 @@ const SRC = `
       return r
     }
   }
+
+language Domain { term Doc { plural: Docs } }
 `;
 
 describe("typescript generator — capability filter (contextFilters)", () => {
@@ -81,7 +83,9 @@ describe("typescript generator — capability filter (contextFilters)", () => {
           return r
         }
       }
-    `,
+    
+language Domain { term Doc { plural: Docs } }
+`,
       "node",
     );
     const repo = files.get("sales/doc.repository.ts")!;
@@ -123,7 +127,9 @@ system T {
   storage pg { type: postgres }
   resource st { for: Sales, kind: state, use: pg }
   deployable d { platform: node, contexts: [Sales], dataSources: [st], serves: A, port: 4000 }
-}`;
+}
+language Domain { term Doc { plural: Docs } }
+`;
     const files = await generateSystemFiles(RETRIEVAL_SRC);
     const repo = files.get("d/sales/doc.repository.ts")!;
     expect(repo).toBeDefined();
@@ -154,7 +160,9 @@ system T {
   storage pg { type: postgres }
   resource st { for: Sales, kind: state, use: pg }
   deployable d { platform: node, contexts: [Sales], dataSources: [st], serves: A, port: 4000 }
-}`;
+}
+language Domain { term Doc { plural: Docs } }
+`;
     const repo = (await generateSystemFiles(NOFILTER_SRC)).get("d/sales/doc.repository.ts")!;
     // No capability filter → the retrieval keeps its bare criterion where.
     expect(repo).toMatch(/runByCategory[\s\S]*?\.where\(inCategoryCriterion\(c\)\)/);
@@ -168,7 +176,9 @@ system T {
         aggregate Plain { subject: string }
         criterion PlainsBySubject(s: string) of Plain = subject == s
       }
-    `,
+    
+language Domain { term Plain { plural: Plains } }
+`,
       "node",
     );
     const repo = files.get("sales/plain.repository.ts")!;
@@ -203,6 +213,8 @@ system Bank {
   resource ledgerState { for: Ledger, kind: state, use: pg }
   deployable api { platform: node, contexts: [Ledger], dataSources: [ledgerState], serves: LedgerApi, auth: required, port: 4000 }
 }
+
+language Domain { term Account { plural: Accounts } }
 `;
 
 describe("typescript generator — principal capability filter (DEBT-01)", () => {

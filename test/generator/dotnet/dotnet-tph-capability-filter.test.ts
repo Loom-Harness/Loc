@@ -79,6 +79,8 @@ const model = (criterionBody: string, platform = "dotnet"): string => `
     serves: none
     }
   }
+
+language Domain { term Vehicle { plural: Vehicles } term Car { plural: Cars } term Truck { plural: Trucks } term Sweep { plural: Sweeps } }
 `;
 
 const fileNamed = (files: Map<string, string>, suffix: string): string =>
@@ -141,7 +143,9 @@ describe(".NET TPH × capability filter", () => {
           serves: none
 }
       }
-    `);
+    
+language Domain { term Vehicle { plural: Vehicles } term Car { plural: Cars } }
+`);
     // The capability table refuses the pair (no behavioural fixture runs it);
     // the emitter output is pinned for the day one does.
     expect(errors(diags).map((d) => d.code)).toEqual(["loom.target-unsupported"]);
@@ -176,7 +180,9 @@ describe(".NET TPH × capability filter", () => {
           serves: none
 }
       }
-    `);
+    
+language Domain { term Vehicle { plural: Vehicles } term Car { plural: Cars } term Truck { plural: Trucks } term Sweep { plural: Sweeps } }
+`);
     expect(errors(diags)).toEqual([]);
     expect(fileNamed(files, "VehicleConfiguration.cs")).toContain(
       'builder.HasQueryFilter("Car_IsDeletedFilter", x => !(x is Car) || (!((Car)x).IsDeleted));',
@@ -211,7 +217,9 @@ describe(".NET TPH × capability filter", () => {
           serves: none
 }
       }
-    `);
+    
+language Domain { term Vehicle { plural: Vehicles } term Car { plural: Cars } term Truck { plural: Trucks } }
+`);
     expect(errors(diags)).toEqual([]);
     const dbCtx = fileNamed(files, "AppDbContext.cs");
     expect(dbCtx, "no filter is registered on a derived entity type").not.toMatch(
@@ -256,7 +264,9 @@ describe(".NET TPH × capability filter", () => {
           serves: none
 }
       }
-    `);
+    
+language Domain { term Org { plural: Orgs } term Vehicle { plural: Vehicles } term Car { plural: Cars } term Truck { plural: Trucks } term Sweep { plural: Sweeps } }
+`);
     const dbCtx = fileNamed(files, "AppDbContext.cs");
     expect(dbCtx, "the base's filter is registered on the root, unguarded").toContain(
       'modelBuilder.Entity<Vehicle>().HasQueryFilter("TenantIdFilter", x => x.TenantId == _currentUser.User.OperatingOrg);',

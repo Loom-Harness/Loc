@@ -41,7 +41,9 @@ function src(members: string): string {
       event Bumped { item: Item id }
       criterion Busy of Item = count > 10
       ${members}
-    }}}`;
+    }}}
+language Domain { term Item { plural: Items } }
+`;
 }
 
 function render(e: EffectIR): string {

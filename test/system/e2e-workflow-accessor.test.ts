@@ -75,6 +75,8 @@ const sys = (body: string, opts: { workflows?: string } = {}): string => `
       ${body}
     }
   }
+
+language Domain { term Order { plural: Orders } }
 `;
 
 const e2eOf = async (src: string): Promise<string> =>
@@ -347,6 +349,8 @@ describe("e2e workflow accessor — precedence", () => {
       expect(a.id).toBe(a.id)
     }
   }
+
+language Domain { term Order { plural: Orders } }
 `;
 
   it("an aggregate slug still wins, so no existing call changes meaning", async () => {

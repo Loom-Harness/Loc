@@ -365,7 +365,9 @@ describe("generate system with a chain", () => {
   storage pg { type: postgres }
   resource st { for: Sales, kind: state, use: pg }
   deployable api { platform: node  contexts: [Sales]  dataSources: [st]  serves: SalesApi  port: 3000 }
-}`;
+}
+language Domain { term Order { plural: Orders } }
+`;
   const V1 = model("label: string");
   const V2 = model("label: string  note: string?");
 
@@ -414,7 +416,9 @@ ${
 ${withCore ? "  api CoreApi has routes(of: Core)\n" : ""}  storage pg { type: postgres }
   resource wst { for: Wx, kind: state, use: pg }
 ${withCore ? "  resource cst { for: Cx, kind: state, use: pg }\n" : ""}  deployable api { platform: node  contexts: [${withCore ? "Wx, Cx" : "Wx"}]  dataSources: [${withCore ? "wst, cst" : "wst"}]  serves: [${withCore ? "WareApi, CoreApi" : "WareApi"}]  port: 3000 }
-}`;
+}
+language Domain { term Product { plural: Products } }
+`;
 
     it("is refused by the destructive gate, not silently dropped from the chain", async () => {
       // Mutation-checked: without `removedContextDeltas` the removal derives no
@@ -475,7 +479,9 @@ ${withCore ? "  resource cst { for: Cx, kind: state, use: pg }\n" : ""}  deploya
   storage pg { type: postgres }
   resource st { for: Sales, kind: state, use: pg }
   deployable api { platform: node  contexts: [Sales]  dataSources: [st]  serves: SalesApi  port: 3000 }
-}`;
+}
+language Domain { term Order { plural: Orders } term Board { plural: Boards } }
+`;
 
   it("records the runtime tables in the deployable's chain, the context's in its own", async () => {
     const chain = await recordChain([durable]);

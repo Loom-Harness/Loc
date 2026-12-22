@@ -115,7 +115,9 @@ describe(".NET in-process event dispatch emission", () => {
       ship.markTracked()
     }
   }
-}`;
+}
+language Domain { term Order { plural: Orders } term Shipment { plural: Shipments } term OrderFulfillment { plural: OrderFulfillments } }
+`;
     const onH = dotnetFile(
       await generateHosted(src),
       "Application/Workflows/OrderFulfillmentOnShipmentRequestedHandler.cs",

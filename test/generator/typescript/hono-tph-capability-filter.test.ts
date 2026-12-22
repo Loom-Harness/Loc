@@ -71,6 +71,8 @@ const hierarchy = (criterionBody: string): string => `
       payloadKg: int
     }
   }
+
+language Domain { term Vehicle { plural: Vehicles } term Car { plural: Cars } term Truck { plural: Trucks } }
 `;
 
 describe("TPH × capability filter (Hono/Drizzle)", () => {
@@ -139,7 +141,9 @@ describe("TPH × capability filter (Hono/Drizzle)", () => {
           tenant: user.tenantId
         }
       }
-    `);
+    
+language Domain { term Org { plural: Orgs } term Vehicle { plural: Vehicles } term Car { plural: Cars } term Truck { plural: Trucks } }
+`);
     for (const [file, table] of [
       ["d/db/repositories/car-repository.ts", "cars"],
       ["d/db/repositories/truck-repository.ts", "trucks"],

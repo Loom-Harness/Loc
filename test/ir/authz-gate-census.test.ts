@@ -757,6 +757,8 @@ system Mut {
     auth: required
   }
 }
+
+language Domain { term Widget { plural: Widgets } }
 `;
 
 const MUT_CASE = { key: "mutation/widget", file: "(inline)" };
@@ -893,6 +895,8 @@ system MutHandler {
     auth: required
   }
 }
+
+language Domain { term Widget { plural: Widgets } term Gadget { plural: Gadgets } }
 `;
 
 describe("authz gate census — routed handler reads", () => {

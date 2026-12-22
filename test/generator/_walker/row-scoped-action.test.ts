@@ -29,7 +29,9 @@ const DOMAIN = `
   }
   api ShopApi has routes(of: S)
   storage db { type: postgres }
-  resource st { for: C, kind: state, use: db }`;
+  resource st { for: C, kind: state, use: db }
+language Domain { term Customer { plural: Customers } }
+`;
 
 const PAGES = `
     page Rows {

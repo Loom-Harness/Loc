@@ -121,7 +121,9 @@ describe("Hono ERP-bundle generator regressions", () => {
           create(balance: money) { balance := balance }
         }
       }
-    `);
+    
+language Domain { term Ledger { plural: Ledgers } }
+`);
     const events = nodeFile(files, "domain/events.ts") ?? "";
     expect(events, "event uses Decimal").toContain("Decimal");
     expect(events, "Decimal is imported").toMatch(/import Decimal from "decimal\.js"/);
@@ -151,7 +153,9 @@ describe("Hono ERP-bundle generator regressions", () => {
           }
         }
       }
-    `);
+    
+language Domain { term Order { plural: Orders } }
+`);
     const test = nodeFile(files, "domain/order.test.ts") ?? "";
     const create = test.match(/Order\.create\([\s\S]*?\}\);/)?.[0] ?? "";
     expect(create, "create call located").not.toEqual("");
@@ -193,7 +197,9 @@ describe("Hono ERP-bundle generator regressions", () => {
           serves: none
 }
       }
-    `);
+    
+language Domain { term Contact { plural: Contacts } term PersonContact { plural: PersonContacts } }
+`);
     const repo = nodeFile(files, "db/repositories/personContact-repository.ts") ?? "";
     const del = repo.match(/async delete\([\s\S]*?\n {2}\}/)?.[0] ?? "";
     expect(del, "delete method located").not.toEqual("");

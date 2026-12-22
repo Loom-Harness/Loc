@@ -62,7 +62,9 @@ function grammarKeywords(): string[] {
  *  token as an identifier, not that the reference resolves). */
 const POSITIONS: Record<string, (k: string) => string> = {
   // aggregate/VO/event field name — `Property.name`
-  fieldName: (k) => `context C { aggregate A { ${k}: string } }`,
+  fieldName: (k) => `context C { aggregate A { ${k}: string } }
+language Domain { term A { plural: As } }
+`,
   // ...the SAME declaration, but not first in the body.  A member rule with a
   // trailing optional keyword clause (`FieldAccess`, the `TypeRef` union /
   // carrier suffixes, `check … message "…"`) swallows a following field NAMED
@@ -71,15 +73,25 @@ const POSITIONS: Record<string, (k: string) => string> = {
   // admissible that is only admissible when it happens to come first
   // (pairwise finding F4; closed by `src/language/soft-keyword-colon-guard.ts`).
   // A word must be declarable ANYWHERE in the body, not just at the top of it.
-  fieldNameAfterField: (k) => `context C { aggregate A { title: string\n ${k}: string } }`,
+  fieldNameAfterField: (k) => `context C { aggregate A { title: string\n ${k}: string } }
+language Domain { term A { plural: As } }
+`,
   // operation parameter name — `Parameter` -> `LooseName`
-  paramName: (k) => `context C { aggregate A { name: string\n operation op(${k}: string) { } } }`,
+  paramName: (k) => `context C { aggregate A { name: string\n operation op(${k}: string) { } } }
+language Domain { term A { plural: As } }
+`,
   // member read after a dot — `MemberName`
-  memberAccess: (k) => `context C { aggregate A { name: string\n derived d: string = this.${k} } }`,
+  memberAccess: (k) => `context C { aggregate A { name: string\n derived d: string = this.${k} } }
+language Domain { term A { plural: As } }
+`,
   // bare identifier in expression position — `NameRefIdent`
-  nameRef: (k) => `context C { aggregate A { name: string\n derived d: string = ${k} } }`,
+  nameRef: (k) => `context C { aggregate A { name: string\n derived d: string = ${k} } }
+language Domain { term A { plural: As } }
+`,
   // assignment / call statement target — `LValueIdent`
-  lValue: (k) => `context C { aggregate A { name: string\n operation op() { ${k} := 1 } } }`,
+  lValue: (k) => `context C { aggregate A { name: string\n operation op() { ${k} := 1 } } }
+language Domain { term A { plural: As } }
+`,
   // page/component reactive state field name — `StateFieldName`
   stateField: (k) => `system S { ui U { page P { state { ${k}: string } } } }`,
   // migration rename/backfill target — the migration `ColumnStep`'s field slot.
@@ -91,7 +103,9 @@ const POSITIONS: Record<string, (k: string) => string> = {
   // declare a field named `description` is not a guarantee if you can never
   // rename it, so this is a FLOOR position, not snapshot-only.
   migrationField: (k) =>
-    `context C { aggregate A { ${k}: string } }\nmigration "m" { A.${k} -> renamed }`,
+    `context C { aggregate A { ${k}: string } }\nmigration "m" { A.${k} -> renamed }
+language Domain { term A { plural: As } }
+`,
 };
 const POSITION_KEYS = Object.keys(POSITIONS).sort();
 
@@ -230,7 +244,9 @@ describe("keyword-as-identifier completeness (M-T5.18 Track B)", () => {
     // line) goes through `LValue`'s tail, not `MemberName`.
     const stmtBreaks: string[] = [];
     for (const k of slugs) {
-      const src = `context C { aggregate A { name: string\n operation op() { api.${k}.go() } } }`;
+      const src = `context C { aggregate A { name: string\n operation op() { api.${k}.go() } } }
+language Domain { term A { plural: As } }
+`;
       if (!(await parsesClean(src))) stmtBreaks.push(k);
     }
     expect(
@@ -251,7 +267,9 @@ describe("keyword-as-identifier completeness (M-T5.18 Track B)", () => {
         api.claims.update(c, { title: "y" })
         expect(api.claims.getById(c).title).toBe("y")
       }
-    }`);
+    }
+language Domain { term Claim { plural: Claims } }
+`);
     expect(doc.parseResult.parserErrors.map((e) => e.message)).toEqual([]);
   });
 

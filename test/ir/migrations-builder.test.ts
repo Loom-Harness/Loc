@@ -55,6 +55,8 @@ system Shop {
   deployable api { platform: node, contexts: [Orders], port: 3000, serves: none
 }
 }
+
+language Domain { term Order { plural: Orders } term OrderLine { plural: OrderLines } term Customer { plural: Customers } }
 `;
 
 async function loadShop() {
@@ -101,7 +103,9 @@ describe("schemaFromModule", () => {
         }
         deployable api { platform: node, contexts: [C], port: 3000, serves: none
 }
-      }`);
+      }
+language Domain { term Order { plural: Orders } term Fulfillment { plural: Fulfillments } }
+`);
     const snap = schemaFromModule(loom.systems[0]!.subdomains[0]!);
     const wf = snap.tables.find((t) => t.name === "fulfillments");
     expect(wf, "fulfillments workflow-state table").toBeDefined();
@@ -137,7 +141,9 @@ describe("schemaFromModule", () => {
         deployable api { platform: node, contexts: [Cost], port: 3000, serves: none
 }
       }
-    `);
+    
+language Domain { term Invoice { plural: Invoices } }
+`);
     const snap = schemaFromModule(loom.systems[0]!.subdomains[0]!);
     const invoice = snap.tables.find((t) => t.name === "invoices")!;
     const subtotal = invoice.columns.find((c) => c.name === "subtotal")!;
@@ -179,7 +185,9 @@ describe("schemaFromModule", () => {
         deployable api { platform: node, contexts: [Orders, Shipping], port: 3000, serves: none
 }
       }
-    `;
+    
+language Domain { term Order { plural: Orders } term Shipment { plural: Shipments } }
+`;
     const loom = await buildLoomModel(src);
     // The binding-aware resolver `buildMigrations` passes lands each context's
     // tables in its own schema — that per-context split is what makes the FK
@@ -743,7 +751,9 @@ system Shop {
   }
   deployable api { platform: node, contexts: [Orders], port: 3000, serves: none
 }
-}`;
+}
+language Domain { term Line { plural: Lines } term Tag { plural: Tags } }
+`;
 
   const buildBaselineAndNext = async () => {
     const oldLoom = await buildLoomModel(SRC("Order"));
@@ -839,7 +849,9 @@ system Shop {
 }
   deployable ship { platform: node, contexts: [Shipping], port: 3001, serves: none
 }
-}`;
+}
+language Domain { term Shipment { plural: Shipments } }
+`;
 
   const build = async () => {
     const oldLoom = await buildLoomModel(SRC("Order"));
@@ -915,6 +927,8 @@ system Shop {
 }
 }
 migration "rename-qty" { Order.qty -> quantity }
+
+language Domain { term Order { plural: Orders } }
 `;
 
   it("emits an explicit renameColumn (no drop) when a migration block renames a field", async () => {
@@ -973,6 +987,8 @@ system Reg {
   resource partiesState { for: Parties, kind: state, use: pg, inheritanceUsing: { Party: sharedTable } }
 }
 migration "rename-credit" { Customer.creditLimit -> creditCap }
+
+language Domain { term Party { plural: Parties } term Customer { plural: Customers } }
 `;
 
   it("routes a TPH concrete rename onto the base's shared table", async () => {
@@ -1050,6 +1066,8 @@ system Twin {
   deployable api { platform: node, contexts: [Ca], port: 3000, serves: none
 }
 }
+
+language Domain { term X { plural: Xs } term Y { plural: Ys } }
 `);
     const out = buildMigrations(loom.systems[0]!, memorySnapshotStore());
     expect(out.map((m) => `${m.chain}:${m.module}`)).toEqual(["deployable:api", "context:Ca"]);
@@ -1089,7 +1107,9 @@ describe("buildMigrations — workflow saga tables land in the context schema", 
   }
 } } api A has routes(of: M) storage pg { type: postgres }
   ${bind}
-  deployable api { platform: node contexts: [Ord] serves: A ${bind ? "dataSources: [ordState] " : ""}port: 3000 } }`;
+  deployable api { platform: node contexts: [Ord] serves: A ${bind ? "dataSources: [ordState] " : ""}port: 3000 } }
+language Domain { term Order { plural: Orders } term Tally { plural: Tallies } term Ledger { plural: Ledgers } }
+`;
 
   it("stamps the context schema on both saga tables (default snake(ctx))", async () => {
     const tables = await sagaSchemas(src("resource ordState { for: Ord, kind: state, use: pg }"));
@@ -1138,6 +1158,8 @@ system S {
   deployable second { platform: dotnet, contexts: [C], port: 3001, serves: none
 }
 }
+
+language Domain { term X { plural: Xs } }
 `);
     // Both deployables host C and both needsDb; declaration order wins.
     expect(loom.systems[0]!.subdomains[0]!.migrationsOwner).toBe("first");
@@ -1184,6 +1206,8 @@ system Shop {
   storage pg { type: postgres }
   resource ordersState { for: Orders, kind: state, use: pg, shape: { Cart: document } }
 }
+
+language Domain { term Cart { plural: Carts } term CartLine { plural: CartLines } term Customer { plural: Customers } }
 `;
 
 describe("schemaFromModule — document shape", () => {
@@ -1234,6 +1258,8 @@ system Shop {
   storage pg { type: postgres }
   resource ordersState { for: Orders, kind: state, use: pg, shape: { Cart: embedded } }
 }
+
+language Domain { term Cart { plural: Carts } term CartLine { plural: CartLines } term Customer { plural: Customers } }
 `;
 
   it("keeps the queryable root + one JSONB column per containment, no part table", async () => {
@@ -1271,6 +1297,8 @@ system Shop {
   deployable api { platform: dotnet, contexts: [Orders], dataSources: [cartsState], port: 5000, serves: none
 }
 }
+
+language Domain { term Cart { plural: Carts } }
 `);
     const sys = loom.systems[0]!;
     const migs = contextDeltas(sys, chainStore(sys));
@@ -1318,6 +1346,8 @@ system Shop {
   deployable api { platform: node, contexts: [Sales, Billing], port: 3000, serves: none
 }
 }
+
+language Domain { term Order { plural: Orders } }
 `);
     const diags = validateLoomModel(loom);
     const dup = diags.filter((d) => d.code === "loom.duplicate-table");
@@ -1344,6 +1374,8 @@ system Shop {
     dataSources: [salesState, billingState], port: 3000, serves: none
 }
 }
+
+language Domain { term Order { plural: Orders } }
 `);
     const diags = validateLoomModel(loom);
     expect(diags.filter((d) => d.code === "loom.duplicate-table")).toEqual([]);
@@ -1854,6 +1886,8 @@ system Shop {
 }
 }
 migration "add-status" { Order.status := quantity > 0 ? "open" : "pending" }
+
+language Domain { term Order { plural: Orders } }
 `;
 
   it("weaves a declared expression backfill into a NOT-NULL add — no --allow-destructive needed", async () => {
@@ -1972,6 +2006,8 @@ system Shop {
 }
 }
 migration "fixup" { sql "UPDATE orders SET status = 'x' WHERE status IS NULL" }
+
+language Domain { term Order { plural: Orders } }
 `;
 
   it("emits a sql step exactly once across generations (appliedDataMigrations)", async () => {
@@ -2015,6 +2051,8 @@ system Shop {
   deployable api { platform: node, contexts: [Orders], port: 3000, serves: none
 }
 }
+
+language Domain { term Order { plural: Orders } }
 `;
   const V2 = `
 system Shop {
@@ -2032,6 +2070,8 @@ migration "evolve" {
   Order.placedAt := now()
   sql "UPDATE orders SET state = lower(state)"
 }
+
+language Domain { term Order { plural: Orders } }
 `;
   async function gen(src: string, baseline: SchemaSnapshot | null) {
     const loom = await buildLoomModel(src);
@@ -2123,6 +2163,8 @@ system Fleet {
   resource regState { for: Reg, kind: state, use: pg, inheritanceUsing: { Party: sharedTable } }
 }
 migration "vendor-to-sponsor" { Vendor -> Sponsor }
+
+language Domain { term Party { plural: Parties } term Customer { plural: Customers } term Sponsor { plural: Sponsors } }
 `;
 
   it("renaming a TPH concrete rewrites its kind rows via a ledgered sqlExec", async () => {
@@ -2191,7 +2233,9 @@ system Fleet {
 }
   storage pg { type: postgres }
   resource regState { for: Reg, kind: state, use: pg, inheritanceUsing: { Vehicle: ownTable } }
-}`;
+}
+language Domain { term Vehicle { plural: Vehicles } term Truck { plural: Trucks } }
+`;
     const mig = await buildRename(TPC, "Car", "Sedan");
     expect(
       mig.steps.some((s) => s.op === "renameTable" && s.from === "cars" && s.to === "sedans"),
@@ -2215,7 +2259,9 @@ system Shop {
   resource ordersState { for: Orders, kind: state, use: pg, shape: { ${name}: document } }
   deployable api { platform: node, contexts: [Orders], port: 3000, serves: none
 }
-}`;
+}
+language Domain { term Customer { plural: Customers } }
+`;
     const mig = await buildRename(DOC, "Cart", "Basket");
     expect(
       mig.steps.some((s) => s.op === "renameTable" && s.from === "carts" && s.to === "baskets"),
@@ -2242,7 +2288,9 @@ system Shop {
   resource ordersState { for: Orders, kind: state, use: pg, shape: { ${name}: embedded } }
   deployable api { platform: node, contexts: [Orders], port: 3000, serves: none
 }
-}`;
+}
+language Domain { term Line { plural: Lines } term Customer { plural: Customers } }
+`;
     const mig = await buildRename(EMB, "Cart", "Basket");
     expect(
       mig.steps.some((s) => s.op === "renameTable" && s.from === "carts" && s.to === "baskets"),
@@ -2329,7 +2377,9 @@ system Shop {
   storage pg { type: postgres }
   resource ordersState { for: Orders, kind: state, use: pg, shape: { Cart: ${shape} } }
   deployable api { platform: node, contexts: [Orders], port: 3000, serves: none }
-}`;
+}
+language Domain { term Cart { plural: Carts } term Customer { plural: Customers } }
+`;
 
   const baselineFor = async (shape: string): Promise<SchemaSnapshot> => {
     const loom = await buildLoomModel(SHAPED(shape));
@@ -2422,7 +2472,9 @@ system Fleet {
   storage pg { type: postgres }
   resource regState { for: Reg, kind: state, use: pg, inheritanceUsing: { Party: ${layout} } }
   deployable api { platform: node, contexts: [Reg], port: 3000, serves: none }
-}`;
+}
+language Domain { term Party { plural: Parties } term Customer { plural: Customers } term Sponsor { plural: Sponsors } }
+`;
     const tph = await buildLoomModel(HIER("sharedTable"));
     const baseline: SchemaSnapshot = {
       ...schemaOfBound(tph.systems[0]!.subdomains[0]!),
@@ -2469,7 +2521,9 @@ system Shop {
   storage pg { type: postgres }
   resource ordersState { for: Orders, kind: state, use: pg, shape: { Cart: ${shape} } }
   deployable api { platform: node, contexts: [Orders], port: 3000, serves: none }
-}`;
+}
+language Domain { term Cart { plural: Carts } term Item { plural: Items } }
+`;
   const ORDER = "aggregate Order { cart: Cart id }\n     ";
 
   it("backs up the owned child tables too (parts + value collections) — none is dropped", async () => {
@@ -2584,6 +2638,8 @@ system Shop {
     }
   }
 }
+
+language Domain { term Order { plural: Orders } }
 `;
   const DECIMAL_SOURCE = MONEY_SOURCE.replace("total: money", "total: decimal");
 
@@ -2714,6 +2770,8 @@ system P {
   deployable api { platform: node, contexts: [Ord], port: 3000, serves: none
 }
 }
+
+language Domain { term Order { plural: Orders } }
 `;
   const VC_EVOLVED = VC_BASE.replace(
     "aggregate Order { note: string }",
@@ -2813,6 +2871,8 @@ system P {
   deployable api { platform: node, contexts: [C], port: 3000, serves: none }
 }
 ${extra}
+
+language Domain { term A { plural: As } }
 `;
   const BASE = src("name: string");
   const EVOLVED = src('name: string  status: string = "pending"');
@@ -3056,6 +3116,8 @@ system P {
   }
   deployable api { platform: node, contexts: [C], port: 3000, serves: none }
 }
+
+language Domain { term A { plural: As } term Leg { plural: Legs } }
 `;
     const prev = await snapOf(withPart("", ""));
     const steps = applyDestructivePolicy(
@@ -3599,6 +3661,8 @@ system M {
   deployable api { platform: node, contexts: [C], port: 3000, serves: none
 }
 }
+
+language Domain { term Part { plural: Parts } }
 `;
 
   it("carries the warning out of the derivation, with the migration still written", async () => {

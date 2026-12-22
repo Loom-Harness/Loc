@@ -213,6 +213,8 @@ system L {
     port: 4000
   }
 }
+
+language Domain { term Account { plural: Accounts } }
 `;
     const f = await generateSystemFiles(esCamel);
     const ctl = get(f, "/account_controller.ex");

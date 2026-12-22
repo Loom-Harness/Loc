@@ -198,6 +198,8 @@ system Sweep {
     serves: none
 }
 }
+
+language Domain { term StockItem { plural: StockItems } }
 `;
 
 describe("sequence.mmd participants", () => {

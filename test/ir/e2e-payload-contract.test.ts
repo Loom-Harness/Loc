@@ -388,7 +388,9 @@ describe("e2e payload — a CREATE result is the { id } envelope", () => {
           let c = api.customers.create({ name: "Acme", creditLimit: 1 })
           expect(c.name).toBe("Acme")
         }
-      }`;
+      }
+language Domain { term Party { plural: Parties } term Customer { plural: Customers } }
+`;
     const { model, errors } = await parseString(src);
     expect(errors).toEqual([]);
     const codes = validateLoomModel(toLoomModel(model))
@@ -479,7 +481,9 @@ const readSys = (body: string) => `
       let w = api.widgets.create({ code: "W" })
       ${body}
     }
-  }`;
+  }
+language Domain { term Party { plural: Parties } term Customer { plural: Customers } term Widget { plural: Widgets } term Board { plural: Boards } }
+`;
 
 async function readCodes(body: string): Promise<string[]> {
   const { model, errors } = await parseString(readSys(body));

@@ -109,7 +109,9 @@ system P {
   resource s { for: C, kind: state, use: primary }
   deployable api { platform: node  contexts: [C]  dataSources: [s]  serves: PApi  port: 3000 }
   deployable web { platform: web design: mantine  targets: api  ui: WebApp  port: 3001 }
-}`;
+}
+language Domain { term Thing { plural: Things } }
+`;
 
   it("pagedHandler + pagedRoute: the paged hook calls the projections route", async () => {
     const src = FIXTURE(", pagedRoute(of: MyThings)");

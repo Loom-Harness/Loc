@@ -107,6 +107,8 @@ system Shop {
   deployable api { platform: node  contexts: [Legal]  dataSources: [st]  port: 3000  serves: none }
 }
 ${migration}
+
+language Domain { term Contract { plural: Contracts } }
 `;
 
   it("renders the fallback as a CASE the SET NOT NULL can follow", async () => {

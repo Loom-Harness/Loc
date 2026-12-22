@@ -51,7 +51,9 @@ system M {
   storage pg { type: postgres }
   resource s { for: O, kind: state, use: pg }
   deployable api { platform: node { persistence: ${persistence} }  contexts: [O]  dataSources: [s]  serves: A  port: 8080 }
-}`;
+}
+language Domain { term Order { plural: Orders } term OrderBoard { plural: OrderBoards } }
+`;
 
 describe("MikroORM folded-projection read model", () => {
   it("emits a nullable-non-key read-model Row EntitySchema keyed by the correlation id", async () => {

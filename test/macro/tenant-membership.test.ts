@@ -29,7 +29,9 @@ system Mem {
       policy { write Org requires currentUser.tenantId == "root" }
     }
   }
-}`;
+}
+language Domain { term Org { plural: Orgs } }
+`;
 
 const READER = "policy MemberProfileReader(): bool = currentUser.email != null";
 
@@ -91,7 +93,9 @@ const HAND = `
             with organizationContext.org = m.tenantId { m.erase() }
           }
         }
-      }`;
+      }
+language Domain { term Member { plural: Members } term MemberErasure { plural: MemberErasures } term MemberEraseEverywhere { plural: MemberEraseEverywheres } }
+`;
 
 const MACRO = `
       ${READER}
@@ -165,7 +169,9 @@ describe("`membership using` — the `tenantMembership` macro", () => {
 context C {
   ${READER}
   aggregate Member is tenantOwned has tenantMembership(profileReaders: MemberProfileReader) { }
-}`);
+}
+language Domain { term Member { plural: Members } }
+`);
     expect(diagnostics.map((d) => d.code)).toContain("loom.tenant-membership-no-tenancy");
   });
 

@@ -113,6 +113,8 @@ system TenantRealtime {
     tenant: user.tenantId
   }
 }
+
+language Domain { term Order { plural: Orders } term Plan { plural: Plans } term Organization { plural: Organizations } }
 `;
 
 describe("realtime rooms — Hono (tenant-scoped delivery)", () => {
@@ -223,6 +225,8 @@ system RealtimeShop {
     port: 3001
   }
 }
+
+language Domain { term Order { plural: Orders } term Shipment { plural: Shipments } term OrderFulfillment { plural: OrderFulfillments } }
 `;
 
 describe("realtime SSE client — React", () => {
@@ -347,7 +351,9 @@ system Clin {
   resource state { for: Clinic, kind: state, use: primary }
   deployable d { platform: node  contexts: [Clinic]  dataSources: [state]  port: 4000  auth: required   serves: none
 }
-}`;
+}
+language Domain { term Visit { plural: Visits } }
+`;
 
   it("drops sensitive and masked fields from every frame", async () => {
     const files = await generateBackendFromSource(source, "node");

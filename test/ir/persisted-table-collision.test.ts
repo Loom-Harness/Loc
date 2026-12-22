@@ -139,7 +139,9 @@ system K {
   resource st { for: Ctx, kind: state, use: pg, inheritanceUsing: { Party: sharedTable, Asset: ownTable } }
   deployable api { platform: node, contexts: [Ctx], dataSources: [st], port: 3000, serves: none
 }
-}`;
+}
+language Domain { term Tag { plural: Tags } term Order { plural: Orders } term Line { plural: Lines } term Ledger { plural: Ledgers } term Party { plural: Parties } term Person { plural: Persons } term Asset { plural: Assets } term Truck { plural: Trucks } term OrderTotals { plural: OrderTotalses } }
+`;
 
 function agreement(loom: Awaited<ReturnType<typeof buildLoomModel>>): void {
   for (const sys of loom.systems) {

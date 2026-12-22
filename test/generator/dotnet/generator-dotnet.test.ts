@@ -353,7 +353,9 @@ describe(".NET generator", () => {
         resource st { for: Orders, kind: state, use: pg }
         deployable api { platform: dotnet  contexts: [Orders]  dataSources: [st]  serves: SalesApi  port: 8080 }
       }
-    `);
+    
+language Domain { term Order { plural: Orders } }
+`);
     const controller = dotnetFile(files, "api/Api/SalesApiRoutesController.cs")!;
     expect(controller).toContain("GetOrderByCode(");
     // `code` — a required filter. Without [BindRequired] a non-nullable string
@@ -397,7 +399,9 @@ describe(".NET generator", () => {
           }
         }
       }
-    `,
+    
+language Domain { term Order { plural: Orders } }
+`,
       "dotnet",
     );
 
@@ -872,7 +876,9 @@ describe(".NET generator", () => {
         }
     }
       }
-    `,
+    
+language Domain { term Customer { plural: Customers } term Order { plural: Orders } }
+`,
       "dotnet",
     );
 
@@ -961,7 +967,9 @@ describe(".NET generator", () => {
         }
     }
       }
-    `,
+    
+language Domain { term Ticket { plural: Tickets } }
+`,
       "dotnet",
     );
     const handler = dotnetFile(files, "Application/Workflows/OpenTicketHandler.cs")!;
@@ -993,7 +1001,9 @@ describe(".NET generator", () => {
         }
     }
       }
-    `,
+    
+language Domain { term Order { plural: Orders } }
+`,
       "dotnet",
     );
     const handler = dotnetFile(files, "Application/Workflows/PlaceAndConfirmHandler.cs")!;
@@ -1030,7 +1040,9 @@ describe(".NET generator", () => {
           }
         }
       }
-    `,
+    
+language Domain { term Order { plural: Orders } }
+`,
       "dotnet",
     );
     const handler = dotnetFile(files, "Application/Orders/Commands/AddLineHandler.cs")!;
@@ -1070,7 +1082,9 @@ describe(".NET generator", () => {
         }
     }
       }
-    `,
+    
+language Domain { term Order { plural: Orders } }
+`,
       "dotnet",
     );
     const handler = dotnetFile(files, "Application/Workflows/ChargeOrderHandler.cs")!;
@@ -1123,7 +1137,9 @@ describe(".NET generator", () => {
         }
     }
       }
-    `,
+    
+language Domain { term Customer { plural: Customers } }
+`,
       "dotnet",
     );
     expect(dotnetFile(files, "Application/Workflows/SerHandler.cs")!).toMatch(
@@ -1207,7 +1223,9 @@ describe(".NET generator", () => {
           serves: none
 }
       }
-    `;
+    
+language Domain { term Order { plural: Orders } }
+`;
 
     const SRC_NO_AUTH = `
       system Acme {
@@ -1225,7 +1243,9 @@ describe(".NET generator", () => {
           serves: none
 }
       }
-    `;
+    
+language Domain { term Order { plural: Orders } }
+`;
 
     it("emits Auth/* files when deployable opts in via `auth: required`", async () => {
       const files = await emitForAuthSystem(SRC_AUTH_REQUIRED);
@@ -1269,7 +1289,9 @@ describe(".NET generator", () => {
         deployable api { platform: dotnet contexts: [Orders] port: 8080 auth: required   serves: none
 }
       }
-    `;
+    
+language Domain { term Order { plural: Orders } }
+`;
 
     // The verifier's registration and its claim projection (`sub` → id, a
     // dotted claim path, a string-array claim, an absent non-string array
@@ -1366,7 +1388,9 @@ describe(".NET generator", () => {
         deployable api { platform: dotnet, contexts: [Orders], port: 8080, auth: required, serves: none
 }
       }
-    `;
+    
+language Domain { term Order { plural: Orders } }
+`;
 
     it("declares [ProducesResponseType(ProblemDetails, 403)] on guarded ops/workflows, not unguarded ones", async () => {
       const files = await emitForAuthSystem(SRC_GUARDED);
@@ -1504,7 +1528,9 @@ describe(".NET generator", () => {
           serves: none
 }
       }
-    `;
+    
+language Domain { term Order { plural: Orders } }
+`;
 
     it("`requires` is hoisted OUT of the aggregate into the command handler", async () => {
       const files = await emitForAuthSystem(SRC_REQUIRES);
@@ -1585,7 +1611,9 @@ describe(".NET generator", () => {
               body:  string
             }
           }
-        `,
+        
+language Domain { term Note { plural: Notes } }
+`,
         "dotnet",
       );
       // No validator files.
@@ -1614,7 +1642,9 @@ describe(".NET generator", () => {
               create(email: string) { email := email }
             }
           }
-        `,
+        
+language Domain { term User { plural: Users } }
+`,
         "dotnet",
       );
       const v = dotnetFile(files, "Application/Users/Commands/CreateUserCommandValidator.cs")!;
@@ -1631,7 +1661,9 @@ describe(".NET generator", () => {
               invariant email.matches("^[^@]+@.+$")
             }
           }
-        `,
+        
+language Domain { term User { plural: Users } }
+`,
         "dotnet",
       );
       const userClass = dotnetFile(files, "Domain/Users/User.cs")!;
@@ -1649,7 +1681,9 @@ describe(".NET generator", () => {
               private invariant username.length >= 3
             }
           }
-        `,
+        
+language Domain { term User { plural: Users } }
+`,
         "dotnet",
       );
       // No validator file for CreateUserCommand — the only rule is
@@ -1673,7 +1707,9 @@ describe(".NET generator", () => {
               create(fromTime: int, toTime: int) { fromTime := fromTime  toTime := toTime }
             }
           }
-        `,
+        
+language Domain { term Reservation { plural: Reservations } }
+`,
         "dotnet",
       );
       const v = dotnetFile(
@@ -1720,7 +1756,9 @@ describe(".NET generator", () => {
           deployable api { platform: dotnet  contexts: [Roster]  dataSources: [st]  port: 8080   serves: none
 }
         }
-      `);
+      
+language Domain { term Pokemon { plural: Pokemons } term Trainer { plural: Trainers } }
+`);
       const read = [...files]
         .filter(([p]) => p.endsWith(".cs"))
         .map(([, s]) => s)

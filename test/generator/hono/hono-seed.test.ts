@@ -36,6 +36,8 @@ const FIXTURE = `system AcmeSeed {
     port: 3000
   }
 }
+
+language Domain { term Product { plural: Products } }
 `;
 
 async function build(): Promise<Map<string, string>> {
@@ -125,7 +127,9 @@ describe("Hono seeding — raw explicit-id path", () => {
     storage primary { type: postgres }
     resource salesState { for: Sales, kind: state, use: primary }
     deployable api { platform: node contexts: [Sales] dataSources: [salesState] serves: A port: 3000 }
-  }`;
+  }
+language Domain { term Customer { plural: Customers } term Order { plural: Orders } }
+`;
 
   it("emits direct INSERTs via db.execute(sql.raw(...)) with explicit id + FK", async () => {
     const seed = find(await generateSystemFiles(RAW), /\/host\/seed\.ts$/);
@@ -166,7 +170,9 @@ describe("Hono seeding — the raw INSERT is schema-qualified", () => {
     storage primary { type: postgres }
     resource salesState { for: Sales, kind: state, use: primary }
     deployable api { platform: node contexts: [Sales] dataSources: [salesState] serves: A port: 3000 }
-  }`;
+  }
+language Domain { term Customer { plural: Customers } }
+`;
 
   it("qualifies the raw INSERT with the aggregate's dataSource schema", async () => {
     const files = await generateSystemFiles(RAW_WITH_SCHEMA);
@@ -198,7 +204,9 @@ describe("Hono seeding — event-sourced aggregate (M-T6.52)", () => {
     storage primary { type: postgres }
     resource bankLog { for: Bank, kind: eventLog, use: primary }
     deployable api { platform: node contexts: [Bank] dataSources: [bankLog] serves: A port: 3000 }
-  }`;
+  }
+language Domain { term Account { plural: Accounts } }
+`;
 
   it("appends the creation event through the domain create + repository save", async () => {
     const seed = find(await generateSystemFiles(ES), /\/host\/seed\.ts$/);

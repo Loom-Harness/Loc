@@ -48,7 +48,9 @@ const inPage = (body: string): string =>
       aggregate Order { reference: string  status: string }
     }
     ui U { page P { route: "/p" body: ${body} } }
-  }`;
+  }
+language Domain { term Order { plural: Orders } }
+`;
 
 describe("scaffold body-builders — AST → printable source", () => {
   it("scaffoldNewForm scaffolds the create-page body", () => {
@@ -222,7 +224,9 @@ describe("scaffoldOperations — per-operation modals", () => {
           ${members}
         }
       }
-    }`;
+    }
+language Domain { term Order { plural: Orders } }
+`;
 
   it("emits one Modal per public operation; first trigger is primary", async () => {
     const { model, errors } = await parseString(
@@ -349,7 +353,9 @@ describe("scaffold list/detail — internal & secret fields stay off the page", 
         }
       }
     }
-  `;
+  
+language Domain { term Widget { plural: Widgets } }
+`;
 
   it("scalarColumnsForAggregate drops internal + secret, keeps managed", async () => {
     const { model, errors } = await parseString(withAccessFields);
@@ -388,7 +394,9 @@ describe("scaffold list/detail — the optimistic-concurrency counter stays off 
         aggregate Release { name: string  version: int }
       }
     }
-  `;
+  
+language Domain { term Task { plural: Tasks } term Release { plural: Releases } }
+`;
 
   it("drops the spliced `rowVersion` from the list columns and detail rows", async () => {
     const { model, errors } = await parseString(src);
@@ -430,7 +438,9 @@ describe("scaffoldDetails — aggregate read view + related cards", () => {
           }
         }
       }
-    `);
+    
+language Domain { term Order { plural: Orders } term OrderLine { plural: OrderLines } }
+`);
     expect(errors).toEqual([]);
     const order = findNode(model, "Aggregate", "Order");
     const src = printExpr(scaffoldDetails(order));
@@ -471,7 +481,9 @@ describe("scaffoldDetails — aggregate read view + related cards", () => {
           }
         }
       }
-    `);
+    
+language Domain { term Order { plural: Orders } }
+`);
     expect(errors).toEqual([]);
     const order = findNode(model, "Aggregate", "Order");
     const src = printExpr(scaffoldDetails(order));
@@ -507,7 +519,9 @@ describe("scaffold instance builders — observable workflow pages", () => {
           create(o: Order id) { let x = 1 }
         }
       }
-    }`;
+    }
+language Domain { term Order { plural: Orders } term Fulfillment { plural: Fulfillments } }
+`;
 
   it("scaffoldInstanceList: correlation column links to detail, rest dispatch by type", async () => {
     const { model, errors } = await parseString(observable);
@@ -571,7 +585,9 @@ describe("scalarColumnsForAggregate — resolves columns from the aggregate AST"
           }
         }
       }
-    `);
+    
+language Domain { term Customer { plural: Customers } term Order { plural: Orders } }
+`);
     expect(errors).toEqual([]);
     const order = findNode(model, "Aggregate", "Order");
     expect(order, "Order aggregate should parse").toBeTruthy();

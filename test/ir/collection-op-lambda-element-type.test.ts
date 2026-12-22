@@ -26,6 +26,8 @@ const SRC = `
       entity OrderLine { price: money }
     }
   }
+
+language Domain { term Order { plural: Orders } term OrderLine { plural: OrderLines } }
 `;
 
 const asBinary = (e: ExprIR) => {
