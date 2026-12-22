@@ -109,7 +109,7 @@ import {
   unrecordedMigrations,
 } from "./migration-chain.js";
 import { migrationIntents, pendingMigrations, removedContextHosts } from "./migration-diff.js";
-import { buildMigrations, type MigrationWarning } from "./migrations-builder.js";
+import { buildMigrations, deltaRecords, type MigrationWarning } from "./migrations-builder.js";
 import { renderSystemOpenApi } from "./openapi.js";
 import { renderSystemReadme, SYSTEM_README_PATH } from "./readme.js";
 import { renderSmap } from "./smap.js";
@@ -785,7 +785,7 @@ function systemMigrations(
   // was settled when the generation was recorded, so the check diffs as if it
   // were and only asks whether anything is left to record.
   const drift = pendingMigrations(loom, chain, { allowDestructive: true });
-  const drifted = drift.filter((d) => d.steps.length > 0).map((d) => `${d.chain} ${d.module}`);
+  const drifted = drift.filter(deltaRecords).map((d) => `${d.chain} ${d.module}`);
   if (drifted.length > 0 && options.unrecordedChanges !== "render-chain") {
     throw new MigrationDriftError(drifted);
   }
