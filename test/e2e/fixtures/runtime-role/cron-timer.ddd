@@ -1,0 +1,40 @@
+// A `cron:` timer whose tick is carried only by an `ephemeral` channel: the
+// deployable has no outbox, no inbox and no `every:` claim, so no migration
+// chain lands in its own system schema.  The scheduler still creates its
+// watermark there at boot, as the owner, and reads and writes it as the
+// runtime role.
+system Reaping {
+  subdomain Ops {
+    context Orders has handlers {
+      aggregate Sweep has crud {
+        runId: string
+        firedAt: datetime
+      }
+
+      event SweepTick { sweep: Sweep id, at: datetime }
+      event SweepRan  { sweep: Sweep id, at: datetime }
+
+      channel Ticks { carries: SweepTick  retention: ephemeral }
+
+      workflow SweepRun persistedAs: eventLog {
+        sweep: Sweep id
+        firedAt: datetime
+        create(t: SweepTick) by t.sweep { emit SweepRan { sweep: t.sweep, at: t.at } }
+        apply(r: SweepRan) { firedAt := r.at }
+      }
+    }
+  }
+
+  storage pg { type: postgres }
+  resource opsState { for: Orders, kind: state, use: pg }
+  api OrdersApi has routes(of: Ops)
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Orders]
+    dataSources: [opsState]
+    serves: OrdersApi
+    port: 4000
+  }
+
+  timerSource sweep { for: SweepTick, cron: "*/5 * * * *" }
+}

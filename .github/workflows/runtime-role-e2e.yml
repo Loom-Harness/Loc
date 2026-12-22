@@ -28,12 +28,14 @@ on:
       - 'src/generator/sql-pg.ts'
       - 'src/generator/_persistence/**'
       - 'src/generator/typescript/emit/migrations.ts'
+      - 'src/platform/hono/shared/scheduler-builder.ts'
       - 'src/generator/_docker/**'
       - 'test/e2e/runtime-role.test.ts'
       - 'test/e2e/support/migration-evolution-harness.ts'
       - 'test/e2e/support/npm-install.ts'
       - 'test/fixtures/corpus/append-only.ddd'
       - 'test/fixtures/corpus/change-audited.ddd'
+      - 'test/e2e/fixtures/runtime-role/**'
       - '.github/workflows/runtime-role-e2e.yml'
   workflow_dispatch:
 
