@@ -2346,8 +2346,22 @@ system S {
   // pipeline) were missing from the rule entirely: feliz crashed codegen with a
   // raw `Error`, flutter emitted a placeholder app at exit 0.
   "loom.feliz-deployable-missing-ui": spaMissingUi("feliz"),
+  "loom.field-exposed": `
+system S {
+  user { id: string  role: string }
+  subdomain M { context C has handlers {
+    aggregate P has crud { ssn: string exposed mask unless currentUser.role == "hr" }
+  } }
+  storage pg { type: postgres }
+  resource st { for: C, kind: state, use: pg }
+  deployable api { platform: node contexts: [C] dataSources: [st] port: 8080 auth: required }
+}`,
+  "loom.field-exposed-without-mask": `
+context C {
+  aggregate P { ssn: string exposed }
+}`,
   // An event's own masked field on a channel bound to a broker: published in
-  // the clear, so a warning.
+  // the clear, so refused.
   "loom.field-mask-event-broker": `
 system S {
   roles { hr }

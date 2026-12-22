@@ -307,7 +307,7 @@ export const messages = {
     `'${p.aggregate}.${p.field}' is masked, but its applier assigns it from ` +
     `'${p.event}.${p.eventField}', which carries no mask: the event answers that value in ` +
     `clear on '${p.aggregate}'s event stream (\`events(id)\`). Give '${p.event}.${p.eventField}' ` +
-    `the same \`mask unless\` if the value is sensitive.`,
+    `the same \`mask unless\`, or write \`exposed\` on '${p.aggregate}.${p.field}' to accept it.`,
   // ----------------------------------------------------------------------
   // reactors: src/ir/validate/checks/reactor-principal-checks.ts and the reactor routing checks
   // ----------------------------------------------------------------------
