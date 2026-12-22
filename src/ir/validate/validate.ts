@@ -77,6 +77,7 @@ import { validateReservedSurfaces } from "./checks/reserved-surfaces.js";
 import { validateResourceOpPlacement } from "./checks/resource-op-positions.js";
 import { validateResourceReadGates } from "./checks/resource-read-gate-checks.js";
 import { validateResponseRecords } from "./checks/response-record-checks.js";
+import { validateRowRuledEvents } from "./checks/row-ruled-event-checks.js";
 import { validateSavePreconditions } from "./checks/save-precondition-checks.js";
 import { validateSensitiveFlow } from "./checks/sensitive-flow-checks.js";
 import {
@@ -551,6 +552,7 @@ export function validateLoomModel(
   // Migration table steps: the target resolves, unambiguously, and a move
   // between modules stays within one database.
   validateTableSteps(loom, diags);
+  validateRowRuledEvents(loom, diags);
   // A declared migration block on a SELF-PROVISIONING persistence adapter
   // (dapper / mikroorm): both skip the phase-⑨ chain entirely, so the step
   // would silently no-op (dapper) or drop+add the column (mikroorm).

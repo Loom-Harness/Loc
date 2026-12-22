@@ -196,7 +196,10 @@ export type PostFreezeConstruct =
   /** A create param naming no field that the create's body reads: input only,
    *  carried on the request and never stored (`inputOnlyCreateParams`,
    *  `src/ir/plan/input-only-create.ts`). */
-  | "param:inputOnly@create";
+  | "param:inputOnly@create"
+  /** A broadcast event of a row-ruled source: a browser receives only its
+   *  name and source id (`src/ir/plan/row-ruled-events.ts`). */
+  | "realtime:rowRuledNotice@channel";
 
 /** Every post-freeze construct, in a stable order. */
 export const POST_FREEZE_CONSTRUCTS: readonly PostFreezeConstruct[] = [
@@ -242,6 +245,7 @@ export const POST_FREEZE_CONSTRUCTS: readonly PostFreezeConstruct[] = [
   "decl:port@context",
   "key:ignoringTenant@unique",
   "param:inputOnly@create",
+  "realtime:rowRuledNotice@channel",
 ];
 
 /** Pack primitive-template ids a post-freeze primitive adds.  A frozen pack

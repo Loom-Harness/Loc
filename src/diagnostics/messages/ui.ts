@@ -25,6 +25,8 @@ export const segments = [
 ] as const;
 
 export const messages = {
+  "loom.ui-listener-row-ruled-field": (p: { ui: unknown; event: unknown; field: unknown }) =>
+    `ui '${p.ui}' reads '${p.field}' of '${p.event}', whose source has a row rule: not every signed-in user may read that row, so the browser receives a notice with no payload. Show text that reads no field, or \`refetch(<Aggregate>)\` and read the row through the page.`,
   "loom.ui-listener-internal-event": (p: { event: unknown }) =>
     `a ui is outside every context, so it listens only to published events: declare '${p.event}' as \`published event\`.`,
   "loom.ui-listener-uncarried": (p: { event: unknown }) =>

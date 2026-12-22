@@ -31,6 +31,7 @@
 import { barrel, obsModule } from "../../../generator/typescript/layout.js";
 import { DELIVERY_ENVELOPE as D } from "../../../ir/plan/delivery.js";
 import { realtimeFrameOmittedFields } from "../../../ir/plan/mask-points.js";
+import { rowRuledEvents } from "../../../ir/plan/row-ruled-events.js";
 import type { EnrichedBoundedContextIR, SystemIR } from "../../../ir/types/loom-ir.js";
 import { realtimeEventTypes } from "../../../ir/util/channels.js";
 import { type RealtimeRoomPlan, realtimeRoomPlan } from "../../../ir/util/realtime-rooms.js";
@@ -44,6 +45,13 @@ export function buildRealtimeFile(
   const typeList = types.map((t) => JSON.stringify(t)).join(", ");
   const plan = realtimeRoomPlan(ctx, sys);
   const redacted = realtimeFrameOmittedFields(ctx, new Set(types));
+  // A row-ruled source's event is a notice: its name and the source's id.
+  for (const [name, ids] of rowRuledEvents(ctx)) {
+    const event = ctx.events.find((e) => e.name === name);
+    if (!event || !types.includes(name)) continue;
+    const drop = event.fields.map((f) => f.name).filter((f) => !ids.includes(f));
+    if (drop.length > 0) redacted[name] = drop;
+  }
   // A context with no tenant-owned aggregate keeps the v1 broadcast wire
   // byte-for-byte (fixture-gated) — rooms buy nothing when there is no
   // tenant key to scope by.

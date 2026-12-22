@@ -1642,6 +1642,29 @@ The validator surfaces a friendly diagnostic for any disallowed use.
 > the OIDC authorization-code handshake when an `auth { oidc { … } }` block
 > is present.
 
+## Row rules leaving the aggregate
+
+An aggregate with an `own` rule, or a `local` rule narrowed by `when` or
+`where`, has rows some users of the same org may not read. Two paths would
+carry such a row past its rule:
+
+```ddd
+policy { allow local on Quote as q when currentUser.role == customer where q.customer == currentUser.customerId }
+ui Web {
+  on Sales.QuoteAccepted(e) { toast("A quote was accepted")  refetch(Quote) }  // allowed
+}
+```
+
+- **A browser push** of an event such an aggregate raises carries the event's
+  name and the source's id only; a ui listener reading a field of it is
+  `loom.ui-listener-row-ruled-field`. A frozen backend refuses a broadcast
+  channel carrying such an event.
+- **A folded projection** over such an event is
+  `loom.projection-row-ruled-source`. A query-time projection reads under the
+  source's rules.
+
+A workflow's events are its own: its gates decide.
+
 ## .NET (ASP.NET Core + Mediator)
 
 When a deployable opts in via `auth: required`, the .NET generator
