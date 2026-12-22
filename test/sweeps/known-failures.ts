@@ -147,12 +147,6 @@ export const KNOWN_FAILURES: readonly KnownFailure[] = [
     cells: ["return/{workflow,startedWorkflow}.aggregateOrError"],
   },
   {
-    issue: "#7928",
-    what: "a deployable that stores nothing imports a migration runner it does not have",
-    error: /host\/app\.ts:\d+ TS(?:2307 .*platform\/migrate|7006 Parameter 'db')/,
-    cells: ["return/noTable.queryHandler"],
-  },
-  {
     issue: "#7927",
     what: "two contexts' projections or domain services share a name",
     error:
@@ -205,6 +199,109 @@ export const KNOWN_FAILURES: readonly KnownFailure[] = [
     ],
   },
 
+  // ── Node on MikroORM: the behavioural corpus ───────────────────────────
+  {
+    issue: "#7799",
+    what: "a folded projection exports a row type named like the entity it imports",
+    error: /host\/projections\.ts:\d+ TS2440 .*Row'/,
+    cells: [
+      "corpus/{acronym-names,channels-broker-projection,channels-broker-relay-fold,delivered-event}",
+      "corpus/{event-org,mask-reads,multitenancy,projection,projection-explicit-dispatcher}",
+      "corpus/{projection-fold-initial-values,projection-fold-isolation,projection-fold-statements}",
+      "corpus/{projection-implicit-sub,projection-valueobject-row,read-gates,shareable}",
+    ],
+  },
+  {
+    issue: "#7934",
+    what: "a fold reads a seeded count off a row that types it nullable",
+    error: /(?:host\/projections|routes)\.ts:\d+ TS18047 /,
+    cells: ["corpus/{event-org,mask-reads,multitenancy,projection-fold-statements}"],
+  },
+  {
+    issue: "#7794",
+    what: "a value-object list is a required property of a row the insert does not give it",
+    error: /repository\.ts:\d+ TS2345 .*RequiredEntityData</,
+    cells: [
+      "corpus/{contained-part-removal,datetime-wire,decimal-call-reductions,empty-list-ternary}",
+      "corpus/{guarded-not-null,list-equality,money-ops,shadowed-runtime-names,vo-id-reference}",
+      "corpus/{value-collections,value-collection-copy,value-collection-invariants}",
+      "corpus/value-collection-op-param",
+    ],
+  },
+  {
+    issue: "#7934",
+    what: "the membership lookup names its entity by a string",
+    error: /host\/app\.ts:\d+ TS2345 .*'EntityName</,
+    cells: [
+      "corpus/{effective-permissions,registry-founded,support-cause,tenant-membership}",
+      "corpus/{tenant-source,tenant-source-path}",
+    ],
+  },
+  {
+    issue: "#7934",
+    what: "an aggregated money column is read from a row typed `unknown`",
+    error: /host\/query-projections\.ts:\d+ TS2345 .*parameter of type 'Value'/,
+    cells: [
+      "corpus/{projection-agg-filters,projection-aggregation,projection-groupby}",
+      "corpus/projection-tph-source",
+    ],
+  },
+  {
+    issue: "#7931",
+    what: "a repository read types a `money` or `decimal` parameter as a string",
+    error:
+      /(?:routes|query-projections)\.ts:\d+ TS2345 Argument of type '(?:Decimal|number)' .* type 'string'/,
+    cells: ["corpus/{intrinsics,money-nullable,projection-params,scaffold-projection-params}"],
+  },
+  {
+    issue: "#7931",
+    what: "a repository read types an optional parameter as required",
+    error: /dispatch\.ts:\d+ TS2345 .*'OrgId \| null'/,
+    cells: ["corpus/tenant-links-sharing"],
+  },
+  {
+    issue: "#7931",
+    what: "an enum list is read back as a `string[]`",
+    error: /repository\.ts:\d+ TS2322 Type 'string\[\]' is not assignable to type 'Skill\[\]'/,
+    cells: ["corpus/enum-collection"],
+  },
+  {
+    issue: "#4321",
+    what: "a `File` property is a string",
+    error: /repository\.ts:\d+ TS23(?:22|52) .*url: string/,
+    cells: ["corpus/file-download"],
+  },
+  {
+    issue: "#7934",
+    what: "a workflow answers its saga row through a cast the row class does not allow",
+    error: /host\/workflows\.ts:\d+ TS2352 .*'HoldRow'/,
+    cells: ["corpus/{workflow-expected-failure,workflow-tx-continuation}"],
+  },
+  {
+    issue: "#7934",
+    what: "a fresh saga row leaves out an optional state field",
+    error: /host\/workflows\.ts:\d+ TS2345 .*'FulfilmentRow/,
+    cells: ["corpus/projection-implicit-sub"],
+  },
+  {
+    issue: "#7934",
+    what: "a record handler writes its provenance rows through drizzle's `schema`",
+    error: /dispatch\.ts:\d+ TS2(?:304 Cannot find name 'schema'|339 Property 'values')/,
+    cells: ["corpus/provenance"],
+  },
+  {
+    issue: "#7934",
+    what: "an entity part's row class is named like a value object",
+    error: /repository\.ts:\d+ TS2300 Duplicate identifier 'LineRow'/,
+    cells: ["corpus/admitted-type-names"],
+  },
+  {
+    issue: "#4213",
+    what: "a field named `constructor` breaks the row class, and so all that reads it",
+    error: /(?:host\/entities|lexicon\/keywords\.repository)\.ts:\d+ TS/,
+    cells: ["corpus/target-reserved-words"],
+  },
+
   // ── React on shadcn ─────────────────────────────────────────────────────
   {
     issue: "#7434",
@@ -222,11 +319,7 @@ export const KNOWN_FAILURES: readonly KnownFailure[] = [
     issue: "#4008",
     what: "the api module names a success record it does not declare",
     error: /src\/api\/h\.ts:\d+ TS(?:2304|2552) Cannot find name 'OkResponse'/,
-    cells: [
-      "react/unionPayloadField.*.{plain,list}",
-      "react/unionPayloadField.{File,date,datetime,decimal,enum,guid,id,int,json,long,money,string}.opt",
-      "react/unionPayloadField.{vo,voMoney,voNest}.opt",
-    ],
+    cells: ["react/unionPayloadField.*.*"],
   },
   {
     issue: "#7864",
@@ -246,15 +339,6 @@ export const KNOWN_FAILURES: readonly KnownFailure[] = [
     cells: ["react/*.enum.opt"],
   },
   {
-    issue: "#4016",
-    what: "a row of a value-object list renders the value object it holds as text",
-    error: /TS2322 Type 'string' is not assignable to type '\{ amount/,
-    cells: [
-      "react/{aggregateField,partField,unionPayloadField,operationParam}.voNest.list",
-      "react/{operationReturn,workflowParam,queryProjection}.voNest.list",
-    ],
-  },
-  {
     issue: "#7864",
     what: "the projections client names a schema it does not declare",
     error: /src\/api\/projections\.ts:\d+ TS2304 Cannot find name '\w+Schema'/,
@@ -268,8 +352,8 @@ export const KNOWN_FAILURES: readonly KnownFailure[] = [
   },
   {
     issue: "#7864",
-    what: "the edit form of a value object is given an absent id",
-    error: /detail\.tsx:\d+ TS2322 .*'undefined' is not assignable to type 'string'/,
-    cells: ["react/valueObjectField.id.opt"],
+    what: "a link on a detail or instance page is given an absent id",
+    error: /(?:detail|instances)\.tsx:\d+ TS2322 .*'undefined' is not assignable to type 'string'/,
+    cells: ["react/{valueObjectField,workflowState}.id.opt"],
   },
 ];

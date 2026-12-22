@@ -20,6 +20,7 @@ import {
   returnCells,
   storageCells,
 } from "./axes.js";
+import { corpusIds, sweepCorpus } from "./corpus.js";
 import { type Outcome, sweep, sweepNames } from "./harness.js";
 import { KNOWN_FAILURES } from "./known-failures.js";
 import { disagreements, expand } from "./register.js";
@@ -52,6 +53,10 @@ export function describeCompileSweeps(shard: number, shards: number): void {
             "node",
           ),
         );
+      }, 900_000);
+
+      it("node on MikroORM: the behavioural corpus", async () => {
+        agrees(await sweepCorpus(corpusIds().filter(mine)));
       }, 900_000);
 
       it("React on shadcn: types in the positions a page renders", async () => {

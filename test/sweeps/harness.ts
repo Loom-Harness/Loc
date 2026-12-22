@@ -71,7 +71,7 @@ const shared = (text: string): string => {
 };
 
 /** The files of the deployable directory `dir`. */
-function projectOf(files: ReadonlyMap<string, string>, dir: string): Map<string, string> {
+export function projectOf(files: ReadonlyMap<string, string>, dir: string): Map<string, string> {
   const out = new Map<string, string>();
   for (const [f, text] of files)
     if (f.startsWith(`${dir}/`)) out.set(f.slice(dir.length + 1), shared(text));
@@ -107,8 +107,17 @@ export async function sweep(
   });
 }
 
+/** Packages that declare ambient names.  `TypeChecker` refuses a program where
+ *  only some projects import one, so those projects get a program of their own. */
+const AMBIENT_PACKAGES = ["@mikro-orm/", "@aws-sdk/client-s3", "@aws-sdk/client-ses", "vitest"];
+
+const worldOf = (p: Project): string => {
+  const sources = [...p.files].flatMap(([f, text]) => (/(?<!\.config)\.ts$/.test(f) ? [text] : []));
+  return AMBIENT_PACKAGES.filter((a) => sources.some((t) => t.includes(`from "${a}`))).join(" ");
+};
+
 /** Project id → its type errors; a project with none is absent. */
-function typeErrors(
+export function typeErrors(
   projects: readonly Project[],
   kind: ProjectKind,
   batch: number,
@@ -118,22 +127,23 @@ function typeErrors(
   const add = (id: string, error: string): void => {
     out.set(id, [...(out.get(id) ?? []), error]);
   };
-  // MikroORM's packages declare ambient names drizzle's do not, so the two are
-  // never one program (`TypeChecker` would refuse them).
-  const [mikro, rest] = [true, false].map((want) =>
-    projects.filter((p) => p.files.has("mikro-orm.config.ts") === want),
-  ) as [Project[], Project[]];
-  if (mikro.length > 0 && rest.length > 0)
-    return new Map([...typeErrors(mikro, kind, batch), ...typeErrors(rest, kind, batch)]);
+  const worlds = new Map<string, Project[]>();
+  for (const p of projects) {
+    const world = worldOf(p);
+    worlds.set(world, [...(worlds.get(world) ?? []), p]);
+  }
   const checker = new TypeChecker(kind);
   try {
     checker.install(projects);
     for (const p of projects) {
       for (const i of checker.undeclaredImports(p)) add(p.id, `undeclared package: ${i}`);
     }
-    for (let i = 0; i < projects.length; i += batch) {
-      for (const e of checker.check(projects.slice(i, i + batch))) {
-        add(e.id, `${e.file}:${e.line} TS${e.code} ${e.message}`);
+    for (const world of worlds.values()) {
+      checker.newWorld();
+      for (let i = 0; i < world.length; i += batch) {
+        for (const e of checker.check(world.slice(i, i + batch))) {
+          add(e.id, `${e.file}:${e.line} TS${e.code} ${e.message}`);
+        }
       }
     }
   } finally {

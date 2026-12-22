@@ -135,6 +135,13 @@ export class TypeChecker {
     this.ts = createRequire(path.join(root, "package.json"))("typescript") as typeof TS;
   }
 
+  /** Start on projects with other ambient declarations.  The install and the
+   *  parsed libraries carry over; a verdict reached under the old ones does not. */
+  newWorld(): void {
+    this.ambient = undefined;
+    this.clean.clear();
+  }
+
   /** The module specifiers a file names: imports, re-exports, `import("x")`
    *  calls and `import("x").T` types. */
   private specifiers(text: string): readonly string[] {

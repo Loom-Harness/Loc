@@ -112,6 +112,14 @@ describe("a declaration that reaches past its importers", () => {
     ).toThrow(/one program has one global scope/);
   });
 
+  it("does not carry a verdict into the next world", () => {
+    const c = checker();
+    const declares = { ...shared, ...ambient["declare global"] };
+    expect(c.check([project("declares", declares)])).toEqual([]);
+    c.newWorld();
+    expect(c.check([project("bare", shared)]).map((e) => e.code)).toEqual([2304]);
+  });
+
   it("is refused when it comes with a package one project imports", () => {
     const uses = project("uses", { "src/a.ts": 'import "vitest";\nexport const x = 1;\n' });
     const not = project("not", { "src/a.ts": "export const x = 1;\n" });

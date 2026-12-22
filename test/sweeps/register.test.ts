@@ -11,6 +11,7 @@ import {
   returnCells,
   storageCells,
 } from "./axes.js";
+import { corpusIds } from "./corpus.js";
 import { generate } from "./harness.js";
 import { KNOWN_FAILURES } from "./known-failures.js";
 import { isTypeSlot, NAME_SLOTS, nameModel } from "./names.js";
@@ -71,13 +72,14 @@ describe("the known-failure register", () => {
   });
 
   it("names an issue per group and only cells that exist", () => {
+    const ids = [...CELLS.map((c) => c.id), ...corpusIds()];
     for (const k of KNOWN_FAILURES) {
       expect(k.issue, k.what).toMatch(/^#\d+$/);
       for (const pattern of k.cells.flatMap(expand)) {
         const name = /^name\/(\w+)\.\w+$/.exec(pattern);
         const known = name
           ? name[1]! in NAME_SLOTS
-          : CELLS.some((c) => groupsOf([{ ...k, cells: [pattern] }], c.id).length > 0);
+          : ids.some((id) => groupsOf([{ ...k, cells: [pattern] }], id).length > 0);
         expect(known, `${k.issue}: ${pattern}`).toBe(true);
       }
     }
