@@ -1,6 +1,7 @@
 import type { AggregateMember, NamedType, TypeRef } from "../../language/generated/ast.js";
 import {
   assignStmt,
+  callStmt,
   callExpr,
   carryTarget,
   create,
@@ -130,8 +131,19 @@ export default defineMacro({
       ...gate(),
       ...fields.map((f) => assignStmt(f.name, nameRef(f.name))),
     ];
+    // `update` is a partial update, and says so: `patch(…)` writes the
+    // fields the request carried and leaves the rest.
+    const patch =
+      updateFields.length > 0
+        ? [
+            callStmt(
+              ["patch"],
+              updateFields.map((f) => nameRef(f.name)),
+            ),
+          ]
+        : [];
     const members: AggregateMember[] = [
-      operation("update", updateParams, assignBody(updateFields)),
+      operation("update", updateParams, [...gate(), ...patch]),
     ];
     if (!args.updateOnly) {
       // Canonical create: the create surface keeps `immutable` fields

@@ -24,6 +24,7 @@ import type {
   Statement,
   Unique,
 } from "../../language/generated/ast.js";
+import { isPatchStmt } from "../../language/patch-stmt.js";
 import {
   isContainment,
   isDerivedProp,
@@ -357,6 +358,7 @@ export function lowerOperation(op: Operation, outer: Env): OperationIR {
     ];
   }
   ir.origin = originFor(op);
+  if (op.body.some(isPatchStmt)) ir.patch = true;
   return ir;
 }
 

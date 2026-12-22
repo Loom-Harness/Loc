@@ -196,7 +196,10 @@ export type PostFreezeConstruct =
   /** A create param naming no field that the create's body reads: input only,
    *  carried on the request and never stored (`inputOnlyCreateParams`,
    *  `src/ir/plan/input-only-create.ts`). */
-  | "param:inputOnly@create";
+  | "param:inputOnly@create"
+  /** An `update` with `patch(…)` whose body does more than gates and the
+   *  patch: the frozen backends' update seam runs the patch alone. */
+  | "stmt:patch@operationBody";
 
 /** Every post-freeze construct, in a stable order. */
 export const POST_FREEZE_CONSTRUCTS: readonly PostFreezeConstruct[] = [
@@ -242,6 +245,7 @@ export const POST_FREEZE_CONSTRUCTS: readonly PostFreezeConstruct[] = [
   "decl:port@context",
   "key:ignoringTenant@unique",
   "param:inputOnly@create",
+  "stmt:patch@operationBody",
 ];
 
 /** Pack primitive-template ids a post-freeze primitive adds.  A frozen pack

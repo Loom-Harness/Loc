@@ -611,8 +611,7 @@ aggregate Order {
   }
 
   operation update(subject: string, total: decimal) {
-    subject := subject
-    total := total
+    patch(subject, total)
   }
 
   destroy {}
@@ -691,21 +690,41 @@ aggregate.update((body.title === undefined ? aggregate.title : body.title), (bod
 aggregate.Update((command.PatchedKeys.Contains("title") ? command.Title : aggregate.Title), (command.PatchedKeys.Contains("note") ? command.Note : aggregate.Note));
 ```
 
-The rule is the operation's shape, not the macro: an `update` whose body only
-assigns each parameter to the same-named field is a merge patch, so the
-`crud` update keeps it after `unfold`, and a hand-written `update` of that
-shape gets it too. Every other operation is a command whose required
-parameters are required. A rule the request validates (an `invariant` over the
-update's fields) is checked there only when the patch carries every field it
-reads; otherwise the operation judges the merged state.
+`patch(…)` in the body is what makes an `update` partial, so `has crud`
+prints it, and it stays partial after `unfold`:
+
+```ddd
+// written by `has crud`
+operation update(title: string, note: string?) {
+  patch(title, note)
+}
+// written by `has handlers`: load and call
+commandHandler UpdateMemo(cmd: UpdateMemoCommand) {
+  let o = Memo.get(cmd.id)
+  o.update(cmd)
+}
+```
+
+Gates, events and masks written on `update` therefore hold for every caller, the
+route included. An `update` that assigns the parameters itself (`title := title`)
+is a plain command: every required parameter is required.
+
+A `commandHandler` passes a `command` to the update **whole** (`o.update(cmd)`):
+its fields go to the same-named parameters, the row's id aside, and which of
+them the request carried goes with them. A parameter the record has no field for
+keeps the row's value. Passing an optional field on its own
+(`o.update(cmd.note)`) is refused, because it reads `null` both when the request
+left it out and when it sent `null`. A call with values passes them, and a named
+call may leave parameters out to keep them: `o.update(title: "x")`.
+
+A rule the request validates (an `invariant` over the update's fields) is checked
+there only when the patch carries every field it reads; otherwise the operation
+judges the merged state.
 
 A route that reaches a handler (`api X has routes(of: S)` with
-`context … has handlers`) answers the same way, decided by the
-request record the handler takes: the body is the derived route's own request
-(`Create<Agg>Request`, `<Op><Agg>Request`) with its field rules and its NUL-byte
-refusal, and a handler that passes the update record's fields to the merge-patch
-`update` takes the patch too. A handler that reads the record any other way
-keeps every field required.
+`context … has handlers`) takes the request record the handler takes: its field
+rules and its NUL-byte refusal, and a field passed on to the update through the
+whole record may be left out.
 
 Pass `has crud(updateOnly: true)` to emit only `update` — no
 canonical `create`/`destroy`.  Use it when another macro owns the
@@ -772,7 +791,7 @@ create(sku: string) requires CatalogManager() {
 }
 
 operation update(sku: string) requires CatalogManager() {
-  sku := sku
+  patch(sku)
 }
 
 destroy requires CatalogManager() {

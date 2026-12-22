@@ -151,6 +151,27 @@ A `domainService` may run read-only queries against its OWN context's repositori
 
 Modifiers: `extern` emits only the gates and hands the business decision to a user-registered handler — its body may contain nothing but `requires` and `precondition` statements (`loom.extern-body-not-precondition`), and it can't be `private` (`loom.extern-on-private-operation`); see [Externs](21-externs.md). `audited` records an audit row around the call on all five backends (a context hosted elsewhere is `loom.audited-backend-unsupported`), including an operation that also declares a return type: the audit / provenance rows and the aggregate save share one transaction and the tagged result is carried out of it onto the 200. See [Capabilities](11-capabilities-filters-stamps.md) for `auditable`.
 
+### `patch(…)` — a partial update
+
+```ddd
+operation update(title: string, note: string?) requires currentUser.role == editor {
+  patch(title, note)
+}
+```
+
+`patch(…)` writes each named parameter to the field of the same name, and makes
+the operation's request a JSON Merge Patch: a key the request leaves out keeps
+the stored value, `null` clears an optional field. It stands once, at the top
+level of a public `operation update` that returns nothing, and names every
+parameter (`loom.operation-patch`). The request behaviour is
+[RS-47](../conformance-semantics.md#rs-47--the-generated-update-body-is-a-json-merge-patch-an-absent-key-keeps-the-stored-value-null-clears-a-t-field);
+the call forms are in [`scaffold-macros.md`](../scaffold-macros.md#the-update-body-is-a-merge-patch).
+
+```ts
+// generated (Hono) — absent keys pass the stored value
+aggregate.update((body.title === undefined ? aggregate.title : body.title), (body.note === undefined ? aggregate.note : (body.note == null ? null : body.note)));
+```
+
 ## Guards — `requires` (403) vs `when` (409) vs `precondition` (422)
 
 Three distinct gates, three distinct HTTP failures. They type identically (each is a `bool` expression) but lower to different throws so the route layer maps them to different statuses — the same three codes on every backend.

@@ -154,6 +154,33 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
         })),
       ),
   },
+  "stmt:patch@operationBody": {
+    label: "an `update` that does more than gate and `patch(…)`",
+    backend: (ctx) =>
+      ctx.aggregates.flatMap((a) =>
+        a.operations
+          .filter(
+            (op) =>
+              op.patch &&
+              op.statements.some(
+                (s) =>
+                  s.kind !== "requires" &&
+                  !(
+                    s.kind === "assign" &&
+                    s.value.kind === "ref" &&
+                    s.value.refKind === "param" &&
+                    s.target.segments.length === 1 &&
+                    s.target.segments[0] === s.value.name
+                  ),
+              ),
+          )
+          .map(() => ({
+            what: `'${ctx.name}.${a.name}.update'`,
+            source: `${ctx.name}/${a.name}`,
+            origin: a.origin,
+          })),
+      ),
+  },
   "ref:unchecked@aggregate": {
     label: "an `unchecked` reference",
     backend: (ctx) =>
