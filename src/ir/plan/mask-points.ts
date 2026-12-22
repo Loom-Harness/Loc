@@ -75,6 +75,14 @@ export function responseMaskedFields(
   return responseWireFor(payloads, agg).filter((wf) => wf.maskUnless !== undefined);
 }
 
+/** The fields of a folded projection's rows a `projectionRows` point redacts:
+ *  each `mask unless` field the projection declares. */
+export function projectionRowMasks(p: {
+  stateFields: readonly FieldIR[];
+}): { readonly name: string; readonly pred: ExprIR }[] {
+  return p.stateFields.flatMap((f) => (f.maskUnless ? [{ name: f.name, pred: f.maskUnless }] : []));
+}
+
 /** One event's `mask unless` fields, as a payload carrying it is redacted. */
 export interface EventPayloadMask {
   readonly event: string;

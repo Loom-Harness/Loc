@@ -446,6 +446,12 @@ way. Any other statement belongs in the impl file
 `loom.handler-missing-body`. The gate renders on node; a frozen backend refuses
 it (`loom.target-frozen-unsupported`).
 
+A result that holds an aggregate — `T`, `T?`, `T[]`, `T paged`, or an arm of
+`T or E` — is answered as its response record, not as the object the impl
+returned: the impl hands back domain objects, and on node the wrapper projects
+them through the repository's wire projection, which nulls every `mask unless`
+field the caller may not read.
+
 An `extern` handler may declare an expected failure, `T or E`, like a bodied
 one. The impl returns one variant, tagged by its `type`; an `error` variant
 keeps nothing — the unit of work rolls back and no `ctx.emit` event is
