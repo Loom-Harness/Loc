@@ -71,7 +71,8 @@ GET /<aggregates>/{id}/history  →  AuditEntry[]
 
 Nothing is declared for it. Enrichment derives a `history(id)` read for the
 aggregate — the auto-`findAll` analog, in the same pure pass — and
-the backend serves it from `audit_records`.
+the backend serves it from the aggregate's `change` entries in `audit_entries` (a
+frozen backend, from `audit_records`).
 
 A handler reads the same trail with the read verb `history(id)`
 (`let h = Order.history(orderId)` in a `queryHandler` body — see
@@ -102,9 +103,9 @@ the reachability probe and the mask below hold for both.
     "auditId": "…",
     "at": "2026-08-03T05:19:50.554Z",
     "action": "cancel",
-    "operationId": "cancelOrder",
+    "operationId": "…",                      // the entry's command id
     "actor": { "id": "u-17", "role": "clerk" },  // the declared user shape at command time (RS-45)
-    "correlationId": "…",
+    "correlationId": null,                   // `AuditEntry` keeps none
     "changes": [
       { "field": "status", "before": 0, "after": 7 }
     ]
@@ -124,7 +125,9 @@ story, and the snapshots already contain everything it says.
 A field appears in `changes` only if it actually moved. In the example above,
 `cancel` also re-saved `reference` and `quantity` unchanged, and neither is
 listed — a field that did not move is not a change. A `create` has no `before`,
-so every field reads `null → value`; a `destroy` has no `after`.
+so every field reads `null → value`; a `destroy` has no `after`. A
+`sensitive(…)` field that moved is listed by name with `before` and `after` both
+`null`.
 
 **Managed and token fields are excluded.** `after` is captured *post-save*, so a
 lifecycle stamp (`timestamped` / `attributed`'s `updatedAt` / `updatedBy`) and the `versioned`
@@ -145,7 +148,7 @@ explicitly:
 | Guard | How history gets it |
 |---|---|
 | **Read gate** | The aggregate's read gate (`policy { read X requires … }`) covers history too — the synthesized find copies it from the list read `all`. Fails → `403`, before any query runs. Under `enforcement: denyByDefault`, an audited aggregate with no read gate is a compile error (`loom.audit-history-ungated`) — write the policy line and history is gated with every other read. |
-| **Capability filters** (`tenantOwned`, and any `filter` capability) | `audit_records` is machinery: it carries `target_type`/`target_id` and **no tenant column**, so there is nothing on it for a query-filter to scope. Scoping rides the **entity** instead — the handler resolves the row through `findById`, which already carries every capability predicate. A row the caller cannot read yields `404`, the same answer the entity read gives, so history discloses nothing about another tenant's rows, not even their existence. The find's `ignoring` stance is copied from the list read too, so widening one widens both. |
+| **Capability filters** (`tenantOwned`, and any `filter` capability) | The history read addresses the store by `target_type`/`target_id` and applies no tenant predicate of its own. Scoping rides the **entity** instead — the handler resolves the row through `findById`, which already carries every capability predicate. A row the caller cannot read yields `404`, the same answer the entity read gives, so history discloses nothing about another tenant's rows, not even their existence. The find's `ignoring` stance is copied from the list read too, so widening one widens both. |
 | **`mask unless`** | The same predicate composes into every entry. |
 
 #### A masked field's change is dropped, not redacted
@@ -228,7 +231,7 @@ precisely so `__c.field` resolves in the timeline.
 
 It is a read of its own rather than an arm of the generic find loop, because
 `historyFind` deliberately sits **beside** `finds` (§3): a find reads the
-aggregate's own table at `/<name>`, and this one reads `audit_records` at a
+aggregate's own table at `/<name>`, and this one reads the audit entries at a
 path-nested `/{id}/history`. An aggregate with no audit trail emits neither the
 DTOs nor the hook.
 

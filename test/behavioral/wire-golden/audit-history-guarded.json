@@ -105,7 +105,7 @@
               "field": "salary"
             }
           ],
-          "correlationId": "<volatile:key>",
+          "correlationId": null,
           "operationId": "<volatile:key>"
         },
         {
@@ -130,7 +130,7 @@
               "field": "name"
             }
           ],
-          "correlationId": "<volatile:key>",
+          "correlationId": null,
           "operationId": "<volatile:key>"
         },
         {
@@ -155,7 +155,7 @@
               "field": "salary"
             }
           ],
-          "correlationId": "<volatile:key>",
+          "correlationId": null,
           "operationId": "<volatile:key>"
         }
       ]
@@ -202,7 +202,7 @@
               "field": "amount"
             }
           ],
-          "correlationId": "<volatile:key>",
+          "correlationId": null,
           "operationId": "<volatile:key>"
         }
       ]
@@ -524,7 +524,7 @@
               "field": "grade"
             }
           ],
-          "correlationId": "<volatile:key>",
+          "correlationId": null,
           "operationId": "<volatile:key>"
         },
         {
@@ -543,7 +543,7 @@
           "at": "<timestamp>",
           "auditId": "<volatile:key>",
           "changes": [],
-          "correlationId": "<volatile:key>",
+          "correlationId": null,
           "operationId": "<volatile:key>"
         }
       ]
@@ -586,7 +586,7 @@
               "field": "salary"
             }
           ],
-          "correlationId": "<volatile:key>",
+          "correlationId": null,
           "operationId": "<volatile:key>"
         },
         {
@@ -611,7 +611,7 @@
               "field": "salary"
             }
           ],
-          "correlationId": "<volatile:key>",
+          "correlationId": null,
           "operationId": "<volatile:key>"
         }
       ]
@@ -748,7 +748,7 @@
               "field": "amount"
             }
           ],
-          "correlationId": "<volatile:key>",
+          "correlationId": null,
           "operationId": "<volatile:key>"
         }
       ]

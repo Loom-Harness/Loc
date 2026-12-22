@@ -295,11 +295,11 @@
               "field": "funds"
             }
           ],
-          "correlationId": "<volatile:key>",
+          "correlationId": null,
           "operationId": "<volatile:key>"
         },
         {
-          "action": "deposit",
+          "action": "Topup",
           "actor": null,
           "at": "<timestamp>",
           "auditId": "<volatile:key>",
@@ -310,7 +310,7 @@
               "field": "funds"
             }
           ],
-          "correlationId": "<volatile:key>",
+          "correlationId": null,
           "operationId": "<volatile:key>"
         }
       ]

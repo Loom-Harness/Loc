@@ -28,7 +28,7 @@
 // number.  Fail-closed on a null principal, exactly like `toWireMasked`.
 // ---------------------------------------------------------------------------
 
-import { AUDIT_SENSITIVE_MARKER, auditSensitiveFields } from "../../../ir/plan/audit-snapshot.js";
+import { auditSensitiveFields } from "../../../ir/plan/audit-snapshot.js";
 import { CHANGE_KIND } from "../../../ir/plan/change-audit.js";
 import type { CopySource, PrincipalCopyEntry } from "../../../ir/plan/principal-copy.js";
 import type { AggregateIR, EnrichedAggregateIR, PayloadIR } from "../../../ir/types/loom-ir.js";
@@ -49,45 +49,6 @@ import { historyRowOf, historyTableOf } from "./history-tables.js";
  *  file. */
 export function historyMapperName(agg: EnrichedAggregateIR): string {
   return `${lowerFirst(agg.name)}AuditEntry`;
-}
-
-/** `auditSnapshots(type, before, after)` — the audit row's two snapshots with
- *  every `sensitive(…)` value left out and the names of the changed ones kept
- *  under the marker (`src/ir/plan/audit-snapshot.ts`). */
-function _renderAuditSnapshotsFn(sensitive: ReadonlyMap<string, readonly string[]>): string[] {
-  const marker = JSON.stringify(AUDIT_SENSITIVE_MARKER);
-  return [
-    "/** The `sensitive(…)` fields an audit snapshot never holds, per aggregate. */",
-    "const SENSITIVE: Record<string, readonly string[]> = {",
-    ...[...sensitive].map(([agg, fields]) => `  ${agg}: ${JSON.stringify(fields)},`),
-    "};",
-    "",
-    "/** The audit row's snapshots with the tagged values left out: only the",
-    " *  names of the tagged fields that changed are kept, in the after snapshot",
-    " *  (the before snapshot when there is no after). */",
-    "export function auditSnapshots(",
-    "  type: string,",
-    "  before: unknown,",
-    "  after: unknown,",
-    "): { before: unknown; after: unknown } {",
-    "  const tagged = SENSITIVE[type] ?? [];",
-    "  const read = (s: unknown) =>",
-    '    s !== null && typeof s === "object" ? (s as Record<string, unknown>) : null;',
-    "  const b = read(before);",
-    "  const a = read(after);",
-    "  const changed = tagged.filter(",
-    "    (k) => JSON.stringify(b?.[k] ?? null) !== JSON.stringify(a?.[k] ?? null),",
-    "  );",
-    "  const strip = (s: Record<string, unknown> | null, mark: boolean) => {",
-    "    if (s === null) return null;",
-    "    const out = { ...s };",
-    "    for (const k of tagged) delete out[k];",
-    `    if (mark) out[${marker}] = changed;`,
-    "    return out;",
-    "  };",
-    "  return { before: strip(b, a === null), after: strip(a, a !== null) };",
-    "}",
-  ];
 }
 
 /** The per-project `auth/principal-copy.ts` module: `principalCopy(user)`,
@@ -223,14 +184,16 @@ export function renderHistoryEntryMapper(
   payloads: readonly PayloadIR[],
   agg: EnrichedAggregateIR,
 ): string {
-  // A `sensitive(…)` field's value is never in the snapshots: its entry is
-  // the recorded name alone, with no values (`src/ir/plan/audit-snapshot.ts`).
+  // A `sensitive(…)` field's entry is its name alone: the store holds the
+  // value (`src/ir/plan/snapshot.ts`), history says only that it changed.
   const tagged = new Set(auditSensitiveFields(agg));
   const unmasked = unmaskedHistoryFields(payloads, agg).filter((f) => !tagged.has(f.name));
   const unmaskedTagged = unmaskedHistoryFields(payloads, agg).filter((f) => tagged.has(f.name));
   const masked = maskedHistoryFields(payloads, agg);
-  const marker = JSON.stringify(AUDIT_SENSITIVE_MARKER);
-  const changedNamed = (name: string) => `__sensitiveChanged.includes(${JSON.stringify(name)})`;
+  const changed = (name: string) => {
+    const key = JSON.stringify(name);
+    return `auditValueChanged(auditSnapshotValue(row.before, ${key}), auditSnapshotValue(row.after, ${key}))`;
+  };
   const body: string[] = [
     // The principal parameter exists only when there is a mask to apply.  A
     // mask-free aggregate takes none — which also keeps the mapper off
@@ -243,11 +206,6 @@ export function renderHistoryEntryMapper(
       ? `function ${historyMapperName(agg)}(row: AuditHistoryRow, currentUser: import("${authModule("user-types")}").User | null): AuditEntry {`
       : `function ${historyMapperName(agg)}(row: AuditHistoryRow): AuditEntry {`,
     `  const changes: AuditFieldChange[] = [];`,
-    ...(tagged.size > 0
-      ? [
-          `  const __sensitiveChanged = ((auditSnapshotValue(row.after, ${marker}) ?? auditSnapshotValue(row.before, ${marker}) ?? []) as string[]);`,
-        ]
-      : []),
   ];
   if (unmasked.length > 0) {
     const keys = unmasked.map((f) => JSON.stringify(f.name)).join(", ");
@@ -261,7 +219,8 @@ export function renderHistoryEntryMapper(
   }
   for (const f of unmaskedTagged) {
     body.push(
-      `  if (${changedNamed(f.name)}) changes.push({ field: ${JSON.stringify(f.name)}, before: null, after: null });`,
+      `  if (${changed(f.name)})`,
+      `    changes.push({ field: ${JSON.stringify(f.name)}, before: null, after: null });`,
     );
   }
   for (const f of masked) {
@@ -277,7 +236,8 @@ export function renderHistoryEntryMapper(
       `  if (currentUser !== null && (${pred})) {`,
       ...(tagged.has(f.name)
         ? [
-            `    if (${changedNamed(f.name)}) changes.push({ field: ${JSON.stringify(f.name)}, before: null, after: null });`,
+            `    if (${changed(f.name)})`,
+            `      changes.push({ field: ${JSON.stringify(f.name)}, before: null, after: null });`,
           ]
         : [
             `    const before = auditSnapshotValue(row.before, ${JSON.stringify(f.name)});`,

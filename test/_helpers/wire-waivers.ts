@@ -55,6 +55,27 @@ import type { WireWaiver } from "./wire-record.js";
 // fixed sentence).  M-T6.91 rules the canonical sentence and deletes this.
 // `elixir` joined with M-T6.92, which turned its 500 into the same 409.
 export const WIRE_WAIVERS: readonly WireWaiver[] = [
+  // A frozen backend reads `is changeAudited` as per-operation `audit_records`
+  // rows, the reference as built-in `AuditEntry` rows, which keep no
+  // correlation id and name the command where a workflow wrote the row.
+  ...["audit-history", "audited", "workflow-expected-failure"].map(
+    (c): WireWaiver => ({
+      backends: ["dotnet", "dapper", "java", "python", "elixir"],
+      cases: [c],
+      path: "**.correlationId",
+      kinds: ["type-mismatch"],
+      reason:
+        "#7821 — the reference history answers `correlationId: null` (`AuditEntry` keeps none); a frozen backend's `audit_records` row holds the request's",
+    }),
+  ),
+  {
+    backends: ["dotnet", "dapper", "java", "python", "elixir"],
+    cases: ["workflow-expected-failure"],
+    path: "$[1].action",
+    kinds: ["value"],
+    reason:
+      "#7821 — a row a workflow wrote is recorded under the workflow's command on the reference and under the operation's name on a frozen backend",
+  },
   // elixir's workflow / explicit-route dispatcher receives the bare
   // `{:error, :conflict}` (no aggregate, no row), so its 409 `detail` is the
   // generic sentence.  Status, `title` and `type` agree; every other backend

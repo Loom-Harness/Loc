@@ -164,7 +164,7 @@
               "field": "label"
             }
           ],
-          "correlationId": "<volatile:key>",
+          "correlationId": null,
           "operationId": "<volatile:key>"
         },
         {
@@ -183,7 +183,7 @@
           "at": "<timestamp>",
           "auditId": "<volatile:key>",
           "changes": [],
-          "correlationId": "<volatile:key>",
+          "correlationId": null,
           "operationId": "<volatile:key>"
         }
       ]

@@ -55,7 +55,7 @@ import {
   serverDefaultsReadPrincipal,
 } from "../../../ir/plan/server-default.js";
 import { bytesType } from "../../../ir/util/bytes-type.js";
-import { handlerAction } from "../../../ir/util/handler-action.js";
+import { commandedOperation, handlerAction } from "../../../ir/util/handler-action.js";
 import { bodyCreatesNeedCurrentUser } from "../../../ir/util/op-gates.js";
 import {
   reasonPhrase,
@@ -1772,9 +1772,15 @@ function entryHandlerBody(
 function handlerEntryKey(
   h: Handler,
   ctx: EnrichedBoundedContextIR,
-): { kind: EntryKind; owner: { handler: string; operation?: string } } {
+): { kind: EntryKind; owner: { handler: string; operation?: string; commandOperation?: string } } {
   const action = handlerAction(h, ctx);
-  if (!action) return { kind: "explicitRoute", owner: { handler: h.name } };
+  if (!action) {
+    const commandOperation = commandedOperation(h, ctx);
+    return {
+      kind: "explicitRoute",
+      owner: { handler: h.name, ...(commandOperation ? { commandOperation } : {}) },
+    };
+  }
   return {
     kind: action.kind,
     owner: {

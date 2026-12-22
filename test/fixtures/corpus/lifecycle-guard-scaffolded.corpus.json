@@ -188,9 +188,16 @@
         "issue": "#6925",
         "expect": "fail",
         "tests": {
-          "gate order \u2014 destroy handler with a stale If-Match answers the caller's 403, not 409 (row-reading gate) \u2014 authenticated-but-unauthorized": "expected 403, got 409"
+          "gate order — destroy handler with a stale If-Match answers the caller's 403, not 409 (row-reading gate) — authenticated-but-unauthorized": "expected 403, got 409"
         },
         "reason": "frozen target: a scaffolded destroy handler checks the If-Match version before the row-reading lifecycle gate"
+      },
+      "mikroorm": {
+        "//": "The node observer renders on the drizzle save only; the mikroorm adapter refuses the fixture at generate time with loom.observe-persistence-unsupported (registered under #7261).",
+        "issue": "#7261",
+        "expect": "error",
+        "match": "loom\\.observe-persistence-unsupported",
+        "reason": "an `observe` member renders on the drizzle save only; `persistence: mikroorm` refuses it honestly at generate time"
       }
     }
   }

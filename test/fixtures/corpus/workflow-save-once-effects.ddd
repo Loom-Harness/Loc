@@ -6,8 +6,8 @@
 // Every backend runs those calls on the in-memory row and saves it ONCE at the
 // body's exit (RS-20): the row's version moves by one however many calls ran,
 // and what each call's tail owes is delivered with that save — both events
-// reach their reactor, an audit entry is recorded per audited call, and the
-// provenanced field holds the last value written.
+// reach their reactor, the one save records one audit entry for the row
+// change, and the provenanced field holds the last value written.
 system WorkflowSaveOnceEffects {
   subdomain Shop {
     context Shop has handlers {
@@ -90,9 +90,9 @@ system WorkflowSaveOnceEffects {
     // Both events reached the reactor, each with the count of its own call.
     let tallies = api.tallies.all()
     expect(tallies.total).toBe(2)
-    // One audit entry per audited call, after the create's.
+    // One audit entry for the workflow's one save, after the create's.
     let trail = api.counters.history(c)
-    expect(trail.length).toBe(7)
+    expect(trail.length).toBe(2)
     expect(api.recordBump.instances().count()).toBe(1)
     api.recordBump.instance(c)
 
