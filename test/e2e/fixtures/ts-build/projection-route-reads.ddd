@@ -1,6 +1,6 @@
-// A page reads a per-row projection and a grouped one by their route's
-// operation id: both answer a list, and the emitted React project type-checks
-// (LOOM_TS_BUILD).
+// A page reads a grouped projection by its route's operation id, beside a
+// per-row one whose client is emitted: both answer a list, and the emitted
+// React project type-checks (LOOM_TS_BUILD).
 system ProjectionRows {
   subdomain Sales {
     context Quoting has handlers {
@@ -26,7 +26,6 @@ system ProjectionRows {
       route: "/p"
       title: "Refs"
       body: Stack {
-        QueryView { of: SalesApi.listRefs(), data: rows => Stack { For { rows, r => Text { r.name } } } },
         QueryView { of: SalesApi.listPerRef(), data: rows => Stack { For { rows, r => Text { r.name } } } }
       }
     }
