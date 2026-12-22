@@ -11,18 +11,6 @@ export const KNOWN_FAILURES: readonly KnownFailure[] = [
   // ── Node: a type in a position ──────────────────────────────────────────
   {
     issue: "#7864",
-    what: "a `File[]` read back from its column is `unknown[]`",
-    error: /repository\.ts:\d+ TS23(?:22|45) .*'unknown\[\]'/,
-    cells: [
-      "type/{aggregateField,partField,valueObjectField,payloadField,unionPayloadField,eventField}.File.list",
-      "type/{operationParam,operationReturn,createParam,domainService,functionAndDerived}.File.list",
-      "type/{workflowParam,commandField,handlerParam,handlerReturn,criterionParam}.File.list",
-      "type/{foldedProjection,queryProjection,workflowState}.File.list",
-      "storage/embedded.File.list",
-    ],
-  },
-  {
-    issue: "#7864",
     what: "a list in a GET request is read off one query string value",
     error: /routes\.ts:\d+ TS2339 Property 'map' does not exist on type 'string'/,
     cells: ["type/{queryField,criterionParam}.*.list"],
@@ -75,18 +63,6 @@ export const KNOWN_FAILURES: readonly KnownFailure[] = [
   },
 
   // ── Node: storage shapes ────────────────────────────────────────────────
-  {
-    issue: "#7864",
-    what: "an event-sourced aggregate casts a `File` payload it does not decode",
-    error: /repository\.ts:\d+ TS2352 /,
-    cells: ["storage/eventLog.File.{plain,list}"],
-  },
-  {
-    issue: "#7864",
-    what: "a document stores a `File` as a string",
-    error: /repository\.ts:\d+ TS2322 /,
-    cells: ["storage/document.File.*"],
-  },
   {
     issue: "#4321",
     what: "a MikroORM `File` property is a string",
