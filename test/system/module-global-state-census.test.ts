@@ -142,6 +142,10 @@ const PINNED: Record<string, Pin> = {
     discipline: "keyed-cache",
     reason: "WeakMap keyed by the AST root node.",
   },
+  "src/ir/lower/lower-types.ts:eventsBySystem": {
+    discipline: "keyed-cache",
+    reason: "WeakMap keyed by the system's AST node; a re-parse produces a fresh node, so the entry dies with the document version it describes.",
+  },
   "src/ir/lower/lower-test.ts:hoistedTestsBySubject": {
     discipline: "per-run-reset",
     reason: "Reassigned wholesale by the hoist pass at the start of each lowering.",
@@ -155,6 +159,10 @@ const PINNED: Record<string, Pin> = {
     reason:
       "WeakMap keyed by the AST ROOT node the index was built from; a re-parse " +
       "produces a fresh root, so the entry dies with the document version it describes.",
+  },
+  "src/language/validators/statements.ts:domainServicesByRoot": {
+    discipline: "keyed-cache",
+    reason: "WeakMap keyed by the AST root node the index was built from; a re-parse produces a fresh root.",
   },
   "src/language/validators/types.ts:ENUM_VALUES_BY_ROOT": {
     discipline: "keyed-cache",
