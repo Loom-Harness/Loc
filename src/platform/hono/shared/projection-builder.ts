@@ -866,20 +866,21 @@ function emitProjectionReaders(
     ...one,
     "}",
     "",
-    `export function ${projectionWireName(p)}(row: ${rowType}): unknown {`,
+    `export function ${projectionWireName(p)}(row: ${rowType}) {`,
     ...(masks.length === 0
-      ? [`  return ${wire};`]
+      ? [`  return ${TS.asWire}(${wire});`]
       : [
           // The one place a row leaves by (the read routes and every handler
           // answer through this): a masked column is null unless the caller
           // satisfies its predicate.
           `  const currentUser = ${TS.requireCurrentUser}();`,
-          `  const wire: Record<string, unknown> = ${wire};`,
-          ...masks.map(
-            (m) =>
-              `  if (!(${renderTsExpr(m.pred, { thisName: "this", principalExpr: "currentUser" })})) wire.${m.name} = null;`,
-          ),
-          "  return wire;",
+          `  const wire = ${wire};`,
+          `  return ${TS.asWire}({ ...wire, ${masks
+            .map(
+              (m) =>
+                `${m.name}: ${renderTsExpr(m.pred, { thisName: "this", principalExpr: "currentUser" })} ? wire.${m.name} : null`,
+            )
+            .join(", ")} });`,
         ]),
     "}",
     "",

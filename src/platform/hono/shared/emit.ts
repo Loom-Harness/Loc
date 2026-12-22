@@ -1388,6 +1388,7 @@ export function generateTypeScriptForContexts(
       servesReply(system),
     ),
   );
+  out.set(NODE_FILES.wire, kitFile("node", NODE_FILES.wire));
   if (emitProvenance) out.set(NODE_FILES.provenance, PROVENANCE_TS);
   // Per-aggregate dataSource lookup — feeds `pgSchema(...)` /
   // `<schema>.table(...)` / `tablePrefix` routing in `renderSchema`.

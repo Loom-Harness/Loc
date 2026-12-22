@@ -1566,7 +1566,7 @@ function emitWorkflowRoute(
   // commit.  `!`: assigned in a callback TS's flow analysis cannot see into.
   if (result) {
     out.push(
-      `    let workflowResult!: ${er ? "{ type: string } & Record<string, unknown>" : commandCreateReturnsSelf(wf) ? "unknown" : workflowResultTsType(result.type)};`,
+      `    let workflowResult!: ${er ? entryResultTsType(er, ctx, `NonNullable<Awaited<ReturnType<typeof load${DOMAIN_NAMES.ts.type(wf.name)}>>>`) : commandCreateReturnsSelf(wf) ? "unknown" : workflowResultTsType(result.type)};`,
     );
   }
   const renderValue = (e: ExprIR) =>
@@ -1834,6 +1834,35 @@ function emitWorkflowRoute(
   return out;
 }
 
+/** The type of an expected-failure result: one member per declared arm. */
+export function entryResultTsType(er: EntryResult, ctx: BoundedContextIR, self: string): string {
+  const members = er.arms.map((arm) => {
+    const tag = JSON.stringify(arm.tag);
+    switch (arm.kind) {
+      case "value":
+        return `{ type: ${tag}; value: ${renderTsType(arm.type)} }`;
+      case "payload":
+      case "error": {
+        const rec = ctx.payloads.find((p) => p.name === arm.name);
+        const fields = (rec?.fields ?? []).map(
+          (f) =>
+            `${f.name}${f.optional ? "?" : ""}: ${renderTsType(f.type)}${f.optional ? " | null" : ""}`,
+        );
+        return `{ type: ${tag}; ${fields.join("; ")} }`;
+      }
+      case "aggregate":
+        return `${TT.ArmOf}<${tag}, ${arm.name}Repository[${maskedAggregates(ctx).has(arm.name) ? '"toWireMasked"' : '"toWire"'}]>`;
+      case "workflow":
+        return `{ type: ${tag} } & Omit<${self}, "type">`;
+      default: {
+        const unreachable: never = arm;
+        return unreachable;
+      }
+    }
+  });
+  return members.join(" | ");
+}
+
 /** The TS test that the answered `workflowResult` is an `error` variant. */
 function entryErrorTest(er: EntryResult, v = "workflowResult"): string {
   return entryErrorTags(er)
@@ -1860,7 +1889,7 @@ function taggedEntryValue(
     case "error":
       // A bound union arm (`NotFound e => { return e }`) already carries its
       // own `type` (the same tag); widened so the spread may restate it.
-      return `{ type: ${tag}, ...(${rendered} as Record<string, unknown>) }`;
+      return `${TS.rawArm}(${tag}, ${rendered})`;
     case "aggregate": {
       const repo =
         repoVarByAgg.get(leaf.arm.name) ?? `${DOMAIN_NAMES.ts.stem(plural(leaf.arm.name))}`;
@@ -1874,10 +1903,10 @@ function taggedEntryValue(
       const wire = masked.has(leaf.arm.name)
         ? `${repo}.toWireMasked(${read}, ${TS.requireCurrentUser}())`
         : `${repo}.toWire(${read})`;
-      return `{ type: ${tag}, ...(${wire} as Record<string, unknown>) }`;
+      return `${TS.wireArm}(${tag}, ${wire})`;
     }
     case "workflow":
-      return `{ type: ${tag}, ...(${selfRow} as Record<string, unknown>) }`;
+      return `${TS.rawArm}(${tag}, ${selfRow})`;
   }
 }
 

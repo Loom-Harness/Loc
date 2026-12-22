@@ -22,7 +22,6 @@ import {
 } from "../../../generator/typescript/layout.js";
 import { TS_NUMERIC } from "../../../generator/typescript/numeric-codec.js";
 import { ownHandle } from "../../../generator/typescript/own-handle.js";
-import { redactWire } from "../../../generator/typescript/repository-wire-builder.js";
 import { T, TT } from "../../../generator/typescript/ts-symbols.js";
 import { tsNotFoundThrow } from "../../../generator/typescript/wire-policy-ts.js";
 import { type CachedHandlerRead, cachedHandlerRead } from "../../../ir/plan/cache.js";
@@ -58,7 +57,11 @@ import {
 import { bytesType } from "../../../ir/util/bytes-type.js";
 import { handlerAction } from "../../../ir/util/handler-action.js";
 import { bodyCreatesNeedCurrentUser } from "../../../ir/util/op-gates.js";
-import { responseMaskPlan, responseWireFor } from "../../../ir/util/response-wire.js";
+import {
+  responseMaskPlan,
+  responseWireFor,
+  type WireMaskPlan,
+} from "../../../ir/util/response-wire.js";
 import {
   reasonPhrase,
   successPhrase,
@@ -81,7 +84,12 @@ import {
 import { projectionWireName } from "./projection-builder.js";
 import { answersReferencedDelete } from "./referenced-delete.js";
 
-/** A route handler body's binding of the request principal. */
+/** A route exit: indent, answered value, status, emitter site. */
+const EXIT = new RegExp(
+  `^(\\s*)return ${T.answer.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&")}\\(httpCtx, (.*), (\\d+)\\); //@(\\S+)$`,
+);
+/** The value of an `{ id }` answer. */
+const ID_ANSWER = new RegExp(`^${T.wireId.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&")}\\((.*)\\)$`);
 /** The route's masking principal read off the Hono context, which a dispatch
  *  entry takes as its `currentUser` parameter instead. */
 const MASK_USER_FROM_HTTP = new RegExp(
@@ -145,7 +153,6 @@ import {
   discriminatedUnionZod,
   opUnionResponses,
   type UnionMemberField,
-  type UnionMoneyKey,
   unionMemberObjects,
   unionMoneyArms,
 } from "../../../generator/_payload/union-wire.js";
@@ -157,7 +164,7 @@ import {
 } from "../../../generator/_symbols/plan.js";
 import { renderWorkflowStmtChunks } from "../../../generator/_workflow/stmt-target.js";
 import { renderOperationReturnType } from "../../../generator/typescript/emit/aggregate.js";
-import { renderTsType } from "../../../generator/typescript/render-expr.js";
+import { renderTsExpr, renderTsType } from "../../../generator/typescript/render-expr.js";
 import { dispatchedRecord } from "../../../ir/plan/command-bus.js";
 import {
   PAGED_DEFAULT_PAGE,
@@ -236,6 +243,7 @@ import {
   dispatchWorkflowEvents,
   entryErrorAnswer,
   entryResultLines,
+  entryResultTsType,
   honoWorkflowStmtTarget,
   maskedAggregates,
   mergeHandlerReadRepoRepos,
@@ -332,21 +340,6 @@ export function pathParamZod(t: TypeIR, ctx: EnrichedBoundedContextIR): string {
   return "z.string()";
 }
 
-/** `expr` ready to take an `as` cast: a compound expression (`p !== null`)
- *  is parenthesised, so the cast applies to all of it. */
-function castable(expr: string): string {
-  if (/^[\w.$]+$/.test(expr) || /^"[^"]*"$/.test(expr)) return expr;
-  // Already one parenthesised whole: its opening paren closes at the end.
-  if (expr.startsWith("(")) {
-    let depth = 0;
-    for (let i = 0; i < expr.length; i++) {
-      if (expr[i] === "(") depth++;
-      else if (expr[i] === ")" && --depth === 0) return i === expr.length - 1 ? expr : `(${expr})`;
-    }
-  }
-  return `(${expr})`;
-}
-
 /** A plain identifier: a wire name spelled bare as an object key or member. */
 const IDENT = /^[A-Za-z_$][\w$]*$/;
 
@@ -432,25 +425,34 @@ function externProjection(
       rt.variants.some((t) => t.kind === "entity" && t.name === a.name),
     );
     if (arms.length === 0) return undefined;
-    return (v) =>
-      arms.flatMap((agg) => {
+    return (v) => {
+      const redact = (
+        plan: WireMaskPlan | null | undefined,
+        name: string,
+        value: string,
+      ): string => {
+        const f = plan?.fields.find((x) => x.name === name);
+        if (f)
+          return `${T.requireCurrentUser}() !== null && (${renderTsExpr(f.pred, { thisName: "this", principalExpr: `${T.requireCurrentUser}()` })}) ? ${value} : null`;
+        const n = plan?.nested.find((c) => c.name === name);
+        if (!n) return value;
+        const e = `__e${name}`;
+        const inner = [...n.plan.fields, ...n.plan.nested]
+          .map((m) => `${m.name}: ${redact(n.plan, m.name, `${e}.${m.name}`)}`)
+          .join(", ");
+        return n.collection
+          ? `${value}.map((${e}) => ({ ...${e}, ${inner} }))`
+          : `${value} == null ? null : ((${e}) => ({ ...${e}, ${inner} }))(${value})`;
+      };
+      const chain = arms.reduceRight((rest, agg) => {
         const plan = responseMaskPlan(ctx.payloads, agg, agg.parts);
-        const keys = responseWireFor(ctx.payloads, agg).map((f) => `${f.name}: __arm.${f.name}`);
-        const id = keys.some((k) => k.startsWith("id:")) ? [] : ["id: __arm.id"];
-        return [
-          `    if (${v}.type === ${JSON.stringify(agg.name)}) {`,
-          `      const __arm = ${v} as Record<string, unknown>;`,
-          `      const __wire: Record<string, unknown> = { ${[...id, ...keys].join(", ")} };`,
-          ...(plan
-            ? [
-                `      const currentUser = ${T.requireCurrentUser}();`,
-                ...redactWire(plan, "__wire", "      ", { n: 0 }),
-              ]
-            : []),
-          `      ${v} = { type: ${JSON.stringify(agg.name)}, ...__wire };`,
-          `    }`,
-        ];
-      });
+        const names = responseWireFor(ctx.payloads, agg).map((f) => f.name);
+        const all = names.includes("id") ? names : ["id", ...names];
+        const tag = JSON.stringify(agg.name);
+        return `${v}.type === ${tag} ? ${T.asWire}({ type: ${tag}, ${all.map((n) => `${n}: ${redact(plan, n, `${v}.${n}`)}`).join(", ")} }) : ${rest}`;
+      }, v);
+      return [`    const __projected = ${chain};`];
+    };
   }
   const paged = pagedReturn(rt);
   const found = paged
@@ -460,20 +462,15 @@ function externProjection(
   const repo = `__out${found.name}`;
   const method = aggregateWireMasked(found) ? "toWireMasked" : "toWire";
   const wire = (x: string): string =>
-    `${repo}.${method}(${x} as Parameters<typeof ${repo}.${method}>[0]${
-      method === "toWireMasked" ? `, ${T.requireCurrentUser}()` : ""
-    })`;
+    `${repo}.${method}(${x}${method === "toWireMasked" ? `, ${T.requireCurrentUser}()` : ""})`;
   const collection = !paged && returnEntity(h, ctx)!.isCollection;
   return (v) => [
     `    const ${repo} = new ${found.name}Repository(db, events);`,
     ...(paged
-      ? [
-          `    const __page = ${v} as { items: unknown[] };`,
-          `    ${v} = { ...__page, items: __page.items.map((__e) => ${wire("__e")}) };`,
-        ]
+      ? [`    const __projected = ${T.wirePage}(${v}, (__e) => ${wire("__e")});`]
       : collection
-        ? [`    ${v} = (${v} as unknown[]).map((__e) => ${wire("__e")});`]
-        : [`    ${v} = ${v} == null ? ${v} : ${wire(v)};`]),
+        ? [`    const __projected = ${T.wireList}(${v}.map((__e) => ${wire("__e")}));`]
+        : [`    const __projected = ${v} == null ? null : ${wire(v)};`]),
   ];
 }
 
@@ -573,7 +570,6 @@ function emitPagedRunHandler(
   out.push(`    request: { ${reqParts.join(", ")} },`);
   out.push(`    responses: {`);
   const pagedName = entityPagedReturn(h, ctx)?.name;
-  const pagedCast = pagedName ? ` as unknown as z.infer<typeof ${pagedName}>` : "";
   out.push(
     `      200: { description: "OK", content: { "application/json": { schema: ${pagedName ?? "z.unknown()"} } } },`,
   );
@@ -632,7 +628,7 @@ function emitPagedRunHandler(
       `    const result = await ${repoVar}.${EVENT_STREAM_METHOD}(${id}, ${wireVar}.page, ${wireVar}.pageSize);`,
     );
     out.push(`    if (!result) ${tsNotFoundThrow(stream.aggName, id)}`);
-    out.push(`    return httpCtx.json(result${pagedCast}, 200);`);
+    out.push(`    return ${T.answer}(httpCtx, result, 200); //@event-stream-page`);
     out.push(`  },`);
     out.push(`);`);
     return out;
@@ -654,7 +650,7 @@ function emitPagedRunHandler(
   const runMasked = !!ctx.aggregates.find((a) => a.name === run.aggName && aggregateWireMasked(a));
   out.push(...maskBind(runMasked, "    "));
   out.push(
-    `    return httpCtx.json({ ...result, items: result.items.map((__e) => ${wireRespH(runMasked, repoVar, "__e")}) }${pagedCast}, 200);`,
+    `    return ${T.answer}(httpCtx, ${T.wirePage}(result, (__e) => ${wireRespH(runMasked, repoVar, "__e")}), 200); //@paged-run`,
   );
   out.push(`  },`);
   out.push(`);`);
@@ -704,12 +700,11 @@ function emitRouteHandler(
       declared = true;
       return `      ${status}: ${replyResponseZod(plan, status, ctx)},`;
     }
-    const m = /^(\s*)return httpCtx\.json\((.*), (\d+)\);$/.exec(line);
+    const m = EXIT.exec(line);
     if (!m || Number(m[3]) !== status) return line;
     // The reply is built at run time from the plan; its shape is the one the
     // declared response names.
-    const value = m[2]!.replace(/ as unknown$/, "");
-    return `${m[1]}return replyWith(httpCtx, ${value} as unknown as Record<string, unknown>, ${status}, ${spec}) as never;`;
+    return `${m[1]}return replyWith(httpCtx, ${T.wireRecord}(${m[2]}), ${status}, ${spec}) as never; //@reply<${m[4]}`;
   });
 }
 
@@ -923,12 +918,6 @@ function emitRouteHandlerBody(
   const instanceSchema =
     instanceResp && (instanceRead!.read.op === "all" ? `z.array(${instanceResp})` : instanceResp);
   const looseBodySchema = instanceSchema ?? (answersList ? "z.array(z.unknown())" : "z.unknown()");
-  // The answer's static type must fit the declared schema: an array schema
-  // takes `unknown[]`, not `unknown`.
-  const plainCast = answersList ? "unknown[]" : "unknown";
-  const looseCast = instanceResp
-    ? `unknown as z.infer<typeof ${instanceResp}>${instanceRead!.read.op === "all" ? "[]" : ""}`
-    : plainCast;
   let out: string[] = [];
   out.push(`app.openapi(`);
   out.push(`  createRoute({`);
@@ -1166,7 +1155,7 @@ function emitRouteHandlerBody(
     const call = `${fn}(db, events, ${record}${start.dispatch.usesUser ? ", currentUser" : ""})`;
     if (er) {
       out.push(
-        `    const handlerResult = (await ${call}) as { type: string } & Record<string, unknown>;`,
+        `    const handlerResult = await ${call};`,
         ...entryErrorAnswer(er, ctx, "    ", "handlerResult"),
         ...entrySuccessAnswer(h, ctx),
       );
@@ -1174,8 +1163,8 @@ function emitRouteHandlerBody(
       out.push(`    const __result = await ${call};`);
       out.push(
         success.body === "id-object"
-          ? `    return httpCtx.json({ id: __result as string }, ${success.status});`
-          : `    return httpCtx.json(__result as ${scalar?.ts ?? looseCast}, ${success.status});`,
+          ? `    return ${T.answer}(httpCtx, ${T.wireId}(__result), ${success.status}); //@start-id`
+          : `    return ${T.answer}(httpCtx, __result, ${success.status}); //@start-value`,
       );
     } else {
       out.push(`    await ${call};`);
@@ -1219,17 +1208,15 @@ function emitRouteHandlerBody(
       if (declaredErrors.length > 0) {
         // The entry rolled a declared error back and returned it; the route
         // answers it, as it answers a success.
-        out.push(
-          `    const __result = (await ${call}) as { type: string } & Record<string, unknown>;`,
-        );
+        out.push(`    const __result = await ${call};`);
         out.push(...entryErrorAnswer(failureArms(declaredErrors), ctx, "    ", "__result"));
         out.push(...entrySuccessAnswer(h, ctx, "__result"));
       } else if (hasReturn) {
         out.push(`    const __result = await ${call};`);
         out.push(
           success.body === "id-object"
-            ? `    return httpCtx.json({ id: __result as string }, ${success.status});`
-            : `    return httpCtx.json(__result as ${scalar?.ts ?? looseCast}, ${success.status});`,
+            ? `    return ${T.answer}(httpCtx, ${T.wireId}(__result), ${success.status}); //@extern-dispatched-id`
+            : `    return ${T.answer}(httpCtx, __result, ${success.status}); //@extern-dispatched`,
         );
       } else {
         out.push(`    await ${call};`);
@@ -1301,9 +1288,7 @@ function emitRouteHandlerBody(
         hostPrincipal,
         tenancyHost,
       );
-      dispatchSink.push(
-        dispatchFunction(ctx.name, recordParam.name, onlyParam, body, usingMikro, ENTRY_RESULT_TS),
-      );
+      dispatchSink.push(dispatchFunction(ctx.name, recordParam.name, onlyParam, body, usingMikro));
       const usesUser = body.some((l) => /\bcurrentUser\b|__maskUser/.test(l));
       const userArg = usesUser
         ? `, (httpCtx as unknown as { get(k: "currentUser"): import("${authModule("user-types")}").User | undefined }).get("currentUser")`
@@ -1468,20 +1453,28 @@ function emitRouteHandlerBody(
         : undefined;
     // The body can move into the dispatch module, which declares no response
     // schemas, so there it answers the plain cast and the route types the answer.
-    const bodyCast = dispatchesRecord ? plainCast : looseCast;
-    const payload = queryTimeRet
-      ? `${retExpr} as ${bodyCast}`
+    const kind = queryTimeRet
+      ? "query-projection-rows"
       : projRet
         ? projRet.many
-          ? `${retExpr}.map(${projWire}) as ${bodyCast}`
-          : `${projWire}(${retExpr}) as unknown`
+          ? "projection-rows"
+          : "projection-row"
         : ret
           ? ret.isCollection
-            ? `${projected}.map((__e) => ${wireRespH(retMasked, retRepoVar!, "__e")})`
-            : typedResponseName
-              ? `${wireRespH(retMasked, retRepoVar!, projected)} as z.infer<typeof ${typedResponseName}>`
-              : `${wireRespH(retMasked, retRepoVar!, projected)}`
-          : `${castable(encodedScalar(h.returnType, retExpr))} as ${scalar?.ts ?? bodyCast}`;
+            ? "entity-list"
+            : "entity"
+          : returnKind(h.returnType, ctx);
+    const payload = queryTimeRet
+      ? retExpr
+      : projRet
+        ? projRet.many
+          ? `${T.wireList}(${retExpr}.map((__r) => ${projWire}(__r)))`
+          : `${projWire}(${retExpr})`
+        : ret
+          ? ret.isCollection
+            ? `${T.wireList}(${projected}.map((__e) => ${wireRespH(retMasked, retRepoVar!, "__e")}))`
+            : wireRespH(retMasked, retRepoVar!, projected)
+          : encodedScalar(h.returnType, retExpr);
     if (!inTx) out.push(...dispatchEmits);
     const inlineCache = cached && !dispatchesRecord ? cachedIdExpr(cached) : undefined;
     if (cached && inlineCache && success.body !== "id-object") {
@@ -1496,7 +1489,7 @@ function emitRouteHandlerBody(
           : "null";
       out.push(`    const __out = ${payload};`);
       out.push(...renderCacheStore(cached.read, inlineCache, "__out", etag, "    ", "httpCtx"));
-      out.push(`    return httpCtx.json(__out, ${success.status});`);
+      out.push(`    return ${T.answer}(httpCtx, __out, ${success.status}); //@handler:${kind}`);
     } else {
       out.push(
         // A body that becomes a dispatch entry answers from the route that
@@ -1504,8 +1497,9 @@ function emitRouteHandlerBody(
         ...((dispatchesRecord ? undefined : unionPlainAnswer(h, ctx, retExpr, success.status)) ??
           traceAnswer(
             emitTrace && !dispatchesRecord && answersObject(h, success.body),
-            success.body === "id-object" ? `{ id: ${retExpr} as string }` : payload,
+            success.body === "id-object" ? `${T.wireId}(${retExpr})` : payload,
             success.status,
+            success.body === "id-object" ? "handler:id" : `handler:${kind}`,
           )),
       );
     }
@@ -1561,10 +1555,11 @@ function emitRouteHandlerBody(
         ...(unionPlainAnswer(h, ctx, "__result", success.status) ??
           traceAnswer(
             emitTrace && answersObject(h, success.body),
-            success.body === "id-object"
-              ? "{ id: __result as string }"
-              : `__result as ${typedResponseName ? `z.infer<typeof ${typedResponseName}>` : (scalar?.ts ?? looseCast)}`,
+            success.body === "id-object" ? `${T.wireId}(__result)` : "__result",
             success.status,
+            success.body === "id-object"
+              ? "dispatched:id"
+              : `dispatched:${returnEntity(h, ctx) ? (returnEntity(h, ctx)!.isCollection ? "entity-list" : "entity") : projectionReturn(h) ? "projection" : returnKind(h.returnType, ctx)}`,
           )),
       );
     } else {
@@ -1607,8 +1602,6 @@ function concurrencyLines(
   return at.sendsETag ? [`${at.pad}httpCtx.header("etag", versionETag(${version}));`] : [];
 }
 
-const ENTRY_RESULT_TS = "{ type: string } & Record<string, unknown>";
-
 /** What a routed handler's body answers: a read or a write (`BodyEntry`). */
 function handlerEntry(h: Handler, ctx: EnrichedBoundedContextIR): BodyEntry {
   return (ctx.queryHandlers ?? []).includes(h as QueryHandlerIR) ? "query" : "command";
@@ -1641,20 +1634,16 @@ function dispatchFunction(
   param: { name: string; fields: { field: string; type: TypeIR; patched?: boolean }[] },
   routeBody: readonly string[],
   usingMikro: boolean,
-  /** The dispatch's result type; `unknown` unless the body answers a typed value. */
-  resultType = "unknown",
 ): DispatchBlock {
   const body = routeBody.map((l) => {
     const unindented = l.startsWith("  ") ? l.slice(2) : l;
-    return (
-      unindented
-        .replace(/return httpCtx\.json\(\{ id: (.*) as string \}, \d+\);$/, "return $1;")
-        .replace(/return httpCtx\.json\((.*), \d+\);$/, "return $1;")
-        .replace(/return httpCtx\.body\(null, \d+\);$/, "return undefined;")
-        // The typed 200 is the route's schema; the dispatch answers the value.
-        .replace(/ as z\.infer<typeof \w+>/g, " as unknown")
-        .replace(MASK_USER_FROM_HTTP, "currentUser ?? null")
-    );
+    const exit = EXIT.exec(unindented);
+    const text = exit
+      ? `${exit[1]}return ${ID_ANSWER.exec(exit[2]!)?.[1] ?? exit[2]}; //@dispatch<${exit[4]}`
+      : unindented;
+    return text
+      .replace(/return httpCtx\.body\(null, \d+\);$/, "return undefined;")
+      .replace(MASK_USER_FROM_HTTP, "currentUser ?? null");
   });
   const text = body.join("\n");
   const usesUser = /\bcurrentUser\b/.test(text);
@@ -1681,24 +1670,16 @@ function dispatchFunction(
     fn: dispatchName(record),
     usesUser,
     recordDecl,
-    lines: [
-      `export async function ${dispatchName(record)}(${params.join(", ")}): Promise<${resultType}> {`,
-      ...body,
-      `}`,
-    ],
+    lines: [`export async function ${dispatchName(record)}(${params.join(", ")}) {`, ...body, `}`],
     onDatabase: (database) =>
       params[0]!.startsWith("db:")
         ? [
-            `export async function ${dispatchName(record)}(${[params[0]!.replace(/^db:/, "__given:"), ...params.slice(1)].join(", ")}): Promise<${resultType}> {`,
+            `export async function ${dispatchName(record)}(${[params[0]!.replace(/^db:/, "__given:"), ...params.slice(1)].join(", ")}) {`,
             `  const db = ${ownHandle(database, "__given")};`,
             ...body,
             `}`,
           ]
-        : [
-            `export async function ${dispatchName(record)}(${params.join(", ")}): Promise<${resultType}> {`,
-            ...body,
-            `}`,
-          ],
+        : [`export async function ${dispatchName(record)}(${params.join(", ")}) {`, ...body, `}`],
   };
 }
 
@@ -1736,7 +1717,7 @@ function entryHandlerBody(
   const handleOf = repoHandles([h.statements], h.params);
   const repoVarByAgg = new Map(all.map((r) => [r.aggName, handleOf(r.repoName)]));
   const hasEmit = workflowEmits(h.statements).length > 0;
-  out.push(`    let handlerResult!: { type: string } & Record<string, unknown>;`);
+  out.push(`    let handlerResult!: ${entryResultTsType(er, ctx, "unknown")};`);
   out.push(`    const __rollback = new Error("expected failure");`);
   out.push(`    const __deferred = deferredDispatcher(events);`);
   if (hasEmit) out.push(`    const workflowEvents: Events.DomainEvent[] = [];`);
@@ -1855,18 +1836,6 @@ function handlerEntryKey(
   };
 }
 
-/** The domain type of one encoded position of a union arm: a money leaf is a
- *  `Decimal`, an instant a `Date`, a value object its encoded fields' types. */
-function armKeyType(k: UnionMoneyKey): string {
-  const base =
-    k.kind === "money"
-      ? TT.Decimal
-      : k.kind === "instant"
-        ? "Date"
-        : `{ ${k.fields.map((f) => `${f.name}: ${f.money ? armKeyType(f.money) : "unknown"}`).join("; ")} }`;
-  return k.optional ? `${base} | null | undefined` : base;
-}
-
 /** The 200 answer of an expected-failure handler, from `handlerResult`: a
  *  success arm holding a `money` or `datetime` position is re-encoded to its
  *  wire spelling first, as an operation route's union answer does. */
@@ -1877,11 +1846,9 @@ function entrySuccessAnswer(
 ): string[] {
   const t = h.returnType;
   if (t?.kind !== "union") return [];
-  const successName = opUnionResponses(t.variants, ctx).successName;
-  const cast = `z.infer<typeof ${successName}>`;
   return [
-    ...unionArmAnswers(h, ctx, v, cast, 200),
-    `    return httpCtx.json(${v} as unknown as ${cast}, 200);`,
+    ...unionArmAnswers(h, ctx, v, 200),
+    `    return ${T.answer}(httpCtx, ${v}, 200); //@expected-failure-success`,
   ];
 }
 
@@ -1892,7 +1859,6 @@ function unionArmAnswers(
   h: Handler,
   ctx: EnrichedBoundedContextIR,
   v: string,
-  cast: string,
   status: number | string,
 ): string[] {
   const t = h.returnType;
@@ -1903,8 +1869,7 @@ function unionArmAnswers(
     if (keys.length === 0) continue;
     out.push(`    if (${v}.type === ${JSON.stringify(arm.tag)}) {`);
     out.push(
-      `      const __arm = ${v} as typeof ${v} & { ${keys.map((k) => `${k.key}: ${armKeyType(k)}`).join("; ")} };`,
-      `      return httpCtx.json({ ...${v}, ${keys.map((k) => tsMoneyEntry(k, "__arm")).join(", ")} } as unknown${cast === "unknown" ? "" : ` as ${cast}`}, ${status});`,
+      `      return ${T.answer}(httpCtx, { ...${v}, ${keys.map((k) => tsMoneyEntry(k, v)).join(", ")} }, ${status}); //@union-arm-encoded`,
     );
     out.push(`    }`);
   }
@@ -1920,12 +1885,12 @@ function unionPlainAnswer(
   value: string,
   status: number | string,
 ): string[] | undefined {
-  const arms = unionArmAnswers(h, ctx, "__union", "unknown", status);
+  const arms = unionArmAnswers(h, ctx, "__union", status);
   if (arms.length === 0) return undefined;
   return [
-    `    const __union = ${value} as { type: string } & Record<string, unknown>;`,
+    `    const __union = ${value};`,
     ...arms,
-    `    return httpCtx.json(__union as unknown, ${status});`,
+    `    return ${T.answer}(httpCtx, __union, ${status}); //@union-plain`,
   ];
 }
 
@@ -2708,12 +2673,26 @@ function answersObject(h: Handler, body: string): boolean {
 /** `return httpCtx.json(<expr>, <status>)`, preceded under `--trace` by the
  *  `wire_out` line naming the answer's keys.  The answer is bound once so the
  *  log reads the value the route sends. */
-function traceAnswer(trace: boolean, expr: string, status: number | string): string[] {
-  if (!trace) return [`    return httpCtx.json(${expr}, ${status});`];
+/** The spike's name for a non-entity return: what kind of value it hands out. */
+function returnKind(t: TypeIR | undefined, ctx: EnrichedBoundedContextIR): string {
+  if (!t) return "none";
+  if (t.kind === "optional") return `${returnKind(t.inner, ctx)}?`;
+  if (t.kind === "array") return `${returnKind(t.element, ctx)}[]`;
+  if (t.kind === "entity") return t.declKind ?? "entity";
+  return t.kind === "primitive" ? `scalar-${t.name}` : t.kind;
+}
+
+function traceAnswer(
+  trace: boolean,
+  expr: string,
+  status: number | string,
+  site: string,
+): string[] {
+  if (!trace) return [`    return ${T.answer}(httpCtx, ${expr}, ${status}); //@${site}`];
   return [
     `    const __wire = ${expr};`,
     `    ${renderHonoLogCall("wireOut", "keys: Object.keys(__wire as Record<string, unknown>)", "httpCtx")}`,
-    `    return httpCtx.json(__wire, ${status});`,
+    `    return ${T.answer}(httpCtx, __wire, ${status}); //@${site}`,
   ];
 }
 

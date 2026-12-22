@@ -96,8 +96,9 @@ export function renderHatchWrapper(
       case "call": {
         declaredErrors = step.declaredErrors;
         const failing = declaredErrors.length > 0;
-        if (failing) out.push(`    let __result!: { type: string } & Record<string, unknown>;`);
-        else if (env.hasReturn) out.push(`    let __result: unknown;`);
+        if (failing) out.push(`    let __result!: Awaited<ReturnType<typeof ${env.implFn}>>;`);
+        else if (env.hasReturn)
+          out.push(`    let __result!: Awaited<ReturnType<typeof ${env.implFn}>>;`);
         if (inTx && failing) {
           // A declared error keeps nothing: the transaction is abandoned with
           // a sentinel the wrapper catches, so the body's writes roll back.
@@ -147,12 +148,19 @@ export function renderHatchWrapper(
   if (declaredErrors.length > 0) {
     // A dispatch entry hands the success back to the route, which answers it.
     if (env.errorAnswer === "dispatch" || !env.successAnswer) {
-      out.push(`    return httpCtx.json(__result as unknown, 200);`);
-    } else out.push(...env.successAnswer("__result"));
+      out.push(
+        `    return ${T.answer}(httpCtx, ${env.project ? "__projected" : "__result"}, 200); //@extern-dispatch`,
+      );
+    } else out.push(...env.successAnswer(env.project ? "__projected" : "__result"));
   } else if (!env.hasReturn) out.push(`    return httpCtx.body(null, ${env.success.status});`);
   else if (env.success.idObject)
-    out.push(`    return httpCtx.json({ id: __result as string }, ${env.success.status});`);
-  else out.push(`    return httpCtx.json(__result as unknown, ${env.success.status});`);
+    out.push(
+      `    return ${T.answer}(httpCtx, ${T.wireId}(__result), ${env.success.status}); //@extern-id`,
+    );
+  else
+    out.push(
+      `    return ${T.answer}(httpCtx, ${env.project ? "__projected" : "__result"}, ${env.success.status}); //@extern`,
+    );
   return out;
 }
 

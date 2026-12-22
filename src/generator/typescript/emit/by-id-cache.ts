@@ -91,7 +91,7 @@ export function renderCacheHit(
     `${indent}if (__hit) {`,
     `${indent}  if (__hit.${CACHE_ENTRY.etag} !== null) ${http}.header("${CACHE_ETAG_HEADER}", __hit.${CACHE_ENTRY.etag});`,
     `${indent}  ${http}.header("${CACHE_STATUS_HEADER}", "hit");`,
-    `${indent}  return ${http}.json(__hit.wire as ${responseType}, 200);`,
+    `${indent}  return ${T.answer}(${http}, ${T.fromCache}<${responseType}>(__hit.wire), 200); //@cache-hit`,
     `${indent}}`,
   ];
 }
@@ -107,7 +107,7 @@ export function renderCacheStore(
   http = "c",
 ): string[] {
   return [
-    `${indent}await ${cacheRef(read)}.write(${idExpr}, __scope, JSON.stringify(${outExpr}), ${etagExpr});`,
+    `${indent}await ${cacheRef(read)}.write(${idExpr}, __scope, ${T.toCache}(${outExpr}), ${etagExpr});`,
     `${indent}${http}.header("${CACHE_STATUS_HEADER}", "miss");`,
   ];
 }

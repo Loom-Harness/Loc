@@ -660,11 +660,11 @@ function emitQueryProjectionRoute(
       `  ${readerUsesEvents ? "events" : "_events"}: ${TT.DomainEventDispatcher},`,
       ...(params.length > 0 ? [`  args: z.infer<typeof ${T}Query>,`] : []),
       `  ${readerUsesUser ? "currentUser" : "_currentUser"}: ${userType},`,
-      `): Promise<z.infer<typeof ${T}Response>> {`,
+      `) {`,
       ...(database === undefined ? [] : [`  const db = ${ownHandle(database, "__given")};`]),
       ...(params.length > 0 ? [`  const { ${params.map((q) => q.name).join(", ")} } = args;`] : []),
       ...body.map((l) => (l.startsWith("  ") ? l.slice(2) : l)),
-      `  return projected as z.infer<typeof ${T}Response>;`,
+      `  return ${TS.asWire}(projected);`,
       `}`,
     ];
     // The route binds the query string, checks the gate, then calls the reader.
@@ -690,7 +690,7 @@ function emitQueryProjectionRoute(
       routeUsesUser ? "currentUser" : "undefined",
     ];
     out.push(
-      `    return httpCtx.json(await ${queryProjectionReaderName(p)}(${callArgs.join(", ")}), 200);`,
+      `    return ${TS.answer}(httpCtx, await ${queryProjectionReaderName(p)}(${callArgs.join(", ")}), 200); //@query-projection-route`,
     );
     out.push(`  },`);
     out.push(`);`);

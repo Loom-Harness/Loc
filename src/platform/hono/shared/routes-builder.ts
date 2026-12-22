@@ -417,7 +417,7 @@ function emitHistoryRoute(
   // RS-27, same site class as the getById route above: history is a by-id read,
   // so its 404 carries the same sentence.
   out.push(`    if (!__entries) ${tsNotFoundThrow(agg.name, "id")}`);
-  out.push(`    return c.json(__entries, 200);`);
+  out.push(`    return ${T.answer}(c, __entries, 200); //@history`);
   out.push(`  },`);
   out.push(`);`);
   return out;
@@ -1226,13 +1226,13 @@ export function buildRoutesFile(
       // wire_out — outbound payload shape (keys only).  Bound to a const
       // so `c.json` doesn't re-evaluate the payload expression alongside
       // Object.keys.  See https://github.com/Loom-Harness/Loc/blob/cadbe3ba12fb833565704cb9d628c8f41b2090a8/docs/old/proposals/observability.md.
-      lines.push(`      const out = { id: created.id as string };`);
+      lines.push(`      const out = ${T.wireId}(created.id);`);
       lines.push(
         `      ${renderHonoLogCall("wireOut", "keys: Object.keys(out as Record<string, unknown>)")}`,
       );
-      lines.push(`      return c.json(out, 201);`);
+      lines.push(`      return ${T.answer}(c, out, 201); //@create`);
     } else {
-      lines.push(`      return c.json({ id: created.id as string }, 201);`);
+      lines.push(`      return ${T.answer}(c, ${T.wireId}(created.id), 201); //@create`);
     }
     lines.push(`    },`);
     lines.push(`  );`);
@@ -1343,7 +1343,7 @@ export function buildRoutesFile(
           "      ",
         ),
       );
-      lines.push(`      return c.json(out as z.infer<typeof ${agg.name}Response>, 200);`);
+      lines.push(`      return ${T.answer}(c, out, 200); //@get-by-id`);
     } else if (emitTrace) {
       // toWire isn't trivial — bind once so it's not run twice between
       // Object.keys and c.json.
@@ -1351,10 +1351,10 @@ export function buildRoutesFile(
       lines.push(
         `      ${renderHonoLogCall("wireOut", "keys: Object.keys(out as Record<string, unknown>)")}`,
       );
-      lines.push(`      return c.json(out as z.infer<typeof ${agg.name}Response>, 200);`);
+      lines.push(`      return ${T.answer}(c, out, 200); //@get-by-id`);
     } else {
       lines.push(
-        `      return c.json(${wireResp(agg, "repo", "found")} as z.infer<typeof ${agg.name}Response>, 200);`,
+        `      return ${T.answer}(c, ${wireResp(agg, "repo", "found")}, 200); //@get-by-id`,
       );
     }
     lines.push(`    },`);
@@ -1883,18 +1883,24 @@ function emitCanOpRoute(
     );
   }
   for (const g of rowFree) {
-    out.push(`    if (!(${gateTest(g)})) return c.json({ allowed: false }, 200);`);
+    out.push(
+      `    if (!(${gateTest(g)})) return ${T.answer}(c, ${T.wireAllowed}(false), 200); //@can`,
+    );
   }
   const load = `await repo.getById(${T.Ids}.${agg.name}Id(id));`;
   if (undecided && rowReading.length === 0) {
     out.push(`    ${load}`);
-    out.push(`    return c.json({ allowed: false }, 200);`);
+    out.push(`    return ${T.answer}(c, ${T.wireAllowed}(false), 200); //@can`);
   } else {
     out.push(`    const aggregate = ${load}`);
     for (const g of rowReading) {
-      out.push(`    if (!(${gateTest(g)})) return c.json({ allowed: false }, 200);`);
+      out.push(
+        `    if (!(${gateTest(g)})) return ${T.answer}(c, ${T.wireAllowed}(false), 200); //@can`,
+      );
     }
-    out.push(`    return c.json({ allowed: ${undecided ? "false" : pred} }, 200);`);
+    out.push(
+      `    return ${T.answer}(c, ${T.wireAllowed}(${undecided ? "false" : pred}), 200); //@can`,
+    );
   }
   out.push(`  },`);
   out.push(`);`);
@@ -2095,7 +2101,7 @@ function hostReturnProjection(
   if (rt && isHost(rt)) return saved;
   if (rt?.kind === "union" && rt.variants.some(isHost)) {
     const tag = JSON.stringify(agg.name);
-    return `(${result}.type === ${tag} ? { type: ${tag} as const, ...(${saved} as Record<string, unknown>) } : ${result})`;
+    return `(${result}.type === ${tag} ? ${T.wireArm}(${tag}, ${saved}) : ${result})`;
   }
   return result;
 }
@@ -2452,7 +2458,9 @@ function emitReturningOperationRoute(
     if (keys.length === 0) continue;
     const enc = keys.map((k) => tsMoneyEntry(k, "result"));
     out.push(`    if (result.type === ${JSON.stringify(arm.tag)}) {`);
-    out.push(`      return c.json({ ...result, ${enc.join(", ")} }, 200);`);
+    out.push(
+      `      return ${T.answer}(c, { ...result, ${enc.join(", ")} }, 200); //@op-union-arm-encoded`,
+    );
     out.push(`    }`);
   }
   // The projected aggregate is typed `unknown` by `toWire`; it IS the declared
@@ -2460,8 +2468,8 @@ function emitReturningOperationRoute(
   const answersHost = hostReturnProjection(agg, op, "result", "repo", "aggregate") !== "result";
   out.push(
     answersHost
-      ? `    return c.json(${successResult} as unknown as z.infer<typeof ${successSchema}>, 200);`
-      : `    return c.json(${successResult}, 200);`,
+      ? `    return ${T.answer}(c, ${successResult}, 200); //@op-answers-${u ? "union-with-self" : "self"}`
+      : `    return ${T.answer}(c, ${successResult}, 200); //@op-answers-${u ? "union" : (op.returnType?.kind ?? "none")}`,
   );
   out.push(`  },`);
   out.push(`);`);
@@ -2578,7 +2586,7 @@ function emitFindRoute(
     out.push(`    const result = await repo.${find.name}(${argList});`);
     out.push(...maskUserBind(agg, "    "));
     out.push(
-      `    return c.json({ ...result, items: result.items.map((r) => ${wireResp(agg, "repo", "r")}) } as z.infer<typeof ${paged.name}>, 200);`,
+      `    return ${T.answer}(c, ${T.wirePage}(result, (r) => ${wireResp(agg, "repo", "r")}), 200); //@find-paged`,
     );
     out.push(`  },`);
     out.push(`);`);
@@ -2611,15 +2619,13 @@ function emitFindRoute(
     // Found → the success variant directly (untagged).  A single-success
     // union find carries no discriminator: the 200 body is `<Agg>Response`,
     // identical to `<Agg>?` / `<Agg> option` (exception-less.md §4).
-    out.push(
-      `    return c.json(${wireResp(agg, "repo", "result")} as z.infer<typeof ${agg.name}Response>, 200);`,
-    );
+    out.push(`    return ${T.answer}(c, ${wireResp(agg, "repo", "result")}, 200); //@find-one`);
   } else if (isList) {
     // Array responses skip wire_out — `Object.keys` over an array
     // returns positional indices, which aren't a useful shape signal.
     // (The catalog's `wire_out` is a key-set marker, not a length one.)
     out.push(
-      `    return c.json(result.map((r) => ${wireResp(agg, "repo", "r")}) as z.infer<typeof ${agg.name}Response>[], 200);`,
+      `    return ${T.answer}(c, ${T.wireList}(result.map((r) => ${wireResp(agg, "repo", "r")})), 200); //@find-list`,
     );
   } else if (find.returnType.kind === "optional") {
     out.push(
@@ -2630,11 +2636,9 @@ function emitFindRoute(
       out.push(
         `    ${renderHonoLogCall("wireOut", "keys: Object.keys(wire as Record<string, unknown>)")}`,
       );
-      out.push(`    return c.json(wire as z.infer<typeof ${agg.name}Response>, 200);`);
+      out.push(`    return ${T.answer}(c, wire, 200); //@find-one`);
     } else {
-      out.push(
-        `    return c.json(${wireResp(agg, "repo", "result")} as z.infer<typeof ${agg.name}Response>, 200);`,
-      );
+      out.push(`    return ${T.answer}(c, ${wireResp(agg, "repo", "result")}, 200); //@find-one`);
     }
   } else {
     if (emitTrace) {
@@ -2642,11 +2646,9 @@ function emitFindRoute(
       out.push(
         `    ${renderHonoLogCall("wireOut", "keys: Object.keys(wire as Record<string, unknown>)")}`,
       );
-      out.push(`    return c.json(wire as z.infer<typeof ${agg.name}Response>, 200);`);
+      out.push(`    return ${T.answer}(c, wire, 200); //@find-one`);
     } else {
-      out.push(
-        `    return c.json(${wireResp(agg, "repo", "result")} as z.infer<typeof ${agg.name}Response>, 200);`,
-      );
+      out.push(`    return ${T.answer}(c, ${wireResp(agg, "repo", "result")}, 200); //@find-one`);
     }
   }
   out.push(`  },`);
