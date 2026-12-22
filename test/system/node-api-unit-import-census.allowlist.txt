@@ -863,6 +863,9 @@ principal-named-aggregate.ddd d/accounts-api/user.routes.ts repository accounts/
 principal-read-filter.ddd d/work-api/routes.ts host-schema host/schema
 principal-read-filter.ddd d/work-api/routes.ts repository work/workOrder.repository
 principal-read-filter.ddd d/work-api/workOrder.routes.ts repository work/workOrder.repository
+principal-read-routes.ddd d/work-api/job.routes.ts repository work/job.repository
+principal-read-routes.ddd d/work-api/routes.ts host-schema host/schema
+principal-read-routes.ddd d/work-api/routes.ts repository work/job.repository
 projection-abstract-base.ddd d/estate-api/crew.routes.ts repository estate/crew.repository
 projection-abstract-base.ddd d/estate-api/dispatcher.routes.ts repository estate/dispatcher.repository
 projection-abstract-base.ddd d/estate-api/driver.routes.ts repository estate/driver.repository

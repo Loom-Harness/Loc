@@ -1,0 +1,6 @@
+{
+  "title": "a route takes a whole record off its body, and a record's omitted optional field travels as null",
+  "doc": "payloads",
+  "backends": ["node"],
+  "frozenRefused": ["dotnet", "java", "python", "vanilla"]
+}

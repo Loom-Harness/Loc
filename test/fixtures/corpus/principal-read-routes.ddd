@@ -1,0 +1,86 @@
+// Where the request principal reaches a routed read from somewhere other than
+// the read's own `where`, or from a paged run.  Each has two sides that must
+// agree: whether the repository method takes `currentUser`, and whether the
+// route binds it.
+//
+// - a paged run whose criterion ARGUMENT reads `currentUser` — the route binds
+//   it, and the method takes no principal;
+// - a paged run whose criterion BODY (directly, or through a criterion it
+//   composes) or retrieval `where` reads it — the method takes the principal
+//   after the page controls, and the route passes it;
+// - a projection that reads it only in `select` — the route binds it, and the
+//   source read takes no principal.
+//
+// The dev-stub principal's id is the zero guid and its `name` is "admin".
+system PrincipalRoutes {
+  user { id: guid  name: string }
+  subdomain Field {
+    context Work has handlers {
+      aggregate Job has crud {
+        owner: guid
+        title: string
+      }
+      criterion OwnedBy(u: guid) of Job = owner == u
+      criterion Mine of Job = owner == currentUser.id
+      criterion MineTitled of Job = Mine && title == "Boiler"
+      retrieval OpenMine() of Job {
+        where this.owner == currentUser.id
+      }
+      queryHandler ByArgument(): Job paged {
+        let r = Job.all(OwnedBy(currentUser.id))
+        return r
+      }
+      queryHandler ByBody(): Job paged {
+        let r = Job.all(Mine())
+        return r
+      }
+      queryHandler ByComposed(): Job paged {
+        let r = Job.all(MineTitled())
+        return r
+      }
+      queryHandler ByRetrieval(): Job paged {
+        let r = Job.all(OpenMine())
+        return r
+      }
+      projection JobReaders {
+        title: string
+        reader: string
+        from Job as j
+        select title = j.title, reader = currentUser.name
+      }
+    }
+  }
+  api WorkApi has routes(of: Field) {
+    route GET "/reports/by_argument" -> Work.ByArgument
+    route GET "/reports/by_body" -> Work.ByBody
+    route GET "/reports/by_composed" -> Work.ByComposed
+    route GET "/reports/by_retrieval" -> Work.ByRetrieval
+  }
+  storage pg { type: postgres }
+  resource st { for: Work, kind: state, use: pg }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Work]
+    dataSources: [st]
+    serves: WorkApi
+    port: 4000
+    auth: required
+  }
+
+  test e2e "a paged read and a projection reach the request principal" against d {
+    api.jobs.create({ owner: "00000000-0000-0000-0000-000000000000", title: "Boiler" })
+    api.jobs.create({ owner: "00000000-0000-0000-0000-000000000000", title: "Pump" })
+    api.jobs.create({ owner: "7b0c1c7e-0000-4000-8000-000000000001", title: "Boiler" })
+
+    expect(api.work.byArgument().total).toBe(2)
+    expect(api.work.byBody().total).toBe(2)
+    expect(api.work.byBody().items.length).toBe(2)
+    expect(api.work.byComposed().total).toBe(1)
+    expect(api.work.byComposed().items.first().title).toBe("Boiler")
+    expect(api.work.byRetrieval().total).toBe(2)
+
+    let readers = api.jobReaders.list()
+    expect(readers.count()).toBe(3)
+    expect(readers.first().reader).toBe("admin")
+  }
+}
