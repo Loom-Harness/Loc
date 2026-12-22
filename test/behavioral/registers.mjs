@@ -147,7 +147,7 @@ export const ADAPTER_ONLY_CASES = {
     // EF's query filter cannot spell the membership and is refused; Dapper
     // writes its own join-table SQL.
     "exists-ref-membership":
-      "#7441 — the default .NET adapter refuses a membership in a row filter; Dapper emits it",
+      "#7770 — the default .NET adapter refuses a membership in a row filter; Dapper emits it",
   },
 };
 

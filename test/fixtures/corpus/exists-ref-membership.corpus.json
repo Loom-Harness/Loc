@@ -8,25 +8,25 @@
   "behavioural": {
     "xfail": {
       "dotnet": {
-        "issue": "#7441",
+        "issue": "#7770",
         "expect": "error",
         "match": "loom\\.(exists-unsupported|criterion-not-selectable)",
         "reason": "The backend's query renderer cannot spell the membership in the row filter, so phase 7 refuses the model."
       },
       "java": {
-        "issue": "#7441",
+        "issue": "#7770",
         "expect": "error",
         "match": "loom\\.(exists-unsupported|criterion-not-selectable)",
         "reason": "The backend's query renderer cannot spell the membership in the row filter, so phase 7 refuses the model."
       },
       "python": {
-        "issue": "#7441",
+        "issue": "#7770",
         "expect": "error",
         "match": "loom\\.(exists-unsupported|criterion-not-selectable)",
         "reason": "The backend's query renderer cannot spell the membership in the row filter, so phase 7 refuses the model."
       },
       "elixir": {
-        "issue": "#7441",
+        "issue": "#7770",
         "expect": "error",
         "match": "loom\\.(exists-unsupported|criterion-not-selectable)",
         "reason": "The backend's query renderer cannot spell the membership in the row filter, so phase 7 refuses the model."
