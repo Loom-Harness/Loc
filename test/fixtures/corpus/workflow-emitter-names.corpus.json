@@ -5,7 +5,7 @@
   "backends": [
     "node"
   ],
-  "note": "the frozen backends have their own emitters for these shapes, not verified here",
+  "note": "the frozen backends have their own emitters for these shapes",
   "apiCaller": {
     "//": "The command workflows the fixture runs (the not-lifted workflow-route class). The reactor-written rows are read through their lists; their ids are never held by the test.",
     "unattributed": [
@@ -15,6 +15,43 @@
     "uncalled": {
       "route:GET /api/seens/{id}": "getById",
       "route:GET /api/seconds/{id}": "getById"
+    }
+  },
+  "behavioural": {
+    "xfail": {
+      "dotnet": {
+        "issue": "#7797",
+        "expect": "error",
+        "match": "CS0246: The type or namespace name 'ProfileViewResponse'",
+        "reason": "frozen target: a value object in a union success variant names an undeclared response type"
+      },
+      "dapper": {
+        "issue": "#7797",
+        "expect": "error",
+        "match": "CS0246: The type or namespace name 'ProfileViewResponse'",
+        "reason": "frozen target: a value object in a union success variant names an undeclared response type"
+      },
+      "java": {
+        "issue": "#7797",
+        "expect": "error",
+        "match": "cannot find symbol",
+        "reason": "frozen target: a value object in a union success variant names an undeclared response type"
+      },
+      "elixir": {
+        "issue": "#7797",
+        "expect": "error",
+        "match": "mix compile --warnings-as-errors",
+        "reason": "frozen target: a reactor calling a `reading` domain service names a module that is not defined"
+      },
+      "python": {
+        "issue": "#7797",
+        "expect": "fail",
+        "tests": {
+          "reactors read through a domain service": "expected 0 to be 1",
+          "a let named like its repository": "500 Internal Server Error"
+        },
+        "reason": "frozen target: the reactor's service read writes nothing, and the repo-named `let` answers 500"
+      }
     }
   }
 }

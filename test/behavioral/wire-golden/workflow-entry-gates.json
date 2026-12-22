@@ -582,15 +582,8 @@
       "seq": 46,
       "method": "DELETE",
       "path": "/api/tickets/{id}",
-      "status": 403,
-      "body": {
-        "code": "problem.forbidden",
-        "detail": "Forbidden",
-        "instance": "/api/tickets/{id}",
-        "status": 403,
-        "title": "Forbidden",
-        "type": "about:blank"
-      }
+      "status": 204,
+      "body": ""
     },
     {
       "seq": 47,

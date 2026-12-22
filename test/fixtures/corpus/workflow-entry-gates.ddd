@@ -44,7 +44,8 @@ system WorkflowEntryGates {
         operation touch() { code := "touched" }
       }
 
-      // The system principal may delete it, so a reactor can.
+      // Anyone but an agent deletes it; a reactor's system principal holds no
+      // role, so it may.
       aggregate Ticket {
         label: string
         state: string = "open"
