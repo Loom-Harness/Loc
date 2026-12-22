@@ -127,12 +127,6 @@ export const KNOWN_FAILURES: readonly KnownFailure[] = [
   // ── Node on MikroORM: the behavioural corpus ───────────────────────────
   {
     issue: "#7934",
-    what: "a fold reads a seeded count off a row that types it nullable",
-    error: /(?:host\/projections|routes)\.ts:\d+ TS18047 /,
-    cells: ["corpus/{event-org,mask-reads,multitenancy,projection-fold-statements}"],
-  },
-  {
-    issue: "#7934",
     what: "a workflow answers its saga row through a cast the row class does not allow",
     error: /host\/workflows\.ts:\d+ TS2352 .*'HoldRow'/,
     cells: ["corpus/{workflow-expected-failure,workflow-tx-continuation}"],
