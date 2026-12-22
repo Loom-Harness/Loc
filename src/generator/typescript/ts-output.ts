@@ -1,14 +1,17 @@
 import { EmissionSink } from "../../util/emission-sink.js";
 import { assertNoMarkers } from "../_imports/symbol.js";
 import { assertNoSlots, finalizeTsModule } from "../_imports/ts.js";
-import { isSerializerFile, NODE_MODULES } from "./layout.js";
+import { isSerializerFile, isStoreFile, NODE_MODULES } from "./layout.js";
+import { isTableModule, mayNameTables } from "./store-imports.js";
 
 /** Names only one kind of module may import.  Read off the finalized text, so a
  *  hand-written import line counts as a derived one does. */
 interface RestrictedImport {
   /** The project path (no extension) of the module that declares the names. */
   readonly module: (projectPath: string) => boolean;
-  readonly names: readonly string[];
+  readonly names: readonly string[] | "*";
+  /** `import type` is let through. */
+  readonly typesFree?: true;
   readonly allowed: (importerPath: string) => boolean;
   readonly why: string;
 }
@@ -21,6 +24,19 @@ const RESTRICTED: readonly RestrictedImport[] = [
     names: ["wire", "snapshot"],
     allowed: isSerializerFile,
     why: "only a serializer module (`*.wire.ts`, `record-wires.ts`) marks a value as serialized",
+  },
+  {
+    module: (p) => `~/${p}` === NODE_MODULES.store,
+    names: ["sqlOf"],
+    allowed: isStoreFile,
+    why: "only a store module (`*.store.ts`, `*.repository.ts`) opens the database handle",
+  },
+  {
+    module: isTableModule,
+    names: "*",
+    typesFree: true,
+    allowed: mayNameTables,
+    why: "only a store module (`*.store.ts`, `*.repository.ts`) names a table",
   },
 ];
 
@@ -41,20 +57,19 @@ function projectPath(from: string, specifier: string): string {
 export function assertAllowedImports(path: string, text: string): void {
   for (const [, clause, specifier] of text.matchAll(REACHES)) {
     const target = projectPath(path, specifier!);
-    const rule = RESTRICTED.find((r) => r.module(target));
-    if (!rule || rule.allowed(path)) continue;
     // A namespace, `export *` or inline import reaches every name.
     const named = /\{([^}]*)\}/.exec(clause ?? "")?.[1];
-    const names = named?.split(",").map(
-      (n) =>
-        n
-          .trim()
-          .replace(/^type\s+/, "")
-          .split(/\s+as\s+/)[0]!,
-    );
-    const hit = names ? names.find((n) => rule.names.includes(n)) : "*";
-    if (hit !== undefined)
-      throw new Error(`internal: ${path} imports '${hit}' from '${target}': ${rule.why}`);
+    const all = named?.split(",").map((n) => n.trim());
+    for (const rule of RESTRICTED) {
+      if (!rule.module(target) || rule.allowed(path)) continue;
+      if (rule.typesFree && /^type\s/.test(clause ?? "")) continue;
+      const names = all
+        ?.filter((n) => n !== "" && !(rule.typesFree && /^type\s/.test(n)))
+        .map((n) => n.replace(/^type\s+/, "").split(/\s+as\s+/)[0]!);
+      const hit = names ? names.find((n) => rule.names === "*" || rule.names.includes(n)) : "*";
+      if (hit !== undefined)
+        throw new Error(`internal: ${path} imports '${hit}' from '${target}': ${rule.why}`);
+    }
   }
 }
 
