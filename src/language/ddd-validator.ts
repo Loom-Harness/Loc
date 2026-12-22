@@ -105,6 +105,7 @@ import {
   checkRequiresPlacement,
   checkReservedAggregateVerbs,
   checkReservedBuiltinNames,
+  checkReservedMemberNames,
   checkReservedTypeNames,
   checkRoles,
   checkSavePreconditions,
@@ -358,6 +359,7 @@ export class DddValidator {
     // A domain type named like a name the generated code binds (`Page`,
     // `Promise`, FastAPI's `Request`, …) is refused on every target
     // (`loom.reserved-type-name`, src/util/reserved-type-names.ts).
+    guard("reserved-member-names", model, () => checkReservedMemberNames(model, accept));
     guard("reserved-type-names", model, () => checkReservedTypeNames(model, accept));
     // Ambiguous entity-part `X id` link: two aggregates declaring an
     // `entity <Name>` make a bare `Name id` resolve to an arbitrary one via
