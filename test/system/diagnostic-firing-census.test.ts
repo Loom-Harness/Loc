@@ -4612,6 +4612,8 @@ testCase T12 verifies R12 { covers [ D.C.Order.ship ] }`,
   // `type` is the tag every emitted event carries.
   "loom.reserved-event-field": repoOnly(`    event Changed { type: string }`),
 
+  "loom.reserved-member-name": repoOnly(`    event Changed { constructor: string }`),
+
   // The parse-but-no-emit refusal.  `connection:` reaches the IR and no
   // generator reads it — the emitted compose / k8s wiring is derived
   // heuristically from the compose host instead.

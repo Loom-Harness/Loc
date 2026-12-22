@@ -71,3 +71,10 @@ export function macroCallSiteOf(node: unknown): OriginToken | undefined {
 export function isAuthorsDeclaration(node: AstNode): boolean {
   return node.$cstNode !== undefined || originOf(node) !== undefined;
 }
+
+/** Does `node` stand in the source as the author wrote it, rather than in a
+ *  macro's output?  Only for choosing WHICH of several copies of one mistake to
+ *  report; whether a declaration is judged at all is `isAuthorsDeclaration`. */
+export function isWrittenInSource(node: AstNode): boolean {
+  return node.$cstNode !== undefined;
+}

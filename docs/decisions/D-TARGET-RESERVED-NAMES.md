@@ -57,8 +57,16 @@ grammar admits, on all five compile legs.  The ruling is unchanged — escape,
 never refuse.  See `generators.md` § "The per-target reserved-identifier
 table".
 
+**Exception.** `constructor` and `__proto__` are refused on every target
+(`loom.reserved-member-name`), not escaped. Every JavaScript object already has
+both members. An escape gives the class member another name, but the wire key keeps
+the declared one, and a body that omits `constructor` still answers `Object` for it,
+so a partial update without the key is refused as mistyped. An enum value or service
+operation named `__proto__` sets the prototype of its object literal and is missing
+at run time. `prototype` has neither problem and stays legal.
+
 **Sources.** the eval closure review (2026-09-28), item 6;
 [`generators.md`](../generators.md) § "Names that are Python keywords" and
 § "Names that are Java reserved words".
 
-**Enforced by:** `test/fixtures/corpus/target-reserved-words.ddd`, `test/generator/target-reserved-member-names.test.ts`
+**Enforced by:** `test/fixtures/corpus/target-reserved-words.ddd`, `test/generator/target-reserved-member-names.test.ts`, `test/language/validation/reserved-member-names.test.ts`

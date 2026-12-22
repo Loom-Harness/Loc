@@ -1304,7 +1304,6 @@ compile legs (`test/e2e/corpus-{tsc,dotnet,java,python,elixir}-build.test.ts`).
 
 The plan does not cover:
 
-- a FIELD named `constructor` on node (its getter cannot carry that name);
 - type names that shadow a node or java global (`Promise`, `Record`, `String`,
   `Object`, …), which the generated framework code spells bare in the same unit;
 - the frontends.
