@@ -129,8 +129,9 @@ const RULE_KINDS: readonly RuleKind[] = [
  *  registry-founded, which names one, gives six back.  The member model of the
  *  exit proof (`member-model.ts`) is where those gates are driven.  One is workflow-create-gate's `Both` start,
  *  whose own gate and whose create's gate name different roles, so no claim
- *  values satisfy both; its `test e2e` drives the refusal. */
-const NOT_PROBED_CEILING = 471;
+ *  values satisfy both; its `test e2e` drives the refusal.
+ *  Two are mask-rule-params' masked `derived margin` on the two reads: no create writes it; its wire golden pins it. */
+const NOT_PROBED_CEILING = 473;
 
 describe("probe decision tables", () => {
   it("decide every entry kind, gate rung, mask point and row-scope route", () => {
