@@ -1,3 +1,4 @@
+import { contextMembers } from "../../../language/builtin-libraries.js";
 // Shared selection + naming logic for the explicit application/transport
 // scaffold macros (unfoldable-api-derivation.md, A3).  `handlers`
 // (context-targeted) emits a `commandHandler` / `queryHandler` per eligible
@@ -134,7 +135,7 @@ function canonicalDestroyOf(agg: Aggregate): Destroy | undefined {
 function partitionAggregates(ctx: BoundedContext): {
   readonly served: readonly { readonly agg: Aggregate; readonly repo: Repository }[];
 } {
-  const members = ctx.members ?? [];
+  const members = contextMembers(ctx);
   const repos = members.filter(isRepository);
   const served: { agg: Aggregate; repo: Repository }[] = [];
   for (const agg of members.filter(isAggregate)) {
@@ -424,7 +425,7 @@ export type RequestTarget =
  *  its handler's request record exists like any other. */
 export function requestTargets(ctx: BoundedContext): RequestTarget[] {
   const out: RequestTarget[] = [];
-  for (const agg of (ctx.members ?? []).filter(isAggregate)) {
+  for (const agg of contextMembers(ctx).filter(isAggregate)) {
     out.push(...targetsOf(agg, undefined));
   }
   return out;
@@ -732,14 +733,22 @@ export function instanceReadTargets(
 ): readonly { readonly workflow: Workflow; readonly key: Property }[] {
   const out: { workflow: Workflow; key: Property }[] = [];
   for (const workflow of (ctx.members ?? []).filter(isWorkflow)) {
-    const ids = workflow.members.filter(isProperty).filter((p) => p.type && isIdTypeRef(p.type));
+    const ids = workflow.members
+      .filter(isProperty)
+      .filter((p) => p.type && isCorrelationCandidate(p));
     if (ids.length === 1) out.push({ workflow, key: ids[0]! });
   }
   return out;
 }
 
-function isIdTypeRef(t: TypeRef): boolean {
-  return t.base.$type === "IdType" && !t.array && (t.alternatives ?? []).length === 0;
+/** A state field that can key a workflow's instances: exactly `X id`.  An
+ *  optional one lowers to `optional`, not `id`, so phase ⑦'s correlation rule
+ *  (`workflow-checks.ts`) does not count it, and neither does the scaffold. */
+export function isCorrelationCandidate(p: Property): boolean {
+  const t = p.type;
+  return (
+    t.base.$type === "IdType" && !t.array && !t.optional && (t.alternatives ?? []).length === 0
+  );
 }
 
 /** `<W>Instance` — the record a workflow instance is answered as: the

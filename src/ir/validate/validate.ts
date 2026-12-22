@@ -31,6 +31,7 @@ import { validateElixirMatchStatements } from "./checks/elixir-match-stmt-checks
 import { validateEntityPartParams } from "./checks/entity-part-param-checks.js";
 import {
   validateApplierMaskSources,
+  validateEventDefaults,
   validateEventStreamReads,
 } from "./checks/event-stream-checks.js";
 import { validateExistsQuantifiers } from "./checks/exists-checks.js";
@@ -44,6 +45,7 @@ import { validateIndexSuggestions } from "./checks/index-suggestion-checks.js";
 import { validateLoopGateImplication } from "./checks/loop-gate-implication-checks.js";
 import {
   validateBrokerEventMasks,
+  validateExposedFields,
   validateMaskSinks,
   validateStateMasks,
 } from "./checks/mask-sink-checks.js";
@@ -204,6 +206,7 @@ import { validateWithOrg } from "./checks/with-org-checks.js";
 import {
   validateBareListReads,
   validateEventChannelAmbiguous,
+  validateHandlerCreateCalls,
   validateHandlerInlineRepoCalls,
   validateWorkflows,
 } from "./checks/workflow-checks.js";
@@ -459,6 +462,7 @@ export function validateLoomModel(
     validateUnknownRepositoryReads(c, diags);
     validateHistoryReads(c, diags);
     validateEventStreamReads(c, diags);
+    validateEventDefaults(c, diags);
     validateSnapshotCalls(c, diags);
     validateApplierMaskSources(c, diags);
     validatePersistedTableCollisions(c, diags);
@@ -508,6 +512,7 @@ export function validateLoomModel(
     // `validateWorkflows`).
     validateHandlerInlineRepoCalls(c, diags);
     validateBareListReads(c, diags);
+    validateHandlerCreateCalls(c, diags);
     validateOptionalBindings(c, diags);
     // Ruling D1: a reactor's gates are evaluated against the system principal;
     // warn on one it can never satisfy.
@@ -542,6 +547,7 @@ export function validateLoomModel(
     );
     validateMaskSinks(c, diags);
     validateStateMasks(c, diags);
+    validateExposedFields(c, diags);
     validateSensitiveFlow(c, diags);
     validateAuditedOperationSupport(c, diags, backendPlatformsByContext.get(c.name) ?? new Set());
   }
