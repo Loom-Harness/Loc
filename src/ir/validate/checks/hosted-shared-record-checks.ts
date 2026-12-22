@@ -1,10 +1,15 @@
 // -------------------------------------------------------------------------
-// Root-level records one deployable's contexts share, where a generator still
-// writes a copy per context (`loom.hosted-type-name-collision`).
+// Declarations one deployable's contexts share, where a generator still writes a
+// copy per context (`loom.hosted-type-name-collision`).
 //
-// A root-level payload-family record is one declaration, so hosting two
-// contexts that see it is not a name collision.  Two emissions gather their
-// declarations from every hosted context without telling the copies apart:
+// A root-level payload-family record and a built-in type are one declaration
+// each, so hosting two contexts that see them is not a name collision.  Some
+// emissions gather their declarations from every hosted context without telling
+// the copies apart:
+//
+//   - the built-in parse service: each context that parses text gets its own
+//     `TextParser`, and the node, .NET and Python projects do not keep the two
+//     apart;
 //
 //   - a command route's `create` parameter typed by the record: the workflows
 //     file declares the record's request schema once per hosted context;
@@ -12,11 +17,12 @@
 //     backend: one project owns the result type and the other does not
 //     reference it.
 //
-// Both are refused here with the fix that generates.
+// Each is refused here with the fix that generates.
 // -------------------------------------------------------------------------
 
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { backendPlatformNames, factsFor } from "../../../platform/metadata.js";
+import { PARSE_SERVICE } from "../../../util/parse-methods.js";
 import { workflowRequestParams } from "../../plan/workflow-request.js";
 import { unionInstanceName } from "../../stdlib/unions.js";
 import {
@@ -66,6 +72,19 @@ export function validateHostedSharedRecords(
     seen.add(id);
     diags.push({ severity: "error", message, source, code: "loom.hosted-type-name-collision" });
   };
+  const parsing = hosted.filter((c) => c.domainServices.some((s) => s.name === PARSE_SERVICE));
+  if (parsing.length > 1) {
+    const [first, second] = parsing as [BoundedContextIR, BoundedContextIR];
+    report(
+      `parse-library/${first.name}/${second.name}`,
+      `${sysName}/${second.name}/${PARSE_SERVICE}`,
+      diagMessage("loom.hosted-type-name-collision#parse-library", {
+        ctxName: second.name,
+        first: first.name,
+        deployable: dep.name,
+      }),
+    );
+  }
   for (const ctx of hosted)
     for (const wf of ctx.workflows) {
       if (!workflowEmitsCommandRoute(wf)) continue;

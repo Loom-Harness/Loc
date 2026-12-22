@@ -282,6 +282,61 @@ ${body("B")}
     ).toEqual([]);
   });
 
+  it("a built-in enum or value object two contexts see is one declaration", async () => {
+    const shared = `
+system S {
+  user { id: string  tenantId: string  role: string }
+  subdomain O {
+    tenancy using Org
+    context Sales has handlers {
+      aggregate Org has crud { name: string }
+      aggregate Deal is tenantOwned, auditable has sharing, crud { total: Money }
+      policy { allow share on Deal when currentUser.role == "m"  allow write own on Deal when currentUser.role == "m" }
+    }
+    context Billing has handlers {
+      aggregate Bill is tenantOwned, auditable has sharing, crud { total: Money }
+      policy { allow share on Bill when currentUser.role == "m"  allow write own on Bill when currentUser.role == "m" }
+    }
+  }
+  api A has routes(of: O)
+  storage pg { type: postgres }
+  resource s { for: Sales, kind: state, use: pg }
+  resource b { for: Billing, kind: state, use: pg }
+  deployable d { platform: node  contexts: [Sales, Billing]  serves: A  dataSources: [s, b]  port: 8080  auth: required  tenant: user.tenantId }
+}`;
+    const loom = lowerModel((await parseString(shared, { validate: false })).model);
+    const contexts = loom.systems[0]!.subdomains[0]!.contexts;
+    // Non-vacuity: both contexts really carry both built-ins.
+    for (const c of contexts) {
+      expect(c.enums.map((e) => e.name)).toEqual(
+        expect.arrayContaining(["ShareGranteeKind", "Currency"]),
+      );
+      expect(c.valueObjects.map((v) => v.name)).toContain("Money");
+    }
+    expect(codes(await irDiagnostics(shared))).toEqual([]);
+  });
+
+  it("refuses text parsing in two hosted contexts by naming the parse service, not its types", async () => {
+    const parse = (a: string) => `      aggregate Agg${a} has crud {
+        n: int?
+        operation read(raw: string) {
+          let i = raw.toInt()
+          match i { int v => { n := v }  ParseError e => { n := null } }
+        }
+      }`;
+    const ds = codes(await irDiagnostics(sharing(parse, "node", "")));
+    expect(ds).toHaveLength(1);
+    expect(ds[0].message).toContain("both parse text");
+    expect(ds[0].message).not.toContain("Rename");
+    // The recommended fix: one context parses.
+    const one = sharing(
+      (a) => (a === "A" ? parse(a) : "      aggregate AggB has crud { z: int }"),
+      "node",
+      "",
+    );
+    expect(codes(await irDiagnostics(one))).toEqual([]);
+  });
+
   it("is a refusal, not a crash: generation never reaches the emitters", async () => {
     await expect(generateSystemFiles(twoContexts("enum Status { a }", "dotnet"))).rejects.toThrow(
       /hosted-type-name-collision/,
