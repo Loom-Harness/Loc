@@ -719,7 +719,7 @@ function renderPageGate(
  *  per used member (`const lines = useCart((s) => s.lines)`).  Field reads and
  *  action calls share the SAME Zustand selector form, so the shell binds every
  *  used member uniformly — the body / action handlers reference the bare local. */
-function renderStoreWiring(
+export function renderStoreWiring(
   usedStores: Map<string, Set<string>> | undefined,
   srcImportPrefix: string,
   /** Page-level binding names (state / params / derived).  A store member whose
