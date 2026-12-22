@@ -9,6 +9,7 @@ import {
   MALFORMED_DEV_CLAIMS_DETAIL,
 } from "../../../generator/_auth/dev-claims.js";
 import { devStubIdExpr } from "../../../generator/_auth/dev-stub-id.js";
+import { jsGlobal } from "../../../generator/_imports/ts.js";
 import { renderHonoStoreLogCall } from "../../../generator/_obs/render-hono.js";
 import { renderPrincipalCopyModule } from "../../../generator/typescript/emit/audit-history.js";
 import { authFile, authModule, barrel, obsModule } from "../../../generator/typescript/layout.js";
@@ -814,7 +815,7 @@ function malformedDevClaims(c: Context, detail: string) {
  *  null: the registry's create route (the founder has no membership yet and the
  *  route's own gate decides), the caller's own memberships feed, and the
  *  session probe \`/api/auth/me\`. */
-export const MEMBERSHIP_ROLE_EXEMPT_ROUTES: ReadonlySet<string> = new Set(${JSON.stringify(membershipExempt)});
+export const MEMBERSHIP_ROLE_EXEMPT_ROUTES: ReadonlySet<string> = new ${jsGlobal("Set")}(${JSON.stringify(membershipExempt)});
 
 /** The membership read, bound to the database by \`createApp\`: the role of
  *  \`userId\`'s active membership in \`org\` (the request's operating org), or null. */
@@ -886,7 +887,7 @@ import { verifyUserOrThrow } from "${authModule("verifier")}";
 /** The routes the middleware lets through without sign-in, as \`METHOD /path\`
  *  in the OpenAPI spelling; the served OpenAPI document marks every other
  *  operation as protected (\`openapi-security.ts\`). */
-export const ANONYMOUS_ROUTES: ReadonlySet<string> = new Set(${JSON.stringify(anonymous)});
+export const ANONYMOUS_ROUTES: ReadonlySet<string> = new ${jsGlobal("Set")}(${JSON.stringify(anonymous)});
 
 /** The \`METHOD /path\` key of a router path (\`/api/orders/:id\`). */
 export function routeKey(method: string, path: string): string {
@@ -1038,7 +1039,7 @@ const ROLE_GRANTS: Readonly<Record<string, readonly string[]>> = ${JSON.stringif
 function addTokenRoleGrants(user: User): void {
   const role = (user as { role?: unknown }).role;
   const extra = typeof role === "string" && Object.hasOwn(ROLE_GRANTS, role) ? ROLE_GRANTS[role] : [];
-  if (extra.length > 0) user.${field} = [...new Set([...(user.${field} ?? []), ...extra])];
+  if (extra.length > 0) user.${field} = [...new ${jsGlobal("Set")}([...(user.${field} ?? []), ...extra])];
 }
 `;
   }
@@ -1635,7 +1636,7 @@ const POST_LOGIN = process.env.OIDC_POST_LOGIN_REDIRECT ?? "/";
 // POST_LOGIN.
 const RETURN_TO_PATH = new RegExp(${JSON.stringify(RETURN_TO_PATH_PATTERN)});
 const RETURN_TO_URL = new RegExp(${JSON.stringify(RETURN_TO_URL_PATTERN)});
-const RETURN_ORIGINS = new Set(
+const RETURN_ORIGINS = new ${jsGlobal("Set")}(
   (process.env.${RETURN_ORIGINS_ENV} ?? "")
     .split(",")
     .map((o) => o.trim())

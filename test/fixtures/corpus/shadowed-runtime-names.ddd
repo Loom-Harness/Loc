@@ -1,0 +1,109 @@
+// Domain types named like names a node unit binds WHERE THE TWO MEET, and an
+// aggregate named like the principal that is `auditable`.
+//
+//   - value objects `Map` and `Set` on an aggregate with a containment, a value
+//     collection and a reference collection: the repository imports both and
+//     also builds the JavaScript containers to hydrate and diff those rows.
+//   - aggregates `NotImplementedError` and `SavePreconditionError`: the routes,
+//     the extern stub and the error ladder name the runtime's error of the same
+//     name beside the aggregate's class.
+//   - `aggregate User is auditable`: `createdBy` / `updatedBy` record the
+//     signed-in principal (a column with no reference to `users`), so the first
+//     create succeeds.
+system ShadowedRuntimeNames {
+  user { id: guid  role: string }
+  subdomain Names {
+    context Names has handlers {
+      error Locked { }
+
+      valueObject Map { label: string }
+      valueObject Set { size: int }
+
+      aggregate User is auditable has crud {
+        email: string
+      }
+
+      aggregate Box has crud {
+        label: string
+        map: Map?
+        set: Set?
+        tags: Map[]
+        refs: User id[]
+        contains lines: Line[]
+        entity Line { label: string }
+        operation addLine(text: string) {
+          lines += Line { label: text }
+        }
+        operation addRef(user: User id) {
+          refs += user
+        }
+      }
+
+      aggregate NotImplementedError has crud {
+        label: string
+        operation ship() extern { }
+      }
+
+      aggregate SavePreconditionError has crud {
+        label: string
+        precondition onUpdate, onDelete persisted.label != "locked" else Locked
+      }
+    }
+  }
+  api NamesApi has routes(of: Names) {
+    httpStatus Locked -> 409
+  }
+  storage pg { type: postgres }
+  resource namesState { for: Names, kind: state, use: pg }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Names]
+    dataSources: [namesState]
+    serves: NamesApi
+    port: 4000
+    auth: required
+  }
+
+  test e2e "an auditable aggregate named User records the signed-in principal" against d {
+    let u = api.users.create({ email: "a@b.c" })
+    expect(api.users.getById(u).email).toBe("a@b.c")
+    api.users.update(u, { email: "d@e.f" })
+    expect(api.users.getById(u).email).toBe("d@e.f")
+    expect(api.users.all().total).toBe(1)
+    api.users.destroy(u)
+    expect(api.users.all().total).toBe(0)
+  }
+
+  test e2e "value objects named Map and Set round-trip through containment and collections" against d {
+    let u = api.users.create({ email: "m@n.o" })
+    let b = api.boxes.create({ label: "one", map: { label: "m" }, set: { size: 2 }, tags: [{ label: "t1" }, { label: "t2" }], refs: [] })
+    api.boxes.addLine(b, { text: "first" })
+    api.boxes.addLine(b, { text: "second" })
+    api.boxes.addRef(b, { user: u.id })
+    expect(api.boxes.getById(b).lines.count).toBe(2)
+    expect(api.boxes.getById(b).tags.count).toBe(2)
+    expect(api.boxes.getById(b).refs.count).toBe(1)
+    api.boxes.update(b, { label: "two", map: { label: "n" }, set: { size: 3 }, tags: [{ label: "t3" }] })
+    expect(api.boxes.getById(b).tags.count).toBe(1)
+    expect(api.boxes.all().total).toBe(1)
+    api.boxes.destroy(b)
+    expect(api.boxes.all().total).toBe(0)
+    api.users.destroy(u)
+  }
+
+  test e2e "aggregates named like runtime errors keep their own answers" against d {
+    let n = api.notImplementedErrors.create({ label: "box" })
+    expect(api.notImplementedErrors.ship(n)).toThrow(501)
+    expect(api.notImplementedErrors.getById(n).label).toBe("box")
+    api.notImplementedErrors.update(n, { label: "crate" })
+    expect(api.notImplementedErrors.all().total).toBe(1)
+    api.notImplementedErrors.destroy(n)
+
+    let s = api.savePreconditionErrors.create({ label: "open" })
+    api.savePreconditionErrors.update(s, { label: "locked" })
+    expect(api.savePreconditionErrors.update(s, { label: "again" })).toThrow(409)
+    expect(api.savePreconditionErrors.destroy(s)).toThrow(409)
+    expect(api.savePreconditionErrors.getById(s).label).toBe("locked")
+    expect(api.savePreconditionErrors.all().total).toBe(1)
+  }
+}

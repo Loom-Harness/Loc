@@ -1,0 +1,9 @@
+{
+  "//": "Gate for D-RESERVED-GENERATED-NAMES (docs/decisions).",
+  "title": "domain types named like names a node unit binds where the two meet — value objects `Map` / `Set`, aggregates `NotImplementedError` / `SavePreconditionError` — and an `auditable` aggregate named `User`",
+  "doc": "language",
+  "backends": [
+    "node"
+  ],
+  "note": "Node is the declared cell: the mechanisms under test are its TypeScript import finalizer (a shadowed JavaScript container is spelled `globalThis.X`; a runtime error's symbol is aliased beside an aggregate of its name) and the node compile and behavioural legs that read them.  The `auditable` half is the shared lowering of the principal's `User id`."
+}
