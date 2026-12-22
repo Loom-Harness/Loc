@@ -41,12 +41,5 @@
         "reason": "an audited op called from a workflow body records no audit_records row"
       }
     }
-  },
-  "typing": {
-    "unknown{no-rule}": {
-      "n": 1,
-      "why": "the `page: { offset, limit }` object literal of a paged repository read: the pass has no rule for it",
-      "issue": "#5931"
-    }
   }
 }
