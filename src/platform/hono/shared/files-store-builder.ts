@@ -74,7 +74,7 @@ export interface FilesStoreOptions {
 
 /** The wire paths of every `File` an aggregate holds: its fields, those of its
  *  value objects and those of its contained parts. */
-export function filePaths(agg: EnrichedAggregateIR, ctx: EnrichedBoundedContextIR): FilePath[] {
+function filePaths(agg: EnrichedAggregateIR, ctx: EnrichedBoundedContextIR): FilePath[] {
   const valueObjects = [...ctx.valueObjects, ...(ctx.siblingValueObjects ?? [])];
   const out: FilePath[] = [];
   const seen = new Set<string>();
