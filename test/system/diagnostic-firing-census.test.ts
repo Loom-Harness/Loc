@@ -3287,6 +3287,13 @@ system Beta {
       apply(e: Opened) { owner := e.owner }
     }
    `),
+  "loom.observe-frozen-public-only": `
+system S { subdomain M { context C {
+  aggregate Order is changeAudited { code: string }
+} }
+storage pg { type: postgres }
+resource st { for: C, kind: state, use: pg }
+deployable d { platform: dotnet contexts: [C] dataSources: [st] serves: none port: 4000 } }`,
   "loom.observe-persisted-on-create": repoOnly(`    event Bumped is tenantOwned { by: int }
     aggregate Order has crud {
       qty: int

@@ -28,6 +28,7 @@ import {
 import { QUEUE_STATS_VERB } from "../../../util/queue-stats.js";
 import { builtinNamesIn, withBuiltinsWhereLive } from "../../enrich/builtin-hosting.js";
 import { switchLeavesHomeOrg } from "../../plan/access-record.js";
+import { isChangeAudited } from "../../plan/change-audit.js";
 import { operationCrossOrgEmits } from "../../plan/cross-org-emit.js";
 import {
   effectivePermissions,
@@ -829,6 +830,31 @@ function refuse(
   });
 }
 
+/** A frozen backend hosting a change-audited aggregate records less than the
+ *  capability promises; say so. */
+function warnPublicOnlyAudit(
+  diags: LoomDiagnostic[],
+  d: DeployableIR,
+  ctxByName: ReadonlyMap<string, BoundedContextIR>,
+): void {
+  for (const ctxName of d.contextNames) {
+    for (const agg of ctxByName.get(ctxName)?.aggregates ?? []) {
+      if (agg.builtin || !isChangeAudited(agg)) continue;
+      diags.push({
+        severity: "warning",
+        code: "loom.observe-frozen-public-only",
+        message: diagMessage("loom.observe-frozen-public-only", {
+          aggregate: agg.name,
+          deployable: d.name,
+          platform: d.platform,
+        }),
+        source: `${ctxName}/${agg.name}`,
+        origin: agg.origin,
+      });
+    }
+  }
+}
+
 /** Refuse every use of a post-freeze construct on a frozen target.  `rows`
  *  defaults to the shipped list; a test passes its own. */
 export function validateFrozenTargets(
@@ -849,6 +875,7 @@ export function validateFrozenTargets(
     // handler body: its backend half is judged on the host that serves it.
     const backendFrozen = backends.has(d.platform) && factsFor(d.platform)?.frozen === true;
     const uis = mountedUis(sys, d);
+    if (backendFrozen) warnPublicOnlyAudit(diags, d, ctxByName);
     for (const construct of constructs) {
       const row = rows[construct];
       if (!row) continue;
