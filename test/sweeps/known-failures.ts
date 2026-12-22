@@ -133,15 +133,6 @@ export const KNOWN_FAILURES: readonly KnownFailure[] = [
   },
   {
     issue: "#7934",
-    what: "the membership lookup names its entity by a string",
-    error: /host\/app\.ts:\d+ TS2345 .*'EntityName</,
-    cells: [
-      "corpus/{effective-permissions,registry-founded,support-cause,tenant-membership}",
-      "corpus/{tenant-source-path,tenant-with-role}",
-    ],
-  },
-  {
-    issue: "#7934",
     what: "an aggregated money column is read from a row typed `unknown`",
     error: /host\/query-projections\.ts:\d+ TS2345 .*parameter of type 'Value'/,
     cells: [
