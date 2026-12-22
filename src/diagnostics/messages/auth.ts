@@ -106,8 +106,6 @@ export const messages = {
   // The three "modifier on a PRIVATE operation" warnings.  They stay three
   // codes because each names a different thing the private operation loses;
   // the shared half ("no HTTP entry point") is the reason, not the rule.
-  "loom.audited-private-operation": (p: { name: unknown }) =>
-    `'audited' has no effect on private operation '${p.name}' — it has no HTTP entry point, so no audit record is produced.`,
   "loom.requires-private-operation": (p: { name: unknown }) =>
     `'requires' has no effect on private operation '${p.name}' — it has no HTTP entry point, so no authorization gate is emitted.`,
   // ONE code for the `requires` gate at all five sites that used to word it
@@ -132,9 +130,6 @@ export const messages = {
   // The aggregate-shape rules the wording catalog never saw: an inert
   // `audited`, the two duplicate-member rules, and the three containment
   // rules.
-  "loom.audited-no-command": (p: { name: unknown }) =>
-    `'audited' on aggregate '${p.name}' has no effect — it declares no public command action (operation, create, or destroy), so no audit record is ever produced.`,
-
   // --- the M-T9.56 drain of `match.ts` ------------------------------------
   "loom.field-default-not-constant": (p: { owner: unknown; name: unknown; found: unknown }) =>
     `default for '${p.owner}.${p.name}' reads ${p.found}, but a field default is evaluated where no instance exists yet — ` +
@@ -378,11 +373,6 @@ export const messages = {
     `no principal in scope on its read routes), so folding the masked value launders it into ` +
     `cleartext. Emit a redacted or derived value instead (an id, a bucket, a boolean), or drop ` +
     `the mask.`,
-  "loom.audited-backend-unsupported": (p: { name: unknown; kind: unknown; names: unknown }) =>
-    `aggregate '${p.name}' has 'audited' ${p.kind}(s) ${p.names}, but no backend deployable ` +
-    `hosts this context, so no audit record is emitted for them. Host the context on a backend ` +
-    `deployable, or drop the 'audited' modifier. Tracked in audit-and-logging.md.`,
-
   // ----------------------------------------------------------------------
   // src/ir/validate/checks/sensitivity-checks.ts
   // ----------------------------------------------------------------------

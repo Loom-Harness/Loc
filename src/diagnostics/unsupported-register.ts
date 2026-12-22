@@ -236,14 +236,6 @@ export const UNSUPPORTED_REGISTER: readonly UnsupportedEntry[] = [
     verified: false,
   },
   {
-    code: "loom.audited-backend-unsupported",
-    kind: "seam",
-    site: "src/ir/validate/checks/storage-inheritance-checks.ts#validateAuditedOperationSupport",
-    what:
-      "audit-record emission (`operation … audited`, `audited create|destroy`) ships on every " +
-      "backend — fires only when no backend deployable hosts the context",
-  },
-  {
     code: "loom.auth-ui-unsupported-framework",
     kind: "seam",
     site: "src/ir/validate/checks/ui-framework-checks.ts#validateAuthUiFramework",

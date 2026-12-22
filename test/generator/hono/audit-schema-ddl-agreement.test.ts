@@ -33,7 +33,7 @@ const SRC = `
 system Acme {
   subdomain Sales {
     context S has handlers {
-      aggregate Order audited {
+      aggregate Order is changeAudited {
         reference: string
         quantity: int
         create(reference: string, quantity: int) {

@@ -22,8 +22,6 @@ export const messages = {
     `${p.aggregate}: an \`observe\` body may only append to an append-only aggregate, one that refuses every update and delete (\`is appendOnly\`); '${p.target}' accepts them.`,
   "loom.observe-body-effect#append-observed": (p: { aggregate: unknown; target: unknown }) =>
     `${p.aggregate}: an \`observe\` body may not append to '${p.target}', which has observers of its own: an appended row runs no observer.`,
-  "loom.observe-audited": (p: { aggregate: unknown; action: unknown }) =>
-    `${p.aggregate}: the aggregate is \`changeAudited\`, which records every change of its rows, so '${p.action}' may not also be \`audited\`. Drop \`audited\` from the aggregate and its actions.`,
   "loom.observe-frozen-public-only": (p: {
     aggregate: unknown;
     deployable: unknown;

@@ -1530,7 +1530,7 @@ subdomain People {
   context People {
     aggregate Org { name: string }
     aggregate Member is tenantOwned { }
-    aggregate Account audited is tenantOwned has crud { label: string }
+    aggregate Account is changeAudited, tenantOwned has crud { label: string }
   }
 }
 ```

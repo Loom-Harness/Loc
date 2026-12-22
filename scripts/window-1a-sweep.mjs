@@ -28,6 +28,8 @@
 //   repository  #7147           `` deleted; `R.verb(` → `A.verb(`
 //   serves-none #6228 row       backend deployable without `serves:` gains `serves: none`
 //   auditable   #7277           `is auditable` / `ignoring auditable` → `timestamped, attributed`
+//   audited     #7277           header `audited` → `is changeAudited`; callable
+//                               `audited` removed, its aggregate marked instead
 //   sharing     #7197           `has shareable` → `has sharing`
 //   gates       #7657           a leading body `requires` run → header `requires` clauses;
 //                               `extern { requires e }` → `requires e extern;`
@@ -67,6 +69,7 @@ const ALL_PASSES = [
   "gates",
   "disclosures",
   "auditable",
+  "audited",
 ];
 const ROWS = new Set((opt("rows") ?? ALL_PASSES.join(",")).split(","));
 for (const r of ROWS) if (!ALL_PASSES.includes(r)) throw new Error(`unknown pass ${r}`);
@@ -497,6 +500,43 @@ function auditablePass(ast, _text, edits, stats) {
   });
 }
 
+/** audited: the header flag becomes `is changeAudited`, a callable's flag is
+ *  dropped, and an aggregate that only flagged callables is marked too — it
+ *  then records its other writes as well, so those aggregates are reported. */
+function auditedPass(ast, text, edits, stats) {
+  const drop = (n) => {
+    for (const k of kw(n, "audited")) {
+      let a = k.offset;
+      while (a > 0 && text[a - 1] === " ") a--;
+      // a header flag takes its comma with it
+      const end = text[k.end] === "," ? k.end + 1 : k.end;
+      edits.push({ start: a, end, text: "", pass: "audited" });
+      stats.audited = (stats.audited ?? 0) + 1;
+    }
+  };
+  walk(ast, (n) => {
+    if (n.$type !== "Aggregate") {
+      if (n.audited === true) drop(n);
+      return;
+    }
+    const callables = (n.members ?? []).filter((m) => m.audited === true);
+    if (!n.audited && !callables.length) return;
+    if (n.audited) drop(n);
+    else stats.auditedWidened = (stats.auditedWidened ?? 0) + 1;
+    const brace = kw(n, "{")[0];
+    const first = n.header?.items?.find((i) => i.word === "is");
+    if (first) {
+      const at = first.call.$cstNode.offset;
+      edits.push({ start: at, end: at, text: "changeAudited, ", pass: "audited" });
+    } else {
+      // the header items start right after what precedes them
+      const head = n.header?.$cstNode.offset ?? brace.offset;
+      const tail = n.header ? "is changeAudited, " : "is changeAudited ";
+      edits.push({ start: head, end: head, text: tail, pass: "audited" });
+    }
+  });
+}
+
 /** A macro-call rename pass over a fixed old → new map. */
 function renamePass(map, pass) {
   return (ast, _text, edits, stats) => {
@@ -528,6 +568,7 @@ const PASS_FNS = {
   gates: gatesPass,
   disclosures: renamePass(DISCLOSURE_RENAMES, "disclosures"),
   auditable: auditablePass,
+  audited: auditedPass,
 };
 
 // ---------------------------------------------------------------- driver

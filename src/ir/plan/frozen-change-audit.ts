@@ -8,6 +8,7 @@
 // Read by `src/system/` for a frozen deployable, and by the phase-⑦ check of
 // what a frozen backend renders.
 
+import { factsFor } from "../../platform/metadata.js";
 import { AUDIT_KIND } from "../../util/builtin-type-names.js";
 import { withBuiltinsWhereLive } from "../enrich/builtin-hosting.js";
 import type { AggregateIR, BoundedContextIR, ObserverIR } from "../types/loom-ir.js";
@@ -29,6 +30,16 @@ function asAudited<A extends AggregateIR>(agg: A): A {
     creates: agg.creates?.map((c) => ({ ...c, audited: true })),
     destroys: agg.destroys?.map((d) => ({ ...d, audited: true })),
   } as A;
+}
+
+/** Whether only frozen backends host `ctx`: then no observer is rendered, and
+ *  what is judged or derived for it reads the lowered view. */
+export function onlyFrozenHosted(
+  sys: { readonly deployables: readonly { platform: string; contextNames: readonly string[] }[] },
+  ctx: string,
+): boolean {
+  const hosts = sys.deployables.filter((d) => d.contextNames.includes(ctx));
+  return hosts.length > 0 && hosts.every((d) => factsFor(d.platform)?.frozen === true);
 }
 
 /** `ctx` with each change-audited aggregate read as `audited`, and without the

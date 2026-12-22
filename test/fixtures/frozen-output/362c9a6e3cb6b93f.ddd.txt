@@ -13,7 +13,7 @@ system WorkflowSaveOnceEffects {
     context Shop has handlers {
       event Bumped { counter: Counter id, n: int }
 
-      aggregate Counter audited has crud {
+      aggregate Counter is changeAudited, has crud {
         label: string
         n: int
         total: int provenanced

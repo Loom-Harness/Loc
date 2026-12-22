@@ -581,7 +581,7 @@ const HISTORY: Case = {
     system AuditShop {
       subdomain Sales {
         context Orders has handlers {
-          aggregate Order audited has crud {
+          aggregate Order is changeAudited, has crud {
             reference: string
             quantity: int
           }

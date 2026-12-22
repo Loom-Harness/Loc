@@ -212,7 +212,7 @@ const DOMAIN = `
   subdomain S {
     context C has handlers {
       enum Tier { Bronze, Gold }
-      aggregate Customer audited has crud {
+      aggregate Customer is changeAudited, has crud {
         name: string
         tier: Tier
         joined: datetime

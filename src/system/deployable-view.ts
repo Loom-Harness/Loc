@@ -17,7 +17,7 @@
 // frozen backend (`loom.target-frozen-unsupported`).
 
 import { contextForDeployable } from "../ir/enrich/builtin-hosting.js";
-import { withChangeAuditAsAudited } from "../ir/plan/frozen-change-audit.js";
+import { onlyFrozenHosted, withChangeAuditAsAudited } from "../ir/plan/frozen-change-audit.js";
 import { withoutScaffoldedHandlers, withScaffoldedApiDerived } from "../ir/plan/frozen-scaffold.js";
 import {
   scaffoldedQueryRoutes,
@@ -50,15 +50,13 @@ export function contextForEmission<C extends BoundedContextIR>(
 /** `sys` as its schema is derived: a context only frozen backends host keeps
  *  the tables those backends write. */
 export function systemForSchema<S extends SystemIR | EnrichedSystemIR>(sys: S): S {
-  const onlyFrozen = (ctx: string): boolean => {
-    const hosts = sys.deployables.filter((d) => d.contextNames.includes(ctx));
-    return hosts.length > 0 && hosts.every(isFrozen);
-  };
   return {
     ...sys,
     subdomains: sys.subdomains.map((s) => ({
       ...s,
-      contexts: s.contexts.map((c) => (onlyFrozen(c.name) ? withChangeAuditAsAudited(c) : c)),
+      contexts: s.contexts.map((c) =>
+        onlyFrozenHosted(sys, c.name) ? withChangeAuditAsAudited(c) : c,
+      ),
     })),
   };
 }

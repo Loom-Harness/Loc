@@ -109,6 +109,15 @@ export function checkRemovedForms(model: Model, accept: ValidationAcceptor): voi
         code: "loom.removed-implements",
       });
     }
+    // `audited` left the language: audit is a property of the data, declared
+    // as `is changeAudited` on the aggregate or context.
+    if ((node as { audited?: boolean }).audited && node.$cstNode) {
+      accept("error", diagMessage("loom.removed-audited", {}), {
+        node,
+        property: "audited" as never,
+        code: "loom.removed-audited",
+      });
+    }
     // A declaration or an `ignoring` list naming the retired `auditable`
     // capability; an application is refused by the macro expander.
     if (isCapability(node) && node.name === RETIRED_AUDITABLE && node.$cstNode) {

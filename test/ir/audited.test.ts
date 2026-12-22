@@ -131,7 +131,7 @@ const AGG_WIDE = `
 system S {
   subdomain M {
     context C has handlers {
-      aggregate Cart audited {
+      aggregate Cart is changeAudited {
         label: string
         status: int = 0
         create(label: string) { label := label }
@@ -195,7 +195,7 @@ describe("audited — aggregate-wide form", () => {
 system S {
   subdomain M {
     context C has handlers {
-      aggregate Cart audited {
+      aggregate Cart is changeAudited {
         label: string
         private operation recalc() { label := "x" }
       }
@@ -315,10 +315,10 @@ const SYSTEM_WF = `
 system S {
   subdomain M {
     context C has handlers {
-      aggregate Cart {
+      aggregate Cart is changeAudited {
         label: string
         status: int
-        operation cancel(reason: int) audited { status := reason }
+        operation cancel(reason: int) { status := reason }
         operation touch(n: int) { status := n }
       }
       workflow buildCart {
@@ -385,10 +385,10 @@ system S {
   subdomain M {
     context C has handlers {
       aggregate Order { customerId: string  status: string }
-      aggregate Shipment {
+      aggregate Shipment is changeAudited {
         orderRef: Order id
         status: string
-        operation markTracked() audited { status := "Tracked" }
+        operation markTracked() { status := "Tracked" }
       }
       event OrderPlaced { order: Order id, at: datetime }
       event ShipmentRequested { shipment: Shipment id, order: Order id, at: datetime }

@@ -25,18 +25,18 @@ system Auditing {
     context Orders has handlers {
       error NotFound { resource: string }
 
-      aggregate Order {
+      aggregate Order is changeAudited {
         status: string
-        operation cancel() audited {
+        operation cancel() {
           status := "cancelled"
         }
-        operation settle(): Order or NotFound audited {
+        operation settle(): Order or NotFound {
           status := "settled"
         }
-        create(status: string) audited {
+        create(status: string) {
           status := status
         }
-        destroy audited { }
+        destroy { }
       }
     }
   }
@@ -87,12 +87,12 @@ const DOC = `
 system DocAudit {
   subdomain Sales {
     context Carts has handlers {
-      aggregate Cart {
+      aggregate Cart is changeAudited {
         reference: string
-        create(reference: string) audited {
+        create(reference: string) {
           reference := reference
         }
-        destroy audited { }
+        destroy { }
       }
     }
   }
@@ -120,10 +120,10 @@ system MaskedAudit {
   auth { enforcement: opt, provider: keycloak oidc { issuer: env("OIDC_ISSUER") clientId: env("OIDC_CLIENT_ID") } }
   subdomain Sales {
     context Orders has handlers {
-      aggregate Order {
+      aggregate Order is changeAudited {
         status: string
         secretNote: string mask unless currentUser.role == admin
-        operation cancel() audited { status := "cancelled" }
+        operation cancel() { status := "cancelled" }
       }
     }
   }
@@ -149,11 +149,11 @@ const WIRE = `
 system WireAudit {
   subdomain Sales {
     context Orders has handlers {
-      aggregate Order {
+      aggregate Order is changeAudited {
         commitSha: string
         buildState: string
-        operation cancel() audited { buildState := "cancelled" }
-        create(commitSha: string, buildState: string) audited { commitSha := commitSha }
+        operation cancel() { buildState := "cancelled" }
+        create(commitSha: string, buildState: string) { commitSha := commitSha }
       }
     }
   }

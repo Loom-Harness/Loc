@@ -19,7 +19,7 @@ const SRC = `
 system S {
   subdomain Core {
     context Sales {
-      aggregate Order has crud { ref: string  operation confirm() audited { } }
+      aggregate Order is changeAudited, has crud { ref: string  operation confirm() { } }
     }
     context Billing {
       aggregate Invoice has crud { total: int provenanced }

@@ -37,7 +37,7 @@ system HistoryActors {
           name := to
         }
       }
-      aggregate Account audited is tenantOwned has crud {
+      aggregate Account is changeAudited, tenantOwned has crud {
         label: string
         operation relabel(to: string) { label := to }
       }

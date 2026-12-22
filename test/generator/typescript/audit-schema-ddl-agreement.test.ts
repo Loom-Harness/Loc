@@ -25,7 +25,7 @@ const SRC = `
 system AuditAgreement {
   subdomain Ordering {
     context Ordering has handlers {
-      aggregate Order audited {
+      aggregate Order is changeAudited {
         reference: string
         quantity: int
         create(reference: string, quantity: int) {

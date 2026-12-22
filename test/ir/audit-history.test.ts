@@ -33,7 +33,7 @@ const SRC = `system S {
   subdomain M {
     permissions { unmask }
     context C {
-      aggregate Employee audited is versioned {
+      aggregate Employee is changeAudited, versioned {
         name: string
         salary: decimal mask unless currentUser.permissions.contains(permissions.unmask)
         ssn: string secret

@@ -656,12 +656,12 @@ describe("mikroorm — provenanced fields + audited ops (wave 3)", () => {
   api A has routes(of: S)
   subdomain S {
     context O has handlers {
-      aggregate Order has crud {
+      aggregate Order is changeAudited, has crud {
         reference: string
         quantity: int
         unitPrice: int
         total: int provenanced
-        operation reprice(qty: int, price: int) audited {
+        operation reprice(qty: int, price: int) {
           quantity := qty
           unitPrice := price
           total := qty * price

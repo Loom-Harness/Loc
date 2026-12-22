@@ -1412,7 +1412,7 @@ Anything outside a row is **`loom.callable-modifier-not-allowed-here`**, and the
 
 ```ddd
 domainService Pricing {
-  operation quote(base: int): int audited { return base }
+  operation quote(base: int): int { return base }
 }
 ```
 

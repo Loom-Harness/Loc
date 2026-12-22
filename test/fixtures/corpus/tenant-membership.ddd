@@ -46,7 +46,7 @@ system Mem {
       }
 
       policy MemberProfileReader(): bool = currentUser.email != null
-      aggregate Member audited is tenantOwned {
+      aggregate Member is changeAudited, tenantOwned {
         operation rename(to: string) requires currentUser.role == admin {
           name := to
         }
