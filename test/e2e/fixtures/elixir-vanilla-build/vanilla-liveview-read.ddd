@@ -116,3 +116,8 @@ system VanillaLiveViewRead {
     port: 4000
   }
 }
+
+language Domain {
+  term Customer { plural: Customers }
+  term Product { plural: Products }
+}

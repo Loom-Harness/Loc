@@ -55,3 +55,11 @@ system DapperEmbeddedNestedParts {
     port: 8080
   }
 }
+
+language Domain {
+  term Cart { plural: Carts }
+  term Box { plural: Boxes }
+  term Slip { plural: Slips }
+  term Item { plural: Items }
+  term Coupon { plural: Coupons }
+}

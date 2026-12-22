@@ -50,3 +50,8 @@ system Roster {
   api RosterApi has routes(of: Roster)
   deployable roster { platform: node, contexts: [Roster], dataSources: [rosterState], serves: RosterApi }
 }
+
+language Domain {
+  term Pokemon { plural: Pokemons }
+  term Trainer { plural: Trainers }
+}

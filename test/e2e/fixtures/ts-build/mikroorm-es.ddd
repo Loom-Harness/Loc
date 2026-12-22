@@ -36,3 +36,7 @@ system Ledger {
     serves: CoreApi
 }
 }
+
+language Domain {
+  term Account { plural: Accounts }
+}

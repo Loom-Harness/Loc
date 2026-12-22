@@ -62,3 +62,8 @@ system MikroNode {
     port: 8080
   }
 }
+
+language Domain {
+  term Customer { plural: Customers }
+  term Order { plural: Orders }
+}
