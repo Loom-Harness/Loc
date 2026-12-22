@@ -11,7 +11,7 @@ import type { ReadPort, ReadPortAggregate } from "../../../ir/plan/read-port.js"
 import type { EnrichedAggregateIR, EnrichedBoundedContextIR } from "../../../ir/types/loom-ir.js";
 import { lines } from "../../../util/code-builder.js";
 import { ref as symbolRef } from "../../_imports/symbol.js";
-import { tsNamed } from "../../_imports/ts.js";
+import { jsGlobal, tsNamed } from "../../_imports/ts.js";
 import { DOMAIN_NAMES } from "../../_symbols/plan.js";
 import { drizzleImportLine, stripStringLiterals } from "../drizzle-imports.js";
 import { barrel, contextModules, repositoryModule } from "../layout.js";
@@ -121,7 +121,7 @@ function admitsLines(
     `  /** Whether every id names a ${agg.name} the caller may read.  A row out of the`,
     "   *  caller's reach and a row that does not exist answer alike. */",
     `  async ${admitsMethod(agg.name)}(ids: readonly string[]): Promise<boolean> {`,
-    "    const wanted = new Set(ids);",
+    `    const wanted = new ${jsGlobal("Set")}(ids);`,
     "    if (wanted.size === 0) return true;",
     ...(gate ? [`    if (!(${gate})) return false;`] : []),
     ...read(),
