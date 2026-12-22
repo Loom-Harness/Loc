@@ -754,9 +754,32 @@ workflow sweepRun {
   sweep: Sweep id
   create(t: SweepTick) by t.sweep {
     let js = Job.all(ByCode("x")) ignoring tenantOwned   // without `ignoring`: loom.timer-tenant-read
-    for j in js { j.close() }
+    for j in js { with organizationContext.org = j.tenantId { j.close() } }
   }
 }
+```
+
+### Writing to a row read across tenants
+
+`ignoring tenantOwned` (and `ignoring *`) widens a read. It admits no write: a
+row it answered is changed, saved or removed only inside a
+`with organizationContext.org = … { … }` block, in any workflow or handler body
+— timers and tenant-less listeners included (`loom.cross-tenant-write`). The
+block saves what it changes at its own end, in its org. At run time the row
+must be of the block's tenant: a block that names another org answers 403 and
+writes nothing of that row (node).
+
+```ddd
+let js = Job.all(ByCode("x")) ignoring tenantOwned
+for j in js { j.close() }                                                     // refused
+for j in js { with organizationContext.org = j.tenantId { j.close() } }       // ok
+```
+
+```ts
+// node, for a block that names an org other than `j.tenantId`
+if (String(j.tenantId) !== String(cmd.org)) throw new ForbiddenError("Forbidden: …");
+j.close();
+await jobs.save(j);
 ```
 
 An event that crosses the transactional outbox or a broker carries its

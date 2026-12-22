@@ -78,6 +78,7 @@ import {
   tsRuleParams,
 } from "../../../generator/typescript/wire-policy-ts.js";
 import { crossOrgEmits, systemHasCrossOrgEmits } from "../../../ir/plan/cross-org-emit.js";
+import { crossTenantWrites } from "../../../ir/plan/cross-tenant-writes.js";
 import { servesDerivedRoute } from "../../../ir/plan/derived-surface.js";
 import { apiCallSteps, EFFECT_KEY_HEADER } from "../../../ir/plan/effect-key.js";
 import { orglessEventNames } from "../../../ir/plan/event-org.js";
@@ -184,6 +185,7 @@ import {
   valueObjectPool,
 } from "../../../ir/util/reachable-types.js";
 import { reactorNeedsPrincipal } from "../../../ir/util/system-principal.js";
+import { TENANT_OWNED_TENANT_ID_FIELD as TENANT_ROW_FIELD } from "../../../ir/util/tenant-stance.js";
 import { walkExprDeep, walkWorkflowStmtsDeep, workflowEmits } from "../../../ir/util/walk.js";
 import {
   errorVariantResponse,
@@ -3955,6 +3957,25 @@ export function honoWorkflowStmtTarget(
     const cond = present === undefined ? `!(${pred})` : `${present} !== undefined && !(${pred})`;
     return `${indent}if (${cond}) throw new ${T.ForbiddenError}(${JSON.stringify(`Forbidden: ${g.source}`)});`;
   };
+  // A row the body read across tenants is written inside a tenant block only
+  // when it is of that block's tenant: the write is refused, and the
+  // reaction's transaction rolls back (`plan/cross-tenant-writes.ts`).
+  const tenantWrites = crossTenantWrites(gates.statements, ctx).guarded;
+  const tenantGuardLines = (st: WorkflowStmtIR, indent: string): string[] => {
+    const guard = tenantWrites.get(st);
+    if (!guard) return [];
+    const org = renderArg(guard.org);
+    // A block that names the row's own tenant holds by construction.
+    return guard.rows.flatMap((row) => {
+      const local = DOMAIN_NAMES.ts.binding(row);
+      if (org === `${local}.${TENANT_ROW_FIELD}`) return [];
+      return [
+        `${indent}if (String(${local}.${TENANT_ROW_FIELD}) !== String(${org})) throw new ${T.ForbiddenError}(${JSON.stringify(
+          `Forbidden: '${row}' belongs to another tenant than the block that writes it`,
+        )});`,
+      ];
+    });
+  };
   // The raw request field whose presence decides whether `call` runs `g`
   // (`patchGatePresenceArg`), if any.
   const presentKey = (call: WorkflowStmtIR, g: RequiresStmtIR): string | undefined => {
@@ -4158,10 +4179,13 @@ export function honoWorkflowStmtTarget(
       // enforcement-neutral instead of silently dropping the check on the
       // non-HTTP path.  `this` binds to the loaded aggregate var, and a param
       // ref resolves to the argument expression this very call passes.
-      const gateLines = callGateLines(st, indent, st.target, (name) => {
-        const i = op ? op.params.findIndex((q) => q.name === name) : -1;
-        return i >= 0 ? renderedArgs[i] : undefined;
-      });
+      const gateLines = [
+        ...tenantGuardLines(st, indent),
+        ...callGateLines(st, indent, st.target, (name) => {
+          const i = op ? op.params.findIndex((q) => q.name === name) : -1;
+          return i >= 0 ? renderedArgs[i] : undefined;
+        }),
+      ];
       // An operation `when` holding an in-app `exists` read cannot run inside
       // the entity (it has no repository): the call owes the 409 here, after
       // the request's own gates, as the derived operation route does.
@@ -4243,6 +4267,7 @@ export function honoWorkflowStmtTarget(
       const entity = renderArg(st.entity);
       if (staging) {
         return [
+          ...tenantGuardLines(st, indent),
           ...callGateLines(st, indent, entity),
           ...(ownCopyRepos.has(st.aggName)
             ? [`${indent}${ownCopyRepos.get(st.aggName)}.forget(${renderArg(st.entity)}.id);`]
@@ -4253,11 +4278,13 @@ export function honoWorkflowStmtTarget(
         ];
       }
       return [
+        ...tenantGuardLines(st, indent),
         ...callGateLines(st, indent, entity),
         `${indent}await ${handleOf(st.repoName)}.delete(${entity}.id);`,
       ];
     },
     exprLet: (st, indent) => [
+      ...tenantGuardLines(st, indent),
       `${indent}const ${DOMAIN_NAMES.ts.binding(st.name)} = ${renderArg(st.expr)};`,
     ],
     // `field := value` — own-state mutation: write `value` onto the loaded
@@ -4460,6 +4487,7 @@ export function honoWorkflowStmtTarget(
     // the body — or, for a guarded result, at the end of the `match` arms
     // that are not errors.
     domainServiceCall: (st, indent) => [
+      ...tenantGuardLines(st, indent),
       `${indent}${st.result ? `const ${DOMAIN_NAMES.ts.binding(st.result.name)} = ` : ""}${renderArg(st.call)};`,
     ],
     // The row's trail through the aggregate's history reader — the function
