@@ -4150,6 +4150,31 @@ system S {
       let xs = Names.all()
       return xs.count
     }`),
+  // A folded projection over an event whose source has a row rule.
+  "loom.projection-row-ruled-source": `
+system S {
+  roles { customer }
+  user { id: string  tenantId: string  role: string  customerId: string }
+  subdomain D {
+    tenancy using Org
+    context Orgs has handlers { aggregate Org has crud { name: string } }
+    context C has multitenancy, handlers {
+      aggregate Quote is tenantOwned {
+        customerId: string
+        create() { }
+        operation accept() { emit Accepted { quote: id } }
+      }
+      published event Accepted { quote: Quote id }
+      channel L { carries: Accepted  delivery: broadcast  retention: ephemeral }
+      policy { allow local on Quote as q when currentUser.role == customer where q.customerId == currentUser.customerId }
+      projection Board keyed by quote {
+        quote: Quote id
+        on(e: Accepted) { }
+      }
+    }
+  }
+  ui Web { on C.Accepted(e) { toast("ok") } }
+}`,
   // A query-time projection selecting a \`datetime - datetime\` span: a
   // \`duration\` has no column and no wire form, and node / .NET crashed on it.
   "loom.projection-select-duration": `
@@ -6152,6 +6177,27 @@ system S {
   ui WebApp {
     on C.Noted(e) { toast("x") }
   }
+}`,
+  // A ui listener reading a field of such an event.
+  "loom.ui-listener-row-ruled-field": `
+system S {
+  roles { customer }
+  user { id: string  tenantId: string  role: string  customerId: string }
+  subdomain D {
+    tenancy using Org
+    context Orgs has handlers { aggregate Org has crud { name: string } }
+    context C has multitenancy, handlers {
+      aggregate Quote is tenantOwned {
+        customerId: string
+        create() { }
+        operation accept() { emit Accepted { quote: id } }
+      }
+      published event Accepted { quote: Quote id }
+      channel L { carries: Accepted  delivery: broadcast  retention: ephemeral }
+      policy { allow local on Quote as q when currentUser.role == customer where q.customerId == currentUser.customerId }
+    }
+  }
+  ui Web { on C.Accepted(e) { toast("q " + e.quote) } }
 }`,
   "loom.ui-listener-uncarried": `
 system S {

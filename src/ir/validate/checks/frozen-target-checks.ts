@@ -55,6 +55,7 @@ import {
 } from "../../plan/query-projection-reads.js";
 import { scopedReferences } from "../../plan/ref-scope.js";
 import { resolveRoute, routeContext, routedStart } from "../../plan/route-handler.js";
+import { rowRuledEvents } from "../../plan/row-ruled-events.js";
 import { storedEventNames } from "../../plan/stored-events.js";
 import { readsAfterDelete } from "../../plan/workflow-own-reads.js";
 import { sendsIn } from "../../plan/workflow-sends.js";
@@ -67,6 +68,7 @@ import type {
   UiIR,
 } from "../../types/loom-ir.js";
 import { bytesType } from "../../util/bytes-type.js";
+import { realtimeEventTypes } from "../../util/channels.js";
 import { contextDatabase, databasesOf } from "../../util/databases.js";
 import { answersPerArm, type EntryResult, entryResult } from "../../util/entry-result.js";
 import { forEachContextExpr, forEachUiExpr } from "../../util/model-exprs.js";
@@ -156,6 +158,15 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
           origin: a.origin,
         })),
       ),
+  },
+  "realtime:rowRuledNotice@channel": {
+    label: "a browser notice for a row-ruled source's event (a broadcast channel carries it)",
+    backend: (ctx) => {
+      const carried = realtimeEventTypes(ctx);
+      return [...rowRuledEvents(ctx).keys()]
+        .filter((name) => carried.has(name))
+        .map((name) => ({ what: `'${ctx.name}.${name}'`, source: `${ctx.name}/${name}` }));
+    },
   },
   "default:storedEvent@replay": {
     label: "a default on a stored event's field",
