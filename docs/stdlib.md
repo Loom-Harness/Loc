@@ -158,11 +158,11 @@ compute the value in an aggregate `derived` or a
 | `count` | `int` |
 | `sum` | `(λ?): U` |
 | `all` | `(λ): bool` |
-| `any` | `(λ): bool` |
+| `any` | `(λ?): bool` |
 | `where` | `(λ): T[]` |
 | `first` | `T` |
 | `firstOrNull` | `T?` |
-| `contains` | `bool` |
+| `contains` | `(x: T): bool` |
 | `map` | `(λ): U[]` |
 | `sortBy` | `(λ, desc?: bool): T[]` |
 | `distinct` | `T[]` |
@@ -171,7 +171,7 @@ compute the value in an aggregate `derived` or a
 | `join` | `(sep: string): string` |
 | `min` | `(λ): U?` |
 | `max` | `(λ): U?` |
-| `avg` | `(λ): decimal?` |
+| `avg` | `(λ?): decimal?` |
 
 ## Value-object equality
 

@@ -4,9 +4,11 @@
 
 import { type AstNode, AstUtils, type ValidationAcceptor } from "langium";
 import { diagMessage } from "../../diagnostics/messages.js";
+import { collectionOpArity } from "../../util/collection-ops.js";
 import { parseFormatPattern, TIME_FIELDS } from "../../util/format-pattern.js";
 import { intrinsicMatcherSig, isIntrinsicMatcher } from "../../util/intrinsic-matchers.js";
 import { intrinsicFor, intrinsicMinArity, intrinsicsForReceiver } from "../../util/intrinsics.js";
+import { isMoneyName, isMoneyZeroCall, MONEY_SUM_ZERO_ARG } from "../../util/money-algebra.js";
 import { PRINCIPAL_COPY_MEMBER } from "../../util/observe-ambient.js";
 import { parseMethod } from "../../util/parse-methods.js";
 import { ORG_CONTEXT_ACCESSOR, ORG_CONTEXT_ORG } from "../../util/principal.js";
@@ -35,6 +37,7 @@ import type {
 import {
   isAggregate,
   isBinaryChain,
+  isBoolLit,
   isBoundedContext,
   isComponent,
   isCreate,
@@ -612,6 +615,57 @@ function checkValueObjectEquals(
   return false;
 }
 
+/** Collection-op arity, driven by the catalogue (src/util/collection-ops.ts).
+ *  Lowering and every renderer read only the arguments an op declares, so an
+ *  extra one — `xs.first(pred)`, `xs.count(pred)` — validates and answers as
+ *  if it were not there.  `result` is the call's own type, which decides
+ *  whether a `zero:` has a Money sum to seed.  Returns true when it reported. */
+function checkCollectionOpArity(ms: MemberSuffix, result: Ty, accept: ValidationAcceptor): boolean {
+  const report = (message: string): boolean => {
+    accept("error", message, { node: ms, property: "member", code: "loom.intrinsic-arity" });
+    return true;
+  };
+  if (ms.member === "length") return report(diagMessage("loom.intrinsic-arity#length-call"));
+  const op = collectionOpArity(ms.member);
+  if (!op) return false;
+  const zero = ms.args.find((a) => a.name === MONEY_SUM_ZERO_ARG);
+  if (zero && ms.member === "sum") {
+    const t = result.kind === "optional" ? result.inner : result;
+    if (t.kind !== "unknown" && !(t.kind === "valueobject" && isMoneyName(t.name))) {
+      return report(diagMessage("loom.intrinsic-arity#zero"));
+    }
+  }
+  const got = ms.args.length - (zero && ms.member === "sum" ? 1 : 0);
+  // The multi-key form carries its keys in the `sort:` slot and reads nothing else.
+  if (ms.member === "sortBy" && ms.sorted) {
+    return got > 0 && report(diagMessage("loom.intrinsic-arity#sort-keys", { got }));
+  }
+  if (got > op.max && (ms.member === "first" || ms.member === "firstOrNull")) {
+    return report(diagMessage("loom.intrinsic-arity#element-pick", { member: ms.member, got }));
+  }
+  if (got < op.min || got > op.max) {
+    const expected = op.min === op.max ? `${op.min}` : `${op.min}–${op.max}`;
+    return report(
+      diagMessage("loom.intrinsic-arity#collection", {
+        member: ms.member,
+        expected,
+        got,
+        signature: op.signature,
+      }),
+    );
+  }
+  const desc = ms.member === "sortBy" ? ms.args[1] : undefined;
+  if (desc && !isBoolLit(desc.value)) {
+    accept("error", diagMessage("loom.intrinsic-arg-type#desc-literal"), {
+      node: desc,
+      property: "value",
+      code: "loom.intrinsic-arg-type",
+    });
+    return true;
+  }
+  return false;
+}
+
 /** Validate scalar-intrinsic calls (src/util/intrinsics.ts) against their
  *  catalogue signature — call form, arity, no named args, and argument
  *  primitive types.  Fail-open everywhere the receiver or an argument
@@ -629,12 +683,38 @@ export function checkIntrinsicCalls(model: Model, accept: ValidationAcceptor): v
     const chain = node as PostfixChain;
     const env = envForNode(chain);
     let recvType = typeOf(chain.head, env);
+    // `Money.zero(c)` is built from the currency alone, so lowering reads
+    // the first argument and no other.
+    const factory = chain.suffixes[0];
+    if (
+      isNameRef(chain.head) &&
+      factory &&
+      isMemberSuffix(factory) &&
+      factory.call &&
+      isMoneyZeroCall(chain.head.name, factory.member) &&
+      factory.args.length !== 1
+    ) {
+      accept(
+        "error",
+        diagMessage("loom.intrinsic-arity", {
+          member: "Money.zero",
+          expected: "1",
+          signature: "(currency: Currency): Money",
+        }),
+        { node: factory, property: "args", code: "loom.intrinsic-arity" },
+      );
+      continue;
+    }
     for (const suffix of chain.suffixes) {
       // A single optional level is transparent to member RESOLUTION (as it
       // already is in `absentRecordMember` / `membersOfType`).
       const bare = recvType.kind === "optional" ? recvType.inner : recvType;
       const nullableReceiver = recvType.kind === "optional";
-      if (
+      if (isMemberSuffix(suffix) && bare.kind === "array" && (suffix as MemberSuffix).call) {
+        const ms = suffix as MemberSuffix;
+        // A `T[]?` receiver is `checkNullableReceivers`' site.
+        if (!nullableReceiver && checkCollectionOpArity(ms, suffixType(suffix), accept)) break;
+      } else if (
         isMemberSuffix(suffix) &&
         bare.kind === "valueobject" &&
         bare.ref !== undefined &&
