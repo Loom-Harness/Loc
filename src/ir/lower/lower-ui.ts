@@ -34,7 +34,6 @@ import type {
   SubframeIR,
   TypeIR,
   UiApiParamIR,
-  UiChannelParamIR,
   UiFunctionIR,
   UiIR,
   UiNotificationIR,
@@ -183,7 +182,6 @@ export function lowerUi(
   const components: ComponentIR[] = [];
   const stores: StoreIR[] = [];
   const apiParams: UiApiParamIR[] = [];
-  const channelParams: UiChannelParamIR[] = [];
   const notifications: UiNotificationIR[] = [];
   const functions: UiFunctionIR[] = [];
   // Build the ui-wide store index up front so every page/component/store body
@@ -240,12 +238,6 @@ export function lowerUi(
         name: m.name,
         apiName: m.apiRef?.$refText ?? "",
       });
-    } else if (m.$type === "UiChannelParam") {
-      channelParams.push({
-        name: m.name,
-        contextName: m.context?.$refText ?? "",
-        channelName: m.channel?.$refText ?? "",
-      });
     } else if (m.$type === "UiNotification") {
       // The bind types as the carried event (entity-kind, like a
       // workflow's `create(e: Event)` param); each body statement is a
@@ -278,7 +270,7 @@ export function lowerUi(
         }
       }
       notifications.push({
-        paramName: m.param?.$refText ?? "",
+        contextName: m.context?.$refText ?? "",
         eventType: eventName,
         bind: m.bind,
         toasts,
@@ -301,7 +293,6 @@ export function lowerUi(
     components,
     stores,
     apiParams,
-    channelParams,
     notifications,
     functions,
     frames,

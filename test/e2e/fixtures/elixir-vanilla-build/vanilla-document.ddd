@@ -79,3 +79,7 @@ system Carting {
     port: 4000
   }
 }
+
+language Domain {
+  term Cart { plural: Carts }
+}

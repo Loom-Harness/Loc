@@ -44,3 +44,9 @@ system Lifecycle {
   api LifecycleApi has routes(of: Lifecycle)
   deployable lifecycle { platform: node, contexts: [Lifecycle], dataSources: [lifecycleState], serves: LifecycleApi }
 }
+
+language Domain {
+  term Article { plural: Articles }
+  term Tag { plural: Tags }
+  term Counter { plural: Counters }
+}

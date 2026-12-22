@@ -147,6 +147,7 @@
       "status": 200,
       "body": [
         {
+          "contact": "ada@acme.test",
           "customerEmail": "ada@acme.test",
           "customerName": "Ada",
           "emailLength": 13,
@@ -197,6 +198,7 @@
       "status": 200,
       "body": [
         {
+          "contact": null,
           "customerEmail": null,
           "customerName": "Ada",
           "emailLength": null,

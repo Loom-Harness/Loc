@@ -24,3 +24,8 @@ system Acme {
   resource ordersState { for: Orders, kind: state, use: primary }
   deployable salesApi { platform: elixir design: coreComponents contexts: [Orders] dataSources: [ordersState] serves: OrdersApi port: 4000 }
 }
+
+language Domain {
+  term Order { plural: Orders }
+  term Fulfil { plural: Fulfils }
+}

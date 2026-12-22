@@ -98,7 +98,7 @@ import {
   isStampDecl,
   isSubdomain,
 } from "../../language/generated/ast.js";
-import { macroCreateNarrows } from "../../util/principal.js";
+import { macroCreateNarrows, PRINCIPAL_REF_MARK } from "../../util/principal.js";
 import { ROW_VERSION_FIELD } from "../../util/row-version.js";
 import {
   mkApiStatus,
@@ -337,6 +337,7 @@ export function field(
       type,
       provenanced: opts.provenanced ?? false,
       unchecked: false,
+      exposed: false,
       ...(opts.access ? { access: opts.access } : {}),
       ...(sensitivity ? { sensitivity } : {}),
       ...(opts.default ? { default: opts.default } : {}),
@@ -1079,7 +1080,10 @@ export function cloneTypeHead(t: TypeRef | TypeAtom): TypeRef {
     return primType(b.name as Parameters<typeof primType>[0], opts);
   }
   if (b.$type === "IdType") {
-    return carryTarget(idRef(b.target.$refText, opts), b);
+    const id = carryTarget(idRef(b.target.$refText, opts), b);
+    // The principal mark is part of what the source type names.
+    if (PRINCIPAL_REF_MARK in b) Object.assign(id.base, { [PRINCIPAL_REF_MARK]: true });
+    return id;
   }
   return carryTarget(namedType((b as NamedType).target.$refText, opts), b as NamedType);
 }

@@ -267,7 +267,7 @@ const PINNED: Record<string, Pin> = {
   "src/util/naming.ts:declaredPlurals": {
     discipline: "per-run-reset",
     reason:
-      "`lowerModel` and `enrichLoomModel` replace it wholesale from the model's `language` " +
+      "The macro expander and `enrichLoomModel` replace it wholesale from the model's `language` " +
       "dictionary before any emitter reads it, so a run sees only its own model's terms.",
   },
   "src/util/source-types.ts:REGISTRY": {

@@ -53,9 +53,12 @@ import {
   bundlesDevKeycloak,
   DEMO_TENANT_DATASET,
   DEMO_TENANT_ID,
+  demoRoleEmail,
+  demoRoleUser,
   demoTenantClaim,
 } from "../ir/util/demo-tenant.js";
 import { gatewaysOf } from "../ir/util/gateway.js";
+import { catalogueRoleNames } from "../ir/util/role-names.js";
 import { assertLoomModelVerifies } from "../ir/verify/verify-ir.js";
 import type { Model } from "../language/generated/ast.js";
 import { descriptorFor, factsFor } from "../platform/metadata.js";
@@ -106,7 +109,7 @@ import {
   unrecordedMigrations,
 } from "./migration-chain.js";
 import { migrationIntents, pendingMigrations, removedContextHosts } from "./migration-diff.js";
-import { buildMigrations, type MigrationWarning } from "./migrations-builder.js";
+import { buildMigrations, deltaRecords, type MigrationWarning } from "./migrations-builder.js";
 import { renderSystemOpenApi } from "./openapi.js";
 import { renderSystemReadme, SYSTEM_README_PATH } from "./readme.js";
 import { renderSmap } from "./smap.js";
@@ -782,7 +785,7 @@ function systemMigrations(
   // was settled when the generation was recorded, so the check diffs as if it
   // were and only asks whether anything is left to record.
   const drift = pendingMigrations(loom, chain, { allowDestructive: true });
-  const drifted = drift.filter((d) => d.steps.length > 0).map((d) => `${d.chain} ${d.module}`);
+  const drifted = drift.filter(deltaRecords).map((d) => `${d.chain} ${d.module}`);
   if (drifted.length > 0 && options.unrecordedChanges !== "render-chain") {
     throw new MigrationDriftError(drifted);
   }
@@ -1232,12 +1235,19 @@ function renderKeycloakRealm(sys: SystemIR): string {
     (f) =>
       !IDP_PROVIDED.has(f.name) && !claimPathFor(f.name, sys.auth ?? { claims: [] }).includes("."),
   );
+  // Under a role catalogue the verified-e-mail claim is Keycloak's own
+  // property, not a seeded attribute: an invite binds only a verified e-mail,
+  // and a registered person has no attribute to read.
+  const verifiedProperty = (name: string): boolean =>
+    name === "emailVerified" && catalogueRoleNames(sys).length > 0;
   const claimMappers = claimFields.map((f) => {
     const multivalued = f.type.kind === "array";
     return {
       name: `claim-${f.name}`,
       protocol: "openid-connect",
-      protocolMapper: "oidc-usermodel-attribute-mapper",
+      protocolMapper: verifiedProperty(f.name)
+        ? "oidc-usermodel-property-mapper"
+        : "oidc-usermodel-attribute-mapper",
       consentRequired: false,
       config: {
         "user.attribute": f.name,
@@ -1279,6 +1289,7 @@ function renderKeycloakRealm(sys: SystemIR): string {
   const AUTHORITY_CLAIMS = new Set(["role", "permissions"]);
   const demoAttributes: Record<string, string[]> = {};
   for (const f of claimFields) {
+    if (verifiedProperty(f.name)) continue;
     if (f.type.kind === "array" && AUTHORITY_CLAIMS.has(f.name)) continue;
     // The scalar `role` is seeded `admin` — and that is NOT the superuser seed
     // the comment above rejects.  The two live on different claims: the denial
@@ -1335,10 +1346,58 @@ function renderKeycloakRealm(sys: SystemIR): string {
   };
   const seedsAdmin = grantsViaAttribute || grantsViaRealmRoles;
 
+  // One verified user per catalogue role (`demo-role-<role>`), so every role-gated
+  // operation is callable out of the box: its token carries `role: <role>`,
+  // and under a tenancy membership its e-mail matches the invite the demo
+  // tenant seeds (`ir/enrich/demo-tenant.ts`), which binds on first sign-in.
+  const roleUsers = catalogueRoleNames(sys).map((r) => ({
+    username: demoRoleUser(r),
+    enabled: true,
+    email: demoRoleEmail(r),
+    firstName: "Demo",
+    lastName: r,
+    emailVerified: true,
+    credentials: [{ type: "password", value: demoRoleUser(r), temporary: false }],
+    realmRoles: ["user", "offline_access"],
+    ...(Object.keys(demoAttributes).length > 0
+      ? {
+          attributes: {
+            ...demoAttributes,
+            ...("role" in demoAttributes ? { role: [r] } : {}),
+          },
+        }
+      : {}),
+  }));
+
+  // A registered person has no attributes, and the verifier refuses a token
+  // without a required claim (401), so the realm's default group carries them:
+  // a user-attribute mapper reads a group's attribute when the user has none.
+  // Its `role` is outside every catalogue, so it grants nothing; arrays of
+  // authority are not in `demoAttributes` at all.
+  const registered =
+    roleUsers.length > 0 && Object.keys(demoAttributes).length > 0
+      ? {
+          groups: [
+            {
+              name: "registered",
+              attributes: {
+                ...demoAttributes,
+                ...("role" in demoAttributes ? { role: ["none"] } : {}),
+              },
+            },
+          ],
+          defaultGroups: ["/registered"],
+        }
+      : {};
+
   const clientMappers = [...audienceMappers, ...claimMappers];
   const doc = {
     realm,
     enabled: true,
+    // A model with a role catalogue lets a new person register: the roles it
+    // names are what an invite hands them.
+    ...(roleUsers.length > 0 ? { registrationAllowed: true } : {}),
+    ...registered,
     sslRequired: "none",
     // `offline_access` is declared and granted because the generated handshake
     // ASKS FOR IT, unconditionally, on every backend (`auth-emit.ts`: "add it
@@ -1426,6 +1485,7 @@ function renderKeycloakRealm(sys: SystemIR): string {
             },
           ]
         : []),
+      ...roleUsers,
     ],
   };
   return `${JSON.stringify(doc, null, 2)}\n`;
@@ -2177,7 +2237,8 @@ const KEYCLOAK_USER_PROFILE = {
 } as const;
 
 function keycloakJsonType(t: TypeIR): string {
-  const inner = t.kind === "array" ? t.element : t;
+  const bare = t.kind === "optional" ? t.inner : t;
+  const inner = bare.kind === "array" ? bare.element : bare;
   if (inner.kind === "primitive") {
     if (inner.name === "int") return "int";
     if (inner.name === "long") return "long";

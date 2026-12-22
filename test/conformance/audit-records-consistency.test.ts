@@ -60,7 +60,9 @@ const NOT_NULL = AUDIT_RECORD_COLUMNS.filter((c) => !c.nullable);
 describe("audit_records agrees with the shared descriptor", () => {
   it("the emitted Postgres DDL matches column-for-column", async () => {
     const files = await generateSystemFiles(sys("node"));
-    const sql = [...files.entries()].find(([p]) => p.includes("migrations") && p.endsWith(".sql"));
+    const sql = [...files.entries()].find(
+      ([p]) => p.includes("migrations") && !p.includes("/deployables/") && p.endsWith(".sql"),
+    );
     expect(sql, "no migration emitted").toBeDefined();
     const ddl = sql![1];
     // In its context's schema: `CREATE TABLE "<schema>"."audit_records"`.

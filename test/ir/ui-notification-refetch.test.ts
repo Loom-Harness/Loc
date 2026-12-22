@@ -10,7 +10,7 @@ import { lowerModel } from "../../src/ir/lower/lower.js";
 import { parseValid } from "../_helpers/parse.js";
 
 /** A realtime Shop whose `WebApp` ui subscribes to `Fulfillment.Lifecycle`;
- *  `handlerBody` splices into the single `on Orders.OrderPlaced(e)` handler. */
+ *  `handlerBody` splices into the single `on Fulfillment.OrderPlaced(e)` handler. */
 function shop(handlerBody: string): string {
   return `
     system RealtimeShop {
@@ -18,7 +18,7 @@ function shop(handlerBody: string): string {
         context Fulfillment has handlers {
           aggregate Order { customerId: string  status: string }
           aggregate Customer { name: string }
-          event OrderPlaced { order: Order id, at: datetime }
+          published event OrderPlaced { order: Order id, at: datetime }
           channel Lifecycle { carries: OrderPlaced  delivery: broadcast  retention: ephemeral }
           workflow W { orderId: Order id  create(p: OrderPlaced) by p.order { } }
         }
@@ -26,8 +26,7 @@ function shop(handlerBody: string): string {
       api FulfillmentApi has routes(of: Shipping)
       ui WebApp {
         api Fulfillment: FulfillmentApi
-        channel Orders: Fulfillment.Lifecycle
-        on Orders.OrderPlaced(e) { ${handlerBody} }
+        on Fulfillment.OrderPlaced(e) { ${handlerBody} }
         page Home { route: "/" body: Heading { "hi" } }
       }
       deployable backend { platform: node  contexts: [Fulfillment]  serves: FulfillmentApi  port: 3000 }

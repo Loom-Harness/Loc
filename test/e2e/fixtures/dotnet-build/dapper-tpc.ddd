@@ -42,3 +42,9 @@ system DapperTpc {
     port: 8080
   }
 }
+
+language Domain {
+  term Party { plural: Parties }
+  term Customer { plural: Customers }
+  term Vendor { plural: Vendors }
+}

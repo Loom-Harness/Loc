@@ -26,3 +26,9 @@ migration "evolve-orders" {
   Sales.Draft -> Archive.Memo
   sql "UPDATE sales.orders SET rank = 0 WHERE rank IS NULL"
 }
+
+language Domain {
+  term Order { plural: Orders }
+  term PurchaseNote { plural: PurchaseNotes }
+  term Memo { plural: Memos }
+}

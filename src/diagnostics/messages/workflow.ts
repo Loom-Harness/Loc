@@ -12,9 +12,17 @@ import { didYouMean, type MessageEntry } from "./_shared.js";
 export const segments = ["workflow", "command", "async", "missing", "canonical"] as const;
 
 export const messages = {
+  "loom.command-sensitive-result": (p: { command: unknown; field: unknown }) =>
+    `command '${p.command}' returns the \`sensitive\` field '${p.field}', and a command's result is ` +
+    `stored to answer a repeat of the request. Return the id and let the caller read the record.`,
   // ----------------------------------------------------------------------
   // src/language/validators/builder-call.ts
   // ----------------------------------------------------------------------
+  "loom.workflow-state-mask": (p: { workflow: unknown; field: unknown }) =>
+    `workflow '${p.workflow}' state field '${p.field}' declares \`mask unless\`, but a ` +
+    `workflow's instance reads apply no field mask, so the value would be answered to every ` +
+    `caller who can read the instance. Keep the value on an aggregate field that carries the ` +
+    `mask, or read it from a folded projection, whose rows do apply it.`,
   "loom.workflow-param-unused": (p: { param: unknown; label: unknown; wfName: unknown }) =>
     `Parameter '${p.param}' of '${p.wfName}.${p.label}' is never read by its body. A command ` +
     `entry's parameter list IS its request contract, so this is published as a REQUIRED field ` +
@@ -338,6 +346,11 @@ export const messages = {
     `workflow '${p.name}': '${p.aggName}.create(...)' references unknown aggregate '${p.aggName}'.`,
   "loom.workflow-create-missing-field": (p: { name: unknown; aggName: unknown; r: unknown }) =>
     `workflow '${p.name}': '${p.aggName}.create(...)' is missing required field '${p.r}'.`,
+  "loom.workflow-create-missing-field#handler": (p: {
+    name: unknown;
+    aggName: unknown;
+    r: unknown;
+  }) => `handler '${p.name}': '${p.aggName}.create(...)' is missing required field '${p.r}'.`,
   "loom.workflow-create-unknown-field": (p: {
     name: unknown;
     aggName: unknown;
@@ -437,6 +450,8 @@ export const messages = {
   }) =>
     `workflow '${p.name}': aggregate '${p.aggName}' has no operation '${p.op}'.` +
     didYouMean(p.suggestion),
+  "loom.workflow-remove-without-destroy": (p: { aggregate: unknown; body: unknown }) =>
+    `'${p.body}' removes a '${p.aggregate}', but '${p.aggregate}' declares no \`destroy\`.  A remove is that aggregate's destroy: declare \`destroy { }\` (or \`has crud\`) on '${p.aggregate}', with a \`requires\` for who may delete, or drop the remove.`,
   "loom.workflow-private-operation": (p: { name: unknown; aggName: unknown; opName: unknown }) =>
     `workflow '${p.name}': '${p.aggName}.${p.opName}' is private.  Workflows can only call public operations.`,
   "loom.workflow-eventsourced-assign": (p: { name: unknown; segments: unknown }) =>

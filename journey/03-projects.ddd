@@ -141,3 +141,9 @@ system Todo {
     design: mantine
   }
 }
+
+language Domain {
+  term Project { plural: Projects }
+  term Task { plural: Tasks }
+  term closeProject { plural: closeProjects }
+}

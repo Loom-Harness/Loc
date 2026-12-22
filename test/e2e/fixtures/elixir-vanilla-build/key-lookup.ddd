@@ -142,3 +142,13 @@ system KeyShop {
   // One backend; the build legs and tests generate it once per backend.
   deployable api { platform: elixir design: coreComponents, contexts: [Catalog], dataSources: [st], serves: CatalogApi, port: 5001 }
 }
+
+language Domain {
+  term Product { plural: Products }
+  term repriceFirstInRegion { plural: repriceFirstInRegions }
+  term repriceFirstInRegionEvenDeleted { plural: repriceFirstInRegionEvenDeleteds }
+  term archiveFirstInRegionEver { plural: archiveFirstInRegionEvers }
+  term ListingWatch { plural: ListingWatches }
+  term repriceBySku { plural: repriceBySkus }
+  term archiveIfListed { plural: archiveIfListeds }
+}

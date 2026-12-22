@@ -42,7 +42,7 @@ system Secure {
   }
   subdomain D { context C has handlers {
     aggregate Order has crud { code: string  operation approve() { } }
-    event OrderPlaced { code: string }
+    published event OrderPlaced { code: string }
     channel live { carries: OrderPlaced  delivery: broadcast  retention: ephemeral }
   } }
   storage db { type: postgres }
@@ -50,8 +50,7 @@ system Secure {
   ui App {
     framework: flutter
     api Shop: A
-    channel Live: C.live
-    on Live.OrderPlaced(e) { toast(e.code) }
+    on C.OrderPlaced(e) { toast(e.code) }
     page Home {
       route: "/"
       body: Stack {
