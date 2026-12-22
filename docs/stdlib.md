@@ -156,7 +156,7 @@ compute the value in an aggregate `derived` or a
 | op | signature |
 | --- | --- |
 | `count` | `int` |
-| `sum` | `(λ?): U` |
+| `sum` | `(λ?, zero?: U): U` |
 | `all` | `(λ): bool` |
 | `any` | `(λ?): bool` |
 | `where` | `(λ): T[]` |

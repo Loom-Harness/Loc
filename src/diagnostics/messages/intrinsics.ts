@@ -36,6 +36,8 @@ export const messages = {
   "loom.intrinsic-arity#sort-keys": (p: { got: unknown }) =>
     `'sortBy(sort: […])' takes 0 argument(s) besides 'sort:', got ${p.got}. ` +
     `An argument it does not take is never read.`,
+  "loom.intrinsic-arity#bare": (p: { member: unknown; signature: unknown }) =>
+    `'${p.member}' needs a call with its argument(s) — ${p.member}: ${p.signature}.`,
   "loom.intrinsic-named-arg": (p: { member: unknown }) =>
     `'${p.member}' takes positional arguments only.`,
   "loom.intrinsic-arg-type": (p: {

@@ -14,6 +14,7 @@ system M {
       aggregate Item has crud {
         name: string
         nums: int[]
+        tags: string[]
         cur: Currency
         ${member}
       }
@@ -34,16 +35,78 @@ async function errors(src: string): Promise<{ code?: string; message: string }[]
 
 const codes = async (src: string) => (await errors(src)).map((e) => e.code);
 
-describe("collection-op arity", () => {
-  it.each(COLLECTION_OP_SIGNATURES)("refuses one argument more than '$name' reads", async ({
-    name,
-    max,
-  }) => {
-    const args = Array.from({ length: max + 1 }, () => "x => x > 0").join(", ");
-    const got = await codes(
-      model(`derived d: bool = nums.${name}(${args}) == nums.${name}(${args})`),
+// What each op accepts, written here independently of the catalogue: a row
+// loosened in src/util/collection-ops.ts disagrees with this table and fails.
+// `fewer` is the longest argument list that misses one, where the op needs any.
+const OPS: Record<string, { most: string[]; fewer?: string[] }> = {
+  count: { most: [] },
+  sum: { most: ["x => x"] },
+  all: { most: ["x => x > 0"], fewer: [] },
+  any: { most: ["x => x > 0"] },
+  where: { most: ["x => x > 0"], fewer: [] },
+  first: { most: [] },
+  firstOrNull: { most: [] },
+  contains: { most: ["1"], fewer: [] },
+  map: { most: ["x => x"], fewer: [] },
+  sortBy: { most: ["x => x", "true"], fewer: [] },
+  distinct: { most: [] },
+  take: { most: ["1"], fewer: [] },
+  skip: { most: ["1"], fewer: [] },
+  join: { most: ['","'], fewer: [] },
+  min: { most: ["x => x"], fewer: [] },
+  max: { most: ["x => x"], fewer: [] },
+  avg: { most: ["x => x"] },
+};
+
+const call = (name: string, args: readonly string[]) =>
+  model(`function f(): bool { let r = nums.${name}(${args.join(", ")}) return true }`);
+
+describe("collection-op signatures", () => {
+  it("covers every op in the catalogue", () => {
+    expect(Object.keys(OPS).sort()).toEqual(COLLECTION_OP_SIGNATURES.map((o) => o.name).sort());
+  });
+
+  it.each(Object.entries(OPS))("refuses one argument more than '%s' reads", async (name, op) => {
+    expect(await codes(call(name, [...op.most, "1"]))).toContain("loom.intrinsic-arity");
+  });
+
+  it.each(
+    Object.entries(OPS).filter(([, op]) => op.fewer),
+  )("refuses one argument fewer than '%s' needs", async (name, op) => {
+    expect(await codes(call(name, op.fewer!))).toContain("loom.intrinsic-arity");
+  });
+
+  it.each(Object.entries(OPS))("accepts '%s' at the arity it reads", async (name, op) => {
+    const got = await codes(call(name, op.most));
+    expect(got.filter((c) => c?.startsWith("loom.intrinsic-"))).toEqual([]);
+  });
+
+  it.each([
+    "all",
+    "any",
+    "where",
+    "contains",
+    "map",
+    "sortBy",
+    "take",
+    "skip",
+    "join",
+  ])("refuses '%s' written without its parentheses", async (name) => {
+    expect(await codes(model(`function f(): bool { let r = nums.${name} return true }`))).toContain(
+      "loom.intrinsic-arity",
     );
-    expect(got).toContain("loom.intrinsic-arity");
+  });
+
+  it.each([
+    ["a value where a predicate is read", `nums.where(true)`, "loom.intrinsic-arg-type"],
+    ["a string count", `nums.take("1")`, "loom.intrinsic-arg-type"],
+    ["a number as separator", `tags.join(1)`, "loom.intrinsic-arg-type"],
+    ["a value that is not the element", `nums.contains("a")`, "loom.intrinsic-arg-type"],
+    ["a named argument", `nums.where(pred: x => x > 1)`, "loom.intrinsic-named-arg"],
+  ])("refuses %s", async (_what, expr, code) => {
+    expect(await codes(model(`function f(): bool { let r = ${expr} return true }`))).toContain(
+      code,
+    );
   });
 
   it("names 'where(pred).first' as the fix", async () => {
