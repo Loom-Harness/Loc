@@ -6782,6 +6782,11 @@ system S {
       }
     }`),
   // A let-bound mutating call: `a.rename` mutates `o`, but no save covers it.
+  // A factory call that is not its own `let` has no save to lower to.
+  "loom.workflow-create-position": repoOnly(`    aggregate Order has crud {
+      name: string
+      operation clone() { let c = Order.create(name: name)  name := c.name }
+    }`),
   "loom.workflow-mutation-unsaved": repoOnly(`    aggregate Order has crud {
       name: string
       operation rename(n: string): string { name := n  return n }

@@ -339,6 +339,8 @@ export const messages = {
   }) =>
     `workflow '${p.name}': emit '${p.evName}' has unknown field '${p.f}'.` +
     didYouMean(p.suggestion),
+  "loom.workflow-create-position": (p: { aggName: unknown }) =>
+    `'${p.aggName}.create(...)' cannot be written here. A new aggregate is made by 'let x = ${p.aggName}.create(...)' as its own statement in a command handler or workflow body, which also saves it — not as a returned or nested value, and not from an aggregate's operation, which changes only its own aggregate.`,
   "loom.workflow-create-unknown-aggregate": (p: { name: unknown; aggName: unknown }) =>
     `workflow '${p.name}': '${p.aggName}.create(...)' references unknown aggregate '${p.aggName}'.`,
   "loom.workflow-create-missing-field": (p: { name: unknown; aggName: unknown; r: unknown }) =>

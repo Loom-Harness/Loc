@@ -37,6 +37,7 @@ export const anchors: Readonly<Record<string, string>> = {
   "loom.workflow-implicit-transaction": "13-workflows.md#transactional--isolation",
   "loom.workflow-correlation-required": "13-workflows.md#workflow--state",
   "loom.workflow-create-correlation-unsupplied": "13-workflows.md#workflow--state",
+  "loom.workflow-create-position": "13-workflows.md#body-vocabulary",
   "loom.workflow-uncorrelated-state-write": "13-workflows.md#workflow--state",
   "loom.workflow-explicit-save": "13-workflows.md#body-vocabulary",
   "loom.workflow-uncorrelated-state-read": "13-workflows.md#workflow--state",
