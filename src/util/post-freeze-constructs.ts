@@ -200,6 +200,9 @@ export type PostFreezeConstruct =
   /** An `update` with `patch(…)` whose body does more than gates and the
    *  patch: the frozen backends' update seam runs the patch alone. */
   | "stmt:patch@operationBody"
+  /** A default on a stored event's field: a logged payload lacking the field
+   *  reads it on replay (`src/ir/plan/stored-events.ts`). */
+  | "default:storedEvent@replay"
   /** `mask unless` on a folded projection's column: the projection's rows are
    *  redacted where they leave (`projectionRowMasks`,
    *  `src/ir/plan/mask-points.ts`). */
@@ -250,6 +253,7 @@ export const POST_FREEZE_CONSTRUCTS: readonly PostFreezeConstruct[] = [
   "key:ignoringTenant@unique",
   "param:inputOnly@create",
   "stmt:patch@operationBody",
+  "default:storedEvent@replay",
   "mask:projectionRow@projection",
 ];
 

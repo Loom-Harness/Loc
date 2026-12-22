@@ -45,10 +45,6 @@ export interface UiIR {
    *  declares.  Composition is supplied by the deployable that
    *  deploys this UI. */
   apiParams: UiApiParamIR[];
-  /** Channel subscriptions (`channel Orders: Sales.Lifecycle`) — each
-   *  binds a local handle to a context's broadcast channel (channels.md
-   *  Part I, ui surface).  Empty when the ui declares none. */
-  channelParams: UiChannelParamIR[];
   /** Live-event handlers (`on Orders.OrderShipped(e) { toast(…) }`).
    *  Empty when the ui declares none. */
   notifications: UiNotificationIR[];
@@ -96,15 +92,6 @@ export interface UiFunctionIR {
   externPath: string;
 }
 
-/** `channel <name>: <Ctx>.<Channel>` — a UI's subscription to a
- *  broadcast channel.  The wire format (SSE/WebSocket) is derived from
- *  the frontend's platform, never stated here. */
-export interface UiChannelParamIR {
-  name: string;
-  contextName: string;
-  channelName: string;
-}
-
 /** A `refetch(<Aggregate>)` action inside an `on` handler body — the
  *  realtime analogue of a mutation's `onSuccess` cache invalidation.
  *  Fully resolved: `queryTag` is the exact `["<tag>"]` query key the
@@ -121,15 +108,15 @@ export interface RefetchTargetIR {
   queryTag: string;
 }
 
-/** `on <param>.<Event>(e) { toast(…)  refetch(Agg) }` — render a carried
+/** `on <Context>.<Event>(e) { toast(…)  refetch(Agg) }` — render a published
  *  event as it arrives on the realtime wire.  A handler body admits two
  *  actions: `toast(<expr>)` (a message notification) and
  *  `refetch(<Aggregate>[, …])` (invalidate that aggregate's query cache);
  *  the validator (`loom.ui-handler-statement-unknown`) rejects anything else.
  *  Each lowers with `bind` in scope as the event payload. */
 export interface UiNotificationIR {
-  /** The channel-param handle the handler subscribes through. */
-  paramName: string;
+  /** The context that declares the event. */
+  contextName: string;
   /** The carried event's type tag on the wire (`event.type`). */
   eventType: string;
   /** Handler binding name (`e` in `on Orders.OrderShipped(e)`). */

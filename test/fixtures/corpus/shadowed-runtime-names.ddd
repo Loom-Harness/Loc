@@ -1,0 +1,65 @@
+// Domain types named like names a node unit binds WHERE THE TWO MEET, and an
+// aggregate named like the principal that is `auditable`.
+//
+//   - value objects `Map` and `Set` on an aggregate with a containment, a value
+//     collection and a reference collection: the repository imports both and
+//     also builds the JavaScript containers to hydrate and diff those rows.
+//   - aggregates `NotImplementedError` and `SavePreconditionError`: the routes,
+//     the extern stub and the error ladder name the runtime's error of the same
+//     name beside the aggregate's class.
+//   - `aggregate User is auditable`: `createdBy` / `updatedBy` record the
+//     signed-in principal (a column with no reference to `users`).
+system ShadowedRuntimeNames {
+  user { id: guid  role: string }
+  subdomain Names {
+    context Names has handlers {
+      error Locked { }
+
+      valueObject Map { label: string }
+      valueObject Set { size: int }
+
+      aggregate User is auditable has crud {
+        email: string
+      }
+
+      aggregate Box has crud {
+        label: string
+        map: Map?
+        set: Set?
+        tags: Map[]
+        refs: User id[]
+        contains lines: Line[]
+        entity Line { label: string }
+        operation addLine(text: string) {
+          lines += Line { label: text }
+        }
+        operation addRef(user: User id) {
+          refs += user
+        }
+      }
+
+      aggregate NotImplementedError has crud {
+        label: string
+        operation ship() extern { }
+      }
+
+      aggregate SavePreconditionError has crud {
+        label: string
+        precondition onUpdate, onDelete persisted.label != "locked" else Locked
+      }
+    }
+  }
+  api NamesApi has routes(of: Names) {
+    httpStatus Locked -> 409
+  }
+  storage pg { type: postgres }
+  resource namesState { for: Names, kind: state, use: pg }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Names]
+    dataSources: [namesState]
+    serves: NamesApi
+    port: 4000
+    auth: required
+  }
+}

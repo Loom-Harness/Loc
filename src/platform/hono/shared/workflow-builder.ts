@@ -4,7 +4,7 @@ import {
   workflowPreconditionThrowArgs,
 } from "../../../generator/_i18n/domain-floor.js";
 import { ref } from "../../../generator/_imports/symbol.js";
-import { tsImportSlot, tsNamed } from "../../../generator/_imports/ts.js";
+import { jsGlobal, tsImportSlot, tsNamed } from "../../../generator/_imports/ts.js";
 import { numericKindOf } from "../../../generator/_numeric/codec.js";
 import { numericEncode } from "../../../generator/_numeric/target.js";
 import { renderHonoLogCall, renderHonoStoreLogCall } from "../../../generator/_obs/render-hono.js";
@@ -147,6 +147,7 @@ import {
   startAnswer,
   type WorkflowStart,
 } from "../../../ir/plan/workflow-start.js";
+import { pagedReturn } from "../../../ir/stdlib/generics.js";
 import { isScalarVariant, variantTag } from "../../../ir/stdlib/unions.js";
 import {
   type BoundedContextIR,
@@ -216,6 +217,7 @@ import {
 import { plural, snake, workflowFnCamel } from "../../../util/naming.js";
 import {
   REPOSITORY_CONTRACT,
+  type RepoOp,
   repoOpVerb,
   repoVerbMethod,
 } from "../../../util/repository-contract.js";
@@ -2512,7 +2514,7 @@ function emitOutboxMachinery(
     "",
   );
   out.push(
-    `export const DURABLE_EVENT_TYPES: ReadonlySet<string> = new Set([${types.join(", ")}]);`,
+    `export const DURABLE_EVENT_TYPES: ReadonlySet<string> = new ${jsGlobal("Set")}([${types.join(", ")}]);`,
   );
   out.push(``);
   out.push(...emitOutboxRetention());
@@ -3797,7 +3799,7 @@ function ownCopiesHelperLines(): string[] {
     `      return { ...v, items: own((v as { items: unknown[] }).items) };`,
     `    return v;`,
     `  };`,
-    `  const byId = new Set(${JSON.stringify(byId.map((c) => c.method))});`,
+    `  const byId = new ${jsGlobal("Set")}(${JSON.stringify(byId.map((c) => c.method))});`,
     `  const view: T & { keep(row: { id: unknown }): void; forget(id: unknown): void } = new Proxy(repo, {`,
     `    get(target, prop, receiver) {`,
     `      if (prop === "keep") return (row: { id: unknown }) => void rows.set(String(row.id), row);`,
@@ -3848,6 +3850,31 @@ export function dispatchWorkflowEvents(indent: string, crossOrg: boolean): strin
   return crossOrg
     ? `${indent}for (const ev of workflowEvents) await ${ref(tsNamed(authModule("middleware"), "runAsRaised"))}(ev, () => events.dispatch(ev));`
     : `${indent}for (const ev of workflowEvents) await events.dispatch(ev);`;
+}
+
+/** The repository method a body's `repo-let` calls.  A whole-collection read
+ *  lowers to `findAll`, which the document, embedded and event-sourced
+ *  repositories declare; a relational repository declares only its `all` find,
+ *  so an unpaged one is called by that name. */
+function listReadMethod(
+  ctx: BoundedContextIR,
+  st: {
+    readonly op: RepoOp;
+    readonly method: string;
+    readonly repoName: string;
+    readonly aggName: string;
+  },
+): string {
+  // A `select-many` binding is the bare `all()` read; every other read names
+  // its own method.
+  if (st.op !== "select-many") return st.method;
+  const agg = ctx.aggregates.find((a) => a.name === st.aggName);
+  if (!agg || agg.persistedAs === "eventLog" || (agg.savingShape ?? "relational") !== "relational")
+    return st.method;
+  const all = ctx.repositories
+    .find((r) => r.name === st.repoName)
+    ?.finds.find((f) => f.name === "all");
+  return all && !pagedReturn(all.returnType) ? all.name : st.method;
 }
 
 export function honoWorkflowStmtTarget(
@@ -4112,7 +4139,7 @@ export function honoWorkflowStmtTarget(
               `${indent}const ${name} = await ${repo}.${repoVerbMethod(repoOpVerb("load-optional", "id"))}(${args});`,
               `${indent}if (!${name}) ${tsNotFoundThrow(st.aggName, args)}`,
             ]
-          : [`${indent}const ${name} = await ${repo}.${st.method}(${args});`];
+          : [`${indent}const ${name} = await ${repo}.${listReadMethod(ctx, st)}(${args});`];
       // A by-id load runs its read gates and the row-independent gates of the
       // calls on its row before it, and their row-reading gates right after it
       // (`gates`), as the derived route's ladder does.

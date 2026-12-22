@@ -76,7 +76,8 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   // reads it to leave the target column without a foreign key.  `UniqueKeyIR.ignoring`
   // is absent on every key but `unique (…) ignoring tenantOwned`.
   // `OperationIR.patch` is absent on every operation whose body has no `patch(…)`.
-  "members.ts": 15,
+  // `FieldIR.exposed` is set only where the author wrote the opt-out.
+  "members.ts": 16,
 
   // `UnresolvedTypeSite`/`LoweringViolation` carry `origin` through `Sourced`.
   // Kept: the table move's two contexts (qualified form only), an enum rename's
