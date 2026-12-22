@@ -77,8 +77,11 @@ function fmtType(t: TypeIR | undefined): string {
   }
 }
 
-const fmtParams = (ps: readonly ApiOperationParamIR[]): string =>
-  ps.map((p) => `${p.location}:${p.name}:${fmtType(p.type)}`).join(" ");
+/** Both lists' params: a routed one may also ride where no derived one does (a
+ *  header, a raw body), so the location is compared as text. */
+const fmtParams = (
+  ps: readonly { readonly location: string; readonly name: string; readonly type: TypeIR }[],
+): string => ps.map((p) => `${p.location}:${p.name}:${fmtType(p.type)}`).join(" ");
 
 /** The derived params in the routed spelling: the path id is typed by its
  *  aggregate, and a create's one entity body is the create record's fields. */
@@ -86,8 +89,7 @@ function expectedParams(d: ApiOperationIR, ctx: BoundedContextIR): string {
   const agg = ctx.aggregates.find((a) => a.name === d.aggregate)!;
   return fmtParams(
     d.params.flatMap((p): ApiOperationParamIR[] => {
-      if (p.location === "path")
-        return [{ ...p, type: { kind: "id", targetName: d.aggregate, valueType: "guid" } }];
+      if (p.location === "path") return [{ ...p, type: { kind: "id", targetName: d.aggregate } }];
       if (d.kind === "create")
         return createRequestFields(ctx.payloads, agg).map((f) => ({
           name: f.name,

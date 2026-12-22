@@ -16,7 +16,9 @@ function walk(dir: string): string[] {
 
 describe("runtime kit census", () => {
   const root = join(__dirname, "../../kit/node");
-  const files = walk(root).map((p) => relative(root, p));
+  const files = walk(root)
+    .map((p) => relative(root, p))
+    .filter((f) => f !== "tsconfig.json");
 
   it("has kit files", () => {
     expect(files.length).toBeGreaterThan(0);
