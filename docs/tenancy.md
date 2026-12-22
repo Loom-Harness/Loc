@@ -401,6 +401,7 @@ The tenant fields only ever come from a capability the model names: a context's
 | `loom.tenancy-folded-projection-mixed` | a folded projection over a shared (org-less) event AND a tenant event — see [Folded projections](#folded-projections--rows-carry-the-events-tenant); split it in two | error |
 | `loom.tenancy-orgless-gate` | a gate on org-less rows (a shared aggregate's policy gates, row rules and `requires`; an org-less workflow's instance read gate; the dead letters once some can have no org; the registry's create) reading `currentUser.role` or `organizationContext` — see [An event's org and shared data](#an-events-org-and-shared-data) | error |
 | `loom.tenancy-orgless-ref` | a shared aggregate or event holding an `X id` (in a list, an optional or a value object) of a `tenantOwned` aggregate — see [An event's org and shared data](#an-events-org-and-shared-data) | error |
+| `loom.tenancy-projection-over-scoped-workflow` | a query-time projection `from <Workflow>` whose instance rows carry an org — see [Workflow instances](#workflow-instances--rows-carry-the-starters-org) | error |
 | `loom.tenancy-projection-over-scoped-fold` | a query-time projection `from <P>` over a tenant-scoped folded projection `P`: the query path reads its rows without the fold's tenant scope | error |
 
 ### Inheritance: a subtype inherits its base's `tenantOwned`
@@ -613,6 +614,20 @@ event-log schema, where `Repo.prepare_query/3` applies it).  node's
 `persistence: mikroorm` event store does not carry it, so there a
 `tenantOwned` event-sourced aggregate is refused with `loom.target-unsupported`
 (`#tenant-owned-event-sourced`) rather than emitted as an unscoped stream.
+
+## Workflow instances — rows carry the starter's org
+
+Under a tenancy a workflow's instance rows belong to the org that started
+them. On the `node` backend a row stores that org (`tenant_id`, on the state
+table, or on every event of a `persistedAs: eventLog` workflow's stream): the
+caller's for a command `create`, the triggering event's for an event trigger.
+The instance routes and `W.instances()` / `W.instance(k)` apply the tenant
+floor, so another org lists none and reads 404. A start with no org (a shared
+event, a tick) stores none, and a row that stores none is read by nobody: no
+policy rung is written on a workflow. A row written before the column existed
+stores none for the same reason. A query-time projection `from <Workflow>` is
+refused (`loom.tenancy-projection-over-scoped-workflow`): that read applies no
+floor.
 
 ## Folded projections — rows carry the event's tenant
 

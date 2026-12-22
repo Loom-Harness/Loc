@@ -12,10 +12,15 @@
 // workflow's instance rows (scoped by the floor and the workflow's instance
 // gate), or a folded projection's own rows (scoped by its fold tenancy).
 
+import {
+  STREAM_TENANT_METADATA,
+  type StreamTenantMetadataField,
+} from "../enrich/stream-tenancy.js";
 import type {
   AggregateIR,
   BoundedContextIR,
   ProjectionIR,
+  WorkflowIR,
   WorkflowStmtIR,
 } from "../types/loom-ir.js";
 import { isMaterializedProjection, isQueryTimeProjection } from "../types/projection.js";
@@ -97,6 +102,22 @@ export function projectionReadTargets<C extends Ctx>(
 /** A workflow's instance rows. */
 export function workflowInstanceTarget(context: string, workflow: string): RowScopeTarget {
   return { kind: "workflowInstance", context, workflow };
+}
+
+/** The row scope of a workflow's instance rows: the column every read of them
+ *  compares with the caller's operating org, or undefined when the system has
+ *  no tenancy.
+ *
+ *  A row carries the org of what started it, the starter's for a command
+ *  `create` and the event's for an event trigger.  A start with no org (a
+ *  shared event, a tick) stores none, and a row with none is read by nobody:
+ *  no policy rung is written on a workflow, so there is no grant that reaches
+ *  it.  The floor is the whole scope; the workflow's header gate is the
+ *  entry's ladder. */
+export function workflowInstanceRowScope(
+  wf: Pick<WorkflowIR, "instanceTenancy">,
+): StreamTenantMetadataField | undefined {
+  return wf.instanceTenancy ? STREAM_TENANT_METADATA[0] : undefined;
 }
 
 /** The aggregates a handler, workflow or reactor body reaches through a

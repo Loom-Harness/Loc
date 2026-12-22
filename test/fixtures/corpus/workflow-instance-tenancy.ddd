@@ -1,0 +1,111 @@
+// A workflow's instance rows belong to the org that started them
+// (docs/tenancy.md → "Workflow instances"): the instance routes answer a
+// caller of another org with an empty list and a 404, for a state-based
+// workflow and for an `eventLog` one, and for a start an `ephemeral` channel
+// delivers.  A row a shared event starts stores
+// no org and is read by nobody.
+system WorkflowInstanceTenancy {
+  roles { admin }
+  user { id: string  tenantId: string  role: string }
+
+  subdomain Core {
+    tenancy using Org
+    context Directory has handlers {
+      aggregate Org {
+        name: string
+      }
+    }
+    context Sales has handlers, multitenancy {
+      aggregate Quote {
+        code: string
+        create(code: string) { code := code }
+        operation book(seats: int) { emit Booked { quote: this.id, seats: seats } }
+        operation ping() { emit Pinged { quote: this.id } }
+      }
+      event Pinged { quote: Quote id }
+      channel Live { carries: [Pinged]  delivery: broadcast  retention: ephemeral }
+      workflow PingLog {
+        quoteId: Quote id
+        create(p: Pinged) by p.quote { }
+      }
+      event Booked { quote: Quote id, seats: int }
+      event Seated { quoteId: Quote id, seats: int }
+
+      workflow BookShipment {
+        quoteId: Quote id
+        seats: int
+        create(e: Booked) by e.quote { seats := e.seats }
+      }
+      workflow SeatPlan persistedAs: eventLog {
+        quoteId: Quote id
+        seats: int
+        create(e: Booked) by e.quote { emit Seated { quoteId: e.quote, seats: e.seats } }
+        apply(s: Seated) { seats := s.seats }
+      }
+    }
+    context Catalog has handlers {
+      aggregate Plan {
+        code: string
+        seen: int = 0
+        create(code: string) { code := code }
+        operation publish() { emit Published { plan: this.id } }
+        operation see() { seen := seen + 1 }
+      }
+      event Published { plan: Plan id }
+
+      workflow Listing {
+        planId: Plan id
+        // The write proves the shared start ran.
+        create(p: Published) by p.plan {
+          let plan = Plan.get(p.plan)
+          plan.see()
+        }
+      }
+    }
+  }
+  api CoreApi has routes(of: Core)
+  storage primary { type: postgres }
+  resource directoryState { for: Directory, kind: state, use: primary }
+  resource salesState { for: Sales, kind: state, use: primary }
+  resource catalogState { for: Catalog, kind: state, use: primary }
+  resource salesLog { for: Sales, kind: eventLog, use: primary }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Directory, Sales, Catalog]
+    dataSources: [directoryState, salesState, salesLog, catalogState]
+    serves: CoreApi
+    port: 4000
+    auth: required
+    tenant: user.tenantId
+  }
+
+  test e2e "an org reads only its own workflow instances" against d {
+    as { id: "alice", tenantId: "acme", role: "clerk" }
+    let q = api.quotes.create({ code: "a-1" })
+    api.quotes.book(q, { seats: 3 })
+    expect(api.quotes.getById(q).code).toBe("a-1")
+    expect(api.quotes.all().total).toBe(1)
+    expect(api.bookShipment.instances().count()).toBe(1)
+    expect(api.bookShipment.instance(q).seats).toBe(3)
+    expect(api.seatPlan.instances().count()).toBe(1)
+    expect(api.seatPlan.instance(q).seats).toBe(3)
+    api.quotes.ping(q)
+    expect(api.pingLog.instances().count()).toBe(1)
+    let plan = api.plans.create({ code: "basic" })
+    api.plans.publish(plan)
+    expect(api.plans.getById(plan).seen).toBe(1)
+    api.plans.see(plan)
+    expect(api.plans.all().items.first().seen).toBe(2)
+    expect(api.listing.instances().count()).toBe(0)
+    expect(api.listing.instance(plan)).toThrow(404)
+
+    as { id: "bob", tenantId: "globex", role: "clerk" }
+    expect(api.bookShipment.instances().count()).toBe(0)
+    expect(api.bookShipment.instance(q)).toThrow(404)
+    expect(api.seatPlan.instances().count()).toBe(0)
+    expect(api.seatPlan.instance(q)).toThrow(404)
+    expect(api.pingLog.instances().count()).toBe(0)
+    expect(api.pingLog.instance(q)).toThrow(404)
+    expect(api.listing.instances().count()).toBe(0)
+  }
+}

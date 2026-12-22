@@ -377,6 +377,26 @@ function validateFoldedProjectionTenancy(sys: SystemIR, diags: LoomDiagnostic[])
           }
           continue;
         }
+        // The same raw-table path over a workflow's instance rows applies no
+        // tenant floor either.
+        if (p.query?.sourceKind === "workflow") {
+          const home = sd.contexts.find((c) => c.name === (p.query?.sourceContext ?? ctx.name));
+          const wf = home?.workflows.find((w) => w.name === p.query?.source);
+          if (wf) {
+            diags.push({
+              severity: "error",
+              code: "loom.tenancy-projection-over-scoped-workflow",
+              message: diagMessage("loom.tenancy-projection-over-scoped-workflow", {
+                name: p.name,
+                ctxName: ctx.name,
+                source: wf.name,
+              }),
+              source: `${ctx.name}/${p.name}`,
+              origin: p.origin,
+            });
+          }
+          continue;
+        }
         if (foldTenancyVerdict(p, sys) !== "mixed") continue;
         const events = foldEventOrgs(p, sys);
         const quote = (xs: string[]): string => xs.map((x) => `'${x}'`).join(", ");

@@ -316,6 +316,7 @@ function enrichSystem(
   const subdomainsScopedInContext = subdomainsWithSiblings
     .map((m) => applyRegistrySelfScope(m, sys))
     .map((m) => applyFoldTenancy(m, sys))
+    .map((m) => applyWorkflowTenancy(m, sys))
     // Level rules (`own`, `when`) and row rules compose each aggregate's read
     // and write scope (`policy-scopes.ts`); deny then ANDs on top, so it wins.
     .map((m) => applyPolicyScopes(m, sys))
@@ -531,6 +532,21 @@ function applyFoldTenancy(m: EnrichedSubdomainIR, sys: SystemIR): EnrichedSubdom
       projections: c.projections.map((p) =>
         foldTenancyVerdict(p, sys) === "scoped" ? { ...p, foldTenantClaim: tenancy.claimField } : p,
       ),
+    })),
+  };
+}
+
+/** Under a tenancy every workflow's instance rows carry the org that started
+ *  them (`workflowInstanceRowScope`, `src/ir/plan/route-scope.ts`).  Recorded
+ *  here because a backend emitting one context cannot see the system's
+ *  `tenancy`. */
+function applyWorkflowTenancy(m: EnrichedSubdomainIR, sys: SystemIR): EnrichedSubdomainIR {
+  if (!sys.tenancy) return m;
+  return {
+    ...m,
+    contexts: m.contexts.map((c) => ({
+      ...c,
+      workflows: c.workflows.map((w) => ({ ...w, instanceTenancy: true as const })),
     })),
   };
 }
