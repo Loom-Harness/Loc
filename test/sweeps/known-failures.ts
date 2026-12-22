@@ -133,15 +133,6 @@ export const KNOWN_FAILURES: readonly KnownFailure[] = [
   },
   {
     issue: "#7934",
-    what: "an aggregated money column is read from a row typed `unknown`",
-    error: /host\/query-projections\.ts:\d+ TS2345 .*parameter of type 'Value'/,
-    cells: [
-      "corpus/{projection-agg-filters,projection-aggregation,projection-groupby}",
-      "corpus/projection-tph-source",
-    ],
-  },
-  {
-    issue: "#7934",
     what: "a workflow answers its saga row through a cast the row class does not allow",
     error: /host\/workflows\.ts:\d+ TS2352 .*'HoldRow'/,
     cells: ["corpus/{workflow-expected-failure,workflow-tx-continuation}"],
