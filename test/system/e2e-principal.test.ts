@@ -102,7 +102,9 @@ describe("e2e: per-block principal", () => {
     expect(f).toContain(
       "const token = __principal !== null ? __principalToken(__principal) : process.env.E2E_BEARER_TOKEN",
     );
-    expect(f).toContain("no token for the principal");
+    // The bundled realm's users are tried; `E2E_PRINCIPAL_TOKENS` overrides them.
+    expect(f).toContain("no dev-realm user carries those claims");
+    expect(f).toContain("E2E_PRINCIPAL_TOKENS");
     expect(f).not.toContain("JSON.stringify(__principal) : process.env.E2E_DEV_CLAIMS");
   });
 });
