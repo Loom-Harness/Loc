@@ -18,9 +18,14 @@ import {
   renderGateReport,
   runGate,
   withSuite,
+  withSweep,
 } from "../../conformance/gate.js";
 import { type HarnessConfig, parseHarnessConfig } from "../../conformance/harness-contract.js";
 import { backendProbeSets } from "../../conformance/model.js";
+import { toClaimPaths } from "../../conformance/run.js";
+import { runSweep } from "../../conformance/sweep.js";
+import { sweepFacts } from "../../conformance/sweep-facts.js";
+import { httpSweepHost, notSweepable } from "../../conformance/sweep-http.js";
 import type { EnrichedLoomModel } from "../../ir/types/loom-ir.js";
 import { RUNTIME_HEADERS, RUNTIME_ROUTES } from "../../util/runtime-wire-names.js";
 import { loadValidProject } from "../project.js";
@@ -81,7 +86,7 @@ export async function conform(loom: EnrichedLoomModel, opts: ConformOptions): Pr
       );
       if (!res.ok) throw new GateSetupError(`the reset entry answered ${res.status}`);
     }
-    const gate = await runGate({
+    const probed = await runGate({
       set,
       openapi,
       expected: opts.expected ?? [],
@@ -93,9 +98,28 @@ export async function conform(loom: EnrichedLoomModel, opts: ConformOptions): Pr
         runId: randomUUID().slice(0, 6),
       },
     });
+    const deployable = sys.deployables.find((d) => d.name === target.deployable)!;
+    log("attack sweep");
+    const contexts = sys.subdomains
+      .flatMap((s) => s.contexts)
+      .filter((c) => deployable.contextNames.includes(c.name));
+    const facts = sweepFacts(sys, deployable, contexts);
+    const skipped = notSweepable(facts);
+    const host = httpSweepHost({
+      baseUrl: config.baseUrl,
+      openapi,
+      facts,
+      fetch: (url, init) => fetch(url, init),
+      tokens: issuer,
+      toClaims: (claims) => toClaimPaths(set, claims),
+    });
+    const gate = withSweep(
+      probed,
+      skipped ? { skipped } : { report: await runSweep(facts, host), unwatched: host.unwatched },
+      opts.expected ?? [],
+    );
     if (!opts.suite) return gate;
     log(`suite: ${opts.suite}`);
-    const deployable = sys.deployables.find((d) => d.name === target.deployable)!;
     return withSuite(
       gate,
       await runSuite({

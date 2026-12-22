@@ -90,7 +90,7 @@ FAIL P-2 Gates hold
 | `requires` | A caller the gate refuses gets 403 and changes nothing; one it grants passes; a gate that runs before the load refuses an absent id with 403, not 404 (gate order): the row's read gate on a write that addresses a row, which comes before the write gates, and a gate that reads no row on a read or on a write with no read gate. A write is refused by the read gate first, then its own gate. |
 | `deny-by-default` | Under `enforcement: denyByDefault`, an ungated read refuses every caller with 403. |
 | `invariant` | A create or a merge-patch update that breaks exactly one rule is refused with 422 and stores nothing. |
-| `mask` | A caller the mask refuses never sees the value on the by-id read or the list; one it admits does. |
+| `mask` | A caller the mask refuses never sees the value on the by-id read or the list; one it admits does. What a handler, an operation or a workflow answers is the attack sweep's. |
 | `authn` | No token, a forged, an expired, a foreign-issuer and a malformed token are each refused with 401. |
 | `concurrency`, `merge-patch` | The by-id read sends an `ETag`; a stale `If-Match` answers 409 and a malformed one 400; an update naming one field keeps the others. |
 
@@ -111,7 +111,7 @@ Every probe uses its own tenant claims and principal ids, so probes never see ea
 
 ### Proof
 
-`test/conformance/exit-proof.test.ts` is M2's exit check: on the exit model (`tenancy-gated` plus the additions `test/conformance/exit-model.ts` lists), the gate passes the generated node backend and fails each planted leak in `test/conformance/planted-leaks.ts` — a dropped tenant filter, a missing `requires`, a skipped invariant, a missing gate on delete, a dropped mask — naming the rule each breaks.
+`test/conformance/exit-proof.test.ts` is M2's exit check: on the exit model (`tenancy-gated` plus the additions `test/conformance/exit-model.ts` lists), the gate passes the generated node backend and fails each planted leak in `test/conformance/planted-leaks.ts` — a dropped tenant filter, a missing `requires`, a skipped invariant, a missing gate on delete, a dropped mask, a handler that answers the raw aggregate, a workflow that answers a masked field — naming the rule or the sweep finding each breaks.
 
 ```bash
 LOOM_CONFORMANCE_DATABASE_URL=postgres://postgres:postgres@127.0.0.1:5432/postgres npm run test:conformance-gate
@@ -132,15 +132,32 @@ cd test/behavioral && npm ci && node run-leaks.mjs            # every corpus fix
 node run-leaks.mjs field-mask path/to/model.ddd               # by name or file, listing what was not reached
 ```
 
+`ddd conform` runs the same sweep after its probes, against the server it judges, and a finding fails the gate:
+
+```text
+FAIL P-3 Masks hold
+     sweep: mask read Note.secret GET /api/notes/titled/{t}
+     A(role=sweep-nobody) read zq… (Note.secret), masked for him — GET /api/notes/titled/zq… answered 200
+```
+
+That server has no database the gate may touch, so the run differs from the one on generated apps:
+
+- the routes are the reference document's, because a foreign server need not serve its own;
+- the state is what the two tenants' own callers can list, with the values the sweep wrote when it created a row. A table no route lists is not watched, and is reported as not probed;
+- nothing is put back after a write, so the callers who should be refused go first and the deletes last;
+- it is not run, and says why, where a claim alone does not admit a caller to a tenant: a membership aggregate, or a `tenant:` named by a header or the path.
+
+`--expect-fail` takes a finding as `{ "rule": "sweep: mask read Note.secret", "entry": "GET /api/notes/titled/{t}", "issue": "#N" }`.
+
 `test/behavioral/known-leaks.json` lists what the sweep already finds: a leak with the issue that tracks it, or an opening the model declares with the reason. The list may only shrink. A finding outside it fails the run, and so does an entry that no longer shows. `test/behavioral/leaks/` holds one small model per leak shape.
 
 Each app reports three counts, and fails when the last two together exceed the first:
 
 - **attacked**: routes some caller got a success from;
-- **not reached**: routes that refused every caller, listed by name. A `policy { deny … }` or a gate nobody passes lands here by design;
+- **not reached**: routes that refused every caller, listed by name with the closest answer they gave (`refused`, `no row`, `wrong state`, `input`, `failed`). The list keeps one ceiling per cause. A `policy { deny … }` or a gate nobody passes lands here by design;
 - **not probed**: declarations the sweep cannot judge, with the reason: a hidden field that carries no marker (a `bool`, an enum), a predicate outside the evaluator, tenancy on an aggregate a share opens, the write gates of an aggregate an event-driven body also writes.
 
-A route the app mounts and its document leaves out fails the run too, unless the list names it. A count that includes another tenant's rows, and a value computed from a masked one, carry no marker and are not seen.
+A route the app mounts and its document leaves out fails the run too, unless the list names it. A count that includes another tenant's rows, and a value computed from a masked one, carry no marker and are not seen; the list names these gaps, and every run prints them.
 
 ## Architecture
 

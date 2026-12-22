@@ -174,7 +174,12 @@
       "code": "loom.provenanced-mask-leak"
     }
   ],
-  "notReachedAtMost": 76,
+  "notReachedAtMost": {
+    "no row": 43,
+    "refused": 24,
+    "wrong state": 5,
+    "input": 4
+  },
   "unlisted": [
     {
       "route": "GET /api/auth/me",
@@ -183,6 +188,28 @@
     {
       "route": "GET /api/realtime/events",
       "why": "the browser event stream is runtime infrastructure outside the document"
+    }
+  ],
+  "gaps": [
+    {
+      "what": "a comparison or a sum of masked values",
+      "why": "the answer holds none of the values it was computed from, so it carries no marker; only following the value at compile time can refuse it (#7879)"
+    },
+    {
+      "what": "a masked or foreign bool or enum",
+      "why": "its few values also occur by chance, so finding one proves nothing"
+    },
+    {
+      "what": "a count that includes another tenant's rows",
+      "why": "a count holds no value of a row"
+    },
+    {
+      "what": "an uploaded file",
+      "why": "no caller uploads one yet, so there is no file to ask for (#6379)"
+    },
+    {
+      "what": "the frozen backends",
+      "why": "only a node app is booted"
     }
   ]
 }

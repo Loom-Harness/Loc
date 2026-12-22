@@ -5,6 +5,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { type GateReport, withSweep } from "../../src/conformance/gate.js";
 import type { OpenApiDoc } from "../../src/conformance/probes.js";
 import {
   findingKey,
@@ -16,6 +17,7 @@ import {
   type SweepRequest,
 } from "../../src/conformance/sweep.js";
 import { hasSomethingToProtect, sweepFacts } from "../../src/conformance/sweep-facts.js";
+import { httpSweepHost, notSweepable } from "../../src/conformance/sweep-http.js";
 import { buildLoomModel } from "../_helpers/index.js";
 
 const BEHAVIORAL = join(__dirname, "..", "behavioral");
@@ -199,16 +201,18 @@ function fakeApp(leak?: Leak): SweepHost {
       };
     },
     snapshot: async () => tables(),
-    async restore(to) {
-      emps = new Map([...to.get("work.emps")!].map(([k, v]) => [k, v as unknown as Emp]));
-    },
-    async update(_table, key, set) {
-      emps.set(key, { ...emps.get(key)!, ...set });
-    },
-    async insert(table, values) {
-      if (table !== "orgs") return false;
-      orgs.set(String(values.id), values);
-      return true;
+    db: {
+      async restore(to) {
+        emps = new Map([...to.get("work.emps")!].map(([k, v]) => [k, v as unknown as Emp]));
+      },
+      async update(_table, key, set) {
+        emps.set(key, { ...emps.get(key)!, ...set });
+      },
+      async insert(table, values) {
+        if (table !== "orgs") return false;
+        orgs.set(String(values.id), values);
+        return true;
+      },
     },
   };
 }
@@ -248,6 +252,67 @@ describe("the attack sweep", () => {
     expect(hasSomethingToProtect({ ...f, tables: [] })).toBe(false);
   });
 
+  /** The fake app as `ddd conform` sees one: over HTTP, with no database. */
+  async function sweepOverHttp(leak?: Leak) {
+    const app = fakeApp(leak);
+    const f = await facts();
+    const host = httpSweepHost({
+      baseUrl: "http://app.test/",
+      openapi: app.openapi,
+      facts: f,
+      tokens: { mint: async (c) => JSON.stringify(c), bad: async () => "" },
+      toClaims: (c) => ({ ...c }),
+      async fetch(url, init) {
+        const token = (init.headers as Record<string, string>).authorization?.slice(7);
+        const claims = token ? (JSON.parse(token) as Record<string, unknown>) : null;
+        const a = await app.send(
+          { name: "", tenant: null, claims },
+          {
+            method: init.method ?? "GET",
+            path: new URL(url).pathname,
+            ...(init.body ? { body: JSON.parse(String(init.body)) } : {}),
+          },
+        );
+        return new Response(a.body || null, { status: a.status, headers: a.headers });
+      },
+    });
+    return { report: await runSweep(f, host), unwatched: host.unwatched };
+  }
+
+  it("runs over HTTP without a database, and finds nothing on a correct app", async () => {
+    const { report, unwatched } = await sweepOverHttp();
+    expect(report.findings).toEqual([]);
+    expect(report.notReached).toEqual([]);
+    expect(unwatched).toEqual(["Org"]);
+  });
+
+  // The two plants left out need the mounted route table or the event stream,
+  // which the reference document of a foreign server does not name.
+  for (const [leak, key] of PLANTS.filter(([, k]) => !/events|debug/.test(k))) {
+    it(`finds a planted leak over HTTP: ${leak}`, async () => {
+      const { report } = await sweepOverHttp(leak);
+      expect(report.findings.map(findingKey)).toContain(key);
+    });
+  }
+
+  it("fails the gate on a finding, excuses an expected one, and reports a stale one", async () => {
+    const clean = { verdict: "pass" } as GateReport;
+    const swept = await sweepOverHttp("ungated delete");
+    const known = { rule: "sweep: gate write Emp", entry: "DELETE /emps/{id}", issue: "#1" };
+    expect(withSweep(clean, swept, []).verdict).toBe("fail");
+    expect(withSweep(clean, swept, [known]).verdict).toBe("pass");
+    const gone = withSweep(clean, await sweepOverHttp(), [known]);
+    expect(gone.verdict).toBe("fail");
+    expect(gone.sweep?.stale).toEqual([known]);
+  });
+
+  it("does not run over HTTP where a claim alone does not enter a tenant", async () => {
+    const f = await facts();
+    expect(notSweepable(f)).toBeUndefined();
+    expect(notSweepable({ ...f, tenantSource: { kind: "header", name: "x" } })).toMatch(/header/);
+    expect(notSweepable({ ...f, membership: { table: "members", roles: {} } })).toMatch(/member/);
+  });
+
   // The booted run fails on a finding outside the list and on an entry that no
   // longer shows; this holds the list itself.  Lower a ceiling with the entry
   // you remove; raising one is a leak shipped on purpose.
@@ -256,11 +321,18 @@ describe("the attack sweep", () => {
       leaks: { app: string; finding: string; issue: string }[];
       declared: { app: string; finding: string; why: string }[];
       refused: { model: string; code: string }[];
-      notReachedAtMost: number;
+      notReachedAtMost: Record<string, number>;
+      gaps: { what: string; why: string }[];
     };
     expect(known.leaks.length).toBe(25);
     expect(known.declared.length).toBe(8);
-    expect(known.notReachedAtMost).toBeLessThanOrEqual(76);
+    expect(known.notReachedAtMost).toEqual({
+      "no row": 43,
+      refused: 24,
+      "wrong state": 5,
+      input: 4,
+    });
+    for (const g of known.gaps) expect(g.why.length, g.what).toBeGreaterThan(20);
     for (const l of known.leaks) expect(l.issue, l.finding).toMatch(/^#\d+$/);
     for (const d of known.declared) expect(d.why.length, d.finding).toBeGreaterThan(20);
     const models = readdirSync(join(BEHAVIORAL, "leaks")).filter((f) => f.endsWith(".ddd"));

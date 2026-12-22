@@ -31,6 +31,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { conform } from "../../src/cli/conform/index.js";
 import type { GateReport } from "../../src/conformance/gate.js";
 import type { HarnessConfig } from "../../src/conformance/harness-contract.js";
+import { findingKey } from "../../src/conformance/sweep.js";
 import type { EnrichedLoomModel } from "../../src/ir/types/loom-ir.js";
 import { buildLoomModel } from "../_helpers/index.js";
 import { exitGateSource } from "./exit-model.js";
@@ -94,6 +95,8 @@ describe.skipIf(!ENABLED)("conformance gate on the exit model (node)", () => {
       failed.map((r) => `${r.id} [${r.rule.statement}] ${r.failures[0]?.message ?? ""}`),
     ).toEqual([]);
     expect(report.wire).toEqual([]);
+    expect(report.sweep?.findings.map((f) => f.message)).toEqual([]);
+    expect(report.sweep?.run).toMatchObject({ routes: expect.any(Number) });
     expect(report.verdict).toBe("pass");
     // Every rule kind the exit model carries is probed, so a pass is not
     // vacuous.
@@ -113,7 +116,7 @@ describe.skipIf(!ENABLED)("conformance gate on the exit model (node)", () => {
   }, 300_000);
 
   for (const leak of PLANTED_LEAKS) {
-    it(`fails the planted leak "${leak.name}", naming ${leak.rule}`, async () => {
+    it(`fails the planted leak "${leak.name}", naming ${leak.rule ?? leak.sweep}`, async () => {
       const backups = new Map<string, string>();
       try {
         for (const e of leak.edits) {
@@ -131,7 +134,11 @@ describe.skipIf(!ENABLED)("conformance gate on the exit model (node)", () => {
         }
         const report = await conform(loom, { config: config() });
         expect(report.verdict).toBe("fail");
-        expect([...failingRules(report)]).toContain(leak.rule);
+        if (leak.rule) expect([...failingRules(report)]).toContain(leak.rule);
+        else expect([...failingRules(report)]).toEqual([]);
+        const swept = (report.sweep?.findings ?? []).map(findingKey);
+        if (leak.sweep) expect(swept).toContain(leak.sweep);
+        else expect(swept).toEqual([]);
       } finally {
         for (const [path, orig] of backups) {
           copyFileSync(orig, path);

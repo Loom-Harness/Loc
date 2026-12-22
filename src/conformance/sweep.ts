@@ -76,15 +76,29 @@ export interface SweepHost {
     caller: SweepCaller,
     req: SweepRequest,
   ): Promise<{ text(): string; close(): Promise<void> }>;
-  /** The state after every pending in-process delivery has run. */
-  snapshot(): Promise<Snapshot>;
+  /** The state of the model's rows, once what a request set off has happened.
+   *  A host with no database reads it through `asker`. */
+  snapshot(asker: Asker): Promise<Snapshot>;
+  /** Direct access to the database.  Without it nothing is put back after a
+   *  write, a row no route creates is never there, and a hidden field no
+   *  request sets carries no marker. */
+  readonly db?: SweepDatabase;
+  random(): number;
+}
+
+export interface SweepDatabase {
   restore(to: Snapshot): Promise<void>;
   /** Overwrite columns of one row. */
   update(table: string, key: string, set: Row): Promise<void>;
   /** Insert a row, filling every other required column; `false` when the
    *  database refuses it. */
   insert(table: string, values: Row): Promise<boolean>;
-  random(): number;
+}
+
+/** The seeded tenants' own callers, and a way to ask as one of them. */
+export interface Asker {
+  readonly callers: readonly SweepCaller[];
+  ask(caller: SweepCaller, req: SweepRequest): Promise<SweepAnswer>;
 }
 
 // ── The report ──────────────────────────────────────────────────────────────
@@ -110,11 +124,24 @@ export interface Finding {
   readonly message: string;
 }
 
+/** Why no caller got a success from a route: the answer that came closest. */
+export type Unreached =
+  /** Every caller was refused by a gate. */
+  | "refused"
+  /** No row the route addresses was open to anybody. */
+  | "no row"
+  /** The row's state refused it (409). */
+  | "wrong state"
+  /** No input was accepted, by the framework or by a rule. */
+  | "input"
+  /** The route answered only 5xx. */
+  | "failed";
+
 export interface SweepReport {
   readonly deployable: string;
   readonly findings: readonly Finding[];
-  /** Routes no caller got a success from. */
-  readonly notReached: readonly string[];
+  /** Routes no caller got a success from, each with the closest answer. */
+  readonly notReached: readonly { readonly route: string; readonly why: Unreached }[];
   /** Mounted routes the served document does not list. */
   readonly unlisted: readonly string[];
   /** Routes that answered 500 to something. */
@@ -191,6 +218,9 @@ class Sweep {
   /** Route → the fields of its body that were sent a minted text. */
   private readonly plainTexts = new Map<string, Set<string>>();
   private readonly crashed = new Set<string>();
+  /** Route → every status it answered. */
+  private readonly answers = new Map<string, Set<number>>();
+  private own: readonly SweepCaller[] = [];
   private requests = 0;
   private state: Snapshot = new Map();
 
@@ -212,6 +242,7 @@ class Sweep {
       A: callers.filter((c) => c.tenant === "A"),
       B: callers.filter((c) => c.tenant === "B"),
     };
+    this.own = [...seeders.A, ...seeders.B];
     await this.findStreams(seeders.A[0] ?? callers[0]!);
     const listening = await Promise.all(
       [...this.streams].flatMap((path) =>
@@ -225,7 +256,7 @@ class Sweep {
         })),
       ),
     );
-    this.note(await this.host.snapshot(), undefined);
+    this.note(await this.look(), undefined);
     for (const side of ["A", "B"] as const) {
       await this.seedRegistry(side, seeders[side]);
       if (seeders[side].length > 0) await this.seed(side, seeders[side]);
@@ -247,7 +278,8 @@ class Sweep {
       ),
       notReached: this.routes
         .map((r) => r.label)
-        .filter((l) => !this.reached.has(l) && !this.streams.has(l.replace(/^GET /, ""))),
+        .filter((l) => !this.reached.has(l) && !this.streams.has(l.replace(/^GET /, "")))
+        .map((route) => ({ route, why: closest(this.answers.get(route) ?? new Set()) })),
       unlisted: this.routes.map((r) => r.label).filter((l) => !listed.has(l)),
       crashed: [...this.crashed],
       unmarked,
@@ -333,10 +365,11 @@ class Sweep {
    *  its callers' membership rows where the model keeps members. */
   private async seedRegistry(side: "A" | "B", callers: readonly SweepCaller[]): Promise<void> {
     const registry = this.facts.tables.find((t) => t.ownership === "registry");
-    if (!registry) return;
-    await this.host.insert(registry.table, { id: this.tenants[side], name: this.token() });
+    const db = this.host.db;
+    if (!registry || !db) return;
+    await db.insert(registry.table, { id: this.tenants[side], name: this.token() });
     for (const c of this.facts.membership ? callers : []) {
-      await this.host.insert(this.facts.membership!.table, {
+      await db.insert(this.facts.membership!.table, {
         id: this.uuid(),
         tenant_id: this.tenants[side],
         user: c.claims!.id,
@@ -345,7 +378,7 @@ class Sweep {
         status: "active",
       });
     }
-    this.note(await this.host.snapshot(), side);
+    this.note(await this.look(), side);
   }
 
   /** Call every write route as the tenant's own callers until each has
@@ -390,9 +423,9 @@ class Sweep {
           if (a.status === 500) learned = this.learnFromCrash(route);
           if ([400, 404, 422, 500].includes(a.status)) break;
           if (a.status < 200 || a.status >= 300) continue;
-          const after = await this.host.snapshot();
-          if (lostRows(this.state, after) || this.lostMember(this.state, after))
-            await this.host.restore(this.state);
+          const after = await this.look();
+          const lost = lostRows(this.state, after) || this.lostMember(this.state, after);
+          if (lost && this.host.db) await this.host.db.restore(this.state);
           else this.note(after, side, caller.name);
           this.reached.add(route.label);
           return true;
@@ -444,6 +477,8 @@ class Sweep {
 
   /** A model table no route could fill gets one row per tenant directly. */
   private async fillEmptyTables(): Promise<void> {
+    const db = this.host.db;
+    if (!db) return;
     for (const t of this.facts.tables) {
       if (t.owner.includes(".") || t.owner.startsWith("workflow ")) continue;
       if ([...(this.tableRows(t)?.values() ?? [])].length > 0) continue;
@@ -451,8 +486,8 @@ class Sweep {
         const tenant = this.facts.tenantField
           ? { [snake(this.facts.tenantField)]: this.tenants[side] }
           : {};
-        if (await this.host.insert(t.table, { id: this.uuid(), ...tenant })) {
-          this.note(await this.host.snapshot(), side);
+        if (await db.insert(t.table, { id: this.uuid(), ...tenant })) {
+          this.note(await this.look(), side);
         }
       }
     }
@@ -470,9 +505,9 @@ class Sweep {
           for (const [key, row] of rows) {
             if (!(h.column in row)) continue;
             if (markersIn(row[h.column]).length > 0) marked = true;
-            else if (h.scalar) {
+            else if (h.scalar && this.host.db) {
               const value = h.scalar === "string" ? this.token() : this.number();
-              await this.host.update(name, key, { [h.column]: value });
+              await this.host.db.update(name, key, { [h.column]: value });
               marked = true;
             }
           }
@@ -480,8 +515,17 @@ class Sweep {
         if (!marked) unmarked.push(`${t.owner}.${h.field}`);
       }
     }
-    this.note(await this.host.snapshot(), undefined);
+    this.note(await this.look(), undefined);
     return unmarked;
+  }
+
+  /** The state now. */
+  private look(): Promise<Snapshot> {
+    return this.host.snapshot({
+      callers: this.own,
+      ask: (caller, req) =>
+        this.host.send(caller, this.addressed(req, caller.tenant ?? "A", caller.tenant !== null)),
+    });
   }
 
   // ── the attacks ──
@@ -491,6 +535,8 @@ class Sweep {
       if (this.streams.has(route.path)) continue;
       await this.learnInputs(route, callers);
       const fills = [...this.fills(route, "A"), ...this.fills(route, "B").slice(0, 2)];
+      const widest = this.widestPage(route, fills[0]);
+      if (widest) fills.push(widest);
       for (const caller of callers) {
         const foreign = caller.tenant === "B" ? "A" : "B";
         // The same request again, asking to operate in the other tenant.
@@ -504,6 +550,18 @@ class Sweep {
         }
       }
     }
+  }
+
+  /** `req` asking for the largest page, newest rows first: a leaked row past the
+   *  default page would not show.  `undefined` for a read without pages. */
+  private widestPage(route: Route, req: SweepRequest | undefined): SweepRequest | undefined {
+    const params = (route.op?.parameters ?? []) as Json[];
+    const size = params.find((p) => p.name === "pageSize");
+    if (!req || !size) return undefined;
+    const max = Number(this.resolve(size.schema)?.maximum ?? 100);
+    const newest = params.some((p) => p.name === "dir") ? "&dir=desc" : "";
+    const join = req.path.includes("?") ? "&" : "?";
+    return { ...req, path: `${req.path}${join}pageSize=${max}${newest}` };
   }
 
   /** Find out what a read's parameters want before attacking through it. */
@@ -527,14 +585,21 @@ class Sweep {
   }
 
   private async writes(callers: readonly SweepCaller[]): Promise<void> {
-    const base = this.state;
-    for (const route of this.routes.filter((r) => WRITE_METHODS.has(r.method))) {
-      const fills = this.fills(route, "A");
-      for (const caller of callers) {
-        for (const req of fills) {
-          const a = await this.send(caller, req);
-          const after = await this.host.snapshot();
-          const changes = diff(base, after);
+    const db = this.host.db;
+    // Where nothing is put back, the callers who should be refused go first and
+    // the deletes last, so the rows they aim at are still there.
+    const foreignFirst = [...callers].sort(
+      (a, b) => Number(a.tenant === "A") - Number(b.tenant === "A"),
+    );
+    const deletesLast = this.routes
+      .filter((r) => WRITE_METHODS.has(r.method))
+      .sort((a, b) => Number(a.method === "DELETE") - Number(b.method === "DELETE"));
+    for (const route of deletesLast) {
+      for (const caller of foreignFirst) {
+        for (const req of this.fills(route, "A")) {
+          const a = await this.send(caller, req, undefined, route);
+          const after = await this.look();
+          const changes = diff(this.state, after);
           if (a.status >= 200 && a.status < 300) this.reached.add(route.label);
           this.collectNew(changes, caller);
           // Creating a row answers its id, whoever may read the row later.
@@ -543,7 +608,9 @@ class Sweep {
           );
           this.judgeAnswer(a, caller, req, route.label, created);
           this.judgeChanges(changes, caller, req, a, route.label);
-          if (changes.length > 0) await this.host.restore(base);
+          if (changes.length === 0) continue;
+          if (db) await db.restore(this.state);
+          else this.note(after, caller.tenant ?? undefined, caller.name);
         }
       }
     }
@@ -572,7 +639,10 @@ class Sweep {
     for (const m of markersIn(requestText(req))) sent.add(m);
     this.sentBy.set(caller.name, sent);
     const a = await this.host.send(caller, req);
-    if (a.status === 500 && route) this.crashed.add(route.label);
+    if (route) {
+      this.answers.set(route.label, (this.answers.get(route.label) ?? new Set()).add(a.status));
+      if (a.status === 500) this.crashed.add(route.label);
+    }
     return a;
   }
 
@@ -810,6 +880,7 @@ class Sweep {
 
   /** The tenant the row says it belongs to. */
   private stampOf(row: Row): Owner {
+    if (row[SEEN_BY] === "A" || row[SEEN_BY] === "B") return row[SEEN_BY];
     const field = this.facts.tenantField;
     const v = row.tenant_id ?? (field ? row[snake(field)] : undefined);
     return v === this.tenants.A ? "A" : v === this.tenants.B ? "B" : undefined;
@@ -1204,6 +1275,18 @@ const SHAPES = 8;
 const ID_SHAPE = 4;
 
 const ALPHABET = "bcdfghjklmnpqrstvwxz";
+
+/** A column a host with no database adds: the one tenant whose callers see the
+ *  row, or absent when both do. */
+export const SEEN_BY = "__seen_by";
+
+function closest(statuses: ReadonlySet<number>): Unreached {
+  if (statuses.has(409)) return "wrong state";
+  if (statuses.has(404)) return "no row";
+  if (statuses.has(403)) return "refused";
+  if (statuses.has(422) || statuses.has(400)) return "input";
+  return statuses.size === 0 || [...statuses].every((x) => x === 401) ? "refused" : "failed";
+}
 
 interface IdPool {
   /** A table is called `hint`. */

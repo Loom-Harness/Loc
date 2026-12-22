@@ -232,7 +232,7 @@ await Promise.all(Array.from({ length: JOBS }, async () => {
       console.log(`${r.findings.length ? "LEAK " : "ok   "} ${c.name}/${r.deployable}: ${attacked(r)} of ${r.routes} routes attacked, ${r.notReached.length} not reached, ${notProbed(r).length} not probed, ${r.findings.length} finding(s); ${r.callers.length} callers, ${r.requests} requests, ${Date.now() - t} ms`);
       for (const f of r.findings) console.log(`     ${findingKey(f)}\n       ${f.message}`);
       if (process.argv.length > 2) {
-        for (const n of r.notReached) console.log(`     not reached: ${n}`);
+        for (const n of r.notReached) console.log(`     not reached: ${n.route} (${n.why})`);
         for (const n of r.unlisted) console.log(`     not in the served document: ${n}`);
         for (const n of notProbed(r)) console.log(`     not probed: ${n}`);
         for (const n of r.crashed) console.log(`     answered 500: ${n}`);
@@ -245,11 +245,21 @@ if (process.env.LOOM_SWEEP_JSON) writeFileSync(process.env.LOOM_SWEEP_JSON, JSON
 
 const count = (p) => results.filter(p).length;
 const sum = (f) => results.reduce((n, r) => n + (r.findings ? f(r) : 0), 0);
+const known = JSON.parse(readFileSync(join(HERE, "known-leaks.json"), "utf8"));
 // Another build has its own leaks: list them, and judge nothing.
-const problems = CLI ? [] : judge(results, JSON.parse(readFileSync(join(HERE, "known-leaks.json"), "utf8")), process.argv.length > 2);
+const problems = CLI ? [] : judge(results, known, process.argv.length > 2);
 console.log(`\n${count((r) => r.findings)} app(s) swept, ${count((r) => r.skipped)} model(s) skipped, ${sum((r) => r.requests)} requests, ${sum((r) => r.notReached.length)} of ${sum((r) => r.routes)} routes not reached, ${sum((r) => r.findings.length)} finding(s), ${Math.round((Date.now() - started) / 1000)} s`);
+console.log(`not reached: ${Object.entries(causes(results)).map(([why, n]) => `${why} ${n}`).join(", ") || "none"}`);
+for (const g of known.gaps) console.log(`never seen by this sweep: ${g.what} — ${g.why}`);
 for (const p of problems) console.log(`FAIL ${p}`);
 process.exitCode = problems.length > 0 ? 1 : 0;
+
+/** Unreached routes by the closest answer they gave. */
+function causes(results) {
+  const out = {};
+  for (const n of results.flatMap((r) => r.notReached ?? [])) out[n.why] = (out[n.why] ?? 0) + 1;
+  return out;
+}
 
 /** What the run may not pass with, against the known list. */
 function judge(results, known, partial) {
@@ -274,7 +284,15 @@ function judge(results, known, partial) {
   for (const r of results.filter((x) => x.skipped && ddds(join(HERE, "leaks")).some((p) => basename(p, ".ddd") === x.model))) {
     if (!known.refused.some((k) => k.model === r.model && r.skipped.includes(k.code))) out.push(`${r.model}: ${r.skipped}`);
   }
-  const lost = sum((r) => r.notReached.length);
-  if (!partial && lost > known.notReachedAtMost) out.push(`${lost} routes were not reached, over the ceiling of ${known.notReachedAtMost}: an unreached route is not tested`);
+  // One ceiling per cause: a route kind that is newly out of reach shows even
+  // when another one came into reach.
+  if (!partial) {
+    const lost = causes(results);
+    for (const why of new Set([...Object.keys(lost), ...Object.keys(known.notReachedAtMost)])) {
+      const [n, max] = [lost[why] ?? 0, known.notReachedAtMost[why] ?? 0];
+      if (n > max) out.push(`${n} routes were not reached because of "${why}", over the ceiling of ${max}: an unreached route is not tested`);
+      if (n < max) out.push(`"${why}" keeps ${n} routes out of reach: lower its ceiling from ${max}`);
+    }
+  }
   return out;
 }

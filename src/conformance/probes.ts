@@ -244,6 +244,15 @@ export const ENTRY_KIND_PROBES = {
   inboxPurge: { none: "not reachable over HTTP; needs a test clock (#6379)" },
 } as const satisfies Record<EntryKind, Decision>;
 
+/** Entry kinds whose answer no probe reads for a masked value, because the
+ *  body decides what it is.  The attack sweep reads every answer of every
+ *  route, these included (`sweep.ts`). */
+export const SWEPT_FOR_MASKS: ReadonlySet<EntryKind> = new Set([
+  "workflowStart",
+  "explicitRoute",
+  "operation",
+]);
+
 /** What the gate probes on each rung of an entry's ladder. */
 export const GATE_STEP_PROBES = {
   authn: { families: ["authn"] },

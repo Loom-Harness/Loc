@@ -22,7 +22,11 @@ import type {
   TypeIR,
   WorkflowIR,
 } from "../ir/types/loom-ir.js";
-import { classifyTenantStance, eventOrg } from "../ir/util/tenant-stance.js";
+import {
+  classifyTenantStance,
+  eventOrg,
+  TENANT_OWNED_TENANT_ID_FIELD,
+} from "../ir/util/tenant-stance.js";
 import { snake, workflowStateTableName } from "../util/naming.js";
 import { tableNameFor } from "../util/storage-names.js";
 
@@ -138,7 +142,7 @@ export function sweepFacts(
         notJudged.push(`${agg.name}: tenancy, because a share opens its rows`);
       }
       const read = ctx.policyReadGates.filter((g) => g.aggregate === agg.name).map((g) => g.gate);
-      const hidden = hiddenColumns(agg.fields);
+      const hidden = hiddenColumns(agg.fields, sys);
       const writes = writeGates(ctx, agg);
       const bySystem = system.has(agg.name);
       if (bySystem && gated(writes)) {
@@ -162,7 +166,7 @@ export function sweepFacts(
           ownership,
           ...(crossTenant ? { crossTenant } : {}),
           read,
-          hidden: hiddenColumns(part.fields),
+          hidden: hiddenColumns(part.fields, sys),
         });
       }
       predicates.push(
@@ -260,7 +264,7 @@ function workflowTable(sys: SystemIR, ctx: BoundedContextIR, wf: WorkflowIR): Ta
     table: workflowStateTableName(wf.name),
     ownership: owned ? "tenant" : "shared",
     read: wf.instanceReadGate ? [wf.instanceReadGate] : [],
-    hidden: hiddenColumns(wf.stateFields),
+    hidden: hiddenColumns(wf.stateFields, sys),
   };
 }
 
@@ -281,12 +285,15 @@ function foldTable(
     table: tableNameFor(p.name),
     ownership: sys.tenancy && !orgless ? "tenant" : "shared",
     read: p.query?.requires ? [p.query.requires] : [],
-    hidden: hiddenColumns(p.stateFields),
+    hidden: hiddenColumns(p.stateFields, sys),
   };
 }
 
-function hiddenColumns(fields: readonly FieldIR[]): HiddenColumn[] {
+/** The fields some caller may not read.  The tenant field `tenantOwned` adds is
+ *  not one of them: it holds the tenant, which its own callers know. */
+function hiddenColumns(fields: readonly FieldIR[], sys: SystemIR): HiddenColumn[] {
   return fields.flatMap((f) => {
+    if (sys.tenancy && f.name === TENANT_OWNED_TENANT_ID_FIELD) return [];
     const never = f.access === "secret" || f.access === "internal";
     if (!never && !f.maskUnless) return [];
     const scalar = markerScalar(f.type);
