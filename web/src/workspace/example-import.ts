@@ -33,3 +33,23 @@ export function filesDroppedByExample(
   const keep = exampleKeepPaths(files);
   return [...existing].filter((p) => !keep.has(p)).sort();
 }
+
+/** The `migrations/` chain files importing this example deletes.  A chain is the
+ *  recorded history of the model beside it: the next example's model diffed
+ *  against it reports the old tables as drops.  It stays only when the import
+ *  writes the workspace's sources back exactly as they are. */
+export function chainDroppedByExample(
+  sources: ReadonlyMap<string, string>,
+  chain: Iterable<string>,
+  source: string,
+  files?: Record<string, string>,
+): string[] {
+  const next = new Map<string, string>([["/workspace/main.ddd", source]]);
+  for (const [rel, content] of Object.entries(files ?? {})) {
+    const clean = rel.replace(/^\/+/, "");
+    if (clean.endsWith(".ddd")) next.set(`/workspace/${clean}`, content);
+  }
+  const unchanged =
+    sources.size === next.size && [...next].every(([path, text]) => sources.get(path) === text);
+  return unchanged ? [] : [...chain].sort();
+}
