@@ -6,6 +6,7 @@ import { type Context, Hono } from "hono";
 import { describe, expect, it } from "vitest";
 import {
   answer,
+  answerEmpty,
   answerProblem,
   type Snapshot,
   snapshot,
@@ -58,6 +59,18 @@ describe("node kit: answer", () => {
       id: "1",
       salary: 92000,
     });
+  });
+
+  it("answerEmpty sends the status and nothing else", async () => {
+    for (const status of [201, 202, 204] as const) {
+      const res = await reply((c) => answerEmpty(c, status));
+      expect(res.status).toBe(status);
+      expect(await res.text()).toBe("");
+      expect(res.headers.get("content-type")).toBeNull();
+    }
+    // @ts-expect-error a 200 has a body
+    const rejected = (c: Context) => answerEmpty(c, 200);
+    expect(rejected).toBeTypeOf("function");
   });
 
   it("does not compile for a value no serializer made for the caller", () => {

@@ -50,6 +50,12 @@ export function answer<B, S extends 200 | 201>(
   return c.json(body as never, status) as never;
 }
 
+/** Answer with no body: a command that returns nothing (204), a create that
+ *  answers only that it happened (201), work accepted for later (202). */
+export function answerEmpty<S extends 201 | 202 | 204>(c: Context, status: S) {
+  return c.body(null, status);
+}
+
 /** A list of serialized rows. */
 export function wireList<T>(rows: readonly Wire<T>[]): Wire<T[]> {
   return rows as unknown as Wire<T[]>;
