@@ -213,7 +213,7 @@ describe("document save() applies the onCreate stamps", () => {
     expect(src).toContain('import { stampInsertThing } from "../platform/audit-stamp";');
     // The insert carries the stamped payload…
     expect(src).toMatch(
-      /\.insert\(schema\.things\)\.values\(\{[^}]*data: stampInsertThing\(data\)/,
+      /\.insert\(schema\.things\)\.values\(\{[^}]*data: aggregate\._applyInsertStamps\(stampInsertThing\(data\)\)/,
     );
   });
 

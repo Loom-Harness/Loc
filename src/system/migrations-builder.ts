@@ -37,6 +37,12 @@ import {
   migrationChains,
 } from "../ir/plan/migration-chains.js";
 import {
+  eventCompatibility,
+  movedStoredEvents,
+  recordedStoredEvents,
+  storedEventShapes,
+} from "../ir/plan/stored-events.js";
+import {
   FROZEN_SYSTEM_TABLES,
   type SystemTables,
   systemTablesOfHost,
@@ -1845,6 +1851,23 @@ export class MigrationDestructiveError extends Error {
   }
 }
 
+/** Raised when a generation changes a stored event so that payloads already in
+ *  the log no longer read (`eventCompatibility`).  Breaking-for-data: a
+ *  {@link MigrationDestructiveError}, so `ddd diff` classifies it and
+ *  `--allow-destructive` acknowledges it (the author asserting no stored row
+ *  holds the old shape). */
+class MigrationStoredEventError extends MigrationDestructiveError {
+  override readonly code = "loom.migration-stored-event";
+  constructor(module: string, violations: readonly string[]) {
+    super(module, []);
+    this.message = diagMessage("loom.migration-stored-event", {
+      module,
+      changes: violations.map((v) => `  - ${v}`).join("\n"),
+    });
+    this.name = "MigrationStoredEventError";
+  }
+}
+
 /** Raised when an enum CHECK on a populated table loses a member that no
  *  declared enum value rename and no `sql` step of the same generation
  *  accounts for (see {@link enumNarrowings}).  Breaking-for-data: a
@@ -2860,6 +2883,16 @@ export class MigrationSqlScopeError extends Error {
  *  a `MigrationsIR` without its `version`. */
 export type MigrationDelta = Omit<MigrationsIR, "version">;
 
+/** Whether a derivation has something the chain must record: a schema step, or
+ *  a change to the stored events' shapes (no DDL, but the next generation's
+ *  compatibility check reads it). */
+export function deltaRecords(d: MigrationDelta): boolean {
+  return (
+    d.steps.length > 0 ||
+    JSON.stringify(d.baseline?.storedEvents ?? []) !== JSON.stringify(d.next.storedEvents ?? [])
+  );
+}
+
 export function buildMigrations(
   sys: EnrichedSystemIR,
   snapshots: SnapshotStore,
@@ -3092,6 +3125,17 @@ export function buildMigrations(
       (routedFixups.get(home) ?? routedFixups.set(home, []).get(home)!).push(f);
     }
   }
+  // Each context's recorded stored events, after this generation's table
+  // steps carried the moved streams with them.
+  const storedBefore = movedStoredEvents(
+    allSystemContexts,
+    new Map(
+      chains
+        .filter((u) => u.kind === "context")
+        .map((u) => [u.name, baselineOf.get(keyOf(u))?.storedEvents ?? []]),
+    ),
+    options.tableRenameIntents ?? [],
+  );
   for (const unit of chains) {
     const key = keyOf(unit);
     const m = intentView(unit);
@@ -3379,8 +3423,23 @@ export function buildMigrations(
         ...enumKeys,
       ]),
     ];
-    const stamped: SchemaSnapshot =
-      appliedOut.length > 0 ? { ...next, appliedDataMigrations: appliedOut } : next;
+    // Stored events: the log's rows are never rewritten, so a shape under
+    // which an old payload no longer reads is breaking-for-data.
+    const storedNow =
+      unit.kind === "context" ? unit.module.contexts.flatMap(storedEventShapes) : [];
+    const storedWas = (unit.kind === "context" && storedBefore.get(unit.name)) || [];
+    const unreadable = eventCompatibility(storedWas, storedNow);
+    if (unreadable.length > 0 && !moduleAllowDestructive) {
+      const refusal = new MigrationStoredEventError(m.name, unreadable);
+      if (!options.destructiveRefusals) throw refusal;
+      options.destructiveRefusals.push(refusal);
+    }
+    const stored = recordedStoredEvents(storedWas, storedNow);
+    const stamped: SchemaSnapshot = {
+      ...next,
+      ...(appliedOut.length > 0 ? { appliedDataMigrations: appliedOut } : {}),
+      ...(stored.length > 0 ? { storedEvents: stored } : {}),
+    };
     out.push({
       chain: unit.kind,
       module: unit.name,

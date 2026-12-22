@@ -54,7 +54,7 @@ function projectPath(from: string, specifier: string): string {
   return parts.join("/");
 }
 
-export function assertAllowedImports(path: string, text: string): void {
+function assertAllowedImports(path: string, text: string): void {
   for (const [, clause, specifier] of text.matchAll(REACHES)) {
     const target = projectPath(path, specifier!);
     // A namespace, `export *` or inline import reaches every name.

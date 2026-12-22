@@ -6,8 +6,7 @@ import { describe, expect, it } from "vitest";
 import { Metrics } from "../../src/generator/_obs/metrics.js";
 import { HttpSpanAttr, SpanAttr } from "../../src/generator/_obs/tracing.js";
 import { emitObservabilityFiles } from "../../src/platform/hono/shared/observability-builder.js";
-import { generateSystems } from "../../src/system/index.js";
-import { parseString } from "../_helpers/parse.js";
+import { generateSystemFiles } from "../_helpers/generate.js";
 
 function walk(dir: string): string[] {
   return readdirSync(dir).flatMap((n) => {
@@ -49,18 +48,17 @@ describe("runtime kit census", () => {
   });
 
   it("the answer door ships verbatim in every generated project", async () => {
-    const { model } = await parseString(`system S {
-  subdomain M { context C { aggregate A has crud { name: string } } }
-  api M { }
+    const files = await generateSystemFiles(`system S {
+  subdomain M { context C has handlers { aggregate A has crud { name: string } } }
+  api A has routes(of: M)
   storage db { type: postgres }
   resource st { for: C, kind: state, use: db }
-  deployable d { platform: node  contexts: [C]  dataSources: [st]  port: 3000 }
+  deployable d { platform: node  contexts: [C]  dataSources: [st]  serves: A  port: 3000 }
 }`);
-    const { files: generated } = generateSystems(model);
-    expect(generated.get("d/platform/wire.ts")).toBe(
+    expect(files.get("d/platform/wire.ts")).toBe(
       readFileSync(join(root, "platform/wire.ts"), "utf8"),
     );
-    expect(generated.has("d/platform/store.ts")).toBe(false);
+    expect(files.has("d/platform/store.ts")).toBe(false);
   });
 
   it("the kit's metrics and span attributes spell what the neutral catalogs pin", () => {
