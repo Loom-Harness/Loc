@@ -38,9 +38,9 @@ import {
   byIdLoadScope,
   handlerNeedsCurrentUser,
   handlerScope,
-  parentFirstSaves,
   type ResourceCalls,
   resourceCalls,
+  savesOwedAtExit,
 } from "../../../ir/plan/index.js";
 import { aggregateWireMasked } from "../../../ir/plan/mask-points.js";
 import { handlersDeleteRows } from "../../../ir/plan/referenced-delete.js";
@@ -1423,7 +1423,7 @@ function emitRouteHandlerBody(
   });
   out.push(
     ...exitSaveLines(
-      parentFirstSaves(h.statements, h.savesAtExit).remaining,
+      savesOwedAtExit(h.statements, h.savesAtExit),
       h.statements,
       "    ",
       announcer,
@@ -1797,7 +1797,7 @@ function entryHandlerBody(
   out.push(...body);
   out.push(
     ...exitSaveLines(
-      parentFirstSaves(h.statements, h.savesAtExit).remaining,
+      savesOwedAtExit(h.statements, h.savesAtExit),
       h.statements,
       "        ",
       announcer,

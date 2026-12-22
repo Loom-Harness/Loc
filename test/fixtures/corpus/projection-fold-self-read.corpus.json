@@ -4,5 +4,14 @@
   "backends": [
     "node"
   ],
-  "note": "The other backends are frozen; python's version of this defect waits on its unfreeze."
+  "note": "The other backends are frozen; python's version of this defect waits on its unfreeze.",
+  "apiCaller": {
+    "uncalled": {
+      "route:GET /api/accounts/{id}": "getById",
+      "route:POST /api/accounts/{id}/update": "crudishUpdate",
+      "route:DELETE /api/accounts/{id}": "destroy",
+      "route:GET /api/accounts": "autoFindAll",
+      "route:GET /api/projections/totals": "autoFindAll"
+    }
+  }
 }

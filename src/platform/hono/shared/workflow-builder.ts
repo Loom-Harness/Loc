@@ -109,13 +109,13 @@ import {
   nestedSaves,
   ownCopyAggregates,
   type PostBodyStep,
-  parentFirstSaves,
   provenancedExitSaves,
   reactionBoundary,
   reposNeeded,
   requiredStateFields,
   resourceCalls,
   type SendIR,
+  savesOwedAtExit,
   sendPrincipal,
   sendsIn,
   serviceOpReadRepos,
@@ -3371,7 +3371,7 @@ function emitHandlerFn(
   }
   // A created parent a later loop writes under is saved ahead of it, with its
   // lineage; only what is still owed follows the body.
-  const owed = new Set(parentFirstSaves(statements, saves).remaining.map((s) => s.name));
+  const owed = new Set(savesOwedAtExit(statements, saves).map((s) => s.name));
   for (const save of saves.filter((s) => owed.has(s.name)))
     out.push(`${bi}await ${handleOf(save.repoName)}.save(${DOMAIN_NAMES.ts.binding(save.name)});`);
   out.push(...audits.tail);
@@ -3572,7 +3572,7 @@ function emitEventSourcedHandlerFn(
   }
   // A created parent a later loop writes under is saved ahead of it, with its
   // lineage; only what is still owed follows the body.
-  const owed = new Set(parentFirstSaves(statements, saves).remaining.map((s) => s.name));
+  const owed = new Set(savesOwedAtExit(statements, saves).map((s) => s.name));
   for (const save of saves.filter((s) => owed.has(s.name)))
     out.push(`${bi}await ${handleOf(save.repoName)}.save(${DOMAIN_NAMES.ts.binding(save.name)});`);
   out.push(...audits.tail);
