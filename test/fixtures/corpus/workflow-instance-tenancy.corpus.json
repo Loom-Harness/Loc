@@ -25,5 +25,49 @@
     "explicitHandler GET /api/quotes/{id}": "sharedTenancyIdentity",
     "explicitHandler POST /api/quotes/{id}/book": "sharedTenancyIdentity",
     "explicitHandler GET /api/quotes": "sharedTenancyIdentity"
+  },
+  "behavioural": {
+    "xfail": {
+      "dotnet": {
+        "issue": "#7818",
+        "expect": "fail",
+        "tests": {
+          "an org reads only its own workflow instances against d": "expected 1 to be 0"
+        },
+        "reason": "frozen target: workflow instance reads apply no tenant floor"
+      },
+      "dapper": {
+        "issue": "#7818",
+        "expect": "fail",
+        "tests": {
+          "an org reads only its own workflow instances against d": "expected 1 to be 0"
+        },
+        "reason": "frozen target: workflow instance reads apply no tenant floor"
+      },
+      "java": {
+        "issue": "#7818",
+        "expect": "fail",
+        "tests": {
+          "an org reads only its own workflow instances against d": "expected 1 to be 0"
+        },
+        "reason": "frozen target: workflow instance reads apply no tenant floor"
+      },
+      "python": {
+        "issue": "#7818",
+        "expect": "fail",
+        "tests": {
+          "an org reads only its own workflow instances against d": "expected 1 to be 0"
+        },
+        "reason": "frozen target: workflow instance reads apply no tenant floor"
+      },
+      "elixir": {
+        "issue": "#7818",
+        "expect": "fail",
+        "tests": {
+          "an org reads only its own workflow instances against d": "expected 1 to be 0"
+        },
+        "reason": "frozen target: workflow instance reads apply no tenant floor"
+      }
+    }
   }
 }

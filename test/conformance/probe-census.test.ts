@@ -39,6 +39,9 @@ const UNPROBED_ON_KIND: Record<string, string> = {
     "a workflow's answer is its own return value; masks are probed on the reads (#6380)",
   "explicitRoute/mask":
     "a handler's answer is its own return value; masks are probed on the reads (#6380)",
+  "operation/mask":
+    "an operation answering its own aggregate redacts it; masks are probed on the reads (#6380), " +
+    "and `mask-handler-results` drives the operation's answer",
   "gateProbe/requires":
     "a `can_<op>` probe folds its gates into `{ allowed }`; covered by the operation's own probe",
   "projectionList/tenancy-floor":
@@ -114,8 +117,9 @@ const RULE_KINDS: readonly RuleKind[] = [
  *  drives the support person, the member and the clerk.  Eighteen are
  *  registry-founded's: its membership's gates, for the reasons
  *  tenant-membership's are; its `test e2e` drives the founding both with and
- *  without an owner. */
-const NOT_PROBED_CEILING = 445;
+ *  without an owner.  Three are workflow-instance-tenancy's registry reads:
+ *  its `Org` has no create, so the planner has no row to seed. */
+const NOT_PROBED_CEILING = 448;
 
 describe("probe decision tables", () => {
   it("decide every entry kind, gate rung, mask point and row-scope route", () => {
