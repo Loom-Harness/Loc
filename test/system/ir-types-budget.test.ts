@@ -35,7 +35,9 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   // aggregate), an observer's `guard` without a `when`, and its
   // `capabilityOrigin` on a hand-written one, as for a precondition, and an
   // `in { … }` test line's `org` and `reason` (each absent when the line omits it).
-  "aggregate.ts": 20,
+  // A `fail send` test line's `context` is absent when the author writes the
+  // record unqualified.
+  "aggregate.ts": 21,
 
   // Kept: the read clauses a find may lack (`requires`, `filter`,
   // `criterionRef`, `defaultSort`) and its four synthesis flags, the history

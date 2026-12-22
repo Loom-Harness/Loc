@@ -384,6 +384,7 @@
   "test/ir/unresolved-type-backstop.test.ts#509c17f45b :: nobody-knows": {"n": 1, "why": "re-keyed after the window-1A merge (repository declaration removed)"},
   "test/ir/unresolved-type-backstop.test.ts#509c17f45b :: unknown{unresolved-name}": {"n": 1, "why": "re-keyed after the window-1A merge (repository declaration removed)"},
   "test/language-corpus/surface/frame.ddd :: ir-differs": {"n": 18, "why": "walker builder calls in frame, subframe and layout slots (`Frame {}`, `Subframe {}`, `Nav {}`, `Text {}`): a builder call lowers to a record, the pass types it a slot"},
+  "test/language-corpus/surface/test-clock.ddd :: unknown{unresolved-name}": {"n": 2, "why": "`expect(settle).toPark()` and a bare `settle`: statement words, not values — lowering reads them off the syntax, and the pass finds no `settle` in scope"},
   "test/language/fix-hints.test.ts#6098b2e929 :: ir-differs": {"n": 1, "why": "re-keyed after the window-1A merge (repository declaration removed)"},
   "test/language/lsp/code-actions.test.ts#f453ea80ac :: ir-differs": {"n": 2, "why": "re-keyed after the window-1A merge (repository declaration removed)"},
   "test/language/lsp/generated-nav.test.ts#587bf800fd :: ir-differs": {"n": 2, "why": "re-keyed after the window-1A merge (repository declaration removed)"},

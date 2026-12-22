@@ -13,5 +13,25 @@
   "note": "The delivery hooks render on the live targets only (`stmt:settle@e2e`).",
   "deployables": [
     "api"
-  ]
+  ],
+  "typing": {
+    "unknown{unresolved-name}": {
+      "n": 2,
+      "why": "`expect(settle).toPark()` and a bare `settle`: statement words, not values — lowering reads them off the syntax, and the pass finds no `settle` in scope"
+    }
+  },
+  "apiCaller": {
+    "uncalled": {
+      "route:GET /api/orders/{id}": "getById",
+      "route:POST /api/orders/{id}/update": "crudishUpdate",
+      "route:DELETE /api/orders/{id}": "destroy",
+      "route:POST /api/stocks/{id}/reserve": "domainOp",
+      "route:POST /api/stocks/{id}/update": "crudishUpdate",
+      "route:DELETE /api/stocks/{id}": "destroy",
+      "route:GET /api/orders": "autoFindAll",
+      "route:GET /api/stocks": "autoFindAll",
+      "route:GET /api/workflows/fulfilment/instances": "autoFindAll",
+      "route:GET /api/workflows/fulfilment/instances/{id}": "getById"
+    }
+  }
 }
