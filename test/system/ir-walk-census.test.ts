@@ -732,6 +732,14 @@ const SELECTS_FROM_COMPLETE_SET = {
 } as const;
 
 const WAIVERS: Record<string, Waiver> = {
+  "src/ir/plan/stored-events.ts#isConstantDefault": {
+    standing:
+      "classifies one default node; every kind it does not name is not a constant, so a new kind is refused (the default arm), and nothing is traversed",
+  },
+  "src/ir/plan/stored-events.ts#defaultText": {
+    standing:
+      "spells a default isConstantDefault admitted, so only those kinds reach it; no traversal",
+  },
   "src/ir/enrich/exists-reads.ts#go": {
     standing:
       "a rewrite that replaces `this`, bare fields, the key and the deny sentinel and recurses into every other kind through `mapExprChildren`, which is exhaustive and never-checked — no child is skipped",

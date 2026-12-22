@@ -75,7 +75,8 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   // Kept: `AssociationIR.unchecked` is absent on a checked collection; the join table
   // reads it to leave the target column without a foreign key.  `UniqueKeyIR.ignoring`
   // is absent on every key but `unique (…) ignoring tenantOwned`.
-  "members.ts": 14,
+  // `FieldIR.exposed` is set only where the author wrote the opt-out.
+  "members.ts": 15,
 
   // `UnresolvedTypeSite`/`LoweringViolation` carry `origin` through `Sourced`.
   // Kept: the table move's two contexts (qualified form only), an enum rename's
@@ -99,11 +100,12 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   // endpoints a preset may leave unset, the auth preset name, the principal's
   // tenancy registry, the tenancy block's two bindings (a block may bind
   // neither, and a system may declare no block) and the membership entry's
-  // `inviteTtl:` (absent = the default lifetime), a timer's inert clauses, and a storage's instance /
+  // `inviteTtl:` (absent = the default lifetime) and `founderRole:` (absent =
+  // a founded org invites nobody), a timer's inert clauses, and a storage's instance /
   // connection (absent = derived by the orchestrator), the system's
   // `adapters` (absent when it declares none) and an adapter's `use:` storage
   // (absent when it reaches no `restApi`).
-  "system.ts": 33,
+  "system.ts": 34,
 
   // A requirement's long-form body: every key but `type` and `title` is
   // optional in the source.  A promise's `sweepNotRun` is absent wherever the

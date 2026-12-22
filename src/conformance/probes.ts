@@ -27,11 +27,17 @@
 // Pure and browser-safe.
 
 import { claimPathFor } from "../generator/_auth/claim-types.js";
+import { effectivePermissions, roleGrantsTable } from "../ir/plan/effective-permissions.js";
 import { type EntryRules, entryRules, type RuleGate } from "../ir/plan/entry-rules.js";
 import { type Entry, type EntryKind, entrySurface, httpEntries } from "../ir/plan/entry-surface.js";
 import type { GateStep } from "../ir/plan/gate-ladder.js";
 import type { MaskPointKind } from "../ir/plan/mask-points.js";
 import { responseMaskedFields } from "../ir/plan/mask-points.js";
+import {
+  type MembershipRolePlan,
+  membershipRole,
+  membershipRoleExemptRoutes,
+} from "../ir/plan/membership-role.js";
 import type { ProbeSubject } from "../ir/plan/probe-requirements.js";
 import { PROMISE_OF_RULE_KIND, type ProbeRuleKind, type PromiseId } from "../ir/plan/promises.js";
 import type { RowScopeVia } from "../ir/plan/route-scope.js";
@@ -44,7 +50,14 @@ import type {
   SystemIR,
   TypeIR,
 } from "../ir/types/loom-ir.js";
+import { catalogueRoleNames } from "../ir/util/role-names.js";
 import { printGateExpr } from "../ir/util/ui-gate.js";
+import {
+  INVITE_EMAIL_CLAIM,
+  INVITE_VERIFIED_CLAIM,
+  MEMBERSHIP_FEED_HANDLER,
+  PRINCIPAL_ROLE,
+} from "../util/principal.js";
 import { mentionedLiterals, rowFieldsRead, solve, userFieldsRead, type Want } from "./eval.js";
 
 // ── The probe language ──────────────────────────────────────────────────────
@@ -68,9 +81,10 @@ export interface ProbeRule {
  *  `convention` — reported only. */
 export type ProbeTier = "model" | "oracle" | "convention";
 
-/** Who a request is made as. */
+/** Who a request is made as.  `claims` are laid over the principal's own for
+ *  this request (the invite bind needs the invited e-mail). */
 export type Caller =
-  | { readonly principal: string }
+  | { readonly principal: string; readonly claims?: Readonly<Record<string, unknown>> }
   /** No `Authorization` header at all. */
   | { readonly anonymous: true }
   /** A token for `principal` that the server must refuse. */
@@ -118,6 +132,9 @@ export interface ProbeStep {
    *  `header:<name>`. */
   readonly save?: Readonly<Record<string, string>>;
   readonly expect: readonly Check[];
+  /** Statuses on which the request is sent again for a few seconds: state the
+   *  server may write after its answer (the founder's invite). */
+  readonly retryOn?: readonly number[];
 }
 
 /** A principal template: claims by `user` field name.  `{{tenant:A}}` and
@@ -125,6 +142,10 @@ export interface ProbeStep {
  *  with a fresh UUID per principal. */
 export interface PrincipalSpec {
   readonly claims: Readonly<Record<string, unknown>>;
+  /** The caller is a member of org `org` with `role`, invited as `email`; the
+   *  probe's setup steps make it so.  The runner offers `email` to them as
+   *  `{{member:<principal>}}`. */
+  readonly member?: { readonly org: "A" | "B"; readonly role: string; readonly email: string };
 }
 
 export interface Probe {
@@ -371,6 +392,10 @@ class Generator {
   private readonly orgNamedByRequest: boolean;
   private readonly sourceKind: string;
   private readonly userFields: { name: string; type: TypeIR; optional: boolean }[];
+  /** Set where `currentUser.role` is the caller's membership row: a principal
+   *  of an org is then a member of it, not a set of claims. */
+  private readonly membership: MembershipRolePlan | undefined;
+  private readonly exemptRoutes: readonly RegExp[];
 
   constructor(private readonly a: ProbeArgs) {
     const surface = entrySurface({
@@ -397,6 +422,14 @@ class Generator {
         ? "uuid"
         : "string";
     this.signIn = surface.entries.some((e) => e.principal === "caller");
+    const plan = membershipRole(a.sys);
+    this.membership =
+      plan && !this.orgNamedByRequest && a.contexts.some((c) => c.name === plan.context.name)
+        ? plan
+        : undefined;
+    this.exemptRoutes = (this.membership ? membershipRoleExemptRoutes(surface, a.sys) : []).map(
+      routePattern,
+    );
   }
 
   run(): void {
@@ -528,22 +561,35 @@ class Generator {
 
   /** Claims making every `wants` predicate come out as wanted, or the reason
    *  there are none. */
-  private principal(wants: readonly Want[], tenant: "A" | "B" | null): PrincipalSpec {
+  private principal(
+    wants: readonly Want[],
+    tenant: "A" | "B" | null,
+    opts: { freeTenant?: boolean } = {},
+  ): PrincipalSpec {
+    // A caller of tenant-less routes alone is its token, not a member.
+    const onTokenOnly = wants.length > 0 && wants.every((w) => w.frame === "token");
+    if (this.membership && tenant) {
+      if (!onTokenOnly) return this.member(wants, tenant);
+      opts = { freeTenant: true };
+    }
     const exprs = wants.map((w) => w.expr);
     const read = new Set<string>();
     for (const e of exprs) for (const f of userFieldsRead(e)) read.add(f);
     const vary = new Map<string, unknown[]>();
     const base: Record<string, unknown> = {};
     for (const f of this.userFields) {
-      if (f.name === this.tenantField) base[f.name] = tenant ? `{{tenant:${tenant}}}` : null;
-      else if (f.name === "id") base[f.name] = "{{sub}}";
+      if (f.name === this.tenantField && !(opts.freeTenant && read.has(f.name))) {
+        base[f.name] = tenant ? `{{tenant:${tenant}}}` : opts.freeTenant ? "{{uuid}}" : null;
+      } else if (f.name === "id") base[f.name] = "{{sub}}";
       else if (read.has(f.name)) vary.set(f.name, this.candidates(f.name, exprs));
       else base[f.name] = defaultClaim(f);
     }
     // The tenant claim or the id read by a gate is fixed by the probe, so
     // evaluate with stand-ins the gate cannot match by accident.
-    const evalBase = { ...base };
-    if (this.tenantField) evalBase[this.tenantField] = tenant ? `tenant-${tenant}` : null;
+    const evalBase: Json = { ...base, isSystem: false };
+    if (this.tenantField && !vary.has(this.tenantField)) {
+      evalBase[this.tenantField] = tenant ? `tenant-${tenant}` : null;
+    }
     if ("id" in evalBase) evalBase.id = "00000000-0000-4000-8000-0000000000ff";
     const found = solve(wants, vary, evalBase, "user");
     if (found === "undecidable") {
@@ -559,6 +605,71 @@ class Generator {
     const claims: Record<string, unknown> = { ...base };
     for (const k of vary.keys()) claims[k] = found[k];
     return { claims };
+  }
+
+  /** A member of org `tenant` passing `wants`: the role of its membership row
+   *  is chosen among the catalogue's (the founder's first), and its
+   *  permissions are that role's grants.  A gate on a tenant-less route reads
+   *  the token's claims instead, which are solved on their own. */
+  private member(wants: readonly Want[], tenant: "A" | "B"): PrincipalSpec {
+    const inOrg = wants.filter((w) => w.frame !== "token");
+    const onToken = wants.filter((w) => w.frame === "token");
+    const read = new Set<string>();
+    for (const w of wants) for (const f of userFieldsRead(w.expr)) read.add(f);
+    const email = "member-{{sub}}@probe.example";
+    const base: Json = {};
+    const vary = new Map<string, unknown[]>();
+    for (const f of this.userFields) {
+      if (f.name === this.tenantField) base[f.name] = `{{org:${tenant}}}`;
+      else if (f.name === "id") base[f.name] = "{{sub}}";
+      else if (read.has(f.name)) {
+        vary.set(
+          f.name,
+          this.candidates(
+            f.name,
+            wants.map((w) => w.expr),
+          ),
+        );
+      } else if (f.name === INVITE_EMAIL_CLAIM) base[f.name] = email;
+      else base[f.name] = defaultClaim(f);
+    }
+    const evalBase: Json = {
+      ...base,
+      isSystem: false,
+      id: "00000000-0000-4000-8000-0000000000ff",
+      ...(this.tenantField ? { [this.tenantField]: `tenant-${tenant}` } : {}),
+    };
+    const solveFor = (ws: readonly Want[], fixed: Json): Record<string, unknown> | undefined => {
+      const open = new Map([...vary].filter(([k]) => !(k in fixed)));
+      const found = solve(ws, open, { ...evalBase, ...fixed }, "user");
+      if (found === "undecidable") {
+        throw new NotDerivable(
+          `a gate is outside what the generator evaluates: ${ws.map((w) => printGateExpr(w.expr)).join(" ; ")}`,
+        );
+      }
+      return found ? Object.fromEntries([...open.keys()].map((k) => [k, found[k]])) : undefined;
+    };
+    const unsatisfied = () =>
+      new NotDerivable(
+        `no member of any role satisfies ${wants.map((w) => `${w.want ? "" : "not "}${printGateExpr(w.expr)}`).join(" and ")}`,
+      );
+    const token = onToken.length > 0 ? solveFor(onToken, { [PRINCIPAL_ROLE]: null }) : {};
+    if (!token) throw unsatisfied();
+    const sys = this.a.sys;
+    const plan = effectivePermissions(sys);
+    const grants = plan ? roleGrantsTable(plan) : {};
+    const founder = sys.tenancy?.founderRole;
+    const roles = dedupe([...(founder ? [founder] : []), ...catalogueRoleNames(sys)]) as string[];
+    for (const role of roles) {
+      const found = solveFor(inOrg, {
+        [PRINCIPAL_ROLE]: role,
+        ...(plan ? { [plan.field]: grants[role] ?? [] } : {}),
+      });
+      if (!found) continue;
+      const claims = { ...base, ...found, ...token };
+      return { claims, member: { org: tenant, role, email } };
+    }
+    throw unsatisfied();
   }
 
   /** The principal that passes `wants`; on a ladder that opens with the row's
@@ -579,11 +690,22 @@ class Generator {
       if (!e) continue;
       for (const g of this.refusingGates(e)) {
         if (userFieldsRead(g.expr).size > 0 || isLiteralFalse(g.expr)) {
-          out.push({ expr: g.expr, want: true });
+          out.push({ expr: g.expr, want: true, ...this.frameOf(e) });
         }
       }
     }
     return out;
+  }
+
+  private frameOf(e: Entry): { frame?: "token" } {
+    const t = e.trigger;
+    if (t.via !== "http") return {};
+    return this.isExempt(t.method, t.path) ? { frame: "token" } : {};
+  }
+
+  private isExempt(method: string, path: string): boolean {
+    const at = `${up(method)} ${path}`;
+    return this.exemptRoutes.some((r) => r.test(at));
   }
 
   /** A principal of tenant A that passes the aggregate's read gates, and
@@ -602,22 +724,22 @@ class Generator {
       if (!(err instanceof NotDerivable)) throw err;
       spec = this.principal(gates, "A");
     }
+    return this.asRegistryRow(spec, aggregate, idVar);
+  }
+
+  /** On the tenant registry a caller is the row it reads: its tenant claim is
+   *  the row's id.  A member's row is its org, so its claim already is. */
+  private asRegistryRow(spec: PrincipalSpec, aggregate: string, idVar: string): PrincipalSpec {
     const create = this.createEntry(aggregate);
-    if (this.tenantField && create && this.rulesOf(create).floor?.stance === "registry") {
-      return { claims: { ...spec.claims, [this.tenantField]: `{{${idVar}}}` } };
-    }
-    return spec;
+    if (spec.member || !this.tenantField || !create) return spec;
+    if (this.rulesOf(create).floor?.stance !== "registry") return spec;
+    return { claims: { ...spec.claims, [this.tenantField]: `{{${idVar}}}` } };
   }
 
   /** A principal of tenant A passing `wants`; on the tenant registry its
    *  tenant claim is the seeded row's id, so it can reach the row. */
   private owner(aggregate: string, wants: readonly Want[], idVar = "row_id"): PrincipalSpec {
-    const spec = this.principal(wants, "A");
-    const create = this.createEntry(aggregate);
-    if (this.tenantField && create && this.rulesOf(create).floor?.stance === "registry") {
-      return { claims: { ...spec.claims, [this.tenantField]: `{{${idVar}}}` } };
-    }
-    return spec;
+    return this.asRegistryRow(this.principal(wants, "A"), aggregate, idVar);
   }
 
   /** The aggregate's mask predicates, each wanted true. */
@@ -641,6 +763,12 @@ class Generator {
   /** The steps creating a row of `aggregate` as `principal`, with its
    *  references seeded first; `name` prefixes the variables. */
   private seed(aggregate: string, principal: string, name: string, depth = 0): Seed {
+    // Under membership a registry row a member can reach is its own org, which
+    // the setup steps found.
+    if (this.membership && aggregate === this.a.sys.tenancy?.registryName) {
+      const { body, markers } = this.founding("A");
+      return { steps: [], idVar: "org:A", markers, body };
+    }
     if (depth > 4) throw new NotDerivable(`references nest deeper than 4 seeding ${aggregate}`);
     const create = this.createEntry(aggregate);
     if (create?.trigger.via !== "http") {
@@ -681,6 +809,13 @@ class Generator {
         props,
       );
       Object.assign(body, fixed);
+    }
+    if (aggregate === this.membership?.aggregate.name) {
+      // An invite: the e-mail is optional on the wire and required by the rule.
+      const address = `invite-${name}-{{run}}@probe.example`;
+      body[this.membership.bind.emailField] = address;
+      body[this.membership.roleField] = catalogueRoleNames(this.a.sys)[0] ?? "member";
+      markers.push(address);
     }
     const idVar = `${name}_id`;
     steps.push({
@@ -786,7 +921,10 @@ class Generator {
       const smuggled: ProbeStep = {
         ...last,
         role: "attack",
-        body: { ...(last.body as Json), [this.tenantField]: "{{tenant:B}}" },
+        body: {
+          ...(last.body as Json),
+          [this.tenantField]: this.membership ? "{{org:B}}" : "{{tenant:B}}",
+        },
       };
       this.push({
         rule: {
@@ -854,7 +992,12 @@ class Generator {
             expect: [
               { kind: "status", in: [200] },
               { kind: "absent", values: [`{{${s.idVar}}}`, ...s.markers] },
-              { kind: "json", pointer: "/total", value: 0 },
+              // Under membership B's own org has a row of the registry and of
+              // the membership.
+              ...(this.membership &&
+              (stance === "registry" || aggName === this.membership.aggregate.name)
+                ? []
+                : [{ kind: "json", pointer: "/total", value: 0 } as const]),
             ],
           },
         ],
@@ -1121,8 +1264,9 @@ class Generator {
       const refusedAs = printGateExpr(gate.expr);
       const others = this.grantAll(entry).filter((w) => printGateExpr(w.expr) !== refusedAs);
       const setupGates = owner ? this.grantAll(this.createEntry(owner.agg.name)) : [];
-      const refused = this.principal([...others, { expr: gate.expr, want: false }], "A");
-      const grantedWants: Want[] = [...others, { expr: gate.expr, want: true }];
+      const frame = this.frameOf(entry);
+      const refused = this.principal([...others, { expr: gate.expr, want: false, ...frame }], "A");
+      const grantedWants: Want[] = [...others, { expr: gate.expr, want: true, ...frame }];
       // A write behind its row's read gate may have no caller that passes
       // both gates (two roles); its refusals are still probed, without the
       // granted control.
@@ -1576,6 +1720,13 @@ class Generator {
       if (v === undefined) throw new NotDerivable(`no sample value for ${field}`);
       body[field] = v;
     }
+    if (
+      this.membership &&
+      entry.kind === "create" &&
+      entry.owner.aggregate === this.membership.aggregate.name
+    ) {
+      body[this.membership.bind.emailField] = `invite-${name}-{{run}}@probe.example`;
+    }
     const owner = this.aggregateOf(entry);
     const save = owner && this.rulesOf(entry).saves.find((s) => s.aggregate === owner.agg.name);
     const kept = (save?.invariants ?? []).filter((i) =>
@@ -1595,7 +1746,173 @@ class Generator {
     return body;
   }
 
+  // ── membership setup ──
+
+  /** The founding of org `org`: the registry create's body, its `owner` the
+   *  e-mail the founding listener invites.  Throws where the model gives the
+   *  gate no way to seat a member. */
+  private founding(org: "A" | "B"): {
+    create: Entry;
+    invite: Entry;
+    body: Json;
+    markers: string[];
+    owner: string;
+    role: string;
+  } {
+    const sys = this.a.sys;
+    const registry = sys.tenancy?.registryName ?? "";
+    const no = (why: string) => new NotDerivable(`the model exposes no invite route: ${why}`);
+    const role = sys.tenancy?.founderRole;
+    if (!role) throw no("the membership names no `founderRole:`, so a new org has no member");
+    const create = this.createEntry(registry);
+    if (create?.trigger.via !== "http") throw no(`no create operation for ${registry}`);
+    const invite = this.createEntry(this.membership?.aggregate.name ?? "");
+    if (invite?.trigger.via !== "http") throw no("no route creates a membership");
+    const schema = requestSchemaOf(this.a.openapi, this.op(create));
+    const props = (schema?.properties ?? {}) as Record<string, Json>;
+    if (!props.owner) throw no(`${registry}'s create takes no \`owner\``);
+    const body: Json = {};
+    const markers: string[] = [];
+    for (const field of (schema?.required ?? []) as string[]) {
+      const value = sampleValue(this.a.openapi, props[field] ?? {}, `org${org}-${field}`);
+      if (value === undefined) throw new NotDerivable(`no sample value for ${registry}.${field}`);
+      body[field] = value;
+      if (typeof value === "string" && value.includes("{{run}}")) markers.push(value);
+    }
+    const owner = `owner-${org.toLowerCase()}-{{run}}@probe.example`;
+    body.owner = owner;
+    return { create, invite, body, markers, owner, role };
+  }
+
+  /** `steps` with the setup that makes each member principal a member before
+   *  it acts: the platform caller founds the org, its founder signs in and
+   *  invites, and the invitee's first request binds. */
+  private withMembers(
+    principals: Readonly<Record<string, PrincipalSpec>>,
+    steps: readonly ProbeStep[],
+  ): { principals: Record<string, PrincipalSpec>; steps: ProbeStep[] } {
+    const out: Record<string, PrincipalSpec> = { ...principals };
+    const acting = new Set<string>();
+    for (const s of steps) {
+      if ("anonymous" in s.as || "token" in s.as) continue;
+      if (!this.isExempt(s.method, s.path)) acting.add(s.as.principal);
+    }
+    const members: [string, NonNullable<PrincipalSpec["member"]>][] = [];
+    for (const [name, spec] of Object.entries(principals)) {
+      if (!spec.member) continue;
+      if (acting.has(name)) members.push([name, spec.member]);
+      // A caller no step needs inside an org keeps its claims, on a tenant of
+      // its own.
+      else if (this.tenantField) {
+        out[name] = {
+          claims: { ...spec.claims, [this.tenantField]: `{{tenant:${spec.member.org}}}` },
+        };
+      }
+    }
+    const orgs = new Set(members.map(([, m]) => m.org));
+    // A step naming an org's id needs it founded even with no member in it.
+    for (const org of ["A", "B"] as const) {
+      if (this.membership && JSON.stringify([steps, out]).includes(`{{org:${org}}}`)) orgs.add(org);
+    }
+    if (orgs.size === 0) return { principals: out, steps: [...steps] };
+    const setup: ProbeStep[] = [];
+    for (const org of [...orgs].sort()) {
+      const f = this.founding(org);
+      if (f.create.trigger.via !== "http" || f.invite.trigger.via !== "http") continue;
+      const founder = `founder_${org}`;
+      const owner = `owner_${org}`;
+      out[founder] = this.principal(this.grantAll(f.create), null, { freeTenant: true });
+      const gates = this.grantAll(f.invite);
+      const seated = this.member(gates, org);
+      // The founder is invited in the founder role, so it is the founder role
+      // that must admit the invite.
+      if (seated.member?.role !== f.role) {
+        throw new NotDerivable(
+          `the model exposes no invite route: the founder role ${f.role} does not pass ${entryLabel(f.invite)}`,
+        );
+      }
+      out[owner] = {
+        claims: { ...seated.claims, [INVITE_EMAIL_CLAIM]: f.owner, [INVITE_VERIFIED_CLAIM]: true },
+        member: { org, role: f.role, email: f.owner },
+      };
+      setup.push({
+        role: "setup",
+        as: { principal: founder },
+        method: up(f.create.trigger.method),
+        path: f.create.trigger.path,
+        body: f.body,
+        headers: APP_JSON,
+        save: { [`org:${org}`]: "/id" },
+        expect: [{ kind: "status", in: [200, 201] }],
+      });
+      for (const [name, m] of members) {
+        if (m.org !== org) continue;
+        setup.push({
+          role: "setup",
+          as: { principal: owner },
+          method: up(f.invite.trigger.method),
+          path: f.invite.trigger.path,
+          body: {
+            [this.membership!.bind.emailField]: `{{member:${name}}}`,
+            [this.membership!.roleField]: m.role,
+          },
+          headers: APP_JSON,
+          save: { [`row:${name}`]: "/id" },
+          expect: [{ kind: "status", in: [200, 201] }],
+          retryOn: [403],
+        });
+        setup.push(...this.bind(name, owner, org));
+      }
+    }
+    return { principals: out, steps: [...setup, ...steps] };
+  }
+
+  /** `name`'s first request with the invited e-mail, verified, and the check
+   *  that it bound: a refusal later must be the rule's, not a missing
+   *  membership's. */
+  private bind(name: string, owner: string, org: "A" | "B"): ProbeStep[] {
+    const as: Caller = {
+      principal: name,
+      claims: { [INVITE_EMAIL_CLAIM]: `{{member:${name}}}`, [INVITE_VERIFIED_CLAIM]: true },
+    };
+    const feed = this.entries.find((e) => e.owner.handler === MEMBERSHIP_FEED_HANDLER);
+    if (feed?.trigger.via === "http") {
+      return [
+        {
+          role: "setup",
+          as,
+          method: up(feed.trigger.method),
+          path: feed.trigger.path,
+          expect: [
+            { kind: "status", in: [200] },
+            { kind: "present", values: [`{{org:${org}}}`] },
+          ],
+        },
+      ];
+    }
+    const read = this.entryOf("getById", this.membership?.aggregate.name ?? "");
+    if (read?.trigger.via !== "http") {
+      throw new NotDerivable("no route shows whether an invite bound");
+    }
+    const path = read.trigger.path.replace("{id}", `{{row:${name}}}`);
+    return [
+      { role: "setup", as, method: "GET", path, expect: [{ kind: "status", in: [200, 403] }] },
+      {
+        role: "setup",
+        as: { principal: owner },
+        method: "GET",
+        path,
+        expect: [
+          { kind: "status", in: [200] },
+          { kind: "json", pointer: "/status", value: this.membership!.activeValue },
+        ],
+      },
+    ];
+  }
+
   private push(p: Omit<Probe, "id" | "entry" | "promise" | "subject"> & { entry: Entry }): void {
+    const made = this.withMembers(p.principals, p.steps);
+    p = { ...p, ...made };
     const n = this.probes.length + 1;
     const promise = p.rule.promise ?? PROMISE_OF_RULE_KIND[p.rule.kind] ?? undefined;
     const { context, aggregate, operation } = p.entry.owner;
@@ -1625,6 +1942,12 @@ function ownerLabel(e: Entry): string {
 }
 
 const up = (m: string) => m.toUpperCase();
+
+/** A `METHOD /path` route as a matcher of a probe step's request. */
+function routePattern(route: string): RegExp {
+  const escaped = route.replace(/[.*+?^$()|[\]\\]/g, "\\$&");
+  return new RegExp(`^${escaped.replace(/\{[^}]+\}/g, "[^/]+")}$`);
+}
 
 function bare(t: TypeIR): TypeIR {
   return t.kind === "optional" ? t.inner : t;
