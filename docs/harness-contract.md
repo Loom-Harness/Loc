@@ -44,6 +44,18 @@ Tenants and roles are claim values the gate chooses: two tenant values per run t
 
 `ddd conform <file> --config harness.json --suite <dir>` also runs the model's backend `test e2e` suite (a skeleton bundle's `tests/e2e`) against the server. A block's `as { role: "clerk" }` clause is a literal claim set, so the gate knows every distinct principal before the run. It mints one token per principal from the same issuer, in the form above: the claims the clause names, over the identity a block with no clause runs as (every other `user` field at its test value: the `permissions` claim holds every permission the model declares, a string claim carries its own name). The suite finds its block's token by the clause's claims as JSON, keys in code-unit order, in `E2E_PRINCIPAL_TOKENS` (a JSON map from that string to a token); a block with no clause sends `E2E_BEARER_TOKEN`. A block whose principal has no token fails with a message naming the claims. The report lists every principal minted and the claims its token carries, and the suite's failures fail the gate. A server needs nothing more for this: the tokens are the ones it already verifies.
 
+### Members of an org
+
+Where the tenancy binds a membership (`membership using …`), `currentUser.role` is not a claim: it is the role of the caller's membership row in the org, and a caller with none is refused. The gate seats its callers through the model's own routes, so the server needs nothing beyond them:
+
+1. A caller the registry's create admits founds the org, naming a mock e-mail as `owner`.
+2. The founder signs in with that e-mail, verified, and invites each caller by e-mail with a role.
+3. The invitee's first request carries the same e-mail, verified, which binds the invite; the gate then checks that it bound (the caller's own-memberships feed).
+
+The tokens of steps 2 and 3 carry `email` and `emailVerified` under their claim names (`H3`). The gate sends an invite again for a few seconds while it answers 403, for a server that writes the founder's invite after answering the create.
+
+A model that gives no way in (a membership without `founderRole:`, a registry whose create takes no `owner`, no membership create) has its member checks reported as not probed, with the reason. A deployable that names the org per request (`tenant: header` or `tenant: path`) reports them as not probed too.
+
 ## The harness config
 
 ```json

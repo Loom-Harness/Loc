@@ -207,6 +207,7 @@ import { validateWithOrg } from "./checks/with-org-checks.js";
 import {
   validateEventChannelAmbiguous,
   validateHandlerCollectionLets,
+  validateHandlerCreateCalls,
   validateHandlerInlineRepoCalls,
   validateWorkflows,
 } from "./checks/workflow-checks.js";
@@ -513,6 +514,7 @@ export function validateLoomModel(
     // `validateWorkflows`).
     validateHandlerInlineRepoCalls(c, diags);
     validateHandlerCollectionLets(c, diags);
+    validateHandlerCreateCalls(c, diags);
     validateOptionalBindings(c, diags);
     // Ruling D1: a reactor's gates are evaluated against the system principal;
     // warn on one it can never satisfy.

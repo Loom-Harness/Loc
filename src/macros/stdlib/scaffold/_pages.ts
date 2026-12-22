@@ -38,7 +38,11 @@ import {
   scaffoldWorkflowsIndex,
 } from "./_body-builders.js";
 import { dashboardFieldsFor, summableFields } from "./_dashboard-shared.js";
-import { instanceReadTargets, queryProjectionReadTargets } from "./_handlers-shared.js";
+import {
+  instanceReadTargets,
+  isCorrelationCandidate,
+  queryProjectionReadTargets,
+} from "./_handlers-shared.js";
 import { cloneGateInliningPolicies } from "./_policy-inline.js";
 
 /** The ui's first api handle (`api <name>: <Api>`), or `undefined` when the ui
@@ -255,14 +259,7 @@ export function workflowIsObservable(wf: Workflow): boolean {
   const props = wf.members.filter(
     (m): m is Extract<Workflow["members"][number], { $type: "Property" }> => m.$type === "Property",
   );
-  // Match the IR's `instanceWireShape` gate, which counts state fields whose
-  // lowered type kind is exactly `id`.  An optional `X id?` lowers to
-  // `{kind:"optional", inner:{kind:"id"}}` (kind `optional`, not `id`), so it
-  // is NOT a correlation field there — exclude it here too, or the scaffold
-  // emits instance pages hitting an endpoint the IR never generated.
-  const idProps = props.filter(
-    (p) => p.type.base.$type === "IdType" && !p.type.array && !p.type.optional,
-  );
+  const idProps = props.filter(isCorrelationCandidate);
   return idProps.length === 1;
 }
 
