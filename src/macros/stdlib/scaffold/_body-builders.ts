@@ -63,6 +63,7 @@ import {
   historyHandlerName,
   instanceGetHandlerName,
   instanceListHandlerName,
+  isCorrelationCandidate,
 } from "./_handlers-shared.js";
 
 // Model-derived WORDS — a type's name, a field's label, an operation's name —
@@ -1189,9 +1190,7 @@ function valueObjectTarget(type: TypeRef): ValueObject | undefined {
  *  `undefined` when absent/ambiguous (no persisted instance, matching the
  *  enrichment gate). */
 function workflowCorrelation(wf: Workflow): Property | undefined {
-  const idProps = propertiesOf(wf.members).filter(
-    (p) => p.type.base.$type === "IdType" && !p.type.array,
-  );
+  const idProps = propertiesOf(wf.members).filter(isCorrelationCandidate);
   return idProps.length === 1 ? idProps[0] : undefined;
 }
 
@@ -1212,7 +1211,7 @@ function workflowInstanceProperties(wf: Workflow): Property[] {
 export type ColumnKind =
   | { tag: "id"; targetName: string }
   | { tag: "datetime" }
-  | { tag: "bool" }
+  | { tag: "bool"; optional?: boolean }
   | { tag: "numeric" } // decimal / int / long — bare text (plain numbers client-side)
   | { tag: "money" } // money — a decimal.js Decimal client-side, needs the Money formatter
   | { tag: "enum" }
@@ -1267,10 +1266,22 @@ function typedCell(receiver: () => Expression, kind: ColumnKind): Expression {
       ]);
     case "datetime":
       return callExpr("DateDisplay", [{ value: receiver() }]);
-    case "bool":
-      return callExpr("Text", [
-        { value: ternaryExpr(receiver(), stringLit("Yes"), stringLit("No")) },
-      ]);
+    case "bool": {
+      // An optional bool is `bool?`, which a ternary condition does not take, and
+      // "not set" is neither answer: compare, and dash the absent case.
+      const value = kind.optional
+        ? ternaryExpr(
+            binaryExpr(receiver(), "==", boolLit(true)),
+            stringLit("Yes"),
+            ternaryExpr(
+              binaryExpr(receiver(), "==", boolLit(false)),
+              stringLit("No"),
+              stringLit("—"),
+            ),
+          )
+        : ternaryExpr(receiver(), stringLit("Yes"), stringLit("No"));
+      return callExpr("Text", [{ value }]);
+    }
     case "enum":
       return callExpr("EnumBadge", [{ value: receiver() }]);
     case "money":
@@ -1525,7 +1536,7 @@ function kindForType(type: TypeRef, voAsText: boolean): ColumnKind | null {
       case "datetime":
         return { tag: "datetime" };
       case "bool":
-        return { tag: "bool" };
+        return { tag: "bool", ...(type.optional ? { optional: true } : {}) };
       case "money":
         // `money` deserialises to a decimal.js `Decimal` INSTANCE client-side
         // (moneySchema z.output), NOT a plain number — rendering it as a bare

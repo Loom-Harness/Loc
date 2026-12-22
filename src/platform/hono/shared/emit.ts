@@ -2458,7 +2458,9 @@ export function generateTypeScriptForContexts(
       (ts) => brokerBoundChannelsCarrying(system.sys, system.deployable, ts.event).length > 0,
     );
 
-  const projectUsesMoney = contexts.some(contextUsesMoney);
+  // A typed api client reading a callee's money imports the schema helper too.
+  const projectUsesMoney =
+    contexts.some(contextUsesMoney) || apiClient.some((l) => l.includes('from "../lib/schemas"'));
   // `decimal.js` is also the exact-`decimal` arithmetic runtime (RS-37): a
   // money-free project whose domain computes a `decimal` imports it too.  The
   // dependency follows the invariant that matters — an emitted module imports
