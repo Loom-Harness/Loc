@@ -14,6 +14,7 @@ import {
 import {
   applyDestructivePolicy,
   buildMigrations,
+  deltaRecords,
   describeMigration,
   diffSchema,
   type MigrationDelta,
@@ -269,7 +270,9 @@ export function migrationStatus(loom: EnrichedLoomModel, chain: MigrationChain):
       chain: d.chain,
       module: d.module,
       ...(head ? { head: { version: head.version, name: head.name } } : {}),
-      unrecordedSteps: d.steps.length,
+      // A stored-event shape change writes no step and still has to be
+      // recorded, so it counts as one.
+      unrecordedSteps: d.steps.length || (deltaRecords(d) ? 1 : 0),
       destructive: messages.length > 0,
       ...(messages.length > 0 ? { destructiveMessage: messages.join("\n") } : {}),
     };

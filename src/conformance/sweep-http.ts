@@ -42,7 +42,7 @@ export interface HttpSweepEnv {
 export function notSweepable(facts: SweepFacts): string | undefined {
   if (!facts.signIn) return "the deployable signs nobody in, so every caller is the same";
   if (facts.membership)
-    return "callers are admitted by a membership row, which the gate cannot create";
+    return "callers are admitted by a membership row, which the sweep does not create";
   if (facts.tenantSource && facts.tenantSource.kind !== "claim") {
     return `the tenant is named by a ${facts.tenantSource.kind}, and the gate cannot enter one`;
   }
