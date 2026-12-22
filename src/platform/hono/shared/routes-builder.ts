@@ -150,7 +150,6 @@ import type {
   ValueObjectIR,
 } from "../../../ir/types/loom-ir.js";
 import {
-  aggregateUsesMoneyDeep,
   exprUsesCurrentUser,
   findGateUsesCurrentUser,
   findUsesCurrentUser,
@@ -221,6 +220,7 @@ import { blankTsLiterals, dropUnusedModuleDecls } from "../../../util/ts-scan.js
 import { commandMiddlewareLines } from "./command-entry.js";
 import { errorLadderLines, raisesNotImplemented } from "./error-ladder.js";
 import { referencedDeleteTest } from "./referenced-delete.js";
+import { declareWireSchemas } from "./wire-schemas.js";
 
 // ---------------------------------------------------------------------------
 // Hono routes file with OpenAPI annotations.
@@ -565,13 +565,7 @@ export function buildRoutesFile(
   // Emitted first so the header keeps Biome's import order (a package
   // specifier sorts ahead of the relative `../lib/schemas` below it).
   lines.push(DECIMAL_IMPORT_PLACEHOLDER);
-  if (aggregateUsesMoneyDeep(agg, valueObjectPool(ctx))) {
-    // Money crosses the wire through `moneySchema`, whose parse output is a
-    // `Decimal`; the routes consume that by type inference.  This import is
-    // about the SCHEMA, and is why the file used to get away with never
-    // importing the class itself.
-    lines.push(`import { moneySchema } from "${NODE_MODULES.libSchemas}";`);
-  }
+  const moneyImportAt = lines.length;
   lines.push(`import { OpenAPIHono, createRoute, z } from "@hono/zod-openapi";`);
   // Deferred: `requireJsonContentType` joins the named imports only when this
   // router actually emits a body-carrying route (an aggregate with neither a
@@ -693,7 +687,6 @@ export function buildRoutesFile(
   // shapes.  Named via `.openapi("Foo")` so they appear in the spec's
   // `components.schemas` section (referenced rather than inlined).
   const usedVOs = collectUsedValueObjects(agg, repo, ctx);
-  const usedEnums = collectUsedEnums(agg, repo, ctx);
   // Value objects are constructed inside route handlers
   // (`new Money(...)` from the validated body), so the runtime classes
   // must be in scope.  Enums travel as strings on the wire — no
@@ -706,22 +699,9 @@ export function buildRoutesFile(
   if (usedVOs.length > 0) lines.push(VO_IMPORT_PLACEHOLDER);
   lines.push("");
 
-  for (const e of usedEnums) {
-    const values = e.values.map((v) => `"${v}"`).join(", ");
-    lines.push(`const ${e.name}Schema = z.enum([${values}]).openapi("${e.name}");`);
-  }
-  for (const vo of usedVOs) {
-    lines.push(
-      ...emitWireSchema(
-        `const ${vo.name}Schema`,
-        `${vo.name}`,
-        vo.fields.map((f) => ({ name: f.name, base: zodFor(f.type) })),
-        vo.invariants,
-        new Set(vo.fields.map((f) => f.name)),
-        "exact",
-      ),
-    );
-  }
+  // The enum and value-object schemas go here, once the text naming them is
+  // complete (`declareWireSchemas` below).
+  const schemasAt = lines.length;
   lines.push("");
 
   // Request schemas — Create, per-public-operation, per-find query.
@@ -1579,6 +1559,14 @@ export function buildRoutesFile(
   // it.  Names stay in the pre-existing ASCII order Biome's import sorter
   // expects (`ProblemDetails` < `frameworkProblemBody` < `newApp` <
   // `requireJsonContentType`).
+  lines.splice(
+    schemasAt,
+    0,
+    ...declareWireSchemas(lines.slice(schemasAt), [ctx], new Set(["moneySchema"]), "exact"),
+  );
+  if (/\bmoneySchema\b/.test(blankTsLiterals(lines.join("\n")))) {
+    lines.splice(moneyImportAt, 0, `import { moneySchema } from "${NODE_MODULES.libSchemas}";`);
+  }
   const assembledSoFar = lines.join("\n");
   // Keyed on the symbol reference, never the spelled word: a router that
   // answers no problem body imports nothing a model type of that name would clash with.

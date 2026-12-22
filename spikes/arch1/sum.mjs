@@ -1,0 +1,5 @@
+import fs from 'node:fs'; const k=process.argv[2]; const c=fs.readdirSync('.').filter(f=>f.startsWith('res-'+k+'-')).flatMap(f=>JSON.parse(fs.readFileSync(f)));
+const h={};for(const x of c)h[x.v]=(h[x.v]??0)+1; console.log(c.length,h);
+const g={}; for(const x of c) if(x.v==='tsc'){ const e=x.errs[0]; const key=`${x.id.split('.')[0]} TS${e.code} ${e.msg.replace(/'[^']{25,}'/g,"'…'").slice(0,130)} @${e.file}`; (g[key]??=[]).push(x.id.split('.').slice(1).join('.')+`(${x.errs.length})`);} else if(x.v==='crash'||x.v==='ice'||x.v==='syntax'){(g[x.v+' '+x.id.split('.')[0]+' '+x.d.slice(0,170)]??=[]).push(x.id.split('.').slice(1).join('.'));}
+for(const [a,b] of Object.entries(g).sort()) console.log(a,'\n    ',b.join(' '));
+if(process.argv[3]){const r={};for(const x of c)if(x.v==='refused'){const q=x.id.split('.')[0]+' '+x.d.split(' | ')[0]+' | '+(x.d.split(' | ')[1]??'').slice(0,90);(r[q]??=[]).push(x.id.split('.').slice(1).join('.'));}for(const [a,b] of Object.entries(r).sort())console.log('REF',a,'\n    ',b.join(' '));}

@@ -169,13 +169,11 @@ import type {
   CommandHandlerIR,
   DeployableIR,
   EnrichedBoundedContextIR,
-  EnumIR,
   ExprIR,
   QueryHandlerIR,
   RouteIR,
   SystemIR,
   TypeIR,
-  ValueObjectIR,
 } from "../../../ir/types/loom-ir.js";
 import { isQueryTimeProjection } from "../../../ir/types/loom-ir.js";
 import { peelCollection, peelNullable, wireTypeInfo } from "../../../ir/types/wire-types.js";
@@ -195,12 +193,7 @@ import {
   pagedRunSortDefault,
   requirePagedRunStmt,
 } from "../../../ir/util/paged-run.js";
-import {
-  collectReachableTypes,
-  enumPool,
-  orderValueObjectsByDependency,
-  valueObjectPool,
-} from "../../../ir/util/reachable-types.js";
+import { enumPool, valueObjectPool } from "../../../ir/util/reachable-types.js";
 import {
   claimsDerivedCreate,
   type RoutedParamSource,
@@ -217,7 +210,6 @@ import { writeScopeContext } from "../../../ir/util/write-scope-guards.js";
 import { plural, snake } from "../../../util/naming.js";
 import { FIND_ABSENT_DETAIL } from "../../../util/repository-contract.js";
 import {
-  emitWireSchema,
   PROVENANCE_LINEAGE_DECL,
   QUERY_BOOL,
   serverDefaultCoalesce,
@@ -229,6 +221,7 @@ import {
   zodForResponse,
   zodForResponseInner,
 } from "./routes-builder.js";
+import { declareWireSchemas } from "./wire-schemas.js";
 import {
   collectReposForWorkflow,
   dispatchWorkflowEvents,
@@ -1891,10 +1884,6 @@ export function buildExplicitRoutesFile(
   const dispatchBlocks: DispatchBlock[] = [];
   const unionDecls: string[] = [];
   const unionSeen = new Set<string>();
-  // Body params seed the VO/enum wire-schema closure below: every body param
-  // whose type resolves to a value object / enum is rendered by `zodFor` as a
-  // bare `<Name>Schema` reference, so that schema must be declared in-scope.
-  const bodySchemaSeeds: TypeIR[] = [];
   // Entity-return response schemas (`<Entity>Response`) → the aggregate routes
   // file that exports them (the same import `http/views.ts` uses), so the typed
   // 200 body resolves in-scope without re-declaring the composite schema.
@@ -1927,18 +1916,6 @@ export function buildExplicitRoutesFile(
     const ctx = resolved.context;
     const h = resolved.routed.handler;
     collectResourceHelpers(resourceCalls(h.statements, [h.returnValue]));
-    const inBody = (name: string): boolean => routedParamSource(name, r, false) === "body";
-    // Seed the VO/enum wire-schema closure from every body-bound field.  A
-    // record param contributes its individual field types (the body deserialises
-    // into the record's fields), not the record type itself.
-    for (const p of h.params) {
-      const rec = requestRecordFor(p.type, ctx);
-      if (rec) {
-        for (const f of rec.fields) if (inBody(f.name)) bodySchemaSeeds.push(f.type);
-      } else if (inBody(p.name)) {
-        bodySchemaSeeds.push(p.type);
-      }
-    }
     // A single aggregate/entity return (DSL-bodied, wire-projected) imports its
     // `<Entity>Response` from the aggregate routes file so the typed 200 resolves
     // in-scope.  Extern returns aren't wire-projected → stay `z.unknown()`.  Uses
@@ -1971,7 +1948,6 @@ export function buildExplicitRoutesFile(
         for (const o of responseEntityOwners(pagedOut.arg, ctx)) {
           responseImports.set(o.respName, routesModule(o.agg));
         }
-        bodySchemaSeeds.push(pagedOut.arg);
         pagedDecls.push(
           `const ${pagedOut.name} = z.object({ items: z.array(${zodForResponse(pagedOut.arg, false)}), page: z.number().int(), pageSize: z.number().int(), total: z.number().int(), totalPages: z.number().int() }).openapi("${pagedOut.name}");`,
         );
@@ -1989,8 +1965,6 @@ export function buildExplicitRoutesFile(
       const split = opUnionResponses(h.returnType.variants, ctx);
       const fieldZod = (f: UnionMemberField): string =>
         f.isId ? "z.string()" : zodForResponse(f.type, f.optional);
-      // The success arms' and error arms' own field types need their value-object
-      // and enum schemas declared here too.
       // The inlined arms spell `<Entity>Response` for an entity-typed field, so
       // each one is imported from the aggregate routes file that declares it.
       const importEntityResponses = (t: TypeIR): void => {
@@ -2003,11 +1977,6 @@ export function buildExplicitRoutesFile(
         else if (m.shape === "scalar") importEntityResponses(m.type);
       }
       for (const arm of split.errors) for (const f of arm.fields) importEntityResponses(f.type);
-      for (const m of split.success) {
-        if (m.shape === "record") for (const f of m.fields) bodySchemaSeeds.push(f.type);
-        else if (m.shape === "scalar") bodySchemaSeeds.push(m.type);
-      }
-      for (const arm of split.errors) for (const f of arm.fields) bodySchemaSeeds.push(f.type);
       if (!unionSeen.has(split.successName)) {
         unionSeen.add(split.successName);
         const members = unionMemberObjects(split.success, fieldZod, zodForResponseInner);
@@ -2064,41 +2033,13 @@ export function buildExplicitRoutesFile(
   }
   if (routeBlocks.length === 0) return undefined;
 
-  // Wire-schema declarations for every VO / enum a body param references
-  // (transitively, through a VO's own fields).  Same machinery the aggregate
-  // (`routes-builder`) and workflow (`workflow-builder`) routers use — without
-  // these, the request `z.object({ amount: MoneySchema, … })` names an
-  // undeclared symbol and the generated project fails `tsc` (TS2304).  Enums
-  // travel as strings (`z.enum`); value objects emit through `emitWireSchema`.
-  const allVOs = contexts.flatMap((c) => c.valueObjects);
-  const allEnums = contexts.flatMap((c) => c.enums);
-  const reachable = collectReachableTypes(bodySchemaSeeds, allVOs);
-  const dedupeByName = <T extends { name: string }>(items: T[]): T[] => {
-    const seen = new Map<string, T>();
-    for (const it of items) if (!seen.has(it.name)) seen.set(it.name, it);
-    return [...seen.values()];
-  };
-  const usedEnums: EnumIR[] = dedupeByName(allEnums.filter((e) => reachable.enums.has(e.name)));
-  // Dependency order — see `collectUsedValueObjects` in routes-builder.ts.
-  const usedVOs: ValueObjectIR[] = orderValueObjectsByDependency(
-    dedupeByName(allVOs.filter((v) => reachable.valueObjects.has(v.name))),
+  // The enum and value-object schemas the routes and the declarations below
+  // name, derived from that text.
+  const schemaDecls = declareWireSchemas(
+    [...unionDecls, ...pagedDecls, ...routeBlocks.flat()],
+    contexts,
+    new Set(["moneySchema"]),
   );
-  const schemaDecls: string[] = [];
-  for (const e of usedEnums) {
-    const values = e.values.map((v) => `"${v}"`).join(", ");
-    schemaDecls.push(`const ${e.name}Schema = z.enum([${values}]).openapi("${e.name}");`);
-  }
-  for (const vo of usedVOs) {
-    schemaDecls.push(
-      ...emitWireSchema(
-        `const ${vo.name}Schema`,
-        `${vo.name}`,
-        vo.fields.map((f) => ({ name: f.name, base: zodFor(f.type) })),
-        vo.invariants,
-        new Set(vo.fields.map((f) => f.name)),
-      ),
-    );
-  }
   // A union's arms name the enum and value-object schemas, so they are
   // declared after them (a `const` is unusable before its declaration).  An
   // arm holding a provenanced field names the shared lineage schema.
