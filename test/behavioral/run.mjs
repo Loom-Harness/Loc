@@ -32,7 +32,6 @@ import { fileURLToPath } from "node:url";
 import { AUTHZ_LADDERS, declaresE2e, DEV_CLAIMS, featureCases, mountsFileRoutes, otherTenantCredentials, sharedSystemCases, unauthorizedCredentials } from "./cases.mjs";
 import { copyHatches, localesBeside, writeCaseSource } from "./case-source.mjs";
 import { makeCaseLoop } from "./case-loop.mjs";
-import { HARNESS_WAITS } from "./registers.mjs";
 const { OUTBOX_PENDING_PREDICATE } = await import(new URL("../../out/util/channels.js", import.meta.url).href);
 import { authzLadderTail, makeWireGate, recorderPreamble } from "./wire-differential.mjs";
 import { startMockIssuer } from "./oidc-mock.mjs";
@@ -51,6 +50,7 @@ import { runDeadLetterChecks } from "./dead-letters.mjs";
 import { runHistoryActorChecks } from "./history-actors.mjs";
 import { runDeliveryChecks } from "./delivery-relay.mjs";
 import { runReactorEmitChecks } from "./reactor-emits.mjs";
+import { runRedisPublishReadyChecks } from "./redis-publish-ready.mjs";
 import { runApiCallStepChecks } from "./api-call-steps.mjs";
 import { runWorkflowReactionChecks } from "./workflow-reactions.mjs";
 import { runCrossDatabaseSendChecks } from "./cross-database-sends.mjs";
@@ -182,13 +182,8 @@ function entrySource({ deplDir, e2eFile, unitFiles, traceFile, serviceSlugs, aut
     ? `import { bootApp } from ${J(join(deplDir, "host/boot.ts"))};`
     : `import { createApp } from ${J(join(deplDir, "host/app.ts"))};`;
   const bootedDecl = channelBoot ? "\n  let booted;" : "";
-  // A producer-only deployable's broker publisher connects asynchronously
-  // and nothing holds boot for it, so the harness gives it a moment before
-  // the first request — a registered, expiring wait (HARNESS_WAITS), since it
-  // masks the defect.
-  const settleMs = HARNESS_WAITS["#5712"]?.ms ?? 0;
   const appBoot = channelBoot
-    ? `\n  booted = await bootApp(db${dbNames.length > 1 ? `, { databases: { ${dbNames.slice(1).map((n, i) => `${J(n)}: __db${i + 1}`).join(", ")} } }` : ""});${settleMs ? `\n  await new Promise((r) => setTimeout(r, ${settleMs}));` : ""}\n  const app = booted.app;`
+    ? `\n  booted = await bootApp(db${dbNames.length > 1 ? `, { databases: { ${dbNames.slice(1).map((n, i) => `${J(n)}: __db${i + 1}`).join(", ")} } }` : ""});\n  const app = booted.app;`
     : "";
   const appCreate = channelBoot ? "" : "\n  const app = createApp(db);";
   // A durable event leaves through the outbox relay, on its own poll; the
@@ -627,6 +622,17 @@ if (runsCheck("delivery-relay")) {
     if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);
   }
   deliveryFailed = checks.length === 0 || checks.some((c) => !c.ok) ? 1 : 0;
+}
+
+// A publish ahead of the broker connection waits for it (redis-publish-ready.mjs).
+if (runsCheck("redis-publish-ready")) {
+  process.stdout.write("\n▶ redis-publish-ready\n");
+  const checks = await runRedisPublishReadyChecks();
+  for (const c of checks) {
+    process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
+    if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);
+  }
+  if (checks.length === 0 || checks.some((c) => !c.ok)) deliveryFailed = 1;
 }
 
 // What a reactor raises reaches its channel (reactor-emits.mjs).
