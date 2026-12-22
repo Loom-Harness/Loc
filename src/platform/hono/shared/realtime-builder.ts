@@ -28,6 +28,7 @@
 //     room from the verified principal at connect (never a client-supplied
 //     value); an unauthenticated connection joins no room.
 
+import { jsGlobal } from "../../../generator/_imports/ts.js";
 import { barrel, obsModule } from "../../../generator/typescript/layout.js";
 import { wireProjectionValue } from "../../../generator/typescript/repository-wire-builder.js";
 import { DELIVERY_ENVELOPE as D } from "../../../ir/plan/delivery.js";
@@ -198,7 +199,7 @@ import type { DomainEventDispatcher } from "${barrel("events")}";
 import type * as Events from "${barrel("events")}";
 
 /** Events carried by a broadcast channel — the UI-observable set. */
-export const REALTIME_EVENT_TYPES: ReadonlySet<string> = new Set([${typeList}]);
+export const REALTIME_EVENT_TYPES: ReadonlySet<string> = new ${jsGlobal("Set")}([${typeList}]);
 
 type Subscriber = (event: Events.DomainEvent) => void;
 const subscribers = new Set<Subscriber>();
@@ -300,12 +301,12 @@ import type * as Events from "${barrel("events")}";
 import { requestContext } from "${obsModule("als")}";
 
 /** Events carried by a broadcast channel — the UI-observable set. */
-export const REALTIME_EVENT_TYPES: ReadonlySet<string> = new Set([${typeList}]);
+export const REALTIME_EVENT_TYPES: ReadonlySet<string> = new ${jsGlobal("Set")}([${typeList}]);
 
 /** Events this tenant-owned context routes to the emitter's tenant room only,
  *  never broadcast cross-tenant — everything it carries except the events
  *  provably about \`crossTenant\` (shared) data. */
-const TENANT_SCOPED_EVENT_TYPES: ReadonlySet<string> = new Set([${tenantList}]);
+const TENANT_SCOPED_EVENT_TYPES: ReadonlySet<string> = new ${jsGlobal("Set")}([${tenantList}]);
 
 /** Id-reference (\`<Agg> id\`) fields kept when a tenant-scoped event can't be
  *  tenant-routed (dispatched with no ambient request — outbox relay drain /
@@ -342,7 +343,7 @@ const rooms = new Map<string, Set<Subscriber>>();
 function roomFor(tenant: string): Set<Subscriber> {
   let room = rooms.get(tenant);
   if (!room) {
-    room = new Set();
+    room = new ${jsGlobal("Set")}();
     rooms.set(tenant, room);
   }
   return room;
