@@ -76,6 +76,191 @@
     },
     {
       "seq": 6,
+      "method": "GET",
+      "path": "/api/racks/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "notes": [
+          {
+            "id": "<volatile:key>",
+            "text": "top shelf"
+          }
+        ],
+        "partners": [
+          "<uuid>"
+        ],
+        "tags": [
+          5,
+          7
+        ],
+        "untouched": []
+      }
+    },
+    {
+      "seq": 7,
+      "method": "POST",
+      "path": "/api/racks/{id}/pair",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 8,
+      "method": "POST",
+      "path": "/api/racks/{id}/jot",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 9,
+      "method": "GET",
+      "path": "/api/racks/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "notes": [
+          {
+            "id": "<volatile:key>",
+            "text": "top shelf"
+          },
+          {
+            "id": "<volatile:key>",
+            "text": "a"
+          },
+          {
+            "id": "<volatile:key>",
+            "text": "b"
+          },
+          {
+            "id": "<volatile:key>",
+            "text": "top shelf"
+          }
+        ],
+        "partners": [
+          "<uuid>"
+        ],
+        "tags": [
+          5,
+          7
+        ],
+        "untouched": []
+      }
+    },
+    {
+      "seq": 10,
+      "method": "GET",
+      "path": "/api/racks/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "notes": [
+          {
+            "id": "<volatile:key>",
+            "text": "top shelf"
+          },
+          {
+            "id": "<volatile:key>",
+            "text": "a"
+          },
+          {
+            "id": "<volatile:key>",
+            "text": "b"
+          },
+          {
+            "id": "<volatile:key>",
+            "text": "top shelf"
+          }
+        ],
+        "partners": [
+          "<uuid>"
+        ],
+        "tags": [
+          5,
+          7
+        ],
+        "untouched": []
+      }
+    },
+    {
+      "seq": 11,
+      "method": "POST",
+      "path": "/api/racks/{id}/shelve",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "notes": [
+          {
+            "id": "<volatile:key>",
+            "text": "top shelf"
+          },
+          {
+            "id": "<volatile:key>",
+            "text": "a"
+          },
+          {
+            "id": "<volatile:key>",
+            "text": "b"
+          },
+          {
+            "id": "<volatile:key>",
+            "text": "top shelf"
+          },
+          {
+            "id": "<volatile:key>",
+            "text": "fresh"
+          }
+        ],
+        "partners": [
+          "<uuid>"
+        ],
+        "tags": [
+          5,
+          7
+        ],
+        "untouched": []
+      }
+    },
+    {
+      "seq": 12,
+      "method": "GET",
+      "path": "/api/racks/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "notes": [
+          {
+            "id": "<volatile:key>",
+            "text": "top shelf"
+          },
+          {
+            "id": "<volatile:key>",
+            "text": "a"
+          },
+          {
+            "id": "<volatile:key>",
+            "text": "b"
+          },
+          {
+            "id": "<volatile:key>",
+            "text": "top shelf"
+          },
+          {
+            "id": "<volatile:key>",
+            "text": "fresh"
+          }
+        ],
+        "partners": [
+          "<uuid>"
+        ],
+        "tags": [
+          5,
+          7
+        ],
+        "untouched": []
+      }
+    },
+    {
+      "seq": 13,
       "method": "PATCH",
       "path": "/api/racks",
       "status": 405,
@@ -89,7 +274,7 @@
       }
     },
     {
-      "seq": 7,
+      "seq": 14,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -103,7 +288,7 @@
       }
     },
     {
-      "seq": 8,
+      "seq": 15,
       "method": "POST",
       "path": "/api/racks",
       "status": 400,
@@ -117,7 +302,7 @@
       }
     },
     {
-      "seq": 9,
+      "seq": 16,
       "method": "POST",
       "path": "/api/racks/{id}/tag",
       "status": 422,
