@@ -113,6 +113,25 @@ describe("timerSource IR validation", () => {
     );
   });
 
+  // The for-event is refused wherever it is emitted, not only in an aggregate
+  // operation or a workflow.
+  it.each([
+    [
+      "a commandHandler",
+      "commandHandler Fire(id: Sweep id) { emit SweepTick { sweep: id, at: now() } }",
+    ],
+    ["an observer", ""],
+  ])("loom.timer-event-shape: rejects a for-event emitted by %s", async (who, member) => {
+    const src =
+      who === "an observer"
+        ? VALID.replace(
+            "aggregate Sweep { runId: string }",
+            "aggregate Sweep { runId: string  observe onCreate { emit SweepTick { sweep: id, at: now() } } }",
+          )
+        : VALID.replace("      event SweepTick", `      ${member}\n      event SweepTick`);
+    expect((await timerDiags(src)).map((d) => d.code)).toContain("loom.timer-event-shape");
+  });
+
   it("loom.timer-event-shape: warns when the tick has no `at: datetime`", async () => {
     const src = `
       system S {
