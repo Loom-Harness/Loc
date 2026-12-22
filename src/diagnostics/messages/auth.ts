@@ -56,6 +56,8 @@ export const messages = {
   // ----------------------------------------------------------------------
   "loom.auth-ui-target-open": (p: { name: unknown; targetName: unknown }) =>
     `Frontend deployable '${p.name}' declares 'auth: ui' but its target '${p.targetName}' is not 'auth: required'; the guard has no session endpoint to probe.`,
+  "loom.auth-ui-missing": (p: { name: unknown; targetName: unknown }) =>
+    `Frontend deployable '${p.name}' has no 'auth: ui', but its target '${p.targetName}' is 'auth: required': the app renders no sign-in, so every call that needs a user answers 401. Add 'auth: ui' to '${p.name}'.`,
   "loom.auth-ui-misplaced": (p: { name: unknown }) =>
     `Deployable '${p.name}' declares 'auth: ui', which is only valid on a frontend deployable; backends use 'auth: required'.`,
 

@@ -1041,6 +1041,14 @@ system S {
     aggregate Thing has crud { name: string }
   } }
 }`,
+  "loom.auth-ui-missing": `
+system P {
+  user { id: string }
+  subdomain D { context Orders { aggregate Order { total: int } } }
+  ui W { page Home { route: "/"  body: Stack { Heading { "hi" } } } }
+  deployable api { platform: node contexts: [Orders] auth: required port: 3000 serves: none }
+  deployable web { platform: web design: mantine targets: api ui: W port: 3001 }
+}`,
   "loom.bare-statement-invalid": orderOps("operation p() { name }"),
   // A property block's clauses come in any order; a repeated or absent one is
   // reported, and a block mixing commas with none is warned.
