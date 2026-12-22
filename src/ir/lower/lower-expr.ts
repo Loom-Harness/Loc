@@ -3169,7 +3169,10 @@ function resolveNameRef(name: string, env: Env, node?: AstNode): ExprIR {
   // to `this.region` and stays SQL-queryable.
   if (name === env.candidateAlias) return { kind: "this" };
   const local = env.locals.get(name);
-  if (local) {
+  // A component's `action` param is a handler, not a value: it falls through to
+  // the action-ref arm, so every handler slot binds it.
+  const handlerParam = local?.type.kind === "action" && env.actions?.has(name) === true;
+  if (local && !handlerParam) {
     const refKind = local.kind;
     return { kind: "ref", name, refKind, type: local.type };
   }
