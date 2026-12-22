@@ -5,7 +5,7 @@
 // backend's base reader serves: every subtype's gate and mask apply there
 // (`repo-polymorphic.ts`).  A deployable therefore emits the base reader for
 // that route and neither the route nor the handler; any other use of a base
-// read is refused (`loom.base-read-shape`).
+// read is refused (`loom.repository-base-read`).
 
 import { API_BASE_PATH } from "../../util/api-base.js";
 import type {
@@ -17,7 +17,6 @@ import type {
 } from "../types/loom-ir.js";
 import { aggregateSegment, explicitRouteSlot, routeSlot } from "../util/api-surface.js";
 import { handlerAction } from "../util/handler-action.js";
-import { walkWorkflowStmtsDeep } from "../util/walk.js";
 import { routeContext, routeHandlerName } from "./route-handler.js";
 
 /** The route slot of the base read `h` is, or undefined when `h` is no base
@@ -31,18 +30,6 @@ export function baseReadSlot(
   const path = `${API_BASE_PATH}/${aggregateSegment(action.aggregate.name)}`;
   if (action.kind === "getById") return routeSlot("get", `${path}/{id}`);
   return action.kind === "find" && action.find.name === "all" ? routeSlot("get", path) : undefined;
-}
-
-/** True when `h`'s body reads an abstract base of `ctx`. */
-export function readsBase(h: CommandHandlerIR | QueryHandlerIR, ctx: BoundedContextIR): boolean {
-  const abstract = new Set(ctx.aggregates.filter((a) => a.isAbstract).map((a) => a.name));
-  if (abstract.size === 0) return false;
-  let reads = false;
-  for (const top of h.statements)
-    walkWorkflowStmtsDeep(top, (s) => {
-      if ((s.kind === "repo-let" || s.kind === "repo-run") && abstract.has(s.aggName)) reads = true;
-    });
-  return reads;
 }
 
 /** The handlers of `ctx` the base reader stands in for. */
