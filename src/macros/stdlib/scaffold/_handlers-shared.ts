@@ -55,10 +55,7 @@ import {
 } from "../../../language/generated/ast.js";
 import { originOf } from "../../../language/macro-origin.js";
 import { gatesReadRepository, hasPermissionQuery } from "../../../language/op-gate-params.js";
-import {
-  astProjectionReadShape,
-  astProjectionWireShape,
-} from "../../../language/typing/projection-shape.js";
+import { astProjectionReadShape } from "../../../language/typing/projection-shape.js";
 import { aggregateServesHistory } from "../../../util/audit-ast.js";
 import { plural, snake, upperFirst } from "../../../util/naming.js";
 import { routeSegmentFor } from "../../../util/storage-names.js";
@@ -658,7 +655,7 @@ export function queryProjectionReadTargets(ctx: BoundedContext): readonly {
   const enums = new Set((ctx.members ?? []).filter(isEnumDecl).map((e) => e.name));
   for (const projection of (ctx.members ?? []).filter(isProjection)) {
     const shape = astProjectionReadShape(projection);
-    if (shape === undefined || shape !== astProjectionWireShape(projection)) continue;
+    if (shape === undefined) continue;
     const params = projection.params ?? [];
     if (!params.every((p) => p.type && isQueryStringParam(p.type, enums))) continue;
     out.push({

@@ -4,10 +4,6 @@
   "doc": "tenancy",
   "apiCaller": {
     "//": "The two query-time projections the bypass case reads (`ignoring softDeletable` and its unfiltered twin) are projection reads, a not-yet-lifted route class (`apiSurfaceCoverage.notLifted`), so they map to no derived operation.",
-    "unattributed": [
-      "api.liveOrderCodes.list (no such aggregate)",
-      "api.orderCodesIncludingDeleted.list (no such aggregate)"
-    ],
     "uncalled": {}
   },
   "backends": [
