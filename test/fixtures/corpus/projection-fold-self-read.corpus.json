@@ -1,0 +1,8 @@
+{
+  "title": "a folded projection that reads the money / decimal column it writes",
+  "doc": "workflow",
+  "backends": [
+    "node"
+  ],
+  "note": "The other backends are frozen; python's version of this defect waits on its unfreeze."
+}
