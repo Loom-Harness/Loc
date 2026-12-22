@@ -273,12 +273,6 @@ export const KNOWN_FAILURES: readonly KnownFailure[] = [
     cells: ["corpus/provenance"],
   },
   {
-    issue: "#7934",
-    what: "an entity part's row class is named like a value object",
-    error: /repository\.ts:\d+ TS2300 Duplicate identifier 'LineRow'/,
-    cells: ["corpus/admitted-type-names"],
-  },
-  {
     issue: "#4213",
     what: "a field named `constructor` breaks the row class, and so all that reads it",
     error: /(?:host\/entities|lexicon\/keywords\.repository)\.ts:\d+ TS/,
