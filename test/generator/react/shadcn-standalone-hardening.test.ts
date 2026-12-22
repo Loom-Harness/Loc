@@ -4,27 +4,20 @@
 // and asserts on its user or response headers.
 
 import { describe, expect, it } from "vitest";
+import { renderStarter } from "../../../src/cli/new-templates.js";
 import { BASELINE_SECURITY_HEADERS, HSTS_HEADER } from "../../../src/util/security-headers.js";
 import { generateSystemFiles } from "../../_helpers/index.js";
 
-const SRC = `
-system Shop {
-  subdomain S {
-    context Sales has handlers {
-      aggregate Order has crud { code: string }
-    }
-  }
-  api SalesApi has routes(of: S)
-  ui Web { api Sales: SalesApi  page Home { route: "/" body: Stack { Heading { "Hi" } } } }
-  storage primary { type: postgres }
-  resource st { for: Sales, kind: state, use: primary }
-  deployable api { platform: node contexts: [Sales] dataSources: [st] serves: SalesApi port: 3000 }
-  deployable web { platform: web targets: api ui: Web { Sales: api } design: shadcn port: 3100 }
-}
-`;
+const SRC = renderStarter({
+  name: "shop",
+  template: "crud",
+  platform: "node",
+  design: "shadcn",
+  invocation: "ddd",
+});
 
 const file = (files: Map<string, string>, name: string): string => {
-  const hit = files.get(`web/${name}`);
+  const hit = files.get(`web_app/${name}`);
   expect(hit, name).toBeDefined();
   return hit!;
 };
