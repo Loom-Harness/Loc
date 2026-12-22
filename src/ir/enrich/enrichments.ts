@@ -190,6 +190,7 @@ export function enrichLoomModel(loom: RawLoomModel): EnrichedLoomModel {
     renameIntents: loom.renameIntents,
     tableRenameIntents: loom.tableRenameIntents,
     backfillIntents: loom.backfillIntents,
+    projectionFillIntents: loom.projectionFillIntents,
     sqlMigrationSteps: loom.sqlMigrationSteps,
     enumValueRenameIntents: loom.enumValueRenameIntents,
     unresolvedTypes: loom.unresolvedTypes,

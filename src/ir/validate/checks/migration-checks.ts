@@ -1,5 +1,6 @@
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { contextHosts } from "../../plan/migration-chains.js";
+import { type ProjectionFillProblem, resolveProjectionFill } from "../../plan/projection-fill.js";
 import type { AggregateIR, EnrichedLoomModel, ExprIR, TypeIR } from "../../types/loom-ir.js";
 import { allContexts } from "../../types/loom-ir.js";
 import { sqlRenderableExpr, sqlTemporalArith } from "../../util/sql-renderable-expr.js";
@@ -519,5 +520,58 @@ export function validateTableSteps(loom: EnrichedLoomModel, diags: LoomDiagnosti
         origin: step.origin,
       });
     }
+  }
+}
+
+/** `P := from A as x select …` / `P empty` — the fill of an added folded
+ *  projection (`src/ir/plan/projection-fill.ts`). */
+export function validateProjectionFills(loom: EnrichedLoomModel, diags: LoomDiagnostic[]): void {
+  const contexts = loom.systems.flatMap((s) => s.subdomains.flatMap((d) => d.contexts));
+  const seen = new Set<string>();
+  for (const intent of loom.projectionFillIntents) {
+    const source = `migration/${intent.migration}`;
+    const bad = (why: string) =>
+      diags.push({
+        severity: "error",
+        code: "loom.projection-fill-invalid",
+        message: diagMessage("loom.projection-fill-invalid", { name: intent.projection, why }),
+        source,
+        origin: intent.origin,
+      });
+    const res = resolveProjectionFill(contexts, intent);
+    if (!res.ok) bad(projectionFillProblemText(res.problem));
+    else if (seen.has(intent.projection)) bad("it is filled more than once");
+    seen.add(intent.projection);
+  }
+}
+
+function projectionFillProblemText(p: ProjectionFillProblem): string {
+  switch (p.slug) {
+    case "word":
+      return `\`${p.word}\` is not a fill: write \`empty\`, or \`:= from <Aggregate> as <x> select …\``;
+    case "unknown-projection":
+      return "no projection has that name";
+    case "ambiguous-projection":
+      return "more than one context declares a projection of that name";
+    case "not-folded":
+      return "it is a query-time projection, which stores no rows";
+    case "source-storage":
+      return `'${p.source}' keeps no single table of its fields to copy from (an event log, or an inheritance hierarchy)`;
+    case "unknown-field":
+      return `it has no field '${p.field}'`;
+    case "field-shape":
+      return `field '${p.field}' is not a single column`;
+    case "duplicate-field":
+      return `field '${p.field}' is selected twice`;
+    case "unlisted-field":
+      return `field '${p.field}' is not selected: list every field, and write \`${p.field} = null\` for an optional one that starts empty`;
+    case "required-null":
+      return `field '${p.field}' is required, so it cannot start as \`null\``;
+    case "expression":
+      return `'${p.field}' is outside what a migration can compute: the source's scalar fields, literals, arithmetic, comparisons and \`? :\``;
+    case "type":
+      return `'${p.field}' copies a column of a different type`;
+    case "tenant":
+      return `it is tenant-scoped and '${p.source}' keeps no tenant, so a filled row would belong to nobody`;
   }
 }

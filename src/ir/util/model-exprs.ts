@@ -207,6 +207,8 @@ export const SITES = {
     "LoomModel.backfillIntents",
     "LoomModel.components",
     "LoomModel.contexts",
+    "LoomModel.projectionFillIntents",
+    "ProjectionFillIntentIR.fill",
     "LoomModel.rootPayloads",
     "LoomModel.rootValueObjects",
     "LoomModel.systems",
@@ -739,5 +741,11 @@ export function forEachModelExpr(model: LoomModel, visit: ExprVisitor): void {
   for (const c of model.components) visitComponent(c, "(root)", asUi(visit));
   for (const b of model.backfillIntents ?? []) {
     expr(b.value, `${b.context}/${b.aggregate}/${b.field}`, "BackfillIntentIR.value", visit);
+  }
+  for (const f of model.projectionFillIntents ?? []) {
+    if (!f.fill) continue;
+    const at = `migration/${f.migration}/${f.projection}`;
+    if (f.fill.filter) expr(f.fill.filter, at, "ProjectionFillIntentIR.filter", visit);
+    for (const s of f.fill.selects) expr(s.value, at, "ProjectionFillIntentIR.value", visit);
   }
 }
