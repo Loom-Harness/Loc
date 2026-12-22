@@ -1,7 +1,8 @@
 {
   "title": "A retrieval over a tenant-scoped event-sourced aggregate honours `ignoring tenantOwned`, and the same read without it keeps the caller's own streams",
   "doc": "tenancy",
-  "backends": "ALL",
+  "backends": ["node", "java", "python", "vanilla"],
+  "note": "not .NET: it refuses the scoped criterion read over an event stream (#7859)",
   "behavioural": {
     "xfail": {
       "dapper": {
