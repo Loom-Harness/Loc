@@ -52,7 +52,11 @@ describe("tenancy claim name — emitted principal reads follow the declaration"
       const files = await generateSystemFiles(src(platform));
       // .NET emits EF migrations as `.cs`; the SQL backends as `.sql`/`.exs`.
       const migration = [...files.entries()].find(
-        ([p]) => /\.(sql|exs|cs)$/.test(p) && /migrat/i.test(p) && !/Migrations\.cs$/.test(p),
+        ([p]) =>
+          /\.(sql|exs|cs)$/.test(p) &&
+          /migrat/i.test(p) &&
+          !p.includes("/deployables/") &&
+          !/Migrations\.cs$/.test(p),
       );
       expect(migration, `${platform}: no migration emitted`).toBeDefined();
       expect(migration![1], platform).toContain("tenant_id");

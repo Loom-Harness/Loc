@@ -131,7 +131,9 @@ Authorization rides the base read the way it rides each concrete's own. Before
 it loads, the base read checks every concrete's list-read gate (a `requires`, a
 `policy { read … }` line, or the `denyByDefault` one) and answers **403** if the
 caller fails any of them — the same pre-load, no-existence-oracle 403 the
-concrete's own route answers, on the list and the by-id read alike. A concrete's
+concrete's own route answers, on the list and the by-id read alike. A caller who
+may read only one subtype therefore gets 403 from the base read, not a list of
+that subtype's rows. A concrete's
 `mask unless` fields are redacted per row through that concrete's own masked
 serializer, under the caller's principal, and row `filter`s still drop rows (404
 by id). The gates are `polymorphicReadGates` and the masked concretes
@@ -139,6 +141,11 @@ by id). The gates are `polymorphicReadGates` and the masked concretes
 (`src/ir/plan/repo-polymorphic.ts`); the operations a routed base serves are
 `polymorphicReadOperations` there, and the e2e DSL's `api.<base>.all()` and
 `api.<base>.getById(id)` (TPH only) resolve against them.
+
+In a model the base read is a `queryHandler` whose whole body is the one read,
+`Party.all()` or `Party.get(id)`, routed at `GET /<bases>` or
+`GET /<bases>/{id}`; `routes(of:)` writes it, and the base reader above serves
+it. Any other read of a base is `loom.repository-base-read`.
 
 A concrete's own list read, `GET /api/<concretes>`, pages like any relational
 aggregate under TPH (one `kind`-scoped query over the shared table). Under TPC it
@@ -348,6 +355,7 @@ the 409 and the cross-concrete 201 on all five SQL backends.
 | `loom.extends-self` | an aggregate `extends` itself |
 | `loom.inheritance-modifier-misplaced` | an `inheritanceUsing:` entry for an aggregate that is neither an abstract base nor a subtype |
 | `loom.abstract-aggregate-behavior` | an abstract base declares `create` / `operation` lifecycle behaviour |
+| `loom.repository-base-read` | a read of an abstract base that is not a one-read `queryHandler` at the base's own route (see [Polymorphic reads](#polymorphic-reads-find-all-base)) |
 | `loom.abstract-aggregate-contains` | an abstract base declares `contains` — the base owns no repository and concretes do not inherit its parts, so the part's table would have no reader and no writer. Declare the containment on each concrete instead |
 | `loom.polymorphic-id-ref-unsupported` | a `<Base> id` reference to an `ownTable` (TPC) base |
 | `loom.unique-tpc-not-hierarchy-wide` | **warning** — an `ownTable` (TPC) base with two or more concretes declares `unique (…)`. Each concrete table enforces the key on its own, but nothing spans the sibling tables (see [below](#unique-keys-on-a-tpc-base--loomunique-tpc-not-hierarchy-wide)) |
