@@ -877,7 +877,7 @@ function toastMessageProblem(
 
 export function checkToastMessages(ui: UiIR, diags: LoomDiagnostic[]): void {
   for (const n of ui.notifications ?? []) {
-    const where = `ui '${ui.name}': \`on ${n.paramName}.${n.eventType}\` handler`;
+    const where = `ui '${ui.name}': \`on ${n.contextName}.${n.eventType}\` handler`;
     for (const t of n.toasts) {
       const problem = toastMessageProblem(t, n.bind);
       if (!problem) continue;

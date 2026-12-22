@@ -301,8 +301,9 @@ describe("(d) principal — the member names every backend spells", () => {
     // prelude would produce an unresolvable id type.
     const prelude = read("src/macros/prelude.ts");
     expect(prelude).toContain("PRINCIPAL_TYPE_NAME");
-    expect(prelude).toContain('field("createdBy", idRef(PRINCIPAL_TYPE_NAME)');
-    expect(prelude).toContain('field("updatedBy", idRef(PRINCIPAL_TYPE_NAME)');
+    expect(prelude).toContain("idRef(PRINCIPAL_TYPE_NAME)");
+    expect(prelude).toContain('field("createdBy", principalIdRef()');
+    expect(prelude).toContain('field("updatedBy", principalIdRef()');
     // It is a plain PascalCase type name, usable as an `X id` target.
     expect(PRINCIPAL_TYPE_NAME).toMatch(/^[A-Z][A-Za-z0-9]*$/);
   });

@@ -13,10 +13,12 @@
 
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { platformFamily } from "../../../language/validators/data/platform-rules.js";
+import { backendPlatformNames, factsFor } from "../../../platform/metadata.js";
 import { polymorphicReadFor } from "../../enrich/read-scope.js";
 import { pagedReturn } from "../../stdlib/generics.js";
 import type { SystemIR } from "../../types/loom-ir.js";
 import { isQueryTimeProjection } from "../../types/loom-ir.js";
+import { macroNameOf } from "../../types/origin.js";
 import {
   eventStreamReadStmt,
   pagedListIsSingleTable,
@@ -274,6 +276,17 @@ export function validateAbstractProjectionSources(sys: SystemIR, diags: LoomDiag
 // renders another shape), so it is keyed on the context, not the deployable.
 // An `extern` handler has no body to check.
 
+/** True when a frozen backend deployable of `sys` hosts context `name`. */
+function frozenHosts(sys: SystemIR, name: string): boolean {
+  const backends = new Set(backendPlatformNames());
+  return sys.deployables.some(
+    (d) =>
+      backends.has(d.platform) &&
+      factsFor(d.platform)?.frozen === true &&
+      d.contextNames.includes(name),
+  );
+}
+
 export function validatePagedQueryHandlerShape(sys: SystemIR, diags: LoomDiagnostic[]): void {
   for (const sd of sys.subdomains) {
     for (const c of sd.contexts) {
@@ -307,6 +320,16 @@ export function validatePagedQueryHandlerShape(sys: SystemIR, diags: LoomDiagnos
           // abstract one lists in memory or through its base.
           const agg = c.aggregates.find((a) => a.name === run.aggName);
           if (!agg || pagedListIsSingleTable(agg)) continue;
+          // A `sharedTable` subtype pages too (enrichment pages its `all`),
+          // where no frozen backend would newly render it: a frozen one drops
+          // the handler `handlers` wrote.
+          const dropsOnFrozen = macroNameOf(h.origin) === "handlers";
+          const listRead = c.repositories
+            .find((r) => r.aggregateName === agg.name)
+            ?.finds.find((f) => f.name === "all");
+          const pagedSubtype =
+            !!agg.extendsAggregate && !!listRead?.returnType && !!pagedReturn(listRead.returnType);
+          if (pagedSubtype && (dropsOnFrozen || !frozenHosts(sys, c.name))) continue;
           diags.push({
             severity: "error",
             code: "loom.paged-list-unsupported",

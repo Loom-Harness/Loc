@@ -31,6 +31,7 @@ import { enumPool, valueObjectPool } from "../../../ir/util/reachable-types.js";
 import { lines } from "../../../util/code-builder.js";
 import { lowerFirst, upperFirst } from "../../../util/naming.js";
 import { RUNTIME_ENV } from "../../../util/runtime-wire-names.js";
+import { jsGlobal } from "../../_imports/ts.js";
 import {
   asMoneySeedLiteral,
   type Entry,
@@ -329,7 +330,7 @@ function renderSeedFile(
           ]),
       `    sql\`CREATE TABLE IF NOT EXISTS ${tables.ref("seed")} ("dataset" text PRIMARY KEY, "applied_at" timestamptz NOT NULL DEFAULT now())\`,`,
       "  );",
-      "  const requested = new Set(",
+      `  const requested = new ${jsGlobal("Set")}(`,
       `    (process.env.${RUNTIME_ENV.seed} ?? "")`,
       '      .split(",")',
       "      .map((s) => s.trim())",
@@ -474,7 +475,7 @@ function renderMikroSeedFile(
           ]),
       `    'CREATE TABLE IF NOT EXISTS ${tables.ref("seed")} ("dataset" text PRIMARY KEY, "applied_at" timestamptz NOT NULL DEFAULT now())',`,
       "  );",
-      "  const requested = new Set(",
+      `  const requested = new ${jsGlobal("Set")}(`,
       `    (process.env.${RUNTIME_ENV.seed} ?? "")`,
       '      .split(",")',
       "      .map((s) => s.trim())",

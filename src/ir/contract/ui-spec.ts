@@ -32,7 +32,6 @@ import type {
   SubframeIR,
   TypeIR,
   UiApiParamIR,
-  UiChannelParamIR,
   UiFunctionIR,
   UiIR,
   UiNotificationIR,
@@ -373,16 +372,9 @@ export const uiRule = record<UiIR>("UiIR", {
     }),
   ),
   apiParams: list(record<UiApiParamIR>("UiApiParamIR", { name: keep, apiName: keep })),
-  channelParams: list(
-    record<UiChannelParamIR>("UiChannelParamIR", {
-      name: keep,
-      contextName: keep,
-      channelName: keep,
-    }),
-  ),
   notifications: list(
     record<UiNotificationIR>("UiNotificationIR", {
-      paramName: keep,
+      contextName: keep,
       eventType: keep,
       bind: keep,
       toasts: exprs,

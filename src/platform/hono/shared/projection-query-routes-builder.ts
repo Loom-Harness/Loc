@@ -1,4 +1,4 @@
-import { tsImportSlot } from "../../../generator/_imports/ts.js";
+import { jsGlobal, tsImportSlot } from "../../../generator/_imports/ts.js";
 import { numericKindOf } from "../../../generator/_numeric/codec.js";
 import { numericEncode } from "../../../generator/_numeric/target.js";
 import { renderHonoLogCall } from "../../../generator/_obs/render-hono.js";
@@ -931,8 +931,8 @@ function emitQueryProjectionRoute(
     const contract = join ? joinContracts.get(join.alias) : undefined;
     body.push(
       contract?.gate
-        ? `    const ${aux.mapVar} = new Map(${renderTsExpr(contract.gate)} ? ${load} : []);`
-        : `    const ${aux.mapVar} = new Map(${load});`,
+        ? `    const ${aux.mapVar} = new ${jsGlobal("Map")}(${renderTsExpr(contract.gate)} ? ${load} : []);`
+        : `    const ${aux.mapVar} = new ${jsGlobal("Map")}(${load});`,
     );
     pathToMap.set(aux.path.join("."), { mapVar: aux.mapVar, aggName: aux.aggName });
     if (join) {
