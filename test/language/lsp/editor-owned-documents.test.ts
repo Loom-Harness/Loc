@@ -16,6 +16,7 @@ import { EditorOwnedDocumentsModule } from "../../../src/language/lsp/editor-own
 // built-in for a declared `Cost`.
 const ACME = readFileSync(resolve(__dirname, "../../../web/src/examples/acme.ddd"), "utf8")
   .replace(/currency: ([A-Z]{3})\b/g, 'currency: "$1"')
+  .replace(/toBe\(([A-Z]{3})\)/g, 'toBe("$1")')
   .replace(/\bMoney\b/g, "Cost")
   .replace(
     "aggregate Product",

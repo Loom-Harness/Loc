@@ -125,7 +125,7 @@ function partMaskPredicates(agg: MaskSource): Map<string, ExprIR> {
 /** The full read-mask table of an aggregate: its own masked members plus
  *  every contained part's (`partMemberKey`) — what a read predicate, an event
  *  payload or a `derived` is checked against. */
-function allMaskPredicates(agg: MaskSource): Map<string, ExprIR> {
+export function allMaskPredicates(agg: MaskSource): Map<string, ExprIR> {
   return new Map([...partMaskPredicates(agg), ...maskedReadPredicates(agg)]);
 }
 
@@ -141,6 +141,11 @@ function flowScope(
       (part === undefined ? agg : agg.parts?.find((p) => p.name === part))?.functions ?? [],
     ...(locals ? { locals } : {}),
   };
+}
+
+/** The masked members of `agg` one of its own expressions reads. */
+export function maskedMembersRead(agg: MaskSource, e: ExprIR): Label {
+  return labelOf(e, flowScope(agg, new Set(allMaskPredicates(agg).keys())));
 }
 
 /** A read's `ignoring` stance — which capability query-filters it skips. */
