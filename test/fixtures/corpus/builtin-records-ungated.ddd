@@ -47,7 +47,12 @@ system UngatedBuiltinRecords {
   test e2e "no one reads a built-in record before a gate names who may" against d {
     let n = api.notes.create({ body: "first" })
     api.notes.file(n)
-    expect(api.notes.getById(n).body).toBe("first")
+    api.notes.update(n, { body: "second" })
+    expect(api.notes.getById(n).body).toBe("second")
+    expect(api.notes.all().total).toBe(1)
+    let runs = api.vault.listArchiveInstances()
+    expect(runs.length).toBe(1)
+    api.notes.destroy(n)
     expect(api.vault.stuck()).toThrow(403)
     expect(api.vault.trail()).toThrow(403)
   }

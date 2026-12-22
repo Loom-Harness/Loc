@@ -53,5 +53,10 @@
       "authorized": 403
     },
     "anonymousNote": "dev-stub verifier accepts every request — no anonymous caller exists"
+  },
+  "apiCaller": {
+    "uncalled": {
+      "route:GET /api/workflows/archive/instances/{id}": "getById"
+    }
   }
 }
