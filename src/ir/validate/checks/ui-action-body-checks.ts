@@ -611,20 +611,18 @@ function checkHandleMember(
   if (first === "workflows" && (second === undefined || ctx.workflowNames.has(second)))
     return false;
   const bad = first === "workflows" ? (second as string) : first;
+  const detail = {
+    receiver: describeReceiver(call.receiver),
+    member: call.member,
+    name: handle,
+    bad,
+  };
   diags.push({
     severity: "error",
     code: "loom.method-call-unresolved-receiver",
-    message: diagMessage(
-      ctx.workflowNames.has(first)
-        ? "loom.method-call-unresolved-receiver#workflow-off-handle"
-        : "loom.method-call-unresolved-receiver#handle-member",
-      {
-        receiver: describeReceiver(call.receiver),
-        member: call.member,
-        name: handle,
-        bad,
-      },
-    ),
+    message: ctx.workflowNames.has(first)
+      ? diagMessage("loom.method-call-unresolved-receiver#workflow-off-handle", detail)
+      : diagMessage("loom.method-call-unresolved-receiver#handle-member", detail),
     source: ctx.where,
   });
   return true;

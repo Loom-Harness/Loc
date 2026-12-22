@@ -91,6 +91,9 @@ function tsParamType(t: TypeIR): string {
         return "number";
       case "bool":
         return "boolean";
+      // A `Date` serialises to the wire's ISO string.
+      case "datetime":
+        return "string | Date";
       default:
         return "string";
     }
@@ -133,16 +136,31 @@ function responseSchema(
     lines.push(
       wf.source === "id"
         ? `  ${wf.name}: z.string(),`
-        : `  ${wf.name}: ${zodForResponse(wf.type, wf.optional)},`,
+        : `  ${wf.name}: ${calleeZod(wf.type, wf.optional)},`,
     );
   }
   lines.push(`});`);
   out.push(...lines, ``);
 }
 
+const MONEY_SCHEMA = "moneySchema";
+
+/** The reader of one callee field.  The callee's response schema, except that a
+ *  `datetime` is read into the `Date` the caller's own domain holds. */
+function calleeZod(t: TypeIR, optional: boolean): string {
+  let base = t;
+  while (base.kind === "array" || base.kind === "optional") {
+    base = base.kind === "array" ? base.element : base.inner;
+  }
+  const zod = zodForResponse(t, optional);
+  return base.kind === "primitive" && base.name === "datetime"
+    ? zod.replace("z.string()", "z.coerce.date()")
+    : zod;
+}
+
 /** The declarations `rows` name, pushed to `out` ahead of the schema that uses
  *  them, dependencies first and each once: the callee's enums, value objects and
- *  entity parts, and the money reader.  The caller's deployable holds none of
+ *  entity parts.  Money reads through the project's own `moneySchema`.  The caller's deployable holds none of
  *  them — they belong to the callee's context. */
 function declareWireTypes(
   rows: readonly { type: TypeIR }[],
@@ -163,7 +181,7 @@ function declareWireTypes(
       ...fields.map((f) =>
         f.source === "id"
           ? `  ${f.name}: z.string(),`
-          : `  ${f.name}: ${zodForResponse(f.type, f.optional)},`,
+          : `  ${f.name}: ${calleeZod(f.type, f.optional)},`,
       ),
       `});`,
     ];
@@ -174,9 +192,7 @@ function declareWireTypes(
     } else if (t.kind === "optional") {
       visit(t.inner);
     } else if (t.kind === "primitive" && t.name === "money") {
-      declare("moneySchema", () => [
-        `const moneySchema = z.union([z.string(), z.number()]).transform((v) => new Decimal(v));`,
-      ]);
+      declared.add(MONEY_SCHEMA);
     } else if (t.kind === "enum") {
       const e = enumPool(ctx).find((x) => x.name === t.name);
       if (e) declare(`${e.name}Schema`, () => emitEnumSchema(e));
@@ -394,7 +410,10 @@ export function emitApiClientModule(
       out.push(``);
     }
   }
-  if (emittedSchemas.has("moneySchema")) out.splice(1, 0, `import Decimal from "decimal.js";`);
+  // The project's one money reader, shared with its own routes (`lib/schemas`).
+  if (emittedSchemas.has(MONEY_SCHEMA)) {
+    out.splice(1, 0, `import { ${MONEY_SCHEMA} } from "../lib/schemas";`);
+  }
   return out;
 }
 
