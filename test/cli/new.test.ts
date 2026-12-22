@@ -35,6 +35,7 @@ const backendPort: Record<string, number> = { node: 3000, dotnet: 8080, elixir: 
 
 describe("ddd new — scaffold matrix", () => {
   for (const platform of platforms) {
+    // `tenant` is written for the reference pair; see its own case below.
     for (const template of templates) {
       it(`scaffolds + validates ${platform}/${template}`, () => {
         const tmp = tmpdir();
@@ -259,6 +260,43 @@ describe("ddd new — guards and ergonomics", () => {
     expect(forced.status).toBe(0);
     expect(fs.existsSync(path.join(out, "main.ddd"))).toBe(true);
     expect(fs.existsSync(path.join(out, "keep.txt"))).toBe(true); // pre-existing file untouched
+    fs.rmSync(tmp, { recursive: true });
+  });
+});
+
+describe("ddd new — the signed-in, multi-tenant starter", () => {
+  it("scaffolds + validates cleanly, and compose carries Keycloak and the sign-in", () => {
+    const tmp = tmpdir();
+    const out = path.join(tmp, "proj");
+    expect(runCli(["new", "myApp", "-o", out, "--template", "tenant"]).status).toBe(0);
+    const ddd = path.join(out, "main.ddd");
+    const gen = runCli(["generate", "system", ddd, "--json"]);
+    expect(gen.status).toBe(0);
+    const report = JSON.parse(gen.stdout) as { ok: boolean; diagnostics?: unknown[] };
+    expect(report.ok).toBe(true);
+    expect(report.diagnostics ?? []).toEqual([]);
+
+    expect(runCli(["generate", "system", ddd, "-o", path.join(tmp, "gen")]).status).toBe(0);
+    const compose = fs.readFileSync(path.join(tmp, "gen", "docker-compose.yml"), "utf8");
+    expect(compose).toContain("keycloak:");
+    expect(fs.readFileSync(path.join(out, "README.md"), "utf8")).toContain("demo-role-member");
+    fs.rmSync(tmp, { recursive: true });
+  });
+
+  it("is refused outside node + shadcn, which it is written for", () => {
+    const tmp = tmpdir();
+    const r = runCli([
+      "new",
+      "x",
+      "-o",
+      path.join(tmp, "p"),
+      "--template",
+      "tenant",
+      "--platform",
+      "java",
+    ]);
+    expect(r.status).not.toBe(0);
+    expect(r.stderr).toContain("--platform node");
     fs.rmSync(tmp, { recursive: true });
   });
 });
