@@ -17,6 +17,7 @@
     }
   },
   "authzGate": {
+    "explicitHandler GET /api/access_records/{id}": "oneSeededId",
     "//": "The tenant floor's refusal arms are the tenancy fixtures' subject; here the cross-org statement is the e2e body itself (a clerk reads only its own org, support every org's registry row). The access-record by-id read cannot be addressed by the ladder: no request creates an access record, so the one seeded id is a customer's.",
     "create POST /api/orgs": "sharedTenancyIdentity",
     "getById GET /api/orgs/{id}": "sharedTenancyIdentity",

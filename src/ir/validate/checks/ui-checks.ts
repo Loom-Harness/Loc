@@ -200,7 +200,6 @@ export function validateUiBodies(loom: EnrichedLoomModel, diags: LoomDiagnostic[
       const readHosts = readHostsByUi.get(ui.name) ?? [];
       const handles = new Set<string>([
         ...ui.apiParams.map((p) => p.name),
-        ...(ui.channelParams ?? []).map((p) => p.name),
         ...aggNames,
         ...workflowNames,
         // An api declaration heads a page's operation call; `loom.api-call-*`
@@ -247,6 +246,8 @@ export function validateUiBodies(loom: EnrichedLoomModel, diags: LoomDiagnostic[
           projectionNames,
           readableProjections,
           handles,
+          apiHandles: apiParamNames,
+          workflowNames,
           functionNames,
           componentActionParams,
           exemptLambdas: new Set(),
@@ -364,6 +365,8 @@ export function validateUiBodies(loom: EnrichedLoomModel, diags: LoomDiagnostic[
           projectionNames,
           readableProjections,
           handles,
+          apiHandles: apiParamNames,
+          workflowNames,
           functionNames,
           componentActionParams,
           exemptLambdas: new Set(),
@@ -453,6 +456,8 @@ export function validateUiBodies(loom: EnrichedLoomModel, diags: LoomDiagnostic[
             projectionNames,
             readableProjections,
             handles,
+            apiHandles: apiParamNames,
+            workflowNames,
             functionNames,
             componentActionParams,
             exemptLambdas: new Set(),

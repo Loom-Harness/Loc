@@ -89,7 +89,12 @@ import {
   walkWorkflowStmtExprsDeep,
   walkWorkflowStmtsDeep,
 } from "../util/walk.js";
-import { liveHostedContexts, withBuiltinsWhereLive } from "./builtin-hosting.js";
+import { applyBaseReadGates } from "./base-read-gates.js";
+import {
+  liveHostedContexts,
+  withBuiltinsWhereLive,
+  withoutDroppedBuiltinRoutes,
+} from "./builtin-hosting.js";
 import { type BypassRead, synthesizeBypassReadFinds } from "./bypass-read-finds.js";
 import { applyDefaultDenyReads } from "./default-deny-reads.js";
 import { applyDemoTenantSeed } from "./demo-tenant.js";
@@ -109,6 +114,7 @@ import {
   applyHandlerProjectionReadGates,
   applyHandlerReadGates,
   applyPolicyReadGates,
+  applyWorkflowReadGates,
 } from "./policy-read-gates.js";
 import { applyPolicyScopes } from "./policy-scopes.js";
 import { applyPolicyWriteGates } from "./policy-write-gates.js";
@@ -326,7 +332,10 @@ function enrichSystem(
     .map((m) => applyDemoTenantSeed(m, sys))
     // M-T3.19: under denyByDefault the undeclared list / by-id reads of a
     // context served by an `auth: required` backend fail closed (403).
-    .map((m) => applyDefaultDenyReads(m, sys));
+    .map((m) => applyDefaultDenyReads(m, sys))
+    // A handler reading an abstract base passes each subtype's list gate, so it
+    // takes the gates the passes above put on their finds.
+    .map((m) => ({ ...m, contexts: m.contexts.map(applyBaseReadGates) }));
   // `exists … for write` takes the write scope composed above, and an in-app
   // `exists` its synthesized repository read (`exists-reads.ts`), over the
   // whole system: the quantified aggregate may sit in another context.
@@ -358,6 +367,11 @@ function enrichSystem(
   // the existing pages unchanged).
   return {
     ...sys,
+    apis: withoutDroppedBuiltinRoutes(
+      sys.apis,
+      sys.subdomains.flatMap((m) => m.contexts),
+      live,
+    ),
     subdomains: subdomainsWithOwner,
     deployables,
     needs,
@@ -924,7 +938,17 @@ export function enrichContext(
           // history then copies.
           ensureHistoryFind(
             aggregates,
-            applyPolicyReadGates(ensureFindAll(aggregates, ctx.repositories), ctx.policyReadGates),
+            applyPolicyReadGates(
+              // An abstract base's repository node types and lowers its reads
+              // and ends here: its subtypes' own repositories answer them.
+              ensureFindAll(
+                aggregates,
+                ctx.repositories.filter(
+                  (r) => !aggregates.some((a) => a.isAbstract && a.name === r.aggregateName),
+                ),
+              ),
+              ctx.policyReadGates,
+            ),
             ctx.payloads,
           ),
           ctx.queryHandlers,
@@ -1028,7 +1052,10 @@ export function enrichContext(
       finds: r.finds.map((f) => (f.filter ? { ...f, filter: nullSafeFilter(f.filter) } : f)),
     })),
     payloads,
-    workflows: applyMaskWorkflowGates(workflows, maskScope),
+    workflows: applyMaskWorkflowGates(
+      applyWorkflowReadGates(workflows, ctx.policyReadGates),
+      maskScope,
+    ),
     projections: projections.map((p) =>
       p.query?.filter ? { ...p, query: { ...p.query, filter: nullSafeFilter(p.query.filter) } } : p,
     ),
@@ -1453,6 +1480,9 @@ function enrichProjection(
       optional: f.optional,
       source: "property",
       access: f.access ?? "editable",
+      // The row's read contract: a masked column is null for a caller the
+      // mask refuses, so every consumer of the shape types it nullable.
+      ...(f.maskUnless ? { maskUnless: f.maskUnless } : {}),
     });
   }
   return { ...proj, wireShape };

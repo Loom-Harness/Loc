@@ -10,6 +10,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { opUnionResponses } from "../../../src/generator/_payload/union-wire.js";
+import { callGates } from "../../../src/ir/plan/gate-ladder.js";
 import { workflowRouteErrorStatuses } from "../../../src/ir/plan/index.js";
 import {
   referencedDeleteAnswer,
@@ -55,12 +56,16 @@ describe("workflowRouteErrorStatuses", () => {
               ? opUnionResponses(result.type.variants, ctx)
               : undefined;
           if (split && split.errorStatuses.length > 0) withArms++;
+          // A gated `remove` in the body answers 403 like a `requires` does.
+          const gatedRemove = wf.statements.some(
+            (st) => st.kind === "repo-delete" && callGates(st, ctx, "in-process").length > 0,
+          );
           if (workflowReachesDelete(wf, [ctx])) reachDelete++;
           const expected = [
             ...new Set([
               ...errorStatuses(
                 "workflow",
-                workflowIsGuarded(wf),
+                workflowIsGuarded(wf) || gatedRemove,
                 wireStatusResolver(ctx.structuralErrorStatuses),
                 { readsAggregate: workflowCanAnswerNotFound(wf, ctx) },
               ),

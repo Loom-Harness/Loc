@@ -174,7 +174,13 @@ function hasParseError(diagnostics: Diagnostic[]): boolean {
  *  errors, so a host holding both drops it when one of those already does. */
 function withoutUnresolvedBackstop(langium: Diagnostic[], ir: LoomDiagnostic[]): LoomDiagnostic[] {
   if (!langium.some((d) => d.severity === 1)) return ir;
-  return ir.filter((d) => d.code !== UNRESOLVED_TYPE_CODE && d.code !== IR_ILL_FORMED_CODE);
+  // `loom.unknown-method` repeats what the AST member check already says.
+  return ir.filter(
+    (d) =>
+      d.code !== UNRESOLVED_TYPE_CODE &&
+      d.code !== IR_ILL_FORMED_CODE &&
+      d.code !== "loom.unknown-method",
+  );
 }
 
 /** Run the IR phases (lower → enrich → IR-validate) over a parsed model,

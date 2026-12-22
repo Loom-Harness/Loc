@@ -38,7 +38,6 @@ import {
   isSystem,
   isTargetable,
   isUi,
-  isUiChannelParam,
   isUserBlock,
   isValueObject,
   isWorkflow,
@@ -46,7 +45,6 @@ import {
   type PayloadDecl,
   type Ui,
   type UiApiParam,
-  type UiChannelParam,
   type UiNotification,
 } from "./generated/ast.js";
 import { namedTypePosition, positionAdmits } from "./type-positions.js";
@@ -167,30 +165,12 @@ export class DddScopeProvider extends DefaultScopeProvider {
         all,
       );
     }
-    // `channel Orders: Sales.Lifecycle` — the channel segment resolves only
-    // within the named context (channels are context members, never exported
-    // to the global scope).
-    if (context.container.$type === "UiChannelParam" && context.property === "channel") {
-      const param = context.container as UiChannelParam;
-      const ctx = param.context?.ref;
-      if (!ctx) return EMPTY_SCOPE;
-      return this.createScopeForNodes(ctx.members.filter(isChannel));
-    }
-    // `on Orders.OrderShipped(e) { … }` — the param resolves to a channel
-    // param of the containing ui; the event to one carried by that
-    // param's channel (so an un-carried event is "could not resolve", not
-    // a later semantic error).
-    if (context.container.$type === "UiNotification" && context.property === "param") {
-      const ui = AstUtils.getContainerOfType(context.container, isUi);
-      if (!ui) return EMPTY_SCOPE;
-      return this.createScopeForNodes(ui.members.filter(isUiChannelParam));
-    }
+    // `on Orders.OrderShipped(e) { … }` — the event resolves only within the
+    // named context.
     if (context.container.$type === "UiNotification" && context.property === "event") {
-      const n = context.container as UiNotification;
-      const ch = n.param?.ref?.channel?.ref;
-      if (!ch) return EMPTY_SCOPE;
-      const events = ch.carries.map((c) => c.ref).filter((e) => e !== undefined);
-      return this.createScopeForNodes(events);
+      const ctx = (context.container as UiNotification).context?.ref;
+      if (!ctx) return EMPTY_SCOPE;
+      return this.createScopeForNodes(ctx.members.filter(isEventDecl));
     }
     // `tenancy using <Registry>` — the claim resolves against the
     // enclosing system's `user { … }` block fields, and ONLY in that position

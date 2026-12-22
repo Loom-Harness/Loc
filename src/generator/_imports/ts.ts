@@ -44,6 +44,60 @@ export function tsNamespace(module: string, local: string): ImportSymbol {
   return { lang: "ts", module, alias: local };
 }
 
+/** The JavaScript container globals emitted code names, which a model type of
+ *  the same name shadows in a module that imports it. */
+const JS_CONTAINER_GLOBALS = [
+  "Array",
+  "Map",
+  "ReadonlyMap",
+  "ReadonlySet",
+  "Set",
+  "WeakMap",
+  "WeakSet",
+] as const;
+export type JsContainerGlobal = (typeof JS_CONTAINER_GLOBALS)[number];
+
+/** The pseudo-module a JavaScript global is referenced "from": it is never
+ *  imported. */
+const GLOBAL_MODULE = "globalThis";
+
+/** A reference to a JavaScript global in a position with no type arguments
+ *  (`new ${jsGlobal("Set")}(ids)`), where the text alone cannot tell it from a
+ *  value object of the same name.  Spelled bare, or `globalThis.<name>` in a
+ *  module that binds a model type of that name.  A generic position
+ *  (`Map<…>`, `new Set<string>()`) needs no marker: model types are never
+ *  generic, so the finalizer qualifies it from the text. */
+export function jsGlobal(name: JsContainerGlobal): string {
+  return ref({ lang: "ts", module: GLOBAL_MODULE, name });
+}
+
+/** The container globals `text` shadows: each name a project module's import or
+ *  a top-level declaration binds. */
+function shadowedGlobals(text: string, markers: readonly ImportSymbol[]): ReadonlySet<string> {
+  const bound = topLevelDeclarations(text);
+  for (const [local, specs] of handBindings(text)) {
+    if ([...specs].some((spec) => spec.startsWith(".") || spec.startsWith("~"))) bound.add(local);
+  }
+  for (const s of markers) if (s.module.startsWith("~/")) bound.add(spelling(s));
+  return new Set(JS_CONTAINER_GLOBALS.filter((g) => bound.has(g)));
+}
+
+/** String literals and comments (left as they are), or a shadowed global in a
+ *  generic position. */
+const qualifyRe = (names: ReadonlySet<string>): RegExp =>
+  new RegExp(
+    `("(?:\\\\.|[^"\\\\\n])*"|'(?:\\\\.|[^'\\\\\n])*'|\\/\\/[^\n]*|\\/\\*[\\s\\S]*?\\*\\/)|(?<![\\w$.])(${[...names].join("|")})(?=<)`,
+    "g",
+  );
+
+/** `text` with every generic use of a shadowed global spelled `globalThis.X`. */
+function qualifyShadowedGlobals(text: string, names: ReadonlySet<string>): string {
+  if (names.size === 0) return text;
+  return text.replace(qualifyRe(names), (whole, literal: string | undefined, name: string) =>
+    literal !== undefined ? whole : `${GLOBAL_MODULE}.${name}`,
+  );
+}
+
 /** A reference to `sym` in a type position (an annotation, `implements`, a
  *  type argument): it needs the binding only at compile time. */
 export function refType(sym: ImportSymbol): string {
@@ -339,28 +393,36 @@ function resolveTsModule(input: string, opts: FinalizeTsOptions): string {
     resolve !== undefined && input.includes("~@")
       ? input.replace(VIRTUAL_MODULE, (m) => resolve(m, opts.path))
       : input;
-  const text = relativizeHandSpecifiers(named, opts.path);
+  const relative = relativizeHandSpecifiers(named, opts.path);
+  const shadowed = shadowedGlobals(
+    relative,
+    hasMarkers(relative) ? resolveMarkers(relative).used : [],
+  );
+  const text = qualifyShadowedGlobals(relative, shadowed);
   if (!hasMarkers(text) && !hasSlots(text)) return text;
   const where = opts.path ?? "<ts module>";
   const self = opts.path !== undefined ? `~/${opts.path.replace(/\.tsx?$/, "")}` : undefined;
   const isSelf = (s: ImportSymbol): boolean => s.module === self;
+  const isGlobal = (s: ImportSymbol): boolean => s.module === GLOBAL_MODULE;
   const { aliases, rewrites } = clashAliases(
-    resolveMarkers(text, isSelf).used,
+    resolveMarkers(text, isSelf).used.filter((s) => !isGlobal(s)),
     handBindings(text),
     topLevelDeclarations(text),
     opts.path,
   );
   const rebound = rewrites.reduce(rebindHandImport, text);
   const hand = handBindings(rebound);
-  const { text: spelled, used: spelledUsed } = resolveMarkers(
-    rebound,
-    isSelf,
-    (s) => aliases.get(bindingKey(s)) ?? spelling(s),
-  );
-  const used = spelledUsed.map((s) => {
-    const alias = aliases.get(bindingKey(s));
-    return alias === undefined ? s : { ...s, alias };
+  const { text: spelled, used: spelledUsed } = resolveMarkers(rebound, isSelf, (s) => {
+    if (isGlobal(s))
+      return shadowed.has(s.name!) ? `${GLOBAL_MODULE}.${s.name}` : (s.name as string);
+    return aliases.get(bindingKey(s)) ?? spelling(s);
   });
+  const used = spelledUsed
+    .filter((s) => !isGlobal(s))
+    .map((s) => {
+      const alias = aliases.get(bindingKey(s));
+      return alias === undefined ? s : { ...s, alias };
+    });
 
   // Merge references to one binding: a value reference anywhere wins.
   const bindings = new Map<string, Binding>();

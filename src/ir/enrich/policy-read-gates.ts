@@ -137,7 +137,7 @@ export function bodyReadResources(statements: readonly WorkflowStmtIR[]): string
 }
 
 const withoutOrigin = (k: string, v: unknown): unknown => (k === "origin" ? undefined : v);
-const sameExpr = (a: unknown, b: unknown): boolean =>
+export const sameExpr = (a: unknown, b: unknown): boolean =>
   JSON.stringify(a, withoutOrigin) === JSON.stringify(b, withoutOrigin);
 
 function withReadGates<H extends QueryHandlerIR | CommandHandlerIR>(
@@ -148,13 +148,25 @@ function withReadGates<H extends QueryHandlerIR | CommandHandlerIR>(
   read?: string,
 ): H {
   if (h.extern) return h;
+  const statements = gatedStatements(h.statements, byAggregate, read);
+  return statements === h.statements ? h : { ...h, statements };
+}
+
+/** `statements` with the read gate of each gated aggregate / resource the body
+ *  reads put ahead of it, once, unless a leading `requires` already is it.
+ *  Returns the same array when nothing is owed. */
+function gatedStatements(
+  statements: WorkflowStmtIR[],
+  byAggregate: ReadonlyMap<string, PolicyReadGateIR>,
+  read?: string,
+): WorkflowStmtIR[] {
   const leading: WorkflowStmtIR[] = [];
-  for (const st of h.statements) {
+  for (const st of statements) {
     if (st.kind !== "requires") break;
     leading.push(st);
   }
   const gates: WorkflowStmtIR[] = [];
-  for (const agg of [...handlerReadAggregates(h.statements), ...bodyReadResources(h.statements)]) {
+  for (const agg of [...handlerReadAggregates(statements), ...bodyReadResources(statements)]) {
     const rule = byAggregate.get(agg);
     if (!rule) continue;
     if (leading.some((st) => st.kind === "requires" && sameExpr(st.expr, rule.gate))) continue;
@@ -165,7 +177,39 @@ function withReadGates<H extends QueryHandlerIR | CommandHandlerIR>(
       readGateOf: agg,
     });
   }
-  return gates.length === 0 ? h : { ...h, statements: [...gates, ...h.statements] };
+  return gates.length === 0 ? statements : [...gates, ...statements];
+}
+
+/** The workflow twin of the handler gates: every command-triggered `create` is
+ *  a caller's own route, so it refuses whoever `policy { read X requires … }`
+ *  refuses before it reads X.  An event-triggered `create` or an `on(…)`
+ *  reactor runs as the system principal on an event and is left alone.  The
+ *  deprecated `statements` facade (the primary create's body) follows its
+ *  create. */
+export function applyWorkflowReadGates(
+  workflows: WorkflowIR[],
+  gates: PolicyReadGateIR[] | undefined,
+): WorkflowIR[] {
+  if (!gates || gates.length === 0) return workflows;
+  const byAggregate = new Map<string, PolicyReadGateIR>();
+  for (const g of gates) if (!byAggregate.has(g.aggregate)) byAggregate.set(g.aggregate, g);
+  return workflows.map((wf) => {
+    let changed = false;
+    const creates = wf.creates.map((c) => {
+      if (c.triggerKind !== "command") return c;
+      const statements = gatedStatements(c.statements, byAggregate);
+      if (statements === c.statements) return c;
+      changed = true;
+      return { ...c, statements };
+    });
+    if (!changed) return wf;
+    const primary = wf.creates.find((c) => c.name === null) ?? wf.creates[0];
+    const facade =
+      primary && primary.triggerKind === "command"
+        ? gatedStatements(wf.statements, byAggregate)
+        : wf.statements;
+    return { ...wf, creates, statements: facade };
+  });
 }
 
 /** Put the aggregate's `policy { read X requires … }` gate ahead of every

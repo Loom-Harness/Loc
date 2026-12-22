@@ -257,6 +257,12 @@ export const messages = {
    *  value fail to load on every backend and cannot be updated — so `ddd
    *  migrate add` refuses it (breaking-for-data) until a declared rename, a
    *  `sql` step or `--allow-destructive` accounts for it. */
+  /** A change to a stored event (the history of an event-sourced aggregate or
+   *  workflow) under which payloads already in the log no longer read. */
+  "loom.migration-stored-event": (p: { module: unknown; changes: unknown }) =>
+    `migration for module "${p.module}" changes stored events so that the event log no longer reads:\n${p.changes}\n` +
+    `Events in the log are never rewritten: a new field must be optional or have a default, and any other change takes a new event name, with the old event still declared and applied. ` +
+    `Only when no log can hold the old shape, record it with \`ddd migrate add <name> <file.ddd> --allow-destructive\`.`,
   "loom.migration-enum-narrowed": (p: {
     module: unknown;
     enumName: unknown;
