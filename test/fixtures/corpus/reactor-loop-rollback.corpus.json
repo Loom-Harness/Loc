@@ -2,12 +2,5 @@
   "title": "a reactor whose loop saves a row per iteration and then fails on a later row leaves none of its effects",
   "doc": "workflow",
   "backends": "ALL",
-  "note": "Gate for D-REACTION-TX (docs/decisions).  A reactor body is one transaction on every backend, whether or not the event was claimed in the consumer inbox: a writing loop that fails part-way keeps none of its saves, in an event-started `create` and in an `on` reactor of a started workflow.",
-  "typing": {
-    "unknown{no-rule}": {
-      "n": 2,
-      "why": "the `page: { offset, limit }` object literals of the two paged repository reads: the pass has no rule for them",
-      "issue": "#5931"
-    }
-  }
+  "note": "Gate for D-REACTION-TX (docs/decisions).  A reactor body is one transaction on every backend, whether or not the event was claimed in the consumer inbox: a writing loop that fails part-way keeps none of its saves, in an event-started `create` and in an `on` reactor of a started workflow."
 }

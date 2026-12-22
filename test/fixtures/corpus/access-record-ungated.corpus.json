@@ -15,7 +15,7 @@
     "unknown{no-rule}": {
       "n": 2,
       "why": "the two seed rows (`Org acme`, `Org globex`): the pass has no rule for a seed row",
-      "issue": "#5931"
+      "issue": "#6425"
     }
   },
   "authzLadder": {

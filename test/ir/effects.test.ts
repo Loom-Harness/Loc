@@ -38,6 +38,7 @@ function src(members: string): string {
         name: string
         count: int
         operation bump() { count := count + 1 }
+        destroy { }
       }
       event Bumped { item: Item id }
       criterion Busy of Item = count > 10

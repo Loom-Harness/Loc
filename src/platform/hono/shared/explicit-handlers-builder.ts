@@ -239,6 +239,7 @@ import {
   NO_CROSS_ORG,
   readRepoResolver,
   renderExprWithParams,
+  repoHandles,
 } from "./workflow-builder.js";
 import type { SentRecord } from "./workflow-send-builder.js";
 
@@ -1207,7 +1208,8 @@ function emitRouteHandlerBody(
     hasReturn && h.returnValue ? [h.returnValue] : [],
     ctx,
   );
-  const repoVarByAgg = new Map(repos.map((r) => [r.aggName, DOMAIN_NAMES.ts.stem(r.repoName)]));
+  const handleOf = repoHandles([h.statements], h.params);
+  const repoVarByAgg = new Map(repos.map((r) => [r.aggName, handleOf(r.repoName)]));
   if (er) {
     const onlyParam = materialised.length === 1 ? materialised[0] : undefined;
     const recordParam = onlyParam?.kind === "record" ? h.params[0]!.type : undefined;
@@ -1284,7 +1286,7 @@ function emitRouteHandlerBody(
   const dispatchEmits = hasEmit ? [dispatchWorkflowEvents("    ", routeCrossOrg.size > 0)] : [];
   for (const r of repos) {
     out.push(
-      `    const ${DOMAIN_NAMES.ts.stem(r.repoName)} = new ${r.aggName}Repository(${handle}, ${dispatcher});`,
+      `    const ${handleOf(r.repoName)} = new ${r.aggName}Repository(${handle}, ${dispatcher});`,
     );
   }
   // A handler that returns a domain aggregate projects it to its wire shape via
@@ -1296,13 +1298,13 @@ function emitRouteHandlerBody(
   if (ret) {
     retRepoVar = repoVarByAgg.get(ret.agg);
     if (!retRepoVar) {
-      retRepoVar = DOMAIN_NAMES.ts.stem(repositoryName(ret.agg));
+      retRepoVar = handleOf(repositoryName(ret.agg));
       out.push(`    const ${retRepoVar} = new ${ret.agg}Repository(${handle}, ${dispatcher});`);
     }
   }
   // Load → mutate → save body, rendered through the shared Hono workflow stmt
   // target (handlers carry no `this` state, so the default `thisName` is inert).
-  const readRepoArgs = readRepoResolver(ctx);
+  const readRepoArgs = readRepoResolver(ctx, handleOf);
   const historyScope = { handle, repoVarByAgg, usingMikro };
   const announcer = handlerAnnouncer(ctx, h.savesAtExit, historyScope);
   const chunks = renderWorkflowStmtChunks(
@@ -1328,6 +1330,7 @@ function emitRouteHandlerBody(
           handle,
           hostPrincipal,
           routeCrossOrg,
+          handleOf,
         ),
       ),
     ),
@@ -1355,8 +1358,7 @@ function emitRouteHandlerBody(
       announcer,
       historyScope,
       ctx,
-      (save) =>
-        `await ${DOMAIN_NAMES.ts.stem(save.repoName)}.save(${DOMAIN_NAMES.ts.binding(save.name)});`,
+      (save) => `await ${handleOf(save.repoName)}.save(${DOMAIN_NAMES.ts.binding(save.name)});`,
     ),
   );
   if (hasReturn) {
@@ -1662,7 +1664,8 @@ function entryHandlerBody(
       all.push({ aggName: arm.name, repoName: repositoryName(arm.name) });
     }
   }
-  const repoVarByAgg = new Map(all.map((r) => [r.aggName, DOMAIN_NAMES.ts.stem(r.repoName)]));
+  const handleOf = repoHandles([h.statements], h.params);
+  const repoVarByAgg = new Map(all.map((r) => [r.aggName, handleOf(r.repoName)]));
   const hasEmit = workflowEmits(h.statements).length > 0;
   out.push(`    let handlerResult!: { type: string } & Record<string, unknown>;`);
   out.push(`    const __rollback = new Error("expected failure");`);
@@ -1671,11 +1674,9 @@ function entryHandlerBody(
   out.push(`    try {`);
   out.push(`      await db.${usingMikro ? "transactional" : "transaction"}(async (tx) => {`);
   for (const r of all) {
-    out.push(
-      `        const ${DOMAIN_NAMES.ts.stem(r.repoName)} = new ${r.aggName}Repository(tx, __deferred);`,
-    );
+    out.push(`        const ${handleOf(r.repoName)} = new ${r.aggName}Repository(tx, __deferred);`);
   }
-  const readRepoArgs = readRepoResolver(ctx);
+  const readRepoArgs = readRepoResolver(ctx, handleOf);
   const scope = handlerScope(
     h,
     (ctx.queryHandlers ?? []).includes(h as QueryHandlerIR) ? "query" : "command",
@@ -1702,6 +1703,7 @@ function entryHandlerBody(
           undefined,
           principal,
           crossOrg,
+          handleOf,
         ),
       ),
     ),
@@ -1729,8 +1731,7 @@ function entryHandlerBody(
       announcer,
       historyScope,
       ctx,
-      (save) =>
-        `await ${DOMAIN_NAMES.ts.stem(save.repoName)}.save(${DOMAIN_NAMES.ts.binding(save.name)});`,
+      (save) => `await ${handleOf(save.repoName)}.save(${DOMAIN_NAMES.ts.binding(save.name)});`,
     ),
   );
   const errorTest = entryErrorTags(er)

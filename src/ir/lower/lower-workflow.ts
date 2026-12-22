@@ -107,7 +107,6 @@ import {
   lowerApply,
   lowerField,
   lowerFunction,
-  plural,
 } from "./lower-members.js";
 import { lowerSendFields, lowerSendResult, sendContext } from "./lower-send.js";
 import { emitEventOf, matchStmtHasElse } from "./lower-stmt.js";
@@ -1260,7 +1259,7 @@ function lowerWorkflowStatementInner(
           ? {
               name: arm.binding,
               aggName: varType.name,
-              repoName: repoForAgg.get(varType.name) ?? plural(varType.name),
+              repoName: repoForAgg.get(varType.name) ?? repositoryName(varType.name),
             }
           : undefined;
       const isError = isErrorVariantTag(variantTag(varType), env);

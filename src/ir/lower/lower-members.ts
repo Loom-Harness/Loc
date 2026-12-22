@@ -609,7 +609,7 @@ export function ifBranchSaves(
   for (const name of new Set([...opCallTargets, ...serviceMutated])) {
     const aggName = outerAgg(name);
     if (!aggName || saves.some((s) => s.name === name)) continue;
-    saves.push({ name, aggName, repoName: repoForAgg.get(aggName) ?? plural(aggName) });
+    saves.push({ name, aggName, repoName: repoForAgg.get(aggName) ?? repositoryName(aggName) });
   }
   return saves;
 }
