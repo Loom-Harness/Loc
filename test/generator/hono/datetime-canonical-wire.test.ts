@@ -26,7 +26,6 @@
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
-import { nodeFile } from "../../_helpers/node-layout.js";
 
 const SOURCE = `
 system W {
