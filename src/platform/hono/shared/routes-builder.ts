@@ -150,7 +150,6 @@ import type {
   ValueObjectIR,
 } from "../../../ir/types/loom-ir.js";
 import {
-  aggregateUsesMoneyDeep,
   exprUsesCurrentUser,
   findGateUsesCurrentUser,
   findUsesCurrentUser,
@@ -262,6 +261,7 @@ const PROBLEM_IMPORT_PLACEHOLDER = "/* __LOOM_PROBLEM_IMPORT__ */";
  *  from a predicate about what the body ought to contain — the only form of the
  *  claim that a new render site cannot falsify. */
 const DECIMAL_IMPORT_PLACEHOLDER = "/* __LOOM_DECIMAL_IMPORT__ */";
+const MONEY_SCHEMA_IMPORT_PLACEHOLDER = "/* __LOOM_MONEY_SCHEMA_IMPORT__ */";
 
 /** Transaction wrapper for the audit / provenance history flush.  drizzle:
  *  `db.transaction`; mikroorm: the EntityManager's `db.transactional` (which
@@ -565,13 +565,10 @@ export function buildRoutesFile(
   // Emitted first so the header keeps Biome's import order (a package
   // specifier sorts ahead of the relative `../lib/schemas` below it).
   lines.push(DECIMAL_IMPORT_PLACEHOLDER);
-  if (aggregateUsesMoneyDeep(agg, valueObjectPool(ctx))) {
-    // Money crosses the wire through `moneySchema`, whose parse output is a
-    // `Decimal`; the routes consume that by type inference.  This import is
-    // about the SCHEMA, and is why the file used to get away with never
-    // importing the class itself.
-    lines.push(`import { moneySchema } from "${NODE_MODULES.libSchemas}";`);
-  }
+  // Money crosses the wire through `moneySchema`.  Deferred like the class: a
+  // value object only a return type carries declares it too, so the line is
+  // decided from the assembled body.
+  lines.push(MONEY_SCHEMA_IMPORT_PLACEHOLDER);
   lines.push(`import { OpenAPIHono, createRoute, z } from "@hono/zod-openapi";`);
   // Deferred: `requireJsonContentType` joins the named imports only when this
   // router actually emits a body-carrying route (an aggregate with neither a
@@ -1614,7 +1611,13 @@ export function buildRoutesFile(
       PROBLEM_IMPORT_PLACEHOLDER,
       `import { ${problemNamed.join(", ")} } from "${NODE_MODULES.problemDetails}";`,
     )
-    .replace(`${DECIMAL_IMPORT_PLACEHOLDER}\n`, decimalImport);
+    .replace(`${DECIMAL_IMPORT_PLACEHOLDER}\n`, decimalImport)
+    .replace(
+      `${MONEY_SCHEMA_IMPORT_PLACEHOLDER}\n`,
+      /(?<!\.)\bmoneySchema\b/.test(assembledScan)
+        ? `import { moneySchema } from "${NODE_MODULES.libSchemas}";\n`
+        : "",
+    );
   // Patch the deferred VO import: keep only names the body actually
   // references; tag each as `type` unless the body constructs it via
   // `new <Vo>(`.

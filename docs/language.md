@@ -2222,7 +2222,8 @@ The validator runs after parsing and reports errors for:
   and a construction that omits a **required** field — a declared `Property` that
   is non-optional, has no `= default`, and isn't `provenanced`
   (`loom.construction-missing-field`; `contains` members auto-default to empty,
-  so they're never required).
+  so they're never required). An omitted **optional** (`T?`) field is `null`,
+  and travels on the wire as an explicit `null`; in a `command` it stays absent.
 - **Call arguments** — an operation / function call with the wrong number of
   arguments (`loom.call-arg-count`) or a wrong-typed argument
   (`loom.call-arg-type`), at both statement position (`bump(a)`, `o.bump(a)`) and

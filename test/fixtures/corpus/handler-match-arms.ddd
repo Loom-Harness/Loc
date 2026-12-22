@@ -3,15 +3,24 @@
 // mapped status (rolling the command back), a success arm as its tagged value.
 // The match must not be tagged with the FIRST arm's variant, which answered
 // every call as the error.
+//
+// A record construction may leave an optional field out: the field travels as
+// an explicit `null`, in a payload, a response, an error and a value object.
 system HandlerMatchArms {
   subdomain Shop {
     context Stock has handlers {
-      error OutOfStock { code: string }
-      payload Reserved { code: string, left: int }
+      error OutOfStock { code: string, retryAfter: int? }
+      valueObject Slot { aisle: string, shelf: int? }
+      payload Reserved { code: string, left: int, note: string?, slot: Slot? }
+      // `Price` is carried only by a return type, never by a field of `Item`.
+      valueObject Price { amount: money }
+      response Shelf { slot: Slot, note: string?, price: Price? }
       command CheckStockCommand { code: string, wanted: int }
       aggregate Item {
         code: string
         create(code: string) { code := code }
+        operation hold(): Reserved or OutOfStock { return Reserved { code: code, left: 1 } }
+        operation place(): Shelf or OutOfStock { return Shelf { slot: Slot { aisle: code } } }
       }
       commandHandler CheckStock(cmd: CheckStockCommand): int or OutOfStock {
         return match {
@@ -59,5 +68,17 @@ system HandlerMatchArms {
     let item = api.items.create({ code: "A" })
     expect(api.items.getById(item).code).toBe("A")
     expect(api.items.all().items.length).toBe(1)
+
+    // Omitted optional fields are on the wire, holding null.
+    let held = api.items.hold(item)
+    expect(held.type).toBe("Reserved")
+    expect(held.left).toBe(1)
+    expect(held.note).toBeNull()
+    expect(held.slot).toBeNull()
+    let placed = api.items.place(item)
+    expect(placed.slot.aisle).toBe("A")
+    expect(placed.slot.shelf).toBeNull()
+    expect(placed.note).toBeNull()
+    expect(placed.price).toBeNull()
   }
 }

@@ -22,8 +22,10 @@
         "detail": "Out Of Stock",
         "instance": "/api/check/A",
         "params": {
-          "code": "A"
+          "code": "A",
+          "retryAfter": null
         },
+        "retryAfter": null,
         "status": 409,
         "title": "Out Of Stock",
         "type": "/errors/out-of-stock"
@@ -37,6 +39,8 @@
       "body": {
         "code": "A",
         "left": 3,
+        "note": null,
+        "slot": null,
         "type": "Reserved"
       }
     },
@@ -48,6 +52,8 @@
       "body": {
         "code": "A",
         "left": 1,
+        "note": null,
+        "slot": null,
         "type": "Reserved"
       }
     },
@@ -61,8 +67,10 @@
         "detail": "Out Of Stock",
         "instance": "/api/probe/A/{id}",
         "params": {
-          "code": "A"
+          "code": "A",
+          "retryAfter": null
         },
+        "retryAfter": null,
         "status": 409,
         "title": "Out Of Stock",
         "type": "/errors/out-of-stock"
@@ -109,6 +117,34 @@
     },
     {
       "seq": 8,
+      "method": "POST",
+      "path": "/api/items/{id}/hold",
+      "status": 200,
+      "body": {
+        "code": "A",
+        "left": 1,
+        "note": null,
+        "slot": null,
+        "type": "Reserved"
+      }
+    },
+    {
+      "seq": 9,
+      "method": "POST",
+      "path": "/api/items/{id}/place",
+      "status": 200,
+      "body": {
+        "note": null,
+        "price": null,
+        "slot": {
+          "aisle": "A",
+          "shelf": null
+        },
+        "type": "Shelf"
+      }
+    },
+    {
+      "seq": 10,
       "method": "PATCH",
       "path": "/api/items",
       "status": 405,
@@ -122,7 +158,7 @@
       }
     },
     {
-      "seq": 9,
+      "seq": 11,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -136,7 +172,7 @@
       }
     },
     {
-      "seq": 10,
+      "seq": 12,
       "method": "POST",
       "path": "/api/items",
       "status": 400,
@@ -146,6 +182,57 @@
         "instance": "/api/items",
         "status": 400,
         "title": "Bad Request",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 13,
+      "method": "POST",
+      "path": "/api/items/{id}/hold",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Item {id} not found",
+        "instance": "/api/items/{id}/hold",
+        "params": {
+          "type": "Stock.Item"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 14,
+      "method": "POST",
+      "path": "/api/items/{id}/hold",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Item {id} not found",
+        "instance": "/api/items/{id}/hold",
+        "params": {
+          "type": "Stock.Item"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 15,
+      "method": "POST",
+      "path": "/api/items/{id}/hold",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Item {id} not found",
+        "instance": "/api/items/{id}/hold",
+        "params": {
+          "type": "Stock.Item"
+        },
+        "status": 404,
+        "title": "Not Found",
         "type": "about:blank"
       }
     }

@@ -2122,6 +2122,15 @@ function lowerBuilderCall(expr: BuilderCall, env: Env): ExprIR {
     const fields = expr.entries
       .filter((e) => e.name !== undefined)
       .map((e) => ({ name: e.name as string, value: lowerExpr(e.value, env) }));
+    // An optional field the construction leaves out is an explicit `null`, as
+    // in a value object or an `emit`: the record type declares the field and
+    // the wire carries the key.  A `command` keeps it absent: absence is what a
+    // partial update reads as "keep the stored value", and `null` as "clear".
+    const given = new Set(fields.map((f) => f.name));
+    for (const f of payload.fields) {
+      if (payload.kind !== "command" && f.type.optional && !given.has(f.name))
+        fields.push({ name: f.name, value: lit("null", "null") });
+    }
     return { kind: "object", fields };
   }
   const call = lowerBuilderCallAsCall(expr, env, name, "free");
