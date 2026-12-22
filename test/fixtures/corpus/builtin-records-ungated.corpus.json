@@ -1,0 +1,45 @@
+{
+  "title": "The built-ins `DeadLetter` and `AuditEntry` before their gates — every read is refused (403) until a `policy` line gates it",
+  "doc": "language",
+  "backends": [
+    "node"
+  ],
+  "note": "The frozen backends refuse a context that names the built-in `AuditEntry` with `loom.target-frozen-unsupported`.",
+  "frozenRefused": [
+    "dotnet",
+    "java",
+    "python",
+    "vanilla"
+  ],
+  "authzLadder": {
+    "//": "No gate names who may read either record, so both harness principals are refused every read.",
+    "seed": {
+      "path": "/api/notes",
+      "body": {
+        "body": "ladder"
+      }
+    },
+    "gated": [
+      { "label": "dead-letter list read", "method": "GET", "path": "/api/dead_letters" },
+      { "label": "dead-letter handler read", "method": "GET", "path": "/api/ops/stuck" },
+      {
+        "label": "dead-letter by-id read, a missing id: the gate runs before the load",
+        "method": "GET",
+        "path": "/api/dead_letters/00000000-0000-4000-8000-0000000000a1"
+      },
+      { "label": "audit trail list read", "method": "GET", "path": "/api/audit_entries" },
+      { "label": "audit trail handler read", "method": "GET", "path": "/api/audit/trail" },
+      {
+        "label": "audit trail by-id read, a missing id: the gate runs before the load",
+        "method": "GET",
+        "path": "/api/audit_entries/00000000-0000-4000-8000-0000000000a1"
+      }
+    ],
+    "arms": {
+      "anonymous": null,
+      "unauthorized": 403,
+      "authorized": 403
+    },
+    "anonymousNote": "dev-stub verifier accepts every request — no anonymous caller exists"
+  }
+}

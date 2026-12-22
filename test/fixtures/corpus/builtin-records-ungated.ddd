@@ -1,0 +1,54 @@
+// The built-in `DeadLetter` and `AuditEntry` before their gates — every read is
+// refused (403) until a `policy { read <Name> requires … }` line names who may
+// read it, with no `enforcement:` set.  `audit-entry-store.ddd` and
+// `test/behavioral/dead-letters.ddd` are the gated forms.
+system UngatedBuiltinRecords {
+  roles { agent }
+  user { id: string  role: string }
+  subdomain Ops {
+    context Vault has handlers {
+      aggregate Note has crud {
+        body: string
+        operation file() {
+          emit NoteFiled { note: id }
+        }
+      }
+      event NoteFiled { note: Note id }
+      channel Filing { carries: NoteFiled  delivery: queue  retention: work }
+      workflow Archive {
+        noteId: Note id
+        create(e: NoteFiled) by e.note { noteId := e.note }
+      }
+      queryHandler Stuck(): DeadLetter paged {
+        let r = DeadLetter.all()
+        return r
+      }
+      queryHandler Trail(): AuditEntryResponse paged {
+        let r = AuditEntries.all()
+        return r
+      }
+    }
+  }
+  api OpsApi has routes(of: Ops) {
+    route GET "/audit/trail" -> Vault.Trail
+    route GET "/ops/stuck" -> Vault.Stuck
+  }
+  storage pg { type: postgres }
+  resource vaultState { for: Vault, kind: state, use: pg }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Vault]
+    dataSources: [vaultState]
+    serves: OpsApi
+    port: 4000
+    auth: required
+  }
+
+  test e2e "no one reads a built-in record before a gate names who may" against d {
+    let n = api.notes.create({ body: "first" })
+    api.notes.file(n)
+    expect(api.notes.getById(n).body).toBe("first")
+    expect(api.vault.stuck()).toThrow(403)
+    expect(api.vault.trail()).toThrow(403)
+  }
+}
