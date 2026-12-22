@@ -1369,6 +1369,27 @@ function renderKeycloakRealm(sys: SystemIR): string {
       : {}),
   }));
 
+  // A registered person has no attributes, and the verifier refuses a token
+  // without a required claim (401), so the realm's default group carries them:
+  // a user-attribute mapper reads a group's attribute when the user has none.
+  // Its `role` is outside every catalogue, so it grants nothing; arrays of
+  // authority are not in `demoAttributes` at all.
+  const registered =
+    roleUsers.length > 0 && Object.keys(demoAttributes).length > 0
+      ? {
+          groups: [
+            {
+              name: "registered",
+              attributes: {
+                ...demoAttributes,
+                ...("role" in demoAttributes ? { role: ["none"] } : {}),
+              },
+            },
+          ],
+          defaultGroups: ["/registered"],
+        }
+      : {};
+
   const clientMappers = [...audienceMappers, ...claimMappers];
   const doc = {
     realm,
@@ -1376,6 +1397,7 @@ function renderKeycloakRealm(sys: SystemIR): string {
     // A model with a role catalogue lets a new person register: the roles it
     // names are what an invite hands them.
     ...(roleUsers.length > 0 ? { registrationAllowed: true } : {}),
+    ...registered,
     sslRequired: "none",
     // `offline_access` is declared and granted because the generated handshake
     // ASKS FOR IT, unconditionally, on every backend (`auth-emit.ts`: "add it
