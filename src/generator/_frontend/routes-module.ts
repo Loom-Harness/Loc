@@ -29,18 +29,24 @@ export function routeHookName(operationId: string): string {
   return `use${upperFirst(operationId)}`;
 }
 
-/** `exports` maps each schema name to the module (`./order`) that exports it. */
+/** `exports` maps each schema name to the module (`./order`) that exports it;
+ *  `listSchemas` names the ones that are themselves arrays. */
 export function buildRoutesApiModule(
   reads: readonly RouteRead[],
   exports: ReadonlyMap<string, string>,
-  options: { queryPackage?: string } = {},
+  options: { queryPackage?: string; listSchemas?: ReadonlySet<string> } = {},
 ): string {
   const queryPackage = options.queryPackage ?? "@tanstack/react-query";
   const body: string[] = [];
   const needed = new Map<string, Set<string>>();
   let usesSeg = false;
   for (const r of reads) {
-    const schema = zodForResponse(r.returnType, false);
+    // A list-shaped projection's `<P>Response` is already the array, where
+    // every other `<X>Response` names one row.
+    let schema = zodForResponse(r.returnType, false);
+    for (const name of options.listSchemas ?? []) {
+      schema = schema.replaceAll(`z.array(${name})`, name);
+    }
     for (const name of schema.match(
       new RegExp(`\\b(?:[A-Z]\\w*(?:Schema|Response)|${AUDIT_ENTRY_TYPE})\\b`, "g"),
     ) ?? []) {

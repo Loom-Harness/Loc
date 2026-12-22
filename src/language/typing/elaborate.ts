@@ -208,7 +208,7 @@ import {
   provenanceLineage,
 } from "./e2e-wire.js";
 import { primitiveFieldType } from "./primitive-fields.js";
-import { astProjectionReadShape, astProjectionWireShape } from "./projection-shape.js";
+import { astProjectionReadShape } from "./projection-shape.js";
 import { qualifiedOutOfScopePolicyCall } from "./qualified-policy.js";
 import { isPrim, PAGED_META, type RecordShape, Ty, wireOf } from "./ty.js";
 
@@ -1471,7 +1471,7 @@ export class Elaborator {
       const p = named.projection;
       const row = Ty.record({ of: "projection", ref: p });
       if (verb === "byKey") return wireOf(row);
-      return wireOf(astProjectionWireShape(p) === "one" ? row : Ty.array(row));
+      return wireOf(astProjectionReadShape(p) === "one" ? row : Ty.array(row));
     }
     const target = named.aggregate;
     if (target) {
