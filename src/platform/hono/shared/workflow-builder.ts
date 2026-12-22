@@ -395,7 +395,7 @@ export function startUsesUser(
   const wf = start.body;
   return (
     workflowNeedsCurrentUser(wf, ctx) ||
-    bodyCallGatesUseCurrentUser(wf.statements, ctx, "in-process") ||
+    bodyCallGatesUseCurrentUser(wf.statements, ctx, "start") ||
     bodyCreatesNeedCurrentUser(wf.statements, ctx) ||
     sendsNeedUser(wf.statements, records)
   );
@@ -1502,7 +1502,7 @@ function emitWorkflowRoute(
   // itself never names it.
   if (
     workflowNeedsCurrentUser(wf, ctx) ||
-    bodyCallGatesUseCurrentUser(wf.statements, ctx, "in-process") ||
+    bodyCallGatesUseCurrentUser(wf.statements, ctx, "start") ||
     bodyCreatesNeedCurrentUser(wf.statements, ctx) ||
     sendsNeedUser(wf.statements, records)
   ) {
@@ -1763,7 +1763,7 @@ function emitWorkflowRoute(
     wf.statements,
     honoWorkflowStmtTarget(
       ctx,
-      bodyGatePlan(wf.statements, ctx, "in-process"),
+      bodyGatePlan(wf.statements, ctx, "start"),
       paramExprs,
       byIdLoadScope("workflow"),
       wfThis,

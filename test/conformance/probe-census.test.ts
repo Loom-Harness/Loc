@@ -127,8 +127,10 @@ const RULE_KINDS: readonly RuleKind[] = [
  *  probe needing a member is reported "no invite route": tenant-membership,
  *  support-cause and effective-permissions add twenty-nine that way, and
  *  registry-founded, which names one, gives six back.  The member model of the
- *  exit proof (`member-model.ts`) is where those gates are driven. */
-const NOT_PROBED_CEILING = 470;
+ *  exit proof (`member-model.ts`) is where those gates are driven.  One is workflow-create-gate's `Both` start,
+ *  whose own gate and whose create's gate name different roles, so no claim
+ *  values satisfy both; its `test e2e` drives the refusal. */
+const NOT_PROBED_CEILING = 471;
 
 describe("probe decision tables", () => {
   it("decide every entry kind, gate rung, mask point and row-scope route", () => {

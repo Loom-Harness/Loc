@@ -480,12 +480,17 @@ export function rungsOrdered(rungs: readonly EntryRung[]): boolean {
  *  - `request` — a command or query handler: the body a route (or a `send`)
  *    dispatches, so the caller of the handler is the caller the aggregate's
  *    `requires` gates authorize;
- *  - `in-process` — a workflow or reactor body: a create runs no lifecycle
- *    gate (the domain creates on its own behalf), while an operation's gates
- *    and a destroy's do (a workflow changes or removes the row the caller, or
- *    the system principal, asked it to, and the hoist must not drop the
- *    check). */
-export type CallDoor = "request" | "in-process";
+ *  - `start` — a workflow's command-triggered start: the caller who starts the
+ *    workflow is the caller its creates, operation calls and destroys are
+ *    authorized against.  It hoists nothing and runs no read gates of its own;
+ *    it differs from `in-process` only in a create's gates.  A start that a
+ *    `send` dispatches runs as the sender's principal, a reactor's system
+ *    principal included;
+ *  - `in-process` — a reactor, event-start or timer body: a create runs no
+ *    lifecycle gate (the domain creates on its own behalf), while an
+ *    operation's gates and a destroy's do (the body changes or removes a row
+ *    as the system principal, and the hoist must not drop the check). */
+export type CallDoor = "request" | "start" | "in-process";
 
 /** What a request-door body answers: a `queryHandler` serves a read, the twin
  *  of the derived `GET` routes; a `commandHandler` serves a write, the twin of
@@ -558,8 +563,8 @@ function callAggregate(
  *  aggregate, in ladder order — empty for any other statement.
  *
  *  - `a.op(…)` → the operation's hoisted gates, at either door;
- *  - `let o = Agg.create(…)` → the canonical create's gates at the request
- *    door, as `POST /api/<aggs>` runs them (an event-sourced create's gates
+ *  - `let o = Agg.create(…)` → the canonical create's gates at the request and
+ *    start doors, as `POST /api/<aggs>` runs them (an event-sourced create's gates
  *    run in its creation fold, not at the caller);
  *  - `Repo.remove(o)` → the canonical destroy's gates at either door, as
  *    `DELETE /{id}` runs them: the row-independent rung, then the row-reading
@@ -581,7 +586,7 @@ export function callGates(
     }
     case "factory-let": {
       const agg = callAggregate(ctx, stmt);
-      if (door !== "request" || !agg || agg.persistedAs === "eventLog") return [];
+      if (door === "in-process" || !agg || agg.persistedAs === "eventLog") return [];
       return ladderGates(createLadder(canonicalCreate(agg)), "requires");
     }
     case "repo-delete": {

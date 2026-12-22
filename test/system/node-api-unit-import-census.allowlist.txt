@@ -1410,6 +1410,13 @@ workflow-command-payload.ddd d/claims-api/claim.routes.ts repository claims/clai
 workflow-command-payload.ddd d/claims-api/routes.ts host-schema host/schema
 workflow-command-payload.ddd d/claims-api/routes.ts repository claims/cargo.repository
 workflow-command-payload.ddd d/claims-api/routes.ts repository claims/claim.repository
+workflow-create-gate.ddd d/desk-api/badge.routes.ts repository desk/badge.repository
+workflow-create-gate.ddd d/desk-api/grant.routes.ts repository desk/grant.repository
+workflow-create-gate.ddd d/desk-api/org.routes.ts repository desk/org.repository
+workflow-create-gate.ddd d/desk-api/routes.ts host-schema host/schema
+workflow-create-gate.ddd d/desk-api/routes.ts repository desk/badge.repository
+workflow-create-gate.ddd d/desk-api/routes.ts repository desk/grant.repository
+workflow-create-gate.ddd d/desk-api/routes.ts repository desk/org.repository
 workflow-create-result.ddd d/bank-api/account.routes.ts repository banking/account.repository
 workflow-create-result.ddd d/bank-api/customer.routes.ts repository banking/customer.repository
 workflow-create-result.ddd d/bank-api/routes.ts host-schema host/schema
