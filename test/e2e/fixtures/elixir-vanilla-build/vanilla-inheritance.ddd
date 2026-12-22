@@ -32,3 +32,12 @@ system Parties {
     port: 4000
   }
 }
+
+language Domain {
+  term Party { plural: Parties }
+  term Customer { plural: Customers }
+  term Vendor { plural: Vendors }
+  term Asset { plural: Assets }
+  term Machine { plural: Machines }
+  term Vehicle { plural: Vehicles }
+}

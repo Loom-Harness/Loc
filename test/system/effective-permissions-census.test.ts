@@ -4,8 +4,8 @@
 // role's grants off the catalogue has re-derived the rule: it asks
 // `effectivePermissions(sys)` instead.
 //
-// The only other readers are the IR types that declare the catalogue and the
-// lowering that builds it.
+// The only other readers are the IR types that declare the catalogue, the
+// lowering that builds it, and `role-names.ts`, which reads the names alone.
 
 import fs from "node:fs";
 import path from "node:path";
@@ -19,6 +19,7 @@ const SANCTIONED = new Set([
   "src/ir/types/system.ts",
   "src/ir/lower/lower.ts",
   "src/ir/lower/lower-permissions.ts",
+  "src/ir/util/role-names.ts",
 ]);
 
 // A read of the system's role catalogue (`sys.roles`, `system.roles ?? []`), or

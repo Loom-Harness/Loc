@@ -62,3 +62,13 @@ system DapperTphParts {
     port: 8080
   }
 }
+
+language Domain {
+  term Tag { plural: Tags }
+  term Party { plural: Parties }
+  term Customer { plural: Customers }
+  term Note { plural: Notes }
+  term Stamp { plural: Stamps }
+  term Profile { plural: Profiles }
+  term Vendor { plural: Vendors }
+}

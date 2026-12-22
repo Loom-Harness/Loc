@@ -60,3 +60,8 @@ system EmbTenancy {
     auth: required
   }
 }
+
+language Domain {
+  term Order { plural: Orders }
+  term Item { plural: Items }
+}

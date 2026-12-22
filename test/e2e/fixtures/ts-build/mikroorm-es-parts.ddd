@@ -29,3 +29,9 @@ system Warehouse {
     serves: CoreApi
 }
 }
+
+language Domain {
+  term Order { plural: Orders }
+  term Box { plural: Boxes }
+  term Item { plural: Items }
+}
