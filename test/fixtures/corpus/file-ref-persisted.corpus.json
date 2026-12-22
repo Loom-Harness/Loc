@@ -1,0 +1,15 @@
+{
+  "title": "a stored `File` value round-trips through the state table",
+  "doc": "resources",
+  "backends": [
+    "node"
+  ],
+  "apiCaller": {
+    "uncalled": {
+      "route:DELETE /api/attachments/{id}": "destroy"
+    },
+    "unattributed": [
+      "api.attachmentFiles.list (no such aggregate)"
+    ]
+  }
+}

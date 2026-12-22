@@ -435,6 +435,9 @@ field-mask.ddd d/staff-api/routes.ts repository staff/employee.repository
 file-download.ddd d/docs-api/attachment.routes.ts repository attachments/attachment.repository
 file-download.ddd d/docs-api/routes.ts host-schema host/schema
 file-download.ddd d/docs-api/routes.ts repository attachments/attachment.repository
+file-ref-persisted.ddd d/docs-api/attachment.routes.ts repository attachments/attachment.repository
+file-ref-persisted.ddd d/docs-api/routes.ts host-schema host/schema
+file-ref-persisted.ddd d/docs-api/routes.ts repository attachments/attachment.repository
 find-bypass.ddd d/orders-api/note.routes.ts repository orders/note.repository
 find-bypass.ddd d/orders-api/order.routes.ts repository orders/order.repository
 find-bypass.ddd d/orders-api/organization.routes.ts repository accounts/organization.repository
