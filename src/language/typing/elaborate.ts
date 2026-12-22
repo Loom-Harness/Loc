@@ -2912,7 +2912,7 @@ function arithmetic(a: Ty, b: Ty, op: string): Ty {
 }
 
 /** A typed operand's place in the Money algebra (`src/util/money-algebra.ts`). */
-function moneyOperand(t: Ty): MoneyOperand {
+export function moneyOperand(t: Ty): MoneyOperand {
   if (t.kind === "valueobject" && isMoneyName(t.name)) return "money";
   if (t.kind === "primitive" && MONEY_SCALARS.has(t.name)) return "scalar";
   return "other";

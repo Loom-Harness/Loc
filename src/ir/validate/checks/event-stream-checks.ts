@@ -9,9 +9,17 @@
 //
 //   loom.event-stream-read-placement  — the read stands outside that shape.
 //   loom.event-stream-not-event-sourced — the aggregate keeps no event stream.
+//
+// An event field's default is what a stored payload lacking the field reads
+// (`src/ir/plan/stored-events.ts`):
+//
+//   loom.event-default-unstored       — no log holds the event, so no read
+//                                       would ever use it.
+//   loom.event-default-not-constant   — it would read differently per replay.
 // ---------------------------------------------------------------------------
 
 import { diagMessage } from "../../../diagnostics/messages.js";
+import { isConstantDefault, storedEventNames } from "../../plan/stored-events.js";
 import { pagedReturn } from "../../stdlib/generics.js";
 import type { BoundedContextIR, WorkflowStmtIR } from "../../types/loom-ir.js";
 import { forEachContextExpr } from "../../util/model-exprs.js";
@@ -93,15 +101,15 @@ export function validateEventStreamReads(ctx: BoundedContextIR, diags: LoomDiagn
   });
 }
 
-/** `loom.applier-mask-unmasked-source` (warning) — an applier of an
- *  event-sourced aggregate assigns a `mask unless` state field from an event
- *  field that carries no mask.  The event's field answers in clear on the
- *  aggregate's event stream, so the masked value can be read or rebuilt there.
- *  Valid, so a warning; nothing is inferred onto the event field. */
+/** `loom.applier-mask-unmasked-source` — an applier of an event-sourced
+ *  aggregate assigns a `mask unless` state field from an event field that
+ *  carries no mask.  The event's field answers in clear on the aggregate's
+ *  event stream, so the masked value can be read or rebuilt there.  `exposed`
+ *  on the state field accepts it; nothing is inferred onto the event field. */
 export function validateApplierMaskSources(ctx: BoundedContextIR, diags: LoomDiagnostic[]): void {
   for (const agg of ctx.aggregates) {
     if (agg.persistedAs !== "eventLog") continue;
-    const masked = new Set(agg.fields.filter((f) => f.maskUnless).map((f) => f.name));
+    const masked = new Set(agg.fields.filter((f) => f.maskUnless && !f.exposed).map((f) => f.name));
     if (masked.size === 0) continue;
     for (const ap of agg.appliers) {
       const ev = ctx.events.find((e) => e.name === ap.event);
@@ -119,7 +127,7 @@ export function validateApplierMaskSources(ctx: BoundedContextIR, diags: LoomDia
             if (!unmasked.has(e.member) || reported.has(`${field}/${e.member}`)) return;
             reported.add(`${field}/${e.member}`);
             diags.push({
-              severity: "warning",
+              severity: "error",
               code: "loom.applier-mask-unmasked-source",
               message: diagMessage("loom.applier-mask-unmasked-source", {
                 aggregate: agg.name,
@@ -132,6 +140,34 @@ export function validateApplierMaskSources(ctx: BoundedContextIR, diags: LoomDia
             });
           });
         });
+    }
+  }
+}
+
+export function validateEventDefaults(ctx: BoundedContextIR, diags: LoomDiagnostic[]): void {
+  const stored = new Set(storedEventNames(ctx));
+  for (const e of ctx.events) {
+    for (const f of e.fields) {
+      if (!f.default) continue;
+      const source = `${ctx.name}/${e.name}.${f.name}`;
+      const origin = f.origin ?? e.origin ?? ctx.origin;
+      if (!stored.has(e.name)) {
+        diags.push({
+          severity: "error",
+          code: "loom.event-default-unstored",
+          message: diagMessage("loom.event-default-unstored", { event: e.name, field: f.name }),
+          source,
+          origin,
+        });
+      } else if (!isConstantDefault(f.default)) {
+        diags.push({
+          severity: "error",
+          code: "loom.event-default-not-constant",
+          message: diagMessage("loom.event-default-not-constant", { event: e.name, field: f.name }),
+          source,
+          origin,
+        });
+      }
     }
   }
 }

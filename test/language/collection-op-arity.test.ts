@@ -151,4 +151,9 @@ describe("collection-op signatures", () => {
         derived e: int[] = nums.map(x => x).sortBy(x => x, true).distinct().take(1).skip(0)`);
     expect(await codes(src)).toEqual([]);
   });
+
+  it("reports an argument that does not resolve at its own name only", async () => {
+    const found = await errors(model("derived d: int = tags.take(nope).count"));
+    expect(found.map((e) => e.message)).toEqual([expect.stringContaining("Unknown name 'nope'")]);
+  });
 });
