@@ -87,6 +87,7 @@ import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { handlerReadAggregates } from "../../src/ir/enrich/policy-read-gates.js";
+import { withoutBaseReadRoutes } from "../../src/ir/plan/base-reads.js";
 import { contextOperations } from "../../src/ir/plan/repo-polymorphic.js";
 import { routeContext, routeHandler } from "../../src/ir/plan/route-handler.js";
 import {
@@ -368,8 +369,9 @@ function surfacesOf(model: LoomModel): Surfaces {
     // Explicit handlers reach HTTP only through an `api { route … }` binding —
     // the route IS the reachability proof, exactly as `visibility === "public"`
     // is for an aggregate operation.
-    for (const api of sys.apis) {
-      for (const route of api.routes) {
+    for (const written of sys.apis) {
+      // A base read's route is the base reader's, listed with the derived reads.
+      for (const route of withoutBaseReadRoutes(written, [...ctxByName.values()]).routes) {
         const ctx = ctxByName.get(routeContext(route));
         if (!ctx || !served.has(ctx.name)) continue;
         const aggs = new Map(ctx.aggregates.map((a) => [a.name, a]));

@@ -101,11 +101,12 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   // endpoints a preset may leave unset, the auth preset name, the principal's
   // tenancy registry, the tenancy block's two bindings (a block may bind
   // neither, and a system may declare no block) and the membership entry's
-  // `inviteTtl:` (absent = the default lifetime), a timer's inert clauses, and a storage's instance /
+  // `inviteTtl:` (absent = the default lifetime) and `founderRole:` (absent =
+  // a founded org invites nobody), a timer's inert clauses, and a storage's instance /
   // connection (absent = derived by the orchestrator), the system's
   // `adapters` (absent when it declares none) and an adapter's `use:` storage
   // (absent when it reaches no `restApi`).
-  "system.ts": 33,
+  "system.ts": 34,
 
   // A requirement's long-form body: every key but `type` and `title` is
   // optional in the source.
