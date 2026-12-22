@@ -1,0 +1,71 @@
+// The compile sweeps as a gate: one shard of every sweep.
+//
+// A cell that validates clean must compile.  The exceptions are
+// `known-failures.ts`, and that list only shrinks: a cell that fails and is not
+// on it fails the gate, and so does a cell on it that no longer fails the way
+// its group says.
+//
+// What the sweeps cannot see: generated node code casts at its seams
+// (`as unknown as …`, `unknown` results), and `tsc` does not look behind a cast.
+// A cell that compiles is therefore not proof that the value is right, and the
+// sweeps undercount until the casts go.
+
+import { describe, expect, it } from "vitest";
+import {
+  type Cell,
+  nodeTypeCells,
+  principalCells,
+  reactTypeCells,
+  returnCells,
+  storageCells,
+} from "./axes.js";
+import { type Outcome, sweep, sweepNames } from "./harness.js";
+import { KNOWN_FAILURES } from "./known-failures.js";
+import { disagreements, expand } from "./register.js";
+
+/** An id's shard: stable when cells are added, so a failure keeps its job. */
+function shardOf(id: string, shards: number): number {
+  let h = 0;
+  for (const c of id) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  return h % shards;
+}
+
+export function describeCompileSweeps(shard: number, shards: number): void {
+  const mine = (id: string): boolean => shardOf(id, shards) === shard - 1;
+  const own = (...cells: Cell[][]): Cell[] => cells.flat().filter((c) => mine(c.id));
+
+  const agrees = (outcomes: readonly Outcome[]): void => {
+    // A sweep that compiles nothing would agree with an empty register.
+    const compiled = outcomes.filter((o) => o.verdict === "ok").length;
+    expect(compiled, "cells that compile").toBeGreaterThan(outcomes.length / 3);
+    expect(disagreements(outcomes, KNOWN_FAILURES)).toEqual([]);
+  };
+
+  describe.skipIf(process.env.LOOM_COMPILE_SWEEP !== "1")(
+    `what validates clean compiles (${shard} of ${shards})`,
+    () => {
+      it("node: types in positions, storage shapes, returns, currentUser", async () => {
+        agrees(
+          await sweep(
+            own(nodeTypeCells(), storageCells(), returnCells(), principalCells()),
+            "node",
+          ),
+        );
+      }, 900_000);
+
+      it("React on shadcn: types in the positions a page renders", async () => {
+        agrees(await sweep(own(reactTypeCells()), "react"));
+      }, 900_000);
+
+      it("node: an author's names against the emitters' own", async () => {
+        const known = KNOWN_FAILURES.flatMap((k) => k.cells.flatMap(expand));
+        agrees(
+          await sweepNames(
+            mine,
+            known.filter((id) => id.startsWith("name/")),
+          ),
+        );
+      }, 900_000);
+    },
+  );
+}

@@ -1,0 +1,259 @@
+// Cells that validate clean and do not compile, each group owned by an issue.
+//
+// The list only shrinks.  A fix deletes its group in the same change: a cell
+// that no longer fails the way its group says fails the gate.  A new failure is
+// fixed, or refused with a `loom.*` diagnostic, not added here.  A cell can be
+// in two groups when two defects meet in it.
+
+import type { KnownFailure } from "./register.js";
+
+export const KNOWN_FAILURES: readonly KnownFailure[] = [
+  // ── Node: a type in a position ──────────────────────────────────────────
+  {
+    issue: "#7864",
+    what: "a `File[]` read back from its column is `unknown[]`",
+    error: /repository\.ts:\d+ TS23(?:22|45) .*'unknown\[\]'/,
+    cells: [
+      "type/{aggregateField,partField,valueObjectField,payloadField,unionPayloadField,eventField}.File.list",
+      "type/{operationParam,operationReturn,createParam,domainService,functionAndDerived}.File.list",
+      "type/{workflowParam,commandField,handlerParam,handlerReturn,criterionParam}.File.list",
+      "type/{foldedProjection,queryProjection,workflowState}.File.list",
+      "storage/embedded.File.list",
+    ],
+  },
+  {
+    issue: "#7864",
+    what: "a list in a GET request is read off one query string value",
+    error: /routes\.ts:\d+ TS2339 Property 'map' does not exist on type 'string'/,
+    cells: ["type/{queryField,criterionParam}.*.list"],
+  },
+  {
+    issue: "#7864",
+    what: "a value object in a GET request is read off one query string value",
+    error: /routes\.ts:\d+ TS2339 Property '\w+' does not exist on type 'string'/,
+    cells: ["type/queryField.{vo,voMoney,voNest}.{plain,opt}"],
+  },
+  {
+    issue: "#7864",
+    what: "a criterion compares a list the aggregate's own table does not hold",
+    error: /repository\.ts:\d+ TS2339 Property 'f' does not exist on type 'PgTable/,
+    cells: ["type/criterionParam.{id,vo,voMoney,voNest}.list"],
+  },
+  {
+    issue: "#7864",
+    what: "a criterion compares a `money[]` or `decimal[]` column with numbers",
+    error: /repository\.ts:\d+ TS2769 /,
+    cells: ["type/criterionParam.{money,decimal}.list"],
+  },
+  {
+    issue: "#7864",
+    what: "an enum a relayed event carries is revived by a name nothing imports",
+    error: /host\/workflows\.ts:\d+ TS2304 Cannot find name 'Colour'/,
+    cells: ["type/foldedProjection.enum.{opt,list}", "type/foldedProjection.voNest.opt"],
+  },
+  {
+    issue: "#7864",
+    what: "a folded money value object is parsed by a schema nothing imports",
+    error: /host\/projections\.ts:\d+ TS2304 Cannot find name 'moneySchema'/,
+    cells: ["type/foldedProjection.{voMoney,voNest}.opt"],
+  },
+  {
+    issue: "#7864",
+    what: "a `money[]` or `decimal[]` state column takes strings and is given numbers",
+    error: /TS2322 Type '(?:Decimal|number)\[\]' is not assignable to type 'string\[\]'/,
+    cells: ["type/{foldedProjection,workflowState}.{money,decimal}.list"],
+  },
+  {
+    issue: "#7864",
+    what: "an optional money fold dereferences null",
+    error: /host\/projections\.ts:\d+ TS2531 /,
+    cells: ["type/foldedProjection.money.opt"],
+  },
+  {
+    issue: "#7864",
+    what: "workflow state of this type is not on the state a create builds",
+    error: /host\/workflows\.ts:\d+ TS2339 Property 'f' does not exist/,
+    cells: [
+      "type/workflowState.{money,decimal}.opt",
+      "type/workflowState.{vo,voMoney,voNest}.{plain,opt}",
+    ],
+  },
+
+  // ── Node: storage shapes ────────────────────────────────────────────────
+  {
+    issue: "#7864",
+    what: "an event-sourced aggregate casts a `File` payload it does not decode",
+    error: /repository\.ts:\d+ TS2352 /,
+    cells: ["storage/eventLog.File.{plain,list}"],
+  },
+  {
+    issue: "#7864",
+    what: "a document stores a `File` as a string",
+    error: /repository\.ts:\d+ TS2322 /,
+    cells: ["storage/document.File.*"],
+  },
+  {
+    issue: "#4321",
+    what: "a MikroORM `File` property is a string",
+    error: /repository\.ts:\d+ TS23(?:22|52) /,
+    cells: ["storage/mikroorm.File.*"],
+  },
+  {
+    issue: "#7864",
+    what: "a MikroORM `Colour[]` property is a `string[]`",
+    error: /repository\.ts:\d+ TS2322 Type 'string\[\]' is not assignable to type 'Colour\[\]'/,
+    cells: ["storage/mikroorm.enum.list"],
+  },
+  {
+    issue: "#7864",
+    what: "the MikroORM row hydrates a list column as its element type",
+    error: /host\/entities\.ts:\d+ TS23(?:58|67) /,
+    cells: ["storage/mikroorm.{datetime,bool}.list"],
+  },
+  {
+    issue: "#7794",
+    what: "a value-object list has no storage under this shape",
+    error: /repository\.ts:\d+ TS(?:18004|2345) /,
+    cells: ["storage/{embedded,mikroorm}.{vo,voMoney,voNest}.list"],
+  },
+
+  // ── Node: what an entry answers or receives ─────────────────────────────
+  {
+    issue: "#7444",
+    what: "a hand-written handler's stub names a record nothing declares",
+    error: /r-handler-impl\.ts:\d+ TS(?:2304|2552) /,
+    cells: [
+      "return/externHandler.{payload,payloadOptionalOmitted,payloadHoldingValues,aggregateResponse}",
+    ],
+  },
+  {
+    issue: "#7784",
+    what: "a hand-written handler cannot take a record, a union or an event",
+    error: /TS18046 |on-handler-impl\.ts:\d+ TS2304 /,
+    cells: ["return/externParam.*"],
+  },
+  {
+    issue: "#7796",
+    what: "an error's `type` field meets the union's tag",
+    error: /TS2300 Duplicate identifier 'type'/,
+    cells: ["return/externHandler.errorWithTypeField"],
+  },
+  {
+    issue: "#7785",
+    what: "a workflow answers a record whose schemas it does not declare",
+    error: /host\/workflows\.ts:\d+ TS2304 Cannot find name '\w+Schema'/,
+    cells: ["return/workflow.aggregateOrError"],
+  },
+
+  // ── Node: `currentUser` ─────────────────────────────────────────────────
+  {
+    issue: "#7783",
+    what: "a paged read's argument",
+    error: /routes\.ts:\d+ TS2304 Cannot find name 'currentUser'/,
+    cells: ["currentUser/pagedArgument"],
+  },
+  {
+    issue: "#5746",
+    what: "a paged read whose criterion reads it",
+    error: /routes\.ts:\d+ TS2554 /,
+    cells: ["currentUser/pagedCriterion"],
+  },
+  {
+    issue: "#7791",
+    what: "a projection that only selects it",
+    error: /query-projections\.ts:\d+ TS2554 /,
+    cells: ["currentUser/projectionSelect"],
+  },
+  {
+    issue: "#7864",
+    what: "a workflow that reads it only in an argument or its answer",
+    error: /host\/workflows\.ts:\d+ TS2304 Cannot find name 'currentUser'/,
+    cells: ["currentUser/{workflowBody,workflowReturn}"],
+  },
+
+  // ── Node: an author's name an emitter's own local takes ─────────────────
+  {
+    issue: "#7733",
+    what: "the emitter's local and the author's binding meet in one function",
+    error: /TS(?:2300|2345|2349|2448|2451) /,
+    cells: [
+      "name/{workflowLet,workflowParam}.{body,deferredDispatcher,httpCtx,ownCopies,requestLog,requireJsonContentType}",
+      "name/workflowLet.tx",
+      "name/reactorLet.state",
+      "name/commandHandlerLet.{parseIfMatch,recordDomainOperation,requestLog,tx}",
+      "name/handlerParam.{deferredDispatcher,httpCtx,params,parseIfMatch,recordDomainOperation}",
+      "name/handlerParam.{requestLog,requireJsonContentType,tx}",
+      "name/queryHandlerLet.{httpCtx,params}",
+      "name/listLet.httpCtx",
+      "name/pagedHandlerParam.{hs,httpCtx,result}",
+    ],
+  },
+
+  // ── React on shadcn ─────────────────────────────────────────────────────
+  {
+    issue: "#7434",
+    what: "a list or optional-group input reads a bare `control`",
+    error: /TS2304 Cannot find name 'control'/,
+    cells: [
+      "react/{aggregateField,unionPayloadField,operationParam,operationReturn}.{File,bool,date,datetime,decimal,enum,guid,id,int,json,long,money,string}.list",
+      "react/{workflowParam,foldedProjection,queryProjection,workflowState}.{File,bool,date,datetime,decimal,enum,guid,id,int,json,long,money,string}.list",
+      "react/{partField,valueObjectField}.{File,bool,date,datetime,decimal,enum,guid,int,json,long,money,string}.list",
+      "react/{aggregateField,partField,valueObjectField,unionPayloadField,operationParam}.{vo,voMoney,voNest}.opt",
+      "react/{operationReturn,workflowParam,foldedProjection,queryProjection}.{vo,voMoney,voNest}.opt",
+    ],
+  },
+  {
+    issue: "#4008",
+    what: "the api module names a success record it does not declare",
+    error: /src\/api\/h\.ts:\d+ TS(?:2304|2552) Cannot find name 'OkResponse'/,
+    cells: [
+      "react/unionPayloadField.*.{plain,list}",
+      "react/unionPayloadField.{File,date,datetime,decimal,enum,guid,id,int,json,long,money,string}.opt",
+      "react/unionPayloadField.{vo,voMoney,voNest}.opt",
+    ],
+  },
+  {
+    issue: "#7864",
+    what: "a page renders a `json` value as a node",
+    error: /TS2322 Type 'unknown' is not assignable to type 'ReactNode'/,
+    cells: [
+      "react/{aggregateField,unionPayloadField,operationParam,operationReturn}.json.*",
+      "react/{workflowParam,queryProjection,workflowState}.json.*",
+      "react/foldedProjection.json.{opt,list}",
+      "react/{partField,valueObjectField}.json.{plain,opt}",
+    ],
+  },
+  {
+    issue: "#7864",
+    what: "an optional enum's form holds an empty string its schema does not",
+    error: /src\/pages\/.* TS2322 .*(?:Resolver|"")/,
+    cells: ["react/*.enum.opt"],
+  },
+  {
+    issue: "#4016",
+    what: "a row of a value-object list renders the value object it holds as text",
+    error: /TS2322 Type 'string' is not assignable to type '\{ amount/,
+    cells: [
+      "react/{aggregateField,partField,unionPayloadField,operationParam}.voNest.list",
+      "react/{operationReturn,workflowParam,queryProjection}.voNest.list",
+    ],
+  },
+  {
+    issue: "#7864",
+    what: "the projections client names a schema it does not declare",
+    error: /src\/api\/projections\.ts:\d+ TS2304 Cannot find name '\w+Schema'/,
+    cells: ["react/queryProjection.{vo,voMoney,voNest}.*", "react/queryProjection.enum.list"],
+  },
+  {
+    issue: "#7864",
+    what: "a form over a required `File` starts it at null",
+    error: /TS2322 Type 'null' is not assignable to type '\{ url/,
+    cells: ["react/{valueObjectField,workflowParam}.File.plain"],
+  },
+  {
+    issue: "#7864",
+    what: "the edit form of a value object is given an absent id",
+    error: /detail\.tsx:\d+ TS2322 .*'undefined' is not assignable to type 'string'/,
+    cells: ["react/valueObjectField.id.opt"],
+  },
+];

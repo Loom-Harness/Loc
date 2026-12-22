@@ -1,0 +1,99 @@
+// The fast half of the compile sweeps: the register's rules and the cells
+// themselves, with nothing installed or compiled.
+
+import { describe, expect, it } from "vitest";
+import {
+  type Cell,
+  nodeTypeCells,
+  principalCells,
+  reactTypeCells,
+  returnCells,
+  storageCells,
+} from "./axes.js";
+import { generate } from "./harness.js";
+import { KNOWN_FAILURES } from "./known-failures.js";
+import { NAME_SLOTS, nameModel } from "./names.js";
+import { disagreements, expand, groupsOf, type KnownFailure } from "./register.js";
+
+const CELLS: readonly Cell[] = [
+  ...nodeTypeCells(),
+  ...reactTypeCells(),
+  ...storageCells(),
+  ...returnCells(),
+  ...principalCells(),
+];
+
+const GROUP: KnownFailure = {
+  issue: "#1",
+  what: "a list",
+  error: /TS1000/,
+  cells: ["type/{a,b}.*.list"],
+};
+const failing = (id: string, error: string) => ({ id, verdict: "tsc" as const, errors: [error] });
+
+describe("the known-failure register", () => {
+  it("accepts a listed cell that fails the way its group says", () => {
+    expect(disagreements([failing("type/a.int.list", "x.ts:1 TS1000 no")], [GROUP])).toEqual([]);
+  });
+
+  it("reports a failure nothing lists, and one listed for another error", () => {
+    const [unlisted] = disagreements([failing("type/c.int.list", "x.ts:1 TS1000 no")], [GROUP]);
+    expect(unlisted).toContain("type/c.int.list: validates clean, then tsc: x.ts:1 TS1000 no");
+    const [other] = disagreements([failing("type/a.int.list", "x.ts:1 TS2000 no")], [GROUP]);
+    expect(other).toContain("(listed for #1, for another error)");
+  });
+
+  it("reports a listed cell that compiles, or is refused, so the list shrinks", () => {
+    for (const verdict of ["ok", "refused"] as const) {
+      const [stale] = disagreements([{ id: "type/b.int.list", verdict, errors: [] }], [GROUP]);
+      expect(stale).toContain("take it off the #1 group");
+    }
+  });
+
+  it("reports the group a two-defect cell has left", () => {
+    const second: KnownFailure = { ...GROUP, issue: "#2", error: /TS2000/ };
+    expect(
+      disagreements([failing("type/a.int.list", "x.ts:1 TS2000 no")], [GROUP, second]),
+    ).toEqual(["type/a.int.list: no longer fails the way #1 says — take it off that group"]);
+  });
+
+  it("names an issue per group and only cells that exist", () => {
+    for (const k of KNOWN_FAILURES) {
+      expect(k.issue, k.what).toMatch(/^#\d+$/);
+      for (const pattern of k.cells.flatMap(expand)) {
+        const name = /^name\/(\w+)\.\w+$/.exec(pattern);
+        const known = name
+          ? name[1]! in NAME_SLOTS
+          : CELLS.some((c) => groupsOf([{ ...k, cells: [pattern] }], c.id).length > 0);
+        expect(known, `${k.issue}: ${pattern}`).toBe(true);
+      }
+    }
+  });
+});
+
+describe("the sweep's cells", () => {
+  it("have unique ids", () => {
+    expect(new Set(CELLS.map((c) => c.id)).size).toBe(CELLS.length);
+  });
+
+  // One cell per position, so a language change that breaks a template fails
+  // here and not in the nightly leg.
+  const firstOfEach = [
+    ...new Map(
+      [...CELLS].reverse().map((c) => [c.id.replace(/\.\w+\.\w+$/, ""), c] as const),
+    ).values(),
+  ];
+  it("parse, and a string in each position generates", async () => {
+    for (const cell of firstOfEach) {
+      const g = await generate(cell.source);
+      const crash = "files" in g || g.verdict === "refused" ? [] : g.errors;
+      expect(crash, cell.id).toEqual([]);
+    }
+  });
+
+  it("bind an ordinary name in every slot", async () => {
+    for (const slot of Object.keys(NAME_SLOTS)) {
+      expect("files" in (await generate(nameModel(slot, ["zz1", "zz2"]))), slot).toBe(true);
+    }
+  });
+});
