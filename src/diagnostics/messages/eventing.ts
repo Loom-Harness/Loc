@@ -25,6 +25,11 @@ export const segments = [
 ] as const;
 
 export const messages = {
+  // src/ir/validate/checks/event-stream-checks.ts
+  "loom.event-default-unstored": (p: { event: unknown; field: unknown }) =>
+    `event '${p.event}' field '${p.field}' declares a default, and no event log holds '${p.event}': a default is what a stored payload lacking the field reads. Remove it.`,
+  "loom.event-default-not-constant": (p: { event: unknown; field: unknown }) =>
+    `event '${p.event}' field '${p.field}' declares a default that is not a constant. A stored payload lacking the field reads it on every replay, so write a literal, an enum value or \`[]\`.`,
   // ----------------------------------------------------------------------
   // src/language/validators/channel.ts
   // ----------------------------------------------------------------------

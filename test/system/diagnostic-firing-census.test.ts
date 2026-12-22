@@ -2246,6 +2246,17 @@ system S {
   } }
 }`,
 
+  // An event default that reads differently per replay, and one on an event no
+  // log holds.
+  "loom.event-default-not-constant":
+    repoOnly(`    event Opened { account: Account id, at: datetime = now() }
+    aggregate Account persistedAs: eventLog {
+      owner: string
+      create open() { }
+      apply(e: Opened) { owner := "x" }
+    }`),
+  "loom.event-default-unstored": repoOnly(`    event Loose { a: int = 1 }
+    aggregate Thing has crud { name: string }`),
   // These three read as "your backend can't do this", and the census read them
   // as undrivable because every backend family IS in their capability set.
   // But each carries a second arm their siblings don't: `!anyBackend` — no
@@ -7177,6 +7188,7 @@ const DRIVEN_ELSEWHERE: Record<string, string> = {
   // declared-rename / `sql` / `--allow-destructive` releases, and the
   // widening / first-generation exemptions.
   "loom.migration-enum-narrowed": "test/system/migration-enum-value-set.test.ts",
+  "loom.migration-stored-event": "test/system/migration-stored-events.test.ts",
   // Phase ⑨, same reason: a declared enum value rename announces the JSON
   // places it cannot rewrite only on a generation that runs it, against a
   // BASELINE. The pointed-at file drives it on a document-shaped aggregate and

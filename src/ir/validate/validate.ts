@@ -31,6 +31,7 @@ import { validateElixirMatchStatements } from "./checks/elixir-match-stmt-checks
 import { validateEntityPartParams } from "./checks/entity-part-param-checks.js";
 import {
   validateApplierMaskSources,
+  validateEventDefaults,
   validateEventStreamReads,
 } from "./checks/event-stream-checks.js";
 import { validateExistsQuantifiers } from "./checks/exists-checks.js";
@@ -453,6 +454,7 @@ export function validateLoomModel(
     validateUnknownRepositoryReads(c, diags);
     validateHistoryReads(c, diags);
     validateEventStreamReads(c, diags);
+    validateEventDefaults(c, diags);
     validateSnapshotCalls(c, diags);
     validateApplierMaskSources(c, diags);
     validatePersistedTableCollisions(c, diags);
