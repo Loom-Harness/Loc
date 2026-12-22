@@ -61,6 +61,7 @@ import type {
   StmtIR,
 } from "../../types/loom-ir.js";
 import { aggregateOpResolver, classifyDomainServiceTier } from "../../util/domain-service-tier.js";
+import { operationGates } from "../../util/op-gates.js";
 import { walkStmtExprsDeep, walkStmtsDeep } from "../../util/walk.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 import { foreignRepositoryOwners } from "./shared.js";
@@ -77,6 +78,7 @@ export function validateDomainServices(
     for (const op of svc.operations) {
       checkOperationBody(ctx, svc, op, repoNames, workflowNames, diags);
       checkPrincipalFree(ctx, svc, op, diags);
+      checkGatedOperationCalls(ctx, svc, op, diags);
       checkCrossContextRepoReads(ctx, svc, op, foreignRepos, diags);
     }
     checkAnemic(ctx, svc, diags);
@@ -306,6 +308,47 @@ function checkCrossContextRepoReads(
           otherContext,
         }),
         source,
+      });
+    });
+  }
+}
+
+/** `loom.domain-service-gated-operation` — a service calls an aggregate
+ *  operation that carries a `requires` (its own, a `policy { write X }` rule or
+ *  a mask's write gate).  An operation's gates run at the call site, not in the
+ *  domain method (`callGates`), and a service is handed no principal to run
+ *  them with, so the call would change the row for a caller the operation
+ *  refuses. */
+function checkGatedOperationCalls(
+  ctx: BoundedContextIR,
+  svc: DomainServiceIR,
+  op: DomainServiceOperationIR,
+  diags: LoomDiagnostic[],
+): void {
+  const resolveAggOp = aggregateOpResolver(ctx);
+  const reported = new Set<string>();
+  for (const stmt of op.body) {
+    forEachStmtExpr(stmt, (e) => {
+      if (e.kind !== "method-call" || e.receiverType.kind !== "entity") return;
+      const aggName = e.receiverType.name;
+      const target = resolveAggOp(aggName, e.member);
+      if (!target) return;
+      const gate = operationGates(target).find(
+        (g) => !(g.expr.kind === "literal" && g.expr.value === "true"),
+      );
+      const call = `${aggName}.${e.member}`;
+      if (!gate || reported.has(call)) return;
+      reported.add(call);
+      diags.push({
+        severity: "error",
+        code: "loom.domain-service-gated-operation",
+        message: diagMessage("loom.domain-service-gated-operation", {
+          where: `domainService '${svc.name}' operation '${op.name}'`,
+          call,
+          gate: gate.source,
+        }),
+        source: `${ctx.name}/${svc.name}.${op.name}`,
+        origin: ctx.origin,
       });
     });
   }

@@ -114,7 +114,11 @@ async function expectResolvedEffects(members: string, expected: string[]): Promi
 }
 
 /** AST + IR diagnostic codes for the fixture. */
-const IR_BACKSTOPS = new Set(["loom.unresolved-type", "loom.ir-ill-formed"]);
+const IR_BACKSTOPS = new Set([
+  "loom.unresolved-type",
+  "loom.ir-ill-formed",
+  "loom.workflow-create-position",
+]);
 
 async function codes(members: string): Promise<string[]> {
   const { model, diagnostics } = await parseString(src(members), { validate: true });
