@@ -1,4 +1,4 @@
-import { withPlurals } from "../_helpers/plurals.js";
+import { regularPlural, withPlurals } from "../_helpers/plurals.js";
 // D13 (claims eval): two generator-side naming/index corrections, and the
 // migration each one costs a project that was generated BEFORE the fix.
 //
@@ -19,6 +19,7 @@ import type { MigrationStep, SchemaSnapshot } from "../../src/ir/types/migration
 import {
   legacyWorkflowStateTableName,
   plural,
+  setDeclaredPlurals,
   snake,
   workflowStateTableName,
 } from "../../src/util/naming.js";
@@ -71,6 +72,14 @@ function preFixSnapshot(fresh: SchemaSnapshot): SchemaSnapshot {
 
 describe("D13a — saga table name for an already-plural `-ies` workflow", () => {
   it("keeps an `-ies` stem, pluralises everything else exactly as before", () => {
+    // The plurals a project generated under the old spelling declares.
+    setDeclaredPlurals(
+      new Map(
+        ["replicatePolicies", "fulfillOrder", "applyPolicy", "processPayments", "matchBox"].map(
+          (wf) => [wf, regularPlural(wf)],
+        ),
+      ),
+    );
     expect(workflowStateTableName("replicatePolicies")).toBe("replicate_policies");
     expect(legacyWorkflowStateTableName("replicatePolicies")).toBe("replicate_policieses");
     // Unchanged spellings — the fix must not rename any other saga table.

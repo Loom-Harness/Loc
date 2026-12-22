@@ -1,3 +1,4 @@
+import { withPlurals } from "../_helpers/plurals.js";
 // `ddd i18n sync` carries translations across model renames and moves: declared
 // ones through `migration` blocks, undeclared ones by the 1:1 text pairing.
 
@@ -52,7 +53,7 @@ afterEach(() => {
   fs.rmSync(tmp, { recursive: true, force: true });
 });
 
-const write = (src: string) => fs.writeFileSync(ddd, src);
+const write = (src: string) => fs.writeFileSync(ddd, withPlurals(src));
 const locale = (l = "fr") => joinCatalog(readNamespaceDir(path.join(dir, l)));
 const nsFile = (ns: string, l = "fr") =>
   readNamespaceDir(path.join(dir, l)).get(ns) as Record<string, string> | undefined;

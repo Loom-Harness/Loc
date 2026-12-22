@@ -109,7 +109,7 @@ const sorted = (t: string): string =>
 
 /** Every declaration of the context `People`, printed, by `<kind> <name>`. */
 async function declarations(source: string): Promise<Map<string, string>> {
-  const { model, errors } = await parseString(withPlurals(source));
+  const { model, errors } = await parseString(withPlurals(source, system(HAND)));
   expect(errors).toEqual([]);
   const ctx = [...AstUtils.streamAllContents(model)].find(isBoundedContext)!;
   const out = new Map<string, string>();

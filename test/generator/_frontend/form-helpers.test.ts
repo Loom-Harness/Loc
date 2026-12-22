@@ -1,3 +1,4 @@
+import { setDeclaredPlurals } from "../../../src/util/naming.js";
 // ---------------------------------------------------------------------------
 // `src/generator/_frontend/form-helpers.ts` — the react-hook-form emission
 // probes every page-level form builder consults BEFORE it writes a line:
@@ -226,6 +227,7 @@ describe("idTargetsInFields", () => {
   });
 
   it("names the hook variable off the target's plural", () => {
+    setDeclaredPlurals(new Map([["Product", "Products"]]));
     expect(idTargetHookVar(products)).toBe("__products");
   });
 });

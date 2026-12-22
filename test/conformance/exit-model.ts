@@ -1,3 +1,4 @@
+import { withPlurals } from "../_helpers/plurals.js";
 // The model the conformance gate is proved on: the M2 exit fixture
 // `tenancy-gated` as committed, plus three additions the gate needs and the
 // fixture does not carry.
@@ -53,8 +54,10 @@ export function exitGateSource(): string {
   if (!base.includes(user) || !base.includes(billing)) {
     throw new Error("tenancy-gated changed shape: update test/conformance/exit-model.ts");
   }
-  return base
-    .replace("roles { agent }", "roles { agent clerk }")
-    .replace(user, user + AUTH)
-    .replace(billing, billing + BILLING_ADDITIONS);
+  return withPlurals(
+    base
+      .replace("roles { agent }", "roles { agent clerk }")
+      .replace(user, user + AUTH)
+      .replace(billing, billing + BILLING_ADDITIONS),
+  );
 }

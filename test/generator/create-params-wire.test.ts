@@ -30,7 +30,8 @@ const withPlatform = (p: string, ui = false) => {
       "  ui Front has scaffold(subdomains: [Care]) { }\n\n  storage primary",
     )
     .replace(
-      /\n}\s*$/,
+      // the system's own closing brace: the dictionary follows it
+      /\n}(?=\s*(?:language\s|$))/,
       "\n  deployable web { platform: web design: mantine, targets: d, ui: Front, port: 3001 }\n}\n",
     );
 };

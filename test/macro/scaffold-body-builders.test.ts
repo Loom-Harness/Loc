@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import type { Aggregate } from "../../src/language/generated/ast.js";
 import { printExpr } from "../../src/language/print/print-expr.js";
 import type { ScaffoldColumn } from "../../src/macros/stdlib/scaffold/_body-builders.js";
@@ -13,6 +13,7 @@ import {
   scaffoldWorkflowForm,
   scalarColumnsForAggregate,
 } from "../../src/macros/stdlib/scaffold/_body-builders.js";
+import { setDeclaredPlurals } from "../../src/util/naming.js";
 import { parseRawResult } from "../_helpers/index.js";
 import { parseString } from "../_helpers/parse.js";
 import { withPlurals } from "../_helpers/plurals.js";
@@ -52,6 +53,16 @@ const inPage = (body: string): string =>
   }`;
 
 describe("scaffold body-builders — AST → printable source", () => {
+  // The builders spell routes and testids from the installed dictionary.
+  beforeEach(() =>
+    setDeclaredPlurals(
+      new Map([
+        ["Order", "Orders"],
+        ["Category", "Categories"],
+      ]),
+    ),
+  );
+
   it("scaffoldNewForm scaffolds the create-page body", () => {
     const src = printExpr(scaffoldNewForm("Order"));
     expect(src).toContain("Stack(");

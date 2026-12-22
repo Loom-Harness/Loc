@@ -87,7 +87,10 @@ context C {
 
 describe("macro sibling emission", () => {
   it("splices siblings into the host's context and tags a marker host", async () => {
-    const { model, errors } = await parseString(withPlurals(SOURCE));
+    const { model, errors } = await parseString(
+      // `DocNote` is the aggregate the macro writes beside its host.
+      withPlurals(SOURCE, "aggregate DocNote"),
+    );
     expect(errors).toEqual([]);
     const ctx = contextOf(model, "C");
     const names = ctx.members.map((m) => (m as { name?: string }).name);
