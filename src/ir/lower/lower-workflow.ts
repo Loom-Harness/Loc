@@ -30,7 +30,6 @@ import {
   isIfLetStmt,
   isIfStmt,
   isLetStmt,
-  isMatchExpr,
   isMatchStmt,
   isMemberSuffix,
   isNameRef,
