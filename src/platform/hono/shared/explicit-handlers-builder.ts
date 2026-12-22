@@ -1413,7 +1413,7 @@ function emitRouteHandlerBody(
           // A save inside a branch (a matched operation result's success arm)
           // drains its lineage where the binding is in scope, as a derived
           // operation route's save does.
-          handle,
+          { dbHandle: handle, usingMikro },
           undefined,
           false,
           undefined,
@@ -1788,7 +1788,7 @@ function entryHandlerBody(
           "this",
           undefined,
           undefined,
-          "tx",
+          { dbHandle: "tx", usingMikro },
           undefined,
           false,
           undefined,

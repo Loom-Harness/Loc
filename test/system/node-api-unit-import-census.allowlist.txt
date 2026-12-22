@@ -1015,6 +1015,10 @@ provenance-money.ddd d/leasing-api/lease.routes.ts host-schema host/schema
 provenance-money.ddd d/leasing-api/lease.routes.ts repository leasing/lease.repository
 provenance-money.ddd d/leasing-api/routes.ts host-schema host/schema
 provenance-money.ddd d/leasing-api/routes.ts repository leasing/lease.repository
+provenance-result-op.ddd d/ledger-api/invoice.routes.ts host-schema host/schema
+provenance-result-op.ddd d/ledger-api/invoice.routes.ts repository ledger/invoice.repository
+provenance-result-op.ddd d/ledger-api/routes.ts host-schema host/schema
+provenance-result-op.ddd d/ledger-api/routes.ts repository ledger/invoice.repository
 provenance.ddd d/ordering-api/order.routes.ts host-schema host/schema
 provenance.ddd d/ordering-api/order.routes.ts repository ordering/order.repository
 provenance.ddd d/ordering-api/routes.ts host-schema host/schema
