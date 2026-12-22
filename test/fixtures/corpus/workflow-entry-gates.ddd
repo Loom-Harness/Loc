@@ -50,7 +50,7 @@ system WorkflowEntryGates {
         label: string
         state: string = "open"
         create(label: string) { }
-        destroy requires currentUser.role != agent { }
+        destroy requires currentUser.isSystem || currentUser.role != agent { }
         operation close() {
           emit TicketClosed { ticket: id }
         }

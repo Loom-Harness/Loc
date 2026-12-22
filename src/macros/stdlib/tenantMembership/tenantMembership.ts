@@ -135,7 +135,7 @@ const userType = (t: TypeRef | undefined, optional = false): TypeRef => {
 const FAN_OUT_LIMIT = 1000;
 
 /** H is tenant data: `is tenantOwned` on H, or a `has multitenancy` context. */
-function isTenantData(host: Aggregate): boolean {
+export function isTenantData(host: Aggregate): boolean {
   if (headerCalls(host.header).some((c) => c.name === "tenantOwned")) return true;
   const context = host.$container;
   return (

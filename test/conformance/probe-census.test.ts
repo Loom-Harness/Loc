@@ -130,10 +130,14 @@ const RULE_KINDS: readonly RuleKind[] = [
  *  exit proof (`member-model.ts`) is where those gates are driven.  Four are
  *  builtin-records-ungated's: the by-id, retry and discard gates of a
  *  `DeadLetter` and an `AuditEntry`, whose rows no request creates; its ladder
- *  refuses a caller on each.  Three are
- *  workflow-instance-tenancy's registry reads: its `Org` has no create, so the
- *  planner has no row to seed. */
-const NOT_PROBED_CEILING = 477;
+ *  refuses a caller on each.  One is workflow-create-gate's `Both` start,
+ *  whose own gate and whose create's gate name different roles, so no claim
+ *  values satisfy both; its `test e2e` drives the refusal.
+ *  Two are mask-rule-params' masked `derived margin` on the two reads: no create writes it; its wire golden pins it.
+ *  Three are es-tenant-bypass's registry reads: it declares no `create`, so the gate has no `Organization` row to seed.
+ *  Three are workflow-instance-tenancy's registry reads: its `Org` has no
+ *  create, so the planner has no row to seed. */
+const NOT_PROBED_CEILING = 483;
 
 describe("probe decision tables", () => {
   it("decide every entry kind, gate rung, mask point and row-scope route", () => {

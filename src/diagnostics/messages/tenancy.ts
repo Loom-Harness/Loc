@@ -68,6 +68,10 @@ export const messages = {
     `deployable '${p.deployable}' takes its org from a header or path but does not host the tenant ` +
     `registry '${p.registry}': resolving an org through another deployable is not supported.  Host the ` +
     `registry's context here, or take the org from the token claim.`,
+  "loom.cross-tenant-write": (p: { where: unknown; what: unknown; row: unknown }) =>
+    `'${p.what}' in ${p.where} writes '${p.row}', which was read with \`ignoring tenantOwned\` and may ` +
+    `belong to any tenant.  The clause widens the read only.  Write it inside that row's tenant: ` +
+    `\`with organizationContext.org = ${p.row}.tenantId { … }\`.`,
   "loom.cross-tenant-rung-ungated": (p: { source: unknown }) =>
     `\`${p.source}\`: the registry rung lets the callers it admits into every org, so it ` +
     `must say which callers: add \`when <condition on currentUser>\`.`,
