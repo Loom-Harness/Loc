@@ -4530,6 +4530,9 @@ system S {
     criterion ByCode(c: string) of Order = this.code == c
     retrieval Coded(c: string) of Order { where ByCode(c) }
     workflow w { create(c: string) { let xs = Order.all(Coded(c), sort: [code desc], page: { limit: 5 }) } }`),
+  // A call on an aggregate's name by a member it does not answer.
+  "loom.repo-unknown-call": repoOnly(`    aggregate Order has crud { code: string }
+    workflow w { create(id: Order id) { let o = Order.getById(id) } }`),
   // A repository read by a name no contract verb spells.
   "loom.repo-unknown-read": withPlurals(
     repoOnly(`    aggregate Order has crud { code: string }

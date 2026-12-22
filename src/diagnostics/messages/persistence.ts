@@ -406,6 +406,21 @@ export const messages = {
     `timers, migration and seed ledgers). Choose a prefix that does not start with '_'.`,
   "loom.repo-unknown-read": (p: { repoName: unknown; method: unknown; suggestion?: unknown }) =>
     `repository '${p.repoName}' has no method '${p.method}'.${didYouMean(p.suggestion)}  A repository declares no reads of its own: read with get / find(id), getBy / findBy over a declared \`unique (…)\` key, or find / all over a criterion or retrieval.`,
+  "loom.repo-unknown-call": (p: {
+    receiver: unknown;
+    member: unknown;
+    agg: unknown;
+    offers: unknown;
+    instead: unknown;
+  }) =>
+    `'${p.receiver}.${p.member}(…)' names nothing: aggregate '${p.agg}' has no '${p.member}' to call by name.${p.instead}  On '${p.agg}' you can ${p.offers}.`,
+  "loom.repo-unknown-call#foreign": (p: {
+    receiver: unknown;
+    member: unknown;
+    owner: unknown;
+    ctx: unknown;
+  }) =>
+    `'${p.receiver}.${p.member}(…)' names nothing: '${p.receiver}' is an aggregate of context '${p.owner}', and a body in '${p.ctx}' reaches only its own context's aggregates. Take the value as a parameter, or move this into '${p.owner}'.`,
   "loom.history-read-placement": (p: { where: unknown }) =>
     `${p.where} reads a history with '<Repo>.history(id)', but a history read binds only with \`let\` in a queryHandler body. ` +
     `Move it into a queryHandler: \`let h = Orders.history(id)\` then \`return h\`.`,
