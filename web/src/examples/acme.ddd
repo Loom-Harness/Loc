@@ -167,3 +167,9 @@ system Acme {
         expect(read.lines.length).toBe(1)
     }
 }
+
+language Domain {
+  term Product { plural: Products }
+  term Order { plural: Orders }
+  term OrderLine { plural: OrderLines }
+}

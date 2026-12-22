@@ -3,6 +3,7 @@ import { hasMarkers, ref } from "../../../src/generator/_imports/symbol.js";
 import {
   finalizeTsModule,
   hasSlots,
+  jsGlobal,
   refType,
   tsDefault,
   tsImportSlot,
@@ -276,6 +277,39 @@ describe("finalizeTsModule: a model type that shares a library symbol's name", (
     expect(derived).toBe(
       mod('import { HTTPException } from "hono/http-exception";', "new HTTPException();"),
     );
+  });
+});
+
+// A model type named like a JavaScript container keeps the bare name; the
+// container is what moves, to `globalThis.<name>`.  Import hygiene and spelling:
+// the booted behaviour is `shadowed-runtime-names` in the corpus.
+describe("shadowed JavaScript containers", () => {
+  const body = [
+    "// a Map<x> in a comment stays",
+    "const byId = new Map<string, Map[]>();",
+    'const text = "Set<q>";',
+    "list.push(new Map(r.label));",
+    `const seen = new ${jsGlobal("Set")}(ids);`,
+  ];
+  const at = { path: "names/box.repository.ts" };
+
+  it("qualifies the container where a model type takes its name", () => {
+    const out = finalizeTsModule(
+      mod('import { Map, Set } from "./value-objects";', "", ...body),
+      at,
+    );
+    expect(out).toContain("const byId = new globalThis.Map<string, Map[]>();");
+    expect(out).toContain("const seen = new globalThis.Set(ids);");
+    expect(out).toContain("list.push(new Map(r.label));");
+    expect(out).toContain("// a Map<x> in a comment stays");
+    expect(out).toContain('const text = "Set<q>";');
+  });
+
+  it("leaves every spelling bare in a module without the clash", () => {
+    const out = finalizeTsModule(mod(...body), at);
+    expect(out).toContain("const byId = new Map<string, Map[]>();");
+    expect(out).toContain("const seen = new Set(ids);");
+    expect(out).not.toContain("globalThis");
   });
 });
 

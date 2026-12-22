@@ -59,3 +59,7 @@ system OpGuard {
     auth: required
   }
 }
+
+language Domain {
+  term Order { plural: Orders }
+}

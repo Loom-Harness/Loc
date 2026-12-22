@@ -80,3 +80,8 @@ subdomain People {
     criterion DepartmentsInMyTenant of Department = tenantId == currentUser.tenantId
   }
 }
+
+language Domain {
+  term Department { plural: Departments }
+  term Employee { plural: Employees }
+}

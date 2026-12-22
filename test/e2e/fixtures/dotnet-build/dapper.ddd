@@ -74,3 +74,9 @@ system DapperNet {
     port: 8080
   }
 }
+
+language Domain {
+  term Customer { plural: Customers }
+  term Tag { plural: Tags }
+  term Order { plural: Orders }
+}

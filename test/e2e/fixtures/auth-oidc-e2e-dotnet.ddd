@@ -56,3 +56,8 @@ system Helpdesk {
     auth: required
   }
 }
+
+language Domain {
+  term Ticket { plural: Tickets }
+  term AdminScoped { plural: AdminScopeds }
+}

@@ -105,3 +105,9 @@ system ResourceFakes {
     port: 3000
   }
 }
+
+language Domain {
+  term Note { plural: Notes }
+  term Doc { plural: Docs }
+  term Blast { plural: Blasts }
+}

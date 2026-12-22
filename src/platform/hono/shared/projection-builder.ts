@@ -48,6 +48,7 @@ import {
   inboxClaimSql,
   inboxPurgeSql,
 } from "../../../ir/plan/index.js";
+import { projectionRowMasks } from "../../../ir/plan/mask-points.js";
 import { projectionRouteStatuses } from "../../../ir/plan/read-route-status.js";
 import { foldReadRungs } from "../../../ir/plan/row-scope.js";
 import type { SystemTables } from "../../../ir/plan/system-tables.js";
@@ -845,9 +846,13 @@ function emitProjectionReaders(
   // `onDatabase` before it reads.
   const param = database === undefined ? "db" : "__given";
   const swap = database === undefined ? [] : [`  const db = ${ownHandle(database, "__given")};`];
+  const masks = projectionRowMasks(p);
+  // A masked row is copied before it is redacted, never nulled in place.
   const wire = nest
     ? rawRowWireObject("row", p.wireShape ?? [], ctx)
-    : rawRowWireExpr("row", instants);
+    : masks.length > 0 && instants.length === 0
+      ? "{ ...row }"
+      : rawRowWireExpr("row", instants);
   return [
     rowAlias,
     "",
@@ -862,7 +867,20 @@ function emitProjectionReaders(
     "}",
     "",
     `export function ${projectionWireName(p)}(row: ${rowType}): unknown {`,
-    `  return ${wire};`,
+    ...(masks.length === 0
+      ? [`  return ${wire};`]
+      : [
+          // The one place a row leaves by (the read routes and every handler
+          // answer through this): a masked column is null unless the caller
+          // satisfies its predicate.
+          `  const currentUser = ${TS.requireCurrentUser}();`,
+          `  const wire: Record<string, unknown> = ${wire};`,
+          ...masks.map(
+            (m) =>
+              `  if (!(${renderTsExpr(m.pred, { thisName: "this", principalExpr: "currentUser" })})) wire.${m.name} = null;`,
+          ),
+          "  return wire;",
+        ]),
     "}",
     "",
   ];
@@ -949,7 +967,10 @@ function emitProjectionRoutes(
     // `datetime` column would reach `JSON.stringify` as a `Date` and serialise
     // through `toJSON`'s padded `.000` fraction.  A datetime-free projection
     // keeps the verbatim `rows` expression.
-    const rowsExpr = nest || instants.length > 0 ? `rows.map(${projectionWireName(p)})` : "rows";
+    const rowsExpr =
+      nest || instants.length > 0 || projectionRowMasks(p).length > 0
+        ? `rows.map(${projectionWireName(p)})`
+        : "rows";
     out.push(
       `      return httpCtx.json(${rowsExpr} as unknown as z.infer<typeof ${SCHEMA_NAMES.listResponse(p.name)}>, 200);`,
     );

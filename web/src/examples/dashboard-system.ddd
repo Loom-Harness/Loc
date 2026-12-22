@@ -170,3 +170,10 @@ system DashboardShop {
         port: 3000
     }
 }
+
+language Domain {
+  term Customer { plural: Customers }
+  term Order { plural: Orders }
+  term SalesTotals { plural: SalesTotalses }
+  term OrderVolume { plural: OrderVolumes }
+}
