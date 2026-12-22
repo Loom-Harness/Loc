@@ -181,12 +181,6 @@ export const KNOWN_FAILURES: readonly KnownFailure[] = [
     cells: ["corpus/{workflow-expected-failure,workflow-tx-continuation}"],
   },
   {
-    issue: "#7934",
-    what: "a fresh saga row leaves out an optional state field",
-    error: /host\/workflows\.ts:\d+ TS2345 .*'FulfilmentRow/,
-    cells: ["corpus/projection-implicit-sub"],
-  },
-  {
     issue: "#8050",
     what: "a repository declares a `Db` of its own beside the author's",
     error: /c\/(?:dispatch|\w+\.repository)\.ts:\d+ TS2\d+ /,
