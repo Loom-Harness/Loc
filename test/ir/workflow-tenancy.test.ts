@@ -12,8 +12,8 @@ import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../src/ir/lower/lower.js";
 import { workflowInstanceRowScope } from "../../src/ir/plan/route-scope.js";
 import type { TableShape } from "../../src/ir/types/migrations-ir.js";
-import { generateSystems } from "../../src/system/index.js";
 import { diffSchema } from "../../src/system/migrations-builder.js";
+import { generateSystemFiles } from "../_helpers/generate.js";
 import { parseString } from "../_helpers/parse.js";
 
 interface Shape {
@@ -115,9 +115,9 @@ describe("the instance table's key", () => {
         "create(w: Went) by w.p { emit Went { p: w.p } }\n        apply(x: Went) { }",
       )
       .replace("resource st {", "resource sl { for: C, kind: eventLog, use: db }\n  resource st {")
-      .replace("dataSources: [dst, st]", "dataSources: [dst, st, sl]");
-    const { model } = await parseString(source, { validate: false });
-    const { files } = generateSystems(model);
+      .replace("dataSources: [dst, st]", "dataSources: [dst, st, sl]")
+      .replace("aggregate Org has crud { name: string }", "aggregate Org { name: string }");
+    const files = await generateSystemFiles(source);
     const emitted = [...files.values()].find((f) => f.includes("function appendWEvents"))!;
     expect(emitted).toContain('streamId: tenant + "\\u001f" + key');
   });

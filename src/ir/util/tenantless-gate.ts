@@ -8,14 +8,14 @@
 // permission either: inside a tenant a member's role grants are what
 // `currentUser.permissions` holds (`src/ir/plan/effective-permissions.ts`).
 
-import type { ExprIR, RoleDeclIR } from "../types/loom-ir.js";
+import type { ExprIR, SystemIR } from "../types/loom-ir.js";
 
 export function readsTokenPermissionsOnly(
   gate: ExprIR | undefined,
-  roles: readonly RoleDeclIR[],
+  sys: Pick<SystemIR, "roles">,
 ): boolean {
   if (gate === undefined) return false;
-  const granted = new Set(roles.flatMap((r) => r.grants));
+  const granted = new Set((sys.roles ?? []).flatMap((r) => r.grants));
   const admits = (e: ExprIR): boolean => {
     if (e.kind === "paren") return admits(e.inner);
     if (e.kind === "binary")

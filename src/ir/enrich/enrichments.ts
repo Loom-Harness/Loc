@@ -561,7 +561,7 @@ function applyWorkflowTenancy(m: EnrichedSubdomainIR, sys: SystemIR): EnrichedSu
             workflows: c.workflows.map((w) => ({
               ...w,
               instanceTenancy: {
-                tenantlessReadable: readsTokenPermissionsOnly(w.instanceReadGate, sys.roles ?? []),
+                tenantlessReadable: readsTokenPermissionsOnly(w.instanceReadGate, sys),
               },
             })),
           },
