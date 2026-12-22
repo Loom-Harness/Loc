@@ -6,6 +6,7 @@
 
 export const anchors: Readonly<Record<string, string>> = {
   "loom.tenancy-block-duplicate": "../tenancy.md#the-tenancy-block",
+  "loom.tenancy-join-unknown": "../tenancy.md#the-tenancy-block",
   "loom.tenancy-block-registry-elsewhere": "../tenancy.md#the-tenancy-block",
   "loom.tenancy-entry-kind": "../tenancy.md#the-tenancy-block",
   "loom.tenancy-entry-duplicate": "../tenancy.md#the-tenancy-block",

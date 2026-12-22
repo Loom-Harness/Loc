@@ -104,6 +104,7 @@ import {
 import { aggregateSegment } from "../../src/ir/util/api-surface.js";
 import { canonicalCreate, canonicalDestroy } from "../../src/ir/util/canonical-lifecycle.js";
 import { lifecycleGates, operationGates } from "../../src/ir/util/op-gates.js";
+import { isAlwaysDenyGate } from "../../src/ir/util/read-gates.js";
 import { platformFor } from "../../src/platform/registry.js";
 import { API_BASE_PATH } from "../../src/util/api-base.js";
 import { snake } from "../../src/util/naming.js";
@@ -198,7 +199,22 @@ interface GatedSurface {
   readonly method: string;
   readonly path: string;
   readonly gates: readonly GateKind[];
+  /** A built-in aggregate's route under the gate enrichment stamps when the
+   *  author wrote no `policy` line: the same `false` in every model that sees
+   *  the built-in, so it is censused in {@link UNGATED_BUILTIN_WITNESSES} only. */
+  readonly ungatedBuiltin: boolean;
 }
+
+/** The fixtures that see the built-ins' routes with no `policy` line and refuse
+ *  a caller on them. */
+const UNGATED_BUILTIN_WITNESSES: ReadonlySet<string> = new Set([
+  "corpus/access-record-ungated",
+  "corpus/builtin-records-ungated",
+]);
+
+/** The surfaces `caseKey` answers for. */
+const censused = (caseKey: string, gated: readonly GatedSurface[]): readonly GatedSurface[] =>
+  UNGATED_BUILTIN_WITNESSES.has(caseKey) ? gated : gated.filter((s) => !s.ungatedBuiltin);
 
 /** Every route the case serves, gated or not — the ladder-side ratchet compares
  *  against this so a probe pointing at a renamed route fails. */
@@ -306,6 +322,7 @@ function surfacesOf(model: LoomModel): Surfaces {
     method: string,
     routePath: string,
     gates: readonly GateKind[],
+    ungatedBuiltin = false,
   ): void => {
     allRoutes.add(`${method} ${routePath}`);
     const uniq = GATE_KINDS.filter((k) => gates.includes(k));
@@ -316,6 +333,7 @@ function surfacesOf(model: LoomModel): Surfaces {
       method,
       path: routePath,
       gates: uniq,
+      ungatedBuiltin,
     });
   };
 
@@ -338,7 +356,11 @@ function surfacesOf(model: LoomModel): Surfaces {
           (op.kind === "create" && lifecycleGates(canonicalCreate(agg)).length > 0) ||
           (op.kind === "destroy" && lifecycleGates(canonicalDestroy(agg)).length > 0);
         if (hasRequires) gates.push("requires");
-        add(op.kind, op.method.toUpperCase(), op.path, gates);
+        const denied =
+          isAlwaysDenyGate(op.find?.requires) ||
+          (op.operation !== undefined &&
+            operationGates(op.operation).some((g) => isAlwaysDenyGate(g.expr)));
+        add(op.kind, op.method.toUpperCase(), op.path, gates, !!agg?.builtin && denied);
       }
 
       // ── NOT LIFTED (`apiSurfaceCoverage.notLifted`), all five classes ────
@@ -392,11 +414,21 @@ function surfacesOf(model: LoomModel): Surfaces {
           if (reads.some(isAuthzFilter)) gates.push("policy");
           if (reads.some(isTenancyFilter)) gates.push("tenancy");
         }
+        // `routes(of:)` writes a built-in's list read as a handler, which carries
+        // the same stamped `false`.
+        const ungatedBuiltin = handler.statements.some(
+          (s) =>
+            s.kind === "requires" &&
+            isAlwaysDenyGate(s.expr) &&
+            !!s.readGateOf &&
+            !!aggs.get(s.readGateOf)?.builtin,
+        );
         add(
           "explicitHandler",
           route.method.toUpperCase(),
           `${API_BASE_PATH}${route.path.startsWith("/") ? "" : "/"}${route.path}`,
           gates,
+          ungatedBuiltin,
         );
       }
     }
@@ -685,10 +717,39 @@ describe("authz gate census — every emitted gate has a refused caller or a pin
       }
       const refused =
         c.ladderKey === null ? new Set<string>() : refusedRoutes(LADDERS[c.ladderKey]);
-      const failures = censusFailures(c, gated, refused, AUTHZ_GATE_PINS[c.key] ?? {});
+      const failures = censusFailures(
+        c,
+        censused(c.key, gated),
+        refused,
+        AUTHZ_GATE_PINS[c.key] ?? {},
+      );
       expect(failures, `\n${failures.join("\n\n")}\n`).toEqual([]);
     }, 120_000);
   }
+
+  it("censuses the ungated built-ins in their witnesses", async () => {
+    const seen: string[] = [];
+    for (const c of POPULATION.filter((p) => UNGATED_BUILTIN_WITNESSES.has(p.key))) {
+      const { gated } = surfacesOf(await modelOf(c.source));
+      for (const s of gated) if (s.ungatedBuiltin) seen.push(s.key);
+    }
+    expect(seen.sort()).toEqual([
+      "explicitHandler GET /api/access",
+      "explicitHandler GET /api/access_records",
+      "explicitHandler GET /api/audit/trail",
+      "explicitHandler GET /api/audit_entries",
+      "explicitHandler GET /api/dead_letters",
+      "explicitHandler GET /api/ops/stuck",
+      "find GET /api/access_records",
+      "find GET /api/audit_entries",
+      "find GET /api/dead_letters",
+      "getById GET /api/access_records/{id}",
+      "getById GET /api/audit_entries/{id}",
+      "getById GET /api/dead_letters/{id}",
+      "operation POST /api/dead_letters/{id}/discard",
+      "operation POST /api/dead_letters/{id}/retry",
+    ]);
+  }, 120_000);
 
   it("records the census totals it measured", async () => {
     // The number this census exists to produce, computed rather than narrated —
@@ -700,7 +761,7 @@ describe("authz gate census — every emitted gate has a refused caller or a pin
     let refusedTotal = 0;
     let exemptTotal = 0;
     for (const c of POPULATION) {
-      const { gated } = surfacesOf(await modelOf(c.source));
+      const gated = censused(c.key, surfacesOf(await modelOf(c.source)).gated);
       gatedTotal += gated.length;
       if (c.exempt) {
         exemptTotal += gated.length;

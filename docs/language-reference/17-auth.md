@@ -940,7 +940,7 @@ wire = if current_user != nil and (Enum.member?(current_user.permissions, "suppo
 ```
 ::: end
 
-Two more gates guard the read paths a mask cannot reach: `loom.field-mask-projection-source` (a query-time projection sourcing from — or joining — a masked aggregate would expose the field; the `#fold` variant covers a folded event payload), and `loom.field-mask-unsupported` (a backend hosting the aggregate does not emit read redaction yet — it names the backends, so the gate is honest rather than silent).
+Two more gates guard the read paths a mask cannot reach: `loom.field-mask-projection-source` (a query-time projection reading a masked member of its source — or sourcing from or joining an aggregate whose contained part is masked — would expose the field; the `#fold` variant covers a folded event payload), and `loom.field-mask-unsupported` (a backend hosting the aggregate does not emit read redaction yet — it names the backends, so the gate is honest rather than silent).
 
 ## `currentUser` — claim access in domain logic
 
