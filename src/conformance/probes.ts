@@ -50,6 +50,7 @@ import type {
   SystemIR,
   TypeIR,
 } from "../ir/types/loom-ir.js";
+import { catalogueRoleNames } from "../ir/util/role-names.js";
 import { printGateExpr } from "../ir/util/ui-gate.js";
 import {
   INVITE_EMAIL_CLAIM,
@@ -649,10 +650,7 @@ class Generator {
     const plan = effectivePermissions(sys);
     const grants = plan ? roleGrantsTable(plan) : {};
     const founder = sys.tenancy?.founderRole;
-    const roles = dedupe([
-      ...(founder ? [founder] : []),
-      ...(sys.roles ?? []).map((r) => r.name),
-    ]) as string[];
+    const roles = dedupe([...(founder ? [founder] : []), ...catalogueRoleNames(sys)]) as string[];
     for (const role of roles) {
       const found = solveFor(inOrg, {
         [PRINCIPAL_ROLE]: role,
@@ -807,7 +805,7 @@ class Generator {
       // An invite: the e-mail is optional on the wire and required by the rule.
       const address = `invite-${name}-{{run}}@probe.example`;
       body[this.membership.bind.emailField] = address;
-      body[this.membership.roleField] = this.a.sys.roles?.[0]?.name ?? "member";
+      body[this.membership.roleField] = catalogueRoleNames(this.a.sys)[0] ?? "member";
       markers.push(address);
     }
     const idVar = `${name}_id`;
