@@ -32,6 +32,8 @@ system InheritedCrudUpdate {
     expect(read.rent).toBe("200.0000")
     expect(read.beds).toBe(5)
     expect(api.flats.all().total).toBe(1)
+    expect(api.units.getById(flat).code).toBe("F-2")
+    expect(api.units.all().total).toBe(1)
     api.flats.destroy(flat)
     expect(api.flats.getById(flat)).toThrow(404)
   }

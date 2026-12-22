@@ -555,6 +555,10 @@ inheritance.ddd d/parties-api/routes.ts repository parties/vehicle.repository
 inheritance.ddd d/parties-api/routes.ts repository parties/vendor.repository
 inheritance.ddd d/parties-api/vehicle.routes.ts repository parties/vehicle.repository
 inheritance.ddd d/parties-api/vendor.routes.ts repository parties/vendor.repository
+inherited-crud-update.ddd d/estate-api/flat.routes.ts repository estate/flat.repository
+inherited-crud-update.ddd d/estate-api/routes.ts host-schema host/schema
+inherited-crud-update.ddd d/estate-api/routes.ts repository estate/flat.repository
+inherited-crud-update.ddd d/estate-api/unit.routes.ts repository estate/unit.repository
 intrinsics.ddd d/catalog-api/product.routes.ts repository catalog/product.repository
 intrinsics.ddd d/catalog-api/routes.ts host-schema host/schema
 intrinsics.ddd d/catalog-api/routes.ts repository catalog/product.repository
