@@ -1,0 +1,338 @@
+{
+  "case": "mask-reads",
+  "oracle": "node",
+  "entries": [
+    {
+      "seq": 0,
+      "method": "POST",
+      "path": "/api/employees",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 1,
+      "method": "POST",
+      "path": "/api/employees/{id}/estimate",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 2,
+      "method": "POST",
+      "path": "/api/employees/{id}/pay",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 3,
+      "method": "GET",
+      "path": "/api/employees/{id}",
+      "status": 200,
+      "body": {
+        "cost": {
+          "lineage": {
+            "computedValue": "184000.0000",
+            "inputs": [
+              {
+                "path": "salary",
+                "value": "92000.0000"
+              },
+              {
+                "path": "months",
+                "value": 2
+              }
+            ],
+            "snapshotId": "<volatile:key>",
+            "target": {
+              "field": "cost",
+              "type": "Employee"
+            }
+          },
+          "value": "184000.0000"
+        },
+        "id": "<volatile:key>",
+        "name": "Ada",
+        "rowVersion": 3,
+        "salary": "92000.0000"
+      }
+    },
+    {
+      "seq": 4,
+      "method": "GET",
+      "path": "/api/projections/payments/{id}",
+      "status": 200,
+      "body": {
+        "count": 1,
+        "employee": "<uuid>",
+        "total": 40
+      }
+    },
+    {
+      "seq": 5,
+      "method": "GET",
+      "path": "/api/projections/payments",
+      "status": 200,
+      "body": [
+        {
+          "count": 1,
+          "employee": "<uuid>",
+          "total": 40
+        }
+      ]
+    },
+    {
+      "seq": 6,
+      "method": "GET",
+      "path": "/api/all-payments",
+      "status": 200,
+      "body": [
+        {
+          "count": 1,
+          "employee": "<uuid>",
+          "total": 40
+        }
+      ]
+    },
+    {
+      "seq": 7,
+      "method": "GET",
+      "path": "/api/one-payment/{id}",
+      "status": 200,
+      "body": {
+        "count": 1,
+        "employee": "<uuid>",
+        "total": 40
+      }
+    },
+    {
+      "seq": 8,
+      "method": "GET",
+      "path": "/api/employees/{id}",
+      "status": 200,
+      "body": {
+        "cost": null,
+        "id": "<volatile:key>",
+        "name": "Ada",
+        "rowVersion": 3,
+        "salary": null
+      }
+    },
+    {
+      "seq": 9,
+      "method": "GET",
+      "path": "/api/employees",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "cost": null,
+            "id": "<volatile:key>",
+            "name": "Ada",
+            "rowVersion": 3,
+            "salary": null
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 10,
+      "method": "GET",
+      "path": "/api/projections/payments/{id}",
+      "status": 200,
+      "body": {
+        "count": 1,
+        "employee": "<uuid>",
+        "total": null
+      }
+    },
+    {
+      "seq": 11,
+      "method": "GET",
+      "path": "/api/projections/payments/{id}",
+      "status": 200,
+      "body": {
+        "count": 1,
+        "employee": "<uuid>",
+        "total": null
+      }
+    },
+    {
+      "seq": 12,
+      "method": "GET",
+      "path": "/api/projections/payments",
+      "status": 200,
+      "body": [
+        {
+          "count": 1,
+          "employee": "<uuid>",
+          "total": null
+        }
+      ]
+    },
+    {
+      "seq": 13,
+      "method": "GET",
+      "path": "/api/all-payments",
+      "status": 200,
+      "body": [
+        {
+          "count": 1,
+          "employee": "<uuid>",
+          "total": null
+        }
+      ]
+    },
+    {
+      "seq": 14,
+      "method": "GET",
+      "path": "/api/one-payment/{id}",
+      "status": 200,
+      "body": {
+        "count": 1,
+        "employee": "<uuid>",
+        "total": null
+      }
+    },
+    {
+      "seq": 15,
+      "method": "GET",
+      "path": "/api/projections/payments/{id}",
+      "status": 200,
+      "body": {
+        "count": 1,
+        "employee": "<uuid>",
+        "total": 40
+      }
+    },
+    {
+      "seq": 16,
+      "method": "PATCH",
+      "path": "/api/employees",
+      "status": 405,
+      "body": {
+        "code": "problem.method-not-allowed",
+        "detail": "method PATCH is not supported for /api/employees",
+        "instance": "/api/employees",
+        "status": 405,
+        "title": "Method Not Allowed",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 17,
+      "method": "GET",
+      "path": "/__loom_no_such_path",
+      "status": 404,
+      "body": {
+        "code": "problem.no-route",
+        "detail": "no route for GET /__loom_no_such_path",
+        "instance": "/__loom_no_such_path",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 18,
+      "method": "POST",
+      "path": "/api/employees",
+      "status": 400,
+      "body": {
+        "code": "problem.malformed-body",
+        "detail": "Malformed JSON in request body",
+        "instance": "/api/employees",
+        "status": 400,
+        "title": "Bad Request",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 19,
+      "method": "GET",
+      "path": "/api/projections/payments/{id}",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Payments {id} not found",
+        "instance": "/api/projections/payments/{id}",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 20,
+      "method": "GET",
+      "path": "/api/auth/me",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "role": "admin"
+      }
+    },
+    {
+      "seq": 21,
+      "method": "POST",
+      "path": "/api/employees/{id}/estimate",
+      "status": 422,
+      "body": {
+        "code": "problem.field-invalid",
+        "detail": "One or more fields are invalid.",
+        "errors": [
+          {
+            "code": "field.missing",
+            "message": "months is required",
+            "pointer": "/months"
+          }
+        ],
+        "instance": "/api/employees/{id}/estimate",
+        "status": 422,
+        "title": "Validation failed",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 22,
+      "method": "POST",
+      "path": "/api/employees",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 23,
+      "method": "POST",
+      "path": "/api/employees/{id}/estimate",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/employees/{id}/estimate",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 24,
+      "method": "POST",
+      "path": "/api/employees/{id}/estimate",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/employees/{id}/estimate",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    }
+  ]
+}
