@@ -213,6 +213,81 @@ ${twoContexts("aggregate Invoice has crud { s: Shared  t: Tier }\n").replace(
     expect(codes(await irDiagnostics(src))).toEqual([]);
   });
 
+  const ROOTS = `payload Contact { email: string }
+command Ping { note: string }
+query Lookup { term: string }
+response Summary { total: int }
+error Missing { why: string }
+`;
+  const sharing = (body: (a: string) => string, platform = "node", roots = ROOTS) => `${roots}
+system S {
+  subdomain O {
+    context Sales has handlers {
+${body("A")}
+    }
+    context Billing has handlers {
+${body("B")}
+    }
+  }
+  api A has routes(of: O)
+  storage pg { type: postgres }
+  resource s { for: Sales, kind: state, use: pg }
+  resource b { for: Billing, kind: state, use: pg }
+  deployable d { platform: ${platformSource(platform)}  contexts: [Sales, Billing]  serves: A  dataSources: [s, b]  port: 8080 }
+}`;
+
+  it("a root-level payload / command / query / response / error used by both contexts is one declaration", async () => {
+    const src = sharing(
+      (a) => `      aggregate Agg${a} has crud { z: int }
+      commandHandler Ping${a}(cmd: Ping): Contact or Missing { return Contact { email: cmd.note } }
+      queryHandler Look${a}(q: Lookup): Summary { return Summary { total: 1 } }`,
+    );
+    expect(codes(await irDiagnostics(src))).toEqual([]);
+  });
+
+  it("a context's own record named like a root-level one still collides with the other context's copy", async () => {
+    const src = sharing((a) =>
+      a === "A"
+        ? "      payload Contact { n: int }\n      aggregate AggA has crud { z: int }"
+        : "      aggregate AggB has crud { z: int }",
+    );
+    const ds = codes(await irDiagnostics(src));
+    expect(ds).toHaveLength(1);
+    expect(ds[0].message).toContain("payload 'Contact'");
+  });
+
+  it("refuses a root-level record as a workflow create parameter, and accepts the recommended fixes", async () => {
+    const wf = (param: string) => (a: string) =>
+      `      workflow flow${a} { create(${param}) { let z = 1 } }`;
+    const ds = codes(await irDiagnostics(sharing(wf("c: Contact"))));
+    expect(ds).toHaveLength(1);
+    expect(ds[0].message).toContain("root-level payload 'Contact' is the `create` parameter");
+    expect(codes(await irDiagnostics(sharing(wf("email: string"))))).toEqual([]);
+    const own = (a: string) =>
+      `      payload Contact${a} { email: string }\n${wf(`c: Contact${a}`)(a)}`;
+    expect(codes(await irDiagnostics(sharing(own, "node", "")))).toEqual([]);
+  });
+
+  it("refuses one `T or E` result answered by two contexts on a frozen backend only", async () => {
+    const handler = (err: (a: string) => string) => (a: string) =>
+      `      error Bad${a} { why: string }\n      commandHandler Try${a}(n: string): string or ${err(a)} { return n }`;
+    const shared = handler(() => "Missing");
+    const ds = codes(await irDiagnostics(sharing(shared, "dotnet")));
+    expect(ds).toHaveLength(1);
+    expect(ds[0].message).toContain("same `T or E` result");
+    expect(codes(await irDiagnostics(sharing(shared, "node")))).toEqual([]);
+    expect(
+      codes(
+        await irDiagnostics(
+          sharing(
+            handler((a) => `Bad${a}`),
+            "dotnet",
+          ),
+        ),
+      ),
+    ).toEqual([]);
+  });
+
   it("is a refusal, not a crash: generation never reaches the emitters", async () => {
     await expect(generateSystemFiles(twoContexts("enum Status { a }", "dotnet"))).rejects.toThrow(
       /hosted-type-name-collision/,

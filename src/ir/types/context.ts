@@ -87,6 +87,9 @@ export interface PayloadIR {
    *  `unionVariantKey`.  The anonymous `A or B` form produces a `union` TypeIR
    *  inline instead of a named `PayloadIR`. */
   variants?: TypeIR[];
+  /** Declared outside every bounded context — see {@link EnumIR.systemLevel}.
+   *  `event` has no root-level form, so no event payload carries it. */
+  systemLevel?: true;
   /** True for compiler-synthesized payloads (a monomorphized generic
    *  carrier or anonymous union), false for author-declared and
    *  macro-spliced ones.  Lets later phases and the validator distinguish

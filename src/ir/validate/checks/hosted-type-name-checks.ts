@@ -13,6 +13,10 @@
 // The names are legal within their own context, so no per-context check sees
 // the clash; this one compares them across the contexts a deployable hosts.
 //
+// A root-level declaration is one declaration however many contexts see it;
+// where a generator still writes it once per context,
+// `hosted-shared-record-checks.ts` refuses that use.
+//
 // The names are compared case-insensitively: the emitted paths and file names
 // are derived from them, and a case-insensitive filesystem merges two files
 // whose names differ only by case.
@@ -23,6 +27,7 @@ import { isBuiltinShared } from "../../../util/builtin-type-names.js";
 import { plural } from "../../../util/naming.js";
 import type { BoundedContextIR, PayloadIR, SystemIR } from "../../types/loom-ir.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
+import { validateHostedSharedRecords } from "./hosted-shared-record-checks.js";
 
 type TypeKind =
   | "aggregate"
@@ -33,14 +38,21 @@ type TypeKind =
   | "handler"
   | "payload";
 
-/** The domain types a context declares, by kind.  A value object or enum
+/** A type a context sees: its kind, its name, the aggregate whose diagnostic
+ *  already covers it, and whether it is a root-level record — one declaration
+ *  folded into every context, which collides with a context's own record of
+ *  that name but not with itself. */
+type DeclaredType = [kind: TypeKind, name: string, mirrors?: string, rootLevel?: true];
+
+/** The domain types a context declares, by kind.  A value object, enum or
+ *  payload-family record (`payload`, `command`, `query`, `response`, `error`)
  *  declared at the root of a file (the shared kernel) is folded into every
  *  context but is ONE declaration that every backend emits once, so it is not a
  *  per-context declaration.  The built-in `Money` / `Currency` are reserved
  *  names, so every context that names them carries the same declaration and
  *  each backend emits identical content at the shared path. */
-function declaredTypes(ctx: BoundedContextIR): [TypeKind, string, string?][] {
-  const out: [TypeKind, string, string?][] = [];
+function declaredTypes(ctx: BoundedContextIR): DeclaredType[] {
+  const out: DeclaredType[] = [];
   for (const a of ctx.aggregates) out.push(["aggregate", a.name]);
   for (const v of ctx.valueObjects)
     if (!v.systemLevel && !isBuiltinShared(v.name)) out.push(["value object", v.name]);
@@ -55,7 +67,11 @@ function declaredTypes(ctx: BoundedContextIR): [TypeKind, string, string?][] {
   const eventNames = new Set(ctx.events.map((e) => e.name));
   for (const p of ctx.payloads)
     if (!p.synthesized && !eventNames.has(p.name))
-      out.push(["payload", p.name, mirroredAggregate(p, ctx)]);
+      out.push(
+        p.systemLevel
+          ? ["payload", p.name, undefined, true]
+          : ["payload", p.name, mirroredAggregate(p, ctx)],
+      );
   return out;
 }
 
@@ -100,22 +116,23 @@ export function validateHostedTypeNames(sys: SystemIR, diags: LoomDiagnostic[]):
   // hosting the same pair describe one defect.
   const seen = new Set<string>();
   for (const dep of sys.deployables) {
-    const firstOwner = new Map<string, string>();
-    for (const ctxName of dep.contextNames) {
-      const ctx = ctxByName.get(ctxName);
-      if (!ctx) continue;
-      for (const [kind, name, mirrors] of declaredTypes(ctx)) {
+    const firstOwner = new Map<string, { ctx: string; rootLevel?: true }>();
+    const hosted = dep.contextNames.flatMap((n) => ctxByName.get(n) ?? []);
+    for (const ctx of hosted) {
+      const ctxName = ctx.name;
+      for (const [kind, name, mirrors, rootLevel] of declaredTypes(ctx)) {
         if (mirrors !== undefined) {
-          const aggOwner = firstOwner.get(`aggregate/${mirrors.toLowerCase()}`);
+          const aggOwner = firstOwner.get(`aggregate/${mirrors.toLowerCase()}`)?.ctx;
           if (aggOwner !== undefined && aggOwner !== ctxName) continue;
         }
         const key = `${kind}/${name.toLowerCase()}`;
-        const first = firstOwner.get(key);
-        if (first === undefined) {
-          firstOwner.set(key, ctxName);
+        const owner = firstOwner.get(key);
+        if (owner === undefined) {
+          firstOwner.set(key, { ctx: ctxName, rootLevel });
           continue;
         }
-        if (first === ctxName) continue;
+        const first = owner.ctx;
+        if (first === ctxName || (owner.rootLevel && rootLevel)) continue;
         const id = `${key}/${first}/${ctxName}`;
         if (seen.has(id)) continue;
         seen.add(id);
@@ -133,5 +150,6 @@ export function validateHostedTypeNames(sys: SystemIR, diags: LoomDiagnostic[]):
         });
       }
     }
+    validateHostedSharedRecords(sys.name, dep, hosted, seen, diags);
   }
 }
