@@ -64,9 +64,11 @@
       },
       "elixir": {
         "issue": "#7818",
-        "expect": "error",
-        "match": "EmissionClobberError",
-        "reason": "frozen target: workflows in two contexts of one deployable write the same instances controller"
+        "expect": "fail",
+        "tests": {
+          "an org reads only its own workflow instances against d": "expected 1 to be 0"
+        },
+        "reason": "frozen target: workflow instance reads apply no tenant floor"
       }
     }
   }

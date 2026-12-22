@@ -15,22 +15,24 @@ system WorkflowInstanceTenancy {
         name: string
       }
     }
-    context Sales has handlers, multitenancy {
-      aggregate Quote {
+    // A mixed context: the tenant data says `is tenantOwned`, `Plan` and its
+    // event are shared.
+    context Sales has handlers {
+      aggregate Quote is tenantOwned {
         code: string
         create(code: string) { code := code }
         operation book(seats: int) { emit Booked { quote: this.id, seats: seats } }
         operation ping() { emit Pinged { quote: this.id } }
       }
-      event Pinged { quote: Quote id }
+      event Booked is tenantOwned { quote: Quote id, seats: int }
+      event Pinged is tenantOwned { quote: Quote id }
+      event Seated is tenantOwned { quoteId: Quote id, seats: int }
       channel Live { carries: [Pinged]  delivery: broadcast  retention: ephemeral }
+
       workflow PingLog {
         quoteId: Quote id
         create(p: Pinged) by p.quote { }
       }
-      event Booked { quote: Quote id, seats: int }
-      event Seated { quoteId: Quote id, seats: int }
-
       workflow BookShipment {
         quoteId: Quote id
         seats: int
@@ -42,8 +44,7 @@ system WorkflowInstanceTenancy {
         create(e: Booked) by e.quote { emit Seated { quoteId: e.quote, seats: e.seats } }
         apply(s: Seated) { seats := s.seats }
       }
-    }
-    context Catalog has handlers {
+
       aggregate Plan {
         code: string
         seen: int = 0
@@ -52,7 +53,6 @@ system WorkflowInstanceTenancy {
         operation see() { seen := seen + 1 }
       }
       event Published { plan: Plan id }
-
       workflow Listing {
         planId: Plan id
         // The write proves the shared start ran.
@@ -67,12 +67,11 @@ system WorkflowInstanceTenancy {
   storage primary { type: postgres }
   resource directoryState { for: Directory, kind: state, use: primary }
   resource salesState { for: Sales, kind: state, use: primary }
-  resource catalogState { for: Catalog, kind: state, use: primary }
   resource salesLog { for: Sales, kind: eventLog, use: primary }
   deployable d {
     platform: __PLATFORM__
-    contexts: [Directory, Sales, Catalog]
-    dataSources: [directoryState, salesState, salesLog, catalogState]
+    contexts: [Directory, Sales]
+    dataSources: [directoryState, salesState, salesLog]
     serves: CoreApi
     port: 4000
     auth: required
