@@ -319,6 +319,17 @@ system ${sys} {
 
   ui WebApp has scaffold(subdomains: [Core], api: [${sys}Api]) { }
 
+  // The dev realm's users: \`demo\` and \`demo-admin\` share one organization,
+  // \`demo-other\` is in a second one.  Run with the stack up:
+  // \`cd e2e && npm install && npx vitest run\`.
+  test e2e "one organization cannot read another's projects" against api {
+    as { permissions: ["core.manage"] }
+    let ours = api.projects.create({ name: "Ours" })
+    expect(api.projects.getById(ours).name).toBe("Ours")
+    as { tenantId: "00000000-0000-4000-8000-00000000de41" }
+    expect(api.projects.getById(ours)).toThrow(404)
+  }
+
   storage primary { type: postgres }
   resource accountsState { for: Accounts, kind: state, use: primary }
   resource projectsState { for: Projects, kind: state, use: primary }
@@ -448,11 +459,24 @@ authorization layer (\`permissions\`, \`policy\`, \`mask unless\`).
 const TENANT_README_SECTION = `## Sign in
 
 The stack includes a development Keycloak (port 8081).  Sign in at the
-frontend as \`demo\` / \`demo\` or \`demo-admin\` / \`demo-admin\`.  Both belong to
-the seeded "Demo Organization".  Only \`demo-admin\` holds the \`manage\`
-permission: it can create projects and organizations, and \`demo\` is refused
-(403).  A production deployment points \`OIDC_ISSUER\` at your own identity
-provider instead.
+frontend as one of these (each password is the user name):
+
+| User | Organization | \`manage\` permission |
+| --- | --- | --- |
+| \`demo\` | Demo Organization | no: it reads, and a create answers 403 |
+| \`demo-admin\` | Demo Organization | yes: it creates projects and organizations |
+| \`demo-other\` | Other Organization | no |
+
+These users and the two organizations exist only in the development stack
+\`docker compose\` starts.  A production deployment points \`OIDC_ISSUER\` at
+your own identity provider instead.
+
+\`main.ddd\` carries a \`test e2e\` that proves \`demo-other\` cannot read what
+the first organization wrote.  With the stack up:
+
+\`\`\`bash
+cd e2e && npm install && npx vitest run
+\`\`\`
 
 ## Organizations and gates
 

@@ -120,7 +120,7 @@ describe("oidcSetup — the realm and personas a boot hands the identity provide
     const place = () => ({ dataDir: ":memory:", island: null });
     const withIdp = bootPlan(backends, plan, [], place, env, [], setup).plan;
     expect(withIdp.backends[0]?.verifier).toBe("configured");
-    expect(withIdp.oidc?.personas.map((p) => p.username)).toEqual(["demo", "demo-admin"]);
+    expect(withIdp.oidc?.personas.map((p) => p.username)).toEqual(["demo", "demo-admin", "demo-other"]);
     const stub = bootPlan(backends, plan, [], place, env, [], null).plan;
     expect(stub.backends[0]?.verifier).toBeUndefined();
     expect(stub.oidc).toBeUndefined();
