@@ -294,7 +294,6 @@ export const COVERED_ELSEWHERE: readonly string[] = [
   "loom.tph-backend-unsupported",
   "loom.tph-own-override-unsupported",
   "loom.transactional-no-effect",
-  "loom.ui-channel-not-broadcast",
   "loom.ui-framework-unhostable",
   "loom.ui-handler-refetch-target",
   "loom.ui-handler-statement-unknown",

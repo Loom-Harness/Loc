@@ -1941,7 +1941,9 @@ function hostReturnProjection(
   const isHost = (t: TypeIR) => t.kind === "entity" && t.name === agg.name;
   // Read back after the save: the saved row carries the version the save
   // advanced to, which the in-memory aggregate does not.
-  const saved = `${repo}.toWire(await ${repo}.getById(${aggregate}.id))`;
+  // The answer is a response body, so a masked aggregate goes out redacted
+  // (`__maskUser`, bound by `maskUserBind` ahead of it).
+  const saved = wireResp(agg, repo, `await ${repo}.getById(${aggregate}.id)`);
   if (rt && isHost(rt)) return saved;
   if (rt?.kind === "union" && rt.variants.some(isHost)) {
     const tag = JSON.stringify(agg.name);
@@ -2174,6 +2176,9 @@ function emitReturningOperationRoute(
   out.push(`    },`);
   out.push(`  }),`);
   out.push(`  async (c) => {`);
+  // An operation that answers its own aggregate redacts it for this caller.
+  if (hostReturnProjection(agg, op, "result", "repo", "aggregate") !== "result")
+    out.push(...maskUserBind(agg, "    "));
   out.push(`    const { id } = c.req.valid("param");`);
   // See the create route: a foreign Content-Type SKIPS the zod body validator,
   // so the refusal has to be explicit (schemathesis F1).

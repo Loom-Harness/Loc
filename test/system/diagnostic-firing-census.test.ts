@@ -68,7 +68,7 @@ system S {
   subdomain D { context Shop has handlers {
     error NotFound { resource: string }
     error Other { resource: string }
-    aggregate Order is optimisticallyConcurrent, has crud {
+    aggregate Order has crud {
       code: string
       operation confirm(): Order or NotFound { return NotFound { resource: code } }
     }
@@ -94,7 +94,7 @@ system S {
 const uiWith = (clause: string, word: "is" | "has" = "has") => `
 system S {
   subdomain Sub { context C has handlers {
-    aggregate Thing is optimisticallyConcurrent, has crud { name: string }
+    aggregate Thing has crud { name: string }
   } }
   ui WebApp ${word} ${clause} { }
 }`;
@@ -130,7 +130,7 @@ const ES_ACCOUNT = `event Opened is tenantOwned { account: Account id, owner: st
 const uiPage = (body: string) => `
 system S {
   subdomain Catalog { context Stock has handlers {
-    aggregate Item is optimisticallyConcurrent, has crud { sku: string  price: money }
+    aggregate Item has crud { sku: string  price: money }
   } }
   api StockApi has routes(of: Catalog)
   storage pg { type: postgres }
@@ -167,7 +167,7 @@ ${agg}
 const spaMissingUi = (platform: string) => `
 system P {
   subdomain D { context Orders has handlers {
-    aggregate Order is optimisticallyConcurrent, has crud { name: string }
+    aggregate Order has crud { name: string }
   } }
   storage pg { type: postgres }
   resource st { for: Orders, kind: state, use: pg }
@@ -181,7 +181,7 @@ system P {
 const systemScope = (members: string): string => `
 system S {
   subdomain D { context C has handlers {
-    aggregate Thing is optimisticallyConcurrent, has crud { name: string }
+    aggregate Thing has crud { name: string }
   } }
 ${members}
 }`;
@@ -204,7 +204,7 @@ ${members}
 const resourced = (resources: string): string => `
 system S {
   subdomain D { context C has handlers {
-    aggregate Thing is optimisticallyConcurrent, has crud { name: string }
+    aggregate Thing has crud { name: string }
   } }
   storage pg { type: postgres }
   storage kv { type: redis }
@@ -216,7 +216,7 @@ system S {
 const requirements = (decls: string): string => `
 system S {
   subdomain D { context C has handlers {
-    aggregate Thing is optimisticallyConcurrent, has crud { name: string }
+    aggregate Thing has crud { name: string }
   } }
 }
 ${decls}`;
@@ -226,7 +226,7 @@ ${decls}`;
 const matcherTest = (expectStmt: string): string => `
 system S {
   subdomain D { context C has handlers {
-    aggregate Thing is optimisticallyConcurrent, has crud { name: string  total: int }
+    aggregate Thing has crud { name: string  total: int }
     test "matcher" for Thing {
       ${expectStmt}
     }
@@ -240,7 +240,7 @@ const orderTypes = (member: string): string => `
 system P {
   subdomain D { context Orders has handlers {
     valueObject Tag { label: string }
-    aggregate Order is optimisticallyConcurrent, has crud {
+    aggregate Order has crud {
       name: string
       total: int
       flag: bool
@@ -259,7 +259,7 @@ system S {
     ${props}
   }
   subdomain Sub { context C has handlers {
-    aggregate Thing is optimisticallyConcurrent, has crud { name: string }
+    aggregate Thing has crud { name: string }
   } }
 }`;
 
@@ -268,7 +268,7 @@ system S {
 const uiMembers = (members: string): string => `
 system S {
   subdomain Sub { context C has handlers {
-    aggregate Thing is optimisticallyConcurrent, has crud { name: string }
+    aggregate Thing has crud { name: string }
   } }
   api SubApi has routes(of: Sub)
   ui WebApp {
@@ -286,7 +286,7 @@ system P {
   subdomain D { context Orders has handlers {
     valueObject Tag { label: string }
     event Bumped is tenantOwned { by: int  note: string }
-    aggregate Order is optimisticallyConcurrent, has crud {
+    aggregate Order has crud {
       name: string
       total: int
       tags: string[]
@@ -325,12 +325,12 @@ function topology(
 system P {
   subdomain D {
     context Orders has handlers {
-      aggregate Order is optimisticallyConcurrent, has crud { name: string }
+      aggregate Order has crud { name: string }
     }${
       opts.secondContext
         ? `
     context Billing has handlers {
-      aggregate Invoice is optimisticallyConcurrent, has crud { total: int }
+      aggregate Invoice has crud { total: int }
     }`
         : ""
     }
@@ -368,7 +368,7 @@ ${extra}
 const uiPages = (withClause: string, uiBody: string) => `
 system S {
   subdomain Sales { context Orders has handlers {
-    aggregate Order is optimisticallyConcurrent { code: string  derived display: string = code }
+    aggregate Order { code: string  derived display: string = code }
     workflow ship {
       create(code: string) { precondition code.length > 0 }
     }
@@ -390,7 +390,7 @@ ${uiBody}
 const heexUi = (uiBody: string) => `
 system S {
   subdomain Sales { context Orders has handlers {
-    aggregate Order is optimisticallyConcurrent { code: string  derived display: string = code }
+    aggregate Order { code: string  derived display: string = code }
   } }
   api SalesApi has routes(of: Sales)
   storage pg { type: postgres }
@@ -409,7 +409,7 @@ system S {
   api A has routes(of: D)
   subdomain D { context C has handlers {
     error Rejected { reason: string }
-    aggregate Order is optimisticallyConcurrent {
+    aggregate Order {
       code: string
       operation confirm(): Order or Rejected { code := "c" }
     }
@@ -440,7 +440,7 @@ system Probe {
     context Work has handlers {
       enum WorkStatus { Draft, InProgress, Completed }
 
-      aggregate WorkOrder is optimisticallyConcurrent {
+      aggregate WorkOrder {
         reference: string
         status: WorkStatus = Draft
         contains tasks: Task[]
@@ -505,7 +505,7 @@ ${opts.e2eTest}
 const workflowResult = (members: string, header = "") => `
 system S {
   subdomain D { context Bank has handlers {
-    aggregate Account is optimisticallyConcurrent, has crud { number: string  balance: int }
+    aggregate Account has crud { number: string  balance: int }
     event Opened is tenantOwned { account: Account id }
     workflow w${header} {
       ${members}
@@ -535,7 +535,7 @@ system P {
 ${opts.user ?? "  user { id: guid  role: string  level: int  nick: string? }"}
 ${opts.extra ?? ""}
   subdomain D { context C has handlers {
-    aggregate Note is optimisticallyConcurrent, has crud { text: string }
+    aggregate Note has crud { text: string }
 ${opts.ctxTest ?? ""}
   } }
   api A has routes(of: D)
@@ -594,8 +594,8 @@ const tenantSourceSys = (opts: {
 system T {
   user { id: string  tenantId: string }
   subdomain D { ${opts.tenancy === false ? "" : "tenancy using Org "}context C has handlers {
-    aggregate Org is optimisticallyConcurrent, has crud { name: string }
-    aggregate Note is tenantOwned, optimisticallyConcurrent has crud { text: string }
+    aggregate Org has crud { name: string }
+    aggregate Note is tenantOwned has crud { text: string }
     seed default raw { Org acme { id: "00000000-0000-4000-8000-0000000000a1", name: "Acme" } }
     policy { write Org requires currentUser.tenantId == "root" }
 ${opts.ctxTest ?? ""}
@@ -624,13 +624,12 @@ const FIRING_FIXTURES: Record<string, string> = {
   // read: silently dropped on drizzle / efcore / python / java, a dead FK'd
   // table on dapper, and a 500-producing half-emission on elixir (schema +
   // `has_many` + a serializing controller, no migration, no preload).
-  "loom.abstract-aggregate-contains":
-    repoOnly(`    abstract aggregate Party is optimisticallyConcurrent {
+  "loom.abstract-aggregate-contains": repoOnly(`    abstract aggregate Party {
       name: string
       contains addresses: Address[]
       entity Address { street: string }
     }
-    aggregate Customer extends Party is optimisticallyConcurrent, has crud { creditLimit: int }
+    aggregate Customer extends Party has crud { creditLimit: int }
    `),
   // `is accessRecord` written by hand: the access record is the built-in `AccessRecord`.
   "loom.access-record-builtin": `
@@ -638,15 +637,15 @@ system S {
   roles { support }
   user { id: guid  tenantId: string  role: string }
   subdomain M { tenancy using Org context C has handlers {
-    aggregate Org is optimisticallyConcurrent, has crud { name: string }
-    aggregate Record is tenantOwned, accessRecord, optimisticallyConcurrent { }
+    aggregate Org has crud { name: string }
+    aggregate Record is tenantOwned, accessRecord { }
     policy { allow on Org when currentUser.role == support  write Org requires true }
   } }
 }`,
   // `signOut()` on a frontend whose deployable declares no `auth: ui`: no session to end.
   "loom.action-sign-out": `
 system S {
-  subdomain M { context C has handlers { aggregate Order is optimisticallyConcurrent, has crud { name: string } } }
+  subdomain M { context C has handlers { aggregate Order has crud { name: string } } }
   api A has routes(of: M)
   ui Web {
     framework: react
@@ -664,10 +663,10 @@ system S {
 system S {
   subdomain D {
     context Billing has handlers {
-      aggregate Invoice is optimisticallyConcurrent, has crud { email: string }
+      aggregate Invoice has crud { email: string }
       port Gateway { read quote(amount: int): int }
     }
-    context Shop has handlers { aggregate Order is optimisticallyConcurrent, has crud { code: string } }
+    context Shop has handlers { aggregate Order has crud { code: string } }
   }
   storage pg { type: postgres }
   resource st { for: Shop, kind: state, use: pg }
@@ -678,7 +677,7 @@ system S {
   "loom.adapter-setting-type": `
 system S {
   subdomain D { context Billing has handlers {
-    aggregate Invoice is optimisticallyConcurrent, has crud { email: string }
+    aggregate Invoice has crud { email: string }
     port Gateway { read quote(amount: int): int }
   } }
   api A has routes(of: D)
@@ -691,7 +690,7 @@ system S {
   "loom.adapter-use-not-rest": `
 system S {
   subdomain D { context Billing has handlers {
-    aggregate Invoice is optimisticallyConcurrent, has crud { email: string }
+    aggregate Invoice has crud { email: string }
     port Gateway { read quote(amount: int): int }
   } }
   api A has routes(of: D)
@@ -704,9 +703,8 @@ system S {
   // builds one and no seed row: `POST /policies` is 405 and the table can only
   // ever be empty.  The `Claim` beside it is the control — it carries
   // `has crud`, so exactly one of the two is flagged.
-  "loom.aggregate-not-constructible":
-    repoOnly(`    aggregate Claim is optimisticallyConcurrent, has crud { reference: string }
-    aggregate Policy is optimisticallyConcurrent { code: string }
+  "loom.aggregate-not-constructible": repoOnly(`    aggregate Claim has crud { reference: string }
+    aggregate Policy { code: string }
    `),
   // Two enums in one context declaring the same member, and a bare use with no
   // expected type to resolve it — an untyped `let`.  First-wins would silently
@@ -718,7 +716,7 @@ system EnumAmbiguity {
   subdomain S { context Billing {
     enum OrderStatus   { Draft, Confirmed }
     enum InvoiceStatus { Draft, Issued, Paid }
-    aggregate Invoice is optimisticallyConcurrent, has crud {
+    aggregate Invoice has crud {
       status: InvoiceStatus = Draft
       label: string
       operation touch() { let x = Draft  label := "x" }
@@ -731,8 +729,8 @@ system EnumAmbiguity {
 system S {
   user { id: string  tenantId: string }
   subdomain M { tenancy using Org context C has handlers {
-    aggregate Org is optimisticallyConcurrent, has crud { name: string }
-    aggregate Note is tenantOwned, optimisticallyConcurrent has crud { text: string }
+    aggregate Org has crud { name: string }
+    aggregate Note is tenantOwned has crud { text: string }
     policy { read Note requires true  read Org requires true }
     policy { write Org requires currentUser.isSystem }
   } }
@@ -746,10 +744,10 @@ system S {
   "loom.api-call-argument": `
 system S {
   subdomain Notes { context NotesCtx has handlers {
-    aggregate Note is optimisticallyConcurrent, has crud { title: string }
+    aggregate Note has crud { title: string }
   } }
   subdomain Tasks { context TasksCtx has handlers {
-    aggregate Task is optimisticallyConcurrent, has crud { name: string }
+    aggregate Task has crud { name: string }
   } }
   api NotesApi has routes(of: Notes)
   api TasksApi has routes(of: Tasks)
@@ -767,9 +765,9 @@ system S {
   "loom.api-call-principal-unsupported": `
 system S {
   user { id: string  tenantId: string }
-  subdomain Net { context Orgs has handlers { aggregate Org is optimisticallyConcurrent, has crud { name: string } } }
+  subdomain Net { context Orgs has handlers { aggregate Org has crud { name: string } } }
   subdomain Shop { context Sales has handlers {
-    aggregate Sale is optimisticallyConcurrent, has crud { label: string }
+    aggregate Sale has crud { label: string }
     event Poked is tenantOwned { org: Org id, at: datetime }
     workflow onPoke { org: Org id  create(p: Poked) by p.org { let o = orgs.getOrgById(p.org) } } } }
   api NetApi has routes(of: Net)
@@ -785,10 +783,10 @@ system S {
   "loom.api-call-unknown-operation": `
 system S {
   subdomain Notes { context NotesCtx has handlers {
-    aggregate Note is optimisticallyConcurrent, has crud { title: string }
+    aggregate Note has crud { title: string }
   } }
   subdomain Tasks { context TasksCtx has handlers {
-    aggregate Task is optimisticallyConcurrent, has crud { name: string }
+    aggregate Task has crud { name: string }
   } }
   api NotesApi has routes(of: Notes)
   api TasksApi has routes(of: Tasks)
@@ -806,7 +804,7 @@ system S {
   "loom.api-call-unmatched": `
 system S {
   subdomain Notes { context NotesCtx has handlers {
-    aggregate Note is optimisticallyConcurrent, has crud { title: string }
+    aggregate Note has crud { title: string }
   } }
   api NotesApi has routes(of: Notes)
   storage db { type: postgres }
@@ -821,7 +819,7 @@ system S {
   "loom.api-call-unrouted-probe": `
 system S {
   subdomain Notes { context NotesCtx has handlers {
-    aggregate Note is optimisticallyConcurrent, has crud { title: string }
+    aggregate Note has crud { title: string }
     repository Notes for Note { }
   } }
   api NotesApi has routes(of: Notes)
@@ -838,10 +836,10 @@ system S {
   "loom.api-call-unserved": `
 system S {
   subdomain Notes { context NotesCtx has handlers {
-    aggregate Note is optimisticallyConcurrent, has crud { title: string }
+    aggregate Note has crud { title: string }
   } }
   subdomain Tasks { context TasksCtx has handlers {
-    aggregate Task is optimisticallyConcurrent, has crud { name: string }
+    aggregate Task has crud { name: string }
   } }
   api NotesApi has routes(of: Notes)
   api TasksApi has routes(of: Tasks)
@@ -862,7 +860,7 @@ system S {
   "loom.api-status-command-code": `
 system S {
   subdomain M { context C has handlers {
-    aggregate P is optimisticallyConcurrent, has crud { name: string }
+    aggregate P has crud { name: string }
     command Rename { id: P id  name: string }
     commandHandler RenameHandler(cmd: Rename) { let p = P.get(cmd.id) }
   } }
@@ -878,7 +876,7 @@ system S {
   "loom.api-status-unknown": `
 system S {
   subdomain M { context C has handlers {
-    aggregate P is optimisticallyConcurrent, has crud { name: string }
+    aggregate P has crud { name: string }
   } }
   api A has routes(of: M) {
     httpStatus Nothing -> 418
@@ -895,7 +893,7 @@ system S {
   "loom.api-use-not-a-call": `
 system S {
   subdomain Notes { context NotesCtx has handlers {
-    aggregate Note is optimisticallyConcurrent, has crud { title: string }
+    aggregate Note has crud { title: string }
   } }
   api NotesApi has routes(of: Notes)
   ui Web { page Board { route: "/board"
@@ -903,7 +901,7 @@ system S {
     body: Stack { Text { "x" } } } }
 }
 `,
-  "loom.append-only-write": repoOnly(`    aggregate Ledger is appendOnly, optimisticallyConcurrent {
+  "loom.append-only-write": repoOnly(`    aggregate Ledger is appendOnly {
       note: string
       create(note: string) { }
       operation amend() { note := "x" }
@@ -974,7 +972,7 @@ system Ledger {
   "loom.async-effect-subject-unsupported": `
 system S {
   subdomain Sub { context C has handlers {
-    aggregate Order is optimisticallyConcurrent { code: string  operation place() { code := "x" } }
+    aggregate Order { code: string  operation place() { code := "x" } }
   } }
   api Api has routes(of: Sub)
   ui WebApp {
@@ -998,7 +996,7 @@ system S {
   // `AuditEntry` written as a stored field — it stands only as a queryHandler
   // `AuditEntry[]` return.
   "loom.audit-entry-position":
-    repoOnly(`    aggregate Order is optimisticallyConcurrent, has crud { code: string  trail: AuditEntry[] }
+    repoOnly(`    aggregate Order has crud { code: string  trail: AuditEntry[] }
    `),
   // `auth: required` + a `user { … }` block with no `auth { oidc }`: the
   // generated verifier is the dev stub (on only under DEV_AUTH=1, header-
@@ -1007,7 +1005,7 @@ system S {
 system S {
   user { id: string  role: string }
   subdomain Sub { context C has handlers {
-    aggregate Thing is optimisticallyConcurrent, has crud { name: string }
+    aggregate Thing has crud { name: string }
   } }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
@@ -1025,7 +1023,7 @@ system S {
   user { id: string }
   auth { oidc { issuer: "https://idp.example.com"  clientId: "app" } }
   subdomain Sub { context C has handlers {
-    aggregate Thing is optimisticallyConcurrent, has crud { name: string }
+    aggregate Thing has crud { name: string }
   } }
 }`,
   "loom.bare-statement-invalid": orderOps("operation p() { name }"),
@@ -1036,13 +1034,11 @@ system S {
   "loom.block-key-missing": "system S { storage pg { } }",
 
   // V8 — a `Button { icon: }` name the builtin registry lacks.
-  "loom.builtin-position":
-    repoOnly(`    aggregate Order is optimisticallyConcurrent, has crud { code: string }
+  "loom.builtin-position": repoOnly(`    aggregate Order has crud { code: string }
     event Placed is tenantOwned { order: Order id }
     channel L { carries: Placed  delivery: queue  retention: work }
     event Bad is tenantOwned { letter: DeadLetter id }`),
-  "loom.builtin-readonly":
-    repoOnly(`    aggregate Order is optimisticallyConcurrent, has crud { code: string }
+  "loom.builtin-readonly": repoOnly(`    aggregate Order has crud { code: string }
     event Placed is tenantOwned { order: Order id }
     channel L { carries: Placed  delivery: queue  retention: work }
     command Make { code: string }
@@ -1071,7 +1067,7 @@ system S {
   "loom.cache-in-memory-shared": `
 system S {
   subdomain D { context C has handlers {
-    aggregate Thing is optimisticallyConcurrent, has crud { label: string }
+    aggregate Thing has crud { label: string }
   } }
   api A has routes(of: D)
   storage primary { type: postgres }
@@ -1088,9 +1084,9 @@ system S {
 system S {
   user { id: string  tenantId: string }
   subdomain D { tenancy using Org context C has handlers {
-    aggregate Org is optimisticallyConcurrent, has crud { name: string }
-    aggregate Share is tenantOwned, optimisticallyConcurrent has crud { grantee: string }
-    aggregate Doc is tenantOwned, optimisticallyConcurrent has crud { title: string }
+    aggregate Org has crud { name: string }
+    aggregate Share is tenantOwned has crud { grantee: string }
+    aggregate Doc is tenantOwned has crud { title: string }
     policy {
       allow on Doc as d where exists Share as s where s.grantee == currentUser.tenantId
     }
@@ -1109,7 +1105,7 @@ system S {
   "loom.cache-writer-not-evicting": `
 system S {
   subdomain D { context C has handlers {
-    aggregate Thing is optimisticallyConcurrent, has crud { label: string }
+    aggregate Thing has crud { label: string }
   } }
   api A has routes(of: D)
   storage primary { type: postgres }
@@ -1126,7 +1122,7 @@ system S {
   "loom.cached-subject-invalid": `
 system S {
   subdomain D { context C has handlers {
-    aggregate Thing is optimisticallyConcurrent, has crud { label: string }
+    aggregate Thing has crud { label: string }
   } }
   api A has routes(of: D)
   storage primary { type: postgres }
@@ -1143,7 +1139,7 @@ system S {
   "loom.call-arg-duplicate": `
 system P {
   subdomain S { context C {
-    aggregate Thing is optimisticallyConcurrent, has crud {
+    aggregate Thing has crud {
       name: string
       function g(a: int, b: int): int = a
       function f(): int = g(1, a: 2)
@@ -1154,7 +1150,7 @@ system P {
   "loom.call-arg-unknown": `
 system P {
   subdomain S { context C {
-    aggregate Thing is optimisticallyConcurrent, has crud {
+    aggregate Thing has crud {
       name: string
       function g(a: int, b: int): int = a
       function f(): int = g(bogus: 1, a: 2)
@@ -1171,14 +1167,14 @@ system P {
     domainService Pricing {
       operation quote(base: int): int audited { return base }
     }
-    aggregate Thing is optimisticallyConcurrent { name: string }
+    aggregate Thing { name: string }
   } }
 }`,
   // A permission query that leaves out an argument a gate reads.
   "loom.can-args": `
 system S {
   subdomain D { context Orders has handlers {
-    aggregate Order is optimisticallyConcurrent, has crud { total: int  operation close(n: int) requires n > 0 { total := n } }
+    aggregate Order has crud { total: int  operation close(n: int) requires n > 0 { total := n } }
     queryHandler Q(id: Order id): bool { let o = Order.get(id)  return can o.close() }
   } }
 }`,
@@ -1186,7 +1182,7 @@ system S {
   "loom.can-operation": `
 system S {
   subdomain D { context Orders has handlers {
-    aggregate Order is optimisticallyConcurrent, has crud { total: int  operation close(n: int) { total := n } }
+    aggregate Order has crud { total: int  operation close(n: int) { total := n } }
     queryHandler Q(id: Order id): bool { let o = Order.get(id)  return can o.open(1) }
   } }
 }`,
@@ -1194,7 +1190,7 @@ system S {
   "loom.can-receiver": `
 system S {
   subdomain D { context Orders has handlers {
-    aggregate Order is optimisticallyConcurrent, has crud { total: int  operation close(n: int) { total := n } }
+    aggregate Order has crud { total: int  operation close(n: int) { total := n } }
     queryHandler Q(id: Order id): bool { let o = Order.get(id)  let k = 1  return can k.close(1) }
   } }
 }`,
@@ -1202,15 +1198,15 @@ system S {
   "loom.capability-shadowed-by-macro": `
 capability crud { note: string }
 system S { subdomain M { context C has handlers {
-  aggregate Order is optimisticallyConcurrent, has crud { code: string }
+  aggregate Order has crud { code: string }
 } } }`,
   // An OPTIONAL reference collection: the schema has no optional form of a
   // join-table set, and JPA crashed demanding an association for it.
   "loom.collection-field-unpersisted": `
 system OptRefColl {
   subdomain S { context C {
-    aggregate Tag is optimisticallyConcurrent, has crud { label: string }
-    aggregate Order is optimisticallyConcurrent, has crud {
+    aggregate Tag has crud { label: string }
+    aggregate Order has crud {
       code: string
       tags: Tag id[]?
     }
@@ -1224,7 +1220,7 @@ system OptRefColl {
   // `loom.compare-type-mismatch` (finding F13) — the bare mismatch text is the
   // same code without a shadow in scope.
   "loom.compare-type-mismatch": repoOnly(`    enum Status { Open, Done }
-    aggregate Task is optimisticallyConcurrent, has crud {
+    aggregate Task has crud {
       title: string
       status: Status
       operation finish() {
@@ -1247,7 +1243,7 @@ system OptRefColl {
   "loom.component-children-unsupported": `
 system P {
   subdomain D { context C has handlers {
-    aggregate Order is optimisticallyConcurrent, has crud { customerId: string }
+    aggregate Order has crud { customerId: string }
   } }
   api Api has routes(of: D)
   ui WebApp {
@@ -1301,7 +1297,7 @@ system P {
   // that walks only one level catches the direct cycle and misses this.  The
   // direct case keeps its own coverage in `test/ir/containment-cycle.test.ts`
   // ("direct self-containment raises loom.containment-cycle").
-  "loom.containment-cycle": repoOnly(`    aggregate A is optimisticallyConcurrent {
+  "loom.containment-cycle": repoOnly(`    aggregate A {
       n: string
       contains xs: X[]
       derived display: string = n
@@ -1317,8 +1313,7 @@ system P {
   "loom.convert-non-primitive": orderTypes("derived bad: string = string(tag)"),
   "loom.convert-pair-invalid": orderTypes("derived bad: decimal = decimal(name)"),
   // A factory call with more positions than the create input has.
-  "loom.create-args":
-    repoOnly(`    aggregate Order is optimisticallyConcurrent, has crud { name: string }
+  "loom.create-args": repoOnly(`    aggregate Order has crud { name: string }
     workflow W {
       create(n: string) {
         let o = Order.create(n, n)
@@ -1328,7 +1323,7 @@ system P {
   // A create call site that omits a REQUIRED create-input field.  The factory
   // input is the field-derived contract, so the emitted `.test.ts` fails the
   // generated project's own tsc (TS2345, "Property 'binCode' is missing").
-  "loom.create-call-missing-field": repoOnly(`    aggregate Part is optimisticallyConcurrent {
+  "loom.create-call-missing-field": repoOnly(`    aggregate Part {
       sku: string
       binCode: string
       onHand: int
@@ -1343,7 +1338,7 @@ system P {
   // An invariant over a CONTAINED collection cannot be satisfied from the create
   // input, so the aggregate is not constructible and every backend emits no
   // `static create(...)` — while the unit-test emitter kept emitting the call.
-  "loom.create-call-not-constructible": repoOnly(`    aggregate Order is optimisticallyConcurrent {
+  "loom.create-call-not-constructible": repoOnly(`    aggregate Order {
       currency: string
       contains lines: Line[]
       derived display: string = currency
@@ -1361,7 +1356,7 @@ system P {
   "loom.create-form-no-create": `
 system S {
   subdomain Sub { context C has handlers {
-    aggregate Note is optimisticallyConcurrent { text: string }
+    aggregate Note { text: string }
   } }
   api Api has routes(of: Sub)
   ui WebApp {
@@ -1379,7 +1374,7 @@ system S {
   "loom.create-param-not-a-field": `
 system P {
   subdomain S { context C {
-    aggregate Thing is optimisticallyConcurrent {
+    aggregate Thing {
       name: string?
       create(n: string) { }
     }
@@ -1390,7 +1385,7 @@ system P {
   "loom.create-param-required-omitted": `
 system P {
   subdomain S { context C {
-    aggregate Thing is optimisticallyConcurrent {
+    aggregate Thing {
       name: string
       secret: string
       create(name: string) { }
@@ -1398,16 +1393,14 @@ system P {
   } }
 }`,
   // An aggregate factory call in the retired record form.
-  "loom.create-record-form":
-    repoOnly(`    aggregate Order is optimisticallyConcurrent, has crud { name: string }
+  "loom.create-record-form": repoOnly(`    aggregate Order has crud { name: string }
     workflow W {
       create(n: string) {
         let o = Order.create({ name: n })
       }
     }`),
 
-  "loom.criterion-retrieval-name-clash":
-    repoOnly(`    aggregate Thing is optimisticallyConcurrent, has crud { name: string }
+  "loom.criterion-retrieval-name-clash": repoOnly(`    aggregate Thing has crud { name: string }
     criterion Named(n: string) of Thing = this.name == n
     retrieval Named(n: string) of Thing { where this.name == n  sort: [name asc] }`),
   // A workflow fold constructing an entity part of an aggregate: nothing
@@ -1416,7 +1409,7 @@ system P {
   "loom.cross-aggregate-entity-part": `
 system WFN {
   subdomain F { context F {
-    aggregate Order is optimisticallyConcurrent {
+    aggregate Order {
       create(status: string) { }
       status: string
       entity Line { sku: string }
@@ -1443,17 +1436,17 @@ system S {
   subdomain M {
     tenancy using Org
     context C has handlers {
-      aggregate Org is optimisticallyConcurrent, has crud { name: string }
-      aggregate Invoice is tenantOwned, optimisticallyConcurrent has crud { amountDue: int }
-      aggregate Note is tenantOwned, optimisticallyConcurrent has crud { text: string }
-      aggregate Plan is optimisticallyConcurrent, has crud {
+      aggregate Org has crud { name: string }
+      aggregate Invoice is tenantOwned has crud { amountDue: int }
+      aggregate Note is tenantOwned has crud { text: string }
+      aggregate Plan has crud {
         code: string
         operation reprice() { emit Repriced { plan: this.id } }
       }
       event Repriced { plan: Plan id }
       event Noted is tenantOwned { at: string }
       criterion Owing of Invoice = this.amountDue > 0
-      aggregate Desk is tenantOwned, optimisticallyConcurrent has crud {
+      aggregate Desk is tenantOwned has crud {
         name: string
         operation ping(p: Plan id) { emit Repriced { plan: p } }
       }
@@ -1468,10 +1461,10 @@ system RtShop {
   subdomain Shipping {
     tenancy using Org
     context Fulfillment has handlers {
-      aggregate Org is optimisticallyConcurrent, has crud { name: string }
-      aggregate Order is optimisticallyConcurrent, has crud { customerId: string }
+      aggregate Org has crud { name: string }
+      aggregate Order has crud { customerId: string }
       policy { write Org requires currentUser.isSystem }
-      event OrderPlaced { order: Order id }
+      published event OrderPlaced { order: Order id, ref: string mask unless currentUser.email == "ops" }
       channel Lifecycle { carries: OrderPlaced  delivery: broadcast  retention: ephemeral }
     }
   }
@@ -1480,8 +1473,7 @@ system RtShop {
   api FulfillmentApi has routes(of: Shipping)
   ui WebApp has scaffold(subdomains: [Shipping], api: [FulfillmentApi]) {
     api Fulfillment: FulfillmentApi
-    channel Live: Fulfillment.Lifecycle
-    on Live.OrderPlaced(e) { toast("placed") }
+    on Fulfillment.OrderPlaced(e) { toast("placed") }
   }
   deployable backend {
     platform: node
@@ -1501,8 +1493,8 @@ system S {
   subdomain M {
     tenancy using Org
     context C has handlers {
-      aggregate Org is optimisticallyConcurrent, has crud { name: string }
-      aggregate Doc is tenantOwned, optimisticallyConcurrent has crud { title: string }
+      aggregate Org has crud { name: string }
+      aggregate Doc is tenantOwned has crud { title: string }
       policy { allow on Org }
       policy { write Org requires currentUser.role == admin }
     }
@@ -1511,7 +1503,7 @@ system S {
   "loom.crud-hard-delete": `
 system HardDelete {
   subdomain Core { context Ledger has handlers {
-    aggregate Account is softDeletable, optimisticallyConcurrent has crud { number: string }
+    aggregate Account is softDeletable has crud { number: string }
   } }
   api LedgerApi has routes(of: Core)
   storage pg { type: postgres }
@@ -1523,7 +1515,7 @@ system S {
   user { id: guid  role: string }
   auth { oidc { issuer: "https://idp.example.com"  clientId: "app" } }
   subdomain Sub { context C has handlers {
-    aggregate Thing is optimisticallyConcurrent, has crud { name: string }
+    aggregate Thing has crud { name: string }
   } }
   api Api has routes(of: Sub)
   ui WebApp {
@@ -1547,10 +1539,10 @@ system S {
 system P {
   subdomain D {
     context Orders has handlers {
-      aggregate Order is optimisticallyConcurrent, has crud { name: string }
+      aggregate Order has crud { name: string }
     }
     context Billing has handlers {
-      aggregate Invoice is optimisticallyConcurrent, has crud { total: int }
+      aggregate Invoice has crud { total: int }
     }
   }
   api OrdersApi has routes(of: D)
@@ -1565,7 +1557,7 @@ system P {
 system P {
   subdomain D {
     context Orders has handlers {
-      aggregate Order is optimisticallyConcurrent, has crud { name: string }
+      aggregate Order has crud { name: string }
       projection InvoiceCount {
         n: int
         from Billing.Invoice as i
@@ -1573,7 +1565,7 @@ system P {
       }
     }
     context Billing has handlers {
-      aggregate Invoice is optimisticallyConcurrent, has crud { total: int }
+      aggregate Invoice has crud { total: int }
     }
   }
   api OrdersApi has routes(of: D)
@@ -1590,7 +1582,7 @@ system S {
   user { id: guid  role: string }
   auth { enforcement: denyByDefault  oidc { issuer: "https://idp.example.com"  clientId: "app" } }
   subdomain D { context Vault has handlers {
-    aggregate Secret is optimisticallyConcurrent { body: string  create() requires currentUser.role == admin { } }
+    aggregate Secret { body: string  create() requires currentUser.role == admin { } }
   } }
   api Api has routes(of: D)
   storage pg { type: postgres }
@@ -1634,7 +1626,7 @@ system S {
   user { id: guid  role: string }
   auth { enforcement: denyByDefault  oidc { issuer: "https://idp.example.com"  clientId: "app" } }
   subdomain D { context Vault has handlers {
-    aggregate Secret is optimisticallyConcurrent { body: string  create() requires currentUser.role == admin { } }
+    aggregate Secret { body: string  create() requires currentUser.role == admin { } }
   } }
   api Api has routes(of: D)
   storage pg { type: postgres }
@@ -1645,7 +1637,7 @@ system S {
   "loom.deployable-origin": `
 system S {
   subdomain M { context C {
-    aggregate P is optimisticallyConcurrent { name: string }
+    aggregate P { name: string }
     query Q { a: string }
     queryHandler OnQ(q: Q): string { return q.a }
   } }
@@ -1660,7 +1652,7 @@ system S {
 system P {
   subdomain D {
     context Orders has handlers {
-      aggregate Order is optimisticallyConcurrent, has crud { name: string }
+      aggregate Order has crud { name: string }
     }
   }
   api OrdersApi has routes(of: D)
@@ -1713,7 +1705,7 @@ system P {
   "loom.destroy-form-of-unresolved": `
 system S {
   subdomain Sub { context C has handlers {
-    aggregate Note is optimisticallyConcurrent { text: string }
+    aggregate Note { text: string }
   } }
   api Api has routes(of: Sub)
   ui WebApp {
@@ -1733,11 +1725,11 @@ system S {
 system S {
   subdomain Sub {
     context Billing has handlers {
-      aggregate Customer is optimisticallyConcurrent { name: string }
+      aggregate Customer { name: string }
       criterion CustomersByName(name: string) of Customer = this.name == name
     }
     context Ordering has handlers {
-      aggregate Order is optimisticallyConcurrent { ref: string }
+      aggregate Order { ref: string }
       domainService Naming {
         operation isFree(r: string): bool { return Customer.find(CustomersByName(r)) == null }
       }
@@ -1765,7 +1757,7 @@ system R {
   // (the detector wants the whole chain), so no read port is threaded in and
   // every backend emits the bare repository name.
   "loom.domain-service-read-unsupported":
-    repoOnly(`    aggregate Customer is optimisticallyConcurrent, has crud { tier: string  unique (tier) }
+    repoOnly(`    aggregate Customer has crud { tier: string  unique (tier) }
     domainService Lookup {
       operation tierOf(t: string): string { return Customer.getBy(tier: t).tier }
     }`),
@@ -1777,7 +1769,7 @@ system R {
   "loom.dotnet-name-collision": `
 system P {
   subdomain D { context Orders has handlers {
-    aggregate Order is optimisticallyConcurrent, has crud {
+    aggregate Order has crud {
       note: string
       contains lines: Line[]
       operation line(sku: string) { lines += Line { sku: sku } }
@@ -1795,8 +1787,7 @@ system P {
     `Dropdown { trigger: Text { "Me" }, label: "Inbox", empty: Empty { "None" }, Text { "One" } }`,
   ),
   "loom.dropdown-no-items": uiPage(`Dropdown { trigger: Text { "Me" }, label: "Account" }`),
-  "loom.dunder-field-name":
-    repoOnly(`    aggregate Thing is optimisticallyConcurrent, has crud { __meta__: string }
+  "loom.dunder-field-name": repoOnly(`    aggregate Thing has crud { __meta__: string }
    `),
   "loom.duplicate-api": systemScope("  api Api has routes(of: D)\n  api Api has routes(of: D)"),
   "loom.duplicate-derived": aggShape(
@@ -1818,8 +1809,7 @@ system P {
   // only the second.  The other three are confirmed preempted and pinned below.
   // Two `repository` declarations are the point of this fixture, so keep them as written.
   // Two `repository` declarations are the point of this fixture, so keep them as written.
-  "loom.duplicate-repository":
-    repoOnly(`    aggregate Thing is optimisticallyConcurrent, has crud { name: string }
+  "loom.duplicate-repository": repoOnly(`    aggregate Thing has crud { name: string }
     repository Things for Thing
     repository Things2 for Thing`),
   "loom.duplicate-resource": systemScope(
@@ -1842,15 +1832,14 @@ system P {
     '  ui WebApp { framework: react  page H { route: "/" body: Stack { Text { "x" } } } }\n' +
       '  ui WebApp { framework: react  page H2 { route: "/2" body: Stack { Text { "x" } } } }',
   ),
-  "loom.duplicate-workflow":
-    repoOnly(`    aggregate Thing is optimisticallyConcurrent, has crud { name: string }
+  "loom.duplicate-workflow": repoOnly(`    aggregate Thing has crud { name: string }
     workflow Dup { create(n: string) { precondition n.length > 0 } }
     workflow Dup { create(n: string) { precondition n.length > 0 } }`),
 
   "loom.e2e-body-type-mismatch": `
 system S {
   subdomain D { context C has handlers {
-    aggregate Widget is optimisticallyConcurrent, has crud { code: string  qty: int }
+    aggregate Widget has crud { code: string  qty: int }
   } }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
@@ -1868,7 +1857,7 @@ system S {
   "loom.e2e-call-options": `
 system S {
   subdomain D { context C has handlers {
-    aggregate Note is optimisticallyConcurrent has crud { text: string }
+    aggregate Note is versioned has crud { text: string }
   } }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
@@ -1883,7 +1872,7 @@ system S {
   "loom.e2e-missing-required-field": `
 system S {
   subdomain D { context C has handlers {
-    aggregate Widget is optimisticallyConcurrent, has crud { code: string  qty: int }
+    aggregate Widget has crud { code: string  qty: int }
   } }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
@@ -1909,7 +1898,7 @@ system S {
 system S {
   subdomain D { context C has handlers {
     event Placed is tenantOwned { orderId: Widget id  qty: int }
-    aggregate Widget is optimisticallyConcurrent, has crud { code: string }
+    aggregate Widget has crud { code: string }
     projection Board keyed by orderId {
       orderId: Widget id
       total: int
@@ -1934,7 +1923,7 @@ system S {
   "loom.e2e-routed-handler-arity": `
 system S {
   subdomain D { context Sales has handlers {
-    aggregate Order is optimisticallyConcurrent, has crud { code: string }
+    aggregate Order has crud { code: string }
     queryHandler Sum(a: int, b: int): int { return a + b }
   } }
   api A has routes(of: D) { route GET "/sum/{a}/{b}" -> Sales.Sum }
@@ -1964,7 +1953,7 @@ system S {
   "loom.e2e-ui-absence-invalid": `
 system S {
   subdomain D { context C has handlers {
-    aggregate Technician is optimisticallyConcurrent, has crud {
+    aggregate Technician has crud {
       name: string
       derived display: string = name
     }
@@ -1991,7 +1980,7 @@ system S {
   "loom.e2e-ui-throw-invalid": `
 system S {
   subdomain D { context C has handlers {
-    aggregate Technician is optimisticallyConcurrent, has crud {
+    aggregate Technician has crud {
       name: string
       invariant name.length > 0
       derived display: string = name
@@ -2014,7 +2003,7 @@ system S {
   "loom.e2e-unaddressable-call": `
 system S {
   subdomain D { context C has handlers {
-    aggregate Order is optimisticallyConcurrent, has crud { code: string }
+    aggregate Order has crud { code: string }
   } }
   api A has routes(of: D) { }
   storage pg { type: postgres }
@@ -2032,7 +2021,7 @@ system S {
   "loom.e2e-unknown-body-key": `
 system S {
   subdomain D { context C has handlers {
-    aggregate Widget is optimisticallyConcurrent, has crud { code: string }
+    aggregate Widget has crud { code: string }
   } }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
@@ -2046,7 +2035,7 @@ system S {
   "loom.e2e-unknown-query-key": `
 system S {
   subdomain D { context C has handlers {
-    aggregate Widget is optimisticallyConcurrent, has crud { code: string }
+    aggregate Widget has crud { code: string }
   } }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
@@ -2060,7 +2049,7 @@ system S {
   "loom.e2e-unknown-response-field": `
 system S {
   subdomain D { context C has handlers {
-    aggregate Widget is optimisticallyConcurrent, has crud { code: string }
+    aggregate Widget has crud { code: string }
   } }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
@@ -2085,7 +2074,7 @@ system S {
   "loom.e2e-unrouted-verb": `
 system S {
   subdomain D { context C has handlers {
-    aggregate Product is optimisticallyConcurrent { sku: string }
+    aggregate Product { sku: string }
   } }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
@@ -2103,7 +2092,7 @@ system S {
   "loom.effect-in-query": `
 system S {
   subdomain D { context Billing has handlers {
-    aggregate Invoice is optimisticallyConcurrent, has crud { email: string }
+    aggregate Invoice has crud { email: string }
     queryHandler Remind(email: string): int {
       mail.send(email, "Reminder", "Your invoice is due.")
       return 1
@@ -2120,7 +2109,7 @@ system S {
   "loom.effect-in-transaction": `
 system S {
   subdomain D { context Billing has handlers {
-    aggregate Invoice is optimisticallyConcurrent, has crud { email: string }
+    aggregate Invoice has crud { email: string }
     commandHandler Remind(email: string): int {
       mail.send(email, "Reminder", "Your invoice is due.")
       return 1
@@ -2136,7 +2125,7 @@ system S {
   "loom.elixir-bound-mutating-call-unsupported": `
 system P {
   subdomain D { context C has handlers {
-    aggregate Order is optimisticallyConcurrent, has crud {
+    aggregate Order has crud {
       code: string
       operation touch() { code := "t" }
     }
@@ -2171,12 +2160,12 @@ system P {
   "loom.elixir-invariant-unenforced": `
 system S {
   subdomain Shop { context Shop has handlers {
-    aggregate Order is optimisticallyConcurrent {
+    aggregate Order {
       label: string
       members: Member id[]
       invariant members.count <= 6
     }
-    aggregate Member is optimisticallyConcurrent { nick: string }
+    aggregate Member { nick: string }
   } }
   storage pg { type: postgres }
   resource st { for: Shop, kind: state, use: pg }
@@ -2190,7 +2179,7 @@ system S {
   "loom.elixir-match-stmt-unsupported": `
 system P {
   subdomain D { context C has handlers {
-    aggregate Order is optimisticallyConcurrent, has crud {
+    aggregate Order has crud {
       code: string
       operation annotate(n: string?) {
         match n {
@@ -2232,7 +2221,7 @@ system P {
   "loom.entity-part-param-unsupported": `
 system S {
   subdomain D { context Ops has handlers {
-    aggregate Order is optimisticallyConcurrent {
+    aggregate Order {
       ref: string
       lines: Line[]
       entity Line { sku: string  qty: int }
@@ -2275,8 +2264,7 @@ system S {
     }
     payload AccountEvent { note: string }`),
   // A stream read over an aggregate that keeps no stream.
-  "loom.event-stream-not-event-sourced":
-    repoOnly(`    aggregate Thing is optimisticallyConcurrent, has crud { name: string }
+  "loom.event-stream-not-event-sourced": repoOnly(`    aggregate Thing has crud { name: string }
     queryHandler ThingEvents(id: Thing id): ThingEvent paged {
       let e = Thing.events(id)
       return e
@@ -2305,16 +2293,16 @@ system S {
   "loom.exists-cross-context": `
 system S {
   subdomain M {
-    context C has handlers { aggregate Doc is optimisticallyConcurrent, has crud { title: string  filter exists Tag as t where t.label == this.title } }
-    context D has handlers { aggregate Tag is optimisticallyConcurrent, has crud { label: string } }
+    context C has handlers { aggregate Doc has crud { title: string  filter exists Tag as t where t.label == this.title } }
+    context D has handlers { aggregate Tag has crud { label: string } }
   }
 }`,
   // An `exists` in an operation guard: not a position compiled into a query.
   "loom.exists-outside-query": `
 system S {
   subdomain M { context C has handlers {
-    aggregate Tag is optimisticallyConcurrent, has crud { label: string }
-    aggregate Doc is optimisticallyConcurrent, has crud {
+    aggregate Tag has crud { label: string }
+    aggregate Doc has crud {
       title: string
       operation touch() { precondition exists Tag as t where t.label == this.title  title := "x" }
     }
@@ -2324,7 +2312,7 @@ system S {
   "loom.exists-unsupported": `
 system S {
   subdomain M { context C has handlers {
-    aggregate Doc is optimisticallyConcurrent, has crud { title: string  filter exists Doc as d where d.title == this.title }
+    aggregate Doc has crud { title: string  filter exists Doc as d where d.title == this.title }
   } }
 }`,
   "loom.expect-requires-matcher": matcherTest('expect("x")'),
@@ -2339,7 +2327,7 @@ system S {
   roles { hr }
   user { id: string  role: string }
   subdomain M { context C has handlers {
-    aggregate P is optimisticallyConcurrent, has crud {
+    aggregate P has crud {
       name: string
       operation ping(ssn: string) { emit Pinged { p: id, ssn: ssn } }
     }
@@ -2360,7 +2348,7 @@ system S {
   roles { hr }
   user { id: string  role: string }
   subdomain M { context C has handlers {
-    aggregate P is optimisticallyConcurrent, has crud {
+    aggregate P has crud {
       ssn: string mask unless currentUser.role == hr
       operation ping() { emit Pinged { p: id, ssn: ssn } }
     }
@@ -2379,7 +2367,7 @@ system S {
   roles { hr }
   user { id: string  role: string }
   subdomain M { context C has handlers {
-    aggregate T is optimisticallyConcurrent, has crud {
+    aggregate T has crud {
       contains lines: Line[]
       entity Note { text: string  secret: bool mask unless currentUser.role == hr }
       entity Line {
@@ -2399,7 +2387,7 @@ system S {
   roles { hr }
   user { id: string  role: string }
   subdomain M { context C has handlers {
-    aggregate P is optimisticallyConcurrent, has crud { name: string }
+    aggregate P has crud { name: string }
     response PView { name: string mask unless currentUser.role == hr }
   } }
   storage pg { type: postgres }
@@ -2414,15 +2402,14 @@ system S {
   user { id: string  role: string }
   subdomain M { context C has handlers {
     valueObject Addr { city: string mask unless currentUser.role == hr }
-    aggregate P is optimisticallyConcurrent, has crud { home: Addr }
+    aggregate P has crud { home: Addr }
   } }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable api { platform: node contexts: [C] dataSources: [st] port: 8080 auth: required   serves: none
 }
 }`,
-  "loom.field-mask-principal-without-auth":
-    deployed(`      aggregate Order is optimisticallyConcurrent {
+  "loom.field-mask-principal-without-auth": deployed(`      aggregate Order {
         code: string
         total: decimal mask unless currentUser.role == admin
         create(code: string, total: decimal) { code := code  total := total }
@@ -2434,7 +2421,7 @@ system S {
   roles { hr }
   user { id: string  role: string }
   subdomain M { context C has handlers {
-    aggregate P is optimisticallyConcurrent, has crud {
+    aggregate P has crud {
       ssn: string mask unless currentUser.role == hr
       unique (ssn)
     }
@@ -2455,7 +2442,7 @@ system S {
   roles { admin }
   user { id: string  role: string }
   subdomain Sub { context C has handlers {
-    aggregate Order is optimisticallyConcurrent, has crud {
+    aggregate Order has crud {
       code: string
       total: int mask unless currentUser.role == admin
     }
@@ -2491,7 +2478,7 @@ system S {
   "loom.flutter-async-effect-unsupported": `
 system P {
   subdomain D { context C has handlers {
-    aggregate Order is optimisticallyConcurrent, has crud { customerId: string
+    aggregate Order has crud { customerId: string
       operation reserve(): Order { return this }
     }
   } }
@@ -2520,7 +2507,7 @@ system P {
 }`,
   "loom.flutter-deployable-missing-ui": spaMissingUi("flutter"),
 
-  "loom.for-placement": repoOnly(`    aggregate Order is optimisticallyConcurrent, has crud {
+  "loom.for-placement": repoOnly(`    aggregate Order has crud {
       code: string
       notes: string[]
       operation touch() { for n in notes { code := n } }
@@ -2530,7 +2517,7 @@ system P {
   "loom.foreign-internal-declaration": `
 system P {
   context Billing {
-    aggregate Invoice is optimisticallyConcurrent, has crud { amount: int }
+    aggregate Invoice has crud { amount: int }
     event Invoiced is tenantOwned { invoice: Invoice id }
   }
   context Ledger {
@@ -2541,8 +2528,8 @@ system P {
   "loom.foreign-name-unqualified": `
 system P {
   subdomain D {
-    context Customers has handlers { aggregate Customer is optimisticallyConcurrent, has crud { name: string } }
-    context Orders has handlers { aggregate Order is optimisticallyConcurrent, has crud { customer: Customer id } }
+    context Customers has handlers { aggregate Customer has crud { name: string } }
+    context Orders has handlers { aggregate Order has crud { customer: Customer id } }
   }
 }`,
   "loom.frame-banner-field": uiMembers('frame: Frame { banner: { left: Text { "x" } } }'),
@@ -2591,8 +2578,7 @@ system P {
   // A block-bodied `function` that mutates aggregate state.  The purity gate had
   // no catalog entry and no firing proof at all until W4.1 — the scanner never
   // saw the site, because its `message` was a shorthand property.
-  "loom.function-block-impure":
-    repoOnly(`    aggregate Counter is optimisticallyConcurrent, has crud {
+  "loom.function-block-impure": repoOnly(`    aggregate Counter has crud {
       n: int
       function bump(q: int): int {
         n := q
@@ -2668,7 +2654,7 @@ system P {
   // These three arrived on `main` AFTER the 2026-08-13 census and were caught
   // by this gate on the very next run, with no firing proof between them —
   // which is the whole reason it exists.
-  "loom.guard-principal-without-auth": deployed(`      aggregate Order is optimisticallyConcurrent {
+  "loom.guard-principal-without-auth": deployed(`      aggregate Order {
         code: string
         create(code: string) requires currentUser.role == admin { code := code }
       }`),
@@ -2676,7 +2662,7 @@ system P {
   "loom.handler-duplicate": `
 system S {
   subdomain M { context C has handlers {
-    aggregate P is optimisticallyConcurrent, has crud { name: string }
+    aggregate P has crud { name: string }
     command Rename { id: P id  name: string }
     commandHandler RenameA(cmd: Rename) { let p = P.get(cmd.id) }
     commandHandler RenameB(cmd: Rename) { let p = P.get(cmd.id) }
@@ -2691,7 +2677,7 @@ system S {
   "loom.handler-return-not-last": `
 system S {
   subdomain D { context Orders has handlers {
-    aggregate Order is optimisticallyConcurrent, has crud { total: int }
+    aggregate Order has crud { total: int }
     queryHandler Q(n: int): int { if n > 0 { return 1 } else { return 2 } }
   } }
 }`,
@@ -2699,7 +2685,7 @@ system S {
   "loom.handler-return-untyped": `
 system S {
   subdomain D { context Orders has handlers {
-    aggregate Order is optimisticallyConcurrent, has crud { total: int }
+    aggregate Order has crud { total: int }
     commandHandler C(n: int) { return n }
   } }
 }`,
@@ -2707,8 +2693,7 @@ system S {
   // twin of `loom.workflow-unknown-name`.
   // A handler body that names a workflow — a workflow starts through its own
   // command route, never from a handler.
-  "loom.handler-starts-workflow":
-    repoOnly(`    aggregate Thing is optimisticallyConcurrent, has crud { name: string }
+  "loom.handler-starts-workflow": repoOnly(`    aggregate Thing has crud { name: string }
     workflow Onboard {
       thingId: Thing id
       create(thingId: Thing id) { let t = Thing.get(thingId) }
@@ -2717,14 +2702,14 @@ system S {
       Onboard.create(tid)
     }`),
   "loom.handler-unknown-name":
-    repoOnly(`    aggregate Thing is optimisticallyConcurrent, has crud { name: string  operation rename(n: string) { name := n } }
+    repoOnly(`    aggregate Thing has crud { name: string  operation rename(n: string) { name := n } }
     commandHandler RenameThing(tid: Thing id) {
       let t = Thing.get(tid)
       t.rename(Nowhere.label)
     }`),
   // An assignment in a `commandHandler` body — a handler has no state to write.
   "loom.handler-unrecognised-statement":
-    repoOnly(`    aggregate Thing is optimisticallyConcurrent, has crud { name: string  operation rename(n: string) { name := n } }
+    repoOnly(`    aggregate Thing has crud { name: string  operation rename(n: string) { name := n } }
     commandHandler RenameThing(tid: Thing id) {
       let t = Thing.get(tid)
       let n = 1
@@ -2759,15 +2744,13 @@ system S {
     }
     page Home { route: "/" body: Stack { Counter(), Counter() } }`),
   // A history read over an aggregate that keeps no trail (no `audited` command).
-  "loom.history-not-audited":
-    repoOnly(`    aggregate Thing is optimisticallyConcurrent, has crud { name: string }
+  "loom.history-not-audited": repoOnly(`    aggregate Thing has crud { name: string }
     queryHandler ThingHistoryCount(tid: Thing id): int {
       let h = Thing.history(tid)
       return h.count
     }`),
   // A history read in a command handler — it binds only in a queryHandler.
-  "loom.history-read-placement":
-    repoOnly(`    aggregate Thing is optimisticallyConcurrent, has crud {
+  "loom.history-read-placement": repoOnly(`    aggregate Thing has crud {
       name: string
       operation rename(n: string) audited { name := n }
     }
@@ -2781,10 +2764,10 @@ system S {
 system S {
   subdomain D {
     context Sales has handlers {
-      aggregate Order is optimisticallyConcurrent, has crud { qty: int }
+      aggregate Order has crud { qty: int }
     }
     context Billing has handlers {
-      aggregate Order is optimisticallyConcurrent, has crud { amt: int }
+      aggregate Order has crud { amt: int }
     }
   }
   api A has routes(of: D)
@@ -2799,9 +2782,9 @@ system S {
   // save the tentative change.
   // `X id` naming a value object: only aggregates and entity parts carry an id.
   "loom.id-target-not-identity": repoOnly(`    valueObject Pt { x: int }
-    aggregate R is optimisticallyConcurrent, has crud { p: Pt id }`),
+    aggregate R has crud { p: Pt id }`),
 
-  "loom.if-let-placement": repoOnly(`    aggregate Order is optimisticallyConcurrent, has crud {
+  "loom.if-let-placement": repoOnly(`    aggregate Order has crud {
       code: string
       operation touch() { if let c = code { code := c } }
     }
@@ -2813,7 +2796,7 @@ system S {
   "loom.if-stmt-page-body-unsupported": `
 system P {
   subdomain D { context C has handlers {
-    aggregate Order is optimisticallyConcurrent, has crud { customerId: string }
+    aggregate Order has crud { customerId: string }
   } }
   ui WebApp {
     page Home {
@@ -2839,7 +2822,7 @@ system P {
   // admissible), binds to the GROUPING expression, and is then dropped: the
   // read keeps applying every capability filter the author asked it to skip.
   "loom.ignoring-clause-placement":
-    repoOnly(`    aggregate Order is softDeletable, optimisticallyConcurrent has crud { code: string  total: int }
+    repoOnly(`    aggregate Order is softDeletable has crud { code: string  total: int }
     projection TotalsByCode {
       code: string
       orders: int
@@ -2852,8 +2835,7 @@ system P {
   "loom.import-misplaced": 'system S {}\nimport "other.ddd"\n',
   // A workflow instance read in a command handler — it binds only in a
   // queryHandler.
-  "loom.instance-read-placement":
-    repoOnly(`    aggregate Thing is optimisticallyConcurrent, has crud { name: string }
+  "loom.instance-read-placement": repoOnly(`    aggregate Thing has crud { name: string }
     workflow Track {
       thingId: Thing id
       create(thingId: Thing id) by thingId { let t = Thing.get(thingId) }
@@ -2864,8 +2846,7 @@ system P {
     }`),
   // An instance read of a workflow that keeps no instance rows (no
   // correlation key).
-  "loom.instance-read-unobservable":
-    repoOnly(`    aggregate Thing is optimisticallyConcurrent, has crud { name: string }
+  "loom.instance-read-unobservable": repoOnly(`    aggregate Thing has crud { name: string }
     workflow Ping {
       create(tid: Thing id) { let t = Thing.get(tid) }
     }
@@ -2881,7 +2862,7 @@ system P {
   "loom.integer-literal-imprecise": `
 system S {
   subdomain D { context C has handlers {
-    aggregate Thing is optimisticallyConcurrent, has crud {
+    aggregate Thing has crud {
       name: string
       derived big: long = 9007199254740993
     }
@@ -2896,7 +2877,7 @@ system S {
   "loom.interp-format-in-domain": `
 system IcuDrop {
   subdomain S { context Sales {
-    aggregate Order is optimisticallyConcurrent, has crud {
+    aggregate Order has crud {
       qty: int
       derived label: string = \`{qty, plural, one {# item} other {# items}}\`
     }
@@ -2906,7 +2887,7 @@ system IcuDrop {
   "loom.interp-format-invalid": `
 system IcuInvalid {
   subdomain S { context Sales {
-    aggregate Order is optimisticallyConcurrent, has crud { qty: int }
+    aggregate Order has crud { qty: int }
   } }
   ui Web {
     page Home(count: int) { route: "/:count"
@@ -2918,7 +2899,7 @@ system IcuInvalid {
   "loom.intrinsic-format-pattern": `
 system FmtPattern {
   subdomain S { context Sales {
-    aggregate Order is optimisticallyConcurrent, has crud {
+    aggregate Order has crud {
       placed: date
       derived label: string = placed.format("yy-MM-dd")
     }
@@ -2928,7 +2909,7 @@ system FmtPattern {
   "loom.intrinsic-parse": `
 system ParseName {
   subdomain S { context Sales {
-    aggregate Order is optimisticallyConcurrent, has crud {
+    aggregate Order has crud {
       qty: int
       raw: string
       operation read() { let r = raw.uncheckedInt() }
@@ -2943,7 +2924,7 @@ system ParseName {
   "loom.lambda-param-type-unknown": `
 system P {
   subdomain D { context C has handlers {
-    aggregate Order is optimisticallyConcurrent, has crud { customerId: string }
+    aggregate Order has crud { customerId: string }
   } }
   api Api has routes(of: D)
   ui WebApp {
@@ -2993,15 +2974,14 @@ system P {
   "loom.link-unknown-page": uiMembers(
     'page P { route: "/p"  body: Anchor { "x", to: Admin.Nope() } }  area Admin { page Q { route: "/q"  body: Text { "q" } } }',
   ),
-  "loom.locator-matcher-receiver":
-    repoOnly(`    aggregate Thing is optimisticallyConcurrent, has crud { name: string }
+  "loom.locator-matcher-receiver": repoOnly(`    aggregate Thing has crud { name: string }
     test "a locator matcher needs a page read" for Thing {
       expect("x").toHaveText("x")
     }`),
   // A `softDeletable` aggregate that keeps `crud`'s canonical destroy —
   // `DELETE /{id}` is a hard delete, documented but rarely what was meant.
   "loom.loop-gate-not-implied": repoOnly(`    enum Status { Open, Resolved, Closed }
-    aggregate Ticket is optimisticallyConcurrent, has crud {
+    aggregate Ticket has crud {
       status: Status immutable
       age: int
       operation close() when status == Resolved { status := Closed }
@@ -3042,7 +3022,7 @@ system P {
   // The AST-level subject rule: a call subject is refused before its type is
   // asked, so a by-id read (no union at all) reaches it.
   "loom.match-subject-not-simple": repoOnly(`    error NotFound { resource: string }
-    aggregate Order is optimisticallyConcurrent, has crud { code: string }
+    aggregate Order has crud { code: string }
     workflow resolve {
       create(id: Order id) {
         let label = match Order.get(id) { Order o => o.code, NotFound => "" }
@@ -3061,8 +3041,7 @@ system P {
   "loom.matches-named-arg": matcherTest('expect("x").matches(pattern: "a")'),
   "loom.matches-not-literal": matcherTest('expect("x").matches(1)'),
   // An operation reusing a field's name: one member namespace per aggregate.
-  "loom.member-name-collision":
-    repoOnly(`    aggregate Thing is optimisticallyConcurrent, has crud {
+  "loom.member-name-collision": repoOnly(`    aggregate Thing has crud {
       qty: int
       operation qty(n: int) { qty := n }
     }
@@ -3075,7 +3054,7 @@ system P {
 system MemberBackstop {
   subdomain S { context C {
     valueObject Addr { street: string }
-    aggregate Task is optimisticallyConcurrent, has crud {
+    aggregate Task has crud {
       title: string
       addr: Addr
       operation probe() {
@@ -3097,7 +3076,7 @@ migration "m" { Status.Draft -> Pending }`,
   "loom.migration-expr-invalid": `
 system S {
   subdomain M { context C has handlers {
-    aggregate Order is optimisticallyConcurrent, has crud { label: string  code: string }
+    aggregate Order has crud { label: string  code: string }
   } }
 }
 migration "fill-code" { Order.code := label.toUpper() }`,
@@ -3107,10 +3086,10 @@ migration "fill-code" { Order.code := label.toUpper() }`,
 system S {
   subdomain Sub {
     context A has handlers {
-      aggregate Left is optimisticallyConcurrent, has crud { right: B.Right id? }
+      aggregate Left has crud { right: B.Right id? }
     }
     context B has handlers {
-      aggregate Right is optimisticallyConcurrent, has crud { left: A.Left id? }
+      aggregate Right has crud { left: A.Left id? }
     }
   }
   api Api has routes(of: Sub)
@@ -3122,8 +3101,8 @@ system S {
 
   "loom.migration-move-across-databases": `
 system S {
-  subdomain D1 { context A { aggregate Keep is optimisticallyConcurrent, has crud { name: string } } }
-  subdomain D2 { context B { aggregate Note is optimisticallyConcurrent, has crud { name: string } } }
+  subdomain D1 { context A { aggregate Keep has crud { name: string } } }
+  subdomain D2 { context B { aggregate Note has crud { name: string } } }
   deployable one { platform: node, contexts: [A], port: 3000, serves: none
 }
   deployable two { platform: node, contexts: [B], port: 3001, serves: none
@@ -3133,8 +3112,8 @@ migration "m" { A.Note -> B.Note }`,
   "loom.migration-step-ambiguous": `
 system S {
   subdomain D {
-    context A has handlers { aggregate Thing is optimisticallyConcurrent, has crud { name: string }  }
-    context B has handlers { aggregate Thing is optimisticallyConcurrent, has crud { name: string } }
+    context A has handlers { aggregate Thing has crud { name: string }  }
+    context B has handlers { aggregate Thing has crud { name: string } }
   }
 }
 migration "m" { Old -> Thing }`,
@@ -3152,7 +3131,7 @@ migration "m" { C.Thing -> Nowhere.Thing }`,
   "loom.modal-controlled-op-form-unsupported": `
 system S {
   subdomain Sub { context C has handlers {
-    aggregate Thing is optimisticallyConcurrent, has crud {
+    aggregate Thing has crud {
       name: string
       operation activate() { }
     }
@@ -3177,14 +3156,14 @@ system S {
   "loom.model-text-implicit-ambiguous": `
 system S {
   subdomain D {
-    context Alpha has handlers { aggregate Widget is optimisticallyConcurrent, has crud { n: int } enum Status { On, Off } }
-    context Beta has handlers { aggregate Gadget is optimisticallyConcurrent, has crud { n: int } enum Status { Up, Down } }
-    context Home has handlers { aggregate Hub is optimisticallyConcurrent, has crud { s: Status } }
+    context Alpha has handlers { aggregate Widget has crud { n: int } enum Status { On, Off } }
+    context Beta has handlers { aggregate Gadget has crud { n: int } enum Status { Up, Down } }
+    context Home has handlers { aggregate Hub has crud { s: Status } }
   }
   ui WebApp has scaffold(subdomains: [D]) { }
 }`,
   "loom.model-text-in-template": uiPage("Text { `All {plural(Item)}` }"),
-  "loom.model-text-outside-ui": repoOnly(`    aggregate Item is optimisticallyConcurrent, has crud {
+  "loom.model-text-outside-ui": repoOnly(`    aggregate Item has crud {
       sku: string
       derived caption: string = label(Item)
     }
@@ -3205,8 +3184,7 @@ system S {
   // — see `src/language/money-literal.ts` — and the STRING arm is checked as a
   // literal rather than run through the conversion table, because the string
   // reaches each backend's precise-decimal constructor verbatim (M-T9.60).
-  "loom.money-literal-malformed":
-    repoOnly(`    aggregate Invoice is optimisticallyConcurrent, has crud {
+  "loom.money-literal-malformed": repoOnly(`    aggregate Invoice has crud {
       subtotal: money
       derived floor: money = money("USD 2.50")
     }
@@ -3216,7 +3194,7 @@ system S {
 system MoneySort {
   subdomain B {
     context Billing {
-      aggregate Invoice is optimisticallyConcurrent, has crud { total: Money }
+      aggregate Invoice has crud { total: Money }
       criterion Any() of Invoice = true
       retrieval Biggest() of Invoice { where Any()  sort: [total desc] }
     }
@@ -3229,29 +3207,28 @@ system MoneySort {
   "loom.multiple-systems": `
 system Alpha {
   subdomain S { context Ops {
-    aggregate Job is optimisticallyConcurrent { name: string }
+    aggregate Job { name: string }
   } }
 }
 
 system Beta {
   subdomain T { context Other {
-    aggregate Task is optimisticallyConcurrent { title: string }
+    aggregate Task { title: string }
   } }
 }`,
-  "loom.named-lifecycle-dropped": deployed(`      aggregate Order is optimisticallyConcurrent {
+  "loom.named-lifecycle-dropped": deployed(`      aggregate Order {
         code: string
         create(code: string) { code := code }
         create draft(code: string) { code := code }
       }`),
 
-  "loom.not-found-placement": repoOnly(`    aggregate Order is optimisticallyConcurrent, has crud {
+  "loom.not-found-placement": repoOnly(`    aggregate Order has crud {
       code: string
       operation touch() { notFound }
     }
    `),
 
-  "loom.not-found-unreachable":
-    repoOnly(`    aggregate Order is optimisticallyConcurrent, has crud { code: string }
+  "loom.not-found-unreachable": repoOnly(`    aggregate Order has crud { code: string }
     commandHandler Touch(code: string) {
       notFound
       precondition code != ""
@@ -3262,20 +3239,19 @@ system Beta {
   // unguarded deref every backend emits bare (`this.path.length` over a
   // `string | null`).  The guarded form —
   // `this.path != null ? this.path.length : 0` — narrows and passes.
-  "loom.nullable-receiver": repoOnly(`    aggregate Thing is optimisticallyConcurrent, has crud {
+  "loom.nullable-receiver": repoOnly(`    aggregate Thing has crud {
       path: string?
       size: int
       operation measure() { size := this.path.length }
     }
    `),
   "loom.observe-body-effect": repoOnly(`    event Bumped is tenantOwned { by: int }
-    aggregate Order is optimisticallyConcurrent, has crud {
+    aggregate Order has crud {
       qty: int
       observe onUpdate when exists Order as o where o.qty == qty { emit Bumped { by: 1 } }
     }
    `),
-  "loom.observe-body-statement":
-    repoOnly(`    aggregate Order is optimisticallyConcurrent, has crud {
+  "loom.observe-body-statement": repoOnly(`    aggregate Order has crud {
       qty: int
       observe onUpdate { qty := 1 }
     }
@@ -3291,13 +3267,13 @@ system Beta {
    `),
   "loom.observe-frozen-public-only": `
 system S { subdomain M { context C {
-  aggregate Order is changeAudited, optimisticallyConcurrent { code: string }
+  aggregate Order is changeAudited { code: string }
 } }
 storage pg { type: postgres }
 resource st { for: C, kind: state, use: pg }
 deployable d { platform: dotnet contexts: [C] dataSources: [st] serves: none port: 4000 } }`,
   "loom.observe-persisted-on-create": repoOnly(`    event Bumped is tenantOwned { by: int }
-    aggregate Order is optimisticallyConcurrent, has crud {
+    aggregate Order has crud {
       qty: int
       observe onCreate { emit Bumped { by: persisted.qty } }
     }
@@ -3306,7 +3282,7 @@ deployable d { platform: dotnet contexts: [C] dataSources: [st] serves: none por
 system P {
   subdomain D { context Orders has handlers {
     event Bumped is tenantOwned { by: int }
-    aggregate Order is optimisticallyConcurrent, has crud {
+    aggregate Order has crud {
       qty: int
       observe onUpdate { emit Bumped { by: qty } }
     }
@@ -3321,7 +3297,7 @@ system P {
   "loom.op-form-needs-route-id": `
 system S {
   subdomain Sub { context C has handlers {
-    aggregate Item is optimisticallyConcurrent, has crud { name: string  operation activate() { } }
+    aggregate Item has crud { name: string  operation activate() { } }
   } }
   api Api has routes(of: Sub)
   ui WebApp {
@@ -3347,12 +3323,12 @@ system OrgCtx {
   subdomain Core {
     tenancy using Org
     context Books has handlers {
-      aggregate Note is optimisticallyConcurrent {
+      aggregate Note {
         label: string
         scope: string?
         operation stampScope() { scope := organizationContext.org }
       }
-      aggregate Org is optimisticallyConcurrent { name: string }
+      aggregate Org { name: string }
     }
   }
   storage primary { type: postgres }
@@ -3369,12 +3345,12 @@ system OrgCtx {
   subdomain Core {
     tenancy using Org
     context Books has handlers {
-      aggregate Account is tenantOwned, optimisticallyConcurrent has crud {
+      aggregate Account is tenantOwned has crud {
         label: string
         scope: string?
         operation note() { scope := organizationContext.tenantId }
       }
-      aggregate Org is optimisticallyConcurrent, has crud { name: string }
+      aggregate Org has crud { name: string }
       policy { write Org requires currentUser.isSystem }
     }
   }
@@ -3393,8 +3369,8 @@ system OrgCtx {
   "loom.page-form-locals-unsupported": `
 system P {
   subdomain D { context C has handlers {
-    aggregate Order is optimisticallyConcurrent, has crud { customerId: string }
-    aggregate Note is optimisticallyConcurrent, has crud { text: string }
+    aggregate Order has crud { customerId: string }
+    aggregate Note has crud { text: string }
   } }
   api Api has routes(of: D)
   ui WebApp {
@@ -3421,7 +3397,7 @@ system S {
   subdomain Warehouse {
     permissions { manage }
     context Stock has handlers {
-      aggregate Item is optimisticallyConcurrent, has crud { sku: string }
+      aggregate Item has crud { sku: string }
     }
   }
   api StockApi has routes(of: Warehouse)
@@ -3456,7 +3432,7 @@ system S {
   "loom.page-primitive-extra-children": `
 system S {
   subdomain Sub { context C has handlers {
-    aggregate Thing is optimisticallyConcurrent, has crud { name: string }
+    aggregate Thing has crud { name: string }
   } }
   api Api has routes(of: Sub)
   ui WebApp {
@@ -3476,7 +3452,7 @@ system S {
   "loom.page-primitive-unknown-arg": `
 system S {
   subdomain Sub { context C has handlers {
-    aggregate Thing is optimisticallyConcurrent, has crud { name: string }
+    aggregate Thing has crud { name: string }
   } }
   api Api has routes(of: Sub)
   ui WebApp {
@@ -3496,7 +3472,7 @@ system S {
   "loom.page-primitive-unknown-arg-value": `
 system S {
   subdomain Sub { context C has handlers {
-    aggregate Thing is optimisticallyConcurrent, has crud { name: string }
+    aggregate Thing has crud { name: string }
   } }
   api Api has routes(of: Sub)
   ui WebApp {
@@ -3538,7 +3514,7 @@ system S {
   "loom.paged-param-reserved": `
 system PagedParam {
   subdomain S { context Shop {
-    aggregate Thing is optimisticallyConcurrent, has crud { rank: int }
+    aggregate Thing has crud { rank: int }
     criterion ThingsByRank(page: int) of Thing = this.rank == page
     queryHandler ListThingsByRank(page: int): Thing paged {
       let r = Thing.all(ThingsByRank(page))
@@ -3550,7 +3526,7 @@ system PagedParam {
   "loom.paged-query-handler-shape": `
 system S {
   subdomain Sales { context Orders has handlers {
-    aggregate Order is optimisticallyConcurrent, has crud { code: string  region: string }
+    aggregate Order has crud { code: string  region: string }
     criterion InRegion(rgn: string) of Order = region == rgn
     retrieval ByRegion(rgn: string) of Order { where InRegion(rgn)  sort: [code asc] }
     queryHandler ListViaRetrieval(rgn: string): Order paged {
@@ -3561,8 +3537,7 @@ system S {
   } }
 }`,
   // V2 — a default on a callable site whose lowerer drops it.
-  "loom.param-default-unsupported":
-    repoOnly(`    aggregate Thing is optimisticallyConcurrent, has crud { n: int }
+  "loom.param-default-unsupported": repoOnly(`    aggregate Thing has crud { n: int }
     domainService Calc {
       operation twice(x: int = 3): int { return x * 2 }
     }`),
@@ -3576,7 +3551,7 @@ system S {
   "loom.parse-error": `
 system S {
   subdomain Sub { context C has handlers {
-    aggregate Thing is optimisticallyConcurrent, has crud { name: string }
+    aggregate Thing has crud { name: string }
   } }
   ui WebApp has scaffold(subdomains: [Sub]) { }
   storage pg { type: postgres }
@@ -3590,7 +3565,7 @@ system S {
   user { id: string  permissions: string[] }
   subdomain M {
     permissions { manage }
-    context C { aggregate Org is optimisticallyConcurrent { name: string }  aggregate Partner is optimisticallyConcurrent, has partnership(manage: manage) { note: string? } }
+    context C { aggregate Org { name: string }  aggregate Partner has partnership(manage: manage) { note: string? } }
   }
 }`,
   // `partnership` applied by hand instead of through the tenancy block.
@@ -3601,8 +3576,8 @@ system S {
     tenancy using Org
     permissions { manage }
     context C {
-      aggregate Org is optimisticallyConcurrent { name: string }
-      aggregate Partner is tenantOwned, optimisticallyConcurrent, has partnership(manage: manage) { note: string? }
+      aggregate Org { name: string }
+      aggregate Partner is tenantOwned, has partnership(manage: manage) { note: string? }
       policy { write Org requires currentUser.permissions.contains(permissions.manage) }
     }
   }
@@ -3615,8 +3590,8 @@ system S {
     permissions { manage }
     tenancy using Org { partnership using Partner(manage: manage) }
     context C {
-      aggregate Org is optimisticallyConcurrent { name: string }
-      aggregate Partner is optimisticallyConcurrent { note: string? }
+      aggregate Org { name: string }
+      aggregate Partner { note: string? }
       policy { write Org requires currentUser.permissions.contains(permissions.manage) }
     }
   }
@@ -3625,7 +3600,7 @@ system S {
   "loom.payload-id-field": `
 system S {
   subdomain M { context C has handlers {
-    aggregate P is optimisticallyConcurrent, has crud { name: string }
+    aggregate P has crud { name: string }
     payload Note { id: P id  text: string }
   } }
   storage pg { type: postgres }
@@ -3638,7 +3613,7 @@ system S {
 system S {
   user { id: string  role: string }
   subdomain M { context C has handlers {
-    aggregate P is optimisticallyConcurrent, has crud { name: string }
+    aggregate P has crud { name: string }
     response PResponse { name: string  nickname: string }
   } }
   storage pg { type: postgres }
@@ -3658,8 +3633,7 @@ system S {
     "      policy { read Order requires currentUser.permissions.contains(ordersWrite) }\n" +
     "    } }\n" +
     "}",
-  "loom.persisted-table-collision":
-    repoOnly(`    aggregate Sweep is optimisticallyConcurrent, has crud { at: datetime }
+  "loom.persisted-table-collision": repoOnly(`    aggregate Sweep has crud { at: datetime }
     event Tick is tenantOwned { sweep: Sweep id }
     workflow sweep { sweep: Sweep id  create(t: Tick) by t.sweep { } }`),
   // An aggregate whose derived table (`_ledgers`) lands in the runtime's
@@ -3667,7 +3641,7 @@ system S {
   "loom.persisted-table-reserved": `
 system S {
   subdomain M { context C has handlers {
-    aggregate _Ledger is optimisticallyConcurrent, has crud { label: string }
+    aggregate _Ledger has crud { label: string }
   } }
 }`,
   "loom.platform-unknown": topology('deployable web { platform: "frobnicator" port: 3001 }'),
@@ -3683,9 +3657,9 @@ system S {
   subdomain M {
     tenancy using Org
     context C has handlers {
-      aggregate Org is optimisticallyConcurrent, has crud { name: string }
-      aggregate Doc is tenantOwned, optimisticallyConcurrent has crud { title: string }
-      aggregate DocShare is tenantOwned, optimisticallyConcurrent has crud { doc: Doc id  grantee: string }
+      aggregate Org has crud { name: string }
+      aggregate Doc is tenantOwned has crud { title: string }
+      aggregate DocShare is tenantOwned has crud { doc: Doc id  grantee: string }
       policy {
         allow on Doc as d where exists DocShare as s where s.doc == d.id && s.grantee == currentUser.tenantId
       }
@@ -3701,10 +3675,10 @@ system S {
   subdomain D {
     context A has handlers {
       policy IsAdmin(): bool = currentUser.role == admin
-      aggregate Foo is optimisticallyConcurrent { n: int  operation bump() requires IsAdmin() { n := n + 1 } }
+      aggregate Foo { n: int  operation bump() requires IsAdmin() { n := n + 1 } }
     }
     context B has handlers {
-      aggregate Bar is optimisticallyConcurrent { n: int  operation bump() requires IsAdmin() { n := n + 1 } }
+      aggregate Bar { n: int  operation bump() requires IsAdmin() { n := n + 1 } }
     }
   }
   storage pg { type: postgres }
@@ -3721,8 +3695,8 @@ system S {
   subdomain M {
     tenancy using Org
     context C has handlers {
-      aggregate Org is optimisticallyConcurrent, has crud { name: string }
-      aggregate Doc is tenantOwned, optimisticallyConcurrent has crud { title: string }
+      aggregate Org has crud { name: string }
+      aggregate Doc is tenantOwned has crud { title: string }
       policy { allow own on Doc }
       policy { write Org requires currentUser.role == admin }
     }
@@ -3736,7 +3710,7 @@ system S {
 system S {
   user { id: guid  role: string }
   subdomain D { context Vault has handlers {
-    aggregate Secret is optimisticallyConcurrent { body: string  open: bool }
+    aggregate Secret { body: string  open: bool }
     policy { read Secret requires open == true }
   } }
 }`,
@@ -3748,9 +3722,9 @@ system S {
   subdomain M {
     tenancy using Org
     context C has handlers {
-      aggregate Org is optimisticallyConcurrent, has crud { name: string }
-      aggregate A is tenantOwned, optimisticallyConcurrent has crud { key: string }
-      aggregate B is tenantOwned, optimisticallyConcurrent has crud { key: string }
+      aggregate Org has crud { name: string }
+      aggregate A is tenantOwned has crud { key: string }
+      aggregate B is tenantOwned has crud { key: string }
       policy {
         allow on A as a where exists B as b where b.key == a.key
         allow on B as b where exists A as a where a.key == b.key
@@ -3767,8 +3741,8 @@ system S {
   subdomain M {
     tenancy using Org
     context C has handlers {
-      aggregate Org is optimisticallyConcurrent, has crud { name: string }
-      aggregate Doc is tenantOwned, optimisticallyConcurrent has crud { title: string }
+      aggregate Org has crud { name: string }
+      aggregate Doc is tenantOwned has crud { title: string }
       policy { allow on Doc as d where currentUser.role == admin }
       policy { write Org requires currentUser.role == admin }
     }
@@ -3782,8 +3756,8 @@ system S {
   subdomain M {
     tenancy using Org
     context C has handlers {
-      aggregate Org is optimisticallyConcurrent, has crud { name: string }
-      aggregate Doc is tenantOwned, optimisticallyConcurrent has crud { title: string }
+      aggregate Org has crud { name: string }
+      aggregate Doc is tenantOwned has crud { title: string }
       policy { allow on Doc when currentUser.role == admin }
       policy { write Org requires currentUser.role == admin }
     }
@@ -3797,9 +3771,9 @@ system S {
   subdomain M {
     tenancy using Org
     context C has handlers {
-      aggregate Org is optimisticallyConcurrent, has crud { name: string }
-      abstract aggregate Doc inheritanceUsing: sharedTable is tenantOwned, optimisticallyConcurrent { title: string }
-      aggregate Memo extends Doc is tenantOwned, optimisticallyConcurrent has crud { body: string }
+      aggregate Org has crud { name: string }
+      abstract aggregate Doc inheritanceUsing: sharedTable is tenantOwned { title: string }
+      aggregate Memo extends Doc is tenantOwned has crud { body: string }
       policy { allow on Memo as m where m.body == currentUser.role }
       policy { write Org requires currentUser.role == admin }
     }
@@ -3815,8 +3789,8 @@ system S {
   subdomain M {
     tenancy using Org
     context C has handlers {
-      aggregate Org is optimisticallyConcurrent, has crud { name: string }
-      aggregate Doc is tenantOwned, optimisticallyConcurrent has crud { title: string }
+      aggregate Org has crud { name: string }
+      aggregate Doc is tenantOwned has crud { title: string }
       policy { allow share on Doc }
       policy { write Org requires currentUser.role == admin }
     }
@@ -3829,7 +3803,7 @@ system S {
 system S {
   user { id: guid  role: string }
   subdomain D { context Vault has handlers {
-    aggregate Secret is optimisticallyConcurrent { body: string }
+    aggregate Secret { body: string }
     policy { view Secret requires true }
   } }
 }`,
@@ -3841,8 +3815,8 @@ system S {
   subdomain M {
     tenancy using Org
     context C has handlers {
-      aggregate Org is optimisticallyConcurrent, has crud { name: string }
-      aggregate Doc is tenantOwned, optimisticallyConcurrent has crud { title: string }
+      aggregate Org has crud { name: string }
+      aggregate Doc is tenantOwned has crud { title: string }
       policy { allow local on Doc when currentUser.role == a && 1 > 0 }
       policy { write Org requires currentUser.role == admin }
     }
@@ -3852,7 +3826,7 @@ system S {
   "loom.port-ambiguous": `
 system S {
   subdomain D { context Billing has handlers {
-    aggregate Invoice is optimisticallyConcurrent, has crud { email: string }
+    aggregate Invoice has crud { email: string }
     port Gateway { read quote(amount: int): int }
   } }
   api A has routes(of: D)
@@ -3866,7 +3840,7 @@ system S {
   "loom.port-call-placement": `
 system S {
   subdomain D { context Billing has handlers {
-    aggregate Invoice is optimisticallyConcurrent, has crud { email: string }
+    aggregate Invoice has crud { email: string }
     port Gateway { read quote(amount: int): int }
     domainService Calc { operation total(x: int): int { return Gateway.quote(amount: x) } }
   } }
@@ -3879,7 +3853,7 @@ system S {
   "loom.port-op-kind": `
 system S {
   subdomain D { context Billing has handlers {
-    aggregate Invoice is optimisticallyConcurrent, has crud { email: string }
+    aggregate Invoice has crud { email: string }
     port Gateway { fetch quote(amount: int): int }
   } }
 }`,
@@ -3887,7 +3861,7 @@ system S {
   "loom.port-type-not-allowed": `
 system S {
   subdomain D { context Billing has handlers {
-    aggregate Invoice is optimisticallyConcurrent, has crud { email: string }
+    aggregate Invoice has crud { email: string }
     port Gateway { read quote(amount: int): int }
     port Store { effect keep(inv: Invoice): bool }
   } }
@@ -3900,7 +3874,7 @@ system S {
   "loom.port-unbound": `
 system S {
   subdomain D { context Billing has handlers {
-    aggregate Invoice is optimisticallyConcurrent, has crud { email: string }
+    aggregate Invoice has crud { email: string }
     port Gateway { read quote(amount: int): int }
 
   } }
@@ -3914,8 +3888,8 @@ system S {
   "loom.projection-accumulate-optional": `
 system AccumOptional {
   subdomain S { context C {
-    aggregate Order is optimisticallyConcurrent, has crud { code: string }
-    event OrderPlaced is tenantOwned { order: Order id, n: int }
+    aggregate Order has crud { code: string }
+    published event OrderPlaced is tenantOwned { order: Order id, n: int }
     projection Board keyed by order {
       order: Order id
       seen: int?
@@ -3927,7 +3901,7 @@ system AccumOptional {
   // but both derive the table `sweeps`.
   // `count` takes no column; the grouped select passes one.
   "loom.projection-aggregate-arity":
-    repoOnly(`    aggregate Ticket is optimisticallyConcurrent, has crud { queue: string  breached: bool }
+    repoOnly(`    aggregate Ticket has crud { queue: string  breached: bool }
     projection ByQueue { queue: string  breached: int
       from Ticket as t
       group by t.queue
@@ -3942,7 +3916,7 @@ system AccumOptional {
   "loom.projection-aggregate-type-mismatch": `
 system S {
   subdomain Sales { context Orders has handlers {
-    aggregate Order is optimisticallyConcurrent, has crud { code: string  total: money }
+    aggregate Order has crud { code: string  total: money }
     projection SalesTotals {
       avgTotal: decimal
       from Order as o
@@ -3962,7 +3936,7 @@ system S {
   "loom.projection-columnless-source": `
 system S {
   subdomain Sales { context Orders has handlers {
-    aggregate Order shape: document, is optimisticallyConcurrent, has crud { code: string  total: int }
+    aggregate Order shape: document, has crud { code: string  total: int }
     projection OrderVolume {
       revenue: int
       from Order as o
@@ -3981,7 +3955,7 @@ system S {
 system S {
   subdomain D {
     context Orders has handlers {
-      aggregate Order is optimisticallyConcurrent, has crud { code: string  total: int }
+      aggregate Order has crud { code: string  total: int }
     }
     context Reports has handlers {
       projection Codes {
@@ -4007,8 +3981,8 @@ system S {
 system S {
   user { id: guid  org: string }
   subdomain Sales { tenancy using Tenant context Orders has handlers {
-    aggregate Tenant is optimisticallyConcurrent, has crud { slug: string }
-    aggregate Order shape: document, is tenantOwned, softDeletable, optimisticallyConcurrent has crud { code: string }
+    aggregate Tenant has crud { slug: string }
+    aggregate Order shape: document, is tenantOwned, softDeletable has crud { code: string }
     projection OrderVolume {
       rows: int
       from Order as o
@@ -4025,8 +3999,8 @@ system S {
   "loom.projection-field-no-start": `
 system NoStart {
   subdomain S { context C {
-    aggregate Order is optimisticallyConcurrent, has crud { code: string }
-    event OrderPlaced is tenantOwned { order: Order id, at: datetime }
+    aggregate Order has crud { code: string }
+    published event OrderPlaced is tenantOwned { order: Order id, at: datetime }
     projection Board keyed by order {
       order: Order id
       placedAt: datetime
@@ -4037,7 +4011,7 @@ system NoStart {
   // A projection joining a context of another subdomain (row 504).
   "loom.projection-foreign-source": `
 system P {
-  subdomain A { context Customers has handlers { aggregate Customer is optimisticallyConcurrent, has crud { name: string } } }
+  subdomain A { context Customers has handlers { aggregate Customer has crud { name: string } } }
   subdomain B {
     context Reports {
       projection Names { n: int  from Customers.Customer as c  select n = count() }
@@ -4048,8 +4022,8 @@ system P {
   "loom.projection-key-assign": `
 system KeyAssign {
   subdomain S { context C {
-    aggregate Order is optimisticallyConcurrent, has crud { code: string }
-    event OrderPlaced is tenantOwned { order: Order id }
+    aggregate Order has crud { code: string }
+    published event OrderPlaced is tenantOwned { order: Order id }
     projection Board keyed by order {
       order: Order id
       placed: bool
@@ -4057,9 +4031,29 @@ system KeyAssign {
     }
   } }
 }`,
+  // A projection's key is how a row is addressed, so it cannot be masked.
+  "loom.projection-mask-invalid": `
+system S {
+  roles { admin }
+  user { id: string  tenantId: string  role: string }
+  subdomain M {
+    context C has handlers {
+      aggregate P has crud { name: string  operation go() { emit Went { p: this.id } } }
+      event Went { p: P id }
+      projection Seen keyed by p {
+        p: P id mask unless currentUser.role == admin
+        on(w: Went) { p := w.p }
+      }
+    }
+  }
+  storage pg { type: postgres }
+  resource st { for: C, kind: state, use: pg }
+  deployable api { platform: node contexts: [C] dataSources: [st] port: 8080 auth: required   serves: none
+}
+}`,
   // A sum of a Money amount that no group-by key splits by currency.
   "loom.projection-money-sum-mixed-currency":
-    repoOnly(`    aggregate Bill is optimisticallyConcurrent, has crud { amount: Money }
+    repoOnly(`    aggregate Bill has crud { amount: Money }
     projection BillTotals { total: money
       from Bill as b
       select total = sum(b.amount.amount) }`),
@@ -4067,7 +4061,7 @@ system KeyAssign {
   // A folded projection read in a command handler — it binds only in a
   // queryHandler.
   "loom.projection-read-placement":
-    repoOnly(`    aggregate Thing is optimisticallyConcurrent, has crud { name: string  operation tag() { emit Tagged { thing: id } } }
+    repoOnly(`    aggregate Thing has crud { name: string  operation tag() { emit Tagged { thing: id } } }
     event Tagged is tenantOwned { thing: Thing id }
     channel L { carries: Tagged  delivery: broadcast  retention: ephemeral }
     projection Tags keyed by thing {
@@ -4081,8 +4075,7 @@ system KeyAssign {
     }`),
   // A body read that does not fit the projection: \`.all()\` over one that
   // answers a single aggregate row.
-  "loom.projection-read-shape":
-    repoOnly(`    aggregate Thing is optimisticallyConcurrent, has crud { name: string }
+  "loom.projection-read-shape": repoOnly(`    aggregate Thing has crud { name: string }
     projection Names { from Thing as t select name = t.name }
     queryHandler NameCount(): int {
       let xs = Names.all()
@@ -4093,7 +4086,7 @@ system KeyAssign {
   "loom.projection-select-duration": `
 system SpanSelect {
   subdomain S { context C {
-    aggregate Order is optimisticallyConcurrent, has crud {
+    aggregate Order has crud {
       code: string
       openedAt: datetime
       closedAt: datetime
@@ -4109,7 +4102,7 @@ system SpanSelect {
   "loom.projection-select-unknown-field": `
 system P {
   subdomain S { context C {
-    aggregate Order is optimisticallyConcurrent, has crud { code: string  open: bool }
+    aggregate Order has crud { code: string  open: bool }
     projection OpenOrders { code: string  from Order as o  where o.open == true  select nope = o.code }
   } }
 }`,
@@ -4118,8 +4111,7 @@ system P {
   // the find / retrieval twins above.  Arithmetic does not lower: node/drizzle
   // threw an internal error at generate time and the direct-table paths dropped
   // the filter silently (an endpoint returning every row) until this gate.
-  "loom.projection-where-not-queryable":
-    repoOnly(`    aggregate Order is optimisticallyConcurrent, has crud { lineCount: int }
+  "loom.projection-where-not-queryable": repoOnly(`    aggregate Order has crud { lineCount: int }
     projection SalesTotals {
       orders: int
       from Order as o
@@ -4128,15 +4120,32 @@ system P {
     }`),
   "loom.property-check-not-bool": orderTypes("checked: int  check total"),
   "loom.property-default-type-mismatch": orderTypes('badDefault: int = "nope"'),
-  "loom.provenanced-backend-unsupported":
-    repoOnly(`    aggregate Order is optimisticallyConcurrent, has crud {
+  "loom.provenanced-backend-unsupported": repoOnly(`    aggregate Order has crud {
       total: int provenanced
     }`),
+  // A provenanced field written from a masked value answers that value, and its
+  // lineage inputs, to every reader of the field.
+  "loom.provenanced-mask-leak": `
+system S {
+  roles { hr }
+  user { id: string  role: string }
+  subdomain M { context C has handlers {
+    aggregate P has crud {
+      salary: money mask unless currentUser.role == hr
+      cost: money provenanced immutable
+      operation estimate(months: int) { cost := salary * months }
+    }
+  } }
+  storage pg { type: postgres }
+  resource st { for: C, kind: state, use: pg }
+  deployable api { platform: node contexts: [C] dataSources: [st] port: 8080 auth: required   serves: none
+}
+}`,
   // `provenanced` on an entity part's field: lineage lives on the root only.
   "loom.provenanced-part-field": `
 system S {
   subdomain M { context C has handlers {
-    aggregate Cart is optimisticallyConcurrent, has crud { label: string  contains lines: Line[]  entity Line { qty: int provenanced } }
+    aggregate Cart has crud { label: string  contains lines: Line[]  entity Line { qty: int provenanced } }
   } }
 }`,
 
@@ -4151,14 +4160,14 @@ system P {
   // `published` on a root-level declaration, the shared kernel.
   "loom.published-root-level": `
 published enum CurrencyCode { EUR, USD }
-system P { context Orders { aggregate Order is optimisticallyConcurrent, has crud { c: CurrencyCode } } }`,
+system P { context Orders { aggregate Order has crud { c: CurrencyCode } } }`,
   // A context calling `stats()` that declares its own `QueueStats`.
   "loom.queue-stats-name-reserved": `
 system S {
   user { id: string  role: string }
   subdomain D {
     context C has handlers {
-      aggregate N is optimisticallyConcurrent, has crud { t: string }
+      aggregate N has crud { t: string }
       payload QueueStats { depth: int }
       queryHandler Depth(): int {
         let s = jobs.stats()
@@ -4179,7 +4188,7 @@ system ReactorGate {
   subdomain D {
     permissions { close }
     context Ord has handlers {
-      aggregate Order is optimisticallyConcurrent, has crud {
+      aggregate Order has crud {
         code: string
         done: bool
         operation finish() requires currentUser.permissions.contains(permissions.close) {
@@ -4203,7 +4212,7 @@ system ReactorGate {
   "loom.reactor-without-starter": `
 system S {
   subdomain D { context Ops has handlers {
-    aggregate Order is optimisticallyConcurrent { ref: string }
+    aggregate Order { ref: string }
     event OrderPaid is tenantOwned { order: Order id }
     channel bus { carries: OrderPaid  delivery: broadcast  retention: ephemeral }
     workflow Settle {
@@ -4225,8 +4234,8 @@ system S {
   subdomain M {
     tenancy using Org
     context C has handlers {
-      aggregate Org is optimisticallyConcurrent, has crud { name: string }
-      aggregate Note is tenantOwned, optimisticallyConcurrent has crud { text: string }
+      aggregate Org has crud { name: string }
+      aggregate Note is tenantOwned has crud { text: string }
       event Noted { at: string }
       repository Orgs for Org { }
       criterion AllOrgs of Org = true
@@ -4302,10 +4311,10 @@ system S {
   // The dropped resource kinds and knobs still parse so the error lands on the
   // keyword.  The old spelling is the point of these fixtures: keep it as written.
   "loom.removed-resource-kind":
-    "system S { subdomain D { context C { aggregate Thing is optimisticallyConcurrent { name: string } } }\n" +
+    "system S { subdomain D { context C { aggregate Thing { name: string } } }\n" +
     "  storage pg { type: postgres }\n  resource snap { for: C, kind: snapshot, use: pg } }",
   "loom.removed-resource-knob":
-    "system S { subdomain D { context C { aggregate Thing is optimisticallyConcurrent { name: string } } }\n" +
+    "system S { subdomain D { context C { aggregate Thing { name: string } } }\n" +
     "  storage pg { type: postgres }\n  resource st { for: C, kind: state, use: pg, retain: 5 } }",
 
   // The dropped spelling still parses so the error lands on the keyword; the old
@@ -4346,7 +4355,13 @@ system S {
 system S {
   user { id: guid  tenantId: string }
   tenancy by user.tenantId of Org
-  subdomain M { context C { aggregate Org is optimisticallyConcurrent { name: string } } }
+  subdomain M { context C { aggregate Org { name: string } } }
+}`,
+  "loom.removed-ui-channel": `
+system S {
+  ui WebApp {
+    channel Live: C.Lifecycle
+  }
 }`,
   "loom.removed-union-bar":
     "system S { subdomain M { context C {\n" +
@@ -4373,7 +4388,7 @@ system S {
   "loom.repo-all-arg": `
 system S {
   subdomain Sales { context Orders has handlers {
-    aggregate Order is optimisticallyConcurrent, has crud { code: string  region: string }
+    aggregate Order has crud { code: string  region: string }
     criterion ActiveOrder of Order = region != ""
     command C { region: string }
     workflow W {
@@ -4382,32 +4397,28 @@ system S {
   } }
 }`,
   // A retrieval selects a list, so it goes to `all`, never `find`.
-  "loom.repo-find-retrieval":
-    repoOnly(`    aggregate Order is optimisticallyConcurrent, has crud { code: string }
+  "loom.repo-find-retrieval": repoOnly(`    aggregate Order has crud { code: string }
     criterion ByCode(c: string) of Order = this.code == c
     retrieval Coded(c: string) of Order { where ByCode(c)  sort: [code desc] }
     workflow w { create(c: string) { if let o = Order.find(Coded(c)) { } } }`),
   // `get` takes an id; a criterion read is `find`.
-  "loom.repo-get-criterion":
-    repoOnly(`    aggregate Order is optimisticallyConcurrent, has crud { code: string }
+  "loom.repo-get-criterion": repoOnly(`    aggregate Order has crud { code: string }
     criterion ByCode(c: string) of Order = this.code == c
     workflow w { create(c: string) { let o = Order.get(ByCode(c)) } }`),
   "loom.repo-key-incomplete":
-    repoOnly(`    aggregate Product is optimisticallyConcurrent, has crud { region: string  name: string  unique (region, name) }
+    repoOnly(`    aggregate Product has crud { region: string  name: string  unique (region, name) }
     workflow w { create(n: string) { if let p = Product.findBy(name: n) { } } }`),
 
   "loom.repo-key-not-unique":
-    repoOnly(`    aggregate Product is optimisticallyConcurrent, has crud { sku: string  name: string  unique (sku) }
+    repoOnly(`    aggregate Product has crud { sku: string  name: string  unique (sku) }
     workflow w { create(n: string) { if let p = Product.findBy(name: n) { } } }`),
   // `sort:` on an `all` over a retrieval, which declares its own order.
-  "loom.repo-sort-placement":
-    repoOnly(`    aggregate Order is optimisticallyConcurrent, has crud { code: string }
+  "loom.repo-sort-placement": repoOnly(`    aggregate Order has crud { code: string }
     criterion ByCode(c: string) of Order = this.code == c
     retrieval Coded(c: string) of Order { where ByCode(c) }
     workflow w { create(c: string) { let xs = Order.all(Coded(c), sort: [code desc], page: { limit: 5 }) } }`),
   // A repository read by a name no contract verb spells.
-  "loom.repo-unknown-read":
-    repoOnly(`    aggregate Order is optimisticallyConcurrent, has crud { code: string }
+  "loom.repo-unknown-read": repoOnly(`    aggregate Order has crud { code: string }
     domainService Q {
       operation taken(c: string): bool { return Orders.findByID(c) != null }
     }`),
@@ -4418,8 +4429,8 @@ system S {
   "loom.repository-access-outside-workflow": `
 system S {
   subdomain Sub { context Ops has handlers {
-    aggregate Technician is optimisticallyConcurrent { name: string }
-    aggregate Job is optimisticallyConcurrent {
+    aggregate Technician { name: string }
+    aggregate Job {
       technicianId: Technician id
       assignedName: string
       operation assign(assignTo: Technician id) {
@@ -4430,8 +4441,7 @@ system S {
   } }
 }`,
   // A repository verb on a name no repository declares.
-  "loom.repository-unknown":
-    repoOnly(`    aggregate Order is optimisticallyConcurrent, has crud { code: string }
+  "loom.repository-unknown": repoOnly(`    aggregate Order has crud { code: string }
     workflow w { create(id: Order id) { let o = Orderz.get(id) } }`),
   "loom.requirement-parent-cycle": requirements(
     'requirement R9 parent R10 { type: UserStory title: "t" }\n' +
@@ -4460,7 +4470,7 @@ system S {
   "loom.requirement-target-ambiguous": `
 system S {
   subdomain D { context C has handlers {
-    aggregate Order is optimisticallyConcurrent {
+    aggregate Order {
       total: int
       create(total: int) { precondition ship: total > 0 }
       operation ship() { total := total + 1 }
@@ -4502,7 +4512,7 @@ testCase T12 verifies R12 { covers [ D.C.Order.ship ] }`,
   "loom.reserved-not-emitted": `
 system S {
   subdomain Sub { context C has handlers {
-    aggregate Thing is optimisticallyConcurrent, has crud { name: string }
+    aggregate Thing has crud { name: string }
   } }
   storage pg { type: postgres, connection: env("DB_URL") }
   resource st { for: C, kind: state, use: pg }
@@ -4547,7 +4557,7 @@ system S {
   "loom.resource-missing-capability": `
 system S {
   subdomain Sub { context C has handlers {
-    aggregate Doc is optimisticallyConcurrent, has crud { name: string }
+    aggregate Doc has crud { name: string }
     workflow W {
       create(k: string) { let u = Blobs.signedUrl(k) }
     }
@@ -4566,7 +4576,7 @@ system S {
   "loom.resource-op-outside-workflow": `
 system S {
   subdomain Sub { context C has handlers {
-    aggregate Thing is optimisticallyConcurrent {
+    aggregate Thing {
       name: string
       operation archive() { files.put("t/" + this.name, this.name) }
     }
@@ -4591,7 +4601,7 @@ system S {
   user { id: string  role: string }
   subdomain D {
     context C has handlers {
-      aggregate N is optimisticallyConcurrent, has crud { t: string }
+      aggregate N has crud { t: string }
       policy { read jobs requires currentUser.role == agent }
       workflow Peek {
         create(t: string) {
@@ -4608,11 +4618,10 @@ system S {
   deployable d { platform: node, contexts: [C], dataSources: [st, jobs], serves: A, port: 4000 }
 }`,
   "loom.retrieval-where-column-column":
-    repoOnly(`    aggregate Thing is optimisticallyConcurrent, has crud { name: string  other: string }
+    repoOnly(`    aggregate Thing has crud { name: string  other: string }
     retrieval Same() of Thing { where name == other }`),
 
-  "loom.retrieval-where-unknown-field":
-    repoOnly(`    aggregate Thing is optimisticallyConcurrent, has crud {
+  "loom.retrieval-where-unknown-field": repoOnly(`    aggregate Thing has crud {
       name: string
       derived shouty: string = name
     }
@@ -4696,7 +4705,7 @@ system S {
   "loom.route-reply": `
 system S {
   subdomain M { context C {
-    aggregate P is optimisticallyConcurrent { name: string }
+    aggregate P { name: string }
     query Q { a: string }
     queryHandler OnQ(q: Q): string { return q.a }
   } }
@@ -4711,7 +4720,7 @@ system S {
   "loom.route-send-binding": `
 system S {
   subdomain M { context C has handlers {
-    aggregate P is optimisticallyConcurrent, has crud { name: string }
+    aggregate P has crud { name: string }
     command Rename { id: P id  name: string }
     commandHandler RenameHandler(cmd: Rename) { let p = P.get(cmd.id) }
 
@@ -4727,7 +4736,7 @@ system S {
   "loom.route-send-handler": `
 system S {
   subdomain M { context C has handlers {
-    aggregate P is optimisticallyConcurrent, has crud { name: string }
+    aggregate P has crud { name: string }
     command Rename { id: P id  name: string }
 
   } }
@@ -4742,7 +4751,7 @@ system S {
   "loom.route-send-placeholder": `
 system S {
   subdomain M { context C has handlers {
-    aggregate P is optimisticallyConcurrent, has crud { name: string }
+    aggregate P has crud { name: string }
     command Rename { id: P id  name: string }
     commandHandler RenameHandler(cmd: Rename) { let p = P.get(cmd.id) }
 
@@ -4758,7 +4767,7 @@ system S {
   "loom.route-send-record": `
 system S {
   subdomain M { context C has handlers {
-    aggregate P is optimisticallyConcurrent, has crud { name: string }
+    aggregate P has crud { name: string }
 
   } }
   api A has routes(of: M) {
@@ -4772,9 +4781,8 @@ system S {
   // clean and emitted `Technicians.get(...)` into the per-instance floor —
   // TS2304 on hono, the same unresolvable symbol on .NET/java, and on elixir the
   // rule was silently emitted nowhere at all.
-  "loom.rule-expr-impure":
-    repoOnly(`    aggregate Technician is optimisticallyConcurrent, has crud { skill: string }
-    aggregate WorkOrder is optimisticallyConcurrent, has crud {
+  "loom.rule-expr-impure": repoOnly(`    aggregate Technician has crud { skill: string }
+    aggregate WorkOrder has crud {
       technicianId: Technician id
       invariant Technician.get(technicianId).skill.length > 0
     }
@@ -4782,14 +4790,14 @@ system S {
   // Named rules: two rules of one aggregate sharing a name — an invariant and a
   // field check, which share the aggregate's rule namespace — and the removed
   // `message "…"` clause (an error that names the rule to write).
-  "loom.rule-name-duplicate": repoOnly(`    aggregate Item is optimisticallyConcurrent, has crud {
+  "loom.rule-name-duplicate": repoOnly(`    aggregate Item has crud {
       sku: string check skuRequired: sku.length > 0
       invariant skuRequired: sku.length < 64
     }
    `),
   // An `else` error with fields: the guarded write has nothing to fill them.
   "loom.save-precondition-error-has-fields": repoOnly(`    error Stale { reason: string }
-    aggregate Order is optimisticallyConcurrent, has crud {
+    aggregate Order has crud {
       n: int
       precondition onUpdate persisted.n == n else Stale
     }`),
@@ -4806,22 +4814,19 @@ system S {
    `),
   // A save-time precondition runs inside the guarded UPDATE, so a method
   // call has no SQL form there.
-  "loom.save-precondition-expr-invalid":
-    repoOnly(`    aggregate Order is optimisticallyConcurrent, has crud {
+  "loom.save-precondition-expr-invalid": repoOnly(`    aggregate Order has crud {
       tags: string[]
       precondition onUpdate persisted.tags.count() == 0
     }`),
   // Two `token` fields compared through `persisted`: a request carries one
   // `If-Match`.
-  "loom.save-precondition-token-ambiguous":
-    repoOnly(`    aggregate Order is optimisticallyConcurrent, has crud {
+  "loom.save-precondition-token-ambiguous": repoOnly(`    aggregate Order has crud {
       a: int token = 1
       b: int token = 1
       precondition onUpdate persisted.a == a && persisted.b == b
     }`),
   // `else` naming an error nothing declares.
-  "loom.save-precondition-unknown-error":
-    repoOnly(`    aggregate Order is optimisticallyConcurrent, has crud {
+  "loom.save-precondition-unknown-error": repoOnly(`    aggregate Order has crud {
       n: int
       precondition onDelete persisted.n == n else Nope
     }`),
@@ -4829,7 +4834,7 @@ system S {
   "loom.scaffold-api-required": `
 system S {
   subdomain Sub { context C has handlers {
-    aggregate Order is optimisticallyConcurrent, has crud { name: string }
+    aggregate Order has crud { name: string }
   } }
   api SubApi has routes(of: Sub)
   storage db { type: postgres }
@@ -4843,20 +4848,18 @@ system S {
   "loom.scaffold-name-taken": `
 system S {
   subdomain Sub { context C has handlers {
-    aggregate Order is optimisticallyConcurrent, has crud { name: string
+    aggregate Order has crud { name: string
       operation ship() { name := "x" } }
     command ShipOrder { id: Order id }
   } }
 }`,
-  "loom.seed-abstract-aggregate":
-    repoOnly(`    abstract aggregate Base is optimisticallyConcurrent { name: string }
-    aggregate Child extends Base is optimisticallyConcurrent, has crud { extra: int }
+  "loom.seed-abstract-aggregate": repoOnly(`    abstract aggregate Base { name: string }
+    aggregate Child extends Base has crud { extra: int }
     seed default { Base { name: "x" } }`),
 
   // Each of these parsed 0 errors / 0 warnings before the rule existed and
   // then produced a DIFFERENT wrong artefact per backend.
-  "loom.seed-dataset-name-collision":
-    repoOnly(`    aggregate Widget is optimisticallyConcurrent, has crud { name: string }
+  "loom.seed-dataset-name-collision": repoOnly(`    aggregate Widget has crud { name: string }
     seed default { Widget { name: "a" } }
     seed Default { Widget { name: "b" } }`),
   "loom.seed-eventsourced-no-create":
@@ -4867,7 +4870,7 @@ system S {
     }
     seed default { Account { owner: "seeded-alice" } }`),
   "loom.seed-raw-document-shape": layoutSystem(
-    `aggregate Article is optimisticallyConcurrent, has crud { title: string }
+    `aggregate Article has crud { title: string }
     seed wired raw { Article { id: "11111111-1111-1111-1111-111111111111", title: "Anchor" } }`,
     "shape: { Article: document }",
   ),
@@ -4883,15 +4886,14 @@ system S {
 system S {
   user { id: guid  tenantId: string }
   subdomain Sub { tenancy using Org context C has handlers {
-    aggregate Invoice is tenantOwned, optimisticallyConcurrent has crud { label: string }
-    aggregate Org is optimisticallyConcurrent, has crud { name: string }
+    aggregate Invoice is tenantOwned has crud { label: string }
+    aggregate Org has crud { name: string }
     seed default { Invoice { label: "Seeded" } }
     policy { write Org requires currentUser.isSystem }
   } }
 }`,
 
-  "loom.seed-unknown-field":
-    repoOnly(`    aggregate Widget is optimisticallyConcurrent, has crud { name: string }
+  "loom.seed-unknown-field": repoOnly(`    aggregate Widget has crud { name: string }
     seed default { Widget { nme: "a" } }`),
   // `sensitive(...)` redacts the synthesized `inspect` and nothing else; the
   // response DTO serves `ssn` in cleartext to every caller (M-T3.8).  The
@@ -4903,7 +4905,7 @@ system S {
   user { id: string  role: string }
   subdomain M {
     context C has handlers {
-      aggregate Lead is optimisticallyConcurrent, has crud {
+      aggregate Lead has crud {
         name: string
         operation nudge() { emit Nudged { lead: id } }
       }
@@ -4915,8 +4917,7 @@ system S {
     }
   }
 }`,
-  "loom.sensitive-served-unmasked":
-    repoOnly(`    aggregate Person is optimisticallyConcurrent, has crud {
+  "loom.sensitive-served-unmasked": repoOnly(`    aggregate Person has crud {
       ssn: string sensitive(pii)
       salary: money sensitive(pii) mask unless currentUser.role == hr
     }
@@ -4928,14 +4929,14 @@ system S {
   subdomain M {
     sensitivity { phi }
     context C has handlers {
-      aggregate Person is optimisticallyConcurrent, has crud { ssn: string sensitive(pii) internal }
+      aggregate Person has crud { ssn: string sensitive(pii) internal }
     }
   }
 }`,
   "loom.serves-context-unhosted": `
 system S {
-  subdomain A { context Ca has handlers { aggregate Foo is optimisticallyConcurrent, has crud { name: string } } }
-  subdomain B { context Cb { aggregate Bar is optimisticallyConcurrent, has crud { name: string } } }
+  subdomain A { context Ca has handlers { aggregate Foo has crud { name: string } } }
+  subdomain B { context Cb { aggregate Bar has crud { name: string } } }
   api AApi has routes(of: A)
   storage pg { type: postgres }
   resource caState { for: Ca, kind: state, use: pg }
@@ -4961,7 +4962,7 @@ system S {
   // Two apis scaffolding one subdomain, served by the deployable hosting it.
   "loom.serves-route-duplicate": `
 system S {
-  subdomain A { context Ca has handlers { aggregate Foo is optimisticallyConcurrent, has crud { name: string } } }
+  subdomain A { context Ca has handlers { aggregate Foo has crud { name: string } } }
   api X has routes(of: A)
   api Y has routes(of: A)
   storage pg { type: postgres }
@@ -4980,9 +4981,9 @@ system S {
   subdomain M {
     tenancy using Org
     context C has handlers {
-      aggregate Org is optimisticallyConcurrent, has crud { name: string }
-      aggregate Doc is tenantOwned, optimisticallyConcurrent has crud { title: string }
-      aggregate DocShare is tenantOwned, optimisticallyConcurrent has crud { doc: Doc id  grantee: string }
+      aggregate Org has crud { name: string }
+      aggregate Doc is tenantOwned has crud { title: string }
+      aggregate DocShare is tenantOwned has crud { doc: Doc id  grantee: string }
       policy {
         allow write on Doc as d where exists DocShare as s where s.doc == d.id && s.tenantId == d.tenantId && s.grantee == currentUser.tenantId
       }
@@ -4998,8 +4999,8 @@ system S {
   subdomain M {
     tenancy using Org
     context A has handlers {
-      aggregate Org is optimisticallyConcurrent, has crud { name: string }
-      aggregate Doc is tenantOwned, optimisticallyConcurrent has sharing, crud { title: string }
+      aggregate Org has crud { name: string }
+      aggregate Doc is tenantOwned has sharing, crud { title: string }
       policy { write Org requires currentUser.role == admin }
     }
     context B has handlers {
@@ -5024,16 +5025,16 @@ system S {
   subdomain M {
     tenancy using Org
     context C has handlers {
-      aggregate Org is optimisticallyConcurrent, has crud { name: string }
-      aggregate Partner is tenantOwned, optimisticallyConcurrent { }
-      aggregate Doc is tenantOwned, optimisticallyConcurrent, has sharing(partners: Partner), crud { title: string }
+      aggregate Org has crud { name: string }
+      aggregate Partner is tenantOwned { }
+      aggregate Doc is tenantOwned, has sharing(partners: Partner), crud { title: string }
       policy { write Org requires currentUser.role == "admin" }
     }
   }
 }`,
   "loom.shareable-no-tenancy": `
 context C {
-  aggregate Doc is tenantOwned, optimisticallyConcurrent has sharing, crud { title: string }
+  aggregate Doc is tenantOwned has sharing, crud { title: string }
 }`,
   // `shareable` on an aggregate every caller already reads.
   "loom.shareable-not-tenant-owned": `
@@ -5043,8 +5044,8 @@ system S {
   subdomain M {
     tenancy using Org
     context C has handlers {
-      aggregate Org is optimisticallyConcurrent, has crud { name: string }
-      aggregate Doc is optimisticallyConcurrent, has sharing, crud { title: string }
+      aggregate Org has crud { name: string }
+      aggregate Doc has sharing, crud { title: string }
       policy { write Org requires currentUser.role == admin }
     }
   }
@@ -5055,7 +5056,7 @@ system S {
   "loom.slot-outside-component": `
 system S {
   subdomain Sub { context C has handlers {
-    aggregate Thing is optimisticallyConcurrent, has crud { name: string }
+    aggregate Thing has crud { name: string }
   } }
   api Api has routes(of: Sub)
   ui WebApp {
@@ -5073,7 +5074,7 @@ system S {
 system S {
   subdomain Care {
     context Clinic {
-      aggregate Patient is optimisticallyConcurrent  {
+      aggregate Patient  {
         name: string
         create(name: string) { name := name }
         operation touch() { let d = changes(snapshot(this), snapshot(this)) }
@@ -5086,7 +5087,7 @@ system S {
 system S {
   subdomain Care {
     context Clinic {
-      aggregate Patient is optimisticallyConcurrent, has handlers {
+      aggregate Patient has handlers {
         name: string
         create(name: string) { name := name }
         operation touch() { let s = snapshot(name) }
@@ -5101,7 +5102,7 @@ system S {
   "loom.stamp-reads-aggregate-unsupported": `
 system P {
   subdomain D { context Orders has handlers {
-    aggregate Order shape: document is optimisticallyConcurrent, has crud {
+    aggregate Order shape: document has crud {
       qty: int
       total: int managed
       function doubled(): int = qty * 2
@@ -5121,7 +5122,7 @@ system P {
   "loom.storage-type-unknown": `
 system S {
   subdomain Sub { context C has handlers {
-    aggregate Thing is optimisticallyConcurrent, has crud { name: string }
+    aggregate Thing has crud { name: string }
   } }
   storage pg { type: postgress }
   resource st { for: C, kind: state, use: pg }
@@ -5133,7 +5134,7 @@ system S {
   "loom.store-init-not-constant": `
 system S {
   subdomain Catalog { context Stock has handlers {
-    aggregate Item is optimisticallyConcurrent, has crud { sku: string }
+    aggregate Item has crud { sku: string }
   } }
   api StockApi has routes(of: Catalog)
   storage pg { type: postgres }
@@ -5161,7 +5162,7 @@ system S {
 system S {
   subdomain Sub { context C has handlers {
     valueObject Cost { amount: int  currency: string }
-    aggregate Thing is optimisticallyConcurrent, has crud { name: string }
+    aggregate Thing has crud { name: string }
   } }
   api Api has routes(of: Sub)
   ui WebApp {
@@ -5179,7 +5180,7 @@ system S {
   "loom.sub-primitive-misplaced": `
 system S {
   subdomain Sub { context C has handlers {
-    aggregate Thing is optimisticallyConcurrent, has crud { name: string }
+    aggregate Thing has crud { name: string }
   } }
   api Api has routes(of: Sub)
   ui WebApp {
@@ -5199,7 +5200,7 @@ system S {
   "loom.table-filter-server-paged": `
 system S {
   subdomain Sub { context C has handlers {
-    aggregate Thing is optimisticallyConcurrent, has crud { name: string }
+    aggregate Thing has crud { name: string }
   } }
   api Api has routes(of: Sub)
   ui WebApp {
@@ -5224,7 +5225,7 @@ system S {
   "loom.target-unsupported": `
 system GridOnFlutter {
   subdomain Sales { context Orders has handlers {
-    aggregate Customer is optimisticallyConcurrent, has crud { name: string }
+    aggregate Customer has crud { name: string }
   } }
   api SalesApi has routes(of: Sales)
   storage pg { type: postgres }
@@ -5249,9 +5250,9 @@ system S {
   subdomain Core {
     tenancy using Org { membership using Member(profileReaders: Readers) }\n    tenancy using Org
     context People {
-      aggregate Org is optimisticallyConcurrent { name: string }
+      aggregate Org { name: string }
       policy Readers(): bool = currentUser.email != null
-      aggregate Member with tenantOwned is optimisticallyConcurrent { }
+      aggregate Member with tenantOwned { }
     }
   }
 }`, // The block sits in another subdomain than the registry's.
@@ -5261,11 +5262,11 @@ system S {
   subdomain Core {
     
     context People {
-      aggregate Org is optimisticallyConcurrent { name: string }
+      aggregate Org { name: string }
       policy Readers(): bool = currentUser.email != null
-      aggregate Member with tenantOwned is optimisticallyConcurrent { }
+      aggregate Member with tenantOwned { }
     }
-  }\n  subdomain Other { tenancy using Org { membership using Member(profileReaders: Readers) } context X { aggregate Y is optimisticallyConcurrent { n: string } } }
+  }\n  subdomain Other { tenancy using Org { membership using Member(profileReaders: Readers) } context X { aggregate Y { n: string } } }
 }`, // One entry kind twice.
   // Two deployables name their org by different token claims.
   "loom.tenancy-claim-disagreement": tenantSourceSys({
@@ -5279,9 +5280,9 @@ system S {
   subdomain Core {
     tenancy using Org { membership using Member(profileReaders: Readers)  membership using Member(profileReaders: Readers) }
     context People {
-      aggregate Org is optimisticallyConcurrent { name: string }
+      aggregate Org { name: string }
       policy Readers(): bool = currentUser.email != null
-      aggregate Member is tenantOwned, optimisticallyConcurrent { }
+      aggregate Member is tenantOwned { }
     }
   }
 }`, // An entry kind that is no tenancy binding.
@@ -5291,9 +5292,9 @@ system S {
   subdomain Core {
     tenancy using Org { friendship using Member() }
     context People {
-      aggregate Org is optimisticallyConcurrent { name: string }
+      aggregate Org { name: string }
       policy Readers(): bool = currentUser.email != null
-      aggregate Member is tenantOwned, optimisticallyConcurrent { }
+      aggregate Member is tenantOwned { }
     }
   }
 }`, // An entry binding no declared aggregate.
@@ -5303,9 +5304,9 @@ system S {
   subdomain Core {
     tenancy using Org { membership using Nobody() }
     context People {
-      aggregate Org is optimisticallyConcurrent { name: string }
+      aggregate Org { name: string }
       policy Readers(): bool = currentUser.email != null
-      aggregate Member is tenantOwned, optimisticallyConcurrent { }
+      aggregate Member is tenantOwned { }
     }
   }
 }`,
@@ -5318,8 +5319,8 @@ system S {
   user { id: guid  orgId: string }
   auth { enforcement: opt  oidc { issuer: "https://idp.example.com"  clientId: "app" } }
   subdomain Ops { tenancy using Org context Work has handlers {
-    aggregate Org is optimisticallyConcurrent, has crud { name: string }
-    aggregate WorkOrder is tenantOwned, optimisticallyConcurrent has crud { ref: string  amount: money }
+    aggregate Org has crud { name: string }
+    aggregate WorkOrder is tenantOwned has crud { ref: string  amount: money }
     projection PlatformRevenue {
       revenue: money
       from WorkOrder as w ignoring tenantOwned
@@ -5341,12 +5342,12 @@ system S {
   subdomain D { tenancy using Org context C has handlers {
     event Paid is tenantOwned { ref: string, amount: int }
     event Booked { ref: string, amount: int }
-    aggregate Org is optimisticallyConcurrent, has crud { name: string }
-    aggregate Acct is tenantOwned, optimisticallyConcurrent has crud {
+    aggregate Org has crud { name: string }
+    aggregate Acct is tenantOwned has crud {
       owner: string
       operation pay(amount: int) { emit Paid { ref: owner, amount: amount } }
     }
-    aggregate Ledger is optimisticallyConcurrent, has crud {
+    aggregate Ledger has crud {
       code: string
       operation book(amount: int) { emit Booked { ref: code, amount: amount } }
     }
@@ -5370,8 +5371,8 @@ system S {
   roles { admin }
   user { id: guid  tenantId: string  role: string }
   subdomain D { tenancy using Org context C has handlers {
-    aggregate Org is optimisticallyConcurrent, has crud { name: string }
-    aggregate Plan is optimisticallyConcurrent, has crud { code: string }
+    aggregate Org has crud { name: string }
+    aggregate Plan has crud { code: string }
     policy {
       write Plan requires currentUser.role == admin
       write Org requires currentUser.isSystem
@@ -5389,9 +5390,9 @@ system S {
 system S {
   user { id: guid  tenantId: string }
   subdomain D { tenancy using Org context C has handlers {
-    aggregate Org is optimisticallyConcurrent, has crud { name: string }
-    aggregate Acct is tenantOwned, optimisticallyConcurrent has crud { owner: string }
-    aggregate Plan is optimisticallyConcurrent, has crud { code: string  acct: Acct id }
+    aggregate Org has crud { name: string }
+    aggregate Acct is tenantOwned has crud { owner: string }
+    aggregate Plan has crud { code: string  acct: Acct id }
     repository Accts for Acct { }
     repository Plans for Plan { }
     repository Orgs for Org { }
@@ -5410,8 +5411,8 @@ system S {
   user { id: guid  tenantId: string }
   subdomain D { tenancy using Org context C has handlers {
     event Paid is tenantOwned { acct: Acct id, amount: int }
-    aggregate Org is optimisticallyConcurrent, has crud { name: string }
-    aggregate Acct is tenantOwned, optimisticallyConcurrent has crud {
+    aggregate Org has crud { name: string }
+    aggregate Acct is tenantOwned has crud {
       owner: string
       operation pay(amount: int) { emit Paid { acct: id, amount: amount } }
     }
@@ -5439,12 +5440,12 @@ system S {
   subdomain M {
     tenancy using Org
     context A has handlers {
-      aggregate Org is optimisticallyConcurrent, has crud { name: string }
-      aggregate Invoice is tenantOwned, optimisticallyConcurrent has crud { number: string }
+      aggregate Org has crud { name: string }
+      aggregate Invoice is tenantOwned has crud { number: string }
       policy { write Org requires currentUser.isSystem }
     }
     context B has handlers {
-      aggregate Claim is tenantOwned, optimisticallyConcurrent has crud { invoice: Invoice id }
+      aggregate Claim is tenantOwned has crud { invoice: Invoice id }
     }
   }
 }`,
@@ -5458,11 +5459,11 @@ system S {
 system T {
   user { id: string  tenantId: string }
   subdomain R { tenancy using Org context Reg has handlers {
-    aggregate Org is optimisticallyConcurrent, has crud { name: string }
+    aggregate Org has crud { name: string }
     policy { write Org requires currentUser.tenantId == "root" }
   } }
   subdomain D { context C has handlers {
-    aggregate Note is tenantOwned, optimisticallyConcurrent has crud { text: string }
+    aggregate Note is tenantOwned has crud { text: string }
   } }
   api A has routes(of: D)
   storage pg { type: postgres }
@@ -5475,7 +5476,7 @@ system T {
 system S {
   user { id: guid  tenantId: string }
   subdomain Ops { tenancy using Org context Work has handlers {
-    aggregate Org is optimisticallyConcurrent, has crud { name: string }
+    aggregate Org has crud { name: string }
   } }
   api Api has routes(of: Ops)
   storage pg { type: postgres }
@@ -5531,8 +5532,8 @@ system S {
   subdomain M {
     tenancy using Org { membership using Member(inviteTtl: 0) }
     context C has handlers {
-      aggregate Org is optimisticallyConcurrent, has crud { name: string }
-      aggregate Member is tenantOwned, optimisticallyConcurrent { }
+      aggregate Org has crud { name: string }
+      aggregate Member is tenantOwned { }
       policy { write Org requires currentUser.tenantId == "root" }
     }
   }
@@ -5544,8 +5545,8 @@ system S {
   subdomain M {
     tenancy using Org { membership using Member() }
     context C has handlers {
-      aggregate Org is optimisticallyConcurrent, has crud { name: string }
-      aggregate Member is tenantOwned, optimisticallyConcurrent { }
+      aggregate Org has crud { name: string }
+      aggregate Member is tenantOwned { }
       policy { write Org requires currentUser.tenantId == "root" }
     }
   }
@@ -5553,7 +5554,7 @@ system S {
   "loom.tenant-membership-no-tenancy": `
 context C {
   policy Readers(): bool = currentUser.email != null
-  aggregate Member is tenantOwned, optimisticallyConcurrent has tenantMembership(profileReaders: Readers) { }
+  aggregate Member is tenantOwned has tenantMembership(profileReaders: Readers) { }
 }`,
   // `tenantMembership` applied by hand, not through the tenancy block.
   "loom.tenant-membership-not-bound": `
@@ -5562,8 +5563,8 @@ system S {
   subdomain M {
     tenancy using Org
     context C has handlers {
-      aggregate Org is optimisticallyConcurrent, has crud { name: string }
-      aggregate Member is tenantOwned, optimisticallyConcurrent has tenantMembership { }
+      aggregate Org has crud { name: string }
+      aggregate Member is tenantOwned has tenantMembership { }
       policy { write Org requires currentUser.tenantId == "root" }
     }
   }
@@ -5575,9 +5576,9 @@ system S {
   subdomain M {
     tenancy using Org { membership using Member(profileReaders: Readers) }
     context C has handlers {
-      aggregate Org is optimisticallyConcurrent, has crud { name: string }
+      aggregate Org has crud { name: string }
       policy Readers(): bool = currentUser.email != null
-      aggregate Member is optimisticallyConcurrent { }
+      aggregate Member { }
       policy { write Org requires currentUser.tenantId == "root" }
     }
   }
@@ -5591,8 +5592,8 @@ system S {
     tenancy using Org { membership using Member(manage: manage) }
     permissions { manage }
     context C has handlers {
-      aggregate Org is optimisticallyConcurrent, has crud { name: string }
-      aggregate Member is tenantOwned, optimisticallyConcurrent { }
+      aggregate Org has crud { name: string }
+      aggregate Member is tenantOwned { }
       policy { write Org requires currentUser.tenantId == "root" }
     }
   }
@@ -5602,7 +5603,7 @@ system S {
 system S {
   user { id: guid  tenantId: string }
   subdomain M { tenancy using Org context C {
-    aggregate Org is tenantRegistry, optimisticallyConcurrent { name: string }
+    aggregate Org is tenantRegistry { name: string }
   } }
 }`,
   "loom.tenant-registry-not-constructible": `
@@ -5611,7 +5612,7 @@ system Billder {
   subdomain Billing {
     tenancy using Organization
     context Accounts {
-      aggregate Organization is optimisticallyConcurrent { name: string }
+      aggregate Organization { name: string }
     }
   }
   storage primary { type: postgres }
@@ -5627,10 +5628,10 @@ system S {
   subdomain M {
     tenancy using Org
     context C has handlers {
-      aggregate Org is optimisticallyConcurrent, has crud { name: string }
-      aggregate Invoice is tenantOwned, optimisticallyConcurrent has crud { amountDue: int }
-      aggregate Note is tenantOwned, optimisticallyConcurrent has crud { text: string }
-      aggregate Plan is optimisticallyConcurrent, has crud {
+      aggregate Org has crud { name: string }
+      aggregate Invoice is tenantOwned has crud { amountDue: int }
+      aggregate Note is tenantOwned has crud { text: string }
+      aggregate Plan has crud {
         code: string
         operation reprice() { emit Repriced { plan: this.id } }
       }
@@ -5669,7 +5670,7 @@ system S {
 system TestVocab {
   subdomain S { context C {
     event Pinged is tenantOwned { n: int }
-    aggregate Task is optimisticallyConcurrent, has crud { title: string }
+    aggregate Task has crud { title: string }
     test "t" { emit Pinged { n: 1 } }
   } }
 }`,
@@ -5677,7 +5678,7 @@ system TestVocab {
   "loom.test-throw-not-a-call": `
 system S {
   subdomain D { context C has handlers {
-    aggregate Box is optimisticallyConcurrent, has crud {
+    aggregate Box has crud {
       size: int = 1
       test "t" { let n = 5  expect(n).toThrow() }
     }
@@ -5693,7 +5694,7 @@ system S {
 system S {
   subdomain D { context C has handlers {
     error Closed { reason: string }
-    aggregate Box is optimisticallyConcurrent, has crud {
+    aggregate Box has crud {
       status: string = "open"
       operation close(): string or Closed {
         if status == "closed" { return Closed { reason: "already" } }
@@ -5713,7 +5714,7 @@ system S {
   "loom.test-throw-unsupported": `
 system S {
   subdomain D { context C has handlers {
-    aggregate Box shape: document, is optimisticallyConcurrent, has crud {
+    aggregate Box shape: document, has crud {
       size: int = 1
       invariant size > 0
       operation shrink(by: int) { size := size - by }
@@ -5728,7 +5729,7 @@ system S {
   "loom.test-verifies-without-expect": requirements(
     'requirement R13 { type: UserStory title: "t" }\n' +
       "testCase T13 verifies R13 {}\n" +
-      'system Q { subdomain E { context F { aggregate G is optimisticallyConcurrent { n: int  test "g" verifies T13 {} } } } }',
+      'system Q { subdomain E { context F { aggregate G { n: int  test "g" verifies T13 {} } } } }',
   ),
   "loom.theme-color-invalid": themed('neutral: "not-a-hex"'),
   "loom.theme-color-scheme-invalid": themed('colorScheme: "sepia"'),
@@ -5739,7 +5740,7 @@ system S {
     fontFamily: "Helvetica Neue, sans-serif"
   }
   subdomain D { context C has handlers {
-    aggregate Thing is optimisticallyConcurrent, has crud { name: string }
+    aggregate Thing has crud { name: string }
   } }
   api A has routes(of: D)
   ui W has scaffold(subdomains: [D], api: [A]) { }
@@ -5761,7 +5762,7 @@ system S {
     primary: "#3b82f6"
   }
   subdomain D { context C has handlers {
-    aggregate Thing is optimisticallyConcurrent, has crud { name: string }
+    aggregate Thing has crud { name: string }
   } }
   api A has routes(of: D)
   ui W has scaffold(subdomains: [D], api: [A]) { }
@@ -5783,13 +5784,13 @@ system TimerOrg {
   subdomain Ops {
     tenancy using Organization
     context Jobs has handlers {
-      aggregate Sweep is optimisticallyConcurrent { runId: string }
+      aggregate Sweep { runId: string }
       event SweepTick is tenantOwned { sweep: Sweep id, at: datetime }
       workflow sweepRun {
         sweep: Sweep id
         create(t: SweepTick) by t.sweep { }
       }
-      aggregate Organization is optimisticallyConcurrent, has crud { name: string }
+      aggregate Organization has crud { name: string }
       policy { write Organization requires currentUser.isSystem }
     }
   }
@@ -5803,9 +5804,9 @@ system TimerTenant {
   subdomain Ops {
     tenancy using Organization
     context Jobs has handlers {
-      aggregate Sweep is optimisticallyConcurrent { runId: string }
+      aggregate Sweep { runId: string }
       event SweepTick { sweep: Sweep id, at: datetime }
-      aggregate Job is tenantOwned, optimisticallyConcurrent has crud {
+      aggregate Job is tenantOwned has crud {
         code: string
         done: bool
         unique (code)
@@ -5818,7 +5819,7 @@ system TimerTenant {
           j.close()
         }
       }
-      aggregate Organization is optimisticallyConcurrent, has crud { name: string }
+      aggregate Organization has crud { name: string }
       policy { write Organization requires currentUser.isSystem }
     }
   }
@@ -5835,15 +5836,14 @@ system TimerTenant {
   "loom.toast-message-unsupported": `
 system P {
   subdomain D { context C has handlers {
-    aggregate Order is optimisticallyConcurrent, has crud { customerId: string }
-    event OrderPlaced is tenantOwned { order: Order id, at: datetime }
+    aggregate Order has crud { customerId: string }
+    published event OrderPlaced is tenantOwned { order: Order id, at: datetime }
     channel Lifecycle { carries: OrderPlaced  delivery: broadcast  retention: ephemeral }
   } }
   api Api has routes(of: D)
   ui WebApp {
     api C: Api
-    channel Live: C.Lifecycle
-    on Live.OrderPlaced(e) { toast(string(e.at)) }
+    on C.OrderPlaced(e) { toast(string(e.at)) }
     page Home { route: "/" body: Stack { Heading { "home" } } }
   }
   storage pg { type: postgres }
@@ -5857,7 +5857,7 @@ system P {
   "loom.tothrow-status-not-int": `
 system S {
   subdomain D { context C has handlers {
-    aggregate Thing is optimisticallyConcurrent, has crud { name: string }
+    aggregate Thing has crud { name: string }
   } }
   api Api has routes(of: D)
   storage pg { type: postgres }
@@ -5872,7 +5872,7 @@ system S {
 system S {
   subdomain M { context C has handlers {
     response Ok { n: int }
-    aggregate Doc is optimisticallyConcurrent, has crud { title: string  last: Ok }
+    aggregate Doc has crud { title: string  last: Ok }
   } }
 }`,
   // A scaffold selecting a subdomain the frontend's `targets:` backend does not
@@ -5880,10 +5880,10 @@ system S {
   "loom.ui-aggregate-unserved": `
 system S {
   subdomain One { context A has handlers {
-    aggregate Alpha is optimisticallyConcurrent, has crud { code: string }
+    aggregate Alpha has crud { code: string }
   } }
   subdomain Two { context B has handlers {
-    aggregate Beta is optimisticallyConcurrent, has crud { label: string }
+    aggregate Beta has crud { label: string }
   } }
   api OneApi has routes(of: One)
   api TwoApi has routes(of: Two)
@@ -5947,7 +5947,7 @@ system S {
   "loom.ui-binding-unmountable-platform": `
 system P {
   subdomain D { context Orders has handlers {
-    aggregate Order is optimisticallyConcurrent, has crud { name: string }
+    aggregate Order has crud { name: string }
   } }
   ui WebApp { }
   storage pg { type: postgres }
@@ -6002,15 +6002,14 @@ system P {
   "loom.ui-event-single-replica": `
 system S {
   subdomain Shipping { context Fulfillment has handlers {
-    aggregate Order is optimisticallyConcurrent { customerId: string }
-    event OrderPlaced is tenantOwned { order: Order id }
+    aggregate Order { customerId: string }
+    published event OrderPlaced is tenantOwned { order: Order id }
     channel Lifecycle { carries: OrderPlaced  delivery: broadcast  retention: ephemeral }
   } }
   api FulfillmentApi has routes(of: Shipping)
   ui WebApp {
     api Fulfillment: FulfillmentApi
-    channel Orders: Fulfillment.Lifecycle
-    on Orders.OrderPlaced(e) { toast("placed") }
+    on Fulfillment.OrderPlaced(e) { toast("placed") }
     page Home { route: "/" body: Heading { "hi" } }
   }
   deployable backend { platform: node contexts: [Fulfillment] serves: FulfillmentApi port: 3000 }
@@ -6027,8 +6026,8 @@ system S {
       "context Orders has handlers, pagedHandler(of: ByCode) {",
     )
     .replace(
-      "    aggregate Order is optimisticallyConcurrent { code: string  derived display: string = code }",
-      "    aggregate Order is optimisticallyConcurrent { code: string  derived display: string = code }\n    criterion ByCode(code: string) of Order = this.code == code",
+      "    aggregate Order { code: string  derived display: string = code }",
+      "    aggregate Order { code: string  derived display: string = code }\n    criterion ByCode(code: string) of Order = this.code == code",
     )
     .replace(
       "api SalesApi has routes(of: Sales)",
@@ -6048,7 +6047,7 @@ system S {
 system P {
   user { id: guid  role: string }
   subdomain D { context C has handlers {
-    aggregate Order is optimisticallyConcurrent, has crud { customerId: string }
+    aggregate Order has crud { customerId: string }
   } }
   api Api has routes(of: D)
   ui WebApp {
@@ -6071,7 +6070,7 @@ system P {
   "loom.ui-id-ref-unknown-aggregate": `
 system S {
   subdomain Sub { context C has handlers {
-    aggregate Order is optimisticallyConcurrent, has crud { code: string  buyer: Ghost id }
+    aggregate Order has crud { code: string  buyer: Ghost id }
   } }
   api A has routes(of: Sub)
   storage pg { type: postgres }
@@ -6079,6 +6078,25 @@ system S {
   ui W { api Sales: A }
   deployable api { platform: node contexts: [C] dataSources: [st] serves: A port: 3000 }
   deployable web { platform: web design: mantine targets: api ui: W { Sales: api } port: 3001 }
+}`,
+  "loom.ui-listener-internal-event": `
+system S {
+  subdomain Sub { context C {
+    event Noted { a: int }
+    channel L { carries: Noted  delivery: broadcast  retention: ephemeral }
+  } }
+  ui WebApp {
+    on C.Noted(e) { toast("x") }
+  }
+}`,
+  "loom.ui-listener-uncarried": `
+system S {
+  subdomain Sub { context C {
+    published event Noted { a: int }
+  } }
+  ui WebApp {
+    on C.Noted(e) { toast("x") }
+  }
 }`,
   // A frontend deployable whose ui READS `currentUser` while the ui is not
   // served under auth (`auth: ui` absent) — arrived on `main` mid-PR, same as
@@ -6089,10 +6107,10 @@ system S {
   "loom.ui-multi-backend-unsupported": `
 system S {
   subdomain One { context A has handlers {
-    aggregate Alpha is optimisticallyConcurrent, has crud { code: string  derived display: string = code }
+    aggregate Alpha has crud { code: string  derived display: string = code }
   } }
   subdomain Two { context B has handlers {
-    aggregate Beta is optimisticallyConcurrent, has crud { label: string  derived display: string = label }
+    aggregate Beta has crud { label: string  derived display: string = label }
   } }
   api OneApi has routes(of: One)
   api TwoApi has routes(of: Two)
@@ -6157,20 +6175,6 @@ system S {
   ),
   // `api` and `channel` parameters share ONE namespace on a ui, which is what
   // this rule is for — hence a channel param colliding with an api param.
-  "loom.ui-param-duplicate": `
-system P {
-  subdomain D { context C has handlers {
-    aggregate Order is optimisticallyConcurrent, has crud { customerId: string }
-    event OrderPlaced is tenantOwned { order: Order id, at: datetime }
-    channel Lifecycle { carries: OrderPlaced  delivery: broadcast  retention: ephemeral }
-  } }
-  api Api has routes(of: D)
-  ui WebApp {
-    api Live: Api
-    channel Live: C.Lifecycle
-    page Home { route: "/" body: Stack { Heading { "home" } } }
-  }
-}`,
   // A `QueryView` `of:` naming an operation the repository never declares.
   // `findAllBySellable` is the shape a criterion gets only where `pagedHandler`
   // synthesizes it; without that macro the criterion exists and the find does
@@ -6178,7 +6182,7 @@ system P {
   "loom.ui-read-unresolved": `
 system S {
   subdomain Sub { context C has handlers {
-    aggregate Product is optimisticallyConcurrent, has crud { name: string }
+    aggregate Product has crud { name: string }
   } }
   api Api has routes(of: Sub)
   ui WebApp {
@@ -6201,7 +6205,7 @@ system S {
   "loom.ui-this-unbound": `
 system P {
   subdomain D { context C has handlers {
-    aggregate Order is optimisticallyConcurrent, has crud { customerId: string }
+    aggregate Order has crud { customerId: string }
   } }
   api Api has routes(of: D)
   ui WebApp {
@@ -6220,17 +6224,15 @@ system P {
 }`,
   // `unchecked` belongs on an `X id` field of an aggregate or part; a plain
   // field has no reference to opt out of.
-  "loom.unchecked-position": repoOnly(
-    `    aggregate Thing is optimisticallyConcurrent, has crud { name: string unchecked }`,
-  ),
+  "loom.unchecked-position": repoOnly(`    aggregate Thing has crud { name: string unchecked }`),
 
   // A reference inside one context is always checkable, so opting out of the
   // check there leaves the id to dangle on delete.
   "loom.unchecked-same-context": `
 system S {
   subdomain Sub { context C {
-    aggregate Owner is optimisticallyConcurrent, has crud { name: string }
-    aggregate Thing is optimisticallyConcurrent, has crud { owner: Owner id unchecked }
+    aggregate Owner has crud { name: string }
+    aggregate Thing has crud { owner: Owner id unchecked }
   } }
   api A from Sub
   storage pg { type: postgres }
@@ -6248,7 +6250,7 @@ system S {
   "loom.unconstructible-server-field": `
 system Unconstructible {
   subdomain S { context Billing {
-    aggregate Invoice is optimisticallyConcurrent, has crud {
+    aggregate Invoice has crud {
       reference: string
       total: money managed
     }
@@ -6256,7 +6258,7 @@ system Unconstructible {
 }`,
   // A dropped `or E` result: the call statement throws the `error` case away.
   "loom.unhandled-result": repoOnly(`    error Rejected { reason: string }
-    aggregate Order is optimisticallyConcurrent, has crud {
+    aggregate Order has crud {
       code: string
       operation probe(): Order or Rejected { return Rejected { reason: code } }
       operation touch() { probe() }
@@ -6264,7 +6266,7 @@ system Unconstructible {
   // Reading straight through an `or`-returning operation's result without a
   // variant `match` (an unguarded dereference on all five backends).
   "loom.union-read-undiscriminated": repoOnly(`    error NotFound { resource: string }
-    aggregate Order is optimisticallyConcurrent, has crud {
+    aggregate Order has crud {
       code: string
       operation probe(): Order or NotFound { return NotFound { resource: code } }
       operation touch() {
@@ -6275,7 +6277,7 @@ system Unconstructible {
    `),
   // A `return match` in a union-returning operation with a case no arm answers.
   "loom.union-return-match-nonexhaustive": repoOnly(`    error Rejected { reason: string }
-    aggregate Order is optimisticallyConcurrent, has crud {
+    aggregate Order has crud {
       code: string
       operation decide(kind: string): Order or Rejected {
         return match { kind == "x" => Rejected { reason: code } }
@@ -6287,7 +6289,7 @@ system Unconstructible {
   "loom.unique-ignoring-invalid": `
 system UniqueIgnoring {
   subdomain S { context Catalog {
-    aggregate Product is optimisticallyConcurrent {
+    aggregate Product {
       sku: string
       unique (sku) ignoring tenantOwned
     }
@@ -6298,12 +6300,12 @@ system UniqueIgnoring {
   "loom.unique-tpc-not-hierarchy-wide": `
 system TpcUnique {
   subdomain S { context Parties {
-    abstract aggregate Party is optimisticallyConcurrent {
+    abstract aggregate Party {
       email: string
       unique (email)
     }
-    aggregate Customer extends Party is optimisticallyConcurrent { creditLimit: decimal }
-    aggregate Supplier extends Party is optimisticallyConcurrent { rating: int }
+    aggregate Customer extends Party { creditLimit: decimal }
+    aggregate Supplier extends Party { rating: int }
   } }
   storage pg { type: postgres }
   resource partiesState { for: Parties, kind: state, use: pg, inheritanceUsing: { Party: ownTable, Customer: ownTable, Supplier: ownTable } }
@@ -6323,10 +6325,17 @@ system TpcUnique {
   // typed as `unknown`, every operand validator suppressed on `unknown`, and
   // `.amount` reached the emitters verbatim — so `invariant m.amount > 0` was
   // a business rule that can never fire (python/elixir compile it happily).
+  "loom.unknown-method": `
+system UnknownMethod {
+  subdomain S { context C {
+    aggregate Task has crud { title: string }
+    domainService Svc { operation f(t: Task) { t.zuk() } }
+  } }
+}`,
   "loom.unknown-primitive-member": `
 system S {
   subdomain Sub { context C has handlers {
-    aggregate Cover is optimisticallyConcurrent, has crud {
+    aggregate Cover has crud {
       limit: money
       invariant limit.amount > 0
     }
@@ -6336,7 +6345,7 @@ system S {
 system S {
   user { id: string  role: string }
   subdomain Sub { context C has handlers {
-    aggregate Widget is optimisticallyConcurrent, has crud {
+    aggregate Widget has crud {
       name: string
       operation touch() requires currentUser.totallyBogusField == "x" { }
     }
@@ -6355,7 +6364,7 @@ system S {
   "loom.unresolved-page-ref": `
 system S {
   subdomain Sub { context C has handlers {
-    aggregate Thing is optimisticallyConcurrent, has crud { name: string }
+    aggregate Thing has crud { name: string }
   } }
   api Api has routes(of: Sub)
   ui WebApp {
@@ -6373,7 +6382,7 @@ system S {
   // refuses it.
   "loom.unresolved-type": `
 system S {
-  subdomain M { context C has handlers { aggregate Doc is optimisticallyConcurrent, has crud { title: string } } }
+  subdomain M { context C has handlers { aggregate Doc has crud { title: string } } }
   api A has routes(of: M)
   ui U { api Api: A  page P { route: "/" body: For { each: orders, render: o => Text { "x" } } } }
   storage pg { type: postgres }
@@ -6388,8 +6397,7 @@ system S {
   // see the check's header.
   // An unread `find` read: it answers absence as a value, so the binding does
   // nothing (a `get` would be an existence check and is not flagged).
-  "loom.unused-let":
-    repoOnly(`    aggregate Claim is optimisticallyConcurrent, has crud { reference: string }
+  "loom.unused-let": repoOnly(`    aggregate Claim has crud { reference: string }
     commandHandler Touch(c: Claim id) { let x = Claim.find(c) }`),
   // A `crud` aggregate whose `status` field is BOTH mass-assigned by the
   // macro's generic `update` and written by a `requires`-gated `approve()` —
@@ -6402,7 +6410,7 @@ system UpdateGate {
   user { id: guid  role: string }
   subdomain Core { context Billing has handlers {
     enum InvoiceStatus { Draft, Approved }
-    aggregate Invoice is optimisticallyConcurrent, has crud {
+    aggregate Invoice has crud {
       total: int
       status: InvoiceStatus
       operation approve() requires currentUser.role == admin {
@@ -6423,7 +6431,7 @@ system UpdateGate {
   "loom.user-component-deferred-target": `
 system P {
   subdomain D { context C has handlers {
-    aggregate Order is optimisticallyConcurrent, has crud { customerId: string }
+    aggregate Order has crud { customerId: string }
   } }
   api Api has routes(of: D)
   ui WebApp {
@@ -6441,7 +6449,7 @@ system P {
   "loom.user-reserved-field": `
 system Reserved {
   user { id: guid  isSystem: bool }
-  subdomain S { context C { aggregate A is optimisticallyConcurrent, has crud { name: string } } }
+  subdomain S { context C { aggregate A has crud { name: string } } }
 }`,
   // V7 — a value-object field read straight into a text slot.
   "loom.valueobject-in-text-slot": uiPage(
@@ -6456,7 +6464,7 @@ system Reserved {
 system NoRequired {
   subdomain Core { context People has handlers {
     valueObject Note { text: string?  tag: string? }
-    aggregate Person is optimisticallyConcurrent, has crud { name: string  note: Note? }
+    aggregate Person has crud { name: string  note: Note? }
   } }
   api PeopleApi has routes(of: Core)
   storage pg { type: postgres }
@@ -6468,7 +6476,7 @@ system VanillaActor {
   roles { admin }
   user { id: guid  role: string }
   subdomain Core { context Billing has handlers {
-    aggregate Invoice is optimisticallyConcurrent, has crud {
+    aggregate Invoice has crud {
       total: int
       operation bump(by: int) {
         total := total + by
@@ -6489,8 +6497,7 @@ system VanillaActor {
   // does NOT reach: the statement `match` in a pure `function`, and `for` /
   // `if let` outside a workflow (which would lower to the `<unknown>` call
   // sentinel).
-  "loom.variant-match-placement":
-    repoOnly(`    aggregate Order is optimisticallyConcurrent, has crud {
+  "loom.variant-match-placement": repoOnly(`    aggregate Order has crud {
       code: string
       note: string?
       function noteLabel(): string {
@@ -6515,8 +6522,7 @@ system VanillaActor {
   // A `when` gate that reads an operation parameter.  The companion
   // `GET /{id}/can_<op>` route takes no arguments, so the gate can only be a
   // predicate over the aggregate's own state.
-  "loom.when-references-op-param":
-    repoOnly(`    aggregate Order is optimisticallyConcurrent, has crud {
+  "loom.when-references-op-param": repoOnly(`    aggregate Order has crud {
       total: int
       operation addLine(qty: int) when qty > 0 { total := total + qty }
     }
@@ -6528,8 +6534,8 @@ system S {
   subdomain M {
     tenancy using Org
     context C has handlers {
-      aggregate Org is optimisticallyConcurrent, has crud { name: string }
-      aggregate Note is tenantOwned, optimisticallyConcurrent has crud {
+      aggregate Org has crud { name: string }
+      aggregate Note is tenantOwned has crud {
         text: string
         operation touch(o: string) { with organizationContext.org = o { text := "x" } }
       }
@@ -6544,8 +6550,8 @@ system S {
   subdomain M {
     tenancy using Org
     context C has handlers {
-      aggregate Org is optimisticallyConcurrent, has crud { name: string }
-      aggregate Note is tenantOwned, optimisticallyConcurrent has crud { text: string }
+      aggregate Org has crud { name: string }
+      aggregate Note is tenantOwned has crud { text: string }
       command Remind { org: string }
       commandHandler Handler(cmd: Remind): int {
         with organizationContext.org = cmd.org { }
@@ -6562,8 +6568,8 @@ system S {
   subdomain M {
     tenancy using Org
     context C has handlers {
-      aggregate Org is optimisticallyConcurrent, has crud { name: string }
-      aggregate Note is tenantOwned, optimisticallyConcurrent has crud { text: string }
+      aggregate Org has crud { name: string }
+      aggregate Note is tenantOwned has crud { text: string }
       command Remind { org: string, n: int }
       commandHandler Handler(cmd: Remind): int {
         with organizationContext.org = cmd.n { }
@@ -6579,7 +6585,7 @@ system S {
   user { id: string  role: string }
   subdomain M {
     context C has handlers {
-      aggregate Note is optimisticallyConcurrent, has crud { text: string }
+      aggregate Note has crud { text: string }
       command Remind { org: string }
       commandHandler Handler(cmd: Remind): int {
         with organizationContext.org = cmd.org { }
@@ -6596,8 +6602,8 @@ system S {
   subdomain M {
     tenancy using Org
     context C has handlers {
-      aggregate Org is optimisticallyConcurrent, has crud { name: string }
-      aggregate Note is tenantOwned, optimisticallyConcurrent has crud {
+      aggregate Org has crud { name: string }
+      aggregate Note is tenantOwned has crud {
         text: string
         operation touch() { with currentUser = cause { } }
       }
@@ -6612,8 +6618,8 @@ system S {
   subdomain M {
     tenancy using Org
     context C has handlers {
-      aggregate Org is optimisticallyConcurrent, has crud { name: string }
-      aggregate Note is tenantOwned, optimisticallyConcurrent has crud { text: string }
+      aggregate Org has crud { name: string }
+      aggregate Note is tenantOwned has crud { text: string }
       command Remind { org: string }
       commandHandler Handler(cmd: Remind): int {
         with currentUser = cmd { }
@@ -6644,7 +6650,7 @@ system EsNoKey {
   // assigns `orderId := oid` either — so the body would render against an
   // unbound receiver on all five backends.
   "loom.workflow-create-correlation-unsupplied":
-    repoOnly(`    aggregate Order is optimisticallyConcurrent, has crud { name: string }
+    repoOnly(`    aggregate Order has crud { name: string }
     workflow W {
       orderId: Order id
       status: string
@@ -6658,10 +6664,10 @@ system EsNoKey {
 system S {
   subdomain Sub {
     context Directory has handlers {
-      aggregate Technician is optimisticallyConcurrent, has crud { skills: string[] }
+      aggregate Technician has crud { skills: string[] }
     }
     context Dispatch has handlers {
-      aggregate WorkOrder is optimisticallyConcurrent, has crud {
+      aggregate WorkOrder has crud {
         status: string
         operation assign() { status := "Assigned" }
       }
@@ -6677,16 +6683,14 @@ system S {
   }
 }`,
 
-  "loom.workflow-emit-unknown-field":
-    repoOnly(`    aggregate Thing is optimisticallyConcurrent, has crud { name: string }
+  "loom.workflow-emit-unknown-field": repoOnly(`    aggregate Thing has crud { name: string }
     event Happened is tenantOwned { thing: Thing id, label: string }
     workflow W {
       create(n: string) { emit Happened { thing: id, label: n, bogus: n } }
     }`),
   // An explicit persistence statement in a workflow body: the body persists at
   // its exit, so `Orders.save(o)` is refused rather than reinterpreted.
-  "loom.workflow-explicit-save":
-    repoOnly(`    aggregate Order is optimisticallyConcurrent, has crud {
+  "loom.workflow-explicit-save": repoOnly(`    aggregate Order has crud {
       name: string
       operation rename(n: string) { name := n }
     }
@@ -6705,7 +6709,7 @@ system S {
 system S {
   user { id: guid  role: string }
   subdomain Sales { context Orders has handlers {
-    aggregate Order is optimisticallyConcurrent { code: string }
+    aggregate Order { code: string }
     workflow Fulfilment requires stage == "started" {
       orderId: Order id
       stage: string
@@ -6736,7 +6740,7 @@ system S {
   subdomain M { context C has handlers {
     error Declined { reason: string }
     payload Receipt { left: int }
-    aggregate Account is optimisticallyConcurrent, has crud {
+    aggregate Account has crud {
       balance: int
       operation withdraw(amt: int) { precondition amt <= balance  balance := balance - amt }
     }
@@ -6754,8 +6758,8 @@ system S {
 }
 }`,
   "loom.workflow-inline-repository-call":
-    repoOnly(`    aggregate Thing is optimisticallyConcurrent, has crud { name: string  otherId: Other id }
-    aggregate Other is optimisticallyConcurrent, has crud { label: string }
+    repoOnly(`    aggregate Thing has crud { name: string  otherId: Other id }
+    aggregate Other has crud { label: string }
     workflow W {
       create(tid: Thing id) {
         let t = Thing.get(tid)
@@ -6763,7 +6767,7 @@ system S {
       }
     }`),
   "loom.workflow-mutation-result-unmatched": repoOnly(`    error Held { reason: string }
-    aggregate Order is optimisticallyConcurrent, has crud {
+    aggregate Order has crud {
       name: string
       operation hold(): string or Held { name := "held"  return Held { reason: name } }
     }
@@ -6775,8 +6779,7 @@ system S {
       }
     }`),
   // A let-bound mutating call: `a.rename` mutates `o`, but no save covers it.
-  "loom.workflow-mutation-unsaved":
-    repoOnly(`    aggregate Order is optimisticallyConcurrent, has crud {
+  "loom.workflow-mutation-unsaved": repoOnly(`    aggregate Order has crud {
       name: string
       operation rename(n: string): string { name := n  return n }
     }
@@ -6786,16 +6789,18 @@ system S {
         let r = o.rename("x") + "!"
       }
     }`),
-  "loom.workflow-name-collision":
-    repoOnly(`    aggregate Thing is optimisticallyConcurrent, has crud { name: string }
+  "loom.workflow-name-collision": repoOnly(`    aggregate Thing has crud { name: string }
     workflow Thing { create(n: string) { precondition n.length > 0 } }`),
-  "loom.workflow-param-unused":
-    repoOnly(`    aggregate Claim is optimisticallyConcurrent, has crud { reference: string }
+  "loom.workflow-param-unused": repoOnly(`    aggregate Claim has crud { reference: string }
     workflow file {
       create(reference: string, notes: string) {
         let c = Claim.create(reference: reference)
       }
     }`),
+  // A `remove` is the aggregate's destroy; an aggregate with none has no delete.
+  "loom.workflow-remove-without-destroy": repoOnly(`    aggregate Basket { code: string }
+    workflow Drop { create(id: Basket id) { let b = Basket.get(id)  Basket.remove(b) } }
+   `),
   // An `eventSourced` workflow's create may only `emit` — no state for a
   // result to read, and the event-sourced route has no result path.
   "loom.workflow-return-event-sourced": workflowResult(
@@ -6861,7 +6866,7 @@ system S {
   // gets a fixture.  Control: the same source with `ActiveOrders()` raises
   // nothing, which is what makes the fixture's single diagnostic meaningful.
   "loom.workflow-run-unknown-retrieval":
-    repoOnly(`    aggregate Order is optimisticallyConcurrent, has crud { code: string  archived: bool }
+    repoOnly(`    aggregate Order has crud { code: string  archived: bool }
     criterion Active of Order = !this.archived
     retrieval ActiveOrders() of Order { where Active  sort: [code asc] }
     workflow W {
@@ -6885,6 +6890,27 @@ system S {
     false,
     " transactional",
   ),
+  // A workflow's instance reads apply no field mask.
+  "loom.workflow-state-mask": `
+system S {
+  roles { admin }
+  user { id: string  tenantId: string  role: string }
+  subdomain M {
+    context C has handlers {
+      aggregate P has crud { name: string  operation go() { emit Went { p: this.id } } }
+      event Went { p: P id }
+      workflow W {
+        p: P id
+        note: int mask unless currentUser.role == admin
+        create(w: Went) by w.p { note := 1 }
+      }
+    }
+  }
+  storage pg { type: postgres }
+  resource st { for: C, kind: state, use: pg }
+  deployable api { platform: node contexts: [C] dataSources: [st] port: 8080 auth: required   serves: none
+}
+}`,
   "loom.workflow-step-cross-storage": sendModel(
     `send Billing.Charge { amount: 1 }`,
     true,
@@ -6909,16 +6935,14 @@ system S {
   deployable api { platform: node, contexts: [Ordering], dataSources: [os], port: 3000 }
 }`,
   // The read twin: the create reads state the workflow keeps no row for.
-  "loom.workflow-uncorrelated-state-read":
-    repoOnly(`    aggregate Order is optimisticallyConcurrent, has crud { name: string }
+  "loom.workflow-uncorrelated-state-read": repoOnly(`    aggregate Order has crud { name: string }
     workflow Tally {
       total: int
       create(n: int) { precondition total == 0 }
     }`),
   // A state write on a workflow with no id-shaped state field: no instance row
   // is kept, so the write is unaddressable.
-  "loom.workflow-uncorrelated-state-write":
-    repoOnly(`    aggregate Order is optimisticallyConcurrent, has crud { name: string }
+  "loom.workflow-uncorrelated-state-write": repoOnly(`    aggregate Order has crud { name: string }
     workflow Tally {
       total: int
       create(n: int) { total := n }

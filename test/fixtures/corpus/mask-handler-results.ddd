@@ -1,0 +1,76 @@
+// Every response an aggregate leaves by redacts its `mask unless` fields,
+// whoever wrote the body that returned it: a hand-written (`extern`) handler's
+// domain objects, a `T or E` result of a handler, a workflow or an operation,
+// and an operation that answers its own aggregate.  The hand-written bodies
+// live under `hatches/mask-handler-results/node/`.
+system MaskHandlerResults {
+  roles { hr staff }
+  user { id: string  role: string }
+  subdomain People {
+    context Staff has handlers {
+      aggregate Employee is optimisticallyConcurrent {
+        name: string
+        salary: int mask unless currentUser.role == hr
+        create(name: string, salary: int) { name := name  salary := salary }
+        operation touch(): Employee { return this }
+        operation confirm(): Employee or Gone { return this }
+      }
+      error Gone { why: string }
+      criterion Named(n: string) of Employee = this.name == n
+      queryHandler XOne(n: string): Employee extern;
+      queryHandler XList(n: string): Employee[] extern;
+      queryHandler XFirst(n: string): Employee? extern;
+      queryHandler XPaged(n: string): Employee paged extern;
+      queryHandler XEither(n: string): Employee or Gone extern;
+      commandHandler XTake(n: string): Employee extern;
+      queryHandler Either(id: Employee id): Employee or Gone { let e = Employee.get(id) return e }
+      workflow Lookup transactional {
+        create(id: Employee id): Employee or Gone { let e = Employee.get(id) return e }
+      }
+    }
+  }
+  // Explicit routes only, so the aggregate's derived routes (the operations
+  // included) are served beside them.
+  api PeopleApi {
+    httpStatus Gone -> 410
+    route GET "/x/one/{n}" -> Staff.XOne
+    route GET "/x/list/{n}" -> Staff.XList
+    route GET "/x/first/{n}" -> Staff.XFirst
+    route GET "/x/paged/{n}" -> Staff.XPaged
+    route GET "/x/either/{n}" -> Staff.XEither
+    route POST "/x/take" -> Staff.XTake
+    route GET "/either/{id}" -> Staff.Either
+  }
+  storage primary { type: postgres }
+  resource staffState { for: Staff, kind: state, use: primary }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Staff]
+    dataSources: [staffState]
+    serves: PeopleApi
+    port: 4000
+    auth: required
+  }
+
+  test e2e "a caller without the role never reads the masked value from any result" against d {
+    as { id: "h", role: "hr" }
+    let e = api.employees.create({ name: "Ada", salary: 92000 })
+    expect(api.staff.xOne("Ada").salary).toBe(92000)
+    expect(api.staff.xEither("Ada").salary).toBe(92000)
+
+    as { id: "s", role: "staff" }
+    expect(api.staff.xOne("Ada").salary).toBeNull()
+    expect(api.staff.xList("Ada").first().salary).toBeNull()
+    expect(api.staff.xFirst("Ada").salary).toBeNull()
+    expect(api.staff.xPaged("Ada").items.first().salary).toBeNull()
+    expect(api.staff.xEither("Ada").salary).toBeNull()
+    expect(api.staff.xEither("Ada").name).toBe("Ada")
+    expect(api.staff.xTake("Ada").salary).toBeNull()
+    expect(api.staff.either(e).salary).toBeNull()
+    expect(api.employees.touch(e).salary).toBeNull()
+    expect(api.employees.confirm(e).salary).toBeNull()
+    expect(api.lookup.run({ id: e.id }).salary).toBeNull()
+    expect(api.employees.getById(e).salary).toBeNull()
+    expect(api.employees.all().items.first().salary).toBeNull()
+  }
+}

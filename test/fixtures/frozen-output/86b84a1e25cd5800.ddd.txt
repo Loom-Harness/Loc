@@ -119,7 +119,7 @@ system DevPlatform {
                 derived label: string = value + " (slug)"
             }
 
-            event ProjectArchived { project: Project id, at: datetime }
+            published event ProjectArchived { project: Project id, at: datetime }
             event ProjectArchivedRecorded { project: Project id, count: int }
             event ArchivalReset { project: Project id }
             // Infrastructure tick (scheduling.md) — fired by the `catalogSweep`
@@ -504,8 +504,7 @@ system DevPlatform {
         }
 
         // Live channel param + notification (UiChannelParam + UiNotification).
-        channel Live: Catalog.ProjectEvents
-        on Live.ProjectArchived(e) { toast("A project was archived") }
+        on Catalog.ProjectArchived(e) { toast("A project was archived") }
 
         // Extern UI function (UiFunction).
         function initials(name: string): string extern from "./helpers"

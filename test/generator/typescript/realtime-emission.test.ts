@@ -89,7 +89,7 @@ system TenantRealtime {
     aggregate Plan is optimisticallyConcurrent, has crud { code: string }
     aggregate Organization is optimisticallyConcurrent, has crud { name: string }
 
-    event OrderPlaced is tenantOwned { order: Order id, at: datetime }
+    published event OrderPlaced is tenantOwned { order: Order id, at: datetime }
     event PlanPublished { plan: Plan id, at: datetime }
 
     channel Lifecycle {
@@ -179,7 +179,7 @@ system RealtimeShop {
       operation markTracked() { status := "Tracked" }
     }
 
-    event OrderPlaced is tenantOwned { order: Order id, at: datetime }
+    published event OrderPlaced is tenantOwned { order: Order id, at: datetime }
     event ShipmentRequested is tenantOwned { shipment: Shipment id, order: Order id, at: datetime }
 
     channel Lifecycle {
@@ -264,8 +264,7 @@ describe("realtime SSE client — React", () => {
 const HANDLERS_UI = `
   ui WebApp {
     api Fulfillment: FulfillmentApi
-    channel Orders: Fulfillment.Lifecycle
-    on Orders.OrderPlaced(e) { toast("Order " + e.order + " placed") }
+    on Fulfillment.OrderPlaced(e) { toast("Order " + e.order + " placed") }
     page Home { route: "/" body: Heading { "hi" } }
   }`;
 
@@ -305,8 +304,8 @@ describe("realtime live-event handlers — React (`on <channel>.<Event>`)", () =
     // Same `["orders"]` key `useCreateOrder`/`useDeleteOrder` invalidate on
     // success — a realtime event refetches through the identical cache entry.
     const refetchUi = HANDLERS_UI.replace(
-      'on Orders.OrderPlaced(e) { toast("Order " + e.order + " placed") }',
-      'on Orders.OrderPlaced(e) { toast("Order " + e.order + " placed") refetch(Order) }',
+      'on Fulfillment.OrderPlaced(e) { toast("Order " + e.order + " placed") }',
+      'on Fulfillment.OrderPlaced(e) { toast("Order " + e.order + " placed") refetch(Order) }',
     );
     const system = REALTIME_SYSTEM.replace(
       / {2}ui WebApp \{[\s\S]*?\n {2}\}/,

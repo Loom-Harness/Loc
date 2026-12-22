@@ -148,7 +148,10 @@ const REGISTERED: Ratchet[] = [
     // the `adapter` that binds it render on node only and every frozen backend
     // refuses them, while showcase.ddd generates on all five; covered by the
     // ports corpus fixture (#6368, open).
-    max: 48,
+    // 48 -> 49: +UiChannelParam — the removed ui `channel` parameter parses
+    // only to be refused (`loom.removed-ui-channel`), so no generatable fixture
+    // can write it; it leaves the grammar with the rewrite (#6251, open).
+    max: 49,
   },
   // Per-backend corpus compile-tier skips (a widening gate FIXES the emitter
   // and drops the entry — see each file's header).

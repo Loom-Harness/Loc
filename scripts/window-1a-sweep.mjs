@@ -112,6 +112,7 @@ const KEEP_OLD_SPELLING = new Set([
   "test/language/validation/requires-in-body.test.ts",
   "test/language/validation/planned-builtin-names.test.ts",
   "test/language/validation/removed-auditable.test.ts",
+  "test/language/parsing/reserved-field-name-widening.test.ts",
   "test/system/diagnostic-firing-census.test.ts",
 ]);
 const git = (c) =>
@@ -756,7 +757,14 @@ if (flag("write")) {
   for (const [file, changes] of fileEdits) {
     const abs = path.join(ROOT, file);
     let src = fs.readFileSync(abs, "utf8");
-    for (const c of changes.sort((a, b) => b.base - a.base)) {
+    // A template nested in another edited one is left for the next run: splicing
+    // both would cut the outer text short by the inner edit's growth.
+    const contains = (outer, inner) =>
+      outer !== inner &&
+      outer.base <= inner.base &&
+      inner.base + inner.oldText.length <= outer.base + outer.oldText.length;
+    const outermost = changes.filter((c) => !changes.some((o) => contains(o, c)));
+    for (const c of outermost.sort((a, b) => b.base - a.base)) {
       src = src.slice(0, c.base) + c.newText + src.slice(c.base + c.oldText.length);
     }
     fs.writeFileSync(abs, src);

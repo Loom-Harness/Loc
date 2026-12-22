@@ -394,10 +394,7 @@ function expandModel(model: Model, doc: LangiumDocument, shared?: LangiumSharedS
   // Every aggregate is read through its own name: give each one its repository
   // node and respell the reads, before any macro looks for a repository.
   if (!hasSyntaxErrors(doc)) {
-    for (const ctx of [...AstUtils.streamAllContents(model)].filter(isBoundedContext)) {
-      const repos = aggregateRepositories(ctx);
-      if (repos.length > 0) spliceIntoTarget(ctx, repos);
-    }
+    spliceAggregateRepositories(model);
     rewriteAggregateReads(model);
   }
   const buildRef = buildCapabilityRef;
@@ -410,6 +407,10 @@ function expandModel(model: Model, doc: LangiumDocument, shared?: LangiumSharedS
     else if (isApi(node)) expandHost(node, "api", doc, inv, buildRef);
     else if (isEventDecl(node)) checkEventHeader(node, doc, inv);
   }
+  // An aggregate the first sweep spliced in (a `<X>Share` of `has sharing`) is
+  // read through its own name like any other, and a `late` macro serves only
+  // the aggregates that have their repository.
+  if (!hasSyntaxErrors(doc)) spliceAggregateRepositories(model);
   // Second sweep: `late` macros (they read the finished aggregate surface of
   // their scope), now that every aggregate's own `with` clause has spliced.
   for (const node of [...AstUtils.streamAllContents(model)]) {
@@ -436,10 +437,7 @@ function expandModel(model: Model, doc: LangiumDocument, shared?: LangiumSharedS
   }
   // Aggregates a macro spliced in (siblings) are read through their own name too.
   if (!hasSyntaxErrors(doc)) {
-    for (const ctx of [...AstUtils.streamAllContents(model)].filter(isBoundedContext)) {
-      const repos = aggregateRepositories(ctx);
-      if (repos.length > 0) spliceIntoTarget(ctx, repos);
-    }
+    spliceAggregateRepositories(model);
     rewriteAggregateReads(model);
   }
   void isSystem; // imported for symmetry with future system-level macros
@@ -449,6 +447,14 @@ function expandModel(model: Model, doc: LangiumDocument, shared?: LangiumSharedS
   // scaffold emits — otherwise it renders the backend's default first page with
   // no pager and no way to reach the rest.  See `stdlib/auto-paged-table.ts`.
   autoPagePagedTables(model);
+}
+
+/** Give every aggregate that has none its repository node. */
+function spliceAggregateRepositories(model: Model): void {
+  for (const ctx of [...AstUtils.streamAllContents(model)].filter(isBoundedContext)) {
+    const repos = aggregateRepositories(ctx);
+    if (repos.length > 0) spliceIntoTarget(ctx, repos);
+  }
 }
 
 /** A deployable's `contexts: [...]` exposes every aggregate of every context it

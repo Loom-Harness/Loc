@@ -43,7 +43,7 @@ system RtQueue {
   subdomain Sales {
     context Sales has handlers {
       aggregate Order is optimisticallyConcurrent { customerId: string  status: string }
-      event OrderPlaced is tenantOwned { order: Order id, at: datetime }
+      published event OrderPlaced is tenantOwned { order: Order id, at: datetime }
       channel Lifecycle { carries: OrderPlaced  delivery: queue  retention: ephemeral }
     }
   }
@@ -66,19 +66,18 @@ const sys = (channel: string, extraFields = ""): string => `
 system RtShop {
   subdomain Sales {
     context Sales has handlers {
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         customerId: string
         status: string
       }
-      event OrderPlaced is tenantOwned { order: Order id, at: datetime${extraFields} }
+      published event OrderPlaced is tenantOwned { order: Order id, at: datetime${extraFields} }
       ${channel}
     }
   }
   api SalesApi has routes(of: Sales)
   ui SalesAdmin {
     api Sales: SalesApi
-    channel Live: Sales.Lifecycle
-    on Live.OrderPlaced(e) { toast("order placed") }
+    on Sales.OrderPlaced(e) { toast("order placed") }
     page Home { route: "/" body: Heading { "hi" } }
   }
   storage primary { type: postgres }
@@ -109,12 +108,12 @@ system RtTenant {
   subdomain Sales {
     tenancy using Tenant
     context Sales has handlers {
-      aggregate Tenant { name: string }
-      aggregate Order is tenantOwned {
+      aggregate Tenant is optimisticallyConcurrent { name: string }
+      aggregate Order is tenantOwned, optimisticallyConcurrent {
         customerId: string
         status: string
       }
-      event OrderPlaced is tenantOwned { order: Order id, customerId: string, status: string }
+      published event OrderPlaced is tenantOwned { order: Order id, customerId: string, status: string }
       ${BROADCAST}
     }
   }
@@ -143,11 +142,11 @@ system RtAuth {
   user { id: string  role: string }
   subdomain Sales {
     context Sales has handlers {
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         customerId: string
         status: string
       }
-      event OrderPlaced is tenantOwned { order: Order id, customerId: string, status: string }
+      published event OrderPlaced is tenantOwned { order: Order id, customerId: string, status: string }
       ${BROADCAST}
     }
   }

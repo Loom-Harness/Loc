@@ -216,7 +216,6 @@ describe("buildPageModuleIndex — slot → the module that slot's page actually
       components: [],
       stores: [],
       apiParams: [],
-      channelParams: [],
       notifications: [],
       functions: [],
     } as UiIR;

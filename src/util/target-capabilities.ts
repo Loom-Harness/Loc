@@ -117,7 +117,7 @@ export type OwnedUiConstruct =
   | "gate:page-requires-full-expr@page"
   /** `return` / `precondition` / `requires` statements in a ui action or body. */
   | "stmt:backend-body@ui-body"
-  /** `on <channel>.<Event>` live-event handlers on a ui. */
+  /** `on <Context>.<Event>` live-event handlers on a ui. */
   | "handler:live-event@ui"
   /** `auth: ui` — the generated session guard around the ui. */
   | "auth:ui-guard@deployable"

@@ -42,7 +42,11 @@ import { validateHostedTypeNames } from "./checks/hosted-type-name-checks.js";
 import { validateIfStatementPlacement } from "./checks/if-stmt-checks.js";
 import { validateIndexSuggestions } from "./checks/index-suggestion-checks.js";
 import { validateLoopGateImplication } from "./checks/loop-gate-implication-checks.js";
-import { validateBrokerEventMasks, validateMaskSinks } from "./checks/mask-sink-checks.js";
+import {
+  validateBrokerEventMasks,
+  validateMaskSinks,
+  validateStateMasks,
+} from "./checks/mask-sink-checks.js";
 import { validateMemberResolution } from "./checks/member-resolution-checks.js";
 import {
   validateMigrationDataSteps,
@@ -534,6 +538,7 @@ export function validateLoomModel(
       systemOfContext.get(c)?.subdomains.flatMap((sd) => sd.contexts),
     );
     validateMaskSinks(c, diags);
+    validateStateMasks(c, diags);
     validateSensitiveFlow(c, diags);
   }
   validateExprIntegrity(loom, diags);

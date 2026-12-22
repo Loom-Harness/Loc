@@ -77,7 +77,6 @@ const uiOf = (pages: Partial<PageIR>[]): UiIR =>
     components: [],
     stores: [],
     apiParams: [],
-    channelParams: [],
     notifications: [],
     functions: [],
   }) as UiIR;
