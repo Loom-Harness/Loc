@@ -16,7 +16,7 @@ import { type AstNode, AstUtils } from "langium";
 import type { PrimitiveName } from "../../ir/types/loom-ir.js";
 import { AUDIT_ENTRY_TYPE, AUDIT_HISTORY_FIND } from "../../util/audit-names.js";
 import { CURRENCY } from "../../util/builtin-type-names.js";
-import { collectionOpSignature, isCollectionOp } from "../../util/collection-ops.js";
+import { collectionOp, isCollectionOp } from "../../util/collection-ops.js";
 import { EVENT_STREAM_META_FIELDS, eventStreamUnionName } from "../../util/event-stream.js";
 import { FILE_REF_MEMBERS } from "../../util/file-ref.js";
 import { isIntrinsicMatcher } from "../../util/intrinsic-matchers.js";
@@ -450,11 +450,15 @@ export class Elaborator {
         // declared result, so a dropped `T or E` is caught like any other.
         const port = lv.tail.length === 1 ? this.index.find("port", lv.head, lv) : undefined;
         const portOp = port?.operations.find((o) => o.name === member);
+        // So does `<DomainService>.<op>(…)`: neither head is a value, so the
+        // operation is read off its declaration.
+        const service = lv.tail.length === 1 ? this.index.find("service", lv.head, lv) : undefined;
+        const calleeOp = portOp ?? service?.operations.find((o) => o.name === member);
         this.lvalueCallResults.set(
           lv,
-          portOp
-            ? portOp.returnType
-              ? this.resolveType(portOp.returnType, inner)
+          calleeOp
+            ? calleeOp.returnType
+              ? this.resolveType(calleeOp.returnType, inner)
               : Ty.never
             : this.afterSuffixInner(steps[steps.length - 1]!, call, inner),
         );
@@ -2302,12 +2306,19 @@ export class Elaborator {
     // verb — `C.Order.all` — not the `all(λ)` predicate.)
     if (bare.kind === "unknown" && isCollectionOp(name) && (ms.call || name === "count")) {
       if (ms.call) this.synthArgs(ms.args, scope);
-      const sig = collectionOpSignature(name);
-      if (sig.endsWith("[]")) return Ty.array(bare);
-      if (sig === "int") return Ty.prim("int");
-      if (sig.endsWith("bool")) return Ty.prim("bool");
-      if (sig.endsWith("string")) return Ty.prim("string");
-      return bare;
+      switch (collectionOp(name)?.returns) {
+        case "elements":
+        case "bodies":
+          return Ty.array(bare);
+        case "int":
+          return Ty.prim("int");
+        case "bool":
+          return Ty.prim("bool");
+        case "string":
+          return Ty.prim("string");
+        default:
+          return bare;
+      }
     }
     if (bare.kind === "array") {
       if (bare.pagedMeta && !ms.call && PAGED_META.has(name)) return Ty.prim("int");
@@ -2567,11 +2578,26 @@ export class Elaborator {
     if (ms.member === "sortBy" && ms.sorted) this.sortKeys(element, ms, scope);
     const args = this.synthArgs(ms.args, scope, element);
     const body = isLambda(ms.args[0]?.value) ? args[0] : undefined;
-    switch (ms.member) {
-      case "count":
-      case "length":
+    // `length` is an alias of `count`, outside the catalogue.
+    if (ms.member === "length") return Ty.prim("int");
+    const op = collectionOp(ms.member);
+    if (!op) return Ty.unknown("unresolved-member");
+    switch (op.returns) {
+      case "int":
         return Ty.prim("int");
-      case "sum": {
+      case "bool":
+        return Ty.prim("bool");
+      case "string":
+        return Ty.prim("string");
+      case "element":
+        return element;
+      case "element?":
+        return Ty.opt(element);
+      case "elements":
+        return Ty.array(element);
+      case "bodies":
+        return Ty.array(body ?? element);
+      case "total": {
         const t = body ?? element;
         // A Money sum is absent on an empty list unless `zero:` names the
         // currency (and the empty answer).
@@ -2579,33 +2605,12 @@ export class Elaborator {
           return ms.args.some((a) => a.name === MONEY_SUM_ZERO_ARG) ? t : Ty.opt(t);
         return t;
       }
-      case "all":
-      case "any":
-      case "contains":
-        return Ty.prim("bool");
-      case "map":
-        return Ty.array(body ?? element);
-      case "sortBy":
-      case "distinct":
-      case "take":
-      case "skip":
-      case "where":
-        return Ty.array(element);
-      case "join":
-        return Ty.prim("string");
-      case "first":
-        return element;
-      case "firstOrNull":
-        return Ty.opt(element);
-      case "min":
-      case "max":
+      case "extremum":
         return Ty.opt(body ?? element);
-      case "avg": {
+      case "mean": {
         const t = body ?? element;
         return Ty.opt(Ty.prim(isPrim(t, "money") ? "money" : "decimal"));
       }
-      default:
-        return isCollectionOp(ms.member) ? Ty.unknown("no-rule") : Ty.unknown("unresolved-member");
     }
   }
 
@@ -2911,7 +2916,7 @@ function arithmetic(a: Ty, b: Ty, op: string): Ty {
 }
 
 /** A typed operand's place in the Money algebra (`src/util/money-algebra.ts`). */
-function moneyOperand(t: Ty): MoneyOperand {
+export function moneyOperand(t: Ty): MoneyOperand {
   if (t.kind === "valueobject" && isMoneyName(t.name)) return "money";
   if (t.kind === "primitive" && MONEY_SCALARS.has(t.name)) return "scalar";
   return "other";

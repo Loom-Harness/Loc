@@ -40,6 +40,9 @@ export type PostFreezeConstruct =
    *  or joining an aggregate with a `mask unless` field: the read applies the
    *  producer's read contract (`producerReadContract`, `src/ir/plan/gathered-read.ts`). */
   | "read:producerPolicy@projection"
+  /** A projection whose \`from\` source carries a \`mask unless\` field it does
+   *  not read (\`maskedProjectionSourceReads\`, \`src/ir/enrich/mask-taint.ts\`). */
+  | "read:maskedSource@projection"
   /** A built-in aggregate (`DeadLetter`; `src/util/builtin-aggregates.ts`)
    *  named anywhere in a context or a page: its reader and its operations'
    *  runtime effects render on the live targets only. */
@@ -66,6 +69,10 @@ export type PostFreezeConstruct =
    *  variants of a `T or E` result: each arm answers its own tag
    *  (`EntryResultLeaf.cond`, `src/ir/util/entry-result.ts`). */
   | "result:perArmMatch@entry"
+  /** A returned `match` of a union result with another `match` — written, or a
+   *  union-typed value re-dispatched — in one of its arms
+   *  (`ReturnVariantIR.arms`, `EntryResultLeaf.nested`). */
+  | "result:nestedMatch@return"
   /** One deployable writing the audit (or provenance) history of contexts in
    *  more than one schema: each context keeps its own history table in its
    *  own schema (`src/ir/plan/history-tables.ts`), and a frozen backend maps
@@ -197,25 +204,33 @@ export type PostFreezeConstruct =
    *  carried on the request and never stored (`inputOnlyCreateParams`,
    *  `src/ir/plan/input-only-create.ts`). */
   | "param:inputOnly@create"
+  /** A broadcast event of a row-ruled source: a browser receives only its
+   *  name and source id (`src/ir/plan/row-ruled-events.ts`). */
+  | "realtime:rowRuledNotice@channel"
   /** A default on a stored event's field: a logged payload lacking the field
    *  reads it on replay (`src/ir/plan/stored-events.ts`). */
   | "default:storedEvent@replay"
   /** `mask unless` on a folded projection's column: the projection's rows are
    *  redacted where they leave (`projectionRowMasks`,
    *  `src/ir/plan/mask-points.ts`). */
-  | "mask:projectionRow@projection";
+  | "mask:projectionRow@projection"
+  /** A named command `create` beside the workflow's own start, routed at
+   *  `/workflows/<workflow>/<name>` (`commandStarts`). */
+  | "route:namedStart@workflow";
 
 /** Every post-freeze construct, in a stable order. */
 export const POST_FREEZE_CONSTRUCTS: readonly PostFreezeConstruct[] = [
   "stmt:withOrg@workflow",
   "stmt:withOrg@operation",
   "read:producerPolicy@projection",
+  "read:maskedSource@projection",
   "aggregate:builtin@context",
   "gate:requires@extern",
   "tenant:namedSource@deployable",
   "result:declaredError@externHandler",
   "result:multiSuccess@handler",
   "result:perArmMatch@entry",
+  "result:nestedMatch@return",
   "history:multiSchema@deployable",
   "read:afterDelete@workflow",
   "read:eventStream@queryHandler",
@@ -249,8 +264,10 @@ export const POST_FREEZE_CONSTRUCTS: readonly PostFreezeConstruct[] = [
   "decl:port@context",
   "key:ignoringTenant@unique",
   "param:inputOnly@create",
+  "realtime:rowRuledNotice@channel",
   "default:storedEvent@replay",
   "mask:projectionRow@projection",
+  "route:namedStart@workflow",
 ];
 
 /** Pack primitive-template ids a post-freeze primitive adds.  A frozen pack

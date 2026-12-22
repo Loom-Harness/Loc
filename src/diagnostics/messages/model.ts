@@ -523,6 +523,14 @@ export const messages = {
     `aggregate '${p.name}' test '${p.testName}': ${p.reason} ` +
     `Aggregate-level tests are bound to a value-object / pure-function context — they don't have a 'this' aggregate to mutate.  ` +
     `Move the operation invocation inside an aggregate operation or rewrite the test to assert via 'expect' / 'expect-throws'.`,
+  "loom.aggregate-test-context#repository": (p: {
+    name: unknown;
+    testName: unknown;
+    call: unknown;
+  }) =>
+    `'${p.name}' test '${p.testName}': '${p.call}' reads a repository, and a unit test has none. ` +
+    `Build the value the test needs ('<Aggregate>.create(…)'), or move the read into a context 'test' ` +
+    `(run against a store) or a 'test e2e' block.`,
 
   // ----------------------------------------------------------------------
   // src/ir/validate/checks/workflow-checks.ts

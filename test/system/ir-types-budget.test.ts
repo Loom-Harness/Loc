@@ -43,14 +43,14 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   // whole level), a row rule's `crossTenant` mark (absent = a share), an event's
   // `crossTenant` mark (absent = a tenant event), a channel's key, a
   // union payload's variants, a monomorphized payload's carrier, a domain
-  // service op's return, a retrieval's criterion, the `declaredPublished`
+  // service op's return and its `origin` (absent on a synthesised op), a retrieval's criterion, the `declaredPublished`
   // mark on an event, enum, value object and record (absent = internal to its
   // context), the shared `Bypassing`
   // stance, `readsDefaultDenied`, `readsBeforeWrites` (absent on a frozen
   // backend's view of the context), and the enrichment-derived maps and sibling
   // pools (absent on a loose, single-context lowering), and a seed row's
   // `label` (absent on an unlabelled row).
-  "context.ts": 27,
+  "context.ts": 28,
 
   // Kept: a binding's per-kind knobs (absent = not declared, which the
   // capability check tells apart from a declared knob), a frontend's target /
@@ -92,7 +92,9 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   // Kept: an operation `emit`'s `inOrg`, absent on every emit outside a
   // `with organizationContext.org = …` block (the event is raised in the
   // operation's own org).
-  "stmt.ts": 10,
+  // A returned match arm's `arms`: present only where the arm's value is itself
+  // a `match`.
+  "stmt.ts": 11,
 
   // Kept: the declared-or-absent system blocks (`user`, `auth`, `tenancy`,
   // `theme`, the service principals — absent keeps a system that declares
@@ -100,11 +102,12 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   // endpoints a preset may leave unset, the auth preset name, the principal's
   // tenancy registry, the tenancy block's two bindings (a block may bind
   // neither, and a system may declare no block) and the membership entry's
-  // `inviteTtl:` (absent = the default lifetime), a timer's inert clauses, and a storage's instance /
+  // `inviteTtl:` (absent = the default lifetime) and `founderRole:` (absent =
+  // a founded org invites nobody), a timer's inert clauses, and a storage's instance /
   // connection (absent = derived by the orchestrator), the system's
   // `adapters` (absent when it declares none) and an adapter's `use:` storage
   // (absent when it reaches no `restApi`).
-  "system.ts": 33,
+  "system.ts": 34,
 
   // A requirement's long-form body: every key but `type` and `title` is
   // optional in the source.

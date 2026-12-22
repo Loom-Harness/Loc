@@ -27,6 +27,7 @@ import {
 } from "../../../util/post-freeze-constructs.js";
 import { QUEUE_STATS_VERB } from "../../../util/queue-stats.js";
 import { builtinNamesIn, withBuiltinsWhereLive } from "../../enrich/builtin-hosting.js";
+import { carriesFieldMask } from "../../enrich/mask-taint.js";
 import { switchLeavesHomeOrg } from "../../plan/access-record.js";
 import { operationCrossOrgEmits } from "../../plan/cross-org-emit.js";
 import {
@@ -54,6 +55,7 @@ import {
 } from "../../plan/query-projection-reads.js";
 import { scopedReferences } from "../../plan/ref-scope.js";
 import { resolveRoute, routeContext, routedStart } from "../../plan/route-handler.js";
+import { rowRuledEvents } from "../../plan/row-ruled-events.js";
 import { storedEventNames } from "../../plan/stored-events.js";
 import { readsAfterDelete } from "../../plan/workflow-own-reads.js";
 import { sendsIn } from "../../plan/workflow-sends.js";
@@ -62,10 +64,12 @@ import type {
   BoundedContextIR,
   DeployableIR,
   ExprIR,
+  StmtIR,
   SystemIR,
   UiIR,
 } from "../../types/loom-ir.js";
 import { bytesType } from "../../util/bytes-type.js";
+import { realtimeEventTypes } from "../../util/channels.js";
 import { contextDatabase, databasesOf } from "../../util/databases.js";
 import { answersPerArm, type EntryResult, entryResult } from "../../util/entry-result.js";
 import { forEachContextExpr, forEachUiExpr } from "../../util/model-exprs.js";
@@ -73,8 +77,8 @@ import { registryContextName } from "../../util/org-context.js";
 import { uiSignOutHosts } from "../../util/sign-out-effect.js";
 import { isPrincipalRoleRead } from "../../util/system-principal.js";
 import { bodyUsesPrimitive } from "../../util/uses-primitive.js";
-import { walkExprDeep, walkWorkflowStmtsDeep } from "../../util/walk.js";
-import { commandCreateEntryResult } from "../../util/workflow-command-route.js";
+import { walkExprDeep, walkStmtsDeep, walkWorkflowStmtsDeep } from "../../util/walk.js";
+import { commandCreateEntryResult, commandStarts } from "../../util/workflow-command-route.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 import { foreignExists, guardedOpCalls } from "./exists-checks.js";
 import type { ConstructUse } from "./target-capability-checks.js";
@@ -155,6 +159,15 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
           origin: a.origin,
         })),
       ),
+  },
+  "realtime:rowRuledNotice@channel": {
+    label: "a browser notice for a row-ruled source's event (a broadcast channel carries it)",
+    backend: (ctx) => {
+      const carried = realtimeEventTypes(ctx);
+      return [...rowRuledEvents(ctx).keys()]
+        .filter((name) => carried.has(name))
+        .map((name) => ({ what: `'${ctx.name}.${name}'`, source: `${ctx.name}/${name}` }));
+    },
   },
   "default:storedEvent@replay": {
     label: "a default on a stored event's field",
@@ -395,6 +408,25 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
       return uses;
     },
   },
+  "read:maskedSource@projection": {
+    label: "a projection over a masked aggregate",
+    backend: (ctx, sys) => {
+      const contexts = sys.subdomains.flatMap((sd) => sd.contexts);
+      return (ctx.projections ?? []).flatMap((p) =>
+        gatheredRead(p, ctx, { contexts }).some(
+          (r) => r.role === "from" && carriesFieldMask(r.aggregate),
+        )
+          ? [
+              {
+                what: `projection '${ctx.name}.${p.name}'`,
+                source: `${ctx.name}/projection/${p.name}`,
+                origin: p.origin,
+              },
+            ]
+          : [],
+      );
+    },
+  },
   "mask:projectionRow@projection": {
     label: "`mask unless` on a projection column",
     backend: (ctx) =>
@@ -517,6 +549,53 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
         })),
     ],
   },
+  "result:nestedMatch@return": {
+    label: "a returned `match` with a `match` or a union-typed value in an arm",
+    backend: (ctx) => {
+      const uses: ConstructUse[] = [];
+      const body = (kind: string, owner: string, op: string, stmts: readonly StmtIR[]): void => {
+        let nested = false;
+        for (const top of stmts) {
+          walkStmtsDeep(top, (s) => {
+            if (s.kind === "return" && s.armVariants?.some((v) => v.arms)) nested = true;
+          });
+        }
+        if (nested) {
+          uses.push({
+            what: `${kind} '${ctx.name}.${owner}.${op}'`,
+            source: `${ctx.name}/${owner}/${op}`,
+          });
+        }
+      };
+      for (const agg of ctx.aggregates) {
+        for (const op of [...agg.operations, ...(agg.creates ?? []), ...(agg.destroys ?? [])]) {
+          body("operation", agg.name, op.name, op.statements);
+        }
+      }
+      for (const svc of ctx.domainServices) {
+        for (const op of svc.operations) body("domain service", svc.name, op.name, op.body);
+      }
+      const entries: [string, string, EntryResult | undefined][] = [
+        ...[...(ctx.commandHandlers ?? []), ...(ctx.queryHandlers ?? [])]
+          .filter((h) => !h.extern)
+          .map((h): [string, string, EntryResult | undefined] => [
+            "handler",
+            h.name,
+            entryResult(h),
+          ]),
+        ...ctx.workflows.map((wf): [string, string, EntryResult | undefined] => [
+          "workflow",
+          wf.name,
+          commandCreateEntryResult(wf),
+        ]),
+      ];
+      for (const [kind, name, er] of entries) {
+        if (!er?.leaves.some((l) => l.nested)) continue;
+        uses.push({ what: `${kind} '${ctx.name}.${name}'`, source: `${ctx.name}/${kind}/${name}` });
+      }
+      return uses;
+    },
+  },
   "history:multiSchema@deployable": {
     label: "audit or provenance history in more than one context schema of one deployable",
     backend: (ctx, sys, d) => {
@@ -540,6 +619,22 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
         ? []
         : [{ what: `context '${ctx.name}' (in database '${own.name}')`, source: ctx.name }];
     },
+  },
+  "route:namedStart@workflow": {
+    label: "a named command `create` beside the workflow's own start",
+    backend: (ctx) =>
+      (ctx.workflows ?? []).flatMap((wf) => {
+        const named = commandStarts(wf).flatMap((s) => (s.beside ? [s.beside] : []));
+        return named.length === 0
+          ? []
+          : [
+              {
+                what: `workflow '${wf.name}' (create ${quoted(named)})`,
+                source: `${ctx.name}/${wf.name}`,
+                origin: wf.origin,
+              },
+            ];
+      }),
   },
   "read:afterDelete@workflow": {
     label: "a workflow body that reads an aggregate after removing one of its rows",

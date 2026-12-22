@@ -1,0 +1,44 @@
+// Two backends whose contexts each have a durable channel, so each owns the
+// built-in `DeadLetter`, read by one React frontend of the first backend.  A
+// frontend reads its `targets:` backend only, so its dead-letter client
+// declares every request, query and hook once.
+system SharedBuiltinNames {
+  subdomain Warehousing {
+    context Stock has handlers {
+      event Counted { shelf: Shelf id }
+      aggregate Shelf has crud {
+        code: string
+        operation count() { emit Counted { shelf: id } }
+      }
+      channel StockEvents { carries: Counted  delivery: queue  retention: work }
+    }
+  }
+  subdomain Sales {
+    context Ordering has handlers {
+      event Placed { cart: Cart id }
+      aggregate Cart has crud {
+        code: string
+        operation place() { emit Placed { cart: id } }
+      }
+      channel OrderEvents { carries: Placed  delivery: queue  retention: work }
+    }
+  }
+
+  api SalesApi has routes(of: Sales)
+  api StockApi has routes(of: Warehousing)
+
+  ui WebApp {
+    page Home {
+      route: "/"
+      body: QueryView { of: Cart.all, data: rows => Text { "carts" } }
+    }
+  }
+
+  storage primary { type: postgres }
+  resource orderState { for: Ordering, kind: state, use: primary }
+  resource stockState { for: Stock, kind: state, use: primary }
+
+  deployable api { platform: node contexts: [Ordering] dataSources: [orderState] serves: SalesApi port: 8080 }
+  deployable stock { platform: node contexts: [Stock] dataSources: [stockState] serves: StockApi port: 8081 }
+  deployable web { platform: web design: shadcn targets: api ui: WebApp port: 3001 }
+}

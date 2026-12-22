@@ -131,7 +131,9 @@ Authorization rides the base read the way it rides each concrete's own. Before
 it loads, the base read checks every concrete's list-read gate (a `requires`, a
 `policy { read … }` line, or the `denyByDefault` one) and answers **403** if the
 caller fails any of them — the same pre-load, no-existence-oracle 403 the
-concrete's own route answers, on the list and the by-id read alike. A concrete's
+concrete's own route answers, on the list and the by-id read alike. A caller who
+may read only one subtype therefore gets 403 from the base read, not a list of
+that subtype's rows. A concrete's
 `mask unless` fields are redacted per row through that concrete's own masked
 serializer, under the caller's principal, and row `filter`s still drop rows (404
 by id). The gates are `polymorphicReadGates` and the masked concretes
@@ -140,6 +142,11 @@ by id). The gates are `polymorphicReadGates` and the masked concretes
 `polymorphicReadOperations` there, and the e2e DSL's `api.<base>.all()` and
 `api.<base>.getById(id)` (TPH only) resolve against them.
 
+In a model the base read is a `queryHandler` whose whole body is the one read,
+`Party.all()` or `Party.get(id)`, routed at `GET /<bases>` or
+`GET /<bases>/{id}`; `routes(of:)` writes it, and the base reader above serves
+it. Any other read of a base is `loom.repository-base-read`.
+
 A concrete's own list read, `GET /api/<concretes>`, pages like any relational
 aggregate under TPH (one `kind`-scoped query over the shared table). Under TPC it
 answers the whole scoped read as a bare array, because the TPC base reader merges
@@ -147,7 +154,7 @@ those reads in the global order before it pages.
 
 | Backend (`platform:`) | polymorphic base reader |
 |---|---|
-| `node` (Hono / Drizzle) | a read-only `<Base>Repository`. TPH: one select over the shared table carrying the root's and every subtype's kind-guarded restrictions, ordered by `id`, paged in SQL, each row hydrated as its `kind`. TPC: each concrete repo's own read, merged in `id` order, then paged. Routed as `GET /api/<bases>` (+ `/{id}` under TPH) with a `<Base>Response` discriminated union. A query-time projection `from <TPH base>` applies the same guarded subtype restrictions |
+| `node` (Hono / Drizzle) | a read-only `<Base>Repository`. TPH: one select over the shared table carrying the root's and every subtype's kind-guarded restrictions, ordered by `id`, paged in SQL, each row hydrated as its `kind`. TPC: each concrete repo's own read, merged in `id` order, then paged. Routed as `GET /api/<bases>` (+ `/{id}` under TPH) with a `<Base>Response` discriminated union. A query-time projection `from <TPH base>` that aggregates applies the same guarded subtype restrictions; a per-row projection `from` either kind of base, or a `join` onto one, merges each concrete repo's own read in `id` order |
 | `node` (Hono / MikroORM 7) | a read-only `<Base>Repository` with the same `findById` / `findPage` / `toWire` as the Drizzle one, routed the same way. TPH is **native single-table inheritance**: an abstract root `EntitySchema` with `discriminatorColumn: "kind"` + `discriminatorMap`, and an `extends` schema per concrete, so the read is ONE `em.find(<Root>Row, {}, { orderBy: { id: "asc" }, limit, offset })` that the ORM hydrates as each row's subclass. The read scope is declared once on the schemas as named `default: true` filters (below), so the reader states no restriction. TPC: each concrete repo's own read, merged in `id` order, then paged |
 | `dotnet` (.NET / Dapper, TPH) | a read-only `I<Base>Repository` / `<Base>Repository`: one `SELECT` over the shared table under the root's and every subtype's kind-guarded restrictions (the base's generated `<Base>Scope.Polymorphic`), `ORDER BY id LIMIT/OFFSET` plus a `COUNT(*)` for `total`, and `reader.GetRowParser<BaseRow>(typeof(<Concrete>Row))` switching the row parser per `kind`. A concrete with contained parts or `X id[]` references cannot hydrate from its root row, so its ids are loaded in order through its own repository (same scope). Routed as `GET /api/<bases>` (+ `/{id}`) answering the concrete's own `<Concrete>Response` plus the `type` tag. Dapper TPC shares the EF merged-in-`Id`-order reader |
 | `dotnet` (.NET / EF Core) | a read-only `I<Base>Repository` / `<Base>Repository`. TPH: one query over `DbSet<Base>`, where EF applies the root's filters and every subtype's type-guarded ones, `OrderBy(Id)` + `Skip`/`Take`, each row materialised as its concrete type. TPC (the base excluded via `modelBuilder.Ignore<<Base>>()`): each concrete repo's own read, merged in `Id` order, then paged. Routed as `GET /api/<bases>` (+ `/{id}` under TPH), each item the concrete's `<Concrete>Response` plus `type`. The Dapper TPH reader is the row above |
@@ -348,6 +355,7 @@ the 409 and the cross-concrete 201 on all five SQL backends.
 | `loom.extends-self` | an aggregate `extends` itself |
 | `loom.inheritance-modifier-misplaced` | an `inheritanceUsing:` entry for an aggregate that is neither an abstract base nor a subtype |
 | `loom.abstract-aggregate-behavior` | an abstract base declares `create` / `operation` lifecycle behaviour |
+| `loom.repository-base-read` | a read of an abstract base that is not a one-read `queryHandler` at the base's own route (see [Polymorphic reads](#polymorphic-reads-find-all-base)) |
 | `loom.abstract-aggregate-contains` | an abstract base declares `contains` — the base owns no repository and concretes do not inherit its parts, so the part's table would have no reader and no writer. Declare the containment on each concrete instead |
 | `loom.polymorphic-id-ref-unsupported` | a `<Base> id` reference to an `ownTable` (TPC) base |
 | `loom.unique-tpc-not-hierarchy-wide` | **warning** — an `ownTable` (TPC) base with two or more concretes declares `unique (…)`. Each concrete table enforces the key on its own, but nothing spans the sibling tables (see [below](#unique-keys-on-a-tpc-base--loomunique-tpc-not-hierarchy-wide)) |

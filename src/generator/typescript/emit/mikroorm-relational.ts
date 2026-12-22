@@ -850,11 +850,11 @@ export function renderMikroRepository(
     if (paged) {
       const pagedParams = [
         ...baseParams,
-        ...(usesUser ? [`currentUser: ${TT.User}`] : []),
         "page: number",
         "pageSize: number",
         "sort: string",
         "dir: string",
+        ...(usesUser ? [`currentUser: ${TT.User}`] : []),
       ].join(", ");
       const sortable = sortableFields(agg)
         .map((s) => JSON.stringify(s))

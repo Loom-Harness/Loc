@@ -1,0 +1,51 @@
+// A `File` value that is actually STORED: the FileRef written by a create or an
+// update is read back field for field, by id, in a list, and through a
+// query-time projection.  The column is JSONB on every persistence adapter.
+system FileRefs {
+  subdomain Docs {
+    context Attachments has handlers {
+      aggregate Attachment has crud {
+        title: string
+        doc: File
+        scan: File?
+      }
+      projection AttachmentFiles {
+        title: string
+        doc: File
+        from Attachment as a
+        select title = a.title, doc = a.doc
+      }
+    }
+  }
+  api DocsApi has routes(of: Docs)
+  storage primary { type: postgres }
+  storage uploads { type: localDisk }
+  resource docsState { for: Attachments, kind: state, use: primary }
+  resource docsFiles { for: Attachments, kind: objectStore, use: uploads }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Attachments]
+    dataSources: [docsState, docsFiles]
+    serves: DocsApi
+    port: 4000
+  }
+
+  test e2e "a stored FileRef reads back field for field" against d {
+    let a = api.attachments.create({ title: "spec", doc: { url: "/files/k1", key: "k1", contentType: "application/pdf", size: 12 } })
+
+    let read = api.attachments.getById(a)
+    expect(read.doc.key).toBe("k1")
+    expect(read.doc.url).toBe("/files/k1")
+    expect(read.doc.contentType).toBe("application/pdf")
+    expect(read.doc.size).toBe(12)
+    expect(read.scan).toBe(null)
+    expect(api.attachments.all().items.first().doc.key).toBe("k1")
+    expect(api.attachmentFiles.list().first().doc.size).toBe(12)
+
+    api.attachments.update(a, { title: "spec", doc: { url: "/files/k2", key: "k2", contentType: "text/plain", size: 7 }, scan: { url: "/files/s1", key: "s1", contentType: "image/png", size: 3 } })
+    let changed = api.attachments.getById(a)
+    expect(changed.doc.key).toBe("k2")
+    expect(changed.scan.contentType).toBe("image/png")
+    expect(api.attachmentFiles.list().first().doc.key).toBe("k2")
+  }
+}

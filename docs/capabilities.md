@@ -425,6 +425,11 @@ Read surfaces (responses, views, detail/list pages) keep the field —
   `new Date()`; a bare `currentUser` value resolves to the ambient
   `ctx.actorId`; a value reading the aggregate renders against the domain
   instance the save site passes (`aggregate.slaHours()`).
+  The save copies the columns it stamped back onto the instance, so a handler
+  or audit snapshot reading it sees what the row holds.  A principal-valued
+  `onCreate` stamp (one that reads nothing of the aggregate) is also seeded by
+  the `create` factory from the request principal when the create body runs,
+  so the body and the events it emits see it.
 - **Python / FastAPI** — context stamps are applied right before the
   repository persist: the domain class gets `_stamp_on_create` /
   `_stamp_on_update` methods (`now()` → `datetime.now(UTC)`; a `currentUser`
@@ -656,7 +661,7 @@ Pairs whose features meet at a deployable, a resource or a field, rather than on
 | a value object field whose type is a value object with an invariant | elixir (the inner invariant never runs) |
 | an event carrying a `mask unless` value on a channel | every backend (`loom.field-mask-event-channel`) |
 | a unique key over a `mask unless` field whose create is not gated on the mask | every backend (`loom.field-mask-unique-oracle`) |
-| an operation answering `<payload> or <error>`, served to a ui | react, vue, svelte, angular (the api client does not compile) |
+| an operation answering `<payload> or <error>`, served to a ui | vue, svelte, angular (the api client does not compile) |
 
 ```ddd
 event Opened { account: Account id, owner: string }

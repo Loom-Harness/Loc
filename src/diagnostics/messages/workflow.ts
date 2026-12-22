@@ -12,6 +12,9 @@ import { didYouMean, type MessageEntry } from "./_shared.js";
 export const segments = ["workflow", "command", "async", "missing", "canonical"] as const;
 
 export const messages = {
+  "loom.command-sensitive-result": (p: { command: unknown; field: unknown }) =>
+    `command '${p.command}' returns the \`sensitive\` field '${p.field}', and a command's result is ` +
+    `stored to answer a repeat of the request. Return the id and let the caller read the record.`,
   // ----------------------------------------------------------------------
   // src/language/validators/builder-call.ts
   // ----------------------------------------------------------------------
@@ -42,10 +45,6 @@ export const messages = {
     `Workflow '${p.workflow}': '${p.create}' is event-triggered ('by …'), so nothing calls it and ` +
     `there is no one to receive a result. Drop the ': T' and the 'return' — only a command-triggered ` +
     `'create(…)' answers its caller.`,
-  "loom.workflow-return-no-caller#unrouted": (p: { workflow: unknown; create: unknown }) =>
-    `Workflow '${p.workflow}': 'create ${p.create}(…)' declares a result, but it is not the create ` +
-    `the workflow's POST route serves (that is the unnamed command-triggered 'create(…)'), so no ` +
-    `caller receives it. Move the ': T' and 'return' to the unnamed create, or drop them.`,
   "loom.workflow-return-not-last": (p: { workflow: unknown; create: unknown }) =>
     `Workflow '${p.workflow}': 'return' in '${p.create}' must be the last top-level statement of the ` +
     `body. The result is answered after every step (and the transaction) completes, so an earlier or ` +
@@ -207,6 +206,27 @@ export const messages = {
     `workflow '${p.name}' declares no state field, so ${p.label} has no instance to ` +
     `correlate with. Drop the 'by' clause, or declare an id-shaped state field to make the ` +
     `workflow stateful.`,
+  "loom.workflow-create-event-param": (p: {
+    name: unknown;
+    create: unknown;
+    param: unknown;
+    event: unknown;
+  }) =>
+    `workflow '${p.name}': '${p.create}' takes the event '${p.event}' as parameter ` +
+    `'${p.param}' with no 'by' clause, so it is not subscribed to the event: it would be an ` +
+    `HTTP command whose body any caller can forge. Add the correlation: ` +
+    `'create(${p.param}: ${p.event}) by ${p.param}.<field>', naming the id field of ` +
+    `'${p.event}' that keys the workflow.`,
+  "loom.workflow-create-event-param#not-sole": (p: {
+    name: unknown;
+    create: unknown;
+    param: unknown;
+    event: unknown;
+  }) =>
+    `workflow '${p.name}': '${p.create}' routes by 'by' and takes the event '${p.event}' as ` +
+    `'${p.param}', but the event is not its sole, plain parameter, so nothing subscribes and ` +
+    `the starter never runs. Write 'create(${p.param}: ${p.event}) by ${p.param}.<field>' with ` +
+    `no other parameter.`,
   "loom.workflow-create-correlation-unsupplied": (p: {
     name: unknown;
     corr: unknown;
@@ -339,10 +359,17 @@ export const messages = {
   }) =>
     `workflow '${p.name}': emit '${p.evName}' has unknown field '${p.f}'.` +
     didYouMean(p.suggestion),
+  "loom.workflow-create-position": (p: { aggName: unknown }) =>
+    `'${p.aggName}.create(...)' cannot be written here. A new aggregate is made by 'let x = ${p.aggName}.create(...)' as its own statement in a command handler or workflow body, which also saves it — not as a returned or nested value, and not from an aggregate's operation, which changes only its own aggregate.`,
   "loom.workflow-create-unknown-aggregate": (p: { name: unknown; aggName: unknown }) =>
     `workflow '${p.name}': '${p.aggName}.create(...)' references unknown aggregate '${p.aggName}'.`,
   "loom.workflow-create-missing-field": (p: { name: unknown; aggName: unknown; r: unknown }) =>
     `workflow '${p.name}': '${p.aggName}.create(...)' is missing required field '${p.r}'.`,
+  "loom.workflow-create-missing-field#handler": (p: {
+    name: unknown;
+    aggName: unknown;
+    r: unknown;
+  }) => `handler '${p.name}': '${p.aggName}.create(...)' is missing required field '${p.r}'.`,
   "loom.workflow-create-unknown-field": (p: {
     name: unknown;
     aggName: unknown;
@@ -383,6 +410,12 @@ export const messages = {
     repoName: unknown;
   }) =>
     `workflow '${p.name}': '${p.repoName}.all(...)' references unknown repository '${p.repoName}'.`,
+  "loom.workflow-run-unknown-retrieval#handler": (p: {
+    handler: unknown;
+    aggName: unknown;
+    retrievalName: unknown;
+  }) =>
+    `${p.handler}: '${p.aggName}.all(${p.retrievalName}(...))' names no criterion or retrieval '${p.retrievalName}' in this context.`,
   "loom.workflow-run-unknown-retrieval": (p: {
     name: unknown;
     repoName: unknown;
@@ -521,6 +554,11 @@ export const messages = {
     `workflow '${p.name}': statement isn't a recognised workflow form.  Allowed: precondition, let (factory / repo / scalar), name.op(args), emit, own-state assignment ('field := value').`,
   "loom.workflow-implicit-transaction": (p: { name: unknown; why: unknown }) =>
     `workflow '${p.name}': ${p.why}, so its body has to roll back as a whole.  Declare it 'transactional': that keyword is the only way a workflow gets a transaction.`,
+  "loom.workflow-load-array-unsupported#domain-service": (p: {
+    where: unknown;
+    repoName: unknown;
+  }) =>
+    `'${p.repoName}.all(…)' in ${p.where} without a criterion reads the whole table, and no repository emits an unbounded load to run it (the implicit 'all()' is paged).  Read the rows with '${p.repoName}.all(<Criterion>(…))'.`,
   "loom.workflow-load-array-unsupported#handler": (p: { repoName: unknown }) =>
     `'${p.repoName}.all()' in a handler body reads the whole table, and no repository emits an unbounded load to run it (the implicit 'all()' is paged).  Read the rows with '${p.repoName}.all(<Criterion>(…))'.`,
   // ----------------------------------------------------------------------

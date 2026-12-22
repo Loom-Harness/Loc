@@ -255,6 +255,17 @@ export const messages = {
     "correlated EXISTS needs a second alias of the same table, which no query renderer emits; " +
     "compare the row's own fields directly, quantify over a different aggregate, or test it in " +
     "an application-layer gate ('requires' / 'when'), where the read is a query of its own.",
+  "loom.exists-unsupported#ref-membership": (p: {
+    aggregate: unknown;
+    source: unknown;
+    dName: unknown;
+    platform: unknown;
+  }) =>
+    `${p.source}: 'exists ${p.aggregate}' reaches a reference-collection membership ` +
+    `('….contains(…)' over an 'X id[]' field), which deployable '${p.dName}' ` +
+    `(platform: ${p.platform}) cannot spell inside a subquery. Move the membership outside the ` +
+    "'exists', model the collection as its own aggregate and quantify over that, or host the " +
+    "context on 'platform: node'.",
   "loom.exists-unsupported#storage": (p: { aggregate: unknown; source: unknown; why: unknown }) =>
     `${p.source}: 'exists ${p.aggregate}' — ${p.why}. An EXISTS subquery reads a relational ` +
     "state table, so both the quantified aggregate and the row it filters must be stored as " +
@@ -267,6 +278,15 @@ export const messages = {
     `aggregate '${p.name}': a 'filter' capability predicate is not selectable (${p.offending}). ` +
     `Capability filters install at the query layer, so they must lower to the queryable subset: ` +
     `comparisons, &&/||/!, parens, 'this.<column>' / 'this.<vo>.<sub>' refs, 'currentUser.<field>', literals.`,
+  "loom.criterion-not-selectable#ref-membership": (p: {
+    name: unknown;
+    dName: unknown;
+    platform: unknown;
+  }) =>
+    `aggregate '${p.name}': a row filter tests membership of a reference collection ` +
+    `('….contains(…)' over an 'X id[]' field), which deployable '${p.dName}' ` +
+    `(platform: ${p.platform}) cannot spell in a row filter. Read through a 'criterion' instead, ` +
+    "model the collection as its own aggregate, or host the context on 'platform: node'.",
   "loom.criterion-not-selectable#unknown-field": (p: {
     name: unknown;
     unknown: unknown;
@@ -433,6 +453,12 @@ export const messages = {
     `'${p.receiver}.${p.verb}(…)' reads an aggregate, but no aggregate named '${p.receiver}' is ` +
     `declared in context '${p.ctx}'.${p.declared}  Read an aggregate by its own name — ` +
     `\`${p.agg}.${p.verb}(…)\`.`,
+  "loom.repository-base-read": (p: { where: unknown; base: unknown; segment: unknown }) =>
+    `'${p.where}' reads the abstract aggregate '${p.base}'.  An abstract base is read only by a ` +
+    `queryHandler whose whole body is \`let r = ${p.base}.all()  return r\`, routed, if at all, ` +
+    `at \`GET /${p.segment}\`, or \`let r = ${p.base}.get(<id>)  return r\`, routed, if at all, ` +
+    `at \`GET /${p.segment}/{id}\`.  Filters, further statements, other routes and other bodies ` +
+    `are not served: read a subtype there.`,
   "loom.repository-unknown#aggregate": (p: { receiver: unknown; verb: unknown }) =>
     `'${p.receiver}.${p.verb}(…)' cannot read '${p.receiver}': it has no rows of its own to ` +
     `read (an abstract aggregate is read through its subtypes).`,

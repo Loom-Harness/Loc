@@ -256,7 +256,8 @@ export function checkInheritance(model: Model, accept: ValidationAcceptor): void
   // problem; we only flag a resolved-but-abstract one.)
   for (const repo of repositories) {
     const target = repo.aggregate?.ref;
-    if (target?.isAbstract) {
+    // A spliced node is the base's own read surface.
+    if (target?.isAbstract && repo.$cstNode !== undefined) {
       accept(
         "error",
         diagMessage("loom.abstract-repository", { name: repo.name, targetName: target.name }),

@@ -82,7 +82,7 @@ import { type Ty, type TypingSession, toTypeIR } from "../../language/typing/ind
 import { typingFor } from "../../language/typing/shared.js";
 import { AUDIT_FIELD_CHANGE_TYPE } from "../../util/audit-names.js";
 import { CURRENCY, MONEY } from "../../util/builtin-type-names.js";
-import { isCollectionOp } from "../../util/collection-ops.js";
+import { collectionOp, isCollectionOp } from "../../util/collection-ops.js";
 import { bodyTypeOf } from "../../util/expr-body-type.js";
 import { isIntrinsicMatcher, isThrowKind } from "../../util/intrinsic-matchers.js";
 import { intrinsicFor } from "../../util/intrinsics.js";
@@ -165,13 +165,6 @@ import {
 } from "./lower-types.js";
 import { originFor } from "./origin.js";
 import { matchRepoRead } from "./repo-read.js";
-
-/** No-arg collection ops that are call-style on every backend (`lines.first()`)
- *  and are NOT special-cased as property-style member access (unlike
- *  `count` / `length` / `distinct`).  Written property-style (`lines.first`)
- *  they must lower to the method-call IR, not a member IR, or the backends
- *  emit a `.first` field access on a list. */
-const NO_PAREN_CALL_COLLECTION_OPS = new Set(["first", "firstOrNull"]);
 
 /** Synthetic entity name used to type the `currentUser` magic
  *  identifier.  Member access on the user shape resolves through
@@ -1564,10 +1557,7 @@ function applySuffixToRecv(
   // `method-call` IR the working `lines.first()` form produces, so every
   // backend emits the op.  (Gated on a collection receiver so an entity/VO
   // field literally named `first` stays an ordinary member access.)
-  if (
-    NO_PAREN_CALL_COLLECTION_OPS.has(ms.member) &&
-    collectionElementType(recvType) !== undefined
-  ) {
+  if (collectionOp(ms.member)?.bare === "call" && collectionElementType(recvType) !== undefined) {
     const mcIR: ExprIR = {
       kind: "method-call",
       receiver: recv,
@@ -2122,6 +2112,15 @@ function lowerBuilderCall(expr: BuilderCall, env: Env): ExprIR {
     const fields = expr.entries
       .filter((e) => e.name !== undefined)
       .map((e) => ({ name: e.name as string, value: lowerExpr(e.value, env) }));
+    // An optional field the construction leaves out is an explicit `null`, as
+    // in a value object or an `emit`: the record type declares the field and
+    // the wire carries the key.  A `command` keeps it absent: absence is what a
+    // partial update reads as "keep the stored value", and `null` as "clear".
+    const given = new Set(fields.map((f) => f.name));
+    for (const f of payload.fields) {
+      if (payload.kind !== "command" && f.type.optional && !given.has(f.name))
+        fields.push({ name: f.name, value: lit("null", "null") });
+    }
     return { kind: "object", fields };
   }
   const call = lowerBuilderCallAsCall(expr, env, name, "free");

@@ -12,6 +12,8 @@ import { didYouMean, type MessageEntry } from "./_shared.js";
 export const segments = ["projection", "query", "read", "paged", "instance"] as const;
 
 export const messages = {
+  "loom.projection-row-ruled-source": (p: { name: unknown; event: unknown }) =>
+    `folded projection '${p.name}' folds '${p.event}', whose source has a row rule: the projection's rows carry no rule, so a user the source excludes would read them. Use a query-time projection (\`from … select\`), which reads under the source's rules.`,
   // A workflow's instance rows, read like a projection's.
   "loom.instance-read-placement": (p: { where: unknown }) =>
     `${p.where} reads a workflow's instances with '<Workflow>.instances()' / '<Workflow>.instance(key)', but an instance read binds only with \`let\` in a queryHandler body. ` +
@@ -432,6 +434,23 @@ export const messages = {
     `Projection '${p.projection}' reads '${p.producer}.${p.source}', but deployable '${p.deployable}' does not host '${p.producer}'. ` +
     "A read across deployables goes through the producer's API, which is not generated. " +
     `Host '${p.producer}' in '${p.deployable}' as well, or host the projection's context where '${p.producer}' is.`,
+  "loom.projection-abstract-source-unsupported": (p: {
+    name: unknown;
+    ctxName: unknown;
+    base: unknown;
+  }) =>
+    `Query-time projection '${p.ctxName}.${p.name}' reads abstract aggregate '${p.base}', which ` +
+    `has no polymorphic read: only the root of a 'sharedTable' hierarchy, or an 'ownTable' base, ` +
+    `with at least one concrete has one. Read a concrete subtype, or the hierarchy's root.`,
+  "loom.projection-abstract-source-unsupported#frozen-backend": (p: {
+    name: unknown;
+    ctxName: unknown;
+    base: unknown;
+    platform: unknown;
+  }) =>
+    `Query-time projection '${p.ctxName}.${p.name}' reads abstract aggregate '${p.base}' row by ` +
+    `row (a 'from' with a per-row 'select', or a 'join'), which '${p.platform}' does not emit. ` +
+    `Read the concrete subtypes, or host the projection on 'platform: node'.`,
   "loom.projection-cross-context-source-unsupported": (p: {
     name: unknown;
     ctxName: unknown;
