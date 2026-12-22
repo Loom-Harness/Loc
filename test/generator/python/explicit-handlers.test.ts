@@ -1,4 +1,3 @@
-import { withPlurals } from "../../_helpers/plurals.js";
 // Python / FastAPI emission for the explicit application/transport layer
 // (`commandHandler` / `queryHandler` → `app/application/<name>.py`, and
 // `route <M> "<path>" -> <Ctx>.<Handler>` → one APIRouter per served api).
@@ -22,6 +21,7 @@ import { withPlurals } from "../../_helpers/plurals.js";
 //     the synthesized find gets no route of its own.
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { withPlurals } from "../../_helpers/plurals.js";
 import { pyFile, pyHas } from "../../_helpers/python-layout.js";
 
 function fileEndingWith(m: Map<string, string>, suffix: string): string {

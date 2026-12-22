@@ -19,7 +19,9 @@ const SRC = `
 
 describe("typescript generator — reified criteria (retrieval)", () => {
   it("emits a module-level criterion fn the run method calls", async () => {
-    const repo = (await generateBackendFiles(withPlurals(SRC), "node")).get("sales/customer.repository.ts")!;
+    const repo = (await generateBackendFiles(withPlurals(SRC), "node")).get(
+      "sales/customer.repository.ts",
+    )!;
     // The predicate is reified once, outside the class.
     expect(repo).toMatch(
       /const inRegionCriterion = \(rgn: string\) => eq\(schema\.customers\.region, rgn\);/,

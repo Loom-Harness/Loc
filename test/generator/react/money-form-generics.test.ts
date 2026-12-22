@@ -1,6 +1,6 @@
-import { withPlurals } from "../../_helpers/plurals.js";
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { withPlurals } from "../../_helpers/plurals.js";
 
 // ---------------------------------------------------------------------------
 // M-T9.24 F1b — a scaffolded form over a bare `money` field failed `tsc`.

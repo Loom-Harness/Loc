@@ -1,4 +1,3 @@
-import { withPlurals } from "../_helpers/plurals.js";
 import { describe, expect, it } from "vitest";
 import type { Aggregate } from "../../src/language/generated/ast.js";
 import { printExpr } from "../../src/language/print/print-expr.js";
@@ -16,6 +15,7 @@ import {
 } from "../../src/macros/stdlib/scaffold/_body-builders.js";
 import { parseRawResult } from "../_helpers/index.js";
 import { parseString } from "../_helpers/parse.js";
+import { withPlurals } from "../_helpers/plurals.js";
 
 // A plain-text column — the common case in the print/re-parse checks below.
 // `serverSortable` — a plain required string is on the server's `?sort=`
@@ -317,7 +317,9 @@ describe("scaffoldOperations — per-operation modals", () => {
 
     it("an operation with parameters is never treated as a record removal", async () => {
       const { model } = await parseString(
-        withPlurals(withOps("isDeleted: bool\noperation purge(reason: string) { isDeleted := true }")),
+        withPlurals(
+          withOps("isDeleted: bool\noperation purge(reason: string) { isDeleted := true }"),
+        ),
       );
       const order = findNode(model, "Aggregate", "Order");
       const src = flat(printExpr(scaffoldOperations(order, "data")));
@@ -416,7 +418,8 @@ describe("scaffold list/detail — the optimistic-concurrency counter stays off 
 
 describe("scaffoldDetails — aggregate read view + related cards", () => {
   it("builds a field card (scalars + flattened value-objects) and a related table card", async () => {
-    const { model, errors } = await parseString(withPlurals(`
+    const { model, errors } = await parseString(
+      withPlurals(`
       system S {
         context C {
           valueObject Cost { amount: decimal  currency: string }
@@ -431,7 +434,8 @@ describe("scaffoldDetails — aggregate read view + related cards", () => {
           }
         }
       }
-    `));
+    `),
+    );
     expect(errors).toEqual([]);
     const order = findNode(model, "Aggregate", "Order");
     const src = printExpr(scaffoldDetails(order));
@@ -463,7 +467,8 @@ describe("scaffoldDetails — aggregate read view + related cards", () => {
   });
 
   it("pairs a provenanced field's value with a ProvenanceInfo disclosure", async () => {
-    const { model, errors } = await parseString(withPlurals(`
+    const { model, errors } = await parseString(
+      withPlurals(`
       system S {
         context C {
           aggregate Order {
@@ -472,7 +477,8 @@ describe("scaffoldDetails — aggregate read view + related cards", () => {
           }
         }
       }
-    `));
+    `),
+    );
     expect(errors).toEqual([]);
     const order = findNode(model, "Aggregate", "Order");
     const src = printExpr(scaffoldDetails(order));
@@ -555,7 +561,8 @@ describe("scaffold instance builders — observable workflow pages", () => {
 
 describe("scalarColumnsForAggregate — resolves columns from the aggregate AST", () => {
   it("dispatches each field by type and skips value-objects / arrays", async () => {
-    const { model, errors } = await parseString(withPlurals(`
+    const { model, errors } = await parseString(
+      withPlurals(`
       system S {
         context C {
           enum OrderStatus { Draft, Confirmed }
@@ -572,7 +579,8 @@ describe("scalarColumnsForAggregate — resolves columns from the aggregate AST"
           }
         }
       }
-    `));
+    `),
+    );
     expect(errors).toEqual([]);
     const order = findNode(model, "Aggregate", "Order");
     expect(order, "Order aggregate should parse").toBeTruthy();

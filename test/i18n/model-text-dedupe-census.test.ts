@@ -111,7 +111,9 @@ describe.each([
   let identity: [string, string][];
   beforeAll(async () => {
     files = await generateSystemFiles(
-      withPlurals(renderStarter({ name: "x", template: "crud", platform: "node", design, invocation: "ddd" })),
+      withPlurals(
+        renderStarter({ name: "x", template: "crud", platform: "node", design, invocation: "ddd" }),
+      ),
     );
     identity = Object.entries(jsonAt(files, "contracts/messages.en.json")).filter(([k]) =>
       isModelTextKey(k),

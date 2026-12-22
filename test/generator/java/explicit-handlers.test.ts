@@ -1,4 +1,3 @@
-import { withPlurals } from "../../_helpers/plurals.js";
 // Java / Spring emission for the explicit application/transport layer
 // (`commandHandler` / `queryHandler` + `route <M> "<path>" -> <Ctx>.<Handler>`
 // onto a `@Service` bean per handler and one `@RestController` per served api).
@@ -22,6 +21,7 @@ import { withPlurals } from "../../_helpers/plurals.js";
 //     the synthesized find gets no route of its own.
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { withPlurals } from "../../_helpers/plurals.js";
 
 function fileEndingWith(m: Map<string, string>, suffix: string): string {
   const key = [...m.keys()].find((k) => k.endsWith(suffix));

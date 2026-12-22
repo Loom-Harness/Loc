@@ -1,4 +1,3 @@
-import { withPlurals } from "../_helpers/plurals.js";
 import { describe, expect, it } from "vitest";
 import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../src/ir/lower/lower.js";
@@ -6,6 +5,7 @@ import { membershipRole } from "../../src/ir/plan/membership-role.js";
 import type { LoomDiagnostic } from "../../src/ir/validate/checks/diagnostic.js";
 import { validateFrozenTargets } from "../../src/ir/validate/checks/frozen-target-checks.js";
 import { parseValid } from "../_helpers/index.js";
+import { withPlurals } from "../_helpers/plurals.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 // A tenant membership is rendered on node only: every other backend refuses it.

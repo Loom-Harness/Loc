@@ -1,9 +1,9 @@
-import { withPlurals } from "../../_helpers/plurals.js";
 // Gate for D-REFCOLL-SET (docs/decisions).
 import { describe, expect, it } from "vitest";
 import { validateLoomModel } from "../../../src/ir/validate/validate.js";
 import { generateBackendFiles, parseString, toLoomModel } from "../../_helpers/index.js";
 import { nodeFile } from "../../_helpers/node-layout.js";
+import { withPlurals } from "../../_helpers/plurals.js";
 
 // Reference collections (`field: Target id[]`) persist as many-to-many
 // join tables (zero new grammar — any aggregate field whose type is a
@@ -53,7 +53,9 @@ describe("reference-collection join tables (TS/Hono)", () => {
   });
 
   it("hydrates from the join table ordered by the target FK id and diff-syncs rows on save", async () => {
-    const repo = (await generateBackendFiles(withPlurals(SRC), "node")).get("roster/trainer.repository.ts")!;
+    const repo = (await generateBackendFiles(withPlurals(SRC), "node")).get(
+      "roster/trainer.repository.ts",
+    )!;
     // load: select target ids for the owner, ordered by the target FK id
     // (deterministic, content-addressed), branded back
     expect(repo).toMatch(
@@ -70,7 +72,9 @@ describe("reference-collection join tables (TS/Hono)", () => {
   });
 
   it("lowers this.<refColl>.contains(param) to a join-table subquery", async () => {
-    const repo = (await generateBackendFiles(withPlurals(SRC), "node")).get("roster/trainer.repository.ts")!;
+    const repo = (await generateBackendFiles(withPlurals(SRC), "node")).get(
+      "roster/trainer.repository.ts",
+    )!;
     expect(repo).toMatch(
       /inArray\(schema\.trainers\.id, this\.db\.select\(\{ id: schema\.trainerParty\.trainerId \}\)/,
     );

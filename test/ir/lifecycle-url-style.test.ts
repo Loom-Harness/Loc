@@ -1,4 +1,3 @@
-import { withPlurals } from "../_helpers/plurals.js";
 // Gate for D-LIFECYCLE-VERB, D-URLSTYLE (docs/decisions).
 import { NodeFileSystem } from "langium/node";
 import { parseHelper } from "langium/test";
@@ -10,6 +9,7 @@ import { canonicalCreate, canonicalDestroy } from "../../src/ir/util/canonical-l
 import { createDddServices } from "../../src/language/ddd-module.js";
 import type { Model } from "../../src/language/generated/ast.js";
 import { diagText } from "../_helpers/diagnostics.js";
+import { withPlurals } from "../_helpers/plurals.js";
 
 // ---------------------------------------------------------------------------
 // Lifecycle URL style — Phase 2 (urlStyle on the api body + routeSlug

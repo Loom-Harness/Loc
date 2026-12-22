@@ -44,9 +44,11 @@ const withRule = (rule: string) => `
 describe("validator: rule-expression purity", () => {
   it("refuses a cross-aggregate invariant that reads through a repository", async () => {
     const { errors } = await parse(
-      withPlurals(withRule(
-        `invariant Technician.get(technicianId).skills.contains(Asset.get(assetId).requiredSkill)`,
-      )),
+      withPlurals(
+        withRule(
+          `invariant Technician.get(technicianId).skills.contains(Asset.get(assetId).requiredSkill)`,
+        ),
+      ),
     );
     expect(
       errors.some((e) => /references 'Technicians', which is a repository/.test(e)),
@@ -64,7 +66,9 @@ describe("validator: rule-expression purity", () => {
   // They do — all four positions lower through the same expression path.
   it("refuses the same reach in an invariant `when` guard", async () => {
     const { errors } = await parse(
-      withPlurals(withRule(`invariant qty > 0 when Asset.get(assetId).requiredSkill == Skill.HVAC`)),
+      withPlurals(
+        withRule(`invariant qty > 0 when Asset.get(assetId).requiredSkill == Skill.HVAC`),
+      ),
     );
     expect(
       errors.some((e) => /invariant guard \('when \.\.\.'\) references 'Assets'/.test(e)),
@@ -93,12 +97,14 @@ describe("validator: rule-expression purity", () => {
   });
 
   it("refuses a workflow name used as a value in an invariant", async () => {
-    const { errors } = await parse(withPlurals(`
+    const { errors } = await parse(
+      withPlurals(`
       system P { subdomain S { context C {
         workflow ship { create(n: int) { precondition n > 0 } }
         aggregate Other { k: int  derived display: string = "o"  invariant ship.k > 0 }
       } } }
-    `));
+    `),
+    );
     expect(
       errors.some((e) => /references 'ship', which is a workflow/.test(e)),
       errors.join("\n"),
@@ -106,7 +112,8 @@ describe("validator: rule-expression purity", () => {
   });
 
   it("refuses an invariant that calls the aggregate's own operation", async () => {
-    const { errors } = await parse(withPlurals(`
+    const { errors } = await parse(
+      withPlurals(`
       system P { subdomain S { context C {
         aggregate Item {
           qty: int
@@ -115,7 +122,8 @@ describe("validator: rule-expression purity", () => {
           invariant this.bump(1) == 0
         }
       } } }
-    `));
+    `),
+    );
     expect(
       errors.some((e) => /calls 'bump', which is an action/.test(e)),
       errors.join("\n"),
@@ -126,7 +134,8 @@ describe("validator: rule-expression purity", () => {
   // A gate that refuses everything would pass every assertion above.
 
   it("accepts an ordinary instance-local invariant with ZERO diagnostics", async () => {
-    const { errors, warnings } = await parse(withPlurals(`
+    const { errors, warnings } = await parse(
+      withPlurals(`
       system P { subdomain S { context C {
         aggregate Order {
           qty: int
@@ -141,7 +150,8 @@ describe("validator: rule-expression purity", () => {
           entity Line { currency: string }
         }
       } } }
-    `));
+    `),
+    );
     expect(errors, errors.join("\n")).toEqual([]);
     expect(warnings, warnings.join("\n")).toEqual([]);
   });
@@ -151,7 +161,8 @@ describe("validator: rule-expression purity", () => {
     // "./services"` and renders `Pricing.quote(this._qty)` inside
     // `_assertInvariants()`.  A domain service is a pure calculator, so it is
     // NOT part of this defect and must not be caught by the gate.
-    const { errors } = await parse(withPlurals(`
+    const { errors } = await parse(
+      withPlurals(`
       system P { subdomain S { context C {
         domainService Pricing { operation quote(n: int): int { return n * 2 } }
         aggregate Item {
@@ -160,7 +171,8 @@ describe("validator: rule-expression purity", () => {
           invariant Pricing.quote(qty) > 0
         }
       } } }
-    `));
+    `),
+    );
     expect(errors, errors.join("\n")).toEqual([]);
   });
 
@@ -168,7 +180,8 @@ describe("validator: rule-expression purity", () => {
     // A lambda parameter named after a repository binds in `env`, so the head is
     // the binding — not the unreachable declaration.  Arm 1 requires BOTH
     // "names an unaddressable declaration" AND "env cannot bind it".
-    const { errors } = await parse(withPlurals(`
+    const { errors } = await parse(
+      withPlurals(`
       system P { subdomain S { context C {
         aggregate Assets { n: int  derived display: string = "a" }
         aggregate Bag {
@@ -178,7 +191,8 @@ describe("validator: rule-expression purity", () => {
           entity Item { k: int }
         }
       } } }
-    `));
+    `),
+    );
     expect(
       errors.some((e) => /rule expression can reach/.test(e)),
       errors.join("\n"),

@@ -122,7 +122,9 @@ describe("reference admission census — every admitting save probes", () => {
         async () => {
           const aggs = await admittingAggregates(fixture);
           expectReach(`${fixture} admitting aggregates`, aggs.length, 1);
-          const emitted = await generateSystemFiles(withPlurals(corpusSourceFor(fixture, backend, persistence)));
+          const emitted = await generateSystemFiles(
+            withPlurals(corpusSourceFor(fixture, backend, persistence)),
+          );
           const files = backend === "python" ? splitPyRepositories(emitted) : emitted;
           for (const agg of aggs) {
             const hits = [...files.entries()].filter(([p]) =>
@@ -185,7 +187,9 @@ describe("reference admission census — a reached foreign reference is probed o
       it(`${fixture} × ${label}: each checking repository spells the foreign probe`, async () => {
         const aggs = await foreignCheckingAggregates(fixture);
         expectReach(`${fixture} checking aggregates`, aggs.length, 1);
-        const files = await generateSystemFiles(withPlurals(corpusSourceFor(fixture, "node", persistence)));
+        const files = await generateSystemFiles(
+          withPlurals(corpusSourceFor(fixture, "node", persistence)),
+        );
         for (const agg of aggs) {
           const hits = [...files.entries()].filter(([p]) => PROBE.node.file(agg).test(`/${p}`));
           expect(hits.length, `${label}: no repository file for ${agg}`).toBe(1);

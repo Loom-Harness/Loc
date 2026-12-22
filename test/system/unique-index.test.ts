@@ -46,9 +46,11 @@ describe("unique (...) → Postgres unique index DDL", () => {
 
   it("derives a composite UNIQUE INDEX over the listed columns in order", async () => {
     const files = await generateSystemFiles(
-      withPlurals(nodeSystem(
-        `aggregate Customer { tenantId: string  email: string  unique (tenantId, email) }`,
-      )),
+      withPlurals(
+        nodeSystem(
+          `aggregate Customer { tenantId: string  email: string  unique (tenantId, email) }`,
+        ),
+      ),
     );
     expect(sqlOf(files)).toMatch(/CREATE UNIQUE INDEX "?customers_tenant_id_email_uq"?/);
     expect(sqlOf(files)).toMatch(
@@ -58,9 +60,11 @@ describe("unique (...) → Postgres unique index DDL", () => {
 
   it("makes the index PARTIAL under softDeletable (re-create after soft-delete)", async () => {
     const files = await generateSystemFiles(
-      withPlurals(nodeSystem(
-        `aggregate Customer is softDeletable has softDelete { email: string  unique (email) }`,
-      )),
+      withPlurals(
+        nodeSystem(
+          `aggregate Customer is softDeletable has softDelete { email: string  unique (email) }`,
+        ),
+      ),
     );
     expect(sqlOf(files)).toMatch(
       /CREATE UNIQUE INDEX "?customers_email_uq"? ON \S+ \("?email"?\) WHERE is_deleted = false;/,
@@ -97,9 +101,11 @@ const elixirSystem = (agg: string) => `
 describe("unique (...) → Ecto unique index", () => {
   it("emits a named unique index, partial under softDeletable", async () => {
     const files = await generateSystemFiles(
-      withPlurals(elixirSystem(
-        `aggregate Customer is softDeletable has softDelete { email: string  unique (email) }`,
-      )),
+      withPlurals(
+        elixirSystem(
+          `aggregate Customer is softDeletable has softDelete { email: string  unique (email) }`,
+        ),
+      ),
     );
     const migration = [...files.entries()].find(
       ([p]) => p.includes("priv/repo/migrations/") && p.endsWith("create_customers.exs"),

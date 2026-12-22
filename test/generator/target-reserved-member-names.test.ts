@@ -165,7 +165,8 @@ describe.skipIf(!PY)("python: every keyword Loom accepts as a name, in every mem
 // repository-name position.
 describe("python: a keyword-named repository read by a handler", () => {
   it("binds the repository local through the keyword escape", async () => {
-    const files = await generateSystemFiles(withPlurals(`
+    const files = await generateSystemFiles(
+      withPlurals(`
       system KwRepo {
         subdomain S {
           context C {
@@ -182,7 +183,8 @@ describe("python: a keyword-named repository read by a handler", () => {
         deployable d { platform: python contexts: [C] dataSources: [st] port: 3000   serves: none
 }
       }
-    `));
+    `),
+    );
     const handler = [...files].find(([k]) => k.endsWith("app/application/list_by_n.py"))![1];
     expect(handler).toContain("as_ = ARepository(session");
   });
@@ -312,12 +314,12 @@ describe("byte-identity: a model with no reserved names keeps the old helper nam
   it("python / .NET / node", async () => {
     const find = (m: Map<string, string>, suffix: string) =>
       [...m].find(([k]) => k.endsWith(suffix))![1];
-    expect(find(await generateSystemFiles(withPlurals(plain("python"))), "app/domain/note.py")).toContain(
-      "    def _assert_invariants(self) -> None:",
-    );
-    expect(find(await generateSystemFiles(withPlurals(plain("dotnet"))), "Domain/Notes/Note.cs")).toContain(
-      "    private void AssertInvariants()",
-    );
+    expect(
+      find(await generateSystemFiles(withPlurals(plain("python"))), "app/domain/note.py"),
+    ).toContain("    def _assert_invariants(self) -> None:");
+    expect(
+      find(await generateSystemFiles(withPlurals(plain("dotnet"))), "Domain/Notes/Note.cs"),
+    ).toContain("    private void AssertInvariants()");
     expect(find(await generateSystemFiles(withPlurals(plain("node"))), "c/note.ts")).toContain(
       "  private _assertInvariants(): void {",
     );
@@ -511,7 +513,8 @@ describe("node + react: JS/TS reserved words as field / parameter names", async 
 
 describe("byte-identity: a model with no reserved names keeps its node bindings", () => {
   it("params and locals are unchanged", async () => {
-    const files = await generateSystemFiles(withPlurals(`
+    const files = await generateSystemFiles(
+      withPlurals(`
       system Plain {
         subdomain S {
           context C {
@@ -534,7 +537,8 @@ describe("byte-identity: a model with no reserved names keeps its node bindings"
         deployable d { platform: node contexts: [C] dataSources: [st] port: 3000   serves: none
 }
       }
-    `));
+    `),
+    );
     const find = (suffix: string) => [...files].find(([k]) => k.endsWith(suffix))![1];
     expect(find("c/note.ts")).toContain("  public retitle(next: string): void {");
     expect(find("c/note.ts")).toContain("    const t = next;");

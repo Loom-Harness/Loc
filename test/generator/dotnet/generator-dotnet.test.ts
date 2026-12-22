@@ -1,4 +1,3 @@
-import { withPlurals } from "../../_helpers/plurals.js";
 import { readFileSync } from "node:fs";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -13,6 +12,7 @@ import {
   generateBackendFromSource,
   generateSystemFiles,
 } from "../../_helpers/generate.js";
+import { withPlurals } from "../../_helpers/plurals.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(here, "..", "..", "..");
@@ -341,7 +341,8 @@ describe(".NET generator", () => {
   // binds a required query param `[BindRequired]`, so Swashbuckle publishes it
   // required, as node does (the 5-way OpenAPI parity gate compares them).
   it("marks a required read query param [BindRequired] (so Swashbuckle emits required:true)", async () => {
-    const files = await generateSystemFiles(withPlurals(`
+    const files = await generateSystemFiles(
+      withPlurals(`
       system S {
         subdomain Sales {
           context Orders has handlers, getHandler(of: ByCode) {
@@ -354,7 +355,8 @@ describe(".NET generator", () => {
         resource st { for: Orders, kind: state, use: pg }
         deployable api { platform: dotnet  contexts: [Orders]  dataSources: [st]  serves: SalesApi  port: 8080 }
       }
-    `));
+    `),
+    );
     const controller = dotnetFile(files, "api/Api/SalesApiRoutesController.cs")!;
     expect(controller).toContain("GetOrderByCode(");
     // `code` — a required filter. Without [BindRequired] a non-nullable string
@@ -1700,7 +1702,8 @@ describe(".NET generator", () => {
     // repository filters with a subquery against the join entity instead, and
     // the criterion carries no `ToExpression()` query face.
     it("lowers `this.<refColl>.contains(param)` to a join-table subquery", async () => {
-      const files = await generateSystemFiles(withPlurals(`
+      const files = await generateSystemFiles(
+        withPlurals(`
         system S {
           subdomain D {
             context Roster {
@@ -1721,7 +1724,8 @@ describe(".NET generator", () => {
           deployable api { platform: dotnet  contexts: [Roster]  dataSources: [st]  port: 8080   serves: none
 }
         }
-      `));
+      `),
+      );
       const read = [...files]
         .filter(([p]) => p.endsWith(".cs"))
         .map(([, s]) => s)

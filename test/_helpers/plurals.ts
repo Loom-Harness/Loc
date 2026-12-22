@@ -13,18 +13,30 @@ export function regularPlural(name: string): string {
   return /(s|x|z|ch|sh)$/.test(name) ? `${name}es` : `${name}s`;
 }
 
-const DECL = /\b(?:aggregate|entity|workflow|projection)\s+([A-Z]\w*)/g;
-const DECLARED = /\bterm\s+([A-Z]\w*)/g;
+const DECL = /\b(?:aggregate|entity|workflow|projection)\s+([A-Za-z_]\w*)/g;
+/** Under `urlStyle: resource` an operation's route segment is its plural. */
+const RESOURCE_DECL =
+  /\b(?:aggregate|entity|workflow|projection|operation|create|destroy)\s+([A-Za-z_]\w*)/g;
+const DECLARED = /\bterm\s+(\w+)/g;
 /** Strings and comments, matched together so a `//` inside a string is text. */
 const STRING_OR_COMMENT = /"(?:[^"\\\n]|\\.)*"|\/\/[^\n]*|\/\*[\s\S]*?\*\//g;
 
+const strip = (source: string): string =>
+  source.replace(STRING_OR_COMMENT, (m) => (m.startsWith('"') ? '""' : ""));
+
 /** `source` with a `language` block appended for every aggregate, part,
- *  workflow and projection it declares and has no term for.  Appended at the
- *  end, so the line numbers of the model do not move. */
-export function withPlurals(source: string): string {
-  const bare = source.replace(STRING_OR_COMMENT, (m) => (m.startsWith('"') ? '""' : ""));
+ *  workflow and projection it declares (and operation, under `urlStyle:
+ *  resource`) and has no term for.  Appended at the
+ *  end, so the line numbers of the model do not move.
+ *
+ *  `earlier` are previous versions of the model: a rename migration reads the
+ *  old table name from the old name's term, so the dictionary keeps it. */
+export function withPlurals(source: string, ...earlier: string[]): string {
+  const bare = strip(source);
+  const all = [bare, ...earlier.map(strip)].join("\n");
   const declared = new Set([...bare.matchAll(DECLARED)].map((m) => m[1]));
-  const names = [...new Set([...bare.matchAll(DECL)].map((m) => m[1]!))].filter(
+  const decl = /\burlStyle\s*:\s*resource\b/.test(bare) ? RESOURCE_DECL : DECL;
+  const names = [...new Set([...all.matchAll(decl)].map((m) => m[1]!))].filter(
     (n) => !declared.has(n),
   );
   if (names.length === 0) return source;

@@ -6,8 +6,10 @@ import path from "node:path";
 import ts from "typescript";
 
 const PARSERS = new Set(
-  (process.env.PARSERS ??
-    "generateSystemFiles,generateSystemFilesPyRoles,generateSystemFilesOnBackends,generateSystemFilesOnBackendsPyRoles,generateSystemFilesUnchecked,generateSystemResult,generateBackendFiles,generateSystemFilesWithSourceText,generateEvolvedSystemFiles,generateBackendFromSource,parseString,parseValid,parse,parseRaw,parseRawResult,buildLoomModel,buildLoomModelUnchecked,buildHostedModel").split(","),
+  (
+    process.env.PARSERS ??
+    "generateSystemFiles,generateSystemFilesPyRoles,generateSystemFilesOnBackends,generateSystemFilesOnBackendsPyRoles,generateSystemFilesUnchecked,generateSystemResult,generateBackendFiles,generateSystemFilesWithSourceText,generateEvolvedSystemFiles,generateBackendFromSource,parseString,parseValid,parse,parseRaw,parseRawResult,buildLoomModel,buildLoomModelUnchecked,buildHostedModel"
+  ).split(","),
 );
 
 for (const file of process.argv.slice(2)) {

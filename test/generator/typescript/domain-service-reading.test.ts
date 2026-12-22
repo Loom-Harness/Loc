@@ -61,7 +61,9 @@ describe("typescript generator — domainService reading tier", () => {
   });
 
   it("keeps the PURE-tier operation byte-identical (no port, no async, no await)", async () => {
-    const services = (await generateBackendFiles(withPlurals(READING_SRC), "node")).get("banking/services.ts")!;
+    const services = (await generateBackendFiles(withPlurals(READING_SRC), "node")).get(
+      "banking/services.ts",
+    )!;
     // FeeQuote takes no read-repo, is a plain `function`, returns the
     // value directly — the pure-tier shell unchanged by the reading slice.
     expect(services).toContain("export const FeeQuote = {");
@@ -73,7 +75,9 @@ describe("typescript generator — domainService reading tier", () => {
   });
 
   it("wires the read-repo handle at the workflow call site", async () => {
-    const wf = (await generateBackendFiles(withPlurals(READING_SRC), "node")).get("host/workflows.ts")!;
+    const wf = (await generateBackendFiles(withPlurals(READING_SRC), "node")).get(
+      "host/workflows.ts",
+    )!;
     expect(wf).toBeDefined();
     // The workflow constructs the read-repo repo even though its own body never
     // reads it directly, and supplies it ahead of the user args, await-wrapped.
@@ -105,7 +109,9 @@ describe("typescript generator — pure domainService stays byte-identical", () 
   `;
 
   it("emits no read-repo import and no async for a pure-only context", async () => {
-    const services = (await generateBackendFiles(withPlurals(PURE_SRC), "node")).get("sales/services.ts")!;
+    const services = (await generateBackendFiles(withPlurals(PURE_SRC), "node")).get(
+      "sales/services.ts",
+    )!;
     expect(services).toContain("function pricing_quote(cart: Cart, customer: Customer): Decimal {");
     expect(services).not.toContain("Repository");
     expect(services).not.toContain("async");

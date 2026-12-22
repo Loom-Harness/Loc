@@ -156,7 +156,9 @@ system T {
   resource st { for: Sales, kind: state, use: pg }
   deployable d { platform: node, contexts: [Sales], dataSources: [st], serves: A, port: 4000 }
 }`;
-    const repo = (await generateSystemFiles(withPlurals(NOFILTER_SRC))).get("d/sales/doc.repository.ts")!;
+    const repo = (await generateSystemFiles(withPlurals(NOFILTER_SRC))).get(
+      "d/sales/doc.repository.ts",
+    )!;
     // No capability filter → the retrieval keeps its bare criterion where.
     expect(repo).toMatch(/runByCategory[\s\S]*?\.where\(inCategoryCriterion\(c\)\)/);
     expect(repo).not.toContain("not(eq(schema.docs.isDeleted, true))");
@@ -228,7 +230,9 @@ describe("typescript generator — principal capability filter (DEBT-01)", () =>
   });
 
   it("does not import requireCurrentUser when the filter is non-principal", async () => {
-    const repo = (await generateBackendFiles(withPlurals(SRC), "node")).get("sales/doc.repository.ts")!;
+    const repo = (await generateBackendFiles(withPlurals(SRC), "node")).get(
+      "sales/doc.repository.ts",
+    )!;
     expect(repo).not.toContain("requireCurrentUser");
   });
 });

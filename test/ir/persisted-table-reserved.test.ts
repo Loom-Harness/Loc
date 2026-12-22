@@ -1,3 +1,4 @@
+import { withPlurals } from "../_helpers/plurals.js";
 // `loom.persisted-table-reserved`: table names starting with `_` belong to the
 // generated runtime (D-NO-TOOL-NAME).  The DSL reaches that namespace two ways —
 // an identifier may start with `_` (the `ID` terminal admits it and `snake`
@@ -19,7 +20,7 @@ ${body}
 }`;
 
 async function reserved(source: string): Promise<string[]> {
-  const res = await validate(source);
+  const res = await validate(withPlurals(source));
   return res.diagnostics
     .filter((d) => d.code === "loom.persisted-table-reserved")
     .map((d) => d.message);

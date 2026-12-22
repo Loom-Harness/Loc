@@ -23,7 +23,9 @@ const SRC = `
 
 describe("typescript generator — retrieval", () => {
   it("emits a runActiveInRegion method with where + sort + paging", async () => {
-    const repo = (await generateBackendFiles(withPlurals(SRC), "node")).get("sales/customer.repository.ts")!;
+    const repo = (await generateBackendFiles(withPlurals(SRC), "node")).get(
+      "sales/customer.repository.ts",
+    )!;
 
     // Method signature: retrieval params + optional page arg, returns array.
     expect(repo).toMatch(

@@ -1,4 +1,3 @@
-import { withPlurals } from "../_helpers/plurals.js";
 // The client half of the optimistic-concurrency precondition — which frontends
 // actually send `If-Match`.
 //
@@ -23,6 +22,7 @@ import { withPlurals } from "../_helpers/plurals.js";
 // its row, not editing an assertion.
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/generate.js";
+import { withPlurals } from "../_helpers/plurals.js";
 import { designClauseFor } from "../fixtures/corpus/backends.js";
 
 const backend = `
@@ -92,10 +92,12 @@ describe("If-Match: the generated client sends the precondition it promises", ()
     // change .NET's behaviour — it reads If-Match in request-context middleware,
     // so the header would guard writes the other four leave unguarded.
     const files = await generateSystemFiles(
-      withPlurals(model("react").replace(
-        "        body: string\n",
-        "        body: string\n        operation touch() { title := title }\n",
-      )),
+      withPlurals(
+        model("react").replace(
+          "        body: string\n",
+          "        body: string\n        operation touch() { title := title }\n",
+        ),
+      ),
     );
     const mod = [...files].find(([p]) => /src\/api\/doc\.ts$/.test(p))![1];
     expect(mod).toMatch(/\/touch`, input\);/);

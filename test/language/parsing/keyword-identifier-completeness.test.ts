@@ -239,7 +239,8 @@ describe("keyword-as-identifier completeness (M-T5.18 Track B)", () => {
       `A plural-slug keyword does not parse as a call-statement segment (api.<slug>.<op>(…)). Admit it in LValueTail via PluralSlugKeyword: ${stmtBreaks.join(", ")}`,
     ).toEqual([]);
     // The e2e surface itself, not just the probe position.
-    const doc = await parse(withPlurals(`system S {
+    const doc = await parse(
+      withPlurals(`system S {
       subdomain D { context C has handlers {
         aggregate Claim has crud { title: string }
       } }
@@ -252,7 +253,8 @@ describe("keyword-as-identifier completeness (M-T5.18 Track B)", () => {
         api.claims.update(c, { title: "y" })
         expect(api.claims.getById(c).title).toBe("y")
       }
-    }`));
+    }`),
+    );
     expect(doc.parseResult.parserErrors.map((e) => e.message)).toEqual([]);
   });
 

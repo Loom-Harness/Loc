@@ -100,7 +100,9 @@ for (const [label, persistence] of [
     });
 
     it("pages the BLOB shapes in memory over the `?sort=` whitelist", async () => {
-      const doc = (await generateSystemFiles(withPlurals(SOURCE(persistence)))).get("d/c/doc.repository.ts")!;
+      const doc = (await generateSystemFiles(withPlurals(SOURCE(persistence)))).get(
+        "d/c/doc.repository.ts",
+      )!;
       // Filter → sort allowlist (unknown key falls back to `id`) → slice →
       // total over the MATCHED set, not the page.
       expect(doc).toContain("const matched = all.filter((x) => x.region === region);");

@@ -1,4 +1,3 @@
-import { withPlurals } from "../../_helpers/plurals.js";
 // `<Ctx>Dispatcher` must declare + inject every repository the REACTOR bodies
 // it renders actually call.
 //
@@ -24,6 +23,7 @@ import { withPlurals } from "../../_helpers/plurals.js";
 // hand-rolled recursion it replaces descended into `for-each` bodies only).
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/index.js";
+import { withPlurals } from "../../_helpers/plurals.js";
 
 const FANOUT = `system S { subdomain D { context Community has handlers {
   aggregate Member { handle: string  derived display: string = handle }

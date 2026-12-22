@@ -29,7 +29,10 @@ describe("typescript generator — A2 string intrinsics end-to-end", () => {
   `;
 
   it("parses + validates cleanly and renders chained intrinsics in-memory", async () => {
-    const domain = nodeFile(await generateBackendFiles(withPlurals(SRC2), "node"), "domain/product.ts")!;
+    const domain = nodeFile(
+      await generateBackendFiles(withPlurals(SRC2), "node"),
+      "domain/product.ts",
+    )!;
     expect(domain).toContain("this._name.trim().toLowerCase()");
     expect(domain).toContain('[...this._name].slice(0, (0) + (1)).join("").toUpperCase()');
     expect(domain).toContain('this._name.split(",").length');
@@ -67,7 +70,10 @@ describe("typescript generator — A3 math intrinsics end-to-end", () => {
   `;
 
   it("parses + validates cleanly and renders numerics in-memory", async () => {
-    const domain = nodeFile(await generateBackendFiles(withPlurals(SRC3), "node"), "domain/invoice.ts")!;
+    const domain = nodeFile(
+      await generateBackendFiles(withPlurals(SRC3), "node"),
+      "domain/invoice.ts",
+    )!;
     // int → Math.*, money → decimal.js Decimal methods.
     expect(domain).toContain("Math.abs(this._qty)");
     // A `decimal` round is decimal ARITHMETIC (RS-37): half-even on

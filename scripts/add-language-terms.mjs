@@ -16,7 +16,11 @@ let n = 0;
 for (const file of process.argv.slice(2)) {
   const src = readFileSync(file, "utf8");
   // Fixture templates hold `__PLATFORM__`-style placeholders; parse them filled in.
-  const parsable = src.replace(/__PLATFORM__/g, "node").replace(/__FRAMEWORK__/g, "").replace(/__DESIGN__/g, "shadcn").replace(/__[A-Z]+__/g, "static");
+  const parsable = src
+    .replace(/__PLATFORM__/g, "node")
+    .replace(/__FRAMEWORK__/g, "")
+    .replace(/__DESIGN__/g, "shadcn")
+    .replace(/__[A-Z]+__/g, "static");
   const doc = shared.workspace.LangiumDocumentFactory.fromString(
     parsable,
     URI.parse(`memory:/${n++}.ddd`),
@@ -35,8 +39,7 @@ for (const file of process.argv.slice(2)) {
   if (/urlStyle:\s*resource/.test(src)) kinds.push("Operation");
   for (const node of AstUtils.streamAst(root)) {
     if (node.$type === "LanguageTerm") have.add(node.name);
-    if (kinds.includes(node.$type) && node.name)
-      names.add(node.name);
+    if (kinds.includes(node.$type) && node.name) names.add(node.name);
   }
   const terms = [...names].filter((x) => !have.has(x));
   await shared.workspace.DocumentBuilder.update([], [doc.uri]);

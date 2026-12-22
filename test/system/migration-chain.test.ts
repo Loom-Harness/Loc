@@ -1,4 +1,3 @@
-import { withPlurals } from "../_helpers/plurals.js";
 // Gate for D-MIGRATE-WORKFLOW (docs/decisions).
 import { describe, expect, it } from "vitest";
 import type { SchemaSnapshot } from "../../src/ir/types/migrations-ir.js";
@@ -22,6 +21,7 @@ import {
 } from "../../src/system/migration-chain.js";
 import type { MigrationDelta } from "../../src/system/migrations-builder.js";
 import { generateSystemFiles, recordChain } from "../_helpers/generate.js";
+import { withPlurals } from "../_helpers/plurals.js";
 
 // ---------------------------------------------------------------------------
 // The committed migration chains (`src/system/migration-chain.ts`): numbering
@@ -367,11 +367,11 @@ describe("generate system with a chain", () => {
   resource st { for: Sales, kind: state, use: pg }
   deployable api { platform: node  contexts: [Sales]  dataSources: [st]  serves: SalesApi  port: 3000 }
 }`;
-  const V1 = model("label: string");
-  const V2 = model("label: string  note: string?");
+  const V1 = withPlurals(model("label: string"));
+  const V2 = withPlurals(model("label: string  note: string?"));
 
   it("renders every recorded generation, from the chain alone", async () => {
-    const out = await generateSystemFiles(withPlurals(V2), { migrationChain: await recordChain([V1, V2]) });
+    const out = await generateSystemFiles(V2, { migrationChain: await recordChain([V1, V2]) });
     const sql = [...out.keys()].filter((k) => /^api\/migrations\/.*\.sql$/.test(k)).sort();
     expect(sql).toEqual([
       `api/migrations/contexts/Sales/${BASE_VERSION}_sales_initial.sql`,
@@ -384,19 +384,20 @@ describe("generate system with a chain", () => {
     // Mutation-checked: removing the drift check in `systemMigrations` makes
     // this generate render the stale chain silently.
     await expect(
-      generateSystemFiles(withPlurals(V2), { migrationChain: await recordChain([V1]) }),
+      generateSystemFiles(V2, { migrationChain: await recordChain([V1]) }),
     ).rejects.toThrow(MigrationDriftError);
   });
 
   it("without a chain, renders each chain's initial migration from the model", async () => {
-    const out = await generateSystemFiles(withPlurals(V2));
+    const out = await generateSystemFiles(V2);
     const sql = [...out.keys()].filter((k) => /^api\/migrations\/.*\.sql$/.test(k));
     expect(sql).toEqual([`api/migrations/contexts/Sales/${BASE_VERSION}_sales_initial.sql`]);
     expect(out.get(sql[0]!)).toContain('"note"');
   });
 
   describe("a context the model no longer declares", () => {
-    const two = (withCore: boolean) => `system S {
+    const two = (withCore: boolean) =>
+      withPlurals(`system S {
   subdomain Ware {
     context Wx has handlers {
       aggregate Product has crud { name: string }
@@ -415,7 +416,7 @@ ${
 ${withCore ? "  api CoreApi has routes(of: Core)\n" : ""}  storage pg { type: postgres }
   resource wst { for: Wx, kind: state, use: pg }
 ${withCore ? "  resource cst { for: Cx, kind: state, use: pg }\n" : ""}  deployable api { platform: node  contexts: [${withCore ? "Wx, Cx" : "Wx"}]  dataSources: [${withCore ? "wst, cst" : "wst"}]  serves: [${withCore ? "WareApi, CoreApi" : "WareApi"}]  port: 3000 }
-}`;
+}`);
 
     it("is refused by the destructive gate, not silently dropped from the chain", async () => {
       // Mutation-checked: without `removedContextDeltas` the removal derives no
@@ -424,7 +425,7 @@ ${withCore ? "  resource cst { for: Cx, kind: state, use: pg }\n" : ""}  deploya
         recordChain([two(true), two(false)], { allowDestructive: false }),
       ).rejects.toThrow(/DROP TABLE cx\.projects/);
       await expect(
-        generateSystemFiles(withPlurals(two(false)), { migrationChain: await recordChain([two(true)]) }),
+        generateSystemFiles(two(false), { migrationChain: await recordChain([two(true)]) }),
       ).rejects.toThrow(MigrationDriftError);
     });
 
@@ -434,7 +435,7 @@ ${withCore ? "  resource cst { for: Cx, kind: state, use: pg }\n" : ""}  deploya
       expect(cx.map((e) => e.name)).toEqual(["Initial", "Gen1"]);
       expect(cx[1]!.host).toBe("api");
       expect(cx[1]!.schema.tables).toEqual([]);
-      const out = await generateSystemFiles(withPlurals(two(false)), { migrationChain: chain });
+      const out = await generateSystemFiles(two(false), { migrationChain: chain });
       const sql = [...out.keys()].filter((k) => /^api\/migrations\/contexts\/Cx\/.*\.sql$/.test(k));
       expect(sql.map((k) => out.get(k)!.includes("DROP TABLE"))).toEqual([false, true]);
     });
@@ -442,13 +443,13 @@ ${withCore ? "  resource cst { for: Cx, kind: state, use: pg }\n" : ""}  deploya
     it("closes the chain: once dropped, nothing is left to record", async () => {
       const chain = await recordChain([two(true), two(false)]);
       await expect(
-        generateSystemFiles(withPlurals(two(false)), { migrationChain: chain }),
+        generateSystemFiles(two(false), { migrationChain: chain }),
       ).resolves.toBeDefined();
     });
   });
 
   it("writes no migration state into the output tree", async () => {
-    const out = await generateSystemFiles(withPlurals(V2), { migrationChain: await recordChain([V1, V2]) });
+    const out = await generateSystemFiles(V2, { migrationChain: await recordChain([V1, V2]) });
     expect([...out.keys()].filter((k) => k.startsWith("provenance/"))).toEqual([]);
   });
 
@@ -479,7 +480,7 @@ ${withCore ? "  resource cst { for: Cx, kind: state, use: pg }\n" : ""}  deploya
 }`;
 
   it("records the runtime tables in the deployable's chain, the context's in its own", async () => {
-    const chain = await recordChain([durable]);
+    const chain = await recordChain([withPlurals(durable)]);
     expect(chain.entries.map((e) => entryPath(e))).toEqual([
       `deployables/api/${BASE_VERSION}_initial.json`,
       `contexts/Sales/${String(BigInt(BASE_VERSION) + INITIAL_RESERVATION)}_initial.json`,

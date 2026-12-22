@@ -1,6 +1,6 @@
-import { withPlurals } from "../../_helpers/plurals.js";
 import { describe, expect, it } from "vitest";
 import { generateSystemFilesUnchecked } from "../../_helpers/generate.js";
+import { withPlurals } from "../../_helpers/plurals.js";
 
 // ---------------------------------------------------------------------------
 // Fallback: an `X id` field whose target has NO `derived display` keeps the

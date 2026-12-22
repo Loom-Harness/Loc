@@ -23,7 +23,7 @@ ${body}
 }`;
 
 async function collisions(body: string): Promise<string[]> {
-  const res = await validate(system(body));
+  const res = await validate(withPlurals(system(body)));
   return res.diagnostics
     .filter((d) => d.code === "loom.persisted-table-collision")
     .map((d) => d.message);

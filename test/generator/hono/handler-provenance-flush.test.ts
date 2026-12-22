@@ -1,4 +1,3 @@
-import { withPlurals } from "../../_helpers/plurals.js";
 // A save a handler body runs inside a branch drains the saved aggregate's
 // provenance lineage into `provenance_records` in the same transaction, as the
 // aggregate's own operation route does.  The route `routes` writes for a
@@ -10,6 +9,7 @@ import { withPlurals } from "../../_helpers/plurals.js";
 // booted request can tell a drained lineage from a dropped one.
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { withPlurals } from "../../_helpers/plurals.js";
 
 const SRC = `
 system Depot {

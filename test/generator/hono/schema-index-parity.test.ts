@@ -80,7 +80,9 @@ describe("hono drizzle schema — index set matches the migrations", () => {
 
   it("the EF model's HasIndex set is the same FK set on dotnet", async () => {
     const files = await generateSystemFiles(
-      withPlurals(SRC.replace("platform: node", "platform: dotnet").replace("port: 3001", "port: 5000")),
+      withPlurals(
+        SRC.replace("platform: node", "platform: dotnet").replace("port: 3001", "port: 5000"),
+      ),
     );
     const cfg = [...files.entries()].find(([p]) => p.endsWith("EmployeeConfiguration.cs"))?.[1];
     expect(cfg, "EmployeeConfiguration.cs").toBeDefined();

@@ -1,4 +1,3 @@
-import { withPlurals } from "../_helpers/plurals.js";
 import { execSync } from "node:child_process";
 import * as fs from "node:fs";
 import * as os from "node:os";
@@ -8,6 +7,7 @@ import { describe, expect, it } from "vitest";
 import { cliInvocation, renderStarter } from "../../src/cli/new-templates.js";
 import { frameworkFacts } from "../../src/platform/target-facts.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
+import { withPlurals } from "../_helpers/plurals.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(here, "..", "..");

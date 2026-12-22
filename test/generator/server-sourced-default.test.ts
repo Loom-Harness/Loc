@@ -1,6 +1,6 @@
-import { withPlurals } from "../_helpers/plurals.js";
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/index.js";
+import { withPlurals } from "../_helpers/plurals.js";
 
 // Server-sourced create defaults (`now()` / `currentUser.*`) are applied by the
 // server: the field is wire-optional and every backend's create path coalesces

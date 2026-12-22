@@ -1,4 +1,3 @@
-import { withPlurals } from "../_helpers/plurals.js";
 // A routed `queryHandler` / `commandHandler` whose body reads `currentUser` —
 // a `requires` gate (`getHandler` splices the aggregate's `policy { read … }`
 // gate into the handler it generates) or its `return` expression — must bind
@@ -22,6 +21,7 @@ import { withPlurals } from "../_helpers/plurals.js";
 import { describe, expect, it } from "vitest";
 import { dotnetPaths } from "../_helpers/dotnet-layout.js";
 import { generateSystemFilesPyRoles as generateSystemFiles } from "../_helpers/generate.js";
+import { withPlurals } from "../_helpers/plurals.js";
 import { pyFunction } from "../_helpers/python-layout.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
@@ -96,7 +96,9 @@ async function expectPlainUnchanged(platform: string, suffix: string): Promise<v
   // A python handler shares its context's `service.py` with the others.
   const only = (text: string): string =>
     platform === "python" ? pyFunction(text, suffix.split("/").pop()!.replace(/\.py$/, "")) : text;
-  const withUser = only(fileEndingWith(await generateSystemFiles(withPlurals(handWritten(platform))), suffix));
+  const withUser = only(
+    fileEndingWith(await generateSystemFiles(withPlurals(handWritten(platform))), suffix),
+  );
   const without = only(
     fileEndingWith(await generateSystemFiles(withPlurals(handWritten(platform, false))), suffix),
   );
@@ -107,7 +109,10 @@ async function expectPlainUnchanged(platform: string, suffix: string): Promise<v
 describe("a routed handler that reads currentUser binds it", () => {
   it("node: the route binds currentUser from the request context", async () => {
     const bind = 'const currentUser = (httpCtx as unknown as { get(k: "currentUser")';
-    const routes = fileEndingWith(await generateSystemFiles(withPlurals(handWritten("node"))), "api/routes.ts");
+    const routes = fileEndingWith(
+      await generateSystemFiles(withPlurals(handWritten("node"))),
+      "api/routes.ts",
+    );
     // Gated handler + return-expression handler each bind it; the plain one does not.
     expect(routes.split(bind).length - 1).toBe(2);
     expect(routes).toContain('if (!(currentUser.role === "agent")) throw new ForbiddenError(');
@@ -116,7 +121,10 @@ describe("a routed handler that reads currentUser binds it", () => {
       "api/routes.ts",
     );
     expect(plain).not.toContain("currentUser");
-    const scaff = fileEndingWith(await generateSystemFiles(withPlurals(scaffolded("node"))), "api/routes.ts");
+    const scaff = fileEndingWith(
+      await generateSystemFiles(withPlurals(scaffolded("node"))),
+      "api/routes.ts",
+    );
     expect(scaff).toContain(bind);
   });
 
@@ -165,7 +173,8 @@ describe("a routed handler that reads currentUser binds it", () => {
   // single-row criterion read `getHandler` generates must pass it, or the
   // `tenant_id == ^nil` conjunct matches no row and every GET is a 404.
   it("elixir: a single-row criterion read over a tenantOwned aggregate passes the actor", async () => {
-    const files = await generateSystemFiles(withPlurals(`
+    const files = await generateSystemFiles(
+      withPlurals(`
 system Ten {
   roles { agent }
   user { id: guid  tenantId: string }
@@ -189,7 +198,8 @@ system Ten {
   resource accountsState { for: Accounts, kind: state, use: pg }
   deployable d { platform: elixir design: coreComponents  contexts: [Orders, Accounts]  dataSources: [ordersState, accountsState]  serves: OrdersApi  port: 4000  auth: required tenant: user.tenantId }
 }
-`));
+`),
+    );
     const h = fileEndingWith(files, "handlers/get_order_by_code.ex");
     expect(h).toContain("def run(params, current_user \\\\ nil) when is_map(params) do");
     expect(h).toContain(

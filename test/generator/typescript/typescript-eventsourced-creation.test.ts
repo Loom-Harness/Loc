@@ -1,7 +1,7 @@
-import { withPlurals } from "../../_helpers/plurals.js";
 import { describe, expect, it } from "vitest";
 import { generateBackendFromSource } from "../../_helpers/generate.js";
 import { parseString } from "../../_helpers/parse.js";
+import { withPlurals } from "../../_helpers/plurals.js";
 
 // ---------------------------------------------------------------------------
 // Hono/Drizzle event-sourced creation (appliers A2.2).
@@ -93,7 +93,8 @@ describe("Hono/Drizzle event-sourced creation (persistedAs: eventLog + create)",
   });
 
   it("flags an event-sourced aggregate with more than one create", async () => {
-    const { errors } = await parseString(withPlurals(`
+    const { errors } = await parseString(
+      withPlurals(`
       context Accounts {
         event Opened { account: Account id, owner: string }
         aggregate Account persistedAs: eventLog {
@@ -103,7 +104,8 @@ describe("Hono/Drizzle event-sourced creation (persistedAs: eventLog + create)",
           apply(e: Opened) { owner := e.owner }
         }
       }
-    `));
+    `),
+    );
     expect(errors.some((e) => /single canonical creator/.test(e))).toBe(true);
   });
 

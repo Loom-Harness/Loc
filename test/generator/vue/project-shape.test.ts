@@ -1,7 +1,7 @@
-import { withPlurals } from "../../_helpers/plurals.js";
 // Gate for D-VUE-FRONTEND (docs/decisions).
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { withPlurals } from "../../_helpers/plurals.js";
 
 // ---------------------------------------------------------------------------
 // Vue generator — project-shape inventory (vue-frontend-plan.md

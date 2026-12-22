@@ -1,6 +1,6 @@
-import { withPlurals } from "../_helpers/plurals.js";
 import { describe, expect, it } from "vitest";
 import { generateSystemFilesUnchecked } from "../_helpers/generate.js";
+import { withPlurals } from "../_helpers/plurals.js";
 
 // ---------------------------------------------------------------------------
 // The renderer half of F7 (audit 2026-09-13): `ui-e2e-render.ts` must never
@@ -56,7 +56,9 @@ describe("ui e2e renderer — a dropped toThrow status is a loud failure, not a 
   it("refuses to render toThrow(<status>) rather than emitting a bare toThrow()", async () => {
     await expect(
       generateSystemFilesUnchecked(
-        withPlurals(src(`expect(ui.orders.create({ customerId: "", status: "Draft" })).toThrow(422)`)),
+        withPlurals(
+          src(`expect(ui.orders.create({ customerId: "", status: "Draft" })).toThrow(422)`),
+        ),
         WHY,
       ),
     ).rejects.toThrow(/ui e2e: 'toThrow\(422\)' is not runnable in a ui test body/);

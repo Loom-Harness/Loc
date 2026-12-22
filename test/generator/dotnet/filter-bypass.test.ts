@@ -1,4 +1,3 @@
-import { withPlurals } from "../../_helpers/plurals.js";
 // .NET emission of the `ignoring` filter-bypass clause (named-filter-bypass.md
 // §11) — the only honoring backend this slice.  A bypassed capability filter
 // resolves to its EF named query filter and the read installs
@@ -12,6 +11,7 @@ import { withPlurals } from "../../_helpers/plurals.js";
 import { describe, expect, it } from "vitest";
 import { dotnetPaths } from "../../_helpers/dotnet-layout.js";
 import { generateSystemFiles } from "../../_helpers/index.js";
+import { withPlurals } from "../../_helpers/plurals.js";
 
 const SRC = `
   system S {

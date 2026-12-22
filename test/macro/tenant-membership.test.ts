@@ -162,18 +162,22 @@ describe("`membership using` — the `tenantMembership` macro", () => {
   });
 
   it("is refused without a tenancy", async () => {
-    const { diagnostics } = await parseString(withPlurals(`
+    const { diagnostics } = await parseString(
+      withPlurals(`
 context C {
   ${READER}
   aggregate Member is tenantOwned has tenantMembership(profileReaders: MemberProfileReader) { }
-}`));
+}`),
+    );
     expect(diagnostics.map((d) => d.code)).toContain("loom.tenant-membership-no-tenancy");
   });
 
   it("is refused when applied by hand: membership is a binding of the tenancy", async () => {
     const { diagnostics } = await parseString(
-      withPlurals(system(`${READER}
-      aggregate Member is tenantOwned has tenantMembership(manage: membersManage) { }`)),
+      withPlurals(
+        system(`${READER}
+      aggregate Member is tenantOwned has tenantMembership(manage: membersManage) { }`),
+      ),
     );
     const refusal = diagnostics.find((d) => d.code === "loom.tenant-membership-not-bound");
     expect(refusal?.message).toContain("membership using Member(manage: <permission>)");
@@ -181,11 +185,13 @@ context C {
 
   it("is refused on an aggregate that is not tenant data", async () => {
     const { diagnostics } = await parseString(
-      withPlurals(system(
-        `${READER}
+      withPlurals(
+        system(
+          `${READER}
       aggregate Member { }`,
-        ENTRY,
-      )),
+          ENTRY,
+        ),
+      ),
     );
     expect(diagnostics.map((d) => d.code)).toContain("loom.tenant-membership-not-tenant-owned");
   });
@@ -204,16 +210,20 @@ context C {
   });
 
   it("is refused without `manage`", async () => {
-    const { diagnostics } = await parseString(withPlurals(system("aggregate Member is tenantOwned { }", "")));
+    const { diagnostics } = await parseString(
+      withPlurals(system("aggregate Member is tenantOwned { }", "")),
+    );
     expect(diagnostics.map((d) => d.code)).toContain("loom.tenant-membership-no-manage");
   });
 
   it("is refused on a principal without a verified e-mail", async () => {
     const { diagnostics } = await parseString(
-      withPlurals(system("aggregate Member is tenantOwned { }", "manage: membersManage").replace(
-        "  emailVerified: bool?",
-        "",
-      )),
+      withPlurals(
+        system("aggregate Member is tenantOwned { }", "manage: membersManage").replace(
+          "  emailVerified: bool?",
+          "",
+        ),
+      ),
     );
     expect(diagnostics.map((d) => d.code)).toContain("loom.tenant-membership-user-fields");
   });
@@ -222,10 +232,12 @@ context C {
     const codes = async (role: string) =>
       (
         await parseString(
-          withPlurals(system(
-            "aggregate Member is tenantOwned { }",
-            `manage: membersManage, founderRole: ${role}`,
-          )),
+          withPlurals(
+            system(
+              "aggregate Member is tenantOwned { }",
+              `manage: membersManage, founderRole: ${role}`,
+            ),
+          ),
         )
       ).diagnostics.map((d) => d.code);
     expect(await codes("admin")).toEqual([]);
@@ -235,7 +247,9 @@ context C {
 
   it("refuses an `inviteTtl:` below one day", async () => {
     const { diagnostics } = await parseString(
-      withPlurals(system("aggregate Member is tenantOwned { }", "manage: membersManage, inviteTtl: 0")),
+      withPlurals(
+        system("aggregate Member is tenantOwned { }", "manage: membersManage, inviteTtl: 0"),
+      ),
     );
     expect(diagnostics.map((d) => d.code)).toContain("loom.tenant-membership-invite-ttl");
   });

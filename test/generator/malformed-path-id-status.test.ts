@@ -1,4 +1,3 @@
-import { withPlurals } from "../_helpers/plurals.js";
 // A MALFORMED path `{id}` — `GET /api/orders/not-a-uuid` — answers the
 // declared wire-validation tier, 422, not the framework's own default.
 //
@@ -36,6 +35,7 @@ import { describe, expect, it } from "vitest";
 import { errorStatuses, UNPROCESSABLE_ENTITY } from "../../src/ir/util/openapi-errors.js";
 import { dotnetPaths } from "../_helpers/dotnet-layout.js";
 import { generateSystemFilesPyRoles as generateSystemFiles } from "../_helpers/generate.js";
+import { withPlurals } from "../_helpers/plurals.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 const src = (platform: string): string => `
@@ -157,7 +157,10 @@ describe("a malformed path {id} answers the DECLARED 422, not a framework defaul
   });
 
   it("node / .NET: the two that already answered 422 keep their mechanism", async () => {
-    const hono = fileEndingWith(await generateSystemFiles(withPlurals(src("node"))), "d/a/routes.ts");
+    const hono = fileEndingWith(
+      await generateSystemFiles(withPlurals(src("node"))),
+      "d/a/routes.ts",
+    );
     expect(hono).toContain("params: z.object({ id: UuidString })");
 
     const dotnet = await generateSystemFiles(withPlurals(src("dotnet")));

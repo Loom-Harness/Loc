@@ -1,10 +1,10 @@
-import { withPlurals } from "../_helpers/plurals.js";
 import { describe, expect, it } from "vitest";
 import { resolveToSource } from "../../src/ir/types/origin.js";
 import { toOriginRef, type WireOriginRef, type WireSourceRef } from "../../src/trace/resolve.js";
 import { dotnetHas } from "../_helpers/dotnet-layout.js";
 import { generateSystemFiles, generateSystemFilesWithSourceText } from "../_helpers/generate.js";
 import { javaPath as locateJava } from "../_helpers/java-layout.js";
+import { withPlurals } from "../_helpers/plurals.js";
 
 // ---------------------------------------------------------------------------
 // Round-trip test for the `--sourcemap` artifact (https://github.com/Loom-Harness/Loc/blob/cadbe3ba12fb833565704cb9d628c8f41b2090a8/docs/old/plans/source-map-debug-kickoff.md
@@ -280,9 +280,12 @@ describe("debug/sourcemap.json", () => {
     BACKENDS,
   )("is absent by default, and output is otherwise byte-identical to a --sourcemap run (%s)", async (platform) => {
     const withoutFlag = await generateSystemFiles(withPlurals(sourceOn(platform)));
-    const { files: withFlag } = await generateSystemFilesWithSourceText(withPlurals(sourceOn(platform)), {
-      sourcemap: true,
-    });
+    const { files: withFlag } = await generateSystemFilesWithSourceText(
+      withPlurals(sourceOn(platform)),
+      {
+        sourcemap: true,
+      },
+    );
 
     expect(withoutFlag.has("debug/sourcemap.json")).toBe(false);
     expect(dotnetHas(withoutFlag, ".map")).toBe(false);
@@ -1295,13 +1298,16 @@ function decodeMappings(mappings: string): DecodedSegment[] {
 
 describe("Source Map v3 sidecars", () => {
   it("emits valid Source Map v3 sidecars for the node backend", async () => {
-    const { files, docPath: sourcePath } = await generateSystemFilesWithSourceText(withPlurals(SOURCE), {
-      sourcemap: true,
-      // The full-map assertions below (index-aligned `sourcesContent`) are
-      // about the opt-in shape; the default omits the inlined text — see
-      // `sourcemap-v3.test.ts` "omits sourcesContent unless the caller opts in".
-      inlineSources: true,
-    });
+    const { files, docPath: sourcePath } = await generateSystemFilesWithSourceText(
+      withPlurals(SOURCE),
+      {
+        sourcemap: true,
+        // The full-map assertions below (index-aligned `sourcesContent`) are
+        // about the opt-in shape; the default omits the inlined text — see
+        // `sourcemap-v3.test.ts` "omits sourcesContent unless the caller opts in".
+        inlineSources: true,
+      },
+    );
 
     const tsPath = "hono_api/orders/order.ts";
     const mapPath = `${tsPath}.map`;
@@ -1405,7 +1411,9 @@ describe("Source Map v3 sidecars", () => {
   // `.map` sidecar + trailing directive exactly like a Hono `.ts` file does,
   // with zero new code in the v3 loop itself.
   it("free-rides the v3 loop for a react .tsx page when both sourcemap and sourceTexts are passed", async () => {
-    const { files } = await generateSystemFilesWithSourceText(withPlurals(SOURCE), { sourcemap: true });
+    const { files } = await generateSystemFilesWithSourceText(withPlurals(SOURCE), {
+      sourcemap: true,
+    });
 
     const tsxPath = "react_app/src/pages/orders/list.tsx";
     const mapPath = `${tsxPath}.map`;

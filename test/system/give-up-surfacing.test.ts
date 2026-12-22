@@ -1,4 +1,3 @@
-import { withPlurals } from "../_helpers/plurals.js";
 // The walkers' give-ups reach the operator, instead of only the output file.
 //
 // `src/generator/_walker/give-up.ts` made every unrenderable construct carry a
@@ -26,6 +25,7 @@ import {
   partitionGiveUps,
 } from "../../src/system/give-up-report.js";
 import { generateSystemFiles, generateSystemFilesUnchecked } from "../_helpers/generate.js";
+import { withPlurals } from "../_helpers/plurals.js";
 
 /** `ui Web has scaffold(subdomains: [A, B])` where the target backend hosts
  *  only `A` — so every `B` page is emitted against a receiver that resolves to

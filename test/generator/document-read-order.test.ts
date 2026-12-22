@@ -1,6 +1,6 @@
-import { withPlurals } from "../_helpers/plurals.js";
 import { describe, expect, it } from "vitest";
 import { generateSystemFilesPyRoles as generateSystemFiles } from "../_helpers/index.js";
+import { withPlurals } from "../_helpers/plurals.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 // ---------------------------------------------------------------------------
@@ -86,7 +86,9 @@ describe("document whole-table read ordering — every backend", () => {
   });
 
   it("node/mikroorm orders the whole-table read by id", async () => {
-    const files = await generateSystemFiles(withPlurals(sourceFor("node { persistence: mikroorm }")));
+    const files = await generateSystemFiles(
+      withPlurals(sourceFor("node { persistence: mikroorm }")),
+    );
     const repo = fileEndingWith(files, "c/thing.repository.ts");
     expect(repo).toContain('const rows = await em.find(ThingRow, {}, { orderBy: { id: "ASC" } });');
     expect(repo).not.toMatch(/em\.find\(ThingRow, \{\}\)/);

@@ -1,4 +1,3 @@
-import { withPlurals } from "../_helpers/plurals.js";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { renderEctoStep } from "../../src/generator/elixir/migrations-emit.js";
@@ -10,6 +9,7 @@ import { memorySnapshotStore } from "../../src/system/snapshot.js";
 import { generateEvolvedSystemFiles } from "../_helpers/generate.js";
 import { buildLoomModel } from "../_helpers/index.js";
 import { chainStore, contextDeltas } from "../_helpers/migration-chains.js";
+import { withPlurals } from "../_helpers/plurals.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 // ---------------------------------------------------------------------------
@@ -36,7 +36,7 @@ function baselines(loom: EnrichedModel): Record<string, SchemaSnapshot> {
 
 async function derive(oldSrc: string, newSrc: string, opts: { allowDestructive?: boolean } = {}) {
   const base = baselines(await buildLoomModel(withPlurals(oldSrc)));
-  const loom = await buildLoomModel(withPlurals(newSrc));
+  const loom = await buildLoomModel(withPlurals(newSrc, oldSrc));
   return contextDeltas(loom.systems[0]!, chainStore(loom.systems[0]!, base), {
     tableRenameIntents: loom.tableRenameIntents,
     allowDestructive: opts.allowDestructive,
@@ -373,8 +373,8 @@ describe("table step — a move to a new context through the migration chain", (
         s.replace("platform: node", `platform: ${platformSource(platform)}`);
       const files = await generateEvolvedSystemFiles(
         [
-          src(SPLIT("Notes")),
-          `${src(SPLIT("Archive"))}\nmigration "move-note" { A.Note -> B.Note }`,
+          withPlurals(src(SPLIT("Notes"))),
+          withPlurals(`${src(SPLIT("Archive"))}\nmigration "move-note" { A.Note -> B.Note }`),
         ],
         { allowDestructive: false },
       );

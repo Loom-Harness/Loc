@@ -1,7 +1,7 @@
-import { withPlurals } from "../../_helpers/plurals.js";
 import { describe, expect, it } from "vitest";
 import type { OriginRef } from "../../../src/ir/types/origin.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { withPlurals } from "../../_helpers/plurals.js";
 
 // ---------------------------------------------------------------------------
 // React frontend recording bracket (M8, source-map-debug-kickoff.md).  The

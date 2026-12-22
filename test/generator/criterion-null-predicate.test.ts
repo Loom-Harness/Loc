@@ -63,7 +63,8 @@ describe("F-039 — a null test in a criterion", () => {
   });
 
   it("node: an ordinary comparison against a VALUE still lowers to `eq`", async () => {
-    const files = await generateSystemFiles(withPlurals(`
+    const files = await generateSystemFiles(
+      withPlurals(`
       system Ord {
         subdomain S {
           context C {
@@ -80,7 +81,8 @@ describe("F-039 — a null test in a criterion", () => {
         deployable api { platform: node contexts: [C] dataSources: [st] port: 3000   serves: none
 }
       }
-    `));
+    `),
+    );
     const repo = files.get("api/c/step.repository.ts")!;
     expect(repo).toContain('eq(schema.steps.label, "x")');
   });

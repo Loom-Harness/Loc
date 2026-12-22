@@ -1,4 +1,3 @@
-import { withPlurals } from "../../_helpers/plurals.js";
 // Workflow own-state mutation (workflow.md, "handle = own-state mutation") on
 // Hono.  A `field := value` in a workflow `create`/`handle`/`on` body that
 // targets one of the workflow's OWN state fields writes onto the loaded
@@ -16,6 +15,7 @@ import { withPlurals } from "../../_helpers/plurals.js";
 // `credit -= …` on the reloaded row, read back at "7.0000", node and mikroorm).
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/index.js";
+import { withPlurals } from "../../_helpers/plurals.js";
 
 const SRC = (persistence: string) => `
   system S {

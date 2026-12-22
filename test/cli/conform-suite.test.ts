@@ -1,10 +1,10 @@
-import { withPlurals } from "../_helpers/plurals.js";
 import { describe, expect, it } from "vitest";
 import { startIssuer } from "../../src/cli/conform/issuer.js";
 import { mintSuiteTokens } from "../../src/cli/conform/suite.js";
 import { backendProbeSets } from "../../src/conformance/model.js";
 import { e2ePrincipalKey, e2ePrincipals } from "../../src/ir/plan/test-principal.js";
 import { buildLoomModel, generateSystemFiles } from "../_helpers/index.js";
+import { withPlurals } from "../_helpers/plurals.js";
 
 // `ddd conform --suite`: one token per `as { … }` principal the model's
 // backend `test e2e` blocks declare (ruling 906), found by the suite through

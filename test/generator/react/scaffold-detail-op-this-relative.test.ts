@@ -1,6 +1,6 @@
-import { withPlurals } from "../../_helpers/plurals.js";
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/index.js";
+import { withPlurals } from "../../_helpers/plurals.js";
 
 // FU1 — scaffolded Detail-page op modals seed a `this.<field>` param default
 // from the loaded record.  The per-operation modals now render INSIDE the

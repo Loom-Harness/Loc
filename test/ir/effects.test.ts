@@ -589,8 +589,10 @@ describe("workflow factory calls: positional and named are one create", () => {
   ] as const) {
     it(`refuses \`${call}\` with ${code}`, async () => {
       const { diagnostics } = await parseString(
-        withPlurals(src(`${POLL}
-      workflow W { create(n: string) { let x = ${call} } }`)),
+        withPlurals(
+          src(`${POLL}
+      workflow W { create(n: string) { let x = ${call} } }`),
+        ),
         { validate: true },
       );
       const hit = diagnostics.filter((d) => d.code === code);

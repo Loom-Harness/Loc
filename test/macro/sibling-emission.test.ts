@@ -109,11 +109,13 @@ describe("macro sibling emission", () => {
   });
 
   it("keeps an authored declaration over a sibling of the same name", async () => {
-    const { model, errors } = await parseString(withPlurals(`
+    const { model, errors } = await parseString(
+      withPlurals(`
 context C {
   aggregate Doc has ${NOTE} { title: string }
   enum DocKind { Z }
-}`));
+}`),
+    );
     expect(errors).toEqual([]);
     const kinds = contextOf(model, "C").members.filter(
       (m) => isEnumDecl(m) && m.name === "DocKind",
@@ -123,7 +125,8 @@ context C {
   });
 
   it("hands the macro the workspace facts", async () => {
-    const { model } = await parseString(withPlurals(`
+    const { model } = await parseString(
+      withPlurals(`
 system S {
   user { id: string  tenantId: string }
   subdomain M {
@@ -133,16 +136,19 @@ system S {
       aggregate Doc has ${NOTE} { title: string }
     }
   }
-}`));
+}`),
+    );
     const names = contextOf(model, "C").members.map((m) => (m as { name?: string }).name);
     expect(names).toContain("DocOrgKind");
   });
 
   it("refuses a sibling from a host with no context around it", async () => {
-    const { model, diagnostics } = await parseString(withPlurals(`
+    const { model, diagnostics } = await parseString(
+      withPlurals(`
 context C has ${CTX_SIBLING} {
   aggregate Doc { title: string }
-}`));
+}`),
+    );
     expect(diagnostics.map((d) => d.code)).toContain("loom.macro-escapes-host");
     expect([...AstUtils.streamAllContents(model)].some(isEnumDecl)).toBe(false);
   });

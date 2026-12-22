@@ -1,4 +1,3 @@
-import { withPlurals } from "../_helpers/plurals.js";
 // A routed read (`getHandler` + `getRoute`, or a hand-written
 // `route GET … -> Ctx.Handler`) publishes the same OpenAPI contract on every
 // backend: operationId = the bare lower-first handler name, the single-entity
@@ -11,6 +10,7 @@ import { withPlurals } from "../_helpers/plurals.js";
 import { describe, expect, it } from "vitest";
 import { generateSystemFilesPyRoles as generateSystemFiles } from "../_helpers/generate.js";
 import { javaDocumentedRoutes } from "../_helpers/java-openapi-annotations.js";
+import { withPlurals } from "../_helpers/plurals.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 const src = (platform: string) => `
