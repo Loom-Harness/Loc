@@ -16,11 +16,8 @@ system Reaping {
 
       channel Ticks { carries: SweepTick  retention: ephemeral }
 
-      workflow SweepRun persistedAs: eventLog {
-        sweep: Sweep id
-        firedAt: datetime
-        create(t: SweepTick) by t.sweep { emit SweepRan { sweep: t.sweep, at: t.at } }
-        apply(r: SweepRan) { firedAt := r.at }
+      workflow SweepRun {
+        on(t: SweepTick) { emit SweepRan { sweep: t.sweep, at: t.at } }
       }
     }
   }
