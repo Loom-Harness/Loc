@@ -1,6 +1,18 @@
 {
   "title": "`mask unless` on every aggregate result: hand-written handlers, `T or E` results and operations answering their own aggregate",
   "doc": "extern",
-  "backends": ["node"],
-  "note": "Node only: the hand-written bodies are under hatches/mask-handler-results/node/, and the redaction of a hand-written or `T or E` result renders on node."
+  "backends": [
+    "node"
+  ],
+  "note": "Node only: the hand-written bodies are under hatches/mask-handler-results/node/, and the redaction of a hand-written or `T or E` result renders on node.",
+  "apiCaller": {
+    "unattributed": [
+      "api.lookup.run (no such aggregate)"
+    ]
+  },
+  "authzGate": {
+    "//": "A read mask redacts inside a 200; the fixture's own `test e2e` reads each surface as both roles.",
+    "getById GET /api/employees/{id}": "maskIsNotAStatus",
+    "find GET /api/employees": "maskIsNotAStatus"
+  }
 }

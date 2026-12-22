@@ -1,6 +1,29 @@
 {
   "title": "workflow instance rows carry their org: another org lists none and reads 404, for a state-based and an event-sourced workflow",
   "doc": "tenancy",
-  "backends": ["node"],
-  "note": "The instance-read tenant floor renders on node; the frozen backends store the org column and do not filter on it."
+  "backends": [
+    "node"
+  ],
+  "note": "The instance-read tenant floor renders on node; the frozen backends store the org column and do not filter on it.",
+  "apiCaller": {
+    "//": "The fixture's subject is the instance rows; the registry (`Org`) serves no rows the harness principal can read.",
+    "uncalled": {
+      "route:GET /api/orgs/{id}": "getById",
+      "route:GET /api/orgs": "autoFindAll"
+    }
+  },
+  "authzGate": {
+    "//": "The cross-org statement is the e2e body itself: another org lists no instance and reads 404.",
+    "getById GET /api/orgs/{id}": "sharedTenancyIdentity",
+    "find GET /api/orgs": "sharedTenancyIdentity",
+    "create POST /api/quotes": "sharedTenancyIdentity",
+    "getById GET /api/quotes/{id}": "sharedTenancyIdentity",
+    "operation POST /api/quotes/{id}/book": "sharedTenancyIdentity",
+    "find GET /api/quotes": "sharedTenancyIdentity",
+    "explicitHandler GET /api/orgs/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/orgs": "sharedTenancyIdentity",
+    "explicitHandler GET /api/quotes/{id}": "sharedTenancyIdentity",
+    "explicitHandler POST /api/quotes/{id}/book": "sharedTenancyIdentity",
+    "explicitHandler GET /api/quotes": "sharedTenancyIdentity"
+  }
 }

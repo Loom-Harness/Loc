@@ -13,10 +13,11 @@ system MaskReads {
   subdomain People {
     context Staff has handlers {
       event Paid { employee: Employee id, amount: int }
-      aggregate Employee has crud {
+      aggregate Employee {
         name: string
         salary: money mask unless currentUser.role == hr
         cost: money provenanced immutable mask unless currentUser.role == hr
+        create(name: string, salary: money, cost: money) { name := name  salary := salary  cost := cost }
         operation estimate(months: int) { cost := salary * months }
         operation pay(amount: int) { emit Paid { employee: this.id, amount: amount } }
       }

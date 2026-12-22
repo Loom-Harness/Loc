@@ -9,14 +9,14 @@ system WorkflowInstanceTenancy {
   subdomain Core {
     tenancy using Org
     context Directory has handlers {
-      aggregate Org has crud {
+      aggregate Org {
         name: string
       }
-      policy { write Org requires currentUser.role == admin }
     }
     context Sales has handlers, multitenancy {
-      aggregate Quote has crud {
+      aggregate Quote {
         code: string
+        create(code: string) { code := code }
         operation book(seats: int) { emit Booked { quote: this.id, seats: seats } }
       }
       event Booked { quote: Quote id, seats: int }
@@ -54,6 +54,8 @@ system WorkflowInstanceTenancy {
     as { id: "alice", tenantId: "acme", role: "clerk" }
     let q = api.quotes.create({ code: "a-1" })
     api.quotes.book(q, { seats: 3 })
+    expect(api.quotes.getById(q).code).toBe("a-1")
+    expect(api.quotes.all().total).toBe(1)
     expect(api.bookShipment.instances().count()).toBe(1)
     expect(api.bookShipment.instance(q).seats).toBe(3)
     expect(api.seatPlan.instances().count()).toBe(1)

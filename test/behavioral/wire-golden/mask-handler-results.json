@@ -185,6 +185,38 @@
     },
     {
       "seq": 14,
+      "method": "GET",
+      "path": "/api/employees/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "name": "Ada",
+        "rowVersion": 3,
+        "salary": null
+      }
+    },
+    {
+      "seq": 15,
+      "method": "GET",
+      "path": "/api/employees",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "id": "<volatile:key>",
+            "name": "Ada",
+            "rowVersion": 3,
+            "salary": null
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 16,
       "method": "PATCH",
       "path": "/api/employees",
       "status": 405,
@@ -198,7 +230,7 @@
       }
     },
     {
-      "seq": 15,
+      "seq": 17,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -212,7 +244,7 @@
       }
     },
     {
-      "seq": 16,
+      "seq": 18,
       "method": "POST",
       "path": "/api/employees",
       "status": 400,
@@ -226,7 +258,7 @@
       }
     },
     {
-      "seq": 17,
+      "seq": 19,
       "method": "GET",
       "path": "/api/auth/me",
       "status": 200,
@@ -236,41 +268,41 @@
       }
     },
     {
-      "seq": 18,
-      "method": "POST",
-      "path": "/api/employees/{id}/touch",
-      "status": 404,
-      "body": {
-        "code": "problem.not-found",
-        "detail": "Employee {id} not found",
-        "instance": "/api/employees/{id}/touch",
-        "params": {
-          "type": "Staff.Employee"
-        },
-        "status": 404,
-        "title": "Not Found",
-        "type": "about:blank"
-      }
-    },
-    {
-      "seq": 19,
-      "method": "POST",
-      "path": "/api/employees/{id}/touch",
-      "status": 404,
-      "body": {
-        "code": "problem.not-found",
-        "detail": "Employee {id} not found",
-        "instance": "/api/employees/{id}/touch",
-        "params": {
-          "type": "Staff.Employee"
-        },
-        "status": 404,
-        "title": "Not Found",
-        "type": "about:blank"
-      }
-    },
-    {
       "seq": 20,
+      "method": "POST",
+      "path": "/api/employees/{id}/touch",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Employee {id} not found",
+        "instance": "/api/employees/{id}/touch",
+        "params": {
+          "type": "Staff.Employee"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 21,
+      "method": "POST",
+      "path": "/api/employees/{id}/touch",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Employee {id} not found",
+        "instance": "/api/employees/{id}/touch",
+        "params": {
+          "type": "Staff.Employee"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 22,
       "method": "POST",
       "path": "/api/employees/{id}/touch",
       "status": 404,

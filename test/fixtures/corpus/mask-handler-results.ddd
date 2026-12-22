@@ -8,9 +8,10 @@ system MaskHandlerResults {
   user { id: string  role: string }
   subdomain People {
     context Staff has handlers {
-      aggregate Employee has crud {
+      aggregate Employee {
         name: string
         salary: int mask unless currentUser.role == hr
+        create(name: string, salary: int) { name := name  salary := salary }
         operation touch(): Employee { return this }
         operation confirm(): Employee or Gone { return this }
       }
@@ -69,5 +70,7 @@ system MaskHandlerResults {
     expect(api.employees.touch(e).salary).toBeNull()
     expect(api.employees.confirm(e).salary).toBeNull()
     expect(api.lookup.run({ id: e.id }).salary).toBeNull()
+    expect(api.employees.getById(e).salary).toBeNull()
+    expect(api.employees.all().items.first().salary).toBeNull()
   }
 }
