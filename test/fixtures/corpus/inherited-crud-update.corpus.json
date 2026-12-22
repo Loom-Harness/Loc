@@ -1,0 +1,8 @@
+{
+  "title": "`has crud` on a subtype writes the inherited fields",
+  "doc": "inheritance",
+  "backends": [
+    "node"
+  ],
+  "note": "The other backends are frozen."
+}
