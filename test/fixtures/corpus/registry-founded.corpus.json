@@ -12,9 +12,9 @@
   ],
   "apiCaller": {
     "uncalled": {
-      "createMemberErasure": "create",
-      "getMemberErasureById": "getById",
-      "allMemberErasure": "autoFindAll",
+      "route:POST /api/member_erasures": "create",
+      "route:GET /api/member_erasures/{id}": "getById",
+      "route:GET /api/member_erasures": "autoFindAll",
       "route:DELETE /api/orgs/{id}": "tenantRegistryRow",
       "route:GET /api/members/{id}": "getById",
       "route:POST /api/members": "create",

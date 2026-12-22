@@ -13,7 +13,7 @@
   "apiCaller": {
     "//": "The fixture's subject is the erase-everywhere fan-out and the masked profile; the CRUD surface `crud` derives around the registry, and the list and by-id reads the scenarios do not need, are driven elsewhere.  `erase` runs only through the workflow's `as tenant` scope. `api.members.history(...)` reads the entity-history endpoint over `audit_records`, a machinery read `deriveContextOperations` does not lift; its resolved actors are held by the wire golden and asserted in `test/behavioral/history-actors.mjs`.  The shared `Doc` is the subject of the membership-share scenario only: its list, update and destroy and the share's reads and revoke are driven by the shareable fixtures.",
     "uncalled": {
-      "getMemberErasureById": "getById",
+      "route:GET /api/member_erasures/{id}": "getById",
       "route:GET /api/orgs/{id}": "getById",
       "route:POST /api/orgs": "create",
       "route:POST /api/orgs/{id}/update": "crudishUpdate",
@@ -22,12 +22,15 @@
       "route:DELETE /api/docs/{id}": "destroy",
       "route:GET /api/docs": "autoFindAll",
       "route:POST /api/docs/{id}/update": "crudishUpdate",
-      "getDocShareById": "getById",
-      "allDocShare": "autoFindAll",
-      "revokeDocShare": "domainOp"
+      "route:GET /api/doc_shares/{id}": "getById",
+      "route:GET /api/doc_shares": "autoFindAll",
+      "route:POST /api/doc_shares/{id}/revoke": "domainOp"
     }
   },
   "authzGate": {
+    "explicitHandler POST /api/doc_shares/{id}/revoke": "sharedTenancyIdentity",
+    "explicitHandler GET /api/doc_shares/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/doc_shares": "sharedTenancyIdentity",
     "//": "The tenant floor is shared by both harness principals, so it refuses neither; the masked reads answer 200 to both (the mask is a body, not a status).  `leave` and the erasure request compare the caller with a row or request field: the ladder drives each with a subject neither harness principal is, so both arms are refused.  The own-memberships feed reads the caller's own rows across tenants by design, so no harness principal is refused by it.  The share's create gate turns on data (the grantee's membership row in the sharer's org): the e2e drives the refused arms (no membership, an ended one: 403) and the admitted one; revoke reads the row the same way.",
     "create POST /api/orgs": "sharedTenancyIdentity",
     "getById GET /api/orgs/{id}": "sharedTenancyIdentity",
