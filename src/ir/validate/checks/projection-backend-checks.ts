@@ -259,7 +259,8 @@ export function validatePagedQueryHandlerShape(sys: SystemIR, diags: LoomDiagnos
             ?.finds.find((f) => f.name === "all");
           const pagedSubtype =
             !!agg.extendsAggregate && !!listRead?.returnType && !!pagedReturn(listRead.returnType);
-          if ((pagedSubtype || agg.isAbstract) && (dropsOnFrozen || !frozenHosts(sys, c.name))) continue;
+          if ((pagedSubtype || agg.isAbstract) && (dropsOnFrozen || !frozenHosts(sys, c.name)))
+            continue;
           diags.push({
             severity: "error",
             code: "loom.paged-list-unsupported",

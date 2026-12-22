@@ -39,10 +39,7 @@ type Rule =
   /** The list read is `list<Aggs>` routed and `all<Agg>` derived. */
   | "id: list read";
 
-const RULES: readonly Rule[] = [
-  "no kind: operation with a union result",
-  "id: list read",
-];
+const RULES: readonly Rule[] = ["no kind: operation with a union result", "id: list read"];
 
 function fmtType(t: TypeIR | undefined): string {
   if (!t) return "none";

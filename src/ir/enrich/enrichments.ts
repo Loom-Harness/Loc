@@ -89,13 +89,13 @@ import {
   walkWorkflowStmtExprsDeep,
   walkWorkflowStmtsDeep,
 } from "../util/walk.js";
+import { applyBaseReadGates } from "./base-read-gates.js";
 import {
   liveHostedContexts,
   withBuiltinsWhereLive,
   withoutDroppedBuiltinRoutes,
 } from "./builtin-hosting.js";
 import { type BypassRead, synthesizeBypassReadFinds } from "./bypass-read-finds.js";
-import { applyBaseReadGates } from "./base-read-gates.js";
 import { applyDefaultDenyReads } from "./default-deny-reads.js";
 import { applyDemoTenantSeed } from "./demo-tenant.js";
 import { applyExistsDerivations } from "./exists-reads.js";
