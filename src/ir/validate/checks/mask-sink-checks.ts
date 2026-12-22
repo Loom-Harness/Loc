@@ -23,6 +23,7 @@ import { diagMessage } from "../../../diagnostics/messages.js";
 import {
   carriesFieldMask,
   conjoins,
+  maskedErrorFields,
   maskLaunderingEvents,
   provenanceMaskLeaks,
 } from "../../enrich/mask-taint.js";
@@ -51,6 +52,20 @@ export function validateMaskSinks(ctx: BoundedContextIR, diags: LoomDiagnostic[]
         origin: agg.origin,
       });
     }
+  }
+  for (const leak of maskedErrorFields(ctx)) {
+    diags.push({
+      severity: "error",
+      code: "loom.field-mask-error-variant",
+      message: diagMessage("loom.field-mask-error-variant", {
+        error: leak.error,
+        field: leak.field,
+        via: leak.via,
+        where: leak.where,
+      }),
+      source: `${ctx.name}/${leak.where}`,
+      origin: ctx.origin,
+    });
   }
   const laundering = maskLaunderingEvents(ctx);
   for (const ch of ctx.channels ?? []) {

@@ -1431,6 +1431,7 @@ Phase ⑥ computes that once (`src/ir/enrich/mask-taint.ts`), and each sink eith
 | an operation that writes a caller-supplied value into a masked field (the generic `update` among them) | inherits the mask as a hoisted `requires` (403); on a merge-patch update it runs only when the body carries the masked key |
 | a `create` | not a sink: a new row has no stored value to overwrite |
 | the synthesized `inspect` — what `toString()` / `Inspect`, and so every log line and exception, print | redacts the field as `<redacted>`, like a `sensitive` one |
+| a declared error built with a field read from a masked value | refused — `loom.field-mask-error-variant` (the problem body and its `params` answer the field to the caller the operation refused) |
 | an event whose payload reads a masked value, carried on a `channel` | refused — `loom.field-mask-event-channel` (a subscriber receives the message with no principal in scope); a folded projection of it is refused by `loom.field-mask-projection-source` |
 | an event that declares its own `mask unless` field, carried by a channel bound to a broker (`channelSource`) | refused (`loom.field-mask-event-broker`): it would be published in clear, and the deployable that reads the channel applies its own rules.  `exposed` on the field accepts that.  Delivery inside one deployable is unaffected |
 | a `unique (…)` key over a masked field | refused unless the create requires the mask predicate — `loom.field-mask-unique-oracle` (a 409 answers whether a guessed value exists) |

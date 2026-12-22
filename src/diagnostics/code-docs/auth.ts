@@ -15,6 +15,8 @@ export const anchors: Readonly<Record<string, string>> = {
     "07-invariants-derived-functions.md#mask-unless--field-read-redaction",
   "loom.field-mask-principal-without-auth":
     "07-invariants-derived-functions.md#mask-unless--field-read-redaction",
+  "loom.field-mask-error-variant":
+    "07-invariants-derived-functions.md#mask-unless--field-read-redaction",
   "loom.field-mask-event-channel":
     "07-invariants-derived-functions.md#mask-unless--field-read-redaction",
   "loom.field-mask-event-broker":

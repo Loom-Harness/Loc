@@ -2360,6 +2360,25 @@ system S {
 context C {
   aggregate P { ssn: string exposed }
 }`,
+  // A declared error built from a masked value.
+  "loom.field-mask-error-variant": `
+system R {
+  user { id: string  role: string }
+  subdomain S {
+    context C {
+      error TooLow { cost: int }
+      aggregate Product {
+        price: int
+        cost: int mask unless currentUser.role == "hr"
+        operation attempt(to: int): int or TooLow {
+          if to < cost { return TooLow { cost: cost } }
+          price := to
+          return to
+        }
+      }
+    }
+  }
+}`,
   // An event's own masked field on a channel bound to a broker: published in
   // the clear, so refused.
   "loom.field-mask-event-broker": `

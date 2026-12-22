@@ -675,6 +675,25 @@ function firstMaskedRead(
   return maskedReadsOf(e, masked, lets)[0] ?? null;
 }
 
+/** The `let` bindings of a body that carry a masked value, each with the field
+ *  it came from.  A fixpoint, so declaration order (or nesting inside a lambda
+ *  block) cannot hide a chain `let a = salary` / `let b = a`. */
+function taintedLetsOf(stmts: readonly StmtIR[], masked: ReadonlySet<string>): Map<string, string> {
+  const tainted = new Map<string, string>();
+  for (let changed = true; changed; ) {
+    changed = false;
+    for (const s of stmts) {
+      if (s.kind !== "let" || tainted.has(s.name)) continue;
+      const via = firstMaskedRead(s.expr, masked, tainted);
+      if (via !== null) {
+        tainted.set(s.name, via);
+        changed = true;
+      }
+    }
+  }
+  return tainted;
+}
+
 /** Map every event whose emitted payload carries a `mask unless` value to the
  *  `<Aggregate>.<field>` that laundered into it. */
 
@@ -688,20 +707,7 @@ export function maskLaunderingEvents(ctx: BoundedContextIR): Map<string, string>
     for (const op of [...agg.operations, ...(agg.creates ?? []), ...(agg.destroys ?? [])]) {
       const stmts: StmtIR[] = [];
       for (const s of op.statements) walkStmtsDeep(s, (n) => stmts.push(n));
-      // Fixpoint over `let` bindings so declaration order (or nesting inside a
-      // lambda block) can't hide a chain `let a = salary` / `let b = a`.
-      const taintedLets = new Map<string, string>();
-      for (let changed = true; changed; ) {
-        changed = false;
-        for (const s of stmts) {
-          if (s.kind !== "let" || taintedLets.has(s.name)) continue;
-          const via = firstMaskedRead(s.expr, masked, taintedLets);
-          if (via !== null) {
-            taintedLets.set(s.name, via);
-            changed = true;
-          }
-        }
-      }
+      const taintedLets = taintedLetsOf(stmts, masked);
       for (const s of stmts) {
         if (s.kind !== "emit" || out.has(s.eventName)) continue;
         for (const f of s.fields) {
@@ -713,6 +719,83 @@ export function maskLaunderingEvents(ctx: BoundedContextIR): Map<string, string>
         }
       }
     }
+  }
+  return out;
+}
+
+// ── Declared-error sinks ─────────────────────────────────────────────────────
+//
+// A declared error answers its fields to whoever the operation refused, on the
+// problem body and in its `params`.  Its record is built in the body, so no
+// serializer knows which field a mask hides.
+
+/** One error variant built from a masked value. */
+export interface ErrorMaskLeak {
+  /** The declared error. */
+  error: string;
+  /** Its field that carries the value. */
+  field: string;
+  /** `<Entity>.<member>` of the masked value. */
+  via: string;
+  /** The operation, handler, workflow or service operation that builds it. */
+  where: string;
+}
+
+export function maskedErrorFields(ctx: BoundedContextIR): ErrorMaskLeak[] {
+  const errors = new Set(ctx.payloads.filter((p) => p.kind === "error").map((p) => p.name));
+  // Every masked member of the context, keyed `<Entity>.<member>`: a value read
+  // off a loaded row or a parameter carries its aggregate's masks.
+  const qualified = new Set<string>();
+  for (const agg of ctx.aggregates) {
+    for (const m of maskedReadPredicates(agg).keys()) qualified.add(partMemberKey(agg.name, m));
+    for (const m of partMaskPredicates(agg).keys()) qualified.add(m);
+  }
+  if (errors.size === 0 || qualified.size === 0) return [];
+  const out: ErrorMaskLeak[] = [];
+  const check = (
+    where: string,
+    error: string,
+    value: ExprIR,
+    masked: ReadonlySet<string>,
+    lets: ReadonlyMap<string, string>,
+  ): void => {
+    walkExprDeep(value, (n) => {
+      if (n.kind !== "object") return;
+      for (const f of n.fields) {
+        const via = firstMaskedRead(f.value, masked, lets);
+        if (via !== null && !out.some((o) => o.where === where && o.field === f.name)) {
+          out.push({ error, field: f.name, via, where });
+        }
+      }
+    });
+  };
+  /** The `return <Error> { … }` statements of one op body. */
+  const body = (where: string, statements: readonly StmtIR[], masked: ReadonlySet<string>) => {
+    const stmts: StmtIR[] = [];
+    for (const s of statements) walkStmtsDeep(s, (n) => stmts.push(n));
+    const lets = taintedLetsOf(stmts, masked);
+    for (const s of stmts) {
+      if (s.kind === "return" && s.variantTag && errors.has(s.variantTag)) {
+        check(where, s.variantTag, s.value, masked, lets);
+      }
+    }
+  };
+  for (const agg of ctx.aggregates) {
+    const own = new Set([...qualified, ...allMaskPredicates(agg).keys()]);
+    for (const op of agg.operations) body(`${agg.name}.${op.name}`, op.statements, own);
+  }
+  for (const svc of ctx.domainServices) {
+    for (const op of svc.operations) body(`${svc.name}.${op.name}`, op.body, qualified);
+  }
+  const handlers = [
+    ...ctx.commandHandlers,
+    ...ctx.queryHandlers,
+    ...ctx.workflows.flatMap((w) => w.creates.map((c) => ({ ...c, name: w.name }))),
+  ];
+  for (const h of handlers) {
+    const error = h.returnTags?.find((t) => errors.has(t));
+    if (error && h.returnValue)
+      check(h.name ?? "create", error, h.returnValue, qualified, new Map());
   }
   return out;
 }

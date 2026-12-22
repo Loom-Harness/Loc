@@ -351,6 +351,10 @@ export const messages = {
     `belongs to the aggregate or entity field that holds the value: every response serializer ` +
     `redacts by those masks, and a \`response <Agg>Response\` record takes its masks from its ` +
     `aggregate. Mask the aggregate field instead (\`${p.field}: T mask unless …\`).`,
+  "loom.field-mask-error-variant": (p: Record<"error" | "field" | "via" | "where", unknown>) =>
+    `'${p.error}.${p.field}' in '${p.where}' is read from '${p.via}', which carries 'mask unless': ` +
+    `the refusal would answer it to a caller the mask hides it from.  Leave '${p.field}' out of ` +
+    `'${p.error}', or put an unmasked value in it.`,
   "loom.field-mask-event-channel": (p: { event: unknown; channel: unknown; field: unknown }) =>
     `event '${p.event}' carries the \`mask unless\` field '${p.field}' and is published on ` +
     `channel '${p.channel}' — a channel message is delivered to every subscriber unredacted (no ` +
