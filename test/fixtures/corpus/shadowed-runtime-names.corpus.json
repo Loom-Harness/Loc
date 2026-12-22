@@ -5,5 +5,9 @@
   "backends": [
     "node"
   ],
-  "note": "Node is the declared cell: the mechanisms under test are its TypeScript import finalizer (a shadowed JavaScript container is spelled `globalThis.X`; a runtime error's symbol is aliased beside an aggregate of its name) and the node compile and behavioural legs that read them.  The `auditable` half is the shared lowering of the principal's `User id`."
+  "note": "Node is the declared cell: the mechanisms under test are its TypeScript import finalizer (a shadowed JavaScript container is spelled `globalThis.X`; a runtime error's symbol is aliased beside an aggregate of its name) and the node compile and behavioural legs that read them.  The `auditable` half is the shared lowering of the principal's `User id`.",
+  "apiCaller": {
+    "e2eLess": "The defect class is a COMPILE failure (two meanings of one simple name in a generated unit), so the node compile leg is its oracle; a domain type's NAME is not observable on the wire.  Signed with its reason in gate-ledger's BEHAVIOURAL_ABSENT."
+  },
+  "behaviouralAbsent": "the defect IS the compile tier — a value object or aggregate named like a JavaScript container or a runtime error makes the node project fail `tsc`, so the compile leg reads the thing under test directly.  The principal half is the lowered column type, which `test/ir/auditable-principal.test.ts` reads; `append`/stamp behaviour of `auditable` is carried by `stamps-principal`."
 }
