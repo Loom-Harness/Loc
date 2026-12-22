@@ -1674,6 +1674,28 @@ ui Web {
 
 A workflow's events are its own: its gates decide.
 
+## Read gates on the event stream
+
+A read gate (`policy { read X requires … }`) reads the caller alone, so the node
+stream decides it for each subscriber:
+
+```ddd
+policy { read Order requires currentUser.role == agent }
+event OrderPlaced { order: Order id  code: string }
+```
+```ts
+// http/realtime.ts
+const REALTIME_ADMITS = { OrderPlaced: (user) => (user.role === "agent") };
+```
+
+- A caller the gate admits receives the frame; a caller it refuses receives
+  nothing, not even the name and id.
+- A workflow's event is decided by the workflow's instance read gate.
+- An event several gated sources raise needs all of their gates.
+- A tenant-less event of a gated source, in a system with tenants, is the
+  name-and-id notice for the callers the gate admits, and a ui listener reading
+  a field of it is `loom.ui-listener-row-ruled-field`.
+
 ## .NET (ASP.NET Core + Mediator)
 
 When a deployable opts in via `auth: required`, the .NET generator

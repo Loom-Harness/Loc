@@ -9,7 +9,7 @@
 // ---------------------------------------------------------------------------
 
 import { diagMessage } from "../../../diagnostics/messages.js";
-import { rowRuledEvents } from "../../plan/row-ruled-events.js";
+import { noticeEvents, rowRuledEvents } from "../../plan/row-ruled-events.js";
 import type { EnrichedLoomModel, ExprIR } from "../../types/loom-ir.js";
 import { isMaterializedProjection } from "../../types/loom-ir.js";
 import { walkExprDeep } from "../../util/walk.js";
@@ -30,10 +30,13 @@ export function validateRowRuledEvents(loom: EnrichedLoomModel, diags: LoomDiagn
   for (const sys of loom.systems) {
     const contexts = sys.subdomains.flatMap((s) => s.contexts);
     const ruled = new Set(contexts.flatMap((c) => [...rowRuledEvents(c).keys()]));
-    if (ruled.size === 0) continue;
+    // What reaches a browser without its fields: the row-ruled events, and a
+    // tenant-less event of a gated source.
+    const noticed = new Set(contexts.flatMap((c) => [...noticeEvents(c, sys).keys()]));
+    if (noticed.size === 0) continue;
     for (const ui of sys.uis) {
       for (const n of ui.notifications ?? []) {
-        if (!ruled.has(n.eventType)) continue;
+        if (!noticed.has(n.eventType)) continue;
         const field = n.toasts.map((t) => readOff(t, n.bind)).find((f) => f !== undefined);
         if (field === undefined) continue;
         diags.push({

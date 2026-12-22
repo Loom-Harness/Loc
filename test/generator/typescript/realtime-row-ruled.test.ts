@@ -125,3 +125,54 @@ describe("what the model may do with it", () => {
     expect(await codes(model({ platform: "dotnet" }))).toContain("loom.target-frozen-unsupported");
   });
 });
+
+// A read gate reads the caller alone, so the stream decides it per subscriber
+// (realtime-gate.mjs boots that).  An event no tenant owns, of a gated source,
+// is also a notice: the corpus boots no tenanted system for it.
+const shared = (opts: { gated?: boolean; toast?: string } = {}) =>
+  model({ rule: false })
+    .replace(
+      "      policy { write Org requires true }\n    }",
+      `      policy { write Org requires true }
+    }
+    context Catalog has handlers {
+      aggregate Product {
+        title: string
+        create() { }
+        operation announce() { emit ProductNotice { product: id, text: title } }
+      }
+      published event ProductNotice { product: Product id, text: string }
+      channel Notices { carries: ProductNotice  delivery: broadcast  retention: ephemeral }
+      policy { ${opts.gated === false ? "" : 'read Product requires currentUser.customerId == "staff"'} }
+    }`,
+    )
+    .replace(
+      'toast("accepted")',
+      `toast("accepted") }\n    on Catalog.ProductNotice(p) { toast(${opts.toast ?? '"notice"'})`,
+    )
+    .replace("contexts: [Sales, Orgs]", "contexts: [Sales, Orgs, Catalog]")
+    .replace("dataSources: [st, orgs]", "dataSources: [st, orgs, cat]")
+    .replace(
+      "  api SalesApi",
+      "  resource cat { for: Catalog, kind: state, use: pg }\n  api SalesApi",
+    );
+
+describe("a tenant-less event of a read-gated source", () => {
+  const NOTICE = { type: "ProductNotice", product: "p1", text: "back" };
+
+  it("arrives as its name and the source id", async () => {
+    expect(await pushed(shared(), NOTICE)).toEqual({ type: "ProductNotice", product: "p1" });
+    expect(await pushed(shared({ gated: false }), NOTICE)).toEqual(NOTICE);
+  });
+
+  it("refuses a listener reading a payload field", async () => {
+    const codes = async (src: string) =>
+      validateLoomModel(await buildLoomModelUnchecked(src, "the refused shape raises the code"))
+        .filter((d) => d.severity === "error")
+        .map((d) => d.code);
+    expect(await codes(shared({ toast: '"p " + p.text' }))).toEqual([
+      "loom.ui-listener-row-ruled-field",
+    ]);
+    expect(await codes(shared())).toEqual([]);
+  });
+});
