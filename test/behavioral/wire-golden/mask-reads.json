@@ -31,6 +31,7 @@
       "path": "/api/employees/{id}",
       "status": 200,
       "body": {
+        "band": "high",
         "cost": {
           "lineage": {
             "computedValue": "184000.0000",
@@ -112,6 +113,7 @@
       "path": "/api/employees/{id}",
       "status": 200,
       "body": {
+        "band": null,
         "cost": null,
         "id": "<volatile:key>",
         "name": "Ada",
@@ -127,6 +129,7 @@
       "body": {
         "items": [
           {
+            "band": null,
             "cost": null,
             "id": "<volatile:key>",
             "name": "Ada",
