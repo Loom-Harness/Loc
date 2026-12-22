@@ -110,6 +110,7 @@ import {
   applyHandlerProjectionReadGates,
   applyHandlerReadGates,
   applyPolicyReadGates,
+  applyWorkflowReadGates,
 } from "./policy-read-gates.js";
 import { applyPolicyScopes } from "./policy-scopes.js";
 import { applyPolicyWriteGates } from "./policy-write-gates.js";
@@ -1061,7 +1062,10 @@ export function enrichContext(
       finds: r.finds.map((f) => (f.filter ? { ...f, filter: nullSafeFilter(f.filter) } : f)),
     })),
     payloads,
-    workflows: applyMaskWorkflowGates(workflows, maskScope),
+    workflows: applyMaskWorkflowGates(
+      applyWorkflowReadGates(workflows, ctx.policyReadGates),
+      maskScope,
+    ),
     projections: projections.map((p) =>
       p.query?.filter ? { ...p, query: { ...p.query, filter: nullSafeFilter(p.query.filter) } } : p,
     ),

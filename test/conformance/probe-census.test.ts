@@ -37,6 +37,8 @@ const CORPUS = join(__dirname, "..", "fixtures", "corpus");
 const UNPROBED_ON_KIND: Record<string, string> = {
   "workflowStart/mask":
     "a workflow's answer is its own return value; masks are probed on the reads (#6380)",
+  "workflowStart/invariant":
+    "a workflow body's `requires` (its own, a read gate, a `remove`'s destroy gate) is not probed by the gate; the fixture's `test e2e` and `authzLadder` drive it",
   "explicitRoute/mask":
     "a handler's answer is its own return value; masks are probed on the reads (#6380)",
   "operation/mask":
@@ -118,8 +120,12 @@ const RULE_KINDS: readonly RuleKind[] = [
  *  registry-founded's: its membership's gates, for the reasons
  *  tenant-membership's are; its `test e2e` drives the founding both with and
  *  without an owner.  Three are workflow-instance-tenancy's registry reads:
- *  its `Org` has no create, so the planner has no row to seed. */
-const NOT_PROBED_CEILING = 448;
+ *  its `Org` has no create, so the planner has no row to seed.  Two are
+ *  workflow-entry-gates': its `Draft` delete gate compares a row field, which
+ *  the planner does not evaluate, and it counts on the derived DELETE and on
+ *  the workflow that removes a `Draft`; that fixture's `test e2e` drives
+ *  both. */
+const NOT_PROBED_CEILING = 450;
 
 describe("probe decision tables", () => {
   it("decide every entry kind, gate rung, mask point and row-scope route", () => {
