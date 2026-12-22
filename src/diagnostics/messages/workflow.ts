@@ -452,9 +452,9 @@ export const messages = {
   "loom.workflow-eventsourced-assign": (p: { name: unknown; segments: unknown }) =>
     `workflow '${p.name}': an event-sourced workflow can't assign its own state directly ('${p.segments}').  Change state by emitting an event with a matching 'apply' clause.`,
   "loom.workflow-send-placement#handler": (p: { handler: unknown; what: unknown }) =>
-    `handler '${p.handler}': \`${p.what}\` — only a workflow sends a command or groups sends in a step.  A handler changes its aggregates itself; to run another handler's work, start a workflow (emit an event, or route a command to a workflow \`create\`).`,
+    `handler '${p.handler}': \`${p.what}\` — only a workflow sends a command.  A handler changes its aggregates itself (it may send a \`query\`); to run another handler's write, start a workflow (emit an event, or route a command to a workflow \`create\`).`,
   "loom.workflow-send-placement#outside": (p: { owner: unknown }) =>
-    `a \`send\` sits in ${p.owner}, but only a workflow body sends commands.  Move it into a workflow's \`create\` or \`on\` body.`,
+    `a \`send\` sits in ${p.owner}, but only a workflow body or a handler sends.  Move it into a workflow's \`create\` or \`on\` body, or a handler (queries only).`,
   "loom.workflow-send-record#unknown": (p: { owner: unknown; record: unknown; context: unknown }) =>
     `${p.owner}: \`send ${p.record}\` — context '${p.context}' declares no \`command\` or \`query\` record '${p.record}'.  Declare it (\`command ${p.record} { … }\`), or qualify the name with the context that declares it (\`send Billing.${p.record} { … }\`).`,
   "loom.workflow-send-record#unknown-field": (p: {
@@ -513,6 +513,13 @@ export const messages = {
     reached: unknown;
   }) =>
     `${p.owner}: ${p.scope} must commit in one transaction, and in deployable '${p.deployable}' it reaches more than one database: ${p.reached}.  Send to one database only, or host the contexts on one storage.`,
+  "loom.workflow-send-outbox-unsupported#query": (p: {
+    owner: unknown;
+    record: unknown;
+    deployable: unknown;
+    context: unknown;
+  }) =>
+    `${p.owner}: \`send ${p.record}\` from deployable '${p.deployable}': '${p.deployable}' does not host context '${p.context}', and a sent query runs in this request.  Host '${p.context}' in '${p.deployable}', or ask the deployable that hosts it through its api (a \`resource … kind: api\` call).`,
   "loom.workflow-send-outbox-unsupported": (p: {
     owner: unknown;
     record: unknown;

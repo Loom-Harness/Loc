@@ -180,7 +180,7 @@ import { polymorphicReadFor } from "../../../ir/enrich/read-scope.js";
 import { eventsKeepOriginFrame } from "../../../ir/enrich/stream-tenancy.js";
 import { anyRouteReadsIfMatch } from "../../../ir/enrich/version-check.js";
 import { codeLayout, isKernelDecl } from "../../../ir/plan/code-layout.js";
-import { handlerFor, sentRecord } from "../../../ir/plan/command-bus.js";
+import { busEntries, handlerFor, sentRecord } from "../../../ir/plan/command-bus.js";
 import { anonymousRoutes, entrySurface } from "../../../ir/plan/entry-surface.js";
 import { historyActorsOn, resolvesHistoryActors } from "../../../ir/plan/history-actor.js";
 import { keepsRateLimits } from "../../../ir/plan/rate-limit.js";
@@ -1584,17 +1584,6 @@ export function generateTypeScriptForContexts(
   // The typed command bus: one dispatch module and one bus per hosted context
   // whose request records have a handler.  Built ahead of the workflows file,
   // whose `send` dispatches through these entries.
-  const dispatchFiles = contexts.map((ctx) => ({
-    ctx,
-    dispatch: buildContextDispatchFile(
-      ctx,
-      contexts,
-      resourceSourceTypes,
-      usingMikro,
-      hatchHost,
-      databaseOfContext(ctx.name),
-    ),
-  }));
   // The database a sent record's context keeps its state in, on a deployable
   // with several: a send from a workflow on another database goes there by
   // itself (`sendDelivery` → `own-database`).
@@ -1603,21 +1592,54 @@ export function generateTypeScriptForContexts(
     return database === undefined ? {} : { database };
   };
   const sentRecords = new Map<string, SentRecord>();
-  for (const { ctx, dispatch } of dispatchFiles) {
-    for (const e of dispatch?.entries ?? []) {
-      const payload = ctx.payloads.find((p) => p.name === e.record);
-      sentRecords.set(`${ctx.name}.${e.record}`, {
-        module: dispatchModule(ctx.name),
-        fn: e.fn,
-        usesUser: e.usesUser,
-        fields: payload?.fields ?? [],
-        ...databaseOfRecord(ctx.name),
-        resultTs: (() => {
-          const returnType = handlerFor(ctx, e.record)?.returnType;
-          return returnType ? structuralResultTs(returnType, ctx.payloads) : undefined;
-        })(),
-      });
-    }
+  const recordEntry = (
+    ctx: EnrichedBoundedContextIR,
+    record: string,
+    fn: string,
+    usesUser: boolean,
+  ): void => {
+    const payload = ctx.payloads.find((p) => p.name === record);
+    const returnType = handlerFor(ctx, record)?.returnType;
+    sentRecords.set(`${ctx.name}.${record}`, {
+      module: dispatchModule(ctx.name),
+      fn,
+      usesUser,
+      fields: payload?.fields ?? [],
+      ...databaseOfRecord(ctx.name),
+      ...(payload?.kind === "query" ? { query: true } : {}),
+      ...(returnType ? { resultTs: structuralResultTs(returnType, ctx.payloads) } : {}),
+    });
+  };
+  // A handler sends queries, so a dispatch entry's body names other entries,
+  // and takes the caller's user when one it sends does.  Query sends form no
+  // cycle (`loom.query-send-cycle`), so the rounds settle.
+  for (const ctx of contexts)
+    for (const b of busEntries(ctx))
+      if (b.handler.form !== "workflow-create")
+        recordEntry(ctx, b.record, `dispatch${b.record}`, false);
+  const buildDispatchFiles = () =>
+    contexts.map((ctx) => ({
+      ctx,
+      dispatch: buildContextDispatchFile(
+        ctx,
+        contexts,
+        resourceSourceTypes,
+        usingMikro,
+        hatchHost,
+        databaseOfContext(ctx.name),
+        sentRecords,
+      ),
+    }));
+  let dispatchFiles = buildDispatchFiles();
+  for (let changed = true; changed; ) {
+    changed = false;
+    for (const { ctx, dispatch } of dispatchFiles)
+      for (const e of dispatch?.entries ?? []) {
+        if (sentRecords.get(`${ctx.name}.${e.record}`)?.usesUser === e.usesUser) continue;
+        recordEntry(ctx, e.record, e.fn, e.usesUser);
+        changed = true;
+      }
+    if (changed) dispatchFiles = buildDispatchFiles();
   }
   // A record whose one catcher is a workflow `create` dispatches by starting
   // the workflow: its `dispatch<Record>` lives beside the workflow routes.

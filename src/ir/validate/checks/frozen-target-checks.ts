@@ -216,6 +216,17 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
           source: `${ctx.name}/${h.name}`,
         })),
   },
+  "send:query@handler": {
+    label: "a query sent from a command or query handler",
+    backend: (ctx) =>
+      [...ctx.commandHandlers, ...(ctx.queryHandlers ?? [])]
+        .filter((h) => sendsIn(h.statements).length > 0)
+        .map((h) => ({
+          what: `handler '${ctx.name}.${h.name}' (its \`send\`)`,
+          source: `${ctx.name}/${h.name}`,
+          origin: h.origin,
+        })),
+  },
   "route:workflowStart@api": {
     label: "a `send` route that starts a workflow (a record a workflow `create` catches)",
     backend: (ctx, sys, d) =>

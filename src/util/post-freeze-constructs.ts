@@ -158,6 +158,8 @@ export type PostFreezeConstruct =
    *  `create`: the send starts that workflow (`workflowStartFor`,
    *  `src/ir/plan/workflow-start.ts`). */
   | "send:workflowStart@workflow"
+  /** A `send` of a query from a command or query handler. */
+  | "send:query@handler"
   /** A `route … send <Ctx>.<Record>` whose record a workflow `create`
    *  catches, at a path other than that workflow's own command route: the
    *  route starts the workflow (`routedStart`, `src/ir/plan/route-handler.ts`). */
@@ -240,6 +242,7 @@ export const POST_FREEZE_CONSTRUCTS: readonly PostFreezeConstruct[] = [
   "type:bytes@record",
   "ref:unchecked@aggregate",
   "send:workflowStart@workflow",
+  "send:query@handler",
   "route:workflowStart@api",
   "expr:snapshot@body",
   "member:observe@aggregate",

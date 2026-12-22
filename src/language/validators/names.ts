@@ -44,7 +44,6 @@ import { CHANGES_FN, SNAPSHOT_FN, TYPE_NAME_FN } from "../../util/snapshot-names
 import { DURATION_UNITS } from "../../util/temporal.js";
 import { builtinsUsedIn, contextMembers } from "../builtin-libraries.js";
 import type { DddServices } from "../ddd-module.js";
-import { RATE_LIMITED_FN } from "../rate-limit.js";
 import {
   type BoundedContext,
   isBoundedContext,
@@ -55,6 +54,7 @@ import {
   type Model,
   type NameRef,
 } from "../generated/ast.js";
+import { RATE_LIMITED_FN } from "../rate-limit.js";
 import { stdFunctions } from "../stdlib.js";
 import { modelContents } from "./model-contents.js";
 
