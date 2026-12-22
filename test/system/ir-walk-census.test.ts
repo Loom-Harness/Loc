@@ -732,6 +732,10 @@ const SELECTS_FROM_COMPLETE_SET = {
 } as const;
 
 const WAIVERS: Record<string, Waiver> = {
+  "src/ir/enrich/mask-taint.ts#readsOf": {
+    standing:
+      "a `walkExprDeep` visitor — every node is reached by the walk; the chain only picks out the kinds that name a member whose value can be copied (a ref, a member read, a call into a body that answers one)",
+  },
   "src/ir/enrich/exists-reads.ts#go": {
     standing:
       "a rewrite that replaces `this`, bare fields, the key and the deny sentinel and recurses into every other kind through `mapExprChildren`, which is exhaustive and never-checked — no child is skipped",
