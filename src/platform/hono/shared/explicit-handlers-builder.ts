@@ -2650,7 +2650,7 @@ ${imports.join("\n")}
 ${contract.decl}
 
 ${sig} {
-  throw new NotImplementedError(${JSON.stringify(throwMsg)});
+  throw new ${T.NotImplementedError}(${JSON.stringify(throwMsg)});
 }
 `;
 }
