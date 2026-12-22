@@ -1,4 +1,5 @@
-import { spellMarkers } from "../../../generator/_imports/symbol.js";
+import { ref, spellMarkers } from "../../../generator/_imports/symbol.js";
+import { tsImportSlot, tsNamed } from "../../../generator/_imports/ts.js";
 import { numericEncode } from "../../../generator/_numeric/target.js";
 import { renderHonoLogCall, renderHonoStoreLogCall } from "../../../generator/_obs/render-hono.js";
 import {
@@ -140,6 +141,12 @@ function mikroFoldScope(
   const across = foldRungTest(rungs);
   return across === undefined ? terms : [`...(${across} ? {} : { ${terms.join(", ")} })`];
 }
+
+/** The MikroORM entity a folded row is stored as.  A reference, not a name: the
+ *  module exports the row's own `<P>Row` type beside it, and the import
+ *  finalizer aliases the entity where the two meet. */
+const rowEntity = (p: ProjectionIR): string =>
+  ref(tsNamed(barrel("entities"), mikroProjectionRowClass(p)));
 
 /** The `db` handle's TS type in an emitted projection function signature —
  *  `EntityManager` under the MikroORM adapter (`persistence: mikroorm`), the
@@ -290,7 +297,7 @@ export function buildProjectionsFile(
   // generated `<Proj>Row` entities via the EntityManager (db/entities.ts); the
   // default Drizzle branch selects/inserts the `<Proj>` table (db/schema.ts).
   const persistenceImports = usingMikro
-    ? [`import { ${folded.map(mikroProjectionRowClass).join(", ")} } from "${barrel("entities")}";`]
+    ? [tsImportSlot(barrel("entities"))]
     : [
         'import type { NodePgDatabase } from "drizzle-orm/node-postgres";',
         `import * as schema from "${barrel("schema")}";`,
@@ -397,18 +404,27 @@ function emitStateHelpers(
   const tenancy = foldTenancyFor(p);
   const tenantCol = tenancy ? foldTenantColumns(tenancy).tenant.field : undefined;
   const tenantParam = tenantCol ? [`  tenant: string,`] : [];
+  // The fold seeds every field it holds, so a handler body reads those as their
+  // declared non-null type though the row types the column nullable (the same
+  // narrowing `<T>Row` applies to a read).
+  const keys = p.stateFields
+    .filter((f) => foldRowHoldsValue(f) && !isFlattenedValueObject(f.type, ctx))
+    .map((f) => JSON.stringify(f.name))
+    .join(" | ");
+  const held = (row: string): string =>
+    keys === "" ? row : `Omit<${row}, ${keys}> & { [K in ${keys}]-?: NonNullable<(${row})[K]> }`;
   if (usingMikro) {
-    const rowClass = mikroProjectionRowClass(p);
+    const rowClass = rowEntity(p);
     const where = tenantCol ? `{ ${corr}: key, ${tenantCol}: tenant }` : `{ ${corr}: key }`;
     return [
-      `type ${T}State = ${rowClass};`,
+      `type ${T}State = ${held(rowClass)};`,
       `async function load${T}(`,
       `  db: ${dbType},`,
       `  key: string,`,
       ...tenantParam,
       `): Promise<${T}State | undefined> {`,
       `  const row = await db.findOne(${rowClass}, ${where});`,
-      `  return row ?? undefined;`,
+      `  return (row ?? undefined) as ${T}State | undefined;`,
       `}`,
       `async function save${T}(db: ${dbType}, state: ${T}State): Promise<void> {`,
       `  await db.upsert(${rowClass}, state);`,
@@ -420,19 +436,8 @@ function emitStateHelpers(
     ? `${TS.and}(${TS.eq}(${table}.${corr}, key), ${TS.eq}(${table}.${tenantCol}, tenant))`
     : `${TS.eq}(${table}.${corr}, key)`;
   const target = tenantCol ? `[${table}.${tenantCol}, ${table}.${corr}]` : `${table}.${corr}`;
-  // The fold seeds every field it holds, so a handler body reads those as their
-  // declared non-null type though the insert row types the column optional and
-  // nullable (the same narrowing `<T>Row` applies to a read).
-  const ins = `typeof ${table}.$inferInsert`;
-  const held = p.stateFields
-    .filter((f) => foldRowHoldsValue(f) && !isFlattenedValueObject(f.type, ctx))
-    .map((f) => JSON.stringify(f.name));
-  const stateType =
-    held.length === 0
-      ? ins
-      : `Omit<${ins}, ${held.join(" | ")}> & { [K in ${held.join(" | ")}]-?: NonNullable<(${ins})[K]> }`;
   return [
-    `type ${T}State = ${stateType};`,
+    `type ${T}State = ${held(`typeof ${table}.$inferInsert`)};`,
     `async function load${T}(`,
     `  db: ${dbType},`,
     `  key: string,`,
@@ -504,9 +509,7 @@ function emitFoldHandler(
     ...(cols ? [`${cols.tenant.field}: __tenant`] : []),
     ...seeds.flatMap((sd) => sd.entries),
   ].join(", ");
-  const allocate = usingMikro
-    ? `Object.assign(new ${mikroProjectionRowClass(p)}(), { ${seed} })`
-    : `{ ${seed} }`;
+  const allocate = usingMikro ? `Object.assign(new ${rowEntity(p)}(), { ${seed} })` : `{ ${seed} }`;
   const out = [
     `export async function fold${h.event}Into${T}(`,
     `  ${database === undefined ? "db" : "__given"}: ${projDbType(usingMikro)},`,
@@ -854,7 +857,7 @@ function emitProjectionReaders(
   operatingScope = false,
 ): string[] {
   const table = `schema.${N.stem(plural(p.name))}`;
-  const rowClass = mikroProjectionRowClass(p);
+  const rowClass = rowEntity(p);
   const corr = p.correlationField;
   const instants = rawInstantFields(p.wireShape);
   const decimals = rawDecimalFields(p.wireShape);

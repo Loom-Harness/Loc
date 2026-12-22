@@ -195,23 +195,6 @@ export const KNOWN_FAILURES: readonly KnownFailure[] = [
 
   // ── Node on MikroORM: the behavioural corpus ───────────────────────────
   {
-    issue: "#7799",
-    what: "a folded projection exports a row type named like the entity it imports",
-    error: /host\/projections\.ts:\d+ TS2440 .*Row'/,
-    cells: [
-      "corpus/{acronym-names,channels-broker-projection,channels-broker-relay-fold,delivered-event,ephemeral-listeners}",
-      "corpus/{event-org,mask-reads,multitenancy,projection,projection-explicit-dispatcher}",
-      "corpus/{projection-fold-initial-values,projection-fold-isolation,projection-fold-statements}",
-      "corpus/{projection-implicit-sub,projection-valueobject-row,read-gates,shareable}",
-    ],
-  },
-  {
-    issue: "#7934",
-    what: "a fold reads a seeded count off a row that types it nullable",
-    error: /(?:host\/projections|routes)\.ts:\d+ TS18047 /,
-    cells: ["corpus/{event-org,mask-reads,multitenancy,projection-fold-statements}"],
-  },
-  {
     issue: "#7931",
     what: "a repository read types a `money` or `decimal` parameter as a string",
     error:
