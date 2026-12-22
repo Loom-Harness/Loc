@@ -6768,9 +6768,13 @@ system S {
   "loom.workflow-name-collision": repoOnly(`    aggregate Thing has crud { name: string }
     workflow Thing { create(n: string) { precondition n.length > 0 } }`),
   "loom.workflow-param-unused": repoOnly(`    aggregate Claim has crud { reference: string }
+    command FileClaim { reference: string }
+    commandHandler FileClaimHandler(cmd: FileClaim) {
+      let c = Claim.create(reference: cmd.reference)
+    }
     workflow file {
       create(reference: string, notes: string) {
-        let c = Claim.create(reference: reference)
+        send FileClaim { reference: reference }
       }
     }`),
   // A `remove` is the aggregate's destroy; an aggregate with none has no delete.
