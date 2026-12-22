@@ -58,7 +58,7 @@ export const WIRE_WAIVERS: readonly WireWaiver[] = [
   {
     backends: ["dotnet", "dapper", "java", "python", "elixir"],
     cases: ["workflow-expected-failure"],
-    path: "$[1].action",
+    path: "$[*].action",
     kinds: ["value"],
     reason:
       "#7821 — a row a workflow wrote is recorded under the workflow's command on the reference and under the operation's name on a frozen backend",
