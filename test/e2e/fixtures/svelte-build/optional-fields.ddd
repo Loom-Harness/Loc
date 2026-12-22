@@ -101,3 +101,7 @@ system OptFields {
     port: 3001
   }
 }
+
+language Domain {
+  term Project { plural: Projects }
+}

@@ -120,3 +120,10 @@ system InventorySystem {
   }
   deployable webApp { platform: web design: mantine targets: api ui: WebApp port: 3001 }
 }
+
+language Domain {
+  term Warehouse { plural: Warehouses }
+  term Stock { plural: Stocks }
+  term recordReservation { plural: recordReservations }
+  term ReservationTracker { plural: ReservationTrackers }
+}

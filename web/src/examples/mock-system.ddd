@@ -48,3 +48,7 @@ system MockedCatalog {
     expect(read.sku).toBe("WIDGET-1")
   }
 }
+
+language Domain {
+  term Product { plural: Products }
+}

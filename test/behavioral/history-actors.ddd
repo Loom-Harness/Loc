@@ -88,3 +88,9 @@ system HistoryActors {
     tenant: user.tenantId
   }
 }
+
+language Domain {
+  term Org { plural: Orgs }
+  term Member { plural: Members }
+  term Account { plural: Accounts }
+}

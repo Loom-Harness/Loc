@@ -43,3 +43,7 @@ system P {
     auth: required
   }
 }
+
+language Domain {
+  term Thing { plural: Things }
+}

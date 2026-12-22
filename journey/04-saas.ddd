@@ -134,3 +134,9 @@ system Todo {
     auth: ui
   }
 }
+
+language Domain {
+  term Organization { plural: Organizations }
+  term Project { plural: Projects }
+  term Task { plural: Tasks }
+}

@@ -35,3 +35,7 @@ system MultiFileStore {
     serves: CatalogApi
   }
 }
+
+language Domain {
+  term Product { plural: Products }
+}
