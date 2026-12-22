@@ -15,6 +15,10 @@ the runner's RSS.
 - **api** — the generated `e2e/<Sys>.e2e.test.ts` (from `test e2e "…"
   against <node backend>`), dispatched straight into `app.fetch`.
   (`run.mjs`)
+- **leaks** — the attack sweep over the same booted node apps: every route,
+  as every caller who must not see or change what is behind it
+  (`run-leaks.mjs`, `leaks/`, `known-leaks.json`; `docs/conformance.md` →
+  "The attack sweep").
 - **unit** — the generated pure-domain `*.test.ts` (from aggregate
   `test "…"` blocks). (`run.mjs`)
 - **ui** — the generated `*.ui.spec.ts` (from `test e2e "…" against
