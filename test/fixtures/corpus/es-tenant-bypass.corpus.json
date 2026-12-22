@@ -1,0 +1,41 @@
+{
+  "title": "A retrieval over a tenant-scoped event-sourced aggregate honours `ignoring tenantOwned`, and the same read without it keeps the caller's own streams",
+  "doc": "tenancy",
+  "backends": "ALL",
+  "behavioural": {
+    "xfail": {
+      "dapper": {
+        "issue": "#7859",
+        "expect": "fail",
+        "tests": {
+          "a bypassing retrieval reads every tenant's streams": "expected 2 to be 1"
+        },
+        "reason": "a frozen backend's retrieval over a tenant event stream applies no tenant filter at all (cross-tenant read)"
+      },
+      "dotnet": {
+        "issue": "#7859",
+        "expect": "fail",
+        "tests": {
+          "a bypassing retrieval reads every tenant's streams": "expected 2 to be 1"
+        },
+        "reason": "a frozen backend's retrieval over a tenant event stream applies no tenant filter at all (cross-tenant read)"
+      },
+      "elixir": {
+        "issue": "#7860",
+        "expect": "fail",
+        "tests": {
+          "a bypassing retrieval reads every tenant's streams": "expected 1 to be 2"
+        },
+        "reason": "a frozen backend's retrieval over a tenant event stream ignores `ignoring` (over-scoped)"
+      },
+      "python": {
+        "issue": "#7860",
+        "expect": "fail",
+        "tests": {
+          "a bypassing retrieval reads every tenant's streams": "expected 1 to be 2"
+        },
+        "reason": "a frozen backend's retrieval over a tenant event stream ignores `ignoring` (over-scoped)"
+      }
+    }
+  }
+}

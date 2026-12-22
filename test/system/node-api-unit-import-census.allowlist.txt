@@ -347,6 +347,11 @@ error-codes.ddd d/shop-api/routes.ts repository shop/category.repository
 error-codes.ddd d/shop-api/routes.ts repository shop/product.repository
 error-codes.ddd d/shop-api/routes.ts repository shop/ticket.repository
 error-codes.ddd d/shop-api/ticket.routes.ts repository shop/ticket.repository
+es-tenant-bypass.ddd d/orders-api/order.routes.ts repository orders/order.repository
+es-tenant-bypass.ddd d/orders-api/organization.routes.ts repository accounts/organization.repository
+es-tenant-bypass.ddd d/orders-api/routes.ts host-schema host/schema
+es-tenant-bypass.ddd d/orders-api/routes.ts repository accounts/organization.repository
+es-tenant-bypass.ddd d/orders-api/routes.ts repository orders/order.repository
 event-org.ddd d/core-api/invoice.routes.ts repository billing/invoice.repository
 event-org.ddd d/core-api/org.routes.ts repository billing/org.repository
 event-org.ddd d/core-api/plan.routes.ts repository billing/plan.repository

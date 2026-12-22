@@ -413,10 +413,7 @@ function present(claim: ExprIR): ExprIR {
 /** A principal substituted into a gate: `isSystem` as given and, with
  *  `claimsAbsent`, every presence test of an `authzTruth` result false (the
  *  system principal carries no claim).  Anything else stays as written. */
-function substituteSystem(
-  e: ExprIR,
-  as: { isSystem: boolean; claimsAbsent: boolean },
-): ExprIR {
+function substituteSystem(e: ExprIR, as: { isSystem: boolean; claimsAbsent: boolean }): ExprIR {
   const go = (x: ExprIR) => substituteSystem(x, as);
   if (e.kind === "paren") return paren(go(e.inner));
   if (e.kind === "unary" && e.op === "!") return notExpr(go(e.operand));

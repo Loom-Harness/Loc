@@ -125,7 +125,9 @@ export function buildEventSourcedRepositoryFile(
       scoped ? drizzleStreamScopeCall(agg, ctx, find) : undefined,
     ),
   );
-  const runMethods = eventLogRunMethods(agg, ctx);
+  const runMethods = eventLogRunMethods(agg, ctx, (bypass) =>
+    scoped ? streamLoadArg(agg, ctx, drizzleStreamScopeCall(agg, ctx, bypass)) : "",
+  );
   // `Repo.events(id)` — one page of a row's stored events, when a handler of
   // the context reads this aggregate's stream.
   const readsStream = eventStreamReadAggregates(ctx).has(agg.name);
@@ -405,6 +407,18 @@ function tenantMetaType(metadata: readonly StreamTenantMetadataField[]): string 
   return `{ ${metadata.map((m) => `${m.field}: string | null`).join("; ")} }`;
 }
 
+/** What a read passes `_loadAll` for the stream scope `scope`: nothing for the
+ *  unbypassed scope (the parameter default), `null` when `ignoring` drops
+ *  every restriction. */
+function streamLoadArg(
+  agg: EnrichedAggregateIR,
+  ctx: EnrichedBoundedContextIR,
+  scope: string,
+): string {
+  if (scope === drizzleStreamScopeCall(agg, ctx)) return "";
+  return scope === "undefined" ? "null" : scope;
+}
+
 function eventSourcedFindMethod(
   agg: EnrichedAggregateIR,
   find: FindIR,
@@ -412,14 +426,7 @@ function eventSourcedFindMethod(
   /** The find's stream-scope call when the stream is scoped. */
   scope?: string,
 ): string {
-  // The parameter default already is the unbypassed scope.
-  const load = `await this._loadAll(${
-    scope === undefined || scope === drizzleStreamScopeCall(agg, ctx)
-      ? ""
-      : scope === "undefined"
-        ? "null"
-        : scope
-  })`;
+  const load = `await this._loadAll(${scope === undefined ? "" : streamLoadArg(agg, ctx, scope)})`;
   const usesUser = findUsesCurrentUser(find);
   const baseParams = find.params.map((p) => `${N.binding(p.name)}: ${tsParamType(p.type)}`);
   const params = (usesUser ? [...baseParams, `currentUser: ${TT.User}`] : baseParams).join(", ");
