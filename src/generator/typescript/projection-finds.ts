@@ -35,13 +35,18 @@ const N = DOMAIN_NAMES.ts;
 /** The synthesised repository finds for every query-time projection in `ctx`
  *  sourced from the aggregate named `aggName`, in declaration order. */
 export function synthProjectionFinds(aggName: string, ctx: EnrichedBoundedContextIR): FindIR[] {
-  const sources = new Set([aggName]);
-  for (const base of ctx.aggregates) {
-    const variants = polymorphicReadFor(base, ctx.aggregates)?.variants ?? [];
-    if (variants.some((v) => v.aggregate === aggName)) sources.add(base.name);
-  }
+  const bases = new Set<string | undefined>(
+    ctx.aggregates
+      .filter((base) =>
+        polymorphicReadFor(base, ctx.aggregates)?.variants.some((v) => v.aggregate === aggName),
+      )
+      .map((base) => base.name),
+  );
   return (ctx.projections ?? [])
-    .filter((p) => isQueryTimeProjection(p) && sources.has(p.query?.source ?? ""))
+    .filter(
+      (p) =>
+        isQueryTimeProjection(p) && (p.query?.source === aggName || bases.has(p.query?.source)),
+    )
     .map((p) => ({
       ...PLAIN_FIND_FLAGS,
       name: N.stem(p.name),

@@ -118,6 +118,11 @@ const RENDERERS: Readonly<
  *  home context, so a projection reading an aggregate of a sibling context is
  *  read through the wrong repository.  Moving them is the held half. */
 const SINGLE_WAIVERS: Readonly<Record<string, Waiver>> = {
+  "src/generator/typescript/projection-finds.ts": {
+    deferred: "matches the source by name in the projection's own context, not its home context",
+    reviewUntil: "2027-03-31",
+    blockedBy: "#6375",
+  },
   "src/generator/dotnet/index.ts": {
     deferred: "matches the source by name in the projection's own context, not its home context",
     reviewUntil: "2027-03-31",
