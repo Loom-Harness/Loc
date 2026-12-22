@@ -55,13 +55,13 @@ describe("transactional outbox emission (retention: log)", () => {
     // The fixture's channel is `delivery: broadcast`, so the in-process leg
     // rides through the realtime tee (durable events reach SSE via the relay).
     expect(idx).toContain(
-      "events: DomainEventDispatcher = createOutboxDispatcher(db, realtimeTee(createInProcessDispatcher(db, { isolateReactorFailures: true }))),",
+      "events: DomainEventDispatcher = createOutboxDispatcher(db, realtimeTee(createInProcessDispatcher(db, { isolateReactorFailures: true, raise: (self) => createOutboxDispatcher(db, realtimeTee(self)) }))),",
     );
     const boot = files.get("host/boot.ts") ?? "";
     // Absence: nothing on this boot reads a shared dispatcher instance.
     expect(boot).not.toContain("const inProcessEvents");
     expect(boot).toContain(
-      "const stopOutboxRelay = startOutboxRelay(db, (handle) => realtimeTee(createInProcessDispatcher(handle)));",
+      "const stopOutboxRelay = startOutboxRelay(db, (handle) => realtimeTee(createInProcessDispatcher(handle, { raise: raisedOn(handle) })));",
     );
     expect(boot).toContain("stopOutboxRelay();");
   });
@@ -74,7 +74,7 @@ describe("transactional outbox emission (retention: log)", () => {
     expect(nodeFile(files, "db/schema.ts") ?? "").toContain("_outbox");
     expect(files.get("host/workflows.ts") ?? "").toContain("createOutboxDispatcher");
     expect(files.get("host/app.ts") ?? "").toContain(
-      "events: DomainEventDispatcher = createOutboxDispatcher(db, realtimeTee(createInProcessDispatcher(db, { isolateReactorFailures: true }))),",
+      "events: DomainEventDispatcher = createOutboxDispatcher(db, realtimeTee(createInProcessDispatcher(db, { isolateReactorFailures: true, raise: (self) => createOutboxDispatcher(db, realtimeTee(self)) }))),",
     );
     expect(files.get("host/boot.ts") ?? "").toContain("startOutboxRelay");
   });
