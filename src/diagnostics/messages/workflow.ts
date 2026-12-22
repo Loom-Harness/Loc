@@ -12,6 +12,9 @@ import { didYouMean, type MessageEntry } from "./_shared.js";
 export const segments = ["workflow", "command", "async", "missing", "canonical"] as const;
 
 export const messages = {
+  "loom.command-sensitive-result": (p: { command: unknown; field: unknown }) =>
+    `command '${p.command}' returns the \`sensitive\` field '${p.field}', and a command's result is ` +
+    `stored to answer a repeat of the request. Return the id and let the caller read the record.`,
   // ----------------------------------------------------------------------
   // src/language/validators/builder-call.ts
   // ----------------------------------------------------------------------
@@ -360,6 +363,11 @@ export const messages = {
     `workflow '${p.name}': '${p.aggName}.create(...)' references unknown aggregate '${p.aggName}'.`,
   "loom.workflow-create-missing-field": (p: { name: unknown; aggName: unknown; r: unknown }) =>
     `workflow '${p.name}': '${p.aggName}.create(...)' is missing required field '${p.r}'.`,
+  "loom.workflow-create-missing-field#handler": (p: {
+    name: unknown;
+    aggName: unknown;
+    r: unknown;
+  }) => `handler '${p.name}': '${p.aggName}.create(...)' is missing required field '${p.r}'.`,
   "loom.workflow-create-unknown-field": (p: {
     name: unknown;
     aggName: unknown;

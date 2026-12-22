@@ -58,6 +58,7 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { withoutBaseReadRoutes } from "../../src/ir/plan/base-reads.js";
 import { contextOperations } from "../../src/ir/plan/repo-polymorphic.js";
 import { resolveRoute } from "../../src/ir/plan/route-handler.js";
 import type { BoundedContextIR, LoomModel } from "../../src/ir/types/loom-ir.js";
@@ -360,8 +361,9 @@ function censusOf(model: LoomModel): Census {
       const ctxs = sys.subdomains
         .flatMap((sd) => sd.contexts)
         .filter((c) => d.contextNames.includes(c.name));
-      for (const api of apisServedBy(d, sys.apis)) {
-        for (const route of api.routes) {
+      for (const written of apisServedBy(d, sys.apis)) {
+        // A base read's route is the base reader's, which the derived pass lists.
+        for (const route of withoutBaseReadRoutes(written, ctxs).routes) {
           // An unresolved target is `loom.route-handler-unresolved`'s problem.
           const resolved = resolveRoute(route, ctxs);
           if (!resolved) continue;

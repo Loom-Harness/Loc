@@ -17,6 +17,7 @@ import type {
   ContainmentIR,
   DerivedIR,
   EntityPartIR,
+  ExprIR,
   FieldIR,
   FunctionIR,
   InvariantIR,
@@ -26,6 +27,7 @@ import type {
   TypeIR,
 } from "../../../ir/types/loom-ir.js";
 import { aggregateUsesMoney } from "../../../ir/types/loom-ir.js";
+import { isConstantDefault } from "../../../ir/util/constant-default.js";
 import { directParentName } from "../../../ir/util/containment-parent.js";
 import { disallowedDetail } from "../../../ir/util/denial-detail.js";
 import { readsRepository } from "../../../ir/util/in-app-exists.js";
@@ -39,6 +41,7 @@ import {
 import { stmtHasProv } from "../../../ir/util/prov-id.js";
 import { enumPool, valueObjectPool } from "../../../ir/util/reachable-types.js";
 import { serverInitSeed } from "../../../ir/util/server-init-seed.js";
+import { walkExprDeep } from "../../../ir/util/walk.js";
 import { runtimeTableStore } from "../../../util/builtin-aggregates.js";
 import { lines } from "../../../util/code-builder.js";
 import { lowerFirst } from "../../../util/naming.js";
@@ -64,6 +67,7 @@ import {
 } from "../render-stmt.js";
 import { refsTsSymbol, T, TT } from "../ts-symbols.js";
 import { tsRuleParams } from "../wire-policy-ts.js";
+import { type PrincipalSeed, principalSeeds, stampReflectLines } from "./audit-stamp.js";
 import { observerMethodLines, observersUseCurrentUser } from "./observe.js";
 import { renderToSnapshot } from "./snapshot.js";
 
@@ -121,6 +125,8 @@ interface EntityShape {
    *  private body method then take a trailing `currentUser` argument, as an
    *  operation method does. */
   createUsesUser: boolean;
+  /** Principal-valued `onCreate` stamps, for the factory to seed. */
+  principalSeeds?: PrincipalSeed[];
   contains: ContainmentIR[];
   derived: DerivedIR[];
   invariants: InvariantIR[];
@@ -261,7 +267,8 @@ export function renderAggregate(
       }),
       hasProv ? `import { type ProvLineage } from "${NODE_MODULES.provenance}";` : null,
       hasDomainTrace ? `import { requestLog } from "${obsModule("als")}";` : null,
-      usesUser ? tsImportSlot(authModule("user-types")) : null,
+      refsTsSymbol(body, "requestContext") ? tsImportSlot(obsModule("als")) : null,
+      usesUser || refsTsSymbol(body, "User") ? tsImportSlot(authModule("user-types")) : null,
       "",
       rawBody,
     ) + "\n\n"
@@ -311,7 +318,8 @@ function rootShape(a: AggregateIR): EntityShape {
       ? a.fields.find((f) => f.name === ROW_VERSION_FIELD)?.name
       : undefined,
     // An observer body never assigns, so it has no provenance write to trace.
-    observerMethods: observerMethodLines(a, false),
+    observerMethods: [...stampReflectLines(a), ...observerMethodLines(a, false)],
+    principalSeeds: principalSeeds(a),
   };
 }
 
@@ -375,6 +383,27 @@ function serverInitSeedExpr(t: TypeIR): string {
       return isGuid(t) ? '""' : "null";
   }
 }
+
+/** A default the factory can evaluate with no runtime context: a constant, or
+ *  a value object / list built from constants. */
+function isConstantConstruction(root: ExprIR): boolean {
+  let constant = true;
+  walkExprDeep(root, (x) => {
+    if (isConstantDefault(x) || CONSTRUCTION_KINDS.has(x.kind)) return;
+    if (x.kind === "call" && x.callKind === "value-object-ctor") return;
+    constant = false;
+  });
+  return constant;
+}
+
+/** The expression kinds that only assemble their children. */
+const CONSTRUCTION_KINDS: ReadonlySet<ExprIR["kind"]> = new Set([
+  "new",
+  "object",
+  "list",
+  "paren",
+  "unary",
+]);
 
 function isGuid(t: TypeIR): boolean {
   const base = t.kind === "optional" ? t.inner : t;
@@ -898,7 +927,37 @@ function renderEntity(
       renderTsExpr(f.default),
     ]),
   );
+  // A principal-valued `onCreate` stamp is known before the create body runs,
+  // and the body (and the events it emits) reads the field, so the factory
+  // seeds it from the request principal.  Persist-time stamping writes the
+  // same value.  Without a create body the seed only matters for a field with
+  // no type-correct placeholder of its own (a non-optional `X id`).
+  const principalInit = new Map<string, string>();
+  let principalUsesUser = false;
+  if (e.isRoot && e.hasCreate && !e.eventSourced) {
+    for (const s of e.principalSeeds ?? []) {
+      const f = e.fields.find((x) => x.name === s.field);
+      if (!f || createInputNames.has(f.name)) continue;
+      const placeholder = f.optional ? "null" : serverInitSeedExpr(f.type);
+      if (e.createBody.length === 0 && !(placeholder === "null" && !f.optional)) continue;
+      const fallback =
+        placeholder === "null" && !f.optional
+          ? `(null as unknown as ${renderTsType(f.type)})`
+          : placeholder;
+      if (s.actorId) {
+        principalInit.set(
+          f.name,
+          `(${T.requestContext}()?.actorId ?? ${fallback}) as ${renderTsType(f.type)}`,
+        );
+      } else {
+        principalUsesUser = true;
+        principalInit.set(f.name, `(currentUser ? ${s.expr} : undefined) ?? ${fallback}`);
+      }
+    }
+  }
   const fieldInit = (f: FieldIR): string => {
+    const principal = principalInit.get(f.name);
+    if (principal !== undefined) return principal;
     if (createInputNames.has(f.name)) {
       const dflt = factoryDefault(f);
       // `??`, not `||`: a caller passing an explicit `0`/`""`/`false` must keep
@@ -910,6 +969,9 @@ function renderEntity(
     // A DECLARED default wins — it is a construction rule the server owns.
     const seeded = defaultSeeds.get(f.name);
     if (seeded !== undefined) return seeded;
+    // A constant built from constants (`Decision { code: Pending }`, a list of
+    // literals) is a construction rule too.
+    if (f.default && isConstantConstruction(f.default)) return renderTsExpr(f.default);
     // Otherwise: an optional field may simply be null; a non-optional one is
     // server-stamped (e.g. a `datetime managed` placement timestamp) and needs
     // a type-correct seed so the all-fields ctor state literal type-checks —
@@ -1040,6 +1102,13 @@ function renderEntity(
             ].join("; ")} }${e.createUsesUser ? `, currentUser: ${TT.User}` : ""}`,
             e.name,
           ),
+          // The factory takes the principal when the body reads it; otherwise
+          // the stamps read the ambient one.
+          ...(principalUsesUser && !e.createUsesUser
+            ? [
+                `    const currentUser = (${T.requestContext}()?.currentUser ?? null) as ${TT.User} | null;`,
+              ]
+            : []),
           `    ${createBodyName ? "const inst = " : "return "}${newSelfCallee}({`,
           `      id: ${T.Ids}.new${e.name}Id(),`,
           ...e.fields.map((f) => `      ${f.name}: ${fieldInit(f)},`),

@@ -13,6 +13,7 @@ import {
   validateUnservedApis,
 } from "./checks/api-checks.js";
 import { validateAppendOnlyWrites } from "./checks/append-only-checks.js";
+import { validateBaseReads } from "./checks/base-read-checks.js";
 import {
   validateApplierBodies,
   validatePartConstructionOwner,
@@ -86,6 +87,7 @@ import { validateResponseRecords } from "./checks/response-record-checks.js";
 import { validateSavePreconditions } from "./checks/save-precondition-checks.js";
 import { validateSensitiveFlow } from "./checks/sensitive-flow-checks.js";
 import {
+  validateSensitiveCommandResults,
   validateSensitiveServed,
   validateSensitivityCatalogue,
 } from "./checks/sensitivity-checks.js";
@@ -206,6 +208,7 @@ import { validateWithOrg } from "./checks/with-org-checks.js";
 import {
   validateBareListReads,
   validateEventChannelAmbiguous,
+  validateHandlerCreateCalls,
   validateHandlerInlineRepoCalls,
   validateWorkflows,
 } from "./checks/workflow-checks.js";
@@ -371,6 +374,7 @@ export function validateLoomModel(
     validateRelayTargetNotSubscribed(sys, diags);
     validatePagedQueryHandlerShape(sys, diags);
     validateAbstractProjectionSources(sys, diags);
+    validateBaseReads(sys, diags);
     validateColumnlessProjectionSources(sys, diags);
     validateDocumentAggregationFilters(sys, diags);
     validateCrossContextRepositoryProjections(sys, diags);
@@ -511,6 +515,7 @@ export function validateLoomModel(
     // `validateWorkflows`).
     validateHandlerInlineRepoCalls(c, diags);
     validateBareListReads(c, diags);
+    validateHandlerCreateCalls(c, diags);
     validateOptionalBindings(c, diags);
     // Ruling D1: a reactor's gates are evaluated against the system principal;
     // warn on one it can never satisfy.
@@ -575,6 +580,7 @@ export function validateLoomModel(
   // nothing else — the response DTO serves the value in cleartext.  Say so at
   // the declaration until the wire masking lands (M-T3.8 phases 2-4).
   validateSensitiveServed(loom, diags);
+  validateSensitiveCommandResults(loom, diags);
   validateSensitivityCatalogue(loom, diags);
   // Explicit transport bindings (unfoldable-api-derivation.md, Layer 4): every
   // `route ... -> Context.Handler` target must resolve.  Whole-model (routes are

@@ -320,7 +320,8 @@ export function validatePagedQueryHandlerShape(sys: SystemIR, diags: LoomDiagnos
           // abstract one lists in memory or through its base.
           const agg = c.aggregates.find((a) => a.name === run.aggName);
           if (!agg || pagedListIsSingleTable(agg)) continue;
-          // A `sharedTable` subtype pages too (enrichment pages its `all`),
+          // A `sharedTable` subtype pages too (enrichment pages its `all`), as does
+          // an abstract base (its reader merges the subtypes and pages),
           // where no frozen backend would newly render it: a frozen one drops
           // the handler `handlers` wrote.
           const dropsOnFrozen = macroNameOf(h.origin) === "handlers";
@@ -329,7 +330,8 @@ export function validatePagedQueryHandlerShape(sys: SystemIR, diags: LoomDiagnos
             ?.finds.find((f) => f.name === "all");
           const pagedSubtype =
             !!agg.extendsAggregate && !!listRead?.returnType && !!pagedReturn(listRead.returnType);
-          if (pagedSubtype && (dropsOnFrozen || !frozenHosts(sys, c.name))) continue;
+          if ((pagedSubtype || agg.isAbstract) && (dropsOnFrozen || !frozenHosts(sys, c.name)))
+            continue;
           diags.push({
             severity: "error",
             code: "loom.paged-list-unsupported",

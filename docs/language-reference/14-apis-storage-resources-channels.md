@@ -362,6 +362,19 @@ deployable ordersSvc { platform: node  contexts: [Ordering]  serves: [A, B]  …
 
 An `api` that **no** backend deployable lists in `serves:` is dead — nothing mounts its routes or pins its contract — and raises the warning **`loom.api-unserved`** naming the api and the backends that could serve it. It stays quiet for a system with no deployables at all (a domain-only model), and for an api a `resource { kind: api, use: … }` binds, which already fails with `loom.resource-api-unserved`.
 
+### Request dedupe (`Idempotency-Key`)
+
+On `platform: node`, every command a deployable with a database serves is deduped when the request carries an `Idempotency-Key` header; no declaration is needed.
+
+| Repeat of a key | Answer |
+| --- | --- |
+| the same request | the first status and body; nothing runs again |
+| a different method, path, query or body | 422 |
+| another caller | 403 |
+| while the first is still running | 409 |
+
+A request without the header runs as usual. A 5xx answer releases the key, so a retry runs again. Keys are kept 24 hours. Because the result is stored, a command whose result carries a `sensitive(…)` field is refused (`loom.command-sensitive-result`): return the id and let the caller read the record. A frozen backend keeps the store only where another deployable calls its api.
+
 ## `storage`
 
 ```
