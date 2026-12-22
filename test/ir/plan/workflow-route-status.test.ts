@@ -6,11 +6,11 @@
 // declares, so a backend that moves onto the fact publishes the same set it
 // did before.
 
-import { callGates } from "../../../src/ir/plan/gate-ladder.js";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { opUnionResponses } from "../../../src/generator/_payload/union-wire.js";
+import { callGates } from "../../../src/ir/plan/gate-ladder.js";
 import { workflowRouteErrorStatuses } from "../../../src/ir/plan/index.js";
 import {
   referencedDeleteAnswer,
