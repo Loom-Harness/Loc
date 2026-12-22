@@ -108,8 +108,8 @@ export const KNOWN_FAILURES: readonly KnownFailure[] = [
   {
     issue: "#7794",
     what: "a value-object list has no storage under this shape",
-    error: /repository\.ts:\d+ TS(?:18004|2345|2353|2769) /,
-    cells: ["storage/{embedded,mikroorm}.{vo,voMoney,voNest}.list"],
+    error: /repository\.ts:\d+ TS(?:18004|2353|2769) /,
+    cells: ["storage/embedded.{vo,voMoney,voNest}.list"],
   },
 
   // ── Node: what an entry answers or receives ─────────────────────────────
@@ -210,17 +210,6 @@ export const KNOWN_FAILURES: readonly KnownFailure[] = [
     what: "a fold reads a seeded count off a row that types it nullable",
     error: /(?:host\/projections|routes)\.ts:\d+ TS18047 /,
     cells: ["corpus/{event-org,mask-reads,multitenancy,projection-fold-statements}"],
-  },
-  {
-    issue: "#7794",
-    what: "a value-object list is a required property of a row the insert does not give it",
-    error: /repository\.ts:\d+ TS2345 .*RequiredEntityData</,
-    cells: [
-      "corpus/{contained-part-removal,datetime-wire,decimal-call-reductions,empty-list-ternary}",
-      "corpus/{guarded-not-null,list-equality,money-ops,shadowed-runtime-names,vo-id-reference}",
-      "corpus/{value-collections,value-collection-copy,value-collection-invariants}",
-      "corpus/value-collection-op-param",
-    ],
   },
   {
     issue: "#7934",
