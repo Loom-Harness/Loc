@@ -33,6 +33,7 @@ import {
   effectivePermissions,
   isPrincipalPermissionsRead,
 } from "../../plan/effective-permissions.js";
+import { withChangeAuditAsAudited } from "../../plan/frozen-change-audit.js";
 import {
   readsEventStream,
   withoutScaffoldedHandlers,
@@ -855,7 +856,11 @@ export function validateFrozenTargets(
         for (const ctxName of d.contextNames) {
           const ctx = ctxByName.get(ctxName);
           if (!ctx) continue;
-          for (const use of row.backend(withoutScaffoldedHandlers(ctx, sys.apis), frozenSys, d)) {
+          for (const use of row.backend(
+            withChangeAuditAsAudited(withoutScaffoldedHandlers(ctx, sys.apis)),
+            frozenSys,
+            d,
+          )) {
             refuse(diags, row, use, d, `platform ${d.platform}`, liveBackends());
           }
         }

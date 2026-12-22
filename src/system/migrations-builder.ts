@@ -125,6 +125,7 @@ import {
   workflowStateTableName,
 } from "../util/naming.js";
 import { ROW_VERSION_COLUMN } from "../util/row-version.js";
+import { systemForSchema } from "./deployable-view.js";
 import {
   enumJsonPlaces,
   enumRenameKey,
@@ -2863,10 +2864,11 @@ export class MigrationSqlScopeError extends Error {
 export type MigrationDelta = Omit<MigrationsIR, "version">;
 
 export function buildMigrations(
-  sys: EnrichedSystemIR,
+  authored: EnrichedSystemIR,
   snapshots: SnapshotStore,
   options: BuildMigrationsOptions = {},
 ): MigrationDelta[] {
+  const sys = systemForSchema(authored);
   const allowDestructive = options.allowDestructive ?? false;
   const out: MigrationDelta[] = [];
   // Raw-sql scope pinning (M-T2.3): a block's sql steps run on the module its

@@ -17,12 +17,19 @@
 // frozen backend (`loom.target-frozen-unsupported`).
 
 import { contextForDeployable } from "../ir/enrich/builtin-hosting.js";
+import { withChangeAuditAsAudited } from "../ir/plan/frozen-change-audit.js";
 import { withoutScaffoldedHandlers, withScaffoldedApiDerived } from "../ir/plan/frozen-scaffold.js";
 import {
   scaffoldedQueryRoutes,
   withoutScaffoldedQueryReads,
 } from "../ir/plan/query-projection-reads.js";
-import type { ApiIR, BoundedContextIR, DeployableIR } from "../ir/types/loom-ir.js";
+import type {
+  ApiIR,
+  BoundedContextIR,
+  DeployableIR,
+  EnrichedSystemIR,
+  SystemIR,
+} from "../ir/types/loom-ir.js";
 import { factsFor } from "../platform/metadata.js";
 
 const isFrozen = (d: Pick<DeployableIR, "platform">): boolean =>
@@ -35,7 +42,25 @@ export function contextForEmission<C extends BoundedContextIR>(
   apis: readonly ApiIR[],
 ): C {
   const view = contextForDeployable(ctx, d);
-  return isFrozen(d) ? withoutScaffoldedHandlers(withoutScaffoldedQueryReads(view), apis) : view;
+  return isFrozen(d)
+    ? withChangeAuditAsAudited(withoutScaffoldedHandlers(withoutScaffoldedQueryReads(view), apis))
+    : view;
+}
+
+/** `sys` as its schema is derived: a context only frozen backends host keeps
+ *  the tables those backends write. */
+export function systemForSchema<S extends SystemIR | EnrichedSystemIR>(sys: S): S {
+  const onlyFrozen = (ctx: string): boolean => {
+    const hosts = sys.deployables.filter((d) => d.contextNames.includes(ctx));
+    return hosts.length > 0 && hosts.every(isFrozen);
+  };
+  return {
+    ...sys,
+    subdomains: sys.subdomains.map((s) => ({
+      ...s,
+      contexts: s.contexts.map((c) => (onlyFrozen(c.name) ? withChangeAuditAsAudited(c) : c)),
+    })),
+  };
 }
 
 /** `sys` as deployable `d` emits it: on a frozen backend, its apis without the
