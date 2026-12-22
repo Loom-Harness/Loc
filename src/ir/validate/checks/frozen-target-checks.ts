@@ -27,6 +27,7 @@ import {
 } from "../../../util/post-freeze-constructs.js";
 import { QUEUE_STATS_VERB } from "../../../util/queue-stats.js";
 import { builtinNamesIn, withBuiltinsWhereLive } from "../../enrich/builtin-hosting.js";
+import { carriesFieldMask } from "../../enrich/mask-taint.js";
 import { switchLeavesHomeOrg } from "../../plan/access-record.js";
 import { operationCrossOrgEmits } from "../../plan/cross-org-emit.js";
 import {
@@ -393,6 +394,25 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
         });
       }
       return uses;
+    },
+  },
+  "read:maskedSource@projection": {
+    label: "a projection over a masked aggregate",
+    backend: (ctx, sys) => {
+      const contexts = sys.subdomains.flatMap((sd) => sd.contexts);
+      return (ctx.projections ?? []).flatMap((p) =>
+        gatheredRead(p, ctx, { contexts }).some(
+          (r) => r.role === "from" && carriesFieldMask(r.aggregate),
+        )
+          ? [
+              {
+                what: `projection '${ctx.name}.${p.name}'`,
+                source: `${ctx.name}/projection/${p.name}`,
+                origin: p.origin,
+              },
+            ]
+          : [],
+      );
     },
   },
   "mask:projectionRow@projection": {
