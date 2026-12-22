@@ -75,10 +75,7 @@ export function scaffoldedContexts(call: MacroCall): BoundedContext[] {
 
 /** The apis `api: [...]` would list for `contexts`: the one api routing each, or `undefined` for a
  *  context several apis route (a choice) or none does. */
-export function soleRoutingApis(
-  root: AstNode,
-  contexts: readonly BoundedContext[],
-): Api[] | undefined {
+function soleRoutingApis(root: AstNode, contexts: readonly BoundedContext[]): Api[] | undefined {
   const out: Api[] = [];
   for (const ctx of contexts) {
     const apis = apisRouting(root, ctx);
