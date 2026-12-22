@@ -15,7 +15,7 @@ const NOT_TARGETS: Record<string, string> = {
   Parameter: "a callable's parameter",
   AdapterParam: "an adapter's setting, read from its environment variable",
   UiApiParam: "a ui's handle on an api — a binding, not a declaration",
-  UiChannelParam: "a ui's handle on a channel — a binding, not a declaration",
+  UiChannelParam: "the removed ui channel parameter, parsed only to be refused",
   UiParamBinding: "a page argument binding",
   // Syntax that spells a name it does not declare.
   NameRef: "a use of a name",

@@ -4943,8 +4943,8 @@ export function isUiApiParam(item: unknown): item is UiApiParam {
 export interface UiChannelParam extends langium.AstNode {
     readonly $container: Ui;
     readonly $type: 'UiChannelParam';
-    channel: langium.Reference<Channel>;
-    context: langium.Reference<BoundedContext>;
+    channel: LooseName;
+    context: LooseName;
     name: string;
 }
 
@@ -5018,16 +5018,16 @@ export interface UiNotification extends langium.AstNode {
     readonly $type: 'UiNotification';
     bind: string;
     body: Array<AssignOrCallStmt>;
+    context: langium.Reference<BoundedContext>;
     event: langium.Reference<EventDecl>;
-    param: langium.Reference<UiChannelParam>;
 }
 
 export const UiNotification = {
     $type: 'UiNotification',
     bind: 'bind',
     body: 'body',
-    event: 'event',
-    param: 'param'
+    context: 'context',
+    event: 'event'
 } as const;
 
 export function isUiNotification(item: unknown): item is UiNotification {
@@ -9578,12 +9578,10 @@ export class DddAstReflection extends langium.AbstractAstReflection {
             name: UiChannelParam.$type,
             properties: {
                 channel: {
-                    name: UiChannelParam.channel,
-                    referenceType: Channel.$type
+                    name: UiChannelParam.channel
                 },
                 context: {
-                    name: UiChannelParam.context,
-                    referenceType: BoundedContext.$type
+                    name: UiChannelParam.context
                 },
                 name: {
                     name: UiChannelParam.name
@@ -9643,13 +9641,13 @@ export class DddAstReflection extends langium.AbstractAstReflection {
                     defaultValue: [],
                     optional: true
                 },
+                context: {
+                    name: UiNotification.context,
+                    referenceType: BoundedContext.$type
+                },
                 event: {
                     name: UiNotification.event,
                     referenceType: EventDecl.$type
-                },
-                param: {
-                    name: UiNotification.param,
-                    referenceType: UiChannelParam.$type
                 }
             },
             superTypes: [UiMember.$type]
