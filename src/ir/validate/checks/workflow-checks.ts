@@ -50,7 +50,7 @@ import {
   walkWorkflowStmtExprsDeep,
   walkWorkflowStmtsDeep,
 } from "../../util/walk.js";
-import { emitsCommandRoute } from "../../util/workflow-command-route.js";
+import { commandStarts } from "../../util/workflow-command-route.js";
 import {
   commandCreateCorrelationParam,
   facadeCreate,
@@ -231,24 +231,6 @@ export function validateWorkflows(
         origin: wf.origin,
       });
     }
-    // `create(…): T` on a COMMAND create the POST route does not serve (a named
-    // create beside the unnamed one): its result has no caller.  The
-    // event-triggered twin is refused at phase ④ (`checkWorkflowCreateReturn`),
-    // where the `by` clause is visible; which create the route serves is the
-    // facade rule, an IR fact.
-    const routed = facadeCreate(wf);
-    for (const c of wf.creates) {
-      if (!c.returnType || c.triggerKind !== "command" || c === routed) continue;
-      diags.push({
-        severity: "error",
-        code: "loom.workflow-return-no-caller",
-        message: diagMessage("loom.workflow-return-no-caller#unrouted", {
-          workflow: wf.name,
-          create: c.name ?? "create",
-        }),
-        source: `${ctx.name}/${wf.name}`,
-      });
-    }
     // `create(…): <Wf>` / `<Wf> or E` answers the workflow's instance state —
     // the row the instance-read route serves, keyed by the correlation field.
     // An uncorrelated workflow persists no such row, so there is nothing to
@@ -282,7 +264,10 @@ export function validateWorkflows(
     validateWorkflowInlineRepoCalls(ctx, wf, diags);
     validateWorkflowUnresolvedNames(ctx, wf, foreignRepos, projectionNames, declaredNames, diags);
     validateWorkflowCorrelation(ctx, wf, diags, allEvents);
-    validateWorkflowOwnStateAddressable(ctx, wf, diags);
+    // Each command start runs its own create against the instance row.
+    for (const start of commandStarts(wf)) {
+      validateWorkflowOwnStateAddressable(ctx, start.wf, diags);
+    }
     validateWorkflowEffectVocabulary(ctx, wf, diags);
     validateWorkflowCreates(wf, diags, ctx.name);
     validateWorkflowFunctions(wf, diags, ctx.name);
@@ -841,6 +826,29 @@ function validateWorkflowCreates(wf: WorkflowIR, diags: LoomDiagnostic[], ctxNam
     });
   }
 
+  // An event-typed parameter is legal in one shape only: the sole parameter of
+  // a `by`-routed create, which subscribes to the event.  Without `by` the
+  // create is a command: its route takes the event as the request body, so any
+  // caller can forge it and the real event never starts anything.  With `by`
+  // beside other parameters nothing subscribes and no route is emitted.
+  for (const c of creates) {
+    const param = c.params.find((p) => eventTypeName(p.type) !== undefined);
+    if (!param) continue;
+    if (c.triggerKind === "event" && c.eventRef && c.params.length === 1) continue;
+    const event = eventTypeName(param.type);
+    const params = { name: wf.name, create: c.name ?? "create", param: param.name, event };
+    diags.push({
+      severity: "error",
+      code: "loom.workflow-create-event-param",
+      message:
+        c.triggerKind === "command"
+          ? diagMessage("loom.workflow-create-event-param", params)
+          : diagMessage("loom.workflow-create-event-param#not-sole", params),
+      source: src,
+      origin: wf.origin,
+    });
+  }
+
   // rule 22 — no two creates share a name.
   const nameCounts = new Map<string, number>();
   for (const c of creates) {
@@ -884,6 +892,13 @@ function validateWorkflowCreates(wf: WorkflowIR, diags: LoomDiagnostic[], ctxNam
       });
     }
   }
+}
+
+/** The event a parameter type carries, looking through `?` and `[]`. */
+function eventTypeName(t: TypeIR): string | undefined {
+  if (t.kind === "optional") return eventTypeName(t.inner);
+  if (t.kind === "array") return eventTypeName(t.element);
+  return t.kind === "entity" && t.declKind === "event" ? t.name : undefined;
 }
 
 /** The resolved type a `by <expr>` correlation expression yields — a member
@@ -1111,7 +1126,6 @@ function validateWorkflowOwnStateAddressable(
   const idFields = stateFields.filter((f) => f.type.kind === "id");
   if (idFields.length !== 1) return; // 0: see above.  >1: `correlation-field-ambiguous`.
   if (wf.eventSourced) return; // folded from a stream; no mutable row to key.
-  if (!emitsCommandRoute(wf)) return; // event-triggered facade: routed by `by`.
   if (commandCreateCorrelationParam(wf)) return; // addressable — the emitters key on it.
 
   const corr = idFields[0].name;

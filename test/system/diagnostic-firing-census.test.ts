@@ -6677,6 +6677,16 @@ system EsNoKey {
       status: string
       create(oid: Order id) { status := "Pending" }
     }`),
+  "loom.workflow-create-event-param": `
+system S {
+  subdomain D { context Ops {
+    aggregate Order { ref: string }
+    event OrderPaid { order: Order id }
+    workflow Settle {
+      create(paid: OrderPaid) { let o = Order.get(paid.order) }
+    }
+  } }
+}`,
   // The workflow-body twin of the gate above, and the same mechanism: the
   // workflow lowerer indexes `reposByName` from its own context alone, so a
   // foreign repository name never becomes a `repo-let` — it survives as a `ref`
