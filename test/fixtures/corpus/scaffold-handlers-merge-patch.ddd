@@ -19,36 +19,9 @@ system ScaffoldHandlersMergePatch {
         note: string?
         invariant estimateCannotNegative: estimate == null || estimate >= 0
       }
-
-      // The `update` `has crud` writes, unfolded: `patch(…)` is what makes it
-      // partial, and a `requires` added to it holds on every caller.
-      aggregate Card {
-        title: string
-        note: string?
-        create(title: string, note: string?) { title := title  note := note }
-        operation update(title: string, note: string?) requires title != "locked" {
-          patch(title, note)
-        }
-      }
-      command ReviseCard { card: Card id, title: string, note: string? }
-      commandHandler ReviseCard(cmd: ReviseCard) {
-        let c = Card.get(cmd.card)
-        c.update(cmd)
-      }
-
-      // An `update` that only assigns is a plain command: every required
-      // parameter is required.
-      aggregate Plain {
-        a: string
-        b: string
-        create(a: string, b: string) { a := a  b := b }
-        operation update(a: string, b: string) { a := a  b := b }
-      }
     }
   }
-  api TrackingApi has routes(of: Work) {
-    route POST "/revise/{card}" send Tracking.ReviseCard
-  }
+  api TrackingApi has routes(of: Work)
   storage primary { type: postgres }
   resource trackingState { for: Tracking, kind: state, use: primary }
   deployable d {
@@ -90,34 +63,5 @@ system ScaffoldHandlersMergePatch {
     api.tickets.destroy(t)
     expect(api.tickets.update(t, { title: "x" })).toThrow(404)
     expect(api.tickets.all().total).toBe(0)
-  }
-
-  test e2e "a requires on the unfolded update refuses its route" against d {
-    let c = api.cards.create({ title: "one", note: "n" })
-    api.cards.update(c, { note: "n2" })
-    expect(api.cards.getById(c).title).toBe("one")
-    expect(api.cards.getById(c).note).toBe("n2")
-    api.cards.update(c, { note: null })
-    expect(api.cards.getById(c).note).toBeNull()
-    // The gate reads the merged title, so naming "locked" refuses.
-    expect(api.cards.update(c, { title: "locked" })).toThrow(403)
-    expect(api.cards.getById(c).title).toBe("one")
-  }
-
-  test e2e "a hand-written handler that calls the update patches too" against d {
-    let c = api.cards.create({ title: "two", note: "keep" })
-    api.tracking.reviseCard({ card: c.id, title: "renamed" })
-    expect(api.cards.getById(c).title).toBe("renamed")
-    expect(api.cards.getById(c).note).toBe("keep")
-    api.tracking.reviseCard({ card: c.id, note: null })
-    expect(api.cards.getById(c).note).toBeNull()
-    expect(api.tracking.reviseCard({ card: c.id, title: "locked" })).toThrow(403)
-    expect(api.cards.getById(c).title).toBe("renamed")
-  }
-
-  test e2e "a plain assigning update requires every field" against d {
-    let p = api.plains.create({ a: "a", b: "b" })
-    expect(api.plains.update(p, { a: "x" })).toThrow(422)
-    expect(api.plains.getById(p).a).toBe("a")
   }
 }

@@ -1,0 +1,7 @@
+{
+  "title": "patch(…) in operation update: the scaffolded and a hand-written handler keep an absent field, clear on null and run the update's gate; a plain assigning update requires every field",
+  "doc": "scaffold-macros",
+  "backends": [
+    "node"
+  ]
+}
