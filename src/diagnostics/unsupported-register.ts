@@ -284,6 +284,16 @@ export const UNSUPPORTED_REGISTER: readonly UnsupportedEntry[] = [
     mission: "#5163",
   },
   {
+    code: "loom.projection-abstract-source-unsupported",
+    kind: "scope",
+    site: "src/ir/validate/checks/projection-backend-checks.ts#validateAbstractProjectionSources",
+    what:
+      "a query-time projection reading an abstract aggregate that has no polymorphic read (an " +
+      "intermediate `sharedTable` abstract, or one no concrete extends), on every backend; and a " +
+      "per-row read of, or `join` onto, any abstract base on the frozen dotnet / java / python " +
+      "backends, whose emitters have no base find",
+  },
+  {
     code: "loom.projection-cross-context-source-unsupported",
     kind: "scope",
     site: "src/ir/validate/checks/projection-backend-checks.ts#validateCrossContextRepositoryProjections",

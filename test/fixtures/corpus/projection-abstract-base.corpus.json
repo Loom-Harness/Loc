@@ -1,0 +1,256 @@
+{
+  "title": "query-time `projection` over an abstract base, both inheritance layouts, across two tenants",
+  "doc": "inheritance",
+  "backends": [
+    "node"
+  ],
+  "note": "dotnet, java and python refuse a per-row read of an abstract base (`loom.projection-abstract-source-unsupported`)",
+  "authzLadder": {
+    "//": "Every projection over the base re-read as tenant `globex` after `acme` seeds a unit: the seeded id is absent from each row read; the two aggregations carry no id, so their `globex` numbers (all zero / empty) are pinned by the wire golden.",
+    "seed": {
+      "path": "/api/shops",
+      "body": {
+        "code": "LADDER-0",
+        "rent": 10,
+        "useClass": "E"
+      }
+    },
+    "gated": [
+      {
+        "label": "list over the base",
+        "method": "GET",
+        "path": "/api/projections/all_units",
+        "seed": {
+          "path": "/api/shops",
+          "body": {
+            "code": "LADDER-li",
+            "rent": 10,
+            "useClass": "E"
+          }
+        },
+        "arms": {
+          "anonymous": null,
+          "unauthorized": 200,
+          "otherTenant": 200,
+          "authorized": 200
+        },
+        "rowVisible": {
+          "otherTenant": false,
+          "authorized": true
+        }
+      },
+      {
+        "label": "where + join over the base",
+        "method": "GET",
+        "path": "/api/projections/dear_units?min=0",
+        "seed": {
+          "path": "/api/shops",
+          "body": {
+            "code": "LADDER-wh",
+            "rent": 10,
+            "useClass": "E"
+          }
+        },
+        "arms": {
+          "anonymous": null,
+          "unauthorized": 200,
+          "otherTenant": 200,
+          "authorized": 200
+        },
+        "rowVisible": {
+          "otherTenant": false,
+          "authorized": true
+        }
+      },
+      {
+        "label": "select-less over the base",
+        "method": "GET",
+        "path": "/api/projections/short_units",
+        "seed": {
+          "path": "/api/shops",
+          "body": {
+            "code": "LADDER-se",
+            "rent": 10,
+            "useClass": "E"
+          }
+        },
+        "arms": {
+          "anonymous": null,
+          "unauthorized": 200,
+          "otherTenant": 200,
+          "authorized": 200
+        },
+        "rowVisible": {
+          "otherTenant": false,
+          "authorized": true
+        }
+      },
+      {
+        "label": "count and sum over the base",
+        "method": "GET",
+        "path": "/api/projections/unit_totals",
+        "seed": {
+          "path": "/api/shops",
+          "body": {
+            "code": "LADDER-co",
+            "rent": 10,
+            "useClass": "E"
+          }
+        },
+        "arms": {
+          "anonymous": null,
+          "unauthorized": 200,
+          "otherTenant": 200,
+          "authorized": 200
+        }
+      },
+      {
+        "label": "group by over the base",
+        "method": "GET",
+        "path": "/api/projections/units_by_code",
+        "seed": {
+          "path": "/api/shops",
+          "body": {
+            "code": "LADDER-gr",
+            "rent": 10,
+            "useClass": "E"
+          }
+        },
+        "arms": {
+          "anonymous": null,
+          "unauthorized": 200,
+          "otherTenant": 200,
+          "authorized": 200
+        }
+      },
+      {
+        "label": "ownTable base",
+        "method": "GET",
+        "path": "/api/projections/all_crew",
+        "seed": {
+          "path": "/api/dispatchers",
+          "body": {
+            "name": "LADDER-X",
+            "desk": 1
+          }
+        },
+        "arms": {
+          "anonymous": null,
+          "unauthorized": 200,
+          "otherTenant": 200,
+          "authorized": 200
+        }
+      }
+    ],
+    "arms": {
+      "anonymous": null,
+      "unauthorized": 200,
+      "authorized": 200
+    },
+    "anonymousNote": "dev-stub verifier accepts every request — no anonymous caller exists"
+  },
+  "apiCaller": {
+    "uncalled": {
+      "allFlat": "autoFindAll",
+      "allShop": "autoFindAll",
+      "allDriver": "autoFindAll",
+      "allDispatcher": "autoFindAll",
+      "getUnitById": "getById",
+      "allUnit": "autoFindAll",
+      "allCrew": "autoFindAll",
+      "route:GET /api/owners/{id}": "getById",
+      "route:POST /api/owners/{id}/update": "crudishUpdate",
+      "route:DELETE /api/owners/{id}": "destroy",
+      "route:GET /api/flats/{id}": "getById",
+      "route:POST /api/flats/{id}/update": "crudishUpdate",
+      "route:POST /api/flats/{id}/restore": "domainOp",
+      "route:GET /api/shops/{id}": "getById",
+      "route:POST /api/shops/{id}/update": "crudishUpdate",
+      "route:DELETE /api/shops/{id}": "destroy",
+      "route:GET /api/leases/{id}": "getById",
+      "route:POST /api/leases/{id}/update": "crudishUpdate",
+      "route:DELETE /api/leases/{id}": "destroy",
+      "route:GET /api/drivers/{id}": "getById",
+      "route:POST /api/drivers/{id}/update": "crudishUpdate",
+      "route:POST /api/drivers/{id}/restore": "domainOp",
+      "route:GET /api/dispatchers/{id}": "getById",
+      "route:POST /api/dispatchers/{id}/update": "crudishUpdate",
+      "route:DELETE /api/dispatchers/{id}": "destroy",
+      "route:GET /api/owners": "autoFindAll",
+      "route:GET /api/leases": "autoFindAll",
+      "route:GET /api/organizations/{id}": "noCreateRoute",
+      "route:GET /api/organizations": "autoFindAll"
+    },
+    "unattributed": [
+      "api.allCrew.list (no such aggregate)",
+      "api.allUnits.list (no such aggregate)",
+      "api.dearUnits.list (no such aggregate)",
+      "api.leaseUnits.list (no such aggregate)",
+      "api.unitsEver.list (no such aggregate)"
+    ]
+  },
+  "authzGate": {
+    "//": "Every gate is the tenant floor; the cross-tenant statements are the projection rungs of the ladder below.",
+    "create POST /api/owners": "sharedTenancyIdentity",
+    "getById GET /api/owners/{id}": "sharedTenancyIdentity",
+    "destroy DELETE /api/owners/{id}": "sharedTenancyIdentity",
+    "operation POST /api/owners/{id}/update": "sharedTenancyIdentity",
+    "find GET /api/owners": "sharedTenancyIdentity",
+    "create POST /api/flats": "sharedTenancyIdentity",
+    "getById GET /api/flats/{id}": "sharedTenancyIdentity",
+    "operation POST /api/flats/{id}/update": "sharedTenancyIdentity",
+    "operation POST /api/flats/{id}/soft_delete": "sharedTenancyIdentity",
+    "operation POST /api/flats/{id}/restore": "sharedTenancyIdentity",
+    "find GET /api/flats": "sharedTenancyIdentity",
+    "create POST /api/shops": "sharedTenancyIdentity",
+    "getById GET /api/shops/{id}": "sharedTenancyIdentity",
+    "destroy DELETE /api/shops/{id}": "sharedTenancyIdentity",
+    "operation POST /api/shops/{id}/update": "sharedTenancyIdentity",
+    "find GET /api/shops": "sharedTenancyIdentity",
+    "create POST /api/leases": "sharedTenancyIdentity",
+    "getById GET /api/leases/{id}": "sharedTenancyIdentity",
+    "destroy DELETE /api/leases/{id}": "sharedTenancyIdentity",
+    "operation POST /api/leases/{id}/update": "sharedTenancyIdentity",
+    "find GET /api/leases": "sharedTenancyIdentity",
+    "create POST /api/drivers": "sharedTenancyIdentity",
+    "getById GET /api/drivers/{id}": "sharedTenancyIdentity",
+    "operation POST /api/drivers/{id}/update": "sharedTenancyIdentity",
+    "operation POST /api/drivers/{id}/soft_delete": "sharedTenancyIdentity",
+    "operation POST /api/drivers/{id}/restore": "sharedTenancyIdentity",
+    "find GET /api/drivers": "sharedTenancyIdentity",
+    "create POST /api/dispatchers": "sharedTenancyIdentity",
+    "getById GET /api/dispatchers/{id}": "sharedTenancyIdentity",
+    "destroy DELETE /api/dispatchers/{id}": "sharedTenancyIdentity",
+    "operation POST /api/dispatchers/{id}/update": "sharedTenancyIdentity",
+    "find GET /api/dispatchers": "sharedTenancyIdentity",
+    "getById GET /api/units/{id}": "sharedTenancyIdentity",
+    "find GET /api/units": "sharedTenancyIdentity",
+    "find GET /api/crews": "sharedTenancyIdentity",
+    "getById GET /api/organizations/{id}": "sharedTenancyIdentity",
+    "find GET /api/organizations": "sharedTenancyIdentity",
+    "explicitHandler GET /api/owners/{id}": "sharedTenancyIdentity",
+    "explicitHandler POST /api/owners/{id}/update": "sharedTenancyIdentity",
+    "explicitHandler DELETE /api/owners/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/flats/{id}": "sharedTenancyIdentity",
+    "explicitHandler POST /api/flats/{id}/update": "sharedTenancyIdentity",
+    "explicitHandler POST /api/flats/{id}/soft_delete": "sharedTenancyIdentity",
+    "explicitHandler POST /api/flats/{id}/restore": "sharedTenancyIdentity",
+    "explicitHandler GET /api/shops/{id}": "sharedTenancyIdentity",
+    "explicitHandler POST /api/shops/{id}/update": "sharedTenancyIdentity",
+    "explicitHandler DELETE /api/shops/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/leases/{id}": "sharedTenancyIdentity",
+    "explicitHandler POST /api/leases/{id}/update": "sharedTenancyIdentity",
+    "explicitHandler DELETE /api/leases/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/drivers/{id}": "sharedTenancyIdentity",
+    "explicitHandler POST /api/drivers/{id}/update": "sharedTenancyIdentity",
+    "explicitHandler POST /api/drivers/{id}/soft_delete": "sharedTenancyIdentity",
+    "explicitHandler POST /api/drivers/{id}/restore": "sharedTenancyIdentity",
+    "explicitHandler GET /api/dispatchers/{id}": "sharedTenancyIdentity",
+    "explicitHandler POST /api/dispatchers/{id}/update": "sharedTenancyIdentity",
+    "explicitHandler DELETE /api/dispatchers/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/owners": "sharedTenancyIdentity",
+    "explicitHandler GET /api/leases": "sharedTenancyIdentity",
+    "explicitHandler GET /api/organizations/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/organizations": "sharedTenancyIdentity"
+  }
+}
