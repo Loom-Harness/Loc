@@ -14,6 +14,7 @@
 
 import { describe, expect, it } from "vitest";
 import { createRequestFields } from "../../src/ir/plan/create-request.js";
+import { polymorphicReadOperations } from "../../src/ir/plan/repo-polymorphic.js";
 import { type RoutedOperation, routedOperations } from "../../src/ir/plan/routed-operations.js";
 import type { BoundedContextIR, TypeIR } from "../../src/ir/types/loom-ir.js";
 import { apiSubdomains } from "../../src/ir/util/api-scope.js";
@@ -32,11 +33,9 @@ import { buildLoomModel } from "../_helpers/ir.js";
 
 /** A way the two lists may differ. */
 type Rule =
-  /** A built-in or capability-declared aggregate (`DeadLetter`, `<X>Share`, …)
-   *  is not in the source `routes(of:)` reads: no route is written. */
-  | "no route: aggregate the source does not declare"
-  /** `routes(of:)` writes no list read for an `extends` subtype. */
-  | "no route: list read of a subtype"
+  /** A routed polymorphic base's reads: an abstract base has no repository,
+   *  so no handler body names its read. */
+  | "no route: polymorphic base read"
   /** `handlerAction` answers no kind for a body that matches the operation's
    *  union result. */
   | "no kind: operation with a union result"
@@ -44,8 +43,7 @@ type Rule =
   | "id: list read";
 
 const RULES: readonly Rule[] = [
-  "no route: aggregate the source does not declare",
-  "no route: list read of a subtype",
+  "no route: polymorphic base read",
   "no kind: operation with a union result",
   "id: list read",
 ];
@@ -139,18 +137,22 @@ async function census(): Promise<Census> {
         const routed = routedOperations(api, contexts);
         const authored = new Set(api.routes.filter((r) => !r.origin).map(explicitRouteSlot));
         for (const ctx of contexts) {
-          for (const d of deriveContextOperations(ctx)) {
+          // The derived surface: each aggregate's own routes, and the reads of a
+          // routed polymorphic base.
+          const derived = [
+            ...deriveContextOperations(ctx),
+            ...ctx.aggregates
+              .filter((a) => a.isAbstract)
+              .flatMap((a) => polymorphicReadOperations(a, ctx)),
+          ];
+          for (const d of derived) {
             const slot = routeSlot(d.method, d.path);
             if (authored.has(slot)) continue;
             slots++;
             const at = `${file} ${api.name} ${slot}`;
-            const agg = ctx.aggregates.find((a) => a.name === d.aggregate)!;
             const r = routed.find((x) => routeSlot(x.method, x.path) === slot);
             if (!r) {
-              if (!new RegExp(`aggregate\\s+${d.aggregate}\\b`).test(source))
-                used.add("no route: aggregate the source does not declare");
-              else if (agg.extendsAggregate && d.kind === "find")
-                used.add("no route: list read of a subtype");
+              if (d.polymorphicBase) used.add("no route: polymorphic base read");
               else problems.push(`${at}: no route`);
               continue;
             }

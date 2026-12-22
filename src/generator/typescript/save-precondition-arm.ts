@@ -9,6 +9,7 @@
 
 import type { AggregateIR, BoundedContextIR } from "../../ir/types/loom-ir.js";
 import { savePreconditionProblems } from "../_persistence/save-precondition-sql.js";
+import { T } from "./ts-symbols.js";
 
 /** The `onError` lines answering every save-time precondition error of
  *  `aggregates`, or none when no aggregate declares one.  `c` is the handler's
@@ -27,7 +28,7 @@ export function savePreconditionArmLines(
     return `        case ${JSON.stringify(r.error)}: return c.json(${body}, ${r.status}, { "content-type": "application/problem+json" });`;
   });
   return [
-    `    if (err instanceof SavePreconditionError) {`,
+    `    if (err instanceof ${T.SavePreconditionError}) {`,
     `      switch (err.error) {`,
     ...cases,
     `        default: break;`,

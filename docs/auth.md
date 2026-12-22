@@ -1428,12 +1428,12 @@ Phase ⑥ computes that once (`src/ir/enrich/mask-taint.ts`), and each sink eith
 | Sink | What happens |
 | --- | --- |
 | a `derived` that reads a masked field (directly or through another derived) | redacts under the conjunction of the masks it reads — it is on the wire with `maskUnless`, so the masked serializer nulls it |
-| a read whose predicate reads a masked field — a `criterion` behind `getHandler` / a `queryHandler`'s, `commandHandler`'s or workflow `create`'s `<Agg>.find(C)` / `<Agg>.all(C)` / a retrieval, the same reads inside a `reading` domain service the body calls, or a capability `filter` the read runs under | inherits the mask as a leading `requires` (403), evaluated before the query: a 200-or-404 on a guessed value would be an existence oracle.  Several masked fields in one predicate require all their masks (AND); a gate the body already leads with is not repeated |
+| a read whose predicate or `sort:` reads a masked field — a `criterion` behind `getHandler` / a `queryHandler`'s, `commandHandler`'s or workflow `create`'s `<Agg>.find(C)` / `<Agg>.all(C)` / a retrieval, the same reads inside a `reading` domain service the body calls, or a capability `filter` the read runs under | inherits the mask as a leading `requires` (403), evaluated before the query: a 200-or-404 on a guessed value would be an existence oracle, and row order discloses an ordering key the same way.  Several masked fields in one read require all their masks (AND); a gate the body already leads with is not repeated |
 | an operation that writes a caller-supplied value into a masked field (the generic `update` among them) | inherits the mask as a hoisted `requires` (403); on a merge-patch update it runs only when the body carries the masked key |
 | a `create` | not a sink: a new row has no stored value to overwrite |
 | the synthesized `inspect` — what `toString()` / `Inspect`, and so every log line and exception, print | redacts the field as `<redacted>`, like a `sensitive` one |
 | an event whose payload reads a masked value, carried on a `channel` | refused — `loom.field-mask-event-channel` (a subscriber receives the message with no principal in scope); a folded projection of it is refused by `loom.field-mask-projection-source` |
-| an event that declares its own `mask unless` field, carried by a channel bound to a broker (`channelSource`) | warned — `loom.field-mask-event-broker`: published in the clear; the deployable that reads the channel applies its own rules. Delivery inside one deployable is unaffected |
+| an event that declares its own `mask unless` field, carried by a channel bound to a broker (`channelSource`) | refused (`loom.field-mask-event-broker`): it would be published in clear, and the deployable that reads the channel applies its own rules.  `exposed` on the field accepts that.  Delivery inside one deployable is unaffected |
 | a `unique (…)` key over a masked field | refused unless the create requires the mask predicate — `loom.field-mask-unique-oracle` (a 409 answers whether a guessed value exists) |
 | a query-time projection's `join` | the mask applies at the source: for a caller the predicate refuses, every `select` that reads the field (alone or inside an expression) is `null`.  A mask on a joined aggregate's contained part is refused — `loom.field-mask-projection-source` |
 | a query-time projection's `from` source | refused — `loom.field-mask-projection-source` |
@@ -1519,7 +1519,10 @@ on another field has the same shape:
 | `loom.field-mask-unsupported` | no backend deployable hosts the context, so no read projection emits the redaction |
 | `loom.field-mask-projection-source` | a masked aggregate is a query-time `projection`'s `from` source, or a joined aggregate's contained part carries a mask — neither is read-masked, so it would leak |
 | `loom.field-mask-event-channel` | an event a `channel` carries reads a masked value in its payload |
-| `loom.field-mask-event-broker` (warning) | a broker-bound channel carries an event that declares its own `mask unless` field |
+| `loom.field-mask-event-broker` | a broker-bound channel carries an event that declares its own `mask unless` field without `exposed` |
+| `loom.applier-mask-unmasked-source` | a masked state field is folded from an unmasked event field without `exposed` |
+| `loom.field-exposed` (warning) | a field is `exposed` |
+| `loom.field-exposed-without-mask` | a field is `exposed` but has no `mask unless` |
 | `loom.field-mask-unique-oracle` | a `unique` key includes a masked field and the create does not require the mask predicate |
 | *(AST)* `'mask unless' … must be of type 'bool'` | the predicate is not a bool |
 
@@ -1833,7 +1836,9 @@ claim. To sign in to the real provider locally instead, set `OIDC_ISSUER` (and
 
 A system with a role catalogue (`roles { … }`) also gets one verified user per
 role, `demo-role-<role>` (password the same), so every role-gated operation is
-callable out of the box, and lets a new person register. `emailVerified` is
+callable out of the box, and lets a new person register. A registered user
+takes the claims the verifier requires (the demo tenant, a `role` outside the
+catalogue) from the realm's default group. `emailVerified` is
 then read from the realm's own verified flag, so a registered user binds an
 invite only once an admin marks the e-mail verified. Under a tenancy with a
 `membership using` entry, the demo tenant also holds a pending invite per role

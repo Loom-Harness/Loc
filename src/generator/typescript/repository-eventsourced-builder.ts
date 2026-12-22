@@ -28,6 +28,7 @@ import {
 import { eventLogRunMethods } from "./in-memory-run.js";
 import { aggregateModule, authModule, barrel, NODE_MODULES, obsModule } from "./layout.js";
 import { ownHandle } from "./own-handle.js";
+import { renderTsExpr } from "./render-expr.js";
 import {
   blobGetByIdLines,
   deserializeField,
@@ -494,7 +495,13 @@ export function rowToEventFn(events: EventIR[], ctx: EnrichedBoundedContextIR): 
   const arms = events.flatMap((e) => {
     const entries = [
       `type: ${JSON.stringify(e.name)}`,
-      ...e.fields.map((f) => `${f.name}: ${deserializeField(f.type, `d.${f.name}`, ctx)}`),
+      ...e.fields.map((f) => {
+        const read = deserializeField(f.type, `d.${f.name}`, ctx);
+        // A payload logged before the field existed reads its default.
+        return f.default
+          ? `${f.name}: d.${f.name} === undefined ? ${renderTsExpr(f.default, { thisName: "this" })} : ${read}`
+          : `${f.name}: ${read}`;
+      }),
     ];
     const dType = e.fields.map((f) => `${f.name}: ${docFieldType(f.type, ctx)}`).join("; ");
     return [
