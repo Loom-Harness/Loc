@@ -6,15 +6,20 @@
 // `requires` gates through the workflow statement target the bodied handlers
 // use, the unit of work through the same transaction wrapper and deferred
 // event dispatcher, and the call as `(request, ctx)` inside a log event and a
-// span named by the hatch's owner key.
+// span named by the hatch's owner key.  It also spells the types of the body's
+// arguments and result, which the generated contract modules declare.
 
+import { CLOSE, OPEN } from "../../../generator/_imports/symbol.js";
 import { refType, tsNamed, tsNamespace } from "../../../generator/_imports/ts.js";
 import { renderHonoStoreLogCall } from "../../../generator/_obs/render-hono.js";
 import { DOMAIN_NAMES } from "../../../generator/_symbols/plan.js";
 import { renderWorkflowStmtChunks } from "../../../generator/_workflow/stmt-target.js";
 import {
+  aggregateBaseModule,
+  aggregateModule,
   authModule,
   barrel,
+  contextModules,
   repositoryModule,
   resourceModule,
 } from "../../../generator/typescript/layout.js";
@@ -27,20 +32,28 @@ import type {
   BoundedContextIR,
   CommandHandlerIR,
   QueryHandlerIR,
+  TypeIR,
 } from "../../../ir/types/loom-ir.js";
 import type { EntryResult } from "../../../ir/util/entry-result.js";
 import { requestRecordFor } from "../../../ir/util/handler-contracts.js";
+import { enumPool, valueObjectPool } from "../../../ir/util/reachable-types.js";
 import { txWrapperCall } from "./routes-builder.js";
 import { entryErrorAnswer, honoWorkflowStmtTarget } from "./workflow-builder.js";
 
 type Handler = CommandHandlerIR | QueryHandlerIR;
 
-/** The context interface the user's impl module declares next to its stub. */
+/** The types a handler's contract module declares for its hand-written body. */
 export const hatchCtxName = (h: Handler): string => `${h.name}Ctx`;
+export const hatchRequestName = (h: Handler): string => `${h.name}Request`;
+export const hatchResultName = (h: Handler): string => `${h.name}Result`;
 
 export interface HatchWrapperEnv {
   /** The user's impl function (`placeOrderImpl`). */
   readonly implFn: string;
+  /** References to the generated `ctx` and request types (the contract
+   *  module's), which type what the wrapper hands the body. */
+  readonly ctxType: string;
+  readonly requestType: string;
   /** Parameter name → the local the route bound it to. */
   readonly paramExprs: ReadonlyMap<string, string>;
   /** Whether the handler declares a return type (the call's value is answered). */
@@ -191,8 +204,15 @@ function callLines(
     (r) =>
       `${DOMAIN_NAMES.ts.stem(r.repoName)}: new ${r.aggName}Repository(${handle}, ${dispatcher})`,
   );
+  // Typed locals rather than literals in the call: a body that declares its
+  // own, narrower type for either argument still accepts a member the model
+  // has added since (TypeScript rejects an excess property only on a literal).
+  const byParams = hatch.request.kind === "params";
   const call = [
-    `${pad}  ${env.hasReturn ? "__result = " : ""}await ${env.implFn}(${requestExpr(hatch, env)}, {`,
+    ...(byParams
+      ? [`${pad}  const __request: ${env.requestType} = ${requestExpr(hatch, env)};`]
+      : []),
+    `${pad}  const __ctx: ${env.ctxType} = {`,
     `${pad}    repositories: { ${repos.join(", ")} },`,
     ...(hatch.ctx.emit
       ? [`${pad}    emit: (event) => {`, `${pad}      workflowEvents.push(event);`, `${pad}    },`]
@@ -204,7 +224,8 @@ function callLines(
           `${pad}    idempotencyKey: ${T.currentKeyBase}(),`,
         ]
       : []),
-    `${pad}  });`,
+    `${pad}  };`,
+    `${pad}  ${env.hasReturn ? "__result = " : ""}await ${env.implFn}(${byParams ? "__request" : requestExpr(hatch, env)}, __ctx);`,
   ];
   return [
     `${pad}${renderHonoStoreLogCall("externHandlerInvoked", `handler: ${owner}`, T.requestLog)}`,
@@ -221,8 +242,9 @@ function callLines(
   ];
 }
 
-/** The `<Handler>Ctx` interface the stub declares, and the type the request
- *  takes; the names they reference import through their symbols. */
+/** The `<Handler>Ctx` interface the contract module declares, and the type
+ *  the request takes.  The repositories, events and ports import through their
+ *  symbols; the request's model types are spelled bare (`spellModelTypes`). */
 export function renderHatchContract(
   h: Handler,
   hatch: HandlerHatch,
@@ -256,20 +278,62 @@ export function renderHatchContract(
     const fields = hatch.request.params.map((p) => `${p.name}: ${renderTsType(p.type)}`);
     requestType = fields.length === 0 ? "Record<string, never>" : `{ ${fields.join("; ")} }`;
   }
-  // A payload has no domain class on this backend: a payload a request field
-  // names is declared here as the plain object shape the route builds, so the
-  // impl file compiles standing alone.  A payload cannot name another payload
-  // as a field, so one level is all there is.
-  const payloadDecls = (ctx.payloads ?? [])
-    .filter((pl) => !pl.variants && new RegExp(`\\b${pl.name}\\b`).test(requestType))
-    .map(
-      (pl) =>
-        `export interface ${pl.name} { ${pl.fields.map((f) => `${f.name}: ${renderTsType(f.type)}`).join("; ")} }`,
+  return { decl, requestType };
+}
+
+/** The records of `ctx` that have no domain class on this backend (a payload-
+ *  family record, a named union, a projection row), by name, each with its
+ *  declaration as `<context>/record-types.ts` writes it. */
+export function recordDecls(ctx: BoundedContextIR): Map<string, string> {
+  const decls = new Map<string, string>();
+  const shape = (name: string, fields: readonly { name: string; type: TypeIR }[]): string =>
+    fields.length === 0
+      ? `export type ${name} = Record<string, unknown>;`
+      : `export interface ${name} { ${fields.map((f) => `${f.name}: ${renderTsType(f.type)}`).join("; ")} }`;
+  for (const pl of ctx.payloads ?? []) {
+    decls.set(
+      pl.name,
+      pl.variants
+        ? `export type ${pl.name} = ${renderTsType({ kind: "union", variants: pl.variants })};`
+        : shape(pl.name, pl.fields),
     );
-  return {
-    decl: payloadDecls.length > 0 ? `${payloadDecls.join("\n")}\n\n${decl}` : decl,
-    requestType,
-  };
+  }
+  for (const p of ctx.projections) decls.set(p.name, shape(p.name, p.stateFields));
+  return decls;
+}
+
+/** The module declaring each model type a contract may spell, by type name. */
+export function modelTypeModules(ctx: BoundedContextIR): Map<string, string> {
+  const modules = new Map<string, string>();
+  for (const name of recordDecls(ctx).keys())
+    modules.set(name, contextModules(ctx.name).recordTypes);
+  for (const e of ctx.events) modules.set(e.name, barrel("events"));
+  for (const d of [...valueObjectPool(ctx), ...enumPool(ctx)])
+    modules.set(d.name, barrel("value-objects"));
+  for (const a of ctx.aggregates) {
+    modules.set(a.name, aggregateModule(a.name));
+    // A part is declared in its root's module: the generated base of an
+    // `extern` root.
+    const home = a.operations.some((o) => o.extern)
+      ? aggregateBaseModule(a.name)
+      : aggregateModule(a.name);
+    for (const p of a.parts) modules.set(p.name, home);
+  }
+  return modules;
+}
+
+/** `text` with every model type name in type position spelled through its
+ *  symbol, so the module's imports derive from what it names.  String literals
+ *  (a union's tags), import markers and member names are left alone. */
+export function spellModelTypes(text: string, modules: ReadonlyMap<string, string>): string {
+  if (modules.size === 0) return text;
+  const skip = `"(?:\\\\.|[^"\\\\])*"|${OPEN}[^${CLOSE}]*${CLOSE}`;
+  const names = [...modules.keys()].join("|");
+  return text.replace(
+    new RegExp(`(${skip})|(?<![.\\w$])(${names})(?![\\w$]|\\??:)`, "g"),
+    (whole, skipped: string | undefined, name: string) =>
+      skipped === undefined ? refType(tsNamed(modules.get(name)!, name)) : whole,
+  );
 }
 
 /** The contract's `ports` (each operation without its trailing effect options,

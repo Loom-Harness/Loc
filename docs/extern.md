@@ -478,7 +478,7 @@ a user-owned impl instead of a DSL-lowered body:
 
 | Backend | Generated dispatch | User-owned impl (hatch file) |
 |---|---|---|
-| Hono | the route (or the record's `dispatch<Record>` entry) runs the generated wrapper — gates, one transaction for a command, the call as `(request, ctx)`, commit, then the events `ctx.emit` raised — inside a log event and a span | `src/application/<kebab>-handler-impl.ts` — `throw new NotImplementedError(...)`, answered 501 `problem.not-implemented` |
+| Hono | the route (or the record's `dispatch<Record>` entry) runs the generated wrapper — gates, one transaction for a command, the call as `(request, ctx)`, commit, then the events `ctx.emit` raised — inside a log event and a span | `<context>/<kebab>-handler-impl.ts` — `throw new NotImplementedError(...)`, answered 501 `problem.not-implemented`; its `<Name>Ctx`, `<Name>Request` and `<Name>Result` types are generated beside it in `<kebab>-handler-contract.ts` (records they name in `record-types.ts`) |
 | .NET | the Mediator handler runs the generated wrapper — gates, one transaction for a command, the call as `(request, ctx)`, commit, then the events `ctx.Emit` raised — inside a log event and an `Activity`; it ctor-injects `I<Name>Handler`, the port whose one method takes the generated `<Name>Request` and `<Name>Ctx` (`Repositories`, `Emit`, `CurrentUser` when the host requires sign-in), declared beside it in `<Context>/Application/Handlers/I<Name>Handler.cs`; Scrutor registers the `[ExternHandler]` impl + a startup verify | `<Context>/Application/Handlers/<Name>ExternHandler.cs` — `Handle(request, ctx, cancellationToken)` throwing `ExternNotImplementedException`, answered 501 `problem.not-implemented` |
 | Java | the `@Service` handler runs the generated wrapper — gates, one transaction for a command, the call as `(request, ctx)`, commit, then the events `ctx.emit` raised — inside a log event and a span; it ctor-injects `<Name>Port` (Spring auto-wires), whose one method takes the request (the dispatched record, else a generated `<Name>Input`) and `<Name>Ctx` (`repositories()`, `emit`, `currentUser()` when the host requires sign-in), generated beside it | `<Name>HandlerImpl.java` — `handle(request, ctx)` throwing `NotImplementedException`, answered 501 `problem.not-implemented` |
 | Python | `app/<context>/service.py` (and the record's `dispatch_<record>`) runs the generated wrapper — gates, the request's session as the unit of work, the call as `(request, ctx)`, then the events `ctx.emit` raised — inside a log event and a span; the request class and `<Name>Ctx` (`repositories`, `emit`, `current_user` when the host requires sign-in) are generated beside it in `app/<context>/impl/<snake>_ctx.py` | `app/<context>/impl/<snake>_impl.py` — `async def <snake>_impl(request, ctx)` raising `ExternNotImplementedError`, answered 501 `problem.not-implemented` |
@@ -491,24 +491,36 @@ never a silent no-op (Hono answers 501 `problem.not-implemented`). The generated
 Hono impl for the example above:
 
 ```ts
-// sales/place-order-handler-impl.ts (in the handler's context)
-// This file is yours: it is written only when it is missing, and
-// regeneration never overwrites it …
-import { NotImplementedError } from "../kernel/errors";
+// sales/place-order-handler-contract.ts — generated, rewritten on every build
 import type * as Ids from "./ids";
 import type * as Events from "./events";
 import type { OrderRepository } from "./order.repository";
+import type { User } from "../platform/auth/user-types";
 
 export interface PlaceOrderCtx {
   repositories: { orders: OrderRepository };
   emit(event: Events.DomainEvent): void;
   currentUser?: User; // when the deployable requires auth
 }
+export type PlaceOrderRequest = { code: string };
+export type PlaceOrderResult = Ids.OrderId;
+```
 
-export async function placeOrderImpl(request: { code: string }, ctx: PlaceOrderCtx): Promise<Ids.OrderId> {
-  throw new NotImplementedError("extern commandHandler 'PlaceOrder' is not implemented — fill in src/application/place-order-handler-impl.ts");
+```ts
+// sales/place-order-handler-impl.ts — yours
+// This file is yours: it is written only when it is missing, and
+// regeneration never overwrites it …
+import { NotImplementedError } from "../kernel/errors";
+import type { PlaceOrderCtx, PlaceOrderRequest, PlaceOrderResult } from "./place-order-handler-contract";
+
+export async function placeOrderImpl(request: PlaceOrderRequest, ctx: PlaceOrderCtx): Promise<PlaceOrderResult> {
+  throw new NotImplementedError("extern commandHandler 'PlaceOrder' is not implemented — fill in sales/place-order-handler-impl.ts");
 }
 ```
+
+A model change reaches your file through the contract: an incompatible one
+(a different result type, a removed member you use) is a `tsc` error in your
+body; a compatible one changes nothing you wrote.
 
 `request` is the handler's one declared `command` / `query` record, or the
 declared parameters as one object keyed by name. `ctx.repositories` are the

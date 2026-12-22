@@ -685,7 +685,7 @@ What the wrapper cannot enforce is documented only: a hand-written body that fil
 ### Decided
 
 - The generated wrapper calls a hand-written body with the shape `(record, ctx)` on every live backend, the context passed as a parameter; a Loom body and a hand-written body differ only in who builds `ctx`.
-- A hand-written query handler's `ctx` has no `emit`: a query raises no event. On node a hand-written handler's file is `<context>/<name>-handler-impl.ts`, a name already ending in `Handler` keeping one.
+- A hand-written query handler's `ctx` has no `emit`: a query raises no event. On node a hand-written handler's file is `<context>/<name>-handler-impl.ts`, a name already ending in `Handler` keeping one, and its types are generated in `<context>/<name>-handler-contract.ts`.
 - Hand-written code may raise any declared event of its own context through typed `ctx.emit`; the generated views list the unit as able to raise any event of its context. It reads across tenants only through a read written `ignoring tenantOwned`; there is no raw SQL.
 - Drift between the model and a hand-written file is caught by a generated contract the file implements: a signature change is a compile error, and `scaffold --print` shows the new skeleton.
 - An operation's `extern` is for in-aggregate logic Loom cannot express; a body that needs an outside call uses a port.
