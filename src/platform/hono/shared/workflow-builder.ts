@@ -1,10 +1,7 @@
 import { OUTBOX_RELAY } from "../../../generator/_channels/delivery-policy.js";
-import {
-  hasDomainFloorAnswer,
-  workflowPreconditionThrowArgs,
-} from "../../../generator/_i18n/domain-floor.js";
+import { workflowPreconditionThrowArgs } from "../../../generator/_i18n/domain-floor.js";
 import { ref } from "../../../generator/_imports/symbol.js";
-import { tsImportSlot, tsNamed } from "../../../generator/_imports/ts.js";
+import { jsGlobal, tsImportSlot, tsNamed } from "../../../generator/_imports/ts.js";
 import { numericKindOf } from "../../../generator/_numeric/codec.js";
 import { numericEncode } from "../../../generator/_numeric/target.js";
 import { renderHonoLogCall, renderHonoStoreLogCall } from "../../../generator/_obs/render-hono.js";
@@ -220,6 +217,7 @@ import {
 import { blankTsLiterals } from "../../../util/ts-scan.js";
 import { commandMiddlewareLines, commandNameIn } from "./command-entry.js";
 import { writesCanTripDanglingReference } from "./dangling-reference.js";
+import { nodeHasDomainFloorAnswer } from "./domain-floor.js";
 import { projectionRowReaderName, projectionRowsReaderName } from "./projection-builder.js";
 import { queryProjectionReaderName } from "./projection-query-routes-builder.js";
 import { referencedDeleteArmLines } from "./referenced-delete.js";
@@ -874,7 +872,7 @@ export function buildWorkflowsFile(
     `    if (err instanceof ${T.DisallowedError}) return problem(${wfDisallowedStatus}, ${JSON.stringify(wireTitle("state-gate"))}, err.message, ${JSON.stringify(wireCode("state-gate"))});`,
   );
   body.push(
-    `    if (err instanceof ${T.DomainError}) return ${domainFloorAnswer(hasDomainFloorAnswer(ctx), wfDomainStatus, wireTitle("domain-floor", ctx.structuralErrorStatuses), `problem(${wfDomainStatus}, ${JSON.stringify(wireTitle("domain-floor", ctx.structuralErrorStatuses))}, err.message, err.problemCode)`)};`,
+    `    if (err instanceof ${T.DomainError}) return ${domainFloorAnswer(nodeHasDomainFloorAnswer(ctx), wfDomainStatus, wireTitle("domain-floor", ctx.structuralErrorStatuses), `problem(${wfDomainStatus}, ${JSON.stringify(wireTitle("domain-floor", ctx.structuralErrorStatuses))}, err.message, err.problemCode)`)};`,
   );
   body.push(
     `    if (err instanceof ${T.AggregateNotFoundError}) return problem(${wfNotFoundStatus}, ${JSON.stringify(wireTitle("not-found", ctx.structuralErrorStatuses))}, err.message, ${JSON.stringify(wireCode("not-found"))});`,
@@ -2510,7 +2508,7 @@ function emitOutboxMachinery(
     "",
   );
   out.push(
-    `export const DURABLE_EVENT_TYPES: ReadonlySet<string> = new Set([${types.join(", ")}]);`,
+    `export const DURABLE_EVENT_TYPES: ReadonlySet<string> = new ${jsGlobal("Set")}([${types.join(", ")}]);`,
   );
   out.push(``);
   out.push(...emitOutboxRetention());
@@ -3795,7 +3793,7 @@ function ownCopiesHelperLines(): string[] {
     `      return { ...v, items: own((v as { items: unknown[] }).items) };`,
     `    return v;`,
     `  };`,
-    `  const byId = new Set(${JSON.stringify(byId.map((c) => c.method))});`,
+    `  const byId = new ${jsGlobal("Set")}(${JSON.stringify(byId.map((c) => c.method))});`,
     `  const view: T & { keep(row: { id: unknown }): void; forget(id: unknown): void } = new Proxy(repo, {`,
     `    get(target, prop, receiver) {`,
     `      if (prop === "keep") return (row: { id: unknown }) => void rows.set(String(row.id), row);`,

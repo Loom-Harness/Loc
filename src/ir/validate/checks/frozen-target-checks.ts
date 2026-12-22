@@ -54,6 +54,7 @@ import {
 } from "../../plan/query-projection-reads.js";
 import { scopedReferences } from "../../plan/ref-scope.js";
 import { resolveRoute, routeContext, routedStart } from "../../plan/route-handler.js";
+import { storedEventNames } from "../../plan/stored-events.js";
 import { movingTests } from "../../plan/test-clock.js";
 import { readsAfterDelete } from "../../plan/workflow-own-reads.js";
 import { sendsIn } from "../../plan/workflow-sends.js";
@@ -166,6 +167,23 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
         : movingTests(sys)
             .filter((t) => t.deployableName === d.name)
             .map((t) => ({ what: `test e2e '${t.name}'`, source: `${sys.name}/${t.name}` })),
+  },
+  "default:storedEvent@replay": {
+    label: "a default on a stored event's field",
+    backend: (ctx) => {
+      const stored = new Set(storedEventNames(ctx));
+      return ctx.events
+        .filter((e) => stored.has(e.name))
+        .flatMap((e) =>
+          e.fields
+            .filter((f) => f.default)
+            .map((f) => ({
+              what: `'${ctx.name}.${e.name}.${f.name}'`,
+              source: `${ctx.name}/${e.name}`,
+              origin: f.origin ?? e.origin,
+            })),
+        );
+    },
   },
   "ref:unchecked@aggregate": {
     label: "an `unchecked` reference",

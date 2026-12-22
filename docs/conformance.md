@@ -111,7 +111,7 @@ Every probe uses its own tenant claims and principal ids, so probes never see ea
 
 ### Proof
 
-`test/conformance/exit-proof.test.ts` is M2's exit check: on the exit model (`tenancy-gated` plus the additions `test/conformance/exit-model.ts` lists), the gate passes the generated node backend and fails each planted leak in `test/conformance/planted-leaks.ts` — a dropped tenant filter, a missing `requires`, a skipped invariant, a missing gate on delete, a dropped mask — naming the rule each breaks.
+`test/conformance/exit-proof.test.ts` is M2's exit check: on the exit model (`tenancy-gated` plus the additions `test/conformance/exit-model.ts` lists), the gate passes the generated node backend and fails each planted leak in `test/conformance/planted-leaks.ts` — a dropped tenant filter, a missing `requires`, a skipped invariant, a missing gate on delete, a dropped mask — naming the rule each breaks. A second model (`test/conformance/member-model.ts`, a membership tenancy) does the same for gates that read the caller's membership row, which the gate reaches by founding each org and inviting its callers ([harness contract → Members of an org](harness-contract.md#members-of-an-org)).
 
 ```bash
 LOOM_CONFORMANCE_DATABASE_URL=postgres://postgres:postgres@127.0.0.1:5432/postgres npm run test:conformance-gate
