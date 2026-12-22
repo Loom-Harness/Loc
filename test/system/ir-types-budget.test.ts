@@ -92,7 +92,9 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   // Kept: an operation `emit`'s `inOrg`, absent on every emit outside a
   // `with organizationContext.org = …` block (the event is raised in the
   // operation's own org).
-  "stmt.ts": 10,
+  // A returned match arm's `arms`: present only where the arm's value is itself
+  // a `match`.
+  "stmt.ts": 11,
 
   // Kept: the declared-or-absent system blocks (`user`, `auth`, `tenancy`,
   // `theme`, the service principals — absent keeps a system that declares

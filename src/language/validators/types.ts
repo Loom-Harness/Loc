@@ -13,7 +13,7 @@ import {
 import { parseFormatPattern, TIME_FIELDS } from "../../util/format-pattern.js";
 import { intrinsicMatcherSig, isIntrinsicMatcher } from "../../util/intrinsic-matchers.js";
 import { intrinsicFor, intrinsicMinArity, intrinsicsForReceiver } from "../../util/intrinsics.js";
-import { isMoneyName, isMoneyZeroCall } from "../../util/money-algebra.js";
+import { isMoneyZeroCall } from "../../util/money-algebra.js";
 import { PRINCIPAL_COPY_MEMBER } from "../../util/observe-ambient.js";
 import { parseMethod } from "../../util/parse-methods.js";
 import { ORG_CONTEXT_ACCESSOR, ORG_CONTEXT_ORG } from "../../util/principal.js";
@@ -88,6 +88,7 @@ import {
   typeOf,
   typeToString,
 } from "../type-system.js";
+import { moneyOperand } from "../typing/elaborate.js";
 import { typingFor } from "../typing/shared.js";
 import {
   canPromoteLiteralTo,
@@ -694,7 +695,7 @@ function checkCollectionCall(
     if (param.kind === "result") {
       const t = result.kind === "optional" ? result.inner : result;
       // `zero:` is read by the Money fold alone.
-      if (t.kind === "unknown" || (t.kind === "valueobject" && isMoneyName(t.name))) continue;
+      if (t.kind === "unknown" || moneyOperand(t) === "money") continue;
       return report("loom.intrinsic-arity", diagMessage("loom.intrinsic-arity#zero"), arg);
     }
     const expected: Ty =

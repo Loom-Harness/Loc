@@ -836,14 +836,25 @@ function validateWorkflowCreates(wf: WorkflowIR, diags: LoomDiagnostic[], ctxNam
     if (!param) continue;
     if (c.triggerKind === "event" && c.eventRef && c.params.length === 1) continue;
     const event = eventTypeName(param.type);
-    const params = { name: wf.name, create: c.name ?? "create", param: param.name, event };
+    const create = c.name ?? "create";
+    const name = param.name;
     diags.push({
       severity: "error",
       code: "loom.workflow-create-event-param",
       message:
         c.triggerKind === "command"
-          ? diagMessage("loom.workflow-create-event-param", params)
-          : diagMessage("loom.workflow-create-event-param#not-sole", params),
+          ? diagMessage("loom.workflow-create-event-param", {
+              name: wf.name,
+              create,
+              param: name,
+              event,
+            })
+          : diagMessage("loom.workflow-create-event-param#not-sole", {
+              name: wf.name,
+              create,
+              param: name,
+              event,
+            }),
       source: src,
       origin: wf.origin,
     });
