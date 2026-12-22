@@ -72,6 +72,17 @@ describe("named workflow starts", () => {
     ).toContain("loom.workflow-implicit-transaction");
   });
 
+  it("requires every case of a returned `match` in a named create to answer", async () => {
+    const take = (tail: string): string => `${OWN}
+        create take(ref: Account id, n: int): int or Low {
+          return match { n > 9 => Low { left: 0 }, n > 5 => n${tail} }
+        }`;
+    expect(await errors(take(""))).toContain("loom.union-return-match-nonexhaustive");
+    expect(await errors(take(", else => 1"))).not.toContain(
+      "loom.union-return-match-nonexhaustive",
+    );
+  });
+
   it("requires the correlation key when a named create writes state", async () => {
     expect(
       await errors(`n: int

@@ -4,9 +4,16 @@
 
 import { type AstNode, AstUtils, type ValidationAcceptor } from "langium";
 import { diagMessage } from "../../diagnostics/messages.js";
+import {
+  type CollectionOpSignature,
+  collectionOp,
+  collectionOpArity,
+  renderCollectionSignature,
+} from "../../util/collection-ops.js";
 import { parseFormatPattern, TIME_FIELDS } from "../../util/format-pattern.js";
 import { intrinsicMatcherSig, isIntrinsicMatcher } from "../../util/intrinsic-matchers.js";
 import { intrinsicFor, intrinsicMinArity, intrinsicsForReceiver } from "../../util/intrinsics.js";
+import { isMoneyName, isMoneyZeroCall, MONEY_SUM_ZERO_ARG } from "../../util/money-algebra.js";
 import { PRINCIPAL_COPY_MEMBER } from "../../util/observe-ambient.js";
 import { parseMethod } from "../../util/parse-methods.js";
 import { ORG_CONTEXT_ACCESSOR, ORG_CONTEXT_ORG } from "../../util/principal.js";
@@ -35,6 +42,7 @@ import type {
 import {
   isAggregate,
   isBinaryChain,
+  isBoolLit,
   isBoundedContext,
   isComponent,
   isCreate,
@@ -194,17 +202,16 @@ export function checkSlotMemberAccess(model: Model, accept: ValidationAcceptor):
  *  an `X id` resolving to one) and the member is definitively absent — never
  *  on arrays (collection ops), primitives (`.length`), magic identifiers, or
  *  any receiver that already typed as `unknown`. */
-/** Collection aggregations that fold the collection through a lambda and have
- *  NO renderable bare form — `prices.sum` types as a value but emits a
- *  non-existent `.sum` property on every backend.  The documented form is
- *  `xs.sum(x => …)`.  `count` (→ `.length`) is the only bare collection
- *  accessor any backend renders, so it stays legal (C11). */
-const BARE_REJECTED_COLLECTION_ACCESSORS: ReadonlySet<string> = new Set([
-  "sum",
-  "avg",
-  "min",
-  "max",
-]);
+/** The ops that fold a collection into one value through a lambda.  None has a
+ *  renderable bare form — `prices.sum` types as a value but emits a
+ *  non-existent `.sum` property; the documented form is `xs.sum(x => …)`. */
+const isReducer = (op: CollectionOpSignature): boolean =>
+  op.returns === "total" || op.returns === "extremum" || op.returns === "mean";
+
+const isReducerName = (name: string): boolean => {
+  const op = collectionOp(name);
+  return op !== undefined && isReducer(op);
+};
 
 /** A chain `E.m` whose head is a bare name that is not a typed binding but
  *  names enum(s) declared in this document, none of which declares `m`.
@@ -289,11 +296,7 @@ export function checkUnknownMemberAccess(model: Model, accept: ValidationAccepto
         }
         // Bare collection aggregation (`prices.sum`, no lambda call) — admitted
         // by the type system but unrenderable.  Reject with the lambda form (C11).
-        if (
-          recvType.kind === "array" &&
-          !ms.call &&
-          BARE_REJECTED_COLLECTION_ACCESSORS.has(ms.member)
-        ) {
+        if (recvType.kind === "array" && !ms.call && isReducerName(ms.member)) {
           accept("error", diagMessage("loom.bare-collection-accessor", { member: ms.member }), {
             node: ms,
             property: "member",
@@ -612,6 +615,131 @@ function checkValueObjectEquals(
   return false;
 }
 
+/** The one call check of a collection op, read off its catalogue row
+ *  (src/util/collection-ops.ts): arity, named arguments and argument types.
+ *  Lowering and every renderer read only the parameters a row declares, so
+ *  anything else — `xs.first(pred)`, `xs.count(pred)` — would validate and
+ *  answer as if it were not there.  `result` is the call's own type.  Returns
+ *  true when it reported. */
+function checkCollectionCall(
+  ms: MemberSuffix,
+  element: Ty,
+  result: Ty,
+  env: Env,
+  accept: ValidationAcceptor,
+): boolean {
+  const report = (
+    code: "loom.intrinsic-arity" | "loom.intrinsic-arg-type" | "loom.intrinsic-named-arg",
+    message: string,
+    node: AstNode = ms,
+  ): boolean => {
+    accept("error", message, { node, code });
+    return true;
+  };
+  if (ms.member === "length") {
+    return report("loom.intrinsic-arity", diagMessage("loom.intrinsic-arity#length-call"));
+  }
+  const op = collectionOp(ms.member);
+  if (!op) return false;
+  const named = new Set(op.params.filter((p) => p.named).map((p) => p.name));
+  const positional = ms.args.filter((a) => !a.name || !named.has(a.name));
+  const stray = positional.find((a) => a.name);
+  if (stray) {
+    return report(
+      "loom.intrinsic-named-arg",
+      diagMessage("loom.intrinsic-named-arg", { member: ms.member }),
+      stray,
+    );
+  }
+  const got = positional.length;
+  // The multi-key form carries its keys in the `sort:` slot and reads nothing else.
+  if (op.sortKeys && ms.sorted) {
+    return (
+      got > 0 &&
+      report("loom.intrinsic-arity", diagMessage("loom.intrinsic-arity#sort-keys", { got }))
+    );
+  }
+  const { min, max } = collectionOpArity(op);
+  if (got > max && max === 0 && (op.returns === "element" || op.returns === "element?")) {
+    return report(
+      "loom.intrinsic-arity",
+      diagMessage("loom.intrinsic-arity#element-pick", { member: ms.member, got }),
+    );
+  }
+  if (got < min || got > max) {
+    return report(
+      "loom.intrinsic-arity",
+      diagMessage("loom.intrinsic-arity#collection", {
+        member: ms.member,
+        expected: min === max ? `${min}` : `${min}–${max}`,
+        got,
+        signature: renderCollectionSignature(op),
+      }),
+    );
+  }
+  let next = 0;
+  for (const arg of ms.args) {
+    const param = arg.name
+      ? op.params.find((p) => p.named && p.name === arg.name)
+      : op.params.filter((p) => !p.named)[next++];
+    if (!param) continue;
+    if (param.kind === "flag") {
+      if (isBoolLit(arg.value)) continue;
+      return report(
+        "loom.intrinsic-arg-type",
+        diagMessage("loom.intrinsic-arg-type#desc-literal"),
+        arg,
+      );
+    }
+    if (param.kind === "result") {
+      const t = result.kind === "optional" ? result.inner : result;
+      // `zero:` is read by the Money fold alone.
+      if (t.kind === "unknown" || (t.kind === "valueobject" && isMoneyName(t.name))) continue;
+      return report("loom.intrinsic-arity", diagMessage("loom.intrinsic-arity#zero"), arg);
+    }
+    const expected: Ty =
+      param.kind === "int" ? T.prim("int") : param.kind === "string" ? T.prim("string") : element;
+    const actual = typeOf(arg.value, env);
+    const fits =
+      param.kind === "lambda"
+        ? isLambda(arg.value)
+        : actual.kind === "unknown" ||
+          isAssignable(actual, expected) ||
+          canPromoteLiteralTo(arg.value, expected) ||
+          (param.kind === "element" && comparable(actual, expected));
+    if (fits) continue;
+    return report(
+      "loom.intrinsic-arg-type",
+      diagMessage("loom.intrinsic-arg-type", {
+        member: ms.member,
+        i: next,
+        actual: typeToString(actual),
+        signature: renderCollectionSignature(op),
+        expected: param.kind === "lambda" ? "a lambda" : typeToString(expected),
+      }),
+      arg,
+    );
+  }
+  return false;
+}
+
+/** A collection op written without the parentheses it needs: it lowers to a
+ *  property read the collection does not have.  The reducers are
+ *  `loom.bare-collection-accessor`'s site, which names the lambda form. */
+function checkBareCollectionOp(ms: MemberSuffix, accept: ValidationAcceptor): boolean {
+  const op = collectionOp(ms.member);
+  if (!op || op.bare || isReducer(op)) return false;
+  accept(
+    "error",
+    diagMessage("loom.intrinsic-arity#bare", {
+      member: ms.member,
+      signature: renderCollectionSignature(op),
+    }),
+    { node: ms, property: "member", code: "loom.intrinsic-arity" },
+  );
+  return true;
+}
+
 /** Validate scalar-intrinsic calls (src/util/intrinsics.ts) against their
  *  catalogue signature — call form, arity, no named args, and argument
  *  primitive types.  Fail-open everywhere the receiver or an argument
@@ -629,12 +757,44 @@ export function checkIntrinsicCalls(model: Model, accept: ValidationAcceptor): v
     const chain = node as PostfixChain;
     const env = envForNode(chain);
     let recvType = typeOf(chain.head, env);
+    // `Money.zero(c)` is built from the currency alone, so lowering reads
+    // the first argument and no other.
+    const factory = chain.suffixes[0];
+    if (
+      isNameRef(chain.head) &&
+      factory &&
+      isMemberSuffix(factory) &&
+      factory.call &&
+      isMoneyZeroCall(chain.head.name, factory.member) &&
+      factory.args.length !== 1
+    ) {
+      accept(
+        "error",
+        diagMessage("loom.intrinsic-arity", {
+          member: "Money.zero",
+          expected: "1",
+          signature: "(currency: Currency): Money",
+        }),
+        { node: factory, property: "args", code: "loom.intrinsic-arity" },
+      );
+      continue;
+    }
     for (const suffix of chain.suffixes) {
       // A single optional level is transparent to member RESOLUTION (as it
       // already is in `absentRecordMember` / `membersOfType`).
       const bare = recvType.kind === "optional" ? recvType.inner : recvType;
       const nullableReceiver = recvType.kind === "optional";
-      if (
+      if (isMemberSuffix(suffix) && bare.kind === "array") {
+        const ms = suffix as MemberSuffix;
+        // A `T[]?` receiver is `checkNullableReceivers`' site.
+        if (
+          !nullableReceiver &&
+          (ms.call
+            ? checkCollectionCall(ms, bare.element, suffixType(suffix), env, accept)
+            : checkBareCollectionOp(ms, accept))
+        )
+          break;
+      } else if (
         isMemberSuffix(suffix) &&
         bare.kind === "valueobject" &&
         bare.ref !== undefined &&

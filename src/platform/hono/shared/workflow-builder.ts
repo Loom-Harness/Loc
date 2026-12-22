@@ -1906,8 +1906,10 @@ export function entryResultLines(
   masked: ReadonlySet<string>,
   target = "workflowResult",
 ): string[] {
-  const assign = (leaf: EntryResultLeaf, pad: string) =>
-    `${pad}${target} = ${taggedEntryValue(leaf, render(leaf.value), repoVarByAgg, selfRow, masked)};`;
+  const assign = (leaf: EntryResultLeaf, pad: string): string =>
+    leaf.nested
+      ? entryResultLines(leaf.nested, render, repoVarByAgg, selfRow, pad, masked, target).join("\n")
+      : `${pad}${target} = ${taggedEntryValue(leaf, render(leaf.value), repoVarByAgg, selfRow, masked)};`;
   const m = er.match;
   if (answersPerArm(er)) {
     // A predicate `match`: the first true condition answers its own variant.
@@ -4776,8 +4778,8 @@ function* workflowSchemaSeeds(ctx: BoundedContextIR): Generator<TypeIR> {
   }
   // A workflow's declared result publishes its variants' fields in the same
   // file (`opUnionResponses`), a value object among them.
-  for (const wf of ctx.workflows) {
-    const t = emitsCommandRoute(wf) ? commandCreateResult(wf)?.type : undefined;
+  for (const { wf } of ctx.workflows.flatMap(commandStarts)) {
+    const t = commandCreateResult(wf)?.type;
     if (!t) continue;
     yield t;
     for (const v of t.kind === "union" ? t.variants : [t]) {

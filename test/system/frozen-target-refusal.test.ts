@@ -139,6 +139,47 @@ describe("loom.target-frozen-unsupported", () => {
   });
 });
 
+describe("loom.target-frozen-unsupported — a nested returned match", () => {
+  const NESTED = (platform: string) => `
+system S {
+  subdomain D { context C has handlers {
+    error Rejected { reason: string }
+    aggregate Order has crud {
+      code: string
+      operation decide(kind: string): string or Rejected {
+        return match {
+          kind == "x" => match { kind == "y" => kind, else => Rejected { reason: code } },
+          else => code
+        }
+      }
+    }
+  } }
+  api A has routes(of: D)
+  storage pg { type: postgres }
+  resource st { for: C, kind: state, use: pg }
+  deployable api { platform: ${platform} contexts: [C] dataSources: [st] serves: A port: 4000 ${platform === "elixir" ? "design: coreComponents" : ""} }
+}`;
+
+  const diagsFor = async (platform: string): Promise<LoomDiagnostic[]> => {
+    const loom = enrichLoomModel(lowerModel(await parseValid(NESTED(platform))));
+    const diags: LoomDiagnostic[] = [];
+    for (const sys of loom.systems) {
+      validateFrozenTargets(sys, diags, ["result:nestedMatch@return"]);
+    }
+    return diags;
+  };
+
+  it("is silent on node", async () => {
+    expect(await diagsFor("node")).toEqual([]);
+  });
+
+  it.each(["dotnet", "java", "python", "elixir"])("is refused on %s", async (platform) => {
+    expect((await diagsFor(platform)).map((d) => [d.code, d.source])).toEqual([
+      ["loom.target-frozen-unsupported", "C/Order/decide"],
+    ]);
+  });
+});
+
 describe("loom.target-frozen-unsupported — an extern frame", () => {
   const EXTERN_FRAME = 'frame: extern from "./shell/Shell"';
 

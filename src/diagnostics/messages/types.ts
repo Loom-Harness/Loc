@@ -1,4 +1,4 @@
-// The `types` family of the diagnostic-message catalog: the type system and expressions: collections, payloads, unions, generics, money / numeric / duration literals, conversions, comparisons, interpolation, intrinsics and operators.
+// The `types` family of the diagnostic-message catalog: the type system and expressions: collections, payloads, unions, generics, money / numeric / duration literals, conversions, comparisons, interpolation and operators.
 //
 // A code lives in the family that owns its first segment (`loom.<segment>-…`),
 // listed in `segments` below; `../messages.ts` merges every family into
@@ -25,7 +25,6 @@ export const segments = [
   "absent",
   "token",
   "interp",
-  "intrinsic",
   "matches",
   "operator",
   "assign",
@@ -269,6 +268,8 @@ export const messages = {
     `'matches' pattern is not a valid regular expression: ${p.reason}`,
   "loom.union-return-match-nonexhaustive": (p: { operation: unknown; union: unknown }) =>
     `'return match' in '${p.operation}' (returns ${p.union}) is not exhaustive: a case with no arm has no variant to answer. Add an 'else => …' arm, or name every variant of the subject.`,
+  "loom.union-return-match-nonexhaustive#untagged": (p: { operation: unknown; union: unknown }) =>
+    `'return match' in '${p.operation}' (returns ${p.union}) has an arm whose variant cannot be told. Make every arm build or name one declared variant; bind a union-typed result with 'let' first and return that name, and match a named value rather than a call or a member.`,
   "loom.union-read-undiscriminated": (p: {
     receiver: unknown;
     member: unknown;
@@ -402,40 +403,6 @@ export const messages = {
     "scalar on Feliz and Flutter. Do the transformation server-side instead — a view, " +
     "a 'derived', or a 'projection' read model.",
   "loom.avg-non-numeric": "`.avg` requires a numeric projection (int, long, decimal, or money).",
-  "loom.intrinsic-bare": (p: { member: unknown; signature: unknown }) =>
-    `'${p.member}' is an intrinsic operation and needs a call — write '.${p.member}${p.signature})'.`,
-  "loom.intrinsic-arity": (p: { member: unknown; expected: unknown; signature: unknown }) =>
-    `'${p.member}' takes ${p.expected} argument(s) — signature: ${p.member}${p.signature}.`,
-  "loom.intrinsic-named-arg": (p: { member: unknown }) =>
-    `'${p.member}' takes positional arguments only.`,
-  "loom.intrinsic-arg-type": (p: {
-    member: unknown;
-    i: unknown;
-    actual: unknown;
-    signature: unknown;
-    expected: unknown;
-  }) =>
-    `'${p.member}' argument ${p.i} is '${p.actual}' but the signature ${p.member}${p.signature} expects '${p.expected}'.`,
-  "loom.intrinsic-format-pattern#not-literal":
-    "A `format` pattern must be a string literal, so it is checked when the model compiles " +
-    'and prints the same on every backend — write it inline, e.g. `d.format("yyyy-MM-dd")`.',
-  "loom.intrinsic-format-pattern#invalid": (p: { pattern: unknown; problem: unknown }) =>
-    `"${p.pattern}" is not a format pattern: ${p.problem}.  The fixed, locale-independent ` +
-    `tokens are yyyy, MM, dd, HH, mm and ss; any other letter is quoted ('T'), and '' is a quote.`,
-  "loom.intrinsic-format-pattern#time-on-date": (p: { pattern: unknown }) =>
-    `"${p.pattern}" prints a time of day (HH, mm or ss), but a \`date\` has none — ` +
-    `format a \`datetime\` instead, or drop the time tokens.`,
-  "loom.intrinsic-parse#outside-context": (p: { member: unknown }) =>
-    `'.${p.member}()' parses text in domain code, inside a context — it answers with the context's ` +
-    `built-in \`ParseError\` on failure, so it has no meaning here.`,
-  "loom.intrinsic-parse#call": (p: { member: unknown }) =>
-    `'.${p.member}' is a parse method: call it with no arguments, '.${p.member}()', and \`match\` ` +
-    `its result — the parsed value or a \`ParseError\`.`,
-  "loom.intrinsic-parse#internal": (p: { member: unknown }) =>
-    `'.${p.member}()' is internal to the built-in parse service and throws on text it has not ` +
-    `checked — parse with the matching \`to…()\` method and \`match\` its result instead.`,
-  "loom.intrinsic-unknown": (p: { name: unknown; member: unknown; known: unknown }) =>
-    `'${p.name}' has no intrinsic '.${p.member}()'${p.known}.`,
   "loom.nullable-receiver": (p: { member: unknown; recv: unknown }) =>
     `'${p.member}' can't be read on '${p.recv}' — the receiver may be null and every backend emits a bare dereference. ` +
     `Guard it with a null test the read depends on: '<expr> != null ? <expr>${p.member} : …', ` +

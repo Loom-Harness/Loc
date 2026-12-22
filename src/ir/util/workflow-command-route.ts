@@ -20,6 +20,7 @@ import {
   type CreateIR,
   type EnrichedBoundedContextIR,
   type ExprIR,
+  type ReturnTag,
   type TypeIR,
   type WorkflowIR,
   workflowEmitsCommandRoute,
@@ -91,7 +92,7 @@ export const emitsCommandRoute: (wf: WorkflowIR) => boolean = workflowEmitsComma
  *  route return a body" cannot drift between them. */
 export function commandCreateResult(
   wf: WorkflowIR,
-): { type: TypeIR; value: ExprIR; returnTags?: string[] } | undefined {
+): { type: TypeIR; value: ExprIR; returnTags?: ReturnTag[] } | undefined {
   if (!emitsCommandRoute(wf)) return undefined;
   const c = routedCreate(wf);
   return c?.returnType && c.returnValue
