@@ -793,6 +793,10 @@ function lowerSystem(sys: System, extraMembers: ReadonlyArray<SystemMember> = []
         if (entry.kind === "membership" && ttl?.$type === "MacroArgInt") {
           tenancy.inviteTtlDays = ttl.int;
         }
+        const founder = entry.binding?.args.find((a) => a.name === "founderRole")?.value;
+        if (entry.kind === "membership" && founder?.$type === "MacroArgRef") {
+          tenancy.founderRole = founder.ref;
+        }
       }
     }
   }
@@ -1866,13 +1870,11 @@ function eventCapabilities(e: EventDecl): string[] {
 function lowerEvent(e: EventDecl, env: Env): EventIR {
   return {
     name: e.name,
-    // An event field takes no default; its `mask unless` lowers in the context
-    // env, so `currentUser` / `permissions.<name>` resolve, and every read that
-    // answers the event's stored payload redacts it (`eventPayloadMasks`).
-    fields: e.fields.map((f) => {
-      const lowered = lowerField(f);
-      return f.maskUnless ? { ...lowered, maskUnless: lowerExpr(f.maskUnless, env) } : lowered;
-    }),
+    // A field lowers in the context env: its default is what a stored payload
+    // lacking the field reads, and `mask unless` resolves `currentUser` /
+    // `permissions.<name>` for every read that answers the stored payload
+    // (`eventPayloadMasks`).
+    fields: e.fields.map((f) => lowerField(f, env)),
     ...(eventCapabilities(e).length > 0 ? { capabilities: eventCapabilities(e) } : {}),
     ...(e.published ? { declaredPublished: true as const } : {}),
     origin: originFor(e),

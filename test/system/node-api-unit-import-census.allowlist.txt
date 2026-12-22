@@ -170,20 +170,24 @@ change-audited.ddd d/shop-api/routes.ts repository orders/order.repository
 channels-broker-kafka.ddd d/orders-api/deadLetter.routes.ts repository orders/deadLetter.repository
 channels-broker-kafka.ddd d/orders-api/order.routes.ts repository orders/order.repository
 channels-broker-kafka.ddd d/orders-api/routes.ts host-schema host/schema
+channels-broker-kafka.ddd d/orders-api/routes.ts repository orders/deadLetter.repository
 channels-broker-kafka.ddd d/orders-api/routes.ts repository orders/order.repository
 channels-broker-late.ddd d/orders-api/deadLetter.routes.ts repository orders/deadLetter.repository
 channels-broker-late.ddd d/orders-api/order.routes.ts repository orders/order.repository
 channels-broker-late.ddd d/orders-api/routes.ts host-schema host/schema
+channels-broker-late.ddd d/orders-api/routes.ts repository orders/deadLetter.repository
 channels-broker-late.ddd d/orders-api/routes.ts repository orders/order.repository
 channels-broker-mixed-durable.ddd d/orders-api/deadLetter.routes.ts repository orders/deadLetter.repository
 channels-broker-mixed-durable.ddd d/orders-api/note.routes.ts repository orders/note.repository
 channels-broker-mixed-durable.ddd d/orders-api/order.routes.ts repository orders/order.repository
 channels-broker-mixed-durable.ddd d/orders-api/routes.ts host-schema host/schema
+channels-broker-mixed-durable.ddd d/orders-api/routes.ts repository orders/deadLetter.repository
 channels-broker-mixed-durable.ddd d/orders-api/routes.ts repository orders/note.repository
 channels-broker-mixed-durable.ddd d/orders-api/routes.ts repository orders/order.repository
 channels-broker-projection.ddd sales_api/orders-api/deadLetter.routes.ts repository orders/deadLetter.repository
 channels-broker-projection.ddd sales_api/orders-api/order.routes.ts repository orders/order.repository
 channels-broker-projection.ddd sales_api/orders-api/routes.ts host-schema host/schema
+channels-broker-projection.ddd sales_api/orders-api/routes.ts repository orders/deadLetter.repository
 channels-broker-projection.ddd sales_api/orders-api/routes.ts repository orders/order.repository
 channels-broker-projection.ddd ship_api/shipping-api/routes.ts host-schema host/schema
 channels-broker-projection.ddd ship_api/shipping-api/routes.ts repository shipping/shipment.repository
@@ -194,14 +198,17 @@ channels-broker-redis.ddd d/orders-api/routes.ts repository orders/order.reposit
 channels-broker-relay-fold.ddd sales_api/orders-api/deadLetter.routes.ts repository orders/deadLetter.repository
 channels-broker-relay-fold.ddd sales_api/orders-api/order.routes.ts repository orders/order.repository
 channels-broker-relay-fold.ddd sales_api/orders-api/routes.ts host-schema host/schema
+channels-broker-relay-fold.ddd sales_api/orders-api/routes.ts repository orders/deadLetter.repository
 channels-broker-relay-fold.ddd sales_api/orders-api/routes.ts repository orders/order.repository
 channels-broker-workflow.ddd d/orders-api/deadLetter.routes.ts repository orders/deadLetter.repository
 channels-broker-workflow.ddd d/orders-api/order.routes.ts repository orders/order.repository
 channels-broker-workflow.ddd d/orders-api/routes.ts host-schema host/schema
+channels-broker-workflow.ddd d/orders-api/routes.ts repository orders/deadLetter.repository
 channels-broker-workflow.ddd d/orders-api/routes.ts repository orders/order.repository
 channels-broker.ddd d/orders-api/deadLetter.routes.ts repository orders/deadLetter.repository
 channels-broker.ddd d/orders-api/order.routes.ts repository orders/order.repository
 channels-broker.ddd d/orders-api/routes.ts host-schema host/schema
+channels-broker.ddd d/orders-api/routes.ts repository orders/deadLetter.repository
 channels-broker.ddd d/orders-api/routes.ts repository orders/order.repository
 coalesce-rewrite.ddd d/notes-api/note.routes.ts repository notes/note.repository
 coalesce-rewrite.ddd d/notes-api/routes.ts host-schema host/schema
@@ -236,6 +243,9 @@ context-named-like-app.ddd claims/claims-api/routes.ts repository claims/ledger.
 core-domain.ddd d/orders-api/order.routes.ts repository orders/order.repository
 core-domain.ddd d/orders-api/routes.ts host-schema host/schema
 core-domain.ddd d/orders-api/routes.ts repository orders/order.repository
+create-body-stamps.ddd d/club-api/proposal.routes.ts repository meetings/proposal.repository
+create-body-stamps.ddd d/club-api/routes.ts host-schema host/schema
+create-body-stamps.ddd d/club-api/routes.ts repository meetings/proposal.repository
 create-contract.ddd d/scheduling-api/appointment.routes.ts repository scheduling/appointment.repository
 create-contract.ddd d/scheduling-api/routes.ts host-schema host/schema
 create-contract.ddd d/scheduling-api/routes.ts repository scheduling/appointment.repository
@@ -288,6 +298,7 @@ delete-write-gate-scaffolded.ddd d/sales-api/routes.ts repository orders/order.r
 delivered-event.ddd d/shop-api/deadLetter.routes.ts repository orders/deadLetter.repository
 delivered-event.ddd d/shop-api/order.routes.ts repository orders/order.repository
 delivered-event.ddd d/shop-api/routes.ts host-schema host/schema
+delivered-event.ddd d/shop-api/routes.ts repository orders/deadLetter.repository
 delivered-event.ddd d/shop-api/routes.ts repository orders/order.repository
 document-collection-read.ddd d/shop-api/order.routes.ts repository shop/order.repository
 document-collection-read.ddd d/shop-api/routes.ts host-schema host/schema
@@ -382,6 +393,7 @@ eventsourced-durable-outbox.ddd d/ledger-api/account.routes.ts repository accoun
 eventsourced-durable-outbox.ddd d/ledger-api/deadLetter.routes.ts repository accounts/deadLetter.repository
 eventsourced-durable-outbox.ddd d/ledger-api/routes.ts host-schema host/schema
 eventsourced-durable-outbox.ddd d/ledger-api/routes.ts repository accounts/account.repository
+eventsourced-durable-outbox.ddd d/ledger-api/routes.ts repository accounts/deadLetter.repository
 eventsourced-workflow-body.ddd d/billing-api/order.routes.ts repository billing/order.repository
 eventsourced-workflow-body.ddd d/billing-api/routes.ts host-schema host/schema
 eventsourced-workflow-body.ddd d/billing-api/routes.ts repository billing/order.repository
@@ -576,6 +588,7 @@ java-shadowed-type-names.ddd d/books-api/embedded.routes.ts repository books/emb
 java-shadowed-type-names.ddd d/books-api/holder.routes.ts repository books/holder.repository
 java-shadowed-type-names.ddd d/books-api/ledger.routes.ts repository books/ledger.repository
 java-shadowed-type-names.ddd d/books-api/routes.ts host-schema host/schema
+java-shadowed-type-names.ddd d/books-api/routes.ts repository books/deadLetter.repository
 java-shadowed-type-names.ddd d/books-api/routes.ts repository books/embedded.repository
 java-shadowed-type-names.ddd d/books-api/routes.ts repository books/holder.repository
 java-shadowed-type-names.ddd d/books-api/routes.ts repository books/ledger.repository
@@ -688,6 +701,7 @@ observe-command.ddd d/shop-api/trail.routes.ts repository orders/trail.repositor
 observe-write.ddd d/shop-api/deadLetter.routes.ts repository orders/deadLetter.repository
 observe-write.ddd d/shop-api/order.routes.ts repository orders/order.repository
 observe-write.ddd d/shop-api/routes.ts host-schema host/schema
+observe-write.ddd d/shop-api/routes.ts repository orders/deadLetter.repository
 observe-write.ddd d/shop-api/routes.ts repository orders/order.repository
 op-persist-field-invariant.ddd d/stock-api/counter.routes.ts repository stock/counter.repository
 op-persist-field-invariant.ddd d/stock-api/routes.ts host-schema host/schema
@@ -720,6 +734,7 @@ org-context.ddd d/books-api/accessRecord.routes.ts repository books/accessRecord
 org-context.ddd d/books-api/account.routes.ts repository books/account.repository
 org-context.ddd d/books-api/org.routes.ts repository books/org.repository
 org-context.ddd d/books-api/routes.ts host-schema host/schema
+org-context.ddd d/books-api/routes.ts repository books/accessRecord.repository
 org-context.ddd d/books-api/routes.ts repository books/account.repository
 org-context.ddd d/books-api/routes.ts repository books/org.repository
 orgless-gate.ddd d/core-api/org.routes.ts repository catalog/org.repository
@@ -730,6 +745,7 @@ orgless-gate.ddd d/core-api/routes.ts repository catalog/plan.repository
 outbox.ddd d/fulfillment-api/deadLetter.routes.ts repository fulfillment/deadLetter.repository
 outbox.ddd d/fulfillment-api/order.routes.ts repository fulfillment/order.repository
 outbox.ddd d/fulfillment-api/routes.ts host-schema host/schema
+outbox.ddd d/fulfillment-api/routes.ts repository fulfillment/deadLetter.repository
 outbox.ddd d/fulfillment-api/routes.ts repository fulfillment/order.repository
 outbox.ddd d/fulfillment-api/routes.ts repository fulfillment/shipment.repository
 outbox.ddd d/fulfillment-api/shipment.routes.ts repository fulfillment/shipment.repository
@@ -805,6 +821,7 @@ ports.ddd d/billing-api/deadLetter.routes.ts repository billing/deadLetter.repos
 ports.ddd d/billing-api/order.routes.ts repository billing/order.repository
 ports.ddd d/billing-api/receipt.routes.ts repository billing/receipt.repository
 ports.ddd d/billing-api/routes.ts host-schema host/schema
+ports.ddd d/billing-api/routes.ts repository billing/deadLetter.repository
 ports.ddd d/billing-api/routes.ts repository billing/order.repository
 ports.ddd d/billing-api/routes.ts repository billing/receipt.repository
 prefix-filter.ddd d/docs-api/doc.routes.ts repository docs/doc.repository
@@ -842,6 +859,7 @@ projection-explicit-dispatcher.ddd d/sales-api/deadLetter.routes.ts repository o
 projection-explicit-dispatcher.ddd d/sales-api/order.routes.ts repository orders/order.repository
 projection-explicit-dispatcher.ddd d/sales-api/receipt.routes.ts repository orders/receipt.repository
 projection-explicit-dispatcher.ddd d/sales-api/routes.ts host-schema host/schema
+projection-explicit-dispatcher.ddd d/sales-api/routes.ts repository orders/deadLetter.repository
 projection-explicit-dispatcher.ddd d/sales-api/routes.ts repository orders/order.repository
 projection-explicit-dispatcher.ddd d/sales-api/routes.ts repository orders/receipt.repository
 projection-fold-initial-values.ddd d/reading-api/article.routes.ts repository reading/article.repository
@@ -999,6 +1017,7 @@ saga-durable-cross-context.ddd d/admin-api/routes.ts repository admin-feed/note.
 saga-durable-cross-context.ddd d/catalog-api/deadLetter.routes.ts repository catalog/deadLetter.repository
 saga-durable-cross-context.ddd d/catalog-api/product.routes.ts repository catalog/product.repository
 saga-durable-cross-context.ddd d/catalog-api/routes.ts host-schema host/schema
+saga-durable-cross-context.ddd d/catalog-api/routes.ts repository catalog/deadLetter.repository
 saga-durable-cross-context.ddd d/catalog-api/routes.ts repository catalog/product.repository
 saga.ddd d/fulfillment-api/order.routes.ts repository fulfillment/order.repository
 saga.ddd d/fulfillment-api/routes.ts host-schema host/schema
@@ -1087,6 +1106,7 @@ several-databases.ddd shop/shop-api/deadLetter.routes.ts repository sales/deadLe
 several-databases.ddd shop/shop-api/order.routes.ts repository sales/order.repository
 several-databases.ddd shop/shop-api/routes.ts host-schema host/schema
 several-databases.ddd shop/shop-api/routes.ts repository billing/bill.repository
+several-databases.ddd shop/shop-api/routes.ts repository sales/deadLetter.repository
 several-databases.ddd shop/shop-api/routes.ts repository sales/order.repository
 shadowed-runtime-names.ddd d/names-api/box.routes.ts repository names/box.repository
 shadowed-runtime-names.ddd d/names-api/notImplementedError.routes.ts aggregate names/notImplementedError
@@ -1154,6 +1174,7 @@ support-cause.ddd d/shop-api/memberErasure.routes.ts repository sales/memberEras
 support-cause.ddd d/shop-api/order.routes.ts repository sales/order.repository
 support-cause.ddd d/shop-api/org.routes.ts repository sales/org.repository
 support-cause.ddd d/shop-api/routes.ts host-schema host/schema
+support-cause.ddd d/shop-api/routes.ts repository sales/accessRecord.repository
 support-cause.ddd d/shop-api/routes.ts repository sales/member.repository
 support-cause.ddd d/shop-api/routes.ts repository sales/memberErasure.repository
 support-cause.ddd d/shop-api/routes.ts repository sales/order.repository

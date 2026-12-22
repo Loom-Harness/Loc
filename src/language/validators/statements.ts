@@ -63,6 +63,7 @@ import {
   isTestBlock,
   isThisRef,
   isUi,
+  isWorkflow,
 } from "../generated/ast.js";
 import {
   type Env,
@@ -1023,9 +1024,14 @@ export function checkEmit(stmt: EmitStmt, env: Env, accept: ValidationAcceptor):
       );
     }
   }
-  for (const [name] of declared) {
-    if (!seen.has(name)) {
-      accept("warning", diagMessage("loom.emit-field-missing", { name }), {
+  // A workflow body's omission is reported once, by
+  // `loom.workflow-emit-missing-field`.
+  const inWorkflow = AstUtils.getContainerOfType(stmt, isWorkflow) !== undefined;
+  for (const [name, type] of declared) {
+    // An optional field left out is filled with `null` at lowering; a required
+    // one has no value to construct the event with.
+    if (!seen.has(name) && type.kind !== "optional" && !inWorkflow) {
+      accept("error", diagMessage("loom.emit-field-missing", { name }), {
         node: stmt,
         property: "event",
         code: "loom.emit-field-missing",

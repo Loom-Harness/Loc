@@ -614,7 +614,7 @@ function entityDeclKindOf(
 
 export function findEntityByName(env: Env, name: string): Aggregate | EntityPart | undefined {
   if (env.ctx) {
-    for (const m of env.ctx.members) {
+    for (const m of contextMembers(env.ctx)) {
       if (isAggregate(m)) {
         if (m.name === name) return m;
         for (const inner of m.members) {

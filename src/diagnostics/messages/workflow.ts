@@ -343,6 +343,11 @@ export const messages = {
     `workflow '${p.name}': '${p.aggName}.create(...)' references unknown aggregate '${p.aggName}'.`,
   "loom.workflow-create-missing-field": (p: { name: unknown; aggName: unknown; r: unknown }) =>
     `workflow '${p.name}': '${p.aggName}.create(...)' is missing required field '${p.r}'.`,
+  "loom.workflow-create-missing-field#handler": (p: {
+    name: unknown;
+    aggName: unknown;
+    r: unknown;
+  }) => `handler '${p.name}': '${p.aggName}.create(...)' is missing required field '${p.r}'.`,
   "loom.workflow-create-unknown-field": (p: {
     name: unknown;
     aggName: unknown;
