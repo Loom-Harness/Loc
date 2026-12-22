@@ -93,6 +93,8 @@ end
 | `create(c: SomeCommand)` | explicit command (single payload param) | `POST /api/workflows/<snake>` |
 | `create(e: SomeEvent) by e.field` | event-triggered starter (single event param + `by`) | in-process dispatch only |
 
+An event is a subscription, never a request body: an event-typed parameter is legal only as the sole parameter of a `by` create, and every other shape is an error (`loom.workflow-create-event-param`).
+
 A workflow may declare at most one **unnamed** `create` (`loom.canonical-create-duplicate-workflow`); extra entry points must be named, and no two share a name (`loom.create-name-conflict-workflow`).
 
 There is no workflow `handle name(params) { body }` member: a named command entry is a context-level `commandHandler`, which an `api` `route` addresses as `<Context>.<Name>` ([APIs](14-apis-storage-resources-channels.md#route--the-explicit-transport-binding)). A leftover `handle` is a parse error naming the replacement (see [`workflow.md`](../workflow.md#there-is-no-handle)).

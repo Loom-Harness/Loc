@@ -202,6 +202,27 @@ export const messages = {
     `workflow '${p.name}' declares no state field, so ${p.label} has no instance to ` +
     `correlate with. Drop the 'by' clause, or declare an id-shaped state field to make the ` +
     `workflow stateful.`,
+  "loom.workflow-create-event-param": (p: {
+    name: unknown;
+    create: unknown;
+    param: unknown;
+    event: unknown;
+  }) =>
+    `workflow '${p.name}': '${p.create}' takes the event '${p.event}' as parameter ` +
+    `'${p.param}' with no 'by' clause, so it is not subscribed to the event: it would be an ` +
+    `HTTP command whose body any caller can forge. Add the correlation: ` +
+    `'create(${p.param}: ${p.event}) by ${p.param}.<field>', naming the id field of ` +
+    `'${p.event}' that keys the workflow.`,
+  "loom.workflow-create-event-param#not-sole": (p: {
+    name: unknown;
+    create: unknown;
+    param: unknown;
+    event: unknown;
+  }) =>
+    `workflow '${p.name}': '${p.create}' routes by 'by' and takes the event '${p.event}' as ` +
+    `'${p.param}', but the event is not its sole, plain parameter, so nothing subscribes and ` +
+    `the starter never runs. Write 'create(${p.param}: ${p.event}) by ${p.param}.<field>' with ` +
+    `no other parameter.`,
   "loom.workflow-create-correlation-unsupplied": (p: {
     name: unknown;
     corr: unknown;

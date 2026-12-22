@@ -811,6 +811,29 @@ function validateWorkflowCreates(wf: WorkflowIR, diags: LoomDiagnostic[], ctxNam
     });
   }
 
+  // An event-typed parameter is legal in one shape only: the sole parameter of
+  // a `by`-routed create, which subscribes to the event.  Without `by` the
+  // create is a command: its route takes the event as the request body, so any
+  // caller can forge it and the real event never starts anything.  With `by`
+  // beside other parameters nothing subscribes and no route is emitted.
+  for (const c of creates) {
+    const param = c.params.find((p) => eventTypeName(p.type) !== undefined);
+    if (!param) continue;
+    if (c.triggerKind === "event" && c.eventRef && c.params.length === 1) continue;
+    const event = eventTypeName(param.type);
+    const params = { name: wf.name, create: c.name ?? "create", param: param.name, event };
+    diags.push({
+      severity: "error",
+      code: "loom.workflow-create-event-param",
+      message:
+        c.triggerKind === "command"
+          ? diagMessage("loom.workflow-create-event-param", params)
+          : diagMessage("loom.workflow-create-event-param#not-sole", params),
+      source: src,
+      origin: wf.origin,
+    });
+  }
+
   // rule 22 — no two creates share a name.
   const nameCounts = new Map<string, number>();
   for (const c of creates) {
@@ -854,6 +877,13 @@ function validateWorkflowCreates(wf: WorkflowIR, diags: LoomDiagnostic[], ctxNam
       });
     }
   }
+}
+
+/** The event a parameter type carries, looking through `?` and `[]`. */
+function eventTypeName(t: TypeIR): string | undefined {
+  if (t.kind === "optional") return eventTypeName(t.inner);
+  if (t.kind === "array") return eventTypeName(t.element);
+  return t.kind === "entity" && t.declKind === "event" ? t.name : undefined;
 }
 
 /** The resolved type a `by <expr>` correlation expression yields — a member
