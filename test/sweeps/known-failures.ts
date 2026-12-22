@@ -226,12 +226,6 @@ export const KNOWN_FAILURES: readonly KnownFailure[] = [
     cells: ["corpus/{workflow-expected-failure,workflow-tx-continuation}"],
   },
   {
-    issue: "#7934",
-    what: "a fresh saga row leaves out an optional state field",
-    error: /host\/workflows\.ts:\d+ TS2345 .*'FulfilmentRow/,
-    cells: ["corpus/projection-implicit-sub"],
-  },
-  {
     issue: "#4213",
     what: "a field named `constructor` breaks the row class, and so all that reads it",
     error: /(?:host\/entities|lexicon\/keywords\.repository)\.ts:\d+ TS/,
