@@ -1,0 +1,69 @@
+// `OrgSwitch {}` — the two routes it names (`src/ir/plan/org-switch.ts`), and
+// the tenant source the switcher can drive.
+
+import { diagMessage } from "../../../diagnostics/messages.js";
+import { orgSwitchCallsOf, planOrgSwitch } from "../../plan/org-switch.js";
+import { tenantSourceOf } from "../../plan/tenant-source.js";
+import type { SystemIR } from "../../types/loom-ir.js";
+import type { LoomDiagnostic } from "./diagnostic.js";
+import { mountedUis } from "./ui-framework-checks.js";
+
+export function validateOrgSwitch(sys: SystemIR, diags: LoomDiagnostic[]): void {
+  for (const ui of sys.uis) {
+    const calls = orgSwitchCallsOf(ui);
+    if (calls.length === 0) continue;
+    const source = `${ui.name}/OrgSwitch`;
+    const plans = new Set<string>();
+    let faulted = false;
+    for (const call of calls) {
+      const r = planOrgSwitch(sys, call);
+      if ("plan" in r) {
+        plans.add(
+          [r.plan.mine, r.plan.others]
+            .map((e) => `${e.pageApiOp.apiName}.${e.pageApiOp.operationId}`)
+            .join(" "),
+        );
+        continue;
+      }
+      faulted = true;
+      diags.push({
+        severity: "error",
+        code: "loom.ui-org-switch-source",
+        message:
+          r.fault.code === "no-tenancy"
+            ? diagMessage("loom.ui-org-switch-source#no-tenancy", { ui: ui.name })
+            : diagMessage("loom.ui-org-switch-source#operand", {
+                ui: ui.name,
+                operand: r.fault.operand,
+                expected: r.fault.expected,
+              }),
+        source,
+      });
+    }
+    if (!faulted && plans.size > 1) {
+      diags.push({
+        severity: "error",
+        code: "loom.ui-org-switch-conflict",
+        message: diagMessage("loom.ui-org-switch-conflict", { ui: ui.name }),
+        source,
+      });
+    }
+    // A path-sourced backend names the tenant in the URL, which the switcher
+    // does not drive.
+    for (const d of sys.deployables) {
+      if (!mountedUis(sys, d).some((m) => m.ui.name === ui.name)) continue;
+      const backend = d.targetName ? sys.deployables.find((t) => t.name === d.targetName) : d;
+      if (backend && tenantSourceOf(sys, backend)?.kind === "path") {
+        diags.push({
+          severity: "error",
+          code: "loom.ui-org-switch-path-tenant",
+          message: diagMessage("loom.ui-org-switch-path-tenant", {
+            ui: ui.name,
+            deployable: backend.name,
+          }),
+          source,
+        });
+      }
+    }
+  }
+}

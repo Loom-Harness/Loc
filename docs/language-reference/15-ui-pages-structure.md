@@ -692,6 +692,54 @@ ui Web {
 </Route>
 ```
 
+## The tenant switcher
+
+`OrgSwitch { }` lists the tenants the caller can work in and switches the tab
+between them. It reads two routes of the api, each named as
+`<Api>.<handler>` with no parentheses:
+
+| Argument | Route | Gives |
+|---|---|---|
+| `mine:` | the caller's own memberships, each row `{ org, name, role }` (the tenancy block writes `MyMemberships`; `has routes` mounts it at `GET /me/memberships`) | "Your orgs" |
+| `others:` | a paged registry search with a query parameter (`SearchOrgs`) | "Support access" |
+
+```ddd
+api PeopleApi has routes(of: Core) {
+  route GET "/orgs/search" send People.SearchOrgs
+}
+ui Web {
+  frame: Frame {
+    banner: {
+      end: OrgSwitch {
+        mine: PeopleApi.myMemberships,
+        others: PeopleApi.searchOrgs
+      }
+    }
+  }
+}
+```
+
+```ts
+// react: src/lib/tenant.ts — added to every request of the tab's api client
+return {
+  "x-org-context": current.tenant,
+  ...(current.reason ? { "x-access-reason": current.reason } : {}),
+};
+```
+
+"Support access" appears only when `others` answers more tenants than the
+caller has memberships in. Entering one asks for a reason, which the tab sends
+with every request until it leaves that tenant, and the frame shows it. The
+choice lasts per browser tab, and every live view is re-read on a switch. The
+`mine:` and `others:` requests carry no tenant header. A caller with one tenant
+and nothing to support sees nothing. A tenant is named by the registry's
+`display`, else `name`.
+
+The deployable behind the ui needs `tenant: user.<claim>` or `tenant: header`;
+a `path` source is refused (`loom.ui-org-switch-path-tenant`). A switcher whose
+argument names the wrong route is `loom.ui-org-switch-source`, and two that
+disagree are `loom.ui-org-switch-conflict`.
+
 ## `has scaffold(...)`
 
 `ui WebApp has scaffold(aggregates: [Order]) { … }` is compile-time sugar that synthesises full pages from the domain. Its four parameters are reference lists — `subdomains:`, `contexts:`, `aggregates:`, `workflows:` — and the top-level macro just fans out to `scaffoldSubdomain` / `scaffoldContext` / `scaffoldAggregate` / `scaffoldWorkflow` (so `unfold` drills in one level at a time). An unknown or mistyped argument is a `loom.macro-arg-*` error. Per aggregate it emits three pages with **walker-stdlib bodies identical to hand-written ones** (`unfold` on a scaffolded page ejects real `.ddd`):

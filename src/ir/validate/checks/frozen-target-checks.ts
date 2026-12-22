@@ -47,6 +47,7 @@ import { projectionRowMasks } from "../../plan/mask-points.js";
 import { membershipRole } from "../../plan/membership-role.js";
 import { moneyDisplayValue, moneyOpPlan, moneySumPlan } from "../../plan/money-ops.js";
 import { hasObservers } from "../../plan/observers.js";
+import { orgSwitchCallsOf } from "../../plan/org-switch.js";
 import { pageCallsOf } from "../../plan/page-calls.js";
 import {
   authoredRoutesToScaffoldedQueryReads,
@@ -297,6 +298,15 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
         what: `${h.where} (\`signOut()\`)`,
         source: ui.name,
         origin: h.origin,
+      })),
+  },
+  "primitive:OrgSwitch@body": {
+    label: "the `OrgSwitch` tenant switcher",
+    ui: (ui) =>
+      orgSwitchCallsOf(ui).map(() => ({
+        what: `ui '${ui.name}' (\`OrgSwitch\`)`,
+        source: ui.name,
+        origin: undefined,
       })),
   },
   "markup:frame@ui": {

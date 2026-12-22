@@ -1,0 +1,130 @@
+// The `OrgSwitch` probe — `org-switch-ui.ddd` on the BUILT app, in a browser.
+//
+// What the generated code cannot show: what each caller is offered, that
+// entering a tenant reloads the live list in it, that support access sends the
+// reason it asked for (the server answers 400 without one), and that nothing is
+// sent once the tab leaves the tenant.  run-ui.mjs calls `orgSwitchProbe` for
+// a case with `textProbe: "org-switch"`.
+
+
+const TENANT = {
+  acme: "00000000-0000-4000-8000-0000000000a1",
+  globex: "00000000-0000-4000-8000-0000000000b2",
+  support: "00000000-0000-4000-8000-0000000000e5",
+};
+
+/** `open(principal)` returns a fresh page signed in as that principal. */
+export async function orgSwitchProbe(open, origin) {
+  const why = [];
+  const fail = (msg) => why.push(msg);
+  const principal = (id, home) => ({ id, tenantId: TENANT[home], permissions: [] });
+  const waitText = async (page, needle, label) => {
+    for (let i = 0; i < 40; i++) {
+      if ((await page.getByRole("main").innerText()).includes(needle)) return true;
+      await page.waitForTimeout(250);
+    }
+    fail(`${label}: ${JSON.stringify(needle)} never appeared`);
+    return false;
+  };
+  const absent = async (page, needle, label) => {
+    const t = await page.getByRole("main").innerText();
+    if (t.includes(needle)) fail(`${label}: ${JSON.stringify(needle)} is shown`);
+  };
+  /** The tenant headers of every api read of the notes list. */
+  const watch = (page) => {
+    const seen = [];
+    page.on("request", (r) => {
+      if (!new URL(r.url()).pathname.startsWith("/api/notes")) return;
+      const h = r.headers();
+      seen.push({ tenant: h["x-org-context"], reason: h["x-access-reason"] });
+    });
+    return seen;
+  };
+  const current = (page) => page.getByTestId("org-switch-current");
+  const names = async (page, testId) =>
+    (await page.getByTestId(testId).allInnerTexts()).map((t) => t.split(/\s+/)[0]);
+  const step = async (label, fn) => {
+    try {
+      await fn();
+    } catch (err) {
+      fail(`${label}: ${String(err?.message ?? err).split("\n")[0]}`);
+    }
+  };
+  const session = async (label, who, fn) => {
+    const page = await open(who);
+    page.setDefaultTimeout(15000);
+    try {
+      await step(label, () => fn(page));
+    } finally {
+      await page.context().close().catch(() => {});
+    }
+  };
+
+  // A member of two tenants: both listed with a role, no support section, and
+  // entering one reloads the list in it with no reason.
+  await session("ann", principal("ann", "acme"), async (page) => {
+    const seen = watch(page);
+    await page.goto(`${origin}/`);
+    await waitText(page, "acme-note", "ann at home");
+    await current(page).click();
+    await page.getByTestId("org-switch-mine").nth(1).waitFor();
+    const mine = await names(page, "org-switch-mine");
+    // Exactly her own two: no one else's membership is listed.
+    if (mine.slice().sort().join() !== "Acme,Globex") fail(`ann: "Your orgs" lists ${mine}`);
+    if ((await page.getByTestId("org-switch-support").count()) !== 0) fail("ann: a support section is shown");
+    seen.length = 0;
+    await page.getByTestId("org-switch-mine").filter({ hasText: "Globex" }).click();
+    await waitText(page, "globex-note", "ann in Globex");
+    await absent(page, "acme-note", "ann in Globex");
+    if (!seen.length || seen.some((h) => h.tenant !== TENANT.globex || h.reason !== undefined))
+      fail(`ann: wrong headers in Globex: ${JSON.stringify(seen)}`);
+    // Per tab: a reload stays in the chosen tenant.
+    await page.reload();
+    await waitText(page, "globex-note", "ann after a reload");
+    if (!(await current(page).innerText()).includes("Globex")) fail("ann: the frame does not name Globex");
+  });
+
+  // Support: the search, the reason, and nothing sent after leaving.
+  await session("sam", principal("sam", "support"), async (page) => {
+    const seen = watch(page);
+    await page.goto(`${origin}/`);
+    await current(page).click();
+    await page.getByTestId("org-switch-support").waitFor();
+    await page.getByTestId("org-switch-other").first().waitFor();
+    const before = await names(page, "org-switch-other");
+    if (before.includes("Support")) fail(`sam: a tenant of "Your orgs" is offered as support: ${before}`);
+    await page.getByTestId("org-switch-search").fill("glo");
+    for (let i = 0; i < 40; i++) {
+      if ((await names(page, "org-switch-other")).join() === "Globex") break;
+      await page.waitForTimeout(250);
+    }
+    const found = await names(page, "org-switch-other");
+    if (found.join() !== "Globex") fail(`sam: searching "glo" offers ${found}`);
+    await page.getByTestId("org-switch-other").first().click();
+    await page.getByTestId("org-switch-reason").fill("ticket 42");
+    seen.length = 0;
+    await page.getByTestId("org-switch-enter").click();
+    await waitText(page, "globex-note", "sam in Globex");
+    const shown = await current(page).innerText();
+    if (!shown.includes("ticket 42")) fail(`sam: the frame does not show the reason: ${shown}`);
+    if (!seen.length || seen.some((h) => h.tenant !== TENANT.globex || h.reason !== "ticket 42"))
+      fail(`sam: wrong headers in Globex: ${JSON.stringify(seen)}`);
+    await current(page).click();
+    seen.length = 0;
+    await page.getByTestId("org-switch-mine").first().click();
+    for (let i = 0; i < 40 && !seen.length; i++) await page.waitForTimeout(250);
+    if (!seen.length || seen.some((h) => h.tenant !== TENANT.support || h.reason !== undefined))
+      fail(`sam: wrong headers after leaving Globex: ${JSON.stringify(seen)}`);
+  });
+
+  // One tenant and no other to enter: no switcher.
+  await session("bob", principal("bob", "acme"), async (page) => {
+    await page.goto(`${origin}/`);
+    await waitText(page, "acme-note", "bob at home");
+    await page.waitForTimeout(1500);
+    if ((await page.getByTestId("org-switch").count()) !== 0) fail("bob: a switcher is shown for one tenant");
+  });
+
+  return why;
+}
+

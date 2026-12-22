@@ -1,0 +1,81 @@
+// The tenant switcher (`OrgSwitch {}`) in a browser.
+//
+// Ann is a member of Acme and Globex; Sam's home is the support desk, which the
+// registry rule admits into every tenant without a membership; Bob is a member
+// of Acme only.  `org-switch-ui.mjs` opens the BUILT app and checks what each
+// sees, that entering a tenant reloads the live list, that support access asks
+// for a reason and sends it, and that nothing is sent once the tab leaves.
+// React with the `shadcn` pack only: every frozen target refuses `OrgSwitch`.
+system OrgSwitchUi {
+  user { id: string  tenantId: string  email: string?  emailVerified: bool?  permissions: string[] }
+  roles { admin grants [membersManage] }
+
+  subdomain Core {
+    tenancy using Org { membership using Member(manage: membersManage, founderRole: admin) }
+    permissions { membersManage, found }
+    sensitivity { pii }
+    context People has handlers {
+      aggregate Org has crud {
+        name: string
+        derived display: string = name
+      }
+      aggregate Member is tenantOwned { }
+      aggregate Note is tenantOwned has crud {
+        title: string
+      }
+      seed default raw {
+        Org acme { id: "00000000-0000-4000-8000-0000000000a1", name: "Acme" }
+        Org globex { id: "00000000-0000-4000-8000-0000000000b2", name: "Globex" }
+        Org initech { id: "00000000-0000-4000-8000-0000000000c3", name: "Initech" }
+        Org support { id: "00000000-0000-4000-8000-0000000000e5", name: "Support desk" }
+        Member { id: "00000000-0000-4000-8000-000000000001", tenantId: "00000000-0000-4000-8000-0000000000a1", user: "ann", role: admin, name: "Ann", status: "active" }
+        Member { id: "00000000-0000-4000-8000-000000000002", tenantId: "00000000-0000-4000-8000-0000000000b2", user: "ann", role: admin, name: "Ann", status: "active" }
+        Member { id: "00000000-0000-4000-8000-000000000003", tenantId: "00000000-0000-4000-8000-0000000000a1", user: "bob", role: admin, name: "Bob", status: "active" }
+        Member { id: "00000000-0000-4000-8000-000000000004", tenantId: "00000000-0000-4000-8000-0000000000e5", user: "sam", role: admin, name: "Sam", status: "active" }
+        Note { id: "00000000-0000-4000-8000-00000000f0a1", tenantId: "00000000-0000-4000-8000-0000000000a1", title: "acme-note" }
+        Note { id: "00000000-0000-4000-8000-00000000f0b2", tenantId: "00000000-0000-4000-8000-0000000000b2", title: "globex-note" }
+        Note { id: "00000000-0000-4000-8000-00000000f0c3", tenantId: "00000000-0000-4000-8000-0000000000c3", title: "initech-note" }
+      }
+
+      policy {
+        write Org requires currentUser.permissions.contains(permissions.found)
+        allow on Org when currentUser.tenantId == "00000000-0000-4000-8000-0000000000e5"
+      }
+    }
+  }
+  api PeopleApi has routes(of: Core) {
+    route GET "/orgs/search" send People.SearchOrgs
+  }
+  storage primary { type: postgres }
+  resource state { for: People, kind: state, use: primary }
+  ui Web {
+    frame: Frame {
+      banner: {
+        start: Text { "Switching" },
+        end: OrgSwitch { mine: PeopleApi.myMemberships, others: PeopleApi.searchOrgs }
+      }
+    }
+    page Home {
+      route: "/"
+      title: "Home"
+      body: QueryView { of: Note.all, data: notes => For { notes, n => Text { n.title } } }
+    }
+  }
+  deployable api {
+    platform: node
+    contexts: [People]
+    dataSources: [state]
+    serves: PeopleApi
+    port: 3000
+    auth: required
+    tenant: user.tenantId
+  }
+  deployable web {
+    platform: web
+    design: shadcn
+    targets: api
+    ui: Web
+    port: 3001
+    auth: ui
+  }
+}

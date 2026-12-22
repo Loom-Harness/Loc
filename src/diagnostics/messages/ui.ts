@@ -31,6 +31,19 @@ export const messages = {
     `a ui is outside every context, so it listens only to published events: declare '${p.event}' as \`published event\`.`,
   "loom.ui-listener-uncarried": (p: { event: unknown }) =>
     `no \`delivery: broadcast\` channel carries '${p.event}', so no browser ever receives it. Add it to a broadcast channel's \`carries:\`.`,
+  "loom.ui-org-switch-source#no-tenancy": (p: { ui: unknown }) =>
+    `ui '${p.ui}' places \`OrgSwitch\`, which switches between tenants, but the system has no ` +
+    "`tenancy using <Registry> { membership using … }` block, so there is nothing to switch between.",
+  "loom.ui-org-switch-source#operand": (p: { ui: unknown; operand: unknown; expected: unknown }) =>
+    `ui '${p.ui}': \`OrgSwitch\` needs \`${p.operand}:\` to name ${p.expected}, ` +
+    "as `<Api>.<handler>` with no parentheses.",
+  "loom.ui-org-switch-conflict": (p: { ui: unknown }) =>
+    `ui '${p.ui}' places \`OrgSwitch\` with different routes.  A ui has one switcher: give every ` +
+    "`OrgSwitch` the same `mine:` and `others:`.",
+  "loom.ui-org-switch-path-tenant": (p: { ui: unknown; deployable: unknown }) =>
+    `ui '${p.ui}' places \`OrgSwitch\`, but deployable '${p.deployable}' names the tenant in the URL ` +
+    "(`tenant: path`), which the switcher does not drive.  Use `tenant: user.<claim>` or " +
+    '`tenant: header "<name>"`.',
   "loom.link-unknown-page": (p: { link: unknown; ui: unknown }) =>
     `\`${p.link}(…)\` names no page of ui '${p.ui}'.  A link spells the page's path from the ui: ` +
     `\`Board()\` for a page declared in the ui, \`Admin.Users()\` for a page in \`area Admin\`.`,

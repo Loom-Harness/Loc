@@ -25,6 +25,7 @@ import { snake } from "../../util/naming.js";
 import { PRINCIPAL_ROLE } from "../../util/principal.js";
 import { createRequestRecord } from "../plan/create-request.js";
 import { membershipRole } from "../plan/membership-role.js";
+import { type OrgSwitchFacts, orgSwitchFacts } from "../plan/org-switch.js";
 import { createWireInvariants, operationWireInvariants } from "../plan/wire-invariants.js";
 import { workflowRequestParams } from "../plan/workflow-request.js";
 import { pagedReturn, pagedSortDefault } from "../stdlib/generics.js";
@@ -84,6 +85,8 @@ export interface FrontendContract {
     components: ComponentIR[];
     /** The `currentUser` claim shape page expressions read. */
     user?: { fields: ContractField[]; registry?: string };
+    /** The tenant switchers the uis place (`OrgSwitch`), one per ui. */
+    orgSwitches?: OrgSwitchFacts[];
   };
   wire: {
     apis: ApiIR[];
@@ -266,6 +269,11 @@ export interface ContractInvariant {
   expr: ExprIR;
   guard?: ExprIR;
   message?: MessageIR;
+}
+
+function orgSwitchesOf(sys: EnrichedSystemIR): { orgSwitches?: OrgSwitchFacts[] } {
+  const found = sys.uis.flatMap((ui) => orgSwitchFacts(sys, ui) ?? []);
+  return found.length > 0 ? { orgSwitches: found } : {};
 }
 
 const field = record<ContractField>("ContractField", {
@@ -641,6 +649,7 @@ export function buildFrontendContract(
             },
           }
         : {}),
+      ...orgSwitchesOf(sys),
     },
     wire: {
       apis: sys.apis.map((a) => as<ApiIR>(apiRule, a, `${at}.api ${a.name}`)),

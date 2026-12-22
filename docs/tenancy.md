@@ -853,7 +853,8 @@ the frozen targets refuse it (`loom.target-frozen-unsupported`).
 
 Where the tenancy binds a membership, the block also writes the registry's
 search: a `query` record, a criterion and a paged query handler. An org
-switcher reads it beside the caller's memberships, so its support section is a
+switcher ([`OrgSwitch`](language-reference/15-ui-pages-structure.md#the-tenant-switcher))
+reads it beside the caller's memberships, so its support section is a
 search box rather than the whole list. `q` matches a substring of any of the
 registry's own required `string` fields, ignoring case, and an absent `q`
 matches every row. The read runs under the registry's read rules, so a caller

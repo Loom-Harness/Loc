@@ -118,6 +118,7 @@ export {
   primType,
   query,
   queryHandler,
+  queryProjection,
   repositoryDecl,
   requiresStmt,
   response,
