@@ -41,6 +41,8 @@ import { T, T as TS, TT } from "../../../generator/typescript/ts-symbols.js";
 import { servesDerivedRoute } from "../../../ir/plan/derived-surface.js";
 import {
   type GatheredSource,
+  joinedMembers,
+  maskCovers,
   type ProducerReadContract,
   producerReadContract,
 } from "../../../ir/plan/gathered-read.js";
@@ -943,13 +945,15 @@ function emitQueryProjectionRoute(
       // principal).
       const seen = new Map<string, string>();
       for (const m of contract?.masks ?? []) {
+        // A `function` is masked only where the projection calls it.
+        if (m.call && !joinedMembers(p, join.alias).some((r) => maskCovers(m, r))) continue;
         const v = `${bindVar}_${m.name}_seen`;
-        const pred = renderTsExpr(m.maskUnless!, {
+        const pred = renderTsExpr(m.maskUnless, {
           thisName: "this",
           principalExpr: "currentUser",
         });
         body.push(`    const ${v} = currentUser !== null && (${pred});`);
-        seen.set(m.name, v);
+        seen.set(seenKey(m), v);
       }
       aliasMap.set(join.alias, {
         mapVar: aux.mapVar,
@@ -1460,12 +1464,15 @@ function groupKeyWireExpr(inner: TypeIR, expr: string): string {
 /** One join alias's per-row binding: the loaded-by-id map, the source-row
  *  expression yielding this alias's key, and the per-row const the emitted
  *  handler binds the lookup to. */
+/** The key of a joined member in `JoinAlias.seen`. */
+const seenKey = (m: { name: string; call?: boolean }): string => (m.call ? `${m.name}()` : m.name);
+
 interface JoinAlias {
   mapVar: string;
   idRow: string;
   bindVar: string;
-  /** Each masked field of the joined producer → the per-request flag saying
-   *  whether the caller sees it. */
+  /** Each masked member of the joined producer (`seenKey`) → the per-request
+   *  flag saying whether the caller sees it. */
   seen?: ReadonlyMap<string, string>;
 }
 
@@ -1506,11 +1513,11 @@ function joinAbsentGuard(expr: ExprIR, aliasMap: Map<string, JoinAlias>): string
   const binds = new Set<string>();
   const hidden = new Set<string>();
   walkExprDeep(expr, (e) => {
-    if (e.kind !== "member" || e.receiver.kind !== "ref") return;
+    if ((e.kind !== "member" && e.kind !== "method-call") || e.receiver.kind !== "ref") return;
     const alias = aliasMap.get(e.receiver.name);
     if (!alias) return;
     binds.add(`${alias.bindVar} === undefined`);
-    const seen = alias.seen?.get(e.member);
+    const seen = alias.seen?.get(seenKey({ name: e.member, call: e.kind === "method-call" }));
     if (seen) hidden.add(`!${seen}`);
   });
   const conds = [...binds, ...hidden];
