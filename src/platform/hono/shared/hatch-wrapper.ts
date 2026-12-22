@@ -31,7 +31,7 @@ import type {
 import type { EntryResult } from "../../../ir/util/entry-result.js";
 import { requestRecordFor } from "../../../ir/util/handler-contracts.js";
 import { txWrapperCall } from "./routes-builder.js";
-import { entryErrorAnswer, honoWorkflowStmtTarget } from "./workflow-builder.js";
+import { entryErrorAnswer, honoWorkflowStmtTarget, transactionOpts } from "./workflow-builder.js";
 
 type Handler = CommandHandlerIR | QueryHandlerIR;
 
@@ -69,6 +69,7 @@ export function renderHatchWrapper(
 ): string[] {
   const out: string[] = [];
   let inTx = false;
+  let txOpts = "";
   let declaredErrors: readonly string[] = [];
   for (const step of hatch.steps) {
     switch (step.kind) {
@@ -85,6 +86,7 @@ export function renderHatchWrapper(
       }
       case "unit-of-work": {
         inTx = step.transaction.holdsTransaction;
+        txOpts = transactionOpts(step.transaction.level, env.usingMikro);
         out.push(`    const workflowEvents: Events.DomainEvent[] = [];`);
         if (inTx) out.push(`    const __deferred = deferredDispatcher(events);`);
         break;
@@ -102,14 +104,14 @@ export function renderHatchWrapper(
           out.push(`      await ${txWrapperCall(env.usingMikro)}`);
           out.push(...callLines(hatch, env, "        ", "tx", "__deferred"));
           out.push(`        if (${errorTest(declaredErrors)}) throw __rollback;`);
-          out.push(`      });`);
+          out.push(`      }${txOpts});`);
           out.push(`    } catch (err) {`);
           out.push(`      if (err !== __rollback) throw err;`);
           out.push(`    }`);
         } else if (inTx) {
           out.push(`    await ${txWrapperCall(env.usingMikro)}`);
           out.push(...callLines(hatch, env, "      ", "tx", "__deferred"));
-          out.push(`    });`);
+          out.push(`    }${txOpts});`);
         } else {
           out.push(...callLines(hatch, env, "    ", "db", "events"));
         }

@@ -37,6 +37,9 @@ export type PostFreezeConstruct =
    *  `src/language/handler-return.ts`).  A `fail` that is the body's last
    *  answer renders everywhere. */
   | "stmt:earlyFail@entry"
+  /** `isolation(<level>)` on a command handler: the handler's transaction pins
+   *  the level (`bodyIsolation`, `src/ir/plan/workflow-transaction.ts`). */
+  | "clause:isolation@commandHandler"
   /** An aggregate operation raising an event in another org (an `emit`
    *  inside its `with organizationContext.org = …` block): the save checks it
    *  against the partner rows and keeps its org
@@ -208,6 +211,7 @@ export type PostFreezeConstruct =
 export const POST_FREEZE_CONSTRUCTS: readonly PostFreezeConstruct[] = [
   "stmt:withOrg@workflow",
   "stmt:earlyFail@entry",
+  "clause:isolation@commandHandler",
   "stmt:withOrg@operation",
   "read:producerPolicy@projection",
   "aggregate:builtin@context",

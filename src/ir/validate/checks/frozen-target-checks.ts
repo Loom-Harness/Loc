@@ -368,6 +368,16 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
       ];
     },
   },
+  "clause:isolation@commandHandler": {
+    label: "`isolation(<level>)`",
+    backend: (ctx) =>
+      (ctx.commandHandlers ?? [])
+        .filter((h) => h.isolation)
+        .map((h) => ({
+          what: `commandHandler '${ctx.name}.${h.name}'`,
+          source: `${ctx.name}/handler/${h.name}`,
+        })),
+  },
   "stmt:withOrg@operation": {
     label: "events an operation raises in another org",
     backend: (ctx, sys) =>

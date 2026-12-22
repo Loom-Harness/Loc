@@ -461,9 +461,7 @@ The result may be a union with an `error` variant: the success arms answer
 200 tagged (payloads, aggregates as `<Agg>Response`, the workflow itself,
 ids, scalars), an error arm answers its `httpStatus` as problem+json, and an
 error answer rolls the WHOLE command back — every save, the saga row, the
-error arm's own writes, every event.  That needs one transaction, so such a
-workflow is declared `transactional` (`loom.workflow-implicit-transaction`
-otherwise).  The body answers from a tail `return`
+error arm's own writes, every event.  The body answers from a tail `return`
 or from the `return` / `fail` ending each arm of its terminal `match`; a
 `fail` anywhere else stops the body there:
 
@@ -639,9 +637,10 @@ inside a payload.
 
 ## Transactional vs non-transactional
 
-A workflow body writes **once**, at its end.  Its state row, every aggregate
-change it makes and the outbox rows of its durable `emit`s commit together, in
-one transaction; nothing is written before that point.  A failure anywhere in
+Every workflow block is one transaction, and no keyword asks for it.  Its state
+row, every aggregate change it makes, the commands it sends into its own
+database and the outbox rows of its durable `emit`s commit together or not at
+all.  A failure anywhere in
 the body keeps nothing of the body's own, and a client may simply retry.
 
 <!-- gate: `test/fixtures/corpus/workflow-end-commit.ddd`, `test/fixtures/corpus/workflow-end-commit-state-row.ddd` -->
@@ -659,30 +658,70 @@ a send that cannot join its transaction (`loom.workflow-step-cross-storage`).
 Queued work is an `emit` plus a reaction.  Undoing a committed send is an
 explicit reaction (see Sequences and compensation).
 
-The two forms differ in how the body reaches its one write:
+The two forms differ in when the transaction opens:
 
 | Form | Transaction | Reads see |
 | --- | --- | --- |
-| plain `workflow W { … }` | none while the body runs; at its end one short transaction writes, in the order the body reached them, every row it changed — a parent created ahead of a loop still precedes its children — then the state row and the outbox rows, and commits | the body's own rows: a row it read before is the same copy with its changes, a row it created is found by its id, a row it deleted is absent |
+| plain `workflow W { … }` that sends a command | none while the body reads; it opens at the first statement that sends one, and the rest of the body runs in it | the body's own writes |
+| plain `workflow W { … }` that sends none | none while the body runs; at its end one short transaction writes, in the order the body reached them, every row it changed — a parent created ahead of a loop still precedes its children — then the state row and the outbox rows, and commits | the body's own rows: a row it read before is the same copy with its changes, a row it created is found by its id, a row it deleted is absent |
 | `workflow W transactional[(level)] { … }` | one, held from the first read, at the declared level; every send joins it | the body's own writes |
 
 Either way the operations' events are buffered while the transaction is open
 and dispatched once it has committed, and the workflow's own non-durable `emit`s
 go last; a rollback discards them.
 
-A plain body holds no transaction while it reads, calls ports or sends, so a
-resource call there never runs inside one.  Use `transactional` when the body's
-reads must hold until its writes commit (check-then-act across rows).
+```ddd
+workflow Settle {
+  create(target: Account id, n: int): int or Refused {
+    if n == 0 { fail Refused { reason: "nothing to settle" } }   // nothing is open yet
+    let after: int = send Credit { acct: target, n: n }          // the transaction opens here
+    if after > 100 { fail Refused { reason: "over the limit" } } // the credit is undone
+    return after
+  }
+}
+```
 
-`transactional` is the only way a workflow holds a transaction from its first
-read, so that boundary is always visible in the source.  Each `on(...)` handler
-is always its own transaction, so a `transactional` workflow may have `on`
-handlers.  Three shapes need one: a `create` that answers an expected failure
-(`T or E`: an error answer rolls the whole command back), a body that
-re-checks a held row's write scope, and a `create` that sends a command (its
-sends join the body's transaction and roll back with it; a `query` send commits
-nothing and needs none).  Any of them without the keyword is refused with
-`loom.workflow-implicit-transaction`, which asks for `transactional`.
+```ts
+// node — host/workflows.ts
+if (n === 0) {
+  workflowResult = { type: "Refused", ...(({ reason: "nothing to settle" }) as Record<string, unknown>) };
+  throw __rollback;
+}
+await db.transaction(async (tx) => {
+  const after = (await dispatchCredit(tx, __deferred, { acct: target, n: n })) as unknown as number;
+  if (after > 100) {
+    workflowResult = { type: "Refused", ...(({ reason: "over the limit" }) as Record<string, unknown>) };
+    throw __rollback;
+  }
+  workflowResult = { type: "int", value: after };
+});
+```
+
+<!-- gate: `test/fixtures/corpus/workflow-block-transaction.ddd` -->
+
+A plain body holds no transaction while it reads.  `transactional` holds it from
+the first read, for a body whose reads must hold until its writes commit
+(check-then-act across rows), and takes the isolation level that needs:
+`transactional(serializable)`.  Each `on(...)` handler is always its own
+transaction, so a `transactional` workflow may have `on` handlers; they run at
+its level too.
+
+A command handler is one transaction as well, and states its level with
+`isolation(<level>)`; without it the data source's `isolationLevel:` applies:
+
+```ddd
+commandHandler Reserve(cmd: Reserve): int isolation(serializable) { … }
+```
+
+```ts
+// node — ledger/dispatch.ts
+const __response = await db.transaction(async (tx) => { … }, { isolationLevel: "serializable" });
+```
+
+A sent handler runs in the block's open transaction, whose level is already
+fixed.  A handler that names another one is refused there
+(`loom.workflow-send-isolation`): declare the workflow
+`transactional(serializable)`.
 
 A plain body still reads the rows it has already changed.  The first read of a
 row keeps that copy; every later read of the same row returns it, with the

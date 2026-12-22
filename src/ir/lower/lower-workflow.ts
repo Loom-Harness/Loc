@@ -74,6 +74,7 @@ import type {
   ExprIR,
   FieldIR,
   FunctionIR,
+  IsolationLevel,
   LoadPlanIR,
   LoadSegmentIR,
   OnIR,
@@ -205,12 +206,7 @@ export function lowerWorkflow(
     name: wf.name,
     params: primary?.params ?? [],
     transactional: !!wf.transactional,
-    isolation: wf.isolation as
-      | "readUncommitted"
-      | "readCommitted"
-      | "repeatableRead"
-      | "serializable"
-      | undefined,
+    isolation: wf.isolation as IsolationLevel | undefined,
     statements: primary?.statements ?? [],
     savesAtExit: primary?.savesAtExit ?? [],
     creates,
@@ -342,6 +338,11 @@ function saveResolverFor(lowered?: SecondPassLowered): SaveResolver | undefined 
 
 type SecondPassLowered = { aggregates: AggregateIR[]; domainServices: DomainServiceIR[] };
 
+/** `isolation(<level>)` on a command handler's header. */
+function isolationOf(h: CommandHandler): Pick<CommandHandlerIR, "isolation"> {
+  return h.isolation ? { isolation: h.isolation as IsolationLevel } : {};
+}
+
 /** Lower a top-level `commandHandler name(params): T { … }` application-layer
  *  member (unfoldable-api-derivation.md, Layer 3).  Structurally a workflow
  *  command entry at context level — params bind as `refKind: "param"` locals on
@@ -369,6 +370,7 @@ export function lowerCommandHandler(
       params,
       extern: true,
       ...(h.returnType ? { returnType: lowerType(h.returnType, env) } : {}),
+      ...isolationOf(h),
       statements: lowerExternGates(gatedBody(h), inner, ctx, lowered),
       savesAtExit: [],
       returnTags: [],
@@ -392,6 +394,7 @@ export function lowerCommandHandler(
     ...(macroNameOf(origin) ? { origin } : {}),
     params,
     ...(declared ? { returnType: declared } : {}),
+    ...isolationOf(h),
     statements,
     savesAtExit: computeSaves(statements, repoForAgg, undefined, saveResolver),
     ...(returnValue ? { returnValue } : {}),

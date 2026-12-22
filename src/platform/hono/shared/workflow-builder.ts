@@ -259,6 +259,7 @@ import {
   esHelperNames,
 } from "./workflow-eventsourced-builder.js";
 import {
+  crossesDatabase,
   honoSendLeaf,
   type SendRendering,
   type SendScope,
@@ -1073,12 +1074,9 @@ export function buildWorkflowsFile(
   // the EntityManager over the generated Row entities (db/entities.ts) instead
   // of Drizzle.  Both imports are body-scan-gated so a drizzle build never sees
   // them (byte-identical) and a mikro build with no state store drops them.
-  // `IsolationLevel` rides the same import when a transactional workflow pins
-  // an isolation level under mikroorm (see `mikroIsolationLevel`).
-  const mikroNames = [
-    /(?<!\.)\bIsolationLevel\./.test(bodyStr) ? "IsolationLevel" : "",
-    /(?<!\.)\bLockMode\./.test(bodyStr) ? "LockMode" : "",
-  ].filter((n) => n !== "");
+  const mikroNames = [/(?<!\.)\bLockMode\./.test(bodyStr) ? "LockMode" : ""].filter(
+    (n) => n !== "",
+  );
   if (mikroNames.length > 0)
     imports.push(`import { ${mikroNames.join(", ")} } from "@mikro-orm/postgresql";`);
   const workflowRowsReferenced = ctx.workflows
@@ -1579,17 +1577,27 @@ function emitWorkflowRoute(
           ]
         : [];
   // The body's one write point (`workflowWritePoint`): a `transactional`
-  // workflow holds its transaction from the first read; any other body works
-  // in memory, stages the writes it reaches, and writes everything in one
-  // short transaction at its end.
-  const writePoint = workflowWritePoint(wf, ctx, undefined, durable);
-  const holdsTx = writePoint.transaction === "held";
-  const sendsOfBody = bodySends(
-    wf.statements,
-    holdsTx ? { handle: "tx", events: "__deferred" } : { handle: "db", events: "events" },
-    records,
-    database,
+  // workflow holds its transaction from the first read; a body that sends a
+  // command opens it at that send; any other body works in memory, stages the
+  // writes it reaches, and writes everything in one short transaction at its
+  // end.
+  const writePoint = workflowWritePoint(
+    wf,
+    ctx,
+    undefined,
+    durable,
+    (send) => !crossesDatabase(records.get(`${send.context}.${send.record}`), database),
   );
+  const holdsTx = writePoint.transaction === "held";
+  const { opensAt } = writePoint;
+  const sendsOn = (inTransaction: boolean) =>
+    bodySends(
+      wf.statements,
+      inTransaction ? { handle: "tx", events: "__deferred" } : { handle: "db", events: "events" },
+      records,
+      database,
+    );
+  const sendsOfBody = sendsOn(writePoint.transaction !== "end");
   // The body's calls to other deployables are keyed under the request's own
   // key, else this execution (`EFFECT_KEY_BASES`).
   if (apiCallSteps(wf.statements).length > 0)
@@ -1650,8 +1658,8 @@ function emitWorkflowRoute(
       : [];
   const stateSave = (handle: string, ind: string): string[] =>
     corrParam ? [`${ind}await save${DOMAIN_NAMES.ts.type(wf.name)}(${handle}, state);`] : [];
-  // An expected-failure result runs in one transaction whether or not the
-  // workflow is `transactional`: an error answer rolls everything back.
+  // An `error` answer leaves the body, and the transaction open at that point,
+  // by throwing the request's rollback marker.
   if (er) out.push(`${bi}const __rollback = new Error("expected failure");`);
   // The steps from the write point on, in the plan's order.  The transaction
   // callback closes at the commit and the child frame before the error answer;
@@ -1663,23 +1671,23 @@ function emitWorkflowRoute(
   const [inner, outer] = splitPostBody(steps, "commit");
   const [committed, afterFrame] = splitPostBody(outer, "entry-error-answer");
   const inTx = holdsTx;
-  const endTx = !holdsTx && steps.some((st) => st.kind === "commit");
-  const handle = inTx || endTx ? "tx" : "db";
+  const commits = steps.some((st) => st.kind === "commit");
+  const endTx = writePoint.transaction === "end" && commits;
+  const handle = commits ? "tx" : "db";
   // The body's own indent, and the write point's.
   const bodyInd = inTx ? `${bi}  ` : bi;
-  const ind = inTx || endTx ? `${bi}  ` : bi;
+  const ind = commits ? `${bi}  ` : bi;
   const isolation = resolveIsolation(wf);
   // The adapter's transaction seam (shared with the audited / provenanced
   // routes): drizzle `db.transaction`, mikroorm `db.transactional` — an
-  // EntityManager has no `transaction` (TS2551).  The isolation option is
-  // spelled per adapter too: drizzle takes the space-cased string, MikroORM
-  // its `IsolationLevel` enum (a bare string literal is not assignable).
+  // EntityManager has no `transaction` (TS2551).
   // Only a `transactional` workflow pins a level (`bodyIsolation`).
-  const txOpts = isolation
-    ? usingMikro
-      ? `, { isolationLevel: ${mikroIsolationLevel(isolation)} }`
-      : `, { isolationLevel: "${pgIsolationLevel(isolation)}" }`
-    : ``;
+  const txOpts = transactionOpts(isolation, usingMikro);
+  const caughtRollback = [
+    `${bi}} catch (err) {`,
+    `${bi}  if (err !== __rollback) throw err;`,
+    `${bi}}`,
+  ];
   const leaves: PostBodyLeaves = {
     exitSaves: (st) =>
       st.saves.map((save) =>
@@ -1698,12 +1706,7 @@ function emitWorkflowRoute(
       `${ind}workflowEvents.splice(0, workflowEvents.length, ...((await events.recordDurable?.(workflowEvents, tx)) ?? workflowEvents));`,
     ],
     result: () => resultAssign(ind),
-    commit: (st) => [
-      `${bi}}${txOpts});`,
-      ...(st.entry
-        ? [`${bi}} catch (err) {`, `${bi}  if (err !== __rollback) throw err;`, `${bi}}`]
-        : []),
-    ],
+    commit: (st) => [`${bi}}${txOpts});`, ...(st.entry ? caughtRollback : [])],
     // A rolled-back command announces nothing: the buffered aggregate events
     // are dropped with it (and the workflow's own emits, below).
     aggregateEventsFlush: (st) => [
@@ -1715,7 +1718,7 @@ function emitWorkflowRoute(
     entryErrorAnswer: () => (er && !dispatch ? entryErrorAnswer(er, ctx, "    ") : []),
     emitDispatch: () => [dispatchWorkflowEvents("    ", routeCrossOrg.size > 0)],
   };
-  if (endTx) {
+  if (commits && !inTx) {
     // The write point's repositories buffer the operations' events, flushed
     // once its transaction has committed; a throw skips the flush.
     out.push(`${bi}const __deferred = deferredDispatcher(events);`);
@@ -1733,9 +1736,11 @@ function emitWorkflowRoute(
     // rollback discards the buffer.  Durable capture (`recordDurable`) is
     // delegated straight through, so the outbox row still commits with `tx`.
     out.push(`${bi}const __deferred = deferredDispatcher(events);`);
-    if (er) out.push(`${bi}try {`);
-    out.push(`${bi}await ${txWrapperCall(usingMikro)}`);
   }
+  // The `try` spans the body, so a `fail` before the transaction opens leaves
+  // through the same catch.
+  if (er) out.push(`${bi}try {`);
+  if (inTx) out.push(`${bi}await ${txWrapperCall(usingMikro)}`);
   // An `end` body reads the aggregates it changes through its own copies
   // (`ownCopyAggregates`): a later read returns the row as the body changed it.
   const ownCopies = ownCopyAggregates(wf, ctx);
@@ -1754,27 +1759,54 @@ function emitWorkflowRoute(
     }
   }
   out.push(...stateLoad(inTx ? "tx" : "db", bodyInd));
-  const stmtChunks = renderWorkflowStmtChunks(
-    wf.statements,
-    honoWorkflowStmtTarget(
-      ctx,
-      bodyGatePlan(wf.statements, ctx, "in-process"),
-      paramExprs,
-      byIdLoadScope("workflow"),
-      wfThis,
-      { dbHandle: handle, repoVarByAgg, usingMikro },
-      writeScope,
-      handle,
-      sendsOfBody,
-      endTx,
-      historyContextOf,
-      ownCopyRepos,
-      undefined,
-      true,
-      routeCrossOrg,
-    ),
-    bodyInd,
-    wf.savesAtExit,
+  const renderBody = (on: "db" | "tx", sends: SendRendering | undefined, pad: string) =>
+    renderWorkflowStmtChunks(
+      wf.statements,
+      honoWorkflowStmtTarget(
+        ctx,
+        bodyGatePlan(wf.statements, ctx, "in-process"),
+        paramExprs,
+        byIdLoadScope("workflow"),
+        wfThis,
+        { dbHandle: on, repoVarByAgg, usingMikro },
+        writeScope,
+        on,
+        sends,
+        endTx,
+        historyContextOf,
+        ownCopyRepos,
+        undefined,
+        true,
+        routeCrossOrg,
+      ),
+      pad,
+      wf.savesAtExit,
+    );
+  // A `from-send` body runs its statements up to `opensAt` on the request's
+  // handle and the rest inside the transaction.
+  const reads = opensAt === undefined ? [] : renderBody("db", sendsOn(false), bi).slice(0, opensAt);
+  const body = renderBody(handle, sendsOfBody, opensAt === undefined ? bodyInd : ind);
+  const stmtChunks = [...reads, ...body.slice(reads.length)];
+  // The transaction a body opens after its reads binds the repositories the
+  // rest of it uses over its own handle; the names shadow the request's.
+  const openLate = (used: readonly string[]): string[] => [
+    `${bi}await ${txWrapperCall(usingMikro)}`,
+    ...reposNeeded
+      .filter((r) => used.includes(DOMAIN_NAMES.ts.stem(r.repoName)))
+      .map(
+        (r) =>
+          `${ind}const ${DOMAIN_NAMES.ts.stem(r.repoName)} = new ${r.aggName}Repository(tx, __deferred);`,
+      ),
+  ];
+  // An aggregate answer reads the saved row back, over the same transaction.
+  const answerRepos = (er?.arms ?? []).flatMap((a) =>
+    a.kind === "aggregate"
+      ? [
+          DOMAIN_NAMES.ts.stem(
+            reposNeeded.find((r) => r.aggName === a.name)?.repoName ?? plural(a.name),
+          ),
+        ]
+      : [],
   );
   if (steps.some((st) => st.kind === "audit-flush")) {
     out.push(
@@ -1783,15 +1815,24 @@ function emitWorkflowRoute(
         : `${bodyInd}const ${AUDIT_AFTER_SAVE}: (() => Promise<void>)[] = [];`,
     );
   }
-  out.push(...stmtChunks.flat());
+  if (opensAt === undefined) {
+    out.push(...stmtChunks.flat());
+  } else {
+    const rest = body.slice(opensAt).flat();
+    const used = reposNeeded
+      .map((r) => DOMAIN_NAMES.ts.stem(r.repoName))
+      .filter((stem) => rest.some((l) => new RegExp(`\\b${stem}\\b`).test(l)));
+    out.push(...reads.flat(), ...openLate([...used, ...answerRepos]), ...rest);
+  }
   if (!dispatch) pushFragment(stmtChunks);
   if (endTx) {
     // The write point: one short transaction for everything the body wrote.
-    out.push(`${bi}await ${txWrapperCall(usingMikro)}`);
+    out.push(...openLate(answerRepos));
     if (staged) out.push(`${ind}for (const __write of ${STAGED_WRITES}) await __write(tx);`);
   }
   out.push(...renderPostBody(inner, leaves));
   out.push(...renderPostBody(committed, leaves));
+  if (er && !commits) out.push(...caughtRollback);
   if (wrapsFrame) {
     out.push(`    });`);
   }
@@ -3132,7 +3173,7 @@ function emitReactionWrapper(
    *  run on it. */
   database?: string,
 ): string[] {
-  const txOpts = reactionTxOpts(isolation, usingMikro);
+  const txOpts = transactionOpts(isolation, usingMikro);
   const out = [
     `export async function ${fn}(`,
     `  ${database === undefined ? "db" : "__given"}: ${wfDbType(usingMikro)},`,
@@ -4618,10 +4659,13 @@ export function collectReposForWorkflow(wf: {
 /** The transaction option pinning a level, spelled per adapter (drizzle's
  *  space-cased string, MikroORM's `IsolationLevel` enum), or `""` for the
  *  connection default. */
-function reactionTxOpts(isolation: IsolationLevel | undefined, usingMikro: boolean): string {
+export function transactionOpts(
+  isolation: IsolationLevel | undefined,
+  usingMikro: boolean,
+): string {
   if (!isolation) return "";
   return usingMikro
-    ? `, { isolationLevel: ${mikroIsolationLevel(isolation)} }`
+    ? `, { isolationLevel: ${ref(tsNamed("@mikro-orm/postgresql", "IsolationLevel"))}.${mikroIsolationLevel(isolation)} }`
     : `, { isolationLevel: "${pgIsolationLevel(isolation)}" }`;
 }
 
@@ -4631,13 +4675,13 @@ function reactionTxOpts(isolation: IsolationLevel | undefined, usingMikro: boole
 function mikroIsolationLevel(level: IsolationLevel): string {
   switch (level) {
     case "readUncommitted":
-      return "IsolationLevel.READ_UNCOMMITTED";
+      return "READ_UNCOMMITTED";
     case "readCommitted":
-      return "IsolationLevel.READ_COMMITTED";
+      return "READ_COMMITTED";
     case "repeatableRead":
-      return "IsolationLevel.REPEATABLE_READ";
+      return "REPEATABLE_READ";
     case "serializable":
-      return "IsolationLevel.SERIALIZABLE";
+      return "SERIALIZABLE";
   }
 }
 

@@ -87,7 +87,10 @@ export interface SendRendering {
 /** True when `sent`, sent from a body running on `database`, is a send to
  *  another database of the deployable (`sendDelivery` → `own-database`; the
  *  validator refuses one that would join a transaction). */
-function crossesDatabase(sent: SentRecord | undefined, database: string | undefined): boolean {
+export function crossesDatabase(
+  sent: SentRecord | undefined,
+  database: string | undefined,
+): boolean {
   return sent?.database !== undefined && database !== undefined && sent.database !== database;
 }
 

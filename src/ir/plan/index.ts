@@ -406,7 +406,7 @@ export {
   type TransactionScope,
   workflowCapturesDurableEmits,
   workflowEmitsDurable,
-  workflowRequiresTransaction,
+  workflowRollsBackAsOne,
   workflowRunsInTransaction,
   workflowTransactionBodies,
 } from "./workflow-transaction.js";

@@ -6694,29 +6694,22 @@ system S {
   // the same body is the control: only the inline `Others` is flagged, which is
   // what makes the fixture's diagnostic meaningful rather than a blanket
   // "a repository name appears in this workflow".
-  // A workflow whose create answers an expected failure (`T or E`) without
-  // declaring `transactional`, the only way a workflow gets a transaction.
-  "loom.workflow-implicit-transaction": `
+  // A send joins the block's transaction, so the handler cannot run at a level
+  // of its own there.
+  "loom.workflow-send-isolation": `
 system S {
   subdomain M { context C has handlers {
-    error Declined { reason: string }
-    payload Receipt { left: int }
-    aggregate Account has crud {
-      balance: int
-      operation withdraw(amt: int) { precondition amt <= balance  balance := balance - amt }
+    aggregate Stock has crud { qty: int  operation take(n: int) { qty := qty - n } }
+    command Take { stock: Stock id }
+    commandHandler Take(cmd: Take) isolation(serializable) {
+      let s = Stock.get(cmd.stock)
+      s.take(1)
     }
-    workflow Pay {
-      create(account: Account id, amt: int): Receipt or Declined {
-        let a = Account.get(account)
-        a.withdraw(amt)
-        return Receipt { left: a.balance }
-      }
-    }
+    workflow Hold { create(stock: Stock id) { send Take { stock: stock } } }
   } }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable api { platform: node, contexts: [C], dataSources: [st], port: 3000, serves: none
-}
+  deployable api { platform: node, contexts: [C], dataSources: [st], port: 3000, serves: none }
 }`,
   "loom.workflow-inline-repository-call":
     repoOnly(`    aggregate Thing has crud { name: string  otherId: Other id }

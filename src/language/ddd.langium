@@ -1245,7 +1245,8 @@ ContextMember:
 // grammar.
 CommandHandler:
     CallableLeadModifiers 'commandHandler' name=ID '(' (params+=Parameter (',' params+=Parameter)* ','?)? ')'
-        (':' returnType=TypeRef)? CallableGates CallableSigModifiers
+        (':' returnType=TypeRef)? ('isolation' '(' isolation=IsolationLevel ')')?
+        CallableGates CallableSigModifiers
         ( '{' body+=Statement* '}' | ';' );
 
 QueryHandler:
@@ -1945,8 +1946,9 @@ OnDecl:
 CorrelationExpr infers Expression:
     NameRef ({infer PostfixChain.head=current} suffixes+=PostfixSuffix+)?;
 
-// SQL-92 isolation levels.  Optional on `transactional`; default
-// (when omitted) uses the database connection's configured level
+// SQL-92 isolation levels, for `transactional(<level>)` on a workflow and
+// `isolation(<level>)` on a command handler.  The default (when omitted) is
+// the state dataSource's `isolationLevel:`, else the connection's level
 // (Postgres = read committed; SQL Server = read committed).
 IsolationLevel returns string:
     'readUncommitted' | 'readCommitted' | 'repeatableRead' | 'serializable';
@@ -2541,7 +2543,7 @@ SoftKeywordsExceptSort returns string:
       | 'eventLog' | 'eventSourced' | 'every' | 'exists' | 'extern' | 'favicon' | 'feliz' | 'filter'
       | 'flutter' | 'footer' | 'form' | 'frame' | 'framework' | 'gateway' | 'gathers' | 'grants' | 'group' | 'has' | 'header' | 'hosts' | 'httpStatus'
       | 'i18n' | 'immutable' | 'implements' | 'implies' | 'index' | 'inheritanceUsing' | 'instance'
-      | 'internal' | 'is' | 'isolationLevel' | 'issuer' | 'java' | 'join' | 'jwt' | 'key' | 'keyed'
+      | 'internal' | 'is' | 'isolation' | 'isolationLevel' | 'issuer' | 'java' | 'join' | 'jwt' | 'key' | 'keyed'
       | 'keyPrefix' | 'kind' | 'label' | 'language' | 'layout' | 'link' | 'literal' | 'loads' | 'local' | 'log'
       | 'mailer' | 'main' | 'managed' | 'mask' | 'menu' | 'migration' | 'mock'
       | 'modules' | 'money' | 'node' | 'none' | 'objectStore' | 'observe' | 'of' | 'ogImage' | 'oidc'
