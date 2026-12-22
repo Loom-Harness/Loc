@@ -37,23 +37,23 @@
       "body": {
         "items": [
           {
+            "category": "book",
             "claimed": false,
             "id": "<volatile:key>",
-            "kind": "book",
             "rowVersion": 1,
             "tag": "new"
           },
           {
+            "category": "book",
             "claimed": false,
             "id": "<volatile:key>",
-            "kind": "book",
             "rowVersion": 1,
             "tag": "used"
           },
           {
+            "category": "pen",
             "claimed": false,
             "id": "<volatile:key>",
-            "kind": "pen",
             "rowVersion": 1,
             "tag": "new"
           }
@@ -67,21 +67,21 @@
     {
       "seq": 4,
       "method": "GET",
-      "path": "/api/search?kind=book",
+      "path": "/api/search?category=book",
       "status": 200,
       "body": {
         "items": [
           {
+            "category": "book",
             "claimed": false,
             "id": "<volatile:key>",
-            "kind": "book",
             "rowVersion": 1,
             "tag": "new"
           },
           {
+            "category": "book",
             "claimed": false,
             "id": "<volatile:key>",
-            "kind": "book",
             "rowVersion": 1,
             "tag": "used"
           }
@@ -100,16 +100,16 @@
       "body": {
         "items": [
           {
+            "category": "book",
             "claimed": false,
             "id": "<volatile:key>",
-            "kind": "book",
             "rowVersion": 1,
             "tag": "new"
           },
           {
+            "category": "pen",
             "claimed": false,
             "id": "<volatile:key>",
-            "kind": "pen",
             "rowVersion": 1,
             "tag": "new"
           }
@@ -123,14 +123,14 @@
     {
       "seq": 6,
       "method": "GET",
-      "path": "/api/search?kind=book&tag=used",
+      "path": "/api/search?category=book&tag=used",
       "status": 200,
       "body": {
         "items": [
           {
+            "category": "book",
             "claimed": false,
             "id": "<volatile:key>",
-            "kind": "book",
             "rowVersion": 1,
             "tag": "used"
           }
@@ -144,7 +144,7 @@
     {
       "seq": 7,
       "method": "GET",
-      "path": "/api/search?kind=cup",
+      "path": "/api/search?category=cup",
       "status": 200,
       "body": {
         "items": [],
@@ -188,9 +188,9 @@
       "path": "/api/items/{id}",
       "status": 200,
       "body": {
+        "category": "book",
         "claimed": true,
         "id": "<volatile:key>",
-        "kind": "book",
         "rowVersion": 2,
         "tag": "new"
       }
@@ -201,9 +201,9 @@
       "path": "/api/items/{id}",
       "status": 200,
       "body": {
+        "category": "book",
         "claimed": true,
         "id": "<volatile:key>",
-        "kind": "book",
         "rowVersion": 2,
         "tag": "used"
       }
@@ -214,9 +214,9 @@
       "path": "/api/items/{id}",
       "status": 200,
       "body": {
+        "category": "pen",
         "claimed": false,
         "id": "<volatile:key>",
-        "kind": "pen",
         "rowVersion": 1,
         "tag": "new"
       }
@@ -236,23 +236,23 @@
       "body": {
         "items": [
           {
+            "category": "book",
             "claimed": true,
             "id": "<volatile:key>",
-            "kind": "book",
             "rowVersion": 3,
             "tag": "old"
           },
           {
+            "category": "book",
             "claimed": true,
             "id": "<volatile:key>",
-            "kind": "book",
             "rowVersion": 2,
             "tag": "used"
           },
           {
+            "category": "pen",
             "claimed": false,
             "id": "<volatile:key>",
-            "kind": "pen",
             "rowVersion": 1,
             "tag": "new"
           }
@@ -278,16 +278,16 @@
       "body": {
         "items": [
           {
+            "category": "book",
             "claimed": true,
             "id": "<volatile:key>",
-            "kind": "book",
             "rowVersion": 2,
             "tag": "used"
           },
           {
+            "category": "pen",
             "claimed": false,
             "id": "<volatile:key>",
-            "kind": "pen",
             "rowVersion": 1,
             "tag": "new"
           }
