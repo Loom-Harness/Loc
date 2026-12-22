@@ -37,8 +37,13 @@ const CORPUS = join(__dirname, "..", "fixtures", "corpus");
 const UNPROBED_ON_KIND: Record<string, string> = {
   "workflowStart/mask":
     "a workflow's answer is its own return value; masks are probed on the reads (#6380)",
+  "workflowStart/invariant":
+    "a workflow body's `requires` (its own, a read gate, a `remove`'s destroy gate) is not probed by the gate; the fixture's `test e2e` and `authzLadder` drive it",
   "explicitRoute/mask":
     "a handler's answer is its own return value; masks are probed on the reads (#6380)",
+  "operation/mask":
+    "an operation answering its own aggregate redacts it; masks are probed on the reads (#6380), " +
+    "and `mask-handler-results` drives the operation's answer",
   "gateProbe/requires":
     "a `can_<op>` probe folds its gates into `{ allowed }`; covered by the operation's own probe",
   "projectionList/tenancy-floor":
@@ -114,10 +119,13 @@ const RULE_KINDS: readonly RuleKind[] = [
  *  drives the support person, the member and the clerk.  Eighteen are
  *  registry-founded's: its membership's gates, for the reasons
  *  tenant-membership's are; its `test e2e` drives the founding both with and
- *  without an owner.  Three are foreign-id-two-databases', the same three its
- *  one-database parent foreign-id-check has: the registry `Org` has no create,
- *  so no probe can seed a row for its reads. */
-const NOT_PROBED_CEILING = 448;
+ *  without an owner.  Two are workflow-entry-gates': its `Draft` delete gate
+ *  compares a row field, which the planner does not evaluate, and it counts on
+ *  the derived DELETE and on the workflow that removes a `Draft`; that
+ *  fixture's `test e2e` drives both.  Three are foreign-id-two-databases', the
+ *  same three its one-database parent foreign-id-check has: the registry `Org`
+ *  has no create, so no probe can seed a row for its reads. */
+const NOT_PROBED_CEILING = 450;
 
 describe("probe decision tables", () => {
   it("decide every entry kind, gate rung, mask point and row-scope route", () => {
