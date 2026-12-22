@@ -51,6 +51,12 @@ export function notSweepable(facts: SweepFacts): string | undefined {
 
 type Json = Record<string, unknown>;
 
+function uploadForm(text: string): FormData {
+  const form = new FormData();
+  form.append("file", new Blob([text], { type: "text/plain" }), "sweep.txt");
+  return form;
+}
+
 /** The routes of the reference document and of the server's own, as one
  *  document to attack from.  Where both describe a route the reference's
  *  description is used; the server's own alone tells of a route the compiler's
@@ -121,7 +127,11 @@ export function httpSweepHost(env: HttpSweepEnv): SweepHost & {
       method: req.method,
       headers,
       redirect: "manual",
-      ...(req.body !== undefined ? { body: JSON.stringify(req.body) } : {}),
+      ...(req.file !== undefined
+        ? { body: uploadForm(req.file) }
+        : req.body !== undefined
+          ? { body: JSON.stringify(req.body) }
+          : {}),
       ...(signal ? { signal } : {}),
     });
   };

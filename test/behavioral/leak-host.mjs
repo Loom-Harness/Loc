@@ -14,6 +14,12 @@ export function sweepVerifier(req) {
   return h ? JSON.parse(Buffer.from(h, "base64").toString("utf8")) : null;
 }
 
+function uploadForm(text) {
+  const form = new FormData();
+  form.append("file", new Blob([text], { type: "text/plain" }), "sweep.txt");
+  return form;
+}
+
 const q = (id) => `"${id.replaceAll('"', '""')}"`;
 const qualified = (t) => t.split(".").map(q).join(".");
 
@@ -27,7 +33,7 @@ export async function sweepHost({ app, pglites, scrapeToken, random }) {
           ...req.headers,
           ...(caller.claims ? { [CLAIMS_HEADER]: Buffer.from(JSON.stringify(caller.claims)).toString("base64") } : {}),
         },
-        ...(req.body !== undefined ? { body: JSON.stringify(req.body) } : {}),
+        ...(req.file !== undefined ? { body: uploadForm(req.file) } : req.body !== undefined ? { body: JSON.stringify(req.body) } : {}),
       }),
     );
   const doc = await app.fetch(

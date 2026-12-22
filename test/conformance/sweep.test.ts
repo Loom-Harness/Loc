@@ -54,14 +54,81 @@ system Fake {
   }
 }`;
 
-async function facts() {
-  const loom = await buildLoomModel(MODEL);
+async function facts(model = MODEL) {
+  const loom = await buildLoomModel(model);
   const sys = loom.systems[0]!;
   return sweepFacts(
     sys,
     sys.deployables[0]!,
     sys.subdomains.flatMap((s) => s.contexts),
   );
+}
+
+/** The same model, with a stored file that only `hr` may read. */
+const FILE_MODEL = MODEL.replace(
+  "salary: int mask unless currentUser.role == hr",
+  "scan: File mask unless currentUser.role == hr",
+)
+  .replace("create(name: string, salary: int) { }", "create(name: string, scan: File) { }")
+  .replace("{ type: postgres }", "{ type: postgres }\n  storage disk { type: localDisk }")
+  .replace("use: pg }", "use: pg }\n  resource files { for: Work, kind: objectStore, use: disk }")
+  .replace("[state]", "[state, files]");
+
+type FileLeak =
+  | "download open to every tenant"
+  | "download open to the masked"
+  | "foreign key accepted"
+  | "no upload";
+
+/** `POST /files`, `GET /files/{key}` and `POST /emps`, with no database. */
+function fakeFiles(leak?: FileLeak): SweepHost {
+  const files = new Map<string, { text: string; tenant: string }>();
+  const emps = new Map<string, Row>();
+  const string = { type: "string" };
+  const file = {
+    type: "object",
+    properties: { url: string, key: string, contentType: string, size: { type: "integer" } },
+  };
+  const schema = { type: "object", properties: { scan: file }, required: ["scan"] };
+  const post = { requestBody: { content: { "application/json": { schema } } } };
+  const json = (status: number, body?: unknown): SweepAnswer => ({
+    status,
+    headers: {},
+    body: body === undefined ? "" : JSON.stringify(body),
+  });
+  const { random } = fakeApp();
+  return {
+    openapi: { paths: { "/emps": { post } } } as unknown as OpenApiDoc,
+    random,
+    async send(caller, req) {
+      if (!caller.claims) return json(401);
+      const tenant = String(caller.claims.tenantId);
+      if (req.file !== undefined) {
+        if (leak === "no upload") return json(404);
+        const key = `0000000${files.size % 10}-0000-4000-9000-${String(files.size).padStart(12, "0")}`;
+        files.set(key, { text: req.file, tenant });
+        return json(201, { url: `/files/${key}`, key, contentType: "text/plain", size: 12 });
+      }
+      if (req.method === "GET") {
+        const f = files.get(req.path.replace("/files/", ""));
+        if (!f || (f.tenant !== tenant && leak !== "download open to every tenant")) {
+          return json(404);
+        }
+        const masked = caller.claims.role !== "hr" && leak !== "download open to the masked";
+        return masked ? json(403) : { status: 200, headers: {}, body: f.text };
+      }
+      const { scan } = req.body as { scan: { key: string } };
+      const owner = files.get(scan.key)?.tenant;
+      if (owner !== undefined && owner !== tenant && leak !== "foreign key accepted") {
+        return json(422);
+      }
+      const id = `0000000${emps.size % 10}-0000-4000-8000-${String(emps.size).padStart(12, "0")}`;
+      emps.set(id, { id, tenant_id: tenant, scan });
+      return json(201, { id });
+    },
+    listen: async () => ({ text: () => "", close: async () => {} }),
+    snapshot: async () => new Map([["work.emps", new Map(emps)]]),
+  };
 }
 
 type Leak =
@@ -296,6 +363,52 @@ describe("the attack sweep", () => {
     });
   }
 
+  // A file's text is a value of the field that names it, on an app that lists
+  // neither the upload nor the download in its document.
+  const FILE_PLANTS: readonly [FileLeak | undefined, readonly string[]][] = [
+    [undefined, []],
+    ["download open to every tenant", ["tenancy read Emp GET /files/{key}"]],
+    ["download open to the masked", ["mask read Emp.scan GET /files/{key}"]],
+    ["foreign key accepted", ["reference write Emp.scan POST /emps"]],
+  ];
+  for (const [leak, keys] of FILE_PLANTS) {
+    it(`uploads a file per row and asks for it as everyone: ${leak ?? "a correct app"}`, async () => {
+      const r = await runSweep(await facts(FILE_MODEL), fakeFiles(leak));
+      expect(r.findings.map(findingKey)).toEqual(keys);
+      expect(r.notReached).toEqual([]);
+      expect(r.notJudged).toEqual([]);
+      expect(r.unlisted).toEqual(["GET /files/{key}"]);
+    });
+  }
+
+  it("says so when the server takes no upload", async () => {
+    const r = await runSweep(await facts(FILE_MODEL), fakeFiles("no upload"));
+    expect(r.notJudged).toEqual([
+      "POST /emps /scan: the server took no upload, so no file is asked for",
+    ]);
+  });
+
+  it("sends an upload as the `file` part of a form", async () => {
+    let sent: unknown;
+    const host = httpSweepHost({
+      baseUrl: "http://app.test",
+      openapi: { paths: {} } as unknown as OpenApiDoc,
+      facts: await facts(),
+      tokens: { mint: async () => "", bad: async () => "" },
+      toClaims: (c) => ({ ...c }),
+      async fetch(_url, init) {
+        sent = init.body;
+        return new Response(null, { status: 201 });
+      },
+    });
+    await host.send(
+      { name: "", tenant: null, claims: null },
+      { method: "POST", path: "/files", file: "zqbbbbbbbbbb" },
+    );
+    const part = (sent as FormData).get("file") as File;
+    expect(await part.text()).toBe("zqbbbbbbbbbb");
+  });
+
   it("fails the gate on a finding, excuses an expected one, and reports a stale one", async () => {
     const clean = { verdict: "pass" } as GateReport;
     const swept = await sweepOverHttp("ungated delete");
@@ -359,7 +472,7 @@ describe("the attack sweep", () => {
       notReachedAtMost: Record<string, number>;
       gaps: { what: string; why: string }[];
     };
-    expect(known.leaks.length).toBe(25);
+    expect(known.leaks.length).toBe(32);
     expect(known.declared.length).toBe(8);
     expect(known.notReachedAtMost).toEqual({
       "no row": 43,

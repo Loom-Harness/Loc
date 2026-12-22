@@ -124,6 +124,41 @@
       "app": "service-operation-gate/d",
       "finding": "gate write Pin POST /api/repin-now",
       "issue": "#7898"
+    },
+    {
+      "app": "uploaded-files/d",
+      "finding": "tenancy read Doc GET /files/{key}",
+      "issue": "#6280"
+    },
+    {
+      "app": "uploaded-files/d",
+      "finding": "tenancy read Contract GET /files/{key}",
+      "issue": "#6280"
+    },
+    {
+      "app": "uploaded-files/d",
+      "finding": "gate read Contract GET /files/{key}",
+      "issue": "#6280"
+    },
+    {
+      "app": "uploaded-files/d",
+      "finding": "mask read Doc.scan GET /files/{key}",
+      "issue": "#6280"
+    },
+    {
+      "app": "uploaded-files/d",
+      "finding": "reference write Doc.body POST /api/docs",
+      "issue": "#6280"
+    },
+    {
+      "app": "uploaded-files/d",
+      "finding": "reference write Doc.scan POST /api/docs",
+      "issue": "#6280"
+    },
+    {
+      "app": "uploaded-files/d",
+      "finding": "reference write Contract.signed POST /api/contracts",
+      "issue": "#6280"
     }
   ],
   "declared": [
@@ -188,6 +223,14 @@
     {
       "route": "GET /api/realtime/events",
       "why": "the browser event stream is runtime infrastructure outside the document"
+    },
+    {
+      "route": "POST /files",
+      "why": "the file upload is mounted outside the api and its document (#6280)"
+    },
+    {
+      "route": "GET /files/{key}",
+      "why": "the file download is mounted outside the api and its document (#6280)"
     }
   ],
   "gaps": [
@@ -204,8 +247,8 @@
       "why": "a count holds no value of a row"
     },
     {
-      "what": "an uploaded file",
-      "why": "no caller uploads one yet, so there is no file to ask for (#6379)"
+      "what": "an uploaded file that no row names",
+      "why": "nothing in the model says whose it is, so no caller is wrong to read it"
     },
     {
       "what": "the frozen backends",

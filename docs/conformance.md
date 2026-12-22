@@ -157,6 +157,8 @@ Each app reports three counts, and fails when the last two together exceed the f
 - **not reached**: routes that refused every caller, listed by name with the closest answer they gave (`refused`, `no row`, `wrong state`, `input`, `failed`). The list keeps one ceiling per cause. A `policy { deny … }` or a gate nobody passes lands here by design;
 - **not probed**: declarations the sweep cannot judge, with the reason: a hidden field that carries no marker (a `bool`, an enum), a predicate outside the evaluator, tenancy on an aggregate a share opens, the write gates of an aggregate an event-driven body also writes.
 
+A `File` field is attacked too. The sweep uploads a text file of its own for each such field and row, then asks for it as every caller: the text inside counts as a value of the field that names the file. It also has a caller of one tenant name another tenant's file in a row of his own, which is a stored reference to a foreign row. A file no row names belongs to nobody, and is not judged.
+
 A route the app mounts and its document leaves out fails the run too, unless the list names it. A count that includes another tenant's rows, and a value computed from a masked one, carry no marker and are not seen; the list names these gaps, and every run prints them.
 
 ## Architecture

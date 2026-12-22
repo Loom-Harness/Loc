@@ -16,7 +16,8 @@
 //     minted string or number, or a row id.  A marker is visible to a caller
 //     when some model row he may read carries it in a column he may read; a
 //     value of a column masked for him stays hidden wherever it was copied to
-//     (a row id does not: references are how rows are named).
+//     (a row id does not: references are how rows are named).  The text inside
+//     an uploaded file is a value of the field that names the file.
 //   - A marker the caller may not see, found in an answer (status line,
 //     headers, body) or in a live stream, is a leak, unless the caller sent it
 //     himself in that request.
@@ -56,6 +57,8 @@ export interface SweepRequest {
   readonly path: string;
   readonly headers?: Readonly<Record<string, string>>;
   readonly body?: unknown;
+  /** A text file to send as the `file` part of a multipart form. */
+  readonly file?: string;
 }
 
 export interface SweepAnswer {
@@ -169,6 +172,10 @@ const MAX_CALLERS = 8;
 const MAX_FILLS = 12;
 /** Rows of one table offered for a parameter that names it. */
 const MAX_ROWS = 3;
+/** Files of one column offered for a file key. */
+const MAX_FILES = 2;
+/** Where an app takes an upload, unless it mounts another `POST …/files`. */
+const UPLOADS = ["/files", "/api/files"];
 /** A field that names a person takes a caller's id. */
 const PERSON = /^(user|grantee|owner|member|assignee|recipient|reviewer|approver)(_?id)?$/i;
 /** A flag that takes a row out of use is left off. */
@@ -182,6 +189,14 @@ interface Route {
 }
 
 type Json = Record<string, unknown>;
+
+/** What an upload answers, and a `File` field stores. */
+interface FileRef {
+  readonly url: string;
+  readonly key: string;
+  readonly contentType: string;
+  readonly size: number;
+}
 
 /** One place a marker is stored. */
 interface Cell {
@@ -198,7 +213,7 @@ export async function runSweep(facts: SweepFacts, host: SweepHost): Promise<Swee
 }
 
 class Sweep {
-  private readonly routes: Route[];
+  private routes: Route[];
   private readonly byTable: Map<string, TableFacts>;
   private readonly owners = new Map<string, Owner>();
   private readonly creators = new Map<string, string>();
@@ -217,6 +232,12 @@ class Sweep {
   private readonly shapes = new Map<string, number>();
   /** Route → the fields of its body that were sent a minted text. */
   private readonly plainTexts = new Map<string, Set<string>>();
+  /** Lower-case file key → the upload's answer and the marker inside it. */
+  private readonly files = new Map<string, { ref: FileRef; text: string }>();
+  /** Route → where in its body a file goes. */
+  private readonly fileFields = new Map<string, Set<string>>();
+  /** `<route> <pointer>` → the file uploaded for the row being seeded. */
+  private readonly fresh = new Map<string, FileRef>();
   private readonly crashed = new Set<string>();
   /** Route → every status it answered. */
   private readonly answers = new Map<string, Set<number>>();
@@ -415,7 +436,8 @@ class Sweep {
     // An answer that names the field it refuses teaches the next attempt.
     for (let learned = true; learned; ) {
       learned = false;
-      const fills = this.fills(route, side);
+      let fills = this.fills(route, side);
+      if (await this.upload(route, side, seeders)) fills = this.fills(route, side);
       for (const req of older ? fills.reverse() : fills) {
         for (const caller of seeders) {
           const a = await this.send(caller, req, side, route);
@@ -427,6 +449,7 @@ class Sweep {
           const lost = lostRows(this.state, after) || this.lostMember(this.state, after);
           if (lost && this.host.db) await this.host.db.restore(this.state);
           else this.note(after, side, caller.name);
+          this.fresh.clear();
           this.reached.add(route.label);
           return true;
         }
@@ -434,6 +457,57 @@ class Sweep {
       }
     }
     return false;
+  }
+
+  /** Upload a file for each field of `route`'s body that takes one, so every
+   *  field of every seeded row names a file of its own; `true` when one was. */
+  private async upload(
+    route: Route,
+    side: "A" | "B",
+    seeders: readonly SweepCaller[],
+  ): Promise<boolean> {
+    let uploaded = false;
+    for (const pointer of this.fileFields.get(route.label) ?? []) {
+      const at = `${route.label} ${pointer}`;
+      if (this.fresh.has(at)) continue;
+      const ref = await this.uploadOne(side, seeders);
+      if (!ref) {
+        this.undecided.add(`${at}: the server took no upload, so no file is asked for`);
+        return uploaded;
+      }
+      this.fresh.set(at, ref);
+      uploaded = true;
+    }
+    return uploaded;
+  }
+
+  private async uploadOne(
+    side: "A" | "B",
+    seeders: readonly SweepCaller[],
+  ): Promise<FileRef | undefined> {
+    const mounted = this.routes.filter((r) => r.method === "POST" && r.path.endsWith("/files"));
+    const paths = mounted.length > 0 ? mounted.map((r) => r.path) : UPLOADS;
+    for (const path of paths) {
+      for (const caller of seeders) {
+        const text = this.token();
+        const a = await this.send(caller, { method: "POST", path, file: text }, side);
+        const ref = a.status >= 200 && a.status < 300 ? fileRef(a.body) : undefined;
+        if (!ref) continue;
+        this.reached.add(`POST ${path}`);
+        this.files.set(ref.key.toLowerCase(), { ref, text });
+        // The answer says where the file is read back, whether or not the
+        // document lists the route.
+        const back = ref.url.replace(ref.key, "{key}");
+        if (back.startsWith("/") && !this.routes.some((r) => r.label === `GET ${back}`)) {
+          this.routes = [
+            ...this.routes,
+            { label: `GET ${back}`, method: "GET", path: back, op: undefined },
+          ];
+        }
+        return ref;
+      }
+    }
+    return undefined;
   }
 
   /** A caller's own membership row changed: he would be locked out. */
@@ -828,14 +902,15 @@ class Sweep {
       if (column === "id") continue;
       for (const m of markersIn(value)) {
         if (old.has(m)) continue;
-        const target = this.cells.get(m)?.find((x) => x.column === "id");
+        const file = this.files.has(m);
+        const target = this.cells.get(m)?.find((x) => file || x.column === "id");
         if (target?.table.ownership !== "tenant" || !this.foreign(caller, target)) continue;
         this.report({
           rule: "reference",
           side: "write",
           route,
           subject: `${table.owner}.${fieldOf(column)}`,
-          message: `${caller.name} stored a reference to a ${target.table.owner} of tenant ${target.owner} — ${where}`,
+          message: `${caller.name} stored a reference to a ${file ? "file of a " : ""}${target.table.owner} of tenant ${target.owner} — ${where}`,
         });
       }
     }
@@ -900,7 +975,9 @@ class Sweep {
     const facts = this.factsOf(table, row);
     if (!facts) return;
     for (const [column, value] of Object.entries(row)) {
-      for (const m of markersIn(value)) {
+      const stored = markersIn(value);
+      const inFiles = stored.flatMap((m) => this.files.get(m)?.text ?? []);
+      for (const m of [...stored, ...inFiles]) {
         const cells = this.cells.get(m) ?? [];
         cells.push({ table: facts, row, owner, column });
         this.cells.set(m, cells);
@@ -1092,6 +1169,13 @@ class Sweep {
     if (depth > 6) return null;
     if (s.const !== undefined) return s.const;
     if (Array.isArray(s.enum)) return s.enum.find((x) => x !== null && x !== "");
+    if (takesFile(s)) {
+      const fields = this.fileFields.get(at.route) ?? new Set<string>();
+      this.fileFields.set(at.route, fields.add(at.pointer));
+      const stored = this.files.get(ids.file(at.name) ?? "")?.ref;
+      const ref = this.fresh.get(`${at.route} ${at.pointer}`) ?? stored;
+      if (ref) return ref;
+    }
     const type = Array.isArray(s.type) ? (s.type as string[]).find((t) => t !== "null") : s.type;
     if (type === "object" || s.properties) {
       const required = new Set((s.required ?? []) as string[]);
@@ -1162,6 +1246,7 @@ class Sweep {
     const byTable = new Map<string, string[]>();
     const modelTables = new Set<string>();
     const texts: { table: string; column: string; value: string }[] = [];
+    const files = new Map<string, string[]>();
     for (const [table, rows] of this.state) {
       const age = (key: string) => this.born.get(rowRef(table, key)) ?? 0;
       const own = [...rows]
@@ -1194,11 +1279,20 @@ class Sweep {
         if (!facts) continue;
         modelTables.add(name);
         for (const [column, v] of Object.entries(row)) {
+          const keys = this.files.size > 0 ? markersIn(v).filter((m) => this.files.has(m)) : [];
+          const kept = files.get(`${name}.${column}`) ?? [];
+          if (keys.length > 0) files.set(`${name}.${column}`, [...kept, ...keys]);
           if (typeof v === "string" && markersIn(v).length > 0) {
             texts.push({ table: tableNameFor(facts.owner), column, value: v });
           }
         }
       }
+    }
+    // `/files/{key}` names a file the way `/invoices/{id}` names a row.
+    if (files.size > 0 && !byTable.has("files")) {
+      byTable.set("files", [
+        ...new Set([...files.values()].flatMap((keys) => keys.slice(0, MAX_FILES))),
+      ]);
     }
     const everyFirst = [
       ...[...byTable].flatMap(([t, v]) => (modelTables.has(t) ? v.slice(0, 1) : [])),
@@ -1209,6 +1303,8 @@ class Sweep {
       return byTable.get(h) ?? byTable.get(plural(h));
     };
     return {
+      file: (hint) =>
+        ([...files].find(([at]) => at.endsWith(`.${snake(hint)}`)) ?? [...files][0])?.[1][0],
       has: (hint) => exactly(hint) !== undefined,
       named: (hint) => {
         const exact = exactly(hint);
@@ -1289,6 +1385,8 @@ function closest(statuses: ReadonlySet<number>): Unreached {
 }
 
 interface IdPool {
+  /** The key of a stored file, one of a column called `hint` first. */
+  file(hint: string): string | undefined;
   /** A table is called `hint`. */
   has(hint: string): boolean;
   /** Row ids for a parameter called `hint`; every table's when no table
@@ -1360,7 +1458,22 @@ function markersIn(v: unknown): string[] {
 }
 
 function requestText(r: SweepRequest): string {
-  return `${r.path} ${JSON.stringify(r.headers ?? {})} ${JSON.stringify(r.body ?? "")}`;
+  return `${r.path} ${JSON.stringify(r.headers ?? {})} ${JSON.stringify(r.body ?? "")} ${r.file ?? ""}`;
+}
+
+/** The schema of a stored file's reference, by its fields. */
+function takesFile(s: Json): boolean {
+  const p = (s.properties ?? {}) as Json;
+  return ["url", "key", "contentType", "size"].every((k) => k in p);
+}
+
+function fileRef(answer: string): FileRef | undefined {
+  try {
+    const v = JSON.parse(answer) as Partial<FileRef>;
+    return typeof v?.key === "string" && typeof v.url === "string" ? (v as FileRef) : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 function byField(row: Row): Json {
