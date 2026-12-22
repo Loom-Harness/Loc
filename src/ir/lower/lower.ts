@@ -29,6 +29,7 @@ import type {
   Operation,
   PayloadDecl,
   Projection,
+  ProjectionFill,
   Property,
   Repository,
   Resource,
@@ -80,6 +81,7 @@ import {
   isPayloadDecl,
   isPortDecl,
   isProjection,
+  isProjectionFill,
   isProperty,
   isQueryHandler,
   isRepository,
@@ -144,6 +146,7 @@ import type {
   PayloadIR,
   PermissionDeclIR,
   PortIR,
+  ProjectionFillIntentIR,
   ProjectionIR,
   QueryHandlerIR,
   RawLoomModel,
@@ -492,6 +495,7 @@ function lowerProjectBody(models: ReadonlyArray<Model>): RawLoomModel {
   const renameIntents: RenameIntentIR[] = [];
   const tableRenameIntents: TableRenameIntentIR[] = [];
   const backfillIntents: BackfillIntentIR[] = [];
+  const projectionFillIntents: ProjectionFillIntentIR[] = [];
   const sqlMigrationSteps: SqlStepIR[] = [];
   const enumValueRenameIntents: EnumValueRenameIntentIR[] = [];
   // Root-level VOs / enums have no enclosing context — pass an empty
@@ -532,6 +536,8 @@ function lowerProjectBody(models: ReadonlyArray<Model>): RawLoomModel {
             before: step.placement === "before",
             origin: originFor(step),
           });
+        } else if (isProjectionFill(step)) {
+          projectionFillIntents.push(lowerProjectionFill(m.name, step));
         } else if (isColumnStep(step)) {
           const owner = step.owner.ref;
           if (isEnumDecl(owner)) {
@@ -611,11 +617,34 @@ function lowerProjectBody(models: ReadonlyArray<Model>): RawLoomModel {
     renameIntents,
     tableRenameIntents,
     backfillIntents,
+    projectionFillIntents,
     sqlMigrationSteps,
     enumValueRenameIntents,
     // Filled by `lowerProject` once the body is lowered and verified.
     unresolvedTypes: [],
     loweringViolations: [],
+  };
+}
+
+/** A projection's initial fill: the clause lowers in the source aggregate's
+ *  scope, the alias standing for the row, as a query-time projection's does. */
+function lowerProjectionFill(migration: string, step: ProjectionFill): ProjectionFillIntentIR {
+  const base = { migration, projection: step.projection, origin: originFor(step) };
+  const source = step.source?.ref;
+  const ctx = source && AstUtils.getContainerOfType(source, isBoundedContext);
+  if (!source || !ctx) return { ...base, word: step.emptyWord ?? "" };
+  const env: Env = {
+    ...inAggregate({ ctx, locals: new Map() }, source),
+    candidateAlias: step.sourceAlias,
+  };
+  return {
+    ...base,
+    fill: {
+      source: source.name,
+      sourceContext: ctx.name,
+      ...(step.filter ? { filter: lowerExpr(step.filter, env) } : {}),
+      selects: step.selects.map((s) => ({ field: s.field, value: lowerExpr(s.expr, env) })),
+    },
   };
 }
 
@@ -643,6 +672,7 @@ export function mergeLoomModels(models: RawLoomModel[]): RawLoomModel {
     renameIntents: models.flatMap((m) => m.renameIntents),
     tableRenameIntents: models.flatMap((m) => m.tableRenameIntents),
     backfillIntents: models.flatMap((m) => m.backfillIntents),
+    projectionFillIntents: models.flatMap((m) => m.projectionFillIntents),
     sqlMigrationSteps: models.flatMap((m) => m.sqlMigrationSteps),
     enumValueRenameIntents: models.flatMap((m) => m.enumValueRenameIntents),
     unresolvedTypes: models.flatMap((m) => m.unresolvedTypes),

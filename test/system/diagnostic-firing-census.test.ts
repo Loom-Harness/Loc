@@ -4027,6 +4027,9 @@ system NoStart {
     }
   } }
 }`,
+  // A fill step naming no projection.
+  "loom.projection-fill-invalid": `migration "add-board" { Missing empty }
+${repoOnly("    aggregate Thing has crud { name: string }")}`,
   // A projection joining a context of another subdomain (row 504).
   "loom.projection-foreign-source": `
 system P {
@@ -7188,6 +7191,7 @@ const DRIVEN_ELSEWHERE: Record<string, string> = {
   // declared-rename / `sql` / `--allow-destructive` releases, and the
   // widening / first-generation exemptions.
   "loom.migration-enum-narrowed": "test/system/migration-enum-value-set.test.ts",
+  "loom.migration-projection-fill": "test/system/migration-projection-fill.test.ts",
   "loom.migration-stored-event": "test/system/migration-stored-events.test.ts",
   // Phase ⑨, same reason: a declared enum value rename announces the JSON
   // places it cannot rewrite only on a generation that runs it, against a

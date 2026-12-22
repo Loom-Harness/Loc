@@ -253,6 +253,13 @@ export const messages = {
     `migration for module "${p.module}" changes stored events so that the event log no longer reads:\n${p.changes}\n` +
     `Events in the log are never rewritten: a new field must be optional or have a default, and any other change takes a new event name, with the old event still declared and applied. ` +
     `Only when no log can hold the old shape, record it with \`ddd migrate add <name> <file.ddd> --allow-destructive\`.`,
+  /** A folded projection added to a context whose chain is already recorded:
+   *  the events stored before this deployment never reach its fold. */
+  "loom.migration-projection-fill": (p: { name: unknown }) =>
+    `folded projection '${p.name}' is new, and its fold sees only events raised after this deployment, so it would start empty beside rows that already exist. Say what it starts with, in a migration block:\n` +
+    `    migration "add-${p.name}" { ${p.name} := from <Aggregate> as x select <key> = x.id, … }\n` +
+    `or, to start it empty on purpose:\n` +
+    `    migration "add-${p.name}" { ${p.name} empty }`,
   "loom.migration-enum-narrowed": (p: {
     module: unknown;
     enumName: unknown;

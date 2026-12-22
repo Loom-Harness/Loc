@@ -12,6 +12,9 @@ import { didYouMean, type MessageEntry } from "./_shared.js";
 export const segments = ["projection", "query", "read", "paged", "instance"] as const;
 
 export const messages = {
+  // src/ir/validate/checks/migration-checks.ts
+  "loom.projection-fill-invalid": (p: { name: unknown; why: unknown }) =>
+    `initial fill of projection '${p.name}': ${p.why}.`,
   // A workflow's instance rows, read like a projection's.
   "loom.instance-read-placement": (p: { where: unknown }) =>
     `${p.where} reads a workflow's instances with '<Workflow>.instances()' / '<Workflow>.instance(key)', but an instance read binds only with \`let\` in a queryHandler body. ` +
