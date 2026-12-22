@@ -16,7 +16,9 @@ const src = `
     }
     api A has routes(of: M)
     ui W has scaffold(subdomains: [M], api: [A]) { }
-    deployable api { platform: node, contexts: [C], serves: A, port: 3000 }
+    storage db { type: postgres }
+    resource st { for: C, kind: state, use: db }
+    deployable api { platform: node, contexts: [C], dataSources: [st], serves: A, port: 3000 }
     deployable web { platform: web design: shadcn, targets: api, ui: W, port: 3001 }
   }
 `;

@@ -11,7 +11,7 @@ const src = `
   system S {
     subdomain M {
       context C has handlers {
-        aggregate Quote has crud { ref: string  operation accept() { emit Accepted { quote: id } } }
+        aggregate Quote has crud { ref: string  derived display: string = ref  operation accept() { emit Accepted { quote: id } } }
         aggregate Shipment has crud { quote: Quote id }
         event Accepted { quote: Quote id }
         workflow Book {
@@ -26,7 +26,9 @@ const src = `
     }
     api A has routes(of: M)
     ui W has scaffold(subdomains: [M], api: [A]) { }
-    deployable api { platform: node, contexts: [C], serves: A, port: 3000 }
+    storage db { type: postgres }
+    resource st { for: C, kind: state, use: db }
+    deployable api { platform: node, contexts: [C], dataSources: [st], serves: A, port: 3000 }
     deployable web { platform: web design: shadcn, targets: api, ui: W, port: 3001 }
   }
 `;
