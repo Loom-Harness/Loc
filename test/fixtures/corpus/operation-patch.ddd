@@ -52,6 +52,7 @@ system OperationPatch {
     // The gate reads the merged title, so naming "locked" refuses.
     expect(api.cards.update(c, { title: "locked" })).toThrow(403)
     expect(api.cards.getById(c).title).toBe("one")
+    expect(api.tracking.listCards().total).toBe(1)
   }
 
   test e2e "a hand-written handler that passes its command whole patches too" against d {
@@ -69,5 +70,6 @@ system OperationPatch {
     let p = api.plains.create({ a: "a", b: "b" })
     expect(api.plains.update(p, { a: "x" })).toThrow(422)
     expect(api.plains.getById(p).a).toBe("a")
+    expect(api.tracking.listPlains().total).toBe(1)
   }
 }

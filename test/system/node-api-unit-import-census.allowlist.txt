@@ -656,6 +656,11 @@ op-persist-field-invariant.ddd d/stock-api/routes.ts repository stock/counter.re
 op-return-this.ddd d/bank-api/account.routes.ts repository ledger/account.repository
 op-return-this.ddd d/bank-api/routes.ts host-schema host/schema
 op-return-this.ddd d/bank-api/routes.ts repository ledger/account.repository
+operation-patch.ddd d/tracking-api/card.routes.ts repository tracking/card.repository
+operation-patch.ddd d/tracking-api/plain.routes.ts repository tracking/plain.repository
+operation-patch.ddd d/tracking-api/routes.ts host-schema host/schema
+operation-patch.ddd d/tracking-api/routes.ts repository tracking/card.repository
+operation-patch.ddd d/tracking-api/routes.ts repository tracking/plain.repository
 operation-returns.ddd d/a/order.routes.ts repository shop/order.repository
 operation-returns.ddd d/a/routes.ts host-schema host/schema
 operation-returns.ddd d/a/routes.ts repository shop/order.repository
