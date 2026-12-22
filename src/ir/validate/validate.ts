@@ -44,6 +44,7 @@ import { validateIndexSuggestions } from "./checks/index-suggestion-checks.js";
 import { validateLoopGateImplication } from "./checks/loop-gate-implication-checks.js";
 import {
   validateBrokerEventMasks,
+  validateExposedFields,
   validateMaskSinks,
   validateStateMasks,
 } from "./checks/mask-sink-checks.js";
@@ -540,6 +541,7 @@ export function validateLoomModel(
     );
     validateMaskSinks(c, diags);
     validateStateMasks(c, diags);
+    validateExposedFields(c, diags);
     validateSensitiveFlow(c, diags);
     validateAuditedOperationSupport(c, diags, backendPlatformsByContext.get(c.name) ?? new Set());
   }

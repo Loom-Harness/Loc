@@ -93,15 +93,15 @@ export function validateEventStreamReads(ctx: BoundedContextIR, diags: LoomDiagn
   });
 }
 
-/** `loom.applier-mask-unmasked-source` (warning) — an applier of an
- *  event-sourced aggregate assigns a `mask unless` state field from an event
- *  field that carries no mask.  The event's field answers in clear on the
- *  aggregate's event stream, so the masked value can be read or rebuilt there.
- *  Valid, so a warning; nothing is inferred onto the event field. */
+/** `loom.applier-mask-unmasked-source` — an applier of an event-sourced
+ *  aggregate assigns a `mask unless` state field from an event field that
+ *  carries no mask.  The event's field answers in clear on the aggregate's
+ *  event stream, so the masked value can be read or rebuilt there.  `exposed`
+ *  on the state field accepts it; nothing is inferred onto the event field. */
 export function validateApplierMaskSources(ctx: BoundedContextIR, diags: LoomDiagnostic[]): void {
   for (const agg of ctx.aggregates) {
     if (agg.persistedAs !== "eventLog") continue;
-    const masked = new Set(agg.fields.filter((f) => f.maskUnless).map((f) => f.name));
+    const masked = new Set(agg.fields.filter((f) => f.maskUnless && !f.exposed).map((f) => f.name));
     if (masked.size === 0) continue;
     for (const ap of agg.appliers) {
       const ev = ctx.events.find((e) => e.name === ap.event);
@@ -119,7 +119,7 @@ export function validateApplierMaskSources(ctx: BoundedContextIR, diags: LoomDia
             if (!unmasked.has(e.member) || reported.has(`${field}/${e.member}`)) return;
             reported.add(`${field}/${e.member}`);
             diags.push({
-              severity: "warning",
+              severity: "error",
               code: "loom.applier-mask-unmasked-source",
               message: diagMessage("loom.applier-mask-unmasked-source", {
                 aggregate: agg.name,
