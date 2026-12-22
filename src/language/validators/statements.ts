@@ -31,6 +31,7 @@ import type {
   Store,
 } from "../generated/ast.js";
 import {
+  type DomainService,
   isActionDecl,
   isAssignOrCallStmt,
   isCallSuffix,
@@ -603,13 +604,25 @@ function domainServiceOperation(
   service: string,
   op: string,
 ): DomainServiceOperation | undefined {
-  const root = AstUtils.findRootNode(node);
-  for (const n of AstUtils.streamAst(root)) {
-    if (isDomainService(n) && n.name === service) {
-      return n.operations.find((o) => o.name === op);
+  return domainServicesOf(AstUtils.findRootNode(node))
+    .get(service)
+    ?.operations.find((o) => o.name === op);
+}
+
+/** A document's domain services by name, the first declaration winning.
+ *  Indexed once per document: every member call of the model asks. */
+const domainServicesByRoot = new WeakMap<AstNode, ReadonlyMap<string, DomainService>>();
+function domainServicesOf(root: AstNode): ReadonlyMap<string, DomainService> {
+  let index = domainServicesByRoot.get(root);
+  if (!index) {
+    const built = new Map<string, DomainService>();
+    for (const n of AstUtils.streamAst(root)) {
+      if (isDomainService(n) && !built.has(n.name)) built.set(n.name, n);
     }
+    domainServicesByRoot.set(root, built);
+    index = built;
   }
-  return undefined;
+  return index;
 }
 
 /** Arg-type + construction-value checking at the EXPRESSION
