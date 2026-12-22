@@ -32,9 +32,11 @@ const FORBIDDEN_CONTEXT_FILE: readonly [kind: string, test: RegExp][] = [
   ["handler-impl", /-handler-impl$/],
   ["aggregate", /^[A-Za-z0-9]+(\.base|\.extern)?$/],
 ];
-/** A context file an api unit may read. */
+/** A context file an api unit may read.  A `-handler-contract` holds only the
+ *  types of a hand-written handler's arguments, which the wrapper in the route
+ *  hands it. */
 const ENTRY_POINT =
-  /^(public|ids|events|dispatch|bus|value-objects)$|\.(handlers|records|workflow|query)$/;
+  /^(public|ids|events|dispatch|bus|value-objects)$|\.(handlers|records|workflow|query)$|-handler-contract$/;
 /** What an api unit may not import from the host. */
 const FORBIDDEN_HOST_FILE = new Set(["schema", "entities", "repository-ports", "read-scopes"]);
 

@@ -1,0 +1,5 @@
+{
+  "title": "a value object of an UNHOSTED context naming the hosted context's ids, enum and value objects — the deployable declares them where the value object can read them",
+  "doc": "language",
+  "backends": ["node"]
+}

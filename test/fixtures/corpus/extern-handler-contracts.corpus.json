@@ -1,0 +1,5 @@
+{
+  "title": "the generated types of an `extern` handler body — every result shape a scaffolded stub names, compiled as written",
+  "doc": "extern",
+  "backends": ["node"]
+}
