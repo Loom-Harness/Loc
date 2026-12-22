@@ -1,0 +1,7 @@
+{
+  "title": "`mask unless` follows the value: a provenanced field computed from a masked one, and a folded projection's masked column",
+  "doc": "auth",
+  "backends": ["node"],
+  "frozenRefused": ["dotnet", "java", "python", "vanilla"],
+  "note": "A mask on a projection column renders on node only; every frozen backend refuses it (`loom.target-frozen-unsupported`)."
+}
