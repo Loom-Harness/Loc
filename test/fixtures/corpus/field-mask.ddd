@@ -77,15 +77,15 @@ system MaskedAudit {
       // an unmasked field only.
       criterion ByGrade(g: int) of Employee = this.grade == g
       response Ranking { n: int }
-      query RankBySalary { grade: int }
-      queryHandler RankEmployees(q: RankBySalary): Ranking {
+      query RankEmployeesQuery { grade: int }
+      queryHandler RankEmployees(q: RankEmployeesQuery): Ranking {
         let ranked = Employees.all(ByGrade(q.grade), sort: [salary])
         return Ranking { n: ranked.count }
       }
     }
   }
   api StaffApi has routes(of: People), getRoute(of: ByName), getRoute(of: ByNationalId) {
-    route GET "/ranking" send Staff.RankBySalary
+    route GET "/ranking" send Staff.RankEmployeesQuery
   }
   storage primary { type: postgres }
   resource staffState { for: Staff, kind: state, use: primary, index: [Employee.name, Employee.nationalId] }
