@@ -64,17 +64,22 @@ function checkReturnsNoError(s: ReturnStmt, accept: ValidationAcceptor): void {
     const errors = errorVariants(t);
     if (errors.length === 0) continue;
     const error = errors.map(typeToString).join(", ");
-    const at = { node: leg, code: "loom.return-error" } as const;
     if (t.kind === "union") {
       accept(
         "error",
         diagMessage("loom.return-error#unmatched", { type: typeToString(t), error }),
-        at,
+        { node: leg, code: "loom.return-error" },
       );
     } else if (legs.length > 1) {
-      accept("error", diagMessage("loom.return-error#leg", { error }), at);
+      accept("error", diagMessage("loom.return-error#leg", { error }), {
+        node: leg,
+        code: "loom.return-error",
+      });
     } else {
-      accept("error", diagMessage("loom.return-error", { error }), { ...at, node: s });
+      accept("error", diagMessage("loom.return-error", { error }), {
+        node: s,
+        code: "loom.return-error",
+      });
     }
   }
 }
@@ -134,8 +139,9 @@ function checkFail(s: ReturnStmt, accept: ValidationAcceptor): void {
 
 /** A `fail` ends the body, so the statement after it in its block never runs. */
 function checkFailEndsBlock(s: ReturnStmt, accept: ValidationAcceptor): void {
-  const block = s.$container as unknown as Record<string, unknown>;
-  const siblings = s.$containerProperty ? block[s.$containerProperty] : undefined;
+  const block = s.$container;
+  const prop = s.$containerProperty;
+  const siblings: unknown = prop && prop in block ? block[prop as keyof typeof block] : undefined;
   const next = Array.isArray(siblings) ? siblings[(s.$containerIndex ?? 0) + 1] : undefined;
   if (!next) return;
   accept("error", diagMessage("loom.fail-unreachable", {}), {

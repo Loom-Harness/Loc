@@ -345,7 +345,13 @@ function maskWriteSinks(agg: AggregateIR): MaskWriteSink[] {
     for (const root of op.statements) {
       walkStmtsDeep(root, (s: StmtIR) => {
         if (s.kind !== "assign") return;
-        const hit = writtenMaskedField(agg, partsByName, partLets, s.target.segments);
+        const hit = writtenField(
+          agg,
+          partsByName,
+          partLets,
+          s.target.segments,
+          (f) => f.maskUnless,
+        );
         if (!hit || seen.has(hit.key) || !readsCallerInput(s.value)) return;
         seen.add(hit.key);
         out.push({ op, ...hit });
@@ -355,19 +361,20 @@ function maskWriteSinks(agg: AggregateIR): MaskWriteSink[] {
   return out;
 }
 
-/** The masked field an assignment path lands in, or undefined: a root field
- *  (`salary`, or any path under it), or a contained part's field reached
+/** The field an assignment path lands in, when it satisfies `wanted`: a root
+ *  field (`salary`, or any path under it), or a contained part's field reached
  *  through a containment (`memo.text`) or a part-typed `let`
  *  (`c.internal`). */
-function writtenMaskedField(
+function writtenField(
   agg: AggregateIR,
   partsByName: ReadonlyMap<string, EntityPartIR>,
   partLets: ReadonlyMap<string, string>,
   segments: readonly string[],
+  wanted: (f: FieldIR) => unknown,
 ): Omit<MaskWriteSink, "op"> | undefined {
   const [head, ...rest] = segments;
   if (head === undefined) return undefined;
-  const rootField = agg.fields.find((f) => f.name === head && f.maskUnless);
+  const rootField = agg.fields.find((f) => f.name === head && wanted(f));
   if (rootField) return { field: rootField, key: rootField.name, owner: agg.name };
   const letPart = partLets.get(head);
   const containment = agg.contains.find((x) => x.name === head);
@@ -380,7 +387,7 @@ function writtenMaskedField(
     path = path.slice(1);
   }
   if (!part || path.length !== 1) return undefined;
-  const field = part.fields.find((f) => f.name === path[0] && f.maskUnless);
+  const field = part.fields.find((f) => f.name === path[0] && wanted(f));
   return field ? { field, key: partMemberKey(part.name, field.name), owner: part.name } : undefined;
 }
 
@@ -693,6 +700,147 @@ export function maskLaunderingEvents(ctx: BoundedContextIR): Map<string, string>
             break;
           }
         }
+      }
+    }
+  }
+  return out;
+}
+
+// ── Provenance sink ──────────────────────────────────────────────────────────
+//
+// A `provenanced` write records what it read (the lineage's `inputs`, each a
+// `{ path, value }` pair) and what it produced, and every read of the field
+// answers both.  So the written field must be hidden from every caller who
+// cannot read each masked value the write reads: its own mask has to conjoin
+// each of their predicates.  With that held, the recorded value and its
+// lineage carry nothing the caller could not read directly.
+
+/** One provenanced write that would answer a masked value to a caller the
+ *  mask refuses. */
+export interface ProvenanceMaskLeak {
+  /** `<Entity>.<field>` of the provenanced field written. */
+  target: string;
+  /** `<Entity>.<member>` of the masked value the write reads. */
+  via: string;
+  /** The operation / create that writes it. */
+  action: string;
+}
+
+/** `a && b` → its terms. */
+function conjunctsOf(e: ExprIR): ExprIR[] {
+  return e.kind === "binary" && e.op === "&&"
+    ? [...conjunctsOf(e.left), ...conjunctsOf(e.right)]
+    : [e];
+}
+
+function namedTypeOf(t: TypeIR | undefined): string | undefined {
+  let cur = t;
+  while (cur?.kind === "optional" || cur?.kind === "array") {
+    cur = cur.kind === "optional" ? cur.inner : cur.element;
+  }
+  return cur?.kind === "entity" ? cur.name : undefined;
+}
+
+export function provenanceMaskLeaks(
+  agg: AggregateIR,
+  aggregates: readonly AggregateIR[],
+): ProvenanceMaskLeak[] {
+  // Every entity of the context by name: a value read off a parameter of
+  // another aggregate's type carries that aggregate's masks.
+  const masks = new Map<string, Map<string, ExprIR>>();
+  const whole = new Map<string, ExprIR>();
+  for (const a of aggregates) {
+    masks.set(a.name, maskedReadPredicates(a));
+    const all = conjoinPredicates([...allMaskPredicates(a).values()]);
+    if (all) whole.set(a.name, all);
+    for (const part of a.parts ?? []) {
+      masks.set(part.name, maskedReadPredicates(part));
+      const inner = partContentMask(part, a.parts);
+      if (inner) whole.set(part.name, inner);
+    }
+  }
+  const own = maskedReadPredicates(agg);
+  type Read = { via: string; pred: ExprIR };
+
+  const readsOf = (
+    e: ExprIR,
+    lets: ReadonlyMap<string, readonly Read[]>,
+    seenFns: Set<string>,
+  ): Read[] => {
+    const out: Read[] = [];
+    const note = (entity: string, member: string): void => {
+      const pred = masks.get(entity)?.get(member);
+      if (pred) out.push({ via: `${entity}.${member}`, pred });
+    };
+    walkExprDeep(e, (n) => {
+      // A whole entity (or collection of them) read as one value carries
+      // every masked member inside it into the recorded input.
+      const holds = n.kind === "ref" ? n.type : n.kind === "member" ? n.memberType : undefined;
+      const entity = namedTypeOf(holds);
+      const content = entity !== undefined ? whole.get(entity) : undefined;
+      if (content) out.push({ via: entity!, pred: content });
+      if (n.kind === "ref") {
+        if (n.refKind === "let") out.push(...(lets.get(n.name) ?? []));
+        else if (
+          own.has(n.name) &&
+          (n.refKind === "this-prop" ||
+            n.refKind === "this-vo-prop" ||
+            n.refKind === "this-derived")
+        ) {
+          note(agg.name, n.name);
+        }
+      } else if (n.kind === "member") {
+        if (n.receiver.kind === "this") note(agg.name, n.member);
+        else {
+          const receiver = entityNameOf(n.receiverType);
+          if (receiver !== undefined) note(receiver, n.member);
+        }
+      } else if (n.kind === "call" && n.callKind === "function" && !seenFns.has(n.name)) {
+        seenFns.add(n.name);
+        const fn = agg.functions?.find((f) => f.name === n.name);
+        if (fn && "expr" in fn.body) out.push(...readsOf(fn.body.expr, new Map(), seenFns));
+      }
+    });
+    return out;
+  };
+
+  const partsByName = new Map(agg.parts.map((p) => [p.name, p] as const));
+  const out: ProvenanceMaskLeak[] = [];
+  const seen = new Set<string>();
+  for (const action of [...agg.operations, ...(agg.creates ?? []), ...(agg.destroys ?? [])]) {
+    const stmts: StmtIR[] = [];
+    for (const s of action.statements) walkStmtsDeep(s, (n) => stmts.push(n));
+    const partLets = new Map<string, string>();
+    for (const s of stmts) {
+      if (s.kind !== "let") continue;
+      const part = entityNameOf(s.type);
+      if (part !== undefined && partsByName.has(part)) partLets.set(s.name, part);
+    }
+    // Fixpoint, so a chain `let a = salary` / `let b = a` carries through.
+    const lets = new Map<string, Read[]>();
+    for (let changed = true; changed; ) {
+      changed = false;
+      for (const s of stmts) {
+        if (s.kind !== "let" || lets.has(s.name)) continue;
+        const reads = readsOf(s.expr, lets, new Set());
+        if (reads.length === 0) continue;
+        lets.set(s.name, reads);
+        changed = true;
+      }
+    }
+    for (const s of stmts) {
+      if (s.kind !== "assign" && s.kind !== "add" && s.kind !== "remove") continue;
+      const hit = writtenField(agg, partsByName, partLets, s.target.segments, (f) => f.provenanced);
+      if (!hit) continue;
+      const visible = new Set(
+        (hit.field.maskUnless ? conjunctsOf(hit.field.maskUnless) : []).map(exprKey),
+      );
+      for (const read of readsOf(s.value, lets, new Set())) {
+        if (conjunctsOf(read.pred).every((t) => visible.has(exprKey(t)))) continue;
+        const target = `${hit.owner}.${hit.field.name}`;
+        if (seen.has(`${target}<${read.via}`)) continue;
+        seen.add(`${target}<${read.via}`);
+        out.push({ target, via: read.via, action: action.name });
       }
     }
   }

@@ -57,6 +57,10 @@ export interface HatchWrapperEnv {
   /** A `T or E` result's 200 answer for its success variants (the money /
    *  datetime re-encoding the bodied handler's answer runs). */
   readonly successAnswer?: (v: string) => string[];
+  /** Rewrites `__result` from what the hand-written body returned into the
+   *  response body: an aggregate leaves as its (masked) wire projection, never
+   *  as the domain object. */
+  readonly project?: (v: string) => string[];
 }
 
 /** The wrapper's statements at route-body indent (4), ending with the answer.
@@ -141,6 +145,7 @@ export function renderHatchWrapper(
       }
     }
   }
+  if (env.hasReturn && env.project) out.push(...env.project("__result"));
   if (declaredErrors.length > 0) {
     // A dispatch entry hands the success back to the route, which answers it.
     if (env.errorAnswer === "dispatch" || !env.successAnswer) {

@@ -40,6 +40,7 @@ import {
   isPayloadDecl,
   isPreconditionStmt,
   isPrimitiveType,
+  isProjection,
   isProperty,
   isReturnStmt,
   isUnique,
@@ -322,6 +323,15 @@ export function checkContext(ctx: BoundedContext, accept: ValidationAcceptor): v
     if (isAggregate(member)) checkAggregate(member, accept);
     else if (isValueObject(member)) checkValueObject(member, accept);
     else if (isWorkflow(member)) checkWorkflow(member, accept);
+    if (isWorkflow(member) || isProjection(member)) checkStateMaskTypes(member.members, accept);
+  }
+}
+
+/** The `mask unless` of a projection / workflow state field is a `bool` like
+ *  an aggregate field's. */
+function checkStateMaskTypes(members: readonly AstNode[], accept: ValidationAcceptor): void {
+  for (const m of members) {
+    if (isProperty(m) && m.maskUnless) checkPropertyMask(m, envForNode(m), accept);
   }
 }
 
