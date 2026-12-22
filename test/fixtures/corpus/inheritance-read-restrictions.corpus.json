@@ -11,6 +11,10 @@
     }
   },
   "authzGate": {
+    "explicitHandler GET /api/trucks": "sharedTenancyIdentity",
+    "explicitHandler GET /api/drivers": "sharedTenancyIdentity",
+    "explicitHandler GET /api/dispatchers": "sharedTenancyIdentity",
+    "explicitHandler GET /api/cars": "sharedTenancyIdentity",
     "//": "The #3954 inheritance fixture.  Every gate is the tenant floor and there is no `requires`, so the in-tenant unauthorized principal is correctly ALLOWED.  Its tenancy statements are the ladder's cross-tenant rungs \u2014 a 404 by id, and the seeded row ABSENT from a 2xx collection read (`rowVisible`) \u2014 which this census does not count as refusals.",
     "create POST /api/cars": "sharedTenancyIdentity",
     "create POST /api/dispatchers": "sharedTenancyIdentity",

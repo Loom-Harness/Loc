@@ -27,7 +27,7 @@ import { polymorphicRowOf } from "../../../../generator/_api/polymorphic-row.js"
 import { OUTBOX_RELAY } from "../../../../generator/_channels/delivery-policy.js";
 import { zodForResponse } from "../../../../generator/_frontend/zod-schemas.js";
 import { ref } from "../../../../generator/_imports/symbol.js";
-import { tsNamed } from "../../../../generator/_imports/ts.js";
+import { jsGlobal, tsNamed } from "../../../../generator/_imports/ts.js";
 import { SCHEMA_NAMES } from "../../../../generator/_symbols/plan.js";
 import { apiCallPrincipal } from "../../../../ir/enrich/hosting-facts.js";
 import {
@@ -365,7 +365,7 @@ function effectKeyScope(): string[] {
     `  return key === undefined ? {} : { ${JSON.stringify(EFFECT_KEY_HEADER)}: key };`,
     `}`,
     ``,
-    `const RETRIED_STATUSES: ReadonlySet<number> = new Set(${JSON.stringify(retry.statuses)});`,
+    `const RETRIED_STATUSES: ReadonlySet<number> = new ${jsGlobal("Set")}(${JSON.stringify(retry.statuses)});`,
     ``,
     `/** True for an answer tried again with the same key. */`,
     `function retried(status: number): boolean {`,

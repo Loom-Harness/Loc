@@ -428,7 +428,7 @@ context Catalog has handlers {
   published event ProductNotice { product: Product id  text: string }
   channel Notices { carries: ProductNotice  delivery: broadcast  retention: ephemeral }
 }
-ui Web { channel N: Catalog.Notices  on N.ProductNotice(e) { toast(e.text) } … }
+ui Web { on Catalog.ProductNotice(e) { toast(e.text) } … }
 ```
 
 The producing replica hands the event to the broker only, and every replica, the producer included, consumes it back and writes it to its own browsers once (`channelPlan(...).streamedFromBroker`; node runs the consumer for it even when no server-side reactor listens).  Without such a binding the event reaches only the browsers connected to the replica that raised it, and the validator warns (`loom.ui-event-single-replica`).

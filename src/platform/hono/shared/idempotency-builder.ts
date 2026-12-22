@@ -10,6 +10,7 @@
 // whose request never answered (its process died) is taken over once it
 // expires.
 
+import { jsGlobal } from "../../../generator/_imports/ts.js";
 import { NODE_MODULES } from "../../../generator/typescript/layout.js";
 import {
   EFFECT_KEY_HEADER,
@@ -57,7 +58,7 @@ export function renderIdempotencyModule(
     ``,
     `type Row = { request_hash: string; status: number | null; content_type: string | null; body: string | null };`,
     ``,
-    `const MUTATING = new Set(${JSON.stringify(methods)});`,
+    `const MUTATING = new ${jsGlobal("Set")}(${JSON.stringify(methods)});`,
     ``,
     `function digest(text: string): string {`,
     `  return createHash("sha256").update(text).digest("hex");`,

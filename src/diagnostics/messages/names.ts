@@ -57,6 +57,10 @@ export const messages = {
     `${p.keyword} '${p.name}' is named like a type the generated code binds — ${p.binders} — ` +
     `so the generated project would bind two types to one name and not build. The name is ` +
     `refused on every target so the model stays portable; rename the declaration.`,
+  "loom.reserved-event-field": (p: { event: unknown }) =>
+    `event '${p.event}' declares a field named 'type', which every emitted event already ` +
+    `carries: it holds the event's name and tells events apart on the wire.  Rename the field ` +
+    `(\`kind\`, \`${String(p.event).replace(/^[A-Z]/, (c) => c.toLowerCase())}Type\`).`,
   "loom.reserved-type-name#planned": (p: { keyword: unknown; name: unknown }) =>
     `${p.keyword} '${p.name}' takes the name of a built-in type planned after version 1, so the ` +
     `name would read two ways once it ships. Rename the declaration.`,
