@@ -45,6 +45,7 @@ import {
   producerReadContract,
 } from "../../../ir/plan/gathered-read.js";
 import { projectionQueryParams } from "../../../ir/plan/index.js";
+import { projectionReadTakesCurrentUser } from "../../../ir/plan/read-principal.js";
 import { rowScopeDiscriminator } from "../../../ir/plan/row-scope.js";
 import type {
   EnrichedAggregateIR,
@@ -902,10 +903,10 @@ function emitQueryProjectionRoute(
   body.push(`    const repo = new ${source}Repository(db, events);`);
   // Argument order matches the synthesised find's signature: the projection's
   // declared params, then the trailing `currentUser` a principal-reading
-  // predicate adds — the same order `findQueryMethod` emits.
+  // `where` adds — the same order `findQueryMethod` emits.
   const projArgs = [
     ...params.map((param) => wireToDomainExpr(param.name, param.type, ctx)),
-    ...(usesUser ? ["currentUser"] : []),
+    ...(projectionReadTakesCurrentUser(p) ? ["currentUser"] : []),
   ];
   body.push(`    const rows = await repo.${N.stem(p.name)}(${projArgs.join(", ")});`);
   // Bulk-load every `join` follow (dependency-ordered), then project.  Each

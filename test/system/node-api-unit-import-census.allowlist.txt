@@ -802,6 +802,9 @@ principal-named-aggregate.ddd d/accounts-api/user.routes.ts repository accounts/
 principal-read-filter.ddd d/work-api/routes.ts host-schema host/schema
 principal-read-filter.ddd d/work-api/routes.ts repository work/workOrder.repository
 principal-read-filter.ddd d/work-api/workOrder.routes.ts repository work/workOrder.repository
+principal-read-routes.ddd d/work-api/job.routes.ts repository work/job.repository
+principal-read-routes.ddd d/work-api/routes.ts host-schema host/schema
+principal-read-routes.ddd d/work-api/routes.ts repository work/job.repository
 projection-agg-filters.ddd d/orders-api/order.routes.ts repository orders/order.repository
 projection-agg-filters.ddd d/orders-api/organization.routes.ts repository accounts/organization.repository
 projection-agg-filters.ddd d/orders-api/routes.ts host-schema host/schema
