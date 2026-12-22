@@ -3045,6 +3045,8 @@ system P {
   "loom.macro-arg-kind-mismatch": uiWith(`scaffoldAggregate(of: "Thing")`),
 
   "loom.macro-arg-missing": uiWith("scaffoldAggregate()"),
+  "loom.macro-positional-arg":
+    "system S { subdomain M { context C {\n  aggregate Order has softDelete(Org) { code: string }\n} } }",
   // `crud` is a macro: `is` names capabilities, so the wrong word is refused.
   "loom.macro-word-mismatch":
     "system S { subdomain M { context C {\n" + "  aggregate Order is crud { code: string }\n} } }",
@@ -5438,6 +5440,8 @@ system S {
   deployable api { platform: node contexts: [C] dataSources: [st] serves: Api port: 3000 auth: required tenant: user.tenantId }
 }`,
 
+  "loom.tenancy-join-unknown":
+    "system S { user { id: string  tenantId: string } subdomain D { tenancy using Org context R { aggregate Org { name: string } } context C has multitenancy(Lab) { aggregate T { name: string } } } }",
   // A gate on shared (`crossTenant`) data reading the caller's role in an org.
   "loom.tenancy-orgless-gate": `
 system S {
