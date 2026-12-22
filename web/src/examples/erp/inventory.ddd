@@ -135,3 +135,11 @@ subdomain Inventory {
     }
   }
 }
+
+language Domain {
+  term Product { plural: Products }
+  term Warehouse { plural: Warehouses }
+  term StockItem { plural: StockItems }
+  term StockMovement { plural: StockMovements }
+  term recountWarehouse { plural: recountWarehouses }
+}

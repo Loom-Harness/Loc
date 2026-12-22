@@ -284,3 +284,10 @@ system HeexShowcase {
     port: 4000
   }
 }
+
+language Domain {
+  term Customer { plural: Customers }
+  term Order { plural: Orders }
+  term OrdersByStage { plural: OrdersByStages }
+  term PlaceOrder { plural: PlaceOrders }
+}

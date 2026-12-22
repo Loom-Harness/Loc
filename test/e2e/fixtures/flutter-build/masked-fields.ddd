@@ -28,3 +28,7 @@ system Ledgers {
   deployable api { platform: node, contexts: [Accounts], dataSources: [ledgerState], serves: LedgerApi, port: 3000, auth: required }
   deployable app { platform: flutter, targets: api, ui: App { Books: api }, port: 3006 }
 }
+
+language Domain {
+  term Ledger { plural: Ledgers }
+}

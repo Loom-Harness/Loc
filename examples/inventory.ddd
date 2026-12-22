@@ -47,3 +47,8 @@ system Inventory {
   api InventoryApi has routes(of: Inventory)
   deployable inventory { platform: node, contexts: [Inventory], dataSources: [inventoryState], serves: InventoryApi }
 }
+
+language Domain {
+  term Warehouse { plural: Warehouses }
+  term Stock { plural: Stocks }
+}

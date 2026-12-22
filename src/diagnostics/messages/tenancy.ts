@@ -33,8 +33,8 @@ export const messages = {
   "loom.tenancy-test-org-missing": (p: { test: unknown }) =>
     `test '${p.test}': an \`in { … }\` line names its org: \`in { org: <seeded org name> }\`.`,
   "loom.tenancy-test-org-unknown": (p: { test: unknown; org: unknown }) =>
-    `test '${p.test}': \`in { org: ${p.org} }\` names no org: no row of the registry's \`seed\` block is ` +
-    `labelled \`${p.org}\` (\`Org ${p.org} { id: "…", … }\`) with a literal \`id\`, or several are.`,
+    `test '${p.test}': \`in { org: ${p.org} }\` names no org: no \`let ${p.org}\` is bound above the line, and no row ` +
+    `of the registry's \`seed\` block is labelled \`${p.org}\` (\`Org ${p.org} { id: "…", … }\`) with a literal \`id\`, or several are.`,
   // ----------------------------------------------------------------------
   // src/language/validators/seed.ts
   // ----------------------------------------------------------------------

@@ -134,3 +134,7 @@ system SvelteStoreShowcase {
     port: 3001
   }
 }
+
+language Domain {
+  term Order { plural: Orders }
+}

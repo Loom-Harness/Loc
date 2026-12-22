@@ -40,3 +40,9 @@ system Warehouse {
     port: 4000
   }
 }
+
+language Domain {
+  term Order { plural: Orders }
+  term Line { plural: Lines }
+  term Tag { plural: Tags }
+}

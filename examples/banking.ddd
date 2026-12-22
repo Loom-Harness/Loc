@@ -104,3 +104,9 @@ system Banking {
   api BankingApi has routes(of: Banking)
   deployable banking { platform: node, contexts: [Banking], dataSources: [bankingState], serves: BankingApi }
 }
+
+language Domain {
+  term Customer { plural: Customers }
+  term Account { plural: Accounts }
+  term AccountTransaction { plural: AccountTransactions }
+}

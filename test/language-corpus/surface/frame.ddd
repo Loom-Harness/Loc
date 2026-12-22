@@ -80,3 +80,7 @@ system Shop {
     favicon: "./favicon.svg"
   }
 }
+
+language Domain {
+  term Card { plural: Cards }
+}

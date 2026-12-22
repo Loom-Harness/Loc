@@ -12,12 +12,15 @@
 //   - role         the `role` claim, when declared.
 //   - permissions  the `permissions` claim, when declared.
 //   - homeOrg      the tenancy claim (`tenant: user.<claim>`): the org the
-//                  token belongs to.
+//                  token belongs to.  On the system principal of a delivery
+//                  between two orgs it is the sending org, else null: such a
+//                  delivery carries only the system and the sending org.
 //   - operatingOrg the org the request operates in (`organizationContext.org`).
 //   - isSystem     true only on the system principal an event reactor or a
 //                  timer runs as.
 //   - causedBy     the user whose request raised the event a system principal
-//                  runs for; null on a request principal.
+//                  runs for; null on a request principal, and null after a
+//                  delivery between two orgs (the user stays in the sending org).
 //
 // No other claim is copied: a custom claim never reaches a record (it fails
 // closed), and a claim declared `sensitive(…)` is copied as absent (P-3).
@@ -98,7 +101,10 @@ export function principalCopy(
     },
     role: { request: claim("role"), system: { kind: "absent" } },
     permissions: { request: claim("permissions"), system: { kind: "absent" } },
-    homeOrg: { request: claim(sys.tenancy?.claimField), system: { kind: "absent" } },
+    homeOrg: {
+      request: claim(sys.tenancy?.claimField),
+      system: sys.tenancy ? { kind: "member", member: "sentFrom" } : { kind: "absent" },
+    },
     operatingOrg: { request: operating, system: operating },
     isSystem: { request: { kind: "flag", value: false }, system: { kind: "flag", value: true } },
     causedBy: { request: { kind: "absent" }, system: { kind: "member", member: "causedBy" } },

@@ -35,3 +35,7 @@ system Todo {
     design: mantine
   }
 }
+
+language Domain {
+  term Task { plural: Tasks }
+}
