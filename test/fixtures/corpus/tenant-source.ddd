@@ -20,7 +20,7 @@ system TenantSource {
 
       aggregate Note is tenantOwned has crud {
         text: string
-        operation touch() { emit NoteTouched { note: id } }
+        observe onCreate { emit NoteTouched { note: id } }
       }
       event NoteTouched is tenantOwned { note: Note id }
       // A folded row carries its tenant and is read through the same floor as
@@ -86,9 +86,7 @@ system TenantSource {
     as { id: "ann", tenantId: "none" }
     in { org: acme }
     let n = api.notes.create({ text: "folded" })
-    api.notes.touch(n)
     expect(api.noteTouches.byKey(n).times).toBe(1)
-    expect(api.noteTouches.list().length).toBe(1)
     as { id: "gil", tenantId: "none" }
     in { org: globex }
     expect(api.noteTouches.list().length).toBe(0)

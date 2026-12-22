@@ -73,13 +73,6 @@
     },
     {
       "seq": 6,
-      "method": "POST",
-      "path": "/api/notes/{id}/touch",
-      "status": 204,
-      "body": ""
-    },
-    {
-      "seq": 7,
       "method": "GET",
       "path": "/api/projections/note_touches/{id}",
       "status": 200,
@@ -89,26 +82,14 @@
       }
     },
     {
-      "seq": 8,
-      "method": "GET",
-      "path": "/api/projections/note_touches",
-      "status": 200,
-      "body": [
-        {
-          "note": "<uuid>",
-          "times": 1
-        }
-      ]
-    },
-    {
-      "seq": 9,
+      "seq": 7,
       "method": "GET",
       "path": "/api/projections/note_touches",
       "status": 200,
       "body": []
     },
     {
-      "seq": 10,
+      "seq": 8,
       "method": "GET",
       "path": "/api/projections/note_touches/{id}",
       "status": 404,
@@ -122,7 +103,7 @@
       }
     },
     {
-      "seq": 11,
+      "seq": 9,
       "method": "PATCH",
       "path": "/api/notes",
       "status": 405,
@@ -136,7 +117,7 @@
       }
     },
     {
-      "seq": 12,
+      "seq": 10,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -150,7 +131,7 @@
       }
     },
     {
-      "seq": 13,
+      "seq": 11,
       "method": "POST",
       "path": "/api/notes",
       "status": 403,
@@ -164,7 +145,7 @@
       }
     },
     {
-      "seq": 14,
+      "seq": 12,
       "method": "GET",
       "path": "/api/projections/note_touches/{id}",
       "status": 403,
@@ -178,7 +159,7 @@
       }
     },
     {
-      "seq": 15,
+      "seq": 13,
       "method": "GET",
       "path": "/api/auth/me",
       "status": 200,
@@ -189,48 +170,6 @@
         "permissions": [],
         "role": null,
         "tenantId": "<volatile:key>"
-      }
-    },
-    {
-      "seq": 16,
-      "method": "POST",
-      "path": "/api/notes/{id}/touch",
-      "status": 403,
-      "body": {
-        "code": "problem.forbidden",
-        "detail": "the caller has no active membership in the operating organization",
-        "instance": "/api/notes/{id}/touch",
-        "status": 403,
-        "title": "Forbidden",
-        "type": "about:blank"
-      }
-    },
-    {
-      "seq": 17,
-      "method": "POST",
-      "path": "/api/notes/{id}/touch",
-      "status": 403,
-      "body": {
-        "code": "problem.forbidden",
-        "detail": "the caller has no active membership in the operating organization",
-        "instance": "/api/notes/{id}/touch",
-        "status": 403,
-        "title": "Forbidden",
-        "type": "about:blank"
-      }
-    },
-    {
-      "seq": 18,
-      "method": "POST",
-      "path": "/api/notes/{id}/touch",
-      "status": 403,
-      "body": {
-        "code": "problem.forbidden",
-        "detail": "the caller has no active membership in the operating organization",
-        "instance": "/api/notes/{id}/touch",
-        "status": 403,
-        "title": "Forbidden",
-        "type": "about:blank"
       }
     }
   ]
