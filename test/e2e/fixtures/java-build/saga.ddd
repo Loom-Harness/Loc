@@ -64,3 +64,9 @@ system FulfillmentSys {
     port: 8080
   }
 }
+
+language Domain {
+  term Order { plural: Orders }
+  term Shipment { plural: Shipments }
+  term OrderFulfillment { plural: OrderFulfillments }
+}

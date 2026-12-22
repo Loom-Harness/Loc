@@ -53,3 +53,8 @@ system Library {
 
   }
 }
+
+language Domain {
+  term Shelf { plural: Shelfs }
+  term Book { plural: Books }
+}

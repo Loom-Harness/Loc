@@ -30,3 +30,9 @@ system EMBREF {
     port: 8082
   }
 }
+
+language Domain {
+  term Tag { plural: Tags }
+  term Order { plural: Orders }
+  term Item { plural: Items }
+}

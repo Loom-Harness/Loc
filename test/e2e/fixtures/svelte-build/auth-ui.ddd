@@ -53,3 +53,7 @@ system Helpdesk {
     auth: ui
   }
 }
+
+language Domain {
+  term Ticket { plural: Tickets }
+}
