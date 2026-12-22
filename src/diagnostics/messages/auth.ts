@@ -33,9 +33,7 @@ export const segments = [
 type BrokerMask = { event: unknown; field: unknown; channel: unknown; storage: unknown };
 
 export const messages = {
-  // ----------------------------------------------------------------------
   // src/language/validators/auth.ts
-  // ----------------------------------------------------------------------
   "loom.auth-without-user":
     "auth block requires a `user { … }` block to define the identity shape.",
   "loom.auth-unknown-provider": (p: { provider: unknown; knownProviders: unknown }) =>
@@ -51,17 +49,13 @@ export const messages = {
   "loom.auth-oidc-no-audience":
     'oidc declares no `audience:`, so the generated verifier skips the `aud` check — ANY token the issuer minted, for ANY client of that issuer, is accepted. Declare `audience: env("OIDC_AUDIENCE")` (or a literal) in the `oidc { … }` block, or leave it undeclared and set OIDC_AUDIENCE in the deploy environment — all five backends read that variable. Silence this by declaring one either way.',
 
-  // ----------------------------------------------------------------------
   // src/language/validators/deployable.ts
-  // ----------------------------------------------------------------------
   "loom.auth-ui-target-open": (p: { name: unknown; targetName: unknown }) =>
     `Frontend deployable '${p.name}' declares 'auth: ui' but its target '${p.targetName}' is not 'auth: required'; the guard has no session endpoint to probe.`,
   "loom.auth-ui-misplaced": (p: { name: unknown }) =>
     `Deployable '${p.name}' declares 'auth: ui', which is only valid on a frontend deployable; backends use 'auth: required'.`,
 
-  // ----------------------------------------------------------------------
   // src/language/validators/i18n-strings.ts
-  // ----------------------------------------------------------------------
   "loom.user-visible-concat": (p: { type: unknown }) =>
     `String concatenation in a user-visible '${p.type}' slot won't translate to languages with different word order, plural rules, or formatting. ` +
     'Use a backtick template interpolation — e.g. `Order {order.id}` rather than "Order " + order.id.',
