@@ -649,11 +649,16 @@ const rows = await db.select().from(schema.listings)
 
 A row stored before the column existed has a tenant that cannot be derived. The
 migration gives it the marker `?`, which no read admits and no event continues,
-so an instance in flight across the upgrade is not resumed. A query-time
+so an instance in flight across the upgrade is not resumed: the event that would
+have continued it is dropped, or starts a new instance, and logs
+`workflow_instance_unresumed` with the workflow, the event type and the key
+(see [migrations.md](migrations.md#workflow-instances-under-a-tenancy)). A query-time
 projection `from <Workflow>` is refused
 (`loom.tenancy-projection-over-scoped-workflow`): that read applies no floor.
 
-A context that a frozen backend hosts keeps unscoped instance rows.
+A frozen backend keeps unscoped instance rows. A context with stored instances
+that a frozen backend and `node` both host is refused
+(`loom.tenancy-workflow-mixed-hosts`).
 
 ## Folded projections — rows carry the event's tenant
 

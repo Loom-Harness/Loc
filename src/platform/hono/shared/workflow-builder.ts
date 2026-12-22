@@ -3376,17 +3376,32 @@ function emitHandlerFn(
     );
     const tenantArg = workflowInstanceRowScope(wf) ? ", __tenant" : "";
     if (tenantArg) out.push(`  const __tenant = ${instanceTenantExpr()};`);
+    // A row stored before instances carried an org is never resumed
+    // (`INSTANCE_UNKNOWN_TENANT`); the event that would have continued it says
+    // so.
+    const unresumed = renderHonoStoreLogCall(
+      "instanceUnresumed",
+      `workflow: "${wf.name}", event_type: "${eventName}", key: __key`,
+    );
+    const legacy = `await load${T}(db, __key, ${JSON.stringify(INSTANCE_UNKNOWN_TENANT)})`;
     if (trigger === "create") {
       // Load-or-allocate: a starter creates the instance if its key is new.
-      out.push(
-        `  const state = (await load${T}(db, __key${tenantArg})) ?? ${allocateLiteral(wf, ctx)};`,
-      );
+      if (tenantArg) {
+        out.push(`  const __found = await load${T}(db, __key${tenantArg});`);
+        out.push(`  if (!__found && (${legacy})) {`);
+        out.push(`    ${unresumed}`);
+        out.push(`  }`);
+        out.push(`  const state = __found ?? ${allocateLiteral(wf, ctx)};`);
+      } else {
+        out.push(`  const state = (await load${T}(db, __key)) ?? ${allocateLiteral(wf, ctx)};`);
+      }
     } else {
       // Route-to-existing, else drop + log: a continuation needs a started
       // instance.  `requestLog()` resolves the request-bound logger (the
       // dispatcher runs inside the request that emitted the event).
       out.push(`  const state = await load${T}(db, __key${tenantArg});`);
       out.push(`  if (!state) {`);
+      if (tenantArg) out.push(`    if (${legacy}) {`, `      ${unresumed}`, `    }`);
       out.push(
         `    ${renderHonoStoreLogCall("eventUnrouted", `workflow: "${wf.name}", event_type: "${eventName}", key: __key`)}`,
       );
@@ -3566,6 +3581,15 @@ function emitEventSourcedHandlerFn(
   const tenantArg = workflowInstanceRowScope(wf) ? ", __tenant" : "";
   if (tenantArg) out.push(`  const __tenant = ${instanceTenantExpr()};`);
   out.push(`  const __stream = await ${helpers.load}(db, __key as string${tenantArg});`);
+  if (tenantArg) {
+    out.push(
+      `  if (__stream.length === 0 && (await ${helpers.hasUnscoped}(db, __key as string))) {`,
+    );
+    out.push(
+      `    ${renderHonoStoreLogCall("instanceUnresumed", `workflow: "${wf.name}", event_type: "${eventName}", key: __key`)}`,
+    );
+    out.push(`  }`);
+  }
   if (trigger === "on") {
     // A continuation needs a started saga — an empty stream means none exists.
     out.push(`  if (__stream.length === 0) {`);

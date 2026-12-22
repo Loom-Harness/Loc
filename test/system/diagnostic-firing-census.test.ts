@@ -5462,6 +5462,31 @@ system S {
   deployable api { platform: node contexts: [C] dataSources: [st] serves: Api port: 3000 auth: required tenant: user.tenantId }
 }`,
   // The raw-table read over a workflow's instance rows applies no tenant floor.
+  "loom.tenancy-workflow-mixed-hosts": `
+system S {
+  roles { admin }
+  user { id: string  tenantId: string  role: string }
+  subdomain M {
+    tenancy using Org
+    context D has handlers {
+      aggregate Org has crud { name: string }
+      policy { write Org requires currentUser.role == admin }
+    }
+    context C {
+      aggregate P has crud { name: string  operation go() { emit Went { p: this.id } } }
+      event Went { p: P id }
+      workflow W {
+        p: P id
+        create(w: Went) by w.p { }
+      }
+    }
+  }
+  storage db { type: postgres }
+  resource dst { for: D, kind: state, use: db }
+  resource st { for: C, kind: state, use: db }
+  deployable api { platform: node contexts: [D, C] dataSources: [dst, st] port: 8080 auth: required tenant: user.tenantId serves: none }
+  deployable other { platform: java contexts: [D, C] dataSources: [dst, st] port: 8081 auth: required tenant: user.tenantId serves: none }
+}`,
   "loom.tenancy-projection-over-scoped-workflow": `
 system S {
   roles { admin }

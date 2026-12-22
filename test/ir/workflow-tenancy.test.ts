@@ -12,6 +12,7 @@ import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../src/ir/lower/lower.js";
 import { workflowInstanceRowScope } from "../../src/ir/plan/route-scope.js";
 import type { TableShape } from "../../src/ir/types/migrations-ir.js";
+import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { diffSchema } from "../../src/system/migrations-builder.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
 import { parseString } from "../_helpers/parse.js";
@@ -51,6 +52,24 @@ async function scope(shape: Shape) {
   return workflowInstanceRowScope(contexts.find((c) => c.name === "C")!.workflows[0]!);
 }
 
+/** The system with one tenant-event-started workflow, whose registry does not
+ *  found itself; `es` makes the workflow event-sourced. */
+function eventSourcedSource(es: string): string {
+  const base = sys({}).replace(
+    "aggregate Org has crud { name: string }",
+    "aggregate Org { name: string }",
+  );
+  if (!es) return base;
+  return base
+    .replace("workflow W {", `workflow W ${es}{`)
+    .replace(
+      "create(w: Went) by w.p { }",
+      "create(w: Went) by w.p { emit Went { p: w.p } }\n        apply(x: Went) { }",
+    )
+    .replace("resource st {", "resource sl { for: C, kind: eventLog, use: db }\n  resource st {")
+    .replace("dataSources: [dst, st]", "dataSources: [dst, st, sl]");
+}
+
 const OPS = "currentUser.permissions.contains(permissions.ops)";
 
 describe("workflow instance row scope", () => {
@@ -77,6 +96,18 @@ describe("workflow instance row scope", () => {
     ["a constant", "true", false],
   ])("admits tenant-less rows through %s: %s", async (_name, gate, readable) => {
     expect((await scope({ gate }))?.tenantlessReadable).toBe(readable);
+  });
+  it("refuses a context a frozen backend also hosts, naming both deployables", async () => {
+    const source = sys({}).replace(
+      /( {2}deployable api \{ platform: )node(.*)/,
+      (line, head, tail) =>
+        `${line}\n${head.replace("api", "other")}java${tail.replace("8080", "8081")}`,
+    );
+    const { model } = await parseString(source, { validate: false });
+    const hit = validateLoomModel(enrichLoomModel(lowerModel(model))).find(
+      (d) => d.code === "loom.tenancy-workflow-mixed-hosts",
+    );
+    expect(hit?.message).toContain("deployable 'api' and deployable 'other'");
   });
   it("treats a permission a role grants, or one implying it is granted, as the role's", async () => {
     expect((await scope({ gate: OPS, grants: "ops" }))?.tenantlessReadable).toBe(false);
@@ -107,16 +138,21 @@ describe("the instance table's key", () => {
     ]);
   });
 
+  // The log fires only on a database upgraded with instances in flight, which
+  // no booted tier has.
+  it.each([
+    ["a state-based", ""],
+    ["an event-sourced", "persistedAs: eventLog "],
+  ])("logs an event that finds only a pre-migration instance of %s workflow", async (_n, es) => {
+    const files = await generateSystemFiles(eventSourcedSource(es));
+    const emitted = [...files.values()].find((f) =>
+      f.includes("function createInProcessDispatcher"),
+    )!;
+    expect(emitted).toContain('event: "workflow_instance_unresumed", workflow: "W"');
+  });
+
   it("stores the event stream of one key under each tenant's own stream id", async () => {
-    const source = sys({})
-      .replace("workflow W {", "workflow W persistedAs: eventLog {")
-      .replace(
-        "create(w: Went) by w.p { }",
-        "create(w: Went) by w.p { emit Went { p: w.p } }\n        apply(x: Went) { }",
-      )
-      .replace("resource st {", "resource sl { for: C, kind: eventLog, use: db }\n  resource st {")
-      .replace("dataSources: [dst, st]", "dataSources: [dst, st, sl]")
-      .replace("aggregate Org has crud { name: string }", "aggregate Org { name: string }");
+    const source = eventSourcedSource("persistedAs: eventLog ");
     const files = await generateSystemFiles(source);
     const emitted = [...files.values()].find((f) => f.includes("function appendWEvents"))!;
     expect(emitted).toContain('streamId: tenant + "\\u001f" + key');

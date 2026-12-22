@@ -267,6 +267,30 @@ export function emitWorkflowFoldHelpers(
     out.push(`}`);
   }
 
+  // A stream written before the column existed keeps its bare key and no org.
+  // No load reads it; a reaction that finds nothing asks whether one is there.
+  const reacts =
+    (wf.subscriptions?.length ?? 0) > 0 ||
+    (wf.creates ?? []).some((c) => c.triggerKind === "event");
+  if (!opts.readOnly && rowScope && reacts) {
+    out.push(`async function hasUnscoped${T}Stream(db: ${dbT}, key: string): Promise<boolean> {`);
+    if (mikro) {
+      out.push(
+        `  return (await db.count(${eventRow}, { streamType: "${streamType}", streamId: key, ${rowScope.field}: null })) > 0;`,
+      );
+    } else {
+      out.push(`  const rows = await db`);
+      out.push(`    .select({ version: ${table}.version })`);
+      out.push(`    .from(${table})`);
+      out.push(
+        `    .where(and(eq(${table}.streamType, "${streamType}"), eq(${table}.streamId, key), ${TS.isNull}(${table}.${rowScope.field})))`,
+      );
+      out.push(`    .limit(1);`);
+      out.push(`  return rows.length > 0;`);
+    }
+    out.push(`}`);
+  }
+
   // loadAll<T> — read every stream, group by correlation key, fold each.  The
   // instance-LIST read body (workflow-instance-visibility.md) mirrors the
   // event-sourced AGGREGATE's `_loadAll` group-fold.
@@ -386,6 +410,7 @@ export function esHelperNames(wf: WorkflowIR): {
   loadAll: string;
   append: string;
   foldedSet: string;
+  hasUnscoped: string;
 } {
   const T = DOMAIN_NAMES.ts.type(wf.name);
   return {
@@ -393,6 +418,7 @@ export function esHelperNames(wf: WorkflowIR): {
     load: `load${T}Events`,
     loadAll: `loadAll${T}`,
     append: `append${T}Events`,
+    hasUnscoped: `hasUnscoped${T}Stream`,
     foldedSet: `${T}_FOLDED_EVENTS`,
   };
 }
