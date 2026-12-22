@@ -59,3 +59,7 @@ system DestroyDemo {
     port: 4000
   }
 }
+
+language Domain {
+  term Widget { plural: Widgets }
+}

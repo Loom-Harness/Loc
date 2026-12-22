@@ -468,15 +468,18 @@ export class OrderConsoleComponent {
 
 **Projection reads.** A page may read a `projection` ([10. Repositories & queries](10-repositories-and-queries.md) § `projection`) only when it is an **unkeyed query-time** projection — a whole-table singleton or a `group by` list. A keyed or folded projection has no frontend client, so reading one raises `loom.ui-projection-read-unsupported#not-ui-consumable`; hosting a projection-reading ui on a frontend that generates no projection client raises `#frontend-has-no-client`.
 
-## Live events — `channel` + `on`
+## Live events — `on <Context>.<Event>`
 
-A ui subscribes to a context's `delivery: broadcast` channel and renders arriving events; the wire (SSE) is derived, never stated. A handler body supports `toast(<expr>)` and `refetch(<Aggregate>[, …])` — anything else is `loom.ui-handler-statement-unknown`, and an unknown refetch target is `loom.ui-handler-refetch-target`.
+A ui listens to published events directly and renders them as they arrive; it declares no channel, and the wire (SSE) is derived. The event is `published` (`loom.ui-listener-internal-event`) and carried by a `delivery: broadcast` channel (`loom.ui-listener-uncarried`), which puts it on the browser stream. A handler body supports `toast(<expr>)` and `refetch(<Aggregate>[, …])` — anything else is `loom.ui-handler-statement-unknown`, and an unknown refetch target is `loom.ui-handler-refetch-target`.
 
 ```ddd
+context Orders {
+  published event OrderConfirmed { order: Order id }
+  channel Lifecycle { carries: OrderConfirmed  delivery: broadcast  retention: ephemeral }
+}
 ui WebApp {
   api Sales: SalesApi
-  channel Live: Orders.Lifecycle
-  on Live.OrderConfirmed(e) { toast(`Order {e.order} confirmed`) }
+  on Orders.OrderConfirmed(e) { toast(`Order {e.order} confirmed`) }
 }
 ```
 
@@ -497,7 +500,7 @@ ui WebApp {
 </script>
 ```
 
-Subscribing to a non-broadcast channel is `loom.ui-channel-not-broadcast`. A handler that would be silently dropped is warned about rather than lost: `loom.ui-realtime-unsupported`, when the frontend framework has no realtime consumption. (Every shipping frontend has one, so the warning is the seam the next framework trips until it ports; the sibling arm for a *backend* that serves no wire was deleted in wave C2 — every shipping backend serves it, and a frontend deployable with no `targets:` or with a frontend target is already a phase-④ error.) The channel declaration itself is [14. APIs, storage, resources & channels](14-apis-storage-resources-channels.md) / [`../channels.md`](../channels.md).
+A handler that would be silently dropped is warned about rather than lost: `loom.ui-realtime-unsupported`, when the frontend framework has no realtime consumption. (Every shipping frontend has one, so the warning is the seam the next framework trips until it ports; the sibling arm for a *backend* that serves no wire was deleted in wave C2 — every shipping backend serves it, and a frontend deployable with no `targets:` or with a frontend target is already a phase-④ error.) The channel declaration itself is [14. APIs, storage, resources & channels](14-apis-storage-resources-channels.md) / [`../channels.md`](../channels.md).
 
 ## `area`
 

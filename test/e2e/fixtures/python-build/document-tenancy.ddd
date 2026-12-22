@@ -52,3 +52,8 @@ system DocTenancy {
     auth: required
   }
 }
+
+language Domain {
+  term Article { plural: Articles }
+  term Section { plural: Sections }
+}

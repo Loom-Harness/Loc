@@ -181,7 +181,7 @@ system HeexUiSystem {
       // leg reads as `clerk`.
       policy { read Claim requires currentUser.role == adjuster || currentUser.role == viewer || currentUser.role == admin }
 
-      event Triaged { claim: Claim id  severity: int }
+      published event Triaged { claim: Claim id  severity: int }
       channel ClaimEvents {
         carries: Triaged
         delivery: broadcast
@@ -227,8 +227,7 @@ system HeexUiSystem {
     api C: CatalogApi
     // The `emit` is observable in the browser: the event reaches every
     // subscribed LiveView as this toast.
-    channel Live: Catalog.ClaimEvents
-    on Live.Triaged(e) { toast("Claim triaged") }
+    on Catalog.Triaged(e) { toast("Claim triaged") }
 
     // A hand-written detail page whose QueryView data lambda param is NOT
     // `data`: the bump form's validate/submit clauses must read the assign
@@ -322,4 +321,18 @@ system HeexUiSystem {
     expect(read.owner).toHaveText("Ada")
     expect(read.balance).toHaveText("0")
   }
+}
+
+language Domain {
+  term Widget { plural: Widgets }
+  term Meter { plural: Meters }
+  term Claim { plural: Claims }
+  term Memo { plural: Memos }
+  term Account { plural: Accounts }
+  term Ledger { plural: Ledgers }
+  term Lock { plural: Locks }
+  term Counter { plural: Counters }
+  term Dossier { plural: Dossiers }
+  term Enrol { plural: Enrols }
+  term Escalate { plural: Escalates }
 }

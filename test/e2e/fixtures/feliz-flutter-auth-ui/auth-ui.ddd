@@ -81,3 +81,7 @@ system Gatekeeper {
     auth: ui
   }
 }
+
+language Domain {
+  term Job { plural: Jobs }
+}

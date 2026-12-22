@@ -63,3 +63,10 @@ system RealtimeOrg {
     tenant: header "x-tenant"
   }
 }
+
+language Domain {
+  term Org { plural: Orgs }
+  term Note { plural: Notes }
+  term Member { plural: Members }
+  term Product { plural: Products }
+}

@@ -64,6 +64,7 @@ import { mountedSurfaceView } from "./derived-surface.js";
 import {
   addressedReadGate,
   bodyLadder,
+  callGates,
   canOpLadder,
   createLadder,
   destroyLadder,
@@ -735,9 +736,9 @@ export function entrySurface(args: EntrySurfaceArgs): EntrySurface {
       if (workflowEmitsCommandRoute(wf)) {
         http("workflowStart", "post", runPath, {
           tenancy: callerTenant,
-          gates: workflowGates(wf.statements),
+          gates: workflowGates(wf.statements, ctx),
           owner,
-          checks: bodyLadder(workflowGates(wf.statements)),
+          checks: bodyLadder(workflowGates(wf.statements, ctx)),
           maskPoints: responsePoints(wf.returnType, ctx, contexts),
           rowScopes: bodyTargets(
             ctx,
@@ -892,7 +893,12 @@ export function entrySurface(args: EntrySurfaceArgs): EntrySurface {
         : reactor
           ? wf.subscriptions.filter((o) => o.event === sub.event)
           : wf.creates.filter((c) => c.triggerKind === "event" && c.eventRef === sub.event);
-      const bodyGates = workflowGates(bodies.flatMap((b) => b.statements));
+      const bodyGates = ctx
+        ? workflowGates(
+            bodies.flatMap((b) => b.statements),
+            ctx,
+          )
+        : [];
       internal(
         reactor ? "reactor" : "workflowEventStart",
         trigger,
@@ -1172,12 +1178,19 @@ function commandCreates(wf: WorkflowIR) {
   return wf.creates.filter((c) => c.triggerKind === "command");
 }
 
-/** Every `requires` a handler or workflow body evaluates, in source order. */
-function workflowGates(statements: readonly WorkflowStmtIR[]): ExprIR[] {
+/** Every `requires` a workflow body evaluates, in source order: its own
+ *  `requires` statements and the destroy gates of each row it removes. */
+function workflowGates(
+  statements: readonly WorkflowStmtIR[],
+  ctx: Pick<BoundedContextIR, "aggregates">,
+): ExprIR[] {
   const out: ExprIR[] = [];
   for (const top of statements) {
     walkWorkflowStmtsDeep(top, (s) => {
       if (s.kind === "requires") out.push(s.expr);
+      if (s.kind === "repo-delete") {
+        out.push(...callGates(s, ctx, "in-process").map((g) => g.expr));
+      }
     });
   }
   return out;

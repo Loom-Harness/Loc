@@ -1,0 +1,166 @@
+{
+  "//": "Gate for #7427 (a workflow remove skips the destroy requires) and #4522 (a command workflow skips the policy read gate).",
+  "title": "a workflow body runs the destroy gate on a remove and the read gate on a command workflow's loads",
+  "doc": "auth",
+  "backends": [
+    "node"
+  ],
+  "note": "the frozen backends render no destroy gate on a workflow remove",
+  "authzLadder": {
+    "//": [
+      "The derived delete of each aggregate and the read of the read-gated one, driven by the authenticated `visitor`.",
+      "`agent` holds the Draft gate and is the one role the Ticket delete refuses; nobody the harness drives is a manager."
+    ],
+    "seed": {
+      "path": "/api/ledgers",
+      "body": {
+        "label": "ladder"
+      }
+    },
+    "gated": [
+      {
+        "label": "delete Ledger — managers only",
+        "method": "DELETE",
+        "path": "/api/ledgers/{id}",
+        "arms": {
+          "anonymous": 401,
+          "unauthorized": 403,
+          "authorized": 403
+        },
+        "seed": {
+          "path": "/api/ledgers",
+          "body": {
+            "label": "ladder"
+          }
+        }
+      },
+      {
+        "label": "delete Draft — agents",
+        "method": "DELETE",
+        "path": "/api/drafts/{id}",
+        "arms": {
+          "anonymous": 401,
+          "unauthorized": 403,
+          "authorized": 204
+        },
+        "seed": {
+          "path": "/api/drafts",
+          "body": {
+            "label": "ladder"
+          }
+        }
+      },
+      {
+        "label": "delete Ticket — anyone but an agent",
+        "method": "DELETE",
+        "path": "/api/tickets/{id}",
+        "arms": {
+          "anonymous": 401,
+          "unauthorized": 204,
+          "authorized": 403
+        },
+        "seed": {
+          "path": "/api/tickets",
+          "body": {
+            "label": "ladder"
+          }
+        }
+      },
+      {
+        "label": "by-id read of the read-gated Vault",
+        "method": "GET",
+        "path": "/api/vaults/{id}",
+        "arms": {
+          "anonymous": 401,
+          "unauthorized": 403,
+          "authorized": 403
+        },
+        "seed": {
+          "path": "/api/vaults",
+          "body": {
+            "code": "ladder"
+          }
+        }
+      },
+      {
+        "label": "list read of the read-gated Vault",
+        "method": "GET",
+        "path": "/api/vaults",
+        "arms": {
+          "anonymous": 401,
+          "unauthorized": 403,
+          "authorized": 403
+        }
+      },
+      {
+        "label": "command workflow over the read-gated Vault, missing id",
+        "method": "POST",
+        "path": "/api/workflows/poke_vault",
+        "arms": {
+          "anonymous": 401,
+          "unauthorized": 403,
+          "authorized": 403
+        },
+        "body": {
+          "id": "00000000-0000-4000-8000-0000000000d3"
+        }
+      }
+    ],
+    "arms": {
+      "anonymous": 401,
+      "unauthorized": 403,
+      "authorized": 200
+    }
+  },
+  "apiCaller": {
+    "//": "The command workflows the fixture runs; the not-lifted workflow-route class.",
+    "unattributed": [
+      "api.dropDraft.run (no such aggregate)",
+      "api.pokeVault.run (no such aggregate)",
+      "api.purgeLedger.run (no such aggregate)"
+    ]
+  },
+  "behavioural": {
+    "xfail": {
+      "dotnet": {
+        "issue": "#6979",
+        "expect": "error",
+        "match": "CS8604: Possible null reference argument for parameter 'aggregate'",
+        "reason": "frozen target: a workflow `Repo.remove(x)` of a `get`-bound row fails the /warnaserror build"
+      },
+      "dapper": {
+        "issue": "#6979",
+        "expect": "error",
+        "match": "CS8604: Possible null reference argument for parameter 'aggregate'",
+        "reason": "frozen target: a workflow `Repo.remove(x)` of a `get`-bound row fails the /warnaserror build"
+      },
+      "java": {
+        "issue": "#7779",
+        "expect": "fail",
+        "tests": {
+          "a workflow remove runs the destroy gate": "expected the call to reject, but it resolved",
+          "a command workflow refuses whom the read policy refuses": "expected the call to reject, but it resolved"
+        },
+        "reason": "frozen target: a workflow `remove` runs no destroy gate (#7779), and a derived write runs no read gate ahead of its own (#7409, the second block's `vaults.touch`)"
+      },
+      "python": {
+        "issue": "#7779",
+        "expect": "fail",
+        "tests": {
+          "a workflow remove runs the destroy gate": "expected the call to reject, but it resolved",
+          "a command workflow refuses whom the read policy refuses": "expected the call to reject, but it resolved"
+        },
+        "reason": "frozen target: a workflow `remove` runs no destroy gate (#7779), and a derived write runs no read gate ahead of its own (#7409, the second block's `vaults.touch`)"
+      },
+      "elixir": {
+        "issue": "#7779",
+        "expect": "fail",
+        "tests": {
+          "a workflow remove runs the destroy gate": "expected the call to reject, but it resolved",
+          "a command workflow refuses whom the read policy refuses": "expected the call to reject, but it resolved"
+        },
+        "reason": "frozen target: a workflow `remove` runs no destroy gate (#7779), and a derived write runs no read gate ahead of its own (#7409, the second block's `vaults.touch`)"
+      }
+    }
+  }
+}
