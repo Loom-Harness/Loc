@@ -2956,6 +2956,13 @@ system P {
   deployable api { platform: node contexts: [C] dataSources: [st] serves: Api port: 3000 }
   deployable app { platform: web design: mantine targets: api ui: WebApp { C: api } port: 3001 }
 }`,
+  "loom.language-term-duplicate": requirements(
+    "language L { term Thing { plural: Things } term Thing { plural: Thingz } }",
+  ),
+  "loom.language-term-property-unknown": requirements("language L { term Thing { avoid: Item } }"),
+  "loom.language-term-value-invalid": requirements(
+    'language L { term Thing { plural: "Things" } }',
+  ),
   "loom.let-type-mismatch": orderOps('operation bad() { let n: int = "x" }'),
   // A locator matcher (`toHaveText` / `toHaveCount` / `toBeVisible`) reads a
   // DOM node, so its receiver has to be a field read on a row the test has on
@@ -5727,6 +5734,25 @@ system S {
   "loom.throw-kind-outside-tothrow": throwKindProbe({
     unitBody: `          expect(wo.reference).toBe(invariant)`,
   }),
+  // A timer fires with no org, so its tick must carry none.
+  "loom.timer-event-org": `
+system TimerOrg {
+  user { id: guid  tenantId: string }
+  subdomain Ops {
+    tenancy using Organization
+    context Jobs has handlers {
+      aggregate Sweep { runId: string }
+      event SweepTick is tenantOwned { sweep: Sweep id, at: datetime }
+      workflow sweepRun {
+        sweep: Sweep id
+        create(t: SweepTick) by t.sweep { }
+      }
+      aggregate Organization has crud { name: string }
+      policy { write Organization requires currentUser.isSystem }
+    }
+  }
+  timerSource nightly { for: SweepTick, cron: "0 3 * * *" }
+}`,
   // Ruling D1 — a timer tick has no tenant, so a tenant-scoped read from its
   // reactor must say `ignoring tenantOwned`.
   "loom.timer-tenant-read": `
@@ -5736,7 +5762,7 @@ system TimerTenant {
     tenancy using Organization
     context Jobs has handlers {
       aggregate Sweep { runId: string }
-      event SweepTick is tenantOwned { sweep: Sweep id, at: datetime }
+      event SweepTick { sweep: Sweep id, at: datetime }
       aggregate Job is tenantOwned has crud {
         code: string
         done: bool

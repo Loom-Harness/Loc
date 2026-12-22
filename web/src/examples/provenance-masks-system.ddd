@@ -278,3 +278,9 @@ system Payroll {
   }
   deployable webApp { platform: web design: mantine targets: api ui: PayrollWeb { People: api } port: 3001 }
 }
+
+language Domain {
+  term Department { plural: Departments }
+  term Employee { plural: Employees }
+  term closeMonth { plural: closeMonths }
+}

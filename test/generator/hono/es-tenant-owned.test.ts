@@ -116,9 +116,9 @@ describe("node: a tenantOwned event-sourced stream carries and scopes its tenant
 
   it("the events dispatch in the stream tenant's origin (channel envelope tenantid)", () => {
     expect(ledgerRepo).toContain("if ((origin?.tenant ?? null) === aggregate.tenantId)");
-    expect(ledgerRepo).toContain(
-      "await runAsEventOrigin({ tenant: aggregate.tenantId, causedBy: origin?.causedBy ?? null }, dispatchAll);",
-    );
+    // Another tenant's stream is a delivery between orgs: `runInRowTenant`
+    // leaves the user behind.
+    expect(ledgerRepo).toContain("await runInRowTenant(aggregate.tenantId, dispatchAll);");
   });
 
   it("the domain class adopts the metadata onto its tenantOwned fields", () => {

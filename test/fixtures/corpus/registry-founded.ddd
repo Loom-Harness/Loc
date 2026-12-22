@@ -159,4 +159,15 @@ system RegistryFounded {
     let o = api.orgs.create({ name: "Quiet" })
     expect(api.inviteLogs.all().items.length).toBe(before)
   }
+
+  test e2e "the founder's first request into the org they founded is admitted" against d {
+    as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1", permissions: ["core.found"] }
+    let o = api.orgs.create({ name: "Vandelay", owner: "art@vandelay.test" })
+    as { id: "art", tenantId: "00000000-0000-4000-8000-0000000000c3", email: "art@vandelay.test", emailVerified: true, permissions: [] }
+    in { org: o }
+    expect(api.orgs.getById(o.id).name).toBe("Vandelay")
+    let mine = api.people.myMemberships()
+    expect(mine.length).toBe(1)
+    expect(mine.first().role).toBe("admin")
+  }
 }
