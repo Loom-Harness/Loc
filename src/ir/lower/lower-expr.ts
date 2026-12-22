@@ -605,10 +605,9 @@ function lowerPostfixChain(chain: PostfixChain, env: Env): ExprIR {
     const sub = subdomainNamed(chain, chain.head.name);
     if (sub) {
       const decl = subdomainPermissions(sub).find((d) => d.name === second.member);
-      let recv: ExprIR = lit(
-        "string",
-        decl ? decl.runtimeString : `__unknown_permission__:${second.member}`,
-      );
+      let recv: ExprIR = decl
+        ? lit("string", decl.runtimeString)
+        : unknownPermissionLit(second.member, chain);
       let recvType: TypeIR = { kind: "primitive", name: "string" };
       for (let i = 2; i < chain.suffixes.length; i++) {
         const out = applySuffixToRecv(recv, recvType, chain.suffixes[i]!, env);
@@ -639,7 +638,7 @@ function lowerPostfixChain(chain: PostfixChain, env: Env): ExprIR {
       // Unknown permission name — leave a sentinel string so the
       // validator surfaces a clear diagnostic; downstream rendering
       // still has a typed expression.
-      permIR = lit("string", `__unknown_permission__:${first.member}`);
+      permIR = unknownPermissionLit(first.member, chain);
     }
     let recv = permIR;
     let recvType: TypeIR = { kind: "primitive", name: "string" };
@@ -3335,6 +3334,17 @@ function resolveNameRef(name: string, env: Env, node?: AstNode): ExprIR {
     };
   }
   return { kind: "ref", name, refKind: "unknown" };
+}
+
+/** The literal an undeclared `permissions.<name>` lowers to: a sentinel string
+ *  no principal holds, which `loom.unknown-permission` refuses. */
+function unknownPermissionLit(name: string, node: AstNode): ExprIR {
+  return {
+    kind: "literal",
+    lit: "string",
+    value: `__unknown_permission__:${name}`,
+    origin: originFor(node),
+  };
 }
 
 /** The target of a call `resolveCallKind` classified, with the payload its
