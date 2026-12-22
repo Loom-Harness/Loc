@@ -11,7 +11,7 @@ import { walkExprDeep } from "../util/walk.js";
  *  aggregation's argument included), `where`, `group by`, each `join`
  *  reference and the source's capability filters.  `undefined` for a
  *  select-less projection, which reads the whole row. */
-export function projectionSourceReads(
+function projectionSourceReads(
   query: ProjectionQueryIR,
   source: AggregateIR,
 ): ExprIR[] | undefined {

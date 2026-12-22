@@ -276,11 +276,18 @@ export function validateFieldMask(
       diags.push({
         severity: "error",
         code: "loom.field-mask-projection-source",
-        message: diagMessage("loom.field-mask-projection-source", {
-          name: proj.name,
-          src: src.aggregate.name,
-          fields: srcReads,
-        }),
+        message:
+          srcReads.length > 0
+            ? diagMessage("loom.field-mask-projection-source", {
+                name: proj.name,
+                src: src.aggregate.name,
+                fields: srcReads.join("', '"),
+              })
+            : diagMessage("loom.field-mask-projection-source#part", {
+                name: proj.name,
+                src: src.aggregate.name,
+                via: "sources from",
+              }),
         source: `${ctx.name}/projection/${proj.name}`,
         origin: proj.origin,
       });
@@ -293,10 +300,10 @@ export function validateFieldMask(
       diags.push({
         severity: "error",
         code: "loom.field-mask-projection-source",
-        message: diagMessage("loom.field-mask-projection-source", {
+        message: diagMessage("loom.field-mask-projection-source#part", {
           name: proj.name,
           src: joined.aggregate.name,
-          via: "join",
+          via: "joins",
         }),
         source: `${ctx.name}/projection/${proj.name}`,
         origin: proj.origin,

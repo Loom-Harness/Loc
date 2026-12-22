@@ -364,19 +364,12 @@ export const messages = {
     `so its create answers 409 when a guessed value already exists — an existence oracle on a ` +
     `value the caller cannot read. Gate the create with a \`requires\` that includes the mask ` +
     `predicate, or drop the field from the key.`,
-  "loom.field-mask-projection-source": (p: {
-    name: unknown;
-    src: unknown;
-    via?: unknown;
-    fields?: readonly string[];
-  }) =>
-    p.fields && p.fields.length > 0
-      ? `projection '${p.name}' reads the \`mask unless\` field(s) '${p.fields.join("', '")}' of ` +
-        `its source '${p.src}', which no projection read redacts. Leave them out of \`select\`, ` +
-        `\`where\`, \`group by\` and \`join\`, or read the aggregate through its own routes.`
-      : `projection '${p.name}' ${p.via === "join" ? "joins" : "sources from"} aggregate '${p.src}', ` +
-        `whose contained part has a \`mask unless\` field no projection read redacts. Read the ` +
-        `aggregate through its own routes, or drop the mask.`,
+  "loom.field-mask-projection-source": (p: { name: unknown; src: unknown; fields?: unknown }) =>
+    `projection '${p.name}' reads the \`mask unless\` field(s) '${p.fields}' of its source ` +
+    `'${p.src}', which no projection read redacts. Leave them out, or read through its routes.`,
+  "loom.field-mask-projection-source#part": (p: { name: unknown; src: unknown; via: unknown }) =>
+    `projection '${p.name}' ${p.via} aggregate '${p.src}', whose contained part has a ` +
+    `\`mask unless\` field no projection read redacts. Read it through its own routes.`,
   "loom.field-mask-projection-source#fold": (p: {
     name: unknown;
     event: unknown;
