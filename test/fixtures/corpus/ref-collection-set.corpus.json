@@ -1,0 +1,8 @@
+{
+  "title": "appending a held member to an `X id[]` changes nothing",
+  "doc": "language",
+  "backends": [
+    "node"
+  ],
+  "note": "An `X id[]` is stored as a set (a join table keyed by the pair). The other backends are frozen and are not rendered this."
+}
