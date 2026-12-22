@@ -47,7 +47,7 @@ system RealtimeAuth {
   context Fulfillment has handlers {
     aggregate Order { customerId: string  status: string }
     policy { read Order requires true }
-    event OrderPlaced { order: Order id, at: datetime }
+    published event OrderPlaced { order: Order id, at: datetime }
     channel Lifecycle {
       carries: OrderPlaced
       delivery: broadcast
@@ -59,8 +59,7 @@ system RealtimeAuth {
   ui WebApp {
     ${framework === "feliz" ? "" : `framework: ${framework}`}
     api Fulfillment: FulfillmentApi
-    channel Live: Fulfillment.Lifecycle
-    on Live.OrderPlaced(e) { toast("Order placed") }
+    on Fulfillment.OrderPlaced(e) { toast("Order placed") }
     page Home { route: "/" body: Heading { "hi" } }
   }
   storage loomDb { type: postgres }

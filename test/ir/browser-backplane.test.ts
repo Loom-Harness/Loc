@@ -15,7 +15,7 @@ function shop(bound: boolean): string {
       subdomain Shipping {
         context Fulfillment has handlers {
           aggregate Order { customerId: string  status: string }
-          event OrderPlaced { order: Order id }
+          published event OrderPlaced { order: Order id }
           channel Lifecycle { carries: OrderPlaced  delivery: broadcast  retention: ephemeral }
         }
       }
@@ -24,8 +24,7 @@ function shop(bound: boolean): string {
       ${bound ? "channelSource lifecycleBus { for: Lifecycle, use: bus }" : ""}
       ui WebApp {
         api Fulfillment: FulfillmentApi
-        channel Orders: Fulfillment.Lifecycle
-        on Orders.OrderPlaced(e) { toast("placed") }
+        on Fulfillment.OrderPlaced(e) { toast("placed") }
         page Home { route: "/" body: Heading { "hi" } }
       }
       deployable backend {

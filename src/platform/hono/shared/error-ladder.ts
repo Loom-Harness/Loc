@@ -230,7 +230,7 @@ export function errorLadderLines(scope: ErrorLadderScope): string[] {
   // implementation is absent (501), not a server fault.  The message names the
   // file to fill in and goes to the log only.
   if (scope.externBody) {
-    lines.push(`    if (err instanceof NotImplementedError) {`);
+    lines.push(`    if (err instanceof ${T.NotImplementedError}) {`);
     lines.push(
       `      ${renderHonoLogCall("internalError", `error: err.message, status: ${notImplementedStatus}`)}`,
     );
