@@ -23,6 +23,11 @@ system S {
   deployable d { platform: node ${persistence} contexts: [C] dataSources: [st] serves: A port: 4000 }
 }`;
 
+type StoredClass = {
+  new (value: number): { value: number };
+  _fromStored(value: number): { value: number };
+};
+
 describe("a stored value object that breaks its rule", () => {
   it.each(["", "{ persistence: mikroorm }"])("is rebuilt unchecked %s", async (persistence) => {
     const files = await generateSystemFiles(source(persistence));
@@ -35,12 +40,12 @@ describe("a stored value object that breaks its rule", () => {
       compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
     }).outputText;
     class Refused extends Error {}
-    const exports: Record<string, any> = {};
+    const exports: Record<string, StoredClass> = {};
     new Function("exports", "require", js)(exports, () => ({
       ValueObjectInvariantError: Refused,
       DomainError: Refused,
     }));
-    const Qty = exports.Qty;
+    const Qty = exports.Qty!;
     expect(() => new Qty(0)).toThrow(Refused);
     const stored = Qty._fromStored(0);
     expect(stored).toBeInstanceOf(Qty);
