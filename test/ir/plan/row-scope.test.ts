@@ -66,7 +66,7 @@ system R {
     tenancy using Org
     context C {
       aggregate Org has crud { name: string }
-      aggregate Note is tenantOwned, auditable, softDeletable has crud { body: string }
+      aggregate Note is tenantOwned, timestamped, attributed, softDeletable has crud { body: string }
       aggregate Doc is tenantOwned has crud { title: string }
       aggregate DocShare is tenantOwned has crud { doc: Doc id  grantee: string }
       aggregate Memo is tenantOwned has crud { text: string }

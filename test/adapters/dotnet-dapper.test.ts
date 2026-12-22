@@ -1202,7 +1202,7 @@ system D {
   subdomain S {
     tenancy using Org
     context O has handlers {
-      aggregate Invoice is tenantOwned, auditable has crud {
+      aggregate Invoice is tenantOwned, timestamped, attributed has crud {
         number: string
       }
       aggregate Org has crud { name: string }

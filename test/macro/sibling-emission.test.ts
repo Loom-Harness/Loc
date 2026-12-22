@@ -37,7 +37,7 @@ function ensure<T extends MacroTarget>(def: MacroDefinition<ParamSpec, T>): void
 }
 
 const NOTE = "__unitTest_siblingNote";
-// Emits `<Host>Kind` and `<Host>Note with auditable` next to the host, reading
+// Emits `<Host>Kind` and `<Host>Note is timestamped, attributed` next to the host, reading
 // the workspace's tenancy registry through `facts`.
 ensure<"aggregate">({
   name: NOTE,
@@ -51,7 +51,7 @@ ensure<"aggregate">({
         aggregate(
           `${host.name}Note`,
           [field("text", primType("string")), field("registry", primType("string"))],
-          { is: ["auditable"] },
+          { is: ["timestamped", "attributed"] },
         ),
       ),
       ...(ctx.facts?.tenancyRegistry
@@ -101,9 +101,9 @@ describe("macro sibling emission", () => {
     const note = contextOf(model, "C").members.find(
       (m) => isAggregate(m) && m.name === "DocNote",
     ) as Aggregate;
-    // `auditable` once, not twice: the first sweep's live stream reaches the
+    // each once, not twice: the first sweep's live stream reaches the
     // spliced sibling after `spliceSiblings` already expanded it.
-    expect(tagsOf(note).filter((t) => t === "auditable")).toEqual(["auditable"]);
+    expect(tagsOf(note).filter((t) => t !== "versioned")).toEqual(["timestamped", "attributed"]);
     expect(note.members.map((m) => (m as { name?: string }).name)).toContain("createdAt");
   });
 
@@ -207,7 +207,7 @@ describe("unfold of a sibling-emitting marker macro", () => {
     const out = applyEdits(source, actions[0]!.edit?.changes?.[uri] ?? []);
     expect(out).toContain(`aggregate Doc has ${NOTE} {`);
     expect(out).toContain("enum DocKind");
-    expect(out).toContain("aggregate DocNote is auditable");
+    expect(out).toContain("aggregate DocNote is timestamped, attributed");
     // The ejected source is ordinary Loom, and a second unfold finds nothing
     // left to eject (the authored siblings win by name).
     const again = await validate(out);

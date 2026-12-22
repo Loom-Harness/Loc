@@ -32,7 +32,7 @@ const grammar = readFileSync(path.join(here, "../../src/language/ddd.langium"), 
 
 /** One aggregate-level modifier, named by where it comes from. */
 interface Modifier {
-  /** e.g. `capability auditable`, `header crossTenant`, `shape document`. */
+  /** e.g. `capability timestamped`, `header crossTenant`, `shape document`. */
   readonly id: string;
   /** The axis value that covers it, or undefined when no axis does. */
   readonly coveredBy: string | undefined;
@@ -95,9 +95,15 @@ const MAX_DEFERRAL_DAYS = 180;
  * entry in the PR that adds the modifier to `axes.ts`.
  */
 const WAIVERS: Record<string, Waiver> = {
-  "capability auditable": {
+  "capability timestamped": {
     deferred:
-      "the `auditable` mixin (managed createdAt/updatedAt/createdBy/updatedBy) is not an axis value; `audited` (the audit-trail flag) is",
+      "the `timestamped` mixin (managed createdAt/updatedAt) is not an axis value; `audited` (the audit-trail flag) is",
+    reviewUntil: "2027-02-28",
+    issue: "#5119",
+  },
+  "capability attributed": {
+    deferred:
+      "the `attributed` mixin (managed createdBy/updatedBy, needs a principal) is not an axis value; `audited` (the audit-trail flag) is",
     reviewUntil: "2027-02-28",
     issue: "#5119",
   },

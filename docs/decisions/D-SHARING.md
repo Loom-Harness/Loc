@@ -124,7 +124,7 @@ already renders.
 context Catalog {
   aggregate Category is tenantOwned has sharing { name: string }
   aggregate Product is tenantOwned { name: string  category: Category id }
-  aggregate Note is tenantOwned, auditable { body: string }
+  aggregate Note is tenantOwned, timestamped, attributed { body: string }
 
   // what `has sharing` on Category unfolds to:
   aggregate CategoryShare is tenantOwned {

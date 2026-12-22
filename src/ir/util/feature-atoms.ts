@@ -38,7 +38,7 @@ export const FEATURE_DETECTORS: Readonly<Record<Feature, AtomDetector>> = {
   "persistence:document": (agg) => !aggregateIsEventSourced(agg) && agg.savingShape === "document",
   "capability:versioned": hasCapability("versioned"),
   "capability:softDeletable": hasCapability("softDeletable"),
-  "capability:auditable": hasCapability("auditable"),
+  "capability:timestamped": hasCapability("timestamped"),
   "capability:tenantOwned": hasCapability("tenantOwned"),
   "capability:shareable": hasCapability("shareable"),
   "capability:provenanced": (agg) => agg.fields.some((f) => f.provenanced),

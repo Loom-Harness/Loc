@@ -209,7 +209,7 @@ export const messages = {
     `    migration "backfill-…" { <Aggregate>.<newField> = <value> }     // no — a new column, and this is what its existing rows get`,
   /** One line of `loom.migration-destructive` for a NOT NULL column a built-in
    *  CAPABILITY adds to an existing table, when Loom cannot know what the rows
-   *  already there should hold (`tenantOwned`'s tenant, `auditable`'s
+   *  already there should hold (`tenantOwned`'s tenant, `timestamped`'s
    *  creation stamps).  The author never spelled the column, so the line names
    *  the capability and the field and says why there is no automatic backfill
    *  (`softDeletable`'s flag has one and never reaches this). */
@@ -226,8 +226,10 @@ export const messages = {
     'A dropped table whose aggregate, workflow or projection was renamed or moved to another context keeps its rows with a migration-block table step: migration "…" { <Old> -> <New> } for a rename, migration "…" { <OldContext>.<Old> -> <NewContext>.<New> } for a move.',
   "loom.migration-destructive#capability-tenant-owned":
     "Loom cannot infer which tenant owns a row written before tenancy, and a wrong guess hands it to another tenant, so there is no automatic backfill.",
-  "loom.migration-destructive#capability-auditable":
-    "The real creation time and author of a row written before auditing are unknown, so there is no automatic backfill.",
+  "loom.migration-destructive#capability-timestamped":
+    "The real creation and update times of a row written before timestamping are unknown, so there is no automatic backfill.",
+  "loom.migration-destructive#capability-attributed":
+    "The real author of a row written before attribution is unknown, so there is no automatic backfill.",
   /** B-20b — a `unique (…)` index added to a table the baseline already has.
    *  Rows may already violate it, which fails the migration at boot and
    *  queues every later generation behind it.  Silenced by declaring a

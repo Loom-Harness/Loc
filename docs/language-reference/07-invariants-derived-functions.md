@@ -900,7 +900,7 @@ end
 ```
 ::: end
 
-The **ambient prelude** ([`../stdlib.md`](../stdlib.md) § Layer 1 — `isBlank`, `isPresent`, `truncate`, `clamp`, `percentOf`, `roundTo`, `isOverdue`, …) is exactly this mechanism: auto-injected expression-form top-level functions, callable with nothing imported; an uncalled one emits nothing, and a user-declared top-level function of the same name shadows it. (The capability mixins in `src/macros/prelude.ts` — `auditable`, `softDeletable`, … — are a different prelude; see [Capabilities](11-capabilities-filters-stamps.md).)
+The **ambient prelude** ([`../stdlib.md`](../stdlib.md) § Layer 1 — `isBlank`, `isPresent`, `truncate`, `clamp`, `percentOf`, `roundTo`, `isOverdue`, …) is exactly this mechanism: auto-injected expression-form top-level functions, callable with nothing imported; an uncalled one emits nothing, and a user-declared top-level function of the same name shadows it. (The capability mixins in `src/macros/prelude.ts` — `timestamped`, `softDeletable`, … — are a different prelude; see [Capabilities](11-capabilities-filters-stamps.md).)
 
 A `workflow` may also declare `function` members (both forms). They are emitted at module/static scope, so a body that reads the workflow's own state fields or `this` is `loom.workflow-function-uses-state` — pass the value in as a parameter. See [`../workflow.md`](../workflow.md).
 

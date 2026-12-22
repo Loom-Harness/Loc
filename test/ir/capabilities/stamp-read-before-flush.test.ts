@@ -22,7 +22,7 @@ describe("stamp-read-before-flush (capability-stamp-dedup §7)", () => {
     const msgs = await codes(`
       system Demo {
         subdomain M { context C {
-          aggregate Order is auditable {
+          aggregate Order is timestamped, attributed {
             code: string
             operation touch() requires this.updatedAt != now() { }
           }
@@ -38,7 +38,7 @@ describe("stamp-read-before-flush (capability-stamp-dedup §7)", () => {
     const msgs = await codes(`
       system Demo {
         subdomain M { context C {
-          aggregate Order is auditable {
+          aggregate Order is timestamped, attributed {
             code: string
             seenAt: datetime
             create open(c: string) { code := c  seenAt := this.createdAt }
@@ -54,7 +54,7 @@ describe("stamp-read-before-flush (capability-stamp-dedup §7)", () => {
     const msgs = await codes(`
       system Demo {
         subdomain M { context C {
-          aggregate Order is auditable {
+          aggregate Order is timestamped, attributed {
             code: string
             firstSeen: datetime
             operation mark() { firstSeen := this.createdAt }

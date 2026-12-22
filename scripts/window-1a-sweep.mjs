@@ -27,6 +27,7 @@
 //   union       #828            named union `A | B` → `A or B`
 //   repository  #7147           `` deleted; `R.verb(` → `A.verb(`
 //   serves-none #6228 row       backend deployable without `serves:` gains `serves: none`
+//   auditable   #7277           `is auditable` / `ignoring auditable` → `timestamped, attributed`
 //   sharing     #7197           `has shareable` → `has sharing`
 //   gates       #7657           a leading body `requires` run → header `requires` clauses;
 //                               `extern { requires e }` → `requires e extern;`
@@ -65,6 +66,7 @@ const ALL_PASSES = [
   "sharing",
   "gates",
   "disclosures",
+  "auditable",
 ];
 const ROWS = new Set((opt("rows") ?? ALL_PASSES.join(",")).split(","));
 for (const r of ROWS) if (!ALL_PASSES.includes(r)) throw new Error(`unknown pass ${r}`);
@@ -103,6 +105,8 @@ const BACKEND_PLATFORMS = new Set(["node", "dotnet", "elixir", "java", "python"]
 const KEEP_OLD_SPELLING = new Set([
   "test/language/validation/requires-in-body.test.ts",
   "test/language/validation/planned-builtin-names.test.ts",
+  "test/language/validation/removed-auditable.test.ts",
+  "test/system/diagnostic-firing-census.test.ts",
 ]);
 const git = (c) =>
   execSync(c, { cwd: ROOT, encoding: "utf8", maxBuffer: 1 << 28 })
@@ -467,6 +471,32 @@ function gatesPass(ast, text, edits, stats) {
   });
 }
 
+/** auditable: `is auditable` → `is timestamped, attributed`, and the same
+ *  split in an `ignoring` list.  A `capability auditable` the file declares
+ *  itself carries only the fields it writes, so it is reported, not moved. */
+const AUDITABLE_SPLIT = "timestamped, attributed";
+function auditablePass(ast, text, edits, stats) {
+  walk(ast, (n) => {
+    if (n.$type === "MacroCall" && n.name === "auditable") {
+      const s = n.$cstNode.offset;
+      edits.push({
+        start: s,
+        end: s + "auditable".length,
+        text: AUDITABLE_SPLIT,
+        pass: "auditable",
+      });
+      stats.auditable = (stats.auditable ?? 0) + 1;
+    }
+    if (!n.bypass?.includes("auditable")) return;
+    for (const leaf of CstUtils.streamCst(n.$cstNode)) {
+      if (leaf.isLeaf && leaf.text === "auditable") {
+        edits.push({ ...span(leaf), text: AUDITABLE_SPLIT, pass: "auditable" });
+        stats.auditable = (stats.auditable ?? 0) + 1;
+      }
+    }
+  });
+}
+
 /** A macro-call rename pass over a fixed old → new map. */
 function renamePass(map, pass) {
   return (ast, _text, edits, stats) => {
@@ -497,6 +527,7 @@ const PASS_FNS = {
   sharing: renamePass({ shareable: "sharing" }, "sharing"),
   gates: gatesPass,
   disclosures: renamePass(DISCLOSURE_RENAMES, "disclosures"),
+  auditable: auditablePass,
 };
 
 // ---------------------------------------------------------------- driver

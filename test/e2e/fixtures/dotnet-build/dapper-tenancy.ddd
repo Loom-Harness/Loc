@@ -22,7 +22,7 @@ system DapperTenant {
   subdomain Core {
     tenancy using Organization
     context Billing has handlers {
-      aggregate Invoice is tenantOwned, auditable has crud {
+      aggregate Invoice is tenantOwned, timestamped, attributed has crud {
         number:    string
         amountDue: int
       }

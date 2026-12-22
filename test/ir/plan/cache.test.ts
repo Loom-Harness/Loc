@@ -22,7 +22,7 @@ system C {
     context Main {
       aggregate Org has crud { name: string }
       aggregate Plan has crud { code: string }
-      aggregate Note is tenantOwned, auditable has crud {
+      aggregate Note is tenantOwned, timestamped, attributed has crud {
         body: string
         secret: string mask unless currentUser.role == manager
       }

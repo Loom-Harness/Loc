@@ -23,7 +23,7 @@ const MASKED = `system S {
   subdomain M {
     permissions { unmask }
     context C has handlers {
-      aggregate Employee audited is versioned, auditable {
+      aggregate Employee audited is versioned, timestamped, attributed {
         name: string
         salary: decimal mask unless currentUser.permissions.contains(permissions.unmask)
         create(name: string, salary: decimal) {

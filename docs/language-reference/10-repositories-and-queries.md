@@ -820,7 +820,7 @@ end
 ```
 ::: end
 
-Naming a capability the aggregate does not implement is `loom.filter-bypass-unknown-capability`; naming one that contributes no filter (`ignoring auditable`) is `loom.filter-bypass-no-filter`; an `ignoring` over a workflow or projection source has nothing to bypass (`loom.projection-workflow-source-ignoring-no-effect` / `loom.projection-source-ignoring-no-effect`). See [chapter 11](11-capabilities-filters-stamps.md) for the `filter` capability that produces these predicates.
+Naming a capability the aggregate does not implement is `loom.filter-bypass-unknown-capability`; naming one that contributes no filter (`ignoring timestamped`) is `loom.filter-bypass-no-filter`; an `ignoring` over a workflow or projection source has nothing to bypass (`loom.projection-workflow-source-ignoring-no-effect` / `loom.projection-source-ignoring-no-effect`). See [chapter 11](11-capabilities-filters-stamps.md) for the `filter` capability that produces these predicates.
 
 ## `projection` — the read model
 

@@ -156,13 +156,13 @@ describe("aggregateIsVersioned — the optimistic-concurrency marker", () => {
   it("is true alongside other capabilities", () => {
     expect(
       aggregateIsVersioned(
-        agg({ capabilities: ["auditable", "versioned", "tenantOwned"] } as never),
+        agg({ capabilities: ["timestamped", "versioned", "tenantOwned"] } as never),
       ),
     ).toBe(true);
   });
 
   it("is false for an aggregate with other capabilities but not this one", () => {
-    expect(aggregateIsVersioned(agg({ capabilities: ["auditable"] } as never))).toBe(false);
+    expect(aggregateIsVersioned(agg({ capabilities: ["timestamped"] } as never))).toBe(false);
   });
 
   it("is false for an EMPTY capability list", () => {

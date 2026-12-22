@@ -52,7 +52,7 @@ system S {
     context C has handlers {
       aggregate Org has crud { name: string }
       policy { write Org requires currentUser.role == admin }
-      aggregate Note audited is tenantOwned, auditable {
+      aggregate Note audited is tenantOwned, timestamped, attributed {
         body: string
         create(body: string) { body := body }
         operation file() { emit NoteFiled { note: id } }

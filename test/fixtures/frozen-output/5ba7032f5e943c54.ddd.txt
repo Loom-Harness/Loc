@@ -44,7 +44,7 @@ system AuditHistoryGuarded {
   subdomain Ops {
     permissions { manage }
     context Staff has handlers {
-      aggregate Employee audited is versioned, auditable {
+      aggregate Employee audited is versioned, timestamped, attributed {
         name: string
         salary: int mask unless currentUser.permissions.contains(permissions.manage)
         grade: int = 1

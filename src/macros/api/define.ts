@@ -194,7 +194,7 @@ export interface MacroDefinition<
   /** Host kind this macro attaches to. */
   target: T;
   /** Typed parameter declaration.  May be omitted for zero-arg
-   * macros like `auditable()`. */
+   * macros like `timestamped`. */
   params?: P;
   /** Optional human description, surfaced in hover/completion. */
   description?: string;

@@ -4,9 +4,11 @@
 
 import type { ValidationAcceptor } from "langium";
 import { diagMessage } from "../../diagnostics/messages.js";
+import { RETIRED_AUDITABLE } from "../../macros/expander.js";
 import {
   isAggregate,
   isAsTenantStmt,
+  isCapability,
   isColumnStep,
   isEventDecl,
   isHeaderItem,
@@ -105,6 +107,22 @@ export function checkRemovedForms(model: Model, accept: ValidationAcceptor): voi
         node,
         property: "cap",
         code: "loom.removed-implements",
+      });
+    }
+    // A declaration or an `ignoring` list naming the retired `auditable`
+    // capability; an application is refused by the macro expander.
+    if (isCapability(node) && node.name === RETIRED_AUDITABLE && node.$cstNode) {
+      accept("error", diagMessage("loom.removed-auditable", {}), {
+        node,
+        property: "name",
+        code: "loom.removed-auditable",
+      });
+    }
+    if ((node as { bypass?: string[] }).bypass?.includes(RETIRED_AUDITABLE)) {
+      accept("error", diagMessage("loom.removed-auditable", {}), {
+        node,
+        property: "bypass" as never,
+        code: "loom.removed-auditable",
       });
     }
     // `crossTenant` left the language: an aggregate or event outside a

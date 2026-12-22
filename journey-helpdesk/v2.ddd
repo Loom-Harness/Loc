@@ -87,7 +87,7 @@ system Helpdesk {
         unique (email)
       }
 
-      aggregate Ticket is auditable {
+      aggregate Ticket is timestamped, attributed {
         number: string
         subject: string
         description: string

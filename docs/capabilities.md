@@ -18,7 +18,9 @@ capability softDeletable {
 aggregate Order is softDeletable { subject: string }   // gains the field + filter
 ```
 
-`softDeletable`, `auditable`, `tenantOwned`, `tenantRegistry`, and `versioned`
+## Built-in capabilities
+
+`softDeletable`, `timestamped`, `attributed`, `tenantOwned`, `tenantRegistry`, and `versioned`
 ship **built in** (the toolchain prelude, `src/macros/prelude.ts`) — available by
 name with nothing declared.  `sharing` is not a capability: it is a macro that
 tags its host like one (see [Relationship to macros](#relationship-to-macros)). The `softDelete()`/`restore()` operations stay in the `softDelete`
@@ -30,17 +32,19 @@ stays a hard delete (the advisory `loom.crud-hard-delete` says so; see
 additionally requires a `tenancy using <Registry>` block — see
 [`tenancy.md`](tenancy.md).
 
-`auditable` **requires a principal**, for the same reason: it stamps
-`createdBy`/`updatedBy` from `currentUser`, so the system needs a `user { ... }`
-block and the hosting deployable needs `auth: required`. Without them there is
-nothing to stamp from and the model is rejected
-(`loom.stamp-principal-without-auth`):
+`timestamped` stamps `createdAt` / `updatedAt` and needs nothing.
+`attributed` stamps `createdBy` / `updatedBy` from `currentUser`, so it
+**requires a principal**: the system needs a `user { ... }` block and the hosting
+deployable needs `auth: required`. Without them there is nothing to stamp from and
+the model is rejected (`loom.stamp-principal-without-auth`). `auditable` is not a
+name in the language; writing it is an error (`loom.removed-auditable`) that names
+the two:
 
 ```ddd
 system Shop {
   user { id: string  email: string }                       // the principal …
   subdomain S { context S {
-    aggregate Widget is auditable has crud { code: string }
+    aggregate Widget is attributed has crud { code: string }
   } }
   deployable api { platform: node  contexts: [S]  …  auth: required  serves: none }   // … and auth
 }
@@ -373,11 +377,11 @@ aggregate Order {
 ```
 
 To apply stamps to some aggregates and not others, bundle them in a
-`capability` (the built-in `auditable` is exactly this) and opt in per
-aggregate with `is auditable`, which contributes the four audit fields
-(`createdAt`, `updatedAt`, `createdBy`, `updatedBy`) and both stamps — nothing
-is declared by hand. The principal-typed `createdBy` / `updatedBy` come only
-from `auditable`: a hand-written `createdBy: User id` does not resolve.
+`capability` (the built-ins `timestamped` and `attributed` are exactly this) and
+opt in per aggregate with `is timestamped, attributed`, which contributes the four
+fields (`createdAt`, `updatedAt`, `createdBy`, `updatedBy`) and both stamps —
+nothing is declared by hand. The principal-typed `createdBy` / `updatedBy` come
+only from `attributed`: a hand-written `createdBy: User id` does not resolve.
 
 ### Stamp targets are server-owned wire fields
 
@@ -596,7 +600,7 @@ The two mechanisms split by what they add:
 | Defined in | `capability Name { … }` (`.ddd`), or the prelude | TypeScript via `defineMacro` ([`macro-api.md`](macro-api.md)), or the stdlib |
 | `unfold` shows | the mixed-in fields, filter and stamps | the generated source |
 
-A `capability` subsumes the field/filter/stamp macros: `auditable`,
+A `capability` subsumes the field/filter/stamp macros: `timestamped`, `attributed`,
 `softDeletable`, `tenantOwned`, `tenantRegistry` and `versioned` are built-in
 capabilities, not macros.  Macros remain for **operations and structure** —
 `softDelete` (operations), `crud`, `scaffold*`.  See
@@ -640,10 +644,10 @@ at the aggregate with `loom.target-unsupported`:
 |---|---|
 | `persistedAs: eventLog` with `versioned` | refused on every backend (`#feature-composition-broken`). The stream is the concurrency control, and nothing folds the spliced `version`. |
 | `persistedAs: eventLog` with `softDeletable` | refused on every backend (`#feature-composition-broken`). No event-sourced read filters `isDeleted`. |
-| `persistedAs: eventLog` with `auditable` | refused by `loom.stamp-on-event-sourced-invalid`. |
+| `persistedAs: eventLog` with `timestamped` / `attributed` | refused by `loom.stamp-on-event-sourced-invalid`. |
 | `persistedAs: eventLog` with `tenantOwned` | supported, except on node's `persistence: mikroorm`: the stream carries its tenant as stored-event metadata ([`tenancy.md`](tenancy.md#event-sourced-aggregates--the-tenant-lives-on-the-stream)). |
 | `shape: document` with `softDeletable` | supported, except on elixir (`#feature-composition-broken`): the declared create there demands `isDeleted`. |
-| `persistedAs: eventLog` / `shape: document` with a `provenanced` field; `shape: document` with `auditable`; `auditable` or a `provenanced` field anywhere in a hierarchy; `softDeletable` on an abstract base | refused on every backend (`#feature-composition-unwitnessed`): no behavioural fixture runs the pair yet. |
+| `persistedAs: eventLog` / `shape: document` with a `provenanced` field; `shape: document` with `timestamped` / `attributed`; `timestamped` / `attributed` or a `provenanced` field anywhere in a hierarchy; `softDeletable` on an abstract base | refused on every backend (`#feature-composition-unwitnessed`): no behavioural fixture runs the pair yet. |
 
 Every other pair of these axes is supported on all five backends.
 

@@ -370,7 +370,7 @@ such flag.
   | `softDeletable` | `is_deleted` | `false`, unambiguously (no row was ever soft-deleted before the capability) | added `DEFAULT false`, the default dropped in the same migration, as a field default (above). No flag, no block |
   | `versioned` | `row_version` | `1` | a real `DEFAULT 1` column, never blocking |
   | `tenantOwned` | `tenant_id` | unknown: which tenant owns a pre-tenancy row is a business fact, and a wrong guess leaks it | **refused**, with a line naming the capability and why |
-  | `auditable` | `created_at`/`updated_at`/`created_by`/`updated_by` | unknown: the real creation time and author are lost | **refused**, same |
+  | `timestamped` / `attributed` | `created_at`/`updated_at` / `created_by`/`updated_by` | unknown: the real times and author are lost | **refused**, same |
 
   The nullable one (`deleted_at`) needs nothing. A declared
   `migration "…" { Agg.field := <value> }` block still wins over the automatic
@@ -1861,7 +1861,7 @@ how the elixir migration emitter *renders* that column type, so:
   ```
 
   for every declared `datetime` column (the stamped `created_at` / `updated_at`
-  of an `auditable` aggregate included), the `at` of `audit_records` and
+  of a `timestamped` aggregate included), the `at` of `audit_records` and
   `provenance_records`, and the event-log `occurred_at`. Loom
   emits no such step: a type change that does not move the IR is invisible to
   the diff that would have to produce it — the same limit the RS-37 note above

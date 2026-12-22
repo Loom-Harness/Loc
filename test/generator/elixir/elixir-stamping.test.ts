@@ -35,13 +35,13 @@ const NON_PRINCIPAL = `system ST {
   deployable api1 { platform: elixir design: coreComponents, contexts: [Shop], dataSources: [st], serves: A, port: 8081 }
 }`;
 
-// Principal stamps (`is auditable` → createdBy/updatedBy := currentUser) on an
+// Principal stamps (`is timestamped, attributed` → createdBy/updatedBy := currentUser) on an
 // auth deployable with a system `user { id: guid }` block.
 const PRINCIPAL = `system PS {
   user { id: guid  name: string }
   subdomain D {
     context Shop has handlers {
-      aggregate Order is auditable has crud { code: string }
+      aggregate Order is timestamped, attributed has crud { code: string }
     }
   }
   api A has routes(of: D)

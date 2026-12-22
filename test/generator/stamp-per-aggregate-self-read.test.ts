@@ -32,7 +32,7 @@ const source = (platform: string, shape = ""): string => `system Desk {
         author: string managed
         stamp onCreate { author := currentUser.id }
       }
-      aggregate Ticket has crud is auditable {
+      aggregate Ticket has crud is timestamped, attributed {
         subject: string
         priority: Priority = Low
         dueAt: datetime managed

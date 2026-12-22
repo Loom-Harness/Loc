@@ -37,7 +37,7 @@ import {
  * The two `writable*Fields` helpers AND together two filters (see
  * `src/macros/api/factories.ts`):
  *   1. Excludes fields contributed by another macro (origin-tag
- *      check) — catches `createdAt` from `auditable`, `isDeleted`
+ *      check) — catches `createdAt` from `timestamped` / `attributed`, `isDeleted`
  *      from `softDeletable`, etc., regardless of access modifier.
  *   2. Excludes fields whose `access` modifier puts them outside the
  *      payload (`managed`, `token`, `internal`; update additionally

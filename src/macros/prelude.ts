@@ -18,8 +18,7 @@
 // not resolve" error.
 //
 // Pure-mixin only (fields + filter + stamp) — operations/structure stay macros.
-// `auditable` collapses the former `auditable` (fields) + `audit` (stamps) macro
-// pair into one co-located declaration.
+// Each co-locates the fields it adds with the stamps and filters over them.
 
 import type { Capability, CapabilityMember, Expression } from "../language/generated/ast.js";
 import { AUDIT_ENTRY_AGGREGATE } from "../util/builtin-type-names.js";
@@ -61,26 +60,35 @@ function capability(name: string, members: CapabilityMember[]): Capability {
   return cap;
 }
 
-/** `capability auditable { createdAt/updatedAt/createdBy/updatedBy (managed) +
- * onCreate/onUpdate stamps }` — the typed successor to the former
- * `auditable` (fields) + `audit` (stamps) macro pair. */
-function buildAuditable(): Capability {
-  return capability("auditable", [
+/** `capability timestamped { createdAt/updatedAt (managed) + onCreate/onUpdate
+ * stamps }` — when the row was written.  Needs no principal. */
+function buildTimestamped(): Capability {
+  return capability("timestamped", [
     field("createdAt", primType("datetime"), { access: "managed" }),
     field("updatedAt", primType("datetime"), { access: "managed" }),
+    ...contextStamp({
+      onCreate: [
+        { field: "createdAt", value: nowExpr() },
+        { field: "updatedAt", value: nowExpr() },
+      ],
+      onUpdate: [{ field: "updatedAt", value: nowExpr() }],
+    }),
+  ] as CapabilityMember[]);
+}
+
+/** `capability attributed { createdBy/updatedBy (managed) + onCreate/onUpdate
+ * stamps }` — who wrote the row.  Needs a principal
+ * (`loom.stamp-principal-without-auth`). */
+function buildAttributed(): Capability {
+  return capability("attributed", [
     field("createdBy", idRef(PRINCIPAL_TYPE_NAME), { access: "managed" }),
     field("updatedBy", idRef(PRINCIPAL_TYPE_NAME), { access: "managed" }),
     ...contextStamp({
       onCreate: [
-        { field: "createdAt", value: nowExpr() },
         { field: "createdBy", value: nameRef("currentUser") },
-        { field: "updatedAt", value: nowExpr() },
         { field: "updatedBy", value: nameRef("currentUser") },
       ],
-      onUpdate: [
-        { field: "updatedAt", value: nowExpr() },
-        { field: "updatedBy", value: nameRef("currentUser") },
-      ],
+      onUpdate: [{ field: "updatedBy", value: nameRef("currentUser") }],
     }),
   ] as CapabilityMember[]);
 }
@@ -99,7 +107,7 @@ function buildSoftDeletable(): Capability {
 
 /** `capability tenantOwned { tenantId (internal) + onCreate stamp from the
  * operating org + filter this.tenantId == organizationContext.org }` — the
- * tenant-data marker.  Combines `auditable`'s principal-stamp shape with
+ * tenant-data marker.  Combines `attributed`'s principal-stamp shape with
  * `softDeletable`'s filter shape: every read is scoped to the org the request
  * operates in, every create is stamped with it, and `internal` keeps `tenantId`
  * out of client create/update inputs.  Rows carry `tenantId` only
@@ -246,7 +254,8 @@ let _cache: Map<string, Capability> | undefined;
 export function builtinCapabilities(): Map<string, Capability> {
   if (!_cache) {
     _cache = new Map([
-      ["auditable", buildAuditable()],
+      ["timestamped", buildTimestamped()],
+      ["attributed", buildAttributed()],
       ["softDeletable", buildSoftDeletable()],
       ["tenantOwned", buildTenantOwned()],
       ["tenantRegistry", buildTenantRegistry()],

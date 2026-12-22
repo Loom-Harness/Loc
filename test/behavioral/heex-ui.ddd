@@ -70,7 +70,7 @@ system HeexUiSystem {
       // role — and stores what it showed (D-FORM-PREFILL).  `auditable`
       // stamps `createdBy` from the principal, so the LiveView create has to
       // hand the context its session principal even though no gate reads it.
-      aggregate Meter is auditable has crud {
+      aggregate Meter is timestamped, attributed has crud {
         reading: int
         fee: money
         spare: int?

@@ -3,7 +3,7 @@ system W {
   user { id: string  role: string }
   subdomain S { context C has handlers {
     enum Priority { Low, High }
-    aggregate Ticket is auditable {
+    aggregate Ticket is timestamped, attributed {
       subject: string
       priority: Priority
       dueAt: datetime managed

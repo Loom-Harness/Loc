@@ -81,7 +81,7 @@ describe("crud stdlib macro", () => {
     const { model, errors } = await parseString(
       wrap(`
         subdomain M { context C {
-          aggregate Order is auditable has crud {
+          aggregate Order is timestamped, attributed has crud {
             subject: string
             amount: decimal
           }

@@ -28,14 +28,14 @@ subdomain People {
   }
 
   // Audit + soft-delete are built-in capabilities applied per aggregate:
-  // `auditable` co-locates the audit columns + stamps; `softDeletable` the
+  // `timestamped` / `attributed` co-locate the audit columns + stamps; `softDeletable` the
   // soft-delete columns + read filter; the `softDelete` macro adds the
   // softDelete()/restore() operations.
   context People {
 
     enum EmployeeStatus { Active, OnLeave, Terminated }
 
-    aggregate Department is auditable, softDeletable, tenantScoped has softDelete {
+    aggregate Department is timestamped, attributed, softDeletable, tenantScoped has softDelete {
       tenantId: string
       code: string
       name: string check departmentNameIsRequired: name.trim().length > 0
@@ -43,7 +43,7 @@ subdomain People {
       derived display: string = name
     }
 
-    aggregate Employee is auditable, softDeletable, tenantScoped has softDelete {
+    aggregate Employee is timestamped, attributed, softDeletable, tenantScoped has softDelete {
       tenantId: string
       name: PersonName
       email: string sensitive(pii) check emailMustBeValid: email.matches("^[^@]+@[^@]+\\.[^@]+$") mask unless currentUser.role == hr

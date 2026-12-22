@@ -414,7 +414,7 @@ export const FEATURE_AXES = {
   capability: [
     "versioned",
     "softDeletable",
-    "auditable",
+    "timestamped",
     "tenantOwned",
     "provenanced",
     "shareable",
@@ -597,7 +597,7 @@ const SHARE_RULES_ON_HIERARCHY: CompositionVerdict = {
 const COMMON_COMPOSITIONS: Readonly<Record<FeatureTuple, CompositionVerdict>> = {
   "persistence:state+capability:versioned": witnessed("core-domain"),
   "persistence:state+capability:softDeletable": witnessed("tph-crossings"),
-  "persistence:state+capability:auditable": witnessed("stamps"),
+  "persistence:state+capability:timestamped": witnessed("stamps"),
   "persistence:state+capability:tenantOwned": witnessed("inheritance-read-restrictions"),
   "persistence:state+capability:provenanced": witnessed("if-branch-shapes"),
   // The stream is the concurrency control: no backend folds or bumps the
@@ -607,7 +607,7 @@ const COMMON_COMPOSITIONS: Readonly<Record<FeatureTuple, CompositionVerdict>> = 
   // No event-sourced repository reads `isDeleted`: a deleted stream stays
   // readable by id, in the list and through every find.
   "persistence:eventLog+capability:softDeletable": BROKEN,
-  "persistence:eventLog+capability:auditable": STAMP_ON_EVENT_SOURCED,
+  "persistence:eventLog+capability:timestamped": STAMP_ON_EVENT_SOURCED,
   // The stream carries its tenant as event metadata.
   "persistence:eventLog+capability:tenantOwned": {
     verdict: "supported",
@@ -624,7 +624,7 @@ const COMMON_COMPOSITIONS: Readonly<Record<FeatureTuple, CompositionVerdict>> = 
   "persistence:document+capability:shareable": SHARE_RULES_UNRENDERED,
   "persistence:document+capability:versioned": witnessed("paged-nonrelational"),
   "persistence:document+capability:softDeletable": witnessed("find-bypass"),
-  "persistence:document+capability:auditable": UNWITNESSED,
+  "persistence:document+capability:timestamped": UNWITNESSED,
   "persistence:document+capability:tenantOwned": witnessed("policy-document"),
   "persistence:document+capability:provenanced": UNWITNESSED,
   "capability:versioned+inheritance:tph-base": witnessed("inheritance"),
@@ -635,10 +635,10 @@ const COMMON_COMPOSITIONS: Readonly<Record<FeatureTuple, CompositionVerdict>> = 
   "capability:softDeletable+inheritance:tph-subtype": witnessed("tph-crossings"),
   "capability:softDeletable+inheritance:tpc-base": UNWITNESSED,
   "capability:softDeletable+inheritance:tpc-subtype": witnessed("inheritance-read-restrictions"),
-  "capability:auditable+inheritance:tph-base": UNWITNESSED,
-  "capability:auditable+inheritance:tph-subtype": UNWITNESSED,
-  "capability:auditable+inheritance:tpc-base": UNWITNESSED,
-  "capability:auditable+inheritance:tpc-subtype": UNWITNESSED,
+  "capability:timestamped+inheritance:tph-base": UNWITNESSED,
+  "capability:timestamped+inheritance:tph-subtype": UNWITNESSED,
+  "capability:timestamped+inheritance:tpc-base": UNWITNESSED,
+  "capability:timestamped+inheritance:tpc-subtype": UNWITNESSED,
   "capability:tenantOwned+inheritance:tph-base": witnessed("inheritance-read-restrictions"),
   "capability:tenantOwned+inheritance:tph-subtype": witnessed("inheritance-read-restrictions"),
   "capability:tenantOwned+inheritance:tpc-base": witnessed("inheritance-read-restrictions"),

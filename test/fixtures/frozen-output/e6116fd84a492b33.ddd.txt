@@ -8,7 +8,7 @@ system PS {
       policy { write Org requires currentUser.isSystem }
     }
     context Shop {
-      aggregate Thing is tenantOwned, auditable has crud {
+      aggregate Thing is tenantOwned, timestamped, attributed has crud {
         name: string
         derived display: string = name
       }

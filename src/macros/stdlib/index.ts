@@ -41,9 +41,8 @@ let _loaded = false;
 export function loadStdlibMacros(): void {
   if (_loaded) return;
   _loaded = true;
-  // Audit is now the built-in `capability auditable` (src/macros/prelude.ts) —
-  // the former audit/auditable/auditedByDefault macros were removed in the
-  // typed-capabilities migration.
+  // The audit columns are the built-in capabilities `timestamped` and
+  // `attributed` (src/macros/prelude.ts), not macros.
   // Soft-delete: state + filter is the built-in `capability softDeletable`
   // (src/macros/prelude.ts); `softDelete` (ops) + `softDeleteByDefault` stay
   // macros.  The former `softDeletable` (state) + `softDelete` (context filter)

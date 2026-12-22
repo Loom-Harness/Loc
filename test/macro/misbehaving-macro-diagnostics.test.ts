@@ -116,7 +116,7 @@ system S {
   user { id: string  role: string }
   subdomain Sub {
     context C {
-      aggregate Thing is auditable {
+      aggregate Thing is timestamped, attributed {
         name: string
       }
     }

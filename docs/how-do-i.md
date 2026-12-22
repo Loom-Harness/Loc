@@ -47,7 +47,7 @@ toolchain does today.
 | Hide a field from some roles | `mask unless` | [`auth.md`](auth.md) |
 | Keep each customer's data apart | `tenancy using …` and `tenantOwned` | [`tenancy.md`](tenancy.md) |
 | Model organisations and switch between them | The flat tenant registry and `organizationContext` | [`tenancy.md`](tenancy.md) |
-| Record who changed what | `auditable` | [`audit.md`](audit.md) |
+| Record who changed what | `attributed` | [`audit.md`](audit.md) |
 | Delete without losing the row | `softDeletable` | [`capabilities.md`](capabilities.md) |
 
 ## The outside world

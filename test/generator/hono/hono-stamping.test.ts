@@ -114,7 +114,7 @@ const MIXED_SRC = `system MixedStamp {
       }
     }
     context Journal has handlers {
-      aggregate Note is auditable has crud {
+      aggregate Note is timestamped, attributed has crud {
         body: string
       }
     }

@@ -319,7 +319,7 @@ system Acme {
     // \`getHandler\` + \`getRoute\` serve \`GET /api/orders/by_code?code=\`,
     // the callee-side read the write test below verifies through.
     context Orders has handlers, getHandler(of: ByCode) {
-      aggregate Order is auditable has crud {
+      aggregate Order is timestamped, attributed has crud {
         code: string
         status: string
       }

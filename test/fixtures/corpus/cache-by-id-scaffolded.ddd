@@ -36,7 +36,7 @@ system CacheByIdScaffolded {
           name := to
         }
       }
-      aggregate Note is tenantOwned, auditable has crud {
+      aggregate Note is tenantOwned, timestamped, attributed has crud {
         body: string
       }
       workflow relabel {

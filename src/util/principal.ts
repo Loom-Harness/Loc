@@ -4,7 +4,7 @@
 // declaration, so no `UserId` strong-id class is ever emitted and its id is
 // whatever scalar the `user { id: <type> }` block declares.  Every generator
 // names the projected principal record `User` (see the dotnet/java auth emits),
-// and the built-in `auditable` capability references the principal id as
+// and the built-in `attributed` capability references the principal id as
 // `User id` — both go through this single name so a reference to the principal
 // stays distinguishable from a (hypothetical) domain aggregate of the same name.
 
@@ -143,7 +143,7 @@ export function principalIdField(
 /** Does `targetName` — the target of an `X id` reference — name the
  *  authentication PRINCIPAL rather than a domain aggregate?
  *
- *  `auditable`'s `createdBy`/`updatedBy: User id` reference the principal,
+ *  `timestamped` / `attributed`'s `createdBy`/`updatedBy: User id` reference the principal,
  *  which has NO `aggregate User` declaration.  Lowering normally collapses
  *  such a reference to the principal's declared id scalar
  *  (`lowerBase`'s `PRINCIPAL_TYPE_NAME` arm), but only when the system

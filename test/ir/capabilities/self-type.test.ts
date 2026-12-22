@@ -86,14 +86,19 @@ describe("capability membership (AggregateIR.capabilities)", () => {
     const ir = await buildLoomModel(`
       capability trashable { isDeleted: bool  filter !this.isDeleted }
       system D { subdomain M { context C {
-        aggregate Order is auditable, trashable { subject: string }
+        aggregate Order is timestamped, attributed, trashable { subject: string }
         aggregate Doc is trashable { subject: string }
         aggregate Plain { subject: string }
       }}}
     `);
     // Versioning is default-on (M-T3.4): every aggregate also carries the
     // auto-applied `versioned` capability, sorted into the membership list.
-    expect(findAgg(ir, "Order").capabilities).toEqual(["auditable", "trashable", "versioned"]);
+    expect(findAgg(ir, "Order").capabilities).toEqual([
+      "attributed",
+      "timestamped",
+      "trashable",
+      "versioned",
+    ]);
     expect(findAgg(ir, "Doc").capabilities).toEqual(["trashable", "versioned"]);
     expect(findAgg(ir, "Plain").capabilities).toEqual(["versioned"]);
   });

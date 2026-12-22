@@ -205,11 +205,11 @@ const GUARD_FAMILIES: readonly string[] = ["java", "dotnet", "node", "python", "
  *
  *  Shared by BOTH rules in this file.  The stamp arm used
  *  `exprUsesCurrentUser` (the resolved spelling only) and so had the same
- *  blind spot, in its worst case: `auditable` with no `user {}` block at all
+ *  blind spot, in its worst case: `timestamped` / `attributed` with no `user {}` block at all
  *  passed validation and emitted a Hono backend with 19 `tsc` errors (TS2304
  *  on an undefined `currentUser`, plus a phantom `Ids.UserId` that
  *  `domain/ids.ts` never exports), while the strictly BETTER model —
- *  `auditable` + `user {}` + no `auth: required` — was correctly rejected.
+ *  `timestamped` / `attributed` + `user {}` + no `auth: required` — was correctly rejected.
  *  Adding auth configuration turned a clean parse into an error.  One
  *  predicate for both arms is what keeps that from drifting apart again. */
 

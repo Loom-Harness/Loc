@@ -728,7 +728,7 @@ system SaaSOvation {
       event ProductReleaseScheduled is tenantOwned { product: Product id, release: Release id, name: string, description: string, begins: datetime, ends: datetime }
       event ProductSprintScheduled is tenantOwned { product: Product id, sprint: Sprint id, name: string, goals: string, begins: datetime, ends: datetime }
 
-      aggregate Product is tenantOwned, versioned, auditable {
+      aggregate Product is tenantOwned, versioned, timestamped, attributed {
         name: string check nameMustBeProvidedAndAtMost100: name.trim().length > 0 && name.length <= 100
         description: string check descriptionMustBeProvidedAndAtMost500: description.trim().length > 0 && description.length <= 500
         // "The productOwner must have the same tenant." — reference admission.
@@ -834,7 +834,7 @@ system SaaSOvation {
       event TaskStatusChanged is tenantOwned { backlogItem: BacklogItem id, task: string, status: TaskStatus }
       event TaskHoursRemainingEstimated is tenantOwned { backlogItem: BacklogItem id, task: string, hoursRemaining: int }
 
-      aggregate BacklogItem is tenantOwned, versioned, auditable {
+      aggregate BacklogItem is tenantOwned, versioned, timestamped, attributed {
         product: Product id immutable
         summary: string check summaryMustBeProvidedAndAtMost100: summary.trim().length > 0 && summary.length <= 100
         story: string? check storyAtMost65000: story == null || story.length <= 65000

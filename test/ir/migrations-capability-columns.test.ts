@@ -113,16 +113,20 @@ describe("a capability added to a populated table", () => {
     expect(e.message).toContain("cannot infer which tenant owns a row");
   });
 
-  it("auditable: still refused — an existing row's creation time and author are unknown", async () => {
+  it("timestamped / attributed: still refused — an existing row's times and author are unknown", async () => {
     const e = await refusal(
       src("has crud", { auth: true }),
-      src("is auditable, has crud", { auth: true }),
+      src("is timestamped, attributed, has crud", { auth: true }),
     );
     expect(e.code).toBe("loom.migration-destructive");
     expect(e.message).toContain(
-      "accounts.created_by NOT NULL (no default) — contributed by `is auditable`",
+      "accounts.created_at NOT NULL (no default) — contributed by `is timestamped`",
     );
-    expect(e.message).toContain("creation time and author");
+    expect(e.message).toContain("creation and update times");
+    expect(e.message).toContain(
+      "accounts.created_by NOT NULL (no default) — contributed by `is attributed`",
+    );
+    expect(e.message).toContain("real author");
   });
 });
 

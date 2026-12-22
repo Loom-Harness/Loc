@@ -240,13 +240,13 @@ describe("macro-call composition: `*ByDefault` context macros", () => {
     );
   });
 
-  it("context-level `is auditable` fans the capability (fields + stamps) to every aggregate", async () => {
+  it("context-level `is timestamped, attributed` fans the capability (fields + stamps) to every aggregate", async () => {
     // Typed-capabilities Phase 3: the built-in `auditable` capability applied at
     // context scope replaces the former `auditedByDefault` macro.
     const ir = await buildHostedModel(`
       system Demo {
         user { id: string  role: string }
-        subdomain M { context C is auditable {
+        subdomain M { context C is timestamped, attributed {
           aggregate Order { subject: string }
           aggregate Customer { name: string }
         }}

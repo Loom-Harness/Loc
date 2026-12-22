@@ -933,7 +933,7 @@ access.  Reference-collection fields (`T id[]`) are persisted via a
 join table and follow the default.
 
 The macro stdlib uses these modifiers to scope its emissions:
-`auditable` declares `createdAt`/`updatedAt` as `managed`,
+`timestamped` declares `createdAt`/`updatedAt` as `managed`,
 `softDeletable` declares `isDeleted` as `internal`.  The
 `writableUpdateFields` macro helper consumes the modifier matrix
 when synthesising `crud`'s `update` operation — see
@@ -1985,7 +1985,7 @@ table above is what a verb *lowers to*, not a promise that the route is
 there: `POST /<plural>` appears only when the aggregate declares a
 canonical `create` (by hand or via `has crud`), `DELETE /{id}` only
 when it declares an unnamed `destroy`, `GET /<plural>/{id}/history` only
-when it is `auditable` (a compiler-synthesized retrieval has no route of its
+when it is `timestamped` (a compiler-synthesized retrieval has no route of its
 own).  Calling a verb whose route the
 model does not emit is `loom.e2e-unrouted-verb` — a phase-⑦ error naming
 the aggregate, the verb and the fix.  The check resolves each verb against

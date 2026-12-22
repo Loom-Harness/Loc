@@ -549,7 +549,7 @@ export const messages = {
     })[String(p.kind)] ?? String(p.kind),
   "loom.policy-own-no-creator": (p: { source: unknown; aggregate: unknown }) =>
     `\`${p.source}\`: 'own' admits the rows the caller created, but '${p.aggregate}' records no ` +
-    `creator.  Add \`is auditable\` (its \`createdBy\` is stamped from the principal).`,
+    `creator.  Add \`is attributed\` (its \`createdBy\` is stamped from the principal).`,
   "loom.policy-scope-inheritance-unsupported": (p: { source: unknown; aggregate: unknown }) =>
     `\`${p.source}\`: '${p.aggregate}' is part of an inheritance hierarchy, whose read scope is ` +
     `hosted on the hierarchy root; row rules, \`own\` and \`when\` are not composed there.  ` +

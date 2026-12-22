@@ -1209,7 +1209,7 @@ system S {
     queryHandler Q(id: Order id): bool { let o = Order.get(id)  let k = 1  return can k.close(1) }
   } }
 }`,
-  "loom.capability-host-invalid": uiWith("auditable", "is"),
+  "loom.capability-host-invalid": uiWith("timestamped", "is"),
   "loom.capability-shadowed-by-macro": `
 capability crud { note: string }
 system S { subdomain M { context C has handlers {
@@ -4219,6 +4219,11 @@ system S {
     }
   }
 }`,
+  // The retired name is the point of this fixture, so keep it as written.
+  "loom.removed-auditable":
+    "system S { subdomain M { context C {\n" +
+    "  aggregate Order is auditable { code: string }\n} } }",
+
   // Written with `=` on purpose: this fixture proves the old backfill spelling is refused.
   "loom.removed-backfill-equals":
     "system S { subdomain M { context C {\n" +

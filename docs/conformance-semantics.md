@@ -103,7 +103,7 @@ the conforming backends, and the fix that established it.
 - **Guarantee.** Framework/storage bookkeeping — `inserted_at`/`updated_at`,
   soft-delete flags, internal jsonb envelopes — never appears in a response
   unless it is a **declared** field. The response key-set equals `wireShape`.
-- **Trigger.** Any read of a `softDeletable`/`auditable` aggregate, or any
+- **Trigger.** Any read of a `softDeletable`/`timestamped` aggregate, or any
   backend whose ORM auto-stamps timestamps.
 - **Observable.** `GET` returns exactly the `wireShape` keys — no
   `inserted_at`, no `updated_at`.

@@ -80,7 +80,7 @@ Every heavy gate — the runtime/boot e2e suites, the deploy build — was a
 
    Measured in #2397: **all 27 path-filtered gates omitted `src/macros/**` and
    `src/util/**`**; 26 omitted `src/language/**`, 23 `src/system/**`, 19
-   `src/ir/**`. So a change to `src/macros/prelude.ts` — where the `auditable`,
+   `src/ir/**`. So a change to `src/macros/prelude.ts` — where the `timestamped`,
    `tenantOwned`, `versioned` and `tenantRegistry` capabilities are defined —
    triggered none of them, as did a change to `src/util/naming.ts` or
    `src/util/code-builder.ts`, both imported by every emitter on every backend.

@@ -94,7 +94,7 @@ system TS {
   });
 
   it("collects EVERY create rule when two capabilities each contribute one", async () => {
-    // `contextStamps` composes ADDITIVELY: `is tenantOwned, auditable` puts
+    // `contextStamps` composes ADDITIVELY: `is tenantOwned, timestamped, attributed` puts
     // TWO `create` rules on the aggregate.  The interceptor used to read them
     // with `.find()`, keeping whichever capability lowered first and silently
     // dropping the rest — so `createdAt`/`createdBy` were never stamped and
@@ -112,7 +112,7 @@ system PS {
       policy { write Org requires currentUser.isSystem }
     }
     context Shop has handlers {
-      aggregate Thing is tenantOwned, auditable has crud {
+      aggregate Thing is tenantOwned, timestamped, attributed has crud {
         name: string
         derived display: string = name
       }

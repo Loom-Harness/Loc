@@ -1372,8 +1372,8 @@ SavingShape returns string:
 // macros, with their arguments.  Items come in any order, either word may
 // repeat, and a bare name after a comma continues the previous word:
 //
-//   aggregate Note is tenantOwned, auditable has crud(requires: P), softDelete(requires: P) { … }
-//   aggregate Note is tenantOwned, is auditable, has crud(requires: P) { … }
+//   aggregate Note is tenantOwned, timestamped, attributed has crud(requires: P), softDelete(requires: P) { … }
+//   aggregate Note is tenantOwned, is timestamped, attributed, has crud(requires: P) { … }
 //
 // Macro names resolve against a TS-side registry loaded from the toolchain
 // stdlib and from project-local `.loom/macros/*.ts` modules; capability names

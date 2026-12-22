@@ -63,7 +63,7 @@ import { walkExprDeep } from "./walk.js";
  *  then spells `allow local on X` for everyone else. */
 const RUNG_KEEPS_LOCAL_FALLBACK = true;
 
-/** The creator column `own` compares — `auditable`'s `createdBy`. */
+/** The creator column `own` compares — `attributed`'s `createdBy`. */
 export const OWN_CREATOR_FIELD = "createdBy";
 
 const BOOL: TypeIR = { kind: "primitive", name: "bool" };

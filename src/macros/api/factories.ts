@@ -306,7 +306,7 @@ export function namedType(
  * `opts.access` sets the field's role for input-shaping and API
  * exposure (see `FieldAccess` in `src/language/ddd.langium` and the
  * resolution rules in `src/ir/enrich/enrichments.ts`).  Trait macros that
- * contribute server-owned fields should set this — e.g. `auditable`
+ * contribute server-owned fields should set this — e.g. `timestamped` / `attributed`
  * passes `access: "managed"` for `createdAt`/`updatedAt`; `softDeletable`
  * passes `access: "internal"` for `isDeleted`. */
 export function field(

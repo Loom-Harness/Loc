@@ -87,7 +87,7 @@ system Billder {
   context). The registry is not tenant data, so it lives in a context without
   `has multitenancy` (`loom.tenancy-registry-marked` otherwise).
 - **`is tenantOwned`** — a built-in prelude capability
-  (`src/macros/prelude.ts`, next to `auditable` / `softDeletable`). Unfold it
+  (`src/macros/prelude.ts`, next to `timestamped` / `softDeletable`). Unfold it
   and you get exactly:
 
   ```ddd
@@ -1063,7 +1063,7 @@ Reach = the union of the levels whose `when` admits the caller, else `local`
 - **`local`** — the caller's operating org, `tenant_id = organizationContext.org`:
   the reach of an aggregate no level rule names.
 - **`own`** — the rows of the caller's org the caller created: `local` AND
-  `createdBy = currentUser.id`. It needs a creator column — `is auditable`.
+  `createdBy = currentUser.id`. It needs a creator column — `is attributed`.
 - **`allow <level> on X [as x] [when <cond>] [where <predicate>]`** gives the
   callers `<cond>` admits that level, narrowed to the rows `<predicate>`
   admits. `<cond>` is decided per caller before the query: it compares
@@ -1180,7 +1180,7 @@ context Catalog {
     destroy { }
   }
   aggregate Product is tenantOwned has crud { name: string  category: Category id }
-  aggregate Note is tenantOwned, auditable has crud { body: string }
+  aggregate Note is tenantOwned, timestamped, attributed has crud { body: string }
 
   policy GranteeIsMe(s: CategoryShare): bool = s.grantee == currentUser.tenantId
   policy SharedWithMe(p: Product): bool =

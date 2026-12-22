@@ -122,7 +122,7 @@ system MyMeetings {
       // ---------------------------------------------------------------- Member
       // Upstream: created from UserAccess' NewUserRegistered.  With OIDC there is
       // no registration event; a member profile is created by the user.
-      aggregate Member is auditable {
+      aggregate Member is timestamped, attributed {
         login: string
         email: string
         firstName: string
@@ -135,7 +135,7 @@ system MyMeetings {
       }
 
       // ------------------------------------------------- MeetingGroupProposal
-      aggregate MeetingGroupProposal is auditable {
+      aggregate MeetingGroupProposal is timestamped, attributed {
         name: string
         description: string
         location: GroupLocation
@@ -162,7 +162,7 @@ system MyMeetings {
       // Upstream holds the members as parts.  Every other aggregate asks "is the
       // caller an (organizing) member?", and a gate can only ask that of a row
       // (`exists` does not look into parts), so a membership is its own aggregate.
-      aggregate MeetingGroup is auditable {
+      aggregate MeetingGroup is timestamped, attributed {
         proposal: MeetingGroupProposal id immutable
         name: string
         description: string
@@ -190,7 +190,7 @@ system MyMeetings {
       // One row per (group, member): a leave flips it, a re-join reactivates it.
       // MeetingGroupMemberCannotBeAddedTwiceRule is the unique index plus the
       // `when !isActive` gate on rejoin.
-      aggregate MeetingGroupMember is auditable {
+      aggregate MeetingGroupMember is timestamped, attributed {
         group: MeetingGroup id immutable
         member: Member id immutable
         role: GroupMemberRole managed = Member
@@ -221,7 +221,7 @@ system MyMeetings {
       }
 
       // -------------------------------------------------------------- Meeting
-      aggregate Meeting is auditable, versioned {
+      aggregate Meeting is timestamped, attributed, versioned {
         meetingGroup: MeetingGroup id immutable
         title: string immutable
         term: MeetingTerm immutable
@@ -504,7 +504,7 @@ system MyMeetings {
       }
 
       // ------------------------------------------------------- MeetingComment
-      aggregate MeetingComment is auditable {
+      aggregate MeetingComment is timestamped, attributed {
         meeting: Meeting id immutable
         author: Member id immutable
         inReplyTo: MeetingComment id? immutable

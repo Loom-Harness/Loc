@@ -566,7 +566,7 @@ describe("cross-pack spacing contract", () => {
             markup,
           ) || /\.app-table-scroll\s*\{[^}]*overflow-x:\s*auto/.test(css);
         // A library element that scrolls on the pack's behalf counts, and is
-        // named here so the claim is auditable rather than implicit.
+        // named here so the claim is timestamped, attributed rather than implicit.
         const libraryWrapper =
           /<TableContainer/.test(markup) || // mui
           /<Table\.ScrollArea/.test(markup) || // chakra

@@ -111,7 +111,7 @@ type BuildRef = Parameters<typeof AstUtils.copyAstNode>[1];
 // the linker never surfaces a "could not resolve" diagnostic — matching the
 // field/filter/stamp macros these capabilities replace.  A linker-built
 // reference would instead report unresolved targets the macro silently tolerated
-// (e.g. an `auditable` `createdBy: User id` in a model with no `User` aggregate).
+// (e.g. an `attributed` `createdBy: User id` in a model with no `User` aggregate).
 const buildCapabilityRef: BuildRef = (_node, _property, _refNode, refText) =>
   ({ $refText: refText }) as never;
 
@@ -137,6 +137,10 @@ interface ExpansionDiagnostic {
   node: object;
   property?: string;
 }
+
+/** The retired capability name; it answers with the split, whether the
+ *  author applies, declares or bypasses it. */
+export const RETIRED_AUDITABLE = "auditable";
 
 /** Macro names the language dropped, each mapped to the name that replaces it. */
 const RETIRED_MACRO_NAMES: Readonly<Record<string, string>> = {
@@ -826,6 +830,16 @@ function expandOneCall(
 ): void {
   const name = call.name;
   if (!name) return;
+  if (name === RETIRED_AUDITABLE) {
+    recordDiagnostic(doc, {
+      severity: "error",
+      code: "loom.removed-auditable",
+      message: diagMessage("loom.removed-auditable", {}),
+      node: call,
+      property: "name",
+    });
+    return;
+  }
   // `is` names a capability and `has` a macro; the removed `with` tried both
   // (macro first), so one removed-form error is all a legacy header reports.
   const word = callWord(call);
@@ -1113,8 +1127,8 @@ function spliceSiblings(
   }
 }
 
-/** Expand a typed-capability reference (`aggregate Order is auditable`, or
- * context-level `context Sales is auditable`): deep-clone each of the
+/** Expand a typed-capability reference (`aggregate Order is timestamped`, or
+ * context-level `context Sales is timestamped`): deep-clone each of the
  * capability's members (`Property` / `FilterDecl` / `StampDecl`) into the
  * implementing aggregate(s)' `members[]`, indistinguishable from hand-written
  * ones.  Cloning (not aliasing) is required because the same capability is
@@ -1229,13 +1243,19 @@ function expandCapability(
       resolveSelfTypes(m as AstNode, agg.name, buildRef);
       if (cap.name === "tenantOwned")
         resolveTenancyAnchor(m as AstNode, inv.tenancyClaim, inv.tenancyRegistry !== undefined);
-      // Tag a spliced `filter` / save-time `precondition` / `observe` member with the
+      // Tag a spliced `filter` / `stamp` / save-time `precondition` / `observe` member with the
       // capability that contributed it, so lowering can populate
       // `contextFilterOrigins` (the provenance the `ignoring <Cap>` bypass
-      // surface resolves against) and `SavePreconditionIR.capabilityOrigin`.  Transient ($-key),
+      // surface resolves against), `SavePreconditionIR.capabilityOrigin`, and the
+      // audit-stamp join (`joinAuditStamps`).  Transient ($-key),
       // set after the copy above.
       const t = (m as AstNode).$type;
-      if (t === "FilterDecl" || t === "SavePrecondition" || t === "ObserveDecl") {
+      if (
+        t === "FilterDecl" ||
+        t === "StampDecl" ||
+        t === "SavePrecondition" ||
+        t === "ObserveDecl"
+      ) {
         (m as { [FILTER_ORIGIN_TAG]?: string })[FILTER_ORIGIN_TAG] = cap.name;
       }
     }

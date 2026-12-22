@@ -52,7 +52,7 @@ system Mem {
         }
       }
 
-      aggregate Doc is tenantOwned, auditable has sharing, crud {
+      aggregate Doc is tenantOwned, timestamped, attributed has sharing, crud {
         title: string
       }
       policy {

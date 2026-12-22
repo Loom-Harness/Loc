@@ -60,7 +60,7 @@ system EShop {
         derived display: string = type
       }
 
-      aggregate CatalogItem is auditable, versioned {
+      aggregate CatalogItem is timestamped, attributed, versioned {
         name: string check nameIsRequired: name.trim().length > 0
         description: string?
         price: money check priceNotNegative: price >= 0
@@ -209,7 +209,7 @@ system EShop {
         }
       }
 
-      aggregate Order is auditable, versioned {
+      aggregate Order is timestamped, attributed, versioned {
         orderDate: datetime immutable
         address: Address immutable
         buyerIdentity: string immutable

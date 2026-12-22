@@ -31,7 +31,8 @@ system D { subdomain M { context C {
       text,
       index: 0,
       expectedItems: [
-        "auditable",
+        "timestamped",
+        "attributed",
         "softDeletable",
         "tenantOwned",
         "tenantRegistry",
@@ -57,7 +58,13 @@ system D { subdomain M { context C {
       index: 0,
       assert: (items) => {
         const labels = items.items.map((i) => i.label);
-        for (const cap of ["auditable", "softDeletable", "tenantOwned", "orgScoped"]) {
+        for (const cap of [
+          "timestamped",
+          "attributed",
+          "softDeletable",
+          "tenantOwned",
+          "orgScoped",
+        ]) {
           expect(labels).toContain(cap);
         }
       },
@@ -77,7 +84,7 @@ system D { subdomain M { context C {
       index: 0,
       assert: (items) => {
         const labels = items.items.map((i) => i.label);
-        expect(labels).not.toContain("auditable");
+        expect(labels).not.toContain("timestamped");
         expect(labels).not.toContain("softDeletable");
       },
       disposeAfterCheck: true,

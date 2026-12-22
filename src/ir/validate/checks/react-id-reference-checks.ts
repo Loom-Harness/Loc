@@ -131,7 +131,7 @@ function checkIdReference(
   }
   const target = inner.targetName;
   // 0. `User id` naming the PRINCIPAL is not a picker target at all.
-  //    `auditable` stamps `createdBy`/`updatedBy: User id` from the request
+  //    `timestamped` / `attributed` stamps `createdBy`/`updatedBy: User id` from the request
   //    principal, which has no `aggregate User` declaration and no rows to
   //    populate a `<Select>` from — the field is a MANAGED, read-only
   //    stamped identity, excluded from every create/update input by
