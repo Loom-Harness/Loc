@@ -276,6 +276,26 @@ export const ROWS_E: Record<string, SlotRow> = {
       "wait",
     ),
   },
+  "TestFailSend.verb": {
+    resolves: "loom.settle-send-verb",
+    fixture: fx(
+      `system S {
+  subdomain D { context C has handlers {
+    aggregate Note has crud { text: string }
+    event Marked { note: Note id }
+    command Stamp { note: Note id }
+    commandHandler StampHandler(cmd: Stamp) { let n = Note.get(cmd.note) }
+    workflow Stamping { note: Note id  create(e: Marked) by e.note { send Stamp { note: e.note } } }
+  } }
+  api A has routes(of: D)
+  storage pg { type: postgres }
+  resource st { for: C, kind: state, use: pg }
+  deployable d { platform: node, contexts: [C], dataSources: [st], serves: A, port: 3000 }
+  test e2e "t" against d { drop send Stamp }
+}`,
+      "drop",
+    ),
+  },
   "VariantArm.binding": { binds: "the variant payload binder, scoped to the arm" },
   "VariantStmtArm.binding": { binds: "the variant payload binder, scoped to the arm" },
   "Workflow.name": {
