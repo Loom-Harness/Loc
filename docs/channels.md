@@ -475,9 +475,9 @@ deployable billing { platform: node, contexts: [Billing], channels: [ordersBus, 
 | the deployable raises an event on a broker-bound channel it does not list | `loom.channel-producer-unlisted` |
 | a listed channel the deployable neither publishes to (hosts its context), listens to, nor relays to a ui | `loom.deployable-channel-unrelated` |
 
-A `delivery: broadcast` + `retention: ephemeral` channel listed beside a
-durable channel carrying the same event is the browser backplane, not a second
-delivery: the listeners are fed by the durable one. A channel no
+One pair is allowed: a durable channel (`retention: log` or `work`) beside a
+`delivery: broadcast` + `retention: ephemeral` one carrying the same event.  The
+durable one feeds the server listeners and the broadcast one feeds browsers. A channel no
 `channelSource` binds travels in-process only, so nothing has to list it.
 
 ## Event origin — the reactor's tenant across the outbox and the broker

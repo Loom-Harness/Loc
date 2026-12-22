@@ -303,4 +303,13 @@ system D {
     const codes = validateLoomModel(await buildLoomModel(backplane)).map((d) => d.code);
     expect(codes).not.toContain("loom.channel-duplicate-carrier");
   });
+
+  it("does not exempt the backplane beside a second ephemeral channel", async () => {
+    const two = drift
+      .replace("delivery: queue  retention: work", "delivery: queue  retention: ephemeral")
+      .replace("delivery: broadcast  retention: log", "delivery: broadcast  retention: ephemeral")
+      .replace("storage k { type: kafka }", "storage k { type: redis }");
+    const codes = validateLoomModel(await buildLoomModel(two)).map((d) => d.code);
+    expect(codes).toContain("loom.channel-duplicate-carrier");
+  });
 });

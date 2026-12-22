@@ -112,7 +112,7 @@ export function validateChannelWiring(sys: SystemIR, diags: LoomDiagnostic[]): v
   // are system-unique per the channelSource resolution rule).
   const channelOwner = new Map<
     string,
-    { ctxName: string; carries: string[]; backplane: boolean }
+    { ctxName: string; carries: string[]; backplane: boolean; durable: boolean }
   >();
   for (const m of sys.subdomains)
     for (const c of m.contexts)
@@ -120,9 +120,10 @@ export function validateChannelWiring(sys: SystemIR, diags: LoomDiagnostic[]): v
         channelOwner.set(ch.name, {
           ctxName: c.name,
           carries: ch.carries,
-          // The browser backplane: it fans out to browsers, and no server
-          // listener depends on it when a durable channel carries the event.
+          // The browser backplane fans out to browsers; beside a durable channel
+          // of the same event it feeds no server listener.
           backplane: ch.delivery === "broadcast" && ch.retention === "ephemeral",
+          durable: ch.retention !== "ephemeral",
         });
   const csByName = new Map((sys.channelSources ?? []).map((cs) => [cs.name, cs]));
 
@@ -209,21 +210,21 @@ export function validateChannelWiring(sys: SystemIR, diags: LoomDiagnostic[]): v
     for (const event of consumed) {
       const carriers = carriersOf(event);
       const mine = carriers.filter((c) => listedChannels.has(c));
-      if (mine.length > 1) {
-        const feeding = mine.filter((c) => !channelOwner.get(c)?.backplane);
-        const doubled = feeding.length > 0 ? feeding : mine;
-        if (doubled.length > 1) {
-          diags.push({
-            ...at,
-            severity: "error",
-            code: "loom.channel-duplicate-carrier",
-            message: diagMessage("loom.channel-duplicate-carrier", {
-              name: dep.name,
-              event,
-              channels: doubled.join("', '"),
-            }),
-          });
-        }
+      // A durable channel feeds the listeners, so a backplane listed beside it
+      // only feeds browsers.
+      const hasDurable = mine.some((c) => channelOwner.get(c)?.durable);
+      const feeding = hasDurable ? mine.filter((c) => !channelOwner.get(c)?.backplane) : mine;
+      if (feeding.length > 1) {
+        diags.push({
+          ...at,
+          severity: "error",
+          code: "loom.channel-duplicate-carrier",
+          message: diagMessage("loom.channel-duplicate-carrier", {
+            name: dep.name,
+            event,
+            channels: feeding.join("' and '"),
+          }),
+        });
       }
       if (mine.length > 0) continue;
       const bound = carriers.find((c) => activeBindings.has(c));
