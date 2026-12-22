@@ -146,14 +146,16 @@ interface DomainBlock {
   source: string;
   /** The single bounded-context name the deployment wires to. */
   context: string;
-  /** An `api` declaration the backend deployable serves, when the domain
-   *  exposes a read beyond the aggregates' own CRUD routes. */
-  api?: { name: string; source: string };
+  /** The `api` the backend deployable serves and the scaffolded pages call. */
+  api: { name: string; source: string };
 }
 
 function blankDomain(): DomainBlock {
   return {
     context: "Notes",
+    // The scaffolded pages call a named api, so even the smallest starter
+    // declares one.
+    api: { name: "NotesApi", source: `  api NotesApi has routes(of: Core) { }` },
     source: `  subdomain Core {
     context Notes has handlers {
       aggregate Note has crud {
@@ -209,11 +211,11 @@ function renderDeployment(
   platform: StarterPlatform,
   design: DesignPack,
   context: string,
-  api?: string,
+  api: string,
 ): string {
   const storage = `  storage primary { type: postgres }
   resource appState { for: ${context}, kind: state, use: primary }`;
-  const serves = `\n    serves: ${api ?? "none"},`;
+  const serves = `\n    serves: ${api},`;
 
   if (isLiveView(platform, design)) {
     // Phoenix LiveView on `platform: elixir`: a single fullstack deployable
@@ -272,11 +274,11 @@ export function renderStarter(opts: {
 }): string {
   const sys = toSystemName(opts.name);
   const domain = opts.template === "crud" ? crudDomain() : blankDomain();
-  const deployment = renderDeployment(opts.platform, opts.design, domain.context, domain.api?.name);
+  const deployment = renderDeployment(opts.platform, opts.design, domain.context, domain.api.name);
 
   return `// ${sys} — scaffolded by \`ddd new\` (template: ${opts.template}, platform: ${opts.platform}).
 // Edit this model, then regenerate:
-//   ${opts.invocation} generate system main.ddd -o . && docker compose up
+//   ${opts.invocation} generate system main.ddd -o . && docker compose up --build
 
 version ${LANGUAGE_VERSION}
 
@@ -290,8 +292,10 @@ system ${sys} {
   // the gates it asks for, and the \`enforcement: opt\` escape.
 
 ${domain.source}
-${domain.api ? `\n${domain.api.source}\n` : ""}
-  ui WebApp has scaffold(subdomains: [Core]${domain.api ? `, api: [${domain.api.name}]` : ""}) {${uiFrameworkLine(opts.platform, opts.design)}
+
+${domain.api.source}
+
+  ui WebApp has scaffold(subdomains: [Core], api: [${domain.api.name}]) {${uiFrameworkLine(opts.platform, opts.design)}
   }
 
 ${deployment}
@@ -356,6 +360,8 @@ The full surface is always \`GET /openapi.json\`.
 Change \`main.ddd\` and re-run \`${opts.invocation} generate system main.ddd -o .\`.
 Generation overwrites its own output every run; pin any file you hand-edit
 in \`.loomignore\` so it survives (see the comments in that file).
+Rebuild the images afterwards with \`docker compose up --build\`: without
+\`--build\`, compose keeps running the old ones.
 
 Schema changes become migrations once you record them.  The first time the
 database has to be kept rather than recreated, run
