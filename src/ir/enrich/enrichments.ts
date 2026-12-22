@@ -95,6 +95,7 @@ import {
   withoutDroppedBuiltinRoutes,
 } from "./builtin-hosting.js";
 import { type BypassRead, synthesizeBypassReadFinds } from "./bypass-read-finds.js";
+import { applyBaseReadGates } from "./base-read-gates.js";
 import { applyDefaultDenyReads } from "./default-deny-reads.js";
 import { applyDemoTenantSeed } from "./demo-tenant.js";
 import { applyExistsDerivations } from "./exists-reads.js";
@@ -330,7 +331,10 @@ function enrichSystem(
     .map((m) => applyDemoTenantSeed(m, sys))
     // M-T3.19: under denyByDefault the undeclared list / by-id reads of a
     // context served by an `auth: required` backend fail closed (403).
-    .map((m) => applyDefaultDenyReads(m, sys));
+    .map((m) => applyDefaultDenyReads(m, sys))
+    // A handler reading an abstract base passes each subtype's list gate, so it
+    // takes the gates the passes above put on their finds.
+    .map((m) => ({ ...m, contexts: m.contexts.map(applyBaseReadGates) }));
   // `exists … for write` takes the write scope composed above, and an in-app
   // `exists` its synthesized repository read (`exists-reads.ts`), over the
   // whole system: the quantified aggregate may sit in another context.

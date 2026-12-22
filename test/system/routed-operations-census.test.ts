@@ -33,9 +33,6 @@ import { buildLoomModel } from "../_helpers/ir.js";
 
 /** A way the two lists may differ. */
 type Rule =
-  /** A routed polymorphic base's reads: an abstract base has no repository,
-   *  so no handler body names its read. */
-  | "no route: polymorphic base read"
   /** `handlerAction` answers no kind for a body that matches the operation's
    *  union result. */
   | "no kind: operation with a union result"
@@ -43,7 +40,6 @@ type Rule =
   | "id: list read";
 
 const RULES: readonly Rule[] = [
-  "no route: polymorphic base read",
   "no kind: operation with a union result",
   "id: list read",
 ];
@@ -152,8 +148,7 @@ async function census(): Promise<Census> {
             const at = `${file} ${api.name} ${slot}`;
             const r = routed.find((x) => routeSlot(x.method, x.path) === slot);
             if (!r) {
-              if (d.polymorphicBase) used.add("no route: polymorphic base read");
-              else problems.push(`${at}: no route`);
+              problems.push(`${at}: no route`);
               continue;
             }
             if (r.kind !== d.kind) {

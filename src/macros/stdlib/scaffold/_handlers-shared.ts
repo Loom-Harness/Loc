@@ -339,8 +339,7 @@ export function listReadTargets(
     ({ agg }) =>
       agg.persistedAs !== "eventLog" &&
       (declaredShapeOf(agg) ?? "relational") === "relational" &&
-      !isOwnTableSubtype(agg) &&
-      !agg.isAbstract,
+      !isOwnTableSubtype(agg),
   );
 }
 
@@ -351,7 +350,7 @@ export function unpagedListTargets(
   ctx: BoundedContext,
 ): readonly { readonly agg: Aggregate; readonly repo: Repository }[] {
   const paged = new Set(listReadTargets(ctx).map(({ agg }) => agg));
-  return partitionAggregates(ctx).served.filter(({ agg }) => !paged.has(agg) && !agg.isAbstract);
+  return partitionAggregates(ctx).served.filter(({ agg }) => !paged.has(agg));
 }
 
 /** The record every permission-query handler answers: `CanResult { allowed:
