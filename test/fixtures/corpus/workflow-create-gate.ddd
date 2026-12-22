@@ -58,6 +58,9 @@ system WorkflowCreateGate {
     expect(api.granting.run({ title: "x" })).toThrow(403)
     expect(api.badging.run({ title: "x" })).toThrow(403)
     expect(api.both.run({ title: "x" })).toThrow(403)
+    // The direct create routes refuse the same caller.
+    expect(api.grants.create({ title: "x" })).toThrow(403)
+    expect(api.badges.create({ title: "x" })).toThrow(403)
     expect(api.grants.all().total).toBe(0)
     expect(api.badges.all().total).toBe(0)
 
@@ -66,5 +69,9 @@ system WorkflowCreateGate {
     api.badging.run({ title: "b" })
     expect(api.grants.all().total).toBe(1)
     expect(api.badges.all().total).toBe(1)
+    let g = api.grants.create({ title: "direct" })
+    let b = api.badges.create({ title: "direct" })
+    expect(api.grants.getById(g).title).toBe("direct")
+    expect(api.badges.getById(b).title).toBe("direct")
   }
 }

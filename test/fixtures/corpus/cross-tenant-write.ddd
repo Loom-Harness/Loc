@@ -72,5 +72,9 @@ system CrossTenantWrite {
     expect(api.jobs.getById(a).closed).toBe(true)
     as { id: "gus", tenantId: "globex", role: "clerk" }
     expect(api.jobs.getById(g).closed).toBe(true)
+
+    // The scoped routes keep to the caller's own tenant.
+    expect(api.jobs.all().total).toBe(1)
+    expect(api.jobs.close(a)).toThrow(404)
   }
 }

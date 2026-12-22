@@ -51,13 +51,96 @@
     },
     {
       "seq": 4,
+      "method": "GET",
+      "path": "/api/workflows/mark_card/instances",
+      "status": 200,
+      "body": []
+    },
+    {
+      "seq": 5,
+      "method": "GET",
+      "path": "/api/workflows/mark_card/instances/{id}",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "MarkCard {id} not found",
+        "instance": "/api/workflows/mark_card/instances/{id}",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 6,
+      "method": "GET",
+      "path": "/api/workflows/trace_refused/instances",
+      "status": 200,
+      "body": []
+    },
+    {
+      "seq": 7,
+      "method": "GET",
+      "path": "/api/workflows/trace_refused/instances/{id}",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "TraceRefused {id} not found",
+        "instance": "/api/workflows/trace_refused/instances/{id}",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 8,
+      "method": "GET",
+      "path": "/api/workflows/trace_both/instances",
+      "status": 200,
+      "body": []
+    },
+    {
+      "seq": 9,
+      "method": "GET",
+      "path": "/api/workflows/trace_both/instances/{id}",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "TraceBoth {id} not found",
+        "instance": "/api/workflows/trace_both/instances/{id}",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 10,
+      "method": "GET",
+      "path": "/api/workflows/trace_admitted/instances",
+      "status": 200,
+      "body": [
+        {
+          "card": "<uuid>"
+        }
+      ]
+    },
+    {
+      "seq": 11,
+      "method": "GET",
+      "path": "/api/workflows/trace_admitted/instances/{id}",
+      "status": 200,
+      "body": {
+        "card": "<uuid>"
+      }
+    },
+    {
+      "seq": 12,
       "method": "POST",
       "path": "/api/cards/{id}/mark",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 5,
+      "seq": 13,
       "method": "GET",
       "path": "/api/cards/{id}",
       "status": 200,
@@ -69,7 +152,7 @@
       }
     },
     {
-      "seq": 6,
+      "seq": 14,
       "method": "POST",
       "path": "/api/cards/{id}/mark",
       "status": 403,
@@ -83,7 +166,7 @@
       }
     },
     {
-      "seq": 7,
+      "seq": 15,
       "method": "PATCH",
       "path": "/api/cards",
       "status": 405,
@@ -97,7 +180,7 @@
       }
     },
     {
-      "seq": 8,
+      "seq": 16,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -111,7 +194,7 @@
       }
     },
     {
-      "seq": 9,
+      "seq": 17,
       "method": "POST",
       "path": "/api/cards",
       "status": 400,
@@ -125,7 +208,63 @@
       }
     },
     {
-      "seq": 10,
+      "seq": 18,
+      "method": "GET",
+      "path": "/api/workflows/mark_card/instances/{id}",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "MarkCard {id} not found",
+        "instance": "/api/workflows/mark_card/instances/{id}",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 19,
+      "method": "GET",
+      "path": "/api/workflows/trace_refused/instances/{id}",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "TraceRefused {id} not found",
+        "instance": "/api/workflows/trace_refused/instances/{id}",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 20,
+      "method": "GET",
+      "path": "/api/workflows/trace_both/instances/{id}",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "TraceBoth {id} not found",
+        "instance": "/api/workflows/trace_both/instances/{id}",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 21,
+      "method": "GET",
+      "path": "/api/workflows/trace_admitted/instances/{id}",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "TraceAdmitted {id} not found",
+        "instance": "/api/workflows/trace_admitted/instances/{id}",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 22,
       "method": "GET",
       "path": "/api/auth/me",
       "status": 200,
@@ -136,7 +275,7 @@
       }
     },
     {
-      "seq": 11,
+      "seq": 23,
       "method": "POST",
       "path": "/api/cards/{id}/file",
       "status": 404,
@@ -153,7 +292,7 @@
       }
     },
     {
-      "seq": 12,
+      "seq": 24,
       "method": "POST",
       "path": "/api/cards/{id}/file",
       "status": 404,
@@ -170,7 +309,7 @@
       }
     },
     {
-      "seq": 13,
+      "seq": 25,
       "method": "POST",
       "path": "/api/cards/{id}/file",
       "status": 404,

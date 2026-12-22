@@ -74,5 +74,8 @@ system EsTenantBypass {
     expect(api.orders.firstOfAnyTenant("DUP").code).toBe("DUP")
     // A read with no clause still hides another tenant's row.
     expect(api.orders.getById(b)).toThrow(404)
+    expect(api.orders.all().length).toBe(1)
+    expect(api.orders.orderEvents(a).total).toBe(1)
+    expect(api.orders.orderEvents(b)).toThrow(404)
   }
 }

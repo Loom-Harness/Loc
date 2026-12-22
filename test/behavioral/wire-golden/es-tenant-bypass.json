@@ -105,6 +105,56 @@
     },
     {
       "seq": 8,
+      "method": "GET",
+      "path": "/api/orders",
+      "status": 200,
+      "body": [
+        {
+          "code": "DUP",
+          "id": "<volatile:key>"
+        }
+      ]
+    },
+    {
+      "seq": 9,
+      "method": "GET",
+      "path": "/api/orders/{id}/events",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "code": "DUP",
+            "occurredAt": "<timestamp>",
+            "order": "<uuid>",
+            "type": "Placed",
+            "version": 1
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 10,
+      "method": "GET",
+      "path": "/api/orders/{id}/events",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Order {id} not found",
+        "instance": "/api/orders/{id}/events",
+        "params": {
+          "type": "Orders.Order"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 11,
       "method": "PATCH",
       "path": "/api/orders",
       "status": 405,
@@ -118,7 +168,7 @@
       }
     },
     {
-      "seq": 9,
+      "seq": 12,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -132,7 +182,7 @@
       }
     },
     {
-      "seq": 10,
+      "seq": 13,
       "method": "POST",
       "path": "/api/orders",
       "status": 400,
@@ -146,7 +196,7 @@
       }
     },
     {
-      "seq": 11,
+      "seq": 14,
       "method": "GET",
       "path": "/api/auth/me",
       "status": 200,

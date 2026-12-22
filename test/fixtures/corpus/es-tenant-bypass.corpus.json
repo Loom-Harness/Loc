@@ -4,8 +4,18 @@
   "backends": "ALL",
   "behavioural": {
     "xfail": {
-      "dapper": {"issue": "#7859", "expect": "error", "match": "loom\\.target-unsupported", "reason": ".NET refuses the scoped retrieval over a tenant event stream: it would apply no tenant filter"},
-      "dotnet": {"issue": "#7859", "expect": "error", "match": "loom\\.target-unsupported", "reason": ".NET refuses the scoped retrieval over a tenant event stream: it would apply no tenant filter"},
+      "dapper": {
+        "issue": "#7859",
+        "expect": "error",
+        "match": "loom\\.target-unsupported",
+        "reason": ".NET refuses the scoped retrieval over a tenant event stream: it would apply no tenant filter"
+      },
+      "dotnet": {
+        "issue": "#7859",
+        "expect": "error",
+        "match": "loom\\.target-unsupported",
+        "reason": ".NET refuses the scoped retrieval over a tenant event stream: it would apply no tenant filter"
+      },
       "elixir": {
         "issue": "#7860",
         "expect": "fail",
@@ -23,5 +33,28 @@
         "reason": "a frozen backend's retrieval over a tenant event stream ignores `ignoring` (over-scoped)"
       }
     }
+  },
+  "apiCaller": {
+    "uncalled": {
+      "route:GET /api/organizations": "tenantRegistryRow",
+      "route:GET /api/organizations/{id}": "tenantRegistryRow"
+    },
+    "//": "The fixture's subject is elsewhere; the registry's derived routes are unreachable for the harness principal, and incidental CRUD is left to the CRUD fixtures."
+  },
+  "authzGate": {
+    "//": "Tenant-floored surfaces; the two harness identities share the tenant, so neither is refused by the floor.  The refusals that matter here are the fixture's own `test e2e` arms.",
+    "create POST /api/orders": "tenancyProvenByFixture",
+    "explicitHandler GET /api/orders": "tenancyProvenByFixture",
+    "explicitHandler GET /api/orders/all_tenants": "tenancyProvenByFixture",
+    "explicitHandler GET /api/orders/first_of_any": "tenancyProvenByFixture",
+    "explicitHandler GET /api/orders/mine": "tenancyProvenByFixture",
+    "explicitHandler GET /api/orders/{id}": "tenancyProvenByFixture",
+    "explicitHandler GET /api/orders/{id}/events": "tenancyProvenByFixture",
+    "explicitHandler GET /api/organizations": "sharedTenancyIdentity",
+    "explicitHandler GET /api/organizations/{id}": "sharedTenancyIdentity",
+    "find GET /api/orders": "tenancyProvenByFixture",
+    "find GET /api/organizations": "sharedTenancyIdentity",
+    "getById GET /api/orders/{id}": "tenancyProvenByFixture",
+    "getById GET /api/organizations/{id}": "sharedTenancyIdentity"
   }
 }

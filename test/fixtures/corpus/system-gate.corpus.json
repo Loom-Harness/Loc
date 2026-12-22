@@ -46,5 +46,50 @@
         "reason": "a frozen backend's system principal passes a negated claim gate (ruling 233 is node-only)"
       }
     }
+  },
+  "apiCaller": {
+    "uncalled": {
+      "route:DELETE /api/orgs/{id}": "tenantRegistryRow",
+      "route:DELETE /api/traces/{id}": "destroy",
+      "route:GET /api/cards": "autoFindAll",
+      "route:GET /api/orgs": "tenantRegistryRow",
+      "route:GET /api/orgs/{id}": "tenantRegistryRow",
+      "route:GET /api/traces/{id}": "getById",
+      "route:POST /api/orgs": "tenantRegistryRow",
+      "route:POST /api/orgs/{id}/update": "tenantRegistryRow",
+      "route:POST /api/traces": "create",
+      "route:POST /api/traces/{id}/update": "crudishUpdate"
+    },
+    "//": "The fixture's subject is elsewhere; the registry's derived routes are unreachable for the harness principal, and incidental CRUD is left to the CRUD fixtures."
+  },
+  "authzGate": {
+    "//": "Tenant-floored surfaces; the two harness identities share the tenant, so neither is refused by the floor.  The refusals that matter here are the fixture's own `test e2e` arms.",
+    "create POST /api/cards": "sharedTenancyIdentity",
+    "create POST /api/orgs": "sharedTenancyIdentity",
+    "create POST /api/traces": "sharedTenancyIdentity",
+    "destroy DELETE /api/orgs/{id}": "sharedTenancyIdentity",
+    "destroy DELETE /api/traces/{id}": "sharedTenancyIdentity",
+    "explicitHandler DELETE /api/orgs/{id}": "sharedTenancyIdentity",
+    "explicitHandler DELETE /api/traces/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/cards": "sharedTenancyIdentity",
+    "explicitHandler GET /api/cards/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/orgs": "sharedTenancyIdentity",
+    "explicitHandler GET /api/orgs/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/traces": "sharedTenancyIdentity",
+    "explicitHandler GET /api/traces/{id}": "sharedTenancyIdentity",
+    "explicitHandler POST /api/cards/{id}/file": "sharedTenancyIdentity",
+    "explicitHandler POST /api/cards/{id}/mark": "sharedTenancyIdentity",
+    "explicitHandler POST /api/orgs/{id}/update": "sharedTenancyIdentity",
+    "explicitHandler POST /api/traces/{id}/update": "sharedTenancyIdentity",
+    "find GET /api/cards": "sharedTenancyIdentity",
+    "find GET /api/orgs": "sharedTenancyIdentity",
+    "find GET /api/traces": "sharedTenancyIdentity",
+    "getById GET /api/cards/{id}": "sharedTenancyIdentity",
+    "getById GET /api/orgs/{id}": "sharedTenancyIdentity",
+    "getById GET /api/traces/{id}": "sharedTenancyIdentity",
+    "operation POST /api/cards/{id}/file": "sharedTenancyIdentity",
+    "operation POST /api/cards/{id}/mark": "sharedTenancyIdentity",
+    "operation POST /api/orgs/{id}/update": "sharedTenancyIdentity",
+    "operation POST /api/traces/{id}/update": "sharedTenancyIdentity"
   }
 }

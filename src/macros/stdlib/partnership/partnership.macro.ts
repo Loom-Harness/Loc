@@ -42,7 +42,6 @@
 
 import type { AstNode } from "langium";
 import { diagMessage } from "../../../diagnostics/messages.js";
-import { headerCalls } from "../../../language/decl-header.js";
 import type { Statement } from "../../../language/generated/ast.js";
 import { partnershipNames } from "../../../util/partnership-names.js";
 import type { AggregateMember, ContextMember, Expression } from "../../api/index.js";
