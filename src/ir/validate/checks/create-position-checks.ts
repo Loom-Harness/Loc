@@ -20,6 +20,10 @@ const IN_MEMORY_SITES: ReadonlySet<string> = new Set([
 ]);
 
 export function validateCreatePosition(loom: EnrichedLoomModel, diags: LoomDiagnostic[]): void {
+  // Like the lowering backstop behind it, this speaks only when nothing else
+  // refused the model: a call refused for its arguments (the record form, an
+  // unknown field) also lowers without a save.
+  if (diags.some((d) => d.severity === "error")) return;
   const aggregates = new Set(allContexts(loom).flatMap((c) => c.aggregates.map((a) => a.name)));
   const seen = new Set<string>();
   forEachModelExpr(loom, ({ expr, source, site, ui }) => {
