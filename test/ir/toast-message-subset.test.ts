@@ -49,7 +49,7 @@ system RtShop {
   subdomain Shipping {
     context Fulfillment has handlers {
       aggregate Order { customerId: string  status: string  total: int }
-      event OrderPlaced { order: Order id, at: datetime, note: string }
+      published event OrderPlaced { order: Order id, at: datetime, note: string }
       channel Lifecycle { carries: OrderPlaced  delivery: broadcast  retention: ephemeral }
     }
   }
@@ -58,8 +58,7 @@ system RtShop {
   api FulfillmentApi has routes(of: Shipping)
   ui WebApp has scaffold(subdomains: [Shipping], api: [FulfillmentApi]) {
     api Fulfillment: FulfillmentApi
-    channel Live: Fulfillment.Lifecycle
-    on Live.OrderPlaced(e) { ${toast} }
+    on Fulfillment.OrderPlaced(e) { ${toast} }
   }
   deployable backend {
     platform: node
@@ -257,7 +256,7 @@ describe("loom.toast-message-unsupported", () => {
         // The handler is named, so the diagnostic points at a source construct.
         // It lives in `source` (the CLI prints `${code} ${source}: …`); the
         // message must not repeat it — see F2-FFE-9.
-        expect(mine[0]!.source).toContain("`on Live.OrderPlaced` handler");
+        expect(mine[0]!.source).toContain("`on Fulfillment.OrderPlaced` handler");
       });
 
       // The other half of the trade, and the property the whole gate exists

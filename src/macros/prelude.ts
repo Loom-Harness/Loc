@@ -21,10 +21,15 @@
 // `auditable` collapses the former `auditable` (fields) + `audit` (stamps) macro
 // pair into one co-located declaration.
 
-import type { Capability, CapabilityMember, Expression } from "../language/generated/ast.js";
+import type {
+  Capability,
+  CapabilityMember,
+  Expression,
+  TypeRef,
+} from "../language/generated/ast.js";
 import { AUDIT_ENTRY_AGGREGATE } from "../util/builtin-type-names.js";
 import { COMMAND_NAME, PRINCIPAL_COPY_MEMBER } from "../util/observe-ambient.js";
-import { PRINCIPAL_TYPE_NAME } from "../util/principal.js";
+import { PRINCIPAL_REF_MARK, PRINCIPAL_TYPE_NAME } from "../util/principal.js";
 import { ROW_VERSION_FIELD } from "../util/row-version.js";
 import { SNAPSHOT_FN, TYPE_NAME_FN } from "../util/snapshot-names.js";
 import {
@@ -61,6 +66,14 @@ function capability(name: string, members: CapabilityMember[]): Capability {
   return cap;
 }
 
+/** `User id` naming the authentication principal, also in a context that
+ *  declares an `aggregate User` (see {@link PRINCIPAL_REF_MARK}). */
+function principalIdRef(): TypeRef {
+  const ref = idRef(PRINCIPAL_TYPE_NAME);
+  Object.assign(ref.base, { [PRINCIPAL_REF_MARK]: true });
+  return ref;
+}
+
 /** `capability auditable { createdAt/updatedAt/createdBy/updatedBy (managed) +
  * onCreate/onUpdate stamps }` — the typed successor to the former
  * `auditable` (fields) + `audit` (stamps) macro pair. */
@@ -68,8 +81,8 @@ function buildAuditable(): Capability {
   return capability("auditable", [
     field("createdAt", primType("datetime"), { access: "managed" }),
     field("updatedAt", primType("datetime"), { access: "managed" }),
-    field("createdBy", idRef(PRINCIPAL_TYPE_NAME), { access: "managed" }),
-    field("updatedBy", idRef(PRINCIPAL_TYPE_NAME), { access: "managed" }),
+    field("createdBy", principalIdRef(), { access: "managed" }),
+    field("updatedBy", principalIdRef(), { access: "managed" }),
     ...contextStamp({
       onCreate: [
         { field: "createdAt", value: nowExpr() },

@@ -25,7 +25,7 @@ import { lines } from "../../../util/code-builder.js";
 import { lowerFirst } from "../../../util/naming.js";
 import { escapeTargetFieldMember } from "../../../util/target-identifiers.js";
 import { ref as symbolRef } from "../../_imports/symbol.js";
-import { refType, tsNamed } from "../../_imports/ts.js";
+import { jsGlobal, refType, tsNamed } from "../../_imports/ts.js";
 import { DOMAIN_NAMES } from "../../_symbols/plan.js";
 import { drizzleImportLine, stripStringLiterals } from "../drizzle-imports.js";
 import { barrel, contextModules, repositoryModule } from "../layout.js";
@@ -182,7 +182,7 @@ function admitsLines(a: PortAggregate, e: PortEmission): string[] {
     `  /** Whether every id names a ${agg.name} the caller may read.  A row out of the`,
     "   *  caller's reach and a row that does not exist answer alike. */",
     `  async ${admitsMethod(agg.name)}(ids: readonly string[]): Promise<boolean> {`,
-    "    const wanted = new Set(ids);",
+    `    const wanted = new ${jsGlobal("Set")}(ids);`,
     "    if (wanted.size === 0) return true;",
     ...(gate ? [PRINCIPAL_LINE, `    if (!(${gate})) return false;`] : []),
     ...read(),
@@ -197,7 +197,7 @@ function rowsLines(a: ReadPortRows<EnrichedAggregateIR>, e: PortEmission): strin
   const usesCaller = [gate ?? "", ...masks.map((m) => m.sees)].some((t) =>
     /\bcurrentUser\b/.test(t),
   );
-  const found = `await ${repositoryOf(agg, e)}.findManyByIds([...new Set(ids)].map((id) => ${T.Ids}.${agg.name}Id(id)))`;
+  const found = `await ${repositoryOf(agg, e)}.findManyByIds([...new ${jsGlobal("Set")}(ids)].map((id) => ${T.Ids}.${agg.name}Id(id)))`;
   const entry = (m: JoinedMember): string => {
     const name = m.call ? m.name : escapeTargetFieldMember("ts", m.name);
     const value = m.call ? `r.${name}.bind(r)` : `r.${name}`;
@@ -214,7 +214,7 @@ function rowsLines(a: ReadPortRows<EnrichedAggregateIR>, e: PortEmission): strin
     `    const found = ${gate ? `${gate} ? ${found} : []` : found};`,
     ...(masks.length > 0 ? ["    const hidden = new Set<string>();"] : []),
     ...masks.map((m) => `    if (!(${m.sees})) hidden.add(${JSON.stringify(m.key)});`),
-    `    const rows = new Map(found.map((r) => [r.id as string, { ${a.members.map(entry).join(", ")} }]));`,
+    `    const rows = new ${jsGlobal("Map")}(found.map((r) => [r.id as string, { ${a.members.map(entry).join(", ")} }]));`,
     masks.length > 0
       ? "    return { rows, hidden: hidden as ReadonlySet<string> };"
       : "    return { rows };",

@@ -30,6 +30,7 @@ import type {
 } from "../../ir/types/loom-ir.js";
 import { wireFixedDetail } from "../../ir/util/wire-policy.js";
 import { escapeTargetFieldMember } from "../../util/target-identifiers.js";
+import { jsGlobal } from "../_imports/ts.js";
 import { PG_FOREIGN_KEY_VIOLATION } from "../_persistence/pg-sqlstate.js";
 import { rowClassOf } from "./emit/mikroorm-entities.js";
 import { admitsMethod, readPortRef } from "./emit/read-port.js";
@@ -110,7 +111,7 @@ export function refAdmissionLines(
       `      const ${values} = ${valuesExpr(r)};`,
       `      if (${values}.length > 0) {`,
       `        const found = await tx.select({ id: ${table}.id }).from(${table}).where(and(inArray(${table}.id, ${values}), ${drizzleScopeFnName(target)}()));`,
-      `        if (new Set(found.map((row) => row.id as string)).size !== new Set(${values}).size) throw ${REFUSE}();`,
+      `        if (new ${jsGlobal("Set")}(found.map((row) => row.id as string)).size !== new ${jsGlobal("Set")}(${values}).size) throw ${REFUSE}();`,
       `      }`,
     );
   });
@@ -126,7 +127,7 @@ export function refAdmissionLines(
       `      if (${values}.length > 0) {`,
       ...foreignGateLines(ref, "        "),
       `        const found = await tx.select({ id: ${table}.id }).from(${table}).where(${where});`,
-      `        if (new Set(found.map((row) => row.id as string)).size !== new Set(${values}).size) throw ${REFUSE}();`,
+      `        if (new ${jsGlobal("Set")}(found.map((row) => row.id as string)).size !== new ${jsGlobal("Set")}(${values}).size) throw ${REFUSE}();`,
       `      }`,
     );
   });
@@ -192,8 +193,8 @@ export function mikroRefAdmissionLines(
     out.push(
       `    const ${values} = ${valuesExpr(r)};`,
       `    if (${values}.length > 0) {`,
-      `      const found = await em.count(${rowClassOf(r.target)}, { id: { $in: [...new Set(${values})] } });`,
-      `      if (found !== new Set(${values}).size) throw ${REFUSE}();`,
+      `      const found = await em.count(${rowClassOf(r.target)}, { id: { $in: [...new ${jsGlobal("Set")}(${values})] } });`,
+      `      if (found !== new ${jsGlobal("Set")}(${values}).size) throw ${REFUSE}();`,
       `    }`,
     );
   });
@@ -203,8 +204,8 @@ export function mikroRefAdmissionLines(
       `    const ${values} = ${valuesExpr(ref)};`,
       `    if (${values}.length > 0) {`,
       ...foreignGateLines(ref, "      "),
-      `      const found = await em.count(${rowClassOf(ref.target)}, { id: { $in: [...new Set(${values})] } });`,
-      `      if (found !== new Set(${values}).size) throw ${REFUSE}();`,
+      `      const found = await em.count(${rowClassOf(ref.target)}, { id: { $in: [...new ${jsGlobal("Set")}(${values})] } });`,
+      `      if (found !== new ${jsGlobal("Set")}(${values}).size) throw ${REFUSE}();`,
       `    }`,
     );
   });
