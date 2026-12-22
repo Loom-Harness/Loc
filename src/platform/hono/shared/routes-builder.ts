@@ -2885,7 +2885,10 @@ const RESPONSE_PRIMITIVE: Record<WirePrimitive, string> = {
   datetime: "z.string()",
   date: "z.string()",
   guid: "z.string()",
-  json: "z.unknown()",
+  // `z.unknown()` alone accepts `undefined`, so zod-openapi publishes the
+  // field as optional; a required `json` field is required on the wire, as
+  // the reference contract says.  An optional one adds `.nullish()` back.
+  json: "z.unknown().nonoptional()",
   File: FILE_REF_ZOD,
   // The entry schema the history route serves (`audit/history.ts`).
   AuditEntry: T.AuditEntryResponse,
