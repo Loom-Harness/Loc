@@ -655,13 +655,13 @@
       "seq": 59,
       "method": "GET",
       "path": "/api/workflows/shelf/instances/{id}",
-      "status": 403,
+      "status": 404,
       "body": {
-        "code": "problem.forbidden",
-        "detail": "Forbidden",
+        "code": "problem.not-found",
+        "detail": "Shelf {id} not found",
         "instance": "/api/workflows/shelf/instances/{id}",
-        "status": 403,
-        "title": "Forbidden",
+        "status": 404,
+        "title": "Not Found",
         "type": "about:blank"
       }
     },
@@ -669,13 +669,13 @@
       "seq": 60,
       "method": "GET",
       "path": "/api/workflows/listing/instances/{id}",
-      "status": 403,
+      "status": 404,
       "body": {
-        "code": "problem.forbidden",
-        "detail": "Forbidden",
+        "code": "problem.not-found",
+        "detail": "Listing {id} not found",
         "instance": "/api/workflows/listing/instances/{id}",
-        "status": 403,
-        "title": "Forbidden",
+        "status": 404,
+        "title": "Not Found",
         "type": "about:blank"
       }
     },
@@ -760,6 +760,122 @@
         "instance": "/api/quotes/{id}/book",
         "status": 422,
         "title": "Validation failed",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 66,
+      "method": "POST",
+      "path": "/api/plans",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 67,
+      "method": "GET",
+      "path": "/api/workflows/listing/instances",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/workflows/listing/instances",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 68,
+      "method": "GET",
+      "path": "/api/workflows/listing/instances",
+      "status": 200,
+      "body": [
+        {
+          "planId": "<volatile:key>"
+        }
+      ]
+    },
+    {
+      "seq": 69,
+      "method": "GET",
+      "path": "/api/workflows/shelf/instances",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/workflows/shelf/instances",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 70,
+      "method": "GET",
+      "path": "/api/workflows/shelf/instances",
+      "status": 200,
+      "body": [
+        {
+          "planId": "<volatile:key>",
+          "shelved": 1
+        }
+      ]
+    },
+    {
+      "seq": 71,
+      "method": "GET",
+      "path": "/api/workflows/listing/instances/{id}",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/workflows/listing/instances/{id}",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 72,
+      "method": "GET",
+      "path": "/api/workflows/listing/instances/{id}",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Listing {id} not found",
+        "instance": "/api/workflows/listing/instances/{id}",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 73,
+      "method": "GET",
+      "path": "/api/workflows/shelf/instances/{id}",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/workflows/shelf/instances/{id}",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 74,
+      "method": "GET",
+      "path": "/api/workflows/shelf/instances/{id}",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Shelf {id} not found",
+        "instance": "/api/workflows/shelf/instances/{id}",
+        "status": 404,
+        "title": "Not Found",
         "type": "about:blank"
       }
     }

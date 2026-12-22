@@ -9,9 +9,9 @@ system WorkflowInstanceTenancy {
   roles { admin }
   user { id: string  tenantId: string  role: string  permissions: string[] }
 
-  subdomain Core {
+  subdomain Ops {
     tenancy using Org
-    permissions { ops }
+    permissions { manage }
     context Directory has handlers {
       aggregate Org {
         name: string
@@ -74,7 +74,7 @@ system WorkflowInstanceTenancy {
         operation see() { seen := seen + 1 }
       }
       event Published { plan: Plan id }
-      workflow Listing requires currentUser.permissions.contains(permissions.ops) {
+      workflow Listing requires currentUser.permissions.contains(permissions.manage) {
         planId: Plan id
         // The write proves the shared start ran.
         create(p: Published) by p.plan {
@@ -83,7 +83,7 @@ system WorkflowInstanceTenancy {
         }
       }
       event Shelved { planId: Plan id }
-      workflow Shelf persistedAs: eventLog requires currentUser.permissions.contains(permissions.ops) {
+      workflow Shelf persistedAs: eventLog requires currentUser.permissions.contains(permissions.manage) {
         planId: Plan id
         shelved: int
         create(p: Published) by p.plan { emit Shelved { planId: p.plan } }
@@ -96,7 +96,7 @@ system WorkflowInstanceTenancy {
       }
     }
   }
-  api CoreApi has routes(of: Core)
+  api CoreApi has routes(of: Ops)
   storage primary { type: postgres }
   resource directoryState { for: Directory, kind: state, use: primary }
   resource salesState { for: Sales, kind: state, use: primary }
@@ -163,7 +163,7 @@ system WorkflowInstanceTenancy {
 
     // An operator holding the permission reads the shared runs, and only its
     // own org's tenant rows.
-    as { id: "carol", tenantId: "globex", role: "clerk", permissions: ["core.ops"] }
+    as { id: "carol", tenantId: "globex", role: "clerk", permissions: ["ops.manage"] }
     expect(api.listing.instances().count()).toBe(1)
     api.listing.instance(plan)
     expect(api.shelf.instances().count()).toBe(1)

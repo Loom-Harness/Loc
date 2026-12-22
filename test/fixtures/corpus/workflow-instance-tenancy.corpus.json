@@ -26,7 +26,11 @@
     "explicitHandler POST /api/quotes/{id}/book": "sharedTenancyIdentity",
     "explicitHandler GET /api/quotes": "sharedTenancyIdentity",
     "operation POST /api/quotes/{id}/ping": "sharedTenancyIdentity",
-    "explicitHandler POST /api/quotes/{id}/ping": "sharedTenancyIdentity"
+    "explicitHandler POST /api/quotes/{id}/ping": "sharedTenancyIdentity",
+    "operation POST /api/quotes/{id}/reserve": "sharedTenancyIdentity",
+    "explicitHandler POST /api/quotes/{id}/reserve": "sharedTenancyIdentity",
+    "operation POST /api/quotes/{id}/extend": "sharedTenancyIdentity",
+    "explicitHandler POST /api/quotes/{id}/extend": "sharedTenancyIdentity"
   },
   "behavioural": {
     "xfail": {
@@ -71,5 +75,62 @@
         "reason": "frozen target: workflow instance reads apply no tenant floor"
       }
     }
+  },
+  "authzLadder": {
+    "//": "The shared workflows' instances read the `manage` permission: the visitor (no permission) is refused 403, the holder admitted. The seeded plan is never published, so its by-key read finds no instance.",
+    "seed": {
+      "path": "/api/plans",
+      "body": {
+        "code": "LADDER-1"
+      }
+    },
+    "gated": [
+      {
+        "label": "listing instances gated on a permission",
+        "method": "GET",
+        "path": "/api/workflows/listing/instances",
+        "arms": {
+          "anonymous": null,
+          "unauthorized": 403,
+          "authorized": 200
+        }
+      },
+      {
+        "label": "shelf instances gated on a permission",
+        "method": "GET",
+        "path": "/api/workflows/shelf/instances",
+        "arms": {
+          "anonymous": null,
+          "unauthorized": 403,
+          "authorized": 200
+        }
+      },
+      {
+        "label": "listing instance gated on a permission",
+        "method": "GET",
+        "path": "/api/workflows/listing/instances/{id}",
+        "arms": {
+          "anonymous": null,
+          "unauthorized": 403,
+          "authorized": 404
+        }
+      },
+      {
+        "label": "shelf instance gated on a permission",
+        "method": "GET",
+        "path": "/api/workflows/shelf/instances/{id}",
+        "arms": {
+          "anonymous": null,
+          "unauthorized": 403,
+          "authorized": 404
+        }
+      }
+    ],
+    "arms": {
+      "anonymous": null,
+      "unauthorized": 200,
+      "authorized": 200
+    },
+    "anonymousNote": "dev-stub verifier accepts every request — no anonymous caller exists"
   }
 }
