@@ -68,7 +68,8 @@
     "operation POST /api/members/{id}/change_role": "sharedTenancyIdentity",
     "operation POST /api/members/{id}/revoke": "sharedTenancyIdentity",
     "explicitHandler POST /api/members/{id}/change_role": "sharedTenancyIdentity",
-    "explicitHandler POST /api/members/{id}/revoke": "sharedTenancyIdentity"
+    "explicitHandler POST /api/members/{id}/revoke": "sharedTenancyIdentity",
+    "explicitHandler GET /api/audit/trail": "seededMembershipRole"
   },
   "authzLadder": {
     "//": [

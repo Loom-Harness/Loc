@@ -116,8 +116,10 @@ const RULE_KINDS: readonly RuleKind[] = [
  *  tenant-membership's are; its `test e2e` drives the founding both with and
  *  without an owner.  Eleven are the built-in `AuditEntry` read routes' of the
  *  fixtures that are change-audited: their tenancy gate has no caller the
- *  planner can derive. */
-const NOT_PROBED_CEILING = 456;
+ *  planner can derive.  Three are tenant-membership's trail query: its admin
+ *  gate reads the membership row's role, which no claim value satisfies; its
+ *  `test e2e` reads it as an admin. */
+const NOT_PROBED_CEILING = 459;
 
 describe("probe decision tables", () => {
   it("decide every entry kind, gate rung, mask point and row-scope route", () => {
