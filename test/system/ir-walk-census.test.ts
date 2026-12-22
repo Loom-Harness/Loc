@@ -732,6 +732,10 @@ const SELECTS_FROM_COMPLETE_SET = {
 } as const;
 
 const WAIVERS: Record<string, Waiver> = {
+  "src/ir/plan/structural-crossings.ts#answers": {
+    standing:
+      "follows only the value positions of an answer (`paren`, the ternary branches, the value `match` arms); every other kind IS the answer, so nothing is traversed",
+  },
   "src/ir/plan/stored-events.ts#isConstantDefault": {
     standing:
       "classifies one default node; every kind it does not name is not a constant, so a new kind is refused (the default arm), and nothing is traversed",

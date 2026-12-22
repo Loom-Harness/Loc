@@ -1138,6 +1138,9 @@ stateless-reactor.ddd d/sales-api/routes.ts host-schema host/schema
 stateless-reactor.ddd d/sales-api/routes.ts repository sales/order.repository
 stateless-reactor.ddd d/sales-api/routes.ts repository sales/shipment.repository
 stateless-reactor.ddd d/sales-api/shipment.routes.ts repository sales/shipment.repository
+structural-records.ddd d/shop-api/order.routes.ts aggregate sales/order
+structural-records.ddd d/shop-api/order.routes.ts repository sales/order.repository
+structural-records.ddd d/shop-api/routes.ts host-schema host/schema
 substring-filter.ddd d/notes-api/note.routes.ts repository notes/note.repository
 substring-filter.ddd d/notes-api/routes.ts host-schema host/schema
 substring-filter.ddd d/notes-api/routes.ts repository notes/note.repository
