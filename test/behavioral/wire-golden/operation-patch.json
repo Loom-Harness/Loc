@@ -216,7 +216,7 @@
     {
       "seq": 18,
       "method": "POST",
-      "path": "/api/plains",
+      "path": "/api/cards",
       "status": 201,
       "body": {
         "id": "<volatile:key>"
@@ -224,6 +224,98 @@
     },
     {
       "seq": 19,
+      "method": "POST",
+      "path": "/api/amend/{id}",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 20,
+      "method": "GET",
+      "path": "/api/cards/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "note": "keep",
+        "rowVersion": 2,
+        "title": "locked"
+      }
+    },
+    {
+      "seq": 21,
+      "method": "GET",
+      "path": "/api/cards/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "note": "keep",
+        "rowVersion": 2,
+        "title": "locked"
+      }
+    },
+    {
+      "seq": 22,
+      "method": "POST",
+      "path": "/api/amend/{id}",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 23,
+      "method": "GET",
+      "path": "/api/cards/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "note": null,
+        "rowVersion": 3,
+        "title": "locked"
+      }
+    },
+    {
+      "seq": 24,
+      "method": "GET",
+      "path": "/api/cards/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "note": null,
+        "rowVersion": 3,
+        "title": "locked"
+      }
+    },
+    {
+      "seq": 25,
+      "method": "POST",
+      "path": "/api/amend/{id}",
+      "status": 422,
+      "body": {
+        "code": "problem.field-invalid",
+        "detail": "One or more fields are invalid.",
+        "errors": [
+          {
+            "code": "field.missing",
+            "message": "title is required",
+            "pointer": "/title"
+          }
+        ],
+        "instance": "/api/amend/{id}",
+        "status": 422,
+        "title": "Validation failed",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 26,
+      "method": "POST",
+      "path": "/api/plains",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 27,
       "method": "POST",
       "path": "/api/plains/{id}/update",
       "status": 422,
@@ -244,7 +336,7 @@
       }
     },
     {
-      "seq": 20,
+      "seq": 28,
       "method": "GET",
       "path": "/api/plains/{id}",
       "status": 200,
@@ -256,7 +348,7 @@
       }
     },
     {
-      "seq": 21,
+      "seq": 29,
       "method": "GET",
       "path": "/api/plains",
       "status": 200,
@@ -276,7 +368,7 @@
       }
     },
     {
-      "seq": 22,
+      "seq": 30,
       "method": "PATCH",
       "path": "/api/cards",
       "status": 405,
@@ -290,7 +382,7 @@
       }
     },
     {
-      "seq": 23,
+      "seq": 31,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -304,7 +396,7 @@
       }
     },
     {
-      "seq": 24,
+      "seq": 32,
       "method": "POST",
       "path": "/api/cards",
       "status": 400,
@@ -318,7 +410,7 @@
       }
     },
     {
-      "seq": 25,
+      "seq": 33,
       "method": "POST",
       "path": "/api/cards/{id}/update",
       "status": 404,

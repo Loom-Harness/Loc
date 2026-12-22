@@ -20,6 +20,7 @@ import {
   uiFrameworkNames,
 } from "../../../platform/target-facts.js";
 import { parseBuiltinDesignRef } from "../../../util/builtin-formats.js";
+import { upperFirst } from "../../../util/naming.js";
 import {
   FRAME_PRIMITIVES,
   POST_FREEZE_CONSTRUCTS,
@@ -157,7 +158,7 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
   },
   "stmt:patch@operationBody": {
     label:
-      "an `update` that does more than gate and `patch(…)`, or an `update(cmd)` with a command other than the operation's own request",
+      "`n.patch(cmd)`, an `update` that does more than gate and `patch(…)`, or an `update(cmd)` with a command other than the operation's own request",
     backend: (ctx) => [
       ...ctx.commandHandlers.flatMap((h) => {
         const uses: ConstructUse[] = [];
@@ -173,7 +174,10 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
             const own = slot?.kind === "operation" && slot.operation?.name === st.op;
             if (own && !patched.some((a) => a.unsent)) return;
             uses.push({
-              what: `'${ctx.name}.${h.name}' \`${st.target}.${st.op}(…)\``,
+              // A private patch operation is the author's `n.patch(cmd)`.
+              what: `'${ctx.name}.${h.name}' \`${st.target}.${
+                record && st.op === `patch${upperFirst(record.name)}` ? "patch" : st.op
+              }(…)\``,
               source: `${ctx.name}/${h.name}`,
             });
           });

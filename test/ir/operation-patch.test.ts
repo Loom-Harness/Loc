@@ -78,3 +78,40 @@ describe("patch(…)", () => {
     expect(dispatch).toContain("n.update(n.title, null)");
   });
 });
+
+describe("n.patch(cmd)", () => {
+  const handler = (cmd: string, call = "n.patch(cmd)"): string =>
+    model(
+      "",
+      `      command Amend { note: Note id, ${cmd} }
+      commandHandler Amend(cmd: Amend) { let n = Note.get(cmd.note)  ${call} }`,
+    );
+
+  it.each([
+    ["a field the aggregate does not have", "extra: int", "n.patch(cmd)"],
+    ["an immutable field", "code: string", "n.patch(cmd)"],
+    ["a wrong type", "title: int", "n.patch(cmd)"],
+    ["a value in place of the command", "title: string", "n.patch(cmd.title)"],
+  ])("refuses %s", async (_name, fields, call) => {
+    expect(await codes(handler(fields, call))).toContain("loom.operation-patch");
+  });
+
+  it("is called by the handler and served by no route of its own", async () => {
+    const files = await generateSystemFiles(handler("title: string?"));
+    const all = [...files].filter(([k]) => k.startsWith("api/"));
+    const text = (end: string): string => all.find(([k]) => k.endsWith(end))?.[1] ?? "";
+    expect(text("t/dispatch.ts")).toContain(
+      "n.patchAmend((cmd.title === undefined ? n.title : cmd.title))",
+    );
+    // Absence: the operation behind `patch` must not reach the HTTP surface,
+    // where it would write past `update`'s gates.
+    const served = [...files].filter(
+      ([k]) => k.endsWith("routes.ts") || k.endsWith(".openapi.json"),
+    );
+    expect(served.length).toBeGreaterThan(0);
+    for (const [, v] of served) {
+      expect(v).not.toContain("patchAmend");
+      expect(v).not.toContain("patch_amend");
+    }
+  });
+});

@@ -915,7 +915,12 @@ function checkLocalMemberCallStmt(lv: LValue, accept: ValidationAcceptor, admit?
   const methodName = lv.tail[lv.tail.length - 1]!;
   // A nullable read (`Orders.find(…)`: `Order?`) still names its callee —
   // arity and arg types do not depend on whether the receiver was guarded.
-  const memberNode = stepIntoNode(recv.kind === "optional" ? recv.inner : recv, methodName);
+  const row = recv.kind === "optional" ? recv.inner : recv;
+  const memberNode = stepIntoNode(row, methodName);
+  if (!memberNode && methodName === PATCH_METHOD && lv.tail.length === 1) {
+    checkRowPatch(row, lv, env, accept);
+    return;
+  }
   if (!memberNode || (!isOperation(memberNode) && !isFunctionDecl(memberNode))) return;
   checkCallArgs(
     (memberNode as Operation | FunctionDecl).params,
@@ -926,6 +931,47 @@ function checkLocalMemberCallStmt(lv: LValue, accept: ValidationAcceptor, admit?
     accept,
     admit,
   );
+}
+
+const PATCH_METHOD = "patch";
+
+/** `n.patch(cmd)`: in a `commandHandler`, one command, each of whose fields
+ *  but the row's id names a field an update may write. */
+function checkRowPatch(row: Ty, lv: LValue, env: Env, accept: ValidationAcceptor): void {
+  if (row.kind !== "record" || row.shape.of !== "aggregate") return;
+  const agg = row.shape.ref;
+  const refuse = (reason: string): void =>
+    accept("error", diagMessage("loom.operation-patch#call", { label: "'patch'", reason }), {
+      node: lv,
+      code: "loom.operation-patch",
+    });
+  const [only] = lv.args;
+  const actual = only && !only.name && lv.args.length === 1 ? typeOf(only.value, env) : undefined;
+  const record =
+    actual?.kind === "record" && actual.shape.of === "payload" ? actual.shape.ref : undefined;
+  if (record?.kind !== "command" || !AstUtils.getContainerOfType(lv, isCommandHandler)) {
+    refuse("it takes one 'command', in a 'commandHandler'");
+    return;
+  }
+  for (const [name, type] of recordFieldTypes(record)) {
+    if (name === "id" || (type.kind === "id" && type.name === agg.name)) continue;
+    const field = agg.members.find((m) => isProperty(m) && m.name === name);
+    if (!field || !isProperty(field)) {
+      refuse(`field '${name}' of '${record.name}' names no field of '${agg.name}'`);
+      continue;
+    }
+    if (field.access && UNPATCHABLE.has(field.access)) {
+      refuse(`'${name}' is ${field.access}, which no update writes`);
+    }
+    if (field.provenanced) refuse(`'${name}' is provenanced; write it through an operation`);
+    const expected = resolveTypeRef(field.type);
+    const value = type.kind === "optional" ? type.inner : type;
+    if (expected.kind !== "unknown" && value.kind !== "unknown" && !isAssignable(value, expected)) {
+      refuse(
+        `field '${name}' of '${record.name}' is ${typeToString(type)}, '${agg.name}.${name}' is ${typeToString(expected)}`,
+      );
+    }
+  }
 }
 
 /** Operation/function-call ARGUMENTS inside a unit /
