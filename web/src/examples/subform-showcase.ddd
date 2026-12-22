@@ -14,6 +14,10 @@
 //     otherwise-valid page fail to compile until `fieldArrays` was threaded
 //     through the op-form path.
 //
+// The same pages carry the two inputs that need the form's react-hook-form
+// control — an optional value object and a scalar collection — in the create,
+// operation, update and workflow forms.
+//
 // Pack-neutral: the matrix injects `design: <pack>` per shard.
 
 system SubformShowcase {
@@ -35,21 +39,87 @@ system SubformShowcase {
         // gate could not see the divergence.
         price: money
       }
+      valueObject Courier {
+        name: string
+        fee: money
+      }
+      // An operation answering `<payload> or <error>`: the api module declares
+      // the payload's response schema, once, for every operation that returns
+      // it.
+      enum Carrier { Post, Courier }
+      valueObject Tracking {
+        code: string
+        carrier: Carrier
+      }
+      payload Dispatched {
+        tracking: Tracking
+        via: Carrier
+        pieces: int
+      }
+      error NotDispatchable {
+        reason: string
+      }
       aggregate Order has crud {
         reference: string
         items: LineItem[]
+        // An OPTIONAL value object and a scalar collection are inputs the
+        // generator renders itself (not through a pack's `field-input-*`
+        // template), each a `<Controller>` that names the form's control.
+        courier: Courier?
+        tags: string[]
+
+        operation reassign(courier: Courier?, tags: string[]) {
+          courier := courier
+          tags := tags
+        }
+        operation dispatch(): Dispatched or NotDispatchable {
+          return Dispatched { tracking: Tracking { code: reference, carrier: Post }, via: Post, pieces: 1 }
+        }
+        operation redispatch(): Dispatched or NotDispatchable {
+          return Dispatched { tracking: Tracking { code: reference, carrier: Courier }, via: Courier, pieces: 1 }
+        }
+      }
+      // The workflow form is the third form declaration of a pack.
+      workflow OpenOrder {
+        create(reference: string, courier: Courier?, tags: string[]) {
+          let o = Order.create(reference: reference, items: [], courier: courier, tags: tags)
+        }
       }
     }
   }
 
-  api ShopApi has routes(of: Sales)
+  api ShopApi has routes(of: Sales) {
+    httpStatus NotDispatchable -> 409
+  }
 
-  ui WebApp has scaffold(aggregates: [Order], api: [ShopApi]) {
+  ui WebApp has scaffold(subdomains: [Sales], api: [ShopApi]) {
     api Shop: ShopApi
 
     page Home {
       route: "/"
       body: Heading { "Sub-form showcase", level: 1 }
+    }
+
+    page Dispatch(id: Order id) {
+      route: "/orders/:id/dispatch"
+      state { message: string = "" }
+      action ship() {
+        match await Shop.Order.dispatch() {
+          Dispatched d => { message := d.tracking.code }
+          NotDispatchable e => { message := e.reason }
+        }
+      }
+      action again() {
+        match await Shop.Order.redispatch() {
+          Dispatched d => { message := d.tracking.code }
+          NotDispatchable e => { message := e.reason }
+        }
+      }
+      body: Stack {
+        Text { message },
+        Button { "Dispatch", onClick: ship },
+        Button { "Again", onClick: again }
+      }
     }
   }
 
