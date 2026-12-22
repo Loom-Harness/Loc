@@ -452,8 +452,7 @@ export class Elaborator {
         const portOp = port?.operations.find((o) => o.name === member);
         // So does `<DomainService>.<op>(…)`: neither head is a value, so the
         // operation is read off its declaration.
-        const service =
-          lv.tail.length === 1 ? this.index.find("service", lv.head, lv) : undefined;
+        const service = lv.tail.length === 1 ? this.index.find("service", lv.head, lv) : undefined;
         const calleeOp = portOp ?? service?.operations.find((o) => o.name === member);
         this.lvalueCallResults.set(
           lv,

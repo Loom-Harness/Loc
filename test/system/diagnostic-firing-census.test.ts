@@ -3051,6 +3051,10 @@ system P {
   // Both `#slug`s of the tier restriction: `toBeSameInstant` and
   // `toThrow(<status>)` are wire-level and refused OUTSIDE a `test e2e`.
   "loom.matcher-e2e-only": matcherTest('expect("x").toBeSameInstant("y")'),
+  "loom.matcher-type-mismatch": repoOnly(`    aggregate Order has crud {
+      code: string
+      test "t" { let o = Order.create(code: "a")  expect(o.code).toBe(1) }
+    }`),
   "loom.matches-arity": matcherTest('expect("x").matches("a", "b")'),
   "loom.matches-invalid-regex": matcherTest('expect("x").matches("[A-Z")'),
   "loom.matches-named-arg": matcherTest('expect("x").matches(pattern: "a")'),
@@ -6659,6 +6663,11 @@ system EsNoKey {
       status: string
       create(oid: Order id) { status := "Pending" }
     }`),
+  // A factory call that is not its own `let` has no save to lower to.
+  "loom.workflow-create-position": repoOnly(`    aggregate Order has crud {
+      name: string
+      operation clone() { let c = Order.create(name: name)  name := c.name }
+    }`),
   // The workflow-body twin of the gate above, and the same mechanism: the
   // workflow lowerer indexes `reposByName` from its own context alone, so a
   // foreign repository name never becomes a `repo-let` — it survives as a `ref`
@@ -6782,11 +6791,6 @@ system S {
       }
     }`),
   // A let-bound mutating call: `a.rename` mutates `o`, but no save covers it.
-  // A factory call that is not its own `let` has no save to lower to.
-  "loom.workflow-create-position": repoOnly(`    aggregate Order has crud {
-      name: string
-      operation clone() { let c = Order.create(name: name)  name := c.name }
-    }`),
   "loom.workflow-mutation-unsaved": repoOnly(`    aggregate Order has crud {
       name: string
       operation rename(n: string): string { name := n  return n }
