@@ -613,6 +613,11 @@ event-log schema, where `Repo.prepare_query/3` applies it).  node's
 `persistence: mikroorm` event store does not carry it, so there a
 `tenantOwned` event-sourced aggregate is refused with `loom.target-unsupported`
 (`#tenant-owned-event-sourced`) rather than emitted as an unscoped stream.
+On `dotnet` a criterion read (`Repo.all(…)`, a `retrieval`) over such an
+aggregate applies no tenant filter, so it is refused with
+`loom.target-unsupported` (`#tenant-event-retrieval-unscoped`) unless it says
+`ignoring tenantOwned`; a declared `find`, the list and the by-id read are
+scoped.
 
 ## Folded projections — rows carry the event's tenant
 
