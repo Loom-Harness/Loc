@@ -160,7 +160,7 @@ export function findingKey(f: Finding): string {
 }
 
 /** Routes the runtime mounts for operators and sign-in; they carry no row. */
-const INFRASTRUCTURE =
+export const INFRASTRUCTURE =
   /^\/(health|ready|metrics|info|openapi\.json|docs|__test\/|\*|$)|\/auth\/(login|callback|refresh|logout)$/;
 
 const WRITE_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);

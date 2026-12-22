@@ -11,10 +11,12 @@
 // Pure: the caller supplies `fetch` and the tokens.
 
 import { snake } from "../util/naming.js";
+import type { SweptDocuments } from "./gate.js";
 import type { OpenApiDoc } from "./probes.js";
 import type { TokenMinter } from "./run.js";
 import {
   type Asker,
+  INFRASTRUCTURE,
   type Row,
   SEEN_BY,
   type SweepAnswer,
@@ -48,6 +50,42 @@ export function notSweepable(facts: SweepFacts): string | undefined {
 }
 
 type Json = Record<string, unknown>;
+
+/** The routes of the reference document and of the server's own, as one
+ *  document to attack from.  Where both describe a route the reference's
+ *  description is used; the server's own alone tells of a route the compiler's
+ *  plan forgot. */
+export function mergedDocument(
+  reference: OpenApiDoc,
+  served: OpenApiDoc | undefined,
+): { readonly openapi: OpenApiDoc; readonly documents: SweptDocuments } {
+  const routes = (d: OpenApiDoc) =>
+    Object.entries(d.paths).flatMap(([path, ops]) =>
+      INFRASTRUCTURE.test(path)
+        ? []
+        : Object.keys(ops)
+            .filter((m) => /^(get|post|put|patch|delete)$/.test(m))
+            .map((m) => `${m.toUpperCase()} ${path}`),
+    );
+  if (!served) {
+    return { openapi: reference, documents: { served: false, onlyServed: [], onlyReference: [] } };
+  }
+  const [ours, theirs] = [routes(reference), routes(served)];
+  const paths: Record<string, Record<string, Json>> = { ...served.paths };
+  for (const [path, ops] of Object.entries(reference.paths))
+    paths[path] = { ...paths[path], ...ops };
+  return {
+    openapi: {
+      paths,
+      components: { schemas: { ...served.components?.schemas, ...reference.components?.schemas } },
+    },
+    documents: {
+      served: true,
+      onlyServed: theirs.filter((r) => !ours.includes(r)),
+      onlyReference: ours.filter((r) => !theirs.includes(r)),
+    },
+  };
+}
 /** A model table and the route that lists its rows. */
 interface Listed {
   readonly table: string;

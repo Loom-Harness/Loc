@@ -58,6 +58,8 @@ describe.skipIf(!ENABLED)("conformance gate on the exit model (node)", () => {
         OIDC_ISSUER: "{issuer}",
         OIDC_CLIENT_ID: "{clientId}",
         SECURE_TRANSPORT: "false",
+        // Lets the gate read the app's own document beside the reference.
+        SCRAPE_TOKEN: "exit-proof",
       },
       readyPath: "/ready",
       readyTimeoutMs: 120_000,
@@ -96,7 +98,9 @@ describe.skipIf(!ENABLED)("conformance gate on the exit model (node)", () => {
     ).toEqual([]);
     expect(report.wire).toEqual([]);
     expect(report.sweep?.findings.map((f) => f.message)).toEqual([]);
-    expect(report.sweep?.run).toMatchObject({ routes: expect.any(Number) });
+    expect(report.sweep?.run).toMatchObject({
+      documents: { served: true, onlyServed: [], onlyReference: [] },
+    });
     expect(report.verdict).toBe("pass");
     // Every rule kind the exit model carries is probed, so a pass is not
     // vacuous.

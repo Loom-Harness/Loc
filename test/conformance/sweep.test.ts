@@ -5,7 +5,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { type GateReport, withSweep } from "../../src/conformance/gate.js";
+import { type GateReport, renderGateReport, withSweep } from "../../src/conformance/gate.js";
 import type { OpenApiDoc } from "../../src/conformance/probes.js";
 import {
   findingKey,
@@ -17,7 +17,7 @@ import {
   type SweepRequest,
 } from "../../src/conformance/sweep.js";
 import { hasSomethingToProtect, sweepFacts } from "../../src/conformance/sweep-facts.js";
-import { httpSweepHost, notSweepable } from "../../src/conformance/sweep-http.js";
+import { httpSweepHost, mergedDocument, notSweepable } from "../../src/conformance/sweep-http.js";
 import { buildLoomModel } from "../_helpers/index.js";
 
 const BEHAVIORAL = join(__dirname, "..", "behavioral");
@@ -276,7 +276,8 @@ describe("the attack sweep", () => {
         return new Response(a.body || null, { status: a.status, headers: a.headers });
       },
     });
-    return { report: await runSweep(f, host), unwatched: host.unwatched };
+    const documents = { served: false, onlyServed: [], onlyReference: [] };
+    return { report: await runSweep(f, host), unwatched: host.unwatched, documents };
   }
 
   it("runs over HTTP without a database, and finds nothing on a correct app", async () => {
@@ -304,6 +305,40 @@ describe("the attack sweep", () => {
     const gone = withSweep(clean, await sweepOverHttp(), [known]);
     expect(gone.verdict).toBe("fail");
     expect(gone.sweep?.stale).toEqual([known]);
+  });
+
+  it("says on the last line that a sweep did not run, and calls no expectation stale", () => {
+    const passed = {
+      deployable: "d",
+      verdict: "pass",
+      tiers: {
+        model: { passed: 1, failed: 0, binding: true },
+        oracle: { passed: 0, failed: 0, binding: true },
+        contract: { passed: 1, failed: 0, binding: true },
+        convention: { passed: 0, failed: 0, binding: false },
+      },
+      results: [],
+      expected: [],
+      stale: [],
+      wire: [],
+      conventions: [],
+      notProbed: [],
+    } as GateReport;
+    const known = { rule: "sweep: gate write Emp", issue: "#1" };
+    const r = withSweep(passed, { skipped: "callers are members" }, [known]);
+    expect(r.verdict).toBe("pass");
+    expect(renderGateReport(r).trimEnd().split("\n").at(-1)).toMatch(
+      /^d: PASS .*sweep: not run \(callers are members\)$/,
+    );
+  });
+
+  it("attacks the routes of both documents, and names a route only one lists", () => {
+    const doc = (...paths: string[]) =>
+      ({ paths: Object.fromEntries(paths.map((p) => [p, { get: {} }])) }) as unknown as OpenApiDoc;
+    const { openapi, documents } = mergedDocument(doc("/a", "/b"), doc("/b", "/c", "/health"));
+    expect(Object.keys(openapi.paths).sort()).toEqual(["/a", "/b", "/c", "/health"]);
+    expect(documents).toEqual({ served: true, onlyServed: ["GET /c"], onlyReference: ["GET /a"] });
+    expect(mergedDocument(doc("/a"), undefined).documents.served).toBe(false);
   });
 
   it("does not run over HTTP where a claim alone does not enter a tenant", async () => {

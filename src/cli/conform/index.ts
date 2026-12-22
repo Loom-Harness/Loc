@@ -22,12 +22,13 @@ import {
 } from "../../conformance/gate.js";
 import { type HarnessConfig, parseHarnessConfig } from "../../conformance/harness-contract.js";
 import { backendProbeSets } from "../../conformance/model.js";
+import type { OpenApiDoc } from "../../conformance/probes.js";
 import { toClaimPaths } from "../../conformance/run.js";
 import { runSweep } from "../../conformance/sweep.js";
 import { sweepFacts } from "../../conformance/sweep-facts.js";
-import { httpSweepHost, notSweepable } from "../../conformance/sweep-http.js";
+import { httpSweepHost, mergedDocument, notSweepable } from "../../conformance/sweep-http.js";
 import type { EnrichedLoomModel } from "../../ir/types/loom-ir.js";
-import { RUNTIME_HEADERS, RUNTIME_ROUTES } from "../../util/runtime-wire-names.js";
+import { RUNTIME_ENV, RUNTIME_HEADERS, RUNTIME_ROUTES } from "../../util/runtime-wire-names.js";
 import { loadValidProject } from "../project.js";
 import { type GateIssuer, startIssuer } from "./issuer.js";
 import { runSuite } from "./suite.js";
@@ -105,9 +106,10 @@ export async function conform(loom: EnrichedLoomModel, opts: ConformOptions): Pr
       .filter((c) => deployable.contextNames.includes(c.name));
     const facts = sweepFacts(sys, deployable, contexts);
     const skipped = notSweepable(facts);
+    const merged = mergedDocument(openapi, await servedDocument(config));
     const host = httpSweepHost({
       baseUrl: config.baseUrl,
-      openapi,
+      openapi: merged.openapi,
       facts,
       fetch: (url, init) => fetch(url, init),
       tokens: issuer,
@@ -115,7 +117,13 @@ export async function conform(loom: EnrichedLoomModel, opts: ConformOptions): Pr
     });
     const gate = withSweep(
       probed,
-      skipped ? { skipped } : { report: await runSweep(facts, host), unwatched: host.unwatched },
+      skipped
+        ? { skipped }
+        : {
+            report: await runSweep(facts, host),
+            unwatched: host.unwatched,
+            documents: merged.documents,
+          },
       opts.expected ?? [],
     );
     if (!opts.suite) return gate;
@@ -135,6 +143,22 @@ export async function conform(loom: EnrichedLoomModel, opts: ConformOptions): Pr
   } finally {
     if (server) await stopServer(server);
     await issuer.stop();
+  }
+}
+
+/** The server's own OpenAPI document, when it serves one: a generated app asks
+ *  for the scrape token, which the config names if the gate starts the server.
+ *  A server that serves none is swept from the reference alone. */
+async function servedDocument(config: HarnessConfig): Promise<OpenApiDoc | undefined> {
+  const token = config.server?.env?.[RUNTIME_ENV.scrapeToken];
+  try {
+    const res = await fetch(`${config.baseUrl.replace(/\/$/, "")}/openapi.json`, {
+      headers: token ? { authorization: `Bearer ${token}` } : {},
+    });
+    const doc = res.ok ? ((await res.json()) as Partial<OpenApiDoc> | null) : undefined;
+    return doc && typeof doc.paths === "object" ? (doc as OpenApiDoc) : undefined;
+  } catch {
+    return undefined;
   }
 }
 

@@ -106,8 +106,9 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   "system.ts": 33,
 
   // A requirement's long-form body: every key but `type` and `title` is
-  // optional in the source.
-  "traceability.ts": 12,
+  // optional in the source.  A promise's `sweepNotRun` is absent wherever the
+  // conformance gate's attack sweep ran.
+  "traceability.ts": 13,
   "language.ts": 2,
 
   // `TypeIR.primitive.max`: present only on a `bytes(max: N)`.

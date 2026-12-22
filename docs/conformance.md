@@ -142,10 +142,10 @@ FAIL P-3 Masks hold
 
 That server has no database the gate may touch, so the run differs from the one on generated apps:
 
-- the routes are the reference document's, because a foreign server need not serve its own;
+- the routes are those of the reference document and of the server's own `/openapi.json` together. A route only one of them lists is attacked and named, without failing the gate by itself. The server's own is read without a credential, or with the `SCRAPE_TOKEN` the config gives a server the gate starts. A server that serves none is swept from the reference alone, and the report says which it was;
 - the state is what the two tenants' own callers can list, with the values the sweep wrote when it created a row. A table no route lists is not watched, and is reported as not probed;
 - nothing is put back after a write, so the callers who should be refused go first and the deletes last;
-- it is not run, and says why, where a claim alone does not admit a caller to a tenant: a membership aggregate, or a `tenant:` named by a header or the path.
+- it is not run, and says why, where a claim alone does not admit a caller to a tenant: a membership aggregate, or a `tenant:` named by a header or the path. The last line of the report then reads `sweep: not run (<reason>)`, the JSON carries it as `sweep.run.skipped`, and `ddd verify` leaves the promises the sweep covers `UNTESTED`.
 
 `--expect-fail` takes a finding as `{ "rule": "sweep: mask read Note.secret", "entry": "GET /api/notes/titled/{t}", "issue": "#N" }`.
 

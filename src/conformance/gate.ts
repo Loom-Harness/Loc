@@ -67,6 +67,16 @@ export interface SuiteReport {
   readonly error?: string;
 }
 
+/** Where the swept routes came from.  A route in only one of the two documents
+ *  is attacked like any other and named; it does not fail the gate by itself,
+ *  because a foreign server owes the reference its routes, not its document. */
+export interface SweptDocuments {
+  /** Whether the server's own OpenAPI document was read beside the reference. */
+  readonly served: boolean;
+  readonly onlyServed: readonly string[];
+  readonly onlyReference: readonly string[];
+}
+
 /** The attack sweep's part of the report. */
 export interface SweepResult {
   /** Findings that count: none of them is an expected failure. */
@@ -78,6 +88,7 @@ export interface SweepResult {
   readonly run:
     | (Pick<SweepReport, "routes" | "requests" | "notReached"> & {
         readonly notProbed: readonly string[];
+        readonly documents: SweptDocuments;
       })
     | { readonly skipped: string };
 }
@@ -109,7 +120,7 @@ export function withSuite(report: GateReport, suite: SuiteReport): GateReport {
 }
 
 /** The promise each sweep finding breaks. */
-const SWEEP_PROMISE = {
+export const SWEEP_PROMISE = {
   tenancy: "P-1",
   reference: "P-1",
   gate: "P-2",
@@ -125,14 +136,19 @@ const SWEEP_PREFIX = "sweep: ";
 export function withSweep(
   report: GateReport,
   swept:
-    | { readonly report: SweepReport; readonly unwatched: readonly string[] }
+    | {
+        readonly report: SweepReport;
+        readonly unwatched: readonly string[];
+        readonly documents: SweptDocuments;
+      }
     | { skipped: string },
   expectations: readonly ExpectedFailure[],
 ): GateReport {
   const own = expectations.filter((e) => e.rule.startsWith(SWEEP_PREFIX));
   if ("skipped" in swept) {
-    const sweep = { findings: [], expected: [], stale: own, run: { skipped: swept.skipped } };
-    return { ...report, sweep, verdict: own.length > 0 ? "fail" : report.verdict };
+    // Nothing was looked at, so no expectation can have gone stale either.
+    const sweep = { findings: [], expected: [], stale: [], run: { skipped: swept.skipped } };
+    return { ...report, sweep };
   }
   const r = swept.report;
   const matches = (f: Finding, e: ExpectedFailure) =>
@@ -154,6 +170,7 @@ export function withSweep(
       routes: r.routes,
       requests: r.requests,
       notReached: r.notReached,
+      documents: swept.documents,
       notProbed: [
         ...r.notJudged,
         ...r.unmarked.map((f) => `${f}: the field carries no marker`),
@@ -300,14 +317,14 @@ export function renderGateReport(r: GateReport): string {
   const t = r.tiers;
   lines.push(
     "",
-    `${r.deployable}: ${r.verdict.toUpperCase()} — model ${t.model.passed}/${t.model.passed + t.model.failed}, oracle ${t.oracle.passed}/${t.oracle.passed + t.oracle.failed}, contract ${t.contract.failed} violation(s), conventions ${t.convention.failed} note(s), ${r.expected.length} expected failure(s), ${r.notProbed.length} not probed`,
+    `${r.deployable}: ${r.verdict.toUpperCase()} — model ${t.model.passed}/${t.model.passed + t.model.failed}, oracle ${t.oracle.passed}/${t.oracle.passed + t.oracle.failed}, contract ${t.contract.failed} violation(s), conventions ${t.convention.failed} note(s), ${r.expected.length} expected failure(s), ${r.notProbed.length} not probed${sweepNote(r.sweep)}`,
   );
   return `${lines.join("\n")}\n`;
 }
 
 function renderSweep(s: SweepResult): string[] {
-  if ("skipped" in s.run) return [`sweep: not run — ${s.run.skipped}`];
-  const { routes, requests, notReached, notProbed } = s.run;
+  if ("skipped" in s.run) return [`sweep: not run (${s.run.skipped})`];
+  const { routes, requests, notReached, notProbed, documents } = s.run;
   return [
     ...s.findings.flatMap((f) => {
       const id = SWEEP_PROMISE[f.rule];
@@ -321,8 +338,22 @@ function renderSweep(s: SweepResult): string[] {
       (e) => `FAIL stale expected failure ${e.issue} [${e.rule}]: it passes now; remove it`,
     ),
     ...s.expected.map((f) => `XFAIL sweep: ${findingKey(f)} — ${f.issue}`),
+    documents.served
+      ? "sweep: routes from the served document and the reference"
+      : "sweep: routes from the reference document alone; the server served none of its own",
+    ...documents.onlyServed.map((x) => `sweep: only in the served document ${x}`),
+    ...documents.onlyReference.map((x) => `sweep: only in the reference document ${x}`),
     ...notReached.map((n) => `sweep: not reached ${n.route} (${n.why})`),
     ...notProbed.map((n) => `sweep: not probed ${n}`),
     `sweep: ${routes - notReached.length} of ${routes} route(s) attacked, ${notReached.length} not reached, ${notProbed.length} not probed, ${requests} request(s), ${s.findings.length} finding(s)`,
   ];
+}
+
+/** A sweep that did not run is said on the last line too: a PASS beside it
+ *  covers the probes alone. */
+function sweepNote(s: SweepResult | undefined): string {
+  if (!s) return "";
+  return "skipped" in s.run
+    ? `, sweep: not run (${s.run.skipped})`
+    : `, sweep ${s.findings.length} finding(s)`;
 }
