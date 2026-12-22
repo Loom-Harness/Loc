@@ -34,6 +34,9 @@ export const ADMITTED: Readonly<Record<BoundTarget, readonly string[]>> = {
     // beside a domain type of the same name.
     "UpstreamFailed",
     "PortCallsOf",
+    // MikroORM's enum, named by a transaction that pins a level; it is imported
+    // under an alias beside a domain type of the same name.
+    "IsolationLevel",
     "DatabaseName",
     "SpanKind",
     "ATTR_SERVICE_NAME",
