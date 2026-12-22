@@ -1878,8 +1878,10 @@ export function entryResultLines(
   ind: string,
   target = "workflowResult",
 ): string[] {
-  const assign = (leaf: EntryResultLeaf, pad: string) =>
-    `${pad}${target} = ${taggedEntryValue(leaf, render(leaf.value), repoVarByAgg, selfRow)};`;
+  const assign = (leaf: EntryResultLeaf, pad: string): string =>
+    leaf.nested
+      ? entryResultLines(leaf.nested, render, repoVarByAgg, selfRow, pad, target).join("\n")
+      : `${pad}${target} = ${taggedEntryValue(leaf, render(leaf.value), repoVarByAgg, selfRow)};`;
   const m = er.match;
   if (answersPerArm(er)) {
     // A predicate `match`: the first true condition answers its own variant.

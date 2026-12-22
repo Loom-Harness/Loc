@@ -60,6 +60,7 @@ import type {
   BoundedContextIR,
   DeployableIR,
   ExprIR,
+  StmtIR,
   SystemIR,
   UiIR,
 } from "../../types/loom-ir.js";
@@ -71,7 +72,7 @@ import { registryContextName } from "../../util/org-context.js";
 import { uiSignOutHosts } from "../../util/sign-out-effect.js";
 import { isPrincipalRoleRead } from "../../util/system-principal.js";
 import { bodyUsesPrimitive } from "../../util/uses-primitive.js";
-import { walkExprDeep, walkWorkflowStmtsDeep } from "../../util/walk.js";
+import { walkExprDeep, walkStmtsDeep, walkWorkflowStmtsDeep } from "../../util/walk.js";
 import { commandCreateEntryResult } from "../../util/workflow-command-route.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 import { foreignExists, guardedOpCalls } from "./exists-checks.js";
@@ -486,6 +487,53 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
           source: `${ctx.name}/workflow/${wf.name}`,
         })),
     ],
+  },
+  "result:nestedMatch@return": {
+    label: "a returned `match` with a `match` or a union-typed value in an arm",
+    backend: (ctx) => {
+      const uses: ConstructUse[] = [];
+      const body = (kind: string, owner: string, op: string, stmts: readonly StmtIR[]): void => {
+        let nested = false;
+        for (const top of stmts) {
+          walkStmtsDeep(top, (s) => {
+            if (s.kind === "return" && s.armVariants?.some((v) => v.arms)) nested = true;
+          });
+        }
+        if (nested) {
+          uses.push({
+            what: `${kind} '${ctx.name}.${owner}.${op}'`,
+            source: `${ctx.name}/${owner}/${op}`,
+          });
+        }
+      };
+      for (const agg of ctx.aggregates) {
+        for (const op of [...agg.operations, ...(agg.creates ?? []), ...(agg.destroys ?? [])]) {
+          body("operation", agg.name, op.name, op.statements);
+        }
+      }
+      for (const svc of ctx.domainServices) {
+        for (const op of svc.operations) body("domain service", svc.name, op.name, op.body);
+      }
+      const entries: [string, string, EntryResult | undefined][] = [
+        ...[...(ctx.commandHandlers ?? []), ...(ctx.queryHandlers ?? [])]
+          .filter((h) => !h.extern)
+          .map((h): [string, string, EntryResult | undefined] => [
+            "handler",
+            h.name,
+            entryResult(h),
+          ]),
+        ...ctx.workflows.map((wf): [string, string, EntryResult | undefined] => [
+          "workflow",
+          wf.name,
+          commandCreateEntryResult(wf),
+        ]),
+      ];
+      for (const [kind, name, er] of entries) {
+        if (!er?.leaves.some((l) => l.nested)) continue;
+        uses.push({ what: `${kind} '${ctx.name}.${name}'`, source: `${ctx.name}/${kind}/${name}` });
+      }
+      return uses;
+    },
   },
   "history:multiSchema@deployable": {
     label: "audit or provenance history in more than one context schema of one deployable",

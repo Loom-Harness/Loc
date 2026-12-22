@@ -268,6 +268,8 @@ export const messages = {
     `'matches' pattern is not a valid regular expression: ${p.reason}`,
   "loom.union-return-match-nonexhaustive": (p: { operation: unknown; union: unknown }) =>
     `'return match' in '${p.operation}' (returns ${p.union}) is not exhaustive: a case with no arm has no variant to answer. Add an 'else => …' arm, or name every variant of the subject.`,
+  "loom.union-return-match-nonexhaustive#untagged": (p: { operation: unknown; union: unknown }) =>
+    `'return match' in '${p.operation}' (returns ${p.union}) has an arm whose variant cannot be told. Make every arm build or name one declared variant; bind a union-typed result with 'let' first and return that name, and match a named value rather than a call or a member.`,
   "loom.union-read-undiscriminated": (p: {
     receiver: unknown;
     member: unknown;

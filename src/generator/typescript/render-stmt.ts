@@ -366,7 +366,11 @@ function tsStmtTarget(
             ? `{ type: ${tag}, value: ${v} }`
             : self
               ? `{ type: ${tag}, ${self.join(", ")} }`
-              : `{ type: ${tag}, ...(${v}) }`;
+              : // A `match` binding is the union member itself and already carries
+                // `type`, which TypeScript refuses before a spread (TS2783).
+                s.value.kind === "ref" && s.value.refKind === "match-binding"
+                ? `{ ...(${v}), type: ${tag} }`
+                : `{ type: ${tag}, ...(${v}) }`;
       return ret(tagged);
     },
   };

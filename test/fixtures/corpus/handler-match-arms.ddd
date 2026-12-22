@@ -1,5 +1,6 @@
-// A handler's `return match { cond => …, else => … }` over a `T or E` result:
-// each arm answers its own variant — the error arm as problem+json at its
+// A returned `match` over a `T or E` result — the predicate form, the variant
+// form, nested matches and union-typed arms, in handlers, an operation and a
+// domain service: each arm answers its own variant — the error arm as problem+json at its
 // mapped status (rolling the command back), a success arm as its tagged value.
 // The match must not be tagged with the FIRST arm's variant, which answered
 // every call as the error.
@@ -9,14 +10,83 @@ system HandlerMatchArms {
       error OutOfStock { code: string }
       payload Reserved { code: string, left: int }
       command CheckStockCommand { code: string, wanted: int }
+      domainService Shelf {
+        operation reserve(code: string, wanted: int): Reserved or OutOfStock {
+          return match {
+            wanted > 3 => OutOfStock { code: code },
+            else => Reserved { code: code, left: 3 - wanted }
+          }
+        }
+        operation remaining(code: string, wanted: int): int or OutOfStock {
+          let r = Shelf.reserve(code, wanted)
+          return match r {
+            Reserved ok => ok.left,
+            OutOfStock gone => gone
+          }
+        }
+      }
       aggregate Item {
         code: string
         create(code: string) { code := code }
+        operation pick(wanted: int): int or OutOfStock {
+          let r = Shelf.reserve(code, wanted)
+          return match {
+            wanted == 0 => match {
+              code == "A" => 100,
+              else => OutOfStock { code: code }
+            },
+            else => match r {
+              Reserved ok => ok.left,
+              else => OutOfStock { code: "picked" }
+            }
+          }
+        }
+        operation hold(wanted: int): Reserved or OutOfStock {
+          let r = Shelf.reserve(code, wanted)
+          return match {
+            wanted == 0 => Reserved { code: "held", left: 9 },
+            else => r
+          }
+        }
       }
       commandHandler CheckStock(cmd: CheckStockCommand): int or OutOfStock {
         return match {
           cmd.wanted > 3 => OutOfStock { code: cmd.code },
           else => 3 - cmd.wanted
+        }
+      }
+      queryHandler Pattern(code: string, wanted: int): string or OutOfStock {
+        let r = Shelf.reserve(code, wanted)
+        return match r {
+          Reserved ok => ok.code,
+          OutOfStock gone => gone
+        }
+      }
+      queryHandler Nested(code: string, wanted: int): string or OutOfStock {
+        let r = Shelf.reserve(code, wanted)
+        return match {
+          wanted == 0 => match {
+            code == "A" => "empty",
+            else => OutOfStock { code: code }
+          },
+          else => match r {
+            Reserved ok => ok.code,
+            else => OutOfStock { code: "nested" }
+          }
+        }
+      }
+      queryHandler Carry(code: string, wanted: int): Reserved or OutOfStock {
+        let r = Shelf.reserve(code, wanted)
+        return match {
+          wanted == 0 => Reserved { code: "held", left: 9 },
+          else => r
+        }
+      }
+      queryHandler Remaining(code: string, wanted: int): int or OutOfStock {
+        let r = Shelf.remaining(code, wanted)
+        return match r {
+          int n => n,
+          OutOfStock gone => gone
         }
       }
       queryHandler Probe(code: string, wanted: int): Reserved or OutOfStock {
@@ -32,6 +102,10 @@ system HandlerMatchArms {
     httpStatus OutOfStock -> 409
     route POST "/check/{code}" send Stock.CheckStockCommand
     route GET "/probe/{code}/{wanted}" -> Stock.Probe
+    route GET "/pattern/{code}/{wanted}" -> Stock.Pattern
+    route GET "/nested/{code}/{wanted}" -> Stock.Nested
+    route GET "/carry/{code}/{wanted}" -> Stock.Carry
+    route GET "/remaining/{code}/{wanted}" -> Stock.Remaining
   }
   storage primary { type: postgres }
   resource stockState { for: Stock, kind: state, use: primary }
@@ -55,9 +129,50 @@ system HandlerMatchArms {
     expect(some.left).toBe(1)
     expect(api.stock.probe("A", 9)).toThrow(409)
 
+    // The variant form: the success arm and the error arm of one subject.
+    let matched = api.stock.pattern("A", 1)
+    expect(matched.type).toBe("string")
+    expect(matched.value).toBe("A")
+    expect(api.stock.pattern("A", 5)).toThrow(409)
+
+    // Nested matches: a predicate match and a variant match, each in an arm.
+    let empty = api.stock.nested("A", 0)
+    expect(empty.type).toBe("string")
+    expect(empty.value).toBe("empty")
+    expect(api.stock.nested("B", 0)).toThrow(409)
+    let named = api.stock.nested("B", 2)
+    expect(named.value).toBe("B")
+    expect(api.stock.nested("B", 7)).toThrow(409)
+
+    // A union-typed arm answers whichever variant it holds.
+    let carried = api.stock.carry("A", 2)
+    expect(carried.type).toBe("Reserved")
+    expect(carried.left).toBe(1)
+    expect(api.stock.carry("A", 5)).toThrow(409)
+    expect(api.stock.carry("A", 0).left).toBe(9)
+
+    // The same shapes in a domain service and in an operation.
+    let left = api.stock.remaining("A", 1)
+    expect(left.type).toBe("int")
+    expect(left.value).toBe(2)
+    expect(api.stock.remaining("A", 5)).toThrow(409)
+    let shelf = api.items.create({ code: "A" })
+    let all = api.items.pick(shelf, { wanted: 0 })
+    expect(all.type).toBe("int")
+    expect(all.value).toBe(100)
+    let picked = api.items.pick(shelf, { wanted: 1 })
+    expect(picked.value).toBe(2)
+    expect(api.items.pick(shelf, { wanted: 5 })).toThrow(409)
+    let held = api.items.hold(shelf, { wanted: 2 })
+    expect(held.type).toBe("Reserved")
+    expect(held.left).toBe(1)
+    expect(api.items.hold(shelf, { wanted: 5 })).toThrow(409)
+    let other = api.items.create({ code: "B" })
+    expect(api.items.pick(other, { wanted: 0 })).toThrow(409)
+
     // The aggregate's own generated routes.
     let item = api.items.create({ code: "A" })
     expect(api.items.getById(item).code).toBe("A")
-    expect(api.items.all().items.length).toBe(1)
+    expect(api.items.all().items.length).toBe(3)
   }
 }

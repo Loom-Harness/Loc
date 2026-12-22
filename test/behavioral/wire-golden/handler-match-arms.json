@@ -70,6 +70,153 @@
     },
     {
       "seq": 5,
+      "method": "GET",
+      "path": "/api/pattern/A/{id}",
+      "status": 200,
+      "body": {
+        "type": "string",
+        "value": "A"
+      }
+    },
+    {
+      "seq": 6,
+      "method": "GET",
+      "path": "/api/pattern/A/{id}",
+      "status": 409,
+      "body": {
+        "code": "Stock.OutOfStock.message",
+        "detail": "Out Of Stock",
+        "instance": "/api/pattern/A/{id}",
+        "params": {
+          "code": "A"
+        },
+        "status": 409,
+        "title": "Out Of Stock",
+        "type": "/errors/out-of-stock"
+      }
+    },
+    {
+      "seq": 7,
+      "method": "GET",
+      "path": "/api/nested/A/{id}",
+      "status": 200,
+      "body": {
+        "type": "string",
+        "value": "empty"
+      }
+    },
+    {
+      "seq": 8,
+      "method": "GET",
+      "path": "/api/nested/B/{id}",
+      "status": 409,
+      "body": {
+        "code": "Stock.OutOfStock.message",
+        "detail": "Out Of Stock",
+        "instance": "/api/nested/B/{id}",
+        "params": {
+          "code": "B"
+        },
+        "status": 409,
+        "title": "Out Of Stock",
+        "type": "/errors/out-of-stock"
+      }
+    },
+    {
+      "seq": 9,
+      "method": "GET",
+      "path": "/api/nested/B/{id}",
+      "status": 200,
+      "body": {
+        "type": "string",
+        "value": "B"
+      }
+    },
+    {
+      "seq": 10,
+      "method": "GET",
+      "path": "/api/nested/B/{id}",
+      "status": 409,
+      "body": {
+        "code": "Stock.OutOfStock.message",
+        "detail": "Out Of Stock",
+        "instance": "/api/nested/B/{id}",
+        "params": {
+          "code": "nested"
+        },
+        "status": 409,
+        "title": "Out Of Stock",
+        "type": "/errors/out-of-stock"
+      }
+    },
+    {
+      "seq": 11,
+      "method": "GET",
+      "path": "/api/carry/A/{id}",
+      "status": 200,
+      "body": {
+        "code": "A",
+        "left": 1,
+        "type": "Reserved"
+      }
+    },
+    {
+      "seq": 12,
+      "method": "GET",
+      "path": "/api/carry/A/{id}",
+      "status": 409,
+      "body": {
+        "code": "Stock.OutOfStock.message",
+        "detail": "Out Of Stock",
+        "instance": "/api/carry/A/{id}",
+        "params": {
+          "code": "A"
+        },
+        "status": 409,
+        "title": "Out Of Stock",
+        "type": "/errors/out-of-stock"
+      }
+    },
+    {
+      "seq": 13,
+      "method": "GET",
+      "path": "/api/carry/A/{id}",
+      "status": 200,
+      "body": {
+        "code": "held",
+        "left": 9,
+        "type": "Reserved"
+      }
+    },
+    {
+      "seq": 14,
+      "method": "GET",
+      "path": "/api/remaining/A/{id}",
+      "status": 200,
+      "body": {
+        "type": "int",
+        "value": 2
+      }
+    },
+    {
+      "seq": 15,
+      "method": "GET",
+      "path": "/api/remaining/A/{id}",
+      "status": 409,
+      "body": {
+        "code": "Stock.OutOfStock.message",
+        "detail": "Out Of Stock",
+        "instance": "/api/remaining/A/{id}",
+        "params": {
+          "code": "A"
+        },
+        "status": 409,
+        "title": "Out Of Stock",
+        "type": "/errors/out-of-stock"
+      }
+    },
+    {
+      "seq": 16,
       "method": "POST",
       "path": "/api/items",
       "status": 201,
@@ -78,7 +225,107 @@
       }
     },
     {
-      "seq": 6,
+      "seq": 17,
+      "method": "POST",
+      "path": "/api/items/{id}/pick",
+      "status": 200,
+      "body": {
+        "type": "int",
+        "value": 100
+      }
+    },
+    {
+      "seq": 18,
+      "method": "POST",
+      "path": "/api/items/{id}/pick",
+      "status": 200,
+      "body": {
+        "type": "int",
+        "value": 2
+      }
+    },
+    {
+      "seq": 19,
+      "method": "POST",
+      "path": "/api/items/{id}/pick",
+      "status": 409,
+      "body": {
+        "code": "Stock.OutOfStock.message",
+        "detail": "Out Of Stock",
+        "instance": "/api/items/{id}/pick",
+        "params": {
+          "code": "picked"
+        },
+        "status": 409,
+        "title": "Out Of Stock",
+        "type": "/errors/out-of-stock"
+      }
+    },
+    {
+      "seq": 20,
+      "method": "POST",
+      "path": "/api/items/{id}/hold",
+      "status": 200,
+      "body": {
+        "code": "A",
+        "left": 1,
+        "type": "Reserved"
+      }
+    },
+    {
+      "seq": 21,
+      "method": "POST",
+      "path": "/api/items/{id}/hold",
+      "status": 409,
+      "body": {
+        "code": "Stock.OutOfStock.message",
+        "detail": "Out Of Stock",
+        "instance": "/api/items/{id}/hold",
+        "params": {
+          "code": "A"
+        },
+        "status": 409,
+        "title": "Out Of Stock",
+        "type": "/errors/out-of-stock"
+      }
+    },
+    {
+      "seq": 22,
+      "method": "POST",
+      "path": "/api/items",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 23,
+      "method": "POST",
+      "path": "/api/items/{id}/pick",
+      "status": 409,
+      "body": {
+        "code": "Stock.OutOfStock.message",
+        "detail": "Out Of Stock",
+        "instance": "/api/items/{id}/pick",
+        "params": {
+          "code": "B"
+        },
+        "status": 409,
+        "title": "Out Of Stock",
+        "type": "/errors/out-of-stock"
+      }
+    },
+    {
+      "seq": 24,
+      "method": "POST",
+      "path": "/api/items",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 25,
       "method": "GET",
       "path": "/api/items/{id}",
       "status": 200,
@@ -89,7 +336,7 @@
       }
     },
     {
-      "seq": 7,
+      "seq": 26,
       "method": "GET",
       "path": "/api/items",
       "status": 200,
@@ -98,17 +345,27 @@
           {
             "code": "A",
             "id": "<volatile:key>",
+            "rowVersion": 4
+          },
+          {
+            "code": "B",
+            "id": "<volatile:key>",
+            "rowVersion": 1
+          },
+          {
+            "code": "A",
+            "id": "<volatile:key>",
             "rowVersion": 1
           }
         ],
         "page": 1,
         "pageSize": 20,
-        "total": 1,
+        "total": 3,
         "totalPages": 1
       }
     },
     {
-      "seq": 8,
+      "seq": 27,
       "method": "PATCH",
       "path": "/api/items",
       "status": 405,
@@ -122,7 +379,7 @@
       }
     },
     {
-      "seq": 9,
+      "seq": 28,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -136,7 +393,7 @@
       }
     },
     {
-      "seq": 10,
+      "seq": 29,
       "method": "POST",
       "path": "/api/items",
       "status": 400,
@@ -146,6 +403,27 @@
         "instance": "/api/items",
         "status": 400,
         "title": "Bad Request",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 30,
+      "method": "POST",
+      "path": "/api/items/{id}/pick",
+      "status": 422,
+      "body": {
+        "code": "problem.field-invalid",
+        "detail": "One or more fields are invalid.",
+        "errors": [
+          {
+            "code": "field.missing",
+            "message": "wanted is required",
+            "pointer": "/wanted"
+          }
+        ],
+        "instance": "/api/items/{id}/pick",
+        "status": 422,
+        "title": "Validation failed",
         "type": "about:blank"
       }
     }
