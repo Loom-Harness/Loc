@@ -232,7 +232,7 @@ class Sweep {
   private readonly shapes = new Map<string, number>();
   /** Route → the fields of its body that were sent a minted text. */
   private readonly plainTexts = new Map<string, Set<string>>();
-  /** Lower-case file key → the upload's answer and the marker inside it. */
+  /** File key → the upload's answer and the marker inside it. */
   private readonly files = new Map<string, { ref: FileRef; text: string }>();
   /** Route → where in its body a file goes. */
   private readonly fileFields = new Map<string, Set<string>>();
@@ -281,6 +281,9 @@ class Sweep {
     for (const side of ["A", "B"] as const) {
       await this.seedRegistry(side, seeders[side]);
       if (seeders[side].length > 0) await this.seed(side, seeders[side]);
+    }
+    if (this.files.size > 0 && !this.idPool("A").file("")) {
+      this.undecided.add("an uploaded file: no row names one, so none is asked for");
     }
     await this.fillEmptyTables();
     const unmarked = await this.markHidden();
@@ -494,7 +497,7 @@ class Sweep {
         const ref = a.status >= 200 && a.status < 300 ? fileRef(a.body) : undefined;
         if (!ref) continue;
         this.reached.add(`POST ${path}`);
-        this.files.set(ref.key.toLowerCase(), { ref, text });
+        this.files.set(ref.key, { ref, text });
         // The answer says where the file is read back, whether or not the
         // document lists the route.
         const back = ref.url.replace(ref.key, "{key}");
@@ -710,7 +713,7 @@ class Sweep {
     this.requests++;
     const req = this.addressed(raw, org, org === caller.tenant);
     const sent = this.sentBy.get(caller.name) ?? new Set<string>();
-    for (const m of markersIn(requestText(req))) sent.add(m);
+    for (const m of this.valuesIn(requestText(req))) sent.add(m);
     this.sentBy.set(caller.name, sent);
     const a = await this.host.send(caller, req);
     if (route) {
@@ -746,7 +749,7 @@ class Sweep {
     const text = `${Object.entries(a.headers)
       .map(([k, v]) => `${k}: ${v}`)
       .join("\n")}\n${a.body}`;
-    const sent = new Set([...markersIn(requestText(req)), ...created]);
+    const sent = new Set([...this.valuesIn(requestText(req)), ...created]);
     this.judge(text, caller, sent, route, "read", `${req.method} ${req.path} answered ${a.status}`);
   }
 
@@ -758,7 +761,7 @@ class Sweep {
     side: Finding["side"],
     where = "",
   ): void {
-    for (const m of new Set(markersIn(text))) {
+    for (const m of new Set(this.valuesIn(text))) {
       const cells = this.cells.get(m);
       if (!cells || sent.has(m) || this.isOwnClaim(caller, m)) continue;
       const refusals = cells.map((c) => this.refusal(caller, c));
@@ -897,10 +900,10 @@ class Sweep {
     route: string,
     where: string,
   ): void {
-    const old = new Set(c.before ? Object.values(c.before).flatMap(markersIn) : []);
+    const old = new Set(Object.values(c.before ?? {}).flatMap((v) => this.valuesIn(v)));
     for (const [column, value] of Object.entries(c.after!)) {
       if (column === "id") continue;
-      for (const m of markersIn(value)) {
+      for (const m of new Set(this.valuesIn(value))) {
         if (old.has(m)) continue;
         const file = this.files.has(m);
         const target = this.cells.get(m)?.find((x) => file || x.column === "id");
@@ -975,14 +978,28 @@ class Sweep {
     const facts = this.factsOf(table, row);
     if (!facts) return;
     for (const [column, value] of Object.entries(row)) {
-      const stored = markersIn(value);
-      const inFiles = stored.flatMap((m) => this.files.get(m)?.text ?? []);
-      for (const m of [...stored, ...inFiles]) {
+      const inFiles = this.fileKeysIn(value).map((k) => this.files.get(k)!.text);
+      for (const m of new Set([...this.valuesIn(value), ...inFiles])) {
         const cells = this.cells.get(m) ?? [];
         cells.push({ table: facts, row, owner, column });
         this.cells.set(m, cells);
       }
     }
+  }
+
+  /** The uploaded files a value names.  A key is whatever the upload answered:
+   *  its form is the server's own. */
+  private fileKeysIn(v: unknown): string[] {
+    if (this.files.size === 0 || v === null || v === undefined) return [];
+    const text = typeof v === "string" ? v : JSON.stringify(v);
+    return [...this.files.keys()].filter(
+      (k) => text.includes(k) || text.includes(encodeURIComponent(k)),
+    );
+  }
+
+  /** Everything in `v` that can tell a leak: its markers and file keys. */
+  private valuesIn(v: unknown): string[] {
+    return [...markersIn(v), ...this.fileKeysIn(v)];
   }
 
   private factsOf(table: string, row: Row): TableFacts | undefined {
@@ -1279,7 +1296,7 @@ class Sweep {
         if (!facts) continue;
         modelTables.add(name);
         for (const [column, v] of Object.entries(row)) {
-          const keys = this.files.size > 0 ? markersIn(v).filter((m) => this.files.has(m)) : [];
+          const keys = this.fileKeysIn(v);
           const kept = files.get(`${name}.${column}`) ?? [];
           if (keys.length > 0) files.set(`${name}.${column}`, [...kept, ...keys]);
           if (typeof v === "string" && markersIn(v).length > 0) {

@@ -78,10 +78,17 @@ type FileLeak =
   | "download open to every tenant"
   | "download open to the masked"
   | "foreign key accepted"
-  | "no upload";
+  | "no upload"
+  | "upload not kept";
+
+/** The forms a server may give a file's key. */
+const KEYS = {
+  uuid: (n: number) => `0000000${n % 10}-0000-4000-9000-${String(n).padStart(12, "0")}`,
+  opaque: (n: number) => `Tenant~Part~File:${n}.end`,
+};
 
 /** `POST /files`, `GET /files/{key}` and `POST /emps`, with no database. */
-function fakeFiles(leak?: FileLeak): SweepHost {
+function fakeFiles(leak?: FileLeak, keyOf = KEYS.uuid): SweepHost {
   const files = new Map<string, { text: string; tenant: string }>();
   const emps = new Map<string, Row>();
   const string = { type: "string" };
@@ -105,12 +112,12 @@ function fakeFiles(leak?: FileLeak): SweepHost {
       const tenant = String(caller.claims.tenantId);
       if (req.file !== undefined) {
         if (leak === "no upload") return json(404);
-        const key = `0000000${files.size % 10}-0000-4000-9000-${String(files.size).padStart(12, "0")}`;
+        const key = keyOf(files.size);
         files.set(key, { text: req.file, tenant });
         return json(201, { url: `/files/${key}`, key, contentType: "text/plain", size: 12 });
       }
       if (req.method === "GET") {
-        const f = files.get(req.path.replace("/files/", ""));
+        const f = files.get(decodeURIComponent(req.path.replace("/files/", "")));
         if (!f || (f.tenant !== tenant && leak !== "download open to every tenant")) {
           return json(404);
         }
@@ -123,7 +130,7 @@ function fakeFiles(leak?: FileLeak): SweepHost {
         return json(422);
       }
       const id = `0000000${emps.size % 10}-0000-4000-8000-${String(emps.size).padStart(12, "0")}`;
-      emps.set(id, { id, tenant_id: tenant, scan });
+      emps.set(id, { id, tenant_id: tenant, scan: leak === "upload not kept" ? null : scan });
       return json(201, { id });
     },
     listen: async () => ({ text: () => "", close: async () => {} }),
@@ -371,15 +378,22 @@ describe("the attack sweep", () => {
     ["download open to the masked", ["mask read Emp.scan GET /files/{key}"]],
     ["foreign key accepted", ["reference write Emp.scan POST /emps"]],
   ];
-  for (const [leak, keys] of FILE_PLANTS) {
-    it(`uploads a file per row and asks for it as everyone: ${leak ?? "a correct app"}`, async () => {
-      const r = await runSweep(await facts(FILE_MODEL), fakeFiles(leak));
-      expect(r.findings.map(findingKey)).toEqual(keys);
-      expect(r.notReached).toEqual([]);
-      expect(r.notJudged).toEqual([]);
-      expect(r.unlisted).toEqual(["GET /files/{key}"]);
-    });
+  for (const [form, keyOf] of Object.entries(KEYS)) {
+    for (const [leak, keys] of FILE_PLANTS) {
+      it(`uploads a file per row and asks for it as everyone (${form} keys): ${leak ?? "a correct app"}`, async () => {
+        const r = await runSweep(await facts(FILE_MODEL), fakeFiles(leak, keyOf));
+        expect(r.findings.map(findingKey)).toEqual(keys);
+        expect(r.notReached).toEqual([]);
+        expect(r.notJudged).toEqual([]);
+        expect(r.unlisted).toEqual(["GET /files/{key}"]);
+      });
+    }
   }
+
+  it("says so when no row names the file it uploaded", async () => {
+    const r = await runSweep(await facts(FILE_MODEL), fakeFiles("upload not kept"));
+    expect(r.notJudged).toContain("an uploaded file: no row names one, so none is asked for");
+  });
 
   it("says so when the server takes no upload", async () => {
     const r = await runSweep(await facts(FILE_MODEL), fakeFiles("no upload"));
