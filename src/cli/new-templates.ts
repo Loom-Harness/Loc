@@ -382,7 +382,8 @@ system ${sys} {
   // Authentication is not wired yet.  Adding an \`auth { … }\` block (with a
   // \`user { … }\` claim shape) turns on deny-by-default, the language default
   // for an \`auth\` block: every client-reachable command and declared read on
-  // an \`auth: required\` deployable must then carry a \`requires <expr>\` gate.
+  // an \`auth: required\` deployable must then carry a \`requires <expr>\` gate,
+  // and the frontend deployable says \`auth: ui\` to get a sign-in.
   // README.md § "Authentication and authorization" has the block to paste,
   // the gates it asks for, and the \`enforcement: opt\` escape.
 
@@ -403,7 +404,8 @@ const STARTER_README_AUTH_SECTION = `## Authentication and authorization
 
 The model starts without auth.  To wire OIDC, add a claim shape and an
 \`auth\` block inside \`system { … }\`, and mark the backend deployable
-\`auth: required\`:
+\`auth: required\` and the frontend deployable \`auth: ui\` (without it the app
+has no sign-in):
 
 \`\`\`ddd
 user {

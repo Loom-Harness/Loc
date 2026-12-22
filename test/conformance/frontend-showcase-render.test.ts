@@ -247,6 +247,7 @@ const FRONTENDS: ReadonlyArray<Frontend> = [
 // requirement/solution/migration blocks that bracket it.
 const ADMIN_WEB_ANCHOR = `        ui: Admin
         port: 3003
+        auth: ui
         design: shadcn
     }`;
 
