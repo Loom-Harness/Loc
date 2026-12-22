@@ -321,3 +321,42 @@ describe("a deployable that names its org by header or path", () => {
     expect(unprobed.length).toBeGreaterThan(0);
   });
 });
+
+describe("probes on routes whose parameter is not called `id`", async () => {
+  const api = "  api BillingApi has routes(of: Core) {\n";
+  const context = "    context Billing has handlers {\n";
+  const source = exitGateSource()
+    .replace(
+      api,
+      `${api}    route GET "/notes/found/{note}" -> Billing.FindNote
+    route GET "/notes/card/{note}" -> Billing.NoteCard\n`,
+    )
+    .replace(
+      context,
+      `${context}      payload Card { title: string }
+      queryHandler FindNote(note: Note id): Note { let n = Note.get(note) return n }
+      queryHandler NoteCard(note: Note id): Card requires currentUser.role == agent {
+        let n = Note.get(note)
+        return Card { title: n.title }
+      }\n`,
+    );
+  const set = probesOf(await loadSource(source));
+
+  it("sends no request with an unfilled path parameter", () => {
+    const sent = set.probes.flatMap((p) => p.steps.map((s) => `${p.id} ${s.method} ${s.path}`));
+    expect(sent.filter((r) => /(^|[^{])\{[^{}]+\}(?!\})/.test(r))).toEqual([]);
+  });
+
+  it("probes a second by-id read like the first", () => {
+    const tenancy = "tenancy: Note tenantOwned under `tenant: user.tenantId`";
+    expect(has(set, tenancy, "GET /api/notes/found/{note}")).toBeDefined();
+    expect(has(set, tenancy, "GET /api/notes/{id}")).toBeDefined();
+  });
+
+  it("refuses a handler route by its gate, and leaves out a control no row answers", () => {
+    const p = set.probes.find(
+      (x) => x.rule.kind === "requires" && x.entry === "GET /api/notes/card/{note}",
+    );
+    expect(p?.steps.map((s) => s.path)).toEqual(["/api/notes/card/{{absent}}"]);
+  });
+});
