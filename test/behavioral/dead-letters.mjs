@@ -23,6 +23,8 @@
 //               original origin, and it leaves the list  → the retry effect
 //   discard     a discarded row is gone and its listener never ran
 //                                                        → the discard effect
+//   no write    with no `write DeadLetter` line, retry and discard are 403 even
+//               for a permitted reader                   → refused until gated
 //
 // Not a corpus `test e2e`: a park needs five failed attempts on the relay's
 // backoff, which outlasts the harness's per-request settle.
@@ -33,7 +35,7 @@
 
 import { build } from "esbuild";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -43,7 +45,9 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = resolve(HERE, "..", "..");
 const J = JSON.stringify;
 
-function entrySource(deplDir) {
+// `unwritten` is the same model without its `write DeadLetter` line: the
+// operations of a built-in are refused until one gates them.
+function entrySource(deplDir, unwritten) {
   return `
 ${MIGRATOR_IMPORT}
 import { drizzle } from "drizzle-orm/pglite";
@@ -109,6 +113,16 @@ export async function run() {
     await until(async () => (await parkedCount()) === 1);
     const raw = await q("select attempts, last_error from d.__outbox where dead_at is not null");
     check("parks: the failing listener's row parks after five attempts", raw.length === 1 && raw[0].attempts === 5 && raw[0].last_error, raw);
+
+    if (${unwritten}) {
+      const [row] = (await ok(reader, "GET", "/api/dead_letters")).items;
+      const retried = await send(operator, "POST", "/api/dead_letters/" + row.id + "/retry", {});
+      const discarded = await send(operator, "POST", "/api/dead_letters/" + row.id + "/discard", {});
+      await sleep(100);
+      check("no write line: a permitted reader cannot retry or discard, and the row stays parked",
+        retried.status === 403 && discarded.status === 403 && (await parkedCount()) === 1, { retried, discarded });
+      return checks;
+    }
 
     // read
     const list = await send(reader, "GET", "/api/dead_letters");
@@ -183,18 +197,20 @@ export async function run() {
 `;
 }
 
-/** Generate the model, bundle the entry, run the checks; returns the checks. */
-export async function runDeadLetterChecks() {
+/** Generate one variant of the model, bundle the entry, run its checks. */
+async function runVariant(source, unwritten) {
   const genDir = mkdtempSync(join(tmpdir(), "loom-dead-letters-"));
   const workDir = join(HERE, ".work", "dead-letters");
   mkdirSync(workDir, { recursive: true });
   try {
-    const src = join(HERE, "dead-letters.ddd");
-    execFileSync("node", [join(REPO, "bin/cli.js"), "generate", "system", src, "-o", genDir], { stdio: "pipe" });
-    const deplDir = join(genDir, "d");
+    const src = join(genDir, "dead-letters.ddd");
+    writeFileSync(src, source);
+    const out = join(genDir, "out");
+    execFileSync("node", [join(REPO, "bin/cli.js"), "generate", "system", src, "-o", out], { stdio: "pipe" });
+    const deplDir = join(out, "d");
     const entry = join(workDir, "entry.mts");
     const bundle = join(workDir, `bundle-${Date.now()}.mjs`);
-    writeFileSync(entry, entrySource(deplDir));
+    writeFileSync(entry, entrySource(deplDir, unwritten));
     await build({ entryPoints: [entry], outfile: bundle, bundle: true, platform: "node", format: "esm", target: "node20", packages: "external", logLevel: "warning" });
     process.env.LOG_LEVEL ??= "silent";
     const { run } = await import(pathToFileURL(bundle).href);
@@ -202,6 +218,14 @@ export async function runDeadLetterChecks() {
   } finally {
     rmSync(genDir, { recursive: true, force: true });
   }
+}
+
+/** The checks of the gated model, then of the same model without its write line. */
+export async function runDeadLetterChecks() {
+  const source = readFileSync(join(HERE, "dead-letters.ddd"), "utf8");
+  const noWrite = source.replace(/^\s*write DeadLetter requires .*\n/m, "");
+  if (noWrite === source) throw new Error("dead-letters.ddd has no `write DeadLetter` line to drop");
+  return [...(await runVariant(source, false)), ...(await runVariant(noWrite, true))];
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {

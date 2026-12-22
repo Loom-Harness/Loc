@@ -117,6 +117,31 @@ Every probe uses its own tenant claims and principal ids, so probes never see ea
 LOOM_CONFORMANCE_DATABASE_URL=postgres://postgres:postgres@127.0.0.1:5432/postgres npm run test:conformance-gate
 ```
 
+### The attack sweep
+
+The probes above ask whether each rule the plan knows holds where the plan puts it. The **attack sweep** (`src/conformance/sweep.ts`) asks the opposite question: does anything the model protects get out, or get changed, through any route the app serves. It reads no plan fact, directly or through a helper. The routes come from the app's own served OpenAPI document, plus the route table the app mounts, so a route the document leaves out is attacked too. What must hold comes from the declarations alone (`src/conformance/sweep-facts.ts`): `mask unless`, `secret` and `internal` fields, `is tenantOwned`, `policy` gates, an operation's own `requires`.
+
+1. **Seed.** Callers of two tenants, one per combination of the claim values the model's predicates mention, call every write route. Every distinctive value in the database is then a marker: a minted text or number, or a row id. A masked field that got none is given one.
+2. **Read.** Every caller, and one with no credential, calls every `GET` with ids of both tenants, and once more naming the other tenant as his operating org. Where a header or the path names the tenant, his token's claim names the other one, so a read that asks the claim is caught. A marker he may not see must not appear in the headers or the body of any answer, a refusal's `params` and messages included, nor in an event stream he opened before the seeding.
+3. **Write.** Every caller calls every write route on the first tenant's rows. The whole database is compared before and after each call, whatever the answer was, and put back. Another tenant's row may not change, a stored reference may not name one, and a row whose every declared way in refuses the caller may not be created, changed or deleted.
+
+A marker is visible to a caller as soon as one row he may read carries it in a field he may read, or when he sent it himself. A masked value stays masked wherever a copy of it was stored.
+
+```bash
+cd test/behavioral && npm ci && node run-leaks.mjs            # every corpus fixture and example, on node
+node run-leaks.mjs field-mask path/to/model.ddd               # by name or file, listing what was not reached
+```
+
+`test/behavioral/known-leaks.json` lists what the sweep already finds: a leak with the issue that tracks it, or an opening the model declares with the reason. The list may only shrink. A finding outside it fails the run, and so does an entry that no longer shows. `test/behavioral/leaks/` holds one small model per leak shape.
+
+Each app reports three counts, and fails when the last two together exceed the first:
+
+- **attacked**: routes some caller got a success from;
+- **not reached**: routes that refused every caller, listed by name. A `policy { deny … }` or a gate nobody passes lands here by design;
+- **not probed**: declarations the sweep cannot judge, with the reason: a hidden field that carries no marker (a `bool`, an enum), a predicate outside the evaluator, tenancy on an aggregate a share opens, the write gates of an aggregate an event-driven body also writes.
+
+A route the app mounts and its document leaves out fails the run too, unless the list names it. A count that includes another tenant's rows, and a value computed from a masked one, carry no marker and are not seen.
+
 ## Architecture
 
 | Component | Path | Role |
