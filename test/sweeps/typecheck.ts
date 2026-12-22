@@ -11,8 +11,13 @@
 //
 // Most of a generated project is the same in every project.  A file whose text
 // and whose imports, transitively, are the same in two projects is ONE module
-// here, parsed and checked once, and its verdict is every owner's.  Nothing that
-// could change the verdict differs, so nothing is lost.
+// here, parsed and checked once, and its verdict is every owner's.
+//
+// That is sound only while a file's verdict depends on nothing but its closure.
+// One program has one global scope, so a declaration that reaches past its
+// importers (a script, `declare global`, `declare module "x"`), written in one
+// project or in a package only one project imports, would apply to all of them.
+// `check` throws unless every project has the same ones, in every batch.
 
 import crypto from "node:crypto";
 import fs from "node:fs";
@@ -88,11 +93,16 @@ interface Module {
 }
 
 export class TypeChecker {
+  /** The install this checker made, removed by `dispose`. */
   private root: string | undefined;
+  /** The directory packages resolve from. */
+  private base: string | undefined;
   private ts!: typeof TS;
   private readonly parsed = new Map<string, TS.SourceFile>();
   private readonly clean = new Set<string>();
   private readonly scanned = new Map<string, readonly string[]>();
+  /** The ambient files of the first project checked; every other must match. */
+  private ambient: string | undefined;
 
   constructor(private readonly kind: ProjectKind) {}
 
@@ -115,14 +125,26 @@ export class TypeChecker {
       JSON.stringify({ name: "sweep-deps", private: true, type: "module", dependencies: deps }),
     );
     installGeneratedProject(this.root, { timeout: 300_000 });
-    this.ts = createRequire(path.join(this.root, "package.json"))("typescript") as typeof TS;
+    this.resolveFrom(this.root);
   }
 
-  /** The module specifiers a file's imports and re-exports name. */
+  /** Resolve packages, the compiler included, from an install at `root` that
+   *  the caller owns. */
+  resolveFrom(root: string): void {
+    this.base = root;
+    this.ts = createRequire(path.join(root, "package.json"))("typescript") as typeof TS;
+  }
+
+  /** The module specifiers a file names: imports, re-exports, `import("x")`
+   *  calls and `import("x").T` types. */
   private specifiers(text: string): readonly string[] {
     let found = this.scanned.get(text);
     if (!found) {
-      found = this.ts.preProcessFile(text, true, true).importedFiles.map((f) => f.fileName);
+      const scan = this.ts.preProcessFile(text, true, true);
+      const reference = scan.referencedFiles[0];
+      if (reference)
+        throw new Error(`/// <reference path="${reference.fileName}"> is not followed`);
+      found = scan.importedFiles.map((f) => f.fileName);
       this.scanned.set(text, found);
     }
     return found;
@@ -176,7 +198,7 @@ export class TypeChecker {
 
   /** Every diagnostic of every project, as strict `tsc --noEmit` reports it. */
   check(projects: readonly Project[]): TypeError_[] {
-    const { ts, root } = this;
+    const { ts, base: root } = this;
     if (root === undefined) throw new Error("install() first");
     const base = `${root}/modules/`;
     // One module per distinct closure: `owners` are the projects it stands for.
@@ -216,10 +238,20 @@ export class TypeChecker {
         this.parsed.set(f, sf);
       return sf;
     };
+    // What each file reaches, packages included, for `checkAmbient`.
+    const reaches = new Map<string, string[]>();
     host.resolveModuleNameLiterals = (literals, from, _r, opts) =>
       literals.map((l) => {
         const m = modules.get(from);
-        if (!m || !isLocal(l.text)) return ts.resolveModuleName(l.text, from, opts, host);
+        if (!m || !isLocal(l.text)) {
+          const found = ts.resolveModuleName(l.text, from, opts, host);
+          const to = found.resolvedModule?.resolvedFileName;
+          if (to) reaches.set(from, [...(reaches.get(from) ?? []), to]);
+          return found;
+        }
+        // The key is the closure the scan saw; an import it missed is not in it.
+        if (!this.specifiers(m.project.files.get(m.file)!).includes(l.text))
+          throw new Error(`${m.file}: the closure key misses the import of "${l.text}"`);
         const target = resolveLocal(m.project.files, m.file, l.text);
         if (target === undefined) return { resolvedModule: undefined };
         return {
@@ -235,6 +267,7 @@ export class TypeChecker {
       options,
       host,
     );
+    this.checkAmbient(program, modules, reaches, projects);
     const out: TypeError_[] = [];
     for (const [abs, m] of modules) {
       if (this.clean.has(abs) || !isSource(m.file)) continue;
@@ -256,6 +289,77 @@ export class TypeChecker {
     return out;
   }
 
+  /** Throw unless every project brings the same ambient files into the program:
+   *  its own, and those of the packages it imports.  `clean` carries verdicts
+   *  from one `check` to the next, so the rule holds across them too. */
+  private checkAmbient(
+    program: TS.Program,
+    modules: ReadonlyMap<string, Module>,
+    reaches: ReadonlyMap<string, readonly string[]>,
+    projects: readonly Project[],
+  ): void {
+    const { ts } = this;
+    const options = program.getCompilerOptions();
+    /** The files a package's file reaches: imports and `/// <reference>`s. */
+    const next = (f: string): string[] => {
+      const sf = program.getSourceFile(f);
+      const paths = sf?.referencedFiles.map((r) =>
+        path.posix.join(path.posix.dirname(f), r.fileName),
+      );
+      const types = sf?.typeReferenceDirectives.map(
+        (r) =>
+          ts.resolveTypeReferenceDirective(r.fileName, f, options, ts.sys)
+            .resolvedTypeReferenceDirective?.resolvedFileName,
+      );
+      return [...(reaches.get(f) ?? []), ...(paths ?? []), ...(types ?? [])].filter(
+        (to): to is string => to !== undefined && program.getSourceFile(to) !== undefined,
+      );
+    };
+    const behind = new Map<string, readonly string[]>();
+    const ambientBehind = (entry: string): readonly string[] => {
+      let found = behind.get(entry);
+      if (!found) {
+        const seen = new Set([entry]);
+        for (const f of seen) for (const to of next(f)) seen.add(to);
+        found = [...seen].filter((f) => this.isAmbient(program.getSourceFile(f)!));
+        behind.set(entry, found);
+      }
+      return found;
+    };
+    const of = new Map(projects.map((p) => [p.id, new Set<string>()]));
+    for (const [abs, m] of modules) {
+      if (m.file.endsWith(".json")) continue;
+      const own = this.isAmbient(program.getSourceFile(abs)!) ? [abs] : [];
+      const all = [...own, ...next(abs).flatMap(ambientBehind)];
+      for (const id of m.owners) for (const f of all) of.get(id)!.add(f);
+    }
+    for (const [id, files] of of) {
+      const list = [...files].sort().join("\n");
+      this.ambient ??= list;
+      if (list === this.ambient) continue;
+      const first = new Set(this.ambient.split("\n"));
+      const differs = [...files].filter((f) => !first.has(f));
+      const missing = [...first].filter((f) => f !== "" && !files.has(f));
+      throw new Error(
+        `${id}: one program has one global scope, and this project's ambient declarations differ: ${[
+          ...differs.map((f) => `+${f}`),
+          ...missing.map((f) => `-${f}`),
+        ].join(", ")}`,
+      );
+    }
+  }
+
+  /** Whether a file declares past its importers. */
+  private isAmbient(sf: TS.SourceFile): boolean {
+    const { ts } = this;
+    if (!ts.isExternalModule(sf)) return true;
+    return sf.statements.some(
+      (s) =>
+        ts.isModuleDeclaration(s) &&
+        (ts.isStringLiteral(s.name) || (s.flags & ts.NodeFlags.GlobalAugmentation) !== 0),
+    );
+  }
+
   /** The options of the generated `tsconfig.json`, which every project of a
    *  kind emits alike.  `@/` is resolved per project above, so `paths`, which
    *  one program could spell for one project only, is dropped. */
@@ -266,7 +370,7 @@ export class TypeChecker {
       compilerOptions: Record<string, unknown>;
     };
     const { paths: _, ...json } = compilerOptions;
-    const { options, errors } = this.ts.convertCompilerOptionsFromJson(json, this.root!);
+    const { options, errors } = this.ts.convertCompilerOptionsFromJson(json, this.base!);
     if (errors.length > 0) throw new Error(`tsconfig.json: ${String(errors[0]!.messageText)}`);
     return options;
   }
