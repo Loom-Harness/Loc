@@ -34,8 +34,8 @@ import type {
   PayloadIR,
   QueryHandlerIR,
   RouteIR,
-  WorkflowStmtIR,
   TypeIR,
+  WorkflowStmtIR,
 } from "../types/loom-ir.js";
 import { deriveContextOperations } from "../util/api-surface.js";
 import { declaredRequestFor } from "../util/declared-request.js";
