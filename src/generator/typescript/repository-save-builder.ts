@@ -38,7 +38,7 @@ import { observerStep, reflectStamps } from "./emit/observe.js";
 import { camelizeSnake } from "./emit/schema.js";
 import { joinColumnName, joinTableConstName } from "./emit.js";
 import { TS_NUMERIC } from "./numeric-codec.js";
-import { type ForeignProbe, refAdmissionLines } from "./ref-admission.js";
+import { type ForeignProbe, refAdmissionLines, refPortLines } from "./ref-admission.js";
 import { associationsOf } from "./repository-associations-builder.js";
 import {
   drizzleKindPredicate,
@@ -383,6 +383,7 @@ export function saveMethod(
     ...drainLines,
     ...observe.before,
     versioned && savedVersionDecl("    "),
+    ...refPortLines(foreign),
     emitTrace
       ? [
           `    ${renderHonoStoreLogCall("txBegin", `aggregate: "${agg.name}", id: aggregate.id as string`)}`,

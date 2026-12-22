@@ -33,6 +33,7 @@ import {
 } from "../../../ir/plan/index.js";
 import { observersRead } from "../../../ir/plan/observers.js";
 import { principalCopy, systemPrincipalIdValue } from "../../../ir/plan/principal-copy.js";
+import { readPorts } from "../../../ir/plan/read-port.js";
 import { foreignReferences } from "../../../ir/plan/ref-scope.js";
 import {
   handlersDeleteRows,
@@ -111,6 +112,7 @@ import {
   renderMikroEventSourcedRepository,
   renderMikroRepository,
 } from "../../../generator/typescript/emit/mikroorm.js";
+import { renderReadPort } from "../../../generator/typescript/emit/read-port.js";
 import { emitMikroSeeds, emitTypescriptSeeds } from "../../../generator/typescript/emit/seed.js";
 import {
   type OpFragment,
@@ -1926,15 +1928,16 @@ export function generateTypeScriptForContexts(
   // Aggregates whose drizzle repository (or polymorphic base reader) calls a
   // generated scope helper — pooled into `db/read-scopes.ts` below.
   const scopeSpecs: ReadScopeSpec[] = [];
-  // The references into another hosted context a save checks: the producer's
-  // context shares the writer's storage here (`foreignReferences`).
+  // The references into another hosted context a save checks
+  // (`foreignReferences`): on the writer's storage by a probe in its own
+  // transaction, on another one through the producer's read port.
   const sysContexts = system.sys.subdomains.flatMap((sd) => sd.contexts);
   const foreignProbesFor = (
     agg: EnrichedAggregateIR,
     ctx: EnrichedBoundedContextIR,
   ): ForeignProbe[] =>
     foreignReferences(agg, ctx, sysContexts, { sys: system.sys, dep: system.deployable })
-      .filter((ref) => ref.reach === "checked")
+      .filter((ref) => ref.reach === "checked" || ref.reach === "port")
       .flatMap((ref) => {
         const producer = contexts.find((c) => c.name === ref.context);
         const target = producer?.aggregates.find((a) => a.name === ref.target);
@@ -1944,6 +1947,19 @@ export function generateTypeScriptForContexts(
   // that org by the aggregate, checked and dispatched there by its save.
   const crossOrgOf = (agg: EnrichedAggregateIR): ReadonlySet<StmtIR> =>
     system ? aggregateCrossOrgEmits(system.sys, agg) : new Set();
+  // The read port of each context another database's context reads.
+  const readsInProcess = (agg: EnrichedAggregateIR): boolean =>
+    agg.persistedAs === "eventLog" ||
+    effectiveSavingShape(agg, resolveDataSource(agg)) === "document";
+  for (const port of readPorts(contexts, { sys: system.sys, dep: system.deployable })) {
+    const database = databaseOfContext(port.context.name);
+    if (database === undefined)
+      throw new Error(`read port: context '${port.context.name}' has no database of its own`);
+    out.set(
+      contextFiles(port.context.name).readPort,
+      renderReadPort(port, database, usingMikro, readsInProcess),
+    );
+  }
   for (const ctx of contexts) {
     // Scaffold-once impl modules for any extern commandHandler / queryHandler.
     // No-op (byte-identical) for a context with none.
