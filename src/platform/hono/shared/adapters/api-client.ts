@@ -25,7 +25,7 @@
 
 import { polymorphicRowOf } from "../../../../generator/_api/polymorphic-row.js";
 import { OUTBOX_RELAY } from "../../../../generator/_channels/delivery-policy.js";
-import { zodForResponse } from "../../../../generator/_frontend/zod-schemas.js";
+import { emitEnumSchema, zodForResponse } from "../../../../generator/_frontend/zod-schemas.js";
 import { ref } from "../../../../generator/_imports/symbol.js";
 import { tsNamed } from "../../../../generator/_imports/ts.js";
 import { SCHEMA_NAMES } from "../../../../generator/_symbols/plan.js";
@@ -38,7 +38,13 @@ import {
   remoteCallRetry,
 } from "../../../../ir/plan/effect-key.js";
 import { accessRecord, contextOperations } from "../../../../ir/plan/index.js";
-import type { AggregateIR, SystemIR, TypeIR } from "../../../../ir/types/loom-ir.js";
+import type {
+  AggregateIR,
+  BoundedContextIR,
+  SystemIR,
+  TypeIR,
+  WireField,
+} from "../../../../ir/types/loom-ir.js";
 import {
   type ApiResourceBinding,
   servedContextsFor,
@@ -48,7 +54,11 @@ import {
   absenceUnionSuccess,
   collectionSuccess,
 } from "../../../../ir/util/api-surface.js";
-import { responseWireIn } from "../../../../ir/util/response-wire.js";
+import { enumPool, valueObjectPool } from "../../../../ir/util/reachable-types.js";
+import {
+  responseWireFor,
+  valueObjectWire,
+} from "../../../../ir/util/response-wire.js";
 import { escapeTsIdent } from "../../../../util/naming.js";
 import { ACCESS_REASON_HEADER, ORG_CONTEXT_HEADER } from "../../../../util/principal.js";
 import { resourceEnvUrlVar } from "../../../../util/resource-env.js";
@@ -57,11 +67,14 @@ import { RUNTIME_HEADERS } from "../../../../util/runtime-wire-names.js";
 /** The aggregate an operation answers with, looked up ACROSS the system — the
  *  callee's context belongs to another deployable, so it isn't in the caller's
  *  own `contexts`. */
-function aggregateNamed(sys: SystemIR, name: string): AggregateIR | undefined {
+function aggregateNamed(
+  sys: SystemIR,
+  name: string,
+): { agg: AggregateIR; ctx: BoundedContextIR } | undefined {
   for (const sd of sys.subdomains) {
     for (const ctx of sd.contexts) {
       const agg = ctx.aggregates.find((a) => a.name === name);
-      if (agg) return agg;
+      if (agg) return { agg, ctx };
     }
   }
   return undefined;
@@ -109,9 +122,17 @@ function pathExpr(op: ApiOperationIR): string {
  *  parameter is branded `EnrichedAggregateIR`: the Hono emitter only receives
  *  `SystemIR`, and the rows need no more than a plain `AggregateIR` and its
  *  context's payloads. */
-function responseSchema(sys: SystemIR, agg: AggregateIR, schemaName: string): string[] {
+function responseSchema(
+  agg: AggregateIR,
+  ctx: BoundedContextIR,
+  schemaName: string,
+  declared: Set<string>,
+  out: string[],
+): void {
+  const rows = responseWireFor(ctx.payloads, agg);
+  declareWireTypes(rows, ctx, agg, declared, out);
   const lines: string[] = [`export const ${schemaName} = z.object({`];
-  for (const wf of responseWireIn(sys, agg)) {
+  for (const wf of rows) {
     lines.push(
       wf.source === "id"
         ? `  ${wf.name}: z.string(),`
@@ -119,7 +140,60 @@ function responseSchema(sys: SystemIR, agg: AggregateIR, schemaName: string): st
     );
   }
   lines.push(`});`);
-  return lines;
+  out.push(...lines, ``);
+}
+
+/** The declarations `rows` name, pushed to `out` ahead of the schema that uses
+ *  them, dependencies first and each once: the callee's enums, value objects and
+ *  entity parts, and the money reader.  The caller's deployable holds none of
+ *  them — they belong to the callee's context. */
+function declareWireTypes(
+  rows: readonly { type: TypeIR }[],
+  ctx: BoundedContextIR,
+  agg: AggregateIR,
+  declared: Set<string>,
+  out: string[],
+): void {
+  const declare = (name: string, lines: () => string[]): void => {
+    if (declared.has(name)) return;
+    declared.add(name);
+    out.push(...lines(), ``);
+  };
+  const object = (name: string, fields: readonly WireField[]): string[] => {
+    declareWireTypes(fields, ctx, agg, declared, out);
+    return [
+      `export const ${name} = z.object({`,
+      ...fields.map((f) =>
+        f.source === "id"
+          ? `  ${f.name}: z.string(),`
+          : `  ${f.name}: ${zodForResponse(f.type, f.optional)},`,
+      ),
+      `});`,
+    ];
+  };
+  const visit = (t: TypeIR): void => {
+    if (t.kind === "array") return visit(t.element);
+    if (t.kind === "optional") return visit(t.inner);
+    if (t.kind === "primitive" && t.name === "money") {
+      declare("moneySchema", () => [
+        `const moneySchema = z.union([z.string(), z.number()]).transform((v) => new Decimal(v));`,
+      ]);
+    } else if (t.kind === "enum") {
+      const e = enumPool(ctx).find((x) => x.name === t.name);
+      if (e) declare(`${e.name}Schema`, () => emitEnumSchema(e));
+    } else if (t.kind === "valueobject") {
+      const vo = valueObjectPool(ctx).find((x) => x.name === t.name);
+      if (vo) declare(`${vo.name}Schema`, () => object(`${vo.name}Schema`, valueObjectWire(vo)));
+    } else if (t.kind === "entity") {
+      const part = agg.parts.find((x) => x.name === t.name);
+      if (part) {
+        declare(`${part.name}Response`, () =>
+          object(`${part.name}Response`, responseWireFor(ctx.payloads, part)),
+        );
+      }
+    }
+  };
+  for (const row of rows) visit(row.type);
 }
 
 /** The tagged row of a polymorphic base read: a union discriminated on
@@ -181,7 +255,7 @@ export function emitApiClientModule(
   for (const b of bindings) {
     const envVar = resourceEnvUrlVar(b.resource.name);
     const ops = servedContextsFor(b, sys).flatMap((ctx) =>
-      contextOperations(ctx).map((op) => ({ op, poly: polymorphicRowOf(op, ctx) })),
+      contextOperations(ctx).map((op) => ({ op, ctx, poly: polymorphicRowOf(op, ctx) })),
     );
     out.push(`// ---- ${b.resource.name} → api '${b.apiName}' (served by '${b.server.name}')`);
     out.push(
@@ -189,7 +263,7 @@ export function emitApiClientModule(
     );
     out.push(``);
 
-    for (const { op, poly } of ops) {
+    for (const { op, ctx, poly } of ops) {
       // A union find answers the success body directly at 200 and rides the
       // absent variant on its own status — no `type` discriminator on the wire
       // (payloads.md §Union finds).  So it parses the SAME schema as a plain
@@ -204,7 +278,8 @@ export function emitApiClientModule(
       const coll = collectionSuccess(op.responseType);
       const respAgg =
         op.responseType?.kind === "entity" ? op.responseType.name : (absentAgg ?? coll?.agg);
-      const agg = respAgg ? aggregateNamed(sys, respAgg) : undefined;
+      const home = respAgg ? aggregateNamed(sys, respAgg) : undefined;
+      const agg = home?.agg;
       const schemaName = agg ? `${agg.name}Response` : undefined;
       // A polymorphic base read answers tagged rows — the discriminated union
       // of each concrete's own row schema with its `type` tag — never the
@@ -214,17 +289,13 @@ export function emitApiClientModule(
           const variantName = `${v.aggregate.name}Response`;
           if (emittedSchemas.has(variantName)) continue;
           emittedSchemas.add(variantName);
-          out.push(...responseSchema(sys, v.aggregate, variantName), ``);
+          responseSchema(v.aggregate, ctx, variantName, emittedSchemas, out);
         }
       }
       if (agg && schemaName && !emittedSchemas.has(schemaName)) {
         emittedSchemas.add(schemaName);
-        out.push(
-          ...(poly
-            ? taggedRowSchema(poly.variants, schemaName)
-            : responseSchema(sys, agg, schemaName)),
-        );
-        out.push(``);
+        if (poly) out.push(...taggedRowSchema(poly.variants, schemaName), ``);
+        else responseSchema(agg, home.ctx, schemaName, emittedSchemas, out);
       }
       // The paged envelope is emitted once per aggregate, beside its row
       // schema.  Its field list mirrors the callee's `<Agg>Paged` exactly —
@@ -324,6 +395,7 @@ export function emitApiClientModule(
       out.push(``);
     }
   }
+  if (emittedSchemas.has("moneySchema")) out.splice(1, 0, `import Decimal from "decimal.js";`);
   return out;
 }
 
