@@ -47,7 +47,7 @@
     {
       "seq": 4,
       "method": "POST",
-      "path": "/api/racks/{id}/note",
+      "path": "/api/racks/{id}/jot",
       "status": 204,
       "body": ""
     },

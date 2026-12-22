@@ -18,7 +18,7 @@ system Racks {
         entity Note { text: string }
         create open(first: int, partner: Rack id) { emit Opened { rack: id, tag: first, partner: partner } }
         operation tag(value: int) { emit Tagged { rack: id, tag: value } }
-        operation note(text: string) { emit Noted { rack: id, text: text } }
+        operation jot(text: string) { emit Noted { rack: id, text: text } }
         apply(e: Opened) { tags += e.tag  partners += e.partner }
         apply(e: Tagged) { tags += e.tag }
         apply(e: Noted) { notes += Note { text: e.text } }
@@ -46,7 +46,7 @@ system Racks {
 
     let rack = api.racks.create({ first: 5, partner: other.id })
     api.racks.tag(rack, { value: 7 })
-    api.racks.note(rack, { text: "top shelf" })
+    api.racks.jot(rack, { text: "top shelf" })
     let read = api.racks.getById(rack)
     expect(read.tags.count()).toBe(2)
     expect(read.tags.contains(5)).toBe(true)

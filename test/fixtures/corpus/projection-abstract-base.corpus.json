@@ -4,7 +4,7 @@
   "backends": [
     "node"
   ],
-  "note": "dotnet, java and python refuse a per-row read of an abstract base (`loom.projection-abstract-source-unsupported`)",
+  "note": "dotnet, java and python refuse a per-row read of an abstract base (`loom.projection-abstract-source-unsupported`); elixir generates a project that does not compile over the `ownTable` base",
   "authzLadder": {
     "//": "Every projection over the base re-read as tenant `globex` after `acme` seeds a unit: the seeded id is absent from each row read; the two aggregations carry no id, so their `globex` numbers (all zero / empty) are pinned by the wire golden.",
     "seed": {
@@ -252,5 +252,45 @@
     "explicitHandler GET /api/leases": "sharedTenancyIdentity",
     "explicitHandler GET /api/organizations/{id}": "sharedTenancyIdentity",
     "explicitHandler GET /api/organizations": "sharedTenancyIdentity"
+  },
+  "behavioural": {
+    "xfail": {
+      "dotnet": {
+        "issue": "#7793",
+        "expect": "error",
+        "match": "loom\\.projection-abstract-source-unsupported",
+        "reason": "The backend has no per-row read of an abstract base, so phase 7 refuses the projection."
+      },
+      "dapper": {
+        "issue": "#7793",
+        "expect": "error",
+        "match": "loom\\.projection-abstract-source-unsupported",
+        "reason": "The backend has no per-row read of an abstract base, so phase 7 refuses the projection."
+      },
+      "java": {
+        "issue": "#7793",
+        "expect": "error",
+        "match": "loom\\.projection-abstract-source-unsupported",
+        "reason": "The backend has no per-row read of an abstract base, so phase 7 refuses the projection."
+      },
+      "python": {
+        "issue": "#7793",
+        "expect": "error",
+        "match": "loom\\.projection-abstract-source-unsupported",
+        "reason": "The backend has no per-row read of an abstract base, so phase 7 refuses the projection."
+      },
+      "elixir": {
+        "issue": "#7793",
+        "expect": "error",
+        "match": "Crew\\.base_query/0 is undefined",
+        "reason": "A projection over an `ownTable` abstract base calls a query on a base module this backend does not emit, so the project does not compile."
+      }
+    }
+  },
+  "typing": {
+    "ir-differs": {
+      "n": 2,
+      "why": "bare `null` literals synthesised by `softDeletable` on `Flat` and `Driver`: the pass types them never?, the IR's untyped null literal carries the string placeholder"
+    }
   }
 }
