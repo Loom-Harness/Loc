@@ -45,6 +45,8 @@ export const anchors: Readonly<Record<string, string>> = {
   "loom.projection-document-source-capability-filtered":
     "10-repositories-and-queries.md#the-source-has-to-have-columns",
   "loom.projection-foreign-source": "10-repositories-and-queries.md#a-source-in-another-context",
+  "loom.projection-abstract-source-unsupported":
+    "10-repositories-and-queries.md#the-source-has-to-have-columns",
   "loom.projection-cross-context-source-unsupported":
     "10-repositories-and-queries.md#a-source-in-another-context",
 };

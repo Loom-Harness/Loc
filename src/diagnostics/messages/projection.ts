@@ -420,6 +420,23 @@ export const messages = {
     `Projection '${p.projection}' reads '${p.producer}.${p.source}', but deployable '${p.deployable}' does not host '${p.producer}'. ` +
     "A read across deployables goes through the producer's API, which is not generated. " +
     `Host '${p.producer}' in '${p.deployable}' as well, or host the projection's context where '${p.producer}' is.`,
+  "loom.projection-abstract-source-unsupported": (p: {
+    name: unknown;
+    ctxName: unknown;
+    base: unknown;
+  }) =>
+    `Query-time projection '${p.ctxName}.${p.name}' reads abstract aggregate '${p.base}', which ` +
+    `has no polymorphic read: only the root of a 'sharedTable' hierarchy, or an 'ownTable' base, ` +
+    `with at least one concrete has one. Read a concrete subtype, or the hierarchy's root.`,
+  "loom.projection-abstract-source-unsupported#frozen-backend": (p: {
+    name: unknown;
+    ctxName: unknown;
+    base: unknown;
+    platform: unknown;
+  }) =>
+    `Query-time projection '${p.ctxName}.${p.name}' reads abstract aggregate '${p.base}' row by ` +
+    `row (a 'from' with a per-row 'select', or a 'join'), which '${p.platform}' does not emit. ` +
+    `Read the concrete subtypes, or host the projection on 'platform: node'.`,
   "loom.projection-cross-context-source-unsupported": (p: {
     name: unknown;
     ctxName: unknown;
