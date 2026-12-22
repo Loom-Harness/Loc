@@ -427,7 +427,7 @@ Rules (all compile-time errors):
 | The returned value is assignable to `T` | `loom.workflow-return-type-mismatch` |
 | `: T` needs a terminal `return`; a `return` needs `: T` | `loom.workflow-return-missing` / `loom.workflow-return-untyped` |
 | `return` is the last top-level statement — or, for `T or E`, the last statement of every arm of a terminal `match`, reading no arm-local `let` | `loom.workflow-return-not-last` |
-| Only the create the `POST` serves — not `create(e: E) by …`, not a named create beside the unnamed one | `loom.workflow-return-no-caller` |
+| Only a command-triggered create, not `create(e: E) by …` | `loom.workflow-return-no-caller` |
 | Not on an `persistedAs: eventLog` workflow (its create may only `emit`) | `loom.workflow-return-event-sourced` |
 
 ### `return this` — the instance state

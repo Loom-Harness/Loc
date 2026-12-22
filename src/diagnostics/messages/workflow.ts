@@ -37,10 +37,6 @@ export const messages = {
     `Workflow '${p.workflow}': '${p.create}' is event-triggered ('by …'), so nothing calls it and ` +
     `there is no one to receive a result. Drop the ': T' and the 'return' — only a command-triggered ` +
     `'create(…)' answers its caller.`,
-  "loom.workflow-return-no-caller#unrouted": (p: { workflow: unknown; create: unknown }) =>
-    `Workflow '${p.workflow}': 'create ${p.create}(…)' declares a result, but it is not the create ` +
-    `the workflow's POST route serves (that is the unnamed command-triggered 'create(…)'), so no ` +
-    `caller receives it. Move the ': T' and 'return' to the unnamed create, or drop them.`,
   "loom.workflow-return-not-last": (p: { workflow: unknown; create: unknown }) =>
     `Workflow '${p.workflow}': 'return' in '${p.create}' must be the last top-level statement of the ` +
     `body. The result is answered after every step (and the transaction) completes, so an earlier or ` +

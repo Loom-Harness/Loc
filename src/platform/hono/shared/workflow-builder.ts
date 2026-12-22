@@ -195,6 +195,7 @@ import {
 import {
   commandCreateEntryResult,
   commandCreateResult,
+  commandStarts,
   emitsCommandRoute,
   workflowRunPath,
 } from "../../../ir/util/workflow-command-route.js";
@@ -568,13 +569,13 @@ export function buildWorkflowsFile(
   // property, so the collision set has to be decided over the whole context
   // rather than per call site.
   const reqNameFor = requestComponentNamer(ctx);
-  for (const wf of ctx.workflows) {
-    if (!emitsCommandRoute(wf)) continue;
+  const starting = ctx.workflows.flatMap(commandStarts);
+  for (const { wf, beside } of starting) {
     // Collision-aware: an aggregate operation mints `<Op><Agg>Request` by the
     // other half of this contract, and `scheduleWorkOrder` spells the same
     // string as `schedule` on `WorkOrder`.  The shared minter owner-qualifies
     // both halves when — and only when — they genuinely collide (F-026).
-    const reqName = reqNameFor({ kind: "workflow", workflow: wf.name });
+    const reqName = reqNameFor({ kind: "workflow", workflow: wf.name, create: beside });
     body.push(`const ${reqName} = z.object({`);
     for (const p of workflowRequestParams(wf, ctx)) {
       body.push(`  ${p.name}: ${zodForWorkflowParam(p.type, ctx)},`);
@@ -596,7 +597,7 @@ export function buildWorkflowsFile(
     const seen = new Set<string>();
     const fieldZod = (f: UnionMemberField): string =>
       f.isId ? "z.string()" : zodForResponse(f.type, f.optional);
-    for (const wf of ctx.workflows) {
+    for (const { wf } of starting) {
       const r = commandCreateResult(wf);
       if (r?.type.kind !== "union" || !commandCreateEntryResult(wf)) continue;
       const split = opUnionResponses(r.type.variants, ctx);
@@ -646,7 +647,7 @@ export function buildWorkflowsFile(
   // recorded in `helperDone`) so a workflow that is BOTH command-routed and
   // subscribed declares them exactly once.  Unsubscribed, stateless and
   // event-sourced workflows add nothing (byte-identical).
-  for (const wf of ctx.workflows) {
+  for (const { wf } of starting) {
     if (helperDone.has(wf.name)) continue;
     if (!commandCreateCorrelationParam(wf)) continue;
     body.push(...emitWorkflowStateHelpers(wf, usingMikro));
@@ -690,10 +691,12 @@ export function buildWorkflowsFile(
     list: !!wf.instanceWireShape && served(wf, "get", "/instances"),
     byId: !!wf.instanceWireShape && served(wf, "get", "/instances/{id}"),
   });
-  const hasHttpRoutes = ctx.workflows.some((w) => {
-    const inst = instanceRoutes(w);
-    return commandRouted(w) || inst.list || inst.byId;
-  });
+  const hasHttpRoutes =
+    starting.some((s) => commandRouted(s.wf)) ||
+    ctx.workflows.some((w) => {
+      const inst = instanceRoutes(w);
+      return inst.list || inst.byId;
+    });
   // Where `ownCopies` goes, once a route is known to read through it.
   const ownCopiesAt = body.length;
   // Each start a send or a route reaches: the create's body as its record's
@@ -736,12 +739,12 @@ export function buildWorkflowsFile(
   body.push(`  const app = newApp();`);
   body.push("");
 
-  for (const wf of ctx.workflows) {
+  for (const { wf, beside } of starting) {
     if (!commandRouted(wf)) continue;
     const route = emitWorkflowRoute(
       wf,
       ctx,
-      reqNameFor({ kind: "workflow", workflow: wf.name }),
+      reqNameFor({ kind: "workflow", workflow: wf.name, create: beside }),
       opFragments,
       usingMikro,
       resolveIsolation,
@@ -751,6 +754,7 @@ export function buildWorkflowsFile(
       undefined,
       databaseOf(wf),
       sys,
+      beside,
     ).map((l) => `  ${l}`);
     const database = databaseOf(wf);
     // On a deployable with several databases the route runs on its workflow's
@@ -1368,6 +1372,8 @@ function emitWorkflowRoute(
   database?: string,
   /** The system's tenancy, which decides the body's cross-org emits. */
   tenancy?: Pick<SystemIR, "tenancy">,
+  /** A named create routed beside the workflow's own start (`commandStarts`). */
+  beside?: string,
 ): string[] {
   // The body's emits that raise their event across orgs (`crossOrgEmits`).
   const routeCrossOrg = tenancy ? crossOrgEmits(tenancy, wf.statements) : NO_CROSS_ORG;
@@ -1392,7 +1398,7 @@ function emitWorkflowRoute(
     out.push(`    method: "post",`);
     out.push(`    path: "${workflowRunPath(wf).slice("/workflows".length)}",`);
     out.push(`    tags: ["workflows"],`);
-    out.push(`    operationId: "${camelId(opWorkflow(wf.name))}",`);
+    out.push(`    operationId: "${camelId(opWorkflow(wf.name, beside))}",`);
     out.push(
       ...commandMiddlewareLines(
         ctx,
@@ -4685,6 +4691,9 @@ export function zodForWorkflowParam(t: TypeIR, ctx: BoundedContextIR): string {
 function* workflowSchemaSeeds(ctx: BoundedContextIR): Generator<TypeIR> {
   for (const wf of ctx.workflows) {
     for (const p of workflowRequestParams(wf, ctx)) yield p.type;
+    for (const start of commandStarts(wf)) {
+      if (start.beside) for (const p of workflowRequestParams(start.wf, ctx)) yield p.type;
+    }
     for (const f of wf.instanceWireShape ?? []) {
       if (f.source !== "id") yield f.type;
     }
@@ -4703,8 +4712,7 @@ function* workflowSchemaSeeds(ctx: BoundedContextIR): Generator<TypeIR> {
  *  start spreads into its own fields are not among them. */
 function requestPayloads(ctx: BoundedContextIR): PayloadIR[] {
   const named = new Set<string>();
-  for (const wf of ctx.workflows) {
-    if (!emitsCommandRoute(wf)) continue;
+  for (const { wf } of ctx.workflows.flatMap(commandStarts)) {
     for (const p of workflowRequestParams(wf, ctx)) {
       const pl = recordPayloadOf(p.type, ctx);
       if (pl) named.add(pl.name);
