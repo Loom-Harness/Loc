@@ -111,6 +111,7 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   // A requirement's long-form body: every key but `type` and `title` is
   // optional in the source.
   "traceability.ts": 12,
+  "language.ts": 2,
 
   // `TypeIR.primitive.max`: present only on a `bytes(max: N)`.
   // Kept: `unchecked` on the `id` arm is absent on a checked reference.

@@ -2,6 +2,7 @@ import type { AggregateIR } from "./aggregate.js";
 import type { BoundedContextIR, EnumIR, PayloadIR, ValueObjectIR } from "./context.js";
 import type { LoomInterface, NeedIR, SubdomainIR } from "./deployment.js";
 import type { ExprIR } from "./expr.js";
+import type { LanguageTermIR } from "./language.js";
 import type { AssociationIR, EntityPartIR } from "./members.js";
 import type { SystemIR } from "./system.js";
 import type { RequirementIR, SolutionIR, TestCaseIR, TraceabilityIR } from "./traceability.js";
@@ -50,6 +51,10 @@ export interface LoomModel {
   /** Traceability artifacts — model-wide, since a Solution
    *  or TestCase may reference code across modules and systems. */
   requirements: RequirementIR[];
+  /** Ubiquitous-language terms from every `language { term X { plural: … } }`
+   *  block — the declared plural each generated identifier and route path
+   *  uses for an aggregate. */
+  language: LanguageTermIR[];
   solutions: SolutionIR[];
   testCases: TestCaseIR[];
   /** Schema-evolution rename intents (M-T2.1) — lowered from top-level

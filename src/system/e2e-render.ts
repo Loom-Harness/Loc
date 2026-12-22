@@ -540,6 +540,8 @@ function collectUsedLetNames(statements: readonly TestStmtIR[]): Set<string> {
     else if (s.kind === "let") visit(s.expr);
     else if (s.kind === "expression") visit(s.expr);
     else if (s.kind === "call") for (const a of s.args) visit(a);
+    // `in { org: x }` reads an earlier `let x`.
+    else if (s.kind === "org-context" && s.org !== undefined) used.add(s.org);
   }
   return used;
 }
@@ -587,19 +589,26 @@ function renderE2EStmt(s: TestStmtIR, ctx: RenderCtx): string {
     // A body `in { org, reason }` line: the requests after it name this org the
     // way the deployable's `tenant:` source says.
     const source = tenantSourceOf(ctx.sys, ctx.deployable);
-    const id = s.org === undefined ? undefined : seededOrgId(ctx.sys, s.org);
+    // The org is a value an earlier `let` bound (an org the test founded, or its
+    // id) — else the id of the seeded row the label names.
+    const id =
+      s.org === undefined
+        ? undefined
+        : ctx.locals.has(s.org)
+          ? `String(${escapeTsIdent(s.org)}.id ?? ${escapeTsIdent(s.org)})`
+          : JSON.stringify(seededOrgId(ctx.sys, s.org));
     const headers: string[] = [];
     // A path source takes the org from the URL: the shadowed `fetch` prefixes it.
     if (id !== undefined && source?.kind !== "path") {
       const name =
         source && source.kind === "header" ? source.name.toLowerCase() : ORG_CONTEXT_HEADER;
-      headers.push(`${JSON.stringify(name)}: ${JSON.stringify(id)}`);
+      headers.push(`${JSON.stringify(name)}: ${id}`);
     }
     if (s.reason !== undefined)
       headers.push(`${JSON.stringify(ACCESS_REASON_HEADER)}: ${JSON.stringify(s.reason)}`);
     const set = `__orgHeaders = { ${headers.join(", ")} };`;
     return source?.kind === "path" && id !== undefined
-      ? `__orgPath = ${JSON.stringify(id)};\n${set}`
+      ? `__orgPath = ${id};\n${set}`
       : `__orgPath = "";\n${set}`;
   }
   if (s.kind === "principal") {

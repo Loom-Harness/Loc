@@ -596,7 +596,7 @@ ui Web has pages(of: [SalesApi]), home {
   store Draft persist: local { state { lines: Line[] = [] } }
   action leave() { signOut() }
   frame: Frame { banner: { start: Brand {}, end: Dropdown { Button { "Sign out", onClick: leave } } },
-                 nav: Nav { NavLink { "Orders", to: Orders() } } }
+                 nav: Nav { NavLink { Orders(), label: "Orders" } } }
   page Orders { route: "/orders"
     state { status: OrderStatus? }
     action cancel(o: Order) { match await SalesApi.cancelOrder(id: o.id) { Ok => toast("Cancelled")  Conflict c => … } }
@@ -608,26 +608,91 @@ ui Web has pages(of: [SalesApi]), home {
 
 | Construct | Notes | When |
 | --- | --- | --- |
-| `ui`, `area`, `page`, `component` (with `slot` and `action` params), `state`, `derived`, lambdas, `match`, `match await` | A closed library of primitives: layout, forms, display. | today |
+| `ui`, `area`, `page` | A page is a route, a title and one `body:` expression. An `area` groups pages, and `Area.Page` is the page's identity. | today |
+| `state { … }`, `derived x: T = …` | Local reactive fields of a page or a component. A write (`:=`, `+=`, `-=`) stands only in an `action`; a `derived` value is read-only and recomputes from params, state, stores and other derived values. | today |
+| `component X(…) { … }` with values, aggregates and `slot` params | A reusable piece of a page with its own `state`, `derived` and `action`s. A `slot` is markup the caller passes, walked in the caller's scope; `slot?` is optional. A component never declares a route. | today |
+| `action` and `action(T)` params of a component | The caller hands over a named action and the component fires it (`onClick: onDone`). | coming |
+| Primitives | A closed library, listed under *The primitives* below. | today |
+| Lambdas, `match`, `cond ? a : b`, `For { each: … }` | A lambda in a body is a pure projection: it reads anything and writes nothing (`loom.effect-in-lambda`). | today |
 | `design: <pack>` | Every ui names its pack on the deployable that renders it; there is no default pack, and a deployable that omits it is `loom.design-required`. | today |
-| `store` with `persist: local` | Shared client state that survives a reload. | today |
-| `action`, calls to the API, `navigate`, `toast` | Named handlers. | today |
-| `signOut()` | A view effect like `navigate()` and `toast()`, legal only in an action body. Sign-out is the author's own action calling it; the scaffold writes that action into the frame as visible source. | coming |
+| `store X persist: memory \| local \| session \| url { … }` | Client state shared by every page and component of the ui, read by dotted name (`Cart.count`) with no import. `memory` is the default; `local` survives a restart, `session` the tab, and `url` keeps scalar fields in the query string, so a filter is a link. A page changes a store only through the store's own actions, and a store action runs no view effect. | today |
+| `action`, `navigate`, `toast`, `match await` | A named handler is the only home of an effect: a state write, a store action, a view effect or an API call. `match await` runs a write inside an action and matches its result. | today |
+| `signOut()` | A view effect like `navigate()` and `toast()`, legal only in an action body, under `auth: ui`. Sign-out is the author's own action calling it. | today |
+| `action` declared on the `ui` itself | Shared by the frame's regions and the pages. The scaffold writes the sign-out action there, into the frame it writes as visible source. | coming |
 | Scaffolded pages (`has pages(of: …)`, `has home`): list, details, new, workflow forms, home with dashboard tiles | Full bodies as plain source; `unfold` ejects them. A payload-typed `create` parameter shows as a nested field group in a scaffolded `WorkflowForm`. | today, changing |
 | Design packs (`designs/<family>/<vNN>`) | `shadcn` is the reference pack; the other packs are frozen. A `theme {}` token a pack cannot honour is an error. | today, changing |
 | Data cache | TanStack Query v5 on the web targets (stale after 5 s, one retry). | today |
 | `component X(…) extern`, `function f(x: int): string extern from "./f"` | Hand-written UI units; `extern` follows the whole signature. | today, changing |
 | i18n: `t()`, catalog, `ddd i18n sync` | "Could not reach the server. Try again." is the chrome message when a request never reaches the server. | today |
 | Frontend Contract (`ddd emit-frontend-contract`) | The resolved UI plus the wire surface a frontend emits from; the "OpenAPI for the UI". | today |
-| API-shaped pages: `SalesApi.shipOrder(…)`, `use order = SalesApi.getOrderById(id)`, `can SalesApi.shipOrder(id: o.id)` | A page calls an operation through the api declaration; a ui has no `api X: Y` parameters, and the deployable binds by api name (`ui: Web { SalesApi: api }`). `use` stands in pages and components; a component with a handle may sit in a frame region, and the reach check follows component call sites. `can` names the api write, uses the routed `can<Op><Agg>` probe, and is refused when the api does not route it. A button is gated with `disabled: !can …` (there is no `enabled:`). A form matches its write result in `onResult:` (`OperationForm { SalesApi.shipOrder, onResult: r => match r { … } }`), the form attribute for the simple navigate-or-toast case. An arm runs in the form and has form-level effects only: `toast`, `close` and `navigate(Page)`, plus one form-level message for transport failures; an arm that names page state is a `loom.*` error. A write on a row is an `action` with declared parameters bound from the row (`action ship(id: Order id) { match await SalesApi.shipOrder(id: id) { … } }`, then `Table { Orders, row => Button { "Ship", onClick: ship(row.id) } }`); the scaffold writes the arms and leaving it off is `loom.unhandled-result`. `match await` is for logic inside an `action`. `pages(of: …)` takes the apis, and pages come from every routed operation. Aggregate-shaped page calls are not part of the language; a frozen ui refuses the api-shaped form. | coming |
+| API-shaped pages: `SalesApi.shipOrder(…)`, `use order = SalesApi.getOrderById(id)`, `can SalesApi.shipOrder(id: o.id)` | A page calls an operation through the api declaration; a ui has no `api X: Y` parameters, and the deployable binds by api name (`ui: Web { SalesApi: api }`). `use` stands in pages and components; a component with a handle may sit in a frame region, and the reach check follows component call sites. `can` names the api write, uses the routed `can<Op><Agg>` probe, and is refused when the api does not route it. A button is gated with `disabled: !can …` (there is no `enabled:`). A form matches its write result in `onResult:` (`OperationForm { SalesApi.shipOrder, onResult: r => match r { … } }`), the form attribute for the simple navigate-or-toast case. An arm runs in the form and has form-level effects only: `toast`, `close` and `navigate(Page)`, plus one form-level message for transport failures; an arm that names page state is a `loom.*` error. A write on a row is an `action` with declared parameters bound from the row (`action ship(id: Order id) { match await SalesApi.shipOrder(id: id) { … } }`, then `Table { Orders, row => Button { "Ship", onClick: ship(row.id) } }`); the scaffold writes the arms and leaving it off is `loom.unhandled-result`. `match await` is for logic inside an `action`. `pages(of: …)` takes the apis, and pages come from every routed operation. Aggregate-shaped page calls are not part of the language; a frozen ui refuses the api-shaped form. | today, changing |
 | `Money(m)` | Shows a `Money` value: reads `m.amount` and `m.currency` (the code prefix; `format: "locale"` uses `m.currency`). Frozen packs refuse it. | coming |
-| `frame: Frame { banner, nav, footer, notFound }`, `subframe:`, `frame: none`, `frame: extern from "…"` | Replaces `layout`, `menu {}` and the hidden per-target shells, which are not part of the language; `layout:` on a page is an error. The routed page fills the main region. A frame stays mounted across navigation. Local state in a frame region is an error (`loom.frame-local-state`): state that outlives navigation is a `store`. A crashing page shows the generated crash panel inside the frame, the same on every live target, with a reload action and the correlation id; it cannot be restyled or removed, and the frame has no `error:` region. Sign-in stays outside the frame. A `notFound:` on an area's frame is an error: each ui has one not-found page, on the ui's frame. A frozen ui refuses `frame:`. | coming |
-| `Nav`, `NavLink`, `Dropdown` | `Nav` takes no `collapse:` argument; the pack collapses it on narrow screens. `Dropdown`'s `empty:` is allowed only with a single `For` child. | coming |
-| Typed page references `Area.Page(args)` | `Anchor { to: Board() }` for a top-level page, `Anchor { to: Admin.Users() }` for a page in an area. A page with route placeholders declares its parameters (`page Detail(id: Customer id) { route: "/customers/:id" … }`) and links are checked against them. A `to:` string is legal only for an in-page anchor (`#…`) or an absolute URL. A component receives a link as a slot (`CtaRow { action: Anchor { "Open", to: Orders.List() } }`). A page nothing links to builds with a warning; for that check a string `to:` or `navigate("…")` whose path matches a page's route counts as a link. | coming |
+| `frame: Frame { banner, nav, aside, footer, loading, notFound }`, `subframe:`, `frame: none`, `frame: extern from "…"` | Replaces `layout`, `menu {}` and the hidden per-target shells, which are not part of the language; `layout:` on a page is an error. The routed page fills the main region. A frame stays mounted across navigation. Local state in a frame region is an error (`loom.frame-local-state`): state that outlives navigation is a `store`. A crashing page shows the generated crash panel inside the frame, the same on every live target, with a reload action and the correlation id; it cannot be restyled or removed, and the frame has no `error:` region. Sign-in stays outside the frame. A `notFound:` on an area's frame is an error: each ui has one not-found page, on the ui's frame. A frozen ui refuses `frame:`. | today, changing |
+| `Nav`, `NavSection`, `NavLink`, `Dropdown` | `NavLink { Orders(), label: "Orders" }`: the label defaults to the page's constant `title:`, and the link hides when the page's `requires` refuses the user. `Nav` takes no `collapse:` argument; the pack collapses it on narrow screens. `Dropdown`'s `empty:` is allowed only with a single `For` child. | today |
+| Typed page references `Area.Page(args)` | `Anchor { to: Board() }` for a top-level page, `Anchor { to: Admin.Users() }` for a page in an area. A page with route placeholders declares its parameters (`page Detail(id: Customer id) { route: "/customers/:id" … }`) and links are checked against them. A `to:` string is legal only for an in-page anchor (`#…`) or an absolute URL. A component receives a link as a slot (`CtaRow { action: Anchor { "Open", to: Orders.List() } }`). A page nothing links to builds with a warning; for that check a string `to:` or `navigate("…")` whose path matches a page's route counts as a link. | today |
 | Three-layer rule: primitive only for a new capability; else a Loom `component`; else a macro | New primitives are rendered on React; frozen targets refuse them. | coming |
 | Create forms and server-filled defaults | Every default is pre-filled and editable: `now()` is computed in the browser and `currentUser.*` comes from the session. An unchanged pre-filled value is sent and stored as shown. | coming |
 | Refused deletes and actions | A refused `DestroyForm` or action shows a toast with the server's message; the page stays as it was. | coming |
 | Table search | A client-side table's search box searches every field of the row, with no override. A server-paged table has no search box (`loom.table-filter-server-paged`); the pattern is a declared query with a text parameter. | today, changing |
+
+State, a store, a derived value, actions and a component with a slot:
+
+```ddd
+ui Web {
+  store Cart persist: local {
+    state { lines: string[]  count: int = 0 }
+    action add(sku: string) { lines += sku  count += 1 }
+    action clear() { lines := [ ]  count := 0 }
+  }
+  component Panel(title: string, footer: slot) {
+    state { open: bool = true }
+    action toggle() { open := !open }
+    body: Stack {
+      Heading { title, level: 3 },
+      Button { "Show or hide", onClick: toggle },
+      open ? Stack { footer } : Text { "Hidden" }
+    }
+  }
+  page CartPage {
+    route: "/cart"
+    state { sku: string = "" }
+    derived isEmpty: bool = Cart.count == 0
+    action addLine() { Cart.add(sku)  sku := "" }
+    action checkout() { Cart.clear()  toast("Order sent")  navigate("/") }
+    body: Stack {
+      Field { "SKU", bind: sku },
+      Button { "Add", onClick: addLine },
+      For { each: Cart.lines, line => Card { line } },
+      Panel { title: "Your cart", footer: Button { "Check out", onClick: checkout, disabled: isEmpty } }
+    }
+  }
+}
+```
+
+On React the store is a Zustand module:
+
+```tsx
+export const useCart = create<CartState>()(persist((set) => ({
+  lines: [],
+  count: 0,
+  add: (sku) => { set((s) => ({ lines: [...s.lines, sku] })); set((s) => ({ count: s.count + 1 })); },
+  …
+}), { name: "shop.store.Cart", storage: createJSONStorage(() => localStorage) }));
+```
+
+### The primitives
+
+The reference with every argument is [`language-reference/16-ui-walker-primitives.md`](language-reference/16-ui-walker-primitives.md).
+
+| Group | Primitives |
+| --- | --- |
+| Layout | `Stack`, `Group`, `Grid`, `Container`, `Card`, `Paper`, `Section`, `Sticky`, `Tabs` with `Tab`, `Toolbar`, `Divider`, `Modal`, `Slot` |
+| Text and display | `Heading`, `Text`, `Bold`, `Italic`, `InlineCode`, `CodeBlock`, `Badge`, `Stat`, `KeyValueRow`, `Alert`, `Icon`, `Image`, `Avatar`, `Empty`, `Loader`, `Skeleton` |
+| Values | `Money`, `DateDisplay`, `EnumBadge`, `IdLink`, `FileLink`, `ProvenanceInfo`, `Timeline` |
+| Data | `QueryView` (loading, error, empty and data arms), `Table` and `DataGrid` with `Column`, `Chart`, `For` |
+| Inputs bound to `state` | `Field`, `NumberField`, `PasswordField`, `MultilineField`, `Toggle`, `SelectField`, `FileUpload` |
+| Forms and commands | `CreateForm`, `OperationForm`, `WorkflowForm`, `DestroyForm`, `Button`, `Action` |
+| Navigation and frame | `Frame`, `Subframe`, `Nav`, `NavSection`, `NavLink`, `Anchor`, `Breadcrumbs`, `Dropdown`, `LocaleSwitcher` |
 
 **Limits to know.** One `ui` renders in one framework. A ui over several backends needs the gateway, which comes after `version 1`. Whole pages are never hand-written; components, functions and the frame are.
 
