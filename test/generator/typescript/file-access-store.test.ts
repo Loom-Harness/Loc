@@ -95,7 +95,7 @@ async function load(): Promise<Store> {
   const js = ts.transpileModule(source!, {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
   }).outputText;
-  const requestContext = () => ({ currentUser: current });
+  const requestContext = () => (current === null ? undefined : { currentUser: current });
   const stubs: Record<string, unknown> = {
     "node:crypto": await import("node:crypto"),
     "../platform/resources/localDisk": {
@@ -206,9 +206,20 @@ describe("node file store", () => {
     await expect(save(bo, "new", legacy)).rejects.toThrow("your own organization");
   });
 
-  it("does not hold the system principal to an uploader", async () => {
+  it("holds a reactor to its event's tenant, and a save with no caller to none", async () => {
     const key = await upload(ann);
-    await save({ id: "system", operatingOrg: "globex", role: "", isSystem: true }, "s1", key);
+    const system = (operatingOrg: string): User => ({
+      id: "system",
+      operatingOrg,
+      role: "",
+      isSystem: true,
+    });
+    await save(system("acme"), "s1", key);
     expect(rows.get("s1")?.body.key).toBe(key);
+    await expect(save(system("globex"), "s2", key)).rejects.toThrow("your own organization");
+    current = null;
+    await expect(repo.save({ id: "s3", body: { key }, scan: null })).rejects.toThrow(
+      "your own organization",
+    );
   });
 });
