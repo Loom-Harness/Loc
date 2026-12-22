@@ -56,7 +56,7 @@ async function browser(app, user, org) {
   );
   const reader = res.body.getReader();
   const decoder = new TextDecoder();
-  const state = { frames: 0, notices: 0, status: res.status };
+  const state = { frames: 0, notices: 0, notice: null, status: res.status };
   let text = "";
   void (async () => {
     for (;;) {
@@ -66,6 +66,8 @@ async function browser(app, user, org) {
       const lines = text.split("\n");
       state.frames = lines.filter((l) => l === "event: NoteTouched").length;
       state.notices = lines.filter((l) => l === "event: ProductNotice").length;
+      const data = lines[lines.indexOf("event: ProductNotice") + 1];
+      if (state.notices > 0 && data?.startsWith("data: ")) state.notice = JSON.parse(data.slice(6));
     }
   })();
   return {
@@ -121,7 +123,13 @@ async function run(mod) {
       { globex: onGlobex.state },
     );
     const product = await post("/api/products", "ann", ACME, { title: "Widget" });
-    await post(`/api/products/${product.body.id}/announce`, "ann", ACME, { text: "back in stock" });
+    // A whole second and an unscaled amount: `JSON.stringify` of the domain
+    // values would spell both differently from a read.
+    await post(`/api/products/${product.body.id}/announce`, "ann", ACME, {
+      text: "back in stock",
+      atTime: "2026-01-02T03:04:05Z",
+      charge: "12.5",
+    });
     for (let i = 0; i < 100 && (onAcme.state.notices < 1 || onGlobex.state.notices < 1); i += 1)
       await sleep(20);
     await sleep(150);
@@ -129,6 +137,20 @@ async function run(mod) {
       "an org-less event on a broadcast channel reaches every org's browser once",
       onAcme.state.notices === 1 && onGlobex.state.notices === 1,
       { acme: onAcme.state, globex: onGlobex.state },
+    );
+    const read = await booted.app.fetch(
+      new Request(`http://x/api/products/${product.body.id}`, {
+        headers: { "x-dev-claims": claimsOf("ann"), "x-tenant": ACME },
+      }),
+    );
+    const row = await read.json();
+    const spelled = (o) => ({ at: o?.at, fee: o?.fee, price: o?.price });
+    check(
+      "a frame spells datetime and money as the REST read does",
+      row.fee === "12.5000" &&
+        row.at === "2026-01-02T03:04:05Z" &&
+        JSON.stringify(spelled(onAcme.state.notice)) === JSON.stringify(spelled(row)),
+      { frame: onAcme.state.notice, read: row },
     );
   } catch (err) {
     check("harness", false, err instanceof Error ? err.stack : String(err));
