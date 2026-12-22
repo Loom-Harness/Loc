@@ -29,6 +29,7 @@ import type {
 import {
   isActionType,
   isAggregate,
+  isBoundedContext,
   isContainment,
   isDerivedProp,
   isDomainService,
@@ -47,6 +48,7 @@ import {
   isProjection,
   isProperty,
   isSlotType,
+  isSubdomain,
   isSystem,
   isValueObject,
   isWorkflow,
@@ -729,8 +731,15 @@ export function findEventByName(env: Env, name: string): EventDecl | undefined {
   let node: AstNode | undefined = env.ctx.$container;
   while (node && !isSystem(node)) node = node.$container;
   if (!node) return undefined;
-  for (const found of AstUtils.streamAllContents(node).filter(isEventDecl)) {
-    if (found.name === name) return found;
+  // An event is declared only as a context member, and a context only in a
+  // system or a subdomain.  Lowering asks this for every parameter type, so it
+  // reads those lists in document order and never walks into a handler body.
+  for (const m of node.members) {
+    const contexts = isBoundedContext(m) ? [m] : isSubdomain(m) ? m.contexts : [];
+    for (const ctx of contexts) {
+      const found = ctx.members.find((c): c is EventDecl => isEventDecl(c) && c.name === name);
+      if (found) return found;
+    }
   }
   return undefined;
 }
