@@ -1001,6 +1001,15 @@
     "stateField"
   ],
   "expect": [],
+  "exposed": [
+    "fieldName",
+    "lValue",
+    "memberAccess",
+    "migrationField",
+    "nameRef",
+    "paramName",
+    "stateField"
+  ],
   "extends": [
     "callArg",
     "enumValue",

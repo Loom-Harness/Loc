@@ -2255,7 +2255,10 @@ fragment PropertyTail:
     // forbid.)
     // `unchecked` (on an `X id` / `X id?` / `X id[]` field) opts the reference
     // out of the save-time existence check and the database foreign key.
+    // `exposed` (on a `mask unless` field) accepts that the value is readable in
+    // clear along a path the mask cannot follow; it warns on every build.
     ( provenanced?='provenanced'
+      | exposed?='exposed'
       | unchecked?='unchecked'
       | sensitivity=SensitivityClause
       | access=FieldAccess
@@ -2513,7 +2516,7 @@ SoftKeywordsExceptSort returns string:
       | 'command' | 'commandHandler' | 'component' | 'config' | 'connection' | 'context' | 'contexts'
        | 'covers' | 'criterion' | 'cron' | 'crossTenant'
       | 'dataSources' | 'date' | 'delivery' | 'deny'  | 'deployable' | 'desc' | 'description'
-      | 'design'  | 'domainService' | 'dotnet' | 'e2e' | 'elixir'
+      | 'design'  | 'domainService' | 'dotnet' | 'e2e' | 'elixir' | 'exposed'
        | 'enforcement' | 'entitles' | 'env'  | 'error' | 'event'
       | 'eventLog' | 'eventSourced' | 'every' | 'exists' | 'extern' | 'favicon' | 'feliz' | 'filter'
       | 'flutter'  | 'form' | 'frame' | 'framework' | 'gateway' | 'gathers' | 'grants' | 'group' | 'has' | 'header' | 'hosts' | 'httpStatus'

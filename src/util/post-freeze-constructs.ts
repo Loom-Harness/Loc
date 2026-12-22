@@ -202,6 +202,9 @@ export type PostFreezeConstruct =
    *  contract verb (`operation find()`, `enum E { import }`).  Only the live
    *  targets are checked to spell them. */
   | "name:keyword@member"
+  /** A default on a stored event's field: a logged payload lacking the field
+   *  reads it on replay (`src/ir/plan/stored-events.ts`). */
+  | "default:storedEvent@replay"
   /** `mask unless` on a folded projection's column: the projection's rows are
    *  redacted where they leave (`projectionRowMasks`,
    *  `src/ir/plan/mask-points.ts`). */
@@ -252,6 +255,7 @@ export const POST_FREEZE_CONSTRUCTS: readonly PostFreezeConstruct[] = [
   "key:ignoringTenant@unique",
   "param:inputOnly@create",
   "name:keyword@member",
+  "default:storedEvent@replay",
   "mask:projectionRow@projection",
 ];
 
