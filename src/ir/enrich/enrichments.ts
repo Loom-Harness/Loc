@@ -90,6 +90,7 @@ import {
   walkWorkflowStmtExprsDeep,
   walkWorkflowStmtsDeep,
 } from "../util/walk.js";
+import { applyBaseReadGates } from "./base-read-gates.js";
 import {
   liveHostedContexts,
   withBuiltinsWhereLive,
@@ -333,7 +334,10 @@ function enrichSystem(
     .map((m) => applyDemoTenantSeed(m, sys))
     // M-T3.19: under denyByDefault the undeclared list / by-id reads of a
     // context served by an `auth: required` backend fail closed (403).
-    .map((m) => applyDefaultDenyReads(m, sys));
+    .map((m) => applyDefaultDenyReads(m, sys))
+    // A handler reading an abstract base passes each subtype's list gate, so it
+    // takes the gates the passes above put on their finds.
+    .map((m) => ({ ...m, contexts: m.contexts.map(applyBaseReadGates) }));
   // `exists … for write` takes the write scope composed above, and an in-app
   // `exists` its synthesized repository read (`exists-reads.ts`), over the
   // whole system: the quantified aggregate may sit in another context.
@@ -967,7 +971,17 @@ export function enrichContext(
           // history then copies.
           ensureHistoryFind(
             aggregates,
-            applyPolicyReadGates(ensureFindAll(aggregates, ctx.repositories), ctx.policyReadGates),
+            applyPolicyReadGates(
+              // An abstract base's repository node types and lowers its reads
+              // and ends here: its subtypes' own repositories answer them.
+              ensureFindAll(
+                aggregates,
+                ctx.repositories.filter(
+                  (r) => !aggregates.some((a) => a.isAbstract && a.name === r.aggregateName),
+                ),
+              ),
+              ctx.policyReadGates,
+            ),
             ctx.payloads,
           ),
           ctx.queryHandlers,

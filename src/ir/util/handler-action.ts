@@ -30,6 +30,7 @@ import type {
   QueryHandlerIR,
   WorkflowStmtIR,
 } from "../types/loom-ir.js";
+import { PLAIN_FIND_FLAGS } from "../types/loom-ir.js";
 import { listReadFind } from "./read-gates.js";
 import { walkExprDeep } from "./walk.js";
 
@@ -60,6 +61,10 @@ export function handlerAction(
   const stmts = handler.statements.filter((s) => !(s.kind === "requires" && s.readGateOf));
   const aggNamed = (name: string): AggregateIR | undefined =>
     ctx.aggregates.find((a) => a.name === name && !a.isAbstract);
+  // An abstract base has reads and no writes: its list and by-id reads answer
+  // its subtypes' rows.
+  const readNamed = (name: string): AggregateIR | undefined =>
+    ctx.aggregates.find((a) => a.name === name);
   const [first, second, ...rest] = stmts;
   if (!first || rest.length > 0) return undefined;
 
@@ -71,20 +76,21 @@ export function handlerAction(
   }
 
   if (first.kind === "repo-let" && first.op === "select-many" && !second) {
-    const aggregate = aggNamed(first.aggName);
+    const aggregate = readNamed(first.aggName);
     const repo = ctx.repositories.find((r) => r.name === first.repoName);
     // A declared find is read by its name; a whole-collection read with no
     // criterion and no retrieval is the list read.
     const declared = repo?.finds.find((f) => f.name === first.method);
     const listRead = first.args.length === 0 && !first.synthCriterion && !first.retrievalName;
-    const find = declared ?? (listRead ? listReadFind(repo) : undefined);
+    const find =
+      declared ?? (listRead ? (listReadFind(repo) ?? baseListFind(aggregate)) : undefined);
     return aggregate && find && answersOrNothing(handler, first.name)
       ? { kind: "find", aggregate, find }
       : undefined;
   }
 
   if (!isByIdLoad(first)) return undefined;
-  const aggregate = aggNamed(first.aggName);
+  const aggregate = second ? aggNamed(first.aggName) : readNamed(first.aggName);
   if (!aggregate) return undefined;
   const loaded = first.name;
 
@@ -92,7 +98,7 @@ export function handlerAction(
     const can = canProbeOf(handler.returnValue, loaded);
     if (can) {
       const operation = aggregate.operations.find((o) => o.name === can.op);
-      return can.aggName === aggregate.name && operation
+      return can.aggName === aggregate.name && !aggregate.isAbstract && operation
         ? { kind: "gateProbe", aggregate, operation }
         : undefined;
     }
@@ -117,6 +123,19 @@ export function handlerAction(
     return answers ? { kind: "operation", aggregate, operation } : undefined;
   }
   return undefined;
+}
+
+/** The list read of an abstract base: its repository declares no `all` find
+ *  (the subtypes' own finds answer the rows), so the action names it here. */
+function baseListFind(aggregate: AggregateIR | undefined): FindIR | undefined {
+  if (!aggregate?.isAbstract) return undefined;
+  const row = { kind: "entity" as const, name: aggregate.name, declKind: "aggregate" as const };
+  return {
+    ...PLAIN_FIND_FLAGS,
+    name: "all",
+    params: [],
+    returnType: { kind: "genericInstance", ctor: "paged", arg: row },
+  };
 }
 
 /** `let o = Repo.getById(<one arg>)`: the by-id load every one-row action
