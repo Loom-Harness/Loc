@@ -103,6 +103,41 @@ export function validateMaskSinks(ctx: BoundedContextIR, diags: LoomDiagnostic[]
   }
 }
 
+/** Every `exposed` field: a warning, or an error when it has no mask to waive. */
+export function validateExposedFields(ctx: BoundedContextIR, diags: LoomDiagnostic[]): void {
+  const owners: { name: string; fields: readonly FieldIR[] }[] = [
+    ...ctx.aggregates,
+    ...ctx.aggregates.flatMap((a) => a.parts ?? []),
+    ...ctx.events,
+    ...ctx.valueObjects,
+    ...ctx.payloads,
+  ];
+  for (const owner of owners) {
+    for (const f of owner.fields) {
+      if (!f.exposed) continue;
+      const at = { source: `${ctx.name}/${owner.name}.${f.name}`, origin: f.origin };
+      if (f.maskUnless) {
+        diags.push({
+          severity: "warning",
+          code: "loom.field-exposed",
+          message: diagMessage("loom.field-exposed", { name: owner.name, field: f.name }),
+          ...at,
+        });
+      } else {
+        diags.push({
+          severity: "error",
+          code: "loom.field-exposed-without-mask",
+          message: diagMessage("loom.field-exposed-without-mask", {
+            name: owner.name,
+            field: f.name,
+          }),
+          ...at,
+        });
+      }
+    }
+  }
+}
+
 /** `mask unless` on a projection or workflow state field.  A folded
  *  projection's rows redact at their wire (`projectionRowMasks`), so the mask
  *  is honoured there and held to the aggregate mask's rules; everywhere else
@@ -177,41 +212,6 @@ export function validateStateMasks(ctx: BoundedContextIR, diags: LoomDiagnostic[
         source: `${ctx.name}/projection/${proj.name}`,
         origin: proj.origin,
       });
-    }
-  }
-}
-
-/** Every `exposed` field: a warning, or an error when it has no mask to waive. */
-export function validateExposedFields(ctx: BoundedContextIR, diags: LoomDiagnostic[]): void {
-  const owners: { name: string; fields: readonly FieldIR[] }[] = [
-    ...ctx.aggregates,
-    ...ctx.aggregates.flatMap((a) => a.parts ?? []),
-    ...ctx.events,
-    ...ctx.valueObjects,
-    ...ctx.payloads,
-  ];
-  for (const owner of owners) {
-    for (const f of owner.fields) {
-      if (!f.exposed) continue;
-      const at = { source: `${ctx.name}/${owner.name}.${f.name}`, origin: f.origin };
-      if (f.maskUnless) {
-        diags.push({
-          severity: "warning",
-          code: "loom.field-exposed",
-          message: diagMessage("loom.field-exposed", { name: owner.name, field: f.name }),
-          ...at,
-        });
-      } else {
-        diags.push({
-          severity: "error",
-          code: "loom.field-exposed-without-mask",
-          message: diagMessage("loom.field-exposed-without-mask", {
-            name: owner.name,
-            field: f.name,
-          }),
-          ...at,
-        });
-      }
     }
   }
 }

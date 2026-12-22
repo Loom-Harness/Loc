@@ -6344,6 +6344,13 @@ system TpcUnique {
   // typed as `unknown`, every operand validator suppressed on `unknown`, and
   // `.amount` reached the emitters verbatim — so `invariant m.amount > 0` was
   // a business rule that can never fire (python/elixir compile it happily).
+  "loom.unknown-method": `
+system UnknownMethod {
+  subdomain S { context C {
+    aggregate Task has crud { title: string }
+    domainService Svc { operation f(t: Task) { t.zuk() } }
+  } }
+}`,
   "loom.unknown-primitive-member": `
 system S {
   subdomain Sub { context C has handlers {
@@ -6809,6 +6816,10 @@ system S {
         let c = Claim.create(reference: reference)
       }
     }`),
+  // A `remove` is the aggregate's destroy; an aggregate with none has no delete.
+  "loom.workflow-remove-without-destroy": repoOnly(`    aggregate Basket { code: string }
+    workflow Drop { create(id: Basket id) { let b = Basket.get(id)  Basket.remove(b) } }
+   `),
   // An `eventSourced` workflow's create may only `emit` — no state for a
   // result to read, and the event-sourced route has no result path.
   "loom.workflow-return-event-sourced": workflowResult(
