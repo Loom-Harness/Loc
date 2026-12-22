@@ -122,11 +122,17 @@ const RULE_KINDS: readonly RuleKind[] = [
  *  without an owner.  Two are workflow-entry-gates': its `Draft` delete gate
  *  compares a row field, which the planner does not evaluate, and it counts on
  *  the derived DELETE and on the workflow that removes a `Draft`; that
- *  fixture's `test e2e` drives both.  Three are foreign-id-two-databases', the
- *  same three its one-database parent foreign-id-check has: the registry `Org`
- *  has no create, so no probe can seed a row for its reads.  Three more are
+ *  fixture's `test e2e` drives both.  A membership that names no `founderRole:`
+ *  gives the gate no way to seat a member in an org it creates, so there every
+ *  probe needing a member is reported "no invite route": tenant-membership,
+ *  support-cause and effective-permissions add twenty-nine that way, and
+ *  registry-founded, which names one, gives six back.  The member model of the
+ *  exit proof (`member-model.ts`) is where those gates are driven.  Three are
+ *  foreign-id-two-databases', the same three its one-database parent
+ *  foreign-id-check has: the registry `Org` has no create, so no probe can
+ *  seed a row for its reads.  Three more are
  *  sibling-read-two-databases', as its parent sibling-read-policy has them. */
-const NOT_PROBED_CEILING = 453;
+const NOT_PROBED_CEILING = 476;
 
 describe("probe decision tables", () => {
   it("decide every entry kind, gate rung, mask point and row-scope route", () => {

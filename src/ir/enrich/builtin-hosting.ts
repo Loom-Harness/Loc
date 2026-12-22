@@ -11,7 +11,7 @@
 
 import { factsFor } from "../../platform/metadata.js";
 import { BUILTIN_AGGREGATES } from "../../util/builtin-aggregates.js";
-import type { BoundedContextIR, SystemIR } from "../types/loom-ir.js";
+import type { ApiIR, BoundedContextIR, SystemIR } from "../types/loom-ir.js";
 
 /** True when `platform` names a live (unfrozen) target. */
 export function isLivePlatform(platform: string): boolean {
@@ -40,6 +40,27 @@ export function withBuiltinsWhereLive<C extends BoundedContextIR>(ctx: C, live: 
     // Its response record, and every record derived over it (`DeadLetter paged`).
     payloads: ctx.payloads.filter((p) => builtinNamesIn(p).length === 0),
   };
+}
+
+/** `apis` without the routes that send a record `withBuiltinsWhereLive` drops
+ *  from a context.  `routes(of:)` writes a built-in's routes on every host, so
+ *  where no live backend hosts the context the route leaves with its record. */
+export function withoutDroppedBuiltinRoutes<A extends ApiIR>(
+  apis: readonly A[],
+  contexts: readonly BoundedContextIR[],
+  live: ReadonlySet<string>,
+): A[] {
+  const dropped = new Set<string>();
+  for (const c of contexts) {
+    const kept = withBuiltinsWhereLive(c, live.has(c.name)).payloads;
+    for (const p of c.payloads) if (!kept.includes(p)) dropped.add(`${c.name}.${p.name}`);
+  }
+  return apis.map((api) => {
+    const routes = api.routes.filter(
+      (r) => r.binding.kind !== "send" || !dropped.has(`${r.binding.context}.${r.binding.record}`),
+    );
+    return routes.length === api.routes.length ? api : { ...api, routes };
+  });
 }
 
 /** The built-in declaration names (an aggregate, its repository, its response

@@ -175,7 +175,7 @@ describe("Hono seeding — the raw INSERT is schema-qualified", () => {
     // …the same qualifier the drizzle schema and the migration DDL use, which is
     // the invariant that matters: three emitted views of one table must agree.
     expect(find(files, /\/sales\/schema\.ts$/)).toContain('pgSchema("sales")');
-    expect(find(files, /migrations\/.*\.sql$/)).toContain('"sales"."customers"');
+    expect(find(files, /migrations\/contexts\/.*\.sql$/)).toContain('"sales"."customers"');
   });
 });
 
