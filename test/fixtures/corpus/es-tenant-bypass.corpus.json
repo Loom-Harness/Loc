@@ -4,22 +4,8 @@
   "backends": "ALL",
   "behavioural": {
     "xfail": {
-      "dapper": {
-        "issue": "#7859",
-        "expect": "fail",
-        "tests": {
-          "a bypassing retrieval reads every tenant's streams": "expected 2 to be 1"
-        },
-        "reason": "a frozen backend's retrieval over a tenant event stream applies no tenant filter at all (cross-tenant read)"
-      },
-      "dotnet": {
-        "issue": "#7859",
-        "expect": "fail",
-        "tests": {
-          "a bypassing retrieval reads every tenant's streams": "expected 2 to be 1"
-        },
-        "reason": "a frozen backend's retrieval over a tenant event stream applies no tenant filter at all (cross-tenant read)"
-      },
+      "dapper": {"issue": "#7859", "expect": "error", "match": "loom\\.target-unsupported", "reason": ".NET refuses the scoped retrieval over a tenant event stream: it would apply no tenant filter"},
+      "dotnet": {"issue": "#7859", "expect": "error", "match": "loom\\.target-unsupported", "reason": ".NET refuses the scoped retrieval over a tenant event stream: it would apply no tenant filter"},
       "elixir": {
         "issue": "#7860",
         "expect": "fail",
