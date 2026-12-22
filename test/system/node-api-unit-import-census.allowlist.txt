@@ -1260,6 +1260,11 @@ test-assertions.ddd d/selling-api/order.routes.ts repository selling/order.repos
 test-assertions.ddd d/selling-api/routes.ts host-schema host/schema
 test-assertions.ddd d/selling-api/routes.ts repository selling/customer.repository
 test-assertions.ddd d/selling-api/routes.ts repository selling/order.repository
+test-clock.ddd api/billing-api/invoice.routes.ts repository invoicing/invoice.repository
+test-clock.ddd api/billing-api/routes.ts host-schema host/schema
+test-clock.ddd api/billing-api/routes.ts repository invoicing/invoice.repository
+test-clock.ddd api/billing-api/routes.ts repository invoicing/sweep.repository
+test-clock.ddd api/billing-api/sweep.routes.ts repository invoicing/sweep.repository
 text-parsing.ddd d/readings-api/reading.routes.ts repository readings/reading.repository
 text-parsing.ddd d/readings-api/routes.ts host-schema host/schema
 text-parsing.ddd d/readings-api/routes.ts repository readings/reading.repository

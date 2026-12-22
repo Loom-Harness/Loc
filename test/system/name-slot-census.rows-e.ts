@@ -1,4 +1,5 @@
 import type { SlotRow } from "./name-slot-census.rows.js";
+import { fx } from "./name-slot-census.rows.js";
 
 // Declaration names and local binders: they introduce a name, so there is nothing to resolve.
 export const ROWS_E: Record<string, SlotRow> = {
@@ -260,6 +261,20 @@ export const ROWS_E: Record<string, SlotRow> = {
   "ValueObject.name": {
     declares:
       "names the ValueObject it declares; a declaration introduces a name, nothing to resolve",
+  },
+  "TestAdvance.verb": {
+    resolves: "loom.test-duration-verb",
+    fixture: fx(
+      `system S {
+  subdomain D { context C has handlers { aggregate Note has crud { text: string } } }
+  api A has routes(of: D)
+  storage pg { type: postgres }
+  resource st { for: C, kind: state, use: pg }
+  deployable d { platform: node, contexts: [C], dataSources: [st], serves: A, port: 3000 }
+  test e2e "t" against d { wait 1d  let n = api.notes.create({ text: "a" }) }
+}`,
+      "wait",
+    ),
   },
   "VariantArm.binding": { binds: "the variant payload binder, scoped to the arm" },
   "VariantStmtArm.binding": { binds: "the variant payload binder, scoped to the arm" },
