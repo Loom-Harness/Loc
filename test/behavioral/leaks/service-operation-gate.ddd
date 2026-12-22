@@ -1,0 +1,60 @@
+// A gated operation called through a domain service, from a command handler and from
+// a workflow (#7898).
+system LeakService {
+  roles { hr staff }
+  user { id: guid  tenantId: string  role: string }
+
+  subdomain Core {
+    tenancy using Org
+    context Work has handlers {
+      aggregate Org has crud { name: string }
+      policy { write Org requires currentUser.role == hr }
+      aggregate Badge is tenantOwned {
+        title: string
+        create(title: string) { }
+        operation rename(to: string) requires currentUser.role == hr { title := to }
+      }
+      aggregate Pin is tenantOwned {
+        title: string
+        create(title: string) { }
+        operation rename(to: string) { title := to }
+      }
+      policy { write Pin requires currentUser.role == hr }
+      domainService Renaming {
+        operation retitle(b: Badge, t: string) { b.rename(t) }
+        operation repin(p: Pin, t: string) { p.rename(t) }
+      }
+      commandHandler RetitleNow(badge: Badge id, title: string): int {
+        let b = Badge.get(badge)
+        Renaming.retitle(b, title)
+        return 1
+      }
+      commandHandler RepinNow(pin: Pin id, title: string): int {
+        let p = Pin.get(pin)
+        Renaming.repin(p, title)
+        return 1
+      }
+      workflow Retitling {
+        create(badge: Badge id, title: string) {
+          let b = Badge.get(badge)
+          Renaming.retitle(b, title)
+        }
+      }
+    }
+  }
+  api WorkApi has routes(of: Core) {
+    route POST "/retitle-now" -> Work.RetitleNow
+    route POST "/repin-now" -> Work.RepinNow
+  }
+  storage pg { type: postgres }
+  resource state { for: Work, kind: state, use: pg }
+  deployable d {
+    platform: node
+    contexts: [Work]
+    dataSources: [state]
+    serves: WorkApi
+    port: 4000
+    auth: required
+    tenant: user.tenantId
+  }
+}
