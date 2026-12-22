@@ -57,30 +57,26 @@ export function renderReadPort(
     "};",
   );
   const scan = stripStringLiterals(body);
-  const rows = port.admits
-    .map((a) => rowClassOf(a.aggregate.name))
-    .filter((cls) => new RegExp(`\\b${cls}\\b`).test(scan));
-  const repositories = port.admits
-    .map((a) => a.aggregate.name)
-    .filter((name) => new RegExp(`\\bnew ${name}Repository\\(`).test(scan));
   return `${lines(
     `// Auto-generated.  The read port of ${ctx.name}: the one way a context of another`,
     "// database of this deployable reads its rows.  Every read runs on this context's",
     "// own database, as the caller, under this context's read gate and row scope.",
-    usingMikro
-      ? rows.length > 0 && `import { ${rows.join(", ")} } from "${barrel("entities")}";`
-      : /\bschema\./.test(scan) && `import * as schema from "${barrel("schema")}";`,
     !usingMikro && drizzleImportLine(body),
     !usingMikro &&
       scopeImportLine(
         port.admits.map((a) => a.aggregate),
         scan,
       ),
-    ...repositories.map((name) => `import { ${name}Repository } from "${repositoryModule(name)}";`),
     "",
     body,
   )}\n`;
 }
+
+/** Aggregate `name`'s repository and MikroORM row classes, as importable symbols
+ *  of the producer's own folder. */
+const repositoryClass = (name: string): string =>
+  symbolRef(tsNamed(repositoryModule(name), `${name}Repository`));
+const rowClass = (name: string): string => symbolRef(tsNamed(barrel("entities"), rowClassOf(name)));
 
 /** The producer's read gate, as the ambient caller. */
 function gateText(a: PortAggregate): string | undefined {
@@ -105,15 +101,15 @@ function admitsLines(
   const read = (): string[] => {
     if (inProcess(agg))
       return [
-        `    const repo = new ${agg.name}Repository(${handle}, ${T.NoopDomainEventDispatcher});`,
+        `    const repo = new ${repositoryClass(agg.name)}(${handle}, ${T.NoopDomainEventDispatcher});`,
         `    return (await repo.findManyByIds([...wanted].map((id) => ${T.Ids}.${agg.name}Id(id)))).length === wanted.size;`,
       ];
     if (usingMikro)
       return [
         `    const em = ${handle}.fork({ keepTransactionContext: true });`,
-        `    return (await em.count(${rowClassOf(agg.name)}, { id: { $in: [...wanted] } })) === wanted.size;`,
+        `    return (await em.count(${rowClass(agg.name)}, { id: { $in: [...wanted] } })) === wanted.size;`,
       ];
-    const table = `schema.${repoTableName(agg, ctx)}`;
+    const table = `${T.schema}.${repoTableName(agg, ctx)}`;
     const scope = drizzleScopeCall(agg, ctx);
     const among = `inArray(${table}.id, [...wanted])`;
     return [

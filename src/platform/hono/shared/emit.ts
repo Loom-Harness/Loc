@@ -1951,10 +1951,10 @@ export function generateTypeScriptForContexts(
   const readsInProcess = (agg: EnrichedAggregateIR): boolean =>
     agg.persistedAs === "eventLog" ||
     effectiveSavingShape(agg, resolveDataSource(agg)) === "document";
-  for (const port of readPorts(contexts, { sys: system.sys, dep: system.deployable })) {
-    const database = databaseOfContext(port.context.name);
-    if (database === undefined)
-      throw new Error(`read port: context '${port.context.name}' has no database of its own`);
+  // `readPorts` finds none on a deployable with one database.
+  const ports = databases ? readPorts(contexts, { sys: system.sys, dep: system.deployable }) : [];
+  for (const port of ports) {
+    const database = databaseOfContext(port.context.name)!;
     out.set(
       contextFiles(port.context.name).readPort,
       renderReadPort(port, database, usingMikro, readsInProcess),
