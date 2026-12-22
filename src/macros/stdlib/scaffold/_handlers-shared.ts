@@ -1,3 +1,4 @@
+import { contextMembers } from "../../../language/builtin-libraries.js";
 // Shared selection + naming logic for the explicit application/transport
 // scaffold macros (unfoldable-api-derivation.md, A3).  `handlers`
 // (context-targeted) emits a `commandHandler` / `queryHandler` per eligible
@@ -18,7 +19,7 @@
 
 import { AstUtils } from "langium";
 import { diagMessage } from "../../../diagnostics/messages.js";
-import { declaredShapeOf } from "../../../language/binding-layout.js";
+import { declaredInheritanceOf, declaredShapeOf } from "../../../language/binding-layout.js";
 import { isEventSourcedAst } from "../../../language/event-stream-ast.js";
 import type {
   Aggregate,
@@ -134,7 +135,7 @@ function canonicalDestroyOf(agg: Aggregate): Destroy | undefined {
 function partitionAggregates(ctx: BoundedContext): {
   readonly served: readonly { readonly agg: Aggregate; readonly repo: Repository }[];
 } {
-  const members = ctx.members ?? [];
+  const members = contextMembers(ctx);
   const repos = members.filter(isRepository);
   const served: { agg: Aggregate; repo: Repository }[] = [];
   for (const agg of members.filter(isAggregate)) {
@@ -312,12 +313,25 @@ function selectedTargets(_ctx: BoundedContext, agg: Aggregate, repo: Repository)
   return targetsOf(agg, repo);
 }
 
+/** True when `agg` `extends` an abstract base in an `ownTable` hierarchy: the
+ *  AST twin of `isTpcConcrete` (`ir/util/inheritance.ts`), whose list read
+ *  enrichment leaves unpaged. */
+function isOwnTableSubtype(agg: Aggregate): boolean {
+  if (!agg.superType || agg.isAbstract) return false;
+  let root = agg;
+  const seen = new Set<Aggregate>();
+  while (root.superType?.ref && !seen.has(root)) {
+    seen.add(root);
+    root = root.superType.ref;
+  }
+  return (declaredInheritanceOf(agg) ?? declaredInheritanceOf(root)) === "ownTable";
+}
+
 /** The served aggregates whose every row a `List<Aggs>` query handler pages
- *  through (`let r = <Repo>.all()  return r`): the single-table relational
- *  ones, whose list read orders and slices in SQL.  An event-log, a
- *  non-relational saving shape, an inheritance member or an abstract base is
- *  left to the criterion and retrieval runs (`loom.paged-query-handler-shape`
- *  refuses the bare read there). */
+ *  through (`let r = <Repo>.all()  return r`): the relational ones, `sharedTable`
+ *  subtypes included, whose list read orders and slices in SQL — the ones
+ *  enrichment pages `all` for.  An event-log, a non-relational saving shape, an
+ *  `ownTable` subtype or an abstract base is left out. */
 export function listReadTargets(
   ctx: BoundedContext,
 ): readonly { readonly agg: Aggregate; readonly repo: Repository }[] {
@@ -325,21 +339,19 @@ export function listReadTargets(
     ({ agg }) =>
       agg.persistedAs !== "eventLog" &&
       (declaredShapeOf(agg) ?? "relational") === "relational" &&
-      !agg.superType &&
+      !isOwnTableSubtype(agg) &&
       !agg.isAbstract,
   );
 }
 
 /** The served concrete aggregates whose list read is not paged in SQL — an
- *  event-log or document-shape one: its `List<Aggs>` handler answers every row
- *  unpaged (`let r = <Repo>.all()  return r`, returning `<Agg>[]`). */
+ *  event-log, document-shape or `ownTable` subtype one: its `List<Aggs>`
+ *  handler answers every row unpaged (`let r = <Repo>.all()  return r`, returning `<Agg>[]`). */
 export function unpagedListTargets(
   ctx: BoundedContext,
 ): readonly { readonly agg: Aggregate; readonly repo: Repository }[] {
   const paged = new Set(listReadTargets(ctx).map(({ agg }) => agg));
-  return partitionAggregates(ctx).served.filter(
-    ({ agg }) => !paged.has(agg) && !agg.superType && !agg.isAbstract,
-  );
+  return partitionAggregates(ctx).served.filter(({ agg }) => !paged.has(agg) && !agg.isAbstract);
 }
 
 /** The record every permission-query handler answers: `CanResult { allowed:
@@ -413,7 +425,7 @@ export type RequestTarget =
  *  its handler's request record exists like any other. */
 export function requestTargets(ctx: BoundedContext): RequestTarget[] {
   const out: RequestTarget[] = [];
-  for (const agg of (ctx.members ?? []).filter(isAggregate)) {
+  for (const agg of contextMembers(ctx).filter(isAggregate)) {
     out.push(...targetsOf(agg, undefined));
   }
   return out;

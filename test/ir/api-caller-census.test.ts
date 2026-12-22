@@ -298,6 +298,7 @@ function censusOf(model: LoomModel): Census {
   // aggregate's named factory (`openAccount`) names it, `api.<aggs>.create` calls it.
   const createIds = new Map<string, string>();
   const aggregates: string[] = [];
+  const builtinSlots = new Set<string>();
   for (const sys of model.systems) {
     // Only contexts a BACKEND deployable serves are exposed over HTTP; a
     // context no deployable ships has no route surface to call.
@@ -319,7 +320,10 @@ function censusOf(model: LoomModel): Census {
         // block cannot park a delivery, so no system's own suite can call them.
         const builtins = new Set(ctx.aggregates.filter((a) => a.builtin).map((a) => a.name));
         for (const op of contextOperations(ctx)) {
-          if (builtins.has(op.aggregate)) continue;
+          if (builtins.has(op.aggregate)) {
+            builtinSlots.add(`${ctx.name} ${op.method.toUpperCase()} ${op.path}`);
+            continue;
+          }
           if (op.kind === "create") createIds.set(op.aggregate, op.id);
           // A slot an explicit route claims is served by that route, which the
           // routed-handler pass below lists.
@@ -365,6 +369,8 @@ function censusOf(model: LoomModel): Census {
           const full = `${API_BASE_PATH}${route.path}`;
           const id = routedOpId(route.method, full);
           if (derived.some((x) => x.id === id)) continue;
+          // The written route of a built-in aggregate is that aggregate's own.
+          if (builtinSlots.has(`${ctx.name} ${route.method} ${full}`)) continue;
           derived.push({
             id,
             kind: "routedHandler",
