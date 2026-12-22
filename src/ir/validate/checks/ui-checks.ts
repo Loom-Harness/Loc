@@ -202,19 +202,20 @@ export function validateUiBodies(loom: EnrichedLoomModel, diags: LoomDiagnostic[
       const readHosts = readHostsByUi.get(ui.name) ?? [];
       // The reference pair (React on the shadcn pack) renders only api reads; every
       // other host keeps the aggregate-shaped ones.
+      // Every deployable that renders the ui must read through apis (`readHosts` folds hosts of
+      // one framework into one, which would hide a frozen pack beside shadcn).
+      const hostDeployables = sys.deployables.filter(
+        (d) => d.uiName === ui.name || (d.hostedUiNames ?? []).includes(ui.name),
+      );
       const readsThroughApis =
-        readHosts.length > 0 &&
-        readHosts.every((h) => {
-          const dep = sys.deployables.find((d) => d.name === h.deployable);
-          return (
-            dep !== undefined &&
-            hostReadsThroughApis({
-              platform: dep.platform,
-              framework: ui.framework,
-              design: dep.design,
-            })
-          );
-        });
+        hostDeployables.length > 0 &&
+        hostDeployables.every((dep) =>
+          hostReadsThroughApis({
+            platform: dep.platform,
+            framework: ui.framework,
+            design: dep.design,
+          }),
+        );
       const handles = new Set<string>([
         ...ui.apiParams.map((p) => p.name),
         ...(ui.channelParams ?? []).map((p) => p.name),
