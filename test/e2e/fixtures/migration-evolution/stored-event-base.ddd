@@ -1,0 +1,29 @@
+// Stored-event evolution gate — release 1.  An event-sourced account whose
+// deposits are appended to the log by this release and replayed by the next.
+// `__PLATFORM__` is swapped by the harness.
+system LedgerEvo {
+  subdomain Core {
+    context Accounts has handlers {
+      event Opened { account: Account id, owner: string }
+      event Deposited { account: Account id, amount: int }
+      aggregate Account persistedAs: eventLog {
+        owner: string
+        balance: int
+        create open(owner: string) { emit Opened { account: id, owner: owner } }
+        operation deposit(amount: int) { emit Deposited { account: id, amount: amount } }
+        apply(e: Opened) { owner := e.owner  balance := 0 }
+        apply(e: Deposited) { balance := balance + e.amount }
+      }
+    }
+  }
+  api LedgerApi has routes(of: Core)
+  storage pg { type: postgres }
+  resource accountsLog { for: Accounts, kind: eventLog, use: pg }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Accounts]
+    dataSources: [accountsLog]
+    serves: LedgerApi
+    port: 4000
+  }
+}

@@ -25,6 +25,11 @@ export const segments = [
 ] as const;
 
 export const messages = {
+  // src/ir/validate/checks/event-stream-checks.ts
+  "loom.event-default-unstored": (p: { event: unknown; field: unknown }) =>
+    `event '${p.event}' field '${p.field}' declares a default, and no event log holds '${p.event}': a default is what a stored payload lacking the field reads. Remove it.`,
+  "loom.event-default-not-constant": (p: { event: unknown; field: unknown }) =>
+    `event '${p.event}' field '${p.field}' declares a default that is not a constant. A stored payload lacking the field reads it on every replay, so write a literal, an enum value or \`[]\`.`,
   // ----------------------------------------------------------------------
   // src/language/validators/channel.ts
   // ----------------------------------------------------------------------
@@ -323,7 +328,7 @@ export const messages = {
     `'${p.aggregate}.${p.field}' is masked, but its applier assigns it from ` +
     `'${p.event}.${p.eventField}', which carries no mask: the event answers that value in ` +
     `clear on '${p.aggregate}'s event stream (\`events(id)\`). Give '${p.event}.${p.eventField}' ` +
-    `the same \`mask unless\` if the value is sensitive.`,
+    `the same \`mask unless\`, or write \`exposed\` on '${p.aggregate}.${p.field}' to accept it.`,
   // ----------------------------------------------------------------------
   // reactors: src/ir/validate/checks/reactor-principal-checks.ts and the reactor routing checks
   // ----------------------------------------------------------------------

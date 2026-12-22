@@ -358,7 +358,11 @@ export const messages = {
     `boundary. Emit a redacted or derived value instead (an id, a bucket, a boolean), or take the ` +
     `event off the channel.`,
   "loom.field-mask-event-broker": (p: BrokerMask) =>
-    `event '${p.event}' declares the \`mask unless\` field '${p.field}' and is carried by channel '${p.channel}', bound to the broker '${p.storage}': the message is published there in the clear, and a deployable that reads the channel applies its own rules to it. Delivery inside one deployable is not affected.`,
+    `event '${p.event}' declares the \`mask unless\` field '${p.field}' and is carried by channel '${p.channel}', bound to the broker '${p.storage}': the message is published there in the clear, and a deployable that reads the channel applies its own rules to it. Delivery inside one deployable is not affected. Take the event off that channel, or write \`exposed\` on the field to accept it.`,
+  "loom.field-exposed": (p: { name: unknown; field: unknown }) =>
+    `'${p.name}.${p.field}' is \`exposed\`: its value is readable in clear on a broker channel or the event stream.`,
+  "loom.field-exposed-without-mask": (p: { name: unknown; field: unknown }) =>
+    `'${p.name}.${p.field}' is \`exposed\` but has no \`mask unless\` to waive. Remove \`exposed\`.`,
   "loom.field-mask-unique-oracle": (p: { name: unknown; field: unknown }) =>
     `aggregate '${p.name}' declares a \`unique\` key on the \`mask unless\` field '${p.field}', ` +
     `so its create answers 409 when a guessed value already exists — an existence oracle on a ` +

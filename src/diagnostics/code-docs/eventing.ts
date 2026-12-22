@@ -32,6 +32,10 @@ export const anchors: Readonly<Record<string, string>> = {
 
   // --- the event-stream read (src/language/validators/event-stream.ts,
   //     type-positions.ts, src/ir/validate/checks/event-stream-checks.ts) ---
+  "loom.event-default-unstored":
+    "../migrations.md#a-stored-event-changes-only-compatibly--loommigration-stored-event",
+  "loom.event-default-not-constant":
+    "../migrations.md#a-stored-event-changes-only-compatibly--loommigration-stored-event",
   "loom.event-stream-name-reserved":
     "10-repositories-and-queries.md#eventsid--an-event-sourced-rows-stream",
   "loom.event-stream-field-reserved":
