@@ -12,9 +12,9 @@
   ],
   "apiCaller": {
     "uncalled": {
-      "createMemberErasure": "create",
-      "getMemberErasureById": "getById",
-      "allMemberErasure": "autoFindAll",
+      "route:POST /api/member_erasures": "create",
+      "route:GET /api/member_erasures/{id}": "getById",
+      "route:GET /api/member_erasures": "autoFindAll",
       "route:DELETE /api/orgs/{id}": "tenantRegistryRow",
       "route:GET /api/members/{id}": "getById",
       "route:POST /api/members": "create",
@@ -31,7 +31,6 @@
       "route:GET /api/workflows/record_founding/instances/{id}": "getById",
       "route:GET /api/workflows/member_erase_everywhere/instances": "autoFindAll",
       "route:GET /api/workflows/member_erase_everywhere/instances/{id}": "getById",
-      "route:GET /api/me/memberships": "autoFindAll",
       "route:GET /api/workflows/record_invite/instances": "autoFindAll",
       "route:GET /api/workflows/record_invite/instances/{id}": "getById",
       "route:GET /api/workflows/member_founding/instances": "autoFindAll",
@@ -75,9 +74,9 @@
       "why": "bare `null` literals (the membership erase operation's `email := null`, one synthesised beside it, the invite's `email != null` precondition, and the founding listener's `owner != null`): the pass types them never?, the IR's untyped null literal carries the string placeholder"
     },
     "unknown{no-rule}": {
-      "n": 8,
-      "why": "the `page: { offset, limit }` object literals of the membership fan-out's and the founding listener's paged registry reads, and the six seed rows: the pass has no rule for either",
-      "issue": "#5931"
+      "n": 6,
+      "why": "the 6 seed rows: the pass has no rule for a seed row",
+      "issue": "#6425"
     }
   }
 }

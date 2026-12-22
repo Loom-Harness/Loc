@@ -109,3 +109,9 @@ system Ledger {
     port: 4000
   }
 }
+
+language Domain {
+  term Account { plural: Accounts }
+  term Box { plural: Boxes }
+  term Item { plural: Items }
+}

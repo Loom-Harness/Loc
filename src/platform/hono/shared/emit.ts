@@ -60,7 +60,7 @@ import { UUID_PATTERN } from "../../../generator/_auth/claim-decode.js";
 import { DEV_AUTH_DISABLED_LOG, DEV_AUTH_ENV } from "../../../generator/_auth/dev-claims.js";
 import { hasDomainFloorMessages } from "../../../generator/_i18n/domain-floor.js";
 import { ref, spellMarkers } from "../../../generator/_imports/symbol.js";
-import { tsImportSlot, tsNamed } from "../../../generator/_imports/ts.js";
+import { jsGlobal, tsImportSlot, tsNamed } from "../../../generator/_imports/ts.js";
 import { kitFile } from "../../../generator/_kit/kit.js";
 import { numericEncode } from "../../../generator/_numeric/target.js";
 import { BOOT_DB_RETRY } from "../../../generator/_obs/boot-db-retry.js";
@@ -729,11 +729,11 @@ interface ZodIssueLike {
 }
 
 /** The zod issue codes that mean the JSON value has the wrong type or shape. */
-const TYPE_MISMATCH_ISSUES: ReadonlySet<string> = new Set(["invalid_type", "invalid_value", "invalid_union", "unrecognized_keys"]);
+const TYPE_MISMATCH_ISSUES: ReadonlySet<string> = new ${jsGlobal("Set")}(["invalid_type", "invalid_value", "invalid_union", "unrecognized_keys"]);
 
 /** The ruled sentences a query/path value that does not parse as its declared
  *  type answers with — set on the query schemas, read back here as the code. */
-const QUERY_MISMATCH_MESSAGES: ReadonlySet<string> = new Set(${JSON.stringify(Object.values(QUERY_PARAM_MISMATCH_MESSAGES))});
+const QUERY_MISMATCH_MESSAGES: ReadonlySet<string> = new ${jsGlobal("Set")}(${JSON.stringify(Object.values(QUERY_PARAM_MISMATCH_MESSAGES))});
 
 /** The value at \`path\` in the request input, or undefined. */
 function valueAt(input: unknown, path: ReadonlyArray<PropertyKey>): unknown {
@@ -898,7 +898,7 @@ export function frameworkProblemBody(status: number, detail: string, instance: s
 const AGGREGATE_TYPES: ReadonlyMap<string, string> = new Map<string, string>([${routeTypes.map(([seg, type]) => `\n  [${JSON.stringify(seg)}, ${JSON.stringify(type)}],`).join("")}${routeTypes.length > 0 ? "\n" : ""}]);
 
 /** The codes of the refusals that concern one aggregate. */
-const TYPED_CODES: ReadonlySet<string> = new Set([${typedCodes.join(", ")}]);
+const TYPED_CODES: ReadonlySet<string> = new ${jsGlobal("Set")}([${typedCodes.join(", ")}]);
 
 /** A refusal body's \`params\` member: the values given, else — for a refusal
  *  that concerns one aggregate — the identity key of the aggregate the request
@@ -3009,7 +3009,7 @@ function renderHonoBootMigrate(
     "// A database that is not reachable YET (refused / DNS / starting up) is",
     `// retried up to ${maxAttempts} attempts with capped exponential backoff, so a`,
     "// late db no longer kills the container on first boot.",
-    "const BOOT_DB_RETRYABLE = new Set([",
+    `const BOOT_DB_RETRYABLE = new ${jsGlobal("Set")}([`,
     '  "ECONNREFUSED",',
     '  "ECONNRESET",',
     '  "ENOTFOUND",',

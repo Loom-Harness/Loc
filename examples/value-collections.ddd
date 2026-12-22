@@ -20,3 +20,7 @@ system Invoicing {
   api InvoicingApi has routes(of: Invoicing)
   deployable invoicing { platform: node, contexts: [Invoicing], dataSources: [invoicingState], serves: InvoicingApi }
 }
+
+language Domain {
+  term Invoice { plural: Invoices }
+}

@@ -94,3 +94,8 @@ system LifecycleGuardUi {
     auth: required
   }
 }
+
+language Domain {
+  term Shipment { plural: Shipments }
+  term Crate { plural: Crates }
+}

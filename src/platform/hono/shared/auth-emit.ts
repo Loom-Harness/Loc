@@ -9,6 +9,7 @@ import {
   MALFORMED_DEV_CLAIMS_DETAIL,
 } from "../../../generator/_auth/dev-claims.js";
 import { devStubIdExpr } from "../../../generator/_auth/dev-stub-id.js";
+import { jsGlobal } from "../../../generator/_imports/ts.js";
 import { renderHonoStoreLogCall } from "../../../generator/_obs/render-hono.js";
 import { renderPrincipalCopyModule } from "../../../generator/typescript/emit/audit-history.js";
 import { authFile, authModule, barrel, obsModule } from "../../../generator/typescript/layout.js";
@@ -608,7 +609,7 @@ function renderMiddleware(
         `  const homeUser: User = { ${claimsSpread}, operatingOrg: homeOrg };`,
         "  const frame = requestContext();",
         "  if (frame) frame.currentUser = homeUser;",
-        `  const operatingOrg = await orgContextFor(homeOrg, requestedOrgContext${admitsMember ? `, String(claims.${idField ?? "id"})` : ""});`,
+        `  const operatingOrg = await orgContextFor(homeOrg, requestedOrgContext${admitsMember ? `, String(claims.${idField ?? "id"}), homeUser` : ""});`,
         '  if (operatingOrg === null) return orgContextForbidden(c, requestedOrgContext ?? "", homeOrg);',
         ...(recordsAccess
           ? [
@@ -732,7 +733,7 @@ export function registerOrgRegistry(registry: OrgRegistry): void {
      : "no other org (this deployable does not host the registry),"
 }
  *  and \`null\` (refuse) otherwise — fail-closed. */
-async function orgContextFor(homeOrg: string, requested: string | undefined${admitsMember ? ", userId: string" : ""}): Promise<string | null> {
+async function orgContextFor(homeOrg: string, requested: string | undefined${admitsMember ? ", userId: string, principal: User" : ""}): Promise<string | null> {
   if (requested === undefined || requested === "") return homeOrg;
   ${named ? "" : 'if (homeOrg === "") return null;'}
   if (requested === homeOrg) return requested;
@@ -742,6 +743,10 @@ async function orgContextFor(homeOrg: string, requested: string | undefined${adm
       : admitsMember
         ? `if (orgRegistry === null) return null;
   if (await orgRegistry.canRead(requested)) return requested;
+  if (await orgRegistry.isMember(userId, requested)) return requested;
+  // An invite this request's verified e-mail claims is bound first, so the
+  // switch admits the caller into the org that just invited them.
+  if (!(await bindPendingInvites(principal))) return null;
   return (await orgRegistry.isMember(userId, requested)) ? requested : null;`
         : "return orgRegistry !== null && (await orgRegistry.canRead(requested)) ? requested : null;"
   }
@@ -817,7 +822,7 @@ function malformedDevClaims(c: Context, detail: string) {
  *  null: the registry's create route (the founder has no membership yet and the
  *  route's own gate decides), the caller's own memberships feed, and the
  *  session probe \`/api/auth/me\`. */
-export const MEMBERSHIP_ROLE_EXEMPT_ROUTES: ReadonlySet<string> = new Set(${JSON.stringify(membershipExempt)});
+export const MEMBERSHIP_ROLE_EXEMPT_ROUTES: ReadonlySet<string> = new ${jsGlobal("Set")}(${JSON.stringify(membershipExempt)});
 
 /** The membership read, bound to the database by \`createApp\`: the role of
  *  \`userId\`'s active membership in \`org\` (the request's operating org), or null. */
@@ -828,12 +833,29 @@ export interface MembershipRoles {
   bind(userId: string, email: string, name: string | null): Promise<void>;
 }
 
-/** Binds \`currentUser.role\` to the caller's active membership in the operating
+${
+  admitsMember
+    ? `/** The invite bind the operating-org switch runs, registered by
+ *  \`membershipRoleMiddleware\`; unbound, no invite is claimed. */
+let pendingBinder: MembershipRoles["bind"] | null = null;
+
+/** Claim the invites addressed to the caller's verified e-mail; false when
+ *  there is nothing to claim them with. */
+async function bindPendingInvites(user: User): Promise<boolean> {
+  if (pendingBinder === null || user.isSystem === true) return false;
+  if (user.${bindEmail} == null || user.${bindVerified} !== true) return false;
+  await pendingBinder(String(user.${membershipIdField}), String(user.${bindEmail}), ${bindName});
+  return true;
+}
+
+`
+    : ""
+}/** Binds \`currentUser.role\` to the caller's active membership in the operating
  *  org; the token's own role claim is never read.  A caller with no active
  *  membership there is refused 403 (RFC 7807), whether or not the request reads
  *  the role, except on \`MEMBERSHIP_ROLE_EXEMPT_ROUTES\`. */
 export function membershipRoleMiddleware(roles: MembershipRoles) {
-  bindOrgRoleLookup((userId, org, handle) => roles.roleOf(userId, org, handle));
+  bindOrgRoleLookup((userId, org, handle) => roles.roleOf(userId, org, handle));${admitsMember ? "\n  pendingBinder = (userId, email, name) => roles.bind(userId, email, name);" : ""}
   return createMiddleware<{ Variables: { currentUser: User${accessVar} } }>(async (c, next) => {
     const user = c.get("currentUser");
     if (!user) {
@@ -889,7 +911,7 @@ import { verifyUserOrThrow } from "${authModule("verifier")}";
 /** The routes the middleware lets through without sign-in, as \`METHOD /path\`
  *  in the OpenAPI spelling; the served OpenAPI document marks every other
  *  operation as protected (\`openapi-security.ts\`). */
-export const ANONYMOUS_ROUTES: ReadonlySet<string> = new Set(${JSON.stringify(anonymous)});
+export const ANONYMOUS_ROUTES: ReadonlySet<string> = new ${jsGlobal("Set")}(${JSON.stringify(anonymous)});
 
 /** The \`METHOD /path\` key of a router path (\`/api/orders/:id\`). */
 export function routeKey(method: string, path: string): string {
@@ -1041,7 +1063,7 @@ const ROLE_GRANTS: Readonly<Record<string, readonly string[]>> = ${JSON.stringif
 function addTokenRoleGrants(user: User): void {
   const role = (user as { role?: unknown }).role;
   const extra = typeof role === "string" && Object.hasOwn(ROLE_GRANTS, role) ? ROLE_GRANTS[role] : [];
-  if (extra.length > 0) user.${field} = [...new Set([...(user.${field} ?? []), ...extra])];
+  if (extra.length > 0) user.${field} = [...new ${jsGlobal("Set")}([...(user.${field} ?? []), ...extra])];
 }
 `;
   }
@@ -1660,7 +1682,7 @@ const POST_LOGIN = process.env.OIDC_POST_LOGIN_REDIRECT ?? "/";
 // POST_LOGIN.
 const RETURN_TO_PATH = new RegExp(${JSON.stringify(RETURN_TO_PATH_PATTERN)});
 const RETURN_TO_URL = new RegExp(${JSON.stringify(RETURN_TO_URL_PATTERN)});
-const RETURN_ORIGINS = new Set(
+const RETURN_ORIGINS = new ${jsGlobal("Set")}(
   (process.env.${RETURN_ORIGINS_ENV} ?? "")
     .split(",")
     .map((o) => o.trim())

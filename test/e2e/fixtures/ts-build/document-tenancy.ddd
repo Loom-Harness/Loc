@@ -41,3 +41,7 @@ system DocTenancy {
     port: 4100
   }
 }
+
+language Domain {
+  term Order { plural: Orders }
+}

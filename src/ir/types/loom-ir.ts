@@ -28,6 +28,7 @@ export * from "./aggregate.js";
 export * from "./context.js";
 export * from "./deployment.js";
 export * from "./expr.js";
+export * from "./language.js";
 export * from "./members.js";
 export * from "./model.js";
 export * from "./projection.js";

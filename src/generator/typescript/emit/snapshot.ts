@@ -43,7 +43,7 @@ export function renderChangesCall(before: string, after: string): string {
   return [
     "((before: Record<string, any> | null | undefined, after: Record<string, any> | null | undefined) => {",
     "const out: { field: string; before: unknown; after: unknown }[] = [];",
-    "for (const k of new Set([...Object.keys(before ?? {}), ...Object.keys(after ?? {})])) {",
+    `for (const k of new Set<string>([...Object.keys(before ?? {}), ...Object.keys(after ?? {})])) {`,
     "const b = before?.[k] ?? null;",
     "const a = after?.[k] ?? null;",
     "if (JSON.stringify(b) !== JSON.stringify(a)) out.push({ field: k, before: b, after: a });",

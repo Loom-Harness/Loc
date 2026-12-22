@@ -743,7 +743,7 @@ if (role === null && user.isSystem !== true && user.email != null && user.emailV
 }
 ```
 
-An active membership also admits the operating-org switch: a caller whose `x-org-context` names an org in which they hold an active row of H operates in that org, whatever their home org ([`tenancy.md`](../tenancy.md)).
+An active membership also admits the operating-org switch: a caller whose `x-org-context` names an org in which they hold an active row of H operates in that org, whatever their home org ([`tenancy.md`](../tenancy.md)). The switch first binds any invite the caller's verified e-mail claims, so an invited or founding caller's first request can already name the org.
 
 With `founderRole: F`, the membership also writes the founding listener, `workflow HFounding` (`MemberFounding` for `Member`), which reacts to [`<Registry>Founded`](../tenancy.md#founding-an-org--registryfounded):
 

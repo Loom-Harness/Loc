@@ -123,3 +123,11 @@ subdomain Crm {
     }
   }
 }
+
+language Domain {
+  term Contact { plural: Contacts }
+  term PersonContact { plural: PersonContacts }
+  term CompanyContact { plural: CompanyContacts }
+  term Lead { plural: Leads }
+  term Opportunity { plural: Opportunities }
+}

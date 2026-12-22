@@ -54,3 +54,9 @@ system WorkflowReactions {
     port: 4000
   }
 }
+
+language Domain {
+  term Account { plural: Accounts }
+  term Pay { plural: Pays }
+  term Settle { plural: Settles }
+}

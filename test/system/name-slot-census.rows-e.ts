@@ -103,6 +103,13 @@ export const ROWS_E: Record<string, SlotRow> = {
       "names the Invariant it declares; a declaration introduces a name, nothing to resolve",
   },
   "Lambda.param": { binds: "the lambda parameter, scoped to its body" },
+  "LanguageDecl.name": {
+    declares: "the name of a language dictionary; it names the declaration, nothing to resolve",
+  },
+  "LanguageTerm.name": {
+    declares:
+      "the term being defined; a dictionary may name a word no declaration uses, so nothing to resolve",
+  },
   "Layout.name": {
     declares: "names the Layout it declares; a declaration introduces a name, nothing to resolve",
   },
@@ -230,6 +237,12 @@ export const ROWS_E: Record<string, SlotRow> = {
   "UiApiParam.name": {
     declares:
       "names the UiApiParam it declares; a declaration introduces a name, nothing to resolve",
+  },
+  "UiChannelParam.channel": {
+    free: "a removed form, refused whole by loom.removed-ui-channel; the name is never read",
+  },
+  "UiChannelParam.context": {
+    free: "a removed form, refused whole by loom.removed-ui-channel; the context is only quoted in the message",
   },
   "UiChannelParam.name": {
     declares:

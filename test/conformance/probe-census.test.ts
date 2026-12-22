@@ -37,8 +37,13 @@ const CORPUS = join(__dirname, "..", "fixtures", "corpus");
 const UNPROBED_ON_KIND: Record<string, string> = {
   "workflowStart/mask":
     "a workflow's answer is its own return value; masks are probed on the reads (#6380)",
+  "workflowStart/invariant":
+    "a workflow body's `requires` (its own, a read gate, a `remove`'s destroy gate) is not probed by the gate; the fixture's `test e2e` and `authzLadder` drive it",
   "explicitRoute/mask":
     "a handler's answer is its own return value; masks are probed on the reads (#6380)",
+  "operation/mask":
+    "an operation answering its own aggregate redacts it; masks are probed on the reads (#6380), " +
+    "and `mask-handler-results` drives the operation's answer",
   "gateProbe/requires":
     "a `can_<op>` probe folds its gates into `{ allowed }`; covered by the operation's own probe",
   "projectionList/tenancy-floor":
@@ -118,8 +123,12 @@ const RULE_KINDS: readonly RuleKind[] = [
  *  require `currentUser.isSystem`, which no claim value the planner derives
  *  satisfies or negates (five), and the built-in `DeadLetter` has no create
  *  to seed a row for its by-id routes (three); that fixture's `test e2e` and
- *  its `authzLadder` drive the receipt gate from every caller. */
-const NOT_PROBED_CEILING = 453;
+ *  its `authzLadder` drive the receipt gate from every caller.  Two are
+ *  workflow-entry-gates': its `Draft` delete gate compares a row field, which
+ *  the planner does not evaluate, and it counts on the derived DELETE and on
+ *  the workflow that removes a `Draft`; that fixture's `test e2e` drives
+ *  both. */
+const NOT_PROBED_CEILING = 455;
 
 describe("probe decision tables", () => {
   it("decide every entry kind, gate rung, mask point and row-scope route", () => {

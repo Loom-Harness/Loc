@@ -75,6 +75,7 @@ const KEYWORD_BY_TYPE: Record<string, string> = {
   Destroy: "destroy",
   Apply: "apply",
   Requirement: "requirement",
+  LanguageDecl: "language",
   Solution: "solution",
   TestCase: "testCase",
 };

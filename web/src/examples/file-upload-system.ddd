@@ -86,3 +86,7 @@ system FileUpload {
     design: mantine
   }
 }
+
+language Domain {
+  term Attachment { plural: Attachments }
+}
