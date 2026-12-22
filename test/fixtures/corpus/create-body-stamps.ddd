@@ -26,7 +26,7 @@ system CreateBodyStamps {
       valueObject Decision { code: DecisionCode }
 
       event Proposed { by: Directory.Member id, proposal: Proposal id }
-      channel Proposals { carries: Proposed  delivery: broadcast  retention: ephemeral }
+      channel ProposalFeed { carries: Proposed  delivery: broadcast  retention: ephemeral }
 
       aggregate Proposal {
         title: string
