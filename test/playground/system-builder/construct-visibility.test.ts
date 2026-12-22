@@ -489,7 +489,7 @@ describe("Model v2 — aggregate-level completeness", () => {
   it("renders unique, the header capabilities, filter / stamp / test", () => {
     const g = aggGraph();
     expect(byId(g, "unique:0").name).toBe("(sku)");
-    expect(byId(g, "with:0").summary).toEqual(["is trackable"]);
+    expect(byId(g, "with:0").summary).toEqual(["is trackable", "is optimisticallyConcurrent"]);
     expect(byId(g, "filter:0").name).toBe('this.status != "void"');
     expect(byId(g, "stamp:0").name).toBe("onCreate");
     expect(byId(g, "test:0").name).toBe("confirming an order");
@@ -660,7 +660,7 @@ describe("Model v2 — edits on the plainly-named read-only constructs", () => {
     expect(parseRawOk(next)).toBe(true);
     // The whole declaration — and nothing but it — left the source. (Matching
     // on its own CST text rather than on the name: `capability trackable`'s
-    // name also appears in `aggregate Order is trackable {`, which must
+    // name also appears in `aggregate Order is trackable, optimisticallyConcurrent {`, which must
     // survive the splice.)
     const declText = (target as AstNode).$cstNode?.text as string;
     expect(next).not.toContain(declText);

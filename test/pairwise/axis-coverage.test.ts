@@ -137,7 +137,7 @@ describe("pairwise axis census — every aggregate-level modifier is crossed", (
     // Guards the extraction itself: a regex that stopped matching would make
     // every check below pass on an empty list.
     const ids = inventory.map((m) => m.id);
-    expect(ids).toContain("capability versioned");
+    expect(ids).toContain("capability optimisticallyConcurrent");
     expect(ids).toContain("capability changeAudited");
     expect(ids).toContain("shape document");
     expect(ids).toContain("persistedAs eventLog");

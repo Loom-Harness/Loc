@@ -77,7 +77,7 @@
 export const CAPABILITIES = [
   "none",
   "changeAudited",
-  "versioned",
+  "optimisticallyConcurrent",
   "softDeletable",
   "tenantOwned",
 ] as const;

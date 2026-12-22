@@ -34,9 +34,9 @@ describe("codemod-binding-layout", () => {
     const before = `
 system S {
   subdomain M { context C {
-    aggregate Cart shape: document, with crud, optimisticallyConcurrent { name: string }
-    aggregate Wish shape: embedded is optimisticallyConcurrent { label: string  contains items: Item[]  entity Item { sku: string } }
-    aggregate Plain with crud, optimisticallyConcurrent { name: string }
+    aggregate Cart shape: document, with crud { name: string }
+    aggregate Wish shape: embedded { label: string  contains items: Item[]  entity Item { sku: string } }
+    aggregate Plain with crud { name: string }
   } }
   storage pg { type: postgres }
   resource cState { for: C, kind: state, use: pg }
@@ -59,8 +59,8 @@ system S {
     const before = `
 system S {
   subdomain M { context C {
-    abstract aggregate Asset inheritanceUsing: ownTable is optimisticallyConcurrent { label: string }
-    aggregate Machine extends Asset inheritanceUsing: ownTable with crud, optimisticallyConcurrent { serial: string }
+    abstract aggregate Asset inheritanceUsing: ownTable { label: string }
+    aggregate Machine extends Asset inheritanceUsing: ownTable with crud { serial: string }
   } }
   storage pg { type: postgres }
   resource cState {
@@ -83,8 +83,8 @@ system S {
     const before = `
 system S {
   subdomain M { context C {
-    aggregate A with crud, optimisticallyConcurrent { x: int }
-    aggregate B with crud, optimisticallyConcurrent { y: int }
+    aggregate A with crud { x: int }
+    aggregate B with crud { y: int }
   } }
   storage pg { type: postgres }
   resource cState { for: C, kind: state, use: pg, shape: document }
@@ -123,7 +123,7 @@ context C {
   it("is idempotent", () => {
     const before = `
 system S {
-  subdomain M { context C { aggregate Cart shape: document is optimisticallyConcurrent { name: string } } }
+  subdomain M { context C { aggregate Cart shape: document { name: string } } }
   storage pg { type: postgres }
   resource cState { for: C, kind: state, use: pg }
 }`;

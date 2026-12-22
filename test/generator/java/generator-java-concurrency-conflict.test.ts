@@ -19,9 +19,8 @@
 //     that (and the write-time zero-row case) to 409 Conflict with a distinct
 //     `conflict` catalog event.
 //
-// As of default-on versioning (M-T3.4) every non-event-sourced aggregate is
-// `versioned` even without a `is versioned` clause, so the counter, CAS and
-// 409 arm all appear by default.
+// An aggregate that applies `is optimisticallyConcurrent` gets the counter, the
+// CAS and the 409 arm; one that does not gets none of them.
 //
 // Sibling of generator-java-unique-conflict.test.ts (the 23505 → 409 mapping).
 // ---------------------------------------------------------------------------
@@ -60,7 +59,7 @@ const feature = `${ROOT}/features/customers`;
 describe("java generator — versioned optimistic-concurrency", () => {
   it("entity maps version as a PLAIN column — never JPA @Version (RS-20)", async () => {
     const entity = javaFile(
-      await generateSystemFiles(javaSystem("is versioned")),
+      await generateSystemFiles(javaSystem("is optimisticallyConcurrent")),
       `${feature}/Customer.java`,
     )!;
     expect(entity, "Customer.java missing").toBeTruthy();
@@ -80,7 +79,7 @@ describe("java generator — versioned optimistic-concurrency", () => {
 
   it("Spring Data repository declares the GUARDED version bump", async () => {
     const jpa = javaFile(
-      await generateSystemFiles(javaSystem("is versioned")),
+      await generateSystemFiles(javaSystem("is optimisticallyConcurrent")),
       `${feature}/CustomerJpaRepository.java`,
     )!;
     expect(jpa, "CustomerJpaRepository.java missing").toBeTruthy();
@@ -107,7 +106,7 @@ describe("java generator — versioned optimistic-concurrency", () => {
 
   it("repository save bumps once per persisted command and 409s on a lost race", async () => {
     const impl = javaFile(
-      await generateSystemFiles(javaSystem("is versioned")),
+      await generateSystemFiles(javaSystem("is optimisticallyConcurrent")),
       `${feature}/CustomerRepositoryImpl.java`,
     )!;
     expect(impl, "CustomerRepositoryImpl.java missing").toBeTruthy();
@@ -171,7 +170,7 @@ describe("java generator — versioned optimistic-concurrency", () => {
 
   it("service compares the If-Match version and throws OptimisticLockingFailure", async () => {
     const service = javaFile(
-      await generateSystemFiles(javaSystem("is versioned")),
+      await generateSystemFiles(javaSystem("is optimisticallyConcurrent")),
       `${feature}/CustomerService.java`,
     )!;
     expect(service).toContain(
@@ -187,7 +186,7 @@ describe("java generator — versioned optimistic-concurrency", () => {
 
   it("controller binds the If-Match header and passes it to the service", async () => {
     const controller = javaFile(
-      await generateSystemFiles(javaSystem("is versioned")),
+      await generateSystemFiles(javaSystem("is optimisticallyConcurrent")),
       `${feature}/CustomersController.java`,
     )!;
     // Bound as a STRING and parsed by the shared helper, not converted by
@@ -203,7 +202,7 @@ describe("java generator — versioned optimistic-concurrency", () => {
 
   it("advice maps OptimisticLockingFailure to 409 with a distinct `conflict` event", async () => {
     const advice = javaFile(
-      await generateSystemFiles(javaSystem("is versioned")),
+      await generateSystemFiles(javaSystem("is optimisticallyConcurrent")),
       `${ROOT}/api/ApiExceptionAdvice.java`,
     )!;
     expect(advice).toContain(
@@ -232,10 +231,10 @@ describe("java generator — versioned optimistic-concurrency", () => {
   system Fleet {
     subdomain D {
       context Yard has handlers {
-        abstract aggregate Vehicle {
+        abstract aggregate Vehicle is optimisticallyConcurrent {
           name: string
         }
-        aggregate Car extends Vehicle {
+        aggregate Car extends Vehicle is optimisticallyConcurrent {
           doors: int
           operation refit(d: int) { doors := d }
         }
@@ -296,19 +295,9 @@ describe("java generator — versioned optimistic-concurrency", () => {
     });
   }
 
-  it("an aggregate without a `is versioned` clause still gets the counter + CAS — default-on (M-T3.4)", async () => {
+  it("an aggregate without `is optimisticallyConcurrent` has no counter", async () => {
     const files = await generateSystemFiles(javaSystem(""));
     const entity = javaFile(files, `${feature}/Customer.java`)!;
-    const jpa = javaFile(files, `${feature}/CustomerJpaRepository.java`)!;
-    const service = javaFile(files, `${feature}/CustomerService.java`)!;
-    const advice = javaFile(files, `${ROOT}/api/ApiExceptionAdvice.java`)!;
-    expect(entity).not.toContain("@Version");
-    expect(entity).toContain("int rowVersion;");
-    expect(entity).toContain("_applyVersion");
-    expect(jpa).toContain("bumpVersion");
-    expect(service).toContain("ObjectOptimisticLockingFailureException");
-    expect(service).toContain("ifMatch");
-    expect(advice).toContain("ObjectOptimisticLockingFailureException");
-    expect(advice).toContain('"conflict"');
+    expect(entity).not.toContain("rowVersion");
   });
 });

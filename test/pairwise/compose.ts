@@ -163,7 +163,7 @@ function withClause(cap: Capability, shape: Shape, authz: Authz): string {
     macros.push(cap === "softDeletable" ? "crud(updateOnly: true)" : "crud");
   }
   if (subjectIsTenantOwned(cap, authz)) caps.push("tenantOwned");
-  if (cap === "versioned") caps.push("versioned");
+  if (cap === "optimisticallyConcurrent") caps.push("optimisticallyConcurrent");
   if (cap === "changeAudited") caps.push("changeAudited");
   if (cap === "softDeletable") {
     caps.push("softDeletable");

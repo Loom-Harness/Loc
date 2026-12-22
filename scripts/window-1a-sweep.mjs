@@ -112,6 +112,7 @@ const KEEP_OLD_SPELLING = new Set([
   "test/language/validation/requires-in-body.test.ts",
   "test/language/validation/planned-builtin-names.test.ts",
   "test/language/validation/removed-auditable.test.ts",
+  "test/cli/codemod-binding-layout.test.ts",
   "test/language/parsing/reserved-field-name-widening.test.ts",
   "test/system/diagnostic-firing-census.test.ts",
 ]);

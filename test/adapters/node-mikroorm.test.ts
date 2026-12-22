@@ -39,7 +39,7 @@ system M {
     context O has handlers {
       enum Status { Draft, Confirmed }
       valueObject Cost { amount: int  currency: string }
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         customer: string
         status:   Status
         total:    Cost
@@ -725,15 +725,15 @@ describe("mikroorm — aggregate inheritance (wave 2)", () => {
   subdomain S {
     context O has handlers {
       enum CardNetwork { Visa, Mastercard, Amex }
-      abstract aggregate PaymentMethod {
+      abstract aggregate PaymentMethod is optimisticallyConcurrent {
         holderName: string
         last4: string
       }
-      aggregate CreditCard extends PaymentMethod has crud {
+      aggregate CreditCard extends PaymentMethod is optimisticallyConcurrent, has crud {
         network: CardNetwork
         expiryMonth: int
       }
-      aggregate BankAccount extends PaymentMethod has crud {
+      aggregate BankAccount extends PaymentMethod is optimisticallyConcurrent, has crud {
         routingNumber: string
       }
       criterion ByNetwork(network: CardNetwork) of CreditCard = this.network == network
@@ -1417,11 +1417,11 @@ describe("mikroorm — aggregate-inheritance participant + contained parts", () 
     context O has handlers {
       enum CardNetwork { Visa, Mastercard, Amex }
       valueObject Cost { amount: int  currency: string }
-      abstract aggregate PaymentMethod {
+      abstract aggregate PaymentMethod is optimisticallyConcurrent {
         holderName: string
         last4: string
       }
-      aggregate CreditCard extends PaymentMethod has crud {
+      aggregate CreditCard extends PaymentMethod is optimisticallyConcurrent, has crud {
         network: CardNetwork
         contains charges: Charge[]
         entity Charge {
@@ -1430,7 +1430,7 @@ describe("mikroorm — aggregate-inheritance participant + contained parts", () 
         }
         entity Split { label: string }
       }
-      aggregate BankAccount extends PaymentMethod has crud {
+      aggregate BankAccount extends PaymentMethod is optimisticallyConcurrent, has crud {
         routingNumber: string
       }
     }

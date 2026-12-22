@@ -87,7 +87,7 @@ describe("expected-failure entry result — node on MikroORM", () => {
       // MikroORM renders no observer, so the fixture runs here without its
       // change trail.
       readFileSync("test/fixtures/corpus/workflow-expected-failure.ddd", "utf8")
-        .replace("is changeAudited, ", "")
+        .replace("is changeAudited, ", "is ")
         // The fixture's own tests read the trail, so they stay behind.
         .replace(/\n {2}test e2e[\s\S]*\n}\s*$/, "\n}\n")
         .replace("__PLATFORM__", platformSource("node { persistence: mikroorm }")),
