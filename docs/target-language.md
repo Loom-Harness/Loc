@@ -403,7 +403,7 @@ projection OrderBoard { order: Order id  customer: string
 
 | Route | Rule | When |
 | --- | --- | --- |
-| `send Catalog.GetProduct { … }` | From any body, to any context in the same deployable, under the caller's principal. To another deployable: refused. Query cycles between contexts: refused. | coming |
+| `send Catalog.GetProduct { … }` | From any body, to any context in the same deployable, under the caller's principal. To another deployable: refused. Query cycles between contexts: refused. | today |
 | A local copy folded from published events | The cross-deployable answer. | coming |
 | An `api` resource or a port | For another deployable or an outside system. | today, changing |
 | A projection that joins a sibling context's aggregate | Contexts of one subdomain may join each other's aggregates in a projection's `from` / `join`, with no declaration. Every field is readable; the producer's policy, masks, row rules and tenant scope apply inside the join, and a caller without the producer's read permission gets the rows with the joined fields empty. One storage: one SQL join over the producer's table, with no database view. Two storages in one deployable: two queries and a merge through the producer's generated read port. The model does not change when the deployment does. A join between a multitenant and a tenant-less context takes its floor from the tenant side, and a tenant-less read model joining tenant rows is an error. | today, changing |

@@ -1,8 +1,10 @@
 // ---------------------------------------------------------------------------
 // Workflow `send` (D-WORKFLOW-STEPS).
 //
-//   loom.workflow-send-placement   only a workflow body sends (a handler does
-//                                  not, ruling 135).
+//   loom.workflow-send-placement   a command is sent from a workflow only; a
+//                                  handler sends queries (ruling 204).
+//   loom.query-send-cycle          query sends between contexts, or between a
+//                                  context's handlers, form no cycle.
 //   loom.workflow-send-record      the sent name is a `command` / `query`
 //                                  record of the named context; its fields are
 //                                  the record's.
@@ -22,6 +24,7 @@
 
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { handlersOf, sentRecord } from "../../plan/command-bus.js";
+import { isQuerySend, querySendCycles } from "../../plan/context-reads.js";
 import { type SendIR, sendDelivery, sendStores, sendsIn } from "../../plan/workflow-sends.js";
 import { startAnswer, workflowStartOf } from "../../plan/workflow-start.js";
 import { pagedReturn } from "../../stdlib/generics.js";
@@ -65,10 +68,17 @@ export function validateWorkflowSends(loom: EnrichedLoomModel, diags: LoomDiagno
   const sysOf = new Map<string, SystemIR>();
   for (const sys of loom.systems)
     for (const sd of sys.subdomains) for (const c of sd.contexts) sysOf.set(c.name, sys);
-  for (const ctx of allContexts(loom)) {
+  const contexts = allContexts(loom);
+  for (const ctx of contexts) {
     const sys = sysOf.get(ctx.name);
-    for (const h of [...ctx.commandHandlers, ...(ctx.queryHandlers ?? [])])
-      refuseInHandler(`${ctx.name}/${h.name}`, h.name, h.statements, diags);
+    for (const h of [...ctx.commandHandlers, ...(ctx.queryHandlers ?? [])]) {
+      const where = `${ctx.name}/${h.name}`;
+      const owner = `handler '${h.name}'`;
+      refuseCommandInHandler(where, h.name, h.statements, contexts, diags);
+      const sends = sendsIn(h.statements).filter((s) => isQuerySend(s, contexts));
+      for (const send of sends) checkSend(send, owner, where, ctxByName, h.statements, diags);
+      if (sys) checkHandlerDelivery(sends, ctx, sys, owner, where, diags);
+    }
     for (const wf of ctx.workflows) {
       for (const body of workflowBodies(wf)) {
         const where = `${ctx.name}/${wf.name}`;
@@ -79,18 +89,31 @@ export function validateWorkflowSends(loom: EnrichedLoomModel, diags: LoomDiagno
       }
     }
   }
+  for (const cycle of querySendCycles(contexts))
+    diags.push({
+      severity: "error",
+      code: "loom.query-send-cycle",
+      message:
+        cycle.kind === "context"
+          ? diagMessage("loom.query-send-cycle#context", { path: cycle.path.join(" → ") })
+          : diagMessage("loom.query-send-cycle#handler", { path: cycle.path.join(" → ") }),
+      source: cycle.from,
+      origin: cycle.origin,
+    });
 }
 
-/** Only a workflow sends (ruling 135): a handler changes aggregates itself. */
-function refuseInHandler(
+/** Only a workflow sends a command (ruling 135): a handler changes aggregates
+ *  itself, and reads another context by sending it a query. */
+function refuseCommandInHandler(
   where: string,
   handler: string,
   statements: readonly WorkflowStmtIR[],
+  contexts: readonly BoundedContextIR[],
   diags: LoomDiagnostic[],
 ): void {
   for (const st of statements)
     walkWorkflowStmtsDeep(st, (n) => {
-      if (n.kind !== "send") return;
+      if (n.kind !== "send" || isQuerySend(n, contexts)) return;
       diags.push({
         severity: "error",
         code: "loom.workflow-send-placement",
@@ -341,6 +364,36 @@ function checkDelivery(
         severity: "error",
         code: "loom.workflow-send-outbox-unsupported",
         message: diagMessage("loom.workflow-send-outbox-unsupported", {
+          owner,
+          record: `${send.context}.${send.record}`,
+          deployable: d.name,
+          context: send.context,
+        }),
+        source: where,
+        origin: send.origin,
+      });
+    }
+  }
+}
+
+/** A handler's query send is answered now: the deployable hosts the record's
+ *  context. */
+function checkHandlerDelivery(
+  sends: readonly SendIR[],
+  sender: BoundedContextIR,
+  sys: SystemIR,
+  owner: string,
+  where: string,
+  diags: LoomDiagnostic[],
+): void {
+  for (const d of sys.deployables) {
+    if (!d.contextNames.includes(sender.name)) continue;
+    for (const send of sends) {
+      if (sendDelivery(send, sender, d, sys).kind !== "outbox") continue;
+      diags.push({
+        severity: "error",
+        code: "loom.workflow-send-outbox-unsupported",
+        message: diagMessage("loom.workflow-send-outbox-unsupported#query", {
           owner,
           record: `${send.context}.${send.record}`,
           deployable: d.name,

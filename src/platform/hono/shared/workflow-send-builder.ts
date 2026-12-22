@@ -38,6 +38,9 @@ export interface SentRecord {
   /** The database the record's context keeps its state in, on a deployable
    *  with several; absent with one. */
   readonly database?: string;
+  /** A query: it commits nothing, so one to another database needs no effect
+   *  key (its dispatch takes its own database's handle, `onDatabase`). */
+  readonly query?: boolean;
   /** The TypeScript type of the handler's declared result, with each payload
    *  and error record spelled as its fields (node declares no type for them). */
   readonly resultTs?: string;
@@ -88,6 +91,7 @@ export interface SendRendering {
  *  another database of the deployable (`sendDelivery` → `own-database`; the
  *  validator refuses one that would join a transaction). */
 function crossesDatabase(sent: SentRecord | undefined, database: string | undefined): boolean {
+  if (sent?.query) return false;
   return sent?.database !== undefined && database !== undefined && sent.database !== database;
 }
 

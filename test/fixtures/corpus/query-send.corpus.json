@@ -1,0 +1,14 @@
+{
+  "title": "a query sent from a command handler, a query handler or a workflow reads another context under the caller's principal",
+  "doc": "workflow",
+  "backends": [
+    "node"
+  ],
+  "note": "The producer's `requires` and mask apply to the sender's caller, and the binding types from the producer's declared result.  The frozen backends refuse a handler `send` with `loom.target-frozen-unsupported` (`send:query@handler`).",
+  "frozenRefused": [
+    "dotnet",
+    "java",
+    "python",
+    "vanilla"
+  ]
+}
