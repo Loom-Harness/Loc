@@ -1342,7 +1342,7 @@ function emitRouteHandlerBody(
   const writeScope = writeScopeContext(h.statements, ctx);
   const role = (ctx.queryHandlers ?? []).includes(h as QueryHandlerIR) ? "query" : "command";
   const scope = handlerScope(h, role);
-  const isolation = bodyIsolation(scope, ctx, tenancyHost);
+  const isolation = bodyIsolation(handlerScope(h, role), ctx, tenancyHost);
   // A body that owes history rows (an audited write, a provenanced save) runs in
   // one transaction too, so the rows commit with the change.
   const inTx = isolation.holdsTransaction || handlerWritesHistory(h, ctx);
