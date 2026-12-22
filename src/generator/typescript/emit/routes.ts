@@ -40,10 +40,12 @@ import { routeSegmentFor } from "../../../util/storage-names.js";
 import {
   resetTableDiscoverySql,
   TEST_CLOCK_PATH,
+  TEST_FAIL_SEND_PATH,
   TEST_RESET_ENV,
   TEST_RESET_HEADER,
   TEST_RESET_PATH,
   TEST_RESET_TOKEN_ENV,
+  TEST_SETTLE_PATH,
 } from "../../../util/test-reset.js";
 import { TOOLCHAIN_VERSION } from "../../../util/toolchain-version.js";
 import { ref } from "../../_imports/symbol.js";
@@ -79,6 +81,95 @@ export interface ExplicitRouterMount {
   fn: string;
   module: string;
   mountPath: string;
+}
+
+/** The token check every test hook opens with. */
+function testHookGuard(): string[] {
+  return [
+    `      const given = Buffer.from(c.req.header(${JSON.stringify(TEST_RESET_HEADER)}) ?? "");`,
+    "      const expected = Buffer.from(testResetToken);",
+    "      if (given.length !== expected.length || !timingSafeEqual(given, expected)) {",
+    '        return c.json({ status: "forbidden", detail: "missing or wrong reset token" }, 403);',
+    "      }",
+  ];
+}
+
+/** \`settle\`: wait until the outbox holds nothing still owed delivery, then
+ *  report the rows that parked since the last report.  A waiting retry is made
+ *  due at once, so a listener that keeps failing parks after its attempts
+ *  rather than after their backoff. */
+function renderTestSettleRoute(
+  usingMikro: boolean,
+  tables: SystemTables,
+  severalDatabases: boolean,
+  outbox: boolean,
+): string[] {
+  const t = tables.ref("outbox");
+  const run = (statement: string): string =>
+    usingMikro
+      ? `(await db.getConnection().execute(${JSON.stringify(statement)}))`
+      : `(await db.execute(${T.sql}.raw(${JSON.stringify(statement)}))).rows`;
+  const owed = "dispatched_at is null and dead_at is null";
+  const perDatabase = (body: string[]): string[] =>
+    severalDatabases
+      ? [
+          `        for (const { name } of ${T.DATABASES}) {`,
+          `          const db = ${T.databaseHandle}(name);`,
+          ...body.map((l) => `  ${l}`),
+          "        }",
+        ]
+      : body;
+  return [
+    "    const reportedParked = new Set<string>();",
+    `    app.post(${JSON.stringify(TEST_SETTLE_PATH)}, async (c) => {`,
+    ...testHookGuard(),
+    "      const body = (await c.req.json()) as { forget?: unknown };",
+    "      const parked: { type: string; destination: string | null; error: string | null }[] = [];",
+    ...(outbox
+      ? [
+          "      const deadline = performance.now() + 30_000;",
+          "      for (;;) {",
+          "        let pending = 0;",
+          ...perDatabase([
+            `        ${usingMikro ? "await db.getConnection().execute(" : `await db.execute(${T.sql}.raw(`}${JSON.stringify(`update ${t} set next_attempt_at = null where ${owed} and next_attempt_at is not null`)}${usingMikro ? ")" : "))"};`,
+            `        const counted = ${run(`select count(*)::int as n from ${t} where ${owed}`)} as { n: number }[];`,
+            "        pending += counted[0]?.n ?? 0;",
+          ]),
+          "        if (pending === 0) break;",
+          "        if (performance.now() > deadline) return c.json({ settled: false, parked: [] });",
+          "        await new Promise((resolve) => setTimeout(resolve, 25));",
+          "      }",
+          ...(severalDatabases
+            ? [
+                `      for (const { name } of ${T.DATABASES}) {`,
+                `      const db = ${T.databaseHandle}(name);`,
+              ]
+            : []),
+          `      const dead = ${run(`select id::text as id, type, destination, last_error from ${t} where dead_at is not null`)} as { id: string; type: string; destination: string | null; last_error: string | null }[];`,
+          "      for (const row of dead) {",
+          "        if (reportedParked.has(row.id)) continue;",
+          "        reportedParked.add(row.id);",
+          "        parked.push({ type: row.type, destination: row.destination, error: row.last_error });",
+          "      }",
+          ...(severalDatabases ? ["      }"] : []),
+        ]
+      : []),
+    "      return c.json({ settled: true, parked: body.forget === true ? [] : parked });",
+    "    });",
+  ];
+}
+
+/** \`fail send\`: switch the named records' workflow sends to failing. */
+function renderTestFailSendRoute(): string[] {
+  return [
+    `    app.post(${JSON.stringify(TEST_FAIL_SEND_PATH)}, async (c) => {`,
+    ...testHookGuard(),
+    "      const body = (await c.req.json()) as { records?: string[]; clear?: unknown };",
+    `      if (body.clear === true) ${T.clearSendFaults}();`,
+    `      ${T.failSends}(body.records ?? []);`,
+    '      return c.json({ status: "ok" });',
+    "    });",
+  ];
 }
 
 /** The test clock's hook (`src/util/test-reset.ts`), inside the reset's opt-in:
@@ -168,6 +259,7 @@ function renderTestResetRoute(
    *  as its own migrator. */
   severalDatabases = false,
   testClock?: { timerTables: readonly string[] },
+  testDelivery?: { settle: boolean; faults: boolean; outbox: boolean },
 ): string[] {
   // MikroORM spells raw SQL `em.getConnection().execute(sql)` and hands back
   // the rows directly; drizzle spells it `db.execute(sql\`…\`)` and wraps them
@@ -254,6 +346,10 @@ function renderTestResetRoute(
     '      return c.json({ status: "reset", tables: targets.length });',
     "    });",
     ...(testClock ? renderTestClockRoute(usingMikro, testClock.timerTables) : []),
+    ...(testDelivery?.settle
+      ? renderTestSettleRoute(usingMikro, tables, severalDatabases, testDelivery.outbox)
+      : []),
+    ...(testDelivery?.faults ? renderTestFailSendRoute() : []),
     "  }",
   ];
 }
@@ -325,6 +421,9 @@ export function renderHttpIndex(
     /** The model's tests move time (`advance`): the test-clock hook is
      *  registered beside the reset, under the same opt-in. */
     testClock?: { timerTables: readonly string[] };
+    /** The model's tests settle or fail a send: those hooks, under the reset's
+     *  opt-in.  \`outbox\` is false on a deployable with no durable delivery. */
+    testDelivery?: { settle: boolean; faults: boolean; outbox: boolean };
     authRequired?: boolean;
     /** The deployable's `tenant: path` source: the first path segment of a
      *  request that is an org id names the org and is stripped before routing. */
@@ -538,6 +637,7 @@ export function renderHttpIndex(
     options.systemTables,
     !!options.severalDatabases,
     options.testClock,
+    options.testDelivery,
   );
   // Auth session routes mount under the API base (`/api/auth`): `/api/auth/me`
   // (the frontend guard's session probe) always, plus the OIDC login redirect

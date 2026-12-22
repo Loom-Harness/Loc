@@ -36,6 +36,8 @@ describe("runtime kit census", () => {
       // The test clock ships with a model whose tests move time; its
       // verbatim-copy check is in test/ir/test-clock.test.ts.
       if (f === "platform/test-clock.ts") continue;
+      // Likewise the send-fault switch (test/ir/test-delivery.test.ts).
+      if (f === "platform/test-faults.ts") continue;
       expect(out.get(f), `${f} is not emitted by any kit consumer`).toBe(
         readFileSync(join(root, f), "utf8"),
       );

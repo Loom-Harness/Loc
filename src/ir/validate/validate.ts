@@ -178,6 +178,7 @@ import {
   validateTestStatementVocabulary,
 } from "./checks/test-checks.js";
 import { validateTestClock } from "./checks/test-clock-checks.js";
+import { validateTestDelivery } from "./checks/test-delivery-checks.js";
 import { validateTestOrgContexts } from "./checks/test-org-context-checks.js";
 import { validateTestPrincipals } from "./checks/test-principal-checks.js";
 import { validateTestThrowShapes } from "./checks/test-throw-checks.js";
@@ -284,6 +285,7 @@ export function validateLoomModel(
   validateTestPrincipals(loom, diags);
   validateTestOrgContexts(loom, diags);
   validateTestClock(loom, diags);
+  validateTestDelivery(loom, diags);
   validateTestThrowShapes(loom, diags);
   for (const sys of loom.systems) {
     validateSystem(sys, diags);

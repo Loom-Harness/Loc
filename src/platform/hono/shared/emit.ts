@@ -187,6 +187,7 @@ import { reachedWorkflowStarts } from "../../../ir/plan/route-handler.js";
 import { type SystemTables, systemTablesOf } from "../../../ir/plan/system-tables.js";
 import { tenantSourceOf } from "../../../ir/plan/tenant-source.js";
 import { usesTestClock } from "../../../ir/plan/test-clock.js";
+import { usesSendFaults, usesSettle } from "../../../ir/plan/test-delivery.js";
 import { startAnswer } from "../../../ir/plan/workflow-start.js";
 import {
   type BoundedContextIR,
@@ -1669,6 +1670,10 @@ export function generateTypeScriptForContexts(
       changed = true;
     }
   }
+  // `fail send`: each send asks the fault switch under its record's name.
+  if (usesSendFaults(system.sys)) {
+    for (const [key, entry] of sentRecords) sentRecords.set(key, { ...entry, fault: key });
+  }
   // `http/workflows.ts` also carries the outbox machinery, so a deployable
   // with an outbox tier and no workflow still emits it.
   if (merged.workflows.length > 0 || chPlan.hasOutbox) {
@@ -1828,6 +1833,15 @@ export function generateTypeScriptForContexts(
       ...(databases ? { severalDatabases: true } : {}),
       ...(system && usesTestClock(system.sys)
         ? { testClock: { timerTables: claimedTimerTables(system, systemTables) } }
+        : {}),
+      ...(system && (usesSettle(system.sys) || usesSendFaults(system.sys))
+        ? {
+            testDelivery: {
+              settle: usesSettle(system.sys) || usesSendFaults(system.sys),
+              faults: usesSendFaults(system.sys),
+              outbox: chPlan.hasOutbox,
+            },
+          }
         : {}),
       byIdCache: byIdCacheModule !== null,
       authRequired,
@@ -2413,6 +2427,11 @@ export function generateTypeScriptForContexts(
   const portFiles = emitPortsRuntime(system.sys, system.deployable, contexts);
   for (const [path, content] of portFiles) out.set(path, content);
   if (portFiles.size > 0) resourceImports.push(`import "${resourceModule("ports")}";`);
+
+  // The send-fault switch, only for a model whose tests fail a send.
+  if (system && usesSendFaults(system.sys)) {
+    out.set(NODE_FILES.testFaults, kitFile("node", NODE_FILES.testFaults));
+  }
 
   // The test clock ships as kit source, only for a model whose tests move time.
   if (system && usesTestClock(system.sys)) {

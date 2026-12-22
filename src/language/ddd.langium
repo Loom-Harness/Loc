@@ -1724,7 +1724,7 @@ TestPrincipalClaim:
 // following statements run as (until the next `as { … }` line) — how one test
 // shows that a second principal cannot read what the first wrote.
 TestStatement:
-    ExpectStmt | PreconditionStmt | LetStmt | EmitStmt | TestPrincipal | TestOrgContext | TestAdvance | AssignOrCallStmt;
+    ExpectStmt | PreconditionStmt | LetStmt | EmitStmt | TestPrincipal | TestOrgContext | TestAdvance | TestFailSend | AssignOrCallStmt;
 
 // `advance 31d` — move the generated runtime's clock forward (e2e only).  The
 // word is an ordinary identifier checked by the validator, not a keyword, so
@@ -1732,6 +1732,12 @@ TestStatement:
 // no other statement, so the pair is unambiguous.
 TestAdvance:
     verb=ID amount=DURATION;
+
+// `fail send ReserveStock` — the workflow sends of that record fail for the rest
+// of the block (e2e only).  Like `advance`, the leading word is an identifier
+// the validator checks; `settle` needs no rule, being a bare name statement.
+TestFailSend:
+    verb=ID 'send' target=SendTarget;
 
 // `in { org: acme, reason: "ticket 4711" }` — a bare line sets the operating
 // context of the requests after it: `org` names a row of the registry's `seed`

@@ -486,7 +486,11 @@ async function runCase(c) {
     // schema (`<x>Schema.table("…")` over `pgSchema("<schema>")`); the drain
     // queries name it quoted and qualified as the generated SQL does.
     const outboxTable = outboxTableRef(schemaSrc);
-    const outboxDrain = outboxTable ? { table: outboxTable, predicate: OUTBOX_PENDING_PREDICATE, settle: relayBoot } : null;
+    // A model whose tests write `settle` waits for its listeners itself, so the
+    // harness's wait after each request would hide a broken one.
+    const appPath = join(deplDir, "host", "app.ts");
+    const settlesItself = existsSync(appPath) && readFileSync(appPath, "utf8").includes("/__test/settle");
+    const outboxDrain = outboxTable ? { table: outboxTable, predicate: OUTBOX_PENDING_PREDICATE, settle: relayBoot && !settlesItself } : null;
     const entry = join(workDir, "entry.mts");
     const bundle = join(workDir, "bundle.mjs");
     writeFileSync(entry, entrySource({

@@ -89,6 +89,10 @@ export const TEST_RESET_PATH = RUNTIME_ROUTES.testReset;
  *  reset.  Only a backend whose model moves time registers it. */
 export const TEST_CLOCK_PATH = RUNTIME_ROUTES.testClock;
 
+/** The delivery hooks (\`settle\`, \`fail send\`), under the same opt-in. */
+export const TEST_SETTLE_PATH = RUNTIME_ROUTES.testSettle;
+export const TEST_FAIL_SEND_PATH = RUNTIME_ROUTES.testFailSend;
+
 /** The switch every backend honours: exactly `1` allows the reset (together
  *  with {@link TEST_RESET_TOKEN_ENV}); anything else, unset included, refuses
  *  it.  Never derived from a production-profile marker. */

@@ -35,6 +35,7 @@ import {
   type Statement,
   type TestAdvance,
   type TestBlock,
+  type TestFailSend,
   type TestOrgContext,
   type TestPrincipal,
   type ValueObject,
@@ -208,6 +209,12 @@ export function expectStmtIR(e: ExprIR, source: string, origin?: OriginRef): Tes
       : { kind: "expect-throws", expr: inner, source };
   }
   return { kind: "expect", expr: e, source };
+}
+
+/** A `fail send X` line. */
+export function lowerTestFailSend(s: TestFailSend): Extract<TestStmtIR, { kind: "fail-send" }> {
+  const context = s.target.context?.$refText;
+  return { kind: "fail-send", record: s.target.record, ...(context ? { context } : {}) };
 }
 
 /** An `advance 31d` line. */

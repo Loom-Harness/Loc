@@ -1427,6 +1427,10 @@ function printTestPrincipal(node: TestPrincipal | undefined): string {
 function printTestStatement(node: TestStatement): string {
   if (node.$type === "ExpectStmt") return `expect ${printExpr(node.expr)}`;
   if (node.$type === "TestPrincipal") return printTestPrincipal(node).trimStart();
+  if (node.$type === "TestFailSend") {
+    const context = node.target.context ? `${node.target.context.$refText}.` : "";
+    return `${node.verb} send ${context}${node.target.record}`;
+  }
   if (node.$type === "TestAdvance") return `${node.verb} ${node.amount}`;
   return printStmt(node as Statement);
 }

@@ -455,6 +455,11 @@ function unsupportedE2EStmtKind(s: TestStmtIR): string | null {
     // `advance 31d` moves the clock (`loom.e2e-advance-placement` refuses it in
     // a ui block).
     case "advance":
+    // `settle`, `expect(settle).toPark()` and `fail send X` act on delivery
+    // (`loom.settle-placement` refuses them in a ui block).
+    case "settle":
+    case "expect-park":
+    case "fail-send":
       return null;
     default:
       return s.kind;

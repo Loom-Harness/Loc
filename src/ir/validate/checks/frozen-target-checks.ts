@@ -55,6 +55,7 @@ import {
 import { scopedReferences } from "../../plan/ref-scope.js";
 import { resolveRoute, routeContext, routedStart } from "../../plan/route-handler.js";
 import { movingTests } from "../../plan/test-clock.js";
+import { deliveryTests } from "../../plan/test-delivery.js";
 import { readsAfterDelete } from "../../plan/workflow-own-reads.js";
 import { sendsIn } from "../../plan/workflow-sends.js";
 import { workflowStartFor } from "../../plan/workflow-start.js";
@@ -164,6 +165,15 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
       ctx.name !== d.contextNames[0]
         ? []
         : movingTests(sys)
+            .filter((t) => t.deployableName === d.name)
+            .map((t) => ({ what: `test e2e '${t.name}'`, source: `${sys.name}/${t.name}` })),
+  },
+  "stmt:settle@e2e": {
+    label: "`settle` / `fail send` in a test (the delivery hooks)",
+    backend: (ctx, sys, d) =>
+      ctx.name !== d.contextNames[0]
+        ? []
+        : deliveryTests(sys)
             .filter((t) => t.deployableName === d.name)
             .map((t) => ({ what: `test e2e '${t.name}'`, source: `${sys.name}/${t.name}` })),
   },

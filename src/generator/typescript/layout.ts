@@ -43,6 +43,7 @@ export const NODE_FILES = {
   hostBoot: "host/boot.ts",
   hostApp: "host/app.ts",
   testClock: "platform/test-clock.ts",
+  testFaults: "platform/test-faults.ts",
   scheduler: "host/scheduler.ts",
   workflows: "host/workflows.ts",
   idempotency: "host/idempotency.ts",

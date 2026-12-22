@@ -152,7 +152,9 @@ const REGISTERED: Ratchet[] = [
     // showcase.ddd's suite replays on frozen backends and runs in legs that
     // give no reset token; covered by the test-clock corpus fixture (#6394,
     // open, adds the rest of the timed test statements to it).
-    max: 49,
+    // 49 -> 50: +TestFailSend — `fail send`, the same way; covered by the
+    // test-delivery corpus fixture (#6394, open).
+    max: 50,
   },
   // Per-backend corpus compile-tier skips (a widening gate FIXES the emitter
   // and drops the entry — see each file's header).

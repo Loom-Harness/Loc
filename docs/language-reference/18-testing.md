@@ -495,6 +495,35 @@ The rules:
 
 On node the clock is `platform/test-clock.ts`, emitted only for a model whose tests move time.
 
+### `settle` — waiting for listeners
+
+A reply does not wait for the listeners of the events it raised. `settle` does: it returns once every listener has finished, and fails the block if one parked (ran out of retries). `expect(settle).toPark()` settles and requires a parked one. `fail send <Record>` makes every workflow send of that record fail for the rest of the block.
+
+```ddd
+test e2e "a failing send parks the reaction" against api {
+  let order = api.orders.create({ stock: stock.id, qty: 3 })
+  fail send TakeStock
+  api.orders.place(order)
+  expect(settle).toPark()
+  expect(api.stocks.getById(stock).reserved).toBe(0)
+}
+```
+
+```ts
+await __failSend(["Sales.TakeStock"]);
+await __post(`${base}/api/orders/${order.id}/place`, {});
+expect((await __settle()).length).toBeGreaterThan(0);
+```
+
+The rules:
+
+- `settle` waits for the outbox of every live backend. A message still inside a broker between two deployables is not in any outbox, so it is not waited for.
+- A waiting retry is made due at once, so a failing listener parks after its attempts without waiting out their backoff.
+- Each listener that parks is reported once, and a block reports only what parks during it. A failed send stops failing when the block ends.
+- `fail send` names a record some workflow sends (`loom.settle-fail-send-unknown`); qualify it (`fail send Sales.TakeStock`) when two contexts declare the name.
+- The hooks share the test reset's opt-in, token and loopback rule, as `advance` does. They are `H7-delivery` in the [harness contract](../harness-contract.md).
+- All three are written in a `test e2e` against a backend (`loom.settle-placement`); a frozen backend is `loom.target-frozen-unsupported`.
+
 ### Driving a workflow — `run` / `instances` / `instance`
 
 A `test e2e` body reaches the **orchestration tier** through the workflow's own name in the slug position. Three verbs, onto the three routes every backend already mounts (`POST /api/workflows/<snake>`, `GET …/instances`, `GET …/instances/{key}`):

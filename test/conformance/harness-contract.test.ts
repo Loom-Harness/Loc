@@ -28,7 +28,7 @@ const JSON_PATH = join(ROOT, "docs/harness-contract.json");
 const MD_PATH = join(ROOT, "docs/harness-contract.md");
 
 /** The digest of each published version's text. */
-const PINNED_DIGESTS: Record<number, string> = { 1: "11919391", 2: "2b68213a" };
+const PINNED_DIGESTS: Record<number, string> = { 1: "11919391", 2: "2b68213a", 3: "100a83b8" };
 
 describe("harness contract", () => {
   it("publishes the machine-readable form rendered from the module", () => {
@@ -97,7 +97,7 @@ describe("checkHarnessConfig", () => {
   });
 
   it("refuses another contract version, a relative URL and unknown keys", () => {
-    expect(checkHarnessConfig({ ...ok, harnessContract: 3 }).map((p) => p.key)).toEqual([
+    expect(checkHarnessConfig({ ...ok, harnessContract: 4 }).map((p) => p.key)).toEqual([
       "harnessContract",
     ]);
     expect(checkHarnessConfig({ ...ok, baseUrl: "/api" }).map((p) => p.key)).toEqual(["baseUrl"]);

@@ -5,6 +5,10 @@
 // wrong family.
 
 export const anchors: Readonly<Record<string, string>> = {
+  "loom.settle-placement": "18-testing.md#settle--waiting-for-listeners",
+  "loom.settle-send-verb": "18-testing.md#settle--waiting-for-listeners",
+  "loom.settle-park-subject": "18-testing.md#settle--waiting-for-listeners",
+  "loom.settle-fail-send-unknown": "18-testing.md#settle--waiting-for-listeners",
   // --- src/language/validators/match.ts (M-T9.56 drain) --------------------
   "loom.integration-repository-call": "18-testing.md#context-integration-tests",
 

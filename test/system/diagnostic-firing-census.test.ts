@@ -4972,6 +4972,18 @@ system S {
   ),
 
   // A write share whose record anyone in its org may create.
+  "loom.settle-fail-send-unknown": principalSys({
+    e2e: `  test e2e "e" against d { fail send Nothing }`,
+  }),
+  "loom.settle-park-subject": principalSys({
+    e2e: `  test e2e "e" against d { expect(1).toPark() }`,
+  }),
+  "loom.settle-placement": principalSys({
+    ctxTest: `    test "t" { settle  expect(1).toBe(1) }`,
+  }),
+  "loom.settle-send-verb": principalSys({
+    e2e: `  test e2e "e" against d { drop send Nothing }`,
+  }),
   "loom.share-create-ungated": `
 system S {
   roles { admin }

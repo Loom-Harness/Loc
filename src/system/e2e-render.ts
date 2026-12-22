@@ -6,6 +6,7 @@ import { polymorphicReadOperations } from "../ir/plan/repo-polymorphic.js";
 import { routeSuccess } from "../ir/plan/route-success.js";
 import { seededOrgId, tenantSourceOf } from "../ir/plan/tenant-source.js";
 import { advancesTime } from "../ir/plan/test-clock.js";
+import { failedRecords, failsSends, settlesDelivery } from "../ir/plan/test-delivery.js";
 import type {
   AggregateIR,
   ApiIR,
@@ -61,10 +62,12 @@ import { routeSegmentFor } from "../util/storage-names.js";
 import { DURATION_UNIT_MS } from "../util/temporal.js";
 import {
   TEST_CLOCK_PATH,
+  TEST_FAIL_SEND_PATH,
   TEST_RESET_ENV,
   TEST_RESET_HEADER,
   TEST_RESET_PATH,
   TEST_RESET_TOKEN_ENV,
+  TEST_SETTLE_PATH,
 } from "../util/test-reset.js";
 import { renderExpectStmt } from "./expect-stmt.js";
 
@@ -170,11 +173,17 @@ interface RenderCtx {
   /** Some block of the suite has an `advance` line, so every block starts with
    *  the clocks put back on the wall clock. */
   moves?: boolean;
+  /** Some block of the suite settles or fails a send, so every block starts
+   *  with no send failing and no earlier parked listener to report. */
+  delivers?: boolean;
 }
 
-/** The backends that carry the test clock: the live ones
- *  (`stmt:advance@e2e` refuses `advance` on a frozen backend). */
-function carriesTestClock(d: DeployableIR): boolean {
+const actsOnDelivery = (statements: readonly TestStmtIR[]): boolean =>
+  settlesDelivery(statements) || failsSends(statements);
+
+/** The backends that serve the test hooks: the live ones (a frozen backend
+ *  refuses the statements that need them). */
+function carriesTestHooks(d: DeployableIR): boolean {
   return (
     isBackendPlatform(d.platform) && platformFor(d.platform as Platform).facts.frozen === false
   );
@@ -218,6 +227,7 @@ export function renderE2EFile(
   );
   const orgContexts = apiTests.some((t) => t.statements.some((s) => s.kind === "org-context"));
   const moves = apiTests.some((t) => advancesTime(t.statements));
+  const delivers = apiTests.some((t) => actsOnDelivery(t.statements));
   const lines: string[] = [];
   lines.push("// Auto-generated.  Do not edit by hand.");
   lines.push(`import { describe, it, expect } from "vitest";`);
@@ -255,8 +265,9 @@ export function renderE2EFile(
     // there's no API to call.
     const referenced = collectReferencedAggregateSlugs(t.statements);
     const replay = compatibleBackends(referenced, sys.deployables, modulesByName, declared);
-    // A block that moves time replays only where the clock can be moved.
-    const compatible = advancesTime(t.statements) ? replay.filter(carriesTestClock) : replay;
+    // A block that uses a test hook replays only where the hooks are served.
+    const hooked = advancesTime(t.statements) || actsOnDelivery(t.statements);
+    const compatible = hooked ? replay.filter(carriesTestHooks) : replay;
     for (const d of compatible) {
       const contexts = collectContextsFor(d, modulesByName);
       const ctx: RenderCtx = {
@@ -271,6 +282,7 @@ export function renderE2EFile(
         principals,
         orgContexts,
         moves,
+        delivers,
       };
       // Suffix the test name with the backend it ran against so
       // failures in a multi-backend run point to the diverging
@@ -326,10 +338,18 @@ export function renderE2EFile(
   }
   lines.push(helpers.trim());
   lines.push("");
-  if (moves) {
-    const clocked = sys.deployables.filter(carriesTestClock).map((d) => serviceSlug(d.name));
-    lines.push(clockHelpers(clocked));
+  if (moves || delivers) {
+    const hooked = sys.deployables.filter(carriesTestHooks).map((d) => serviceSlug(d.name));
+    lines.push(hookHelper(hooked));
     lines.push("");
+    if (moves) {
+      lines.push(clockHelpers());
+      lines.push("");
+    }
+    if (delivers) {
+      lines.push(deliveryHelpers(apiTests.some((t) => failsSends(t.statements))));
+      lines.push("");
+    }
   }
   lines.push(body);
   return lines.join("\n") + "\n";
@@ -380,6 +400,7 @@ function renderTest(t: TestE2EIR, ctx: RenderCtx, nameSuffix = "", mintsBearer =
   if (ctx.orgContexts) out.push(`  __orgHeaders = {};`, `  __orgPath = "";`);
   out.push(`  await __resetState(base);`);
   if (ctx.moves) out.push(`  await __resetClocks();`);
+  if (ctx.delivers) out.push(`  await __resetDelivery();`);
   for (const s of t.statements) {
     const rendered = renderE2EStmt(s, ctx);
     if (rendered) out.push(...rendered.split("\n").map((l) => `  ${l}`));
@@ -635,6 +656,11 @@ function renderE2EStmt(s: TestStmtIR, ctx: RenderCtx): string {
       : `__orgPath = "";\n${set}`;
   }
   if (s.kind === "advance") return `await __advance(${s.ms}); // advance ${s.text}`;
+  if (s.kind === "settle") return "await __settled();";
+  if (s.kind === "expect-park") return "expect((await __settle()).length).toBeGreaterThan(0);";
+  if (s.kind === "fail-send") {
+    return `await __failSend(${JSON.stringify(failedRecords(ctx.sys, s))});`;
+  }
   if (s.kind === "principal") {
     // A body `as { … }` line: the requests after it carry these claims.
     // A new principal starts in its home org: the operating context resets.
@@ -1811,25 +1837,19 @@ function __orgFetch(url: string, init?: RequestInit): Promise<Response> {
   return fetch(u, init);
 }`;
 
-/** The suite's half of the test clock: `advance` moves every backend that
- *  carries it, and each block starts back on the wall clock.  The hook shares
- *  the reset's opt-in: the backend serves it only under `TEST_RESET=1`. */
-function clockHelpers(deployables: readonly string[]): string {
-  return `// The test clock (\`advance <duration>\`).
-// The suite reads the wall clock off performance, not Date: a harness that
-// hosts the backend in this process shares Date, which the backend moves.
-const __wallNow = (): number => performance.timeOrigin + performance.now();
-const __CLOCK_PATH = ${JSON.stringify(TEST_CLOCK_PATH)};
-const __CLOCKED = [${deployables.map((d) => `"${d}"`).join(", ")}];
-let __clockMs = 0;
+/** The suite's way to a test hook: every backend that serves them, each under
+ *  the reset's opt-in (\`TEST_RESET=1\`), token and loopback address. */
+function hookHelper(deployables: readonly string[]): string {
+  return `const __HOOKED = [${deployables.map((d) => `"${d}"`).join(", ")}];
 
-async function __clock(body: { ms: number } | { reset: true }): Promise<void> {
+async function __hook(path: string, what: string, body: unknown): Promise<unknown[]> {
   const token = process.env.${TEST_RESET_TOKEN_ENV} ?? "";
-  for (const name of __CLOCKED) {
-    const url = \`\${ENDPOINTS[name]}\${__CLOCK_PATH}\`;
+  const answers: unknown[] = [];
+  for (const name of __HOOKED) {
+    const url = \`\${ENDPOINTS[name]}\${path}\`;
     if (token === "" || !__isLoopbackBase(url)) {
       throw new Error(
-        \`\\\`advance\\\` needs the test clock at \${url}: start the backend with ${TEST_RESET_ENV}=1 ${TEST_RESET_TOKEN_ENV}=<secret> and run this suite with ${TEST_RESET_TOKEN_ENV}=<secret> against a loopback address\`,
+        \`\${what} needs the test hook at \${url}: start the backend with ${TEST_RESET_ENV}=1 ${TEST_RESET_TOKEN_ENV}=<secret> and run this suite with ${TEST_RESET_TOKEN_ENV}=<secret> against a loopback address\`,
       );
     }
     const r = await fetch(url, {
@@ -1837,12 +1857,23 @@ async function __clock(body: { ms: number } | { reset: true }): Promise<void> {
       headers: { "content-type": "application/json", "${TEST_RESET_HEADER}": token },
       body: JSON.stringify(body),
     });
-    if (!r.ok) throw new Error(\`POST \${url} → \${r.status}: the test clock did not move\`);
+    if (!r.ok) throw new Error(\`POST \${url} → \${r.status}: \${what} failed\`);
+    answers.push(await r.json());
   }
+  return answers;
+}`;
 }
 
+/** The suite's half of the test clock (\`advance <duration>\`). */
+function clockHelpers(): string {
+  return `// The test clock (\`advance <duration>\`).
+// The suite reads the wall clock off performance, not Date: a harness that
+// hosts the backend in this process shares Date, which the backend moves.
+const __wallNow = (): number => performance.timeOrigin + performance.now();
+let __clockMs = 0;
+
 async function __advance(ms: number): Promise<void> {
-  await __clock({ ms });
+  await __hook(${JSON.stringify(TEST_CLOCK_PATH)}, "\`advance\`", { ms });
   __clockMs += ms;
 }
 
@@ -1850,7 +1881,49 @@ async function __resetClocks(): Promise<void> {
   // A suite holding no token never moved a clock, so there is nothing to undo.
   if (!process.env.${TEST_RESET_TOKEN_ENV}) return;
   __clockMs = 0;
-  await __clock({ reset: true });
+  await __hook(${JSON.stringify(TEST_CLOCK_PATH)}, "\`advance\`", { reset: true });
+}`;
+}
+
+/** The suite's half of \`settle\`, \`toPark\` and \`fail send\`. */
+function deliveryHelpers(faults: boolean): string {
+  const clearFaults = faults
+    ? `\n  await __hook(${JSON.stringify(TEST_FAIL_SEND_PATH)}, "\`fail send\`", { clear: true });`
+    : "";
+  const failSend = faults
+    ? `
+
+async function __failSend(records: readonly string[]): Promise<void> {
+  await __hook(${JSON.stringify(TEST_FAIL_SEND_PATH)}, "\`fail send\`", { records });
+}`
+    : "";
+  return `// Delivery: \`settle\` waits until every listener has finished or parked.
+type __Parked = { type: string; destination: string | null; error: string | null };
+
+async function __settle(): Promise<__Parked[]> {
+  const parked: __Parked[] = [];
+  // Twice over every backend: one's listener may raise work for another.
+  for (let pass = 0; pass < 2; pass++) {
+    for (const answer of await __hook(${JSON.stringify(TEST_SETTLE_PATH)}, "\`settle\`", {})) {
+      const { settled, parked: rows } = answer as { settled: boolean; parked: __Parked[] };
+      if (!settled) throw new Error("settle: a listener was still running after 30s");
+      parked.push(...rows);
+    }
+  }
+  return parked;
+}
+
+async function __settled(): Promise<void> {
+  const parked = await __settle();
+  if (parked.length === 0) return;
+  const rows = parked.map((p) => \`\${p.type} → \${p.destination ?? "?"}: \${p.error}\`);
+  throw new Error(\`settle: a listener parked (\${rows.join("; ")})\`);
+}${failSend}
+
+async function __resetDelivery(): Promise<void> {
+  if (!process.env.${TEST_RESET_TOKEN_ENV}) return;${clearFaults}
+  // Report only what parks from here on.
+  await __hook(${JSON.stringify(TEST_SETTLE_PATH)}, "\`settle\`", { forget: true });
 }`;
 }
 

@@ -201,6 +201,10 @@ export type PostFreezeConstruct =
    *  the test clock, moved through a hook the reference renders
    *  (`src/ir/plan/test-clock.ts`). */
   | "stmt:advance@e2e"
+  /** `settle`, `expect(settle).toPark()` and `fail send X` in a `test e2e`
+   *  body: the delivery hooks the reference renders
+   *  (`src/ir/plan/test-delivery.ts`). */
+  | "stmt:settle@e2e"
   /** `mask unless` on a folded projection's column: the projection's rows are
    *  redacted where they leave (`projectionRowMasks`,
    *  `src/ir/plan/mask-points.ts`). */
@@ -252,6 +256,7 @@ export const POST_FREEZE_CONSTRUCTS: readonly PostFreezeConstruct[] = [
   "param:inputOnly@create",
   "mask:projectionRow@projection",
   "stmt:advance@e2e",
+  "stmt:settle@e2e",
 ];
 
 /** Pack primitive-template ids a post-freeze primitive adds.  A frozen pack
