@@ -697,7 +697,7 @@ export function renderChannelsModule(
       ...(relayedLossy.length > 0
         ? [
             "/** Channels the relay publishes to at most once. */",
-            `const AT_MOST_ONCE: ReadonlySet<string> = new Set(${JSON.stringify(relayedLossy)});`,
+            `const AT_MOST_ONCE: ReadonlySet<string> = new ${jsGlobal("Set")}(${JSON.stringify(relayedLossy)});`,
             "",
           ]
         : []),
