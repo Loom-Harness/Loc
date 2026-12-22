@@ -904,6 +904,28 @@ function validateWorkflowCorrelation(
   // for diagnostics.
   const stateless = isStatelessWorkflow(wf);
   const src = `${ctx.name}/${wf.name}`;
+  // A `create` that takes an event but has no `by` lowers as a command: a
+  // public route anyone can post a forged event to.
+  for (const c of wf.creates ?? []) {
+    if (c.triggerKind !== "command") continue;
+    const eventParam = c.params.find(
+      (p) =>
+        p.type.kind === "entity" &&
+        (allEvents ?? ctx.events).some((e) => e.name === (p.type as { name: string }).name),
+    );
+    if (!eventParam) continue;
+    diags.push({
+      severity: "error",
+      source: src,
+      origin: wf.origin,
+      code: "loom.workflow-event-create-without-by",
+      message: diagMessage("loom.workflow-event-create-without-by", {
+        name: wf.name,
+        param: eventParam.name,
+        event: (eventParam.type as { name: string }).name,
+      }),
+    });
+  }
   if (stateless) {
     // A stateless workflow has no instance, so everything that addresses one is
     // refused by name rather than silently ignored.

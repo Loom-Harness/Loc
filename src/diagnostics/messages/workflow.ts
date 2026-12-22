@@ -189,6 +189,15 @@ export const messages = {
   "loom.canonical-create-duplicate-workflow": (p: { name: unknown; length: unknown }) =>
     `workflow '${p.name}' declares ${p.length} unnamed 'create' starters; ` +
     `at most one canonical create is allowed. Name the additional entry points (e.g. 'create byImport(...)').`,
+  "loom.workflow-event-create-without-by": (p: {
+    name: unknown;
+    param: unknown;
+    event: unknown;
+  }) =>
+    `Workflow '${p.name}': 'create(${p.param}: ${p.event})' takes an event but has no 'by', so it ` +
+    `would be a public route that starts the workflow from a forged event. Write ` +
+    `'create(${p.param}: ${p.event}) by ${p.param}.<field>' to start it from the event, or take ` +
+    `plain parameters for a command-started workflow.`,
   "loom.workflow-correlation-required": (p: { name: unknown; why?: unknown }) =>
     p.why === "stream"
       ? `event-sourced workflow '${p.name}' has no correlation field, so its event stream has ` +
