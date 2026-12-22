@@ -13,14 +13,17 @@
 // observed write, and their events join the save's pending events
 // (`_writeAppended`).
 
+import { auditRowTenant } from "../../../ir/plan/audit-snapshot.js";
 import { observerAppendTargets, observersAt, observesAt } from "../../../ir/plan/observers.js";
 import type {
   AggregateIR,
+  BoundedContextIR,
   EnrichedAggregateIR,
   ObserveEventIR,
   ObserverIR,
 } from "../../../ir/types/loom-ir.js";
 import { exprUsesCurrentUser, stmtUsesCurrentUser } from "../../../ir/types/loom-ir.js";
+import { AUDIT_ENTRY_AGGREGATE } from "../../../util/builtin-type-names.js";
 import { ref } from "../../_imports/symbol.js";
 import { refType, tsNamed } from "../../_imports/ts.js";
 import { aggregateModule, authModule, obsModule, repositoryModule } from "../layout.js";
@@ -109,10 +112,43 @@ export function reflectStamps(
   return entries.length === 0 ? stamped : `${instance}._applyStamps(${stamped})`;
 }
 
+/** Whether `agg` is the built-in audit store under a tenancy. */
+function isTenantedAuditStore(agg: AggregateIR): boolean {
+  return agg.name === AUDIT_ENTRY_AGGREGATE && agg.fields.some((f) => f.name === "tenantId");
+}
+
+/** A factory builds an entry with no tenant: the observer that appends it names
+ *  the tenant whose row the line is about, which the tenant floor reads. */
+const HELD_BY_LINES: readonly string[] = [
+  "  /** @internal Observer only: the tenant whose row this entry is about. */",
+  "  _heldBy(tenantId: string): this {",
+  "    this._tenantId = tenantId;",
+  "    return this;",
+  "  }",
+  "",
+];
+
+/** The tenant of a row of `agg`, as an observer of it spells it
+ *  (`auditRowTenant`): the registry row itself, its tenant column, or — for a
+ *  row outside tenancy — the org the request operates in. */
+function auditOwnerExpr(agg: AggregateIR): string {
+  const operating = `${ref(tsNamed(obsModule("command"), "auditFrame"))}().operatingOrg ?? ""`;
+  const t = auditRowTenant(agg);
+  if (t === undefined) return operating;
+  return t.kind === "self" ? "String(this.id)" : `this.${t.field} || (${operating})`;
+}
+
 /** The observer methods of the aggregate class, one per observed join point,
  *  plus `_applyStamps` when an observed branch is stamped. */
-export function observerMethodLines(agg: AggregateIR, emitProvenance: boolean): string[] {
+export function observerMethodLines(
+  agg: AggregateIR,
+  emitProvenance: boolean,
+  ctx: BoundedContextIR,
+): string[] {
+  const tenanted = ctx.aggregates.some(isTenantedAuditStore);
+  const auditOwner = tenanted ? auditOwnerExpr(agg) : undefined;
   return [
+    ...(isTenantedAuditStore(agg) ? HELD_BY_LINES : []),
     ...applyStampsLines(agg),
     ...observedEvents(agg).flatMap((event) => {
       const params = [
@@ -122,7 +158,7 @@ export function observerMethodLines(agg: AggregateIR, emitProvenance: boolean): 
       const targets = observerAppendTargets(agg, event);
       const rowType = appendedRowType(targets);
       const bodies = observersAt(agg, event).flatMap((o) => {
-        const stmts = renderTsStatements(o.body, emitProvenance);
+        const stmts = renderTsStatements(o.body, emitProvenance, undefined, undefined, auditOwner);
         if (!o.guard) return stmts.length > 0 ? [stmts] : [];
         return [
           `    if (${renderTsExpr(o.guard, { thisName: "this" })}) {`,
@@ -224,12 +260,8 @@ export function renderCommandModule(auth: boolean): string {
     'import { AsyncLocalStorage } from "node:async_hooks";',
     'import { randomUUID } from "node:crypto";',
     'import type { MiddlewareHandler } from "hono";',
-    ...(auth
-      ? [
-          `import { principalCopy } from "${authModule("principal-copy")}";`,
-          `import { requestContext } from "${obsModule("als")}";`,
-        ]
-      : []),
+    ...(auth ? [`import { principalCopy } from "${authModule("principal-copy")}";`] : []),
+    `import { requestContext } from "${obsModule("als")}";`,
     "",
     "/** The invocation an observer runs in (`command` in an `observe` body). */",
     "export interface Command {",
@@ -256,6 +288,19 @@ export function renderCommandModule(auth: boolean): string {
     "/** The command in flight, or — outside any entry — a write no entry makes. */",
     "export function currentCommand(): Command {",
     '  return commandStore.getStore() ?? { name: "", id: randomUUID(), isPublic: false };',
+    "}",
+    "",
+    "/** What an `AuditEntry` takes from the request it is written in. */",
+    "export function auditFrame(): { operatingOrg: string | null; correlationId: string | null } {",
+    ...(auth
+      ? [
+          "  const ctx = requestContext();",
+          "  const user = ctx?.currentUser as { operatingOrg?: string } | null | undefined;",
+          "  return { operatingOrg: user?.operatingOrg || null, correlationId: ctx?.correlationId ?? null };",
+        ]
+      : [
+          "  return { operatingOrg: null, correlationId: requestContext()?.correlationId ?? null };",
+        ]),
     "}",
     "",
     "/** `currentUser.copy`: the copy of the bound principal, or null. */",

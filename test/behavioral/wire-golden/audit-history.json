@@ -46,7 +46,7 @@
               "field": "status"
             }
           ],
-          "correlationId": null,
+          "correlationId": "<volatile:key>",
           "operationId": "<volatile:key>"
         },
         {
@@ -61,7 +61,7 @@
               "field": "status"
             }
           ],
-          "correlationId": null,
+          "correlationId": "<volatile:key>",
           "operationId": "<volatile:key>"
         }
       ]
@@ -149,7 +149,7 @@
               "field": "status"
             }
           ],
-          "correlationId": null,
+          "correlationId": "<volatile:key>",
           "operationId": "<volatile:key>"
         },
         {
@@ -164,7 +164,7 @@
               "field": "status"
             }
           ],
-          "correlationId": null,
+          "correlationId": "<volatile:key>",
           "operationId": "<volatile:key>"
         },
         {
@@ -179,7 +179,7 @@
               "field": "quantity"
             }
           ],
-          "correlationId": null,
+          "correlationId": "<volatile:key>",
           "operationId": "<volatile:key>"
         }
       ]
@@ -228,7 +228,7 @@
               "field": "status"
             }
           ],
-          "correlationId": null,
+          "correlationId": "<volatile:key>",
           "operationId": "<volatile:key>"
         },
         {
@@ -243,7 +243,7 @@
               "field": "status"
             }
           ],
-          "correlationId": null,
+          "correlationId": "<volatile:key>",
           "operationId": "<volatile:key>"
         }
       ]
@@ -276,7 +276,7 @@
               "field": "status"
             }
           ],
-          "correlationId": null,
+          "correlationId": "<volatile:key>",
           "operationId": "<volatile:key>"
         },
         {
@@ -291,7 +291,7 @@
               "field": "status"
             }
           ],
-          "correlationId": null,
+          "correlationId": "<volatile:key>",
           "operationId": "<volatile:key>"
         },
         {
@@ -306,7 +306,7 @@
               "field": "quantity"
             }
           ],
-          "correlationId": null,
+          "correlationId": "<volatile:key>",
           "operationId": "<volatile:key>"
         }
       ]
@@ -346,7 +346,7 @@
               "field": "status"
             }
           ],
-          "correlationId": null,
+          "correlationId": "<volatile:key>",
           "operationId": "<volatile:key>"
         },
         {
@@ -361,7 +361,7 @@
               "field": "status"
             }
           ],
-          "correlationId": null,
+          "correlationId": "<volatile:key>",
           "operationId": "<volatile:key>"
         },
         {
@@ -376,7 +376,7 @@
               "field": "quantity"
             }
           ],
-          "correlationId": null,
+          "correlationId": "<volatile:key>",
           "operationId": "<volatile:key>"
         }
       ]
@@ -452,7 +452,7 @@
               "field": "text"
             }
           ],
-          "correlationId": null,
+          "correlationId": "<volatile:key>",
           "operationId": "<volatile:key>"
         }
       ]
@@ -610,7 +610,7 @@
               "field": "paid"
             }
           ],
-          "correlationId": null,
+          "correlationId": "<volatile:key>",
           "operationId": "<volatile:key>"
         },
         {
@@ -625,7 +625,7 @@
               "field": "paid"
             }
           ],
-          "correlationId": null,
+          "correlationId": "<volatile:key>",
           "operationId": "<volatile:key>"
         }
       ]

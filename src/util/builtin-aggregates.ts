@@ -280,6 +280,13 @@ export const AUDIT_STORE: BuiltinAggregate = {
       doc: "the org the actor operated in",
     },
     {
+      name: "correlationId",
+      type: "string",
+      optional: true,
+      column: "correlation_id",
+      doc: "the request the line was written in, as the logs name it",
+    },
+    {
       name: "at",
       type: "datetime",
       optional: false,

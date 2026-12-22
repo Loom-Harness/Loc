@@ -303,6 +303,7 @@ Seen by a context that names `AuditEntry` or `AuditEntries`; read through `Audit
 | `fields` | `json?` | the names of the fields the change touched, as a JSON list |
 | `actor` | `json?` | the principal as recorded at command time |
 | `operatingOrg` | `string?` | the org the actor operated in |
+| `correlationId` | `string?` | the request the line was written in, as the logs name it |
 | `at` | `datetime` | when the line was written |
 
 Its rows live in a table of the context's own (`audit_entries`), written once: every update and delete is refused (`Immutable`, 409).

@@ -301,8 +301,8 @@ export function historySelectStatement(
 
 /** A change-audited aggregate's history: the `change` entries of the row in
  *  the context's built-in `audit_entries` table, oldest first, as the rows the
- *  shared mapper diffs.  The entry's `commandId` is the operation id; the
- *  store keeps no correlation id.  Observers render on the drizzle save only
+ *  shared mapper diffs.  The entry's `commandId` is the operation id.
+ *  Observers render on the drizzle save only
  *  (`loom.observe-persistence-unsupported` refuses MikroORM), so this read is
  *  drizzle's. */
 function auditEntriesSelect(
@@ -318,7 +318,7 @@ function auditEntriesSelect(
     `    .from(${table})`,
     `    .where(${and}(${eq}(${table}.kind, ${JSON.stringify(CHANGE_KIND)}), ${eq}(${table}.targetType, ${JSON.stringify(agg.name)}), ${eq}(${table}.targetId, id)))`,
     `    .orderBy(${table}.at)`,
-    `).map((r) => ({ auditId: r.id, operationId: r.commandId, action: r.action, actor: r.actor, before: r.before, after: r.after, at: r.at, correlationId: null }));`,
+    `).map((r) => ({ auditId: r.id, operationId: r.commandId, action: r.action, actor: r.actor, before: r.before, after: r.after, at: r.at, correlationId: r.correlationId }));`,
   ];
 }
 

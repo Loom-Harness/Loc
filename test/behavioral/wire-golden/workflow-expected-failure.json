@@ -295,7 +295,7 @@
               "field": "funds"
             }
           ],
-          "correlationId": null,
+          "correlationId": "<volatile:key>",
           "operationId": "<volatile:key>"
         },
         {
@@ -310,7 +310,7 @@
               "field": "funds"
             }
           ],
-          "correlationId": null,
+          "correlationId": "<volatile:key>",
           "operationId": "<volatile:key>"
         }
       ]

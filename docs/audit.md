@@ -42,12 +42,14 @@ The reference backend (node) appends one built-in `AuditEntry` per written row,
 | `action` / `commandId` | The command that caused the write; a handler that writes two rows records two entries with one `commandId` |
 | `before` / `after` | Snapshots of the row (`null` on a create / a delete respectively) |
 | `actor` | A copy of the caller (`currentUser.copy`) |
+| `operatingOrg` / `correlationId` | The org the command ran in and the request's correlation id, filled from the request frame |
 | `at` | When |
 
 A command that fails rolls back its entries with it, and a command that writes
 nothing records nothing: the trail answers **what changed**, never who tried.
 The store is read as ordinary data (`AuditEntries.all()`), gated by
-`policy { read AuditEntry requires … }`. `persistence: mikroorm` renders no
+`policy { read AuditEntry requires … }`. Under a tenancy an entry belongs to
+the tenant of the row it is about, and a tenant reads its own entries only. `persistence: mikroorm` renders no
 observer and refuses the capability
 (`loom.observe-persistence-unsupported`).
 
@@ -105,7 +107,7 @@ the reachability probe and the mask below hold for both.
     "action": "cancel",
     "operationId": "…",                      // the entry's command id
     "actor": { "id": "u-17", "role": "clerk" },  // the declared user shape at command time (RS-45)
-    "correlationId": null,                   // `AuditEntry` keeps none
+    "correlationId": "…",
     "changes": [
       { "field": "status", "before": 0, "after": 7 }
     ]

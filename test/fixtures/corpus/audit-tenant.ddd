@@ -1,0 +1,60 @@
+// The trail under a tenancy.  Every `AuditEntry` a command writes belongs to
+// the tenant whose row it is about, so the tenant floor shows an auditor their
+// own org's entries and no other's, and it carries the org the command ran in
+// and the request's correlation id.
+//
+// The deployable platform is substituted per leg.
+system AuditTenant {
+  user { id: string  tenantId: string  permissions: string[] }
+  subdomain Core {
+    tenancy using Org
+    permissions { audit }
+    context Notes has handlers {
+      aggregate Org has crud {
+        name: string
+      }
+      // A new tenant is founded by nobody here: the fixture writes notes only.
+      policy { write Org requires false }
+      policy { read AuditEntry requires currentUser.permissions.contains(permissions.audit) }
+      aggregate Note is changeAudited, tenantOwned {
+        body: string
+        create(body: string) {
+          body := body
+        }
+        operation edit(body: string) { body := body }
+      }
+      queryHandler Trail(): AuditEntryResponse paged {
+        let r = AuditEntries.all()
+        return r
+      }
+    }
+  }
+  api NotesApi has routes(of: Core) {
+    route GET "/audit/trail" -> Notes.Trail
+  }
+  storage primary { type: postgres }
+  resource notesState { for: Notes, kind: state, use: primary }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Notes]
+    dataSources: [notesState]
+    serves: NotesApi
+    port: 4000
+    auth: required
+    tenant: user.tenantId
+  }
+
+  test e2e "a tenant's auditor reads their own org's entries and no other's" against d {
+    as { id: "greta", tenantId: "globex", permissions: ["core.audit"] }
+    let theirs = api.notes.create({ body: "theirs" })
+    api.notes.edit(theirs, { body: "theirs, edited" })
+    as { id: "alice", tenantId: "acme", permissions: ["core.audit"] }
+    api.notes.create({ body: "ours" })
+    let entries = api.notes.trail()
+    expect(entries.total).toBe(1)
+    expect(entries.items.first().operatingOrg).toBe("acme")
+    expect(entries.items.where(e => e.correlationId == null).count()).toBe(0)
+    as { id: "greta", tenantId: "globex", permissions: ["core.audit"] }
+    expect(api.notes.trail().total).toBe(2)
+  }
+}

@@ -6,6 +6,7 @@ import type {
   StmtIR,
   TypeIR,
 } from "../../ir/types/loom-ir.js";
+import { AUDIT_ENTRY_AGGREGATE } from "../../util/builtin-type-names.js";
 import { escapeTsIdent } from "../../util/naming.js";
 import { domainFloorCode, domainFloorPointer } from "../_i18n/domain-floor.js";
 import { floorRuleText } from "../_i18n/rule-text.js";
@@ -15,7 +16,7 @@ import { collectLeaves, indentNested, provTempNames, wrapProvCapture } from "../
 import { type LiveStmtTarget, renderStmtChunksWith, renderStmtsWith } from "../_stmt/target.js";
 import type { ChunkMark } from "../_trace/sourcemap.js";
 import { tsLineageValue } from "./codec-spelling.js";
-import { aggregateModule, authModule } from "./layout.js";
+import { aggregateModule, authModule, obsModule } from "./layout.js";
 import { renderTsExpr, renderTsExprWithMarks, type TsRenderContext } from "./render-expr.js";
 import { T } from "./ts-symbols.js";
 import { tsRuleParams } from "./wire-policy-ts.js";
@@ -88,8 +89,11 @@ export function renderTsStatements(
   emitProvenance = false,
   traceCtx: TraceCtx = NO_TRACE,
   exprCtx?: TsRenderContext,
+  /** Under a tenancy, the tenant an appended `AuditEntry` belongs to, as the
+   *  observer's host spells it. */
+  auditOwner?: string,
 ): string {
-  return renderStmtsWith(stmts, tsStmtTarget(emitProvenance, traceCtx, exprCtx));
+  return renderStmtsWith(stmts, tsStmtTarget(emitProvenance, traceCtx, exprCtx, auditOwner));
 }
 
 /** Same rendering as `renderTsStatements`, but one (possibly multi-line)
@@ -208,6 +212,7 @@ function tsStmtTarget(
   emitProvenance: boolean,
   traceCtx: TraceCtx,
   exprCtx?: TsRenderContext,
+  auditOwner?: string,
 ): LiveStmtTarget {
   const rx = (e: ExprIR): string => renderTsExpr(e, exprCtx);
   return {
@@ -294,7 +299,12 @@ function tsStmtTarget(
     append: (s) => {
       const input = s.args.map((a) => `${a.name}: ${rx(a.value)}`).join(", ");
       const factory = ref(tsNamed(aggregateModule(s.aggName), s.aggName));
-      return `${INDENT}${OBSERVER_APPENDED}.push(${factory}.create({ ${input} }));`;
+      // An `AuditEntry` also takes what only the frame knows (`auditFrame`);
+      // a value the observer passes itself wins.
+      const audit = s.aggName === AUDIT_ENTRY_AGGREGATE;
+      const frame = audit ? `...${ref(tsNamed(obsModule("command"), "auditFrame"))}(), ` : "";
+      const held = audit && auditOwner !== undefined ? `._heldBy(${auditOwner})` : "";
+      return `${INDENT}${OBSERVER_APPENDED}.push(${factory}.create({ ${frame}${input} })${held});`;
     },
 
     // `if (<cond>) { … } else { … }` — the branch bodies arrive rendered at

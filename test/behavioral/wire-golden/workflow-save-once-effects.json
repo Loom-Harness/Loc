@@ -133,7 +133,7 @@
               "field": "total"
             }
           ],
-          "correlationId": null,
+          "correlationId": "<volatile:key>",
           "operationId": "<volatile:key>"
         },
         {
@@ -176,7 +176,7 @@
               "field": "total"
             }
           ],
-          "correlationId": null,
+          "correlationId": "<volatile:key>",
           "operationId": "<volatile:key>"
         }
       ]

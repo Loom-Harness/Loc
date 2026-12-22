@@ -30,7 +30,7 @@ import {
   raisesDurableEvents,
   routedPolymorphicRead,
 } from "../../../ir/plan/index.js";
-import { observersRead } from "../../../ir/plan/observers.js";
+import { observerAppendTargets, observersRead } from "../../../ir/plan/observers.js";
 import { principalCopy, systemPrincipalIdValue } from "../../../ir/plan/principal-copy.js";
 import { foreignReferences } from "../../../ir/plan/ref-scope.js";
 import {
@@ -41,6 +41,7 @@ import {
 import { principalIdType } from "../../../ir/plan/row-scope.js";
 import { testPrincipalShape } from "../../../ir/plan/test-principal.js";
 import { IF_MATCH_ANY, IF_MATCH_PATTERN } from "../../../ir/plan/version-rung.js";
+import { AUDIT_ENTRY_AGGREGATE } from "../../../util/builtin-type-names.js";
 import { hatchStub } from "../../../util/hatch.js";
 import { NODE_RUNTIME_IMAGE } from "../../../util/node-image.js";
 // This orchestrator (project assembly: which files, framework wiring,
@@ -2262,7 +2263,12 @@ export function generateTypeScriptForContexts(
   // `currentUser.copy`).
   if (
     contexts.some((c) =>
-      c.aggregates.some((a) => observersRead(a, "command") || observersRead(a, "principal-copy")),
+      c.aggregates.some(
+        (a) =>
+          observersRead(a, "command") ||
+          observersRead(a, "principal-copy") ||
+          observerAppendTargets(a).includes(AUDIT_ENTRY_AGGREGATE),
+      ),
     )
   ) {
     out.set(

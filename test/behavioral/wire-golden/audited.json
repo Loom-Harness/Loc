@@ -59,7 +59,7 @@
               "field": "status"
             }
           ],
-          "correlationId": null,
+          "correlationId": "<volatile:key>",
           "operationId": "<volatile:key>"
         },
         {
@@ -74,7 +74,7 @@
               "field": "status"
             }
           ],
-          "correlationId": null,
+          "correlationId": "<volatile:key>",
           "operationId": "<volatile:key>"
         }
       ]
@@ -230,7 +230,7 @@
               "field": "dispatched"
             }
           ],
-          "correlationId": null,
+          "correlationId": "<volatile:key>",
           "operationId": "<volatile:key>"
         },
         {
@@ -245,7 +245,7 @@
               "field": "dispatched"
             }
           ],
-          "correlationId": null,
+          "correlationId": "<volatile:key>",
           "operationId": "<volatile:key>"
         }
       ]

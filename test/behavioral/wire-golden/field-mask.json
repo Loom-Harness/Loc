@@ -285,7 +285,7 @@
               "field": "grade"
             }
           ],
-          "correlationId": null,
+          "correlationId": "<volatile:key>",
           "operationId": "<volatile:key>"
         },
         {
@@ -310,7 +310,7 @@
               "field": "grade"
             }
           ],
-          "correlationId": null,
+          "correlationId": "<volatile:key>",
           "operationId": "<volatile:key>"
         },
         {
@@ -329,7 +329,7 @@
           "at": "<timestamp>",
           "auditId": "<volatile:key>",
           "changes": [],
-          "correlationId": null,
+          "correlationId": "<volatile:key>",
           "operationId": "<volatile:key>"
         },
         {
@@ -354,7 +354,7 @@
               "field": "name"
             }
           ],
-          "correlationId": null,
+          "correlationId": "<volatile:key>",
           "operationId": "<volatile:key>"
         }
       ]
