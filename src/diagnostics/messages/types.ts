@@ -25,6 +25,7 @@ export const segments = [
   "absent",
   "token",
   "interp",
+  "string",
   "intrinsic",
   "matches",
   "operator",
@@ -54,7 +55,6 @@ export const messages = {
   // ----------------------------------------------------------------------
   "loom.rule-name-duplicate": (p: { name: unknown; owner: unknown }) =>
     `Rule name '${p.name}' is already used in '${p.owner}' — invariants, field checks and preconditions share one rule namespace per owner, because the name is the rule's i18n key. Rename one of them.`,
-
   // ----------------------------------------------------------------------
   // src/language/validators/callable-sites.ts
   // ----------------------------------------------------------------------
@@ -306,6 +306,8 @@ export const messages = {
     `A '${p.format}' branch cannot read another value ('{${p.name}}'): the hole hands the ` +
     `i18n runtime only its own value, so '{${p.name}}' has nothing to render. Use \`#\` ` +
     `for this hole's number, or \`match\` on the values in the page to pick a whole sentence.`,
+  "loom.string-dollar-placeholder": (p: { inner: unknown }) =>
+    `'\${${p.inner}}' in a quoted string is emitted as written. Write a backtick string, \`… {${p.inner}} …\`, or '\\\${' if literal.`,
   "loom.interp-hole-type#select-format": (p: { t: unknown }) =>
     `A 'select' format expects a string or enum value, but this hole is '${p.t}'.`,
   "loom.interp-hole-type#date-format": (p: { kind: unknown; t: unknown }) =>
@@ -317,7 +319,6 @@ export const messages = {
     `Cannot interpolate a '${p.t}' — a template hole must be a string or a ` +
     `stringifiable value (number, bool, enum, an 'X id', or an aggregate with a ` +
     `'derived display'). Convert it first (e.g. wrap in a 'derived' that formats it).`,
-
   // ----------------------------------------------------------------------
   // src/language/validators/temporal.ts
   // ----------------------------------------------------------------------

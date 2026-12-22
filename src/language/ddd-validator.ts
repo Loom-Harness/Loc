@@ -121,6 +121,7 @@ import {
   checkStatementPlacement,
   checkStorageType,
   checkStoreActionCallArgs,
+  checkStringPlaceholders,
   checkTemplateHoles,
   checkTenancyDecls,
   checkTernaryExprs,
@@ -204,6 +205,15 @@ const FOLDABLE_TOP_LEVEL: ReadonlySet<string> = new Set([
   "Layout",
   "Subdomain",
 ]);
+
+/** `emit`, restricted to diagnostics on `model`'s own nodes: a diagnostic is
+ *  attached to the document being validated, so one raised on another file's
+ *  node belongs to that file's own run. */
+function reportingOn(model: Model, emit: ValidationAcceptor): ValidationAcceptor {
+  return (severity, message, info) => {
+    if (AstUtils.findRootNode(info.node) === model) emit(severity, message, info);
+  };
+}
 
 function documentKey(model: Model): string {
   // An unattached root (a unit test's hand-built model) sorts first.
@@ -490,6 +500,8 @@ export class DddValidator {
     guard("integer-literal-precision", model, () => checkIntegerLiteralPrecision(model, accept));
     // A6 string-interpolation hole types (loom.interp-hole-type).
     guard("template-holes", model, () => checkTemplateHoles(model, accept));
+    // `"hi ${name}"` is emitted as written (loom.string-dollar-placeholder).
+    guard("string-placeholders", model, () => checkStringPlaceholders(model, accept));
     // Top-level functions: block-form rejection + recursion cycle
     // (loom.function-toplevel-block / loom.function-recursive).
     guard("toplevel-functions", model, () => checkTopLevelFunctions(model, accept));
@@ -633,11 +645,7 @@ export class DddValidator {
     guard: Guard,
   ): void {
     const mine = new Set(own);
-    // A diagnostic is attached to the document being validated, so one raised
-    // on another file's node belongs to that file's own run.
-    const localOnly: ValidationAcceptor = (severity, message, info) => {
-      if (AstUtils.findRootNode(info.node) === model) accept(severity, message, info);
-    };
+    const localOnly = reportingOn(model, accept);
     const themeBlocks = own.filter((sm) => sm.$type === "ThemeBlock") as ThemeBlock[];
     if (themeBlocks.length > 1) {
       for (const tb of themeBlocks.slice(1)) {

@@ -5327,6 +5327,17 @@ system S {
   deployable web { platform: feliz design: corporate targets: api ui: WebApp { C: api } port: 3001 }
 }`,
 
+  // A quoted string is emitted as written: `${…}` in one is another language's
+  // interpolation.
+  "loom.string-dollar-placeholder": `
+system Placeholder {
+  subdomain S { context Sales {
+    aggregate Order has crud {
+      qty: int
+      derived label: string = "qty \${qty}"
+    }
+  } }
+}`,
   "loom.sub-primitive-misplaced": `
 system S {
   subdomain Sub { context C has handlers {

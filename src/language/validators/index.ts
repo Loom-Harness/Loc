@@ -88,6 +88,7 @@ export {
   checkTestBodyCallArgs,
 } from "./statements.js";
 export { checkStatementPlacement } from "./stmt-placement.js";
+export { checkStringPlaceholders } from "./string-interpolation.js";
 export {
   checkActionTypePosition,
   checkAggregate,
