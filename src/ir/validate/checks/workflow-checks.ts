@@ -9,6 +9,7 @@ import { lowerFirst } from "../../../util/naming.js";
 import {
   REPOSITORY_CONTRACT,
   repoOpVerb,
+  repoVerbMethod,
   retrievalBaseName,
 } from "../../../util/repository-contract.js";
 import {
@@ -556,7 +557,12 @@ export function validateBareListReads(ctx: BoundedContextIR, diags: LoomDiagnost
           const read = e.repoRead;
           // A read with a `retrievalName` runs that retrieval; a declared find
           // keeps its own name.
-          if (read.op !== "select-many" || read.method !== "findAll" || read.retrievalName) return;
+          if (
+            read.op !== "select-many" ||
+            read.method !== repoVerbMethod("all") ||
+            read.retrievalName
+          )
+            return;
           if (!pagedInSql(read.aggregate)) return;
           diags.push({
             severity: "error",

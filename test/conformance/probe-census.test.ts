@@ -114,8 +114,11 @@ const RULE_KINDS: readonly RuleKind[] = [
  *  drives the support person, the member and the clerk.  Eighteen are
  *  registry-founded's: its membership's gates, for the reasons
  *  tenant-membership's are; its `test e2e` drives the founding both with and
- *  without an owner. */
-const NOT_PROBED_CEILING = 445;
+ *  without an owner.  Nineteen are projection-abstract-base's: sixteen need a
+ *  row of an abstract aggregate, which has no create (the planner does not seed
+ *  a concrete of it), and three are its uncreatable tenant registry's; that
+ *  fixture's `test e2e` and cross-tenant ladder drive the base's reads. */
+const NOT_PROBED_CEILING = 464;
 
 describe("probe decision tables", () => {
   it("decide every entry kind, gate rung, mask point and row-scope route", () => {

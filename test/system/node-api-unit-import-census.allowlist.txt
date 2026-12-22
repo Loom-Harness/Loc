@@ -402,6 +402,13 @@ exists-quantifier.ddd d/shop-api/routes.ts repository shop/product.repository
 exists-quantifier.ddd d/shop-api/routes.ts repository shop/rack.repository
 exists-quantifier.ddd d/shop-api/routes.ts repository shop/seal.repository
 exists-quantifier.ddd d/shop-api/seal.routes.ts repository shop/seal.repository
+exists-ref-membership.ddd d/blog-api/article.routes.ts repository blog/article.repository
+exists-ref-membership.ddd d/blog-api/profile.routes.ts repository blog/profile.repository
+exists-ref-membership.ddd d/blog-api/rack.routes.ts repository blog/rack.repository
+exists-ref-membership.ddd d/blog-api/routes.ts host-schema host/schema
+exists-ref-membership.ddd d/blog-api/routes.ts repository blog/article.repository
+exists-ref-membership.ddd d/blog-api/routes.ts repository blog/profile.repository
+exists-ref-membership.ddd d/blog-api/routes.ts repository blog/rack.repository
 extern-501-scaffolded.ddd d/post-api/parcel.routes.ts repository post/parcel.repository
 extern-501-scaffolded.ddd d/post-api/routes.ts host-schema host/schema
 extern-501-scaffolded.ddd d/post-api/routes.ts repository post/parcel.repository
