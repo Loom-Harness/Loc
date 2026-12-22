@@ -108,6 +108,7 @@ import {
   isWorkflow,
   type TestBlock,
 } from "../../language/generated/ast.js";
+import { lowerLanguage } from "../../language/language-terms.js";
 import { buildModelTextIndex } from "../../language/model-text.js";
 import { stdFunctions } from "../../language/stdlib.js";
 import { descriptorFor } from "../../platform/metadata.js";
@@ -208,7 +209,6 @@ import {
   setModelTextIndex,
   setTopLevelFnIndex,
 } from "./lower-expr.js";
-import { lowerLanguage } from "./lower-language.js";
 import {
   lowerApply,
   lowerContainments,
