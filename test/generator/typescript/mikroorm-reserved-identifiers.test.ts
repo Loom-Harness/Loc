@@ -1,3 +1,4 @@
+import { withPlurals } from "../../_helpers/plurals.js";
 // node/MikroORM adapter — reserved-word identifier quoting inside `raw()`
 // fragments (F2-ADP-6, the node twin of M-T6.42's Dapper fix).
 //
@@ -59,7 +60,7 @@ const REPO = "d/orders/ticket.repository.ts";
 
 describe("MikroORM quotes reserved-word columns in raw() fragments", () => {
   it("quotes the receiver column of every queryable intrinsic", async () => {
-    const src = (await generateSystemFiles(SOURCE("mikroorm"))).get(REPO)!;
+    const src = (await generateSystemFiles(withPlurals(SOURCE("mikroorm")))).get(REPO)!;
     // The fragment is `JSON.stringify`d into a TS string literal, so the quote
     // arrives as `\"` — no verbatim/regular split to worry about (unlike C#).
     expect(src).toContain('raw("starts_with(\\"end\\", ?)", [p])');
@@ -73,7 +74,7 @@ describe("MikroORM quotes reserved-word columns in raw() fragments", () => {
   });
 
   it("leaves the drizzle adapter alone — it interpolates the schema column", async () => {
-    const src = (await generateSystemFiles(SOURCE("drizzle"))).get(REPO)!;
+    const src = (await generateSystemFiles(withPlurals(SOURCE("drizzle")))).get(REPO)!;
     // Drizzle never writes the identifier itself: `${schema.tickets.end}` is a
     // column OBJECT the driver renders (quoted) at query-build time.
     expect(src).toContain("schema.tickets.end");

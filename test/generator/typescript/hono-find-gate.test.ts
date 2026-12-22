@@ -1,3 +1,4 @@
+import { withPlurals } from "../../_helpers/plurals.js";
 // The policy read gate on a single-row read route, Hono (D-AUTH-OIDC /
 // default-deny).  A `policy { read T requires <expr> }` over a
 // `getHandler(of: <Criterion>)` read emits an in-handler 403 gate at the top
@@ -31,7 +32,7 @@ function sys(readClause: string): string {
  *  the handler body: the gate, then the read.  Returns that body, after
  *  checking the route mounts the read and hands it the request's user. */
 async function routesFile(readClause: string): Promise<string> {
-  const files = await generateSystemFiles(sys(readClause));
+  const files = await generateSystemFiles(withPlurals(sys(readClause)));
   const file = (suffix: string): string => {
     const path = [...files.keys()].find((k) => k.endsWith(suffix));
     expect(path, `${suffix} not emitted`).toBeDefined();

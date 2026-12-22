@@ -1,3 +1,4 @@
+import { withPlurals } from "../_helpers/plurals.js";
 import { describe, expect, it } from "vitest";
 import { generateSystemFilesUnchecked } from "../_helpers/generate.js";
 
@@ -55,7 +56,7 @@ describe("ui e2e renderer — a dropped toThrow status is a loud failure, not a 
   it("refuses to render toThrow(<status>) rather than emitting a bare toThrow()", async () => {
     await expect(
       generateSystemFilesUnchecked(
-        src(`expect(ui.orders.create({ customerId: "", status: "Draft" })).toThrow(422)`),
+        withPlurals(src(`expect(ui.orders.create({ customerId: "", status: "Draft" })).toThrow(422)`)),
         WHY,
       ),
     ).rejects.toThrow(/ui e2e: 'toThrow\(422\)' is not runnable in a ui test body/);
@@ -64,7 +65,7 @@ describe("ui e2e renderer — a dropped toThrow status is a loud failure, not a 
   it("refuses a bare toThrow() too — it can only settle on a timeout", async () => {
     await expect(
       generateSystemFilesUnchecked(
-        src(`expect(ui.orders.create({ customerId: "", status: "Draft" })).toThrow()`),
+        withPlurals(src(`expect(ui.orders.create({ customerId: "", status: "Draft" })).toThrow()`)),
         WHY,
       ),
     ).rejects.toThrow(/ui e2e: 'toThrow\(\)' is not runnable in a ui test body/);
@@ -72,7 +73,7 @@ describe("ui e2e renderer — a dropped toThrow status is a loud failure, not a 
 
   it("still renders the api e2e throw assertion, status and all", async () => {
     const files = await generateSystemFilesUnchecked(
-      `
+      withPlurals(`
 system Shop {
   subdomain Sales {
     context Orders {
@@ -95,7 +96,7 @@ system Shop {
     expect(api.orders.getById(o)).toThrow(404)
   }
 }
-`,
+`),
       "a valid model — the control arm proving the refusal above is scoped to ui bodies only",
     );
     const spec = [...files.entries()].find(([p]) => p.endsWith(".e2e.test.ts"))?.[1];

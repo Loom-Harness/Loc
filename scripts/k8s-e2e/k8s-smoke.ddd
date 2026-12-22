@@ -31,5 +31,5 @@ system K8sSmoke {
 }
 
 language Domain {
-  term Widget { plural: Widget }
+  term Widget { plural: Widgets }
 }

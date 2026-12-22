@@ -35,7 +35,7 @@ import {
 // Re-exported so this leaf and its `lower-workflow` sibling share the one
 // conservative plural rule set (`y→ies`, `s/x/z/ch/sh→es`, else `+s`) from
 // `util/naming` rather than a hand-copied twin.
-import { plural } from "../../util/naming.js";
+import { plural, repositoryName } from "../../util/naming.js";
 import type {
   ApplyIR,
   ContainmentIR,
@@ -579,7 +579,7 @@ export function computeSaves(
   }
   for (const st of statements) {
     if (st.kind === "factory-let") {
-      const repoName = repoForAgg.get(st.aggName) ?? plural(st.aggName);
+      const repoName = repoForAgg.get(st.aggName) ?? repositoryName(st.aggName);
       saves.push({ name: st.name, aggName: st.aggName, repoName });
     } else if (
       st.kind === "repo-let" &&

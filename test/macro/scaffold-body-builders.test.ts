@@ -1,3 +1,4 @@
+import { withPlurals } from "../_helpers/plurals.js";
 import { describe, expect, it } from "vitest";
 import type { Aggregate } from "../../src/language/generated/ast.js";
 import { printExpr } from "../../src/language/print/print-expr.js";
@@ -48,9 +49,7 @@ const inPage = (body: string): string =>
       aggregate Order { reference: string  status: string }
     }
     ui U { page P { route: "/p" body: ${body} } }
-  }
-language Domain { term Order { plural: Orders } }
-`;
+  }`;
 
 describe("scaffold body-builders — AST → printable source", () => {
   it("scaffoldNewForm scaffolds the create-page body", () => {
@@ -63,7 +62,7 @@ describe("scaffold body-builders — AST → printable source", () => {
     expect(src).toContain('Card(CreateForm(of: Order, testid: "orders-new"))');
     expect(src).toContain('testid: "orders-new-page"');
     expect(
-      parseRawResult(inPage(src))
+      parseRawResult(withPlurals(inPage(src)))
         .parserErrors.map((e) => e.message)
         .join("\n"),
     ).toBe("");
@@ -117,7 +116,7 @@ describe("scaffold body-builders — AST → printable source", () => {
     // formatted: one arg per indented line, not collapsed onto one long line
     expect(src.split("\n").length).toBeGreaterThan(10);
     expect(
-      parseRawResult(inPage(src))
+      parseRawResult(withPlurals(inPage(src)))
         .parserErrors.map((e) => e.message)
         .join("\n"),
     ).toBe("");
@@ -156,7 +155,7 @@ describe("scaffold body-builders — AST → printable source", () => {
     // is not a ReactNode) — see `typedCell` "file".
     expect(flat(src)).toContain("Column(label(Order.blob), o => FileLink(o.blob))");
     expect(
-      parseRawResult(inPage(src))
+      parseRawResult(withPlurals(inPage(src)))
         .parserErrors.map((e) => e.message)
         .join("\n"),
     ).toBe("");
@@ -208,7 +207,7 @@ describe("scaffoldWorkflowForm — workflow command page body", () => {
     expect(src).toContain('Card(WorkflowForm(runs: placeOrder, testid: "workflow-place_order"))');
     expect(src).toContain('testid: "workflow-place_order-page"');
     expect(
-      parseRawResult(inPage(src))
+      parseRawResult(withPlurals(inPage(src)))
         .parserErrors.map((e) => e.message)
         .join("\n"),
     ).toBe("");
@@ -224,13 +223,11 @@ describe("scaffoldOperations — per-operation modals", () => {
           ${members}
         }
       }
-    }
-language Domain { term Order { plural: Orders } }
-`;
+    }`;
 
   it("emits one Modal per public operation; first trigger is primary", async () => {
     const { model, errors } = await parseString(
-      withOps("operation approve() { } operation cancel() { }"),
+      withPlurals(withOps("operation approve() { } operation cancel() { }")),
     );
     expect(errors).toEqual([]);
     const order = findNode(model, "Aggregate", "Order");
@@ -242,14 +239,14 @@ language Domain { term Order { plural: Orders } }
     );
     expect(src).toContain('emphasis: "secondary", testid: "orders-op-cancel"');
     expect(
-      parseRawResult(inPage(src))
+      parseRawResult(withPlurals(inPage(src)))
         .parserErrors.map((e) => e.message)
         .join("\n"),
     ).toBe("");
   });
 
   it("skips private operations and yields an empty Group when none are public", async () => {
-    const { model } = await parseString(withOps("private operation recompute() { }"));
+    const { model } = await parseString(withPlurals(withOps("private operation recompute() { }")));
     const order = findNode(model, "Aggregate", "Order");
     expect(printExpr(scaffoldOperations(order))).toBe("Group()");
   });
@@ -281,7 +278,7 @@ language Domain { term Order { plural: Orders } }
     );
 
     it("renders the soft delete as an Action that navigates to the list", async () => {
-      const { model, errors } = await parseString(softDeletable);
+      const { model, errors } = await parseString(withPlurals(softDeletable));
       expect(errors).toEqual([]);
       const order = findNode(model, "Aggregate", "Order");
       const src = flat(printExpr(scaffoldOperations(order, "data")));
@@ -292,14 +289,14 @@ language Domain { term Order { plural: Orders } }
       expect(src).not.toContain('testid: "orders-op-softDelete"),\n      title:');
       expect(src).not.toMatch(/OperationForm\(data\.softDelete/);
       expect(
-        parseRawResult(inPage(printExpr(scaffoldOperations(order, "data"))))
+        parseRawResult(withPlurals(inPage(printExpr(scaffoldOperations(order, "data")))))
           .parserErrors.map((e) => e.message)
           .join("\n"),
       ).toBe("");
     });
 
     it("`restore` writes the same field with false, and keeps its modal", async () => {
-      const { model } = await parseString(softDeletable);
+      const { model } = await parseString(withPlurals(softDeletable));
       const order = findNode(model, "Aggregate", "Order");
       const src = flat(printExpr(scaffoldOperations(order, "data")));
       expect(src).toContain("OperationForm(data.restore");
@@ -309,7 +306,7 @@ language Domain { term Order { plural: Orders } }
     });
 
     it("keeps the modal when there is no in-scope record to read the id off", async () => {
-      const { model } = await parseString(softDeletable);
+      const { model } = await parseString(withPlurals(softDeletable));
       const order = findNode(model, "Aggregate", "Order");
       // No `instanceVar` — `Action(<instance>.<op>)` has no receiver to resolve,
       // so the by-name modal is the only shape that works.
@@ -320,7 +317,7 @@ language Domain { term Order { plural: Orders } }
 
     it("an operation with parameters is never treated as a record removal", async () => {
       const { model } = await parseString(
-        withOps("isDeleted: bool\noperation purge(reason: string) { isDeleted := true }"),
+        withPlurals(withOps("isDeleted: bool\noperation purge(reason: string) { isDeleted := true }")),
       );
       const order = findNode(model, "Aggregate", "Order");
       const src = flat(printExpr(scaffoldOperations(order, "data")));
@@ -353,12 +350,10 @@ describe("scaffold list/detail — internal & secret fields stay off the page", 
         }
       }
     }
-  
-language Domain { term Widget { plural: Widgets } }
-`;
+  `;
 
   it("scalarColumnsForAggregate drops internal + secret, keeps managed", async () => {
-    const { model, errors } = await parseString(withAccessFields);
+    const { model, errors } = await parseString(withPlurals(withAccessFields));
     expect(errors).toEqual([]);
     const widget = findNode(model, "Aggregate", "Widget");
     const names = scalarColumnsForAggregate(widget).map((c) => c.name);
@@ -369,7 +364,7 @@ language Domain { term Widget { plural: Widgets } }
   });
 
   it("scaffoldDetails omits internal + secret field rows", async () => {
-    const { model, errors } = await parseString(withAccessFields);
+    const { model, errors } = await parseString(withPlurals(withAccessFields));
     expect(errors).toEqual([]);
     const widget = findNode(model, "Aggregate", "Widget");
     const src = printExpr(scaffoldDetails(widget));
@@ -394,12 +389,10 @@ describe("scaffold list/detail — the optimistic-concurrency counter stays off 
         aggregate Release { name: string  version: int }
       }
     }
-  
-language Domain { term Task { plural: Tasks } term Release { plural: Releases } }
-`;
+  `;
 
   it("drops the spliced `rowVersion` from the list columns and detail rows", async () => {
-    const { model, errors } = await parseString(src);
+    const { model, errors } = await parseString(withPlurals(src));
     expect(errors).toEqual([]);
     const task: Aggregate = findNode(model, "Aggregate", "Task");
     // the field really is on the aggregate (still on the wire / DTO)…
@@ -413,7 +406,7 @@ language Domain { term Task { plural: Tasks } term Release { plural: Releases } 
   });
 
   it("keeps a user-declared `version` field — plain data", async () => {
-    const { model, errors } = await parseString(src);
+    const { model, errors } = await parseString(withPlurals(src));
     expect(errors).toEqual([]);
     const release = findNode(model, "Aggregate", "Release");
     expect(scalarColumnsForAggregate(release).map((c) => c.name)).toEqual(["name", "version"]);
@@ -423,7 +416,7 @@ language Domain { term Task { plural: Tasks } term Release { plural: Releases } 
 
 describe("scaffoldDetails — aggregate read view + related cards", () => {
   it("builds a field card (scalars + flattened value-objects) and a related table card", async () => {
-    const { model, errors } = await parseString(`
+    const { model, errors } = await parseString(withPlurals(`
       system S {
         context C {
           valueObject Cost { amount: decimal  currency: string }
@@ -438,9 +431,7 @@ describe("scaffoldDetails — aggregate read view + related cards", () => {
           }
         }
       }
-    
-language Domain { term Order { plural: Orders } term OrderLine { plural: OrderLines } }
-`);
+    `));
     expect(errors).toEqual([]);
     const order = findNode(model, "Aggregate", "Order");
     const src = printExpr(scaffoldDetails(order));
@@ -465,14 +456,14 @@ language Domain { term Order { plural: Orders } term OrderLine { plural: OrderLi
     expect(src).toContain("rows: data.lines");
     expect(src).toContain('testid: "orders-detail-lines"');
     expect(
-      parseRawResult(inPage(src))
+      parseRawResult(withPlurals(inPage(src)))
         .parserErrors.map((e) => e.message)
         .join("\n"),
     ).toBe("");
   });
 
   it("pairs a provenanced field's value with a ProvenanceInfo disclosure", async () => {
-    const { model, errors } = await parseString(`
+    const { model, errors } = await parseString(withPlurals(`
       system S {
         context C {
           aggregate Order {
@@ -481,9 +472,7 @@ language Domain { term Order { plural: Orders } term OrderLine { plural: OrderLi
           }
         }
       }
-    
-language Domain { term Order { plural: Orders } }
-`);
+    `));
     expect(errors).toEqual([]);
     const order = findNode(model, "Aggregate", "Order");
     const src = printExpr(scaffoldDetails(order));
@@ -500,7 +489,7 @@ language Domain { term Order { plural: Orders } }
     expect(src.match(/ProvenanceInfo\(/g)).toHaveLength(1);
     // Still prints to re-parseable `.ddd` source (unfold-safe).
     expect(
-      parseRawResult(inPage(src))
+      parseRawResult(withPlurals(inPage(src)))
         .parserErrors.map((e) => e.message)
         .join("\n"),
     ).toBe("");
@@ -519,12 +508,10 @@ describe("scaffold instance builders — observable workflow pages", () => {
           create(o: Order id) { let x = 1 }
         }
       }
-    }
-language Domain { term Order { plural: Orders } term Fulfillment { plural: Fulfillments } }
-`;
+    }`;
 
   it("scaffoldInstanceList: correlation column links to detail, rest dispatch by type", async () => {
-    const { model, errors } = await parseString(observable);
+    const { model, errors } = await parseString(withPlurals(observable));
     expect(errors).toEqual([]);
     const wf = findNode(model, "Workflow", "Fulfillment");
     const src = printExpr(scaffoldInstanceList(wf));
@@ -537,14 +524,14 @@ language Domain { term Order { plural: Orders } term Fulfillment { plural: Fulfi
     expect(src).toContain('Heading("Fulfillment instances", level: 2)');
     expect(src).toContain('testid: "fulfillment-instances-list"');
     expect(
-      parseRawResult(inPage(src))
+      parseRawResult(withPlurals(inPage(src)))
         .parserErrors.map((e) => e.message)
         .join("\n"),
     ).toBe("");
   });
 
   it("scaffoldInstanceDetails: KeyValueRows over the instance shape, queried by id", async () => {
-    const { model } = await parseString(observable);
+    const { model } = await parseString(withPlurals(observable));
     const wf = findNode(model, "Workflow", "Fulfillment");
     const src = printExpr(scaffoldInstanceDetails(wf));
     expect(src).toContain(
@@ -559,7 +546,7 @@ language Domain { term Order { plural: Orders } term Fulfillment { plural: Fulfi
     expect(src).toContain('Heading("Fulfillment instance", level: 2)');
     expect(src).toContain('color: "yellow"');
     expect(
-      parseRawResult(inPage(src))
+      parseRawResult(withPlurals(inPage(src)))
         .parserErrors.map((e) => e.message)
         .join("\n"),
     ).toBe("");
@@ -568,7 +555,7 @@ language Domain { term Order { plural: Orders } term Fulfillment { plural: Fulfi
 
 describe("scalarColumnsForAggregate — resolves columns from the aggregate AST", () => {
   it("dispatches each field by type and skips value-objects / arrays", async () => {
-    const { model, errors } = await parseString(`
+    const { model, errors } = await parseString(withPlurals(`
       system S {
         context C {
           enum OrderStatus { Draft, Confirmed }
@@ -585,9 +572,7 @@ describe("scalarColumnsForAggregate — resolves columns from the aggregate AST"
           }
         }
       }
-    
-language Domain { term Customer { plural: Customers } term Order { plural: Orders } }
-`);
+    `));
     expect(errors).toEqual([]);
     const order = findNode(model, "Aggregate", "Order");
     expect(order, "Order aggregate should parse").toBeTruthy();

@@ -47,3 +47,8 @@ system WorkflowReadsAfterDelete {
     expect(api.orders.all().total).toBe(0)
   }
 }
+
+language Domain {
+  term Order { plural: Orders }
+  term DeleteThenRead { plural: DeleteThenReads }
+}

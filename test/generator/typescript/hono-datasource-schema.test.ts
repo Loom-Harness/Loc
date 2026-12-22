@@ -1,3 +1,4 @@
+import { withPlurals } from "../../_helpers/plurals.js";
 // dataSource.schema + dataSource.tablePrefix → Drizzle pgSchema /
 // table factory routing.
 //
@@ -43,7 +44,7 @@ system Sys {
 `;
 
 async function generate(src: string): Promise<Map<string, string>> {
-  return await generateSystemFiles(src);
+  return await generateSystemFiles(withPlurals(src));
 }
 
 function schemaFile(files: Map<string, string>): string {

@@ -61,5 +61,5 @@ context Billing {
 }
 
 language Domain {
-  term Invoice { plural: Invoice }
+  term Invoice { plural: Invoices }
 }

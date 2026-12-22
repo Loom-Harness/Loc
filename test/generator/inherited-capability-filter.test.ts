@@ -1,3 +1,4 @@
+import { withPlurals } from "../_helpers/plurals.js";
 // A capability on an abstract base applies to every concrete subtype
 // (D-INHERITED-CAPABILITIES).  `Truck extends Vehicle`, `Vehicle with
 // softDeletable`: every Truck read must hide soft-deleted rows, and
@@ -48,7 +49,7 @@ system Fleets {
 
 async function gen(platform: string, layout: Layout): Promise<Map<string, string>> {
   const files = await generateSystemFilesUnchecked(
-    model(platform, layout),
+    withPlurals(model(platform, layout)),
     "the capability table refuses `softDeletable` on an abstract base (no behavioural fixture runs it); this pins the emitter for the day one does",
   );
   return new Map([...files].map(([k, v]) => [k.replace(/^api\//, ""), v]));

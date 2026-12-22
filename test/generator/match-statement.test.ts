@@ -1,3 +1,4 @@
+import { withPlurals } from "../_helpers/plurals.js";
 // The statement `match` (arms that run statements) in backend bodies: an
 // aggregate operation, a workflow `create` and a `commandHandler`.  Over a
 // tagged union each backend dispatches on the variant and binds the arm's
@@ -74,7 +75,7 @@ system Shop {
 `;
 
 async function fileOf(platform: string, suffix: string): Promise<string> {
-  const files = await generateSystemFiles(SOURCE(platform));
+  const files = await generateSystemFiles(withPlurals(SOURCE(platform)));
   const hitPath = dotnetPaths(files, suffix)[0];
   const hit = hitPath === undefined ? undefined : ([hitPath, files.get(hitPath)!] as const);
   if (!hit) throw new Error(`${platform}: no file ending ${suffix}`);
@@ -276,7 +277,7 @@ system Shop {
 `;
 
 async function elixirFile(suffix: string): Promise<string> {
-  const files = await generateSystemFiles(ELIXIR_SOURCE);
+  const files = await generateSystemFiles(withPlurals(ELIXIR_SOURCE));
   const hitPath = dotnetPaths(files, suffix)[0];
   const hit = hitPath === undefined ? undefined : ([hitPath, files.get(hitPath)!] as const);
   if (!hit) throw new Error(`elixir: no file ending ${suffix}`);

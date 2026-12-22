@@ -65,6 +65,6 @@ context Fulfilment {
 }
 
 language Domain {
-  term Owner { plural: Owner }
-  term Widget { plural: Widget }
+  term Owner { plural: Owners }
+  term Widget { plural: Widgets }
 }

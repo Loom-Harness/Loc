@@ -1,3 +1,4 @@
+import { withPlurals } from "../../_helpers/plurals.js";
 // Phase 6 — `match await` async effects.  An `action` that awaits a remote
 // Result-returning op (`operation confirm(): Order or Rejected`) projects an
 // async Riverpod Notifier method: POST the instance-op to `/<coll>/$id/<op>`,
@@ -45,7 +46,7 @@ system Shop {
 
 describe("flutter match await (async effect)", () => {
   it("projects an async Notifier method that awaits + reifies + switches", async () => {
-    const files = await generateSystemFiles(SRC);
+    const files = await generateSystemFiles(withPlurals(SRC));
     const page = [...files.entries()].find(([k]) => k.endsWith("order_detail_page.dart"));
     expect(page, "no detail page").toBeDefined();
     const src = page![1];
@@ -70,7 +71,7 @@ describe("flutter match await (async effect)", () => {
   });
 
   it("binds the action as an id-capturing closure so the button call is unchanged", async () => {
-    const files = await generateSystemFiles(SRC);
+    const files = await generateSystemFiles(withPlurals(SRC));
     const src = [...files.entries()].find(([k]) => k.endsWith("order_detail_page.dart"))![1];
     // Route id bound, action tear-off captures it.
     expect(src).toContain(

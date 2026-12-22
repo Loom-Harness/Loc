@@ -35,7 +35,7 @@ context Logistics {
 }
 
 language Domain {
-  term Order { plural: Order }
-  term Shipment { plural: Shipment }
-  term Label { plural: Label }
+  term Order { plural: Orders }
+  term Shipment { plural: Shipments }
+  term Label { plural: Labels }
 }

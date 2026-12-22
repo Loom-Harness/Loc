@@ -1,3 +1,4 @@
+import { withPlurals } from "../_helpers/plurals.js";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { renderEctoStep } from "../../src/generator/elixir/migrations-emit.js";
@@ -34,8 +35,8 @@ function baselines(loom: EnrichedModel): Record<string, SchemaSnapshot> {
 }
 
 async function derive(oldSrc: string, newSrc: string, opts: { allowDestructive?: boolean } = {}) {
-  const base = baselines(await buildLoomModel(oldSrc));
-  const loom = await buildLoomModel(newSrc);
+  const base = baselines(await buildLoomModel(withPlurals(oldSrc)));
+  const loom = await buildLoomModel(withPlurals(newSrc));
   return contextDeltas(loom.systems[0]!, chainStore(loom.systems[0]!, base), {
     tableRenameIntents: loom.tableRenameIntents,
     allowDestructive: opts.allowDestructive,
@@ -77,9 +78,7 @@ system Shop {
   resource st { for: Orders, kind: state, use: pg }
   deployable api { platform: node, contexts: [Orders], dataSources: [st], port: 3000, serves: none
 }
-}
-language Domain { term Order { plural: Orders } }
-`;
+}`;
 
 describe("table step — workflow and projection renames", () => {
   it("renames the saga state table and the read-model table, nothing dropped or created", async () => {
@@ -136,9 +135,7 @@ system Shop {
   resource sa { for: A, kind: state, use: pg }
   resource sb { for: B, kind: state, use: pg }
   deployable api { platform: node, contexts: [A, B], dataSources: [sa, sb], port: 3000, serves: none }
-}
-language Domain { term Keep { plural: Keeps } term Other { plural: Others } }
-`;
+}`;
 };
 
 describe("table step — cross-context move (one module)", () => {
@@ -187,7 +184,7 @@ describe("table step — cross-context move (one module)", () => {
 
   it("is inert once the move is in the baseline", async () => {
     const moved = `${NOTES("B")}\nmigration "move-note" { A.Note -> B.Note }`;
-    const loom = await buildLoomModel(moved);
+    const loom = await buildLoomModel(withPlurals(moved));
     const deltas = contextDeltas(loom.systems[0]!, chainStore(loom.systems[0]!, baselines(loom)), {
       tableRenameIntents: loom.tableRenameIntents,
     });
@@ -227,9 +224,7 @@ system Shop {
   deployable api { platform: node, contexts: [A${noteIn === "Archive" ? ", B" : ""}], dataSources: [sa${
     noteIn === "Archive" ? ", sb" : ""
   }], port: 3000, serves: none }
-}
-language Domain { term Keep { plural: Keeps } }
-`;
+}`;
 
 describe("table step — cross-module move", () => {
   it("the target context's generation moves the tables; the source context drops nothing", async () => {
@@ -301,9 +296,7 @@ system Rent {
   resource sl { for: Leases, kind: state, use: pg }
   resource sg { for: Ledgers, kind: state, use: pg }
   deployable api { platform: node, contexts: [Leases, Ledgers], dataSources: [sl, sg], port: 3000, serves: none }
-}
-language Domain { term Unit { plural: Units } term Account { plural: Accounts } }
-`;
+}`;
 };
 
 describe("table step — event-sourced aggregate move", () => {
@@ -434,7 +427,7 @@ describe("table step — the migration-evolution move fixtures render on every D
 // --- phase ⑦ target resolution ----------------------------------------------
 
 async function irCodes(src: string): Promise<string[]> {
-  return validateLoomModel(await buildLoomModel(src))
+  return validateLoomModel(await buildLoomModel(withPlurals(src)))
     .map((d) => d.code ?? "")
     .filter((c) => c.startsWith("loom.migration-"));
 }

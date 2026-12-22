@@ -1,3 +1,4 @@
+import { withPlurals } from "../_helpers/plurals.js";
 // Scaffolded page `area` names must use `util/naming`'s plural/snake — the
 // SAME single source of truth `classifyPage` (src/ir/util/page-kind.ts)
 // consumes — so a scaffolded page's area matches the classifier's expectation
@@ -46,7 +47,7 @@ const DDD = (agg: string, field: string) => `
 `;
 
 async function areaOfList(agg: string, field: string): Promise<string[]> {
-  const loom = await buildLoomModel(DDD(agg, field));
+  const loom = await buildLoomModel(withPlurals(DDD(agg, field)));
   for (const sys of loom.systems) {
     for (const ui of sys.uis) {
       const list = ui.pages.find((p) => p.name === "List");

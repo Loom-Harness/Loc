@@ -1,3 +1,4 @@
+import { withPlurals } from "../../_helpers/plurals.js";
 // ---------------------------------------------------------------------------
 // RS-22/RS-27 — a single-row read's ABSENCE 404 goes through the shared
 // producer.
@@ -35,7 +36,7 @@ const ABSENCE_SRC = `
 
 let cache: Map<string, string> | undefined;
 async function files(): Promise<Map<string, string>> {
-  cache ??= await generateSystemFiles(ABSENCE_SRC);
+  cache ??= await generateSystemFiles(withPlurals(ABSENCE_SRC));
   return cache;
 }
 

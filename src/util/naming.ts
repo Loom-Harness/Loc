@@ -38,27 +38,47 @@ const BUILTIN_PLURALS: ReadonlyMap<string, string> = new Map([
   [ACCESS_RECORD, ACCESS_RECORDS],
 ]);
 
-let declaredPlurals: ReadonlyMap<string, string> = BUILTIN_PLURALS;
+let declaredPlurals: ReadonlyMap<string, string> = new Map(
+  [...BUILTIN_PLURALS].map(([term, value]) => [term.toLowerCase(), value] as const),
+);
+
+/** A name's dictionary key: casing and word breaks do not distinguish terms,
+ *  so `URLAlias`, `urlAlias` and `url_alias` read one declaration. */
+function termKey(name: string): string {
+  return name.replace(/_/g, "").toLowerCase();
+}
 
 /** Installs the plurals a model's `language` dictionary declares (term name →
  *  plural, spelled as written).  Called before any macro or emitter runs; the
  *  registry is process-wide because `plural` has hundreds of call sites with
  *  no model in hand. */
 export function setDeclaredPlurals(terms: ReadonlyMap<string, string>): void {
-  declaredPlurals = new Map([...BUILTIN_PLURALS, ...terms]);
+  declaredPlurals = new Map(
+    [...BUILTIN_PLURALS, ...terms].map(([term, value]) => [termKey(term), value] as const),
+  );
 }
 
 /** The plural a name is exposed under: the declared one, else the name as
  *  written.  Nothing is inflected by rule. */
 export function plural(input: string): string {
-  const key = input
-    .split("_")
-    .map((w) => upperFirst(w))
-    .join("");
+  const key = termKey(input);
   const declared = declaredPlurals.get(key);
   if (declared === undefined) return input;
+  // A plural that extends its name keeps the caller's spelling of the name.
+  if (declared.toLowerCase().startsWith(key)) {
+    const ending = declared.slice(key.length);
+    return input + (input.includes("_") ? ending.toLowerCase() : ending);
+  }
   if (input.includes("_")) return snake(declared);
-  return /^[a-z]/.test(input) ? lowerFirst(declared) : declared;
+  return /^[a-z]/.test(input) ? lowerFirst(declared) : upperFirst(declared);
+}
+
+/** The name of the repository synthesised for an aggregate that declares none:
+ *  its plural, or `<Aggregate>Repository` when the plural is the aggregate's own
+ *  name — the repository is a second name in the context. */
+export function repositoryName(aggregate: string): string {
+  const name = plural(aggregate);
+  return name === aggregate ? `${aggregate}Repository` : name;
 }
 
 /** The deterministic name of the DB unique index a `unique (…)` key derives:

@@ -1,3 +1,4 @@
+import { withPlurals } from "../_helpers/plurals.js";
 // An operation that returns its `error` variant leaves no trace
 // (D-FAILURE-MODEL): the loaded aggregate is not saved and the events it
 // raised are not published. Each backend tests the variant between the
@@ -43,7 +44,7 @@ const EARLY = `
         return this`;
 
 async function fileOf(platform: string, body: string, suffix: string): Promise<string> {
-  const files = await generateSystemFiles(SOURCE(platform, body));
+  const files = await generateSystemFiles(withPlurals(SOURCE(platform, body)));
   const hitPath = dotnetPaths(files, suffix)[0];
   const hit = hitPath === undefined ? undefined : ([hitPath, files.get(hitPath)!] as const);
   if (!hit) throw new Error(`${platform}: no file ending ${suffix}`);

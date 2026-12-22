@@ -1,3 +1,4 @@
+import { withPlurals } from "../_helpers/plurals.js";
 // `loom.persisted-table-collision`: two persisted declarations of one context
 // deriving the same physical table name are refused at validation, and the
 // check's table derivation agrees with the migration builder's — table for
@@ -139,9 +140,7 @@ system K {
   resource st { for: Ctx, kind: state, use: pg, inheritanceUsing: { Party: sharedTable, Asset: ownTable } }
   deployable api { platform: node, contexts: [Ctx], dataSources: [st], port: 3000, serves: none
 }
-}
-language Domain { term Tag { plural: Tags } term Order { plural: Orders } term Line { plural: Lines } term Ledger { plural: Ledgers } term Party { plural: Parties } term Person { plural: Persons } term Asset { plural: Assets } term Truck { plural: Trucks } term OrderTotals { plural: OrderTotalses } }
-`;
+}`;
 
 function agreement(loom: Awaited<ReturnType<typeof buildLoomModel>>): void {
   for (const sys of loom.systems) {
@@ -159,7 +158,7 @@ function agreement(loom: Awaited<ReturnType<typeof buildLoomModel>>): void {
 
 describe("persistedTablesOf agrees with schemaFromModule", () => {
   it("over a fixture covering every declaration-derived table kind", async () => {
-    const loom = await buildLoomModel(EVERY_KIND);
+    const loom = await buildLoomModel(withPlurals(EVERY_KIND));
     const kinds = new Set(
       loom.systems[0]!.subdomains[0]!.contexts.flatMap((c) =>
         persistedTablesOf(c).map((t) => t.kind),

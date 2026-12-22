@@ -1,3 +1,4 @@
+import { withPlurals } from "../../_helpers/plurals.js";
 import { readFileSync } from "node:fs";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -29,7 +30,7 @@ function generate(file: string): Promise<Map<string, string>> {
 // emitted on the deployable it implies.  The map is re-keyed to drop the
 // deployable directory, so every assertion below reads a project-relative path.
 async function generateHosted(contextSrc: string): Promise<Map<string, string>> {
-  const files = await generateSystemFiles(`
+  const files = await generateSystemFiles(withPlurals(`
     system Fulfil {
       subdomain D {
         ${contextSrc}
@@ -44,7 +45,7 @@ async function generateHosted(contextSrc: string): Promise<Map<string, string>> 
       serves: none
       }
     }
-  `);
+  `));
   return new Map([...files].map(([k, v]) => [k.replace(/^api\//, ""), v]));
 }
 
@@ -115,9 +116,7 @@ describe(".NET in-process event dispatch emission", () => {
       ship.markTracked()
     }
   }
-}
-language Domain { term Order { plural: Orders } term Shipment { plural: Shipments } term OrderFulfillment { plural: OrderFulfillments } }
-`;
+}`;
     const onH = dotnetFile(
       await generateHosted(src),
       "Application/Workflows/OrderFulfillmentOnShipmentRequestedHandler.cs",

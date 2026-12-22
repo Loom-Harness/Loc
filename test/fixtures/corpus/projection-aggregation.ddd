@@ -179,3 +179,10 @@ system ProjectionAggregationSys {
     expect(backToEmpty.orders).toBe(0)
   }
 }
+
+language Domain {
+  term Order { plural: Orders }
+  term SalesTotals { plural: SalesTotalses }
+  term LiveOrders { plural: LiveOrderses }
+  term OrderVolume { plural: OrderVolumes }
+}

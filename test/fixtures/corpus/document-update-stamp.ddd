@@ -38,3 +38,7 @@ system DocumentUpdateStamp {
     api.pages.destroy(p)
   }
 }
+
+language Domain {
+  term Page { plural: Pages }
+}

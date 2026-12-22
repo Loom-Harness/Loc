@@ -56,6 +56,6 @@ context Staffing {
 }
 
 language Domain {
-  term Employee { plural: Employee }
-  term Contractor { plural: Contractor }
+  term Employee { plural: Employees }
+  term Contractor { plural: Contractors }
 }

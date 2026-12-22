@@ -1,3 +1,4 @@
+import { withPlurals } from "../_helpers/plurals.js";
 // Every generated project that runs vitest must carry its own config — Wave 4 F-004.
 //
 // Vitest, finding no config in the directory it is run from, walks UPWARD
@@ -78,18 +79,18 @@ const ROOT_PIN = 'root: fileURLToPath(new URL(".", import.meta.url))';
 
 describe("generated e2e project is self-contained", () => {
   it("emits its own vitest.config.ts beside the spec", async () => {
-    const files = await generateSystemFiles(SYS);
+    const files = await generateSystemFiles(withPlurals(SYS));
     expect([...files.keys()]).toContain("e2e/vitest.config.ts");
   });
 
   it("pins root to the config's own directory, so vitest never walks upward", async () => {
-    const cfg = (await generateSystemFiles(SYS)).get("e2e/vitest.config.ts")!;
+    const cfg = (await generateSystemFiles(withPlurals(SYS))).get("e2e/vitest.config.ts")!;
     expect(cfg).toContain(ROOT_PIN);
     expect(cfg).toContain('import { fileURLToPath } from "node:url"');
   });
 
   it("includes the shape the e2e renderer actually emits", async () => {
-    const files = await generateSystemFiles(SYS);
+    const files = await generateSystemFiles(withPlurals(SYS));
     expect(files.get("e2e/vitest.config.ts")!).toContain('include: ["**/*.e2e.test.ts"]');
     // …and the emitted spec really matches that glob — an `include` naming a
     // shape nothing emits would pass the assertion above and still find no
@@ -99,36 +100,36 @@ describe("generated e2e project is self-contained", () => {
   });
 
   it("ships alongside the manifest that installs vitest", async () => {
-    const pkg = (await generateSystemFiles(SYS)).get("e2e/package.json")!;
+    const pkg = (await generateSystemFiles(withPlurals(SYS))).get("e2e/package.json")!;
     // The config imports `vitest/config`; without the devDependency the config
     // would itself be the thing that breaks the project.
     expect(JSON.parse(pkg).devDependencies).toHaveProperty("vitest");
   });
 
   it("emits nothing at all when the system declares no e2e test", async () => {
-    const files = await generateSystemFiles(SYS_NO_E2E);
+    const files = await generateSystemFiles(withPlurals(SYS_NO_E2E));
     expect([...files.keys()].filter((p) => p.startsWith("e2e/"))).toEqual([]);
   });
 });
 
 describe("generated node backend project is self-contained", () => {
   it("emits its own vitest.config.ts beside the domain tests it runs", async () => {
-    const files = await generateSystemFiles(SYS);
+    const files = await generateSystemFiles(withPlurals(SYS));
     expect([...files.keys()]).toContain("api/vitest.config.ts");
   });
 
   it("pins root to the project directory", async () => {
-    const cfg = (await generateSystemFiles(SYS)).get("api/vitest.config.ts")!;
+    const cfg = (await generateSystemFiles(withPlurals(SYS))).get("api/vitest.config.ts")!;
     expect(cfg).toContain(ROOT_PIN);
   });
 
   it("leaves the include set to vitest's default — the fix must not change which tests run", async () => {
-    const cfg = (await generateSystemFiles(SYS)).get("api/vitest.config.ts")!;
+    const cfg = (await generateSystemFiles(withPlurals(SYS))).get("api/vitest.config.ts")!;
     expect(cfg).not.toContain("include:");
   });
 
   it("actually has tests to find, and a script that runs them", async () => {
-    const files = await generateSystemFiles(SYS);
+    const files = await generateSystemFiles(withPlurals(SYS));
     // Without this, the config above would be guarding an empty project and
     // every assertion here would be vacuous.
     expect([...files.keys()]).toContain("api/orders/order.test.ts");
@@ -140,7 +141,7 @@ describe("generated node backend project is self-contained", () => {
     // reachable unconditionally — gating the config on "has domain tests" would
     // leave the empty-but-confusing case open.
     const noTests = SYS.replace(/test "doubled doubles"[\s\S]*?\n {10}\}\n/, "");
-    const files = await generateSystemFiles(noTests);
+    const files = await generateSystemFiles(withPlurals(noTests));
     expect([...files.keys()]).toContain("api/vitest.config.ts");
   });
 });

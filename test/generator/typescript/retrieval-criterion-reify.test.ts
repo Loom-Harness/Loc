@@ -1,3 +1,4 @@
+import { withPlurals } from "../../_helpers/plurals.js";
 // Hono reified criteria: a `retrieval` whose `where` is exactly a named
 // `criterion` emits a module-level predicate function (`<name>Criterion`) —
 // the functional analog of .NET's `Criterion<T>` — that the generated
@@ -18,7 +19,7 @@ const SRC = `
 
 describe("typescript generator — reified criteria (retrieval)", () => {
   it("emits a module-level criterion fn the run method calls", async () => {
-    const repo = (await generateBackendFiles(SRC, "node")).get("sales/customer.repository.ts")!;
+    const repo = (await generateBackendFiles(withPlurals(SRC), "node")).get("sales/customer.repository.ts")!;
     // The predicate is reified once, outside the class.
     expect(repo).toMatch(
       /const inRegionCriterion = \(rgn: string\) => eq\(schema\.customers\.region, rgn\);/,
@@ -66,7 +67,7 @@ system Tenancy {
 
 describe("typescript generator — reified criteria principal binding (DEBT-24)", () => {
   it("binds currentUser through requireCurrentUser() in the criterion fn", async () => {
-    const files = await generateSystemFiles(PRINCIPAL_SYS);
+    const files = await generateSystemFiles(withPlurals(PRINCIPAL_SYS));
     const repo = [...files.entries()].find(([k]) =>
       k.endsWith("/ledger/account.repository.ts"),
     )?.[1];

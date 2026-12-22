@@ -1,3 +1,4 @@
+import { withPlurals } from "../_helpers/plurals.js";
 // Value objects flatten into the parent table's columns (standard DDD
 // destructure), NOT a single json column.  This is the shape every backend's
 // mapping queries — Drizzle `price_amount`/`price_currency`, EF owned types,
@@ -29,7 +30,7 @@ system TV {
 // One model, generated once per backend: the deployable `h` re-targeted and
 // renamed to `d` (.NET) and `p` (Phoenix).
 const generate = () =>
-  generateSystemFilesOnBackends(FIXTURE, "h", { node: "h", dotnet: "d", elixir: "p" });
+  generateSystemFilesOnBackends(withPlurals(FIXTURE), "h", { node: "h", dotnet: "d", elixir: "p" });
 
 function findFile(files: Map<string, string>, pattern: RegExp): string {
   for (const [k, v] of files) if (pattern.test(k)) return v;

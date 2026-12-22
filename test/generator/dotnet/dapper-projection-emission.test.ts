@@ -1,3 +1,4 @@
+import { withPlurals } from "../../_helpers/plurals.js";
 // .NET Dapper backend — folded-projection read parity.
 //
 // A FOLDED projection's read controller was EF-Core-coupled (it injected the
@@ -63,7 +64,7 @@ const READS = "d/Infrastructure/Persistence/OrdersProjectionReads.cs";
 
 describe("Dapper folded-projection read controller", () => {
   it("reads the read-model rows via raw Npgsql, decoupled from EF/AppDbContext", async () => {
-    const files = await generateSystemFiles(SOURCE("dapper"));
+    const files = await generateSystemFiles(withPlurals(SOURCE("dapper")));
     const ctrl = dotnetFile(files, CTRL);
     expect(ctrl).toBeDefined();
     const src = ctrl!;
@@ -130,7 +131,7 @@ describe("Dapper folded-projection read controller", () => {
   });
 
   it("keeps the default EF-Core adapter on AppDbContext (unchanged)", async () => {
-    const files = await generateSystemFiles(SOURCE("efcore"));
+    const files = await generateSystemFiles(withPlurals(SOURCE("efcore")));
     const src = dotnetFile(files, CTRL)!;
     const rd = dotnetFile(files, READS)!;
     // The EF path is untouched: AppDbContext-backed controller, EF-Core LINQ reads.

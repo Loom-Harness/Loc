@@ -1,3 +1,4 @@
+import { withPlurals } from "../../_helpers/plurals.js";
 // `requestSlotOf` / `routedRequestSlot` / `mergePatchArgs`: which derived request
 // an explicit route's handler carries, decided by the record the handler takes
 // and the way the handler reads it.
@@ -44,7 +45,7 @@ const SOURCE = (touchBody: string): string => `system S {
 }`;
 
 async function load() {
-  const loom = await buildLoomModel(SOURCE('n.rename("x")'));
+  const loom = await buildLoomModel(withPlurals(SOURCE('n.rename("x")')));
   const ctx = enrichedContexts(loom)[0]!;
   return { loom, ctx };
 }

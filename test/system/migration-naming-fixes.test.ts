@@ -1,3 +1,4 @@
+import { withPlurals } from "../_helpers/plurals.js";
 // D13 (claims eval): two generator-side naming/index corrections, and the
 // migration each one costs a project that was generated BEFORE the fix.
 //
@@ -40,7 +41,7 @@ system R { subdomain S { context A {
 `;
 
 async function sys() {
-  const loom = await buildLoomModel(SOURCE);
+  const loom = await buildLoomModel(withPlurals(SOURCE));
   return loom.systems[0]!;
 }
 

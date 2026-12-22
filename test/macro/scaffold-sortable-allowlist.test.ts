@@ -1,3 +1,4 @@
+import { withPlurals } from "../_helpers/plurals.js";
 // M-T1.36 F4 — the scaffolded SERVER-paged list marked every column
 // `sortable:`, but the backend validates `?sort=` against `sortableFields`
 // (src/ir/util/sortable-fields.ts): the `version` token, `mask unless` fields,
@@ -38,7 +39,7 @@ system SortShop {
 
 describe("scaffold list sortable columns = server sort whitelist (F4)", () => {
   it("marks exactly the columns the server's `?sort=` enum accepts", async () => {
-    const files = await generateSystemFiles(DDD);
+    const files = await generateSystemFiles(withPlurals(DDD));
     const serverEnum = [...files.values()]
       .map((c) => c.match(/sort: z\.enum\(\[([^\]]*)\]\)/))
       .find((m) => m)?.[1];

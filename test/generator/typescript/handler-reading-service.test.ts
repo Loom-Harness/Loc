@@ -1,3 +1,4 @@
+import { withPlurals } from "../../_helpers/plurals.js";
 // M-T5.14 — a `commandHandler` / `queryHandler` that orchestrates a
 // `reading`-tier domain service.
 //
@@ -60,7 +61,7 @@ system S {
 let cache: string | undefined;
 async function routes(): Promise<string> {
   if (cache === undefined) {
-    const files = await generateSystemFiles(SRC);
+    const files = await generateSystemFiles(withPlurals(SRC));
     const k = [...files.keys()].find((key) => key.endsWith("/a/routes.ts"));
     expect(k, "a-routes.ts not emitted").toBeDefined();
     cache = files.get(k!)!;

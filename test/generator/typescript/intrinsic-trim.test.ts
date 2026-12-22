@@ -1,3 +1,4 @@
+import { withPlurals } from "../../_helpers/plurals.js";
 // A1 pilot for the scalar-intrinsic catalogue (https://github.com/Loom-Harness/Loc/blob/cadbe3ba12fb833565704cb9d628c8f41b2090a8/docs/old/plans/stdlib.md):
 // `string.trim()` end-to-end on the Hono backend — in-memory rendering in
 // domain bodies AND SQL rendering in a queryable criterion read.
@@ -28,7 +29,7 @@ describe("typescript generator — A2 string intrinsics end-to-end", () => {
   `;
 
   it("parses + validates cleanly and renders chained intrinsics in-memory", async () => {
-    const domain = nodeFile(await generateBackendFiles(SRC2, "node"), "domain/product.ts")!;
+    const domain = nodeFile(await generateBackendFiles(withPlurals(SRC2), "node"), "domain/product.ts")!;
     expect(domain).toContain("this._name.trim().toLowerCase()");
     expect(domain).toContain('[...this._name].slice(0, (0) + (1)).join("").toUpperCase()');
     expect(domain).toContain('this._name.split(",").length');
@@ -66,7 +67,7 @@ describe("typescript generator — A3 math intrinsics end-to-end", () => {
   `;
 
   it("parses + validates cleanly and renders numerics in-memory", async () => {
-    const domain = nodeFile(await generateBackendFiles(SRC3, "node"), "domain/invoice.ts")!;
+    const domain = nodeFile(await generateBackendFiles(withPlurals(SRC3), "node"), "domain/invoice.ts")!;
     // int → Math.*, money → decimal.js Decimal methods.
     expect(domain).toContain("Math.abs(this._qty)");
     // A `decimal` round is decimal ARITHMETIC (RS-37): half-even on
@@ -84,7 +85,7 @@ describe("typescript generator — A3 math intrinsics end-to-end", () => {
 
   it("renders numeric intrinsics as SQL on the column side of a where", async () => {
     const repo = nodeFile(
-      await generateBackendFiles(SRC3, "node"),
+      await generateBackendFiles(withPlurals(SRC3), "node"),
       "db/repositories/invoice-repository.ts",
     )!;
     // Half-even in SQL too: Postgres `round(numeric)` is half-away, so the push-down

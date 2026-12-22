@@ -119,4 +119,11 @@ system PrincipalCopy {
     expect(dial.changes.first().before).toBe(null)
   }
 }
+language Domain {
+  term Org { plural: Orgs }
+  term Note { plural: Notes }
+  term Receipt { plural: Receipts }
+  term Topic { plural: Topics }
+  term acknowledge { plural: acknowledges }
+}
 // loom-test-source: test/fixtures/corpus/principal-copy.ddd

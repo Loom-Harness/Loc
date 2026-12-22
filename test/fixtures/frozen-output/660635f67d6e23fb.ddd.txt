@@ -224,4 +224,9 @@ system IfBranches {
     expect(api.tallies.getById(t)).toThrow(404)
   }
 }
+language Domain {
+  term Order { plural: Orders }
+  term Tally { plural: Tallies }
+  term Account { plural: Accounts }
+}
 // loom-test-source: test/fixtures/corpus/if-branch-shapes.ddd

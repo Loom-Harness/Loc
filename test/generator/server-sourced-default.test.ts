@@ -1,3 +1,4 @@
+import { withPlurals } from "../_helpers/plurals.js";
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/index.js";
 
@@ -39,7 +40,7 @@ describe("server-sourced create defaults: no defaults endpoint, no fetch", () =>
   for (const design of ["shadcn@v4", "mantine@v9", "mui@v7", "chakra@v3"]) {
     for (const [field, extra] of DEFAULTS) {
       it(`${design}, \`${field}\``, async () => {
-        const files = await generateSystemFiles(SYS(field, design, extra));
+        const files = await generateSystemFiles(withPlurals(SYS(field, design, extra)));
         const routes = findBySuffix(files, "order.routes.ts");
         const api = findBySuffix(files, "api/order.ts");
         const newPage = findBySuffix(files, "orders/new.tsx");

@@ -305,15 +305,15 @@ migration "stored-sla-deadline" {
 }
 
 language Domain {
-  term slaWatch { plural: slaWatch }
-  term openTicket { plural: openTicket }
-  term escalation { plural: escalation }
-  term OpenByPriority { plural: OpenByPriority }
-  term notifyResolved { plural: notifyResolved }
-  term Customer { plural: Customer }
-  term Agent { plural: Agent }
-  term Category { plural: Category }
-  term InternalNote { plural: InternalNote }
-  term Ticket { plural: Ticket }
-  term Comment { plural: Comment }
+  term slaWatch { plural: slaWatches }
+  term openTicket { plural: openTickets }
+  term escalation { plural: escalations }
+  term OpenByPriority { plural: OpenByPriorities }
+  term notifyResolved { plural: notifyResolveds }
+  term Customer { plural: Customers }
+  term Agent { plural: Agents }
+  term Category { plural: Categories }
+  term InternalNote { plural: InternalNotes }
+  term Ticket { plural: Tickets }
+  term Comment { plural: Comments }
 }

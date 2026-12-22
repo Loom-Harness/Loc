@@ -1,3 +1,4 @@
+import { withPlurals } from "../../_helpers/plurals.js";
 // A comparison whose COLUMN sits on the right — `where 100 < this.qty`.
 //
 // The queryable gate (`firstNonQueryableNode`) walks a comparison's operands
@@ -50,7 +51,7 @@ const system = (body: string, persistence: string) => `
 `;
 
 async function errors(src: string): Promise<string[]> {
-  const { model, errors: parseErrors } = await parseString(src, { validate: true });
+  const { model, errors: parseErrors } = await parseString(withPlurals(src), { validate: true });
   if (parseErrors.length > 0) return parseErrors;
   return validateLoomModel(enrichLoomModel(lowerModel(model)))
     .filter((d) => d.severity === "error")
@@ -58,7 +59,7 @@ async function errors(src: string): Promise<string[]> {
 }
 
 async function repo(src: string): Promise<string> {
-  const files = await generateSystemFiles(src);
+  const files = await generateSystemFiles(withPlurals(src));
   const key = [...files.keys()].find((k) => k.endsWith("/item.repository.ts"));
   expect(key, "item-repository.ts not emitted").toBeDefined();
   return files.get(key!)!;
@@ -222,7 +223,7 @@ describe("drizzle: the other lowering positions commute", () => {
   });
 
   it("a capability `filter` written value-on-left excludes, not includes", async () => {
-    const files = await generateSystemFiles(system(POSITIONS, "drizzle"));
+    const files = await generateSystemFiles(withPlurals(system(POSITIONS, "drizzle")));
     // The capability `filter` lives in the aggregate's scope helper.
     const scope = scopeFn(files, "itemScope");
     // `filter 0 < this.qty` keeps rows whose qty is ABOVE zero.

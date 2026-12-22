@@ -14,6 +14,6 @@ context Sales {
 }
 
 language Domain {
-  term Order { plural: Order }
-  term Customer { plural: Customer }
+  term Order { plural: Orders }
+  term Customer { plural: Customers }
 }

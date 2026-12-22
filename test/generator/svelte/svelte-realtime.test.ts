@@ -1,3 +1,4 @@
+import { withPlurals } from "../../_helpers/plurals.js";
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/index.js";
 
@@ -54,7 +55,7 @@ system RealtimeSvelteShop {
 
 describe("realtime SSE wire — SvelteKit (`on <channel>.<Event>`)", () => {
   it("emits the client, the handlers component, and the root-layout mount", async () => {
-    const out = await generateSystemFiles(BASE);
+    const out = await generateSystemFiles(withPlurals(BASE));
 
     const client = out.get("web_app/src/lib/api/realtime.ts") ?? "";
     expect(client).toContain('import { API_BASE_URL } from "./config";');
@@ -80,7 +81,7 @@ describe("realtime SSE wire — SvelteKit (`on <channel>.<Event>`)", () => {
       'on Live.OrderPlaced(e) { toast("Order " + e.order + " placed") }',
       'on Live.OrderPlaced(e) { toast("Order " + e.order + " placed") refetch(Order) }',
     );
-    const out = await generateSystemFiles(src);
+    const out = await generateSystemFiles(withPlurals(src));
     const handlers = out.get("web_app/src/lib/components/RealtimeHandlers.svelte") ?? "";
     expect(handlers).toContain('import { useQueryClient } from "@tanstack/svelte-query";');
     expect(handlers).toContain("const qc = useQueryClient();");
@@ -90,7 +91,7 @@ describe("realtime SSE wire — SvelteKit (`on <channel>.<Event>`)", () => {
 
   it("emits the client but no handlers component when the ui declares no `on` members", async () => {
     const src = BASE.replace(/ {4}channel Live:.*\n {4}on Live\..*\n/, "");
-    const out = await generateSystemFiles(src);
+    const out = await generateSystemFiles(withPlurals(src));
     expect(out.has("web_app/src/lib/api/realtime.ts")).toBe(true);
     expect(out.has("web_app/src/lib/components/RealtimeHandlers.svelte")).toBe(false);
     expect(out.get("web_app/src/routes/+layout.svelte") ?? "").not.toContain("RealtimeHandlers");
@@ -101,7 +102,7 @@ describe("realtime SSE wire — SvelteKit (`on <channel>.<Event>`)", () => {
       .replace(/ {4}channel Live:.*\n/, "")
       .replace(/ {4}on Live\..*\n/, "")
       .replace(/\n {4}event OrderPlaced.*\n/, "\n");
-    const out = await generateSystemFiles(src);
+    const out = await generateSystemFiles(withPlurals(src));
     expect(out.has("web_app/src/lib/api/realtime.ts")).toBe(false);
     expect(out.has("web_app/src/lib/components/RealtimeHandlers.svelte")).toBe(false);
   });

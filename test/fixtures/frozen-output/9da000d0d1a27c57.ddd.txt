@@ -17,3 +17,7 @@ system Docs {
   deployable api { platform: node contexts: [Files] dataSources: [filesState, fileBlobs] serves: DocsApi port: 3000 }
   deployable app { platform: flutter targets: api ui: App { Docs: api } port: 3006 }
 }
+
+language Domain {
+  term Doc { plural: Docs }
+}

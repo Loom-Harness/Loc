@@ -1,3 +1,4 @@
+import { withPlurals } from "../_helpers/plurals.js";
 // Criterion reads (`Repo.all(C(…))` / `Repo.find(C(…))`) desugar to a
 // synthetic `findAllBy<C>` retrieval each backend renders as a runner.  Three
 // predicate shapes the runners got wrong:
@@ -43,7 +44,7 @@ system X {
 `;
 
 async function file(platform: string, suffix: string): Promise<string> {
-  const files = await generateSystemFiles(src(platform));
+  const files = await generateSystemFiles(withPlurals(src(platform)));
   const key = [...files.keys()].find((k) => k.endsWith(suffix));
   expect(key, `${suffix} not emitted`).toBeDefined();
   return files.get(key!)!;
@@ -74,7 +75,7 @@ system X {
 }
 }`;
   async function errors(body: string) {
-    const { model: m } = await parseString(model(body), { validate: false });
+    const { model: m } = await parseString(withPlurals(model(body)), { validate: false });
     return validateLoomModel(enrichLoomModel(lowerModel(m))).filter((d) => d.severity === "error");
   }
 
@@ -114,7 +115,7 @@ system X {
 }
 }`;
   async function errors(body: string) {
-    const { model: m } = await parseString(model(body), { validate: false });
+    const { model: m } = await parseString(withPlurals(model(body)), { validate: false });
     return validateLoomModel(enrichLoomModel(lowerModel(m))).filter((d) => d.severity === "error");
   }
 

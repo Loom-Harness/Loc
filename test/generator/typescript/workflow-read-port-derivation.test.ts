@@ -1,3 +1,4 @@
+import { withPlurals } from "../../_helpers/plurals.js";
 // Regression coverage for READ-PORT DERIVATION out of a workflow body, on the
 // TS / Hono backend — wave CR1 packet CR1-d
 // (`https://github.com/Loom-Harness/Loc/blob/cadbe3ba12fb833565704cb9d628c8f41b2090a8/docs/new-plan/waves/handoffs/wave-cr1-d.md` §4).
@@ -153,7 +154,7 @@ const SRC = `
  *  orchestrator — the path `ddd generate system` runs, so phases ①/④ are
  *  asserted as well as ⑤/⑥/⑦. */
 async function workflowsModule(): Promise<string> {
-  const files = await generateSystemFiles(SRC);
+  const files = await generateSystemFiles(withPlurals(SRC));
   const key = [...files.keys()].find((k) => k.endsWith("/host/workflows.ts"));
   expect(key, "host/workflows.ts not emitted").toBeDefined();
   return files.get(key as string) as string;

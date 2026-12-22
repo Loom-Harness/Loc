@@ -1,3 +1,4 @@
+import { withPlurals } from "../_helpers/plurals.js";
 // M-T3.16 C4 — a remapped `Forbidden` moves the LIFECYCLE rungs, on all five.
 //
 // The mission's own "what is left" list carried two goldens; this is the second
@@ -116,7 +117,7 @@ const SPELLINGS: Record<string, Spelling> = {
 const PLATFORMS = Object.keys(SPELLINGS);
 
 async function emit(platform: string, apiBody: string): Promise<Map<string, string>> {
-  return await generateSystemFiles(SOURCE(platform, apiBody));
+  return await generateSystemFiles(withPlurals(SOURCE(platform, apiBody)));
 }
 
 function pick(files: Map<string, string>, suffix: string): string {

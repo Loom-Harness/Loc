@@ -1,3 +1,4 @@
+import { withPlurals } from "../_helpers/plurals.js";
 import { describe, expect, it } from "vitest";
 import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../src/ir/lower/lower.js";
@@ -8,7 +9,7 @@ import { parseString } from "../_helpers/parse.js";
 /** `loom.locator-matcher-receiver` messages — an IR-phase gate since M-T5.42
  *  V15 (it used to be re-derived from syntax in `validators/match.ts`). */
 async function locatorErrors(source: string): Promise<string[]> {
-  const { model } = await parseString(source, { validate: false });
+  const { model } = await parseString(withPlurals(source), { validate: false });
   return validateLoomModel(enrichLoomModel(lowerModel(model)))
     .filter((d) => d.code === "loom.locator-matcher-receiver")
     .map((d) => d.message);
@@ -77,7 +78,7 @@ ${assertions}
 
 describe("ui e2e — a create result is a readable row", () => {
   it("lowers a field read on a create-result local to the same detail-page locator `getById` produces", async () => {
-    const files = await generateSystemFiles(src(`    expect(ord.status).toHaveText("Draft")`));
+    const files = await generateSystemFiles(withPlurals(src(`    expect(ord.status).toHaveText("Draft")`)));
     const spec = files.get("web/e2e/Shop.ui.spec.ts")!;
     expect(spec).toContain(
       'await expect((await new OrderDetailPage(page, ord.id).goto()).field("status")).toHaveText("Draft");',
@@ -87,7 +88,7 @@ describe("ui e2e — a create result is a readable row", () => {
   });
 
   it("lowers a contained-collection read on a create-result local to the rows locator", async () => {
-    const files = await generateSystemFiles(src(`    expect(ord.lines).toHaveCount(0)`));
+    const files = await generateSystemFiles(withPlurals(src(`    expect(ord.lines).toHaveCount(0)`)));
     const spec = files.get("web/e2e/Shop.ui.spec.ts")!;
     expect(spec).toContain(
       "await expect((await new OrderDetailPage(page, ord.id).goto()).linesRows()).toHaveCount(0);",

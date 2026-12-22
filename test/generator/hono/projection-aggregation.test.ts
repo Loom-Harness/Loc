@@ -1,3 +1,4 @@
+import { withPlurals } from "../../_helpers/plurals.js";
 // Hono emit for a WHOLE-TABLE AGGREGATION in a query-time projection's
 // `select` — read-path-architecture.md rev. 8's singleton read model, whose
 // motivating use is a dashboard total / running count (M-T1.3 Phase 0).
@@ -36,7 +37,7 @@ const SRC = `
 `;
 
 async function routes(): Promise<string> {
-  const files = await generateBackendFiles(SRC, "node");
+  const files = await generateBackendFiles(withPlurals(SRC), "node");
   return files.get("host/query-projections.ts")!;
 }
 

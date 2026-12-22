@@ -1,3 +1,4 @@
+import { withPlurals } from "../../_helpers/plurals.js";
 // ---------------------------------------------------------------------------
 // Hono / Drizzle backend — the `versioned` capability turns the unconditional
 // upsert into an optimistic-lock guarded write: an UPDATE conditioned on the
@@ -47,7 +48,7 @@ const fileEndingWith = (files: Map<string, string>, suffix: string): string => {
 
 describe("hono/drizzle generator — versioned optimistic-concurrency", () => {
   it("repository save() guards the UPDATE on the expected version", async () => {
-    const files = await generateSystemFiles(nodeSystem("is versioned"));
+    const files = await generateSystemFiles(withPlurals(nodeSystem("is versioned")));
     const repo = fileEndingWith(files, "/customer.repository.ts");
 
     // save() accepts the client's expected version (threaded from If-Match).
@@ -75,7 +76,7 @@ describe("hono/drizzle generator — versioned optimistic-concurrency", () => {
   });
 
   it("update route reads If-Match and threads it as the expected version", async () => {
-    const files = await generateSystemFiles(nodeSystem("is versioned"));
+    const files = await generateSystemFiles(withPlurals(nodeSystem("is versioned")));
     const routes = fileEndingWith(files, "-api/routes.ts");
     const dispatch = fileEndingWith(files, "/dispatch.ts");
     expect(routes).toContain('ifMatch: httpCtx.req.header("if-match")');
@@ -92,7 +93,7 @@ describe("hono/drizzle generator — versioned optimistic-concurrency", () => {
 
   it("onError maps ConcurrencyError to 409 Conflict with a distinct `conflict` event", async () => {
     const routes = fileEndingWith(
-      await generateSystemFiles(nodeSystem("is versioned")),
+      await generateSystemFiles(withPlurals(nodeSystem("is versioned"))),
       "customer.routes.ts",
     );
     expect(routes).toContain("ConcurrencyError");
@@ -105,7 +106,7 @@ describe("hono/drizzle generator — versioned optimistic-concurrency", () => {
 
   it("routes the version token onto reads but off create/update bodies", async () => {
     const routes = fileEndingWith(
-      await generateSystemFiles(nodeSystem("is versioned")),
+      await generateSystemFiles(withPlurals(nodeSystem("is versioned"))),
       "customer.routes.ts",
     );
     // Read response carries the version token.
@@ -122,7 +123,7 @@ describe("hono/drizzle generator — versioned optimistic-concurrency", () => {
   });
 
   it("an aggregate without `is versioned` still gets the guarded write — default-on (M-T3.4)", async () => {
-    const files = await generateSystemFiles(nodeSystem(""));
+    const files = await generateSystemFiles(withPlurals(nodeSystem("")));
     const repo = fileEndingWith(files, "/customer.repository.ts");
     const routes = fileEndingWith(files, "customer.routes.ts");
     const api = fileEndingWith(files, "-api/routes.ts");

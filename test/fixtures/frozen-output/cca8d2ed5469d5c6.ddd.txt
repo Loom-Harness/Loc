@@ -136,4 +136,8 @@ system CoreShop {
     expect(drafts.length).toBe(0)
   }
 }
+language Domain {
+  term Order { plural: Orders }
+  term Line { plural: Lines }
+}
 // loom-test-source: test/fixtures/corpus/core-domain.ddd

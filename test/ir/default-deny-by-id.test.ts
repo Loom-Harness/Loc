@@ -1,3 +1,4 @@
+import { withPlurals } from "../_helpers/plurals.js";
 // F-009 — under `auth { enforcement: denyByDefault }` the synthesised
 // `GET /api/<plural>/{id}` carries no authorization gate on any backend, and
 // before `loom.default-deny-by-id-ungated` the model validated
@@ -22,7 +23,7 @@ import { parseString } from "../_helpers/parse.js";
 const CODE = "loom.default-deny-by-id-ungated";
 
 async function diagnose(source: string): Promise<LoomDiagnostic[]> {
-  const { model } = await parseString(source, { validate: false });
+  const { model } = await parseString(withPlurals(source), { validate: false });
   return validateLoomModel(enrichLoomModel(lowerModel(model)));
 }
 
@@ -92,7 +93,7 @@ system S {
     expect(diags.filter((d) => d.severity === "error")).toEqual([]);
     expect(diags.filter((d) => d.code === CODE)).toEqual([]);
     // …and the by-id route carries THAT gate, not the synthesised deny.
-    const { model } = await parseString(source, { validate: false });
+    const { model } = await parseString(withPlurals(source), { validate: false });
     const ctx = enrichLoomModel(lowerModel(model)).systems[0]!.subdomains[0]!.contexts[0]!;
     const op = deriveContextOperations(ctx).find((o) => o.kind === "getById");
     expect(op?.find?.defaultDenied).toBe(false);
@@ -110,7 +111,7 @@ system S {
   });
 
   it("the undeclared by-id read carries the synthesised DENY gate (runtime 403)", async () => {
-    const { model } = await parseString(vault({ enforcement: "denyByDefault" }), {
+    const { model } = await parseString(withPlurals(vault({ enforcement: "denyByDefault" })), {
       validate: false,
     });
     const loom = enrichLoomModel(lowerModel(model));
@@ -121,7 +122,7 @@ system S {
     expect(op?.find?.defaultDenied).toBe(true);
     expect(op?.find?.requires).toEqual({ kind: "literal", lit: "bool", value: "false" });
     // …and an `enforcement: opt` model serves it ungated, as before.
-    const { model: optModel } = await parseString(vault({ enforcement: "opt" }), {
+    const { model: optModel } = await parseString(withPlurals(vault({ enforcement: "opt" })), {
       validate: false,
     });
     const optCtx = enrichLoomModel(lowerModel(optModel)).systems[0]!.subdomains[0]!.contexts[0]!;

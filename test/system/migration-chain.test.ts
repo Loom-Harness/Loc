@@ -1,3 +1,4 @@
+import { withPlurals } from "../_helpers/plurals.js";
 // Gate for D-MIGRATE-WORKFLOW (docs/decisions).
 import { describe, expect, it } from "vitest";
 import type { SchemaSnapshot } from "../../src/ir/types/migrations-ir.js";
@@ -365,14 +366,12 @@ describe("generate system with a chain", () => {
   storage pg { type: postgres }
   resource st { for: Sales, kind: state, use: pg }
   deployable api { platform: node  contexts: [Sales]  dataSources: [st]  serves: SalesApi  port: 3000 }
-}
-language Domain { term Order { plural: Orders } }
-`;
+}`;
   const V1 = model("label: string");
   const V2 = model("label: string  note: string?");
 
   it("renders every recorded generation, from the chain alone", async () => {
-    const out = await generateSystemFiles(V2, { migrationChain: await recordChain([V1, V2]) });
+    const out = await generateSystemFiles(withPlurals(V2), { migrationChain: await recordChain([V1, V2]) });
     const sql = [...out.keys()].filter((k) => /^api\/migrations\/.*\.sql$/.test(k)).sort();
     expect(sql).toEqual([
       `api/migrations/contexts/Sales/${BASE_VERSION}_sales_initial.sql`,
@@ -385,12 +384,12 @@ language Domain { term Order { plural: Orders } }
     // Mutation-checked: removing the drift check in `systemMigrations` makes
     // this generate render the stale chain silently.
     await expect(
-      generateSystemFiles(V2, { migrationChain: await recordChain([V1]) }),
+      generateSystemFiles(withPlurals(V2), { migrationChain: await recordChain([V1]) }),
     ).rejects.toThrow(MigrationDriftError);
   });
 
   it("without a chain, renders each chain's initial migration from the model", async () => {
-    const out = await generateSystemFiles(V2);
+    const out = await generateSystemFiles(withPlurals(V2));
     const sql = [...out.keys()].filter((k) => /^api\/migrations\/.*\.sql$/.test(k));
     expect(sql).toEqual([`api/migrations/contexts/Sales/${BASE_VERSION}_sales_initial.sql`]);
     expect(out.get(sql[0]!)).toContain('"note"');
@@ -416,9 +415,7 @@ ${
 ${withCore ? "  api CoreApi has routes(of: Core)\n" : ""}  storage pg { type: postgres }
   resource wst { for: Wx, kind: state, use: pg }
 ${withCore ? "  resource cst { for: Cx, kind: state, use: pg }\n" : ""}  deployable api { platform: node  contexts: [${withCore ? "Wx, Cx" : "Wx"}]  dataSources: [${withCore ? "wst, cst" : "wst"}]  serves: [${withCore ? "WareApi, CoreApi" : "WareApi"}]  port: 3000 }
-}
-language Domain { term Product { plural: Products } }
-`;
+}`;
 
     it("is refused by the destructive gate, not silently dropped from the chain", async () => {
       // Mutation-checked: without `removedContextDeltas` the removal derives no
@@ -427,7 +424,7 @@ language Domain { term Product { plural: Products } }
         recordChain([two(true), two(false)], { allowDestructive: false }),
       ).rejects.toThrow(/DROP TABLE cx\.projects/);
       await expect(
-        generateSystemFiles(two(false), { migrationChain: await recordChain([two(true)]) }),
+        generateSystemFiles(withPlurals(two(false)), { migrationChain: await recordChain([two(true)]) }),
       ).rejects.toThrow(MigrationDriftError);
     });
 
@@ -437,7 +434,7 @@ language Domain { term Product { plural: Products } }
       expect(cx.map((e) => e.name)).toEqual(["Initial", "Gen1"]);
       expect(cx[1]!.host).toBe("api");
       expect(cx[1]!.schema.tables).toEqual([]);
-      const out = await generateSystemFiles(two(false), { migrationChain: chain });
+      const out = await generateSystemFiles(withPlurals(two(false)), { migrationChain: chain });
       const sql = [...out.keys()].filter((k) => /^api\/migrations\/contexts\/Cx\/.*\.sql$/.test(k));
       expect(sql.map((k) => out.get(k)!.includes("DROP TABLE"))).toEqual([false, true]);
     });
@@ -445,13 +442,13 @@ language Domain { term Product { plural: Products } }
     it("closes the chain: once dropped, nothing is left to record", async () => {
       const chain = await recordChain([two(true), two(false)]);
       await expect(
-        generateSystemFiles(two(false), { migrationChain: chain }),
+        generateSystemFiles(withPlurals(two(false)), { migrationChain: chain }),
       ).resolves.toBeDefined();
     });
   });
 
   it("writes no migration state into the output tree", async () => {
-    const out = await generateSystemFiles(V2, { migrationChain: await recordChain([V1, V2]) });
+    const out = await generateSystemFiles(withPlurals(V2), { migrationChain: await recordChain([V1, V2]) });
     expect([...out.keys()].filter((k) => k.startsWith("provenance/"))).toEqual([]);
   });
 
@@ -479,9 +476,7 @@ language Domain { term Product { plural: Products } }
   storage pg { type: postgres }
   resource st { for: Sales, kind: state, use: pg }
   deployable api { platform: node  contexts: [Sales]  dataSources: [st]  serves: SalesApi  port: 3000 }
-}
-language Domain { term Order { plural: Orders } term Board { plural: Boards } }
-`;
+}`;
 
   it("records the runtime tables in the deployable's chain, the context's in its own", async () => {
     const chain = await recordChain([durable]);

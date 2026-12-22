@@ -1,3 +1,4 @@
+import { withPlurals } from "../_helpers/plurals.js";
 // B9 (full-review-remediation §B9, audit finding 4): a collection-op lambda
 // param must be typed at the receiver's ELEMENT type, not a `string`
 // placeholder.  Without it, member accesses inside the lambda get the wrong
@@ -26,8 +27,6 @@ const SRC = `
       entity OrderLine { price: money }
     }
   }
-
-language Domain { term Order { plural: Orders } term OrderLine { plural: OrderLines } }
 `;
 
 const asBinary = (e: ExprIR) => {
@@ -37,7 +36,7 @@ const asBinary = (e: ExprIR) => {
 
 describe("B9 — collection-op lambda params carry the element type", () => {
   it("types the lambda body's member access + binaries at the element (money) type", async () => {
-    const loom = await buildLoomModel(SRC);
+    const loom = await buildLoomModel(withPlurals(SRC));
     const order = allAggregates(loom).find((a) => a.name === "Order") as AggregateIR;
     const expensive = order.derived.find((d) => d.name === "expensive")!;
     // `lines.any(λ)` — a collection op whose arg is the lambda.
@@ -70,7 +69,7 @@ describe("B9 — collection-op lambda params carry the element type", () => {
   });
 
   it("renders money `.plus`/`.gt` (not `String(...)` + raw `>`) on Hono/TS", async () => {
-    const files = await generateBackendFiles(SRC, "node");
+    const files = await generateBackendFiles(withPlurals(SRC), "node");
     const order = nodeFile(files, "domain/order.ts")!;
     expect(order).toBeDefined();
     // The `expensive` getter body: money arithmetic + comparison inside the
@@ -86,7 +85,7 @@ describe("B9 — collection-op lambda params carry the element type", () => {
   });
 
   it("resolves the element member + money-typed literal on .NET", async () => {
-    const files = await generateBackendFiles(SRC, "dotnet");
+    const files = await generateBackendFiles(withPlurals(SRC), "dotnet");
     const order = dotnetFile(files, "Domain/Orders/Order.cs")!;
     expect(order).toBeDefined();
     const getter = order.split("\n").find((l) => l.includes("Expensive"))!;

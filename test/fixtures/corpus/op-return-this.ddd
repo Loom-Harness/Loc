@@ -108,3 +108,7 @@ system OpReturnThis {
     expect(api.accounts.getById(a)).toThrow(404)
   }
 }
+
+language Domain {
+  term Account { plural: Accounts }
+}

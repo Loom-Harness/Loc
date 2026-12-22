@@ -47,5 +47,5 @@ system AuthSmoke {
 }
 
 language Domain {
-  term Product { plural: Product }
+  term Product { plural: Products }
 }

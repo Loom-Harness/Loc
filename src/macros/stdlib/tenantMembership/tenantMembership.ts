@@ -56,7 +56,7 @@
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { headerCalls } from "../../../language/decl-header.js";
 import { type Aggregate, isBoundedContext } from "../../../language/generated/ast.js";
-import { plural } from "../../../util/naming.js";
+import { repositoryName } from "../../../util/naming.js";
 import {
   INVITE_EMAIL_CLAIM,
   INVITE_TTL_DAYS,
@@ -114,7 +114,7 @@ function names(host: string) {
     invited: `${host}Invited`,
     erasure: `${host}Erasure`,
     erased: `${host}UserErased`,
-    repository: plural(host),
+    repository: repositoryName(host),
     criterion: `${host}OfUser`,
     activeCriterion: `Active${host}OfUser`,
     feed: MEMBERSHIP_FEED_HANDLER,

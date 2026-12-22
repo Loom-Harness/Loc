@@ -1,3 +1,4 @@
+import { withPlurals } from "../../_helpers/plurals.js";
 // `provenance_records` has TWO node runtime paths, built from two different
 // definitions — and green on one says nothing about the other:
 //
@@ -92,7 +93,7 @@ function columnsFromDrizzle(schema: string): Map<string, boolean> {
 
 describe("hono provenance_records — the SQL migration and the Drizzle schema agree", () => {
   it("declares the same columns with the same nullability on both runtime paths", async () => {
-    const files = await generateSystemFiles(SRC);
+    const files = await generateSystemFiles(withPlurals(SRC));
     const schema = nodeFile(files, "api/db/schema.ts");
     const sql = [...files.entries()]
       .filter(([p]) => p.startsWith("api/migrations/") && p.endsWith(".sql"))
@@ -125,7 +126,7 @@ describe("hono provenance_records — the SQL migration and the Drizzle schema a
   });
 
   it("creates the table and the co-located column from the MigrationsIR chain alone", async () => {
-    const files = await generateSystemFiles(SRC);
+    const files = await generateSystemFiles(withPlurals(SRC));
     const sqlFiles = [...files.keys()].filter(
       (p) => p.startsWith("api/migrations/") && p.endsWith(".sql"),
     );

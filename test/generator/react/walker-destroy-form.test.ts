@@ -1,3 +1,4 @@
+import { withPlurals } from "../../_helpers/plurals.js";
 // `DestroyForm { of: <Agg> }` — the confirmation-only named-leaf form for
 // the aggregate's CANONICAL destroy (loom-forms.md).  Renders a destructive
 // button that window.confirm()s, dispatches `useDelete<Agg>` with the route
@@ -31,7 +32,7 @@ const sys = (body: string, aggExtras = ""): string => `
 
 describe("DestroyForm — canonical destroy confirmation", () => {
   it("hoists useDelete<Agg>, confirms, deletes the route id, navigates to the list", async () => {
-    const files = await generateSystemFiles(sys(`DestroyForm { of: Order }`));
+    const files = await generateSystemFiles(withPlurals(sys(`DestroyForm { of: Order }`)));
     const page = files.get("web/src/pages/order_admin.tsx")!;
     expect(page).toContain('import { useDeleteOrder } from "../api/order";');
     // DestroyForm reads the route id, so the shell imports + types useParams.
@@ -57,7 +58,7 @@ describe("DestroyForm — canonical destroy confirmation", () => {
     // island left in a fully translated app — which is how they shipped before
     // `chrome.deleteEntity`/`deleteConfirm` existed.
     const files = await generateSystemFiles(
-      sys(`Stack { Heading { "Danger zone" }, DestroyForm { of: Order } }`),
+      withPlurals(sys(`Stack { Heading { "Danger zone" }, DestroyForm { of: Order } }`)),
     );
     const page = files.get("web/src/pages/order_admin.tsx")!;
     expect(page).toContain('t("chrome.deleteConfirm.Order", "Delete this order?")');
@@ -72,7 +73,7 @@ describe("DestroyForm — canonical destroy confirmation", () => {
     // must keep being asserted.  (Same pattern as `flutter/store.test.ts`'s
     // `genUnchecked`.)
     const files = await generateSystemFilesUnchecked(
-      `
+      withPlurals(`
       system S {
         subdomain M { context C has handlers {
           aggregate Note { text: string }
@@ -92,7 +93,7 @@ describe("DestroyForm — canonical destroy confirmation", () => {
           ui: WebApp
           port: 3001 }
       }
-    `,
+    `),
       "the give-up branch under test is only reachable from a model loom.destroy-form-of-unresolved rejects",
     );
     const page = files.get("web/src/pages/note_admin.tsx")!;

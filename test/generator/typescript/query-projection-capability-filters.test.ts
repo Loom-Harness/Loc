@@ -1,3 +1,4 @@
+import { withPlurals } from "../../_helpers/plurals.js";
 // node/Hono — a query-time projection AGGREGATION carries the source
 // aggregate's capability filters (audit A1).
 //
@@ -82,7 +83,7 @@ const cache = new Map<string, Map<string, string>>();
 async function files(persistence: string): Promise<Map<string, string>> {
   let f = cache.get(persistence);
   if (!f) {
-    f = await generateSystemFiles(SRC(persistence));
+    f = await generateSystemFiles(withPlurals(SRC(persistence)));
     cache.set(persistence, f);
   }
   return f;

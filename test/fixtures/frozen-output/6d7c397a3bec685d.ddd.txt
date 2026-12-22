@@ -105,3 +105,12 @@ system WorkflowEndCommit {
     expect(api.orders.getById(o)).toThrow(404)
   }
 }
+
+language Domain {
+  term Order { plural: Orders }
+  term Counter { plural: Counters }
+  term BumpThenFail { plural: BumpThenFails }
+  term BumpAllThenFail { plural: BumpAllThenFails }
+  term BumpAll { plural: BumpAlls }
+  term BumpThenFailAtomically { plural: BumpThenFailAtomicallies }
+}

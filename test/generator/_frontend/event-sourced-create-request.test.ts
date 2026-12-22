@@ -1,3 +1,4 @@
+import { withPlurals } from "../../_helpers/plurals.js";
 // An event-sourced aggregate's create request is its `create` action's params.
 //
 // The backend's create command takes the action's params (`owner`), and the
@@ -58,7 +59,7 @@ system L {
 
 describe("an event-sourced create request is the create action's params", () => {
   it.each(["react", "vue"])("%s: CreateAccountRequest takes owner, not balance", async (fe) => {
-    const files = await generateSystemFiles(source(fe));
+    const files = await generateSystemFiles(withPlurals(source(fe)));
     const api = files.get("web/src/api/account.ts");
     expect(api, "web/src/api/account.ts").toBeDefined();
     const schema = createRequestSchema(api!);
@@ -77,7 +78,7 @@ describe("an event-sourced create request is the create action's params", () => 
     ["flutter", "node", /'balance'|_balanceController/],
     ["liveview", "elixir", /accounts-new-input-balance/],
   ] as const)("%s: no create form or page object asks for balance", async (fe, be, balanceInput) => {
-    const files = await generateSystemFiles(source(fe, be));
+    const files = await generateSystemFiles(withPlurals(source(fe, be)));
     const owner = fe === "flutter" ? /'owner'|_ownerController/ : /accounts-new-input-owner/;
     const forms = [...files].filter(([p]) => /new|App\.fs|forms\.dart|e2e\/pages/.test(p));
     expect(

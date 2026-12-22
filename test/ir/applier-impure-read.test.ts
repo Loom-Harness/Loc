@@ -1,3 +1,4 @@
+import { withPlurals } from "../_helpers/plurals.js";
 // An applier is a replayable fold of its event into state, so the VALUE of an
 // admitted statement (`let`, an assignment, an `if` condition) must be pure
 // too: a repository read gives a different row on every replay, and a factory
@@ -41,7 +42,7 @@ async function impure(source: string): Promise<string[]> {
   const parseErrors = parseErrorsOf(source);
   if (parseErrors.length > 0)
     throw new Error(`fixture has parse errors:\n${parseErrors.join("\n")}`);
-  const { model } = await parseString(source, { validate: false });
+  const { model } = await parseString(withPlurals(source), { validate: false });
   return validateLoomModel(enrichLoomModel(lowerModel(model)))
     .filter((d) => d.code === CODE)
     .map((d) => d.message);

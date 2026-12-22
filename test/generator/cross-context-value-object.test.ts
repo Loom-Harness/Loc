@@ -1,3 +1,4 @@
+import { withPlurals } from "../_helpers/plurals.js";
 // A `valueobject` declared INSIDE one bounded context and referenced from
 // ANOTHER — the README's own Quick Example shape (`Cost` in `context Orders`,
 // `Product.price: Cost` in `context Products`).  `ddd parse` and
@@ -101,7 +102,7 @@ system Shared {
 let cached: Map<string, string> | undefined;
 async function files(): Promise<Map<string, string>> {
   if (!cached) {
-    cached = await generateSystemFilesOnBackends(src, "apiNet", {
+    cached = await generateSystemFilesOnBackends(withPlurals(src), "apiNet", {
       dotnet: "apiNet",
       java: "apiJava",
       node: "apiNode",
@@ -187,7 +188,7 @@ describe("the ambient decl index reaches into `subdomain > context`", () => {
   // `contexts`, so every declaration under `subdomain > context` was invisible
   // and the param type collapsed to `string`.
   const irFor = async (source: string) => {
-    const model = await parseValid(source);
+    const model = await parseValid(withPlurals(source));
     return enrichLoomModel(mergeLoomModels([lowerModel(model)]));
   };
 

@@ -1,3 +1,4 @@
+import { withPlurals } from "../../_helpers/plurals.js";
 // .NET emission of the `ignoring` filter-bypass clause (named-filter-bypass.md
 // §11) — the only honoring backend this slice.  A bypassed capability filter
 // resolves to its EF named query filter and the read installs
@@ -41,7 +42,7 @@ const SRC = `
 
 let cache: Map<string, string> | undefined;
 async function files(): Promise<Map<string, string>> {
-  cache ??= await generateSystemFiles(SRC);
+  cache ??= await generateSystemFiles(withPlurals(SRC));
   return cache;
 }
 

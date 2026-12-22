@@ -1,3 +1,4 @@
+import { withPlurals } from "../../_helpers/plurals.js";
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/index.js";
 
@@ -39,7 +40,7 @@ const FIXTURE = `system AcmeDel {
 `;
 
 async function build() {
-  return await generateSystemFiles(FIXTURE);
+  return await generateSystemFiles(withPlurals(FIXTURE));
 }
 
 function find(files: Map<string, string>, re: RegExp): string {

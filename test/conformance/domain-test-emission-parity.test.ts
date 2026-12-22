@@ -1,3 +1,4 @@
+import { withPlurals } from "../_helpers/plurals.js";
 // Cross-backend emission parity for domain `test "…"` blocks — the conformance
 // gate that closes F2 of https://github.com/Loom-Harness/Loc/blob/cadbe3ba12fb833565704cb9d628c8f41b2090a8/docs/audits/test-parity-generated-backends.md (the
 // "silent drop" detection gap).
@@ -119,7 +120,7 @@ function mentions(content: string, phrase: string): boolean {
 describe('domain `test "…"` blocks — cross-backend emission parity', () => {
   for (const { platform, file, shape } of CASES) {
     it(`${platform}: emits a domain-test artefact (${shape})`, async () => {
-      const files = await generateSystemFiles(system(platform));
+      const files = await generateSystemFiles(withPlurals(system(platform)));
       const matches = [...files.entries()].filter(([k]) => file.test(k));
 
       // F2: exactly one test artefact for the test-bearing aggregate — not zero

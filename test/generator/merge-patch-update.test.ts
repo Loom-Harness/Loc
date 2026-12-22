@@ -1,3 +1,4 @@
+import { withPlurals } from "../_helpers/plurals.js";
 // RS-47 — the generated `update` body is a JSON Merge Patch on every backend.
 //
 // Three facts each backend has to emit, pinned against its ENFORCEMENT surface
@@ -51,7 +52,7 @@ system MergePatch {
 `;
 
 async function filesFor(platform: string): Promise<Map<string, string>> {
-  return generateSystemFiles(SYSTEM(platform));
+  return generateSystemFiles(withPlurals(SYSTEM(platform)));
 }
 
 function fileEndingWith(files: Map<string, string>, suffix: string): string {
@@ -61,7 +62,7 @@ function fileEndingWith(files: Map<string, string>, suffix: string): string {
 }
 
 async function memoAggregate(extra = "") {
-  const model = await buildLoomModel(SYSTEM("node", extra));
+  const model = await buildLoomModel(withPlurals(SYSTEM("node", extra)));
   return model.systems[0]!.subdomains[0]!.contexts[0]!.aggregates[0]!;
 }
 
@@ -89,10 +90,10 @@ describe("merge-patch update — the shared predicate", () => {
 
   it("refuses an `update` whose body does more than assign its own parameters", async () => {
     const model = await buildLoomModel(
-      SYSTEM("node").replace(
+      withPlurals(SYSTEM("node").replace(
         "aggregate Memo has crud {",
         "aggregate Memo {\n        operation update(pages: int) { pages := pages + 1 }",
-      ),
+      )),
     );
     const agg = model.systems[0]!.subdomains[0]!.contexts[0]!.aggregates[0]!;
     expect(isMergePatchUpdate(agg.operations.find((o) => o.name === "update")!)).toBe(false);
@@ -154,10 +155,10 @@ describe("merge-patch update — .NET", () => {
     // Every member of the update request is nullable, so `IValidator<CostRequest>`
     // must be bound to the narrowed `x.Cost!` (CS8620 under /warnaserror otherwise).
     const files = await generateSystemFiles(
-      SYSTEM("dotnet", "cost: Cost").replace(
+      withPlurals(SYSTEM("dotnet", "cost: Cost").replace(
         "aggregate Memo",
         "valueObject Cost { amount: int  invariant costNonNegative: amount >= 0 }\n      aggregate Memo",
-      ),
+      )),
     );
     const validators = fileEndingWith(files, "Requests/MemoRequestValidators.cs");
     const update = validators.slice(validators.indexOf("class UpdateMemoRequestValidator"));
@@ -186,10 +187,10 @@ describe("merge-patch update — java", () => {
     // The validator runs before the service, so its parse is the refusal the
     // client sees; a document-root pointer would name no field.
     const files = await generateSystemFiles(
-      readFileSync("test/fixtures/corpus/wire-ingress.ddd", "utf8").replace(
+      withPlurals(readFileSync("test/fixtures/corpus/wire-ingress.ddd", "utf8").replace(
         "__PLATFORM__",
         platformSource("java"),
-      ),
+      )),
     );
     const validator = fileEndingWith(files, "UpdateProductValidator.java");
     expect(validator).toContain('WireFormatException.money(request.price(), "/price")');
@@ -197,10 +198,10 @@ describe("merge-patch update — java", () => {
 
   it("imports the shared FileRef record for a File member", async () => {
     const files = await generateSystemFiles(
-      readFileSync("test/fixtures/corpus/file-download.ddd", "utf8").replace(
+      withPlurals(readFileSync("test/fixtures/corpus/file-download.ddd", "utf8").replace(
         "__PLATFORM__",
         platformSource("java"),
-      ),
+      )),
     );
     const req = fileEndingWith(files, "UpdateAttachmentRequest.java");
     expect(req).toContain("private FileRef doc;");

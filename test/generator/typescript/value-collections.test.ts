@@ -1,3 +1,4 @@
+import { withPlurals } from "../../_helpers/plurals.js";
 // Value-object collections (`field: <VO>[]`) persist as an id-less child
 // table — columns flattened from the value object, keyed by
 // (parent_id, ordinal).  A plain relational shape (no Postgres array /
@@ -26,7 +27,7 @@ system VA {
 
 /** FIXTURE generated on Hono (`api/`) and on Phoenix (`px/`). */
 const generateBoth = () =>
-  generateSystemFilesOnBackends(FIXTURE, "api", { node: "api", elixir: "px" });
+  generateSystemFilesOnBackends(withPlurals(FIXTURE), "api", { node: "api", elixir: "px" });
 
 function findFile(files: Map<string, string>, pattern: RegExp): string {
   for (const [k, v] of files) if (pattern.test(k)) return v;
@@ -150,7 +151,7 @@ system VB {
 
 describe("optional response fields — single .nullish()", () => {
   it("an optional T? / VO[]? field is not double-nullished in the response DTO", async () => {
-    const files = await generateSystemFiles(OPT_FIXTURE);
+    const files = await generateSystemFiles(withPlurals(OPT_FIXTURE));
     const routes = findFile(files, /bill\.routes\.ts$/);
     expect(routes).not.toMatch(/\.nullish\(\)\.nullish\(\)/);
     // …and the optional fields are still nullable (single).

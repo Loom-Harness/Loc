@@ -98,3 +98,7 @@ system DomainFloorMessages {
     expect(api.accounts.getById(acct)).toThrow(404)
   }
 }
+
+language Domain {
+  term Account { plural: Accounts }
+}

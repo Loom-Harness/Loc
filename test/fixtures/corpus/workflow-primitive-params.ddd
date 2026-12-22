@@ -100,3 +100,8 @@ system WfPrimSys {
     expect(api.accounts.all().total).toBe(0)
   }
 }
+
+language Domain {
+  term Account { plural: Accounts }
+  term topUp { plural: topUps }
+}

@@ -1,3 +1,4 @@
+import { withPlurals } from "../_helpers/plurals.js";
 // `policy { deny [write] on <Agg> }` — the DENY-WINS carve-out (authorization
 // Phase 4).  Pins that every one of the five domain-logic backends renders the
 // deny sentinel to its native ALWAYS-FALSE query fragment — through the existing
@@ -47,7 +48,7 @@ const system = (platform: string) => `
 
 /** File contents keyed for per-backend robustness. */
 async function files(platform: string): Promise<Map<string, string>> {
-  return generateSystemFiles(system(platform));
+  return generateSystemFiles(withPlurals(system(platform)));
 }
 /** The first file whose path contains `needle`, with each scope-helper reference
  *  (drizzle `secretScope()`, Dapper `SecretScope.Where`) resolved to the predicate it holds. */
@@ -126,7 +127,7 @@ describe("policy deny write — drizzle non-relational shapes (embedded / docume
   `;
 
   it("guards the command load on all three non-relational shapes", async () => {
-    const out = await generateSystemFiles(shapesSystem);
+    const out = await generateSystemFiles(withPlurals(shapesSystem));
     const pick = (n: string) => [...out].find(([p]) => p.includes(n))?.[1] ?? "";
     // Embedded keeps queryable root columns → the same SQL existence pre-guard
     // the relational shape emits.
@@ -251,7 +252,7 @@ describe("policy deny write — MikroORM blob shapes (document / event-sourced)"
   `;
 
   it("answers not-found from the command load on both blob shapes", async () => {
-    const out = await generateSystemFiles(blobSystem);
+    const out = await generateSystemFiles(withPlurals(blobSystem));
     const doc = [...out].find(([p]) => p.includes("doc.repository"))?.[1] ?? "";
     const ledger = [...out].find(([p]) => p.includes("ledger.repository"))?.[1] ?? "";
     expect(doc).toContain("// policy { deny write on Doc } — no row is in write scope.");

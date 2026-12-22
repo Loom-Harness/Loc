@@ -1,3 +1,4 @@
+import { withPlurals } from "../_helpers/plurals.js";
 // Gate for D-REF-ADMISSION (docs/decisions).
 // Write-time reference admission census (docs/tenancy.md → "Reference
 // admission").
@@ -83,7 +84,7 @@ const PROBE: Record<Backend, { file: (agg: string) => RegExp; probe: string }> =
 };
 
 async function admittingAggregates(fixture: string): Promise<string[]> {
-  const loom = await buildLoomModel(corpusSourceFor(fixture, "node"));
+  const loom = await buildLoomModel(withPlurals(corpusSourceFor(fixture, "node")));
   return enrichedContexts(loom).flatMap((ctx) =>
     ctx.aggregates
       .filter((a) => !a.isAbstract && !aggregateIsEventSourced(a))
@@ -121,7 +122,7 @@ describe("reference admission census — every admitting save probes", () => {
         async () => {
           const aggs = await admittingAggregates(fixture);
           expectReach(`${fixture} admitting aggregates`, aggs.length, 1);
-          const emitted = await generateSystemFiles(corpusSourceFor(fixture, backend, persistence));
+          const emitted = await generateSystemFiles(withPlurals(corpusSourceFor(fixture, backend, persistence)));
           const files = backend === "python" ? splitPyRepositories(emitted) : emitted;
           for (const agg of aggs) {
             const hits = [...files.entries()].filter(([p]) =>
@@ -148,7 +149,7 @@ const FOREIGN_FIXTURES = [
 ] as const;
 
 async function foreignCheckingAggregates(fixture: string): Promise<string[]> {
-  const loom = await buildLoomModel(corpusSourceFor(fixture, "node"));
+  const loom = await buildLoomModel(withPlurals(corpusSourceFor(fixture, "node")));
   const ctxs = enrichedContexts(loom);
   const out = new Set<string>();
   for (const sys of loom.systems) {
@@ -184,7 +185,7 @@ describe("reference admission census — a reached foreign reference is probed o
       it(`${fixture} × ${label}: each checking repository spells the foreign probe`, async () => {
         const aggs = await foreignCheckingAggregates(fixture);
         expectReach(`${fixture} checking aggregates`, aggs.length, 1);
-        const files = await generateSystemFiles(corpusSourceFor(fixture, "node", persistence));
+        const files = await generateSystemFiles(withPlurals(corpusSourceFor(fixture, "node", persistence)));
         for (const agg of aggs) {
           const hits = [...files.entries()].filter(([p]) => PROBE.node.file(agg).test(`/${p}`));
           expect(hits.length, `${label}: no repository file for ${agg}`).toBe(1);

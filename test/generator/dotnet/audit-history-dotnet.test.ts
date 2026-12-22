@@ -1,3 +1,4 @@
+import { withPlurals } from "../../_helpers/plurals.js";
 // Entity history on .NET / ASP.NET + Mediator — the read side of the `audited`
 // trail (docs/audit.md).  The RUNTIME contract is proven by the behavioral leg
 // (`node run-dotnet.mjs audit-history audit-history-guarded` diffs the booted
@@ -46,7 +47,7 @@ const MASKED = `system S {
 }`;
 
 async function emit(src: string): Promise<Map<string, string>> {
-  return generateSystemFiles(src);
+  return generateSystemFiles(withPlurals(src));
 }
 
 const fileEndingWith = (files: Map<string, string>, suffix: string): string => {

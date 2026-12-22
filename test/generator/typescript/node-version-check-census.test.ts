@@ -1,3 +1,4 @@
+import { withPlurals } from "../../_helpers/plurals.js";
 // Census: on node, no write path decides on its own whether — or against which
 // version — its save is checked.  The decision is the `checksVersion` fact
 // (`src/ir/enrich/version-check.ts`); the emitters render it.
@@ -92,7 +93,7 @@ describe("node checksVersion census — emitted routes and saves", () => {
 
   it.each(NODE_CASES)("%s: every operation route renders its contract", async (id) => {
     const files = await generateCorpusCase(id, "node");
-    const loom = await buildLoomModel(corpusSourceFor(id, "node"));
+    const loom = await buildLoomModel(withPlurals(corpusSourceFor(id, "node")));
     let checked = 0;
     // The scaffolded surface: each api unit's routes read `If-Match` into the
     // handler's concurrency carrier, and the handler's dispatch function checks

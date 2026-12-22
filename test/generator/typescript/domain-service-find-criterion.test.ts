@@ -1,3 +1,4 @@
+import { withPlurals } from "../../_helpers/plurals.js";
 // A reading-tier domain service comparing `Repo.find(<Criterion>)` against
 // `null` (the single-row read over a key no `unique (…)` declares).  `??` binds looser than `===`, so the first-row read has
 // to be parenthesised whole: `(await …)[0] ?? null === null` is
@@ -23,7 +24,7 @@ system D {
 
 describe("typescript — Repo.find(<Criterion>) in a domain-service expression", () => {
   it("parenthesises the first-row read so a comparison applies to it", async () => {
-    const files = await generateSystemFiles(SRC);
+    const files = await generateSystemFiles(withPlurals(SRC));
     const services = [...files].find(([k]) => k.endsWith("n/accounts/services.ts"))?.[1] ?? "";
     expect(services).toContain(
       "return ((await accounts.runFindAllByByHolder(holder))[0] ?? null) === null;",

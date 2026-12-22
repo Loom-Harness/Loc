@@ -1,3 +1,4 @@
+import { withPlurals } from "../_helpers/plurals.js";
 // ---------------------------------------------------------------------------
 // The LANGUAGE-LAYER half of the page-emit-identity family.
 //
@@ -22,7 +23,7 @@ import { diagText } from "../_helpers/diagnostics.js";
 import { parseString } from "../_helpers/parse.js";
 
 async function irErrors(source: string, code: string): Promise<string[]> {
-  const { model } = await parseString(source, { validate: false });
+  const { model } = await parseString(withPlurals(source), { validate: false });
   return validateLoomModel(enrichLoomModel(lowerModel(model)))
     .filter((d) => d.severity === "error" && d.code === code)
     .map(diagText);
@@ -30,7 +31,7 @@ async function irErrors(source: string, code: string): Promise<string[]> {
 
 /** Langium-side (AST) diagnostics for a source, by code. */
 async function astErrors(source: string, code: string): Promise<string[]> {
-  const { doc } = await parseString(source);
+  const { doc } = await parseString(withPlurals(source));
   return (doc.diagnostics ?? []).filter((d) => d.severity === 1 && d.code === code).map(diagText);
 }
 
@@ -46,8 +47,6 @@ const PRELUDE = `
   api SalesApi has routes(of: Sales)
   storage pg { type: postgres }
   resource ordersState { for: Orders, kind: state, use: pg }
-
-language Domain { term Order { plural: Orders } }
 `;
 
 const TAIL = `
@@ -244,9 +243,7 @@ describe("loom.ui-page-slot-collision", () => {
         deployable api { platform: node, contexts: [Orders], dataSources: [ordersState], serves: ShopApi, port: 3000 }
         deployable web { platform: web design: mantine, targets: api, ui: App { Shop: api }, port: 3001 }
       }
-    
-language Domain { term Product { plural: Products } term Customer { plural: Customers } }
-`,
+    `,
       "loom.ui-page-slot-collision",
     );
     expect(errs).toEqual([]);

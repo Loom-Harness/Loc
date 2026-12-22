@@ -42,3 +42,7 @@ system DivProbe {
     port: 4000
   }
 }
+
+language Domain {
+  term Job { plural: Jobs }
+}

@@ -96,3 +96,7 @@ system Quartet {
   }
   deployable app { platform: flutter targets: api ui: MobileApp { Shop: api } port: 3006 auth: ui }
 }
+
+language Domain {
+  term Order { plural: Orders }
+}

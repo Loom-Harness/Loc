@@ -1,3 +1,4 @@
+import { withPlurals } from "../../_helpers/plurals.js";
 // React API-client coverage for the paged list read (payload-transport-layer.md,
 // P3b emission — React slice).  The paged `all` (the auto-findAll) emits a
 // `<Agg>Paged` response schema, adds 1-based `page`/`pageSize` to its query
@@ -27,7 +28,7 @@ const SRC = `
 `;
 
 async function apiModule(): Promise<string> {
-  const { model } = await parseString(withBackendSystem(SRC, "node").source, { validate: false });
+  const { model } = await parseString(withPlurals(withBackendSystem(SRC, "node").source), { validate: false });
   const enriched = enrichLoomModel(lowerModel(model));
   const ctx = enrichedContexts(enriched).find((c) => c.name === "Inventory")!;
   const agg = ctx.aggregates.find((a) => a.name === "Warehouse")!;

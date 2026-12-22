@@ -1,3 +1,4 @@
+import { withPlurals } from "../../_helpers/plurals.js";
 // F-007 — `criterion Assigned() of WorkOrder = this.technicianId != null`
 // emitted `ne(schema.workOrders.technicianId, null)`, and the generated project
 // failed `tsc`:
@@ -48,7 +49,7 @@ ${body}
 }
 
 async function repo(body: string): Promise<string> {
-  const files = await generateSystemFiles(system(body));
+  const files = await generateSystemFiles(withPlurals(system(body)));
   const src = files.get(REPO);
   expect(src, `${REPO} was not emitted — the fixture, not the assertion, is broken`).toBeDefined();
   return src!;

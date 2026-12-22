@@ -1,3 +1,4 @@
+import { withPlurals } from "../../_helpers/plurals.js";
 // Hono emission for the `when` canCommand gate (criterion.md, use site 2).
 //
 // The operation route evaluates the predicate against the loaded aggregate
@@ -22,11 +23,11 @@ const SRC = `
 `;
 
 async function emitted(): Promise<Map<string, string>> {
-  return generateBackendFiles(SRC, "node");
+  return generateBackendFiles(withPlurals(SRC), "node");
 }
 
 async function routes(): Promise<string> {
-  return nodeFile(await generateBackendFiles(SRC, "node"), "http/order.routes.ts")!;
+  return nodeFile(await generateBackendFiles(withPlurals(SRC), "node"), "http/order.routes.ts")!;
 }
 
 describe("hono routes — when canCommand gate", () => {
@@ -62,14 +63,14 @@ describe("hono routes — when canCommand gate", () => {
 
   it("an ungated operation emits no gate, can-route, or 409", async () => {
     const files = await generateBackendFiles(
-      `
+      withPlurals(`
         context Orders {
           aggregate Plain {
             note: string
             operation touch() { note := "x" }
           }
         }
-      `,
+      `),
       "node",
     );
     const r = nodeFile(files, "http/plain.routes.ts")!;

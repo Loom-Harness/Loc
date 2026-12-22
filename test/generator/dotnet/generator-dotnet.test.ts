@@ -1,3 +1,4 @@
+import { withPlurals } from "../../_helpers/plurals.js";
 import { readFileSync } from "node:fs";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -29,7 +30,7 @@ function salesFiles(options: { emitTrace?: boolean } = {}): Promise<Map<string, 
   const key = !!options.emitTrace;
   let hit = salesCache.get(key);
   if (!hit) {
-    hit = generateBackendFromSource(SALES, "dotnet", { emitTrace: key });
+    hit = generateBackendFromSource(withPlurals(SALES), "dotnet", { emitTrace: key });
     salesCache.set(key, hit);
   }
   return hit;
@@ -340,7 +341,7 @@ describe(".NET generator", () => {
   // binds a required query param `[BindRequired]`, so Swashbuckle publishes it
   // required, as node does (the 5-way OpenAPI parity gate compares them).
   it("marks a required read query param [BindRequired] (so Swashbuckle emits required:true)", async () => {
-    const files = await generateSystemFiles(`
+    const files = await generateSystemFiles(withPlurals(`
       system S {
         subdomain Sales {
           context Orders has handlers, getHandler(of: ByCode) {
@@ -353,9 +354,7 @@ describe(".NET generator", () => {
         resource st { for: Orders, kind: state, use: pg }
         deployable api { platform: dotnet  contexts: [Orders]  dataSources: [st]  serves: SalesApi  port: 8080 }
       }
-    
-language Domain { term Order { plural: Orders } }
-`);
+    `));
     const controller = dotnetFile(files, "api/Api/SalesApiRoutesController.cs")!;
     expect(controller).toContain("GetOrderByCode(");
     // `code` — a required filter. Without [BindRequired] a non-nullable string
@@ -387,7 +386,7 @@ language Domain { term Order { plural: Orders } }
     // aggregate's own private state natively — no setter widening (finding S10
     // fixed by construction).
     const files = await generateBackendFiles(
-      `
+      withPlurals(`
       context Sales {
         enum OrderStatus { Draft, Confirmed }
         aggregate Order {
@@ -399,9 +398,7 @@ language Domain { term Order { plural: Orders } }
           }
         }
       }
-    
-language Domain { term Order { plural: Orders } }
-`,
+    `),
       "dotnet",
     );
 
@@ -844,7 +841,7 @@ language Domain { term Order { plural: Orders } }
 
   it("emits a Mediator handler + controller for non-transactional workflow", async () => {
     const files = await generateBackendFiles(
-      `
+      withPlurals(`
       context Sales {
         enum OrderStatus { Draft, Confirmed }
         aggregate Customer {
@@ -876,9 +873,7 @@ language Domain { term Order { plural: Orders } }
         }
     }
       }
-    
-language Domain { term Customer { plural: Customers } term Order { plural: Orders } }
-`,
+    `),
       "dotnet",
     );
 
@@ -954,7 +949,7 @@ language Domain { term Customer { plural: Customers } term Order { plural: Order
     // the call fails with CS7036. Each omitted field gets its omission
     // value: an optional → null, a `= default` → the default literal.
     const files = await generateBackendFiles(
-      `
+      withPlurals(`
       context Support {
         aggregate Ticket {
           subject: string
@@ -967,9 +962,7 @@ language Domain { term Customer { plural: Customers } term Order { plural: Order
         }
     }
       }
-    
-language Domain { term Ticket { plural: Tickets } }
-`,
+    `),
       "dotnet",
     );
     const handler = dotnetFile(files, "Application/Workflows/OpenTicketHandler.cs")!;
@@ -985,7 +978,7 @@ language Domain { term Ticket { plural: Tickets } }
     // preconditions, calls its `<Op>Core` hook, re-asserts invariants), so a
     // workflow op-call is `order.Confirm()` — no injected handler, no dispatch.
     const files = await generateBackendFiles(
-      `
+      withPlurals(`
       context Sales {
         enum OrderStatus { Draft, Confirmed }
         aggregate Order {
@@ -1001,9 +994,7 @@ language Domain { term Ticket { plural: Tickets } }
         }
     }
       }
-    
-language Domain { term Order { plural: Orders } }
-`,
+    `),
       "dotnet",
     );
     const handler = dotnetFile(files, "Application/Workflows/PlaceAndConfirmHandler.cs")!;
@@ -1023,7 +1014,7 @@ language Domain { term Order { plural: Orders } }
     // so the handler calls `aggregate.AddLine(command.ProductId, ...)` with the
     // DOMAIN-typed command params — no wire `<Op><Agg>Request`, no HandleAsync.
     const files = await generateBackendFiles(
-      `
+      withPlurals(`
       context Sales {
         valueObject Cost {
           amount: decimal
@@ -1040,9 +1031,7 @@ language Domain { term Order { plural: Orders } }
           }
         }
       }
-    
-language Domain { term Order { plural: Orders } }
-`,
+    `),
       "dotnet",
     );
     const handler = dotnetFile(files, "Application/Orders/Commands/AddLineHandler.cs")!;
@@ -1064,7 +1053,7 @@ language Domain { term Order { plural: Orders } }
 
   it("workflow op-call to a parameterized extern calls the aggregate method with cmd-param args", async () => {
     const files = await generateBackendFiles(
-      `
+      withPlurals(`
       context Sales {
         aggregate Order {
           customerId: string
@@ -1082,9 +1071,7 @@ language Domain { term Order { plural: Orders } }
         }
     }
       }
-    
-language Domain { term Order { plural: Orders } }
-`,
+    `),
       "dotnet",
     );
     const handler = dotnetFile(files, "Application/Workflows/ChargeOrderHandler.cs")!;
@@ -1095,7 +1082,7 @@ language Domain { term Order { plural: Orders } }
 
   it("emits explicit IsolationLevel for transactional(level) workflows", async () => {
     const files = await generateBackendFiles(
-      `
+      withPlurals(`
       context T {
         aggregate Customer {
           name: string
@@ -1137,9 +1124,7 @@ language Domain { term Order { plural: Orders } }
         }
     }
       }
-    
-language Domain { term Customer { plural: Customers } }
-`,
+    `),
       "dotnet",
     );
     expect(dotnetFile(files, "Application/Workflows/SerHandler.cs")!).toMatch(
@@ -1223,9 +1208,7 @@ language Domain { term Customer { plural: Customers } }
           serves: none
 }
       }
-    
-language Domain { term Order { plural: Orders } }
-`;
+    `;
 
     const SRC_NO_AUTH = `
       system Acme {
@@ -1243,9 +1226,7 @@ language Domain { term Order { plural: Orders } }
           serves: none
 }
       }
-    
-language Domain { term Order { plural: Orders } }
-`;
+    `;
 
     it("emits Auth/* files when deployable opts in via `auth: required`", async () => {
       const files = await emitForAuthSystem(SRC_AUTH_REQUIRED);
@@ -1289,9 +1270,7 @@ language Domain { term Order { plural: Orders } }
         deployable api { platform: dotnet contexts: [Orders] port: 8080 auth: required   serves: none
 }
       }
-    
-language Domain { term Order { plural: Orders } }
-`;
+    `;
 
     // The verifier's registration and its claim projection (`sub` → id, a
     // dotted claim path, a string-array claim, an absent non-string array
@@ -1388,9 +1367,7 @@ language Domain { term Order { plural: Orders } }
         deployable api { platform: dotnet, contexts: [Orders], port: 8080, auth: required, serves: none
 }
       }
-    
-language Domain { term Order { plural: Orders } }
-`;
+    `;
 
     it("declares [ProducesResponseType(ProblemDetails, 403)] on guarded ops/workflows, not unguarded ones", async () => {
       const files = await emitForAuthSystem(SRC_GUARDED);
@@ -1528,9 +1505,7 @@ language Domain { term Order { plural: Orders } }
           serves: none
 }
       }
-    
-language Domain { term Order { plural: Orders } }
-`;
+    `;
 
     it("`requires` is hoisted OUT of the aggregate into the command handler", async () => {
       const files = await emitForAuthSystem(SRC_REQUIRES);
@@ -1603,7 +1578,7 @@ language Domain { term Order { plural: Orders } }
 
     it("skips the FluentValidation gate entirely when no aggregate has wire-translatable invariants", async () => {
       const files = await generateBackendFiles(
-        `
+        withPlurals(`
           context Plain {
             aggregate Note {
               title: string
@@ -1611,9 +1586,7 @@ language Domain { term Order { plural: Orders } }
               body:  string
             }
           }
-        
-language Domain { term Note { plural: Notes } }
-`,
+        `),
         "dotnet",
       );
       // No validator files.
@@ -1633,7 +1606,7 @@ language Domain { term Note { plural: Notes } }
 
     it("absorbs `string.matches(literal)` as `RuleFor(x => x.F).Matches(...)`", async () => {
       const files = await generateBackendFiles(
-        `
+        withPlurals(`
           context Auth {
             aggregate User {
               email: string
@@ -1642,9 +1615,7 @@ language Domain { term Note { plural: Notes } }
               create(email: string) { email := email }
             }
           }
-        
-language Domain { term User { plural: Users } }
-`,
+        `),
         "dotnet",
       );
       const v = dotnetFile(files, "Application/Users/Commands/CreateUserCommandValidator.cs")!;
@@ -1653,7 +1624,7 @@ language Domain { term User { plural: Users } }
 
     it("renders `matches` in domain code as `Regex.IsMatch`", async () => {
       const files = await generateBackendFiles(
-        `
+        withPlurals(`
           context Auth {
             aggregate User {
               email: string
@@ -1661,9 +1632,7 @@ language Domain { term User { plural: Users } }
               invariant email.matches("^[^@]+@.+$")
             }
           }
-        
-language Domain { term User { plural: Users } }
-`,
+        `),
         "dotnet",
       );
       const userClass = dotnetFile(files, "Domain/Users/User.cs")!;
@@ -1673,7 +1642,7 @@ language Domain { term User { plural: Users } }
 
     it("`private invariant` is skipped from FluentValidation but stays in domain", async () => {
       const files = await generateBackendFiles(
-        `
+        withPlurals(`
           context Acct {
             aggregate User {
               username: string
@@ -1681,9 +1650,7 @@ language Domain { term User { plural: Users } }
               private invariant username.length >= 3
             }
           }
-        
-language Domain { term User { plural: Users } }
-`,
+        `),
         "dotnet",
       );
       // No validator file for CreateUserCommand — the only rule is
@@ -1698,7 +1665,7 @@ language Domain { term User { plural: Users } }
 
     it("emits cross-field invariants as `RuleFor(x => x).Must(...)` with `.WithName`", async () => {
       const files = await generateBackendFiles(
-        `
+        withPlurals(`
           context Shop {
             aggregate Reservation {
               fromTime: int
@@ -1707,9 +1674,7 @@ language Domain { term User { plural: Users } }
               create(fromTime: int, toTime: int) { fromTime := fromTime  toTime := toTime }
             }
           }
-        
-language Domain { term Reservation { plural: Reservations } }
-`,
+        `),
         "dotnet",
       );
       const v = dotnetFile(
@@ -1735,7 +1700,7 @@ language Domain { term Reservation { plural: Reservations } }
     // repository filters with a subquery against the join entity instead, and
     // the criterion carries no `ToExpression()` query face.
     it("lowers `this.<refColl>.contains(param)` to a join-table subquery", async () => {
-      const files = await generateSystemFiles(`
+      const files = await generateSystemFiles(withPlurals(`
         system S {
           subdomain D {
             context Roster {
@@ -1756,9 +1721,7 @@ language Domain { term Reservation { plural: Reservations } }
           deployable api { platform: dotnet  contexts: [Roster]  dataSources: [st]  port: 8080   serves: none
 }
         }
-      
-language Domain { term Pokemon { plural: Pokemons } term Trainer { plural: Trainers } }
-`);
+      `));
       const read = [...files]
         .filter(([p]) => p.endsWith(".cs"))
         .map(([, s]) => s)

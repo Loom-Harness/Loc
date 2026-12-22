@@ -1,3 +1,4 @@
+import { withPlurals } from "../_helpers/plurals.js";
 // Node api-unit import census (rows 757/758 of the layout ruling): an api
 // unit holds the HTTP code of the contexts it exposes, and reaches them only
 // through their entry points — the command/query handlers, the dispatch and
@@ -71,7 +72,7 @@ async function scanCorpus(): Promise<Scan> {
     );
     let files: Map<string, string>;
     try {
-      files = await generateSystemFiles(src);
+      files = await generateSystemFiles(withPlurals(src));
     } catch {
       continue;
     }

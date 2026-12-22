@@ -197,3 +197,8 @@ system MaskedAudit {
     expect(empty.total).toBe(0)
   }
 }
+
+language Domain {
+  term Employee { plural: Employees }
+  term Review { plural: Reviews }
+}

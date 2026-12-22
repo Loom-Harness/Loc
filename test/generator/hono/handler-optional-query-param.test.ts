@@ -1,3 +1,4 @@
+import { withPlurals } from "../../_helpers/plurals.js";
 // An optional scalar handler param bound from the query string parses with the
 // inner type's query schema and may be absent — the same decode the required
 // param gets.  It fell through to `z.string()`, so `min: decimal?` reached the
@@ -28,7 +29,7 @@ system S {
 
 let routes: string;
 beforeAll(async () => {
-  routes = (await generateSystemFiles(SRC)).get("api/a/routes.ts") ?? "";
+  routes = (await generateSystemFiles(withPlurals(SRC))).get("api/a/routes.ts") ?? "";
 }, 120_000);
 
 describe("node: an optional query param decodes like the required one", () => {

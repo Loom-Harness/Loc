@@ -1,3 +1,4 @@
+import { withPlurals } from "../_helpers/plurals.js";
 // The paged envelope's page metadata is reachable from the DSL on EVERY
 // frontend (M-T1.3 Defect B).
 //
@@ -67,7 +68,7 @@ system S {
  *  Feliz ui), and a path guess that silently misses returns "" — which passes
  *  a `not.toContain` assertion for the wrong reason. */
 async function pageSource(framework: string, explicitPaged: boolean): Promise<string> {
-  const files = await generateSystemFiles(sys(framework, explicitPaged));
+  const files = await generateSystemFiles(withPlurals(sys(framework, explicitPaged)));
   const hit = [...files.entries()].find(
     ([p, src]) =>
       !p.includes("/e2e/") &&

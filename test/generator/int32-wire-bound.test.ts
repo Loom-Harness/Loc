@@ -1,3 +1,4 @@
+import { withPlurals } from "../_helpers/plurals.js";
 // A declared `int` is an `int4` COLUMN, and its wire form must say so.
 //
 // node and python published `{"type": "integer"}` with no bound and enforced
@@ -66,7 +67,7 @@ system S {
 `;
 
 async function file(platform: string, suffix: string): Promise<string> {
-  const files = await generateSystemFiles(src(platform));
+  const files = await generateSystemFiles(withPlurals(src(platform)));
   const key = [...files.keys()].find((k) => k.endsWith(suffix));
   expect(key, `${suffix} not emitted for ${platform}`).toBeDefined();
   return files.get(key as string) as string;

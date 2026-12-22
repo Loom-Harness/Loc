@@ -1,3 +1,4 @@
+import { withPlurals } from "../../_helpers/plurals.js";
 // A money / decimal value bound against a numeric column in a node (drizzle)
 // predicate.  Drizzle types a `numeric()` column — every money and decimal
 // field — as `string`, while the runtime value is a `Decimal` (money) or a
@@ -46,7 +47,7 @@ system Market {
 
 let files: Map<string, string>;
 beforeAll(async () => {
-  files = await generateSystemFiles(SRC);
+  files = await generateSystemFiles(withPlurals(SRC));
 }, 120_000);
 
 function repo(name: string): string {

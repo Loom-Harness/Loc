@@ -1,3 +1,4 @@
+import { withPlurals } from "../_helpers/plurals.js";
 // The routed-handler route contract, uniform across the five backends: a routed
 // `queryHandler` (hand-written `route GET … -> Ctx.Handler`, or the
 // `getHandler` + `getRoute` pair) answers
@@ -49,7 +50,7 @@ system S {
 `;
 
 async function file(platform: Platform, suffix: string): Promise<string> {
-  const files = await generateSystemFiles(src(platform));
+  const files = await generateSystemFiles(withPlurals(src(platform)));
   const key = dotnetPaths(files, suffix)[0];
   expect(key, `${suffix} not emitted for ${platform}`).toBeDefined();
   return files.get(key!)!;
@@ -73,7 +74,7 @@ describe("a routed `T?` entity return answers its miss as the find-absence 404",
   });
 
   it("a non-optional entity return carries no absence branch", async () => {
-    const files = await generateSystemFiles(`
+    const files = await generateSystemFiles(withPlurals(`
 system S {
   subdomain Sales {
     context Orders has handlers, getHandler(of: ByCode) {
@@ -86,7 +87,7 @@ system S {
   resource s { for: Orders, kind: state, use: pg }
   deployable d { platform: node, contexts: [Orders], dataSources: [s], serves: A, port: 5001 }
 }
-`);
+`));
     const routes = dotnetFile(files, "/a/routes.ts")!;
     expect(routes).not.toContain("__found");
   });

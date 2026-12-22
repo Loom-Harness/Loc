@@ -20,6 +20,6 @@ system R {
 }
 
 language Domain {
-  term Sweep { plural: Sweep }
-  term sweep { plural: sweep }
+  term Sweep { plural: Sweeps }
+  term sweep { plural: sweeps }
 }

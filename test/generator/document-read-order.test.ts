@@ -1,3 +1,4 @@
+import { withPlurals } from "../_helpers/plurals.js";
 import { describe, expect, it } from "vitest";
 import { generateSystemFilesPyRoles as generateSystemFiles } from "../_helpers/index.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
@@ -74,7 +75,7 @@ const fileEndingWith = (files: Map<string, string>, suffix: string): string => {
 
 describe("document whole-table read ordering — every backend", () => {
   it("node/drizzle orders the whole-table read by id", async () => {
-    const files = await generateSystemFiles(sourceFor("node"));
+    const files = await generateSystemFiles(withPlurals(sourceFor("node")));
     const repo = fileEndingWith(files, "c/thing.repository.ts");
     expect(repo).toContain(
       "const rows = await this.db.select().from(schema.things).orderBy(schema.things.id);",
@@ -85,7 +86,7 @@ describe("document whole-table read ordering — every backend", () => {
   });
 
   it("node/mikroorm orders the whole-table read by id", async () => {
-    const files = await generateSystemFiles(sourceFor("node { persistence: mikroorm }"));
+    const files = await generateSystemFiles(withPlurals(sourceFor("node { persistence: mikroorm }")));
     const repo = fileEndingWith(files, "c/thing.repository.ts");
     expect(repo).toContain('const rows = await em.find(ThingRow, {}, { orderBy: { id: "ASC" } });');
     expect(repo).not.toMatch(/em\.find\(ThingRow, \{\}\)/);
@@ -165,7 +166,7 @@ describe("document query-projection source read ordering", () => {
       "await _repo.ThingTitles(cancellationToken);",
     ],
   ])("%s reaches the projection through the repository, so the ordered read serves both", async (platform, repoSuffix, decl, callerSuffix, call) => {
-    const files = await generateSystemFiles(sourceFor(platform));
+    const files = await generateSystemFiles(withPlurals(sourceFor(platform)));
     expect(fileEndingWith(files, repoSuffix)).toContain(decl);
     expect(fileEndingWith(files, callerSuffix)).toContain(call);
   });

@@ -1,3 +1,4 @@
+import { withPlurals } from "../_helpers/plurals.js";
 // `unique (...)` → derived DB unique index (uniqueness-and-indexes.md §4).
 // The DB unique index is the enforcement contract (D-UNIQUE-DB-AUTHORITATIVE),
 // derived once in the shared MigrationsIR builder and rendered by every
@@ -37,7 +38,7 @@ const sqlOf = (files: Map<string, string>): string =>
 describe("unique (...) → Postgres unique index DDL", () => {
   it("derives a UNIQUE INDEX with the deterministic `<table>_<cols>_uq` name", async () => {
     const files = await generateSystemFiles(
-      nodeSystem(`aggregate Customer { email: string  name: string  unique (email) }`),
+      withPlurals(nodeSystem(`aggregate Customer { email: string  name: string  unique (email) }`)),
     );
     // Identifiers are quote-always in the DDL (audit A1); assert quote-agnostically.
     expect(sqlOf(files)).toMatch(/CREATE UNIQUE INDEX "?customers_email_uq"?/);
@@ -45,9 +46,9 @@ describe("unique (...) → Postgres unique index DDL", () => {
 
   it("derives a composite UNIQUE INDEX over the listed columns in order", async () => {
     const files = await generateSystemFiles(
-      nodeSystem(
+      withPlurals(nodeSystem(
         `aggregate Customer { tenantId: string  email: string  unique (tenantId, email) }`,
-      ),
+      )),
     );
     expect(sqlOf(files)).toMatch(/CREATE UNIQUE INDEX "?customers_tenant_id_email_uq"?/);
     expect(sqlOf(files)).toMatch(
@@ -57,9 +58,9 @@ describe("unique (...) → Postgres unique index DDL", () => {
 
   it("makes the index PARTIAL under softDeletable (re-create after soft-delete)", async () => {
     const files = await generateSystemFiles(
-      nodeSystem(
+      withPlurals(nodeSystem(
         `aggregate Customer is softDeletable has softDelete { email: string  unique (email) }`,
-      ),
+      )),
     );
     expect(sqlOf(files)).toMatch(
       /CREATE UNIQUE INDEX "?customers_email_uq"? ON \S+ \("?email"?\) WHERE is_deleted = false;/,
@@ -68,7 +69,7 @@ describe("unique (...) → Postgres unique index DDL", () => {
 
   it("emits no unique index when the aggregate declares no `unique` key", async () => {
     const files = await generateSystemFiles(
-      nodeSystem(`aggregate Customer { email: string  name: string }`),
+      withPlurals(nodeSystem(`aggregate Customer { email: string  name: string }`)),
     );
     expect(sqlOf(files)).not.toContain("_uq");
     expect(sqlOf(files)).not.toContain("CREATE UNIQUE INDEX");
@@ -96,9 +97,9 @@ const elixirSystem = (agg: string) => `
 describe("unique (...) → Ecto unique index", () => {
   it("emits a named unique index, partial under softDeletable", async () => {
     const files = await generateSystemFiles(
-      elixirSystem(
+      withPlurals(elixirSystem(
         `aggregate Customer is softDeletable has softDelete { email: string  unique (email) }`,
-      ),
+      )),
     );
     const migration = [...files.entries()].find(
       ([p]) => p.includes("priv/repo/migrations/") && p.endsWith("create_customers.exs"),
@@ -113,7 +114,7 @@ describe("unique (...) → Ecto unique index", () => {
 describe("unique (...) → Hono 23505 conflict mapping", () => {
   it("maps a PG unique_violation to 409 Conflict in the router's onError", async () => {
     const files = await generateSystemFiles(
-      nodeSystem(`aggregate Customer { email: string  unique (email) }`),
+      withPlurals(nodeSystem(`aggregate Customer { email: string  unique (email) }`)),
     );
     const routes = [...files.entries()].find(([p]) => p.endsWith("customer.routes.ts"))?.[1];
     expect(routes, "customer.routes.ts").toBeDefined();

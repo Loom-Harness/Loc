@@ -1,3 +1,4 @@
+import { withPlurals } from "../../_helpers/plurals.js";
 // TPH write paths must carry the `kind` discriminator (review-B D1).
 //
 // A TPH hierarchy shares ONE table.  Every READ a concrete repository emits is
@@ -30,7 +31,7 @@ import { generateSystemFiles } from "../../_helpers/index.js";
 // so every assertion below reads a project-relative path.  Same
 // disposition as the sibling `hono-tph-capability-filter.test.ts`.
 async function gen(contextSrc: string): Promise<Map<string, string>> {
-  const files = await generateSystemFiles(`
+  const files = await generateSystemFiles(withPlurals(`
     system Fleets {
       subdomain D {
         ${contextSrc}
@@ -45,7 +46,7 @@ async function gen(contextSrc: string): Promise<Map<string, string>> {
       serves: none
       }
     }
-  `);
+  `));
   return new Map([...files].map(([k, v]) => [k.replace(/^api\//, ""), v]));
 }
 

@@ -75,4 +75,8 @@ system ValueCollectionOpParam {
 
   }
 }
+language Domain {
+  term Provider { plural: Providers }
+  term grant { plural: grants }
+}
 // loom-test-source: test/fixtures/corpus/value-collection-op-param.ddd

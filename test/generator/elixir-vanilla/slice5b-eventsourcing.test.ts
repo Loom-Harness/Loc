@@ -1,3 +1,4 @@
+import { withPlurals } from "../../_helpers/plurals.js";
 // Gate for D-VANILLA-ES-HOME (docs/decisions).
 import { describe, expect, it } from "vitest";
 import { enrichLoomModel } from "../../../src/ir/enrich/enrichments.js";
@@ -60,7 +61,7 @@ system L {
 `;
 
 async function diagnostics() {
-  const { model } = await parseString(source(), { validate: false });
+  const { model } = await parseString(withPlurals(source()), { validate: false });
   return validateLoomModel(enrichLoomModel(lowerModel(model)));
 }
 
@@ -74,7 +75,7 @@ describe("vanilla — Slice P4.1 event-sourcing gate", () => {
 });
 
 describe("vanilla — Slice P4.2 event-sourcing emit", () => {
-  const files = () => generateSystemFiles(source());
+  const files = () => generateSystemFiles(withPlurals(source()));
   const get = (m: Map<string, string>, suffix: string) =>
     m.get([...m.keys()].find((k) => k.endsWith(suffix))!)!;
 
@@ -213,10 +214,8 @@ system L {
     port: 4000
   }
 }
-
-language Domain { term Account { plural: Accounts } }
 `;
-    const f = await generateSystemFiles(esCamel);
+    const f = await generateSystemFiles(withPlurals(esCamel));
     const ctl = get(f, "/account_controller.ex");
     // wireShape-driven serialize: camelCase JSON key, snake struct-field read.
     expect(ctl).toContain('"currentBalance" => record.current_balance');

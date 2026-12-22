@@ -1,3 +1,4 @@
+import { withPlurals } from "../../_helpers/plurals.js";
 // Generator coverage for paged repository reads (payload-transport-layer.md,
 // P3b emission, slice 1 — TS/Hono).  A `find all(): <Agg> paged` (and the
 // `findAllBy<Criterion>` a paged queryHandler's `Repo.run` reads) emits a
@@ -25,7 +26,7 @@ const SRC = `
 describe("typescript generator — paged reads (P3b)", () => {
   it("emits a paged repository method: count + limit/offset + wrapped return", async () => {
     const repo = nodeFile(
-      await generateBackendFiles(SRC, "node"),
+      await generateBackendFiles(withPlurals(SRC), "node"),
       "db/repositories/warehouse-repository.ts",
     )!;
 
@@ -62,7 +63,7 @@ describe("typescript generator — paged reads (P3b)", () => {
 
   it("threads the criterion into both the count and the page query", async () => {
     const repo = nodeFile(
-      await generateBackendFiles(SRC, "node"),
+      await generateBackendFiles(withPlurals(SRC), "node"),
       "db/repositories/warehouse-repository.ts",
     )!;
     expect(repo).toContain(
@@ -79,7 +80,7 @@ describe("typescript generator — paged reads (P3b)", () => {
   });
 
   it("emits a named <Agg>Paged response DTO + page/pageSize query + toWire mapping", async () => {
-    const all = await generateBackendFiles(SRC, "node");
+    const all = await generateBackendFiles(withPlurals(SRC), "node");
     const routes = nodeFile(all, "http/warehouse.routes.ts")!;
     const api = [...all].find(([k]) => k.endsWith("-api/routes.ts"))![1];
 

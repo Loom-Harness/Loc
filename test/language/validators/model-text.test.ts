@@ -1,3 +1,4 @@
+import { withPlurals } from "../../_helpers/plurals.js";
 // `label(…)` / `plural(…)` — the model-identity text intrinsics (i18n, #4448).
 //
 // One resolver (`src/language/model-text.ts`) serves the validator and the
@@ -39,7 +40,7 @@ system S {
 }`;
 
 async function codesOf(source: string): Promise<string[]> {
-  const { diagnostics } = await parseString(source);
+  const { diagnostics } = await parseString(withPlurals(source));
   return diagnostics
     .filter((d) => d.severity === 1)
     .map((d) => String(d.code ?? ""))
@@ -48,7 +49,7 @@ async function codesOf(source: string): Promise<string[]> {
 
 /** Every lowered `modelText` node in the first ui's first page body. */
 async function loweredOf(body: string): Promise<{ key: string; defaultText: string }[]> {
-  const loom = await buildLoomModel(SYSTEM(body));
+  const loom = await buildLoomModel(withPlurals(SYSTEM(body)));
   const out: { key: string; defaultText: string }[] = [];
   walkExprDeep(loom.systems[0]!.uis[0]!.pages[0]!.body, (e: ExprIR) => {
     if (e.kind === "modelText") out.push({ key: e.key, defaultText: e.defaultText });
@@ -106,7 +107,7 @@ describe("label(…) / plural(…) validation", () => {
       `Text { label(Task) }`,
       `context Other { aggregate Task has crud { x: string }  }`,
     );
-    const { diagnostics } = await parseString(both);
+    const { diagnostics } = await parseString(withPlurals(both));
     const hit = diagnostics.find((d) => d.code === "loom.model-text-unresolved");
     expect(hit?.message).toMatch(/ambiguous/);
   });

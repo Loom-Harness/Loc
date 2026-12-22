@@ -1,3 +1,4 @@
+import { withPlurals } from "../../_helpers/plurals.js";
 // Hono runtime for projection read models (projection.md, v1 slice 2).
 // Covers `host/projections.ts`: the pure fold handlers (load-or-allocate →
 // apply → upsert), the `projectionTee` dispatcher decorator, and the read
@@ -29,7 +30,7 @@ const SRC = `
 `;
 
 async function files(): Promise<Map<string, string>> {
-  return await generateBackendFiles(SRC, "node");
+  return await generateBackendFiles(withPlurals(SRC), "node");
 }
 
 describe("hono projection runtime", () => {

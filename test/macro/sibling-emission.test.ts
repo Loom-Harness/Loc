@@ -1,3 +1,4 @@
+import { withPlurals } from "../_helpers/plurals.js";
 // Sibling emission: an aggregate-hosted macro may emit declarations BESIDE its
 // host (into the host's context) through `ExpandContext.sibling`.  The
 // expander splices them override-by-name, expands each emitted aggregate's own
@@ -82,13 +83,11 @@ function contextOf(model: Model, name: string): BoundedContext {
 const SOURCE = `
 context C {
   aggregate Doc has ${NOTE} { title: string }
-}
-language Domain { term Doc { plural: Docs } }
-`;
+}`;
 
 describe("macro sibling emission", () => {
   it("splices siblings into the host's context and tags a marker host", async () => {
-    const { model, errors } = await parseString(SOURCE);
+    const { model, errors } = await parseString(withPlurals(SOURCE));
     expect(errors).toEqual([]);
     const ctx = contextOf(model, "C");
     const names = ctx.members.map((m) => (m as { name?: string }).name);
@@ -99,7 +98,7 @@ describe("macro sibling emission", () => {
   });
 
   it("expands an emitted aggregate's own `with` clause exactly once", async () => {
-    const { model } = await parseString(SOURCE);
+    const { model } = await parseString(withPlurals(SOURCE));
     const note = contextOf(model, "C").members.find(
       (m) => isAggregate(m) && m.name === "DocNote",
     ) as Aggregate;
@@ -110,13 +109,11 @@ describe("macro sibling emission", () => {
   });
 
   it("keeps an authored declaration over a sibling of the same name", async () => {
-    const { model, errors } = await parseString(`
+    const { model, errors } = await parseString(withPlurals(`
 context C {
   aggregate Doc has ${NOTE} { title: string }
   enum DocKind { Z }
-}
-language Domain { term Doc { plural: Docs } }
-`);
+}`));
     expect(errors).toEqual([]);
     const kinds = contextOf(model, "C").members.filter(
       (m) => isEnumDecl(m) && m.name === "DocKind",
@@ -126,7 +123,7 @@ language Domain { term Doc { plural: Docs } }
   });
 
   it("hands the macro the workspace facts", async () => {
-    const { model } = await parseString(`
+    const { model } = await parseString(withPlurals(`
 system S {
   user { id: string  tenantId: string }
   subdomain M {
@@ -136,20 +133,16 @@ system S {
       aggregate Doc has ${NOTE} { title: string }
     }
   }
-}
-language Domain { term Org { plural: Orgs } term Doc { plural: Docs } }
-`);
+}`));
     const names = contextOf(model, "C").members.map((m) => (m as { name?: string }).name);
     expect(names).toContain("DocOrgKind");
   });
 
   it("refuses a sibling from a host with no context around it", async () => {
-    const { model, diagnostics } = await parseString(`
+    const { model, diagnostics } = await parseString(withPlurals(`
 context C has ${CTX_SIBLING} {
   aggregate Doc { title: string }
-}
-language Domain { term Doc { plural: Docs } }
-`);
+}`));
     expect(diagnostics.map((d) => d.code)).toContain("loom.macro-escapes-host");
     expect([...AstUtils.streamAllContents(model)].some(isEnumDecl)).toBe(false);
   });
@@ -209,8 +202,6 @@ describe("unfold of a sibling-emitting marker macro", () => {
     title: string
   }
 }
-
-language Domain { term Doc { plural: Docs } }
 `;
     const { actions, uri } = await unfoldActions(source);
     expect(actions).toHaveLength(1);

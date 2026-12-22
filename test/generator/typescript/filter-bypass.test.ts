@@ -1,3 +1,4 @@
+import { withPlurals } from "../../_helpers/plurals.js";
 // node/Drizzle emission of the `ignoring` filter-bypass clause
 // (named-filter-bypass.md §11, Slice 2).  Drizzle has no global query filter,
 // so a capability `filter` is AND-ed into every root read as an explicit
@@ -43,7 +44,7 @@ const SRC = `
 
 let cache: Map<string, string> | undefined;
 async function repo(): Promise<string> {
-  cache ??= await generateSystemFiles(SRC);
+  cache ??= await generateSystemFiles(withPlurals(SRC));
   const k = [...cache.keys()].find((key) => key.endsWith("c/order.repository.ts"));
   expect(k, "c/order.repository.ts not emitted").toBeDefined();
   return cache.get(k!)!;
@@ -131,7 +132,7 @@ const PROJ_SRC = `
 describe("node/Drizzle projection `ignoring` emission", () => {
   let pcache: Map<string, string> | undefined;
   async function projRepo(): Promise<string> {
-    pcache ??= await generateSystemFiles(PROJ_SRC);
+    pcache ??= await generateSystemFiles(withPlurals(PROJ_SRC));
     const k = [...pcache.keys()].find((key) => key.endsWith("c/order.repository.ts"));
     expect(k, "c/order.repository.ts not emitted").toBeDefined();
     return pcache.get(k!)!;

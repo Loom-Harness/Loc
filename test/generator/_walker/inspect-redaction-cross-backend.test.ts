@@ -1,3 +1,4 @@
+import { withPlurals } from "../../_helpers/plurals.js";
 // Cross-backend redaction acceptance — one DSL source, three host
 // languages, one contract: a field tagged `sensitive(...)` MUST
 // render as the literal `<redacted>` inside the structural debug
@@ -74,7 +75,7 @@ const REDACTION_SOURCE = `
 
 /** REDACTION_SOURCE generated once per backend, each under its own directory. */
 const generateRedaction = () =>
-  generateSystemFilesOnBackends(REDACTION_SOURCE, "honoApi", {
+  generateSystemFilesOnBackends(withPlurals(REDACTION_SOURCE), "honoApi", {
     node: "honoApi",
     dotnet: "dotnetApi",
     elixir: "elixirApi",

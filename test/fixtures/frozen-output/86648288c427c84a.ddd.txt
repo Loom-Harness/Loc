@@ -17,3 +17,8 @@
     resource st { for: Rules, kind: state, use: pg }
     deployable api { platform: dotnet contexts: [Rules] dataSources: [st] serves: RA port: 5000 }
   }
+
+language Domain {
+  term AttributeDefinition { plural: AttributeDefinitions }
+  term RuleSet { plural: RuleSets }
+}

@@ -1,3 +1,4 @@
+import { withPlurals } from "../../_helpers/plurals.js";
 // A capability `filter` on an aggregate that participates in a TPH hierarchy.
 //
 // Three defects lived here, all one root cause — a subtype's inherited identity
@@ -36,7 +37,7 @@ async function gen(rawContextSrc: string): Promise<Map<string, string>> {
     /\bcontext\s+([A-Z]\w*)\s*\{/g,
     "context $1 has handlers {",
   );
-  const files = await generateSystemFiles(`
+  const files = await generateSystemFiles(withPlurals(`
     system Fleets {
       subdomain D {
         ${contextSrc}
@@ -50,7 +51,7 @@ async function gen(rawContextSrc: string): Promise<Map<string, string>> {
         port: 3000 serves: DApi
       }
     }
-  `);
+  `));
   return new Map([...files].map(([k, v]) => [k.replace(/^api\//, ""), v]));
 }
 
@@ -71,8 +72,6 @@ const hierarchy = (criterionBody: string): string => `
       payloadKg: int
     }
   }
-
-language Domain { term Vehicle { plural: Vehicles } term Car { plural: Cars } term Truck { plural: Trucks } }
 `;
 
 describe("TPH × capability filter (Hono/Drizzle)", () => {
@@ -107,7 +106,7 @@ describe("TPH × capability filter (Hono/Drizzle)", () => {
     // The tenancy shape: this is the one that produced 7 × TS2339, because a
     // principal filter never reifies to a criterion fn (no `currentUser` in a
     // module-level fn's scope) and therefore always inlines the table name.
-    const files = await generateSystemFiles(`
+    const files = await generateSystemFiles(withPlurals(`
       system Fleets {
         user { id: guid  tenantId: string }
         subdomain D {
@@ -141,9 +140,7 @@ describe("TPH × capability filter (Hono/Drizzle)", () => {
           tenant: user.tenantId
         }
       }
-    
-language Domain { term Org { plural: Orgs } term Vehicle { plural: Vehicles } term Car { plural: Cars } term Truck { plural: Trucks } }
-`);
+    `));
     for (const [file, table] of [
       ["d/db/repositories/car-repository.ts", "cars"],
       ["d/db/repositories/truck-repository.ts", "trucks"],

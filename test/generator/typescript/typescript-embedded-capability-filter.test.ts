@@ -1,3 +1,4 @@
+import { withPlurals } from "../../_helpers/plurals.js";
 import { describe, expect, it } from "vitest";
 import { scopeFn } from "../../_helpers/drizzle-scope.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
@@ -38,7 +39,7 @@ system EmbFilter {
 `;
 
 async function repo(src = SOURCE): Promise<string> {
-  const files = await generateSystemFiles(src);
+  const files = await generateSystemFiles(withPlurals(src));
   const key = [...files.keys()].find((k) => /\/wishlist\.repository\.ts$/i.test(k))!;
   expect(key, "Wishlist embedded repository not emitted").toBeDefined();
   return files.get(key!)!;
@@ -46,7 +47,7 @@ async function repo(src = SOURCE): Promise<string> {
 
 describe("node embedded capability filter (DEBT-02 slice 2)", () => {
   it("the capability predicate lives once, in the aggregate's scope helper", async () => {
-    const files = await generateSystemFiles(SOURCE);
+    const files = await generateSystemFiles(withPlurals(SOURCE));
     expect(scopeFn(files, "wishlistScope")).toContain("not(eq(schema.wishlists.archived, true))");
     expect(await repo()).not.toContain("archived, true");
   });
@@ -119,7 +120,7 @@ system EmbTenancy {
 `;
 
 async function principalRepo(): Promise<string> {
-  const files = await generateSystemFiles(PRINCIPAL_SOURCE);
+  const files = await generateSystemFiles(withPlurals(PRINCIPAL_SOURCE));
   const key = [...files.keys()].find((k) => /\/order\.repository\.ts$/i.test(k));
   expect(key, "Order embedded repository not emitted").toBeDefined();
   return files.get(key!)!;
@@ -127,7 +128,7 @@ async function principalRepo(): Promise<string> {
 
 describe("node embedded principal (tenancy) capability filter (DEBT-02 Slice A)", () => {
   it("the scope helper imports requireCurrentUser from the auth middleware; the repository does not", async () => {
-    const files = await generateSystemFiles(PRINCIPAL_SOURCE);
+    const files = await generateSystemFiles(withPlurals(PRINCIPAL_SOURCE));
     expect(nodeFile(files, "api/db/read-scopes.ts")).toContain(
       'import { requireCurrentUser } from "../platform/auth/middleware"',
     );
@@ -135,7 +136,7 @@ describe("node embedded principal (tenancy) capability filter (DEBT-02 Slice A)"
   });
 
   it("the principal predicate renders against the ambient accessor, inside the helper", async () => {
-    const files = await generateSystemFiles(PRINCIPAL_SOURCE);
+    const files = await generateSystemFiles(withPlurals(PRINCIPAL_SOURCE));
     expect(scopeFn(files, "orderScope")).toContain(
       "eq(schema.orders.tenantId, requireCurrentUser().tenantId)",
     );

@@ -1,3 +1,4 @@
+import { withPlurals } from "../../_helpers/plurals.js";
 // ---------------------------------------------------------------------------
 // F-024 / ledger F2-CFE-3 (feliz + flutter halves) — a `For` that SPLICES a
 // list may only do so where the slot IS a list.
@@ -55,7 +56,7 @@ function sys(platform: "feliz" | "flutter", body: string): string {
 const ITEM = `For { each: rows, o => Text { o.code } }`;
 
 async function emitted(platform: "feliz" | "flutter", body: string): Promise<string> {
-  const files = await generateSystemFiles(sys(platform, body));
+  const files = await generateSystemFiles(withPlurals(sys(platform, body)));
   const suffix = platform === "feliz" ? "src/App.fs" : "lib/pages/listing_page.dart";
   const hit = [...files].find(([p]) => p.endsWith(suffix));
   if (!hit) throw new Error(`no ${suffix} emitted; got ${[...files.keys()].join(", ")}`);

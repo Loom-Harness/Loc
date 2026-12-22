@@ -1,3 +1,4 @@
+import { withPlurals } from "../_helpers/plurals.js";
 // Cross-backend emission of a query-time projection `from <OtherProjection>`:
 // every backend reads the SOURCE folded projection's persisted `<Proj>Row`
 // read-model table (NOT an aggregate repository — a folded projection has none),
@@ -37,7 +38,7 @@ const src = (platform: string, select = "orderId = t.orderId, total = t.total") 
 `;
 
 async function allFiles(platform: string, select?: string): Promise<string> {
-  const files = await generateSystemFiles(src(platform, select));
+  const files = await generateSystemFiles(withPlurals(src(platform, select)));
   return [...files.values()].join("\n \n");
 }
 

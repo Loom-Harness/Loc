@@ -1,3 +1,4 @@
+import { withPlurals } from "../../_helpers/plurals.js";
 // Keyword-as-identifier completeness gate (M-T5.18 Track B).
 //
 // Loom's house rule is "never steal a domain word": every keyword the grammar
@@ -62,9 +63,7 @@ function grammarKeywords(): string[] {
  *  token as an identifier, not that the reference resolves). */
 const POSITIONS: Record<string, (k: string) => string> = {
   // aggregate/VO/event field name — `Property.name`
-  fieldName: (k) => `context C { aggregate A { ${k}: string } }
-language Domain { term A { plural: As } }
-`,
+  fieldName: (k) => `context C { aggregate A { ${k}: string } }`,
   // ...the SAME declaration, but not first in the body.  A member rule with a
   // trailing optional keyword clause (`FieldAccess`, the `TypeRef` union /
   // carrier suffixes, `check … message "…"`) swallows a following field NAMED
@@ -73,25 +72,15 @@ language Domain { term A { plural: As } }
   // admissible that is only admissible when it happens to come first
   // (pairwise finding F4; closed by `src/language/soft-keyword-colon-guard.ts`).
   // A word must be declarable ANYWHERE in the body, not just at the top of it.
-  fieldNameAfterField: (k) => `context C { aggregate A { title: string\n ${k}: string } }
-language Domain { term A { plural: As } }
-`,
+  fieldNameAfterField: (k) => `context C { aggregate A { title: string\n ${k}: string } }`,
   // operation parameter name — `Parameter` -> `LooseName`
-  paramName: (k) => `context C { aggregate A { name: string\n operation op(${k}: string) { } } }
-language Domain { term A { plural: As } }
-`,
+  paramName: (k) => `context C { aggregate A { name: string\n operation op(${k}: string) { } } }`,
   // member read after a dot — `MemberName`
-  memberAccess: (k) => `context C { aggregate A { name: string\n derived d: string = this.${k} } }
-language Domain { term A { plural: As } }
-`,
+  memberAccess: (k) => `context C { aggregate A { name: string\n derived d: string = this.${k} } }`,
   // bare identifier in expression position — `NameRefIdent`
-  nameRef: (k) => `context C { aggregate A { name: string\n derived d: string = ${k} } }
-language Domain { term A { plural: As } }
-`,
+  nameRef: (k) => `context C { aggregate A { name: string\n derived d: string = ${k} } }`,
   // assignment / call statement target — `LValueIdent`
-  lValue: (k) => `context C { aggregate A { name: string\n operation op() { ${k} := 1 } } }
-language Domain { term A { plural: As } }
-`,
+  lValue: (k) => `context C { aggregate A { name: string\n operation op() { ${k} := 1 } } }`,
   // page/component reactive state field name — `StateFieldName`
   stateField: (k) => `system S { ui U { page P { state { ${k}: string } } } }`,
   // migration rename/backfill target — the migration `ColumnStep`'s field slot.
@@ -103,9 +92,7 @@ language Domain { term A { plural: As } }
   // declare a field named `description` is not a guarantee if you can never
   // rename it, so this is a FLOOR position, not snapshot-only.
   migrationField: (k) =>
-    `context C { aggregate A { ${k}: string } }\nmigration "m" { A.${k} -> renamed }
-language Domain { term A { plural: As } }
-`,
+    `context C { aggregate A { ${k}: string } }\nmigration "m" { A.${k} -> renamed }`,
 };
 const POSITION_KEYS = Object.keys(POSITIONS).sort();
 
@@ -184,7 +171,7 @@ describe("keyword-as-identifier completeness (M-T5.18 Track B)", () => {
   let coverage: Record<string, string[]>;
 
   const parsesClean = async (src: string): Promise<boolean> => {
-    const doc = await parse(src);
+    const doc = await parse(withPlurals(src));
     return doc.parseResult.lexerErrors.length === 0 && doc.parseResult.parserErrors.length === 0;
   };
 
@@ -244,9 +231,7 @@ describe("keyword-as-identifier completeness (M-T5.18 Track B)", () => {
     // line) goes through `LValue`'s tail, not `MemberName`.
     const stmtBreaks: string[] = [];
     for (const k of slugs) {
-      const src = `context C { aggregate A { name: string\n operation op() { api.${k}.go() } } }
-language Domain { term A { plural: As } }
-`;
+      const src = `context C { aggregate A { name: string\n operation op() { api.${k}.go() } } }`;
       if (!(await parsesClean(src))) stmtBreaks.push(k);
     }
     expect(
@@ -254,7 +239,7 @@ language Domain { term A { plural: As } }
       `A plural-slug keyword does not parse as a call-statement segment (api.<slug>.<op>(…)). Admit it in LValueTail via PluralSlugKeyword: ${stmtBreaks.join(", ")}`,
     ).toEqual([]);
     // The e2e surface itself, not just the probe position.
-    const doc = await parse(`system S {
+    const doc = await parse(withPlurals(`system S {
       subdomain D { context C has handlers {
         aggregate Claim has crud { title: string }
       } }
@@ -267,9 +252,7 @@ language Domain { term A { plural: As } }
         api.claims.update(c, { title: "y" })
         expect(api.claims.getById(c).title).toBe("y")
       }
-    }
-language Domain { term Claim { plural: Claims } }
-`);
+    }`));
     expect(doc.parseResult.parserErrors.map((e) => e.message)).toEqual([]);
   });
 

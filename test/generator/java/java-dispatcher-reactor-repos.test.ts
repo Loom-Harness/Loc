@@ -1,3 +1,4 @@
+import { withPlurals } from "../../_helpers/plurals.js";
 // `<Ctx>Dispatcher` must declare + inject every repository the REACTOR bodies
 // it renders actually call.
 //
@@ -51,7 +52,7 @@ const FANOUT = `system S { subdomain D { context Community has handlers {
   deployable api { platform: java contexts: [Community] serves: A dataSources: [st] port: 8080 } }`;
 
 async function dispatcher(src: string): Promise<string> {
-  const files = await generateSystemFiles(src);
+  const files = await generateSystemFiles(withPlurals(src));
   const hit = [...files.entries()].find(([k]) => k.endsWith("Dispatcher.java"));
   expect(hit, "dispatcher not emitted").toBeDefined();
   return hit![1];

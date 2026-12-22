@@ -1,3 +1,4 @@
+import { withPlurals } from "../_helpers/plurals.js";
 // Cross-backend emission of a query-time projection `from <Workflow>`: every
 // backend reads the workflow's persisted saga-state store (NOT an aggregate
 // repository, which workflows don't have), applies the `where`, and projects
@@ -34,7 +35,7 @@ const src = (platform: string) => `
 `;
 
 async function allFiles(platform: string): Promise<string> {
-  const files = await generateSystemFiles(src(platform));
+  const files = await generateSystemFiles(withPlurals(src(platform)));
   return [...files.values()].join("\n \n");
 }
 

@@ -38,3 +38,9 @@ system Acme {
   deployable salesApi { platform: elixir design: coreComponents contexts: [Orders] dataSources: [ordersState] channels: [lifecycleBus] port: 3000  serves: none }
   deployable shipApi  { platform: elixir design: coreComponents contexts: [Shipping] dataSources: [shippingState] channels: [lifecycleBus] port: 3001  serves: none }
 }
+
+language Domain {
+  term Order { plural: Orders }
+  term Shipment { plural: Shipments }
+  term Fulfil { plural: Fulfils }
+}

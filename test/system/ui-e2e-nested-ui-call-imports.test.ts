@@ -1,3 +1,4 @@
+import { withPlurals } from "../_helpers/plurals.js";
 // The page objects a ui e2e spec imports are collected from every `ui.<x>`
 // call in the test body, at any depth.  A call nested in a statement block or
 // in an expression kind the collector did not list was missed, so the spec
@@ -31,7 +32,7 @@ ${body}
 `;
 
 async function specText(body: string): Promise<string> {
-  const files = await generateSystemFiles(src(body));
+  const files = await generateSystemFiles(withPlurals(src(body)));
   let out = "";
   for (const [p, c] of files) if (/\.spec\.ts$/.test(p) && /nested/i.test(c)) out += c;
   return out;

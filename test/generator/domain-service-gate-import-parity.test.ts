@@ -1,3 +1,4 @@
+import { withPlurals } from "../_helpers/plurals.js";
 // Cross-backend gate for row `F2-CB-C7-domainservice-in-requires-guard`.
 //
 // A `requires` authorization gate is HOISTED out of the operation body to the
@@ -105,14 +106,14 @@ const QUALIFIED_BY_IMPORT = [
 
 describe("domainService in a `requires` gate — cross-backend import parity", () => {
   it("elixir needs no import — the call leaf is fully qualified", async () => {
-    const files = await generateSystemFiles(SRC("elixir"));
+    const files = await generateSystemFiles(withPlurals(SRC("elixir")));
     const hit = [...files.values()].find((c) => c.includes("Domain.Services.Rules.fee("));
     expect(hit, "elixir should render the service call fully qualified").toBeDefined();
   });
 
   for (const row of QUALIFIED_BY_IMPORT) {
     it(`${row.platform} imports the domain service its gate calls`, async () => {
-      const files = await generateSystemFiles(SRC(row.platform));
+      const files = await generateSystemFiles(withPlurals(SRC(row.platform)));
       const host = bySuffix(files, row.file);
       // The gate site is reached — if this fails the fixture drifted, not the fix.
       expect(host, `${row.platform}: gate call site moved`).toContain(row.call);

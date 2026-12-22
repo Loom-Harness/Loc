@@ -1,3 +1,4 @@
+import { withPlurals } from "../_helpers/plurals.js";
 import { describe, expect, it } from "vitest";
 import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../src/ir/lower/lower.js";
@@ -41,7 +42,7 @@ system Mem {
 }`;
 
 async function diags(platform: string): Promise<LoomDiagnostic[]> {
-  const loom = enrichLoomModel(lowerModel(await parseValid(system(platform))));
+  const loom = enrichLoomModel(lowerModel(await parseValid(withPlurals(system(platform)))));
   const out: LoomDiagnostic[] = [];
   for (const sys of loom.systems) validateFrozenTargets(sys, out);
   return out.filter((d) => d.message.includes("tenant membership"));
@@ -49,7 +50,7 @@ async function diags(platform: string): Promise<LoomDiagnostic[]> {
 
 describe("a tenant membership on a frozen target", () => {
   it("is found by the plan", async () => {
-    const loom = enrichLoomModel(lowerModel(await parseValid(system("node"))));
+    const loom = enrichLoomModel(lowerModel(await parseValid(withPlurals(system("node")))));
     const plan = membershipRole(loom.systems[0]!);
     expect(plan?.aggregate.name).toBe("Member");
     expect(plan?.repository?.name).toBe("Members");
@@ -68,10 +69,10 @@ describe("a tenant membership on a frozen target", () => {
 
 describe("currentUser.role without a role claim", () => {
   it("types in a system with a membership aggregate and is refused without one", async () => {
-    await expect(parseValid(system("node"))).resolves.toBeDefined();
+    await expect(parseValid(withPlurals(system("node")))).resolves.toBeDefined();
     const without = system("node")
       .replace(" { membership using Member(manage: membersManage, profileReaders: Readers) }", "")
       .replace("sensitivity { pii }", "");
-    await expect(parseValid(without)).rejects.toThrow(/not a claim on the principal/);
+    await expect(parseValid(withPlurals(without))).rejects.toThrow(/not a claim on the principal/);
   });
 });

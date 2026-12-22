@@ -1,3 +1,4 @@
+import { withPlurals } from "../../_helpers/plurals.js";
 // Hono emit for a COMPUTED grouping key — the daily series
 // (`group by o.placedAt.startOfDay()`).
 //
@@ -38,7 +39,7 @@ const SRC = `
 const KEY_SQL = "sql`date_trunc('day', ${schema.orders.placedAt})`";
 
 async function routes(): Promise<string> {
-  const files = await generateBackendFiles(SRC, "node");
+  const files = await generateBackendFiles(withPlurals(SRC), "node");
   return files.get("host/query-projections.ts")!;
 }
 

@@ -1,3 +1,4 @@
+import { withPlurals } from "../_helpers/plurals.js";
 // A declared `create(…)`'s parameter list IS the create request contract on
 // every backend and every create surface the scaffold emits.
 //
@@ -56,7 +57,7 @@ function expectOnlyParams(schema: string, spell: (n: string) => string, label: s
 
 describe("the create request schema is the declared param list", () => {
   it("node — the zod request schema and the factory", async () => {
-    const files = await generateSystemFiles(withPlatform("node"));
+    const files = await generateSystemFiles(withPlurals(withPlatform("node")));
     const routes = file(files, "d/scheduling-api/appointment.routes.ts");
     expectOnlyParams(
       slice(
@@ -77,7 +78,7 @@ describe("the create request schema is the declared param list", () => {
   });
 
   it("react — the scaffolded create form and api client carry only the params", async () => {
-    const files = await generateSystemFiles(withPlatform("node", true));
+    const files = await generateSystemFiles(withPlurals(withPlatform("node", true)));
     const page = file(files, "web/src/pages/appointments/new.tsx");
     expect(page).not.toContain('label="Status"');
     expect(page).not.toContain("appointments-new-input-status");

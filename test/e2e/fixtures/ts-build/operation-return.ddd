@@ -25,5 +25,5 @@ context Shop {
 }
 
 language Domain {
-  term Order { plural: Order }
+  term Order { plural: Orders }
 }

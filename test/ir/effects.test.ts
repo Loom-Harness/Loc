@@ -1,3 +1,4 @@
+import { withPlurals } from "../_helpers/plurals.js";
 // Gate for D-CREATE-CALL-STYLE (docs/decisions).
 // The closed effect IR (`ir/types/effect-ir.ts`): what a workflow / handler
 // body does, derived from its lowered statements (`ir/util/effects.ts`).
@@ -41,9 +42,7 @@ function src(members: string): string {
       event Bumped { item: Item id }
       criterion Busy of Item = count > 10
       ${members}
-    }}}
-language Domain { term Item { plural: Items } }
-`;
+    }}}`;
 }
 
 function render(e: EffectIR): string {
@@ -93,7 +92,7 @@ function render(e: EffectIR): string {
 /** The first body in the context: a workflow's first create, else the first
  *  command handler. */
 async function firstBody(members: string): Promise<EffectBodyIR> {
-  const { model } = await parseString(src(members), { validate: false });
+  const { model } = await parseString(withPlurals(src(members)), { validate: false });
   const ctx = allContexts(lowerModel(model))[0]!;
   const body = ctx.workflows[0]?.creates[0] ?? ctx.commandHandlers?.[0];
   if (!body) throw new Error("fixture declares no workflow create or command handler");
@@ -107,7 +106,7 @@ async function expectEffects(members: string, expected: string[]): Promise<void>
 /** Like {@link expectEffects}, with the callees' declared effects resolved
  *  against the fixture's context. */
 async function expectResolvedEffects(members: string, expected: string[]): Promise<void> {
-  const { model } = await parseString(src(members), { validate: false });
+  const { model } = await parseString(withPlurals(src(members)), { validate: false });
   const ctx = allContexts(lowerModel(model))[0]!;
   const body = ctx.workflows[0]?.creates[0] ?? ctx.commandHandlers?.[0];
   if (!body) throw new Error("fixture declares no workflow create or command handler");
@@ -118,7 +117,7 @@ async function expectResolvedEffects(members: string, expected: string[]): Promi
 const IR_BACKSTOPS = new Set(["loom.unresolved-type", "loom.ir-ill-formed"]);
 
 async function codes(members: string): Promise<string[]> {
-  const { model, diagnostics } = await parseString(src(members), { validate: true });
+  const { model, diagnostics } = await parseString(withPlurals(src(members)), { validate: true });
   const ast = diagnostics
     .filter((d) => d.severity === 1)
     .map((d) => String(d.code ?? (d.data as { code?: string } | undefined)?.code ?? ""));
@@ -590,8 +589,8 @@ describe("workflow factory calls: positional and named are one create", () => {
   ] as const) {
     it(`refuses \`${call}\` with ${code}`, async () => {
       const { diagnostics } = await parseString(
-        src(`${POLL}
-      workflow W { create(n: string) { let x = ${call} } }`),
+        withPlurals(src(`${POLL}
+      workflow W { create(n: string) { let x = ${call} } }`)),
         { validate: true },
       );
       const hit = diagnostics.filter((d) => d.code === code);

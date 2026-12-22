@@ -1,3 +1,4 @@
+import { withPlurals } from "../_helpers/plurals.js";
 // A variant `match` over a `T?` subject is a presence check (D-ABSENCE-MODEL):
 // `T option` lowers to `T?`, so the `T` arm runs on present and `else` on
 // absent.  A `T?` has no tagged form at runtime, so a backend that probed a
@@ -47,7 +48,7 @@ const EXPECTED: Record<string, { file: string; line: string }> = {
 describe("match over a `T?` subject", () => {
   for (const [platform, { file, line }] of Object.entries(EXPECTED)) {
     it(`${platform}: validates and renders a presence check`, async () => {
-      const files = await generateSystemFiles(SOURCE(platform));
+      const files = await generateSystemFiles(withPlurals(SOURCE(platform)));
       const hitPath = dotnetPaths(files, file)[0];
       const hit = hitPath === undefined ? undefined : ([hitPath, files.get(hitPath)!] as const);
       expect(hit, `${platform}: no ${file}`).toBeDefined();

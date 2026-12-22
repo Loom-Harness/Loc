@@ -27,6 +27,6 @@ system R {
 }
 
 language Domain {
-  term Thing { plural: Thing }
-  term notify { plural: notify }
+  term Thing { plural: Things }
+  term notify { plural: notifies }
 }

@@ -1,0 +1,5 @@
+{
+  "title": "a model with no `language` block: routes, identifiers and the synthesised repository use the aggregate name as written",
+  "doc": "language",
+  "backends": ["node"]
+}

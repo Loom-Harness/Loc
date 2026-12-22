@@ -1,3 +1,4 @@
+import { withPlurals } from "../../_helpers/plurals.js";
 // Feliz mutations (v1: delete) — a `DestroyForm(of: X)` on a detail page emits a
 // delete button that DISPATCHES `Delete<Agg> id`; the mutation `Cmd` + navigate-
 // on-success live in `update`, over a `DELETE /api/<agg>/<id>` Api fn.  The
@@ -49,7 +50,7 @@ system Shop {
 `;
 
 async function appFs(source: string): Promise<string> {
-  const files = await generateSystemFiles(source);
+  const files = await generateSystemFiles(withPlurals(source));
   return [...files.entries()].find(([p]) => p.endsWith("src/App.fs"))![1];
 }
 
@@ -138,7 +139,7 @@ describe("feliz delete mutations", () => {
   // Reachability — the delete system must PARSE + VALIDATE cleanly
   // (generator tests bypass validateLoomModel; experience_gathered.md §22).
   it("validates cleanly through validateLoomModel", async () => {
-    const { errors } = await parseString(DELETE, { validate: true });
+    const { errors } = await parseString(withPlurals(DELETE), { validate: true });
     expect(errors).toEqual([]);
   });
 });

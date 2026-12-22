@@ -1,3 +1,4 @@
+import { withPlurals } from "../_helpers/plurals.js";
 // Model-identity dedupe census (i18n, #4448).
 //
 // A model fact — an aggregate's plural name, a field's label, an operation's
@@ -36,7 +37,7 @@ const STARTER = renderStarter({
 });
 
 async function starterFiles(): Promise<Map<string, string>> {
-  return await generateSystemFiles(STARTER);
+  return await generateSystemFiles(withPlurals(STARTER));
 }
 
 function jsonAt(files: Map<string, string>, suffix: string): Record<string, string> {
@@ -110,7 +111,7 @@ describe.each([
   let identity: [string, string][];
   beforeAll(async () => {
     files = await generateSystemFiles(
-      renderStarter({ name: "x", template: "crud", platform: "node", design, invocation: "ddd" }),
+      withPlurals(renderStarter({ name: "x", template: "crud", platform: "node", design, invocation: "ddd" })),
     );
     identity = Object.entries(jsonAt(files, "contracts/messages.en.json")).filter(([k]) =>
       isModelTextKey(k),

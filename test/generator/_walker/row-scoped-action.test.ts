@@ -1,3 +1,4 @@
+import { withPlurals } from "../../_helpers/plurals.js";
 // ---------------------------------------------------------------------------
 // A ROW-scoped `Action { o.<op> }` — inside a `Table` column or a `For` item —
 // renders on every frontend, and each row's button mutates THAT row.
@@ -29,9 +30,7 @@ const DOMAIN = `
   }
   api ShopApi has routes(of: S)
   storage db { type: postgres }
-  resource st { for: C, kind: state, use: db }
-language Domain { term Customer { plural: Customers } }
-`;
+  resource st { for: C, kind: state, use: db }`;
 
 const PAGES = `
     page Rows {
@@ -197,7 +196,7 @@ const missing = (src: string, wants: readonly (string | RegExp)[]): string[] =>
 describe("row-scoped Action — each row's button mutates its own row", () => {
   for (const cell of CELLS) {
     it(cell.id, async () => {
-      const files = await generateSystemFiles(systemFor(cell));
+      const files = await generateSystemFiles(withPlurals(systemFor(cell)));
       const rows = cell.page(files, "Rows");
       const items = cell.page(files, "Items");
       expect(rows.length, `${cell.id}: Rows page not emitted`).toBeGreaterThan(40);

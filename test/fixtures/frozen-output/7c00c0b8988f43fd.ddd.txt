@@ -27,3 +27,7 @@ system H {
     auth: required
   }
 }
+
+language Domain {
+  term WorkOrder { plural: WorkOrders }
+}

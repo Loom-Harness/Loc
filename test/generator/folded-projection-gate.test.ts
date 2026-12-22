@@ -1,3 +1,4 @@
+import { withPlurals } from "../_helpers/plurals.js";
 // The `requires` gate on a FOLDED (materialized) projection, on all five
 // backends — the read-model half of the projection gate.
 //
@@ -49,7 +50,7 @@ const system = (platform: string, gate: string) => `system Shop {
 const GATE = "requires currentUser.role == admin ";
 
 async function fileEndingWith(platform: string, gate: string, suffix: string): Promise<string> {
-  const files = await generateSystemFiles(system(platform, gate));
+  const files = await generateSystemFiles(withPlurals(system(platform, gate)));
   {
     const text = dotnetFile(files, suffix);
     if (text !== undefined) return text;

@@ -1,3 +1,4 @@
+import { withPlurals } from "../_helpers/plurals.js";
 // The LIST read's gate, on all five backends at once — because the
 // interesting property is that they AGREE, and for a long time they did not.
 //
@@ -51,7 +52,7 @@ async function fileEndingWith(
   suffix: string,
   gate = "",
 ): Promise<string> {
-  const files = await generateSystemFiles(system(platform, bare, gate));
+  const files = await generateSystemFiles(withPlurals(system(platform, bare, gate)));
   for (const [path, content] of files) if (path.endsWith(suffix)) return content;
   throw new Error(`no generated file ending with ${suffix} (platform ${platform})`);
 }

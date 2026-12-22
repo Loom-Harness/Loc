@@ -1,3 +1,4 @@
+import { withPlurals } from "../../_helpers/plurals.js";
 // A deployable mounts the derived REST surface of a hosted context only when an
 // api it serves covers the context's subdomain; the aggregates of any other
 // hosted context stay in its project and mount nothing.  A covered context's
@@ -37,7 +38,7 @@ system Shop {
 // Both deployables are frozen dotnet backends: they serve a `routes` api
 // through its derived surface, so the system is read as they see it.
 async function system(): Promise<SystemIR> {
-  const sys = (await buildLoomModel(SRC)).systems[0]! as unknown as SystemIR;
+  const sys = (await buildLoomModel(withPlurals(SRC))).systems[0]! as unknown as SystemIR;
   return { ...sys, apis: sys.apis.map(withScaffoldedApiDerived) };
 }
 

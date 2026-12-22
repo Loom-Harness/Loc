@@ -1,3 +1,4 @@
+import { withPlurals } from "../_helpers/plurals.js";
 // Gate for D-LIFECYCLE-VERB, D-URLSTYLE (docs/decisions).
 import { NodeFileSystem } from "langium/node";
 import { parseHelper } from "langium/test";
@@ -25,7 +26,7 @@ const parse = parseHelper<Model>(services.Ddd);
 async function parseModel(
   src: string,
 ): Promise<{ model: Model; errors: string[]; codes: (string | number | undefined)[] }> {
-  const doc = await parse(src, { validation: true });
+  const doc = await parse(withPlurals(src), { validation: true });
   const diags = doc.diagnostics ?? [];
   return {
     model: doc.parseResult.value,
@@ -68,8 +69,6 @@ ${members}
   }
   api SalesApi has routes(of: Sales)${apiBody}
 }
-
-language Domain { term Order { plural: Orders } }
 `;
 
 describe("urlStyle — grammar + lowering", () => {
@@ -151,9 +150,7 @@ describe("routeSlug — enrichment derivation", () => {
           operation cancel() { status := "x" }
         }
       }
-    
-language Domain { term Order { plural: Orders } }
-`);
+    `);
     // top-level contexts live under the enriched model's `contexts`, not systems
     const raw = enrichLoomModel(lowerModel(model));
     const agg = raw.contexts[0].aggregates.find((a) => a.name === "Order");
@@ -173,9 +170,7 @@ describe("urlStyle — conflict validation", () => {
         api SalesApi has routes(of: Sales) { urlStyle: resource }
         api SalesAlt has routes(of: Sales) { urlStyle: literal }
       }
-    
-language Domain { term Order { plural: Orders } }
-`);
+    `);
     expect(codes).toContain("loom.subdomain-conflicting-urlstyle");
   });
 
@@ -190,9 +185,7 @@ language Domain { term Order { plural: Orders } }
         api SalesApi has routes(of: Sales) { urlStyle: resource }
         api SalesAlt has routes(of: Sales) { urlStyle: resource }
       }
-    
-language Domain { term Order { plural: Orders } }
-`);
+    `);
     expect(codes).not.toContain("loom.subdomain-conflicting-urlstyle");
   });
 });

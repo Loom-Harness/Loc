@@ -1,3 +1,4 @@
+import { withPlurals } from "../_helpers/plurals.js";
 // A DIRECT-TABLE query-time projection (a whole-table or grouped aggregation)
 // reads the source table without going through the repository — that is the
 // point of the shape: the aggregation pushes down to SQL and materialises no
@@ -104,7 +105,7 @@ const tenancySystem = (platform: string) => `
 `;
 
 async function fileContaining(src: string, needle: string): Promise<string> {
-  const files = await generateSystemFiles(src);
+  const files = await generateSystemFiles(withPlurals(src));
   for (const [path, body] of files) {
     if (path.includes(needle)) return inlineDrizzleScope(files, inlineDapperScope(body));
   }

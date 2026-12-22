@@ -1,3 +1,4 @@
+import { withPlurals } from "../_helpers/plurals.js";
 // A TPH concrete's `X id[]` reference collection gets its join table in the
 // shared MigrationsIR (found while moving Dapper onto the chain, M-T2.17).
 //
@@ -34,7 +35,7 @@ system Tj {
 
 describe("TPH concrete reference collection → join table", () => {
   it("is created, its owner FK on the shared base table", async () => {
-    const files = await generateSystemFiles(SRC);
+    const files = await generateSystemFiles(withPlurals(SRC));
     const sql = [...files.entries()]
       .filter(([p]) => /^d\/(?:[^/]+\/Infrastructure|Host)\/Migrations\//.test(p))
       .map(([, c]) => c.replace(/""/g, '"'))

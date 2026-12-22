@@ -1,3 +1,4 @@
+import { withPlurals } from "../_helpers/plurals.js";
 // The e2e suite must only call routes the SAME compilation emits — Wave 4 F-003.
 //
 // The "no drift between layers" claim failing inside one `generate system` run,
@@ -80,7 +81,7 @@ async function codesFor(
   body: string,
   opts: { extra?: string; repo?: string } = {},
 ): Promise<string[]> {
-  const { model, errors } = await parseString(sys(orderDecl, body, opts));
+  const { model, errors } = await parseString(withPlurals(sys(orderDecl, body, opts)));
   expect(errors).toEqual([]);
   return validateLoomModel(toLoomModel(model))
     .filter((d) => d.severity === "error")
@@ -92,7 +93,7 @@ async function messagesFor(
   body: string,
   opts: { extra?: string; repo?: string } = {},
 ): Promise<string[]> {
-  const { model, errors } = await parseString(sys(orderDecl, body, opts));
+  const { model, errors } = await parseString(withPlurals(sys(orderDecl, body, opts)));
   expect(errors).toEqual([]);
   return validateLoomModel(toLoomModel(model))
     .filter((d) => d.severity === "error")
@@ -209,7 +210,7 @@ const uiSys = (orderDecl: string, body: string) => `
 `;
 
 async function uiCodesFor(orderDecl: string, body: string): Promise<string[]> {
-  const { model, errors } = await parseString(uiSys(orderDecl, body));
+  const { model, errors } = await parseString(withPlurals(uiSys(orderDecl, body)));
   expect(errors).toEqual([]);
   return validateLoomModel(toLoomModel(model))
     .filter((d) => d.severity === "error")

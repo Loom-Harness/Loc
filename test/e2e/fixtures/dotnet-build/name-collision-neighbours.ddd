@@ -95,6 +95,6 @@ context Tracking {
 }
 
 language Domain {
-  term Issue { plural: Issue }
-  term Comment { plural: Comment }
+  term Issue { plural: Issues }
+  term Comment { plural: Comments }
 }

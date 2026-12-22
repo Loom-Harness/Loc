@@ -1,3 +1,4 @@
+import { withPlurals } from "../_helpers/plurals.js";
 // The `test e2e` WORKFLOW ACCESSOR — `api.<wf>.run(…)` / `.instances()` /
 // `.instance(key)` (M-T5.36 §1, testability finding F5).
 //
@@ -75,15 +76,13 @@ const sys = (body: string, opts: { workflows?: string } = {}): string => `
       ${body}
     }
   }
-
-language Domain { term Order { plural: Orders } }
 `;
 
 const e2eOf = async (src: string): Promise<string> =>
-  (await generateSystemFiles(src)).get("e2e/Shop.e2e.test.ts")!;
+  (await generateSystemFiles(withPlurals(src))).get("e2e/Shop.e2e.test.ts")!;
 
 async function diagsFor(src: string): Promise<{ codes: string[]; messages: string[] }> {
-  const { model, errors } = await parseString(src);
+  const { model, errors } = await parseString(withPlurals(src));
   expect(errors).toEqual([]);
   const ds = validateLoomModel(toLoomModel(model)).filter((d) => d.severity === "error");
   return { codes: ds.map((d) => d.code ?? "<uncoded>"), messages: ds.map((d) => d.message) };
@@ -349,8 +348,6 @@ describe("e2e workflow accessor — precedence", () => {
       expect(a.id).toBe(a.id)
     }
   }
-
-language Domain { term Order { plural: Orders } }
 `;
 
   it("an aggregate slug still wins, so no existing call changes meaning", async () => {

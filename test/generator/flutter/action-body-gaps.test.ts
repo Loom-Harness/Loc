@@ -1,3 +1,4 @@
+import { withPlurals } from "../../_helpers/plurals.js";
 // The Flutter action-body gaps, from the EMITTER side (M-T1.32).
 //
 // `riverpod-emit.ts` had three `// TODO(flutter full-parity)` arms that fired
@@ -59,7 +60,7 @@ describe("flutter action-body gaps — the emitter no longer degrades silently",
           Order o    => { message := o.code }
           Rejected r => { message := r.reason }
         }`;
-    await expect(generateSystemFilesUnchecked(sys(body), WHY)).rejects.toThrow(
+    await expect(generateSystemFilesUnchecked(withPlurals(sys(body)), WHY)).rejects.toThrow(
       /internal: the Flutter Riverpod Notifier emitter cannot render a `match await` subject/,
     );
   });
@@ -69,7 +70,7 @@ describe("flutter action-body gaps — the emitter no longer degrades silently",
           Order o    => { message := o.code }
           Rejected r => { message := r.reason }
         }`;
-    const files = await generateSystemFilesUnchecked(sys(body), WHY);
+    const files = await generateSystemFilesUnchecked(withPlurals(sys(body)), WHY);
     const page = [...files.entries()].find(([k]) => k.endsWith("edit_page.dart"));
     expect(page, "no Edit page emitted").toBeDefined();
     const src = page![1];

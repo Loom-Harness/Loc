@@ -1,3 +1,4 @@
+import { withPlurals } from "../_helpers/plurals.js";
 // `handlers` prints the event-stream read of every event-sourced
 // aggregate that folds an event, and `routes` routes it at
 // `GET /<aggs>/{id}/events`.  The stream's behaviour is gated by the
@@ -32,7 +33,7 @@ const SRC = (extra = "") => `
 
 describe("handlers — the event-stream read", () => {
   it("prints the paged handler over the aggregate's repository", async () => {
-    const { model } = await parseString(SRC(), { validate: false });
+    const { model } = await parseString(withPlurals(SRC()), { validate: false });
     const h = [...AstUtils.streamAllContents(model)]
       .filter(isQueryHandler)
       .find((q) => q.name === "AccountEvents")!;
@@ -43,14 +44,14 @@ describe("handlers — the event-stream read", () => {
   });
 
   it("is routed by routes at GET /<aggs>/{id}/events", async () => {
-    const { model } = await parseString(SRC(), { validate: false });
+    const { model } = await parseString(withPlurals(SRC()), { validate: false });
     const api = [...AstUtils.streamAllContents(model)].find(isApi)!;
     const r = api.routes.filter((x) => x.target?.handler === "AccountEvents");
     expect(r.map((x) => `${x.method} ${x.path}`)).toEqual(["GET /accounts/{id}/events"]);
   });
 
   it("refuses an authored declaration of the handler's name", async () => {
-    const { errors } = await parseString(SRC("channel AccountEvents { carries: [Opened] }"));
+    const { errors } = await parseString(withPlurals(SRC("channel AccountEvents { carries: [Opened] }")));
     expect(errors.join("\n")).toContain("already declared there (channel");
   });
 });

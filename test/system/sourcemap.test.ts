@@ -1,3 +1,4 @@
+import { withPlurals } from "../_helpers/plurals.js";
 import { describe, expect, it } from "vitest";
 import { resolveToSource } from "../../src/ir/types/origin.js";
 import { toOriginRef, type WireOriginRef, type WireSourceRef } from "../../src/trace/resolve.js";
@@ -180,7 +181,7 @@ function flagOn(platform: string): Promise<Map<string, string>> {
   const backend = platform as Backend;
   let files = flagOnCache.get(backend);
   if (!files) {
-    files = generateSystemFiles(sourceOn(backend), { sourcemap: true });
+    files = generateSystemFiles(withPlurals(sourceOn(backend)), { sourcemap: true });
     flagOnCache.set(backend, files);
   }
   return files;
@@ -278,8 +279,8 @@ describe("debug/sourcemap.json", () => {
   it.each(
     BACKENDS,
   )("is absent by default, and output is otherwise byte-identical to a --sourcemap run (%s)", async (platform) => {
-    const withoutFlag = await generateSystemFiles(sourceOn(platform));
-    const { files: withFlag } = await generateSystemFilesWithSourceText(sourceOn(platform), {
+    const withoutFlag = await generateSystemFiles(withPlurals(sourceOn(platform)));
+    const { files: withFlag } = await generateSystemFilesWithSourceText(withPlurals(sourceOn(platform)), {
       sourcemap: true,
     });
 
@@ -357,7 +358,7 @@ describe("debug/sourcemap.json", () => {
   // the wire artifact stays version 1 (additive field) but at least one
   // region on the TS/Hono aggregate file now carries a real `targetCol`.
   it("carries targetCol on the node backend's confirm() RHS region — additive, version unchanged", async () => {
-    const files = await generateSystemFiles(SOURCE, { sourcemap: true });
+    const files = await generateSystemFiles(withPlurals(SOURCE), { sourcemap: true });
     const raw = files.get("debug/sourcemap.json")!;
     const map = JSON.parse(raw) as {
       version: number;
@@ -390,7 +391,7 @@ describe("debug/sourcemap.json", () => {
   // the two new kinds this test proves land a real targetCol region —
   // recomputed straight from the emitted content, the #1744 pattern.
   it("carries targetCol on an emit field expr and a precondition predicate (M17 slice 4 widening)", async () => {
-    const files = await generateSystemFiles(SOURCE, { sourcemap: true });
+    const files = await generateSystemFiles(withPlurals(SOURCE), { sourcemap: true });
     const raw = files.get("debug/sourcemap.json")!;
     const map = JSON.parse(raw) as {
       files: Record<
@@ -550,7 +551,7 @@ describe("debug/sourcemap.json", () => {
   // and its origin is the `macro` kind a scaffolded ui always carries,
   // resolving to a real `.ddd` span.
   it("react frontend maps page files under the ui name, each with a macro origin resolving to source", async () => {
-    const files = await generateSystemFiles(SOURCE, { sourcemap: true });
+    const files = await generateSystemFiles(withPlurals(SOURCE), { sourcemap: true });
     const raw = files.get("debug/sourcemap.json")!;
     const map = JSON.parse(raw) as {
       files: Record<string, { construct?: string; origin: WireOriginRef }[]>;
@@ -1294,7 +1295,7 @@ function decodeMappings(mappings: string): DecodedSegment[] {
 
 describe("Source Map v3 sidecars", () => {
   it("emits valid Source Map v3 sidecars for the node backend", async () => {
-    const { files, docPath: sourcePath } = await generateSystemFilesWithSourceText(SOURCE, {
+    const { files, docPath: sourcePath } = await generateSystemFilesWithSourceText(withPlurals(SOURCE), {
       sourcemap: true,
       // The full-map assertions below (index-aligned `sourcesContent`) are
       // about the opt-in shape; the default omits the inlined text — see
@@ -1390,7 +1391,7 @@ describe("Source Map v3 sidecars", () => {
   });
 
   it("without sourceTexts, flag-on emits no v3 sidecars (honest skip)", async () => {
-    const files = await generateSystemFiles(SOURCE, { sourcemap: true });
+    const files = await generateSystemFiles(withPlurals(SOURCE), { sourcemap: true });
 
     expect(dotnetHas(files, ".map")).toBe(false);
     for (const content of files.values()) {
@@ -1404,7 +1405,7 @@ describe("Source Map v3 sidecars", () => {
   // `.map` sidecar + trailing directive exactly like a Hono `.ts` file does,
   // with zero new code in the v3 loop itself.
   it("free-rides the v3 loop for a react .tsx page when both sourcemap and sourceTexts are passed", async () => {
-    const { files } = await generateSystemFilesWithSourceText(SOURCE, { sourcemap: true });
+    const { files } = await generateSystemFilesWithSourceText(withPlurals(SOURCE), { sourcemap: true });
 
     const tsxPath = "react_app/src/pages/orders/list.tsx";
     const mapPath = `${tsxPath}.map`;
@@ -1432,7 +1433,7 @@ describe("Source Map v3 sidecars", () => {
 
 describe("JSR-45 SMAP sidecars (java)", () => {
   it("emits a .smap sidecar for the java backend's Order.java naming the Loom stratum", async () => {
-    const { files } = await generateSystemFilesWithSourceText(sourceOn("java"), {
+    const { files } = await generateSystemFilesWithSourceText(withPlurals(sourceOn("java")), {
       sourcemap: true,
     });
 

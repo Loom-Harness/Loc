@@ -1,3 +1,4 @@
+import { withPlurals } from "../../_helpers/plurals.js";
 // A save a handler body runs inside a branch drains the saved aggregate's
 // provenance lineage into `provenance_records` in the same transaction, as the
 // aggregate's own operation route does.  The route `routes` writes for a
@@ -34,7 +35,7 @@ system Depot {
 
 describe("a handler save inside a branch drains its lineage", () => {
   it("the matched result's success arm saves and then records the lineage", async () => {
-    const files = await generateSystemFiles(SRC);
+    const files = await generateSystemFiles(withPlurals(SRC));
     const key = [...files.keys()].find((k) => k.endsWith("yard/dispatch.ts"));
     expect(key, "no dispatch module").toBeDefined();
     const src = files.get(key!)!;

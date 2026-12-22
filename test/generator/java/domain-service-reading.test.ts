@@ -1,3 +1,4 @@
+import { withPlurals } from "../../_helpers/plurals.js";
 // ---------------------------------------------------------------------------
 // Java backend — `reading`-tier `domainService` (domain-services.md rev. 4,
 // Slice 1).  A service whose body runs read-only repository queries
@@ -64,7 +65,7 @@ system Banking {
 const ROOT = "api/src/main/java/com/loom/api";
 
 async function files(): Promise<Map<string, string>> {
-  return generateSystemFiles(SRC);
+  return generateSystemFiles(withPlurals(SRC));
 }
 
 describe("java generator — reading-tier domainService", () => {

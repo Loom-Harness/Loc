@@ -1,3 +1,4 @@
+import { withPlurals } from "../../_helpers/plurals.js";
 // String tier — the defect is a column the schema never declares, which no
 // booted tier observes without the `tsc` leg: a retrieval `sort` path into a
 // value object renders the flattened column, and a whole `Money` its amount.
@@ -22,7 +23,7 @@ system S {
 
 describe("retrieval sort over flattened columns", () => {
   it("renders total_amount / addr_city / total_currency, never the unflattened head", async () => {
-    const files = await generateSystemFiles(SRC);
+    const files = await generateSystemFiles(withPlurals(SRC));
     const repo = [...files.entries()].find(([p]) => /invoice\.repository\.ts$/.test(p))![1];
     expect(repo).toContain(
       "orderBy(desc(schema.invoices.total_amount), asc(schema.invoices.addr_city), asc(schema.invoices.id))",

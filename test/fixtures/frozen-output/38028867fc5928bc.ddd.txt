@@ -454,3 +454,12 @@ testCase TC-003 verifies AC-003 {
     title: "Create a product and look it up by SKU"
     covers [ Catalog.Products.Product ]
 }
+
+language Domain {
+  term Product { plural: Products }
+  term Order { plural: Orders }
+  term OrderLine { plural: OrderLines }
+  term RevenueSnapshot { plural: RevenueSnapshots }
+  term placeOrder { plural: placeOrders }
+  term Customer { plural: Customers }
+}

@@ -1,3 +1,4 @@
+import { withPlurals } from "../../_helpers/plurals.js";
 // Generator coverage for `retrieval` (PR3): a context retrieval targeting
 // an aggregate emits a `run<Name>` repository method — `where` → Drizzle
 // predicate, `sort` → `.orderBy(asc/desc(col))`, call-site `page` →
@@ -22,7 +23,7 @@ const SRC = `
 
 describe("typescript generator — retrieval", () => {
   it("emits a runActiveInRegion method with where + sort + paging", async () => {
-    const repo = (await generateBackendFiles(SRC, "node")).get("sales/customer.repository.ts")!;
+    const repo = (await generateBackendFiles(withPlurals(SRC), "node")).get("sales/customer.repository.ts")!;
 
     // Method signature: retrieval params + optional page arg, returns array.
     expect(repo).toMatch(
@@ -48,11 +49,11 @@ describe("typescript generator — retrieval", () => {
   it("emits no run method for an aggregate with no retrieval", async () => {
     const repo = (
       await generateBackendFiles(
-        `
+        withPlurals(`
       context Sales {
         aggregate Order { total: decimal }
       }
-    `,
+    `),
         "node",
       )
     ).get("sales/order.repository.ts")!;
@@ -62,13 +63,13 @@ describe("typescript generator — retrieval", () => {
   it("emits a paging-only run for a where-only retrieval, ordered by id", async () => {
     const repo = (
       await generateBackendFiles(
-        `
+        withPlurals(`
       context Sales {
         aggregate Customer { active: bool }
         criterion ActiveCustomer of Customer = active == true
         retrieval AllActive of Customer = ActiveCustomer
       }
-    `,
+    `),
         "node",
       )
     ).get("sales/customer.repository.ts")!;
@@ -151,7 +152,7 @@ describe("typescript generator — retrieval loadPlan (whole/explicit parity)", 
     // helper rather than a weakened phase-⑦ assertion (M-T9.48).
     const repo = (
       await generateSystemFilesUnchecked(
-        LOADS_SRC,
+        withPlurals(LOADS_SRC),
         "explicit `loads:` is refused by loom.retrieval-loads-unsupported; that the " +
           "emitter still loads the WHOLE aggregate is the property under test",
       )

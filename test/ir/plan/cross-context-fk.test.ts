@@ -1,3 +1,4 @@
+import { withPlurals } from "../../_helpers/plurals.js";
 // The cross-context foreign-key decision (`src/ir/plan/cross-context-fk.ts`):
 // a reference into another context carries an FK exactly when the producer's
 // tables share the writer's database and the writer's target is live.
@@ -32,7 +33,7 @@ system R {
 `;
 
 async function setup() {
-  const loom = await buildLoomModel(SRC);
+  const loom = await buildLoomModel(withPlurals(SRC));
   const sys = loom.systems[0]!;
   const ctxs = enrichedContexts(loom);
   const ordering = ctxs.find((c) => c.name === "Ordering")!;
@@ -73,7 +74,7 @@ describe("cross-context foreign keys", () => {
       "deployable d { platform: node, contexts: [Catalog, Ordering]",
       "deployable d { platform: node, contexts: [Ordering, Catalog]",
     );
-    const files = await generateSystemFiles(reversed);
+    const files = await generateSystemFiles(withPlurals(reversed));
     const sql = [...files.entries()]
       .filter(([f]) => f.endsWith(".sql") && f.includes("/contexts/Ordering/"))
       .map(([, c]) => c)

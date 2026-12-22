@@ -139,8 +139,8 @@ system Helpdesk {
 }
 
 language Domain {
-  term Customer { plural: Customer }
-  term Agent { plural: Agent }
-  term Ticket { plural: Ticket }
-  term Comment { plural: Comment }
+  term Customer { plural: Customers }
+  term Agent { plural: Agents }
+  term Ticket { plural: Tickets }
+  term Comment { plural: Comments }
 }

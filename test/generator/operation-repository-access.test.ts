@@ -1,3 +1,4 @@
+import { withPlurals } from "../_helpers/plurals.js";
 // Cross-backend regression for `loom.repository-access-outside-workflow`
 // (the emitted-output half; the validator half is
 // `test/ir/member-repository-access.test.ts`).
@@ -111,7 +112,7 @@ describe("a repository read in an aggregate operation — the emission the gate 
     it(`${platform} emits a dangling identifier for the repository receiver`, async () => {
       const out = bySuffix(
         await generateSystemFilesUnchecked(
-          SRC(platform),
+          withPlurals(SRC(platform)),
           "the dangling repository emission loom.repository-access-outside-workflow stands in front of is the subject; the gate rejects this model by design",
         ),
         file,
@@ -127,7 +128,7 @@ describe("a repository read in an aggregate operation — the emission the gate 
   }
 
   it("phase ⑦ rejects the model, so none of that emission is reachable", async () => {
-    const { model, errors } = await parseString(SRC("node"));
+    const { model, errors } = await parseString(withPlurals(SRC("node")));
     expect(errors).toEqual([]); // phases ① + ④ are clean — this was the SILENT part
     const diags = validateLoomModel(enrichLoomModel(lowerModel(model)));
     const hit = diags.find((d) => d.code === "loom.repository-access-outside-workflow");
@@ -143,7 +144,7 @@ describe("a repository read in an aggregate operation — the emission the gate 
 
   it("the gate is platform-independent — it fires for every backend's system", async () => {
     for (const { platform } of BACKENDS) {
-      const { model } = await parseString(SRC(platform));
+      const { model } = await parseString(withPlurals(SRC(platform)));
       const diags = validateLoomModel(enrichLoomModel(lowerModel(model)));
       expect(
         diags.filter((d) => d.code === "loom.repository-access-outside-workflow"),

@@ -1,3 +1,4 @@
+import { withPlurals } from "../../_helpers/plurals.js";
 // Workflow own-state mutation (workflow.md, "handle = own-state mutation") on
 // Hono.  A `field := value` in a workflow `create`/`handle`/`on` body that
 // targets one of the workflow's OWN state fields writes onto the loaded
@@ -43,7 +44,7 @@ const SRC = (persistence: string) => `
 `;
 
 const workflows = async (persistence: string): Promise<string> =>
-  [...(await generateSystemFiles(SRC(persistence))).entries()].find(([k]) =>
+  [...(await generateSystemFiles(withPlurals(SRC(persistence)))).entries()].find(([k]) =>
     k.endsWith("/host/workflows.ts"),
   )?.[1] ?? "";
 

@@ -1,3 +1,4 @@
+import { withPlurals } from "../../_helpers/plurals.js";
 // M-T4.8 slice 3 — the Hono typed in-system api client.
 //
 // The client's whole value is that neither half can drift from the callee:
@@ -13,7 +14,7 @@ import { generateSystemFiles } from "../../_helpers/generate.js";
 import { nodeFile } from "../../_helpers/node-layout.js";
 
 async function emit(src: string) {
-  return generateSystemFiles(src);
+  return generateSystemFiles(withPlurals(src));
 }
 
 const SRC = `

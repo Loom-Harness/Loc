@@ -1,3 +1,4 @@
+import { withPlurals } from "../../_helpers/plurals.js";
 // Gate for D-REFCOLL-SET (docs/decisions).
 import { describe, expect, it } from "vitest";
 import { validateLoomModel } from "../../../src/ir/validate/validate.js";
@@ -28,7 +29,7 @@ const SRC = `
 
 describe("reference-collection join tables (TS/Hono)", () => {
   it("emits a join table per T id[] field with a composite PK (set semantics, no ordinal), off the owner row", async () => {
-    const schema = nodeFile(await generateBackendFiles(SRC, "node"), "db/schema.ts")!;
+    const schema = nodeFile(await generateBackendFiles(withPlurals(SRC), "node"), "db/schema.ts")!;
     expect(schema).toMatch(/rosterSchema\.table\("trainer_party"/);
     expect(schema).toMatch(/rosterSchema\.table\("trainer_caught"/);
     expect(schema).toMatch(/primaryKey\(\{ columns: \[table\.trainerId, table\.pokemonId\] \}\)/);
@@ -52,7 +53,7 @@ describe("reference-collection join tables (TS/Hono)", () => {
   });
 
   it("hydrates from the join table ordered by the target FK id and diff-syncs rows on save", async () => {
-    const repo = (await generateBackendFiles(SRC, "node")).get("roster/trainer.repository.ts")!;
+    const repo = (await generateBackendFiles(withPlurals(SRC), "node")).get("roster/trainer.repository.ts")!;
     // load: select target ids for the owner, ordered by the target FK id
     // (deterministic, content-addressed), branded back
     expect(repo).toMatch(
@@ -69,7 +70,7 @@ describe("reference-collection join tables (TS/Hono)", () => {
   });
 
   it("lowers this.<refColl>.contains(param) to a join-table subquery", async () => {
-    const repo = (await generateBackendFiles(SRC, "node")).get("roster/trainer.repository.ts")!;
+    const repo = (await generateBackendFiles(withPlurals(SRC), "node")).get("roster/trainer.repository.ts")!;
     expect(repo).toMatch(
       /inArray\(schema\.trainers\.id, this\.db\.select\(\{ id: schema\.trainerParty\.trainerId \}\)/,
     );
@@ -88,7 +89,7 @@ describe("reference-collection join tables (TS/Hono)", () => {
         }
       }
     `;
-    const ok = toLoomModel((await parseString(okSrc)).model);
+    const ok = toLoomModel((await parseString(withPlurals(okSrc))).model);
     expect(validateLoomModel(ok).filter((d) => d.severity === "error")).toEqual([]);
 
     const badSrc = `
@@ -102,7 +103,7 @@ describe("reference-collection join tables (TS/Hono)", () => {
         }
       }
     `;
-    const bad = toLoomModel((await parseString(badSrc)).model);
+    const bad = toLoomModel((await parseString(withPlurals(badSrc))).model);
     expect(
       validateLoomModel(bad).some((d) => d.severity === "error" && /not queryable/.test(d.message)),
     ).toBe(true);

@@ -20,5 +20,5 @@ context Listings {
 }
 
 language Domain {
-  term Ad { plural: Ad }
+  term Ad { plural: Ads }
 }

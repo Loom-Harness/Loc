@@ -1,3 +1,4 @@
+import { withPlurals } from "../../_helpers/plurals.js";
 // node/Hono emission of a query-time projection `from <Workflow>` — the read
 // goes to the workflow's saga-state table (`db.select().from(schema.<wf>)`), NOT
 // a (non-existent) workflow repository.  The `where` pushes to SQL; the `select`
@@ -33,7 +34,7 @@ const SRC = `
 
 let cache: Map<string, string> | undefined;
 async function routes(): Promise<string> {
-  cache ??= await generateSystemFiles(SRC);
+  cache ??= await generateSystemFiles(withPlurals(SRC));
   const k = [...cache.keys()].find((key) => key.endsWith("host/query-projections.ts"));
   expect(k, "query-projections.ts not emitted").toBeDefined();
   return cache.get(k!)!;

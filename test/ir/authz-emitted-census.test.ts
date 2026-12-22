@@ -1,3 +1,4 @@
+import { withPlurals } from "../_helpers/plurals.js";
 // M-T9.41 — the tenancy / authz / masking proof on EMITTED CODE.
 //
 // The engine and its rationale are in `authz-emitted-census.ts`; the pinned
@@ -268,7 +269,7 @@ async function loadCases(): Promise<Case[]> {
   const out: Case[] = [];
   for (const s of sources) {
     const model = await buildLoomModel(
-      s.tokenized.replaceAll("__PLATFORM__", platformSource("node")),
+      withPlurals(s.tokenized.replaceAll("__PLATFORM__", platformSource("node"))),
     );
     const c = {
       ...s,
@@ -298,17 +299,17 @@ function cell(c: Case, v: Variant): Promise<Cell> {
   if (hit) return hit;
   const made = (async (): Promise<Cell> => {
     const source = c.tokenized.replaceAll("__PLATFORM__", platformSource(clauseFor(v)));
-    const { model, errors } = await parseString(source);
+    const { model, errors } = await parseString(withPlurals(source));
     if (errors.length > 0) throw new Error(`${key}: parse errors\n${errors.join("\n")}`);
     const refused = validateLoomModel(enrichLoomModel(lowerModel(model)))
       .filter((d) => d.severity === "error")
       .map((d) => d.code ?? "?");
     if (refused.length > 0) return { refused };
     // Through the gated helper (phases ①/④/⑦ asserted), not the orchestrator.
-    const files = await generateSystemFiles(source);
+    const files = await generateSystemFiles(withPlurals(source));
     // The gates are this variant's own: a live host serves the scaffolded
     // handler surface, a frozen one the derived routes.
-    const gates = gateFacts(emittedModel(await buildLoomModel(source)));
+    const gates = gateFacts(emittedModel(await buildLoomModel(withPlurals(source))));
     return { files: v.backend === "python" ? splitPyRepositories(files) : files, gates };
   })();
   CELLS.set(key, made);

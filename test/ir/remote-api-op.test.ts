@@ -1,3 +1,4 @@
+import { withPlurals } from "../_helpers/plurals.js";
 // M-T4.8 slice 2 — the TYPED call surface over an in-system api binding.
 //
 // `orders.getOrderById(id)` resolves against the CALLEE's derived operation set
@@ -60,7 +61,7 @@ const TYPED_CALL = `        create(id: Order id) {
         }`;
 
 async function lower(source: string) {
-  const { model } = await parseString(source, { validate: false });
+  const { model } = await parseString(withPlurals(source), { validate: false });
   return enrichLoomModel(lowerModel(model));
 }
 

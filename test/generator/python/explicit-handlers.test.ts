@@ -1,3 +1,4 @@
+import { withPlurals } from "../../_helpers/plurals.js";
 // Python / FastAPI emission for the explicit application/transport layer
 // (`commandHandler` / `queryHandler` → `app/application/<name>.py`, and
 // `route <M> "<path>" -> <Ctx>.<Handler>` → one APIRouter per served api).
@@ -67,7 +68,7 @@ system Shop {
 
 describe("python — scaffolded handlers consume record params (M-T5.10)", () => {
   it("create handler flattens the command record into flat def params + reads cmd.<field>", async () => {
-    const m = await generateSystemFiles(SCAFFOLD_SRC);
+    const m = await generateSystemFiles(withPlurals(SCAFFOLD_SRC));
     const h = fileEndingWith(m, "app/application/create_order.py");
     // The `cmd: CreateOrderCommand` record is FLATTENED into its fields as flat
     // domain-typed def params (not a single `cmd` object param).
@@ -82,7 +83,7 @@ describe("python — scaffolded handlers consume record params (M-T5.10)", () =>
   });
 
   it("the router's <Handler>Body carries the SAME flat fields as the record (wire-invariant)", async () => {
-    const m = await generateSystemFiles(SCAFFOLD_SRC);
+    const m = await generateSystemFiles(withPlurals(SCAFFOLD_SRC));
     const ctrl = fileEndingWith(m, "app/http/sales_api_routes.py");
     // The command record's fields ARE the request body fields (byte-identical to
     // the flat-param form); Cost rides as its wire model CostModel.

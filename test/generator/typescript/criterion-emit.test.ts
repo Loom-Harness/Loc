@@ -1,3 +1,4 @@
+import { withPlurals } from "../../_helpers/plurals.js";
 // Generator coverage for `criterion`: a criterion composed of other criteria
 // (`ActiveCustomer && InRegion(r)`) flows through the existing where→Drizzle
 // path, producing the same query the equivalent inline predicate does — no
@@ -27,7 +28,7 @@ const SRC = `
 
 describe("typescript generator — criterion", () => {
   it("lowers a criterion-composed read to the same Drizzle where as the inline one", async () => {
-    const files = await generateBackendFiles(SRC, "node");
+    const files = await generateBackendFiles(withPlurals(SRC), "node");
     const repo = nodeFile(files, "db/repositories/customer-repository.ts")!;
     const expected = "and(eq(schema.customers.active, true), eq(schema.customers.region, r))";
     // Both the composed and the inline criterion reify to the same predicate…

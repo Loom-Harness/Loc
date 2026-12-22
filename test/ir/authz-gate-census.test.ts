@@ -1,3 +1,4 @@
+import { withPlurals } from "../_helpers/plurals.js";
 // AUTHORIZATION-GATE CENSUS (M-T9.28 slice 2) — every emitted gate has a
 // caller that must be REFUSED, or a reasoned pin.
 //
@@ -123,7 +124,7 @@ const MODELS = new Map<string, Promise<LoomModel>>();
 function modelOf(source: string): Promise<LoomModel> {
   const hit = MODELS.get(source);
   if (hit) return hit;
-  const built = buildLoomModel(source);
+  const built = buildLoomModel(withPlurals(source));
   MODELS.set(source, built);
   return built;
 }
@@ -757,8 +758,6 @@ system Mut {
     auth: required
   }
 }
-
-language Domain { term Widget { plural: Widgets } }
 `;
 
 const MUT_CASE = { key: "mutation/widget", file: "(inline)" };
@@ -895,8 +894,6 @@ system MutHandler {
     auth: required
   }
 }
-
-language Domain { term Widget { plural: Widgets } term Gadget { plural: Gadgets } }
 `;
 
 describe("authz gate census — routed handler reads", () => {

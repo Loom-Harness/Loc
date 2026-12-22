@@ -1,3 +1,4 @@
+import { withPlurals } from "../_helpers/plurals.js";
 // The `startsWith` PREFIX-MATCH filter operator, per backend
 // (`https://github.com/Loom-Harness/Loc/blob/cadbe3ba12fb833565704cb9d628c8f41b2090a8/docs/old/proposals/tenancy-authorization-final-surface.md` decision 2 — the
 // one genuinely-new operator the reconciled tenancy surface asks for; catalogue
@@ -65,13 +66,13 @@ system Tree {
  *  predicate shape, not about which file it landed in (that differs per
  *  backend and is pinned by each backend's own emitter tests). */
 async function emitAll(platform: string, extra = ""): Promise<string> {
-  const files = await generateSystemFiles(src(platform, extra));
+  const files = await generateSystemFiles(withPlurals(src(platform, extra)));
   return [...files.values()].join("\n");
 }
 
 describe("startsWith — the queryable prefix-match operator", () => {
   it("is accepted in both queryable positions (no `not-queryable` diagnostic)", async () => {
-    const { errors } = await parseString(src("node"));
+    const { errors } = await parseString(withPlurals(src("node")));
     expect(errors).toEqual([]);
   });
 
@@ -117,7 +118,7 @@ system Trimmed {
 `;
 
   it("generates instead of crashing, and emits the Postgres form", async () => {
-    const files = await generateSystemFiles(trimSrc);
+    const files = await generateSystemFiles(withPlurals(trimSrc));
     expect([...files.values()].join("\n")).toContain("btrim(path) = 'root'");
   });
 });

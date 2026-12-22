@@ -1,3 +1,4 @@
+import { withPlurals } from "../../_helpers/plurals.js";
 // A workflow that calls a provenanced operation on a row it saves INSIDE a
 // block — a `for-each` iteration, an `if let` branch — must drain that row's
 // lineage into `provenance_records` where the binding is still in scope, right
@@ -50,7 +51,7 @@ system OrderingSystem {
 }`;
 
 async function workflowsTs(): Promise<string> {
-  const files = await generateSystemFiles(model);
+  const files = await generateSystemFiles(withPlurals(model));
   const key = [...files.keys()].find((k) => k.endsWith("host/workflows.ts"));
   expect(key, "host/workflows.ts emitted").toBeDefined();
   return files.get(key!)!;

@@ -1,0 +1,36 @@
+// Declares plurals for a `.ddd` source a test composes from fragments.
+//
+// Generated names never inflect by rule: without a `language` term an
+// aggregate is exposed under its name as written.  A test whose subject is not
+// naming wraps the finished source here, so its model declares the plurals the
+// way a user's model does — nothing is installed behind the compiler's back.
+// A test about naming writes its terms by hand instead.
+// `test/system/with-plurals-ratchet.test.ts` pins the users.
+
+/** The regular English plural of a declaration name. */
+export function regularPlural(name: string): string {
+  if (/[^aeiou]y$|^y$/.test(name)) return `${name.slice(0, -1)}ies`;
+  return /(s|x|z|ch|sh)$/.test(name) ? `${name}es` : `${name}s`;
+}
+
+const DECL = /\b(?:aggregate|entity|workflow|projection)\s+([A-Z]\w*)/g;
+const DECLARED = /\bterm\s+([A-Z]\w*)/g;
+/** Strings and comments, matched together so a `//` inside a string is text. */
+const STRING_OR_COMMENT = /"(?:[^"\\\n]|\\.)*"|\/\/[^\n]*|\/\*[\s\S]*?\*\//g;
+
+/** `source` with a `language` block appended for every aggregate, part,
+ *  workflow and projection it declares and has no term for.  Appended at the
+ *  end, so the line numbers of the model do not move. */
+export function withPlurals(source: string): string {
+  const bare = source.replace(STRING_OR_COMMENT, (m) => (m.startsWith('"') ? '""' : ""));
+  const declared = new Set([...bare.matchAll(DECLARED)].map((m) => m[1]));
+  const names = [...new Set([...bare.matchAll(DECL)].map((m) => m[1]!))].filter(
+    (n) => !declared.has(n),
+  );
+  if (names.length === 0) return source;
+  const terms = names.map((n) => `term ${n} { plural: ${regularPlural(n)} }`).join(" ");
+  // A trailing `// loom-test-source:` marker has to stay the last line.
+  const marker = /\n\/\/ loom-test-source: \S+\s*$/.exec(source)?.[0] ?? "";
+  const body = source.slice(0, source.length - marker.length);
+  return `${body}\nlanguage Domain { ${terms} }\n${marker.slice(1)}`;
+}

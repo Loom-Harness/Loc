@@ -1,3 +1,4 @@
+import { withPlurals } from "../_helpers/plurals.js";
 // An UNSORTED criterion read — `Reqs.find(ByUnit(code))` (the first match, read
 // as the list retrieval with limit 1) and `Reqs.all(ByUnit(code))` — reads in
 // `id` order on every backend.  Left to the database's physical order, two
@@ -31,7 +32,7 @@ system O {
 `;
 
 async function fileOf(platform: string, suffix: string): Promise<string> {
-  const files = await generateSystemFiles(src(platform));
+  const files = await generateSystemFiles(withPlurals(src(platform)));
   const hit = [...files.entries()].find(([k]) => k.endsWith(suffix));
   expect(hit, `${platform}: no file ending ${suffix}`).toBeDefined();
   return hit![1];

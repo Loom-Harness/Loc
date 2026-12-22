@@ -1,3 +1,4 @@
+import { withPlurals } from "../../_helpers/plurals.js";
 // Render fidelity: the Spring controller's mappings AND their OpenAPI
 // `@ApiResponse` annotations render EXACTLY the derived surface.
 //
@@ -124,9 +125,9 @@ function derivedKeys(model: LoomModel): string[] {
 
 describe("java render fidelity — mappings + @ApiResponse render exactly the derived surface", () => {
   it("the annotations publish exactly the derived paths with exactly op.errorStatuses", async () => {
-    const model = await buildLoomModel(SOURCE);
+    const model = await buildLoomModel(withPlurals(SOURCE));
     const derived = deriveContextOperations(ordersContext(model));
-    const published = scrapeDocumentedRoutes(await generateSystemFiles(SOURCE));
+    const published = scrapeDocumentedRoutes(await generateSystemFiles(withPlurals(SOURCE)));
     expect(published.size, "scraped no routes — the scraper is stale").toBeGreaterThan(0);
     for (const op of derived) {
       const k = key({ method: op.method, path: op.path });
@@ -166,7 +167,7 @@ system P {
     // generic DELETE for it, so the two halves agree instead of one shipping a
     // route the other says cannot exist.
     const files = await generateSystemFilesUnchecked(
-      src,
+      withPlurals(src),
       "a named-only destroy is refused by loom.named-lifecycle-dropped; the " +
         "emitter's behaviour under that refusal is exactly what this pins",
     );

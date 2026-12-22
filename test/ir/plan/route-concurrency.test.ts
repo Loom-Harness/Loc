@@ -1,3 +1,4 @@
+import { withPlurals } from "../../_helpers/plurals.js";
 // `routeConcurrency` / `handlerConcurrency`: which explicit routes read
 // `If-Match` and send an `ETag`, decided by the handler's shape alone.
 
@@ -37,7 +38,7 @@ const SOURCE = (aggregateHeader: string): string => `system S {
 }`;
 
 async function facts(aggregateHeader: string) {
-  const loom = await buildLoomModel(SOURCE(aggregateHeader));
+  const loom = await buildLoomModel(withPlurals(SOURCE(aggregateHeader)));
   const ctx = enrichedContexts(loom)[0]!;
   const api = loom.systems[0]!.apis[0]!;
   return api.routes.map((route) => {
@@ -76,7 +77,7 @@ describe("route concurrency plan fact", () => {
   });
 
   it("the fact follows the aggregate's own version capability", async () => {
-    const loom = await buildLoomModel(SOURCE("has crud"));
+    const loom = await buildLoomModel(withPlurals(SOURCE("has crud")));
     const ctx = enrichedContexts(loom)[0]!;
     const answered = (ctx.commandHandlers ?? []).some((h) => handlerConcurrency(ctx, h));
     expect(answered).toBe(aggregateIsVersioned(ctx.aggregates[0]!));

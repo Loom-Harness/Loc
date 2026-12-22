@@ -73,3 +73,11 @@ system TenantSource {
     expect(api.notes.getById(n)).toThrow(404)
   }
 }
+
+language Domain {
+  term Org { plural: Orgs }
+  term Note { plural: Notes }
+  term Member { plural: Members }
+  term MemberErasure { plural: MemberErasures }
+  term MemberEraseEverywhere { plural: MemberEraseEverywheres }
+}

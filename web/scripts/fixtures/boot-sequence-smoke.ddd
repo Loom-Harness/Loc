@@ -83,9 +83,9 @@ system BootSmoke {
 }
 
 language Domain {
-  term Product { plural: Product }
-  term Notice { plural: Notice }
-  term Beat { plural: Beat }
-  term Notify { plural: Notify }
-  term Pulse { plural: Pulse }
+  term Product { plural: Products }
+  term Notice { plural: Notices }
+  term Beat { plural: Beats }
+  term Notify { plural: Notifies }
+  term Pulse { plural: Pulses }
 }

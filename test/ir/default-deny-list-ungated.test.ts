@@ -1,3 +1,4 @@
+import { withPlurals } from "../_helpers/plurals.js";
 // Gate for D-DEFAULT-DENY-LIST-WARN (docs/decisions).
 // Eval item 22, ruling D5 — under `auth { enforcement: denyByDefault }` the
 // aggregate LIST read (`GET /api/<plural>`, backed by the enrichment-injected
@@ -17,7 +18,7 @@ import { parseString } from "../_helpers/parse.js";
 const CODE = "loom.default-deny-list-ungated";
 
 async function diagnose(source: string): Promise<LoomDiagnostic[]> {
-  const { model } = await parseString(source, { validate: false });
+  const { model } = await parseString(withPlurals(source), { validate: false });
   return validateLoomModel(enrichLoomModel(lowerModel(model)));
 }
 
@@ -62,7 +63,7 @@ describe("loom.default-deny-list-ungated — the ungated list read is reported",
   });
 
   it("stamps the synthesised DENY gate on the ungated list read (runtime 403)", async () => {
-    const { model } = await parseString(vault({ enforcement: "denyByDefault" }), {
+    const { model } = await parseString(withPlurals(vault({ enforcement: "denyByDefault" })), {
       validate: false,
     });
     const repo = enrichLoomModel(

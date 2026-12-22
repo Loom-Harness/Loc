@@ -1,3 +1,4 @@
+import { withPlurals } from "../../_helpers/plurals.js";
 // The frontend ACL — "a 422's per-field errors land on the form field they
 // name" — across all six frontends (M-T9.20's "frontend ACL" parity row).
 //
@@ -65,9 +66,7 @@ const DOMAIN = `
       }
     }
   }
-  api WorkApi has routes(of: Work)
-language Domain { term Ticket { plural: Tickets } }
-`;
+  api WorkApi has routes(of: Work)`;
 
 // --- targets -----------------------------------------------------------------
 
@@ -396,7 +395,7 @@ describe("frontend ACL — a booted backend's 422 lands on the field it names", 
 
   for (const t of TARGETS) {
     it(`${t.id}`, async () => {
-      const files = await generateSystemFiles(system(t));
+      const files = await generateSystemFiles(withPlurals(system(t)));
       const waiver = WAIVERS[t.id];
       const field = fieldOf(FIELD_ERROR!.pointer);
 

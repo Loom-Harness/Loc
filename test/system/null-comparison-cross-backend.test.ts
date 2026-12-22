@@ -1,3 +1,4 @@
+import { withPlurals } from "../_helpers/plurals.js";
 // One `.ddd` line, five backends: `criterion Assigned() of WorkOrder =
 // this.technicianId != null` must reach SQL's IS [NOT] NULL on every one of
 // them.
@@ -63,7 +64,7 @@ function system(platform: string): string {
  *  `Unassigned` half as well — hence the case-insensitive form, which `Un`
  *  + `assigned…` satisfies. */
 async function emitted(platform: string, needle: RegExp): Promise<string> {
-  const files = await generateSystemFiles(system(platform));
+  const files = await generateSystemFiles(withPlurals(system(platform)));
   const hits = [...files]
     .filter(([, content]) => needle.test(content))
     .map(([path, content]) => `// ${path}\n${content}`);

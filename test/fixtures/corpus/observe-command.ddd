@@ -128,3 +128,10 @@ system ObserveCommandSys {
     expect(api.trails.all().total).toBe(9)
   }
 }
+
+language Domain {
+  term Trail { plural: Trails }
+  term Order { plural: Orders }
+  term Restock { plural: Restocks }
+  term Echo { plural: Echos }
+}

@@ -1,3 +1,4 @@
+import { withPlurals } from "../_helpers/plurals.js";
 // `let r = a.withdraw(x)` matched in a workflow, a reactor and a command
 // handler, on the four backends that render it.  The call binds its result;
 // the success arm saves the mutated aggregate at its end (publishing what it
@@ -84,7 +85,7 @@ const cache = new Map<string, Promise<Map<string, string>>>();
 function filesOf(platform: string): Promise<Map<string, string>> {
   let hit = cache.get(platform);
   if (!hit) {
-    hit = generateSystemFiles(SOURCE(platform));
+    hit = generateSystemFiles(withPlurals(SOURCE(platform)));
     cache.set(platform, hit);
   }
   return hit;

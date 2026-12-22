@@ -22,8 +22,6 @@ system Staffing { subdomain HR { context People has handlers {
   api HrApi has routes(of: HR)  storage primary { type: postgres }
   resource peopleState { for: People, kind: state, use: primary }
   deployable dpy { platform: python contexts: [People] dataSources: [peopleState] serves: HrApi port: 4002 } }
-
-language Domain { term Employee { plural: Employees } }
 `;
 
 /** V1 with the aggregate renamed to `Staff`, optionally rewriting its body. */

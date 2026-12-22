@@ -1,3 +1,4 @@
+import { withPlurals } from "../_helpers/plurals.js";
 // A repository read in an expression position of a handler / workflow body —
 // `return Items.getBy(sku: s)`, `return Items.all(Big(n)).count`,
 // `return Items.get(id).sku` — runs as a `let` hoisted ahead of its statement
@@ -52,7 +53,7 @@ system S {
 
 let files: Map<string, string>;
 beforeAll(async () => {
-  files = await generateSystemFilesOnBackends(SRC, "api", {
+  files = await generateSystemFilesOnBackends(withPlurals(SRC), "api", {
     node: "api",
     python: "apy",
     java: "aj",

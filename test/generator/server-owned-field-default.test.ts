@@ -1,3 +1,4 @@
+import { withPlurals } from "../_helpers/plurals.js";
 // M-T6.63 (#2864 D2) — a server-owned field's declared default at CONSTRUCTION.
 //
 // A field whose access modifier keeps it OFF the create input (`managed`,
@@ -126,7 +127,7 @@ const REGRESSIONS: Record<Backend, { nm: RegExp; im: RegExp; mm: RegExp }> = {
   elixir: { nm: /field :nm, :integer, default: 0/, im: /default: ""/, mm: /default: nil/ },
 };
 
-const FILES = generateSystemFilesOnBackends(FIXTURE, "nodeApi", {
+const FILES = generateSystemFilesOnBackends(withPlurals(FIXTURE), "nodeApi", {
   node: "nodeApi",
   python: "pyApi",
   dotnet: "dotnetApi",

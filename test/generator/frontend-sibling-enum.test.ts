@@ -1,3 +1,4 @@
+import { withPlurals } from "../_helpers/plurals.js";
 // Claims-eval defect D1, frontend half.  A field (or workflow param) typed by
 // an enum declared in a SIBLING context is legal, and enrichment records the
 // sibling's enums on `ctx.siblingEnums` — but the frontend form emitters
@@ -53,7 +54,7 @@ function bySuffix(files: Map<string, string>, suffix: string): string {
 
 describe("a sibling-context enum renders as an enum on the frontends", () => {
   it("react: create + workflow forms default to the first member and render the enum Select", async () => {
-    const files = await generateSystemFiles(src("framework: react, design: mantine"));
+    const files = await generateSystemFiles(withPlurals(src("framework: react, design: mantine")));
     for (const [page, testId] of [
       ["pages/clms/new.tsx", "clms-new-input-kind"],
       ["pages/workflows/file_clm.tsx", "workflow-file_clm-input-kind"],
@@ -72,7 +73,7 @@ describe("a sibling-context enum renders as an enum on the frontends", () => {
   });
 
   it("angular: the enum select lists the sibling enum's members", async () => {
-    const files = await generateSystemFiles(src("framework: angular, design: angularMaterial"));
+    const files = await generateSystemFiles(withPlurals(src("framework: angular, design: angularMaterial")));
     for (const page of ["clm-new.component.ts", "file-clm-workflow.component.ts"]) {
       expect(bySuffix(files, page), page).toContain('<mat-select formControlName="kind"');
       // The option labels are identity-keyed under the enum's own context

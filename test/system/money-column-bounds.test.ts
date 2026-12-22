@@ -1,3 +1,4 @@
+import { withPlurals } from "../_helpers/plurals.js";
 // `money` is created as a BOUNDED `NUMERIC(19,4)` column, a plain `decimal` is
 // not — the storage half of #2549.
 //
@@ -36,7 +37,7 @@ const SYSTEM = (platform: string) => `system MoneyCols {
 async function emitted(platform: string, suffix: string, needle: string): Promise<string> {
   // The helper asserts phases ①/④/⑦ itself, so the hand-rolled
   // parse-and-check above it is redundant (M-T9.35).
-  const files = await generateSystemFiles(SYSTEM(platform));
+  const files = await generateSystemFiles(withPlurals(SYSTEM(platform)));
   const hit = [...files.entries()].find(([k, v]) => k.endsWith(suffix) && v.includes(needle));
   if (!hit) throw new Error(`no generated ${suffix} containing ${needle}`);
   return hit[1];

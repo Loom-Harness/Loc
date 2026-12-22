@@ -1,3 +1,4 @@
+import { withPlurals } from "../_helpers/plurals.js";
 // The typing differential: the single typing pass against lowering.
 //
 // Validators and the LSP read the single typing pass (`src/language/typing/`)
@@ -319,7 +320,7 @@ async function differential(): Promise<Tally> {
   for (const src of sources) {
     let model: Model;
     try {
-      model = (await parseString(src.text, { validate: false })).model;
+      model = (await parseString(withPlurals(src.text), { validate: false })).model;
     } catch {
       tally.unparsed++;
       continue;

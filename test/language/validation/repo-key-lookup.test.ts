@@ -1,3 +1,4 @@
+import { withPlurals } from "../../_helpers/plurals.js";
 // Gate for D-REPO-KEY-LOOKUP (docs/decisions).
 // Natural-key reads (D-REPO-KEY-LOOKUP) — `Repo.getBy(<col>: v, …)` /
 // `Repo.findBy(…)` must name exactly one declared `unique (…)` tuple.
@@ -27,7 +28,7 @@ const model = (body: string, agg = "unique (sku)  unique (region, name)") => `
   }}}`;
 
 async function errors(src: string) {
-  const { diagnostics } = await parseString(src, { validate: true });
+  const { diagnostics } = await parseString(withPlurals(src), { validate: true });
   return diagnostics
     .filter((d) => d.severity === 1)
     .map((d) => ({ code: String(d.code ?? ""), message: d.message }))

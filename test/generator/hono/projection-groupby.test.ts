@@ -1,3 +1,4 @@
+import { withPlurals } from "../../_helpers/plurals.js";
 // Hono emit for a GROUPED query-time projection (`group by` — M-T4.2): one row
 // per distinct grouping-key combination, aggregates computed per group IN SQL.
 //
@@ -76,7 +77,7 @@ const GATED = `
 
 describe("hono grouped aggregation `requires` gate", () => {
   it("reads currentUser and throws 403 BEFORE the grouped query", async () => {
-    const files = await generateSystemFiles(GATED);
+    const files = await generateSystemFiles(withPlurals(GATED));
     const routes = [...files].find(([k]) => k.endsWith("api/routes.ts"))![1];
     const p = [...files].find(([k]) => k.endsWith("host/query-projections.ts"))![1];
     expect(routes).toContain('.get("currentUser")');

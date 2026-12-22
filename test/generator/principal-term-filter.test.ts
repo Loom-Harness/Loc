@@ -1,3 +1,4 @@
+import { withPlurals } from "../_helpers/plurals.js";
 // A capability `filter` may test the principal alone — a column-free `==` /
 // `!=` over `currentUser.<claim>` (`principalTerm`, src/ir/util/principal-term.ts):
 //
@@ -47,7 +48,7 @@ system Desk {
 `;
 
 async function emitted(platform: string, pathRe: RegExp): Promise<string> {
-  const files = await generateSystemFiles(source(platform));
+  const files = await generateSystemFiles(withPlurals(source(platform)));
   const hits = [...files.entries()].filter(([p]) => pathRe.test(p));
   expect(hits.length, `${platform}: no file matches ${pathRe}`).toBeGreaterThan(0);
   return hits.map(([, c]) => inlineDrizzleScope(files, inlineDapperScope(c))).join("\n");

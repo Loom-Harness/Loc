@@ -1,3 +1,4 @@
+import { withPlurals } from "../../_helpers/plurals.js";
 // The handler-action plan (`src/ir/util/handler-action.ts`): a handler whose
 // body is one aggregate action is that action, whoever wrote the body.  The
 // entry surface gives such a route the action's entry kind, gates and tenancy
@@ -44,7 +45,7 @@ const AUTHORED = `
       }`;
 
 async function load() {
-  const loom = await buildLoomModel(MODEL(AUTHORED));
+  const loom = await buildLoomModel(withPlurals(MODEL(AUTHORED)));
   const sys = loom.systems[0] as SystemIR;
   const d = sys.deployables.find((x) => x.name === "d")!;
   const contexts: BoundedContextIR[] = sys.subdomains

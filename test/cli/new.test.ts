@@ -1,3 +1,4 @@
+import { withPlurals } from "../_helpers/plurals.js";
 import { execSync } from "node:child_process";
 import * as fs from "node:fs";
 import * as os from "node:os";
@@ -101,7 +102,7 @@ describe("ddd new — the crud starter's named read is on the wire", () => {
       });
       expect(src).toContain("pagedHandler(of: TasksInProject)");
       expect(src).toContain("pagedRoute(of: TasksInProject)");
-      const files = await generateSystemFiles(src);
+      const files = await generateSystemFiles(withPlurals(src));
       const routed = [...files.values()].some((c) =>
         c.includes("/tasks/projections/tasks_in_project"),
       );

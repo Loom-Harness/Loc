@@ -1,3 +1,4 @@
+import { withPlurals } from "../../_helpers/plurals.js";
 // Mantine's Badge label is an overflow-hidden grid item, so its min-content is
 // zero: in a crowded list table (the scaffold renders every enum column as a
 // Badge) the column squeezes "Closed" down to "C…".  Both mantine packs pin the
@@ -27,7 +28,7 @@ system Helpdesk {
 
 describe("mantine Badge never ellipsizes a short label", () => {
   it.each(["mantine", "mantine@v9"])("%s theme pins the Badge root min width", async (design) => {
-    const files = await generateSystemFiles(SYSTEM(design));
+    const files = await generateSystemFiles(withPlurals(SYSTEM(design)));
     const theme = files.get("web/src/theme.ts");
     expect(theme, "no web/src/theme.ts").toBeDefined();
     const badge = theme!.split("\n").find((l) => /^\s*Badge:/.test(l));

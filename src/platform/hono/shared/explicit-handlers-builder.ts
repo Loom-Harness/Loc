@@ -214,7 +214,7 @@ import {
 } from "../../../ir/util/routed-handler.js";
 import { workflowEmits } from "../../../ir/util/walk.js";
 import { writeScopeContext } from "../../../ir/util/write-scope-guards.js";
-import { plural, snake } from "../../../util/naming.js";
+import { repositoryName, snake } from "../../../util/naming.js";
 import { FIND_ABSENT_DETAIL } from "../../../util/repository-contract.js";
 import {
   emitWireSchema,
@@ -1296,7 +1296,7 @@ function emitRouteHandlerBody(
   if (ret) {
     retRepoVar = repoVarByAgg.get(ret.agg);
     if (!retRepoVar) {
-      retRepoVar = DOMAIN_NAMES.ts.stem(plural(ret.agg));
+      retRepoVar = DOMAIN_NAMES.ts.stem(repositoryName(ret.agg));
       out.push(`    const ${retRepoVar} = new ${ret.agg}Repository(${handle}, ${dispatcher});`);
     }
   }
@@ -1659,7 +1659,7 @@ function entryHandlerBody(
   const all = [...repos];
   for (const arm of er.arms) {
     if (arm.kind === "aggregate" && !all.some((r) => r.aggName === arm.name)) {
-      all.push({ aggName: arm.name, repoName: plural(arm.name) });
+      all.push({ aggName: arm.name, repoName: repositoryName(arm.name) });
     }
   }
   const repoVarByAgg = new Map(all.map((r) => [r.aggName, DOMAIN_NAMES.ts.stem(r.repoName)]));

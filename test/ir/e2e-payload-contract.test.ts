@@ -1,3 +1,4 @@
+import { withPlurals } from "../_helpers/plurals.js";
 // The e2e PAYLOAD contract — F4.
 //
 // `e2e-route-contract.test.ts` gates the VERB: does `api.<agg>.<verb>(…)`
@@ -80,7 +81,7 @@ const sys = (body: string, opts: { extra?: string; agg?: string } = {}) => `
 const FULL = `code: "c", qty: 1, price: money("1.00"), status: "Draft", cost: { amount: 1, currency: "USD" }, openedAt: "2024-01-01T00:00:00Z"`;
 
 async function codesFor(body: string, opts: { extra?: string; agg?: string } = {}) {
-  const { model, errors } = await parseString(sys(body, opts));
+  const { model, errors } = await parseString(withPlurals(sys(body, opts)));
   expect(errors).toEqual([]);
   return validateLoomModel(toLoomModel(model))
     .filter((d) => d.severity === "error")
@@ -88,7 +89,7 @@ async function codesFor(body: string, opts: { extra?: string; agg?: string } = {
 }
 
 async function messagesFor(body: string, opts: { extra?: string; agg?: string } = {}) {
-  const { model, errors } = await parseString(sys(body, opts));
+  const { model, errors } = await parseString(withPlurals(sys(body, opts)));
   expect(errors).toEqual([]);
   return validateLoomModel(toLoomModel(model))
     .filter((d) => d.severity === "error")
@@ -388,10 +389,8 @@ describe("e2e payload — a CREATE result is the { id } envelope", () => {
           let c = api.customers.create({ name: "Acme", creditLimit: 1 })
           expect(c.name).toBe("Acme")
         }
-      }
-language Domain { term Party { plural: Parties } term Customer { plural: Customers } }
-`;
-    const { model, errors } = await parseString(src);
+      }`;
+    const { model, errors } = await parseString(withPlurals(src));
     expect(errors).toEqual([]);
     const codes = validateLoomModel(toLoomModel(model))
       .filter((d) => d.severity === "error")
@@ -481,12 +480,10 @@ const readSys = (body: string) => `
       let w = api.widgets.create({ code: "W" })
       ${body}
     }
-  }
-language Domain { term Party { plural: Parties } term Customer { plural: Customers } term Widget { plural: Widgets } term Board { plural: Boards } }
-`;
+  }`;
 
 async function readCodes(body: string): Promise<string[]> {
-  const { model, errors } = await parseString(readSys(body));
+  const { model, errors } = await parseString(withPlurals(readSys(body)));
   expect(errors).toEqual([]);
   return validateLoomModel(toLoomModel(model))
     .filter((d) => d.severity === "error")

@@ -1,3 +1,4 @@
+import { withPlurals } from "../_helpers/plurals.js";
 // Create-gate regression — non-constructible aggregates emit no create.
 //
 // After Stage 4 the implicit hard-coded create is gone: a backend emits a
@@ -47,7 +48,7 @@ function findFile(files: Map<string, string>, pattern: RegExp): string | undefin
 }
 
 /** The fixture's one backend, generated on node and dotnet. */
-const generated = generateSystemFilesOnBackends(FIXTURE, "honoApi", {
+const generated = generateSystemFilesOnBackends(withPlurals(FIXTURE), "honoApi", {
   node: "honoApi",
   dotnet: "dotnetApi",
 });

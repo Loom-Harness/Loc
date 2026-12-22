@@ -1,3 +1,4 @@
+import { withPlurals } from "../../_helpers/plurals.js";
 // Regression coverage for the Acme-ERP multi-context Hono bundle: a set of
 // generator bugs that only surfaced on a real multi-file workspace with an
 // ambient shared kernel (root-level value objects / enums), a TPH aggregate
@@ -51,7 +52,7 @@ async function gen(src: string): Promise<Map<string, string>> {
  * assertions read project-relative paths.
  */
 async function genHosted(src: string): Promise<Map<string, string>> {
-  const files = await generateSystemFiles(src);
+  const files = await generateSystemFiles(withPlurals(src));
   return new Map([...files].map(([k, v]) => [k.replace(/^api\//, ""), v]));
 }
 
@@ -121,9 +122,7 @@ describe("Hono ERP-bundle generator regressions", () => {
           create(balance: money) { balance := balance }
         }
       }
-    
-language Domain { term Ledger { plural: Ledgers } }
-`);
+    `);
     const events = nodeFile(files, "domain/events.ts") ?? "";
     expect(events, "event uses Decimal").toContain("Decimal");
     expect(events, "Decimal is imported").toMatch(/import Decimal from "decimal\.js"/);
@@ -153,9 +152,7 @@ language Domain { term Ledger { plural: Ledgers } }
           }
         }
       }
-    
-language Domain { term Order { plural: Orders } }
-`);
+    `);
     const test = nodeFile(files, "domain/order.test.ts") ?? "";
     const create = test.match(/Order\.create\([\s\S]*?\}\);/)?.[0] ?? "";
     expect(create, "create call located").not.toEqual("");
@@ -197,9 +194,7 @@ language Domain { term Order { plural: Orders } }
           serves: none
 }
       }
-    
-language Domain { term Contact { plural: Contacts } term PersonContact { plural: PersonContacts } }
-`);
+    `);
     const repo = nodeFile(files, "db/repositories/personContact-repository.ts") ?? "";
     const del = repo.match(/async delete\([\s\S]*?\n {2}\}/)?.[0] ?? "";
     expect(del, "delete method located").not.toEqual("");
