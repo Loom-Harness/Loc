@@ -133,3 +133,11 @@ system VanillaProjectionRead {
     port: 4000
   }
 }
+
+language Domain {
+  term Order { plural: Orders }
+  term SalesTotals { plural: SalesTotalses }
+  term SalesByStatus { plural: SalesByStatuses }
+  term RevenueByDay { plural: RevenueByDays }
+  term BigOrders { plural: BigOrderses }
+}

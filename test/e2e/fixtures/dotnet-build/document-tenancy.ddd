@@ -77,3 +77,10 @@ system DotnetDocTenancy {
     tenant: user.tenantId
   }
 }
+
+language Domain {
+  term Note { plural: Notes }
+  term Tag { plural: Tags }
+  term Ledger { plural: Ledgers }
+  term Org { plural: Orgs }
+}

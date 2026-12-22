@@ -97,3 +97,12 @@ system Catalog {
     port: 4000
   }
 }
+
+language Domain {
+  term Order { plural: Orders }
+  term resolveUnused { plural: resolveUnuseds }
+  term resolveUsed { plural: resolveUseds }
+  term discardUnreadReads { plural: discardUnreadReadses }
+  term discardUnreadRetrieval { plural: discardUnreadRetrievals }
+  term keepsResultBind { plural: keepsResultBinds }
+}

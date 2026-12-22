@@ -192,3 +192,20 @@ describe("the dev realm under a role catalogue", () => {
     }
   });
 });
+
+describe("a person who registers in the dev realm", () => {
+  it("gets the claims the verifier requires from the default group", async () => {
+    const files = await generateSystemFiles(
+      MEMBERSHIP.replace("tenantId: string  ", "tenantId: string  role: string  "),
+    );
+    const realm = JSON.parse(files.get("keycloak/realm.json")!) as {
+      groups?: { name: string; attributes: Record<string, string[]> }[];
+      defaultGroups?: string[];
+    };
+    expect(realm.defaultGroups).toEqual(["/registered"]);
+    // Every required claim, and no authority: `none` is in no catalogue.
+    expect(realm.groups).toEqual([
+      { name: "registered", attributes: { tenantId: [DEMO_TENANT_ID], role: ["none"] } },
+    ]);
+  });
+});

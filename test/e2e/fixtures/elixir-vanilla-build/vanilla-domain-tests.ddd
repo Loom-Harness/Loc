@@ -106,3 +106,8 @@ system Shop {
     port: 4000
   }
 }
+
+language Domain {
+  term Clerk { plural: Clerks }
+  term Order { plural: Orders }
+}

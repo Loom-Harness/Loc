@@ -63,3 +63,7 @@ system PyShell {
     port: 8000
   }
 }
+
+language Domain {
+  term Widget { plural: Widgets }
+}

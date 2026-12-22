@@ -35,3 +35,7 @@ system VanillaAudit {
     auth: required
   }
 }
+
+language Domain {
+  term Order { plural: Orders }
+}

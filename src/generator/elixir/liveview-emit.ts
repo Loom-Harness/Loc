@@ -1459,11 +1459,6 @@ function renderRealtimeHandleInfo(
   const notifications = ui.notifications ?? [];
   if (notifications.length === 0) return "";
 
-  // Channel-param handle → owning context, so the handle_info head can name
-  // the broadcast struct's module (`%<App>.<Ctx>.Events.<Event>{}`).
-  const contextByParam = new Map<string, string>();
-  for (const cp of ui.channelParams ?? []) contextByParam.set(cp.name, cp.contextName);
-
   // One clause per event type — group the ui's handlers by their carried event.
   const byEvent = new Map<string, UiNotificationIR[]>();
   for (const n of notifications) {
@@ -1486,8 +1481,8 @@ function renderRealtimeHandleInfo(
   for (const [eventType, handlers] of [...byEvent.entries()].sort(([a], [b]) =>
     a.localeCompare(b),
   )) {
-    const contextName = contextByParam.get(handlers[0]!.paramName);
-    if (!contextName) continue; // unresolved channel param — validator catches
+    const contextName = handlers[0]!.contextName;
+    if (!contextName) continue; // unresolved context — validator catches
     const eventModule = `${appModule}.${areaNamespace(upperFirst(contextName), "events")}.${upperFirst(eventType)}`;
     const bind = handlers[0]!.bind;
     const toastExprs = handlers.flatMap((h) => h.toasts);

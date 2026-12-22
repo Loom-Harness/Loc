@@ -263,7 +263,31 @@ export interface SchemaSnapshot {
    *  ⇒ `schemaVersion` stays 1; old snapshots read fine. */
   appliedDataMigrations?: string[];
   tables: TableShape[];
+  /** The shapes of the events the chain's event log holds
+   *  (`src/ir/plan/stored-events.ts`).  Absent when it holds none. */
+  storedEvents?: StoredEventShape[];
 }
+
+export interface StoredEventShape {
+  name: string;
+  fields: StoredFieldShape[];
+}
+
+export interface StoredFieldShape {
+  name: string;
+  type: StoredTypeShape;
+  optional?: true;
+  /** The field's constant default, spelled out: what an older payload reads. */
+  default?: string;
+  /** Added after its event was first recorded: a stored payload may lack it. */
+  added?: true;
+}
+
+export type StoredTypeShape =
+  | { kind: "scalar"; name: string }
+  | { kind: "enum"; name: string; values: string[] }
+  | { kind: "record"; name: string; fields: StoredFieldShape[] }
+  | { kind: "array"; element: StoredTypeShape };
 
 // Every delta step carries the Postgres `schema` of the relation it targets
 // (the owning bounded context's schema, from the same resolution `createTable`

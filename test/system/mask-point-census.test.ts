@@ -80,12 +80,13 @@ const RENDERERS: Readonly<
     refusedOnFrozen: "read:producerPolicy@projection",
   },
   projectionRows: {
-    deferred: "a folded projection's rows go out with no mask; phase ⑦ refuses a laundering fold",
-    reviewUntil: "2027-03-31",
-    blockedBy: "#6568",
+    live: ["src/platform/hono/shared/projection-builder.ts"],
+    refusedOnFrozen: "mask:projectionRow@projection",
   },
   workflowInstance: {
-    deferred: "a workflow's instance rows go out with no mask",
+    deferred:
+      "a workflow's instance rows go out with no mask; phase ⑦ refuses a masked state field " +
+      "(`loom.workflow-state-mask`)",
     reviewUntil: "2027-03-31",
     blockedBy: "#6568",
   },
@@ -98,7 +99,8 @@ const RENDERERS: Readonly<
 
 /** What a `response` / `history` renderer must read: the redaction plan of
  *  the record it serializes. */
-const REDACTS = /\bresponseMaskPlan\b|\bmaskUnless\b|\bmaskedHistoryFields\b/;
+const REDACTS =
+  /\bresponseMaskPlan\b|\bmaskUnless\b|\bmaskedHistoryFields\b|\bprojectionRowMasks\b/;
 
 /** The backends that take new rendering. */
 const LIVE_BACKENDS = backendPlatformNames().filter((p) => factsFor(p)?.frozen === false);

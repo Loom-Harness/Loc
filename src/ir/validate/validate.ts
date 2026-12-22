@@ -31,6 +31,7 @@ import { validateElixirMatchStatements } from "./checks/elixir-match-stmt-checks
 import { validateEntityPartParams } from "./checks/entity-part-param-checks.js";
 import {
   validateApplierMaskSources,
+  validateEventDefaults,
   validateEventStreamReads,
 } from "./checks/event-stream-checks.js";
 import { validateExistsQuantifiers } from "./checks/exists-checks.js";
@@ -42,7 +43,12 @@ import { validateHostedTypeNames } from "./checks/hosted-type-name-checks.js";
 import { validateIfStatementPlacement } from "./checks/if-stmt-checks.js";
 import { validateIndexSuggestions } from "./checks/index-suggestion-checks.js";
 import { validateLoopGateImplication } from "./checks/loop-gate-implication-checks.js";
-import { validateBrokerEventMasks, validateMaskSinks } from "./checks/mask-sink-checks.js";
+import {
+  validateBrokerEventMasks,
+  validateExposedFields,
+  validateMaskSinks,
+  validateStateMasks,
+} from "./checks/mask-sink-checks.js";
 import { validateMemberResolution } from "./checks/member-resolution-checks.js";
 import {
   validateMigrationDataSteps,
@@ -453,6 +459,7 @@ export function validateLoomModel(
     validateUnknownRepositoryReads(c, diags);
     validateHistoryReads(c, diags);
     validateEventStreamReads(c, diags);
+    validateEventDefaults(c, diags);
     validateSnapshotCalls(c, diags);
     validateApplierMaskSources(c, diags);
     validatePersistedTableCollisions(c, diags);
@@ -535,6 +542,8 @@ export function validateLoomModel(
       systemOfContext.get(c)?.subdomains.flatMap((sd) => sd.contexts),
     );
     validateMaskSinks(c, diags);
+    validateStateMasks(c, diags);
+    validateExposedFields(c, diags);
     validateSensitiveFlow(c, diags);
     validateAuditedOperationSupport(c, diags, backendPlatformsByContext.get(c.name) ?? new Set());
   }

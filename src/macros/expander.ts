@@ -67,8 +67,9 @@ import {
   type TypeRef,
   type Ui,
 } from "../language/generated/ast.js";
+import { lowerLanguage } from "../language/language-terms.js";
 import { CAPABILITIES_TAG, FILTER_ORIGIN_TAG } from "../util/capability-tag.js";
-import { snake } from "../util/naming.js";
+import { setDeclaredPlurals, snake } from "../util/naming.js";
 import { PLANNED_MACRO_NAMES } from "../util/planned-builtin-names.js";
 import {
   ACCESS_RECORD_CAPABILITY,
@@ -336,7 +337,24 @@ function buildInventory(model: Model, shared?: LangiumSharedServices): Inventory
 // Walk + expand
 // ---------------------------------------------------------------------------
 
+function installDeclaredPlurals(model: Model, shared?: LangiumSharedServices): void {
+  const models = new Set<Model>([model]);
+  for (const d of shared?.workspace.LangiumDocuments.all ?? []) {
+    const root = d.parseResult.value as Model | undefined;
+    if (root?.$type === "Model") models.add(root);
+  }
+  const terms = [...models].flatMap((m) =>
+    m.members.flatMap((decl) => (decl.$type === "LanguageDecl" ? lowerLanguage(decl) : [])),
+  );
+  setDeclaredPlurals(
+    new Map(terms.flatMap((t) => (t.plural ? [[t.name, t.plural] as const] : []))),
+  );
+}
+
 function expandModel(model: Model, doc: LangiumDocument, shared?: LangiumSharedServices): void {
+  // Macros name handlers and routes through `plural()`, so the workspace's
+  // `language` dictionaries are installed before any of them runs.
+  installDeclaredPlurals(model, shared);
   // Inventory shared across all macro expansions in this pass —
   // O(N) AST walk once, instead of once per ref-list arg.  Workspace-aware
   // so a macro ref-list can name a declaration in a sibling file.
@@ -372,10 +390,7 @@ function expandModel(model: Model, doc: LangiumDocument, shared?: LangiumSharedS
   // Every aggregate is read through its own name: give each one its repository
   // node and respell the reads, before any macro looks for a repository.
   if (!hasSyntaxErrors(doc)) {
-    for (const ctx of [...AstUtils.streamAllContents(model)].filter(isBoundedContext)) {
-      const repos = aggregateRepositories(ctx);
-      if (repos.length > 0) spliceIntoTarget(ctx, repos);
-    }
+    spliceAggregateRepositories(model);
     rewriteAggregateReads(model);
   }
   const buildRef = buildCapabilityRef;
@@ -388,6 +403,10 @@ function expandModel(model: Model, doc: LangiumDocument, shared?: LangiumSharedS
     else if (isApi(node)) expandHost(node, "api", doc, inv, buildRef);
     else if (isEventDecl(node)) checkEventHeader(node, doc, inv);
   }
+  // An aggregate the first sweep spliced in (a `<X>Share` of `has sharing`) is
+  // read through its own name like any other, and a `late` macro serves only
+  // the aggregates that have their repository.
+  if (!hasSyntaxErrors(doc)) spliceAggregateRepositories(model);
   // Second sweep: `late` macros (they read the finished aggregate surface of
   // their scope), now that every aggregate's own `with` clause has spliced.
   for (const node of [...AstUtils.streamAllContents(model)]) {
@@ -414,10 +433,7 @@ function expandModel(model: Model, doc: LangiumDocument, shared?: LangiumSharedS
   }
   // Aggregates a macro spliced in (siblings) are read through their own name too.
   if (!hasSyntaxErrors(doc)) {
-    for (const ctx of [...AstUtils.streamAllContents(model)].filter(isBoundedContext)) {
-      const repos = aggregateRepositories(ctx);
-      if (repos.length > 0) spliceIntoTarget(ctx, repos);
-    }
+    spliceAggregateRepositories(model);
     rewriteAggregateReads(model);
   }
   void isSystem; // imported for symmetry with future system-level macros
@@ -427,6 +443,14 @@ function expandModel(model: Model, doc: LangiumDocument, shared?: LangiumSharedS
   // scaffold emits — otherwise it renders the backend's default first page with
   // no pager and no way to reach the rest.  See `stdlib/auto-paged-table.ts`.
   autoPagePagedTables(model);
+}
+
+/** Give every aggregate that has none its repository node. */
+function spliceAggregateRepositories(model: Model): void {
+  for (const ctx of [...AstUtils.streamAllContents(model)].filter(isBoundedContext)) {
+    const repos = aggregateRepositories(ctx);
+    if (repos.length > 0) spliceIntoTarget(ctx, repos);
+  }
 }
 
 /** A deployable's `contexts: [...]` exposes every aggregate of every context it

@@ -36,3 +36,8 @@ system VanillaRelationalMutation {
     port: 4000
   }
 }
+
+language Domain {
+  term Order { plural: Orders }
+  term Line { plural: Lines }
+}

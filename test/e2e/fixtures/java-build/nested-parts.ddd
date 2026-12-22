@@ -46,3 +46,10 @@ system NestedParts {
     port: 8081
   }
 }
+
+language Domain {
+  term Order { plural: Orders }
+  term Shipment { plural: Shipments }
+  term Label { plural: Labels }
+  term Sticker { plural: Stickers }
+}

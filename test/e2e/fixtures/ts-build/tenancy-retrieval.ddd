@@ -40,3 +40,7 @@ system Tenancy {
     port: 4000
   }
 }
+
+language Domain {
+  term Account { plural: Accounts }
+}
