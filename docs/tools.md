@@ -1495,6 +1495,10 @@ Every backend image also runs its process as a non-root user (by numeric uid,
 so a k8s `runAsNonRoot` check can verify it); `data/` under the app directory —
 where local object-store resources write by default — is owned by that user.
 
+The standalone React web image with the `shadcn` pack does the same: `vite
+preview` runs as uid 1000 and sends the four headers, plus HSTS under
+`SECURE_TRANSPORT`.  The other frontend images do not.
+
 ### Proxy CAs (sandboxed builds)
 
 Each generated deployable contains an empty `certs/` directory (with a

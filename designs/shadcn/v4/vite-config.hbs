@@ -9,6 +9,13 @@ import path from "node:path";
 const env = (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env ?? {};
 const port = Number(env.PORT ?? {{#if port}}{{port}}{{else}}3000{{/if}});
 
+// Baseline security headers on everything `vite preview` serves.  HSTS follows
+// {{secureTransportEnv}}: on unless it is set to a false spelling.
+const securityHeaders: Record<string, string> = {{{json securityHeaders}}};
+if (!{{{json secureTransportOff}}}.includes((env.{{secureTransportEnv}} ?? "").trim().toLowerCase())) {
+  securityHeaders[{{{json hstsName}}}] = {{{json hstsValue}}};
+}
+
 export default defineConfig({
 {{#if base}}  base: {{json base}},
 {{/if}}  plugins: [react(), tailwindcss()],
@@ -18,5 +25,5 @@ export default defineConfig({
     },
   },
   server: { port, host: true{{#if apiProxyTarget}}, proxy: { "/api": env.VITE_API_PROXY_TARGET ?? {{json apiProxyTarget}} }{{/if}} },
-  preview: { port, host: true{{#if apiProxyTarget}}, proxy: { "/api": env.VITE_API_PROXY_TARGET ?? {{json apiProxyTarget}} }{{/if}} },
+  preview: { port, host: true, headers: securityHeaders{{#if apiProxyTarget}}, proxy: { "/api": env.VITE_API_PROXY_TARGET ?? {{json apiProxyTarget}} }{{/if}} },
 });
