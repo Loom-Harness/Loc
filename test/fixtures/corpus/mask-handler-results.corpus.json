@@ -1,0 +1,6 @@
+{
+  "title": "`mask unless` on every aggregate result: hand-written handlers, `T or E` results and operations answering their own aggregate",
+  "doc": "extern",
+  "backends": ["node"],
+  "note": "Node only: the hand-written bodies are under hatches/mask-handler-results/node/, and the redaction of a hand-written or `T or E` result renders on node."
+}
