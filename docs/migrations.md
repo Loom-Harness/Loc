@@ -1146,7 +1146,7 @@ The chains are the plan fact `migrationChains`
   deployable: every [system table](#system-tables) the migration chain creates
   — the outbox, the inbox, the timer claim, idempotency keys. A
   deployable with none of them records no entry.  A `node` deployable with a
-  database always has the idempotency-key table.
+  database that `serves:` an api has the idempotency-key table.
 
 ```text
 app.ddd

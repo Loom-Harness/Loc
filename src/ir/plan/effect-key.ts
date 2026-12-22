@@ -49,8 +49,8 @@
 // Backends read these answers; none spells the header, the key or the table
 // itself (`test/system/effect-key-census.test.ts`).
 
-import { TARGET_FACTS } from "../../platform/target-facts.js";
 import { RUNTIME_HEADERS } from "../../util/runtime-wire-names.js";
+import { SYSTEM_TABLE_PLACEMENT } from "../../util/system-table-placement.js";
 import type { DeployableIR, ExprIR, SystemIR, WorkflowStmtIR } from "../types/loom-ir.js";
 import { apiResourceBindings } from "../util/api-resource-binding.js";
 import { walkWorkflowStmtExprsDeep } from "../util/walk.js";
@@ -129,11 +129,16 @@ export function idempotentMethod(method: string): boolean {
 
 const MUTATING_METHODS: ReadonlySet<string> = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 
-/** True when `deployable`'s database keeps the key store: every command of a
- *  backend with a database is deduped.  A frozen backend keeps it only when
- *  another deployable calls its api through a `resource … kind: api` binding. */
+/** True when `deployable`'s database keeps the key store: every command a
+ *  deployable with a database serves is deduped.  A frozen backend (one whose
+ *  system tables keep the frozen placement) keeps it only when another
+ *  deployable calls its api through a `resource … kind: api` binding. */
 export function keepsIdempotencyStore(deployable: DeployableIR, sys: SystemIR): boolean {
-  if (!TARGET_FACTS[deployable.platform].frozen && deployable.dataSourceNames.length > 0)
+  if (
+    SYSTEM_TABLE_PLACEMENT[deployable.platform] === "deployableSchema" &&
+    deployable.serves.length > 0 &&
+    deployable.dataSourceNames.length > 0
+  )
     return true;
   return sys.deployables.some((caller) =>
     apiResourceBindings(caller, sys).some((b) => b.server.name === deployable.name),

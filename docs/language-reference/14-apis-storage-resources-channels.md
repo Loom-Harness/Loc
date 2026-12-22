@@ -362,7 +362,7 @@ An `api` that **no** backend deployable lists in `serves:` is dead — nothing m
 
 ### Request dedupe (`Idempotency-Key`)
 
-On `platform: node`, every command of a deployable with a database is deduped when the request carries an `Idempotency-Key` header; no declaration is needed.
+On `platform: node`, every command a deployable with a database serves is deduped when the request carries an `Idempotency-Key` header; no declaration is needed.
 
 | Repeat of a key | Answer |
 | --- | --- |
