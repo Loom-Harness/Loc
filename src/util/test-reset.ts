@@ -85,6 +85,10 @@ import { RUNTIME_ENV, RUNTIME_HEADERS, RUNTIME_ROUTES } from "./runtime-wire-nam
  *  OpenAPI document or behind the auth middleware. */
 export const TEST_RESET_PATH = RUNTIME_ROUTES.testReset;
 
+/** The test clock's hook (`advance`), under the same opt-in and token as the
+ *  reset.  Only a backend whose model moves time registers it. */
+export const TEST_CLOCK_PATH = RUNTIME_ROUTES.testClock;
+
 /** The switch every backend honours: exactly `1` allows the reset (together
  *  with {@link TEST_RESET_TOKEN_ENV}); anything else, unset included, refuses
  *  it.  Never derived from a production-profile marker. */

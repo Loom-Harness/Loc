@@ -53,6 +53,7 @@ import {
 } from "../../plan/query-projection-reads.js";
 import { scopedReferences } from "../../plan/ref-scope.js";
 import { resolveRoute, routeContext, routedStart } from "../../plan/route-handler.js";
+import { movingTests } from "../../plan/test-clock.js";
 import { readsAfterDelete } from "../../plan/workflow-own-reads.js";
 import { sendsIn } from "../../plan/workflow-sends.js";
 import { workflowStartFor } from "../../plan/workflow-start.js";
@@ -153,6 +154,17 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
           origin: a.origin,
         })),
       ),
+  },
+  "stmt:advance@e2e": {
+    label: "`advance` in a test (the test clock)",
+    // The rows run per context; a test belongs to the deployable, so it is
+    // reported with its first context only.
+    backend: (ctx, sys, d) =>
+      ctx.name !== d.contextNames[0]
+        ? []
+        : movingTests(sys)
+            .filter((t) => t.deployableName === d.name)
+            .map((t) => ({ what: `test e2e '${t.name}'`, source: `${sys.name}/${t.name}` })),
   },
   "ref:unchecked@aggregate": {
     label: "an `unchecked` reference",

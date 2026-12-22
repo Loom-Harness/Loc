@@ -452,6 +452,9 @@ function unsupportedE2EStmtKind(s: TestStmtIR): string | null {
     // An `in { org }` line sets the operating org (`loom.tenancy-test-org-context-placement`
     // refuses it in a ui block).
     case "org-context":
+    // `advance 31d` moves the clock (`loom.e2e-advance-placement` refuses it in
+    // a ui block).
+    case "advance":
       return null;
     default:
       return s.kind;

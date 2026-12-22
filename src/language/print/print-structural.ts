@@ -1427,6 +1427,7 @@ function printTestPrincipal(node: TestPrincipal | undefined): string {
 function printTestStatement(node: TestStatement): string {
   if (node.$type === "ExpectStmt") return `expect ${printExpr(node.expr)}`;
   if (node.$type === "TestPrincipal") return printTestPrincipal(node).trimStart();
+  if (node.$type === "TestAdvance") return `${node.verb} ${node.amount}`;
   return printStmt(node as Statement);
 }
 

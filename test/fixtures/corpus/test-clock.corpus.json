@@ -1,0 +1,6 @@
+{
+  "title": "the test clock — `advance <duration>` in a `test e2e` body moves `now()` and fires due timers",
+  "doc": "testing",
+  "backends": ["node"],
+  "note": "`advance` renders on the live targets only (`stmt:advance@e2e`); a frozen backend refuses it with `loom.target-frozen-unsupported`."
+}

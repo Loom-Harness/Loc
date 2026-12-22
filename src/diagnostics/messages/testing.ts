@@ -276,6 +276,12 @@ export const messages = {
     `A 'test e2e' principal travels in the dev-stub '${RUNTIME_HEADERS.devClaims}' header, which ` +
     `carries only 'string' and 'string[]' claims (optional or not) — '${p.name}' would be ` +
     `dropped by the backend and the block would run with its dev-stub value.`,
+  "loom.test-duration-verb": (p: { verb: unknown }) =>
+    `'${p.verb} <duration>' is not a test statement. Moving the clock is written ` +
+    `'advance <duration>', for example 'advance 31d'.`,
+  "loom.e2e-advance-placement": (p: { test: unknown }) =>
+    `test '${p.test}': 'advance' moves the clock of a running backend, so it belongs to a ` +
+    `'test e2e' against a backend deployable — not to a unit 'test', and not to a ui block.`,
   "loom.e2e-principal-ui": (p: { test: unknown }) =>
     `'test e2e' '${p.test}' drives a ui (Playwright) and declares an 'as { … }' principal — ` +
     `the browser session signs in once per suite, so a per-block principal is not ` +

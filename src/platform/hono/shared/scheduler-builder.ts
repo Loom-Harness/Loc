@@ -106,6 +106,11 @@ export function anyTimerUsesCron(timers: readonly TimerSourceIR[]): boolean {
  *  `em.getConnection().execute(sql, params)` returning the rows directly (the
  *  same idiom `emitMikroSeeds` uses).  Only these call sites diverge, so they
  *  are a leaf table rather than a duplicated builder. */
+/** Where each poll writes this process's clock reading into the claim: period
+ *  maths reads the runtime's clock, which the test clock moves, not the
+ *  database's. */
+const NOW_SLOT = "__NOW_MS__";
+
 interface TimerStore {
   /** The `db` parameter's TypeScript type. */
   readonly dbType: string;
@@ -161,7 +166,7 @@ const drizzleTimerStore = (tables: SystemTables): TimerStore => ({
     `${indent}const last = raw != null ? new Date(raw) : undefined;`,
   ],
   claim: (indent) => [
-    `${indent}const claimed = (await db.execute(sql.raw(claimSql))).rows.length > 0;`,
+    `${indent}const claimed = (await db.execute(sql.raw(claimSql.replace("${NOW_SLOT}", String(Date.now()))))).rows.length > 0;`,
   ],
 });
 
@@ -200,7 +205,7 @@ const mikroTimerStore = (tables: SystemTables): TimerStore => ({
     `${indent}const last = raw != null ? new Date(raw) : undefined;`,
   ],
   claim: (indent) => [
-    `${indent}const claimed = ((await db.getConnection().execute(claimSql)) as unknown[]).length > 0;`,
+    `${indent}const claimed = ((await db.getConnection().execute(claimSql.replace("${NOW_SLOT}", String(Date.now())))) as unknown[]).length > 0;`,
   ],
 });
 
@@ -210,6 +215,7 @@ function cronBlock(
   timers: readonly TimerSourceIR[],
   eventByName: Map<string, EventIR>,
   store: TimerStore,
+  testClock: boolean,
 ): string[] {
   const jobs = timers.flatMap((ts) => {
     if (ts.cadence.kind !== "cron") return [];
@@ -248,6 +254,21 @@ function cronBlock(
         `        baseLogger.info({ event: "timer_catchup", timer: ${nameLit}, boundary: prev.toISOString() });`,
         `      }`,
         `    }`,
+        ...(testClock
+          ? [
+              `    // An advance of the test clock is downtime the timer slept through:`,
+              `    // one catch-up tick when a boundary fell inside it.`,
+              `    disposers.push(`,
+              `      ${T.onClockAdvance}(async (from, to) => {`,
+              `        const boundary = ${T.CronExpressionParser}.parse(${cronLit}, { currentDate: new Date(to), tz: "UTC" }).prev().toDate();`,
+              `        if (boundary.getTime() <= from) return;`,
+              `        await events.dispatch(${struct});`,
+              ...store.upsertWatermark("        ", "update"),
+              `        baseLogger.info({ event: "timer_fired", timer: ${nameLit} });`,
+              `      }),`,
+              `    );`,
+            ]
+          : []),
         `  }`,
       ),
     ];
@@ -286,12 +307,13 @@ function intervalBlock(
   eventByName: Map<string, EventIR>,
   store: TimerStore,
   tables: SystemTables,
+  testClock: boolean,
 ): string[] {
   const jobs = timers.flatMap((ts) => {
     if (ts.cadence.kind !== "every") return [];
     const event = eventByName.get(ts.event);
     const struct = event ? tickStruct(event) : `{ type: "${ts.event}" }`;
-    const claimSql = timerClaimSql(ts.name, ts.cadence.everyMs, tables);
+    const claimSql = timerClaimSql(ts.name, ts.cadence.everyMs, tables, NOW_SLOT);
     return [
       lines(
         `  // timerSource ${ts.name} { for: ${ts.event}, every: ${ts.cadence.everyMs}ms } — in-process`,
@@ -303,6 +325,16 @@ function intervalBlock(
         `    );`,
         `    const handle = setInterval(() => void tick(), ${timerPollMs(ts.cadence.everyMs)});`,
         `    disposers.push(() => clearInterval(handle));`,
+        ...(testClock
+          ? [
+              `    // One catch-up tick when the advance crossed a period.`,
+              `    disposers.push(`,
+              `      ${T.onClockAdvance}(async (from, to) => {`,
+              `        if (Math.floor(to / ${ts.cadence.everyMs}) > Math.floor(from / ${ts.cadence.everyMs})) await tick();`,
+              `      }),`,
+              `    );`,
+            ]
+          : []),
         `  }`,
       ),
     ];
@@ -310,7 +342,7 @@ function intervalBlock(
 
   return [
     "  // ── every: timers — in-process poll + per-period claim row ──",
-    `  // Each poll claims the current period (database clock) in ${tables.name.timer};`,
+    `  // Each poll claims the current period (this process's clock) in ${tables.name.timer};`,
     "  // only the poll whose upsert advanced the row fires, so the tick fires once",
     "  // per period across replicas and across deployables sharing the storage.",
     "  const makeIntervalTick = (",
@@ -344,6 +376,8 @@ export function renderTimerScheduler(
   usingMikro: boolean,
   /** Where the deployable keeps its system tables. */
   tables: SystemTables,
+  /** The model's tests move time: each timer also answers an advance. */
+  testClock: boolean,
 ): string {
   const { cron, interval } = partitionByCadence(timers);
   const store = usingMikro ? mikroTimerStore(tables) : drizzleTimerStore(tables);
@@ -374,9 +408,9 @@ export function renderTimerScheduler(
     "): Promise<() => Promise<void>> {",
     "  const disposers: Array<() => void | Promise<void>> = [];",
     "",
-    ...(cron.length > 0 ? cronBlock(cron, eventByName, store) : []),
+    ...(cron.length > 0 ? cronBlock(cron, eventByName, store, testClock) : []),
     cron.length > 0 && interval.length > 0 ? "" : false,
-    ...(interval.length > 0 ? intervalBlock(interval, eventByName, store, tables) : []),
+    ...(interval.length > 0 ? intervalBlock(interval, eventByName, store, tables, testClock) : []),
     "",
     "  return async () => {",
     "    for (const dispose of disposers) await dispose();",

@@ -90,6 +90,7 @@ import {
   type RowScopeTarget,
   workflowInstanceTarget,
 } from "./route-scope.js";
+import { usesTestClock } from "./test-clock.js";
 
 /** Which surface an entry belongs to.
  *
@@ -270,6 +271,14 @@ export const ENTRY_KINDS = {
     writes: "none",
   },
   testReset: {
+    role: "infrastructure",
+    via: "http",
+    rows: "none",
+    ladder: "none",
+    masks: "none",
+    writes: "none",
+  },
+  testClock: {
     role: "infrastructure",
     via: "http",
     rows: "none",
@@ -657,6 +666,11 @@ export function entrySurface(args: EntrySurfaceArgs): EntrySurface {
   // Only a live backend serves the build report.
   if (live) http("info", "get", INFO_PATH, { principal: scrape });
   http("testReset", "post", RUNTIME_ROUTES.testReset, { principal: "anonymous" });
+  // Only a live backend carries the test clock, and only for a model whose
+  // tests move time.
+  if (live && usesTestClock(sys)) {
+    http("testClock", "post", RUNTIME_ROUTES.testClock, { principal: "anonymous" });
+  }
 
   if (signIn) {
     http("authMe", "get", `${AUTH_BASE_PATH}/me`);

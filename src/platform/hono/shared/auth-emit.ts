@@ -11,7 +11,13 @@ import {
 import { devStubIdExpr } from "../../../generator/_auth/dev-stub-id.js";
 import { renderHonoStoreLogCall } from "../../../generator/_obs/render-hono.js";
 import { renderPrincipalCopyModule } from "../../../generator/typescript/emit/audit-history.js";
-import { authFile, authModule, barrel, obsModule } from "../../../generator/typescript/layout.js";
+import {
+  authFile,
+  authModule,
+  barrel,
+  NODE_MODULES,
+  obsModule,
+} from "../../../generator/typescript/layout.js";
 import { renderTsType } from "../../../generator/typescript/render-expr.js";
 import { accessRecord } from "../../../ir/plan/access-record.js";
 import { systemHasCrossOrgEmits } from "../../../ir/plan/cross-org-emit.js";
@@ -31,6 +37,7 @@ import {
   servicePrincipals,
   usesWithUser,
 } from "../../../ir/plan/service-principals.js";
+import { usesTestClock } from "../../../ir/plan/test-clock.js";
 import type {
   AuthIR,
   AuthValueIR,
@@ -143,7 +150,7 @@ export function emitAuthFiles(
   // backend has auth — the frontend `auth: ui` guard probes `/auth/me`,
   // which works for both the OIDC verifier and the dev stub.
   out.set(authFile("handshake"), renderHandshake(sys.user, oidc, membership));
-  if (oidc) out.set(authFile("oidc"), renderOidcVerifier(sys.user, oidc));
+  if (oidc) out.set(authFile("oidc"), renderOidcVerifier(sys.user, oidc, usesTestClock(sys)));
   // The dev stub gets its own module for the same reason the OIDC verifier
   // does: anything that boots this project WITHOUT running `index.ts` — the
   // behavioural harness and the playground preview boot `createApp` directly —
@@ -1327,7 +1334,7 @@ function systemValueFor(f: FieldIR): string {
 // auth runtime beyond "validate a token"; the IdP owns everything else.
 // ---------------------------------------------------------------------------
 
-function renderOidcVerifier(user: UserIR, auth: AuthIR): string {
+function renderOidcVerifier(user: UserIR, auth: AuthIR, testClock: boolean): string {
   const bootRequired = bootRequiredAuthEnv(auth);
   // Deploy env overrides the declared value — see envOverridableExpr (the
   // 401-from-the-bundled-IdP failure mode caught live by the parity 403 test).
@@ -1438,7 +1445,9 @@ function claimList(value: unknown, format: ClaimFormat): string[] {
     ? "(format === null ? claim(payload, path) : claimAs(claim(payload, path), format)) == null"
     : "claim(payload, path) == null";
   return `// Auto-generated.
-import { createRemoteJWKSet, type JWTPayload, jwtVerify } from "jose";
+import { createRemoteJWKSet, type JWTPayload, jwtVerify } from "jose";${
+    testClock ? `\nimport { realNow } from "${NODE_MODULES.testClock}";` : ""
+  }
 ${idsImport(user).join("\n")}import { requestLog } from "${obsModule("als")}";${bootRequired.length > 0 ? `\nimport { baseLogger } from "${obsModule("log")}";` : ""}
 import type { UserClaims } from "${authModule("user-types")}";
 import { registerUserVerifier } from "${authModule("verifier")}";
@@ -1570,7 +1579,13 @@ export const oidcVerifier = async (req: Request): Promise<UserClaims | null> => 
       : ""
   }
   try {
-    const { payload } = await jwtVerify(token, await getJwks(), VERIFY_OPTIONS);
+    const { payload } = await jwtVerify(token, await getJwks(), ${
+      testClock
+        ? // Expiry is judged on the wall clock: advancing the test clock must
+          // not sign the caller out.
+          "{ ...VERIFY_OPTIONS, currentDate: realNow() }"
+        : "VERIFY_OPTIONS"
+    });
     return toUser(payload);
   } catch (err) {
     // A rejected token is a 401, never a 500 — but say WHY at debug, so a

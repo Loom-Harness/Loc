@@ -186,6 +186,7 @@ import { historyActorsOn, resolvesHistoryActors } from "../../../ir/plan/history
 import { reachedWorkflowStarts } from "../../../ir/plan/route-handler.js";
 import { type SystemTables, systemTablesOf } from "../../../ir/plan/system-tables.js";
 import { tenantSourceOf } from "../../../ir/plan/tenant-source.js";
+import { usesTestClock } from "../../../ir/plan/test-clock.js";
 import { startAnswer } from "../../../ir/plan/workflow-start.js";
 import {
   type BoundedContextIR,
@@ -1171,6 +1172,19 @@ function ownsIntervalTimers(system: { deployable: DeployableIR; sys: SystemIR })
   return ownedTimerSources(system).some((ts) => ts.cadence.kind === "every");
 }
 
+/** The timer bookkeeping tables a clock reset clears: a period claimed in the
+ *  moved clock's future would otherwise hold the timer back. */
+function claimedTimerTables(
+  system: { deployable: DeployableIR; sys: SystemIR },
+  tables: SystemTables,
+): string[] {
+  const timers = ownedTimerSources(system);
+  return [
+    ...(timers.some((t) => t.cadence.kind !== "cron") ? [tables.ref("timer")] : []),
+    ...(anyTimerUsesCron(timers) ? [tables.ref("timerRuns")] : []),
+  ];
+}
+
 function ownedTimerSources(system: { deployable: DeployableIR; sys: SystemIR }): TimerSourceIR[] {
   return (system.sys.timerSources ?? []).filter((ts) => {
     const sub = system.sys.subdomains.find((s) => s.contexts.some((c) => c.name === ts.context));
@@ -1812,6 +1826,9 @@ export function generateTypeScriptForContexts(
     renderHttpIndex(merged, {
       systemTables,
       ...(databases ? { severalDatabases: true } : {}),
+      ...(system && usesTestClock(system.sys)
+        ? { testClock: { timerTables: claimedTimerTables(system, systemTables) } }
+        : {}),
       byIdCache: byIdCacheModule !== null,
       authRequired,
       ...(authRequired && tenantSourceOf(system.sys, system.deployable)?.kind === "path"
@@ -2397,6 +2414,11 @@ export function generateTypeScriptForContexts(
   for (const [path, content] of portFiles) out.set(path, content);
   if (portFiles.size > 0) resourceImports.push(`import "${resourceModule("ports")}";`);
 
+  // The test clock ships as kit source, only for a model whose tests move time.
+  if (system && usesTestClock(system.sys)) {
+    out.set(NODE_FILES.testClock, kitFile("node", NODE_FILES.testClock));
+  }
+
   // TimerSource scheduling (scheduling.md, M-T4.1).  A timer's emit owner is
   // DERIVED: the deployable whose subdomain `migrationsOwner` owns the
   // for-event's context (single-fire lock owner == DB owner).  Filter the
@@ -2412,7 +2434,13 @@ export function generateTypeScriptForContexts(
     const eventByName = new Map<string, EventIR>(merged.events.map((e) => [e.name, e]));
     out.set(
       NODE_FILES.scheduler,
-      renderTimerScheduler(ownedTimers, eventByName, usingMikro, systemTables),
+      renderTimerScheduler(
+        ownedTimers,
+        eventByName,
+        usingMikro,
+        systemTables,
+        usesTestClock(system.sys),
+      ),
     );
     // The model-independent halves ship as kit source (`kit/node/platform/scheduler`).
     if (anyTimerUsesCron(ownedTimers)) {

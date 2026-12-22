@@ -5,6 +5,7 @@ import { CACHE_STATUS_HEADER } from "../ir/plan/cache.js";
 import { polymorphicReadOperations } from "../ir/plan/repo-polymorphic.js";
 import { routeSuccess } from "../ir/plan/route-success.js";
 import { seededOrgId, tenantSourceOf } from "../ir/plan/tenant-source.js";
+import { advancesTime } from "../ir/plan/test-clock.js";
 import type {
   AggregateIR,
   ApiIR,
@@ -59,6 +60,7 @@ import { RUNTIME_ENV, RUNTIME_HEADERS } from "../util/runtime-wire-names.js";
 import { routeSegmentFor } from "../util/storage-names.js";
 import { DURATION_UNIT_MS } from "../util/temporal.js";
 import {
+  TEST_CLOCK_PATH,
   TEST_RESET_ENV,
   TEST_RESET_HEADER,
   TEST_RESET_PATH,
@@ -165,6 +167,17 @@ interface RenderCtx {
   /** Some block of the suite has an `in { org }` line, so every block resets
    *  the `__orgHeaders` slot. */
   orgContexts?: boolean;
+  /** Some block of the suite has an `advance` line, so every block starts with
+   *  the clocks put back on the wall clock. */
+  moves?: boolean;
+}
+
+/** The backends that carry the test clock: the live ones
+ *  (`stmt:advance@e2e` refuses `advance` on a frozen backend). */
+function carriesTestClock(d: DeployableIR): boolean {
+  return (
+    isBackendPlatform(d.platform) && platformFor(d.platform as Platform).facts.frozen === false
+  );
 }
 
 /**
@@ -204,6 +217,7 @@ export function renderE2EFile(
     (t) => t.principal || t.statements.some((s) => s.kind === "principal"),
   );
   const orgContexts = apiTests.some((t) => t.statements.some((s) => s.kind === "org-context"));
+  const moves = apiTests.some((t) => advancesTime(t.statements));
   const lines: string[] = [];
   lines.push("// Auto-generated.  Do not edit by hand.");
   lines.push(`import { describe, it, expect } from "vitest";`);
@@ -240,7 +254,9 @@ export function renderE2EFile(
     // render time.  Frontend deployables are always excluded —
     // there's no API to call.
     const referenced = collectReferencedAggregateSlugs(t.statements);
-    const compatible = compatibleBackends(referenced, sys.deployables, modulesByName, declared);
+    const replay = compatibleBackends(referenced, sys.deployables, modulesByName, declared);
+    // A block that moves time replays only where the clock can be moved.
+    const compatible = advancesTime(t.statements) ? replay.filter(carriesTestClock) : replay;
     for (const d of compatible) {
       const contexts = collectContextsFor(d, modulesByName);
       const ctx: RenderCtx = {
@@ -254,6 +270,7 @@ export function renderE2EFile(
         apiBasePath: apiBasePath(d.platform),
         principals,
         orgContexts,
+        moves,
       };
       // Suffix the test name with the backend it ran against so
       // failures in a multi-backend run point to the diverging
@@ -309,6 +326,11 @@ export function renderE2EFile(
   }
   lines.push(helpers.trim());
   lines.push("");
+  if (moves) {
+    const clocked = sys.deployables.filter(carriesTestClock).map((d) => serviceSlug(d.name));
+    lines.push(clockHelpers(clocked));
+    lines.push("");
+  }
   lines.push(body);
   return lines.join("\n") + "\n";
 }
@@ -357,6 +379,7 @@ function renderTest(t: TestE2EIR, ctx: RenderCtx, nameSuffix = "", mintsBearer =
   if (ctx.principals) out.push(`  __principal = ${renderPrincipalClaims(t.principal)};`);
   if (ctx.orgContexts) out.push(`  __orgHeaders = {};`, `  __orgPath = "";`);
   out.push(`  await __resetState(base);`);
+  if (ctx.moves) out.push(`  await __resetClocks();`);
   for (const s of t.statements) {
     const rendered = renderE2EStmt(s, ctx);
     if (rendered) out.push(...rendered.split("\n").map((l) => `  ${l}`));
@@ -611,6 +634,7 @@ function renderE2EStmt(s: TestStmtIR, ctx: RenderCtx): string {
       ? `__orgPath = ${id};\n${set}`
       : `__orgPath = "";\n${set}`;
   }
+  if (s.kind === "advance") return `await __advance(${s.ms}); // advance ${s.text}`;
   if (s.kind === "principal") {
     // A body `as { … }` line: the requests after it carry these claims.
     // A new principal starts in its home org: the operating context resets.
@@ -660,7 +684,7 @@ function renderE2EExpr(e: ExprIR, ctx: RenderCtx): string {
 
   switch (e.kind) {
     case "literal":
-      return renderLiteral(e.lit, e.value);
+      return renderLiteral(e.lit, e.value, ctx.moves);
     case "ref":
       // Escaped exactly like the `let` binding (and lambda param) it names —
       // `let class = …` binds `class_`, so every reference must read `class_`.
@@ -676,6 +700,8 @@ function renderE2EExpr(e: ExprIR, ctx: RenderCtx): string {
     case "binary": {
       const op = e.op === "==" ? "===" : e.op === "!=" ? "!==" : e.op;
       const [l, r] = groupedOperands(e, (x) => renderE2EExpr(x, ctx));
+      const shifted = renderInstantShift(e, l, r);
+      if (shifted) return shifted;
       return `${l} ${op} ${r}`;
     }
     case "ternary":
@@ -841,9 +867,30 @@ function parenAwaited(rendered: string): string {
   return rendered.startsWith("await ") ? `(${rendered})` : rendered;
 }
 
-function renderLiteral(lit: string, value: string): string {
+/** `instant ± duration` over wire values, or null for any other operation.  A
+ *  wire datetime is an ISO string, so `+` on it would concatenate.  Read off
+ *  the duration side alone: an e2e body's other expressions are untyped. */
+function renderInstantShift(
+  e: Extract<ExprIR, { kind: "binary" }>,
+  left: string,
+  right: string,
+): string | null {
+  if (e.op !== "+" && e.op !== "-") return null;
+  const isDuration = (x: ExprIR): boolean =>
+    x.kind === "paren" ? isDuration(x.inner) : x.kind === "duration";
+  const l = isDuration(e.left);
+  const r = isDuration(e.right);
+  if (l === r || (l && e.op === "-")) return null;
+  const [instant, span] = l ? [right, left] : [left, right];
+  return `new Date(Date.parse(${instant}) ${e.op} ${span}).toISOString()`;
+}
+
+function renderLiteral(lit: string, value: string, moves?: boolean): string {
   if (lit === "string") return JSON.stringify(value);
-  if (lit === "now") return "new Date().toISOString()";
+  // A suite that moves time reads the moved clock in its own expressions too.
+  if (lit === "now") {
+    return moves ? "new Date(__wallNow() + __clockMs).toISOString()" : "new Date().toISOString()";
+  }
   if (lit === "null") return "null";
   // `money` crosses the wire as a STRING on every backend — the request schema
   // is `z.string()` (Hono `moneySchema`) / `decimal` / `BigDecimal`, and the
@@ -1763,6 +1810,49 @@ function __orgFetch(url: string, init?: RequestInit): Promise<Response> {
   u.pathname = \`/\${__orgPath}\${u.pathname}\`;
   return fetch(u, init);
 }`;
+
+/** The suite's half of the test clock: `advance` moves every backend that
+ *  carries it, and each block starts back on the wall clock.  The hook shares
+ *  the reset's opt-in: the backend serves it only under `TEST_RESET=1`. */
+function clockHelpers(deployables: readonly string[]): string {
+  return `// The test clock (\`advance <duration>\`).
+// The suite reads the wall clock off performance, not Date: a harness that
+// hosts the backend in this process shares Date, which the backend moves.
+const __wallNow = (): number => performance.timeOrigin + performance.now();
+const __CLOCK_PATH = ${JSON.stringify(TEST_CLOCK_PATH)};
+const __CLOCKED = [${deployables.map((d) => `"${d}"`).join(", ")}];
+let __clockMs = 0;
+
+async function __clock(body: { ms: number } | { reset: true }): Promise<void> {
+  const token = process.env.${TEST_RESET_TOKEN_ENV} ?? "";
+  for (const name of __CLOCKED) {
+    const url = \`\${ENDPOINTS[name]}\${__CLOCK_PATH}\`;
+    if (token === "" || !__isLoopbackBase(url)) {
+      throw new Error(
+        \`\\\`advance\\\` needs the test clock at \${url}: start the backend with ${TEST_RESET_ENV}=1 ${TEST_RESET_TOKEN_ENV}=<secret> and run this suite with ${TEST_RESET_TOKEN_ENV}=<secret> against a loopback address\`,
+      );
+    }
+    const r = await fetch(url, {
+      method: "POST",
+      headers: { "content-type": "application/json", "${TEST_RESET_HEADER}": token },
+      body: JSON.stringify(body),
+    });
+    if (!r.ok) throw new Error(\`POST \${url} → \${r.status}: the test clock did not move\`);
+  }
+}
+
+async function __advance(ms: number): Promise<void> {
+  await __clock({ ms });
+  __clockMs += ms;
+}
+
+async function __resetClocks(): Promise<void> {
+  // A suite holding no token never moved a clock, so there is nothing to undo.
+  if (!process.env.${TEST_RESET_TOKEN_ENV}) return;
+  __clockMs = 0;
+  await __clock({ reset: true });
+}`;
+}
 
 /** The running block's principal slot — emitted only for a suite that
  *  declares an `as { … }` principal. */

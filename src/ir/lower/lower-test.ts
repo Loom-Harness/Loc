@@ -25,6 +25,7 @@ import {
   isMemberSuffix,
   isPostfixChain,
   isStringLit,
+  isTestAdvance,
   isTestBlock,
   isTestOrgContext,
   isTestPrincipal,
@@ -32,6 +33,7 @@ import {
   type LetStmt,
   type Model,
   type Statement,
+  type TestAdvance,
   type TestBlock,
   type TestOrgContext,
   type TestPrincipal,
@@ -39,6 +41,7 @@ import {
 } from "../../language/generated/ast.js";
 import { classifyRepoArg, queryNamesOf } from "../../language/repo-query-arg.js";
 import { bypassReadMethodName } from "../../util/repository-contract.js";
+import { parseDurationMs } from "../../util/timer.js";
 import type {
   BypassReadIR,
   ExprIR,
@@ -110,6 +113,8 @@ export function lowerTest(block: TestBlock, env: Env): TestIR {
       statements.push(expectStmtIR(lowerExpr(s.expr, inner), cstText(s.expr), originFor(s)));
     } else if (isTestOrgContext(s)) {
       statements.push(lowerTestOrgContext(s));
+    } else if (isTestAdvance(s)) {
+      statements.push(lowerTestAdvance(s));
     } else if (isTestPrincipal(s)) {
       statements.push({ kind: "principal", principal: lowerTestPrincipal(s)! });
     } else {
@@ -203,6 +208,11 @@ export function expectStmtIR(e: ExprIR, source: string, origin?: OriginRef): Tes
       : { kind: "expect-throws", expr: inner, source };
   }
   return { kind: "expect", expr: e, source };
+}
+
+/** An `advance 31d` line. */
+export function lowerTestAdvance(s: TestAdvance): Extract<TestStmtIR, { kind: "advance" }> {
+  return { kind: "advance", ms: parseDurationMs(s.amount), text: s.amount };
 }
 
 /** An `in { org: <name>, reason: "…" }` line. */

@@ -1,6 +1,6 @@
 # Harness contract — what the conformance gate needs from your server
 
-**Version 1.** The machine-readable form is [`harness-contract.json`](harness-contract.json); a harness config names the version it implements in `harnessContract`.
+**Version 2.** A config may name version 1 or 2: version 2 only adds the optional test clock entry (`H6-clock`). The machine-readable form is [`harness-contract.json`](harness-contract.json); a harness config names the version it implements in `harnessContract`.
 
 The conformance gate ([`conformance.md`](conformance.md#the-conformance-gate)) judges a server against a Loom model. What the server must answer is already in the model's contract: the reference OpenAPI document `contracts/<deployable>.openapi.json`, whose `x-rules` state the rules each operation checks. This page lists the little more the gate needs to drive the server. It names nothing of Loom's runtime: no environment variable, no header of Loom's own, no database, no migration runner. A server in any stack meets it with an ordinary OIDC verifier.
 
@@ -13,6 +13,7 @@ The conformance gate ([`conformance.md`](conformance.md#the-conformance-gate)) j
 | `H3-claims` | required | Take `currentUser` from the verified token alone: `id` from `sub`; every other `user` field from the claim `auth { claims: … }` maps it to, else the claim named like the field. An absent claim is the field's null; a token missing a required claim is refused with 401. A tenant is named only by its claim value: no tenant, user or role has to exist before a token names it. | The model's gates and tenancy read `currentUser`. The gate mints every tenant, role and user by choosing claim values, fresh for each run. |
 | `H4-ids` | required | Generate every aggregate id itself, as a UUID string, and never store an id a request chose. A well-formed UUID it never issued names no row. | The gate names a missing row with a fresh UUID: that is how it shows a row outside the caller's scope answers exactly like a missing one, and that a gate runs before the load. |
 | `H5-reset` | optional | Serve `POST <baseUrl>/__test/reset` with `x-test-reset-token: <token>`, returning to the just-deployed state (2xx; 403 on a wrong token), only when the operator enables it. | Not needed by the probes, which write under tenant claims nobody else uses. A reset keeps rows of earlier runs from piling up in aggregates every tenant shares (shared data, the tenant registry). With `reset.token` in the config the gate calls it once before the run. |
+| `H6-clock` | optional | Serve `POST <baseUrl>/__test/clock` with `x-test-reset-token: <token>`: `{ "ms": n }` moves the server's clock forward and answers once what came due has run (each timer whose boundary fell inside fires once); `{ "reset": true }` puts it back on the wall clock. Token expiry stays on the wall clock. Only when the operator enables it. | Needed only by a model whose `test e2e` suite writes `advance`; the probes never move time. |
 
 ## What the gate does not need
 
@@ -46,7 +47,7 @@ Tenants and roles are claim values the gate chooses: two tenant values per run t
 
 ```json
 {
-  "harnessContract": 1,
+  "harnessContract": 2,
   "baseUrl": "http://127.0.0.1:4000",
   "issuer": { "port": 9400, "clientId": "loom-conformance" },
   "reset": { "token": "a-secret" },
@@ -68,4 +69,4 @@ The JSON Schema of the config is `configSchema` in [`harness-contract.json`](har
 
 ## Versioning
 
-A change to a requirement, to the list of things not required or to the config schema is a new version. The digest of version 1's text is pinned in `test/conformance/harness-contract.test.ts`, which fails on an edit made without a version bump.
+A change to a requirement, to the list of things not required or to the config schema is a new version. The digest of each version's text is pinned in `test/conformance/harness-contract.test.ts`, which fails on an edit made without a version bump.

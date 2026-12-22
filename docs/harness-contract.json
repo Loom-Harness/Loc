@@ -1,5 +1,5 @@
 {
-  "harnessContract": 1,
+  "harnessContract": 2,
   "requirements": [
     {
       "id": "H1-base-url",
@@ -50,6 +50,16 @@
         "reset.token",
         "reset.path"
       ]
+    },
+    {
+      "id": "H6-clock",
+      "title": "Test clock entry",
+      "level": "optional",
+      "statement": "`POST <baseUrl>/__test/clock` with header `x-test-reset-token: <token>`: the body `{ \"ms\": n }` moves the server's clock forward by n milliseconds and answers 2xx once what came due has run (each timer whose boundary fell inside fires once); `{ \"reset\": true }` puts the clock back on the wall clock. Token expiry stays on the wall clock. A wrong token answers 403. Served only when the operator enables it, never in production.",
+      "why": "Needed only by a model whose `test e2e` suite writes `advance` (run with `--suite`): without it those blocks fail. The probes never move time.",
+      "config": [
+        "reset.token"
+      ]
     }
   ],
   "notRequired": [
@@ -99,7 +109,10 @@
     },
     "properties": {
       "harnessContract": {
-        "const": 1
+        "enum": [
+          1,
+          2
+        ]
       },
       "baseUrl": {
         "type": "string",

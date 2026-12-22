@@ -27,7 +27,11 @@
 import { RUNTIME_HEADERS, RUNTIME_ROUTES } from "../util/runtime-wire-names.js";
 
 /** The contract version a harness config names in `harnessContract`. */
-export const HARNESS_CONTRACT_VERSION = 1;
+export const HARNESS_CONTRACT_VERSION = 2;
+
+/** The versions a config may name.  A version that only adds an optional
+ *  requirement leaves a server built against the earlier one judged the same. */
+export const HARNESS_ACCEPTED_VERSIONS: readonly number[] = [1, HARNESS_CONTRACT_VERSION];
 
 export interface HarnessRequirement {
   /** Stable id, cited by a verdict that a requirement was not met. */
@@ -89,6 +93,14 @@ export const HARNESS_REQUIREMENTS: readonly HarnessRequirement[] = [
     statement: `\`POST <baseUrl>${RUNTIME_ROUTES.testReset}\` with header \`${RUNTIME_HEADERS.testResetToken}: <token>\` returns the server to its just-deployed state (every row the gate wrote is gone) and answers 2xx; a wrong token answers 403. Served only when the operator enables it, never in production.`,
     why: "Not needed by the probes: each run writes its rows under tenant claims nobody else uses and asserts only on those rows. A reset lets one server be judged many times without the rows of earlier runs accumulating in aggregates every tenant shares (`crossTenant`, the tenant registry); when the config names `reset.token`, the gate calls it once before the run.",
     config: ["reset.token", "reset.path"],
+  },
+  {
+    id: "H6-clock",
+    title: "Test clock entry",
+    level: "optional",
+    statement: `\`POST <baseUrl>${RUNTIME_ROUTES.testClock}\` with header \`${RUNTIME_HEADERS.testResetToken}: <token>\`: the body \`{ "ms": n }\` moves the server's clock forward by n milliseconds and answers 2xx once what came due has run (each timer whose boundary fell inside fires once); \`{ "reset": true }\` puts the clock back on the wall clock. Token expiry stays on the wall clock. A wrong token answers 403. Served only when the operator enables it, never in production.`,
+    why: "Needed only by a model whose `test e2e` suite writes `advance` (run with `--suite`): without it those blocks fail. The probes never move time.",
+    config: ["reset.token"],
   },
 ];
 
@@ -166,7 +178,7 @@ export function checkHarnessConfig(raw: unknown): HarnessConfigProblem[] {
   for (const k of Object.keys(raw)) {
     if (!known.has(k) && !k.startsWith("//")) out.push({ key: k, message: "unknown key" });
   }
-  if (raw.harnessContract !== HARNESS_CONTRACT_VERSION) {
+  if (!HARNESS_ACCEPTED_VERSIONS.includes(raw.harnessContract as number)) {
     out.push({
       key: "harnessContract",
       message: `this gate implements harness contract version ${HARNESS_CONTRACT_VERSION}; the config names ${JSON.stringify(raw.harnessContract)}`,
@@ -267,7 +279,7 @@ const HARNESS_CONFIG_SCHEMA: Record<string, unknown> = {
   additionalProperties: false,
   patternProperties: { "^//": {} },
   properties: {
-    harnessContract: { const: HARNESS_CONTRACT_VERSION },
+    harnessContract: { enum: [...HARNESS_ACCEPTED_VERSIONS] },
     baseUrl: { type: "string", format: "uri" },
     deployable: { type: "string" },
     issuer: {

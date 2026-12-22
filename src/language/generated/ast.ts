@@ -4568,6 +4568,23 @@ export function isTernaryExpr(item: unknown): item is TernaryExpr {
     return reflection.isInstance(item, TernaryExpr.$type);
 }
 
+export interface TestAdvance extends langium.AstNode {
+    readonly $container: TestBlock | TestE2E;
+    readonly $type: 'TestAdvance';
+    amount: string;
+    verb: string;
+}
+
+export const TestAdvance = {
+    $type: 'TestAdvance',
+    amount: 'amount',
+    verb: 'verb'
+} as const;
+
+export function isTestAdvance(item: unknown): item is TestAdvance {
+    return reflection.isInstance(item, TestAdvance.$type);
+}
+
 export interface TestBlock extends langium.AstNode {
     readonly $container: Aggregate | BoundedContext | DomainService | Model | ValueObject;
     readonly $type: 'TestBlock';
@@ -4701,7 +4718,7 @@ export function isTestPrincipalClaim(item: unknown): item is TestPrincipalClaim 
     return reflection.isInstance(item, TestPrincipalClaim.$type);
 }
 
-export type TestStatement = AssignOrCallStmt | EmitStmt | ExpectStmt | LetStmt | PreconditionStmt | TestOrgContext | TestPrincipal;
+export type TestStatement = AssignOrCallStmt | EmitStmt | ExpectStmt | LetStmt | PreconditionStmt | TestAdvance | TestOrgContext | TestPrincipal;
 
 export const TestStatement = {
     $type: 'TestStatement'
@@ -5518,6 +5535,7 @@ export type DddAstType = {
     TenancyEntry: TenancyEntry
     TenantSource: TenantSource
     TernaryExpr: TernaryExpr
+    TestAdvance: TestAdvance
     TestBlock: TestBlock
     TestCase: TestCase
     TestE2E: TestE2E
@@ -9216,6 +9234,18 @@ export class DddAstReflection extends langium.AbstractAstReflection {
                 }
             },
             superTypes: [Expression.$type]
+        },
+        TestAdvance: {
+            name: TestAdvance.$type,
+            properties: {
+                amount: {
+                    name: TestAdvance.amount
+                },
+                verb: {
+                    name: TestAdvance.verb
+                }
+            },
+            superTypes: [TestStatement.$type]
         },
         TestBlock: {
             name: TestBlock.$type,

@@ -95,6 +95,7 @@ import {
   isStorage,
   isSubdomain,
   isSystem,
+  isTestAdvance,
   isTestBlock,
   isTestCase,
   isTestE2E,
@@ -234,6 +235,7 @@ import {
   collectSubjectTests,
   expectStmtIR,
   indexHoistedTests,
+  lowerTestAdvance,
   lowerTestOrgContext,
   lowerTestPrincipal,
 } from "./lower-test.js";
@@ -1345,6 +1347,8 @@ function lowerE2E(block: TestE2E, env: Env, kind: "api" | "ui"): TestE2EIR {
       statements.push(expectStmtIR(lowerExpr(s.expr, curEnv), cstText(s.expr), originFor(s)));
     } else if (isTestOrgContext(s)) {
       statements.push(lowerTestOrgContext(s));
+    } else if (isTestAdvance(s)) {
+      statements.push(lowerTestAdvance(s));
     } else if (isTestPrincipal(s)) {
       statements.push({ kind: "principal", principal: lowerTestPrincipal(s)! });
     } else {

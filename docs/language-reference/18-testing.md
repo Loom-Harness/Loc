@@ -464,6 +464,37 @@ expect(r.code).toBe("A");
 expect(r.note).toBeNull();
 ```
 
+### `advance` — moving time
+
+`advance <duration>` (`advance 31d`, `advance 25h`, `advance 500ms`) moves the clock of every running backend forward, so a test reaches an expiry, a due date or a timer without waiting for it.
+
+```ddd
+test e2e "an invoice goes overdue when time passes" against api {
+  let inv = api.invoices.create({ number: "I-1", dueAt: now() + days(30) })
+  expect(api.invoices.markOverdue(inv)).toThrow(422)   // precondition dueAt < now()
+  advance 31d
+  api.invoices.markOverdue(inv)
+}
+```
+
+```ts
+const inv = await __post(`${base}/api/invoices`, ({ number: "I-1", dueAt: new Date(Date.parse(new Date(__wallNow() + __clockMs).toISOString()) + ((30) * 86400000)).toISOString() }));
+await expect(async () => { await __post(`${base}/api/invoices/${inv.id}/mark_overdue`, {}); }).rejects.toThrow(/→ 422\b/);
+await __advance(2678400000); // advance 31d
+await __post(`${base}/api/invoices/${inv.id}/mark_overdue`, {});
+```
+
+The rules:
+
+- There is one clock. It is what `now()`, `today()`, stamps, expiry and timer periods read, in generated and hand-written code alike. `now()` in the test body after an `advance` reads it too.
+- An advance is downtime the timers slept through: each timer with a boundary inside it fires **once**, before `advance` returns. `advance 31d` over a daily `cron:` gives one tick, not 31. An event's listeners still run as they normally do.
+- Every block starts back on the wall clock.
+- Token expiry stays on the wall clock, so advancing never signs the test out. What the database clock measures does not move either: a request-dedupe key's 24 hours.
+- The backend serves the clock only under the test reset's opt-in (`TEST_RESET=1` with a `TEST_RESET_TOKEN`, and the suite holding the same token against a loopback address); without it the block fails and says so. A production process has no way to move time. The entry is `H6-clock` in the [harness contract](../harness-contract.md).
+- `advance` is written in a `test e2e` against a backend. A unit `test` or a ui block is `loom.e2e-advance-placement`, and a frozen backend is `loom.target-frozen-unsupported`.
+
+On node the clock is `platform/test-clock.ts`, emitted only for a model whose tests move time.
+
 ### Driving a workflow — `run` / `instances` / `instance`
 
 A `test e2e` body reaches the **orchestration tier** through the workflow's own name in the slug position. Three verbs, onto the three routes every backend already mounts (`POST /api/workflows/<snake>`, `GET …/instances`, `GET …/instances/{key}`):

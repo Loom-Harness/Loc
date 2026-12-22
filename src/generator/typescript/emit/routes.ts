@@ -39,6 +39,7 @@ import {
 import { routeSegmentFor } from "../../../util/storage-names.js";
 import {
   resetTableDiscoverySql,
+  TEST_CLOCK_PATH,
   TEST_RESET_ENV,
   TEST_RESET_HEADER,
   TEST_RESET_PATH,
@@ -78,6 +79,46 @@ export interface ExplicitRouterMount {
   fn: string;
   module: string;
   mountPath: string;
+}
+
+/** The test clock's hook (`src/util/test-reset.ts`), inside the reset's opt-in:
+ *  `{ ms }` moves this process's clock forward and runs the timers that came
+ *  due, `{ reset: true }` puts it back on the wall clock.  A production process
+ *  registers neither, so it has no way to move time. */
+function renderTestClockRoute(usingMikro: boolean, timerTables: readonly string[]): string[] {
+  const clear = timerTables.map((t) => {
+    const statement = JSON.stringify(`delete from ${t}`);
+    return usingMikro
+      ? `        await db.getConnection().execute(${statement});`
+      : `        await ${T.asMigrator}(db, async (db) => { await db.execute(${T.sql}.raw(${statement})); });`;
+  });
+  return [
+    `    ${T.installTestClock}();`,
+    `    app.post(${JSON.stringify(TEST_CLOCK_PATH)}, async (c) => {`,
+    `      const given = Buffer.from(c.req.header(${JSON.stringify(TEST_RESET_HEADER)}) ?? "");`,
+    "      const expected = Buffer.from(testResetToken);",
+    "      if (given.length !== expected.length || !timingSafeEqual(given, expected)) {",
+    '        return c.json({ status: "forbidden", detail: "missing or wrong reset token" }, 403);',
+    "      }",
+    "      const body = (await c.req.json()) as { ms?: unknown; reset?: unknown };",
+    "      if (body.reset === true) {",
+    ...(clear.length > 0
+      ? [
+          "        // A period claimed in the moved clock's future would hold its timer back.",
+          `        if (${T.resetTestClock}()) {`,
+          ...clear.map((l) => `  ${l}`),
+          "        }",
+        ]
+      : [`        ${T.resetTestClock}();`]),
+    '        return c.json({ status: "reset" });',
+    "      }",
+    '      if (typeof body.ms !== "number" || !Number.isSafeInteger(body.ms) || body.ms < 0) {',
+    '        return c.json({ status: "bad-request", detail: "ms must be a whole number of milliseconds" }, 400);',
+    "      }",
+    `      await ${T.advanceTestClock}(body.ms);`,
+    '      return c.json({ status: "advanced" });',
+    "    });",
+  ];
 }
 
 /**
@@ -126,6 +167,7 @@ function renderTestResetRoute(
   /** Clear every database of a deployable that keeps state in several, each
    *  as its own migrator. */
   severalDatabases = false,
+  testClock?: { timerTables: readonly string[] },
 ): string[] {
   // MikroORM spells raw SQL `em.getConnection().execute(sql)` and hands back
   // the rows directly; drizzle spells it `db.execute(sql\`…\`)` and wraps them
@@ -211,6 +253,7 @@ function renderTestResetRoute(
         : ["      return targets;", "      });"]),
     '      return c.json({ status: "reset", tables: targets.length });',
     "    });",
+    ...(testClock ? renderTestClockRoute(usingMikro, testClock.timerTables) : []),
     "  }",
   ];
 }
@@ -279,6 +322,9 @@ export function renderHttpIndex(
     /** The deployable keeps state in several databases (`platform/databases.ts`):
      *  the test reset clears each one. */
     severalDatabases?: boolean;
+    /** The model's tests move time (`advance`): the test-clock hook is
+     *  registered beside the reset, under the same opt-in. */
+    testClock?: { timerTables: readonly string[] };
     authRequired?: boolean;
     /** The deployable's `tenant: path` source: the first path segment of a
      *  request that is an org id names the org and is stripped before routing. */
@@ -491,6 +537,7 @@ export function renderHttpIndex(
     hasSeeds,
     options.systemTables,
     !!options.severalDatabases,
+    options.testClock,
   );
   // Auth session routes mount under the API base (`/api/auth`): `/api/auth/me`
   // (the frontend guard's session probe) always, plus the OIDC login redirect
