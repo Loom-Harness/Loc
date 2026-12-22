@@ -46,6 +46,7 @@ import { aggHasAuditedTarget } from "../../../ir/util/audit-capability.js";
 import { historySource } from "../../../ir/util/audit-history.js";
 import { hatchStub } from "../../../util/hatch.js";
 import { NODE_RUNTIME_IMAGE } from "../../../util/node-image.js";
+import { nodeHasDomainFloorMessages } from "./domain-floor.js";
 // This orchestrator (project assembly: which files, framework wiring,
 // package.json/Dockerfile) is backend-specific, so it lives with the
 // Hono platform surface and drives the shared neutral emitter library
@@ -58,7 +59,6 @@ import { NODE_RUNTIME_IMAGE } from "../../../util/node-image.js";
 import type { EmitCtx, StyleAdapter } from "../../../generator/_adapters/index.js";
 import { UUID_PATTERN } from "../../../generator/_auth/claim-decode.js";
 import { DEV_AUTH_DISABLED_LOG, DEV_AUTH_ENV } from "../../../generator/_auth/dev-claims.js";
-import { hasDomainFloorMessages } from "../../../generator/_i18n/domain-floor.js";
 import { ref, spellMarkers } from "../../../generator/_imports/symbol.js";
 import { jsGlobal, tsImportSlot, tsNamed } from "../../../generator/_imports/ts.js";
 import { kitFile } from "../../../generator/_kit/kit.js";
@@ -1359,7 +1359,7 @@ export function generateTypeScriptForContexts(
   // it, so a project without one stays byte-identical.  The domain-floor code
   // carriage (M-T1.11 (c)) rides on a named aggregate rule the same way.
   const emitVoInvariant = hasValueObjectInvariants(merged);
-  const emitDomainFloorCodes = hasDomainFloorMessages(merged);
+  const emitDomainFloorCodes = nodeHasDomainFloorMessages(merged);
   out.set(
     NODE_FILES.errors,
     errorsTs(
