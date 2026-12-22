@@ -395,6 +395,7 @@ export {
   esStarterSharesEvent,
   type SubscriptionHandler,
   subscriptionHandler,
+  subscriptionOrdinal,
 } from "./workflow-subscriptions.js";
 export {
   type BodyIsolation,
