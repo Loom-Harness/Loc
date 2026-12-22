@@ -12,6 +12,12 @@ import { API_BASE_PATH } from "../../util/api-base.js";
 import { emissionSink } from "../../util/emission-sink.js";
 import { humanize, lowerFirst, snake } from "../../util/naming.js";
 import {
+  BASELINE_SECURITY_HEADERS,
+  HSTS_HEADER,
+  SECURE_TRANSPORT_ENV,
+  SECURE_TRANSPORT_OFF_VALUES,
+} from "../../util/security-headers.js";
+import {
   e2ePackageName,
   projectPackageName,
   systemNamespace,
@@ -708,7 +714,20 @@ export function generateReactFromContract(
   out.set("tsconfig.node.json", renderShellFile("tsconfig-node", {}, pack));
   out.set(
     "vite.config.ts",
-    renderShellFile("vite-config", { base: viteBase, apiProxyTarget, port: devPort }, pack),
+    renderShellFile(
+      "vite-config",
+      {
+        base: viteBase,
+        apiProxyTarget,
+        port: devPort,
+        securityHeaders: Object.fromEntries(BASELINE_SECURITY_HEADERS),
+        hstsName: HSTS_HEADER[0],
+        hstsValue: HSTS_HEADER[1],
+        secureTransportEnv: SECURE_TRANSPORT_ENV,
+        secureTransportOff: SECURE_TRANSPORT_OFF_VALUES,
+      },
+      pack,
+    ),
   );
   // `usesCodeBlock` also rides into the shell HTML — as the second module
   // entry (`/src/lib/highlight.ts`) Vite bundles and links the theme CSS for,
