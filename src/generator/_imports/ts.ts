@@ -32,6 +32,7 @@
 // ---------------------------------------------------------------------------
 
 import { blankTsLiterals } from "../../util/ts-scan.js";
+import { UndeclaredNameError } from "../../util/undeclared-name.js";
 import { tsClashAlias } from "../_symbols/plan.js";
 import { hasMarkers, type ImportSymbol, ref, resolveMarkers, spelling } from "./symbol.js";
 
@@ -113,10 +114,17 @@ export function refType(sym: ImportSymbol): string {
 /** The module of a `tsLocal`: the emitted file itself. */
 const LOCAL_MODULE = ".";
 
-/** A name the emitted module declares itself (`MoneySchema`). */
-export function tsLocal(name: string): ImportSymbol {
-  return { lang: "ts", module: LOCAL_MODULE, name };
+/** A name the emitted module declares itself (`MoneySchema`).  `construct` is
+ *  the name in the model it stands for (`Money`), for the report when nothing
+ *  declares it.  The marker holds it as `_Money_`: an emitter that searches its
+ *  text for the word `Money` must not take the marker for a use of the class. */
+export function tsLocal(name: string, construct?: string): ImportSymbol {
+  const module = construct === undefined ? LOCAL_MODULE : `${LOCAL_MODULE}/_${construct}_`;
+  return { lang: "ts", module, name };
 }
+
+const isLocal = (s: ImportSymbol): boolean =>
+  s.module === LOCAL_MODULE || s.module.startsWith(`${LOCAL_MODULE}/`);
 
 /** One top-level declaration a module may need: the name it binds and its
  *  source lines, which may themselves carry markers. */
@@ -257,12 +265,11 @@ function handBindings(text: string): Map<string, Set<string>> {
   return out;
 }
 
-/** The `tsLocal` names `text` references, in first-use order. */
-function localRefs(text: string): string[] {
-  return resolveMarkers(text)
-    .used.filter((s) => s.module === LOCAL_MODULE)
-    .map((s) => s.name!);
-}
+/** The `tsLocal` symbols `text` references, in first-use order. */
+const localSymbols = (text: string): ImportSymbol[] => resolveMarkers(text).used.filter(isLocal);
+
+/** Their names. */
+const localRefs = (text: string): string[] => localSymbols(text).map((s) => s.name!);
 
 /** An offered declaration no reference reaches is not written, so the module
  *  may not name it as plain text: that name would be left undeclared. */
@@ -273,7 +280,7 @@ function refuseHandTyped(names: readonly string[], text: string, where: string):
   const provided = new Set([...topLevelDeclarations(text), ...handBindings(text).keys()]);
   for (const n of spelled) {
     if (!provided.has(n) && new RegExp(`(?<![\\w$.])${n}(?![\\w$]|\\??\\s*:)`).test(code)) {
-      throw new Error(`${where}: spells '${n}' as text; write it through ref(tsLocal(…))`);
+      throw new UndeclaredNameError(where, n, undefined);
     }
   }
 }
@@ -335,14 +342,15 @@ function expandDeclSlots(text: string, where: string): string {
 function declareLocals(input: string, path: string | undefined): string {
   const where = path ?? "<ts module>";
   const text = expandDeclSlots(input, where);
-  const locals = localRefs(text);
+  const locals = localSymbols(text);
   if (locals.length === 0) return text;
   const provided = new Set([...topLevelDeclarations(text), ...handBindings(text).keys()]);
-  const missing = locals.find((n) => !provided.has(n));
+  const missing = locals.find((s) => !provided.has(s.name!));
   if (missing !== undefined) {
-    throw new Error(`${where}: names '${missing}', which nothing declares`);
+    const construct = missing.module.slice(LOCAL_MODULE.length + 2, -1);
+    throw new UndeclaredNameError(where, missing.name!, construct || undefined);
   }
-  return locals.reduce((t, n) => t.replaceAll(ref(tsLocal(n)), n), text);
+  return locals.reduce((t, s) => t.replaceAll(ref(s), s.name!), text);
 }
 
 /** Every name the module declares at its top level (`class`, `interface`,

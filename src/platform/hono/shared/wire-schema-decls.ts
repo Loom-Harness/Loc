@@ -17,7 +17,7 @@ const schemaName = (type: string): string => `${type}Schema`;
 
 /** A reference to the schema of the enum or value object `type`. */
 export function wireSchemaRef(type: string): string {
-  return ref(tsLocal(schemaName(type)));
+  return ref(tsLocal(schemaName(type), type));
 }
 
 /** The first type of each name: contexts pooled into one module may hold the

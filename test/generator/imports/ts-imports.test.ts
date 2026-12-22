@@ -361,17 +361,27 @@ describe("names a module declares itself", () => {
 
   it("throws on a name nothing declares, naming the file and the name", () => {
     expect(() => finalizeTsModule(`use(${local("GoneSchema")});`, at)).toThrow(
-      "http/x.ts: names 'GoneSchema', which nothing declares",
+      "the generated file http/x.ts uses 'GoneSchema', but nothing declares it",
     );
     expect(() =>
       finalizeTsModule(mod(tsDeclSlot([outer]), `use(${local("OuterSchema")});`), at),
-    ).toThrow("names 'InnerSchema', which nothing declares");
+    ).toThrow("uses 'InnerSchema', but nothing declares it");
+  });
+
+  it("names the model's own word for an undeclared name, when it stands for one", () => {
+    expect(() => finalizeTsModule(`use(${ref(tsLocal("GoneSchema", "Gone"))});`, at)).toThrow(
+      "uses 'GoneSchema', which comes from 'Gone' in your model, but nothing declares it",
+    );
+  });
+
+  it("does not hold the model's word where a word search would find it", () => {
+    expect(ref(tsLocal("MoneySchema", "Money"))).not.toMatch(/\bMoney\b/);
   });
 
   it("throws on an offered name spelled as text, but not on a literal, member or key", () => {
     const slot = tsDeclSlot([unused]);
     expect(() => finalizeTsModule(mod(slot, "use(UnusedSchema);"), at)).toThrow(
-      "spells 'UnusedSchema' as text",
+      "uses 'UnusedSchema', but nothing declares it",
     );
     for (const ok of ['use("UnusedSchema");', "a.UnusedSchema;", "({ UnusedSchema: 1 });"]) {
       expect(finalizeTsModule(mod(slot, ok), at)).toBe(ok);
