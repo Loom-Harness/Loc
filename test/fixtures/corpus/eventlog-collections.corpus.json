@@ -46,12 +46,10 @@
         "reason": "a collection field of an event-sourced aggregate is unset until assigned"
       },
       "elixir": {
-        "issue": "#7803",
-        "expect": "fail",
-        "tests": {
-          "collections of an event-sourced aggregate start empty and fold": "Cannot read properties of null"
-        },
-        "reason": "a collection field of an event-sourced aggregate is unset until assigned"
+        "issue": "#7912",
+        "expect": "error",
+        "match": "undefined function mk/2",
+        "reason": "an applier's call to the aggregate's `function` does not compile; behind it, a collection field is unset until assigned (#7803)"
       }
     }
   }
