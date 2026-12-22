@@ -27,6 +27,12 @@ Properties are `key: value` inside `{}`:
 
 Unknown keys, repeated terms and mis-shaped values are errors (`loom.language-term-*`).
 
-## Renaming
+## Renaming and changing a plural
 
-A rename step (`migration "…" { Order -> PurchaseOrder }`) reads the old table name from the old name's term. Keep `term Order { plural: Orders }` in the dictionary while `ddd migrate add` records the rename; without it the diff looks for a table named `order`, and the destructive gate refuses the resulting drop and create.
+A table is named after its declaration's plural, so changing a term is a schema change. `ddd migrate add` reads the old table name from the [recorded chain](../migrations.md), which notes the declaration each table holds:
+
+- **A changed, added or removed plural** (`Persons` to `People`) records an `ALTER TABLE … RENAME`.
+- **A rename step** (`migration "…" { Order -> PurchaseOrder }`) needs no term for the old name.
+- **A chain that does not note its declarations** cannot tell a changed plural from a new table. The destructive gate refuses the drop and create, and names the term that keeps the table, such as `term Order { plural: Orders }`.
+
+Routes and generated identifiers follow the term as well, so clients see a changed plural even when the data is kept.

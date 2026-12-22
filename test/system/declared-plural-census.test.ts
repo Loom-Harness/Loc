@@ -36,6 +36,8 @@ const INTERNAL_ONLY: Record<string, number> = {
   "generator/elixir/vanilla/integration-tests-emit.ts": 1,
   // A private repository field of one Java read class.
   "generator/java/emit/base-read.ts": 1,
+  // Locating a table recorded before plurals were declared; names nothing.
+  "util/naming.ts": 2,
 };
 
 function sources(dir: string): string[] {

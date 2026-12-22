@@ -73,6 +73,14 @@ export function plural(input: string): string {
   return /^[a-z]/.test(input) ? lowerFirst(declared) : upperFirst(declared);
 }
 
+/** The regular English plural of a snake_case table stem.  Names nothing: the
+ *  migration diff uses it to recognise a table that was recorded before plurals
+ *  were declared, when the baseline does not say which declaration it holds. */
+export function undeclaredEraTableName(stem: string): string {
+  if (/[^aeiou]y$|^y$/.test(stem)) return `${stem.slice(0, -1)}ies`;
+  return /(s|x|z|ch|sh)$/.test(stem) ? `${stem}es` : `${stem}s`;
+}
+
 /** The name of the repository synthesised for an aggregate that declares none:
  *  its plural, or `<Aggregate>Repository` when the plural is the aggregate's own
  *  name — the repository is a second name in the context. */

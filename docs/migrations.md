@@ -197,9 +197,9 @@ such flag.
     Order -> PurchaseOrder
   }
   ```
-  The old table name is read from the old name's term, so `term Order { … }`
-  stays in the [`language` block](language-reference/24-language-dictionary.md#renaming)
-  while the rename is recorded.
+  The old table name is read from the chain, so the old name needs no term.
+  A [changed plural](language-reference/24-language-dictionary.md#renaming-and-changing-a-plural)
+  is a table rename too, derived with no step.
   ```sql
   ALTER TABLE "orders" RENAME TO "purchase_orders";
   ALTER TABLE "order_charges" RENAME TO "purchase_order_charges";
