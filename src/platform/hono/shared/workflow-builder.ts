@@ -3667,12 +3667,11 @@ function emitDispatcherFactory(
   out.push(`export interface InProcessDispatchOptions {`);
   out.push(`  /** Log + swallow a reactor's failure instead of rethrowing it. */`);
   out.push(`  isolateReactorFailures?: boolean;`);
-  if (hasHandlers) {
-    out.push(`  /** The dispatcher a reactor raises its own events through, over this one:`);
-    out.push(`   *  the boot script's captures them in the outbox and publishes them.`);
-    out.push(`   *  Absent, they are delivered in-process. */`);
-    out.push(`  raise?: (self: ${TT.DomainEventDispatcher}) => ${TT.DomainEventDispatcher};`);
-  }
+  // Declared with no handler too: boot passes it to every factory.
+  out.push(`  /** The dispatcher a reactor raises its own events through, over this one:`);
+  out.push(`   *  the boot script's captures them in the outbox and publishes them.`);
+  out.push(`   *  Absent, they are delivered in-process. */`);
+  out.push(`  raise?: (self: ${TT.DomainEventDispatcher}) => ${TT.DomainEventDispatcher};`);
   out.push(`}`);
   out.push(``);
   if (hasHandlers) {
