@@ -5,6 +5,7 @@
 // wrong family.
 
 export const anchors: Readonly<Record<string, string>> = {
+  "loom.repository-name-taken": "10-repositories-and-queries.md#reads-go-through-the-aggregate",
   // --- src/language/validators/statements.ts (M-T9.56 drain) ---------------
   "loom.repo-get-criterion": "10-repositories-and-queries.md#the-repository-verbs",
   "loom.repo-find-retrieval": "10-repositories-and-queries.md#the-repository-verbs",

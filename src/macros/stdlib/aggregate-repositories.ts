@@ -49,13 +49,35 @@ function readable(ctx: BoundedContext): Aggregate[] {
   return all.filter((a) => !a.isAbstract || extended.has(a.name));
 }
 
+/** The members of `ctx` that declare a name.  A `test`'s name is its title, a
+ *  string nothing refers to, so it takes none. */
+function declarations(ctx: BoundedContext) {
+  return (ctx.members ?? []).flatMap((m) => {
+    const name = (m as { name?: string }).name;
+    return name && !isTestBlock(m) ? [{ name, node: m }] : [];
+  });
+}
+
+/** The aggregates of `ctx` left without a repository because another member
+ *  holds its name, each with that member. */
+export function blockedRepositories(ctx: BoundedContext) {
+  const named = new Set<string>(
+    (ctx.members ?? []).filter(isRepository).map((r) => r.aggregate?.$refText ?? ""),
+  );
+  const members = declarations(ctx);
+  return readable(ctx).flatMap((aggregate) => {
+    if (named.has(aggregate.name)) return [];
+    const name = aggregateRepositoryName(aggregate.name);
+    const holder = members.find((m) => m.name === name)?.node;
+    return holder ? [{ aggregate, name, holder }] : [];
+  });
+}
+
 /** The repository nodes to splice into `ctx`: one per readable aggregate that
  *  no repository declaration already names, skipping a name another member of
  *  the context already holds. */
 export function aggregateRepositories(ctx: BoundedContext) {
-  const taken = new Set<string>(
-    (ctx.members ?? []).map((m) => (m as { name?: string }).name).filter((n): n is string => !!n),
-  );
+  const taken = new Set<string>(declarations(ctx).map((m) => m.name));
   const named = new Set<string>(
     (ctx.members ?? []).filter(isRepository).map((r) => r.aggregate?.$refText ?? ""),
   );

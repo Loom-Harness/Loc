@@ -100,6 +100,7 @@ import {
   checkRecordTypeCalls,
   checkRemovedForms,
   checkRepoKeyLookups,
+  checkRepositoryNames,
   checkRepoVerbs,
   checkRequiresPlacement,
   checkReservedAggregateVerbs,
@@ -353,6 +354,7 @@ export class DddValidator {
     guard("duplicate-names", model, () => checkDuplicateNames(model, accept));
     guard("reserved-builtin-names", model, () => checkReservedBuiltinNames(model, accept));
     guard("reserved-aggregate-verbs", model, () => checkReservedAggregateVerbs(model, accept));
+    guard("repository-names", model, () => checkRepositoryNames(model, accept));
     // A domain type named like a name the generated code binds (`Page`,
     // `Promise`, FastAPI's `Request`, …) is refused on every target
     // (`loom.reserved-type-name`, src/util/reserved-type-names.ts).

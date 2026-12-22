@@ -28,6 +28,23 @@ export const segments = [
 
 export const messages = {
   // ----------------------------------------------------------------------
+  // src/language/validators/repository-name.ts
+  // ----------------------------------------------------------------------
+  "loom.repository-name-taken": (p: {
+    name: unknown;
+    holder: unknown;
+    aggregate: unknown;
+    ctxName: unknown;
+  }) =>
+    `${p.holder} takes the name '${p.name}', which aggregate '${p.aggregate}' of context ` +
+    `'${p.ctxName}' is read through (\`${p.aggregate}.all()\`), so '${p.aggregate}' would get ` +
+    `no repository, handlers or routes.  Rename one of the two.`,
+  // The aggregate is its own holder: its declared plural is its name.
+  "loom.repository-name-taken#own-plural": (p: { aggregate: unknown; ctxName: unknown }) =>
+    `The plural declared for aggregate '${p.aggregate}' of context '${p.ctxName}' is its own ` +
+    `name.  The aggregate is read through its plural, a second name in the context, so it would ` +
+    `get no repository, handlers or routes.  Declare a different \`plural:\` for '${p.aggregate}'.`,
+  // ----------------------------------------------------------------------
   // src/ir/validate/checks/save-precondition-checks.ts
   // ----------------------------------------------------------------------
   "loom.save-precondition-expr-invalid": (p: {
