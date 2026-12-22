@@ -217,12 +217,6 @@ export const KNOWN_FAILURES: readonly KnownFailure[] = [
     cells: ["corpus/provenance"],
   },
   {
-    issue: "#7934",
-    what: "an entity part's row class is named like a value object",
-    error: /repository\.ts:\d+ TS2300 Duplicate identifier 'LineRow'/,
-    cells: ["corpus/admitted-type-names"],
-  },
-  {
     issue: "#8050",
     what: "a repository declares a `Db` of its own beside the author's",
     error: /c\/(?:dispatch|\w+\.repository)\.ts:\d+ TS2\d+ /,
