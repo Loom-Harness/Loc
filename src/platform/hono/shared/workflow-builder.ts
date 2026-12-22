@@ -209,6 +209,7 @@ import {
 import { plural, snake, workflowFnCamel } from "../../../util/naming.js";
 import {
   REPOSITORY_CONTRACT,
+  type RepoOp,
   repoOpVerb,
   repoVerbMethod,
 } from "../../../util/repository-contract.js";
@@ -3836,9 +3837,16 @@ export function dispatchWorkflowEvents(indent: string, crossOrg: boolean): strin
  *  so an unpaged one is called by that name. */
 function listReadMethod(
   ctx: BoundedContextIR,
-  st: { readonly method: string; readonly repoName: string; readonly aggName: string },
+  st: {
+    readonly op: RepoOp;
+    readonly method: string;
+    readonly repoName: string;
+    readonly aggName: string;
+  },
 ): string {
-  if (st.method !== "findAll") return st.method;
+  // A `select-many` binding is the bare `all()` read; every other read names
+  // its own method.
+  if (st.op !== "select-many") return st.method;
   const agg = ctx.aggregates.find((a) => a.name === st.aggName);
   if (!agg || agg.persistedAs === "eventLog" || (agg.savingShape ?? "relational") !== "relational")
     return st.method;
