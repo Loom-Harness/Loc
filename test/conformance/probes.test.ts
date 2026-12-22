@@ -16,6 +16,7 @@ import { describe, expect, it } from "vitest";
 import type { Probe, ProbeSet } from "../../src/conformance/probes.js";
 import { loadFixture, loadSource, probesOf } from "./_load.js";
 import { exitGateSource } from "./exit-model.js";
+import { memberGateSource } from "./member-model.js";
 
 const has = (set: ProbeSet, statement: string, entry: string): Probe | undefined =>
   set.probes.find((p) => p.rule.statement === statement && p.entry === entry);
@@ -319,5 +320,57 @@ describe("a deployable that names its org by header or path", () => {
     expect(new Set(set.probes.map((p) => p.rule.kind))).toEqual(new Set(["authn"]));
     const unprobed = set.notProbed.filter((n) => /names its org by (header|path)/.test(n.reason));
     expect(unprobed.length).toBeGreaterThan(0);
+  });
+});
+
+// Under a membership tenancy `currentUser.role` is the caller's membership
+// row, so a principal of an org is seated by setup steps, not by claims.  What
+// the probes DO against a server is the exit proof's member model; this pins
+// the plan of them, which no booted tier in CI reads.
+describe("probes on a membership tenancy", async () => {
+  const set = probesOf(await loadSource(memberGateSource()));
+  const rename = set.probes.find(
+    (p) => p.rule.statement === 'requires: Member.rename requires currentUser.role == "admin"',
+  )!;
+
+  it("probes a role gate with members of a granting and a refusing role", () => {
+    expect(rename.principals.R!.member).toMatchObject({ org: "A", role: "clerk" });
+    expect(rename.principals.G!.member).toMatchObject({ org: "A", role: "admin" });
+  });
+
+  it("founds the org, has the founder invite each member and binds the invite first", () => {
+    const setup = rename.steps.slice(
+      0,
+      rename.steps.findIndex((s) => s.role === "attack"),
+    );
+    const who = setup.map((s) =>
+      "principal" in s.as ? `${s.as.principal} ${s.method} ${s.path}` : "",
+    );
+    expect(who.slice(0, 9)).toEqual([
+      "founder_A POST /api/orgs",
+      ...["S", "R", "G", "C"].flatMap((m) => [
+        "owner_A POST /api/members",
+        `${m} GET /api/me/memberships`,
+      ]),
+    ]);
+    expect(setup[0]!.body).toMatchObject({ owner: "owner-a-{{run}}@probe.example" });
+    expect(setup[1]).toMatchObject({ body: { email: "{{member:S}}" }, retryOn: [403] });
+    expect(setup[2]!.as).toMatchObject({
+      claims: { email: "{{member:S}}", emailVerified: true },
+    });
+  });
+
+  it("claims a member's org, not a tenant of its own", () => {
+    expect(rename.principals.G!.claims.tenantId).toBe("{{org:A}}");
+  });
+
+  it("reports the check as not probed where the model exposes no invite route", async () => {
+    const bare = probesOf(await loadSource(memberGateSource().replace(", founderRole: admin", "")));
+    expect(bare.probes.some((p) => Object.values(p.principals).some((x) => x.member))).toBe(false);
+    const reasons = bare.notProbed.filter((n) => n.entry === "POST /api/members/{id}/rename");
+    expect(reasons.length).toBeGreaterThan(0);
+    for (const n of reasons) {
+      expect(n.reason).toContain("the model exposes no invite route");
+    }
   });
 });
