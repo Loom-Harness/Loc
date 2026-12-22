@@ -51,8 +51,8 @@
   "apiCaller": {
     "//": "The fixture's subject is which permissions a member holds; the registry's crud surface, the list reads and the member operations the scenarios do not need are driven by `tenant-membership`.",
     "uncalled": {
-      "getMemberErasureById": "getById",
-      "allMemberErasure": "autoFindAll",
+      "route:GET /api/member_erasures/{id}": "getById",
+      "route:GET /api/member_erasures": "autoFindAll",
       "route:GET /api/orgs/{id}": "getById",
       "route:POST /api/orgs": "create",
       "route:POST /api/orgs/{id}/update": "crudishUpdate",
@@ -74,9 +74,9 @@
       "why": "the bare `null` literals of the membership's erase operation (`email := null`) and invite precondition (`email != null`): the pass types them never?, the IR's untyped null literal carries the string placeholder"
     },
     "unknown{no-rule}": {
-      "n": 2,
-      "why": "the `page: { offset, limit }` object literal of the fan-out's paged repository read, and the one row of the seed dataset: the pass has no rule for either",
-      "issue": "#5931"
+      "n": 1,
+      "why": "the 1 seed rows: the pass has no rule for a seed row",
+      "issue": "#6425"
     }
   }
 }

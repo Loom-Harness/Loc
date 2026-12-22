@@ -44,7 +44,7 @@ system RelayGate {
   subdomain Sales {
     context Orders {
       aggregate Order { status: string }
-      event OrderPlaced is tenantOwned { order: Order id, at: datetime }
+      published event OrderPlaced is tenantOwned { order: Order id, at: datetime }
       channel Lifecycle { carries: OrderPlaced  delivery: broadcast  retention: ephemeral }
     }
   }
@@ -59,8 +59,7 @@ system RelayGate {
   api ReportsApi has routes(of: Reporting)
   ui WebApp {
     api Reports: ReportsApi
-    channel Live: Orders.Lifecycle
-    on Live.OrderPlaced(e) { toast("order placed") }
+    on Orders.OrderPlaced(e) { toast("order placed") }
     page Home { route: "/" body: Heading { "hi" } }
   }
   deployable backend {
@@ -82,8 +81,8 @@ describe("relay obligation gate (`loom.relay-target-not-subscribed`)", () => {
       "loom.relay-target-not-subscribed",
     );
     expect(errs.length).toBe(1);
-    expect(errs[0]).toContain("subscribes to channel 'Lifecycle'");
-    expect(errs[0]).toContain("neither hosts 'Orders' nor binds the channel");
+    expect(errs[0]).toContain("listens to 'Orders.OrderPlaced'");
+    expect(errs[0]).toContain("neither hosts 'Orders' nor binds a channel");
   });
 
   it("does not error when the relay backend hosts the channel's owning context", async () => {
@@ -116,7 +115,7 @@ system TenantRt {
     tenancy using Organization
     context Fulfillment has handlers {
       aggregate Order is tenantOwned has crud { status: string }
-      event OrderPlaced is tenantOwned { order: Order id, at: datetime }
+      published event OrderPlaced is tenantOwned { order: Order id, at: datetime }
       channel Lifecycle { carries: OrderPlaced  delivery: broadcast  retention: ephemeral }
     }
     context Accounts has handlers {
@@ -255,7 +254,7 @@ describe("realtime tenant classification is fail-closed", () => {
   it("a context whose carried events are all org-less keeps the broadcast plan", async () => {
     const untenanted = tenantSys("node")
       .replace("aggregate Order is tenantOwned has crud", "aggregate Order has crud")
-      .replace("event OrderPlaced is tenantOwned {", "event OrderPlaced {");
+      .replace("published event OrderPlaced is tenantOwned {", "published event OrderPlaced {");
     const plan = await planFor(untenanted, "Fulfillment");
     expect(plan.tenantScoped).toBe(false);
     expect(plan.tenantEventTypes.size).toBe(0);

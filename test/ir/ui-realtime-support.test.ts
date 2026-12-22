@@ -57,7 +57,7 @@ system RtGate {
   subdomain Shipping {
     context Fulfillment has handlers {
       aggregate Order { status: string }
-      event OrderPlaced { order: Order id, at: datetime }
+      published event OrderPlaced { order: Order id, at: datetime }
       channel Lifecycle { carries: OrderPlaced  delivery: broadcast  retention: ephemeral }
     }
   }
@@ -67,8 +67,7 @@ system RtGate {
   ui WebApp {
     ${selfHosted ? "" : `framework: ${frontend}`}
     api Fulfillment: FulfillmentApi
-    channel Live: Fulfillment.Lifecycle
-    on Live.OrderPlaced(e) { toast("order placed") }
+    on Fulfillment.OrderPlaced(e) { toast("order placed") }
     page Home { route: "/" body: Heading { "hi" } }
   }
   deployable backend { platform: ${platformSource(backendPlatform)} contexts: [Fulfillment] serves: FulfillmentApi${backendDataSources} port: 3000 }
