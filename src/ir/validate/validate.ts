@@ -13,6 +13,7 @@ import {
   validateUnservedApis,
 } from "./checks/api-checks.js";
 import { validateAppendOnlyWrites } from "./checks/append-only-checks.js";
+import { validateBaseReads } from "./checks/base-read-checks.js";
 import {
   validateApplierBodies,
   validatePartConstructionOwner,
@@ -363,6 +364,7 @@ export function validateLoomModel(
     validateFlutterPrimitiveSupport(sys, diags);
     validateRelayTargetNotSubscribed(sys, diags);
     validatePagedQueryHandlerShape(sys, diags);
+    validateBaseReads(sys, diags);
     validateColumnlessProjectionSources(sys, diags);
     validateDocumentAggregationFilters(sys, diags);
     validateCrossContextRepositoryProjections(sys, diags);

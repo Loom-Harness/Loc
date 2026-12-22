@@ -433,6 +433,11 @@ export const messages = {
     `'${p.receiver}.${p.verb}(…)' reads an aggregate, but no aggregate named '${p.receiver}' is ` +
     `declared in context '${p.ctx}'.${p.declared}  Read an aggregate by its own name — ` +
     `\`${p.agg}.${p.verb}(…)\`.`,
+  "loom.repository-base-read": (p: { where: unknown; base: unknown; segment: unknown }) =>
+    `'${p.where}' reads the abstract aggregate '${p.base}'.  An abstract base is read only by a ` +
+    `queryHandler that is one read — \`${p.base}.all()\`, or \`${p.base}.get(id)\` — routed, ` +
+    `if routed, at \`GET /${p.segment}\` or \`GET /${p.segment}/{id}\`.  Read a subtype ` +
+    `instead, or move the extra step out of the read.`,
   "loom.repository-unknown#aggregate": (p: { receiver: unknown; verb: unknown }) =>
     `'${p.receiver}.${p.verb}(…)' cannot read '${p.receiver}': it has no rows of its own to ` +
     `read (an abstract aggregate is read through its subtypes).`,

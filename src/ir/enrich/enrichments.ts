@@ -937,7 +937,17 @@ export function enrichContext(
           // history then copies.
           ensureHistoryFind(
             aggregates,
-            applyPolicyReadGates(ensureFindAll(aggregates, ctx.repositories), ctx.policyReadGates),
+            applyPolicyReadGates(
+              // An abstract base's repository node types and lowers its reads
+              // and ends here: its subtypes' own repositories answer them.
+              ensureFindAll(
+                aggregates,
+                ctx.repositories.filter(
+                  (r) => !aggregates.some((a) => a.isAbstract && a.name === r.aggregateName),
+                ),
+              ),
+              ctx.policyReadGates,
+            ),
             ctx.payloads,
           ),
           ctx.queryHandlers,
