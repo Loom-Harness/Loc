@@ -4474,6 +4474,10 @@ system S {
   } }
 }`,
   // A repository verb on a name no repository declares.
+  // A base read the base reader cannot serve: a second step beside the read.
+  "loom.repository-base-read": repoOnly(`    abstract aggregate Party { name: string }
+    aggregate Customer extends Party { email: string }
+    queryHandler Both(): Party paged { let a = Customer.all()  let r = Party.all()  return r }`),
   "loom.repository-unknown": repoOnly(`    aggregate Order has crud { code: string }
     workflow w { create(id: Order id) { let o = Orderz.get(id) } }`),
   "loom.requirement-parent-cycle": requirements(

@@ -58,6 +58,7 @@ import { realtimeRoomPlan } from "../util/realtime-rooms.js";
 import { classifyTenantStance, type TenantStance } from "../util/tenant-stance.js";
 import { walkWorkflowStmtsDeep } from "../util/walk.js";
 import { workflowRunPath } from "../util/workflow-command-route.js";
+import { withoutBaseReadRoutes } from "./base-reads.js";
 import { channelPlan } from "./channel-plan.js";
 import { deployableNeedsInbox } from "./consumer-inbox.js";
 import { mountedSurfaceView } from "./derived-surface.js";
@@ -807,7 +808,9 @@ export function entrySurface(args: EntrySurfaceArgs): EntrySurface {
 
   // Explicit routes: every api the deployable serves, routed to a handler a
   // hosted context declares.
-  for (const api of servedApis(d, sys.apis ?? [])) {
+  for (const written of servedApis(d, sys.apis ?? [])) {
+    // A base read's route is the base reader's, listed with the derived reads.
+    const api = withoutBaseReadRoutes(written, contexts);
     for (const route of api.routes) {
       const resolved = resolveRoute(route, contexts);
       if (!resolved) continue;
