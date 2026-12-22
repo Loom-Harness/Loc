@@ -122,12 +122,46 @@
     {
       "seq": 11,
       "method": "POST",
-      "path": "/api/plans/{id}/publish",
+      "path": "/api/quotes/{id}/reserve",
       "status": 204,
       "body": ""
     },
     {
       "seq": 12,
+      "method": "POST",
+      "path": "/api/quotes/{id}/extend",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 13,
+      "method": "GET",
+      "path": "/api/workflows/reservation/instances/{id}",
+      "status": 200,
+      "body": {
+        "planId": "<volatile:key>",
+        "seats": 3
+      }
+    },
+    {
+      "seq": 14,
+      "method": "GET",
+      "path": "/api/workflows/hold_log/instances/{id}",
+      "status": 200,
+      "body": {
+        "planId": "<volatile:key>",
+        "seats": 2
+      }
+    },
+    {
+      "seq": 15,
+      "method": "POST",
+      "path": "/api/plans/{id}/publish",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 16,
       "method": "GET",
       "path": "/api/plans/{id}",
       "status": 200,
@@ -139,14 +173,14 @@
       }
     },
     {
-      "seq": 13,
+      "seq": 17,
       "method": "POST",
       "path": "/api/plans/{id}/see",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 14,
+      "seq": 18,
       "method": "GET",
       "path": "/api/plans",
       "status": 200,
@@ -166,35 +200,49 @@
       }
     },
     {
-      "seq": 15,
+      "seq": 19,
       "method": "GET",
       "path": "/api/workflows/listing/instances",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/workflows/listing/instances",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 20,
+      "method": "GET",
+      "path": "/api/workflows/catalogue/instances",
       "status": 200,
       "body": []
     },
     {
-      "seq": 16,
+      "seq": 21,
       "method": "GET",
-      "path": "/api/workflows/listing/instances/{id}",
+      "path": "/api/workflows/catalogue/instances/{id}",
       "status": 404,
       "body": {
         "code": "problem.not-found",
-        "detail": "Listing {id} not found",
-        "instance": "/api/workflows/listing/instances/{id}",
+        "detail": "Catalogue {id} not found",
+        "instance": "/api/workflows/catalogue/instances/{id}",
         "status": 404,
         "title": "Not Found",
         "type": "about:blank"
       }
     },
     {
-      "seq": 17,
+      "seq": 22,
       "method": "GET",
       "path": "/api/workflows/book_shipment/instances",
       "status": 200,
       "body": []
     },
     {
-      "seq": 18,
+      "seq": 23,
       "method": "GET",
       "path": "/api/workflows/book_shipment/instances/{id}",
       "status": 404,
@@ -208,14 +256,14 @@
       }
     },
     {
-      "seq": 19,
+      "seq": 24,
       "method": "GET",
       "path": "/api/workflows/seat_plan/instances",
       "status": 200,
       "body": []
     },
     {
-      "seq": 20,
+      "seq": 25,
       "method": "GET",
       "path": "/api/workflows/seat_plan/instances/{id}",
       "status": 404,
@@ -229,14 +277,14 @@
       }
     },
     {
-      "seq": 21,
+      "seq": 26,
       "method": "GET",
       "path": "/api/workflows/ping_log/instances",
       "status": 200,
       "body": []
     },
     {
-      "seq": 22,
+      "seq": 27,
       "method": "GET",
       "path": "/api/workflows/ping_log/instances/{id}",
       "status": 404,
@@ -250,14 +298,235 @@
       }
     },
     {
-      "seq": 23,
+      "seq": 28,
       "method": "GET",
-      "path": "/api/workflows/listing/instances",
+      "path": "/api/workflows/reservation/instances",
       "status": 200,
       "body": []
     },
     {
-      "seq": 24,
+      "seq": 29,
+      "method": "GET",
+      "path": "/api/workflows/reservation/instances/{id}",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Reservation {id} not found",
+        "instance": "/api/workflows/reservation/instances/{id}",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 30,
+      "method": "GET",
+      "path": "/api/workflows/hold_log/instances",
+      "status": 200,
+      "body": []
+    },
+    {
+      "seq": 31,
+      "method": "GET",
+      "path": "/api/workflows/hold_log/instances/{id}",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "HoldLog {id} not found",
+        "instance": "/api/workflows/hold_log/instances/{id}",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 32,
+      "method": "GET",
+      "path": "/api/workflows/listing/instances",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/workflows/listing/instances",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 33,
+      "method": "GET",
+      "path": "/api/workflows/shelf/instances/{id}",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/workflows/shelf/instances/{id}",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 34,
+      "method": "POST",
+      "path": "/api/quotes",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 35,
+      "method": "POST",
+      "path": "/api/quotes/{id}/reserve",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 36,
+      "method": "GET",
+      "path": "/api/workflows/reservation/instances",
+      "status": 200,
+      "body": [
+        {
+          "planId": "<volatile:key>",
+          "seats": 7
+        }
+      ]
+    },
+    {
+      "seq": 37,
+      "method": "GET",
+      "path": "/api/workflows/reservation/instances/{id}",
+      "status": 200,
+      "body": {
+        "planId": "<volatile:key>",
+        "seats": 7
+      }
+    },
+    {
+      "seq": 38,
+      "method": "GET",
+      "path": "/api/workflows/hold_log/instances",
+      "status": 200,
+      "body": [
+        {
+          "planId": "<volatile:key>",
+          "seats": 7
+        }
+      ]
+    },
+    {
+      "seq": 39,
+      "method": "GET",
+      "path": "/api/workflows/hold_log/instances/{id}",
+      "status": 200,
+      "body": {
+        "planId": "<volatile:key>",
+        "seats": 7
+      }
+    },
+    {
+      "seq": 40,
+      "method": "GET",
+      "path": "/api/workflows/listing/instances",
+      "status": 200,
+      "body": [
+        {
+          "planId": "<volatile:key>"
+        }
+      ]
+    },
+    {
+      "seq": 41,
+      "method": "GET",
+      "path": "/api/workflows/listing/instances/{id}",
+      "status": 200,
+      "body": {
+        "planId": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 42,
+      "method": "GET",
+      "path": "/api/workflows/shelf/instances",
+      "status": 200,
+      "body": [
+        {
+          "planId": "<volatile:key>",
+          "shelved": 1
+        }
+      ]
+    },
+    {
+      "seq": 43,
+      "method": "GET",
+      "path": "/api/workflows/shelf/instances/{id}",
+      "status": 200,
+      "body": {
+        "planId": "<volatile:key>",
+        "shelved": 1
+      }
+    },
+    {
+      "seq": 44,
+      "method": "GET",
+      "path": "/api/workflows/catalogue/instances",
+      "status": 200,
+      "body": []
+    },
+    {
+      "seq": 45,
+      "method": "GET",
+      "path": "/api/workflows/book_shipment/instances",
+      "status": 200,
+      "body": []
+    },
+    {
+      "seq": 46,
+      "method": "GET",
+      "path": "/api/workflows/reservation/instances/{id}",
+      "status": 200,
+      "body": {
+        "planId": "<volatile:key>",
+        "seats": 7
+      }
+    },
+    {
+      "seq": 47,
+      "method": "GET",
+      "path": "/api/workflows/reservation/instances",
+      "status": 200,
+      "body": [
+        {
+          "planId": "<volatile:key>",
+          "seats": 3
+        }
+      ]
+    },
+    {
+      "seq": 48,
+      "method": "GET",
+      "path": "/api/workflows/reservation/instances/{id}",
+      "status": 200,
+      "body": {
+        "planId": "<volatile:key>",
+        "seats": 3
+      }
+    },
+    {
+      "seq": 49,
+      "method": "GET",
+      "path": "/api/workflows/hold_log/instances/{id}",
+      "status": 200,
+      "body": {
+        "planId": "<volatile:key>",
+        "seats": 2
+      }
+    },
+    {
+      "seq": 50,
       "method": "PATCH",
       "path": "/api/quotes",
       "status": 405,
@@ -271,7 +540,7 @@
       }
     },
     {
-      "seq": 25,
+      "seq": 51,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -285,7 +554,7 @@
       }
     },
     {
-      "seq": 26,
+      "seq": 52,
       "method": "POST",
       "path": "/api/quotes",
       "status": 400,
@@ -299,7 +568,7 @@
       }
     },
     {
-      "seq": 27,
+      "seq": 53,
       "method": "GET",
       "path": "/api/workflows/book_shipment/instances/{id}",
       "status": 404,
@@ -313,7 +582,7 @@
       }
     },
     {
-      "seq": 28,
+      "seq": 54,
       "method": "GET",
       "path": "/api/workflows/seat_plan/instances/{id}",
       "status": 404,
@@ -327,21 +596,49 @@
       }
     },
     {
-      "seq": 29,
+      "seq": 55,
       "method": "GET",
-      "path": "/api/workflows/listing/instances/{id}",
+      "path": "/api/workflows/reservation/instances/{id}",
       "status": 404,
       "body": {
         "code": "problem.not-found",
-        "detail": "Listing {id} not found",
-        "instance": "/api/workflows/listing/instances/{id}",
+        "detail": "Reservation {id} not found",
+        "instance": "/api/workflows/reservation/instances/{id}",
         "status": 404,
         "title": "Not Found",
         "type": "about:blank"
       }
     },
     {
-      "seq": 30,
+      "seq": 56,
+      "method": "GET",
+      "path": "/api/workflows/hold_log/instances/{id}",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "HoldLog {id} not found",
+        "instance": "/api/workflows/hold_log/instances/{id}",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 57,
+      "method": "GET",
+      "path": "/api/workflows/catalogue/instances/{id}",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Catalogue {id} not found",
+        "instance": "/api/workflows/catalogue/instances/{id}",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 58,
       "method": "GET",
       "path": "/api/workflows/ping_log/instances/{id}",
       "status": 404,
@@ -355,18 +652,47 @@
       }
     },
     {
-      "seq": 31,
+      "seq": 59,
+      "method": "GET",
+      "path": "/api/workflows/shelf/instances/{id}",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/workflows/shelf/instances/{id}",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 60,
+      "method": "GET",
+      "path": "/api/workflows/listing/instances/{id}",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/workflows/listing/instances/{id}",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 61,
       "method": "GET",
       "path": "/api/auth/me",
       "status": 200,
       "body": {
         "id": "<volatile:key>",
+        "permissions": [],
         "role": "admin",
         "tenantId": "<volatile:key>"
       }
     },
     {
-      "seq": 32,
+      "seq": 62,
       "method": "POST",
       "path": "/api/quotes/{id}/ping",
       "status": 404,
@@ -383,7 +709,7 @@
       }
     },
     {
-      "seq": 33,
+      "seq": 63,
       "method": "POST",
       "path": "/api/quotes/{id}/ping",
       "status": 404,
@@ -400,7 +726,7 @@
       }
     },
     {
-      "seq": 34,
+      "seq": 64,
       "method": "POST",
       "path": "/api/quotes/{id}/ping",
       "status": 404,
@@ -417,7 +743,7 @@
       }
     },
     {
-      "seq": 35,
+      "seq": 65,
       "method": "POST",
       "path": "/api/quotes/{id}/book",
       "status": 422,

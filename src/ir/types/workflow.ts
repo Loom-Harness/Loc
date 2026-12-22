@@ -102,7 +102,7 @@ export interface WorkflowIR extends Sourced, Correlating {
   instanceWireShape?: WireField[];
   /** Set by enrichment under a system tenancy: the instance rows carry the
    *  starting org (`workflowInstanceRowScope`, `src/ir/plan/route-scope.ts`). */
-  instanceTenancy?: true;
+  instanceTenancy?: { readonly tenantlessReadable: boolean };
   /** The instance-READ authorization gate — the header `workflow X requires
    *  <expr> { … }` clause.  Evaluated before `GET /workflows/<wf>/instances`
    *  and `.../instances/{id}` run; failure → 403.

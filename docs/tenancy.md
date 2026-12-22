@@ -617,17 +617,43 @@ event-log schema, where `Repo.prepare_query/3` applies it).  node's
 
 ## Workflow instances — rows carry the starter's org
 
-Under a tenancy a workflow's instance rows belong to the org that started
-them. On the `node` backend a row stores that org (`tenant_id`, on the state
-table, or on every event of a `persistedAs: eventLog` workflow's stream): the
-caller's for a command `create`, the triggering event's for an event trigger.
+Under a tenancy a workflow instance is keyed by `(tenant, correlation key)`
+and belongs to the org that started it: the caller's for a command `create`,
+the triggering event's for an event trigger. Two orgs whose events carry the
+same key drive two instances, and an event continues only its own org's. The
+`node` backend stores the org in `tenant_id`, which leads the state table's
+primary key; a `persistedAs: eventLog` workflow stores it on every event and
+prefixes the stream id with it.
+
 The instance routes and `W.instances()` / `W.instance(k)` apply the tenant
-floor, so another org lists none and reads 404. A start with no org (a shared
-event, a tick) stores none, and a row that stores none is read by nobody: no
-policy rung is written on a workflow. A row written before the column existed
-stores none for the same reason. A query-time projection `from <Workflow>` is
-refused (`loom.tenancy-projection-over-scoped-workflow`): that read applies no
-floor.
+floor, so another org lists none and reads 404. An instance a tenant-less
+frame started (a shared event, a timer tick) has no org. A caller the
+workflow's header gate admits reads it only when that gate reads token
+permissions alone: `currentUser.permissions.contains(…)` of permissions no
+`roles { }` entry grants, joined by `&&` / `||`. With no gate, or a gate that
+reads anything else, nobody reads it: a role belongs to one tenant.
+
+```ddd
+// Read by a holder of `ops` in any org; `Plan` and `Published` are shared.
+workflow Listing requires currentUser.permissions.contains(permissions.ops) {
+  planId: Plan id
+  create(p: Published) by p.plan { }
+}
+```
+
+```ts
+const __orgs = ["", requireCurrentUser().operatingOrg].filter((o) => o !== "?");
+const rows = await db.select().from(schema.listings)
+  .where(inArray(schema.listings.tenantId, __orgs));
+```
+
+A row stored before the column existed has a tenant that cannot be derived. The
+migration gives it the marker `?`, which no read admits and no event continues,
+so an instance in flight across the upgrade is not resumed. A query-time
+projection `from <Workflow>` is refused
+(`loom.tenancy-projection-over-scoped-workflow`): that read applies no floor.
+
+A context that a frozen backend hosts keeps unscoped instance rows.
 
 ## Folded projections — rows carry the event's tenant
 

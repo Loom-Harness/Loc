@@ -104,20 +104,32 @@ export function workflowInstanceTarget(context: string, workflow: string): RowSc
   return { kind: "workflowInstance", context, workflow };
 }
 
-/** The row scope of a workflow's instance rows: the column every read of them
- *  compares with the caller's operating org, or undefined when the system has
- *  no tenancy.
+/** The stored org of an instance a tenant-less frame started (a shared event,
+ *  a timer tick). */
+export const INSTANCE_NO_TENANT = "";
+/** The stored org of a row written before the column existed, whose tenant
+ *  cannot be derived.  It is not tenant-less: nobody reads it. */
+export const INSTANCE_UNKNOWN_TENANT = "?";
+
+export interface WorkflowInstanceRowScope extends StreamTenantMetadataField {
+  /** The header gate reads token permissions alone, so a caller it admits
+   *  also reads the tenant-less instances. */
+  readonly tenantlessReadable: boolean;
+}
+
+/** The row scope of a workflow's instance rows, or undefined when they are not
+ *  tenant-scoped.
  *
- *  A row carries the org of what started it, the starter's for a command
- *  `create` and the event's for an event trigger.  A start with no org (a
- *  shared event, a tick) stores none, and a row with none is read by nobody:
- *  no policy rung is written on a workflow, so there is no grant that reaches
- *  it.  The floor is the whole scope; the workflow's header gate is the
+ *  An instance is keyed by (tenant, correlation key).  A row carries the org of
+ *  what started it, the starter's for a command `create` and the event's for an
+ *  event trigger, or {@link INSTANCE_NO_TENANT}.  A read admits the caller's own
+ *  org's rows, and the tenant-less ones when `tenantlessReadable`; no rung is
+ *  written on a workflow, so nothing else reaches a row.  The header gate is the
  *  entry's ladder. */
 export function workflowInstanceRowScope(
   wf: Pick<WorkflowIR, "instanceTenancy">,
-): StreamTenantMetadataField | undefined {
-  return wf.instanceTenancy ? STREAM_TENANT_METADATA[0] : undefined;
+): WorkflowInstanceRowScope | undefined {
+  return wf.instanceTenancy ? { ...STREAM_TENANT_METADATA[0], ...wf.instanceTenancy } : undefined;
 }
 
 /** The aggregates a handler, workflow or reactor body reaches through a

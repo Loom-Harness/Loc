@@ -188,6 +188,11 @@ export function emitWorkflowFoldHelpers(
   // The instance rows' scope: the column each stored event carries the
   // starting org in, and each instance read filters on.
   const rowScope = workflowInstanceRowScope(wf);
+  // The log is keyed by (stream type, stream id, version), so two orgs' streams
+  // of one correlation key differ in the stream id.  A stream written before
+  // the column existed keeps the bare key and no org.
+  const separator = JSON.stringify("\u001f");
+  const streamId = rowScope ? `tenant + ${separator} + key` : "key";
   const out: string[] = [];
 
   // State type — every saga state field (the correlation key + folded state).
@@ -236,15 +241,14 @@ export function emitWorkflowFoldHelpers(
     out.push(`async function load${T}Events(`);
     out.push(`  db: ${dbT},`);
     out.push(`  key: string,`);
-    // An instance read passes the caller's org (`workflow-tenancy.ts`); a
-    // reaction loads the stream it continues.
-    if (rowScope) out.push(`  tenant?: string,`);
+    // A scoped stream is one (org, key) pair's.
+    if (rowScope) out.push(`  tenant: string,`);
     out.push(`): Promise<Events.DomainEvent[]> {`);
     if (mikro) {
       out.push(`  const rows = await db.find(`);
       out.push(`    ${eventRow},`);
       out.push(
-        `    { streamType: "${streamType}", streamId: key${rowScope ? ", ...(tenant === undefined ? {} : { tenantId: tenant })" : ""} },`,
+        `    { streamType: "${streamType}", streamId: ${streamId}${rowScope ? `, ${rowScope.field}: tenant` : ""} },`,
       );
       out.push(`    { orderBy: { version: "asc" } },`);
       out.push(`  );`);
@@ -252,11 +256,9 @@ export function emitWorkflowFoldHelpers(
       out.push(`  const rows = await db`);
       out.push(`    .select()`);
       out.push(`    .from(${table})`);
-      const scoped = rowScope
-        ? `, tenant === undefined ? undefined : eq(${table}.${rowScope.field}, tenant)`
-        : "";
+      const scoped = rowScope ? `, eq(${table}.${rowScope.field}, tenant)` : "";
       out.push(
-        `    .where(and(eq(${table}.streamType, "${streamType}"), eq(${table}.streamId, key)${scoped}))`,
+        `    .where(and(eq(${table}.streamType, "${streamType}"), eq(${table}.streamId, ${streamId})${scoped}))`,
       );
       out.push(`    .orderBy(${table}.version);`);
     }
@@ -269,13 +271,13 @@ export function emitWorkflowFoldHelpers(
   // event-sourced AGGREGATE's `_loadAll` group-fold.
   out.push(`async function loadAll${T}(`);
   out.push(`  db: ${dbT},`);
-  if (rowScope) out.push(`  tenant?: string,`);
+  if (rowScope) out.push(`  tenants: string[],`);
   out.push(`): Promise<${T}State[]> {`);
   if (mikro) {
     out.push(`  const rows = await db.find(`);
     out.push(`    ${eventRow},`);
     out.push(
-      `    { streamType: "${streamType}"${rowScope ? ", ...(tenant === undefined ? {} : { tenantId: tenant })" : ""} },`,
+      `    { streamType: "${streamType}"${rowScope ? `, ${rowScope.field}: { $in: tenants }` : ""} },`,
     );
     out.push(`    { orderBy: { streamId: "asc", version: "asc" } },`);
     out.push(`  );`);
@@ -285,7 +287,7 @@ export function emitWorkflowFoldHelpers(
     out.push(`    .from(${table})`);
     out.push(
       rowScope
-        ? `    .where(and(eq(${table}.streamType, "${streamType}"), tenant === undefined ? undefined : eq(${table}.${rowScope.field}, tenant)))`
+        ? `    .where(and(eq(${table}.streamType, "${streamType}"), ${TS.inArray}(${table}.${rowScope.field}, tenants)))`
         : `    .where(eq(${table}.streamType, "${streamType}"))`,
     );
     out.push(`    .orderBy(${table}.streamId, ${table}.version);`);
@@ -296,7 +298,8 @@ export function emitWorkflowFoldHelpers(
   out.push(`    list.push(rowToEvent({ type: r.type, data: r.data }));`);
   out.push(`    byStream.set(r.streamId, list);`);
   out.push(`  }`);
-  out.push(`  return [...byStream.entries()].map(([id, evs]) => fold${T}(id, evs));`);
+  const streamKey = rowScope ? `id.slice(id.indexOf(${separator}) + 1)` : "id";
+  out.push(`  return [...byStream.entries()].map(([id, evs]) => fold${T}(${streamKey}, evs));`);
   out.push(`}`);
 
   if (opts.readOnly) {
@@ -309,38 +312,29 @@ export function emitWorkflowFoldHelpers(
   out.push(`  db: ${dbT},`);
   out.push(`  key: string,`);
   out.push(`  events: Events.DomainEvent[],`);
+  if (rowScope) out.push(`  tenant: string,`);
   out.push(`): Promise<void> {`);
   out.push(`  if (events.length === 0) return;`);
   if (mikro) {
     out.push(
-      `  const prior = await db.find(${eventRow}, { streamType: "${streamType}", streamId: key });`,
+      `  const prior = await db.find(${eventRow}, { streamType: "${streamType}", streamId: ${streamId} });`,
     );
   } else {
     out.push(`  const prior = await db`);
-    out.push(
-      rowScope
-        ? `    .select({ version: ${table}.version, tenantId: ${table}.tenantId })`
-        : `    .select({ version: ${table}.version })`,
-    );
+    out.push(`    .select({ version: ${table}.version })`);
     out.push(`    .from(${table})`);
     out.push(
-      `    .where(and(eq(${table}.streamType, "${streamType}"), eq(${table}.streamId, key)));`,
+      `    .where(and(eq(${table}.streamType, "${streamType}"), eq(${table}.streamId, ${streamId})));`,
     );
   }
   out.push(`  let version = prior.reduce((m, r) => Math.max(m, r.version), 0);`);
-  // Every later event copies the org the stream was started in.
-  if (rowScope) {
-    out.push(
-      `  const tenantId = prior.length > 0 ? prior[0]!.tenantId : (${TS.currentEventOrigin}()?.tenant ?? null);`,
-    );
-  }
   out.push(`  const rows = events.map((event) => ({`);
   out.push(`    streamType: "${streamType}",`);
-  out.push(`    streamId: key,`);
+  out.push(`    streamId: ${streamId},`);
   out.push(`    version: ++version,`);
   out.push(`    type: event.type,`);
   out.push(`    data: eventToData(event),`);
-  if (rowScope) out.push(`    tenantId,`);
+  if (rowScope) out.push(`    ${rowScope.field}: tenant,`);
   out.push(`  }));`);
   if (mikro) {
     // `occurredAt` is NOT NULL on the entity and has no DB default (the drizzle

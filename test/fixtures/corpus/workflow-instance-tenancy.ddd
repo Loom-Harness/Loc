@@ -1,15 +1,17 @@
-// A workflow's instance rows belong to the org that started them
-// (docs/tenancy.md → "Workflow instances"): the instance routes answer a
-// caller of another org with an empty list and a 404, for a state-based
-// workflow and for an `eventLog` one, and for a start an `ephemeral` channel
-// delivers.  A row a shared event starts stores
-// no org and is read by nobody.
+// A workflow's instance rows belong to the org that started them, and are keyed
+// by (org, correlation key) (docs/tenancy.md → "Workflow instances"): the
+// instance routes answer a caller of another org with an empty list and a 404,
+// for a state-based workflow and for an `eventLog` one, and for a start an
+// `ephemeral` channel delivers.  Two orgs using one key get two instances.
+// An instance a shared event starts has no org: whoever a header gate reading
+// token permissions admits reads it, and with no gate nobody does.
 system WorkflowInstanceTenancy {
   roles { admin }
-  user { id: string  tenantId: string  role: string }
+  user { id: string  tenantId: string  role: string  permissions: string[] }
 
   subdomain Core {
     tenancy using Org
+    permissions { ops }
     context Directory has handlers {
       aggregate Org {
         name: string
@@ -23,10 +25,16 @@ system WorkflowInstanceTenancy {
         create(code: string) { code := code }
         operation book(seats: int) { emit Booked { quote: this.id, seats: seats } }
         operation ping() { emit Pinged { quote: this.id } }
+        operation reserve(plan: Plan id, seats: int) { emit Reserved { plan: plan, seats: seats } }
+        operation extend(plan: Plan id, seats: int) { emit Extended { plan: plan, seats: seats } }
       }
       event Booked is tenantOwned { quote: Quote id, seats: int }
       event Pinged is tenantOwned { quote: Quote id }
       event Seated is tenantOwned { quoteId: Quote id, seats: int }
+      // Two orgs raise these about the one shared plan.
+      event Reserved is tenantOwned { plan: Plan id, seats: int }
+      event Extended is tenantOwned { plan: Plan id, seats: int }
+      event Held is tenantOwned { planId: Plan id, seats: int }
       channel Live { carries: [Pinged]  delivery: broadcast  retention: ephemeral }
 
       workflow PingLog {
@@ -45,6 +53,19 @@ system WorkflowInstanceTenancy {
         apply(s: Seated) { seats := s.seats }
       }
 
+      workflow Reservation {
+        planId: Plan id
+        seats: int
+        create(e: Reserved) by e.plan { seats := e.seats }
+        on(x: Extended) by x.plan { seats := seats + x.seats }
+      }
+      workflow HoldLog persistedAs: eventLog {
+        planId: Plan id
+        seats: int
+        create(e: Reserved) by e.plan { emit Held { planId: e.plan, seats: e.seats } }
+        apply(h: Held) { seats := h.seats }
+      }
+
       aggregate Plan {
         code: string
         seen: int = 0
@@ -53,13 +74,25 @@ system WorkflowInstanceTenancy {
         operation see() { seen := seen + 1 }
       }
       event Published { plan: Plan id }
-      workflow Listing {
+      workflow Listing requires currentUser.permissions.contains(permissions.ops) {
         planId: Plan id
         // The write proves the shared start ran.
         create(p: Published) by p.plan {
           let plan = Plan.get(p.plan)
           plan.see()
         }
+      }
+      event Shelved { planId: Plan id }
+      workflow Shelf persistedAs: eventLog requires currentUser.permissions.contains(permissions.ops) {
+        planId: Plan id
+        shelved: int
+        create(p: Published) by p.plan { emit Shelved { planId: p.plan } }
+        apply(s: Shelved) { shelved := 1 }
+      }
+      // No header gate: its tenant-less instances are read by nobody.
+      workflow Catalogue {
+        planId: Plan id
+        create(p: Published) by p.plan { }
       }
     }
   }
@@ -79,7 +112,7 @@ system WorkflowInstanceTenancy {
   }
 
   test e2e "an org reads only its own workflow instances" against d {
-    as { id: "alice", tenantId: "acme", role: "clerk" }
+    as { id: "alice", tenantId: "acme", role: "clerk", permissions: [] }
     let q = api.quotes.create({ code: "a-1" })
     api.quotes.book(q, { seats: 3 })
     expect(api.quotes.getById(q).code).toBe("a-1")
@@ -91,20 +124,57 @@ system WorkflowInstanceTenancy {
     api.quotes.ping(q)
     expect(api.pingLog.instances().count()).toBe(1)
     let plan = api.plans.create({ code: "basic" })
+    api.quotes.reserve(q, { plan: plan.id, seats: 2 })
+    api.quotes.extend(q, { plan: plan.id, seats: 1 })
+    expect(api.reservation.instance(plan).seats).toBe(3)
+    expect(api.holdLog.instance(plan).seats).toBe(2)
+
     api.plans.publish(plan)
     expect(api.plans.getById(plan).seen).toBe(1)
     api.plans.see(plan)
     expect(api.plans.all().items.first().seen).toBe(2)
-    expect(api.listing.instances().count()).toBe(0)
-    expect(api.listing.instance(plan)).toThrow(404)
+    // The shared runs: no permission, no read; no gate, no read for anyone.
+    expect(api.listing.instances()).toThrow(403)
+    expect(api.catalogue.instances().count()).toBe(0)
+    expect(api.catalogue.instance(plan)).toThrow(404)
 
-    as { id: "bob", tenantId: "globex", role: "clerk" }
+    // Another org's admin without the permission.
+    as { id: "bob", tenantId: "globex", role: "admin", permissions: [] }
     expect(api.bookShipment.instances().count()).toBe(0)
     expect(api.bookShipment.instance(q)).toThrow(404)
     expect(api.seatPlan.instances().count()).toBe(0)
     expect(api.seatPlan.instance(q)).toThrow(404)
     expect(api.pingLog.instances().count()).toBe(0)
     expect(api.pingLog.instance(q)).toThrow(404)
-    expect(api.listing.instances().count()).toBe(0)
+    expect(api.reservation.instances().count()).toBe(0)
+    expect(api.reservation.instance(plan)).toThrow(404)
+    expect(api.holdLog.instances().count()).toBe(0)
+    expect(api.holdLog.instance(plan)).toThrow(404)
+    expect(api.listing.instances()).toThrow(403)
+    expect(api.shelf.instance(plan)).toThrow(403)
+
+    // The same plan is a second instance for this org.
+    let g = api.quotes.create({ code: "g-1" })
+    api.quotes.reserve(g, { plan: plan.id, seats: 7 })
+    expect(api.reservation.instances().count()).toBe(1)
+    expect(api.reservation.instance(plan).seats).toBe(7)
+    expect(api.holdLog.instances().count()).toBe(1)
+    expect(api.holdLog.instance(plan).seats).toBe(7)
+
+    // An operator holding the permission reads the shared runs, and only its
+    // own org's tenant rows.
+    as { id: "carol", tenantId: "globex", role: "clerk", permissions: ["core.ops"] }
+    expect(api.listing.instances().count()).toBe(1)
+    api.listing.instance(plan)
+    expect(api.shelf.instances().count()).toBe(1)
+    expect(api.shelf.instance(plan).shelved).toBe(1)
+    expect(api.catalogue.instances().count()).toBe(0)
+    expect(api.bookShipment.instances().count()).toBe(0)
+    expect(api.reservation.instance(plan).seats).toBe(7)
+
+    as { id: "alice", tenantId: "acme", role: "clerk", permissions: [] }
+    expect(api.reservation.instances().count()).toBe(1)
+    expect(api.reservation.instance(plan).seats).toBe(3)
+    expect(api.holdLog.instance(plan).seats).toBe(2)
   }
 }

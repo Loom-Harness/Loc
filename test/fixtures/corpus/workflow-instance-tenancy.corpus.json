@@ -1,10 +1,10 @@
 {
-  "title": "workflow instance rows carry their org: another org lists none and reads 404, and a shared event's start is read by nobody",
+  "title": "workflow instance rows carry their org: another org lists none and reads 404, and a shared event's start is read only through a gate on token permissions",
   "doc": "tenancy",
   "backends": [
     "node"
   ],
-  "note": "The instance-read tenant floor renders on node; the frozen backends store the org column and do not filter on it.",
+  "note": "The instance-read tenant floor renders on node; a frozen backend keeps unscoped instance rows.",
   "apiCaller": {
     "//": "The fixture's subject is the instance rows; the registry (`Org`) serves no rows the harness principal can read.",
     "uncalled": {

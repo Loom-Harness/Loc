@@ -901,8 +901,8 @@ function workflowStateColumns(wf: WorkflowIR, ctx: EnrichedBoundedContextIR): Mi
       ? [{ prop: f.name, mikroType: "string", tsType: "string", nullable: false, primary: true }]
       : stateFieldColumns(f, ctx),
   );
-  // The instance's org (`workflow-tenancy.ts`).
-  if (wf.instanceTenancy) cols.push(TEXT("tenantId", { nullable: true }));
+  // The instance's org, which leads its key (`workflowInstanceRowScope`).
+  if (wf.instanceTenancy) cols.unshift({ ...TEXT("tenantId"), primary: true });
   return cols;
 }
 
@@ -1182,7 +1182,7 @@ export function renderMikroEntities(
     const cls = eventRowClassOf(owner);
     const schemaName = `${cls}Schema`;
     // An `eventSourced` workflow's stream carries its instance's org
-    // (`workflow-tenancy.ts`).
+    // (`workflowInstanceRowScope`).
     const tenant = (ctx.workflows ?? []).some(
       (wf) => wf.eventSourced && wf.instanceTenancy && streamOwner(wf.name) === owner,
     );

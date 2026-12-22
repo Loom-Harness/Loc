@@ -60,6 +60,8 @@ const TS_SYM = {
   asMigrator: tsNamed(NODE_MODULES.migrate, "asMigrator"),
   runSeeds: tsNamed(NODE_MODULES.seed, "runSeeds"),
   eq: tsNamed("drizzle-orm", "eq"),
+  desc: tsNamed("drizzle-orm", "desc"),
+  inArray: tsNamed("drizzle-orm", "inArray"),
   and: tsNamed("drizzle-orm", "and"),
   AsyncLocalStorage: tsNamed("node:async_hooks", "AsyncLocalStorage"),
   MikroTransactionContext: tsNamed(

@@ -82,6 +82,7 @@ import {
   TENANCY_SELF_SCOPE_ORIGIN,
   tenancyClaimBinding,
 } from "../util/tenant-stance.js";
+import { readsTokenPermissionsOnly } from "../util/tenantless-gate.js";
 import {
   walkExprDeep,
   walkStmtExprsDeep,
@@ -536,18 +537,34 @@ function applyFoldTenancy(m: EnrichedSubdomainIR, sys: SystemIR): EnrichedSubdom
   };
 }
 
-/** Under a tenancy every workflow's instance rows carry the org that started
- *  them (`workflowInstanceRowScope`, `src/ir/plan/route-scope.ts`).  Recorded
- *  here because a backend emitting one context cannot see the system's
- *  `tenancy`. */
+/** Under a tenancy a workflow's instance rows carry the org that started them
+ *  and are keyed by (org, correlation key) (`workflowInstanceRowScope`,
+ *  `src/ir/plan/route-scope.ts`).  Recorded here because a backend emitting one
+ *  context sees neither the system's `tenancy` nor its role catalogue.  A
+ *  context a frozen backend hosts is left alone: its emitters key an instance
+ *  by the correlation column, and the two share one migration chain. */
 function applyWorkflowTenancy(m: EnrichedSubdomainIR, sys: SystemIR): EnrichedSubdomainIR {
   if (!sys.tenancy) return m;
+  const frozen = new Set(
+    sys.deployables
+      .filter((d) => !descriptorFor(d.platform).isFrontend && factsFor(d.platform)?.frozen === true)
+      .flatMap((d) => d.contextNames),
+  );
   return {
     ...m,
-    contexts: m.contexts.map((c) => ({
-      ...c,
-      workflows: c.workflows.map((w) => ({ ...w, instanceTenancy: true as const })),
-    })),
+    contexts: m.contexts.map((c) =>
+      frozen.has(c.name)
+        ? c
+        : {
+            ...c,
+            workflows: c.workflows.map((w) => ({
+              ...w,
+              instanceTenancy: {
+                tenantlessReadable: readsTokenPermissionsOnly(w.instanceReadGate, sys.roles ?? []),
+              },
+            })),
+          },
+    ),
   };
 }
 
