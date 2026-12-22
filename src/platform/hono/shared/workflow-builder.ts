@@ -256,6 +256,7 @@ import {
   deliveryPickSql,
   frameDestination,
   type ListenerOrderKey,
+  parkedCountSql,
   parkUndestinedSql,
   workflowOrderKey,
 } from "../../../ir/plan/delivery.js";
@@ -2824,7 +2825,21 @@ function emitDeliveryRelay(
   out.push(`        if (halted) throw halted;`);
   out.push(`        if (!more) break;`);
   out.push(`      }`);
-  out.push(...relayPassTail());
+  // While the relay runs, its parked rows are counted on each scrape.
+  const tail = relayPassTail();
+  tail.pop();
+  out.push(
+    ...tail,
+    `  const untrackParked = ${T.trackParkedDeliveries}(async () => {`,
+    `    const parked = await db.execute(sql.raw(${JSON.stringify(parkedCountSql(tables))}));`,
+    `    return parked.rows as unknown as { listener: string; count: number }[];`,
+    `  });`,
+    `  const stop = ${T.startRelayLoop}(drain, intervalMs);`,
+    `  return () => {`,
+    `    untrackParked();`,
+    `    stop();`,
+    `  };`,
+  );
   out.push(`}`);
   return out;
 }
