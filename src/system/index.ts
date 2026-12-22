@@ -781,10 +781,9 @@ function systemMigrations(
       }),
     );
   }
-  // Drift is a fact about the model, not a decision: whether a drop is allowed
-  // was settled when the generation was recorded, so the check diffs as if it
-  // were and only asks whether anything is left to record.
-  const drift = pendingMigrations(loom, chain, { allowDestructive: true });
+  // Drift is a fact about the model, not a decision: the check only classifies
+  // (a `destructiveRefusals` sink collects what `migrate add` would refuse).
+  const drift = pendingMigrations(loom, chain, { destructiveRefusals: [] });
   const drifted = drift.filter(deltaRecords).map((d) => `${d.chain} ${d.module}`);
   if (drifted.length > 0 && options.unrecordedChanges !== "render-chain") {
     throw new MigrationDriftError(drifted);
