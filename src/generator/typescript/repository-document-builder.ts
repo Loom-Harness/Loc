@@ -27,6 +27,7 @@ import { numericEncode } from "../_numeric/target.js";
 import { renderHonoStoreLogCall } from "../_obs/render-hono.js";
 import { runBypassesByRetrieval } from "../_persistence/run-bypass.js";
 import { DOMAIN_NAMES } from "../_symbols/plan.js";
+import { type PositionTable, renderAt, renderElementAt } from "../_type/position.js";
 import { drizzleImportLine } from "./drizzle-imports.js";
 import {
   aggregateIsAudited,
@@ -830,32 +831,45 @@ export function deserializeField(
   return accessor;
 }
 
+/** The TypeScript type a stored field has inside a JSON document. */
 export function docFieldType(t: TypeIR, ctx: EnrichedBoundedContextIR): string {
-  if (t.kind === "optional") return `${docFieldType(t.inner, ctx)} | null`;
-  if (t.kind === "primitive") {
-    switch (t.name) {
-      case "int":
-      case "long":
-      case "decimal":
-        return "number";
-      case "bool":
-        return "boolean";
-      case "json":
-        return "unknown";
-      default:
-        // string / guid / money / datetime — all carried as strings in JSON.
-        return "string";
-    }
-  }
-  if (t.kind === "id" || t.kind === "enum") return "string";
-  if (t.kind === "valueobject") {
+  return renderAt("documentField", DOCUMENT_FIELD, t, ctx);
+}
+
+const asNumber = (): string => "number";
+/** Text in JSON: also money, an instant, an id and an enum. */
+const asText = (): string => "string";
+
+type DocumentTable = PositionTable<"documentField", EnrichedBoundedContextIR, string>;
+
+const DOCUMENT_VALUE: DocumentTable["value"] = {
+  int: asNumber,
+  long: asNumber,
+  decimal: asNumber,
+  bool: () => "boolean",
+  json: () => "unknown",
+  string: asText,
+  guid: asText,
+  money: asText,
+  date: asText,
+  datetime: asText,
+  id: asText,
+  enum: asText,
+  // Stored as the object it is.
+  File: (t) => renderTsType(t),
+  valueobject: (t, ctx) => {
     const vo = findValueObjectInScope(ctx, t.name);
     if (!vo) return "unknown";
     return `{ ${vo.fields.map((vf) => `${vf.name}: ${docFieldType(vf.type, ctx)}`).join("; ")} }`;
-  }
-  if (t.kind === "array") return `${docFieldType(t.element, ctx)}[]`;
-  return "unknown";
-}
+  },
+};
+
+const DOCUMENT_FIELD: DocumentTable = {
+  value: DOCUMENT_VALUE,
+  element: DOCUMENT_VALUE,
+  optional: (inner, ctx) => `${docFieldType(inner, ctx)} | null`,
+  list: (element, ctx) => `${renderElementAt("documentField", DOCUMENT_FIELD, element, ctx)}[]`,
+};
 
 export function tsParamType(t: TypeIR): string {
   // A collection keeps its element type (`string[]`, `Ids.XId[]`); the shared

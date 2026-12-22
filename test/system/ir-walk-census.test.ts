@@ -25,10 +25,10 @@ import { LIVE_FENCES } from "../_helpers/live-fences.js";
 //
 // THE DETECTOR (documented, per the packet brief, since this is a judgment
 // call). Two shapes, both over a receiver whose static type is exactly
-// (or includes) `ExprIR` / `StmtIR` / `WorkflowStmtIR` — verified with the
-// real TypeScript checker, not a variable-name guess, so a switch over an
-// unrelated `.kind` field (`TypeIR.kind`, `AuthzFilterKind`, `LoadPlanIR`,
-// …) reusing a common receiver name (`e`, `s`, `node`, …) is never counted:
+// (or includes) `ExprIR` / `StmtIR` / `WorkflowStmtIR`, or `TypeIR` in a live
+// emitter — verified with the real TypeScript checker, not a variable-name
+// guess, so a switch over an unrelated `.kind` field (`AuthzFilterKind`,
+// `LoadPlanIR`, …) reusing a common receiver name (`e`, `s`, `node`, …) is never counted:
 //
 //   1. `switch (<recv>.kind) { … }`
 //   2. an `if (<recv>.kind === "a") { … } else if (<recv>.kind === "b") …`
@@ -61,7 +61,7 @@ import { LIVE_FENCES } from "../_helpers/live-fences.js";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 
-const TARGET_UNIONS = ["ExprIR", "StmtIR", "WorkflowStmtIR"] as const;
+const TARGET_UNIONS = ["ExprIR", "StmtIR", "WorkflowStmtIR", "TypeIR"] as const;
 type TargetUnion = (typeof TARGET_UNIONS)[number];
 
 /** The four sanctioned dispatchers (own the ONE 17/11/10-arm switch each, by
@@ -79,6 +79,20 @@ function isSanctioned(rel: string): boolean {
   if (rel.startsWith("src/ir/lower/")) return true;
   return false;
 }
+
+/** `TypeIR` is counted where a type is turned into text for a live target: a
+ *  position there takes its renderer from a table over every type and wrapper
+ *  (`src/generator/_type/position.ts`), never from a chain of its own. */
+const TYPE_POSITION_DIRS = [
+  "src/generator/typescript/",
+  "src/generator/react/",
+  "src/generator/_frontend/",
+  "src/generator/_walker/",
+  "src/platform/hono/",
+];
+
+const inScope = (union: TargetUnion, rel: string): boolean =>
+  union !== "TypeIR" || TYPE_POSITION_DIRS.some((d) => rel.startsWith(d));
 
 interface Site {
   /** Stable-ish key: `<relFile>#<enclosingName>[$N]` — survives line churn
@@ -342,6 +356,9 @@ function computeSites(): Site[] {
 
   const sites: Site[] = [];
   const idCounts = new Map<string, number>();
+  function add(site: Omit<Site, "id">, base: string): void {
+    if (inScope(site.union, site.file)) sites.push({ id: nextId(base), ...site });
+  }
   function nextId(base: string): string {
     const n = (idCounts.get(base) ?? 0) + 1;
     idCounts.set(base, n);
@@ -382,14 +399,16 @@ function computeSites(): Site[] {
             const defaultClause = node.caseBlock.clauses.find((c) => ts.isDefaultClause(c));
             const exhaustive = !!defaultClause && defaultClause.statements.some(hasNeverCheck);
             const base = `${rel}#${enclosingName(node)}`;
-            sites.push({
-              id: nextId(base),
-              file: rel,
-              line: lineOf(node),
-              union,
-              form: "switch",
-              exhaustive,
-            });
+            add(
+              {
+                file: rel,
+                line: lineOf(node),
+                union,
+                form: "switch",
+                exhaustive,
+              },
+              base,
+            );
           }
         }
       }
@@ -459,14 +478,16 @@ function computeSites(): Site[] {
             );
             if (!union) continue;
             const base = `${rel}#${enclosingName(node)}`;
-            sites.push({
-              id: nextId(base),
-              file: rel,
-              line: lineOf(node),
-              union,
-              form: "if-chain",
-              exhaustive: sawTerminalElse && terminalElseExhaustive,
-            });
+            add(
+              {
+                file: rel,
+                line: lineOf(node),
+                union,
+                form: "if-chain",
+                exhaustive: sawTerminalElse && terminalElseExhaustive,
+              },
+              base,
+            );
           }
         }
       }
@@ -484,14 +505,7 @@ function computeSites(): Site[] {
       members,
       reportedChains,
     )) {
-      sites.push({
-        id: nextId(`${rel}#${name}`),
-        file: rel,
-        line,
-        union,
-        form: "if-run",
-        exhaustive,
-      });
+      add({ file: rel, line, union, form: "if-run", exhaustive }, `${rel}#${name}`);
     }
   }
 
@@ -731,7 +745,75 @@ const SELECTS_FROM_COMPLETE_SET = {
     "the kind tests only pick which already-enumerated node to act on; the enumeration is a deep walk (walk*Deep / forEachModelExpr) or a deliberately top-level statement list, so no child is skipped here",
 } as const;
 
+/** A function of a live emitter that picks text by type with a chain of its
+ *  own.  Each one moves onto a position table and leaves this list; #7931 is
+ *  done when none is left. */
+const TYPE_POSITION = {
+  deferred: "a type position that is not on a table yet (#7931)",
+  reviewUntil: "2027-03-31",
+} as const;
+
+/** Collects the names a file has to import or declare. */
+const TYPE_IMPORT_COLLECTOR = {
+  deferred: "goes away when a file declares what its text uses (#7873)",
+  reviewUntil: "2027-03-31",
+} as const;
+
+/** Asks one question about a type (does it hold money, is it the same type). */
+const TYPE_PREDICATE = {
+  standing:
+    "answers a question about a type and renders nothing: a kind it does not name holds none of what it looks for",
+} as const;
+
 const WAIVERS: Record<string, Waiver> = {
+  "src/generator/_frontend/aggregate-model.ts#reachesMoney": TYPE_PREDICATE,
+  "src/generator/_frontend/api-module.ts#member": TYPE_POSITION,
+  "src/generator/_frontend/api-module.ts#recordRefsToEntities": TYPE_PREDICATE,
+  "src/generator/_frontend/api-module.ts#typeParsesFormText": TYPE_PREDICATE,
+  "src/generator/_frontend/component-prop-type.ts#componentPropTsType": TYPE_POSITION,
+  "src/generator/_frontend/extern-functions.ts#wireTsType": TYPE_POSITION,
+  "src/generator/_frontend/form-helpers.ts#initialValueTs": TYPE_POSITION,
+  "src/generator/_frontend/form-helpers.ts#probe": TYPE_PREDICATE,
+  "src/generator/_frontend/form-spec.ts#formFieldKindOf": TYPE_POSITION,
+  "src/generator/_frontend/form-spec.ts#formFieldKindOf$2": TYPE_POSITION,
+  "src/generator/_frontend/form-spec.ts#sameValueType": TYPE_PREDICATE,
+  "src/generator/_frontend/page-objects-builder.ts#fillBlock": TYPE_POSITION,
+  "src/generator/_frontend/value-equals.ts#typeContainsValueObject": TYPE_PREDICATE,
+  "src/generator/_frontend/workflows-module.ts#ensure": TYPE_IMPORT_COLLECTOR,
+  "src/generator/_frontend/workflows-module.ts#zodForRequest": TYPE_POSITION,
+  "src/generator/_walker/js-target-helpers.ts#defaultInitForJs": TYPE_POSITION,
+  "src/generator/_walker/model-text-sites.ts#fieldEntries": TYPE_PREDICATE,
+  "src/generator/react/store-builder.ts#decodeFieldFromParam": TYPE_POSITION,
+  "src/generator/react/store-builder.ts#storeFieldTsType": TYPE_POSITION,
+  "src/generator/react/walker/page-shell.ts#stateTypeAsTsString": TYPE_POSITION,
+  "src/generator/typescript/emit/channels.ts#visitType": TYPE_IMPORT_COLLECTOR,
+  "src/generator/typescript/emit/domain-service.ts#collectTypeNames": TYPE_IMPORT_COLLECTOR,
+  "src/generator/typescript/emit/events.ts#visit": TYPE_IMPORT_COLLECTOR,
+  "src/generator/typescript/emit/mikroorm-entities.ts#columnsForType": TYPE_POSITION,
+  "src/generator/typescript/emit/mikroorm-shared.ts#tsParamType": TYPE_POSITION,
+  "src/generator/typescript/emit/schema.ts#drizzleColumnLinesForName": TYPE_POSITION,
+  "src/generator/typescript/emit/schema.ts#drizzleColumnLinesForName$2": TYPE_POSITION,
+  "src/generator/typescript/emit/value-objects.ts#fieldEquals": TYPE_POSITION,
+  "src/generator/typescript/emit/value-objects.ts#visit": TYPE_IMPORT_COLLECTOR,
+  "src/generator/typescript/emit/value-objects.ts#visitTsTypeUsage": TYPE_IMPORT_COLLECTOR,
+  "src/generator/typescript/render-expr.ts#renderUnionVariantTs": TYPE_POSITION,
+  "src/generator/typescript/repository-document-builder.ts#deserializeField": TYPE_POSITION,
+  "src/generator/typescript/repository-document-builder.ts#serializeField": TYPE_POSITION,
+  "src/generator/typescript/repository-document-builder.ts#tsParamType": TYPE_POSITION,
+  "src/generator/typescript/repository-embedded-builder.ts#tsFindParamType": TYPE_POSITION,
+  "src/generator/typescript/repository-find-builder.ts#tsTypeForReturn": TYPE_POSITION,
+  "src/generator/typescript/repository-imports-builder.ts#visit": TYPE_IMPORT_COLLECTOR,
+  "src/generator/typescript/repository-imports-builder.ts#visit$2": TYPE_IMPORT_COLLECTOR,
+  "src/generator/typescript/repository-save-builder.ts#projectValueEntries": TYPE_POSITION,
+  "src/generator/typescript/repository-wire-builder.ts#wireProjectionValue": TYPE_POSITION,
+  "src/platform/hono/shared/adapters/api-client.ts#tsParamType": TYPE_POSITION,
+  "src/platform/hono/shared/auth-emit.ts#stubValueForType": TYPE_POSITION,
+  "src/platform/hono/shared/auth-emit.ts#systemValueFor": SOUND_FALLBACK_DISPATCH,
+  "src/platform/hono/shared/explicit-handlers-builder.ts#pathParamZod": TYPE_POSITION,
+  "src/platform/hono/shared/projection-query-routes-builder.ts#zodForRow": TYPE_POSITION,
+  "src/platform/hono/shared/skeleton-shell/index.ts#claimType": TYPE_POSITION,
+  "src/platform/hono/shared/workflow-builder.ts#reviveTs": TYPE_POSITION,
+  "src/platform/hono/shared/workflow-send-builder.ts#structuralResultTs": TYPE_POSITION,
   "src/ir/plan/stored-events.ts#isConstantDefault": {
     standing:
       "classifies one default node; every kind it does not name is not a constant, so a new kind is refused (the default arm), and nothing is traversed",
@@ -959,7 +1041,7 @@ const WAIVERS: Record<string, Waiver> = {
   },
 };
 
-describe("IR walk census — no hand-rolled switch/if-chain over ExprIR/StmtIR/WorkflowStmtIR", () => {
+describe("IR walk census — no hand-rolled switch/if-chain over an IR union", () => {
   const sites = computeSites();
 
   it("finds a substantial surface, not an empty one", () => {
@@ -988,7 +1070,8 @@ describe("IR walk census — no hand-rolled switch/if-chain over ExprIR/StmtIR/W
           `default:never / assertNever arm and no waiver. Either migrate onto ` +
           `src/ir/util/walk.ts's walk*Deep helpers (if the intent is "visit every ` +
           `reachable node") or add a never-checked default/else arm (if it is a ` +
-          `closed, kind-specific dispatch), or waive it here with a reason.`,
+          `closed, kind-specific dispatch), or waive it here with a reason. A TypeIR chain ` +
+          `that renders text takes a position table (src/generator/_type/position.ts).`,
       );
     }
     expect(failures, failures.join("\n")).toEqual([]);
@@ -1069,7 +1152,7 @@ describe("IR walk census — no hand-rolled switch/if-chain over ExprIR/StmtIR/W
   });
 
   it("never counts a switch on an unrelated `.kind` field sharing a receiver name", () => {
-    // `TypeIR.kind`, `AuthzFilterKind`, `FrameIR`, `LoadPlanIR.kind`
+    // `AuthzFilterKind`, `FrameIR`, `LoadPlanIR.kind`
     // and friends all reuse the same common receiver names (`e`, `s`, `node`,
     // `t`) the naive `grep -E "switch \\((e|s|node)\\.kind\\)"` baseline this
     // packet started from cannot distinguish. The type-checked detector must
