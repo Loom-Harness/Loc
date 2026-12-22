@@ -15,7 +15,6 @@ import {
   aggregatesNeedConcurrency,
 } from "../../../ir/util/aggregate-flags.js";
 import { contextStaticSubpathRoutes } from "../../../ir/util/api-surface.js";
-import { canonicalCreate, canonicalDestroy } from "../../../ir/util/canonical-lifecycle.js";
 import { realtimeEventTypes } from "../../../ir/util/channels.js";
 import { existsReadAggregates } from "../../../ir/util/in-app-exists.js";
 import { opHasProvSite } from "../../../ir/util/prov-id.js";
@@ -348,18 +347,12 @@ export function renderHttpIndex(
   const baseImports = routedBases.flatMap(baseRoutesImports);
   const baseRoutes = routedBases.map(baseRoutesMount);
   const aggregateRoutes = aggregates.map((a) => {
-    // Aggregates with an audited OR provenanced public operation — or an
-    // audited lifecycle action (`create(...) audited` / `destroy audited`) —
-    // also receive `db` + `events` so the route can run its save + audit
-    // insert + provenance flush in one transaction (matches the
-    // transactional router signature in routes-builder; the lifecycle gate
-    // mirrors `auditCreate` / `auditDestroy` there).
-    const auditedCreateAction =
-      a.persistedAs === "eventLog" ? (a.creates?.[0] ?? null) : (canonicalCreate(a) ?? null);
+    // Aggregates with a provenanced public operation also receive `db` +
+    // `events` so the route can run its save + provenance flush in one
+    // transaction (matches the transactional router signature in
+    // routes-builder).
     const needsTx =
-      a.operations.some((o) => o.visibility === "public" && (o.audited || opHasProvSite(o))) ||
-      !!auditedCreateAction?.audited ||
-      !!canonicalDestroy(a)?.audited ||
+      a.operations.some((o) => o.visibility === "public" && opHasProvSite(o)) ||
       existsReadAggregates(a).length > 0 ||
       isChangeAudited(a);
     const repoArg = `new ${a.name}Repository(db, events)`;

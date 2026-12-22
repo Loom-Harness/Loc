@@ -23,7 +23,6 @@ import { PG_FOREIGN_KEY_VIOLATION } from "../../../generator/_persistence/pg-sql
 import {
   camelId,
   DOMAIN_NAMES,
-  opOperation,
   opWorkflow,
   opWorkflowInstanceById,
   opWorkflowInstances,
@@ -46,8 +45,6 @@ import {
 import { tsTodayCalendarDate } from "../../../generator/typescript/codec-spelling.js";
 import type { OpFragment } from "../../../generator/typescript/emit/aggregate.js";
 import {
-  auditSnapshotMembers,
-  auditTenancyMembers,
   historyNeedsPrincipal,
   historyReaderArgs,
   historyReaderName,
@@ -1098,11 +1095,7 @@ export function buildWorkflowsFile(
   const outboxRowReferenced = new RegExp(`\\b${MIKRO_OUTBOX_ROW_CLASS}\\b`).test(bodyStr)
     ? [MIKRO_OUTBOX_ROW_CLASS]
     : [];
-  // An inline audited op-call's row entity lookup under MikroORM
-  // (`auditRecordRowOf`), and the provenance flush's.
-  const auditRowReferenced = new RegExp(`\\b${HISTORY_ROWS_OF.audit}\\b`).test(bodyStr)
-    ? [HISTORY_ROWS_OF.audit]
-    : [];
+  // The provenance flush's row entity lookup under MikroORM.
   const provenanceRowReferenced = new RegExp(`\\b${HISTORY_ROWS_OF.provenance}\\b`).test(bodyStr)
     ? [HISTORY_ROWS_OF.provenance]
     : [];
@@ -1110,7 +1103,6 @@ export function buildWorkflowsFile(
     ...workflowRowsReferenced,
     ...eventRowsReferenced,
     ...outboxRowReferenced,
-    ...auditRowReferenced,
     ...provenanceRowReferenced,
   ];
   if (entityImports.length > 0)
@@ -1136,9 +1128,6 @@ export function buildWorkflowsFile(
   ].filter((x): x is string => x !== null);
   if (alsImports.length > 0)
     imports.push(`import { ${alsImports.join(", ")} } from "${obsModule("als")}";`);
-  // An audited op-call's row carries the principal's declared shape.
-  if (/(?<!\.)\bauditActor\(/.test(bodyStr))
-    imports.push(`import { auditActor } from "${NODE_MODULES.auditActor}";`);
   // A reactor that reads the principal binds the system principal (ruling D1).
   const authImports = [
     /(?<!\.)\bcurrentEventOrigin\(/.test(bodyStr) ? "currentEventOrigin" : null,
@@ -1687,9 +1676,9 @@ function emitWorkflowRoute(
           ? `${ind}await new ${save.aggName}Repository(tx, __deferred).save(${DOMAIN_NAMES.ts.binding(save.name)});`
           : `${ind}await ${DOMAIN_NAMES.ts.stem(save.repoName)}.save(${DOMAIN_NAMES.ts.binding(save.name)});`,
       ),
-    auditFlush: () => [
-      `${ind}for (const __audit of ${AUDIT_AFTER_SAVE}) await __audit(${endTx ? "tx" : ""});`,
-    ],
+    // The plan owes an after-save audit flush to a command-audited write only,
+    // which node never sees (`changeAudited` records through observers).
+    auditFlush: () => [],
     stateRowSave: () => stateSave(handle, ind),
     provenanceFlush: (st) => renderProvFlush(st.saves, ind, handle, usingMikro, historyContextOf),
     // A durable workflow emit is owed with the workflow's writes: its outbox
@@ -1776,13 +1765,6 @@ function emitWorkflowRoute(
     bodyInd,
     wf.savesAtExit,
   );
-  if (steps.some((st) => st.kind === "audit-flush")) {
-    out.push(
-      endTx
-        ? `${bodyInd}const ${AUDIT_AFTER_SAVE}: ((tx: typeof db) => Promise<void>)[] = [];`
-        : `${bodyInd}const ${AUDIT_AFTER_SAVE}: (() => Promise<void>)[] = [];`,
-    );
-  }
   out.push(...stmtChunks.flat());
   if (!dispatch) pushFragment(stmtChunks);
   if (endTx) {
@@ -3333,8 +3315,6 @@ function emitHandlerFn(
     ),
     bi,
   );
-  const audits = auditAfterSaveLines(stmtChunks.flat(), bi);
-  out.push(...audits.head);
   out.push(...stmtChunks.flat());
   if (opFragments) {
     const chunkTexts = stmtChunks.map((ls) => ls.join("\n"));
@@ -3349,7 +3329,6 @@ function emitHandlerFn(
     out.push(
       `${bi}await ${DOMAIN_NAMES.ts.stem(save.repoName)}.save(${DOMAIN_NAMES.ts.binding(save.name)});`,
     );
-  out.push(...audits.tail);
   out.push(...renderProvFlush(provSaves, bi, "db", usingMikro, historyContextOf));
   if (wrapsFrame) out.push(`  });`);
   if (persisted) out.push(`  await save${DOMAIN_NAMES.ts.type(wf.name)}(db, state);`);
@@ -3526,8 +3505,6 @@ function emitEventSourcedHandlerFn(
     ),
     bi,
   );
-  const audits = auditAfterSaveLines(stmtChunks.flat(), bi);
-  out.push(...audits.head);
   out.push(...stmtChunks.flat());
   if (opFragments) {
     const chunkTexts = stmtChunks.map((ls) => ls.join("\n"));
@@ -3542,7 +3519,6 @@ function emitEventSourcedHandlerFn(
     out.push(
       `${bi}await ${DOMAIN_NAMES.ts.stem(save.repoName)}.save(${DOMAIN_NAMES.ts.binding(save.name)});`,
     );
-  out.push(...audits.tail);
   out.push(...renderProvFlush(provSaves, bi, "db", usingMikro, historyContextOf));
   if (wrapsFrame) out.push(`  });`);
   // Append the workflow's OWN events (the ones it folds) to its stream,
@@ -3740,12 +3716,6 @@ function collectReposFromStmts(
 // `paramExprs` / `thisName` in scope (the route handler and the saga handler
 // pass different bindings); the dispatch + `for-each` recursion live in the
 // spine.
-/** The queue an inline audited op-call stages its audit row on: one thunk per
- *  call, run after the body's saves so each row's `after` snapshot is the saved
- *  aggregate.  A thunk closes over its own `before` snapshot and target, so a
- *  call inside a loop body queues one row per iteration. */
-const AUDIT_AFTER_SAVE = "__auditAfterSave";
-
 /** The module helper `ownCopies`: a repository an `end` body reads through
  *  (`ownCopyAggregates`).  The first read of a row keeps that copy; every later
  *  read of the same id returns it, so the body sees its own changes.  `keep`
@@ -3802,20 +3772,6 @@ function ownCopiesHelperLines(): string[] {
  *  thunk per write it reaches, run in order inside the write point's
  *  transaction. */
 const STAGED_WRITES = "__writes";
-
-/** The queue declaration (`head`) and drain (`tail`) for a rendered command
- *  body, both empty unless `body` queued an audit row.  `tail` goes after the
- *  body's exit saves, inside the same transaction. */
-function auditAfterSaveLines(
-  body: readonly string[],
-  indent: string,
-): { head: string[]; tail: string[] } {
-  if (!body.some((l) => l.includes(`${AUDIT_AFTER_SAVE}.push(`))) return { head: [], tail: [] };
-  return {
-    head: [`${indent}const ${AUDIT_AFTER_SAVE}: (() => Promise<void>)[] = [];`],
-    tail: [`${indent}for (const __audit of ${AUDIT_AFTER_SAVE}) await __audit();`],
-  };
-}
 
 /** The loop that dispatches a body's collected events once it has succeeded.
  *  A body that raises an event across orgs (`crossOrgEmits`) dispatches each
@@ -3956,9 +3912,6 @@ export function honoWorkflowStmtTarget(
       presentKey(call, h.gate),
     );
   };
-  // Unique suffix per in-body audit capture so multiple audited op-calls in one
-  // workflow don't collide on the before/after temp-var names.
-  let auditSeq = 0;
   // A block's dirty bindings save at the block's end; a provenanced one then
   // drains its lineage there too (one flush per block, so one `reqCtx`).
   const blockSaves = (
@@ -4134,59 +4087,6 @@ export function honoWorkflowStmtTarget(
       // `let r = a.op(…)` binds the call's value; the bare statement discards it.
       const bind = st.result ? `const ${DOMAIN_NAMES.ts.binding(st.result.name)} = ` : "";
       const callLine = `${indent}${bind}${st.target}.${DOMAIN_NAMES.ts.op(st.op)}(${callArgs});`;
-      // Audited op invoked inline → stage an audit_records row bracketing the
-      // call with before/after wire snapshots, mirroring the per-operation
-      // route.  The `before` snapshot is taken here; the row is queued and
-      // written once the body's saves have run (`auditAfterSaveLines`), so its
-      // `after` snapshot is the SAVED state — the save advances the
-      // aggregate's version, exactly as the per-operation route records it.
-      // Only on the command-route path (audit context present) and when the
-      // aggregate's repo var is known (needed for `toWire`); otherwise the
-      // plain call is emitted (no audit), never a reference to a missing repo.
-      const repoVar = audit && op?.audited ? audit.repoVarByAgg.get(st.aggName) : undefined;
-      if (audit && op?.audited && repoVar) {
-        const n = auditSeq++;
-        const before = `__auditBefore${n}`;
-        const after = `__auditAfter${n}`;
-        const c = `__auditCtx${n}`;
-        return [
-          ...gateLines,
-          `${indent}const ${before} = ${repoVar}.toWire(${st.target});`,
-          callLine,
-          `${indent}${AUDIT_AFTER_SAVE}.push(async (${staging ? "tx" : ""}) => {`,
-          `${indent}  const ${after} = ${repoVar}.toWire(${st.target});`,
-          `${indent}  const ${c} = ${T.requestContext}();`,
-          // drizzle inserts through the table, MikroORM through the row entity
-          // (the routes' `historyInsertCall` spelling).
-          audit.usingMikro
-            ? `${indent}  await ${audit.dbHandle}.insert(${T.auditRecordRowOf}.${historyContextOf(st.aggName)}.${st.aggName}, {`
-            : `${indent}  await ${audit.dbHandle}.insert(${historyTableOf("audit", historyContextOf(st.aggName), st.aggName, `${T.schema}`)}).values({`,
-          `${indent}    auditId: ${T.randomUUID}(),`,
-          `${indent}    operationId: "${camelId(opOperation(st.aggName, st.op))}",`,
-          `${indent}    action: "${st.op}",`,
-          `${indent}    targetType: "${st.aggName}",`,
-          `${indent}    targetId: (${after} as { id: string }).id,`,
-          `${indent}    actor: ${T.auditActor}(),`,
-          ...auditSnapshotMembers(
-            ctx.aggregates.find((a) => a.name === st.aggName) ?? { name: st.aggName, fields: [] },
-            before,
-            after,
-            `${T.auditSnapshots}`,
-          ).map((m) => `${indent}    ${m}`),
-          ...auditTenancyMembers(
-            ctx.aggregates.find((a) => a.name === st.aggName),
-            st.target,
-            `${T.auditOperatingOrg}()`,
-          ).map((m) => `${indent}    ${m}`),
-          `${indent}    at: new Date(),`,
-          `${indent}    status: "ok",`,
-          `${indent}    correlationId: ${c}?.correlationId ?? null,`,
-          `${indent}    scopeId: ${c}?.scopeId ?? null,`,
-          `${indent}    parentId: ${c}?.parentId ?? null,`,
-          `${indent}  });`,
-          `${indent}});`,
-        ];
-      }
       return [...gateLines, callLine];
     },
     repoDelete: (st, indent) => {

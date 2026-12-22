@@ -1303,8 +1303,8 @@ function emitRouteHandlerBody(
   // Load → mutate → save body, rendered through the shared Hono workflow stmt
   // target (handlers carry no `this` state, so the default `thisName` is inert).
   const readRepoArgs = readRepoResolver(ctx);
-  const historyScope = { handle, repoVarByAgg, usingMikro };
-  const announcer = handlerAnnouncer(ctx, h.savesAtExit, historyScope);
+  const historyScope = { handle, usingMikro };
+  const announcer = handlerAnnouncer(h.savesAtExit);
   const chunks = renderWorkflowStmtChunks(
     h.statements,
     announcer.wrap(
@@ -1680,8 +1680,8 @@ function entryHandlerBody(
     h,
     (ctx.queryHandlers ?? []).includes(h as QueryHandlerIR) ? "query" : "command",
   );
-  const historyScope = { handle: "tx", repoVarByAgg, usingMikro };
-  const announcer = handlerAnnouncer(ctx, h.savesAtExit, historyScope);
+  const historyScope = { handle: "tx", usingMikro };
+  const announcer = handlerAnnouncer(h.savesAtExit);
   const body = renderWorkflowStmtChunks(
     h.statements,
     announcer.wrap(

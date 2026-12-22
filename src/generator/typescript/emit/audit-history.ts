@@ -28,11 +28,7 @@
 // number.  Fail-closed on a null principal, exactly like `toWireMasked`.
 // ---------------------------------------------------------------------------
 
-import {
-  AUDIT_SENSITIVE_MARKER,
-  auditRowTenant,
-  auditSensitiveFields,
-} from "../../../ir/plan/audit-snapshot.js";
+import { AUDIT_SENSITIVE_MARKER, auditSensitiveFields } from "../../../ir/plan/audit-snapshot.js";
 import { CHANGE_KIND } from "../../../ir/plan/change-audit.js";
 import type { CopySource, PrincipalCopyEntry } from "../../../ir/plan/principal-copy.js";
 import type { AggregateIR, EnrichedAggregateIR, PayloadIR } from "../../../ir/types/loom-ir.js";
@@ -44,7 +40,7 @@ import {
 } from "../../../ir/util/audit-history.js";
 import { lines } from "../../../util/code-builder.js";
 import { lowerFirst } from "../../../util/naming.js";
-import { authModule, obsModule } from "../layout.js";
+import { authModule } from "../layout.js";
 import { renderTsExpr } from "../render-expr.js";
 import { canonicalIsoExpr } from "../repository-wire-builder.js";
 import { historyRowOf, historyTableOf } from "./history-tables.js";
@@ -55,54 +51,10 @@ export function historyMapperName(agg: EnrichedAggregateIR): string {
   return `${lowerFirst(agg.name)}AuditEntry`;
 }
 
-/** The per-project `audit/actor.ts` module: `auditActor()`, the audit row's
- *  `actor` — the copy of the bound principal (`auth/principal-copy.ts`), or
- *  null when none is bound.  `auth` is false on a deployable with no auth,
- *  where there is never an actor. */
-export function renderAuditActorModule(
-  auth: boolean,
-  /** The tagged fields per audited aggregate (`auditSensitiveFields`); only
-   *  aggregates with one are listed. */
-  sensitive: ReadonlyMap<string, readonly string[]> = new Map(),
-): string {
-  const body = auth
-    ? [
-        "  const user = requestContext()?.currentUser as Record<string, unknown> | null | undefined;",
-        "  return user == null ? null : principalCopy(user);",
-      ]
-    : ["  return null;"];
-  return lines(
-    "// Auto-generated.  Do not edit by hand.",
-    ...(auth
-      ? [
-          `import { principalCopy } from "${authModule("principal-copy")}";`,
-          `import { requestContext } from "${obsModule("als")}";`,
-          "",
-        ]
-      : []),
-    "/** The audit row's `actor`: the copy of the bound principal, or null when",
-    " *  no principal is bound. */",
-    "export function auditActor(): Record<string, unknown> | null {",
-    ...body,
-    "}",
-    "",
-    "/** The audit row's `operating_org`: the org the command ran in, or null. */",
-    "export function auditOperatingOrg(): string | null {",
-    ...(auth
-      ? [
-          "  const user = requestContext()?.currentUser as { operatingOrg?: string } | null | undefined;",
-          "  return user?.operatingOrg || null;",
-        ]
-      : ["  return null;"]),
-    "}",
-    ...(sensitive.size > 0 ? ["", ...renderAuditSnapshotsFn(sensitive)] : []),
-  );
-}
-
 /** `auditSnapshots(type, before, after)` — the audit row's two snapshots with
  *  every `sensitive(…)` value left out and the names of the changed ones kept
  *  under the marker (`src/ir/plan/audit-snapshot.ts`). */
-function renderAuditSnapshotsFn(sensitive: ReadonlyMap<string, readonly string[]>): string[] {
+function _renderAuditSnapshotsFn(sensitive: ReadonlyMap<string, readonly string[]>): string[] {
   const marker = JSON.stringify(AUDIT_SENSITIVE_MARKER);
   return [
     "/** The `sensitive(…)` fields an audit snapshot never holds, per aggregate. */",
@@ -136,36 +88,6 @@ function renderAuditSnapshotsFn(sensitive: ReadonlyMap<string, readonly string[]
     "  return { before: strip(b, a === null), after: strip(a, a !== null) };",
     "}",
   ];
-}
-
-/** The `tenantId` / `operatingOrg` members of one audit row insert for a row
- *  of `agg` bound to `subject` (`auditRowTenant`, ruling 249). */
-export function auditTenancyMembers(
-  agg: AggregateIR | undefined,
-  subject: string,
-  operatingOrg: string,
-): string[] {
-  const t = agg ? auditRowTenant(agg) : undefined;
-  const tenant =
-    t === undefined
-      ? "null"
-      : t.kind === "self"
-        ? `String(${subject}.id)`
-        : `(${subject}.${t.field} || ${operatingOrg}) ?? null`;
-  return [`tenantId: ${tenant},`, `operatingOrg: ${operatingOrg},`];
-}
-
-/** The `before` / `after` members of one audit row insert: the snapshots as
- *  they are, or — for an aggregate with a `sensitive(…)` field — through
- *  `auditSnapshots`, which leaves the tagged values out. */
-export function auditSnapshotMembers(
-  agg: Pick<AggregateIR, "name" | "fields">,
-  before: string,
-  after: string,
-  call = "auditSnapshots",
-): string[] {
-  if (auditSensitiveFields(agg).length === 0) return [`before: ${before},`, `after: ${after},`];
-  return [`...${call}(${JSON.stringify(agg.name)}, ${before}, ${after}),`];
 }
 
 /** The per-project `auth/principal-copy.ts` module: `principalCopy(user)`,

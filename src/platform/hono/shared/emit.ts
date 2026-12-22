@@ -7,7 +7,6 @@ import { historyTargets } from "../../../generator/typescript/emit/history-table
 import { mikroFilterOption } from "../../../generator/typescript/emit/mikroorm-schema-filters.js";
 import { renderCommandModule } from "../../../generator/typescript/emit/observe.js";
 import type { ForeignProbe } from "../../../generator/typescript/ref-admission.js";
-import { auditSensitiveFields } from "../../../ir/plan/audit-snapshot.js";
 import { cachePlanFor } from "../../../ir/plan/cache.js";
 import {
   aggregateCrossOrgEmits,
@@ -42,8 +41,6 @@ import {
 import { principalIdType } from "../../../ir/plan/row-scope.js";
 import { testPrincipalShape } from "../../../ir/plan/test-principal.js";
 import { IF_MATCH_ANY, IF_MATCH_PATTERN } from "../../../ir/plan/version-rung.js";
-import { aggHasAuditedTarget } from "../../../ir/util/audit-capability.js";
-import { historySource } from "../../../ir/util/audit-history.js";
 import { hatchStub } from "../../../util/hatch.js";
 import { NODE_RUNTIME_IMAGE } from "../../../util/node-image.js";
 // This orchestrator (project assembly: which files, framework wiring,
@@ -88,10 +85,7 @@ import {
   tsMoneyIntegerDigits,
 } from "../../../generator/typescript/codec-spelling.js";
 import { addTsExtensionsForNodeDebug } from "../../../generator/typescript/debug-imports.js";
-import {
-  renderAuditActorModule,
-  renderAuditHistoryModule,
-} from "../../../generator/typescript/emit/audit-history.js";
+import { renderAuditHistoryModule } from "../../../generator/typescript/emit/audit-history.js";
 import {
   aggregateIsAudited,
   renderAuditStampHelper,
@@ -210,7 +204,6 @@ import {
   aggregatesNeedConcurrency,
 } from "../../../ir/util/aggregate-flags.js";
 import { apiResourceBindings } from "../../../ir/util/api-resource-binding.js";
-import { contextHasAuditedTarget } from "../../../ir/util/audit-capability.js";
 import { realtimeEventTypes } from "../../../ir/util/channels.js";
 import {
   contextDatabase,
@@ -1230,16 +1223,8 @@ export function generateTypeScriptForContexts(
   // read off presence at each call site) so a future build-level switch
   // can force emission for other consumers.
   const emitProvenance = contextsHaveProvenancedField(contexts);
-  // Emission is forced by presence: any `audited` command action — an
-  // `operation`, or a lifecycle `create` / `destroy` — turns on the audit
-  // SDK + per-route audit-record inserts.  Threaded as a flag (like
-  // emitProvenance) so a future build-level switch can force emission.
-  // Uses the shared IR predicate so the operation ∪ create ∪ destroy gate
-  // can't drift back to operations-only (the pre-#1503 bug).
-  const emitAudit = contexts.some(contextHasAuditedTarget);
-  // The aggregates whose audit / provenance rows this deployable writes, each
-  // against its context's schema — the tables the schema module declares.
-  const auditTargets = historyTargets(contexts, system.sys, "audit");
+  // The aggregates whose provenance rows this deployable writes, each against
+  // its context's schema — the tables the schema module declares.
   const provenanceTargets = historyTargets(contexts, system.sys, "provenance");
 
   // Multi-context Hono deployables (e.g. acme's catalogWeb spanning
@@ -1481,7 +1466,6 @@ export function generateTypeScriptForContexts(
       NODE_FILES.hostEntities,
       renderMikroEntities(merged.aggregates, merged, mikroShapeOf, {
         systemTables,
-        audit: auditTargets,
         provenance: provenanceTargets,
         // Transactional-outbox Row — the mikro twin of the drizzle
         // `_outbox` table, on the same condition the drizzle schema
@@ -1543,7 +1527,6 @@ export function generateTypeScriptForContexts(
           systemTables,
           enums: sharedEnums,
           outbox: durableEvents,
-          audit: auditTargets,
           provenance: provenanceTargets,
         }),
       ),
@@ -2260,7 +2243,7 @@ export function generateTypeScriptForContexts(
   // every audited aggregate; emitted whenever any served repository carries the
   // enrichment-derived history read, which is the same condition the route
   // builder gates its import on.
-  if (contexts.some((c) => servesHistoryModule(c, emitAudit))) {
+  if (contexts.some(servesHistoryModule)) {
     out.set(NODE_FILES.entityHistory, renderAuditHistoryModule());
     // Each entry's actor, resolved from the viewed tenant's memberships when
     // the trail is read (`src/ir/plan/history-actor.ts`).
@@ -2285,23 +2268,6 @@ export function generateTypeScriptForContexts(
     out.set(
       obsFile("command"),
       renderCommandModule(authRequired && principalCopy(system.sys) !== undefined),
-    );
-  }
-  // The audit row's `actor` projection — one copy for every audit write site
-  // (routes and workflow bodies alike).
-  if (emitAudit) {
-    out.set(
-      NODE_FILES.auditActor,
-      renderAuditActorModule(
-        authRequired && principalCopy(system.sys) !== undefined,
-        new Map(
-          contexts
-            .flatMap((c) => c.aggregates)
-            .filter(aggHasAuditedTarget)
-            .map((a) => [a.name, auditSensitiveFields(a)] as const)
-            .filter(([, fields]) => fields.length > 0),
-        ),
-      ),
     );
   }
   // Per-module Postgres migrations + journal — emitted whenever the system
@@ -3780,14 +3746,9 @@ out
 `;
 
 /** Whether `ctx` serves a history read this deployable emits: a repository
- *  with the derived history read, over `audit_records` when auditing is on
- *  or over the built-in `audit_entries` store of a change-audited aggregate.
- *  The same condition the route builder gates each read on. */
-function servesHistoryModule(ctx: EnrichedBoundedContextIR, emitAudit: boolean): boolean {
-  return ctx.repositories.some((r) => {
-    if (r.historyFind === undefined) return false;
-    if (emitAudit) return true;
-    const agg = ctx.aggregates.find((a) => a.name === r.aggregateName);
-    return agg !== undefined && historySource(agg) === "audit-entries";
-  });
+ *  with the derived history read, over the built-in `audit_entries` store of a
+ *  change-audited aggregate.  The same condition the route builder gates each
+ *  read on. */
+function servesHistoryModule(ctx: EnrichedBoundedContextIR): boolean {
+  return ctx.repositories.some((r) => r.historyFind !== undefined);
 }

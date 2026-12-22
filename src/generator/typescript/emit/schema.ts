@@ -101,10 +101,6 @@ export function renderSchema(
   opts: {
     /** Where the deployable keeps its system tables. */
     systemTables: SystemTables;
-    /** The aggregates whose audit rows this deployable writes, each against
-     *  its context's schema (`historyTargets`): one `audit_records` table per
-     *  schema, plus the `auditRecordsOf` lookup the writers go through. */
-    audit?: readonly HistoryTarget[];
     /** The same for `provenance_records` and `provenanceRecordsOf`. */
     provenance?: readonly HistoryTarget[];
     /** The deployable maps the outbox table (`ChannelPlan.hostedDurable` is
@@ -339,10 +335,9 @@ export function renderSchema(
   for (const [owner, info] of eventLogs) {
     tables.push(emitEventLogTable(owner, info));
   }
-  // The audit and provenance history: one table per context schema, and the
+  // The provenance history: one table per context schema, and the
   // per-aggregate lookup every writer and reader goes through.
   for (const [kind, targets, render] of [
-    ["audit", opts.audit, auditTable],
     ["provenance", opts.provenance, provenanceTable],
   ] as const) {
     if (!targets || targets.length === 0) continue;
@@ -492,15 +487,13 @@ export function renderRuntimeSchema(opts: {
   readonly systemTables: SystemTables;
   readonly enums: readonly { name: string; values: readonly string[] }[];
   readonly outbox: boolean;
-  /** The audit / provenance history: one table per context schema and the
+  /** The provenance history: one table per context schema and the
    *  lookup every writer and reader goes through (`renderSchema`'s). */
-  readonly audit?: readonly HistoryTarget[];
   readonly provenance?: readonly HistoryTarget[];
 }): string {
   const tables: string[] = [];
   const schemaNames: string[] = [];
   for (const [kind, targets, render] of [
-    ["audit", opts.audit, auditTable],
     ["provenance", opts.provenance, provenanceTable],
   ] as const) {
     if (!targets || targets.length === 0) continue;
@@ -747,36 +740,6 @@ function storedEventJson(
 function drizzleDeliveryColumn(c: DeliveryColumn): string {
   const base = drizzleRuntimeColumn({ kind: c.type }, c.name);
   return c.nullable ? base : `${base}.notNull()`;
-}
-
-/** One schema's audit table — `tableFactory` is `pgTable` or the schema's
- *  `<schema>Schema.table`. */
-function auditTable(name: string, tableFactory: string): string {
-  return `export const ${name} = ${tableFactory}("audit_records", {
-  auditId: text("audit_id").primaryKey(),
-  operationId: text("operation_id").notNull(),
-  action: text("action").notNull(),
-  targetType: text("target_type").notNull(),
-  targetId: text("target_id").notNull(),
-  actor: jsonb("actor"),
-  // NULLABLE like the shared MigrationsIR auditTableShape: a lifecycle action
-  // only has one side — create has no before, destroy has no after — and the
-  // writers pass null on exactly those paths.  On PGlite the Drizzle table IS
-  // the DDL (no migration runs), so a .notNull() here turns every audited
-  // create into a not-null violation that rolls the aggregate save back.
-  before: jsonb("before"),
-  after: jsonb("after"),
-  at: timestamp("at", { withTimezone: true }).notNull(),
-  status: text("status").notNull(),
-  correlationId: text("correlation_id"),
-  scopeId: text("scope_id"),
-  parentId: text("parent_id"),
-  tenantId: text("tenant_id"),
-  operatingOrg: text("operating_org"),
-}, (t) => [
-  index("audit_records_target_idx").on(t.targetType, t.targetId),
-  index("audit_records_correlation_idx").on(t.correlationId),
-]);`;
 }
 
 // Provenance history table.  Emitted only when the model declares at least
