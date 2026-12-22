@@ -1,0 +1,43 @@
+// Runtime fixture for mixed-durability.mjs: one event on a durable and an
+// ephemeral channel, and one whose durable channel the deployable does not
+// list while an ephemeral one is.  Its brokers are stood in by recording
+// transports, so no `test e2e` block: the claim is which channel receives what.
+system MixedDurabilitySys {
+  subdomain Sales {
+    context Orders has handlers {
+      aggregate Order {
+        status: string = "Draft"
+        create() { }
+        operation place() { emit OrderPlaced { order: id } }
+        operation archive() { emit OrderArchived { order: id } }
+      }
+      aggregate Note { orderRef: string }
+      event OrderPlaced { order: Order id }
+      event OrderArchived { order: Order id }
+      channel Lifecycle { carries: OrderPlaced  delivery: queue  retention: work }
+      channel Store { carries: OrderArchived  delivery: queue  retention: work }
+      channel Pings { carries: [OrderPlaced, OrderArchived]  delivery: broadcast  retention: ephemeral }
+      workflow noteArchived {
+        orderId: Order id
+        create(e: OrderArchived) by e.order {
+          let n = Note.create(orderRef: "archived")
+        }
+      }
+    }
+  }
+  api OrdersApi has routes(of: Sales)
+  storage pg { type: postgres }
+  storage rabbit { type: rabbitmq }
+  storage redis { type: redis }
+  resource ordersState { for: Orders, kind: state, use: pg }
+  channelSource lifecycleBus { for: Lifecycle, use: rabbit }
+  channelSource pingBus { for: Pings, use: redis }
+  deployable d {
+    platform: node
+    contexts: [Orders]
+    dataSources: [ordersState]
+    channels: [lifecycleBus, pingBus]
+    serves: OrdersApi
+    port: 4000
+  }
+}

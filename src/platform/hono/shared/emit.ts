@@ -2438,6 +2438,7 @@ export function generateTypeScriptForContexts(
         valueObjectPool(merged),
         authRequired,
         orglessEventNames(system.sys),
+        chPlan?.outboxEvents,
       ),
     );
   }

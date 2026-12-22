@@ -50,6 +50,7 @@ import { runRealtimeOrgChecks } from "./realtime-org.mjs";
 import { runDeadLetterChecks } from "./dead-letters.mjs";
 import { runHistoryActorChecks } from "./history-actors.mjs";
 import { runDeliveryChecks } from "./delivery-relay.mjs";
+import { runMixedDurabilityChecks } from "./mixed-durability.mjs";
 import { runApiCallStepChecks } from "./api-call-steps.mjs";
 import { runWorkflowReactionChecks } from "./workflow-reactions.mjs";
 import { runCrossDatabaseSendChecks } from "./cross-database-sends.mjs";
@@ -625,6 +626,18 @@ if (runsCheck("delivery-relay")) {
     if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);
   }
   deliveryFailed = checks.length === 0 || checks.some((c) => !c.ok) ? 1 : 0;
+}
+
+// One event on a durable and an ephemeral channel (mixed-durability.mjs): which
+// channel receives it, which no `test e2e` block can see without a broker.
+if (runsCheck("mixed-durability")) {
+  process.stdout.write("\n▶ mixed-durability\n");
+  const checks = await runMixedDurabilityChecks();
+  for (const c of checks) {
+    process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
+    if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);
+  }
+  if (checks.length === 0 || checks.some((c) => !c.ok)) deliveryFailed = 1;
 }
 
 // The built-in DeadLetter aggregate's runtime checks (dead-letters.mjs): a
