@@ -139,6 +139,7 @@ import {
   startAnswer,
   type WorkflowStart,
 } from "../../../ir/plan/workflow-start.js";
+import { pagedReturn } from "../../../ir/stdlib/generics.js";
 import { isScalarVariant, variantTag } from "../../../ir/stdlib/unions.js";
 import {
   type BoundedContextIR,
@@ -3829,6 +3830,24 @@ export function dispatchWorkflowEvents(indent: string, crossOrg: boolean): strin
     : `${indent}for (const ev of workflowEvents) await events.dispatch(ev);`;
 }
 
+/** The repository method a body's `repo-let` calls.  A whole-collection read
+ *  lowers to `findAll`, which the document, embedded and event-sourced
+ *  repositories declare; a relational repository declares only its `all` find,
+ *  so an unpaged one is called by that name. */
+function listReadMethod(
+  ctx: BoundedContextIR,
+  st: { readonly method: string; readonly repoName: string; readonly aggName: string },
+): string {
+  if (st.method !== "findAll") return st.method;
+  const agg = ctx.aggregates.find((a) => a.name === st.aggName);
+  if (!agg || agg.persistedAs === "eventLog" || (agg.savingShape ?? "relational") !== "relational")
+    return st.method;
+  const all = ctx.repositories
+    .find((r) => r.name === st.repoName)
+    ?.finds.find((f) => f.name === "all");
+  return all && !pagedReturn(all.returnType) ? all.name : st.method;
+}
+
 export function honoWorkflowStmtTarget(
   ctx: BoundedContextIR,
   /** Where each call gate of the body runs (`bodyGatePlan`): at the call, or
@@ -4085,7 +4104,7 @@ export function honoWorkflowStmtTarget(
               `${indent}const ${name} = await ${repo}.${repoVerbMethod(repoOpVerb("load-optional", "id"))}(${args});`,
               `${indent}if (!${name}) ${tsNotFoundThrow(st.aggName, args)}`,
             ]
-          : [`${indent}const ${name} = await ${repo}.${st.method}(${args});`];
+          : [`${indent}const ${name} = await ${repo}.${listReadMethod(ctx, st)}(${args});`];
       // A by-id load runs its read gates and the row-independent gates of the
       // calls on its row before it, and their row-reading gates right after it
       // (`gates`), as the derived route's ladder does.
