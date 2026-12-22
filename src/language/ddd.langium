@@ -22,7 +22,7 @@ ImportStmt:
     'import' path=STRING ';'?;
 
 ModelMember:
-    System | Subdomain | BoundedContext | ValueObject | EnumDecl | PayloadDecl | Requirement | Solution | TestCase | Component
+    System | Subdomain | BoundedContext | ValueObject | EnumDecl | PayloadDecl | Requirement | Solution | TestCase | Component | LanguageDecl
     // Top-level (ambient) helper `function`: a pure, expression-form function
     // visible workspace-wide, like a root `valueobject` / `enum`.  It inlines
     // at every call site during lowering (no emitted function), so it needs no
@@ -863,16 +863,13 @@ ConnectionSource:
 UiApiParam:
     'api' name=ID ':' apiRef=[Api:ID];
 
-// ---- channel subscription (ui surface) --------------------------
+// ---- removed: the ui channel parameter --------------------------------
 //
-//   channel Orders: Sales.Lifecycle
-//
-// Subscribes this UI to a context's `delivery: broadcast` channel.
-// The wire format (SSE vs WebSocket) is an infra fact derived from
-// the frontend's platform — never stated here; the scope provider
-// resolves `channel` within the named context.
+// A ui listens to published events directly (`on Sales.OrderPlaced(e)`).
+// The old `channel Orders: Sales.Lifecycle` member still parses, so
+// `loom.removed-ui-channel` can name the replacement.
 UiChannelParam:
-    'channel' name=ID ':' context=[BoundedContext:ID] '.' channel=[Channel:ID];
+    'channel' name=ID ':' context=LooseName '.' channel=LooseName;
 
 // Frontend logic escape hatch:
 //
@@ -893,12 +890,13 @@ UiFunction:
 //
 //   on Orders.OrderShipped(e) { toast("Order " + e.order + " shipped") }
 //
-// Renders the event itself (toast / feed / badge) when it arrives on
-// the subscribed channel's realtime wire.  Restricts the body to
+// `Orders` is a bounded context and `OrderShipped` one of its `published`
+// events.  The handler renders the event as it arrives on the realtime
+// wire.  Restricts the body to
 // `toast(<expr>)` calls (validator rule `loom.ui-handler-statement-unknown`).
 // A live READ needs no marker — an ordinary cached query auto-freshens.
 UiNotification:
-    'on' param=[UiChannelParam:ID] '.' event=[EventDecl:ID]
+    'on' context=[BoundedContext:ID] '.' event=[EventDecl:ID]
         '(' bind=ID ')' '{' body+=AssignOrCallStmt* '}';
 
 // ---- page ---------------------------------------------------------------
@@ -1101,6 +1099,16 @@ MenuLinkProp:
 // code.
 // ---------------------------------------------------------------------------
 
+// Ubiquitous-language dictionary: `language Sales { term Person { plural: People
+// description: "…" } }`.  Terms carry the declared plural every generated
+// identifier and route path uses (no rule-based inflection).  Property keys
+// ride the permissive `RequirementProp` bag; the validator owns the key set.
+LanguageDecl:
+    'language' name=ID '{' (terms+=LanguageTerm)* '}';
+
+LanguageTerm:
+    'term' name=ID '{' (props+=RequirementProp ','?)* '}';
+
 Requirement:
     'requirement' name=TraceId ('parent' parent=[Requirement:TraceId])? '{'
         (props+=RequirementProp ','?)*
@@ -1124,7 +1132,7 @@ RequirementProp:
 // explicitly; every other key flows through the ordinary ID alternative
 // and never becomes a keyword.
 RequirementPropKey returns string:
-    ID | 'type' | 'title' | 'description' | 'source';
+    ID | 'type' | 'title' | 'description' | 'source' | 'plural';
 
 // Ticket-style identifier for traceability artefacts — `US-001`,
 // `AC-001`, `SOL-001`, `TC-001`.  Backed by the `TRACE_ID` terminal
@@ -2532,7 +2540,7 @@ SoftKeywordsExceptSort returns string:
       | 'flutter' | 'footer' | 'form' | 'frame' | 'framework' | 'gateway' | 'gathers' | 'grants' | 'group' | 'has' | 'header' | 'hosts' | 'httpStatus'
       | 'i18n' | 'immutable' | 'implements' | 'implies' | 'index' | 'inheritanceUsing' | 'instance'
       | 'internal' | 'is' | 'isolationLevel' | 'issuer' | 'java' | 'join' | 'jwt' | 'key' | 'keyed'
-      | 'keyPrefix' | 'kind' | 'label' | 'layout' | 'link' | 'literal' | 'loads' | 'local' | 'log'
+      | 'keyPrefix' | 'kind' | 'label' | 'language' | 'layout' | 'link' | 'literal' | 'loads' | 'local' | 'log'
       | 'mailer' | 'main' | 'managed' | 'mask' | 'menu' | 'migration' | 'mock'
       | 'modules' | 'money' | 'node' | 'none' | 'objectStore' | 'observe' | 'of' | 'ogImage' | 'oidc'
       | 'onCreate' | 'onDelete' | 'onUpdate' | 'opt' | 'or' | 'origins' | 'overlap' | 'own' | 'ownTable' | 'paged' | 'parent'
@@ -2545,7 +2553,7 @@ SoftKeywordsExceptSort returns string:
       | 'send' | 'sensitive' | 'sensitivity' | 'serializable' | 'serves' | 'service' | 'sessions' | 'share'
       | 'shape' | 'sharedTable' | 'sidebar' | 'slot' | 'snapshot'
       | 'solution' | 'source' | 'sql' | 'stamp' | 'state' | 'storage' | 'store' | 'subframe'
-      | 'subdomain' | 'svelte' | 'tablePrefix' | 'targets' | 'tenancy' | 'tenant' | 'testCase' | 'theme' | 'timerSource'
+      | 'subdomain' | 'svelte' | 'tablePrefix' | 'targets' | 'term' | 'tenancy' | 'tenant' | 'testCase' | 'theme' | 'timerSource'
       | 'title' | 'token' | 'transactional' | 'ttl' | 'type' | 'ui' | 'unchecked' | 'urlStyle' | 'use' | 'user' | 'using'
       | 'valueobject' | 'valueObject' | 'verifies' | 'views' | 'vue' | 'work' | 'workflow' | 'workflows' | 'write'
       | 'enum' | 'import' | 'extends' | 'system' | 'repository' | 'aggregate' | 'web'

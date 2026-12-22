@@ -27,7 +27,7 @@ system VanillaRealtimeToast {
         status: string
       }
 
-      event OrderPlaced { order: Order id, at: datetime }
+      published event OrderPlaced { order: Order id, at: datetime }
 
       channel Lifecycle {
         carries: OrderPlaced
@@ -42,10 +42,9 @@ system VanillaRealtimeToast {
   resource fulfillmentState { for: Fulfillment, kind: state, use: primary }
 
   ui OrdersAdmin {
-    channel Live: Fulfillment.Lifecycle
 
     // Depth 1 + depth 2 + a refetch, all on one handler.
-    on Live.OrderPlaced(e) {
+    on Fulfillment.OrderPlaced(e) {
       toast("Order " + e.order.id + " placed at " + e.at)
       refetch(Order)
     }
@@ -81,4 +80,8 @@ system VanillaRealtimeToast {
     ui: OrdersAdmin
     port: 4000
   }
+}
+
+language Domain {
+  term Order { plural: Orders }
 }

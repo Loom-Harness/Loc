@@ -935,6 +935,15 @@ underneath it would make Phoenix enforce a rule the other four do not, and would
 fail closed for every principal-less internal caller (a timer, a seed, a saga).
 `delete_<agg>` splits the same way for a workflow `destroy` step.
 
+**A `remove` is different from a create.**  On node, a workflow or reactor body
+that writes `Repo.remove(x)` runs the aggregate's `destroy` gates ahead of the
+delete, a reactor's against the system principal, and `remove` on an aggregate
+with no `destroy` is `loom.workflow-remove-without-destroy`.  A command-started
+workflow `create` also refuses whoever `policy { read X requires … }` refuses
+before it loads an `X`: a leading `requires` that enrichment adds
+(`src/ir/enrich/policy-read-gates.ts`), so node, .NET, Java, Python and Elixir
+render the read gate.  The destroy gate on a `remove` is rendered by node only.
+
 **An event-sourced lifecycle guard: supported on `elixir`, refused on the other
 four.**  Placement decides it, so this is a per-backend fact rather than a
 property of event sourcing.  Phoenix hoists a lifecycle gate to the **context
@@ -1819,6 +1828,24 @@ const ISSUER = process.env.OIDC_ISSUER ?? "https://shop.eu.auth0.com/";
 The realm seeds a `demo` / `demo` user carrying one value per declared `user`
 claim. To sign in to the real provider locally instead, set `OIDC_ISSUER` (and
 `OIDC_CLIENT_ID`) on the backend service.
+
+A system with a role catalogue (`roles { … }`) also gets one verified user per
+role, `demo-role-<role>` (password the same), so every role-gated operation is
+callable out of the box, and lets a new person register. `emailVerified` is
+then read from the realm's own verified flag, so a registered user binds an
+invite only once an admin marks the e-mail verified. Under a tenancy with a
+`membership using` entry, the demo tenant also holds a pending invite per role
+for that user's e-mail; the first sign-in binds it.
+
+```ddd
+roles { admin grants [membersManage]  clerk }
+subdomain Core { tenancy using Org { membership using Member(manage: membersManage) } … }
+```
+
+```json
+// keycloak/realm.json (users), and the matching seed row in `loomDemoTenant`
+{ "username": "demo-role-clerk", "email": "demo-role-clerk@example.com", "emailVerified": true }
+```
 
 **The generated e2e suite mints its own token.** When a backend is
 `auth: required`, every test first asks the bundled realm for a token by

@@ -27,6 +27,7 @@ import type {
   FunctionDecl,
   I18nBlock,
   Invariant,
+  LanguageDecl,
   Layout,
   LayoutNamedSlot,
   MenuBlock,
@@ -251,6 +252,8 @@ export function printStructural(node: AstNode): string {
       return printProjection(node as import("../generated/ast.js").Projection);
     case "Migration":
       return printMigration(node as import("../generated/ast.js").Migration);
+    case "LanguageDecl":
+      return printLanguage(node as LanguageDecl);
     case "Requirement":
       return printRequirement(node as Requirement);
     case "Solution":
@@ -656,7 +659,7 @@ function printUiApiParam(node: UiApiParam): string {
 }
 
 function printUiChannelParam(node: import("../generated/ast.js").UiChannelParam): string {
-  return `channel ${node.name}: ${node.context.$refText}.${node.channel.$refText}`;
+  return `channel ${node.name}: ${node.context}.${node.channel}`;
 }
 
 function printUiFunction(node: import("../generated/ast.js").UiFunction): string {
@@ -665,7 +668,7 @@ function printUiFunction(node: import("../generated/ast.js").UiFunction): string
 }
 
 function printUiNotification(node: import("../generated/ast.js").UiNotification): string {
-  return block(`on ${node.param.$refText}.${node.event.$refText}(${node.bind})`, () =>
+  return block(`on ${node.context.$refText}.${node.event.$refText}(${node.bind})`, () =>
     node.body.map(printStmt),
   );
 }
@@ -1446,6 +1449,14 @@ function printMigration(node: import("../generated/ast.js").Migration): string {
         ? `${s.owner.$refText}.${s.field} := ${printExpr(s.value)}`
         : `${s.owner.$refText}.${s.field} -> ${s.renamedTo}`;
     }),
+  );
+}
+
+function printLanguage(node: LanguageDecl): string {
+  return block(`language ${node.name}`, () =>
+    node.terms.map((t) =>
+      block(`term ${t.name}`, () => t.props.map((p) => `${p.name}: ${printExpr(p.value)}`)),
+    ),
   );
 }
 

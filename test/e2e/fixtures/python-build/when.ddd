@@ -36,3 +36,7 @@ system WhenSys {
     port: 8000
   }
 }
+
+language Domain {
+  term Order { plural: Orders }
+}

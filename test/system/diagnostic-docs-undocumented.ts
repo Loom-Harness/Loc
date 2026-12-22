@@ -280,7 +280,6 @@ export const UNDOCUMENTED_CODES: readonly string[] = [
   "loom.tph-backend-unsupported",
   "loom.tph-own-override-unsupported",
   "loom.ui-binding-unmountable-platform",
-  "loom.ui-channel-not-broadcast",
   "loom.ui-duplicate-area",
   "loom.ui-handler-refetch-target",
   "loom.ui-handler-statement-unknown",

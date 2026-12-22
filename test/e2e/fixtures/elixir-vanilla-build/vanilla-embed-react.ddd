@@ -47,3 +47,7 @@ system PhoenixEmbedReact {
     design: mantine
   }
 }
+
+language Domain {
+  term Product { plural: Products }
+}

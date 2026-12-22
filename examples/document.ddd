@@ -111,3 +111,11 @@ system Shopping {
   api ShoppingApi has routes(of: Shopping)
   deployable shopping { platform: node, contexts: [Shopping], dataSources: [shoppingState], serves: ShoppingApi }
 }
+
+language Domain {
+  term Customer { plural: Customers }
+  term Cart { plural: Carts }
+  term CartItem { plural: CartItems }
+  term Wishlist { plural: Wishlists }
+  term WishItem { plural: WishItems }
+}

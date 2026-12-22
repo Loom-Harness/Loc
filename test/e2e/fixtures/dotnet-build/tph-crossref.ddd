@@ -75,3 +75,11 @@ system TphRef {
     port: 8080
   }
 }
+
+language Domain {
+  term Party { plural: Parties }
+  term Customer { plural: Customers }
+  term Vendor { plural: Vendors }
+  term Invoice { plural: Invoices }
+  term Dunning { plural: Dunnings }
+}

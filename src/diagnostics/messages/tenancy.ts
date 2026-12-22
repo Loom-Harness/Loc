@@ -33,8 +33,8 @@ export const messages = {
   "loom.tenancy-test-org-missing": (p: { test: unknown }) =>
     `test '${p.test}': an \`in { … }\` line names its org: \`in { org: <seeded org name> }\`.`,
   "loom.tenancy-test-org-unknown": (p: { test: unknown; org: unknown }) =>
-    `test '${p.test}': \`in { org: ${p.org} }\` names no org: no row of the registry's \`seed\` block is ` +
-    `labelled \`${p.org}\` (\`Org ${p.org} { id: "…", … }\`) with a literal \`id\`, or several are.`,
+    `test '${p.test}': \`in { org: ${p.org} }\` names no org: no \`let ${p.org}\` is bound above the line, and no row ` +
+    `of the registry's \`seed\` block is labelled \`${p.org}\` (\`Org ${p.org} { id: "…", … }\`) with a literal \`id\`, or several are.`,
   // ----------------------------------------------------------------------
   // src/language/validators/seed.ts
   // ----------------------------------------------------------------------
@@ -120,10 +120,6 @@ export const messages = {
     `'${p.place}' raises the shared event '${p.event}', which carries no org.  A shared event is ` +
     `raised only by its timer, a shared aggregate, or a reaction to another shared event — never ` +
     `from tenant data; mark it \`is tenantOwned\` to give it the raising row's org.`,
-  "loom.cross-tenant-event-ui": (p: { ui: unknown; event: unknown }) =>
-    `ui '${p.ui}' listens to the shared event '${p.event}', which carries no org, so its broadcast ` +
-    `reaches every org's browsers: declare it \`published event ${p.event}\` to make it a contract ` +
-    `every org reads, or listen to a per-org event instead.`,
   "loom.cross-tenant-event-ui#masked": (p: { ui: unknown; event: unknown; field: unknown }) =>
     `ui '${p.ui}' listens to the shared event '${p.event}', whose field '${p.field}' is masked.  A ` +
     `shared event is broadcast to every signed-in browser at once, so no caller's mask can apply: drop ` +
