@@ -34,6 +34,7 @@ function dispatchFn(dispatch: string, name: string): string {
  *  create/update/destroy routes, and an assertion that matched anywhere in the
  *  file would pass on THEIR audit block while `settle` stayed void (the
  *  §63 shape: a check that never reaches the thing it names). */
+
 function settleHandler(src: string): string {
   const start = src.indexOf('operationId: "settleParcel"');
   expect(start, "no settleParcel route emitted").toBeGreaterThan(-1);

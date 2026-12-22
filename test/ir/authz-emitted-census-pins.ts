@@ -13,10 +13,24 @@
 
 /** Reason classes — one per distinct defect, shared by every cell it shows up in.
  *  A sweep-G finding (an IR gate with no emitted guard) is keyed `gate:<surface>`. */
-export const R = {} as const;
+export const R = {
+  historyThroughTarget:
+    "the history read selects the built-in `audit_entries` rows of one target by " +
+    "(kind, targetType, targetId) with no tenant predicate of its own; it runs only after the " +
+    "target row's filtered load",
+} as const;
 
-export const EMITTED_FINDING_PINS: Readonly<Record<string, Readonly<Record<string, string>>>> = {};
+export const EMITTED_FINDING_PINS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
+  "corpus/principal-copy node": {
+    "node unclassified AuditEntry@readNoteHistory (notes-api/note.routes.ts)":
+      R.historyThroughTarget,
+  },
+  "corpus/tenant-membership node": {
+    "node unclassified AuditEntry@readMemberHistory (mem-api/member.routes.ts)":
+      R.historyThroughTarget,
+  },
+};
 
 /** How many pins each reason carries — recomputed from the pins by the gate and
  *  compared both ways (a prose tally is a cache with no invalidation). */
-export const PIN_CLASS_CENSUS: Readonly<Record<string, number>> = {};
+export const PIN_CLASS_CENSUS: Readonly<Record<string, number>> = { historyThroughTarget: 2 };

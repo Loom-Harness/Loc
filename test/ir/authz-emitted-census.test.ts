@@ -285,7 +285,7 @@ async function loadCases(): Promise<Case[]> {
 const CASES = await loadCases();
 
 type Cell =
-  | { files: Map<string, string>; gates: ReturnType<typeof gateFacts> }
+  | { files: Map<string, string>; gates: ReturnType<typeof gateFacts>; agg: Case["agg"] }
   | { refused: string[] };
 const CELLS = new Map<string, Promise<Cell>>();
 
@@ -297,7 +297,8 @@ function cell(c: Case, v: Variant): Promise<Cell> {
   const hit = CELLS.get(key);
   if (hit) return hit;
   const made = (async (): Promise<Cell> => {
-    const source = c.tokenized.replaceAll("__PLATFORM__", platformSource(clauseFor(v)));
+    const tokenized = v.persistence === "mikroorm" ? withoutChangeTrail(c.tokenized) : c.tokenized;
+    const source = tokenized.replaceAll("__PLATFORM__", platformSource(clauseFor(v)));
     const { model, errors } = await parseString(source);
     if (errors.length > 0) throw new Error(`${key}: parse errors\n${errors.join("\n")}`);
     const refused = validateLoomModel(enrichLoomModel(lowerModel(model)))
@@ -308,8 +309,16 @@ function cell(c: Case, v: Variant): Promise<Cell> {
     const files = await generateSystemFiles(source);
     // The gates are this variant's own: a live host serves the scaffolded
     // handler surface, a frozen one the derived routes.
-    const gates = gateFacts(emittedModel(await buildLoomModel(source)));
-    return { files: v.backend === "python" ? splitPyRepositories(files) : files, gates };
+    const emitted = emittedModel(await buildLoomModel(source));
+    const gates = gateFacts(emitted);
+    // A frozen host emits no built-in aggregate, so it owes its reads nothing.
+    const hosted = new Set(
+      emitted.systems.flatMap((s) =>
+        s.subdomains.flatMap((d) => d.contexts.flatMap((x) => x.aggregates.map((a) => a.name))),
+      ),
+    );
+    const agg = c.agg.filter((a) => hosted.has(a.name));
+    return { files: v.backend === "python" ? splitPyRepositories(files) : files, gates, agg };
   })();
   CELLS.set(key, made);
   return made;
@@ -332,6 +341,27 @@ function emittedModel<M extends LoomModel>(model: M): M {
       };
     }),
   };
+}
+
+/** MikroORM renders no observer, so it has no change trail: a source runs there
+ *  without `changeAudited`, and without the tests that read the trail. */
+function withoutChangeTrail(source: string): string {
+  if (!source.includes("changeAudited")) return source;
+  let out = source
+    .replaceAll("is changeAudited, has", "has")
+    .replaceAll("is changeAudited, ", "is ")
+    .replaceAll("is changeAudited {", "{");
+  for (let at = out.indexOf("\n  test e2e "); at >= 0; at = out.indexOf("\n  test e2e ")) {
+    let depth = 0;
+    let end = out.indexOf("{", out.indexOf(" against ", at));
+    do {
+      if (out[end] === "{") depth++;
+      else if (out[end] === "}") depth--;
+      end++;
+    } while (depth > 0 && end < out.length);
+    out = out.slice(0, at) + out.slice(end);
+  }
+  return out;
 }
 
 const declared = (c: Case, v: Variant): boolean => c.backends.includes(v.backend);
@@ -371,7 +401,7 @@ const modelAggregateNames = (m: LoomModel): string[] =>
 const scopeResult = (c: Case, v: Variant): Promise<SweepResult | null> =>
   memo(SCOPE, `${c.key} ${v.id}`, async () => {
     const got = await cell(c, v);
-    return "refused" in got ? null : scopeFilterSweep(v.id, got.files, c.agg);
+    return "refused" in got ? null : scopeFilterSweep(v.id, got.files, got.agg);
   });
 const gateResult = (c: Case, v: Variant): Promise<string[] | null> =>
   memo(GATES, `${c.key} ${v.id}`, async () => {
@@ -414,7 +444,7 @@ describe("M-T9.41 sweep S — every read of a filtered aggregate carries its con
               "reason. A key that VANISHED from the pins is a fixed defect: delete its pin.",
           ).toEqual(pinsFor(c, v));
           expect(
-            uncoveredReads(r.sites, c.agg),
+            uncoveredReads(r.sites, ((await cell(c, v)) as { agg: Case["agg"] }).agg),
             `${c.key} × ${v.id}: IR reads the census could not LOCATE in the output — a read ` +
               "shape the locator does not know, which would otherwise drop out of the sweep",
           ).toEqual([]);
@@ -561,7 +591,8 @@ describe("M-T9.41 — the census reached what it claims to reach", () => {
           "create",
           "destroy",
           "find",
-          "history",
+          // No change trail on MikroORM, so no history read to gate.
+          ...(v.persistence === "mikroorm" ? [] : ["history"]),
           "projection",
           "workflow",
           "workflowInstances",
@@ -574,7 +605,8 @@ describe("M-T9.41 — the census reached what it claims to reach", () => {
         }
         expect(t.masked, `${v.id}: M1 saw no masked serializer`).toBeGreaterThan(0);
         expect(t.raw, `${v.id}: M2 saw no raw-serializer use`).toBeGreaterThan(0);
-        expect(t.history, `${v.id}: M3 saw no audit-history masked entry`).toBeGreaterThan(0);
+        if (v.persistence !== "mikroorm")
+          expect(t.history, `${v.id}: M3 saw no audit-history masked entry`).toBeGreaterThan(0);
       }
     },
     TIMEOUT,

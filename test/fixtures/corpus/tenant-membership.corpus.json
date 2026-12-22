@@ -34,6 +34,8 @@
     "destroy DELETE /api/orgs/{id}": "sharedTenancyIdentity",
     "operation POST /api/orgs/{id}/update": "sharedTenancyIdentity",
     "find GET /api/orgs": "sharedTenancyIdentity",
+    "getById GET /api/audit_entries/{id}": "sharedTenancyIdentity",
+    "find GET /api/audit_entries": "sharedTenancyIdentity",
     "create POST /api/members": "sharedTenancyIdentity",
     "operation POST /api/members/{id}/erase": "sharedTenancyIdentity",
     "operation POST /api/members/{id}/rename": "sharedTenancyIdentity",
