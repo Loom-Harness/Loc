@@ -1230,6 +1230,14 @@ system OptRefColl {
   "loom.collection-mutation-element-type": orderOps("operation p() { tags += 1 }"),
   "loom.collection-mutation-non-collection": orderOps('operation p() { name += "x" }'),
 
+  // A command's result is kept to answer a repeat of the request.
+  "loom.command-sensitive-result": `
+context C {
+  aggregate P { ssn: string sensitive(pii) }
+  repository Ps for P { }
+  command Look { p: P id }
+  commandHandler look(cmd: Look): P { let x = Ps.getById(cmd.p)  return x }
+}`,
   // A criterion that shadows an enum case of the same name, so `status == Open`
   // compares the enum against the criterion's BOOLEAN.  The hint half of
   // `loom.compare-type-mismatch` (finding F13) — the bare mismatch text is the
@@ -3037,6 +3045,8 @@ system P {
   "loom.macro-arg-kind-mismatch": uiWith(`scaffoldAggregate(of: "Thing")`),
 
   "loom.macro-arg-missing": uiWith("scaffoldAggregate()"),
+  "loom.macro-positional-arg":
+    "system S { subdomain M { context C {\n  aggregate Order has softDelete(Org) { code: string }\n} } }",
   // `crud` is a macro: `is` names capabilities, so the wrong word is refused.
   "loom.macro-word-mismatch":
     "system S { subdomain M { context C {\n" + "  aggregate Order is crud { code: string }\n} } }",
@@ -4466,6 +4476,10 @@ system S {
   } }
 }`,
   // A repository verb on a name no repository declares.
+  // A base read the base reader cannot serve: a second step beside the read.
+  "loom.repository-base-read": repoOnly(`    abstract aggregate Party { name: string }
+    aggregate Customer extends Party { email: string }
+    queryHandler Both(): Party paged { let a = Customer.all()  let r = Party.all()  return r }`),
   "loom.repository-unknown": repoOnly(`    aggregate Order has crud { code: string }
     workflow w { create(id: Order id) { let o = Orderz.get(id) } }`),
   "loom.requirement-parent-cycle": requirements(
@@ -5393,6 +5407,8 @@ system S {
   deployable api { platform: node contexts: [C] dataSources: [st] serves: Api port: 3000 auth: required tenant: user.tenantId }
 }`,
 
+  "loom.tenancy-join-unknown":
+    "system S { user { id: string  tenantId: string } subdomain D { tenancy using Org context R { aggregate Org { name: string } } context C has multitenancy(Lab) { aggregate T { name: string } } } }",
   // A gate on shared (`crossTenant`) data reading the caller's role in an org.
   "loom.tenancy-orgless-gate": `
 system S {

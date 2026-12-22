@@ -32,7 +32,12 @@
 // ---------------------------------------------------------------------------
 
 import { scopeTenant } from "../../../ir/plan/tenant-scope.js";
-import type { ContextStampIR, EnrichedAggregateIR, ExprIR } from "../../../ir/types/loom-ir.js";
+import type {
+  AggregateIR,
+  ContextStampIR,
+  EnrichedAggregateIR,
+  ExprIR,
+} from "../../../ir/types/loom-ir.js";
 import { exprUsesCurrentUser } from "../../../ir/types/loom-ir.js";
 import { missingClaimMessage, requiredClaimStamps } from "../../../ir/util/principal-stamp.js";
 import { stampsReadAggregate } from "../../../ir/util/stamp-self-read.js";
@@ -40,7 +45,7 @@ import { stampEventsFor } from "../../../ir/util/stamped-fields.js";
 import { lines } from "../../../util/code-builder.js";
 import { tsImportSlot } from "../../_imports/ts.js";
 import { aggregateModule, authModule, NODE_MODULES, obsModule } from "../layout.js";
-import { renderTsExpr, type TsRenderContext } from "../render-expr.js";
+import { renderTsExpr, renderTsType, type TsRenderContext } from "../render-expr.js";
 import { T, TT } from "../ts-symbols.js";
 
 /** The name every save site binds the domain instance to, and the helper's
@@ -119,6 +124,37 @@ export function updateStampEntries(agg: EnrichedAggregateIR): StampEntry[] {
   return [...byField.values()];
 }
 
+/** A principal-valued `onCreate` stamp, as the create factory seeds it. */
+export interface PrincipalSeed {
+  field: string;
+  /** Bare `currentUser` — the request's actor id. */
+  actorId: boolean;
+  /** The rendered value, reading a `currentUser` local; unused for `actorId`. */
+  expr: string;
+}
+
+/** The `onCreate` stamps of `agg` that read the principal and nothing of the
+ *  aggregate: values the factory can know before the create body runs.  A
+ *  value that also reads the instance has none to read yet. */
+export function principalSeeds(agg: AggregateIR): PrincipalSeed[] {
+  const byField = new Map<string, PrincipalSeed>();
+  for (const s of agg.contextStamps ?? []) {
+    if (!stampEventsFor("insert").includes(s.event)) continue;
+    for (const a of s.assignments) {
+      byField.delete(a.field);
+      if (!exprUsesCurrentUser(a.value)) continue;
+      if (stampsReadAggregate([{ ...s, assignments: [a] }], stampEventsFor("insert"))) continue;
+      const actorId = isBareCurrentUserRef(a.value);
+      byField.set(a.field, {
+        field: a.field,
+        actorId,
+        expr: actorId ? "" : renderTsExpr(a.value),
+      });
+    }
+  }
+  return [...byField.values()];
+}
+
 /** Which upsert branch a helper stamps: the insert branch applies the
  *  create rules, the update branch the update rules. */
 type StampBranch = "insert" | "update";
@@ -147,9 +183,53 @@ function instanceArg(agg: EnrichedAggregateIR, branch: StampBranch): string {
   return stampReadsAggregate(agg, branch) ? `, ${INSTANCE}` : "";
 }
 
+function rawInsertCall(agg: EnrichedAggregateIR, row: string): string {
+  return `${stampInsertFn(agg)}(${row}${instanceArg(agg, "insert")})`;
+}
+
+function rawUpdateCall(agg: EnrichedAggregateIR, row: string): string {
+  return `${stampUpdateFn(agg)}(${row}${instanceArg(agg, "update")})`;
+}
+
+/** The method on the aggregate that copies a branch's stamped columns of the
+ *  written row back onto the instance (`stampReflectLines`). */
+const APPLY_METHOD = { insert: "_applyInsertStamps", update: "_applyUpdateStamps" } as const;
+
+/** Wrap a stamp call so the instance carries the values the save wrote: a
+ *  handler, an observer, an audit snapshot or an event that reads the saved
+ *  aggregate sees the row's columns, not the factory's seed. */
+function reflected(entries: readonly StampEntry[], branch: StampBranch, call: string): string {
+  return entries.length === 0 ? call : `${INSTANCE}.${APPLY_METHOD[branch]}(${call})`;
+}
+
 /** The save-site call stamping a row about to be INSERTed for `agg`. */
 export function stampInsertCall(agg: EnrichedAggregateIR, row: string): string {
-  return `${stampInsertFn(agg)}(${row}${instanceArg(agg, "insert")})`;
+  return reflected(insertStampEntries(agg), "insert", rawInsertCall(agg, row));
+}
+
+/** `_applyInsertStamps` / `_applyUpdateStamps`: one method per branch that
+ *  stamps anything, copying exactly that branch's columns off the written row
+ *  and handing the row back, so the save wraps the stamp call in place. */
+export function stampReflectLines(agg: AggregateIR): string[] {
+  if (!aggregateIsAudited(agg as EnrichedAggregateIR)) return [];
+  const e = agg as EnrichedAggregateIR;
+  return (["insert", "update"] as const).flatMap((branch) => {
+    const entries = branch === "insert" ? insertStampEntries(e) : updateStampEntries(e);
+    if (entries.length === 0) return [];
+    const sets = entries.map(({ field }) => {
+      const f = agg.fields.find((x) => x.name === field);
+      const type = f ? renderTsType(f.type) : "unknown";
+      return `    if ("${field}" in row) this._${field} = row.${field} as ${type};`;
+    });
+    return [
+      "  /** @internal Repository save only: the stamped columns as written. */",
+      `  ${APPLY_METHOD[branch]}<T extends Record<string, unknown>>(row: T): T {`,
+      ...sets,
+      "    return row;",
+      "  }",
+      "",
+    ];
+  });
 }
 
 /** True when an `onUpdate` stamp writes a field no `onCreate` stamp writes: a
@@ -164,14 +244,15 @@ export function hasUpdateOnlyStamps(agg: EnrichedAggregateIR): boolean {
 /** The `em.upsert` payload of an audited aggregate: the insert-stamped row,
  *  overlaid with the update stamps when `existedVar` says the row exists. */
 export function stampUpsertCall(agg: EnrichedAggregateIR, row: string, existedVar: string): string {
-  const insert = stampInsertCall(agg, row);
-  if (!hasUpdateOnlyStamps(agg)) return insert;
-  return `${existedVar} ? { ...${insert}, ...${stampUpdateCall(agg, row)} } : ${insert}`;
+  if (!hasUpdateOnlyStamps(agg)) return stampInsertCall(agg, row);
+  // The `existed` arm evaluates the insert stamps only to keep the row's
+  // shape, so neither of its calls writes back to the instance.
+  return `${existedVar} ? { ...${rawInsertCall(agg, row)}, ...${rawUpdateCall(agg, row)} } : ${stampInsertCall(agg, row)}`;
 }
 
 /** The save-site call stamping a row about to be UPDATEd for `agg`. */
 export function stampUpdateCall(agg: EnrichedAggregateIR, row: string): string {
-  return `${stampUpdateFn(agg)}(${row}${instanceArg(agg, "update")})`;
+  return reflected(updateStampEntries(agg), "update", rawUpdateCall(agg, row));
 }
 
 /** The whole-blob write of a document aggregate's UPDATE: the `data` payload

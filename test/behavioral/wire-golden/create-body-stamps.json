@@ -1,0 +1,160 @@
+{
+  "case": "create-body-stamps",
+  "oracle": "node",
+  "entries": [
+    {
+      "seq": 0,
+      "method": "POST",
+      "path": "/api/propose",
+      "status": 200,
+      "body": "s-Picnic"
+    },
+    {
+      "seq": 1,
+      "method": "POST",
+      "path": "/api/proposals",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 2,
+      "method": "GET",
+      "path": "/api/proposals/{id}",
+      "status": 200,
+      "body": {
+        "decision": {
+          "code": "Pending"
+        },
+        "id": "<volatile:key>",
+        "labels": [
+          "new"
+        ],
+        "requestedBy": "<uuid>",
+        "rowVersion": 1,
+        "slug": "s-Walk",
+        "title": "Walk"
+      }
+    },
+    {
+      "seq": 3,
+      "method": "POST",
+      "path": "/api/proposals",
+      "status": 422,
+      "body": {
+        "code": "Meetings.Proposal.rule.titleRequired",
+        "detail": "Title required",
+        "errors": [
+          {
+            "code": "Meetings.Proposal.rule.titleRequired",
+            "message": "Title required",
+            "params": {
+              "title": ""
+            },
+            "pointer": "/title"
+          }
+        ],
+        "instance": "/api/proposals",
+        "params": {
+          "title": ""
+        },
+        "status": 422,
+        "title": "Unprocessable Entity",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 4,
+      "method": "GET",
+      "path": "/api/proposals",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "decision": {
+              "code": "Pending"
+            },
+            "id": "<volatile:key>",
+            "labels": [
+              "new"
+            ],
+            "requestedBy": "<uuid>",
+            "rowVersion": 1,
+            "slug": "s-Picnic",
+            "title": "Picnic"
+          },
+          {
+            "decision": {
+              "code": "Pending"
+            },
+            "id": "<volatile:key>",
+            "labels": [
+              "new"
+            ],
+            "requestedBy": "<uuid>",
+            "rowVersion": 1,
+            "slug": "s-Walk",
+            "title": "Walk"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 5,
+      "method": "PATCH",
+      "path": "/api/propose",
+      "status": 405,
+      "body": {
+        "code": "problem.method-not-allowed",
+        "detail": "method PATCH is not supported for /api/propose",
+        "instance": "/api/propose",
+        "status": 405,
+        "title": "Method Not Allowed",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 6,
+      "method": "GET",
+      "path": "/__loom_no_such_path",
+      "status": 404,
+      "body": {
+        "code": "problem.no-route",
+        "detail": "no route for GET /__loom_no_such_path",
+        "instance": "/__loom_no_such_path",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 7,
+      "method": "POST",
+      "path": "/api/propose",
+      "status": 400,
+      "body": {
+        "code": "problem.malformed-body",
+        "detail": "Malformed JSON in request body",
+        "instance": "/api/propose",
+        "status": 400,
+        "title": "Bad Request",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 8,
+      "method": "GET",
+      "path": "/api/auth/me",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "memberId": "<volatile:key>"
+      }
+    }
+  ]
+}
