@@ -42,9 +42,9 @@ export const PLANTED_LEAKS: readonly PlantedLeak[] = [
     rule: 'requires: Invoice.writeOff requires currentUser.role == "agent"',
     edits: [
       {
-        file: "billing-api/invoice.routes.ts",
-        find: 'if (!(currentUser.role === "agent")) throw new ForbiddenError',
-        replace: "if (false) throw new ForbiddenError",
+        file: "billing/dispatch.ts",
+        find: 'new InvoiceRepository(tx, __deferred);\n    if (!(currentUser.role === "agent"))',
+        replace: "new InvoiceRepository(tx, __deferred);\n    if (false)",
       },
     ],
   },
@@ -77,9 +77,9 @@ export const PLANTED_LEAKS: readonly PlantedLeak[] = [
     rule: 'requires: Ticket destroy requires currentUser.role == "agent"',
     edits: [
       {
-        file: "billing-api/ticket.routes.ts",
-        find: 'if (!(currentUser.role === "agent")) throw new ForbiddenError',
-        replace: "if (false) throw new ForbiddenError",
+        file: "billing/dispatch.ts",
+        find: 'await tickets.getById(cmd.id);\n    if (!(currentUser.role === "agent"))',
+        replace: "await tickets.getById(cmd.id);\n    if (false)",
       },
     ],
   },
@@ -92,6 +92,35 @@ export const PLANTED_LEAKS: readonly PlantedLeak[] = [
         file: "billing/note.repository.ts",
         find: "wire.secret = null;",
         replace: "",
+      },
+    ],
+  },
+];
+
+/** The plants on the member model (`member-model.ts`): gates that read the
+ *  caller's membership row, which only a seated member reaches. */
+export const MEMBER_PLANTED_LEAKS: readonly PlantedLeak[] = [
+  {
+    name: "missing role gate on a member",
+    breaks: "Member.rename no longer asks for the membership role",
+    rule: 'requires: Member.rename requires currentUser.role == "admin"',
+    edits: [
+      {
+        file: "people/dispatch.ts",
+        find: 'if (!(currentUser.role === "admin")) throw new ForbiddenError',
+        replace: "if (false) throw new ForbiddenError",
+      },
+    ],
+  },
+  {
+    name: "missing manage gate on a member",
+    breaks: "a membership write no longer asks for the manage permission",
+    rule: "requires: Member.changeRole requires currentUser.isSystem || currentUser.permissions.contains(membersManage)",
+    edits: [
+      {
+        file: "people/dispatch.ts",
+        find: 'if (!((currentUser.isSystem === true) || (currentUser.permissions).includes("core.membersManage"))) throw new ForbiddenError',
+        replace: "if (false) throw new ForbiddenError",
       },
     ],
   },
