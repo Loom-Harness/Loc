@@ -42,6 +42,7 @@ import { appliesProducerPolicy, gatheredRead, subdomainLookup } from "../../plan
 import { historyActor, resolvesHistoryActors } from "../../plan/history-actor.js";
 import { historySchemas, keepsHistory } from "../../plan/history-tables.js";
 import { inputOnlyCreateParams } from "../../plan/input-only-create.js";
+import { projectionRowMasks } from "../../plan/mask-points.js";
 import { membershipRole } from "../../plan/membership-role.js";
 import { moneyDisplayValue, moneyOpPlan, moneySumPlan } from "../../plan/money-ops.js";
 import { hasObservers } from "../../plan/observers.js";
@@ -403,6 +404,17 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
       }
       return uses;
     },
+  },
+  "mask:projectionRow@projection": {
+    label: "`mask unless` on a projection column",
+    backend: (ctx) =>
+      ctx.projections
+        .filter((p) => projectionRowMasks(p).length > 0)
+        .map((p) => ({
+          what: `projection '${ctx.name}.${p.name}'`,
+          source: `${ctx.name}/projection/${p.name}`,
+          origin: p.origin,
+        })),
   },
   "aggregate:builtin@context": {
     label: "the built-in aggregates (`DeadLetter`, `AuditEntry`)",
