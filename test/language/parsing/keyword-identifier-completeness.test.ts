@@ -38,7 +38,7 @@ import { parseHelper } from "langium/test";
 import { beforeAll, describe, expect, it } from "vitest";
 import { createDddServices } from "../../../src/language/ddd-module.js";
 import { DddGrammar } from "../../../src/language/generated/grammar.js";
-import { lowerFirst, plural, snake, upperFirst } from "../../../src/util/naming.js";
+import { lowerFirst, snake, upperFirst } from "../../../src/util/naming.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const SNAPSHOT = path.join(here, "keyword-identifier-coverage.snapshot.json");
