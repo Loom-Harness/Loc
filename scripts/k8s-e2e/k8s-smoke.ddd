@@ -29,3 +29,7 @@ system K8sSmoke {
   // A context belongs to exactly one deployable; the matrix re-targets this one.
   deployable api { platform: node contexts: [Inventory] dataSources: [inventoryState] serves: InventoryApi port: 3000 }
 }
+
+language Domain {
+  term Widget { plural: Widget }
+}

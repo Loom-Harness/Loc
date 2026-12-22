@@ -31,3 +31,10 @@ context Carts {
 
   criterion CartsByCustomer(customer: string) of Cart = this.customer == customer
 }
+
+language Domain {
+  term Cart { plural: Cart }
+  term Box { plural: Box }
+  term Slip { plural: Slip }
+  term Item { plural: Item }
+}

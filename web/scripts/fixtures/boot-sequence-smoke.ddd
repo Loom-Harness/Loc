@@ -81,3 +81,11 @@ system BootSmoke {
   timerSource pulse { for: Pulsed, every: 1s }
   timerSource beat { for: Pulsed, cron: "0 3 * * *" }
 }
+
+language Domain {
+  term Product { plural: Product }
+  term Notice { plural: Notice }
+  term Beat { plural: Beat }
+  term Notify { plural: Notify }
+  term Pulse { plural: Pulse }
+}

@@ -137,3 +137,10 @@ system Helpdesk {
     design: mantine
   }
 }
+
+language Domain {
+  term Customer { plural: Customer }
+  term Agent { plural: Agent }
+  term Ticket { plural: Ticket }
+  term Comment { plural: Comment }
+}

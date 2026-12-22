@@ -303,3 +303,17 @@ migration "opened-at-becomes-created-at" {
 migration "stored-sla-deadline" {
   Ticket.dueAt := createdAt + hours(24)
 }
+
+language Domain {
+  term slaWatch { plural: slaWatch }
+  term openTicket { plural: openTicket }
+  term escalation { plural: escalation }
+  term OpenByPriority { plural: OpenByPriority }
+  term notifyResolved { plural: notifyResolved }
+  term Customer { plural: Customer }
+  term Agent { plural: Agent }
+  term Category { plural: Category }
+  term InternalNote { plural: InternalNote }
+  term Ticket { plural: Ticket }
+  term Comment { plural: Comment }
+}

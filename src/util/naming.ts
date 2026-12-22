@@ -1,3 +1,11 @@
+import {
+  ACCESS_RECORD,
+  ACCESS_RECORDS,
+  AUDIT_ENTRIES,
+  AUDIT_ENTRY_AGGREGATE,
+  DEAD_LETTER,
+  DEAD_LETTERS,
+} from "./builtin-type-names.js";
 import { escapePythonBuiltin, escapeTargetIdent } from "./target-identifiers.js";
 
 /** Uppercase the first character only — the rest is left untouched.
@@ -23,33 +31,34 @@ export function snake(input: string): string {
     .toLowerCase();
 }
 
-let declaredPlurals: ReadonlyMap<string, string> = new Map();
+/** The plurals of the aggregates the compiler declares itself. */
+const BUILTIN_PLURALS: ReadonlyMap<string, string> = new Map([
+  [DEAD_LETTER, DEAD_LETTERS],
+  [AUDIT_ENTRY_AGGREGATE, AUDIT_ENTRIES],
+  [ACCESS_RECORD, ACCESS_RECORDS],
+]);
+
+let declaredPlurals: ReadonlyMap<string, string> = BUILTIN_PLURALS;
 
 /** Installs the plurals a model's `language` dictionary declares (term name →
- *  plural, spelled as written).  Called once per lowering, before any emitter
- *  runs; the registry is process-wide because `plural` has hundreds of
- *  call sites with no model in hand. */
+ *  plural, spelled as written).  Called before any macro or emitter runs; the
+ *  registry is process-wide because `plural` has hundreds of call sites with
+ *  no model in hand. */
 export function setDeclaredPlurals(terms: ReadonlyMap<string, string>): void {
-  declaredPlurals = terms;
+  declaredPlurals = new Map([...BUILTIN_PLURALS, ...terms]);
 }
 
+/** The plural a name is exposed under: the declared one, else the name as
+ *  written.  Nothing is inflected by rule. */
 export function plural(input: string): string {
-  if (declaredPlurals.size > 0) {
-    const key = input
-      .split("_")
-      .map((w) => upperFirst(w))
-      .join("");
-    const declared = declaredPlurals.get(key);
-    if (declared !== undefined) {
-      if (input.includes("_")) return snake(declared);
-      return /^[a-z]/.test(input) ? lowerFirst(declared) : declared;
-    }
-  }
-  if (input.endsWith("y") && !/[aeiou]y$/.test(input)) {
-    return input.slice(0, -1) + "ies";
-  }
-  if (/(s|x|z|ch|sh)$/.test(input)) return input + "es";
-  return input + "s";
+  const key = input
+    .split("_")
+    .map((w) => upperFirst(w))
+    .join("");
+  const declared = declaredPlurals.get(key);
+  if (declared === undefined) return input;
+  if (input.includes("_")) return snake(declared);
+  return /^[a-z]/.test(input) ? lowerFirst(declared) : declared;
 }
 
 /** The deterministic name of the DB unique index a `unique (…)` key derives:

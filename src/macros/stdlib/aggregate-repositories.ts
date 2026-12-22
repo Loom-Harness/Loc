@@ -37,7 +37,9 @@ const BUILTIN_REPOSITORY: ReadonlyMap<string, string> = new Map(
 
 /** The repository name an aggregate is read through. */
 function aggregateRepositoryName(aggregate: string): string {
-  return plural(aggregate);
+  // The repository is a second name in the context: it cannot be the aggregate's.
+  const name = plural(aggregate);
+  return name === aggregate ? `${aggregate}Repository` : name;
 }
 
 /** The aggregates of `ctx` that are read through a repository: every concrete

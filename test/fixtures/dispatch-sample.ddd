@@ -38,3 +38,9 @@ context Fulfillment {
     }
   }
 }
+
+language Domain {
+  term Order { plural: Order }
+  term Shipment { plural: Shipment }
+  term OrderFulfillment { plural: OrderFulfillment }
+}

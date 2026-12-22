@@ -232,3 +232,14 @@ migration "opened-at-becomes-created-at" {
   Ticket.createdBy := "system"
   Ticket.updatedBy := "system"
 }
+
+language Domain {
+  term SlaSweep { plural: SlaSweep }
+  term slaWatch { plural: slaWatch }
+  term openTicket { plural: openTicket }
+  term notifyResolved { plural: notifyResolved }
+  term Customer { plural: Customer }
+  term Agent { plural: Agent }
+  term Ticket { plural: Ticket }
+  term Comment { plural: Comment }
+}
