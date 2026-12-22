@@ -41,3 +41,9 @@ system MC {
   resource betaLog { for: Beta, kind: eventLog, use: pg }
   deployable api { platform: dotnet contexts: [Alpha, Beta] serves: A dataSources: [alphaLog, betaLog] port: 8080 }
 }
+
+language Domain {
+  term Note { plural: Notes }
+  term Job { plural: Jobs }
+  term Counter { plural: Counters }
+}

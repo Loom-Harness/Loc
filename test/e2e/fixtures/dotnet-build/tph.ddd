@@ -42,3 +42,9 @@ system PartyDirectory {
     serves: RegistryApi
   }
 }
+
+language Domain {
+  term Party { plural: Parties }
+  term Customer { plural: Customers }
+  term Vendor { plural: Vendors }
+}

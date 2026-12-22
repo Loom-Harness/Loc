@@ -350,3 +350,8 @@ system Todo {
     design: vuetify
   }
 }
+
+language Domain {
+  term Project { plural: Projects }
+  term Task { plural: Tasks }
+}

@@ -45,3 +45,7 @@ system E2EProject {
     expect(read.code).toBe("A-1")
   }
 }
+
+language Domain {
+  term Order { plural: Orders }
+}

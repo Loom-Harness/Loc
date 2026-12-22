@@ -29,3 +29,8 @@ system RC {
     port: 8081
   }
 }
+
+language Domain {
+  term Order { plural: Orders }
+  term archive { plural: archives }
+}

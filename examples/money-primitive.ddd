@@ -88,3 +88,7 @@ system Billing {
   api BillingApi has routes(of: Billing)
   deployable billing { platform: node, contexts: [Billing], dataSources: [billingState], serves: BillingApi }
 }
+
+language Domain {
+  term Invoice { plural: Invoices }
+}
