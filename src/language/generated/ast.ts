@@ -2396,16 +2396,24 @@ export interface MacroCall extends langium.AstNode {
     readonly $type: 'MacroCall';
     args: Array<MacroArg>;
     name: string;
+    registry?: MacroRegistryName;
 }
 
 export const MacroCall = {
     $type: 'MacroCall',
     args: 'args',
-    name: 'name'
+    name: 'name',
+    registry: 'registry'
 } as const;
 
 export function isMacroCall(item: unknown): item is MacroCall {
     return reflection.isInstance(item, MacroCall.$type);
+}
+
+export type MacroRegistryName = string;
+
+export function isMacroRegistryName(item: unknown): item is MacroRegistryName {
+    return typeof item === 'string';
 }
 
 export interface MatchArm extends langium.AstNode {
@@ -7347,6 +7355,10 @@ export class DddAstReflection extends langium.AbstractAstReflection {
                 },
                 name: {
                     name: MacroCall.name
+                },
+                registry: {
+                    name: MacroCall.registry,
+                    optional: true
                 }
             },
             superTypes: []

@@ -358,6 +358,8 @@ export const messages = {
   // ----------------------------------------------------------------------
   "loom.unknown-capability": (p: { cap: unknown }) =>
     `Unknown capability '${p.cap}': declare \`capability ${p.cap} { … }\`, or name one of the built-in capabilities after \`is\`.`,
+  "loom.macro-positional-arg": (p: { name: unknown; value: unknown }) =>
+    `\`${p.name}(${p.value})\`: '${p.name}' takes named arguments only (\`${p.name}(<name>: ${p.value})\`). Only \`has multitenancy(<Registry>)\` takes a bare name.`,
   "loom.macro-word-mismatch#macro": (p: { name: unknown }) =>
     `'${p.name}' is a macro, not a capability: write \`has ${p.name}\`.`,
   "loom.macro-word-mismatch#capability": (p: { name: unknown }) =>
