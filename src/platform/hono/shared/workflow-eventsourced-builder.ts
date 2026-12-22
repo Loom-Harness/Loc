@@ -1,3 +1,4 @@
+import { jsGlobal } from "../../../generator/_imports/ts.js";
 import { DOMAIN_NAMES } from "../../../generator/_symbols/plan.js";
 import { tsTodayCalendarDate } from "../../../generator/typescript/codec-spelling.js";
 import { eventRowClassOf } from "../../../generator/typescript/emit/mikroorm.js";
@@ -353,7 +354,7 @@ export function emitWorkflowFoldHelpers(
   const folded = foldedEventNames(wf)
     .map((n) => JSON.stringify(n))
     .join(", ");
-  out.push(`const ${T}_FOLDED_EVENTS: ReadonlySet<string> = new Set([${folded}]);`);
+  out.push(`const ${T}_FOLDED_EVENTS: ReadonlySet<string> = new ${jsGlobal("Set")}([${folded}]);`);
 
   return out;
 }

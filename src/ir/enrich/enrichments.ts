@@ -90,7 +90,11 @@ import {
   walkWorkflowStmtExprsDeep,
   walkWorkflowStmtsDeep,
 } from "../util/walk.js";
-import { liveHostedContexts, withBuiltinsWhereLive } from "./builtin-hosting.js";
+import {
+  liveHostedContexts,
+  withBuiltinsWhereLive,
+  withoutDroppedBuiltinRoutes,
+} from "./builtin-hosting.js";
 import { type BypassRead, synthesizeBypassReadFinds } from "./bypass-read-finds.js";
 import { applyDefaultDenyReads } from "./default-deny-reads.js";
 import { applyDemoTenantSeed } from "./demo-tenant.js";
@@ -361,6 +365,11 @@ function enrichSystem(
   // the existing pages unchanged).
   return {
     ...sys,
+    apis: withoutDroppedBuiltinRoutes(
+      sys.apis,
+      sys.subdomains.flatMap((m) => m.contexts),
+      live,
+    ),
     subdomains: subdomainsWithOwner,
     deployables,
     needs,
