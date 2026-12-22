@@ -161,3 +161,16 @@ subdomain Finance {
     criterion GeneralLedgerAccountsByCode(code: string) of GeneralLedgerAccount = this.code == code
   }
 }
+
+language Domain {
+  term Invoice { plural: Invoices }
+  term Payment { plural: Payments }
+  term Receipt { plural: Receipts }
+  term ReceiptLine { plural: ReceiptLines }
+  term TagList { plural: TagLists }
+  term TagItem { plural: TagItems }
+  term Account { plural: Accounts }
+  term CashAccount { plural: CashAccounts }
+  term BankAccount { plural: BankAccounts }
+  term GeneralLedgerAccount { plural: GeneralLedgerAccounts }
+}

@@ -34,3 +34,7 @@ system SFileUp {
   deployable api { platform: node, contexts: [Docs], dataSources: [docsState, docsFiles], serves: DocsApi, port: 3000 }
   deployable web { platform: web design: shadcnSvelte targets: api ui: WebApp port: 3005 }
 }
+
+language Domain {
+  term Attachment { plural: Attachments }
+}

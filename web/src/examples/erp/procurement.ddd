@@ -139,3 +139,11 @@ subdomain Procurement {
     }
   }
 }
+
+language Domain {
+  term Supplier { plural: Suppliers }
+  term PurchaseOrder { plural: PurchaseOrders }
+  term PurchaseOrderLine { plural: PurchaseOrderLines }
+  term GoodsReceipt { plural: GoodsReceipts }
+  term receiveGoods { plural: receiveGoodses }
+}
