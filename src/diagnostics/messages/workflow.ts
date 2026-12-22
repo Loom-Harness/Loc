@@ -437,6 +437,8 @@ export const messages = {
   }) =>
     `workflow '${p.name}': aggregate '${p.aggName}' has no operation '${p.op}'.` +
     didYouMean(p.suggestion),
+  "loom.workflow-remove-without-destroy": (p: { aggregate: unknown; body: unknown }) =>
+    `'${p.body}' removes a '${p.aggregate}', but '${p.aggregate}' declares no \`destroy\`.  A remove is that aggregate's destroy: declare \`destroy { }\` (or \`has crud\`) on '${p.aggregate}', with a \`requires\` for who may delete, or drop the remove.`,
   "loom.workflow-private-operation": (p: { name: unknown; aggName: unknown; opName: unknown }) =>
     `workflow '${p.name}': '${p.aggName}.${p.opName}' is private.  Workflows can only call public operations.`,
   "loom.workflow-eventsourced-assign": (p: { name: unknown; segments: unknown }) =>

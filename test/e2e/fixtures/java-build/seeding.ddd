@@ -50,3 +50,8 @@ system Seeding {
     port: 8081
   }
 }
+
+language Domain {
+  term Widget { plural: Widgets }
+  term Gadget { plural: Gadgets }
+}

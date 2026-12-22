@@ -207,3 +207,10 @@ testCase TC-002 verifies AC-002 {
     Banking.Banking.Account.freeze
   ]
 }
+
+language Domain {
+  term Customer { plural: Customers }
+  term Account { plural: Accounts }
+  term AccountTransaction { plural: AccountTransactions }
+  term transferFunds { plural: transferFundses }
+}

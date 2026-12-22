@@ -61,12 +61,5 @@
         "reason": "frozen target: a workflow body's one end commit renders on node only"
       }
     }
-  },
-  "typing": {
-    "unknown{no-rule}": {
-      "n": 2,
-      "why": "the `page: { offset, limit }` object literal of a paged repository read: the pass has no rule for it",
-      "issue": "#5931"
-    }
   }
 }

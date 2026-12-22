@@ -30,3 +30,7 @@ system WhenShop {
     port: 8082
   }
 }
+
+language Domain {
+  term Order { plural: Orders }
+}

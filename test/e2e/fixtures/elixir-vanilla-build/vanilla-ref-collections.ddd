@@ -64,3 +64,10 @@ system Roster {
     port: 4000
   }
 }
+
+language Domain {
+  term Pokemon { plural: Pokemons }
+  term Trainer { plural: Trainers }
+  term Badge { plural: Badges }
+  term verifyByName { plural: verifyByNames }
+}
