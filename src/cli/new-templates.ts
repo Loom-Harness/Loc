@@ -388,6 +388,10 @@ auth {
 }
 \`\`\`
 
+\`docker compose up\` then brings a dev Keycloak with a \`demo\`/\`demo\` user, at
+\`http://keycloak.localhost:8081\` on a node backend; if your browser does not
+resolve that name (Safari), add \`127.0.0.1 keycloak.localhost\` to \`/etc/hosts\`.
+
 An \`auth\` block is **deny-by-default** unless it says otherwise: every
 client-reachable command (operations, creates, destroys, workflow starters and
 handlers) and every *declared* read (repository finds, projections) must carry

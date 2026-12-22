@@ -1819,9 +1819,17 @@ keycloak:
   command: ["start-dev", "--import-realm"]   # imports ./keycloak/realm.json
 api:
   environment:
-    OIDC_ISSUER: "http://host.docker.internal:8081/realms/shop"
+    OIDC_ISSUER: "http://keycloak.localhost:8081/realms/shop"
     OIDC_CLIENT_ID: "shop-app"
 ```
+
+The browser and the backends reach the bundled Keycloak by one name, so both
+see the same issuer. On a node stack that name is `keycloak.localhost`: a
+browser resolves `*.localhost` to loopback itself, and inside the compose
+network it is an alias of the service. Where yours does not resolve it
+(Safari), add `127.0.0.1 keycloak.localhost` to `/etc/hosts`. A stack with a
+frozen backend uses `host.docker.internal`, which a Linux browser resolves only
+with a `/etc/hosts` line.
 
 ```ts
 // generated (node) — auth/oidc.ts: the env wins, the declared issuer is the fallback
@@ -2108,7 +2116,7 @@ system Desk {
 
 ```ts
 // generated — api/auth/oidc.ts, booted unchanged in the preview
-const ISSUER = process.env.OIDC_ISSUER ?? "";           // http://host.docker.internal:8081/realms/desk
+const ISSUER = process.env.OIDC_ISSUER ?? "";           // http://keycloak.localhost:8081/realms/desk
 const AUDIENCE = process.env.OIDC_AUDIENCE ?? "desk-api";
 // …
 const { payload } = await jwtVerify(token, await getJwks(), VERIFY_OPTIONS);
