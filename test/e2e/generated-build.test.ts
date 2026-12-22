@@ -652,7 +652,9 @@ describe.skipIf(!ENABLED)(
           { stdio: "inherit", cwd: repoRoot },
         );
         const proj = path.join(outDir, "shipping_svc");
-        expect(fs.existsSync(path.join(proj, "platform", "resources", "api-clients.ts"))).toBe(true);
+        expect(fs.existsSync(path.join(proj, "platform", "resources", "api-clients.ts"))).toBe(
+          true,
+        );
         installGeneratedProject(proj, { timeout: 180_000 });
         execSync(`npx tsc --noEmit`, { cwd: proj, stdio: "inherit", timeout: 120_000 });
       } finally {
