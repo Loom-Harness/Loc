@@ -66,7 +66,7 @@ ui Web has scaffold(subdomains: [Sales], api: [SalesApi]) { framework: react }
 
 ```ddd
 QueryView { of: SalesApi.getOrderById(id: id), single: true, … }
-QueryView { of: SalesApi.getOrderHistory(id: id), … }     // `has handlers`, audited aggregate
+QueryView { of: SalesApi.getOrderHistory(id: id), … }     // `has handlers`, change-audited aggregate
 QueryView { of: SalesApi.listFulfillmentInstances(), … }  // `has handlers`, observable workflow
 ```
 
@@ -451,7 +451,7 @@ ordinary query handlers, and `routes` routes them at the paths the derived
 surface serves them on, so the explicit route owns the slot:
 
 ```ddd
-// an audited aggregate `Order`
+// an change-audited aggregate `Order`
 query GetOrderHistoryQuery { id: Order id }
 queryHandler GetOrderHistory(query: GetOrderHistoryQuery): AuditEntry[] {
   let h = Order.history(query.id)

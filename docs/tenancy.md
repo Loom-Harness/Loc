@@ -1516,7 +1516,7 @@ the home-org switch and concurrency are the `accessRecord` case of the node
 
 ## Who acted, in a tenant's history
 
-An audited row's history (`GET /<aggregates>/{id}/history`,
+A change-audited row's history (`GET /<aggregates>/{id}/history`,
 [`audit.md`](audit.md)) names each entry's actor. The audit row keeps only the
 copy of the principal (`id`, `homeOrg`, `operatingOrg`, …), never a name. In a
 system whose tenancy block binds `membership using Member(…)` the name is
@@ -1562,7 +1562,7 @@ actor's access record for the entry's UTC day in force at the entry's time (the
 day's latest record first seen by then, else the day's earliest).
 
 The viewed tenant is the tenant that owns the viewed row (the registry row's own
-id, or a tenant-owned row's `tenantId`); an audited aggregate outside tenancy
+id, or a tenant-owned row's `tenantId`); a change-audited aggregate outside tenancy
 keeps the stored copy. One membership read covers the distinct actors of a
 response, however many entries it holds, and a deployable resolves actors only
 where it hosts the membership's context. The frozen backends refuse an audited

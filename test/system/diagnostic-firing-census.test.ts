@@ -998,21 +998,6 @@ system S {
   "loom.audit-entry-position":
     repoOnly(`    aggregate Order has crud { code: string  trail: AuditEntry[] }
    `),
-  "loom.audited-backend-unsupported": repoOnly(`    aggregate Order has crud {
-      code: string
-      operation dispatch() audited { code := "x" }
-    }`),
-  "loom.audited-no-command": aggShape("audited", "      name: string"),
-
-  // 22 uncoded sites: the three "modifier on a private operation" warnings,
-  // the guard type checks, the assignment / collection-mutation ladder, the
-  // `emit` field checks and the l-value / call resolution chain.  All of them
-  // shared one `loom.unknown` on the wire.  `orderOps(...)` puts the defect in
-  // one aggregate body, which is where every one of them lives.
-  "loom.audited-private-operation": orderOps(
-    "private operation quiet() audited { total := total + 1 }",
-  ),
-
   // `auth: required` + a `user { … }` block with no `auth { oidc }`: the
   // generated verifier is the dev stub (on only under DEV_AUTH=1, header-
   // forgeable) — a development login, which the warning says.
@@ -3261,12 +3246,6 @@ system Beta {
       operation measure() { size := this.path.length }
     }
    `),
-  // An `observe` member: its body changes nothing, reads no repository and
-  // sends nothing, and an observer on a created row reads no `persisted`.
-  "loom.observe-audited": repoOnly(`    aggregate Order audited is changeAudited has crud {
-      qty: int
-    }
-   `),
   "loom.observe-body-effect": repoOnly(`    event Bumped is tenantOwned { by: int }
     aggregate Order has crud {
       qty: int
@@ -4237,6 +4216,10 @@ system S {
   "loom.removed-auditable":
     "system S { subdomain M { context C {\n" +
     "  aggregate Order is auditable { code: string }\n} } }",
+
+  // The retired word is the point of this fixture, so keep it as written.
+  "loom.removed-audited":
+    "system S { subdomain M { context C {\n" + "  aggregate Order audited { code: string }\n} } }",
 
   // Written with `=` on purpose: this fixture proves the old backfill spelling is refused.
   "loom.removed-backfill-equals":

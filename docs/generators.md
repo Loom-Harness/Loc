@@ -82,8 +82,7 @@ Open parity gaps are tracked as GitHub issues (label `gap`).
 | Capability `filter` — relational (non-principal) | ✓ | ✓ | ✓ | ✓ | ✓ | (universal) |
 | Capability `filter` — principal (`currentUser`/tenancy) | ✓ | ✓ | ✓ | ✓ | ✓ | system-checks.ts |
 | Provenanced fields (runtime trace) | ✓ | ✓ | ✓ | ✓ | ✓ | (universal) |
-| Per-operation `audited` | ✓ | ✓ | ✓ | ✓ | ✓ | (universal) |
-| Audited **lifecycle** (`audited create`/`destroy`) | ✓ | ✓ | ✓ | ✓ | ✓ | (universal) |
+| `is changeAudited` | ✓ | ✓ (public commands only) | ✓ (public commands only) | ✓ (public commands only) | ✓ (public commands only) | [`audit.md`](audit.md) |
 | Audit/context stamping (`with audit`) | ✓ | ✓ | ✓ | ✓ | ✓ | (universal) |
 
 `(universal)` means no validator gate refuses the feature on any of the five.

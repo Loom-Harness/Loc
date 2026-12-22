@@ -1133,6 +1133,12 @@ describe("M-T9.41 — the IR census's un-refusable pins are proven APPLIED on em
             // concrete's own scoped read, so the gate is applied where every
             // concrete's is.
             const owners = isTpcBase(agg!, aggs) ? tpcConcretesOf(agg!, aggs) : [agg!];
+            // A variant that emits no such aggregate serves no route to prove.
+            const got = await cell(c, v);
+            if ("refused" in got) continue;
+            if (!owners.some((o) => got.agg.some((a) => a.name === o.name))) {
+              if (c.agg.some((a) => a.name === agg!.name)) continue;
+            }
             proven = owners.every(
               (o) =>
                 c.agg.some((a) => a.name === o.name) &&

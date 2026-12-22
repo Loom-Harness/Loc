@@ -1,11 +1,10 @@
 # Command audit & entity history
 
 Loom's audit facility has two halves: a **write** side that records every
-successful public command as an append-only row, and a **read** side that
-exposes those rows as an entity's change history.
+written row as an append-only entry, and a **read** side that exposes those
+entries as an entity's change history.
 
-- Write side — `aggregate X audited { … }` / `operation f() audited`. Ships on
-  all five backends.
+- Write side — `is changeAudited` on an aggregate or a context.
 - Read side — `GET /<aggregates>/{id}/history`. Served by a subset of the
   backends (§3 — the list lives in the corpus manifest, not in prose), and
   consumed by the api clients and the scaffolded Detail page on the four
@@ -17,92 +16,48 @@ exposes those rows as an entity's change history.
 ## 1. Declaring audit
 
 ```ddd
-aggregate Order audited {
+aggregate Order is changeAudited has crud {
   reference: string
   quantity: int
-  create(reference: string, quantity: int) { … }
   operation cancel(reason: int) { … }
-  private operation recalc() { … }      // NOT audited — `private` is the opt-out
-  destroy { }
 }
 ```
 
-`audited` on the aggregate header marks **every public command action** —
-`create`, `operation`, `destroy`. A `private operation` is never audited; that
-is the opt-out for an internal or high-churn command (there is no negation
-keyword). The per-command form marks exactly one action:
-
-```ddd
-operation dispatch() audited { dispatched := true }
-```
-
-Both forms resolve to the same per-command flag during lowering, so every
-backend gate reads one thing.
+Audit is a property of the data, not of a command: `changeAudited` records every
+row change of its aggregate, whichever operation, handler, workflow or reaction
+wrote it. There is no `audited` modifier on an operation, `create` or
+`destroy`; writing one is `loom.removed-audited`. `unfold` shows the capability
+as the three `observe` members it is
+([capabilities](language-reference/11-capabilities-filters-stamps.md)).
 
 ## 2. What a row records
 
-One row per **successful** command, written inside the *same transaction* as
-the aggregate save — the row and the state change commit or roll back
-together. The table (`audit_records`, one per context with an audited target,
-in the context's schema and migration chain, derived from `auditTableShape`
-in `src/system/migrations-builder.ts`; a row goes to its target's context's
-table) carries:
+The reference backend (node) appends one built-in `AuditEntry` per written row,
+**in the write's transaction**, to the context's `audit_entries` table:
 
-| Column | Meaning |
+| Field | Meaning |
 |---|---|
-| `audit_id` | PK |
-| `operation_id` | Stable id of the command that ran |
-| `action` | The command's name |
-| `target_type` / `target_id` | The aggregate and row it changed |
-| `actor` | The principal in its declared `user { … }` shape, by declared name — the `/api/auth/me` body (RS-45); null without auth. The history read shows it resolved against the viewed tenant's memberships in a system with a `tenantMembership` aggregate ([`tenancy.md`](tenancy.md#who-acted-in-a-tenants-history)) |
-| `before` / `after` | Full wire-DTO snapshots (`repoTx.toWire`), nullable |
+| `kind` | `change` for these entries |
+| `targetType` / `targetId` | The aggregate and row that changed |
+| `action` / `commandId` | The command that caused the write; a handler that writes two rows records two entries with one `commandId` |
+| `before` / `after` | Snapshots of the row (`null` on a create / a delete respectively) |
+| `actor` | A copy of the caller (`currentUser.copy`) |
 | `at` | When |
-| `status` | Always `"ok"` — see below |
-| `correlation_id` / `scope_id` / `parent_id` | Execution-context linkage |
 
-Indexed on `(target_type, target_id)` — the per-entity history read — and on
-`correlation_id`, for tracing one command across aggregates.
+A command that fails rolls back its entries with it, and a command that writes
+nothing records nothing: the trail answers **what changed**, never who tried.
+The store is read as ordinary data (`AuditEntries.all()`), gated by
+`policy { read AuditEntry requires … }`. `persistence: mikroorm` renders no
+observer and refuses the capability
+(`loom.observe-persistence-unsupported`).
 
-### How the snapshots are stored — one rule, all five backends
+### Frozen backends
 
-`before` / `after` are **`jsonb`** everywhere. There is no per-backend DDL: the
-column comes from the single shared `auditTableShape` above (`{ kind: "json" }`),
-rendered once by `sql-pg.ts`.
-
-Every backend binds them as a **JSON object**, never as a serialized string. A
-porter indexes the snapshot directly; nobody parses.
-
-| Backend | CLR / runtime binding |
-|---|---|
-| node (drizzle, MikroORM) | `jsonb` column → plain object |
-| .NET (EF, Dapper) | `System.Text.Json.Nodes.JsonNode?` |
-| Python (SQLAlchemy) | `Mapped[object \| None]` (`JSONB`) |
-| Java (Hibernate) | `@JdbcTypeCode(SqlTypes.JSON) Object` (a `Map`) |
-| Elixir (Ecto) | `:map` |
-
-Two consequences worth stating outright:
-
-- **Both sides are genuinely nullable** — a `create` has no `before`, a
-  `destroy` has no `after` — and that absence is a real SQL `NULL`, never the
-  string `"null"`.
-- **Snapshots are not comparable byte-for-byte across backends.** Reading back
-  from `jsonb` yields Postgres-normalized values: keys sorted, whitespace
-  stripped, duplicate keys collapsed. The cross-backend contract is the
-  **derived `changes` output** (§3), pinned by
-  `test/behavioral/wire-golden/audit-history.json` — never the stored bytes.
-
-### Only successful commands are recorded
-
-`status` is hardcoded `"ok"` and the insert rides the command's transaction. A
-command that throws, trips a `precondition`, or is denied by a `requires` gate
-**writes no row** — its transaction rolls back, taking any audit insert with
-it.
-
-So this facility answers **"what changed"**, not **"who tried"**. If you need
-denied-attempt forensics, that is a different record with a different trigger
-point (the authorization decision, not the command boundary) and a different
-volume profile; it is not what `audited` gives you. Read the trail as a
-complete history of *changes*, and never as a complete history of *access*.
+.NET, Java, Python and Elixir read a change-audited aggregate as one whose
+public operations, creates and destroys are recorded in an `audit_records`
+table (`src/util/audit-records-table.ts` holds its columns), and say so with a
+warning (`loom.observe-frozen-public-only`): a row written by a workflow, a
+reaction or a handler's own body is not recorded there.
 
 ---
 

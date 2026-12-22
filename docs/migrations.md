@@ -1628,7 +1628,7 @@ command-audit log (`audit_records`) and the provenance history
 using the feature. The outbox (and the inbox and the timer claim) is delivery
 machinery of the deployable: it takes no context schema, lives in the
 deployable's chain, and sits where the deployable keeps its
-[system tables](#system-tables). The history tables belong to a context: each context with an audited
+[system tables](#system-tables). The history tables belong to a context: each context with a command-audited
 target keeps its own `audit_records`, and each context with a `provenanced`
 field its own `provenance_records`, in the context's schema and chain
 (`keepsHistory` / `historySchemas`, `src/ir/plan/history-tables.ts`), so a

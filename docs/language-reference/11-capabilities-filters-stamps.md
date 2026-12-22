@@ -357,7 +357,6 @@ Validation:
 - an event-sourced aggregate (`persistedAs: eventLog`) has no observers → `loom.observe-event-log`;
 - an observer listing `onCreate` reads no `persisted` (a created row has no stored state) → `loom.observe-persisted-on-create`;
 - a deployable on `persistence: mikroorm` refuses observers → `loom.observe-persistence-unsupported`.
-- an aggregate that is both `changeAudited` and `audited` → `loom.observe-audited`.
 
 ## `appendOnly` — rows written once
 
@@ -412,7 +411,6 @@ _observeOnUpdate(persisted: Order): AuditEntry[] {
 ```
 
 - `AuditEntry.create(…)` is the one write Loom code makes to the built-in store, and only as an observer's append; anywhere else it is refused → `loom.builtin-readonly`. The append is also what gives the context its `audit_entries` table.
-- A `changeAudited` aggregate that is also `audited` (or has an `audited` action) would record each write twice → `loom.observe-audited`.
 - `typeName(x)` over anything but an aggregate row → `loom.snapshot-operand`.
 - The frozen targets refuse an `observe` member, so they refuse `changeAudited` too (`loom.target-frozen-unsupported`).
 
