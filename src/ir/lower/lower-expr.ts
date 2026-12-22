@@ -1259,6 +1259,7 @@ function applySuffixToRecv(
             path: opDef.path,
             params: opDef.params.map((p) => ({ name: p.name, location: p.location, type: p.type })),
             errorStatuses: [...opDef.errorStatuses],
+            ...(opDef.kind === "create" ? { answersId: true as const } : {}),
           },
         };
         // A 204 (destroy) has no success body.  There is no `void` primitive in
