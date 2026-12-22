@@ -746,7 +746,9 @@ A `timerSource` tick has no originating request and therefore **no
 tenant** — a tenant-owned read in a timer-driven reactor would match nothing —
 so it must be explicitly cross-tenant: widen the read with `ignoring
 tenantOwned` (`<Agg>.all(C) ignoring tenantOwned`, `<Agg>.getBy(…) ignoring
-tenantOwned`), or `loom.timer-tenant-read` (error) refuses it.
+tenantOwned`), or `loom.timer-tenant-read` (error) refuses it.  Every read the body makes is judged: a
+`let`, an `if let` source, a read in a called domain service. A read inside
+`with organizationContext.org = … { … }` has that org as its tenant.
 
 ```ddd
 criterion ByCode(c: string) of Job = this.code == c
