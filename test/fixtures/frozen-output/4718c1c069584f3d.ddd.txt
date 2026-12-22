@@ -22,7 +22,7 @@ system ScaffoldHandlersConcurrency {
         operation retitle(t: string): string { text := t  return text }
         operation poke(n: int): int or Busy {
           if text == "busy" {
-            return Busy { code: text }
+            fail Busy { code: text }
           }
           pokes := pokes + n
           return pokes

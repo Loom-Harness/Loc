@@ -20967,8 +20967,22 @@ export const DddGrammar = (): Grammar => loadedDddGrammar ?? (loadedDddGrammar =
         "$type": "Group",
         "elements": [
           {
-            "$type": "Keyword",
-            "value": "return"
+            "$type": "Alternatives",
+            "elements": [
+              {
+                "$type": "Assignment",
+                "feature": "fail",
+                "operator": "?=",
+                "terminal": {
+                  "$type": "Keyword",
+                  "value": "fail"
+                }
+              },
+              {
+                "$type": "Keyword",
+                "value": "return"
+              }
+            ]
           },
           {
             "$type": "Assignment",

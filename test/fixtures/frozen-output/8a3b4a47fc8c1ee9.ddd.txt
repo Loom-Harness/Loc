@@ -37,7 +37,7 @@ system WorkflowSend {
         operation take(n: int): int or Short {
           last := n
           if bal < n {
-            return Short { have: bal }
+            fail Short { have: bal }
           }
           bal := bal - n
           return bal
@@ -82,7 +82,7 @@ system WorkflowSend {
         let r = a.take(cmd.n)
         match r {
           int left => { return Taken { left: left } }
-          Short e => { return Overdrawn { have: e.have } }
+          Short e => { fail Overdrawn { have: e.have } }
         }
       }
 

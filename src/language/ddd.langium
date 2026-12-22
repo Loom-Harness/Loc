@@ -2496,7 +2496,7 @@ Parameter:
 //   * types / literals / expression + statement words — `int` `string` `bool`
 //     `decimal` `long` `guid` `datetime` `json` `File` `Self` `id` `true`
 //     `false` `null` `this` `now` `if` `else` `match` `find` `in` `as` `with`
-//     `where` `when` `unless` `from` `let` `return` `emit` `persist` `expect`
+//     `where` `when` `unless` `from` `let` `return` `fail` `emit` `persist` `expect`
 //     `for` `requires` `precondition`, and the HTTP verbs.  Admitting them as
 //     a name makes an expression or statement ambiguous — and, for a
 //     statement head, silently so: with `requires` soft, a gate line missing
@@ -2789,8 +2789,14 @@ IfStmt:
 // operation's declared `or`-union return value; the route translates an
 // `error`-variant result to a ProblemDetails status, a success variant to
 // HTTP 200.
+//
+// `fail <Error> { … }` / `fail v` — the same statement answering a declared
+// `error` instead of a success: a new one, or one already bound (a `match`
+// arm's `Declined d => { fail d }`).  The two words split the outcomes, so an
+// error never leaves through `return` and a `fail` never answers a success
+// (`validators/fail-statement.ts`).
 ReturnStmt:
-    'return' value=Expression;
+    (fail?='fail' | 'return') value=Expression;
 
 // `notFound` / `notFound "detail"` — end a handler or workflow body with the
 // standard ProblemDetails not-found answer, the same response a `getById` miss

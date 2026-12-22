@@ -70,7 +70,7 @@ system S {
     error Other { resource: string }
     aggregate Order has crud {
       code: string
-      operation confirm(): Order or NotFound { return NotFound { resource: code } }
+      operation confirm(): Order or NotFound { fail NotFound { resource: code } }
     }
   } }
   api ShopApi has routes(of: D)
@@ -2697,6 +2697,16 @@ system S {
     queryHandler Q(n: int): int { if n > 0 { return 1 } else { return 2 } }
   } }
 }`,
+  // `fail` answers a declared error (`validators/fail-statement.ts`).
+  "loom.fail-not-error": orderOps("operation bad(): int { fail total }"),
+  "loom.fail-undeclared": repoOnly(`    error Closed { why: string }
+    aggregate Thing has crud { name: string
+      operation shut() { fail Closed { why: "x" } }
+    }`),
+  "loom.fail-unreachable": repoOnly(`    error Closed { why: string }
+    aggregate Thing has crud { name: string
+      operation shut(): string or Closed { fail Closed { why: "x" }  name := "y" }
+    }`),
   // A command handler that answers a value must declare its result type.
   "loom.handler-return-untyped": `
 system S {
@@ -4583,6 +4593,10 @@ system S {
       derived shouty: string = name
     }
     retrieval Loud() of Thing { where this.shouty == "X" }`),
+  "loom.return-error": repoOnly(`    error Closed { why: string }
+    aggregate Thing has crud { name: string
+      operation shut(): string or Closed { return Closed { why: "x" } }
+    }`),
   "loom.return-missing": orderOps("operation bad(): int { if total > 0 { return 1 } }"),
   // Every other callable with a declared result type: an operation here; the
   // domain-service operation and handler arms share the check.
@@ -5654,7 +5668,7 @@ system S {
     aggregate Box has crud {
       status: string = "open"
       operation close(): string or Closed {
-        if status == "closed" { return Closed { reason: "already" } }
+        if status == "closed" { fail Closed { reason: "already" } }
         status := "closed"
         return "ok"
       }
@@ -6214,7 +6228,7 @@ system Unconstructible {
   "loom.unhandled-result": repoOnly(`    error Rejected { reason: string }
     aggregate Order has crud {
       code: string
-      operation probe(): Order or Rejected { return Rejected { reason: code } }
+      operation probe(): Order or Rejected { fail Rejected { reason: code } }
       operation touch() { probe() }
     }`),
   // Reading straight through an `or`-returning operation's result without a
@@ -6222,7 +6236,7 @@ system Unconstructible {
   "loom.union-read-undiscriminated": repoOnly(`    error NotFound { resource: string }
     aggregate Order has crud {
       code: string
-      operation probe(): Order or NotFound { return NotFound { resource: code } }
+      operation probe(): Order or NotFound { fail NotFound { resource: code } }
       operation touch() {
         let r = probe()
         code := r.code
@@ -6716,7 +6730,7 @@ system S {
   "loom.workflow-mutation-result-unmatched": repoOnly(`    error Held { reason: string }
     aggregate Order has crud {
       name: string
-      operation hold(): string or Held { name := "held"  return Held { reason: name } }
+      operation hold(): string or Held { name := "held"  fail Held { reason: name } }
     }
     workflow W {
       create(oid: Order id) {

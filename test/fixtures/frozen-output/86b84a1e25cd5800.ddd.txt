@@ -250,7 +250,7 @@ system DevPlatform {
                 // async-actions-and-effects.md).  Always returns the error
                 // variant here; the success arm rides the declared union type.
                 operation reserve(): Project or ProjectNotFound {
-                    return ProjectNotFound { resource: name }
+                    fail ProjectNotFound { resource: name }
                 }
 
                 entity Pipeline {

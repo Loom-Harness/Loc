@@ -1833,6 +1833,13 @@ function entryErrorTest(er: EntryResult, v = "workflowResult"): string {
     .join(" || ");
 }
 
+/** A payload / error variant's tagged answer: its fields beside `type`.  A
+ *  bound union arm (`NotFound e => { fail e }`) already carries its own `type`
+ *  (the same tag); widened so the spread may restate it. */
+function taggedRecord(tag: string, rendered: string): string {
+  return `{ type: ${JSON.stringify(tag)}, ...(${rendered} as Record<string, unknown>) }`;
+}
+
 /** One answered value, tagged with the declared variant it produces: a scalar
  *  wraps `value`, a payload / error spreads its fields, an aggregate spreads
  *  its wire projection (`toWire`, read after the body's saves), and the
@@ -1849,9 +1856,7 @@ function taggedEntryValue(
       return `{ type: ${tag}, value: ${rendered} }`;
     case "payload":
     case "error":
-      // A bound union arm (`NotFound e => { return e }`) already carries its
-      // own `type` (the same tag); widened so the spread may restate it.
-      return `{ type: ${tag}, ...(${rendered} as Record<string, unknown>) }`;
+      return taggedRecord(leaf.arm.tag, rendered);
     case "aggregate": {
       const repo =
         repoVarByAgg.get(leaf.arm.name) ?? `${DOMAIN_NAMES.ts.stem(plural(leaf.arm.name))}`;
@@ -3876,6 +3881,9 @@ export function honoWorkflowStmtTarget(
   principal = true,
   /** The body's emits that raise their event across orgs (`crossOrgEmits`). */
   crossOrg: ReadonlySet<WorkflowStmtIR> = NO_CROSS_ORG,
+  /** The local the entry point's `T or E` answer is assigned to, which a
+   *  `fail` ahead of the body's own answer assigns before it rolls back. */
+  resultVar = "workflowResult",
 ): LiveWorkflowStmtTarget {
   // Read-repo wiring (domain-services.md rev. 4): a `reading`-tier
   // domain-service call is supplied its repository handle(s) ahead of the user
@@ -4501,6 +4509,12 @@ export function honoWorkflowStmtTarget(
     // `AggregateNotFoundError` arm answers the identical ProblemDetails.
     notFound: (st, indent) => [
       `${indent}throw new ${T.AggregateNotFoundError}(${JSON.stringify(notFoundStmtDetail(st))});`,
+    ],
+    // The entry point declares `resultVar` and catches `__rollback` around its
+    // transaction, exactly as for an error its last statement answers.
+    fail: (st, indent) => [
+      `${indent}${resultVar} = ${taggedRecord(st.variantTag, renderArg(st.value))};`,
+      `${indent}throw __rollback;`,
     ],
     // A held row is re-loaded through `getById` — the write-scope load every
     // op route uses — before the statement mutates or deletes it; a row

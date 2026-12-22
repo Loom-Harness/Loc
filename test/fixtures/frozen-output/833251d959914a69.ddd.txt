@@ -29,7 +29,7 @@ system OpReturnThis {
         }
         operation withdraw(amt: int): Account or Insufficient {
           if amt > balance {
-            return Insufficient { available: balance }
+            fail Insufficient { available: balance }
           }
           balance := balance - amt
           return this

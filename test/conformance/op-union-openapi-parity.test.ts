@@ -45,8 +45,8 @@ system RU {
       aggregate Order {
         code: string
         reserved: bool
-        operation reject(): string or NotFound { return NotFound { resource: code, attemptedCode: code } }
-        operation hold(): string or OutOfStock { return OutOfStock { sku: code } }
+        operation reject(): string or NotFound { fail NotFound { resource: code, attemptedCode: code } }
+        operation hold(): string or OutOfStock { fail OutOfStock { sku: code } }
       }
     }
   }

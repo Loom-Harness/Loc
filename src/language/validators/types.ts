@@ -1623,6 +1623,8 @@ function checkFunctionBlock(
       sawReturn = true;
       const actual = typeOf(stmt.value, blockEnv);
       if (
+        // A `fail` is checked against the declared errors (`fail-statement.ts`).
+        !stmt.fail &&
         declared.kind !== "unknown" &&
         actual.kind !== "unknown" &&
         !isAssignable(actual, declared) &&

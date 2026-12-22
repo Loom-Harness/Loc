@@ -32,7 +32,7 @@ system IfBranches {
 
         operation ship(): Order or AlreadyShipped {
           if status == Shipped {
-            return AlreadyShipped { code: code }
+            fail AlreadyShipped { code: code }
           }
           precondition outOfStock: stock > 0
           stock := stock - 1

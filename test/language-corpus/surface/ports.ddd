@@ -13,7 +13,10 @@ system PortsSurface {
       }
       commandHandler Pay(cmd: PayCharge): ChargeRef or CardDeclined {
         let r = PaymentGateway.charge(token: cmd.token, amount: PaymentGateway.quote(amount: 5))
-        return r
+        match r {
+          ChargeRef c => { return c }
+          CardDeclined d => { fail d }
+        }
       }
     }
   }

@@ -425,7 +425,7 @@ system UR {
       error NotFound { resource: string }
       aggregate Order {
         code: string
-        operation reject(): string or NotFound { return NotFound { resource: code } }
+        operation reject(): string or NotFound { fail NotFound { resource: code } }
       }
     }
   }

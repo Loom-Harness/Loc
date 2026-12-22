@@ -1819,6 +1819,7 @@ function validateWorkflowStatements(
         case "resource-call":
         case "domain-service-call":
         case "not-found":
+        case "fail":
         case "send":
           break;
         default: {
@@ -2341,6 +2342,7 @@ function validateWorkflowStatements(
         // switch is provably exhaustive instead of accidentally total.
         break;
       case "not-found":
+      case "fail":
         // A terminal answer: nothing to resolve, no effect.
         break;
       // A send is the workflow's change: its handler writes.  It is checked in

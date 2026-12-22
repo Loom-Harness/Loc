@@ -555,10 +555,13 @@ export function errorNames(ctx: BoundedContext): Set<string> {
 /** Whether a union result names an `error` variant. */
 export function carriesError(result: TypeRef, errors: ReadonlySet<string>): boolean {
   if (result.alternatives.length === 0) return false;
-  return [result, ...result.alternatives].some((v: TypeRef | TypeAtom) => {
-    const b = v.base as { $type: string; target?: { $refText: string } };
-    return b.$type === "NamedType" && !!b.target && errors.has(b.target.$refText);
-  });
+  return [result, ...result.alternatives].some((v) => isErrorVariant(v, errors));
+}
+
+/** Whether a union variant is an `error` record. */
+export function isErrorVariant(v: TypeRef | TypeAtom, errors: ReadonlySet<string>): boolean {
+  const b = v.base as { $type: string; target?: { $refText: string } };
+  return b.$type === "NamedType" && !!b.target && errors.has(b.target.$refText);
 }
 
 /** The router slot a method + path occupies: every path parameter collapses to

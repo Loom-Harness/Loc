@@ -278,6 +278,9 @@ export function walkWorkflowStmtChildren(s: WorkflowStmtIR, v: WorkflowStmtChild
     case "send":
       for (const f of s.fields) expr?.(f.value);
       break;
+    case "fail":
+      expr?.(s.value);
+      break;
     case "with-org":
       expr?.(s.org);
       for (const st of s.body) wf?.(st);

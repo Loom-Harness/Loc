@@ -31,6 +31,12 @@
  *  key: `<kind>:<name>@<position>` (`expr:undo@body`, `primitive:Tour@body`). */
 export type PostFreezeConstruct =
   | "stmt:withOrg@workflow"
+  /** A `fail` ahead of a handler's or workflow `create`'s own answer (an `if`
+   *  branch, a loop, an arm other statements follow): the body stops there,
+   *  rolls back and answers the error (`isEarlyFail`,
+   *  `src/language/handler-return.ts`).  A `fail` that is the body's last
+   *  answer renders everywhere. */
+  | "stmt:earlyFail@entry"
   /** An aggregate operation raising an event in another org (an `emit`
    *  inside its `with organizationContext.org = …` block): the save checks it
    *  against the partner rows and keeps its org
@@ -201,6 +207,7 @@ export type PostFreezeConstruct =
 /** Every post-freeze construct, in a stable order. */
 export const POST_FREEZE_CONSTRUCTS: readonly PostFreezeConstruct[] = [
   "stmt:withOrg@workflow",
+  "stmt:earlyFail@entry",
   "stmt:withOrg@operation",
   "read:producerPolicy@projection",
   "aggregate:builtin@context",

@@ -154,6 +154,7 @@ export type DddKeywordNames =
     | "expect"
     | "extends"
     | "extern"
+    | "fail"
     | "false"
     | "favicon"
     | "feliz"
@@ -3721,11 +3722,13 @@ export function isRetrieval(item: unknown): item is Retrieval {
 export interface ReturnStmt extends langium.AstNode {
     readonly $container: ActionDecl | Apply | AsTenantStmt | CommandHandler | Create | Destroy | DomainServiceOperation | ForStmt | FunctionDecl | IfLetStmt | IfStmt | Lambda | MatchStmt | ObserveDecl | OnDecl | Operation | ProjectionOn | QueryHandler | StepStmt | VariantStmtArm | WithStmt | WorkflowCreateDecl;
     readonly $type: 'ReturnStmt';
+    fail: boolean;
     value: Expression;
 }
 
 export const ReturnStmt = {
     $type: 'ReturnStmt',
+    fail: 'fail',
     value: 'value'
 } as const;
 
@@ -8569,6 +8572,11 @@ export class DddAstReflection extends langium.AbstractAstReflection {
         ReturnStmt: {
             name: ReturnStmt.$type,
             properties: {
+                fail: {
+                    name: ReturnStmt.fail,
+                    defaultValue: false,
+                    optional: true
+                },
                 value: {
                     name: ReturnStmt.value
                 }

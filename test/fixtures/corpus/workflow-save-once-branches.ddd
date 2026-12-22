@@ -22,7 +22,7 @@ system WorkflowSaveOnceBranches {
           bal := bal - n
         }
         operation take(n: int): int or Shortfall {
-          if bal < n { return Shortfall { need: n } }
+          if bal < n { fail Shortfall { need: n } }
           bal := bal - n
           return bal
         }

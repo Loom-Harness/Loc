@@ -21,7 +21,7 @@ system WorkflowTxContinuation {
         operation withdraw(amt: int): int or Insufficient {
           balance := balance - amt
           if balance < 0 {
-            return Insufficient { needed: 0 - balance }
+            fail Insufficient { needed: 0 - balance }
           }
           return balance
         }
@@ -41,7 +41,7 @@ system WorkflowTxContinuation {
             int left => { return this }
             Insufficient e => {
               let n = Note.create(text: "declined")
-              return Declined { available: amt - e.needed }
+              fail Declined { available: amt - e.needed }
             }
           }
         }

@@ -48,7 +48,7 @@ export const messages = {
   "loom.workflow-return-not-last#match-arm": (p: { workflow: unknown; create: unknown }) =>
     `Workflow '${p.workflow}': 'return' in '${p.create}' sits inside a 'match' arm.  An arm may ` +
     `end in 'return' only when the 'match' is the body's last statement, every arm ends in ` +
-    `'return' or 'notFound', and the result declares an expected failure ('T or E').  Otherwise ` +
+    `'return', 'fail' or 'notFound', and the result declares an expected failure ('T or E').  Otherwise ` +
     `compute the result with the value form — 'let r = match x { A a => …, B b => … }' — and end ` +
     `the body with 'return r'.`,
   "loom.workflow-return-not-last#arm-local-let": (p: {

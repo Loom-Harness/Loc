@@ -1578,6 +1578,7 @@ function tailBindType(stmt: WorkflowStmtIR): TypeIR | undefined {
     case "if-let":
     case "if":
     case "variant-match":
+    case "fail":
     case "not-found":
     case "op-call":
     case "precondition":

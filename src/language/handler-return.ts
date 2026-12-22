@@ -10,30 +10,62 @@
 //   }
 //
 // as the body's last statement.  The `else` cannot fall through (it ends in
-// `notFound`), so the shape is a guard: the lookup binds `o` or answers the
-// 404, and the handler then answers `o`.  Lowering reads it exactly that way
+// `notFound` or `fail`), so the shape is a guard: the lookup binds `o` or
+// answers the 404 (the declared error), and the handler then answers `o`.  Lowering reads it exactly that way
 // (`lowerHandlerBody`), and the validator refuses every other placement
 // (`loom.handler-return-not-last`) — a `return` anywhere else would not stop
 // the statements after it.
+//
+// A `fail` does stop them: it rolls the body back, so it may stand in any
+// block (`isEarlyFail`).  Only a `fail` in one of the positions above is the
+// body's own answer.
 
 import { type AstNode, AstUtils } from "langium";
 import {
   type IfLetStmt,
+  isCommandHandler,
   isIfLetStmt,
   isLambda,
   isLetStmt,
   isMatchStmt,
   isNameRef,
   isNotFoundStmt,
+  isQueryHandler,
   isReturnStmt,
+  isWorkflowCreateDecl,
   type MatchStmt,
   type ReturnStmt,
   type Statement,
 } from "./generated/ast.js";
 
+/** A `fail <Error>` / `fail v` statement: a `ReturnStmt` answering a declared
+ *  error. */
+export function isFail(s: AstNode | undefined): s is ReturnStmt {
+  return isReturnStmt(s) && s.fail;
+}
+
+/** The body of the workflow `create` or handler `node` sits in. */
+function entryBodyOf(node: AstNode): readonly Statement[] | undefined {
+  for (let c = node.$container; c; c = c.$container) {
+    if (isWorkflowCreateDecl(c) || isCommandHandler(c) || isQueryHandler(c)) return c.body;
+    if (isLambda(c)) return undefined;
+  }
+  return undefined;
+}
+
+/** True for a `fail` that ends the body ahead of the body's own answer: any
+ *  one that is neither the body's last statement nor the tail of a terminal
+ *  `match` arm (`terminalMatchReturns`). */
+export function isEarlyFail(s: Statement): boolean {
+  if (!isFail(s)) return false;
+  const body = entryBodyOf(s);
+  if (!body || body.at(-1) === s) return false;
+  return !terminalMatchReturns(body)?.returns.includes(s);
+}
+
 /** The guard a handler body ends in, when it does: its last statement is an
  *  `if let` whose then-branch is exactly `return <expr>` and whose `else` ends
- *  in `notFound`. */
+ *  in `notFound` or `fail`. */
 export function handlerReturnGuard(
   body: readonly Statement[],
 ): { ifLet: IfLetStmt; ret: ReturnStmt } | undefined {
@@ -42,12 +74,12 @@ export function handlerReturnGuard(
   const ret = last.thenBody[0];
   if (last.thenBody.length !== 1 || !isReturnStmt(ret)) return undefined;
   const elseLast = last.elseBody[last.elseBody.length - 1];
-  if (!isNotFoundStmt(elseLast)) return undefined;
+  if (!isNotFoundStmt(elseLast) && !isFail(elseLast)) return undefined;
   return { ifLet: last, ret };
 }
 
-/** The `return` statements a handler body may hold: its last top-level
- *  statement, or the return of a trailing {@link handlerReturnGuard}. */
+/** The `return` / `fail` statements a handler body may answer with: its last
+ *  top-level statement, or the return of a trailing {@link handlerReturnGuard}. */
 export function allowedHandlerReturns(body: readonly Statement[]): Set<ReturnStmt> {
   const out = new Set<ReturnStmt>();
   const last = body[body.length - 1];

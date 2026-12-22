@@ -19,7 +19,7 @@ system Demo {
       aggregate Order has crud {
         customerId: string
         operation reserve(): Order or OrderMissing {
-          return OrderMissing { missingRef: customerId }
+          fail OrderMissing { missingRef: customerId }
         }
       }
     }
@@ -137,7 +137,7 @@ system Demo {
       aggregate Order has crud {
         code: string
         operation confirm(note: string): Order or Rejected or Blocked {
-          return Rejected { reason: note }
+          fail Rejected { reason: note }
         }
       }
     }

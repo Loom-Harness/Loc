@@ -14,7 +14,7 @@ system SendRoutes {
         operation settle(): int or Unsettled {
           paid := paid + 1
           if paid > 2 {
-            return Unsettled { code: code }
+            fail Unsettled { code: code }
           }
           return paid
         }
@@ -31,7 +31,7 @@ system SendRoutes {
       commandHandler PayOrderHandler(cmd: PayOrder): int or Unsettled {
         let o = Order.get(cmd.id)
         let r = o.settle()
-        match r { int v => { return v }  Unsettled v => { return v } }
+        match r { int v => { return v }  Unsettled v => { fail v } }
       }
 
       query GetOrderCarrier { id: Order id  prefix: string }

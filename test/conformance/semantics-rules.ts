@@ -595,7 +595,7 @@ export const SEMANTICS_RULES: readonly SemanticsRule[] = [
     id: "RS-19",
     title: "A declared `error` variant's fields ride the problem body",
     trigger:
-      "an operation returning `T or <Error>` (payloads.md) whose error variant is selected — e.g. `operation reject(): string or NotFound { return NotFound { resource: code } }`",
+      "an operation returning `T or <Error>` (payloads.md) whose error variant is selected — e.g. `operation reject(): string or NotFound { fail NotFound { resource: code } }`",
     observable:
       'the RFC 7807 response carries the error payload\'s DECLARED FIELDS as extension members alongside type/title/status/detail — `NotFound { resource: string }` puts `"resource": "OR1"` on the body. The emitted OpenAPI for the union already declares them, so omitting them is a spec violation as well as a wire divergence.',
     // Java emitted the arm's status, title, type and detail and then dropped the

@@ -14,7 +14,7 @@ system Carting {
           itemCount := itemCount + 1
         }
         operation tryClose(): Cart or AlreadyClosed {
-          return AlreadyClosed { message: "closed" }
+          fail AlreadyClosed { message: "closed" }
         }
         operation bumpOrClose(): Cart or AlreadyClosed {
           itemCount := itemCount + 1

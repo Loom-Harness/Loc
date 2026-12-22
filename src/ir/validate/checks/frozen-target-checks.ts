@@ -62,6 +62,7 @@ import type {
   ExprIR,
   SystemIR,
   UiIR,
+  WorkflowStmtIR,
 } from "../../types/loom-ir.js";
 import { bytesType } from "../../util/bytes-type.js";
 import { contextDatabase, databasesOf } from "../../util/databases.js";
@@ -338,6 +339,33 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
         }
       }
       return uses;
+    },
+  },
+  "stmt:earlyFail@entry": {
+    label: "a `fail` before a body's last statement",
+    backend: (ctx) => {
+      const failsEarly = (body: readonly WorkflowStmtIR[]): boolean => {
+        let found = false;
+        for (const top of body)
+          walkWorkflowStmtsDeep(top, (st) => {
+            if (st.kind === "fail") found = true;
+          });
+        return found;
+      };
+      return [
+        ...[...(ctx.commandHandlers ?? []), ...(ctx.queryHandlers ?? [])]
+          .filter((h) => failsEarly(h.statements))
+          .map((h) => ({
+            what: `handler '${ctx.name}.${h.name}'`,
+            source: `${ctx.name}/handler/${h.name}`,
+          })),
+        ...ctx.workflows
+          .filter((wf) => wf.creates.some((c) => failsEarly(c.statements)))
+          .map((wf) => ({
+            what: `workflow '${ctx.name}.${wf.name}'`,
+            source: `${ctx.name}/workflow/${wf.name}`,
+          })),
+      ];
     },
   },
   "stmt:withOrg@operation": {

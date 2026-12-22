@@ -102,6 +102,7 @@ export function handlerReadAggregates(statements: WorkflowStmtIR[]): string[] {
         case "repo-delete":
         case "resource-call":
         case "domain-service-call":
+        case "fail":
         case "not-found":
         case "for-each":
         case "if":

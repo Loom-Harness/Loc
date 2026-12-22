@@ -68,7 +68,7 @@ ${armsAndElse}
 
 const AGGS = new Set(["Order"]);
 const RESERVE =
-  "operation reserve(): Order or OrderMissing { return OrderMissing { missingRef: customerId } }";
+  "operation reserve(): Order or OrderMissing { fail OrderMissing { missingRef: customerId } }";
 
 describe("classifyFelizAsyncEffect (M-T6.15 + harder shapes)", () => {
   it("accepts the v1 shape — 0-arg instance op, one aggregate SUCCESS arm + else", async () => {
@@ -111,7 +111,7 @@ describe("classifyFelizAsyncEffect (M-T6.15 + harder shapes)", () => {
   it("accepts an op with params (a non-0-arg awaited call) — args are captured", async () => {
     const { vm, apiParamNames } = await variantMatch(
       sys(
-        "operation reserve(note: string): Order or OrderMissing { return OrderMissing { missingRef: note } }",
+        "operation reserve(note: string): Order or OrderMissing { fail OrderMissing { missingRef: note } }",
         '          Order o => { draftName := o.customerId }\n          else    => { draftName := "x" }',
         'C.Order.reserve("hi")',
       ),

@@ -1,0 +1,9 @@
+{
+  "title": "`fail <Error>` stops a handler or workflow body and rolls it back",
+  "doc": "workflow",
+  "backends": ["node"],
+  "frozenRefused": ["dotnet", "java", "python", "vanilla"],
+  "apiCaller": {
+    "unattributed": ["api.move.run (no such aggregate)"]
+  }
+}

@@ -61,7 +61,7 @@ system PySales {
         }
 
         operation reserve(): Order or NotFound {
-          return NotFound { resource: "order" }
+          fail NotFound { resource: "order" }
         }
 
         operation confirm() {

@@ -1702,6 +1702,7 @@ function entryHandlerBody(
           undefined,
           principal,
           crossOrg,
+          "handlerResult",
         ),
       ),
     ),

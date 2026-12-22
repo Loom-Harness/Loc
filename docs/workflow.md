@@ -78,6 +78,7 @@ context Sales {
 | `if let x = Agg.find(<Criterion>) { ... } else { ... }` / `if let x = Agg.findBy(<col>: v, ...) { ... }` / `if let x = Agg.find(id) { ... }` / `if let x = y { ... }` | Look up a **single** aggregate by criterion (the shared `findAllBy<Criterion>` retrieval, capped at one row), by a declared `unique (…)` key (`findBy`), by id (`findById`) — or narrow an optional binding `y` already in scope (no second read).  `x` is bound (non-null) only in the then-branch; `else` runs on no match.  `else` is optional. |
 | `if cond { ... } else if cond { ... } else { ... }` | Branch on a boolean.  Each branch is its own scope; the rows the taken branch changes (its own bindings and the ones declared before the `if`) are written at the workflow's one write point, and a row it leaves alone is not written.  `else` is optional. |
 | `notFound` / `notFound "detail"` | End the body with the standard ProblemDetails 404 — the same response a `get` miss produces.  Workflow / handler bodies only (`loom.not-found-placement`), last in its block (`loom.not-found-unreachable`).  The canonical home is the `else` of an `if let`; see below. |
+| `fail <Error> { … }` / `fail v` | Answer a declared error of the `create`'s `T or E` result (or the handler's) and roll the whole body back; it ends the body wherever it stands ([reference](language-reference/06-behavior-and-statements.md#fail--the-declared-error)). |
 | `name.opName(args)` | Invoke a public operation on a let-bound aggregate.  The op's own preconditions / invariants run inside that call. |
 | `let x = expr` | Plain expression binding. |
 | `emit EventName { field: expr, ... }` | Workflow-level event.  Event must be declared in the same context.  A durable one writes its outbox rows in the workflow's commit; the rest drain through `IDomainEventDispatcher` after it. |
@@ -463,7 +464,8 @@ error answer rolls the WHOLE command back — every save, the saga row, the
 error arm's own writes, every event.  That needs one transaction, so such a
 workflow is declared `transactional` (`loom.workflow-implicit-transaction`
 otherwise).  The body answers from a tail `return`
-or from the `return` ending each arm of its terminal `match`:
+or from the `return` / `fail` ending each arm of its terminal `match`; a
+`fail` anywhere else stops the body there:
 
 ```ddd
 workflow Pay transactional {
@@ -472,7 +474,7 @@ workflow Pay transactional {
     let r = a.withdraw(amt)
     match r {
       int left => { return Receipt { left: left } }
-      Insufficient e => { return PaymentDeclined { available: amt - e.needed } }
+      Insufficient e => { fail PaymentDeclined { available: amt - e.needed } }
     }
   }
 }

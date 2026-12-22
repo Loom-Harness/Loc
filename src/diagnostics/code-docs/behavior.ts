@@ -28,6 +28,9 @@ export const anchors: Readonly<Record<string, string>> = {
   "loom.can-operation": "05-expressions.md#can--the-permission-query",
   "loom.can-args": "05-expressions.md#can--the-permission-query",
   "loom.handler-duplicate": "03-domain-modeling.md#commandhandler--queryhandler",
+  "loom.fail-not-error": "06-behavior-and-statements.md#fail--the-declared-error",
+  "loom.fail-undeclared": "06-behavior-and-statements.md#fail--the-declared-error",
+  "loom.fail-unreachable": "06-behavior-and-statements.md#fail--the-declared-error",
   "loom.handler-return-untyped":
     "06-behavior-and-statements.md#handler-bodies--commandhandler--queryhandler",
   "loom.handler-return-not-last":

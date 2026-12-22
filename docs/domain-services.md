@@ -57,7 +57,7 @@ context Banking {
     // mutating — mutates the PASSED-IN aggregates via their own ops
     operation run(src: Account, dst: Account, amount: Money): Money or InsufficientFunds {
       if (src.balance.amount < amount.amount) {
-        return InsufficientFunds { account: src.id, shortfall: amount }
+        fail InsufficientFunds { account: src.id, shortfall: amount }
       }
       src.withdraw(amount)
       dst.deposit(amount)

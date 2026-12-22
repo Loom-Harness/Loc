@@ -109,7 +109,7 @@ describe("api-surface — resolved error statuses", () => {
         code: string
         create(code: string) { code := code }
         operation reserve(): Order or OutOfStock {
-          return OutOfStock { sku: code }
+          fail OutOfStock { sku: code }
         }
       }
     `,

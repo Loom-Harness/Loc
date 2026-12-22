@@ -94,7 +94,7 @@ describe("pages(of: [Api])", () => {
       )
       .replace(
         "operation ship(carrier: string) { }",
-        "operation ship(carrier: string): Order or Rejected { return Rejected { reason: carrier } }",
+        "operation ship(carrier: string): Order or Rejected { fail Rejected { reason: carrier } }",
       );
     const { model } = await parseString(src);
     const sys = model.members.find((m) => m.$type === "System") as { members: { $type: string }[] };
