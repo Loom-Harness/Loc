@@ -1,5 +1,14 @@
 {
   "title": "A row read with `ignoring tenantOwned` is written only inside its own tenant's block; another org's block refuses and writes nothing",
   "doc": "tenancy",
-  "backends": "ALL"
+  "backends": [
+    "node"
+  ],
+  "note": "the frozen backends refuse the `with` blocks with `loom.target-frozen-unsupported`",
+  "frozenRefused": [
+    "dotnet",
+    "java",
+    "python",
+    "vanilla"
+  ]
 }

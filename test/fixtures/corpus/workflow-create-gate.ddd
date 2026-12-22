@@ -33,7 +33,7 @@ system WorkflowCreateGate {
       }
       // The workflow's own gate admits the clerk; the create's still refuses.
       workflow Both {
-        create(title: string) requires currentUser.role == clerk {
+        create(title: string) requires currentUser.id == "carl" {
           let g = Grant.create(title: title)
         }
       }
