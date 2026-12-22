@@ -128,6 +128,7 @@ import {
   workflowRouteErrorStatuses,
   workflowWritePoint,
 } from "../../../ir/plan/index.js";
+import { aggregateWireMasked } from "../../../ir/plan/mask-points.js";
 import { workflowInstanceRouteStatuses } from "../../../ir/plan/read-route-status.js";
 import {
   referencedDeleteAnswer,
@@ -1572,7 +1573,7 @@ function emitWorkflowRoute(
   const resultAssign = (ind: string): string[] =>
     er
       ? [
-          ...entryResultLines(er, renderValue, repoVarByAgg, selfRow, ind),
+          ...entryResultLines(er, renderValue, repoVarByAgg, selfRow, ind, maskedAggregates(ctx)),
           // An error rolls the whole command back: leave the transaction by
           // throwing the request's rollback marker.
           `${ind}if (${entryErrorTest(er)}) throw __rollback;`,
@@ -1847,6 +1848,7 @@ function taggedEntryValue(
   rendered: string,
   repoVarByAgg: ReadonlyMap<string, string>,
   selfRow: string,
+  masked: ReadonlySet<string>,
 ): string {
   const tag = JSON.stringify(leaf.arm.tag);
   switch (leaf.arm.kind) {
@@ -1864,11 +1866,22 @@ function taggedEntryValue(
       // the save advanced to, which the in-memory aggregate does not.  The id
       // is re-branded: a bound union arm of an operation's result carries the
       // aggregate's wire projection, whose id is a plain string.
-      return `{ type: ${tag}, ...(${repo}.toWire(await ${repo}.getById(${T.Ids}.${leaf.arm.name}Id(String(${rendered}.id)))) as Record<string, unknown>) }`;
+      // It is the response body, so a masked aggregate goes out redacted for
+      // the ambient caller.
+      const read = `await ${repo}.getById(${T.Ids}.${leaf.arm.name}Id(String(${rendered}.id)))`;
+      const wire = masked.has(leaf.arm.name)
+        ? `${repo}.toWireMasked(${read}, ${TS.requireCurrentUser}())`
+        : `${repo}.toWire(${read})`;
+      return `{ type: ${tag}, ...(${wire} as Record<string, unknown>) }`;
     }
     case "workflow":
       return `{ type: ${tag}, ...(${selfRow} as Record<string, unknown>) }`;
   }
+}
+
+/** The aggregates of `ctx` whose response wire redacts. */
+export function maskedAggregates(ctx: BoundedContextIR): ReadonlySet<string> {
+  return new Set(ctx.aggregates.filter(aggregateWireMasked).map((a) => a.name));
 }
 
 /** Assign `workflowResult` from an expected-failure result's leaves: the tail
@@ -1881,10 +1894,12 @@ export function entryResultLines(
   repoVarByAgg: ReadonlyMap<string, string>,
   selfRow: string,
   ind: string,
+  /** The aggregates whose wire carries a mask (`aggregateWireMasked`). */
+  masked: ReadonlySet<string>,
   target = "workflowResult",
 ): string[] {
   const assign = (leaf: EntryResultLeaf, pad: string) =>
-    `${pad}${target} = ${taggedEntryValue(leaf, render(leaf.value), repoVarByAgg, selfRow)};`;
+    `${pad}${target} = ${taggedEntryValue(leaf, render(leaf.value), repoVarByAgg, selfRow, masked)};`;
   const m = er.match;
   if (answersPerArm(er)) {
     // A predicate `match`: the first true condition answers its own variant.
