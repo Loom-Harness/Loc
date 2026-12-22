@@ -19,10 +19,10 @@ import { builtinDecl, builtinEnumsDeclaring } from "../builtin-libraries.js";
 import { headerCalls } from "../decl-header.js";
 import type {
   Aggregate,
-  Component,
   Api,
   BoundedContext,
   CommandHandler,
+  Component,
   Criterion,
   DomainService,
   EntityPart,
@@ -47,10 +47,10 @@ import type {
 } from "../generated/ast.js";
 import {
   isAggregate,
-  isComponent,
   isApi,
   isBoundedContext,
   isCommandHandler,
+  isComponent,
   isCriterion,
   isDomainService,
   isEntityPart,
