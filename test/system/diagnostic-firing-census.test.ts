@@ -1734,6 +1734,18 @@ system S {
   deployable api { platform: node contexts: [C] dataSources: [st] serves: Api port: 3000 }
   deployable web { platform: web design: mantine targets: api ui: WebApp { C: api } port: 3001 }
 }`,
+  // A service calling the operation of an aggregate it was handed.
+  "loom.domain-service-changes-aggregate": `
+system R {
+  subdomain S {
+    context C {
+      aggregate Account { balance: int  operation withdraw(n: int) { balance := balance - n } }
+      domainService Transfer {
+        operation run(src: Account, dst: Account, n: int) { src.withdraw(n) }
+      }
+    }
+  }
+}`,
   // A domainService's `reading` tier is scoped to its OWN context: a body
   // naming another context's repository never lowers to a `repo-read`, so all
   // five backends render the unresolved receiver verbatim.
@@ -2102,8 +2114,6 @@ system S {
   }
 }`,
 
-  // A `let`-bound mutating domain-service call in a workflow an elixir
-  // deployable emits.
   // A query handler sending mail: every read repeats it.
   "loom.effect-in-query": `
 system S {
@@ -2137,31 +2147,6 @@ system S {
   resource st { for: Billing, kind: state, use: pg }
   resource mail { for: Billing, kind: mailer, use: box }
   deployable d { platform: node, contexts: [Billing], dataSources: [st, mail], serves: A, port: 4000 }
-}`,
-  "loom.elixir-bound-mutating-call-unsupported": `
-system P {
-  subdomain D { context C has handlers {
-    aggregate Order has crud {
-      code: string
-      operation touch() { code := "t" }
-    }
-    domainService Touch {
-      operation run(o: Order): int {
-        o.touch()
-        return 1
-      }
-    }
-    workflow W {
-      create(oid: Order id) {
-        let o = Order.get(oid)
-        let n = Touch.run(o)
-      }
-    }
-  } }
-  storage pg { type: postgres }
-  resource st { for: C, kind: state, use: pg }
-  deployable api { platform: elixir design: coreComponents contexts: [C] dataSources: [st] port: 4000   serves: none
-}
 }`,
   // F-009: under the RECOMMENDED `denyByDefault`, the synthesised
   // `GET /api/secrets/{id}` carries no gate on any backend and nothing said
@@ -6625,6 +6610,22 @@ system S {
         return 1
       }
       policy { write Org requires currentUser.role == "admin" }
+    }
+  }
+}`,
+  // A workflow calling an operation of an aggregate itself instead of sending
+  // the command whose handler does.
+  "loom.workflow-changes-aggregate": `
+system R {
+  subdomain S {
+    context C has handlers {
+      aggregate Order has crud { open: bool  operation close() { open := false } }
+      workflow Finish {
+        create(id: Order id) {
+          let o = Order.get(id)
+          o.close()
+        }
+      }
     }
   }
 }`,

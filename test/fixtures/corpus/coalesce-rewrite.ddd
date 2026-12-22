@@ -1,14 +1,13 @@
 // shape: a `??` that an emitter REWRITES before rendering it.
 //
-// A mutating domain-service op is inlined into the workflow that calls it
-// (Elixir rebinds the mutated aggregate in the workflow's `with` chain), and
-// inlining substitutes the op's params with the call's arguments through
-// `mapExprChildren`.  `label ?? "untagged"` is a `coalesce` node, so it is
-// carried through that rewrite as one and renders as the host's own
-// coalesce — the left operand evaluated once, on every backend.
+// A workflow body rewrites the arguments of the operations it calls (Elixir
+// threads them through the workflow's `with` chain).  `label ?? "untagged"` is
+// a `coalesce` node, so it is carried through that rewrite as one and renders
+// as the host's own coalesce — the left operand evaluated once, on every
+// backend.
 //
 // The `test e2e` block is the wire proof of the values: an absent label falls
-// back, a present one is kept, through the inlined path and through a plain
+// back, a present one is kept, through a workflow and through a plain
 // operation.  The single evaluation itself has no wire effect (the left is a
 // pure read); test/generator/_expr/coalesce-node.test.ts pins it.
 system CoalesceRewrite {
@@ -27,18 +26,10 @@ system CoalesceRewrite {
         }
       }
 
-      // The mutating tier: the op's `label` param is substituted by the
-      // workflow's argument wherever the op is inlined.
-      domainService Tagging {
-        operation markNote(n: Note, value: string?) {
-          n.mark(value ?? "untagged")
-        }
-      }
-
       workflow TagNote transactional {
         create(note: Note id, label: string?) {
           let n = Note.get(note)
-          Tagging.markNote(n, label)
+          n.mark(label ?? "untagged")
         }
       }
     }

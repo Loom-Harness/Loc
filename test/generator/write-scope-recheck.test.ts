@@ -57,15 +57,6 @@ system F3 {
           for t in rows { t.rename(n) }
         }
       }
-      domainService Bump {
-        operation run(l: Ledger) { l.touch() }
-      }
-      workflow bumpLedgers transactional {
-        create() {
-          let rows = Ledger.all(AnyLedger, page: { offset: 0, limit: 50 })
-          for l in rows { Bump.run(l) }
-        }
-      }
       workflow purgeLedgers transactional {
         create() {
           let rows = Ledger.all(AnyLedger, page: { offset: 0, limit: 50 })
@@ -113,15 +104,12 @@ describe("write-scope guards — derived from the body's mutate / delete effects
     ]);
   });
 
-  it("guards a row a `mutating` domain service writes, and a row the body removes", async () => {
+  it("guards a row the body removes", async () => {
     const ctx = await contextOf("node");
-    for (const name of ["bumpLedgers", "purgeLedgers"]) {
-      const wf = ctx.workflows.find((w) => w.name === name)!;
-      expect(
-        bodyWriteScopeGuards(wf.statements, writeScopeContext(wf.statements, ctx)),
-        name,
-      ).toEqual([{ name: "l", aggName: "Ledger", repoName: "Ledgers" }]);
-    }
+    const wf = ctx.workflows.find((w) => w.name === "purgeLedgers")!;
+    expect(bodyWriteScopeGuards(wf.statements, writeScopeContext(wf.statements, ctx))).toEqual([
+      { name: "l", aggName: "Ledger", repoName: "Ledgers" },
+    ]);
   });
 
   it("exempts a row the body created", async () => {
@@ -187,15 +175,8 @@ function guardsBefore(text: string, guard: string, mutation: string): boolean {
 }
 
 describe("node (Hono)", () => {
-  it("re-checks before a mutating service call and before a removal", async () => {
+  it("re-checks before a removal", async () => {
     const text = await fileEnding("node", "host/workflows.ts");
-    expect(
-      guardsBefore(
-        slice(text, '"/bump_ledgers"', '"/purge_ledgers"'),
-        "await ledgers.getById(l.id);",
-        "Bump.run(",
-      ),
-    ).toBe(true);
     expect(
       guardsBefore(
         slice(text, '"/purge_ledgers"', "app.onError"),
@@ -217,7 +198,7 @@ describe("node (Hono)", () => {
   it("leaves a created row and an unnarrowed aggregate alone", async () => {
     const text = await fileEnding("node", "host/workflows.ts");
     expect(slice(text, '"/open_ledger"', '"/rename_tags"')).not.toContain("getById");
-    expect(slice(text, '"/rename_tags"', '"/bump_ledgers"')).not.toContain("getById");
+    expect(slice(text, '"/rename_tags"', '"/purge_ledgers"')).not.toContain("getById");
   });
   it("a command handler re-checks inside a transaction", async () => {
     const h = await fileEnding("node", "books-api/routes.ts");

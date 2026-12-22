@@ -117,15 +117,6 @@ system DomainSvc {
         }
       }
 
-      // ── mutating tier ── mutates the passed-in Account args via their own ops;
-      // MoveMoney loads them, this transfers, the workflow persists at exit.
-      domainService Transfer {
-        operation run(source: Account, dest: Account, amount: Money) {
-          source.withdraw(amount)
-          dest.deposit(amount)
-        }
-      }
-
       workflow RegisterAccount transactional {
         create(holder: string, balance: Money) {
           precondition Registration.isHolderFree(holder)
@@ -142,7 +133,8 @@ system DomainSvc {
           // never changes what this workflow does; the point is that the call
           // is EMITTED, and compiles.
           precondition s.tier(money("0")) != ""
-          Transfer.run(s, d, amount)
+          s.withdraw(amount)
+          d.deposit(amount)
         }
       }
     }

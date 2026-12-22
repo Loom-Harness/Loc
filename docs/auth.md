@@ -1183,7 +1183,7 @@ policy {
 **Every mutation re-checks the write scope, whatever loaded the row.** A workflow
 command or `commandHandler` can hold a row no write-scope load produced — one
 `<Agg>.all(<criterion>)` returned, a `find`, a loop variable. Before such a body
-mutates (an operation call, a `mutating` domain-service call) or removes a row it
+mutates (an operation call) or removes a row it
 holds, it re-loads that row through the same write-scope load the op route uses.
 A row outside the caller's write scope — `deny write` — fails the **whole** body with the op route's 404, and the body runs
 in one transaction, so the rows it already changed roll back. Rows are never

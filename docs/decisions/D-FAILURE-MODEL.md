@@ -49,9 +49,8 @@ rollback-only, since its loaded aggregate is a managed entity); the
 behavioural leg.
 
 A workflow / handler body that binds a MUTATING call whose result has an
-`error` variant (`let r = a.withdraw(x)`, or `let r = Transfer.run(…)` over a
-`mutating` domain service) holds a tentative change, so the same rule applies
-inside the body: the body must `match r`
+`error` variant (`let r = a.withdraw(x)`) holds a tentative change, so the same
+rule applies inside the body: the body must `match r`
 (`loom.workflow-mutation-result-unmatched`), each non-error arm saves the
 mutated aggregate at its end and publishes what it drained, and an error arm
 saves nothing for it — its change and its events are dropped. On EF Core and
@@ -60,8 +59,7 @@ detaches it through the repository's `Discard` / `discard`; node and python
 write only on a save. An `else` arm that covers both a success and an error
 variant is refused, and so is any other change to the same aggregate in that
 body. A bound mutating call whose result has no `error` variant is saved at the
-body's exit, exactly like the call statement. Phoenix refuses the bound form
-(`loom.elixir-bound-mutating-call-unsupported`).
+body's exit, exactly like the call statement.
 
 ```ddd
 workflow Pay {

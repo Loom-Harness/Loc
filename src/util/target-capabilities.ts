@@ -203,9 +203,6 @@ export type BackendConstruct =
   | "emit:masked-value@channel-event"
   /** A unique key over a `mask unless` field. */
   | "unique:masked-field@aggregate"
-  /** `let r = <agg>.<op>(…)` / `let r = <Service>.<op>(…)` — a mutating call
-   *  whose result is bound — in a workflow or handler body. */
-  | "call:bound-mutating@entry-body"
   /** A routed workflow `create` or handler answering an expected failure
    *  (`T or E`), or a workflow `create` answering the workflow itself. */
   | "return:expected-failure@entry-point"
@@ -292,7 +289,6 @@ export const BACKEND_CONSTRUCTS: readonly BackendConstruct[] = [
   "invariant:nested-valueobject@valueobject",
   "emit:masked-value@channel-event",
   "unique:masked-field@aggregate",
-  "call:bound-mutating@entry-body",
   "return:expected-failure@entry-point",
   "stmt:match-arm-shape@body",
   "invariant:unvalidated-shape@aggregate",
@@ -708,7 +704,6 @@ const COMMON_PAIRS: Pick<
  *  value-returning method, and an entry point as one transaction, renders. */
 const METHOD_BODY_ROWS: Pick<
   Record<BackendConstruct, CapabilityVerdict>,
-  | "call:bound-mutating@entry-body"
   | "return:expected-failure@entry-point"
   | "stmt:match-arm-shape@body"
   | "invariant:unvalidated-shape@aggregate"
@@ -720,7 +715,6 @@ const METHOD_BODY_ROWS: Pick<
   | "names:python-wire-model@valueobject"
   | "names:java-library-type@aggregate"
 > = {
-  "call:bound-mutating@entry-body": SUPPORTED,
   "return:expected-failure@entry-point": SUPPORTED,
   "stmt:match-arm-shape@body": SUPPORTED,
   "invariant:unvalidated-shape@aggregate": SUPPORTED,
@@ -912,9 +906,6 @@ export const TARGET_CAPABILITIES: Readonly<Record<Platform, TargetCapabilityTabl
       // The changeset casts the nested value object inline and never runs its
       // invariant.
       "invariant:nested-valueobject@valueobject": refused("feature-composition-broken"),
-      // A `mutating` domain service is inlined clause by clause, which
-      // computes no value to bind.
-      "call:bound-mutating@entry-body": owned("loom.elixir-bound-mutating-call-unsupported"),
       "return:expected-failure@entry-point": SUPPORTED,
       // An Elixir body has no early exit, guards hoist into a leading
       // `with` chain, and the success value travels bare in `{:ok, value}`.

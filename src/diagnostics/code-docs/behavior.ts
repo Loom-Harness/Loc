@@ -65,6 +65,8 @@ export const anchors: Readonly<Record<string, string>> = {
     "23-domain-services-and-seeds.md#the-no-infra-contract-phase-⑦-ir-validator",
   "loom.domain-service-no-emit":
     "23-domain-services-and-seeds.md#the-no-infra-contract-phase-⑦-ir-validator",
+  "loom.domain-service-changes-aggregate":
+    "23-domain-services-and-seeds.md#the-no-infra-contract-phase-⑦-ir-validator",
   "loom.domain-service-no-mutation":
     "23-domain-services-and-seeds.md#the-no-infra-contract-phase-⑦-ir-validator",
   "loom.domain-service-no-workflow-start":

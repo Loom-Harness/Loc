@@ -103,16 +103,11 @@
       "src/generator/dotnet/emit/domain-service.ts": "919a16ad7c6e0228867194e3c3a6d0c687e6d016f7c461bbbd9f09ac0ae29dc9",
       "src/generator/dotnet/emit/program.ts": "7953fb05f8a2afe67c6a673e842aa061dce464b85758bc5175968a9d0fcc2f5c",
       "src/generator/dotnet/explicit-handlers-emit.ts": "5584c702f846141da8627c9c18d5f25817b0d6ac51965449a0c3f2abb49659f2",
-      "src/generator/dotnet/workflow-emit.ts": "4b69edf392e593598cd45c4a1f4b52b5902356f9fd13d6e3246aeca718eda365",
-      "src/generator/elixir/domain-service-emit.ts": "bb14307b4a84adac2d64ce3440f3667dd9630c5138fe0ca81f76a3d02bd918d2",
-      "src/generator/elixir/vanilla/workflow-execution-emit.ts": "0744a18d658ed5d5bd75359ce719e77bfa49ed6d2ddeac4c56044e5c2e928df1",
       "src/generator/java/emit/domain-service.ts": "18ec27e40b083b2437c416c02bc044560d30b6627eccfb63d00b27c24300ade7",
-      "src/generator/java/emit/workflow.ts": "cc5b16fdbe7b33b521e90b4d802ae2bb8e1481e40f62f37635f3a77be61b2142",
       "src/generator/java/explicit-handlers-emit.ts": "e7e9ff2bac6ddb9911596f12e601d40d540b03e5f573f0399b3890081de2ac8b",
       "src/generator/python/emit/domain-service.ts": "938d4123ef5a5cd84f7cd87ce983f60fbf24cd8356e7844ea664a127b3fc87b4",
       "src/generator/python/explicit-handlers-emit.ts": "a2fbd8a9dbf180087e5ffc422cf4132dcada6a76ef5eb272cc8365f158fa4bf4",
-      "src/generator/python/repository-port-builder.ts": "3ac31d801d472d86d790c1521fc1017a357346057f172d96188d2aef680ed48a",
-      "src/generator/python/workflows-builder.ts": "c7b0189f6af32182a7ab6029e9daa6fc5c8060ac410b54a3ea7870a7ea213255"
+      "src/generator/python/repository-port-builder.ts": "3ac31d801d472d86d790c1521fc1017a357346057f172d96188d2aef680ed48a"
     }
   },
   {
@@ -121,9 +116,22 @@
     "reviewUntil": "2027-01-19",
     "files": {
       "src/generator/dotnet/render-expr.ts": "3a231096f3d2dd8c0a3e5d233e832218c8d57bfb7f64ec96daf879665ebf7dac",
-      "src/generator/elixir/render-expr.ts": "d2235699882829e866650d63ab51142332801fcd7ab4ca9ac26494534e80edb9",
       "src/generator/java/render-expr.ts": "f10038046f26cec75560c06f7606c3e39ab9529ad87ddcc3be050ff4a45f1dc0",
       "src/generator/python/render-expr.ts": "c549aebce7a8311af4089ee5412eef21f38ba24fb655ffb219cb5d3c50e8e283"
+    }
+  },
+  {
+    "kind": "byte-identical",
+    "why": "The mutating domain-service tier is gone from the language (loom.domain-service-changes-aggregate), so the code that rendered it is removed; every remaining model's output is byte-identical (frozen-output locks minted with the compiler before the change).",
+    "reviewUntil": "2027-01-21",
+    "files": {
+      "src/generator/dotnet/workflow-emit.ts": "452e22f6308076bcffba9733a5192f064b6ee5348e2a4353d7584d148ef7566f",
+      "src/generator/elixir/domain-service-emit.ts": "55dbeb3189eb84460c015a7279550660991b9a32bbeca0a4f5a3d402af311355",
+      "src/generator/elixir/render-expr.ts": "0701aaba72d00ad1531cb7295fdeb48671d01fd174d367b7a00b78a065e0f6e4",
+      "src/generator/elixir/vanilla/save-plan.ts": "6d8a5d6323a9334b48f887b94af3d6f019e5f41f8d1122d8e43cb7db8d9579f1",
+      "src/generator/elixir/vanilla/workflow-execution-emit.ts": "975e2a57a046077e7ba0659440d0f1bdd47c8c0336d62eae718952365801e6cd",
+      "src/generator/java/emit/workflow.ts": "3b2f39303d57c9734e3bd528c5ed1b9de3351082cc7e274419d90d47582fc814",
+      "src/generator/python/workflows-builder.ts": "fae724822c7fb2d908c1f8fced32502110db299cc4647c276092a3b10b8d72cd"
     }
   }
 ]

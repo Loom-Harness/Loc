@@ -542,12 +542,10 @@ inside a payload.
 - **A mutation needs a save.**  Every aggregate a body mutates must be one
   the exit save (or a loop's / branch's save) writes.  A mutating call
   written as a statement or bound with `let` to the call itself —
-  `let r = a.withdraw(x)`, or `let r = Transfer.run(src, dst, x)` on a
-  `mutating` domain service — is saved; one nested inside a larger
+  `let r = a.withdraw(x)` — is saved; one nested inside a larger
   expression is not, and is an error, `loom.workflow-mutation-unsaved`.
   The same code refuses a mutation of a local that is neither created nor
-  loaded from a repository, and an aggregate passed to a mutating service
-  as an expression rather than a bound local.
+  loaded from a repository.
 - **A result that can be an error is matched before anything is saved.**
   When the bound call's result has an `error` variant, the change is
   tentative (an operation that answers its error leaves no trace,
@@ -559,8 +557,7 @@ inside a payload.
   node and python write only on a save.  Refused as
   `loom.workflow-mutation-result-unmatched`: a result no `match` reads, an
   `else` arm covering both a success and an error variant, and any other
-  change to the same aggregate in that body.  Elixir refuses the bound
-  form (`loom.elixir-bound-mutating-call-unsupported`).  See
+  change to the same aggregate in that body.  See
   [the language reference](language-reference/13-workflows.md#matching-a-mutating-calls-result)
   for the generated shapes.
 

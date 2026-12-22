@@ -1,6 +1,6 @@
 // shape: a workflow body that changes a row loaded before a branch INSIDE the
-// branch — an `if let` branch, a `match` arm — and through a `mutating`
-// domain service, around ordinary calls on the same row.
+// branch — an `if let` branch, a `match` arm — around ordinary calls on the
+// same row.
 //
 // Every backend runs those calls on the in-memory row and saves it ONCE at the
 // body's exit (RS-20): the version moves by one however many calls ran, and a
@@ -34,13 +34,6 @@ system WorkflowSaveOnceBranches {
       }
       criterion ForAcct(a: Acct id) of Bonus = acct == a
 
-      domainService Transfer {
-        operation run(source: Acct, dest: Acct, n: int) {
-          source.withdraw(n)
-          dest.deposit(n)
-        }
-      }
-
       // The row changes before, inside either branch of, and after an `if let`.
       workflow creditBonus {
         create(a: Acct id) {
@@ -66,14 +59,16 @@ system WorkflowSaveOnceBranches {
         }
       }
 
-      // Two transfers through the service, around inline calls.
+      // Two transfers over the same two rows.
       workflow moveTwice {
         create(a: Acct id, b: Acct id, n: int) {
           let s = Acct.get(a)
           let d = Acct.get(b)
           s.deposit(1)
-          Transfer.run(s, d, n)
-          Transfer.run(s, d, n)
+          s.withdraw(n)
+          d.deposit(n)
+          s.withdraw(n)
+          d.deposit(n)
           d.deposit(1)
         }
       }
@@ -93,7 +88,7 @@ system WorkflowSaveOnceBranches {
     port: 4000
   }
 
-  test e2e "a workflow saves a row once when branches and a service change it" against d {
+  test e2e "a workflow saves a row once when branches change it" against d {
     let x = api.accts.create({ label: "x", bal: 0 })
     let y = api.accts.create({ label: "y", bal: 50 })
     let v0 = api.accts.getById(x).rowVersion
@@ -121,7 +116,7 @@ system WorkflowSaveOnceBranches {
     expect(afterShort.rowVersion).toBe(v0 + 4)
     expect(api.accts.getById(y).bal).toBe(30)
 
-    // The service twice: each row is saved once.
+    // Two transfers: each row is saved once.
     let s = api.accts.create({ label: "s", bal: 10 })
     let d = api.accts.create({ label: "d", bal: 0 })
     let sv0 = api.accts.getById(s).rowVersion

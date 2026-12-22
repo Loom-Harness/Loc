@@ -34,13 +34,6 @@ system WorkflowSaveOnceBranches {
       }
       criterion ForAcct(a: Acct id) of Bonus = acct == a
 
-      domainService Transfer {
-        operation run(source: Acct, dest: Acct, n: int) {
-          source.withdraw(n)
-          dest.deposit(n)
-        }
-      }
-
       // The row changes before, inside either branch of, and after an `if let`.
       workflow creditBonus {
         create(a: Acct id) {
@@ -72,8 +65,10 @@ system WorkflowSaveOnceBranches {
           let s = Acct.get(a)
           let d = Acct.get(b)
           s.deposit(1)
-          Transfer.run(s, d, n)
-          Transfer.run(s, d, n)
+          s.withdraw(n)
+          d.deposit(n)
+          s.withdraw(n)
+          d.deposit(n)
           d.deposit(1)
         }
       }

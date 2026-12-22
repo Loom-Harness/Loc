@@ -682,23 +682,6 @@ system M {
       `valueObject Amount { value: int  invariant value >= 0 }
       valueObject Discount { cap: Amount }
       aggregate Thing has crud { label: string  discount: Discount }`,
-    ), // A mutating call whose `T or E` result is bound with `let` and matched.
-  "call:bound-mutating@entry-body": (platform) =>
-    ledgerWitness(
-      platform,
-      `domainService Move {
-        operation run(a: Account, amt: int): int or Insufficient {
-          let r = a.withdraw(amt)
-          match r { int n => { return n } Insufficient e => { fail e } }
-        }
-      }
-      workflow Pay {
-        create(id: Account id, amt: int) {
-          let a = Account.get(id)
-          let r = Move.run(a, amt)
-          match r { int n => { } Insufficient e => { } }
-        }
-      }`,
     ),
   // A transactional workflow that sends a command (D-WORKFLOW-STEPS).
   "stmt:send@workflow-body": (platform) =>

@@ -4469,16 +4469,10 @@ export function honoWorkflowStmtTarget(
     // Bare resource-op statement (`files.put(k, v)`).  `renderArg` renders
     // the call as `(await files$put(...))`; emit it as a statement.
     resourceCall: (st, indent) => [`${indent}${renderArg(st.call)};`],
-    // Bare `Transfer.run(src, dst, amount)` domain-service call
-    // (domain-services.md rev. 4, the `mutating` tier).  `renderArg` produces
-    // the backend call (read-repo-aware; `(await …)` for a reading service);
-    // emit as a statement (`const r = …` when bound).  The mutated aggregate
-    // args persist via the workflow's exit-saves (`savesAtExit`), emitted after
-    // the body — or, for a guarded result, at the end of the `match` arms
-    // that are not errors.
-    domainServiceCall: (st, indent) => [
-      `${indent}${st.result ? `const ${DOMAIN_NAMES.ts.binding(st.result.name)} = ` : ""}${renderArg(st.call)};`,
-    ],
+    // Bare `Policy.check(order)` domain-service call, run for its guards.
+    // `renderArg` produces the backend call (read-repo-aware; `(await …)` for a
+    // reading service).
+    domainServiceCall: (st, indent) => [`${indent}${renderArg(st.call)};`],
     // The row's trail through the aggregate's history reader — the function
     // the derived history route calls, exported from the aggregate's routes
     // module.  The read gate is a leading `requires` (`applyHandlerReadGates`

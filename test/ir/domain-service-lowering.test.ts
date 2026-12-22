@@ -113,3 +113,24 @@ describe("lowering — domainService", () => {
     expect(read.args.length).toBe(1);
   });
 });
+
+describe("a bare service call in a workflow / handler body", () => {
+  it("lowers to a `domain-service-call` and saves nothing", async () => {
+    const loom = await buildLoomModel(`
+      context Banking {
+        aggregate Account { balance: decimal  operation open() { balance := 0 } }
+        domainService Rules {
+          operation verify(a: Account) { precondition a.balance >= 0 }
+        }
+        commandHandler Check(id: Account id) {
+          let a = Account.get(id)
+          Rules.verify(a)
+        }
+      }
+    `);
+    const handler = allContexts(loom)[0]!.commandHandlers![0]!;
+    expect(handler.statements.map((s) => s.kind)).toEqual(["repo-let", "domain-service-call"]);
+    expect(handler.statements[1]).toMatchObject({ service: "Rules", op: "verify" });
+    expect(handler.savesAtExit).toEqual([]);
+  });
+});

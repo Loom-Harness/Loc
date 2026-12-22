@@ -1,11 +1,10 @@
 // A mutating call bound with `let` in a workflow / handler body.
 //
-// `let r = a.withdraw(x)` lowers to the `op-call` it is, carrying a `result`;
-// `let r = Transfer.run(…)` over a `mutating` service to a
-// `domain-service-call` with one.  A result with no `error` variant is saved at
-// the body's exit like the bare statement.  One WITH an error variant is
-// tentative (D-FAILURE-MODEL): no exit save covers the mutated aggregate; the
-// non-error arms of the `match` over `r` save it and the error arms drop it.
+// `let r = a.withdraw(x)` lowers to the `op-call` it is, carrying a `result`.  A
+// result with no `error` variant is saved at the body's exit like the bare
+// statement.  One WITH an error variant is tentative (D-FAILURE-MODEL): no exit
+// save covers the mutated aggregate; the non-error arms of the `match` over `r`
+// save it and the error arms drop it.
 
 import { describe, expect, it } from "vitest";
 import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
@@ -28,18 +27,6 @@ const SYS = (members: string, platform = "node") => `
             return balance
           }
           operation deposit(amt: int): int { balance := balance + amt  return balance }
-        }
-        domainService Transfer {
-          operation run(src: Account, dst: Account, amount: int): int {
-            src.deposit(0 - amount)
-            dst.deposit(amount)
-            return amount
-          }
-          operation tryRun(src: Account, dst: Account, amount: int): int or Insufficient {
-            src.deposit(0 - amount)
-            dst.deposit(amount)
-            return amount
-          }
         }
         ${members}
       }
@@ -100,6 +87,7 @@ describe("let-bound mutating call — lowering", () => {
       [false, ["a"], []],
       [true, [], ["a"]],
     ]);
+    expect([...discardedAggregates(ctx)]).toStrictEqual(["Account"]);
   });
 
   it("an `else` covering only success variants saves; one covering errors drops", async () => {
@@ -129,43 +117,6 @@ describe("let-bound mutating call — lowering", () => {
     expect(saves(create.savesAtExit)).toStrictEqual(["a"]);
   });
 
-  it("a let-bound mutating service call saves its mutated args at exit", async () => {
-    const ctx = await lowered(
-      SYS(`workflow Move transactional { create(s: Account id, d: Account id, amt: int) {
-        let src = Account.get(s)
-        let dst = Account.get(d)
-        let moved = Transfer.run(src, dst, amt)
-      } }`),
-    );
-    const create = ctx.workflows[0]!.creates[0]!;
-    expect(create.statements[2]).toMatchObject({
-      kind: "domain-service-call",
-      service: "Transfer",
-      op: "run",
-      result: { name: "moved", errorVariants: [] },
-    });
-    expect(saves(create.savesAtExit)).toStrictEqual(["src", "dst"]);
-  });
-
-  it("a guarded service call saves its mutated args in the success arm", async () => {
-    const ctx = await lowered(
-      SYS(`workflow Move { create(s: Account id, d: Account id, amt: int) {
-        let src = Account.get(s)
-        let dst = Account.get(d)
-        let r = Transfer.tryRun(src, dst, amt)
-        match r { int n => { } Insufficient e => { } }
-      } }`),
-    );
-    const create = ctx.workflows[0]!.creates[0]!;
-    expect(saves(create.savesAtExit)).toStrictEqual([]);
-    const m = create.statements[3] as Match;
-    expect(m.arms.map((a) => [saves(a.savesInArm), saves(a.discardsInArm)])).toEqual([
-      [["src", "dst"], []],
-      [[], ["src", "dst"]],
-    ]);
-    expect([...discardedAggregates(ctx)]).toStrictEqual(["Account"]);
-  });
-
   it("a command handler lowers the same way", async () => {
     const ctx = await lowered(
       SYS(`commandHandler Pay(id: Account id, amt: int) {
@@ -182,15 +133,14 @@ describe("let-bound mutating call — lowering", () => {
 });
 
 describe("let-bound mutating call — validation", () => {
-  it("admits a matched guarded call, a plain bound call, and a bound service call", async () => {
+  it("admits a matched guarded call and a plain bound call", async () => {
     expect(await errorCodes(SYS(PAY(`int n => { } Insufficient e => { }`)))).toStrictEqual([]);
     expect(
       await errorCodes(
-        SYS(`workflow Move transactional { create(s: Account id, d: Account id, amt: int) {
-          let src = Account.get(s)
-          let dst = Account.get(d)
-          let moved = Transfer.run(src, dst, amt)
-          precondition moved > 0
+        SYS(`workflow Top { create(id: Account id, amt: int) {
+          let a = Account.get(id)
+          let n = a.deposit(amt)
+          precondition n > 0
         } }`),
       ),
     ).toStrictEqual([]);
@@ -247,11 +197,5 @@ describe("let-bound mutating call — validation", () => {
         } }`),
       ),
     ).toStrictEqual(["loom.workflow-mutation-unsaved"]);
-  });
-
-  it("accepts the bound op-call form on an elixir deployable", async () => {
-    expect(
-      await errorCodes(SYS(PAY(`int n => { } Insufficient e => { }`), "elixir")),
-    ).not.toContain("loom.elixir-bound-mutating-call-unsupported");
   });
 });

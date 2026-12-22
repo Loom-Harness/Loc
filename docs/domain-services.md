@@ -7,27 +7,27 @@ mutates `this`) and a `workflow` (application orchestration, owns the
 transaction and all outbound I/O): a **cross-aggregate domain
 calculation or decision**.
 
-Operations are classified — by the phase-⑦ validator, derived from the
-body (`classifyDomainServiceTier`, never a stamped field) — into a
-three-tier capability ladder (`mutating` ⊇ `reading` ⊇ `pure`):
+A domain service calculates and may read; it changes nothing. Operations
+are classified — by the phase-⑦ validator, derived from the body
+(`classifyDomainServiceTier`, never a stamped field) — into two tiers:
 
 | Tier | The body may… | Callable from |
 |---|---|---|
 | **pure** | params only; branch, `let`, `match`, call other pure services | **anywhere** (aggregate ops, views, workflows, services) |
 | **reading** | the above **+ read-only aggregate reads** (`Agg.get/find/getBy/findBy/all`) | application orchestrators only |
-| **mutating** | the above **+ call mutating operations on the aggregates passed in** (`src.withdraw(amount)`) | application orchestrators only |
 
-In every tier the **application orchestrator** (a `workflow`) loads the
-target aggregates and owns the single commit; the service never writes to
-a repository and never commits. Reading *supporting* data is the only
-infrastructure a service touches, and only in the upper two tiers.
+The **command handler** loads the aggregates it changes, calls their own
+operations and owns the single commit. Calling an aggregate's `operation`
+from a service body is `loom.domain-service-changes-aggregate`: the
+operation's gates belong to the caller that loads the row, and a call hidden
+in a service would skip them.
 
 > **Why read-only but not read-write?** A repository *read* dirties
 > nothing, so it has no "who commits?" problem, and a repository-reading
 > domain service is canonical DDD (uniqueness checks, policy lookups —
 > Vernon). *Loading-and-writing*, by contrast, is application-layer work
 > (Evans / Vernon / Cosmic-Python all agree) and can't stay stateless on
-> the change-tracking backends — so it lives in the orchestrator. The
+> the change-tracking backends — so it lives in the command handler. The
 > design rationale + the five-backend idiom audit are in
 > [`proposals/domain-services.md`](https://github.com/Loom-Harness/Loc/blob/cadbe3ba12fb833565704cb9d628c8f41b2090a8/docs/old/proposals/domain-services.md).
 
@@ -46,22 +46,6 @@ context Pricing {
     // reading — a read-only repository query
     operation isHolderFree(holder: string): bool {
       return Account.findBy(holder: holder) == null
-    }
-  }
-}
-```
-
-```ddd
-context Banking {
-  domainService Transfer {
-    // mutating — mutates the PASSED-IN aggregates via their own ops
-    operation run(src: Account, dst: Account, amount: Money): Money or InsufficientFunds {
-      if (src.balance.amount < amount.amount) {
-        fail InsufficientFunds { account: src.id, shortfall: amount }
-      }
-      src.withdraw(amount)
-      dst.deposit(amount)
-      return amount
     }
   }
 }
@@ -90,55 +74,42 @@ aggregate Order {
 }
 ```
 
-A **reading**/**mutating** service is **application-orchestrator-only**.
-The protocol is uniform — *orchestrator loads → service reads/mutates the
-passed-in aggregates → orchestrator persists*. Persistence is the workflow's
-**auto-save-at-exit** of the mutated args:
+A **reading** service is **application-orchestrator-only**: a workflow or a
+handler calls it and uses the answer.
+
+A use-case that changes several aggregates is a command handler. It asks the
+service for the decision and calls the operations itself:
 
 ```ddd
-workflow MoveMoney transactional {
-  create(source: Account id, dest: Account id, amount: Money) {
-    let src = Account.get(source)            // orchestrator LOADS
-    let dst = Account.get(dest)
-    Transfer.run(src, dst, amount)            // service MUTATES src,dst; they auto-save at exit
+domainService Limits {
+  operation canPay(src: Account, amount: Money): bool {
+    return src.balance.amount >= amount.amount
   }
 }
-```
 
-(`from`/`to` are reserved words — params are `source`/`dest`.)
+command MoveMoney { source: Account id  dest: Account id  amount: Money }
 
-A **mutating** call keeps its saves when its result is bound with `let`:
-the bound form lowers to the same call statement, so the mutated args are
-saved at the body's exit exactly as for `Transfer.run(src, dst, amount)`
-written alone.
-
-```ddd
-workflow Move transactional {
-  create(s: Account id, d: Account id, amt: int) {
-    let src = Account.get(s)
-    let dst = Account.get(d)
-    let moved = Transfer.run(src, dst, amt)   // run(…): int
-    precondition moved > 0
-  }
+commandHandler MoveMoneyHandler(cmd: MoveMoney) {
+  let src = Account.get(cmd.source)
+  let dst = Account.get(cmd.dest)
+  precondition Limits.canPay(src, cmd.amount)     // the service decides
+  src.withdraw(cmd.amount)                        // the handler changes
+  dst.deposit(cmd.amount)
 }
 ```
 ```ts
-// host/workflows.ts (node), inside the transaction
-const src = await accounts.getById(s);
-const dst = await accounts.getById(d);
-const moved = Transfer.run(src, dst, amt);
-if (!(moved > 0)) throw new DomainError("Invalid value", "precondition");
+// banking/dispatch.ts (node), inside the handler's transaction (logging left out)
+const src = await accounts.getById(cmd.source);
+const dst = await accounts.getById(cmd.dest);
+if (!(Limits.canPay(src, cmd.amount))) throw new DomainError("Business rule violated", "precondition");
+src.withdraw(cmd.amount);
+dst.deposit(cmd.amount);
 await accounts.save(src);
 await accounts.save(dst);
 ```
 
-When the result has an `error` variant (`tryRun(…): int or Insufficient`),
-the args' changes are tentative: the body must `match` the result, and the
-args are saved in its non-error arms only — see
-[Matching a mutating call's result](language-reference/13-workflows.md#matching-a-mutating-calls-result).
-The bound form is refused on an elixir deployable
-(`loom.elixir-bound-mutating-call-unsupported`), whose mutating services are
-inlined clause by clause.
+A service call written alone (`Limits.verify(src)`) runs for its
+`precondition`s and saves nothing.
 
 ## The contract (phase ⑦ IR validator)
 
@@ -146,10 +117,11 @@ inlined clause by clause.
 |---|---|
 | `emit` an event | `loom.domain-service-no-emit` |
 | A `this`-rooted write (`:=` / `+=` / `-=`) — there is no `this` | `loom.domain-service-no-mutation` |
+| Calling an aggregate's `operation` (`src.withdraw(amount)`), whoever holds the row — a `function` or a derived read is allowed | `loom.domain-service-changes-aggregate` |
 | A repository **write** (`remove`, and the refused `save`/`insert`/`update`/`add`/`commit`) | `loom.domain-service-no-repo-write` |
 | Start a workflow in the same context | `loom.domain-service-no-workflow-start` |
 | A read of `currentUser` / `organizationContext` — a stateless service is never handed the principal; gate in the caller, or pass the value in | `loom.domain-service-no-principal` |
-| Calling a **reading**/**mutating** service from an aggregate op / view body | `loom.domain-service-infra-call-from-aggregate` |
+| Calling a **reading** service from an aggregate op / view body | `loom.domain-service-infra-call-from-aggregate` |
 | A **resource-op** (`files.put(…)`, `mail.send(…)`, …) — outbound I/O belongs to the orchestrator | `loom.resource-op-outside-workflow` |
 | Reading a repository of **another context** — the `reading` tier is scoped to the service's own context | `loom.domain-service-cross-context-read` |
 
@@ -196,33 +168,31 @@ Either way the callable surface of a context is its api (commands and queries
 routed to aggregate operations and workflows) plus its published events; the
 workflow fetches, and the domain service receives **values as parameters**.
 Co-hosting two contexts on one deployable is a deployment fact and does not
-loosen the model boundary — the model decides, deployment realizes. Mutation of a **passed-in
-aggregate** via its own operation is
-allowed in the `mutating` tier (it's a method-call, never the
-`no-mutation` statement gate). Plus an **anemic-domain warning**
+loosen the model boundary — the model decides, deployment realizes.
+
+Plus an **anemic-domain warning**
 (`loom.domain-service-single-aggregate`) when every operation takes
 exactly one aggregate parameter — the behaviour could be an `operation`
 on that aggregate instead.
 
 ## Per-backend emission
 
-One neutral IR (`repo-read` / `classifyDomainServiceTier` /
-`domain-service-call`), five idiomatic renderings. The **pure** tier is a
-stateless static/module function on every backend (byte-identical to the
-v1 floor); the **reading**/**mutating** tiers diverge by idiom:
+One neutral IR (`repo-read` / `classifyDomainServiceTier`), five idiomatic
+renderings. The **pure** tier is a
+stateless static/module function on every backend; the **reading** tier
+diverges by idiom:
 
-| Backend | Pure | Reading (read handle) | Mutating (persistence) |
-|---|---|---|---|
-| **TS / Hono** | `export namespace Pricing` | read-repository **parameter** (`accounts: AccountRepository`) | orchestrator `repository.save(arg, tx)` in `db.transaction` |
-| **.NET / EF** | `public static class` | **DI'd** service (`sealed class` + injected `IAccountRepository`, `AsNoTracking`) | tracked entities flush at `SaveChangesAsync` |
-| **Java / Spring** | static utility class | **`@Service` bean** (`@Transactional(readOnly = true)`) | managed entities flush at `@Transactional` |
-| **Python / FastAPI** | bare module functions | read-repository **parameter** (`accounts`/`session`) | session UoW `commit()` |
-| **Elixir / Phoenix** | `App.Domain.Services.Pricing` module | a **context function** (ambient `Repo`) | inlines into the workflow's `with`-chain; each mutated arg routes to its context mutating fn (`Repo.update`), atomic via `Repo.transaction` |
+| Backend | Pure | Reading (read handle) |
+|---|---|---|
+| **TS / Hono** | `export namespace Pricing` | read-repository **parameter** (`accounts: AccountRepository`) |
+| **.NET / EF** | `public static class` | **DI'd** service (`sealed class` + injected `IAccountRepository`, `AsNoTracking`) |
+| **Java / Spring** | static utility class | **`@Service` bean** (`@Transactional(readOnly = true)`) |
+| **Python / FastAPI** | bare module functions | read-repository **parameter** (`accounts`/`session`) |
+| **Elixir / Phoenix** | `App.Domain.Services.Pricing` module | a **context function** (ambient `Repo`) |
 
-All three tiers ship on all five backends
-(`src/generator/{typescript,dotnet,java,python,elixir}/…/domain-service*`,
-the shared `src/ir/util/domain-service-{tier,read-repos}.ts`, and the
-`computeSaves` mutated-arg derivation in `src/ir/lower/lower-members.ts`).
+Both tiers ship on all five backends
+(`src/generator/{typescript,dotnet,java,python,elixir}/…/domain-service*` and
+the shared `src/ir/util/domain-service-{tier,read-repos}.ts`).
 
 ## Companion: `function` block body
 
@@ -250,7 +220,6 @@ stays **SQL-inlinable** (queryable like a `criterion`); the **block form
 is not queryable** (a block-function call is rejected in a `where` /
 `criterion` / view-filter position, the same as any call). This keeps the
 ladder crisp: `function` (pure; expression form inlinable) → `criterion`
-(pure, queryable predicate) → `domainService` (reads, decides, mutates
-passed-in aggregates).
+(pure, queryable predicate) → `domainService` (reads, decides).
 
 For how a `domainService` operation compares to an aggregate `operation`, a `workflow` and a handler, see [Choosing a callable kind](language-reference/06-behavior-and-statements.md#choosing-a-callable-kind).

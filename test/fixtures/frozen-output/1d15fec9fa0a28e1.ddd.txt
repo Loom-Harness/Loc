@@ -8,24 +8,18 @@ system Shop {
         operation confirm() { open := false }
         operation close() { open := false }
       }
-      domainService Adjust {
-        operation run(target: Order) { target.confirm() }
-      }
       workflow serviceInIfLet {
         create(d: bool) {
           if let o = Order.find(Pending(d)) {
-            Adjust.run(o)
+            o.confirm()
           }
         }
-      }
-      domainService Shut {
-        operation run(target: Order) { target.close() }
       }
       workflow guardedServiceInIfLet {
         create(d: bool) {
           if let o = Order.find(Pending(d)) {
             precondition d
-            Shut.run(o)
+            o.close()
             o.confirm()
           }
         }

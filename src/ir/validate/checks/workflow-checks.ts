@@ -34,7 +34,7 @@ import type {
   WorkflowIR,
   WorkflowStmtIR,
 } from "../../types/loom-ir.js";
-import { contextSaveResolver } from "../../util/domain-service-tier.js";
+import { aggregateOpResolver } from "../../util/domain-service-tier.js";
 import { bodyEffects } from "../../util/effects.js";
 import { pagedListIsSingleTable, pagedRunStmt } from "../../util/paged-run.js";
 import {
@@ -1357,12 +1357,13 @@ function validateWorkflowBody(
   // one level of nesting.  So a `transactional` workflow whose only effect
   // sits inside a loop drew a false `transactional-no-effect` (eval item 44).
   // Whether a body has an effect is a question about EVERY reachable
-  // statement, and about what its callees declare (a `let`-bound mutating
-  // service call writes too), so it reads the body's effects.
+  // statement, so it reads the body's effects.
   if (!mutated) {
-    const resolver = contextSaveResolver(ctx);
+    const resolveAggOp = aggregateOpResolver(ctx);
     mutated = workflowBodies(wf).some((statements) =>
-      bodyEffects({ statements, savesAtExit: [] }, resolver).some((e) => WRITE_EFFECTS.has(e.kind)),
+      bodyEffects({ statements, savesAtExit: [] }, resolveAggOp).some((e) =>
+        WRITE_EFFECTS.has(e.kind),
+      ),
     );
   }
 
@@ -2302,17 +2303,8 @@ function validateWorkflowStatements(
         checkResourceOpExpr(st.call, ctx, wf, diags);
         break;
       case "domain-service-call":
-        // Wave 2 packet 2.3 (M-T6.50 class): this switch had no arm for
-        // `domain-service-call` at all, so it was silently skipped by every
-        // check below — including `mutated` (correctly: a `domainService` is
-        // always non-mutating, so a call alone never satisfies a
-        // `transactional` workflow's effect requirement). Unlike `op-call` /
-        // `repo-let`, the `Svc.op(...)` reference itself is resolved through
-        // Langium's cross-reference linker at phase ③ (scope/link) — an
-        // unknown service or operation never reaches a lowered
-        // `domain-service-call` in the first place, so there is no
-        // service/op-existence check to add here; this arm exists so the
-        // switch is provably exhaustive instead of accidentally total.
+        // A service changes nothing, so the call is no effect; `Svc.op(...)`
+        // itself is resolved at linking, so there is no existence check.
         break;
       case "not-found":
       case "fail":

@@ -356,7 +356,9 @@ export const messages = {
   "loom.domain-service-no-emit": (p: { where: unknown; eventName: unknown }) =>
     `${p.where}: 'emit ${p.eventName}' is not allowed — a stateless domain service has no identity to attribute an event to.  Emit from the aggregate or workflow that owns the fact.`,
   "loom.domain-service-no-mutation": (p: { where: unknown; segments: unknown; kind: unknown }) =>
-    `${p.where}: '${p.segments} ${p.kind}' writes to aggregate state, but a domain service has no 'this' to mutate.  To mutate a passed-in aggregate, call its own operation (e.g. 'src.withdraw(amount)') — the mutating tier; or return a value instead.`,
+    `${p.where}: '${p.segments} ${p.kind}' writes to aggregate state, but a domain service has no 'this' to mutate.  Return the value, and change the aggregate through its own operation in the command handler.`,
+  "loom.domain-service-changes-aggregate": (p: { where: unknown; call: unknown; agg: unknown }) =>
+    `'${p.call}(…)' in ${p.where} calls an operation of '${p.agg}', but a domain service calculates and may read; it changes nothing.  Load the '${p.agg}' in a command handler and call the operation there ('let x = ${p.agg}.get(id)', then 'x.${String(p.call).split(".").pop()}(…)'); the service can return the values the handler needs.`,
   "loom.domain-service-no-repo-write": (p: {
     where: unknown;
     recvName: unknown;
@@ -380,7 +382,7 @@ export const messages = {
     service: unknown;
     op: unknown;
   }) =>
-    `${p.where}: call to domain service '${p.service}.${p.op}(…)' reaches beyond the aggregate boundary (a repository read, or mutating other passed-in aggregates), which the domain layer may not do from inside an aggregate operation.  Move the call into the orchestrating workflow / command handler, which loads the aggregates and owns the commit.`,
+    `${p.where}: call to domain service '${p.service}.${p.op}(…)' reads a repository, which the domain layer may not do from inside an aggregate operation.  Move the call into the orchestrating workflow / command handler, which loads the aggregates and owns the commit.`,
   "loom.domain-service-cross-context-read": (p: {
     where: unknown;
     recvName: unknown;

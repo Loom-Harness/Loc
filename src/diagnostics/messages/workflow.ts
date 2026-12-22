@@ -284,14 +284,6 @@ export const messages = {
     `error, but this body also creates or changes '${p.target}' elsewhere, which would save ` +
     `the error path's change too. Make the matched call the only change to '${p.target}' in ` +
     `this body.`,
-  "loom.workflow-mutation-unsaved#unbound": (p: {
-    owner: unknown;
-    call: unknown;
-    aggName: unknown;
-  }) =>
-    `${p.owner}: '${p.call}' mutates the '${p.aggName}' passed to it, but that argument is an ` +
-    `expression rather than a bound local, so nothing can save the change. Bind the ` +
-    `'${p.aggName}' with 'let' first and pass the local.`,
   // A workflow that declares `on(…)` reactors but no `create(…)` starter.
   // Sibling of `loom.reactor-event-uncarried` above, which performs this class
   // of check for a different cause (no channel carries the event).  Here the

@@ -18,7 +18,7 @@ import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../src/ir/lower/lower.js";
 import type { EffectIR } from "../../src/ir/types/effect-ir.js";
 import { allContexts } from "../../src/ir/types/loom-ir.js";
-import { contextSaveResolver } from "../../src/ir/util/domain-service-tier.js";
+import { aggregateOpResolver } from "../../src/ir/util/domain-service-tier.js";
 import { bodyEffects, type EffectBodyIR } from "../../src/ir/util/effects.js";
 import { BODY_EFFECT_VOCABULARY } from "../../src/ir/validate/checks/body-effect-vocabulary.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
@@ -63,9 +63,7 @@ function render(e: EffectIR): string {
     case "mutate":
       return e.target.kind === "state"
         ? `${scope}mutate state.${e.target.field}`
-        : e.target.service
-          ? `${scope}mutate ${e.target.name || "<expr>"} via ${e.target.service}.${e.target.op}`
-          : `${scope}mutate ${e.target.name}.${e.target.op}`;
+        : `${scope}mutate ${e.target.name}.${e.target.op}`;
     case "read-state":
       return `${scope}read state.${e.field}`;
     case "persist":
@@ -110,7 +108,7 @@ async function expectResolvedEffects(members: string, expected: string[]): Promi
   const ctx = allContexts(lowerModel(model))[0]!;
   const body = ctx.workflows[0]?.creates[0] ?? ctx.commandHandlers?.[0];
   if (!body) throw new Error("fixture declares no workflow create or command handler");
-  expect(bodyEffects(body, contextSaveResolver(ctx)).map(render)).toStrictEqual(expected);
+  expect(bodyEffects(body, aggregateOpResolver(ctx)).map(render)).toStrictEqual(expected);
 }
 
 /** AST + IR diagnostic codes for the fixture. */
@@ -365,13 +363,13 @@ describe("the body-position effect vocabulary", () => {
 });
 
 /** An aggregate whose operation returns a value — the shape a body binds with
- *  `let` — and a `mutating` domain service over two `Item`s. */
+ *  `let` — and a domain service that reads two of them. */
 const PEEK = `
   aggregate Box {
     count: int
     operation peek(): int { count := count + 1  return count }
   }
-  domainService Moves { operation shift(a: Box, b: Box) { a.peek()  b.peek() } }`;
+  domainService Moves { operation shift(a: Box, b: Box) { precondition a.count >= b.count } }`;
 
 describe("own-state reads (#4062)", () => {
   it("records each read of the workflow's own state", async () => {
@@ -427,15 +425,12 @@ describe("a mutation needs a save (#3618)", () => {
         "load Boxes.load → y",
         "mutate x.peek",
         "call Moves.shift",
-        "mutate x via Moves.shift",
-        "mutate y via Moves.shift",
         "persist x",
-        "persist y",
       ],
     );
   });
 
-  it("the bare statement forms are saved, so admitted", async () => {
+  it("a service call saves nothing; the bare op-call is saved, so admitted", async () => {
     await expectResolvedEffects(
       `${PEEK}
        workflow W { create(a: Box id, b: Box id) {
@@ -443,15 +438,7 @@ describe("a mutation needs a save (#3618)", () => {
          let y = Box.get(b)
          Moves.shift(x, y)
        } }`,
-      [
-        "load Boxes.load → x",
-        "load Boxes.load → y",
-        "call Moves.shift",
-        "mutate x via Moves.shift",
-        "mutate y via Moves.shift",
-        "persist x",
-        "persist y",
-      ],
+      ["load Boxes.load → x", "load Boxes.load → y", "call Moves.shift"],
     );
     expect(
       await codes(`${PEEK}
@@ -463,17 +450,6 @@ describe("a mutation needs a save (#3618)", () => {
     expect(
       await codes(`${PEEK}
         workflow W { create(a: Box id) { let x = Box.get(a)  let r = x.peek() } }`),
-    ).toStrictEqual([]);
-  });
-
-  it("admits a let-bound mutating service call", async () => {
-    expect(
-      await codes(`${PEEK}
-        workflow W { create(a: Box id, b: Box id) {
-          let x = Box.get(a)
-          let y = Box.get(b)
-          let s = Moves.shift(x, y)
-        } }`),
     ).toStrictEqual([]);
   });
 

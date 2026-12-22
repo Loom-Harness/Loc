@@ -3,9 +3,8 @@
 //
 //   loom.workflow-changes-aggregate   a workflow `create` or `on` body creates,
 //                                     calls an operation on, or removes an
-//                                     aggregate itself (or hands one to a
-//                                     domain service that does), instead of
-//                                     sending the command whose handler does.
+//                                     aggregate itself, instead of sending the
+//                                     command whose handler does.
 //
 // The body reads aggregates freely, keeps its own state and emits.  The change
 // is the handler's: there it runs behind the operation's gates, in the block's
@@ -13,29 +12,25 @@
 // ---------------------------------------------------------------------------
 
 import { diagMessage } from "../../../diagnostics/messages.js";
-import type { BoundedContextIR, WorkflowStmtIR } from "../../types/loom-ir.js";
+import type { EffectIR } from "../../types/effect-ir.js";
+import type { BoundedContextIR } from "../../types/loom-ir.js";
+import { aggregateOpResolver } from "../../util/domain-service-tier.js";
+import { bodyEffects } from "../../util/effects.js";
 import { walkWorkflowStmtsDeep } from "../../util/walk.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 
-/** The change `st` makes to an aggregate itself, as the author wrote it, or
- *  undefined when it makes none.  A let-bound call of a service that changes
- *  nothing is an `expr-let`, so a `domain-service-call` always does. */
-function changeIn(st: WorkflowStmtIR): string | undefined {
-  switch (st.kind) {
-    case "factory-let":
-      return `${st.aggName}.create(…)`;
-    case "op-call":
-      return `${st.target}.${st.op}(…)`;
-    case "repo-delete":
-      return `${st.aggName}.remove(…)`;
-    case "domain-service-call":
-      return `${st.service}.${st.op}(…)`;
-    default:
-      return undefined;
-  }
+/** The change `e` makes to an aggregate, as the author wrote it, or undefined
+ *  when it makes none. */
+function changeOf(e: EffectIR): string | undefined {
+  if (e.kind === "create") return `${e.aggName}.create(…)`;
+  if (e.kind === "delete") return `${e.aggName}.remove(…)`;
+  if (e.kind === "mutate" && e.target.kind === "aggregate")
+    return `${e.target.name}.${e.target.op}(…)`;
+  return undefined;
 }
 
 export function validateWorkflowChanges(ctx: BoundedContextIR, diags: LoomDiagnostic[]): void {
+  const resolveAggOp = aggregateOpResolver(ctx);
   for (const wf of ctx.workflows) {
     const bodies = [
       ...wf.creates.map((c) => ({
@@ -47,19 +42,26 @@ export function validateWorkflowChanges(ctx: BoundedContextIR, diags: LoomDiagno
     for (const { body, statements } of bodies) {
       for (const top of statements) {
         walkWorkflowStmtsDeep(top, (st) => {
-          const change = changeIn(st);
-          if (!change) return;
-          diags.push({
-            severity: "error",
-            code: "loom.workflow-changes-aggregate",
-            message: diagMessage("loom.workflow-changes-aggregate", {
-              workflow: wf.name,
-              body,
-              change,
-            }),
-            source: `${ctx.name}/${wf.name}`,
-            origin: st.origin ?? wf.origin,
-          });
+          // An `as tenant` block shares its body's scope; the walk visits that
+          // body's statements itself.
+          if (st.kind === "with-user" || st.kind === "with-org") return;
+          for (const e of bodyEffects({ statements: [st], savesAtExit: [] }, resolveAggOp)) {
+            // A nested body's effects belong to its own statements.
+            if (e.scope.length > 0) continue;
+            const change = changeOf(e);
+            if (!change) continue;
+            diags.push({
+              severity: "error",
+              code: "loom.workflow-changes-aggregate",
+              message: diagMessage("loom.workflow-changes-aggregate", {
+                workflow: wf.name,
+                body,
+                change,
+              }),
+              source: `${ctx.name}/${wf.name}`,
+              origin: st.origin ?? wf.origin,
+            });
+          }
         });
       }
     }

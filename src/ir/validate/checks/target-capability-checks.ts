@@ -79,7 +79,7 @@ import {
   opSelfCallHits,
   unvalidatedInvariants,
 } from "./backend-syntax-checks.js";
-import { boundMutatingCalls, callText, expectedFailureEntryPoints } from "./call-result-checks.js";
+import { expectedFailureEntryPoints } from "./call-result-checks.js";
 import { documentResidue } from "./datasource-checks.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 import { matchArmShapeRefusals } from "./elixir-match-stmt-checks.js";
@@ -503,12 +503,6 @@ export const BACKEND_DETECTORS: Readonly<Record<BackendConstruct, BackendDetecto
     }
     return out;
   },
-  "call:bound-mutating@entry-body": (ctx) =>
-    boundMutatingCalls(ctx).map(({ where, st }) => ({
-      what: `${where}: \`let ${st.result.name} = ${callText(st)}(…)\``,
-      source: `${ctx.name}/${where}`,
-      origin: st.origin,
-    })),
   "return:expected-failure@entry-point": (ctx) =>
     expectedFailureEntryPoints(ctx).map(({ where }) => ({
       what: `${where} answering an expected failure`,
