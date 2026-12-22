@@ -515,7 +515,8 @@ function lowerProjectBody(models: ReadonlyArray<Model>): RawLoomModel {
     } else if (isValueObject(m))
       rootValueObjects.push({ ...lowerValueObject(m, rootEnv), systemLevel: true });
     else if (isEnumDecl(m)) rootEnums.push({ ...lowerEnum(m), systemLevel: true });
-    else if (isPayloadDecl(m)) rootPayloads.push(lowerPayload(m, rootEnv));
+    else if (isPayloadDecl(m))
+      rootPayloads.push({ ...lowerPayload(m, rootEnv), systemLevel: true });
     else if (isComponent(m)) components.push(lowerComponent(m));
     else if (isRequirement(m)) requirements.push(lowerRequirement(m));
     else if (isLanguageDecl(m)) language.push(...lowerLanguage(m));
