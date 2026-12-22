@@ -22,6 +22,7 @@ import {
   bodyIsolation,
   channelPlan,
   deployableNeedsInbox,
+  foldsDedupe,
   type MembershipRolePlan,
   membershipAdmitsSwitch,
   membershipRole,
@@ -298,6 +299,12 @@ import { renderIdempotencyModule } from "./idempotency-builder.js";
 import { emitObservabilityFiles } from "./observability-builder.js";
 import { buildInboxPurgeFile, buildProjectionsFile } from "./projection-builder.js";
 import { buildQueryProjectionsFile } from "./projection-query-routes-builder.js";
+import {
+  buildProjectionStoreFile,
+  PROJECTION_STORE_FILE,
+  renderStoreModule,
+  STORE_FILE,
+} from "./projection-store-builder.js";
 import { buildRealtimeFile } from "./realtime-builder.js";
 import { anyTimerUsesCron, renderTimerScheduler } from "./scheduler-builder.js";
 import { buildWorkflowsFile, type SentRecord, startUsesUser } from "./workflow-builder.js";
@@ -1699,15 +1706,17 @@ export function generateTypeScriptForContexts(
   if (merged.projections.some(isMaterializedProjection)) {
     out.set(
       NODE_FILES.projections,
-      buildProjectionsFile(
-        merged,
-        systemTables,
+      buildProjectionsFile(merged, usingMikro, chPlan.receivesDurable, system.sys, delivery),
+    );
+    out.set(STORE_FILE, renderStoreModule(usingMikro, authRequired));
+    out.set(
+      PROJECTION_STORE_FILE,
+      buildProjectionStoreFile(merged, {
         usingMikro,
-        chPlan.receivesDurable,
-        system.sys,
-        delivery,
-        (p) => databaseOfContext(owningContextOf((c) => c.projections, p.name)),
-      ),
+        tables: systemTables,
+        dedupe: foldsDedupe(merged, chPlan.receivesDurable),
+        databaseOf: (p) => databaseOfContext(owningContextOf((c) => c.projections, p.name)),
+      }),
     );
   }
   // The consumer inbox's retention purge, wherever the deployable carries it.
