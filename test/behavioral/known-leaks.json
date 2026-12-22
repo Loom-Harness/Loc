@@ -31,11 +31,6 @@
       "issue": "#7886"
     },
     {
-      "app": "read-gates/d",
-      "finding": "gate stream Order GET /api/realtime/events",
-      "issue": "#7890"
-    },
-    {
       "app": "inline-create-gate/d",
       "finding": "gate write Badge POST /api/workflows/badging",
       "issue": "#7891"
@@ -49,21 +44,6 @@
       "app": "tenancy-hierarchy/d",
       "finding": "gate write Org POST /api/workflows/sign_up_child",
       "issue": "#7891"
-    },
-    {
-      "app": "service-operation-gate/d",
-      "finding": "gate write Badge POST /api/retitle-now",
-      "issue": "#7898"
-    },
-    {
-      "app": "service-operation-gate/d",
-      "finding": "gate write Badge POST /api/workflows/retitling",
-      "issue": "#7898"
-    },
-    {
-      "app": "service-operation-gate/d",
-      "finding": "gate write Pin POST /api/repin-now",
-      "issue": "#7898"
     }
   ],
   "declared": [
@@ -120,6 +100,10 @@
     {
       "model": "masked-exits",
       "code": "loom.handler-mask-leak"
+    },
+    {
+      "model": "service-operation-gate",
+      "code": "loom.domain-service-gated-operation"
     }
   ],
   "notReachedAtMost": 76,

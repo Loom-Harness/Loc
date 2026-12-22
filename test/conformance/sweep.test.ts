@@ -258,7 +258,7 @@ describe("the attack sweep", () => {
       refused: { model: string; code: string }[];
       notReachedAtMost: number;
     };
-    expect(known.leaks.length).toBe(13);
+    expect(known.leaks.length).toBe(9);
     expect(known.declared.length).toBe(8);
     expect(known.notReachedAtMost).toBeLessThanOrEqual(76);
     for (const l of known.leaks) expect(l.issue, l.finding).toMatch(/^#\d+$/);
