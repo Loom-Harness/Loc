@@ -268,9 +268,7 @@ function objectArrayVM(f: FormFieldSpec, c: JsxArmCtx): FormFieldVM {
     return NUMERIC.has(vm.template) ? { ...withRowError, valueAsNumber: true } : withRowError;
   });
   // A fresh-row default for `append(...)` — zero value per sub-field kind.
-  const defaultRowJson = `{ ${rowFields
-    .map((rf) => `${rf.path}: ${defaultRowValue(rf)}`)
-    .join(", ")} }`;
+  const defaultRowJson = defaultObjectValue(rowFields);
   return {
     ...base(c),
     template: "field-input-array",
@@ -281,10 +279,23 @@ function objectArrayVM(f: FormFieldSpec, c: JsxArmCtx): FormFieldVM {
   };
 }
 
+/** The object literal a freshly-appended row (or a group inside it) starts
+ *  from, keyed by each sub-field's own name. */
+function defaultObjectValue(fields: readonly FormFieldVM[]): string {
+  const entries = fields.map((f) => `${f.path.split(".").pop()}: ${defaultRowValue(f)}`);
+  return `{ ${entries.join(", ")} }`;
+}
+
 /** The value a freshly-appended dynamic row seeds one sub-field with.  A
  *  number or money cell holds the typed text, so it starts on its zero as text
  *  (`"0"`), parsed on submit by the form text rule like any other. */
 function defaultRowValue(f: FormFieldVM): string {
+  // A value object is a nested object; an optional one is absent until its
+  // presence box is ticked.
+  if (f.template === "field-input-valueobject") {
+    return f.optionalGroup ? "null" : defaultObjectValue(f.children ?? []);
+  }
+  if (f.template === "field-input-array") return "[]";
   if (f.template === "field-input-money") return '"0"';
   if (f.template === "field-input-bool") return "false";
   // An enum row starts on its first value, the option its select shows.
@@ -292,7 +303,7 @@ function defaultRowValue(f: FormFieldVM): string {
     const first = (JSON.parse(f.enumValuesJson) as string[])[0];
     if (first !== undefined) return JSON.stringify(first);
   }
-  return f.valueAsNumber ? "0" : '""';
+  return f.template === "field-input-int" || f.template === "field-input-decimal" ? "0" : '""';
 }
 
 /** RHF errors live at `errors.foo.bar.baz?.message` — translate a dot-

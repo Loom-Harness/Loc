@@ -54,10 +54,10 @@ async function runNew(name: string, options: NewOptions): Promise<void> {
   if (!STARTER_TEMPLATES.includes(template)) {
     fail(`unknown --template "${options.template}". Valid: ${STARTER_TEMPLATES.join(" | ")}.`);
   }
-  // Frontend: a React pack for node/dotnet (default mantine); a Phoenix
+  // Frontend: a React pack for node/dotnet (default shadcn); a Phoenix
   // LiveView (coreComponents) is the default for elixir.
   const design = (options.design ??
-    (platform === "elixir" ? "coreComponents" : "mantine")) as DesignPack;
+    (platform === "elixir" ? "coreComponents" : "shadcn")) as DesignPack;
   if (!DESIGN_PACKS.includes(design)) {
     fail(`unknown --design "${options.design}". Valid: ${DESIGN_PACKS.join(" | ")}.`);
   }
@@ -118,7 +118,7 @@ async function runNew(name: string, options: NewOptions): Promise<void> {
   // install` links no global binary — F-001) and not `npx ddd` (outside the
   // clone that resolves an unrelated npm package — ruling D11, item 37).
   console.log(
-    `  next: cd ${where} && ${invocation} generate system main.ddd -o . && docker compose up`,
+    `  next: cd ${where} && ${invocation} generate system main.ddd -o . && docker compose up --build`,
   );
 }
 
@@ -140,7 +140,7 @@ function designHelp(): string {
     .filter(([, packs]) => packs.length > 0)
     .map(([label, packs]) => `${packs.join(" | ")} (${label})`)
     .join("; ");
-  return `frontend design pack — ${rendered} (default: mantine, or coreComponents on elixir)`;
+  return `frontend design pack — ${rendered} (default: shadcn, or coreComponents on elixir)`;
 }
 
 /** Registers `ddd new` on the CLI program. */

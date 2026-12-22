@@ -3,7 +3,7 @@ import { chainKey, type MigrationChainKind } from "../ir/plan/migration-chains.j
 import type { MigrationStep, MigrationsIR, SchemaSnapshot } from "../ir/types/migrations-ir.js";
 import { hasNonTransactionalSteps } from "../ir/util/migration-steps.js";
 import { snake, upperFirst } from "../util/naming.js";
-import type { MigrationDelta } from "./migrations-builder.js";
+import { deltaRecords, type MigrationDelta } from "./migrations-builder.js";
 import { canonicalSnapshot, memorySnapshotStore, type SnapshotStore } from "./snapshot.js";
 
 // ---------------------------------------------------------------------------
@@ -475,10 +475,13 @@ export function headSnapshots(chain: MigrationChain): SnapshotStore {
  *  version order, each carrying its chain's schema before and after it. */
 export function chainMigrations(chain: MigrationChain): MigrationsIR[] {
   const before = new Map<string, SchemaSnapshot>();
-  return chain.entries.map((e) => {
+  return chain.entries.flatMap((e) => {
     const key = entryChainKey(e);
     const baseline = before.get(key) ?? null;
     before.set(key, e.schema);
+    // An entry with no step records a stored-event shape only: no backend has
+    // a migration to render for it.
+    if (e.steps.length === 0) return [];
     return {
       chain: e.chain,
       module: e.module,
@@ -536,7 +539,7 @@ export function recordGeneration(
   let prev = chain.entries.at(-1) ?? null;
   let prevInitial = prev !== null && isInitialEntry(chain.entries, prev);
   for (const d of deltas) {
-    if (d.steps.length === 0) continue;
+    if (!deltaRecords(d)) continue;
     const key = chainKey(d.chain, d.module);
     const name = d.baseline === null ? "Initial" : pascalName(opts.name);
     if (taken.has(`${key}\u0000${name}`)) {

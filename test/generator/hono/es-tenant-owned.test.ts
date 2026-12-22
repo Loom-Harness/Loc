@@ -108,7 +108,9 @@ describe("node: a tenantOwned event-sourced stream carries and scopes its tenant
 
   it("a new stream is stamped from the principal; an append carries the stream's tenant", () => {
     expect(ledgerRepo).toContain("const meta = aggregate._streamVersion === 0");
-    expect(ledgerRepo).toContain("? stampInsertLedger({ tenantId: aggregate.tenantId })");
+    expect(ledgerRepo).toContain(
+      "? aggregate._applyInsertStamps(stampInsertLedger({ tenantId: aggregate.tenantId }))",
+    );
     expect(ledgerRepo).toContain(": { tenantId: aggregate.tenantId };");
     expect(ledgerRepo).toMatch(/data: eventToData\(event\),\s*\.\.\.meta,/);
     expect(ledgerRepo).toContain(`import { stampInsertLedger } from "../platform/audit-stamp";`);
