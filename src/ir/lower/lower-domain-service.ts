@@ -21,6 +21,7 @@ import { lowerCallableParams } from "./callable-params.js";
 import { lowerStatement } from "./lower-stmt.js";
 import { collectSubjectTests } from "./lower-test.js";
 import { type Env, lowerType } from "./lower-types.js";
+import { originFor } from "./origin.js";
 
 export function lowerDomainService(decl: DomainService, env: Env): DomainServiceIR {
   // Index the enclosing context's repositories so a recognised repository READ
@@ -82,6 +83,7 @@ function lowerDomainServiceOperation(
   }
   return {
     name: op.name,
+    origin: originFor(op),
     params,
     ...(returnType ? { returnType } : {}),
     // An early `return` reaches every backend in branch-total form.

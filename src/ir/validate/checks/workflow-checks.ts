@@ -513,30 +513,29 @@ export function validateHandlerInlineRepoCalls(
   validateInlineRepoReads(ctx, bodies, diags);
 }
 
-/** `loom.workflow-load-array-unsupported` over a context's command / query
- *  handler bodies: a `let` over a bare repository list read (`let xs =
- *  Repo.all()`) reads the whole table, and no repository emits an unbounded
- *  load to run it (the implicit relational `all()` is paged).  The rows of a
- *  list come from `Repo.all(<Criterion>(…))`, which runs a retrieval every
- *  backend emits.  The one admitted bare read is the run a `paged` query
- *  handler returns: it pages through the aggregate's own list read, so it
- *  never loads the table (`loom.paged-query-handler-shape` owns its shape).
- *  A bare read over an event-log or document-shape aggregate is admitted too:
- *  those aggregates list in memory, with no SQL page to bound. */
-export function validateHandlerCollectionLets(
-  ctx: BoundedContextIR,
-  diags: LoomDiagnostic[],
-): void {
-  const handlers = [...(ctx.commandHandlers ?? []), ...(ctx.queryHandlers ?? [])];
-  for (const h of handlers) {
+/** `loom.workflow-load-array-unsupported` over every body that can bind a bare
+ *  repository list read outside a workflow: command / query handlers (a
+ *  `repo-let` statement) and `domainService` operations (a `repo-read` call).
+ *  `Repo.all()` with no criterion reads the whole table, and no repository
+ *  emits an unbounded load to run it (the implicit relational `all()` is
+ *  paged).  The rows of a list come from `Repo.all(<Criterion>(…))`, which runs
+ *  a retrieval every backend emits.
+ *
+ *  Admitted: the run a `paged` query handler returns, which pages through the
+ *  aggregate's own list read (`loom.paged-query-handler-shape` owns its shape);
+ *  and a read over an event-log or document-shape aggregate, which lists in
+ *  memory with no SQL page to bound. */
+export function validateBareListReads(ctx: BoundedContextIR, diags: LoomDiagnostic[]): void {
+  const pagedInSql = (aggName: string): boolean => {
+    const agg = ctx.aggregates.find((a) => a.name === aggName);
+    return !agg || pagedListIsSingleTable(agg);
+  };
+  for (const h of [...(ctx.commandHandlers ?? []), ...(ctx.queryHandlers ?? [])]) {
     const pagedRun = h.returnType && pagedReturn(h.returnType) ? pagedRunStmt(h) : undefined;
     for (const top of h.statements) {
       walkWorkflowStmtsDeep(top, (st) => {
         if (st.kind !== "repo-let" || st.op !== "select-many" || st === pagedRun) return;
-        // An event-log or document-shape aggregate lists in memory, so its bare read is
-        // bounded by what the repository already loads for the derived list.
-        const agg = ctx.aggregates.find((a) => a.name === st.aggName);
-        if (agg && !pagedListIsSingleTable(agg)) return;
+        if (!pagedInSql(st.aggName)) return;
         diags.push({
           severity: "error",
           code: "loom.workflow-load-array-unsupported",
@@ -544,8 +543,33 @@ export function validateHandlerCollectionLets(
             repoName: st.repoName,
           }),
           source: `${ctx.name}/${h.name}`,
+          ...(h.origin ? { origin: h.origin } : {}),
         });
       });
+    }
+  }
+  for (const svc of ctx.domainServices) {
+    for (const op of svc.operations) {
+      for (const top of op.body) {
+        walkStmtExprsDeep(top, (e) => {
+          if (e.kind !== "call" || e.callKind !== "repo-read") return;
+          const read = e.repoRead;
+          // A read with a `retrievalName` runs that retrieval; a declared find
+          // keeps its own name.
+          if (read.op !== "select-many" || read.method !== "findAll" || read.retrievalName) return;
+          if (!pagedInSql(read.aggregate)) return;
+          diags.push({
+            severity: "error",
+            code: "loom.workflow-load-array-unsupported",
+            message: diagMessage("loom.workflow-load-array-unsupported#domain-service", {
+              where: `domainService '${svc.name}' operation '${op.name}'`,
+              repoName: read.repo,
+            }),
+            source: `${ctx.name}/${svc.name}.${op.name}`,
+            ...(op.origin ? { origin: op.origin } : {}),
+          });
+        });
+      }
     }
   }
 }

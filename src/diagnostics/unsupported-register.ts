@@ -279,7 +279,8 @@ export const UNSUPPORTED_REGISTER: readonly UnsupportedEntry[] = [
       "an `exists <Agg> as … where …` query predicate over the filtered row's own aggregate (a " +
       "self-correlated EXISTS needs a second alias of the same table), or an `exists` with an " +
       "event-sourced, document/embedded or inheritance-hierarchy aggregate on either side (no " +
-      "plain relational state table to subquery or read) — on every backend alike",
+      "plain relational state table to subquery or read) — on every backend alike; and, on a " +
+      "host that cannot spell it, a reference-collection membership inside an `exists`",
     mission: "#5163",
   },
   {

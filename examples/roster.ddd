@@ -46,7 +46,7 @@ context Roster has handlers {
 // The deployment: one node backend hosting the context, persisted to postgres.
 system Roster {
   storage db { type: postgres }
-  resource rosterState { for: Roster, kind: state, use: db, index: [Trainer.party] }
+  resource rosterState { for: Roster, kind: state, use: db }
   api RosterApi has routes(of: Roster)
   deployable roster { platform: node, contexts: [Roster], dataSources: [rosterState], serves: RosterApi }
 }
