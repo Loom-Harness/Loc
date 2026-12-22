@@ -6,6 +6,8 @@ import { describe, expect, it } from "vitest";
 import { Metrics } from "../../src/generator/_obs/metrics.js";
 import { HttpSpanAttr, SpanAttr } from "../../src/generator/_obs/tracing.js";
 import { emitObservabilityFiles } from "../../src/platform/hono/shared/observability-builder.js";
+import { generateSystems } from "../../src/system/index.js";
+import { parseString } from "../_helpers/parse.js";
 
 function walk(dir: string): string[] {
   return readdirSync(dir).flatMap((n) => {
@@ -35,8 +37,7 @@ describe("runtime kit census", () => {
       // The outbox kit ships with a deployable that has a durable channel; its
       // verbatim-copy check is in test/generator/typescript/outbox-emission.test.ts.
       if (f.startsWith("platform/outbox/")) continue;
-      // No emitter ships the answer door: the test below holds that, and fails
-      // when one starts to, so this line goes with the first consumer.
+      // The answer door ships with every project; its verbatim-copy check is below.
       if (f === "platform/wire.ts") continue;
       expect(out.get(f), `${f} is not emitted by any kit consumer`).toBe(
         readFileSync(join(root, f), "utf8"),
@@ -44,13 +45,17 @@ describe("runtime kit census", () => {
     }
   });
 
-  it("no emitter ships the answer door", () => {
-    const src = join(__dirname, "../../src");
-    const shipping = walk(src).filter(
-      (p) =>
-        p.endsWith(".ts") && /kitFile\("node", NODE_FILES\.wire\)/.test(readFileSync(p, "utf8")),
+  it("the answer door ships verbatim in every generated project", async () => {
+    const { model } = await parseString(`system S {
+  subdomain M { context C { aggregate A has crud { name: string } } }
+  api M { }
+  storage db { type: postgres }
+  resource st { for: C, kind: state, use: db }
+  deployable d { platform: node  contexts: [C]  dataSources: [st]  port: 3000 }
+}`);
+    expect(generateSystems(model).files.get("d/platform/wire.ts")).toBe(
+      readFileSync(join(root, "platform/wire.ts"), "utf8"),
     );
-    expect(shipping.map((p) => relative(src, p))).toEqual([]);
   });
 
   it("the kit's metrics and span attributes spell what the neutral catalogs pin", () => {

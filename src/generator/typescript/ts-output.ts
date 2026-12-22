@@ -1,6 +1,62 @@
 import { EmissionSink } from "../../util/emission-sink.js";
 import { assertNoMarkers } from "../_imports/symbol.js";
 import { assertNoSlots, finalizeTsModule } from "../_imports/ts.js";
+import { isSerializerFile, NODE_MODULES } from "./layout.js";
+
+/** Names only one kind of module may import.  Read off the finalized text, so a
+ *  hand-written import line counts as a derived one does. */
+interface RestrictedImport {
+  /** The project path (no extension) of the module that declares the names. */
+  readonly module: (projectPath: string) => boolean;
+  readonly names: readonly string[];
+  readonly allowed: (importerPath: string) => boolean;
+  readonly why: string;
+}
+
+const RESTRICTED: readonly RestrictedImport[] = [
+  {
+    // The kit's marks say "a serializer made this value for its caller": a route
+    // that could write `wire(domainObject)` would answer it unmasked.
+    module: (p) => `~/${p}` === NODE_MODULES.wire,
+    names: ["wire", "snapshot"],
+    allowed: isSerializerFile,
+    why: "only a serializer module (`*.wire.ts`, `record-wires.ts`) marks a value as serialized",
+  },
+];
+
+/** Every way a module reaches another by a relative specifier: `import … from`,
+ *  `export … from`, and an inline `import("…")`. */
+const REACHES = /(?:^(?:import|export)\s([^;"]*?)\sfrom\s|\bimport\()"(\.[^"]+)"/gm;
+
+/** The project path the relative `specifier` names, read from the file `from`. */
+function projectPath(from: string, specifier: string): string {
+  const parts = from.split("/").slice(0, -1);
+  for (const step of specifier.split("/")) {
+    if (step === "..") parts.pop();
+    else if (step !== ".") parts.push(step);
+  }
+  return parts.join("/");
+}
+
+export function assertAllowedImports(path: string, text: string): void {
+  for (const [, clause, specifier] of text.matchAll(REACHES)) {
+    const target = projectPath(path, specifier!);
+    const rule = RESTRICTED.find((r) => r.module(target));
+    if (!rule || rule.allowed(path)) continue;
+    // A namespace, `export *` or inline import reaches every name.
+    const named = /\{([^}]*)\}/.exec(clause ?? "")?.[1];
+    const names = named?.split(",").map(
+      (n) =>
+        n
+          .trim()
+          .replace(/^type\s+/, "")
+          .split(/\s+as\s+/)[0]!,
+    );
+    const hit = names ? names.find((n) => rule.names.includes(n)) : "*";
+    if (hit !== undefined)
+      throw new Error(`internal: ${path} imports '${hit}' from '${target}': ${rule.why}`);
+  }
+}
 
 type Resolve = (module: string, path: string | undefined) => string;
 
@@ -21,9 +77,13 @@ export class TsOutputMap extends EmissionSink {
   }
 
   private finalize(path: string, content: string): string {
-    return /\.tsx?$/.test(path)
-      ? finalizeTsModule(content, { path, ...(this.resolve ? { resolve: this.resolve } : {}) })
-      : content;
+    if (!/\.tsx?$/.test(path)) return content;
+    const text = finalizeTsModule(content, {
+      path,
+      ...(this.resolve ? { resolve: this.resolve } : {}),
+    });
+    assertAllowedImports(path, text);
+    return text;
   }
 
   override set(path: string, content: string): this {
