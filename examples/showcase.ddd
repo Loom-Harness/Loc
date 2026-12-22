@@ -20,6 +20,13 @@ function isBlank(s: string): bool = s.trim().length == 0
 // ---------------------------------------------------------------------------
 // Traceability artifacts (sit above the model).
 // ---------------------------------------------------------------------------
+language Ubiquitous {
+  term Person {
+    plural: People
+    description: "Someone who places or receives orders."
+  }
+}
+
 requirement US-001 {
     type: UserStory
     title: "An engineer can register a project and run a pipeline"
@@ -769,7 +776,7 @@ system DevPlatform {
     }
 
     // ----- UI 3: scaffold-only (sugar binding target, no api params) -----
-    ui Admin has scaffold(subdomains: [Accounts]) {
+    ui Admin has scaffold(subdomains: [Accounts], api: [AccountsApi]) {
     }
 
     // ----- DataSources: per-(context, kind) bindings to physical storages -----

@@ -72,7 +72,7 @@ system Shop {
   api SalesApi has routes(of: Sales)
   storage primary { type: postgres }
   resource st { for: Orders, kind: state, use: primary }
-  ui WebApp has scaffold(subdomains: [Sales]) {
+  ui WebApp has scaffold(subdomains: [Sales], api: [SalesApi]) {
     api Sales: SalesApi
   }
   deployable api {
@@ -104,7 +104,7 @@ system Shop {
   api SalesApi has routes(of: Sales)
   storage primary { type: postgres }
   resource st { for: Orders, kind: state, use: primary }
-  ui WebApp has scaffold(subdomains: [Sales]) {
+  ui WebApp has scaffold(subdomains: [Sales], api: [SalesApi]) {
     api Sales: SalesApi
   }
   deployable app {

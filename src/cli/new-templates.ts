@@ -291,7 +291,7 @@ system ${sys} {
 
 ${domain.source}
 ${domain.api ? `\n${domain.api.source}\n` : ""}
-  ui WebApp has scaffold(subdomains: [Core]) {${uiFrameworkLine(opts.platform, opts.design)}
+  ui WebApp has scaffold(subdomains: [Core]${domain.api ? `, api: [${domain.api.name}]` : ""}) {${uiFrameworkLine(opts.platform, opts.design)}
   }
 
 ${deployment}

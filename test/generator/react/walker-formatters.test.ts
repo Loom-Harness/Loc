@@ -150,7 +150,7 @@ describe("formatter primitives", () => {
           }
         }
         api ShopApi has routes(of: Core)
-        ui WebApp has scaffold(aggregates: [Invoice]) {
+        ui WebApp has scaffold(aggregates: [Invoice], api: [ShopApi]) {
           api Shop: ShopApi
         }
         storage loomDb { type: postgres }

@@ -16,8 +16,10 @@
 // is no sentinel layer and no later expansion pass.
 
 import { type AstNode, AstUtils } from "langium";
+import { headerCalls } from "../../../language/decl-header.js";
 import type {
   Aggregate,
+  BoundedContext,
   Containment,
   DerivedProp,
   EntityPart,
@@ -35,7 +37,7 @@ import { aggregateServesHistory } from "../../../util/audit-ast.js";
 import { AUDIT_HISTORY_FIND } from "../../../util/audit-names.js";
 import { CAPABILITIES_TAG } from "../../../util/capability-tag.js";
 import { plural, snake, upperFirst } from "../../../util/naming.js";
-import { camelId, opGetById, opList, opOperation } from "../../../util/openapi-ids.js";
+import { camelId, opGetById, opHandler, opList, opOperation } from "../../../util/openapi-ids.js";
 import { PRINCIPAL_TYPE_NAME } from "../../../util/principal.js";
 import { PROVENANCE_VALUE_FIELD } from "../../../util/provenance-carrier.js";
 import { routeSegmentFor } from "../../../util/storage-names.js";
@@ -57,6 +59,11 @@ import {
 } from "../../api/index.js";
 import { VERSIONED_TOKEN_FIELD } from "../../prelude.js";
 import { ROW_COUNT } from "./_dashboard-shared.js";
+import {
+  historyHandlerName,
+  instanceGetHandlerName,
+  instanceListHandlerName,
+} from "./_handlers-shared.js";
 
 // Model-derived WORDS — a type's name, a field's label, an operation's name —
 // are emitted as `label(…)` / `plural(…)` calls, never as English literals, so
@@ -301,6 +308,9 @@ export function scaffoldHome(
   kpis: readonly {
     aggregate: string;
     apiHandle?: string;
+    /** The api operation reading the projection (`SalesApi.getOrderTotals()`), when the page
+     *  reads through an api that routes the projection's handler. */
+    route?: { api: string; operationId: string };
     projection: string;
     fields: string[];
     /** Which of `fields` hold money, so their tiles render through `Money`.
@@ -382,15 +392,18 @@ export function scaffoldHome(
 function kpiRow(k: {
   aggregate: string;
   apiHandle?: string;
+  route?: { api: string; operationId: string };
   projection: string;
   fields: string[];
   moneyFields?: readonly string[];
 }): Expression {
   const money = new Set(k.moneyFields ?? []);
   const row = "t";
-  const source = k.apiHandle
-    ? memberAccess(nameRefExpr(k.apiHandle), k.projection)
-    : nameRefExpr(k.projection);
+  const source = k.route
+    ? memberAccess(nameRefExpr(k.route.api), k.route.operationId, { call: true, args: [] })
+    : k.apiHandle
+      ? memberAccess(nameRefExpr(k.apiHandle), k.projection)
+      : nameRefExpr(k.projection);
   const tiles: Array<{ name?: string; value: Expression }> = k.fields.map((f) => {
     const read = memberAccess(nameRefExpr(row), f);
     return {
@@ -468,7 +481,7 @@ export function scaffoldWorkflowsIndex(workflows: readonly Workflow[]): Expressi
  *  list page body.  The correlation
  *  column links to the instance detail (an `Anchor`, not an `IdLink`), the rest
  *  dispatch by type; `rowTestid` keys on the correlation field. */
-export function scaffoldInstanceList(wf: Workflow): Expression {
+export function scaffoldInstanceList(wf: Workflow, api?: string): Expression {
   const slug = snake(wf.name);
   const humanWf = humanize(wf.name);
   const lowerWf = humanWf.toLowerCase();
@@ -562,7 +575,15 @@ export function scaffoldInstanceList(wf: Workflow): Expression {
     },
     {
       value: callExpr("QueryView", [
-        { name: "of", value: memberAccess(queryRoot(), "all") },
+        {
+          name: "of",
+          value: api
+            ? memberAccess(nameRefExpr(api), camelId(opHandler(instanceListHandlerName(wf.name))), {
+                call: true,
+                args: [],
+              })
+            : memberAccess(queryRoot(), "all"),
+        },
         { name: "loading", value: callExpr("Skeleton", [{ name: "count", value: intLit(5) }]) },
         {
           name: "error",
@@ -582,7 +603,7 @@ export function scaffoldInstanceList(wf: Workflow): Expression {
 /** `scaffoldInstanceDetails` — scaffolds a workflow instance's detail page body:
  *  a `QueryView` (by id) over a `Card` of `KeyValueRow`s, one per instance field
  *  (arrays skipped, value-objects rendered as `Text`). */
-export function scaffoldInstanceDetails(wf: Workflow): Expression {
+export function scaffoldInstanceDetails(wf: Workflow, api?: string): Expression {
   const slug = snake(wf.name);
   const humanWf = humanize(wf.name);
   const lowerWf = humanWf.toLowerCase();
@@ -630,7 +651,12 @@ export function scaffoldInstanceDetails(wf: Workflow): Expression {
       value: callExpr("QueryView", [
         {
           name: "of",
-          value: memberAccess(queryRoot(), "byId", { call: true, args: [nameRefExpr("id")] }),
+          value: api
+            ? memberAccess(nameRefExpr(api), camelId(opHandler(instanceGetHandlerName(wf.name))), {
+                call: true,
+                namedArgs: [{ name: "id", value: nameRefExpr("id") }],
+              })
+            : memberAccess(queryRoot(), "byId", { call: true, args: [nameRefExpr("id")] }),
         },
         { name: "single", value: boolLit(true) },
         { name: "loading", value: callExpr("Skeleton", [{ name: "count", value: intLit(3) }]) },
@@ -660,6 +686,21 @@ export function scaffoldDetails(agg: Aggregate, opts: { apiHandle?: string } = {
   return callExpr("Stack", scaffoldDetailsParts(agg, opts));
 }
 
+/** The history read: the api's route to the context's `Get<Agg>History` handler when the page
+ *  reads through an api that routes one (`SalesApi.getOrderHistory(id: id)`), else the
+ *  aggregate's own `history(id)`. */
+function historyRead(agg: Aggregate, queryRoot: () => Expression, api?: string): Expression {
+  // `has handlers` writes `Get<Agg>History` for every aggregate that serves history.
+  const ctx = agg.$container as BoundedContext | undefined;
+  if (api && ctx && headerCalls(ctx.header).some((c) => c.name === "handlers")) {
+    return memberAccess(nameRefExpr(api), camelId(opHandler(historyHandlerName(agg.name))), {
+      call: true,
+      namedArgs: [{ name: "id", value: nameRefExpr("id") }],
+    });
+  }
+  return memberAccess(queryRoot(), AUDIT_HISTORY_FIND, { call: true, args: [nameRefExpr("id")] });
+}
+
 /** The Detail page's History section — a framed `Timeline` over the derived
  *  `history(id)` read (docs/audit.md).
  *
@@ -669,7 +710,11 @@ export function scaffoldDetails(agg: Aggregate, opts: { apiHandle?: string } = {
  *  wrapper is what gives it the same loading / error / empty arms every other
  *  scaffolded read has — an audit trail that silently renders nothing while
  *  in-flight reads as "this entity was never touched", which is a lie. */
-function scaffoldHistorySection(agg: Aggregate, queryRoot: () => Expression): Expression {
+function scaffoldHistorySection(
+  agg: Aggregate,
+  queryRoot: () => Expression,
+  api?: string,
+): Expression {
   const slug = routeSegmentFor(agg.name);
   const timeline = callExpr("Timeline", [
     { name: "of", value: nameRefExpr("entries") },
@@ -688,10 +733,7 @@ function scaffoldHistorySection(agg: Aggregate, queryRoot: () => Expression): Ex
           value: callExpr("QueryView", [
             {
               name: "of",
-              value: memberAccess(queryRoot(), AUDIT_HISTORY_FIND, {
-                call: true,
-                args: [nameRefExpr("id")],
-              }),
+              value: historyRead(agg, queryRoot, api),
             },
             { name: "loading", value: callExpr("Skeleton", [{ name: "count", value: intLit(3) }]) },
             {
@@ -802,7 +844,9 @@ export function scaffoldDetailsParts(
     // The audit trail, for an aggregate that serves one.  Gated so a
     // non-audited aggregate's Detail page stays byte-identical — there is no
     // `history()` on its api client to call.
-    ...(aggregateServesHistory(agg) ? [{ value: scaffoldHistorySection(agg, queryRoot) }] : []),
+    ...(aggregateServesHistory(agg)
+      ? [{ value: scaffoldHistorySection(agg, queryRoot, opts.api) }]
+      : []),
   ];
 }
 

@@ -39,6 +39,7 @@ import {
   opCreate,
   opDestroy,
   opGetById,
+  opHandler,
   opList,
   opOperation,
 } from "../../util/openapi-ids.js";
@@ -1681,6 +1682,12 @@ export class Elaborator {
             if (opId === camelId(["can", m.name, agg.name])) return Ty.prim("bool");
           }
         }
+      }
+
+      // A handler the api routes (`SalesApi.getOrderHistory(id: id)`): its declared return type.
+      for (const h of ctx.members) {
+        if (isQueryHandler(h) && h.returnType && opId === camelId(opHandler(h.name)))
+          return this.resolveType(h.returnType, scope);
       }
     }
     return undefined;

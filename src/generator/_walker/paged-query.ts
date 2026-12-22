@@ -69,6 +69,12 @@ export function queryShape(ofArg: ExprIR, ctx: PagedQueryContext): QueryShape {
       single: !ctx.listShapedProjections?.has(detected.aggregateName),
     };
   }
+  // An explicit route answers its handler's return type: a record is one, a list is many.
+  if (detected?.kind === "route" && ofArg.kind === "call" && ofArg.callKind === "page-api-op") {
+    const ret = ofArg.pageApiOp.responseType;
+    const inner = ret?.kind === "optional" ? ret.inner : ret;
+    return { paged: false, single: inner !== undefined && inner.kind !== "array" };
+  }
   if (detected?.kind !== "aggregate") return { paged: false, single: false };
   // `byId` is a STANDARD op with no declared find to inspect, and it is the
   // overwhelmingly common single read — answer it before the repository lookup.

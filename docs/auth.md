@@ -310,7 +310,9 @@ org) and `operatingOrg` the org the request operated in; `isSystem` and
 `causedBy` are the system principal's. A slot the model does not declare is
 `null`, so the shape never varies. No other claim is copied: a custom claim
 (`email`, `nickname`) never reaches a record. The system principal's copy
-carries the all-zero system id, its operating org, and `causedBy`.
+carries the all-zero system id, its operating org, and `causedBy`. A delivery
+between orgs carries only the system and the sending org: there `causedBy` is
+null and `homeOrg` names the org the event was sent from.
 
 ```ddd
 user { id: string  tenantId: string  role: string  permissions: string[]  nickname: string? }
@@ -321,7 +323,7 @@ user { id: string  tenantId: string  role: string  permissions: string[]  nickna
 export function principalCopy(user: Record<string, unknown>): Record<string, unknown> {
   if (user.isSystem === true) {
     return { id: "00000000-0000-0000-0000-000000000000", role: null, permissions: null,
-      homeOrg: null, operatingOrg: user.operatingOrg ?? null, isSystem: true, causedBy: user.causedBy ?? null };
+      homeOrg: user.sentFrom ?? null, operatingOrg: user.operatingOrg ?? null, isSystem: true, causedBy: user.causedBy ?? null };
   }
   return { id: user.id ?? null, role: user.role ?? null, permissions: user.permissions ?? null,
     homeOrg: user.tenantId ?? null, operatingOrg: user.operatingOrg ?? null, isSystem: false, causedBy: null };

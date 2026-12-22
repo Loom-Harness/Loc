@@ -122,10 +122,13 @@ describe("gateway apps — `Apps {}` in a React frame", () => {
     const src = model("")
       .replace(
         "  ui Back has scaffold(subdomains: [Catalog]) { }",
-        `  ui Back has scaffold(subdomains: [Catalog]) {
+        `  ui Back has scaffold(subdomains: [Catalog], api: [CatalogApi]) {
     frame: Frame { banner: { start: Apps {} } }
   }`,
       )
+      .replace("context Catalog {", "context Catalog has handlers {")
+      .replace("  storage primary", "  api CatalogApi has routes(of: Catalog)\n  storage primary")
+      .replace("port: 3000  serves: none", "port: 3000  serves: CatalogApi")
       .replace(
         "deployable back { platform: web design: mantine",
         "deployable back { platform: web design: shadcn",

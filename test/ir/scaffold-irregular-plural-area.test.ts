@@ -26,7 +26,7 @@ const DDD = (agg: string, field: string) => `
       }
     }
     api StoreApi has routes(of: Sales)
-    ui App has scaffold(aggregates: [${agg}]) {
+    ui App has scaffold(aggregates: [${agg}], api: [StoreApi]) {
       api Store: StoreApi
     }
     deployable api {

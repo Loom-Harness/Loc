@@ -24,7 +24,7 @@ const SRC = `
       }
     }
     api SalesApi has routes(of: Sales)
-    ui WebApp has scaffold(aggregates: [Order]) {
+    ui WebApp has scaffold(aggregates: [Order], api: [SalesApi]) {
       api Sales: SalesApi
       component OrderPanel(order: Order) {
         body: Toolbar {

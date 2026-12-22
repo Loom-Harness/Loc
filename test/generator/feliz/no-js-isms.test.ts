@@ -89,7 +89,7 @@ system Shop {
   }
   storage db { type: postgres }
   resource catState { for: Cat, kind: state, use: db }
-  ui WebApp has scaffold(aggregates: [Product, Category], workflows: [restock]) {
+  ui WebApp has scaffold(aggregates: [Product, Category], workflows: [restock], api: [ShopApi]) {
     api Shop: ShopApi
   }
   deployable api { platform: node contexts: [Cat] dataSources: [catState] serves: ShopApi port: 3000 }

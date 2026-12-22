@@ -36,7 +36,7 @@ const SRC = (frontend: string) => {
       aggregate Order has crud { code: string  derived display: string = code }
     } }
     api ShopApi has routes(of: Shop)
-    ui Web has scaffold(aggregates: [Item, Order]) {
+    ui Web has scaffold(aggregates: [Item, Order], api: [ShopApi]) {
       framework: ${fw}
       api Cart: ShopApi
       page Landing { route: "/landing" body: Stack { Heading { "Welcome" } } }

@@ -39,7 +39,7 @@ system Ordering {
     }
   }
   api OrdersApi has routes(of: Sales)
-  ui Web has scaffold(subdomains: [Sales]) { }
+  ui Web has scaffold(subdomains: [Sales], api: [OrdersApi]) { }
   storage pg { type: postgres }
   resource orderState { for: Orders, kind: state, use: pg }
   deployable api {
