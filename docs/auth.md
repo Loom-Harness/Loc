@@ -1835,7 +1835,9 @@ claim. To sign in to the real provider locally instead, set `OIDC_ISSUER` (and
 
 A system with a role catalogue (`roles { … }`) also gets one verified user per
 role, `demo-role-<role>` (password the same), so every role-gated operation is
-callable out of the box, and lets a new person register. `emailVerified` is
+callable out of the box, and lets a new person register. A registered user
+takes the claims the verifier requires (the demo tenant, a `role` outside the
+catalogue) from the realm's default group. `emailVerified` is
 then read from the realm's own verified flag, so a registered user binds an
 invite only once an admin marks the e-mail verified. Under a tenancy with a
 `membership using` entry, the demo tenant also holds a pending invite per role

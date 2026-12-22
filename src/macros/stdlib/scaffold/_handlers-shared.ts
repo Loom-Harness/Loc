@@ -1,3 +1,4 @@
+import { contextMembers } from "../../../language/builtin-libraries.js";
 // Shared selection + naming logic for the explicit application/transport
 // scaffold macros (unfoldable-api-derivation.md, A3).  `handlers`
 // (context-targeted) emits a `commandHandler` / `queryHandler` per eligible
@@ -134,7 +135,7 @@ function canonicalDestroyOf(agg: Aggregate): Destroy | undefined {
 function partitionAggregates(ctx: BoundedContext): {
   readonly served: readonly { readonly agg: Aggregate; readonly repo: Repository }[];
 } {
-  const members = ctx.members ?? [];
+  const members = contextMembers(ctx);
   const repos = members.filter(isRepository);
   const served: { agg: Aggregate; repo: Repository }[] = [];
   for (const agg of members.filter(isAggregate)) {
@@ -424,7 +425,7 @@ export type RequestTarget =
  *  its handler's request record exists like any other. */
 export function requestTargets(ctx: BoundedContext): RequestTarget[] {
   const out: RequestTarget[] = [];
-  for (const agg of (ctx.members ?? []).filter(isAggregate)) {
+  for (const agg of contextMembers(ctx).filter(isAggregate)) {
     out.push(...targetsOf(agg, undefined));
   }
   return out;
