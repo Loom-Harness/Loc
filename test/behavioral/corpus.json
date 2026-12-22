@@ -4,7 +4,8 @@
     {
       "name": "names-as-written",
       "ddd": "test/behavioral/names-as-written.ddd",
-      "api": true
+      "api": true,
+      "ui": false
     },
     {
       "name": "sales-system",
