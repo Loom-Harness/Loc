@@ -233,6 +233,8 @@ system Shop {
       "context Sales has handlers {",
       "context Sales has handlers {\n      policy Managers(): bool = currentUser.role == manager",
     );
-    expect(await detail(src)).toMatch(/currentUser\.role === "manager"\)?\s*\?[\s\S]*orders-destroy/);
+    expect(await detail(src)).toMatch(
+      /currentUser\.role === "manager"\)?\s*\?[\s\S]*orders-destroy/,
+    );
   });
 });
