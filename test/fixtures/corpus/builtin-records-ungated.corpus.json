@@ -27,6 +27,18 @@
         "method": "GET",
         "path": "/api/dead_letters/00000000-0000-4000-8000-0000000000a1"
       },
+      {
+        "label": "dead-letter retry, a missing id: the read gate runs before the load",
+        "method": "POST",
+        "path": "/api/dead_letters/00000000-0000-4000-8000-0000000000a1/retry",
+        "body": {}
+      },
+      {
+        "label": "dead-letter discard, a missing id: the read gate runs before the load",
+        "method": "POST",
+        "path": "/api/dead_letters/00000000-0000-4000-8000-0000000000a1/discard",
+        "body": {}
+      },
       { "label": "audit trail list read", "method": "GET", "path": "/api/audit_entries" },
       { "label": "audit trail handler read", "method": "GET", "path": "/api/audit/trail" },
       {

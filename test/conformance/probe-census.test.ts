@@ -114,8 +114,10 @@ const RULE_KINDS: readonly RuleKind[] = [
  *  drives the support person, the member and the clerk.  Eighteen are
  *  registry-founded's: its membership's gates, for the reasons
  *  tenant-membership's are; its `test e2e` drives the founding both with and
- *  without an owner. */
-const NOT_PROBED_CEILING = 445;
+ *  without an owner.  Four are builtin-records-ungated's: the by-id, retry and
+ *  discard gates of a `DeadLetter` and an `AuditEntry`, whose rows no request
+ *  creates; its ladder refuses a caller on each. */
+const NOT_PROBED_CEILING = 449;
 
 describe("probe decision tables", () => {
   it("decide every entry kind, gate rung, mask point and row-scope route", () => {
