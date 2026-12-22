@@ -11,10 +11,10 @@ const SRC = `
 system R {
   subdomain Core {
     context Catalog has handlers {
-      aggregate Product has crud { name: string }
+      aggregate Product is optimisticallyConcurrent, has crud { name: string }
     }
     context Ordering has handlers {
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         product: Catalog.Product id
         spare: Catalog.Product id?
         picks: Catalog.Product id[]

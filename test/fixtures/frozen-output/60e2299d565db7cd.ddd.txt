@@ -40,7 +40,7 @@ system PagedNonRelational {
 
       // ── document carrier ── the whole aggregate in one jsonb column, so every
       // find rehydrates and filters in app.
-      aggregate Invoice has crud {
+      aggregate Invoice is optimisticallyConcurrent, has crud {
         region: string
         total: int
       }

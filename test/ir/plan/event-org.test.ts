@@ -19,13 +19,13 @@ system S {
   subdomain D {
     tenancy using Org
     context Billing with handlers {
-      aggregate Invoice with tenantOwned, crud { number: string }
+      aggregate Invoice with tenantOwned, optimisticallyConcurrent, crud { number: string }
       event InvoiceIssued is tenantOwned { invoice: Invoice id }
       repository Invoices for Invoice { }
     }
     context Catalog with handlers {
       valueObject Origin { invoice: Invoice id? }
-      aggregate Plan with crud {
+      aggregate Plan with crud, optimisticallyConcurrent {
         code: string
         lines: Invoice id[]
         origin: Origin?
@@ -35,7 +35,7 @@ system S {
       repository Plans for Plan { }
     }
     context Directory with handlers {
-      aggregate Org with crud { name: string }
+      aggregate Org with crud, optimisticallyConcurrent { name: string }
       policy { write Org requires currentUser.isSystem }
     }
   }

@@ -28,13 +28,13 @@ const SRC = `
 system Acme {
   subdomain Sales {
     context S has handlers, pagedHandler(of: OrdersByQty) {
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         qty: int
         note: string
         placedAt: datetime = now()
       }
       criterion OrdersByQty(min: int) of Order = this.qty >= min
-      aggregate Tag has crud {
+      aggregate Tag is optimisticallyConcurrent, has crud {
         label: string
       }
       queryHandler Heavy(): int { return 1 }

@@ -34,12 +34,12 @@ system TenantLinks {
     permissions { manage }
     tenancy using Org { partnership using Partner(manage: manage) }
     context Directory {
-      aggregate Org has crud {
+      aggregate Org is optimisticallyConcurrent, has crud {
         name: string
       }
       // The author's partner row; the entry adds `other`, the gated create and
       // destroy, the events and the admin's link and unlink.
-      aggregate Partner is tenantOwned {
+      aggregate Partner is tenantOwned, optimisticallyConcurrent {
         note: string?
       }
 
@@ -57,13 +57,13 @@ system TenantLinks {
       // the observer keeps the copy of the principal it ran as.  A reaction in
       // another org saves it as the system sent from the sending org, with no
       // user behind it.
-      aggregate Notice is tenantOwned, timestamped, attributed has crud {
+      aggregate Notice is tenantOwned, timestamped, attributed, optimisticallyConcurrent has crud {
         text: string
         observe onCreate {
           Sighting.create(text: text, actor: currentUser.copy)
         }
       }
-      aggregate Sighting is tenantOwned, appendOnly {
+      aggregate Sighting is tenantOwned, appendOnly, optimisticallyConcurrent {
         text: string
         actor: json?
         create(text: string, actor: json?) { }
@@ -84,7 +84,7 @@ system TenantLinks {
       // A bulletin an org tells a partner about: the operation raises `Told`
       // in the named org, so its save refuses it unless the two orgs are
       // partners, and the reaction runs in the named org.
-      aggregate Bulletin is tenantOwned has crud {
+      aggregate Bulletin is tenantOwned, optimisticallyConcurrent has crud {
         text: string
         told: int = 0
         operation tell(partner: Org id) {
@@ -94,7 +94,7 @@ system TenantLinks {
           }
         }
       }
-      aggregate Heard is tenantOwned, timestamped, attributed has crud {
+      aggregate Heard is tenantOwned, timestamped, attributed, optimisticallyConcurrent has crud {
         text: string
       }
       event Told is tenantOwned { text: string }

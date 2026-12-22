@@ -31,7 +31,7 @@ describe("filter-capability selectability validation", () => {
     const diags = await filterDiags(`
       system Demo {
         subdomain M { context C {
-          aggregate Doc {
+          aggregate Doc is optimisticallyConcurrent {
             subject: string
             isDeleted: bool
             filter !this.isDeleted
@@ -48,7 +48,7 @@ describe("filter-capability selectability validation", () => {
         roles { agent }
         user { id: string  tenantId: string }
         subdomain M { context C {
-          aggregate Doc {
+          aggregate Doc is optimisticallyConcurrent {
             subject: string
             tenantId: string
             filter this.tenantId == currentUser.tenantId
@@ -63,7 +63,7 @@ describe("filter-capability selectability validation", () => {
     const diags = await filterDiags(`
       system Demo {
         subdomain M { context C {
-          aggregate Doc {
+          aggregate Doc is optimisticallyConcurrent {
             subject: string
             score: int
             function computeRisk(): int = score + 1
@@ -80,7 +80,7 @@ describe("filter-capability selectability validation", () => {
     const diags = await filterDiags(`
       system Demo {
         subdomain M { context C {
-          aggregate Doc {
+          aggregate Doc is optimisticallyConcurrent {
             subject: string
             filter !this.isDeleted
           }

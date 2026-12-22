@@ -47,7 +47,7 @@ system Storefront {
   }
   subdomain Sales {
     context Shopping has handlers {
-      aggregate Customer has crud {
+      aggregate Customer is optimisticallyConcurrent, has crud {
         name: string
         active: bool
       }

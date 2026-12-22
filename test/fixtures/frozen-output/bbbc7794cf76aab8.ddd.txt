@@ -2,7 +2,7 @@ system Fixture {
   subdomain Fixture {
 
       context Catalog has handlers {
-        aggregate Doc {
+        aggregate Doc is optimisticallyConcurrent {
           body: string
           derived tail: string = body.substring(5)
           derived lineCount: int = body.split("\n").count()

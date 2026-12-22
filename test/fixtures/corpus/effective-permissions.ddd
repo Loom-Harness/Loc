@@ -21,14 +21,14 @@ system Perms {
     sensitivity { pii }
     permissions { ordersClose  ordersRead  membersAdd }
     context Sales has handlers {
-      aggregate Org has crud {
+      aggregate Org is optimisticallyConcurrent, has crud {
         name: string
       }
 
       policy ProfileReader(): bool = currentUser.permissions.contains(membersAdd)
-      aggregate Member is tenantOwned { }
+      aggregate Member is tenantOwned, optimisticallyConcurrent { }
 
-      aggregate Order is tenantOwned has crud {
+      aggregate Order is tenantOwned, optimisticallyConcurrent has crud {
         title: string
         open: bool immutable = true
 

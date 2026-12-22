@@ -23,7 +23,7 @@ system RU {
           return Quote { price: a.v, at: now(), amt: a }
         }
       }
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         code: string
         reserved: bool
         operation reject(): string or NotFound { return NotFound { resource: code, attemptedCode: code } }

@@ -19,7 +19,7 @@
 system BrokerChannels {
   subdomain Catalog {
     context Catalog has handlers {
-      aggregate Product has crud {
+      aggregate Product is optimisticallyConcurrent, has crud {
         sku: string check skuIsRequired: sku.trim().length > 0
         name: string check nameIsRequired: name.trim().length > 0
         operation launch() {
@@ -30,7 +30,7 @@ system BrokerChannels {
       }
 
       // One row per envelope a backend's consumers received.
-      aggregate Sighting has crud {
+      aggregate Sighting is optimisticallyConcurrent, has crud {
         channel: string
         sku: string
         invariant poisonSkuCannotArriveOverRabbitmq: channel != "rabbitmq" || sku != "POISON"
@@ -64,7 +64,7 @@ system BrokerChannels {
     }
     context Storefront has handlers {
       // One row per envelope the storefront's consumers received.
-      aggregate Sighting has crud {
+      aggregate Sighting is optimisticallyConcurrent, has crud {
         channel: string
         sku: string
         invariant poisonSkuCannotArriveOverRabbitmq: channel != "rabbitmq" || sku != "POISON"

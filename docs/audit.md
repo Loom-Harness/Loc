@@ -132,7 +132,7 @@ so every field reads `null → value`; a `destroy` has no `after`. A
 `null`.
 
 **Managed and token fields are excluded.** `after` is captured *post-save*, so a
-lifecycle stamp (`timestamped` / `attributed`'s `updatedAt` / `updatedBy`) and the `versioned`
+lifecycle stamp (`timestamped` / `attributed`'s `updatedAt` / `updatedBy`) and the `optimisticallyConcurrent`
 counter differ on every single entry. Left in, they would be most of the
 timeline and would bury the change the reader came for. The surviving set is
 exactly what a caller can influence — which is what "what changed" means.

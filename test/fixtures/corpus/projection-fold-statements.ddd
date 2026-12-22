@@ -33,7 +33,7 @@ system FoldStatementsSys {
     context Ledger has handlers {
       enum BoardStatus { Opened Closed }
 
-      aggregate Account has crud {
+      aggregate Account is optimisticallyConcurrent, has crud {
         owner: string
         status: string
         operation openIt() {

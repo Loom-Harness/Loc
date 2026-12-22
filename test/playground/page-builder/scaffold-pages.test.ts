@@ -16,11 +16,11 @@ import { parseDdd } from "../../../web/src/builder/parse.js";
 const SCAFFOLDED = `system Shop {
   subdomain Sales {
     context Orders {
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         subject: string
         total: int
       }
-      aggregate Customer {
+      aggregate Customer is optimisticallyConcurrent {
         name: string
       }
     }

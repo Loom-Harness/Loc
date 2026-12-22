@@ -13,7 +13,7 @@
 system RuleParamsScalar {
   subdomain Desk {
     context Reservations has handlers {
-      aggregate Booking has crud {
+      aggregate Booking is optimisticallyConcurrent, has crud {
         guest: string
         contains holds: Hold[]
         entity Hold {

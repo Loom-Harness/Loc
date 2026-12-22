@@ -152,7 +152,7 @@ const ES_OBS = `
   system Demo {
     subdomain Sales {
       context Orders {
-        aggregate Order { subject: string  create place() { subject := "x"  emit OrderPlaced { order: id } } }
+        aggregate Order is optimisticallyConcurrent { subject: string  create place() { subject := "x"  emit OrderPlaced { order: id } } }
         event OrderPlaced { order: Order id }
         event Paid { order: Order id, amount: int }
         channel L { carries: [OrderPlaced, Paid]  delivery: broadcast  retention: ephemeral }
@@ -172,7 +172,7 @@ const ES_STATELESS = `
   system Demo {
     subdomain Sales {
       context Orders {
-        aggregate Order { subject: string  create place() { subject := "x"  emit OrderPlaced { order: id } } }
+        aggregate Order is optimisticallyConcurrent { subject: string  create place() { subject := "x"  emit OrderPlaced { order: id } } }
         event OrderPlaced { order: Order id }
         event Paid { order: Order id, amount: int }
         channel L { carries: [OrderPlaced, Paid]  delivery: broadcast  retention: ephemeral }
@@ -230,7 +230,7 @@ describe("scaffold macro: composition rules", () => {
       system Demo {
         subdomain Sales {
           context Orders {
-            aggregate Order { subject: string }
+            aggregate Order is optimisticallyConcurrent { subject: string }
           }
         }
         ui App has scaffold(aggregates: [Order]) {
@@ -264,7 +264,7 @@ describe("scaffold macro: composition rules", () => {
       system Demo {
         subdomain Sales {
           context Orders {
-            aggregate Order { subject: string }
+            aggregate Order is optimisticallyConcurrent { subject: string }
           }
         }
         ui App has scaffold(aggregates: [Order]) { }

@@ -2,7 +2,7 @@ system S {
   subdomain C {
     context C has handlers {
       valueObject Cost { amount: decimal  currency: string }
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         status: string
         operation place() { status := "Placed"  emit OrderPlaced { order: id, at: now() } }
       }

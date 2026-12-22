@@ -8,7 +8,7 @@ system Acme {
   }
   subdomain Sales {
     context S has handlers {
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         name: string
         operation rename(newName: string) requires currentUser.role == admin {
           name := newName

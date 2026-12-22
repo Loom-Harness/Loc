@@ -40,12 +40,12 @@ system Desk {
     permissions { closeNotes }
 
     context Notes has handlers {
-      aggregate Org has crud {
+      aggregate Org is optimisticallyConcurrent, has crud {
         name: string check orgNameIsRequired: name.trim().length > 0
         derived display: string = name
       }
 
-      aggregate Note is tenantOwned has crud {
+      aggregate Note is tenantOwned, optimisticallyConcurrent has crud {
         body: string check noteBodyIsRequired: body.trim().length > 0
         open: bool immutable
 

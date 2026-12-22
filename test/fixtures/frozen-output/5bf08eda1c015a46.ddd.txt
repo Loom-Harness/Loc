@@ -2,7 +2,7 @@
 system Collide {
   subdomain O {
     context O has handlers {
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         status: string
         qty: int
         create(status: string, qty: int) {

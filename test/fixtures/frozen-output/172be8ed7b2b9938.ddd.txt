@@ -21,10 +21,10 @@ system Sharing {
   subdomain Core {
     tenancy using Org
     context Catalog has handlers {
-      aggregate Org has crud {
+      aggregate Org is optimisticallyConcurrent, has crud {
         name: string
       }
-      aggregate Category is tenantOwned, timestamped, attributed, softDeletable has sharing, softDelete, crud {
+      aggregate Category is tenantOwned, timestamped, attributed, softDeletable, optimisticallyConcurrent has sharing, softDelete, crud {
         name: string
         secret: string? mask unless currentUser.role == manager
         operation rename(to: string) {

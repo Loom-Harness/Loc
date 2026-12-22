@@ -19,10 +19,10 @@ system RegistryRung {
     tenancy using Org
     permissions { manage }
     context Sales has handlers {
-      aggregate Org has crud {
+      aggregate Org is optimisticallyConcurrent, has crud {
         name: string
       }
-      aggregate Customer is tenantOwned has crud {
+      aggregate Customer is tenantOwned, optimisticallyConcurrent has crud {
         name: string
       }
 

@@ -27,16 +27,16 @@
 system TphRef {
   subdomain Registry {
     context Parties has handlers {
-      abstract aggregate Party {
+      abstract aggregate Party is optimisticallyConcurrent {
         name: string
         email: string
       }
-      aggregate Customer extends Party { creditLimit: int }
-      aggregate Vendor extends Party { rating: int }
+      aggregate Customer extends Party is optimisticallyConcurrent { creditLimit: int }
+      aggregate Vendor extends Party is optimisticallyConcurrent { rating: int }
 
       // The referring aggregate: `customer: Customer id` is the cross-aggregate
       // reference to a TPH concrete.
-      aggregate Invoice has crud {
+      aggregate Invoice is optimisticallyConcurrent, has crud {
         customer: Customer id
         amount: int
       }

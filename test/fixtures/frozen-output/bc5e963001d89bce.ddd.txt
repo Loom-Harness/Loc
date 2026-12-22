@@ -22,7 +22,7 @@
 system HandlerResourceOps {
   subdomain D {
     context Sales has handlers {
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         name: string
         operation retire() { emit OrderArchived { orderRef: id, name: name } }
         operation touch() { emit OrderTouched { orderRef: id, name: name } }

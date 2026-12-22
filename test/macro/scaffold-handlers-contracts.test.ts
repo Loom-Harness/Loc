@@ -39,7 +39,7 @@ const SRC = `
   system Shop {
     subdomain Sales {
       context Ordering has handlers {
-        aggregate Order {
+        aggregate Order is optimisticallyConcurrent {
           code: string
           status: string
           slug: string immutable
@@ -207,7 +207,7 @@ describe("handlers handlers CONSUME the contract records (byte-identical generat
     system Shop {
       subdomain Sales {
         context Ordering has handlers {
-          aggregate Order {
+          aggregate Order is optimisticallyConcurrent {
             status: string
             operation cancel() { status := "cancelled" }
           }
@@ -227,7 +227,7 @@ describe("handlers handlers CONSUME the contract records (byte-identical generat
     system Shop {
       subdomain Sales {
         context Ordering {
-          aggregate Order {
+          aggregate Order is optimisticallyConcurrent {
             status: string
             operation cancel() { status := "cancelled" }
           }

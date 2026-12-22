@@ -22,7 +22,7 @@ system AuthSmoke {
 
   subdomain Catalog {
     context Sales has handlers {
-      aggregate Product has crud {
+      aggregate Product is optimisticallyConcurrent, has crud {
         sku: string
         price: Money
         invariant sku.length > 0

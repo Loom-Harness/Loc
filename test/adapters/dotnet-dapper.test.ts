@@ -247,8 +247,8 @@ system D {
   api A has routes(of: S)
   subdomain S {
     context O has handlers {
-      aggregate Tag has crud { label: string  derived display: string = this.label }
-      aggregate Order has crud {
+      aggregate Tag is optimisticallyConcurrent, has crud { label: string  derived display: string = this.label }
+      aggregate Order is optimisticallyConcurrent, has crud {
         customer: string
         tags: Tag id[]
       }
@@ -286,8 +286,8 @@ system D {
   api A has routes(of: S)
   subdomain S {
     context O has handlers {
-      aggregate Tag has crud { label: string  derived display: string = this.label }
-      aggregate Order has crud {
+      aggregate Tag is optimisticallyConcurrent, has crud { label: string  derived display: string = this.label }
+      aggregate Order is optimisticallyConcurrent, has crud {
         customer: string
         tags: Tag id[]
       }
@@ -339,7 +339,7 @@ system D {
   api A has routes(of: S)
   subdomain S {
     context O has handlers {
-      aggregate Customer has crud { name: string  active: bool }
+      aggregate Customer is optimisticallyConcurrent, has crud { name: string  active: bool }
       seed default { Customer { name: "Acme", active: true } }
     }
   }
@@ -383,7 +383,7 @@ system D {
       system D {
         api A has routes(of: S)
         subdomain S { context O has handlers {
-          aggregate Order has crud { customer: string }
+          aggregate Order is optimisticallyConcurrent, has crud { customer: string }
           event OrderPlaced is tenantOwned { order: Order id }
           channel Lifecycle { carries: OrderPlaced  delivery: broadcast  retention: ephemeral }
           workflow W { orderId: Order id  create(p: OrderPlaced) by p.order { } }
@@ -428,7 +428,7 @@ system D {
       system D {
         api A has routes(of: S)
         subdomain S { context O has handlers {
-          aggregate Order has crud { customer: string }
+          aggregate Order is optimisticallyConcurrent, has crud { customer: string }
           event OrderPlaced is tenantOwned { order: Order id }
           channel Lifecycle { carries: OrderPlaced  delivery: queue  retention: log }
           workflow W { orderId: Order id  create(p: OrderPlaced) by p.order { } }
@@ -471,7 +471,7 @@ system D {
       system D {
         api A has routes(of: S)
         subdomain S { context O has handlers {
-          aggregate Order has crud { customer: string }
+          aggregate Order is optimisticallyConcurrent, has crud { customer: string }
           event OrderPlaced is tenantOwned { order: Order id }
           event Paid is tenantOwned { order: Order id }
           channel Lifecycle { carries: [OrderPlaced, Paid]  delivery: broadcast  retention: ephemeral }
@@ -515,7 +515,7 @@ system D {
       system D {
         api A has routes(of: S)
         subdomain S { context O has handlers {
-          aggregate Cart has crud {
+          aggregate Cart is optimisticallyConcurrent, has crud {
             customer: string
             contains boxes: Box[]
             entity Box { label: string  contains items: Item[] }
@@ -556,7 +556,7 @@ system D {
   subdomain S {
     context O has handlers {
       valueObject Cost { amount: int  currency: string }
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         customer: string
         contains lineItems: LineItem[]
         contains shipping: ShipInfo?
@@ -618,7 +618,7 @@ system D {
   api A has routes(of: S)
   subdomain S {
     context O has handlers {
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         customer: string
         contains box: Box
         entity Box {
@@ -672,8 +672,8 @@ system D {
   api A has routes(of: S)
   subdomain S {
     context O has handlers {
-      aggregate Tag has crud { label: string }
-      aggregate Order has crud {
+      aggregate Tag is optimisticallyConcurrent, has crud { label: string }
+      aggregate Order is optimisticallyConcurrent, has crud {
         customer: string
         tags: Tag id[]
         contains lineItems: LineItem[]
@@ -731,7 +731,7 @@ system D {
     context O has handlers {
       enum LineKind { Physical, Digital }
       valueObject Cost { amount: int  currency: string }
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         customer: string
         contains lineItems: LineItem[]
         entity LineItem {
@@ -764,7 +764,7 @@ system D {
 system D {
   api A has routes(of: S)
   subdomain S { context O has handlers {
-    aggregate Order has crud {
+    aggregate Order is optimisticallyConcurrent, has crud {
       customer: string
       contains lineItems: LineItem[]
       entity LineItem { sku: string  tags: Tag[] }
@@ -801,7 +801,7 @@ system D {
   subdomain S {
     context O has handlers {
       valueObject Cost { amount: int  currency: string }
-      aggregate Cart has crud {
+      aggregate Cart is optimisticallyConcurrent, has crud {
         customer: string
         total:    Cost
         contains lines: CartLine[]
@@ -875,7 +875,7 @@ system D {
     context O has handlers {
       enum LineKind { Physical, Digital }
       valueObject Cost { amount: int  currency: string }
-      aggregate Cart has crud {
+      aggregate Cart is optimisticallyConcurrent, has crud {
         customer: string
         total:    Cost
         contains lines: CartLine[]
@@ -939,15 +939,15 @@ system D {
   api A has routes(of: Registry)
   subdomain Registry {
     context Parties has handlers {
-      abstract aggregate Party {
+      abstract aggregate Party is optimisticallyConcurrent {
         name: string
         email: string
       }
-      aggregate Customer extends Party has crud {
+      aggregate Customer extends Party is optimisticallyConcurrent, has crud {
         creditLimit: int
         operation raiseLimit(by: int) { creditLimit := creditLimit + by }
       }
-      aggregate Vendor extends Party has crud { rating: int }
+      aggregate Vendor extends Party is optimisticallyConcurrent, has crud { rating: int }
       criterion CustomersByEmail(email: string) of Customer = this.email == email
       queryHandler ListCustomersByEmail(email: string): Customer[] {
         let r = Customer.all(CustomersByEmail(email))
@@ -995,9 +995,9 @@ system D {
   api A has routes(of: Registry)
   subdomain Registry {
     context Parties has handlers {
-      aggregate Tag has crud { label: string }
-      abstract aggregate Party { name: string }
-      aggregate Customer extends Party has crud {
+      aggregate Tag is optimisticallyConcurrent, has crud { label: string }
+      abstract aggregate Party is optimisticallyConcurrent { name: string }
+      aggregate Customer extends Party is optimisticallyConcurrent, has crud {
         creditLimit: int
         contains notes: Note[]
         tags: Tag id[]
@@ -1048,15 +1048,15 @@ system D {
   api A has routes(of: Registry)
   subdomain Registry {
     context Parties has handlers {
-      abstract aggregate Party {
+      abstract aggregate Party is optimisticallyConcurrent {
         name: string
         email: string
       }
-      aggregate Customer extends Party has crud {
+      aggregate Customer extends Party is optimisticallyConcurrent, has crud {
         creditLimit: int
         operation raiseLimit(by: int) { creditLimit := creditLimit + by }
       }
-      aggregate Vendor extends Party has crud { rating: int  active: bool }
+      aggregate Vendor extends Party is optimisticallyConcurrent, has crud { rating: int  active: bool }
       criterion CustomersByEmail(email: string) of Customer = this.email == email
       queryHandler ListCustomersByEmail(email: string): Customer[] {
         let r = Customer.all(CustomersByEmail(email))
@@ -1202,10 +1202,10 @@ system D {
   subdomain S {
     tenancy using Org
     context O has handlers {
-      aggregate Invoice is tenantOwned, timestamped, attributed has crud {
+      aggregate Invoice is tenantOwned, timestamped, attributed, optimisticallyConcurrent has crud {
         number: string
       }
-      aggregate Org has crud { name: string }
+      aggregate Org is optimisticallyConcurrent, has crud { name: string }
       criterion InvoicesMine of Invoice = this.createdBy == currentUser.id
       criterion InvoicesByNumber(n: string) of Invoice = this.number == n
       queryHandler GetMine(): Invoice {
@@ -1283,7 +1283,7 @@ system D {
   api A has routes(of: S)
   subdomain S {
     context O has handlers {
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         quantity: int
         price:    int
         total:    int provenanced
@@ -1348,7 +1348,7 @@ system D {
   api A has routes(of: S)
   subdomain S {
     context O has handlers {
-      aggregate Customer has crud { name: string  active: bool }
+      aggregate Customer is optimisticallyConcurrent, has crud { name: string  active: bool }
       criterion NameIs(n: string) of Customer = name == n
       retrieval ByNameSorted(n: string) of Customer { where NameIs(n) sort: [name asc] }
     }
@@ -1401,8 +1401,8 @@ system H {
   subdomain S {
     tenancy using Org
     context O has handlers {
-      aggregate Account is tenantOwned has crud { balance: int }
-      aggregate Org has crud {
+      aggregate Account is tenantOwned, optimisticallyConcurrent has crud { balance: int }
+      aggregate Org is optimisticallyConcurrent, has crud {
         name: string
       }
       policy { allow local on Account }

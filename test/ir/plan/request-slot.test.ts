@@ -17,7 +17,7 @@ import { buildLoomModel, enrichedContexts } from "../../_helpers/ir.js";
 const SOURCE = (touchBody: string): string => `system S {
   subdomain Notes {
     context Notes has handlers {
-      aggregate Note has crud {
+      aggregate Note is optimisticallyConcurrent, has crud {
         text: string
         pokes: int?
         operation rename(t: string) { text := t }

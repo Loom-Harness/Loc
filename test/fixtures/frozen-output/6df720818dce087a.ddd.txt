@@ -5,7 +5,7 @@
           context Cat has handlers {
             enum Status { active inactive archived }
             enum Tier { free pro }
-            aggregate Product has crud { name: string  status: Status  tier: Tier? }
+            aggregate Product is optimisticallyConcurrent, has crud { name: string  status: Status  tier: Tier? }
           }
         }
         storage db { type: postgres }

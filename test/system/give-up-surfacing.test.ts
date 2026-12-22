@@ -31,9 +31,9 @@ import { generateSystemFiles, generateSystemFilesUnchecked } from "../_helpers/g
  *  nothing. */
 const UNSERVED = `
 system X {
-  subdomain A { context CA { aggregate Foo has crud { name: string  derived display: string = name }
+  subdomain A { context CA { aggregate Foo is optimisticallyConcurrent, has crud { name: string  derived display: string = name }
  } }
-  subdomain B { context CB { aggregate Bar has crud { tag: string  derived display: string = tag }
+  subdomain B { context CB { aggregate Bar is optimisticallyConcurrent, has crud { tag: string  derived display: string = tag }
  } }
   ui Web has scaffold(subdomains: [A, B]) { framework: react }
   storage p { type: postgres }

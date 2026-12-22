@@ -37,7 +37,7 @@ const SOURCE = `
 system DocReadOrder {
   subdomain C {
     context C has handlers {
-      aggregate Thing has crud {
+      aggregate Thing is optimisticallyConcurrent, has crud {
         title: string
       }
 

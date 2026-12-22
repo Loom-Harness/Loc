@@ -5,10 +5,10 @@ system PD {
   subdomain Core {
     tenancy using Org
     context Main has handlers {
-      aggregate Thing is tenantOwned has crud {
+      aggregate Thing is tenantOwned, optimisticallyConcurrent has crud {
         label: string
       }
-      aggregate Note is tenantOwned has crud {
+      aggregate Note is tenantOwned, optimisticallyConcurrent has crud {
         body: string
       }
       criterion ThingsByLabel(l: string) of Thing = this.label == l
@@ -22,7 +22,7 @@ system PD {
       }
     }
     context Registry has handlers {
-      aggregate Org has crud {
+      aggregate Org is optimisticallyConcurrent, has crud {
         name: string
       }
       policy { write Org requires currentUser.role == admin }

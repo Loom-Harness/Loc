@@ -17,7 +17,7 @@ system AbsentClaim {
   }
   subdomain Sales {
     context Quoting has handlers {
-      aggregate Quote has crud {
+      aggregate Quote is optimisticallyConcurrent, has crud {
         title: string
         customer: string
         approved: bool

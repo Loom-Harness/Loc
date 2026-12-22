@@ -12,7 +12,7 @@ system Helpdesk {
       event TicketAssigned { ticket: Ticket id, agent: Agent id }
       event TicketResolved { ticket: Ticket id, at: datetime }
 
-      aggregate Customer has crud {
+      aggregate Customer is optimisticallyConcurrent, has crud {
         name: string
         email: string
         company: string?
@@ -21,7 +21,7 @@ system Helpdesk {
         unique (email)
       }
 
-      aggregate Agent has crud {
+      aggregate Agent is optimisticallyConcurrent, has crud {
         name: string
         email: string
         active: bool = true
@@ -29,7 +29,7 @@ system Helpdesk {
         unique (email)
       }
 
-      aggregate Ticket {
+      aggregate Ticket is optimisticallyConcurrent {
         number: string
         subject: string
         description: string

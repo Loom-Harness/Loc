@@ -7,7 +7,7 @@
 system SagaDurableCrossContext {
   subdomain Catalog {
     context Catalog has handlers {
-      aggregate Product has crud {
+      aggregate Product is optimisticallyConcurrent, has crud {
         sku: string
         operation record() {
           emit ProductLogged { product: id, at: now() }
@@ -32,7 +32,7 @@ system SagaDurableCrossContext {
   subdomain Admin {
     context AdminFeed has handlers {
       // Gives AdminFeed a data-source binding; its saga table is the subject.
-      aggregate Note has crud { text: string }
+      aggregate Note is optimisticallyConcurrent, has crud { text: string }
       workflow Feed {
         productId: Catalog.Product id
         seen: int

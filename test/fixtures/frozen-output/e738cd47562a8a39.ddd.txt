@@ -2,7 +2,7 @@
 system InputsDemo {
   subdomain S {
     context Shop has handlers {
-      aggregate Product { name: string  active: bool }
+      aggregate Product is optimisticallyConcurrent { name: string  active: bool }
     }
   }
   api ShopApi has routes(of: S)

@@ -10,7 +10,7 @@
 system DurationUnits {
   subdomain Hotel {
     context Stays has handlers {
-      aggregate Stay has crud {
+      aggregate Stay is optimisticallyConcurrent, has crud {
         checkIn: datetime
         checkOut: datetime
         derived days: long = (checkOut - checkIn).toDays()

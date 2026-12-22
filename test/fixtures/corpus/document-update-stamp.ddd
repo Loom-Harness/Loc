@@ -5,7 +5,7 @@
 system DocumentUpdateStamp {
   subdomain D {
     context Cms has handlers {
-      aggregate Page has crud {
+      aggregate Page is optimisticallyConcurrent, has crud {
         title: string
         edits: int = 0
         origin: string = "none"

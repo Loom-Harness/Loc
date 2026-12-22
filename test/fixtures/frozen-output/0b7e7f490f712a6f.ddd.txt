@@ -26,12 +26,12 @@ system PrincipalCopy {
     permissions { file }
     sensitivity { pii }
     context Notes has handlers {
-      aggregate Org has crud {
+      aggregate Org is optimisticallyConcurrent, has crud {
         name: string
       }
       // A new tenant is founded by an admin only.
       policy { write Org requires currentUser.role == admin }
-      aggregate Note is changeAudited, tenantOwned, timestamped, attributed {
+      aggregate Note is changeAudited, tenantOwned, timestamped, attributed, optimisticallyConcurrent {
         body: string
         phone: string? sensitive(pii) mask unless currentUser.role == clerk
         create(body: string) {
@@ -44,11 +44,11 @@ system PrincipalCopy {
         }
       }
       event NoteFiled is tenantOwned { note: Note id  body: string }
-      aggregate Receipt is tenantOwned, timestamped, attributed has crud {
+      aggregate Receipt is tenantOwned, timestamped, attributed, optimisticallyConcurrent has crud {
         note: string
       }
       // Seeded at first boot: no user is behind the save at all.
-      aggregate Topic is timestamped, attributed has crud {
+      aggregate Topic is timestamped, attributed, optimisticallyConcurrent has crud {
         title: string
       }
       seed { Topic { title: "general" } }

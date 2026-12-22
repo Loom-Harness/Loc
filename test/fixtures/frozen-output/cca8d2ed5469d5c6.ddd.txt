@@ -17,7 +17,7 @@ system CoreShop {
         function plus(other: Price): Price = Price { amount: amount + other.amount, currency: currency }
       }
       event OrderPlaced { code: string }
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         code: string
         status: Status
         total: Price

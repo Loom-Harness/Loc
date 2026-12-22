@@ -14,13 +14,13 @@ system EventOrg {
   subdomain Core {
     tenancy using Org
     context Billing has handlers {
-      aggregate Org has crud {
+      aggregate Org is optimisticallyConcurrent, has crud {
         name: string
       }
-      aggregate Invoice is tenantOwned has crud {
+      aggregate Invoice is tenantOwned, optimisticallyConcurrent has crud {
         number: string
       }
-      aggregate Plan has crud {
+      aggregate Plan is optimisticallyConcurrent, has crud {
         code: string
         operation note() {
           emit PlanNoted { plan: this.id }

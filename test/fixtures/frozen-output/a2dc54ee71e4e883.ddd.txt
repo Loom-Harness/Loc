@@ -10,7 +10,7 @@
 system OpPersistFieldInvariant {
   subdomain Stock {
     context Stock has handlers {
-      aggregate Counter {
+      aggregate Counter is optimisticallyConcurrent {
         qty: int
         label: string
         invariant qty >= 0

@@ -35,7 +35,7 @@ const VALID = `
 system Reaping {
   subdomain Ops {
     context Orders has handlers {
-      aggregate Sweep { runId: string }
+      aggregate Sweep is optimisticallyConcurrent { runId: string }
       event SweepTick { sweep: Sweep id, at: datetime }
       event SweepRan  { sweep: Sweep id, at: datetime }
       channel Ticks { carries: SweepTick }
@@ -60,7 +60,7 @@ describe("timerSource IR lowering", () => {
     const loom = await buildLoomModel(`
       system S {
         subdomain M { context C has handlers {
-          aggregate A { n: string }
+          aggregate A is optimisticallyConcurrent { n: string }
           event Tick { at: datetime }
           event Beat { at: datetime }
         }}
@@ -91,7 +91,7 @@ describe("timerSource IR validation", () => {
     const src = `
       system S {
         subdomain M { context C has handlers {
-          aggregate A { n: string  create make() { emit Made { a: id } } }
+          aggregate A is optimisticallyConcurrent { n: string  create make() { emit Made { a: id } } }
           event Made { a: A id }
           channel Ch { carries: Made }
           workflow W persistedAs: eventLog {
@@ -117,7 +117,7 @@ describe("timerSource IR validation", () => {
     const src = `
       system S {
         subdomain M { context C has handlers {
-          aggregate A { n: string }
+          aggregate A is optimisticallyConcurrent { n: string }
           event NoAt { note: string }
         }}
         storage pg { type: postgres }
@@ -138,7 +138,7 @@ describe("timerSource IR validation", () => {
     const src = `
       system S {
         subdomain M { context C has handlers {
-          aggregate A { n: string }
+          aggregate A is optimisticallyConcurrent { n: string }
           event Tick { at: datetime }
         }}
         storage pg { type: postgres }
@@ -156,7 +156,7 @@ describe("timerSource IR validation", () => {
     const src = `
       system S {
         subdomain M { context C has handlers {
-          aggregate A { n: string }
+          aggregate A is optimisticallyConcurrent { n: string }
           event Orphan { at: datetime }
         }}
         storage pg { type: postgres }
@@ -212,7 +212,7 @@ describe("timerSource IR validation", () => {
   it("does not fire timer diagnostics on a timer-free system", async () => {
     const src = `
       system S {
-        subdomain M { context C has handlers { aggregate A { n: string } }}
+        subdomain M { context C has handlers { aggregate A is optimisticallyConcurrent { n: string } }}
         storage pg { type: postgres }
         resource st { for: C, kind: state, use: pg }
         api Api has routes(of: M)

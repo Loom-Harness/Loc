@@ -3,7 +3,7 @@ system Shop {
   user { role: string }
   subdomain Sales {
     context Orders has handlers {
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         code: string
         derived display: string = code
       }

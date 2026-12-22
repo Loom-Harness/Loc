@@ -49,8 +49,8 @@ const DOMAIN = `
   subdomain Sales {
     context Orders has handlers {
       enum Status { Open, Closed }
-      aggregate Customer has crud { name: string  email: string  derived display: string = name }
-      aggregate Order has crud {
+      aggregate Customer is optimisticallyConcurrent, has crud { name: string  email: string  derived display: string = name }
+      aggregate Order is optimisticallyConcurrent, has crud {
         code: string
         customer: Customer id
         status: Status

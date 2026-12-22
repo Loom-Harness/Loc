@@ -44,7 +44,7 @@ const SYS = (readExpr: string, aggHeader: string) => `
 system S {
   subdomain Sales {
     context Orders has handlers {
-      aggregate ${aggHeader} {
+      aggregate ${aggHeader} is optimisticallyConcurrent {
         code: string
         operation rename(next: string) { code := next }
       }

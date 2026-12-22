@@ -56,7 +56,7 @@ system FindBypass {
       // into the query it emits for the read.
       // `softDelete` owns the destroy, so `crud` drops to `updateOnly`
       // and the create is author-declared.
-      aggregate Order is tenantOwned, softDeletable has crud(updateOnly: true), softDelete {
+      aggregate Order is tenantOwned, softDeletable, optimisticallyConcurrent has crud(updateOnly: true), softDelete {
         code: string
         total: money
         create(code: string, total: money) {
@@ -67,7 +67,7 @@ system FindBypass {
 
       // DOCUMENT: one jsonb blob, no queryable columns — every predicate is
       // evaluated in-app over the rehydrated aggregate.
-      aggregate Note is tenantOwned, softDeletable has crud(updateOnly: true), softDelete {
+      aggregate Note is tenantOwned, softDeletable, optimisticallyConcurrent has crud(updateOnly: true), softDelete {
         body: string
         create(body: string) {
           body := body
@@ -153,7 +153,7 @@ system FindBypass {
     context Accounts has handlers {
       // The tenant registry only has to exist for `tenancy … of Organization`;
       // it serves only its collection read.
-      aggregate Organization {
+      aggregate Organization is optimisticallyConcurrent {
         name: string
       }
     }

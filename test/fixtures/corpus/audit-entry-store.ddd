@@ -11,7 +11,7 @@ system AuditEntryStore {
     context Vault has handlers {
       // An ungated aggregate beside the store: the authz ladder seeds a row
       // through it, and a write of it appends nothing yet.
-      aggregate Note has crud { body: string }
+      aggregate Note is optimisticallyConcurrent, has crud { body: string }
       policy {
         read AuditEntry requires currentUser.role == agent
       }

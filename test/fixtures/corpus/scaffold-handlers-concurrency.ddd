@@ -14,7 +14,7 @@ system ScaffoldHandlersConcurrency {
   subdomain Notes {
     context Notes has handlers {
       error Busy { code: string }
-      aggregate Note is versioned has crud {
+      aggregate Note is optimisticallyConcurrent has crud {
         text: string
         pokes: int
 

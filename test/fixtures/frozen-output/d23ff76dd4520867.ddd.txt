@@ -17,7 +17,7 @@ system PySales {
         at: datetime
       }
 
-      aggregate Customer {
+      aggregate Customer is optimisticallyConcurrent {
         name: string
         isDeleted: bool
         // Non-principal relational capability filter (W1a) — soft-delete
@@ -35,7 +35,7 @@ system PySales {
         }
       }
 
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         status: OrderStatus
         placedAt: datetime
         unitBudget: money

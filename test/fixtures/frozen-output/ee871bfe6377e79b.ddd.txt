@@ -8,7 +8,7 @@ system BypassShop {
   }
   subdomain Sales {
     context Catalog has handlers {
-      aggregate Deep is owned {
+      aggregate Deep is owned, optimisticallyConcurrent {
         label: string
         filter this.label != ""
       }

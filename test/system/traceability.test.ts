@@ -116,7 +116,7 @@ describe("traceability IR", () => {
 
   it("emits no traceability artifacts when none are declared", async () => {
     const files = await generateSystemFiles(
-      `system S { subdomain M { context C { aggregate A { name: string } } } storage pg { type: postgres } resource cState { for: C, kind: state, use: pg } deployable D { platform: node  contexts: [C]  dataSources: [cState]   serves: none
+      `system S { subdomain M { context C { aggregate A is optimisticallyConcurrent { name: string } } } storage pg { type: postgres } resource cState { for: C, kind: state, use: pg } deployable D { platform: node  contexts: [C]  dataSources: [cState]   serves: none
 } }`,
     );
     expect([...files.keys()].some((k) => k.startsWith("docs/traceability"))).toBe(false);

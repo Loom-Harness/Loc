@@ -28,7 +28,7 @@ describe("audit-column capabilities", () => {
       wrap(`
         subdomain Sales {
           context Orders {
-            aggregate Order is timestamped, attributed {
+            aggregate Order is timestamped, attributed, optimisticallyConcurrent {
               subject: string
             }
           }
@@ -52,7 +52,7 @@ describe("audit-column capabilities", () => {
       wrap(`
         subdomain Sales {
           context Orders {
-            aggregate Order is timestamped, attributed {
+            aggregate Order is timestamped, attributed, optimisticallyConcurrent {
               subject: string
             }
           }
@@ -75,7 +75,7 @@ describe("audit-column capabilities", () => {
       wrap(`
         subdomain Sales {
           context Orders {
-            aggregate Order is timestamped, attributed, softDeletable has softDelete {
+            aggregate Order is timestamped, attributed, softDeletable, optimisticallyConcurrent has softDelete {
               subject: string
             }
           }
@@ -112,7 +112,7 @@ describe("softDeletable — fixed field names", () => {
     const { model } = await parseString(
       wrap(`
         subdomain M { context C {
-          aggregate Doc is softDeletable {
+          aggregate Doc is softDeletable, optimisticallyConcurrent {
             subject: string
           }
         }}
@@ -130,7 +130,7 @@ describe("macro expander diagnostics", () => {
     const { errors } = await parseString(
       wrap(`
         subdomain M { context C {
-          aggregate Order has nonexistent {
+          aggregate Order is optimisticallyConcurrent, has nonexistent {
             subject: string
           }
         }}
@@ -166,7 +166,7 @@ describe("override-by-name", () => {
     const { model, errors } = await parseString(
       wrap(`
         subdomain M { context C {
-          aggregate Order is timestamped, attributed {
+          aggregate Order is timestamped, attributed, optimisticallyConcurrent {
             createdAt: datetime
             subject: string
           }

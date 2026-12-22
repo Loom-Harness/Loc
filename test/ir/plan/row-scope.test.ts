@@ -65,13 +65,13 @@ system R {
   subdomain S {
     tenancy using Org
     context C {
-      aggregate Org has crud { name: string }
-      aggregate Note is tenantOwned, timestamped, attributed, softDeletable has crud { body: string }
-      aggregate Doc is tenantOwned has crud { title: string }
-      aggregate DocShare is tenantOwned has crud { doc: Doc id  grantee: string }
-      aggregate Memo is tenantOwned has crud { text: string }
-      aggregate Task is tenantOwned has crud { done: bool }
-      aggregate Ledger is tenantOwned has crud { total: int }
+      aggregate Org is optimisticallyConcurrent, has crud { name: string }
+      aggregate Note is tenantOwned, timestamped, attributed, softDeletable, optimisticallyConcurrent has crud { body: string }
+      aggregate Doc is tenantOwned, optimisticallyConcurrent has crud { title: string }
+      aggregate DocShare is tenantOwned, optimisticallyConcurrent has crud { doc: Doc id  grantee: string }
+      aggregate Memo is tenantOwned, optimisticallyConcurrent has crud { text: string }
+      aggregate Task is tenantOwned, optimisticallyConcurrent has crud { done: bool }
+      aggregate Ledger is tenantOwned, optimisticallyConcurrent has crud { total: int }
       policy {
         allow on Org when currentUser.role == auditor
         allow local on Note when currentUser.role == manager

@@ -18,7 +18,7 @@
 system FoldInitialValuesSys {
   subdomain Reading {
     context Reading has handlers {
-      aggregate Article has crud {
+      aggregate Article is optimisticallyConcurrent, has crud {
         path: string
         operation view() { emit ArticleViewed { articleRef: id } }
       }

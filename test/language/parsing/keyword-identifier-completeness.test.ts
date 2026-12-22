@@ -240,7 +240,7 @@ describe("keyword-as-identifier completeness (M-T5.18 Track B)", () => {
     // The e2e surface itself, not just the probe position.
     const doc = await parse(`system S {
       subdomain D { context C has handlers {
-        aggregate Claim has crud { title: string }
+        aggregate Claim is optimisticallyConcurrent, has crud { title: string }
       } }
       api A has routes(of: D)
       storage pg { type: postgres }

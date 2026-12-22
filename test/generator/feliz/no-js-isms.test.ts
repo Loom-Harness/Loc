@@ -69,8 +69,8 @@ system Shop {
     context Cat has handlers {
       enum Status { active inactive }
       valueObject Contact { email: string  phone: string }
-      aggregate Category has crud { name: string  derived display: string = name }
-      aggregate Product has crud {
+      aggregate Category is optimisticallyConcurrent, has crud { name: string  derived display: string = name }
+      aggregate Product is optimisticallyConcurrent, has crud {
         name:     string
         price:    money
         inStock:  bool
@@ -178,7 +178,7 @@ system Shop {
   api ShopApi has routes(of: Catalog)
   subdomain Catalog {
     context Cat has handlers {
-      aggregate Product { name: string }
+      aggregate Product is optimisticallyConcurrent { name: string }
     }
   }
   storage db { type: postgres }

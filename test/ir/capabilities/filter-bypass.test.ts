@@ -36,7 +36,7 @@ const LOWER_SRC = `
     capability softDeletable { isDeleted: bool  filter this.isDeleted == false }
     subdomain D { context C has handlers {
       criterion BigOrders() of Order = this.total > 0
-      aggregate Order is softDeletable { total: int }
+      aggregate Order is softDeletable, optimisticallyConcurrent { total: int }
       criterion OrdersRecent of Order = this.total > 0
       criterion AllRows of Order = this.total >= 0
       workflow Sweep {
@@ -294,7 +294,7 @@ describe("projection `ignoring` filter-bypass", () => {
     system S {
       capability softDeletable { isDeleted: bool  filter this.isDeleted == false }
       subdomain D { context C has handlers {
-        aggregate Order is softDeletable { status: string }
+        aggregate Order is softDeletable, optimisticallyConcurrent { status: string }
         projection AllOrders { status: string  from Order as o ignoring softDeletable select status = o.status }
         projection PurgedOrders { status: string  from Order as o ignoring * select status = o.status }
         projection LiveOrders { status: string  from Order as o where o.status == "open" select status = o.status }

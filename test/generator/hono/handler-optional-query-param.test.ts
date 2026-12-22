@@ -10,7 +10,7 @@ import { generateSystemFiles } from "../../_helpers/generate.js";
 const SRC = `
 system S {
   subdomain D { context Shop has handlers {
-    aggregate Item has crud { sku: string  qty: int  cap: decimal }
+    aggregate Item is optimisticallyConcurrent, has crud { sku: string  qty: int  cap: decimal }
     criterion CapAbove(min: decimal?) of Item = this.cap > min
     criterion QtyAbove(n: int?) of Item = this.qty > n
     queryHandler ListCap(min: decimal?): Item[] { let r = Item.all(CapAbove(min))  return r }

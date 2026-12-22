@@ -161,7 +161,7 @@ system M {
   api A has routes(of: S)
   subdomain S {
     context O has handlers {
-      aggregate Order has crud { amount: decimal }
+      aggregate Order is optimisticallyConcurrent, has crud { amount: decimal }
     }
   }
   storage pg { type: postgres }
@@ -189,7 +189,7 @@ describe("mikroorm — context retrievals (DEBT-17)", () => {
   subdomain S {
     context O has handlers {
       enum Status { Draft, Confirmed }
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         customer: string
         status:   Status
         quantity: int
@@ -254,7 +254,7 @@ describe("mikroorm — widened find predicates (bare boolean / unary NOT)", () =
   api A has routes(of: S)
   subdomain S {
     context O has handlers {
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         customer: string
         active: bool
         archived: bool
@@ -309,7 +309,7 @@ describe("mikroorm — `filter` capability predicates", () => {
   subdomain S {
     context O has handlers {
       enum Status { Active, Archived }
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         customer: string
         status: Status
         deleted: bool
@@ -358,7 +358,7 @@ describe("mikroorm — `filter` capability predicates", () => {
   api A has routes(of: S)
   subdomain S {
     context O has handlers {
-      aggregate Order is softDeletable has crud {
+      aggregate Order is softDeletable, optimisticallyConcurrent has crud {
         customer: string
       }
       criterion OrdersActive(customer: string) of Order = this.customer == customer
@@ -408,7 +408,7 @@ describe("mikroorm — principal-referencing (tenancy) `filter` predicates", () 
   api A has routes(of: S)
   subdomain S {
     context O has handlers {
-      aggregate Account has crud {
+      aggregate Account is optimisticallyConcurrent, has crud {
         tenantId: string
         balance: int
         filter this.tenantId == currentUser.tenantId
@@ -457,10 +457,10 @@ describe("mikroorm — reference-collection associations (Id[] pivot tables)", (
   api A has routes(of: S)
   subdomain S {
     context O has handlers {
-      aggregate Pokemon has crud {
+      aggregate Pokemon is optimisticallyConcurrent, has crud {
         name: string
       }
-      aggregate Trainer has crud {
+      aggregate Trainer is optimisticallyConcurrent, has crud {
         name: string
         party: Pokemon id[]
       }
@@ -525,12 +525,12 @@ describe("mikroorm — `seed` data", () => {
   subdomain S {
     context Catalog has handlers {
       enum Tier { Free, Pro }
-      aggregate Widget has crud {
+      aggregate Widget is optimisticallyConcurrent, has crud {
         name: string
         size: int
         tier: Tier
       }
-      aggregate Gadget has crud {
+      aggregate Gadget is optimisticallyConcurrent, has crud {
         widgetId: Widget id
         label: string
       }
@@ -649,7 +649,7 @@ describe("mikroorm — provenanced fields (wave 3)", () => {
   api A has routes(of: S)
   subdomain S {
     context O has handlers {
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         reference: string
         quantity: int
         unitPrice: int
@@ -830,7 +830,7 @@ describe("mikroorm — contained entity parts (wave 2)", () => {
   subdomain S {
     context O has handlers {
       valueObject Cost { amount: int  currency: string }
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         customer: string
         contains shipping: Address?
         contains lines: OrderLine[]
@@ -878,7 +878,7 @@ describe("mikroorm — contained entity parts (wave 2)", () => {
   api A has routes(of: S)
   subdomain S {
     context O has handlers {
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         customer: string
         contains boxes: Box[]
         entity Box {
@@ -944,8 +944,8 @@ describe("mikroorm — collection-bearing contained parts", () => {
     context O has handlers {
       valueObject Cost { amount: int  currency: string }
       enum Tag { Red, Blue }
-      aggregate Product has crud { name: string }
-      aggregate Order has crud {
+      aggregate Product is optimisticallyConcurrent, has crud { name: string }
+      aggregate Order is optimisticallyConcurrent, has crud {
         customer: string
         contains lines: OrderLine[]
         entity OrderLine {
@@ -980,7 +980,7 @@ describe("mikroorm — shape: embedded (wave 2)", () => {
   subdomain S {
     context O has handlers {
       valueObject Cost { amount: int  currency: string }
-      aggregate TagList has crud {
+      aggregate TagList is optimisticallyConcurrent, has crud {
         owner: string
         contains lines: TagItem[]
         entity TagItem { name: string  price: Cost }
@@ -1038,7 +1038,7 @@ describe("mikroorm — shape: document (wave 3)", () => {
   api A has routes(of: S) { route GET "/articles/popular" -> O.GetArticlesPopular }
   subdomain S {
     context O has handlers {
-      aggregate Article has crud {
+      aggregate Article is optimisticallyConcurrent, has crud {
         title: string
         viewCount: int
         contains sections: Section[]
@@ -1130,7 +1130,7 @@ describe("mikroorm — server-managed access fields round-trip as columns", () =
   api A has routes(of: S)
   subdomain S {
     context O has handlers {
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         customer: string
         token apiKey: string
         internal note2: string
@@ -1174,7 +1174,7 @@ describe("mikroorm — persist-time audit stamping", () => {
     context O has handlers {
       stamp onCreate { createdAt := now()  createdBy := currentUser  updatedAt := now()  updatedBy := currentUser }
       stamp onUpdate { updatedAt := now()  updatedBy := currentUser }
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         customer: string
         createdAt: datetime
         createdBy:  guid
@@ -1248,7 +1248,7 @@ describe("mikroorm — event-sourced intersections (in-memory fold)", () => {
   const ES_ASSOC_SRC = `system D {
   subdomain S {
     context O has handlers {
-      aggregate Player has crud { name: string }
+      aggregate Player is optimisticallyConcurrent, has crud { name: string }
       event Recruited { squad: Squad id, player: Player id }
       event Named { squad: Squad id, name: string }
       aggregate Squad persistedAs: eventLog {
@@ -1353,8 +1353,8 @@ describe("mikroorm — shape: embedded + Id[] reference collections (fold)", () 
   api A has routes(of: S)
   subdomain S {
     context O has handlers {
-      aggregate Player has crud { name: string }
-      aggregate Team has crud {
+      aggregate Player is optimisticallyConcurrent, has crud { name: string }
+      aggregate Team is optimisticallyConcurrent, has crud {
         name: string
         roster: Player id[]
         contains badges: Badge[]
@@ -1493,12 +1493,12 @@ describe("mikroorm — aggregate-inheritance participant + contained parts", () 
   api A has routes(of: S)
   subdomain S {
     context O has handlers {
-      abstract aggregate Doc {
+      abstract aggregate Doc is optimisticallyConcurrent {
         title: string
         contains tags: Tag[]
         entity Tag { label: string }
       }
-      aggregate Article extends Doc has crud { body: string }
+      aggregate Article extends Doc is optimisticallyConcurrent, has crud { body: string }
     }
   }
   storage pg { type: postgres }
@@ -1524,7 +1524,7 @@ system M {
   subdomain S {
     context O has handlers {
       valueObject Cost { amount: decimal  currency: string }
-      aggregate Invoice has crud {
+      aggregate Invoice is optimisticallyConcurrent, has crud {
         reference: string
         lineItems: Cost[]
         surcharges: Cost[]?
@@ -1547,7 +1547,7 @@ describe("mikroorm — workflow (saga) correlation store is persistence-neutral"
   api A has routes(of: S)
   subdomain S {
     context O has handlers {
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         customerId: string
         status: string
         operation place() {
@@ -1556,7 +1556,7 @@ describe("mikroorm — workflow (saga) correlation store is persistence-neutral"
           emit OrderPlaced { order: id, at: now() }
         }
       }
-      aggregate Shipment {
+      aggregate Shipment is optimisticallyConcurrent {
         orderRef: Order id
         status: string
         operation markTracked() { status := "Tracked" }

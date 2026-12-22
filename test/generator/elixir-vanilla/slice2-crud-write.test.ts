@@ -20,7 +20,7 @@ const VANILLA_SOURCE = `
 system Tasks {
   subdomain Productivity {
     context Tracker has handlers {
-      aggregate Task has crud {
+      aggregate Task is optimisticallyConcurrent, has crud {
         title: string
         done: bool
       }

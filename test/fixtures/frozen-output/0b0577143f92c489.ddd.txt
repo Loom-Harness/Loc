@@ -53,7 +53,7 @@ system PartRulesPrivateOp {
       // rather than pinned as a compile skip here, which would have credited it
       // to this fixture.  The explicit `create` gives the domain `test` block
       // below its factory; nothing else here needs a CRUD route.
-      aggregate Invoice {
+      aggregate Invoice is optimisticallyConcurrent {
         note: string
         taxRate: int
         // Assigned ONLY by the private operation below — the witness that the

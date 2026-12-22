@@ -1,7 +1,7 @@
 
   system S {
     subdomain M { context Sales {
-      aggregate Thing { name: string }
+      aggregate Thing is optimisticallyConcurrent { name: string }
     } }
     ui WebApp {
 

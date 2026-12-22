@@ -14,7 +14,7 @@ const SRC = `
   system Demo {
     subdomain Sales {
       context Orders {
-        aggregate Order { subject: string }
+        aggregate Order is optimisticallyConcurrent { subject: string }
         enum FulfillmentStatus { Pending, Shipped }
         workflow Fulfillment {
           orderId: Order id
@@ -94,7 +94,7 @@ describe("scaffold — observable workflow instance pages", () => {
       system Demo {
         subdomain Sales {
           context Orders {
-            aggregate Order { subject: string }
+            aggregate Order is optimisticallyConcurrent { subject: string }
             enum FulfillmentStatus { Pending, Shipped }
             workflow Fulfillment {
               orderId: Order id?
@@ -140,7 +140,7 @@ describe("the scaffolded pages inherit the gate their route is guarded by", () =
       user { id: guid  role: string }
       subdomain Sales {
         context Orders {
-          aggregate Order has crud { subject: string }
+          aggregate Order is optimisticallyConcurrent, has crud { subject: string }
           policy { read Order requires currentUser.role == agent }
           workflow Fulfillment requires currentUser.role == supervisor {
             orderId: Order id

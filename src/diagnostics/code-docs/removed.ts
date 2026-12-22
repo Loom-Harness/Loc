@@ -24,5 +24,6 @@ export const anchors: Readonly<Record<string, string>> = {
   "loom.removed-menu": "15-ui-pages-structure.md#frames",
   "loom.removed-audited": "../capabilities.md#built-in-capabilities",
   "loom.removed-auditable": "../capabilities.md#built-in-capabilities",
+  "loom.removed-versioned": "../capabilities.md#built-in-capabilities",
   "loom.removed-macro-name": "../scaffold-macros.md#crud",
 };

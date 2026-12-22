@@ -6,7 +6,7 @@ system Storefront {
   subdomain Catalog {
     permissions { ops }
     context Cat has handlers {
-      aggregate Product { name: string  price: money }
+      aggregate Product is optimisticallyConcurrent { name: string  price: money }
     }
   }
   storage db { type: postgres }

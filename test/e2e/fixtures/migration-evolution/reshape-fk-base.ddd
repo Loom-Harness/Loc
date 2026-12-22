@@ -3,8 +3,8 @@
 system ReshapeFk {
   subdomain Sales {
     context Ord has handlers {
-      aggregate Cart { label: string }
-      aggregate Order { code: string  cart: Cart id }
+      aggregate Cart is optimisticallyConcurrent { label: string }
+      aggregate Order is optimisticallyConcurrent { code: string  cart: Cart id }
     }
   }
   api OrdApi has routes(of: Sales)

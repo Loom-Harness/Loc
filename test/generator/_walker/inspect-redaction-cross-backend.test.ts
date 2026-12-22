@@ -51,7 +51,7 @@ const REDACTION_SOURCE = `
           email: string
           phone: string sensitive(pii)
         }
-        aggregate Person {
+        aggregate Person is optimisticallyConcurrent {
           fullName: string
           ssn: string sensitive(pii) internal
           contact: ContactInfo

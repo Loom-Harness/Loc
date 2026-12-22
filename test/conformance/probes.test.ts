@@ -256,7 +256,7 @@ describe("deny-by-default", async () => {
   }
   subdomain Core {
     context Ops has handlers {
-      aggregate Thing has crud { name: string }
+      aggregate Thing is optimisticallyConcurrent, has crud { name: string }
     }
   }
   api OpsApi has routes(of: Core)
@@ -288,7 +288,7 @@ describe("an entry no caller passes", async () => {
   }
   subdomain Core {
     context Ops has handlers {
-      aggregate Thing {
+      aggregate Thing is optimisticallyConcurrent {
         name: string
         create(name: string) requires currentUser.role == agent { }
       }

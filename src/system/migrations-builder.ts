@@ -4130,7 +4130,7 @@ const CAPABILITY_COLUMNS: Readonly<Record<string, readonly string[]>> = {
   tenantOwned: ["tenant_id"],
   timestamped: ["created_at", "updated_at"],
   attributed: ["created_by", "updated_by"],
-  versioned: [ROW_VERSION_COLUMN],
+  optimisticallyConcurrent: [ROW_VERSION_COLUMN],
 };
 
 /** The value an EXISTING row unambiguously holds for a capability column the

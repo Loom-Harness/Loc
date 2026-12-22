@@ -167,8 +167,8 @@ describe("loom.hosted-type-name-collision — one deployable, one namespace per 
     const src = `
 system S {
   subdomain O {
-    context Sales has handlers { aggregate Order has crud { n: int } }
-    context Billing has handlers { aggregate Order has crud { n: int } }
+    context Sales has handlers { aggregate Order is optimisticallyConcurrent, has crud { n: int } }
+    context Billing has handlers { aggregate Order is optimisticallyConcurrent, has crud { n: int } }
   }
   api A has routes(of: O)
   storage pg { type: postgres }
@@ -269,7 +269,7 @@ describe("dotnet commandHandler type and file names", () => {
   const src = (handler: string) => `
 system S {
   subdomain O { context O has handlers {
-    aggregate Order has crud {
+    aggregate Order is optimisticallyConcurrent, has crud {
       qty: int
       operation bump(n: int) { qty := qty + n }
     }

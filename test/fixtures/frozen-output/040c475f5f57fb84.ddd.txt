@@ -28,7 +28,7 @@ system VoDateInvariant {
         closes: datetime
         invariant closes > opens
       }
-      aggregate Booking has crud {
+      aggregate Booking is optimisticallyConcurrent, has crud {
         guest: string
         stay: Stay
         window: Window

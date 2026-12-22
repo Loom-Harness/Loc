@@ -2,7 +2,7 @@
 system S {
   api A has routes(of: D)
   subdomain D { context C has handlers {
-    aggregate Post has crud {
+    aggregate Post is optimisticallyConcurrent, has crud {
       title: string
       tags: string[]
       scores: int[]

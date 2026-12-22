@@ -2,8 +2,8 @@
 system RC3 {
   subdomain Roster {
     context Roster has handlers {
-      aggregate Pokemon has crud { species: string }
-      aggregate Trainer has crud {
+      aggregate Pokemon is optimisticallyConcurrent, has crud { species: string }
+      aggregate Trainer is optimisticallyConcurrent, has crud {
         name: string
         party: Pokemon id[]
         operation ensureUnseen(pokemon: Pokemon id) {

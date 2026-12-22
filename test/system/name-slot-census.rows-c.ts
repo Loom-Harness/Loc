@@ -25,7 +25,7 @@ system S {
 }`;
 
 /** One context with one aggregate; the base the migration rows append to. */
-const MODEL = `system S { subdomain D { context C { aggregate Thing has crud { name: string } } } }`;
+const MODEL = `system S { subdomain D { context C { aggregate Thing is optimisticallyConcurrent, has crud { name: string } } } }`;
 
 /** A storage-bearing system; `storage` is the one storage clause under test. */
 const storageSys = (clause: string): string => `
@@ -109,7 +109,7 @@ export const ROWS_C: Record<string, SlotRow> = {
       `
 system S {
   subdomain M { context C {
-    aggregate P { name: string }
+    aggregate P is optimisticallyConcurrent { name: string }
     response Out { a: string }
     query Q { a: string }
     queryHandler OnQ(q: Q): Out { return Out { a: q.a } }
@@ -161,7 +161,7 @@ system S {
     fixture: slotFx(
       `
 system S { subdomain D { context C {
-  aggregate Order has crud { n: int  precondition onDelete persisted.n == n else Nope }
+  aggregate Order is optimisticallyConcurrent, has crud { n: int  precondition onDelete persisted.n == n else Nope }
 } } }`,
       "Nope",
     ),
@@ -181,7 +181,7 @@ system S { subdomain D { context C {
   "ShapeEntry.aggregate": {
     resolves: "loom.resource-layout-unknown-aggregate",
     fixture: fx(
-      `system S { subdomain D { context C has handlers { aggregate T { name: string } } }  storage pg { type: postgres }  resource cs { for: C, kind: state, use: pg, shape: { ZzzNoSuch: document } } }`,
+      `system S { subdomain D { context C has handlers { aggregate T is optimisticallyConcurrent { name: string } } }  storage pg { type: postgres }  resource cs { for: C, kind: state, use: pg, shape: { ZzzNoSuch: document } } }`,
       "ZzzNoSuch",
     ),
   },
@@ -196,7 +196,7 @@ system S { subdomain D { context C {
 system S {
   subdomain M {
     sensitivity { phi }
-    context C has handlers { aggregate Person has crud { ssn: string sensitive(pii) internal } }
+    context C has handlers { aggregate Person is optimisticallyConcurrent, has crud { ssn: string sensitive(pii) internal } }
   }
 }`,
       "pii",
@@ -261,7 +261,7 @@ system S {
   "TenancyEntry.kind": {
     resolves: "loom.tenancy-entry-kind",
     fixture: fx(
-      `system S { user { id: string  tenantId: string } subdomain D { tenancy using Org { friendship using T() } context C { aggregate Org { name: string } aggregate T is tenantOwned { name: string } } } }`,
+      `system S { user { id: string  tenantId: string } subdomain D { tenancy using Org { friendship using T() } context C { aggregate Org is optimisticallyConcurrent { name: string } aggregate T is tenantOwned, optimisticallyConcurrent { name: string } } } }`,
       "friendship",
     ),
   },
@@ -299,7 +299,7 @@ system S {
 system S {
   user { id: string role: string }
   subdomain D { context C {
-    aggregate Note has crud { text: string }
+    aggregate Note is optimisticallyConcurrent, has crud { text: string }
     test "t" as { nope: "a" } { let n = Note.create(text: "a") }
   } }
 }`,
@@ -309,14 +309,14 @@ system S {
   "ThemeProp.name": {
     resolves: "loom.theme-property-unknown",
     fixture: slotFx(
-      `system S { theme { bogus: "#fff" } subdomain D { context C { aggregate Thing has crud { name: string } } } }`,
+      `system S { theme { bogus: "#fff" } subdomain D { context C { aggregate Thing is optimisticallyConcurrent, has crud { name: string } } } }`,
       "bogus",
     ),
   },
   "ThemeProp.value": {
     resolves: "loom.theme-color-invalid",
     fixture: slotFx(
-      `system S { theme { primary: "notacolor" } subdomain D { context C { aggregate Thing has crud { name: string } } } }`,
+      `system S { theme { primary: "notacolor" } subdomain D { context C { aggregate Thing is optimisticallyConcurrent, has crud { name: string } } } }`,
       "notacolor",
     ),
   },
@@ -336,7 +336,7 @@ system S {
     fixture: slotFx(
       `
 system S {
-  subdomain M { context Sales has handlers { aggregate Order has crud { customerId: string } } }
+  subdomain M { context Sales has handlers { aggregate Order is optimisticallyConcurrent, has crud { customerId: string } } }
   api SalesApi has routes(of: M)
   ui WebApp { page Home { route: "/" body: Heading { "hi" } } }
   storage loomDb { type: postgres }
@@ -350,14 +350,14 @@ system S {
   "Unique.columns": {
     resolves: "loom.unique-unknown-field",
     fixture: slotFx(
-      `system S { subdomain D { context C { aggregate Customer { email: string  unique (emial) } } } }`,
+      `system S { subdomain D { context C { aggregate Customer is optimisticallyConcurrent { email: string  unique (emial) } } } }`,
       "emial",
     ),
   },
   "Unique.ignoring": {
     resolves: "loom.unique-ignoring-invalid",
     fixture: slotFx(
-      `system S { subdomain D { context C { aggregate Customer { email: string  unique (email) ignoring tenantOwnd } } } }`,
+      `system S { subdomain D { context C { aggregate Customer is optimisticallyConcurrent { email: string  unique (email) ignoring tenantOwnd } } } }`,
       "tenantOwnd",
     ),
   },

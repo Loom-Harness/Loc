@@ -14,7 +14,7 @@ import { generateSystemFiles, parseString } from "../../_helpers/index.js";
 const SRC = `
   system S {
     subdomain M { context Sales has handlers {
-      aggregate Order { customerId: string }
+      aggregate Order is optimisticallyConcurrent { customerId: string }
     } }
     api SalesApi has routes(of: M)
     ui WebApp {

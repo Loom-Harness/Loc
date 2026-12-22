@@ -2,8 +2,8 @@
 system Fleet {
   subdomain D {
     context Fleet has handlers {
-      abstract aggregate Vehicle { name: string }
-      aggregate Car extends Vehicle has crud { doors: int }
+      abstract aggregate Vehicle is optimisticallyConcurrent { name: string }
+      aggregate Car extends Vehicle is optimisticallyConcurrent, has crud { doors: int }
     }
   }
   api A has routes(of: D)

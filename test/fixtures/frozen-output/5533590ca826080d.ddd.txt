@@ -3,7 +3,7 @@ system Shop {
   subdomain Sales {
     context Ordering has handlers {
       valueObject Cost { amount: decimal  currencyCode: string }
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         code: string
         total: Cost
         placedAt: datetime

@@ -155,7 +155,7 @@ function buildTenantRegistry(): Capability {
   return capability("tenantRegistry", [] as CapabilityMember[]);
 }
 
-/** `capability versioned { rowVersion: int token = 1 }` — the
+/** `capability optimisticallyConcurrent { rowVersion: int token = 1 }` — the
  * optimistic-concurrency marker (optimistic-concurrency.md).  ONE synthetic
  * field: `rowVersion: int` with `token` access (echoed by the client on update
  * as a precondition, dropped from create/update editable bodies, present on
@@ -167,13 +167,13 @@ function buildTenantRegistry(): Capability {
  * `aggregateIsVersioned` (`src/ir/util/versioned-capability.ts`).  The name is
  * `ROW_VERSION_FIELD` (`src/util/row-version.ts`), so `version` stays an
  * ordinary domain field name. */
-/** The name of the one field `versioned` contributes — the optimistic-concurrency
+/** The name of the one field `optimisticallyConcurrent` contributes — the optimistic-concurrency
  *  counter.  Exported so consumers that must recognise that field (the scaffold
  *  list/detail bodies hide it) key on the capability's own declaration. */
 export const VERSIONED_TOKEN_FIELD = ROW_VERSION_FIELD;
 
-function buildVersioned(): Capability {
-  return capability("versioned", [
+function buildOptimisticallyConcurrent(): Capability {
+  return capability("optimisticallyConcurrent", [
     field(VERSIONED_TOKEN_FIELD, primType("int"), { access: "token", default: intLit(1) }),
   ] as CapabilityMember[]);
 }
@@ -259,7 +259,7 @@ export function builtinCapabilities(): Map<string, Capability> {
       ["softDeletable", buildSoftDeletable()],
       ["tenantOwned", buildTenantOwned()],
       ["tenantRegistry", buildTenantRegistry()],
-      ["versioned", buildVersioned()],
+      ["optimisticallyConcurrent", buildOptimisticallyConcurrent()],
       ["appendOnly", buildAppendOnly()],
       ["changeAudited", buildChangeAudited()],
     ]);

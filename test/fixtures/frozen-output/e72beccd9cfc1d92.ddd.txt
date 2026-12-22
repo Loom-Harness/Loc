@@ -1,7 +1,7 @@
 system Bank {
   subdomain Ledger {
     context Ledger has handlers {
-      aggregate Holder has crud { name: string }
+      aggregate Holder is optimisticallyConcurrent, has crud { name: string }
       event Opened { account: Account id, owner: string, balance: int }
       event Deposited { account: Account id, amount: int }
       aggregate Account persistedAs: eventLog {

@@ -44,7 +44,7 @@
 system NumericOperands {
   subdomain Sales {
     context Sales has handlers {
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         qty: int
         price: money
         count: int

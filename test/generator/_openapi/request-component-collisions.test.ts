@@ -43,7 +43,7 @@ import { nodeFile } from "../../_helpers/node-layout.js";
 const COLLIDING_SRC = `system Probe {
   subdomain Ops {
     context Work has handlers {
-      aggregate WorkOrder has crud {
+      aggregate WorkOrder is optimisticallyConcurrent, has crud {
         title: string
         scheduled: bool
 
@@ -189,7 +189,7 @@ describe("phoenix request-component modules (F-026)", () => {
   const ELIXIR_SRC = `system Dispatch {
   subdomain Field {
     context Work has handlers {
-      aggregate WorkOrder has crud {
+      aggregate WorkOrder is optimisticallyConcurrent, has crud {
         title: string
         scheduled: bool
 
@@ -243,7 +243,7 @@ describe("the create request is an owner too (F-026)", () => {
   const CREATE_COLLIDES = `system P {
   subdomain S {
     context C has handlers {
-      aggregate WorkOrder has crud {
+      aggregate WorkOrder is optimisticallyConcurrent, has crud {
         title: string
         scheduled: bool
         operation schedule(at: string) { scheduled := true }

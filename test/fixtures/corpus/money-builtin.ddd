@@ -10,7 +10,7 @@
 system MoneyBuiltin {
   subdomain Shop {
     context Shop has handlers {
-      aggregate Product {
+      aggregate Product is optimisticallyConcurrent {
         name: string
         price: Money
         list: Currency = USD

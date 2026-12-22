@@ -37,7 +37,7 @@ async function astErrors(source: string, code: string): Promise<string[]> {
 const PRELUDE = `
   subdomain Sales {
     context Orders has handlers {
-      aggregate Order { code: string  derived display: string = code }
+      aggregate Order is optimisticallyConcurrent { code: string  derived display: string = code }
       workflow ship {
         create(code: string) { precondition code.length > 0 }
       }
@@ -231,8 +231,8 @@ describe("loom.ui-page-slot-collision", () => {
       system Multi {
         subdomain Sales {
           context Orders has handlers {
-            aggregate Product has crud { name: string  price: money }
-            aggregate Customer has crud { name: string  email: string }
+            aggregate Product is optimisticallyConcurrent, has crud { name: string  price: money }
+            aggregate Customer is optimisticallyConcurrent, has crud { name: string  email: string }
           }
         }
         api ShopApi has routes(of: Sales)

@@ -50,7 +50,7 @@ const IR_BROKEN = `
 system Shop {
   subdomain D {
     context Orders {
-      aggregate Order has crud { code: string }
+      aggregate Order is optimisticallyConcurrent, has crud { code: string }
     }
   }
   storage pg { type: postgres }
@@ -123,7 +123,7 @@ const IR_WARNED = `
 system WarnSystem {
   subdomain D {
     context Orders {
-      aggregate Order has crud { code: string }
+      aggregate Order is optimisticallyConcurrent, has crud { code: string }
     }
   }
   storage pg { type: postgres }

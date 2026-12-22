@@ -42,11 +42,11 @@ const TENANCY_SRC = `
     subdomain Billing {
       tenancy using Organization
       context Invoicing has handlers {
-        aggregate Invoice is tenantOwned { number: string }
-        aggregate Plan { code: string }
+        aggregate Invoice is tenantOwned, optimisticallyConcurrent { number: string }
+        aggregate Plan is optimisticallyConcurrent { code: string }
       }
       context Accounts has handlers {
-        aggregate Organization { name: string }
+        aggregate Organization is optimisticallyConcurrent { name: string }
       }
     }
     deployable api { platform: node contexts: [Invoicing, Accounts] port: 3000 auth: required tenant: user.tenantId serves: none }
@@ -99,7 +99,7 @@ describe("registry self-scope filter (enrichment derivation)", () => {
         user { id: guid  tenantId: string }
         subdomain Core {
           context Accounts {
-            aggregate Organization { name: string }
+            aggregate Organization is optimisticallyConcurrent { name: string }
           }
         }
       }
@@ -114,7 +114,7 @@ describe("registry self-scope filter (enrichment derivation)", () => {
         subdomain Billing {
           tenancy using Organization
           context Accounts has handlers {
-            aggregate Organization {
+            aggregate Organization is optimisticallyConcurrent {
               name: string
               active: bool
               filter this.active
@@ -269,7 +269,7 @@ describe("registry filter trips the principal-filter auth gate", () => {
         subdomain Billing {
           tenancy using Organization
           context Accounts has handlers {
-            aggregate Organization { name: string }
+            aggregate Organization is optimisticallyConcurrent { name: string }
           }
         }
         api BillingApi has routes(of: Billing)

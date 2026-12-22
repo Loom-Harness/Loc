@@ -50,16 +50,16 @@ system S {
   subdomain M {
     tenancy using Org
     context C has handlers {
-      aggregate Org has crud { name: string }
+      aggregate Org is optimisticallyConcurrent, has crud { name: string }
       policy { write Org requires currentUser.role == admin }
-      aggregate Note is changeAudited, tenantOwned, timestamped, attributed {
+      aggregate Note is changeAudited, tenantOwned, timestamped, attributed, optimisticallyConcurrent {
         body: string
         create(body: string) { body := body }
         operation file() { emit NoteFiled { note: id } }
         destroy { }
       }
       event NoteFiled is tenantOwned { note: Note id }
-      aggregate Receipt is tenantOwned has crud { n: int }
+      aggregate Receipt is tenantOwned, optimisticallyConcurrent has crud { n: int }
       workflow ack {
         note: Note id
         create(e: NoteFiled) by e.note { let r = Receipt.create(n: 1) }

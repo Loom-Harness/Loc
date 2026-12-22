@@ -17,7 +17,7 @@ const V1 = `
 system Staffing { subdomain HR { context People has handlers {
   enum Grade { junior, senior }
   valueObject Address { street: string  city: string }
-  aggregate Employee has crud { name: string  grade: Grade  home: Address?  tags: string[]?  unique (name) }
+  aggregate Employee is optimisticallyConcurrent, has crud { name: string  grade: Grade  home: Address?  tags: string[]?  unique (name) }
  } }
   api HrApi has routes(of: HR)  storage primary { type: postgres }
   resource peopleState { for: People, kind: state, use: primary }
@@ -29,8 +29,8 @@ const renamed = (
   body = "name: string  grade: Grade  home: Address?  tags: string[]?  unique (name)",
 ) =>
   `${V1.replace(
-    "aggregate Employee has crud { name: string  grade: Grade  home: Address?  tags: string[]?  unique (name) }",
-    `aggregate Staff has crud { ${body} }`,
+    "aggregate Employee is optimisticallyConcurrent, has crud { name: string  grade: Grade  home: Address?  tags: string[]?  unique (name) }",
+    `aggregate Staff is optimisticallyConcurrent, has crud { ${body} }`,
   ).replace("", "")}
 migration "rename-emp" { Employee -> Staff }
 `;

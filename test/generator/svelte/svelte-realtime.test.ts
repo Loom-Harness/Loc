@@ -15,7 +15,7 @@ const BASE = `
 system RealtimeSvelteShop {
   subdomain Shipping {
   context Fulfillment has handlers {
-    aggregate Order { customerId: string  status: string  total: int }
+    aggregate Order is optimisticallyConcurrent { customerId: string  status: string  total: int }
 
     event OrderPlaced { order: Order id, at: datetime }
 

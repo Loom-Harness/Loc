@@ -18,7 +18,7 @@ describe("resource isolationLevel — end-to-end emit", () => {
       system Sys {
         subdomain M {
           context C has handlers {
-            aggregate Customer {
+            aggregate Customer is optimisticallyConcurrent {
               name: string
               derived display: string = name
               creditLimit: decimal
@@ -58,7 +58,7 @@ describe("resource isolationLevel — end-to-end emit", () => {
       system Sys {
         subdomain M {
           context C has handlers {
-            aggregate Customer {
+            aggregate Customer is optimisticallyConcurrent {
               name: string
               derived display: string = name
               creditLimit: decimal
@@ -98,7 +98,7 @@ describe("resource isolationLevel — end-to-end emit", () => {
       system Sys {
         subdomain M {
           context C has handlers {
-            aggregate Customer {
+            aggregate Customer is optimisticallyConcurrent {
               name: string
               derived display: string = name
               creditLimit: decimal
@@ -136,7 +136,7 @@ describe("resource isolationLevel — end-to-end emit", () => {
       system Sys {
         subdomain M {
           context C has handlers {
-            aggregate Customer {
+            aggregate Customer is optimisticallyConcurrent {
               name: string
               derived display: string = name
               creditLimit: decimal
@@ -185,7 +185,7 @@ describe("resource isolationLevel — end-to-end emit", () => {
       system Sys {
         subdomain M {
           context C has handlers {
-            aggregate Customer {
+            aggregate Customer is optimisticallyConcurrent {
               name: string
               derived display: string = name
               creditLimit: decimal

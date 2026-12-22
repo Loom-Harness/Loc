@@ -4,7 +4,7 @@
 system HandlerPayloadArrayParam {
   subdomain Desk {
     context Support has handlers {
-      aggregate Note has crud { text: string }
+      aggregate Note is optimisticallyConcurrent, has crud { text: string }
       payload Row { name: string  weight: int }
       commandHandler Import(rows: Row[]): int {
         return rows.length

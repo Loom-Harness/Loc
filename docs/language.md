@@ -109,7 +109,7 @@ already had, so `valueObject Berth { slot: int }` parses now.  The source of tru
 
 ```ddd
 context Orders {
-  aggregate Order {
+  aggregate Order is optimisticallyConcurrent {
     state: string        // page-DSL `state {}` keyword — soft as a field
     kind: string         // resource clause key — soft as a field
     payload: string      // context-level `payload` head — soft as a field
@@ -208,7 +208,7 @@ enum Currency { USD, EUR, GBP }
 ```ddd
 // orders.ddd
 context Orders {
-    aggregate Order {
+    aggregate Order is optimisticallyConcurrent {
         total: Money            // root-level Money resolves here
         currency: Currency
     }
@@ -501,7 +501,7 @@ up is the first off-happy-path surprise:
 | `aggregate` root | `Order.create(customerId: c, total: m)` — the **`create` factory**, called like a method | An aggregate has identity + invariants; construction must run the `create` action so those are enforced and the create input (not the raw field set) is honoured. |
 
 ```ddd
-aggregate Order {
+aggregate Order is optimisticallyConcurrent {
   customerId: string
   total: Money
   create(customerId: string, total: Money) { }   // a declared signature
@@ -537,7 +537,7 @@ the **create-input** column of the
   never swap two arguments.
 
 ```ddd
-aggregate Ticket {   // no declared create
+aggregate Ticket is optimisticallyConcurrent {   // no declared create
   title: string
   priority: int
 }
@@ -653,7 +653,7 @@ aggregate Account persistedAs: eventLog {
   version)` key and the save answers the optimistic-concurrency 409
   ([RS-40](conformance-semantics.md) sentence, [RS-41](conformance-semantics.md)
   rule). A decision taken on a stale fold is never kept. That is why
-  `versioned` is not spliced onto an event-sourced aggregate. One handle
+  `optimisticallyConcurrent` is refused on an event-sourced aggregate. One handle
   changed twice does not conflict with itself.
 
 ```
@@ -778,7 +778,7 @@ factory: the language-defined **seed** for its type
 | `T[]` | `[]` |
 
 ```ddd
-aggregate Ticket {
+aggregate Ticket is optimisticallyConcurrent {
   title: string
   openedAt: datetime managed       // no default: created at now
   hits: int managed                // created at 0
@@ -815,7 +815,7 @@ makes it the right modifier for a field whose only legitimate writer is a
 guarded operation:
 
 ```ddd
-aggregate Claim has crud {
+aggregate Claim is optimisticallyConcurrent, has crud {
   status: ClaimStatus immutable          // off the generic update's input …
   description: string
 
@@ -860,7 +860,7 @@ state predicate — what a `when` could say) — so the plain state machine with
 no auth at all is caught too:
 
 ```ddd
-aggregate Ticket has crud {
+aggregate Ticket is optimisticallyConcurrent, has crud {
   status: TicketStatus = New          // ⚠ loom.update-gate-suggestion
   operation resolve() when status == Open { status := Resolved }
   operation close() when status == Resolved { status := Closed }
@@ -915,7 +915,7 @@ The warning says which applies (the `managed` hint appears for `when` /
 Examples:
 
 ```ddd
-aggregate User {
+aggregate User is optimisticallyConcurrent {
   email: string                            // editable (default)
   createdAt: datetime managed              // server stamps it
   passwordHash: string secret              // accepted on create + update; never sent back
@@ -957,7 +957,7 @@ Conventional tag names (not enforced):
 | `audit` | The field's value lineage should be retained for audit. (Tags must not be Loom keywords; `audited` is refused.) |
 
 ```ddd
-aggregate Patient {
+aggregate Patient is optimisticallyConcurrent {
   fullName: string sensitive(pii)
   diagnosis: string sensitive(pii, phi)
   ssn: string sensitive(pii, audit) secret    // sensitive + secret access
@@ -1185,7 +1185,7 @@ function isBlank(s: string): bool = s.trim().length == 0
 function withTax(amount: int, pct: int): int = amount + (amount * pct).divTrunc(100)
 
 context Sales {
-  aggregate Invoice {
+  aggregate Invoice is optimisticallyConcurrent {
     customerName: string
     net: int
     invariant !isBlank(customerName)
@@ -1227,7 +1227,7 @@ uncalled one emits nothing. A user-declared top-level function of the same name
 
 ```ddd
 // no import needed — isBlank / isPresent / truncate are ambient
-aggregate Customer {
+aggregate Customer is optimisticallyConcurrent {
   name: string
   invariant isPresent(name)
   derived initial: string = truncate(name, 1)
@@ -1418,7 +1418,7 @@ There is no `time` (time-of-day) type, by decision: without a date it has no
 ordering across a daylight-saving change.
 
 ```ddd
-aggregate Invoice {
+aggregate Invoice is optimisticallyConcurrent {
   issuedAt: datetime
   derived dueAt: datetime = issuedAt + days(30)
   derived overdue: bool = now() > dueAt
@@ -2105,7 +2105,7 @@ Playwright config in that directory (`npx playwright test` from
 ## Repositories
 
 ```ddd
-aggregate Order has crud { number: string  customerId: Customer id  status: Status  unique (number) }
+aggregate Order is optimisticallyConcurrent, has crud { number: string  customerId: Customer id  status: Status  unique (number) }
 // a single-row or list read over any other predicate is a criterion
 criterion OrdersActiveForCustomer(forCustomer: Customer id) of Order = this.customerId == forCustomer && this.status == Draft
 ```
@@ -2301,18 +2301,18 @@ context Sales {
 
     event OrderConfirmed { order: Order id, at: datetime }
 
-    aggregate Customer {
+    aggregate Customer is optimisticallyConcurrent {
         name: string
         email: string
         derived display: string = name
     }
-    aggregate Product {
+    aggregate Product is optimisticallyConcurrent {
         sku: string
         price: Money
         derived display: string = sku
     }
 
-    aggregate Order {
+    aggregate Order is optimisticallyConcurrent {
         number: string
         customerId: Customer id
         status: OrderStatus

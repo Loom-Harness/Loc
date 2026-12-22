@@ -3,7 +3,7 @@ system Track {
   api TrackApi has routes(of: Ops)
   subdomain Ops {
     context Fld has handlers {
-      aggregate Asset has crud {
+      aggregate Asset is optimisticallyConcurrent, has crud {
         label: string
         serial: guid
         batch: guid?

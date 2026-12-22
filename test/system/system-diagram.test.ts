@@ -170,7 +170,7 @@ const SWEEP = `
 system Sweep {
   subdomain Ops {
     context Inventory {
-      aggregate StockItem {
+      aggregate StockItem is optimisticallyConcurrent {
         warehouseId: string
         counted: bool
         operation markCounted() { counted := true }

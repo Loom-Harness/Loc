@@ -16,7 +16,7 @@ system MoneyOps {
     context Billing has handlers {
       valueObject Line { price: Money }
 
-      aggregate Invoice {
+      aggregate Invoice is optimisticallyConcurrent {
         subtotal: Money
         tax: Money
         threshold: Money

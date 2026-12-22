@@ -14,13 +14,13 @@ const parse = (t: string): Model => parser.parse(t).value as Model;
 const SRC = `system S {
   subdomain Sales {
     context Orders {
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
       }
     }
   }
   subdomain Billing {
     context Invoices {
-      aggregate Invoice {
+      aggregate Invoice is optimisticallyConcurrent {
       }
     }
   }

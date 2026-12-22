@@ -20,13 +20,13 @@ const SRC = `
 system S {
   subdomain Core {
     context Sales {
-      aggregate Order is changeAudited, has crud { ref: string  operation confirm() { } }
+      aggregate Order is changeAudited, optimisticallyConcurrent, has crud { ref: string  operation confirm() { } }
     }
     context Billing {
-      aggregate Invoice has crud { total: int provenanced }
+      aggregate Invoice is optimisticallyConcurrent, has crud { total: int provenanced }
     }
     context Plain {
-      aggregate Note has crud { text: string }
+      aggregate Note is optimisticallyConcurrent, has crud { text: string }
     }
   }
   storage pg { type: postgres }

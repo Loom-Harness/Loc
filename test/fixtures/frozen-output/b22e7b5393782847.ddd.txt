@@ -4,8 +4,8 @@ system S {
   subdomain Core {
     permissions { unmask }
     context Main has handlers {
-      abstract aggregate ThingBase { note: string }
-      aggregate Thing extends ThingBase has crud {
+      abstract aggregate ThingBase is optimisticallyConcurrent { note: string }
+      aggregate Thing extends ThingBase is optimisticallyConcurrent, has crud {
         label: string
         ssn: string mask unless currentUser.permissions.contains(permissions.unmask)
       }

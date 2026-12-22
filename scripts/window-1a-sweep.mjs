@@ -34,6 +34,8 @@
 //   gates       #7657           a leading body `requires` run → header `requires` clauses;
 //                               `extern { requires e }` → `requires e extern;`
 //   disclosures #6228           `scaffoldDisclosures*` → the handler/route names
+//   optimistic  #7206           `versioned` → `optimisticallyConcurrent`, written on
+//                               every row-stored aggregate (it is no longer spliced)
 //
 // Not scripted here (hand or later pass; see the plan on #6228): `pages(of: [Api])`
 // + `home` (needs the api that serves each domain ref), workflow `step`/`undo`/`final`
@@ -70,6 +72,7 @@ const ALL_PASSES = [
   "disclosures",
   "auditable",
   "audited",
+  "optimistic",
 ];
 const ROWS = new Set((opt("rows") ?? ALL_PASSES.join(",")).split(","));
 for (const r of ROWS) if (!ALL_PASSES.includes(r)) throw new Error(`unknown pass ${r}`);
@@ -549,6 +552,47 @@ function renamePass(map, pass) {
   };
 }
 
+/** optimistic: `versioned` takes its new name, and every row-stored aggregate
+ *  that relied on the default writes the capability last in its `is` list.  A
+ *  context that applies it already reaches its aggregates. */
+function optimisticPass(ast, _text, edits, stats) {
+  const NEW = "optimisticallyConcurrent";
+  const OLD = "versioned";
+  const rename = (cst) =>
+    edits.push({ start: cst.offset, end: cst.offset + OLD.length, text: NEW, pass: "optimistic" });
+  const items = (n) => n.header?.items ?? [];
+  const applies = (n) => items(n).some((i) => [OLD, NEW].includes(i.call.name));
+  const covered = new Set();
+  walk(ast, (n) => {
+    if (n.$type !== "Aggregate" && applies(n)) walk(n, (c) => covered.add(c));
+    for (const i of items(n)) if (i.call.name === OLD) rename(i.call.$cstNode);
+  });
+  walk(ast, (n) => {
+    if (n.$type !== "Aggregate" || n.persistedAs === "eventLog") return;
+    if (covered.has(n) || applies(n)) return;
+    let word;
+    let last;
+    for (const i of items(n)) {
+      word = i.word ?? word;
+      if (word === "is" || i.legacyWith) last = i;
+    }
+    let at;
+    let text;
+    if (last) {
+      at = last.call.$cstNode.end;
+      text = `, ${NEW}`;
+    } else if (n.header) {
+      at = n.header.$cstNode.offset;
+      text = `is ${NEW}, `;
+    } else {
+      at = kw(n, "{")[0].offset;
+      text = `is ${NEW} `;
+    }
+    edits.push({ start: at, end: at, text, pass: "optimistic" });
+    stats.optimistic = (stats.optimistic ?? 0) + 1;
+  });
+}
+
 const PASS_FNS = {
   header: headerPass,
   "macro-names": macroNamesPass,
@@ -568,6 +612,7 @@ const PASS_FNS = {
   gates: gatesPass,
   disclosures: renamePass(DISCLOSURE_RENAMES, "disclosures"),
   auditable: auditablePass,
+  optimistic: optimisticPass,
   audited: auditedPass,
 };
 

@@ -22,7 +22,7 @@ const DDD = (agg: string, field: string) => `
   system Demo {
     subdomain Sales {
       context Store has handlers {
-        aggregate ${agg} { ${field}: string derived display: string = ${field} }
+        aggregate ${agg} is optimisticallyConcurrent { ${field}: string derived display: string = ${field} }
       }
     }
     api StoreApi has routes(of: Sales)

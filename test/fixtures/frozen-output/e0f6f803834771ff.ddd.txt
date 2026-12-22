@@ -2,7 +2,7 @@
 system NT {
   subdomain S {
     context Shop has handlers {
-      aggregate Product { name: string }
+      aggregate Product is optimisticallyConcurrent { name: string }
     }
   }
   api ShopApi has routes(of: S)

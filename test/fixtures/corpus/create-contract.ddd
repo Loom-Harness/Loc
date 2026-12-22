@@ -28,7 +28,7 @@ system CreateContract {
 
       event AppointmentRequested { appointment: Appointment id, patient: string, minutes: int }
 
-      aggregate Appointment {
+      aggregate Appointment is optimisticallyConcurrent {
         patient: string
         minutes: int
         fee: Fee

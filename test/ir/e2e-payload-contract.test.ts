@@ -377,8 +377,8 @@ describe("e2e payload — a CREATE result is the { id } envelope", () => {
     const src = `
       system S {
         subdomain D { context C {
-          abstract aggregate Party { name: string }
-          aggregate Customer extends Party has crud { creditLimit: int }
+          abstract aggregate Party is optimisticallyConcurrent { name: string }
+          aggregate Customer extends Party is optimisticallyConcurrent, has crud { creditLimit: int }
         } }
         storage pg { type: postgres }
         resource st { for: C, kind: state, use: pg, inheritanceUsing: { Party: sharedTable } }
@@ -462,9 +462,9 @@ const readSys = (body: string) => `
   system S {
     subdomain D { context C {
       event Placed { orderId: Widget id  qty: int }
-      abstract aggregate Party { name: string }
-      aggregate Customer extends Party has crud { creditLimit: int }
-      aggregate Widget has crud { code: string }
+      abstract aggregate Party is optimisticallyConcurrent { name: string }
+      aggregate Customer extends Party is optimisticallyConcurrent, has crud { creditLimit: int }
+      aggregate Widget is optimisticallyConcurrent, has crud { code: string }
       projection Board keyed by orderId {
         orderId: Widget id
         total: int

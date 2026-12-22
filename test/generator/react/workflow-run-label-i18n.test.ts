@@ -9,7 +9,7 @@ const SRC = (body: string): string => `
 system Shop {
   subdomain S {
     context Sales has handlers {
-      aggregate Order has crud { code: string }
+      aggregate Order is optimisticallyConcurrent, has crud { code: string }
       workflow PlaceOrder transactional {
         create(ref: string) {
           let o = Order.create(code: ref)

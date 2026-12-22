@@ -32,7 +32,7 @@ const SRC = `
 system Notes {
   subdomain Core {
     context Notes has handlers {
-      aggregate Note {
+      aggregate Note is optimisticallyConcurrent {
         title: string
         note2: string?
         derived safeUpper: string = note2 != null ? note2.toUpper() : "none"

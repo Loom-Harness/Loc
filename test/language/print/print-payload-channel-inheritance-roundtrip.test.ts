@@ -57,10 +57,10 @@ describe("print-structural round-trip — payload / channel / inheritance / axes
     expectRoundTrips(`system S {
   subdomain D {
     context C {
-      abstract aggregate Account {
+      abstract aggregate Account is optimisticallyConcurrent {
         owner: string
       }
-      aggregate CheckingAccount extends Account has crud {
+      aggregate CheckingAccount extends Account is optimisticallyConcurrent, has crud {
         overdraftLimit: int
       }
     }
@@ -75,10 +75,10 @@ describe("print-structural round-trip — payload / channel / inheritance / axes
     expectRoundTrips(`system S {
   subdomain D {
     context C {
-      abstract aggregate PaymentMethod {
+      abstract aggregate PaymentMethod is optimisticallyConcurrent {
         label: string
       }
-      aggregate CreditCard extends PaymentMethod has crud {
+      aggregate CreditCard extends PaymentMethod is optimisticallyConcurrent, has crud {
         last4: string
       }
     }
@@ -142,7 +142,7 @@ describe("print-structural round-trip — payload / channel / inheritance / axes
     expectRoundTrips(`system S {
   subdomain D {
     context C {
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         reference: string
       }
     }

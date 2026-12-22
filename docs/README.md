@@ -59,7 +59,7 @@ These cover a single language feature each.  Each one is self-contained.
 | [`resources.md`](resources.md) | `storage` / `resource`, source types, the `objectStore` / `queue` / `api` kinds, the `config` map, and workflow-level resource consumption (`files.put`, `jobs.enqueue`, `rates.get`). |
 | [`extern.md`](extern.md) | `extern` operations and their per-backend handler registries. |
 | [`criterion.md`](criterion.md) | `criterion` — reusable named predicate specifications, shared across queries, validation, and permissions. |
-| [`capabilities.md`](capabilities.md) | `filter`, `stamp`, the `is` header — cross-aggregate behaviours like soft-delete, audit, tenant-ownership, and optimistic concurrency (`versioned`). |
+| [`capabilities.md`](capabilities.md) | `filter`, `stamp`, the `is` header — cross-aggregate behaviours like soft-delete, audit, tenant-ownership, and optimistic concurrency (`optimisticallyConcurrent`). |
 | [`tenancy.md`](tenancy.md) | Multi-tenancy — the `tenancy using <Registry>` block and the deployable `tenant:` clause, `has multitenancy`, the `tenantOwned` capability, and tenant data vs shared data. |
 | [`domain-services.md`](domain-services.md) | `domainService` — stateless cross-aggregate pure calculators, the no-infra contract, and per-backend emission. |
 | [`scaffold-macros.md`](scaffold-macros.md) | The `scaffold`, `crud`, and `softDelete` macros — what they expand to (the audit columns are the `timestamped` / `attributed` capabilities). |

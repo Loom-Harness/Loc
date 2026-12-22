@@ -14,7 +14,7 @@ const SRC = `
 system Shop {
   subdomain Sales {
     context Ordering has handlers {
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         code: string
         operation confirm() { code := "confirmed" }
         operation rename(to: string) { code := to }

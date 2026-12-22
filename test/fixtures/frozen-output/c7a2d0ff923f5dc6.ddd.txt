@@ -2,7 +2,7 @@
 system Shop {
   subdomain S {
     context Sales has handlers {
-      aggregate Order { status: string }
+      aggregate Order is optimisticallyConcurrent { status: string }
     }
   }
   ui MobileApp {

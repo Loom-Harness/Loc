@@ -101,7 +101,7 @@ describe("formatter primitives", () => {
       system S {
         subdomain M {
           context C {
-            aggregate Customer { name: string }
+            aggregate Customer is optimisticallyConcurrent { name: string }
           }
         }
         ui WebApp {
@@ -142,7 +142,7 @@ describe("formatter primitives", () => {
       system S {
         subdomain Core {
           context Shop has handlers {
-            aggregate Invoice has crud {
+            aggregate Invoice is optimisticallyConcurrent, has crud {
               label: string
               total: money
               derived display: string = label
@@ -178,7 +178,7 @@ describe("formatter primitives", () => {
       system S {
         subdomain M {
           context C {
-            aggregate Customer { name: string }
+            aggregate Customer is optimisticallyConcurrent { name: string }
           }
         }
         ui WebApp {

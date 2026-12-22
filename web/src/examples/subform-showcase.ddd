@@ -35,7 +35,7 @@ system SubformShowcase {
         // gate could not see the divergence.
         price: money
       }
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         reference: string
         items: LineItem[]
       }

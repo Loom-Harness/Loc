@@ -15,7 +15,7 @@ system Depot {
   subdomain Ops {
     context Yard has handlers {
       error NotFound { resource: string }
-      aggregate Parcel has crud {
+      aggregate Parcel is optimisticallyConcurrent, has crud {
         weight: int
         total: int provenanced
         operation retotal(n: int): int or NotFound {

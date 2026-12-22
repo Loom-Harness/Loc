@@ -2,8 +2,8 @@ system PyPure {
     subdomain Sales {
       context Sales has handlers {
         error CouponExpired { code: string }
-        aggregate Customer { tier: string }
-        aggregate Cart { subtotal: money }
+        aggregate Customer is optimisticallyConcurrent { tier: string }
+        aggregate Cart is optimisticallyConcurrent { subtotal: money }
         domainService Pricing {
           operation quote(cart: Cart, customer: Customer): money {
             return cart.subtotal

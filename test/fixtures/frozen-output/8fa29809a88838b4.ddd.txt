@@ -4,7 +4,7 @@ system Denials2 {
   subdomain Sales {
     context Sales has handlers {
       error Refused { message: string }
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         total: int
         status: string
         operation settle(): Order or Refused requires currentUser.level > 2 {
@@ -12,7 +12,7 @@ system Denials2 {
           status := "settled"
         }
       }
-      aggregate Cart has crud {
+      aggregate Cart is optimisticallyConcurrent, has crud {
         total: int
         status: string
         operation close(): Cart or Refused {

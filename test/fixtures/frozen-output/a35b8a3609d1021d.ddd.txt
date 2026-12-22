@@ -2,7 +2,7 @@
 system Blog {
   subdomain Writing {
     context Content has handlers, getHandler(of: ByOwner), getHandler(of: Recent) {
-      aggregate Article has crud {
+      aggregate Article is optimisticallyConcurrent, has crud {
         title: string
         owner: string
         operation publish() { title := title }

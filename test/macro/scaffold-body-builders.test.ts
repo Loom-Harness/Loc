@@ -45,7 +45,7 @@ const flat = (s: string): string =>
 const inPage = (body: string): string =>
   `system S {
     context C {
-      aggregate Order { reference: string  status: string }
+      aggregate Order is optimisticallyConcurrent { reference: string  status: string }
     }
     ui U { page P { route: "/p" body: ${body} } }
   }`;
@@ -340,7 +340,7 @@ describe("scaffold list/detail — internal & secret fields stay off the page", 
   const withAccessFields = `
     system S {
       context C {
-        aggregate Widget {
+        aggregate Widget is optimisticallyConcurrent {
           name: string
           tenantId: string internal
           apiKey: string secret
@@ -384,8 +384,8 @@ describe("scaffold list/detail — the optimistic-concurrency counter stays off 
   const src = `
     system S {
       context C {
-        aggregate Task { title: string }
-        aggregate Release { name: string  version: int }
+        aggregate Task is optimisticallyConcurrent { title: string }
+        aggregate Release is optimisticallyConcurrent { name: string  version: int }
       }
     }
   `;
@@ -419,7 +419,7 @@ describe("scaffoldDetails — aggregate read view + related cards", () => {
       system S {
         context C {
           valueObject Cost { amount: decimal  currency: string }
-          aggregate Order {
+          aggregate Order is optimisticallyConcurrent {
             reference: string
             total: Cost
             contains lines: OrderLine[]
@@ -465,7 +465,7 @@ describe("scaffoldDetails — aggregate read view + related cards", () => {
     const { model, errors } = await parseString(`
       system S {
         context C {
-          aggregate Order {
+          aggregate Order is optimisticallyConcurrent {
             reference: string
             total: int provenanced
           }
@@ -499,7 +499,7 @@ describe("scaffold instance builders — observable workflow pages", () => {
   const observable = `
     system S {
       context C {
-        aggregate Order { subject: string }
+        aggregate Order is optimisticallyConcurrent { subject: string }
         enum FulfillmentStatus { Pending, Shipped }
         workflow Fulfillment {
           orderId: Order id
@@ -559,8 +559,8 @@ describe("scalarColumnsForAggregate — resolves columns from the aggregate AST"
         context C {
           enum OrderStatus { Draft, Confirmed }
           valueObject Cost { amount: decimal  currency: string }
-          aggregate Customer { name: string }
-          aggregate Order {
+          aggregate Customer is optimisticallyConcurrent { name: string }
+          aggregate Order is optimisticallyConcurrent {
             buyer: Customer id
             createdAt: datetime
             active: bool

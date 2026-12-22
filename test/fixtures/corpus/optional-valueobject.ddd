@@ -49,7 +49,7 @@ system OptionalValueObject {
         rent: money
       }
 
-      aggregate Person has crud {
+      aggregate Person is optimisticallyConcurrent, has crud {
         name: string
         home: Addr
         office: Addr?

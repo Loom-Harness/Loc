@@ -58,7 +58,7 @@ const FIELD_ERROR = REJECTION?.body.errors?.[0];
 const DOMAIN = `
   subdomain Work {
     context Tracker has handlers {
-      aggregate Ticket has crud {
+      aggregate Ticket is optimisticallyConcurrent, has crud {
         title: string
         estimate: int?
         invariant estimateNonNegative: estimate == null || estimate >= 0

@@ -4,7 +4,7 @@
         enum Region { North, South }
         valueObject Address { city: string, region: Region }
         valueObject Note { text: string }
-        aggregate Claim has crud { reference: string home: Address }
+        aggregate Claim is optimisticallyConcurrent, has crud { reference: string home: Address }
         event ClaimFiled { claim: Claim id, at: datetime }
         channel ClaimLifecycle { carries: ClaimFiled delivery: broadcast retention: ephemeral }
         workflow Review {

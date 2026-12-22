@@ -2,8 +2,8 @@
 system TwoReads {
   subdomain Core {
     context Shop has handlers {
-      aggregate Customer has crud { name: string  derived display: string = name }
-      aggregate Order has crud { code: string  derived display: string = code }
+      aggregate Customer is optimisticallyConcurrent, has crud { name: string  derived display: string = name }
+      aggregate Order is optimisticallyConcurrent, has crud { code: string  derived display: string = code }
     }
   }
   api ShopApi has routes(of: Core)

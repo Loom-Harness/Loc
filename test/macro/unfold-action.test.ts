@@ -123,7 +123,7 @@ context Sales {
 system Demo {
   subdomain Sales {
     context S {
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         subject: string
       }
     }
@@ -154,7 +154,7 @@ system Demo {
 system Demo {
   subdomain Sales {
     context S {
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         subject: string
       }
     }
@@ -248,10 +248,10 @@ system D {
   subdomain M {
     tenancy using Org
     context Sales {
-      aggregate Invoice is tenantOwned {
+      aggregate Invoice is tenantOwned, optimisticallyConcurrent {
         number: string
       }
-      aggregate Org { name: string }
+      aggregate Org is optimisticallyConcurrent { name: string }
     }
   }
 }
@@ -417,8 +417,8 @@ system S {
   subdomain M {
     tenancy using Org
     context C {
-      aggregate Org has crud { name: string }
-      aggregate Doc is tenantOwned has sharing, crud {
+      aggregate Org is optimisticallyConcurrent, has crud { name: string }
+      aggregate Doc is tenantOwned, optimisticallyConcurrent has sharing, crud {
         title: string
       }
       policy { allow share on Doc when currentUser.role == manager }
@@ -447,7 +447,7 @@ system S {
       "policy DocSharedWithMe(x: Doc): bool = exists DocShare as s where",
       "allow read on DocShare as s where DocGranteeIsMe(s)",
       "allow write on Doc as x where",
-      "aggregate Doc is tenantOwned has sharing, crud {",
+      "aggregate Doc is tenantOwned, optimisticallyConcurrent has sharing, crud {",
     ])
       expect(out).toContain(line);
     // A plain share names one person: no grantee kind, no org (D4).

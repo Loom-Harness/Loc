@@ -29,7 +29,7 @@ const SRC = (caps: string) => `
 system Acme {
   subdomain Core {
     context Orders has handlers {
-      aggregate Order has crud${caps} { code: string  status: string }
+      aggregate Order is optimisticallyConcurrent, has crud${caps} { code: string  status: string }
     }
   }
   api OrdersApi has routes(of: Core)

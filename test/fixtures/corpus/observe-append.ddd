@@ -17,7 +17,7 @@ system ObserveAppendSys {
     context Orders has handlers {
       error Locked { }
 
-      aggregate Ledger is appendOnly {
+      aggregate Ledger is appendOnly, optimisticallyConcurrent {
         note: string
         qty: int
         invariant qty >= 0
@@ -25,7 +25,7 @@ system ObserveAppendSys {
         create(note: string, qty: int) { }
       }
 
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         title: string
         qty: int
         precondition onUpdate, onDelete persisted.title != "locked" else Locked

@@ -12,7 +12,7 @@ system ExternHandlerImplSys {
   subdomain Sales {
     context Sales has handlers {
       // Rows are written only by the hand-written `PlaceOrder` body.
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         customerId: string
         status: string
         // An extern operation's gate runs before its hook: the hook is the

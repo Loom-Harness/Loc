@@ -2,7 +2,7 @@
 system Shop {
   subdomain Catalog {
     context Catalog has handlers {
-      aggregate Product {
+      aggregate Product is optimisticallyConcurrent {
         qty: int
         weight: decimal
         price: money

@@ -6,7 +6,7 @@ system VoUtc {
         at: datetime
         n: int
       }
-      aggregate Ledger has crud {
+      aggregate Ledger is optimisticallyConcurrent, has crud {
         entry: Entry
       }
     }

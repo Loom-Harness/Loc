@@ -5,14 +5,14 @@
 system WorkflowEndCommit {
   subdomain Shop {
     context Shop has handlers {
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         note: string
         operation boom() {
           precondition note == "never"
         }
       }
 
-      aggregate Counter has crud {
+      aggregate Counter is optimisticallyConcurrent, has crud {
         order: Order id
         n: int
         operation bump() {

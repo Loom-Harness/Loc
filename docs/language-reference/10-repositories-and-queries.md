@@ -329,13 +329,13 @@ The oracle comes in two halves, because a predicate and a value are different qu
 `exists <Aggregate> as <row> where <predicate>` is true when at least one row of `<Aggregate>` satisfies `<predicate>`. Inside the predicate, `<row>` names that row (`s.category`), while `this` and bare field names still name the row being filtered. Parameters and `currentUser` stay in scope. Every backend compiles it to a correlated SQL `EXISTS (SELECT 1 …)` subquery.
 
 ```ddd
-aggregate CategoryShare has crud {
+aggregate CategoryShare is optimisticallyConcurrent, has crud {
   category: Category id
   grantee: guid
   revoked: bool
   filter !this.revoked
 }
-aggregate Product has crud {
+aggregate Product is optimisticallyConcurrent, has crud {
   name: string
   category: Category id
   // the policy position: a product is readable while a live share grants its category to the caller
@@ -364,7 +364,7 @@ WHERE EXISTS (SELECT 1 FROM category_shares q_s
 A `requires` statement of a create, a public operation or a destroy, and an operation's `when`, are evaluated by the handler before any query runs. An `exists` there is a read of its own: a single-row read on the quantified aggregate's repository, under that aggregate's read scope, so a gate sees exactly the rows the same `exists` sees in a query. Every value the predicate takes from the gate — a field of the loaded row, an argument, a claim of `currentUser` — is passed to that read as a parameter.
 
 ```ddd
-aggregate Rack {
+aggregate Rack is optimisticallyConcurrent {
   label: string
   category: Category id
   // 403 unless the category is shared with the caller
@@ -1148,7 +1148,7 @@ Enum.map(rows, fn record -> %{orderId: record.order_id, attempts: record.attempt
 A projection reads only its own subdomain. A `from` or `join` naming a context of **another** subdomain is refused (`loom.projection-foreign-source`): other subdomains never join in the database, so the reader folds a local copy from the producer's published events, sends one of its queries, or reads its API. A sibling the projection's deployable does not host is refused too, with the same code: a read across deployables would go through the producer's API, which no target generates. The fix is to host both contexts in one deployable.
 
 ```ddd
-subdomain Sales { context Customers has handlers { aggregate Customer has crud { name: string } } }
+subdomain Sales { context Customers has handlers { aggregate Customer is optimisticallyConcurrent, has crud { name: string } } }
 subdomain Ops {
   context Reports {
     projection Names { n: int  from Customers.Customer as c  select n = count() }

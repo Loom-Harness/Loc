@@ -3,7 +3,7 @@ system Shop {
   subdomain Sales {
     context Orders has handlers {
       criterion Pending(d: bool) of Order = this.open == d
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         open: bool
         operation confirm() { open := false }
         operation close() { open := false }

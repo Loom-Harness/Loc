@@ -166,13 +166,13 @@ system Classify {
   subdomain Core {
     tenancy using Organization
     context Billing has handlers {
-      aggregate Invoice is tenantOwned has crud {
+      aggregate Invoice is tenantOwned, optimisticallyConcurrent has crud {
         number: string
         operation issue() { emit InvoiceIssued { invoice: id } }
         // Carries no id reference at all — the fail-open case.
         operation remind() { emit ReminderSent { note: number } }
       }
-      aggregate Plan has crud {
+      aggregate Plan is optimisticallyConcurrent, has crud {
         title: string
         operation publish() { emit PlanPublished { title: title } }
         operation note() { emit PlanNoted { title: title } }
@@ -188,7 +188,7 @@ system Classify {
       }
     }
     context Accounts has handlers {
-      aggregate Organization has crud { name: string }
+      aggregate Organization is optimisticallyConcurrent, has crud { name: string }
       policy { write Organization requires currentUser.isSystem }
     }
   }

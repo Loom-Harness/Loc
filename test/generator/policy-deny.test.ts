@@ -85,12 +85,12 @@ describe("policy deny write — drizzle non-relational shapes (embedded / docume
         tenancy using Org
         context C has handlers {
           event Opened is tenantOwned { ledger: Ledger id, owner: string }
-          aggregate Emb is tenantOwned has crud {
+          aggregate Emb is tenantOwned, optimisticallyConcurrent has crud {
             code: string
             contains lines: Line[]
             entity Line { label: string }
           }
-          aggregate Doc is tenantOwned has crud { code: string }
+          aggregate Doc is tenantOwned, optimisticallyConcurrent has crud { code: string }
           aggregate Ledger persistedAs: eventLog {
             owner: string
             create open(owner: string) { emit Opened { ledger: id, owner: owner } }
@@ -104,7 +104,7 @@ describe("policy deny write — drizzle non-relational shapes (embedded / docume
           }
         }
         context Registry has handlers {
-          aggregate Org has crud { name: string }
+          aggregate Org is optimisticallyConcurrent, has crud { name: string }
           policy { write Org requires currentUser.isSystem }
         }
       }
@@ -216,7 +216,7 @@ describe("policy deny write — MikroORM blob shapes (document / event-sourced)"
         tenancy using Org
         context C has handlers {
           event Opened is tenantOwned { ledger: Ledger id, owner: string }
-          aggregate Doc is tenantOwned has crud { code: string }
+          aggregate Doc is tenantOwned, optimisticallyConcurrent has crud { code: string }
           aggregate Ledger persistedAs: eventLog {
             owner: string
             create open(owner: string) { emit Opened { ledger: id, owner: owner } }
@@ -229,7 +229,7 @@ describe("policy deny write — MikroORM blob shapes (document / event-sourced)"
           }
         }
         context Registry has handlers {
-          aggregate Org has crud { name: string }
+          aggregate Org is optimisticallyConcurrent, has crud { name: string }
           policy { write Org requires currentUser.isSystem }
         }
       }

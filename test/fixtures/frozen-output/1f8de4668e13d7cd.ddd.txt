@@ -1,7 +1,7 @@
 
 system Shop {
   subdomain Sales { context Orders has handlers {
-    aggregate Order { customerId: string }
+    aggregate Order is optimisticallyConcurrent { customerId: string }
     } }
   api ShopApi has routes(of: Sales)
   storage pg { type: postgres }

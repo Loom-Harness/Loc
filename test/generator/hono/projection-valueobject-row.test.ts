@@ -141,7 +141,7 @@ describe("node folded projection — a value-object row field", () => {
 system N {
   subdomain S {
     context C has handlers {
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         customerId: string
         operation place() { emit OrderPlaced { orderRef: id, at: now() } }
       }

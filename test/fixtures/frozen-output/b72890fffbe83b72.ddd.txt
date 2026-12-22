@@ -5,7 +5,7 @@ system Storefront {
   api ShopApi has routes(of: Catalog)
   subdomain Catalog {
     context Cat has handlers {
-      aggregate Product {
+      aggregate Product is optimisticallyConcurrent {
         name: string
         active: bool
         operation activate() requires currentUser.role == admin { active := true }

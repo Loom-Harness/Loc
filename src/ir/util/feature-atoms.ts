@@ -36,7 +36,7 @@ export const FEATURE_DETECTORS: Readonly<Record<Feature, AtomDetector>> = {
   "persistence:state": (agg) => !aggregateIsEventSourced(agg) && agg.savingShape !== "document",
   "persistence:eventLog": (agg) => aggregateIsEventSourced(agg),
   "persistence:document": (agg) => !aggregateIsEventSourced(agg) && agg.savingShape === "document",
-  "capability:versioned": hasCapability("versioned"),
+  "capability:optimisticallyConcurrent": hasCapability("optimisticallyConcurrent"),
   "capability:softDeletable": hasCapability("softDeletable"),
   "capability:timestamped": hasCapability("timestamped"),
   "capability:tenantOwned": hasCapability("tenantOwned"),

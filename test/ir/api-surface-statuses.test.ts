@@ -72,7 +72,7 @@ describe("api-surface — resolved error statuses", () => {
     const model = await buildLoomModel(
       SYS(
         `
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         code: string
         status: string
         operation cancel() when status == "Open" { status := "Cancelled" }
@@ -105,7 +105,7 @@ describe("api-surface — resolved error statuses", () => {
       SYS(
         `
       error OutOfStock { sku: string }
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         code: string
         create(code: string) { code := code }
         operation reserve(): Order or OutOfStock {
@@ -123,7 +123,7 @@ describe("api-surface — resolved error statuses", () => {
   it("keeps the defaults when no httpStatus overrides exist", async () => {
     const model = await buildLoomModel(
       SYS(`
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         code: string
         status: string
         operation cancel() when status == "Open" { status := "Cancelled" }
@@ -144,7 +144,7 @@ describe("api-surface — 422 follows the PARSED request part, not the kind (F6)
     // them said so.
     const model = await buildLoomModel(
       SYS(`
-      aggregate Order has crud { code: string }
+      aggregate Order is optimisticallyConcurrent, has crud { code: string }
     `),
     );
     const ops = deriveContextOperations(orders(model));
@@ -158,7 +158,7 @@ describe("api-surface — 422 follows the PARSED request part, not the kind (F6)
   it("findValidatesRequest is the predicate, and it keys on params OR paging", async () => {
     const model = await buildLoomModel(
       SYS(`
-      aggregate Order has crud { code: string }
+      aggregate Order is optimisticallyConcurrent, has crud { code: string }
     `),
     );
     const all = deriveContextOperations(orders(model)).find((o) => o.kind === "find")!.find!;
@@ -180,7 +180,7 @@ describe("api-surface — 422 follows the PARSED request part, not the kind (F6)
   it("the gate probe declares it too — it parses the same {id}", async () => {
     const model = await buildLoomModel(
       SYS(`
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         code: string
         status: string
         create(code: string) { code := code }
@@ -197,7 +197,7 @@ describe("api-surface — the operation set is the served set", () => {
   it("does not lift a private operation (no route, no gate probe)", async () => {
     const model = await buildLoomModel(
       SYS(`
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         code: string
         status: string
         create(code: string) { code := code }
@@ -217,8 +217,8 @@ describe("api-surface — the operation set is the served set", () => {
 system P {
   subdomain D {
     context Orders has handlers {
-      abstract aggregate Party { name: string }
-      aggregate Person extends Party { email: string }
+      abstract aggregate Party is optimisticallyConcurrent { name: string }
+      aggregate Person extends Party is optimisticallyConcurrent { email: string }
     }
   }
   storage pg { type: postgres }
@@ -235,7 +235,7 @@ system P {
   it("carries the source IR node for the list read and operations", async () => {
     const model = await buildLoomModel(
       SYS(`
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         code: string
         status: string
         operation cancel() when status == "Open" { status := "Cancelled" }
@@ -254,7 +254,7 @@ describe("api-surface — render helpers for the unification slices", () => {
   it("splits the absolute path, states the success status, and marks the auto-all find", async () => {
     const model = await buildLoomModel(
       SYS(`
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         code: string
         status: string
         operation cancel() when status == "Open" { status := "Cancelled" }

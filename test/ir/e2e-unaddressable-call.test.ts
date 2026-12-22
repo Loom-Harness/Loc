@@ -30,7 +30,7 @@ const sys = (body: string) => `
   system S {
     subdomain D {
       context Sales has handlers {
-        aggregate Order has crud { code: string }
+        aggregate Order is optimisticallyConcurrent, has crud { code: string }
         commandHandler Echo(text: string): string { return text }
       }
     }

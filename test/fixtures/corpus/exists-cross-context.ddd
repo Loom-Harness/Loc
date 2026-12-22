@@ -17,8 +17,8 @@ system ExistsCrossContext {
   subdomain Core {
     tenancy using Org
     context Desk has handlers {
-      aggregate Org has crud { name: string }
-      aggregate Pass is tenantOwned, has crud {
+      aggregate Org is optimisticallyConcurrent, has crud { name: string }
+      aggregate Pass is tenantOwned, optimisticallyConcurrent, has crud {
         holder: string
         topic: string
         open: bool
@@ -27,7 +27,7 @@ system ExistsCrossContext {
       policy { write Org requires currentUser.role == admin }
     }
     context Docs has handlers {
-      aggregate Doc is tenantOwned {
+      aggregate Doc is tenantOwned, optimisticallyConcurrent {
         title: string
         create(title: string) requires exists Pass as p where p.holder == currentUser.id && p.open {
         }

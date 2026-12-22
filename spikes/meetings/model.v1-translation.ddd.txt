@@ -101,7 +101,7 @@ system MyMeetings {
       // Upstream: created from UserAccess' NewUserRegistered integration event.
       // Here OIDC replaces UserAccess; the member row is a profile keyed by a
       // Loom guid that the IdP must hand back as the `member_id` claim.
-      aggregate Member {
+      aggregate Member is optimisticallyConcurrent {
         login: string
         email: string
         firstName: string
@@ -116,7 +116,7 @@ system MyMeetings {
       }
 
       // ------------------------------------------------- MeetingGroupProposal
-      aggregate MeetingGroupProposal {
+      aggregate MeetingGroupProposal is optimisticallyConcurrent {
         name: string
         description: string
         location: GroupLocation
@@ -147,7 +147,7 @@ system MyMeetings {
       // Upstream holds members as parts.  Loom's `exists` gate cannot look into
       // a part collection, and a part cannot be mutated in place, so the
       // membership is its own aggregate, MeetingGroupMember, below.
-      aggregate MeetingGroup {
+      aggregate MeetingGroup is optimisticallyConcurrent {
         proposal: MeetingGroupProposal id immutable
         name: string
         description: string
@@ -173,7 +173,7 @@ system MyMeetings {
         }
       }
 
-      aggregate MeetingGroupMember {
+      aggregate MeetingGroupMember is optimisticallyConcurrent {
         group: MeetingGroup id immutable
         member: Member id immutable
         role: GroupMemberRole managed = Member
@@ -202,7 +202,7 @@ system MyMeetings {
       }
 
       // -------------------------------------------------------------- Meeting
-      aggregate Meeting {
+      aggregate Meeting is optimisticallyConcurrent {
         meetingGroup: MeetingGroup id immutable
         title: string
         term: MeetingTerm
@@ -454,7 +454,7 @@ system MyMeetings {
       }
 
       // ------------------------------------------- MeetingCommentingConfiguration
-      aggregate MeetingCommentingConfiguration {
+      aggregate MeetingCommentingConfiguration is optimisticallyConcurrent {
         meeting: Meeting id immutable
         meetingGroup: MeetingGroup id immutable
         isCommentingEnabled: bool managed = true
@@ -477,7 +477,7 @@ system MyMeetings {
       }
 
       // ------------------------------------------------------- MeetingComment
-      aggregate MeetingComment {
+      aggregate MeetingComment is optimisticallyConcurrent {
         meeting: Meeting id immutable
         meetingGroup: MeetingGroup id immutable
         author: Member id immutable
@@ -520,7 +520,7 @@ system MyMeetings {
       }
 
       // ----------------------------------------------- MeetingMemberCommentLike
-      aggregate MeetingMemberCommentLike {
+      aggregate MeetingMemberCommentLike is optimisticallyConcurrent {
         comment: MeetingComment id immutable
         meetingGroup: MeetingGroup id immutable
         member: Member id immutable
@@ -536,7 +536,7 @@ system MyMeetings {
 
       // ------------------------------------------------- MemberSubscription
       // Meetings' local copy of Payments' subscription expiry.
-      aggregate MemberSubscription {
+      aggregate MemberSubscription is optimisticallyConcurrent {
         member: Member id immutable
         expirationDate: datetime
         // Upstream keys the row by the member id; Loom ids are always generated.
@@ -633,7 +633,7 @@ system MyMeetings {
       event MeetingGroupProposalRejected { proposal: Meetings.MeetingGroupProposal id }
       event MeetingGroupProposalVerificationRequested { proposal: Meetings.MeetingGroupProposal id }
 
-      aggregate AdminMeetingGroupProposal {
+      aggregate AdminMeetingGroupProposal is optimisticallyConcurrent {
         proposal: Meetings.MeetingGroupProposal id immutable
         name: string
         description: string
@@ -696,7 +696,7 @@ system MyMeetings {
       // Upstream: Payer is created from UserAccess' NewUserRegistered and shares
       // the user's Guid with Meetings' Member.  Loom ids are generated per
       // aggregate, so the link to the member is an explicit field.
-      aggregate Payer {
+      aggregate Payer is optimisticallyConcurrent {
         member: Meetings.Member id immutable
         derived display: string = `payer of {member}`
         unique (member)

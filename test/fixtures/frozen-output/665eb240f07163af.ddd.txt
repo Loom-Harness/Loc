@@ -2,7 +2,7 @@
 system Sys {
   subdomain Sales {
     context Orders {
-      aggregate Order { name: string  derived display: string = name }
+      aggregate Order is optimisticallyConcurrent { name: string  derived display: string = name }
     }
   }
   storage primary { type: postgres }

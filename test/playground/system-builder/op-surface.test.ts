@@ -38,7 +38,7 @@ const SRC = `system Shop {
 
   context Sales {
 
-    aggregate Order {
+    aggregate Order is optimisticallyConcurrent {
       status: string
       total: decimal = 0
 

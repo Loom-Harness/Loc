@@ -45,7 +45,7 @@ context Tracking {
     price: Amount
   }
 
-  aggregate Issue {
+  aggregate Issue is optimisticallyConcurrent {
     title: string
     kind: Kind
     money: Money

@@ -13,7 +13,7 @@ system UnionMatchArms {
       payload Replaced { part: string }
       error Rejected { reason: string }
 
-      aggregate Ticket has crud {
+      aggregate Ticket is optimisticallyConcurrent, has crud {
         title: string
         closed: bool
         // Two success variants.

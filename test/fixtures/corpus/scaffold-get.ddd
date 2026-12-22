@@ -7,8 +7,8 @@
 system SG {
   subdomain D {
     context Shop has handlers, getHandler(of: ByCode), getHandler(of: Item, key: "sku") {
-      aggregate Order has crud { code: string }
-      aggregate Item has crud {
+      aggregate Order is optimisticallyConcurrent, has crud { code: string }
+      aggregate Item is optimisticallyConcurrent, has crud {
         sku: string
         unique (sku)
       }

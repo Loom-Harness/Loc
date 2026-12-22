@@ -104,7 +104,7 @@ system BindNe {
 const MONEY_DEFAULT = `
 system BindMoney {
   context C {
-    aggregate Item has crud {
+    aggregate Item is optimisticallyConcurrent, has crud {
       label:  string
       weight: money = money("0.00")
       derived display: string = label

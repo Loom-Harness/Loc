@@ -24,7 +24,7 @@ import { parseRaw as parse } from "../../_helpers/index.js";
 const SRC = `system Shop {
 
   context Sales {
-    aggregate Order {
+    aggregate Order is optimisticallyConcurrent {
       total: decimal = 0
     }
   }

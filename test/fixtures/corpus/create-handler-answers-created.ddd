@@ -6,7 +6,7 @@
 system CreateHandlerAnswersCreated {
   subdomain Shop {
     context Sales has handlers {
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         code: string
         create(code: string) { }
       }

@@ -38,7 +38,7 @@ system Helpdesk {
       policy CanClose(prio: int): bool =
         currentUser.permissions.contains(permissions.ticketsClose) && prio < 10
 
-      aggregate Ticket is tenantOwned has crud {
+      aggregate Ticket is tenantOwned, optimisticallyConcurrent has crud {
         subject: string
         ssn: string sensitive(pii) internal
         salary: int mask unless currentUser.permissions.contains(permissions.salaryUnmask)
@@ -54,9 +54,9 @@ system Helpdesk {
           assignee := to
         }
       }
-      aggregate Secret is tenantOwned has crud { code: string }
-      aggregate Plan has crud { name: string }
-      aggregate Organization has crud { name: string }
+      aggregate Secret is tenantOwned, optimisticallyConcurrent has crud { code: string }
+      aggregate Plan is optimisticallyConcurrent, has crud { name: string }
+      aggregate Organization is optimisticallyConcurrent, has crud { name: string }
 
       criterion TicketsMine of Ticket = assignee == currentUser.id
       criterion TicketsOpen of Ticket = status == Open
@@ -384,7 +384,7 @@ system Acme {
   subdomain Sales {
     permissions { ordersRead, ordersCancel }
     context Orders has handlers {
-      aggregate Order has crud { code: string }
+      aggregate Order is optimisticallyConcurrent, has crud { code: string }
       policy { read Order requires currentUser.role == clerk || currentUser.role == admin }
     }
   }
@@ -669,7 +669,7 @@ A share row belongs to the sharer's org; it counts only when it sits in the shar
 `allow share on X [when <caller-only expr>]` decides who may create or revoke a share: XShare's `create` and `revoke` carry it as a leading `requires` (403). With no rule nobody may share. The unfold's own `requires exists X for write …` follows it (403): the row must be in the caller's operating org and inside X's write scope, so a colleague an `allow write own` rule keeps off the row may not share it. The share surface is XShare's own derived routes: `POST /api/<x>_shares`, `GET /api/<x>_shares` (the caller's org's shares and the ones addressed to it), `POST /api/<x>_shares/{id}/revoke`.
 
 ```ddd
-aggregate Category is tenantOwned has sharing, crud { name: string }
+aggregate Category is tenantOwned, optimisticallyConcurrent has sharing, crud { name: string }
 policy { allow share on Category when currentUser.role == manager }
 ```
 
@@ -720,8 +720,8 @@ subdomain People {
   permissions { membersManage }
   tenancy using Org { membership using Member(manage: membersManage, profileReaders: Readers) }
   context People {
-    aggregate Org has crud { name: string }
-    aggregate Member is tenantOwned { }
+    aggregate Org is optimisticallyConcurrent, has crud { name: string }
+    aggregate Member is tenantOwned, optimisticallyConcurrent { }
     // …
   }
 }
@@ -755,8 +755,8 @@ system Shop {
     tenancy using Org { membership using Member(manage: membersManage, founderRole: admin) }
     permissions { membersManage }
     context People {
-      aggregate Org has crud { name: string }
-      aggregate Member is tenantOwned { }
+      aggregate Org is optimisticallyConcurrent, has crud { name: string }
+      aggregate Member is tenantOwned, optimisticallyConcurrent { }
       // unfold:
       //   workflow MemberFounding {
       //     org: Org id
@@ -813,8 +813,8 @@ subdomain Ops {
   permissions { orgsLink }
   tenancy using Org { partnership using Partner(manage: orgsLink) }
   context Directory {
-    aggregate Org has crud { name: string }
-    aggregate Partner is tenantOwned { note: string? }
+    aggregate Org is optimisticallyConcurrent, has crud { name: string }
+    aggregate Partner is tenantOwned, optimisticallyConcurrent { note: string? }
   }
 }
 api Admin {
@@ -899,7 +899,7 @@ if (!(Objects.equals(currentUser.role(), "clerk"))) throw new ForbiddenException
 A property may carry a trailing `mask unless <expr>`: the field is **redacted (null on the wire) unless** the predicate holds — "sensitive everywhere, shown only to the authorised". Like a read gate the predicate is param-free and **`currentUser`-only** (`loom.field-mask-not-current-user`); it is evaluated at read projection, never against the row.
 
 ```ddd
-aggregate Ticket {
+aggregate Ticket is optimisticallyConcurrent {
   salary: int mask unless currentUser.permissions.contains(permissions.salaryUnmask)
 }
 ```
@@ -995,7 +995,7 @@ An event reactor — a workflow's event-triggered `create(e) by …` starter or 
 Gates are evaluated against it **normally**. A gate that should admit a reactor says so:
 
 ```ddd
-aggregate Order {
+aggregate Order is optimisticallyConcurrent {
   operation finish() requires currentUser.isSystem || currentUser.permissions.contains(permissions.close) {
     done := true
   }
@@ -1203,7 +1203,7 @@ A property carries `sensitive(tag, …)` (`pii`/`phi`/`cred`/`audited` by conven
 subdomain Support {
   sensitivity { pii }
   context Desk has handlers {
-    aggregate Ticket {
+    aggregate Ticket is optimisticallyConcurrent {
       subject: string
       ssn: string sensitive(pii) internal
     }

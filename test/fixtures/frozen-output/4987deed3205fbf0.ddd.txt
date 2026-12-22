@@ -5,14 +5,14 @@ system Fleet {
     tenancy using Org
     context Fleet has handlers {
       
-      abstract aggregate Vehicle { name: string }
-      aggregate Car extends Vehicle is tenantOwned has crud { seats: int }
-      aggregate Truck extends Vehicle is tenantOwned has crud { payloadKg: int }
+      abstract aggregate Vehicle is optimisticallyConcurrent { name: string }
+      aggregate Car extends Vehicle is tenantOwned, optimisticallyConcurrent has crud { seats: int }
+      aggregate Truck extends Vehicle is tenantOwned, optimisticallyConcurrent has crud { payloadKg: int }
       retrieval BigCars(min: int) of Car { where seats >= min }
 
     }
     context Registry has handlers {
-      aggregate Org has crud {
+      aggregate Org is optimisticallyConcurrent, has crud {
         name: string
       }
       policy { write Org requires currentUser.isSystem }

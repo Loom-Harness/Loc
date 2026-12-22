@@ -15,17 +15,17 @@
 system WorkflowLoopCarried {
   subdomain Counting {
     context Counting has handlers {
-      aggregate Tally has crud {
+      aggregate Tally is optimisticallyConcurrent, has crud {
         label: string
         count: int
         operation bump() { count := count + 1 }
       }
-      aggregate Bucket has crud {
+      aggregate Bucket is optimisticallyConcurrent, has crud {
         name: string
         visits: int
         operation visit() { visits := visits + 1 }
       }
-      aggregate Item has crud {
+      aggregate Item is optimisticallyConcurrent, has crud {
         bucket: string
         seen: int
         operation see() { seen := seen + 1 }

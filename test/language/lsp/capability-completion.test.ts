@@ -36,7 +36,7 @@ system D { subdomain M { context C {
         "softDeletable",
         "tenantOwned",
         "tenantRegistry",
-        "versioned",
+        "optimisticallyConcurrent",
         "appendOnly",
         "changeAudited",
         "orgScoped",
@@ -49,7 +49,7 @@ system D { subdomain M { context C {
     const text = `
 capability orgScoped { note: string }
 system D { subdomain M { context C {
-  aggregate Org is orgScoped, <|> { label: string }
+  aggregate Org is orgScoped, <|>, optimisticallyConcurrent { label: string }
 }}}
 `;
     const completion = expectCompletion(freshServices());
@@ -75,7 +75,7 @@ system D { subdomain M { context C {
   it("does not offer capability names in member-access position", async () => {
     const text = `
 system D { subdomain M { context C {
-  aggregate Org { name: string  derived greeting: string = this.<|> }
+  aggregate Org is optimisticallyConcurrent { name: string  derived greeting: string = this.<|> }
 }}}
 `;
     const completion = expectCompletion(freshServices());

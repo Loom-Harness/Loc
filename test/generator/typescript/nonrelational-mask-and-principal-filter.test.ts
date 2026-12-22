@@ -101,7 +101,7 @@ system TenancyDocMikro {
   user { id: guid  tenantId: string }
   subdomain Core {
     context Ledger has handlers {
-      aggregate Account has crud {
+      aggregate Account is optimisticallyConcurrent, has crud {
         tenantId: string
         balance: int
         filter this.tenantId == currentUser.tenantId

@@ -1,6 +1,6 @@
 
 system S { subdomain O { context O has handlers {
-  aggregate Order { status: string  operation place() { status := "P"  emit OrderPlaced { order: id } } }
+  aggregate Order is optimisticallyConcurrent { status: string  operation place() { status := "P"  emit OrderPlaced { order: id } } }
   event OrderPlaced { order: Order id }
   event PaymentRegistered { order: Order id, amount: int }
   channel L { carries: [OrderPlaced, PaymentRegistered]  delivery: broadcast  retention: ephemeral }

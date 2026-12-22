@@ -42,7 +42,7 @@ const CROSS_TENANT = `system X {
         create open() { emit Opened { ledger: id } }
         apply(e: Opened) { opened := true }
       }
-      aggregate Org has crud { name: string }
+      aggregate Org is optimisticallyConcurrent, has crud { name: string }
       policy { write Org requires currentUser.isSystem }
     }
   }

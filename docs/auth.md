@@ -222,9 +222,9 @@ system Acme {
     context Orders {
       enum OrderStatus { Draft, Confirmed, Cancelled }
 
-      aggregate Customer { name: string }
+      aggregate Customer is optimisticallyConcurrent { name: string }
 
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         customerId: Customer id
         status: OrderStatus
 
@@ -652,7 +652,7 @@ carrying `crud`, there is another route: the synthesised generic
 `update(...)`, which assigns every writable update field.
 
 ```ddd
-aggregate Claim has crud {
+aggregate Claim is optimisticallyConcurrent, has crud {
   status: ClaimStatus                    // ← editable by default
   operation approve() requires currentUser.permissions.contains(permissions.claimsApprove) {
     precondition status == UnderReview
@@ -831,7 +831,7 @@ enforced the same way — 403, at the caller.  The two halves differ in one resp
 only, and it is the receiver:
 
 ```ddd
-aggregate Shipment {
+aggregate Shipment is optimisticallyConcurrent {
   reference: string
   quantity: int = 0
 
@@ -992,7 +992,7 @@ subdomain Sales {
       currentUser.permissions.contains(permissions.approve) && cap <= 10000
     policy IsManager(): bool { currentUser.permissions.contains(permissions.manage) }
 
-    aggregate Order {
+    aggregate Order is optimisticallyConcurrent {
       amount: money
       status: OrderStatus
       // `CanApprove(amount)`: the argument is bound to the policy's parameter
@@ -1119,7 +1119,7 @@ policy functions and the row rules that open X to its grantees — and
 `allow share on X [when …]` decides who may create or revoke a share:
 
 ```ddd
-aggregate Category is tenantOwned has sharing, crud { name: string }
+aggregate Category is tenantOwned, optimisticallyConcurrent has sharing, crud { name: string }
 policy { allow share on Category when currentUser.role == manager }
 ```
 
@@ -1251,7 +1251,7 @@ The **aggregate-field baseline** read mask (authorization.md §5) marks a field
 wire) UNLESS a `currentUser`-only predicate holds.
 
 ```ddd
-aggregate Person {
+aggregate Person is optimisticallyConcurrent {
   name: string
   salary: money mask unless currentUser.permissions.contains(permissions.salaryUnmask)
 }
@@ -1352,7 +1352,7 @@ A field of a contained `entity` part takes the same clause, and redacts on every
 element under the same principal read the root uses:
 
 ```ddd
-aggregate Ticket {
+aggregate Ticket is optimisticallyConcurrent {
   subject: string
   contains comments: Comment[]
   entity Comment {
@@ -1433,7 +1433,7 @@ Every inherited gate is the mask predicate alone.  It reads only `currentUser`
 sent, so a right guess at the hidden value and a wrong one get the same answer.
 
 ```ddd
-aggregate Driver has crud {
+aggregate Driver is optimisticallyConcurrent, has crud {
   name: string
   ssn: string mask unless currentUser.role == hr
 }
@@ -1455,7 +1455,7 @@ const d = (await drivers.runFindAllByBySsn(s, { limit: 1 }))[0] ?? null;
 ```
 
 ```ddd
-aggregate Employee has crud {
+aggregate Employee is optimisticallyConcurrent, has crud {
   name: string
   salary: decimal mask unless currentUser.permissions.contains(permissions.unmask)
   derived band: string = name + " / " + string(salary)   // redacts with salary
@@ -1480,7 +1480,7 @@ satisfies the mask predicate, and nothing is written.  Any other operation that
 writes a parameter into a masked field requires the predicate outright.
 
 ```ddd
-aggregate Employee has crud {
+aggregate Employee is optimisticallyConcurrent, has crud {
   name: string
   salary: decimal mask unless currentUser.permissions.contains(permissions.unmask)
 }

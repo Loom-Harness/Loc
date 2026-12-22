@@ -102,7 +102,7 @@ describe("grammar and printer", () => {
   it("keeps `step`, `undo` and `final` usable as names", async () => {
     const parsed = await parseString(`
 system S { subdomain M { context C {
-  aggregate A has crud {
+  aggregate A is optimisticallyConcurrent, has crud {
     step: int
     final: bool
     operation undo(final: int) { step := final }
@@ -392,7 +392,7 @@ describe("validators", () => {
 system S { subdomain M { context C {
   command Go { n: int }
   commandHandler GoHandler(cmd: Go) { }
-  aggregate A has crud { n: int  operation bump() { send Go { n: 1 } } }
+  aggregate A is optimisticallyConcurrent, has crud { n: int  operation bump() { send Go { n: 1 } } }
 } } }`);
     expect(op.errors.join("\n")).toContain("a `send` sits in operation 'bump'");
   });

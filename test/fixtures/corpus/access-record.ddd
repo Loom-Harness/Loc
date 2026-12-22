@@ -19,10 +19,10 @@ system AccessRecords {
   subdomain Core {
     tenancy using Org
     context Books has handlers {
-      aggregate Org {
+      aggregate Org is optimisticallyConcurrent {
         name: string
       }
-      aggregate Note is tenantOwned has crud {
+      aggregate Note is tenantOwned, optimisticallyConcurrent has crud {
         text: string
       }
 

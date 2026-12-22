@@ -3,7 +3,7 @@ system Shop {
   api ShopApi has routes(of: Catalog)
   subdomain Catalog {
     context Cat has handlers {
-      aggregate Product has crud { name: string  price: money  note: string? }
+      aggregate Product is optimisticallyConcurrent, has crud { name: string  price: money  note: string? }
     }
   }
   storage db { type: postgres }

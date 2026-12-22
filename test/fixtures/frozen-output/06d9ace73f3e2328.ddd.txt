@@ -3,7 +3,7 @@
     subdomain M {
       context C has handlers {
         enum OrderStatus { A, B }
-        aggregate Order has crud {
+        aggregate Order is optimisticallyConcurrent, has crud {
           status: OrderStatus
           notes: string
           derived display: string = notes

@@ -5,7 +5,7 @@ system R {
   subdomain S {
     context C has handlers {
       event Done { thing: Thing id }
-      aggregate Thing has crud {
+      aggregate Thing is optimisticallyConcurrent, has crud {
         email: string
         operation finish() { emit Done { thing: id } }
       }

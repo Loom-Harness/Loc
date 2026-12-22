@@ -4,7 +4,7 @@ system Carting {
     context Carts has handlers {
       valueObject Cost { amount: int  currency: string }
       enum CartStatus { open, checkedOut }
-      aggregate Cart has crud {
+      aggregate Cart is optimisticallyConcurrent, has crud {
         reference: string
         status: CartStatus
         subtotal: Cost

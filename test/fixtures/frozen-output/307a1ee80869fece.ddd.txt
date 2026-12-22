@@ -3,7 +3,7 @@ system PG {
   subdomain S {
     context C has handlers {
       enum Grade { A, B }
-      aggregate Widget has crud {
+      aggregate Widget is optimisticallyConcurrent, has crud {
         grade: Grade
       }
       criterion ByGrade(grade: Grade) of Widget = this.grade == grade

@@ -47,12 +47,12 @@ const waived = (path: string, name: string): boolean =>
 const VO_WITH_ID = `
 system ScopeVo {
   context V {
-    aggregate Ship { name: string  derived display: string = name }
+    aggregate Ship is optimisticallyConcurrent { name: string  derived display: string = name }
     valueObject Berth {
       ship: Ship id
       position: int
     }
-    aggregate Dock { berths: Berth[]  name: string }
+    aggregate Dock is optimisticallyConcurrent { berths: Berth[]  name: string }
   }
   storage primary { type: postgres }
   resource s { for: V, kind: state, use: primary }
@@ -66,7 +66,7 @@ const USER_ID_CLAIM = `
 system ScopeClaim {
   user { id: string  role: string  memberId: Member id? }
   context V {
-    aggregate Member { name: string  derived display: string = name }
+    aggregate Member is optimisticallyConcurrent { name: string  derived display: string = name }
   }
   storage primary { type: postgres }
   resource s { for: V, kind: state, use: primary }
@@ -81,7 +81,7 @@ system ScopeWf {
   context V {
     enum ClaimState { Filed, Approved }
     event Submitted { doc: Doc id }
-    aggregate Doc {
+    aggregate Doc is optimisticallyConcurrent {
       title: string
       operation submit() { emit Submitted { doc: id } }
     }

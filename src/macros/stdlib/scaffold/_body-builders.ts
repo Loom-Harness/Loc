@@ -1477,7 +1477,11 @@ function userFacingProperties(agg: Aggregate): Property[] {
  *  renders. */
 function isConcurrencyToken(agg: Aggregate, p: Property): boolean {
   const caps = (agg as { [CAPABILITIES_TAG]?: string[] })[CAPABILITIES_TAG] ?? [];
-  return caps.includes("versioned") && p.access === "token" && p.name === VERSIONED_TOKEN_FIELD;
+  return (
+    caps.includes("optimisticallyConcurrent") &&
+    p.access === "token" &&
+    p.name === VERSIONED_TOKEN_FIELD
+  );
 }
 
 /** Dispatch a field's display `kind` from its AST type.  Arrays never have a

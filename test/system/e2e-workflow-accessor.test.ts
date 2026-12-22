@@ -321,7 +321,7 @@ describe("e2e workflow accessor — precedence", () => {
   system Shop {
     subdomain Sales {
       context Orders has handlers {
-        aggregate Order has crud {
+        aggregate Order is optimisticallyConcurrent, has crud {
           code: string
           status: string
         }

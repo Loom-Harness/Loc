@@ -14,16 +14,16 @@ system TenantSource {
     permissions { membersManage }
     sensitivity { pii }
     context People has handlers {
-      aggregate Org has crud {
+      aggregate Org is optimisticallyConcurrent, has crud {
         name: string
       }
 
-      aggregate Note is tenantOwned has crud {
+      aggregate Note is tenantOwned, optimisticallyConcurrent has crud {
         text: string
       }
 
       policy MemberProfileReader(): bool = currentUser.email != null
-      aggregate Member is tenantOwned { }
+      aggregate Member is tenantOwned, optimisticallyConcurrent { }
 
 
       seed default raw {

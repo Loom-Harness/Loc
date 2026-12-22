@@ -21,7 +21,7 @@ system MoneyTestLiterals {
         }
       }
 
-      aggregate Line has crud {
+      aggregate Line is optimisticallyConcurrent, has crud {
         unitPrice: money
         qty: int
 

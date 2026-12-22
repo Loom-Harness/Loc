@@ -64,7 +64,7 @@ system VoRootKernel {
         destination: UnLocode
       }
 
-      aggregate Shipment has crud {
+      aggregate Shipment is optimisticallyConcurrent, has crud {
         reference: string
         // root VO -> context-local VO -> aggregate (the ordering-sensitive path)
         route: Outer

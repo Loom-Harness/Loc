@@ -63,7 +63,7 @@ const MINIMAL: Case = {
     system Shop {
       subdomain Sales {
         context Orders has handlers {
-          aggregate Customer has crud {
+          aggregate Customer is optimisticallyConcurrent, has crud {
             name: string
             email: string
           }
@@ -123,12 +123,12 @@ const SCAFFOLD: Case = {
     system Shop {
       subdomain Sales {
         context Orders has handlers {
-          aggregate Customer has crud {
+          aggregate Customer is optimisticallyConcurrent, has crud {
             name: string
             email: string
           }
           valueObject LineItem { sku: string  qty: int  price: money }
-          aggregate Order has crud {
+          aggregate Order is optimisticallyConcurrent, has crud {
             total: int
             items: LineItem[]
             // A SCALAR array, which is NOT the same shape as the value-object
@@ -366,7 +366,7 @@ const STORE: Case = {
     system StoreShowcase {
       subdomain Sales {
         context Sales has handlers {
-          aggregate Order has crud {
+          aggregate Order is optimisticallyConcurrent, has crud {
             customerId: string
           }
         }
@@ -459,7 +459,7 @@ const FILE: Case = {
   source: `
     system AFileUp {
       subdomain Media { context Docs has handlers {
-        aggregate Attachment has crud { title: string  blob: File }
+        aggregate Attachment is optimisticallyConcurrent, has crud { title: string  blob: File }
       } }
       ui WebApp {
         framework: angular
@@ -581,7 +581,7 @@ const HISTORY: Case = {
     system AuditShop {
       subdomain Sales {
         context Orders has handlers {
-          aggregate Order is changeAudited, has crud {
+          aggregate Order is changeAudited, optimisticallyConcurrent, has crud {
             reference: string
             quantity: int
           }
@@ -635,7 +635,7 @@ const OPTIONAL: Case = {
             amount: decimal
             currency: string
           }
-          aggregate Project has crud {
+          aggregate Project is optimisticallyConcurrent, has crud {
             name: string
             note: string?
             estimate: int?
@@ -700,7 +700,7 @@ const NESTED_VO: Case = {
           valueObject Geo { lat: decimal  lng: decimal }
           valueObject Address { street: string  geo: Geo  zone: string internal }
           valueObject Stop { label: string  spot: Geo }
-          aggregate Venue has crud {
+          aggregate Venue is optimisticallyConcurrent, has crud {
             name: string
             address: Address
             stops: Stop[]
@@ -752,7 +752,7 @@ const NESTED_ARRAY: Case = {
           valueObject Note { text: string  tags: string[] }
           valueObject Stop { label: string  tags: string[] }
           valueObject Route { name: string  tags: string[]  stops: Stop[] }
-          aggregate Venue has crud {
+          aggregate Venue is optimisticallyConcurrent, has crud {
             name: string
             note: Note
             operation plan(route: Route, routes: Route[]) { }
@@ -863,11 +863,11 @@ const OPTIONAL_VO_ENUM_REF: Case = {
             vin: string
             usage: Usage
           }
-          aggregate Provider has crud {
+          aggregate Provider is optimisticallyConcurrent, has crud {
             name: string
             derived display: string = name
           }
-          aggregate Policy has crud {
+          aggregate Policy is optimisticallyConcurrent, has crud {
             holder: string
             provider: Provider id
             backup: Provider id?

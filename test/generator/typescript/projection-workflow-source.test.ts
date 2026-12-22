@@ -9,7 +9,7 @@ import { generateSystemFiles } from "../../_helpers/generate.js";
 const SRC = `
   system S {
     subdomain D { context C has handlers {
-      aggregate Order { total: int  operation place() { emit OrderPlaced { order: id } } }
+      aggregate Order is optimisticallyConcurrent { total: int  operation place() { emit OrderPlaced { order: id } } }
       event OrderPlaced { order: Order id }
       event Paid { order: Order id }
       workflow Fulfil {

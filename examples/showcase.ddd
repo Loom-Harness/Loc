@@ -172,7 +172,7 @@ system DevPlatform {
                 }
             }
 
-            aggregate Project has crud {
+            aggregate Project is optimisticallyConcurrent, has crud {
                 // `immutable` (FieldAccess) — settable at creation, then only by
                 // the gated operations that assign them (`rename` / `archive`),
                 // so crud's generic update cannot bypass their `requires`.
@@ -394,7 +394,7 @@ system DevPlatform {
 
             event BuildPromoted { build: Build id, env: string, at: datetime }
 
-            aggregate Build is versioned has crud {
+            aggregate Build is optimisticallyConcurrent has crud {
                 commitSha: string
                 buildState: BuildState
                 // `total` is a plain field here to keep the showcase's wire shape
@@ -451,7 +451,7 @@ system DevPlatform {
         sensitivity { pii }
         context People has handlers, getHandler(of: ByHandle) {
 
-            aggregate Engineer has crud is ownerStamped {
+            aggregate Engineer has crud is ownerStamped, optimisticallyConcurrent {
                 handle: string
                   check handleMustBeThreeToThirtyTwoCharacters: handle.length >= 3 && handle.length <= 32
                 // SensitivityClause — PII tagging on a field, redacted on the
@@ -471,7 +471,7 @@ system DevPlatform {
 
             // MacroArgBool — `crud(updateOnly: true)` composes with
             // softDeletable (which owns the create/destroy lifecycle).
-            aggregate Squad is softDeletable has crud(updateOnly: true) {
+            aggregate Squad is softDeletable, optimisticallyConcurrent has crud(updateOnly: true) {
                 name: string
                 invariant squadNameIsRequired: name.length > 0
                 derived display: string = name

@@ -1224,7 +1224,7 @@ describe("typescript generator", () => {
         }
         subdomain Sales {
           context Orders has handlers {
-            aggregate Order {
+            aggregate Order is optimisticallyConcurrent {
               customerId: string
               status: string
               operation cancel() {
@@ -1251,7 +1251,7 @@ describe("typescript generator", () => {
         user { id: string }
         subdomain Sales {
           context Orders has handlers {
-            aggregate Order { customerId: string }
+            aggregate Order is optimisticallyConcurrent { customerId: string }
           }
         }
         api SalesApi has routes(of: Sales)
@@ -1356,7 +1356,7 @@ describe("typescript generator", () => {
         }
         subdomain Sales {
           context Orders has handlers {
-            aggregate Order {
+            aggregate Order is optimisticallyConcurrent {
               customerId: string
               status: string
             }
@@ -1424,7 +1424,7 @@ describe("typescript generator", () => {
           user { id: string  role: string }
           subdomain Sales {
             context Orders has handlers {
-              aggregate Order {
+              aggregate Order is optimisticallyConcurrent {
                 customerId: string
                 status: string
                 operation block() requires currentUser.role == admin {
@@ -1463,7 +1463,7 @@ describe("typescript generator", () => {
         }
         subdomain Sales {
           context Orders has handlers {
-            aggregate Order {
+            aggregate Order is optimisticallyConcurrent {
               status: string
               operation cancel() requires currentUser.role == manager {
                 status := "cancelled"
@@ -1525,7 +1525,7 @@ describe("typescript generator", () => {
         user { id: guid  role: string }
         subdomain Sales {
           context Orders has handlers {
-            aggregate Order {
+            aggregate Order is optimisticallyConcurrent {
               status: string
               amount: int
               operation cancel(reason: string)
@@ -1582,7 +1582,7 @@ describe("typescript generator", () => {
         user { id: guid  role: string }
         subdomain Sales {
           context Orders has handlers {
-            aggregate Order {
+            aggregate Order is optimisticallyConcurrent {
               status: string
               operation abandon(reason: string) requires currentUser.role == manager {
                 status := "cancelled"

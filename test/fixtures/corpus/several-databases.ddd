@@ -9,7 +9,7 @@
 system SeveralDatabases {
   subdomain Shop {
     context Sales has handlers {
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         ref: string
         amt: int
         operation place() {
@@ -24,7 +24,7 @@ system SeveralDatabases {
       }
     }
     context Billing has handlers {
-      aggregate Bill has crud {
+      aggregate Bill is optimisticallyConcurrent, has crud {
         ref: string
         amt: int
       }

@@ -26,8 +26,8 @@ import { chainStore, contextDeltas } from "../_helpers/migration-chains.js";
 
 const SOURCE = `
 system R { subdomain S { context A {
-  aggregate P has crud { name: string  derived display: string = name  operation go() { emit Went { p: id } } }
-  aggregate R2 { p: P id  unique (p) }
+  aggregate P is optimisticallyConcurrent, has crud { name: string  derived display: string = name  operation go() { emit Went { p: id } } }
+  aggregate R2 is optimisticallyConcurrent { p: P id  unique (p) }
   event Went { p: P id }
   workflow replicatePolicies { p: P id  create(e: Went) by e.p { let r = R2.create(p: e.p) } }
   workflow fulfillOrder { p: P id  create(e: Went) by e.p { } }

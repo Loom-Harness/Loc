@@ -16,7 +16,7 @@ const SOURCE = `
 system EmbFilter {
   subdomain Sales {
     context Shop has handlers {
-      aggregate Wishlist {
+      aggregate Wishlist is optimisticallyConcurrent {
         label: string
         archived: bool
         filter !this.archived
@@ -97,7 +97,7 @@ system EmbTenancy {
   user { id: string  tenantId: string }
   subdomain D {
     context Shop has handlers {
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         tenantId: string
         code: string
         filter this.tenantId == currentUser.tenantId

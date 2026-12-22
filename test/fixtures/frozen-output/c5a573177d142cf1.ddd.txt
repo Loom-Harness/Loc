@@ -10,7 +10,7 @@ system F029 {
         net: money
         tax: money
       }
-      aggregate Product has crud {
+      aggregate Product is optimisticallyConcurrent, has crud {
         name: string
         size: Dimensions
         price: Price

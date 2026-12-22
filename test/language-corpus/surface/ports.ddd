@@ -3,7 +3,7 @@
 system PortsSurface {
   subdomain Billing {
     context Billing has handlers {
-      aggregate Receipt has crud { ref: string }
+      aggregate Receipt is optimisticallyConcurrent, has crud { ref: string }
       error CardDeclined { reason: string }
       payload ChargeRef { ref: string }
       command PayCharge { token: string }

@@ -1,15 +1,15 @@
 system Shop {
   subdomain Sales {
     context Orders has handlers {
-      aggregate Product has crud { name: string  price: money }
+      aggregate Product is optimisticallyConcurrent, has crud { name: string  price: money }
       // An OPTIONAL value object with an enum sub-field: the scaffolded
       // Detail page reads `data.vehicle?.usage`, which must be null-safe.
       enum Usage { Private Commercial }
       valueObject Vehicle { vin: string  year: int  usage: Usage }
-      aggregate Customer has crud { name: string  email: string  vehicle: Vehicle? }
+      aggregate Customer is optimisticallyConcurrent, has crud { name: string  email: string  vehicle: Vehicle? }
       // Named like riverpod's `Provider` class: every page imports both,
       // so the build proves the generated imports disambiguate them.
-      aggregate Provider has crud { name: string }
+      aggregate Provider is optimisticallyConcurrent, has crud { name: string }
     }
   }
   api ShopApi has routes(of: Sales)

@@ -26,7 +26,7 @@ system TenantClaimName {
       // `loom.unique-missing-tenant-scope` asks for.  A natural-key read names
       // it without `tenantId`: the floor pins that column to the operating
       // tenant (and the author cannot supply it — it is `internal`).
-      aggregate Invoice is tenantOwned has crud {
+      aggregate Invoice is tenantOwned, optimisticallyConcurrent has crud {
         number: string
         amountDue: int
         unique (tenantId, number)
@@ -69,7 +69,7 @@ system TenantClaimName {
       }
     }
     context Accounts has handlers {
-      aggregate Organization has crud {
+      aggregate Organization is optimisticallyConcurrent, has crud {
         name: string
       }
       // Who may found a tenant: the registry's create is the root-org create.

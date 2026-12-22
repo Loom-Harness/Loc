@@ -23,7 +23,7 @@ An `aggregate` is a consistency root. It owns a table, gets a synthetic `Name id
 
 ```ddd
 context Orders {
-  aggregate Order {
+  aggregate Order is optimisticallyConcurrent {
     reference: string
   }
 }
@@ -86,7 +86,7 @@ end
 ```
 ::: end
 
-**Every state aggregate is optimistically versioned by default.** The macro expander splices the built-in `versioned` capability (`rowVersion: int token = 1`) onto every aggregate that is not `persistedAs: eventLog` and does not already carry it, so every table gets `row_version INTEGER NOT NULL DEFAULT 1`, every save is a guarded `UPDATE … WHERE id = $1 AND row_version = $2`, and a stale write answers **409**. The `rowVersion` field rides the wire as a `token` (read + echoed back as `If-Match`). `version` is an ordinary field name — declare it with any type as plain data. A non-`int` `rowVersion`, or another spelling that snake-cases to `row_version`, collides (`loom.version-field-collision`: *field 'rowVersion' on aggregate 'Order' collides with Loom's optimistic-concurrency counter 'rowVersion' (column 'row_version'), …*); a plain `rowVersion: int` — what `unfold` ejects — is accepted as the counter itself. See [`../capabilities.md`](../capabilities.md).
+**Optimistic concurrency is opt-in.** An aggregate that applies `is optimisticallyConcurrent` gets `rowVersion: int token = 1`: its table carries `row_version INTEGER NOT NULL DEFAULT 1`, every save is a guarded `UPDATE … WHERE id = $1 AND row_version = $2`, and a stale write answers **409**. The `rowVersion` field rides the wire as a `token` (read and echoed back as `If-Match`). Without the capability the last write wins. `version` is an ordinary field name. A non-`int` `rowVersion`, or another spelling that snake-cases to `row_version`, collides (`loom.version-field-collision`); a plain `rowVersion: int` — what `unfold` ejects — is accepted as the counter itself. See [`../capabilities.md`](../capabilities.md).
 
 A `shape: document` aggregate keeps the same repository surface over a blob table:
 
@@ -105,7 +105,7 @@ A `valueObject` is an immutable record with no identity, no table, and no reposi
 
 ```ddd
 context Orders {
-  aggregate Order {
+  aggregate Order is optimisticallyConcurrent {
     total: Money            // built-in: { amount: money, currency: Currency }
   }
 }
@@ -190,7 +190,7 @@ An `entity` part is a child entity with its own identity that has no independent
 
 ```ddd
 context Orders {
-  aggregate Order {
+  aggregate Order is optimisticallyConcurrent {
     reference: string
 
     entity Line {
@@ -357,7 +357,7 @@ An `enum` is a closed set of bare-identifier values, referenced bare in expressi
 ```ddd
 context Orders {
   enum Region { EU, US, UK }
-  aggregate Order {
+  aggregate Order is optimisticallyConcurrent {
     region: Region
   }
 }
@@ -424,7 +424,7 @@ A bare value is resolved from the **site's** expected type — a field or parame
 context Billing {
   enum OrderStatus   { Draft, Confirmed }
   enum InvoiceStatus { Draft, Issued, Paid }
-  aggregate Invoice has crud {
+  aggregate Invoice is optimisticallyConcurrent, has crud {
     status: InvoiceStatus = Draft                       // OK — the field's type picks InvoiceStatus
     derived isDraft: bool = status == Draft             // OK — the comparison's left side picks it
     operation touch() { let x = Draft  label := "x" }   // refused — an untyped `let` supplies nothing
@@ -448,7 +448,7 @@ A field is `name: Type [provenanced | sensitive(...) | access]* [= default] [che
 
 ```ddd
 context Orders {
-  aggregate Order has crud {
+  aggregate Order is optimisticallyConcurrent, has crud {
     note: string = "pending"   // default
     reference: string          // required, no default
   }
@@ -550,7 +550,7 @@ key, so the row it names may be missing or deleted afterwards. The wire type is
 unchanged.
 
 ```ddd
-aggregate Order has crud {
+aggregate Order is optimisticallyConcurrent, has crud {
   product: Catalog.Product id            // checked: 422 if missing, blocks the delete (409)
   legacy:  Catalog.Product id unchecked  // stored as given: no probe, no FK
 }
@@ -569,7 +569,7 @@ miss: an author who wants "only `approve()` may move this" will not reach for a
 word that says the field never changes.
 
 ```ddd
-aggregate Claim has crud {
+aggregate Claim is optimisticallyConcurrent, has crud {
   status: ClaimStatus immutable          // off the generic update's input …
   description: string
   operation approve() requires currentUser.permissions.contains(permissions.claimsApprove) {
@@ -603,7 +603,7 @@ keeps the field off `create` as well.
 
 ```ddd
 context Orders {
-  aggregate Order has crud {
+  aggregate Order is optimisticallyConcurrent, has crud {
     reference: string                  // editable (default)
     slug: string immutable             // set once at creation
     createdAt: datetime managed        // server stamps it; not client-writable
@@ -724,7 +724,7 @@ Everything else is refused as `loom.unconstructible-server-field` — `money`, `
 
 ```ddd
 context Billing {
-  aggregate Invoice has crud {
+  aggregate Invoice is optimisticallyConcurrent, has crud {
     reference: string
     total: money managed      // refused — no client param, no default, no stamp
   }
@@ -748,7 +748,7 @@ Seeding a value in the emitters instead would make the model compile while leavi
 
 ```ddd
 context Orders {
-  aggregate Order {
+  aggregate Order is optimisticallyConcurrent {
     reference: string
     unique (reference)
   }
@@ -811,7 +811,7 @@ A **performance** index (non-unique) is not a domain fact — it lives on the st
 
 ```ddd
 context Orders {
-  aggregate Order {
+  aggregate Order is optimisticallyConcurrent {
     reference: string
     email: string sensitive(pii)
   }
@@ -859,7 +859,7 @@ Application-layer handlers are context members — the named command / query ent
 
 ```ddd
 context Orders {
-  aggregate Order has crud {
+  aggregate Order is optimisticallyConcurrent, has crud {
     reference: string
     operation close() { reference := reference + "-closed" }
   }

@@ -109,8 +109,8 @@ const EVERY_KIND = `
 system K {
   subdomain S { context Ctx {
     valueObject Cost { amount: int }
-    aggregate Tag has crud { name: string }
-    aggregate Order has crud {
+    aggregate Tag is optimisticallyConcurrent, has crud { name: string }
+    aggregate Order is optimisticallyConcurrent, has crud {
       tags: Tag id[]
       charges: Cost[]
       contains lines: Line[]
@@ -123,10 +123,10 @@ system K {
       apply(e: Opened) { total := e.total }
     }
     event Opened { total: int }
-    abstract aggregate Party { name: string }
-    aggregate Person extends Party has crud { age: int }
-    abstract aggregate Asset { label: string }
-    aggregate Truck extends Asset has crud { axles: int }
+    abstract aggregate Party is optimisticallyConcurrent { name: string }
+    aggregate Person extends Party is optimisticallyConcurrent, has crud { age: int }
+    abstract aggregate Asset is optimisticallyConcurrent { label: string }
+    aggregate Truck extends Asset is optimisticallyConcurrent, has crud { axles: int }
     event Placed { order: Order id  total: int }
     workflow fulfil { order: Order id  create(e: Placed) by e.order { } }
     projection OrderTotals keyed by orderId {

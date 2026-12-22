@@ -9,7 +9,7 @@ system ReactorFailureOrder {
     context Desk has handlers {
       event TicketResolved { ticket: Ticket id, email: string, score: int }
 
-      aggregate Ticket has crud {
+      aggregate Ticket is optimisticallyConcurrent, has crud {
         email: string
         status: string
         score: int
@@ -21,7 +21,7 @@ system ReactorFailureOrder {
         }
       }
 
-      aggregate Survey has crud {
+      aggregate Survey is optimisticallyConcurrent, has crud {
         ticket: Ticket id
         email: string
         rating: int

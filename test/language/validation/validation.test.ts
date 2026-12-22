@@ -73,7 +73,7 @@ describe("validation", () => {
       system S {
         subdomain M {
           context C has handlers {
-            aggregate Account {
+            aggregate Account is optimisticallyConcurrent {
               balance: int
               invariant balance >= 0
               derived display: string = "acct"
@@ -192,7 +192,7 @@ describe("validation", () => {
   it("rejects a react deployable without 'targets:'", async () => {
     const { errors } = await parse(`
       system S {
-        subdomain M { context T has handlers { aggregate A { x: int } } }
+        subdomain M { context T has handlers { aggregate A is optimisticallyConcurrent { x: int } } }
         deployable api { platform: node, contexts: [T], port: 3000   serves: none
 }
         deployable web { platform: web design: mantine, port: 3001 }
@@ -204,7 +204,7 @@ describe("validation", () => {
   it("rejects 'targets:' on a non-react deployable", async () => {
     const { errors } = await parse(`
       system S {
-        subdomain M { context T has handlers { aggregate A { x: int } } }
+        subdomain M { context T has handlers { aggregate A is optimisticallyConcurrent { x: int } } }
         deployable api { platform: node, contexts: [T], port: 3000   serves: none
 }
         deployable other { platform: node, contexts: [T], targets: api, port: 3010   serves: none
@@ -217,7 +217,7 @@ describe("validation", () => {
   it("rejects a react deployable targeting another react deployable", async () => {
     const { errors } = await parse(`
       system S {
-        subdomain M { context T has handlers { aggregate A { x: int } } }
+        subdomain M { context T has handlers { aggregate A is optimisticallyConcurrent { x: int } } }
         deployable api { platform: node, contexts: [T], port: 3000   serves: none
 }
         deployable webA { platform: web design: mantine, targets: api, port: 3001 }
@@ -294,7 +294,7 @@ describe("validation", () => {
         system S {
           subdomain M {
             context C has handlers {
-              aggregate Task has crud {
+              aggregate Task is optimisticallyConcurrent, has crud {
                 title: string
                 test "bare literal" {
                   let t = Task { title: "x" }
@@ -336,7 +336,7 @@ describe("validation", () => {
       // valid primitive.
       const { errors } = await parse(`
         system S {
-          subdomain M { context C has handlers { aggregate Order { status: string } } }
+          subdomain M { context C has handlers { aggregate Order is optimisticallyConcurrent { status: string } } }
           ui WebApp { page P { route: "/p"  body: Form { of: Order } } }
         }
       `);
@@ -353,7 +353,7 @@ describe("validation", () => {
       // validation as an unknown builder type.
       const { errors } = await parse(`
         system S {
-          subdomain M { context C has handlers { aggregate Order { name: string } } }
+          subdomain M { context C has handlers { aggregate Order is optimisticallyConcurrent { name: string } } }
           ui WebApp { page P { route: "/p"  body: scaffoldList { of: Order } } }
         }
       `);
@@ -560,7 +560,7 @@ describe("validation", () => {
         system S {
           subdomain Sales {
             context Orders {
-              aggregate Order { x: int }
+              aggregate Order is optimisticallyConcurrent { x: int }
             }
           }
           ui WebApp has scaffold(subdomains: [Order]) {
@@ -580,7 +580,7 @@ describe("validation", () => {
       // silently.  Outcome is the same number of pages either way.
       const { errors, model } = await parse(`
         system S {
-          subdomain Sales { context Orders { aggregate Order { x: int } } }
+          subdomain Sales { context Orders { aggregate Order is optimisticallyConcurrent { x: int } } }
           ui WebApp has scaffold(aggregates: [Order, Order]) {
           }
         }
@@ -608,7 +608,7 @@ describe("validation", () => {
         system S {
           subdomain Sales {
             context Orders {
-              aggregate Order { status: string }
+              aggregate Order is optimisticallyConcurrent { status: string }
             }
           }
           ui WebApp has scaffold(subdomains: [Sales], aggregates: [Order]) {
@@ -1185,7 +1185,7 @@ describe("validation", () => {
     it("rejects kind: cache backed by a relational storage", async () => {
       const { errors } = await parse(`
         system S {
-          subdomain M { context C has handlers { aggregate A { x: int } } }
+          subdomain M { context C has handlers { aggregate A is optimisticallyConcurrent { x: int } } }
           storage pg { type: postgres }
           resource cCache { for: C, kind: cache, use: pg }
         }
@@ -1206,7 +1206,7 @@ describe("validation", () => {
     it("accepts an api target on kind: api", async () => {
       const { errors } = await parse(`
         system S {
-          subdomain M { context C has handlers { aggregate A { x: int } } }
+          subdomain M { context C has handlers { aggregate A is optimisticallyConcurrent { x: int } } }
           api CApi has routes(of: M)
           storage pg { type: postgres }
           resource cState { for: C, kind: state, use: pg }
@@ -1223,7 +1223,7 @@ describe("validation", () => {
     it("rejects an api target on a non-api kind", async () => {
       const { errors } = await parse(`
         system S {
-          subdomain M { context C has handlers { aggregate A { x: int } } }
+          subdomain M { context C has handlers { aggregate A is optimisticallyConcurrent { x: int } } }
           api CApi has routes(of: M)
           resource cState { for: C, kind: state, use: CApi }
         }
@@ -1239,7 +1239,7 @@ describe("validation", () => {
     it("rejects kind: state backed by a kv storage (redis)", async () => {
       const { errors } = await parse(`
         system S {
-          subdomain M { context C has handlers { aggregate A { x: int } } }
+          subdomain M { context C has handlers { aggregate A is optimisticallyConcurrent { x: int } } }
           storage r { type: redis }
           resource cState { for: C, kind: state, use: r }
         }
@@ -1255,7 +1255,7 @@ describe("validation", () => {
     it("accepts kind: cache backed by redis", async () => {
       const { errors } = await parse(`
         system S {
-          subdomain M { context C has handlers { aggregate A { x: int } } }
+          subdomain M { context C has handlers { aggregate A is optimisticallyConcurrent { x: int } } }
           storage pg { type: postgres }
           storage r { type: redis }
           resource cState { for: C, kind: state, use: pg }
@@ -1268,7 +1268,7 @@ describe("validation", () => {
     it("rejects 'ttl' on kind: state", async () => {
       const { errors } = await parse(`
         system S {
-          subdomain M { context C has handlers { aggregate A { x: int } } }
+          subdomain M { context C has handlers { aggregate A is optimisticallyConcurrent { x: int } } }
           storage pg { type: postgres }
           resource cState { for: C, kind: state, use: pg, ttl: 1m }
         }
@@ -1282,7 +1282,7 @@ describe("validation", () => {
     it("rejects 'keyPrefix' on a relational storage", async () => {
       const { errors } = await parse(`
         system S {
-          subdomain M { context C has handlers { aggregate A { x: int } } }
+          subdomain M { context C has handlers { aggregate A is optimisticallyConcurrent { x: int } } }
           storage pg { type: postgres }
           resource cState { for: C, kind: state, use: pg, keyPrefix: "x:" }
         }
@@ -1298,7 +1298,7 @@ describe("validation", () => {
     it("rejects 'schema' / 'tablePrefix' on a kv storage", async () => {
       const { errors } = await parse(`
         system S {
-          subdomain M { context C has handlers { aggregate A { x: int } } }
+          subdomain M { context C has handlers { aggregate A is optimisticallyConcurrent { x: int } } }
           storage r { type: redis }
           resource cCache {
             for: C, kind: cache, use: r,
@@ -1319,7 +1319,7 @@ describe("validation", () => {
     it("rejects 'isolationLevel' on kind: cache", async () => {
       const { errors } = await parse(`
         system S {
-          subdomain M { context C has handlers { aggregate A { x: int } } }
+          subdomain M { context C has handlers { aggregate A is optimisticallyConcurrent { x: int } } }
           storage r { type: redis }
           resource cCache {
             for: C, kind: cache, use: r,
@@ -1336,7 +1336,7 @@ describe("validation", () => {
     it("rejects duplicate resource names within a system", async () => {
       const { errors } = await parse(`
         system S {
-          subdomain M { context C has handlers { aggregate A { x: int } } }
+          subdomain M { context C has handlers { aggregate A is optimisticallyConcurrent { x: int } } }
           storage pg { type: postgres }
           resource cState { for: C, kind: state, use: pg }
           resource cState { for: C, kind: state, use: pg }
@@ -1363,7 +1363,7 @@ describe("Loom IR validation (post-lowering)", async () => {
   it("rejects api.<unknown> in test e2e", async () => {
     const loom = await loomFrom(`
       system S {
-        subdomain M { context T has handlers { aggregate Order { x: int } } }
+        subdomain M { context T has handlers { aggregate Order is optimisticallyConcurrent { x: int } } }
         deployable api { platform: node, contexts: [T], port: 3000   serves: none
 }
         test e2e "missing aggregate" against api {
@@ -1382,7 +1382,7 @@ describe("Loom IR validation (post-lowering)", async () => {
   it("rejects api.<known>.<unknownVerb> in test e2e", async () => {
     const loom = await loomFrom(`
       system S {
-        subdomain M { context T has handlers { aggregate Order { x: int } } }
+        subdomain M { context T has handlers { aggregate Order is optimisticallyConcurrent { x: int } } }
         deployable api { platform: node, contexts: [T], port: 3000   serves: none
 }
         test e2e "bad verb" against api {
@@ -1434,7 +1434,7 @@ describe("Loom IR validation (post-lowering)", async () => {
   it("rejects a mutation statement in a test e2e body", async () => {
     const loom = await loomFrom(`
       system S {
-        subdomain M { context T has handlers { aggregate Order { x: int } } }
+        subdomain M { context T has handlers { aggregate Order is optimisticallyConcurrent { x: int } } }
         deployable api { platform: node, contexts: [T], port: 3000   serves: none
 }
         test e2e "mutating body" against api {
@@ -1618,10 +1618,10 @@ describe("Loom IR validation (post-lowering)", async () => {
   it("rejects X id referencing a non-mounted aggregate (react deployable)", async () => {
     const loom = await loomFrom(`
       system S {
-        subdomain Customers { context C { aggregate Customer { name: string  derived display: string = name } } }
+        subdomain Customers { context C { aggregate Customer is optimisticallyConcurrent { name: string  derived display: string = name } } }
         subdomain Sales {
           context T {
-            aggregate Order {
+            aggregate Order is optimisticallyConcurrent {
               customerId: Customer id
             }
           }
@@ -1647,8 +1647,8 @@ describe("Loom IR validation (post-lowering)", async () => {
       system S {
         subdomain M {
           context T has handlers {
-            aggregate Customer { email: string }
-            aggregate Order { customerId: Customer id }
+            aggregate Customer is optimisticallyConcurrent { email: string }
+            aggregate Order is optimisticallyConcurrent { customerId: Customer id }
           }
         }
         deployable api { platform: node, contexts: [T], port: 3000   serves: none
@@ -1709,8 +1709,8 @@ describe("Loom IR validation (post-lowering)", async () => {
       system S {
         subdomain M {
           context T has handlers {
-            aggregate Customer { name: string  derived display: string = name }
-            aggregate Order { customerId: Customer id }
+            aggregate Customer is optimisticallyConcurrent { name: string  derived display: string = name }
+            aggregate Order is optimisticallyConcurrent { customerId: Customer id }
           }
         }
         storage pg { type: postgres }
@@ -2073,7 +2073,7 @@ describe("Loom IR validation (post-lowering)", async () => {
         }
         subdomain Sales {
           context Orders {
-            aggregate Order {
+            aggregate Order is optimisticallyConcurrent {
               status: string
               operation cancel() requires currentUser.role == manager {
                 precondition status != "cancelled"
@@ -2101,7 +2101,7 @@ describe("Loom IR validation (post-lowering)", async () => {
         }
         subdomain M {
           context T has handlers {
-            aggregate Order {
+            aggregate Order is optimisticallyConcurrent {
               customerId: string
               status: string
             }
@@ -2124,7 +2124,7 @@ describe("Loom IR validation (post-lowering)", async () => {
     const loom = await loomFrom(`
       system Acme {
         roles { manager }
-        subdomain M { context T has handlers { aggregate Order { x: int } } }
+        subdomain M { context T has handlers { aggregate Order is optimisticallyConcurrent { x: int } } }
         deployable api { platform: dotnet, contexts: [T], port: 8080, auth: required   serves: none
 }
       }
@@ -2150,7 +2150,7 @@ describe("Loom IR validation (post-lowering)", async () => {
           id: string
           id: int
         }
-        subdomain M { context T has handlers { aggregate Order { x: int } } }
+        subdomain M { context T has handlers { aggregate Order is optimisticallyConcurrent { x: int } } }
       }
     `);
     const diags = validateLoomModel(loom);
@@ -2170,7 +2170,7 @@ describe("Loom IR validation (post-lowering)", async () => {
         user { id: string, role: string }
         subdomain M {
           context T has handlers {
-            aggregate Order {
+            aggregate Order is optimisticallyConcurrent {
               status: string
               invariant currentUser.role == admin
             }
@@ -2196,7 +2196,7 @@ describe("Loom IR validation (post-lowering)", async () => {
         user { id: string }
         subdomain M {
           context T has handlers {
-            aggregate Order {
+            aggregate Order is optimisticallyConcurrent {
               x: string
               derived label: string = currentUser.id
             }
@@ -2222,7 +2222,7 @@ describe("Loom IR validation (post-lowering)", async () => {
         user { id: string, role: string }
         subdomain M {
           context T has handlers {
-            aggregate Order {
+            aggregate Order is optimisticallyConcurrent {
               status: string
               operation cancel() {
                 precondition currentUser.role == manager
@@ -2244,7 +2244,7 @@ describe("Loom IR validation (post-lowering)", async () => {
         user { id: string }
         subdomain M {
           context T has handlers {
-            aggregate Order { customerId: string }
+            aggregate Order is optimisticallyConcurrent { customerId: string }
             criterion Mine of Order = customerId == currentUser.id
             queryHandler GetMine(): Order {
               if let x = Order.find(Mine) { return x } else { notFound "not_found" }
@@ -2268,7 +2268,7 @@ describe("Loom IR validation (post-lowering)", async () => {
         subdomain Sales {
           permissions { ordersConfirm, ordersCancel }
           context Orders {
-            aggregate Order {
+            aggregate Order is optimisticallyConcurrent {
               status: string
               operation cancel() {
                 precondition currentUser.permissions.contains(permissions.ordersCancel)
@@ -2307,7 +2307,7 @@ describe("Loom IR validation (post-lowering)", async () => {
         subdomain Sales {
           permissions { ordersConfirm }
           context Orders {
-            aggregate Order {
+            aggregate Order is optimisticallyConcurrent {
               status: string
               operation cancel() {
                 precondition currentUser.permissions.contains(permissions.ordersDelete)
@@ -2338,7 +2338,7 @@ describe("Loom IR validation (post-lowering)", async () => {
             ordersConfirm
           }
           context T {
-            aggregate Order { x: int }
+            aggregate Order is optimisticallyConcurrent { x: int }
           }
         }
       }
@@ -2364,7 +2364,7 @@ describe("Loom IR validation (post-lowering)", async () => {
         }
         subdomain Sales {
           context Orders {
-            aggregate Order {
+            aggregate Order is optimisticallyConcurrent {
               status: string
               operation cancel() {
                 precondition currentUser.permissions.contains(permissions.anything)
@@ -2395,7 +2395,7 @@ describe("Loom IR validation (post-lowering)", async () => {
   it("rejects a backend deployable that hosts a state-based aggregate without a kind:state dataSource", async () => {
     const loom = await loomFrom(`
       system S {
-        subdomain M { context C has handlers { aggregate A { x: int } } }
+        subdomain M { context C has handlers { aggregate A is optimisticallyConcurrent { x: int } } }
         storage pg { type: postgres }
         deployable api { platform: node, contexts: [C], port: 3000   serves: none
 }
@@ -2441,7 +2441,7 @@ describe("Loom IR validation (post-lowering)", async () => {
   it("accepts when every hosted (context, kind) has a matching dataSource", async () => {
     const loom = await loomFrom(`
       system S {
-        subdomain M { context C has handlers { aggregate A { x: int } } }
+        subdomain M { context C has handlers { aggregate A is optimisticallyConcurrent { x: int } } }
         storage pg { type: postgres }
         resource cState { for: C, kind: state, use: pg }
         deployable api {
@@ -2457,7 +2457,7 @@ describe("Loom IR validation (post-lowering)", async () => {
   it("doesn't fire for frontend-only deployables (react / static)", async () => {
     const loom = await loomFrom(`
       system S {
-        subdomain M { context C has handlers { aggregate A { x: int } } }
+        subdomain M { context C has handlers { aggregate A is optimisticallyConcurrent { x: int } } }
         storage pg { type: postgres }
         resource cState { for: C, kind: state, use: pg }
         deployable api {
@@ -2493,7 +2493,7 @@ describe("Loom IR validation (post-lowering)", async () => {
   it("warns on kind: eventLog binding when the context has only stateBased aggregates", async () => {
     const loom = await loomFrom(`
       system S {
-        subdomain M { context C has handlers { aggregate A { x: int } } }
+        subdomain M { context C has handlers { aggregate A is optimisticallyConcurrent { x: int } } }
         storage pg { type: postgres }
         resource cState { for: C, kind: state, use: pg }
         resource cLog   { for: C, kind: eventLog, use: pg }
@@ -2545,7 +2545,7 @@ describe("Loom IR validation (post-lowering)", async () => {
   it("does NOT warn on kind: cache when an aggregate exists", async () => {
     const loom = await loomFrom(`
       system S {
-        subdomain M { context C has handlers { aggregate A { x: int } } }
+        subdomain M { context C has handlers { aggregate A is optimisticallyConcurrent { x: int } } }
         storage pg { type: postgres }
         storage r  { type: redis }
         resource cState   { for: C, kind: state, use: pg }
@@ -2567,7 +2567,7 @@ describe("Loom IR validation (post-lowering)", async () => {
     const loom = await loomFrom(`
       system S {
         subdomain M { context C has handlers {
-          aggregate A { x: int }
+          aggregate A is optimisticallyConcurrent { x: int }
           aggregate B persistedAs: eventLog { y: int }
         } }
         storage pg { type: postgres }
@@ -2601,7 +2601,7 @@ describe("Loom IR validation (post-lowering)", async () => {
   it("accepts 'ttl' on a kind: cache dataSource where the backend caches (node)", async () => {
     const loom = await loomFrom(`
       system S {
-        subdomain M { context C has handlers { aggregate A { x: int } } }
+        subdomain M { context C has handlers { aggregate A is optimisticallyConcurrent { x: int } } }
         storage pg { type: postgres }
         storage r  { type: redis }
         resource cState { for: C, kind: state, use: pg }
@@ -2620,7 +2620,7 @@ describe("Loom IR validation (post-lowering)", async () => {
   it("does NOT warn when 'isolationLevel' is set on a kind: state resource (now wired through resolveWorkflowIsolation)", async () => {
     const loom = await loomFrom(`
       system S {
-        subdomain M { context C has handlers { aggregate A { x: int } } }
+        subdomain M { context C has handlers { aggregate A is optimisticallyConcurrent { x: int } } }
         storage pg { type: postgres }
         resource cState {
           for: C, kind: state, use: pg,
@@ -2643,7 +2643,7 @@ describe("Loom IR validation (post-lowering)", async () => {
   it("accepts a wired kind: cache dataSource with keyPrefix on every backend", async () => {
     const loom = await loomFrom(`
       system S {
-        subdomain M { context C has handlers { aggregate A { x: int } } }
+        subdomain M { context C has handlers { aggregate A is optimisticallyConcurrent { x: int } } }
         storage pg { type: postgres }
         storage r  { type: redis }
         resource cState { for: C, kind: state, use: pg }
@@ -2662,7 +2662,7 @@ describe("Loom IR validation (post-lowering)", async () => {
   it("does NOT warn when only 'schema' / 'tablePrefix' are set (both are wired)", async () => {
     const loom = await loomFrom(`
       system S {
-        subdomain M { context C has handlers { aggregate A { x: int } } }
+        subdomain M { context C has handlers { aggregate A is optimisticallyConcurrent { x: int } } }
         storage pg { type: postgres }
         resource cState {
           for: C, kind: state, use: pg,

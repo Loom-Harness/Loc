@@ -4,7 +4,7 @@ system Shop {
   subdomain Catalog {
     context Cat has handlers {
       enum Status { active inactive }
-      aggregate Product {
+      aggregate Product is optimisticallyConcurrent {
         name:   string
         price:  money
         status: Status

@@ -16,7 +16,7 @@ system S {
     valueObject Cost { amount: decimal  currency: string
       test "vo nested" { expect(1).toBe(1) }
     }
-    aggregate Order { code: string }
+    aggregate Order is optimisticallyConcurrent { code: string }
     domainService Pricing {
       operation withTax(base: decimal): decimal { return base * 1.1 }
       test "svc nested" { expect(1).toBe(1) }

@@ -311,7 +311,7 @@ describe("java query-time projections", () => {
     const files = await generateSystemFiles(`
 system G {
   subdomain Sd { context C has handlers {
-    aggregate Order has crud { code: string  meta: json  doc: File }
+    aggregate Order is optimisticallyConcurrent, has crud { code: string  meta: json  doc: File }
     projection ByMeta { k: json  n: int  from Order as o  group by o.meta  select k = o.meta, n = count() }
     projection ByDoc  { k: File  n: int  from Order as o  group by o.doc   select k = o.doc,  n = count() }
   } }
@@ -442,10 +442,10 @@ system StoreCollide {
   it("refuses a page reading an aggregate the self-hosting deployable does not serve", async () => {
     const codes = await errorCodes(`
 system MatchAwait {
-  subdomain Sales { context Orders has handlers { aggregate Order has crud { code: string } } }
+  subdomain Sales { context Orders has handlers { aggregate Order is optimisticallyConcurrent, has crud { code: string } } }
   subdomain Billing { context Invoices has handlers {
     error Rejected { reason: string }
-    aggregate Invoice has crud {
+    aggregate Invoice is optimisticallyConcurrent, has crud {
       code: string
       operation confirm(): Invoice or Rejected { return Rejected { reason: code } }
     }

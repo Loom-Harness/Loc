@@ -54,7 +54,7 @@ const GATEWAY = "http://localhost:8088";
 const FIXTURE = `
 system Gw {
   subdomain Catalog { context Catalog has handlers {
-    aggregate Product has crud { sku: string }
+    aggregate Product is optimisticallyConcurrent, has crud { sku: string }
   } }
   ui Back has scaffold(subdomains: [Catalog], api: [CatalogApi]) { page Launcher { route: "/launch" title: "Apps" body: Stack { Apps {} } } }
   ui Shop has scaffold(subdomains: [Catalog], api: [CatalogApi]) { framework: vue page Launcher { route: "/launch" title: "Apps" body: Stack { Apps {} } } }

@@ -33,7 +33,7 @@ system HeexShowcase {
 
       error OrderMissing { code: string }
 
-      aggregate Customer has crud {
+      aggregate Customer is optimisticallyConcurrent, has crud {
         name: string
 
         operation rename(n: string) {
@@ -48,7 +48,7 @@ system HeexShowcase {
         derived display: string = name
       }
 
-      aggregate Order is changeAudited, has crud {
+      aggregate Order is changeAudited, optimisticallyConcurrent, has crud {
         code: string
         stage: Stage immutable
         total: money

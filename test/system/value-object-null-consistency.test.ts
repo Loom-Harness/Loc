@@ -50,7 +50,7 @@ system VO {
       valueObject Amount { value: decimal currency: string }
       valueObject Note { body: string }
       valueObject Span { lo: int? hi: int? }
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         code: string
         shipTo: Addr?
         billTo: Addr

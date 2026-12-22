@@ -20,11 +20,11 @@ system SiblingReadPolicy {
   subdomain Sales {
     tenancy using Org
     context Accounts has handlers {
-      aggregate Org { name: string }
+      aggregate Org is optimisticallyConcurrent { name: string }
     }
 
     context Customers has handlers {
-      aggregate Customer is tenantOwned {
+      aggregate Customer is tenantOwned, optimisticallyConcurrent {
         name: string
         email: string mask unless currentUser.role == manager
         create(name: string, email: string) {
@@ -32,7 +32,7 @@ system SiblingReadPolicy {
           email := email
         }
       }
-      aggregate Vault is tenantOwned {
+      aggregate Vault is tenantOwned, optimisticallyConcurrent {
         code: string
         create(code: string) {
           code := code
@@ -44,7 +44,7 @@ system SiblingReadPolicy {
     }
 
     context Orders has handlers {
-      aggregate Order is tenantOwned {
+      aggregate Order is tenantOwned, optimisticallyConcurrent {
         item: string
         customer: Customers.Customer id
         vault: Customers.Vault id?

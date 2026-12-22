@@ -93,7 +93,7 @@ const withMacro = (macro: string) => `
 system S {
   subdomain Sub {
     context C {
-      aggregate Thing has ${macro} {
+      aggregate Thing is optimisticallyConcurrent, has ${macro} {
         name: string
       }
     }
@@ -116,7 +116,7 @@ system S {
   user { id: string  role: string }
   subdomain Sub {
     context C {
-      aggregate Thing is timestamped, attributed {
+      aggregate Thing is timestamped, attributed, optimisticallyConcurrent {
         name: string
       }
     }

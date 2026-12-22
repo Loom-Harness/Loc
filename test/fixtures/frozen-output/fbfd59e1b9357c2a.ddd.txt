@@ -6,7 +6,7 @@
 system DeclaredTimestamps {
   subdomain Shop {
     context Carts has handlers {
-      aggregate Cart has crud {
+      aggregate Cart is optimisticallyConcurrent, has crud {
         name: string
         insertedAt: datetime
         contains lines: Line[]

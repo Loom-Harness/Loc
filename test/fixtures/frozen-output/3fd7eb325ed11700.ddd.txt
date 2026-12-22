@@ -2,12 +2,12 @@
 system Acme {
   subdomain Core {
     context Orders has handlers {
-      aggregate Order has crud { code: string  status: string  spec: File? }
+      aggregate Order is optimisticallyConcurrent, has crud { code: string  status: string  spec: File? }
     }
   }
   subdomain Fulfilment {
     context Shipping {
-      aggregate Shipment has crud { orderCode: string  status: string }
+      aggregate Shipment is optimisticallyConcurrent, has crud { orderCode: string  status: string }
       workflow fulfil {
         create(orderId: string) {
           let o = orders.getOrderById(orderId)

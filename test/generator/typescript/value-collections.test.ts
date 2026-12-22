@@ -11,7 +11,7 @@ system VA {
   subdomain S {
     context C has handlers {
       valueObject Cost { amount: decimal currency: string }
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         name: string
         charges: Cost[]
       }
@@ -134,7 +134,7 @@ system VB {
   subdomain S {
     context C has handlers {
       valueObject Cost { amount: decimal currency: string }
-      aggregate Bill has crud {
+      aggregate Bill is optimisticallyConcurrent, has crud {
         name: string
         note: string?
         surcharges: Cost[]?

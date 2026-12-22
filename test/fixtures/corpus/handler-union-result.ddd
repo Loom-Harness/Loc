@@ -8,7 +8,7 @@ system HandlerUnionResult {
       payload Replaced { part: string }
       error Rejected { reason: string }
 
-      aggregate Ticket has crud {
+      aggregate Ticket is optimisticallyConcurrent, has crud {
         title: string
         // No `error` variant: two success variants.
         operation classify(kind: string): int or string {

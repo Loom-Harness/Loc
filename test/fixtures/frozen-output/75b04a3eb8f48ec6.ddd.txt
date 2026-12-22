@@ -3,7 +3,7 @@ system PR {
   subdomain D {
     context Sales has handlers {
       error CouponExpired { code: string }
-      aggregate Cart {
+      aggregate Cart is optimisticallyConcurrent {
         subtotal: money
         operation reprice() {
           let total = Pricing.quote(this)

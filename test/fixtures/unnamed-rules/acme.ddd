@@ -65,7 +65,7 @@ system Acme {
                 invariant currency.length == 3
             }
 
-            aggregate Product has crud {
+            aggregate Product is optimisticallyConcurrent, has crud {
                 sku: string
                 price: Cost
                 invariant sku.length > 0
@@ -83,7 +83,7 @@ system Acme {
 
             event OrderConfirmed { order: Order id, at: datetime }
 
-            aggregate Order has crud {
+            aggregate Order is optimisticallyConcurrent, has crud {
                 customerId: string
                 status: OrderStatus
                 placedAt: datetime
@@ -181,7 +181,7 @@ system Acme {
     subdomain CustomerMgmt {
         context Customers has handlers {
 
-            aggregate Customer has crud {
+            aggregate Customer is optimisticallyConcurrent, has crud {
 
                 // Inline `check` per-property sugar — desugars to an
                 // invariant on the parent.  Single-field shapes get

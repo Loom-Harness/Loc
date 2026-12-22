@@ -28,7 +28,7 @@ import { generateSystemFiles } from "../../_helpers/generate.js";
 const SOURCE = `
 system WireDemo {
   subdomain Billing { context Billing has handlers {
-    aggregate Invoice has crud {
+    aggregate Invoice is optimisticallyConcurrent, has crud {
       amount: money
       taxRate: decimal
       note: string

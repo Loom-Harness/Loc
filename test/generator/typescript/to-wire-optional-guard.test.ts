@@ -15,7 +15,7 @@ system OptVo {
         street: string
         zip: string
       }
-      aggregate Shop {
+      aggregate Shop is optimisticallyConcurrent {
         name: string
         addr: Addr?
         openedAt: datetime?

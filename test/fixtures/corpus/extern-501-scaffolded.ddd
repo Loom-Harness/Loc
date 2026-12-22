@@ -12,7 +12,7 @@
 system Extern501Scaffolded {
   subdomain Post {
     context Post has handlers {
-      aggregate Parcel has crud {
+      aggregate Parcel is optimisticallyConcurrent, has crud {
         label: string
         operation ship() extern { }
       }

@@ -33,7 +33,7 @@
 system HandlerTriad {
   subdomain D {
     context Sales has handlers {
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         code: string
         status: string
         // A self-reference, so a find can take an `Order id` and still filter

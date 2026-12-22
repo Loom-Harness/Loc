@@ -1,11 +1,11 @@
 system Freight {
   subdomain Ops {
     context Booking has handlers {
-      aggregate Location has crud {
+      aggregate Location is optimisticallyConcurrent, has crud {
         name: string
         derived display: string = name
       }
-      aggregate Cargo has crud {
+      aggregate Cargo is optimisticallyConcurrent, has crud {
         code: string
         lastKnownLocation: Location id?
         origin: Location id

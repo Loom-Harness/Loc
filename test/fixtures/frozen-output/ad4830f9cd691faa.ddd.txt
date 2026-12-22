@@ -2,7 +2,7 @@
 system Wk {
   subdomain D {
     context C has handlers {
-      aggregate Row has crud { n: int  amt: decimal  ok: bool  label: string }
+      aggregate Row is optimisticallyConcurrent, has crud { n: int  amt: decimal  ok: bool  label: string }
       workflow Make {
         create(n: int, amt: decimal, ok: bool, label: string) {
           let r = Row.create(n: n, amt: amt, ok: ok, label: label)

@@ -53,7 +53,7 @@ system AuditUi {
 const NO_PRINCIPAL = `
 system AuditUi {
   subdomain Shop { context Shop has handlers {
-    aggregate Widget is timestamped, attributed has crud { code: string }
+    aggregate Widget is timestamped, attributed, optimisticallyConcurrent has crud { code: string }
   } }
   ui Console has scaffold(subdomains: [Shop], api: [ShopApi]) { }
   api ShopApi has routes(of: Shop)
@@ -70,8 +70,8 @@ system AuditUi {
 const REAL_USER_AGGREGATE = `
 system Refs {
   subdomain Shop { context Shop has handlers {
-    aggregate User has crud { email: string }
-    aggregate Widget has crud { code: string  owner: User id }
+    aggregate User is optimisticallyConcurrent, has crud { email: string }
+    aggregate Widget is optimisticallyConcurrent, has crud { code: string  owner: User id }
   } }
   ui Console has scaffold(subdomains: [Shop], api: [ShopApi]) { }
   api ShopApi has routes(of: Shop)
@@ -145,7 +145,7 @@ describe("`auditable` + a frontend — the principal is not a domain aggregate",
     const errors = await errorsOf(`
 system HandWritten {
   subdomain Shop { context Shop has handlers {
-    aggregate Widget has crud { code: string  owner: User id }
+    aggregate Widget is optimisticallyConcurrent, has crud { code: string  owner: User id }
   } }
   ui Console has scaffold(subdomains: [Shop], api: [ShopApi]) { }
   api ShopApi has routes(of: Shop)

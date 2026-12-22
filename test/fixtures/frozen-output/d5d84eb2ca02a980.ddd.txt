@@ -2,13 +2,13 @@
 system InvApp {
   subdomain S {
     context C {
-      aggregate Product has crud {
+      aggregate Product is optimisticallyConcurrent, has crud {
         qty: int
         ratio: decimal
         invariant qty <= 99
         invariant ratio >= 0.5 && ratio <= 2.5
       }
-      aggregate Other { label: string }
+      aggregate Other is optimisticallyConcurrent { label: string }
     }
   }
   storage db { type: postgres }

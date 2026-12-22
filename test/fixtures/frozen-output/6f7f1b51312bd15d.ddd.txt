@@ -2,11 +2,11 @@
 system Pokedex {
   subdomain Battles {
     context Roster has handlers {
-      aggregate Pokemon has crud {
+      aggregate Pokemon is optimisticallyConcurrent, has crud {
         species: string
         level: int
       }
-      aggregate Trainer has crud {
+      aggregate Trainer is optimisticallyConcurrent, has crud {
         name: string
         party: Pokemon id[]
       }

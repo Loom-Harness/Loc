@@ -134,15 +134,15 @@ const tph = (latheKey: boolean): string => `
 system Shop {
   subdomain Floor {
     context Floor has handlers {
-      abstract aggregate Machine {
+      abstract aggregate Machine is optimisticallyConcurrent {
         serial: string
         unique (serial)
       }
-      aggregate Lathe extends Machine has crud {
+      aggregate Lathe extends Machine is optimisticallyConcurrent, has crud {
         model: string
         ${latheKey ? "unique (model)" : ""}
       }
-      aggregate Press extends Machine has crud { model: string }
+      aggregate Press extends Machine is optimisticallyConcurrent, has crud { model: string }
     }
   }
   api FloorApi has routes(of: Floor)
@@ -193,7 +193,11 @@ describe("versioned on every table layout", () => {
     const version = snap.tables
       .find((t) => t.name === "machines")!
       .columns.find((c) => c.name === "row_version")!;
-    expect(version).toMatchObject({ nullable: false, default: "1", capability: "versioned" });
+    expect(version).toMatchObject({
+      nullable: false,
+      default: "1",
+      capability: "optimisticallyConcurrent",
+    });
   });
 
   it("adding `version` to a populated TPH table keeps DEFAULT 1 (no transient-default drop)", async () => {

@@ -12,7 +12,7 @@ system Shop {
         effects: Effect[]
         kinds: Kind[]
       }
-      aggregate RuleSet has crud {
+      aggregate RuleSet is optimisticallyConcurrent, has crud {
         name: string
         rules: Rule[]
         main: Rule

@@ -202,7 +202,7 @@ system M {
   api A has routes(of: Ops)
   subdomain Ops {
     context Orders has handlers {
-      aggregate Sweep { runId: string firedAt: datetime }
+      aggregate Sweep is optimisticallyConcurrent { runId: string firedAt: datetime }
       event SweepTick { sweep: Sweep id, at: datetime }
       event SweepRan  { sweep: Sweep id, at: datetime }
       channel Ticks { carries: SweepTick }

@@ -1,7 +1,7 @@
 
 system Docs {
   subdomain S { context Files has handlers {
-    aggregate Doc { name: string  blob: File }
+    aggregate Doc is optimisticallyConcurrent { name: string  blob: File }
     } }
   api DocsApi has routes(of: S)
   storage pg   { type: postgres }

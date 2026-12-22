@@ -8,7 +8,7 @@ system Money {
 
       event OrderRated { order: Order id, factor: decimal, at: datetime }
 
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         code: string
         lineCount: int
         total: money

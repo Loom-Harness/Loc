@@ -33,7 +33,7 @@ describe("api binding + walker hook injection", () => {
       system S {
         subdomain Sales {
           context Orders has handlers {
-            aggregate Customer { name: string }
+            aggregate Customer is optimisticallyConcurrent { name: string }
           }
         }
         api SalesApi has routes(of: Sales)
@@ -67,7 +67,7 @@ describe("api binding + walker hook injection", () => {
       system S {
         subdomain Sales {
           context Orders has handlers {
-            aggregate Customer { name: string }
+            aggregate Customer is optimisticallyConcurrent { name: string }
           }
         }
         api SalesApi has routes(of: Sales)
@@ -102,7 +102,7 @@ describe("api binding + walker hook injection", () => {
       system S {
         subdomain Sales {
           context Orders has handlers {
-            aggregate Customer { name: string }
+            aggregate Customer is optimisticallyConcurrent { name: string }
           }
         }
         api SalesApi has routes(of: Sales)
@@ -136,7 +136,7 @@ describe("api binding + walker hook injection", () => {
       system S {
         subdomain Sales {
           context Orders has handlers {
-            aggregate Customer { name: string }
+            aggregate Customer is optimisticallyConcurrent { name: string }
           }
         }
         api SalesApi has routes(of: Sales)
@@ -169,7 +169,7 @@ describe("api binding + walker hook injection", () => {
       system S {
         subdomain Sales {
           context Orders has handlers {
-            aggregate Customer { name: string }
+            aggregate Customer is optimisticallyConcurrent { name: string }
           }
         }
         api SalesApi has routes(of: Sales)
@@ -205,7 +205,7 @@ describe("api binding + walker hook injection", () => {
       system S {
         subdomain Sales {
           context Orders has handlers {
-            aggregate Customer { name: string }
+            aggregate Customer is optimisticallyConcurrent { name: string }
           }
         }
         api SalesApi has routes(of: Sales)
@@ -243,7 +243,7 @@ describe("api binding + walker hook injection", () => {
       system S {
         subdomain Sales {
           context Orders has handlers, pagedHandler(of: WithEmail) {
-            aggregate Customer { name: string  email: string }
+            aggregate Customer is optimisticallyConcurrent { name: string  email: string }
             criterion WithEmail(email: string) of Customer = this.email == email
           }
         }
@@ -280,7 +280,7 @@ describe("api binding + walker hook injection", () => {
       system S {
         subdomain Sales {
           context Orders has handlers, pagedHandler(of: Over) {
-            aggregate Customer { name: string  spend: money }
+            aggregate Customer is optimisticallyConcurrent { name: string  spend: money }
             criterion Over(amount: money) of Customer = this.spend >= amount
           }
         }

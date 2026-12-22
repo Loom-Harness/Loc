@@ -11,7 +11,7 @@
 system AppendOnlyLedger {
   subdomain Books {
     context Ledger has handlers {
-      aggregate Entry is appendOnly {
+      aggregate Entry is appendOnly, optimisticallyConcurrent {
         memo: string
         amount: int
         create(memo: string, amount: int) { }

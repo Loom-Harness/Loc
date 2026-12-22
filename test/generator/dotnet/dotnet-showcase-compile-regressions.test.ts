@@ -31,7 +31,7 @@ const SRC = `
 
         criterion ActiveNamed(needle: string) of Project = this.active == true && this.name == needle
 
-        aggregate Project has crud {
+        aggregate Project is optimisticallyConcurrent, has crud {
           name: string
           description: string?
           active: bool

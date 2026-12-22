@@ -2,7 +2,7 @@
 system Intervals {
   subdomain Ops {
     context Orders has handlers {
-      aggregate Sweep {
+      aggregate Sweep is optimisticallyConcurrent {
         runId: string
         firedAt: datetime
       }

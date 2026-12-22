@@ -42,10 +42,10 @@ const SOURCE = (design: string): string => `
 system Freight {
   subdomain Ops {
     context Shipping has handlers {
-      aggregate Location has crud { code: string  derived display: string = code }
-      aggregate Voyage has crud { ref: string  derived display: string = ref }
+      aggregate Location is optimisticallyConcurrent, has crud { code: string  derived display: string = code }
+      aggregate Voyage is optimisticallyConcurrent, has crud { ref: string  derived display: string = ref }
       valueObject Leg { voyage: Voyage id  loadLocation: Location id  loadTime: datetime }
-      aggregate Cargo has crud { tracking: string  legs: Leg[] }
+      aggregate Cargo is optimisticallyConcurrent, has crud { tracking: string  legs: Leg[] }
     }
   }
   api OpsApi has routes(of: Ops)

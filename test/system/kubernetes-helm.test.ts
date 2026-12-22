@@ -21,7 +21,7 @@ const SRC = `
 system Shop {
   subdomain Catalog {
     context Products has handlers {
-      aggregate Product { name: string  price: int }
+      aggregate Product is optimisticallyConcurrent { name: string  price: int }
     }
   }
   storage primary { type: postgres }
@@ -134,7 +134,7 @@ const JAVA_SRC = `
 system Shop {
   subdomain Catalog {
     context Products has handlers {
-      aggregate Product { name: string  price: int }
+      aggregate Product is optimisticallyConcurrent { name: string  price: int }
     }
   }
   storage primary { type: postgres }
@@ -186,7 +186,7 @@ const BROKER_SRC = `
 system Acme {
   subdomain Sales {
     context Orders {
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         customerId: string
         status: string
         operation place() {
@@ -205,7 +205,7 @@ system Acme {
   }
   subdomain Fulfilment {
     context Shipping {
-      aggregate Shipment has crud {
+      aggregate Shipment is optimisticallyConcurrent, has crud {
         orderRef: Orders.Order id unchecked
         status: string
       }
@@ -337,7 +337,7 @@ describe("kubernetes / helm — deploy-tier wiring", () => {
 describe("kubernetes / helm — inMemory by-id cache", () => {
   const cached = (storageType: string) => `
 system Shop {
-  subdomain Catalog { context Products has handlers { aggregate Product has crud { name: string } } }
+  subdomain Catalog { context Products has handlers { aggregate Product is optimisticallyConcurrent, has crud { name: string } } }
   storage primary { type: postgres }
   storage hot { type: ${storageType} }
   resource st { for: Products, kind: state, use: primary }

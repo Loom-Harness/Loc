@@ -107,7 +107,7 @@ system T {
   subdomain S {
     context Sales has handlers {
       criterion InCategory(c: string) of Doc = this.category == c
-      aggregate Doc {
+      aggregate Doc is optimisticallyConcurrent {
         subject: string
         category: string
         isDeleted: bool
@@ -140,7 +140,7 @@ system T {
   subdomain S {
     context Sales has handlers {
       criterion InCategory(c: string) of Doc = this.category == c
-      aggregate Doc {
+      aggregate Doc is optimisticallyConcurrent {
         subject: string
         category: string
       }
@@ -190,7 +190,7 @@ system Bank {
   user { id: string  tenantId: string }
   subdomain Core {
     context Ledger has handlers {
-      aggregate Account {
+      aggregate Account is optimisticallyConcurrent {
         tenantId: string
         balance: int
         filter this.tenantId == currentUser.tenantId

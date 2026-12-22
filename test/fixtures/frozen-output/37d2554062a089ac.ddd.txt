@@ -2,11 +2,11 @@
 system X {
   subdomain S {
     context Sales has handlers {
-      aggregate Customer { name: string }
+      aggregate Customer is optimisticallyConcurrent { name: string }
       criterion ByName(n: string) of Customer = name == n
     }
     context Ops has handlers {
-      aggregate Job { title: string }
+      aggregate Job is optimisticallyConcurrent { title: string }
       criterion ByTitle(t: string) of Job = title == t
       domainService Naming {
         operation isFree(r: string): bool { return Job.find(ByTitle(r)) == null }

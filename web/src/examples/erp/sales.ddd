@@ -23,7 +23,7 @@ subdomain Sales {
     event SalesOrderConfirmed { order: SalesOrder id, total: money, at: datetime }
     event SalesOrderFulfilled { order: SalesOrder id, at: datetime }
 
-    aggregate Customer has crud {
+    aggregate Customer is optimisticallyConcurrent, has crud {
       name: string
       contact: ContactInfo
       billingAddress: Address
@@ -34,7 +34,7 @@ subdomain Sales {
     }
 
     // The aggregate tree: a SalesOrder owns its SalesOrderLine parts.
-    aggregate SalesOrder has crud {
+    aggregate SalesOrder is optimisticallyConcurrent, has crud {
       reference: string
       customerId: Customer id
       status: SalesOrderStatus = Draft
@@ -119,7 +119,7 @@ subdomain Sales {
       }
     }
 
-    aggregate Quote has crud {
+    aggregate Quote is optimisticallyConcurrent, has crud {
       reference: string
       customerId: Customer id
       status: QuoteStatus = Draft

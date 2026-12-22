@@ -18,10 +18,10 @@ system TenantLinksSharing {
     permissions { manage }
     tenancy using Org { partnership using Partner(manage: manage) }
     context Directory has handlers {
-      aggregate Org has crud {
+      aggregate Org is optimisticallyConcurrent, has crud {
         name: string
       }
-      aggregate Partner is tenantOwned { }
+      aggregate Partner is tenantOwned, optimisticallyConcurrent { }
       seed default raw {
         Org { id: "a0000000-0000-4000-8000-000000000001", name: "Acme" }
         Org { id: "a0000000-0000-4000-8000-000000000002", name: "Globex" }
@@ -29,7 +29,7 @@ system TenantLinksSharing {
         Partner { id: "b0000000-0000-4000-8000-000000000001", tenantId: "a0000000-0000-4000-8000-000000000001", other: "a0000000-0000-4000-8000-000000000002" }
         Partner { id: "b0000000-0000-4000-8000-000000000002", tenantId: "a0000000-0000-4000-8000-000000000002", other: "a0000000-0000-4000-8000-000000000001" }
       }
-      aggregate Doc is tenantOwned, has sharing(partners: Partner), crud {
+      aggregate Doc is tenantOwned, optimisticallyConcurrent, has sharing(partners: Partner), crud {
         title: string
       }
       policy { allow share on Doc when currentUser.role == manager }

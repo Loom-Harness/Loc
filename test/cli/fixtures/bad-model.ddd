@@ -3,12 +3,12 @@
 // `loom.bare-aggregate-in-type` validator (phase ④, scope/type) and the
 // always-valid JSON envelope.
 context Sales {
-  aggregate Order {
+  aggregate Order is optimisticallyConcurrent {
     customer: Customer
     total: int
   }
 
-  aggregate Customer {
+  aggregate Customer is optimisticallyConcurrent {
     name: string
   }
 }

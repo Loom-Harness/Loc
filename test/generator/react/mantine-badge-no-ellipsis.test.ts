@@ -13,7 +13,7 @@ system Helpdesk {
   subdomain Support {
     context Tickets has handlers {
       enum Status { Open, Closed }
-      aggregate Ticket has crud { subject: string status: Status }
+      aggregate Ticket is optimisticallyConcurrent, has crud { subject: string status: Status }
     }
   }
   storage primary { type: postgres }

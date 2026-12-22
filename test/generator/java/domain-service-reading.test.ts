@@ -24,7 +24,7 @@ system Banking {
         currency: string
         invariant amount >= 0
       }
-      aggregate Account has crud {
+      aggregate Account is optimisticallyConcurrent, has crud {
         holder: string
         balance: Cost
       }

@@ -67,6 +67,8 @@ export const messages = {
     "`audited` is not part of the language: audit is a property of the data. Write `is changeAudited` on the aggregate or context (it records every row written, whichever operation or workflow wrote it) and drop `audited` from operations, creates and destroys.",
   "loom.removed-auditable": () =>
     "`auditable` is split into `timestamped` (createdAt/updatedAt) and `attributed` (createdBy/updatedBy, needs a principal). Write `is timestamped, attributed`, or only the one the row needs.",
+  "loom.removed-versioned": () =>
+    "`versioned` is spelled `optimisticallyConcurrent`. Write `is optimisticallyConcurrent`: a write then checks the version it read, and a stale one answers 409.",
   "loom.removed-macro-name": (p: { name: unknown; replacement: unknown }) =>
     `The macro '${p.name}' is spelled '${p.replacement}'.`,
 } as const satisfies Record<string, MessageEntry>;

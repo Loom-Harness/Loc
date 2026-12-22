@@ -40,7 +40,7 @@ system Shop {
       // Detail — drives a page object for a page that was never emitted.
       // \`loom.e2e-unrouted-verb\` now refuses that model, so the fixture states
       // the create surface it always needed.
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         customerId: string
         status: string
         contains lines: OrderLine[]
@@ -122,7 +122,7 @@ describe("ui e2e — a create result is a readable row", () => {
 system S {
   subdomain D { context C {
     valueObject Tag { label: string }
-    aggregate Thing has crud { name: string }
+    aggregate Thing is optimisticallyConcurrent, has crud { name: string }
     test "agg" for Thing { expect("x").toHaveText("x") }
     test "vo" for Tag { expect("y").toBeVisible() }
   } }

@@ -30,9 +30,9 @@ const sys = (body: string) => `system S {
       enum Status { Open, Closed }
       valueObject Address { city: string  zip: string }
       error Unsettled { code: string }
-      aggregate Customer has crud { name: string }
-      aggregate WorkOrder has crud { ref: string }
-      aggregate Order has crud {
+      aggregate Customer is optimisticallyConcurrent, has crud { name: string }
+      aggregate WorkOrder is optimisticallyConcurrent, has crud { ref: string }
+      aggregate Order is optimisticallyConcurrent, has crud {
         code: string
         total: money
         shipTo: Address?
@@ -186,10 +186,13 @@ describe("the e2e ui client, typed from the page objects it drives", () => {
 describe("the rest of the e2e api client's surface", () => {
   const audited = (body: string) =>
     sys(body)
-      .replace("aggregate Customer has crud {", "aggregate Customer has crud, audited {")
       .replace(
-        "aggregate Order has crud {",
-        "aggregate Order has crud {\n        tally: int provenanced = 0",
+        "aggregate Customer is optimisticallyConcurrent, has crud {",
+        "aggregate Customer is optimisticallyConcurrent, has crud, audited {",
+      )
+      .replace(
+        "aggregate Order is optimisticallyConcurrent, has crud {",
+        "aggregate Order is optimisticallyConcurrent, has crud {\n        tally: int provenanced = 0",
       );
 
   it("a routed handler answers even when its context slugs like an aggregate", async () => {

@@ -40,7 +40,7 @@ const MACRO = `
   system Shop {
     subdomain Sales {
       context Ordering has handlers {
-        aggregate Order {
+        aggregate Order is optimisticallyConcurrent {
           status: string
           operation cancel() { status := "cancelled" }
         }
@@ -59,7 +59,7 @@ const EXPLICIT = `
   system Shop {
     subdomain Sales {
       context Ordering has handlers {
-        aggregate Order {
+        aggregate Order is optimisticallyConcurrent {
           status: string
           operation cancel() { status := "cancelled" }
         }
@@ -234,7 +234,7 @@ const A32 = `
   system Shop {
     subdomain Sales {
       context Ordering has handlers {
-        aggregate Order {
+        aggregate Order is optimisticallyConcurrent {
           code: string
           // The default lives on the FIELD: a create-body assignment is not
           // rendered on a state-based aggregate (loom.lifecycle-body-dropped),

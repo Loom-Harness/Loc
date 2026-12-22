@@ -19,7 +19,7 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 const SRC = `system S {
   subdomain D {
     context C has handlers {
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         qty: int
         operation bump() { let n = nope  qty := qty + 1 }
       }

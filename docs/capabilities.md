@@ -20,7 +20,7 @@ aggregate Order is softDeletable { subject: string }   // gains the field + filt
 
 ## Built-in capabilities
 
-`softDeletable`, `timestamped`, `attributed`, `tenantOwned`, `tenantRegistry`, and `versioned`
+`softDeletable`, `timestamped`, `attributed`, `tenantOwned`, `tenantRegistry`, and `optimisticallyConcurrent`
 ship **built in** (the toolchain prelude, `src/macros/prelude.ts`) — available by
 name with nothing declared.  `sharing` is not a capability: it is a macro that
 tags its host like one (see [Relationship to macros](#relationship-to-macros)). The `softDelete()`/`restore()` operations stay in the `softDelete`
@@ -55,7 +55,9 @@ no `aggregate User` and none is needed. The two fields are `managed`, so they
 never appear as form inputs, and a scaffolded list/detail page renders them as
 read-only stamped values rather than as links to an aggregate detail route.
 
-`versioned` (optimistic concurrency) adds a single `rowVersion: int token = 1`
+`optimisticallyConcurrent` is opt-in: write it last in the `is` list of each
+row-stored aggregate that needs it (or on a context). `ddd new` writes it and no
+macro adds it; an aggregate without it is last-write-wins. It adds a single `rowVersion: int token = 1`
 field (SQL column `row_version`, wire key `rowVersion`). Every backend's save
 path emits a guarded write (`UPDATE … WHERE id = $1 AND row_version = $2`,
 bumping `row_version`) and returns HTTP
@@ -68,7 +70,7 @@ the column plainly and drives the bump itself rather than delegating to JPA
 `@Version`:
 
 ```ddd
-aggregate Order is versioned { subject: string }
+aggregate Order is optimisticallyConcurrent { subject: string }
 ```
 
 The predicate `aggregateIsVersioned()` (`src/ir/util/versioned-capability.ts`) is
@@ -85,7 +87,7 @@ it is what the structural printer and the "unfold macro" action eject for an
 expanded aggregate, so it re-parses as the counter itself:
 
 ```ddd
-aggregate RuleSet has crud {
+aggregate RuleSet is optimisticallyConcurrent, has crud {
   version: int immutable = 1   // plain data — fine
   rowVersion: string           // loom.version-field-collision (`rowVersion: int` is the counter)
 }
@@ -107,11 +109,11 @@ rather than decide:
 
 | Write path | `checksVersion` | Guard |
 |---|---|---|
-| any named operation of a `versioned` aggregate — `update`, every other command, value-returning or not, any saving shape | `if-match` (the header, falling back to the loaded version) | the row's `row_version` column |
+| any named operation of an `optimisticallyConcurrent` aggregate — `update`, every other command, value-returning or not, any saving shape | `if-match` (the header, falling back to the loaded version) | the row's `row_version` column |
 | an operation of a `persistedAs: eventLog` aggregate | `handle` (the stream version the fold reached) | the `(stream_id, version)` key (RS-41) |
 | a workflow / handler save of a row or stream the body **loaded** | `handle` | as above |
 | a `create`, or a workflow save of a row the body **created** | `none` (an insert) | the primary key |
-| the canonical `destroy` of a `versioned` aggregate | `if-match` (a stale tag is a 409 before the delete; no tag, or `*`, checks against the loaded version) | the row's `row_version` column |
+| the canonical `destroy` of an `optimisticallyConcurrent` aggregate | `if-match` (a stale tag is a 409 before the delete; no tag, or `*`, checks against the loaded version) | the row's `row_version` column |
 | the canonical `destroy` of an event-sourced aggregate | `none` | — |
 
 A write that loses its check answers 409 whether or not it carried a tag; the
@@ -152,7 +154,7 @@ of the host aggregate.  The expression has `this` in scope and is
 type-checked exactly like an invariant body.
 
 ```ddd
-aggregate Order {
+aggregate Order is optimisticallyConcurrent {
   isDeleted: bool
   subject: string
 
@@ -171,8 +173,8 @@ capability softDeletable {
 }
 
 context Sales {
-  aggregate Order  is softDeletable { subject: string }  // gains the filter
-  aggregate Public { name: string }                        // no filter
+  aggregate Order  is softDeletable, optimisticallyConcurrent { subject: string }  // gains the filter
+  aggregate Public is optimisticallyConcurrent { name: string }                        // no filter
 }
 ```
 
@@ -184,7 +186,7 @@ column on either side.  This is how a filter branches on role — "agents see
 every ticket, customers see their own":
 
 ```ddd
-aggregate Ticket {
+aggregate Ticket is optimisticallyConcurrent {
   customer: Customer id
   filter currentUser.role == agent || this.customer == currentUser.customerId
 }
@@ -361,7 +363,7 @@ A non-optional `updatedAt`-style column is filled on insert only by the
 fresh row.
 
 ```ddd
-aggregate Order {
+aggregate Order is optimisticallyConcurrent {
   subject: string
   createdAt: datetime
   updatedAt: datetime
@@ -528,8 +530,8 @@ come in any order, either word may repeat, and a bare name after a comma
 continues the previous word:
 
 ```ddd
-aggregate Order is tenantOwned, softDeletable has crud, softDelete { subject: string }
-aggregate Order is tenantOwned, softDeletable has crud, softDelete { subject: string }
+aggregate Order is tenantOwned, softDeletable, optimisticallyConcurrent has crud, softDelete { subject: string }
+aggregate Order is tenantOwned, softDeletable, optimisticallyConcurrent has crud, softDelete { subject: string }
 ```
 
 The formatter prints one canonical form: the `is` items first, then the
@@ -601,7 +603,7 @@ The two mechanisms split by what they add:
 | `unfold` shows | the mixed-in fields, filter and stamps | the generated source |
 
 A `capability` subsumes the field/filter/stamp macros: `timestamped`, `attributed`,
-`softDeletable`, `tenantOwned`, `tenantRegistry` and `versioned` are built-in
+`softDeletable`, `tenantOwned`, `tenantRegistry` and `optimisticallyConcurrent` are built-in
 capabilities, not macros.  Macros remain for **operations and structure** —
 `softDelete` (operations), `crud`, `scaffold*`.  See
 [`scaffold-macros.md`](scaffold-macros.md).
@@ -642,7 +644,7 @@ at the aggregate with `loom.target-unsupported`:
 
 | pair | verdict |
 |---|---|
-| `persistedAs: eventLog` with `versioned` | refused on every backend (`#feature-composition-broken`). The stream is the concurrency control, and nothing folds the spliced `version`. |
+| `persistedAs: eventLog` with `optimisticallyConcurrent` | refused (`loom.target-unsupported`). The stream is the concurrency control. |
 | `persistedAs: eventLog` with `softDeletable` | refused on every backend (`#feature-composition-broken`). No event-sourced read filters `isDeleted`. |
 | `persistedAs: eventLog` with `timestamped` / `attributed` | refused by `loom.stamp-on-event-sourced-invalid`. |
 | `persistedAs: eventLog` with `tenantOwned` | supported, except on node's `persistence: mikroorm`: the stream carries its tenant as stored-event metadata ([`tenancy.md`](tenancy.md#event-sourced-aggregates--the-tenant-lives-on-the-stream)). |
@@ -664,13 +666,13 @@ Pairs whose features meet at a deployable, a resource or a field, rather than on
 
 ```ddd
 event Opened { account: Account id, owner: string }
-aggregate Account persistedAs: eventLog, is versioned {
+aggregate Account persistedAs: eventLog, is optimisticallyConcurrent {
   owner: string
   create open(owner: string) { emit Opened { account: id, owner: owner } }
   apply(e: Opened) { owner := e.owner }
 }
 // loom.target-unsupported: aggregate 'Account' (`persistence:eventLog` with
-// `capability:versioned`) — deployable 'd' (backend 'node') generates code for
+// `capability:optimisticallyConcurrent`) — deployable 'd' (backend 'node') generates code for
 // this combination that compiles but does not behave as either feature promises.
 ```
 

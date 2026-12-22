@@ -28,7 +28,7 @@ const SRC = `
 system Soft {
   subdomain Work {
     context W has handlers {
-      aggregate Project is softDeletable has crud, softDelete {
+      aggregate Project is softDeletable, optimisticallyConcurrent has crud, softDelete {
         name: string
         derived display: string = name
         operation archive() { }

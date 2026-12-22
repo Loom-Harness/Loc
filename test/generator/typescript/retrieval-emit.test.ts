@@ -90,7 +90,7 @@ const LOADS_SRC = `
   system Sys {
     subdomain D {
       context Sales {
-        aggregate Order {
+        aggregate Order is optimisticallyConcurrent {
           status: string
           contains lines: Line[]
           contains notes: Note[]

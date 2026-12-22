@@ -20,7 +20,7 @@
 system HandlerAggregateOps {
   subdomain Sales {
     context Ordering has handlers {
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         code: string
         status: string
         discount: money

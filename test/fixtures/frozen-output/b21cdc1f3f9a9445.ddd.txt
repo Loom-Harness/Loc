@@ -2,8 +2,8 @@
 system P {
   subdomain S {
     context C has handlers {
-      aggregate Pokemon has crud { name: string }
-      aggregate Trainer has crud { name: string  party: Pokemon id[] }
+      aggregate Pokemon is optimisticallyConcurrent, has crud { name: string }
+      aggregate Trainer is optimisticallyConcurrent, has crud { name: string  party: Pokemon id[] }
       criterion HasPoke(p: Pokemon id) of Trainer = this.party.contains(p)
       queryHandler Owners(p: Pokemon id): Trainer[] {
         let x = Trainer.all(HasPoke(p))

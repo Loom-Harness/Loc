@@ -17,7 +17,7 @@ system VoParamInvariant {
         invariant lowNonNegative: low >= 0
         invariant ordered: high >= low
       }
-      aggregate Lot has crud {
+      aggregate Lot is optimisticallyConcurrent, has crud {
         label: string
         span: Span
 

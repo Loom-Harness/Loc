@@ -14,8 +14,8 @@ const SRC = `
 system Acme {
   subdomain People {
     context Staff has handlers {
-      aggregate Team { name: string }
-      aggregate Employee {
+      aggregate Team is optimisticallyConcurrent { name: string }
+      aggregate Employee is optimisticallyConcurrent {
         name: string
         kind: string
         badge: string
@@ -92,8 +92,8 @@ const SRC_EXTRA = `
 system Acme {
   subdomain People {
     context Staff has handlers {
-      aggregate Team { name: string }
-      aggregate Order {
+      aggregate Team is optimisticallyConcurrent { name: string }
+      aggregate Order is optimisticallyConcurrent {
         status: string
         placedAt: datetime
         contains lines: Line[]

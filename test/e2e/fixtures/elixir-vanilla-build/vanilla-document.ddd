@@ -20,7 +20,7 @@ system Carting {
       enum CartStatus { open, checkedOut }
       error AlreadyClosed { message: string }
 
-      aggregate Cart has crud {
+      aggregate Cart is optimisticallyConcurrent, has crud {
         reference: string
         status: CartStatus
         subtotal: Money

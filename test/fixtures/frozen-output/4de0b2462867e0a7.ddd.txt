@@ -33,7 +33,7 @@
 system WorkflowCreateState {
   subdomain Fulfil {
     context Fulfil has handlers {
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         sku: string
         status: string
 

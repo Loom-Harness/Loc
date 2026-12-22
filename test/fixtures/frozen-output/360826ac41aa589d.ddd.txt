@@ -2,7 +2,7 @@
 system Desk {
   user { id: string  role: string }
   subdomain Ops { context Work has handlers {
-    aggregate Job has crud { title: string  status: string }
+    aggregate Job is optimisticallyConcurrent, has crud { title: string  status: string }
   } }
   storage db { type: postgres }
   resource st { for: Work, kind: state, use: db }

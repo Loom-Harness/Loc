@@ -141,7 +141,7 @@ system S {
 system S {
   subdomain Core {
     context Probes {
-      aggregate Probe {
+      aggregate Probe is optimisticallyConcurrent {
         name: string
         check: int
         derived summary: string = name + string(check)
@@ -169,7 +169,7 @@ system S {
   it("an event-sourced workflow with a `System` state field pins its codec + appliers", async () => {
     const files = await generateSystemFiles(`
 system S { subdomain O { context O has handlers {
-  aggregate Order { status: string  operation place() { status := "P"  emit OrderPlaced { order: id } } }
+  aggregate Order is optimisticallyConcurrent { status: string  operation place() { status := "P"  emit OrderPlaced { order: id } } }
   event OrderPlaced { order: Order id }
   event PaymentRegistered { order: Order id, amount: int }
   channel L { carries: [OrderPlaced, PaymentRegistered]  delivery: broadcast  retention: ephemeral }

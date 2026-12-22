@@ -197,7 +197,7 @@ const GATE_SHAPES = `system GateShapes {
   user { id: string  role: string }
   subdomain Desk {
     context Support has handlers {
-      aggregate Ticket is changeAudited, has crud {
+      aggregate Ticket is changeAudited, optimisticallyConcurrent, has crud {
         subject: string
         open: bool
         operation close() requires currentUser.role == agent {

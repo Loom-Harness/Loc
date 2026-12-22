@@ -3,7 +3,7 @@ system S {
   subdomain Billing {
     context Payments has handlers {
       enum Kind { Card, Cash }
-      aggregate Pay {
+      aggregate Pay is optimisticallyConcurrent {
         amount: int
         kind: Kind
         create(amount: int, kind: Kind) { amount := amount kind := kind }

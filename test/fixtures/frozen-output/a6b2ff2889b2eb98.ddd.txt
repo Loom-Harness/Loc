@@ -1,7 +1,7 @@
 
   system S {
     subdomain D { context C has handlers {
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         tally: int
         operation settle(base: int) extern { precondition base > 0 }
       }

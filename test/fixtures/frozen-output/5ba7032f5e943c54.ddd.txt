@@ -44,7 +44,7 @@ system AuditHistoryGuarded {
   subdomain Ops {
     permissions { manage }
     context Staff has handlers {
-      aggregate Employee is changeAudited, versioned, timestamped, attributed {
+      aggregate Employee is changeAudited, optimisticallyConcurrent, timestamped, attributed {
         name: string
         salary: int mask unless currentUser.permissions.contains(permissions.manage)
         grade: int = 1
@@ -85,7 +85,7 @@ system AuditHistoryGuarded {
       // Gated AND masked, so one route reads the principal twice — once to
       // refuse (the gate), once to drop (the mask) — and each backend has to
       // bind both readers in the same handler.
-      aggregate Payslip is changeAudited {
+      aggregate Payslip is changeAudited, optimisticallyConcurrent {
         period: string
         amount: int mask unless currentUser.permissions.contains(permissions.manage)
         create(period: string, amount: int) {
@@ -96,7 +96,7 @@ system AuditHistoryGuarded {
       policy { read Payslip requires currentUser.role == agent }
 
       // The UNAUDITED sibling — same context, same deployable, no history.
-      aggregate Desk {
+      aggregate Desk is optimisticallyConcurrent {
         label: string
         create(label: string) { label := label }
       }

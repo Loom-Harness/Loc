@@ -22,7 +22,7 @@ system AuthArray {
   user { id: string role: string permissions: string[] }
   subdomain S {
     context C has handlers {
-      aggregate Item has crud {
+      aggregate Item is optimisticallyConcurrent, has crud {
         name: string
         tags: string[]?
         active: bool

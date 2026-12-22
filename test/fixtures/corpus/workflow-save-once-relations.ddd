@@ -10,11 +10,11 @@
 system WorkflowSaveOnceRelations {
   subdomain Blog {
     context Blog has handlers {
-      aggregate Tag has crud {
+      aggregate Tag is optimisticallyConcurrent, has crud {
         name: string
       }
 
-      aggregate Post has crud {
+      aggregate Post is optimisticallyConcurrent, has crud {
         title: string
         tags: Tag id[]
         contains notes: Note[]

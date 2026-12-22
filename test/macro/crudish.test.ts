@@ -40,7 +40,7 @@ describe("crud stdlib macro", () => {
     const { model, errors } = await parseString(
       wrap(`
         subdomain M { context C {
-          aggregate Order has crud {
+          aggregate Order is optimisticallyConcurrent, has crud {
             subject: string
             amount: decimal
           }
@@ -59,7 +59,7 @@ describe("crud stdlib macro", () => {
     const { model } = await parseString(
       wrap(`
         subdomain M { context C {
-          aggregate Order has crud {
+          aggregate Order is optimisticallyConcurrent, has crud {
             subject: string
             amount: decimal
           }
@@ -81,7 +81,7 @@ describe("crud stdlib macro", () => {
     const { model, errors } = await parseString(
       wrap(`
         subdomain M { context C {
-          aggregate Order is timestamped, attributed has crud {
+          aggregate Order is timestamped, attributed, optimisticallyConcurrent has crud {
             subject: string
             amount: decimal
           }
@@ -138,7 +138,7 @@ describe("crud stdlib macro", () => {
     const { model, errors } = await parseString(
       wrap(`
         subdomain M { context C {
-          aggregate Order has crud {
+          aggregate Order is optimisticallyConcurrent, has crud {
             subject: string
             rev: int token
           }
@@ -159,7 +159,7 @@ describe("crud stdlib macro", () => {
     const { model, errors } = await parseString(
       wrap(`
         subdomain M { context C {
-          aggregate Account has crud {
+          aggregate Account is optimisticallyConcurrent, has crud {
             handle: string
             passwordHash: string secret
           }
@@ -176,7 +176,7 @@ describe("crud stdlib macro", () => {
     const { model } = await parseString(
       wrap(`
         subdomain M { context C {
-          aggregate Empty has crud { }
+          aggregate Empty is optimisticallyConcurrent, has crud { }
         }}
       `),
     );
@@ -194,7 +194,7 @@ describe("crud create/destroy lifecycle", () => {
     const { model, errors } = await parseString(
       wrap(`
         subdomain M { context C {
-          aggregate Order has crud {
+          aggregate Order is optimisticallyConcurrent, has crud {
             subject: string
             slug: string immutable
           }
@@ -217,7 +217,7 @@ describe("crud create/destroy lifecycle", () => {
     const { model, errors } = await parseString(
       wrap(`
         subdomain M { context C {
-          aggregate Order has crud { subject: string }
+          aggregate Order is optimisticallyConcurrent, has crud { subject: string }
         }}
       `),
     );
@@ -234,7 +234,7 @@ describe("crud create/destroy lifecycle", () => {
     const { model, errors } = await parseString(
       wrap(`
         subdomain M { context C {
-          aggregate Order has crud(updateOnly: true) { subject: string }
+          aggregate Order is optimisticallyConcurrent, has crud(updateOnly: true) { subject: string }
         }}
       `),
     );
@@ -252,7 +252,7 @@ describe("crud via IR lowering", () => {
     const ir = await buildLoomModel(`
       system Demo {
         subdomain M { context C {
-          aggregate Order has crud {
+          aggregate Order is optimisticallyConcurrent, has crud {
             subject: string
             amount: decimal
           }

@@ -122,12 +122,12 @@ already renders.
 
 ```ddd
 context Catalog {
-  aggregate Category is tenantOwned has sharing { name: string }
-  aggregate Product is tenantOwned { name: string  category: Category id }
-  aggregate Note is tenantOwned, timestamped, attributed { body: string }
+  aggregate Category is tenantOwned, optimisticallyConcurrent has sharing { name: string }
+  aggregate Product is tenantOwned, optimisticallyConcurrent { name: string  category: Category id }
+  aggregate Note is tenantOwned, timestamped, attributed, optimisticallyConcurrent { body: string }
 
   // what `has sharing` on Category unfolds to:
-  aggregate CategoryShare is tenantOwned {
+  aggregate CategoryShare is tenantOwned, optimisticallyConcurrent {
     category: Category id
     user: guid                // the system's `user { id: … }` type: the principal has no aggregate to name
     write: bool

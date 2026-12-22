@@ -23,30 +23,30 @@
 system UniqueEvo {
   subdomain Ledger {
     context Ledger has handlers {
-      aggregate Account has crud {
+      aggregate Account is optimisticallyConcurrent, has crud {
         number: string
         owner: string
         unique (number)
       }
 
-      abstract aggregate Party {
+      abstract aggregate Party is optimisticallyConcurrent {
         name: string
         email: string
         unique (email)
       }
-      aggregate Customer extends Party has crud { creditLimit: int }
-      aggregate Supplier extends Party has crud { rating: int }
+      aggregate Customer extends Party is optimisticallyConcurrent, has crud { creditLimit: int }
+      aggregate Supplier extends Party is optimisticallyConcurrent, has crud { rating: int }
 
-      abstract aggregate Machine {
+      abstract aggregate Machine is optimisticallyConcurrent {
         serial: string
         unique (serial)
       }
-      aggregate Lathe extends Machine has crud {
+      aggregate Lathe extends Machine is optimisticallyConcurrent, has crud {
         spindles: int
         model: string
         unique (model)
       }
-      aggregate Press extends Machine has crud {
+      aggregate Press extends Machine is optimisticallyConcurrent, has crud {
         tonnage: int
         model: string
       }

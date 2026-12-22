@@ -20,7 +20,7 @@
 system Cover {
   subdomain Policies {
     context Policies has handlers {
-      aggregate Pol has crud {
+      aggregate Pol is optimisticallyConcurrent, has crud {
         name: string
       }
     }
@@ -30,7 +30,7 @@ system Cover {
       event Linked {
         pol: Policies.Pol id
       }
-      aggregate Clm has crud {
+      aggregate Clm is optimisticallyConcurrent, has crud {
         pol: Policies.Pol id
         others: Policies.Pol id[]
         maybe: Policies.Pol id?

@@ -29,7 +29,7 @@ system FormsDemo {
     context Shop has handlers {
       enum Status { draft active archived }
       valueObject Cost { amount: int  currency: string }
-      aggregate Product has crud {
+      aggregate Product is optimisticallyConcurrent, has crud {
         name: string
         price: int
         weight: decimal

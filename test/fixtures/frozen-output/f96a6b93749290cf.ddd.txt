@@ -22,7 +22,7 @@ system TenancyShopLive {
 
   subdomain Core {
     context Ledger has handlers, pagedHandler(of: AccountsWithMinBalance) {
-      aggregate Account has crud {
+      aggregate Account is optimisticallyConcurrent, has crud {
         tenantId: string
         balance: int
         // Always-on row scoping: every read is constrained to the principal's tenant.

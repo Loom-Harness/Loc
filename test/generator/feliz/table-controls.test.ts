@@ -200,7 +200,7 @@ const SCAFFOLD = `
 system Shop {
   subdomain S {
     context C has handlers {
-      aggregate Product has crud { name: string  qty: int }
+      aggregate Product is optimisticallyConcurrent, has crud { name: string  qty: int }
     }
   }
   api ShopApi has routes(of: S)

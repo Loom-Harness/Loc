@@ -47,7 +47,7 @@ system Shop {
   subdomain D {
     context Orders {
       enum OrderStatus { Open Closed }
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         code: string
         status: OrderStatus
         private operation quiet() when code == "x" { code := code }

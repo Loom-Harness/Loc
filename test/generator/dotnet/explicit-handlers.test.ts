@@ -36,7 +36,7 @@ const EXTERN_SRC = `
 system Shop {
   subdomain Sales {
     context Ordering has handlers {
-      aggregate Order { code: string }
+      aggregate Order is optimisticallyConcurrent { code: string }
       commandHandler PlaceOrder(code: string): Order id extern;
       queryHandler GetQuote(orderId: Order id): string extern;
     }
@@ -91,7 +91,7 @@ const SCAFFOLD_SRC = `
 system Shop {
   subdomain Sales {
     context Ordering has handlers {
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         code: string
         status: string
         create(code: string, status: string) { }
@@ -153,7 +153,7 @@ const PAGED_SRC = `
 system S {
   subdomain Sales {
     context Orders has handlers {
-      aggregate Order { code: string  region: string }
+      aggregate Order is optimisticallyConcurrent { code: string  region: string }
       criterion InRegion(rgn: string) of Order = region == rgn
       queryHandler ListInRegion(rgn: string): Order paged {
         let r = Order.all(InRegion(rgn))

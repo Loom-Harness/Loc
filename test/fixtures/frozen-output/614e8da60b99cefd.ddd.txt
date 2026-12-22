@@ -4,7 +4,7 @@ system Carting {
     context Carts has handlers {
       valueObject Cost { amount: int  currency: string }
       error AlreadyClosed { message: string }
-      aggregate Cart has crud {
+      aggregate Cart is optimisticallyConcurrent, has crud {
         subtotal: Cost
         itemCount: int
         function isCheap(): bool = subtotal.amount < 100

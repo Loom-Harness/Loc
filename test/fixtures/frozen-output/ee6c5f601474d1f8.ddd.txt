@@ -2,7 +2,7 @@
 system Ops {
   api A has routes(of: S)
   subdomain S { context C has handlers {
-    aggregate Order {
+    aggregate Order is optimisticallyConcurrent {
       note: string
       derived display: string = note
       operation addNote(text: string) { note := text }

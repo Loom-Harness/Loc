@@ -16,7 +16,7 @@ system WorkflowSaveOnceReturning {
     context Store has handlers {
       error Closed { label: string }
 
-      aggregate Bin has crud {
+      aggregate Bin is optimisticallyConcurrent, has crud {
         label: string
         stock: int
 
@@ -58,7 +58,7 @@ system WorkflowSaveOnceReturning {
         }
       }
 
-      aggregate Receipt has crud {
+      aggregate Receipt is optimisticallyConcurrent, has crud {
         bin: Bin id
         left: int
       }

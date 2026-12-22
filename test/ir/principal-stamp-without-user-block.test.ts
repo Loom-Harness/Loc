@@ -102,7 +102,7 @@ describe("F-046 — a capability-injected principal stamp reaches the gate", () 
 system X {
   subdomain S {
     context C {
-      aggregate Foo has crud {
+      aggregate Foo is optimisticallyConcurrent, has crud {
         name: string
         derived display: string = name
         operation rename(currentUser: string) { name := currentUser }

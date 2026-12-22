@@ -13,7 +13,7 @@
 system ConcurrencyWorkflowIfMatchSystem {
   subdomain Docs {
     context Docs has handlers {
-      aggregate Doc has crud {
+      aggregate Doc is optimisticallyConcurrent, has crud {
         title: string
 
         operation rename(t: string) { title := t }

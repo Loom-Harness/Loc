@@ -4,7 +4,7 @@ system S {
   subdomain M { context C has handlers {
     command Place { code: string }
     query Quote { sku: string }
-    aggregate Order has crud { code: string }
+    aggregate Order is optimisticallyConcurrent, has crud { code: string }
     event Placed { code: string }
     commandHandler PlaceOrder(cmd: Place): Order id extern;
     queryHandler GetQuote(q: Quote): string extern;

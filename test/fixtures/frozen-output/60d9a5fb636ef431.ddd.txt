@@ -14,7 +14,7 @@ system ScaffoldHandlersOrE {
   subdomain Shop {
     context Sales has handlers {
       error Unsettled { code: string }
-      aggregate Order has crud(updateOnly: true) {
+      aggregate Order is optimisticallyConcurrent, has crud(updateOnly: true) {
         code: string
         paid: int
         create(code: string, paid: int) {

@@ -23,7 +23,7 @@ import { generateSystemFilesOnBackendsPyRoles as generateSystemFilesOnBackends }
 const SRC = `
 system S {
   subdomain D { context Shop has handlers {
-    aggregate Item has crud { sku: string  qty: int  unique (sku) }
+    aggregate Item is optimisticallyConcurrent, has crud { sku: string  qty: int  unique (sku) }
     criterion Big(n: int) of Item = this.qty > n
     queryHandler GetItemBySku(sku: string): Item { return Item.getBy(sku: sku) }
     queryHandler GetItem(itemId: Item id): Item { return Item.get(itemId) }

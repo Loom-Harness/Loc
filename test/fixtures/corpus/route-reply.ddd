@@ -7,7 +7,7 @@
 system RouteReply {
   subdomain Sales {
     context Sales {
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         ref: string
       }
       response OrdersCsv {

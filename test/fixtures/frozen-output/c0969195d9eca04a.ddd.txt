@@ -2,7 +2,7 @@
 system MoneyApp {
   subdomain S {
     context Ops has handlers {
-      aggregate Product {
+      aggregate Product is optimisticallyConcurrent {
         name: string
         price: money
         rate: decimal

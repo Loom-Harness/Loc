@@ -7,7 +7,7 @@ system Ingress {
         code: string
         invariant skuCodeLength: code.length >= 3
       }
-      aggregate Product has crud {
+      aggregate Product is optimisticallyConcurrent, has crud {
         name: string check nameRequired: name.length > 0
         nick: string?
         price: money
@@ -17,7 +17,7 @@ system Ingress {
         best: Offer
         sku: Sku
       }
-      aggregate Counter has crud {
+      aggregate Counter is optimisticallyConcurrent, has crud {
         count: int
         enabled: bool
       }

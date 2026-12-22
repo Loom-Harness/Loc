@@ -16,7 +16,7 @@
 system ManagedSeeds {
   subdomain Work {
     context Desk has handlers {
-      aggregate Ticket {
+      aggregate Ticket is optimisticallyConcurrent {
         title: string
         openedAt: datetime managed
         hits: int managed

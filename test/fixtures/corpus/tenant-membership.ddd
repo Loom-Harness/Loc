@@ -41,18 +41,18 @@ system Mem {
     sensitivity { pii }
     permissions { membersManage }
     context People has handlers {
-      aggregate Org has crud {
+      aggregate Org is optimisticallyConcurrent, has crud {
         name: string
       }
 
       policy MemberProfileReader(): bool = currentUser.email != null
-      aggregate Member is changeAudited, tenantOwned {
+      aggregate Member is changeAudited, tenantOwned, optimisticallyConcurrent {
         operation rename(to: string) requires currentUser.role == admin {
           name := to
         }
       }
 
-      aggregate Doc is tenantOwned, timestamped, attributed has sharing, crud {
+      aggregate Doc is tenantOwned, timestamped, attributed, optimisticallyConcurrent has sharing, crud {
         title: string
       }
       policy {

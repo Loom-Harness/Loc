@@ -31,10 +31,10 @@ system Billder {
   subdomain Billing {
     tenancy using Organization                  // the registry
     context Catalog {                              // shared data: no marker
-      aggregate Plan { code: string  monthlyPrice: decimal }
+      aggregate Plan is optimisticallyConcurrent { code: string  monthlyPrice: decimal }
     }
     context Invoicing has multitenancy {           // tenant data
-      aggregate Invoice { number: string  amountDue: decimal }
+      aggregate Invoice is optimisticallyConcurrent { number: string  amountDue: decimal }
     }
     context Accounts {
       // The registry — named by `tenancy using`, no tenancy marker.  `has crud` is not
@@ -42,7 +42,7 @@ system Billder {
       // /organizations` existing, and an aggregate with no `create` emits a
       // read-only API.  `tenancy-owned.ddd` — the fixture that pins the
       // bootstrap end-to-end — declares it the same way.
-      aggregate Organization has crud { name: string }
+      aggregate Organization is optimisticallyConcurrent, has crud { name: string }
     }
   }
   deployable api {
@@ -174,8 +174,8 @@ subdomain Core {
     partnership using Partner(manage: orgsLink)
   }
   context People {
-    aggregate Org has crud { name: string }
-    aggregate Member is tenantOwned { }
+    aggregate Org is optimisticallyConcurrent, has crud { name: string }
+    aggregate Member is tenantOwned, optimisticallyConcurrent { }
   }
 }
 ```
@@ -206,7 +206,7 @@ to the registry's capability filters, so it rides the exact pipeline
 `tenantOwned`'s predicate uses:
 
 ```ddd
-aggregate Organization { name: string }   // you write only this
+aggregate Organization is optimisticallyConcurrent { name: string }   // you write only this
 // derived by the toolchain (never in source):
 //   filter this.id == currentUser.tenantId
 ```
@@ -353,7 +353,7 @@ clause is an error on an aggregate that is not tenant-owned
 once, with no second `tenant_id`.
 
 ```ddd
-aggregate Item is tenantOwned has crud {
+aggregate Item is tenantOwned, optimisticallyConcurrent has crud {
   sku: string
   serial: string
   unique (sku)                            // per org
@@ -467,9 +467,9 @@ tenant's row is refused **exactly as an id naming no row at all** — same statu
 same problem body — so the refusal reveals nothing about other tenants' rows.
 
 ```ddd
-aggregate Invoice is tenantOwned has crud { number: string }
-aggregate Plan has crud { code: string }
-aggregate Payment is tenantOwned has crud {
+aggregate Invoice is tenantOwned, optimisticallyConcurrent has crud { number: string }
+aggregate Plan is optimisticallyConcurrent, has crud { code: string }
+aggregate Payment is tenantOwned, optimisticallyConcurrent has crud {
   invoice: Invoice id      // probed: must be readable by the caller
   plan: Plan id?           // shared: any existing plan (the FK decides)
   operation relink(to: Invoice id) { invoice := to }
@@ -506,7 +506,7 @@ foreign key with `ON DELETE RESTRICT`, see
 
 ```ddd
 context Orders {
-  aggregate Order is tenantOwned has crud {
+  aggregate Order is tenantOwned, optimisticallyConcurrent has crud {
     customer: Customers.Customer id   // probed: Customer's gate, then its scope
   }
 }
@@ -638,7 +638,7 @@ rows no tenant command owns. In a tenant system, a fold over tenant events
   `tenant_id = currentUser.<claim>`.
 
 ```ddd
-aggregate Acct is tenantOwned has crud {
+aggregate Acct is tenantOwned, optimisticallyConcurrent has crud {
   owner: string
   operation pay(amount: int) { emit Paid { acct: id, amount: amount } }
 }
@@ -718,7 +718,7 @@ the shared contexts after `OK`, and the reference OpenAPI document of a
 deployable hosting one lists them under `x-shared-contexts`.
 
 ```ddd
-aggregate Plan has crud {                // shared: no tenantOwned
+aggregate Plan is optimisticallyConcurrent, has crud {                // shared: no tenantOwned
   code: string
   owner: Invoice id            // error: loom.tenancy-orgless-ref
   operation note() { emit PlanNoted { plan: this.id } }
@@ -792,7 +792,7 @@ access meaning, and a parent org does not see its child orgs' rows.
 subdomain Accounts {
   tenancy using Organization
   context Orgs {
-    aggregate Organization has crud {     // the block marks it the registry
+    aggregate Organization is optimisticallyConcurrent, has crud {     // the block marks it the registry
       name: string
     }
   }
@@ -822,7 +822,7 @@ subdomain Core {
   tenancy using Org { membership using Member(manage: membersManage, profileReaders: Readers) }
   sensitivity { pii }
   context People has handlers {
-    aggregate Org has crud { name: string }
+    aggregate Org is optimisticallyConcurrent, has crud { name: string }
     // unfold:
     //   aggregate Org has crud {
     //     name: string
@@ -863,7 +863,7 @@ is the author's, and nothing is written.
 
 ```ddd
 context People has handlers {
-  aggregate Org has crud { name: string }
+  aggregate Org is optimisticallyConcurrent, has crud { name: string }
   // unfold:
   //   query SearchOrgs { q: string? }
   //   criterion SearchOrgsMatch(q: string) of Org = this.name.toLower().contains(q.toLower())
@@ -901,8 +901,8 @@ subdomain Ops {
   permissions { orgsLink }
   tenancy using Org { partnership using Partner(manage: orgsLink) }
   context Directory {
-    aggregate Org has crud { name: string }
-    aggregate Partner is tenantOwned { note: string? }
+    aggregate Org is optimisticallyConcurrent, has crud { name: string }
+    aggregate Partner is tenantOwned, optimisticallyConcurrent { note: string? }
     seed default raw {
       Org { id: "…acme", name: "Acme" }
       Org { id: "…initech", name: "Initech" }
@@ -982,7 +982,7 @@ writes nothing, the operation's own change included. The save dispatches each
 admitted event in the org it was raised in.
 
 ```ddd
-aggregate Bulletin is tenantOwned has crud {
+aggregate Bulletin is tenantOwned, optimisticallyConcurrent has crud {
   text: string
   operation tell(partner: Org id) {
     with organizationContext.org = partner {
@@ -1039,9 +1039,9 @@ subdomain Ops {
   permissions { orgsLink }
   tenancy using Org { partnership using Partner(manage: orgsLink) }
   context Directory {
-    aggregate Org has crud { name: string }
-    aggregate Partner is tenantOwned { }
-    aggregate Doc is tenantOwned, has sharing(partners: Partner), crud { title: string }
+    aggregate Org is optimisticallyConcurrent, has crud { name: string }
+    aggregate Partner is tenantOwned, optimisticallyConcurrent { }
+    aggregate Doc is tenantOwned, optimisticallyConcurrent, has sharing(partners: Partner), crud { title: string }
     policy { allow share on Doc when currentUser.role == manager }
   }
 }
@@ -1103,7 +1103,7 @@ handler that must read every org's rows at once says so in code, behind a
 permission:
 
 ```ddd
-aggregate Org has crud { name: string }
+aggregate Org is optimisticallyConcurrent, has crud { name: string }
 
 criterion Any of Customer = this.name != ""
 queryHandler EveryOrgCustomers(): Customer[] requires currentUser.permissions.contains(support) {
@@ -1129,8 +1129,8 @@ The rung is rendered on `platform: node`; the frozen backends refuse it
 
 ```ddd
 context Books {
-  aggregate Memo is tenantOwned has crud { label: string }
-  aggregate Note is tenantOwned has crud { label: string  hits: int }
+  aggregate Memo is tenantOwned, optimisticallyConcurrent has crud { label: string }
+  aggregate Note is tenantOwned, optimisticallyConcurrent has crud { label: string  hits: int }
   // …
   policy {
     allow local on Memo       // the floor, spelled out
@@ -1178,8 +1178,8 @@ shared row, so a read grantee cannot write itself a write share:
 
 ```ddd
 context Catalog {
-  aggregate Category is tenantOwned has crud { name: string }
-  aggregate CategoryShare is tenantOwned has crud(updateOnly: true) {
+  aggregate Category is tenantOwned, optimisticallyConcurrent has crud { name: string }
+  aggregate CategoryShare is tenantOwned, optimisticallyConcurrent has crud(updateOnly: true) {
     category: Category id
     grantee: string
     write: bool
@@ -1190,8 +1190,8 @@ context Catalog {
     }
     destroy { }
   }
-  aggregate Product is tenantOwned has crud { name: string  category: Category id }
-  aggregate Note is tenantOwned, timestamped, attributed has crud { body: string }
+  aggregate Product is tenantOwned, optimisticallyConcurrent has crud { name: string  category: Category id }
+  aggregate Note is tenantOwned, timestamped, attributed, optimisticallyConcurrent has crud { body: string }
 
   policy GranteeIsMe(s: CategoryShare): bool = s.grantee == currentUser.tenantId
   policy SharedWithMe(p: Product): bool =
@@ -1343,10 +1343,10 @@ system OrgContext {
   subdomain Core {
     tenancy using Org
     context Books {
-      aggregate Account is tenantOwned has crud {   // filter + stamp: organizationContext.org
+      aggregate Account is tenantOwned, optimisticallyConcurrent has crud {   // filter + stamp: organizationContext.org
         label: string
       }
-      aggregate Org has crud {
+      aggregate Org is optimisticallyConcurrent, has crud {
         name: string
       }
     }
@@ -1444,7 +1444,7 @@ registry's context carries the built-in `AccessRecord`, like `DeadLetter`:
 nothing is declared, and the author writes only its read gate.
 
 ```ddd
-aggregate Org has crud { name: string }
+aggregate Org is optimisticallyConcurrent, has crud { name: string }
 policy {
   allow on Org when currentUser.role == support
   read AccessRecord requires currentUser.role == admin || currentUser.role == support
@@ -1528,9 +1528,9 @@ them in every past entry.
 subdomain People {
   tenancy using Org { membership using Member(manage: membersManage, profileReaders: MemberProfileReader) }
   context People {
-    aggregate Org { name: string }
-    aggregate Member is tenantOwned { }
-    aggregate Account is changeAudited, tenantOwned has crud { label: string }
+    aggregate Org is optimisticallyConcurrent { name: string }
+    aggregate Member is tenantOwned, optimisticallyConcurrent { }
+    aggregate Account is changeAudited, tenantOwned, optimisticallyConcurrent has crud { label: string }
   }
 }
 ```

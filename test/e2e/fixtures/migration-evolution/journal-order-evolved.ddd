@@ -11,7 +11,7 @@
 system ShopJournal {
   subdomain Catalog {
     context Catalog has handlers {
-      aggregate Product has crud {
+      aggregate Product is optimisticallyConcurrent, has crud {
         name: string
         price: money
         notes: string?
@@ -20,7 +20,7 @@ system ShopJournal {
   }
   subdomain Billing {
     context Billing has handlers {
-      aggregate Invoice has crud {
+      aggregate Invoice is optimisticallyConcurrent, has crud {
         ref: string
         total: int provenanced
       }

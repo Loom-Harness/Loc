@@ -10,7 +10,7 @@ system DeadLetterSys {
     tenancy using Organization
     permissions { shop, opsRead, opsRetry }
     context Orders has handlers {
-      aggregate Gate is tenantOwned has crud {
+      aggregate Gate is tenantOwned, optimisticallyConcurrent has crud {
         open: bool
         passed: int immutable
         operation pass() {
@@ -18,7 +18,7 @@ system DeadLetterSys {
           passed := passed + 1
         }
       }
-      aggregate Order is tenantOwned has crud {
+      aggregate Order is tenantOwned, optimisticallyConcurrent has crud {
         gate: Gate id
         operation place() {
           emit OrderPlaced { order: id, gate: gate, note: "confidential" }
@@ -50,7 +50,7 @@ system DeadLetterSys {
       }
     }
     context Accounts has handlers {
-      aggregate Organization has crud { name: string }
+      aggregate Organization is optimisticallyConcurrent, has crud { name: string }
       policy {
         read Organization requires currentUser.permissions.contains(permissions.shop)
         write Organization requires currentUser.permissions.contains(permissions.shop)

@@ -3,7 +3,7 @@
 system OutboxSys {
   subdomain Fulfillment {
     context Fulfillment has handlers {
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         customerId: string
         status: string
         operation place() {
@@ -12,7 +12,7 @@ system OutboxSys {
           emit OrderPlaced { order: id, at: now() }
         }
       }
-      aggregate Shipment {
+      aggregate Shipment is optimisticallyConcurrent {
         orderRef: Order id
         status: string
         operation markTracked() { status := "Tracked" }

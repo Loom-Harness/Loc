@@ -95,7 +95,7 @@ describe("validator: rule-expression purity", () => {
     const { errors } = await parse(`
       system P { subdomain S { context C {
         workflow ship { create(n: int) { precondition n > 0 } }
-        aggregate Other { k: int  derived display: string = "o"  invariant ship.k > 0 }
+        aggregate Other is optimisticallyConcurrent { k: int  derived display: string = "o"  invariant ship.k > 0 }
       } } }
     `);
     expect(
@@ -107,7 +107,7 @@ describe("validator: rule-expression purity", () => {
   it("refuses an invariant that calls the aggregate's own operation", async () => {
     const { errors } = await parse(`
       system P { subdomain S { context C {
-        aggregate Item {
+        aggregate Item is optimisticallyConcurrent {
           qty: int
           derived display: string = "i"
           operation bump(n: int) { qty := qty + n }
@@ -127,7 +127,7 @@ describe("validator: rule-expression purity", () => {
   it("accepts an ordinary instance-local invariant with ZERO diagnostics", async () => {
     const { errors, warnings } = await parse(`
       system P { subdomain S { context C {
-        aggregate Order {
+        aggregate Order is optimisticallyConcurrent {
           qty: int
           currency: string
           contains lines: Line[]
@@ -153,7 +153,7 @@ describe("validator: rule-expression purity", () => {
     const { errors } = await parse(`
       system P { subdomain S { context C {
         domainService Pricing { operation quote(n: int): int { return n * 2 } }
-        aggregate Item {
+        aggregate Item is optimisticallyConcurrent {
           qty: int
           derived display: string = "i"
           invariant Pricing.quote(qty) > 0
@@ -169,8 +169,8 @@ describe("validator: rule-expression purity", () => {
     // "names an unaddressable declaration" AND "env cannot bind it".
     const { errors } = await parse(`
       system P { subdomain S { context C {
-        aggregate Assets { n: int  derived display: string = "a" }
-        aggregate Bag {
+        aggregate Assets is optimisticallyConcurrent { n: int  derived display: string = "a" }
+        aggregate Bag is optimisticallyConcurrent {
           contains items: Item[]
           derived display: string = "b"
           invariant items.all(Assets => Assets.k > 0)

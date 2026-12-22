@@ -2,7 +2,7 @@
 system FulfillmentSaga {
   subdomain Fulfillment {
     context Fulfillment has handlers, getHandler(of: ByOrder) {
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         customerId: string
         status: string
         operation place() {
@@ -24,7 +24,7 @@ system FulfillmentSaga {
           expect(bad.place()).toThrow()
         }
       }
-      aggregate Shipment {
+      aggregate Shipment is optimisticallyConcurrent {
         orderRef: Order id
         status: string
         operation markTracked() { status := "Tracked" }

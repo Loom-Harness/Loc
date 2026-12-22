@@ -149,14 +149,16 @@ describe("aggregateHasFileField — the boolean face of the same question", () =
 });
 
 describe("aggregateIsVersioned — the optimistic-concurrency marker", () => {
-  it("is true when the aggregate declares `versioned`", () => {
-    expect(aggregateIsVersioned(agg({ capabilities: ["versioned"] } as never))).toBe(true);
+  it("is true when the aggregate declares `optimisticallyConcurrent`", () => {
+    expect(aggregateIsVersioned(agg({ capabilities: ["optimisticallyConcurrent"] } as never))).toBe(
+      true,
+    );
   });
 
   it("is true alongside other capabilities", () => {
     expect(
       aggregateIsVersioned(
-        agg({ capabilities: ["timestamped", "versioned", "tenantOwned"] } as never),
+        agg({ capabilities: ["timestamped", "optimisticallyConcurrent", "tenantOwned"] } as never),
       ),
     ).toBe(true);
   });

@@ -2,12 +2,12 @@
 system Sales {
   api A has routes(of: S)
   subdomain S { context C has handlers {
-    aggregate Customer {
+    aggregate Customer is optimisticallyConcurrent {
       name: string
       derived display: string = name
     }
     valueObject Line { sku: string, supplier: Customer id? }
-    aggregate Order has crud {
+    aggregate Order is optimisticallyConcurrent, has crud {
       lines: Line[]
       customer: Customer id
       total: int

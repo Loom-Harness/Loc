@@ -2,12 +2,12 @@
 system Docs {
   subdomain Knowledge {
     context Library has handlers {
-      aggregate Doc {
+      aggregate Doc is optimisticallyConcurrent {
         title: string
         vis: string
         derived display: string = title
       }
-      aggregate Topic {
+      aggregate Topic is optimisticallyConcurrent {
         name: string
         derived display: string = name
       }

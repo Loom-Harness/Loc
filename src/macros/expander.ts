@@ -143,6 +143,10 @@ interface ExpansionDiagnostic {
  *  author applies, declares or bypasses it. */
 export const RETIRED_AUDITABLE = "auditable";
 
+/** The retired spelling of {@link OPTIMISTIC_CONCURRENCY}. */
+const RETIRED_VERSIONED = "versioned";
+const OPTIMISTIC_CONCURRENCY = "optimisticallyConcurrent";
+
 /** Macro names the language dropped, each mapped to the name that replaces it. */
 const RETIRED_MACRO_NAMES: Readonly<Record<string, string>> = {
   crudish: "crud",
@@ -544,8 +548,13 @@ function expandHost(
   // The items apply in source order; `capability` members a macro adds to its
   // host (`applyCapability`) apply after them, below.
   const inSourceOrder = wordedCalls(host.header);
+  // `optimisticallyConcurrent` written as the last capability puts its counter
+  // last: it applies after everything else that adds members.
+  const lastCapability = inSourceOrder.filter((i) => i.word === "is").at(-1)?.call;
+  const counter = (c: MacroCall) =>
+    kind === "aggregate" && c === lastCapability && c.name === OPTIMISTIC_CONCURRENCY;
   for (const { call } of inSourceOrder) {
-    if (isLateCall(call)) continue;
+    if (isLateCall(call) || counter(call)) continue;
     expandOneCall(call, host, kind, doc, inv, buildRef);
   }
   // A `tenancy using` entry binding this aggregate applies its binding's macro
@@ -599,18 +608,10 @@ function expandHost(
       }
     }
   }
-  // Versioning is default-on infrastructure (expressible-builtins §1): every
-  // aggregate is optimistically versioned by default, exactly the way it
-  // carries a system `id` — so a lost-update bug cannot be introduced by
-  // *forgetting* to opt in.  Applied here, AFTER any explicit `is versioned`
-  // / context-level application, so it stays idempotent (the `versioned` tag is
-  // already present → skip).  Runs last so a subtype's auto-`rowVersion` and its
-  // base's inherited one dedupe by name in `mergedFieldsFor`.  This is a
-  // per-aggregate splice reached during the walk — a context-level contract
-  // macro (`handlers`) that runs BEFORE the aggregate is visited will
-  // not see `rowVersion` in members, so `apiReadFields` re-derives it explicitly
-  // for the read contract (the same default-on rule, keyed on `persistedAs`).
-  if (kind === "aggregate") applyDefaultVersioning(host as Aggregate, doc, inv, buildRef);
+  for (const { call } of inSourceOrder) {
+    if (counter(call)) expandOneCall(call, host, kind, doc, inv, buildRef);
+  }
+  if (kind === "aggregate") tagWrittenCounter(host as Aggregate);
 }
 
 /** The capability the `tenancy using <Registry>` block writes on its registry. */
@@ -707,33 +708,6 @@ function subdomainDeclaresTag(ctx: BoundedContext, tag: string): boolean {
   return isSubdomain(sub) && sub.sensitivity.some((c) => c.tags.includes(tag));
 }
 
-/** Make an aggregate optimistically versioned by default.  Splices the
- * built-in `versioned` capability (`rowVersion: int token = 1`) unless the
- * aggregate is already versioned or is event-sourced.
- *
- * Skips:
- *   - **event-sourced** aggregates (`persistedAs: eventLog`) — the append-only
- *     `(stream_id, version)` stream IS their optimistic-concurrency control, so
- *     a redundant state-table counter column would be wrong (there is no
- *     state table to carry it).
- *   - aggregates that **already** carry `versioned` (explicit `is versioned`
- *     or a context-level application already ran) — the `CAPABILITIES_TAG`
- *     records it, so re-applying would splice a second counter field. */
-function applyDefaultVersioning(
-  agg: Aggregate,
-  doc: LangiumDocument,
-  inv: Inventory,
-  buildRef: BuildRef,
-): void {
-  if ((agg as { persistedAs?: string }).persistedAs === "eventLog") return;
-  const already = (agg as { [CAPABILITIES_TAG]?: string[] })[CAPABILITIES_TAG] ?? [];
-  if (already.includes("versioned")) return;
-  if (settleRowVersionMember(agg, doc) !== "none") return;
-  const cap = inv.Capability.get("versioned");
-  if (!cap) return; // the prelude always provides it; stay defensive
-  expandCapability(cap, agg, "aggregate", agg, doc, buildRef, inv);
-}
-
 /** The aggregate's own PROPERTY that lands on the concurrency counter — named
  *  `rowVersion`, or any spelling that snake-cases to the `row_version` column
  *  (`row_version`, `RowVersion`) — or undefined.  Only a property can collide
@@ -759,16 +733,15 @@ function existingRowVersionMember(agg: Aggregate): Property | undefined {
  *     non-`int` `rowVersion`, or `row_version` / `RowVersion`, a second member
  *     on the same column).  Reported as `loom.version-field-collision`: there
  *     is no reading of it under which the concurrency column is also right.
- *     The tag still applies so the default-on pass does not report it twice.
- *  Either non-`none` outcome tags the aggregate `versioned`; the caller skips
- *  the splice. */
+ *  Either non-`none` outcome tags the aggregate `optimisticallyConcurrent`;
+ *  the caller skips the splice. */
 function settleRowVersionMember(
   agg: Aggregate,
   doc: LangiumDocument,
 ): "none" | "counter" | "collision" {
   const declared = existingRowVersionMember(agg);
   if (!declared) return "none";
-  tagCapability(agg, "versioned");
+  tagCapability(agg, "optimisticallyConcurrent");
   if (declared.name === ROW_VERSION_FIELD && isIntProperty(declared)) return "counter";
   recordDiagnostic(doc, {
     severity: "error",
@@ -783,8 +756,20 @@ function settleRowVersionMember(
   return "collision";
 }
 
+/** An aggregate that writes the counter out — `rowVersion: int token`, the
+ *  members `optimisticallyConcurrent` unfolds to — is versioned as one that
+ *  applies the capability. */
+function tagWrittenCounter(agg: Aggregate): void {
+  if ((agg as { persistedAs?: string }).persistedAs === "eventLog") return;
+  const declared = existingRowVersionMember(agg);
+  if (declared?.name !== ROW_VERSION_FIELD || declared.access !== "token") return;
+  if (!isIntProperty(declared)) return;
+  const tags = (agg as { [CAPABILITIES_TAG]?: string[] })[CAPABILITIES_TAG] ?? [];
+  if (!tags.includes(OPTIMISTIC_CONCURRENCY)) tagCapability(agg, OPTIMISTIC_CONCURRENCY);
+}
+
 /** True iff the property is a plain (non-optional, non-array) `int` — the exact
- *  shape the `versioned` capability would have spliced. */
+ *  shape the `optimisticallyConcurrent` capability would have spliced. */
 function isIntProperty(p: Property): boolean {
   const t = p.type;
   if (!t || t.optional || t.array || t.alternatives.length > 0) return false;
@@ -853,6 +838,16 @@ function expandOneCall(
       severity: "error",
       code: "loom.removed-auditable",
       message: diagMessage("loom.removed-auditable", {}),
+      node: call,
+      property: "name",
+    });
+    return;
+  }
+  if (name === RETIRED_VERSIONED) {
+    recordDiagnostic(doc, {
+      severity: "error",
+      code: "loom.removed-versioned",
+      message: diagMessage("loom.removed-versioned", {}),
       node: call,
       property: "name",
     });
@@ -1201,13 +1196,8 @@ function expandCapability(
           isAggregate,
         );
   for (const agg of targets) {
-    // The counter collision has to be checked HERE too, not only in
-    // `applyDefaultVersioning`: that function returns early when the aggregate
-    // already carries the `versioned` tag, so an EXPLICIT `aggregate X with
-    // versioned { rowVersion: string }` — or a context-level `is versioned`
-    // over an aggregate that declares one — would otherwise never reach the
-    // guard.  Same rule, same message.
-    if (cap.name === "versioned" && settleRowVersionMember(agg, doc) !== "none") continue;
+    if (cap.name === OPTIMISTIC_CONCURRENCY && settleRowVersionMember(agg, doc) !== "none")
+      continue;
     // The `isDeleted` collision — the G2 seam on `softDeletable`'s filter
     // member (corpus-mutation cell M1.aggregate.isDeleted).  The spliced
     // `filter !this.isDeleted` reads whatever member wins the name, so a

@@ -97,7 +97,7 @@ describe("method-call receiver resolution (F2)", () => {
       system S {
         subdomain Sales {
           context Sales has handlers {
-            aggregate Order { customerId: string }
+            aggregate Order is optimisticallyConcurrent { customerId: string }
           }
         }
         api SalesApi has routes(of: Sales)

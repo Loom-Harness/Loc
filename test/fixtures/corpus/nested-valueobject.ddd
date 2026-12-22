@@ -65,7 +65,7 @@ system NestedValueObject {
         geo: Geo
       }
 
-      aggregate Person has crud {
+      aggregate Person is optimisticallyConcurrent, has crud {
         name: string
         home: Addr
         derived display: string = name

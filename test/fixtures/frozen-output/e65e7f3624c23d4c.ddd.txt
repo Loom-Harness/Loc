@@ -2,7 +2,7 @@ system Fixture {
   subdomain Fixture {
 
   context Sales has handlers {
-    aggregate Customer { active: bool  region: string  name: string  unique (name) }
+    aggregate Customer is optimisticallyConcurrent { active: bool  region: string  name: string  unique (name) }
     criterion InRegion(rgn: string) of Customer = region == rgn
     queryHandler firstInRegion(rgn: string): Customer? {
       let c = Customer.find(InRegion(rgn))

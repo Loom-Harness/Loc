@@ -3,8 +3,8 @@
     api SalesApi has routes(of: Sales)
     subdomain Sales {
       context Orders has handlers {
-        aggregate Item has crud { name: string }
-        aggregate Note has crud { text: string }
+        aggregate Item is optimisticallyConcurrent, has crud { name: string }
+        aggregate Note is optimisticallyConcurrent, has crud { text: string }
       }
     }
     ui WebApp {

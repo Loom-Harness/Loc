@@ -7,7 +7,7 @@ system Seeding {
     context Catalog has handlers {
       enum Tier { Free, Pro }
 
-      aggregate Widget has crud {
+      aggregate Widget is optimisticallyConcurrent, has crud {
         name: string
         size: int
         tier: Tier

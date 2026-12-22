@@ -17,7 +17,7 @@ system OrderEvo {
         sku: string
         qty: int
       }
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         note: string
         lines: LineVO[]
       }

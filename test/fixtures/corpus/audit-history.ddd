@@ -56,7 +56,7 @@ system AuditHistorySystem {
   }
   subdomain Ordering {
     context Ordering has handlers, getHandler(of: ByReference) {
-      aggregate Order is changeAudited, versioned, timestamped {
+      aggregate Order is changeAudited, optimisticallyConcurrent, timestamped {
         reference: string
         quantity: int
         // `status` defaults on the FIELD, not in the create body: a create-body
@@ -96,13 +96,13 @@ system AuditHistorySystem {
       // on every read of the row, and the history route resolves the entity
       // through that same read before it touches `audit_records` — so a hidden
       // row's trail is a 404, not a disclosure.
-      aggregate Memo is changeAudited, softDeletable has softDelete {
+      aggregate Memo is changeAudited, softDeletable, optimisticallyConcurrent has softDelete {
         text: string
         create(text: string) { text := text }
       }
       // The LIFECYCLE aggregate: a create, a destroy and one operation, each a
       // row change and so each an entry of its own.
-      aggregate Invoice is changeAudited {
+      aggregate Invoice is changeAudited, optimisticallyConcurrent {
         total: int
         paid: bool = false
         create(total: int) { total := total }
