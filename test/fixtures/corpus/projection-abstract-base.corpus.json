@@ -151,10 +151,10 @@
   },
   "apiCaller": {
     "uncalled": {
-      "allFlat": "autoFindAll",
-      "allShop": "autoFindAll",
-      "allDriver": "autoFindAll",
-      "allDispatcher": "autoFindAll",
+      "route:GET /api/flats": "autoFindAll",
+      "route:GET /api/shops": "autoFindAll",
+      "route:GET /api/drivers": "autoFindAll",
+      "route:GET /api/dispatchers": "autoFindAll",
       "getUnitById": "getById",
       "allUnit": "autoFindAll",
       "allCrew": "autoFindAll",
@@ -249,6 +249,10 @@
     "explicitHandler POST /api/dispatchers/{id}/update": "sharedTenancyIdentity",
     "explicitHandler DELETE /api/dispatchers/{id}": "sharedTenancyIdentity",
     "explicitHandler GET /api/owners": "sharedTenancyIdentity",
+    "explicitHandler GET /api/flats": "sharedTenancyIdentity",
+    "explicitHandler GET /api/shops": "sharedTenancyIdentity",
+    "explicitHandler GET /api/drivers": "sharedTenancyIdentity",
+    "explicitHandler GET /api/dispatchers": "sharedTenancyIdentity",
     "explicitHandler GET /api/leases": "sharedTenancyIdentity",
     "explicitHandler GET /api/organizations/{id}": "sharedTenancyIdentity",
     "explicitHandler GET /api/organizations": "sharedTenancyIdentity"
