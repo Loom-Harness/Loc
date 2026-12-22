@@ -1,10 +1,6 @@
 import { describe, expect, it } from "vitest";
-import {
-  readCallNeedsPrincipal,
-  readSignature,
-  spellReadParams,
-} from "../../../src/ir/plan/read-signature.js";
-import type { ExprIR, FindIR, TypeIR } from "../../../src/ir/types/loom-ir.js";
+import { type ReadFind, readCall, readMethodParams } from "../../../src/ir/plan/read-signature.js";
+import type { ExprIR, TypeIR } from "../../../src/ir/types/loom-ir.js";
 
 // What a repository read takes.  Its declaration and its callers both spell
 // this one list.
@@ -20,18 +16,18 @@ const me = {
 } as unknown as ExprIR;
 const lit = { kind: "literal", lit: "bool", value: "true" } as unknown as ExprIR;
 
-const find = (
-  returnType: TypeIR,
-  filter?: ExprIR,
-): Pick<FindIR, "params" | "returnType" | "filter"> =>
-  ({ params: [{ name: "q", type: text }], returnType, filter }) as never;
+const find = (returnType: TypeIR, filter?: ExprIR): ReadFind => ({
+  params: [{ name: "q", type: text }],
+  returnType,
+  filter,
+});
 
-const spelled = (f: ReturnType<typeof find>): string[] =>
-  spellReadParams(readSignature(f), {
-    declared: (p) => p.name,
-    page: (c) => c,
-    principal: () => "currentUser",
-  });
+const spelling = {
+  declared: (p: { name: string }) => p.name,
+  page: (c: string) => c,
+  principal: () => "currentUser",
+};
+const spelled = (f: ReadFind): string[] => readMethodParams(f, spelling);
 
 describe("a repository read's parameters", () => {
   it("are the declared ones, then the page controls, then the principal", () => {
@@ -50,13 +46,13 @@ describe("a repository read's parameters", () => {
   it("must each be spelled: leaving the principal out does not typecheck", () => {
     const spell = () =>
       // @ts-expect-error — `principal` is required
-      spellReadParams(readSignature(find(list)), { declared: (p) => p.name, page: null });
+      readMethodParams(find(list), { declared: (p) => p.name, page: null });
     expect(spell()).toEqual(["q"]);
   });
 
   it("refuse a caller that says it never meets a paged read", () => {
     expect(() =>
-      spellReadParams(readSignature(find(paged)), {
+      readMethodParams(find(paged), {
         declared: (p) => p.name,
         page: null,
         principal: () => "currentUser",
@@ -65,11 +61,24 @@ describe("a repository read's parameters", () => {
   });
 });
 
-describe("a caller binds the principal", () => {
-  it("when the read takes it, or an argument or gate names it", () => {
-    const plain = readSignature(find(list, lit));
-    expect(readCallNeedsPrincipal(plain, [lit, undefined])).toBe(false);
-    expect(readCallNeedsPrincipal(plain, [me])).toBe(true);
-    expect(readCallNeedsPrincipal(readSignature(find(list, me)), [])).toBe(true);
+describe("a call to a read", () => {
+  const call = (f: ReadFind, evaluated: readonly (ExprIR | undefined)[]) =>
+    readCall(f, { ...spelling, evaluated });
+
+  it("passes exactly what the method declares", () => {
+    for (const f of [find(list), find(list, me), find(paged), find(paged, me)]) {
+      expect(call(f, []).args).toEqual(spelled(f));
+    }
+  });
+
+  it("binds the principal when the read takes it, or an argument or gate names it", () => {
+    expect(call(find(list, lit), [lit, undefined]).bindsPrincipal).toBe(false);
+    expect(call(find(list, lit), [me]).bindsPrincipal).toBe(true);
+    expect(call(find(list, me), []).bindsPrincipal).toBe(true);
+  });
+
+  it("must say what the caller evaluates: leaving it out does not typecheck", () => {
+    // @ts-expect-error — `evaluated` is required
+    expect(() => readCall(find(list), spelling)).toThrow();
   });
 });
