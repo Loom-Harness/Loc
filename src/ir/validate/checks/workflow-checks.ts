@@ -529,7 +529,26 @@ export function validateHandlerCollectionLets(
   diags: LoomDiagnostic[],
 ): void {
   const handlers = [...(ctx.commandHandlers ?? []), ...(ctx.queryHandlers ?? [])];
+  const retrievals = new Set(ctx.retrievals.map((r) => r.name));
   for (const h of handlers) {
+    // `all(<Ref>)` whose reference is no criterion lowers to a run of a
+    // retrieval of that name; an undeclared one has no repository method.
+    for (const top of h.statements) {
+      walkWorkflowStmtsDeep(top, (st) => {
+        if (st.kind !== "repo-run" || st.synthCriterion) return;
+        if (retrievals.has(st.retrievalName)) return;
+        diags.push({
+          severity: "error",
+          code: "loom.workflow-run-unknown-retrieval",
+          message: diagMessage("loom.workflow-run-unknown-retrieval#handler", {
+            handler: h.name,
+            aggName: st.aggName,
+            retrievalName: retrievalBaseName(st.retrievalName, st),
+          }),
+          source: `${ctx.name}/${h.name}`,
+        });
+      });
+    }
     const pagedRun = h.returnType && pagedReturn(h.returnType) ? pagedRunStmt(h) : undefined;
     for (const top of h.statements) {
       walkWorkflowStmtsDeep(top, (st) => {

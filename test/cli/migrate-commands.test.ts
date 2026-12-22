@@ -192,7 +192,9 @@ describe("ddd migrate remove", () => {
   });
 });
 
-describe("ddd migrate rebase", () => {
+// Each rebase case runs the CLI some eight times in sequence, about 28 s on a
+// loaded runner — the suite's default 30 s leaves no margin.
+describe("ddd migrate rebase", { timeout: 120_000 }, () => {
   it("re-records one branch's migration on top of the other's after a merge", () => {
     // main records the Initial; branch A adds `note`, branch B adds `code`.
     const main = project("label: string");
