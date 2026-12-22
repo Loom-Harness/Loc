@@ -38,6 +38,14 @@ describe("a handler reading an abstract base", () => {
     expect(of("d/a/party.routes.ts")).toContain('path: "/{id}"');
   });
 
+  it("accepts the two reads the refusal names, at the base's slots", async () => {
+    const body = `${EVERYONE}
+      queryHandler One(id: Party id): PartyResponse { let r = Party.get(id)  return r }`;
+    const route = `route GET "/parties" -> C.Everyone  route GET "/parties/{id}" -> C.One`;
+    const found = validateLoomModel(await buildLoomModel(model(body, route)));
+    expect(found.filter((d) => d.severity === "error")).toEqual([]);
+  });
+
   it.each([
     ["a route off the base's slot", EVERYONE, 'route GET "/everyone" -> C.Everyone'],
     [
