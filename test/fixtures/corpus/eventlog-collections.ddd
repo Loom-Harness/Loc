@@ -25,8 +25,6 @@ system Racks {
         operation tag(value: int) { emit Tagged { rack: id, tag: value } }
         operation jot(text: string) { emit Noted { rack: id, text: text } }
         operation pair(left: string, right: string) { emit Paired { rack: id, left: left, right: right } }
-        // Answers the instance that just folded the appended event.
-        operation shelve(text: string): Rack { emit Noted { rack: id, text: text }  return this }
         apply(e: Opened) { tags += e.tag  partners += e.partner }
         apply(e: Tagged) { tags += e.tag }
         // A part built through a `function` takes its id the same way.
@@ -34,9 +32,17 @@ system Racks {
         apply(e: Noted) { notes += mk(e.text) }
         apply(e: Paired) { notes += Note { text: e.left }  notes += Note { text: e.right } }
       }
+      // Answers the instance that just folded the appended event.
+      commandHandler Shelve(rack: Rack id, text: string): Rack {
+        let r = Rack.get(rack)
+        r.jot(text)
+        return r
+      }
     }
   }
-  api RackApi has routes(of: Core)
+  api RackApi has routes(of: Core) {
+    route POST "/shelve" -> Shelving.Shelve
+  }
   storage pg { type: postgres }
   resource rackLog { for: Shelving, kind: eventLog, use: pg }
   deployable d {
@@ -81,7 +87,7 @@ system Racks {
     expect(api.racks.getById(rack).notes.where(n => n.text == "a").first().id).toBe(left.id)
 
     // The response of the append itself carries the id a later read gives.
-    let shelved = api.racks.shelve(rack, { text: "fresh" })
+    let shelved = api.shelving.shelve(rack, "fresh")
     let fresh1 = shelved.notes.where(n => n.text == "fresh").first()
     expect(api.racks.getById(rack).notes.where(n => n.text == "fresh").first().id).toBe(fresh1.id)
   }

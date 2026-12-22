@@ -184,7 +184,7 @@
     {
       "seq": 11,
       "method": "POST",
-      "path": "/api/racks/{id}/shelve",
+      "path": "/api/shelve",
       "status": 200,
       "body": {
         "id": "<volatile:key>",
