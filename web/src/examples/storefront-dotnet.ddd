@@ -162,3 +162,12 @@ system StorefrontDotnet {
     serves: StorefrontApi
   }
 }
+
+language Domain {
+  term Customer { plural: Customers }
+  term Product { plural: Products }
+  term Wallet { plural: Wallets }
+  term Order { plural: Orders }
+  term OrderLine { plural: OrderLines }
+  term checkout { plural: checkouts }
+}

@@ -73,3 +73,10 @@ system DeadLetterSys {
     tenant: user.tenantId
   }
 }
+
+language Domain {
+  term Gate { plural: Gates }
+  term Order { plural: Orders }
+  term Fulfil { plural: Fulfils }
+  term Organization { plural: Organizations }
+}

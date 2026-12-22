@@ -43,3 +43,7 @@ system JavaReifiedTenancy {
     auth: required
   }
 }
+
+language Domain {
+  term Account { plural: Accounts }
+}

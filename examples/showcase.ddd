@@ -1038,3 +1038,17 @@ migration "2026-07-build-columns" {
     // See docs/migrations.md §Data migrations.
     sql "UPDATE builds.builds SET total = 0 WHERE total IS NULL"
 }
+
+language Domain {
+  term Project { plural: Projects }
+  term Pipeline { plural: Pipelines }
+  term registerProject { plural: registerProjects }
+  term resolveProject { plural: resolveProjects }
+  term scanProjects { plural: scanProjectses }
+  term ArchivalTracker { plural: ArchivalTrackers }
+  term touchActive { plural: touchActives }
+  term Build { plural: Builds }
+  term promoteToProduction { plural: promoteToProductions }
+  term Engineer { plural: Engineers }
+  term Squad { plural: Squads }
+}

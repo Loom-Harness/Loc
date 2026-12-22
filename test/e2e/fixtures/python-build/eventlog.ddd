@@ -59,3 +59,7 @@ system PyLedger {
     port: 8000
   }
 }
+
+language Domain {
+  term Account { plural: Accounts }
+}

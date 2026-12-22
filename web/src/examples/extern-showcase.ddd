@@ -95,3 +95,8 @@ system ExternShowcase {
   }
   deployable webApp { platform: web design: mantine targets: api ui: Console port: 3001 }
 }
+
+language Domain {
+  term Order { plural: Orders }
+  term confirmOrder { plural: confirmOrders }
+}

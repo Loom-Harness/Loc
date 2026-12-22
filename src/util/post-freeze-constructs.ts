@@ -199,7 +199,11 @@ export type PostFreezeConstruct =
   | "param:inputOnly@create"
   /** A broadcast event of a row-ruled source: a browser receives only its
    *  name and source id (`src/ir/plan/row-ruled-events.ts`). */
-  | "realtime:rowRuledNotice@channel";
+  | "realtime:rowRuledNotice@channel"
+  /** `mask unless` on a folded projection's column: the projection's rows are
+   *  redacted where they leave (`projectionRowMasks`,
+   *  `src/ir/plan/mask-points.ts`). */
+  | "mask:projectionRow@projection";
 
 /** Every post-freeze construct, in a stable order. */
 export const POST_FREEZE_CONSTRUCTS: readonly PostFreezeConstruct[] = [
@@ -246,6 +250,7 @@ export const POST_FREEZE_CONSTRUCTS: readonly PostFreezeConstruct[] = [
   "key:ignoringTenant@unique",
   "param:inputOnly@create",
   "realtime:rowRuledNotice@channel",
+  "mask:projectionRow@projection",
 ];
 
 /** Pack primitive-template ids a post-freeze primitive adds.  A frozen pack

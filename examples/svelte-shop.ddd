@@ -172,3 +172,10 @@ system SvelteShop {
         expect(read.name).toHaveText("Ada")
     }
 }
+
+language Domain {
+  term Customer { plural: Customers }
+  term Order { plural: Orders }
+  term RevenueSnapshot { plural: RevenueSnapshots }
+  term placeOrder { plural: placeOrders }
+}

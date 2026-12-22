@@ -37,3 +37,7 @@ system FileScaffold {
     hosts: WebApp
   }
 }
+
+language Domain {
+  term Attachment { plural: Attachments }
+}
