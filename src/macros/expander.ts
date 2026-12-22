@@ -31,6 +31,7 @@ import type { AstNode, LangiumDocument } from "langium";
 import { AstUtils, DocumentState } from "langium";
 import type { LangiumSharedServices } from "langium/lsp";
 import { diagMessage } from "../diagnostics/messages.js";
+import { lowerLanguage } from "../ir/lower/lower-language.js";
 import { callWord, headerCalls, hostHeader, wordedCalls } from "../language/decl-header.js";
 import {
   type Aggregate,
@@ -68,7 +69,7 @@ import {
   type Ui,
 } from "../language/generated/ast.js";
 import { CAPABILITIES_TAG, FILTER_ORIGIN_TAG } from "../util/capability-tag.js";
-import { snake } from "../util/naming.js";
+import { setDeclaredPlurals, snake } from "../util/naming.js";
 import { PLANNED_MACRO_NAMES } from "../util/planned-builtin-names.js";
 import {
   ACCESS_RECORD_CAPABILITY,
@@ -332,7 +333,24 @@ function buildInventory(model: Model, shared?: LangiumSharedServices): Inventory
 // Walk + expand
 // ---------------------------------------------------------------------------
 
+function installDeclaredPlurals(model: Model, shared?: LangiumSharedServices): void {
+  const models = new Set<Model>([model]);
+  for (const d of shared?.workspace.LangiumDocuments.all ?? []) {
+    const root = d.parseResult.value as Model | undefined;
+    if (root?.$type === "Model") models.add(root);
+  }
+  const terms = [...models].flatMap((m) =>
+    m.members.flatMap((decl) => (decl.$type === "LanguageDecl" ? lowerLanguage(decl) : [])),
+  );
+  setDeclaredPlurals(
+    new Map(terms.flatMap((t) => (t.plural ? [[t.name, t.plural] as const] : []))),
+  );
+}
+
 function expandModel(model: Model, doc: LangiumDocument, shared?: LangiumSharedServices): void {
+  // Macros name handlers and routes through `plural()`, so the workspace's
+  // `language` dictionaries are installed before any of them runs.
+  installDeclaredPlurals(model, shared);
   // Inventory shared across all macro expansions in this pass —
   // O(N) AST walk once, instead of once per ref-list arg.  Workspace-aware
   // so a macro ref-list can name a declaration in a sibling file.

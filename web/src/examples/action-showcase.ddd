@@ -83,3 +83,7 @@ system ActionShowcase {
     port: 3001
   }
 }
+
+language Domain {
+  term Order { plural: Orders }
+}

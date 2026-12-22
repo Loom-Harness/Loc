@@ -113,7 +113,6 @@ import { stdFunctions } from "../../language/stdlib.js";
 import { descriptorFor } from "../../platform/metadata.js";
 import { builtinAggregate } from "../../util/builtin-aggregates.js";
 import { CAPABILITIES_TAG } from "../../util/capability-tag.js";
-import { setDeclaredPlurals } from "../../util/naming.js";
 import { routeSegmentFor } from "../../util/storage-names.js";
 import { parseDurationMs } from "../../util/timer.js";
 import { enrichContext } from "../enrich/enrichments.js";
@@ -604,9 +603,6 @@ function lowerProjectBody(models: ReadonlyArray<Model>): RawLoomModel {
       });
     }
   }
-  setDeclaredPlurals(
-    new Map(language.flatMap((t) => (t.plural ? [[t.name, t.plural] as const] : []))),
-  );
   return {
     systems,
     contexts: looseContexts,
