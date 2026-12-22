@@ -1,0 +1,65 @@
+// A refusal is an answer like any other (docs/auth.md → `mask unless`): the
+// `params` of a broken rule leave out a value the caller's mask hides, for an
+// invariant over a masked field, over a derived one that reads it, and for an
+// operation's precondition.  The caller who may read the value still gets it.
+// What differs is in the response bodies, so the wire golden holds it.  The
+// deployable platform is substituted per leg.
+system MaskRuleParams {
+  roles { hr staff }
+  user { id: string  tenantId: string  role: string }
+
+  subdomain Core {
+    tenancy using Org
+    context Shop has handlers {
+      aggregate Org has crud {
+        name: string
+      }
+      aggregate Product is tenantOwned has crud {
+        name: string
+        price: int
+        cost: int mask unless currentUser.role == hr
+        derived margin: int = price - cost
+        invariant aboveCost: price >= cost
+        operation reprice(to: int) {
+          precondition dearer: to > cost
+          price := to
+        }
+        operation discount(by: int) {
+          precondition keepsMargin: margin > by
+          price := price - by
+        }
+      }
+      policy { write Org requires currentUser.role == hr }
+    }
+  }
+
+  api ShopApi has routes(of: Core)
+  storage primary { type: postgres }
+  resource shopState { for: Shop, kind: state, use: primary }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Shop]
+    dataSources: [shopState]
+    serves: ShopApi
+    port: 4000
+    auth: required
+    tenant: user.tenantId
+  }
+
+  test e2e "a broken rule answers no value the caller's mask hides" against d {
+    as { id: "hanna", tenantId: "acme", role: "hr" }
+    let p = api.products.create({ name: "Lamp", price: 900, cost: 412 })
+
+    as { id: "sam", tenantId: "acme", role: "staff" }
+    expect(api.products.update(p, { price: 1 })).toThrow(422)
+    expect(api.products.reprice(p, { to: 1 })).toThrow(422)
+    expect(api.products.discount(p, { by: 800 })).toThrow(422)
+    expect(api.products.getById(p).price).toBe(900)
+
+    as { id: "hanna", tenantId: "acme", role: "hr" }
+    expect(api.products.update(p, { price: 1 })).toThrow(422)
+    expect(api.products.reprice(p, { to: 1 })).toThrow(422)
+    expect(api.products.discount(p, { by: 800 })).toThrow(422)
+    expect(api.products.getById(p).price).toBe(900)
+  }
+}

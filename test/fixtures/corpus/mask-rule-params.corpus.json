@@ -1,0 +1,34 @@
+{
+  "title": "The `params` of a broken rule leave out a value behind a `mask unless` the caller does not satisfy",
+  "doc": "auth",
+  "backends": "ALL",
+  "behavioural": {
+    "xfail": {
+      "dapper": {
+        "issue": "#7940",
+        "expect": "wire",
+        "reason": "a frozen backend's rule params carry the masked value (#7886 is node-only)"
+      },
+      "dotnet": {
+        "issue": "#7940",
+        "expect": "wire",
+        "reason": "a frozen backend's rule params carry the masked value (#7886 is node-only)"
+      },
+      "elixir": {
+        "issue": "#7940",
+        "expect": "wire",
+        "reason": "a frozen backend's rule params carry the masked value (#7886 is node-only)"
+      },
+      "java": {
+        "issue": "#7940",
+        "expect": "wire",
+        "reason": "a frozen backend's rule params carry the masked value (#7886 is node-only)"
+      },
+      "python": {
+        "issue": "#7940",
+        "expect": "wire",
+        "reason": "a frozen backend's rule params carry the masked value (#7886 is node-only)"
+      }
+    }
+  }
+}
