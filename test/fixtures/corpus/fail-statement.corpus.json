@@ -8,7 +8,7 @@
   },
   "typing": {
     "unknown{no-rule}": {
-      "n": 2,
+      "n": 1,
       "why": "`let r = send …`: the typing pass has no rule for a send expression",
       "issue": "#6742"
     },
