@@ -562,7 +562,7 @@ const MAX_OPEN_GAPS = 14;
  *  14 -> 13: `loom.chart-unsupported-target` and `loom.datagrid-unsupported-
  *  target` folded into the capability table's one code,
  *  `loom.target-unsupported`. */
-const LATENT_SEAMS = 12;
+const LATENT_SEAMS = 11;
 
 function walk(dir: string, out: string[] = []): string[] {
   for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
