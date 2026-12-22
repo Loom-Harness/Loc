@@ -167,6 +167,20 @@ parameter (`loom.operation-patch`). The request behaviour is
 [RS-47](../conformance-semantics.md#rs-47--the-generated-update-body-is-a-json-merge-patch-an-absent-key-keeps-the-stored-value-null-clears-a-t-field);
 the call forms are in [`scaffold-macros.md`](../scaffold-macros.md#the-update-body-is-a-merge-patch).
 
+A `commandHandler` may also write a command's fields straight to the row with
+`c.patch(cmd)`, the same partial update without `update`'s gates (invariants and
+`mask unless` write gates still run):
+
+```ddd
+command AmendCard { card: Card id, title: string?, note: string? }
+commandHandler AmendCard(cmd: AmendCard) { let c = Card.get(cmd.card)  c.patch(cmd) }
+```
+
+```ts
+// generated (Hono)
+c.patchAmendCard((cmd.title === undefined ? c.title : cmd.title), (cmd.note === undefined ? c.note : cmd.note));
+```
+
 ```ts
 // generated (Hono) — absent keys pass the stored value
 aggregate.update((body.title === undefined ? aggregate.title : body.title), (body.note === undefined ? aggregate.note : (body.note == null ? null : body.note)));
