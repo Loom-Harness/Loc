@@ -37,7 +37,7 @@ import type { BrokerBinding } from "./channel-bindings.js";
 import { type ChannelPlan, deliversLocally } from "./channel-plan.js";
 import { foldConsumerKey, workflowConsumerKey } from "./consumer-inbox.js";
 import type { SystemTables } from "./system-tables.js";
-import { subscriptionHandler } from "./workflow-subscriptions.js";
+import { subscriptionHandler, subscriptionOrdinal } from "./workflow-subscriptions.js";
 
 // ---------------------------------------------------------------------------
 // Order key
@@ -83,6 +83,9 @@ export function projectionOrderKey(
 export function listenerOrderKey(
   sub: EventSubscriptionIR,
   contexts: readonly BoundedContextIR[],
+  /** The subscription list `sub` came from, which tells two handlers of one
+   *  event apart. */
+  subs: readonly EventSubscriptionIR[] = [],
 ): ListenerOrderKey | undefined {
   if (sub.projection !== undefined) {
     const p = contexts.flatMap((c) => c.projections).find((x) => x.name === sub.projection);
@@ -91,7 +94,7 @@ export function listenerOrderKey(
   }
   const wf = contexts.flatMap((c) => c.workflows).find((w) => w.name === sub.workflow);
   if (!wf) return undefined;
-  const handler = subscriptionHandler(wf, sub);
+  const handler = subscriptionHandler(wf, sub, subscriptionOrdinal(sub, subs, true));
   return handler ? workflowOrderKey(wf, handler.correlation, sub.param) : undefined;
 }
 
@@ -175,7 +178,7 @@ export function deliveryRows(
   if (deliversLocally(plan, event)) {
     for (const sub of plan.subscriptions) {
       if (sub.event !== event) continue;
-      const orderKey = listenerOrderKey(sub, contexts);
+      const orderKey = listenerOrderKey(sub, contexts, plan.subscriptions);
       rows.push({
         kind: "listener",
         destination: listenerDestination(sys, contexts, sub, plan.subscriptions),

@@ -1,0 +1,126 @@
+// Workflow and reactor bodies whose names and reads the Hono emitter has to
+// get right, each observed through the rows the body leaves behind.
+//
+//   * an event-triggered `create` and an `on(…)` reactor calling a `reading`
+//     domain service construct the service's repository;
+//   * a `let` spelled like a repository (`let buckets = Bucket.all(…)`) does
+//     not redeclare it;
+//   * two `on(p: Poked)` handlers of one workflow are two functions, each
+//     running its own body;
+//   * a `T or E` result whose success variant carries a value object answers it.
+system WorkflowEmitterNames {
+  subdomain Ops {
+    context Desk has handlers {
+      valueObject ProfileView { name: string }
+      response SingleArticle { title: string  author: ProfileView }
+      error NoArticle { reason: string }
+
+      aggregate Tag { label: string  create(label: string) { } }
+      aggregate Bucket {
+        visits: int = 0
+        create() { }
+        operation visit() { visits := visits + 1 }
+      }
+      aggregate Order {
+        code: string
+        create(code: string) { }
+        operation poke() { emit Poked { order: id } }
+        operation recheck() { emit Rechecked { order: id } }
+      }
+      aggregate Seen { origin: string  n: int }
+      // Only the second `Bill` handler writes this one.
+      aggregate Second { n: int }
+
+      criterion ByLabel(l: string) of Tag = label == l
+      criterion AnyBucket of Bucket = visits >= 0
+
+      domainService Counting {
+        operation count(l: string): int {
+          let found = Tag.all(ByLabel(l))
+          return found.count()
+        }
+      }
+
+      event Poked { order: Order id }
+      event Rechecked { order: Order id }
+
+      workflow Watch {
+        order: Order id
+        create(e: Poked) by e.order {
+          let s = Seen.create(origin: "start", n: Counting.count("a"))
+        }
+        on(r: Rechecked) by r.order {
+          let s = Seen.create(origin: "react", n: Counting.count("b"))
+        }
+      }
+
+      workflow Bill {
+        order: Order id
+        create(p: Poked) by p.order { }
+        on(q: Rechecked) by q.order {
+          let s = Seen.create(origin: "first", n: 1)
+        }
+        on(q: Rechecked) by q.order {
+          let s = Second.create(n: 2)
+        }
+      }
+
+      workflow Tally {
+        create(start: Bucket id) {
+          let buckets = Bucket.all(AnyBucket, page: { offset: 0, limit: 100 })
+          for b in buckets { b.visit() }
+        }
+      }
+
+      workflow Fetch transactional {
+        create(title: string): SingleArticle or NoArticle {
+          precondition title != ""
+          return SingleArticle { title: title, author: ProfileView { name: title } }
+        }
+      }
+    }
+  }
+
+  test e2e "reactors read through a domain service, and every handler of an event runs" against d {
+    let t1 = api.tags.create({ label: "a" })
+    let t2 = api.tags.create({ label: "b" })
+    let t3 = api.tags.create({ label: "b" })
+    let o = api.orders.create({ code: "o" })
+    expect(api.orders.getById(o).code).toBe("o")
+    expect(api.tags.getById(t1).label).toBe("a")
+    expect(api.tags.all().total).toBe(3)
+    expect(api.orders.all().total).toBe(1)
+    api.orders.poke(o, {})
+    expect(api.seens.all().total).toBe(1)
+    api.orders.recheck(o, {})
+    // the `Watch` reactor and both `Bill` handlers
+    expect(api.seens.all().total).toBe(3)
+    expect(api.seconds.all().total).toBe(1)
+    expect(api.watch.instances().count()).toBe(1)
+    api.watch.instance(o)
+    expect(api.bill.instances().count()).toBe(1)
+    api.bill.instance(o)
+  }
+
+  test e2e "a let named like its repository, and a value object in a union result" against d {
+    let b = api.buckets.create({})
+    api.buckets.visit(b, {})
+    api.tally.run({ start: b.id })
+    expect(api.buckets.getById(b).visits).toBe(2)
+    expect(api.buckets.all().total).toBe(1)
+
+    let got = api.fetch.run({ title: "hello" })
+    expect(got.author.name).toBe("hello")
+  }
+
+  api DeskApi has routes(of: Ops)
+  storage pg { type: postgres }
+  resource deskState { for: Desk, kind: state, use: pg }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Desk]
+    dataSources: [deskState]
+    serves: DeskApi
+    port: 4000
+  }
+}
