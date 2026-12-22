@@ -1686,27 +1686,59 @@ export const DddGrammar = (): Grammar => loadedDddGrammar ?? (loadedDddGrammar =
                     "value": ":"
                   },
                   {
-                    "$type": "Keyword",
-                    "value": "["
-                  },
-                  {
-                    "$type": "Assignment",
-                    "feature": "scopes",
-                    "operator": "+=",
-                    "terminal": {
-                      "$type": "RuleCall",
-                      "rule": {
-                        "$ref": "#/rules@321"
-                      },
-                      "arguments": []
-                    }
-                  },
-                  {
-                    "$type": "Group",
+                    "$type": "Alternatives",
                     "elements": [
                       {
-                        "$type": "Keyword",
-                        "value": ","
+                        "$type": "Group",
+                        "elements": [
+                          {
+                            "$type": "Keyword",
+                            "value": "["
+                          },
+                          {
+                            "$type": "Assignment",
+                            "feature": "scopes",
+                            "operator": "+=",
+                            "terminal": {
+                              "$type": "RuleCall",
+                              "rule": {
+                                "$ref": "#/rules@321"
+                              },
+                              "arguments": []
+                            }
+                          },
+                          {
+                            "$type": "Group",
+                            "elements": [
+                              {
+                                "$type": "Keyword",
+                                "value": ","
+                              },
+                              {
+                                "$type": "Assignment",
+                                "feature": "scopes",
+                                "operator": "+=",
+                                "terminal": {
+                                  "$type": "RuleCall",
+                                  "rule": {
+                                    "$ref": "#/rules@321"
+                                  },
+                                  "arguments": []
+                                }
+                              }
+                            ],
+                            "cardinality": "*"
+                          },
+                          {
+                            "$type": "Keyword",
+                            "value": ",",
+                            "cardinality": "?"
+                          },
+                          {
+                            "$type": "Keyword",
+                            "value": "]"
+                          }
+                        ]
                       },
                       {
                         "$type": "Assignment",
@@ -1720,17 +1752,7 @@ export const DddGrammar = (): Grammar => loadedDddGrammar ?? (loadedDddGrammar =
                           "arguments": []
                         }
                       }
-                    ],
-                    "cardinality": "*"
-                  },
-                  {
-                    "$type": "Keyword",
-                    "value": ",",
-                    "cardinality": "?"
-                  },
-                  {
-                    "$type": "Keyword",
-                    "value": "]"
+                    ]
                   },
                   {
                     "$type": "Keyword",
@@ -2922,35 +2944,75 @@ export const DddGrammar = (): Grammar => loadedDddGrammar ?? (loadedDddGrammar =
                     "value": ":"
                   },
                   {
-                    "$type": "Keyword",
-                    "value": "["
-                  },
-                  {
-                    "$type": "Assignment",
-                    "feature": "contextRefs",
-                    "operator": "+=",
-                    "terminal": {
-                      "$type": "CrossReference",
-                      "type": {
-                        "$ref": "#/rules@124"
-                      },
-                      "terminal": {
-                        "$type": "RuleCall",
-                        "rule": {
-                          "$ref": "#/rules@331"
-                        },
-                        "arguments": []
-                      },
-                      "deprecatedSyntax": false,
-                      "isMulti": false
-                    }
-                  },
-                  {
-                    "$type": "Group",
+                    "$type": "Alternatives",
                     "elements": [
                       {
-                        "$type": "Keyword",
-                        "value": ","
+                        "$type": "Group",
+                        "elements": [
+                          {
+                            "$type": "Keyword",
+                            "value": "["
+                          },
+                          {
+                            "$type": "Assignment",
+                            "feature": "contextRefs",
+                            "operator": "+=",
+                            "terminal": {
+                              "$type": "CrossReference",
+                              "type": {
+                                "$ref": "#/rules@124"
+                              },
+                              "terminal": {
+                                "$type": "RuleCall",
+                                "rule": {
+                                  "$ref": "#/rules@331"
+                                },
+                                "arguments": []
+                              },
+                              "deprecatedSyntax": false,
+                              "isMulti": false
+                            }
+                          },
+                          {
+                            "$type": "Group",
+                            "elements": [
+                              {
+                                "$type": "Keyword",
+                                "value": ","
+                              },
+                              {
+                                "$type": "Assignment",
+                                "feature": "contextRefs",
+                                "operator": "+=",
+                                "terminal": {
+                                  "$type": "CrossReference",
+                                  "type": {
+                                    "$ref": "#/rules@124"
+                                  },
+                                  "terminal": {
+                                    "$type": "RuleCall",
+                                    "rule": {
+                                      "$ref": "#/rules@331"
+                                    },
+                                    "arguments": []
+                                  },
+                                  "deprecatedSyntax": false,
+                                  "isMulti": false
+                                }
+                              }
+                            ],
+                            "cardinality": "*"
+                          },
+                          {
+                            "$type": "Keyword",
+                            "value": ",",
+                            "cardinality": "?"
+                          },
+                          {
+                            "$type": "Keyword",
+                            "value": "]"
+                          }
+                        ]
                       },
                       {
                         "$type": "Assignment",
@@ -2972,17 +3034,7 @@ export const DddGrammar = (): Grammar => loadedDddGrammar ?? (loadedDddGrammar =
                           "isMulti": false
                         }
                       }
-                    ],
-                    "cardinality": "*"
-                  },
-                  {
-                    "$type": "Keyword",
-                    "value": ",",
-                    "cardinality": "?"
-                  },
-                  {
-                    "$type": "Keyword",
-                    "value": "]"
+                    ]
                   },
                   {
                     "$type": "Keyword",
@@ -3003,35 +3055,75 @@ export const DddGrammar = (): Grammar => loadedDddGrammar ?? (loadedDddGrammar =
                     "value": ":"
                   },
                   {
-                    "$type": "Keyword",
-                    "value": "["
-                  },
-                  {
-                    "$type": "Assignment",
-                    "feature": "dataSourceRefs",
-                    "operator": "+=",
-                    "terminal": {
-                      "$type": "CrossReference",
-                      "type": {
-                        "$ref": "#/rules@45"
-                      },
-                      "terminal": {
-                        "$type": "RuleCall",
-                        "rule": {
-                          "$ref": "#/rules@226"
-                        },
-                        "arguments": []
-                      },
-                      "deprecatedSyntax": false,
-                      "isMulti": false
-                    }
-                  },
-                  {
-                    "$type": "Group",
+                    "$type": "Alternatives",
                     "elements": [
                       {
-                        "$type": "Keyword",
-                        "value": ","
+                        "$type": "Group",
+                        "elements": [
+                          {
+                            "$type": "Keyword",
+                            "value": "["
+                          },
+                          {
+                            "$type": "Assignment",
+                            "feature": "dataSourceRefs",
+                            "operator": "+=",
+                            "terminal": {
+                              "$type": "CrossReference",
+                              "type": {
+                                "$ref": "#/rules@45"
+                              },
+                              "terminal": {
+                                "$type": "RuleCall",
+                                "rule": {
+                                  "$ref": "#/rules@226"
+                                },
+                                "arguments": []
+                              },
+                              "deprecatedSyntax": false,
+                              "isMulti": false
+                            }
+                          },
+                          {
+                            "$type": "Group",
+                            "elements": [
+                              {
+                                "$type": "Keyword",
+                                "value": ","
+                              },
+                              {
+                                "$type": "Assignment",
+                                "feature": "dataSourceRefs",
+                                "operator": "+=",
+                                "terminal": {
+                                  "$type": "CrossReference",
+                                  "type": {
+                                    "$ref": "#/rules@45"
+                                  },
+                                  "terminal": {
+                                    "$type": "RuleCall",
+                                    "rule": {
+                                      "$ref": "#/rules@226"
+                                    },
+                                    "arguments": []
+                                  },
+                                  "deprecatedSyntax": false,
+                                  "isMulti": false
+                                }
+                              }
+                            ],
+                            "cardinality": "*"
+                          },
+                          {
+                            "$type": "Keyword",
+                            "value": ",",
+                            "cardinality": "?"
+                          },
+                          {
+                            "$type": "Keyword",
+                            "value": "]"
+                          }
+                        ]
                       },
                       {
                         "$type": "Assignment",
@@ -3053,17 +3145,7 @@ export const DddGrammar = (): Grammar => loadedDddGrammar ?? (loadedDddGrammar =
                           "isMulti": false
                         }
                       }
-                    ],
-                    "cardinality": "*"
-                  },
-                  {
-                    "$type": "Keyword",
-                    "value": ",",
-                    "cardinality": "?"
-                  },
-                  {
-                    "$type": "Keyword",
-                    "value": "]"
+                    ]
                   },
                   {
                     "$type": "Keyword",
@@ -3084,35 +3166,75 @@ export const DddGrammar = (): Grammar => loadedDddGrammar ?? (loadedDddGrammar =
                     "value": ":"
                   },
                   {
-                    "$type": "Keyword",
-                    "value": "["
-                  },
-                  {
-                    "$type": "Assignment",
-                    "feature": "adapters",
-                    "operator": "+=",
-                    "terminal": {
-                      "$type": "CrossReference",
-                      "type": {
-                        "$ref": "#/rules@76"
-                      },
-                      "terminal": {
-                        "$type": "RuleCall",
-                        "rule": {
-                          "$ref": "#/rules@331"
-                        },
-                        "arguments": []
-                      },
-                      "deprecatedSyntax": false,
-                      "isMulti": false
-                    }
-                  },
-                  {
-                    "$type": "Group",
+                    "$type": "Alternatives",
                     "elements": [
                       {
-                        "$type": "Keyword",
-                        "value": ","
+                        "$type": "Group",
+                        "elements": [
+                          {
+                            "$type": "Keyword",
+                            "value": "["
+                          },
+                          {
+                            "$type": "Assignment",
+                            "feature": "adapters",
+                            "operator": "+=",
+                            "terminal": {
+                              "$type": "CrossReference",
+                              "type": {
+                                "$ref": "#/rules@76"
+                              },
+                              "terminal": {
+                                "$type": "RuleCall",
+                                "rule": {
+                                  "$ref": "#/rules@331"
+                                },
+                                "arguments": []
+                              },
+                              "deprecatedSyntax": false,
+                              "isMulti": false
+                            }
+                          },
+                          {
+                            "$type": "Group",
+                            "elements": [
+                              {
+                                "$type": "Keyword",
+                                "value": ","
+                              },
+                              {
+                                "$type": "Assignment",
+                                "feature": "adapters",
+                                "operator": "+=",
+                                "terminal": {
+                                  "$type": "CrossReference",
+                                  "type": {
+                                    "$ref": "#/rules@76"
+                                  },
+                                  "terminal": {
+                                    "$type": "RuleCall",
+                                    "rule": {
+                                      "$ref": "#/rules@331"
+                                    },
+                                    "arguments": []
+                                  },
+                                  "deprecatedSyntax": false,
+                                  "isMulti": false
+                                }
+                              }
+                            ],
+                            "cardinality": "*"
+                          },
+                          {
+                            "$type": "Keyword",
+                            "value": ",",
+                            "cardinality": "?"
+                          },
+                          {
+                            "$type": "Keyword",
+                            "value": "]"
+                          }
+                        ]
                       },
                       {
                         "$type": "Assignment",
@@ -3134,17 +3256,7 @@ export const DddGrammar = (): Grammar => loadedDddGrammar ?? (loadedDddGrammar =
                           "isMulti": false
                         }
                       }
-                    ],
-                    "cardinality": "*"
-                  },
-                  {
-                    "$type": "Keyword",
-                    "value": ",",
-                    "cardinality": "?"
-                  },
-                  {
-                    "$type": "Keyword",
-                    "value": "]"
+                    ]
                   },
                   {
                     "$type": "Keyword",
@@ -3165,35 +3277,75 @@ export const DddGrammar = (): Grammar => loadedDddGrammar ?? (loadedDddGrammar =
                     "value": ":"
                   },
                   {
-                    "$type": "Keyword",
-                    "value": "["
-                  },
-                  {
-                    "$type": "Assignment",
-                    "feature": "channelRefs",
-                    "operator": "+=",
-                    "terminal": {
-                      "$type": "CrossReference",
-                      "type": {
-                        "$ref": "#/rules@175"
-                      },
-                      "terminal": {
-                        "$type": "RuleCall",
-                        "rule": {
-                          "$ref": "#/rules@226"
-                        },
-                        "arguments": []
-                      },
-                      "deprecatedSyntax": false,
-                      "isMulti": false
-                    }
-                  },
-                  {
-                    "$type": "Group",
+                    "$type": "Alternatives",
                     "elements": [
                       {
-                        "$type": "Keyword",
-                        "value": ","
+                        "$type": "Group",
+                        "elements": [
+                          {
+                            "$type": "Keyword",
+                            "value": "["
+                          },
+                          {
+                            "$type": "Assignment",
+                            "feature": "channelRefs",
+                            "operator": "+=",
+                            "terminal": {
+                              "$type": "CrossReference",
+                              "type": {
+                                "$ref": "#/rules@175"
+                              },
+                              "terminal": {
+                                "$type": "RuleCall",
+                                "rule": {
+                                  "$ref": "#/rules@226"
+                                },
+                                "arguments": []
+                              },
+                              "deprecatedSyntax": false,
+                              "isMulti": false
+                            }
+                          },
+                          {
+                            "$type": "Group",
+                            "elements": [
+                              {
+                                "$type": "Keyword",
+                                "value": ","
+                              },
+                              {
+                                "$type": "Assignment",
+                                "feature": "channelRefs",
+                                "operator": "+=",
+                                "terminal": {
+                                  "$type": "CrossReference",
+                                  "type": {
+                                    "$ref": "#/rules@175"
+                                  },
+                                  "terminal": {
+                                    "$type": "RuleCall",
+                                    "rule": {
+                                      "$ref": "#/rules@226"
+                                    },
+                                    "arguments": []
+                                  },
+                                  "deprecatedSyntax": false,
+                                  "isMulti": false
+                                }
+                              }
+                            ],
+                            "cardinality": "*"
+                          },
+                          {
+                            "$type": "Keyword",
+                            "value": ",",
+                            "cardinality": "?"
+                          },
+                          {
+                            "$type": "Keyword",
+                            "value": "]"
+                          }
+                        ]
                       },
                       {
                         "$type": "Assignment",
@@ -3215,17 +3367,7 @@ export const DddGrammar = (): Grammar => loadedDddGrammar ?? (loadedDddGrammar =
                           "isMulti": false
                         }
                       }
-                    ],
-                    "cardinality": "*"
-                  },
-                  {
-                    "$type": "Keyword",
-                    "value": ",",
-                    "cardinality": "?"
-                  },
-                  {
-                    "$type": "Keyword",
-                    "value": "]"
+                    ]
                   },
                   {
                     "$type": "Keyword",
@@ -3246,12 +3388,66 @@ export const DddGrammar = (): Grammar => loadedDddGrammar ?? (loadedDddGrammar =
                     "value": ":"
                   },
                   {
-                    "$type": "Keyword",
-                    "value": "["
-                  },
-                  {
-                    "$type": "Group",
+                    "$type": "Alternatives",
                     "elements": [
+                      {
+                        "$type": "Group",
+                        "elements": [
+                          {
+                            "$type": "Keyword",
+                            "value": "["
+                          },
+                          {
+                            "$type": "Group",
+                            "elements": [
+                              {
+                                "$type": "Assignment",
+                                "feature": "origins",
+                                "operator": "+=",
+                                "terminal": {
+                                  "$type": "RuleCall",
+                                  "rule": {
+                                    "$ref": "#/rules@321"
+                                  },
+                                  "arguments": []
+                                }
+                              },
+                              {
+                                "$type": "Group",
+                                "elements": [
+                                  {
+                                    "$type": "Keyword",
+                                    "value": ","
+                                  },
+                                  {
+                                    "$type": "Assignment",
+                                    "feature": "origins",
+                                    "operator": "+=",
+                                    "terminal": {
+                                      "$type": "RuleCall",
+                                      "rule": {
+                                        "$ref": "#/rules@321"
+                                      },
+                                      "arguments": []
+                                    }
+                                  }
+                                ],
+                                "cardinality": "*"
+                              },
+                              {
+                                "$type": "Keyword",
+                                "value": ",",
+                                "cardinality": "?"
+                              }
+                            ],
+                            "cardinality": "?"
+                          },
+                          {
+                            "$type": "Keyword",
+                            "value": "]"
+                          }
+                        ]
+                      },
                       {
                         "$type": "Assignment",
                         "feature": "origins",
@@ -3263,40 +3459,8 @@ export const DddGrammar = (): Grammar => loadedDddGrammar ?? (loadedDddGrammar =
                           },
                           "arguments": []
                         }
-                      },
-                      {
-                        "$type": "Group",
-                        "elements": [
-                          {
-                            "$type": "Keyword",
-                            "value": ","
-                          },
-                          {
-                            "$type": "Assignment",
-                            "feature": "origins",
-                            "operator": "+=",
-                            "terminal": {
-                              "$type": "RuleCall",
-                              "rule": {
-                                "$ref": "#/rules@321"
-                              },
-                              "arguments": []
-                            }
-                          }
-                        ],
-                        "cardinality": "*"
-                      },
-                      {
-                        "$type": "Keyword",
-                        "value": ",",
-                        "cardinality": "?"
                       }
-                    ],
-                    "cardinality": "?"
-                  },
-                  {
-                    "$type": "Keyword",
-                    "value": "]"
+                    ]
                   },
                   {
                     "$type": "Keyword",
@@ -3317,27 +3481,59 @@ export const DddGrammar = (): Grammar => loadedDddGrammar ?? (loadedDddGrammar =
                     "value": ":"
                   },
                   {
-                    "$type": "Keyword",
-                    "value": "["
-                  },
-                  {
-                    "$type": "Assignment",
-                    "feature": "gathers",
-                    "operator": "+=",
-                    "terminal": {
-                      "$type": "RuleCall",
-                      "rule": {
-                        "$ref": "#/rules@41"
-                      },
-                      "arguments": []
-                    }
-                  },
-                  {
-                    "$type": "Group",
+                    "$type": "Alternatives",
                     "elements": [
                       {
-                        "$type": "Keyword",
-                        "value": ","
+                        "$type": "Group",
+                        "elements": [
+                          {
+                            "$type": "Keyword",
+                            "value": "["
+                          },
+                          {
+                            "$type": "Assignment",
+                            "feature": "gathers",
+                            "operator": "+=",
+                            "terminal": {
+                              "$type": "RuleCall",
+                              "rule": {
+                                "$ref": "#/rules@41"
+                              },
+                              "arguments": []
+                            }
+                          },
+                          {
+                            "$type": "Group",
+                            "elements": [
+                              {
+                                "$type": "Keyword",
+                                "value": ","
+                              },
+                              {
+                                "$type": "Assignment",
+                                "feature": "gathers",
+                                "operator": "+=",
+                                "terminal": {
+                                  "$type": "RuleCall",
+                                  "rule": {
+                                    "$ref": "#/rules@41"
+                                  },
+                                  "arguments": []
+                                }
+                              }
+                            ],
+                            "cardinality": "*"
+                          },
+                          {
+                            "$type": "Keyword",
+                            "value": ",",
+                            "cardinality": "?"
+                          },
+                          {
+                            "$type": "Keyword",
+                            "value": "]"
+                          }
+                        ]
                       },
                       {
                         "$type": "Assignment",
@@ -3351,17 +3547,7 @@ export const DddGrammar = (): Grammar => loadedDddGrammar ?? (loadedDddGrammar =
                           "arguments": []
                         }
                       }
-                    ],
-                    "cardinality": "*"
-                  },
-                  {
-                    "$type": "Keyword",
-                    "value": ",",
-                    "cardinality": "?"
-                  },
-                  {
-                    "$type": "Keyword",
-                    "value": "]"
+                    ]
                   },
                   {
                     "$type": "Keyword",
@@ -4802,27 +4988,59 @@ export const DddGrammar = (): Grammar => loadedDddGrammar ?? (loadedDddGrammar =
                     "value": ":"
                   },
                   {
-                    "$type": "Keyword",
-                    "value": "["
-                  },
-                  {
-                    "$type": "Assignment",
-                    "feature": "indexes",
-                    "operator": "+=",
-                    "terminal": {
-                      "$type": "RuleCall",
-                      "rule": {
-                        "$ref": "#/rules@48"
-                      },
-                      "arguments": []
-                    }
-                  },
-                  {
-                    "$type": "Group",
+                    "$type": "Alternatives",
                     "elements": [
                       {
-                        "$type": "Keyword",
-                        "value": ","
+                        "$type": "Group",
+                        "elements": [
+                          {
+                            "$type": "Keyword",
+                            "value": "["
+                          },
+                          {
+                            "$type": "Assignment",
+                            "feature": "indexes",
+                            "operator": "+=",
+                            "terminal": {
+                              "$type": "RuleCall",
+                              "rule": {
+                                "$ref": "#/rules@48"
+                              },
+                              "arguments": []
+                            }
+                          },
+                          {
+                            "$type": "Group",
+                            "elements": [
+                              {
+                                "$type": "Keyword",
+                                "value": ","
+                              },
+                              {
+                                "$type": "Assignment",
+                                "feature": "indexes",
+                                "operator": "+=",
+                                "terminal": {
+                                  "$type": "RuleCall",
+                                  "rule": {
+                                    "$ref": "#/rules@48"
+                                  },
+                                  "arguments": []
+                                }
+                              }
+                            ],
+                            "cardinality": "*"
+                          },
+                          {
+                            "$type": "Keyword",
+                            "value": ",",
+                            "cardinality": "?"
+                          },
+                          {
+                            "$type": "Keyword",
+                            "value": "]"
+                          }
+                        ]
                       },
                       {
                         "$type": "Assignment",
@@ -4836,17 +5054,7 @@ export const DddGrammar = (): Grammar => loadedDddGrammar ?? (loadedDddGrammar =
                           "arguments": []
                         }
                       }
-                    ],
-                    "cardinality": "*"
-                  },
-                  {
-                    "$type": "Keyword",
-                    "value": ",",
-                    "cardinality": "?"
-                  },
-                  {
-                    "$type": "Keyword",
-                    "value": "]"
+                    ]
                   },
                   {
                     "$type": "Keyword",
@@ -16350,12 +16558,66 @@ export const DddGrammar = (): Grammar => loadedDddGrammar ?? (loadedDddGrammar =
                             "value": ":"
                           },
                           {
-                            "$type": "Keyword",
-                            "value": "["
-                          },
-                          {
-                            "$type": "Group",
+                            "$type": "Alternatives",
                             "elements": [
+                              {
+                                "$type": "Group",
+                                "elements": [
+                                  {
+                                    "$type": "Keyword",
+                                    "value": "["
+                                  },
+                                  {
+                                    "$type": "Group",
+                                    "elements": [
+                                      {
+                                        "$type": "Assignment",
+                                        "feature": "sort",
+                                        "operator": "+=",
+                                        "terminal": {
+                                          "$type": "RuleCall",
+                                          "rule": {
+                                            "$ref": "#/rules@197"
+                                          },
+                                          "arguments": []
+                                        }
+                                      },
+                                      {
+                                        "$type": "Group",
+                                        "elements": [
+                                          {
+                                            "$type": "Keyword",
+                                            "value": ","
+                                          },
+                                          {
+                                            "$type": "Assignment",
+                                            "feature": "sort",
+                                            "operator": "+=",
+                                            "terminal": {
+                                              "$type": "RuleCall",
+                                              "rule": {
+                                                "$ref": "#/rules@197"
+                                              },
+                                              "arguments": []
+                                            }
+                                          }
+                                        ],
+                                        "cardinality": "*"
+                                      },
+                                      {
+                                        "$type": "Keyword",
+                                        "value": ",",
+                                        "cardinality": "?"
+                                      }
+                                    ],
+                                    "cardinality": "?"
+                                  },
+                                  {
+                                    "$type": "Keyword",
+                                    "value": "]"
+                                  }
+                                ]
+                              },
                               {
                                 "$type": "Assignment",
                                 "feature": "sort",
@@ -16367,40 +16629,8 @@ export const DddGrammar = (): Grammar => loadedDddGrammar ?? (loadedDddGrammar =
                                   },
                                   "arguments": []
                                 }
-                              },
-                              {
-                                "$type": "Group",
-                                "elements": [
-                                  {
-                                    "$type": "Keyword",
-                                    "value": ","
-                                  },
-                                  {
-                                    "$type": "Assignment",
-                                    "feature": "sort",
-                                    "operator": "+=",
-                                    "terminal": {
-                                      "$type": "RuleCall",
-                                      "rule": {
-                                        "$ref": "#/rules@197"
-                                      },
-                                      "arguments": []
-                                    }
-                                  }
-                                ],
-                                "cardinality": "*"
-                              },
-                              {
-                                "$type": "Keyword",
-                                "value": ",",
-                                "cardinality": "?"
                               }
-                            ],
-                            "cardinality": "?"
-                          },
-                          {
-                            "$type": "Keyword",
-                            "value": "]"
+                            ]
                           },
                           {
                             "$type": "Keyword",
@@ -16421,12 +16651,66 @@ export const DddGrammar = (): Grammar => loadedDddGrammar ?? (loadedDddGrammar =
                             "value": ":"
                           },
                           {
-                            "$type": "Keyword",
-                            "value": "["
-                          },
-                          {
-                            "$type": "Group",
+                            "$type": "Alternatives",
                             "elements": [
+                              {
+                                "$type": "Group",
+                                "elements": [
+                                  {
+                                    "$type": "Keyword",
+                                    "value": "["
+                                  },
+                                  {
+                                    "$type": "Group",
+                                    "elements": [
+                                      {
+                                        "$type": "Assignment",
+                                        "feature": "loads",
+                                        "operator": "+=",
+                                        "terminal": {
+                                          "$type": "RuleCall",
+                                          "rule": {
+                                            "$ref": "#/rules@199"
+                                          },
+                                          "arguments": []
+                                        }
+                                      },
+                                      {
+                                        "$type": "Group",
+                                        "elements": [
+                                          {
+                                            "$type": "Keyword",
+                                            "value": ","
+                                          },
+                                          {
+                                            "$type": "Assignment",
+                                            "feature": "loads",
+                                            "operator": "+=",
+                                            "terminal": {
+                                              "$type": "RuleCall",
+                                              "rule": {
+                                                "$ref": "#/rules@199"
+                                              },
+                                              "arguments": []
+                                            }
+                                          }
+                                        ],
+                                        "cardinality": "*"
+                                      },
+                                      {
+                                        "$type": "Keyword",
+                                        "value": ",",
+                                        "cardinality": "?"
+                                      }
+                                    ],
+                                    "cardinality": "?"
+                                  },
+                                  {
+                                    "$type": "Keyword",
+                                    "value": "]"
+                                  }
+                                ]
+                              },
                               {
                                 "$type": "Assignment",
                                 "feature": "loads",
@@ -16438,40 +16722,8 @@ export const DddGrammar = (): Grammar => loadedDddGrammar ?? (loadedDddGrammar =
                                   },
                                   "arguments": []
                                 }
-                              },
-                              {
-                                "$type": "Group",
-                                "elements": [
-                                  {
-                                    "$type": "Keyword",
-                                    "value": ","
-                                  },
-                                  {
-                                    "$type": "Assignment",
-                                    "feature": "loads",
-                                    "operator": "+=",
-                                    "terminal": {
-                                      "$type": "RuleCall",
-                                      "rule": {
-                                        "$ref": "#/rules@199"
-                                      },
-                                      "arguments": []
-                                    }
-                                  }
-                                ],
-                                "cardinality": "*"
-                              },
-                              {
-                                "$type": "Keyword",
-                                "value": ",",
-                                "cardinality": "?"
                               }
-                            ],
-                            "cardinality": "?"
-                          },
-                          {
-                            "$type": "Keyword",
-                            "value": "]"
+                            ]
                           },
                           {
                             "$type": "Keyword",
@@ -24204,12 +24456,66 @@ export const DddGrammar = (): Grammar => loadedDddGrammar ?? (loadedDddGrammar =
                 "value": ":"
               },
               {
-                "$type": "Keyword",
-                "value": "["
-              },
-              {
-                "$type": "Group",
+                "$type": "Alternatives",
                 "elements": [
+                  {
+                    "$type": "Group",
+                    "elements": [
+                      {
+                        "$type": "Keyword",
+                        "value": "["
+                      },
+                      {
+                        "$type": "Group",
+                        "elements": [
+                          {
+                            "$type": "Assignment",
+                            "feature": "sort",
+                            "operator": "+=",
+                            "terminal": {
+                              "$type": "RuleCall",
+                              "rule": {
+                                "$ref": "#/rules@197"
+                              },
+                              "arguments": []
+                            }
+                          },
+                          {
+                            "$type": "Group",
+                            "elements": [
+                              {
+                                "$type": "Keyword",
+                                "value": ","
+                              },
+                              {
+                                "$type": "Assignment",
+                                "feature": "sort",
+                                "operator": "+=",
+                                "terminal": {
+                                  "$type": "RuleCall",
+                                  "rule": {
+                                    "$ref": "#/rules@197"
+                                  },
+                                  "arguments": []
+                                }
+                              }
+                            ],
+                            "cardinality": "*"
+                          },
+                          {
+                            "$type": "Keyword",
+                            "value": ",",
+                            "cardinality": "?"
+                          }
+                        ],
+                        "cardinality": "?"
+                      },
+                      {
+                        "$type": "Keyword",
+                        "value": "]"
+                      }
+                    ]
+                  },
                   {
                     "$type": "Assignment",
                     "feature": "sort",
@@ -24221,40 +24527,8 @@ export const DddGrammar = (): Grammar => loadedDddGrammar ?? (loadedDddGrammar =
                       },
                       "arguments": []
                     }
-                  },
-                  {
-                    "$type": "Group",
-                    "elements": [
-                      {
-                        "$type": "Keyword",
-                        "value": ","
-                      },
-                      {
-                        "$type": "Assignment",
-                        "feature": "sort",
-                        "operator": "+=",
-                        "terminal": {
-                          "$type": "RuleCall",
-                          "rule": {
-                            "$ref": "#/rules@197"
-                          },
-                          "arguments": []
-                        }
-                      }
-                    ],
-                    "cardinality": "*"
-                  },
-                  {
-                    "$type": "Keyword",
-                    "value": ",",
-                    "cardinality": "?"
                   }
-                ],
-                "cardinality": "?"
-              },
-              {
-                "$type": "Keyword",
-                "value": "]"
+                ]
               }
             ]
           },

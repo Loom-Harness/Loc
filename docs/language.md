@@ -46,8 +46,9 @@ and tooling see [`tools.md`](tools.md).
   `loom.block-key-duplicate` report a required clause that is absent or one
   written twice.  In a value list — `( )`, `[ ]`, call, macro and parameter
   arguments — the comma is required between items and a trailing one is
-  allowed.  Every multi-item list is bracketed: `serves: [A, B]`,
-  `carries: [E, F]` (a single item may stay bare).  Call statements take named
+  allowed.  A list setting with two or more items is bracketed (`serves: [A, B]`,
+  `carries: [E, F]`); with one item the brackets may be left off (`contexts: C`,
+  `dataSources: ordersState`, `carries: E`).  Call statements take named
   arguments like call expressions: `this.bump(by: 1)`.  The member lists are
   enumerated in [chapter 1](language-reference/01-lexical-structure.md).
 
