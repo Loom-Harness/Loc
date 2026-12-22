@@ -326,9 +326,9 @@ export function renderHttpIndex(
   // over the deployable's bound objectStore adapter.  Absent → no import, no
   // routes (byte-identical).
   const fileUpload = options.fileUpload;
-  const fileStore = fileUpload && {
-    get: ref(tsNamed(resourceModule(fileUpload.sourceType), `${fileUpload.resource}$getBytes`)),
-    put: ref(tsNamed(resourceModule(fileUpload.sourceType), `${fileUpload.resource}$putBytes`)),
+  const files = fileUpload && {
+    upload: ref(tsNamed(NODE_MODULES.filesStore, "uploadFile")),
+    download: ref(tsNamed(NODE_MODULES.filesStore, "downloadFile")),
   };
   // Persistence selection (D-REALIZATION-AXES) — the `db` handle createApp
   // threads is drizzle's `NodePgDatabase` by default, or a MikroORM
@@ -517,16 +517,14 @@ export function renderHttpIndex(
         // earns: the root \`onError\` renders an \`HTTPException\` as problem+json.
         `      throw new ${T.HTTPException}(${wireStatus("malformed-body")}, { message: ${JSON.stringify(MISSING_FILE_PART_DETAIL)} });`,
         `    }`,
-        `    const key = ${T.randomUUID}();`,
         `    const bytes = new Uint8Array(await file.arrayBuffer());`,
         `    const contentType = file.type || "application/octet-stream";`,
-        `    await ${fileStore!.put}(key, bytes, contentType);`,
-        `    return c.json({ url: "/files/" + key, key, contentType, size: bytes.byteLength }, 201);`,
+        `    return c.json(await ${files!.upload}(bytes, contentType), 201);`,
         `  });`,
-        `  // File download — streams the stored object back with its contentType.`,
+        `  // File download — only to a caller entitled to the row that holds it.`,
         `  app.get("/files/:key", async (c) => {`,
         `    const key = c.req.param("key");`,
-        `    const obj = await ${fileStore!.get}(key);`,
+        `    const obj = await ${files!.download}(db, events, key);`,
         // M-T6.39 — an absent object raises the app's ONE 404 producer instead of
         // hand-building a body.  This route is mounted on the ROOT app, which
         // carries the domain ladder below (M-T6.28), so the throw is rendered as
@@ -669,12 +667,7 @@ export function renderHttpIndex(
       tsImportSlot(NODE_MODULES.projections),
       tsImportSlot(NODE_MODULES.queryProjections),
       ...explicitRouterImports,
-      ...(fileUpload
-        ? [
-            tsImportSlot(resourceModule(fileUpload.sourceType)),
-            tsImportSlot("node:crypto", { order: ["randomUUID"], exclusive: true }),
-          ]
-        : []),
+      ...(fileUpload ? [tsImportSlot(NODE_MODULES.filesStore)] : []),
       tsImportSlot("@mikro-orm/postgresql"),
       tsImportSlot("drizzle-orm/node-postgres"),
       tsImportSlot(barrel("schema")),

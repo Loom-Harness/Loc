@@ -1,0 +1,344 @@
+// `host/files.store.ts` — the one place a node app touches its file objects.
+//
+// A file is private through the row that holds it (docs/target-language.md
+// §8):
+//   - a download is answered only from a row the caller can read that holds
+//     the key, with the `File` field visible under its mask;
+//   - a key no row holds is readable only by its uploader, in the uploader's
+//     tenant;
+//   - a write refuses a key the caller's tenant did not upload, unless the
+//     row already holds it.
+//
+// Ownership is part of the key the server mints, `<tenant>~<uploader>~<uuid>`,
+// each digest taken over the uuid and the id: the key names the stored object,
+// so it cannot be re-labelled, no id shows in it, and two keys cannot be
+// linked to one person.
+//
+// Attach is checked on the repository's `save`, the one door every write of an
+// aggregate goes through whatever persistence adapter built the class.
+
+import { ref } from "../../../generator/_imports/symbol.js";
+import { tsImportSlot, tsNamed } from "../../../generator/_imports/ts.js";
+import {
+  barrel,
+  NODE_MODULES,
+  obsModule,
+  repositoryModule,
+  resourceModule,
+} from "../../../generator/typescript/layout.js";
+import { renderTsExpr } from "../../../generator/typescript/render-expr.js";
+import { T, TT } from "../../../generator/typescript/ts-symbols.js";
+import { aggregateTableName, partTableName } from "../../../ir/enrich/storage-names.js";
+import { eventLogTable } from "../../../ir/plan/event-log.js";
+import { aggregateWireMasked } from "../../../ir/plan/mask-points.js";
+import type {
+  EnrichedAggregateIR,
+  EnrichedBoundedContextIR,
+  FieldIR,
+  SystemIR,
+  TypeIR,
+} from "../../../ir/types/loom-ir.js";
+import { directParentName } from "../../../ir/util/containment-parent.js";
+import { typeIsFile } from "../../../ir/util/file-field.js";
+import { tableOwnerName } from "../../../ir/util/inheritance.js";
+import {
+  effectiveSavingShape,
+  resolveContextSchema,
+  resolveDataSourceConfig,
+} from "../../../ir/util/resolve-datasource.js";
+import { valueCollectionsFor } from "../../../ir/util/value-collections.js";
+import { lines } from "../../../util/code-builder.js";
+import { snake } from "../../../util/naming.js";
+
+/** A field path on an aggregate's wire shape that ends in a `File`. */
+type FilePath = readonly string[];
+
+export interface FilesStoreOptions {
+  contexts: readonly EnrichedBoundedContextIR[];
+  sys: SystemIR;
+  resource: string;
+  sourceType: string;
+  usingMikro: boolean;
+  authRequired: boolean;
+  /** The principal member naming the tenant in use; absent without tenancy. */
+  tenantMember?: string;
+  /** The principal carries an `id`. */
+  principalHasId: boolean;
+}
+
+/** The wire paths of every `File` an aggregate holds: its fields, those of its
+ *  value objects and those of its contained parts. */
+export function filePaths(agg: EnrichedAggregateIR, ctx: EnrichedBoundedContextIR): FilePath[] {
+  const valueObjects = [...ctx.valueObjects, ...(ctx.siblingValueObjects ?? [])];
+  const out: FilePath[] = [];
+  const seen = new Set<string>();
+  const ofType = (t: TypeIR, path: string[]): void => {
+    if (t.kind === "optional") return ofType(t.inner, path);
+    if (t.kind === "array") return ofType(t.element, path);
+    if (t.kind === "valueobject") {
+      if (seen.has(t.name)) return;
+      seen.add(t.name);
+      ofFields(valueObjects.find((v) => v.name === t.name)?.fields ?? [], path);
+      seen.delete(t.name);
+      return;
+    }
+    if (typeIsFile(t)) out.push(path);
+  };
+  const ofFields = (fields: readonly FieldIR[], path: string[]): void => {
+    for (const f of fields) ofType(f.type, [...path, f.name]);
+  };
+  const ofContains = (owner: Pick<EnrichedAggregateIR, "contains">, path: string[]): void => {
+    for (const c of owner.contains) {
+      const part = agg.parts.find((p) => p.name === c.partName);
+      if (!part || seen.has(part.name)) continue;
+      seen.add(part.name);
+      ofFields(part.fields, [...path, c.name]);
+      ofContains(part, [...path, c.name]);
+      seen.delete(part.name);
+    }
+  };
+  ofFields(agg.fields, []);
+  ofContains(agg, []);
+  return out;
+}
+
+interface Holder {
+  agg: EnrichedAggregateIR;
+  ctx: EnrichedBoundedContextIR;
+  paths: FilePath[];
+}
+
+function holdersOf(contexts: readonly EnrichedBoundedContextIR[]): Holder[] {
+  return contexts.flatMap((ctx) =>
+    ctx.aggregates
+      .filter((a) => !a.isAbstract)
+      .map((agg) => ({ agg, ctx, paths: filePaths(agg, ctx) }))
+      .filter((h) => h.paths.length > 0),
+  );
+}
+
+/** The `select … as id` arms whose union is the ids of the rows of `h` whose
+ *  stored text holds the key.  A candidate only: the repository read decides. */
+function candidateSelects(h: Holder, sys: SystemIR, param: string): string[] {
+  const { agg, ctx } = h;
+  const ds = resolveDataSourceConfig(agg, ctx, sys);
+  const prefix = ds?.tablePrefix ?? "";
+  const qualified = (table: string, schema: string | undefined): string =>
+    `${schema ? `"${schema}".` : ""}"${prefix}${table}"`;
+  const match = `to_jsonb(t)::text like ${param}`;
+  if (agg.persistedAs === "eventLog") {
+    const table = qualified(eventLogTable(ctx.name), resolveContextSchema(ctx, sys));
+    return [
+      `select t.stream_id as id from ${table} t where t.stream_type = '${agg.name}' and ${match}`,
+    ];
+  }
+  const root = qualified(aggregateTableName(agg, ctx.aggregates), ds?.schema);
+  const out = [`select t.id as id from ${root} t where ${match}`];
+  if (effectiveSavingShape(agg, ds) !== "relational") return out;
+  const owner = tableOwnerName(agg, ctx.aggregates);
+  const parentFk = (partName: string): string =>
+    `${snake(directParentName(agg, partName, owner))}_id`;
+  /** The select of the root id of the rows of part `partName` matching. */
+  const fromRows = (table: string, fk: string, parentName: string): string => {
+    const joins: string[] = [];
+    let alias = "t";
+    let column = fk;
+    let parent = parentName;
+    let depth = 0;
+    while (parent !== owner && parent !== agg.name) {
+      const part = agg.parts.find((p) => p.name === parent)!;
+      const next = `p${depth++}`;
+      joins.push(
+        `join ${qualified(partTableName(part), ds?.schema)} ${next} on ${next}.id = ${alias}."${column}"`,
+      );
+      alias = next;
+      column = parentFk(part.name);
+      parent = directParentName(agg, part.name, owner);
+    }
+    return [`select ${alias}."${column}" as id from ${table} t`, ...joins, `where ${match}`].join(
+      " ",
+    );
+  };
+  for (const part of agg.parts) {
+    out.push(
+      fromRows(
+        qualified(partTableName(part), ds?.schema),
+        parentFk(part.name),
+        directParentName(agg, part.name, owner),
+      ),
+    );
+  }
+  for (const vc of valueCollectionsFor(agg)) {
+    out.push(fromRows(qualified(vc.childTable, ds?.schema), `${snake(owner)}_id`, owner));
+  }
+  for (const part of agg.parts) {
+    for (const vc of valueCollectionsFor(part)) {
+      out.push(fromRows(qualified(vc.childTable, ds?.schema), vc.parentFk, part.name));
+    }
+  }
+  return out;
+}
+
+export function buildFilesStore(o: FilesStoreOptions): string {
+  const holders = holdersOf(o.contexts);
+  const fn = (name: string): string =>
+    ref(tsNamed(resourceModule(o.sourceType), `${o.resource}$${name}`));
+  const put = fn("putBytes");
+  const get = fn("getBytes");
+  const dbType = o.usingMikro ? T.EntityManager : `${TT.NodePgDatabase}<Record<string, unknown>>`;
+  const events = TT.DomainEventDispatcher;
+  const user = o.authRequired ? TT.User : "never";
+  const tenantOf = o.tenantMember ? `String(user?.${o.tenantMember} ?? "")` : `""`;
+  const idOf = o.principalHasId ? `String(user?.id ?? "")` : `""`;
+
+  const holderBlocks = holders.map(({ agg, ctx, paths }) => {
+    const repo = ref(tsNamed(repositoryModule(agg.name), `${agg.name}Repository`));
+    const gates = (ctx.policyReadGates ?? []).filter((g) => g.aggregate === agg.name);
+    const wire =
+      aggregateWireMasked(agg) && o.authRequired
+        ? "repo.toWireMasked(row, currentUser)"
+        : "repo.toWire(row)";
+    const usesUser = gates.length > 0 || wire.includes("Masked");
+    const selects = candidateSelects({ agg, ctx, paths }, o.sys, o.usingMikro ? "?" : "${pattern}");
+    const union = selects.join(" union ");
+    const query = o.usingMikro
+      ? `(await db.getConnection().execute(${JSON.stringify(union)}, [${selects.map(() => "pattern").join(", ")}])) as { id: string }[]`
+      : `(await db.execute(${T.sql}\`${union}\`)).rows as { id: string }[]`;
+    const idType = `${T.Ids}.${agg.name}Id`;
+    return [
+      "  {",
+      `    paths: ${JSON.stringify(paths)},`,
+      `    candidates: async (db: ${dbType}, pattern: string) =>`,
+      `      (${query}).map((r) => String(r.id)),`,
+      `    visible: async (db: ${dbType}, events: ${events}, id: string) => {`,
+      ...(usesUser ? [`      const currentUser = ${T.requireCurrentUser}();`] : []),
+      ...gates.map((g) => `      if (!(${renderTsExpr(g.gate)})) return null;`),
+      `      const repo = new ${repo}(db as never, events);`,
+      `      const row = await repo.findById(${idType}(id));`,
+      `      return row ? ${wire} : null;`,
+      "    },",
+      "  },",
+    ].join("\n");
+  });
+
+  const guards = holders.map(({ agg, paths }) => {
+    const repo = ref(tsNamed(repositoryModule(agg.name), `${agg.name}Repository`));
+    return lines(
+      "{",
+      `  const save = ${repo}.prototype.save;`,
+      `  ${repo}.prototype.save = async function (this: InstanceType<typeof ${repo}>, ...args: Parameters<typeof save>) {`,
+      "    const [aggregate] = args;",
+      `    await assertAttachable(${JSON.stringify(paths)}, this.toWire(aggregate), async () => {`,
+      "      const stored = await this.findById(aggregate.id);",
+      "      return stored ? this.toWire(stored) : null;",
+      "    });",
+      "    return save.apply(this, args);",
+      "  };",
+      "}",
+    );
+  });
+
+  return (
+    lines(
+      "// Auto-generated.",
+      "//",
+      "// A file is read through a row that holds it (the row's read scope, read",
+      "// gate and mask); a key no row holds is its uploader's alone; a row takes",
+      "// a new key only from its writer's tenant.  Nothing else reaches the",
+      "// object store.",
+      'import { createHash, randomUUID } from "node:crypto";',
+      tsImportSlot(resourceModule(o.sourceType)),
+      tsImportSlot("drizzle-orm"),
+      tsImportSlot("drizzle-orm/node-postgres"),
+      tsImportSlot("@mikro-orm/postgresql"),
+      ...holders.map((h) => tsImportSlot(repositoryModule(h.agg.name))),
+      tsImportSlot(barrel("events"), { inlineType: true }),
+      `import { requestContext } from "${obsModule("als")}";`,
+      `import { DomainError } from "${NODE_MODULES.errors}";`,
+      "",
+      "/** The principal of the request in flight; null for an anonymous caller. */",
+      `const principal = (): ${user} | null => (requestContext()?.currentUser ?? null) as ${user} | null;`,
+      "",
+      "const digest = (uuid: string, id: string): string =>",
+      '  createHash("sha256").update(`${uuid}\\0${id}`).digest("hex").slice(0, 32);',
+      "",
+      "/** Whether `key` was minted for this tenant (and, asked, this uploader). */",
+      "function mintedFor(key: string, uploader: boolean): boolean {",
+      '  const [tenant, owner, uuid, ...rest] = key.split("~");',
+      "  if (!tenant || !owner || !uuid || rest.length > 0) return false;",
+      "  const user = principal();",
+      `  if (tenant !== digest(uuid, ${tenantOf})) return false;`,
+      `  return !uploader || owner === digest(uuid, ${idOf});`,
+      "}",
+      "",
+      "/** Store an upload and name it for the caller. */",
+      "export async function uploadFile(bytes: Uint8Array, contentType: string) {",
+      "  const user = principal();",
+      "  const uuid = randomUUID();",
+      `  const key = \`\${digest(uuid, ${tenantOf})}~\${digest(uuid, ${idOf})}~\${uuid}\`;`,
+      `  await ${put}(key, bytes, contentType);`,
+      '  return { url: "/files/" + key, key, contentType, size: bytes.byteLength };',
+      "}",
+      "",
+      "/** Every `File` key at `paths` of a wire value. */",
+      "function keysAt(paths: readonly (readonly string[])[], wire: unknown): Set<string> {",
+      "  const out = new Set<string>();",
+      "  const walk = (value: unknown, path: readonly string[]): void => {",
+      "    if (Array.isArray(value)) {",
+      "      for (const item of value) walk(item, path);",
+      "      return;",
+      "    }",
+      '    if (typeof value !== "object" || value === null) return;',
+      "    const [head, ...tail] = path;",
+      "    if (head !== undefined) walk((value as Record<string, unknown>)[head], tail);",
+      '    else if (typeof (value as { key?: unknown }).key === "string") out.add((value as { key: string }).key);',
+      "  };",
+      "  for (const path of paths) walk(wire, path);",
+      "  return out;",
+      "}",
+      "",
+      "/** Refuse a save that brings in a key the writer's tenant did not upload, or",
+      " *  one naming no object.  A key the stored row holds is kept.  Outside a",
+      " *  request, and for the system principal, there is no caller to hold. */",
+      "async function assertAttachable(",
+      "  paths: readonly (readonly string[])[],",
+      "  wire: unknown,",
+      "  stored: () => Promise<unknown>,",
+      "): Promise<void> {",
+      "  if (requestContext() === undefined) return;",
+      ...(o.authRequired ? ["  if (principal()?.isSystem) return;"] : []),
+      "  const keys = keysAt(paths, wire);",
+      "  if (keys.size === 0) return;",
+      "  const held = keysAt(paths, await stored());",
+      "  for (const key of keys) {",
+      "    if (held.has(key)) continue;",
+      `    if (!mintedFor(key, false) || !(await ${get}(key))) {`,
+      '      throw new DomainError("a file must be one uploaded by your own organization");',
+      "    }",
+      "  }",
+      "}",
+      "",
+      "const holders = [",
+      ...holderBlocks,
+      "];",
+      "",
+      "/** The stored object `key`, for a caller entitled to it; else null, the",
+      " *  same answer as for a key that names nothing. */",
+      `export async function downloadFile(db: ${dbType}, events: ${events}, key: string) {`,
+      "  if (!/^[A-Za-z0-9~-]+$/.test(key)) return null;",
+      "  const pattern = `%${key}%`;",
+      "  let held = false;",
+      "  for (const holder of holders) {",
+      "    for (const id of await holder.candidates(db, pattern)) {",
+      "      held = true;",
+      "      const wire = await holder.visible(db, events, id);",
+      `      if (wire !== null && keysAt(holder.paths, wire).has(key)) return await ${get}(key);`,
+      "    }",
+      "  }",
+      `  return !held && mintedFor(key, true) ? await ${get}(key) : null;`,
+      "}",
+      "",
+      ...guards,
+    ) + "\n"
+  );
+}
