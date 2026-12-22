@@ -721,14 +721,20 @@ export function instanceReadTargets(
 ): readonly { readonly workflow: Workflow; readonly key: Property }[] {
   const out: { workflow: Workflow; key: Property }[] = [];
   for (const workflow of (ctx.members ?? []).filter(isWorkflow)) {
-    const ids = workflow.members.filter(isProperty).filter((p) => p.type && isIdTypeRef(p.type));
+    const ids = workflow.members.filter(isProperty).filter((p) => p.type && isCorrelationCandidate(p));
     if (ids.length === 1) out.push({ workflow, key: ids[0]! });
   }
   return out;
 }
 
-function isIdTypeRef(t: TypeRef): boolean {
-  return t.base.$type === "IdType" && !t.array && (t.alternatives ?? []).length === 0;
+/** A state field that can key a workflow's instances: exactly `X id`.  An
+ *  optional one lowers to `optional`, not `id`, so phase ⑦'s correlation rule
+ *  (`workflow-checks.ts`) does not count it, and neither does the scaffold. */
+export function isCorrelationCandidate(p: Property): boolean {
+  const t = p.type;
+  return (
+    t.base.$type === "IdType" && !t.array && !t.optional && (t.alternatives ?? []).length === 0
+  );
 }
 
 /** `<W>Instance` — the record a workflow instance is answered as: the

@@ -63,6 +63,7 @@ import {
   historyHandlerName,
   instanceGetHandlerName,
   instanceListHandlerName,
+  isCorrelationCandidate,
 } from "./_handlers-shared.js";
 
 // Model-derived WORDS — a type's name, a field's label, an operation's name —
@@ -1189,9 +1190,7 @@ function valueObjectTarget(type: TypeRef): ValueObject | undefined {
  *  `undefined` when absent/ambiguous (no persisted instance, matching the
  *  enrichment gate). */
 function workflowCorrelation(wf: Workflow): Property | undefined {
-  const idProps = propertiesOf(wf.members).filter(
-    (p) => p.type.base.$type === "IdType" && !p.type.array,
-  );
+  const idProps = propertiesOf(wf.members).filter(isCorrelationCandidate);
   return idProps.length === 1 ? idProps[0] : undefined;
 }
 
