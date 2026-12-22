@@ -72,9 +72,21 @@ system MaskedAudit {
       // A read that FILTERS on a masked field answers whether a guessed value
       // exists (200 vs 404) — so it inherits the mask as its read gate.
       criterion ByNationalId(nid: string) of Employee = this.nationalId == nid
+      // A read ORDERED by a masked field discloses it through row order, so it
+      // inherits the gate too — here through a call-site `sort:`, filtering on
+      // an unmasked field only.
+      criterion ByGrade(g: int) of Employee = this.grade == g
+      response Ranking { n: int }
+      query RankBySalary { grade: int }
+      queryHandler RankEmployees(q: RankBySalary): Ranking {
+        let ranked = Employees.all(ByGrade(q.grade), sort: [salary])
+        return Ranking { n: ranked.count }
+      }
     }
   }
-  api StaffApi has routes(of: People), getRoute(of: ByName), getRoute(of: ByNationalId)
+  api StaffApi has routes(of: People), getRoute(of: ByName), getRoute(of: ByNationalId) {
+    route GET "/ranking" send Staff.RankBySalary
+  }
   storage primary { type: postgres }
   resource staffState { for: Staff, kind: state, use: primary, index: [Employee.name, Employee.nationalId] }
   deployable d {
@@ -154,6 +166,9 @@ system MaskedAudit {
     // before the query runs — the right guess and the wrong one answer alike.
     expect(api.staff.getEmployeeByNationalId({ nid: "NID-1" })).toThrow(403)
     expect(api.staff.getEmployeeByNationalId({ nid: "NID-WRONG" })).toThrow(403)
+
+    // Ordering by a masked field is refused the same way, whatever the filter.
+    expect(api.staff.rankEmployees({ grade: 5 })).toThrow(403)
 
     // The WRITE side inherits the mask too: a caller who cannot read a masked
     // field cannot change it.  The gate is the mask predicate alone, never a

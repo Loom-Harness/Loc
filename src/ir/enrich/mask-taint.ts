@@ -20,8 +20,8 @@
 //     omits the key keeps the stored value and passes);
 //   - `applyMaskFindGates` / `applyMaskHandlerGates` / `applyMaskWorkflowGates`
 //     — a read whose predicate (its criterion / retrieval `where`, or a
-//     capability query-filter it runs under) reads a masked field would answer
-//     an existence oracle on the hidden value, so it inherits the mask
+//     capability query-filter it runs under) or `sort:` reads a masked field
+//     would answer an oracle on the hidden value, so it inherits the mask
 //     predicate as its `requires`.  A handler or workflow inherits the gates of
 //     every read its body makes, including the reads of the `reading` domain
 //     services it calls.
@@ -47,6 +47,7 @@ import type {
   QueryHandlerIR,
   RepositoryIR,
   RetrievalIR,
+  SortTermIR,
   StmtIR,
   TypeIR,
   WorkflowIR,
@@ -267,12 +268,14 @@ function carriedFilters(agg: MaskSource, stance: BypassStance | undefined): Expr
 
 /** The predicate a read of `agg` must inherit, or undefined: the conjunction
  *  of the mask predicates of every masked member its `where` (a find /
- *  criterion / retrieval predicate) or a capability filter it runs under
- *  reads. */
+ *  criterion / retrieval predicate), a capability filter it runs under, or its
+ *  `sort:` reads.  Ordering by a hidden value discloses it through row order as
+ *  surely as filtering on it does. */
 function readMaskOf(
   agg: MaskSource,
   where: ExprIR | undefined,
   stance: BypassStance | undefined,
+  sort?: readonly SortTermIR[],
 ): ExprIR | undefined {
   if (!carriesFieldMask(agg)) return undefined;
   const masks = allMaskPredicates(agg);
@@ -280,6 +283,10 @@ function readMaskOf(
   const reads: string[] = [];
   for (const pred of [where, ...carriedFilters(agg, stance)]) {
     for (const r of maskedReadsOf(pred, keys)) if (!reads.includes(r)) reads.push(r);
+  }
+  for (const term of sort ?? []) {
+    const head = term.path[0]!.name;
+    if (keys.has(head) && !reads.includes(head)) reads.push(head);
   }
   return conjoinPredicates(reads.map((r) => masks.get(r)!));
 }
@@ -440,7 +447,7 @@ export function applyMaskFindGates(
     if (!agg || !carriesFieldMask(agg)) return r;
     let changed = false;
     const finds = r.finds.map((f: FindIR) => {
-      const mask = readMaskOf(agg, f.filter, f);
+      const mask = readMaskOf(agg, f.filter, f, f.defaultSort);
       if (!mask || (f.requires && conjoins(f.requires, mask))) return f;
       changed = true;
       return { ...f, requires: withMask(f.requires, mask) };
@@ -490,17 +497,20 @@ function readScope(ctx: MaskScopeInput): ReadScope {
 function bodyReadMasks(
   statements: WorkflowStmtIR[],
   scope: ReadScope,
-): { agg: string; mask: ExprIR }[] {
-  const out: { agg: string; mask: ExprIR }[] = [];
+): { agg: string; mask: ExprIR; filtered: boolean }[] {
+  const out: { agg: string; mask: ExprIR; filtered: boolean }[] = [];
   const consider = (
     aggName: string,
     where: ExprIR | undefined,
     stance: BypassStance | undefined,
+    sort?: readonly SortTermIR[],
   ): void => {
     const agg = scope.aggregates.get(aggName);
     if (!agg) return;
-    const mask = readMaskOf(agg, where, stance);
-    if (mask) out.push({ agg: aggName, mask });
+    const mask = readMaskOf(agg, where, stance, sort);
+    if (mask) {
+      out.push({ agg: aggName, mask, filtered: readMaskOf(agg, where, stance) !== undefined });
+    }
   };
   const find = (repoName: string, method: string | undefined): FindIR | undefined =>
     method ? scope.repos.get(repoName)?.finds.find((f) => f.name === method) : undefined;
@@ -517,10 +527,10 @@ function bodyReadMasks(
       if (r.synthCriterion) consider(r.aggregate, criterionBody(r.synthCriterion), stance);
       else if (r.retrievalName) {
         const rt = scope.retrievals.get(r.retrievalName);
-        consider(r.aggregate, rt?.where, rt ?? stance);
+        consider(r.aggregate, rt?.where, rt ?? stance, rt?.sort);
       } else {
         const f = find(r.repo, r.method);
-        consider(r.aggregate, f?.filter, f ?? stance);
+        consider(r.aggregate, f?.filter, f ?? stance, f?.defaultSort);
       }
     } else if (e.callKind === "domain-service" && e.serviceRef) {
       const key = `${e.serviceRef.service}.${e.serviceRef.op}`;
@@ -539,19 +549,20 @@ function bodyReadMasks(
         if (n.synthCriterion) consider(n.aggName, criterionBody(n.synthCriterion), stance);
         else {
           const f = find(n.repoName, n.method);
-          consider(n.aggName, f?.filter, stance ?? f);
+          consider(n.aggName, f?.filter, stance ?? f, f?.defaultSort);
         }
       } else if (n.kind === "repo-run") {
-        if (n.synthCriterion) consider(n.aggName, criterionBody(n.synthCriterion), n);
-        else {
+        if (n.synthCriterion) {
+          consider(n.aggName, criterionBody(n.synthCriterion), n, n.synthSort);
+        } else {
           const rt = scope.retrievals.get(n.retrievalName);
-          consider(n.aggName, rt?.where, n.bypassAll || n.bypassCaps ? n : rt);
+          consider(n.aggName, rt?.where, n.bypassAll || n.bypassCaps ? n : rt, rt?.sort);
         }
       } else if (n.kind === "if-let" && n.op !== "bound") {
         const f = find(n.repoName, n.findMethod);
         const stance = n.bypassRead ?? f;
         consider(n.aggName, criterionBody(n.synthCriterion), stance);
-        consider(n.aggName, f?.filter, stance);
+        consider(n.aggName, f?.filter, stance, f?.defaultSort);
       }
     });
     walkWorkflowStmtExprsDeep(st, visitCall);
@@ -572,14 +583,14 @@ function withMaskReadGates(statements: WorkflowStmtIR[], scope: ReadScope): Work
     keys.add(exprKey(st.expr));
   }
   const gates: WorkflowStmtIR[] = [];
-  for (const { agg, mask } of masks) {
+  for (const { agg, mask, filtered } of masks) {
     const k = exprKey(mask);
     if (keys.has(k)) continue;
     keys.add(k);
     gates.push({
       kind: "requires",
       expr: structuredClone(mask),
-      source: `mask unless — the read filters ${agg} on a masked field`,
+      source: `mask unless — the read ${filtered ? "filters" : "orders"} ${agg} on a masked field`,
       readGateOf: agg,
     });
   }
