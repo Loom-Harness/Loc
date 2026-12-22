@@ -250,7 +250,7 @@ system Demo {
     expect(hits).toBe(2);
   });
 
-  it("softDeleteByDefault forwards the gate to every aggregate in the context", async () => {
+  it("softDelete forwards the gate to every aggregate in the context", async () => {
     const errs = await denyErrors(`
 system Demo {
   roles { manager }
@@ -261,7 +261,7 @@ system Demo {
   user { id: string role: string }
 
   subdomain Core {
-    context Projects has handlers, softDeleteByDefault(requires: Manager) {
+    context Projects has handlers, softDelete(requires: Manager) {
       ${MANAGER}
       aggregate Project { name: string }
       aggregate Note { text: string }

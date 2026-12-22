@@ -13,7 +13,7 @@ The stdlib ships three families:
 - **CRUDish** — `crud`.  Adds a generated `create(...)` factory,
   `update(...)` operation, and `destroy {}` terminator to an aggregate.
 - **Cross-cutting capabilities** — `softDelete` /
-  `softDeleteByDefault`.  Add soft-delete behaviour via
+  the context form of `softDelete`.  Add soft-delete behaviour via
   the [capability surface](capabilities.md).  (Audit is the builtin
   `capability auditable`, not a macro; see below.)
 
@@ -25,7 +25,7 @@ aggregate Order is auditable has crud {   // `is`: builtin capability; `has`: ma
   subject: string
 }
 
-context Sales has softDeleteByDefault {
+context Sales has softDelete {
   aggregate Order { subject: string }
 }
 
@@ -810,7 +810,7 @@ default gate — so the rule stays visible at the `with` call site, right
 where the members it guards come from.  The policy must be
 parameterless (the macro has no arguments to pass it); a parameterised
 one is refused at the call site.  `softDelete` takes the same
-`requires:` parameter, and `softDeleteByDefault` forwards it to every
+`requires:` parameter, and a context `softDelete` forwards it to every
 aggregate in the context.
 
 When the gate is missing, `loom.default-deny-ungated` names the macro
@@ -842,7 +842,7 @@ context Sales {
 }
 ```
 
-## `softDelete` / `softDeleteByDefault`
+## `softDelete`
 
 Capability group: `"softDeletable"`.  The **state + filter** ship as
 the builtin `capability softDeletable` (`isDeleted` + `deletedAt?` +
@@ -854,7 +854,7 @@ is a pure mixin, so compose them: `is softDeletable has softDelete`.
 |---|---|---|
 | `softDeletable` (builtin **capability**) | aggregate | `isDeleted: bool`, `deletedAt: datetime?`, and the `!this.isDeleted` read filter. **No operations.** |
 | `softDelete` (**macro**) | aggregate | The `softDelete()` and `restore()` mutations. **No state/filter** — pair it with the capability. |
-| `softDeleteByDefault` (**macro**) | context | Invokes `softDelete` on every child aggregate. |
+| `softDelete` (**macro**) | context | Applies `is softDeletable` to the context and `has softDelete` to every aggregate in it. |
 
 The filter is a *context-level* concern carried by the builtin
 capability; the operations are *per-aggregate* (added by `softDelete`).
@@ -907,7 +907,7 @@ under `enforcement: denyByDefault`:
 aggregate Order is softDeletable has softDelete(requires: RecordsManager) { … }
 
 // or once for the whole context:
-context Sales has softDeleteByDefault(requires: RecordsManager) { … }
+context Sales has softDelete(requires: RecordsManager) { … }
 ```
 
 ## `sharing` — row sharing, emitted beside the aggregate

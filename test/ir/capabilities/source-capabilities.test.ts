@@ -191,10 +191,10 @@ describe("context-level filter propagation", () => {
 });
 
 describe("macro-call composition: `*ByDefault` context macros", () => {
-  it("`has softDeleteByDefault` fans state + filter + ops across every aggregate", async () => {
+  it("`has softDelete` fans state + filter + ops across every aggregate", async () => {
     const ir = await buildHostedModel(`
       system Demo {
-        subdomain M { context C has softDeleteByDefault {
+        subdomain M { context C has softDelete {
           aggregate Order { subject: string }
           aggregate Customer { name: string }
         }}
@@ -214,10 +214,10 @@ describe("macro-call composition: `*ByDefault` context macros", () => {
     }
   });
 
-  it("`softDeleteByDefault` matches explicit `is softDeletable, has softDelete` per aggregate", async () => {
+  it("`softDelete` matches explicit `is softDeletable, has softDelete` per aggregate", async () => {
     const byDefault = await buildHostedModel(`
       system Demo {
-        subdomain M { context C has softDeleteByDefault {
+        subdomain M { context C has softDelete {
           aggregate Order { subject: string }
         }}
       }

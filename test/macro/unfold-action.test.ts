@@ -187,13 +187,13 @@ system Demo {
     expect(reparse.diagnostics.filter((d) => d.severity === 1)).toEqual([]);
   });
 
-  it("unfolds `has softDeleteByDefault` one level into capability + child ops macros", async () => {
+  it("unfolds `has softDelete` one level into capability + child ops macros", async () => {
     // The composer emits a typed `is softDeletable` on the context (which
     // fans the capability — state + filter — to every aggregate) and a child
     // `has softDelete` ops macro on each aggregate.  Unfold is one-level: those
     // calls appear rather than their fully-expanded contributions.
     const source = `
-context Sales has softDeleteByDefault {
+context Sales has softDelete {
   aggregate Order {
     subject: string
   }
@@ -202,8 +202,8 @@ context Sales has softDeleteByDefault {
   }
 }
 `;
-    const unfolded = await unfold(source, "softDeleteByDefault");
-    expect(unfolded).not.toMatch(/has softDeleteByDefault/);
+    const unfolded = await unfold(source, "softDelete");
+    expect(unfolded).not.toMatch(/context Sales[^{]*has softDelete/);
     // Typed capability application on the context:
     expect(unfolded).toMatch(/is softDeletable/);
     // Child ops macro on each aggregate:
@@ -218,17 +218,17 @@ context Sales has softDeleteByDefault {
   });
 
   it("unfold one level can be applied recursively to reach raw source", async () => {
-    // softDeleteByDefault → `is softDeletable` (context) + `with
+    // softDelete → `is softDeletable` (context) + `with
     // softDelete` (each aggregate); then unfold the aggregate's `softDelete` →
     // the operations materialize as source.
     const source = `
-context Sales has softDeleteByDefault {
+context Sales has softDelete {
   aggregate Order {
     subject: string
   }
 }
 `;
-    let result = await unfold(source, "softDeleteByDefault");
+    let result = await unfold(source, "softDelete");
     expect(result).toMatch(/aggregate Order has softDelete/);
     result = await unfold(result, "softDelete");
     // After the second unfold, the operations materialize on the aggregate:
