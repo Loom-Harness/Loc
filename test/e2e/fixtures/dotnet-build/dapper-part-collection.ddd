@@ -38,3 +38,8 @@ system DapperPartCollection {
     port: 8080
   }
 }
+
+language Domain {
+  term Order { plural: Orders }
+  term LineItem { plural: LineItems }
+}

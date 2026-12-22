@@ -14,6 +14,7 @@ export const segments = [
   "e2e",
   "test",
   "requirement",
+  "language",
   "expect",
   "matcher",
   "tothrow",
@@ -178,6 +179,13 @@ export const messages = {
   // cycle.  The menus are DERIVED from the same sets the checks test against.
   "loom.requirement-property-unknown": (p: { name: unknown; known: unknown }) =>
     `Unknown requirement property '${p.name}'; expected one of ${p.known}.`,
+  // The `language { term … }` dictionary (src/language/validators/traceability.ts).
+  "loom.language-term-property-unknown": (p: { name: unknown; known: unknown }) =>
+    `Unknown term property '${p.name}'; expected one of ${p.known}.`,
+  "loom.language-term-duplicate": (p: { name: unknown }) =>
+    `Term '${p.name}' is declared more than once in the language dictionary.`,
+  "loom.language-term-value-invalid": (p: { name: unknown }) =>
+    `Term property '${p.name}' must be ${p.name === "plural" ? "a bare name such as People" : "a string"}.`,
   "loom.requirement-property-duplicate": (p: { name: unknown }) =>
     `Duplicate requirement property '${p.name}'.`,
   "loom.requirement-type-invalid": (p: { known: unknown }) =>

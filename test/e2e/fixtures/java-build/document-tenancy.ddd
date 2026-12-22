@@ -44,3 +44,7 @@ system JavaDocTenancy {
     auth: required
   }
 }
+
+language Domain {
+  term Account { plural: Accounts }
+}

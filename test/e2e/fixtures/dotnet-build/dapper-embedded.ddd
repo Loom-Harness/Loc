@@ -49,3 +49,9 @@ system DapperEmbedded {
     port: 8080
   }
 }
+
+language Domain {
+  term Cart { plural: Carts }
+  term CartLine { plural: CartLines }
+  term Coupon { plural: Coupons }
+}

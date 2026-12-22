@@ -33,3 +33,11 @@ system Wallet {
     serves: CoreApi
 }
 }
+
+language Domain {
+  term PaymentMethod { plural: PaymentMethods }
+  term CreditCard { plural: CreditCards }
+  term Charge { plural: Charges }
+  term Split { plural: Splits }
+  term BankAccount { plural: BankAccounts }
+}

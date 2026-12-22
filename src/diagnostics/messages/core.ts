@@ -521,6 +521,10 @@ export const messages = {
   }) =>
     `'${p.key}' is not a clause of \`storage ${p.storage}\` (it takes ${p.clauses}) — ` +
     `vendor settings go inside its config map: \`config: { ${p.key}: … }\`.`,
+  "loom.parse-error#channel-tenant": (p: { channel: unknown }) =>
+    `\`channel ${p.channel}\` takes no 'tenant' clause — a channel is a topic and names no tenant: ` +
+    `an event's org comes from the frame that emits it.  To emit into another org, write ` +
+    `\`with organizationContext.org = x { emit … }\`.`,
   "loom.parse-error#misplaced-declaration": (p: {
     keyword: unknown;
     where: unknown;

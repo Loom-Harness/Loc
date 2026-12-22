@@ -2956,6 +2956,13 @@ system P {
   deployable api { platform: node contexts: [C] dataSources: [st] serves: Api port: 3000 }
   deployable app { platform: web design: mantine targets: api ui: WebApp { C: api } port: 3001 }
 }`,
+  "loom.language-term-duplicate": requirements(
+    "language L { term Thing { plural: Things } term Thing { plural: Thingz } }",
+  ),
+  "loom.language-term-property-unknown": requirements("language L { term Thing { avoid: Item } }"),
+  "loom.language-term-value-invalid": requirements(
+    'language L { term Thing { plural: "Things" } }',
+  ),
   "loom.let-type-mismatch": orderOps('operation bad() { let n: int = "x" }'),
   // A locator matcher (`toHaveText` / `toHaveCount` / `toBeVisible`) reads a
   // DOM node, so its receiver has to be a field read on a row the test has on
@@ -4045,6 +4052,26 @@ system KeyAssign {
     }
   } }
 }`,
+  // A projection's key is how a row is addressed, so it cannot be masked.
+  "loom.projection-mask-invalid": `
+system S {
+  roles { admin }
+  user { id: string  tenantId: string  role: string }
+  subdomain M {
+    context C has handlers {
+      aggregate P has crud { name: string  operation go() { emit Went { p: this.id } } }
+      event Went { p: P id }
+      projection Seen keyed by p {
+        p: P id mask unless currentUser.role == admin
+        on(w: Went) { p := w.p }
+      }
+    }
+  }
+  storage pg { type: postgres }
+  resource st { for: C, kind: state, use: pg }
+  deployable api { platform: node contexts: [C] dataSources: [st] port: 8080 auth: required   serves: none
+}
+}`,
   // A sum of a Money amount that no group-by key splits by currency.
   "loom.projection-money-sum-mixed-currency":
     repoOnly(`    aggregate Bill has crud { amount: Money }
@@ -4117,6 +4144,24 @@ system P {
   "loom.provenanced-backend-unsupported": repoOnly(`    aggregate Order has crud {
       total: int provenanced
     }`),
+  // A provenanced field written from a masked value answers that value, and its
+  // lineage inputs, to every reader of the field.
+  "loom.provenanced-mask-leak": `
+system S {
+  roles { hr }
+  user { id: string  role: string }
+  subdomain M { context C has handlers {
+    aggregate P has crud {
+      salary: money mask unless currentUser.role == hr
+      cost: money provenanced immutable
+      operation estimate(months: int) { cost := salary * months }
+    }
+  } }
+  storage pg { type: postgres }
+  resource st { for: C, kind: state, use: pg }
+  deployable api { platform: node contexts: [C] dataSources: [st] port: 8080 auth: required   serves: none
+}
+}`,
   // `provenanced` on an entity part's field: lineage lives on the root only.
   "loom.provenanced-part-field": `
 system S {
@@ -5733,6 +5778,25 @@ system S {
   "loom.throw-kind-outside-tothrow": throwKindProbe({
     unitBody: `          expect(wo.reference).toBe(invariant)`,
   }),
+  // A timer fires with no org, so its tick must carry none.
+  "loom.timer-event-org": `
+system TimerOrg {
+  user { id: guid  tenantId: string }
+  subdomain Ops {
+    tenancy using Organization
+    context Jobs has handlers {
+      aggregate Sweep { runId: string }
+      event SweepTick is tenantOwned { sweep: Sweep id, at: datetime }
+      workflow sweepRun {
+        sweep: Sweep id
+        create(t: SweepTick) by t.sweep { }
+      }
+      aggregate Organization has crud { name: string }
+      policy { write Organization requires currentUser.isSystem }
+    }
+  }
+  timerSource nightly { for: SweepTick, cron: "0 3 * * *" }
+}`,
   // Ruling D1 — a timer tick has no tenant, so a tenant-scoped read from its
   // reactor must say `ignoring tenantOwned`.
   "loom.timer-tenant-read": `
@@ -5742,7 +5806,7 @@ system TimerTenant {
     tenancy using Organization
     context Jobs has handlers {
       aggregate Sweep { runId: string }
-      event SweepTick is tenantOwned { sweep: Sweep id, at: datetime }
+      event SweepTick { sweep: Sweep id, at: datetime }
       aggregate Job is tenantOwned has crud {
         code: string
         done: bool
@@ -6731,6 +6795,10 @@ system S {
         let c = Claim.create(reference: reference)
       }
     }`),
+  // A `remove` is the aggregate's destroy; an aggregate with none has no delete.
+  "loom.workflow-remove-without-destroy": repoOnly(`    aggregate Basket { code: string }
+    workflow Drop { create(id: Basket id) { let b = Basket.get(id)  Basket.remove(b) } }
+   `),
   // An `eventSourced` workflow's create may only `emit` — no state for a
   // result to read, and the event-sourced route has no result path.
   "loom.workflow-return-event-sourced": workflowResult(
@@ -6820,6 +6888,27 @@ system S {
     false,
     " transactional",
   ),
+  // A workflow's instance reads apply no field mask.
+  "loom.workflow-state-mask": `
+system S {
+  roles { admin }
+  user { id: string  tenantId: string  role: string }
+  subdomain M {
+    context C has handlers {
+      aggregate P has crud { name: string  operation go() { emit Went { p: this.id } } }
+      event Went { p: P id }
+      workflow W {
+        p: P id
+        note: int mask unless currentUser.role == admin
+        create(w: Went) by w.p { note := 1 }
+      }
+    }
+  }
+  storage pg { type: postgres }
+  resource st { for: C, kind: state, use: pg }
+  deployable api { platform: node contexts: [C] dataSources: [st] port: 8080 auth: required   serves: none
+}
+}`,
   "loom.workflow-step-cross-storage": sendModel(
     `send Billing.Charge { amount: 1 }`,
     true,
