@@ -100,9 +100,28 @@ system ExternHandlerContracts {
     expect(api.sales.asEnum("s")).toThrow(501)
     expect(api.sales.asId("s")).toThrow(501)
     expect(api.sales.asProjection("s")).toThrow(501)
+    expect(api.sales.asPaged("s")).toThrow(501)
+    expect(api.sales.asPagedPayload("s")).toThrow(501)
+    expect(api.sales.asOptional("s")).toThrow(501)
+    expect(api.sales.asString("s")).toThrow(501)
+    expect(api.sales.asMoney("s")).toThrow(501)
+    expect(api.sales.asDatetime("s")).toThrow(501)
+    expect(api.sales.asInts("s")).toThrow(501)
+    expect(api.sales.asProjections("s")).toThrow(501)
+    expect(api.sales.nothing("s", "Low", { amount: "5.00", at: "2026-01-02T03:04:05Z" }, "00000000-0000-4000-8000-000000000001")).toThrow(501)
+    expect(api.sales.byRecord({ sku: "s", level: "High", price: { amount: "5.00", at: "2026-01-02T03:04:05Z" } })).toThrow(501)
+    expect(api.sales.asOrderResult("s", "5.00", "2026-01-02T03:04:05Z")).toThrow(501)
   }
 
   test e2e "a body declaring narrower types than the model hands it still runs" against d {
     expect(api.sales.recount("s", 2)).toBe("recounted:s")
+  }
+
+  test e2e "the context's own routes stand beside the hand-written handlers" against d {
+    let o = api.orders.create({ ref: "R-1" })
+    expect(api.orders.getById(o).ref).toBe("R-1")
+    expect(api.orders.all().total).toBe(1)
+    expect(api.orders.ship(o)).toThrow(501)
+    expect(api.totals.list().count()).toBe(0)
   }
 }
