@@ -659,7 +659,7 @@ function printUiApiParam(node: UiApiParam): string {
 }
 
 function printUiChannelParam(node: import("../generated/ast.js").UiChannelParam): string {
-  return `channel ${node.name}: ${node.context.$refText}.${node.channel.$refText}`;
+  return `channel ${node.name}: ${node.context}.${node.channel}`;
 }
 
 function printUiFunction(node: import("../generated/ast.js").UiFunction): string {
@@ -668,7 +668,7 @@ function printUiFunction(node: import("../generated/ast.js").UiFunction): string
 }
 
 function printUiNotification(node: import("../generated/ast.js").UiNotification): string {
-  return block(`on ${node.param.$refText}.${node.event.$refText}(${node.bind})`, () =>
+  return block(`on ${node.context.$refText}.${node.event.$refText}(${node.bind})`, () =>
     node.body.map(printStmt),
   );
 }
