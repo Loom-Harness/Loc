@@ -103,8 +103,7 @@ export const messages = {
 
   // --- the M-T9.56 drain of `statements.ts` -------------------------------
   // The three "modifier on a PRIVATE operation" warnings.  They stay three
-  // codes because each names a different thing the private operation loses;
-  // the shared half ("no HTTP entry point") is the reason, not the rule.
+  // codes because each names a different thing the private operation loses; the shared half ("no HTTP entry point") is the reason, not the rule.
   "loom.audited-private-operation": (p: { name: unknown }) =>
     `'audited' has no effect on private operation '${p.name}' — it has no HTTP entry point, so no audit record is produced.`,
   "loom.requires-private-operation": (p: { name: unknown }) =>
