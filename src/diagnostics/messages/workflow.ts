@@ -512,6 +512,8 @@ export const messages = {
     `${p.owner}: \`send ${p.record}\` from deployable '${p.deployable}': '${p.deployable}' does not host context '${p.context}', and a command never crosses deployables.  Ask the deployable that hosts '${p.context}' through its api (a \`resource … kind: api\` call inside a reaction), or tell it through an event it listens to.`,
   "loom.workflow-unrecognised-statement": (p: { name: unknown }) =>
     `workflow '${p.name}': statement isn't a recognised workflow form.  Allowed: precondition, let (factory / repo / scalar), name.op(args), emit, own-state assignment ('field := value').`,
+  "loom.workflow-changes-aggregate": (p: { workflow: unknown; body: unknown; change: unknown }) =>
+    `workflow '${p.workflow}' ${p.body}: '${p.change}' changes an aggregate in the workflow's own body.  A workflow changes aggregates only through commands: move the change into a 'commandHandler' and 'send' its command.`,
   "loom.workflow-send-isolation": (p: {
     owner: unknown;
     record: unknown;

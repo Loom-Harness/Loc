@@ -196,6 +196,7 @@ import { validateUnusedLets } from "./checks/unused-let-checks.js";
 import { validateUpdateGateSuggestions } from "./checks/update-gate-suggestion-checks.js";
 import { validateValueObjectNoRequiredField } from "./checks/valueobject-no-required-field-checks.js";
 import { validateWithOrg } from "./checks/with-org-checks.js";
+import { validateWorkflowChanges } from "./checks/workflow-changes-checks.js";
 import {
   validateEventChannelAmbiguous,
   validateHandlerCollectionLets,
@@ -572,6 +573,7 @@ export function validateLoomModel(
   validateApiHttpStatuses(loom, diags);
   validateDeployableOrigins(loom, diags);
   validateWorkflowSends(loom, diags);
+  for (const ctx of allContexts(loom)) validateWorkflowChanges(ctx, diags);
   validateVariantMatch(loom, diags);
   // A find's `X or NotFound` / `X option` (and an `or`-returning operation's
   // result) must be discriminated by a variant `match` before it is read
