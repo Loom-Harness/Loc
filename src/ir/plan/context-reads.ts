@@ -25,7 +25,7 @@ export interface SendingBody {
   readonly statements: readonly WorkflowStmtIR[];
 }
 
-export function sendingBodies(ctx: BoundedContextIR): SendingBody[] {
+function sendingBodies(ctx: BoundedContextIR): SendingBody[] {
   return [
     ...[...ctx.commandHandlers, ...(ctx.queryHandlers ?? [])].map((h) => ({
       context: ctx.name,
@@ -48,7 +48,7 @@ export function isQuerySend(send: SendIR, contexts: readonly BoundedContextIR[])
 }
 
 /** The query sends of one body. */
-export function querySendsIn(
+function querySendsIn(
   statements: readonly WorkflowStmtIR[],
   contexts: readonly BoundedContextIR[],
 ): SendIR[] {
