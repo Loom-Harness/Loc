@@ -494,7 +494,7 @@ describe("the attack sweep", () => {
       notReachedAtMost: Record<string, number>;
       gaps: { what: string; why: string }[];
     };
-    expect(known.leaks.length).toBe(32);
+    expect(known.leaks.length).toBe(28);
     expect(known.declared.length).toBe(8);
     expect(known.notReachedAtMost).toEqual({
       "no row": 43,

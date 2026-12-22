@@ -36,11 +36,6 @@
       "issue": "#7886"
     },
     {
-      "app": "read-gates/d",
-      "finding": "gate stream Order GET /api/realtime/events",
-      "issue": "#7890"
-    },
-    {
       "app": "inline-create-gate/d",
       "finding": "gate write Badge POST /api/workflows/badging",
       "issue": "#7891"
@@ -109,21 +104,6 @@
       "app": "masked-exits/d",
       "finding": "mask read Emp.pay POST /api/workflows/answer_pay",
       "issue": "#7841"
-    },
-    {
-      "app": "service-operation-gate/d",
-      "finding": "gate write Badge POST /api/retitle-now",
-      "issue": "#7898"
-    },
-    {
-      "app": "service-operation-gate/d",
-      "finding": "gate write Badge POST /api/workflows/retitling",
-      "issue": "#7898"
-    },
-    {
-      "app": "service-operation-gate/d",
-      "finding": "gate write Pin POST /api/repin-now",
-      "issue": "#7898"
     },
     {
       "app": "uploaded-files/d",
@@ -207,6 +187,10 @@
     {
       "model": "provenance-inputs",
       "code": "loom.provenanced-mask-leak"
+    },
+    {
+      "model": "service-operation-gate",
+      "code": "loom.domain-service-gated-operation"
     }
   ],
   "notReachedAtMost": {
