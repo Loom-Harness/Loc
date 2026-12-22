@@ -1707,6 +1707,7 @@ export function generateTypeScriptForContexts(
         system.sys,
         delivery,
         (p) => databaseOfContext(owningContextOf((c) => c.projections, p.name)),
+        chPlan.runsBrokerConsumer,
       ),
     );
   }
@@ -3336,8 +3337,8 @@ function renderProjectBootTs(cfg: ProjectEntryConfig): string {
   // Every dispatcher boot builds folds the projections on the way through, as
   // `createApp`'s default chain does: an event reaching the in-process
   // dispatcher by the relay, a broker consumer or the scheduler folds too.
-  const folding = (inner: string, handle = "db"): string =>
-    projectionTeeEmitted ? `${T.projectionTee}(${handle}, ${inner})` : inner;
+  const folding = (inner: string, handle = "db", options = ""): string =>
+    projectionTeeEmitted ? `${T.projectionTee}(${handle}, ${inner}${options})` : inner;
   // The in-process chain over one database handle: the relay builds it over
   // the transaction each delivery row runs in.
   const inProcessChain = (handle: string): string =>
@@ -3363,8 +3364,22 @@ function renderProjectBootTs(cfg: ProjectEntryConfig): string {
   // The shared instance is declared only where something reads it: the
   // request path without a twin, the broker consumers, the timers, or the
   // mikroorm relay (the drizzle relay builds its own chain per handle).
+  // A consumed message whose fold failed is retried and parked, so the broker
+  // consumer's instance lets the failure through (the request path isolates it).
+  const consumerTwin = hasChannelConsumers && projectionTeeEmitted;
+  const consumerEventsVar = consumerTwin ? "consumedEvents" : "inProcessEvents";
   const readsInProcessEvents =
-    !withInProcess || hasChannelConsumers || hasTimers || (outboxRelay && usingMikro);
+    !withInProcess ||
+    (hasChannelConsumers && !consumerTwin) ||
+    hasTimers ||
+    (outboxRelay && usingMikro);
+  const sharedExpr = (options = ""): string => {
+    const base = withInProcess
+      ? `${T.createInProcessDispatcher}(db)`
+      : `${T.NoopDomainEventDispatcher}`;
+    const folded = folding(base, "db", options);
+    return hasRealtime ? `${T.realtimeTee}(${folded})` : folded;
+  };
   const wiring = !needsDispatcher
     ? "const app = createApp(db);\n"
     : `${
@@ -3378,17 +3393,13 @@ function renderProjectBootTs(cfg: ProjectEntryConfig): string {
           : `// In-process event dispatcher — shared with the timer scheduler
 // (scheduling.md): tick events dispatch through the same routing sagas use.
 `
-      }${readsInProcessEvents ? "const inProcessEvents = " : ""}${
-        !readsInProcessEvents
-          ? ""
-          : withInProcess
-            ? hasRealtime
-              ? `${T.realtimeTee}(${folding(`${T.createInProcessDispatcher}(db)`)})`
-              : folding(`${T.createInProcessDispatcher}(db)`)
-            : hasRealtime
-              ? `${T.realtimeTee}(${folding(`${T.NoopDomainEventDispatcher}`)})`
-              : folding(`${T.NoopDomainEventDispatcher}`)
-      }${readsInProcessEvents ? ";\n" : ""}${
+      }${readsInProcessEvents ? `const inProcessEvents = ${sharedExpr()};\n` : ""}${
+        consumerTwin
+          ? `// The broker consumer's instance: a failing fold fails the delivery.
+const consumedEvents = ${sharedExpr(", { propagateFailures: true }")};
+`
+          : ""
+      }${
         withInProcess
           ? `// The request path's twin (workflow.md § Reactor failures): its reactors
 // run after the command committed, so a reactor failure is retried, then
@@ -3436,7 +3447,7 @@ ${
       // opens — and /ready answers 200 — only once every binding is
       // subscribed.  An envelope published into the gap is dropped by the
       // broker on an ephemeral channel and never redelivered.
-      `const stopChannelConsumers = await ${T.startChannelConsumers}(channelTransports, inProcessEvents);\n`
+      `const stopChannelConsumers = await ${T.startChannelConsumers}(channelTransports, ${consumerEventsVar});\n`
     : ""
 }${
   outboxRelay
