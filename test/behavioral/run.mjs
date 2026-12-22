@@ -54,6 +54,7 @@ import { runApiCallStepChecks } from "./api-call-steps.mjs";
 import { runWorkflowReactionChecks } from "./workflow-reactions.mjs";
 import { runCrossDatabaseSendChecks } from "./cross-database-sends.mjs";
 import { runMaskResultChecks } from "./mask-results.mjs";
+import { runRequestDedupeChecks } from "./request-dedupe.mjs";
 import { coverageProblems, parseShard, partition, shardOf } from "./shard.mjs";
 
 // The generated reset seam is opt-in and token-gated (H-30, src/util/test-reset.ts);
@@ -697,6 +698,18 @@ if (runsCheck("cross-database-sends")) {
 if (runsCheck("mask-results")) {
   process.stdout.write("\n▶ mask-results\n");
   const checks = await runMaskResultChecks();
+  for (const c of checks) {
+    process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
+    if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);
+  }
+  if (checks.length === 0 || checks.some((c) => !c.ok)) deliveryFailed = 1;
+}
+
+// The request-dedupe checks (request-dedupe.mjs): a request repeated with its
+// key, which a `test e2e` block cannot send.
+if (runsCheck("request-dedupe")) {
+  process.stdout.write("\n▶ request-dedupe\n");
+  const checks = await runRequestDedupeChecks();
   for (const c of checks) {
     process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
     if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);

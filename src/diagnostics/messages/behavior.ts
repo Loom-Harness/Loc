@@ -439,6 +439,24 @@ export const messages = {
     `parameter, state / derived value, lambda binding, or a declared api handle ` +
     `(\`api <Handle>: <Api>\`). Declare the handle, or fix the reference.`,
 
+  "loom.method-call-unresolved-receiver#handle-member": (p: {
+    receiver: unknown;
+    member: unknown;
+    name: unknown;
+    bad: unknown;
+  }) =>
+    `method call \`${p.receiver}.${p.member}(…)\` reads '${p.bad}' off the api handle ` +
+    `'${p.name}', which names no aggregate, projection or workflow. Check the spelling.`,
+  "loom.method-call-unresolved-receiver#workflow-off-handle": (p: {
+    receiver: unknown;
+    member: unknown;
+    name: unknown;
+    bad: unknown;
+  }) =>
+    `method call \`${p.receiver}.${p.member}(…)\` reads the workflow '${p.bad}' ` +
+    `straight off the api handle '${p.name}'. A workflow is reached through \`workflows\`: ` +
+    `write \`${p.name}.workflows.${p.bad}.${p.member}(…)\`.`,
+
   // ----------------------------------------------------------------------
   // src/ir/validate/checks/workflow-checks.ts
   // ----------------------------------------------------------------------
