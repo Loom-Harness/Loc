@@ -27,6 +27,7 @@ import {
 } from "../../../util/post-freeze-constructs.js";
 import { QUEUE_STATS_VERB } from "../../../util/queue-stats.js";
 import { builtinNamesIn, withBuiltinsWhereLive } from "../../enrich/builtin-hosting.js";
+import { carriesFieldMask } from "../../enrich/mask-taint.js";
 import { switchLeavesHomeOrg } from "../../plan/access-record.js";
 import { operationCrossOrgEmits } from "../../plan/cross-org-emit.js";
 import {
@@ -55,6 +56,7 @@ import {
 import { scopedReferences } from "../../plan/ref-scope.js";
 import { mergePatchArgs, requestSlotOf } from "../../plan/request-slot.js";
 import { resolveRoute, routeContext, routedStart } from "../../plan/route-handler.js";
+import { rowRuledEvents } from "../../plan/row-ruled-events.js";
 import { storedEventNames } from "../../plan/stored-events.js";
 import { readsAfterDelete } from "../../plan/workflow-own-reads.js";
 import { sendsIn } from "../../plan/workflow-sends.js";
@@ -67,6 +69,7 @@ import type {
   UiIR,
 } from "../../types/loom-ir.js";
 import { bytesType } from "../../util/bytes-type.js";
+import { realtimeEventTypes } from "../../util/channels.js";
 import { contextDatabase, databasesOf } from "../../util/databases.js";
 import { answersPerArm, type EntryResult, entryResult } from "../../util/entry-result.js";
 import { forEachContextExpr, forEachUiExpr } from "../../util/model-exprs.js";
@@ -206,6 +209,15 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
           })),
       ),
     ],
+  },
+  "realtime:rowRuledNotice@channel": {
+    label: "a browser notice for a row-ruled source's event (a broadcast channel carries it)",
+    backend: (ctx) => {
+      const carried = realtimeEventTypes(ctx);
+      return [...rowRuledEvents(ctx).keys()]
+        .filter((name) => carried.has(name))
+        .map((name) => ({ what: `'${ctx.name}.${name}'`, source: `${ctx.name}/${name}` }));
+    },
   },
   "default:storedEvent@replay": {
     label: "a default on a stored event's field",
@@ -444,6 +456,25 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
         });
       }
       return uses;
+    },
+  },
+  "read:maskedSource@projection": {
+    label: "a projection over a masked aggregate",
+    backend: (ctx, sys) => {
+      const contexts = sys.subdomains.flatMap((sd) => sd.contexts);
+      return (ctx.projections ?? []).flatMap((p) =>
+        gatheredRead(p, ctx, { contexts }).some(
+          (r) => r.role === "from" && carriesFieldMask(r.aggregate),
+        )
+          ? [
+              {
+                what: `projection '${ctx.name}.${p.name}'`,
+                source: `${ctx.name}/projection/${p.name}`,
+                origin: p.origin,
+              },
+            ]
+          : [],
+      );
     },
   },
   "mask:projectionRow@projection": {
