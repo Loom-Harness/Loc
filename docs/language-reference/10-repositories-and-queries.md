@@ -8,7 +8,7 @@ All multi-backend examples below are generated from one scratch `system` (`Catal
 
 ## Reads go through the aggregate
 
-An aggregate is read through its own name: `Order.get(id)`, `Order.all()`, `Order.getBy(code: c)`. There is no `repository` declaration to write; a `repository … for …` is refused (`loom.removed-repository`). Every concrete aggregate has the read contract, and the contract verbs (`get`, `find`, `getBy`, `findBy`, `all`, `remove`, `history`, `events`) are reserved as static names on it, so an operation or `create` cannot take one (`loom.reserved-aggregate-verb`). An abstract base is read through its subtypes, and a built-in aggregate reads the same way (`DeadLetter.all()`). Every read is one of the contract verbs (`src/util/repository-contract.ts`):
+An aggregate is read through its own name: `Order.get(id)`, `Order.all()`, `Order.getBy(code: c)`. There is no `repository` declaration to write; a `repository … for …` is refused (`loom.removed-repository`). Every concrete aggregate has the read contract, and the contract verbs (`get`, `find`, `getBy`, `findBy`, `all`, `remove`, `history`, `events`) are reserved as static names on it, so a `create` cannot take one (`loom.reserved-aggregate-verb`); an instance `operation` may, as `operation find()` (node only; a frozen backend refuses it). An abstract base is read through its subtypes, and a built-in aggregate reads the same way (`DeadLetter.all()`). Every read is one of the contract verbs (`src/util/repository-contract.ts`):
 
 | Call | Reads | Yields |
 |---|---|---|

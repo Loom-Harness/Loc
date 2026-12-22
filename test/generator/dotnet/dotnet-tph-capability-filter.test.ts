@@ -30,6 +30,7 @@ import type { Model } from "../../../src/language/generated/ast.js";
 import { plural } from "../../../src/util/naming.js";
 import { dotnetFile } from "../../_helpers/dotnet-layout.js";
 import { platformSource } from "../../fixtures/corpus/backends.js";
+import { BACKEND_SETS } from "../../fixtures/corpus/manifest.js";
 
 async function emit(body: string): Promise<{
   files: Map<string, string>;
@@ -304,7 +305,17 @@ describe(".NET TPH × capability filter", () => {
 const CORPUS = join(__dirname, "../../fixtures/corpus");
 const HIERARCHY_CASES = readdirSync(CORPUS)
   .filter((f) => f.endsWith(".ddd"))
-  .filter((f) => /\bextends\b/.test(readFileSync(join(CORPUS, f), "utf8")));
+  .filter((f) => /\bextends\b/.test(readFileSync(join(CORPUS, f), "utf8")))
+  .filter(declaresDotnet);
+
+/** Does the fixture's manifest row run it on .NET?  A node-only row (a model a
+ *  frozen backend refuses) is not a .NET generation case. */
+function declaresDotnet(file: string): boolean {
+  const manifest = join(CORPUS, file.replace(/\.ddd$/, ".corpus.json"));
+  const { backends } = JSON.parse(readFileSync(manifest, "utf8")) as { backends: unknown };
+  const listed = typeof backends === "string" ? (BACKEND_SETS[backends] ?? []) : backends;
+  return Array.isArray(listed) && listed.includes("dotnet");
+}
 
 /** Every `_db.<Set>` / `Set<T>()` read of a TPH concrete in `files`. */
 function concreteSetReads(files: Map<string, string>, loom: EnrichedLoomModel): string[] {

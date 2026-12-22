@@ -7,6 +7,44 @@ const slotFx = (source: string, name: string) => {
   return fx(source, source.slice(i, i + Math.max(name.length, 12)));
 };
 
+/** One stored aggregate on one node deployable, with one clause under test. */
+const menuSys = (c: {
+  auth?: string;
+  kind?: string;
+  resource?: string;
+  workflow?: string;
+  /** `Thing` as an abstract base with one subtype. */
+  base?: boolean;
+}): string => `
+system S {
+  subdomain Sub { context C {
+    ${c.base ? "abstract aggregate Thing { name: string }\n    aggregate Sub extends Thing has crud { }" : "aggregate Thing has crud { name: string }"}
+    ${c.workflow ? `workflow W ${c.workflow} { create(x: string) { let y = x } }` : ""}
+  } }
+  storage pg { type: postgres }
+  resource st { for: C, kind: state, use: pg ${c.resource ? `, ${c.resource}` : ""} }
+  ${c.kind ? `resource extra { for: C, kind: ${c.kind}, use: pg }` : ""}
+  deployable api { platform: node, contexts: [C], dataSources: [st${c.kind ? ", extra" : ""}], port: 3000, serves: none ${c.auth ? `, auth: ${c.auth}` : ""} }
+}`;
+
+const agg = (header: string): string =>
+  `system S { subdomain D { context C { aggregate Thing ${header} { name: string } } } }`;
+
+const authSys = (clause: string): string => `
+system S {
+  user { id: string  role: string }
+  auth { provider: keycloak  oidc { issuer: "http://kc/realms/x" clientId: "c" } ${clause} }
+  subdomain D { context C { aggregate Thing has crud { name: string } } }
+}`;
+
+const chanSys = (knobs: string): string => `
+system S {
+  subdomain D { context C {
+    event Placed { at: datetime }
+    channel Feed { carries: Placed, ${knobs} }
+  } }
+}`;
+
 /** A tenant system with one backend deployable whose `tenant:` clause and whose `test e2e` body are the slot under test. */
 const tenantSys = (tenant: string, e2e = ""): string => `
 system S {
@@ -360,5 +398,74 @@ system S {
       `system S { subdomain D { context C { aggregate Customer { email: string  unique (email) ignoring tenantOwnd } } } }`,
       "tenantOwnd",
     ),
+  },
+  "Aggregate.legacyInheritanceUsing": {
+    resolves: "loom.removed-aggregate-layout-header",
+    fixture: slotFx(agg("inheritanceUsing: notALayout"), "notALayout"),
+  },
+  "Aggregate.legacyShape": {
+    resolves: "loom.removed-aggregate-layout-header",
+    fixture: slotFx(agg("shape: notAShape"), "notAShape"),
+  },
+  "Aggregate.persistedAs": {
+    resolves: "loom.value-unknown",
+    fixture: slotFx(agg("persistedAs: eventLgo"), "eventLgo"),
+  },
+  "AuthBlock.enforcement": {
+    resolves: "loom.value-unknown",
+    fixture: slotFx(authSys("enforcement: opit"), "opit"),
+  },
+  "AuthBlock.sessions": {
+    resolves: "loom.value-unknown",
+    fixture: slotFx(authSys("sessions: cookei"), "cookei"),
+  },
+  "Channel.delivery": {
+    resolves: "loom.value-unknown",
+    fixture: slotFx(chanSys("delivery: broadcats, retention: ephemeral"), "broadcats"),
+  },
+  "Channel.retention": {
+    resolves: "loom.value-unknown",
+    fixture: slotFx(chanSys("delivery: queue, retention: wrok"), "wrok"),
+  },
+  "Deployable.auth": {
+    resolves: "loom.value-unknown",
+    fixture: slotFx(menuSys({ auth: "requird" }), "requird"),
+  },
+  "LayoutEntry.layout": {
+    resolves: "loom.value-unknown",
+    fixture: slotFx(
+      menuSys({ resource: "inheritanceUsing: { Thing: ownTabel }", base: true }),
+      "ownTabel",
+    ),
+  },
+  "LayoutNamedSlot.name": {
+    free: "the slot name of the removed `layout` declaration, which is refused whole (loom.removed-layout); nothing reads it",
+  },
+  "Resource.isolationLevel": {
+    resolves: "loom.value-unknown",
+    fixture: slotFx(menuSys({ resource: "isolationLevel: serialisable" }), "serialisable"),
+  },
+  "Resource.kind": {
+    resolves: "loom.value-unknown",
+    fixture: slotFx(menuSys({ kind: "stat" }), "stat,"),
+  },
+  "Resource.legacyShape": {
+    resolves: "loom.removed-binding-shape-scalar",
+    fixture: slotFx(menuSys({ resource: "shape: notAShape" }), "notAShape"),
+  },
+  "ShapeEntry.shape": {
+    resolves: "loom.value-unknown",
+    fixture: slotFx(menuSys({ resource: "shape: { Thing: documnet }" }), "documnet"),
+  },
+  "Ui.framework": {
+    resolves: "loom.value-unknown",
+    fixture: slotFx(
+      uiSys("", "Sales: api").replace("ui WebApp {", "ui WebApp {\n    framework: raect"),
+      "raect",
+    ),
+  },
+  "Workflow.isolation": {
+    resolves: "loom.value-unknown",
+    fixture: slotFx(menuSys({ workflow: "transactional(serialisable)" }), "serialisable"),
   },
 };

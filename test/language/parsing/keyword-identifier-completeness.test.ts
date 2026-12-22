@@ -4,11 +4,8 @@
 // mints for its own structural syntax must stay usable as an ordinary
 // identifier wherever a user would naturally write a domain name (a field, a
 // parameter, a member read, …).  Langium tokenizes each keyword literal as its
-// own token, so that admissibility is re-established BY HAND at six identifier
-// positions — `LooseName` / `NameRefIdent` / `MemberName` / `Property.name` /
-// `StateFieldName` / `LValueIdent`.  Miss one when adding a keyword and user
-// code that named a field that word silently stops parsing, with NO test
-// catching it (how `money`/#498, `state { kind }`, and BUG-004 all shipped).
+// own token, so that admissibility is re-established by the one name rule
+// (`Name` / `LooseName` in `ddd.langium`); this gate holds it at every position.
 //
 // This gate closes that hole the same way `print-completeness.test.ts` closes
 // the printer hole: enumerate every keyword from the grammar via reflection,
@@ -92,6 +89,12 @@ const POSITIONS: Record<string, (k: string) => string> = {
   // rename it, so this is a FLOOR position, not snapshot-only.
   migrationField: (k) =>
     `context C { aggregate A { ${k}: string } }\nmigration "m" { A.${k} -> renamed }`,
+  // member-level declared names — the same words a field takes
+  operationName: (k) => `context C { aggregate A { name: string\n operation ${k}() { } } }`,
+  functionName: (k) => `context C { aggregate A { name: string\n function ${k}(): int = 1 } }`,
+  enumValue: (k) => `context C { enum E { ${k}, other } }`,
+  // call-argument label — `CallArgName`
+  callArg: (k) => `context C { aggregate A { name: string\n operation op() { a.b(${k}: 1) } } }`,
 };
 const POSITION_KEYS = Object.keys(POSITIONS).sort();
 
@@ -253,6 +256,22 @@ describe("keyword-as-identifier completeness (M-T5.18 Track B)", () => {
       }
     }`);
     expect(doc.parseResult.parserErrors.map((e) => e.message)).toEqual([]);
+  });
+
+  it("a word declarable as a field is usable in every other name position", () => {
+    // One word each, for a real ambiguity: an assignment or call statement
+    // cannot start with `notFound` (the `notFound` statement), and a call label
+    // is never `sort` (the repository read's sort slot).
+    const EXCEPT: Record<string, string[]> = { notFound: ["lValue"], sort: ["callArg"] };
+    const breaks: string[] = [];
+    for (const [word, admitted] of Object.entries(coverage)) {
+      if (!admitted.includes("fieldName")) continue;
+      const missing = POSITION_KEYS.filter(
+        (p) => !admitted.includes(p) && !EXCEPT[word]?.includes(p),
+      );
+      if (missing.length > 0) breaks.push(`${word} → not admitted at: ${missing.join(", ")}`);
+    }
+    expect(breaks).toEqual([]);
   });
 
   it("keyword identifier-coverage matches the committed snapshot", () => {

@@ -5,6 +5,7 @@
 // wrong family.
 
 export const anchors: Readonly<Record<string, string>> = {
+  "loom.value-unknown": "01-lexical-structure.md#soft-keywords",
   "loom.unchecked-position": "03-domain-modeling.md#unchecked--a-reference-stored-as-given",
   "loom.unchecked-same-context": "03-domain-modeling.md#unchecked--a-reference-stored-as-given",
   "loom.builtin-readonly": "../stdlib.md#built-in-aggregates",

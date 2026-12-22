@@ -482,18 +482,6 @@ export const messages = {
     `'${p.found}' is a built-in type (\`valueObject Money { amount: money  currency: Currency }\`, ` +
     `\`Currency\` the ISO 4217 codes written bare, e.g. \`currency: EUR\`), so it cannot be declared. ` +
     `Delete this declaration and use the built-in.`,
-  // The ASYMMETRIC half of the reserved-word case: a keyword the grammar
-  // admits where a name is DECLARED (`LooseName`) but not where one is READ
-  // (`NameRefIdent`).  The declaration is accepted, so the author has no
-  // reason to suspect the name — and the failure lands on the USE, in an
-  // alternation whose candidate dump describes expression syntax.  Naming the
-  // asymmetry is the only thing that makes the refusal learnable; `from` works
-  // as a parameter and `to` works everywhere, so there is otherwise no rule to
-  // infer.  The set is derived from the grammar (`src/language/soft-keywords.ts`).
-  "loom.parse-error#reserved-in-expression": (p: { found: unknown }) =>
-    `'${p.found}' is a Loom keyword and cannot be READ as a name, even though it ` +
-    `is accepted where a name is DECLARED — so a parameter, field or binding ` +
-    `called '${p.found}' parses and can then never be mentioned. Rename it.`,
   // A declaration one scope off — `migration` inside `system { … }`,
   // `aggregate` straight in a `system`, `deployable` inside a `context`.  The
   // enclosing block's member loop exits, so chevrotain's own text is

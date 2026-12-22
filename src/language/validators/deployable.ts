@@ -40,6 +40,7 @@ import {
   realizationAxisMenu,
 } from "./data/platform-rules.js";
 import { checkGatewayDeployable, isGatewayPlatform } from "./gateway.js";
+import { menuValue } from "./value-menus.js";
 
 /** True iff this platform is a frontend-only deployable.  Consults the
  *  `PlatformDescriptor.isFrontend` flag via the client-safe metadata
@@ -163,7 +164,7 @@ export function checkDeployable(
   if (hasUiBinding && platformMountsUi(d.platform)) {
     const hostable = hostableFrameworksFor(d.platform);
     for (const ui of mountedUis) {
-      const uiFramework = ui?.framework;
+      const uiFramework = ui && menuValue(ui, "framework");
       if (!uiFramework || hostable.has(uiFramework)) continue;
       const menu = [...hostable].sort().join(", ") || "none";
       accept(
@@ -197,7 +198,7 @@ export function checkDeployable(
   // `ui` declaration's own `framework:` (D-PHOENIX-SURFACE — the ui owns
   // it; e.g. a phoenix host embedding `framework: react` needs a tsx
   // pack, not coreComponents).  Mirrors the lowering precedence in `lower.ts`.
-  const uiDeclaredFramework = mountedUis.find((u) => u?.framework)?.framework;
+  const uiDeclaredFramework = mountedUis.map((u) => u && menuValue(u, "framework")).find((f) => f);
   checkDeployableDesignPack(d, hasUiBinding, uiDeclaredFramework, accept);
 
   // Frontend platforms (`web`, `feliz`, `flutter`).

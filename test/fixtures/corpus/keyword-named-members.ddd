@@ -1,0 +1,50 @@
+// Keywords that name an operation, its parameter or an enum value, and that a
+// target language also reserves.  The one name rule admits them; node renders
+// them, the frozen targets refuse them (`name:keyword@member`), so the fixture
+// runs on node only, beside the all-backend `target-reserved-words.ddd`.
+system KeywordNamedMembers {
+  subdomain Words {
+    context Lexicon has handlers {
+      enum Keyword { abstract, await, component, enum, event, extends, extern, from, implements, import, internal, of, or, readonly, select, type, use }
+
+      aggregate Origins has crud {
+        from: string
+        find: string
+        where: string
+        create: string
+      }
+
+      aggregate Verbs has crud {
+        tally: int
+        origin: string
+        kw: Keyword
+        operation abstract(abstract: int) { tally := abstract }
+        operation await(await: int) { tally := await }
+        operation component(component: int) { tally := component }
+        operation enum(enum: int) { tally := enum }
+        operation event(event: int) { tally := event }
+        operation extends(extends: int) { tally := extends }
+        operation extern(extern: int) { tally := extern }
+        operation from(from: int) { tally := from }
+        operation implements(implements: int) { tally := implements }
+        operation import(import: int) { tally := import }
+        operation internal(internal: int) { tally := internal }
+        operation of(of: int) { tally := of }
+        operation or(or: int) { tally := or }
+        operation readonly(readonly: int) { tally := readonly }
+        operation select(select: int) { tally := select }
+        operation type(type: int) { tally := type }
+        operation use(use: int) { tally := use }
+        operation get() { tally := 1 }
+        operation find() { tally := 2 }
+        operation all() { tally := 3 }
+        operation remove() { tally := 4 }
+        operation history() { tally := 5 }
+      }
+    }
+  }
+  api WordsApi has routes(of: Words)
+  storage primary { type: postgres }
+  resource lexiconState { for: Lexicon, kind: state, use: primary }
+  deployable d { platform: __PLATFORM__  contexts: [Lexicon]  dataSources: [lexiconState]  serves: WordsApi  port: 3000 }
+}

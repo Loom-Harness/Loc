@@ -196,7 +196,12 @@ export type PostFreezeConstruct =
   /** A create param naming no field that the create's body reads: input only,
    *  carried on the request and never stored (`inputOnlyCreateParams`,
    *  `src/ir/plan/input-only-create.ts`). */
-  | "param:inputOnly@create";
+  | "param:inputOnly@create"
+  /** A member named by a word only the one name rule admits: an operation,
+   *  function, `create` or enum value called by a grammar keyword or a
+   *  contract verb (`operation find()`, `enum E { import }`).  Only the live
+   *  targets are checked to spell them. */
+  | "name:keyword@member";
 
 /** Every post-freeze construct, in a stable order. */
 export const POST_FREEZE_CONSTRUCTS: readonly PostFreezeConstruct[] = [
@@ -242,6 +247,7 @@ export const POST_FREEZE_CONSTRUCTS: readonly PostFreezeConstruct[] = [
   "decl:port@context",
   "key:ignoringTenant@unique",
   "param:inputOnly@create",
+  "name:keyword@member",
 ];
 
 /** Pack primitive-template ids a post-freeze primitive adds.  A frozen pack

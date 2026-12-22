@@ -52,6 +52,7 @@ import {
 } from "../../language/generated/ast.js";
 import { handlerReturnGuard, terminalMatchReturns } from "../../language/handler-return.js";
 import { queryNamesOf } from "../../language/repo-query-arg.js";
+import { menuValue } from "../../language/validators/value-menus.js";
 import { upperFirst } from "../../util/naming.js";
 import {
   namedRepoCallOp,
@@ -200,7 +201,7 @@ export function lowerWorkflow(
     name: wf.name,
     params: primary?.params ?? [],
     transactional: !!wf.transactional,
-    isolation: wf.isolation as
+    isolation: menuValue(wf, "isolation") as
       | "readUncommitted"
       | "readCommitted"
       | "repeatableRead"
