@@ -79,6 +79,9 @@ export function validateAggregateTestBodies(ctx: BoundedContextIR, diags: LoomDi
       );
     }
   }
+  for (const subject of [...ctx.aggregates, ...ctx.valueObjects, ...ctx.domainServices]) {
+    for (const test of subject.tests) checkUnitTestReads(ctx, subject.name, test, diags);
+  }
   for (const agg of ctx.aggregates) {
     for (const test of agg.tests) {
       checkMatcherSubjects(test.statements, `${ctx.name}/${agg.name}.test:${test.name}`, diags);
@@ -98,6 +101,43 @@ export function validateAggregateTestBodies(ctx: BoundedContextIR, diags: LoomDi
         });
       }
     }
+  }
+}
+
+/** A unit test runs one declaration in memory: nothing in it holds rows, so a
+ *  repository verb on an aggregate has nothing to call.  Only the factory
+ *  (`Agg.create`, or a named create) is a member of the aggregate itself.  A
+ *  context `test` and a `test e2e` read through a real store and are not
+ *  unit tests. */
+function checkUnitTestReads(
+  ctx: BoundedContextIR,
+  subject: string,
+  test: TestIR,
+  diags: LoomDiagnostic[],
+): void {
+  const reads = new Set<string>();
+  const visit = (e: ExprIR): void => {
+    if (e.kind === "call" && e.callKind === "repo-read") reads.add(e.name);
+    if (e.kind !== "method-call" && e.kind !== "member") return;
+    const { receiver, member } = e;
+    if (receiver.kind !== "ref" || receiver.refKind === "let") return;
+    const agg = ctx.aggregates.find((a) => a.name === receiver.name);
+    if (!agg || member === "create" || agg.creates.some((c) => c.name === member)) return;
+    reads.add(`${agg.name}.${member}`);
+  };
+  for (const stmt of test.statements) walkTestStmtExprsDeep(stmt, visit);
+  for (const call of reads) {
+    diags.push({
+      severity: "error",
+      code: "loom.aggregate-test-context",
+      message: diagMessage("loom.aggregate-test-context#repository", {
+        name: subject,
+        testName: test.name,
+        call,
+      }),
+      source: `${ctx.name}/${subject}.test:${test.name}`,
+      origin: test.origin,
+    });
   }
 }
 
