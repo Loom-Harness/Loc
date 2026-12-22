@@ -960,6 +960,16 @@ function renderEntity(
   // ONCE after `_init` has emitted-and-folded the creation event(s), so they
   // guard the initial folded state — matching the fold-then-check order the
   // Java/Python backends use.
+  // The pre-fold shell carries the id and every collection, empty: an applier's
+  // `+=` pushes onto the field, and no applier is obliged to assign it first.
+  // Both ways an event-sourced aggregate comes to life (`create` and
+  // `_fromEvents`) start from this literal.
+  const emptyShell = (id: string): string =>
+    `{ ${[
+      id,
+      ...e.fields.filter((f) => f.type.kind === "array").map((f) => `${f.name}: []`),
+      ...e.contains.filter((c) => c.collection).map((c) => `${c.name}: []`),
+    ].join(", ")} } as unknown as ${stateLiteral}`;
   const esCreate = e.creates?.[0];
   const esCreateFactory =
     e.isRoot && e.eventSourced && esCreate
@@ -971,7 +981,7 @@ function renderEntity(
               .join("; ")} }`,
             e.name,
           ),
-          `    const inst = ${newSelf(`{ id: ${T.Ids}.new${e.name}Id() } as unknown as ${stateLiteral}, true`)};`,
+          `    const inst = ${newSelf(`${emptyShell(`id: ${T.Ids}.new${e.name}Id()`)}, true`)};`,
           `    inst._init(${esCreate.params.map((p) => `input.${p.name}`).join(", ")});`,
           emitTrace
             ? `    inst.${assertName}(${JSON.stringify(esCreate.name)});`
@@ -1196,8 +1206,8 @@ function renderEntity(
             ? `  static _fromEvents<T extends ${className}>(this: new (state: ${stateLiteral}, trustStore?: boolean) => T, id: ${TT.Ids}.${e.name}Id, events: Events.DomainEvent[]): T {`
             : `  static _fromEvents(id: ${TT.Ids}.${e.name}Id, events: Events.DomainEvent[]): ${e.name} {`,
           isExternRoot
-            ? `    const inst = new this({ id } as unknown as ${stateLiteral}, true);`
-            : `    const inst = ${e.name}._rehydrate({ id } as unknown as ${stateLiteral});`,
+            ? `    const inst = new this(${emptyShell("id")}, true);`
+            : `    const inst = ${e.name}._rehydrate(${emptyShell("id")});`,
           "    for (const ev of events) inst._apply(ev);",
           "    inst._streamVersion = events.length;",
           "    return inst;",

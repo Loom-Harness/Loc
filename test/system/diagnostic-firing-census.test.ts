@@ -3898,6 +3898,24 @@ system S {
   deployable d { platform: node, contexts: [Billing], dataSources: [st], serves: A, port: 4000 }
 }`,
   "loom.precondition-not-bool": orderOps("operation p() { precondition name }"),
+  // A projection over an abstract aggregate no concrete extends: it has no
+  // polymorphic read, so there is no repository to read it through.
+  "loom.projection-abstract-source-unsupported": `
+system S {
+  subdomain Sales { context Orders has handlers {
+    abstract aggregate Unit { code: string }
+    projection Codes {
+      code: string
+      from Unit as u
+      select code = u.code
+    }
+  } }
+  api Api has routes(of: Sales)
+  storage pg { type: postgres }
+  resource st { for: Orders, kind: state, use: pg, inheritanceUsing: { Unit: sharedTable } }
+  deployable d { platform: node contexts: [Orders] dataSources: [st] serves: Api port: 3000 }
+}`,
+
   // A running total over an optional field with nothing to start from.
   "loom.projection-accumulate-optional": `
 system AccumOptional {

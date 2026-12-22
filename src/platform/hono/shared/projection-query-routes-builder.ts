@@ -964,7 +964,12 @@ function emitQueryProjectionRoute(
     // SHORTHAND (no `select`): the row IS the source aggregate's wire shape, so
     // serialise each source row through the repository's `toWire` (the same
     // projection the aggregate's own read routes use) — no per-field mapping.
-    body.push(`    const projected = rows.map((r) => repo.toWire(r));`);
+    // A base's `toWire` answers the tagged row of the concrete; parsing it
+    // through the declared row keeps the base's own fields.
+    const serialised = projectionSourceAggregate(p, ctx)?.isAbstract
+      ? `${T}Row.parse(repo.toWire(r))`
+      : "repo.toWire(r)";
+    body.push(`    const projected = rows.map((r) => ${serialised});`);
   } else {
     const projectedFields = (p.query!.selects ?? [])
       .map((s) => {

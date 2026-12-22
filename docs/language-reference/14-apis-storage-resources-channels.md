@@ -481,7 +481,7 @@ Each optional knob is gated to the kinds / storage types where it's meaningful (
 | `readonly` | read-only binding | — |
 | `shape` | per-aggregate saving shape, `{ Cart: document }` — [below](#per-aggregate-layout-shape-and-inheritanceusing) | `kind: state` only |
 | `inheritanceUsing` | per-aggregate inheritance table layout, `{ Party: ownTable }` | `kind: state` only |
-| `index` | manual performance indexes, `[Entity.col, Entity.(a, b)]` | `kind: state` only (`loom.resource-index-non-state`); unknown entity / column is `loom.resource-index-unknown-entity` / `-unknown-column` |
+| `index` | manual performance indexes, `[Entity.col, Entity.(a, b)]` | `kind: state` only (`loom.resource-index-non-state`); unknown entity / column is `loom.resource-index-unknown-entity` / `-unknown-column`; a field with no column of its own is `-no-column` |
 | `config` | vendor parameters, validated against the sourceType's config schema | per sourceType (`loom.config-key-unknown`, …) |
 
 > **Removed.** There is no `snapshot` or `replica` resource kind and no `every` / `retain` knob: each is a compile error (`loom.removed-resource-kind` / `loom.removed-resource-knob`). A unitless `ttl: 60` is the same error; write `ttl: 60s`.

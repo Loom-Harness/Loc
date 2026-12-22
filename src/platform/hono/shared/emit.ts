@@ -2205,7 +2205,14 @@ export function generateTypeScriptForContexts(
         ctx.name,
         "drizzle-repository",
         base.name,
-        buildTpcBaseReaderFile(base, concretes, read, masked, usingMikro ? "mikroorm" : "drizzle"),
+        buildTpcBaseReaderFile(
+          base,
+          concretes,
+          ctx,
+          read,
+          masked,
+          usingMikro ? "mikroorm" : "drizzle",
+        ),
         base.origin,
         baseConstruct,
       );

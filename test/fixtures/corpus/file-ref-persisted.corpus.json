@@ -1,0 +1,46 @@
+{
+  "title": "a stored `File` value round-trips through the state table",
+  "doc": "resources",
+  "backends": [
+    "node",
+    "java",
+    "python",
+    "vanilla"
+  ],
+  "apiCaller": {
+    "uncalled": {
+      "route:DELETE /api/attachments/{id}": "destroy"
+    },
+    "unattributed": [
+      "api.attachmentFiles.list (no such aggregate)"
+    ]
+  },
+  "behavioural": {
+    "xfail": {
+      "dotnet": {
+        "issue": "#7805",
+        "expect": "error",
+        "match": "CS0246.*'FileRef'",
+        "reason": "The .NET projection row file names `FileRef` without importing it, so the project does not build."
+      },
+      "dapper": {
+        "issue": "#7805",
+        "expect": "error",
+        "match": "CS0246.*'FileRef'",
+        "reason": "The .NET projection row file names `FileRef` without importing it, so the project does not build."
+      }
+    }
+  },
+  "typing": {
+    "unknown{no-rule}": {
+      "n": 3,
+      "why": "the three `File` object literals the `test e2e` body sends: the pass has no rule for them",
+      "issue": "#7806"
+    },
+    "nobody-knows": {
+      "n": 3,
+      "why": "the three `File` object literals the `test e2e` body sends: the pass has no rule for them",
+      "issue": "#7806"
+    }
+  }
+}

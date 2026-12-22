@@ -122,8 +122,12 @@ const RULE_KINDS: readonly RuleKind[] = [
  *  without an owner.  Two are workflow-entry-gates': its `Draft` delete gate
  *  compares a row field, which the planner does not evaluate, and it counts on
  *  the derived DELETE and on the workflow that removes a `Draft`; that
- *  fixture's `test e2e` drives both. */
-const NOT_PROBED_CEILING = 447;
+ *  fixture's `test e2e` drives both.  Nineteen are projection-abstract-base's:
+ *  sixteen need a row of an abstract aggregate, which has no create (the
+ *  planner does not seed a concrete of it), and three are its uncreatable
+ *  tenant registry's; that fixture's `test e2e` and cross-tenant ladder drive
+ *  the base's reads. */
+const NOT_PROBED_CEILING = 466;
 
 describe("probe decision tables", () => {
   it("decide every entry kind, gate rung, mask point and row-scope route", () => {

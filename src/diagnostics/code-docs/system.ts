@@ -5,6 +5,7 @@
 // wrong family.
 
 export const anchors: Readonly<Record<string, string>> = {
+  "loom.resource-index-no-column": "14-apis-storage-resources-channels.md#resource",
   "loom.api-call-unmatched": "../page-metamodel.md#calling-an-api-operation",
   "loom.api-use-not-a-call": "../page-metamodel.md#calling-an-api-operation",
   "loom.api-call-unknown-operation": "../page-metamodel.md#calling-an-api-operation",

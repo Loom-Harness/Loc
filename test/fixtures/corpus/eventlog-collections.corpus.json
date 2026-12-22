@@ -1,0 +1,58 @@
+{
+  "title": "collection fields of a `persistedAs: eventLog` aggregate start empty",
+  "doc": "workflow",
+  "backends": [
+    "node"
+  ],
+  "note": "node only: on the frozen backends a collection of an event-sourced aggregate is unset until assigned; their legs boot it as a tracked expected failure",
+  "apiCaller": {
+    "uncalled": {
+      "route:GET /api/racks": "autoFindAll",
+      "route:GET /api/racks/{id}/events": "eventStream"
+    }
+  },
+  "behavioural": {
+    "xfail": {
+      "dotnet": {
+        "issue": "#7803",
+        "expect": "fail",
+        "tests": {
+          "collections of an event-sourced aggregate start empty and fold": "POST .*/api/racks → 500"
+        },
+        "reason": "a collection field of an event-sourced aggregate is unset until assigned"
+      },
+      "dapper": {
+        "issue": "#7803",
+        "expect": "fail",
+        "tests": {
+          "collections of an event-sourced aggregate start empty and fold": "POST .*/api/racks → 500"
+        },
+        "reason": "a collection field of an event-sourced aggregate is unset until assigned"
+      },
+      "java": {
+        "issue": "#7803",
+        "expect": "fail",
+        "tests": {
+          "collections of an event-sourced aggregate start empty and fold": "POST .*/api/racks → 500"
+        },
+        "reason": "a collection field of an event-sourced aggregate is unset until assigned"
+      },
+      "python": {
+        "issue": "#7803",
+        "expect": "fail",
+        "tests": {
+          "collections of an event-sourced aggregate start empty and fold": "GET .*/api/racks/.* → 500"
+        },
+        "reason": "a collection field of an event-sourced aggregate is unset until assigned"
+      },
+      "elixir": {
+        "issue": "#7803",
+        "expect": "fail",
+        "tests": {
+          "collections of an event-sourced aggregate start empty and fold": "Cannot read properties of null"
+        },
+        "reason": "a collection field of an event-sourced aggregate is unset until assigned"
+      }
+    }
+  }
+}

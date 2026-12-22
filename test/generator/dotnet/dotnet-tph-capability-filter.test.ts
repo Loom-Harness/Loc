@@ -304,7 +304,14 @@ describe(".NET TPH × capability filter", () => {
 const CORPUS = join(__dirname, "../../fixtures/corpus");
 const HIERARCHY_CASES = readdirSync(CORPUS)
   .filter((f) => f.endsWith(".ddd"))
-  .filter((f) => /\bextends\b/.test(readFileSync(join(CORPUS, f), "utf8")));
+  .filter((f) => /\bextends\b/.test(readFileSync(join(CORPUS, f), "utf8")))
+  // A fixture whose sidecar records that .NET refuses it emits nothing to read.
+  .filter((f) => {
+    const sidecar = JSON.parse(
+      readFileSync(join(CORPUS, f.replace(/\.ddd$/, ".corpus.json")), "utf8"),
+    ) as { behavioural?: { xfail?: { dotnet?: { match?: string } } } };
+    return !sidecar.behavioural?.xfail?.dotnet?.match?.startsWith("loom\\.");
+  });
 
 /** Every `_db.<Set>` / `Set<T>()` read of a TPH concrete in `files`. */
 function concreteSetReads(files: Map<string, string>, loom: EnrichedLoomModel): string[] {
