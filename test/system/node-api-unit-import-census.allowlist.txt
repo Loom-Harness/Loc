@@ -234,6 +234,9 @@ context-named-like-app.ddd claims/claims-api/routes.ts repository claims/ledger.
 core-domain.ddd d/orders-api/order.routes.ts repository orders/order.repository
 core-domain.ddd d/orders-api/routes.ts host-schema host/schema
 core-domain.ddd d/orders-api/routes.ts repository orders/order.repository
+create-body-stamps.ddd d/club-api/proposal.routes.ts aggregate meetings/proposal
+create-body-stamps.ddd d/club-api/proposal.routes.ts repository meetings/proposal.repository
+create-body-stamps.ddd d/club-api/routes.ts host-schema host/schema
 create-contract.ddd d/scheduling-api/appointment.routes.ts repository scheduling/appointment.repository
 create-contract.ddd d/scheduling-api/routes.ts host-schema host/schema
 create-contract.ddd d/scheduling-api/routes.ts repository scheduling/appointment.repository

@@ -1,0 +1,6 @@
+{
+  "title": "what a `create` body and its caller see of lifecycle stamps and construction defaults: a principal stamp before the body, a self-reading stamp after the save, a value-object literal default, a named create-body precondition",
+  "doc": "capabilities",
+  "backends": ["node"],
+  "note": "node only: the frozen backends take no new rendering."
+}
