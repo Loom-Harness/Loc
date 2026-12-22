@@ -32,9 +32,10 @@ const refuse = (why) => {
   throw new Unsupported(why);
 };
 
+const { shared } = createDddServices(NodeFileSystem);
+
 /** Parse `file` (with its imports), offsets equal to the file's own text. */
 async function load(file) {
-  const { shared } = createDddServices(NodeFileSystem);
   const uri = URI.file(resolve(file));
   const text = readFileSync(file, "utf8");
   if (!text.includes(PLATFORM)) {
@@ -216,10 +217,12 @@ class WorkflowRewrite {
     const members = allMembers(this.aggs.get(agg));
     const create = members.find((m) => m.$type === "Create" && !m.name);
     const typeOf = (n) => {
-      const p =
-        create?.params?.find((x) => x.name === n) ??
-        members.find((m) => m.$type === "Property" && m.name === n);
-      return p?.type?.$cstNode
+      // A synthesized create's params have no source text; the property does.
+      const p = [
+        create?.params?.find((x) => x.name === n),
+        members.find((m) => m.$type === "Property" && m.name === n),
+      ].find((x) => x?.type?.$cstNode);
+      return p
         ? typeText(p.type)
         : refuse(`${agg}.create(${n}: …): no declared type in the source`);
     };
@@ -461,9 +464,11 @@ class WorkflowRewrite {
         this.reads(s, [s.iterable], scope);
         const inner = this.nested(scope);
         if (agg) inner.set(s.var, this.row(agg, `${s.var}.id`, s.var));
-        // A later iteration reads what an earlier one changed.
-        if (this.changesOuter(s.body, scope)) refuse("a loop that changes a row loaded before it");
+        // A later iteration reads what an earlier one changed, so each reloads.
+        const changed = this.changedOuter(s.body, scope);
+        for (const name of changed) inner.get(name).stale = true;
         this.block(s.body, inner);
+        for (const name of changed) scope.get(name).stale = true;
         return;
       }
       case "IfLetStmt": {
@@ -542,16 +547,14 @@ class WorkflowRewrite {
 
   /** A block's own scope: a reload inside it does not leak out. */
   nested(scope) {
-    return new Map(
-      [...scope]
-        .map(([k, r]) =>
-          [
-            k,
-            Object.assign(Object.create(r), { now: r.now, stale: r.stale, root: undefined }, {}),
-          ].map((x) => x),
-        )
-        .map(([k, r]) => ((r.root = r), [k, r])),
-    );
+    const out = new Map();
+    for (const [name, row] of scope) {
+      const own = Object.create(row, {});
+      Object.assign(own, { now: row.now, stale: row.stale });
+      own.root = own;
+      out.set(name, own);
+    }
+    return out;
   }
 
   merge(scope, branches) {
@@ -563,19 +566,18 @@ class WorkflowRewrite {
       if (branches.some((b) => b.get(k) && b.get(k).now !== r.now)) r.stale = true;
   }
 
-  changesOuter(body, scope) {
-    return body.some((s) =>
-      [s, ...AstUtils.streamAllContents(s)].some((n) => {
+  /** The names in `scope` whose rows `body` calls an operation on. */
+  changedOuter(body, scope) {
+    const out = new Set();
+    for (const s of body)
+      for (const n of [s, ...AstUtils.streamAllContents(s)]) {
         const call = n.$type === "LetStmt" ? this.callIn(n.expr) : undefined;
         const t = n.$type === "AssignOrCallStmt" && !n.op && n.target.call ? n.target : undefined;
         const [head, member] = call ? [call.head, call.member] : t ? [t.head, t.tail[0]] : [];
-        return (
-          head !== undefined &&
-          scope.has(head) &&
-          this.changeOf(head, member, [], scope)?.kind === "op"
-        );
-      }),
-    );
+        if (head !== undefined && scope.has(head) && this.changeOf(head, member, [], scope))
+          out.add(head);
+      }
+    return out;
   }
 
   usedAfter(stmt, name) {
@@ -645,7 +647,7 @@ async function rewrite(file, dry) {
       if (typeof n.name === "string") taken.add(n.name);
     const rw = new WorkflowRewrite(ctxNode, ir, taken);
     for (const wf of ctxNode.members ?? []) {
-      if (wf.$type !== "Workflow" || !changesAggregates(ir, wf)) continue;
+      if (wf.$type !== "Workflow" || !wf.$cstNode || !changesAggregates(ir, wf)) continue;
       rw.edits = [];
       rw.declared = [];
       for (const m of wf.members) {
