@@ -777,6 +777,8 @@ export interface HoistedGate {
  *  plan (`test/system/gate-ladder-census.test.ts`). */
 export interface BodyGatePlan {
   readonly door: CallDoor;
+  /** The body the plan was built over. */
+  readonly statements: readonly WorkflowStmtIR[];
   /** The gates that run before `stmt` — a by-id read — reads the row
    *  ({@link byIdReadGates}), ahead of any call gate hoisted to the load. */
   beforeRead(stmt: WorkflowStmtIR): readonly RequiresStmtIR[];
@@ -921,6 +923,7 @@ export function bodyGatePlan(
   }
   return {
     door,
+    statements,
     beforeRead: (stmt) => {
       const read = addressed.get(stmt);
       const own = byIdReadGates(stmt, ctx, door, entry);

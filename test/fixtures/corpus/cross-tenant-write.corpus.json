@@ -1,0 +1,5 @@
+{
+  "title": "A row read with `ignoring tenantOwned` is written only inside its own tenant's block; another org's block refuses and writes nothing",
+  "doc": "tenancy",
+  "backends": "ALL"
+}

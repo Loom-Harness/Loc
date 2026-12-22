@@ -23,6 +23,7 @@ import { validateStampReadsBeforeFlush } from "./checks/capability-checks.js";
 import { validateServerInitialisedFields } from "./checks/constructibility-checks.js";
 import { validateCreateCallSites } from "./checks/create-call-checks.js";
 import { validateDeclaredCreateParams } from "./checks/create-params-checks.js";
+import { validateCrossTenantWrites } from "./checks/cross-tenant-write-checks.js";
 import { validateCrudishHardDelete } from "./checks/crud-hard-delete-checks.js";
 import { validateCustomDesignPacks } from "./checks/design-pack-checks.js";
 import type { LoomDiagnostic } from "./checks/diagnostic.js";
@@ -513,6 +514,9 @@ export function validateLoomModel(
     // Ruling D1: a reactor's gates are evaluated against the system principal;
     // warn on one it can never satisfy.
     validateReactorGates(c, diags);
+    // `ignoring tenantOwned` widens a read; it admits no write outside a
+    // tenant block.
+    validateCrossTenantWrites(c, diags);
     validateCurrentUserScope(c, diags);
     validateFieldDefaults(c, diags);
     validateContainmentCycles(c, diags);
