@@ -48,12 +48,13 @@ import { T, T as TS, TT } from "../../../generator/typescript/ts-symbols.js";
 import { servesDerivedRoute } from "../../../ir/plan/derived-surface.js";
 import {
   type GatheredSource,
+  joinedMembers,
+  maskCovers,
   type ProducerReadContract,
   producerReadContract,
 } from "../../../ir/plan/gathered-read.js";
 import { projectionQueryParams } from "../../../ir/plan/index.js";
 import type { ReadMask } from "../../../ir/plan/mask-points.js";
-import { joinedMembers, maskCovers } from "../../../ir/plan/read-port.js";
 import { rowScopeDiscriminator } from "../../../ir/plan/row-scope.js";
 import type {
   EnrichedAggregateIR,
@@ -684,7 +685,7 @@ function emitQueryProjectionRoute(
       body.push(...setup);
       return query;
     }
-    portSources.push({ projection: p.name, params: p.params, setup, query });
+    portSources.push({ projection: p.name, params, setup, query });
     const args = params.map((q) => wireToDomainExpr(q.name, q.type, ctx)).join(", ");
     return `${readPortRef(fromPort.context)}.${sourceMethod(p.name)}(${args})`;
   };

@@ -29,6 +29,7 @@ import type {
   SystemIR,
 } from "../types/loom-ir.js";
 import { byIdRouteFind } from "../util/read-gates.js";
+import { walkExprDeep } from "../util/walk.js";
 import { type ReadMask, readMasks } from "./mask-points.js";
 import { type ReadScope, rowScopeRestrictions } from "./row-scope.js";
 
@@ -240,6 +241,37 @@ export function producerReadContract(s: GatheredSource): ProducerReadContract {
 export function appliesProducerPolicy(s: GatheredSource): boolean {
   const c = producerReadContract(s);
   return c.gate !== undefined || c.masks.length > 0;
+}
+
+/** One member a reader takes off a joined row. */
+export interface JoinedMember {
+  name: string;
+  /** A `function` of the aggregate, read by calling it. */
+  call: boolean;
+}
+
+/** The members projection `p` reads off the row it joins as `alias`: in its
+ *  `select`s, and in the reference of a later join that follows this one. */
+export function joinedMembers(p: ProjectionIR, alias: string): JoinedMember[] {
+  const out = new Map<string, JoinedMember>();
+  const exprs = [
+    ...(p.query?.selects ?? []).map((s) => s.expr),
+    ...(p.query?.joins ?? []).map((j) => j.idRef),
+  ];
+  for (const e of exprs) {
+    walkExprDeep(e, (n) => {
+      if (n.kind !== "member" && n.kind !== "method-call") return;
+      if (n.receiver.kind !== "ref" || n.receiver.name !== alias) return;
+      const call = n.kind === "method-call";
+      out.set(`${n.member}${call ? "()" : ""}`, { name: n.member, call });
+    });
+  }
+  return [...out.values()];
+}
+
+/** Whether mask `m` covers member `r`. */
+export function maskCovers(m: ReadMask, r: JoinedMember): boolean {
+  return m.name === r.name && (m.call === true) === r.call;
 }
 
 /** The subdomain lookup over `sys`, for `GatherScope.subdomainOf`. */

@@ -8,13 +8,8 @@
 // as the ambient caller, so a reader passes ids and holds nothing else of the
 // producer.
 
-import type {
-  JoinedMember,
-  ReadPort,
-  ReadPortAggregate,
-  ReadPortRows,
-} from "../../../ir/plan/read-port.js";
-import { maskCovers } from "../../../ir/plan/read-port.js";
+import { type JoinedMember, maskCovers } from "../../../ir/plan/gathered-read.js";
+import type { ReadPort, ReadPortAggregate, ReadPortRows } from "../../../ir/plan/read-port.js";
 import type {
   EnrichedAggregateIR,
   EnrichedBoundedContextIR,

@@ -8,12 +8,13 @@ import {
   appliesProducerPolicy,
   declaringContext,
   gatheredRead,
+  joinedMembers,
   producerReadContract,
   sameStorage,
   sharesStorage,
   subdomainLookup,
 } from "../../../src/ir/plan/gathered-read.js";
-import { joinedMembers, readPorts } from "../../../src/ir/plan/read-port.js";
+import { readPorts } from "../../../src/ir/plan/read-port.js";
 import type { BoundedContextIR, SystemIR } from "../../../src/ir/types/loom-ir.js";
 import { parseValid } from "../../_helpers/parse.js";
 

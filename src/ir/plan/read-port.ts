@@ -30,8 +30,14 @@ import type {
   SystemIR,
 } from "../types/loom-ir.js";
 import { byIdRouteFind } from "../util/read-gates.js";
-import { walkExprDeep } from "../util/walk.js";
-import { type GatheredSource, gatheredRead, producerReadContract } from "./gathered-read.js";
+import {
+  type GatheredSource,
+  gatheredRead,
+  type JoinedMember,
+  joinedMembers,
+  maskCovers,
+  producerReadContract,
+} from "./gathered-read.js";
 import type { ReadMask } from "./mask-points.js";
 import { foreignReferences } from "./ref-scope.js";
 
@@ -41,13 +47,6 @@ export interface ReadPortAggregate<A extends AggregateIR = AggregateIR> {
   /** The producer's by-id read gate, evaluated as the caller; undefined when
    *  ungated. */
   gate?: ExprIR;
-}
-
-/** One member a reader takes off a joined row. */
-export interface JoinedMember {
-  name: string;
-  /** A `function` of the aggregate, read by calling it. */
-  call: boolean;
 }
 
 /** One aggregate whose rows a join in another database reads by id. */
@@ -65,30 +64,6 @@ export interface ReadPort<C extends BoundedContextIR = BoundedContextIR> {
   rows: ReadPortRows<C["aggregates"][number]>[];
   /** The projections of other contexts whose `from` query runs here. */
   sources: ProjectionIR[];
-}
-
-/** The members projection `p` reads off the row it joins as `alias`: in its
- *  `select`s, and in the reference of a later join that follows this one. */
-export function joinedMembers(p: ProjectionIR, alias: string): JoinedMember[] {
-  const out = new Map<string, JoinedMember>();
-  const exprs = [
-    ...(p.query?.selects ?? []).map((s) => s.expr),
-    ...(p.query?.joins ?? []).map((j) => j.idRef),
-  ];
-  for (const e of exprs) {
-    walkExprDeep(e, (n) => {
-      if (n.kind !== "member" && n.kind !== "method-call") return;
-      if (n.receiver.kind !== "ref" || n.receiver.name !== alias) return;
-      const call = n.kind === "method-call";
-      out.set(`${n.member}${call ? "()" : ""}`, { name: n.member, call });
-    });
-  }
-  return [...out.values()];
-}
-
-/** Whether mask `m` covers member `r`. */
-export function maskCovers(m: ReadMask, r: JoinedMember): boolean {
-  return m.name === r.name && (m.call === true) === r.call;
 }
 
 /** The read ports deployable `dep` needs, in hosting order, over the hosted
