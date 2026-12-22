@@ -1,7 +1,17 @@
 {
   "title": "`settle`, `expect(settle).toPark()` and `fail send` in a `test e2e` body wait for durable listeners and make one park",
   "doc": "language",
-  "backends": ["node"],
-  "frozenRefused": ["dotnet", "java", "python", "vanilla"],
-  "note": "The delivery hooks render on the live targets only (`stmt:settle@e2e`)."
+  "backends": [
+    "node"
+  ],
+  "frozenRefused": [
+    "dotnet",
+    "java",
+    "python",
+    "vanilla"
+  ],
+  "note": "The delivery hooks render on the live targets only (`stmt:settle@e2e`).",
+  "deployables": [
+    "api"
+  ]
 }
