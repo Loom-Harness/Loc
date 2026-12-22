@@ -79,8 +79,10 @@ export function filePaths(agg: EnrichedAggregateIR, ctx: EnrichedBoundedContextI
   const out: FilePath[] = [];
   const seen = new Set<string>();
   const ofType = (t: TypeIR, path: string[]): void => {
-    if (t.kind === "optional") return ofType(t.inner, path);
-    if (t.kind === "array") return ofType(t.element, path);
+    if (t.kind === "optional" || t.kind === "array") {
+      ofType(t.kind === "optional" ? t.inner : t.element, path);
+      return;
+    }
     if (t.kind === "valueobject") {
       if (seen.has(t.name)) return;
       seen.add(t.name);
@@ -235,7 +237,7 @@ export function buildFilesStore(o: FilesStoreOptions): string {
     return lines(
       "{",
       `  const save = ${repo}.prototype.save;`,
-      `  ${repo}.prototype.save = async function (this: InstanceType<typeof ${repo}>, ...args: Parameters<typeof save>) {`,
+      `  ${repo}.prototype.save = async function (this: ${repo}, ...args: Parameters<typeof save>) {`,
       "    const [aggregate] = args;",
       `    await assertAttachable(${JSON.stringify(paths)}, this.toWire(aggregate), async () => {`,
       "      const stored = await this.findById(aggregate.id);",
@@ -263,7 +265,7 @@ export function buildFilesStore(o: FilesStoreOptions): string {
       ...holders.map((h) => tsImportSlot(repositoryModule(h.agg.name))),
       tsImportSlot(barrel("events"), { inlineType: true }),
       `import { requestContext } from "${obsModule("als")}";`,
-      `import { DomainError } from "${NODE_MODULES.errors}";`,
+      tsImportSlot(NODE_MODULES.errors),
       "",
       "/** The principal of the request in flight; null for an anonymous caller. */",
       `const principal = (): ${user} | null => (requestContext()?.currentUser ?? null) as ${user} | null;`,
@@ -339,7 +341,7 @@ export function buildFilesStore(o: FilesStoreOptions): string {
       "  for (const key of keys) {",
       "    if (held.has(key)) continue;",
       `    if (!mintedFor(key, false) || !(await mayRead(db, events, key)) || !(await ${get}(key))) {`,
-      '      throw new DomainError("a file must be one you uploaded, or one you may read");',
+      `      throw new ${T.DomainError}("a file must be one you uploaded, or one you may read");`,
       "    }",
       "  }",
       "}",
