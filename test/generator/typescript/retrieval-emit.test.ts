@@ -1,4 +1,3 @@
-import { withPlurals } from "../../_helpers/plurals.js";
 // Generator coverage for `retrieval` (PR3): a context retrieval targeting
 // an aggregate emits a `run<Name>` repository method — `where` → Drizzle
 // predicate, `sort` → `.orderBy(asc/desc(col))`, call-site `page` →
@@ -7,6 +6,7 @@ import { withPlurals } from "../../_helpers/plurals.js";
 import { describe, expect, it } from "vitest";
 import { validate } from "../../../src/api/index.js";
 import { generateBackendFiles, generateSystemFilesUnchecked } from "../../_helpers/generate.js";
+import { withPlurals } from "../../_helpers/plurals.js";
 
 const SRC = `
   context Sales {

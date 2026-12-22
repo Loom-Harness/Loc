@@ -1,4 +1,3 @@
-import { withPlurals } from "../../_helpers/plurals.js";
 // Cross-backend redaction acceptance — one DSL source, three host
 // languages, one contract: a field tagged `sensitive(...)` MUST
 // render as the literal `<redacted>` inside the structural debug
@@ -38,6 +37,7 @@ import { withPlurals } from "../../_helpers/plurals.js";
 import { describe, expect, it } from "vitest";
 import { dotnetFile } from "../../_helpers/dotnet-layout.js";
 import { generateSystemFilesOnBackends } from "../../_helpers/index.js";
+import { withPlurals } from "../../_helpers/plurals.js";
 
 // Deployable names use a `*Api` suffix instead of bare `dotnet` /
 // `elixir` — the bare platform keywords clash with the grammar when

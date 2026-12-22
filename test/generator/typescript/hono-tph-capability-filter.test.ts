@@ -1,4 +1,3 @@
-import { withPlurals } from "../../_helpers/plurals.js";
 // A capability `filter` on an aggregate that participates in a TPH hierarchy.
 //
 // Three defects lived here, all one root cause — a subtype's inherited identity
@@ -25,6 +24,7 @@ import { describe, expect, it } from "vitest";
 import { scopeFn } from "../../_helpers/drizzle-scope.js";
 import { generateSystemFiles } from "../../_helpers/index.js";
 import { nodeFile } from "../../_helpers/node-layout.js";
+import { withPlurals } from "../../_helpers/plurals.js";
 
 // TPH is a HOSTED capability — `validateInheritanceStorage` reports
 // `loom.tph-backend-unsupported` when no TPH-capable backend deployable hosts

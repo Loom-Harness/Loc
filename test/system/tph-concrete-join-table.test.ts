@@ -1,4 +1,3 @@
-import { withPlurals } from "../_helpers/plurals.js";
 // A TPH concrete's `X id[]` reference collection gets its join table in the
 // shared MigrationsIR (found while moving Dapper onto the chain, M-T2.17).
 //
@@ -11,6 +10,7 @@ import { withPlurals } from "../_helpers/plurals.js";
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/generate.js";
+import { withPlurals } from "../_helpers/plurals.js";
 
 const SRC = `
 system Tj {

@@ -1,4 +1,3 @@
-import { withPlurals } from "../_helpers/plurals.js";
 // Optional fields must not emit a null dereference — Angular + Svelte.
 //
 // M-FT.22 / finding S9.  `Budget?` ships `budget: null` on the wire, so the
@@ -19,6 +18,7 @@ import { withPlurals } from "../_helpers/plurals.js";
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/generate.js";
+import { withPlurals } from "../_helpers/plurals.js";
 
 const SOURCE = (framework: "angular" | "svelte" | "react" | "vue", design: string) => `
   system OptFields {

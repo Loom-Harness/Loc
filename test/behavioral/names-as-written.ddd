@@ -38,7 +38,7 @@ system NamesAsWritten {
   storage primary { type: postgres }
   resource shelvingState { for: Shelving, kind: state, use: primary }
   deployable d {
-    platform: __PLATFORM__
+    platform: node
     contexts: [Shelving]
     dataSources: [shelvingState]
     serves: ShelvingApi
@@ -57,5 +57,15 @@ system NamesAsWritten {
     let person = api.person.create({ name: "Ada" })
     expect(api.person.getById(person).name).toBe("Ada")
     expect(api.person.all().items.length).toBe(1)
+
+    // every derived route has a caller
+    expect(api.category.getById(category).title).toBe("Tools")
+    api.category.update(category, { title: "Gear" })
+    api.person.update(person, { name: "Grace" })
+    api.box.update(box, { label: "B", category: category.id })
+    api.box.destroy(box)
+    api.category.destroy(category)
+    api.person.destroy(person)
+    expect(api.person.getById(person)).toThrow(404)
   }
 }

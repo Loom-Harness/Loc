@@ -1,4 +1,3 @@
-import { withPlurals } from "../_helpers/plurals.js";
 // Scaffolded page `area` names must use `util/naming`'s plural/snake — the
 // SAME single source of truth `classifyPage` (src/ir/util/page-kind.ts)
 // consumes — so a scaffolded page's area matches the classifier's expectation
@@ -18,6 +17,7 @@ import { withPlurals } from "../_helpers/plurals.js";
 import { describe, expect, it } from "vitest";
 import { plural, snake } from "../../src/util/naming.js";
 import { buildLoomModel } from "../_helpers/index.js";
+import { withPlurals } from "../_helpers/plurals.js";
 
 const DDD = (agg: string, field: string) => `
   system Demo {

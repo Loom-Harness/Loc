@@ -1,4 +1,3 @@
-import { withPlurals } from "../_helpers/plurals.js";
 // Cross-backend emission of a query-time projection `from <OtherProjection>`:
 // every backend reads the SOURCE folded projection's persisted `<Proj>Row`
 // read-model table (NOT an aggregate repository — a folded projection has none),
@@ -10,6 +9,7 @@ import { withPlurals } from "../_helpers/plurals.js";
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/generate.js";
+import { withPlurals } from "../_helpers/plurals.js";
 import { uncheckedInt } from "../_helpers/unchecked-int.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 

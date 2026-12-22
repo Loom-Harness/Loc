@@ -1,4 +1,3 @@
-import { withPlurals } from "../../_helpers/plurals.js";
 // dataSource.schema + dataSource.tablePrefix → Drizzle pgSchema /
 // table factory routing.
 //
@@ -17,6 +16,7 @@ import { withPlurals } from "../../_helpers/plurals.js";
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { withPlurals } from "../../_helpers/plurals.js";
 
 const baseSystem = (dataSourceClauses: string, dataSourceNames: string) => `
 system Sys {

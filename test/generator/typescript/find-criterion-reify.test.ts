@@ -1,4 +1,3 @@
-import { withPlurals } from "../../_helpers/plurals.js";
 // Hono reified criteria — repository read path.  A `Repo.find(C)` /
 // `Repo.findAll(C)` read narrows by the same module-level predicate function
 // (`<name>Criterion`) a `retrieval` does, instead of inlining the predicate.
@@ -11,6 +10,7 @@ import { withPlurals } from "../../_helpers/plurals.js";
 import { describe, expect, it } from "vitest";
 import { generateBackendFiles } from "../../_helpers/generate.js";
 import { nodeFile } from "../../_helpers/node-layout.js";
+import { withPlurals } from "../../_helpers/plurals.js";
 
 const SRC = `
   context Sales {

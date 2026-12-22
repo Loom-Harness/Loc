@@ -1,4 +1,3 @@
-import { withPlurals } from "../_helpers/plurals.js";
 // A `valueobject` declared INSIDE one bounded context and referenced from
 // ANOTHER — the README's own Quick Example shape (`Cost` in `context Orders`,
 // `Product.price: Cost` in `context Products`).  `ddd parse` and
@@ -46,6 +45,7 @@ import { lowerModel, mergeLoomModels } from "../../src/ir/lower/lower.js";
 import { dotnetPaths } from "../_helpers/dotnet-layout.js";
 import { generateSystemFilesOnBackendsPyRoles as generateSystemFilesOnBackends } from "../_helpers/generate.js";
 import { parseValid } from "../_helpers/parse.js";
+import { withPlurals } from "../_helpers/plurals.js";
 
 /** `Cost` lives in `context Alpha`; `Payment` in `context Beta` references it.
  *  One backend, generated once per backend platform, plus every JSX frontend. */

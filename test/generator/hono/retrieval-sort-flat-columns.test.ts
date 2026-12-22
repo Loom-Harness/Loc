@@ -1,10 +1,10 @@
-import { withPlurals } from "../../_helpers/plurals.js";
 // String tier — the defect is a column the schema never declares, which no
 // booted tier observes without the `tsc` leg: a retrieval `sort` path into a
 // value object renders the flattened column, and a whole `Money` its amount.
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { withPlurals } from "../../_helpers/plurals.js";
 
 const SRC = `
 system S {

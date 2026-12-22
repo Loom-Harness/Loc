@@ -500,6 +500,7 @@ export const UNCALLED_PINS: Record<string, Record<string, string>> = {
  */
 export const UNATTRIBUTED_CALLS: Record<string, readonly string[]> = {
   // Calls for a non-corpus case go here; a corpus fixture's go in its sidecar.
+  "broad/names-as-written": ["api.restock.run (no such aggregate)"],
   ...Object.fromEntries(
     CORPUS.filter((f) => f.apiCaller?.unattributed).map((f) => [
       `corpus/${f.id}`,

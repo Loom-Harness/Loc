@@ -1,4 +1,3 @@
-import { withPlurals } from "../_helpers/plurals.js";
 // `let r = a.withdraw(x)` matched in a workflow, a reactor and a command
 // handler, on the four backends that render it.  The call binds its result;
 // the success arm saves the mutated aggregate at its end (publishing what it
@@ -9,6 +8,7 @@ import { withPlurals } from "../_helpers/plurals.js";
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFilesPyRoles as generateSystemFiles } from "../_helpers/generate.js";
+import { withPlurals } from "../_helpers/plurals.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 const SOURCE = (platform: string) => `

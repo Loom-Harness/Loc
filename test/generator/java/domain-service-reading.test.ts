@@ -1,4 +1,3 @@
-import { withPlurals } from "../../_helpers/plurals.js";
 // ---------------------------------------------------------------------------
 // Java backend — `reading`-tier `domainService` (domain-services.md rev. 4,
 // Slice 1).  A service whose body runs read-only repository queries
@@ -15,6 +14,7 @@ import { withPlurals } from "../../_helpers/plurals.js";
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 import { javaFile } from "../../_helpers/java-layout.js";
+import { withPlurals } from "../../_helpers/plurals.js";
 
 const SRC = `
 system Banking {

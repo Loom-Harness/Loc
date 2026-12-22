@@ -1,4 +1,3 @@
-import { withPlurals } from "../../_helpers/plurals.js";
 // node/Hono emission of a query-time projection `from <Workflow>` — the read
 // goes to the workflow's saga-state table (`db.select().from(schema.<wf>)`), NOT
 // a (non-existent) workflow repository.  The `where` pushes to SQL; the `select`
@@ -6,6 +5,7 @@ import { withPlurals } from "../../_helpers/plurals.js";
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { withPlurals } from "../../_helpers/plurals.js";
 
 const SRC = `
   system S {

@@ -1,4 +1,3 @@
-import { withPlurals } from "../_helpers/plurals.js";
 // A DIRECT-TABLE query-time projection (a whole-table or grouped aggregation)
 // reads the source table without going through the repository — that is the
 // point of the shape: the aggregation pushes down to SQL and materialises no
@@ -25,6 +24,7 @@ import { describe, expect, it } from "vitest";
 import { inlineDapperScope } from "../_helpers/dapper-scope.js";
 import { inlineDrizzleScope } from "../_helpers/drizzle-scope.js";
 import { generateSystemFilesPyRoles as generateSystemFiles } from "../_helpers/generate.js";
+import { withPlurals } from "../_helpers/plurals.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 /** `softDeletable` contributes a NON-principal filter (`!this.isDeleted`). */

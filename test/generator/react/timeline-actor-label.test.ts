@@ -1,4 +1,3 @@
-import { withPlurals } from "../../_helpers/plurals.js";
 // String tier by necessity: the History section only shows once an audited row
 // has been written and read back through the backend; the corpus legs do not
 // drive that page, and the failure is a rendered `[object Object]`, which no
@@ -11,6 +10,7 @@ import { withPlurals } from "../../_helpers/plurals.js";
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/index.js";
+import { withPlurals } from "../../_helpers/plurals.js";
 
 const SRC = `
 system Clinic {

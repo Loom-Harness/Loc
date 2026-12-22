@@ -1,4 +1,3 @@
-import { withPlurals } from "../_helpers/plurals.js";
 // A declared `int` is an `int4` COLUMN, and its wire form must say so.
 //
 // node and python published `{"type": "integer"}` with no bound and enforced
@@ -40,6 +39,7 @@ import { withPlurals } from "../_helpers/plurals.js";
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFilesPyRoles as generateSystemFiles } from "../_helpers/generate.js";
+import { withPlurals } from "../_helpers/plurals.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 const INT32_MIN = -2147483648;

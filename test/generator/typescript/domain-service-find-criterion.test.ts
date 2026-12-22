@@ -1,4 +1,3 @@
-import { withPlurals } from "../../_helpers/plurals.js";
 // A reading-tier domain service comparing `Repo.find(<Criterion>)` against
 // `null` (the single-row read over a key no `unique (…)` declares).  `??` binds looser than `===`, so the first-row read has
 // to be parenthesised whole: `(await …)[0] ?? null === null` is
@@ -6,6 +5,7 @@ import { withPlurals } from "../../_helpers/plurals.js";
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/index.js";
+import { withPlurals } from "../../_helpers/plurals.js";
 
 const SRC = `
 system D {

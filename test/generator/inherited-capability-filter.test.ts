@@ -1,4 +1,3 @@
-import { withPlurals } from "../_helpers/plurals.js";
 // A capability on an abstract base applies to every concrete subtype
 // (D-INHERITED-CAPABILITIES).  `Truck extends Vehicle`, `Vehicle with
 // softDeletable`: every Truck read must hide soft-deleted rows, and
@@ -17,6 +16,7 @@ import { inlineDapperScope } from "../_helpers/dapper-scope.js";
 import { inlineDrizzleScope } from "../_helpers/drizzle-scope.js";
 import { ectoScope } from "../_helpers/ecto-scope.js";
 import { generateSystemFilesUnchecked } from "../_helpers/index.js";
+import { withPlurals } from "../_helpers/plurals.js";
 import { pyFile } from "../_helpers/python-layout.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 

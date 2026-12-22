@@ -1,4 +1,3 @@
-import { withPlurals } from "../../_helpers/plurals.js";
 // The `test e2e` client is typed from the model, as the values the backend
 // SENDS (#3837): the create `{ id }` envelope, records read member by member
 // as their JSON (a `money` field is a string, an id a uuid string, an enum its
@@ -11,6 +10,7 @@ import { describe, expect, it } from "vitest";
 import { isExpression, type Model } from "../../../src/language/generated/ast.js";
 import { tyKey, typingSession } from "../../../src/language/typing/index.js";
 import { parseString } from "../../_helpers/index.js";
+import { withPlurals } from "../../_helpers/plurals.js";
 import { platformSource } from "../../fixtures/corpus/backends.js";
 
 async function typeOfText(src: string, text: string): Promise<string> {

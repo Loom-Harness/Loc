@@ -1,4 +1,3 @@
-import { withPlurals } from "../../_helpers/plurals.js";
 // node/MikroORM adapter — reserved-word identifier quoting inside `raw()`
 // fragments (F2-ADP-6, the node twin of M-T6.42's Dapper fix).
 //
@@ -18,6 +17,7 @@ import { withPlurals } from "../../_helpers/plurals.js";
 import { describe, expect, it } from "vitest";
 import { criterionReadOfFind } from "../../_helpers/criterion-read.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { withPlurals } from "../../_helpers/plurals.js";
 
 // `end` / `group` / `limit` are Postgres reserved words (categories R/T);
 // `total` is the CONTROL — an unreserved column must stay bare, which is the

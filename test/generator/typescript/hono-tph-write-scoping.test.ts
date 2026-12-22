@@ -1,4 +1,3 @@
-import { withPlurals } from "../../_helpers/plurals.js";
 // TPH write paths must carry the `kind` discriminator (review-B D1).
 //
 // A TPH hierarchy shares ONE table.  Every READ a concrete repository emits is
@@ -23,6 +22,7 @@ import { withPlurals } from "../../_helpers/plurals.js";
 import { describe, expect, it } from "vitest";
 import { scopeFn } from "../../_helpers/drizzle-scope.js";
 import { generateSystemFiles } from "../../_helpers/index.js";
+import { withPlurals } from "../../_helpers/plurals.js";
 
 // TPH is a HOSTED capability — `validateInheritanceStorage` reports
 // `loom.tph-backend-unsupported` when no TPH-capable backend deployable hosts

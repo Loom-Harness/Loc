@@ -1,4 +1,3 @@
-import { regularPlural, withPlurals } from "../../_helpers/plurals.js";
 // Keyword-as-identifier completeness gate (M-T5.18 Track B).
 //
 // Loom's house rule is "never steal a domain word": every keyword the grammar
@@ -39,6 +38,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { createDddServices } from "../../../src/language/ddd-module.js";
 import { DddGrammar } from "../../../src/language/generated/grammar.js";
 import { lowerFirst, snake, upperFirst } from "../../../src/util/naming.js";
+import { regularPlural, withPlurals } from "../../_helpers/plurals.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const SNAPSHOT = path.join(here, "keyword-identifier-coverage.snapshot.json");

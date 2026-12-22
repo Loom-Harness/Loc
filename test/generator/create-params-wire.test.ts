@@ -1,4 +1,3 @@
-import { withPlurals } from "../_helpers/plurals.js";
 // A declared `create(…)`'s parameter list IS the create request contract on
 // every backend and every create surface the scaffold emits.
 //
@@ -13,6 +12,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { generateSystemFilesPyRoles as generateSystemFiles } from "../_helpers/index.js";
+import { withPlurals } from "../_helpers/plurals.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 const FIXTURE = readFileSync(

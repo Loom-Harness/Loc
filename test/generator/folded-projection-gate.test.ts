@@ -1,4 +1,3 @@
-import { withPlurals } from "../_helpers/plurals.js";
 // The `requires` gate on a FOLDED (materialized) projection, on all five
 // backends — the read-model half of the projection gate.
 //
@@ -25,6 +24,7 @@ import { withPlurals } from "../_helpers/plurals.js";
 import { describe, expect, it } from "vitest";
 import { dotnetFile } from "../_helpers/dotnet-layout.js";
 import { generateSystemFilesPyRoles as generateSystemFiles } from "../_helpers/index.js";
+import { withPlurals } from "../_helpers/plurals.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 const system = (platform: string, gate: string) => `system Shop {

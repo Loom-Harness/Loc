@@ -1,4 +1,3 @@
-import { withPlurals } from "../_helpers/plurals.js";
 // The scaffolded pages a role-split app needs out of the box (the helpdesk
 // evaluation, findings U1–U4 and U7):
 //
@@ -13,6 +12,7 @@ import { withPlurals } from "../_helpers/plurals.js";
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/index.js";
+import { withPlurals } from "../_helpers/plurals.js";
 import { designClauseFor } from "../fixtures/corpus/backends.js";
 
 type Framework = "react" | "vue" | "svelte" | "angular" | "feliz" | "flutter";

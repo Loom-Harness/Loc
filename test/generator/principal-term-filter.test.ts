@@ -1,4 +1,3 @@
-import { withPlurals } from "../_helpers/plurals.js";
 // A capability `filter` may test the principal alone — a column-free `==` /
 // `!=` over `currentUser.<claim>` (`principalTerm`, src/ir/util/principal-term.ts):
 //
@@ -17,6 +16,7 @@ import { describe, expect, it } from "vitest";
 import { inlineDapperScope } from "../_helpers/dapper-scope.js";
 import { inlineDrizzleScope } from "../_helpers/drizzle-scope.js";
 import { generateSystemFilesPyRoles as generateSystemFiles } from "../_helpers/index.js";
+import { withPlurals } from "../_helpers/plurals.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 const source = (platform: string): string => `

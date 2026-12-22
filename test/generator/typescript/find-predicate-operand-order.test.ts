@@ -1,4 +1,3 @@
-import { withPlurals } from "../../_helpers/plurals.js";
 // A comparison whose COLUMN sits on the right — `where 100 < this.qty`.
 //
 // The queryable gate (`firstNonQueryableNode`) walks a comparison's operands
@@ -27,6 +26,7 @@ import { validateLoomModel } from "../../../src/ir/validate/validate.js";
 import { scopeFn } from "../../_helpers/drizzle-scope.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 import { parseString } from "../../_helpers/parse.js";
+import { withPlurals } from "../../_helpers/plurals.js";
 
 const system = (body: string, persistence: string) => `
   system S {

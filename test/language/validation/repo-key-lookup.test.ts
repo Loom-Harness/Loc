@@ -1,4 +1,3 @@
-import { withPlurals } from "../../_helpers/plurals.js";
 // Gate for D-REPO-KEY-LOOKUP (docs/decisions).
 // Natural-key reads (D-REPO-KEY-LOOKUP) — `Repo.getBy(<col>: v, …)` /
 // `Repo.findBy(…)` must name exactly one declared `unique (…)` tuple.
@@ -12,6 +11,7 @@ import { withPlurals } from "../../_helpers/plurals.js";
 
 import { describe, expect, it } from "vitest";
 import { parseString } from "../../_helpers/parse.js";
+import { withPlurals } from "../../_helpers/plurals.js";
 
 const model = (body: string, agg = "unique (sku)  unique (region, name)") => `
   system S { subdomain M { context C {

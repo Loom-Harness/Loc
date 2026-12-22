@@ -1,4 +1,3 @@
-import { withPlurals } from "../_helpers/plurals.js";
 // `money` is created as a BOUNDED `NUMERIC(19,4)` column, a plain `decimal` is
 // not — the storage half of #2549.
 //
@@ -19,6 +18,7 @@ import { withPlurals } from "../_helpers/plurals.js";
 import { describe, expect, it } from "vitest";
 import { MONEY_PRECISION, MONEY_WIRE_SCALE } from "../../src/generator/money-scale.js";
 import { generateSystemFiles } from "../_helpers/index.js";
+import { withPlurals } from "../_helpers/plurals.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 const SYSTEM = (platform: string) => `system MoneyCols {

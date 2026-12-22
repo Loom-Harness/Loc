@@ -1,4 +1,3 @@
-import { withPlurals } from "../../_helpers/plurals.js";
 // Regression: a child table's Drizzle schema must agree with the migration on
 // the FK — same index NAME and an explicit `.references()`.
 //
@@ -17,6 +16,7 @@ import { withPlurals } from "../../_helpers/plurals.js";
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/index.js";
 import { nodeFile } from "../../_helpers/node-layout.js";
+import { withPlurals } from "../../_helpers/plurals.js";
 
 const SRC = `
 system Acme {

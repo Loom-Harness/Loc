@@ -1,4 +1,3 @@
-import { withPlurals } from "../_helpers/plurals.js";
 // The derivation's error statuses are the RESOLVED statuses, and its
 // operation set is the SERVED set.
 //
@@ -38,6 +37,7 @@ import {
   successStatus,
 } from "../../src/ir/util/api-surface.js";
 import { buildLoomModel } from "../_helpers/ir.js";
+import { withPlurals } from "../_helpers/plurals.js";
 
 /** One system, parameterized by the api's httpStatus block and the Orders
  *  context body — the same skeleton the sibling api-surface suites use. */

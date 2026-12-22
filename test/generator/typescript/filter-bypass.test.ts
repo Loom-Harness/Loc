@@ -1,4 +1,3 @@
-import { withPlurals } from "../../_helpers/plurals.js";
 // node/Drizzle emission of the `ignoring` filter-bypass clause
 // (named-filter-bypass.md §11, Slice 2).  Drizzle has no global query filter,
 // so a capability `filter` is AND-ed into every root read as an explicit
@@ -10,6 +9,7 @@ import { withPlurals } from "../../_helpers/plurals.js";
 import { describe, expect, it } from "vitest";
 import { scopeFn } from "../../_helpers/drizzle-scope.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { withPlurals } from "../../_helpers/plurals.js";
 
 const SRC = `
   system S {

@@ -1,4 +1,3 @@
-import { withPlurals } from "../_helpers/plurals.js";
 // F-039 — `== null` / `!= null` in a criterion is a null TEST, not a comparison.
 //
 //     criterion OpenSteps()   of Step = answeredAt == null
@@ -21,6 +20,7 @@ import { withPlurals } from "../_helpers/plurals.js";
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/generate.js";
+import { withPlurals } from "../_helpers/plurals.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 const SOURCE = (platform: string) => `

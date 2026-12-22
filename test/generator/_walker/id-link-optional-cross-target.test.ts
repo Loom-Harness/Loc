@@ -1,4 +1,3 @@
-import { withPlurals } from "../../_helpers/plurals.js";
 // ---------------------------------------------------------------------------
 // IdLink over an OPTIONAL reference — cross-frontend null-guard gate (M-T1.33,
 // audit #2864 finding T4).
@@ -26,6 +25,7 @@ import { withPlurals } from "../../_helpers/plurals.js";
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/index.js";
+import { withPlurals } from "../../_helpers/plurals.js";
 import { designClauseFor } from "../../fixtures/corpus/backends.js";
 
 /** The static-bundle frameworks render on `platform: web`, named by the ui's

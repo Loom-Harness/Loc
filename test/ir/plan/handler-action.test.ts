@@ -1,4 +1,3 @@
-import { withPlurals } from "../../_helpers/plurals.js";
 // The handler-action plan (`src/ir/util/handler-action.ts`): a handler whose
 // body is one aggregate action is that action, whoever wrote the body.  The
 // entry surface gives such a route the action's entry kind, gates and tenancy
@@ -10,6 +9,7 @@ import { type Entry, entrySurface, httpEntries } from "../../../src/ir/plan/entr
 import type { BoundedContextIR, SystemIR } from "../../../src/ir/types/loom-ir.js";
 import { handlerAction } from "../../../src/ir/util/handler-action.js";
 import { buildLoomModel } from "../../_helpers/index.js";
+import { withPlurals } from "../../_helpers/plurals.js";
 
 const MODEL = (handlers: string) => `
 system Shop {

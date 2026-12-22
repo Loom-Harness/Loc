@@ -1,4 +1,3 @@
-import { withPlurals } from "../../_helpers/plurals.js";
 // React canonical-destroy consumption — the per-aggregate API module emits
 // a `useDelete<Agg>` mutation hook, and the shared client gains an
 // `api.delete` helper, ONLY when some served aggregate has a canonical
@@ -8,6 +7,7 @@ import { withPlurals } from "../../_helpers/plurals.js";
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/index.js";
+import { withPlurals } from "../../_helpers/plurals.js";
 
 const FIXTURE = `
   system S {

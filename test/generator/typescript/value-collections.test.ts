@@ -1,4 +1,3 @@
-import { withPlurals } from "../../_helpers/plurals.js";
 // Value-object collections (`field: <VO>[]`) persist as an id-less child
 // table — columns flattened from the value object, keyed by
 // (parent_id, ordinal).  A plain relational shape (no Postgres array /
@@ -6,6 +5,7 @@ import { withPlurals } from "../../_helpers/plurals.js";
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles, generateSystemFilesOnBackends } from "../../_helpers/index.js";
+import { withPlurals } from "../../_helpers/plurals.js";
 
 const FIXTURE = `
 system VA {

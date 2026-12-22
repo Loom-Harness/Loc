@@ -1,4 +1,3 @@
-import { withPlurals } from "../_helpers/plurals.js";
 // A `when`-gated operation's trigger honours the backend's `can_<op>` probe on
 // EVERY walker frontend.
 //
@@ -17,6 +16,7 @@ import { withPlurals } from "../_helpers/plurals.js";
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/index.js";
+import { withPlurals } from "../_helpers/plurals.js";
 import { designClauseFor } from "../fixtures/corpus/backends.js";
 
 // A `web` deployable renders the framework its ui names; feliz and flutter are

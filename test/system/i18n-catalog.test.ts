@@ -1,4 +1,3 @@
-import { withPlurals } from "../_helpers/plurals.js";
 // `contracts/messages.en.json` artifact (M-T1.11, i18n.md Phase 1).
 //
 // The source-language catalog is emitted for every system next to
@@ -7,6 +6,7 @@ import { withPlurals } from "../_helpers/plurals.js";
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/index.js";
+import { withPlurals } from "../_helpers/plurals.js";
 
 const UI_SYSTEM = `
   system Shop {

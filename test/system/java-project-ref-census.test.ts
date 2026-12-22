@@ -1,4 +1,3 @@
-import { withPlurals } from "../_helpers/plurals.js";
 // The Java emitters spell every domain type through a project reference.
 //
 // The emitters' convention (`src/generator/_imports/java.ts`): a type spelled
@@ -39,6 +38,7 @@ import { isJavaLangTypeName } from "../../src/generator/_symbols/plan.js";
 import { expectReach } from "../_helpers/census-reach.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
 import { buildLoomModel, enrichedContexts } from "../_helpers/ir.js";
+import { withPlurals } from "../_helpers/plurals.js";
 import { corpusSourceFor } from "../fixtures/corpus/harness.js";
 
 /** Every Java unit as the emitters wrote it, captured at the finalizer. */

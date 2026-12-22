@@ -1,4 +1,3 @@
-import { withPlurals } from "../../_helpers/plurals.js";
 // D-HATCH-CONTRACT: the plan fact every backend's hand-written-handler wrapper
 // renders — the `(record, ctx)` contract, what `ctx` reaches, and the ordered
 // wrapper steps, the gate step first, filled from the handler's gates-only
@@ -11,6 +10,7 @@ import { type HatchHost, handlerHatch } from "../../../src/ir/plan/index.js";
 import type { DeployableIR, SystemIR } from "../../../src/ir/types/loom-ir.js";
 import { validateLoomModel } from "../../../src/ir/validate/validate.js";
 import { parseString } from "../../_helpers/parse.js";
+import { withPlurals } from "../../_helpers/plurals.js";
 
 const SRC = `
 system S {

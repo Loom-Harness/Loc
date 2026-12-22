@@ -1,4 +1,3 @@
-import { withPlurals } from "../_helpers/plurals.js";
 // `policy { deny [write] on <Agg> }` — the DENY-WINS carve-out (authorization
 // Phase 4).  Pins that every one of the five domain-logic backends renders the
 // deny sentinel to its native ALWAYS-FALSE query fragment — through the existing
@@ -10,6 +9,7 @@ import { describe, expect, it } from "vitest";
 import { inlineDapperScope } from "../_helpers/dapper-scope.js";
 import { inlineDrizzleScope } from "../_helpers/drizzle-scope.js";
 import { generateSystemFilesPyRoles as generateSystemFiles } from "../_helpers/generate.js";
+import { withPlurals } from "../_helpers/plurals.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 // `Secret` is READ-denied (invisible); `Account` is WRITE-denied (read-only).

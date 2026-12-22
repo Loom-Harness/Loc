@@ -1,4 +1,3 @@
-import { withPlurals } from "../../_helpers/plurals.js";
 // ---------------------------------------------------------------------------
 // RS-22/RS-27 — a single-row read's ABSENCE 404 goes through the shared
 // producer.
@@ -18,6 +17,7 @@ import { withPlurals } from "../../_helpers/plurals.js";
 import { describe, expect, it } from "vitest";
 import { dotnetFile } from "../../_helpers/dotnet-layout.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { withPlurals } from "../../_helpers/plurals.js";
 
 const ABSENCE_SRC = `
   system S {

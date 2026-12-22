@@ -1,4 +1,3 @@
-import { withPlurals } from "../../_helpers/plurals.js";
 // A1 pilot for the scalar-intrinsic catalogue (https://github.com/Loom-Harness/Loc/blob/cadbe3ba12fb833565704cb9d628c8f41b2090a8/docs/old/plans/stdlib.md):
 // `string.trim()` end-to-end on the Hono backend — in-memory rendering in
 // domain bodies AND SQL rendering in a queryable criterion read.
@@ -6,6 +5,7 @@ import { withPlurals } from "../../_helpers/plurals.js";
 // render-expr.ts (TS_INTRINSIC_RENDERERS); the SQL snippet in
 // repository-find-predicate.ts (DRIZZLE_INTRINSIC_SQL).
 
+import { withPlurals } from "../../_helpers/plurals.js";
 //
 // The value-side arms (`this.name == q.trim()`, `toLower()` on both sides) are
 // asserted at run time by `corpus/intrinsics` on every leg, MikroORM included.

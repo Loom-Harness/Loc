@@ -1,4 +1,3 @@
-import { withPlurals } from "../_helpers/plurals.js";
 // The `startsWith` PREFIX-MATCH filter operator, per backend
 // (`https://github.com/Loom-Harness/Loc/blob/cadbe3ba12fb833565704cb9d628c8f41b2090a8/docs/old/proposals/tenancy-authorization-final-surface.md` decision 2 — the
 // one genuinely-new operator the reconciled tenancy surface asks for; catalogue
@@ -31,6 +30,7 @@ import { withPlurals } from "../_helpers/plurals.js";
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/generate.js";
 import { parseString } from "../_helpers/parse.js";
+import { withPlurals } from "../_helpers/plurals.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 const src = (platform: string, extra = ""): string => `

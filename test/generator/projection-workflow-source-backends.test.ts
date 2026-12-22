@@ -1,4 +1,3 @@
-import { withPlurals } from "../_helpers/plurals.js";
 // Cross-backend emission of a query-time projection `from <Workflow>`: every
 // backend reads the workflow's persisted saga-state store (NOT an aggregate
 // repository, which workflows don't have), applies the `where`, and projects
@@ -7,6 +6,7 @@ import { withPlurals } from "../_helpers/plurals.js";
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/generate.js";
+import { withPlurals } from "../_helpers/plurals.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 const src = (platform: string) => `

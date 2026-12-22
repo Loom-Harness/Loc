@@ -1,4 +1,3 @@
-import { withPlurals } from "../_helpers/plurals.js";
 // `loom.persisted-table-collision`: two persisted declarations of one context
 // deriving the same physical table name are refused at validation, and the
 // check's table derivation agrees with the migration builder's — table for
@@ -11,6 +10,7 @@ import { persistedTablesOf } from "../../src/ir/validate/checks/table-name-check
 import { schemaFromModule } from "../../src/system/migrations-builder.js";
 import { loadExampleModel, repoRoot, toLoomModel } from "../_helpers/index.js";
 import { buildLoomModel } from "../_helpers/ir.js";
+import { withPlurals } from "../_helpers/plurals.js";
 
 const system = (body: string) => `
 system R {

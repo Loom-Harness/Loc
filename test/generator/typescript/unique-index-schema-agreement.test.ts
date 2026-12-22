@@ -1,4 +1,3 @@
-import { withPlurals } from "../../_helpers/plurals.js";
 // A `unique (...)` key has ONE enforcement — the database unique index the
 // migration declares (`<table>_<cols>_uq`, partial `WHERE is_deleted = false`
 // under `softDeletable`) — but the node backend builds its schema from three
@@ -20,6 +19,7 @@ import { withPlurals } from "../../_helpers/plurals.js";
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { withPlurals } from "../../_helpers/plurals.js";
 
 const model = (persistence: string): string => `
 system U {

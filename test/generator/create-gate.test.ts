@@ -1,4 +1,3 @@
-import { withPlurals } from "../_helpers/plurals.js";
 // Create-gate regression — non-constructible aggregates emit no create.
 //
 // After Stage 4 the implicit hard-coded create is gone: a backend emits a
@@ -12,6 +11,7 @@ import { withPlurals } from "../_helpers/plurals.js";
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFilesOnBackends } from "../_helpers/index.js";
+import { withPlurals } from "../_helpers/plurals.js";
 
 // `Product` is crud (constructible).  `Ledger` is non-constructible
 // under the Stage-4 invariant gate: its invariant (`balance >= 0`)

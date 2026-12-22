@@ -1,4 +1,3 @@
-import { withPlurals } from "../../_helpers/plurals.js";
 // The policy read gate on a single-row read route, Hono (D-AUTH-OIDC /
 // default-deny).  A `policy { read T requires <expr> }` over a
 // `getHandler(of: <Criterion>)` read emits an in-handler 403 gate at the top
@@ -8,6 +7,7 @@ import { withPlurals } from "../../_helpers/plurals.js";
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { withPlurals } from "../../_helpers/plurals.js";
 
 function sys(readClause: string): string {
   return `

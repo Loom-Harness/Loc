@@ -1,4 +1,3 @@
-import { withPlurals } from "../_helpers/plurals.js";
 // `tenantMembership` is the aggregate-targeted marker macro the tenancy block's
 // `membership using H(…)` entry applies: it fills H with the member fields and
 // operations and emits the erasure surface as siblings.  These pin that the
@@ -13,6 +12,7 @@ import { type Aggregate, isAggregate, isBoundedContext } from "../../src/languag
 import { printStructural } from "../../src/language/print/print-structural.js";
 import { CAPABILITIES_TAG } from "../../src/util/capability-tag.js";
 import { parseString } from "../_helpers/parse.js";
+import { withPlurals } from "../_helpers/plurals.js";
 
 /** A system whose context holds `body`; with `entry`, the tenancy block binds
  *  `membership using Member(<entry>)`. */

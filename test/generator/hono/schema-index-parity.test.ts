@@ -1,4 +1,3 @@
-import { withPlurals } from "../../_helpers/plurals.js";
 // Gate for D-INDEX-SUGGEST (docs/decisions).
 // The Drizzle `schema.ts` and the shared migration chain must agree on the
 // index set.  Loom auto-emits no performance index for a find's filter columns
@@ -10,6 +9,7 @@ import { withPlurals } from "../../_helpers/plurals.js";
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/index.js";
 import { nodeFile } from "../../_helpers/node-layout.js";
+import { withPlurals } from "../../_helpers/plurals.js";
 
 const SRC = `
 system Acme {

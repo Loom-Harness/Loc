@@ -1,10 +1,10 @@
-import { withPlurals } from "../../_helpers/plurals.js";
 // The default sidebar of the generated shell: the scaffold's per-page menu
 // metadata groups and labels the scaffolded pages, and a hand-written page is
 // merged in under "Pages".
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/index.js";
+import { withPlurals } from "../../_helpers/plurals.js";
 
 const SYSTEM = `
   system S {

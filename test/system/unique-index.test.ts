@@ -1,4 +1,3 @@
-import { withPlurals } from "../_helpers/plurals.js";
 // `unique (...)` → derived DB unique index (uniqueness-and-indexes.md §4).
 // The DB unique index is the enforcement contract (D-UNIQUE-DB-AUTHORITATIVE),
 // derived once in the shared MigrationsIR builder and rendered by every
@@ -8,6 +7,7 @@ import { withPlurals } from "../_helpers/plurals.js";
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/index.js";
+import { withPlurals } from "../_helpers/plurals.js";
 
 const nodeSystem = (agg: string) => `
   system Shop {

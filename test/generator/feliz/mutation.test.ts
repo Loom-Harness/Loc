@@ -1,4 +1,3 @@
-import { withPlurals } from "../../_helpers/plurals.js";
 // Feliz mutations (v1: delete) — a `DestroyForm(of: X)` on a detail page emits a
 // delete button that DISPATCHES `Delete<Agg> id`; the mutation `Cmd` + navigate-
 // on-success live in `update`, over a `DELETE /api/<agg>/<id>` Api fn.  The
@@ -7,6 +6,7 @@ import { withPlurals } from "../../_helpers/plurals.js";
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 import { parseString } from "../../_helpers/parse.js";
+import { withPlurals } from "../../_helpers/plurals.js";
 
 // A detail page with a byId read + a DestroyForm (the canonical delete surface).
 const DELETE = `

@@ -1,4 +1,3 @@
-import { withPlurals } from "../_helpers/plurals.js";
 // M-T6.63 (#2864 D2) — a server-owned field's declared default at CONSTRUCTION.
 //
 // A field whose access modifier keeps it OFF the create input (`managed`,
@@ -33,6 +32,7 @@ import { withPlurals } from "../_helpers/plurals.js";
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFilesOnBackendsPyRoles as generateSystemFilesOnBackends } from "../_helpers/generate.js";
+import { withPlurals } from "../_helpers/plurals.js";
 
 const FIXTURE = `
 system D2 {

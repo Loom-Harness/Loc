@@ -1,4 +1,3 @@
-import { setDeclaredPlurals } from "../../../src/util/naming.js";
 // ---------------------------------------------------------------------------
 // `src/generator/_frontend/form-helpers.ts` — the react-hook-form emission
 // probes every page-level form builder consults BEFORE it writes a line:
@@ -41,6 +40,7 @@ import type {
   TypeIR,
   ValueObjectIR,
 } from "../../../src/ir/types/loom-ir.js";
+import { setDeclaredPlurals } from "../../../src/util/naming.js";
 
 // --- fixture builders ------------------------------------------------------
 

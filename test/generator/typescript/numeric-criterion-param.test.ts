@@ -1,4 +1,3 @@
-import { withPlurals } from "../../_helpers/plurals.js";
 // A money / decimal value bound against a numeric column in a node (drizzle)
 // predicate.  Drizzle types a `numeric()` column — every money and decimal
 // field — as `string`, while the runtime value is a `Decimal` (money) or a
@@ -13,6 +12,7 @@ import { withPlurals } from "../../_helpers/plurals.js";
 
 import { beforeAll, describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { withPlurals } from "../../_helpers/plurals.js";
 
 const SRC = `
 system Market {

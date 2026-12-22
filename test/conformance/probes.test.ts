@@ -1,4 +1,3 @@
-import { withPlurals } from "../_helpers/plurals.js";
 // The probe generator (`src/conformance/probes.ts`) on the M2 exit fixture:
 // it derives, from the plan facts alone, every probe spike S24 wrote by hand
 // for this model (#6842, comment 7319678584) — the tenant floor on every
@@ -15,6 +14,7 @@ import { withPlurals } from "../_helpers/plurals.js";
 
 import { describe, expect, it } from "vitest";
 import type { Probe, ProbeSet } from "../../src/conformance/probes.js";
+import { withPlurals } from "../_helpers/plurals.js";
 import { loadFixture, loadSource, probesOf } from "./_load.js";
 import { exitGateSource } from "./exit-model.js";
 

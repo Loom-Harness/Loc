@@ -1,4 +1,3 @@
-import { withPlurals } from "../_helpers/plurals.js";
 // Per-page unfold code action (M-T1.5 slice A): when the cursor sits on a
 // `has scaffold(...)` clause, alongside the whole-macro unfold the provider
 // offers one "Unfold page 'Area / Name'" refactor per produced page.  Applying
@@ -11,6 +10,7 @@ import { validationHelper } from "langium/test";
 import { describe, expect, it } from "vitest";
 import type { CodeAction, Position, TextEdit } from "vscode-languageserver";
 import { createDddServices } from "../../src/language/ddd-module.js";
+import { withPlurals } from "../_helpers/plurals.js";
 
 const services = createDddServices(NodeFileSystem);
 const validate = validationHelper(services.Ddd);

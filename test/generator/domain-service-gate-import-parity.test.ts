@@ -1,4 +1,3 @@
-import { withPlurals } from "../_helpers/plurals.js";
 // Cross-backend gate for row `F2-CB-C7-domainservice-in-requires-guard`.
 //
 // A `requires` authorization gate is HOISTED out of the operation body to the
@@ -32,6 +31,7 @@ import { withPlurals } from "../_helpers/plurals.js";
 import { describe, expect, it } from "vitest";
 import { dotnetPaths } from "../_helpers/dotnet-layout.js";
 import { generateSystemFilesPyRoles as generateSystemFiles } from "../_helpers/generate.js";
+import { withPlurals } from "../_helpers/plurals.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 const SRC = (platform: string) => `

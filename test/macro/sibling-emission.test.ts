@@ -1,4 +1,3 @@
-import { withPlurals } from "../_helpers/plurals.js";
 // Sibling emission: an aggregate-hosted macro may emit declarations BESIDE its
 // host (into the host's context) through `ExpandContext.sibling`.  The
 // expander splices them override-by-name, expands each emitted aggregate's own
@@ -30,6 +29,7 @@ import { lookupMacro, registerMacro } from "../../src/macros/registry.js";
 import { loadStdlibMacros } from "../../src/macros/stdlib/index.js";
 import { CAPABILITIES_TAG } from "../../src/util/capability-tag.js";
 import { parseString } from "../_helpers/parse.js";
+import { withPlurals } from "../_helpers/plurals.js";
 
 loadStdlibMacros();
 

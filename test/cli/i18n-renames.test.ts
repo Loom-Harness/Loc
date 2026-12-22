@@ -1,4 +1,3 @@
-import { withPlurals } from "../_helpers/plurals.js";
 // `ddd i18n sync` carries translations across model renames and moves: declared
 // ones through `migration` blocks, undeclared ones by the 1:1 text pairing.
 
@@ -10,6 +9,7 @@ import { runI18nInit, runI18nStatus, runI18nSync } from "../../src/cli/i18n/inde
 import { readNamespaceDir, writeNamespaceDir } from "../../src/cli/i18n/tree.js";
 import type { ReviewEntry } from "../../src/i18n/merge.js";
 import { joinCatalog } from "../../src/i18n/namespace.js";
+import { withPlurals } from "../_helpers/plurals.js";
 
 const model = (opts: { order: string; ctx?: string; field?: string; migration?: string }) => `
   system S {

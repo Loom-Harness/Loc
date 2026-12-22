@@ -1,4 +1,3 @@
-import { withPlurals } from "../_helpers/plurals.js";
 // RS-47 — the generated `update` body is a JSON Merge Patch on every backend.
 //
 // Three facts each backend has to emit, pinned against its ENFORCEMENT surface
@@ -21,6 +20,7 @@ import {
 } from "../../src/ir/util/merge-patch.js";
 import { generateSystemFilesPyRoles as generateSystemFiles } from "../_helpers/generate.js";
 import { buildLoomModel } from "../_helpers/ir.js";
+import { withPlurals } from "../_helpers/plurals.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 const SYSTEM = (platform: string, extra = "") => `

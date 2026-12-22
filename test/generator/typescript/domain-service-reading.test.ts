@@ -1,4 +1,3 @@
-import { withPlurals } from "../../_helpers/plurals.js";
 // Generator coverage for the `reading` tier of `domainService` on the TS / Hono
 // backend (domain-services.md rev. 4, Slice 1 — the trailblazer).
 //
@@ -11,6 +10,7 @@ import { withPlurals } from "../../_helpers/plurals.js";
 
 import { describe, expect, it } from "vitest";
 import { generateBackendFiles } from "../../_helpers/generate.js";
+import { withPlurals } from "../../_helpers/plurals.js";
 
 const READING_SRC = `
   context Banking {

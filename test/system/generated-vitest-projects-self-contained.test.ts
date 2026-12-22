@@ -1,4 +1,3 @@
-import { withPlurals } from "../_helpers/plurals.js";
 // Every generated project that runs vitest must carry its own config — Wave 4 F-004.
 //
 // Vitest, finding no config in the directory it is run from, walks UPWARD
@@ -34,6 +33,7 @@ import { withPlurals } from "../_helpers/plurals.js";
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/index.js";
+import { withPlurals } from "../_helpers/plurals.js";
 
 const SYS = `
   system Shop {

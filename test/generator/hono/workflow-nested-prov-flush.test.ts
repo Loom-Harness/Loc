@@ -1,4 +1,3 @@
-import { withPlurals } from "../../_helpers/plurals.js";
 // A workflow that calls a provenanced operation on a row it saves INSIDE a
 // block — a `for-each` iteration, an `if let` branch — must drain that row's
 // lineage into `provenance_records` where the binding is still in scope, right
@@ -10,6 +9,7 @@ import { withPlurals } from "../../_helpers/plurals.js";
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { withPlurals } from "../../_helpers/plurals.js";
 
 const model = `
 system OrderingSystem {

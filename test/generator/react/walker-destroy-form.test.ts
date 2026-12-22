@@ -1,4 +1,3 @@
-import { withPlurals } from "../../_helpers/plurals.js";
 // `DestroyForm { of: <Agg> }` — the confirmation-only named-leaf form for
 // the aggregate's CANONICAL destroy (loom-forms.md).  Renders a destructive
 // button that window.confirm()s, dispatches `useDelete<Agg>` with the route
@@ -7,6 +6,7 @@ import { withPlurals } from "../../_helpers/plurals.js";
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles, generateSystemFilesUnchecked } from "../../_helpers/index.js";
+import { withPlurals } from "../../_helpers/plurals.js";
 
 const sys = (body: string, aggExtras = ""): string => `
   system S {

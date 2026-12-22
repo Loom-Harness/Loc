@@ -1,4 +1,3 @@
-import { withPlurals } from "../_helpers/plurals.js";
 // The e2e PAYLOAD contract — F4.
 //
 // `e2e-route-contract.test.ts` gates the VERB: does `api.<agg>.<verb>(…)`
@@ -36,6 +35,7 @@ import { describe, expect, it } from "vitest";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { toLoomModel } from "../_helpers/ir.js";
 import { parseString } from "../_helpers/parse.js";
+import { withPlurals } from "../_helpers/plurals.js";
 
 /** A `Widget` with one field of every shape the payload gate reasons about,
  *  plus an operation to carry an operation-body probe. */

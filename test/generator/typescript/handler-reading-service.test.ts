@@ -1,4 +1,3 @@
-import { withPlurals } from "../../_helpers/plurals.js";
 // M-T5.14 — a `commandHandler` / `queryHandler` that orchestrates a
 // `reading`-tier domain service.
 //
@@ -20,6 +19,7 @@ import { withPlurals } from "../../_helpers/plurals.js";
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { withPlurals } from "../../_helpers/plurals.js";
 
 const SRC = `
 system S {

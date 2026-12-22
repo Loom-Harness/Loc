@@ -1,4 +1,3 @@
-import { withPlurals } from "../../_helpers/plurals.js";
 // An optional scalar handler param bound from the query string parses with the
 // inner type's query schema and may be absent — the same decode the required
 // param gets.  It fell through to `z.string()`, so `min: decimal?` reached the
@@ -7,6 +6,7 @@ import { withPlurals } from "../../_helpers/plurals.js";
 
 import { beforeAll, describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { withPlurals } from "../../_helpers/plurals.js";
 
 const SRC = `
 system S {

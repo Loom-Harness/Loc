@@ -1,4 +1,3 @@
-import { withPlurals } from "../../_helpers/plurals.js";
 // Mantine's Badge label is an overflow-hidden grid item, so its min-content is
 // zero: in a crowded list table (the scaffold renders every enum column as a
 // Badge) the column squeezes "Closed" down to "C…".  Both mantine packs pin the
@@ -8,6 +7,7 @@ import { withPlurals } from "../../_helpers/plurals.js";
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/index.js";
+import { withPlurals } from "../../_helpers/plurals.js";
 
 const SYSTEM = (design: string) => `
 system Helpdesk {

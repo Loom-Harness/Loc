@@ -1,4 +1,3 @@
-import { withPlurals } from "../../_helpers/plurals.js";
 // E2E projection-read surface (projection.md, M-T4.2 runtime parity).
 //
 // A `test e2e` body reads a folded projection's read model through two verbs on
@@ -18,6 +17,7 @@ import { lowerModel } from "../../../src/ir/lower/lower.js";
 import { validateLoomModel } from "../../../src/ir/validate/validate.js";
 import { generateSystemFiles } from "../../_helpers/index.js";
 import { parseString } from "../../_helpers/parse.js";
+import { withPlurals } from "../../_helpers/plurals.js";
 
 const SYS = `
   system Shop {

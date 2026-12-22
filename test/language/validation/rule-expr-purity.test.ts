@@ -1,4 +1,3 @@
-import { withPlurals } from "../../_helpers/plurals.js";
 // Rule-expression purity (`loom.rule-expr-impure`).
 //
 // `invariant` / its `when` guard / a field `check` / `derived` are spliced into
@@ -21,6 +20,7 @@ import { withPlurals } from "../../_helpers/plurals.js";
 
 import { describe, expect, it } from "vitest";
 import { parseString } from "../../_helpers/index.js";
+import { withPlurals } from "../../_helpers/plurals.js";
 
 const parse = (source: string) => parseString(withPlurals(source));
 

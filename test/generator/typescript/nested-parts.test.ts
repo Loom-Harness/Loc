@@ -1,4 +1,3 @@
-import { withPlurals } from "../../_helpers/plurals.js";
 // Part-in-part containment (nested-parts-alignment.md Phase 2 — node):
 // Order → Shipment[] → Label[].  A nested part's Drizzle FK + domain
 // `parentId` brand target its DIRECT parent (not the aggregate root), and the
@@ -7,6 +6,7 @@ import { withPlurals } from "../../_helpers/plurals.js";
 import { describe, expect, it } from "vitest";
 import { generateBackendFiles } from "../../_helpers/generate.js";
 import { nodeFile } from "../../_helpers/node-layout.js";
+import { withPlurals } from "../../_helpers/plurals.js";
 
 const SRC = `
   context Logistics {

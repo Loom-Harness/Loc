@@ -1,5 +1,3 @@
-import { setDeclaredPlurals } from "../../../src/util/naming.js";
-import { withPlurals } from "../../_helpers/plurals.js";
 // OpenAPI request-component name collisions (eval finding F-026).
 //
 // TWO independent rules mint request-component names, and they can produce the
@@ -35,10 +33,12 @@ import {
   baseRequestComponentName,
   resolveRequestComponentNames,
 } from "../../../src/generator/_openapi/request-component-names.js";
+import { setDeclaredPlurals } from "../../../src/util/naming.js";
 import { elixirOperationsText } from "../../_helpers/elixir-openapi-ops.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 import { javaFile } from "../../_helpers/java-layout.js";
 import { nodeFile } from "../../_helpers/node-layout.js";
+import { withPlurals } from "../../_helpers/plurals.js";
 
 // `operation schedule` on `WorkOrder` + `workflow scheduleWorkOrder`: the
 // F-026 reproduction, verbatim from https://github.com/Loom-Harness/Loc/tree/cadbe3ba12fb833565704cb9d628c8f41b2090a8/eval-fieldops/repro/f026.

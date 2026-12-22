@@ -1,4 +1,3 @@
-import { withPlurals } from "../../_helpers/plurals.js";
 // `provenance_records` has TWO node runtime paths, built from two different
 // definitions — and green on one says nothing about the other:
 //
@@ -23,6 +22,7 @@ import { withPlurals } from "../../_helpers/plurals.js";
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/index.js";
 import { nodeFile } from "../../_helpers/node-layout.js";
+import { withPlurals } from "../../_helpers/plurals.js";
 
 const SRC = `
 system Acme {

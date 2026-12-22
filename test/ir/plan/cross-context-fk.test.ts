@@ -1,4 +1,3 @@
-import { withPlurals } from "../../_helpers/plurals.js";
 // The cross-context foreign-key decision (`src/ir/plan/cross-context-fk.ts`):
 // a reference into another context carries an FK exactly when the producer's
 // tables share the writer's database and the writer's target is live.
@@ -7,6 +6,7 @@ import { describe, expect, it } from "vitest";
 import { crossContextForeignKeys } from "../../../src/ir/plan/cross-context-fk.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 import { buildLoomModel, enrichedContexts } from "../../_helpers/ir.js";
+import { withPlurals } from "../../_helpers/plurals.js";
 
 const SRC = `
 system R {

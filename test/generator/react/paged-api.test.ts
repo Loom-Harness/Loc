@@ -1,4 +1,3 @@
-import { withPlurals } from "../../_helpers/plurals.js";
 // React API-client coverage for the paged list read (payload-transport-layer.md,
 // P3b emission — React slice).  The paged `all` (the auto-findAll) emits a
 // `<Agg>Paged` response schema, adds 1-based `page`/`pageSize` to its query
@@ -20,6 +19,7 @@ import { contractResponsesFor } from "../../../src/ir/util/declared-response.js"
 import { withBackendSystem } from "../../_helpers/backend-system.js";
 import { enrichedContexts } from "../../_helpers/ir.js";
 import { parseString } from "../../_helpers/parse.js";
+import { withPlurals } from "../../_helpers/plurals.js";
 
 const SRC = `
   context Inventory {

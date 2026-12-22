@@ -1,4 +1,3 @@
-import { withPlurals } from "../../_helpers/plurals.js";
 // A criterion read comparing a column against a NULLABLE value — a
 // `currentUser.<claim>` declared `T?`, or an optional criterion param.
 //
@@ -16,6 +15,7 @@ import { withPlurals } from "../../_helpers/plurals.js";
 import { describe, expect, it } from "vitest";
 import { DOCKERFILE_TS } from "../../../src/platform/hono/shared/emit.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { withPlurals } from "../../_helpers/plurals.js";
 
 const src = `
 system X {

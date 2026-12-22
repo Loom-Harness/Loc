@@ -1,4 +1,3 @@
-import { withPlurals } from "../_helpers/plurals.js";
 // A wrong verb on a STATIC sub-path answers 405 with an `Allow` header — not
 // the 422 the sibling `{id}` route's identifier validator would give it.
 //
@@ -61,6 +60,7 @@ import {
 } from "../../src/ir/util/api-surface.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
 import { buildLoomModel, enrichedContexts } from "../_helpers/ir.js";
+import { withPlurals } from "../_helpers/plurals.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 const CTX = `

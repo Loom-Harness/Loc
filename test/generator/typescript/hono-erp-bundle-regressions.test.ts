@@ -1,4 +1,3 @@
-import { withPlurals } from "../../_helpers/plurals.js";
 // Regression coverage for the Acme-ERP multi-context Hono bundle: a set of
 // generator bugs that only surfaced on a real multi-file workspace with an
 // ambient shared kernel (root-level value objects / enums), a TPH aggregate
@@ -8,6 +7,7 @@ import { withPlurals } from "../../_helpers/plurals.js";
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/index.js";
 import { nodeFile } from "../../_helpers/node-layout.js";
+import { withPlurals } from "../../_helpers/plurals.js";
 
 /**
  * Emit the Hono project for a fixture of one `context { … }` block, optionally

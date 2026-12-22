@@ -1,4 +1,3 @@
-import { withPlurals } from "../../_helpers/plurals.js";
 // ---------------------------------------------------------------------------
 // A ROW-scoped `Action { o.<op> }` — inside a `Table` column or a `For` item —
 // renders on every frontend, and each row's button mutates THAT row.
@@ -15,6 +14,7 @@ import { withPlurals } from "../../_helpers/plurals.js";
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/index.js";
+import { withPlurals } from "../../_helpers/plurals.js";
 import { designClauseFor } from "../../fixtures/corpus/backends.js";
 
 const DOMAIN = `

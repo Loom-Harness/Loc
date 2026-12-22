@@ -1,4 +1,3 @@
-import { withPlurals } from "../../_helpers/plurals.js";
 // Hono emission for audited LIFECYCLE actions (`create(...) audited` /
 // `destroy audited`).  Reuses the per-operation `audit_records` sink, adapting
 // the before/after pair to the lifecycle asymmetry:
@@ -13,6 +12,7 @@ import { withPlurals } from "../../_helpers/plurals.js";
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 import { nodeFile } from "../../_helpers/node-layout.js";
+import { withPlurals } from "../../_helpers/plurals.js";
 
 // `audited` is a HOSTED capability: `validateAuditedOperationSupport` refuses
 // an audited lifecycle action that no audit-capable backend deployable hosts

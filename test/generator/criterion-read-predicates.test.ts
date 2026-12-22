@@ -1,4 +1,3 @@
-import { withPlurals } from "../_helpers/plurals.js";
 // Criterion reads (`Repo.all(C(…))` / `Repo.find(C(…))`) desugar to a
 // synthetic `findAllBy<C>` retrieval each backend renders as a runner.  Three
 // predicate shapes the runners got wrong:
@@ -22,6 +21,7 @@ import { lowerModel } from "../../src/ir/lower/lower.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { generateSystemFilesPyRoles as generateSystemFiles } from "../_helpers/generate.js";
 import { parseString } from "../_helpers/index.js";
+import { withPlurals } from "../_helpers/plurals.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 const src = (platform: string) => `

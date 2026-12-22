@@ -1,4 +1,3 @@
-import { withPlurals } from "../_helpers/plurals.js";
 // `handlers` prints the event-stream read of every event-sourced
 // aggregate that folds an event, and `routes` routes it at
 // `GET /<aggs>/{id}/events`.  The stream's behaviour is gated by the
@@ -10,6 +9,7 @@ import { describe, expect, it } from "vitest";
 import { isApi, isQueryHandler } from "../../src/language/generated/ast.js";
 import { printStructural } from "../../src/language/print/index.js";
 import { parseString } from "../_helpers/parse.js";
+import { withPlurals } from "../_helpers/plurals.js";
 
 const SRC = (extra = "") => `
   system Bank {

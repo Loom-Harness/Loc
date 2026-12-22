@@ -1,4 +1,3 @@
-import { withPlurals } from "../_helpers/plurals.js";
 // Gate for D-TARGET-RESERVED-NAMES (docs/decisions).
 // Eval-closure item 6 / ruling D2: a `.ddd` member whose name is a reserved
 // word in the TARGET language — or the name of a private helper the target's
@@ -35,6 +34,7 @@ import {
 } from "../../src/util/naming.js";
 import { generateSystemFilesPyRoles as generateSystemFiles } from "../_helpers/generate.js";
 import { parseString } from "../_helpers/parse.js";
+import { withPlurals } from "../_helpers/plurals.js";
 import { uncheckedInt } from "../_helpers/unchecked-int.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 

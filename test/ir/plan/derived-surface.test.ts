@@ -1,4 +1,3 @@
-import { withPlurals } from "../../_helpers/plurals.js";
 // A deployable mounts the derived REST surface of a hosted context only when an
 // api it serves covers the context's subdomain; the aggregates of any other
 // hosted context stay in its project and mount nothing.  A covered context's
@@ -11,6 +10,7 @@ import { contextOperations } from "../../../src/ir/plan/repo-polymorphic.js";
 import type { SystemIR } from "../../../src/ir/types/loom-ir.js";
 import { derivedRouteTag, servedOperations } from "../../../src/ir/util/api-surface.js";
 import { buildLoomModel } from "../../_helpers/ir.js";
+import { withPlurals } from "../../_helpers/plurals.js";
 
 const SRC = `
 system Shop {

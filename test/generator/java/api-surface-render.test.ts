@@ -1,4 +1,3 @@
-import { withPlurals } from "../../_helpers/plurals.js";
 // Render fidelity: the Spring controller's mappings AND their OpenAPI
 // `@ApiResponse` annotations render EXACTLY the derived surface.
 //
@@ -21,6 +20,7 @@ import type { BoundedContextIR, LoomModel } from "../../../src/ir/types/loom-ir.
 import { deriveContextOperations } from "../../../src/ir/util/api-surface.js";
 import { generateSystemFiles, generateSystemFilesUnchecked } from "../../_helpers/generate.js";
 import { buildLoomModel } from "../../_helpers/ir.js";
+import { withPlurals } from "../../_helpers/plurals.js";
 
 const SOURCE = `
 system P {

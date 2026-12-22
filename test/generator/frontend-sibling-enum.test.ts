@@ -1,4 +1,3 @@
-import { withPlurals } from "../_helpers/plurals.js";
 // Claims-eval defect D1, frontend half.  A field (or workflow param) typed by
 // an enum declared in a SIBLING context is legal, and enrichment records the
 // sibling's enums on `ctx.siblingEnums` — but the frontend form emitters
@@ -15,6 +14,7 @@ import { withPlurals } from "../_helpers/plurals.js";
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/generate.js";
+import { withPlurals } from "../_helpers/plurals.js";
 
 /** `ui` is `framework: <fw>, design: …`: the framework goes on the ui, the
  *  rest on the `web` deployable. */

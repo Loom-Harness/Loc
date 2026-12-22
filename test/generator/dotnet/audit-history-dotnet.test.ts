@@ -1,4 +1,3 @@
-import { withPlurals } from "../../_helpers/plurals.js";
 // Entity history on .NET / ASP.NET + Mediator — the read side of the `audited`
 // trail (docs/audit.md).  The RUNTIME contract is proven by the behavioral leg
 // (`node run-dotnet.mjs audit-history audit-history-guarded` diffs the booted
@@ -11,6 +10,7 @@ import { withPlurals } from "../../_helpers/plurals.js";
 import { describe, expect, it } from "vitest";
 import { dotnetFile, dotnetHas } from "../../_helpers/dotnet-layout.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { withPlurals } from "../../_helpers/plurals.js";
 
 /** Audited, with a masked field, a lifecycle stamp and a `versioned` counter —
  *  one of each thing the diff boundary has to suppress — plus a gated list read

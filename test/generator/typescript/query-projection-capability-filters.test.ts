@@ -1,4 +1,3 @@
-import { withPlurals } from "../../_helpers/plurals.js";
 // node/Hono — a query-time projection AGGREGATION carries the source
 // aggregate's capability filters (audit A1).
 //
@@ -19,6 +18,7 @@ import { withPlurals } from "../../_helpers/plurals.js";
 import { describe, expect, it } from "vitest";
 import { scopeFn } from "../../_helpers/drizzle-scope.js";
 import { generateSystemFiles } from "../../_helpers/index.js";
+import { withPlurals } from "../../_helpers/plurals.js";
 import { platformSource } from "../../fixtures/corpus/backends.js";
 
 const SRC = (persistence: string) => `

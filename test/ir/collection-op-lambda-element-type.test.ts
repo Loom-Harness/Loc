@@ -1,4 +1,3 @@
-import { withPlurals } from "../_helpers/plurals.js";
 // B9 (full-review-remediation §B9, audit finding 4): a collection-op lambda
 // param must be typed at the receiver's ELEMENT type, not a `string`
 // placeholder.  Without it, member accesses inside the lambda get the wrong
@@ -15,6 +14,7 @@ import { dotnetFile } from "../_helpers/dotnet-layout.js";
 import { generateBackendFiles } from "../_helpers/generate.js";
 import { buildLoomModel } from "../_helpers/index.js";
 import { nodeFile } from "../_helpers/node-layout.js";
+import { withPlurals } from "../_helpers/plurals.js";
 
 // A money-typed containment element (`OrderLine.price`) read inside an `any`
 // lambda, doing money arithmetic (`+ 10.00`) and a money comparison (`> total`).

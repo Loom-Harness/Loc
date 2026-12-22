@@ -1,4 +1,3 @@
-import { withPlurals } from "../../_helpers/plurals.js";
 // The two `MIKROORM_SUBSET` narrowings that were not what they said, drained.
 //
 // The descriptor that refused them (`src/ir/util/find-predicate-capability.ts`,
@@ -41,6 +40,7 @@ import { lowerModel } from "../../../src/ir/lower/lower.js";
 import { validateLoomModel } from "../../../src/ir/validate/validate.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 import { parseString } from "../../_helpers/parse.js";
+import { withPlurals } from "../../_helpers/plurals.js";
 
 const system = (body: string, opts?: { auth?: boolean }) => `
   system S {

@@ -1,4 +1,3 @@
-import { withPlurals } from "../../_helpers/plurals.js";
 // Hono runtime for projection read models (projection.md, v1 slice 2).
 // Covers `host/projections.ts`: the pure fold handlers (load-or-allocate →
 // apply → upsert), the `projectionTee` dispatcher decorator, and the read
@@ -6,6 +5,7 @@ import { withPlurals } from "../../_helpers/plurals.js";
 
 import { describe, expect, it } from "vitest";
 import { generateBackendFiles } from "../../_helpers/generate.js";
+import { withPlurals } from "../../_helpers/plurals.js";
 
 const SRC = `
   context Orders {

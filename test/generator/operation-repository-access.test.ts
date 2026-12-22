@@ -1,4 +1,3 @@
-import { withPlurals } from "../_helpers/plurals.js";
 // Cross-backend regression for `loom.repository-access-outside-workflow`
 // (the emitted-output half; the validator half is
 // `test/ir/member-repository-access.test.ts`).
@@ -36,6 +35,7 @@ import { lowerModel } from "../../src/ir/lower/lower.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { generateSystemFilesUnchecked } from "../_helpers/generate.js";
 import { parseString } from "../_helpers/parse.js";
+import { withPlurals } from "../_helpers/plurals.js";
 import { pyFile } from "../_helpers/python-layout.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 

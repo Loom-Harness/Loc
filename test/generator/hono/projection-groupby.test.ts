@@ -1,4 +1,3 @@
-import { withPlurals } from "../../_helpers/plurals.js";
 // Hono emit for a GROUPED query-time projection (`group by` — M-T4.2): one row
 // per distinct grouping-key combination, aggregates computed per group IN SQL.
 //
@@ -12,6 +11,7 @@ import { withPlurals } from "../../_helpers/plurals.js";
 
 import { describe, expect, it } from "vitest";
 import { generateBackendFiles, generateSystemFiles } from "../../_helpers/generate.js";
+import { withPlurals } from "../../_helpers/plurals.js";
 
 const SRC = `
   context Orders {

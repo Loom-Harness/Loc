@@ -1,4 +1,3 @@
-import { withPlurals } from "../../_helpers/plurals.js";
 // Phase 6 — `match await` async effects.  An `action` that awaits a remote
 // Result-returning op (`operation confirm(): Order or Rejected`) projects an
 // async Riverpod Notifier method: POST the instance-op to `/<coll>/$id/<op>`,
@@ -11,6 +10,7 @@ import { withPlurals } from "../../_helpers/plurals.js";
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { withPlurals } from "../../_helpers/plurals.js";
 
 const SRC = `
 system Shop {

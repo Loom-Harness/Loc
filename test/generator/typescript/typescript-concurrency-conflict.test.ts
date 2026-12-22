@@ -1,4 +1,3 @@
-import { withPlurals } from "../../_helpers/plurals.js";
 // ---------------------------------------------------------------------------
 // Hono / Drizzle backend — the `versioned` capability turns the unconditional
 // upsert into an optimistic-lock guarded write: an UPDATE conditioned on the
@@ -15,6 +14,7 @@ import { withPlurals } from "../../_helpers/plurals.js";
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { withPlurals } from "../../_helpers/plurals.js";
 
 const nodeSystem = (cap: string) => `
   system Shop {

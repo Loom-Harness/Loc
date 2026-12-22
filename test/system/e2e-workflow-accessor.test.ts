@@ -1,4 +1,3 @@
-import { withPlurals } from "../_helpers/plurals.js";
 // The `test e2e` WORKFLOW ACCESSOR — `api.<wf>.run(…)` / `.instances()` /
 // `.instance(key)` (M-T5.36 §1, testability finding F5).
 //
@@ -25,6 +24,7 @@ import { describe, expect, it } from "vitest";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { generateSystemFiles, toLoomModel } from "../_helpers/index.js";
 import { parseString } from "../_helpers/parse.js";
+import { withPlurals } from "../_helpers/plurals.js";
 
 /** A command-triggered, correlation-bearing workflow (the `.run()` shape) plus
  *  an event-triggered reactor over the same event (the `.run()`-less shape). */

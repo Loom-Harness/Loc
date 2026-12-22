@@ -1,4 +1,3 @@
-import { withPlurals } from "../../_helpers/plurals.js";
 // .NET Dapper backend — folded-projection read parity.
 //
 // A FOLDED projection's read controller was EF-Core-coupled (it injected the
@@ -15,6 +14,7 @@ import { withPlurals } from "../../_helpers/plurals.js";
 import { describe, expect, it } from "vitest";
 import { dotnetFile, dotnetHas } from "../../_helpers/dotnet-layout.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { withPlurals } from "../../_helpers/plurals.js";
 
 // A folded projection folding two carried events into a per-order read-model row.
 const SOURCE = (persistence: string) => `

@@ -1,4 +1,3 @@
-import { withPlurals } from "../../_helpers/plurals.js";
 // A paged read (a criterion run by a paged queryHandler) on a NON-RELATIONAL saving shape (F2-CB-C1).
 //
 // The route layer derives its contract from `pagedReturn(find.returnType)` and
@@ -16,6 +15,7 @@ import { withPlurals } from "../../_helpers/plurals.js";
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { withPlurals } from "../../_helpers/plurals.js";
 
 const SOURCE = (persistence: string) => `
 system P {

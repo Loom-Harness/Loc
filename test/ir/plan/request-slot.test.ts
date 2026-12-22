@@ -1,4 +1,3 @@
-import { withPlurals } from "../../_helpers/plurals.js";
 // `requestSlotOf` / `routedRequestSlot` / `mergePatchArgs`: which derived request
 // an explicit route's handler carries, decided by the record the handler takes
 // and the way the handler reads it.
@@ -14,6 +13,7 @@ import {
 import { routeHandler } from "../../../src/ir/plan/route-handler.js";
 import { walkWorkflowStmtsDeep } from "../../../src/ir/util/walk.js";
 import { buildLoomModel, enrichedContexts } from "../../_helpers/ir.js";
+import { withPlurals } from "../../_helpers/plurals.js";
 
 const SOURCE = (touchBody: string): string => `system S {
   subdomain Notes {

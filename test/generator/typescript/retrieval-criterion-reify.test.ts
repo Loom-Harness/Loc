@@ -1,4 +1,3 @@
-import { withPlurals } from "../../_helpers/plurals.js";
 // Hono reified criteria: a `retrieval` whose `where` is exactly a named
 // `criterion` emits a module-level predicate function (`<name>Criterion`) —
 // the functional analog of .NET's `Criterion<T>` — that the generated
@@ -8,6 +7,7 @@ import { withPlurals } from "../../_helpers/plurals.js";
 
 import { describe, expect, it } from "vitest";
 import { generateBackendFiles, generateSystemFiles } from "../../_helpers/generate.js";
+import { withPlurals } from "../../_helpers/plurals.js";
 
 const SRC = `
   context Sales {

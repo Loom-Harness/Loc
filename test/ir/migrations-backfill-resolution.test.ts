@@ -1,4 +1,3 @@
-import { withPlurals } from "../_helpers/plurals.js";
 // How a `migration` backfill step resolves to the UPDATEs a generation runs.
 //
 // A backfill of a field declared on an inheritance BASE reaches every table
@@ -17,6 +16,7 @@ import { describe, expect, it } from "vitest";
 import { renderPgStep } from "../../src/generator/sql-pg.js";
 import { recordChain } from "../_helpers/generate.js";
 import { parseString } from "../_helpers/parse.js";
+import { withPlurals } from "../_helpers/plurals.js";
 
 const sys = (aggregates: string, migration = "") => `
 system Shop {

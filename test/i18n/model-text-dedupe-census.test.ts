@@ -1,4 +1,3 @@
-import { withPlurals } from "../_helpers/plurals.js";
 // Model-identity dedupe census (i18n, #4448).
 //
 // A model fact — an aggregate's plural name, a field's label, an operation's
@@ -27,6 +26,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { renderStarter } from "../../src/cli/new-templates.js";
 import { isModelTextKey } from "../../src/util/model-text-key.js";
 import { generateSystemFiles } from "../_helpers/index.js";
+import { withPlurals } from "../_helpers/plurals.js";
 
 const STARTER = renderStarter({
   name: "x",

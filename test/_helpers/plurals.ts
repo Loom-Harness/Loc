@@ -7,6 +7,18 @@
 // A test about naming writes its terms by hand instead.
 // `test/system/with-plurals-ratchet.test.ts` pins the users.
 
+import type { LoomModel } from "../../src/ir/types/loom-ir.js";
+import { setDeclaredPlurals } from "../../src/util/naming.js";
+
+/** Re-installs a lowered model's dictionary.  The plural registry is one per
+ *  process and the last lowering wins, so a suite that caches models and derives
+ *  names from one of them later installs that model's terms first. */
+export function installPlurals(loom: Pick<LoomModel, "language">): void {
+  setDeclaredPlurals(
+    new Map(loom.language.flatMap((t) => (t.plural ? [[t.name, t.plural] as const] : []))),
+  );
+}
+
 /** The regular English plural of a declaration name. */
 export function regularPlural(name: string): string {
   if (/[^aeiou]y$|^y$/.test(name)) return `${name.slice(0, -1)}ies`;

@@ -1,4 +1,3 @@
-import { withPlurals } from "../_helpers/plurals.js";
 // M-T1.36 F4 — the scaffolded SERVER-paged list marked every column
 // `sortable:`, but the backend validates `?sort=` against `sortableFields`
 // (src/ir/util/sortable-fields.ts): the `version` token, `mask unless` fields,
@@ -9,6 +8,7 @@ import { withPlurals } from "../_helpers/plurals.js";
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/index.js";
+import { withPlurals } from "../_helpers/plurals.js";
 
 const DDD = `
 system SortShop {

@@ -1,4 +1,3 @@
-import { withPlurals } from "../../_helpers/plurals.js";
 // The Flutter action-body gaps, from the EMITTER side (M-T1.32).
 //
 // `riverpod-emit.ts` had three `// TODO(flutter full-parity)` arms that fired
@@ -21,6 +20,7 @@ import { withPlurals } from "../../_helpers/plurals.js";
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFilesUnchecked } from "../../_helpers/generate.js";
+import { withPlurals } from "../../_helpers/plurals.js";
 
 const sys = (actionBody: string) => `
 system FlutterGaps {

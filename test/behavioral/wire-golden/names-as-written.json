@@ -146,6 +146,76 @@
     },
     {
       "seq": 10,
+      "method": "GET",
+      "path": "/api/category/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "rowVersion": 1,
+        "title": "Tools"
+      }
+    },
+    {
+      "seq": 11,
+      "method": "POST",
+      "path": "/api/category/{id}/update",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 12,
+      "method": "POST",
+      "path": "/api/person/{id}/update",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 13,
+      "method": "POST",
+      "path": "/api/box/{id}/update",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 14,
+      "method": "DELETE",
+      "path": "/api/box/{id}",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 15,
+      "method": "DELETE",
+      "path": "/api/category/{id}",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 16,
+      "method": "DELETE",
+      "path": "/api/person/{id}",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 17,
+      "method": "GET",
+      "path": "/api/person/{id}",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Person {id} not found",
+        "instance": "/api/person/{id}",
+        "params": {
+          "type": "Shelving.Person"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 18,
       "method": "PATCH",
       "path": "/api/category",
       "status": 405,
@@ -159,7 +229,7 @@
       }
     },
     {
-      "seq": 11,
+      "seq": 19,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -173,7 +243,7 @@
       }
     },
     {
-      "seq": 12,
+      "seq": 20,
       "method": "POST",
       "path": "/api/category",
       "status": 400,
@@ -187,7 +257,7 @@
       }
     },
     {
-      "seq": 13,
+      "seq": 21,
       "method": "POST",
       "path": "/api/box/{id}/add_slot",
       "status": 422,

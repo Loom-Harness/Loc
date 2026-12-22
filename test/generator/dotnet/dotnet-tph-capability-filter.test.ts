@@ -1,4 +1,3 @@
-import { withPlurals } from "../../_helpers/plurals.js";
 // Gate for D-EF-TPH-ROOT-READS (docs/decisions).
 // .NET EF × TPH × read restrictions.
 //
@@ -30,6 +29,7 @@ import { createDddServices } from "../../../src/language/ddd-module.js";
 import type { Model } from "../../../src/language/generated/ast.js";
 import { plural } from "../../../src/util/naming.js";
 import { dotnetFile } from "../../_helpers/dotnet-layout.js";
+import { withPlurals } from "../../_helpers/plurals.js";
 import { platformSource } from "../../fixtures/corpus/backends.js";
 
 async function emit(body: string): Promise<{

@@ -1,4 +1,3 @@
-import { withPlurals } from "../_helpers/plurals.js";
 // Gate for D-INDEX-INFRA (docs/decisions).
 // `resource index: [...]` → derived non-unique performance indexes
 // (uniqueness-and-indexes.md §3.2).  Pure infrastructure: each spec names its
@@ -13,6 +12,7 @@ import type { LoomDiagnostic } from "../../src/ir/validate/validate.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { generateSystemFiles } from "../_helpers/index.js";
 import { parseString } from "../_helpers/parse.js";
+import { withPlurals } from "../_helpers/plurals.js";
 
 const system = (resource: string) => `
   system Shop {

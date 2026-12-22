@@ -1,4 +1,3 @@
-import { withPlurals } from "../../_helpers/plurals.js";
 // Regression coverage for READ-PORT DERIVATION out of a workflow body, on the
 // TS / Hono backend — wave CR1 packet CR1-d
 // (`https://github.com/Loom-Harness/Loc/blob/cadbe3ba12fb833565704cb9d628c8f41b2090a8/docs/new-plan/waves/handoffs/wave-cr1-d.md` §4).
@@ -43,6 +42,7 @@ import { withPlurals } from "../../_helpers/plurals.js";
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/index.js";
+import { withPlurals } from "../../_helpers/plurals.js";
 
 /**
  * Four workflows, one per slot the collector has to reach, each calling a

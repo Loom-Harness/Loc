@@ -1,4 +1,3 @@
-import { withPlurals } from "../../_helpers/plurals.js";
 // Generator coverage for paged repository reads (payload-transport-layer.md,
 // P3b emission, slice 1 — TS/Hono).  A `find all(): <Agg> paged` (and the
 // `findAllBy<Criterion>` a paged queryHandler's `Repo.run` reads) emits a
@@ -11,6 +10,7 @@ import { withPlurals } from "../../_helpers/plurals.js";
 import { describe, expect, it } from "vitest";
 import { generateBackendFiles } from "../../_helpers/generate.js";
 import { nodeFile } from "../../_helpers/node-layout.js";
+import { withPlurals } from "../../_helpers/plurals.js";
 
 const SRC = `
   context Inventory {

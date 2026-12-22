@@ -1,4 +1,3 @@
-import { withPlurals } from "../../_helpers/plurals.js";
 // Feliz auth gate (D-AUTH-OIDC) — when the target backend is `auth: required`
 // and this ui opts in with `auth: ui` (+ a system `user {}` block), the app is
 // wrapped in an MVU session gate: a `SessionState` field, an `Auth` module that
@@ -9,6 +8,7 @@ import { withPlurals } from "../../_helpers/plurals.js";
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 import { parseString } from "../../_helpers/parse.js";
+import { withPlurals } from "../../_helpers/plurals.js";
 
 const AUTH = `
 system Secure {

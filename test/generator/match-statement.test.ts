@@ -1,4 +1,3 @@
-import { withPlurals } from "../_helpers/plurals.js";
 // The statement `match` (arms that run statements) in backend bodies: an
 // aggregate operation, a workflow `create` and a `commandHandler`.  Over a
 // tagged union each backend dispatches on the variant and binds the arm's
@@ -10,6 +9,7 @@ import { withPlurals } from "../_helpers/plurals.js";
 import { describe, expect, it } from "vitest";
 import { dotnetPaths } from "../_helpers/dotnet-layout.js";
 import { generateSystemFilesPyRoles as generateSystemFiles } from "../_helpers/generate.js";
+import { withPlurals } from "../_helpers/plurals.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 const SOURCE = (platform: string) => `

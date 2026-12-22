@@ -1,4 +1,3 @@
-import { withPlurals } from "../_helpers/plurals.js";
 // The e2e suite must only call routes the SAME compilation emits — Wave 4 F-003.
 //
 // The "no drift between layers" claim failing inside one `generate system` run,
@@ -39,6 +38,7 @@ import { describe, expect, it } from "vitest";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { toLoomModel } from "../_helpers/ir.js";
 import { parseString } from "../_helpers/parse.js";
+import { withPlurals } from "../_helpers/plurals.js";
 
 /** A system whose `Order` carries whatever `orderDecl` spells, plus an e2e
  *  body.  Every `create({…})` below supplies BOTH `code` and `qty`: they are

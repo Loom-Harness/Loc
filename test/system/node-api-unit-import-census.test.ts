@@ -1,4 +1,3 @@
-import { withPlurals } from "../_helpers/plurals.js";
 // Node api-unit import census (rows 757/758 of the layout ruling): an api
 // unit holds the HTTP code of the contexts it exposes, and reaches them only
 // through their entry points — the command/query handlers, the dispatch and
@@ -17,6 +16,7 @@ import * as path from "node:path";
 import { describe, expect, it } from "vitest";
 import { expectReach } from "../_helpers/census-reach.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
+import { withPlurals } from "../_helpers/plurals.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 const CORPUS = path.resolve(__dirname, "../fixtures/corpus");

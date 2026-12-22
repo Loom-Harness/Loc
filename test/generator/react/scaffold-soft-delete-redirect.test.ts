@@ -1,4 +1,3 @@
-import { withPlurals } from "../../_helpers/plurals.js";
 // End-to-end half of the scaffold's soft-delete break-out: the emitted Detail
 // page leaves for the list once the record is gone.
 //
@@ -24,6 +23,7 @@ import { withPlurals } from "../../_helpers/plurals.js";
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/index.js";
+import { withPlurals } from "../../_helpers/plurals.js";
 
 const SRC = `
 system Soft {

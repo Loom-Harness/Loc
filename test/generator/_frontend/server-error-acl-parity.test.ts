@@ -1,4 +1,3 @@
-import { withPlurals } from "../../_helpers/plurals.js";
 // The frontend ACL — "a 422's per-field errors land on the form field they
 // name" — across all six frontends (M-T9.20's "frontend ACL" parity row).
 //
@@ -29,6 +28,7 @@ import path from "node:path";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/index.js";
+import { withPlurals } from "../../_helpers/plurals.js";
 import { designClauseFor } from "../../fixtures/corpus/backends.js";
 
 // --- the oracle: a 422 a booted backend returned -----------------------------

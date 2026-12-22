@@ -1,4 +1,3 @@
-import { withPlurals } from "../_helpers/plurals.js";
 // Gate for D-REF-ADMISSION (docs/decisions).
 // Write-time reference admission census (docs/tenancy.md → "Reference
 // admission").
@@ -30,6 +29,7 @@ import { aggregateIsEventSourced } from "../../src/ir/util/resolve-datasource.js
 import { expectReach } from "../_helpers/census-reach.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
 import { buildLoomModel, enrichedContexts } from "../_helpers/ir.js";
+import { withPlurals } from "../_helpers/plurals.js";
 import { splitPyRepositories } from "../_helpers/python-layout.js";
 import { corpusSourceFor } from "../fixtures/corpus/harness.js";
 import { corpusFeature } from "../fixtures/corpus/manifest.js";

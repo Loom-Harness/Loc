@@ -1,4 +1,3 @@
-import { withPlurals } from "../_helpers/plurals.js";
 // `README.md` at the generated system root (testability audit finding F12).
 //
 // The generated tree used to say nothing about itself: `api/`, `web_app/`,
@@ -12,6 +11,7 @@ import { withPlurals } from "../_helpers/plurals.js";
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/generate.js";
+import { withPlurals } from "../_helpers/plurals.js";
 
 /** A one-backend, no-UI system, with unit `test` blocks but no `test e2e`. */
 const BACKEND_ONLY = `

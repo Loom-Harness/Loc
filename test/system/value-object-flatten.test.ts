@@ -1,4 +1,3 @@
-import { withPlurals } from "../_helpers/plurals.js";
 // Value objects flatten into the parent table's columns (standard DDD
 // destructure), NOT a single json column.  This is the shape every backend's
 // mapping queries — Drizzle `price_amount`/`price_currency`, EF owned types,
@@ -8,6 +7,7 @@ import { withPlurals } from "../_helpers/plurals.js";
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFilesOnBackends } from "../_helpers/index.js";
+import { withPlurals } from "../_helpers/plurals.js";
 
 const FIXTURE = `
 system TV {

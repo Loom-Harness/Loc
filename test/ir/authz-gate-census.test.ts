@@ -1,4 +1,3 @@
-import { withPlurals } from "../_helpers/plurals.js";
 // AUTHORIZATION-GATE CENSUS (M-T9.28 slice 2) — every emitted gate has a
 // caller that must be REFUSED, or a reasoned pin.
 //
@@ -108,6 +107,7 @@ import { platformFor } from "../../src/platform/registry.js";
 import { API_BASE_PATH } from "../../src/util/api-base.js";
 import { snake } from "../../src/util/naming.js";
 import { buildLoomModel } from "../_helpers/ir.js";
+import { installPlurals, withPlurals } from "../_helpers/plurals.js";
 import { AUTHZ_LADDERS } from "../behavioral/registers.mjs";
 import { E2E_LESS_CORPUS_FIXTURES } from "./api-caller-census-pins.js";
 import { AUTHZ_GATE_PINS, NON_PARSING_SOURCES, R } from "./authz-gate-census-pins.js";
@@ -299,6 +299,7 @@ function workflowCommandGated(wf: WorkflowIR): boolean {
 }
 
 function surfacesOf(model: LoomModel): Surfaces {
+  installPlurals(model);
   const gated: GatedSurface[] = [];
   const allRoutes = new Set<string>();
   const add = (

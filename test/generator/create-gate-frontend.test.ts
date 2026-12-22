@@ -1,4 +1,3 @@
-import { withPlurals } from "../_helpers/plurals.js";
 // Create-gate — Phoenix/vanilla + frontend scaffold (DEBT-09).
 //
 // A non-constructible aggregate (`!isConstructible`: no `create` /`crud`,
@@ -14,6 +13,7 @@ import { withPlurals } from "../_helpers/plurals.js";
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/index.js";
+import { withPlurals } from "../_helpers/plurals.js";
 
 const DOMAIN = `
     aggregate Product has crud { sku: string  price: decimal }

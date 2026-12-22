@@ -1,4 +1,3 @@
-import { withPlurals } from "../../_helpers/plurals.js";
 // Generator coverage for `criterion`: a criterion composed of other criteria
 // (`ActiveCustomer && InRegion(r)`) flows through the existing where→Drizzle
 // path, producing the same query the equivalent inline predicate does — no
@@ -7,6 +6,7 @@ import { withPlurals } from "../../_helpers/plurals.js";
 import { describe, expect, it } from "vitest";
 import { generateBackendFiles } from "../../_helpers/generate.js";
 import { nodeFile } from "../../_helpers/node-layout.js";
+import { withPlurals } from "../../_helpers/plurals.js";
 
 const SRC = `
   context Sales {

@@ -1,4 +1,3 @@
-import { withPlurals } from "../_helpers/plurals.js";
 // Gate for D-DEFAULT-DENY-LIST-WARN (docs/decisions).
 // Eval item 22, ruling D5 — under `auth { enforcement: denyByDefault }` the
 // aggregate LIST read (`GET /api/<plural>`, backed by the enrichment-injected
@@ -14,6 +13,7 @@ import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../src/ir/lower/lower.js";
 import { type LoomDiagnostic, validateLoomModel } from "../../src/ir/validate/validate.js";
 import { parseString } from "../_helpers/parse.js";
+import { withPlurals } from "../_helpers/plurals.js";
 
 const CODE = "loom.default-deny-list-ungated";
 

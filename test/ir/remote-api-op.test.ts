@@ -1,4 +1,3 @@
-import { withPlurals } from "../_helpers/plurals.js";
 // M-T4.8 slice 2 — the TYPED call surface over an in-system api binding.
 //
 // `orders.getOrderById(id)` resolves against the CALLEE's derived operation set
@@ -20,6 +19,7 @@ import type { ExprIR, WorkflowStmtIR } from "../../src/ir/types/loom-ir.js";
 import { walkWorkflowStmtExprsDeep } from "../../src/ir/util/walk.js";
 import type { CallOf } from "../_helpers/call-kind.js";
 import { parseString } from "../_helpers/parse.js";
+import { withPlurals } from "../_helpers/plurals.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 function system(body: string, opts: { bindApi?: boolean; callerPlatform?: string } = {}): string {

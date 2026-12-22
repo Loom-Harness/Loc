@@ -1,4 +1,3 @@
-import { withPlurals } from "../../_helpers/plurals.js";
 // F-007 — `criterion Assigned() of WorkOrder = this.technicianId != null`
 // emitted `ne(schema.workOrders.technicianId, null)`, and the generated project
 // failed `tsc`:
@@ -24,6 +23,7 @@ import { withPlurals } from "../../_helpers/plurals.js";
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/index.js";
+import { withPlurals } from "../../_helpers/plurals.js";
 
 const REPO = "ops_svc/ops/workOrder.repository.ts";
 

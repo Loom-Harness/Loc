@@ -1,4 +1,3 @@
-import { withPlurals } from "../../_helpers/plurals.js";
 // An event-sourced aggregate's create request is its `create` action's params.
 //
 // The backend's create command takes the action's params (`owner`), and the
@@ -17,6 +16,7 @@ import { withPlurals } from "../../_helpers/plurals.js";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { withPlurals } from "../../_helpers/plurals.js";
 import { designClauseFor, platformSource } from "../../fixtures/corpus/backends.js";
 
 /** Evaluate the emitted `CreateAccountRequest` with the repo's zod. */

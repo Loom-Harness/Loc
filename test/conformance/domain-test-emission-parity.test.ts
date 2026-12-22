@@ -1,4 +1,3 @@
-import { withPlurals } from "../_helpers/plurals.js";
 // Cross-backend emission parity for domain `test "…"` blocks — the conformance
 // gate that closes F2 of https://github.com/Loom-Harness/Loc/blob/cadbe3ba12fb833565704cb9d628c8f41b2090a8/docs/audits/test-parity-generated-backends.md (the
 // "silent drop" detection gap).
@@ -24,6 +23,7 @@ import { withPlurals } from "../_helpers/plurals.js";
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/generate.js";
+import { withPlurals } from "../_helpers/plurals.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 /** A single aggregate carrying two domain `test` blocks (an invariant-rejection

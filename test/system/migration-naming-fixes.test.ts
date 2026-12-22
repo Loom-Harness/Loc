@@ -1,4 +1,3 @@
-import { regularPlural, withPlurals } from "../_helpers/plurals.js";
 // D13 (claims eval): two generator-side naming/index corrections, and the
 // migration each one costs a project that was generated BEFORE the fix.
 //
@@ -25,6 +24,7 @@ import {
 } from "../../src/util/naming.js";
 import { buildLoomModel } from "../_helpers/index.js";
 import { chainStore, contextDeltas } from "../_helpers/migration-chains.js";
+import { regularPlural, withPlurals } from "../_helpers/plurals.js";
 
 const SOURCE = `
 system R { subdomain S { context A {

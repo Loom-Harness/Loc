@@ -1,4 +1,3 @@
-import { withPlurals } from "../../_helpers/plurals.js";
 // Dynamic sub-form rows — a `CreateForm { of: <Agg> }` whose aggregate has an
 // `X[]` field of a value-object (e.g. `items: LineItem[]`) renders a repeatable
 // row group via RHF `useFieldArray` instead of the disabled "arrays not yet
@@ -15,6 +14,7 @@ import { withPlurals } from "../../_helpers/plurals.js";
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/index.js";
+import { withPlurals } from "../../_helpers/plurals.js";
 
 const SRC = (design: string) => `
 system Shop {

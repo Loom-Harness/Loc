@@ -1,4 +1,3 @@
-import { withPlurals } from "../../_helpers/plurals.js";
 // Census: on node, no write path decides on its own whether — or against which
 // version — its save is checked.  The decision is the `checksVersion` fact
 // (`src/ir/enrich/version-check.ts`); the emitters render it.
@@ -24,6 +23,7 @@ import {
 } from "../../../src/ir/enrich/version-check.js";
 import { camelId, opDestroy, opOperation } from "../../../src/util/openapi-ids.js";
 import { buildLoomModel, enrichedContexts } from "../../_helpers/ir.js";
+import { withPlurals } from "../../_helpers/plurals.js";
 import { corpusSourceFor, generateCorpusCase } from "../../fixtures/corpus/harness.js";
 import { CORPUS } from "../../fixtures/corpus/manifest.js";
 

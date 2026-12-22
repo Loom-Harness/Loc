@@ -1,4 +1,3 @@
-import { withPlurals } from "../../_helpers/plurals.js";
 // `routeConcurrency` / `handlerConcurrency`: which explicit routes read
 // `If-Match` and send an `ETag`, decided by the handler's shape alone.
 
@@ -7,6 +6,7 @@ import { handlerConcurrency, routeConcurrency } from "../../../src/ir/plan/route
 import { routeHandler } from "../../../src/ir/plan/route-handler.js";
 import { aggregateIsVersioned } from "../../../src/ir/util/versioned-capability.js";
 import { buildLoomModel, enrichedContexts } from "../../_helpers/ir.js";
+import { withPlurals } from "../../_helpers/plurals.js";
 
 const SOURCE = (aggregateHeader: string): string => `system S {
   subdomain Notes {

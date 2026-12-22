@@ -1,4 +1,3 @@
-import { withPlurals } from "../_helpers/plurals.js";
 // An UNSORTED criterion read — `Reqs.find(ByUnit(code))` (the first match, read
 // as the list retrieval with limit 1) and `Reqs.all(ByUnit(code))` — reads in
 // `id` order on every backend.  Left to the database's physical order, two
@@ -9,6 +8,7 @@ import { withPlurals } from "../_helpers/plurals.js";
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFilesPyRoles as generateSystemFiles } from "../_helpers/generate.js";
+import { withPlurals } from "../_helpers/plurals.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 const src = (platform: string) => `

@@ -1,4 +1,3 @@
-import { withPlurals } from "../_helpers/plurals.js";
 // A variant `match` over a `T?` subject is a presence check (D-ABSENCE-MODEL):
 // `T option` lowers to `T?`, so the `T` arm runs on present and `else` on
 // absent.  A `T?` has no tagged form at runtime, so a backend that probed a
@@ -7,6 +6,7 @@ import { withPlurals } from "../_helpers/plurals.js";
 import { describe, expect, it } from "vitest";
 import { dotnetPaths } from "../_helpers/dotnet-layout.js";
 import { generateSystemFilesPyRoles as generateSystemFiles } from "../_helpers/generate.js";
+import { withPlurals } from "../_helpers/plurals.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 const SOURCE = (platform: string) => `

@@ -1,4 +1,3 @@
-import { setDeclaredPlurals } from "../../src/util/naming.js";
 // byLayer — the dotnet platform's one layout.  Pins every dotnet artifact
 // category to the location the emitter writes it to.
 
@@ -8,6 +7,7 @@ import {
   byLayerLayoutAdapter,
   type DotnetArtifact,
 } from "../../src/generator/dotnet/adapters/by-layer-layout.js";
+import { setDeclaredPlurals } from "../../src/util/naming.js";
 
 beforeAll(() =>
   setDeclaredPlurals(

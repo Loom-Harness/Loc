@@ -1,4 +1,3 @@
-import { withPlurals } from "../../_helpers/plurals.js";
 // ---------------------------------------------------------------------------
 // Java backend — single (non-collection) containments.  JPA has no
 // unidirectional one-to-one with the FK on the part table, so the part
@@ -16,6 +15,7 @@ import { describe, expect, it } from "vitest";
 import { validateLoomModel } from "../../../src/ir/validate/validate.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 import { buildLoomModel } from "../../_helpers/ir.js";
+import { withPlurals } from "../../_helpers/plurals.js";
 
 const SRC = readFileSync("test/e2e/fixtures/java-build/single-containment.ddd", "utf8");
 

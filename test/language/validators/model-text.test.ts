@@ -1,4 +1,3 @@
-import { withPlurals } from "../../_helpers/plurals.js";
 // `label(…)` / `plural(…)` — the model-identity text intrinsics (i18n, #4448).
 //
 // One resolver (`src/language/model-text.ts`) serves the validator and the
@@ -10,6 +9,7 @@ import { describe, expect, it } from "vitest";
 import type { ExprIR } from "../../../src/ir/types/loom-ir.js";
 import { walkExprDeep } from "../../../src/ir/util/walk.js";
 import { buildLoomModel, parseString } from "../../_helpers/index.js";
+import { withPlurals } from "../../_helpers/plurals.js";
 
 const SYSTEM = (body: string, extra = "") => `
 enum Tier { Gold, Silver }

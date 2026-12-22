@@ -1,4 +1,3 @@
-import { withPlurals } from "../_helpers/plurals.js";
 // F-009 — under `auth { enforcement: denyByDefault }` the synthesised
 // `GET /api/<plural>/{id}` carries no authorization gate on any backend, and
 // before `loom.default-deny-by-id-ungated` the model validated
@@ -19,6 +18,7 @@ import { lowerModel } from "../../src/ir/lower/lower.js";
 import { deriveContextOperations } from "../../src/ir/util/api-surface.js";
 import { type LoomDiagnostic, validateLoomModel } from "../../src/ir/validate/validate.js";
 import { parseString } from "../_helpers/parse.js";
+import { withPlurals } from "../_helpers/plurals.js";
 
 const CODE = "loom.default-deny-by-id-ungated";
 

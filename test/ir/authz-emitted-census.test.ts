@@ -1,4 +1,3 @@
-import { withPlurals } from "../_helpers/plurals.js";
 // M-T9.41 — the tenancy / authz / masking proof on EMITTED CODE.
 //
 // The engine and its rationale are in `authz-emitted-census.ts`; the pinned
@@ -49,6 +48,7 @@ import { MEMBERSHIP_FEED_PATH } from "../../src/util/principal.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
 import { buildLoomModel } from "../_helpers/ir.js";
 import { parseString } from "../_helpers/parse.js";
+import { installPlurals, withPlurals } from "../_helpers/plurals.js";
 import { splitPyRepositories } from "../_helpers/python-layout.js";
 import {
   BACKENDS,
@@ -295,8 +295,13 @@ const CELLS = new Map<string, Promise<Cell>>();
  *  answer, not a hole. */
 function cell(c: Case, v: Variant): Promise<Cell> {
   const key = `${c.key} ${v.id}`;
+  // The sweeps derive names from this case's dictionary.
+  const declare = (cell: Cell): Cell => {
+    installPlurals(c.model);
+    return cell;
+  };
   const hit = CELLS.get(key);
-  if (hit) return hit;
+  if (hit) return hit.then(declare);
   const made = (async (): Promise<Cell> => {
     const source = c.tokenized.replaceAll("__PLATFORM__", platformSource(clauseFor(v)));
     const { model, errors } = await parseString(withPlurals(source));
@@ -313,7 +318,7 @@ function cell(c: Case, v: Variant): Promise<Cell> {
     return { files: v.backend === "python" ? splitPyRepositories(files) : files, gates };
   })();
   CELLS.set(key, made);
-  return made;
+  return made.then(declare);
 }
 
 /** The model as its backend deployable emits it (`src/system/deployable-view.ts`). */
@@ -1081,6 +1086,7 @@ describe("M-T9.41 — the IR census's un-refusable pins are proven APPLIED on em
         // membership feed is the membership aggregate's read.
         const routePath = pin.surface.split(" ")[2]!;
         const segment = routePath.split("/")[2]!;
+        installPlurals(c.model);
         const aggs = c.model.systems.flatMap((s) =>
           s.subdomains.flatMap((d) => d.contexts.flatMap((x) => x.aggregates)),
         );

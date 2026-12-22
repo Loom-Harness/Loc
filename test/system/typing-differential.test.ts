@@ -1,4 +1,3 @@
-import { withPlurals } from "../_helpers/plurals.js";
 // The typing differential: the single typing pass against lowering.
 //
 // Validators and the LSP read the single typing pass (`src/language/typing/`)
@@ -57,6 +56,7 @@ import {
 import { tyKey, typingSession } from "../../src/language/typing/index.js";
 import { dddSourceOf, inlineDddDocuments, trackedDddFiles } from "../_helpers/ddd-corpus.js";
 import { parseString } from "../_helpers/index.js";
+import { withPlurals } from "../_helpers/plurals.js";
 import { CORPUS } from "../fixtures/corpus/manifest.js";
 
 /** The pinned counts — read rather than JSON-imported (the repo compiles on a

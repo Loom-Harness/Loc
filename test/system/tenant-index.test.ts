@@ -1,4 +1,3 @@
-import { withPlurals } from "../_helpers/plurals.js";
 // Derived `tenant_id` read index (docs/tenancy.md, 1b-tail): every
 // `tenantOwned` aggregate's generated reads prefix on `tenant_id = <claim>`,
 // so the MigrationsIR builder derives a non-unique `<table>_tenant_id_idx` on
@@ -8,6 +7,7 @@ import { withPlurals } from "../_helpers/plurals.js";
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/index.js";
+import { withPlurals } from "../_helpers/plurals.js";
 
 const tenancySystem = (aggregates: string) => `
   system Shop {

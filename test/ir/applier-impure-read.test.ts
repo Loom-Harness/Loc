@@ -1,4 +1,3 @@
-import { withPlurals } from "../_helpers/plurals.js";
 // An applier is a replayable fold of its event into state, so the VALUE of an
 // admitted statement (`let`, an assignment, an `if` condition) must be pure
 // too: a repository read gives a different row on every replay, and a factory
@@ -11,6 +10,7 @@ import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../src/ir/lower/lower.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { parseErrorsOf, parseString } from "../_helpers/parse.js";
+import { withPlurals } from "../_helpers/plurals.js";
 
 const CODE = "loom.applier-impure-call";
 

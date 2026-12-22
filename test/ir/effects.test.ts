@@ -1,4 +1,3 @@
-import { withPlurals } from "../_helpers/plurals.js";
 // Gate for D-CREATE-CALL-STYLE (docs/decisions).
 // The closed effect IR (`ir/types/effect-ir.ts`): what a workflow / handler
 // body does, derived from its lowered statements (`ir/util/effects.ts`).
@@ -30,6 +29,7 @@ import {
   repoVerbEffect,
 } from "../../src/util/repository-contract.js";
 import { parseString } from "../_helpers/index.js";
+import { withPlurals } from "../_helpers/plurals.js";
 
 function src(members: string): string {
   return `

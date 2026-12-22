@@ -1,4 +1,3 @@
-import { withPlurals } from "../_helpers/plurals.js";
 // The model the conformance gate is proved on: the M2 exit fixture
 // `tenancy-gated` as committed, plus three additions the gate needs and the
 // fixture does not carry.
@@ -18,6 +17,7 @@ import { withPlurals } from "../_helpers/plurals.js";
 // Each addition is appended to the fixture's text, never edited into it, so
 // the committed fixture stays the one the corpus legs run.
 
+import { withPlurals } from "../_helpers/plurals.js";
 import { corpusSourceFor } from "../fixtures/corpus/harness.js";
 
 const AUTH = `
