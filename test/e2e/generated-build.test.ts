@@ -628,6 +628,21 @@ describe.skipIf(!ENABLED)(
       }
     }, 300_000);
 
+    it("system react with a value object nested in a form row — web project type-checks", () => {
+      const outDir = fs.mkdtempSync(path.join(os.tmpdir(), "loom-tsc-nested-rows-"));
+      try {
+        execSync(
+          `node ${cli} generate system test/e2e/fixtures/ts-build/form-nested-rows.ddd -o ${outDir}`,
+          { stdio: "inherit", cwd: repoRoot },
+        );
+        const proj = path.join(outDir, "web");
+        installGeneratedProject(proj, { timeout: 180_000 });
+        execSync(`npx tsc --noEmit`, { cwd: proj, stdio: "inherit", timeout: 120_000 });
+      } finally {
+        fs.rmSync(outDir, { recursive: true, force: true });
+      }
+    }, 300_000);
+
     // Event sourcing (appliers A2): a `persistedAs: eventLog` aggregate emits
     // the `<agg>_events` stream table, the `_apply`/`_fromEvents` fold, the
     // record-and-fold `emit`, the shell-+emit-body `create` factory, and the
