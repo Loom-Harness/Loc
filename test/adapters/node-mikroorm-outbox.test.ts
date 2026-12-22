@@ -142,7 +142,7 @@ describe("MikroORM transactional outbox", () => {
       'import {\n  createInProcessDispatcher,\n  createOutboxDispatcher,\n  workflowsRoutes,\n} from "./workflows";',
     );
     expect(app).toContain(
-      "createOutboxDispatcher(db, createInProcessDispatcher(db, { isolateReactorFailures: true }))",
+      "createOutboxDispatcher(db, createInProcessDispatcher(db, { isolateReactorFailures: true, raise: (self) => createOutboxDispatcher(db, self) }))",
     );
     const index = files.get("api/host/index.ts")!;
     const boot = files.get("api/host/boot.ts")!;
