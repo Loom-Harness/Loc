@@ -106,12 +106,12 @@ system ScaffoldHandlersMergePatch {
 
   test e2e "a hand-written handler that calls the update patches too" against d {
     let c = api.cards.create({ title: "two", note: "keep" })
-    api.tracking.reviseCard({ card: c, title: "renamed" })
+    api.tracking.reviseCard({ card: c.id, title: "renamed" })
     expect(api.cards.getById(c).title).toBe("renamed")
     expect(api.cards.getById(c).note).toBe("keep")
-    api.tracking.reviseCard({ card: c, note: null })
+    api.tracking.reviseCard({ card: c.id, note: null })
     expect(api.cards.getById(c).note).toBeNull()
-    expect(api.tracking.reviseCard({ card: c, title: "locked" })).toThrow(403)
+    expect(api.tracking.reviseCard({ card: c.id, title: "locked" })).toThrow(403)
     expect(api.cards.getById(c).title).toBe("renamed")
   }
 

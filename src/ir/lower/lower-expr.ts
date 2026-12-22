@@ -1,5 +1,4 @@
 import type { AstNode } from "langium";
-import { isPatchOperation } from "../../language/patch-stmt.js";
 import { AstUtils } from "langium";
 import { contextMembers } from "../../language/builtin-libraries.js";
 import { callArgOrder } from "../../language/call-args.js";
@@ -79,6 +78,7 @@ import {
   type ResolvedPageLink,
   resolvePageLink,
 } from "../../language/page-link.js";
+import { isPatchOperation } from "../../language/patch-stmt.js";
 import { queryNamesOf } from "../../language/repo-query-arg.js";
 import { type Ty, type TypingSession, toTypeIR } from "../../language/typing/index.js";
 import { typingFor } from "../../language/typing/shared.js";

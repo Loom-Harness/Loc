@@ -52,6 +52,7 @@ import {
   readsQueryProjection,
 } from "../../plan/query-projection-reads.js";
 import { scopedReferences } from "../../plan/ref-scope.js";
+import { mergePatchArgs } from "../../plan/request-slot.js";
 import { resolveRoute, routeContext, routedStart } from "../../plan/route-handler.js";
 import { readsAfterDelete } from "../../plan/workflow-own-reads.js";
 import { sendsIn } from "../../plan/workflow-sends.js";
@@ -155,9 +156,24 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
       ),
   },
   "stmt:patch@operationBody": {
-    label: "an `update` that does more than gate and `patch(…)`",
-    backend: (ctx) =>
-      ctx.aggregates.flatMap((a) =>
+    label:
+      "an `update` that does more than gate and `patch(…)`, or an `update(cmd)` whose command lacks one of its parameters",
+    backend: (ctx) => [
+      ...ctx.commandHandlers.flatMap((h) => {
+        const uses: ConstructUse[] = [];
+        for (const top of h.statements) {
+          walkWorkflowStmtsDeep(top, (st) => {
+            if (st.kind !== "op-call") return;
+            if (!mergePatchArgs(ctx, st)?.some((a) => a.unsent)) return;
+            uses.push({
+              what: `'${ctx.name}.${h.name}' \`${st.target}.${st.op}(…)\``,
+              source: `${ctx.name}/${h.name}`,
+            });
+          });
+        }
+        return uses;
+      }),
+      ...ctx.aggregates.flatMap((a) =>
         a.operations
           .filter(
             (op) =>
@@ -180,6 +196,7 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
             origin: a.origin,
           })),
       ),
+    ],
   },
   "ref:unchecked@aggregate": {
     label: "an `unchecked` reference",

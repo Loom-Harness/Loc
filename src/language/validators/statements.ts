@@ -4,7 +4,6 @@
 // rejection logic on the lhs of an assignment.
 
 import { type AstNode, AstUtils, type ValidationAcceptor } from "langium";
-import { isPatchOperation, isPatchStmt } from "../patch-stmt.js";
 import { diagMessage } from "../../diagnostics/messages.js";
 import { nearestName } from "../../util/edit-distance.js";
 import { bindCallArgs } from "../call-args.js";
@@ -68,6 +67,7 @@ import {
   isThisRef,
   isUi,
 } from "../generated/ast.js";
+import { isPatchOperation, isPatchStmt } from "../patch-stmt.js";
 import {
   type Env,
   envForNode,
@@ -1127,7 +1127,8 @@ function checkPatchCall(
   const [only] = callArgs;
   if (callArgs.length === 1 && only && !only.name) {
     const actual = typeOf(only.value, env);
-    const record = actual.kind === "record" && actual.shape.of === "payload" ? actual.shape.ref : undefined;
+    const record =
+      actual.kind === "record" && actual.shape.of === "payload" ? actual.shape.ref : undefined;
     const first = params[0] ? paramType(params[0]) : undefined;
     if (record && !(params.length === 1 && first && isAssignable(actual, first))) {
       if (record.kind !== "command" || !AstUtils.getContainerOfType(node, isCommandHandler)) {
@@ -1145,7 +1146,11 @@ function checkPatchCall(
         }
         const expected = paramType(param);
         const value = type.kind === "optional" ? type.inner : type;
-        if (expected.kind !== "unknown" && value.kind !== "unknown" && !isAssignable(value, expected)) {
+        if (
+          expected.kind !== "unknown" &&
+          value.kind !== "unknown" &&
+          !isAssignable(value, expected)
+        ) {
           refuse(
             `field '${name}' of '${record.name}' is ${typeToString(type)}, parameter '${name}' is ${typeToString(expected)}`,
             only,
@@ -1180,7 +1185,8 @@ function checkPatchCall(
 
 /** `cmd.note` where `note` is an optional field of a request record. */
 function optionalRecordField(value: Expression, env: Env): string | undefined {
-  if (!isPostfixChain(value) || value.suffixes.length !== 1 || !isNameRef(value.head)) return undefined;
+  if (!isPostfixChain(value) || value.suffixes.length !== 1 || !isNameRef(value.head))
+    return undefined;
   const [suffix] = value.suffixes;
   if (!suffix || !isMemberSuffix(suffix) || suffix.call) return undefined;
   const base = typeOf(value.head, env);

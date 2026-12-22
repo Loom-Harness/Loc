@@ -36,7 +36,10 @@ async function codes(src: string): Promise<string[]> {
 describe("patch(…)", () => {
   it.each([
     ["outside update", "operation rename(title: string) { patch(title) }"],
-    ["a parameter it does not name", "operation update(title: string, body: string?) { patch(title) }"],
+    [
+      "a parameter it does not name",
+      "operation update(title: string, body: string?) { patch(title) }",
+    ],
     ["an immutable field", "operation update(code: string) { patch(code) }"],
     ["an argument that is no parameter", `operation update(title: string) { patch("x") }`],
     ["twice", "operation update(title: string) { patch(title)  patch(title) }"],

@@ -1,8 +1,8 @@
 import type { AggregateMember, NamedType, TypeRef } from "../../language/generated/ast.js";
 import {
   assignStmt,
-  callStmt,
   callExpr,
+  callStmt,
   carryTarget,
   create,
   defineMacro,
@@ -142,9 +142,7 @@ export default defineMacro({
             ),
           ]
         : [];
-    const members: AggregateMember[] = [
-      operation("update", updateParams, [...gate(), ...patch]),
-    ];
+    const members: AggregateMember[] = [operation("update", updateParams, [...gate(), ...patch])];
     if (!args.updateOnly) {
       // Canonical create: the create surface keeps `immutable` fields
       // (settable at creation), so it uses writableCreateFields — a

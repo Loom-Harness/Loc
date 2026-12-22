@@ -131,7 +131,11 @@ import {
   referencedDeleteAnswer,
   workflowsReachDelete,
 } from "../../../ir/plan/referenced-delete.js";
-import { mergePatchArgs, patchGateNeverRuns, patchGatePresenceArg } from "../../../ir/plan/request-slot.js";
+import {
+  mergePatchArgs,
+  patchGateNeverRuns,
+  patchGatePresenceArg,
+} from "../../../ir/plan/request-slot.js";
 import type { SystemTables } from "../../../ir/plan/system-tables.js";
 import { workflowRequestParams, workflowStartRecord } from "../../../ir/plan/workflow-request.js";
 import {
@@ -4096,9 +4100,15 @@ export function honoWorkflowStmtTarget(
       // (`gates`), as the derived route's ladder does.
       return [
         ...gates.beforeRead(st).map((g) => gateLine(g, indent, "this", undefined, undefined, true)),
-        ...gates.beforeLoad(st).filter(runs).map((h) => hoistedGateLine(h, indent)),
+        ...gates
+          .beforeLoad(st)
+          .filter(runs)
+          .map((h) => hoistedGateLine(h, indent)),
         ...load,
-        ...gates.afterLoad(st).filter(runs).map((h) => hoistedGateLine(h, indent)),
+        ...gates
+          .afterLoad(st)
+          .filter(runs)
+          .map((h) => hoistedGateLine(h, indent)),
       ];
     },
     opCall: (st, indent) => {

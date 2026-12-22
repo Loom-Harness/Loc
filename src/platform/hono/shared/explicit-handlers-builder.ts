@@ -908,7 +908,12 @@ function emitRouteHandlerBody(
     );
   }
   if (bodySlots.length > 0) {
-    const inline = `z.object({ ${bodySlots.map((s) => `${s.name}: ${zodFor(s.type)}`).join(", ")} })`;
+    // A field the handler passes on to a `patch(…)` update may be left out.
+    const slotZod = (s: Slot): string =>
+      patchedFields.has(s.name) && s.type.kind !== "optional"
+        ? `${zodFor(s.type)}.optional()`
+        : zodFor(s.type);
+    const inline = `z.object({ ${bodySlots.map((s) => `${s.name}: ${slotZod(s)}`).join(", ")} })`;
     reqParts.push(`body: { content: { "application/json": { schema: ${namedBody ?? inline} } } }`);
   }
   // A parameterless command that takes over the derived create slot answers

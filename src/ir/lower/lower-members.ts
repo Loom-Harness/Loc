@@ -24,7 +24,6 @@ import type {
   Statement,
   Unique,
 } from "../../language/generated/ast.js";
-import { isPatchStmt } from "../../language/patch-stmt.js";
 import {
   isContainment,
   isDerivedProp,
@@ -33,6 +32,7 @@ import {
   isNamedType,
   isProperty,
 } from "../../language/generated/ast.js";
+import { isPatchStmt } from "../../language/patch-stmt.js";
 // Re-exported so this leaf and its `lower-workflow` sibling share the one
 // conservative plural rule set (`y→ies`, `s/x/z/ch/sh→es`, else `+s`) from
 // `util/naming` rather than a hand-copied twin.

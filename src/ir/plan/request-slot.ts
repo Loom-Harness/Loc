@@ -117,7 +117,8 @@ export function mergePatchArgs(
     out.push({ field: read.field, record: rec.name });
   }
   if (!record) return undefined;
-  for (const i of unsent) out.splice(i, 0, { field: fields[i]!.name, record: record.name, unsent: true });
+  for (const i of unsent)
+    out.splice(i, 0, { field: fields[i]!.name, record: record.name, unsent: true });
   return out;
 }
 
