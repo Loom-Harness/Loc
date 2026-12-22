@@ -34,3 +34,7 @@ system FileUpload {
     port: 4200
   }
 }
+
+language Domain {
+  term Attachment { plural: Attachments }
+}

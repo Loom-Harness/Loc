@@ -30,3 +30,7 @@ system Shop {
   api SalesApi has routes(of: Sales)
   deployable phoenixApp { platform: elixir design: coreComponents contexts: [Orders] dataSources: [st] ui: WebApp port: 4000 serves: SalesApi }
 }
+
+language Domain {
+  term Order { plural: Orders }
+}

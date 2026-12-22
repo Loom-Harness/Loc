@@ -100,3 +100,7 @@ system PyMoneyScaling {
     port: 8000
   }
 }
+
+language Domain {
+  term Ticket { plural: Tickets }
+}

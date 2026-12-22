@@ -128,3 +128,14 @@ system PersistenceShapes {
     serves: LedgerApi
   }
 }
+
+language Domain {
+  term Account { plural: Accounts }
+  term CheckingAccount { plural: CheckingAccounts }
+  term SavingsAccount { plural: SavingsAccounts }
+  term Invoice { plural: Invoices }
+  term Receipt { plural: Receipts }
+  term ReceiptLine { plural: ReceiptLines }
+  term TagList { plural: TagLists }
+  term TagItem { plural: TagItems }
+}

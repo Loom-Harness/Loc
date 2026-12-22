@@ -83,3 +83,7 @@ system Ledgerfront {
     auth: ui
   }
 }
+
+language Domain {
+  term Invoice { plural: Invoices }
+}

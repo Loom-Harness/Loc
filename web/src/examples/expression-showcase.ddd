@@ -341,3 +341,7 @@ system ExpressionShowcase {
     ui: Showcase { Catalog: api }
   }
 }
+
+language Domain {
+  term Product { plural: Products }
+}

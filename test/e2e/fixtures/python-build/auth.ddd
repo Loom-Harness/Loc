@@ -55,3 +55,8 @@ system AuthSys {
     auth: required
   }
 }
+
+language Domain {
+  term Order { plural: Orders }
+  term CancelOrderRequest { plural: CancelOrderRequests }
+}

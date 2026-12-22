@@ -42,3 +42,7 @@ system Gatekeeper {
     auth: required
   }
 }
+
+language Domain {
+  term Job { plural: Jobs }
+}

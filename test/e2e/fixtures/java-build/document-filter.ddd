@@ -35,3 +35,8 @@ system DocFilter {
     port: 8081
   }
 }
+
+language Domain {
+  term Article { plural: Articles }
+  term Section { plural: Sections }
+}

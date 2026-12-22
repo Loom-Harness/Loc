@@ -62,3 +62,9 @@ system FulfillmentSys {
     port: 4000
   }
 }
+
+language Domain {
+  term Order { plural: Orders }
+  term Shipment { plural: Shipments }
+  term OrderFulfillment { plural: OrderFulfillments }
+}

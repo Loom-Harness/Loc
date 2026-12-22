@@ -44,3 +44,7 @@ system PythonTenancy {
     auth: required
   }
 }
+
+language Domain {
+  term Account { plural: Accounts }
+}
