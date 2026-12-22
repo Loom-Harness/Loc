@@ -4560,6 +4560,13 @@ system S {
   "loom.repository-base-read": repoOnly(`    abstract aggregate Party { name: string }
     aggregate Customer extends Party { email: string }
     queryHandler Both(): Party paged { let a = Customer.all()  let r = Party.all()  return r }`),
+  // A member holding the plural an aggregate is read through.
+  "loom.repository-name-taken": `
+language L { term Thing { plural: Things } }
+system S { subdomain D { context C {
+  aggregate Thing { n: int }
+  event Things { n: int }
+} } }`,
   "loom.repository-unknown": repoOnly(`    aggregate Order has crud { code: string }
     workflow w { create(id: Order id) { let o = Orderz.get(id) } }`),
   "loom.requirement-parent-cycle": requirements(

@@ -28,6 +28,18 @@ export const segments = [
 
 export const messages = {
   // ----------------------------------------------------------------------
+  // src/language/validators/repository-name.ts
+  // ----------------------------------------------------------------------
+  "loom.repository-name-taken": (p: {
+    name: unknown;
+    holder: unknown;
+    aggregate: unknown;
+    ctxName: unknown;
+  }) =>
+    `${p.holder} takes the name '${p.name}', which aggregate '${p.aggregate}' of context ` +
+    `'${p.ctxName}' is read through (\`${p.aggregate}.all()\`), so '${p.aggregate}' would get ` +
+    `no repository, handlers or routes.  Rename one of the two.`,
+  // ----------------------------------------------------------------------
   // src/ir/validate/checks/save-precondition-checks.ts
   // ----------------------------------------------------------------------
   "loom.save-precondition-expr-invalid": (p: {
