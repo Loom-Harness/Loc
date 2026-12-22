@@ -1,0 +1,33 @@
+// `<Agg>.all(<Ref>)` in a handler body must name a criterion or retrieval: any
+// other reference lowers to a run of a retrieval that no repository declares.
+
+import { describe, expect, it } from "vitest";
+import { validateLoomModel } from "../../src/ir/validate/validate.js";
+import { diagCodes } from "../_helpers/diagnostics.js";
+import { buildLoomModel } from "../_helpers/ir.js";
+
+const source = (arg: string) => `
+context C {
+  aggregate Order has crud { code: string }
+  criterion Coded of Order = code != ""
+  commandHandler Pay(token: string): string {
+    let found = Order.all(${arg})
+    for o in found { let c = o.code }
+    return "x"
+  }
+}`;
+
+async function errors(arg: string): Promise<string[]> {
+  const diags = validateLoomModel(await buildLoomModel(source(arg)));
+  return diagCodes(diags.filter((d) => d.severity === "error"));
+}
+
+describe("a handler read through a reference", () => {
+  it.each(["Nonsense", "Order()"])("refuses `all(%s)`", async (arg) => {
+    expect(await errors(arg)).toEqual(["loom.workflow-run-unknown-retrieval"]);
+  });
+
+  it("admits a criterion", async () => {
+    expect(await errors("Coded")).toEqual([]);
+  });
+});

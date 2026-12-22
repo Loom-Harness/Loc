@@ -385,6 +385,12 @@ export const messages = {
     repoName: unknown;
   }) =>
     `workflow '${p.name}': '${p.repoName}.all(...)' references unknown repository '${p.repoName}'.`,
+  "loom.workflow-run-unknown-retrieval#handler": (p: {
+    handler: unknown;
+    aggName: unknown;
+    retrievalName: unknown;
+  }) =>
+    `${p.handler}: '${p.aggName}.all(${p.retrievalName}(...))' names no criterion or retrieval '${p.retrievalName}' in this context.`,
   "loom.workflow-run-unknown-retrieval": (p: {
     name: unknown;
     repoName: unknown;
