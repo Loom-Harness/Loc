@@ -132,5 +132,13 @@
       "src/generator/python/explicit-handlers-emit.ts": "2d19a5aef1adf54a63bc00e2b18ae85d543941c141b9c9e4e6121c5371a76e99",
       "src/generator/python/workflows-builder.ts": "d4442e45a9db79470ec6fdeed546487c14784e75ee7acff47bfb02276770cf72"
     }
+  },
+  {
+    "kind": "flow-through",
+    "why": "The elixir LiveView listener reads the event's context from the listener itself (on Ctx.Event replaced the ui channel parameter); output for a rewritten model is unchanged",
+    "reviewUntil": "2027-01-21",
+    "files": {
+      "src/generator/elixir/liveview-emit.ts": "9b6241aaefd454f0c05bdfb5a24cef7b03569bb4f74a47657f2e36edc28c0953"
+    }
   }
 ]

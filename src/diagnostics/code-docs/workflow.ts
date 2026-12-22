@@ -49,4 +49,6 @@ export const anchors: Readonly<Record<string, string>> = {
   // section that spells the one supported shape.
   "loom.async-effect-subject-unsupported":
     "15-ui-pages-structure.md#effect-markers-and-match-await",
+  "loom.workflow-state-mask":
+    "07-invariants-derived-functions.md#mask-unless--field-read-redaction",
 };

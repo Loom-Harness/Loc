@@ -4,7 +4,7 @@ import {
   workflowPreconditionThrowArgs,
 } from "../../../generator/_i18n/domain-floor.js";
 import { ref } from "../../../generator/_imports/symbol.js";
-import { tsImportSlot, tsNamed } from "../../../generator/_imports/ts.js";
+import { jsGlobal, tsImportSlot, tsNamed } from "../../../generator/_imports/ts.js";
 import { numericKindOf } from "../../../generator/_numeric/codec.js";
 import { numericEncode } from "../../../generator/_numeric/target.js";
 import { renderHonoLogCall, renderHonoStoreLogCall } from "../../../generator/_obs/render-hono.js";
@@ -128,6 +128,7 @@ import {
   workflowRouteErrorStatuses,
   workflowWritePoint,
 } from "../../../ir/plan/index.js";
+import { aggregateWireMasked } from "../../../ir/plan/mask-points.js";
 import { workflowInstanceRouteStatuses } from "../../../ir/plan/read-route-status.js";
 import {
   referencedDeleteAnswer,
@@ -142,6 +143,7 @@ import {
   startAnswer,
   type WorkflowStart,
 } from "../../../ir/plan/workflow-start.js";
+import { pagedReturn } from "../../../ir/stdlib/generics.js";
 import { isScalarVariant, variantTag } from "../../../ir/stdlib/unions.js";
 import {
   type BoundedContextIR,
@@ -211,6 +213,7 @@ import {
 import { plural, repositoryName, snake, workflowFnCamel } from "../../../util/naming.js";
 import {
   REPOSITORY_CONTRACT,
+  type RepoOp,
   repoOpVerb,
   repoVerbMethod,
 } from "../../../util/repository-contract.js";
@@ -1572,7 +1575,7 @@ function emitWorkflowRoute(
   const resultAssign = (ind: string): string[] =>
     er
       ? [
-          ...entryResultLines(er, renderValue, repoVarByAgg, selfRow, ind),
+          ...entryResultLines(er, renderValue, repoVarByAgg, selfRow, ind, maskedAggregates(ctx)),
           // An error rolls the whole command back: leave the transaction by
           // throwing the request's rollback marker.
           `${ind}if (${entryErrorTest(er)}) throw __rollback;`,
@@ -1847,6 +1850,7 @@ function taggedEntryValue(
   rendered: string,
   repoVarByAgg: ReadonlyMap<string, string>,
   selfRow: string,
+  masked: ReadonlySet<string>,
 ): string {
   const tag = JSON.stringify(leaf.arm.tag);
   switch (leaf.arm.kind) {
@@ -1864,11 +1868,22 @@ function taggedEntryValue(
       // the save advanced to, which the in-memory aggregate does not.  The id
       // is re-branded: a bound union arm of an operation's result carries the
       // aggregate's wire projection, whose id is a plain string.
-      return `{ type: ${tag}, ...(${repo}.toWire(await ${repo}.getById(${T.Ids}.${leaf.arm.name}Id(String(${rendered}.id)))) as Record<string, unknown>) }`;
+      // It is the response body, so a masked aggregate goes out redacted for
+      // the ambient caller.
+      const read = `await ${repo}.getById(${T.Ids}.${leaf.arm.name}Id(String(${rendered}.id)))`;
+      const wire = masked.has(leaf.arm.name)
+        ? `${repo}.toWireMasked(${read}, ${TS.requireCurrentUser}())`
+        : `${repo}.toWire(${read})`;
+      return `{ type: ${tag}, ...(${wire} as Record<string, unknown>) }`;
     }
     case "workflow":
       return `{ type: ${tag}, ...(${selfRow} as Record<string, unknown>) }`;
   }
+}
+
+/** The aggregates of `ctx` whose response wire redacts. */
+export function maskedAggregates(ctx: BoundedContextIR): ReadonlySet<string> {
+  return new Set(ctx.aggregates.filter(aggregateWireMasked).map((a) => a.name));
 }
 
 /** Assign `workflowResult` from an expected-failure result's leaves: the tail
@@ -1881,10 +1896,12 @@ export function entryResultLines(
   repoVarByAgg: ReadonlyMap<string, string>,
   selfRow: string,
   ind: string,
+  /** The aggregates whose wire carries a mask (`aggregateWireMasked`). */
+  masked: ReadonlySet<string>,
   target = "workflowResult",
 ): string[] {
   const assign = (leaf: EntryResultLeaf, pad: string) =>
-    `${pad}${target} = ${taggedEntryValue(leaf, render(leaf.value), repoVarByAgg, selfRow)};`;
+    `${pad}${target} = ${taggedEntryValue(leaf, render(leaf.value), repoVarByAgg, selfRow, masked)};`;
   const m = er.match;
   if (answersPerArm(er)) {
     // A predicate `match`: the first true condition answers its own variant.
@@ -2493,7 +2510,7 @@ function emitOutboxMachinery(
     "",
   );
   out.push(
-    `export const DURABLE_EVENT_TYPES: ReadonlySet<string> = new Set([${types.join(", ")}]);`,
+    `export const DURABLE_EVENT_TYPES: ReadonlySet<string> = new ${jsGlobal("Set")}([${types.join(", ")}]);`,
   );
   out.push(``);
   out.push(...emitOutboxRetention());
@@ -3778,7 +3795,7 @@ function ownCopiesHelperLines(): string[] {
     `      return { ...v, items: own((v as { items: unknown[] }).items) };`,
     `    return v;`,
     `  };`,
-    `  const byId = new Set(${JSON.stringify(byId.map((c) => c.method))});`,
+    `  const byId = new ${jsGlobal("Set")}(${JSON.stringify(byId.map((c) => c.method))});`,
     `  const view: T & { keep(row: { id: unknown }): void; forget(id: unknown): void } = new Proxy(repo, {`,
     `    get(target, prop, receiver) {`,
     `      if (prop === "keep") return (row: { id: unknown }) => void rows.set(String(row.id), row);`,
@@ -3829,6 +3846,31 @@ export function dispatchWorkflowEvents(indent: string, crossOrg: boolean): strin
   return crossOrg
     ? `${indent}for (const ev of workflowEvents) await ${ref(tsNamed(authModule("middleware"), "runAsRaised"))}(ev, () => events.dispatch(ev));`
     : `${indent}for (const ev of workflowEvents) await events.dispatch(ev);`;
+}
+
+/** The repository method a body's `repo-let` calls.  A whole-collection read
+ *  lowers to `findAll`, which the document, embedded and event-sourced
+ *  repositories declare; a relational repository declares only its `all` find,
+ *  so an unpaged one is called by that name. */
+function listReadMethod(
+  ctx: BoundedContextIR,
+  st: {
+    readonly op: RepoOp;
+    readonly method: string;
+    readonly repoName: string;
+    readonly aggName: string;
+  },
+): string {
+  // A `select-many` binding is the bare `all()` read; every other read names
+  // its own method.
+  if (st.op !== "select-many") return st.method;
+  const agg = ctx.aggregates.find((a) => a.name === st.aggName);
+  if (!agg || agg.persistedAs === "eventLog" || (agg.savingShape ?? "relational") !== "relational")
+    return st.method;
+  const all = ctx.repositories
+    .find((r) => r.name === st.repoName)
+    ?.finds.find((f) => f.name === "all");
+  return all && !pagedReturn(all.returnType) ? all.name : st.method;
 }
 
 export function honoWorkflowStmtTarget(
@@ -4088,7 +4130,7 @@ export function honoWorkflowStmtTarget(
               `${indent}const ${name} = await ${repo}.${repoVerbMethod(repoOpVerb("load-optional", "id"))}(${args});`,
               `${indent}if (!${name}) ${tsNotFoundThrow(st.aggName, args)}`,
             ]
-          : [`${indent}const ${name} = await ${repo}.${st.method}(${args});`];
+          : [`${indent}const ${name} = await ${repo}.${listReadMethod(ctx, st)}(${args});`];
       // A by-id load runs its read gates and the row-independent gates of the
       // calls on its row before it, and their row-reading gates right after it
       // (`gates`), as the derived route's ladder does.

@@ -1457,6 +1457,9 @@ function enrichProjection(
       optional: f.optional,
       source: "property",
       access: f.access ?? "editable",
+      // The row's read contract: a masked column is null for a caller the
+      // mask refuses, so every consumer of the shape types it nullable.
+      ...(f.maskUnless ? { maskUnless: f.maskUnless } : {}),
     });
   }
   return { ...proj, wireShape };

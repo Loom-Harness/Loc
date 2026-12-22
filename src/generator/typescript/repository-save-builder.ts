@@ -30,6 +30,7 @@ import { lines } from "../../util/code-builder.js";
 import { plural } from "../../util/naming.js";
 import { ROW_VERSION_FIELD } from "../../util/row-version.js";
 import { PERSISTED_NAME } from "../../util/save-precondition.js";
+import { jsGlobal } from "../_imports/ts.js";
 import { numericEncode } from "../_numeric/target.js";
 import { renderHonoStoreLogCall } from "../_obs/render-hono.js";
 import { DOMAIN_NAMES, TS_RUNTIME } from "../_symbols/plan.js";
@@ -150,8 +151,8 @@ function saveTxBody(agg: EnrichedAggregateIR, ctx: BoundedContextIR, emitTrace: 
     return [
       "",
       `${indent}const existing${cap} = await tx.select({ id: schema.${childTable}.id }).from(schema.${childTable}).where(eq(schema.${childTable}.parentId, ${ownerIdExpr}));`,
-      `${indent}const existingIds${cap} = new Set(existing${cap}.map((r) => r.id));`,
-      `${indent}const currentIds${cap} = new Set(${itemsRef}.map((e) => e.id as string));`,
+      `${indent}const existingIds${cap} = new ${jsGlobal("Set")}(existing${cap}.map((r) => r.id));`,
+      `${indent}const currentIds${cap} = new ${jsGlobal("Set")}(${itemsRef}.map((e) => e.id as string));`,
       `${indent}const toDelete${cap} = [...existingIds${cap}].filter((id) => !currentIds${cap}.has(id));`,
       `${indent}if (toDelete${cap}.length > 0) {`,
       `${indent}  await tx.delete(schema.${childTable}).where(and(eq(schema.${childTable}.parentId, ${ownerIdExpr}), inArray(schema.${childTable}.id, toDelete${cap})));`,
@@ -195,9 +196,9 @@ function saveTxBody(agg: EnrichedAggregateIR, ctx: BoundedContextIR, emitTrace: 
     return [
       "",
       `      const existing${cap} = await tx.select({ t: schema.${joinConst}.${targetCol} }).from(schema.${joinConst}).where(eq(schema.${joinConst}.${ownerCol}, aggregate.id));`,
-      `      const existingIds${cap} = new Set(existing${cap}.map((r) => r.t));`,
+      `      const existingIds${cap} = new ${jsGlobal("Set")}(existing${cap}.map((r) => r.t));`,
       `      const current${cap} = aggregate.${assoc.fieldName}.map((x) => x as string);`,
-      `      const currentIds${cap} = new Set(current${cap});`,
+      `      const currentIds${cap} = new ${jsGlobal("Set")}(current${cap});`,
       `      const toDelete${cap} = [...existingIds${cap}].filter((t) => !currentIds${cap}.has(t));`,
       `      if (toDelete${cap}.length > 0) {`,
       `        await tx.delete(schema.${joinConst}).where(and(eq(schema.${joinConst}.${ownerCol}, aggregate.id), inArray(schema.${joinConst}.${targetCol}, toDelete${cap})));`,

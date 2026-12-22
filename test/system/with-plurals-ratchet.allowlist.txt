@@ -136,7 +136,6 @@ generator/server-owned-field-default.test.ts
 generator/server-sourced-default.test.ts
 generator/static-subpath-method-guard.test.ts
 generator/string-length-code-points.test.ts
-generator/svelte/svelte-realtime.test.ts
 generator/target-reserved-member-names.test.ts
 generator/typescript/api-client.test.ts
 generator/typescript/context-filter-emit.test.ts

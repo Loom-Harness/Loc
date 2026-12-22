@@ -9,21 +9,47 @@
 //     the message is published in the clear and the receiving deployable
 //     applies its own rules.  In-process delivery inside one deployable is
 //     unaffected;
+//   - loom.provenanced-mask-leak — a `provenanced` field written from a
+//     masked value, whose own mask does not hide it from the same callers: the
+//     recorded value and lineage inputs would answer the masked value.
 //   - loom.field-mask-unique-oracle — a `unique` key over a masked field makes
 //     an ungated create answer 409 for a value that exists, an existence
 //     oracle on the hidden value.  A create gated by the mask predicate itself
 //     is not an oracle (the caller who cannot read it is refused first).
 
 import { diagMessage } from "../../../diagnostics/messages.js";
-import { carriesFieldMask, conjoins, maskLaunderingEvents } from "../../enrich/mask-taint.js";
+import {
+  carriesFieldMask,
+  conjoins,
+  maskLaunderingEvents,
+  provenanceMaskLeaks,
+} from "../../enrich/mask-taint.js";
 import { brokerChannelBindings } from "../../plan/channel-bindings.js";
+import { projectionRowMasks } from "../../plan/mask-points.js";
 import type { BoundedContextIR, SystemIR } from "../../types/loom-ir.js";
+import { isQueryTimeProjection } from "../../types/projection.js";
 import { canonicalCreate } from "../../util/canonical-lifecycle.js";
 import { lifecycleGates } from "../../util/op-gates.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
+import { firstNonGateRef, GATE_ALLOWED_REFS } from "./query-checks.js";
 
 export function validateMaskSinks(ctx: BoundedContextIR, diags: LoomDiagnostic[]): void {
   if (!ctx.aggregates.some(carriesFieldMask)) return;
+  for (const agg of ctx.aggregates) {
+    for (const leak of provenanceMaskLeaks(agg, ctx.aggregates)) {
+      diags.push({
+        severity: "error",
+        code: "loom.provenanced-mask-leak",
+        message: diagMessage("loom.provenanced-mask-leak", {
+          target: leak.target,
+          via: leak.via,
+          action: leak.action,
+        }),
+        source: `${ctx.name}/${leak.target}`,
+        origin: agg.origin,
+      });
+    }
+  }
   const laundering = maskLaunderingEvents(ctx);
   for (const ch of ctx.channels ?? []) {
     for (const event of ch.carries) {
@@ -60,6 +86,84 @@ export function validateMaskSinks(ctx: BoundedContextIR, diags: LoomDiagnostic[]
           origin: f.origin,
         });
       }
+    }
+  }
+}
+
+/** `mask unless` on a projection or workflow state field.  A folded
+ *  projection's rows redact at their wire (`projectionRowMasks`), so the mask
+ *  is honoured there and held to the aggregate mask's rules; everywhere else
+ *  no read applies it, so it is refused rather than dropped. */
+export function validateStateMasks(ctx: BoundedContextIR, diags: LoomDiagnostic[]): void {
+  for (const wf of ctx.workflows) {
+    for (const f of wf.stateFields ?? []) {
+      if (!f.maskUnless) continue;
+      diags.push({
+        severity: "error",
+        code: "loom.workflow-state-mask",
+        message: diagMessage("loom.workflow-state-mask", { workflow: wf.name, field: f.name }),
+        source: `${ctx.name}/${wf.name}.${f.name}`,
+        origin: f.origin,
+      });
+    }
+  }
+  for (const proj of ctx.projections) {
+    for (const f of proj.stateFields) {
+      if (!f.maskUnless) continue;
+      const source = `${ctx.name}/projection/${proj.name}.${f.name}`;
+      const offending = firstNonGateRef(f.maskUnless, GATE_ALLOWED_REFS);
+      if (offending !== null) {
+        diags.push({
+          severity: "error",
+          code: "loom.field-mask-not-current-user",
+          message: diagMessage("loom.field-mask-not-current-user", {
+            name: proj.name,
+            fName: f.name,
+            offending,
+          }),
+          source,
+          origin: f.origin,
+        });
+      }
+      if (isQueryTimeProjection(proj)) {
+        diags.push({
+          severity: "error",
+          code: "loom.projection-mask-invalid",
+          message: diagMessage("loom.projection-mask-invalid#query", {
+            name: proj.name,
+            field: f.name,
+          }),
+          source,
+          origin: f.origin,
+        });
+      } else if (f.name === proj.correlationField) {
+        diags.push({
+          severity: "error",
+          code: "loom.projection-mask-invalid",
+          message: diagMessage("loom.projection-mask-invalid#key", {
+            name: proj.name,
+            field: f.name,
+          }),
+          source,
+          origin: f.origin,
+        });
+      }
+    }
+    // A query-time projection over a masked fold reads the stored rows
+    // directly, past the wire that redacts them.
+    const src = proj.query?.sourceKind === "projection" ? proj.query.source : undefined;
+    const folded = ctx.projections.find((x) => x.name === src);
+    if (folded && projectionRowMasks(folded).length > 0) {
+      diags.push({
+        severity: "error",
+        code: "loom.projection-mask-invalid",
+        message: diagMessage("loom.projection-mask-invalid#source", {
+          name: proj.name,
+          src: folded.name,
+        }),
+        source: `${ctx.name}/projection/${proj.name}`,
+        origin: proj.origin,
+      });
     }
   }
 }

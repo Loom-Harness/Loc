@@ -15,6 +15,11 @@ export const messages = {
   // ----------------------------------------------------------------------
   // src/language/validators/builder-call.ts
   // ----------------------------------------------------------------------
+  "loom.workflow-state-mask": (p: { workflow: unknown; field: unknown }) =>
+    `workflow '${p.workflow}' state field '${p.field}' declares \`mask unless\`, but a ` +
+    `workflow's instance reads apply no field mask, so the value would be answered to every ` +
+    `caller who can read the instance. Keep the value on an aggregate field that carries the ` +
+    `mask, or read it from a folded projection, whose rows do apply it.`,
   "loom.workflow-param-unused": (p: { param: unknown; label: unknown; wfName: unknown }) =>
     `Parameter '${p.param}' of '${p.wfName}.${p.label}' is never read by its body. A command ` +
     `entry's parameter list IS its request contract, so this is published as a REQUIRED field ` +
