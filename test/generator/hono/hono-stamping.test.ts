@@ -175,12 +175,12 @@ describe("Hono (node) generator — lifecycle stamps", () => {
     );
     // Insert branch: the seeded row (version: 1) is wrapped by stampInsert.
     expect(repo).toMatch(
-      /\.values\(stampInsertOrder\(\{ id: aggregate\.id as string,[\s\S]*?rowVersion: 1 \}\)\)/,
+      /\.values\(aggregate\._applyInsertStamps\(stampInsertOrder\(\{ id: aggregate\.id as string,[\s\S]*?rowVersion: 1 \}\)\)/,
     );
     // Update branch: the version-bumped row (version: expected + 1) is wrapped
     // by stampUpdate, and the write is guarded on the expected version.
     expect(repo).toMatch(
-      /\.set\(stampUpdateOrder\(\{ id: aggregate\.id as string,[\s\S]*?rowVersion: expected \+ 1 \}\)\)/,
+      /\.set\(aggregate\._applyUpdateStamps\(stampUpdateOrder\(\{ id: aggregate\.id as string,[\s\S]*?rowVersion: expected \+ 1 \}\)\)/,
     );
     expect(repo).toContain("eq(schema.orders.rowVersion, expected)");
   });

@@ -284,6 +284,7 @@ const fieldIR = record<FieldIR>("FieldIR", {
   accessSource: drop,
   default: exprRule,
   maskUnless: drop,
+  exposed: drop,
   origin: drop,
 });
 
