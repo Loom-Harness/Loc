@@ -30,10 +30,10 @@ describe("in-process event dispatch emission", () => {
     // Only the ephemeral `Lifecycle` carries the events, so their reactors are
     // at most once: dispatched inline, with no delivery-row destination.
     expect(wf).toMatch(
-      /case "OrderPlaced": \{\s*await runReactor\(opts, "orderFulfillmentStartOrderPlaced", event, \(\) => orderFulfillmentStartOrderPlaced\(db, dispatcher, event\)\);/,
+      /case "OrderPlaced": \{\s*const raised = opts\.raise\?\.\(dispatcher\) \?\? dispatcher;\s*await runReactor\(opts, "orderFulfillmentStartOrderPlaced", event, \(\) => orderFulfillmentStartOrderPlaced\(db, raised, event\)\);/,
     );
     expect(wf).toMatch(
-      /case "ShipmentRequested": \{\s*await runReactor\(opts, "orderFulfillmentOnShipmentRequested", event, \(\) => orderFulfillmentOnShipmentRequested\(db, dispatcher, event\)\);/,
+      /case "ShipmentRequested": \{\s*const raised = opts\.raise\?\.\(dispatcher\) \?\? dispatcher;\s*await runReactor\(opts, "orderFulfillmentOnShipmentRequested", event, \(\) => orderFulfillmentOnShipmentRequested\(db, raised, event\)\);/,
     );
   });
 
@@ -47,7 +47,7 @@ describe("in-process event dispatch emission", () => {
     // dispatcher rides through the realtime SSE tee; it is `ephemeral` and
     // the only carrier, so no outbox wraps the chain (at-most-once listeners).
     expect(idx).toContain(
-      "events: DomainEventDispatcher = realtimeTee(createInProcessDispatcher(db, { isolateReactorFailures: true })),",
+      "events: DomainEventDispatcher = realtimeTee(createInProcessDispatcher(db, { isolateReactorFailures: true, raise: (self) => realtimeTee(self) })),",
     );
     // Noop import is dropped when the in-process dispatcher is wired.
     expect(idx).not.toContain("NoopDomainEventDispatcher");

@@ -3660,6 +3660,12 @@ function emitDispatcherFactory(
   out.push(`export interface InProcessDispatchOptions {`);
   out.push(`  /** Log + swallow a reactor's failure instead of rethrowing it. */`);
   out.push(`  isolateReactorFailures?: boolean;`);
+  if (hasHandlers) {
+    out.push(`  /** The dispatcher a reactor raises its own events through, over this one:`);
+    out.push(`   *  the boot script's captures them in the outbox and publishes them.`);
+    out.push(`   *  Absent, they are delivered in-process. */`);
+    out.push(`  raise?: (self: ${TT.DomainEventDispatcher}) => ${TT.DomainEventDispatcher};`);
+  }
   out.push(`}`);
   out.push(``);
   if (hasHandlers) {
@@ -3692,6 +3698,7 @@ function emitDispatcherFactory(
   out.push(`      switch (event.type) {`);
   for (const [event, fns] of byEvent) {
     out.push(`        case "${event}": {`);
+    out.push(`          const raised = opts.raise?.(dispatcher) ?? dispatcher;`);
     if (destinations)
       out.push(
         `          const __destination = (event as { ${DELIVERY_ENVELOPE.destinationKey}?: string }).${DELIVERY_ENVELOPE.destinationKey};`,
@@ -3700,8 +3707,8 @@ function emitDispatcherFactory(
       const command = commands.get(fn);
       const call =
         command === undefined
-          ? `${fn}(db, dispatcher, event)`
-          : `${ref(tsNamed(obsModule("command"), "runCommand"))}(${JSON.stringify(command)}, () => ${fn}(db, dispatcher, event))`;
+          ? `${fn}(db, raised, event)`
+          : `${ref(tsNamed(obsModule("command"), "runCommand"))}(${JSON.stringify(command)}, () => ${fn}(db, raised, event))`;
       const frame = orgless.has(event)
         ? `runAsEventOrigin(${ref(tsNamed(authModule("middleware"), "orglessOrigin"))}(currentEventOrigin()), () => ${call})`
         : systemFrame(event)

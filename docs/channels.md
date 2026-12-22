@@ -254,6 +254,14 @@ On node every listener of an event no broker carries is durable unless only
 `ephemeral` channels carry the event; pick `retention: work` for a reaction
 that must eventually happen, such as sending a CSAT survey mail.
 
+**What a reactor raises** takes the same routes as what a command raises,
+whichever path ran the reactor (on the request, from the outbox relay, or from
+the broker consumer): a projection folds it, a durable channel stores it in
+`__outbox`, a wired binding publishes it and a browser feed receives it. On node
+the generated boot passes `createInProcessDispatcher` a `raise` wrapper that
+holds those layers, so a handler never publishes into the bare in-process
+dispatcher.
+
 ### Delivery rows on node
 
 On node with its default persistence (drizzle), a durable event's commit

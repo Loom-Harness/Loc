@@ -51,6 +51,7 @@ import { runDeadLetterChecks } from "./dead-letters.mjs";
 import { runHistoryActorChecks } from "./history-actors.mjs";
 import { runDeliveryChecks } from "./delivery-relay.mjs";
 import { runMixedDurabilityChecks } from "./mixed-durability.mjs";
+import { runReactorEmitChecks } from "./reactor-emits.mjs";
 import { runApiCallStepChecks } from "./api-call-steps.mjs";
 import { runWorkflowReactionChecks } from "./workflow-reactions.mjs";
 import { runCrossDatabaseSendChecks } from "./cross-database-sends.mjs";
@@ -626,6 +627,17 @@ if (runsCheck("delivery-relay")) {
     if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);
   }
   deliveryFailed = checks.length === 0 || checks.some((c) => !c.ok) ? 1 : 0;
+}
+
+// What a reactor raises reaches its channel (reactor-emits.mjs).
+if (runsCheck("reactor-emits")) {
+  process.stdout.write("\n▶ reactor-emits\n");
+  const checks = await runReactorEmitChecks();
+  for (const c of checks) {
+    process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
+    if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);
+  }
+  if (checks.length === 0 || checks.some((c) => !c.ok)) deliveryFailed = 1;
 }
 
 // One event on a durable and an ephemeral channel (mixed-durability.mjs): which
