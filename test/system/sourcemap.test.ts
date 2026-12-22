@@ -173,7 +173,7 @@ const DEPLOYABLES: Record<Backend, string> = {
 const sourceOn = (platform: Backend): string => `${HEAD}\n${DEPLOYABLES[platform]}\n}\n`;
 
 /** The node variant — the one every node- and React-only assertion reads. */
-const SOURCE = sourceOn("node");
+const SOURCE = withPlurals(sourceOn("node"));
 
 /** The `--sourcemap` generation of the model on `platform`, once per run. */
 const flagOnCache = new Map<Backend, Promise<Map<string, string>>>();

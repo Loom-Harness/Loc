@@ -1,4 +1,4 @@
-import { withPlurals } from "../../_helpers/plurals.js";
+import { regularPlural, withPlurals } from "../../_helpers/plurals.js";
 // Keyword-as-identifier completeness gate (M-T5.18 Track B).
 //
 // Loom's house rule is "never steal a domain word": every keyword the grammar
@@ -153,7 +153,9 @@ function pluralSlugKeywords(keywords: readonly string[]): string[] {
     );
     return stems.some((stem) => {
       const name = upperFirst(stem);
-      return snake(plural(name)) === k || lowerFirst(plural(name)) === k;
+      // the regular plural a model is most likely to declare
+      const slug = regularPlural(name);
+      return snake(slug) === k || lowerFirst(slug) === k;
     });
   });
 }

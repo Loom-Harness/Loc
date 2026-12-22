@@ -1736,7 +1736,7 @@ describe(".NET generator", () => {
       expect(read).not.toContain("ToExpression() => candidate => (candidate.Party)");
       expect(read).not.toContain("new TrainersHoldingInPartyCriterion(");
       expect(read).toMatch(
-        /TrainerParties\.Any\(__j => __j\.TrainerId == \w+\.Id && __j\.PokemonId == pokemon\)/,
+        /TrainerParty\.Any\(__j => __j\.TrainerId == \w+\.Id && __j\.PokemonId == pokemon\)/,
       );
     });
   });

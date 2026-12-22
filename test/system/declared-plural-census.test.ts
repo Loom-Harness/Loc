@@ -12,6 +12,7 @@ import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { plural, repositoryName, setDeclaredPlurals } from "../../src/util/naming.js";
+import { expectReach } from "../_helpers/census-reach.js";
 
 const src = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../src");
 
@@ -61,7 +62,9 @@ describe("declared plurals", () => {
 
   it("no emitter pluralises a name by hand", () => {
     const found: Record<string, number> = {};
-    for (const file of sources(src)) {
+    const files = sources(src);
+    expectReach("source files scanned", files.length, 500);
+    for (const file of files) {
       const rel = path.relative(src, file).split(path.sep).join("/");
       if (rel.startsWith("diagnostics/")) continue;
       const code = readFileSync(file, "utf8")

@@ -1,3 +1,4 @@
+import { withPlurals } from "../_helpers/plurals.js";
 // The probe generator (`src/conformance/probes.ts`) on the M2 exit fixture:
 // it derives, from the plan facts alone, every probe spike S24 wrote by hand
 // for this model (#6842, comment 7319678584) — the tenant floor on every
@@ -264,7 +265,7 @@ describe("deny-by-default", async () => {
   resource opsState { for: Ops, kind: state, use: primary }
   deployable d { platform: node  contexts: [Ops]  dataSources: [opsState]  serves: OpsApi  auth: required }
 }`;
-  const set = probesOf(await loadSource(src));
+  const set = probesOf(await loadSource(withPlurals(src)));
 
   it("refuses every caller on an aggregate read nobody gated", () => {
     for (const entry of ["GET /api/things", "GET /api/things/{id}"]) {
@@ -299,7 +300,7 @@ describe("an entry no caller passes", async () => {
   resource opsState { for: Ops, kind: state, use: primary }
   deployable d { platform: node  contexts: [Ops]  dataSources: [opsState]  serves: OpsApi  auth: required }
 }`;
-  const set = probesOf(await loadSource(src));
+  const set = probesOf(await loadSource(withPlurals(src)));
 
   it("is probed for its authentication and its deny alone", () => {
     const entry = "GET /api/things/{id}";

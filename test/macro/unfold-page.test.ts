@@ -1,3 +1,4 @@
+import { withPlurals } from "../_helpers/plurals.js";
 // Per-page unfold code action (M-T1.5 slice A): when the cursor sits on a
 // `has scaffold(...)` clause, alongside the whole-macro unfold the provider
 // offers one "Unfold page 'Area / Name'" refactor per produced page.  Applying
@@ -47,7 +48,7 @@ function applyEdits(text: string, edits: TextEdit[]): string {
   return out;
 }
 
-const SOURCE = `
+const SOURCE = withPlurals(`
 system Demo {
   context Sales {
     aggregate Order {
@@ -56,7 +57,7 @@ system Demo {
   }
   ui Admin has scaffold(aggregates: [Order]) { }
 }
-`;
+`);
 
 async function actionsAt(source: string, marker: string): Promise<CodeAction[]> {
   const result = await validate(source);

@@ -1,3 +1,4 @@
+import { withPlurals } from "../../_helpers/plurals.js";
 // Gate for D-EF-TPH-ROOT-READS (docs/decisions).
 // .NET EF × TPH × read restrictions.
 //
@@ -38,7 +39,7 @@ async function emit(body: string): Promise<{
 }> {
   const services = createDddServices(NodeFileSystem);
   const helper = parseHelper(services.Ddd);
-  const doc = await helper(body, { validation: true });
+  const doc = await helper(withPlurals(body), { validation: true });
   const loom = enrichLoomModel(lowerModel(doc.parseResult.value as Model));
   const diags = validateLoomModel(loom);
   const sys = loom.systems[0]!;

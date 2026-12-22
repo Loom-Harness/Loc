@@ -1,3 +1,4 @@
+import { setDeclaredPlurals } from "../../../src/util/naming.js";
 import { withPlurals } from "../../_helpers/plurals.js";
 // OpenAPI request-component name collisions (eval finding F-026).
 //
@@ -332,6 +333,12 @@ describe("resolveRequestComponentNames", () => {
   });
 
   it("qualifies a three-way collision and keeps every id unique", () => {
+    setDeclaredPlurals(
+      new Map([
+        ["Order", "Orders"],
+        ["WorkOrder", "WorkOrders"],
+      ]),
+    );
     // `schedule` on `WorkOrder`, `scheduleWork` on `Order`, and workflow
     // `scheduleWorkOrder` all base-spell `ScheduleWorkOrderRequest`.
     const names = resolveRequestComponentNames([

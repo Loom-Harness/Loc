@@ -1,3 +1,4 @@
+import { withPlurals } from "../../_helpers/plurals.js";
 // Spike — AST-to-AST scaffold expansion.
 //
 // Goal: prove that synthesising `Page` AST nodes at
@@ -32,7 +33,7 @@ async function parseFresh(src: string): Promise<{
   const services = createDddServices(NodeFileSystem);
   const { parseHelper } = await import("langium/test");
   const helper = parseHelper(services.Ddd);
-  const doc = await helper(src, { validation: true });
+  const doc = await helper(withPlurals(src), { validation: true });
   return {
     model: doc.parseResult.value as Model,
     errors: (doc.diagnostics ?? []).filter((d) => d.severity === 1).map(diagText),
