@@ -79,8 +79,7 @@ export const messages = {
   "loom.policy-out-of-scope": (p: { name: unknown; declaredIn: unknown; usedIn: unknown }) =>
     `policy '${p.name}' is declared in context '${p.declaredIn}'; policies are context-local — ` +
     `redeclare it in '${p.usedIn}' to call it there.`,
-  // The same rule reached through a top-level function: its body is inlined at
-  // each call site, so a policy it names must be declared in the CALLING context.
+  // Through a top-level function too: its body is inlined, so the CALLING context must declare the policy.
   "loom.policy-out-of-scope#via-function": (p: {
     fn: unknown;
     name: unknown;
@@ -352,9 +351,7 @@ export const messages = {
     `redacts by those masks, and a \`response <Agg>Response\` record takes its masks from its ` +
     `aggregate. Mask the aggregate field instead (\`${p.field}: T mask unless …\`).`,
   "loom.field-mask-error-variant": (p: Record<"error" | "field" | "via" | "where", unknown>) =>
-    `'${p.error}.${p.field}' in '${p.where}' is read from '${p.via}', which carries 'mask unless': ` +
-    `the refusal would answer it to a caller the mask hides it from.  Leave '${p.field}' out of ` +
-    `'${p.error}', or put an unmasked value in it.`,
+    `'${p.error}.${p.field}' in '${p.where}' is read from '${p.via}', which carries 'mask unless': the refusal would answer it to a caller the mask hides it from.  Leave '${p.field}' out of '${p.error}', or put an unmasked value in it.`,
   "loom.field-mask-event-channel": (p: { event: unknown; channel: unknown; field: unknown }) =>
     `event '${p.event}' carries the \`mask unless\` field '${p.field}' and is published on ` +
     `channel '${p.channel}' — a channel message is delivered to every subscriber unredacted (no ` +
