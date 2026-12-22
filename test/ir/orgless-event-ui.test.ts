@@ -1,6 +1,7 @@
 // A ui may listen to an org-less event (#7195): its channel is `delivery:
 // broadcast`, so one message reaches every signed-in browser.  The event must
-// be `published` and carry no masked field (`loom.cross-tenant-event-ui`).
+// carry no masked field (`loom.cross-tenant-event-ui`); every listened event
+// is `published` (`loom.ui-listener-internal-event`).
 // The runtime half (two orgs' browsers each receive one frame) is
 // test/behavioral/realtime-org.mjs.
 
@@ -29,8 +30,7 @@ system Shop {
   api ShopApi has routes(of: Core)
   ui Web has scaffold(subdomains: [Core], api: [ShopApi]) {
     api Shop: ShopApi
-    channel N: Catalog.Notices
-    on N.ProductNotice(e) { toast("notice") }
+    on Catalog.ProductNotice(e) { toast("notice") }
   }
   deployable api {
     platform: node
@@ -58,12 +58,6 @@ describe("a ui listener of an org-less event", () => {
     expect(
       await refusals("published event ProductNotice { product: Product id  text: string }"),
     ).toEqual([]);
-  });
-
-  it("is refused when the event is not published", async () => {
-    const msgs = await refusals("event ProductNotice { product: Product id  text: string }");
-    expect(msgs).toHaveLength(1);
-    expect(msgs[0]).toContain("declare it `published event ProductNotice`");
   });
 
   it("is refused when the event carries a masked field", async () => {

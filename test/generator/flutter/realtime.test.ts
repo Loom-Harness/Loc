@@ -2,7 +2,7 @@
 // Part I).
 //
 // Flutter had NO realtime path at all: `SSE_REALTIME_FRONTENDS` excluded it, so
-// `on <channel>.<Event>` handlers on a Flutter-hosted ui compiled clean, emitted
+// `on <Context>.<Event>` handlers on a Flutter-hosted ui compiled clean, emitted
 // nothing, and warned (`loom.ui-realtime-unsupported`).
 // The port emits one subscription against `/realtime/events`, a transient
 // `SnackBar` per `toast(…)`, and a `ref.invalidate(<var>Provider)` per
@@ -29,7 +29,7 @@ system RtFlutterShop {
     context Fulfillment has handlers {
       aggregate Order { customerId: string  status: string  total: int }
 
-      event OrderPlaced { order: Order id, at: datetime }
+      published event OrderPlaced { order: Order id, at: datetime }
 
       channel Lifecycle {
         carries: OrderPlaced
@@ -43,8 +43,7 @@ system RtFlutterShop {
   api FulfillmentApi has routes(of: Shipping)
   ui WebApp {
     api Fulfillment: FulfillmentApi
-    channel Live: Fulfillment.Lifecycle
-    on Live.OrderPlaced(e) { toast("Order " + e.order + " placed") refetch(Order) }
+    on Fulfillment.OrderPlaced(e) { toast("Order " + e.order + " placed") refetch(Order) }
     page Home {
       route: "/"
       body: Stack {
@@ -168,7 +167,7 @@ describe("flutter realtime — the emission gate", () => {
   // frontends, which a `targets:` clause cannot name (`loom.frontend-targets-
   // frontend`).  So what is drivable from a valid model is the FIRST half.
   it("emits nothing for a ui with no live-event handler", async () => {
-    const out = await generateSystemFiles(SYS().replace(/^\s*on Live\.OrderPlaced.*$/m, ""));
+    const out = await generateSystemFiles(SYS().replace(/^\s*on \w+\.OrderPlaced.*$/m, ""));
     expect(out.has("web_app/lib/realtime.dart")).toBe(false);
     expect(out.has("web_app/lib/realtime_source.dart")).toBe(false);
     expect(out.get("web_app/pubspec.yaml")!).not.toContain("web: ^1.0.0");

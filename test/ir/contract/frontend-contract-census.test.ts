@@ -205,11 +205,9 @@ const SHIPPED: Record<string, string[] | null> = {
   "TypeIR.valueobject": ["name"],
   SubframeIR: ["area", "markup"],
   UiApiParamIR: ["apiName", "name"],
-  UiChannelParamIR: ["channelName", "contextName", "name"],
   UiFunctionIR: ["externPath", "name", "params", "returnType"],
   UiIR: [
     "apiParams",
-    "channelParams",
     "components",
     "frames",
     "framework",
@@ -220,7 +218,7 @@ const SHIPPED: Record<string, string[] | null> = {
     "stores",
     "subframes",
   ],
-  UiNotificationIR: ["bind", "eventType", "paramName", "refetches", "toasts"],
+  UiNotificationIR: ["bind", "contextName", "eventType", "refetches", "toasts"],
   VariantArm: ["binding", "isError", "value", "varType"],
   VariantStmtArm: ["binding", "body", "isError", "varType"],
 };

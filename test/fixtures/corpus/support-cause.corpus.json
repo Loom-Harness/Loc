@@ -13,9 +13,9 @@
   "apiCaller": {
     "//": "The fixture's subject is the cause sweep; the membership surface (invite, re-role, revoke, leave, erase, the erasure fan-out and its instances, the own-memberships feed), the registry's crud surface and the access-record reads are driven by `tenant-membership`, `effective-permissions` and `access-record`.",
     "uncalled": {
-      "createMemberErasure": "create",
-      "getMemberErasureById": "getById",
-      "allMemberErasure": "autoFindAll",
+      "route:POST /api/member_erasures": "create",
+      "route:GET /api/member_erasures/{id}": "getById",
+      "route:GET /api/member_erasures": "autoFindAll",
       "route:GET /api/orgs/{id}": "getById",
       "route:POST /api/orgs": "create",
       "route:POST /api/orgs/{id}/update": "crudishUpdate",

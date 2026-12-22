@@ -44,6 +44,7 @@
     "TestInEntry",
     "TestOrgContext",
     "ThrowKind",
+    "UiChannelParam",
     "UseProp"
   ],
   "keywords": [

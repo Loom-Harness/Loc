@@ -2693,7 +2693,7 @@ import { NotImplementedError } from "${NODE_MODULES.errors}";
 import type { ${types.join(", ")} } from "${contextModules(ctx.name).handlerContract(handlerKebab(h.name))}";
 
 export async function ${externImplFn(h.name)}(request: ${hatchRequestName(h)}, ctx: ${hatchCtxName(h)}): Promise<${hatchResultName(h)}> {
-  throw new NotImplementedError(${JSON.stringify(throwMsg)});
+  throw new ${T.NotImplementedError}(${JSON.stringify(throwMsg)});
 }
 `;
 }
