@@ -13,10 +13,13 @@
 //
 // Every other row names no tenant, so a scope over it is refused.
 
+import { repoOpVerb } from "../../util/repository-contract.js";
 import type {
   AggregateIR,
   BoundedContextIR,
+  DomainServiceOperationIR,
   EventIR,
+  ExprIR,
   SystemIR,
   WorkflowIR,
   WorkflowStmtIR,
@@ -26,8 +29,15 @@ import { reactorBodies } from "../util/system-principal.js";
 import {
   eventOrg,
   TENANCY_SELF_SCOPE_ORIGIN,
+  TENANT_OWNED_CAPABILITY,
   TENANT_OWNED_TENANT_ID_FIELD,
 } from "../util/tenant-stance.js";
+import {
+  walkExprDeep,
+  walkStmtExprsDeep,
+  walkWorkflowStmtChildren,
+  walkWorkflowStmtOwnExprsDeep,
+} from "../util/walk.js";
 
 /** Why a body has no tenant. */
 export type TenantlessReason = "timer" | "cross-tenant-event";
@@ -106,4 +116,99 @@ export function scopeTenant(agg: AggregateIR | undefined): ScopeTenant | undefin
     return { kind: "column", field: TENANT_OWNED_TENANT_ID_FIELD };
   }
   return undefined;
+}
+
+/** One repository read a workflow body makes. */
+export interface BodyRead {
+  readonly aggName: string;
+  /** The read as written — `Jobs.all(…)`, or `Svc.op → Jobs.all(…)` for one a
+   *  domain service makes. */
+  readonly label: string;
+  /** The read drops the tenant filter (`ignoring tenantOwned` / `ignoring *`). */
+  readonly ignoresTenant: boolean;
+  /** The read sits inside a `with organizationContext.org = … { … }` block. */
+  readonly scoped: boolean;
+}
+
+interface Stance {
+  readonly bypassAll?: boolean;
+  readonly bypassCaps?: readonly string[];
+}
+
+const dropsTenant = (s: Stance | undefined): boolean =>
+  !!s?.bypassAll || (s?.bypassCaps ?? []).includes(TENANT_OWNED_CAPABILITY);
+
+/** Every repository read `statements` makes, at any depth: a `let`, a run, an
+ *  `if let` source, and the reads of each domain-service operation the body
+ *  calls.  An `if let` over an already-bound local reads nothing.  History,
+ *  event-stream, instance and projection reads do not stand in a reactor
+ *  (their `loom.*-read-placement` gates) and are not listed. */
+export function workflowBodyReads(
+  statements: readonly WorkflowStmtIR[],
+  ctx: Pick<BoundedContextIR, "domainServices">,
+): BodyRead[] {
+  const out: BodyRead[] = [];
+
+  const serviceReads = (
+    service: string,
+    op: DomainServiceOperationIR,
+    scoped: boolean,
+    seen: Set<DomainServiceOperationIR>,
+  ): void => {
+    if (seen.has(op)) return;
+    seen.add(op);
+    for (const stmt of op.body) {
+      walkStmtExprsDeep(stmt, (e) => fromExpr(e, `${service}.${op.name} → `, scoped, seen));
+    }
+  };
+
+  const fromExpr = (
+    e: ExprIR,
+    via: string,
+    scoped: boolean,
+    seen: Set<DomainServiceOperationIR>,
+  ): void => {
+    if (e.kind !== "call") return;
+    if (e.callKind === "repo-read" && e.repoRead) {
+      const r = e.repoRead;
+      out.push({
+        aggName: r.aggregate,
+        label: `${via}${r.repo}.${repoOpVerb(r.op)}(…)`,
+        ignoresTenant: dropsTenant(r) || dropsTenant(r.key ?? r.bypassRead),
+        scoped,
+      });
+      return;
+    }
+    if (e.callKind === "domain-service" && e.serviceRef) {
+      const { service, op } = e.serviceRef;
+      const operation = ctx.domainServices
+        ?.find((s) => s.name === service)
+        ?.operations.find((o) => o.name === op);
+      if (operation) serviceReads(service, operation, scoped, seen);
+    }
+  };
+
+  const visit = (s: WorkflowStmtIR, scoped: boolean): void => {
+    if (s.kind === "repo-let" || s.kind === "repo-run") {
+      out.push({
+        aggName: s.aggName,
+        label: `${s.repoName}.${s.kind === "repo-run" ? `all(${s.retrievalName})` : `${repoOpVerb(s.op)}(…)`}`,
+        ignoresTenant: dropsTenant(s.kind === "repo-run" ? s : (s.key ?? s.bypassRead)),
+        scoped,
+      });
+    } else if (s.kind === "if-let" && s.op !== "bound") {
+      out.push({
+        aggName: s.aggName,
+        label: `${s.repoName}.${repoOpVerb(s.op)}(…)`,
+        ignoresTenant: dropsTenant(s.key ?? s.bypassRead),
+        scoped,
+      });
+    }
+    walkWorkflowStmtOwnExprsDeep(s, (e) => fromExpr(e, "", scoped, new Set()));
+    walkWorkflowStmtChildren(s, {
+      workflowStmt: (child) => visit(child, scoped || s.kind === "with-org"),
+    });
+  };
+  for (const s of statements) visit(s, false);
+  return out;
 }
