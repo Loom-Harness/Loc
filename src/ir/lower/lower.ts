@@ -73,6 +73,7 @@ import {
   isFunctionDecl,
   isI18nBlock,
   isInvariant,
+  isLanguageDecl,
   isMigration,
   isNameRef,
   isObjectLit,
@@ -107,6 +108,7 @@ import {
   isWorkflow,
   type TestBlock,
 } from "../../language/generated/ast.js";
+import { lowerLanguage } from "../../language/language-terms.js";
 import { buildModelTextIndex } from "../../language/model-text.js";
 import { stdFunctions } from "../../language/stdlib.js";
 import { descriptorFor } from "../../platform/metadata.js";
@@ -139,6 +141,7 @@ import type {
   ExprIR,
   FieldIR,
   I18nIR,
+  LanguageTermIR,
   LoadPlanIR,
   LoadSegmentIR,
   PayloadIR,
@@ -487,6 +490,7 @@ function lowerProjectBody(models: ReadonlyArray<Model>): RawLoomModel {
   const rootPayloads: PayloadIR[] = [];
   const components: ComponentIR[] = [];
   const requirements: RequirementIR[] = [];
+  const language: LanguageTermIR[] = [];
   const solutions: SolutionIR[] = [];
   const testCases: TestCaseIR[] = [];
   const renameIntents: RenameIntentIR[] = [];
@@ -514,6 +518,7 @@ function lowerProjectBody(models: ReadonlyArray<Model>): RawLoomModel {
     else if (isPayloadDecl(m)) rootPayloads.push(lowerPayload(m, rootEnv));
     else if (isComponent(m)) components.push(lowerComponent(m));
     else if (isRequirement(m)) requirements.push(lowerRequirement(m));
+    else if (isLanguageDecl(m)) language.push(...lowerLanguage(m));
     else if (isSolution(m)) solutions.push(lowerSolution(m));
     else if (isTestCase(m)) testCases.push(lowerTestCase(m));
     else if (isMigration(m)) {
@@ -606,6 +611,7 @@ function lowerProjectBody(models: ReadonlyArray<Model>): RawLoomModel {
     rootPayloads,
     components,
     requirements,
+    language,
     solutions,
     testCases,
     renameIntents,
@@ -638,6 +644,7 @@ export function mergeLoomModels(models: RawLoomModel[]): RawLoomModel {
     rootPayloads: models.flatMap((m) => m.rootPayloads),
     components: models.flatMap((m) => m.components),
     requirements: models.flatMap((m) => m.requirements),
+    language: models.flatMap((m) => m.language),
     solutions: models.flatMap((m) => m.solutions),
     testCases: models.flatMap((m) => m.testCases),
     renameIntents: models.flatMap((m) => m.renameIntents),

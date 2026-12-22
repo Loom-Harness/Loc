@@ -4,6 +4,14 @@
 // a `derived` of a root value object, so the model needs no persistence.
 version 0
 
+language Ubiquitous {
+  term Person {
+    plural: People
+    description: "Someone who places or receives orders."
+  }
+}
+
+
 valueObject Schedule {
   name: string
   code: string

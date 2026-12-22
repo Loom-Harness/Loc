@@ -63,3 +63,7 @@ system Ledgerfront {
     port: 4000
   }
 }
+
+language Domain {
+  term Invoice { plural: Invoices }
+}

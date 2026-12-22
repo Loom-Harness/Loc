@@ -40,3 +40,8 @@ system WalletSys {
     port: 8080
   }
 }
+
+language Domain {
+  term Account { plural: Accounts }
+  term topUp { plural: topUps }
+}

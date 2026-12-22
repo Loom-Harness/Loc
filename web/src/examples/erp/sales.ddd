@@ -204,3 +204,11 @@ subdomain Sales {
     }
   }
 }
+
+language Domain {
+  term Customer { plural: Customers }
+  term SalesOrder { plural: SalesOrders }
+  term SalesOrderLine { plural: SalesOrderLines }
+  term Quote { plural: Quotes }
+  term placeOrder { plural: placeOrders }
+}

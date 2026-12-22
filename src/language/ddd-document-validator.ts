@@ -51,6 +51,7 @@ import {
 import type { Diagnostic } from "vscode-languageserver-types";
 import { diagMessage } from "../diagnostics/messages.js";
 import { LANGUAGE_VERSION } from "../util/toolchain-version.js";
+import { channelTenantClause } from "./channel-tenant-clause.js";
 import { mismatchedLanguageVersion, type ScannedVersion } from "./language-version.js";
 import { macroCallSiteOf } from "./macro-origin.js";
 import { misplacedDeclaration } from "./misplaced-declaration.js";
@@ -141,6 +142,7 @@ export class DddDocumentValidator extends DefaultDocumentValidator {
     const refined =
       refineParseErrorOffset(first, text, ruleParserOf(this.coreServices)) ??
       storageConfigKey(first, text) ??
+      channelTenantClause(first, text) ??
       reservedDeclarationName(first, text) ??
       accessModifierAfterDefault(first, text) ??
       misplacedDeclaration(first, text);

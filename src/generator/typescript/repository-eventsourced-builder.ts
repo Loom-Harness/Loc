@@ -112,7 +112,7 @@ export function buildEventSourcedRepositoryFile(
   const durable = durableOverride ?? hasDurableEvents(ctx);
   const recordCall = "this.events.recordDurable?.(pending, tx)";
   const captureCall = tenancy
-    ? `((origin?.tenant ?? null) === aggregate.tenantId ? ${recordCall} : ${T.runAsEventOrigin}({ tenant: aggregate.tenantId, causedBy: origin?.causedBy ?? null }, async () => ${recordCall}))`
+    ? `((origin?.tenant ?? null) === aggregate.tenantId ? ${recordCall} : ${T.runInRowTenant}(aggregate.tenantId, async () => ${recordCall}))`
     : recordCall;
   const scoped = aggregateHasStreamScope(agg, ctx);
   const streamScope = drizzleStreamScopeCall(agg, ctx);
@@ -267,7 +267,7 @@ export function buildEventSourcedRepositoryFile(
           `    if ((origin?.tenant ?? null) === aggregate.tenantId) {`,
           `      await dispatchAll();`,
           `    } else {`,
-          `      await ${T.runAsEventOrigin}({ tenant: aggregate.tenantId, causedBy: origin?.causedBy ?? null }, dispatchAll);`,
+          `      await ${T.runInRowTenant}(aggregate.tenantId, dispatchAll);`,
           `    }`,
         ]
       : [

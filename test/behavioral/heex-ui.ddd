@@ -323,3 +323,17 @@ system HeexUiSystem {
     expect(read.balance).toHaveText("0")
   }
 }
+
+language Domain {
+  term Widget { plural: Widgets }
+  term Meter { plural: Meters }
+  term Claim { plural: Claims }
+  term Memo { plural: Memos }
+  term Account { plural: Accounts }
+  term Ledger { plural: Ledgers }
+  term Lock { plural: Locks }
+  term Counter { plural: Counters }
+  term Dossier { plural: Dossiers }
+  term Enrol { plural: Enrols }
+  term Escalate { plural: Escalates }
+}

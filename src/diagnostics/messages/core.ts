@@ -234,6 +234,14 @@ export const messages = {
     `'${p.record}' as its wire record, which carries fields only — no frontend can call ` +
     `'${p.member}()' on it.  Expose the value as a \`derived\` field (derived fields ship on ` +
     `the wire), or compute it in the ui from the record's fields.`,
+  "loom.unknown-method": (p: {
+    member: unknown;
+    shape: unknown;
+    known: unknown;
+    suggestion?: unknown;
+  }) =>
+    `'${p.shape}' has no method '${p.member}'.${didYouMean(p.suggestion)} ` +
+    `Methods on '${p.shape}': ${p.known || "none"}.`,
   "loom.unknown-user-claim": (p: { member: unknown; claims: unknown }) =>
     `'${p.member}' is not a claim on the principal. 'currentUser' carries exactly the fields declared in the system's 'user { }' block (${p.claims}), plus the built-in 'isSystem'. Declare it ('${p.member}: <type>' inside 'user { }') or fix the spelling — an undeclared claim reaches the generated backend verbatim, whose 'UserClaims' shape is built from that same block, and breaks its own compile.`,
   "loom.unknown-user-claim#no-user-block": (p: { member: unknown }) =>
@@ -513,6 +521,10 @@ export const messages = {
   }) =>
     `'${p.key}' is not a clause of \`storage ${p.storage}\` (it takes ${p.clauses}) — ` +
     `vendor settings go inside its config map: \`config: { ${p.key}: … }\`.`,
+  "loom.parse-error#channel-tenant": (p: { channel: unknown }) =>
+    `\`channel ${p.channel}\` takes no 'tenant' clause — a channel is a topic and names no tenant: ` +
+    `an event's org comes from the frame that emits it.  To emit into another org, write ` +
+    `\`with organizationContext.org = x { emit … }\`.`,
   "loom.parse-error#misplaced-declaration": (p: {
     keyword: unknown;
     where: unknown;
