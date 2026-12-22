@@ -63,3 +63,8 @@ system MutatingSvc {
     port: 4000
   }
 }
+
+language Domain {
+  term Account { plural: Accounts }
+  term MoveMoney { plural: MoveMoneys }
+}

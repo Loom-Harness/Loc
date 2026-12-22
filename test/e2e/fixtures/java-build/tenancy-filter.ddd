@@ -41,3 +41,7 @@ system JavaTenancy {
     auth: required
   }
 }
+
+language Domain {
+  term Account { plural: Accounts }
+}

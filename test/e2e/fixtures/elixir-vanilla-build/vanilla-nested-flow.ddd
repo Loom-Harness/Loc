@@ -94,3 +94,12 @@ system Shop {
     port: 4000
   }
 }
+
+language Domain {
+  term Order { plural: Orders }
+  term ifLetInForEach { plural: ifLetInForEaches }
+  term forEachInIfLet { plural: forEachInIfLets }
+  term ifLetInIfLet { plural: ifLetInIfLets }
+  term forEachInForEach { plural: forEachInForEaches }
+  term serviceInIfLet { plural: serviceInIfLets }
+}

@@ -41,3 +41,8 @@ system LedgerParts {
   api A has routes(of: Core)
   deployable api { platform: dotnet { persistence: dapper }, contexts: [Accounts], dataSources: [accountsLog], serves: A, port: 4000 }
 }
+
+language Domain {
+  term Account { plural: Accounts }
+  term LedgerLine { plural: LedgerLines }
+}

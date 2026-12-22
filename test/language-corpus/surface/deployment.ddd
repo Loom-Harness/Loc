@@ -68,3 +68,10 @@ system Fleet {
     serves: none
   }
 }
+
+language Domain {
+  term Truck { plural: Trucks }
+  term Bay { plural: Bays }
+  term Slot { plural: Slots }
+  term Berth { plural: Berths }
+}

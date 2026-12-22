@@ -99,3 +99,14 @@ system PyEvalFollowups {
     auth: required
   }
 }
+
+language Domain {
+  term WorkOrder { plural: WorkOrders }
+  term Line { plural: Lines }
+  term Photo { plural: Photos }
+  term Note { plural: Notes }
+  term Folder { plural: Folders }
+  term Memo { plural: Memos }
+  term Account { plural: Accounts }
+  term Billing { plural: Billings }
+}

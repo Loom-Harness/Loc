@@ -34,3 +34,7 @@ system PortsSurface {
     port: 4000
   }
 }
+
+language Domain {
+  term Receipt { plural: Receipts }
+}

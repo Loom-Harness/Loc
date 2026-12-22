@@ -47,3 +47,7 @@ system CanUiSystem {
     port: 3001
   }
 }
+
+language Domain {
+  term Ticket { plural: Tickets }
+}
