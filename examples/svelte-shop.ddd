@@ -74,7 +74,7 @@ system SvelteShop {
                 }
             }
 
-            event OrderConfirmed { order: Order id, at: datetime }
+            published event OrderConfirmed { order: Order id, at: datetime }
 
             channel Lifecycle {
                 carries: OrderConfirmed
@@ -92,8 +92,7 @@ system SvelteShop {
     ui WebApp has scaffold(subdomains: [Sales], api: [SalesApi]) {
         framework: svelte
         api Sales: SalesApi
-        channel Live: Orders.Lifecycle
-        on Live.OrderConfirmed(e) { toast("Order " + e.order + " confirmed") }
+        on Orders.OrderConfirmed(e) { toast("Order " + e.order + " confirmed") }
 
         component WelcomeCard(name: string) {
             body: Card { "Welcome", Stack { Text { name }, Slot {} } }
