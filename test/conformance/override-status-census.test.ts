@@ -127,13 +127,13 @@ system Census {
   user { id: string  level: int }
   subdomain S {
     context S has handlers, getHandler(of: Named) {
-      aggregate Item audited is versioned {
+      aggregate Item is changeAudited, versioned {
         name: string
         qty: int
         status: string
         unique (name)
         create(name: string, qty: int, status: string) { }
-        operation bump() audited when status == "open" {
+        operation bump() when status == "open" {
           qty := qty + 1
         }
         destroy { }

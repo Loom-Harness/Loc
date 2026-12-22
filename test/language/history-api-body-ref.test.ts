@@ -89,7 +89,7 @@ async function detailPageSource(source: string): Promise<string> {
   return entry[1];
 }
 
-const AUDITED = "Product audited";
+const AUDITED = "Product is changeAudited";
 const PLAIN = "Product";
 
 describe("the derived history(id) read in the phase-④ api-body allowlist", () => {

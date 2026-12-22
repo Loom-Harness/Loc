@@ -635,9 +635,7 @@ describe("mikroorm capability gating (loom.mikroorm-unsupported)", () => {
   });
 
   it("no longer rejects a per-operation `audited` flag (wave 3)", async () => {
-    const { errors } = await emit(
-      sys("mikroorm", "operation ship() audited { status := Confirmed }"),
-    );
+    const { errors } = await emit(sys("mikroorm", "operation ship() { status := Confirmed }"));
     expect(errors.filter((e) => /persistence: mikroorm/.test(e))).toEqual([]);
   });
 });

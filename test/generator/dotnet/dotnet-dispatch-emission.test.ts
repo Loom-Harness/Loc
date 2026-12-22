@@ -98,7 +98,7 @@ describe(".NET in-process event dispatch emission", () => {
   aggregate Shipment {
     orderRef: Order id
     status: string
-    operation markTracked() audited { status := "Tracked" }
+    operation markTracked() { status := "Tracked" }
   }
   event OrderPlaced { order: Order id, at: datetime }
   event ShipmentRequested { shipment: Shipment id, order: Order id, at: datetime }

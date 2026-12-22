@@ -16,8 +16,8 @@
 // A construct the author wrote is never dropped here: phase ⑦ refuses it on a
 // frozen backend (`loom.target-frozen-unsupported`).
 
-import { contextForDeployable } from "../ir/enrich/builtin-hosting.js";
-import { onlyFrozenHosted, withChangeAuditAsAudited } from "../ir/plan/frozen-change-audit.js";
+import { contextForDeployable, onlyFrozenHosted } from "../ir/enrich/builtin-hosting.js";
+import { withChangeAuditAsAudited } from "../ir/plan/frozen-change-audit.js";
 import { withoutScaffoldedHandlers, withScaffoldedApiDerived } from "../ir/plan/frozen-scaffold.js";
 import {
   scaffoldedQueryRoutes,

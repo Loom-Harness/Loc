@@ -185,10 +185,10 @@ describe("history:multiSchema@deployable on a frozen backend", () => {
 system S {
   subdomain Core {
     context Sales {
-      aggregate Order has crud { ref: string  operation confirm() audited { } }
+      aggregate Order has crud { ref: string  operation confirm() is changeAudited { } }
     }
     context Billing {
-      aggregate Invoice has crud { total: int  operation settle() audited { } }
+      aggregate Invoice has crud { total: int  operation settle() is changeAudited { } }
     }
   }
   storage pg { type: postgres }

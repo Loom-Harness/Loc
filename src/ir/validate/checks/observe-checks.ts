@@ -1,5 +1,6 @@
 import { diagMessage } from "../../../diagnostics/messages.js";
-import { onlyFrozenHosted, withChangeAuditAsAudited } from "../../plan/frozen-change-audit.js";
+import { onlyFrozenHosted } from "../../enrich/builtin-hosting.js";
+import { withChangeAuditAsAudited } from "../../plan/frozen-change-audit.js";
 import { hasObservers, observerAppends, observersOf } from "../../plan/observers.js";
 import type {
   AggregateIR,

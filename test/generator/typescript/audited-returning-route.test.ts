@@ -28,7 +28,7 @@ function source(persistence?: string): string {
   subdomain Ops {
     context Yard has handlers {
       error NotFound { resource: string }
-      aggregate Parcel audited has crud {
+      aggregate Parcel is changeAudited has crud {
         code: string
         weight: int = 0
         operation settle(fee: int): int or NotFound {

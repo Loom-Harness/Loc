@@ -34,10 +34,10 @@ const sys = (platform: string): string => `
 system S {
   subdomain O {
     context O has handlers {
-      aggregate Doc audited {
+      aggregate Doc is changeAudited {
         name: string
         create(name: string) { name := name }
-        operation rename(name: string) audited { name := name }
+        operation rename(name: string) { name := name }
         destroy { }
       }
     }

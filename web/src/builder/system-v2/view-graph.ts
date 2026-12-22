@@ -1494,7 +1494,6 @@ function aggregateView(ast: Model, name: string): ViewGraph {
           summary: [
             `(${c.params.map((p) => cstText(p)).join(", ")})`,
             plural(c.body.length, "stmt"),
-            ...(c.audited ? ["audited"] : []),
           ],
         });
         break;

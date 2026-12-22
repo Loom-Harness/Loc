@@ -28,6 +28,16 @@ export function liveHostedContexts(sys: Pick<SystemIR, "deployables">): Set<stri
   return out;
 }
 
+/** Whether only frozen backends host `ctx`: then no observer is rendered, and
+ *  what is judged or derived for it reads the lowered view. */
+export function onlyFrozenHosted(
+  sys: { readonly deployables: readonly { platform: string; contextNames: readonly string[] }[] },
+  ctx: string,
+): boolean {
+  const hosts = sys.deployables.filter((d) => d.contextNames.includes(ctx));
+  return hosts.length > 0 && hosts.every((d) => factsFor(d.platform)?.frozen === true);
+}
+
 /** `ctx` without its built-in declarations unless `live`. */
 export function withBuiltinsWhereLive<C extends BoundedContextIR>(ctx: C, live: boolean): C {
   if (live) return ctx;
