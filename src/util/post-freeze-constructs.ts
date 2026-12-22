@@ -31,6 +31,9 @@
  *  key: `<kind>:<name>@<position>` (`expr:undo@body`, `primitive:Tour@body`). */
 export type PostFreezeConstruct =
   | "stmt:withOrg@workflow"
+  /** `CreateForm { of: …, then: … }`: what the page does after a create,
+   *  in place of opening the new record. */
+  | "arg:createFormThen@ui"
   /** An aggregate operation raising an event in another org (an `emit`
    *  inside its `with organizationContext.org = …` block): the save checks it
    *  against the partner rows and keeps its org
@@ -208,6 +211,7 @@ export type PostFreezeConstruct =
 /** Every post-freeze construct, in a stable order. */
 export const POST_FREEZE_CONSTRUCTS: readonly PostFreezeConstruct[] = [
   "stmt:withOrg@workflow",
+  "arg:createFormThen@ui",
   "stmt:withOrg@operation",
   "read:producerPolicy@projection",
   "aggregate:builtin@context",
