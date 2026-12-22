@@ -9,7 +9,9 @@ import { validateLoomModel } from "../../../src/ir/validate/validate.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 import { buildLoomModelUnchecked } from "../../_helpers/ir.js";
 
-const model = (opts: { rule?: boolean; toast?: string; projection?: string; platform?: string } = {}) => `
+const model = (
+  opts: { rule?: boolean; toast?: string; projection?: string; platform?: string } = {},
+) => `
 system Shop {
   roles { customer }
   user { id: string  tenantId: string  role: string  customerId: string }
