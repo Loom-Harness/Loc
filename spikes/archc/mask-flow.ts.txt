@@ -1,0 +1,877 @@
+// SPIKE (#7879) — label flow for `mask unless`.  Throwaway.
+import type {
+  AggregateIR,
+  BoundedContextIR,
+  EntityPartIR,
+  ExprIR,
+  FieldIR,
+  FunctionIR,
+  LoomModel,
+  OperationIR,
+  ProjectionIR,
+  StmtIR,
+  TypeIR,
+  WorkflowIR,
+  WorkflowStmtIR,
+} from "../types/loom-ir.js";
+import { walkExprChildren } from "../util/walk.js";
+
+const noOrigin = (k: string, v: unknown): unknown => (k === "origin" ? undefined : v);
+export const termKey = (e: ExprIR): string => JSON.stringify(e, noOrigin);
+export const terms = (e: ExprIR | undefined): ExprIR[] =>
+  !e
+    ? []
+    : e.kind === "paren"
+      ? terms(e.inner)
+      : e.kind === "binary" && e.op === "&&"
+        ? [...terms(e.left), ...terms(e.right)]
+        : [e];
+
+/** term key → where it came from; `ok` = the present caller satisfies it here. */
+export type Label = Map<string, { via: string; ok: boolean }>;
+export interface Val {
+  own: Label;
+  fields?: Map<string, Val>;
+}
+const none = (): Label => new Map();
+const V = (own: Label = none(), fields?: Map<string, Val>): Val => ({
+  own,
+  ...(fields ? { fields } : {}),
+});
+function join(...ls: (Label | undefined)[]): Label {
+  const out = none();
+  for (const l of ls)
+    for (const [k, x] of l ?? []) {
+      const p = out.get(k);
+      if (!p || (p.ok && !x.ok)) out.set(k, x);
+    }
+  return out;
+}
+const flat = (v: Val): Label => join(v.own, ...[...(v.fields?.values() ?? [])].map(flat));
+function joinV(a: Val, b: Val): Val {
+  if (!a.fields && !b.fields) return V(join(a.own, b.own));
+  if (a.fields && b.fields) {
+    const f = new Map<string, Val>();
+    for (const k of new Set([...a.fields.keys(), ...b.fields.keys()]))
+      f.set(k, joinV(a.fields.get(k) ?? V(), b.fields.get(k) ?? V()));
+    return V(join(a.own, b.own), f);
+  }
+  return V(join(flat(a), flat(b)));
+}
+const plus = (v: Val, l: Label): Val => V(join(v.own, l), v.fields);
+
+export type SinkKind =
+  | "answer"
+  | "verdict"
+  | "field"
+  | "newRow"
+  | "state"
+  | "event"
+  | "send"
+  | "resource"
+  | "port"
+  | "foldRow"
+  | "row"
+  | "stamp"
+  | "extern";
+/** Who sees what the sink takes: the present caller, or somebody else later. */
+const AUDIENCE: Record<SinkKind, "caller" | "others"> = {
+  answer: "caller",
+  verdict: "caller",
+  row: "caller",
+  field: "others",
+  newRow: "others",
+  state: "others",
+  event: "others",
+  send: "others",
+  resource: "others",
+  port: "others",
+  foldRow: "others",
+  stamp: "others",
+  extern: "others",
+};
+export interface Finding {
+  sink: SinkKind;
+  unit: string;
+  target: string;
+  via: string;
+  implicit: boolean;
+}
+
+type Ent = { name: string; fields: readonly FieldIR[]; agg?: AggregateIR; part?: EntityPartIR };
+interface Env {
+  vars: Map<string, Val>;
+  own?: Ent;
+  ctx: BoundedContextIR;
+  wf?: WorkflowIR;
+  proj?: ProjectionIR;
+  held: Set<string>;
+  pc: Label;
+  stack: readonly string[];
+  unit: string;
+  entry: boolean;
+  foreign: boolean;
+}
+
+export function maskFlow(model: LoomModel, derivedOut?: string[]): Finding[] {
+  const contexts: BoundedContextIR[] = [
+    ...model.systems.flatMap((s) => s.subdomains.flatMap((d) => d.contexts)),
+    ...model.contexts,
+  ];
+  const out = new Map<string, Finding>();
+  const memo = new Map<string, Label>();
+  const busy = new Set<string>();
+
+  const entOf = (ctx: BoundedContextIR, name: string): Ent | undefined => {
+    for (const c of [ctx, ...contexts.filter((x) => x !== ctx)]) {
+      for (const a of c.aggregates) {
+        if (a.name === name) return { name, fields: a.fields, agg: a };
+        const p = a.parts?.find((x) => x.name === name);
+        if (p) return { name, fields: p.fields, agg: a, part: p };
+      }
+      const r = [...c.events, ...c.payloads].find((x) => x.name === name);
+      if (r) return { name, fields: r.fields };
+      const pr = c.projections.find((x) => x.name === name || `${x.name}Row` === name);
+      if (pr) return { name, fields: pr.stateFields };
+    }
+    return undefined;
+  };
+  const strip = (t: TypeIR | undefined): TypeIR | undefined => {
+    let c = t;
+    while (c && (c.kind === "optional" || c.kind === "array"))
+      c = c.kind === "optional" ? c.inner : c.element;
+    return c;
+  };
+  const entName = (t: TypeIR | undefined): string | undefined => {
+    const c = strip(t);
+    return c?.kind === "entity" ? c.name : undefined;
+  };
+  const labelOfMask = (m: ExprIR | undefined, via: string): Label =>
+    new Map(terms(m).map((t) => [termKey(t), { via, ok: false }]));
+
+  /** The declared or inherited label of one member. */
+  const memberLabel = (ctx: BoundedContextIR, ent: Ent | undefined, member: string): Label => {
+    if (!ent) return none();
+    const f = ent.fields.find((x) => x.name === member);
+    if (f)
+      return f.maskUnless && !f.exposed
+        ? labelOfMask(f.maskUnless, `${ent.name}.${member}`)
+        : none();
+    const d = (ent.part ?? ent.agg)?.derived.find((x) => x.name === member);
+    if (!d) return none();
+    const key = `${ctx.name}/${ent.name}.${member}`;
+    const hit = memo.get(key);
+    if (hit) return hit;
+    if (busy.has(key)) return none();
+    busy.add(key);
+    const l = flat(ev(d.expr, fresh(ctx, ent, key)));
+    busy.delete(key);
+    memo.set(key, l);
+    return l;
+  };
+  /** Every mask inside an entity taken whole. */
+  const content = (ctx: BoundedContextIR, ent: Ent | undefined): Label => {
+    if (!ent) return none();
+    const names = [
+      ...ent.fields.map((f) => f.name),
+      ...((ent.part ?? ent.agg)?.derived ?? []).map((d) => d.name),
+    ];
+    const parts = ent.agg && !ent.part ? ent.agg.parts : [];
+    return join(
+      ...names.map((n) => memberLabel(ctx, ent, n)),
+      ...parts.flatMap((p) =>
+        p.fields.map((f) =>
+          memberLabel(ctx, { name: p.name, fields: p.fields, agg: ent.agg, part: p }, f.name),
+        ),
+      ),
+    );
+  };
+  const fresh = (ctx: BoundedContextIR, own: Ent | undefined, unit: string): Env => ({
+    vars: new Map(),
+    ...(own ? { own } : {}),
+    ctx,
+    held: new Set(),
+    pc: none(),
+    stack: [],
+    unit,
+    entry: false,
+    foreign: false,
+  });
+  const clear = (l: Label, held: ReadonlySet<string>): Label =>
+    new Map([...l].map(([k, x]) => [k, held.has(k) ? { ...x, ok: true } : x]));
+  const clearV = (v: Val, held: ReadonlySet<string>): Val =>
+    V(clear(v.own, held), v.fields && new Map([...v.fields].map(([k, x]) => [k, clearV(x, held)])));
+  const hold = (env: Env, cond: ExprIR | undefined): Env =>
+    env.foreign ? env : { ...env, held: new Set([...env.held, ...terms(cond).map(termKey)]) };
+  const under = (env: Env, l: Label): Env => ({
+    ...env,
+    pc: join(env.pc, l),
+    vars: new Map(env.vars),
+  });
+
+  const typeOf = (e: ExprIR): TypeIR | undefined =>
+    e.kind === "ref"
+      ? e.type
+      : e.kind === "member"
+        ? e.memberType
+        : e.kind === "call" || e.kind === "method-call"
+          ? e.resultType
+          : e.kind === "paren"
+            ? typeOf(e.inner)
+            : undefined;
+
+  const sink = (
+    env: Env,
+    kind: SinkKind,
+    target: string,
+    v: Val,
+    covered: ReadonlySet<string>,
+    e?: ExprIR,
+  ): void => {
+    let explicit = flat(v);
+    // Every sink but a response takes an entity whole.
+    if (kind !== "answer" && kind !== "verdict" && kind !== "row" && e) {
+      const n = entName(typeOf(e));
+      if (n) explicit = join(explicit, content(env.ctx, entOf(env.ctx, n)));
+      if (e.kind === "this") explicit = join(explicit, content(env.ctx, env.own));
+    }
+    const report = (l: Label, implicit: boolean): void => {
+      for (const [k, x] of l) {
+        if (covered.has(k)) continue;
+        if (AUDIENCE[kind] === "caller" && (x.ok || env.held.has(k))) continue;
+        const f: Finding = { sink: kind, unit: env.unit, target, via: x.via, implicit };
+        const id = `${kind}|${env.unit}|${target}|${x.via}`;
+        if (!out.has(id) || (out.get(id)!.implicit && !implicit)) out.set(id, f);
+      }
+    };
+    report(explicit, false);
+    report(env.pc, true);
+  };
+  const accepts = (f: FieldIR | undefined): Set<string> =>
+    f?.exposed ? new Set(["*"]) : new Set(terms(f?.maskUnless).map(termKey));
+  const sinkField = (
+    env: Env,
+    kind: SinkKind,
+    owner: string,
+    field: string,
+    f: FieldIR | undefined,
+    v: Val,
+    e: ExprIR,
+  ): void => {
+    const a = accepts(f);
+    if (a.has("*")) return;
+    sink(env, kind, `${owner}.${field}`, v, a, e);
+  };
+
+  // ── calls ────────────────────────────────────────────────────────────────
+  const bind = (
+    ps: readonly { name: string }[],
+    args: readonly Val[],
+    names?: readonly (string | undefined)[],
+  ): Map<string, Val> => {
+    const m = new Map<string, Val>();
+    ps.forEach((p, i) => {
+      const at = names?.indexOf(p.name) ?? -1;
+      const a = at >= 0 ? args[at] : args[i];
+      if (a) m.set(p.name, a);
+    });
+    return m;
+  };
+  const enter = (
+    env: Env,
+    key: string,
+    own: Ent | undefined,
+    vars: Map<string, Val>,
+    run: (e: Env) => Val,
+  ): Val => {
+    if (env.stack.includes(key)) return V(join(...[...vars.values()].map(flat)));
+    const { own: _o, ...rest } = env;
+    return run({
+      ...rest,
+      ...(own ? { own } : {}),
+      vars,
+      stack: [...env.stack, key],
+      entry: false,
+    });
+  };
+  const callFn = (
+    env: Env,
+    own: Ent | undefined,
+    scope: string,
+    fn: FunctionIR | undefined,
+    args: Val[],
+    names?: readonly (string | undefined)[],
+  ): Val =>
+    !fn
+      ? V(join(...args.map(flat)))
+      : enter(env, `${scope}.${fn.name}`, own, bind(fn.params, args, names), (e) => {
+          const b = fn.body;
+          return "expr" in b ? ev(b.expr, e) : block(b.stmts, e);
+        });
+  const callOp = (
+    env: Env,
+    own: Ent | undefined,
+    op: OperationIR | undefined,
+    args: Val[],
+    names?: readonly (string | undefined)[],
+  ): Val =>
+    !op
+      ? V(join(...args.map(flat)))
+      : op.extern
+        ? V(join(...args.map(flat), content(env.ctx, own)))
+        : enter(env, `${own?.name}.${op.name}`, own, bind(op.params, args, names), (e) =>
+            block(op.statements, e),
+          );
+  const callService = (
+    env: Env,
+    svc: string,
+    opName: string,
+    args: Val[],
+    names?: readonly (string | undefined)[],
+  ): Val => {
+    const op = env.ctx.domainServices
+      ?.find((s) => s.name === svc)
+      ?.operations.find((o) => o.name === opName);
+    return !op
+      ? V(join(...args.map(flat)))
+      : enter(env, `${svc}.${opName}`, undefined, bind(op.params, args, names), (e) =>
+          block(op.body, e),
+        );
+  };
+
+  // ── expressions ──────────────────────────────────────────────────────────
+  const ev = (e: ExprIR, env: Env): Val => {
+    switch (e.kind) {
+      case "ref":
+        switch (e.refKind) {
+          case "param":
+          case "let":
+          case "lambda":
+          case "match-binding":
+          case "row":
+            return clearV(env.vars.get(e.name) ?? V(), env.held);
+          case "this-prop":
+          case "this-vo-prop":
+          case "this-derived":
+            return V(clear(memberLabel(env.ctx, env.own, e.name), env.held));
+          default:
+            return V();
+        }
+      case "member": {
+        if (e.receiver.kind === "this")
+          return V(clear(memberLabel(env.ctx, env.own, e.member), env.held));
+        const r = ev(e.receiver, env);
+        const inner = r.fields?.get(e.member);
+        if (inner) return plus(inner, r.own);
+        const n = entName(e.receiverType);
+        const ml = n ? memberLabel(env.ctx, entOf(env.ctx, n), e.member) : none();
+        return V(
+          clear(join(r.fields && e.receiverType.kind === "entity" ? r.own : flat(r), ml), env.held),
+        );
+      }
+      case "method-call": {
+        const r = ev(e.receiver, env);
+        const n = e.isCollectionOp
+          ? undefined
+          : (entName(e.receiverType) ?? (e.receiver.kind === "this" ? env.own?.name : undefined));
+        const ent = n ? entOf(env.ctx, n) : undefined;
+        const src = ent?.part ?? ent?.agg;
+        if (ent && src) {
+          const args = e.args.map((a) => ev(a, env));
+          const fn = src.functions?.find((f) => f.name === e.member);
+          if (fn) return plus(callFn(env, ent, ent.name, fn, args, e.argNames), r.own);
+          const op = ent.agg?.operations.find((o) => o.name === e.member);
+          if (op) return plus(callOp(env, ent, op, args, e.argNames), r.own);
+        }
+        // Each lambda's parameter is an element of the receiver.
+        const args = e.args.map((a) => {
+          if (a.kind !== "lambda") return ev(a, env);
+          const le = { ...env, vars: new Map(env.vars).set(a.param, r) };
+          return a.body ? ev(a.body, le) : block(a.block ?? [], le);
+        });
+        // `map` answers the lambda's shape; everything else mixes.
+        if (e.member === "map" && args[0]) return plus(args[0], r.own);
+        const mixed = join(...args.map(flat));
+        const keeps =
+          e.isCollectionOp &&
+          /^(filter|where|sortBy|orderBy|take|skip|first|last|firstOrNull|distinct|reverse)/.test(
+            e.member,
+          );
+        return keeps ? plus(r, mixed) : V(join(flat(r), mixed));
+      }
+      case "call": {
+        const args = e.args.map((a) => ev(a, env));
+        switch (e.callKind) {
+          case "function": {
+            const src = env.own?.part ?? env.own?.agg;
+            const fn = src?.functions?.find((f) => f.name === e.name);
+            return callFn(env, env.own, env.own?.name ?? "", fn, args, e.argNames);
+          }
+          case "workflow-fn":
+            return callFn(
+              env,
+              undefined,
+              e.wfScope,
+              env.ctx.workflows
+                .find((w) => w.name === e.wfScope)
+                ?.functions?.find((f) => f.name === e.name),
+              args,
+              e.argNames,
+            );
+          case "private-operation":
+            return callOp(
+              env,
+              env.own,
+              env.own?.agg?.operations.find((o) => o.name === e.name),
+              args,
+              e.argNames,
+            );
+          case "domain-service":
+            return callService(env, e.serviceRef.service, e.serviceRef.op, args, e.argNames);
+          case "value-object-ctor":
+            return e.argNames && e.argNames.every((n) => n)
+              ? V(none(), new Map(e.argNames.map((n, i) => [n!, args[i]!])))
+              : V(join(...args.map(flat)));
+          case "resource-op":
+          case "remote-api-op":
+            e.args.forEach((a, i) =>
+              sink(
+                env,
+                "resource",
+                e.callKind === "resource-op"
+                  ? `${e.resourceOp.resourceName}.${e.resourceOp.verb}`
+                  : e.name,
+                args[i]!,
+                new Set(),
+                a,
+              ),
+            );
+            return V(join(...args.map(flat)));
+          case "port-op":
+            e.args.forEach((a, i) => sink(env, "port", e.name, args[i]!, new Set(), a));
+            return V(join(...args.map(flat)));
+          case "repo-read":
+          case "action":
+          case "store-action":
+          case "page-api-op":
+          case "free": {
+            // `snapshot(row)` takes the row whole.
+            const c = e.stdlibSnapshot
+              ? e.args.map((a) =>
+                  a.kind === "this"
+                    ? content(env.ctx, env.own)
+                    : content(env.ctx, entOf(env.ctx, entName(typeOf(a)) ?? "")),
+                )
+              : [];
+            return V(join(...args.map(flat), ...c));
+          }
+          default: {
+            const x: never = e;
+            return x;
+          }
+        }
+      }
+      case "lambda": {
+        const le = { ...env, vars: new Map(env.vars) };
+        return e.body ? ev(e.body, le) : block(e.block ?? [], le);
+      }
+      case "new": {
+        const ent = entOf(env.ctx, e.partName);
+        for (const f of e.fields)
+          sinkField(
+            env,
+            "newRow",
+            e.partName,
+            f.name,
+            ent?.fields.find((x) => x.name === f.name),
+            ev(f.value, env),
+            f.value,
+          );
+        return V();
+      }
+      case "object":
+        return V(none(), new Map(e.fields.map((f) => [f.name, ev(f.value, env)])));
+      case "binary": {
+        const l = ev(e.left, env);
+        return V(join(flat(l), flat(ev(e.right, e.op === "&&" ? hold(env, e.left) : env))));
+      }
+      case "ternary":
+        return plus(
+          joinV(ev(e.then, hold(env, e.cond)), ev(e.otherwise, env)),
+          flat(ev(e.cond, env)),
+        );
+      case "coalesce":
+        return joinV(ev(e.left, env), ev(e.fallback, env));
+      case "paren":
+        return ev(e.inner, env);
+      case "match": {
+        const subj = e.subject ? ev(e.subject, env) : V();
+        const vals: Val[] = [];
+        let guard = subj.own;
+        for (const a of e.arms) {
+          guard = join(guard, flat(ev(a.cond, env)));
+          vals.push(ev(a.value, hold(env, a.cond)));
+        }
+        for (const a of e.variantArms)
+          vals.push(
+            ev(a.value, a.binding ? { ...env, vars: new Map(env.vars).set(a.binding, subj) } : env),
+          );
+        if (e.otherwise) vals.push(ev(e.otherwise, env));
+        return plus(vals.length ? vals.reduce(joinV) : V(), guard);
+      }
+      default: {
+        const ls: Label[] = [];
+        walkExprChildren(e, { expr: (c) => ls.push(flat(ev(c, env))) });
+        return V(join(...ls));
+      }
+    }
+  };
+
+  // ── statements ───────────────────────────────────────────────────────────
+  const targetField = (
+    env: Env,
+    segs: readonly string[],
+  ): { owner: string; name: string; f?: FieldIR } => {
+    const [head, ...rest] = segs;
+    let ent = env.own;
+    let name = head ?? "";
+    const local = env.vars.has(name) && !ent?.fields.some((f) => f.name === name);
+    if (local) return { owner: name, name: rest.join(".") };
+    for (const seg of rest) {
+      const c = (ent?.part ?? ent?.agg)?.contains?.find((x) => x.name === name);
+      if (!c) break;
+      ent = entOf(env.ctx, c.partName);
+      name = seg;
+    }
+    const f = ent?.fields.find((x) => x.name === name);
+    return { owner: ent?.name ?? "?", name, ...(f ? { f } : {}) };
+  };
+  const block = (stmts: readonly StmtIR[], env0: Env): Val => {
+    let env: Env = { ...env0, vars: new Map(env0.vars) };
+    let result = V();
+    const nested = (b: readonly StmtIR[], e: Env): void => {
+      result = joinV(result, block(b, e));
+    };
+    for (const s of stmts) {
+      switch (s.kind) {
+        case "precondition":
+        case "requires":
+          sink(env, "verdict", s.kind, ev(s.expr, env), new Set());
+          env = hold(env, s.expr);
+          break;
+        case "let":
+          env.vars.set(s.name, ev(s.expr, env));
+          break;
+        case "assign":
+        case "add":
+        case "remove": {
+          const t = targetField(env, s.target.segments);
+          sinkField(
+            env,
+            env.proj ? "foldRow" : env.wf ? "state" : "field",
+            t.owner,
+            t.name,
+            t.f,
+            ev(s.value, env),
+            s.value,
+          );
+          break;
+        }
+        case "emit": {
+          const evd = entOf(env.ctx, s.eventName);
+          for (const f of s.fields)
+            sinkField(
+              env,
+              "event",
+              s.eventName,
+              f.name,
+              evd?.fields.find((x) => x.name === f.name),
+              ev(f.value, env),
+              f.value,
+            );
+          break;
+        }
+        case "append": {
+          const a = entOf(env.ctx, s.aggName);
+          for (const f of s.args)
+            sinkField(
+              env,
+              "newRow",
+              s.aggName,
+              f.name,
+              a?.fields.find((x) => x.name === f.name),
+              ev(f.value, env),
+              f.value,
+            );
+          break;
+        }
+        case "call": {
+          const args = s.args.map((a) => ev(a, env));
+          if (s.target === "private-operation")
+            callOp(
+              env,
+              env.own,
+              env.own?.agg?.operations.find((o) => o.name === s.name),
+              args,
+            );
+          break;
+        }
+        case "expression":
+          ev(s.expr, env);
+          break;
+        case "if":
+          nested(s.thenBody, hold(under(env, flat(ev(s.cond, env))), s.cond));
+          nested(s.elseBody ?? [], under(env, flat(ev(s.cond, env))));
+          break;
+        case "variant-match": {
+          const subj = ev(s.subject, env);
+          for (const a of s.arms) {
+            const ae = under(env, subj.own);
+            if (a.binding) ae.vars.set(a.binding, subj);
+            nested(a.body, ae);
+          }
+          nested(s.elseBody ?? [], under(env, subj.own));
+          break;
+        }
+        case "return": {
+          const v = ev(s.value, env);
+          if (env.entry) sink(env, "answer", "result", v, new Set(), s.value);
+          result = joinV(result, plus(v, env.pc));
+          break;
+        }
+        default: {
+          const x: never = s;
+          void x;
+        }
+      }
+    }
+    return result;
+  };
+
+  const wblock = (stmts: readonly WorkflowStmtIR[], env0: Env): Env => {
+    let env = env0;
+    const all = (as: readonly ExprIR[]): Label => join(...as.map((a) => flat(ev(a, env))));
+    for (const s of stmts) {
+      switch (s.kind) {
+        case "precondition":
+        case "requires":
+          sink(env, "verdict", s.kind, ev(s.expr, env), new Set());
+          env = hold(env, s.expr);
+          break;
+        case "expr-let":
+          env.vars.set(s.name, ev(s.expr, env));
+          break;
+        case "assign": {
+          const seg = (s as unknown as { target: { segments: string[] } }).target?.segments ?? [];
+          const f = env.wf?.stateFields?.find((x) => x.name === seg[0]);
+          sinkField(env, "state", env.wf?.name ?? "?", seg.join("."), f, ev(s.value, env), s.value);
+          break;
+        }
+        case "emit": {
+          const evd = entOf(env.ctx, s.eventName);
+          for (const f of s.fields)
+            sinkField(
+              env,
+              "event",
+              s.eventName,
+              f.name,
+              evd?.fields.find((x) => x.name === f.name),
+              ev(f.value, env),
+              f.value,
+            );
+          break;
+        }
+        case "factory-let": {
+          const a = entOf(env.ctx, s.aggName);
+          for (const f of s.fields)
+            sinkField(
+              env,
+              "newRow",
+              s.aggName,
+              f.name,
+              a?.fields.find((x) => x.name === f.name),
+              ev(f.value, env),
+              f.value,
+            );
+          env.vars.set(s.name, V());
+          break;
+        }
+        case "repo-let":
+          env.vars.set(s.name, V(all(s.args)));
+          break;
+        case "repo-run":
+          env.vars.set(s.name, V(all(s.retrievalArgs)));
+          break;
+        case "history-let":
+        case "event-stream-let":
+          env.vars.set(s.name, V(all([s.id])));
+          break;
+        case "instance-let":
+        case "projection-let":
+          env.vars.set(s.name, V(s.read.op === "one" ? all([s.read.key]) : none()));
+          break;
+        case "op-call": {
+          const ent = entOf(env.ctx, s.aggName);
+          const op = [...(ent?.agg?.operations ?? []), ...(ent?.agg?.destroys ?? [])].find(
+            (o) => o.name === s.op,
+          );
+          const r = callOp(
+            env,
+            ent,
+            op,
+            s.args.map((a) => ev(a, env)),
+          );
+          if (s.result) env.vars.set(s.result.name, r);
+          break;
+        }
+        case "resource-call":
+          ev(s.call, env);
+          break;
+        case "domain-service-call": {
+          const r = ev(s.call, env);
+          if (s.result) env.vars.set(s.result.name, r);
+          break;
+        }
+        case "repo-delete":
+        case "not-found":
+          break;
+        case "for-each": {
+          const it = ev(s.iterable, env);
+          const e = under(env, it.own);
+          e.vars.set(s.var, it);
+          wblock(s.body, e);
+          break;
+        }
+        case "if-let": {
+          const l = all(s.retrievalArgs);
+          const e = under(env, l);
+          e.vars.set(s.var, V(l));
+          wblock(s.thenBody, e);
+          wblock(s.elseBody ?? [], under(env, l));
+          break;
+        }
+        case "if": {
+          const c = flat(ev(s.cond, env));
+          wblock(s.thenBody, hold(under(env, c), s.cond));
+          wblock(s.elseBody ?? [], under(env, c));
+          break;
+        }
+        case "variant-match": {
+          const subj = ev(s.subject, env);
+          for (const a of s.arms) {
+            const ae = under(env, subj.own);
+            if (a.binding) ae.vars.set(a.binding, subj);
+            wblock(a.body, ae);
+          }
+          wblock(s.elseBody ?? [], under(env, subj.own));
+          break;
+        }
+        case "send": {
+          const c = contexts.find((x) => x.name === s.context) ?? env.ctx;
+          const rec = c.payloads.find((p) => p.name === s.record);
+          for (const f of s.fields)
+            sinkField(
+              env,
+              "send",
+              s.record,
+              f.name,
+              rec?.fields.find((x) => x.name === f.name),
+              ev(f.value, env),
+              f.value,
+            );
+          if (s.result) env.vars.set(s.result.name, V(all(s.fields.map((f) => f.value))));
+          break;
+        }
+        case "with-org":
+        case "with-user":
+          wblock(s.body, { ...under(env, none()), foreign: true });
+          break;
+        default: {
+          const x: never = s;
+          void x;
+        }
+      }
+    }
+    return env;
+  };
+
+  // ── entries ──────────────────────────────────────────────────────────────
+  for (const ctx of contexts) {
+    for (const a of ctx.aggregates) {
+      const ent: Ent = { name: a.name, fields: a.fields, agg: a };
+      for (const d of a.derived)
+        if (memberLabel(ctx, ent, d.name).size > 0) derivedOut?.push(`${a.name}.${d.name}`);
+      for (const op of [...a.operations, ...(a.creates ?? []), ...(a.destroys ?? [])])
+        block(op.statements, {
+          ...fresh(ctx, ent, `${ctx.name}.${a.name}.${op.name}`),
+          entry: op.visibility === "public",
+        });
+      for (const st of a.contextStamps ?? [])
+        for (const x of st.assignments) {
+          const env = fresh(ctx, ent, `${ctx.name}.${a.name}.stamp`);
+          sinkField(
+            env,
+            "stamp",
+            a.name,
+            x.field,
+            a.fields.find((f) => f.name === x.field),
+            ev(x.value, env),
+            x.value,
+          );
+        }
+      for (const ob of (a as unknown as { observers?: { body: StmtIR[] }[] }).observers ?? [])
+        block(ob.body, fresh(ctx, ent, `${ctx.name}.${a.name}.observe`));
+      for (const i of [...a.invariants]) {
+        const env = fresh(ctx, ent, `${ctx.name}.${a.name}.invariant`);
+        sink(env, "verdict", "invariant", ev(i.expr, env), new Set());
+      }
+      for (const ap of a.appliers ?? [])
+        block(ap.statements, fresh(ctx, ent, `${ctx.name}.${a.name}.apply(${ap.event})`));
+    }
+    for (const h of [...(ctx.queryHandlers ?? []), ...(ctx.commandHandlers ?? [])]) {
+      if (h.extern) continue;
+      const env = wblock(h.statements, fresh(ctx, undefined, `${ctx.name}.${h.name}`));
+      if (h.returnValue)
+        sink(env, "answer", "result", ev(h.returnValue, env), new Set(), h.returnValue);
+    }
+    for (const w of ctx.workflows) {
+      for (const c of w.creates) {
+        const env = wblock(c.statements, {
+          ...fresh(ctx, undefined, `${ctx.name}.${w.name}.create`),
+          wf: w,
+        });
+        if (c.returnValue)
+          sink(env, "answer", "result", ev(c.returnValue, env), new Set(), c.returnValue);
+      }
+      for (const o of w.subscriptions)
+        wblock(o.statements, {
+          ...fresh(ctx, undefined, `${ctx.name}.${w.name}.on(${o.event})`),
+          wf: w,
+        });
+    }
+    for (const s of ctx.domainServices ?? [])
+      for (const o of s.operations)
+        block(o.body, fresh(ctx, undefined, `${ctx.name}.${s.name}.${o.name}`));
+    for (const p of ctx.projections) {
+      const unit = `${ctx.name}.${p.name}`;
+      const own: Ent = { name: p.name, fields: p.stateFields };
+      for (const h of p.handlers)
+        block(h.statements, { ...fresh(ctx, own, `${unit}.on(${h.event})`), proj: p });
+      const q = p.query;
+      if (!q) continue;
+      const home = contexts.find((c) => c.name === q.sourceContext) ?? ctx;
+      const src = q.sourceKind === "aggregate" && q.source ? entOf(home, q.source) : undefined;
+      const env = fresh(home, src, unit);
+      if (!q.selects && src) sink(env, "row", "*", V(content(home, src)), new Set());
+      for (const s of q.selects ?? [])
+        sink(env, "row", s.field, ev(s.expr, env), new Set(), s.expr);
+      const shape = join(
+        ...[q.filter, ...(q.groupBy ?? []), ...q.joins.map((j) => j.idRef)]
+          .filter((x): x is ExprIR => !!x)
+          .map((x) => flat(ev(x, env))),
+      );
+      sink(env, "row", "(where/group/join)", V(shape), new Set());
+    }
+  }
+  return [...out.values()];
+}

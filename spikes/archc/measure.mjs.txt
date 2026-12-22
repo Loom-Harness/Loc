@@ -1,0 +1,31 @@
+import { execSync } from "node:child_process";
+import { writeFileSync } from "node:fs";
+const R = "/home/user/Loc/out/";
+const { loadProject } = await import(R + "language/project-loader.js");
+const { createDddServices } = await import(R + "language/ddd-module.js");
+const { NodeFileSystem } = await import("/home/user/Loc/node_modules/langium/lib/node/index.js");
+const { URI } = await import("/home/user/Loc/node_modules/langium/lib/index.js");
+const { lowerProject } = await import(R + "ir/lower/lower.js");
+const { enrichLoomModel } = await import(R + "ir/enrich/enrichments.js");
+const { validateLoomModel } = await import(R + "ir/validate/validate.js");
+const { maskFlow } = await import(R + "ir/enrich/mask-flow.js");
+const { maskedReadPredicates } = await import(R + "ir/enrich/mask-taint.js");
+const [i, n, ...only] = process.argv.slice(2);
+const files = (await import("node:fs")).readFileSync(process.env.LIST,"utf8").trim().split("\n").filter((_, k) => k % +n === +i);
+const res = [];
+for (const f of files) {
+  const abs = f.startsWith("/") ? f : process.env.ROOT + "/" + f;
+  if (f.endsWith(".txt")) { res.push({ f, skip: "txt" }); continue; }
+  try {
+    const { shared } = createDddServices(NodeFileSystem);
+    const { all } = await loadProject(URI.file(abs), shared);
+    if (all.some((d) => d.parseResult.parserErrors.length)) { res.push({ f, skip: "parse" }); continue; }
+    const m = enrichLoomModel(lowerProject(all.map((d) => d.parseResult.value)));
+    const masked = JSON.stringify(m, (k, v) => (k === "origin" ? undefined : v)).includes('"maskUnless"');
+    if (!masked) { res.push({ f, masked }); continue; }
+    const errs = validateLoomModel(m).filter((d) => d.severity === "error").map((d) => d.code);
+    const ast = all.flatMap((d) => d.diagnostics ?? []).filter((d) => d.severity === 1).map((d) => d.data?.code ?? d.code);
+    res.push({ f, masked, errs: [...new Set([...errs, ...ast])], ...(()=>{const dv=[];const t0=performance.now();const found=maskFlow(m,dv);const ms=performance.now()-t0;const old=[];const ctxs=[...m.systems.flatMap(s=>s.subdomains.flatMap(d=>d.contexts)),...m.contexts];for(const c of ctxs)for(const a of c.aggregates){const p=maskedReadPredicates(a);for(const d of a.derived)if(p.has(d.name))old.push(a.name+"."+d.name)}return{found,ms,gain:dv.filter(x=>!old.includes(x)),lose:old.filter(x=>!dv.includes(x)),derived:dv.length}})() });
+  } catch (e) { res.push({ f, skip: "throw " + String(e.stack).slice(0, 300) }); }
+}
+writeFileSync(`${process.env.OUT}/r${i}.json`, JSON.stringify(res));

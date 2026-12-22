@@ -1,0 +1,5 @@
+import fs from "node:fs";
+const d=process.argv[2];const r=[0,1,2,3].flatMap(i=>fs.existsSync(`${d}/r${i}.json`)?JSON.parse(fs.readFileSync(`${d}/r${i}.json`)):[]);
+const c={};for(const x of r){const k=x.skip?x.skip.slice(0,80):x.masked?"masked":"unmasked";c[k]=(c[k]??0)+1}console.log(r.length,c);
+for(const x of r.filter(x=>x.skip==="parse"))console.log("PARSE",x.f);
+for(const x of r.filter(x=>x.masked)){console.log("\n"+x.f, "errs:"+x.errs.join(","));for(const f of x.found)console.log("   ",f.sink,f.implicit?"(implicit)":"",f.unit,"->",f.target,"<",f.via)}

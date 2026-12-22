@@ -1,0 +1,78 @@
+import {writeFileSync} from "node:fs";
+const wrap=(name,body,extra="")=>`system ${name} {
+  roles { hr staff }
+  user { id: guid  role: string }
+  subdomain Core {
+    context Work has handlers {
+      aggregate Emp has crud {
+        name: string
+        tier: string
+        rate: int
+        pay: int mask unless currentUser.role == hr
+        badge: string mask unless currentUser.role == hr
+        function band(): string = pay > 100 ? "high" : "low"
+        derived shown: string = band()
+        derived rich: bool = pay > 100
+        ${extra}
+      }
+      aggregate Note has crud { amount: int  text: string  kept: int mask unless currentUser.role == hr
+        operation amend(v: int) { amount := v }
+        operation keep(v: int) { kept := v } }
+      payload Card { pay: int?  name: string }
+      error Refused { why: string }
+      criterion ByBadge(b: string) of Emp = this.badge == b
+      criterion ByName(n: string) of Emp = this.name == n
+      ${body}
+    }
+  }
+  api WorkApi has routes(of: Core)
+  storage pg { type: postgres }
+  storage smtp { type: smtp, config: { from: "a@b.test" } }
+  resource state { for: Work, kind: state, use: pg }
+  resource mail { for: Work, kind: mailer, use: smtp }
+  deployable d { platform: node contexts: [Work] dataSources: [state, mail] serves: WorkApi port: 4000 auth: required }
+}
+`;
+// name: [expect "refuse:<sink>" | "ok", body, aggregate members]
+const C={
+ compare:["refuse",`queryHandler Q(emp: Emp id): bool { let e = Emp.get(emp) return e.pay > 100 }`],
+ derivedBool:["refuse",`queryHandler Q(emp: Emp id): bool { let e = Emp.get(emp) return e.rich }`],
+ sum:["refuse",`queryHandler Q(): int { let es = Emp.all() return es.sum(x => x.pay) }`],
+ countFilter:["refuse",`queryHandler Q(): int { let es = Emp.all() return es.filter(x => x.pay > 100).count() }`],
+ countPlain:["ok",`queryHandler Q(): int { let es = Emp.all() return es.filter(x => x.rate > 100).count() }`],
+ fnCall:["refuse",`queryHandler Q(emp: Emp id): string { let e = Emp.get(emp) return e.band() }`],
+ implicitMatch:["refuse",`queryHandler Q(emp: Emp id): string { let e = Emp.get(emp) return match { e.pay > 100 => "high" else => "low" } }`],
+ implicitOp:["refuse",`queryHandler Q(emp: Emp id): Emp { let e = Emp.get(emp) return e }`,`operation grade(): string { if pay > 100 { return "high" } return "low" }`],
+ implicitWrite:["refuse",``,`operation grade() { if pay > 100 { tier := "gold" } }`],
+ selfCopy:["refuse",``,`operation copy() { rate := pay }`],
+ derivedCopy:["refuse",``,`operation copy() { tier := shown }`],
+ opArg:["refuse",`workflow H transactional { create(emp: Emp id, note: Note id) { let e = Emp.get(emp) let n = Note.get(note) n.amend(e.pay) } }`],
+ opArgMasked:["ok",`workflow H transactional { create(emp: Emp id, note: Note id) { let e = Emp.get(emp) let n = Note.get(note) n.keep(e.pay) } }`],
+ serviceArg:["refuse",`domainService S { operation run(n: Note, v: int) { n.amend(v) } }
+   workflow H transactional { create(emp: Emp id, note: Note id) { let e = Emp.get(emp) let n = Note.get(note) S.run(n, e.pay) } }`],
+ branchRedact:["ok",`queryHandler Q(emp: Emp id): int? { let e = Emp.get(emp) return match { currentUser.role == hr => e.pay else => null } }`],
+ branchStore:["refuse",`workflow W { create(emp: Emp id) { let e = Emp.get(emp) let n = Note.create(amount: match { currentUser.role == hr => e.pay else => 0 }, text: "", kept: 0) } }`],
+ gateAnswer:["ok",`queryHandler Q(emp: Emp id): int requires currentUser.role == hr { let e = Emp.get(emp) return e.pay }`],
+ gateStore:["refuse",`workflow W { create(emp: Emp id) requires currentUser.role == hr { let e = Emp.get(emp) let n = Note.create(amount: e.pay, text: "", kept: 0) } }`],
+ createMasked:["ok",`workflow W { create(emp: Emp id) { let e = Emp.get(emp) let n = Note.create(amount: 1, text: "", kept: e.pay) } }`],
+ recordClean:["ok",`queryHandler Q(emp: Emp id): string { let e = Emp.get(emp) let c = Card { pay: e.pay, name: e.name } return c.name }`],
+ recordDirty:["refuse",`queryHandler Q(emp: Emp id): int? { let e = Emp.get(emp) let c = Card { pay: e.pay, name: e.name } return c.pay }`],
+ mail:["refuse",`commandHandler H(emp: Emp id) { let e = Emp.get(emp) mail.send(e.badge, "hi", "there") }`],
+ mailGated:["refuse",`commandHandler H(emp: Emp id) requires currentUser.role == hr { let e = Emp.get(emp) mail.send(e.badge, "hi", "there") }`],
+ port:["refuse",`port Gate { effect notify(v: int): bool } commandHandler H(emp: Emp id) { let e = Emp.get(emp) Gate.notify(e.pay) }`],
+ send:["refuse",`command Price { amount: int } commandHandler Take(cmd: Price) { let n = Note.create(amount: cmd.amount, text: "", kept: 0) } workflow W { create(emp: Emp id) { let e = Emp.get(emp) send Work.Price { amount: e.pay } } }`],
+ eventPlain:["refuse",`event Paid { emp: Emp id  v: int }`,`operation tell() { emit Paid { emp: id, v: pay } }`],
+ eventMasked:["ok",`event Paid { emp: Emp id  v: int mask unless currentUser.role == hr }`,`operation tell() { emit Paid { emp: id, v: pay } }`],
+ reactorCopy:["refuse",`event Paid { emp: Emp id  v: int mask unless currentUser.role == hr } workflow W { on(p: Paid) { let n = Note.create(amount: p.v, text: "", kept: 0) } }`,`operation tell() { emit Paid { emp: id, v: pay } }`],
+ foldCopy:["refuse",`event Paid { emp: Emp id  v: int mask unless currentUser.role == hr } projection P keyed by emp { emp: Emp id  last: int  on(p: Paid) { last := p.v } }`,`operation tell() { emit Paid { emp: id, v: pay } }`],
+ foldMasked:["ok",`event Paid { emp: Emp id  v: int mask unless currentUser.role == hr } projection P keyed by emp { emp: Emp id  last: int mask unless currentUser.role == hr  on(p: Paid) { last := p.v } }`,`operation tell() { emit Paid { emp: id, v: pay } }`],
+ readFilter:["ok",`queryHandler Q(b: string): Emp { if let e = Emp.find(ByBadge(b)) { return e } else { notFound } }`],
+ readKeyed:["refuse",`queryHandler Q(emp: Emp id): string { let e = Emp.get(emp) let o = Emp.all(ByName(e.badge)) return o.map(x => x.name).join(",") }`],
+ projJoin:["ok-row",`aggregate Slip has crud { emp: Emp id } projection P { who: string  v: string? from Slip as s join Emp as e on s.emp select who = e.name, v = e.band() }`],
+};
+import {mkdirSync} from "node:fs";
+const D=process.env.D;mkdirSync(D,{recursive:true});
+const names=[];
+for(const [k,[x,b,m]] of Object.entries(C)){const n=k[0].toUpperCase()+k.slice(1);writeFileSync(`${D}/${k}.ddd`,wrap(n,b,m??""));names.push(k)}
+writeFileSync(`${D}/expect.json`,JSON.stringify(Object.fromEntries(Object.entries(C).map(([k,v])=>[k,v[0]]))));
+writeFileSync(`${D}/list`,names.map(n=>`${n}.ddd`).join("\n"));

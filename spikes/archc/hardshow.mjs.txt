@@ -1,0 +1,3 @@
+import fs from "node:fs";const d=process.argv[2];const ex=JSON.parse(fs.readFileSync(d+"/expect.json"));
+for(let i=0;i<4;i++)for(const x of JSON.parse(fs.readFileSync(`${d}/r${i}.json`))){const k=x.f.replace(".ddd","");const hits=(x.found??[]).filter(f=>f.sink!=="verdict"&&f.sink!=="row");const got=x.skip?"SKIP "+x.skip:hits.length?"refuse":"ok";
+console.log((got===ex[k]||(ex[k]==="ok-row"&&x.found?.some(f=>f.sink==="row")))?"PASS":"FAIL",k.padEnd(14),"want",ex[k],"got",got,"| today:",x.errs?.join(",")||"accepted","|",[...new Set((x.found??[]).map(f=>f.sink+(f.implicit?"*":"")+" "+f.target+"<"+f.via))].join("; "))}
