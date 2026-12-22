@@ -64,6 +64,7 @@ import { mountedSurfaceView } from "./derived-surface.js";
 import {
   addressedReadGate,
   bodyLadder,
+  type CallDoor,
   callGates,
   canOpLadder,
   createLadder,
@@ -736,9 +737,9 @@ export function entrySurface(args: EntrySurfaceArgs): EntrySurface {
       if (workflowEmitsCommandRoute(wf)) {
         http("workflowStart", "post", runPath, {
           tenancy: callerTenant,
-          gates: workflowGates(wf.statements, ctx),
+          gates: workflowGates(wf.statements, ctx, "start"),
           owner,
-          checks: bodyLadder(workflowGates(wf.statements, ctx)),
+          checks: bodyLadder(workflowGates(wf.statements, ctx, "start")),
           maskPoints: responsePoints(wf.returnType, ctx, contexts),
           rowScopes: bodyTargets(
             ctx,
@@ -1178,18 +1179,20 @@ function commandCreates(wf: WorkflowIR) {
   return wf.creates.filter((c) => c.triggerKind === "command");
 }
 
-/** Every `requires` a workflow body evaluates, in source order: its own
- *  `requires` statements and the destroy gates of each row it removes. */
+/** Every `requires` a workflow body evaluates at `door`, in source order: its
+ *  own `requires` statements and the lifecycle gates of each row it creates
+ *  (`start` only) or removes. */
 function workflowGates(
   statements: readonly WorkflowStmtIR[],
   ctx: Pick<BoundedContextIR, "aggregates">,
+  door: CallDoor = "in-process",
 ): ExprIR[] {
   const out: ExprIR[] = [];
   for (const top of statements) {
     walkWorkflowStmtsDeep(top, (s) => {
       if (s.kind === "requires") out.push(s.expr);
-      if (s.kind === "repo-delete") {
-        out.push(...callGates(s, ctx, "in-process").map((g) => g.expr));
+      if (s.kind === "repo-delete" || s.kind === "factory-let") {
+        out.push(...callGates(s, ctx, door).map((g) => g.expr));
       }
     });
   }

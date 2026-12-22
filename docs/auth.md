@@ -929,13 +929,19 @@ So there are two entries, and the naming is the safety property:
 The guarded one keeps the obvious name and delegates *through* the unguarded one,
 so a caller that guesses `create_<agg>` gets the gate and there is exactly one
 write path; bypassing authorization is something a call site has to say in a word
-that shows up in review.  A workflow's own authorization is its own `requires`
-gate, evaluated where the request is — re-checking the aggregate's create gate
-underneath it would make Phoenix enforce a rule the other four do not, and would
-fail closed for every principal-less internal caller (a timer, a seed, a saga).
-`delete_<agg>` splits the same way for a workflow `destroy` step.
+that shows up in review.  `delete_<agg>` splits the same way for a workflow
+`destroy` step.
 
-**A `remove` is different from a create.**  On node, a workflow or reactor body
+**A create in a workflow.**  A workflow changes aggregates on behalf of its
+caller.  On node, a command-started workflow `create` runs each
+`Agg.create(…)`'s `requires` and `policy { write X }` against the caller who
+started it, 403 before anything is stored, from the same plan function a command
+handler uses (`callGates`); the workflow's own `requires` authorizes who starts
+it and does not stand in for the create's.  A start a `send` dispatches runs as
+the sender's principal.  A reactor, event-start or timer body runs no create
+gate.
+
+**A `remove` in a workflow.**  On node, a workflow or reactor body
 that writes `Repo.remove(x)` runs the aggregate's `destroy` gates ahead of the
 delete, a reactor's against the system principal, and `remove` on an aggregate
 with no `destroy` is `loom.workflow-remove-without-destroy`.  A command-started
