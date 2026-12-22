@@ -1,7 +1,10 @@
-// What a generated repository read takes, in order.
+// A generated repository read's parameter list, and what a call to it needs.
+// The read's result shape is `repo-find-shape.ts`; a fact about finds belongs
+// in one of these two files.
 //
-// The method that declares a read and every caller of it take their list from
-// here, so the two cannot disagree on a parameter: the declared parameters,
+// The method that declares a read (`readMethodParams`) and every caller of it
+// (`readCall`) take the list from here, so the two cannot disagree on a
+// parameter: the declared parameters,
 // then the page controls of a paged read, then the principal when the read's
 // own filter names `currentUser`.
 //
@@ -23,10 +26,11 @@ export type ReadParam =
   | { readonly kind: "page"; readonly control: PageControl }
   | { readonly kind: "principal" };
 
+/** The part of a find its parameter list depends on. */
+export type ReadFind = Pick<FindIR, "params" | "returnType" | "filter">;
+
 /** The parameters of the repository method that serves `find`. */
-export function readSignature(
-  find: Pick<FindIR, "params" | "returnType" | "filter">,
-): readonly ReadParam[] {
+export function readSignature(find: ReadFind): readonly ReadParam[] {
   return [
     ...find.params.map((param): ReadParam => ({ kind: "declared", param })),
     ...(pagedReturn(find.returnType)
@@ -45,11 +49,12 @@ export interface ReadParamSpelling<T> {
   readonly principal: () => T;
 }
 
-/** `signature` spelled out: a method's parameter list, or a call's arguments. */
-export function spellReadParams<T>(
-  signature: readonly ReadParam[],
-  spelling: ReadParamSpelling<T>,
-): T[] {
+/** The declaring method's parameter list. */
+export function readMethodParams<T>(find: ReadFind, spelling: ReadParamSpelling<T>): T[] {
+  return spellReadParams(readSignature(find), spelling);
+}
+
+function spellReadParams<T>(signature: readonly ReadParam[], spelling: ReadParamSpelling<T>): T[] {
   return signature.map((p, i) => {
     switch (p.kind) {
       case "declared":
@@ -69,11 +74,26 @@ export function spellReadParams<T>(
   });
 }
 
-/** True when a caller must bind the principal before the call: the read takes
- *  it, or an expression the caller evaluates (an argument, a gate) names it. */
-export function readCallNeedsPrincipal(
-  signature: readonly ReadParam[],
-  evaluated: readonly (ExprIR | undefined)[],
-): boolean {
-  return signature.some((p) => p.kind === "principal") || evaluated.some(exprUsesCurrentUser);
+/** One call to a read. */
+export interface ReadCallPlan<T> {
+  readonly args: readonly T[];
+  /** The caller must have the principal in scope before the call. */
+  readonly bindsPrincipal: boolean;
+}
+
+/** The arguments of a call to `find`, and whether the caller must bind the
+ *  principal first: the read takes it, or an expression the caller evaluates
+ *  names it.  `evaluated` lists those expressions (the declared arguments, the
+ *  gates); it is required, so a caller whose arguments come off the request
+ *  says so with an empty list. */
+export function readCall<T>(
+  find: ReadFind,
+  call: ReadParamSpelling<T> & { readonly evaluated: readonly (ExprIR | undefined)[] },
+): ReadCallPlan<T> {
+  const signature = readSignature(find);
+  return {
+    args: spellReadParams(signature, call),
+    bindsPrincipal:
+      signature.some((p) => p.kind === "principal") || call.evaluated.some(exprUsesCurrentUser),
+  };
 }
