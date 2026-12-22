@@ -200,7 +200,11 @@ export type PostFreezeConstruct =
   /** `advance <duration>` in a `test e2e` body: the generated runtime carries
    *  the test clock, moved through a hook the reference renders
    *  (`src/ir/plan/test-clock.ts`). */
-  | "stmt:advance@e2e";
+  | "stmt:advance@e2e"
+  /** `mask unless` on a folded projection's column: the projection's rows are
+   *  redacted where they leave (`projectionRowMasks`,
+   *  `src/ir/plan/mask-points.ts`). */
+  | "mask:projectionRow@projection";
 
 /** Every post-freeze construct, in a stable order. */
 export const POST_FREEZE_CONSTRUCTS: readonly PostFreezeConstruct[] = [
@@ -246,6 +250,7 @@ export const POST_FREEZE_CONSTRUCTS: readonly PostFreezeConstruct[] = [
   "decl:port@context",
   "key:ignoringTenant@unique",
   "param:inputOnly@create",
+  "mask:projectionRow@projection",
   "stmt:advance@e2e",
 ];
 
