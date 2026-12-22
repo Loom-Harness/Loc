@@ -104,6 +104,8 @@ function maskedReadsOf(
   e: ExprIR | undefined,
   masked: ReadonlySet<string>,
   taintedLets: ReadonlyMap<string, readonly string[]> = new Map(),
+  fnBodies: ReadonlyMap<string, ExprIR> = new Map(),
+  seenFns: Set<string> = new Set(),
 ): string[] {
   const out: string[] = [];
   const note = (n: string): void => {
@@ -115,6 +117,18 @@ function maskedReadsOf(
         n.refKind === "this-prop" || n.refKind === "this-vo-prop" || n.refKind === "this-derived";
       if (selfProp && masked.has(n.name)) note(n.name);
       else if (n.refKind === "let") for (const via of taintedLets.get(n.name) ?? []) note(via);
+      return;
+    }
+    if (n.kind === "call") {
+      // A bare call into one of the aggregate's `function`s reads whatever its
+      // body reads (`function band(): string = pay > 100 ? …`).
+      if (n.callKind === "function" && !seenFns.has(n.name)) {
+        seenFns.add(n.name);
+        const body = fnBodies.get(n.name);
+        if (body) {
+          for (const via of maskedReadsOf(body, masked, new Map(), fnBodies, seenFns)) note(via);
+        }
+      }
       return;
     }
     if (n.kind !== "member") return;
@@ -130,6 +144,17 @@ function maskedReadsOf(
   return out;
 }
 
+/** The expression body of each of an aggregate's `function`s, by name — what a
+ *  bare call into the function reads.  A block-bodied function contributes its
+ *  expression form only, as `provenanceMaskLeaks` does. */
+function functionBodiesOf(agg: Partial<Pick<AggregateIR, "functions">>): Map<string, ExprIR> {
+  const out = new Map<string, ExprIR>();
+  for (const fn of agg.functions ?? []) {
+    if ("expr" in fn.body) out.set(fn.name, fn.body.expr);
+  }
+  return out;
+}
+
 function entityNameOf(t: TypeIR | undefined): string | undefined {
   let cur = t;
   while (cur?.kind === "optional") cur = cur.inner;
@@ -137,7 +162,7 @@ function entityNameOf(t: TypeIR | undefined): string | undefined {
 }
 
 type MaskSource = Pick<AggregateIR, "fields" | "derived"> &
-  Partial<Pick<AggregateIR, "contextFilters" | "contextFilterOrigins" | "parts">>;
+  Partial<Pick<AggregateIR, "contextFilters" | "contextFilterOrigins" | "parts" | "functions">>;
 
 /** True when an aggregate carries a `mask unless` field anywhere on its wire —
  *  on the root, or on any contained part.  The gate every "is this read
@@ -193,13 +218,19 @@ export function maskedReadPredicates(agg: MaskSource): Map<string, ExprIR> {
   const parts = partMaskPredicates(agg);
   if (out.size === 0 && parts.size === 0) return out;
   const lookup = (k: string): ExprIR | undefined => out.get(k) ?? parts.get(k);
+  const fnBodies = functionBodiesOf(agg);
   // Fixpoint: a derived reading a derived reading a masked field.
   const pending: DerivedIR[] = [...agg.derived];
   for (let changed = true; changed; ) {
     changed = false;
     for (const d of pending) {
       if (out.has(d.name)) continue;
-      const reads = maskedReadsOf(d.expr, new Set([...out.keys(), ...parts.keys()]));
+      const reads = maskedReadsOf(
+        d.expr,
+        new Set([...out.keys(), ...parts.keys()]),
+        new Map(),
+        fnBodies,
+      );
       if (reads.length === 0) continue;
       const pred = conjoinPredicates(reads.map((r) => lookup(r)!));
       if (pred) {

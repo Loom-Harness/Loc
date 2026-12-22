@@ -68,6 +68,16 @@ describe("visibility taint — read sinks", () => {
     ).toBeUndefined();
   });
 
+  it("a derived calling a function that reads a masked field inherits the mask", async () => {
+    const { ctx, agg } = await enriched(
+      sys(`function band(): bool = ssn == "x"
+        derived shown: bool = band()`),
+    );
+    expect(maskedReadPredicates(agg).get("shown")).toBeDefined();
+    const shown = responseWireFor(ctx.payloads, agg).find((w) => w.name === "shown")!;
+    expect(shown.maskUnless).toBeDefined();
+  });
+
   it("a handler read filtering on a masked field inherits the mask as a read gate", async () => {
     const { ctx } = await enriched(
       sys(
