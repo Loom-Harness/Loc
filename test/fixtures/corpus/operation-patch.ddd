@@ -14,7 +14,7 @@ system OperationPatch {
           patch(title, note)
         }
       }
-      command ReviseCard { card: Card id, title: string, note: string? }
+      command ReviseCard { card: Card id, title: string?, note: string? }
       commandHandler ReviseCard(cmd: ReviseCard) {
         let c = Card.get(cmd.card)
         c.update(cmd)
@@ -62,6 +62,9 @@ system OperationPatch {
     expect(api.cards.getById(c).note).toBe("keep")
     api.tracking.reviseCard({ card: c.id, note: null })
     expect(api.cards.getById(c).note).toBeNull()
+    // The command types `title` as `string?` to say it may be left out; `null`
+    // is still refused, the parameter being required.
+    expect(api.tracking.reviseCard({ card: c.id, title: null })).toThrow(422)
     expect(api.tracking.reviseCard({ card: c.id, title: "locked" })).toThrow(403)
     expect(api.cards.getById(c).title).toBe("renamed")
   }

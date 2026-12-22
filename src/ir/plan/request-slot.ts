@@ -35,6 +35,7 @@ import type {
   QueryHandlerIR,
   RouteIR,
   WorkflowStmtIR,
+  TypeIR,
 } from "../types/loom-ir.js";
 import { deriveContextOperations } from "../util/api-surface.js";
 import { declaredRequestFor } from "../util/declared-request.js";
@@ -215,6 +216,32 @@ export function routedRequestSlot(
     bodyFields.length === requestFields.length &&
     bodyFields.every((n) => requestFields.includes(n));
   return same ? { slot, param: param.name, patched, bodyFields } : undefined;
+}
+
+/** The request type of each patched field: the update PARAMETER's, not the
+ *  record field's.  A record may type a required parameter's field `T?` to say
+ *  it can be left out; a `null` sent for it is still refused. */
+export function handlerPatchedTypes(
+  ctx: BoundedContextIR,
+  handler: CommandHandlerIR | QueryHandlerIR,
+): ReadonlyMap<string, TypeIR> {
+  const out = new Map<string, TypeIR>();
+  if (handler.extern) return out;
+  for (const root of handler.statements) {
+    walkWorkflowStmtsDeep(root, (st) => {
+      if (st.kind !== "op-call") return;
+      const patched = mergePatchArgs(ctx, st);
+      if (!patched) return;
+      const op = ctx.aggregates
+        .find((a) => a.name === st.aggName)
+        ?.operations.find((o) => o.name === st.op);
+      for (const a of patched) {
+        const param = a.unsent ? undefined : op?.params.find((q) => q.name === a.field);
+        if (param) out.set(a.field, param.type);
+      }
+    });
+  }
+  return out;
 }
 
 /** The request fields a handler applies as a merge patch: the arguments its
