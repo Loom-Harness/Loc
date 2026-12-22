@@ -150,7 +150,7 @@ const FOREIGN_FIXTURES = [
 ] as const;
 
 /** The corpus fixtures whose node deployable asks a read port. */
-const PORT_FIXTURES = ["foreign-id-two-databases"] as const;
+const PORT_FIXTURES = ["foreign-id-two-databases", "sibling-read-two-databases"] as const;
 
 async function foreignCheckingAggregates(
   fixture: string,

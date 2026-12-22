@@ -112,7 +112,10 @@ import {
   renderMikroEventSourcedRepository,
   renderMikroRepository,
 } from "../../../generator/typescript/emit/mikroorm.js";
-import { renderReadPort } from "../../../generator/typescript/emit/read-port.js";
+import {
+  type PortSourceRead,
+  renderReadPort,
+} from "../../../generator/typescript/emit/read-port.js";
 import { emitMikroSeeds, emitTypescriptSeeds } from "../../../generator/typescript/emit/seed.js";
 import {
   type OpFragment,
@@ -1721,6 +1724,8 @@ export function generateTypeScriptForContexts(
   // Persistence-neutral since M-T6.23: the aggregation / raw-table
   // shapes read through the mikro QueryBuilder, and the repository-sourced shape
   // was adapter-neutral already (`synthProjectionFinds` emits the same find).
+  // The queries a read port runs for a projection of another database's context.
+  const portSources: PortSourceRead[] = [];
   if (merged.projections.some(isQueryTimeProjection)) {
     // Each projection's gathered read, resolved against the contexts that
     // declare its sources: the merged context has lost which context a
@@ -1739,8 +1744,12 @@ export function generateTypeScriptForContexts(
     };
     out.set(
       NODE_FILES.queryProjections,
-      buildQueryProjectionsFile(merged, usingMikro, readsOf, (p) =>
-        databaseOfContext(owningContextOf((c) => c.projections ?? [], p.name)),
+      buildQueryProjectionsFile(
+        merged,
+        usingMikro,
+        readsOf,
+        (p) => databaseOfContext(owningContextOf((c) => c.projections ?? [], p.name)),
+        portSources,
       ),
     );
   }
@@ -1957,7 +1966,7 @@ export function generateTypeScriptForContexts(
     const database = databaseOfContext(port.context.name)!;
     out.set(
       contextFiles(port.context.name).readPort,
-      renderReadPort(port, database, usingMikro, readsInProcess),
+      renderReadPort(port, portSources, { database, usingMikro, inProcess: readsInProcess }),
     );
   }
   for (const ctx of contexts) {

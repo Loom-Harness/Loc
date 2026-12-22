@@ -27,10 +27,9 @@ import type {
   ExprIR,
   ProjectionIR,
   SystemIR,
-  WireField,
 } from "../types/loom-ir.js";
 import { byIdRouteFind } from "../util/read-gates.js";
-import { aggregateWireMasked, responseMaskedFields } from "./mask-points.js";
+import { type ReadMask, readMasks } from "./mask-points.js";
 import { type ReadScope, rowScopeRestrictions } from "./row-scope.js";
 
 type Ctx = Pick<BoundedContextIR, "name" | "aggregates">;
@@ -89,9 +88,9 @@ export function sharesStorage(
 export type ReadRelation = "own" | "sibling" | "otherSubdomain";
 
 /** How the generated code reaches a source's rows: one SQL query over a shared
- *  storage, the producer's read port within one deployable, or the producer's
- *  API from another deployable. */
-export type ReadForm = "sql" | "readRepo" | "api";
+ *  storage, the producer's read port (`src/ir/plan/read-port.ts`) within one
+ *  deployable, or the producer's API from another deployable. */
+export type ReadForm = "sql" | "readPort" | "api";
 
 /** One aggregate a projection reads, with what a read of it must apply. */
 export interface GatheredSource {
@@ -110,8 +109,9 @@ export interface GatheredSource {
   gate?: ExprIR;
   /** The producer's row scope: TPH discriminator, then every filter. */
   scope: ReadScope;
-  /** The producer's response fields a read redacts (`mask unless`). */
-  masks: WireField[];
+  /** The producer's members a read redacts (`mask unless`), whether or not
+   *  its response record carries them: a projection reads the row itself. */
+  masks: ReadMask[];
 }
 
 /** Where a read is gathered from: every context in the system with its
@@ -169,9 +169,7 @@ export function gatheredRead<C extends BoundedContextIR>(
       ...(form ? { form } : {}),
       ...(gate ? { gate } : {}),
       scope: rowScopeRestrictions(agg, ctx.aggregates),
-      // Only a masked aggregate has fields to redact; an unmasked one may have
-      // no response record at all (a context no deployable hosts).
-      masks: aggregateWireMasked(agg) ? responseMaskedFields(agg, ctx.payloads) : [],
+      masks: readMasks(agg),
     });
   };
   if (q.source && q.sourceKind !== "workflow" && q.sourceKind !== "projection") {
@@ -197,7 +195,18 @@ function formOf(reader: string, producer: string, scope: GatherScope<Ctx>): Read
   if (!d) return undefined;
   if (reader === producer) return "sql";
   if (!d.dep.contextNames.includes(producer)) return "api";
-  return sharesStorage(d.dep, d.sys, reader, producer) === true ? "sql" : "readRepo";
+  const shares = sharesStorage(d.dep, d.sys, reader, producer);
+  // A context that keeps no state of its own (projections only) has no binding
+  // and lives in the deployable's first database; the port is right wherever the
+  // producer lives, and one database needs none.
+  if (shares === undefined) return keepsSeveralStorages(d) ? "readPort" : "sql";
+  return shares ? "sql" : "readPort";
+}
+
+/** Whether the deployable's contexts keep their state on more than one
+ *  storage. */
+function keepsSeveralStorages(d: NonNullable<GatherScope["deployment"]>): boolean {
+  return sameStorage(d.dep, d.sys).length > 1;
 }
 
 /** What a reader renders on one source it reads: the producer's read
@@ -216,7 +225,7 @@ function formOf(reader: string, producer: string, scope: GatherScope<Ctx>): Read
  *  which a reader reaches by reading through it. */
 export interface ProducerReadContract {
   gate?: ExprIR;
-  masks: WireField[];
+  masks: ReadMask[];
 }
 
 export function producerReadContract(s: GatheredSource): ProducerReadContract {

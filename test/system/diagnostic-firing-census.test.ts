@@ -1574,14 +1574,19 @@ system P {
   subdomain D {
     context Orders has handlers {
       aggregate Order has crud { name: string }
-      projection InvoiceCount {
-        n: int
-        from Billing.Invoice as i
-        select n = count()
+      workflow Bill {
+        create(total: int) {
+          send Billing.OpenInvoice { total: total }
+        }
       }
     }
     context Billing has handlers {
       aggregate Invoice has crud { total: int }
+      published command OpenInvoice { total: int }
+      commandHandler OpenInvoiceHandler(cmd: OpenInvoice): Invoice id {
+        let i = Invoice.create(total: cmd.total)
+        return i.id
+      }
     }
   }
   api OrdersApi has routes(of: D)
@@ -1589,7 +1594,7 @@ system P {
   storage pg2 { type: postgres }
   resource st { for: Orders, kind: state, use: pg }
   resource st2 { for: Billing, kind: state, use: pg2 }
-  deployable api { platform: node contexts: [Orders, Billing] dataSources: [st, st2] serves: OrdersApi port: 3000 }
+  deployable api { platform: node { persistence: mikroorm } contexts: [Orders, Billing] dataSources: [st, st2] serves: OrdersApi port: 3000 }
 }`,
 
   "loom.default-deny-by-id-ungated": `

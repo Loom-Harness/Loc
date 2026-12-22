@@ -6,7 +6,9 @@
 // databases, on both persistence adapters.  A file in a context folder may not
 // name a table, an entity row, a read scope or a repository the other context
 // declares: it would run on the wrong connection, and it would carry the
-// producer's read contract by hand.  The re-exporting barrels (`schema.ts`,
+// producer's read contract by hand.  The same holds for each projection reader
+// of `host/query-projections.ts`, per the context declaring the projection.
+// The re-exporting barrels (`schema.ts`,
 // `entities.ts`, `read-scopes.ts`, `repository-ports.ts`) name everything by
 // design and are what the names are collected from.
 
@@ -48,13 +50,24 @@ interface Scan {
   violations: string[];
 }
 
+/** The readers of `host/query-projections.ts`, by projection. */
+function projectionReaders(text: string): Map<string, string> {
+  return new Map(
+    [...text.matchAll(/^export async function readQuery(\w+)\([\s\S]*?^}/gm)].map((m) => [
+      m[1]!,
+      m[0],
+    ]),
+  );
+}
+
 function scanTree(
   files: ReadonlyMap<string, string>,
   slug: string,
-  contexts: readonly { name: string; database: string }[],
+  contexts: readonly { name: string; database: string; projections?: readonly string[] }[],
 ): Scan {
   const out: Scan = { pairs: 0, ports: 0, violations: [] };
   const dirOf = (name: string): string => `${slug}/${contextFiles(name).dir}`;
+  const readers = projectionReaders(files.get(`${slug}/host/query-projections.ts`) ?? "");
   for (const reader of contexts) {
     if (files.has(`${dirOf(reader.name)}/read-port.ts`)) out.ports++;
     for (const producer of contexts) {
@@ -67,6 +80,12 @@ function scanTree(
         if (!p.endsWith(".ts") || BARRELS.includes(path.basename(p))) continue;
         for (const re of patterns)
           if (re.test(content)) out.violations.push(`${p}: ${re.source} of ${producer.name}`);
+      }
+      for (const name of reader.projections ?? []) {
+        const text = readers.get(name);
+        if (text === undefined) continue;
+        for (const re of patterns)
+          if (re.test(text)) out.violations.push(`${name}: ${re.source} of ${producer.name}`);
       }
     }
   }
@@ -114,6 +133,10 @@ describe("read-port census", () => {
           dep.contextNames.map((name) => ({
             name,
             database: contextDatabase(sys, dep, name)!.name,
+            projections: sys.subdomains
+              .flatMap((sd) => sd.contexts)
+              .find((c) => c.name === name)!
+              .projections.map((p) => p.name),
           })),
         );
         total.pairs += scan.pairs;
@@ -122,7 +145,7 @@ describe("read-port census", () => {
       }
     }
     expectReach("context pairs in different databases", total.pairs, 8);
-    expectReach("read ports", total.ports, 2);
+    expectReach("read ports", total.ports, 4);
     expect(total.violations).toEqual([]);
   }, 300_000);
 
@@ -137,5 +160,31 @@ describe("read-port census", () => {
       { name: "B", database: "two" },
     ]);
     expect(scan.violations).toHaveLength(1);
+  });
+
+  it("catches a projection that reads the other database's rows itself", () => {
+    const files = new Map([
+      ["d/a/schema.ts", "export const things = 1;"],
+      ["d/b/repository-ports.ts", "export interface OtherRepositoryPort {}"],
+      [
+        "d/host/query-projections.ts",
+        "export async function readQueryCard(\n) {\n  new OtherRepository(db, events);\n}\n",
+      ],
+    ]);
+    const scan = scanTree(files, "d", [
+      { name: "A", database: "one", projections: ["Card"] },
+      { name: "B", database: "two" },
+    ]);
+    expect(scan.violations).toHaveLength(1);
+  });
+
+  it("a projection answers the same whether its sibling shares the database or not", () => {
+    const golden = (id: string): object => {
+      const file = path.resolve(__dirname, `../behavioral/wire-golden/${id}.json`);
+      const { case: name, ...rest } = JSON.parse(fs.readFileSync(file, "utf8"));
+      expect(name).toBe(id);
+      return rest;
+    };
+    expect(golden("sibling-read-two-databases")).toEqual(golden("sibling-read-policy"));
   });
 });
