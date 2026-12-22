@@ -114,8 +114,13 @@ const RULE_KINDS: readonly RuleKind[] = [
  *  drives the support person, the member and the clerk.  Eighteen are
  *  registry-founded's: its membership's gates, for the reasons
  *  tenant-membership's are; its `test e2e` drives the founding both with and
- *  without an owner. */
-const NOT_PROBED_CEILING = 445;
+ *  without an owner.  A membership that names no `founderRole:` gives the gate
+ *  no way to seat a member in an org it creates, so there every probe needing a
+ *  member is reported "no invite route": tenant-membership, support-cause and
+ *  effective-permissions add twenty-nine that way, and registry-founded, which
+ *  names one, gives six back.  The member model of the exit proof
+ *  (`member-model.ts`) is where those gates are driven. */
+const NOT_PROBED_CEILING = 468;
 
 describe("probe decision tables", () => {
   it("decide every entry kind, gate rung, mask point and row-scope route", () => {
