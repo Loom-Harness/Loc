@@ -530,7 +530,7 @@ export const messages = {
   // --------------------------------------------------------------------
   "loom.ui-read-unresolved": (p: { aggregate: unknown; operation: unknown; known: unknown }) =>
     `reads \`${p.aggregate}.${p.operation}\`, which '${p.aggregate}' does not expose.  A page ` +
-    `read names one of: \`all\` (the auto-\`findAll\`), \`byId\`, \`history\` on an audited ` +
+    `read names one of: \`all\` (the auto-\`findAll\`), \`byId\`, \`history\` on a change-audited ` +
     `aggregate, or a paged read a \`queryHandler\` runs.  ${p.known}  Left to codegen this ` +
     `does not fail loudly — it fails DIFFERENTLY on each frontend: the JSX and Feliz/Flutter ` +
     `clients import a hook that was never emitted (a build error), while Phoenix LiveView ` +

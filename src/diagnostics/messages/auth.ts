@@ -283,11 +283,11 @@ export const messages = {
   "loom.audit-entry-position": (p: { position: unknown; positions: unknown }) =>
     `\`AuditEntry\` is written as ${p.position}, but it is the record a history read answers (\`Repo.history(id)\`), so it stands only as ${p.positions}.  Return the read from a queryHandler declared \`: AuditEntry[]\`.`,
   "loom.audit-entry-position#unaudited": (p: { handler: unknown; context: unknown }) =>
-    `queryHandler '${p.handler}' returns \`AuditEntry[]\`, but no aggregate in context '${p.context}' keeps a trail, so there is no history to return.  Mark the commands that change the row \`audited\`, and return \`Repo.history(id)\`.`,
+    `queryHandler '${p.handler}' returns \`AuditEntry[]\`, but no aggregate in context '${p.context}' keeps a trail, so there is no history to return.  Declare the aggregate \`is changeAudited\`, and return \`Repo.history(id)\`.`,
   "loom.audit-entry-position#list": () =>
     "A history read answers a list, so a queryHandler that returns it is declared `: AuditEntry[]` — not a single `AuditEntry`, an optional or a carrier.",
   "loom.audit-history-ungated": (p: { aggregateName: unknown; aggregateName2: unknown }) =>
-    `denyByDefault: '${p.aggregateName}' is \`audited\`, so it serves \`GET /${p.aggregateName2}/{id}/history\`, but '${p.aggregateName}' has no read gate — the change history is reachable by any authenticated caller. Add \`policy { read ${p.aggregateName} requires <expr> }\` to its context; history is one of the reads it gates (use \`requires true\` to allow anonymous access).`,
+    `denyByDefault: '${p.aggregateName}' is \`changeAudited\`, so it serves \`GET /${p.aggregateName2}/{id}/history\`, but '${p.aggregateName}' has no read gate — the change history is reachable by any authenticated caller. Add \`policy { read ${p.aggregateName} requires <expr> }\` to its context; history is one of the reads it gates (use \`requires true\` to allow anonymous access).`,
   // M-T6.33.  Two lifecycle-stamp refusals, neither of them backend-specific:
   // the check reads only the model (auth presence, persistedAs).  They were
   // INVISIBLE to this catalog gate until M-T6.33 — the five old per-backend

@@ -112,11 +112,7 @@ const SPECS: Record<Backend, BackendSpec> = {
         to: "\n}\n",
       },
       gate: 'if (!((currentUser.permissions).includes("ops.manage"))) throw new ForbiddenError("Forbidden: currentUser.permissions.contains(permissions.manage)");',
-      before: [
-        "await crates.getById(cmd.id);",
-        "tx.insert(schema.auditRecordsOf.Warehouse.Crate)",
-        "await crates.delete(o.id);",
-      ],
+      before: ["await crates.getById(cmd.id);", "await crates.delete(o.id);"],
     },
   },
   dotnet: {

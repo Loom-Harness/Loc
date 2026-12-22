@@ -25,7 +25,6 @@ export const UNDOCUMENTED_CODES: readonly string[] = [
   "loom.applier-impure",
   "loom.applier-impure-call",
   "loom.audit-history-ungated",
-  "loom.audited-backend-unsupported",
   "loom.auth-missing-client-id",
   "loom.auth-no-user-block",
   "loom.auth-ui-misplaced",

@@ -95,7 +95,7 @@ describe(".NET in-process event dispatch emission", () => {
     // pipeline, so ExecutionContextBehavior has already opened its frame.
     const src = `context Fulfillment {
   aggregate Order { customerId: string  status: string  total: int }
-  aggregate Shipment {
+  aggregate Shipment is changeAudited {
     orderRef: Order id
     status: string
     operation markTracked() { status := "Tracked" }

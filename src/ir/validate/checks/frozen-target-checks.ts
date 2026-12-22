@@ -869,7 +869,16 @@ export function validateFrozenTargets(
   const backends = new Set(backendPlatformNames());
   // A frozen backend emits neither the routes `routes` wrote nor the
   // handlers `handlers` wrote, so neither is judged on it.
-  const frozenSys: SystemIR = { ...sys, apis: sys.apis.map(withScaffoldedApiDerived) };
+  // A check that reads the whole system sees the same lowered view as its
+  // context does (which audit tables exist, and in which schemas).
+  const frozenSys: SystemIR = {
+    ...sys,
+    apis: sys.apis.map(withScaffoldedApiDerived),
+    subdomains: sys.subdomains.map((s) => ({
+      ...s,
+      contexts: s.contexts.map(withChangeAuditAsAudited),
+    })),
+  };
   for (const d of sys.deployables) {
     // A frontend inherits its target backend's `moduleNames` but renders no
     // handler body: its backend half is judged on the host that serves it.

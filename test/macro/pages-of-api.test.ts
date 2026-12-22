@@ -118,7 +118,7 @@ describe("pages(of: [Api])", () => {
 describe("pages(of: [Api]) over an audited aggregate with handlers", () => {
   const audited = system(PAGES)
     .replace("context Ordering has handlers {", "context Ordering has handlers {")
-    .replace("aggregate Order has crud {", "aggregate Order audited has crud {");
+    .replace("aggregate Order has crud {", "aggregate Order is changeAudited, has crud {");
 
   it("reads the history through the api's route to Get<Agg>History", async () => {
     const { model } = await parseString(audited);

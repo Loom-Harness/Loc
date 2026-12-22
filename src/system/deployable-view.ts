@@ -75,6 +75,14 @@ export function systemForEmission<
   if (!isFrozen(d)) return sys;
   const contexts = sys.subdomains.flatMap((s) => s.contexts);
   let changed = false;
+  const subdomains = sys.subdomains.map((s) => {
+    const lowered = s.contexts.map((c) => {
+      const view = withChangeAuditAsAudited(c);
+      changed ||= view !== c;
+      return view;
+    });
+    return { ...s, contexts: lowered };
+  });
   const apis = sys.apis.map((api) => {
     const skipped = scaffoldedQueryRoutes(api, contexts);
     const kept =
@@ -84,5 +92,5 @@ export function systemForEmission<
     changed = true;
     return derived;
   });
-  return changed ? { ...sys, apis } : sys;
+  return changed ? { ...sys, apis, subdomains } : sys;
 }

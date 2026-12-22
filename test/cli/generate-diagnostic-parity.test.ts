@@ -39,7 +39,7 @@ function run(args: string[]): { stderr: string; status: number } {
 }
 
 /** A model that generates CLEANLY but is not diagnostic-free — the exact case
- *  the defect hid.  `audited` on a private operation raises an AST-layer
+ *  the defect hid.  `when` on a private operation raises an AST-layer
  *  (phase ④) warning, and filtering on `status` with no `index:` raises the
  *  advisory phase-⑦ `loom.index-suggestion`. */
 const WARNED = `
@@ -47,10 +47,10 @@ system Shop {
   subdomain D {
     context Orders {
       enum OrderStatus { Open Closed }
-      aggregate Order is changeAudited, has crud {
+      aggregate Order has crud {
         code: string
         status: OrderStatus
-        private operation quiet() { code := code }
+        private operation quiet() when code == "x" { code := code }
       }
       criterion OrdersOpen of Order = this.status == OrderStatus.Open
     }
@@ -83,7 +83,7 @@ describe("generate system / parse diagnostic parity", () => {
 
     // The warnings are actually there to be dropped (a vacuous pass would
     // otherwise compare two empty strings).
-    expect(parsed.stderr).toContain("'audited' has no effect on private operation 'quiet'");
+    expect(parsed.stderr).toContain("'when' on private operation 'quiet'");
     expect(parsed.stderr).toContain("Suggestions (");
 
     // …and `generate` reports exactly what `parse` reports.
