@@ -99,7 +99,7 @@ export function partMemberKey(part: string, member: string): string {
  *  the row (`salary`, `this.salary`), a `let` that carries one, and a member
  *  read off a contained part (`reviews.map(r => r.note)`), keyed
  *  `<Part>.<member>` (`partMemberKey`). */
-function maskedReadsOf(
+export function maskedReadsOf(
   e: ExprIR | undefined,
   masked: ReadonlySet<string>,
   taintedLets: ReadonlyMap<string, readonly string[]> = new Map(),
@@ -168,7 +168,7 @@ function partMaskPredicates(agg: MaskSource): Map<string, ExprIR> {
 /** The full read-mask table of an aggregate: its own masked members plus
  *  every contained part's (`partMemberKey`) — what a read predicate, an event
  *  payload or a `derived` is checked against. */
-function allMaskPredicates(agg: MaskSource): Map<string, ExprIR> {
+export function allMaskPredicates(agg: MaskSource): Map<string, ExprIR> {
   return new Map([...partMaskPredicates(agg), ...maskedReadPredicates(agg)]);
 }
 

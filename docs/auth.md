@@ -1425,7 +1425,7 @@ Phase ⑥ computes that once (`src/ir/enrich/mask-taint.ts`), and each sink eith
 | an event that declares its own `mask unless` field, carried by a channel bound to a broker (`channelSource`) | warned — `loom.field-mask-event-broker`: published in the clear; the deployable that reads the channel applies its own rules. Delivery inside one deployable is unaffected |
 | a `unique (…)` key over a masked field | refused unless the create requires the mask predicate — `loom.field-mask-unique-oracle` (a 409 answers whether a guessed value exists) |
 | a query-time projection's `join` | the mask applies at the source: for a caller the predicate refuses, every `select` that reads the field (alone or inside an expression) is `null`.  A mask on a joined aggregate's contained part is refused — `loom.field-mask-projection-source` |
-| a query-time projection's `from` source | refused — `loom.field-mask-projection-source` |
+| a query-time projection's `from` source | admitted while the projection reads no masked member (`select`, `where`, `group by`, a `join` reference, an aggregation argument, a `derived` that reads one, a helper `function` or the whole row); any such read is `loom.field-mask-projection-source`, naming the field.  A mask on a contained part refuses the source, and the frozen backends refuse a masked source |
 <!-- gate: `test/fixtures/corpus/field-mask.ddd` -->
 
 Every inherited gate is the mask predicate alone.  It reads only `currentUser`
@@ -1506,7 +1506,7 @@ on another field has the same shape:
 | `loom.field-mask-not-current-user` | the predicate references the row / a param, not just `currentUser` |
 | `loom.field-mask-principal-without-auth` | the predicate reads `currentUser` but the hosting deployable has no auth (no `auth: required` + `user {}`) — there is no principal to evaluate it against, so the field could only ever read as null; the mask-side sibling of `loom.guard-principal-without-auth` |
 | `loom.field-mask-unsupported` | no backend deployable hosts the context, so no read projection emits the redaction |
-| `loom.field-mask-projection-source` | a masked aggregate is a query-time `projection`'s `from` source, or a joined aggregate's contained part carries a mask — neither is read-masked, so it would leak |
+| `loom.field-mask-projection-source` | a query-time `projection` reads a masked member of its `from` source, or a source or joined aggregate's contained part carries a mask — neither is read-masked, so it would leak |
 | `loom.field-mask-event-channel` | an event a `channel` carries reads a masked value in its payload |
 | `loom.field-mask-event-broker` (warning) | a broker-bound channel carries an event that declares its own `mask unless` field |
 | `loom.field-mask-unique-oracle` | a `unique` key includes a masked field and the create does not require the mask predicate |
