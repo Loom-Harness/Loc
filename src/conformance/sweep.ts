@@ -233,7 +233,7 @@ class Sweep {
   /** Route → the fields of its body that were sent a minted text. */
   private readonly plainTexts = new Map<string, Set<string>>();
   /** File key → the upload's answer and the marker inside it. */
-  private readonly files = new Map<string, { ref: FileRef; text: string }>();
+  private readonly files = new Map<string, { ref: FileRef; text: string; by: string }>();
   /** Route → where in its body a file goes. */
   private readonly fileFields = new Map<string, Set<string>>();
   /** `<route> <pointer>` → the file uploaded for the row being seeded. */
@@ -282,7 +282,7 @@ class Sweep {
       await this.seedRegistry(side, seeders[side]);
       if (seeders[side].length > 0) await this.seed(side, seeders[side]);
     }
-    if (this.files.size > 0 && !this.idPool("A").file("")) {
+    if (this.files.size > 0 && this.idPool("A").filesOf("").length === 0) {
       this.undecided.add("an uploaded file: no row names one, so none is asked for");
     }
     await this.fillEmptyTables();
@@ -497,7 +497,7 @@ class Sweep {
         const ref = a.status >= 200 && a.status < 300 ? fileRef(a.body) : undefined;
         if (!ref) continue;
         this.reached.add(`POST ${path}`);
-        this.files.set(ref.key, { ref, text });
+        this.files.set(ref.key, { ref, text, by: caller.name });
         // The answer says where the file is read back, whether or not the
         // document lists the route.
         const back = ref.url.replace(ref.key, "{key}");
@@ -892,7 +892,9 @@ class Sweep {
     }
   }
 
-  /** A row the caller wrote now names a row of another tenant. */
+  /** A row the caller wrote now names a row of another tenant, or a file he
+   *  may not read: a download scoped by the row that names the file would then
+   *  open it to him. */
   private judgeReferences(
     c: Change,
     caller: SweepCaller,
@@ -905,18 +907,50 @@ class Sweep {
       if (column === "id") continue;
       for (const m of new Set(this.valuesIn(value))) {
         if (old.has(m)) continue;
-        const file = this.files.has(m);
-        const target = this.cells.get(m)?.find((x) => file || x.column === "id");
+        const file = this.files.get(m);
+        if (file) {
+          const why = file.by === caller.name ? undefined : this.closedTo(caller, m);
+          if (!why) continue;
+          this.report({
+            rule: "reference",
+            side: "write",
+            route,
+            subject: `${table.owner}.${fieldOf(column)}`,
+            message: `${caller.name} stored a reference to a file of ${why} — ${where}`,
+          });
+          continue;
+        }
+        const target = this.cells.get(m)?.find((x) => x.column === "id");
         if (target?.table.ownership !== "tenant" || !this.foreign(caller, target)) continue;
         this.report({
           rule: "reference",
           side: "write",
           route,
           subject: `${table.owner}.${fieldOf(column)}`,
-          message: `${caller.name} stored a reference to a ${file ? "file of a " : ""}${target.table.owner} of tenant ${target.owner} — ${where}`,
+          message: `${caller.name} stored a reference to a ${target.table.owner} of tenant ${target.owner} — ${where}`,
         });
       }
     }
+  }
+
+  /** The row that closes file `key` to `caller`, as the rows were before his
+   *  write; `undefined` when one he may read names it. */
+  private closedTo(caller: SweepCaller, key: string): string | undefined {
+    const cells: Cell[] = [];
+    for (const [name, rows] of this.state) {
+      for (const [id, row] of rows) {
+        const table = this.factsOf(name, row);
+        for (const [column, v] of table ? Object.entries(row) : []) {
+          if (!this.fileKeysIn(v).includes(key)) continue;
+          cells.push({ table: table!, row, owner: this.owners.get(rowRef(name, id)), column });
+        }
+      }
+    }
+    const refusals = cells.map((c) => this.refusal(caller, c));
+    const masked = refusals.findIndex((r) => r?.rule === "mask");
+    if (cells.length === 0 || (masked < 0 && refusals.includes(undefined))) return undefined;
+    const at = Math.max(masked, 0);
+    return `a ${cells[at]!.table.owner}.${fieldOf(cells[at]!.column)}, ${refusals[at]!.why}`;
   }
 
   /** Keep one finding per key; one that shows a value says more than one that
@@ -1062,7 +1096,7 @@ class Sweep {
           ...(body !== undefined ? { body, headers: { "content-type": "application/json" } } : {}),
         };
         // Minted values differ on every pass; the ids decide whether it is new.
-        const shape = `${full} ${(requestText(req).match(UUID) ?? []).join()} ${path}`;
+        const shape = `${full} ${(requestText(req).match(UUID) ?? []).join()} ${this.fileKeysIn(body).join()} ${path}`;
         if (seen.has(shape)) continue;
         seen.add(shape);
         out.push(req);
@@ -1189,8 +1223,10 @@ class Sweep {
     if (takesFile(s)) {
       const fields = this.fileFields.get(at.route) ?? new Set<string>();
       this.fileFields.set(at.route, fields.add(at.pointer));
-      const stored = this.files.get(ids.file(at.name) ?? "")?.ref;
-      const ref = this.fresh.get(`${at.route} ${at.pointer}`) ?? stored;
+      const stored = ids.filesOf(at.name);
+      const ref =
+        this.fresh.get(`${at.route} ${at.pointer}`) ??
+        (stored.length > 0 ? this.files.get(pick(stored))?.ref : undefined);
       if (ref) return ref;
     }
     const type = Array.isArray(s.type) ? (s.type as string[]).find((t) => t !== "null") : s.type;
@@ -1320,8 +1356,10 @@ class Sweep {
       return byTable.get(h) ?? byTable.get(plural(h));
     };
     return {
-      file: (hint) =>
-        ([...files].find(([at]) => at.endsWith(`.${snake(hint)}`)) ?? [...files][0])?.[1][0],
+      filesOf: (hint) =>
+        (
+          ([...files].find(([at]) => at.endsWith(`.${snake(hint)}`)) ?? [...files][0])?.[1] ?? []
+        ).slice(0, MAX_FILES),
       has: (hint) => exactly(hint) !== undefined,
       named: (hint) => {
         const exact = exactly(hint);
@@ -1402,8 +1440,9 @@ function closest(statuses: ReadonlySet<number>): Unreached {
 }
 
 interface IdPool {
-  /** The key of a stored file, one of a column called `hint` first. */
-  file(hint: string): string | undefined;
+  /** Keys of stored files, those of a column called `hint` if there is one:
+   *  each creator's newest first, so not all are the caller's own. */
+  filesOf(hint: string): readonly string[];
   /** A table is called `hint`. */
   has(hint: string): boolean;
   /** Row ids for a parameter called `hint`; every table's when no table

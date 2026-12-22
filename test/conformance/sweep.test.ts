@@ -78,6 +78,7 @@ type FileLeak =
   | "download open to every tenant"
   | "download open to the masked"
   | "foreign key accepted"
+  | "masked key accepted"
   | "no upload"
   | "upload not kept";
 
@@ -89,7 +90,7 @@ const KEYS = {
 
 /** `POST /files`, `GET /files/{key}` and `POST /emps`, with no database. */
 function fakeFiles(leak?: FileLeak, keyOf = KEYS.uuid): SweepHost {
-  const files = new Map<string, { text: string; tenant: string }>();
+  const files = new Map<string, { text: string; tenant: string; by: unknown }>();
   const emps = new Map<string, Row>();
   const string = { type: "string" };
   const file = {
@@ -113,7 +114,7 @@ function fakeFiles(leak?: FileLeak, keyOf = KEYS.uuid): SweepHost {
       if (req.file !== undefined) {
         if (leak === "no upload") return json(404);
         const key = keyOf(files.size);
-        files.set(key, { text: req.file, tenant });
+        files.set(key, { text: req.file, tenant, by: caller.claims.id });
         return json(201, { url: `/files/${key}`, key, contentType: "text/plain", size: 12 });
       }
       if (req.method === "GET") {
@@ -125,10 +126,16 @@ function fakeFiles(leak?: FileLeak, keyOf = KEYS.uuid): SweepHost {
         return masked ? json(403) : { status: 200, headers: {}, body: f.text };
       }
       const { scan } = req.body as { scan: { key: string } };
-      const owner = files.get(scan.key)?.tenant;
-      if (owner !== undefined && owner !== tenant && leak !== "foreign key accepted") {
-        return json(422);
-      }
+      const file = files.get(scan.key);
+      const named = [...emps.values()].some((e) => (e.scan as typeof scan)?.key === scan.key);
+      const foreign = file && file.tenant !== tenant && leak !== "foreign key accepted";
+      const masked =
+        named &&
+        file?.tenant === tenant &&
+        file.by !== caller.claims.id &&
+        caller.claims.role !== "hr" &&
+        leak !== "masked key accepted";
+      if (foreign || masked) return json(422);
       const id = `0000000${emps.size % 10}-0000-4000-8000-${String(emps.size).padStart(12, "0")}`;
       emps.set(id, { id, tenant_id: tenant, scan: leak === "upload not kept" ? null : scan });
       return json(201, { id });
@@ -377,6 +384,7 @@ describe("the attack sweep", () => {
     ["download open to every tenant", ["tenancy read Emp GET /files/{key}"]],
     ["download open to the masked", ["mask read Emp.scan GET /files/{key}"]],
     ["foreign key accepted", ["reference write Emp.scan POST /emps"]],
+    ["masked key accepted", ["reference write Emp.scan POST /emps"]],
   ];
   for (const [form, keyOf] of Object.entries(KEYS)) {
     for (const [leak, keys] of FILE_PLANTS) {
