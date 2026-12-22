@@ -438,6 +438,10 @@ function tsClassify(label: string): ReadKind | undefined {
     ].includes(l)
   )
     return "root";
+  // A read port's `admits<Agg>` (`<context>/read-port.ts`): the save of another
+  // database's context asks whether the caller may read the rows, so it carries
+  // the full read scope, like a by-id read.
+  if (/^admits\w+$/.test(l)) return "root";
   if (["getbyid", "getbyidforwrite", "findbyidforwrite"].includes(l)) return "commandLoad";
   return undefined;
 }
