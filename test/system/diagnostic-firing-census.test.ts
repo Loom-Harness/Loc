@@ -6317,6 +6317,13 @@ system TpcUnique {
   // typed as `unknown`, every operand validator suppressed on `unknown`, and
   // `.amount` reached the emitters verbatim — so `invariant m.amount > 0` was
   // a business rule that can never fire (python/elixir compile it happily).
+  "loom.unknown-method": `
+system UnknownMethod {
+  subdomain S { context C {
+    aggregate Task has crud { title: string }
+    domainService Svc { operation f(t: Task) { t.zuk() } }
+  } }
+}`,
   "loom.unknown-primitive-member": `
 system S {
   subdomain Sub { context C has handlers {
