@@ -232,9 +232,9 @@ Rules:
   [`page-metamodel.md`](page-metamodel.md) §5.1.
 - Aggregates, events, repositories, projections, workflows, handlers and
   policies stay inside a context.
-- Cross-context aggregate references are **not** changed by this
-  feature.  Today's rule applies: `X id` only resolves to an
-  aggregate in the same context.
+- A reference to another context's aggregate is written qualified
+  (`Context.Name id`); a bare `X id` names the enclosing context's
+  aggregate.
 - Workspace-level uniqueness: root-level VO / enum names, system
   names, and context names must each be unique across the whole
   project.  A context-local VO / enum that shadows a root-level one
