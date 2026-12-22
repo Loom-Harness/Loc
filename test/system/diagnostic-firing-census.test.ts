@@ -1236,6 +1236,14 @@ system OptRefColl {
   "loom.collection-mutation-element-type": orderOps("operation p() { tags += 1 }"),
   "loom.collection-mutation-non-collection": orderOps('operation p() { name += "x" }'),
 
+  // A command's result is kept to answer a repeat of the request.
+  "loom.command-sensitive-result": `
+context C {
+  aggregate P { ssn: string sensitive(pii) }
+  repository Ps for P { }
+  command Look { p: P id }
+  commandHandler look(cmd: Look): P { let x = Ps.getById(cmd.p)  return x }
+}`,
   // A criterion that shadows an enum case of the same name, so `status == Open`
   // compares the enum against the criterion's BOOLEAN.  The hint half of
   // `loom.compare-type-mismatch` (finding F13) — the bare mismatch text is the
@@ -4472,6 +4480,10 @@ system S {
   } }
 }`,
   // A repository verb on a name no repository declares.
+  // A base read the base reader cannot serve: a second step beside the read.
+  "loom.repository-base-read": repoOnly(`    abstract aggregate Party { name: string }
+    aggregate Customer extends Party { email: string }
+    queryHandler Both(): Party paged { let a = Customer.all()  let r = Party.all()  return r }`),
   "loom.repository-unknown": repoOnly(`    aggregate Order has crud { code: string }
     workflow w { create(id: Order id) { let o = Orderz.get(id) } }`),
   "loom.requirement-parent-cycle": requirements(
