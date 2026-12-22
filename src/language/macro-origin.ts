@@ -10,6 +10,7 @@
 // macro provenance at lowering never requires an `ir/` → `macros/` import.
 // ---------------------------------------------------------------------------
 
+import type { AstNode } from "langium";
 import type { MacroCall } from "./generated/ast.js";
 
 /** Hidden property on every macro-emitted AST node — the expander sets it
@@ -60,4 +61,13 @@ export function macroCallSiteOf(node: unknown): OriginToken | undefined {
     token = originOf(token.callNode);
   }
   return undefined;
+}
+
+/** Does the model's author answer for the declaration `node` — written in
+ *  source, or emitted by a macro they invoked?  The toolchain's own splices (a
+ *  built-in library, a record derived from the model) carry neither source text
+ *  nor an origin.  A rule about which names a declaration may take asks this:
+ *  macro output is source the author can `unfold`, so it takes the same rules. */
+export function isAuthorsDeclaration(node: AstNode): boolean {
+  return node.$cstNode !== undefined || originOf(node) !== undefined;
 }
