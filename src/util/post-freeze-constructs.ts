@@ -200,6 +200,9 @@ export type PostFreezeConstruct =
   /** A broadcast event of a row-ruled source: a browser receives only its
    *  name and source id (`src/ir/plan/row-ruled-events.ts`). */
   | "realtime:rowRuledNotice@channel"
+  /** A default on a stored event's field: a logged payload lacking the field
+   *  reads it on replay (`src/ir/plan/stored-events.ts`). */
+  | "default:storedEvent@replay"
   /** `mask unless` on a folded projection's column: the projection's rows are
    *  redacted where they leave (`projectionRowMasks`,
    *  `src/ir/plan/mask-points.ts`). */
@@ -250,6 +253,7 @@ export const POST_FREEZE_CONSTRUCTS: readonly PostFreezeConstruct[] = [
   "key:ignoringTenant@unique",
   "param:inputOnly@create",
   "realtime:rowRuledNotice@channel",
+  "default:storedEvent@replay",
   "mask:projectionRow@projection",
 ];
 
