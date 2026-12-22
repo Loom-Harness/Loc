@@ -306,7 +306,7 @@ export const SITES = {
 
 /** Hand every expression a body holds, sub-expressions included, to `visit`,
  *  with the census site it sits on. */
-export function forEachBodyExpr(body: Body, visit: (e: ExprIR, site: string) => void): void {
+function forEachBodyExpr(body: Body, visit: (e: ExprIR, site: string) => void): void {
   const at = (e: ExprIR): void => visit(e, body.site);
   switch (body.form) {
     case "expr":
