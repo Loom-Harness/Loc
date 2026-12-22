@@ -71,6 +71,16 @@
           "unauthorized": 403,
           "authorized": 403
         }
+      },
+      {
+        "label": "mask read gate — a read ordered by a masked field is refused",
+        "method": "GET",
+        "path": "/api/ranking?grade=1",
+        "arms": {
+          "anonymous": null,
+          "unauthorized": 403,
+          "authorized": 403
+        }
       }
     ],
     "arms": {

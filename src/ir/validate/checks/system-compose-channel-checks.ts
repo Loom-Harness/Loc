@@ -178,7 +178,7 @@ export function validateChannelWiring(sys: SystemIR, diags: LoomDiagnostic[]): v
     const listedChannels = new Set(
       [...listed].map((n) => csByName.get(n)?.channelName).filter((n): n is string => !!n),
     );
-    const relayed = relayedChannels(sys, dep);
+    const relayed = relayedEvents(sys, dep);
     const at = { source: `${sys.name}/${dep.name}`, origin: dep.origin };
 
     // 2. A listed channel the deployable neither reads nor publishes.
@@ -188,8 +188,8 @@ export function validateChannelWiring(sys: SystemIR, diags: LoomDiagnostic[]): v
       const owner = channelOwner.get(cs.channelName);
       if (!owner) continue; // unresolved channel name — AST/linker reports it
       // Hosting the channel's context is the publishing side.
-      if (hosted.has(owner.ctxName) || owner.carries.some((e) => consumed.has(e))) continue;
-      if (relayed.has(cs.channelName)) continue;
+      if (hosted.has(owner.ctxName)) continue;
+      if (owner.carries.some((e) => consumed.has(e) || relayed.has(e))) continue;
       diags.push({
         ...at,
         severity: "error",
@@ -287,20 +287,17 @@ export function validateChannelWiring(sys: SystemIR, diags: LoomDiagnostic[]): v
   }
 }
 
-/** The channels `dep`'s uis' targets relay to browsers: a ui `on <channel>.<Event>`
- *  handler makes the deployable serving it a reader of that channel. */
-function relayedChannels(sys: SystemIR, dep: DeployableIR): Set<string> {
+/** The events the browsers of `dep` listen to: those of the uis it serves
+ *  itself or relays to (a frontend that targets it). */
+function relayedEvents(sys: SystemIR, dep: DeployableIR): Set<string> {
   const out = new Set<string>();
   for (const front of sys.deployables) {
     if (front !== dep && front.targetName !== dep.name) continue;
     const uiNames =
       front.hostedUiNames.length > 0 ? front.hostedUiNames : front.uiName ? [front.uiName] : [];
-    for (const uiName of uiNames) {
-      const ui = sys.uis.find((u) => u.name === uiName);
-      if (!ui) continue;
-      const consumed = new Set((ui.notifications ?? []).map((n) => n.paramName));
-      for (const p of ui.channelParams ?? []) if (consumed.has(p.name)) out.add(p.channelName);
-    }
+    for (const uiName of uiNames)
+      for (const n of sys.uis.find((u) => u.name === uiName)?.notifications ?? [])
+        out.add(n.eventType);
   }
   return out;
 }
@@ -312,7 +309,7 @@ function relayedChannels(sys: SystemIR, dep: DeployableIR): Set<string> {
 // by hosting the channel's owning context (today's single-hop wire) or by
 // wiring a `channelSource` binding for it (the broker relay, M-T4.4 redis
 // bindings).  A UI whose target does neither can't legally be served the
-// events, so the `on <channel>.<Event>` handlers would silently receive
+// events, so the `on <Context>.<Event>` handlers would silently receive
 // nothing — error rather than drop.
 //
 // This is the frontend-relay half `validateChannelWiring` explicitly defers
@@ -323,10 +320,11 @@ export function validateRelayTargetNotSubscribed(sys: SystemIR, diags: LoomDiagn
   const byName = new Map(sys.deployables.map((d) => [d.name, d]));
   // channel name -> owning context (channels are context members; bare names
   // are system-unique per the channelSource resolution rule).
-  const channelOwner = new Map<string, string>();
-  for (const m of sys.subdomains)
-    for (const c of m.contexts)
-      for (const ch of c.channels ?? []) channelOwner.set(ch.name, c.name);
+  const channelByName = new Map(
+    sys.subdomains
+      .flatMap((m) => m.contexts.flatMap((c) => c.channels ?? []))
+      .map((ch) => [ch.name, ch]),
+  );
   const csByName = new Map((sys.channelSources ?? []).map((cs) => [cs.name, cs]));
 
   for (const d of sys.deployables) {
@@ -334,33 +332,29 @@ export function validateRelayTargetNotSubscribed(sys: SystemIR, diags: LoomDiagn
     for (const uiName of uiNames) {
       const ui = sys.uis.find((u) => u.name === uiName);
       if (!ui) continue;
-      // Only channels the ui actually consumes via an `on <chan>.<Event>`
-      // handler impose the relay obligation — a bare `channel` param that no
-      // handler reads routes nothing.
-      const consumed = new Set((ui.notifications ?? []).map((n) => n.paramName));
-      const subscribed = (ui.channelParams ?? []).filter((p) => consumed.has(p.name));
-      if (subscribed.length === 0) continue;
+      // Each listened event must reach the relay.
+      if ((ui.notifications ?? []).length === 0) continue;
       // The relay is the target backend (a `static` frontend), or the
       // deployable itself when a backend hosts its own ui (dotnet/phoenix).
       const relay = (d.targetName ? byName.get(d.targetName) : undefined) ?? d;
       const relayHosts = new Set(relay.contextNames);
-      const relayBinds = new Set<string>();
+      const relayed = new Set<string>();
       for (const csName of relay.channelSourceNames ?? []) {
         const cs = csByName.get(csName);
-        if (cs) relayBinds.add(cs.channelName);
+        const channel = cs && channelByName.get(cs.channelName);
+        for (const ev of channel?.carries ?? []) relayed.add(ev);
       }
-      for (const p of subscribed) {
-        const owner = channelOwner.get(p.channelName) ?? p.contextName;
-        if (relayHosts.has(owner) || relayBinds.has(p.channelName)) continue;
+      for (const n of ui.notifications ?? []) {
+        const owner = n.contextName;
+        if (relayHosts.has(owner) || relayed.has(n.eventType)) continue;
         diags.push({
           severity: "error",
           code: "loom.relay-target-not-subscribed",
           message: diagMessage("loom.relay-target-not-subscribed", {
             name: d.name,
             uiName,
-            channelName: p.channelName,
+            eventType: n.eventType,
             owner,
-            pName: p.name,
             relayName: relay.name,
           }),
           source: d.name,
