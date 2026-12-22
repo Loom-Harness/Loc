@@ -47,6 +47,7 @@ import {
   mikroRefAdmissionLines,
   refAdmissionHelper,
 } from "../ref-admission.js";
+import { renderTsType } from "../render-expr.js";
 import { deserializeField } from "../repository-document-builder.js";
 import { hydrateRootExpr } from "../repository-find-builder.js";
 import { hydrateEntityExpr } from "../repository-find-hydrate.js";
@@ -101,7 +102,6 @@ import {
   mikroFindOneOptions,
   mikroOrderBy,
   mikroOrderTerms,
-  tsParamType,
   usesRawFragment,
 } from "./mikroorm-shared.js";
 
@@ -616,7 +616,7 @@ export function mikroRetrievalMethod(
   pool: readonly EnrichedAggregateIR[] = [],
 ): string {
   const methodName = `run${N.type(r.name)}`;
-  const baseParams = r.params.map((p) => `${N.binding(p.name)}: ${tsParamType(p.type)}`);
+  const baseParams = r.params.map((p) => `${N.binding(p.name)}: ${renderTsType(p.type)}`);
   // The method's own names — its call-site `page` and every local the body
   // declares — step aside for a same-named retrieval param.
   const L = pagedLocalNames(
@@ -818,7 +818,7 @@ export function renderMikroRepository(
     // see).  That mismatch — not any missing accessor — is what
     // `MIKROORM_SUBSET` was really describing when it refused the shape.
     const usesUser = findUsesCurrentUser(f);
-    const baseParams = f.params.map((p) => `${N.binding(p.name)}: ${tsParamType(p.type)}`);
+    const baseParams = f.params.map((p) => `${N.binding(p.name)}: ${renderTsType(p.type)}`);
     const params = (usesUser ? [...baseParams, `currentUser: ${TT.User}`] : baseParams).join(", ");
     // The aggregate's scope applies by itself (schema filters); this read's
     // `ignoring` clause switches off the named ones.

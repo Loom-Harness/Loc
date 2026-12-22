@@ -583,7 +583,7 @@ function documentFindMethod(
 ): string {
   const tableName = N.stem(plural(agg.name));
   const usesUser = findUsesCurrentUser(find);
-  const baseParams = find.params.map((p) => `${N.binding(p.name)}: ${tsParamType(p.type)}`);
+  const baseParams = find.params.map((p) => `${N.binding(p.name)}: ${renderTsType(p.type)}`);
   const params = (usesUser ? [...baseParams, `currentUser: ${TT.User}`] : baseParams).join(", ");
   const pred = findPredicate(agg, find, ctx);
   const isArray = find.returnType.kind === "array";
@@ -870,28 +870,3 @@ const DOCUMENT_FIELD: DocumentTable = {
   optional: (inner, ctx) => `${docFieldType(inner, ctx)} | null`,
   list: (element, ctx) => `${renderElementAt("documentField", DOCUMENT_FIELD, element, ctx)}[]`,
 };
-
-export function tsParamType(t: TypeIR): string {
-  // A collection keeps its element type (`string[]`, `Ids.XId[]`); the shared
-  // TS type renderer owns the element mapping.
-  if (t.kind === "array") return renderTsType(t);
-  if (t.kind === "id") return `${TT.Ids}.${t.targetName}Id`;
-  if (t.kind === "enum") return t.name;
-  if (t.kind === "primitive") {
-    switch (t.name) {
-      case "int":
-      case "long":
-      case "decimal":
-        return "number";
-      case "money":
-        return TT.Decimal;
-      case "bool":
-        return "boolean";
-      case "datetime":
-        return "Date";
-      default:
-        return "string";
-    }
-  }
-  return "string";
-}

@@ -28,7 +28,7 @@ import {
 import { eventLogRunMethods } from "./in-memory-run.js";
 import { aggregateModule, authModule, barrel, NODE_MODULES, obsModule } from "./layout.js";
 import { ownHandle } from "./own-handle.js";
-import { renderTsExpr } from "./render-expr.js";
+import { renderTsExpr, renderTsType } from "./render-expr.js";
 import {
   blobGetByIdLines,
   deserializeField,
@@ -39,7 +39,6 @@ import {
   PAGED_TAIL_PARAMS,
   pagedReturnType,
   serializeField,
-  tsParamType,
 } from "./repository-document-builder.js";
 import {
   aggregateHasStreamScope,
@@ -423,7 +422,7 @@ function eventSourcedFindMethod(
         : scope
   })`;
   const usesUser = findUsesCurrentUser(find);
-  const baseParams = find.params.map((p) => `${N.binding(p.name)}: ${tsParamType(p.type)}`);
+  const baseParams = find.params.map((p) => `${N.binding(p.name)}: ${renderTsType(p.type)}`);
   const params = (usesUser ? [...baseParams, `currentUser: ${TT.User}`] : baseParams).join(", ");
   const pred = findPredicate(agg, find, ctx);
   const isArray = find.returnType.kind === "array";

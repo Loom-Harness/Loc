@@ -25,12 +25,8 @@ import { lines } from "../../util/code-builder.js";
 import { renderHonoStoreLogCall } from "../_obs/render-hono.js";
 import { DOMAIN_NAMES } from "../_symbols/plan.js";
 import { findParamBindings, pagedLocalNames } from "./paged-locals.js";
-import { renderTsExpr } from "./render-expr.js";
-import {
-  aggregateRetrievals,
-  inMemoryFieldCompare,
-  tsParamType,
-} from "./repository-document-builder.js";
+import { renderTsExpr, renderTsType } from "./render-expr.js";
+import { aggregateRetrievals, inMemoryFieldCompare } from "./repository-document-builder.js";
 
 const N = DOMAIN_NAMES.ts;
 
@@ -70,7 +66,7 @@ export function inMemoryRunMethod(
   const methodName = `run${N.type(retrieval.name)}`;
   const L = runLocals(retrieval.params);
   const params = [
-    ...retrieval.params.map((p) => `${N.binding(p.name)}: ${tsParamType(p.type)}`),
+    ...retrieval.params.map((p) => `${N.binding(p.name)}: ${renderTsType(p.type)}`),
     `${L.page}?: { offset?: number; limit?: number }`,
   ].join(", ");
   const conds = [opts.capability, renderTsExpr(retrieval.where, { thisName: "x" })]

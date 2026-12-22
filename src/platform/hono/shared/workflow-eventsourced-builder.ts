@@ -2,8 +2,7 @@ import { jsGlobal } from "../../../generator/_imports/ts.js";
 import { DOMAIN_NAMES } from "../../../generator/_symbols/plan.js";
 import { tsTodayCalendarDate } from "../../../generator/typescript/codec-spelling.js";
 import { eventRowClassOf } from "../../../generator/typescript/emit/mikroorm.js";
-import { renderTsExpr } from "../../../generator/typescript/render-expr.js";
-import { tsParamType } from "../../../generator/typescript/repository-document-builder.js";
+import { renderTsExpr, renderTsType } from "../../../generator/typescript/render-expr.js";
 import {
   eventToDataFn,
   rowToEventFn,
@@ -79,7 +78,7 @@ function initialValueFor(t: TypeIR, ctx: EnrichedBoundedContextIR): string {
     case "array":
       return "[]";
     case "id":
-      return `"" as ${tsParamType(z.type)}`;
+      return `"" as ${renderTsType(z.type)}`;
     default:
       return `""`;
   }
@@ -192,7 +191,7 @@ export function emitWorkflowFoldHelpers(
   for (const f of wf.stateFields ?? []) {
     const opt = f.optional || f.type.kind === "optional";
     out.push(
-      `  ${f.name}${opt ? "?" : ""}: ${tsParamType(f.type.kind === "optional" ? f.type.inner : f.type)};`,
+      `  ${f.name}${opt ? "?" : ""}: ${renderTsType(f.type.kind === "optional" ? f.type.inner : f.type)};`,
     );
   }
   out.push(`};`);
@@ -217,7 +216,7 @@ export function emitWorkflowFoldHelpers(
     .filter((f) => !(f.optional || f.type.kind === "optional"))
     .map((f) =>
       f.name === corr
-        ? `${f.name}: key as ${tsParamType(f.type)}`
+        ? `${f.name}: key as ${renderTsType(f.type)}`
         : `${f.name}: ${initialValueFor(f.type, ctx)}`,
     );
   out.push(`function fold${T}(key: string, events: Events.DomainEvent[]): ${T}State {`);
