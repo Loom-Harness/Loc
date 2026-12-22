@@ -34,7 +34,8 @@ import { lowerFirst } from "../../../util/naming.js";
 import { FIND_ABSENT_DETAIL } from "../../../util/repository-contract.js";
 import { ROW_VERSION_FIELD } from "../../../util/row-version.js";
 import { blankTsLiterals } from "../../../util/ts-scan.js";
-import { tsImportSlot } from "../../_imports/ts.js";
+import { ref } from "../../_imports/symbol.js";
+import { tsImportSlot, tsNamed } from "../../_imports/ts.js";
 import { DOMAIN_NAMES } from "../../_symbols/plan.js";
 import { joinColumnName } from "../emit.js";
 import { aggregateModule, authModule, barrel, NODE_MODULES, obsModule } from "../layout.js";
@@ -277,6 +278,10 @@ function partForContainment(agg: EnrichedAggregateIR, c: ContainmentIR): EntityP
  *  passthrough.  For a part with no collection field this is byte-identical to a
  *  bare `hydrateEntityExpr` (the override never fires). */
 
+/** A part's row entity.  A reference, so that the import finalizer aliases it in
+ *  a repository that also names a value object `<Part>Row`. */
+const partRow = (part: string): string => ref(tsNamed(barrel("entities"), partRowClassOf(part)));
+
 function mikroHydrateEntity(
   part: EntityPartIR,
   rowVar: string,
@@ -336,7 +341,7 @@ function nestedContainMikroLoads(
   return part.contains.flatMap((nc) => {
     const ncPart = partForContainment(agg, nc);
     if (!ncPart) return [];
-    const ncRow = partRowClassOf(ncPart.name);
+    const ncRow = partRow(ncPart.name);
     const rowsLocal = `${nc.name}Rows`;
     const out = [
       `${indent}const ${rowsLocal} = ${rowsVar}.length === 0 ? [] : await ${emVar}.find(${ncRow}, { parentId: { $in: ${rowsVar}.map((r) => r.id) } }, { orderBy: { parentId: "asc", id: "asc" } });`,
@@ -377,7 +382,7 @@ function containInlineLoadLines(
   return (agg.contains ?? []).flatMap((c) => {
     const part = partForContainment(agg, c);
     if (!part) return [];
-    const prow = partRowClassOf(part.name);
+    const prow = partRow(part.name);
     // A part with its OWN nested containments must materialise its child rows
     // into a local so `nestedContainMikroLoads` can build the `<nc>ByParent`
     // maps the hydrate references; a leaf part keeps the byte-identical inline
@@ -422,7 +427,7 @@ function containMapLoadLines(
   return (agg.contains ?? []).flatMap((c) => {
     const part = partForContainment(agg, c);
     if (!part) return [];
-    const prow = partRowClassOf(part.name);
+    const prow = partRow(part.name);
     const rows = `${c.name}Rows`;
     const map = `${c.name}ByParent`;
     const elemT = c.collection ? `${part.name}[]` : part.name;
@@ -488,7 +493,7 @@ function containSaveLines(
     containments.flatMap((c) => {
       const part = partForContainment(agg, c);
       if (!part) return [];
-      const prow = partRowClassOf(part.name);
+      const prow = partRow(part.name);
       const suffix = depth === 0 ? "" : String(depth);
       const cap = `${N.type(c.name)}${suffix}`;
       const loopVar = `child${suffix}`;
@@ -578,7 +583,7 @@ function containCascade(
   return containments.flatMap((c, i) => {
     const part = partForContainment(agg, c);
     if (!part) return [];
-    const prow = partRowClassOf(part.name);
+    const prow = partRow(part.name);
     if (part.contains.length === 0) {
       return [`${indent}await ${emVar}.nativeDelete(${prow}, { parentId: ${parentIdValue} });`];
     }
