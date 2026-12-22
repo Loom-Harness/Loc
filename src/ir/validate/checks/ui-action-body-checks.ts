@@ -608,7 +608,8 @@ function checkHandleMember(
   const [first, second] = segments;
   if (first === undefined) return false;
   if (ctx.aggByName.has(first) || ctx.projectionNames.has(first)) return false;
-  if (first === "workflows" && (second === undefined || ctx.workflowNames.has(second))) return false;
+  if (first === "workflows" && (second === undefined || ctx.workflowNames.has(second)))
+    return false;
   const bad = first === "workflows" ? (second as string) : first;
   diags.push({
     severity: "error",

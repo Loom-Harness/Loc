@@ -55,10 +55,7 @@ import {
   collectionSuccess,
 } from "../../../../ir/util/api-surface.js";
 import { enumPool, valueObjectPool } from "../../../../ir/util/reachable-types.js";
-import {
-  responseWireFor,
-  valueObjectWire,
-} from "../../../../ir/util/response-wire.js";
+import { responseWireFor, valueObjectWire } from "../../../../ir/util/response-wire.js";
 import { escapeTsIdent } from "../../../../util/naming.js";
 import { ACCESS_REASON_HEADER, ORG_CONTEXT_HEADER } from "../../../../util/principal.js";
 import { resourceEnvUrlVar } from "../../../../util/resource-env.js";
@@ -172,9 +169,11 @@ function declareWireTypes(
     ];
   };
   const visit = (t: TypeIR): void => {
-    if (t.kind === "array") return visit(t.element);
-    if (t.kind === "optional") return visit(t.inner);
-    if (t.kind === "primitive" && t.name === "money") {
+    if (t.kind === "array") {
+      visit(t.element);
+    } else if (t.kind === "optional") {
+      visit(t.inner);
+    } else if (t.kind === "primitive" && t.name === "money") {
       declare("moneySchema", () => [
         `const moneySchema = z.union([z.string(), z.number()]).transform((v) => new Decimal(v));`,
       ]);

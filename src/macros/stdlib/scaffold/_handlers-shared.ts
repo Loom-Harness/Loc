@@ -721,7 +721,9 @@ export function instanceReadTargets(
 ): readonly { readonly workflow: Workflow; readonly key: Property }[] {
   const out: { workflow: Workflow; key: Property }[] = [];
   for (const workflow of (ctx.members ?? []).filter(isWorkflow)) {
-    const ids = workflow.members.filter(isProperty).filter((p) => p.type && isCorrelationCandidate(p));
+    const ids = workflow.members
+      .filter(isProperty)
+      .filter((p) => p.type && isCorrelationCandidate(p));
     if (ids.length === 1) out.push({ workflow, key: ids[0]! });
   }
   return out;
