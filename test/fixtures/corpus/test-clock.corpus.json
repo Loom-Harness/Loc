@@ -4,6 +4,9 @@
   "backends": [
     "node"
   ],
+  "deployables": [
+    "api"
+  ],
   "note": "`advance` renders on the live targets only (`stmt:advance@e2e`); a frozen backend refuses it with `loom.target-frozen-unsupported`.",
   "frozenRefused": [
     "dotnet",
