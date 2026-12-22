@@ -1759,6 +1759,22 @@ system S {
     }
   }
 }`,
+  // A service calls an operation whose `requires` it cannot run.
+  "loom.domain-service-gated-operation": `
+system R {
+  user { id: string  role: string }
+  subdomain S {
+    context C {
+      aggregate Badge {
+        title: string
+        operation rename(title: string) requires currentUser.role == "hr" { title := title }
+      }
+      domainService Renaming {
+        operation retitle(b: Badge, t: string) { b.rename(t) }
+      }
+    }
+  }
+}`,
   // `shareable` with no `tenancy by … of <Registry>` to name grantee orgs by.
   // A principal read inside a stateless domain service.
   "loom.domain-service-no-principal": `
