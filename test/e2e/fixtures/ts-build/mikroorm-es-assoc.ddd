@@ -26,3 +26,8 @@ system Roster {
     serves: CoreApi
 }
 }
+
+language Domain {
+  term Player { plural: Players }
+  term Squad { plural: Squads }
+}

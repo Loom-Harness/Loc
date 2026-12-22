@@ -37,3 +37,8 @@ system VanillaRelationalParts {
     port: 4000
   }
 }
+
+language Domain {
+  term Project { plural: Projects }
+  term Pipeline { plural: Pipelines }
+}

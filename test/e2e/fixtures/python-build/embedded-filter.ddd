@@ -50,3 +50,8 @@ system EmbFilter {
     auth: required
   }
 }
+
+language Domain {
+  term Cart { plural: Carts }
+  term LineItem { plural: LineItems }
+}

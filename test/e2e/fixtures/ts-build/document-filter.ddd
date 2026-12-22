@@ -41,3 +41,9 @@ system DocumentFilter {
     port: 4000
   }
 }
+
+language Domain {
+  term Cart { plural: Carts }
+  term Wishlist { plural: Wishlists }
+  term WishItem { plural: WishItems }
+}

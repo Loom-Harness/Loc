@@ -44,3 +44,10 @@ system DapperPartsRefs {
     port: 8080
   }
 }
+
+language Domain {
+  term Tag { plural: Tags }
+  term Order { plural: Orders }
+  term LineItem { plural: LineItems }
+  term ShipInfo { plural: ShipInfos }
+}

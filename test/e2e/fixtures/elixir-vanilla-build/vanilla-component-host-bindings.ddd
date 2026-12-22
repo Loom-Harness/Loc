@@ -110,3 +110,9 @@ system ComponentHostBindings {
     port: 4000
   }
 }
+
+language Domain {
+  term Customer { plural: Customers }
+  term ByName { plural: ByNames }
+  term Signup { plural: Signups }
+}

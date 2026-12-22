@@ -25,3 +25,7 @@ system IfLetPlacement {
   resource st { for: Shop, kind: state, use: primary }
   deployable d { platform: node, contexts: [Shop], dataSources: [st], serves: A, port: 4000 }
 }
+
+language Domain {
+  term Order { plural: Orders }
+}

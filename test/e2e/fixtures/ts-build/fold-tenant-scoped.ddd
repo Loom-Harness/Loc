@@ -86,3 +86,13 @@ system FoldTenancy {
     tenant: user.tenantId
   }
 }
+
+language Domain {
+  term Acct { plural: Accts }
+  term Ledger { plural: Ledgers }
+  term Plan { plural: Plans }
+  term topUp { plural: topUps }
+  term Totals { plural: Totalses }
+  term Bookings { plural: Bookingses }
+  term Org { plural: Orgs }
+}

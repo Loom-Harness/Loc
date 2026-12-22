@@ -50,3 +50,7 @@ system SignOutUi {
     auth: ui
   }
 }
+
+language Domain {
+  term Customer { plural: Customers }
+}
