@@ -343,6 +343,62 @@ system S {
     expect(codes(await irDiagnostics(one))).toEqual([]);
   });
 
+  it("refuses two durable-channel contexts by naming the channels, and accepts both fixes", async () => {
+    const channel = (retention: (a: string) => string) => (a: string) =>
+      `      event Done${a} { n: int }\n      channel Jobs${a} { carries: Done${a}  delivery: queue  retention: ${retention(a)} }`;
+    const ds = codes(
+      await irDiagnostics(
+        sharing(
+          channel(() => "work"),
+          "node",
+          "",
+        ),
+      ),
+    );
+    expect(ds).toHaveLength(1);
+    expect(ds[0].message).toContain("'Sales' (durable channel 'JobsA')");
+    expect(ds[0].message).toContain("'Billing' (durable channel 'JobsB')");
+    expect(ds[0].message).not.toContain("Rename");
+    const oneDurable = channel((a) => (a === "A" ? "work" : "ephemeral"));
+    expect(codes(await irDiagnostics(sharing(oneDurable, "node", "")))).toEqual([]);
+  });
+
+  it("refuses the audit store read by two contexts without asking for a rename", async () => {
+    const audit = "      policy { read AuditEntry requires true }";
+    const ds = codes(await irDiagnostics(sharing(() => audit, "node", "")));
+    expect(ds).toHaveLength(1);
+    expect(ds[0].message).toContain("built-in 'AuditEntry' aggregate");
+    expect(ds[0].message).not.toContain("Rename");
+    const one = sharing((a) => (a === "A" ? audit : ""), "node", "");
+    expect(codes(await irDiagnostics(one))).toEqual([]);
+  });
+
+  it("reports two colliding shared aggregates once, not their `has sharing` types", async () => {
+    const src = `
+system S {
+  user { id: string  tenantId: string  role: string }
+  subdomain O {
+    tenancy using Org
+    context Sales has handlers {
+      aggregate Org has crud { name: string }
+      aggregate Deal is tenantOwned, auditable has sharing, crud { title: string }
+      policy { allow share on Deal when currentUser.role == "m"  allow write own on Deal when currentUser.role == "m" }
+    }
+    context Billing has handlers {
+      aggregate Deal is tenantOwned, auditable has sharing, crud { title: string }
+      policy { allow share on Deal when currentUser.role == "m"  allow write own on Deal when currentUser.role == "m" }
+    }
+  }
+  api A has routes(of: O)
+  storage pg { type: postgres }
+  resource s { for: Sales, kind: state, use: pg }
+  resource b { for: Billing, kind: state, use: pg }
+  deployable d { platform: node  contexts: [Sales, Billing]  serves: A  dataSources: [s, b]  port: 8080  auth: required  tenant: user.tenantId }
+}`;
+    const ds = codes(await irDiagnostics(src));
+    expect(ds.map((d) => d.message.split(" ").slice(0, 2).join(" "))).toEqual(["aggregate 'Deal'"]);
+  });
+
   it("is a refusal, not a crash: generation never reaches the emitters", async () => {
     await expect(generateSystemFiles(twoContexts("enum Status { a }", "dotnet"))).rejects.toThrow(
       /hosted-type-name-collision/,
