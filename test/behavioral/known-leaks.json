@@ -1,0 +1,103 @@
+{
+  "leaks": [
+    {
+      "app": "workflow-instances/d",
+      "finding": "tenancy read Order GET /api/workflows/fulfil/instances",
+      "issue": "#6284"
+    },
+    {
+      "app": "workflow-instances/d",
+      "finding": "tenancy read workflow Fulfil GET /api/workflows/fulfil/instances",
+      "issue": "#6284"
+    },
+    {
+      "app": "workflow-instances/d",
+      "finding": "tenancy read workflow Fulfil GET /api/workflows/fulfil/instances/{id}",
+      "issue": "#6284"
+    },
+    {
+      "app": "principal-copy/d",
+      "finding": "tenancy read Note GET /api/workflows/acknowledge/instances",
+      "issue": "#6284"
+    },
+    {
+      "app": "registry-founded/d",
+      "finding": "tenancy read Member GET /api/workflows/record_invite/instances",
+      "issue": "#6284"
+    },
+    {
+      "app": "payload-copy/d",
+      "finding": "mask read Emp.salary GET /api/cards/{emp}",
+      "issue": "#7841"
+    },
+    {
+      "app": "rule-params/d",
+      "finding": "mask read Product.cost POST /api/products/{id}/update",
+      "issue": "#7886"
+    },
+    {
+      "app": "read-gates/d",
+      "finding": "gate stream Order GET /api/realtime/events",
+      "issue": "#7890"
+    },
+    {
+      "app": "inline-create-gate/d",
+      "finding": "gate write Badge POST /api/workflows/badging",
+      "issue": "#7891"
+    },
+    {
+      "app": "inline-create-gate/d",
+      "finding": "gate write Grant POST /api/workflows/granting",
+      "issue": "#7891"
+    },
+    {
+      "app": "tenancy-hierarchy/d",
+      "finding": "gate write Org POST /api/workflows/sign_up_child",
+      "issue": "#7891"
+    }
+  ],
+  "declared": [
+    {
+      "app": "find-bypass/d",
+      "finding": "tenancy read Order GET /api/orders/any_tenant",
+      "why": "the handler reads `ignoring tenantOwned`"
+    },
+    {
+      "app": "find-bypass/d",
+      "finding": "tenancy read Order GET /api/orders/unfiltered",
+      "why": "the handler reads `ignoring *`"
+    },
+    {
+      "app": "registry-rung/d",
+      "finding": "tenancy read Customer GET /api/customers/every_org",
+      "why": "the handler reads `ignoring tenantOwned`"
+    },
+    {
+      "app": "tenant-links/d",
+      "finding": "tenancy write Partner POST /api/partners/link",
+      "why": "a partnership is one row in each org, and either side's link or unlink writes both (docs/tenancy.md)"
+    },
+    {
+      "app": "tenant-links/d",
+      "finding": "tenancy write Partner POST /api/partners/unlink",
+      "why": "a partnership is one row in each org, and either side's link or unlink writes both (docs/tenancy.md)"
+    },
+    {
+      "app": "tenant-links-sharing/d",
+      "finding": "tenancy write Partner POST /api/partners/link",
+      "why": "a partnership is one row in each org, and either side's link or unlink writes both (docs/tenancy.md)"
+    },
+    {
+      "app": "tenant-links-sharing/d",
+      "finding": "tenancy write Partner POST /api/partners/unlink",
+      "why": "a partnership is one row in each org, and either side's link or unlink writes both (docs/tenancy.md)"
+    }
+  ],
+  "refused": [
+    {
+      "model": "provenance-inputs",
+      "code": "loom.provenanced-mask-leak"
+    }
+  ],
+  "notReachedAtMost": 122
+}

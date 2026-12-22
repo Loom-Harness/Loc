@@ -1,0 +1,33 @@
+// A provenanced field computed from a masked one: the lineage lists its inputs (#6416).
+system LeakLineage {
+  roles { hr staff }
+  user { id: guid  tenantId: string  role: string }
+
+  subdomain Core {
+    tenancy using Org
+    context Work has handlers {
+      aggregate Org has crud { name: string }
+      policy { write Org requires currentUser.role == hr }
+      aggregate Emp is tenantOwned has crud {
+        name: string
+        salary: int mask unless currentUser.role == hr
+        cost: int provenanced managed = 0
+        operation estimate(months: int) { cost := salary + months }
+      }
+    }
+  }
+  api WorkApi has routes(of: Core) {
+
+  }
+  storage pg { type: postgres }
+  resource state { for: Work, kind: state, use: pg }
+  deployable d {
+    platform: node
+    contexts: [Work]
+    dataSources: [state]
+    serves: WorkApi
+    port: 4000
+    auth: required
+    tenant: user.tenantId
+  }
+}
