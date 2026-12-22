@@ -32,6 +32,7 @@ import { validateElixirMatchStatements } from "./checks/elixir-match-stmt-checks
 import { validateEntityPartParams } from "./checks/entity-part-param-checks.js";
 import {
   validateApplierMaskSources,
+  validateEventDefaults,
   validateEventStreamReads,
 } from "./checks/event-stream-checks.js";
 import { validateExistsQuantifiers } from "./checks/exists-checks.js";
@@ -43,7 +44,12 @@ import { validateHostedTypeNames } from "./checks/hosted-type-name-checks.js";
 import { validateIfStatementPlacement } from "./checks/if-stmt-checks.js";
 import { validateIndexSuggestions } from "./checks/index-suggestion-checks.js";
 import { validateLoopGateImplication } from "./checks/loop-gate-implication-checks.js";
-import { validateBrokerEventMasks, validateMaskSinks } from "./checks/mask-sink-checks.js";
+import {
+  validateBrokerEventMasks,
+  validateExposedFields,
+  validateMaskSinks,
+  validateStateMasks,
+} from "./checks/mask-sink-checks.js";
 import { validateMemberResolution } from "./checks/member-resolution-checks.js";
 import {
   validateMigrationDataSteps,
@@ -81,6 +87,7 @@ import { validateResponseRecords } from "./checks/response-record-checks.js";
 import { validateSavePreconditions } from "./checks/save-precondition-checks.js";
 import { validateSensitiveFlow } from "./checks/sensitive-flow-checks.js";
 import {
+  validateSensitiveCommandResults,
   validateSensitiveServed,
   validateSensitivityCatalogue,
 } from "./checks/sensitivity-checks.js";
@@ -200,6 +207,7 @@ import { validateWithOrg } from "./checks/with-org-checks.js";
 import {
   validateEventChannelAmbiguous,
   validateHandlerCollectionLets,
+  validateHandlerCreateCalls,
   validateHandlerInlineRepoCalls,
   validateWorkflows,
 } from "./checks/workflow-checks.js";
@@ -455,6 +463,7 @@ export function validateLoomModel(
     validateUnknownRepositoryReads(c, diags);
     validateHistoryReads(c, diags);
     validateEventStreamReads(c, diags);
+    validateEventDefaults(c, diags);
     validateSnapshotCalls(c, diags);
     validateApplierMaskSources(c, diags);
     validatePersistedTableCollisions(c, diags);
@@ -504,6 +513,7 @@ export function validateLoomModel(
     // `validateWorkflows`).
     validateHandlerInlineRepoCalls(c, diags);
     validateHandlerCollectionLets(c, diags);
+    validateHandlerCreateCalls(c, diags);
     validateOptionalBindings(c, diags);
     // Ruling D1: a reactor's gates are evaluated against the system principal;
     // warn on one it can never satisfy.
@@ -537,6 +547,8 @@ export function validateLoomModel(
       systemOfContext.get(c)?.subdomains.flatMap((sd) => sd.contexts),
     );
     validateMaskSinks(c, diags);
+    validateStateMasks(c, diags);
+    validateExposedFields(c, diags);
     validateSensitiveFlow(c, diags);
     validateAuditedOperationSupport(c, diags, backendPlatformsByContext.get(c.name) ?? new Set());
   }
@@ -566,6 +578,7 @@ export function validateLoomModel(
   // nothing else — the response DTO serves the value in cleartext.  Say so at
   // the declaration until the wire masking lands (M-T3.8 phases 2-4).
   validateSensitiveServed(loom, diags);
+  validateSensitiveCommandResults(loom, diags);
   validateSensitivityCatalogue(loom, diags);
   // Explicit transport bindings (unfoldable-api-derivation.md, Layer 4): every
   // `route ... -> Context.Handler` target must resolve.  Whole-model (routes are

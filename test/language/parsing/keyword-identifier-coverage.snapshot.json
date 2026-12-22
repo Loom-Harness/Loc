@@ -783,6 +783,15 @@
     "stateField"
   ],
   "expect": [],
+  "exposed": [
+    "fieldName",
+    "lValue",
+    "memberAccess",
+    "migrationField",
+    "nameRef",
+    "paramName",
+    "stateField"
+  ],
   "extends": [
     "fieldName",
     "fieldNameAfterField",

@@ -104,14 +104,16 @@ describe("node — one stamp helper pair per aggregate", () => {
       'import {\n  stampInsertTicket,\n  stampUpdateTicket,\n} from "../platform/audit-stamp";',
     );
     expect(ticketRepo).toMatch(
-      /\.values\(stampInsertTicket\(\{[\s\S]*?rowVersion: 1 \}, aggregate\)\)/,
+      /\.values\(aggregate\._applyInsertStamps\(stampInsertTicket\(\{[\s\S]*?rowVersion: 1 \}, aggregate\)\)\)/,
     );
     expect(ticketRepo).toMatch(
-      /\.set\(stampUpdateTicket\(\{[\s\S]*?rowVersion: expected \+ 1 \}\)\)/,
+      /\.set\(aggregate\._applyUpdateStamps\(stampUpdateTicket\(\{[\s\S]*?rowVersion: expected \+ 1 \}\)\)\)/,
     );
 
     const noteRepo = find(files, /\/note\.repository\.ts$/);
-    expect(noteRepo).toMatch(/\.values\(stampInsertNote\(\{[\s\S]*?rowVersion: 1 \}\)\)/);
+    expect(noteRepo).toMatch(
+      /\.values\(aggregate\._applyInsertStamps\(stampInsertNote\(\{[\s\S]*?rowVersion: 1 \}\)\)\)/,
+    );
   });
 
   it("the mikroorm adapter calls the same per-aggregate helpers", async () => {
@@ -120,10 +122,10 @@ describe("node — one stamp helper pair per aggregate", () => {
     );
     const ticketRepo = find(files, /\/ticket\.repository\.ts$/);
     expect(ticketRepo).toMatch(
-      /em\.insert\(TicketRow, stampInsertTicket\([\s\S]*?, aggregate\)\);/,
+      /em\.insert\(TicketRow, aggregate\._applyInsertStamps\(stampInsertTicket\([\s\S]*?, aggregate\)\)\);/,
     );
     expect(find(files, /\/note\.repository\.ts$/)).toMatch(
-      /em\.insert\(NoteRow, stampInsertNote\([\s\S]*?rowVersion: 1 \}\)\);/,
+      /em\.insert\(NoteRow, aggregate\._applyInsertStamps\(stampInsertNote\([\s\S]*?rowVersion: 1 \}\)\)\);/,
     );
   });
 });

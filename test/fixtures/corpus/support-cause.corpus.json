@@ -86,9 +86,9 @@
       "why": "the bare `null` literals of the membership's erase operation (`email := null`) and invite precondition (`email != null`): the pass types them never?, the IR's untyped null literal carries the string placeholder"
     },
     "unknown{no-rule}": {
-      "n": 5,
-      "why": "the `page: { offset, limit }` object literal of the fan-out's paged repository read, and the four rows of the seed dataset: the pass has no rule for either",
-      "issue": "#5931"
+      "n": 4,
+      "why": "the 4 seed rows: the pass has no rule for a seed row",
+      "issue": "#6425"
     }
   }
 }

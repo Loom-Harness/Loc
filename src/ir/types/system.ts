@@ -323,6 +323,9 @@ export interface TenancyIR {
   bindings?: { membership?: string; partnership?: string };
   /** The `membership using M(inviteTtl: N)` days, when the entry writes one. */
   inviteTtlDays?: number;
+  /** The `membership using M(founderRole: R)` role, when the entry writes one:
+   *  founding an org with an `owner` invites them in this role. */
+  founderRole?: string;
 }
 
 /** End-to-end test that targets a running deployable. */

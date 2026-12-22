@@ -120,6 +120,9 @@ export async function run() {
     void send(createShipping(dying), "POST", "/api/workflows/place_order", { code: "C1" }, place);
     for (let i = 0; i < 200 && (await ordersCoded("C1")) === 0; i += 1) await sleep(10);
     const beforeRetry = await ordersCoded("C1");
+    // The dead process still holds the caller's own key; its claim lapses
+    // (\`IDEMPOTENCY_CLAIM_MS\`), which this expires without waiting it out.
+    await shippingDb.query("update shipping_svc.__idempotency_key set locked_until = now() - interval '1 second' where status is null");
     const retried = await send(createShipping(shippingHandle), "POST", "/api/workflows/place_order", { code: "C1" }, place);
     const shipments = (await shippingDb.query("select status from shipping.shipments where order_code = 'C1'")).rows;
     check("crash-once: a create that died between its call and its commit, retried with its key, holds one order",
