@@ -51,13 +51,13 @@ system QuerySend {
       // own, so a 403 here is the producer's.
       query SecretFor { product: Catalog.Product id }
       queryHandler SecretForHandler(q: SecretFor): Quote {
-        let p = send Catalog.ManagerInfo { product: q.product }
+        let p = send Catalog.ManagerInfo { id: q.product }
         return Quote { name: p.name, price: p.price }
       }
 
       command Peek { product: Catalog.Product id }
       commandHandler PeekHandler(cmd: Peek): Order id {
-        let p = send Catalog.ManagerInfo { product: cmd.product }
+        let p = send Catalog.ManagerInfo { id: cmd.product }
         let o = Order.create(ref: "peeked", product: cmd.product, note: p.name)
         return o.id
       }
@@ -82,14 +82,15 @@ system QuerySend {
         let p = Product.get(q.product)
         return ProductView { name: p.name, price: p.price }
       }
-      published query ManagerInfo { product: Product id }
-      queryHandler ManagerInfoHandler(q: ManagerInfo): ProductView requires currentUser.role == manager {
-        let p = Product.get(q.product)
+      published query ManagerInfo { id: Product id }
+      queryHandler ManagerInfo(q: ManagerInfo): ProductView requires currentUser.role == manager {
+        let p = Product.get(q.id)
         return ProductView { name: p.name, price: p.price }
       }
     }
   }
   api ShopApi has routes(of: Shop) {
+    route GET "/catalog/manager/{id}" -> Catalog.ManagerInfo
     route GET "/sales/cost/{product}" -> Sales.CostForHandler
     route GET "/sales/quote/{product}" -> Sales.QuoteForHandler
     route GET "/sales/secret/{product}" -> Sales.SecretForHandler
@@ -99,7 +100,7 @@ system QuerySend {
   storage primary { type: postgres }
   resource salesState { for: Sales, kind: state, use: primary }
   resource catalogState { for: Catalog, kind: state, use: primary }
-  deployable shop {
+  deployable d {
     platform: __PLATFORM__
     contexts: [Sales, Catalog]
     dataSources: [salesState, catalogState]
@@ -108,7 +109,7 @@ system QuerySend {
     auth: required
   }
 
-  test e2e "a sent query answers the producer's read and keeps its mask" against shop {
+  test e2e "a sent query answers the producer's read and keeps its mask" against d {
     let p = api.products.create({ name: "Tea", price: 7, cost: 3 })
     let q = api.sales.quoteForHandler({ product: p.id })
     expect(q.name).toBe("Tea")
@@ -122,18 +123,32 @@ system QuerySend {
     expect(api.orders.getById(o).note).toBe("Tea")
   }
 
-  test e2e "a workflow sends a query the same way" against shop {
+  test e2e "a workflow sends a query the same way" against d {
     let p = api.products.create({ name: "Tea", price: 7, cost: 3 })
     let before = api.orders.all().total
     api.stock.run({ product: p.id, ref: "w-1" })
     expect(api.orders.all().total).toBe(before + 1)
   }
 
-  test e2e "the producer's requires refuses a send as it refuses the route" against shop {
+  test e2e "the producer's requires refuses a send as it refuses the route" against d {
     let p = api.products.create({ name: "Tea", price: 7, cost: 3 })
+    expect(api.catalog.managerInfo({ id: p.id })).toThrow(403)
     let before = api.orders.all().total
     expect(api.sales.secretForHandler({ product: p.id })).toThrow(403)
     expect(api.sales.peekHandler({ product: p.id })).toThrow(403)
     expect(api.orders.all().total).toBe(before)
+  }
+
+  test e2e "the aggregates' own routes serve beside the sends" against d {
+    let p = api.products.create({ name: "Mug", price: 9, cost: 4 })
+    api.products.update(p, { name: "Cup" })
+    expect(api.products.getById(p).name).toBe("Cup")
+    let o = api.orders.create({ ref: "o-2", product: p.id, note: "n" })
+    api.orders.update(o, { note: "m" })
+    expect(api.orders.getById(o).note).toBe("m")
+    api.orders.destroy(o)
+    let q = api.products.create({ name: "Spare", price: 1, cost: 1 })
+    api.products.destroy(q)
+    expect(api.products.all().total).toBeGreaterThanOrEqual(1)
   }
 }
