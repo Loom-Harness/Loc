@@ -87,6 +87,7 @@ import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { handlerReadAggregates } from "../../src/ir/enrich/policy-read-gates.js";
+import { withoutBaseReadRoutes } from "../../src/ir/plan/base-reads.js";
 import { contextOperations } from "../../src/ir/plan/repo-polymorphic.js";
 import { routeContext, routeHandler } from "../../src/ir/plan/route-handler.js";
 import {
@@ -390,8 +391,9 @@ function surfacesOf(model: LoomModel): Surfaces {
     // Explicit handlers reach HTTP only through an `api { route … }` binding —
     // the route IS the reachability proof, exactly as `visibility === "public"`
     // is for an aggregate operation.
-    for (const api of sys.apis) {
-      for (const route of api.routes) {
+    for (const written of sys.apis) {
+      // A base read's route is the base reader's, listed with the derived reads.
+      for (const route of withoutBaseReadRoutes(written, [...ctxByName.values()]).routes) {
         const ctx = ctxByName.get(routeContext(route));
         if (!ctx || !served.has(ctx.name)) continue;
         const aggs = new Map(ctx.aggregates.map((a) => [a.name, a]));
@@ -412,11 +414,21 @@ function surfacesOf(model: LoomModel): Surfaces {
           if (reads.some(isAuthzFilter)) gates.push("policy");
           if (reads.some(isTenancyFilter)) gates.push("tenancy");
         }
+        // `routes(of:)` writes a built-in's list read as a handler, which carries
+        // the same stamped `false`.
+        const ungatedBuiltin = handler.statements.some(
+          (s) =>
+            s.kind === "requires" &&
+            isAlwaysDenyGate(s.expr) &&
+            !!s.readGateOf &&
+            !!aggs.get(s.readGateOf)?.builtin,
+        );
         add(
           "explicitHandler",
           route.method.toUpperCase(),
           `${API_BASE_PATH}${route.path.startsWith("/") ? "" : "/"}${route.path}`,
           gates,
+          ungatedBuiltin,
         );
       }
     }
@@ -720,6 +732,12 @@ describe("authz gate census — every emitted gate has a refused caller or a pin
       for (const s of gated) if (s.ungatedBuiltin) seen.push(s.key);
     }
     expect(seen.sort()).toEqual([
+      "explicitHandler GET /api/access",
+      "explicitHandler GET /api/access_records",
+      "explicitHandler GET /api/audit/trail",
+      "explicitHandler GET /api/audit_entries",
+      "explicitHandler GET /api/dead_letters",
+      "explicitHandler GET /api/ops/stuck",
       "find GET /api/access_records",
       "find GET /api/audit_entries",
       "find GET /api/dead_letters",
