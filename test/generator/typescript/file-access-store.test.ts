@@ -43,6 +43,7 @@ interface User {
   operatingOrg: string;
   role: string;
   isSystem?: boolean;
+  causedBy?: string;
 }
 interface Ref {
   key: string;
@@ -63,7 +64,17 @@ const rows = new Map<string, Doc>();
 /** The orgs a row is readable by — its own, plus any it was shared with. */
 const readers = new Map<string, string[]>();
 
+/** Stands in for the candidate query: the ids of rows whose text holds the key. */
+const db = {
+  execute: async (pattern: string) => ({
+    rows: [...rows.values()]
+      .filter((r) => JSON.stringify(r).includes(pattern.slice(1, -1)))
+      .map((r) => ({ id: r.id })),
+  }),
+};
 class DocRepository {
+  readonly db = db;
+  readonly events = {};
   async findById(id: string): Promise<Doc | null> {
     const orgs = readers.get(id) ?? [];
     return orgs.includes(current?.operatingOrg ?? "") ? (rows.get(id) ?? null) : null;
@@ -118,14 +129,6 @@ async function load(): Promise<Store> {
   return module.exports as unknown as Store;
 }
 
-/** Stands in for the candidate query: the ids of rows whose text holds the key. */
-const db = {
-  execute: async (pattern: string) => ({
-    rows: [...rows.values()]
-      .filter((r) => JSON.stringify(r).includes(pattern.slice(1, -1)))
-      .map((r) => ({ id: r.id })),
-  }),
-};
 const download = (as: User, key: string) => {
   current = as;
   return store.downloadFile(db, {}, key);
@@ -188,12 +191,29 @@ describe("node file store", () => {
     expect(await download(bo, scan)).toBeNull();
   });
 
-  it("takes a new key only from the writer's tenant, and only of a stored object", async () => {
+  it("takes a new key only of a stored object, from the writer's tenant", async () => {
     const key = await upload(ann);
-    await expect(save(gus, "g1", key)).rejects.toThrow("your own organization");
-    await expect(save(ann, "d1", `${key.slice(0, -1)}0`)).rejects.toThrow("your own organization");
-    await save(bo, "d2", key);
+    await expect(save(gus, "g1", key)).rejects.toThrow("one you may read");
+    await expect(save(ann, "d1", `${key.slice(0, -1)}0`)).rejects.toThrow("one you may read");
+    await save(ann, "d2", key);
     expect(rows.get("d2")?.body.key).toBe(key);
+  });
+
+  it("takes an unheld upload only from its uploader", async () => {
+    const key = await upload(ann);
+    await expect(save(bo, "b1", key)).rejects.toThrow("one you may read");
+  });
+
+  it("takes a held file only from a caller who may read it", async () => {
+    const [body, scan, hidden] = [await upload(ann), await upload(ann), await upload(ann)];
+    await save(ann, "d1", body, scan);
+    await save(ann, "d2", hidden);
+    readers.set("d2", []);
+    // The same tenant, refused by the field mask and by the row read.
+    await expect(save(bo, "b1", scan)).rejects.toThrow("one you may read");
+    await expect(save(bo, "b1", hidden)).rejects.toThrow("one you may read");
+    await save(bo, "b1", body);
+    expect(rows.get("b1")?.body.key).toBe(body);
   });
 
   it("keeps a key written before keys named their minter readable and unattachable", async () => {
@@ -203,23 +223,25 @@ describe("node file store", () => {
     readers.set("old", ["acme"]);
     expect(await download(bo, legacy)).toBe("bytes");
     await save(bo, "old", legacy);
-    await expect(save(bo, "new", legacy)).rejects.toThrow("your own organization");
+    await expect(save(bo, "new", legacy)).rejects.toThrow("one you may read");
   });
 
-  it("holds a reactor to its event's tenant, and a save with no caller to none", async () => {
+  it("lets a reactor attach what its event's originator uploaded, in that tenant", async () => {
     const key = await upload(ann);
-    const system = (operatingOrg: string): User => ({
+    const system = (operatingOrg: string, causedBy: string): User => ({
       id: "system",
       operatingOrg,
       role: "",
       isSystem: true,
+      causedBy,
     });
-    await save(system("acme"), "s1", key);
-    expect(rows.get("s1")?.body.key).toBe(key);
-    await expect(save(system("globex"), "s2", key)).rejects.toThrow("your own organization");
+    await expect(save(system("globex", "ann"), "s1", key)).rejects.toThrow("one you may read");
+    await expect(save(system("acme", "bo"), "s2", key)).rejects.toThrow("one you may read");
+    await save(system("acme", "ann"), "s3", key);
+    expect(rows.get("s3")?.body.key).toBe(key);
     current = null;
-    await expect(repo.save({ id: "s3", body: { key }, scan: null })).rejects.toThrow(
-      "your own organization",
+    await expect(repo.save({ id: "s4", body: { key }, scan: null })).rejects.toThrow(
+      "one you may read",
     );
   });
 });

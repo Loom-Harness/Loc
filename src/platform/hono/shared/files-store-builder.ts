@@ -6,13 +6,19 @@
 //     the key, with the `File` field visible under its mask;
 //   - a key no row holds is readable only by its uploader, in the uploader's
 //     tenant;
-//   - a write refuses a key the caller's tenant did not upload, unless the
-//     row already holds it.
+//   - a row newly names a key only if the key is from the writer's tenant and
+//     the writer could download it now; a row keeps the keys it holds.
+//
+// So attach never widens who reads a file: the two go through one question.
 //
 // Ownership is part of the key the server mints, `<tenant>~<uploader>~<uuid>`,
 // each digest taken over the uuid and the id: the key names the stored object,
-// so it cannot be re-labelled, no id shows in it, and two keys cannot be
-// linked to one person.
+// so it cannot be re-labelled, and no id shows in it.  The digests are not
+// secrets: a holder of a key can test an id they already know against it.
+//
+// A system principal (a reactor) uploads nothing: it acts for the event's
+// originator, and reads held files only as the system principal may.  A key no
+// row holds stays its uploader's, so deleting the last holder returns it.
 //
 // Attach is checked on the repository's `save`, the one door every write of an
 // aggregate goes through whatever persistence adapter built the class.
@@ -189,7 +195,9 @@ export function buildFilesStore(o: FilesStoreOptions): string {
   const events = TT.DomainEventDispatcher;
   const user = o.authRequired ? TT.User : "never";
   const tenantOf = o.tenantMember ? `String(user?.${o.tenantMember} ?? "")` : `""`;
-  const idOf = o.principalHasId ? `String(user?.id ?? "")` : `""`;
+  const idOf = o.principalHasId
+    ? `String((user?.isSystem ? user.causedBy : user?.id) ?? "")`
+    : `""`;
 
   const holderBlocks = holders.map(({ agg, ctx, paths }) => {
     const repo = ref(tsNamed(repositoryModule(agg.name), `${agg.name}Repository`));
@@ -221,6 +229,7 @@ export function buildFilesStore(o: FilesStoreOptions): string {
     ].join("\n");
   });
 
+  const handle = o.usingMikro ? "em" : "db";
   const guards = holders.map(({ agg, paths }) => {
     const repo = ref(tsNamed(repositoryModule(agg.name), `${agg.name}Repository`));
     return lines(
@@ -231,7 +240,7 @@ export function buildFilesStore(o: FilesStoreOptions): string {
       `    await assertAttachable(${JSON.stringify(paths)}, this.toWire(aggregate), async () => {`,
       "      const stored = await this.findById(aggregate.id);",
       "      return stored ? this.toWire(stored) : null;",
-      "    });",
+      `    }, (this as unknown as { ${handle}: ${dbType} }).${handle}, (this as unknown as { events: ${events} }).events);`,
       "    return save.apply(this, args);",
       "  };",
       "}",
@@ -297,22 +306,40 @@ export function buildFilesStore(o: FilesStoreOptions): string {
       "  return out;",
       "}",
       "",
-      "/** Refuse a save that brings in a key the writer's tenant did not upload, or",
-      " *  one naming no object.  A key the stored row holds is kept.  A reactor",
-      " *  writes as its event's tenant; a save with no principal has no tenant of",
-      " *  its own, so it can attach only what no tenant uploaded. */",
+      "/** Whether the caller may read `key`: through a row they can read that",
+      " *  shows it, or, while no row holds it, as its uploader. */",
+      `async function mayRead(db: ${dbType}, events: ${events}, key: string): Promise<boolean> {`,
+      "  if (!/^[A-Za-z0-9~-]+$/.test(key)) return false;",
+      ...(o.authRequired ? ["  if (principal() === null) return false;"] : []),
+      "  const pattern = `%${key}%`;",
+      "  let held = false;",
+      "  for (const holder of holders) {",
+      "    for (const id of await holder.candidates(db, pattern)) {",
+      "      held = true;",
+      "      const wire = await holder.visible(db, events, id);",
+      "      if (wire !== null && keysAt(holder.paths, wire).has(key)) return true;",
+      "    }",
+      "  }",
+      "  return !held && mintedFor(key, true);",
+      "}",
+      "",
+      "/** Refuse a save that brings in a key from another tenant, one the writer",
+      " *  may not read, or one naming no object.  A key the stored row holds is",
+      " *  kept. */",
       "async function assertAttachable(",
       "  paths: readonly (readonly string[])[],",
       "  wire: unknown,",
       "  stored: () => Promise<unknown>,",
+      `  db: ${dbType},`,
+      `  events: ${events},`,
       "): Promise<void> {",
       "  const keys = keysAt(paths, wire);",
       "  if (keys.size === 0) return;",
       "  const held = keysAt(paths, await stored());",
       "  for (const key of keys) {",
       "    if (held.has(key)) continue;",
-      `    if (!mintedFor(key, false) || !(await ${get}(key))) {`,
-      '      throw new DomainError("a file must be one uploaded by your own organization");',
+      `    if (!mintedFor(key, false) || !(await mayRead(db, events, key)) || !(await ${get}(key))) {`,
+      '      throw new DomainError("a file must be one you uploaded, or one you may read");',
       "    }",
       "  }",
       "}",
@@ -324,17 +351,7 @@ export function buildFilesStore(o: FilesStoreOptions): string {
       "/** The stored object `key`, for a caller entitled to it; else null, the",
       " *  same answer as for a key that names nothing. */",
       `export async function downloadFile(db: ${dbType}, events: ${events}, key: string) {`,
-      "  if (!/^[A-Za-z0-9~-]+$/.test(key)) return null;",
-      "  const pattern = `%${key}%`;",
-      "  let held = false;",
-      "  for (const holder of holders) {",
-      "    for (const id of await holder.candidates(db, pattern)) {",
-      "      held = true;",
-      "      const wire = await holder.visible(db, events, id);",
-      `      if (wire !== null && keysAt(holder.paths, wire).has(key)) return await ${get}(key);`,
-      "    }",
-      "  }",
-      `  return !held && mintedFor(key, true) ? await ${get}(key) : null;`,
+      `  return (await mayRead(db, events, key)) ? await ${get}(key) : null;`,
       "}",
       "",
       ...guards,
