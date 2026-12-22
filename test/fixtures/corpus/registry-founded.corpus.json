@@ -76,8 +76,8 @@
     },
     "unknown{no-rule}": {
       "n": 6,
-      "why": "the `page: { offset, limit }` object literals of the membership fan-out's and the founding listener's paged registry reads, and the six seed rows: the pass has no rule for either",
-      "issue": "#5931"
+      "why": "the 6 seed rows: the pass has no rule for a seed row",
+      "issue": "#6425"
     }
   }
 }

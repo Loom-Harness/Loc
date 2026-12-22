@@ -92,8 +92,8 @@
   "typing": {
     "unknown{no-rule}": {
       "n": 5,
-      "why": "the five raw seed rows (#6425) and the two `page: { offset, limit }` object literals of the unlink handler's paged reads (#5931): the pass has no rule for either",
-      "issue": "#5931"
+      "why": "the 5 seed rows: the pass has no rule for a seed row",
+      "issue": "#6425"
     },
     "ir-differs": {
       "n": 2,

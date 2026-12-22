@@ -77,8 +77,8 @@
     },
     "unknown{no-rule}": {
       "n": 4,
-      "why": "the `page: { offset, limit }` object literal of the membership fan-out's paged repository read, and the four seed rows: the pass has no rule for either",
-      "issue": "#5931"
+      "why": "the 4 seed rows: the pass has no rule for a seed row",
+      "issue": "#6425"
     }
   }
 }
