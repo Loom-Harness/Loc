@@ -12,6 +12,8 @@ import { didYouMean, type MessageEntry } from "./_shared.js";
 export const segments = ["projection", "query", "read", "paged", "instance"] as const;
 
 export const messages = {
+  "loom.projection-row-ruled-source": (p: { name: unknown; event: unknown }) =>
+    `folded projection '${p.name}' folds '${p.event}', whose source has a row rule: the projection's rows carry no rule, so a user the source excludes would read them. Use a query-time projection (\`from … select\`), which reads under the source's rules.`,
   // A workflow's instance rows, read like a projection's.
   "loom.instance-read-placement": (p: { where: unknown }) =>
     `${p.where} reads a workflow's instances with '<Workflow>.instances()' / '<Workflow>.instance(key)', but an instance read binds only with \`let\` in a queryHandler body. ` +

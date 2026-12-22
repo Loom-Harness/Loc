@@ -450,11 +450,15 @@ export class Elaborator {
         // declared result, so a dropped `T or E` is caught like any other.
         const port = lv.tail.length === 1 ? this.index.find("port", lv.head, lv) : undefined;
         const portOp = port?.operations.find((o) => o.name === member);
+        // So does `<DomainService>.<op>(…)`: neither head is a value, so the
+        // operation is read off its declaration.
+        const service = lv.tail.length === 1 ? this.index.find("service", lv.head, lv) : undefined;
+        const calleeOp = portOp ?? service?.operations.find((o) => o.name === member);
         this.lvalueCallResults.set(
           lv,
-          portOp
-            ? portOp.returnType
-              ? this.resolveType(portOp.returnType, inner)
+          calleeOp
+            ? calleeOp.returnType
+              ? this.resolveType(calleeOp.returnType, inner)
               : Ty.never
             : this.afterSuffixInner(steps[steps.length - 1]!, call, inner),
         );
