@@ -12,7 +12,6 @@
 // no tenant and read unscoped, as a fold over org-less events does
 // (`fold-tenancy.ts`).
 
-import { isStatelessWorkflow } from "../plan/workflow-stateless.js";
 import type { EventIR, SystemIR, WorkflowIR } from "../types/loom-ir.js";
 import { eventOrg } from "../util/tenant-stance.js";
 
@@ -21,7 +20,7 @@ export function workflowInstancesCarryTenant(
   wf: WorkflowIR,
   sys: Pick<SystemIR, "tenancy" | "subdomains">,
 ): boolean {
-  if (!sys.tenancy || isStatelessWorkflow(wf)) return false;
+  if (!sys.tenancy) return false;
   if (wf.creates.some((c) => c.triggerKind === "command")) return true;
   const declared = new Map<string, EventIR>();
   for (const sd of sys.subdomains)
