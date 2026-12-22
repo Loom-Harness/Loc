@@ -19,6 +19,8 @@ const IN_MEMORY_SITES: ReadonlySet<string> = new Set([
   "SeedRowIR.fields",
 ]);
 
+export const CREATE_POSITION_CODE = "loom.workflow-create-position";
+
 export function validateCreatePosition(loom: EnrichedLoomModel, diags: LoomDiagnostic[]): void {
   // Like the lowering backstop behind it, this speaks only when nothing else
   // refused the model: a call refused for its arguments (the record form, an
@@ -37,7 +39,7 @@ export function validateCreatePosition(loom: EnrichedLoomModel, diags: LoomDiagn
       seen.add(key);
       diags.push({
         severity: "error",
-        code: "loom.workflow-create-position",
+        code: CREATE_POSITION_CODE,
         message: diagMessage("loom.workflow-create-position", { aggName: recv.name }),
         source,
         origin: e.origin ?? recv.origin,
