@@ -75,10 +75,10 @@ describe("handlers over a parameterised query-time projection", () => {
     expect(q).toMatch(/note: string\?/);
   });
 
-  it("reads a per-row projection as rows", async () => {
+  it("scaffolds no read for a projection whose route and body read disagree on its shape", async () => {
     const { handlers } = await declared(BASE);
     expect(handlers).not.toContain("GetQualifying");
-    expect(handlers).toContain("ListQualifying");
+    expect(handlers).not.toContain("ListQualifying");
   });
 
   it("scaffolds no read for an array parameter", async () => {
