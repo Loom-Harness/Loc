@@ -175,17 +175,14 @@ export const messages = {
   "loom.relay-target-not-subscribed": (p: {
     name: unknown;
     uiName: unknown;
-    channelName: unknown;
+    eventType: unknown;
     owner: unknown;
-    pName: unknown;
     relayName: unknown;
   }) =>
-    `Deployable '${p.name}': ui '${p.uiName}' subscribes to channel ` +
-    `'${p.channelName}' (context '${p.owner}') via an 'on ${p.pName}.<Event>' handler, ` +
-    `but its relay backend '${p.relayName}' neither hosts '${p.owner}' nor binds the ` +
-    `channel — the SSE relay can't legally serve those events, so the handler receives ` +
-    `nothing. Host '${p.owner}' on '${p.relayName}', or add a channelSource for ` +
-    `'${p.channelName}' to its 'channels:' clause.`,
+    `Deployable '${p.name}': ui '${p.uiName}' listens to '${p.owner}.${p.eventType}', ` +
+    `but its relay backend '${p.relayName}' neither hosts '${p.owner}' nor binds a ` +
+    `channel carrying the event, so the handler receives nothing. Host '${p.owner}' on ` +
+    `'${p.relayName}', or add a channelSource for the channel to its 'channels:' clause.`,
   "loom.event-sourcing-backend-unsupported": (p: { name: unknown }) =>
     `aggregate '${p.name}' is persistedAs: eventLog, but no backend deployable hosts this ` +
     `context, so there is no event-sourced storage emission target. Host the context on a ` +

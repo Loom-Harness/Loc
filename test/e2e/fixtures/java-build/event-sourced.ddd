@@ -40,3 +40,7 @@ system ES {
     port: 8081
   }
 }
+
+language Domain {
+  term Account { plural: Accounts }
+}

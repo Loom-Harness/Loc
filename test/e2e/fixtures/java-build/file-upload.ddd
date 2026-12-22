@@ -31,3 +31,7 @@ system FileUploadSys {
     port: 8080
   }
 }
+
+language Domain {
+  term Doc { plural: Docs }
+}

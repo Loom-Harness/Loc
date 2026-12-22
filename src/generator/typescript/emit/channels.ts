@@ -34,7 +34,7 @@ import {
 } from "../../_channels/bindings.js";
 import { CHANNEL_CONSUMER, CHANNEL_RECONNECT } from "../../_channels/delivery-policy.js";
 import { decodeField, type WireValueObjectFields } from "../../_channels/wire-codec.js";
-import { tsImportSlot } from "../../_imports/ts.js";
+import { jsGlobal, tsImportSlot } from "../../_imports/ts.js";
 import { freshName, TS_RUNTIME } from "../../_symbols/plan.js";
 import { tsEnvelopeInstant } from "../codec-spelling.js";
 import { authModule, barrel, obsModule } from "../layout.js";
@@ -339,7 +339,7 @@ export function renderChannelsModule(
             "    async subscribe(address, _group, handler) {",
             "      let set = handlers.get(address);",
             "      if (!set) {",
-            "        set = new Set();",
+            `        set = new ${jsGlobal("Set")}();`,
             "        handlers.set(address, set);",
             "        await sub.subscribe(address);",
             "      }",
@@ -819,7 +819,7 @@ export function renderChannelsModule(
       "export async function closeChannelTransports(",
       "  transports: Map<string, ChannelTransport>,",
       "): Promise<void> {",
-      "  await Promise.allSettled([...new Set(transports.values())].map((t) => t.close()));",
+      `  await Promise.allSettled([...new ${jsGlobal("Set")}(transports.values())].map((t) => t.close()));`,
       "}",
       "",
       "function transportForAddress(",
@@ -1029,7 +1029,7 @@ export function renderChannelsModule(
       "  }",
       "  return async () => {",
       "    for (const u of unsubs) u();",
-      "    await Promise.allSettled([...new Set(transports.values())].map((t) => t.close()));",
+      `    await Promise.allSettled([...new ${jsGlobal("Set")}(transports.values())].map((t) => t.close()));`,
       "  };",
       "}",
     ) + "\n"

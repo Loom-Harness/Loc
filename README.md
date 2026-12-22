@@ -177,6 +177,12 @@ system Acme {
     expect(read.lines.length).toBe(1)
   }
 }
+
+language Domain {
+  term Order { plural: Orders }
+  term OrderLine { plural: OrderLines }
+  term Product { plural: Products }
+}
 ```
 
 ```bash

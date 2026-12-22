@@ -114,3 +114,8 @@ system ControlFlow {
     port: 4000
   }
 }
+
+language Domain {
+  term Order { plural: Orders }
+  term Customer { plural: Customers }
+}

@@ -935,6 +935,15 @@ underneath it would make Phoenix enforce a rule the other four do not, and would
 fail closed for every principal-less internal caller (a timer, a seed, a saga).
 `delete_<agg>` splits the same way for a workflow `destroy` step.
 
+**A `remove` is different from a create.**  On node, a workflow or reactor body
+that writes `Repo.remove(x)` runs the aggregate's `destroy` gates ahead of the
+delete, a reactor's against the system principal, and `remove` on an aggregate
+with no `destroy` is `loom.workflow-remove-without-destroy`.  A command-started
+workflow `create` also refuses whoever `policy { read X requires … }` refuses
+before it loads an `X`: a leading `requires` that enrichment adds
+(`src/ir/enrich/policy-read-gates.ts`), so node, .NET, Java, Python and Elixir
+render the read gate.  The destroy gate on a `remove` is rendered by node only.
+
 **An event-sourced lifecycle guard: supported on `elixir`, refused on the other
 four.**  Placement decides it, so this is a per-backend fact rather than a
 property of event sourcing.  Phoenix hoists a lifecycle gate to the **context
@@ -1417,7 +1426,7 @@ Phase ⑥ computes that once (`src/ir/enrich/mask-taint.ts`), and each sink eith
 | Sink | What happens |
 | --- | --- |
 | a `derived` that reads a masked field (directly or through another derived) | redacts under the conjunction of the masks it reads — it is on the wire with `maskUnless`, so the masked serializer nulls it |
-| a read whose predicate reads a masked field — a `criterion` behind `getHandler` / a `queryHandler`'s, `commandHandler`'s or workflow `create`'s `<Agg>.find(C)` / `<Agg>.all(C)` / a retrieval, the same reads inside a `reading` domain service the body calls, or a capability `filter` the read runs under | inherits the mask as a leading `requires` (403), evaluated before the query: a 200-or-404 on a guessed value would be an existence oracle.  Several masked fields in one predicate require all their masks (AND); a gate the body already leads with is not repeated |
+| a read whose predicate or `sort:` reads a masked field — a `criterion` behind `getHandler` / a `queryHandler`'s, `commandHandler`'s or workflow `create`'s `<Agg>.find(C)` / `<Agg>.all(C)` / a retrieval, the same reads inside a `reading` domain service the body calls, or a capability `filter` the read runs under | inherits the mask as a leading `requires` (403), evaluated before the query: a 200-or-404 on a guessed value would be an existence oracle, and row order discloses an ordering key the same way.  Several masked fields in one read require all their masks (AND); a gate the body already leads with is not repeated |
 | an operation that writes a caller-supplied value into a masked field (the generic `update` among them) | inherits the mask as a hoisted `requires` (403); on a merge-patch update it runs only when the body carries the masked key |
 | a `create` | not a sink: a new row has no stored value to overwrite |
 | the synthesized `inspect` — what `toString()` / `Inspect`, and so every log line and exception, print | redacts the field as `<redacted>`, like a `sensitive` one |
@@ -1819,6 +1828,24 @@ const ISSUER = process.env.OIDC_ISSUER ?? "https://shop.eu.auth0.com/";
 The realm seeds a `demo` / `demo` user carrying one value per declared `user`
 claim. To sign in to the real provider locally instead, set `OIDC_ISSUER` (and
 `OIDC_CLIENT_ID`) on the backend service.
+
+A system with a role catalogue (`roles { … }`) also gets one verified user per
+role, `demo-role-<role>` (password the same), so every role-gated operation is
+callable out of the box, and lets a new person register. `emailVerified` is
+then read from the realm's own verified flag, so a registered user binds an
+invite only once an admin marks the e-mail verified. Under a tenancy with a
+`membership using` entry, the demo tenant also holds a pending invite per role
+for that user's e-mail; the first sign-in binds it.
+
+```ddd
+roles { admin grants [membersManage]  clerk }
+subdomain Core { tenancy using Org { membership using Member(manage: membersManage) } … }
+```
+
+```json
+// keycloak/realm.json (users), and the matching seed row in `loomDemoTenant`
+{ "username": "demo-role-clerk", "email": "demo-role-clerk@example.com", "emailVerified": true }
+```
 
 **The generated e2e suite mints its own token.** When a backend is
 `auth: required`, every test first asks the bundled realm for a token by

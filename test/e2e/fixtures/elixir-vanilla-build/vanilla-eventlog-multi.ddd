@@ -89,3 +89,8 @@ system Banking {
     port: 4000
   }
 }
+
+language Domain {
+  term Account { plural: Accounts }
+  term Ledger { plural: Ledgers }
+}

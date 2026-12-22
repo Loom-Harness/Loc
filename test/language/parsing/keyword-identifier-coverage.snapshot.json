@@ -1204,6 +1204,16 @@
     "paramName",
     "stateField"
   ],
+  "language": [
+    "fieldName",
+    "fieldNameAfterField",
+    "lValue",
+    "memberAccess",
+    "migrationField",
+    "nameRef",
+    "paramName",
+    "stateField"
+  ],
   "layout": [
     "fieldName",
     "fieldNameAfterField",
@@ -2295,6 +2305,16 @@
     "stateField"
   ],
   "tenant": [
+    "fieldName",
+    "fieldNameAfterField",
+    "lValue",
+    "memberAccess",
+    "migrationField",
+    "nameRef",
+    "paramName",
+    "stateField"
+  ],
+  "term": [
     "fieldName",
     "fieldNameAfterField",
     "lValue",

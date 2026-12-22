@@ -97,6 +97,7 @@ const COMMA_BLOCKS: ReadonlySet<string> = new Set([
   "Page",
   "StateBlock",
   "Requirement",
+  "LanguageTerm",
   "PolicyDecl",
   "Seed",
   "Projection",

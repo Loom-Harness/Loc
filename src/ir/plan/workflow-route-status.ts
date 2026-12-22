@@ -13,8 +13,10 @@
 import type { BoundedContextIR, WorkflowIR } from "../types/loom-ir.js";
 import { workflowCanAnswerNotFound, workflowIsGuarded } from "../types/queries.js";
 import { errorStatuses } from "../util/openapi-errors.js";
+import { walkWorkflowStmtsDeep } from "../util/walk.js";
 import { errorVariantResponse, wireStatusResolver } from "../util/wire-policy.js";
 import { commandCreateEntryResult, commandCreateResult } from "../util/workflow-command-route.js";
+import { callGates } from "./gate-ladder.js";
 import { referencedDeleteAnswer, workflowReachesDelete } from "./referenced-delete.js";
 
 /** The rung resolver every route of `ctx` threads into `errorStatuses`. */
@@ -46,7 +48,10 @@ export function workflowEntryErrorStatuses(wf: WorkflowIR, ctx: BoundedContextIR
 /** Every non-2xx status the workflow's command route declares, ascending and
  *  de-duplicated. */
 export function workflowRouteErrorStatuses(wf: WorkflowIR, ctx: BoundedContextIR): number[] {
-  const base = errorStatuses("workflow", workflowIsGuarded(wf), routeStatusResolver(ctx), {
+  // A `remove` in the body runs the aggregate's destroy gates, so it answers 403
+  // like a `requires` of the body's own.
+  const guarded = workflowIsGuarded(wf) || removeIsGated(wf, ctx);
+  const base = errorStatuses("workflow", guarded, routeStatusResolver(ctx), {
     readsAggregate: workflowCanAnswerNotFound(wf, ctx),
   });
   // A body that sends to a deleting handler answers its still-referenced
@@ -55,4 +60,15 @@ export function workflowRouteErrorStatuses(wf: WorkflowIR, ctx: BoundedContextIR
   return [...new Set([...base, ...referenced, ...workflowEntryErrorStatuses(wf, ctx)])].sort(
     (a, b) => a - b,
   );
+}
+
+/** True when a `remove` of the body carries the aggregate's destroy gate. */
+function removeIsGated(wf: WorkflowIR, ctx: BoundedContextIR): boolean {
+  let gated = false;
+  for (const top of wf.statements) {
+    walkWorkflowStmtsDeep(top, (s) => {
+      if (s.kind === "repo-delete" && callGates(s, ctx, "in-process").length > 0) gated = true;
+    });
+  }
+  return gated;
 }

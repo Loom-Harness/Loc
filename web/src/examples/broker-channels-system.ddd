@@ -123,3 +123,11 @@ system BrokerChannels {
     serves: CatalogApi
   }
 }
+
+language Domain {
+  term Product { plural: Products }
+  term Sighting { plural: Sightings }
+  term Announced { plural: Announceds }
+  term Listed { plural: Listeds }
+  term Logged { plural: Loggeds }
+}

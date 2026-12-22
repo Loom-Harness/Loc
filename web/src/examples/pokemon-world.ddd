@@ -328,3 +328,11 @@ system PokemonWorld {
         expect(read.rounds.length).toBe(1)
     }
 }
+
+language Domain {
+  term Pokemon { plural: Pokemons }
+  term Trainer { plural: Trainers }
+  term Battle { plural: Battles }
+  term BattleRound { plural: BattleRounds }
+  term Gym { plural: Gyms }
+}

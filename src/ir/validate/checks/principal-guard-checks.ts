@@ -287,7 +287,11 @@ export function validateGuardPrincipalWithoutAuth(sys: SystemIR, diags: LoomDiag
       // every caller, and the emitted redaction names a principal accessor the
       // project does not carry (.NET CS1061 on `RequestContext.CurrentUser`,
       // java's missing `auth` package, python's import of an absent module).
-      for (const agg of ctx.aggregates) {
+      const maskOwners = [
+        ...ctx.aggregates.map((a) => ({ name: a.name, fields: a.fields })),
+        ...(ctx.projections ?? []).map((p) => ({ name: p.name, fields: p.stateFields })),
+      ];
+      for (const agg of maskOwners) {
         for (const f of agg.fields) {
           if (!readsPrincipal(f.maskUnless)) continue;
           diags.push({

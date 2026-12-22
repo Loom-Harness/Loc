@@ -1,7 +1,7 @@
 import { descriptorFor, factsFor } from "../../platform/metadata.js";
 import { defaultErrorStatus, STRUCTURAL_CONFLICT_ERRORS } from "../../util/error-defaults.js";
 import { eventStreamUnionName } from "../../util/event-stream.js";
-import { plural, snake } from "../../util/naming.js";
+import { plural, setDeclaredPlurals, snake } from "../../util/naming.js";
 import { PRINCIPAL_OPERATING_ORG } from "../../util/principal.js";
 import { isKeyLookupOp, retrievalBaseName } from "../../util/repository-contract.js";
 import { defaultInterfaceFor } from "../../util/source-types.js";
@@ -109,6 +109,7 @@ import {
   applyHandlerProjectionReadGates,
   applyHandlerReadGates,
   applyPolicyReadGates,
+  applyWorkflowReadGates,
 } from "./policy-read-gates.js";
 import { applyPolicyScopes } from "./policy-scopes.js";
 import { applyPolicyWriteGates } from "./policy-write-gates.js";
@@ -144,6 +145,11 @@ import { applyShareGates } from "./share-gates.js";
 // ---------------------------------------------------------------------------
 
 export function enrichLoomModel(loom: RawLoomModel): EnrichedLoomModel {
+  // The merged model carries every file's dictionary; install it before any
+  // emitter names an aggregate's plural.
+  setDeclaredPlurals(
+    new Map(loom.language.flatMap((t) => (t.plural ? [[t.name, t.plural] as const] : []))),
+  );
   // Root-level VOs / enums are visible from every context as an
   // implicit shared kernel (see docs/multi-file-source.md).  We fold
   // them into each context's effective VO / enum list so every
@@ -173,6 +179,7 @@ export function enrichLoomModel(loom: RawLoomModel): EnrichedLoomModel {
     rootPayloads,
     components: loom.components,
     requirements: loom.requirements,
+    language: loom.language,
     solutions: loom.solutions,
     testCases: loom.testCases,
     renameIntents: loom.renameIntents,
@@ -1022,7 +1029,10 @@ export function enrichContext(
       finds: r.finds.map((f) => (f.filter ? { ...f, filter: nullSafeFilter(f.filter) } : f)),
     })),
     payloads,
-    workflows: applyMaskWorkflowGates(workflows, maskScope),
+    workflows: applyMaskWorkflowGates(
+      applyWorkflowReadGates(workflows, ctx.policyReadGates),
+      maskScope,
+    ),
     projections: projections.map((p) =>
       p.query?.filter ? { ...p, query: { ...p.query, filter: nullSafeFilter(p.query.filter) } } : p,
     ),
@@ -1447,6 +1457,9 @@ function enrichProjection(
       optional: f.optional,
       source: "property",
       access: f.access ?? "editable",
+      // The row's read contract: a masked column is null for a caller the
+      // mask refuses, so every consumer of the shape types it nullable.
+      ...(f.maskUnless ? { maskUnless: f.maskUnless } : {}),
     });
   }
   return { ...proj, wireShape };

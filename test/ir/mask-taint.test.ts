@@ -153,6 +153,26 @@ describe("visibility taint — read sinks", () => {
   });
 });
 
+describe("visibility taint — sort sinks", () => {
+  const members = `criterion ByName(n: string) of P = this.name == n
+      retrieval BySsnOrder(n: string) of P { where: this.name == n, sort: [ssn] }
+      response Hit { n: int }
+      query Q { n: string }
+      queryHandler Inline(q: Q): Hit { let xs = P.all(ByName(q.n), sort: [salary])  return Hit { n: xs.count } }
+      queryHandler Named(q: Q): Hit { let xs = P.all(BySsnOrder(q.n))  return Hit { n: xs.count } }
+      queryHandler Paged(q: Q): P paged { return P.all(BySsnOrder(q.n)) }
+      queryHandler Open(q: Q): Hit { let xs = P.all(ByName(q.n), sort: [name])  return Hit { n: xs.count } }`;
+
+  it("a read ordered by a masked field inherits the mask as a read gate", async () => {
+    const { ctx } = await enriched(sys("", members));
+    const gate = (name: string) => ctx.queryHandlers!.find((h) => h.name === name)!.statements[0]!;
+    for (const name of ["Inline", "Named", "Paged"]) {
+      expect(gate(name), name).toMatchObject({ kind: "requires", readGateOf: "P" });
+    }
+    expect(gate("Open").kind).not.toBe("requires");
+  });
+});
+
 describe("visibility taint — write sinks", () => {
   it("the crud update gets a hoisted write gate per masked field", async () => {
     const { agg } = await enriched(sys(""));

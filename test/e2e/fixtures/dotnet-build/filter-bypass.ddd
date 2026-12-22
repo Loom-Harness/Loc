@@ -41,3 +41,8 @@ system PS {
   resource st { for: Shop, kind: state, use: primary }
   deployable api { platform: dotnet, contexts: [Shop], dataSources: [st], serves: A, port: 8081 }
 }
+
+language Domain {
+  term Order { plural: Orders }
+  term Sweep { plural: Sweeps }
+}

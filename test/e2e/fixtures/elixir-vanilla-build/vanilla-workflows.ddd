@@ -196,3 +196,16 @@ system Tasks {
     port: 4000
   }
 }
+
+language Domain {
+  term Task { plural: Tasks }
+  term markAllDone { plural: markAllDones }
+  term createAndComplete { plural: createAndCompletes }
+  term guardedCreate { plural: guardedCreates }
+  term completeExisting { plural: completeExistings }
+  term finishExisting { plural: finishExistings }
+  term archiveTask { plural: archiveTasks }
+  term finalizeBatch { plural: finalizeBatches }
+  term finalizeBatchEmitting { plural: finalizeBatchEmittings }
+  term findOrCreate { plural: findOrCreates }
+}
