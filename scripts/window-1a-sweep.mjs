@@ -475,7 +475,7 @@ function gatesPass(ast, text, edits, stats) {
  *  split in an `ignoring` list.  A `capability auditable` the file declares
  *  itself carries only the fields it writes, so it is reported, not moved. */
 const AUDITABLE_SPLIT = "timestamped, attributed";
-function auditablePass(ast, text, edits, stats) {
+function auditablePass(ast, _text, edits, stats) {
   walk(ast, (n) => {
     if (n.$type === "MacroCall" && n.name === "auditable") {
       const s = n.$cstNode.offset;
