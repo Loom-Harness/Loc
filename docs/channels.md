@@ -328,6 +328,10 @@ DeadLetter requires …` for the reads, `write DeadLetter requires …` for
 fresh attempt budget and the relay delivers it as its original origin;
 `discard()` drops it, releasing the later rows it held back.
 
+A deployable hosts the durable channels of at most one context: a second one
+brings a second `DeadLetter`, which the generated project cannot hold
+(`loom.hosted-type-name-collision`).
+
 On the other backends, replay a dead row by clearing its marker and its attempt
 count. The relay picks it up on the next poll:
 
