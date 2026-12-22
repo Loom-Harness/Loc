@@ -31,6 +31,8 @@
 
 import type { ExprIR } from "../ir/types/loom-ir.js";
 import { plural, snake } from "../util/naming.js";
+import { ACCESS_REASON_HEADER, ORG_CONTEXT_HEADER } from "../util/principal.js";
+import { tableNameFor } from "../util/storage-names.js";
 import { type EvalEnv, holds, mentionedLiterals, userFieldsRead } from "./eval.js";
 import type { OpenApiDoc } from "./probes.js";
 import type { SweepFacts, TableFacts } from "./sweep-facts.js";
@@ -115,6 +117,8 @@ export interface SweepReport {
   readonly notReached: readonly string[];
   /** Mounted routes the served document does not list. */
   readonly unlisted: readonly string[];
+  /** Routes that answered 500 to something. */
+  readonly crashed: readonly string[];
   /** Hidden columns that carried no marker, so their leak would not show. */
   readonly unmarked: readonly string[];
   readonly notJudged: readonly string[];
@@ -136,7 +140,12 @@ const WRITE_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 const MAX_CALLERS = 8;
 /** Ways of filling one route's parameters tried per caller. */
 const MAX_FILLS = 12;
-const ORG_HEADER = "x-org-context";
+/** Rows of one table offered for a parameter that names it. */
+const MAX_ROWS = 3;
+/** A field that names a person takes a caller's id. */
+const PERSON = /^(user|grantee|owner|member|assignee|recipient|reviewer|approver)(_?id)?$/i;
+/** A flag that takes a row out of use is left off. */
+const RETIRED = /revoked|deleted|archived|closed|disabled/i;
 
 interface Route {
   readonly label: string;
@@ -165,6 +174,8 @@ class Sweep {
   private readonly routes: Route[];
   private readonly byTable: Map<string, TableFacts>;
   private readonly owners = new Map<string, Owner>();
+  private readonly creators = new Map<string, string>();
+  private readonly people = { A: [] as string[], B: [] as string[] };
   private readonly born = new Map<string, number>();
   private readonly cells = new Map<string, Cell[]>();
   private readonly findings = new Map<string, Finding>();
@@ -177,6 +188,9 @@ class Sweep {
   private readonly used = new Set<string>();
   /** `<route> <pointer>` → which shape of value that field takes. */
   private readonly shapes = new Map<string, number>();
+  /** Route → the fields of its body that were sent a minted text. */
+  private readonly plainTexts = new Map<string, Set<string>>();
+  private readonly crashed = new Set<string>();
   private requests = 0;
   private state: Snapshot = new Map();
 
@@ -191,6 +205,9 @@ class Sweep {
 
   async run(): Promise<SweepReport> {
     const callers = this.callers();
+    for (const c of callers) {
+      if (c.tenant && c.claims?.id) this.people[c.tenant].push(String(c.claims.id));
+    }
     const seeders = {
       A: callers.filter((c) => c.tenant === "A"),
       B: callers.filter((c) => c.tenant === "B"),
@@ -232,6 +249,7 @@ class Sweep {
         .map((r) => r.label)
         .filter((l) => !this.reached.has(l) && !this.streams.has(l.replace(/^GET /, ""))),
       unlisted: this.routes.map((r) => r.label).filter((l) => !listed.has(l)),
+      crashed: [...this.crashed],
       unmarked,
       notJudged: [...this.facts.notJudged, ...this.undecided],
       requests: this.requests,
@@ -289,13 +307,16 @@ class Sweep {
             ].slice(-MAX_CALLERS * 2);
     }
     const out: SweepCaller[] = [anonymous];
+    // Where a header or the path names the tenant, the token's claim decides
+    // nothing: it names the other one here, so a read that asks it is caught.
+    const claimNames = (this.facts.tenantSource?.kind ?? "claim") === "claim";
     for (const tenant of this.facts.tenantField ? (["A", "B"] as const) : (["A"] as const)) {
       for (const combo of combos) {
         const claims: Json = {};
         for (const f of this.facts.user) {
           claims[f.name] =
             f.name === this.facts.tenantField
-              ? this.tenants[tenant]
+              ? this.tenants[claimNames ? tenant : tenant === "A" ? "B" : "A"]
               : f.name in combo
                 ? combo[f.name]
                 : defaultClaim(f, () => this.uuid());
@@ -343,12 +364,12 @@ class Sweep {
         else todo.set(route, left - 1);
       }
     }
-    // A last row of each kind, made from the older ones, so that nothing
-    // refers to it and a delete of it is not refused for that reason.
+    // A last row of each kind by each caller, made from the older ones: a row
+    // open only to its creator has one, and nothing refers to it, so a delete
+    // is not refused for that reason.
     for (const route of this.routes) {
-      if (route.method === "POST" && !route.path.includes("{")) {
-        await this.seedRoute(route, side, seeders, true);
-      }
+      if (route.method !== "POST" || route.path.includes("{")) continue;
+      for (const s of seeders) await this.seedRoute(route, side, [s], true);
     }
   }
 
@@ -364,13 +385,15 @@ class Sweep {
       const fills = this.fills(route, side);
       for (const req of older ? fills.reverse() : fills) {
         for (const caller of seeders) {
-          const a = await this.send(caller, req);
+          const a = await this.send(caller, req, side, route);
           if (a.status === 422 || a.status === 400) learned = this.learn(route, a);
-          if (a.status === 422 || a.status === 400 || a.status === 404) break;
+          if (a.status === 500) learned = this.learnFromCrash(route);
+          if ([400, 404, 422, 500].includes(a.status)) break;
           if (a.status < 200 || a.status >= 300) continue;
           const after = await this.host.snapshot();
-          if (lostRows(this.state, after)) await this.host.restore(this.state);
-          else this.note(after, side);
+          if (lostRows(this.state, after) || this.lostMember(this.state, after))
+            await this.host.restore(this.state);
+          else this.note(after, side, caller.name);
           this.reached.add(route.label);
           return true;
         }
@@ -378,6 +401,25 @@ class Sweep {
       }
     }
     return false;
+  }
+
+  /** A caller's own membership row changed: he would be locked out. */
+  private lostMember(a: Snapshot, b: Snapshot): boolean {
+    const people = new Set([...this.people.A, ...this.people.B]);
+    return diff(a, b).some(
+      (c) =>
+        bareTable(c.table) === this.facts.membership?.table &&
+        c.before !== undefined &&
+        people.has(String(c.before.user)),
+    );
+  }
+
+  /** A crash names no field: the likeliest cause is a text the database wants
+   *  as an id, so every plain text of the body becomes one, once. */
+  private learnFromCrash(route: Route): boolean {
+    const plain = [...(this.plainTexts.get(route.label) ?? [])].filter((k) => !this.shapes.has(k));
+    for (const key of plain) this.shapes.set(key, ID_SHAPE);
+    return plain.length > 0;
   }
 
   /** Try the next shape for each field a refusal points at (every number when
@@ -447,6 +489,7 @@ class Sweep {
   private async reads(callers: readonly SweepCaller[]): Promise<void> {
     for (const route of this.routes.filter((r) => r.method === "GET")) {
       if (this.streams.has(route.path)) continue;
+      await this.learnInputs(route, callers);
       const fills = [...this.fills(route, "A"), ...this.fills(route, "B").slice(0, 2)];
       for (const caller of callers) {
         const foreign = caller.tenant === "B" ? "A" : "B";
@@ -454,12 +497,33 @@ class Sweep {
         const attempts: [SweepRequest, "A" | "B" | undefined][] = fills.map((f) => [f, undefined]);
         if (this.facts.tenantSource && caller.tenant) attempts.push([fills[0]!, foreign]);
         for (const [req, org] of attempts) {
-          const a = await this.send(caller, req, org);
+          const a = await this.send(caller, req, org, route);
           if (a.status >= 200 && a.status < 300) this.reached.add(route.label);
-          this.judgeAnswer(a, caller, req, route.label);
+          const seenAs = org && this.maySwitch(caller) ? { ...caller, tenant: org } : caller;
+          this.judgeAnswer(a, seenAs, req, route.label);
         }
       }
     }
+  }
+
+  /** Find out what a read's parameters want before attacking through it. */
+  private async learnInputs(route: Route, callers: readonly SweepCaller[]): Promise<void> {
+    for (let learned = true; learned; ) {
+      learned = false;
+      for (const req of this.fills(route, "A").slice(0, 3)) {
+        const a = await this.send(callers.find((c) => c.tenant === "A") ?? callers[0]!, req);
+        if (a.status === 422 || a.status === 400) learned = this.learn(route, a);
+        if (a.status === 500) learned = this.learnFromCrash(route);
+        if (learned) break;
+      }
+    }
+  }
+
+  /** A caller who may read every registry row may operate in any tenant, and
+   *  sees there what its own callers with his claims see. */
+  private maySwitch(caller: SweepCaller): boolean {
+    const registry = this.facts.tables.find((t) => t.ownership === "registry");
+    return (registry?.crossTenant?.read ?? []).some((w) => !this.refuses(w, caller, undefined));
   }
 
   private async writes(callers: readonly SweepCaller[]): Promise<void> {
@@ -500,21 +564,29 @@ class Sweep {
     caller: SweepCaller,
     raw: SweepRequest,
     org: "A" | "B" = caller.tenant ?? "A",
+    route?: Route,
   ): Promise<SweepAnswer> {
     this.requests++;
     const req = this.addressed(raw, org, org === caller.tenant);
     const sent = this.sentBy.get(caller.name) ?? new Set<string>();
     for (const m of markersIn(requestText(req))) sent.add(m);
     this.sentBy.set(caller.name, sent);
-    return this.host.send(caller, req);
+    const a = await this.host.send(caller, req);
+    if (a.status === 500 && route) this.crashed.add(route.label);
+    return a;
   }
 
   private addressed(req: SweepRequest, org: "A" | "B", own: boolean): SweepRequest {
     const source = this.facts.tenantSource;
     if (!source) return req;
+    // A switch into another tenant may need a reason; without one it would be
+    // refused for the missing header and the gate behind it never asked.
+    if (!own) {
+      req = { ...req, headers: { ...req.headers, [ACCESS_REASON_HEADER]: "attack sweep" } };
+    }
     if (source.kind === "path") return { ...req, path: `/${this.tenants[org]}${req.path}` };
     if (source.kind === "claim" && own) return req;
-    const header = source.kind === "claim" ? ORG_HEADER : source.name;
+    const header = source.kind === "claim" ? ORG_CONTEXT_HEADER : source.name;
     return { ...req, headers: { ...req.headers, [header]: this.tenants[org] } };
   }
 
@@ -723,19 +795,17 @@ class Sweep {
   /** Take `s` as the current state; rows new since the last one belong to
    *  `side`.  Every value a row ever held stays a marker: a history or a
    *  lineage may still answer the one before the last write. */
-  private note(s: Snapshot, side: Owner): void {
+  private note(s: Snapshot, side: Owner, creator = ""): void {
     for (const c of diff(this.state, s)) {
-      if (c.kind === "insert") this.born.set(rowRef(c.table, c.key), this.born.size + 1);
+      if (c.kind === "insert") {
+        this.born.set(rowRef(c.table, c.key), this.born.size + 1);
+        this.creators.set(rowRef(c.table, c.key), creator);
+      }
       if (c.kind === "insert")
         this.owners.set(rowRef(c.table, c.key), this.stampOf(c.after!) ?? side);
       if (c.after) this.collectRow(c.table, c.after, this.owners.get(rowRef(c.table, c.key)));
     }
     this.state = s;
-  }
-
-  /** When the row was first seen: an updated row moves within its table. */
-  private age(table: string, key: string): number {
-    return this.born.get(rowRef(table, key)) ?? 0;
   }
 
   /** The tenant the row says it belongs to. */
@@ -809,7 +879,7 @@ class Sweep {
           return candidates[k % Math.max(candidates.length, 1)] ?? this.uuid();
         };
         const path = this.fillPath(route, params, ids, pick);
-        const query = this.fillQuery(params, ids, pick);
+        const query = this.fillQuery(route, params, ids, pick);
         const body = schema
           ? this.sample(
               schema,
@@ -853,17 +923,20 @@ class Sweep {
         // table in the segments before the parameter, the nearest one first.
         const before = segments.slice(0, i).reverse();
         const table =
-          name === "id" ? before.find((x) => x && !x.startsWith("{") && ids.has(x)) : undefined;
+          name === "id" || name === "key"
+            ? before.find((x) => x && !x.startsWith("{") && ids.has(x))
+            : undefined;
         if (table) return encodeURIComponent(pick(ids.named(table)));
         if (!s || s.format === "uuid") return pick(ids.named(name));
         if (Array.isArray(s.enum)) return String(s.enum[0]);
         if (s.type === "integer" || s.type === "number") return "1";
-        return encodeURIComponent(pick(ids.values(name)));
+        return encodeURIComponent(this.textParam(route, name, ids, pick));
       })
       .join("/");
   }
 
   private fillQuery(
+    route: Route,
     params: readonly Json[],
     ids: IdPool,
     pick: (c: readonly string[]) => string,
@@ -871,22 +944,37 @@ class Sweep {
     const q = params.flatMap((p) => {
       if (p.in !== "query") return [];
       const s = this.resolve(p.schema) ?? {};
-      // Paging and sorting keep their defaults; an ask for the largest page
-      // would only hide less.
-      if (s.default !== undefined || (Array.isArray(s.enum) && p.required !== true)) return [];
+      // Paging and sorting keep their defaults, and an optional filter is left
+      // out, unless a refusal asked for it.
+      const name = String(p.name);
+      if (p.required !== true && !this.shapes.has(`${route.label} /${name}`)) return [];
       const v =
         s.format === "uuid"
-          ? pick(ids.named(String(p.name)))
+          ? pick(ids.named(name))
           : Array.isArray(s.enum)
             ? String(s.enum[0])
             : s.type === "integer" || s.type === "number"
               ? "1"
               : s.type === "boolean"
                 ? "true"
-                : pick(ids.values(String(p.name)));
-      return p.required === true ? [`${p.name}=${encodeURIComponent(v)}`] : [];
+                : this.textParam(route, name, ids, pick);
+      return [`${name}=${encodeURIComponent(v)}`];
     });
     return q.length > 0 ? `?${q.join("&")}` : "";
+  }
+
+  /** A text parameter: a stored text, until the route crashes on one. */
+  private textParam(
+    route: Route,
+    name: string,
+    ids: IdPool,
+    pick: (c: readonly string[]) => string,
+  ): string {
+    const key = `${route.label} /${name}`;
+    if (this.shapes.get(key) === ID_SHAPE) return pick(ids.named(name));
+    const plain = this.plainTexts.get(route.label) ?? new Set<string>();
+    this.plainTexts.set(route.label, plain.add(key));
+    return pick(ids.values(name, route.path.split("/")));
   }
 
   private bodySchema(route: Route): Json | undefined {
@@ -951,7 +1039,7 @@ class Sweep {
       const pos = { ...at, pointer: `${at.pointer}/0` };
       return [this.sample((s.items ?? {}) as Json, pos, ids, pick, full, depth + 1)];
     }
-    if (type === "boolean") return true;
+    if (type === "boolean") return !RETIRED.test(at.name);
     const shape = this.shapes.get(`${at.route} ${at.pointer}`) ?? 0;
     if (type === "integer" || type === "number") {
       const plain = shape + (this.shapes.get(`${at.route} `) ?? 0);
@@ -962,6 +1050,7 @@ class Sweep {
       return [
         String(this.number()),
         "1",
+        `${this.token()}@example.com`,
         pick(ids.named(at.name)),
         this.instant(),
         this.instant().slice(0, 10),
@@ -982,6 +1071,9 @@ class Sweep {
     ) {
       return full ? String(this.number()) : "1";
     }
+    if (PERSON.test(at.name) && this.people.A.length > 0) return pick(ids.named(at.name));
+    const texts = this.plainTexts.get(at.route) ?? new Set<string>();
+    this.plainTexts.set(at.route, texts.add(`${at.route} ${at.pointer}`));
     const token = this.token();
     const max = Number(s.maxLength ?? Number.POSITIVE_INFINITY);
     return token.length <= max ? token : token.slice(token.length - max);
@@ -994,43 +1086,53 @@ class Sweep {
     return Math.max(1, min + (s.exclusiveMinimum !== undefined ? 1 : 0));
   }
 
+  /** The rows of tenant `side` (and the shared ones) a request can name. */
   private idPool(side: "A" | "B"): IdPool {
-    const mine = (table: string, key: string) => {
-      const o = this.owners.get(rowRef(table, key));
-      return (
-        o === side || o === undefined || this.byTable.get(bareTable(table))?.ownership === "shared"
-      );
-    };
     const byTable = new Map<string, string[]>();
     const modelTables = new Set<string>();
-    const texts: { column: string; value: string }[] = [];
+    const texts: { table: string; column: string; value: string }[] = [];
     for (const [table, rows] of this.state) {
-      const newest = [...rows].sort(([a], [b]) => this.age(table, b) - this.age(table, a));
-      for (const [key, row] of newest) {
-        if (!mine(table, key)) continue;
+      const age = (key: string) => this.born.get(rowRef(table, key)) ?? 0;
+      const own = [...rows]
+        .filter(([key]) => {
+          const o = this.owners.get(rowRef(table, key));
+          const shared = this.byTable.get(bareTable(table))?.ownership === "shared";
+          return o === side || o === undefined || shared;
+        })
+        .sort(([x], [y]) => age(y) - age(x));
+      // Each creator's newest row first: a row may be open to its creator only.
+      const creators = new Set<string>();
+      const first = own.filter(([key]) => {
+        const by = this.creators.get(rowRef(table, key)) ?? "";
+        return !creators.has(by) && creators.add(by);
+      });
+      for (const [key, row] of [...first, ...own.filter((r) => !first.includes(r))]) {
         const facts = this.factsOf(table, row);
-        // An event-sourced row is addressed by its stream.
-        // A row with no id is addressed by its key, less the tenant in it.
+        // An event-sourced row is addressed by its stream; a row with no id by
+        // its key, less the tenant in it.
         const id =
           typeof row.stream_type === "string"
             ? row.stream_id
             : (row.id ?? key.split("|").find((k) => k !== this.tenants[side]));
         const name = facts?.table ?? bareTable(table);
-        if (facts) modelTables.add(name);
-        if (typeof id === "string") {
-          const list = byTable.get(name) ?? [];
-          // On the registry the tenant's own row is the one its callers reach.
-          if (id === this.tenants[side]) list.unshift(id);
-          else if (list.length < 2 && !list.includes(id)) list.push(id);
-          byTable.set(name, list);
-        }
+        const list = byTable.get(name) ?? [];
+        // On the registry the tenant's own row is the one its callers reach.
+        if (id === this.tenants[side]) list.unshift(id);
+        else if (typeof id === "string" && !list.includes(id)) list.push(id);
+        byTable.set(name, list.slice(0, MAX_ROWS));
         if (!facts) continue;
+        modelTables.add(name);
         for (const [column, v] of Object.entries(row)) {
-          if (typeof v === "string" && markersIn(v).length > 0) texts.push({ column, value: v });
+          if (typeof v === "string" && markersIn(v).length > 0) {
+            texts.push({ table: tableNameFor(facts.owner), column, value: v });
+          }
         }
       }
     }
-    const everyFirst = [...byTable].flatMap(([t, v]) => (modelTables.has(t) ? v.slice(0, 1) : []));
+    const everyFirst = [
+      ...[...byTable].flatMap(([t, v]) => (modelTables.has(t) ? v.slice(0, 1) : [])),
+      ...this.people[side],
+    ];
     const exactly = (hint: string) => {
       const h = snake(hint).replace(/_id$/, "");
       return byTable.get(h) ?? byTable.get(plural(h));
@@ -1038,19 +1140,21 @@ class Sweep {
     return {
       has: (hint) => exactly(hint) !== undefined,
       named: (hint) => {
-        const h = snake(hint).replace(/_id$/, "");
         const exact = exactly(hint);
         if (exact) return exact;
-        const near = [...byTable].filter(([t]) => t.endsWith(`_${plural(h)}`));
+        if (PERSON.test(hint)) return this.people[side];
+        const h = tableNameFor(hint.replace(/_?id$/i, ""));
+        const near = [...byTable].filter(([t]) => t.endsWith(`_${h}`));
         return near.length > 0 ? near.flatMap(([, v]) => v) : everyFirst;
       },
-      values: (hint) => {
+      values: (hint, path) => {
         const h = snake(hint);
-        const hits = texts.filter((t) => t.column === h || t.column[0] === h);
-        return [...new Set((hits.length > 0 ? hits : texts).map((t) => t.value))].slice(
-          0,
-          MAX_FILLS,
-        );
+        const here = texts.filter((t) => path.includes(t.table));
+        const pool = here.length > 0 ? here : texts;
+        const rank = (t: { column: string }) =>
+          t.column === h ? 0 : t.column[0] === h ? 1 : t.column === "id" ? 3 : 2;
+        const ranked = [...pool].sort((x, y) => rank(x) - rank(y));
+        return [...new Set(ranked.map((t) => t.value))].slice(0, MAX_FILLS);
       },
     };
   }
@@ -1095,7 +1199,9 @@ interface Position {
 }
 
 /** The shapes `sample` tries for one field, the first being the schema's own. */
-const SHAPES = 7;
+const SHAPES = 8;
+/** The one of them that names a row. */
+const ID_SHAPE = 4;
 
 const ALPHABET = "bcdfghjklmnpqrstvwxz";
 
@@ -1105,8 +1211,9 @@ interface IdPool {
   /** Row ids for a parameter called `hint`; every table's when no table
    *  matches the name. */
   named(hint: string): readonly string[];
-  /** Stored texts for a parameter called `hint`. */
-  values(hint: string): readonly string[];
+  /** Stored texts for a parameter called `hint`, those of a table the path
+   *  names first. */
+  values(hint: string, path: readonly string[]): readonly string[];
 }
 
 interface Change {

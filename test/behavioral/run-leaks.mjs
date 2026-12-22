@@ -208,6 +208,11 @@ function inWorker(bundle, env) {
   });
 }
 
+/** Routes some caller got a success from: the ones the attack got into. */
+const attacked = (r) => r.routes - r.notReached.length;
+/** What the model declares and the sweep cannot judge, with the reason. */
+const notProbed = (r) => [...r.notJudged, ...r.unmarked.map((f) => `${f}: the field carries no marker`)];
+
 const queue = cases();
 const results = [];
 const started = Date.now();
@@ -224,13 +229,13 @@ await Promise.all(Array.from({ length: JOBS }, async () => {
       results.push({ model: c.name, ms: Date.now() - t, ...r });
       if (r.skipped) { if (process.argv.length > 2) console.log(`skip  ${c.name}: ${r.skipped}`); continue; }
       if (r.error) continue;
-      console.log(`${r.findings.length ? "LEAK " : "ok   "} ${c.name}/${r.deployable}: ${r.routes} routes, ${r.callers.length} callers, ${r.requests} requests, ${r.findings.length} finding(s), ${r.notReached.length} not reached, ${r.unmarked.length} unmarked (${Date.now() - t} ms)`);
+      console.log(`${r.findings.length ? "LEAK " : "ok   "} ${c.name}/${r.deployable}: ${attacked(r)} of ${r.routes} routes attacked, ${r.notReached.length} not reached, ${notProbed(r).length} not probed, ${r.findings.length} finding(s); ${r.callers.length} callers, ${r.requests} requests, ${Date.now() - t} ms`);
       for (const f of r.findings) console.log(`     ${findingKey(f)}\n       ${f.message}`);
       if (process.argv.length > 2) {
         for (const n of r.notReached) console.log(`     not reached: ${n}`);
         for (const n of r.unlisted) console.log(`     not in the served document: ${n}`);
-        for (const n of r.unmarked) console.log(`     no marker: ${n}`);
-        for (const n of r.notJudged) console.log(`     not judged: ${n}`);
+        for (const n of notProbed(r)) console.log(`     not probed: ${n}`);
+        for (const n of r.crashed) console.log(`     answered 500: ${n}`);
       }
     }
   }
@@ -254,6 +259,10 @@ function judge(results, known, partial) {
   const swept = results.filter((r) => r.findings);
   const listed = (r, key) => [...known.leaks, ...known.declared].some((k) => k.app === app(r) && k.finding === key);
   for (const r of swept) {
+    for (const route of r.unlisted) {
+      if (!known.unlisted.some((k) => k.route === route)) out.push(`unlisted: ${app(r)} mounts ${route}, which its /openapi.json does not list`);
+    }
+    if (r.notReached.length + notProbed(r).length > attacked(r)) out.push(`mostly untested: ${app(r)}: ${attacked(r)} attacked, ${r.notReached.length} not reached, ${notProbed(r).length} not probed`);
     for (const f of r.findings) if (!listed(r, findingKey(f))) out.push(`new: ${app(r)}: ${findingKey(f)} — ${f.message}`);
   }
   for (const k of [...known.leaks, ...known.declared]) {

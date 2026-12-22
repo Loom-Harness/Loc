@@ -54,6 +54,76 @@
       "app": "tenancy-hierarchy/d",
       "finding": "gate write Org POST /api/workflows/sign_up_child",
       "issue": "#7891"
+    },
+    {
+      "app": "masked-exits/d",
+      "finding": "mask read Emp.pay GET /api/exits/let/{emp}",
+      "issue": "#7841"
+    },
+    {
+      "app": "masked-exits/d",
+      "finding": "mask read Emp.pay GET /api/exits/payload/{emp}",
+      "issue": "#7841"
+    },
+    {
+      "app": "masked-exits/d",
+      "finding": "mask read Emp.pay GET /api/exits/scalar/{emp}",
+      "issue": "#7841"
+    },
+    {
+      "app": "masked-exits/d",
+      "finding": "mask read Emp.pay GET /api/exits/service/{emp}",
+      "issue": "#7841"
+    },
+    {
+      "app": "masked-exits/d",
+      "finding": "mask read Emp.pay GET /api/notes",
+      "issue": "#7841"
+    },
+    {
+      "app": "masked-exits/d",
+      "finding": "mask read Emp.pay GET /api/notes/{id}",
+      "issue": "#7841"
+    },
+    {
+      "app": "masked-exits/d",
+      "finding": "mask read Emp.pay POST /api/emps/{id}/peek",
+      "issue": "#7841"
+    },
+    {
+      "app": "masked-exits/d",
+      "finding": "mask read Emp.pay POST /api/emps/{id}/peek_card",
+      "issue": "#7841"
+    },
+    {
+      "app": "masked-exits/d",
+      "finding": "mask read Emp.pay POST /api/exits/error/{emp}",
+      "issue": "#7841"
+    },
+    {
+      "app": "masked-exits/d",
+      "finding": "mask read Emp.pay POST /api/exits/union/{emp}",
+      "issue": "#7841"
+    },
+    {
+      "app": "masked-exits/d",
+      "finding": "mask read Emp.pay POST /api/workflows/answer_pay",
+      "issue": "#7841"
+    },
+    {
+      "app": "service-operation-gate/d",
+      "finding": "gate write Badge POST /api/retitle-now",
+      "issue": "#7898"
+    },
+    {
+      "app": "service-operation-gate/d",
+      "finding": "gate write Badge POST /api/workflows/retitling",
+      "issue": "#7898"
+    },
+    {
+      "app": "service-operation-gate/d",
+      "finding": "gate write Pin POST /api/repin-now",
+      "issue": "#7898"
     }
   ],
   "declared": [
@@ -91,6 +161,11 @@
       "app": "tenant-links-sharing/d",
       "finding": "tenancy write Partner POST /api/partners/unlink",
       "why": "a partnership is one row in each org, and either side's link or unlink writes both (docs/tenancy.md)"
+    },
+    {
+      "app": "inheritance-read-restrictions/d",
+      "finding": "tenancy read Car GET /api/cars/by_plate_any_tenant",
+      "why": "the handler reads `ignoring tenantOwned`"
     }
   ],
   "refused": [
@@ -99,5 +174,15 @@
       "code": "loom.provenanced-mask-leak"
     }
   ],
-  "notReachedAtMost": 122
+  "notReachedAtMost": 76,
+  "unlisted": [
+    {
+      "route": "GET /api/auth/me",
+      "why": "the session probe is sign-in infrastructure outside the document"
+    },
+    {
+      "route": "GET /api/realtime/events",
+      "why": "the browser event stream is runtime infrastructure outside the document"
+    }
+  ]
 }

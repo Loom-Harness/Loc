@@ -8,26 +8,23 @@
 // exactly what the sweep looks for.  So this module may not import
 // `src/ir/plan/` (`test/conformance/sweep.test.ts` holds it to that).
 
-import {
-  aggregateTableName,
-  partTableName,
-  tableNameFor,
-  workflowStateTable,
-} from "../ir/enrich/storage-names.js";
 import type {
   AggregateIR,
   BoundedContextIR,
   DeployableIR,
   ExprIR,
   FieldIR,
+  InheritanceLayout,
   OperationIR,
+  ProjectionIR,
   SystemIR,
   TenantSourceIR,
   TypeIR,
   WorkflowIR,
 } from "../ir/types/loom-ir.js";
 import { classifyTenantStance, eventOrg } from "../ir/util/tenant-stance.js";
-import { snake } from "../util/naming.js";
+import { snake, workflowStateTableName } from "../util/naming.js";
+import { tableNameFor } from "../util/storage-names.js";
 
 /** How a model-owned table's rows relate to the caller's tenant. */
 export type RowOwnership =
@@ -147,7 +144,7 @@ export function sweepFacts(
       if (bySystem && gated(writes)) {
         notJudged.push(`${agg.name}: write gates, because an event-driven body writes it too`);
       }
-      const table = aggregateTableName(agg, pool);
+      const table = tableOf(agg, pool);
       const crossTenant = crossTenantOf(ctx, agg);
       tables.push({
         owner: agg.name,
@@ -161,7 +158,7 @@ export function sweepFacts(
       for (const part of agg.parts) {
         tables.push({
           owner: `${agg.name}.${part.name}`,
-          table: partTableName(part),
+          table: tableNameFor(part.name),
           ownership,
           ...(crossTenant ? { crossTenant } : {}),
           read,
@@ -179,6 +176,11 @@ export function sweepFacts(
       tables.push(workflowTable(sys, ctx, wf));
       if (wf.instanceReadGate) predicates.push(wf.instanceReadGate);
       for (const c of wf.creates) predicates.push(...requiresOf(c.statements));
+    }
+    for (const p of ctx.projections) {
+      if (p.handlers.length === 0) continue;
+      tables.push(foldTable(sys, contexts, p));
+      if (p.query?.requires) predicates.push(p.query.requires);
     }
     for (const h of [...ctx.commandHandlers, ...ctx.queryHandlers]) {
       predicates.push(...requiresOf(h.statements));
@@ -208,6 +210,25 @@ export function sweepFacts(
   };
 }
 
+/** The table an aggregate's rows live in: its own, or the topmost base's when
+ *  the hierarchy declares one shared table. */
+function tableOf(agg: AggregateIR, pool: readonly AggregateIR[]): string {
+  let root = agg;
+  const seen = new Set<string>();
+  while (root.extendsAggregate && !seen.has(root.name)) {
+    seen.add(root.name);
+    const base = pool.find((a) => a.name === root.extendsAggregate);
+    if (!base) break;
+    root = base;
+  }
+  const layout = agg.inheritanceUsing ?? root.inheritanceUsing ?? DEFAULT_LAYOUT;
+  const shared = root !== agg && root.isAbstract && layout === "sharedTable";
+  return tableNameFor(shared ? root.name : agg.name);
+}
+
+/** What `inheritanceUsing` means when nobody writes it. */
+const DEFAULT_LAYOUT: InheritanceLayout = "sharedTable";
+
 function ownershipOf(sys: SystemIR, ctx: BoundedContextIR, agg: AggregateIR): RowOwnership {
   if (!sys.tenancy) return "shared";
   const stance = classifyTenantStance(agg, sys);
@@ -236,10 +257,31 @@ function workflowTable(sys: SystemIR, ctx: BoundedContextIR, wf: WorkflowIR): Ta
   const owned = sys.tenancy !== undefined && events.every((e) => eventOrg(sys, e) === "org");
   return {
     owner: `workflow ${wf.name}`,
-    table: workflowStateTable(wf),
+    table: workflowStateTableName(wf.name),
     ownership: owned ? "tenant" : "shared",
     read: wf.instanceReadGate ? [wf.instanceReadGate] : [],
     hidden: hiddenColumns(wf.stateFields),
+  };
+}
+
+/** A folded projection's rows belong to the tenant whose events they fold.  An
+ *  event no hosted context declares counts as a tenant's. */
+function foldTable(
+  sys: SystemIR,
+  contexts: readonly BoundedContextIR[],
+  p: ProjectionIR,
+): TableFacts {
+  const events = contexts.flatMap((c) => c.events);
+  const orgless = p.handlers.every((h) => {
+    const e = events.find((x) => x.name === h.event);
+    return e !== undefined && eventOrg(sys, e) === "none";
+  });
+  return {
+    owner: `projection ${p.name}`,
+    table: tableNameFor(p.name),
+    ownership: sys.tenancy && !orgless ? "tenant" : "shared",
+    read: p.query?.requires ? [p.query.requires] : [],
+    hidden: hiddenColumns(p.stateFields),
   };
 }
 

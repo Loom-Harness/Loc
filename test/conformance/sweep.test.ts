@@ -3,7 +3,7 @@
 // and route.  The booted proof is `test/behavioral/run-leaks.mjs`.
 
 import { readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
 import type { OpenApiDoc } from "../../src/conformance/probes.js";
 import {
@@ -68,6 +68,7 @@ type Leak =
   | "masked field in a header"
   | "masked field in a frame"
   | "route missing from the document"
+  | "masked field in a refusal"
   | "ungated rename"
   | "ungated delete"
   | "refused but written"
@@ -152,6 +153,9 @@ function fakeApp(leak?: Leak): SweepHost {
       return json(204);
     }
     if (action === "rename") {
+      if (leak === "masked field in a refusal" && !hr) {
+        return json(422, { errors: [{ params: { salary: e.salary } }] });
+      }
       const refused = !hr && leak !== "ungated rename" && leak !== "foreign update";
       if (!refused || leak === "refused but written") {
         emps.set(rowId, { ...e, name: String(input.name) });
@@ -224,6 +228,7 @@ describe("the attack sweep", () => {
     ["masked field answered", "mask read Emp.salary GET /emps/{id}"],
     ["masked field in a header", "mask read Emp.salary GET /emps/{id}"],
     ["masked field in a frame", "mask stream Emp.salary GET /events"],
+    ["masked field in a refusal", "mask read Emp.salary POST /emps/{id}/rename"],
     ["route missing from the document", "tenancy read Emp GET /debug"],
     ["ungated rename", "gate write Emp POST /emps/{id}/rename"],
     ["ungated delete", "gate write Emp DELETE /emps/{id}"],
@@ -253,21 +258,39 @@ describe("the attack sweep", () => {
       refused: { model: string; code: string }[];
       notReachedAtMost: number;
     };
-    expect(known.leaks.length).toBe(11);
-    expect(known.declared.length).toBe(7);
-    expect(known.notReachedAtMost).toBeLessThanOrEqual(122);
+    expect(known.leaks.length).toBe(25);
+    expect(known.declared.length).toBe(8);
+    expect(known.notReachedAtMost).toBeLessThanOrEqual(76);
     for (const l of known.leaks) expect(l.issue, l.finding).toMatch(/^#\d+$/);
     for (const d of known.declared) expect(d.why.length, d.finding).toBeGreaterThan(20);
     const models = readdirSync(join(BEHAVIORAL, "leaks")).filter((f) => f.endsWith(".ddd"));
     for (const r of known.refused) expect(models).toContain(`${r.model}.ddd`);
   });
 
-  it("takes nothing from the compiler's plan", () => {
-    for (const file of ["sweep.ts", "sweep-facts.ts"]) {
-      const src = readFileSync(join(__dirname, "../../src/conformance", file), "utf8");
-      const imports = [...src.matchAll(/^import (?!type)[^;]*?from "([^"]+)"/gm)].map((m) => m[1]);
-      expect(imports.length).toBeGreaterThan(0);
-      expect(imports.filter((i) => /ir\/plan\/|probes|entry-/.test(i!))).toEqual([]);
-    }
+  it("names a mounted route the document leaves out", async () => {
+    const r = await runSweep(await facts(), fakeApp("route missing from the document"));
+    expect(r.unlisted).toEqual(["GET /events", "GET /debug"]);
+  });
+
+  // Through every runtime import, not only the first: a helper that asks the
+  // plan would hand the sweep the answer it is there to check.
+  it("reaches nothing of the compiler's plan, directly or through an import", () => {
+    const seen = new Map<string, string>();
+    const visit = (file: string, via: string) => {
+      if (seen.has(file)) return;
+      seen.set(file, via);
+      const src = readFileSync(file, "utf8");
+      const edges = src.matchAll(
+        /^(?:import|export)\s+(?!type\b)(?:[^;"]*?\sfrom\s+)?"(\.[^"]+)"/gm,
+      );
+      for (const m of edges) {
+        visit(join(dirname(file), m[1]!.replace(/\.js$/, ".ts")), `${via} → ${m[1]}`);
+      }
+    };
+    const root = join(__dirname, "../../src");
+    for (const f of ["sweep.ts", "sweep-facts.ts"]) visit(join(root, "conformance", f), f);
+    expect(seen.size).toBeGreaterThan(5);
+    const plan = [...seen].filter(([f]) => /ir\/(plan|enrich|validate)\/|\/system\//.test(f));
+    expect(plan.map(([, via]) => via)).toEqual([]);
   });
 });
