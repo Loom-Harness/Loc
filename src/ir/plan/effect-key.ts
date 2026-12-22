@@ -24,10 +24,11 @@
 //
 // The callee:
 //
-//   * a deployable whose api another backend deployable calls keeps the key
-//     store (`keepsIdempotencyStore`): one `_idempotency_key` row per key,
-//     scoped by the caller's principal, holding a hash of the request and the
-//     first answer (`IDEMPOTENCY_COLUMNS`);
+//   * a backend deployable with a database keeps the key store
+//     (`keepsIdempotencyStore`; a frozen one only when another deployable
+//     calls it): one `_idempotency_key` row per key, scoped by the caller's
+//     principal, holding a hash of the request and the first answer
+//     (`IDEMPOTENCY_COLUMNS`).  Another caller presenting the key answers 403;
 //   * a mutating request (`idempotentMethod`) that carries a key replays the
 //     stored answer for the same request, answers 422 for the same key with a
 //     different request (`IDEMPOTENCY_MISMATCH_STATUS`), and 409 while the
@@ -49,6 +50,7 @@
 // itself (`test/system/effect-key-census.test.ts`).
 
 import { RUNTIME_HEADERS } from "../../util/runtime-wire-names.js";
+import { SYSTEM_TABLE_PLACEMENT } from "../../util/system-table-placement.js";
 import type { DeployableIR, ExprIR, SystemIR, WorkflowStmtIR } from "../types/loom-ir.js";
 import { apiResourceBindings } from "../util/api-resource-binding.js";
 import { walkWorkflowStmtExprsDeep } from "../util/walk.js";
@@ -127,9 +129,17 @@ export function idempotentMethod(method: string): boolean {
 
 const MUTATING_METHODS: ReadonlySet<string> = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 
-/** True when another backend deployable calls `deployable`'s api through a
- *  `resource … kind: api` binding: its database then keeps the key store. */
+/** True when `deployable`'s database keeps the key store: every command a
+ *  deployable with a database serves is deduped.  A frozen backend (one whose
+ *  system tables keep the frozen placement) keeps it only when another
+ *  deployable calls its api through a `resource … kind: api` binding. */
 export function keepsIdempotencyStore(deployable: DeployableIR, sys: SystemIR): boolean {
+  if (
+    SYSTEM_TABLE_PLACEMENT[deployable.platform] === "deployableSchema" &&
+    deployable.serves.length > 0 &&
+    deployable.dataSourceNames.length > 0
+  )
+    return true;
   return sys.deployables.some((caller) =>
     apiResourceBindings(caller, sys).some((b) => b.server.name === deployable.name),
   );
@@ -139,6 +149,8 @@ export function keepsIdempotencyStore(deployable: DeployableIR, sys: SystemIR): 
 export const IDEMPOTENCY_MISMATCH_STATUS = 422;
 /** The answer while the first request with the key is still running. */
 export const IDEMPOTENCY_IN_FLIGHT_STATUS = 409;
+/** The answer to a key that another caller claimed. */
+export const IDEMPOTENCY_OTHER_CALLER_STATUS = 403;
 /** How long a key is kept. */
 export const IDEMPOTENCY_KEY_TTL_HOURS = 24;
 /** How long a claim whose request has not answered holds its key: past it, a
