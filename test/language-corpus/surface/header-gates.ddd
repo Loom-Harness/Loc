@@ -33,3 +33,8 @@ system HeaderGates {
   resource st { for: Tickets, kind: state, use: pg }
   deployable api { platform: node, contexts: [Tickets], dataSources: [st], serves: DeskApi, port: 3000, auth: required }
 }
+
+language Domain {
+  term Ticket { plural: Tickets }
+  term Note { plural: Notes }
+}

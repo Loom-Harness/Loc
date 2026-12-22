@@ -63,3 +63,8 @@ system Banking {
     expect(found.holder).toBe("alice")
   }
 }
+
+language Domain {
+  term Account { plural: Accounts }
+  term RegisterAccount { plural: RegisterAccounts }
+}

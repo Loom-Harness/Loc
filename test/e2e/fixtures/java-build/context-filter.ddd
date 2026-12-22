@@ -20,3 +20,7 @@ system CF {
     port: 8081
   }
 }
+
+language Domain {
+  term Doc { plural: Docs }
+}

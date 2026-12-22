@@ -35,6 +35,8 @@ const NOT_TARGETS: Record<string, string> = {
   // A handle local to its page: named by the page body, not addressed from outside.
   UseProp: "a page-local `use` handle, read by name inside its own page",
   // Property-bag keys.
+  LanguageDecl: "a language dictionary, referenced by its terms",
+  LanguageTerm: "a dictionary term, matched to an aggregate by name",
   RequirementProp: "a requirement property key",
   ThemeProp: "a theme property key",
   MenuLinkProp: "a menu link property key",

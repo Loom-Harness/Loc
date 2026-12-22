@@ -310,7 +310,9 @@ org) and `operatingOrg` the org the request operated in; `isSystem` and
 `causedBy` are the system principal's. A slot the model does not declare is
 `null`, so the shape never varies. No other claim is copied: a custom claim
 (`email`, `nickname`) never reaches a record. The system principal's copy
-carries the all-zero system id, its operating org, and `causedBy`.
+carries the all-zero system id, its operating org, and `causedBy`. A delivery
+between orgs carries only the system and the sending org: there `causedBy` is
+null and `homeOrg` names the org the event was sent from.
 
 ```ddd
 user { id: string  tenantId: string  role: string  permissions: string[]  nickname: string? }
@@ -321,7 +323,7 @@ user { id: string  tenantId: string  role: string  permissions: string[]  nickna
 export function principalCopy(user: Record<string, unknown>): Record<string, unknown> {
   if (user.isSystem === true) {
     return { id: "00000000-0000-0000-0000-000000000000", role: null, permissions: null,
-      homeOrg: null, operatingOrg: user.operatingOrg ?? null, isSystem: true, causedBy: user.causedBy ?? null };
+      homeOrg: user.sentFrom ?? null, operatingOrg: user.operatingOrg ?? null, isSystem: true, causedBy: user.causedBy ?? null };
   }
   return { id: user.id ?? null, role: user.role ?? null, permissions: user.permissions ?? null,
     homeOrg: user.tenantId ?? null, operatingOrg: user.operatingOrg ?? null, isSystem: false, causedBy: null };
@@ -1817,6 +1819,24 @@ const ISSUER = process.env.OIDC_ISSUER ?? "https://shop.eu.auth0.com/";
 The realm seeds a `demo` / `demo` user carrying one value per declared `user`
 claim. To sign in to the real provider locally instead, set `OIDC_ISSUER` (and
 `OIDC_CLIENT_ID`) on the backend service.
+
+A system with a role catalogue (`roles { … }`) also gets one verified user per
+role, `demo-role-<role>` (password the same), so every role-gated operation is
+callable out of the box, and lets a new person register. `emailVerified` is
+then read from the realm's own verified flag, so a registered user binds an
+invite only once an admin marks the e-mail verified. Under a tenancy with a
+`membership using` entry, the demo tenant also holds a pending invite per role
+for that user's e-mail; the first sign-in binds it.
+
+```ddd
+roles { admin grants [membersManage]  clerk }
+subdomain Core { tenancy using Org { membership using Member(manage: membersManage) } … }
+```
+
+```json
+// keycloak/realm.json (users), and the matching seed row in `loomDemoTenant`
+{ "username": "demo-role-clerk", "email": "demo-role-clerk@example.com", "emailVerified": true }
+```
 
 **The generated e2e suite mints its own token.** When a backend is
 `auth: required`, every test first asks the bundled realm for a token by

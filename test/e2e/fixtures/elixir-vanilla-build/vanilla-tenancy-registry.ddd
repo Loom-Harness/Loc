@@ -59,3 +59,8 @@ system TenancyRegistryShop {
     tenant: user.tenantId
   }
 }
+
+language Domain {
+  term Organization { plural: Organizations }
+  term Account { plural: Accounts }
+}

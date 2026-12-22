@@ -264,6 +264,12 @@ const PINNED: Record<string, Pin> = {
       "`renderTraceabilityDiagram` sets it to 0 as its first statement, so emitted " +
       "node ids do not depend on how many diagrams the process rendered before.",
   },
+  "src/util/naming.ts:declaredPlurals": {
+    discipline: "per-run-reset",
+    reason:
+      "The macro expander and `enrichLoomModel` replace it wholesale from the model's `language` " +
+      "dictionary before any emitter reads it, so a run sees only its own model's terms.",
+  },
   "src/util/source-types.ts:REGISTRY": {
     discipline: "test-reset-hook",
     reason:
