@@ -236,9 +236,13 @@ function renderValueObject(v: ValueObjectIR): string[] {
     v.invariants.length === 0
       ? []
       : [
-          `  static _fromStored(...args: ConstructorParameters<typeof ${v.name}>): ${v.name} {`,
+          "  static _fromStored(",
+          ...ctorParams,
+          `  ): ${v.name} {`,
           `    return Object.assign(Object.create(${v.name}.prototype) as ${v.name}, {`,
-          ...v.fields.map((f, i) => `      ${DOMAIN_NAMES.ts.field(f.name)}: args[${i}],`),
+          ...v.fields.map(
+            (f) => `      ${DOMAIN_NAMES.ts.field(f.name)}: ${DOMAIN_NAMES.ts.binding(f.name)},`,
+          ),
           "    });",
           "  }",
           "",

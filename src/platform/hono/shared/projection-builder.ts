@@ -587,8 +587,7 @@ function foldContext(p: ProjectionIR): TsRenderContext {
       if (prim?.kind !== "primitive" || (prim.name !== "money" && prim.name !== "decimal"))
         return undefined;
       const column = `state.${name}`;
-      const value =
-        prim.name === "money" ? `new ${TS.Decimal}(${column} ?? 0)` : `Number(${column} ?? 0)`;
+      const value = numericEncode(TS_NUMERIC, prim.name, "repo-read", `${column} ?? 0`);
       return t?.kind === "optional" ? `(${column} == null ? null : ${value})` : value;
     },
   };
