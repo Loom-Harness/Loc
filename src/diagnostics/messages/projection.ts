@@ -12,6 +12,8 @@ import { didYouMean, type MessageEntry } from "./_shared.js";
 export const segments = ["projection", "query", "read", "paged", "instance"] as const;
 
 export const messages = {
+  "loom.projection-row-ruled-source": (p: { name: unknown; event: unknown }) =>
+    `folded projection '${p.name}' folds '${p.event}', whose source has a row rule: the projection's rows carry no rule, so a user the source excludes would read them. Use a query-time projection (\`from … select\`), which reads under the source's rules.`,
   "loom.query-send-cycle#context": (p: { path: unknown }) =>
     `query sends form a cycle between contexts: ${p.path}.  A query send must end: break the cycle, so the contexts read one way.`,
   "loom.query-send-cycle#handler": (p: { path: unknown }) =>
