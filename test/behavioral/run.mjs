@@ -45,6 +45,7 @@ import {
 import { optInTestReset } from "./proc.mjs";
 import { startSidecars } from "../support/fakes/index.mjs";
 import { runBrowserBackplaneChecks } from "./browser-backplane.mjs";
+import { runRealtimeGateChecks } from "./realtime-gate.mjs";
 import { runRealtimeOrgChecks } from "./realtime-org.mjs";
 import { runDeadLetterChecks } from "./dead-letters.mjs";
 import { runHistoryActorChecks } from "./history-actors.mjs";
@@ -727,6 +728,17 @@ if (runsCheck("request-dedupe")) {
 if (runsCheck("browser-backplane")) {
   process.stdout.write("\n▶ browser-backplane\n");
   const checks = await runBrowserBackplaneChecks();
+  for (const c of checks) {
+    process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
+    if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);
+  }
+  if (checks.length === 0 || checks.some((c) => !c.ok)) deliveryFailed = 1;
+}
+
+// A read gate holds on the event stream too (realtime-gate.mjs).
+if (runsCheck("realtime-gate")) {
+  process.stdout.write("\n▶ realtime-gate\n");
+  const checks = await runRealtimeGateChecks();
   for (const c of checks) {
     process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
     if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);

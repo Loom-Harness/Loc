@@ -329,9 +329,10 @@ delivery row at a time, above):
 
 On `platform: node` a context's parked rows are its dead letters: the built-in
 aggregate `DeadLetter` ([stdlib reference](stdlib.md#built-in-aggregates)),
-listed and read by id when the context is served, gated by
-`policy { read DeadLetter requires … }`, and acted on through its operations
-under `policy { write DeadLetter requires … }`.  `retry()` gives the row a
+listed and read by id when the context is served, and acted on through its
+operations.  Both are refused (403) until a `policy` line opens them: `read
+DeadLetter requires …` for the reads, `write DeadLetter requires …` for
+`retry()` and `discard()`.  `retry()` gives the row a
 fresh attempt budget and the relay delivers it as its original origin;
 `discard()` drops it, releasing the later rows it held back.
 

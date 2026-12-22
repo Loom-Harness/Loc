@@ -30,6 +30,7 @@ import type { EnrichedBoundedContextIR, TypeIR } from "../ir/types/loom-ir.js";
 import { declaredResponseFor } from "../ir/util/declared-response.js";
 import { responseWireFor } from "../ir/util/response-wire.js";
 import { typeLabel } from "../ir/util/type-label.js";
+import { CREATE_POSITION_CODE } from "../ir/validate/checks/create-position-checks.js";
 import { IR_ILL_FORMED_CODE } from "../ir/validate/checks/lowering-checks.js";
 import { UNRESOLVED_TYPE_CODE } from "../ir/validate/checks/unresolved-type-checks.js";
 import {
@@ -168,10 +169,9 @@ function hasParseError(diagnostics: Diagnostic[]): boolean {
   });
 }
 
-/** `loom.unresolved-type` and `loom.ir-ill-formed` are the backstops for a
- *  model nothing else refuses (`unresolved-type-checks.ts`,
- *  `lowering-checks.ts`); the IR layer cannot see the AST layer's
- *  errors, so a host holding both drops it when one of those already does. */
+/** `loom.unresolved-type`, `loom.ir-ill-formed` and the factory-call position
+ *  speak only for a model nothing else refuses; the IR layer cannot see the
+ *  AST layer's errors, so a host holding both drops them when it has some. */
 function withoutUnresolvedBackstop(langium: Diagnostic[], ir: LoomDiagnostic[]): LoomDiagnostic[] {
   if (!langium.some((d) => d.severity === 1)) return ir;
   // `loom.unknown-method` repeats what the AST member check already says.
@@ -179,6 +179,7 @@ function withoutUnresolvedBackstop(langium: Diagnostic[], ir: LoomDiagnostic[]):
     (d) =>
       d.code !== UNRESOLVED_TYPE_CODE &&
       d.code !== IR_ILL_FORMED_CODE &&
+      d.code !== CREATE_POSITION_CODE &&
       d.code !== "loom.unknown-method",
   );
 }
