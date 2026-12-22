@@ -62,6 +62,7 @@ import { validateObservers } from "./checks/observe-checks.js";
 import { validateOptionalBindings } from "./checks/optional-binding-checks.js";
 import { validateOrglessGates } from "./checks/orgless-gate-checks.js";
 import { validatePagedParamNames } from "./checks/paged-param-checks.js";
+import { validatePermissionRefs } from "./checks/permission-ref-checks.js";
 import { validatePersistedCollectionPositions } from "./checks/persisted-collection-checks.js";
 import { validatePortBindings, validatePortContext } from "./checks/port-checks.js";
 import { validateProjections } from "./checks/projection-checks.js";
@@ -107,9 +108,7 @@ import {
   validateFunctionBlockBodies,
   validateLifecycleBodyDropped,
   validateNamedLifecycleDropped,
-  validatePermissionRefs,
   validateReservedStructuralErrorNames,
-  validateUiPermissionRefs,
   validateUniqueColumns,
   validateUniqueTpcBase,
   validateUnmappedErrorStatuses,
@@ -304,11 +303,6 @@ export function validateLoomModel(
     // read it — the loader would otherwise be the first to find its defects.
     validateCustomDesignPacks(sys, options.designPacks, diags);
     validateThemeTokens(sys, diags);
-    // Page gates and bodies name permissions too, and `validatePermissionRefs`
-    // walks only CONTEXT bodies — so an unresolvable `permissions.<name>` in a
-    // `ui` lowered to the sentinel and rendered as a literal no principal can
-    // hold, silently forbidding the page.  Same code, same sentinel, ui walk.
-    for (const ui of sys.uis) validateUiPermissionRefs(ui, diags);
     validateComposeUniqueness(sys, diags);
     validateGatewayParts(sys, diags);
     validateDuplicateTables(sys, diags);
@@ -531,7 +525,6 @@ export function validateLoomModel(
     validateCurrentUserScope(c, diags);
     validateFieldDefaults(c, diags);
     validateContainmentCycles(c, diags);
-    validatePermissionRefs(c, diags);
     validateResourceOpPlacement(c, diags);
     validatePortContext(c, diags);
     validateLifecycleBodyDropped(c, diags, backendPlatformsByContext.get(c.name) ?? new Set());
@@ -562,6 +555,11 @@ export function validateLoomModel(
     validateSensitiveFlow(c, diags);
     validateAuditedOperationSupport(c, diags, backendPlatformsByContext.get(c.name) ?? new Set());
   }
+  validatePermissionRefs(
+    contexts,
+    loom.systems.flatMap((s) => s.uis),
+    diags,
+  );
   validateExprIntegrity(loom, diags);
   validateMemberResolution(loom, diags);
   // `Agg.create(…)` CALL SITES against the factory the emitters actually

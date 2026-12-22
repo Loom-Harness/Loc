@@ -3,6 +3,7 @@ import type { RepoOp } from "../../util/repository-contract.js";
 import type { DurationUnit } from "../../util/temporal.js";
 import type { Bypassing, BypassReadIR, KeyLookupIR } from "./context.js";
 import type { DataSourceKind, LoomInterface } from "./deployment.js";
+import type { OriginRef } from "./origin.js";
 import type { StmtIR } from "./stmt.js";
 import type { PrimitiveName, Sourced, TypeIR } from "./types.js";
 
@@ -90,7 +91,14 @@ export type BinOp =
 export type AuthzFilterKind = { kind: "deny" };
 
 export type ExprIR = (
-  | { kind: "literal"; lit: LiteralKind; value: string }
+  | {
+      kind: "literal";
+      lit: LiteralKind;
+      value: string;
+      /** Where the author wrote it — carried only by the unknown-permission
+       *  sentinel, whose diagnostic is reported once per written occurrence. */
+      origin?: OriginRef;
+    }
   | { kind: "this" }
   | { kind: "id" }
   | ({
