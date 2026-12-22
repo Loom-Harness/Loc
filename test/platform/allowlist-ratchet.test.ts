@@ -156,7 +156,6 @@ const REGISTERED: Ratchet[] = [
     // give no reset token; covered by the test-clock corpus fixture (#6394,
     // open, adds the rest of the timed test statements to it).
     max: 50,
-    max: 49,
   },
   // Per-backend corpus compile-tier skips (a widening gate FIXES the emitter
   // and drops the entry — see each file's header).
