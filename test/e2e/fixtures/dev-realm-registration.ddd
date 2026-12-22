@@ -1,0 +1,32 @@
+// A role catalogue turns self-registration on in the bundled dev Keycloak.
+// auth-oidc-compose-e2e.test.ts registers a user through the realm's own form
+// and reads the claims of their token.
+system DevRealm {
+  user { id: string  tenantId: string  role: string  permissions: string[] }
+  auth {
+    enforcement: opt
+    provider: keycloak
+    oidc { issuer: env("OIDC_ISSUER")  clientId: env("OIDC_CLIENT_ID")  audience: env("OIDC_AUDIENCE") }
+  }
+  roles { admin clerk }
+  subdomain Core {
+    tenancy using Org
+    permissions { found }
+    context People has handlers {
+      aggregate Org has crud { name: string }
+      policy { write Org requires currentUser.permissions.contains(permissions.found) }
+    }
+  }
+  api PeopleApi has routes(of: Core)
+  storage primary { type: postgres }
+  resource state { for: People, kind: state, use: primary }
+  deployable api {
+    platform: node
+    contexts: [People]
+    dataSources: [state]
+    serves: PeopleApi
+    port: 3000
+    auth: required
+    tenant: user.tenantId
+  }
+}
