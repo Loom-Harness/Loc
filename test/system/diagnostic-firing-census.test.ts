@@ -1479,7 +1479,7 @@ system RtShop {
       aggregate Org has crud { name: string }
       aggregate Order has crud { customerId: string }
       policy { write Org requires currentUser.isSystem }
-      event OrderPlaced { order: Order id }
+      published event OrderPlaced { order: Order id, ref: string mask unless currentUser.email == "ops" }
       channel Lifecycle { carries: OrderPlaced  delivery: broadcast  retention: ephemeral }
     }
   }
@@ -1488,8 +1488,7 @@ system RtShop {
   api FulfillmentApi has routes(of: Shipping)
   ui WebApp has scaffold(subdomains: [Shipping], api: [FulfillmentApi]) {
     api Fulfillment: FulfillmentApi
-    channel Live: Fulfillment.Lifecycle
-    on Live.OrderPlaced(e) { toast("placed") }
+    on Fulfillment.OrderPlaced(e) { toast("placed") }
   }
   deployable backend {
     platform: node
@@ -3907,7 +3906,7 @@ system S {
 system AccumOptional {
   subdomain S { context C {
     aggregate Order has crud { code: string }
-    event OrderPlaced is tenantOwned { order: Order id, n: int }
+    published event OrderPlaced is tenantOwned { order: Order id, n: int }
     projection Board keyed by order {
       order: Order id
       seen: int?
@@ -4018,7 +4017,7 @@ system S {
 system NoStart {
   subdomain S { context C {
     aggregate Order has crud { code: string }
-    event OrderPlaced is tenantOwned { order: Order id, at: datetime }
+    published event OrderPlaced is tenantOwned { order: Order id, at: datetime }
     projection Board keyed by order {
       order: Order id
       placedAt: datetime
@@ -4041,7 +4040,7 @@ system P {
 system KeyAssign {
   subdomain S { context C {
     aggregate Order has crud { code: string }
-    event OrderPlaced is tenantOwned { order: Order id }
+    published event OrderPlaced is tenantOwned { order: Order id }
     projection Board keyed by order {
       order: Order id
       placed: bool
@@ -4365,6 +4364,12 @@ system S {
   user { id: guid  tenantId: string }
   tenancy by user.tenantId of Org
   subdomain M { context C { aggregate Org { name: string } } }
+}`,
+  "loom.removed-ui-channel": `
+system S {
+  ui WebApp {
+    channel Live: C.Lifecycle
+  }
 }`,
   "loom.removed-union-bar":
     "system S { subdomain M { context C {\n" +
@@ -5838,14 +5843,13 @@ system TimerTenant {
 system P {
   subdomain D { context C has handlers {
     aggregate Order has crud { customerId: string }
-    event OrderPlaced is tenantOwned { order: Order id, at: datetime }
+    published event OrderPlaced is tenantOwned { order: Order id, at: datetime }
     channel Lifecycle { carries: OrderPlaced  delivery: broadcast  retention: ephemeral }
   } }
   api Api has routes(of: D)
   ui WebApp {
     api C: Api
-    channel Live: C.Lifecycle
-    on Live.OrderPlaced(e) { toast(string(e.at)) }
+    on C.OrderPlaced(e) { toast(string(e.at)) }
     page Home { route: "/" body: Stack { Heading { "home" } } }
   }
   storage pg { type: postgres }
@@ -6005,14 +6009,13 @@ system P {
 system S {
   subdomain Shipping { context Fulfillment has handlers {
     aggregate Order { customerId: string }
-    event OrderPlaced is tenantOwned { order: Order id }
+    published event OrderPlaced is tenantOwned { order: Order id }
     channel Lifecycle { carries: OrderPlaced  delivery: broadcast  retention: ephemeral }
   } }
   api FulfillmentApi has routes(of: Shipping)
   ui WebApp {
     api Fulfillment: FulfillmentApi
-    channel Orders: Fulfillment.Lifecycle
-    on Orders.OrderPlaced(e) { toast("placed") }
+    on Fulfillment.OrderPlaced(e) { toast("placed") }
     page Home { route: "/" body: Heading { "hi" } }
   }
   deployable backend { platform: node contexts: [Fulfillment] serves: FulfillmentApi port: 3000 }
@@ -6081,6 +6084,25 @@ system S {
   ui W { api Sales: A }
   deployable api { platform: node contexts: [C] dataSources: [st] serves: A port: 3000 }
   deployable web { platform: web design: mantine targets: api ui: W { Sales: api } port: 3001 }
+}`,
+  "loom.ui-listener-internal-event": `
+system S {
+  subdomain Sub { context C {
+    event Noted { a: int }
+    channel L { carries: Noted  delivery: broadcast  retention: ephemeral }
+  } }
+  ui WebApp {
+    on C.Noted(e) { toast("x") }
+  }
+}`,
+  "loom.ui-listener-uncarried": `
+system S {
+  subdomain Sub { context C {
+    published event Noted { a: int }
+  } }
+  ui WebApp {
+    on C.Noted(e) { toast("x") }
+  }
 }`,
   // A frontend deployable whose ui READS `currentUser` while the ui is not
   // served under auth (`auth: ui` absent) — arrived on `main` mid-PR, same as
@@ -6159,20 +6181,6 @@ system S {
   ),
   // `api` and `channel` parameters share ONE namespace on a ui, which is what
   // this rule is for — hence a channel param colliding with an api param.
-  "loom.ui-param-duplicate": `
-system P {
-  subdomain D { context C has handlers {
-    aggregate Order has crud { customerId: string }
-    event OrderPlaced is tenantOwned { order: Order id, at: datetime }
-    channel Lifecycle { carries: OrderPlaced  delivery: broadcast  retention: ephemeral }
-  } }
-  api Api has routes(of: D)
-  ui WebApp {
-    api Live: Api
-    channel Live: C.Lifecycle
-    page Home { route: "/" body: Stack { Heading { "home" } } }
-  }
-}`,
   // A `QueryView` `of:` naming an operation the repository never declares.
   // `findAllBySellable` is the shape a criterion gets only where `pagedHandler`
   // synthesizes it; without that macro the criterion exists and the find does

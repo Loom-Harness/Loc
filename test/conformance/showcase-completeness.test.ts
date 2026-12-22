@@ -109,6 +109,9 @@ const ALLOWLIST = new Set<string>([
   "SendStmt",
   "SendTarget",
   "StepStmt",
+  // The removed ui `channel` parameter parses only to be refused
+  // (`loom.removed-ui-channel`).
+  "UiChannelParam",
   // `as tenant o { … }` is the removed spelling of the `with` block: it parses
   // only so the error lands on the keyword, and a model that writes it is
   // refused (`loom.removed-as-tenant`), so showcase.ddd cannot.

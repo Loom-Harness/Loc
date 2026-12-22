@@ -148,10 +148,14 @@ const REGISTERED: Ratchet[] = [
     // the `adapter` that binds it render on node only and every frozen backend
     // refuses them, while showcase.ddd generates on all five; covered by the
     // ports corpus fixture (#6368, open).
-    // 48 -> 49: +TestAdvance — `advance` renders on the live targets only, and
+    // 48 -> 49: +UiChannelParam — the removed ui `channel` parameter parses
+    // only to be refused (`loom.removed-ui-channel`), so no generatable fixture
+    // can write it; it leaves the grammar with the rewrite (#6251, open).
+    // 49 -> 50: +TestAdvance — `advance` renders on the live targets only, and
     // showcase.ddd's suite replays on frozen backends and runs in legs that
     // give no reset token; covered by the test-clock corpus fixture (#6394,
     // open, adds the rest of the timed test statements to it).
+    max: 50,
     max: 49,
   },
   // Per-backend corpus compile-tier skips (a widening gate FIXES the emitter

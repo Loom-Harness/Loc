@@ -67,7 +67,7 @@ system Storefront {
       // below toasts a MULTI-LEVEL chain, which emits the `toastField`
       // `[<Emit>]` helper — a two-parameter jsNative binding taking a
       // `string array`.  Only `dotnet fable` proves that typechecks.
-      event ProductRestocked { product: Product id, at: datetime }
+      published event ProductRestocked { product: Product id, at: datetime }
       channel Lifecycle {
         carries: ProductRestocked
         delivery: broadcast
@@ -113,8 +113,7 @@ system Storefront {
     // Realtime handler — depth-1 and depth-2 member reads plus a
     // refetch, so the emitted subscription carries both the `payload`
     // decode and the `toastField` helper.
-    channel Live: Cat.Lifecycle
-    on Live.ProductRestocked(e) {
+    on Cat.ProductRestocked(e) {
       toast("Product " + e.product.id + " restocked at " + e.at)
       refetch(Product)
     }
