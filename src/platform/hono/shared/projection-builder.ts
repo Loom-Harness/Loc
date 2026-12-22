@@ -509,7 +509,9 @@ function emitFoldHandler(
   ];
   const apply = (handle: string, indent: string): string[] => [
     `${indent}const state = (await load${T}(${handle}, __key${cols ? ", __tenant" : ""})) ?? ${allocate};`,
-    ...foldSteps(p, h).map((step) => `${indent}${renderFoldStep(step, foldContext(p), ctxDecls).trimStart()}`),
+    ...foldSteps(p, h).map(
+      (step) => `${indent}${renderFoldStep(step, foldContext(p), ctxDecls).trimStart()}`,
+    ),
     `${indent}await save${T}(${handle}, state);`,
   ];
   if (consumerKey === undefined) {
