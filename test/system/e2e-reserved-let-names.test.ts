@@ -20,7 +20,7 @@ system KwE2e {
   api TrackingApi has routes(of: Work)
   storage primary { type: postgres }
   resource trackingState { for: Tracking, kind: state, use: primary }
-  ui WebApp has scaffold(subdomains: [Work]) {
+  ui WebApp has scaffold(subdomains: [Work], api: [TrackingApi]) {
     api Work: TrackingApi
   }
   deployable d {

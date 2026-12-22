@@ -36,7 +36,7 @@ system MultiFrontend {
     }
   }
 
-  ui Backoffice has scaffold(subdomains: [Catalog]) {
+  ui Backoffice has scaffold(subdomains: [Catalog], api: [CatalogApi]) {
     page Launcher {
       route: "/apps"
       title: "Apps"
@@ -44,7 +44,7 @@ system MultiFrontend {
     }
   }
 
-  ui Ops has scaffold(subdomains: [Catalog]) {
+  ui Ops has scaffold(subdomains: [Catalog], api: [CatalogApi]) {
     framework: angular
     page Launcher {
       route: "/apps"
@@ -53,11 +53,11 @@ system MultiFrontend {
     }
   }
 
-  ui Shop has scaffold(subdomains: [Catalog]) {
+  ui Shop has scaffold(subdomains: [Catalog], api: [CatalogApi]) {
     framework: vue
   }
 
-  ui Kiosk has scaffold(subdomains: [Catalog]) {
+  ui Kiosk has scaffold(subdomains: [Catalog], api: [CatalogApi]) {
     framework: svelte
   }
 

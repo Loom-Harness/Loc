@@ -43,7 +43,7 @@ system Helpdesk {
     auth: required
   }
 
-  ui WebApp has scaffold(subdomains: [Support]) { framework: svelte }
+  ui WebApp has scaffold(subdomains: [Support], api: [SupportApi]) { framework: svelte }
   deployable web {
     platform: web
     design: shadcnSvelte

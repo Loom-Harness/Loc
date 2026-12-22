@@ -25,7 +25,8 @@ system S {
 const designSys = (design: string) => `
 system S {
   subdomain Sales { context Orders { aggregate Order { total: int } } }
-  ui Web has scaffold(subdomains: [Sales]) {}
+  api SalesApi has routes(of: Sales)
+  ui Web has scaffold(subdomains: [Sales], api: [SalesApi]) {}
   storage primary { type: postgres }
   resource st { for: Orders, kind: state, use: primary }
   deployable api { platform: node contexts: [Orders] dataSources: [st] port: 3000   serves: none

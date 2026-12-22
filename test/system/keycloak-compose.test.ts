@@ -46,7 +46,7 @@ system Helpdesk {
   storage primary { type: postgres }
   resource st { for: Tickets, kind: state, use: primary }
   api SApi has routes(of: Support)
-  ui Web has scaffold(subdomains: [Support]) { framework: react  api Support: SApi }
+  ui Web has scaffold(subdomains: [Support], api: [SApi]) { framework: react  api Support: SApi }
   deployable api { platform: node contexts: [Tickets] serves: SApi dataSources: [st] port: 8080 auth: required }
   deployable web { platform: web design: mantine targets: api ui: Web { Support: api } port: 3007 auth: ui }
 }`;
@@ -488,7 +488,8 @@ describe("bundled dev Keycloak realm — usable under denyByDefault (D8)", () =>
 
   it("seeds no `demo-admin` when the system declares no permission", async () => {
     const realm = await realmFor(system(KEYCLOAK));
-    expect(realm.users.map((u) => u.username)).toEqual(["demo"]);
+    // The other user is the catalogue role's (`demo-role-agent`).
+    expect(realm.users.map((u) => u.username)).toEqual(["demo", "demo-role-agent"]);
   });
 
   it("seeds an id-typed claim with a UUID, never `demo-<name>`", async () => {

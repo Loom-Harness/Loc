@@ -11,6 +11,7 @@
 
 import type { TypeIR } from "../../ir/types/loom-ir.js";
 import { API_BASE_PATH } from "../../util/api-base.js";
+import { AUDIT_ENTRY_TYPE } from "../../util/audit-names.js";
 import { upperFirst } from "../../util/naming.js";
 import { zodForResponse } from "./api-module.js";
 
@@ -40,7 +41,9 @@ export function buildRoutesApiModule(
   let usesSeg = false;
   for (const r of reads) {
     const schema = zodForResponse(r.returnType, false);
-    for (const name of schema.match(/\b[A-Z]\w*(?:Schema|Response)\b/g) ?? []) {
+    for (const name of schema.match(
+      new RegExp(`\\b(?:[A-Z]\\w*(?:Schema|Response)|${AUDIT_ENTRY_TYPE})\\b`, "g"),
+    ) ?? []) {
       const from = exports.get(name);
       if (!from)
         throw new Error(`internal: no api module exports '${name}' for route '${r.operationId}'`);

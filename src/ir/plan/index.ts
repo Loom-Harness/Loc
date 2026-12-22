@@ -288,6 +288,7 @@ export {
   type RouteSuccess,
   routeSuccess,
 } from "./route-success.js";
+export { type RoutedOperation, routedOperations } from "./routed-operations.js";
 export {
   alwaysRefusedError,
   hasSavePreconditions,

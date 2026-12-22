@@ -20,7 +20,7 @@ const SRC = (design = "") => `
       }
     }
     api SalesApi has routes(of: Sales)
-    ui WebApp has scaffold(aggregates: [Order]) { api Sales: SalesApi }
+    ui WebApp has scaffold(aggregates: [Order], api: [SalesApi]) { api Sales: SalesApi }
     storage loomDb { type: postgres }
     resource salesState { for: Sales, kind: state, use: loomDb }
     deployable api { platform: node contexts: [Sales] dataSources: [salesState] serves: SalesApi port: 3000 }
@@ -64,7 +64,7 @@ describe("scaffolded Detail op-modal this-relative seeding", () => {
           }
         }
         api SalesApi has routes(of: Sales)
-        ui WebApp has scaffold(aggregates: [Order]) { api Sales: SalesApi }
+        ui WebApp has scaffold(aggregates: [Order], api: [SalesApi]) { api Sales: SalesApi }
         storage loomDb { type: postgres }
         resource salesState { for: Sales, kind: state, use: loomDb }
         deployable api { platform: node contexts: [Sales] dataSources: [salesState] serves: SalesApi port: 3000 }

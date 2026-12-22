@@ -212,7 +212,7 @@ system StorefrontSystem {
     }
   }
 
-  ui WebApp has scaffold(subdomains: [Storefront]) {
+  ui WebApp has scaffold(subdomains: [Storefront], api: [StorefrontApi]) {
   }
 
   // A criterion has no route of its own: the two owner-scoped reads the e2e

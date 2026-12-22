@@ -188,7 +188,7 @@ system FormSpecUi {
   }
   api CoverApi has routes(of: Cover)
 
-  ui WebApp has scaffold(subdomains: [Cover]) {
+  ui WebApp has scaffold(subdomains: [Cover], api: [CoverApi]) {
     __FRAMEWORK__
     api C: CoverApi
 

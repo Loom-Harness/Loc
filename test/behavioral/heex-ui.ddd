@@ -223,7 +223,7 @@ system HeexUiSystem {
   resource catalogState { for: Catalog, kind: state, use: primary }
   resource catalogLog { for: Catalog, kind: eventLog, use: primary }
 
-  ui Web has scaffold(subdomains: [Catalog]) {
+  ui Web has scaffold(subdomains: [Catalog], api: [CatalogApi]) {
     api C: CatalogApi
     // The `emit` is observable in the browser: the event reaches every
     // subscribed LiveView as this toast.

@@ -41,7 +41,7 @@ system Shop {
       aggregate Order { code: string }
     }
   }
-  ui Web has scaffold(aggregates: [Order]) {
+  ui Web has scaffold(aggregates: [Order], api: [OrdersApi]) {
     api Sales: OrdersApi
   }
   api OrdersApi has routes(of: Sales)

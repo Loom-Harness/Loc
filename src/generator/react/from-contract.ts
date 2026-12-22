@@ -238,18 +238,6 @@ export function generateReactFromContract(
     );
   }
 
-  const routeReads = routeReadsOf(ui);
-  if (routeReads.length > 0) {
-    const exported = new Map<string, string>();
-    for (const [path, src] of out) {
-      if (!path.startsWith("src/api/")) continue;
-      for (const m of src.matchAll(/^export const (\w+) =/gm)) {
-        if (!exported.has(m[1]!)) exported.set(m[1]!, `./${path.slice("src/api/".length, -3)}`);
-      }
-    }
-    out.set("src/api/routes.ts", buildRoutesApiModule(routeReads, exported));
-  }
-
   const workflows = [...clientWorkflows(contract, contextNames)].sort((a, b) =>
     a.name.localeCompare(b.name),
   );
@@ -374,6 +362,18 @@ export function generateReactFromContract(
         usesMoney: contractUsesMoney(contract, contextNames),
       }),
     );
+  }
+
+  const routeReads = routeReadsOf(ui);
+  if (routeReads.length > 0) {
+    const exported = new Map<string, string>();
+    for (const [path, src] of out) {
+      if (!path.startsWith("src/api/")) continue;
+      for (const m of src.matchAll(/^export const (\w+) =/gm)) {
+        if (!exported.has(m[1]!)) exported.set(m[1]!, `./${path.slice("src/api/".length, -3)}`);
+      }
+    }
+    out.set("src/api/routes.ts", buildRoutesApiModule(routeReads, exported));
   }
 
   for (const [path, content] of e2eHarnessFiles(ui, pageCtx, e2eSignsIn(authUi, host))) {

@@ -299,9 +299,13 @@
       "body": {
         "items": [
           {
+            "createdAt": "<timestamp>",
+            "createdBy": "<uuid>",
             "id": "<volatile:key>",
             "rowVersion": 1,
-            "text": "hello"
+            "text": "hello",
+            "updatedAt": "<timestamp>",
+            "updatedBy": "<uuid>"
           }
         ],
         "page": 1,
@@ -318,9 +322,13 @@
       "body": {
         "items": [
           {
+            "createdAt": "<timestamp>",
+            "createdBy": "<uuid>",
             "id": "<volatile:key>",
             "rowVersion": 1,
-            "text": "hello"
+            "text": "hello",
+            "updatedAt": "<timestamp>",
+            "updatedBy": "<uuid>"
           }
         ],
         "page": 1,
@@ -371,9 +379,13 @@
       "body": {
         "items": [
           {
+            "createdAt": "<timestamp>",
+            "createdBy": "gus",
             "id": "<volatile:key>",
             "rowVersion": 1,
-            "text": "self"
+            "text": "self",
+            "updatedAt": "<timestamp>",
+            "updatedBy": "gus"
           }
         ],
         "page": 1,
@@ -431,9 +443,13 @@
       "body": {
         "items": [
           {
+            "createdAt": "<timestamp>",
+            "createdBy": "<uuid>",
             "id": "<volatile:key>",
             "rowVersion": 1,
-            "text": "news"
+            "text": "news",
+            "updatedAt": "<timestamp>",
+            "updatedBy": "<uuid>"
           }
         ],
         "page": 1,
@@ -450,9 +466,13 @@
       "body": {
         "items": [
           {
+            "createdAt": "<timestamp>",
+            "createdBy": "<uuid>",
             "id": "<volatile:key>",
             "rowVersion": 1,
-            "text": "news"
+            "text": "news",
+            "updatedAt": "<timestamp>",
+            "updatedBy": "<uuid>"
           }
         ],
         "page": 1,
@@ -522,6 +542,135 @@
     },
     {
       "seq": 34,
+      "method": "POST",
+      "path": "/api/ping",
+      "status": 200,
+      "body": 1
+    },
+    {
+      "seq": 35,
+      "method": "GET",
+      "path": "/api/notices",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "createdAt": "<timestamp>",
+            "createdBy": "<uuid>",
+            "id": "<volatile:key>",
+            "rowVersion": 1,
+            "text": "hello",
+            "updatedAt": "<timestamp>",
+            "updatedBy": "<uuid>"
+          },
+          {
+            "createdAt": "<timestamp>",
+            "createdBy": "<uuid>",
+            "id": "<volatile:key>",
+            "rowVersion": 1,
+            "text": "who",
+            "updatedAt": "<timestamp>",
+            "updatedBy": "<uuid>"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 36,
+      "method": "GET",
+      "path": "/api/sightings",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "actor": {
+              "causedBy": null,
+              "homeOrg": "<uuid>",
+              "id": "<volatile:key>",
+              "isSystem": true,
+              "operatingOrg": "<uuid>",
+              "permissions": null,
+              "role": null
+            },
+            "id": "<volatile:key>",
+            "rowVersion": 1,
+            "text": "hello"
+          },
+          {
+            "actor": {
+              "causedBy": null,
+              "homeOrg": "<uuid>",
+              "id": "<volatile:key>",
+              "isSystem": true,
+              "operatingOrg": "<uuid>",
+              "permissions": null,
+              "role": null
+            },
+            "id": "<volatile:key>",
+            "rowVersion": 1,
+            "text": "who"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 37,
+      "method": "POST",
+      "path": "/api/bulletins",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 38,
+      "method": "POST",
+      "path": "/api/bulletins/{id}/tell",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 39,
+      "method": "GET",
+      "path": "/api/heards",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "createdAt": "<timestamp>",
+            "createdBy": "<uuid>",
+            "id": "<volatile:key>",
+            "rowVersion": 1,
+            "text": "news",
+            "updatedAt": "<timestamp>",
+            "updatedBy": "<uuid>"
+          },
+          {
+            "createdAt": "<timestamp>",
+            "createdBy": "<uuid>",
+            "id": "<volatile:key>",
+            "rowVersion": 1,
+            "text": "whose",
+            "updatedAt": "<timestamp>",
+            "updatedBy": "<uuid>"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 40,
       "method": "PATCH",
       "path": "/api/partners",
       "status": 405,
@@ -535,7 +684,7 @@
       }
     },
     {
-      "seq": 35,
+      "seq": 41,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -549,7 +698,7 @@
       }
     },
     {
-      "seq": 36,
+      "seq": 42,
       "method": "GET",
       "path": "/api/auth/me",
       "status": 200,
@@ -561,7 +710,7 @@
       }
     },
     {
-      "seq": 37,
+      "seq": 43,
       "method": "POST",
       "path": "/api/bulletins/{id}/tell",
       "status": 422,
@@ -582,7 +731,7 @@
       }
     },
     {
-      "seq": 38,
+      "seq": 44,
       "method": "POST",
       "path": "/api/partners",
       "status": 201,
@@ -591,7 +740,7 @@
       }
     },
     {
-      "seq": 39,
+      "seq": 45,
       "method": "POST",
       "path": "/api/partners",
       "status": 403,
@@ -605,7 +754,7 @@
       }
     },
     {
-      "seq": 40,
+      "seq": 46,
       "method": "POST",
       "path": "/api/partners",
       "status": 201,
@@ -614,7 +763,7 @@
       }
     },
     {
-      "seq": 41,
+      "seq": 47,
       "method": "DELETE",
       "path": "/api/partners/{id}",
       "status": 403,
@@ -628,7 +777,7 @@
       }
     },
     {
-      "seq": 42,
+      "seq": 48,
       "method": "DELETE",
       "path": "/api/partners/{id}",
       "status": 204,

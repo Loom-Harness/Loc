@@ -268,7 +268,7 @@ system Acme {
     // through the legacy path and don't reference these params yet;
     // future explicit `page` declarations on the same UI can use
     // them directly (e.g. `body: Sales.Customer.all.data`).
-    ui WebApp has scaffold(subdomains: [Catalog, Sales, CustomerMgmt]) {
+    ui WebApp has scaffold(subdomains: [Catalog, Sales, CustomerMgmt], api: [CatalogApi, SalesApi, CustomerMgmtApi]) {
         api Catalog:      CatalogApi
         api Sales:        SalesApi
         api CustomerMgmt: CustomerMgmtApi

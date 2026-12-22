@@ -28,7 +28,7 @@ system Demo {
   subdomain Shop { context Catalog has handlers {${DOMAIN}
   } }
   api ShopApi has routes(of: Shop)
-  ui Admin has scaffold(subdomains: [Shop]) { }
+  ui Admin has scaffold(subdomains: [Shop], api: [ShopApi]) { }
   storage loomDb { type: postgres }
   resource catalogState { for: Catalog, kind: state, use: loomDb }
   deployable api { platform: node, contexts: [Catalog], dataSources: [catalogState], serves: ShopApi, port: 3000 }
@@ -40,7 +40,7 @@ system Demo {
   subdomain Shop { context Catalog has handlers {${DOMAIN}
   } }
   api ShopApi has routes(of: Shop)
-  ui Admin has scaffold(subdomains: [Shop]) { }
+  ui Admin has scaffold(subdomains: [Shop], api: [ShopApi]) { }
   storage loomDb { type: postgres }
   resource catalogState { for: Catalog, kind: state, use: loomDb }
   deployable app { platform: elixir design: coreComponents, contexts: [Catalog], dataSources: [catalogState], serves: ShopApi, ui: Admin, port: 4000 }

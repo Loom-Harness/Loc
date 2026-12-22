@@ -36,7 +36,7 @@ system Soft {
     }
   }
   api WorkApi has routes(of: Work)
-  ui WebApp has scaffold(subdomains: [Work]) { api Work: WorkApi }
+  ui WebApp has scaffold(subdomains: [Work], api: [WorkApi]) { api Work: WorkApi }
   storage primary { type: postgres }
   resource wState { for: W, kind: state, use: primary }
   deployable api {

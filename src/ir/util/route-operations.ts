@@ -8,7 +8,7 @@
 
 import { API_BASE_PATH } from "../../util/api-base.js";
 import { camelId, opHandler } from "../../util/openapi-ids.js";
-import { resolveRoute } from "../plan/route-handler.js";
+import { type RoutedHandler, resolveRoute } from "../plan/route-handler.js";
 import type { BoundedContextIR, RouteIR, TypeIR } from "../types/loom-ir.js";
 import { type RoutedParamSource, routedParamBindings } from "./routed-handler.js";
 
@@ -34,28 +34,50 @@ export interface RouteOperation {
   readonly responseType?: TypeIR;
 }
 
-/** The explicit routes among `routes` that reach a handler in `contexts`. */
-export function routeOperationsOf(
+/** One route that reaches a handler, with the operation a page sees of it. */
+export interface ResolvedRouteOperation {
+  readonly operation: RouteOperation;
+  readonly route: RouteIR;
+  readonly context: BoundedContextIR;
+  readonly routed: RoutedHandler;
+}
+
+/** The routes among `routes` that reach a handler in `contexts`, one per
+ *  operation id (the first route of a name is the operation). */
+export function resolvedRouteOperations(
   routes: readonly RouteIR[],
   contexts: readonly BoundedContextIR[],
-): RouteOperation[] {
-  const out: RouteOperation[] = [];
+): ResolvedRouteOperation[] {
+  const out: ResolvedRouteOperation[] = [];
   for (const route of routes) {
     const resolved = resolveRoute(route, contexts);
     if (!resolved) continue;
     const h = resolved.routed.handler;
     const id = camelId(opHandler(h.name));
-    if (out.some((o) => o.id === id)) continue;
+    if (out.some((o) => o.operation.id === id)) continue;
     const params = routedParamBindings(route, h, resolved.context).flatMap((b) =>
       b.slots.map((s) => ({ name: s.name, type: s.type, location: s.source, wire: s.wire })),
     );
     out.push({
-      id,
-      method: route.method.toUpperCase(),
-      path: `${API_BASE_PATH}${route.path}`,
-      params,
-      ...(h.returnType ? { responseType: h.returnType } : {}),
+      route,
+      context: resolved.context,
+      routed: resolved.routed,
+      operation: {
+        id,
+        method: route.method.toUpperCase(),
+        path: `${API_BASE_PATH}${route.path}`,
+        params,
+        ...(h.returnType ? { responseType: h.returnType } : {}),
+      },
     });
   }
   return out;
+}
+
+/** The explicit routes among `routes` that reach a handler in `contexts`. */
+export function routeOperationsOf(
+  routes: readonly RouteIR[],
+  contexts: readonly BoundedContextIR[],
+): RouteOperation[] {
+  return resolvedRouteOperations(routes, contexts).map((r) => r.operation);
 }

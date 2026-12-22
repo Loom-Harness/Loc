@@ -6,11 +6,15 @@
 // partners: org `x` holds a row of the `partnership using P` aggregate whose
 // `other` names the sending org.  The check reads the partner rows as they
 // stand when the event is raised; a frame that had no org (a timer tick, a
-// `crossTenant` reaction) sends from no org, so nothing is checked.
+// reaction to a shared event) sends from no org, so nothing is checked.
 //
 // The event is raised in `x`: it carries `x`'s origin, so its delivery row,
 // its reactors and its channel envelope run in `x` although the frame has
-// closed by the time the body's events are recorded and dispatched.
+// closed by the time the body's events are recorded and dispatched.  A
+// delivery between two orgs carries only the system and the sending org
+// (docs/target-language.md, "The caller on every copy"): the origin has no
+// user (`causedBy`) and no copy of the raiser, and names the sending org; the
+// sending side's `cross_org_emit` audit line keeps the user.
 //
 // The link's own events (`<P>Linked`, `<P>Unlinked`) are exempt: they record
 // the partnership itself, raised by an admin who holds the link permission,

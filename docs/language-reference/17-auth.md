@@ -743,7 +743,7 @@ if (role === null && user.isSystem !== true && user.email != null && user.emailV
 }
 ```
 
-An active membership also admits the operating-org switch: a caller whose `x-org-context` names an org in which they hold an active row of H operates in that org, whatever their home org ([`tenancy.md`](../tenancy.md)).
+An active membership also admits the operating-org switch: a caller whose `x-org-context` names an org in which they hold an active row of H operates in that org, whatever their home org ([`tenancy.md`](../tenancy.md)). The switch first binds any invite the caller's verified e-mail claims, so an invited or founding caller's first request can already name the org.
 
 With `founderRole: F`, the membership also writes the founding listener, `workflow HFounding` (`MemberFounding` for `Member`), which reacts to [`<Registry>Founded`](../tenancy.md#founding-an-org--registryfounded):
 
@@ -990,7 +990,7 @@ An event reactor — a workflow's event-triggered `create(e) by …` starter or 
 | `currentUser.isSystem` | `true` (it is `false` on every request principal) |
 | every `user { }` claim | EMPTY — `""`, `0`, `false`, `[]`, `null`, the zero id — never a grant |
 | the tenancy claim | the triggering event's tenant — the raising request's in-process; across the outbox relay or a broker, the **event origin** `{tenant, causedBy}` the outbox row / envelope carried (`tenantid` / `causedby`, [`channels.md` § Event origin](../channels.md#event-origin--the-reactors-tenant-across-the-outbox-and-the-broker)) |
-| `causedBy` | the originating user's id, kept across hops (`causedby`) — audit and logs only, not a language member, no gate can read it |
+| `causedBy` | the originating user's id, kept across hops within one org (`causedby`) and dropped on a delivery between orgs — audit and logs only, not a language member, no gate can read it |
 
 Gates are evaluated against it **normally**. A gate that should admit a reactor says so:
 
@@ -1060,7 +1060,7 @@ Two diagnostics follow from the rule:
 
 `user Janitor { role: janitor }` declares a service principal: a named non-human actor. It is a member of every tenant with its catalogue role, implied by the declaration — no membership row is written and no tenant admin can remove it. Its id is derived from the system and principal names, so it is stable across boots and deployables; records name it `service:Janitor`.
 
-`with currentUser = Janitor { … }` runs a block as it, in any workflow or handler body: inside, `currentUser.role` is `janitor` and `currentUser.permissions` are that role's grants. `with currentUser = cause { … }` runs a block as the user whose request raised the event, with their membership role in the frame's tenant (a timer tick has no cause: the block's principal holds no role and no permission). A cause with no active membership there entered the tenant by a registry rule (`allow on <Registry> when …`), or may no longer enter it: the rule is re-read under the cause's copy (id, home org, role, permissions — a rule on any other claim refuses). Still admitted, the block runs with no role and the cause's token permissions; refused, the block fails, and a relayed event lands in the dead letters. Neither changes the operating tenant or `causedBy`, and neither is `isSystem`.
+`with currentUser = Janitor { … }` runs a block as it, in any workflow or handler body: inside, `currentUser.role` is `janitor` and `currentUser.permissions` are that role's grants. `with currentUser = cause { … }` runs a block as the user whose request raised the event, with their membership role in the frame's tenant (a timer tick, and an event delivered from another org, have no cause: the block's principal holds no role and no permission). A cause with no active membership there entered the tenant by a registry rule (`allow on <Registry> when …`), or may no longer enter it: the rule is re-read under the cause's copy (id, home org, role, permissions — a rule on any other claim refuses). Still admitted, the block runs with no role and the cause's token permissions; refused, the block fails, and a relayed event lands in the dead letters. Neither changes the operating tenant or `causedBy`, and neither is `isSystem`.
 
 ```ddd
 roles { clerk grants [ordersRead]  janitor grants [ordersArchive] }
@@ -1139,7 +1139,7 @@ policy {
 
 ### The `with` statement
 
-`with organizationContext.org = <org id> { … }` runs its body in another org, in any workflow or handler body — a request frame included. Inside the block filters, stamps, gates, masks, nested calls and sends read the new org; the caller stays the caller (nothing becomes the system principal) and `causedBy` never changes. With a membership aggregate, `currentUser.role` inside the block is the caller's membership role in the named org, or absent when they are no member there. The value is an org id (`o.id` of a registry row, `o.tenantId` of a tenant-owned row, a string or an id field). `with currentUser = …` runs a block as another principal ([Service principals](#service-principals)).
+`with organizationContext.org = <org id> { … }` runs its body in another org, in any workflow or handler body — a request frame included. Inside the block filters, stamps, gates, masks, nested calls and sends read the new org; the caller stays the caller (nothing becomes the system principal) and the frame keeps its `causedBy`; an event the block raises in the named org on behalf of another org reaches it carrying only the system and the sending org, never the user. With a membership aggregate, `currentUser.role` inside the block is the caller's membership role in the named org, or absent when they are no member there. The value is an org id (`o.id` of a registry row, `o.tenantId` of a tenant-owned row, a string or an id field). `with currentUser = …` runs a block as another principal ([Service principals](#service-principals)).
 
 ```ddd
 commandHandler RemindOrgHandler(cmd: RemindOrg): int {
@@ -1185,12 +1185,13 @@ workflow nightly {
 }
 ```
 
-A shared event is raised only by its timer, an operation of a shared aggregate, or a reaction to another shared event; no ui listens to one.
+A shared event is raised only by its timer, an operation of a shared aggregate, or a reaction to another shared event; no ui listens to one. A timer's tick is always shared: a timer fires with no org.
 
 | Situation | Diagnostic |
 | --- | --- |
 | A tenant-less body creates a tenant-owned row, raises a tenant event or sends outside a `with organizationContext.org` block (`#create` / `#emit` / `#send`), or — reacting to a shared event — reads a tenant-owned aggregate without `ignoring tenantOwned` (`#read`) | `loom.tenantless-tenant-work` |
 | `as tenant o { … }` (removed; write the `with` form) | `loom.removed-as-tenant` |
+| A `timerSource`'s `for:` event carries an org (a timer fires with none: declare the tick org-less) | `loom.timer-event-org` |
 | A shared (org-less) event raised from a tenant's request or reaction | `loom.cross-tenant-event-raised` |
 | A ui listening to a shared (org-less) event that is not `published`, or that carries a masked field | `loom.cross-tenant-event-ui` |
 

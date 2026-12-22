@@ -30,7 +30,7 @@ export const errorCodeSystem = (platform: ErrorCodePlatform, scaffold = true): s
       }
     }
     api SalesApi has routes(of: Sales)
-    ui Web ${scaffold ? "has scaffold(subdomains: [Sales]) " : ""}{
+    ui Web ${scaffold ? "has scaffold(subdomains: [Sales], api: [SalesApi]) " : ""}{
       ${platform === "feliz" || platform === "flutter" ? "" : `framework: ${platform}`}
       api Sales: SalesApi
       page Home { route: "/" body: ${scaffold ? `Heading { "Storefront" }` : "CreateForm { of: Order }"} }

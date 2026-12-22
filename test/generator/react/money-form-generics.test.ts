@@ -37,7 +37,7 @@ system MoneyForm {
     }
   }
   api OpsApi has routes(of: Ops)
-  ui Web has scaffold(subdomains: [Ops]) {
+  ui Web has scaffold(subdomains: [Ops], api: [OpsApi]) {
     api ops: OpsApi
     page Issue {
       route: "/issue"

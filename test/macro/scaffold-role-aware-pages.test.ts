@@ -57,7 +57,7 @@ const DOMAIN = `
   api A has routes(of: Sup)
   storage db { type: postgres }
   resource st { for: T, kind: state, use: db }
-  ui W has scaffold(subdomains: [Sup]) { api X: A }`;
+  ui W has scaffold(subdomains: [Sup], api: [A]) { api X: A }`;
 
 /** The static-bundle frameworks render on `platform: web`, named by the ui's
  *  `framework:`; feliz and flutter are their own platforms. */
