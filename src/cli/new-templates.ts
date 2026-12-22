@@ -17,7 +17,7 @@ import {
 import { LANGUAGE_VERSION } from "../util/toolchain-version.js";
 
 export type StarterPlatform = "node" | "dotnet" | "elixir" | "java" | "python";
-export type StarterTemplate = "blank" | "crud";
+export type StarterTemplate = "blank" | "crud" | "tenant";
 /** A design pack `ddd new` can scaffold = a registered built-in pack family.
  *  Not a second hand-written union: the packs this verb offers and the packs
  *  that exist are the same set by construction. */
@@ -30,7 +30,7 @@ export const STARTER_PLATFORMS: readonly StarterPlatform[] = [
   "java",
   "python",
 ];
-export const STARTER_TEMPLATES: readonly StarterTemplate[] = ["blank", "crud"];
+export const STARTER_TEMPLATES: readonly StarterTemplate[] = ["blank", "crud", "tenant"];
 
 /** The ui `framework:` a pack's FORMAT scaffolds into, rendered by a
  *  `platform: web` deployable.  `heex` packs are the exception: they mount on
@@ -263,6 +263,89 @@ function uiFrameworkLine(platform: StarterPlatform, design: DesignPack): string 
   return framework === "react" ? "" : `\n    framework: ${framework}`;
 }
 
+/** The signed-in, multi-tenant starter (`--template tenant`): the smallest
+ *  model with sign-in (OIDC against the bundled dev Keycloak), tenant-scoped
+ *  data and one permission.  Written for the reference pair only (`platform:
+ *  node`, React with `shadcn`). */
+function renderTenantStarter(sys: string, invocation: string): string {
+  return `// ${sys} — scaffolded by \`ddd new\` (template: tenant, platform: node).
+// Edit this model, then regenerate:
+//   ${invocation} generate system main.ddd -o . && docker compose up --build
+
+version ${LANGUAGE_VERSION}
+
+system ${sys} {
+
+  // What a signed-in caller's token says.  \`tenantId\` names their organization.
+  user { id: string  tenantId: string  permissions: string[] }
+
+  // Deny by default: every write and read below needs a \`requires\` gate.
+  auth {
+    oidc { issuer: env("OIDC_ISSUER") clientId: env("OIDC_CLIENT_ID") audience: env("OIDC_AUDIENCE") }
+  }
+
+  subdomain Core {
+    // The dev Keycloak's \`demo-admin\` holds it; \`demo\` does not.
+    permissions { manage }
+
+    // The registry: one record per tenant.
+    tenancy using Organization
+
+    context Accounts has handlers {
+      policy Manager(): bool = currentUser.permissions.contains(permissions.manage)
+
+      aggregate Organization has crud(requires: Manager) {
+        name: string
+        derived display: string = name
+      }
+      policy { read Organization requires currentUser.id != "" }
+    }
+
+    // \`has multitenancy\`: every record here belongs to the caller's
+    // organization, and every read is filtered to it.
+    context Projects has multitenancy, handlers {
+      policy Manager(): bool = currentUser.permissions.contains(permissions.manage)
+
+      aggregate Project has crud(requires: Manager) {
+        name: string
+        invariant name.length > 0
+        derived display: string = name
+      }
+      policy { read Project requires currentUser.id != "" }
+    }
+  }
+
+  api ${sys}Api has routes(of: Core) { }
+
+  ui WebApp has scaffold(subdomains: [Core], api: [${sys}Api]) { }
+
+  storage primary { type: postgres }
+  resource accountsState { for: Accounts, kind: state, use: primary }
+  resource projectsState { for: Projects, kind: state, use: primary }
+
+  deployable api {
+    platform: node,
+    contexts: [Accounts, Projects],
+    dataSources: [accountsState, projectsState],
+    serves: ${sys}Api,
+    auth: required,
+    // Which claim names the caller's organization.
+    tenant: user.tenantId,
+    port: ${BACKEND_PORT.node}
+  }
+
+  deployable webApp {
+    platform: web,
+    targets: api,
+    ui: WebApp,
+    auth: ui,
+    port: ${frontendPort("react")},
+    design: shadcn
+  }
+}
+`;
+}
+
 /** Render the starter `.ddd` source for the chosen template + platform. */
 export function renderStarter(opts: {
   name: string;
@@ -273,6 +356,7 @@ export function renderStarter(opts: {
   invocation: string;
 }): string {
   const sys = toSystemName(opts.name);
+  if (opts.template === "tenant") return renderTenantStarter(sys, opts.invocation);
   const domain = opts.template === "crud" ? crudDomain() : blankDomain();
   const deployment = renderDeployment(opts.platform, opts.design, domain.context, domain.api.name);
 
@@ -303,6 +387,85 @@ ${deployment}
 `;
 }
 
+/** README § for a starter with no auth yet: how to add it. */
+const STARTER_README_AUTH_SECTION = `## Authentication and authorization
+
+The model starts without auth.  To wire OIDC, add a claim shape and an
+\`auth\` block inside \`system { … }\`, and mark the backend deployable
+\`auth: required\`:
+
+\`\`\`ddd
+user {
+  id: string
+  role: string
+  permissions: string[]
+}
+auth {
+  oidc { issuer: env("OIDC_ISSUER") clientId: env("OIDC_CLIENT_ID") audience: env("OIDC_AUDIENCE") }
+}
+\`\`\`
+
+An \`auth\` block is **deny-by-default** unless it says otherwise: every
+client-reachable command (operations, creates, destroys, workflow starters and
+handlers) and every *declared* read (repository finds, projections) must carry
+a \`requires <expr>\` gate, or the build fails with
+\`loom.default-deny-ungated\`.  \`requires true\` is the explicit
+"intentionally public" escape.  Two things to know:
+
+- Reads need a gate too — one line per aggregate in the context's
+  \`policy\` block, \`policy { read <T> requires <expr> }\`, gates every read
+  of it (\`GET /api/<plural>\`, \`GET /api/<plural>/{id}\`, each find).
+  Ungated, the list and by-id reads are refused at runtime (403) and the
+  build *warns*
+  (\`loom.default-deny-list-ungated\` / \`loom.default-deny-by-id-ungated\`);
+  the warnings become errors in a later release.
+- An aggregate marked \`changeAudited\` appends every change to the built-in
+  \`AuditEntry\` trail; gate the trail like any read, with a permission only
+  auditors hold: \`policy { read AuditEntry requires
+  currentUser.permissions.contains(permissions.auditor) }\`.
+- \`has crud\` generates create/update/destroy — gate them by naming a
+  \`policy\` and handing it to the macro:
+  \`aggregate X has crud(requires: <Policy>)\`.  The paged read
+  \`pagedHandler\` exposes takes the same argument:
+  \`context X has pagedHandler(of: <Read>, requires: <Policy>)\`.
+
+For the opt-in posture instead — only the members that declare a
+\`requires\` are gated, everything else serves any authenticated caller —
+say so explicitly:
+
+\`\`\`ddd
+auth {
+  enforcement: opt
+  oidc { issuer: env("OIDC_ISSUER") clientId: env("OIDC_CLIENT_ID") audience: env("OIDC_AUDIENCE") }
+}
+\`\`\`
+
+See https://github.com/Loom-Harness/loc/blob/main/docs/auth.md for the full
+authorization layer (\`permissions\`, \`policy\`, \`mask unless\`).
+`;
+
+/** README § for `--template tenant`, which ships signed-in. */
+const TENANT_README_SECTION = `## Sign in
+
+The stack includes a development Keycloak (port 8081).  Sign in at the
+frontend as \`demo\` / \`demo\` or \`demo-admin\` / \`demo-admin\`.  Both belong to
+the seeded "Demo Organization".  Only \`demo-admin\` holds the \`manage\`
+permission: it can create projects and organizations, and \`demo\` is refused
+(403).  A production deployment points \`OIDC_ISSUER\` at your own identity
+provider instead.
+
+## Organizations and gates
+
+\`tenancy using Organization\` names the tenant registry; a context that
+\`has multitenancy\` holds tenant data, which only its organization reads; the
+backend's \`tenant: user.tenantId\` says which claim names the caller's
+organization.  The model is **deny-by-default**: every write and every read
+needs a \`requires\` gate (the \`policy\` lines in \`main.ddd\`).
+
+See https://github.com/Loom-Harness/loc/blob/main/docs/tenancy.md and
+https://github.com/Loom-Harness/loc/blob/main/docs/auth.md.
+`;
+
 /** The project README — platform-aware run instructions. */
 export function renderReadme(opts: {
   name: string;
@@ -310,6 +473,7 @@ export function renderReadme(opts: {
   design: DesignPack;
   /** The CLI invocation to print in the run instructions — `cliInvocation(process.argv)`. */
   invocation: string;
+  template?: StarterTemplate;
 }): string {
   const backendPort = BACKEND_PORT[opts.platform];
   const liveView = isLiveView(opts.platform, opts.design);
@@ -371,61 +535,7 @@ Each run writes the change to \`migrations/\` — **commit that directory**.
 \`generate\` renders every backend's migrations from it, and refuses to run
 while the model has a schema change that is not recorded there.
 
-## Authentication and authorization
-
-The model starts without auth.  To wire OIDC, add a claim shape and an
-\`auth\` block inside \`system { … }\`, and mark the backend deployable
-\`auth: required\`:
-
-\`\`\`ddd
-user {
-  id: string
-  role: string
-  permissions: string[]
-}
-auth {
-  oidc { issuer: env("OIDC_ISSUER") clientId: env("OIDC_CLIENT_ID") audience: env("OIDC_AUDIENCE") }
-}
-\`\`\`
-
-An \`auth\` block is **deny-by-default** unless it says otherwise: every
-client-reachable command (operations, creates, destroys, workflow starters and
-handlers) and every *declared* read (repository finds, projections) must carry
-a \`requires <expr>\` gate, or the build fails with
-\`loom.default-deny-ungated\`.  \`requires true\` is the explicit
-"intentionally public" escape.  Two things to know:
-
-- Reads need a gate too — one line per aggregate in the context's
-  \`policy\` block, \`policy { read <T> requires <expr> }\`, gates every read
-  of it (\`GET /api/<plural>\`, \`GET /api/<plural>/{id}\`, each find).
-  Ungated, the list and by-id reads are refused at runtime (403) and the
-  build *warns*
-  (\`loom.default-deny-list-ungated\` / \`loom.default-deny-by-id-ungated\`);
-  the warnings become errors in a later release.
-- An aggregate marked \`changeAudited\` appends every change to the built-in
-  \`AuditEntry\` trail; gate the trail like any read, with a permission only
-  auditors hold: \`policy { read AuditEntry requires
-  currentUser.permissions.contains(permissions.auditor) }\`.
-- \`has crud\` generates create/update/destroy — gate them by naming a
-  \`policy\` and handing it to the macro:
-  \`aggregate X has crud(requires: <Policy>)\`.  The paged read
-  \`pagedHandler\` exposes takes the same argument:
-  \`context X has pagedHandler(of: <Read>, requires: <Policy>)\`.
-
-For the opt-in posture instead — only the members that declare a
-\`requires\` are gated, everything else serves any authenticated caller —
-say so explicitly:
-
-\`\`\`ddd
-auth {
-  enforcement: opt
-  oidc { issuer: env("OIDC_ISSUER") clientId: env("OIDC_CLIENT_ID") audience: env("OIDC_AUDIENCE") }
-}
-\`\`\`
-
-See https://github.com/Loom-Harness/loc/blob/main/docs/auth.md for the full
-authorization layer (\`permissions\`, \`policy\`, \`mask unless\`).
-
+${opts.template === "tenant" ? TENANT_README_SECTION : STARTER_README_AUTH_SECTION}
 ## Learn more
 
 - Language reference: https://github.com/Loom-Harness/loc/blob/main/docs/language.md
