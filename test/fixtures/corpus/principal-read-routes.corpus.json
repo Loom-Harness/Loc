@@ -21,5 +21,43 @@
     "unattributed": [
       "api.jobReaders.list (no such aggregate)"
     ]
+  },
+  "behavioural": {
+    "xfail": {
+      "dotnet": {
+        "issue": "#7953",
+        "expect": "error",
+        "match": "error CS0103: The name 'currentUser' does not exist",
+        "reason": "the route does not bind the principal its read needs"
+      },
+      "dapper": {
+        "issue": "#7953",
+        "expect": "error",
+        "match": "error CS0103: The name 'currentUser' does not exist",
+        "reason": "the route does not bind the principal its read needs"
+      },
+      "java": {
+        "issue": "#7953",
+        "expect": "error",
+        "match": "variable currentUser",
+        "reason": "the route does not bind the principal its read needs"
+      },
+      "python": {
+        "issue": "#7953",
+        "expect": "fail",
+        "tests": {
+          "a paged read and a projection reach the request principal": "GET .*/api/reports/by_argument → 500"
+        },
+        "reason": "the route does not bind the principal its read needs"
+      },
+      "elixir": {
+        "issue": "#7953",
+        "expect": "fail",
+        "tests": {
+          "a paged read and a projection reach the request principal": "GET .*/api/reports/by_argument → 400"
+        },
+        "reason": "the route does not bind the principal its read needs"
+      }
+    }
   }
 }
