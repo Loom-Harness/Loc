@@ -1,0 +1,23 @@
+// Surface fixture: `advance <duration>` in a `test e2e` body, which no shipped
+// model writes.
+version 0
+
+system Clocked {
+  subdomain Billing {
+    context Invoicing has handlers {
+      aggregate Invoice has crud {
+        number: string
+      }
+    }
+  }
+
+  api BillingApi has routes(of: Billing)
+  storage pg { type: postgres }
+  resource st { for: Invoicing, kind: state, use: pg }
+  deployable api { platform: node, contexts: [Invoicing], dataSources: [st], serves: BillingApi, port: 4000 }
+
+  test e2e "time moves" against api {
+    advance 31d
+    let invoice = api.invoices.create({ number: "I-1" })
+  }
+}

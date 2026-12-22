@@ -113,7 +113,7 @@ function renderTestClockRoute(usingMikro: boolean, timerTables: readonly string[
     '        return c.json({ status: "reset" });',
     "      }",
     '      if (typeof body.ms !== "number" || !Number.isSafeInteger(body.ms) || body.ms < 0) {',
-    '        return c.json({ status: "bad-request", detail: "ms must be a whole number of milliseconds" }, 400);',
+    `        return c.json({ status: "bad-request", detail: "ms must be a whole number of milliseconds" }, ${wireStatus("malformed-body")});`,
     "      }",
     `      await ${T.advanceTestClock}(body.ms);`,
     '      return c.json({ status: "advanced" });',

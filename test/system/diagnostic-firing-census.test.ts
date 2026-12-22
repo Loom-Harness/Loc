@@ -1852,6 +1852,9 @@ system P {
     workflow Dup { create(n: string) { precondition n.length > 0 } }
     workflow Dup { create(n: string) { precondition n.length > 0 } }`),
 
+  "loom.e2e-advance-placement": principalSys({
+    ctxTest: `    test "t" { advance 1d  expect(1).toBe(1) }`,
+  }),
   "loom.e2e-body-type-mismatch": `
 system S {
   subdomain D { context C has handlers {
@@ -5603,6 +5606,9 @@ system S {
     }
   }
 }`,
+  "loom.test-duration-verb": principalSys({
+    e2e: `  test e2e "e" against d { wait 1d  let n = api.notes.create({ text: "a" }) }`,
+  }),
   "loom.test-principal-claim-type": principalSys({
     ctxTest: `    test "t" as { level: "3" } { let n = Note.create(text: "a") }`,
   }),

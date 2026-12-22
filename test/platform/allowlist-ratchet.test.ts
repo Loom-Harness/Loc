@@ -148,7 +148,11 @@ const REGISTERED: Ratchet[] = [
     // the `adapter` that binds it render on node only and every frozen backend
     // refuses them, while showcase.ddd generates on all five; covered by the
     // ports corpus fixture (#6368, open).
-    max: 48,
+    // 48 -> 49: +TestAdvance — `advance` renders on the live targets only, and
+    // showcase.ddd's suite replays on frozen backends and runs in legs that
+    // give no reset token; covered by the test-clock corpus fixture (#6394,
+    // open, adds the rest of the timed test statements to it).
+    max: 49,
   },
   // Per-backend corpus compile-tier skips (a widening gate FIXES the emitter
   // and drops the entry — see each file's header).

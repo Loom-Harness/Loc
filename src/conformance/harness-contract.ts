@@ -31,7 +31,7 @@ export const HARNESS_CONTRACT_VERSION = 2;
 
 /** The versions a config may name.  A version that only adds an optional
  *  requirement leaves a server built against the earlier one judged the same. */
-export const HARNESS_ACCEPTED_VERSIONS: readonly number[] = [1, HARNESS_CONTRACT_VERSION];
+const HARNESS_ACCEPTED_VERSIONS: readonly number[] = [1, HARNESS_CONTRACT_VERSION];
 
 export interface HarnessRequirement {
   /** Stable id, cited by a verdict that a requirement was not met. */

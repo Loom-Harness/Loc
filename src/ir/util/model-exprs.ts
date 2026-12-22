@@ -35,7 +35,12 @@ import type {
   WorkflowIR,
 } from "../types/loom-ir.js";
 import { aggregateArg } from "../types/loom-ir.js";
-import { walkExprDeep, walkStmtExprsDeep, walkWorkflowStmtExprsDeep } from "./walk.js";
+import {
+  walkExprDeep,
+  walkStmtExprsDeep,
+  walkTestStmtExprsDeep,
+  walkWorkflowStmtExprsDeep,
+} from "./walk.js";
 
 // ---------------------------------------------------------------------------
 // The MODEL-WIDE EXPRESSION ENUMERATION — one outer loop over every place a
@@ -427,9 +432,7 @@ function visitTestStmts(
       expr(s.expr, src, "TestStmtIR.expr", v);
       continue;
     }
-    // A principal switch carries literal claims, no expression.
-    if (s.kind === "principal" || s.kind === "org-context" || s.kind === "advance") continue;
-    walkStmtExprsDeep(s, (x) => v({ expr: x, source: src, site, ui: false }));
+    walkTestStmtExprsDeep(s, (x) => v({ expr: x, source: src, site, ui: false }));
   }
 }
 
