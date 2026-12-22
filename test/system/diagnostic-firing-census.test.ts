@@ -2332,6 +2332,16 @@ system S {
   } }
 }`,
   "loom.expect-requires-matcher": matcherTest('expect("x")'),
+  // `fail` answers a declared error (`validators/fail-statement.ts`).
+  "loom.fail-not-error": orderOps("operation bad(): int { fail total }"),
+  "loom.fail-undeclared": repoOnly(`    error Closed { why: string }
+    aggregate Thing has crud { name: string
+      operation shut() { fail Closed { why: "x" } }
+    }`),
+  "loom.fail-unreachable": repoOnly(`    error Closed { why: string }
+    aggregate Thing has crud { name: string
+      operation shut(): string or Closed { fail Closed { why: "x" }  name := "y" }
+    }`),
   // The two SELF-HOSTING frontends (own build toolchain, not the static-bundle
   // pipeline) were missing from the rule entirely: feliz crashed codegen with a
   // raw `Error`, flutter emitted a placeholder app at exit 0.
@@ -2697,16 +2707,6 @@ system S {
     queryHandler Q(n: int): int { if n > 0 { return 1 } else { return 2 } }
   } }
 }`,
-  // `fail` answers a declared error (`validators/fail-statement.ts`).
-  "loom.fail-not-error": orderOps("operation bad(): int { fail total }"),
-  "loom.fail-undeclared": repoOnly(`    error Closed { why: string }
-    aggregate Thing has crud { name: string
-      operation shut() { fail Closed { why: "x" } }
-    }`),
-  "loom.fail-unreachable": repoOnly(`    error Closed { why: string }
-    aggregate Thing has crud { name: string
-      operation shut(): string or Closed { fail Closed { why: "x" }  name := "y" }
-    }`),
   // A command handler that answers a value must declare its result type.
   "loom.handler-return-untyped": `
 system S {

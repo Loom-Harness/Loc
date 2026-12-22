@@ -11,6 +11,7 @@ import type { MessageEntry } from "./_shared.js";
 /** The code first-segments this family owns. */
 export const segments = [
   "fail",
+  "return",
   "match",
   "can",
   "unused",
@@ -297,6 +298,20 @@ export const messages = {
   "loom.fail-unreachable": () =>
     "This statement follows a 'fail', which ends the body: it can never run.  Move it before " +
     "the 'fail', or into another branch.",
+  "loom.return-type-mismatch": (p: { label: unknown; actual: unknown; declared: unknown }) =>
+    `${p.label} returns '${p.actual}' but is declared to return '${p.declared}'.`,
+  "loom.return-error": (p: { error: unknown }) =>
+    `'return' answers a success, and '${p.error}' is a declared error.  Write 'fail ${p.error} { … }'.`,
+  "loom.return-error#leg": (p: { error: unknown }) =>
+    `'return' answers a success, and one leg of this value is the declared error '${p.error}'.  ` +
+    `Answer it with a statement: 'if <condition> { fail ${p.error} { … } }' before the 'return', or ` +
+    `a 'match' statement whose arms say 'return' or 'fail'.`,
+  "loom.return-error#unmatched": (p: { type: unknown; error: unknown }) =>
+    `'return' answers a success, and this value is '${p.type}', which may be ${p.error}.  Match ` +
+    `it: 'match r { <Success> v => { return v }  <Error> e => { fail e } }'.`,
+  "loom.return-missing": (p: { label: unknown; declared: unknown }) =>
+    `${p.label} is declared to return '${p.declared}' but not every path ends in a \`return\`. ` +
+    `End each branch with \`return <value>\` or \`fail <Error>\` (an \`if\` needs an \`else\` that returns too).`,
   "loom.handler-return-untyped": (p: { label: unknown }) =>
     `${p.label} ends in 'return' but declares no result type.  Annotate it — ` +
     `'commandHandler H(…): T { … return <expr> }' — so the route and the command bus ` +

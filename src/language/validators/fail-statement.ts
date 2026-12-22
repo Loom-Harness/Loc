@@ -64,17 +64,22 @@ function checkReturnsNoError(s: ReturnStmt, accept: ValidationAcceptor): void {
     const errors = errorVariants(t);
     if (errors.length === 0) continue;
     const error = errors.map(typeToString).join(", ");
-    const at = { node: leg, code: "loom.return-error" } as const;
     if (t.kind === "union") {
       accept(
         "error",
         diagMessage("loom.return-error#unmatched", { type: typeToString(t), error }),
-        at,
+        { node: leg, code: "loom.return-error" },
       );
     } else if (legs.length > 1) {
-      accept("error", diagMessage("loom.return-error#leg", { error }), at);
+      accept("error", diagMessage("loom.return-error#leg", { error }), {
+        node: leg,
+        code: "loom.return-error",
+      });
     } else {
-      accept("error", diagMessage("loom.return-error", { error }), { ...at, node: s });
+      accept("error", diagMessage("loom.return-error", { error }), {
+        node: s,
+        code: "loom.return-error",
+      });
     }
   }
 }
