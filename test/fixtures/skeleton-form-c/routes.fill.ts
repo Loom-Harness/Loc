@@ -26,7 +26,7 @@ async function load(id: string): Promise<Row | undefined> {
 }
 
 export function routes(app: Hono): void {
-  mount(app, operations.allInvoice, async ({ query }) => {
+  mount(app, operations.listInvoices, async ({ query }) => {
     const cols: Record<string, string> = { id: "id", title: "title", amountDue: "amount_due", "": "id" };
     const dir = query.dir === "desc" ? "DESC" : "ASC";
     const total = Number((await pool.query(`SELECT count(*) FROM desk.invoices`)).rows[0].count);

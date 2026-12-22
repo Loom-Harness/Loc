@@ -26,7 +26,6 @@ import {
   routeSlot,
   successStatus,
 } from "../../src/ir/util/api-surface.js";
-import { builtinAggregate } from "../../src/util/builtin-aggregates.js";
 import { plural } from "../../src/util/naming.js";
 import { expectReach } from "../_helpers/census-reach.js";
 import { dddSourceOf, trackedDddFiles } from "../_helpers/ddd-corpus.js";
@@ -34,24 +33,13 @@ import { buildLoomModel } from "../_helpers/ir.js";
 
 /** A way the two lists may differ. */
 type Rule =
-  /** A built-in aggregate (`DeadLetter`, `AuditEntry`, `AccessRecord`) is
-   *  declared outside the context `routes(of:)` reads: no route is written. */
-  | "no route: built-in aggregate"
-  /** A routed polymorphic base's reads: an abstract base has no repository,
-   *  so no handler body names its read. */
-  | "no route: polymorphic base read"
   /** `handlerAction` answers no kind for a body that matches the operation's
    *  union result. */
   | "no kind: operation with a union result"
   /** The list read is `list<Aggs>` routed and `all<Agg>` derived. */
   | "id: list read";
 
-const RULES: readonly Rule[] = [
-  "no route: built-in aggregate",
-  "no route: polymorphic base read",
-  "no kind: operation with a union result",
-  "id: list read",
-];
+const RULES: readonly Rule[] = ["no kind: operation with a union result", "id: list read"];
 
 function fmtType(t: TypeIR | undefined): string {
   if (!t) return "none";
@@ -157,9 +145,7 @@ async function census(): Promise<Census> {
             const at = `${file} ${api.name} ${slot}`;
             const r = routed.find((x) => routeSlot(x.method, x.path) === slot);
             if (!r) {
-              if (builtinAggregate(d.aggregate)) used.add("no route: built-in aggregate");
-              else if (d.polymorphicBase) used.add("no route: polymorphic base read");
-              else problems.push(`${at}: no route`);
+              problems.push(`${at}: no route`);
               continue;
             }
             if (r.kind !== d.kind) {
