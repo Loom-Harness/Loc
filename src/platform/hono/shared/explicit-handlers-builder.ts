@@ -43,7 +43,7 @@ import {
 } from "../../../ir/plan/index.js";
 import { aggregateWireMasked } from "../../../ir/plan/mask-points.js";
 import { handlersDeleteRows } from "../../../ir/plan/referenced-delete.js";
-import { handlerPatchedFields, routedRequestSlot } from "../../../ir/plan/request-slot.js";
+import { handlerPatchedTypes, routedRequestSlot } from "../../../ir/plan/request-slot.js";
 import {
   handlerConcurrency,
   type RouteConcurrency,
@@ -853,11 +853,13 @@ function emitRouteHandlerBody(
     );
     requestImports.set(namedBody, `${routesModule(slot.aggregate.name)}`);
   }
-  const patchedFields = handlerPatchedFields(ctx, h);
+  const patchedTypes = handlerPatchedTypes(ctx, h);
   for (const p of h.params) {
     const rec = requestRecordFor(p.type, ctx);
     if (rec) {
-      for (const f of rec.fields) addSlot(f.name, f.type);
+      const typeOfField = (f: { name: string; type: TypeIR }): TypeIR =>
+        patchedTypes.get(f.name) ?? f.type;
+      for (const f of rec.fields) addSlot(f.name, typeOfField(f));
       const serverDefaulted = new Map(
         serverDefaultedFields(rec.fields).map((f) => [f.name, f.default]),
       );
@@ -866,10 +868,10 @@ function emitRouteHandlerBody(
         name: p.name,
         fields: rec.fields.map((f) => ({
           field: f.name,
-          type: f.type,
+          type: typeOfField(f),
           // A field the handler applies as a merge patch may be absent: the
           // record type says so whichever route (or the bus) builds it.
-          patched: patchedFields.has(f.name),
+          patched: patchedTypes.has(f.name),
           serverDefault: serverDefaulted.get(f.name),
         })),
         readsPrincipal: serverDefaultsReadPrincipal(rec.fields),
@@ -975,7 +977,12 @@ function emitRouteHandlerBody(
     );
   }
   if (bodySlots.length > 0) {
-    const inline = `z.object({ ${bodySlots.map((s) => `${s.name}: ${zodFor(s.type)}`).join(", ")} })`;
+    // A field the handler passes on to a `patch(…)` update may be left out.
+    const slotZod = (s: Slot): string =>
+      patchedTypes.has(s.name) && s.type.kind !== "optional"
+        ? `${zodFor(s.type)}.optional()`
+        : zodFor(s.type);
+    const inline = `z.object({ ${bodySlots.map((s) => `${s.name}: ${slotZod(s)}`).join(", ")} })`;
     reqParts.push(`body: { content: { "application/json": { schema: ${namedBody ?? inline} } } }`);
   }
   // A parameterless command that takes over the derived create slot answers

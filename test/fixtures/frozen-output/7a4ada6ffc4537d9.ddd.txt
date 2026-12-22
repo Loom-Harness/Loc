@@ -44,7 +44,7 @@ system SimpleAuth {
       aggregate Memo {
         body: string
         operation update(body: string) requires currentUser.role == agent {
-          body := body
+          patch(body)
         }
         create(body: string) { body := body }
       }
@@ -59,8 +59,7 @@ system SimpleAuth {
         label: string
         amount: int
         operation update(label: string, amount: int) requires amount < 100 {
-          label := label
-          amount := amount
+          patch(label, amount)
         }
         create(label: string, amount: int) { label := label  amount := amount }
       }

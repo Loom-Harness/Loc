@@ -54,6 +54,7 @@ import {
   readsQueryProjection,
 } from "../../plan/query-projection-reads.js";
 import { scopedReferences } from "../../plan/ref-scope.js";
+import { mergePatchArgs, requestSlotOf } from "../../plan/request-slot.js";
 import { resolveRoute, routeContext, routedStart } from "../../plan/route-handler.js";
 import { rowRuledEvents } from "../../plan/row-ruled-events.js";
 import { storedEventNames } from "../../plan/stored-events.js";
@@ -158,6 +159,56 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
           origin: a.origin,
         })),
       ),
+  },
+  "stmt:patch@operationBody": {
+    label:
+      "an `update` that does more than gate and `patch(…)`, or an `update(cmd)` with a command other than the operation's own request",
+    backend: (ctx) => [
+      ...ctx.commandHandlers.flatMap((h) => {
+        const uses: ConstructUse[] = [];
+        for (const top of h.statements) {
+          walkWorkflowStmtsDeep(top, (st) => {
+            if (st.kind !== "op-call") return;
+            const patched = mergePatchArgs(ctx, st);
+            if (!patched) return;
+            // The frozen request schemas know presence only for the request a
+            // scaffold writes, with every parameter in it.
+            const record = ctx.payloads.find((p) => p.name === patched[0]?.record);
+            const slot = record ? requestSlotOf(ctx, record) : undefined;
+            const own = slot?.kind === "operation" && slot.operation?.name === st.op;
+            if (own && !patched.some((a) => a.unsent)) return;
+            uses.push({
+              what: `'${ctx.name}.${h.name}' \`${st.target}.${st.op}(…)\``,
+              source: `${ctx.name}/${h.name}`,
+            });
+          });
+        }
+        return uses;
+      }),
+      ...ctx.aggregates.flatMap((a) =>
+        a.operations
+          .filter(
+            (op) =>
+              op.patch &&
+              op.statements.some(
+                (s) =>
+                  s.kind !== "requires" &&
+                  !(
+                    s.kind === "assign" &&
+                    s.value.kind === "ref" &&
+                    s.value.refKind === "param" &&
+                    s.target.segments.length === 1 &&
+                    s.target.segments[0] === s.value.name
+                  ),
+              ),
+          )
+          .map(() => ({
+            what: `'${ctx.name}.${a.name}.update'`,
+            source: `${ctx.name}/${a.name}`,
+            origin: a.origin,
+          })),
+      ),
+    ],
   },
   "realtime:rowRuledNotice@channel": {
     label: "a browser notice for a row-ruled source's event (a broadcast channel carries it)",

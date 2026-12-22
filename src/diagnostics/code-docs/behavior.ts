@@ -23,6 +23,7 @@ export const anchors: Readonly<Record<string, string>> = {
     "06-behavior-and-statements.md#a-loop-over-a-read-that-the-gate-does-not-cover",
   "loom.when-private-operation":
     "06-behavior-and-statements.md#guards--requires-403-vs-when-409-vs-precondition-422",
+  "loom.operation-patch": "06-behavior-and-statements.md#operation--a-mutating-method",
   "loom.operation-self-call": "06-behavior-and-statements.md#operation--a-mutating-method",
   "loom.bare-statement-invalid": "06-behavior-and-statements.md#assignment-----",
   "loom.can-receiver": "05-expressions.md#can--the-permission-query",

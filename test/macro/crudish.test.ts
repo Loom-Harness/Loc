@@ -55,7 +55,7 @@ describe("crud stdlib macro", () => {
     expect(paramNames).toEqual(["subject", "amount"]);
   });
 
-  it("update body assigns each parameter to the matching field", async () => {
+  it("update body patches every parameter", async () => {
     const { model } = await parseString(
       wrap(`
         subdomain M { context C {
@@ -69,12 +69,13 @@ describe("crud stdlib macro", () => {
     const agg = findAggregate(model, "Order");
     const update = (agg.members ?? []).filter(isOperation).find((o) => o.name === "update")!;
     const stmts = (update.body ?? []).filter(isAssignOrCallStmt);
-    expect(stmts.length).toBe(2);
-    // Each statement is `<field> := <field>` — same name on both sides
-    // resolves to the parameter on the RHS (param shadows field).
-    expect(stmts[0]!.target.head).toBe("subject");
-    expect(stmts[0]!.op).toBe(":=");
-    expect(stmts[1]!.target.head).toBe("amount");
+    // One `patch(subject, amount)`: a partial update, spelled.
+    expect(stmts.length).toBe(1);
+    expect(stmts[0]!.target.head).toBe("patch");
+    expect(stmts[0]!.target.args.map((x) => (x.value as { name?: string }).name)).toEqual([
+      "subject",
+      "amount",
+    ]);
   });
 
   it("composes with auditable — audit fields are excluded from update surface", async () => {

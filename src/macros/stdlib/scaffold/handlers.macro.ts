@@ -1,3 +1,4 @@
+import { isPatchOperation } from "../../../language/patch-stmt.js";
 import { EVENT_STREAM_VERB, eventStreamUnionName } from "../../../util/event-stream.js";
 import { repoOpVerb } from "../../../util/repository-contract.js";
 import type { BoundedContext } from "../../api/index.js";
@@ -379,7 +380,12 @@ function buildHandler(t: HandlerTarget, errors: ReadonlySet<string>) {
       const params = [recordParam(t)];
       // `let o = <Repo>.get(cmd.id)`
       const load = loadById(t.repo.name, CMD);
-      const args = () => opParams.map((p) => memberAccess(nameRef(CMD), p.name));
+      // A `patch(…)` update takes the command whole: which fields the request
+      // carried travels with the record.
+      const args = () =>
+        isPatchOperation(t.op) && opParams.length > 0
+          ? [nameRef(CMD)]
+          : opParams.map((p) => memberAccess(nameRef(CMD), p.name));
       const result = t.op.returnType;
       if (result && carriesError(result, errors)) {
         // An expected failure (`T or E`) is the handler's answer: the result is

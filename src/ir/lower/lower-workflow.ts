@@ -100,6 +100,7 @@ import {
   lowerExprInContext,
   lowerPortCall,
   passType,
+  patchCallArgs,
 } from "./lower-expr.js";
 import {
   computeSaves,
@@ -1776,13 +1777,25 @@ function lowerWorkflowStatementInner(
       // `name.op(args)` — op-call on a let binding.
       const aggName = aggNameForLocal(env, lv.head);
       const args = (lv.args ?? []).map((a) => lowerExpr(a.value, env));
+      const local = env.locals.get(lv.head);
+      const patched = local
+        ? patchCallArgs(
+            lv.tail[0]!,
+            lv.args ?? [],
+            args,
+            { kind: "ref", name: lv.head, refKind: local.kind, type: local.type },
+            local.type,
+            env,
+          )
+        : undefined;
       return {
         stmt: {
           kind: "op-call",
           target: lv.head,
           aggName: aggName ?? "Unknown",
           op: lv.tail[0]!,
-          args,
+          args: patched?.args ?? args,
+          ...(patched?.fromRecord ? { fromRecord: true as const } : {}),
         },
         envAfter: env,
       };
