@@ -421,7 +421,7 @@ touches those objects. The key is not a secret.
 |---|---|
 | download a key a row holds | the caller can read that row: its read scope and `policy { read … requires }`, with the `File` field visible under `mask unless` |
 | download a key no row holds | the caller uploaded it, in the same tenant |
-| save a row naming a new key | the caller's tenant uploaded it and the object exists (else 422) |
+| save a row naming a new key | the key is from the caller's tenant, the caller could download it now, and the object exists (else 422) |
 
 Every refused download is the same 404 as an unknown key. The server mints the
 key as `<tenant digest>~<uploader digest>~<uuid>`, so whoever can read a row
