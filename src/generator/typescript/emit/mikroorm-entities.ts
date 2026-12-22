@@ -330,7 +330,7 @@ function renderValueCollectionRowEntities(
       schemaName,
       block: lines(
         `export class ${cls} {`,
-        ...cols.map((c) => `  ${c.prop}!: ${c.tsType}${c.nullable ? " | null" : ""};`),
+        ...cols.map(classFieldLine),
         `}`,
         "",
         `export const ${schemaName} = new EntitySchema<${cls}>({`,
@@ -467,6 +467,12 @@ function renderJoinRowEntity(assoc: AssociationIR): { block: string; schemaName:
 
 export const partRowClassOf = (partName: string): string => `${partName}Row`;
 
+/** One field of a Row class.  A formula property is computed by the read, so
+ *  an insert does not give it: `RequiredEntityData` asks for every field that
+ *  is not optional. */
+const classFieldLine = (c: MikroColumn): string =>
+  `  ${c.prop}${c.formula === undefined ? "!" : "?"}: ${c.tsType}${c.nullable ? " | null" : ""};`;
+
 /** One MikroORM EntitySchema property descriptor line for a {@link MikroColumn}
  *  — the single point every Row-entity emitter below builds its `properties:`
  *  block from, so a column concern (e.g. `array: true`) is added once rather
@@ -564,7 +570,7 @@ function renderPartRowEntity(
         : fieldColumns(f, ctx),
     ),
   ];
-  const classFields = cols.map((c) => `  ${c.prop}!: ${c.tsType}${c.nullable ? " | null" : ""};`);
+  const classFields = cols.map(classFieldLine);
   const propLines = cols.map(mikroPropertyLine);
   return {
     schemaName,
@@ -661,7 +667,7 @@ function renderRecordRowEntity(
   pgSchema?: string,
 ): { block: string; schemaName: string } {
   const schemaName = `${cls}Schema`;
-  const classFields = cols.map((c) => `  ${c.prop}!: ${c.tsType}${c.nullable ? " | null" : ""};`);
+  const classFields = cols.map(classFieldLine);
   const propLines = cols.map(mikroPropertyLine);
   return {
     schemaName,
@@ -1071,7 +1077,7 @@ export function renderMikroEntities(
     const cls = rowClassOf(agg.name);
     const schemaName = `${cls}Schema`;
     schemaNames.push(schemaName);
-    const classFields = cols.map((c) => `  ${c.prop}!: ${c.tsType}${c.nullable ? " | null" : ""};`);
+    const classFields = cols.map(classFieldLine);
     const propLines = cols.map(mikroPropertyLine);
     // The aggregate's read scope, declared once as named default filters.  A
     // `document` row is an opaque blob (no queryable columns) — its repository
@@ -1111,9 +1117,7 @@ export function renderMikroEntities(
           "",
           ...concreteCols.flatMap((c) => [
             `export class ${c.cls} extends ${cls} {`,
-            ...c.cols.map(
-              (col) => `  ${col.prop}!: ${col.tsType}${col.nullable ? " | null" : ""};`,
-            ),
+            ...c.cols.map(classFieldLine),
             `}`,
             "",
           ]),
