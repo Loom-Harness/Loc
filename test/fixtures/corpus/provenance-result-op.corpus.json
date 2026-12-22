@@ -1,0 +1,6 @@
+{
+  "title": "an operation that answers a union keeps the lineage of the provenanced field it wrote",
+  "doc": "provenance",
+  "backends": ["node"],
+  "note": "node only: the frozen backends take no new behaviour, and `provenance` holds their legs.  The MikroORM leg is the one that tells the two apart: a save inside the success arm must write its provenance rows to that ORM's entities, not to drizzle's tables."
+}

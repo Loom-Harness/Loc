@@ -232,12 +232,6 @@ export const KNOWN_FAILURES: readonly KnownFailure[] = [
     cells: ["corpus/projection-implicit-sub"],
   },
   {
-    issue: "#7934",
-    what: "a record handler writes its provenance rows through drizzle's `schema`",
-    error: /dispatch\.ts:\d+ TS2(?:304 Cannot find name 'schema'|339 Property 'values')/,
-    cells: ["corpus/provenance"],
-  },
-  {
     issue: "#4213",
     what: "a field named `constructor` breaks the row class, and so all that reads it",
     error: /(?:host\/entities|lexicon\/keywords\.repository)\.ts:\d+ TS/,

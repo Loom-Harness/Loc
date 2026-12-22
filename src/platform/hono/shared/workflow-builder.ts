@@ -1780,7 +1780,7 @@ function emitWorkflowRoute(
       wfThis,
       { dbHandle: handle, repoVarByAgg, usingMikro },
       writeScope,
-      handle,
+      { dbHandle: handle, usingMikro },
       sendsOfBody,
       endTx,
       historyContextOf,
@@ -3452,7 +3452,7 @@ function emitHandlerFn(
       thisName,
       { dbHandle: "db", repoVarByAgg, usingMikro },
       undefined,
-      "db",
+      { dbHandle: "db", usingMikro },
       sendsOfBody,
       false,
       historyContextOf,
@@ -3664,7 +3664,7 @@ function emitEventSourcedHandlerFn(
       "state",
       { dbHandle: "db", repoVarByAgg, usingMikro },
       undefined,
-      "db",
+      { dbHandle: "db", usingMikro },
       sendsOfBody,
       false,
       historyContextOf,
@@ -4048,7 +4048,7 @@ export function honoWorkflowStmtTarget(
    *  INSIDE a block flushes its aggregate's provenance lineage on, right after
    *  the save, where the binding is still in scope.  The exit saves flush in
    *  the caller.  Absent → no nested flush (an explicit command handler). */
-  provDbHandle?: string,
+  prov?: { dbHandle: string; usingMikro: boolean },
   /** Present on a body that sends or steps: how its steps are rendered. */
   sends?: SendRendering,
   /** True on a workflow command body that writes once, at its end
@@ -4204,14 +4204,14 @@ export function honoWorkflowStmtTarget(
         (sv) =>
           `${inner}await new ${sv.aggName}Repository(tx, __deferred).save(${DOMAIN_NAMES.ts.binding(sv.name)});`,
       ),
-      ...(provDbHandle
+      ...(prov
         ? renderProvFlush(
             saves
               .filter((sv) => aggHasProvSite(ctx, sv.aggName))
               .map((sv) => ({ name: DOMAIN_NAMES.ts.binding(sv.name), aggName: sv.aggName })),
             inner,
             "tx",
-            audit?.usingMikro ?? false,
+            prov.usingMikro,
             historyContextOf,
           )
         : []),
@@ -4225,14 +4225,14 @@ export function honoWorkflowStmtTarget(
     ...saves.map(
       (sv) => `${pad}await ${handleOf(sv.repoName)}.save(${DOMAIN_NAMES.ts.binding(sv.name)});`,
     ),
-    ...(provDbHandle
+    ...(prov
       ? renderProvFlush(
           saves
             .filter((sv) => aggHasProvSite(ctx, sv.aggName))
             .map((sv) => ({ name: DOMAIN_NAMES.ts.binding(sv.name), aggName: sv.aggName })),
           pad,
-          provDbHandle,
-          audit?.usingMikro ?? false,
+          prov.dbHandle,
+          prov.usingMikro,
           historyContextOf,
         )
       : []),
