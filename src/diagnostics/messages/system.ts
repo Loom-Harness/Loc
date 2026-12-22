@@ -17,7 +17,6 @@ export const segments = [
   "serves",
   "api",
   "subdomain",
-  "hosted",
   "config",
   "resource",
   "queue",
@@ -328,43 +327,6 @@ export const messages = {
   // ----------------------------------------------------------------------
   // src/language/validators/duplicates.ts
   // ----------------------------------------------------------------------
-  "loom.hosted-type-name-collision": (p: {
-    kind: unknown;
-    name: unknown;
-    ctxName: unknown;
-    first: unknown;
-    deployable: unknown;
-  }) =>
-    `${p.kind} '${p.name}' in context '${p.ctxName}' has the same name as the ${p.kind} of that name in context ` +
-    `'${p.first}', and both contexts are hosted by deployable '${p.deployable}'. A deployable generates one project ` +
-    `with a single domain namespace per kind, so the two would write the same file or symbol (one is dropped, or ` +
-    `generation crashes). Rename one, or host the contexts on separate deployables.`,
-  "loom.hosted-type-name-collision#workflow-param-record": (p: {
-    kind: unknown;
-    name: unknown;
-    workflow: unknown;
-    ctxName: unknown;
-    deployable: unknown;
-  }) =>
-    `root-level ${p.kind} '${p.name}' is the \`create\` parameter of workflow '${p.workflow}' in context ` +
-    `'${p.ctxName}', and deployable '${p.deployable}' hosts more than one context: the generated workflows file ` +
-    `would declare the record's request schema once per context. Declare the record inside '${p.ctxName}' (under ` +
-    `its own name in each context that needs one), take its fields as separate \`create\` parameters, or host the ` +
-    `contexts on separate deployables.`,
-  "loom.hosted-type-name-collision#shared-result": (p: {
-    entry: unknown;
-    ctxName: unknown;
-    firstEntry: unknown;
-    first: unknown;
-    deployable: unknown;
-    platform: unknown;
-  }) =>
-    `'${p.entry}' in context '${p.ctxName}' answers the same \`T or E\` result as '${p.firstEntry}' in context ` +
-    `'${p.first}', and deployable '${p.deployable}' (frozen platform '${p.platform}') hosts both: the generated ` +
-    `project would hold one result type that only one of the two contexts can reference. Answer a different ` +
-    `\`error\` record in one of them (one declared inside that context), or host the contexts on separate ` +
-    `deployables.`,
-
   // ----------------------------------------------------------------------
   // src/ir/validate/checks/api-checks.ts
   // ----------------------------------------------------------------------

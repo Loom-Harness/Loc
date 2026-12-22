@@ -426,6 +426,7 @@ const payloadRule = record<PayloadIR>("PayloadIR", {
   synthesized: drop,
   declaredPublished: drop,
   systemLevel: drop,
+  builtin: drop,
   generic: record<NonNullable<PayloadIR["generic"]>>("PayloadGeneric", {
     ctor: keep,
     arg: typeRule,

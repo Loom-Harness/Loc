@@ -44,6 +44,11 @@ root-level record as a workflow `create` parameter on a deployable hosting more
 than one context, and one `T or E` result answered by handlers or workflows of
 two contexts on a frozen backend.
 
+A built-in enum or record (`ShareGranteeKind`, `Currency`) is likewise one
+declaration.  Text parsing (`s.toInt()` and its siblings) is limited to one
+context per deployable: each parsing context brings its own copy of the
+built-in parse service.
+
 ### `<Agg>Response` — the read record
 
 Every exposed aggregate and entity part has a declared `response

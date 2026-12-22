@@ -23,7 +23,6 @@
 // -------------------------------------------------------------------------
 
 import { diagMessage } from "../../../diagnostics/messages.js";
-import { isBuiltinShared } from "../../../util/builtin-type-names.js";
 import { plural } from "../../../util/naming.js";
 import type { BoundedContextIR, PayloadIR, SystemIR } from "../../types/loom-ir.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
@@ -48,16 +47,16 @@ type DeclaredType = [kind: TypeKind, name: string, mirrors?: string, rootLevel?:
  *  payload-family record (`payload`, `command`, `query`, `response`, `error`)
  *  declared at the root of a file (the shared kernel) is folded into every
  *  context but is ONE declaration that every backend emits once, so it is not a
- *  per-context declaration.  The built-in `Money` / `Currency` are reserved
- *  names, so every context that names them carries the same declaration and
- *  each backend emits identical content at the shared path. */
+ *  per-context declaration.  Neither is a built-in library's enum, value object
+ *  or record: its name is reserved, so every context that sees it carries the
+ *  same declaration.  A built-in AGGREGATE has a table and a repository in each
+ *  context, so it is listed. */
 function declaredTypes(ctx: BoundedContextIR): DeclaredType[] {
   const out: DeclaredType[] = [];
   for (const a of ctx.aggregates) out.push(["aggregate", a.name]);
   for (const v of ctx.valueObjects)
-    if (!v.systemLevel && !isBuiltinShared(v.name)) out.push(["value object", v.name]);
-  for (const e of ctx.enums)
-    if (!e.systemLevel && !isBuiltinShared(e.name)) out.push(["enum", e.name]);
+    if (!v.systemLevel && !v.builtin) out.push(["value object", v.name]);
+  for (const e of ctx.enums) if (!e.systemLevel && !e.builtin) out.push(["enum", e.name]);
   for (const e of ctx.events) out.push(["event", e.name]);
   for (const w of ctx.workflows) out.push(["workflow", w.name]);
   for (const h of [...(ctx.commandHandlers ?? []), ...(ctx.queryHandlers ?? [])])
@@ -66,7 +65,7 @@ function declaredTypes(ctx: BoundedContextIR): DeclaredType[] {
   // event); a synthesized generic / union payload follows its arguments.
   const eventNames = new Set(ctx.events.map((e) => e.name));
   for (const p of ctx.payloads)
-    if (!p.synthesized && !eventNames.has(p.name))
+    if (!p.synthesized && !p.builtin && !eventNames.has(p.name))
       out.push(
         p.systemLevel
           ? ["payload", p.name, undefined, true]
