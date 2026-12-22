@@ -69,7 +69,7 @@ const withoutOrigin = (k: string, v: unknown): unknown => (k === "origin" ? unde
 const exprKey = (e: ExprIR): string => JSON.stringify(e, withoutOrigin);
 
 /** `a && b && …` over distinct predicates (structural dedupe, source order). */
-function conjoinPredicates(preds: readonly ExprIR[]): ExprIR | undefined {
+export function conjoinPredicates(preds: readonly ExprIR[]): ExprIR | undefined {
   const seen = new Set<string>();
   const distinct: ExprIR[] = [];
   for (const p of preds) {
