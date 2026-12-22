@@ -1063,7 +1063,7 @@ export class Elaborator {
     return (
       this.apiParamNamed(name, node) ||
       this.uiApiNamed(name, node) !== undefined ||
-      this.componentNamed(name, node) ||
+      this.componentDecl(name, node) !== undefined ||
       this.pageNamed(name, node) ||
       this.storeNamed(name, node) !== undefined
     );
@@ -1129,25 +1129,16 @@ export class Elaborator {
     return undefined;
   }
 
+  /** The component a page body's `name(…)` calls: the enclosing ui's own,
+   *  else a file-level one (ambient across the whole workspace). */
   private componentDecl(name: string, node: AstNode): Component | undefined {
     for (let c: AstNode | undefined = node; c; c = c.$container) {
-      if (isUi(c) || c.$type === "Model") {
-        return (c as Ui | Model).members.find(
-          (m): m is Component => isComponent(m) && m.name === name,
-        );
+      if (isUi(c)) {
+        const own = c.members.find((m): m is Component => isComponent(m) && m.name === name);
+        if (own) return own;
       }
     }
-    return undefined;
-  }
-
-  private componentNamed(name: string, node: AstNode): boolean {
-    for (let c: AstNode | undefined = node; c; c = c.$container) {
-      if (isUi(c)) return c.members.some((m) => isComponent(m) && m.name === name);
-      if (c.$type === "Model") {
-        return (c as Model).members.some((m) => isComponent(m) && m.name === name);
-      }
-    }
-    return false;
+    return this.index.find("component", name, node);
   }
 
   private storeNamed(name: string, node: AstNode): import("../generated/ast.js").Store | undefined {
@@ -2261,7 +2252,7 @@ export class Elaborator {
       return Ty.unknown("unresolved-name");
     }
     // A walker primitive / user component invoked in call form builds a ui element.
-    if (scope.frame.ui && (isWalkerPrimitive(name) || this.componentNamed(name, node)))
+    if (scope.frame.ui && (isWalkerPrimitive(name) || this.componentDecl(name, node) !== undefined))
       return { kind: "slot" };
     // The ui effects (`then: toast("…")`, `then: navigate(Home)`) yield nothing.
     if (scope.frame.ui && UI_EFFECTS.has(name)) return Ty.never;
