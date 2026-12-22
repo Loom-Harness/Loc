@@ -6,7 +6,14 @@ import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { generateSystemFilesFromLoom } from "../_helpers/generate.js";
 import { parseString } from "../_helpers/parse.js";
 import type { Cell } from "./axes.js";
-import { harvestNames, NAME_SLOTS, NEUTRAL_NAME, nameModel } from "./names.js";
+import {
+  harvestNames,
+  isTypeSlot,
+  NAME_SLOTS,
+  NEUTRAL_NAME,
+  NEUTRAL_TYPE,
+  nameModel,
+} from "./names.js";
 import { type Project, type ProjectKind, TypeChecker } from "./typecheck.js";
 
 /** What a cell came to:
@@ -111,6 +118,13 @@ function typeErrors(
   const add = (id: string, error: string): void => {
     out.set(id, [...(out.get(id) ?? []), error]);
   };
+  // MikroORM's packages declare ambient names drizzle's do not, so the two are
+  // never one program (`TypeChecker` would refuse them).
+  const [mikro, rest] = [true, false].map((want) =>
+    projects.filter((p) => p.files.has("mikro-orm.config.ts") === want),
+  ) as [Project[], Project[]];
+  if (mikro.length > 0 && rest.length > 0)
+    return new Map([...typeErrors(mikro, kind, batch), ...typeErrors(rest, kind, batch)]);
   const checker = new TypeChecker(kind);
   try {
     checker.install(projects);
@@ -136,11 +150,11 @@ export async function sweepNames(
   mine: (id: string) => boolean,
   known: readonly string[],
 ): Promise<Outcome[]> {
-  const harvest: Map<string, string>[] = [];
+  const harvest = new Map<string, Map<string, string>>();
   for (const slot of Object.keys(NAME_SLOTS)) {
-    const g = await generate(nameModel(slot, [NEUTRAL_NAME]));
+    const g = await generate(nameModel(slot, [isTypeSlot(slot) ? NEUTRAL_TYPE : NEUTRAL_NAME]));
     if (!("files" in g)) throw new Error(`the '${slot}' slot does not generate: ${g.errors[0]}`);
-    harvest.push(projectOf(g.files, DIR.node));
+    harvest.set(slot, projectOf(g.files, DIR.node));
   }
   const harvested = harvestNames(harvest);
   const idOf = (slot: string, name: string): string => `name/${slot}.${name}`;
@@ -154,7 +168,8 @@ export async function sweepNames(
     const prefix = idOf(slot, "");
     const failing = known.filter((id) => id.startsWith(prefix) && mine(id));
     alone.push(...failing.map((id) => single(id.slice(prefix.length))));
-    const rest = harvested.filter((n) => mine(idOf(slot, n)) && !failing.includes(idOf(slot, n)));
+    const names = isTypeSlot(slot) ? harvested.types : harvested.values;
+    const rest = names.filter((n) => mine(idOf(slot, n)) && !failing.includes(idOf(slot, n)));
     for (let i = 0; i < rest.length; i += NAMES_PER_MODEL) {
       const group = rest.slice(i, i + NAMES_PER_MODEL);
       joint.push({

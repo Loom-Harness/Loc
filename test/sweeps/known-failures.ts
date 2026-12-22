@@ -72,7 +72,8 @@ export const KNOWN_FAILURES: readonly KnownFailure[] = [
   {
     issue: "#7864",
     what: "workflow state of this type is not on the state a create builds",
-    error: /host\/workflows\.ts:\d+ TS2339 Property 'f' does not exist/,
+    error:
+      /host\/workflows\.ts:\d+ TS2(?:339 Property 'f' does not exist|345 .*'WState|345 .*\{ h: HId; f: string; \}')/,
     cells: [
       "type/workflowState.{money,decimal}.opt",
       "type/workflowState.{vo,voMoney,voNest}.{plain,opt}",
@@ -113,7 +114,7 @@ export const KNOWN_FAILURES: readonly KnownFailure[] = [
   {
     issue: "#7794",
     what: "a value-object list has no storage under this shape",
-    error: /repository\.ts:\d+ TS(?:18004|2345) /,
+    error: /repository\.ts:\d+ TS(?:18004|2345|2353|2769) /,
     cells: ["storage/{embedded,mikroorm}.{vo,voMoney,voNest}.list"],
   },
 
@@ -123,7 +124,8 @@ export const KNOWN_FAILURES: readonly KnownFailure[] = [
     what: "a hand-written handler's stub names a record nothing declares",
     error: /r-handler-impl\.ts:\d+ TS(?:2304|2552) /,
     cells: [
-      "return/externHandler.{payload,payloadOptionalOmitted,payloadHoldingValues,aggregateResponse}",
+      "return/externHandler.{payload,payloadList,payloadOptionalOmitted,payloadHoldingValues}",
+      "return/externHandler.aggregateResponse",
     ],
   },
   {
@@ -135,14 +137,27 @@ export const KNOWN_FAILURES: readonly KnownFailure[] = [
   {
     issue: "#7796",
     what: "an error's `type` field meets the union's tag",
-    error: /TS2300 Duplicate identifier 'type'/,
+    error: /TS2(?:300|717) .*[Pp]roperty 'type'|TS2300 Duplicate identifier 'type'/,
     cells: ["return/externHandler.errorWithTypeField"],
   },
   {
     issue: "#7785",
     what: "a workflow answers a record whose schemas it does not declare",
     error: /host\/workflows\.ts:\d+ TS2304 Cannot find name '\w+Schema'/,
-    cells: ["return/workflow.aggregateOrError"],
+    cells: ["return/{workflow,startedWorkflow}.aggregateOrError"],
+  },
+  {
+    issue: "#7928",
+    what: "a deployable that stores nothing imports a migration runner it does not have",
+    error: /host\/app\.ts:\d+ TS(?:2307 .*platform\/migrate|7006 Parameter 'db')/,
+    cells: ["return/noTable.queryHandler"],
+  },
+  {
+    issue: "#7927",
+    what: "two contexts' projections or domain services share a name",
+    error:
+      /(?:query-projections|host\/services|a\/routes)\.ts:\d+ TS(?:2300|2308|2323|2352|2393|2451) /,
+    cells: ["contexts/{projection,domainService}.*"],
   },
 
   // ── Node: `currentUser` ─────────────────────────────────────────────────
@@ -175,7 +190,8 @@ export const KNOWN_FAILURES: readonly KnownFailure[] = [
   {
     issue: "#7733",
     what: "the emitter's local and the author's binding meet in one function",
-    error: /TS(?:2300|2345|2349|2448|2451) /,
+    error:
+      /(?:routes|dispatch|workflows)\.ts:\d+ TS(?:2300|2339|2345|2349|2448|2451|2454|2698|7006|7022) /,
     cells: [
       "name/{workflowLet,workflowParam}.{body,deferredDispatcher,httpCtx,ownCopies,requestLog,requireJsonContentType}",
       "name/workflowLet.tx",
@@ -226,7 +242,7 @@ export const KNOWN_FAILURES: readonly KnownFailure[] = [
   {
     issue: "#7864",
     what: "an optional enum's form holds an empty string its schema does not",
-    error: /src\/pages\/.* TS2322 .*(?:Resolver|"")/,
+    error: /src\/pages\/.* TS2(?:322 .*(?:Resolver|"")|345 .*'TFieldValues')/,
     cells: ["react/*.enum.opt"],
   },
   {
@@ -247,7 +263,7 @@ export const KNOWN_FAILURES: readonly KnownFailure[] = [
   {
     issue: "#7864",
     what: "a form over a required `File` starts it at null",
-    error: /TS2322 Type 'null' is not assignable to type '\{ url/,
+    error: /TS2(?:322 Type '(?:null'|Control<).*\{ url|345 .*'TFieldValues')/,
     cells: ["react/{valueObjectField,workflowParam}.File.plain"],
   },
   {

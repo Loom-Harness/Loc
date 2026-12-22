@@ -46,8 +46,12 @@ export interface Point {
   readonly resource?: string;
   readonly platform?: string;
   readonly eventLog?: boolean;
+  /** A by-id read cache over the context. */
+  readonly cached?: boolean;
   readonly ui?: boolean;
   readonly user?: boolean;
+  /** A second context, `C2`, hosted by the same deployable. */
+  readonly other?: string;
 }
 
 /** The enum, value objects and aggregate `text` names, and only those. */
@@ -72,20 +76,30 @@ function vocabulary(text: string, ui: boolean): string {
 
 export function system(p: Point): string {
   const files = /\bFile\b/.test(p.body);
-  const sources = ["st", ...(p.eventLog ? ["ev"] : []), ...(files ? ["fs"] : [])];
+  const sources = [
+    "st",
+    ...(p.other ? ["st2"] : []),
+    ...(p.eventLog ? ["ev"] : []),
+    ...(p.cached ? ["ch"] : []),
+    ...(files ? ["fs"] : []),
+  ];
   return `system M {
   ${p.user ? "user { id: guid name: string permissions: string[] }" : ""}
   subdomain D { ${p.user ? "permissions { manage }" : ""} context C has handlers {
     ${vocabulary(p.body, p.ui ?? false)}
     ${p.body}
-  } }
+  }
+  ${p.other ? `context C2 has handlers { ${p.other} }` : ""}
+  }
   api A has routes(of: D) { ${p.routes ?? ""} }
   ${p.ui ? "ui W has scaffold(subdomains: [D], api: [A]) { }" : ""}
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg${p.resource ? `, ${p.resource}` : ""} }
+  ${p.other ? "resource st2 { for: C2, kind: state, use: pg }" : ""}
   ${p.eventLog ? "resource ev { for: C, kind: eventLog, use: pg }" : ""}
+  ${p.cached ? "storage hot { type: inMemory } resource ch { for: C, kind: cache, use: hot, ttl: 5m }" : ""}
   ${files ? "storage up { type: localDisk } resource fs { for: C, kind: objectStore, use: up }" : ""}
-  deployable d { platform: ${p.platform ?? "node"} contexts: [C] dataSources: [${sources.join(", ")}] serves: A port: 4000 ${p.user ? "auth: required" : ""} }
+  deployable d { platform: ${p.platform ?? "node"} contexts: [C${p.other ? ", C2" : ""}] dataSources: [${sources.join(", ")}] serves: A port: 4000 ${p.user ? "auth: required" : ""} }
   ${p.ui ? "deployable web { platform: web targets: d ui: W design: shadcn port: 3000 }" : ""}
 }
 `;
@@ -198,7 +212,13 @@ const holder = (t: string): string =>
   `aggregate H has crud { f: ${t} contains lines: Line[] entity Line { label: string } }`;
 
 /** Entries that answer, and every kind of answer the language lets one give. */
-const RETURNS: Readonly<Record<string, { readonly type: string; readonly value: string }>> = {
+interface Answer {
+  readonly type: string;
+  readonly value: string;
+  /** A field of `H` the value reads. */
+  readonly field?: string;
+}
+const RETURNS: Readonly<Record<string, Answer>> = {
   idOf: { type: "H id", value: "o.id" },
   payload: { type: "P", value: "P { n: 1 }" },
   payloadOptionalOmitted: { type: "PO", value: "PO { n: 1 }" },
@@ -212,6 +232,12 @@ const RETURNS: Readonly<Record<string, { readonly type: string; readonly value: 
   scalarOrError: { type: "string or Bad", value: "o.name" },
   moneyOrError: { type: "money or Bad", value: "o.cash.amount" },
   errorWithTypeField: { type: "string or Typed", value: "Typed { type: o.name }" },
+  scalarList: { type: "string[]", value: "o.tags", field: "tags: string[]" },
+  moneyList: { type: "money[]", value: "o.prices", field: "prices: money[]" },
+  enumList: { type: "Colour[]", value: "o.colours", field: "colours: Colour[]" },
+  datetime: { type: "datetime", value: "o.at", field: "at: datetime" },
+  payloadList: { type: "P[]", value: "[P { n: 1 }]" },
+  scalarListOrError: { type: "string[] or Bad", value: "o.tags", field: "tags: string[]" },
 };
 const RETURN_BODY =
   "payload P { n: int } payload PO { n: int note: string? } payload PV { cash: Cash colour: Colour all: Colour[] opt: Cash? } error Bad { why: string }";
@@ -232,6 +258,64 @@ const RETURN_ENTRIES: Readonly<Record<string, (type: string, value: string) => P
   workflow: (type, value) => ({
     body: `workflow W transactional { create(h: H id): ${type} { let o = H.get(h) return ${value} } }`,
   }),
+  /** The same workflow, started by a route that sends its record. */
+  startedWorkflow: (type, value) => ({
+    body: `command Go { h: H id } workflow W transactional { create(c: Go): ${type} { let o = H.get(c.h) return ${value} } }`,
+    routes: 'route POST "/go" send C.Go',
+  }),
+};
+
+/** Every store read a handler can answer with as it stands. */
+const READS: Readonly<Record<string, Point>> = Object.fromEntries(
+  Object.entries({
+    byId: ["H", "H.get(h)"],
+    byIdCached: ["H", "H.get(h)"],
+    list: ["H[]", 'H.all(Named("x"))'],
+    paged: ["H paged", 'H.all(Named("x"))'],
+    projectionRow: ["Board", "Board.get(h)"],
+    projectionRows: ["Board[]", "Board.all()"],
+    queryRows: ["Rows[]", "Rows.all()"],
+    // A workflow's row has no type an author can name.
+    instance: ["int", "Saga.instance(h)", "r.n"],
+    instances: ["int", "Saga.instances()", "r.count"],
+    history: ["AuditEntry[]", "H.history(h)"],
+  }).map(([kind, [type, read, answer]]) => [
+    kind,
+    {
+      body: `event E { h: H id n: int } aggregate H { name: string n: int operation go() { emit E { h: id, n: n } } operation tag(v: string) audited { name := v } } criterion Named(v: string) of H = name == v projection Board keyed by h { h: H id n: int on(e: E) { n := e.n } } projection Rows { name: string c: int from H as x group by x.name select name = x.name, c = count() } workflow Saga { h: H id n: int create(e: E) by e.h { n := e.n } } queryHandler R(h: H id): ${type} { let r = ${read} return ${answer ?? "r"} }`,
+      routes: 'route GET "/r/{h}" -> C.R',
+      cached: kind === "byIdCached",
+    },
+  ]),
+);
+
+/** One bare name declared by two contexts of a deployable, each serving it. */
+const TWO_CONTEXTS: Readonly<Record<string, (field: string) => Point["body"]>> = {
+  valueObject: (f) => `valueObject Same { ${f} } aggregate @ has crud { v: Same }`,
+  enum: (f) =>
+    `enum Same { Red, ${f.split(":")[0]!.toUpperCase()} } aggregate @ has crud { v: Same }`,
+  aggregate: (f) => `aggregate Same has crud { ${f} }`,
+  entityPart: (f) =>
+    `aggregate @ { name: string contains lines: Same[] entity Same { ${f} } create(name: string) { name := name } }`,
+  event: (f) =>
+    `event Same { ${f} } aggregate @ { n: int operation go() { emit Same { ${f.split(":")[0]}: n } } }`,
+  payload: (f) =>
+    `aggregate @ { n: int } payload Same { ${f} } queryHandler Q@(): Same { return Same { ${f.split(":")[0]}: 1 } }`,
+  error: (f) =>
+    `error Same { ${f} } queryHandler Q@(): string or Same { return Same { ${f.split(":")[0]}: 1 } }`,
+  command: (f) => `command Same { ${f} } commandHandler Do@(c: Same) { }`,
+  projection: (f) =>
+    `aggregate @ { n: int } projection Same { ${f} from @ as x select ${f.split(":")[0]} = x.n }`,
+  foldedProjection: (f) =>
+    `event E@ { h: @ id n: int } aggregate @ { n: int operation go() { emit E@ { h: id, n: n } } } projection Same keyed by h { h: @ id ${f} on(e: E@) { ${f.split(":")[0]} := e.n } }`,
+  handler: (f) =>
+    `aggregate @ { n: int } payload P@ { ${f} } queryHandler Same(): P@ { return P@ { ${f.split(":")[0]}: 1 } }`,
+  workflow: (f) =>
+    `aggregate @ { n: int create(n: int) { n := n } } workflow Same { create(${f}) { let o = @.create(n: ${f.split(":")[0]}) } }`,
+  criterion: (f) =>
+    `aggregate @ { n: int } criterion Same(${f}) of @ = n == ${f.split(":")[0]} queryHandler L@(): @[] { let r = @.all(Same(1)) return r }`,
+  domainService: (f) =>
+    `aggregate @ { n: int } domainService Same { operation run(${f}): int { return ${f.split(":")[0]} } } queryHandler Q@(): int { return Same.run(1) }`,
 };
 
 /** A record, a union or an event as what a hand-written handler receives. */
@@ -343,7 +427,6 @@ export const reactTypeCells = (): Cell[] =>
 export const storageCells = (): Cell[] => typed("storage", STORAGE);
 
 export function returnCells(): Cell[] {
-  const host = "aggregate H { name: string cash: Cash colour: Colour }";
   const cells = Object.entries(RETURN_ENTRIES).flatMap(([entry, point]) =>
     Object.entries(RETURNS).map(([kind, r]) => {
       const p = point(r.type, r.value);
@@ -352,7 +435,7 @@ export function returnCells(): Cell[] {
         id: `return/${entry}.${kind}`,
         source: system({
           ...p,
-          body: `${host} ${RETURN_BODY} ${typedError} ${p.body}`,
+          body: `aggregate H { name: string cash: Cash colour: Colour ${r.field ?? ""} } ${RETURN_BODY} ${typedError} ${p.body}`,
         }),
       };
     }),
@@ -364,8 +447,42 @@ export function returnCells(): Cell[] {
       routes: 'route POST "/on" -> C.On',
     }),
   }));
-  return [...cells, ...params];
+  const reads = Object.entries(READS).map(([kind, p]) => ({
+    id: `return/read.${kind}`,
+    source: system(p),
+  }));
+  /** A deployable that stores nothing. */
+  const noTable = {
+    id: "return/noTable.queryHandler",
+    source: system({
+      body: "queryHandler R(): int { return 1 }",
+      routes: 'route GET "/r" -> C.R',
+    }),
+  };
+  return [...cells, ...params, ...reads, noTable];
 }
+
+/** Two contexts with one name, whose declarations agree or differ. */
+export const contextCells = (): Cell[] =>
+  Object.entries(TWO_CONTEXTS).flatMap(([kind, body]) =>
+    Object.entries({ same: "a: int", different: "b: int" }).map(([form, field]) => {
+      const one = body("a: int").replaceAll("@", "Left");
+      const two = body(field).replaceAll("@", "Right");
+      const route = (text: string, context: string): string => {
+        const handler = /(?:query|command)Handler (\w+)\(/.exec(text)?.[1];
+        const verb = text.includes("commandHandler") ? "POST" : "GET";
+        return handler ? `route ${verb} "/${context}/${handler}" -> ${context}.${handler}` : "";
+      };
+      return {
+        id: `contexts/${kind}.${form}`,
+        source: system({
+          body: one,
+          other: two,
+          routes: `${route(one, "C")}\n${route(two, "C2")}`,
+        }),
+      };
+    }),
+  );
 
 export const principalCells = (): Cell[] =>
   Object.entries(PRINCIPAL).map(([place, p]) => ({

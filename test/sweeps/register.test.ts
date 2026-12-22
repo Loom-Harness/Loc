@@ -4,6 +4,7 @@
 import { describe, expect, it } from "vitest";
 import {
   type Cell,
+  contextCells,
   nodeTypeCells,
   principalCells,
   reactTypeCells,
@@ -12,7 +13,7 @@ import {
 } from "./axes.js";
 import { generate } from "./harness.js";
 import { KNOWN_FAILURES } from "./known-failures.js";
-import { NAME_SLOTS, nameModel } from "./names.js";
+import { isTypeSlot, NAME_SLOTS, nameModel } from "./names.js";
 import { disagreements, expand, groupsOf, type KnownFailure } from "./register.js";
 
 const CELLS: readonly Cell[] = [
@@ -21,6 +22,7 @@ const CELLS: readonly Cell[] = [
   ...storageCells(),
   ...returnCells(),
   ...principalCells(),
+  ...contextCells(),
 ];
 
 const GROUP: KnownFailure = {
@@ -41,6 +43,17 @@ describe("the known-failure register", () => {
     expect(unlisted).toContain("type/c.int.list: validates clean, then tsc: x.ts:1 TS1000 no");
     const [other] = disagreements([failing("type/a.int.list", "x.ts:1 TS2000 no")], [GROUP]);
     expect(other).toContain("(listed for #1, for another error)");
+  });
+
+  it("reports an error beside the listed one", () => {
+    const cell = {
+      id: "type/a.int.list",
+      verdict: "tsc" as const,
+      errors: ["x.ts:1 TS1000 no", "y.ts:2 TS2000 other"],
+    };
+    expect(disagreements([cell], [GROUP])).toEqual([
+      "type/a.int.list: validates clean, then tsc: y.ts:2 TS2000 other (listed for #1, for another error)",
+    ]);
   });
 
   it("reports a listed cell that compiles, or is refused, so the list shrinks", () => {
@@ -91,9 +104,21 @@ describe("the sweep's cells", () => {
     }
   });
 
+  // They share one model, so one refusal of it would silence them all.
+  it("read every store without a refusal", async () => {
+    for (const cell of returnCells().filter((c) => c.id.startsWith("return/read."))) {
+      const g = await generate(cell.source);
+      expect("files" in g ? [] : g.errors, cell.id).toEqual([]);
+    }
+  });
+
   it("bind an ordinary name in every slot", async () => {
     for (const slot of Object.keys(NAME_SLOTS)) {
-      expect("files" in (await generate(nameModel(slot, ["zz1", "zz2"]))), slot).toBe(true);
+      expect(
+        "files" in
+          (await generate(nameModel(slot, isTypeSlot(slot) ? ["Zz1", "Zz2"] : ["zz1", "zz2"]))),
+        slot,
+      ).toBe(true);
     }
   });
 });

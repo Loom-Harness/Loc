@@ -13,6 +13,7 @@
 import { describe, expect, it } from "vitest";
 import {
   type Cell,
+  contextCells,
   nodeTypeCells,
   principalCells,
   reactTypeCells,
@@ -44,10 +45,10 @@ export function describeCompileSweeps(shard: number, shards: number): void {
   describe.skipIf(process.env.LOOM_COMPILE_SWEEP !== "1")(
     `what validates clean compiles (${shard} of ${shards})`,
     () => {
-      it("node: types in positions, storage shapes, returns, currentUser", async () => {
+      it("node: types in positions, storage shapes, returns, currentUser, two contexts", async () => {
         agrees(
           await sweep(
-            own(nodeTypeCells(), storageCells(), returnCells(), principalCells()),
+            own(nodeTypeCells(), storageCells(), returnCells(), principalCells(), contextCells()),
             "node",
           ),
         );

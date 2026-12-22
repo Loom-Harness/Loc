@@ -1,11 +1,15 @@
 // The names sweep: every local, parameter and helper the node emitters write,
 // used as the author's own name in each place an author can bind one.
 //
-// The names are read off generated output, not listed, so a new local joins the
-// sweep the day an emitter writes it.  Many names share one model — each has
+// The names are read off generated output and off the runtime kit's exports, not
+// listed, so a new local, type or kit export joins the sweep by itself.  Many names share one model — each has
 // its own declaration around it — and a model that fails is split to say which
 // name it was.
 
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { isGrammarKeyword, isSoftKeyword } from "../../src/language/soft-keywords.js";
 import { system } from "./axes.js";
 
 interface Slot {
@@ -88,7 +92,37 @@ export const NAME_SLOTS: Readonly<Record<string, Slot>> = {
     shared: "",
     one: (n, i) => ({ body: `aggregate K${i} has crud { ${n}: string }` }),
   },
+  valueObjectType: {
+    shared: "",
+    one: (n, i) => ({ body: `valueObject ${n} { x: int } aggregate K${i} has crud { v: ${n} }` }),
+  },
+  enumType: {
+    shared: "",
+    one: (n, i) => ({ body: `enum ${n} { Red, Blue } aggregate K${i} has crud { v: ${n} }` }),
+  },
+  aggregateType: {
+    shared: "",
+    one: (n) => ({
+      body: `aggregate ${n} has crud { name: string operation go() { name := "x" } }`,
+    }),
+  },
+  eventType: {
+    shared: "",
+    one: (n, i) => ({
+      body: `event ${n} { k: K${i} id } aggregate K${i} { name: string operation go() { emit ${n} { k: id } } }`,
+    }),
+  },
+  payloadType: {
+    shared: "aggregate K { name: string }",
+    one: (n, i) => ({
+      body: `payload ${n} { x: int } queryHandler Q${i}(): ${n} { return ${n} { x: 1 } }`,
+      route: `route GET "/q${i}" -> C.Q${i}`,
+    }),
+  },
 };
+
+/** The slots that take a type's name; the rest take a value's. */
+export const isTypeSlot = (slot: string): boolean => slot.endsWith("Type");
 
 export function nameModel(slot: string, names: readonly string[]): string {
   const { shared, one } = NAME_SLOTS[slot]!;
@@ -102,6 +136,7 @@ export function nameModel(slot: string, names: readonly string[]): string {
 
 /** The name the harvest models bind: any that no emitter writes. */
 export const NEUTRAL_NAME = "zz9";
+export const NEUTRAL_TYPE = "Zz9";
 
 /** The names the slots themselves bind beside the one under test. */
 const SLOT_NAMES = new Set(["q8", "q9", NEUTRAL_NAME]);
@@ -109,26 +144,64 @@ const SLOT_NAMES = new Set(["q8", "q9", NEUTRAL_NAME]);
 const BINDINGS =
   /\b(?:const|let|function|class)\s+([A-Za-z_]\w*)|\((\w+)(?:,\s*(\w+))?\)\s*=>|\bcatch \((\w+)\)|^import (?:type )?\{([^}]*)\}|^import (\w+)|^import \* as (\w+)/gm;
 
-/** The lower-case names bound in the modules the slots' code lands in.
- *  Upper-case ones are types, which `reserved-type-names` covers. */
-export function harvestNames(projects: readonly ReadonlyMap<string, string>[]): string[] {
-  const out = new Set<string>();
-  for (const files of projects) {
+const EXPORTS =
+  /^export (?:declare )?(?:async )?(?:const|let|function|class|interface|type|enum|abstract class) (\w+)/gm;
+
+const KIT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../kit/node");
+
+/** What the modules of the node runtime kit export. */
+function kitExports(): string[] {
+  const files = fs.readdirSync(KIT, { recursive: true, encoding: "utf8" });
+  return files
+    .filter((f) => f.endsWith(".ts"))
+    .flatMap((f) => [...fs.readFileSync(path.join(KIT, f), "utf8").matchAll(EXPORTS)])
+    .map((m) => m[1]!);
+}
+
+const bindingsOf = (text: string): string[] =>
+  [...text.matchAll(BINDINGS)].flatMap((m) =>
+    m
+      .slice(1)
+      .flatMap((group) => group?.split(",") ?? [])
+      .map((spec) =>
+        spec
+          .replace(/\btype /, "")
+          .split(" as ")
+          .pop()!
+          .trim(),
+      ),
+  );
+
+/** The names the emitters write, from one harvest project per slot: `values`
+ *  are bound in the modules the slots' code lands in, `types` are bound or
+ *  exported anywhere.  A type name found only in projects of one host model is
+ *  built from the model's own names (`HRepository`) and is not an emitter's. */
+export function harvestNames(projects: ReadonlyMap<string, ReadonlyMap<string, string>>): {
+  readonly values: string[];
+  readonly types: string[];
+} {
+  const values = new Set<string>();
+  const types = new Map<string, Set<string>>();
+  for (const [slot, files] of projects) {
     for (const [f, text] of files) {
-      if (!/(routes|workflows|dispatch)\.ts$/.test(f) && !text.includes(NEUTRAL_NAME)) continue;
-      for (const m of text.matchAll(BINDINGS)) {
-        for (const group of m.slice(1)) {
-          for (const spec of group?.split(",") ?? []) {
-            const name = spec
-              .replace(/\btype /, "")
-              .split(" as ")
-              .pop()!
-              .trim();
-            if (/^[a-z]\w*$/.test(name) && !SLOT_NAMES.has(name)) out.add(name);
-          }
-        }
-      }
+      if (!f.endsWith(".ts")) continue;
+      const bound = bindingsOf(text);
+      const lands = /(routes|workflows|dispatch)\.ts$/.test(f) || text.includes(NEUTRAL_NAME);
+      if (lands && !isTypeSlot(slot)) for (const n of bound) values.add(n);
+      const exported = [...text.matchAll(EXPORTS)].map((m) => m[1]!);
+      for (const n of [...bound, ...exported])
+        types.set(n, (types.get(n) ?? new Set()).add(NAME_SLOTS[slot]!.shared));
     }
   }
-  return [...out].sort();
+  const kit = kitExports();
+  // An author cannot use a name the grammar keeps for itself.
+  const usable = (n: string): boolean => isSoftKeyword(n) || !isGrammarKeyword(n);
+  const lower = [...values, ...kit].filter(
+    (n) => /^[a-z]\w*$/.test(n) && usable(n) && !SLOT_NAMES.has(n),
+  );
+  const upper = [...[...types].filter(([, hosts]) => hosts.size > 1).map(([n]) => n), ...kit];
+  return {
+    values: [...new Set(lower)].sort(),
+    types: [...new Set(upper.filter((n) => /^[A-Z]\w*$/.test(n) && n !== NEUTRAL_TYPE))].sort(),
+  };
 }
