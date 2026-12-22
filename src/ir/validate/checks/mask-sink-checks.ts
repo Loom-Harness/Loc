@@ -14,6 +14,8 @@
 //     recorded value and lineage inputs would answer the masked value.
 //   - loom.field-exposed (warning) / loom.field-exposed-without-mask — the
 //     opt-out warns on every build, and is refused where there is no mask;
+//   - loom.handler-mask-leak — a handler or operation result that carries a
+//     masked value copied out of its aggregate, which no serializer redacts;
 //   - loom.field-mask-unique-oracle — a `unique` key over a masked field makes
 //     an ungated create answer 409 for a value that exists, an existence
 //     oracle on the hidden value.  A create gated by the mask predicate itself
@@ -23,6 +25,7 @@ import { diagMessage } from "../../../diagnostics/messages.js";
 import {
   carriesFieldMask,
   conjoins,
+  maskedResultLeaks,
   maskLaunderingEvents,
   provenanceMaskLeaks,
 } from "../../enrich/mask-taint.js";
@@ -37,6 +40,14 @@ import { firstNonGateRef, GATE_ALLOWED_REFS } from "./query-checks.js";
 
 export function validateMaskSinks(ctx: BoundedContextIR, diags: LoomDiagnostic[]): void {
   if (!ctx.aggregates.some(carriesFieldMask)) return;
+  for (const leak of maskedResultLeaks(ctx)) {
+    diags.push({
+      severity: "error",
+      code: "loom.handler-mask-leak",
+      message: diagMessage("loom.handler-mask-leak", { unit: leak.unit, via: leak.via }),
+      source: `${ctx.name}/${leak.unit}`,
+    });
+  }
   for (const agg of ctx.aggregates) {
     for (const leak of provenanceMaskLeaks(agg, ctx.aggregates)) {
       diags.push({
