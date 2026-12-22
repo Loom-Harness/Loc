@@ -594,9 +594,9 @@ export function checkPrimitiveNamedArgValues(
         if (accepted === undefined) continue;
         const arg = e.args[i];
         // A bare word (`variant: primary`) names nothing, and the walker reads
-        // string literals only, so it would render as the default.  `Money`'s
-        // `format: locale` is the one bare spelling an emitter reads.
-        if (arg?.kind === "ref" && arg.refKind === "unknown" && e.name !== "Money") {
+        // string literals only, so it would render as the default.  `format:
+        // locale` (`Money`) is the one bare spelling an emitter reads.
+        if (arg?.kind === "ref" && arg.refKind === "unknown" && argName !== "format") {
           const key = `${e.name}.${argName}.${arg.name}`;
           if (flagged.has(key)) continue;
           flagged.add(key);

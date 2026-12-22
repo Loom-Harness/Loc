@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../src/ir/lower/lower.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
-import { parseString } from "../_helpers/parse.js";
+import { parseErrorsOf, parseString } from "../_helpers/parse.js";
 
 // The walker reads a closed-vocabulary argument from a string literal only, so a
 // bare word would render as the default.
@@ -18,8 +18,8 @@ const src = (value: string) => `
 `;
 
 const codes = async (value: string) => {
-  const { model, errors } = await parseString(src(value), { validate: false });
-  expect(errors).toEqual([]);
+  const { model } = await parseString(src(value), { validate: false });
+  expect(await parseErrorsOf(src(value))).toEqual([]);
   return validateLoomModel(enrichLoomModel(lowerModel(model)))
     .filter((d) => d.severity === "error")
     .map((d) => d.code);

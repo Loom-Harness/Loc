@@ -321,8 +321,6 @@
   "web/src/examples/loom-landing.ddd :: ir-differs": 217,
   "web/src/examples/loom-landing.ddd :: unknown{no-rule}": 2,
   "web/src/examples/multifile-landing.ddd :: ir-differs": 15,
-  "web/src/examples/multifile-landing.ddd :: nobody-knows": 1,
-  "web/src/examples/multifile-landing.ddd :: unknown{unresolved-name}": 1,
   "web/src/examples/multifile-marketing-lib.ddd :: ir-differs": 20,
   "web/src/examples/oidc-auth-system.ddd :: ir-differs": 3,
   "web/src/examples/pokemon-world.ddd :: ir-differs": 18,
