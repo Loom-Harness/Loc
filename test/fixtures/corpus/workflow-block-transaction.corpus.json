@@ -1,4 +1,5 @@
 {
+  "//": "Gate for D-WORKFLOW-TX-BOUNDARY (docs/decisions): every workflow block is one transaction, with no keyword.",
   "title": "every workflow block is one transaction without `transactional`, and `isolation(<level>)` on a command handler",
   "doc": "workflow",
   "backends": ["node"],

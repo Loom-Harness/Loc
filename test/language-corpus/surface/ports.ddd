@@ -11,7 +11,7 @@ system PortsSurface {
         effect charge(token: string, amount: int): ChargeRef or CardDeclined
         read quote(amount: int): int
       }
-      commandHandler Pay(cmd: PayCharge): ChargeRef or CardDeclined {
+      commandHandler Pay(cmd: PayCharge): ChargeRef or CardDeclined isolation(serializable) {
         let r = PaymentGateway.charge(token: cmd.token, amount: PaymentGateway.quote(amount: 5))
         match r {
           ChargeRef c => { return c }

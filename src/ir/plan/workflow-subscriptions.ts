@@ -23,19 +23,44 @@ export interface SubscriptionHandler {
 export function subscriptionHandler(
   wf: WorkflowIR,
   sub: Pick<EventSubscriptionIR, "trigger" | "event" | "param">,
+  /** Which of several handlers with the same trigger, event and binding name
+   *  `sub` is (`bindingOrdinal`). */
+  ordinal = 0,
 ): SubscriptionHandler | undefined {
   if (sub.trigger === "on") {
-    const on = (wf.subscriptions ?? []).find((o) => o.event === sub.event && o.param === sub.param);
+    const on = (wf.subscriptions ?? []).filter(
+      (o) => o.event === sub.event && o.param === sub.param,
+    )[ordinal];
     return on
       ? { statements: on.statements, saves: on.savesAtExit, correlation: on.correlation }
       : undefined;
   }
-  const cr = (wf.creates ?? []).find(
+  const cr = (wf.creates ?? []).filter(
     (c) => c.eventRef === sub.event && c.eventBinding === sub.param,
-  );
+  )[ordinal];
   return cr
     ? { statements: cr.statements, saves: cr.savesAtExit, correlation: cr.correlation }
     : undefined;
+}
+
+/** `sub`'s position among the subscriptions of `subs` that share its workflow,
+ *  trigger and event — and, with `sameBinding`, its binding name.  A workflow
+ *  may declare several `on` handlers for one event, each its own listener: the
+ *  position names its handler function and picks its body. */
+export function subscriptionOrdinal(
+  sub: EventSubscriptionIR,
+  subs: readonly EventSubscriptionIR[],
+  sameBinding = false,
+): number {
+  const same = subs.filter(
+    (s) =>
+      !s.projection &&
+      s.workflow === sub.workflow &&
+      s.trigger === sub.trigger &&
+      s.event === sub.event &&
+      (!sameBinding || s.param === sub.param),
+  );
+  return Math.max(0, same.indexOf(sub));
 }
 
 /** True when the event-sourced `wf` both starts on `event` (an event-triggered

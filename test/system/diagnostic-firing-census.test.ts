@@ -2332,6 +2332,16 @@ system S {
   } }
 }`,
   "loom.expect-requires-matcher": matcherTest('expect("x")'),
+  // `fail` answers a declared error (`validators/fail-statement.ts`).
+  "loom.fail-not-error": orderOps("operation bad(): int { fail total }"),
+  "loom.fail-undeclared": repoOnly(`    error Closed { why: string }
+    aggregate Thing has crud { name: string
+      operation shut() { fail Closed { why: "x" } }
+    }`),
+  "loom.fail-unreachable": repoOnly(`    error Closed { why: string }
+    aggregate Thing has crud { name: string
+      operation shut(): string or Closed { fail Closed { why: "x" }  name := "y" }
+    }`),
   // The two SELF-HOSTING frontends (own build toolchain, not the static-bundle
   // pipeline) were missing from the rule entirely: feliz crashed codegen with a
   // raw `Error`, flutter emitted a placeholder app at exit 0.
@@ -2697,16 +2707,6 @@ system S {
     queryHandler Q(n: int): int { if n > 0 { return 1 } else { return 2 } }
   } }
 }`,
-  // `fail` answers a declared error (`validators/fail-statement.ts`).
-  "loom.fail-not-error": orderOps("operation bad(): int { fail total }"),
-  "loom.fail-undeclared": repoOnly(`    error Closed { why: string }
-    aggregate Thing has crud { name: string
-      operation shut() { fail Closed { why: "x" } }
-    }`),
-  "loom.fail-unreachable": repoOnly(`    error Closed { why: string }
-    aggregate Thing has crud { name: string
-      operation shut(): string or Closed { fail Closed { why: "x" }  name := "y" }
-    }`),
   // A command handler that answers a value must declare its result type.
   "loom.handler-return-untyped": `
 system S {
@@ -4056,6 +4056,26 @@ system KeyAssign {
     }
   } }
 }`,
+  // A projection's key is how a row is addressed, so it cannot be masked.
+  "loom.projection-mask-invalid": `
+system S {
+  roles { admin }
+  user { id: string  tenantId: string  role: string }
+  subdomain M {
+    context C has handlers {
+      aggregate P has crud { name: string  operation go() { emit Went { p: this.id } } }
+      event Went { p: P id }
+      projection Seen keyed by p {
+        p: P id mask unless currentUser.role == admin
+        on(w: Went) { p := w.p }
+      }
+    }
+  }
+  storage pg { type: postgres }
+  resource st { for: C, kind: state, use: pg }
+  deployable api { platform: node contexts: [C] dataSources: [st] port: 8080 auth: required   serves: none
+}
+}`,
   // A sum of a Money amount that no group-by key splits by currency.
   "loom.projection-money-sum-mixed-currency":
     repoOnly(`    aggregate Bill has crud { amount: Money }
@@ -4128,6 +4148,24 @@ system P {
   "loom.provenanced-backend-unsupported": repoOnly(`    aggregate Order has crud {
       total: int provenanced
     }`),
+  // A provenanced field written from a masked value answers that value, and its
+  // lineage inputs, to every reader of the field.
+  "loom.provenanced-mask-leak": `
+system S {
+  roles { hr }
+  user { id: string  role: string }
+  subdomain M { context C has handlers {
+    aggregate P has crud {
+      salary: money mask unless currentUser.role == hr
+      cost: money provenanced immutable
+      operation estimate(months: int) { cost := salary * months }
+    }
+  } }
+  storage pg { type: postgres }
+  resource st { for: C, kind: state, use: pg }
+  deployable api { platform: node contexts: [C] dataSources: [st] port: 8080 auth: required   serves: none
+}
+}`,
   // `provenanced` on an entity part's field: lineage lives on the root only.
   "loom.provenanced-part-field": `
 system S {
@@ -6694,23 +6732,6 @@ system S {
   // the same body is the control: only the inline `Others` is flagged, which is
   // what makes the fixture's diagnostic meaningful rather than a blanket
   // "a repository name appears in this workflow".
-  // A send joins the block's transaction, so the handler cannot run at a level
-  // of its own there.
-  "loom.workflow-send-isolation": `
-system S {
-  subdomain M { context C has handlers {
-    aggregate Stock has crud { qty: int  operation take(n: int) { qty := qty - n } }
-    command Take { stock: Stock id }
-    commandHandler Take(cmd: Take) isolation(serializable) {
-      let s = Stock.get(cmd.stock)
-      s.take(1)
-    }
-    workflow Hold { create(stock: Stock id) { send Take { stock: stock } } }
-  } }
-  storage pg { type: postgres }
-  resource st { for: C, kind: state, use: pg }
-  deployable api { platform: node, contexts: [C], dataSources: [st], port: 3000, serves: none }
-}`,
   "loom.workflow-inline-repository-call":
     repoOnly(`    aggregate Thing has crud { name: string  otherId: Other id }
     aggregate Other has crud { label: string }
@@ -6751,6 +6772,10 @@ system S {
         let c = Claim.create(reference: reference)
       }
     }`),
+  // A `remove` is the aggregate's destroy; an aggregate with none has no delete.
+  "loom.workflow-remove-without-destroy": repoOnly(`    aggregate Basket { code: string }
+    workflow Drop { create(id: Basket id) { let b = Basket.get(id)  Basket.remove(b) } }
+   `),
   // An `eventSourced` workflow's create may only `emit` — no state for a
   // result to read, and the event-sourced route has no result path.
   "loom.workflow-return-event-sourced": workflowResult(
@@ -6825,6 +6850,23 @@ system S {
   // A workflow `send` (D-WORKFLOW-STEPS).  Each fixture is the `sendModel`
   // system with one defect in the create body or the topology.
   "loom.workflow-send-handler": sendModel(`send Audit { qty: 1 }`, false, " transactional"),
+  // A send joins the block's transaction, so the handler cannot run at a level
+  // of its own there.
+  "loom.workflow-send-isolation": `
+system S {
+  subdomain M { context C has handlers {
+    aggregate Stock has crud { qty: int  operation take(n: int) { qty := qty - n } }
+    command Take { stock: Stock id }
+    commandHandler Take(cmd: Take) isolation(serializable) {
+      let s = Stock.get(cmd.stock)
+      s.take(1)
+    }
+    workflow Hold { create(stock: Stock id) { send Take { stock: stock } } }
+  } }
+  storage pg { type: postgres }
+  resource st { for: C, kind: state, use: pg }
+  deployable api { platform: node, contexts: [C], dataSources: [st], port: 3000, serves: none }
+}`,
   "loom.workflow-send-outbox-unsupported": sendModel(`send Billing.Charge { amount: 1 }`, true),
   "loom.workflow-send-placement": sendModel(
     `send Release { qty: 1 }`,
@@ -6840,6 +6882,27 @@ system S {
     false,
     " transactional",
   ),
+  // A workflow's instance reads apply no field mask.
+  "loom.workflow-state-mask": `
+system S {
+  roles { admin }
+  user { id: string  tenantId: string  role: string }
+  subdomain M {
+    context C has handlers {
+      aggregate P has crud { name: string  operation go() { emit Went { p: this.id } } }
+      event Went { p: P id }
+      workflow W {
+        p: P id
+        note: int mask unless currentUser.role == admin
+        create(w: Went) by w.p { note := 1 }
+      }
+    }
+  }
+  storage pg { type: postgres }
+  resource st { for: C, kind: state, use: pg }
+  deployable api { platform: node contexts: [C] dataSources: [st] port: 8080 auth: required   serves: none
+}
+}`,
   "loom.workflow-step-cross-storage": sendModel(
     `send Billing.Charge { amount: 1 }`,
     true,

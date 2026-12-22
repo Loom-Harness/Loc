@@ -122,8 +122,9 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   // no `subframe:`; `RouteIR.origin`: present only on a route a macro wrote.
   "ui.ts": 18,
 
-  // `QueryHandlerIR.origin`: present only on a handler a macro wrote.
-  "workflow.ts": 11,
+  // `QueryHandlerIR.origin`: present only on a handler a macro wrote;
+  // `CommandHandlerIR.isolation`: present only on `isolation(<level>)`.
+  "workflow.ts": 12,
 
   // `projection-let`'s `args` (only a parameterised query-time projection) and
   // `single` (only `P.get()`).

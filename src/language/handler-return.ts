@@ -40,7 +40,7 @@ import {
 
 /** A `fail <Error>` / `fail v` statement: a `ReturnStmt` answering a declared
  *  error. */
-export function isFail(s: AstNode | undefined): s is ReturnStmt {
+function isFail(s: AstNode | undefined): s is ReturnStmt {
   return isReturnStmt(s) && s.fail;
 }
 
