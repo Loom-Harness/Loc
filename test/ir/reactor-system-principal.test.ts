@@ -89,6 +89,15 @@ describe("loom.reactor-gate-unsatisfiable (ruling D1)", () => {
     expect(hit.map((d) => d.message.includes("closeOrder.on(e: Shipped)"))).toEqual([true]);
   });
 
+  it("warns when `isSystem` stands beside a claim test it cannot satisfy", async () => {
+    // The claim is absent for the system principal, so neither conjunct order
+    // nor a negation lets it through; mentioning `isSystem` is not enough.
+    for (const gate of [`currentUser.isSystem && !${CLAIMS_GATE}`, `!${CLAIMS_GATE}`]) {
+      const { ir } = await diags(reactor(gate));
+      expect(ir.filter((d) => d.code === "loom.reactor-gate-unsatisfiable")).toHaveLength(1);
+    }
+  });
+
   it("is silent once the gate admits the system principal", async () => {
     const { ast, ir } = await diags(reactor(`currentUser.isSystem || ${CLAIMS_GATE}`));
     expect(ast).toEqual([]);

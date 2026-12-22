@@ -1,0 +1,50 @@
+{
+  "//": "Gates D-REACTOR-SYSTEM-PRINCIPAL: a gate admits the system principal only through `currentUser.isSystem`.",
+  "title": "A `requires` gate admits the system principal only through `currentUser.isSystem`: a negated claim test refuses a reaction like any other",
+  "doc": "auth",
+  "backends": "ALL",
+  "behavioural": {
+    "xfail": {
+      "dotnet": {
+        "issue": "#7840",
+        "expect": "fail",
+        "tests": {
+          "a gate admits the system principal only through isSystem": "expected \"marked\" to be \"new\""
+        },
+        "reason": "a frozen backend's system principal passes a negated claim gate (ruling 233 is node-only)"
+      },
+      "dapper": {
+        "issue": "#7840",
+        "expect": "fail",
+        "tests": {
+          "a gate admits the system principal only through isSystem": "expected \"marked\" to be \"new\""
+        },
+        "reason": "a frozen backend's system principal passes a negated claim gate (ruling 233 is node-only)"
+      },
+      "elixir": {
+        "issue": "#7840",
+        "expect": "fail",
+        "tests": {
+          "a gate admits the system principal only through isSystem": "expected \"marked\" to be \"new\""
+        },
+        "reason": "a frozen backend's system principal passes a negated claim gate (ruling 233 is node-only)"
+      },
+      "java": {
+        "issue": "#7840",
+        "expect": "fail",
+        "tests": {
+          "a gate admits the system principal only through isSystem": "expected \"marked\" to be \"new\""
+        },
+        "reason": "a frozen backend's system principal passes a negated claim gate (ruling 233 is node-only)"
+      },
+      "python": {
+        "issue": "#7840",
+        "expect": "fail",
+        "tests": {
+          "a gate admits the system principal only through isSystem": "expected \"marked\" to be \"new\""
+        },
+        "reason": "a frozen backend's system principal passes a negated claim gate (ruling 233 is node-only)"
+      }
+    }
+  }
+}

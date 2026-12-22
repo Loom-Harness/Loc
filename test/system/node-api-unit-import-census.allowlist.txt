@@ -1107,6 +1107,13 @@ support-cause.ddd d/shop-api/routes.ts host-schema host/schema
 support-cause.ddd d/shop-api/routes.ts repository sales/member.repository
 support-cause.ddd d/shop-api/routes.ts repository sales/order.repository
 support-cause.ddd d/shop-api/routes.ts repository sales/org.repository
+system-gate.ddd d/desk-api/card.routes.ts repository desk/card.repository
+system-gate.ddd d/desk-api/org.routes.ts repository desk/org.repository
+system-gate.ddd d/desk-api/routes.ts host-schema host/schema
+system-gate.ddd d/desk-api/routes.ts repository desk/card.repository
+system-gate.ddd d/desk-api/routes.ts repository desk/org.repository
+system-gate.ddd d/desk-api/routes.ts repository desk/trace.repository
+system-gate.ddd d/desk-api/trace.routes.ts repository desk/trace.repository
 target-reserved-words.ddd d/words-api/keywords.routes.ts repository lexicon/keywords.repository
 target-reserved-words.ddd d/words-api/routes.ts host-schema host/schema
 target-reserved-words.ddd d/words-api/routes.ts repository lexicon/keywords.repository

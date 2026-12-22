@@ -132,6 +132,7 @@ import {
   workflowsReachDelete,
 } from "../../../ir/plan/referenced-delete.js";
 import { mergePatchArgs, patchGatePresenceArg } from "../../../ir/plan/request-slot.js";
+import { gateForAnyPrincipal } from "../../../ir/plan/row-scope.js";
 import type { SystemTables } from "../../../ir/plan/system-tables.js";
 import { workflowRequestParams, workflowStartRecord } from "../../../ir/plan/workflow-request.js";
 import {
@@ -3902,12 +3903,14 @@ export function honoWorkflowStmtTarget(
      *  claim a later gate compares to other literals (TS2367). */
     widen = false,
   ): string => {
-    const rendered = renderTsExpr(g.expr, {
+    // A reactor reaches this gate as the system principal.
+    const expr = gateForAnyPrincipal(g.expr);
+    const rendered = renderTsExpr(expr, {
       thisName: receiver,
       ...(paramExpr ? { paramExpr } : {}),
       ...(existsHandle ? { existsHandle } : {}),
     });
-    const pred = widen && g.expr.kind !== "literal" ? `(${rendered}) as boolean` : rendered;
+    const pred = widen && expr.kind !== "literal" ? `(${rendered}) as boolean` : rendered;
     const cond = present === undefined ? `!(${pred})` : `${present} !== undefined && !(${pred})`;
     return `${indent}if (${cond}) throw new ${T.ForbiddenError}(${JSON.stringify(`Forbidden: ${g.source}`)});`;
   };
@@ -4030,7 +4033,7 @@ export function honoWorkflowStmtTarget(
       ];
     },
     requires: (st, indent) => [
-      `${indent}if (!(${renderArg(st.expr)})) throw new ${T.ForbiddenError}(${JSON.stringify(`Forbidden: ${st.source}`)});`,
+      `${indent}if (!(${renderArg(gateForAnyPrincipal(st.expr))})) throw new ${T.ForbiddenError}(${JSON.stringify(`Forbidden: ${st.source}`)});`,
     ],
     emit: (st, indent) => {
       const fieldList = [
