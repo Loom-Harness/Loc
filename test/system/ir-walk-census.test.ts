@@ -766,6 +766,7 @@ const TYPE_PREDICATE = {
 } as const;
 
 const WAIVERS: Record<string, Waiver> = {
+  "src/platform/hono/shared/adapters/api-client.ts#visit": TYPE_IMPORT_COLLECTOR,
   "src/generator/_frontend/aggregate-model.ts#reachesMoney": TYPE_PREDICATE,
   "src/generator/_frontend/api-module.ts#member": TYPE_POSITION,
   "src/generator/_frontend/api-module.ts#recordRefsToEntities": TYPE_PREDICATE,
@@ -790,7 +791,6 @@ const WAIVERS: Record<string, Waiver> = {
   "src/generator/typescript/emit/domain-service.ts#collectTypeNames": TYPE_IMPORT_COLLECTOR,
   "src/generator/typescript/emit/events.ts#visit": TYPE_IMPORT_COLLECTOR,
   "src/generator/typescript/emit/mikroorm-entities.ts#columnsForType": TYPE_POSITION,
-  "src/generator/typescript/emit/mikroorm-shared.ts#tsParamType": TYPE_POSITION,
   "src/generator/typescript/emit/schema.ts#drizzleColumnLinesForName": TYPE_POSITION,
   "src/generator/typescript/emit/schema.ts#drizzleColumnLinesForName$2": TYPE_POSITION,
   "src/generator/typescript/emit/value-objects.ts#fieldEquals": TYPE_POSITION,
@@ -799,9 +799,6 @@ const WAIVERS: Record<string, Waiver> = {
   "src/generator/typescript/render-expr.ts#renderUnionVariantTs": TYPE_POSITION,
   "src/generator/typescript/repository-document-builder.ts#deserializeField": TYPE_POSITION,
   "src/generator/typescript/repository-document-builder.ts#serializeField": TYPE_POSITION,
-  "src/generator/typescript/repository-document-builder.ts#tsParamType": TYPE_POSITION,
-  "src/generator/typescript/repository-embedded-builder.ts#tsFindParamType": TYPE_POSITION,
-  "src/generator/typescript/repository-find-builder.ts#tsTypeForReturn": TYPE_POSITION,
   "src/generator/typescript/repository-imports-builder.ts#visit": TYPE_IMPORT_COLLECTOR,
   "src/generator/typescript/repository-imports-builder.ts#visit$2": TYPE_IMPORT_COLLECTOR,
   "src/generator/typescript/repository-save-builder.ts#projectValueEntries": TYPE_POSITION,

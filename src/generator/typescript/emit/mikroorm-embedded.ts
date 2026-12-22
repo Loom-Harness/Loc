@@ -31,6 +31,7 @@ import { aggregateModule, authModule, barrel, NODE_MODULES, obsModule } from "..
 import { ownHandle } from "../own-handle.js";
 import { findParamBindings, pagedEnvelopeLiteral, pagedLocalNames } from "../paged-locals.js";
 import { synthProjectionFinds } from "../projection-finds.js";
+import { renderTsType } from "../render-expr.js";
 import {
   aggregateRetrievals,
   deserializeField,
@@ -74,7 +75,6 @@ import {
   mikroClientSortEntry,
   mikroClientSortTieBreak,
   mikroFindOneOptions,
-  tsParamType,
   usesRawFragment,
 } from "./mikroorm-shared.js";
 
@@ -245,7 +245,7 @@ export function renderMikroEmbeddedRepository(
     // see).  That mismatch — not any missing accessor — is what
     // `MIKROORM_SUBSET` was really describing when it refused the shape.
     const usesUser = findUsesCurrentUser(f);
-    const baseParams = f.params.map((p) => `${N.binding(p.name)}: ${tsParamType(p.type)}`);
+    const baseParams = f.params.map((p) => `${N.binding(p.name)}: ${renderTsType(p.type)}`);
     const params = (usesUser ? [...baseParams, `currentUser: ${TT.User}`] : baseParams).join(", ");
     // The aggregate's scope applies by itself (schema filters); this read's
     // `ignoring` clause switches off the named ones.
