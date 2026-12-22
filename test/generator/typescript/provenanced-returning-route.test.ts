@@ -30,18 +30,6 @@ function dispatchFn(dispatch: string, name: string): string {
   return dispatch.slice(start, end === -1 ? dispatch.length : end);
 }
 
-/** The emitted `settle` handler only — the file also carries the crud
- *  create/update/destroy routes, and an assertion that matched anywhere in the
- *  file would pass on THEIR audit block while `settle` stayed void (the
- *  §63 shape: a check that never reaches the thing it names). */
-
-function settleHandler(src: string): string {
-  const start = src.indexOf('operationId: "settleParcel"');
-  expect(start, "no settleParcel route emitted").toBeGreaterThan(-1);
-  const end = src.indexOf("app.openapi(", start);
-  return src.slice(start, end === -1 ? src.length : end);
-}
-
 describe("a provenanced operation that returns a value gets the returning route", () => {
   it("provenanced: a returning operation flushes its provenance rows in the same transaction", async () => {
     // The second half of the retired gate — `provenanced` took the identical
