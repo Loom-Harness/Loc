@@ -12,7 +12,7 @@ import {
   NODE_MODULES,
 } from "./layout.js";
 import { renderTsType } from "./render-expr.js";
-import { TT } from "./ts-symbols.js";
+import { T, TT } from "./ts-symbols.js";
 
 // ---------------------------------------------------------------------------
 // Extern operation seam — the TS/Hono domain extension point
@@ -69,7 +69,7 @@ export function buildExternSubclassFile(agg: AggregateIR, ctx: BoundedContextIR)
       // the generic 500 `"internal"` arm — the same answer a real crash gives,
       // with the file-to-fill-in hint discarded on the way out.
       `  protected override ${hookName}(${params}): ${ret} {\n` +
-        `    throw new NotImplementedError(${JSON.stringify(msg)});\n` +
+        `    throw new ${T.NotImplementedError}(${JSON.stringify(msg)});\n` +
         `  }`,
     );
   }

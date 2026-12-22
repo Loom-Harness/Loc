@@ -10,6 +10,11 @@
 
 export const PRINCIPAL_TYPE_NAME = "User";
 
+/** The mark a synthesised `User id` carries when it names the principal
+ *  whatever the context declares (the prelude's `auditable`): by name alone it
+ *  would read as `aggregate User`'s id in a context that has one. */
+export const PRINCIPAL_REF_MARK = "loomPrincipalRef";
+
 /** The built-in principal member `currentUser.isSystem` (ruling D1,
  *  `docs/decisions.md` D-REACTOR-SYSTEM-PRINCIPAL).  `false` for every request
  *  principal; `true` for the SYSTEM principal an event reactor (`create(e)` /

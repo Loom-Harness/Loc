@@ -20,10 +20,15 @@
 // Pure-mixin only (fields + filter + stamp) — operations/structure stay macros.
 // Each co-locates the fields it adds with the stamps and filters over them.
 
-import type { Capability, CapabilityMember, Expression } from "../language/generated/ast.js";
+import type {
+  Capability,
+  CapabilityMember,
+  Expression,
+  TypeRef,
+} from "../language/generated/ast.js";
 import { AUDIT_ENTRY_AGGREGATE } from "../util/builtin-type-names.js";
 import { COMMAND_NAME, PRINCIPAL_COPY_MEMBER } from "../util/observe-ambient.js";
-import { PRINCIPAL_TYPE_NAME } from "../util/principal.js";
+import { PRINCIPAL_REF_MARK, PRINCIPAL_TYPE_NAME } from "../util/principal.js";
 import { ROW_VERSION_FIELD } from "../util/row-version.js";
 import { SNAPSHOT_FN, TYPE_NAME_FN } from "../util/snapshot-names.js";
 import {
@@ -60,6 +65,14 @@ function capability(name: string, members: CapabilityMember[]): Capability {
   return cap;
 }
 
+/** `User id` naming the authentication principal, also in a context that
+ *  declares an `aggregate User` (see {@link PRINCIPAL_REF_MARK}). */
+function principalIdRef(): TypeRef {
+  const ref = idRef(PRINCIPAL_TYPE_NAME);
+  Object.assign(ref.base, { [PRINCIPAL_REF_MARK]: true });
+  return ref;
+}
+
 /** `capability timestamped { createdAt/updatedAt (managed) + onCreate/onUpdate
  * stamps }` — when the row was written.  Needs no principal. */
 function buildTimestamped(): Capability {
@@ -81,8 +94,8 @@ function buildTimestamped(): Capability {
  * (`loom.stamp-principal-without-auth`). */
 function buildAttributed(): Capability {
   return capability("attributed", [
-    field("createdBy", idRef(PRINCIPAL_TYPE_NAME), { access: "managed" }),
-    field("updatedBy", idRef(PRINCIPAL_TYPE_NAME), { access: "managed" }),
+    field("createdBy", principalIdRef(), { access: "managed" }),
+    field("updatedBy", principalIdRef(), { access: "managed" }),
     ...contextStamp({
       onCreate: [
         { field: "createdBy", value: nameRef("currentUser") },

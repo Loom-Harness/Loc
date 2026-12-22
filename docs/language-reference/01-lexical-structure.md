@@ -113,9 +113,16 @@ Apart from `DomainEvent`, the type every event implements in the generated event
 
 The table is checked against the emitters: every name they can import, annotate with, rely on from the language runtime, or declare for their own runtime is either refused or proven to build as a value object, an aggregate, an event and an enum on every backend, and on .NET also as an entity part, under both EF Core and Dapper persistence. Names that look close but are not bound in a clashing position — `Map`, `Set`, `Kernel`, `Status`, `TaskStatus`, `Row`, `GetByIdAsync`, `WaitForDatabaseAsync` — are admitted: the Dapper repositories read into `__Row` and `__<Part>Row`, a domain type named like a method of a generated class is spelled `global::` where it is a static member's receiver, and every statement of the .NET `Program.cs` sits in one block, so none of its locals is in scope anywhere else. The built-in type names (`File`, `AuditEntry`, `Money`, `bytes`, `ParseError`) are not in this table: the language owns them, and their own rules refuse or resolve them.
 
+One member name is refused too: an event may not declare a field named `type` (`loom.reserved-event-field`). Every emitted event carries its own name under that key — the discriminant of the event union and of its wire form — so the field would be a second member of the same name.
+
+```ddd
+event TypeChanged { item: Item id, type: Kind }     // error: loom.reserved-event-field
+event TypeChanged2 { item: Item id, itemType: Kind } // fine
+```
+
 One context name is refused under the same code for a different reason: `context permissions` would make `permissions.<name>` read two ways, since `<Context>.permissions.<name>` is the qualified spelling of a context's permission. That entry is language ambiguity, not a generated-code clash, so it carries no target.
 
-Otherwise the rule covers type names only. A field, parameter, operation or enum value named like a target keyword is escaped per backend instead (`class` → `class_`), never refused, and no other context or module name is in the table.
+Otherwise the rule covers type names only. Any other field, parameter, operation or enum value named like a target keyword is escaped per backend instead (`class` → `class_`), never refused, and no other context or module name is in the table.
 
 ## Literals
 
