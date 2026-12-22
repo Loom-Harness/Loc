@@ -275,6 +275,22 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
     invariant:
       "Slot / marker placement is an emitter-authoring contract: every project-relative symbol is finalized under its module's emitted path, a slot is a line of its own, and every slot names a module the emitter references. No .ddd input moves any of it; TsOutputMap.assertFinal and the corpus diff pin the node tree.",
   },
+  "src/generator/_imports/ts.ts#declareLocals": {
+    invariant:
+      "A module offers every enum and value object its contexts can name, and `zodFor` spells a schema only through `wireSchemaRef`, so a local reference always has a declaration; an emitter that offers too little, or one name twice, is an authoring mistake the corpus diff and emitted-symbol-binding.test.ts reach.",
+  },
+  "src/generator/_imports/ts.ts#expandDeclSlots": {
+    invariant:
+      "Slot / marker placement is an emitter-authoring contract: every project-relative symbol is finalized under its module's emitted path, a slot is a line of its own, and every slot names a module the emitter references. No .ddd input moves any of it; TsOutputMap.assertFinal and the corpus diff pin the node tree.",
+  },
+  "src/generator/_imports/ts.ts#expandDeclSlots$2": {
+    invariant:
+      "A module offers every enum and value object its contexts can name, and `zodFor` spells a schema only through `wireSchemaRef`, so a local reference always has a declaration; an emitter that offers too little, or one name twice, is an authoring mistake the corpus diff and emitted-symbol-binding.test.ts reach.",
+  },
+  "src/generator/_imports/ts.ts#refuseHandTyped": {
+    invariant:
+      "A module offers every enum and value object its contexts can name, and `zodFor` spells a schema only through `wireSchemaRef`, so a local reference always has a declaration; an emitter that offers too little, or one name twice, is an authoring mistake the corpus diff and emitted-symbol-binding.test.ts reach.",
+  },
   "src/generator/_imports/ts.ts#render": {
     invariant:
       "Slot / marker placement is an emitter-authoring contract: every project-relative symbol is finalized under its module's emitted path, a slot is a line of its own, and every slot names a module the emitter references. No .ddd input moves any of it; TsOutputMap.assertFinal and the corpus diff pin the node tree.",

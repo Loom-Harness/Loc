@@ -5,8 +5,10 @@ import {
   hasSlots,
   jsGlobal,
   refType,
+  tsDeclSlot,
   tsDefault,
   tsImportSlot,
+  tsLocal,
   tsNamed,
   tsNamespace,
   tsSpecifier,
@@ -317,5 +319,68 @@ describe("tsClashAlias", () => {
   it("prefixes an underscore until the name is free", () => {
     expect(tsClashAlias("X", new Set())).toBe("_X");
     expect(tsClashAlias("X", new Set(["_X"]))).toBe("__X");
+  });
+});
+
+describe("names a module declares itself", () => {
+  const local = (n: string): string => ref(tsLocal(n));
+  const inner = { name: "InnerSchema", lines: [`const InnerSchema = ${ref(Decimal)};`] };
+  const outer = { name: "OuterSchema", lines: [`const OuterSchema = [${local("InnerSchema")}];`] };
+  const unused = { name: "UnusedSchema", lines: ["const UnusedSchema = 1;"] };
+  const at = { path: "http/x.ts" };
+
+  it("writes the declarations a reference reaches, each after the ones it names", () => {
+    expect(
+      finalizeTsModule(
+        mod(tsDeclSlot([outer, unused, inner], [""]), `use(${local("OuterSchema")});`),
+        at,
+      ),
+    ).toBe(
+      mod(
+        'import Decimal from "decimal.js";',
+        "const InnerSchema = Decimal;",
+        "const OuterSchema = [InnerSchema];",
+        "",
+        "use(OuterSchema);",
+      ),
+    );
+  });
+
+  it("removes a slot nothing reaches, with its trailing lines", () => {
+    expect(finalizeTsModule(mod("a();", tsDeclSlot([unused], [""]), "b();"), at)).toBe(
+      mod("a();", "b();"),
+    );
+  });
+
+  it("accepts a name the emitter declared or imported by hand", () => {
+    const declared = mod("const InnerSchema = 1;", `use(${local("InnerSchema")});`);
+    expect(finalizeTsModule(declared, at)).toBe(mod("const InnerSchema = 1;", "use(InnerSchema);"));
+    const imported = mod('import { X } from "./x";', `use(${local("X")});`);
+    expect(finalizeTsModule(imported, at)).toBe(mod('import { X } from "./x";', "use(X);"));
+  });
+
+  it("throws on a name nothing declares, naming the file and the name", () => {
+    expect(() => finalizeTsModule(`use(${local("GoneSchema")});`, at)).toThrow(
+      "http/x.ts: names 'GoneSchema', which nothing declares",
+    );
+    expect(() =>
+      finalizeTsModule(mod(tsDeclSlot([outer]), `use(${local("OuterSchema")});`), at),
+    ).toThrow("names 'InnerSchema', which nothing declares");
+  });
+
+  it("throws on an offered name spelled as text, but not on a literal, member or key", () => {
+    const slot = tsDeclSlot([unused]);
+    expect(() => finalizeTsModule(mod(slot, "use(UnusedSchema);"), at)).toThrow(
+      "spells 'UnusedSchema' as text",
+    );
+    for (const ok of ['use("UnusedSchema");', "a.UnusedSchema;", "({ UnusedSchema: 1 });"]) {
+      expect(finalizeTsModule(mod(slot, ok), at)).toBe(ok);
+    }
+  });
+
+  it("refuses the same name offered by two slots", () => {
+    expect(() => finalizeTsModule(mod(tsDeclSlot([inner]), tsDeclSlot([inner])), at)).toThrow(
+      "'InnerSchema' is offered twice",
+    );
   });
 });

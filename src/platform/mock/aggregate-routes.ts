@@ -9,6 +9,8 @@
 // ---------------------------------------------------------------------------
 
 import { isServerSourcedDefault } from "../../generator/_frontend/server-default.js";
+import { ref } from "../../generator/_imports/symbol.js";
+import { refType, tsDeclSlot, tsImportSlot, tsNamed } from "../../generator/_imports/ts.js";
 import { requestComponentNamer } from "../../generator/_openapi/request-component-names.js";
 import {
   camelId,
@@ -19,6 +21,8 @@ import {
   opOperation,
   SCHEMA_NAMES,
 } from "../../generator/_symbols/plan.js";
+import { NODE_MODULES } from "../../generator/typescript/layout.js";
+import { T } from "../../generator/typescript/ts-symbols.js";
 import { takeSingleFieldChain } from "../../generator/zod-refine.js";
 import {
   destroyVersionCheck,
@@ -55,13 +59,12 @@ import { emitsRestCreate } from "../../ir/util/canonical-lifecycle.js";
 import { commandBodyOptional } from "../../ir/util/command-body.js";
 import { partsChildrenFirst } from "../../ir/util/containment-parent.js";
 import { isMergePatchUpdate } from "../../ir/util/merge-patch.js";
+import { enumPool, valueObjectPool } from "../../ir/util/reachable-types.js";
 import { sortableFields } from "../../ir/util/sortable-fields.js";
 import { lines } from "../../util/code-builder.js";
 import { lowerFirst, upperFirst } from "../../util/naming.js";
 import { routeSegmentFor } from "../../util/storage-names.js";
 import {
-  collectUsedEnums,
-  collectUsedValueObjects,
   emitResponseDtoSchema,
   emitWireSchema,
   honoPath,
@@ -71,7 +74,30 @@ import {
   zodFor,
   zodForResponse,
 } from "../hono/shared/routes-builder.js";
+import { enumSchemaDecls, valueObjectSchemaDecls } from "../hono/shared/wire-schema-decls.js";
 import { labelField, specForType, wireSpecs } from "./shape.js";
+
+/** `http/mock-runtime.ts`. */
+const MOCK_RUNTIME = "~/http/mock-runtime";
+const runtime = (name: string): string => ref(tsNamed(MOCK_RUNTIME, name));
+const problem = (name: string): string => ref(tsNamed(NODE_MODULES.problemDetails, name));
+
+/** The names a router imports from the project's own runtime. */
+const MOCK = {
+  AggregateModel: refType(tsNamed(MOCK_RUNTIME, "AggregateModel")),
+  MockStore: refType(tsNamed(MOCK_RUNTIME, "MockStore")),
+  filterRows: runtime("filterRows"),
+  notFound: runtime("notFound"),
+  notImplemented: runtime("notImplemented"),
+  pageOf: runtime("pageOf"),
+  sample: runtime("sample"),
+  versionConflict: runtime("versionConflict"),
+  UuidString: T.UuidString,
+  newApp: problem("newApp"),
+  parseIfMatch: problem("parseIfMatch"),
+  requireJsonContentType: problem("requireJsonContentType"),
+  versionETag: problem("versionETag"),
+};
 
 /** The wire rules a mock request schema keeps: the single-field bounds the
  *  node backend folds into each field's own zod chain (so the published
@@ -82,33 +108,6 @@ export function singleFieldRules(
   available: ReadonlySet<string>,
 ): InvariantIR[] {
   return invariants.filter((inv) => !inv.message && takeSingleFieldChain(inv, { available }));
-}
-
-/** The value-object and enum schemas a router file declares. */
-function valueSchemaLines(
-  agg: EnrichedAggregateIR,
-  repo: RepositoryIR | undefined,
-  ctx: EnrichedBoundedContextIR,
-): string[] {
-  const out: string[] = [];
-  for (const e of collectUsedEnums(agg, repo, ctx)) {
-    out.push(
-      `const ${e.name}Schema = z.enum([${e.values.map((v) => JSON.stringify(v)).join(", ")}]).openapi("${e.name}");`,
-    );
-  }
-  for (const vo of collectUsedValueObjects(agg, repo, ctx)) {
-    const names = new Set(vo.fields.map((f) => f.name));
-    out.push(
-      ...emitWireSchema(
-        `const ${vo.name}Schema`,
-        vo.name,
-        vo.fields.map((f) => ({ name: f.name, base: zodFor(f.type) })),
-        singleFieldRules(vo.invariants, names),
-        names,
-      ),
-    );
-  }
-  return out;
 }
 
 interface CreateField {
@@ -222,28 +221,9 @@ function routeHead(
 /** The `If-Match` precondition lines of a write whose contract reads it. */
 function ifMatchLines(agg: string, token: string, pad: string): string[] {
   return [
-    `${pad}const expected = parseIfMatch(c.req.header("if-match"), row.${token} as number);`,
-    `${pad}if (expected !== row.${token}) return versionConflict(c, ${JSON.stringify(agg)}, id);`,
+    `${pad}const expected = ${MOCK.parseIfMatch}(c.req.header("if-match"), row.${token} as number);`,
+    `${pad}if (expected !== row.${token}) return ${MOCK.versionConflict}(c, ${JSON.stringify(agg)}, id);`,
   ];
-}
-
-/** Which names the router file's body reads from `./problem-details`. */
-function problemImports(body: string): string[] {
-  return [
-    "ProblemDetails",
-    "UuidString",
-    "newApp",
-    "parseIfMatch",
-    "requireJsonContentType",
-    "versionETag",
-  ].filter((n) => n === "newApp" || new RegExp(`\\b${n}\\b`).test(body));
-}
-
-/** Which helpers the router file's body reads from `./mock-runtime`. */
-function runtimeImports(body: string): string[] {
-  return ["filterRows", "notFound", "notImplemented", "pageOf", "sample", "versionConflict"].filter(
-    (n) => new RegExp(`\\b${n}\\(`).test(body),
-  );
 }
 
 export interface MockAggregateRouter {
@@ -273,7 +253,7 @@ export function buildMockRoutesFile(
   const token = agg.fields.find((f) => f.access === "token")?.name;
   const opVersionReads = readsIfMatch(operationVersionCheck(agg));
 
-  const schemas: string[] = [...valueSchemaLines(agg, repo, ctx), ""];
+  const schemas: string[] = [];
   if (create) {
     schemas.push(...createRequestLines(agg, reqNameFor({ kind: "create", aggregate: agg.name })));
   }
@@ -311,7 +291,7 @@ export function buildMockRoutesFile(
   schemas.push(
     "",
     `/** The store's description of a ${agg.name} row. */`,
-    `export const ${agg.name}Model: AggregateModel = {`,
+    `export const ${agg.name}Model: ${MOCK.AggregateModel} = {`,
     `  name: ${A},`,
     `  schema: ${agg.name}Response,`,
     `  fields: ${JSON.stringify(fields)},`,
@@ -335,7 +315,7 @@ export function buildMockRoutesFile(
       "      },",
       "    }),",
       "    async (c) => {",
-      "      requireJsonContentType(c);",
+      `      ${MOCK.requireJsonContentType}(c);`,
       `      const row = store.create(${A}, c.req.valid("json") as Record<string, unknown>);`,
       "      return c.json({ id: row.id as string }, 201);",
       "    },",
@@ -346,7 +326,7 @@ export function buildMockRoutesFile(
   if (getById) {
     routes.push(
       ...routeHead(getById, tag, camelId(opGetById(agg.name)), [
-        "      request: { params: z.object({ id: UuidString }) },",
+        `      request: { params: z.object({ id: ${MOCK.UuidString} }) },`,
       ]),
       `        200: { description: "OK", content: { "application/json": { schema: ${agg.name}Response } } },`,
       ...problemResponseLines(getById, "        "),
@@ -355,9 +335,9 @@ export function buildMockRoutesFile(
       "    async (c) => {",
       '      const { id } = c.req.valid("param");',
       `      const row = store.get(${A}, id);`,
-      `      if (!row) return notFound(c, ${A}, id);`,
+      `      if (!row) return ${MOCK.notFound}(c, ${A}, id);`,
       ...(opVersionReads && token
-        ? [`      c.header("etag", versionETag(row.${token} as number));`]
+        ? [`      c.header("etag", ${MOCK.versionETag}(row.${token} as number));`]
         : []),
       `      return c.json(row as z.infer<typeof ${agg.name}Response>, 200);`,
       "    },",
@@ -369,7 +349,7 @@ export function buildMockRoutesFile(
     const destroyIfMatch = readsIfMatch(destroyVersionCheck(agg)) && token;
     routes.push(
       ...routeHead(destroy, tag, camelId(opDestroy(agg.name)), [
-        "      request: { params: z.object({ id: UuidString }) },",
+        `      request: { params: z.object({ id: ${MOCK.UuidString} }) },`,
       ]),
       `        204: { description: "No Content" },`,
       ...problemResponseLines(destroy, "        "),
@@ -378,7 +358,7 @@ export function buildMockRoutesFile(
       "    async (c) => {",
       '      const { id } = c.req.valid("param");',
       `      const row = store.get(${A}, id);`,
-      `      if (!row) return notFound(c, ${A}, id);`,
+      `      if (!row) return ${MOCK.notFound}(c, ${A}, id);`,
       ...(destroyIfMatch ? ifMatchLines(agg.name, token, "      ") : []),
       `      store.remove(${A}, id);`,
       "      return c.body(null, 204);",
@@ -393,7 +373,7 @@ export function buildMockRoutesFile(
       routes.push(
         ...routeHead(entry, tag, entry.id, [
           "      request: {",
-          "        params: z.object({ id: UuidString }),",
+          `        params: z.object({ id: ${MOCK.UuidString} }),`,
           "      },",
         ]),
         '        200: { description: "OK", content: { "application/json": { schema: z.object({ allowed: z.boolean() }) } } },',
@@ -402,7 +382,7 @@ export function buildMockRoutesFile(
         "    }),",
         "    async (c) => {",
         '      const { id } = c.req.valid("param");',
-        `      if (!store.get(${A}, id)) return notFound(c, ${A}, id);`,
+        `      if (!store.get(${A}, id)) return ${MOCK.notFound}(c, ${A}, id);`,
         "      // Permissions are not simulated: every caller may.",
         "      return c.json({ allowed: true }, 200);",
         "    },",
@@ -420,7 +400,7 @@ export function buildMockRoutesFile(
     routes.push(
       ...routeHead(entry, tag, camelId(opOperation(agg.name, op.name)), [
         "      request: {",
-        "        params: z.object({ id: UuidString }),",
+        `        params: z.object({ id: ${MOCK.UuidString} }),`,
         `        body: { content: { "application/json": { schema: ${reqName} } }${commandBodyOptional(op.params) ? ", required: false" : ""} },`,
         "      },",
       ]),
@@ -432,10 +412,10 @@ export function buildMockRoutesFile(
       "    }),",
       "    async (c) => {",
       '      const { id } = c.req.valid("param");',
-      "      requireJsonContentType(c);",
+      `      ${MOCK.requireJsonContentType}(c);`,
       '      const body = c.req.valid("json") as Record<string, unknown>;',
       `      const row = store.get(${A}, id);`,
-      `      if (!row) return notFound(c, ${A}, id);`,
+      `      if (!row) return ${MOCK.notFound}(c, ${A}, id);`,
       ...(versionReads ? ifMatchLines(agg.name, token, "      ") : []),
       ...(isMergePatchUpdate(op)
         ? [`      store.merge(${A}, row, body);`]
@@ -445,11 +425,11 @@ export function buildMockRoutesFile(
           ]),
       ...(returnsUnion
         ? [
-            `      return notImplemented(c, ${JSON.stringify(`the result of ${agg.name}.${op.name}`)});`,
+            `      return ${MOCK.notImplemented}(c, ${JSON.stringify(`the result of ${agg.name}.${op.name}`)});`,
           ]
         : returns
           ? [
-              `      return c.json(sample(${successSchema}, ${JSON.stringify(specForType(op.returnType!, ctx))}, ${JSON.stringify(`${agg.name}.${op.name}`)}) as never, 200);`,
+              `      return c.json(${MOCK.sample}(${successSchema}, ${JSON.stringify(specForType(op.returnType!, ctx))}, ${JSON.stringify(`${agg.name}.${op.name}`)}) as never, 200);`,
             ]
           : ["      return c.body(null, 204);"]),
       "    },",
@@ -468,9 +448,9 @@ export function buildMockRoutesFile(
         : `${agg.name}Response`;
     const hasQuery = findValidatesRequest(find);
     const answer = paged
-      ? `      return c.json(pageOf(filterRows(store.rows(${A}), q), q) as z.infer<typeof ${responseSchema}>, 200);`
+      ? `      return c.json(${MOCK.pageOf}(${MOCK.filterRows}(store.rows(${A}), q), q) as z.infer<typeof ${responseSchema}>, 200);`
       : isList
-        ? `      return c.json(filterRows(store.rows(${A}), q) as z.infer<typeof ${responseSchema}>, 200);`
+        ? `      return c.json(${MOCK.filterRows}(store.rows(${A}), q) as z.infer<typeof ${responseSchema}>, 200);`
         : undefined;
     routes.push(
       ...routeHead(
@@ -490,8 +470,8 @@ export function buildMockRoutesFile(
       ...(answer !== undefined
         ? [answer]
         : [
-            `      const row = filterRows(store.rows(${A}), q)[0];`,
-            `      if (!row) return notFound(c, ${A}, ${JSON.stringify(find.name)});`,
+            `      const row = ${MOCK.filterRows}(store.rows(${A}), q)[0];`,
+            `      if (!row) return ${MOCK.notFound}(c, ${A}, ${JSON.stringify(find.name)});`,
             `      return c.json(row as z.infer<typeof ${responseSchema}>, 200);`,
           ]),
       "    },",
@@ -501,28 +481,29 @@ export function buildMockRoutesFile(
   }
 
   const fn = `${lowerFirst(agg.name)}Routes`;
-  const body = [
+  const content = lines(
+    "// Auto-generated: the mock target.  Do not edit by hand.",
+    tsImportSlot("decimal.js"),
+    tsImportSlot(NODE_MODULES.libSchemas),
+    'import { OpenAPIHono, createRoute, z } from "@hono/zod-openapi";',
+    tsImportSlot(NODE_MODULES.problemDetails, { order: ["ProblemDetails", "UuidString"] }),
+    tsImportSlot(MOCK_RUNTIME, { order: ["AggregateModel", "MockStore"], inlineType: true }),
+    "",
+    tsDeclSlot(enumSchemaDecls(enumPool(ctx))),
+    tsDeclSlot(
+      valueObjectSchemaDecls(valueObjectPool(ctx), {
+        rules: (vo) => singleFieldRules(vo.invariants, new Set(vo.fields.map((f) => f.name))),
+      }),
+    ),
+    "",
     ...schemas,
     "",
-    `export function ${fn}(store: MockStore): OpenAPIHono {`,
-    "  const app = newApp();",
+    `export function ${fn}(store: ${MOCK.MockStore}): OpenAPIHono {`,
+    `  const app = ${MOCK.newApp}();`,
     "",
     ...routes,
     "  return app;",
     "}",
-  ].join("\n");
-  const runtime = runtimeImports(body);
-  const money = /\bmoneySchema\b/.test(body);
-  const decimal = /\bDecimal\b/.test(body);
-  const content = lines(
-    "// Auto-generated: the mock target.  Do not edit by hand.",
-    ...(decimal ? ['import Decimal from "decimal.js";'] : []),
-    ...(money ? ['import { moneySchema } from "../lib/schemas";'] : []),
-    'import { OpenAPIHono, createRoute, z } from "@hono/zod-openapi";',
-    `import { ${problemImports(body).join(", ")} } from "./problem-details";`,
-    `import { type AggregateModel, type MockStore${runtime.map((n) => `, ${n}`).join("")} } from "./mock-runtime";`,
-    "",
-    body,
     "",
   );
   return { path: `http/${lowerFirst(agg.name)}.routes.ts`, content, fn, segment: tag };
