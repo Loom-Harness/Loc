@@ -129,6 +129,7 @@ import {
   workflowWritePoint,
 } from "../../../ir/plan/index.js";
 import { aggregateWireMasked } from "../../../ir/plan/mask-points.js";
+import { RATE_LIMITED_STATUS } from "../../../ir/plan/rate-limit.js";
 import { workflowInstanceRouteStatuses } from "../../../ir/plan/read-route-status.js";
 import {
   referencedDeleteAnswer,
@@ -202,6 +203,7 @@ import {
   emitsCommandRoute,
   workflowRunPath,
 } from "../../../ir/util/workflow-command-route.js";
+import { facadeCreate } from "../../../ir/util/workflow-own-state.js";
 import { type WriteScopeContext, writeScopeContext } from "../../../ir/util/write-scope-guards.js";
 import { API_BASE_PATH } from "../../../util/api-base.js";
 import {
@@ -218,6 +220,7 @@ import {
 import { blankTsLiterals } from "../../../util/ts-scan.js";
 import { commandMiddlewareLines, commandNameIn } from "./command-entry.js";
 import { writesCanTripDanglingReference } from "./dangling-reference.js";
+import { rateLimitArmLines } from "./error-ladder.js";
 import { projectionRowReaderName, projectionRowsReaderName } from "./projection-builder.js";
 import { queryProjectionReaderName } from "./projection-query-routes-builder.js";
 import { referencedDeleteArmLines } from "./referenced-delete.js";
@@ -395,6 +398,7 @@ export function startUsesUser(
   const wf = start.body;
   return (
     workflowNeedsCurrentUser(wf, ctx) ||
+    wf.creates.some((c) => c.rateLimit && exprUsesCurrentUser(c.rateLimit.key)) ||
     bodyCallGatesUseCurrentUser(wf.statements, ctx, "in-process") ||
     bodyCreatesNeedCurrentUser(wf.statements, ctx) ||
     sendsNeedUser(wf.statements, records)
@@ -850,6 +854,8 @@ export function buildWorkflowsFile(
   // still-referenced refusal, as the handler's own route does.
   const wfReferenced = workflowsReachDelete([ctx]) ? referencedDeleteAnswer(ctx) : undefined;
   if (wfReferenced) wfStatuses.add(wfReferenced.status);
+  const wfRateLimited = ctx.workflows.some((w) => w.creates.some((c) => c.rateLimit));
+  if (wfRateLimited) wfStatuses.add(RATE_LIMITED_STATUS);
   const wfProblemUnion = [...wfStatuses].sort((a, b) => a - b).join(" | ");
   // RFC 7807 responder — application/problem+json + x-request-id header.
   body.push(
@@ -893,6 +899,7 @@ export function buildWorkflowsFile(
     );
   }
   if (wfReferenced) body.push(...referencedDeleteArmLines(wfReferenced));
+  if (wfRateLimited) body.push(...rateLimitArmLines(""));
   if (wfNeedsConcurrency) {
     body.push(
       `    if (err instanceof ${T.ConcurrencyError}) return problem(${wfConcurrencyStatus}, ${JSON.stringify(wireTitle("version-conflict"))}, err.message, ${JSON.stringify(wireCode("version-conflict"))});`,
@@ -1500,8 +1507,11 @@ function emitWorkflowRoute(
   // argument that the op-call renderer threads through (see the `op-call`
   // case), so `currentUser` must be in scope even if the workflow body
   // itself never names it.
+  // The rate limit of the create this route (or dispatch) runs.
+  const limit = facadeCreate(wf)?.rateLimit;
   if (
     workflowNeedsCurrentUser(wf, ctx) ||
+    (limit !== undefined && exprUsesCurrentUser(limit.key)) ||
     bodyCallGatesUseCurrentUser(wf.statements, ctx, "in-process") ||
     bodyCreatesNeedCurrentUser(wf.statements, ctx) ||
     sendsNeedUser(wf.statements, records)
@@ -1720,6 +1730,8 @@ function emitWorkflowRoute(
     entryErrorAnswer: () => (er && !dispatch ? entryErrorAnswer(er, ctx, "    ") : []),
     emitDispatch: () => [dispatchWorkflowEvents("    ", routeCrossOrg.size > 0)],
   };
+  // Where the header gates and the count go: ahead of the body's transaction.
+  const ahead = out.length;
   if (endTx) {
     // The write point's repositories buffer the operations' events, flushed
     // once its transaction has committed; a throw skips the flush.
@@ -1789,7 +1801,22 @@ function emitWorkflowRoute(
         : `${bodyInd}const ${AUDIT_AFTER_SAVE}: (() => Promise<void>)[] = [];`,
     );
   }
-  out.push(...stmtChunks.flat());
+  const gateCount = limit ? leadingGates(wf.statements) : 0;
+  out.push(...stmtChunks.slice(gateCount).flat());
+  if (limit) {
+    // A gate renders at the body's indent; it moves to the outer one.
+    const extra = bodyInd.length - bi.length;
+    const take = ref(tsNamed(NODE_MODULES.rateLimit, "takeRateLimit"));
+    out.splice(
+      ahead,
+      0,
+      ...stmtChunks
+        .slice(0, gateCount)
+        .flat()
+        .map((l) => l.slice(extra)),
+      `${bi}await ${take}(db, ${JSON.stringify(limit.bucket)}, String(${renderValue(limit.key)}), ${limit.max}, ${limit.windowMs});`,
+    );
+  }
   if (!dispatch) pushFragment(stmtChunks);
   if (endTx) {
     // The write point: one short transaction for everything the body wrote.
@@ -1830,6 +1857,12 @@ function emitWorkflowRoute(
   out.push(`  },`);
   out.push(`);`);
   return out;
+}
+
+/** The header gates a counted body opens with. */
+function leadingGates(statements: readonly WorkflowStmtIR[]): number {
+  const n = statements.findIndex((st) => st.kind !== "requires");
+  return n < 0 ? statements.length : n;
 }
 
 /** The TS test that the answered `workflowResult` is an `error` variant. */

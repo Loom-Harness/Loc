@@ -183,6 +183,7 @@ import { codeLayout, isKernelDecl } from "../../../ir/plan/code-layout.js";
 import { handlerFor, sentRecord } from "../../../ir/plan/command-bus.js";
 import { anonymousRoutes, entrySurface } from "../../../ir/plan/entry-surface.js";
 import { historyActorsOn, resolvesHistoryActors } from "../../../ir/plan/history-actor.js";
+import { keepsRateLimits } from "../../../ir/plan/rate-limit.js";
 import { reachedWorkflowStarts } from "../../../ir/plan/route-handler.js";
 import { type SystemTables, systemTablesOf } from "../../../ir/plan/system-tables.js";
 import { tenantSourceOf } from "../../../ir/plan/tenant-source.js";
@@ -298,6 +299,7 @@ import { renderIdempotencyModule } from "./idempotency-builder.js";
 import { emitObservabilityFiles } from "./observability-builder.js";
 import { buildInboxPurgeFile, buildProjectionsFile } from "./projection-builder.js";
 import { buildQueryProjectionsFile } from "./projection-query-routes-builder.js";
+import { renderRateLimitModule } from "./rate-limit-builder.js";
 import { buildRealtimeFile } from "./realtime-builder.js";
 import { anyTimerUsesCron, renderTimerScheduler } from "./scheduler-builder.js";
 import { buildWorkflowsFile, type SentRecord, startUsesUser } from "./workflow-builder.js";
@@ -1891,6 +1893,12 @@ export function generateTypeScriptForContexts(
       }
     }
   };
+  // The `rateLimited` counter, on the deployable that counts.
+  if (system && keepsRateLimits(system.deployable, system.sys))
+    out.set(
+      NODE_FILES.rateLimit,
+      renderRateLimitModule(usingMikro ? "mikroorm" : "drizzle", systemTables),
+    );
   // The callee's key store, beside the app shell that mounts it.
   if (keepsKeys)
     out.set(

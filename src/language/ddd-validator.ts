@@ -96,6 +96,7 @@ import {
   checkProjectSingletons,
   checkPublished,
   checkQueueStatsName,
+  checkRateLimits,
   checkReadGates,
   checkRecordTypeCalls,
   checkRemovedForms,
@@ -475,6 +476,7 @@ export class DddValidator {
     guard("handler-bodies", model, () => checkHandlerBodies(model, accept));
     // A gate lives in the declaration header (loom.requires-in-body).
     guard("requires-placement", model, () => checkRequiresPlacement(model, accept));
+    guard("rate-limit", model, () => checkRateLimits(model, accept));
     // Every callable's `return`s against its declared result type, and the
     // expression checks for the bodies the aggregate statement walk never visits.
     guard("callable-bodies", model, () => checkCallableBodies(model, accept));

@@ -120,7 +120,19 @@ export interface WorkflowIR extends Sourced, Correlating {
  *  (a `commandHandler` may omit it, `: void`-equivalent).  Body statements are
  *  `WorkflowStmtIR` (load → mutate → save → return), same as a workflow
  *  `create`.  Every backend's explicit-handlers emitter reads these. */
+/** A `rateLimited(n, per: …, by: …)` gate: at most `max` calls per `windowMs`
+ *  for one value of `key`, counted in bucket `bucket` (`<Context>.<Name>`).
+ *  Taken after every other gate, before the body's transaction. */
+export interface RateLimitIR {
+  bucket: string;
+  max: number;
+  windowMs: number;
+  key: ExprIR;
+}
+
 export interface CommandHandlerIR extends Answering {
+  /** The `rateLimited(…)` conjunct of its header gates. */
+  rateLimit?: RateLimitIR;
   name: string;
   /** The macro that wrote this handler (`handlers`); absent for one the
    *  author wrote. */
@@ -153,6 +165,8 @@ export interface CommandHandlerIR extends Answering {
  *  `returnType` is REQUIRED (a query always produces a response) and the body
  *  must not mutate/save (validator `loom.query-handler-saves`). */
 export interface QueryHandlerIR extends Answering {
+  /** See {@link CommandHandlerIR.rateLimit}. */
+  rateLimit?: RateLimitIR;
   name: string;
   /** The macro that wrote this handler (`handlers`); absent for one the
    *  author wrote. */
@@ -183,6 +197,8 @@ export interface QueryHandlerIR extends Answering {
  *  from the param shape: a sole param whose type is an event reference →
  *  `"event"` (allocate-if-correlation-misses); otherwise `"command"`. */
 export interface CreateIR extends Answering, Correlated {
+  /** See {@link CommandHandlerIR.rateLimit} (a command-triggered create). */
+  rateLimit?: RateLimitIR;
   /** Declared name, or null for the canonical unnamed create (the legacy
    *  paren-body migrates to one of these). */
   name: string | null;

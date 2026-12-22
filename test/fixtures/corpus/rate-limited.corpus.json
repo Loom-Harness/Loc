@@ -1,0 +1,14 @@
+{
+  "title": "`rateLimited(n, per:, by:)` on command and query handlers: 429 past the limit, counted after the other gates",
+  "doc": "workflow",
+  "backends": [
+    "node"
+  ],
+  "note": "The counter is the deployable's `_rate_limit` table.  The frozen backends refuse it with `loom.target-frozen-unsupported` (`gate:rateLimited@entry`).",
+  "frozenRefused": [
+    "dotnet",
+    "java",
+    "python",
+    "vanilla"
+  ]
+}

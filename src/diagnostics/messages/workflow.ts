@@ -9,9 +9,12 @@
 import { didYouMean, type MessageEntry } from "./_shared.js";
 
 /** The code first-segments this family owns. */
-export const segments = ["workflow", "command", "async", "missing", "canonical"] as const;
+export const segments = ["workflow", "command", "async", "missing", "canonical", "rate"] as const;
 
 export const messages = {
+  "loom.rate-limit-placement": () =>
+    "`rateLimited(…)` counts requests, so it stands only in the header gate of a `commandHandler`, `queryHandler` or command `create`, alone or joined by `&&`: `requires isOps() && rateLimited(5, per: hours(1), by: currentUser.id)`.  An `extern` handler and an event-triggered `create` take none.",
+  "loom.rate-limit-invalid": (p: { why: unknown }) => `\`rateLimited(…)\`: ${p.why}.`,
   // ----------------------------------------------------------------------
   // src/language/validators/builder-call.ts
   // ----------------------------------------------------------------------

@@ -1117,6 +1117,26 @@ export async function settlementOnPaymentReceived(db, events, pr): Promise<void>
 
 A full multi-backend `persistedAs: eventLog` workflow lives in [`test/fixtures/corpus/eventsourced-workflow.ddd`](../../test/fixtures/corpus/eventsourced-workflow.ddd); the appliers compile on every backend's build gate. See [`../workflow.md`](../workflow.md) and [`proposals/workflow-and-applier.md`](https://github.com/Loom-Harness/Loc/blob/cadbe3ba12fb833565704cb9d628c8f41b2090a8/docs/old/proposals/workflow-and-applier.md).
 
+## Rate limits
+
+`rateLimited(n, per: <duration>, by: <key>)` in a header gate admits `n` calls per window for one value of `by:`, and answers 429 with `Retry-After` past it. It stands in the gate of a `commandHandler`, `queryHandler` or command `create`, alone or joined by `&&` (`loom.rate-limit-placement`). The window is `days(n)`, `hours(n)` or `minutes(n)`; `by:` is required (`loom.rate-limit-invalid`).
+
+```ddd
+commandHandler ImportOrders(cmd: Import)
+    requires currentUser.role == manager && rateLimited(5, per: hours(1), by: currentUser.id) {
+  …
+}
+```
+
+```ts
+// node
+if (!(currentUser.role === "manager")) throw new ForbiddenError(…);
+await takeRateLimit(db, "Sales.ImportOrders", String(currentUser.id), 5, 3600000);
+const __response = await db.transaction(async (tx) => { … });
+```
+
+The order is fixed: every other gate first, so a caller they refuse uses no quota, then the count, then the body in its transaction, so a body that fails still counts. Windows are fixed and aligned to the epoch. The counter is the deployable's `_rate_limit` table, so a limit holds across replicas. A handler reached by a `send` is counted too, on the sender's transaction, so a sender that rolls back refunds it. Node renders it; a frozen backend refuses it (`loom.target-frozen-unsupported`).
+
 ## `send`
 
 A workflow changes aggregates by **sending** a `command` record to the one handler that catches it, and reads through a `query` record the same way. `send Reserve { qty: n }` names a record of the workflow's own context; `send Billing.Charge { amount: n }` names one of another context. `let r = send Reserve { … }` binds the handler's declared result; a result that can be an error (`T or E`) is matched (`loom.workflow-send-result-unmatched`).

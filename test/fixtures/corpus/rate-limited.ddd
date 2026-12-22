@@ -1,0 +1,76 @@
+// `rateLimited(n, per: …, by: …)`: a handler admits `n` calls per window for
+// one value of its key, then answers 429.  The other gates of the header run
+// first, so a call they refuse uses no quota; the count is taken ahead of the
+// body's transaction, so a call whose body fails still counts.
+system RateLimited {
+  roles { agent }
+  user { id: string  role: string }
+  subdomain Ops {
+    context Desk has handlers {
+      aggregate Note has crud { text: string }
+
+      command Import { key: string, open: bool, n: int }
+      commandHandler ImportNotes(cmd: Import)
+          requires cmd.open && rateLimited(2, per: days(1), by: cmd.key) {
+        precondition cmd.n > 0
+        let x = Note.create(text: cmd.key)
+      }
+
+      workflow Submit {
+        create(key: string, open: bool)
+            requires open && rateLimited(1, per: days(1), by: key) {
+          let x = Note.create(text: key)
+        }
+      }
+
+      query Ping { key: string }
+      queryHandler PingDesk(q: Ping): string
+          requires rateLimited(1, per: days(1), by: currentUser.id) {
+        return q.key
+      }
+    }
+  }
+  api DeskApi has routes(of: Ops) {
+    route POST "/desk/import" -> Desk.ImportNotes
+    route GET "/desk/ping/{key}" -> Desk.PingDesk
+  }
+  storage primary { type: postgres }
+  resource deskState { for: Desk, kind: state, use: primary }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Desk]
+    dataSources: [deskState]
+    serves: DeskApi
+    port: 4000
+    auth: required
+  }
+
+  test e2e "a refused caller uses no quota and each key has its own bucket" against d {
+    expect(api.desk.importNotes({ key: "a", open: false, n: 1 })).toThrow(403)
+    expect(api.desk.importNotes({ key: "a", open: false, n: 1 })).toThrow(403)
+    expect(api.desk.importNotes({ key: "a", open: false, n: 1 })).toThrow(403)
+    api.desk.importNotes({ key: "a", open: true, n: 1 })
+    api.desk.importNotes({ key: "a", open: true, n: 1 })
+    expect(api.desk.importNotes({ key: "a", open: true, n: 1 })).toThrow(429)
+    api.desk.importNotes({ key: "b", open: true, n: 1 })
+    expect(api.notes.all().total).toBe(3)
+  }
+
+  test e2e "a call whose body fails is counted, and writes nothing" against d {
+    expect(api.desk.importNotes({ key: "c", open: true, n: 0 })).toThrow(422)
+    expect(api.desk.importNotes({ key: "c", open: true, n: 0 })).toThrow(422)
+    expect(api.desk.importNotes({ key: "c", open: true, n: 1 })).toThrow(429)
+  }
+
+  test e2e "a workflow start is counted after its gates" against d {
+    expect(api.submit.run({ key: "w", open: false })).toThrow(403)
+    api.submit.run({ key: "w", open: true })
+    expect(api.submit.run({ key: "w", open: true })).toThrow(429)
+    api.submit.run({ key: "v", open: true })
+  }
+
+  test e2e "a query handler is counted per caller" against d {
+    expect(api.desk.pingDesk({ key: "x" })).toBe("x")
+    expect(api.desk.pingDesk({ key: "y" })).toThrow(429)
+  }
+}

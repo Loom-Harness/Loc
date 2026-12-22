@@ -198,6 +198,7 @@ import {
   type PayloadDecl,
 } from "../generated/ast.js";
 import { resolvePageLink } from "../page-link.js";
+import { RATE_LIMITED_FN } from "../rate-limit.js";
 import { stdFunction } from "../stdlib.js";
 import type { DeclIndex } from "./decl-index.js";
 import {
@@ -2236,6 +2237,9 @@ export class Elaborator {
       : undefined;
     if (uiFn) return this.resolveType(uiFn.returnType, scope);
     if (durationUnitOf(name)) return Ty.prim("duration");
+    // A `rateLimited(…)` gate conjunct reads as a predicate
+    // (`loom.rate-limit-placement` keeps it in one).
+    if (name === RATE_LIMITED_FN) return Ty.prim("bool");
     // `snapshot(row)` — the snapshot record of an aggregate row (opaque: its
     // members are the wire's, carried by the IR plan, not the typing pass);
     // `changes(a, b)` — the list of field changes between two snapshots.

@@ -17,6 +17,7 @@ import { walkWorkflowStmtsDeep } from "../util/walk.js";
 import { errorVariantResponse, wireStatusResolver } from "../util/wire-policy.js";
 import { commandCreateEntryResult, commandCreateResult } from "../util/workflow-command-route.js";
 import { callGates } from "./gate-ladder.js";
+import { RATE_LIMITED_STATUS } from "./rate-limit.js";
 import { referencedDeleteAnswer, workflowReachesDelete } from "./referenced-delete.js";
 
 /** The rung resolver every route of `ctx` threads into `errorStatuses`. */
@@ -57,9 +58,10 @@ export function workflowRouteErrorStatuses(wf: WorkflowIR, ctx: BoundedContextIR
   // A body that sends to a deleting handler answers its still-referenced
   // refusal (`referenced-delete.ts`).
   const referenced = workflowReachesDelete(wf, [ctx]) ? [referencedDeleteAnswer(ctx).status] : [];
-  return [...new Set([...base, ...referenced, ...workflowEntryErrorStatuses(wf, ctx)])].sort(
-    (a, b) => a - b,
-  );
+  const limited = wf.creates.some((c) => c.rateLimit) ? [RATE_LIMITED_STATUS] : [];
+  return [
+    ...new Set([...base, ...referenced, ...limited, ...workflowEntryErrorStatuses(wf, ctx)]),
+  ].sort((a, b) => a - b);
 }
 
 /** True when a `remove` of the body carries the aggregate's destroy gate. */

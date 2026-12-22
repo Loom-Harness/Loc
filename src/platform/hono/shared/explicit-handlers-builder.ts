@@ -42,6 +42,7 @@ import {
   resourceCalls,
 } from "../../../ir/plan/index.js";
 import { aggregateWireMasked } from "../../../ir/plan/mask-points.js";
+import { rateLimitsOf } from "../../../ir/plan/rate-limit.js";
 import { handlersDeleteRows } from "../../../ir/plan/referenced-delete.js";
 import { handlerPatchedFields, routedRequestSlot } from "../../../ir/plan/request-slot.js";
 import {
@@ -174,12 +175,14 @@ import type {
   EnumIR,
   ExprIR,
   QueryHandlerIR,
+  RateLimitIR,
   RouteIR,
   SystemIR,
   TypeIR,
   ValueObjectIR,
+  WorkflowStmtIR,
 } from "../../../ir/types/loom-ir.js";
-import { isQueryTimeProjection } from "../../../ir/types/loom-ir.js";
+import { exprUsesCurrentUser, isQueryTimeProjection } from "../../../ir/types/loom-ir.js";
 import { peelCollection, peelNullable, wireTypeInfo } from "../../../ir/types/wire-types.js";
 import { type EntryResult, entryErrorTags, entryResult } from "../../../ir/util/entry-result.js";
 import {
@@ -1143,6 +1146,7 @@ function emitRouteHandlerBody(
     }
     paramExprs.set(m.name, DOMAIN_NAMES.ts.binding(m.name));
   }
+  const limitReadsUser = !!h.rateLimit && exprUsesCurrentUser(h.rateLimit.key);
   // A body that reads `currentUser` (a `requires` gate — `getHandler` splices
   // the aggregate's read gate in — or an expression) needs it bound, exactly as
   // the workflow and aggregate routes bind it.
@@ -1150,7 +1154,8 @@ function emitRouteHandlerBody(
     !start &&
     hostPrincipal &&
     (handlerNeedsCurrentUser(h, ctx) ||
-      (!h.extern && bodyCreatesNeedCurrentUser(h.statements, ctx))) &&
+      (!h.extern && bodyCreatesNeedCurrentUser(h.statements, ctx)) ||
+      limitReadsUser) &&
     !principalAtDoor
   )
     out.push(CURRENT_USER_BIND);
@@ -1405,7 +1410,18 @@ function emitRouteHandlerBody(
     ),
     "    ",
   );
+  // A counted body runs its header gates, then the count, ahead of the body's
+  // transaction: a caller the gates refuse uses no quota, and a body that
+  // fails keeps its count.
+  const gateCount = h.rateLimit ? leadingGates(h.statements) : 0;
+  if (h.rateLimit && gateCount === 0)
+    head.push(takeLine(h.rateLimit, paramExprs, readRepoArgs, "    "));
   chunks.forEach((chunk, i) => {
+    if (h.rateLimit && i < gateCount) {
+      head.push(...chunk);
+      if (i === gateCount - 1) head.push(takeLine(h.rateLimit, paramExprs, readRepoArgs, "    "));
+      return;
+    }
     out.push(...chunk);
     if (cc && i === cc.loadIndex) {
       out.push(
@@ -1618,6 +1634,24 @@ function dispatchName(record: string): string {
   return `dispatch${record}`;
 }
 
+/** The header gates a counted body opens with. */
+function leadingGates(statements: readonly WorkflowStmtIR[]): number {
+  const n = statements.findIndex((st) => st.kind !== "requires");
+  return n < 0 ? statements.length : n;
+}
+
+/** The count of one `rateLimited` call, on the outer handle. */
+function takeLine(
+  limit: RateLimitIR,
+  paramExprs: Map<string, string>,
+  readRepoArgs: ReturnType<typeof readRepoResolver>,
+  pad: string,
+): string {
+  const take = ref(tsNamed(NODE_MODULES.rateLimit, "takeRateLimit"));
+  const key = renderExprWithParams(limit.key, paramExprs, "this", readRepoArgs);
+  return `${pad}await ${take}(db, ${JSON.stringify(limit.bucket)}, String(${key}), ${limit.max}, ${limit.windowMs});`;
+}
+
 /** One `dispatch<Record>` entry: its function text, the named record type it
  *  takes, and whether it takes the caller's user. */
 export interface DispatchBlock {
@@ -1740,6 +1774,7 @@ function entryHandlerBody(
   out.push(`    const __rollback = new Error("expected failure");`);
   out.push(`    const __deferred = deferredDispatcher(events);`);
   if (hasEmit) out.push(`    const workflowEvents: Events.DomainEvent[] = [];`);
+  const txStart = out.length;
   out.push(`    try {`);
   out.push(`      await db.${usingMikro ? "transactional" : "transaction"}(async (tx) => {`);
   for (const r of all) {
@@ -1777,7 +1812,7 @@ function entryHandlerBody(
       ),
     ),
     "        ",
-  ).flatMap((chunk, i) =>
+  ).map((chunk, i) =>
     cc && i === cc.loadIndex
       ? [
           ...chunk,
@@ -1791,7 +1826,17 @@ function entryHandlerBody(
         ]
       : chunk,
   );
-  out.push(...body);
+  const counted = h.rateLimit;
+  const gateCount = counted ? leadingGates(h.statements) : 0;
+  if (counted) {
+    // Gates and count run ahead of the transaction, at the outer indent.
+    const ahead = body
+      .slice(0, gateCount)
+      .flat()
+      .map((l) => l.slice(4));
+    out.splice(txStart, 0, ...ahead, takeLine(counted, paramExprs, readRepoArgs, "    "));
+  }
+  out.push(...body.slice(gateCount).flat());
   out.push(
     ...exitSaveLines(
       h.savesAtExit,
@@ -2213,6 +2258,7 @@ export function buildExplicitRoutesFile(
         contexts.flatMap((c) => [...(c.commandHandlers ?? []), ...(c.queryHandlers ?? [])]),
       ),
       referencedDelete: handlersDeleteRows(contexts),
+      rateLimited: contexts.some((c) => rateLimitsOf(c).length > 0),
     }),
   );
   body.push("");

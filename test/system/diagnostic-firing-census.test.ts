@@ -4197,6 +4197,14 @@ system S {
   resource jobs { for: C, kind: queue, use: mq }
   deployable d { platform: node, contexts: [C], dataSources: [st, jobs], serves: A, port: 4000 }
 }`,
+  "loom.rate-limit-invalid": sendModel(`send Release { qty: 1 }`).replace(
+    "commandHandler ReleaseHandler(cmd: Release) { }",
+    "commandHandler ReleaseHandler(cmd: Release) requires rateLimited(1, by: cmd.qty) { }",
+  ),
+  "loom.rate-limit-placement": sendModel(`send Release { qty: 1 }`).replace(
+    "commandHandler ReleaseHandler(cmd: Release) { }",
+    "commandHandler ReleaseHandler(cmd: Release) requires cmd.qty > 0 || rateLimited(1, per: hours(1), by: cmd.qty) { }",
+  ),
   "loom.reactor-gate-unsatisfiable": `
 system ReactorGate {
   user { id: guid  permissions: string[] }

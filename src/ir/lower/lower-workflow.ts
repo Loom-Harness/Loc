@@ -87,7 +87,7 @@ import {
   type SaveResolver,
 } from "../util/domain-service-tier.js";
 import { lowerCallableParams } from "./callable-params.js";
-import { gatedBody } from "./header-gates.js";
+import { gatedBody, headerGates } from "./header-gates.js";
 import { type HoistableRead, hoistableReads, hoistableReadsInExpr } from "./hoist-reads.js";
 import { resolveBypass } from "./lower-capabilities.js";
 import {
@@ -109,6 +109,7 @@ import {
   lowerFunction,
   plural,
 } from "./lower-members.js";
+import { lowerRateLimit } from "./lower-rate-limit.js";
 import { lowerSendFields, lowerSendResult, sendContext } from "./lower-send.js";
 import { emitEventOf, matchStmtHasElse } from "./lower-stmt.js";
 import {
@@ -269,7 +270,12 @@ function lowerWorkflowCreate(
   // instance) and prepended, reusing the workflow renderer's `requires`→403
   // (`ensure(_, :forbidden)` / `ForbiddenError`) path with no new emitter.
   const gateEnv = inner;
-  const statements: WorkflowStmtIR[] = c.gates.map((g) => ({
+  const rateLimit = lowerRateLimit(
+    c.gates,
+    gateEnv,
+    `${baseEnv.ctx?.name}.${c.$container.name}${c.name ? `.${c.name}` : ""}`,
+  );
+  const statements: WorkflowStmtIR[] = headerGates(c).map((g) => ({
     kind: "requires",
     expr: lowerExpr(g, gateEnv),
     source: cstText(g),
@@ -291,6 +297,7 @@ function lowerWorkflowCreate(
   const { returnValue, returnTags } = lowered;
   return {
     name: c.name ?? null,
+    ...(rateLimit ? { rateLimit } : {}),
     triggerKind,
     params,
     ...(correlation ? { correlation } : {}),
@@ -354,6 +361,7 @@ export function lowerCommandHandler(
   const boundParams = lowerCallableParams(h.params, env, { defaults: false });
   const params = boundParams.params;
   const inner = boundParams.env;
+  const rateLimit = lowerRateLimit(h.gates, inner, `${ctx.name}.${h.name}`);
   // Extern handler: its body, when it has one, holds only the `requires`
   // gates the generated wrapper checks before the hand-written impl runs
   // (`loom.extern-handler-has-body` refuses anything else).  savesAtExit /
@@ -386,6 +394,7 @@ export function lowerCommandHandler(
     name: h.name,
     ...(macroNameOf(origin) ? { origin } : {}),
     params,
+    ...(rateLimit ? { rateLimit } : {}),
     ...(declared ? { returnType: declared } : {}),
     statements,
     savesAtExit: computeSaves(statements, repoForAgg, undefined, saveResolver),
@@ -436,6 +445,7 @@ export function lowerQueryHandler(
   const boundParams = lowerCallableParams(h.params, env, { defaults: false });
   const params = boundParams.params;
   const inner = boundParams.env;
+  const rateLimit = lowerRateLimit(h.gates, inner, `${ctx.name}.${h.name}`);
   // Extern queryHandler: gates only — see `lowerCommandHandler`.  The required
   // `returnType` is the user impl's return contract.
   if (h.extern) {
@@ -462,6 +472,7 @@ export function lowerQueryHandler(
     name: h.name,
     ...(macroNameOf(origin) ? { origin } : {}),
     params,
+    ...(rateLimit ? { rateLimit } : {}),
     returnType: declared,
     statements,
     savesAtExit: computeSaves(statements, repoForAgg, undefined, saveResolver),

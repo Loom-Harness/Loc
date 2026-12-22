@@ -202,6 +202,20 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
       return uses;
     },
   },
+  "gate:rateLimited@entry": {
+    label: "a `rateLimited` gate",
+    backend: (ctx) =>
+      [
+        ...ctx.commandHandlers,
+        ...(ctx.queryHandlers ?? []),
+        ...ctx.workflows.flatMap((w) => w.creates.map((c) => ({ ...c, name: w.name }))),
+      ]
+        .filter((h) => h.rateLimit)
+        .map((h) => ({
+          what: `'${ctx.name}.${h.name}' (its \`rateLimited\` gate)`,
+          source: `${ctx.name}/${h.name}`,
+        })),
+  },
   "route:workflowStart@api": {
     label: "a `send` route that starts a workflow (a record a workflow `create` catches)",
     backend: (ctx, sys, d) =>

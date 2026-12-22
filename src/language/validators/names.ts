@@ -44,6 +44,7 @@ import { CHANGES_FN, SNAPSHOT_FN, TYPE_NAME_FN } from "../../util/snapshot-names
 import { DURATION_UNITS } from "../../util/temporal.js";
 import { builtinsUsedIn, contextMembers } from "../builtin-libraries.js";
 import type { DddServices } from "../ddd-module.js";
+import { RATE_LIMITED_FN } from "../rate-limit.js";
 import {
   type BoundedContext,
   isBoundedContext,
@@ -74,6 +75,7 @@ const MAGIC_NAMES: ReadonlySet<string> = new Set([
   CHANGES_FN,
   TYPE_NAME_FN,
   ...DURATION_UNITS,
+  RATE_LIMITED_FN,
 ]);
 
 // Executable domain expression containers we validate inside.  These only
