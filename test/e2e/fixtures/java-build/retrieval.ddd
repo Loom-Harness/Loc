@@ -56,3 +56,9 @@ system RetrievalShop {
     port: 8081
   }
 }
+
+language Domain {
+  term Customer { plural: Customers }
+  term deactivateRegion { plural: deactivateRegions }
+  term boostTopScorers { plural: boostTopScorerses }
+}

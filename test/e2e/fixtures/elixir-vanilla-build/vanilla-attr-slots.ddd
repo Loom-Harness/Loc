@@ -43,3 +43,7 @@ system Shop {
   }
   deployable phoenixApp { platform: elixir, contexts: [Cat], dataSources: [s], serves: ShopApi, design: "coreComponents", ui: WebApp, port: 4000 }
 }
+
+language Domain {
+  term Product { plural: Products }
+}

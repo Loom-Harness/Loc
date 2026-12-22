@@ -118,3 +118,7 @@ system MultiFrontend {
     }
   }
 }
+
+language Domain {
+  term Product { plural: Products }
+}

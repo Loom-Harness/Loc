@@ -115,3 +115,8 @@ system Grading {
     port: 4000
   }
 }
+
+language Domain {
+  term Task { plural: Tasks }
+  term Note { plural: Notes }
+}

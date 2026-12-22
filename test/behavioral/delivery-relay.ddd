@@ -65,3 +65,13 @@ system DeliverySys {
   resource ledgerState { for: Ledger, kind: state, use: pg }
   deployable d { platform: node contexts: [Ledger] dataSources: [ledgerState] serves: LedgerApi port: 4000 }
 }
+
+language Domain {
+  term Account { plural: Accounts }
+  term Entry { plural: Entries }
+  term Tag { plural: Tags }
+  term Stamp { plural: Stamps }
+  term Untag { plural: Untags }
+  term Trail { plural: Trails }
+  term Audit { plural: Audits }
+}

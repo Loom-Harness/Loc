@@ -199,7 +199,11 @@ export type PostFreezeConstruct =
   /** A create param naming no field that the create's body reads: input only,
    *  carried on the request and never stored (`inputOnlyCreateParams`,
    *  `src/ir/plan/input-only-create.ts`). */
-  | "param:inputOnly@create";
+  | "param:inputOnly@create"
+  /** `mask unless` on a folded projection's column: the projection's rows are
+   *  redacted where they leave (`projectionRowMasks`,
+   *  `src/ir/plan/mask-points.ts`). */
+  | "mask:projectionRow@projection";
 
 /** Every post-freeze construct, in a stable order. */
 export const POST_FREEZE_CONSTRUCTS: readonly PostFreezeConstruct[] = [
@@ -246,6 +250,7 @@ export const POST_FREEZE_CONSTRUCTS: readonly PostFreezeConstruct[] = [
   "decl:port@context",
   "key:ignoringTenant@unique",
   "param:inputOnly@create",
+  "mask:projectionRow@projection",
 ];
 
 /** Pack primitive-template ids a post-freeze primitive adds.  A frozen pack

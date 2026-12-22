@@ -79,3 +79,8 @@ system TypedLiterals {
   resource st { for: Fulfilment, kind: state, use: primary }
   deployable api { platform: python, contexts: [Fulfilment], dataSources: [st], serves: A, port: 8081 }
 }
+
+language Domain {
+  term Owner { plural: Owners }
+  term Widget { plural: Widgets }
+}

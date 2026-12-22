@@ -35,3 +35,7 @@ system HostsFeliz {
     port: 8080
   }
 }
+
+language Domain {
+  term Customer { plural: Customers }
+}

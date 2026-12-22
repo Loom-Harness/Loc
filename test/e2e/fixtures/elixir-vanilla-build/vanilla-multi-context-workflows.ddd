@@ -47,3 +47,10 @@ system VanillaMultiCtxWf {
     port: 4000
   }
 }
+
+language Domain {
+  term Order { plural: Orders }
+  term placeOrder { plural: placeOrders }
+  term Shipment { plural: Shipments }
+  term scheduleShipment { plural: scheduleShipments }
+}
