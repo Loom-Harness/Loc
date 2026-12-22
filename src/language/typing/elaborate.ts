@@ -98,7 +98,6 @@ import type {
   Statement,
   TypeAtom,
   TypeRef,
-  Ui,
   UiFunction,
   UseProp,
   ValueObject,
