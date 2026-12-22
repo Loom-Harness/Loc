@@ -129,6 +129,7 @@ const TS_SYM = {
   AggregateNotFoundError: tsNamed(NODE_MODULES.errors, "AggregateNotFoundError"),
   ConcurrencyError: tsNamed(NODE_MODULES.errors, "ConcurrencyError"),
   SavePreconditionError: tsNamed(NODE_MODULES.errors, "SavePreconditionError"),
+  NotImplementedError: tsNamed(NODE_MODULES.errors, "NotImplementedError"),
   ReferencedInUseError: tsNamed(NODE_MODULES.errors, "ReferencedInUseError"),
   ValueObjectInvariantError: tsNamed(NODE_MODULES.errors, "ValueObjectInvariantError"),
   DisallowedError: tsNamed(NODE_MODULES.errors, "DisallowedError"),

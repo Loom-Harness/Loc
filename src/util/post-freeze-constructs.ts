@@ -205,6 +205,9 @@ export type PostFreezeConstruct =
    *  body: the delivery hooks the reference renders
    *  (`src/ir/plan/test-delivery.ts`). */
   | "stmt:settle@e2e"
+  /** A default on a stored event's field: a logged payload lacking the field
+   *  reads it on replay (`src/ir/plan/stored-events.ts`). */
+  | "default:storedEvent@replay"
   /** `mask unless` on a folded projection's column: the projection's rows are
    *  redacted where they leave (`projectionRowMasks`,
    *  `src/ir/plan/mask-points.ts`). */
@@ -254,6 +257,7 @@ export const POST_FREEZE_CONSTRUCTS: readonly PostFreezeConstruct[] = [
   "decl:port@context",
   "key:ignoringTenant@unique",
   "param:inputOnly@create",
+  "default:storedEvent@replay",
   "mask:projectionRow@projection",
   "stmt:advance@e2e",
   "stmt:settle@e2e",

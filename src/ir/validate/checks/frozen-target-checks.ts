@@ -56,6 +56,7 @@ import { scopedReferences } from "../../plan/ref-scope.js";
 import { resolveRoute, routeContext, routedStart } from "../../plan/route-handler.js";
 import { movingTests } from "../../plan/test-clock.js";
 import { deliveryTests } from "../../plan/test-delivery.js";
+import { storedEventNames } from "../../plan/stored-events.js";
 import { readsAfterDelete } from "../../plan/workflow-own-reads.js";
 import { sendsIn } from "../../plan/workflow-sends.js";
 import { workflowStartFor } from "../../plan/workflow-start.js";
@@ -176,6 +177,23 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
         : deliveryTests(sys)
             .filter((t) => t.deployableName === d.name)
             .map((t) => ({ what: `test e2e '${t.name}'`, source: `${sys.name}/${t.name}` })),
+  },
+  "default:storedEvent@replay": {
+    label: "a default on a stored event's field",
+    backend: (ctx) => {
+      const stored = new Set(storedEventNames(ctx));
+      return ctx.events
+        .filter((e) => stored.has(e.name))
+        .flatMap((e) =>
+          e.fields
+            .filter((f) => f.default)
+            .map((f) => ({
+              what: `'${ctx.name}.${e.name}.${f.name}'`,
+              source: `${ctx.name}/${e.name}`,
+              origin: f.origin ?? e.origin,
+            })),
+        );
+    },
   },
   "ref:unchecked@aggregate": {
     label: "an `unchecked` reference",
