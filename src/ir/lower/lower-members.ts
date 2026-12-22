@@ -145,6 +145,7 @@ export function lowerField(p: Property, env?: Env): FieldIR {
     ...(declared ? { access: declared, accessSource: "declared" as const } : {}),
     ...(defaultExpr ? { default: defaultExpr } : {}),
     ...(maskUnless ? { maskUnless } : {}),
+    ...(p.exposed ? { exposed: true } : {}),
     origin: originFor(p),
   };
 }

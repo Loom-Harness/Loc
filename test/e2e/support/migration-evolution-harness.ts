@@ -67,7 +67,9 @@ export function readFixture(
     | "move-base"
     | "move-evolved"
     | "move-evolved-target-first"
-    | "shared-db",
+    | "shared-db"
+    | "stored-event-base"
+    | "stored-event-evolved",
 ): string {
   return fs.readFileSync(path.join(fixtureDir, `${name}.ddd`), "utf8");
 }
@@ -2333,5 +2335,71 @@ export async function runSharedDatabaseGate(driver: BackendDriver): Promise<void
   } finally {
     for (const b of boots) b.stop();
     server?.stop();
+  }
+}
+
+/** A logged event outlives the release that wrote it: release 2 adds an
+ *  optional and a defaulted field to `Deposited`, and the deposit release 1
+ *  appended replays with the field's default.  The same chain refuses a retype
+ *  of a stored field. */
+export async function runStoredEventEvolutionGate(
+  driver: BackendDriver,
+): Promise<{ replayed: unknown }> {
+  const v1 = readFixture("stored-event-base");
+  const v2 = readFixture("stored-event-evolved");
+  const tree = fs.mkdtempSync(path.join(os.tmpdir(), "loom-mev-stored-event-"));
+  let server: PgServer | undefined;
+  let app: BootHandle | undefined;
+  try {
+    generate(v1, driver.platform, tree);
+    const appDir = path.join(tree, "d");
+    driver.install(appDir);
+    const pg = await startPgServer();
+    server = pg;
+    resetDatabase(pg, "storedevent");
+    const conn: PgConn = { ...pg, db: "storedevent" };
+    const port = await freePort();
+    const base = `http://127.0.0.1:${port}`;
+    const boot = async () => {
+      const h = driver.boot(appDir, conn, port);
+      app = h;
+      await waitForReady(h.base, h.bootLog, driver.readyTimeoutMs);
+    };
+    const call = async (method: string, url: string, body?: unknown): Promise<unknown> => {
+      const r = await fetch(`${base}${url}`, {
+        method,
+        headers: { "content-type": "application/json" },
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      });
+      const text = await r.text();
+      expect(r.ok, `${method} ${url}: ${r.status} ${text}`).toBe(true);
+      return text === "" ? undefined : JSON.parse(text);
+    };
+
+    await boot();
+    const { id } = (await call("POST", "/api/accounts", { owner: "alice" })) as { id: string };
+    await call("POST", `/api/accounts/${id}/deposit`, { amount: 100 });
+    await app?.stop();
+
+    // The added fields are compatible: recorded with no flag.
+    generate(v2, driver.platform, tree);
+    await boot();
+    const replayed = await call("GET", `/api/accounts/${id}`);
+    await call("POST", `/api/accounts/${id}/deposit`, { amount: 5 });
+    expect(await call("GET", `/api/accounts/${id}`)).toMatchObject({
+      balance: 105,
+      lastChannel: "web",
+      lastNote: "counter",
+    });
+
+    // A retype of a logged field is refused by the same chain.
+    const retyped = v2.replace("amount: int, note", "amount: long, note");
+    expect(retyped).not.toBe(v2);
+    expect(() => generate(retyped, driver.platform, tree)).toThrow(/loom\.migration-stored-event/);
+    return { replayed };
+  } finally {
+    await app?.stop();
+    server?.stop();
+    fs.rmSync(tree, { recursive: true, force: true });
   }
 }
