@@ -283,13 +283,15 @@ An event reactor (a workflow's event-triggered `create(e) by …` starter or
 `on(e)` subscription — including one a `timerSource` tick or a broker
 consumer drives) has no request principal. It runs as the **system
 principal** ([D-REACTOR-SYSTEM-PRINCIPAL](decisions/D-REACTOR-SYSTEM-PRINCIPAL.md)): `currentUser.isSystem` is `true` (it is `false` on every
-request principal), every declared claim is EMPTY, the tenancy claim is the
+request principal), every declared claim is absent, the tenancy claim is the
 triggering event's, and a runtime-only `causedBy` records the
-originating user's id for audit and logs. Gates are evaluated against it
-normally, so a gate that should admit a reactor says so —
+originating user's id for audit and logs. A `requires` gate admits it only
+through `currentUser.isSystem`: every claim the gate reads is absent, so
+`!currentUser.permissions.contains(…)` or `currentUser.role != …` refuse it
+like any other claim test. A gate that should admit a reactor says so —
 `requires currentUser.isSystem || currentUser.permissions.contains(…)` — and a
-reactor reaching a gate that reads `currentUser` without an `isSystem`
-disjunct is warned at compile time (`loom.reactor-gate-unsatisfiable`).
+reactor reaching a gate that reads `currentUser` and that no data lets the
+system principal pass is warned at compile time (`loom.reactor-gate-unsatisfiable`).
 `isSystem` / `causedBy` are reserved claim names (`loom.user-reserved-field`).
 The request principal's wire shape (`/auth/me`) is unchanged. Per-backend
 emission: [`language-reference/17-auth.md` § Reactors](language-reference/17-auth.md#reactors--the-system-principal-currentuserissystem).

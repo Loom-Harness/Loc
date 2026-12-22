@@ -73,6 +73,7 @@ import {
   selfId,
   withStmt,
 } from "../../api/index.js";
+import { isTenantData } from "../tenantMembership/tenantMembership.js";
 
 /** The most link rows one org holds toward one other org that an unlink
  *  deletes; a link writes one, so more is a repeated link. */
@@ -223,7 +224,7 @@ export default defineMacro({
       );
       return [];
     }
-    if (!headerCalls(host.header).some((c) => c.name === "tenantOwned")) {
+    if (!isTenantData(host)) {
       ctx.error?.(
         "loom.partnership-not-tenant-owned",
         diagMessage("loom.partnership-not-tenant-owned", { name: host.name }),

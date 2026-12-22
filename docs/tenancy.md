@@ -502,7 +502,9 @@ refuses, one that does not exist — is refused alike, with the same 422.  This
 holds for any target, shared and untenanted ones included (existence is
 checked too; where the two contexts share one database the id also gets a
 foreign key with `ON DELETE RESTRICT`, see
-[`target-language.md`](target-language.md) section 6).
+[`target-language.md`](target-language.md) section 6).  A reference to the registry is global from any context, as from beside it:
+the probe asks only whether the org exists, so a share or a partnership row can
+name another org.
 
 ```ddd
 context Orders {
