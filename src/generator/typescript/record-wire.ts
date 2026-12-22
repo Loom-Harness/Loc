@@ -61,7 +61,7 @@ export interface AnswerEnv {
 }
 
 /** `quoteWire`: the serializer of the record or value object `name`. */
-export function recordWireName(name: string): string {
+function recordWireName(name: string): string {
   return `${DOMAIN_NAMES.ts.stem(name)}Wire`;
 }
 
@@ -185,7 +185,7 @@ function taggedArmWire(v: TypeIR, expr: string, env: AnswerEnv): string {
 }
 
 /** One arm of a union, built from the bare value `expr` of variant `v`. */
-export function answerArm(v: TypeIR, expr: string, env: AnswerEnv): string {
+function answerArm(v: TypeIR, expr: string, env: AnswerEnv): string {
   const tag = JSON.stringify(variantTag(v));
   if (v.kind === "none") return `${kit("wireUnit")}(${tag})`;
   const value = answerWire(v, expr, env);

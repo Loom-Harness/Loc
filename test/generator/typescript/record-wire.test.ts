@@ -18,7 +18,7 @@ import { enrichLoomModel } from "../../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../../src/ir/lower/lower.js";
 import type { BoundedContextIR, TypeIR } from "../../../src/ir/types/loom-ir.js";
 import { allContexts } from "../../../src/ir/types/loom-ir.js";
-import { generateSystems } from "../../../src/system/index.js";
+import { generateSystemFiles } from "../../_helpers/generate.js";
 import { parseString } from "../../_helpers/parse.js";
 
 const SOURCE = `
@@ -113,7 +113,7 @@ beforeAll(async () => {
 
   dir = fs.mkdtempSync(path.join(os.tmpdir(), "loom-record-wire-"));
   fs.symlinkSync(path.resolve("node_modules"), path.join(dir, "node_modules"), "dir");
-  const { files } = generateSystems(model);
+  const files = await generateSystemFiles(SOURCE);
   for (const [rel, text] of files) {
     if (/^d\/(staff\/(value-objects|ids|events)|kernel\/.*)\.ts$/.test(rel))
       write(rel.slice(2), text);
