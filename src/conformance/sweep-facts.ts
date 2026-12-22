@@ -49,6 +49,25 @@ export interface CrossTenant {
   readonly write: readonly ExprIR[];
 }
 
+/** One `allow [write] <level> on X [when …] [where …]` rule: the rows of his
+ *  own tenant it lets a caller reach. */
+export interface RowLevel {
+  /** The callers it admits; absent when every one. */
+  readonly when?: ExprIR;
+  /** `own`: only the rows the caller created. */
+  readonly own: boolean;
+  /** The rows it admits; absent when every one. */
+  readonly where?: ExprIR;
+}
+
+/** Which rows of his own tenant a caller reaches: those some level admits.
+ *  Absent for an access with no level rule, which reaches them all; the empty
+ *  list (`deny`) reaches none. */
+export interface RowReach {
+  readonly read?: readonly RowLevel[];
+  readonly write?: readonly RowLevel[];
+}
+
 /** A column no caller, or only some callers, may read. */
 export interface HiddenColumn {
   readonly field: string;
@@ -74,6 +93,7 @@ export interface TableFacts {
   readonly table: string;
   readonly ownership: RowOwnership;
   readonly crossTenant?: CrossTenant;
+  readonly reach?: RowReach;
   /** `policy { read X requires … }`: who may read the rows at all. */
   readonly read: readonly ExprIR[];
   readonly hidden: readonly HiddenColumn[];
@@ -118,6 +138,7 @@ export function hasSomethingToProtect(f: SweepFacts): boolean {
       t.ownership === "tenant" ||
       t.ownership === "registry" ||
       t.read.length > 0 ||
+      t.reach !== undefined ||
       t.hidden.length > 0 ||
       (t.writes !== undefined &&
         [...t.writes.insert, ...t.writes.update, ...t.writes.delete].some((w) => w.length > 0)),
@@ -139,7 +160,7 @@ export function sweepFacts(
       if (agg.isAbstract || agg.builtin) continue;
       const ownership = ownershipOf(sys, ctx, agg);
       if (ownership === "opened") {
-        notJudged.push(`${agg.name}: tenancy, because a share opens its rows`);
+        notJudged.push(`${agg.name}: tenancy and row rules, because a share opens its rows`);
       }
       const read = ctx.policyReadGates.filter((g) => g.aggregate === agg.name).map((g) => g.gate);
       const hidden = hiddenColumns(agg.fields, sys);
@@ -150,11 +171,16 @@ export function sweepFacts(
       }
       const table = tableOf(agg, pool);
       const crossTenant = crossTenantOf(ctx, agg);
+      const reach = ownership === "opened" ? undefined : reachOf(ctx, agg);
+      if (reach?.read?.length && agg.parts.length > 0) {
+        notJudged.push(`${agg.name}: row rules on its parts, which hold no field of their root`);
+      }
       tables.push({
         owner: agg.name,
         table,
         ownership,
         ...(crossTenant ? { crossTenant } : {}),
+        ...(reach ? { reach } : {}),
         read,
         hidden,
         ...(bySystem ? {} : { writes }),
@@ -165,12 +191,16 @@ export function sweepFacts(
           table: tableNameFor(part.name),
           ownership,
           ...(crossTenant ? { crossTenant } : {}),
+          ...(reach?.read?.length === 0 ? { reach: { read: [] } } : {}),
           read,
           hidden: hiddenColumns(part.fields, sys),
         });
       }
       predicates.push(
         ...(crossTenant ? [...crossTenant.read, ...crossTenant.write] : []),
+        ...[...(reach?.read ?? []), ...(reach?.write ?? [])].flatMap((l) =>
+          [l.when, l.where].filter((e) => e !== undefined),
+        ),
         ...read,
         ...hidden.flatMap((h) => (h.unless ? [h.unless] : [])),
         ...[...writes.insert, ...writes.update, ...writes.delete].flat(),
@@ -248,6 +278,23 @@ function crossTenantOf(ctx: BoundedContextIR, agg: AggregateIR): CrossTenant | u
       .map((l) => l.when ?? EVERY_CALLER);
   const found = { read: when(ctx.policyReadLevels), write: when(ctx.policyWriteLevels) };
   return found.read.length + found.write.length > 0 ? found : undefined;
+}
+
+function reachOf(ctx: BoundedContextIR, agg: AggregateIR): RowReach | undefined {
+  const levels = (access: "read" | "write"): readonly RowLevel[] | undefined => {
+    if (ctx.policyDenies.some((d) => d.aggregate === agg.name && d.access === access)) return [];
+    const found = (access === "read" ? ctx.policyReadLevels : ctx.policyWriteLevels).filter(
+      (l) => l.aggregate === agg.name && l.level !== "crossTenant",
+    );
+    if (found.length === 0) return undefined;
+    return found.map((l) => ({
+      own: l.level === "own",
+      ...(l.when ? { when: l.when } : {}),
+      ...(l.where ? { where: l.where } : {}),
+    }));
+  };
+  const [read, write] = [levels("read"), levels("write")];
+  return read || write ? { ...(read ? { read } : {}), ...(write ? { write } : {}) } : undefined;
 }
 
 const EVERY_CALLER: ExprIR = { kind: "literal", lit: "bool", value: "true" };

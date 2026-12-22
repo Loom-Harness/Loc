@@ -159,7 +159,7 @@ type Leak =
 
 /** `GET/POST /emps`, `GET/DELETE /emps/{id}`, `POST /emps/{id}/rename`. */
 function fakeApp(leak?: Leak): SweepHost {
-  type Emp = { id: string; tenant_id: string; name: string; salary: number };
+  type Emp = { id: string; tenant_id: string; name: string; salary: number; created_by: unknown };
   let emps = new Map<string, Emp>();
   const orgs = new Map<string, Row>();
   let frames: ((e: Emp) => void)[] = [];
@@ -223,6 +223,7 @@ function fakeApp(leak?: Leak): SweepHost {
         tenant_id: tenant,
         name: String(input.name),
         salary: Number(input.salary),
+        created_by: caller.claims.id,
       };
       emps.set(e.id, e);
       for (const f of frames) f(e);
@@ -324,6 +325,38 @@ describe("the attack sweep", () => {
     it(`finds a planted leak: ${leak}`, async () => {
       const r = await runSweep(await facts(), fakeApp(leak));
       expect(r.findings.map(findingKey)).toContain(key);
+    });
+  }
+
+  // The fake app knows none of these rules, so each is a leak of its own.
+  const ROW_RULES: readonly [string, readonly string[]][] = [
+    ["allow own on Emp", ["row read Emp GET /emps", "row read Emp GET /emps/{id}"]],
+    [
+      'allow local on Emp as e where e.name != "hidden"',
+      ["row read Emp GET /emps", "row read Emp GET /emps/{id}"],
+    ],
+    ["allow local on Emp when currentUser.role == hr", ["row read Emp GET /emps"]],
+    [
+      "allow write own on Emp",
+      ["row write Emp DELETE /emps/{id}", "row write Emp POST /emps/{id}/rename"],
+    ],
+    [
+      "deny write on Emp",
+      ["row write Emp DELETE /emps/{id}", "row write Emp POST /emps/{id}/rename"],
+    ],
+  ];
+  for (const [rule, keys] of ROW_RULES) {
+    it(`finds a row rule nobody keeps: ${rule}`, async () => {
+      const model = MODEL.replace("policy {", `policy {\n        ${rule}\n`).replace(
+        "Emp is tenantOwned {",
+        "Emp is tenantOwned, auditable {",
+      );
+      const f = await facts(model);
+      const r = await runSweep(f, fakeApp());
+      expect(r.findings.filter((x) => x.rule === "row").map(findingKey)).toEqual(
+        expect.arrayContaining([...keys]),
+      );
+      expect(r.findings.filter((x) => x.rule !== "row" && x.rule !== "gate")).toEqual([]);
     });
   }
 
@@ -494,10 +527,10 @@ describe("the attack sweep", () => {
       notReachedAtMost: Record<string, number>;
       gaps: { what: string; why: string }[];
     };
-    expect(known.leaks.length).toBe(28);
+    expect(known.leaks.length).toBe(32);
     expect(known.declared.length).toBe(8);
     expect(known.notReachedAtMost).toEqual({
-      "no row": 43,
+      "no row": 45,
       refused: 24,
       "wrong state": 5,
       input: 4,

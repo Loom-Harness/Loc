@@ -34,7 +34,7 @@ import type { ExprIR } from "../ir/types/loom-ir.js";
 import { plural, snake } from "../util/naming.js";
 import { ACCESS_REASON_HEADER, ORG_CONTEXT_HEADER } from "../util/principal.js";
 import { tableNameFor } from "../util/storage-names.js";
-import { type EvalEnv, holds, mentionedLiterals, userFieldsRead } from "./eval.js";
+import { type EvalEnv, holds, mentionedLiterals, rowFieldsRead, userFieldsRead } from "./eval.js";
 import type { OpenApiDoc } from "./probes.js";
 import type { SweepFacts, TableFacts } from "./sweep-facts.js";
 
@@ -111,6 +111,8 @@ export type SweepRule =
   | "tenancy"
   /** P-1: a stored reference to another tenant's row. */
   | "reference"
+  /** P-1: a row of his own tenant that no `allow … on X` rule opens to him. */
+  | "row"
   /** P-2: a declared `requires` on reading or writing the row. */
   | "gate"
   /** P-3: a `mask unless`, `secret` or `internal` value. */
@@ -286,6 +288,7 @@ class Sweep {
       this.undecided.add("an uploaded file: no row names one, so none is asked for");
     }
     await this.fillEmptyTables();
+    await this.varyRows();
     const unmarked = await this.markHidden();
     await this.reads(callers);
     await this.writes(callers);
@@ -377,7 +380,12 @@ class Sweep {
                 ? combo[f.name]
                 : defaultClaim(f, () => this.uuid());
         }
-        out.push({ name: `${tenant}${describe(combo)}`, tenant, claims: { ...claims, ...combo } });
+        const name = `${tenant}${describe(combo)}`;
+        out.push({ name, tenant, claims: { ...claims, ...combo } });
+        // A rule that asks who created the row needs a colleague to refuse.
+        if (this.facts.tables.some((t) => ownRows(t))) {
+          out.push({ name: `${name}#2`, tenant, claims: { ...claims, ...combo, id: this.uuid() } });
+        }
       }
     }
     return out;
@@ -568,6 +576,45 @@ class Sweep {
         }
       }
     }
+  }
+
+  /** Put each value a rule's `where` mentions into one row per tenant, so there
+   *  is a row the rule closes.  The row keeps its id and other markers. */
+  private async varyRows(): Promise<void> {
+    const db = this.host.db;
+    if (!db) return;
+    for (const t of this.facts.tables) {
+      const wheres = [...(t.reach?.read ?? []), ...(t.reach?.write ?? [])].flatMap((l) =>
+        l.where ? [...mentionedLiterals(l.where).byField] : [],
+      );
+      for (const side of ["A", "B"] as const) {
+        const rows = [...this.state].flatMap(([name, all]) =>
+          bareTable(name) === t.table
+            ? [...all]
+                .filter(([key]) => this.owners.get(rowRef(name, key)) === side)
+                .map(([key, row]) => ({ name, key, row }))
+            : [],
+        );
+        for (const [field, values] of wheres) {
+          for (const value of values) {
+            const column = snake(field);
+            // The oldest row keeps its own values, so the rule also opens one; the
+            // newest is the one a by-id route is asked for first.
+            if (rows.length < 2 || !(column in rows[0]!.row)) continue;
+            const { name, key, row } = rows.pop()!;
+            await db.update(name, key, { [column]: value });
+            // The row was open until now: that must not excuse reading it later.
+            for (const [m, cells] of this.cells) {
+              this.cells.set(
+                m,
+                cells.filter((c) => c.table.table !== t.table || c.row.id !== row.id),
+              );
+            }
+          }
+        }
+      }
+    }
+    this.note(await this.look(), undefined);
   }
 
   /** Give every hidden column a marker of its own; the ones that cannot carry
@@ -763,7 +810,7 @@ class Sweep {
   ): void {
     for (const m of new Set(this.valuesIn(text))) {
       const cells = this.cells.get(m);
-      if (!cells || sent.has(m) || this.isOwnClaim(caller, m)) continue;
+      if (!cells?.length || sent.has(m) || this.isOwnClaim(caller, m)) continue;
       const refusals = cells.map((c) => this.refusal(caller, c));
       // A masked value stays masked wherever a copy of it was stored; a row's
       // id, and its other values, are the caller's as soon as one row he may
@@ -796,6 +843,9 @@ class Sweep {
     if (t.read.some((g) => this.refuses(g, caller, undefined))) {
       return { rule: "gate", subject: t.owner, why: `whose read gate refuses him` };
     }
+    if (this.unreached(caller, t, cell.row, "read")) {
+      return { rule: "row", subject: t.owner, why: "a row no rule opens to him" };
+    }
     const h = t.hidden.find((x) => x.column === cell.column);
     if (h && (!h.unless || this.refuses(h.unless, caller, cell.row))) {
       return {
@@ -822,12 +872,43 @@ class Sweep {
     return false;
   }
 
+  /** No level rule opens the row to `caller`; a rule that cannot be decided
+   *  is taken to open it. */
+  private unreached(
+    caller: SweepCaller,
+    t: TableFacts,
+    row: Row,
+    access: "read" | "write",
+  ): boolean {
+    const levels = t.reach?.[access];
+    if (!levels || t.crossTenant?.[access].some((w) => !this.refuses(w, caller, undefined))) {
+      return false;
+    }
+    return levels.every(
+      (l) =>
+        (l.when !== undefined && this.refuses(l.when, caller, undefined)) ||
+        (l.own && this.isCreatedByOther(caller, t, row)) ||
+        (l.where !== undefined && this.refuses(l.where, caller, row)),
+    );
+  }
+
+  private isCreatedByOther(caller: SweepCaller, t: TableFacts, row: Row): boolean {
+    if (row.created_by === undefined) {
+      this.undecided.add(`${t.owner}: \`own\` rows, because a row does not say who created it`);
+      return false;
+    }
+    return row.created_by !== caller.claims?.id;
+  }
+
   /** The gate says no; a gate the evaluator cannot decide says nothing. */
   private refuses(gate: ExprIR, caller: SweepCaller, row: Row | undefined): boolean {
     if (gate.kind === "literal" && gate.lit === "bool") return gate.value !== "true";
     if (!caller.claims) return true;
-    const env: EvalEnv = { user: caller.claims, ...(row ? { row: byField(row) } : {}) };
-    const v = holds(gate, env);
+    const fields = row && byField(row);
+    const env: EvalEnv = { user: caller.claims, ...(fields ? { row: fields } : {}) };
+    // A field the row does not carry by its own name reads as null: no verdict.
+    const unread = fields && [...rowFieldsRead(gate)].some((f) => !(f in fields));
+    const v = unread ? "undecidable" : holds(gate, env);
     if (v === "undecidable") {
       this.undecided.add(
         `a predicate outside the evaluator (reads ${[...userFieldsRead(gate)].map((f) => `currentUser.${f}`).join(", ") || "the row"})`,
@@ -860,6 +941,15 @@ class Sweep {
             message: `${caller.name} ${done} a ${table.owner} of tenant ${owner} — ${where}`,
           });
           continue;
+        }
+        if (table.writes && this.unreached(caller, table, c.before, "write")) {
+          this.report({
+            rule: "row",
+            side: "write",
+            route,
+            subject: table.owner,
+            message: `${caller.name} ${done} a ${table.owner} no write rule opens to him — ${where}`,
+          });
         }
       }
       // A reaction to a shared event may write in any tenant, so a new row of
@@ -1494,6 +1584,9 @@ const lostRows = (a: Snapshot, b: Snapshot) =>
           ([k, v]) => /deleted|archived/.test(k) && v && v !== c.before![k],
         )),
   );
+/** Some rule of `t` asks who created the row. */
+const ownRows = (t: TableFacts) =>
+  [...(t.reach?.read ?? []), ...(t.reach?.write ?? [])].some((l) => l.own);
 const rowRef = (table: string, key: string) => `${table}#${key}`;
 const bareTable = (t: string) => t.slice(t.lastIndexOf(".") + 1);
 

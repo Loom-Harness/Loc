@@ -139,6 +139,26 @@
       "app": "uploaded-files/d",
       "finding": "reference write Contract.signed POST /api/contracts",
       "issue": "#6280"
+    },
+    {
+      "app": "uploaded-files/d",
+      "finding": "tenancy read Memo GET /files/{key}",
+      "issue": "#6280"
+    },
+    {
+      "app": "uploaded-files/d",
+      "finding": "row read Memo GET /files/{key}",
+      "issue": "#6280"
+    },
+    {
+      "app": "uploaded-files/d",
+      "finding": "reference write Memo.paper POST /api/memos",
+      "issue": "#6280"
+    },
+    {
+      "app": "uploaded-files/d",
+      "finding": "reference write Memo.paper POST /api/memos/{id}/update",
+      "issue": "#6280"
     }
   ],
   "declared": [
@@ -194,7 +214,7 @@
     }
   ],
   "notReachedAtMost": {
-    "no row": 43,
+    "no row": 45,
     "refused": 24,
     "wrong state": 5,
     "input": 4

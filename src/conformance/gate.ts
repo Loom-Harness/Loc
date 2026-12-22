@@ -122,6 +122,7 @@ export function withSuite(report: GateReport, suite: SuiteReport): GateReport {
 /** The promise each sweep finding breaks. */
 export const SWEEP_PROMISE = {
   tenancy: "P-1",
+  row: "P-1",
   reference: "P-1",
   gate: "P-2",
   mask: "P-3",

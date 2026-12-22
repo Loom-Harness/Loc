@@ -125,6 +125,8 @@ The probes above ask whether each rule the plan knows holds where the plan puts 
 2. **Read.** Every caller, and one with no credential, calls every `GET` with ids of both tenants, and once more naming the other tenant as his operating org. Where a header or the path names the tenant, his token's claim names the other one, so a read that asks the claim is caught. A marker he may not see must not appear in the headers or the body of any answer, a refusal's `params` and messages included, nor in an event stream he opened before the seeding.
 3. **Write.** Every caller calls every write route on the first tenant's rows. The whole database is compared before and after each call, whatever the answer was, and put back. Another tenant's row may not change, a stored reference may not name one, and a row whose every declared way in refuses the caller may not be created, changed or deleted.
 
+Inside a tenant the sweep holds the `policy {}` rules that decide which rows a caller reaches: `allow [write] <level> on X` with its `when`, `own` and `where`, and `deny`. It puts each value a `where` mentions into a row of each tenant, so there is a row the rule closes, and adds a second person per role where a rule asks who created the row. A finding reads `row read Note GET /api/notes`.
+
 A marker is visible to a caller as soon as one row he may read carries it in a field he may read, or when he sent it himself. A masked value stays masked wherever a copy of it was stored.
 
 ```bash
@@ -155,9 +157,9 @@ Each app reports three counts, and fails when the last two together exceed the f
 
 - **attacked**: routes some caller got a success from;
 - **not reached**: routes that refused every caller, listed by name with the closest answer they gave (`refused`, `no row`, `wrong state`, `input`, `failed`). The list keeps one ceiling per cause. A `policy { deny … }` or a gate nobody passes lands here by design;
-- **not probed**: declarations the sweep cannot judge, with the reason: a hidden field that carries no marker (a `bool`, an enum), a predicate outside the evaluator, tenancy on an aggregate a share opens, the write gates of an aggregate an event-driven body also writes.
+- **not probed**: declarations the sweep cannot judge, with the reason: a hidden field that carries no marker (a `bool`, an enum), a predicate outside the evaluator, tenancy and row rules on an aggregate a share opens, the write gates of an aggregate an event-driven body also writes.
 
-A `File` field is attacked too. The sweep uploads a text file of its own for each such field and row, then asks for it as every caller: the text inside counts as a value of the field that names the file. It also has a caller who may not read a file (another tenant's, behind a read gate, or masked for him) name it in a row of his own, which would open it to him wherever a download is scoped by the row. A file no row names belongs to nobody, and is not judged.
+A `File` field is attacked too. The sweep uploads a text file of its own for each such field and row, then asks for it as every caller: the text inside counts as a value of the field that names the file. It also has a caller who may not read a file (another tenant's, behind a read gate, on a row a rule closes to him, or masked for him) name it in a row of his own, which would open it to him wherever a download is scoped by the row. A file no row names belongs to nobody, and is not judged.
 
 A route the app mounts and its document leaves out fails the run too, unless the list names it. A count that includes another tenant's rows, and a value computed from a masked one, carry no marker and are not seen; the list names these gaps, and every run prints them.
 

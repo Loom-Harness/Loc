@@ -1,6 +1,6 @@
 // A stored file is as private as the row that names it (#6280): the tenant's
-// file, a file behind a read gate, a file masked for the caller, and another
-// tenant's file named in the caller's own row.
+// file, a file behind a read gate, a file masked for the caller, a file on a row
+// only its creator reaches, and such a file named in the caller's own row.
 system LeakUploadedFiles {
   roles { hr staff }
   user { id: guid  tenantId: string  role: string }
@@ -12,6 +12,7 @@ system LeakUploadedFiles {
       policy {
         write Org requires currentUser.role == hr
         read Contract requires currentUser.role == hr
+        allow own on Memo
       }
       aggregate Doc is tenantOwned has crud {
         title: string
@@ -21,6 +22,10 @@ system LeakUploadedFiles {
       aggregate Contract is tenantOwned has crud {
         title: string
         signed: File
+      }
+      aggregate Memo is tenantOwned, auditable has crud {
+        title: string
+        paper: File
       }
     }
   }
