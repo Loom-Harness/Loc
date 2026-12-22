@@ -2034,26 +2034,36 @@ function emitInstanceReaders(wf: WorkflowIR, usingMikro: boolean, database?: str
   // `onDatabase` before it reads.
   const param = database === undefined ? "db" : "__given";
   const swap = database === undefined ? [] : [`  const db = ${ownHandle(database, "__given")};`];
+  // The instance reads apply the tenant floor, the one a `tenantOwned` row
+  // read applies.  The row's org never leaves on the wire.
+  const org = wf.instanceTenancy ? `${TS.requireCurrentUser}().operatingOrg` : undefined;
+  const wireRow = (row: string): string => {
+    const expr = rawRowWireExpr(row, instants);
+    return org !== undefined && !wf.eventSourced ? `{ ...${expr}, tenantId: undefined }` : expr;
+  };
   const list = wf.eventSourced
-    ? `  const rows = await ${helpers.loadAll}(db);`
+    ? `  const rows = await ${helpers.loadAll}(db${org ? `, ${org}` : ""});`
     : usingMikro
-      ? `  const rows = await db.find(${rowClass}, {});`
-      : `  const rows = await db.select().from(${table});`;
-  const rowsExpr =
-    instants.length === 0 ? "rows" : `rows.map((r) => (${rawRowWireExpr("r", instants)}))`;
+      ? `  const rows = await db.find(${rowClass}, {${org ? ` tenantId: ${org} ` : ""}});`
+      : `  const rows = await db.select().from(${table})${org ? `.where(${TS.eq}(${table}.tenantId, ${org}))` : ""};`;
+  const rowsExpr = wireRow("r") === "r" ? "rows" : `rows.map((r) => (${wireRow("r")}))`;
   const one = wf.eventSourced
     ? [
-        `  const __stream = await ${helpers.load}(db, id);`,
+        `  const __stream = await ${helpers.load}(db, id${org ? `, ${org}` : ""});`,
         `  if (__stream.length === 0) return null;`,
         `  const row = ${helpers.fold}(id, __stream);`,
       ]
     : usingMikro
       ? [
-          `  const row = await db.findOne(${rowClass}, { ${corr}: id });`,
+          `  const row = await db.findOne(${rowClass}, { ${corr}: id${org ? `, tenantId: ${org}` : ""} });`,
           `  if (!row) return null;`,
         ]
       : [
-          `  const rows = await db.select().from(${table}).where(eq(${table}.${corr}, id)).limit(1);`,
+          `  const rows = await db.select().from(${table}).where(${
+            org
+              ? `${TS.and}(${TS.eq}(${table}.${corr}, id), ${TS.eq}(${table}.tenantId, ${org}))`
+              : `eq(${table}.${corr}, id)`
+          }).limit(1);`,
           `  const row = rows[0];`,
           `  if (!row) return null;`,
         ];
@@ -2067,7 +2077,7 @@ function emitInstanceReaders(wf: WorkflowIR, usingMikro: boolean, database?: str
     `export async function ${instanceReaderName(wf)}(${param}: ${db}, id: string): Promise<z.infer<typeof ${SCHEMA_NAMES.instanceResponse(wf.name)}> | null> {`,
     ...swap,
     ...one,
-    `  return ${rawRowWireExpr("row", instants)} as unknown as z.infer<typeof ${SCHEMA_NAMES.instanceResponse(wf.name)}>;`,
+    `  return ${wireRow("row")} as unknown as z.infer<typeof ${SCHEMA_NAMES.instanceResponse(wf.name)}>;`,
     `}`,
   ];
 }
@@ -3076,6 +3086,9 @@ function allocateLiteral(
   for (const f of requiredStateFields(wf)) {
     parts.push(`${f.name}: ${defaultLiteralFor(f.type, ctx)}`);
   }
+  // The instance takes the org of the frame that starts it
+  // (`workflow-tenancy.ts`): the caller's, or the triggering event's.
+  if (wf.instanceTenancy) parts.push(`tenantId: ${TS.currentEventOrigin}()?.tenant ?? null`);
   return `{ ${parts.join(", ")} }`;
 }
 

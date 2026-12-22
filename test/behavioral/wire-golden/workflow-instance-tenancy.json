@@ -1,0 +1,210 @@
+{
+  "case": "workflow-instance-tenancy",
+  "oracle": "node",
+  "entries": [
+    {
+      "seq": 0,
+      "method": "POST",
+      "path": "/api/quotes",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 1,
+      "method": "POST",
+      "path": "/api/quotes/{id}/book",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 2,
+      "method": "GET",
+      "path": "/api/workflows/book_shipment/instances",
+      "status": 200,
+      "body": [
+        {
+          "quoteId": "<volatile:key>",
+          "seats": 3
+        }
+      ]
+    },
+    {
+      "seq": 3,
+      "method": "GET",
+      "path": "/api/workflows/book_shipment/instances/{id}",
+      "status": 200,
+      "body": {
+        "quoteId": "<volatile:key>",
+        "seats": 3
+      }
+    },
+    {
+      "seq": 4,
+      "method": "GET",
+      "path": "/api/workflows/seat_plan/instances",
+      "status": 200,
+      "body": [
+        {
+          "quoteId": "<volatile:key>",
+          "seats": 3
+        }
+      ]
+    },
+    {
+      "seq": 5,
+      "method": "GET",
+      "path": "/api/workflows/seat_plan/instances/{id}",
+      "status": 200,
+      "body": {
+        "quoteId": "<volatile:key>",
+        "seats": 3
+      }
+    },
+    {
+      "seq": 6,
+      "method": "GET",
+      "path": "/api/workflows/book_shipment/instances",
+      "status": 200,
+      "body": []
+    },
+    {
+      "seq": 7,
+      "method": "GET",
+      "path": "/api/workflows/book_shipment/instances/{id}",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "BookShipment {id} not found",
+        "instance": "/api/workflows/book_shipment/instances/{id}",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 8,
+      "method": "GET",
+      "path": "/api/workflows/seat_plan/instances",
+      "status": 200,
+      "body": []
+    },
+    {
+      "seq": 9,
+      "method": "GET",
+      "path": "/api/workflows/seat_plan/instances/{id}",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "SeatPlan {id} not found",
+        "instance": "/api/workflows/seat_plan/instances/{id}",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 10,
+      "method": "PATCH",
+      "path": "/api/quotes",
+      "status": 405,
+      "body": {
+        "code": "problem.method-not-allowed",
+        "detail": "method PATCH is not supported for /api/quotes",
+        "instance": "/api/quotes",
+        "status": 405,
+        "title": "Method Not Allowed",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 11,
+      "method": "GET",
+      "path": "/__loom_no_such_path",
+      "status": 404,
+      "body": {
+        "code": "problem.no-route",
+        "detail": "no route for GET /__loom_no_such_path",
+        "instance": "/__loom_no_such_path",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 12,
+      "method": "POST",
+      "path": "/api/quotes",
+      "status": 400,
+      "body": {
+        "code": "problem.malformed-body",
+        "detail": "Malformed JSON in request body",
+        "instance": "/api/quotes",
+        "status": 400,
+        "title": "Bad Request",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 13,
+      "method": "GET",
+      "path": "/api/workflows/book_shipment/instances/{id}",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "BookShipment {id} not found",
+        "instance": "/api/workflows/book_shipment/instances/{id}",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 14,
+      "method": "GET",
+      "path": "/api/workflows/seat_plan/instances/{id}",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "SeatPlan {id} not found",
+        "instance": "/api/workflows/seat_plan/instances/{id}",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 15,
+      "method": "GET",
+      "path": "/api/auth/me",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "role": "admin",
+        "tenantId": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 16,
+      "method": "POST",
+      "path": "/api/quotes/{id}/book",
+      "status": 422,
+      "body": {
+        "code": "problem.field-invalid",
+        "detail": "One or more fields are invalid.",
+        "errors": [
+          {
+            "code": "field.missing",
+            "message": "seats is required",
+            "pointer": "/seats"
+          }
+        ],
+        "instance": "/api/quotes/{id}/book",
+        "status": 422,
+        "title": "Validation failed",
+        "type": "about:blank"
+      }
+    }
+  ]
+}

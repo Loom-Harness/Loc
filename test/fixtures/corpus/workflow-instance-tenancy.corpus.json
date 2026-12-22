@@ -1,0 +1,6 @@
+{
+  "title": "workflow instance rows carry their org: another org lists none and reads 404, for a state-based and an event-sourced workflow",
+  "doc": "tenancy",
+  "backends": ["node"],
+  "note": "The instance-read tenant floor renders on node; the frozen backends store the org column and do not filter on it."
+}

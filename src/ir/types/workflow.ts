@@ -100,6 +100,11 @@ export interface WorkflowIR extends Sourced, Correlating {
    *  fold of the per-correlation `<wf>_events` stream).  Absent only for
    *  stateless workflows (no correlation field ⇒ no instance to read). */
   instanceWireShape?: WireField[];
+  /** Set by enrichment when the instance rows carry an org
+   *  (`workflowInstancesCarryTenant`, `src/ir/enrich/workflow-tenancy.ts`):
+   *  the verdict reads the triggering events across the whole system, which a
+   *  backend emitting one context cannot see. */
+  instanceTenancy?: true;
   /** The instance-READ authorization gate — the header `workflow X requires
    *  <expr> { … }` clause.  Evaluated before `GET /workflows/<wf>/instances`
    *  and `.../instances/{id}` run; failure → 403.

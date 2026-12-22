@@ -399,7 +399,12 @@ export function schemaFromModule(
       ctx.aggregates.some((a) => a.persistedAs === "eventLog") ||
       ctx.workflows.some((w) => w.eventSourced);
     if (hasEventStream) {
-      const t = eventLogTableForStream(snake(ctx.name), module.name, eventLogCarriesTenant(ctx));
+      const t = eventLogTableForStream(
+        snake(ctx.name),
+        module.name,
+        eventLogCarriesTenant(ctx) ||
+          ctx.workflows.some((w) => w.eventSourced && w.instanceTenancy),
+      );
       if (ctxSchema !== undefined) t.schema = ctxSchema;
       tables.push(t);
     }
@@ -812,6 +817,12 @@ function workflowStateTableShape(
     for (const mapped of columnsForField(f, voLookup, wf.name)) {
       columns.push(mapped.column);
     }
+  }
+  // The instance's org (`workflow-tenancy.ts`): nullable, because a row an
+  // org-less event starts carries none.
+  if (wf.instanceTenancy) {
+    for (const m of STREAM_TENANT_METADATA)
+      columns.push({ name: m.column, type: { kind: "text" }, nullable: true });
   }
   return {
     name: tableName,

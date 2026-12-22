@@ -5428,6 +5428,37 @@ system S {
   resource st { for: C, kind: state, use: pg }
   deployable api { platform: node contexts: [C] dataSources: [st] serves: Api port: 3000 auth: required tenant: user.tenantId }
 }`,
+  // The raw-table read over a workflow's instance rows applies no tenant floor.
+  "loom.tenancy-projection-over-scoped-workflow": `
+system S {
+  roles { admin }
+  user { id: string  tenantId: string  role: string }
+  subdomain M {
+    tenancy using Org
+    context D has handlers {
+      aggregate Org has crud { name: string }
+      policy { write Org requires currentUser.role == admin }
+    }
+    context C has handlers, multitenancy {
+      aggregate P has crud { name: string  operation go() { emit Went { p: this.id } } }
+      event Went { p: P id }
+      workflow W {
+        p: P id
+        create(w: Went) by w.p { }
+      }
+      projection All {
+        p: P id
+        from W as w
+        select p = w.p
+      }
+    }
+  }
+  storage pg { type: postgres }
+  resource ds { for: D, kind: state, use: pg }
+  resource st { for: C, kind: state, use: pg }
+  deployable api { platform: node contexts: [D, C] dataSources: [ds, st] port: 8080 auth: required tenant: user.tenantId   serves: none
+}
+}`,
   // A tenantOwned row referencing a tenantOwned aggregate of another context.
   "loom.tenancy-ref-unresolvable": `
 system S {

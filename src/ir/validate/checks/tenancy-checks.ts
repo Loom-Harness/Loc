@@ -2,6 +2,7 @@ import { diagMessage } from "../../../diagnostics/messages.js";
 import { platformFamily } from "../../../language/validators/data/platform-rules.js";
 import { backendPlatformNames } from "../../../platform/metadata.js";
 import { foldEventOrgs, foldTenancyVerdict } from "../../enrich/fold-tenancy.js";
+import { workflowInstancesCarryTenant } from "../../enrich/workflow-tenancy.js";
 import { orglessTenantRefs } from "../../plan/event-org.js";
 import type { ExprIR, SystemIR, TypeIR } from "../../types/loom-ir.js";
 import { canonicalCreate } from "../../util/canonical-lifecycle.js";
@@ -370,6 +371,26 @@ function validateFoldedProjectionTenancy(sys: SystemIR, diags: LoomDiagnostic[])
                 name: p.name,
                 ctxName: ctx.name,
                 source,
+              }),
+              source: `${ctx.name}/${p.name}`,
+              origin: p.origin,
+            });
+          }
+          continue;
+        }
+        // The same raw-table path over a workflow's instance rows applies no
+        // tenant floor either.
+        if (p.query?.sourceKind === "workflow") {
+          const home = sd.contexts.find((c) => c.name === (p.query?.sourceContext ?? ctx.name));
+          const wf = home?.workflows.find((w) => w.name === p.query?.source);
+          if (wf && workflowInstancesCarryTenant(wf, sys)) {
+            diags.push({
+              severity: "error",
+              code: "loom.tenancy-projection-over-scoped-workflow",
+              message: diagMessage("loom.tenancy-projection-over-scoped-workflow", {
+                name: p.name,
+                ctxName: ctx.name,
+                source: wf.name,
               }),
               source: `${ctx.name}/${p.name}`,
               origin: p.origin,

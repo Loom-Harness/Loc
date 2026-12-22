@@ -113,6 +113,7 @@ import {
 import { applyPolicyScopes } from "./policy-scopes.js";
 import { applyPolicyWriteGates } from "./policy-write-gates.js";
 import { applyShareGates } from "./share-gates.js";
+import { workflowInstancesCarryTenant } from "./workflow-tenancy.js";
 
 // ---------------------------------------------------------------------------
 // Loom IR enrichments — pure derivations layered on top of the IR
@@ -316,6 +317,7 @@ function enrichSystem(
   const subdomainsScopedInContext = subdomainsWithSiblings
     .map((m) => applyRegistrySelfScope(m, sys))
     .map((m) => applyFoldTenancy(m, sys))
+    .map((m) => applyWorkflowTenancy(m, sys))
     // Level rules (`own`, `when`) and row rules compose each aggregate's read
     // and write scope (`policy-scopes.ts`); deny then ANDs on top, so it wins.
     .map((m) => applyPolicyScopes(m, sys))
@@ -530,6 +532,21 @@ function applyFoldTenancy(m: EnrichedSubdomainIR, sys: SystemIR): EnrichedSubdom
       ...c,
       projections: c.projections.map((p) =>
         foldTenancyVerdict(p, sys) === "scoped" ? { ...p, foldTenantClaim: tenancy.claimField } : p,
+      ),
+    })),
+  };
+}
+
+/** Mark the workflows whose instance rows carry an org
+ *  (`workflow-tenancy.ts`). */
+function applyWorkflowTenancy(m: EnrichedSubdomainIR, sys: SystemIR): EnrichedSubdomainIR {
+  if (!sys.tenancy) return m;
+  return {
+    ...m,
+    contexts: m.contexts.map((c) => ({
+      ...c,
+      workflows: c.workflows.map((w) =>
+        workflowInstancesCarryTenant(w, sys) ? { ...w, instanceTenancy: true as const } : w,
       ),
     })),
   };

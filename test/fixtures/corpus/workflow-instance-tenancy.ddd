@@ -1,0 +1,68 @@
+// A workflow's instance rows belong to the org that started them
+// (docs/tenancy.md → "Workflow instances"): the instance routes answer a
+// caller of another org with an empty list and a 404, for a state-based
+// workflow and for an `eventLog` one.
+system WorkflowInstanceTenancy {
+  roles { admin }
+  user { id: string  tenantId: string  role: string }
+
+  subdomain Core {
+    tenancy using Org
+    context Directory has handlers {
+      aggregate Org has crud {
+        name: string
+      }
+      policy { write Org requires currentUser.role == admin }
+    }
+    context Sales has handlers, multitenancy {
+      aggregate Quote has crud {
+        code: string
+        operation book(seats: int) { emit Booked { quote: this.id, seats: seats } }
+      }
+      event Booked { quote: Quote id, seats: int }
+      event Seated { quoteId: Quote id, seats: int }
+
+      workflow BookShipment {
+        quoteId: Quote id
+        seats: int
+        create(e: Booked) by e.quote { seats := e.seats }
+      }
+      workflow SeatPlan persistedAs: eventLog {
+        quoteId: Quote id
+        seats: int
+        create(e: Booked) by e.quote { emit Seated { quoteId: e.quote, seats: e.seats } }
+        apply(s: Seated) { seats := s.seats }
+      }
+    }
+  }
+  api CoreApi has routes(of: Core)
+  storage primary { type: postgres }
+  resource directoryState { for: Directory, kind: state, use: primary }
+  resource salesState { for: Sales, kind: state, use: primary }
+  resource salesLog { for: Sales, kind: eventLog, use: primary }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Directory, Sales]
+    dataSources: [directoryState, salesState, salesLog]
+    serves: CoreApi
+    port: 4000
+    auth: required
+    tenant: user.tenantId
+  }
+
+  test e2e "an org reads only its own workflow instances" against d {
+    as { id: "alice", tenantId: "acme", role: "clerk" }
+    let q = api.quotes.create({ code: "a-1" })
+    api.quotes.book(q, { seats: 3 })
+    expect(api.bookShipment.instances().count()).toBe(1)
+    expect(api.bookShipment.instance(q).seats).toBe(3)
+    expect(api.seatPlan.instances().count()).toBe(1)
+    expect(api.seatPlan.instance(q).seats).toBe(3)
+
+    as { id: "bob", tenantId: "globex", role: "clerk" }
+    expect(api.bookShipment.instances().count()).toBe(0)
+    expect(api.bookShipment.instance(q)).toThrow(404)
+    expect(api.seatPlan.instances().count()).toBe(0)
+    expect(api.seatPlan.instance(q)).toThrow(404)
+  }
+}

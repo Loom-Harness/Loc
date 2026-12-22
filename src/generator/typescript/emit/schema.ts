@@ -335,6 +335,7 @@ export function renderSchema(
     if (!eventLogs.has(owner)) {
       eventLogs.set(owner, { schema: registerSchema(opts.resolveWorkflowSchema?.(wf)) });
     }
+    if (wf.instanceTenancy) eventLogs.get(owner)!.tenant = true;
   }
   for (const [owner, info] of eventLogs) {
     tables.push(emitEventLogTable(owner, info));
@@ -940,6 +941,11 @@ function emitWorkflowStateTable(
     } else {
       lines.push(...drizzleColumnLines(f, ctx).map((s) => `  ${s}`));
     }
+  }
+  // The instance's org (`workflow-tenancy.ts`): nullable, because a row an
+  // org-less event starts carries none.
+  if (wf.instanceTenancy) {
+    for (const m of STREAM_TENANT_METADATA) lines.push(`  ${m.field}: text("${m.column}"),`);
   }
   lines.push(`});`);
   return lines.join("\n");

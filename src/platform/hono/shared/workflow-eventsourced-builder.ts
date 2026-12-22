@@ -7,7 +7,7 @@ import {
   eventToDataFn,
   rowToEventFn,
 } from "../../../generator/typescript/repository-eventsourced-builder.js";
-import { T, TT } from "../../../generator/typescript/ts-symbols.js";
+import { T, T as TS, TT } from "../../../generator/typescript/ts-symbols.js";
 import {
   eventSourcedWorkflows,
   foldedEventNames,
@@ -232,19 +232,27 @@ export function emitWorkflowFoldHelpers(
     out.push(`async function load${T}Events(`);
     out.push(`  db: ${dbT},`);
     out.push(`  key: string,`);
+    // An instance read passes the caller's org (`workflow-tenancy.ts`); a
+    // reaction loads the stream it continues.
+    if (wf.instanceTenancy) out.push(`  tenant?: string,`);
     out.push(`): Promise<Events.DomainEvent[]> {`);
     if (mikro) {
       out.push(`  const rows = await db.find(`);
       out.push(`    ${eventRow},`);
-      out.push(`    { streamType: "${streamType}", streamId: key },`);
+      out.push(
+        `    { streamType: "${streamType}", streamId: key${wf.instanceTenancy ? ", ...(tenant === undefined ? {} : { tenantId: tenant })" : ""} },`,
+      );
       out.push(`    { orderBy: { version: "asc" } },`);
       out.push(`  );`);
     } else {
       out.push(`  const rows = await db`);
       out.push(`    .select()`);
       out.push(`    .from(${table})`);
+      const scoped = wf.instanceTenancy
+        ? `, tenant === undefined ? undefined : eq(${table}.tenantId, tenant)`
+        : "";
       out.push(
-        `    .where(and(eq(${table}.streamType, "${streamType}"), eq(${table}.streamId, key)))`,
+        `    .where(and(eq(${table}.streamType, "${streamType}"), eq(${table}.streamId, key)${scoped}))`,
       );
       out.push(`    .orderBy(${table}.version);`);
     }
@@ -257,18 +265,25 @@ export function emitWorkflowFoldHelpers(
   // event-sourced AGGREGATE's `_loadAll` group-fold.
   out.push(`async function loadAll${T}(`);
   out.push(`  db: ${dbT},`);
+  if (wf.instanceTenancy) out.push(`  tenant?: string,`);
   out.push(`): Promise<${T}State[]> {`);
   if (mikro) {
     out.push(`  const rows = await db.find(`);
     out.push(`    ${eventRow},`);
-    out.push(`    { streamType: "${streamType}" },`);
+    out.push(
+      `    { streamType: "${streamType}"${wf.instanceTenancy ? ", ...(tenant === undefined ? {} : { tenantId: tenant })" : ""} },`,
+    );
     out.push(`    { orderBy: { streamId: "asc", version: "asc" } },`);
     out.push(`  );`);
   } else {
     out.push(`  const rows = await db`);
     out.push(`    .select()`);
     out.push(`    .from(${table})`);
-    out.push(`    .where(eq(${table}.streamType, "${streamType}"))`);
+    out.push(
+      wf.instanceTenancy
+        ? `    .where(and(eq(${table}.streamType, "${streamType}"), tenant === undefined ? undefined : eq(${table}.tenantId, tenant)))`
+        : `    .where(eq(${table}.streamType, "${streamType}"))`,
+    );
     out.push(`    .orderBy(${table}.streamId, ${table}.version);`);
   }
   out.push(`  const byStream = new Map<string, Events.DomainEvent[]>();`);
@@ -298,19 +313,30 @@ export function emitWorkflowFoldHelpers(
     );
   } else {
     out.push(`  const prior = await db`);
-    out.push(`    .select({ version: ${table}.version })`);
+    out.push(
+      wf.instanceTenancy
+        ? `    .select({ version: ${table}.version, tenantId: ${table}.tenantId })`
+        : `    .select({ version: ${table}.version })`,
+    );
     out.push(`    .from(${table})`);
     out.push(
       `    .where(and(eq(${table}.streamType, "${streamType}"), eq(${table}.streamId, key)));`,
     );
   }
   out.push(`  let version = prior.reduce((m, r) => Math.max(m, r.version), 0);`);
+  // Every later event copies the org the stream was started in.
+  if (wf.instanceTenancy) {
+    out.push(
+      `  const tenantId = prior.length > 0 ? prior[0]!.tenantId : (${TS.currentEventOrigin}()?.tenant ?? null);`,
+    );
+  }
   out.push(`  const rows = events.map((event) => ({`);
   out.push(`    streamType: "${streamType}",`);
   out.push(`    streamId: key,`);
   out.push(`    version: ++version,`);
   out.push(`    type: event.type,`);
   out.push(`    data: eventToData(event),`);
+  if (wf.instanceTenancy) out.push(`    tenantId,`);
   out.push(`  }));`);
   if (mikro) {
     // `occurredAt` is NOT NULL on the entity and has no DB default (the drizzle
