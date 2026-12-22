@@ -372,7 +372,7 @@ describe("field mask — projection and workflow state", () => {
         from Seen as s
         select n = s.n
       }`;
-    expect(await codes(model(over))).toContain("loom.projection-mask-unsupported");
+    expect(await codes(model(over))).toContain("loom.projection-mask-invalid");
   });
 
   it("refuses a mask on workflow state", async () => {

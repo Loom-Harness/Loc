@@ -4047,7 +4047,7 @@ system KeyAssign {
   } }
 }`,
   // A projection's key is how a row is addressed, so it cannot be masked.
-  "loom.projection-mask-unsupported": `
+  "loom.projection-mask-invalid": `
 system S {
   roles { admin }
   user { id: string  tenantId: string  role: string }

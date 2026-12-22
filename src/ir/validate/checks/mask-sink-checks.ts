@@ -40,7 +40,11 @@ export function validateMaskSinks(ctx: BoundedContextIR, diags: LoomDiagnostic[]
       diags.push({
         severity: "error",
         code: "loom.provenanced-mask-leak",
-        message: diagMessage("loom.provenanced-mask-leak", { ...leak }),
+        message: diagMessage("loom.provenanced-mask-leak", {
+          target: leak.target,
+          via: leak.via,
+          action: leak.action,
+        }),
         source: `${ctx.name}/${leak.target}`,
         origin: agg.origin,
       });
@@ -107,7 +111,6 @@ export function validateStateMasks(ctx: BoundedContextIR, diags: LoomDiagnostic[
     for (const f of proj.stateFields) {
       if (!f.maskUnless) continue;
       const source = `${ctx.name}/projection/${proj.name}.${f.name}`;
-      const names = { name: proj.name, field: f.name };
       const offending = firstNonGateRef(f.maskUnless, GATE_ALLOWED_REFS);
       if (offending !== null) {
         diags.push({
@@ -125,16 +128,22 @@ export function validateStateMasks(ctx: BoundedContextIR, diags: LoomDiagnostic[
       if (isQueryTimeProjection(proj)) {
         diags.push({
           severity: "error",
-          code: "loom.projection-mask-unsupported",
-          message: diagMessage("loom.projection-mask-unsupported#query", names),
+          code: "loom.projection-mask-invalid",
+          message: diagMessage("loom.projection-mask-invalid#query", {
+            name: proj.name,
+            field: f.name,
+          }),
           source,
           origin: f.origin,
         });
       } else if (f.name === proj.correlationField) {
         diags.push({
           severity: "error",
-          code: "loom.projection-mask-unsupported",
-          message: diagMessage("loom.projection-mask-unsupported#key", names),
+          code: "loom.projection-mask-invalid",
+          message: diagMessage("loom.projection-mask-invalid#key", {
+            name: proj.name,
+            field: f.name,
+          }),
           source,
           origin: f.origin,
         });
@@ -147,8 +156,8 @@ export function validateStateMasks(ctx: BoundedContextIR, diags: LoomDiagnostic[
     if (folded && projectionRowMasks(folded).length > 0) {
       diags.push({
         severity: "error",
-        code: "loom.projection-mask-unsupported",
-        message: diagMessage("loom.projection-mask-unsupported#source", {
+        code: "loom.projection-mask-invalid",
+        message: diagMessage("loom.projection-mask-invalid#source", {
           name: proj.name,
           src: folded.name,
         }),

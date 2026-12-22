@@ -39,6 +39,9 @@ const UNPROBED_ON_KIND: Record<string, string> = {
     "a workflow's answer is its own return value; masks are probed on the reads (#6380)",
   "explicitRoute/mask":
     "a handler's answer is its own return value; masks are probed on the reads (#6380)",
+  "operation/mask":
+    "an operation answering its own aggregate redacts it; masks are probed on the reads (#6380), " +
+    "and `mask-handler-results` drives the operation's answer",
   "gateProbe/requires":
     "a `can_<op>` probe folds its gates into `{ allowed }`; covered by the operation's own probe",
   "projectionList/tenancy-floor":
