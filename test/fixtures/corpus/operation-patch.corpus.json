@@ -31,7 +31,7 @@
         "match": "loom.target-frozen-unsupported",
         "reason": "frozen target: `update(cmd)` from a hand-written command renders on node only"
       },
-      "vanilla": {
+      "elixir": {
         "issue": "#7320",
         "expect": "error",
         "match": "loom.target-frozen-unsupported",
