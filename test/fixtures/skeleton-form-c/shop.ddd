@@ -26,3 +26,7 @@ system Shop {
     api.invoices.writeOff(t)
   }
 }
+
+language Domain {
+  term Invoice { plural: Invoices }
+}

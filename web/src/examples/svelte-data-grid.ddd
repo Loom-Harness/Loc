@@ -87,3 +87,7 @@ system SGrid {
     port: 3005
   }
 }
+
+language Domain {
+  term Customer { plural: Customers }
+}

@@ -104,3 +104,11 @@ system SalesBackend {
     serves: SalesApi
   }
 }
+
+language Domain {
+  term Customer { plural: Customers }
+  term Product { plural: Products }
+  term Order { plural: Orders }
+  term OrderLine { plural: OrderLines }
+  term placeOrder { plural: placeOrders }
+}

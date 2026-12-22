@@ -648,7 +648,7 @@ function visitUi(u: UiIR, src: string, outer: ExprVisitor) {
   for (const f of u.functions ?? [])
     visitParams(f.params, `${s}/${f.name}`, "UiFunctionIR.params", v);
   for (const n of u.notifications ?? []) {
-    for (const t of n.toasts) expr(t, `${s}/${n.paramName}`, "UiNotificationIR.toasts", v);
+    for (const t of n.toasts) expr(t, `${s}/${n.contextName}`, "UiNotificationIR.toasts", v);
   }
 }
 

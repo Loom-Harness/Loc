@@ -28,3 +28,7 @@ system Webhooks {
   api WebhooksApi has routes(of: Webhooks)
   deployable webhooks { platform: node, contexts: [Webhooks], dataSources: [webhooksState], serves: WebhooksApi }
 }
+
+language Domain {
+  term Delivery { plural: Deliveries }
+}

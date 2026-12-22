@@ -199,7 +199,11 @@ export type PostFreezeConstruct =
   | "param:inputOnly@create"
   /** A default on a stored event's field: a logged payload lacking the field
    *  reads it on replay (`src/ir/plan/stored-events.ts`). */
-  | "default:storedEvent@replay";
+  | "default:storedEvent@replay"
+  /** `mask unless` on a folded projection's column: the projection's rows are
+   *  redacted where they leave (`projectionRowMasks`,
+   *  `src/ir/plan/mask-points.ts`). */
+  | "mask:projectionRow@projection";
 
 /** Every post-freeze construct, in a stable order. */
 export const POST_FREEZE_CONSTRUCTS: readonly PostFreezeConstruct[] = [
@@ -246,6 +250,7 @@ export const POST_FREEZE_CONSTRUCTS: readonly PostFreezeConstruct[] = [
   "key:ignoringTenant@unique",
   "param:inputOnly@create",
   "default:storedEvent@replay",
+  "mask:projectionRow@projection",
 ];
 
 /** Pack primitive-template ids a post-freeze primitive adds.  A frozen pack

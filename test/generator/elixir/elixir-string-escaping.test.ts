@@ -100,15 +100,14 @@ const HOSTILE_TOAST = `system HostileToast {
           emit OrderPlaced { order: id, at: now() }
         }
       }
-      event OrderPlaced { order: Order id, at: datetime }
+      published event OrderPlaced { order: Order id, at: datetime }
       channel Live { carries: OrderPlaced  delivery: broadcast  retention: ephemeral }
     }
   }
   api OrdersApi has routes(of: Sales)
   ui Admin has scaffold(subdomains: [Sales], api: [OrdersApi]) {
     api Orders: OrdersApi
-    channel Live: Orders.Live
-    on Live.OrderPlaced(e) { toast("Order placed #{System.halt(9)}") }
+    on Orders.OrderPlaced(e) { toast("Order placed #{System.halt(9)}") }
   }
   storage pg { type: postgres }
   storage bus { type: redis }

@@ -243,3 +243,105 @@ describe.skipIf(!RUN)(
     }, 60_000);
   },
 );
+
+// The realm of a model with a role catalogue lets a person register.  Only
+// Keycloak boots here (no backend image): what is under test is that a
+// registered user's token carries every claim the verifier requires, which the
+// user has no attribute for and takes from the realm's default group.
+describe.skipIf(!RUN)("dev realm self-registration (full compose)", () => {
+  let outDir = "";
+  const REALM = `${KC_BASE}/realms/dev_realm`;
+
+  beforeAll(async () => {
+    outDir = fs.mkdtempSync(path.join(os.tmpdir(), "loom-dev-realm-"));
+    const model = path.join(here, "fixtures", "dev-realm-registration.ddd");
+    execSync(`node ${cli} generate system ${model} -o ${outDir}`, { stdio: "inherit" });
+    execSync("docker compose up -d keycloak", { cwd: outDir, stdio: "inherit", timeout: 300_000 });
+    await pollUntil(
+      async () => (await fetch(`${REALM}/.well-known/openid-configuration`)).ok,
+      180_000,
+      "keycloak discovery",
+    );
+  }, 500_000);
+
+  afterAll(() => {
+    if (!outDir) return;
+    try {
+      execSync("docker compose down -v", { cwd: outDir, stdio: "ignore", timeout: 120_000 });
+    } finally {
+      fs.rmSync(outDir, { recursive: true, force: true });
+    }
+  }, 180_000);
+
+  /** Fill Keycloak's registration form as a browser would. */
+  async function register(username: string, password: string): Promise<void> {
+    const jar = new Map<string, string>();
+    // Keycloak links to its public hostname, which only containers resolve.
+    const local = (url: string) =>
+      url.replaceAll("&amp;", "&").replace(/^https?:\/\/[^/]+/, KC_BASE);
+    const send = async (url: string, init: RequestInit = {}): Promise<Response> => {
+      const cookie = [...jar].map(([k, v]) => `${k}=${v}`).join("; ");
+      const res = await fetch(local(url), {
+        ...init,
+        redirect: "manual",
+        headers: { ...(init.headers as Record<string, string>), cookie },
+      });
+      for (const c of res.headers.getSetCookie()) {
+        const [pair] = c.split(";");
+        const at = pair!.indexOf("=");
+        jar.set(pair!.slice(0, at), pair!.slice(at + 1));
+      }
+      return res;
+    };
+    const authorize = new URLSearchParams({
+      client_id: "dev_realm-app",
+      response_type: "code",
+      redirect_uri: "http://localhost:3000/api/auth/callback",
+      scope: "openid",
+    });
+    const login = await (await send(`${REALM}/protocol/openid-connect/auth?${authorize}`)).text();
+    const link = /href="([^"]*login-actions\/registration[^"]*)"/.exec(login)?.[1];
+    expect(link, "the login page offers registration").toBeTruthy();
+    const form = await (await send(new URL(link!.replaceAll("&amp;", "&"), KC_BASE).href)).text();
+    const action = /action="([^"]+)"/.exec(form)?.[1];
+    expect(action, "the registration form posts somewhere").toBeTruthy();
+    const done = await send(action!, {
+      method: "POST",
+      headers: { "content-type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({
+        username,
+        password,
+        "password-confirm": password,
+        email: `${username}@example.com`,
+        firstName: "Self",
+        lastName: "Registered",
+      }),
+    });
+    // A refused form re-renders (200); an accepted one redirects with a code.
+    expect(done.status, await done.clone().text()).toBe(302);
+    expect(done.headers.get("location")).toContain("code=");
+  }
+
+  it("a registered user's token carries the required claims and no authority", async () => {
+    await register("newcomer", "newcomer-pw-1");
+    const r = await fetch(`${REALM}/protocol/openid-connect/token`, {
+      method: "POST",
+      headers: { "content-type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({
+        grant_type: "password",
+        client_id: "dev_realm-app",
+        username: "newcomer",
+        password: "newcomer-pw-1",
+        scope: "openid",
+      }),
+    });
+    expect(r.status, await r.clone().text()).toBe(200);
+    const { access_token } = (await r.json()) as { access_token: string };
+    const claims = JSON.parse(
+      Buffer.from(access_token.split(".")[1]!, "base64url").toString(),
+    ) as Record<string, unknown>;
+    expect(claims.tenantId).toBe("00000000-0000-4000-8000-00000000de40");
+    expect(claims.role).toBe("none");
+    expect(claims.permissions).toBeUndefined();
+  }, 60_000);
+});

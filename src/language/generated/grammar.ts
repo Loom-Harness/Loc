@@ -7564,19 +7564,11 @@ export const DddGrammar = (): Grammar => loadedDddGrammar ?? (loadedDddGrammar =
             "feature": "context",
             "operator": "=",
             "terminal": {
-              "$type": "CrossReference",
-              "type": {
-                "$ref": "#/rules@125"
+              "$type": "RuleCall",
+              "rule": {
+                "$ref": "#/rules@227"
               },
-              "terminal": {
-                "$type": "RuleCall",
-                "rule": {
-                  "$ref": "#/rules@332"
-                },
-                "arguments": []
-              },
-              "deprecatedSyntax": false,
-              "isMulti": false
+              "arguments": []
             }
           },
           {
@@ -7588,19 +7580,11 @@ export const DddGrammar = (): Grammar => loadedDddGrammar ?? (loadedDddGrammar =
             "feature": "channel",
             "operator": "=",
             "terminal": {
-              "$type": "CrossReference",
-              "type": {
-                "$ref": "#/rules@173"
+              "$type": "RuleCall",
+              "rule": {
+                "$ref": "#/rules@227"
               },
-              "terminal": {
-                "$type": "RuleCall",
-                "rule": {
-                  "$ref": "#/rules@332"
-                },
-                "arguments": []
-              },
-              "deprecatedSyntax": false,
-              "isMulti": false
+              "arguments": []
             }
           }
         ]
@@ -7738,12 +7722,12 @@ export const DddGrammar = (): Grammar => loadedDddGrammar ?? (loadedDddGrammar =
           },
           {
             "$type": "Assignment",
-            "feature": "param",
+            "feature": "context",
             "operator": "=",
             "terminal": {
               "$type": "CrossReference",
               "type": {
-                "$ref": "#/rules@84"
+                "$ref": "#/rules@125"
               },
               "terminal": {
                 "$type": "RuleCall",
@@ -17391,6 +17375,15 @@ export const DddGrammar = (): Grammar => loadedDddGrammar ?? (loadedDddGrammar =
               },
               {
                 "$type": "Assignment",
+                "feature": "exposed",
+                "operator": "?=",
+                "terminal": {
+                  "$type": "Keyword",
+                  "value": "exposed"
+                }
+              },
+              {
+                "$type": "Assignment",
                 "feature": "unchecked",
                 "operator": "?=",
                 "terminal": {
@@ -19070,6 +19063,10 @@ export const DddGrammar = (): Grammar => loadedDddGrammar ?? (loadedDddGrammar =
           {
             "$type": "Keyword",
             "value": "elixir"
+          },
+          {
+            "$type": "Keyword",
+            "value": "exposed"
           },
           {
             "$type": "Keyword",

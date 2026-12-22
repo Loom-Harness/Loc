@@ -67,3 +67,8 @@ system Crud {
     design: coreComponents
   }
 }
+
+language Domain {
+  term Project { plural: Projects }
+  term Task { plural: Tasks }
+}

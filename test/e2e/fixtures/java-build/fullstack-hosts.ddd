@@ -35,3 +35,7 @@ system FSH {
     design: mantine
   }
 }
+
+language Domain {
+  term Product { plural: Products }
+}

@@ -47,6 +47,9 @@ system Desk {
       }
       aggregate Note is tenantOwned has crud {
         body: string
+        // `exposed`: the author accepts the value readable in clear on a broker
+        // channel or an event stream.  It warns on every build.
+        draft: string? exposed mask unless currentUser.role == clerk
       }
       aggregate Secret is tenantOwned has crud {
         body: string
@@ -104,4 +107,11 @@ system Desk {
     expect(api.sales.sweepAsJanitor({ order: o.id })).toBe(1)
     expect(api.orders.getById(o).archived).toBe(true)
   }
+}
+
+language Domain {
+  term Org { plural: Orgs }
+  term Order { plural: Orders }
+  term Note { plural: Notes }
+  term Secret { plural: Secrets }
 }

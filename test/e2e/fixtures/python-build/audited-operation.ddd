@@ -35,3 +35,7 @@ system AuditSystem {
     port: 8081
   }
 }
+
+language Domain {
+  term Order { plural: Orders }
+}

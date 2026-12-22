@@ -92,3 +92,7 @@ system FrameUi {
     auth: ui
   }
 }
+
+language Domain {
+  term Card { plural: Cards }
+}

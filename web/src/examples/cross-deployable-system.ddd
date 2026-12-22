@@ -82,3 +82,11 @@ system CrossDeployable {
     serves: ShippingApi
   }
 }
+
+language Domain {
+  term Order { plural: Orders }
+  term Shipment { plural: Shipments }
+  term fulfil { plural: fulfils }
+  term census { plural: censuses }
+  term placeOrder { plural: placeOrders }
+}

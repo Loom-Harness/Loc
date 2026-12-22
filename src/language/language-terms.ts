@@ -1,7 +1,7 @@
 // `language` dictionary lowering — see src/ir/types/language.ts.
 
-import type { Expression, LanguageDecl } from "../../language/generated/ast.js";
-import type { LanguageTermIR } from "../types/language.js";
+import type { LanguageTermIR } from "../ir/types/language.js";
+import type { Expression, LanguageDecl } from "./generated/ast.js";
 
 function text(e: Expression | undefined): string | undefined {
   if (!e) return undefined;

@@ -1,0 +1,50 @@
+{
+  "title": "`mask unless` follows the value: a provenanced field computed from a masked one, and a folded projection's masked column",
+  "doc": "auth",
+  "backends": [
+    "node"
+  ],
+  "frozenRefused": [
+    "dotnet",
+    "java",
+    "python",
+    "vanilla"
+  ],
+  "note": "A mask on a projection column renders on node only; every frozen backend refuses it (`loom.target-frozen-unsupported`).",
+  "authzGate": {
+    "//": "A read mask redacts inside a 200; the fixture's own `test e2e` reads each surface as both roles.",
+    "getById GET /api/employees/{id}": "maskIsNotAStatus",
+    "find GET /api/employees": "maskIsNotAStatus"
+  },
+  "authzLadder": {
+    "//": [
+      "`estimate` writes the masked `cost`, so it requires the mask's role (the write gate).  Neither harness principal is `hr`, so both arms are 403."
+    ],
+    "seed": [
+      {
+        "path": "/api/employees",
+        "body": {
+          "name": "ladder",
+          "salary": "10",
+          "cost": "0"
+        }
+      }
+    ],
+    "gated": [
+      {
+        "label": "a write into a masked field needs the mask",
+        "method": "POST",
+        "path": "/api/employees/{id}/estimate",
+        "body": {
+          "months": 1
+        },
+        "arms": {
+          "anonymous": null,
+          "unauthorized": 403,
+          "authorized": 403
+        }
+      }
+    ],
+    "anonymousNote": "dev-stub verifier accepts every request \u2014 no anonymous caller exists"
+  }
+}

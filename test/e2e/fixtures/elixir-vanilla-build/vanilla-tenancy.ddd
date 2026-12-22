@@ -56,3 +56,7 @@ system TenancyShop {
     auth: required
   }
 }
+
+language Domain {
+  term Account { plural: Accounts }
+}

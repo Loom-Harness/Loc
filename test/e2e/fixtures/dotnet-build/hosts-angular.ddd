@@ -34,3 +34,7 @@ system HostsAngular {
     design: angularMaterial
   }
 }
+
+language Domain {
+  term Customer { plural: Customers }
+}

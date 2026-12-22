@@ -97,3 +97,7 @@ system WalkerGiveUpShapes {
     port: 3000
   }
 }
+
+language Domain {
+  term Job { plural: Jobs }
+}

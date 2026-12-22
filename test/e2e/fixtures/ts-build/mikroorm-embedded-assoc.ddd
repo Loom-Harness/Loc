@@ -23,3 +23,9 @@ system Roster {
     serves: CoreApi
 }
 }
+
+language Domain {
+  term Player { plural: Players }
+  term Team { plural: Teams }
+  term Badge { plural: Badges }
+}

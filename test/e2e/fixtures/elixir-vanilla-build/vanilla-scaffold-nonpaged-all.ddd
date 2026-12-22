@@ -45,3 +45,9 @@ system ShopArity {
     port: 4000
   }
 }
+
+language Domain {
+  term Sale { plural: Sales }
+  term Order { plural: Orders }
+  term Invoice { plural: Invoices }
+}
