@@ -155,7 +155,6 @@ async function census(): Promise<Census> {
             if (authored.has(slot)) continue;
             slots++;
             const at = `${file} ${api.name} ${slot}`;
-            const agg = ctx.aggregates.find((a) => a.name === d.aggregate)!;
             const r = routed.find((x) => routeSlot(x.method, x.path) === slot);
             if (!r) {
               if (builtinAggregate(d.aggregate)) used.add("no route: built-in aggregate");
