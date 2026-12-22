@@ -38,6 +38,7 @@ import {
   byIdLoadScope,
   handlerNeedsCurrentUser,
   handlerScope,
+  parentFirstSaves,
   type ResourceCalls,
   resourceCalls,
 } from "../../../ir/plan/index.js";
@@ -1404,6 +1405,7 @@ function emitRouteHandlerBody(
       ),
     ),
     "    ",
+    h.savesAtExit,
   );
   chunks.forEach((chunk, i) => {
     out.push(...chunk);
@@ -1421,7 +1423,7 @@ function emitRouteHandlerBody(
   });
   out.push(
     ...exitSaveLines(
-      h.savesAtExit,
+      parentFirstSaves(h.statements, h.savesAtExit).remaining,
       h.statements,
       "    ",
       announcer,
@@ -1777,6 +1779,7 @@ function entryHandlerBody(
       ),
     ),
     "        ",
+    h.savesAtExit,
   ).flatMap((chunk, i) =>
     cc && i === cc.loadIndex
       ? [
@@ -1794,7 +1797,7 @@ function entryHandlerBody(
   out.push(...body);
   out.push(
     ...exitSaveLines(
-      h.savesAtExit,
+      parentFirstSaves(h.statements, h.savesAtExit).remaining,
       h.statements,
       "        ",
       announcer,

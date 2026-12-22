@@ -1,0 +1,8 @@
+{
+  "title": "a reactor saves a created parent before the loop that references it",
+  "doc": "workflow",
+  "backends": [
+    "node"
+  ],
+  "note": "The command-route twin is `workflow-parent-first`. The other backends are frozen."
+}
