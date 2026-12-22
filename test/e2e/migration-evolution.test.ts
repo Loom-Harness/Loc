@@ -1,5 +1,5 @@
 import { spawn } from "node:child_process";
-import { describe, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import {
   type BackendDriver,
   handleFor,
@@ -15,6 +15,7 @@ import {
   runReshapeFkGate,
   runSharedDatabaseGate,
   runSingleChildUniqueGate,
+  runStoredEventEvolutionGate,
   runUniqueIndexEvolutionGate,
   runValueCollectionEvolutionGate,
 } from "./support/migration-evolution-harness.js";
@@ -186,3 +187,14 @@ describe.skipIf(!ENABLED)("shared-database gate over the generated node backend"
     await runSharedDatabaseGate(nodeDriver);
   }, 480_000);
 });
+
+describe.skipIf(!ENABLED)(
+  "stored-event evolution gate — an event logged by release 1 replays in release 2",
+  () => {
+    it("reads an added field as its default, and refuses a retype", async () => {
+      const { replayed } = await runStoredEventEvolutionGate(nodeDriver);
+      // The deposit release 1 logged, folded by release 2.
+      expect(replayed).toMatchObject({ balance: 100, lastChannel: "legacy", lastNote: null });
+    }, 480_000);
+  },
+);
