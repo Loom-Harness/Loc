@@ -92,7 +92,7 @@
   },
   "typing": {
     "unknown{no-rule}": {
-      "n": 7,
+      "n": 5,
       "why": "the five raw seed rows (#6425) and the two `page: { offset, limit }` object literals of the unlink handler's paged reads (#5931): the pass has no rule for either",
       "issue": "#5931"
     }
