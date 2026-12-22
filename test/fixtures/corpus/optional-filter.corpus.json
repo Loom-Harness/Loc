@@ -1,0 +1,14 @@
+{
+  "title": "Optional filters: a query condition that reads only parameters is decided per call, so an absent parameter admits every row",
+  "doc": "criterion",
+  "backends": [
+    "node"
+  ],
+  "note": "A parameter-only query condition landed after the freeze: the frozen backends refuse it with `loom.target-frozen-unsupported`.",
+  "frozenRefused": [
+    "dotnet",
+    "java",
+    "python",
+    "vanilla"
+  ]
+}

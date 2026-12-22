@@ -107,6 +107,9 @@ export type PostFreezeConstruct =
    *  the subquery and the in-app gate read that context's rows inside its read
    *  scope (`src/ir/validate/checks/exists-checks.ts`). */
   | "expr:existsCrossContext@query"
+  /** A query `where` with a leaf the parameters alone decide (`type == null`,
+   *  `isParamTerm`, `src/ir/util/param-term.ts`): evaluated per call. */
+  | "expr:paramTerm@query"
   /** The registry rung (`allow [write] on <Registry> when …`): the callers
    *  its `when` admits reach every org's registry row, an arm of the row scope
    *  that stands without the tenant floor (`src/ir/util/row-scope.ts`). */
@@ -227,6 +230,7 @@ export const POST_FREEZE_CONSTRUCTS: readonly PostFreezeConstruct[] = [
   "call:createAction@eventLog",
   "call:guardedOp@body",
   "expr:existsCrossContext@query",
+  "expr:paramTerm@query",
   "policy:registryRung@context",
   "read:membershipRole@principal",
   "read:roleGrants@principal",
