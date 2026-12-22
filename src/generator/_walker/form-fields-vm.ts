@@ -120,13 +120,12 @@ function refVM(f: FormFieldSpec, c: JsxArmCtx): FormFieldVM {
   // — target unresolved (cross-module ref to an aggregate the
   // context doesn't see) or target has no `derived display` at all.
   if (!target?.display) {
-    const reason = !target
-      ? `${targetName} id: target aggregate not found`
-      : `Aggregate '${targetName}' has no 'derived display' — declare 'derived display: string = <expr>' to enable a Select picker for ${targetName} id.`;
+    // The placeholder is what an end user reads; the missing `derived display`
+    // is the author's matter, reported at generate time.
     return {
       ...base(c),
       template: "field-input-id-text",
-      placeholderJson: JSON.stringify(`<id> — ${reason}`),
+      placeholderJson: JSON.stringify(`${humanize(targetName)} ID`),
     };
   }
   const hookVar = idTargetHookVar(target);
