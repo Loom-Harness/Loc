@@ -201,7 +201,11 @@ export type PostFreezeConstruct =
    *  function, `create` or enum value called by a grammar keyword or a
    *  contract verb (`operation find()`, `enum E { import }`).  Only the live
    *  targets are checked to spell them. */
-  | "name:keyword@member";
+  | "name:keyword@member"
+  /** `mask unless` on a folded projection's column: the projection's rows are
+   *  redacted where they leave (`projectionRowMasks`,
+   *  `src/ir/plan/mask-points.ts`). */
+  | "mask:projectionRow@projection";
 
 /** Every post-freeze construct, in a stable order. */
 export const POST_FREEZE_CONSTRUCTS: readonly PostFreezeConstruct[] = [
@@ -248,6 +252,7 @@ export const POST_FREEZE_CONSTRUCTS: readonly PostFreezeConstruct[] = [
   "key:ignoringTenant@unique",
   "param:inputOnly@create",
   "name:keyword@member",
+  "mask:projectionRow@projection",
 ];
 
 /** Pack primitive-template ids a post-freeze primitive adds.  A frozen pack

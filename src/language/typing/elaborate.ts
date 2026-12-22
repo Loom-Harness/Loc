@@ -223,6 +223,17 @@ function isFrameBanner(lit: AstNode): boolean {
   );
 }
 
+/** A paged repository read's `page: { offset, limit }` argument
+ *  (`Orders.all(Recent, page: { offset: 0, limit: 100 })`). */
+function isPageArg(lit: AstNode, names: readonly string[]): boolean {
+  const arg = lit.$container;
+  return (
+    arg?.$type === "CallArg" &&
+    (arg as { name?: string }).name === "page" &&
+    names.every((n) => n === "offset" || n === "limit")
+  );
+}
+
 // ---------------------------------------------------------------------------
 // Scope model (design §D4): one persistent chain, built by the walk.
 // ---------------------------------------------------------------------------
@@ -946,6 +957,8 @@ export class Elaborator {
       for (const f of e.fields) fields[f.name] = this.synth(f.value, scope);
       // A frame's `banner: { start: …, end: … }` is a fixed record of slots.
       if (isFrameBanner(e)) return Ty.record({ of: "fields", name: "banner", fields });
+      if (isPageArg(e, Object.keys(fields)))
+        return Ty.record({ of: "fields", name: "page", fields });
       return Ty.unknown("no-rule");
     }
     if (isBuilderCall(e)) return this.synthBuilder(e, scope);

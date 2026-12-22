@@ -61,7 +61,7 @@ wider — these are the productions in `src/language/ddd.langium` today.
 | `state` | Block of reactive local fields, in a `page`, `component` or `store` (§6). |
 | `derived` | Named computed binding over params / state / other deriveds — `derived label: string = …`. |
 | `action` | Named, typed effect handler — the only place a body may write state or call a mutation (§8). |
-| `api` / `channel` / `on` / `function` | `ui`-level members: a handle on a system `api`, a realtime `channel` subscription, its `on <chan>.<Event>(e) { … }` handler, and an `extern` frontend function. |
+| `api` / `on` / `function` | `ui`-level members: a handle on a system `api`, an `on <Context>.<Event>(e) { … }` live-event handler, and an `extern` frontend function. |
 
 `scaffold` is **not** a keyword.  It is a macro applied through the universal
 `has` clause (`ui WebApp has scaffold(aggregates: [Order]) { … }`) — see §10
@@ -81,10 +81,9 @@ via override-by-name / unfold — see
 
 **Soft keywords inside their parent block:** `framework` and `persist` (inside `ui` / `store`) — all still usable as ordinary identifiers elsewhere.
 
-**Channel subscription (channels.md Part I):** two further `ui` members —
-`channel <name>: <Ctx>.<Channel>` subscribes the UI to a context's
-`delivery: broadcast` channel, and `on <name>.<Event>(e) { … }` runs a
-handler as the event arrives.  A handler body admits two actions
+**Live events (channels.md Part I):** a `ui` member
+`on <Context>.<Event>(e) { … }` runs a handler as a published event arrives;
+the event is carried by a `delivery: broadcast` channel.  A handler body admits two actions
 (anything else is `loom.ui-handler-statement-unknown`):
 
 - `toast(<expr>)` — show the arriving event as a message notification.
@@ -111,8 +110,7 @@ each `refetch` emits `qc.invalidateQueries` against the frontend's query
 client (react-/vue-/svelte-query alike).
 
 ```ddd
-channel Orders: Fulfillment.Lifecycle
-on Orders.OrderShipped(e) {
+on Fulfillment.OrderShipped(e) {
   toast("Order " + e.order.id + " shipped")
   refetch(Order)
 }

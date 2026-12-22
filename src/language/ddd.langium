@@ -842,16 +842,13 @@ ConnectionSource:
 UiApiParam:
     'api' name=ID ':' apiRef=[Api:ID];
 
-// ---- channel subscription (ui surface) --------------------------
+// ---- removed: the ui channel parameter --------------------------------
 //
-//   channel Orders: Sales.Lifecycle
-//
-// Subscribes this UI to a context's `delivery: broadcast` channel.
-// The wire format (SSE vs WebSocket) is an infra fact derived from
-// the frontend's platform — never stated here; the scope provider
-// resolves `channel` within the named context.
+// A ui listens to published events directly (`on Sales.OrderPlaced(e)`).
+// The old `channel Orders: Sales.Lifecycle` member still parses, so
+// `loom.removed-ui-channel` can name the replacement.
 UiChannelParam:
-    'channel' name=ID ':' context=[BoundedContext:ID] '.' channel=[Channel:ID];
+    'channel' name=ID ':' context=LooseName '.' channel=LooseName;
 
 // Frontend logic escape hatch:
 //
@@ -872,12 +869,13 @@ UiFunction:
 //
 //   on Orders.OrderShipped(e) { toast("Order " + e.order + " shipped") }
 //
-// Renders the event itself (toast / feed / badge) when it arrives on
-// the subscribed channel's realtime wire.  Restricts the body to
+// `Orders` is a bounded context and `OrderShipped` one of its `published`
+// events.  The handler renders the event as it arrives on the realtime
+// wire.  Restricts the body to
 // `toast(<expr>)` calls (validator rule `loom.ui-handler-statement-unknown`).
 // A live READ needs no marker — an ordinary cached query auto-freshens.
 UiNotification:
-    'on' param=[UiChannelParam:ID] '.' event=[EventDecl:ID]
+    'on' context=[BoundedContext:ID] '.' event=[EventDecl:ID]
         '(' bind=ID ')' '{' body+=AssignOrCallStmt* '}';
 
 // ---- page ---------------------------------------------------------------
