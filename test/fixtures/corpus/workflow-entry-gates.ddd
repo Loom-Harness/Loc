@@ -106,6 +106,10 @@ system WorkflowEntryGates {
     let gone = api.drafts.create({ label: "drop" })
     api.dropDraft.run({ id: gone.id })
     expect(api.drafts.getById(gone)).toThrow(404)
+    let plain = api.drafts.create({ label: "plain" })
+    api.drafts.destroy(plain)
+    expect(api.drafts.all().total).toBe(1)
+    expect(api.ledgers.all().total).toBe(1)
   }
 
   test e2e "a command workflow refuses whom the read policy refuses" against d {
@@ -114,6 +118,9 @@ system WorkflowEntryGates {
     expect(api.pokeVault.run({ id: v.id })).toThrow(403)
     // The gate runs before the load, so a missing id answers the same.
     expect(api.pokeVault.run({ id: "00000000-0000-4000-8000-0000000000d1" })).toThrow(403)
+    // The derived read and write refuse the same caller.
+    expect(api.vaults.all()).toThrow(403)
+    expect(api.vaults.touch(v, {})).toThrow(403)
   }
 
   test e2e "a reactor remove is judged as the system principal" against d {
@@ -122,6 +129,9 @@ system WorkflowEntryGates {
     expect(api.tickets.destroy(t)).toThrow(403)
     api.tickets.close(t, {})
     expect(api.tickets.getById(t)).toThrow(404)
+    expect(api.tickets.all().total).toBe(0)
+    expect(api.sweep.instances().count()).toBe(1)
+    api.sweep.instance(t)
   }
 
   api DeskApi has routes(of: Ops)

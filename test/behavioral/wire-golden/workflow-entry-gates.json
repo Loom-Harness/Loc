@@ -120,7 +120,7 @@
     {
       "seq": 10,
       "method": "POST",
-      "path": "/api/vaults",
+      "path": "/api/drafts",
       "status": 201,
       "body": {
         "id": "<volatile:key>"
@@ -128,6 +128,60 @@
     },
     {
       "seq": 11,
+      "method": "DELETE",
+      "path": "/api/drafts/{id}",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 12,
+      "method": "GET",
+      "path": "/api/drafts",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "id": "<volatile:key>",
+            "label": "keep",
+            "rowVersion": 1
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 13,
+      "method": "GET",
+      "path": "/api/ledgers",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "id": "<volatile:key>",
+            "label": "L",
+            "rowVersion": 1
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 14,
+      "method": "POST",
+      "path": "/api/vaults",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 15,
       "method": "GET",
       "path": "/api/vaults/{id}",
       "status": 403,
@@ -141,7 +195,7 @@
       }
     },
     {
-      "seq": 12,
+      "seq": 16,
       "method": "POST",
       "path": "/api/workflows/poke_vault",
       "status": 403,
@@ -155,7 +209,7 @@
       }
     },
     {
-      "seq": 13,
+      "seq": 17,
       "method": "POST",
       "path": "/api/workflows/poke_vault",
       "status": 403,
@@ -169,7 +223,35 @@
       }
     },
     {
-      "seq": 14,
+      "seq": 18,
+      "method": "GET",
+      "path": "/api/vaults",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/vaults",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 19,
+      "method": "POST",
+      "path": "/api/vaults/{id}/touch",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/vaults/{id}/touch",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 20,
       "method": "POST",
       "path": "/api/tickets",
       "status": 201,
@@ -178,7 +260,7 @@
       }
     },
     {
-      "seq": 15,
+      "seq": 21,
       "method": "DELETE",
       "path": "/api/tickets/{id}",
       "status": 403,
@@ -192,14 +274,14 @@
       }
     },
     {
-      "seq": 16,
+      "seq": 22,
       "method": "POST",
       "path": "/api/tickets/{id}/close",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 17,
+      "seq": 23,
       "method": "GET",
       "path": "/api/tickets/{id}",
       "status": 404,
@@ -216,7 +298,40 @@
       }
     },
     {
-      "seq": 18,
+      "seq": 24,
+      "method": "GET",
+      "path": "/api/tickets",
+      "status": 200,
+      "body": {
+        "items": [],
+        "page": 1,
+        "pageSize": 20,
+        "total": 0,
+        "totalPages": 0
+      }
+    },
+    {
+      "seq": 25,
+      "method": "GET",
+      "path": "/api/workflows/sweep/instances",
+      "status": 200,
+      "body": [
+        {
+          "ticketId": "<volatile:key>"
+        }
+      ]
+    },
+    {
+      "seq": 26,
+      "method": "GET",
+      "path": "/api/workflows/sweep/instances/{id}",
+      "status": 200,
+      "body": {
+        "ticketId": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 27,
       "method": "PATCH",
       "path": "/api/ledgers",
       "status": 405,
@@ -230,7 +345,7 @@
       }
     },
     {
-      "seq": 19,
+      "seq": 28,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -244,7 +359,7 @@
       }
     },
     {
-      "seq": 20,
+      "seq": 29,
       "method": "POST",
       "path": "/api/ledgers",
       "status": 400,
@@ -258,7 +373,21 @@
       }
     },
     {
-      "seq": 21,
+      "seq": 30,
+      "method": "GET",
+      "path": "/api/workflows/sweep/instances/{id}",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Sweep {id} not found",
+        "instance": "/api/workflows/sweep/instances/{id}",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 31,
       "method": "GET",
       "path": "/api/auth/me",
       "status": 401,
@@ -272,7 +401,7 @@
       }
     },
     {
-      "seq": 22,
+      "seq": 32,
       "method": "POST",
       "path": "/api/tickets/{id}/close",
       "status": 404,
@@ -289,7 +418,7 @@
       }
     },
     {
-      "seq": 23,
+      "seq": 33,
       "method": "POST",
       "path": "/api/tickets/{id}/close",
       "status": 404,
@@ -306,7 +435,7 @@
       }
     },
     {
-      "seq": 24,
+      "seq": 34,
       "method": "POST",
       "path": "/api/tickets/{id}/close",
       "status": 404,
@@ -319,6 +448,296 @@
         },
         "status": 404,
         "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 35,
+      "method": "POST",
+      "path": "/api/ledgers",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 36,
+      "method": "POST",
+      "path": "/api/ledgers",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 37,
+      "method": "DELETE",
+      "path": "/api/ledgers/{id}",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for DELETE /api/ledgers/{id}",
+        "instance": "/api/ledgers/{id}",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 38,
+      "method": "DELETE",
+      "path": "/api/ledgers/{id}",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/ledgers/{id}",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 39,
+      "method": "DELETE",
+      "path": "/api/ledgers/{id}",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/ledgers/{id}",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 40,
+      "method": "POST",
+      "path": "/api/drafts",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 41,
+      "method": "DELETE",
+      "path": "/api/drafts/{id}",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for DELETE /api/drafts/{id}",
+        "instance": "/api/drafts/{id}",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 42,
+      "method": "DELETE",
+      "path": "/api/drafts/{id}",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/drafts/{id}",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 43,
+      "method": "DELETE",
+      "path": "/api/drafts/{id}",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 44,
+      "method": "POST",
+      "path": "/api/tickets",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 45,
+      "method": "DELETE",
+      "path": "/api/tickets/{id}",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for DELETE /api/tickets/{id}",
+        "instance": "/api/tickets/{id}",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 46,
+      "method": "DELETE",
+      "path": "/api/tickets/{id}",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/tickets/{id}",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 47,
+      "method": "DELETE",
+      "path": "/api/tickets/{id}",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/tickets/{id}",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 48,
+      "method": "POST",
+      "path": "/api/vaults",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 49,
+      "method": "GET",
+      "path": "/api/vaults/{id}",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/vaults/{id}",
+        "instance": "/api/vaults/{id}",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 50,
+      "method": "GET",
+      "path": "/api/vaults/{id}",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/vaults/{id}",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 51,
+      "method": "GET",
+      "path": "/api/vaults/{id}",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/vaults/{id}",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 52,
+      "method": "GET",
+      "path": "/api/vaults",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/vaults",
+        "instance": "/api/vaults",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 53,
+      "method": "GET",
+      "path": "/api/vaults",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/vaults",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 54,
+      "method": "GET",
+      "path": "/api/vaults",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/vaults",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 55,
+      "method": "POST",
+      "path": "/api/workflows/poke_vault",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for POST /api/workflows/poke_vault",
+        "instance": "/api/workflows/poke_vault",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 56,
+      "method": "POST",
+      "path": "/api/workflows/poke_vault",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/workflows/poke_vault",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 57,
+      "method": "POST",
+      "path": "/api/workflows/poke_vault",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/workflows/poke_vault",
+        "status": 403,
+        "title": "Forbidden",
         "type": "about:blank"
       }
     }

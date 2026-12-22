@@ -6554,10 +6554,6 @@ system S {
   // id-shaped state field: its event stream has no key, so it is refused even
   // though nothing consumes an event (the .NET / Java / Elixir ES emitters
   // need the key's id class).
-  // A `remove` is the aggregate's destroy; an aggregate with none has no delete.
-  "loom.workflow-remove-without-destroy": repoOnly(`    aggregate Basket { code: string }
-    workflow Drop { create(id: Basket id) { let b = Basket.get(id)  Basket.remove(b) } }
-   `),
   "loom.workflow-correlation-required": `
 system EsNoKey {
   subdomain S { context C {
@@ -6722,6 +6718,10 @@ system S {
         let c = Claim.create(reference: reference)
       }
     }`),
+  // A `remove` is the aggregate's destroy; an aggregate with none has no delete.
+  "loom.workflow-remove-without-destroy": repoOnly(`    aggregate Basket { code: string }
+    workflow Drop { create(id: Basket id) { let b = Basket.get(id)  Basket.remove(b) } }
+   `),
   // An `eventSourced` workflow's create may only `emit` — no state for a
   // result to read, and the event-sourced route has no result path.
   "loom.workflow-return-event-sourced": workflowResult(

@@ -6,6 +6,7 @@
 // declares, so a backend that moves onto the fact publishes the same set it
 // did before.
 
+import { callGates } from "../../../src/ir/plan/gate-ladder.js";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -55,12 +56,16 @@ describe("workflowRouteErrorStatuses", () => {
               ? opUnionResponses(result.type.variants, ctx)
               : undefined;
           if (split && split.errorStatuses.length > 0) withArms++;
+          // A gated `remove` in the body answers 403 like a `requires` does.
+          const gatedRemove = wf.statements.some(
+            (st) => st.kind === "repo-delete" && callGates(st, ctx, "in-process").length > 0,
+          );
           if (workflowReachesDelete(wf, [ctx])) reachDelete++;
           const expected = [
             ...new Set([
               ...errorStatuses(
                 "workflow",
-                workflowIsGuarded(wf),
+                workflowIsGuarded(wf) || gatedRemove,
                 wireStatusResolver(ctx.structuralErrorStatuses),
                 { readsAggregate: workflowCanAnswerNotFound(wf, ctx) },
               ),

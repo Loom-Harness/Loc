@@ -5,5 +5,119 @@
   "backends": [
     "node"
   ],
-  "note": "the frozen backends render no destroy gate on a workflow remove"
+  "note": "the frozen backends render no destroy gate on a workflow remove",
+  "authzLadder": {
+    "//": [
+      "The derived delete of each aggregate and the read of the read-gated one, driven by the authenticated `visitor`.",
+      "`agent` holds the Draft gate alone; nobody the harness drives is a manager or the system principal."
+    ],
+    "seed": {
+      "path": "/api/ledgers",
+      "body": {
+        "label": "ladder"
+      }
+    },
+    "gated": [
+      {
+        "label": "delete Ledger \u2014 managers only",
+        "method": "DELETE",
+        "path": "/api/ledgers/{id}",
+        "arms": {
+          "anonymous": 401,
+          "unauthorized": 403,
+          "authorized": 403
+        },
+        "seed": {
+          "path": "/api/ledgers",
+          "body": {
+            "label": "ladder"
+          }
+        }
+      },
+      {
+        "label": "delete Draft \u2014 agents",
+        "method": "DELETE",
+        "path": "/api/drafts/{id}",
+        "arms": {
+          "anonymous": 401,
+          "unauthorized": 403,
+          "authorized": 204
+        },
+        "seed": {
+          "path": "/api/drafts",
+          "body": {
+            "label": "ladder"
+          }
+        }
+      },
+      {
+        "label": "delete Ticket \u2014 the system principal only",
+        "method": "DELETE",
+        "path": "/api/tickets/{id}",
+        "arms": {
+          "anonymous": 401,
+          "unauthorized": 403,
+          "authorized": 403
+        },
+        "seed": {
+          "path": "/api/tickets",
+          "body": {
+            "label": "ladder"
+          }
+        }
+      },
+      {
+        "label": "by-id read of the read-gated Vault",
+        "method": "GET",
+        "path": "/api/vaults/{id}",
+        "arms": {
+          "anonymous": 401,
+          "unauthorized": 403,
+          "authorized": 403
+        },
+        "seed": {
+          "path": "/api/vaults",
+          "body": {
+            "code": "ladder"
+          }
+        }
+      },
+      {
+        "label": "list read of the read-gated Vault",
+        "method": "GET",
+        "path": "/api/vaults",
+        "arms": {
+          "anonymous": 401,
+          "unauthorized": 403,
+          "authorized": 403
+        }
+      },
+      {
+        "label": "command workflow over the read-gated Vault, missing id",
+        "method": "POST",
+        "path": "/api/workflows/poke_vault",
+        "arms": {
+          "anonymous": 401,
+          "unauthorized": 403,
+          "authorized": 403
+        },
+        "body": {
+          "id": "00000000-0000-4000-8000-0000000000d3"
+        }
+      }
+    ],
+    "arms": {
+      "anonymous": 401,
+      "unauthorized": 403,
+      "authorized": 200
+    }
+  },
+  "apiCaller": {
+    "//": "The command workflows the fixture runs; the not-lifted workflow-route class.",
+    "unattributed": [
+      "api.dropDraft.run (no such aggregate)",
+      "api.pokeVault.run (no such aggregate)",
+      "api.purgeLedger.run (no such aggregate)"
+    ]
+  }
 }
