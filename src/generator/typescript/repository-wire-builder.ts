@@ -52,7 +52,7 @@ export function toWireMaskedMethod(agg: AggregateIR, payloads: readonly PayloadI
  *  `target`, descending into each contained part (an element of a collection,
  *  or a single containment when present).  `toWire` builds fresh objects, so
  *  the redaction mutates them in place. */
-function redactWire(
+export function redactWire(
   plan: WireMaskPlan,
   target: string,
   indent: string,

@@ -10,6 +10,8 @@ import type { MessageEntry } from "./_shared.js";
 export const segments = ["removed"] as const;
 
 export const messages = {
+  "loom.removed-ui-channel": (p: { name: unknown; ctx: unknown }) =>
+    `a ui has no \`channel\` parameter: it listens to published events directly. Delete \`channel ${p.name}: …\` and write each handler as \`on ${p.ctx}.<Event>(e) { … }\`.`,
   "loom.removed-as-tenant": () =>
     "`as tenant o { … }` is spelled `with organizationContext.org = o.tenantId { … }` " +
     "(`o.id` for a registry row).",

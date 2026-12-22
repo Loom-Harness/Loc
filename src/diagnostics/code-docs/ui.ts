@@ -24,6 +24,8 @@ export const anchors: Readonly<Record<string, string>> = {
   "loom.link-navlink-target": "15-ui-pages-structure.md#frames",
   "loom.link-navlink-params": "15-ui-pages-structure.md#frames",
   "loom.link-navlink-label": "15-ui-pages-structure.md#frames",
+  "loom.ui-listener-internal-event": "15-ui-pages-structure.md#live-events--on-contextevent",
+  "loom.ui-listener-uncarried": "15-ui-pages-structure.md#live-events--on-contextevent",
   "loom.ui-event-single-replica": "../channels.md#browser-listeners-across-replicas",
   // --- src/language/validators/statements.ts (M-T9.56 drain) ---------------
   "loom.component-unknown-arg": "15-ui-pages-structure.md#component--reusable-region-tree",
@@ -39,7 +41,6 @@ export const anchors: Readonly<Record<string, string>> = {
   "loom.ui-page-duplicate": "15-ui-pages-structure.md#page--route-title-body",
   "loom.ui-api-param-duplicate": "15-ui-pages-structure.md#ui-block--deployable-binding",
   "loom.ui-api-unknown": "15-ui-pages-structure.md#ui-block--deployable-binding",
-  "loom.ui-param-duplicate": "15-ui-pages-structure.md#ui-block--deployable-binding",
   "loom.ui-function-duplicate": "15-ui-pages-structure.md#ui-block--deployable-binding",
   "loom.ui-api-aggregate-unknown": "15-ui-pages-structure.md#ui-block--deployable-binding",
   "loom.ui-api-operation-unknown": "15-ui-pages-structure.md#ui-block--deployable-binding",

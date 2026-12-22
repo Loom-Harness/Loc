@@ -218,7 +218,6 @@ export function validateUiBodies(loom: EnrichedLoomModel, diags: LoomDiagnostic[
         );
       const handles = new Set<string>([
         ...ui.apiParams.map((p) => p.name),
-        ...(ui.channelParams ?? []).map((p) => p.name),
         ...aggNames,
         ...workflowNames,
         // An api declaration heads a page's operation call; `loom.api-call-*`

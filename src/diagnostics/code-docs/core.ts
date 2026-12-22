@@ -30,6 +30,7 @@ export const anchors: Readonly<Record<string, string>> = {
   "loom.duplicate-derived": "07-invariants-derived-functions.md#reserved-display-and-inspect",
 
   // --- src/ir/validate/checks/backend-syntax-checks.ts --------------------
+  "loom.unknown-method": "05-expressions.md#member-access--calls",
   "loom.unknown-name": "05-expressions.md#member-access--calls",
   "loom.unknown-user-claim": "05-expressions.md#member-access--calls",
   "loom.unknown-primitive-member": "05-expressions.md#member-access--calls",

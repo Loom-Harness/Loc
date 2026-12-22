@@ -33,6 +33,7 @@
 // ---------------------------------------------------------------------------
 
 import { diagMessage } from "../../../diagnostics/messages.js";
+import { nearestName } from "../../../util/edit-distance.js";
 import {
   allContexts,
   type EnrichedLoomModel,
@@ -40,6 +41,7 @@ import {
   type TypeIR,
 } from "../../types/loom-ir.js";
 import { forEachModelExpr } from "../../util/model-exprs.js";
+import { walkWorkflowStmtsDeep } from "../../util/walk.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 
 /** The synthetic `currentUser` shape. Its members are `user {}` claims, which
@@ -123,7 +125,76 @@ function shapeNameOf(t: TypeIR): string | undefined {
   }
 }
 
+/** The callable names per shape — what a `recv.name(…)` may resolve to.  A
+ *  field is deliberately absent: calling one is as invented as calling an
+ *  unknown name. */
+function buildMethodIndex(loom: EnrichedLoomModel): ShapeIndex {
+  const index: ShapeIndex = new Map();
+  for (const vo of loom.rootValueObjects) add(index, vo.name, names(vo.functions));
+  for (const ctx of allContexts(loom)) {
+    for (const agg of ctx.aggregates) {
+      add(index, agg.name, [
+        ...names(agg.functions),
+        ...names(agg.operations),
+        ...names(agg.creates),
+        ...names(agg.destroys),
+      ]);
+      for (const part of agg.parts) add(index, part.name, names(part.functions));
+    }
+    for (const vo of ctx.valueObjects) add(index, vo.name, names(vo.functions));
+    for (const ev of ctx.events) add(index, ev.name, []);
+    for (const p of ctx.payloads) add(index, p.name, []);
+  }
+  return index;
+}
+
+/** Refuse a method call on a named shape that declares no such method.  Without
+ *  it the invented name reaches the generated code as a call to a method that
+ *  does not exist. */
+function validateMethodResolution(loom: EnrichedLoomModel, diags: LoomDiagnostic[]): void {
+  const index = buildMethodIndex(loom);
+  const seen = new Set<string>();
+  const report = (shape: string, member: string, source: string): void => {
+    const methods = index.get(shape);
+    if (!methods || methods.has(member)) return;
+    const key = `${source}\u0000${shape}\u0000${member}`;
+    if (seen.has(key)) return;
+    seen.add(key);
+    const known = [...methods].sort();
+    diags.push({
+      severity: "error",
+      code: "loom.unknown-method",
+      message: diagMessage("loom.unknown-method", {
+        member,
+        shape,
+        known: known.join(", "),
+        suggestion: nearestName(member, known),
+      }),
+      source,
+    });
+  };
+  forEachModelExpr(loom, ({ expr, source }) => {
+    if (expr.kind !== "method-call") return;
+    if (expr.isCollectionOp || expr.isIntrinsicMatcher) return;
+    const shape = shapeNameOf(expr.receiverType);
+    if (!shape || shape === USER_SHAPE_NAME) return;
+    report(shape, expr.member, source);
+  });
+  // A handler's `n.op(…)` statement is an `op-call` node, not a method-call
+  // expression.  (A workflow's op-calls are `loom.workflow-unknown-operation`.)
+  for (const ctx of allContexts(loom)) {
+    for (const h of [...ctx.commandHandlers, ...ctx.queryHandlers]) {
+      for (const top of h.statements) {
+        walkWorkflowStmtsDeep(top, (st) => {
+          if (st.kind === "op-call") report(st.aggName, st.op, `${ctx.name}/${h.name}`);
+        });
+      }
+    }
+  }
+}
+
 export function validateMemberResolution(loom: EnrichedLoomModel, diags: LoomDiagnostic[]): void {
+  validateMethodResolution(loom, diags);
   const index = buildShapeIndex(loom);
   const seen = new Set<string>();
   // A `test e2e` body reads RESPONSE fields through the generated client;

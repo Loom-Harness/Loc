@@ -211,7 +211,7 @@ export function boundNames(stripped: string): Set<string> {
     /\b(?:const|let|var|function|class|interface|type|enum|namespace)\s+(\w+)/g,
   ))
     add(m[1]);
-  for (const m of stripped.matchAll(/export\s*\{([^}]*)\}/g))
+  for (const m of stripped.matchAll(/export\s*(?:type\s+)?\{([^}]*)\}/g))
     for (const part of (m[1] as string).split(","))
       add(
         part
