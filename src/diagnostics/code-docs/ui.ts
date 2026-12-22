@@ -24,6 +24,7 @@ export const anchors: Readonly<Record<string, string>> = {
   "loom.link-navlink-target": "15-ui-pages-structure.md#frames",
   "loom.link-navlink-params": "15-ui-pages-structure.md#frames",
   "loom.link-navlink-label": "15-ui-pages-structure.md#frames",
+  "loom.ui-listener-row-ruled-field": "15-ui-pages-structure.md#live-events--on-contextevent",
   "loom.ui-listener-internal-event": "15-ui-pages-structure.md#live-events--on-contextevent",
   "loom.ui-listener-uncarried": "15-ui-pages-structure.md#live-events--on-contextevent",
   "loom.ui-event-single-replica": "../channels.md#browser-listeners-across-replicas",

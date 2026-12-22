@@ -119,18 +119,21 @@ const RULE_KINDS: readonly RuleKind[] = [
  *  drives the support person, the member and the clerk.  Eighteen are
  *  registry-founded's: its membership's gates, for the reasons
  *  tenant-membership's are; its `test e2e` drives the founding both with and
- *  without an owner.  Three are workflow-instance-tenancy's registry reads:
- *  its `Org` has no create, so the planner has no row to seed.  Two are
- *  workflow-entry-gates': its `Draft` delete gate compares a row field, which
- *  the planner does not evaluate, and it counts on the derived DELETE and on
- *  the workflow that removes a `Draft`; that fixture's `test e2e` drives
- *  both.  A membership that names no `founderRole:` gives the gate no way to
- *  seat a member in an org it creates, so there every probe needing a member
- *  is reported "no invite route": tenant-membership, support-cause and
- *  effective-permissions add twenty-nine that way, and registry-founded, which
- *  names one, gives six back.  The member model of the exit proof
- *  (`member-model.ts`) is where those gates are driven. */
-const NOT_PROBED_CEILING = 473;
+ *  without an owner.  Two are workflow-entry-gates': its `Draft` delete gate
+ *  compares a row field, which the planner does not evaluate, and it counts on
+ *  the derived DELETE and on the workflow that removes a `Draft`; that
+ *  fixture's `test e2e` drives both.  A membership that names no `founderRole:`
+ *  gives the gate no way to seat a member in an org it creates, so there every
+ *  probe needing a member is reported "no invite route": tenant-membership,
+ *  support-cause and effective-permissions add twenty-nine that way, and
+ *  registry-founded, which names one, gives six back.  The member model of the
+ *  exit proof (`member-model.ts`) is where those gates are driven.  Four are
+ *  builtin-records-ungated's: the by-id, retry and discard gates of a
+ *  `DeadLetter` and an `AuditEntry`, whose rows no request creates; its ladder
+ *  refuses a caller on each.  Three are
+ *  workflow-instance-tenancy's registry reads: its `Org` has no create, so the
+ *  planner has no row to seed. */
+const NOT_PROBED_CEILING = 477;
 
 describe("probe decision tables", () => {
   it("decide every entry kind, gate rung, mask point and row-scope route", () => {

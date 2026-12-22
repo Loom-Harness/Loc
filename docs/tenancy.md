@@ -18,7 +18,7 @@ Design record: [`proposals/multi-tenancy-design-note.md`](https://github.com/Loo
 [D-TENANCY-FLAT](decisions/D-TENANCY-FLAT.md).
 
 > **Target (coming).** The rest of this page describes the compiler as it is. The destination, with its status column, is [`target-language.md`](target-language.md) section 8:
-> - A system may declare several tenancies; a context names the one it joins (`has multitenancy(Labs)`), and a deployable serves one tenancy.
+> - A system may declare several tenancies; a context names the one it joins (`has multitenancy(Lab)`, the registry's name), and a deployable serves one tenancy.
 > - One word, tenant: the operating tenant is `currentTenant` (`with currentTenant = x { … }`), the switch header `x-tenant-context`, the caller field `operatingTenant`, and a test names its tenant with `in { tenant: … }`.
 > - The sharing macro is `has sharing` / `has sharing(partners: Partner)`.
 
@@ -80,6 +80,7 @@ system Billder {
   `loom.tenancy-claim-disagreement`. A system whose deployables all use a
   header or path source has no claim; `tenantOwned` then stamps
   `organizationContext.org`.
+- **`has multitenancy(<Registry>)`** — names the tenancy the context joins, bare (`Org`) or qualified by its subdomain (`Core.Org`); with one tenancy it says what `has multitenancy` says. A name that is no tenancy's registry is `loom.tenancy-join-unknown`.
 - **`context X has multitenancy`** — makes the context tenant data: it applies
   `is tenantOwned` to every aggregate and every event the context declares, so
   each aggregate gains the `tenantId` field, its stamp and the tenant floor, and

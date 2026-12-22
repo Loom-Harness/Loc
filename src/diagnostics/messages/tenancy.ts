@@ -277,6 +277,8 @@ export const messages = {
   // ----------------------------------------------------------------------
   // src/language/validators/tenancy.ts
   // ----------------------------------------------------------------------
+  "loom.tenancy-join-unknown": (p: { registry: unknown; known: unknown }) =>
+    `\`has multitenancy(${p.registry})\` names no tenancy of this system (registries: ${p.known}). Name the registry of a \`tenancy using <Registry>\` block, or write \`has multitenancy\`.`,
   "loom.tenancy-block-duplicate": (p: { name: unknown }) =>
     `subdomain '${p.name}' declares more than one \`tenancy using\` block.  A subdomain owns at most one ` +
     `tenancy: keep one block and move every entry into it.`,

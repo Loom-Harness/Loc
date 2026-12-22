@@ -76,11 +76,10 @@ const MAGIC_NAMES: ReadonlySet<string> = new Set([
   ...DURATION_UNITS,
 ]);
 
-// Executable domain expression containers we validate inside.  These only
-// ever nest under a domain declaration (aggregate / value object / entity
-// part / workflow), never under a `ui` or `test`, so requiring one as an
-// ancestor already excludes the allowlisted zones — SKIP_CONTAINERS is
-// belt-and-suspenders.
+// Executable domain expression containers we validate inside: the bodies of
+// domain declarations and unit / integration `test` blocks, whose names render
+// verbatim into a compiled test.  Requiring one as an ancestor excludes the
+// allowlisted zones — SKIP_CONTAINERS is belt-and-suspenders.
 const CHECKED_CONTAINERS: ReadonlySet<string> = new Set([
   "Operation",
   "Create",
@@ -92,6 +91,7 @@ const CHECKED_CONTAINERS: ReadonlySet<string> = new Set([
   "WorkflowCreateDecl",
   "OnDecl",
   "Apply",
+  "TestBlock",
 ]);
 
 // Zones where a bare identifier is intentionally unresolved (`test e2e`
