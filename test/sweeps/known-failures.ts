@@ -162,15 +162,6 @@ export const KNOWN_FAILURES: readonly KnownFailure[] = [
     cells: ["corpus/{event-org,mask-reads,multitenancy,projection-fold-statements}"],
   },
   {
-    issue: "#7934",
-    what: "an aggregated money column is read from a row typed `unknown`",
-    error: /host\/query-projections\.ts:\d+ TS2345 .*parameter of type 'Value'/,
-    cells: [
-      "corpus/{projection-agg-filters,projection-aggregation,projection-groupby}",
-      "corpus/projection-tph-source",
-    ],
-  },
-  {
     issue: "#7931",
     what: "a repository read types a `money` or `decimal` parameter as a string",
     error:

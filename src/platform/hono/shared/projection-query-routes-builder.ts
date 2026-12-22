@@ -796,8 +796,8 @@ function emitQueryProjectionRoute(
       `    qb.orderBy([${groupSql.map((g) => `{ [raw(${JSON.stringify(g)})]: "asc" }`).join(", ")}]);`,
     );
     const rowType = [
-      ...grouped.keys.map((k) => `${snake(k.field)}: unknown`),
-      ...grouped.aggregates.map((sel) => `${snake(sel.field)}: unknown`),
+      ...grouped.keys.map((k) => `${snake(k.field)}: ${groupKeyTs(k.type)}`),
+      ...grouped.aggregates.map((sel) => `${snake(sel.field)}: ${SQL_AGGREGATE_TS}`),
     ].join("; ");
     // `mapResults: false`.  MikroORM's default result mapping renames DB columns
     // back to ENTITY PROPERTY names, which silently rewrites any select alias
@@ -837,7 +837,7 @@ function emitQueryProjectionRoute(
       setup.push(`    if (!(${renderTsExpr(fromGate)})) qb.andWhere({ id: { $in: [] } });`);
     if (mikro.scoped)
       setup.push(`    await qb.applyFilters({${mikro.ignoring ? ` ${mikro.ignoring} ` : ""}});`);
-    const rowType = aggregates.map((sel) => `${snake(sel.field)}: unknown`).join("; ");
+    const rowType = aggregates.map((sel) => `${snake(sel.field)}: ${SQL_AGGREGATE_TS}`).join("; ");
     // `mapResults: false` — see the grouped branch above.
     const query = sourceQuery(setup, `qb.execute<{ ${rowType} }[]>("all", false)`);
     body.push(`    const [row] = await ${query};`);
@@ -1239,6 +1239,21 @@ function scopeCallFor(
   const call = drizzleScopeCall(agg, ctx, { ignoring: projectionBypass(p) });
   return call ? { call, fn: drizzleScopeFnName(agg) } : null;
 }
+
+/** What a numeric comes back as from a raw select: Postgres numbers it, or
+ *  spells it as text where a JS number could not hold it.  An aggregate over no
+ *  rows is NULL. */
+const SQL_NUMERIC_TS = "string | number";
+const SQL_AGGREGATE_TS = `${SQL_NUMERIC_TS} | null`;
+
+/** The type a grouping key is read as: a money key is given to `Decimal`, and
+ *  every other one is re-asserted where it is coerced (`coerceGroupKey`). */
+const groupKeyTs = (t: TypeIR): string =>
+  numericKindOf(t) !== "money"
+    ? "unknown"
+    : t.kind === "optional"
+      ? SQL_AGGREGATE_TS
+      : SQL_NUMERIC_TS;
 
 /** The SQL aggregate expression for one `select`, aliased column-qualified so it
  *  is unambiguous inside the QueryBuilder's own FROM alias. */
