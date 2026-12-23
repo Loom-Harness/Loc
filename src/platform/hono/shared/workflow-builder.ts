@@ -138,6 +138,11 @@ import {
   patchGateNeverRuns,
   patchGatePresenceArg,
 } from "../../../ir/plan/request-slot.js";
+import {
+  INSTANCE_NO_TENANT,
+  INSTANCE_UNKNOWN_TENANT,
+  workflowInstanceRowScope,
+} from "../../../ir/plan/route-scope.js";
 import { gateForAnyPrincipal } from "../../../ir/plan/row-scope.js";
 import type { SystemTables } from "../../../ir/plan/system-tables.js";
 import { namesBound } from "../../../ir/plan/workflow-names.js";
@@ -1651,10 +1656,12 @@ function emitWorkflowRoute(
   // The saga-row load / save run on the SAME handle the body's repositories do
   // (`tx` inside a transactional workflow), so the instance write commits or
   // rolls back with the aggregates it orchestrates.
+  const tenantArg = workflowInstanceRowScope(wf) ? ", __tenant" : "";
   const stateLoad = (handle: string, ind: string): string[] =>
     corrParam
       ? [
-          `${ind}const state = (await load${DOMAIN_NAMES.ts.type(wf.name)}(${handle}, ${corrParam.name})) ?? ${allocateLiteral(
+          ...(tenantArg ? [`${ind}const __tenant = ${instanceTenantExpr()};`] : []),
+          `${ind}const state = (await load${DOMAIN_NAMES.ts.type(wf.name)}(${handle}, ${corrParam.name}${tenantArg})) ?? ${allocateLiteral(
             wf,
             ctx,
             { keyExpr: corrParam.name },
@@ -2047,40 +2054,81 @@ function emitInstanceReaders(wf: WorkflowIR, usingMikro: boolean, database?: str
   // `onDatabase` before it reads.
   const param = database === undefined ? "db" : "__given";
   const swap = database === undefined ? [] : [`  const db = ${ownHandle(database, "__given")};`];
+  // The instance reads apply the tenant floor, the one a `tenantOwned` row
+  // read applies.  The row's org never leaves on the wire.
+  const scope = workflowInstanceRowScope(wf);
+  // The orgs whose rows the caller reads: their own, and no org when the
+  // header gate reads token permissions alone.  The two stored markers never
+  // match a caller's org claim.  The caller's org is the one their frame
+  // raises events in, as for the writes: the principal carries no
+  // `operatingOrg` unless something else in the system reads it.
+  const none = JSON.stringify(INSTANCE_NO_TENANT);
+  const unknown = JSON.stringify(INSTANCE_UNKNOWN_TENANT);
+  const own = instanceTenantExpr();
+  const orgLines = scope
+    ? [
+        // No principal, no read.
+        `  ${TS.requireCurrentUser}();`,
+        scope.tenantlessReadable
+          ? `  const __orgs = [${none}, ${own}].filter((o) => o !== ${unknown});`
+          : `  const __orgs = [${own}].filter((o) => o !== ${none} && o !== ${unknown});`,
+      ]
+    : [];
+  const wireRow = (row: string): string => {
+    const expr = rawRowWireExpr(row, instants);
+    return scope && !wf.eventSourced ? `{ ...${expr}, ${scope!.field}: undefined }` : expr;
+  };
   const list = wf.eventSourced
-    ? `  const rows = await ${helpers.loadAll}(db);`
+    ? `  const rows = await ${helpers.loadAll}(db${scope ? ", __orgs" : ""});`
     : usingMikro
-      ? `  const rows = await db.find(${rowClass}, {});`
-      : `  const rows = await db.select().from(${table});`;
-  const rowsExpr =
-    instants.length === 0 ? "rows" : `rows.map((r) => (${rawRowWireExpr("r", instants)}))`;
+      ? `  const rows = await db.find(${rowClass}, {${scope ? ` ${scope.field}: { $in: __orgs } ` : ""}});`
+      : `  const rows = await db.select().from(${table})${scope ? `.where(${TS.inArray}(${table}.${scope.field}, __orgs))` : ""};`;
+  const rowsExpr = wireRow("r") === "r" ? "rows" : `rows.map((r) => (${wireRow("r")}))`;
+  // A key can name the caller's own instance and a tenant-less one; their own
+  // is read.
   const one = wf.eventSourced
     ? [
-        `  const __stream = await ${helpers.load}(db, id);`,
+        ...(scope
+          ? [
+              `  let __stream: Events.DomainEvent[] = [];`,
+              `  for (const __org of [...__orgs].reverse()) {`,
+              `    __stream = await ${helpers.load}(db, id, __org);`,
+              `    if (__stream.length > 0) break;`,
+              `  }`,
+            ]
+          : [`  const __stream = await ${helpers.load}(db, id);`]),
         `  if (__stream.length === 0) return null;`,
         `  const row = ${helpers.fold}(id, __stream);`,
       ]
     : usingMikro
       ? [
-          `  const row = await db.findOne(${rowClass}, { ${corr}: id });`,
+          scope
+            ? `  const [row] = await db.find(${rowClass}, { ${corr}: id, ${scope.field}: { $in: __orgs } }, { orderBy: { ${scope.field}: "desc" }, limit: 1 });`
+            : `  const row = await db.findOne(${rowClass}, { ${corr}: id });`,
           `  if (!row) return null;`,
         ]
       : [
-          `  const rows = await db.select().from(${table}).where(eq(${table}.${corr}, id)).limit(1);`,
+          `  const rows = await db.select().from(${table}).where(${
+            scope
+              ? `${TS.and}(${TS.eq}(${table}.${corr}, id), ${TS.inArray}(${table}.${scope.field}, __orgs))).orderBy(${TS.desc}(${table}.${scope.field})`
+              : `eq(${table}.${corr}, id)`
+          }).limit(1);`,
           `  const row = rows[0];`,
           `  if (!row) return null;`,
         ];
   return [
     `export async function ${instancesReaderName(wf)}(${param}: ${db}): Promise<z.infer<typeof ${SCHEMA_NAMES.instanceListResponse(wf.name)}>> {`,
     ...swap,
+    ...orgLines,
     list,
     `  return ${rowsExpr} as unknown as z.infer<typeof ${SCHEMA_NAMES.instanceListResponse(wf.name)}>;`,
     `}`,
     ``,
     `export async function ${instanceReaderName(wf)}(${param}: ${db}, id: string): Promise<z.infer<typeof ${SCHEMA_NAMES.instanceResponse(wf.name)}> | null> {`,
     ...swap,
+    ...orgLines,
     ...one,
-    `  return ${rawRowWireExpr("row", instants)} as unknown as z.infer<typeof ${SCHEMA_NAMES.instanceResponse(wf.name)}>;`,
+    `  return ${wireRow("row")} as unknown as z.infer<typeof ${SCHEMA_NAMES.instanceResponse(wf.name)}>;`,
     `}`,
   ];
 }
@@ -2954,16 +3002,46 @@ function emitMikroOutboxMachinery(
   ];
 }
 
+/** How `loadX` / `saveX` address one instance row: by the correlation key, or
+ *  by (org, correlation key) when the rows are tenant-scoped. */
+function instanceKey(
+  wf: WorkflowIR,
+  table: string,
+): { param: string[]; where: string; mikro: string; target: string } {
+  const corr = wf.correlationField as string;
+  const scope = workflowInstanceRowScope(wf);
+  if (!scope) {
+    return {
+      param: [],
+      where: `eq(${table}.${corr}, key)`,
+      mikro: `{ ${corr}: key }`,
+      target: `${table}.${corr}`,
+    };
+  }
+  return {
+    param: [`  tenant: string,`],
+    where: `${TS.and}(${TS.eq}(${table}.${corr}, key), ${TS.eq}(${table}.${scope.field}, tenant))`,
+    mikro: `{ ${corr}: key, ${scope.field}: tenant }`,
+    target: `[${table}.${scope.field}, ${table}.${corr}]`,
+  };
+}
+
+/** The org a body starts or continues an instance in: the dispatching
+ *  frame's, the request's for a command and the event's for a trigger. */
+function instanceTenantExpr(): string {
+  return `${TS.currentEventOrigin}()?.tenant ?? ${JSON.stringify(INSTANCE_NO_TENANT)}`;
+}
+
 /** `loadX` / `saveX` for a workflow's persisted correlation row, plus the row
  *  type.  `loadX` reads by the correlation column; `saveX` upserts on it.
  *  Keyed off the Drizzle table the schema emitter produces (PR #991). */
 function emitWorkflowStateHelpers(wf: WorkflowIR, usingMikro = false): string[] {
   const T = DOMAIN_NAMES.ts.type(wf.name);
   const table = `schema.${DOMAIN_NAMES.ts.stem(plural(wf.name))}`;
-  const corr = wf.correlationField as string;
   const dbType = wfDbType(usingMikro);
   const codec = stateNumericFields(wf);
   if (codec.length > 0) return emitCodecStateHelpers(wf, codec, usingMikro);
+  const key = instanceKey(wf, table);
   if (usingMikro) {
     // MikroORM store: the correlation Row IS the state type; load reads by the
     // correlation PK (`findOne`), save upserts on it (`em.upsert`).
@@ -2973,8 +3051,9 @@ function emitWorkflowStateHelpers(wf: WorkflowIR, usingMikro = false): string[] 
       `async function load${T}(`,
       `  db: ${dbType},`,
       `  key: string,`,
+      ...key.param,
       `): Promise<${T}State | undefined> {`,
-      `  const row = await db.findOne(${rowClass}, { ${corr}: key });`,
+      `  const row = await db.findOne(${rowClass}, ${key.mikro});`,
       `  return row ?? undefined;`,
       `}`,
       `async function save${T}(db: ${dbType}, state: ${T}State): Promise<void> {`,
@@ -2987,12 +3066,13 @@ function emitWorkflowStateHelpers(wf: WorkflowIR, usingMikro = false): string[] 
     `async function load${T}(`,
     `  db: ${dbType},`,
     `  key: string,`,
+    ...key.param,
     `): Promise<${T}State | undefined> {`,
-    `  const rows = await db.select().from(${table}).where(eq(${table}.${corr}, key)).limit(1);`,
+    `  const rows = await db.select().from(${table}).where(${key.where}).limit(1);`,
     `  return rows[0];`,
     `}`,
     `async function save${T}(db: ${dbType}, state: ${T}State): Promise<void> {`,
-    `  await db.insert(${table}).values(state).onConflictDoUpdate({ target: ${table}.${corr}, set: state });`,
+    `  await db.insert(${table}).values(state).onConflictDoUpdate({ target: ${key.target}, set: state });`,
     `}`,
   ];
 }
@@ -3034,7 +3114,6 @@ function emitCodecStateHelpers(
 ): string[] {
   const T = DOMAIN_NAMES.ts.type(wf.name);
   const table = `schema.${DOMAIN_NAMES.ts.stem(plural(wf.name))}`;
-  const corr = wf.correlationField as string;
   const dbType = wfDbType(usingMikro);
   const rowType = usingMikro ? mikroWorkflowRowClass(wf) : `typeof ${table}.$inferInsert`;
   const domainType = (f: StateNumericField): string =>
@@ -3049,25 +3128,27 @@ function emitCodecStateHelpers(
       v,
       f.kind === "money" ? numericEncode(TS_NUMERIC, "money", "dto-map", v) : `String(${v})`,
     );
+  const key = instanceKey(wf, table);
   const omitted = codec.map((f) => JSON.stringify(f.name)).join(" | ");
   const loadEntries = codec.map((f) => `${f.name}: ${toDomain(f, `row.${f.name}`)}`).join(", ");
   const saveEntries = codec.map((f) => `${f.name}: ${toRow(f, `state.${f.name}`)}`).join(", ");
   const read = usingMikro
-    ? [`  const row = await db.findOne(${mikroWorkflowRowClass(wf)}, { ${corr}: key });`]
+    ? [`  const row = await db.findOne(${mikroWorkflowRowClass(wf)}, ${key.mikro});`]
     : [
-        `  const rows = await db.select().from(${table}).where(eq(${table}.${corr}, key)).limit(1);`,
+        `  const rows = await db.select().from(${table}).where(${key.where}).limit(1);`,
         `  const row = rows[0];`,
       ];
   const write = usingMikro
     ? [`  await db.upsert(${mikroWorkflowRowClass(wf)}, row);`]
     : [
-        `  await db.insert(${table}).values(row).onConflictDoUpdate({ target: ${table}.${corr}, set: row });`,
+        `  await db.insert(${table}).values(row).onConflictDoUpdate({ target: ${key.target}, set: row });`,
       ];
   return [
     `type ${T}State = Omit<${rowType}, ${omitted}> & { ${codec.map((f) => `${f.name}: ${domainType(f)}`).join("; ")} };`,
     `async function load${T}(`,
     `  db: ${dbType},`,
     `  key: string,`,
+    ...key.param,
     `): Promise<${T}State | undefined> {`,
     ...read,
     `  return row ? { ...row, ${loadEntries} } : undefined;`,
@@ -3095,6 +3176,9 @@ function allocateLiteral(
   for (const f of requiredStateFields(wf)) {
     parts.push(`${f.name}: ${defaultLiteralFor(f.type, ctx)}`);
   }
+  // `__tenant` is the org the load was keyed by.
+  const scope = workflowInstanceRowScope(wf);
+  if (scope) parts.push(`${scope.field}: __tenant`);
   return `{ ${parts.join(", ")} }`;
 }
 
@@ -3304,15 +3388,34 @@ function emitHandlerFn(
     out.push(
       `  const __key = ${renderOrderKey(workflowOrderKey(wf, correlation, paramName) as ListenerOrderKey, noParams)};`,
     );
+    const tenantArg = workflowInstanceRowScope(wf) ? ", __tenant" : "";
+    if (tenantArg) out.push(`  const __tenant = ${instanceTenantExpr()};`);
+    // A row stored before instances carried an org is never resumed
+    // (`INSTANCE_UNKNOWN_TENANT`); the event that would have continued it says
+    // so.
+    const unresumed = renderHonoStoreLogCall(
+      "instanceUnresumed",
+      `workflow: "${wf.name}", event_type: "${eventName}", key: __key`,
+    );
+    const legacy = `await load${T}(db, __key, ${JSON.stringify(INSTANCE_UNKNOWN_TENANT)})`;
     if (trigger === "create") {
       // Load-or-allocate: a starter creates the instance if its key is new.
-      out.push(`  const state = (await load${T}(db, __key)) ?? ${allocateLiteral(wf, ctx)};`);
+      if (tenantArg) {
+        out.push(`  const __found = await load${T}(db, __key${tenantArg});`);
+        out.push(`  if (!__found && (${legacy})) {`);
+        out.push(`    ${unresumed}`);
+        out.push(`  }`);
+        out.push(`  const state = __found ?? ${allocateLiteral(wf, ctx)};`);
+      } else {
+        out.push(`  const state = (await load${T}(db, __key)) ?? ${allocateLiteral(wf, ctx)};`);
+      }
     } else {
       // Route-to-existing, else drop + log: a continuation needs a started
       // instance.  `requestLog()` resolves the request-bound logger (the
       // dispatcher runs inside the request that emitted the event).
-      out.push(`  const state = await load${T}(db, __key);`);
+      out.push(`  const state = await load${T}(db, __key${tenantArg});`);
       out.push(`  if (!state) {`);
+      if (tenantArg) out.push(`    if (${legacy}) {`, `      ${unresumed}`, `    }`);
       out.push(
         `    ${renderHonoStoreLogCall("eventUnrouted", `workflow: "${wf.name}", event_type: "${eventName}", key: __key`)}`,
       );
@@ -3501,7 +3604,18 @@ function emitEventSourcedHandlerFn(
   out.push(
     `  const __key = ${renderOrderKey(workflowOrderKey(wf, correlation, paramName) as ListenerOrderKey, noParams)};`,
   );
-  out.push(`  const __stream = await ${helpers.load}(db, __key as string);`);
+  const tenantArg = workflowInstanceRowScope(wf) ? ", __tenant" : "";
+  if (tenantArg) out.push(`  const __tenant = ${instanceTenantExpr()};`);
+  out.push(`  const __stream = await ${helpers.load}(db, __key as string${tenantArg});`);
+  if (tenantArg) {
+    out.push(
+      `  if (__stream.length === 0 && (await ${helpers.hasUnscoped}(db, __key as string))) {`,
+    );
+    out.push(
+      `    ${renderHonoStoreLogCall("instanceUnresumed", `workflow: "${wf.name}", event_type: "${eventName}", key: __key`)}`,
+    );
+    out.push(`  }`);
+  }
   if (trigger === "on") {
     // A continuation needs a started saga — an empty stream means none exists.
     out.push(`  if (__stream.length === 0) {`);
@@ -3598,7 +3712,7 @@ function emitEventSourcedHandlerFn(
   // Append the workflow's OWN events (the ones it folds) to its stream,
   // gap-free; every emitted event (own + choreography) is then re-published.
   out.push(
-    `  await ${helpers.append}(db, __key as string, workflowEvents.filter((e) => ${helpers.foldedSet}.has(e.type)));`,
+    `  await ${helpers.append}(db, __key as string, workflowEvents.filter((e) => ${helpers.foldedSet}.has(e.type))${tenantArg});`,
   );
   out.push(
     `  workflowEvents.splice(0, workflowEvents.length, ...((await events.recordDurable?.(workflowEvents, db)) ?? workflowEvents));`,

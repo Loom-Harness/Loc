@@ -6,7 +6,7 @@
 // key filed under the wrong family.  A code with a brand-new first segment adds
 // that segment to the family it belongs with.
 
-import { didYouMean, type MessageEntry } from "./_shared.js";
+import { didYouMean, type MessageEntry, misfitBranch } from "./_shared.js";
 
 /** The code first-segments this family owns. */
 export const segments = [
@@ -22,9 +22,19 @@ export const segments = [
   "integration",
   "on",
   "shape",
+  "settle",
 ] as const;
 
 export const messages = {
+  "loom.settle-placement": (p: { test: unknown }) =>
+    `test '${p.test}': 'settle' and 'fail send' act on the running backends, so they belong to a ` +
+    `'test e2e' against a backend deployable.`,
+  "loom.settle-send-verb": (p: { verb: unknown }) =>
+    `'${p.verb} send' is not a test statement. A send is made to fail with 'fail send <Record>'.`,
+  "loom.settle-park-subject":
+    "'toPark()' asks whether a listener parked, so it is written 'expect(settle).toPark()' in a 'test e2e' block.",
+  "loom.settle-fail-send-unknown": (p: { record: unknown; known: unknown }) =>
+    `'fail send ${p.record}': no workflow sends '${p.record}', so nothing would fail. Sent records: ${p.known}.`,
   // src/ir/validate/checks/event-stream-checks.ts
   "loom.event-default-unstored": (p: { event: unknown; field: unknown }) =>
     `event '${p.event}' field '${p.field}' declares a default, and no event log holds '${p.event}': a default is what a stored payload lacking the field reads. Remove it.`,
@@ -69,8 +79,12 @@ export const messages = {
     `channelSource '${p.name}' binds channel '${p.chName}' (${p.delivery}/${p.retention}) to storage '${p.refName}' of type '${p.storageType}'. That combination is compatible but not yet provisioned by a shipped ${p.storageType} driver.${p.length} or pick a combo ${p.storageType} does ship (${p.length2}).`,
 
   // --- the M-T9.56 drain of `statements.ts` -------------------------------
-  "loom.emit-field-type": (p: { name: unknown; expected: unknown; actual: unknown }) =>
-    `Field '${p.name}' expects '${p.expected}' but got '${p.actual}'.`,
+  "loom.emit-field-type": (p: {
+    branch?: unknown;
+    name: unknown;
+    expected: unknown;
+    actual: unknown;
+  }) => `Field '${p.name}' expects '${p.expected}' but got '${p.actual}'.${misfitBranch(p.branch)}`,
   "loom.emit-field-missing": (p: { name: unknown }) => `Event field '${p.name}' not provided.`,
 
   // ----------------------------------------------------------------------

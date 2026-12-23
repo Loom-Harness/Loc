@@ -23,6 +23,7 @@ import {
   type StringLit,
   type TestE2E,
 } from "../generated/ast.js";
+import { isSettleMatch } from "../settle-line.js";
 import { typingFor } from "../typing/shared.js";
 import { modelContents } from "./model-contents.js";
 
@@ -166,6 +167,18 @@ export function checkExpectMatcher(model: Model, accept: ValidationAcceptor): vo
           node: matcher,
           property: "member",
           code: "loom.matcher-e2e-only",
+        });
+      }
+      continue;
+    }
+    // `toPark()` asks what a `settle` found, so its subject is `settle` itself
+    // and it exists only in an e2e api test.
+    if (matcher.member === "toPark") {
+      if (!isTestE2E(stmt.$container) || !isSettleMatch(stmt.expr, "toPark")) {
+        accept("error", diagMessage("loom.settle-park-subject"), {
+          node: matcher,
+          property: "member",
+          code: "loom.settle-park-subject",
         });
       }
       continue;

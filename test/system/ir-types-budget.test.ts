@@ -35,7 +35,9 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   // aggregate), an observer's `guard` without a `when`, and its
   // `capabilityOrigin` on a hand-written one, as for a precondition, and an
   // `in { … }` test line's `org` and `reason` (each absent when the line omits it).
-  "aggregate.ts": 20,
+  // A `fail send` test line's `context` is absent when the author writes the
+  // record unqualified.
+  "aggregate.ts": 21,
 
   // Kept: the read clauses a find may lack (`requires`, `filter`,
   // `criterionRef`, `defaultSort`) and its four synthesis flags, the history
@@ -49,8 +51,10 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   // stance, `readsDefaultDenied`, `readsBeforeWrites` (absent on a frozen
   // backend's view of the context), and the enrichment-derived maps and sibling
   // pools (absent on a loose, single-context lowering), and a seed row's
-  // `label` (absent on an unlabelled row).
-  "context.ts": 27,
+  // `label` (absent on an unlabelled row), and the marks of a declaration that
+  // belongs to no one context: a payload's `systemLevel` and the `builtin` of an
+  // enum, value object and payload (absent on a context's own declaration).
+  "context.ts": 31,
 
   // Kept: a binding's per-kind knobs (absent = not declared, which the
   // capability check tells apart from a declared knob), a frontend's target /
@@ -84,7 +88,10 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   // context (absent at root level), the raw brand, a subscription's channel
   // (absent = implicit in-process) and projection (absent = workflow saga),
   // and the enriched overlay's sibling value objects.
-  "model.ts": 7,
+  // A projection fill step is one of `empty`, a copy (with an optional
+  // `where`), or a word the validator refuses: three members absent on the
+  // other forms.
+  "model.ts": 10,
 
   "projection.ts": 10,
 
@@ -126,7 +133,9 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   "ui.ts": 18,
 
   // `QueryHandlerIR.origin`: present only on a handler a macro wrote.
-  "workflow.ts": 11,
+  // `WorkflowIR.instanceTenancy`: present only on a workflow whose instance
+  // rows carry an org.
+  "workflow.ts": 12,
 
   // `projection-let`'s `args` (only a parameterised query-time projection) and
   // `single` (only `P.get()`), and `op-call`'s `fromRecord` (only `update(cmd)`).

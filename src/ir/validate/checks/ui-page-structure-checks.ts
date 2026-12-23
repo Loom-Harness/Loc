@@ -1113,7 +1113,7 @@ export function checkOfReadBinds(
 /** Refuse an `of:` read written on an aggregate or a workflow's instances
  *  (`Order.all`, `Api.Order.byId(id)`, `Fulfillment.instances.all`) on a ui the
  *  reference pair renders: a page there reads an api's operation or route
- *  (`SalesApi.allOrder(…)`, `SalesApi.getOrderById(id: id)`).  A read of a name
+ *  (`SalesApi.listOrders(…)`, `SalesApi.getOrderById(id: id)`).  A read of a name
  *  lowering resolved, or of a projection, is not this shape. */
 export function checkOfReadApiShaped(
   host: PageIR | ComponentIR,

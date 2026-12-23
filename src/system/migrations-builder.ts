@@ -36,6 +36,8 @@ import {
   type MigrationChainUnit,
   migrationChains,
 } from "../ir/plan/migration-chains.js";
+import { resolveProjectionFill } from "../ir/plan/projection-fill.js";
+import { INSTANCE_UNKNOWN_TENANT, workflowInstanceRowScope } from "../ir/plan/route-scope.js";
 import {
   eventCompatibility,
   movedStoredEvents,
@@ -58,9 +60,11 @@ import type {
   EnrichedSystemIR,
   EntityPartIR,
   EnumValueRenameIntentIR,
+  ExprIR,
   FieldIR,
   ManualIndexIR,
   PrimitiveName,
+  ProjectionFillIntentIR,
   ProjectionIR,
   RenameIntentIR,
   SavingShape,
@@ -406,7 +410,12 @@ export function schemaFromModule(
       ctx.aggregates.some((a) => a.persistedAs === "eventLog") ||
       ctx.workflows.some((w) => w.eventSourced);
     if (hasEventStream) {
-      const t = eventLogTableForStream(snake(ctx.name), module.name, eventLogCarriesTenant(ctx));
+      const t = eventLogTableForStream(
+        snake(ctx.name),
+        module.name,
+        eventLogCarriesTenant(ctx) ||
+          ctx.workflows.some((w) => w.eventSourced && w.instanceTenancy),
+      );
       if (ctxSchema !== undefined) t.schema = ctxSchema;
       tables.push(t);
     }
@@ -863,11 +872,23 @@ function workflowStateTableShape(
       columns.push(mapped.column);
     }
   }
+  // The instance's org leads its key.  A row the column is added under takes
+  // the unknown-tenant marker, which no read admits.
+  const scope = workflowInstanceRowScope(wf);
+  if (scope) {
+    columns.push({
+      name: scope.column,
+      type: { kind: "text" },
+      nullable: false,
+      default: `'${INSTANCE_UNKNOWN_TENANT}'`,
+    });
+  }
   return {
     name: tableName,
     ownerModule,
     columns,
-    primaryKey: [snake(corr)],
+    primaryKey: scope ? [scope.column, snake(corr)] : [snake(corr)],
+    ...(scope ? { rekeyable: true as const } : {}),
     foreignKeys: [],
     indexes: [],
   };
@@ -1144,6 +1165,24 @@ interface DiffBuckets {
   addCheck: MigrationStep[];
 }
 
+/** Replace the primary key of a surviving table whose key may change (a
+ *  workflow's instance table, which gains its org), once the new key columns
+ *  exist. */
+function rekeyTableSteps(prev: TableShape, next: TableShape): MigrationStep[] {
+  if (!next.rekeyable || prev.primaryKey.join(",") === next.primaryKey.join(",")) return [];
+  const table = qualifiedSql(next.schema, next.name);
+  return [
+    {
+      op: "sqlExec",
+      sql: `ALTER TABLE ${table} DROP CONSTRAINT ${quoteIdent(`${prev.name}_pkey`)};`,
+    },
+    {
+      op: "sqlExec",
+      sql: `ALTER TABLE ${table} ADD PRIMARY KEY (${next.primaryKey.map(quoteIdent).join(", ")});`,
+    },
+  ];
+}
+
 export function diffSchema(
   prev: SchemaSnapshot | null,
   next: SchemaSnapshot,
@@ -1224,6 +1263,7 @@ export function diffSchema(
   for (const [p, n] of pairs) {
     diffTable(p, n, buckets, renamesByTable.get(qkey(n.schema, n.name)) ?? []);
   }
+  const rekeySteps = pairs.flatMap(([p, n]) => rekeyTableSteps(p, n));
 
   // Drops in reverse-topological (child-first) order so a parent table is
   // never dropped while a child still FK-references it (audit finding 18).
@@ -1264,6 +1304,7 @@ export function diffSchema(
     ...buckets.rename,
     ...buckets.addColumn,
     ...buckets.alter,
+    ...rekeySteps,
     ...buckets.renameIndex,
     ...buckets.addIndex,
     ...buckets.addForeignKey,
@@ -1926,6 +1967,61 @@ export class MigrationDestructiveError extends Error {
     );
     this.name = "MigrationDestructiveError";
   }
+}
+
+/** Raised when `migrate add` records a folded projection that is new to its
+ *  chain and no migration block says what it starts with.  Not a destructive
+ *  change, so `--allow-destructive` does not answer it: `empty` does. */
+export class MigrationProjectionFillError extends Error {
+  readonly code = "loom.migration-projection-fill";
+  constructor(name: string) {
+    super(diagMessage("loom.migration-projection-fill", { name }));
+    this.name = "MigrationProjectionFillError";
+  }
+}
+
+/** The `INSERT … SELECT` of every folded projection this generation creates,
+ *  from the fill steps that name it. */
+function projectionFillSteps(
+  module: EnrichedSubdomainIR,
+  created: readonly MigrationStep[],
+  options: BuildMigrationsOptions,
+  contexts: readonly EnrichedBoundedContextIR[],
+  schemaOf: (agg: EnrichedAggregateIR, ctx: EnrichedBoundedContextIR) => string | undefined,
+): MigrationStep[] {
+  const out: MigrationStep[] = [];
+  for (const step of created) {
+    if (step.op !== "createTable") continue;
+    for (const ctx of module.contexts) {
+      const proj = ctx.projections.find(
+        (p) => isMaterializedProjection(p) && projectionTableName(p) === step.table.name,
+      );
+      if (!proj) continue;
+      const intent = options.projectionFillIntents?.find((i) => i.projection === proj.name);
+      if (!intent) {
+        if (options.requireProjectionFill) throw new MigrationProjectionFillError(proj.name);
+        continue;
+      }
+      const res = resolveProjectionFill(contexts, intent);
+      if (!res.ok || !res.plan.fill) continue; // validator reported, or `empty`
+      const fill = res.plan.fill;
+      const sourceCtx = fill.sourceCtx;
+      const source = sourceCtx.aggregates.find((a) => a.name === fill.source)!;
+      const table = (schema: string | undefined, name: string) =>
+        schema ? `${qIdent(schema)}.${qIdent(name)}` : qIdent(name);
+      const sql = (e: ExprIR) => renderSqlScalarExpr(e, { columnFor: (n) => snake(n) });
+      const columns = [...fill.columns.map((c) => snake(c.field)), ...fill.tenantColumns];
+      const values = [...fill.columns.map((c) => sql(c.value)), ...fill.tenantColumns.map(qIdent)];
+      out.push({
+        op: "sqlExec",
+        sql:
+          `INSERT INTO ${table(step.table.schema, step.table.name)} (${columns.map(qIdent).join(", ")}) ` +
+          `SELECT ${values.join(", ")} FROM ${table(schemaOf(source, sourceCtx), aggregateTableName(source, sourceCtx.aggregates))}` +
+          (fill.filter ? ` WHERE ${sql(fill.filter)}` : ""),
+      });
+    }
+  }
+  return out;
 }
 
 /** Raised when a generation changes a stored event so that payloads already in
@@ -2898,6 +2994,11 @@ export interface BuildMigrationsOptions {
    *  the first.  This is how `ddd diff` reads breaking-for-data from the gate
    *  without re-deciding it. */
   destructiveRefusals?: (MigrationDestructiveError | MigrationShapeChangeError)[];
+  /** The authored initial fills of folded projections. */
+  projectionFillIntents?: readonly ProjectionFillIntentIR[];
+  /** Set when the derivation is being RECORDED (`migrate add`): a folded
+   *  projection new to a recorded chain with no fill step is refused. */
+  requireProjectionFill?: boolean;
 }
 
 /** One resolved column rename (M-T2.1).  `from`/`to` are already snake-cased
@@ -3489,6 +3590,10 @@ export function buildMigrations(
       [
         ...newData.filter((d) => d.before).map(toExec),
         ...structuralSteps,
+        // A projection new to a recorded chain is filled from current rows.
+        ...(baseline === null || unit.kind !== "context"
+          ? []
+          : projectionFillSteps(m, structuralSteps, options, allSystemContexts, schemaOf)),
         ...reshapeComments,
         ...memberChanges.map(enumMemberComment),
         ...[...(leaving?.values() ?? [])].map(

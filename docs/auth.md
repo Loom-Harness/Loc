@@ -106,7 +106,19 @@ escape — else `loom.default-deny-ungated` fires.  Covered:
   absent.  The decision is `producerReadContract`
   (`src/ir/plan/gathered-read.ts`); the reference backend renders it, and a
   frozen backend refuses it (`loom.target-frozen-unsupported`).
-  <!-- gate: `test/fixtures/corpus/sibling-read-policy.ddd` -->
+  When the sibling keeps its state in another database of the deployable, the
+  read is two queries and a merge: the sibling's generated **read port**
+  (`src/ir/plan/read-port.ts`) applies the same contract inside its own folder
+  and hands over only the members the projection reads.  A masked member is
+  withheld there, and the answers equal the one-database read:
+
+  ```ts
+  // orders' projection reader
+  const rows = await repo.orderCard();                                         // Orders' database
+  const customerByIdRead = await customersReadPort.customerByIds(rows.map((r) => r.customer));
+  const __j0_email_seen = !customerByIdRead.hidden.has("email");               // decided in the port
+  ```
+  <!-- gate: `test/fixtures/corpus/sibling-read-policy.ddd`, `test/fixtures/corpus/sibling-read-two-databases.ddd` -->
 
   The projections `dashboard` emits carry the source aggregate's
   `policy { read X requires … }` gate on their header, so a dashboard total is
@@ -749,7 +761,7 @@ public cancel(reason: string): void {
 }
 ```
 
-**What the 403 says (ruling D4, amended 2026-11-03).** The thrown message names
+**What the 403 says.** The thrown message names
 the failed gate, and the server logs it as the `forbidden` event
 (`src/generator/_obs/log-events.ts`). The
 RFC 7807 **body** never repeats it: DSL source does not appear in a response,
@@ -1659,8 +1671,7 @@ client-side.
 sidebar is built from the aggregate/workflow lists rather than from the pages,
 so it stays visible even when the page behind it is gated: a denied principal
 sees the link, clicks it, and gets `<Forbidden/>`.  A `NavLink` in the frame's
-`nav:` is hidden from the linked page's OWN `requires`.  Tracked as **C3** in
-[`#3347`](https://github.com/Loom-Harness/Loc/issues/3347).
+`nav:` is hidden from the linked page's OWN `requires`.
 
 `currentUser` is in scope wherever an expression evaluates **per
 request**:
@@ -2052,7 +2063,7 @@ the stub's built-in identity.
 > decode to a JSON object** — raw JSON, broken base64, a JSON array or string —
 > is refused with **400**, before any route runs; the refusal `detail` is one
 > constant (`MALFORMED_DEV_CLAIMS_DETAIL`, `src/generator/_auth/dev-claims.ts`)
-> each backend's stub emits (ruling D6):
+> each backend's stub emits:
 >
 > ```json
 > { "type": "about:blank", "title": "Bad Request", "status": 400,
@@ -2396,9 +2407,6 @@ caller's own credential, and an event reactor (…) has none, so the call would 
 Make the call from a command workflow or handler, or drop 'auth: required' on 'netSvc'.
 A service credential for reactor callers is tracked in #4804.
 ```
-
-A service credential for these callers, and how it carries tenancy and
-`causedBy`, is tracked in [#4804](https://github.com/Loom-Harness/Loc/issues/4804).
 
 ## Auth routes
 

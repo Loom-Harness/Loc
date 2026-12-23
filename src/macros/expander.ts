@@ -1465,7 +1465,10 @@ function mergeScopedMembers(
     (m as Record<string, unknown>).$containerIndex = list.length;
     list.push(m);
   };
-  const nameOf = (m: unknown): unknown => (m as { name?: unknown }).name;
+  // A `test`'s name is its title, a string nothing refers to: it declares
+  // nothing, so it overrides no synthesised member.
+  const nameOf = (m: unknown): unknown =>
+    (m as { $type?: unknown }).$type === "TestBlock" ? undefined : (m as { name?: unknown }).name;
   const isAreaNode = (m: unknown): boolean => (m as { $type?: unknown }).$type === "Area";
 
   for (const m of incoming) {
