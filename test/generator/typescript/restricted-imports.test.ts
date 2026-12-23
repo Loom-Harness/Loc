@@ -80,6 +80,15 @@ describe("a restricted name", () => {
     expect(write("sales/bus.ts", "const m = require(path);")).toThrow(/path is computed/);
   });
 
+  it.each([
+    ["  public import(code: string): void {}"],
+    ["  public require(): void {}"],
+    ["order.import(code);"],
+    ["export function require(n: number) {}\nexport function twice(n: number) { require(n); }"],
+  ])("does not stop a model that names an operation so: %s", (text) => {
+    expect(write("sales/order.ts", text)).not.toThrow();
+  });
+
   it("has no alias in the generated project: no tsconfig path, no package of its own", async () => {
     const files = await generateSystemFiles(corpus("multitenancy"));
     const json = (name: string) =>

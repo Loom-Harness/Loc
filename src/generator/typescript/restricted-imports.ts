@@ -103,8 +103,12 @@ const REACHES = new RegExp(
   `(?:^\\s*(import|export)\\s+([^;"'\`]*?)\\s*from\\s*${SPECIFIER})|(?:\\b(?:import|require)\\s*\\(\\s*${SPECIFIER})`,
   "gm",
 );
-/** `import(path)`, `require(path)`: a module nobody can check. */
-const COMPUTED = /(?<![.\w])(?:import|require)\s*\(\s*(?!["'`)])/;
+/** `import(path)`, `require(path)`: a module nobody can check.  A model may call
+ *  an operation `import` or `require`, so a declaration (typed parameters) is
+ *  not one, nor is a call of a function the module declares itself. */
+const COMPUTED = /(?<![.\w])(?<!function )(import|require)\s*\(\s*(?!["'`)]|\w+\??\s*:)/g;
+const computesAnImport = (text: string): boolean =>
+  [...text.matchAll(COMPUTED)].some(([, verb]) => !new RegExp(`\\bfunction ${verb}\\b`).test(text));
 
 /** The migrator loads packages a bundler must not see; it runs before any request. */
 const COMPUTES_ITS_IMPORTS: ReadonlySet<string> = new Set([NODE_FILES.migrate]);
@@ -163,7 +167,7 @@ const isKind = (path: string, kinds: readonly ModuleKind[]): boolean =>
  *  restricted name on.  Reads the finalized `text`, so a hand-written import
  *  line counts as a derived one does. */
 export function assertAllowedImports(path: string, text: string): void {
-  if (COMPUTED.test(text) && !COMPUTES_ITS_IMPORTS.has(path))
+  if (computesAnImport(text) && !COMPUTES_ITS_IMPORTS.has(path))
     throw new Error(`internal: ${path} imports a module whose path is computed`);
   let exported: Set<string> | undefined;
   for (const [, verb, clause, from, called] of text.matchAll(REACHES)) {
