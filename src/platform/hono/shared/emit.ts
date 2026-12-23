@@ -22,6 +22,7 @@ import {
   bodyIsolation,
   channelPlan,
   deployableNeedsInbox,
+  foldsDedupe,
   type MembershipRolePlan,
   membershipAdmitsSwitch,
   membershipRole,
@@ -301,6 +302,7 @@ import { renderIdempotencyModule, renderIdempotencyStore } from "./idempotency-b
 import { emitObservabilityFiles } from "./observability-builder.js";
 import { buildInboxPurgeFile, buildProjectionsFile } from "./projection-builder.js";
 import { buildQueryProjectionsFile } from "./projection-query-routes-builder.js";
+import { buildProjectionStoreFile } from "./projection-store-builder.js";
 import { buildRealtimeFile } from "./realtime-builder.js";
 import { anyTimerUsesCron, renderTimerScheduler, renderTimerStore } from "./scheduler-builder.js";
 import { buildWorkflowsFile, type SentRecord, startUsesUser } from "./workflow-builder.js";
@@ -1717,17 +1719,28 @@ export function generateTypeScriptForContexts(
       }
     }
   }
+  // A store module, and the vocabulary it is opened with once per project.
+  const writeStore = (path: string, text: string): void => {
+    out.set(path, text);
+    if (!out.has(NODE_FILES.store)) out.set(NODE_FILES.store, kitFile("node", NODE_FILES.store));
+  };
   if (merged.projections.some(isMaterializedProjection)) {
+    writeStore(
+      NODE_FILES.projectionStore,
+      buildProjectionStoreFile(merged, {
+        usingMikro,
+        tables: systemTables,
+        dedupe: foldsDedupe(merged, chPlan.receivesDurable),
+        databaseOf: (p) => databaseOfContext(owningContextOf((c) => c.projections, p.name)),
+      }),
+    );
     out.set(
       NODE_FILES.projections,
       buildProjectionsFile(
         merged,
-        systemTables,
-        usingMikro,
         chPlan.receivesDurable,
         system.sys,
         delivery,
-        (p) => databaseOfContext(owningContextOf((c) => c.projections, p.name)),
         chPlan.runsBrokerConsumer,
         !!system.sys &&
           orgContextPlan(
@@ -1930,11 +1943,6 @@ export function generateTypeScriptForContexts(
         sourcemap.fragment(finalPath, content, spellMarkers(frag.fragmentText), frag.subRegions);
       }
     }
-  };
-  // A store module, and the vocabulary it is opened with once per project.
-  const writeStore = (path: string, text: string): void => {
-    out.set(path, text);
-    if (!out.has(NODE_FILES.store)) out.set(NODE_FILES.store, kitFile("node", NODE_FILES.store));
   };
   // The callee's key store, beside the app shell that mounts it.
   if (keepsKeys) {
