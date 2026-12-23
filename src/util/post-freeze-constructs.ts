@@ -53,6 +53,9 @@ export type PostFreezeConstruct =
    *  against the partner rows and keeps its tenant
    *  (`aggregateCrossOrgEmits`, `src/ir/plan/cross-tenant-emit.ts`). */
   | "stmt:withTenant@operation"
+  /** `CreateForm { of: …, then: … }`: what the page does after a create,
+   *  in place of opening the new record. */
+  | "arg:createFormThen@ui"
   /** A projection reading another context's aggregate under its read gate,
    *  or joining an aggregate with a `mask unless` field: the read applies the
    *  producer's read contract (`producerReadContract`, `src/ir/plan/gathered-read.ts`). */
@@ -260,6 +263,7 @@ export const POST_FREEZE_CONSTRUCTS: readonly PostFreezeConstruct[] = [
   "audit:nestedCall@commandHandler",
   "clause:isolation@commandHandler",
   "stmt:withTenant@operation",
+  "arg:createFormThen@ui",
   "read:producerPolicy@projection",
   "read:maskedSource@projection",
   "aggregate:builtin@context",
