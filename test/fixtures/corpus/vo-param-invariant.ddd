@@ -3,7 +3,8 @@
 //
 // Every backend folds the value object's rules into the param's request
 // schema, so a breach is the wire 422 with a pointer to the offending member
-// (`/<param>/<member>`).  The value object carries a single-field rule and a
+// (`/<param>/<member>`), or to the value object (`/<param>`) for a rule that
+// reads several of its members.  The value object carries a single-field rule and a
 // CROSS-FIELD one: elixir's value-object constructor judged only single-field
 // rules, and a workflow param was cast but never judged, so a reversed range
 // ran the body and persisted.  Both rules are NAMED, so the refusal carries

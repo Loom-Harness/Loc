@@ -35,7 +35,7 @@ import type {
   StmtIR,
   WorkflowStmtIR,
 } from "../../ir/types/loom-ir.js";
-import { singleFieldShape } from "../../ir/util/invariant-classify.js";
+import { ruleMember, singleFieldShape } from "../../ir/util/invariant-classify.js";
 import { hasValueObjectInvariants } from "../../ir/util/value-object-invariants.js";
 import { walkStmtsDeep, walkWorkflowStmtsDeep } from "../../ir/util/walk.js";
 import { floorRuleText } from "./rule-text.js";
@@ -101,11 +101,13 @@ export function workflowPreconditionMessages(
 export function workflowPreconditionThrowArgs(
   st: Pick<InvariantIR, "expr" | "guard" | "source" | "message">,
   kind: string,
+  /** The rule's pointer; node passes `nodeRulePointer`. */
+  pointer: (rule: Pick<InvariantIR, "expr" | "guard" | "source">) => string = domainFloorPointer,
 ): string {
   const detail = JSON.stringify(floorRuleText(st));
   const code = domainFloorCode(st.message);
   if (code === undefined) return `${detail}, ${kind}`;
-  return `${detail}, ${kind}, ${JSON.stringify(code)}, ${JSON.stringify(domainFloorPointer(st))}`;
+  return `${detail}, ${kind}, ${JSON.stringify(code)}, ${JSON.stringify(pointer(st))}`;
 }
 
 /** A named `precondition` anywhere under `s` (an `if` branch included). */
@@ -131,6 +133,13 @@ export function hasDomainFloorAnswer(
  *  identity key the wire rung attaches — or undefined for an unnamed rule. */
 export function domainFloorCode(message: MessageIR | undefined): string | undefined {
   return message?.key;
+}
+
+/** The pointer of a node server's domain-floor entry: the same member its wire
+ *  rung names (`ruleMember`). */
+export function nodeRulePointer(rule: Pick<InvariantIR, "expr" | "guard">): string {
+  const member = ruleMember(rule);
+  return member === null ? "" : `/${member.replace(/~/g, "~0").replace(/\//g, "~1")}`;
 }
 
 /** The RFC 6901 pointer a tripped rule's domain-floor entry names: `/<field>`

@@ -1,4 +1,5 @@
 import type { ExprIR, InvariantIR, TypeIR } from "../types/loom-ir.js";
+import { walkExprDeep } from "./walk.js";
 
 // ---------------------------------------------------------------------------
 // Invariant classification + single-field pattern detection.
@@ -602,6 +603,29 @@ export function pickErrorPath(inv: InvariantIR): string | null {
   const single = singleFieldShape(inv);
   if (single) return single.field;
   return firstFieldRef(inv.expr);
+}
+
+/** The member a node server's refusal of a rule points at, on the wire rung and
+ *  the domain floor alike: the one member the rule (its `when` included) reads,
+ *  or null for a rule that reads several, which names no single member.  A form
+ *  still shows such a rule under a field ({@link pickErrorPath}). */
+export function ruleMember(rule: Pick<InvariantIR, "expr" | "guard">): string | null {
+  const members = new Set<string>();
+  // A derived field or a `function` of the row reads members the rule does not
+  // spell, so the rule names no single one.
+  let readsMore = false;
+  const visit = (e: ExprIR): void => {
+    if (e.kind === "this" || (e.kind === "call" && e.callKind === "function")) readsMore = true;
+    if (e.kind !== "ref") return;
+    if (e.refKind === "this-derived" || e.refKind === "helper-fn") readsMore = true;
+    if (e.refKind === "this-prop" || e.refKind === "this-vo-prop" || e.refKind === "param") {
+      members.add(e.name);
+    }
+  };
+  walkExprDeep(rule.expr, visit);
+  walkExprDeep(rule.guard, visit);
+  const [only] = members;
+  return members.size === 1 && !readsMore ? only! : null;
 }
 
 function firstFieldRef(e: ExprIR): string | null {

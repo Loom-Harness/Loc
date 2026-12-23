@@ -1,5 +1,8 @@
 import { OUTBOX_RELAY } from "../../../generator/_channels/delivery-policy.js";
-import { workflowPreconditionThrowArgs } from "../../../generator/_i18n/domain-floor.js";
+import {
+  nodeRulePointer,
+  workflowPreconditionThrowArgs,
+} from "../../../generator/_i18n/domain-floor.js";
 import { ref } from "../../../generator/_imports/symbol.js";
 import { jsGlobal, tsImportSlot, tsNamed } from "../../../generator/_imports/ts.js";
 import { numericKindOf } from "../../../generator/_numeric/codec.js";
@@ -4333,7 +4336,7 @@ export function honoWorkflowStmtTarget(
       // A named precondition also hands up the values it read (the wire `params`).
       const params = st.message ? tsRuleParams(st, renderArg) : undefined;
       return [
-        `${indent}if (!(${renderArg(st.expr)})) throw new ${T.DomainError}(${workflowPreconditionThrowArgs(st, JSON.stringify("precondition"))}${params ? `, ${params}` : ""});`,
+        `${indent}if (!(${renderArg(st.expr)})) throw new ${T.DomainError}(${workflowPreconditionThrowArgs(st, JSON.stringify("precondition"), nodeRulePointer)}${params ? `, ${params}` : ""});`,
       ];
     },
     requires: (st, indent) => [
