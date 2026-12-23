@@ -94,7 +94,8 @@ export function validateEntityPartParams(ctx: BoundedContextIR, diags: LoomDiagn
                   param: written,
                   part: hit.name,
                   macro,
-                  others: others.length > 0 ? others.join(", ") : `none: 'operation ${op.name}() { }'`,
+                  others:
+                    others.length > 0 ? others.join(", ") : `none: 'operation ${op.name}() { }'`,
                 }),
           source: `${ctx.name}/${agg.name}`,
           origin: macro === undefined ? agg.origin : op.origin,
