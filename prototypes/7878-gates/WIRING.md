@@ -66,6 +66,15 @@ stays the same unless the row says otherwise.
 Every slice carries: wire goldens unchanged on both adapters, `exists-gate-in-transaction`
 green, `npm run test:leaks` with no new finding, the corpus `tsc` leg, and its numbers on #7878.
 
+### What W4 must show
+
+1. The authorization census (`gateSites` in `test/ir/authz-emitted-census.ts`) counts a
+   **call** to a gated function as the applied gate, not the gate's text in the gates
+   module. Until W4 it skips those modules, because text nothing calls protects nothing.
+   Its proof: remove one call from a generated body, and the census goes red. The same
+   for the tests that read `calledText` (`test/_helpers/called-files.ts`), which then goes.
+2. Every save stays beside its act, so `save` receives what the act returned.
+
 ### From ARCHB0's review (#7878, comment 8003567552)
 
 - Request keys, timers, inbox, folded projections, memberships, registry and partners
