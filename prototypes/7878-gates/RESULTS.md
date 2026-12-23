@@ -12,7 +12,7 @@ await notes.save(note);
 ```
 
 - Order of answers, unchanged: a malformed body is 422, then 403, then 404, then 409.
-- **One question:** decision 4 says "no per-field write gates". Today a field with `mask unless` has one: a caller who cannot read `secret` gets 403 for sending it. I kept that, because dropping it would let that caller overwrite a value they cannot see. Is keeping it right?
+- **A field with `mask unless` keeps its own check:** a caller who cannot read `secret` still gets 403 for sending it, and can leave it out. That is today's documented behaviour, and step 9 does not change what gates answer. I read "no per-field write gates" in decision 4 as adding no new ones.
 - Open PR #8001 adds `n.patch(cmd)` and `n.update(cmd)`, which are not on `main`. The same function fits both, but I could not test them.
 
 **Remove.** The store takes only what `destroyNote` returned.
