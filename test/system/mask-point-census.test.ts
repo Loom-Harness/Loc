@@ -53,7 +53,7 @@ const RENDERERS: Readonly<
 > = {
   response: {
     readers: [
-      "src/generator/typescript/repository-wire-builder.ts",
+      "src/generator/typescript/aggregate-wire.ts",
       "src/generator/dotnet/dto-mapping.ts",
       "src/generator/elixir/vanilla/wire-serialize.ts",
       "src/generator/python/repository-builder.ts",

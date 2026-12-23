@@ -26,7 +26,6 @@
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
-import { nodeFile } from "../../_helpers/node-layout.js";
 
 const SOURCE = `
 system W {
@@ -60,10 +59,8 @@ const TRIM = '.toISOString().replace(/\\.000Z$/, "Z")';
 
 describe("node datetime wire form", () => {
   it("trims the zero fraction on required and optional datetime fields", async () => {
-    const repo = nodeFile(
-      await generateSystemFiles(SOURCE),
-      "d/db/repositories/widget-repository.ts",
-    )!;
+    const files = await generateSystemFiles(SOURCE);
+    const repo = [...files].find(([p]) => p.endsWith("/widget.wire.ts"))![1];
     expect(repo).toContain(`releasedAt: (root.releasedAt as Date)${TRIM}`);
     expect(repo).toContain(
       `retiredAt: (root.retiredAt == null ? null : (root.retiredAt as Date)${TRIM})`,

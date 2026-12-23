@@ -37,7 +37,7 @@ import {
   JAVA_LIBRARY_TYPE_NAMES,
   PYTHON_WIRE_MODEL_SUFFIX,
 } from "../../../util/unspellable-type-names.js";
-import { isTenantScopedStream } from "../../enrich/stream-tenancy.js";
+import { isTenantScopedStream, streamTenancyFor } from "../../enrich/stream-tenancy.js";
 import { cacheStoragesOf } from "../../plan/cache.js";
 import { maskedStores } from "../../plan/mask-stores.js";
 import { admittedReferences, foreignReferences } from "../../plan/ref-scope.js";
@@ -349,6 +349,21 @@ export const BACKEND_DETECTORS: Readonly<Record<BackendConstruct, BackendDetecto
       source: `${ctx.name}/aggregate ${agg.name}`,
       origin: agg.origin,
     })),
+  "retrieval:tenant-scoped@event-sourced": (ctx) =>
+    ctx.aggregates.filter(isTenantScopedStream).flatMap((agg) =>
+      (ctx.retrievals ?? [])
+        .filter(
+          (r) =>
+            r.targetType.kind === "entity" &&
+            r.targetType.name === agg.name &&
+            (streamTenancyFor(agg, ctx.aggregates, { ignoring: r })?.restrictions.length ?? 0) > 0,
+        )
+        .map((r) => ({
+          what: `criterion read '${r.name}' over the tenantOwned event-sourced aggregate '${agg.name}'`,
+          source: `${ctx.name}/aggregate ${agg.name}`,
+          origin: agg.origin,
+        })),
+    ),
   "capability:shareable@aggregate": (ctx) =>
     ctx.aggregates
       .filter((agg) => agg.capabilities.includes("shareable"))
@@ -809,6 +824,17 @@ function refuse(
       refused(
         diags,
         diagMessage("loom.target-unsupported#lifecycle-guard-event-sourced", {
+          what: use.what,
+          dName,
+          target: t,
+        }),
+        use,
+      );
+      return;
+    case "tenant-event-retrieval-unscoped":
+      refused(
+        diags,
+        diagMessage("loom.target-unsupported#tenant-event-retrieval-unscoped", {
           what: use.what,
           dName,
           target: t,

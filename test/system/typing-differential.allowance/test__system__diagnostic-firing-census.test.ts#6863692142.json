@@ -1,0 +1,4 @@
+{
+  "test/system/diagnostic-firing-census.test.ts#6863692142 :: nobody-knows": {"n": 1, "why": "re-keyed after the window-1A merge (repository declaration removed)"},
+  "test/system/diagnostic-firing-census.test.ts#6863692142 :: unknown{unresolved-member}": {"n": 1, "why": "the same four macro-synthesised `shareable` chains: the pass cannot resolve a member of a macro-built receiver"}
+}
