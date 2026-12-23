@@ -63,6 +63,7 @@ import {
   isTestBlock,
   isThisRef,
   isUi,
+  isWorkflow,
 } from "../generated/ast.js";
 import {
   type Env,
@@ -949,10 +950,31 @@ export function checkTestBodyCallArgs(model: Model, accept: ValidationAcceptor):
       checkExprCallArgs(stmt, envForNode(stmt), accept, admitTestLiteral);
       if (isAssignOrCallStmt(stmt) && !stmt.op) {
         const lv = stmt.target;
-        if (lv.call && lv.tail.length >= 1) checkLocalMemberCallStmt(lv, accept, admitTestLiteral);
+        if (lv.call && lv.tail.length >= 1) {
+          checkTestCalleeExists(lv, accept);
+          checkLocalMemberCallStmt(lv, accept, admitTestLiteral);
+        }
       }
     }
   }
+}
+
+/** `o.explode()` on an aggregate local of a `test` body must name a member:
+ *  the statement renders verbatim into the compiled test. */
+function checkTestCalleeExists(lv: LValue, accept: ValidationAcceptor): void {
+  const head = envForNode(lv).resolve(lv.head);
+  if (!head) return;
+  let recv: Ty = head.type;
+  for (const seg of lv.tail.slice(0, -1)) recv = stepInto(recv, seg);
+  if (recv.kind === "optional") recv = recv.inner;
+  if (recv.kind !== "record" || (recv.shape.of !== "aggregate" && recv.shape.of !== "part")) return;
+  const member = lv.tail[lv.tail.length - 1]!;
+  if (stepIntoNode(recv, member) || stepInto(recv, member).kind !== "unknown") return;
+  accept(
+    "error",
+    diagMessage("loom.unresolved-member#on-type", { member, recv: typeToString(recv) }),
+    { node: lv, code: "loom.unresolved-member" },
+  );
 }
 
 /** Bare operation/function-call STATEMENTS
@@ -1023,9 +1045,14 @@ export function checkEmit(stmt: EmitStmt, env: Env, accept: ValidationAcceptor):
       );
     }
   }
-  for (const [name] of declared) {
-    if (!seen.has(name)) {
-      accept("warning", diagMessage("loom.emit-field-missing", { name }), {
+  // A workflow body's omission is reported once, by
+  // `loom.workflow-emit-missing-field`.
+  const inWorkflow = AstUtils.getContainerOfType(stmt, isWorkflow) !== undefined;
+  for (const [name, type] of declared) {
+    // An optional field left out is filled with `null` at lowering; a required
+    // one has no value to construct the event with.
+    if (!seen.has(name) && type.kind !== "optional" && !inWorkflow) {
+      accept("error", diagMessage("loom.emit-field-missing", { name }), {
         node: stmt,
         property: "event",
         code: "loom.emit-field-missing",

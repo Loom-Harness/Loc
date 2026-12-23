@@ -1235,10 +1235,10 @@ describe("mikroorm — persist-time audit stamping", () => {
     // `nativeUpdate` whose `stampUpdate` only touches updatedAt/updatedBy, so the
     // create-only createdAt/createdBy stay at their loaded values (immutable).
     expect(repo).toMatch(
-      /await em\.insert\(OrderRow, stampInsertOrder\([\s\S]*?rowVersion: 1 \}\)\);/,
+      /await em\.insert\(OrderRow, aggregate\._applyInsertStamps\(stampInsertOrder\([\s\S]*?rowVersion: 1 \}\)\)\);/,
     );
     expect(repo).toMatch(
-      /await em\.nativeUpdate\(OrderRow, \{ id: aggregate\.id as string, rowVersion: expected \}, stampUpdateOrder\([\s\S]*?rowVersion: expected \+ 1 \}\), \{ filters: false \}\);/,
+      /await em\.nativeUpdate\(OrderRow, \{ id: aggregate\.id as string, rowVersion: expected \}, aggregate\._applyUpdateStamps\(stampUpdateOrder\([\s\S]*?rowVersion: expected \+ 1 \}\)\), \{ filters: false \}\);/,
     );
   });
 
@@ -1643,7 +1643,7 @@ describe("mikroorm — workflow (saga) correlation store is persistence-neutral"
     // pins the same fact (the cascade's dispatcher is the default); it just no
     // longer pins the ABSENCE of the tee.
     expect(httpIndex).toContain(
-      "events: DomainEventDispatcher = realtimeTee(createInProcessDispatcher(db, { isolateReactorFailures: true })),",
+      "events: DomainEventDispatcher = realtimeTee(createInProcessDispatcher(db, { isolateReactorFailures: true, raise: (self) => realtimeTee(self) })),",
     );
   });
 });

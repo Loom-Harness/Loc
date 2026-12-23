@@ -207,6 +207,9 @@ export function validateMemberResolution(loom: EnrichedLoomModel, diags: LoomDia
   forEachModelExpr(loom, ({ expr, source }) => {
     const e: ExprIR = expr;
     if (e.kind !== "member") return;
+    // `expect(<x>).not.<matcher>()` — the negation marker, not a member of the
+    // subject (the AST validator admits `.not` only there).
+    if (e.member === "not") return;
     if (e2eSources.has(source)) return;
     const shape = shapeNameOf(e.receiverType);
     if (!shape || shape === USER_SHAPE_NAME) return;

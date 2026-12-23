@@ -736,6 +736,10 @@ const WAIVERS: Record<string, Waiver> = {
     standing:
       "follows only the value positions of an answer (`paren`, the ternary branches, the value `match` arms); every other kind IS the answer, so nothing is traversed",
   },
+  "src/ir/enrich/mask-taint.ts#readsOf": {
+    standing:
+      "a `walkExprDeep` visitor — every node is reached by the walk; the chain only picks out the kinds that name a member whose value can be copied (a ref, a member read, a call into a body that answers one)",
+  },
   "src/ir/plan/stored-events.ts#isConstantDefault": {
     standing:
       "classifies one default node; every kind it does not name is not a constant, so a new kind is refused (the default arm), and nothing is traversed",

@@ -35,7 +35,7 @@ import { numericEncode } from "../_numeric/target.js";
 import { renderHonoStoreLogCall } from "../_obs/render-hono.js";
 import { DOMAIN_NAMES, TS_RUNTIME } from "../_symbols/plan.js";
 import { aggregateIsAudited, stampInsertCall, stampUpdateCall } from "./emit/audit-stamp.js";
-import { observerStep, reflectStamps } from "./emit/observe.js";
+import { observerStep } from "./emit/observe.js";
 import { camelizeSnake } from "./emit/schema.js";
 import { joinColumnName, joinTableConstName } from "./emit.js";
 import { TS_NUMERIC } from "./numeric-codec.js";
@@ -262,12 +262,8 @@ function saveTxBody(agg: EnrichedAggregateIR, ctx: BoundedContextIR, emitTrace: 
       ...savePreconditionGuardedWrite(agg, {
         tableName,
         indent: "      ",
-        insertValues: audited
-          ? reflectStamps(agg, "create", "aggregate", stampInsertCall(agg, "rootRow"))
-          : "rootRow",
-        updateSet: audited
-          ? reflectStamps(agg, "update", "aggregate", stampUpdateCall(agg, "rootRow"))
-          : "rootRow",
+        insertValues: audited ? stampInsertCall(agg, "rootRow") : "rootRow",
+        updateSet: audited ? stampUpdateCall(agg, "rootRow") : "rootRow",
         kindPred,
       }),
       ...containBlocks,
@@ -285,12 +281,8 @@ function saveTxBody(agg: EnrichedAggregateIR, ctx: BoundedContextIR, emitTrace: 
       ...baseEntries,
       { fieldName: ROW_VERSION_FIELD, expr: "expected + 1" },
     ]);
-    const insertValues = audited
-      ? reflectStamps(agg, "create", "aggregate", stampInsertCall(agg, insertRow))
-      : insertRow;
-    const updateSet = audited
-      ? reflectStamps(agg, "update", "aggregate", stampUpdateCall(agg, updateRow))
-      : updateRow;
+    const insertValues = audited ? stampInsertCall(agg, insertRow) : insertRow;
+    const updateSet = audited ? stampUpdateCall(agg, updateRow) : updateRow;
     return [
       `      const expected = expectedVersion ?? aggregate.${ROW_VERSION_FIELD};`,
       `      const existingRow = await tx.select({ id: schema.${tableName}.id }).from(schema.${tableName}).where(eq(schema.${tableName}.id, aggregate.id));`,

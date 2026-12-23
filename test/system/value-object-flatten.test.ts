@@ -39,7 +39,7 @@ function findFile(files: Map<string, string>, pattern: RegExp): string {
 describe("value-object migration — flatten into columns on every backend", () => {
   it("the Hono migration flattens the value object into columns, not one JSONB", async () => {
     const files = await generate();
-    const sql = findFile(files, /^h\/migrations\/.*\.sql$/);
+    const sql = findFile(files, /^h\/migrations\/contexts\/.*\.sql$/);
     expect(sql).toMatch(/"price_amount"\s+DECIMAL/i);
     expect(sql).toMatch(/"price_currency"\s+TEXT/i);
     // No single json column for the value object.

@@ -631,10 +631,11 @@ export async function assertOrgContextGate(
   const orgAB = await createOrg("A.B");
   const orgZ = await createOrg("Z");
 
-  // The accounts table — located by the fixture-unique `scope` column.
+  // The accounts table — located by its `scope` column, which the deployable's
+  // runtime tables (`__…`) also have a namesake of.
   const acctTable = runSql(
     pg,
-    "SELECT format('%I.%I', table_schema, table_name) FROM information_schema.columns WHERE lower(column_name) = 'scope' LIMIT 1",
+    "SELECT format('%I.%I', table_schema, table_name) FROM information_schema.columns WHERE lower(column_name) = 'scope' AND table_name NOT LIKE '\\_\\_%' LIMIT 1",
   );
   expect(acctTable, "could not locate the accounts table via information_schema").toBeTruthy();
   const tenantOf = (label: string): string =>

@@ -85,6 +85,7 @@ export async function runProbe(set: ProbeSet, probe: Probe, env: RunEnv): Promis
     // Placeholders naming a saved variable (a registry row's id as the
     // tenant claim) stay until the token is minted.
     claims.set(name, fill(spec.claims, { ...vars, sub }, env) as Record<string, unknown>);
+    if (spec.member) vars[`member:${name}`] = fillString(spec.member.email, { ...vars, sub });
   }
   const failures: Failure[] = [];
   let errored = false;
@@ -93,6 +94,10 @@ export async function runProbe(set: ProbeSet, probe: Probe, env: RunEnv): Promis
     let answer: Answer;
     try {
       answer = await send(set, probe, step, vars, claims, env);
+      for (let n = 0; n < RETRIES && step.retryOn?.includes(answer.status); n++) {
+        await new Promise((r) => setTimeout(r, RETRY_MS));
+        answer = await send(set, probe, step, vars, claims, env);
+      }
     } catch (err) {
       failures.push({
         tier: probe.tier,
@@ -132,6 +137,10 @@ export async function runProbe(set: ProbeSet, probe: Probe, env: RunEnv): Promis
     failures,
   };
 }
+
+/** How often, and how far apart, a step's `retryOn` statuses are retried. */
+const RETRIES = 25;
+const RETRY_MS = 200;
 
 interface Answer {
   readonly status: number;
@@ -186,8 +195,9 @@ async function tokenFor(
   env: RunEnv,
 ): Promise<string | undefined> {
   if ("anonymous" in as) return undefined;
-  const byField = claims.get(as.principal);
-  if (!byField) throw new Error(`no principal ${as.principal}`);
+  const own = claims.get(as.principal);
+  if (!own) throw new Error(`no principal ${as.principal}`);
+  const byField = "token" in as ? own : { ...own, ...as.claims };
   const c = toClaimPaths(set, fill(byField, vars, env) as Record<string, unknown>);
   if (!("token" in as)) return env.tokens.mint(c);
   if (as.token === "malformed") return "not.a.jwt";

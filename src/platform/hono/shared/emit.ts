@@ -46,6 +46,7 @@ import { aggHasAuditedTarget } from "../../../ir/util/audit-capability.js";
 import { historySource } from "../../../ir/util/audit-history.js";
 import { hatchStub } from "../../../util/hatch.js";
 import { NODE_RUNTIME_IMAGE } from "../../../util/node-image.js";
+import { nodeHasDomainFloorMessages } from "./domain-floor.js";
 // This orchestrator (project assembly: which files, framework wiring,
 // package.json/Dockerfile) is backend-specific, so it lives with the
 // Hono platform surface and drives the shared neutral emitter library
@@ -58,7 +59,6 @@ import { NODE_RUNTIME_IMAGE } from "../../../util/node-image.js";
 import type { EmitCtx, StyleAdapter } from "../../../generator/_adapters/index.js";
 import { UUID_PATTERN } from "../../../generator/_auth/claim-decode.js";
 import { DEV_AUTH_DISABLED_LOG, DEV_AUTH_ENV } from "../../../generator/_auth/dev-claims.js";
-import { hasDomainFloorMessages } from "../../../generator/_i18n/domain-floor.js";
 import { ref, spellMarkers } from "../../../generator/_imports/symbol.js";
 import { jsGlobal, tsImportSlot, tsNamed } from "../../../generator/_imports/ts.js";
 import { kitFile } from "../../../generator/_kit/kit.js";
@@ -1359,7 +1359,7 @@ export function generateTypeScriptForContexts(
   // it, so a project without one stays byte-identical.  The domain-floor code
   // carriage (M-T1.11 (c)) rides on a named aggregate rule the same way.
   const emitVoInvariant = hasValueObjectInvariants(merged);
-  const emitDomainFloorCodes = hasDomainFloorMessages(merged);
+  const emitDomainFloorCodes = nodeHasDomainFloorMessages(merged);
   out.set(
     NODE_FILES.errors,
     errorsTs(
@@ -2458,7 +2458,9 @@ export function generateTypeScriptForContexts(
       (ts) => brokerBoundChannelsCarrying(system.sys, system.deployable, ts.event).length > 0,
     );
 
-  const projectUsesMoney = contexts.some(contextUsesMoney);
+  // A typed api client reading a callee's money imports the schema helper too.
+  const projectUsesMoney =
+    contexts.some(contextUsesMoney) || apiClient.some((l) => l.includes('from "../lib/schemas"'));
   // `decimal.js` is also the exact-`decimal` arithmetic runtime (RS-37): a
   // money-free project whose domain computes a `decimal` imports it too.  The
   // dependency follows the invariant that matters — an emitted module imports
@@ -3343,8 +3345,8 @@ function renderProjectBootTs(cfg: ProjectEntryConfig): string {
   const inProcessChain = (handle: string): string =>
     withInProcess
       ? hasRealtime
-        ? `${T.realtimeTee}(${folding(`${T.createInProcessDispatcher}(${handle})`, handle)})`
-        : folding(`${T.createInProcessDispatcher}(${handle})`, handle)
+        ? `${T.realtimeTee}(${folding(`${inProcessOpts(handle)}`, handle)})`
+        : folding(`${inProcessOpts(handle)}`, handle)
       : hasRealtime
         ? `${T.realtimeTee}(${folding(`${T.NoopDomainEventDispatcher}`, handle)})`
         : folding(`${T.NoopDomainEventDispatcher}`, handle);
@@ -3365,6 +3367,28 @@ function renderProjectBootTs(cfg: ProjectEntryConfig): string {
   // mikroorm relay (the drizzle relay builds its own chain per handle).
   const readsInProcessEvents =
     !withInProcess || hasChannelConsumers || hasTimers || (outboxRelay && usingMikro);
+  // A reactor's own events leave it as a command's do: published to their
+  // channel, captured in the outbox, streamed and folded.
+  const raises =
+    withInProcess && (outboxRelay || hasChannels || hasRealtime || projectionTeeEmitted);
+  const raisedOn = (handle: string): string => (raises ? `raise: raisedOn(${handle})` : "");
+  const inProcessOpts = (handle: string, extra = ""): string => {
+    const opts = [extra, raisedOn(handle)].filter((o) => o !== "").join(", ");
+    return `${T.createInProcessDispatcher}(${handle}${opts === "" ? "" : `, { ${opts} }`})`;
+  };
+  const raisedChain = (): string => {
+    const local = hasRealtime
+      ? `${T.realtimeTee}(${folding("self", "handle")})`
+      : folding("self", "handle");
+    const captured = outboxRelay ? `${T.createOutboxDispatcher}(handle, ${local})` : local;
+    return hasChannels ? `${T.channelPublishTee}(channelTransports, ${captured})` : captured;
+  };
+  const raisedDecl = raises
+    ? `// What a reactor raises goes out the way a command's events do.
+const raisedOn = (handle: typeof db) => (self: ${TT.DomainEventDispatcher}) =>
+  ${raisedChain()};
+`
+    : "";
   const wiring = !needsDispatcher
     ? "const app = createApp(db);\n"
     : `${
@@ -3378,13 +3402,13 @@ function renderProjectBootTs(cfg: ProjectEntryConfig): string {
           : `// In-process event dispatcher — shared with the timer scheduler
 // (scheduling.md): tick events dispatch through the same routing sagas use.
 `
-      }${readsInProcessEvents ? "const inProcessEvents = " : ""}${
+      }${raisedDecl}${readsInProcessEvents ? "const inProcessEvents = " : ""}${
         !readsInProcessEvents
           ? ""
           : withInProcess
             ? hasRealtime
-              ? `${T.realtimeTee}(${folding(`${T.createInProcessDispatcher}(db)`)})`
-              : folding(`${T.createInProcessDispatcher}(db)`)
+              ? `${T.realtimeTee}(${folding(inProcessOpts("db"))})`
+              : folding(inProcessOpts("db"))
             : hasRealtime
               ? `${T.realtimeTee}(${folding(`${T.NoopDomainEventDispatcher}`)})`
               : folding(`${T.NoopDomainEventDispatcher}`)
@@ -3399,8 +3423,8 @@ function renderProjectBootTs(cfg: ProjectEntryConfig): string {
             }
 const requestEvents = ${
               hasRealtime
-                ? `${T.realtimeTee}(${folding(`${T.createInProcessDispatcher}(db, { isolateReactorFailures: true })`)})`
-                : folding(`${T.createInProcessDispatcher}(db, { isolateReactorFailures: true })`)
+                ? `${T.realtimeTee}(${folding(inProcessOpts("db", "isolateReactorFailures: true"))})`
+                : folding(inProcessOpts("db", "isolateReactorFailures: true"))
             };
 `
           : ""
