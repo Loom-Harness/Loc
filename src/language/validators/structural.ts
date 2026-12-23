@@ -1134,13 +1134,7 @@ export function checkEntityPart(
   }
 }
 
-export function checkValueObject(
-  vo: ValueObject,
-  accept: ValidationAcceptor,
-  /** A model-root value object may declare `display` / `inspect`; one inside
-   *  a context may not. */
-  atRoot = false,
-): void {
+export function checkValueObject(vo: ValueObject, accept: ValidationAcceptor): void {
   for (const m of vo.members) {
     if (isContainment(m)) {
       accept("error", diagMessage("loom.valueobject-contains-entity"), {
@@ -1161,7 +1155,7 @@ export function checkValueObject(
     }
     if (isDerivedProp(m)) {
       checkDerived(m, envForValueObject(vo), accept);
-      if (!atRoot && (m.name === "display" || m.name === "inspect")) {
+      if (m.name === "display" || m.name === "inspect") {
         // Reserved derived names are aggregate-only — VOs don't
         // participate in `string(x)` lowering or host-language
         // `ToString()`/`Inspect` emission.

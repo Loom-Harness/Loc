@@ -601,7 +601,7 @@ export class DddValidator {
       // A value object at the model root is the one declaration `checkContext`
       // checks that may also stand outside a context.
       if (m.$type === "ValueObject") {
-        guard("value-object", m, () => checkValueObject(m, accept, true));
+        guard("value-object", m, () => checkValueObject(m, accept));
       }
     }
     // Bare top-level `context` keeps its legacy loose meaning and is checked

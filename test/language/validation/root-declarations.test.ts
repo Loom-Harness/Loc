@@ -34,6 +34,10 @@ const EITHER_PLACE: Record<string, [string, string]> = {
     "valueObject V { n: int mask unless true }",
     "loom.field-mask-on-value-object",
   ],
+  "a reserved derived name": [
+    'valueObject V { n: int  derived display: string = "v" }',
+    "loom.reserved-derived-on-vo",
+  ],
   "a repeated payload field": ["payload P { a: int, a: string }", "loom.payload-duplicate-field"],
   "a repeated command field": ["command P { a: int, a: string }", "loom.payload-duplicate-field"],
   "a repeated error field": ["error P { a: int, a: string }", "loom.payload-duplicate-field"],

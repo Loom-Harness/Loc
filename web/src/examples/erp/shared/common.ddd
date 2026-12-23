@@ -17,7 +17,7 @@ valueObject PersonName {
   last: string check lastNameIsTooLong: last.length <= 100
   invariant firstNameIsRequired: first.length > 0
   invariant lastNameIsRequired: last.length > 0
-  derived display: string = first + " " + last
+  derived label: string = first + " " + last
 }
 
 valueObject ContactInfo {
