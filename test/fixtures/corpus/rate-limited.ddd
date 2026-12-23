@@ -110,6 +110,15 @@ system RateLimited {
     api.desk.importNotes({ key: "m", open: true, n: 1 })
   }
 
+  test e2e "a route with no clause has no limit" against d {
+    let n = api.notes.create({ text: "one" })
+    api.notes.update(n, { text: "two" })
+    api.notes.update(n, { text: "three" })
+    expect(api.notes.getById(n).text).toBe("three")
+    api.notes.destroy(n)
+    expect(api.notes.getById(n)).toThrow(404)
+  }
+
   test e2e "each caller has its own quota" against d {
     as { id: "ann", role: "agent" }
     expect(api.desk.pingDesk({ key: "x" })).toBe("x")

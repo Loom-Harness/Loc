@@ -1664,7 +1664,7 @@ function countedEntry(
     paramExprs,
     door: "request",
     entry,
-    loadScope: byIdLoadScope(entry === "query" ? "query-handler" : "command-handler"),
+    body: entry === "query" ? "query-handler" : "command-handler",
     crossOrg,
     principal,
     inDispatch,

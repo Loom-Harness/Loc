@@ -289,13 +289,71 @@
     },
     {
       "seq": 24,
+      "method": "POST",
+      "path": "/api/notes",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 25,
+      "method": "POST",
+      "path": "/api/notes/{id}/update",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 26,
+      "method": "POST",
+      "path": "/api/notes/{id}/update",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 27,
+      "method": "GET",
+      "path": "/api/notes/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "rowVersion": 3,
+        "text": "three"
+      }
+    },
+    {
+      "seq": 28,
+      "method": "DELETE",
+      "path": "/api/notes/{id}",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 29,
+      "method": "GET",
+      "path": "/api/notes/{id}",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Note {id} not found",
+        "instance": "/api/notes/{id}",
+        "params": {
+          "type": "Desk.Note"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 30,
       "method": "GET",
       "path": "/api/desk/ping/x",
       "status": 200,
       "body": "x"
     },
     {
-      "seq": 25,
+      "seq": 31,
       "method": "GET",
       "path": "/api/desk/ping/y",
       "status": 429,
@@ -309,14 +367,14 @@
       }
     },
     {
-      "seq": 26,
+      "seq": 32,
       "method": "GET",
       "path": "/api/desk/ping/z",
       "status": 200,
       "body": "z"
     },
     {
-      "seq": 27,
+      "seq": 33,
       "method": "PATCH",
       "path": "/api/notes",
       "status": 405,
@@ -330,7 +388,7 @@
       }
     },
     {
-      "seq": 28,
+      "seq": 34,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -344,13 +402,44 @@
       }
     },
     {
-      "seq": 29,
+      "seq": 35,
+      "method": "POST",
+      "path": "/api/notes",
+      "status": 400,
+      "body": {
+        "code": "problem.malformed-body",
+        "detail": "Malformed JSON in request body",
+        "instance": "/api/notes",
+        "status": 400,
+        "title": "Bad Request",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 36,
       "method": "GET",
       "path": "/api/auth/me",
       "status": 200,
       "body": {
         "id": "<volatile:key>",
         "role": "admin"
+      }
+    },
+    {
+      "seq": 37,
+      "method": "POST",
+      "path": "/api/notes/{id}/update",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Note {id} not found",
+        "instance": "/api/notes/{id}/update",
+        "params": {
+          "type": "Desk.Note"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
       }
     }
   ]

@@ -1022,6 +1022,9 @@ provenance.ddd d/ordering-api/routes.ts repository ordering/order.repository
 python-reserved-words.ddd d/sales-api/routes.ts host-schema host/schema
 python-reserved-words.ddd d/sales-api/routes.ts repository things/thing.repository
 python-reserved-words.ddd d/sales-api/thing.routes.ts repository things/thing.repository
+rate-limited.ddd d/desk-api/note.routes.ts repository desk/note.repository
+rate-limited.ddd d/desk-api/routes.ts host-schema host/schema
+rate-limited.ddd d/desk-api/routes.ts repository desk/note.repository
 reactor-failure-order.ddd d/desk-api/routes.ts host-schema host/schema
 reactor-failure-order.ddd d/desk-api/routes.ts repository desk/survey.repository
 reactor-failure-order.ddd d/desk-api/routes.ts repository desk/ticket.repository

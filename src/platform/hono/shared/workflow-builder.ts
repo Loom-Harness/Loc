@@ -1398,7 +1398,7 @@ export function countedEntryLines(
     readonly paramExprs: Map<string, string>;
     readonly door: "request" | "start";
     readonly entry?: BodyEntry;
-    readonly loadScope: ByIdLoadScope;
+    readonly body: "workflow" | "command-handler" | "query-handler";
     readonly crossOrg: ReadonlySet<WorkflowStmtIR>;
     readonly principal: boolean;
     readonly inDispatch: boolean;
@@ -1420,7 +1420,7 @@ export function countedEntryLines(
       ctx,
       bodyGatePlan(gates, ctx, env.door, env.entry),
       env.paramExprs,
-      env.loadScope,
+      byIdLoadScope(env.body),
       "this",
       undefined,
       undefined,
@@ -1641,7 +1641,7 @@ function emitWorkflowRoute(
     {
       paramExprs,
       door: "start",
-      loadScope: byIdLoadScope("workflow"),
+      body: "workflow",
       crossOrg: routeCrossOrg,
       principal: true,
       inDispatch: !!dispatch,
@@ -1904,8 +1904,8 @@ function emitWorkflowRoute(
     }
   }
   out.push(...stateLoad(inTx ? "tx" : "db", bodyInd));
-  const renderBody = (on: "db" | "tx", sends: SendRendering | undefined, pad: string) =>
-    renderWorkflowStmtChunks(
+  const renderBody = (on: "db" | "tx", sends: SendRendering | undefined, pad: string) => {
+    const chunks = renderWorkflowStmtChunks(
       wf.statements,
       honoWorkflowStmtTarget(
         ctx,
@@ -1927,7 +1927,9 @@ function emitWorkflowRoute(
       ),
       pad,
       wf.savesAtExit,
-    ).map((chunk, i) => (i < counted.gates ? [] : chunk));
+    );
+    return chunks.map((chunk, i) => (i < counted.gates ? [] : chunk));
+  };
   // A `from-send` body runs its statements up to `opensAt` on the request's
   // handle and the rest inside the transaction.
   const reads = opensAt === undefined ? [] : renderBody("db", sendsOn(false), bi).slice(0, opensAt);

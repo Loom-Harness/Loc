@@ -10,5 +10,11 @@
     "java",
     "python",
     "vanilla"
-  ]
+  ],
+  "apiCaller": {
+    "unattributed": [
+      "api.bulk.run (no such aggregate)",
+      "api.submit.run (no such aggregate)"
+    ]
+  }
 }
