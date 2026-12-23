@@ -30,7 +30,6 @@ const TAKES_A_MODEL: Record<string, string[]> = {
   render: ["main.ddd", "docker-compose.yml"],
   "migrate add": ["next", "main.ddd"],
   "migrate status": ["main.ddd"],
-  "migrate remove": ["main.ddd"],
   "migrate rebase": ["main.ddd"],
   diff: ["main.ddd", "--baseline", "main.ddd"],
   verify: ["main.ddd", "--results", "results.json"],
@@ -52,6 +51,7 @@ const NOT_GATED: Record<string, string> = {
   new: "takes a name, not a model",
   trace: "reads a log and a source map",
   breakpoints: "reads a source map and a line of text",
+  "migrate remove": "undoes a recorded entry: it reads the chain, not the model",
   patch: "the repair surface: its input may be invalid, and it writes to stdout only",
 };
 
@@ -153,6 +153,17 @@ describe("an invalid model", () => {
     expect(leaves(buildProgram()).sort()).toEqual(
       [...Object.keys(TAKES_A_MODEL), ...Object.keys(NOT_GATED)].sort(),
     );
+  });
+
+  it("does not stop `migrate remove`, which reads the chain alone", async () => {
+    const dir = path.join(tmp, "undo");
+    fs.cpSync(ready, dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, "lib.ddd"), lib("strin"));
+    const entries = () => tree(dir).filter((f) => f.includes("_initial.json")).length;
+    const before = entries();
+    const r = await run(["migrate", "remove", "main.ddd"], dir);
+    expect(r.status, r.output).toBe(0);
+    expect(entries()).toBe(before - 1);
   });
 
   for (const [what, project] of Object.entries(BROKEN)) {

@@ -494,8 +494,8 @@ three-way merge core in `src/i18n/merge.ts` (CLI in `src/cli/i18n/`).
 
 Every `ddd` command that takes a model, the `i18n` ones included, loads and
 validates the whole project first: on an invalid model it prints the
-diagnostics, exits non-zero and writes nothing (`ddd patch`, the repair
-surface, is the exception).
+diagnostics, exits non-zero and writes nothing. Two are exceptions: `ddd patch`,
+the repair surface, and `ddd migrate remove`, which reads only the chain.
 
 | Command | What it does |
 |---|---|
