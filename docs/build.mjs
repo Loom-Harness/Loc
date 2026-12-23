@@ -90,12 +90,28 @@ marked.use({
 const headingSlug = (text) =>
   text.trim().toLowerCase().replace(/[^\p{L}\p{N} _-]/gu, '').replace(/ /g, '-');
 
+// A heading repeated on one page gets `-1`, `-2`, … as GitHub numbers it, so
+// each anchor names one heading.  `headingIds` holds the slugs the page being
+// rendered has used, with the last suffix tried for each.
+let headingIds = new Map();
+const headingId = (text) => {
+  const slug = headingSlug(text);
+  let id = slug;
+  while (headingIds.has(id)) {
+    const n = headingIds.get(slug) + 1;
+    headingIds.set(slug, n);
+    id = `${slug}-${n}`;
+  }
+  headingIds.set(id, 0);
+  return id;
+};
+
 marked.use({
   renderer: {
     heading({ tokens, depth }) {
       const inner = this.parser.parseInline(tokens);
       const plain = tokens.map((t) => t.text ?? t.raw ?? '').join('');
-      return `<h${depth} id="${escapeAttr(headingSlug(plain))}">${inner}</h${depth}>\n`;
+      return `<h${depth} id="${escapeAttr(headingId(plain))}">${inner}</h${depth}>\n`;
     },
   },
 });
@@ -276,6 +292,7 @@ async function renderMdFile(srcPath, depth) {
   const rel = relative(HERE, srcPath);
   const title = extractTitle(src, basename(srcPath, '.md'));
   renderingSrc = srcPath;
+  headingIds = new Map();
   const body = marked.parse(src);
   const outRel = rel.replace(/\.md$/, '.html');
   const outPath = join(OUT, outRel);
