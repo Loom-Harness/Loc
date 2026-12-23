@@ -65,7 +65,10 @@ describe("dashboard survives the aggregation gate", () => {
 describe("dashboard over an aggregate with a masked field", () => {
   const masked = (members: string) =>
     SRC.replace("system Shop {", "system Shop {\n  user { id: string  role: string }")
-      .replace("aggregate Order is optimisticallyConcurrent { code: string  total: money  lineCount: int }", members)
+      .replace(
+        "aggregate Order is optimisticallyConcurrent { code: string  total: money  lineCount: int }",
+        members,
+      )
       .replace("port: 8080 }", "port: 8080 auth: required }");
   const MASK = 'mask unless currentUser.role == "manager"';
   const projections = (loom: Awaited<ReturnType<typeof analyse>>["loom"]) =>
