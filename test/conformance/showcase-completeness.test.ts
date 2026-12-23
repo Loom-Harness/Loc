@@ -104,8 +104,12 @@ const ALLOWLIST = new Set<string>([
   // corpus fixtures.
   "ShapeEntry",
   "LayoutEntry",
-  "FrameClause",
   "SubframeClause",
+  // The menu entries a scaffolded page carries for the generated shell's
+  // sidebar.  The showcase's scaffolded ui is React/shadcn, whose written frame
+  // replaces them.  Covered by `test/generator/_frontend/nav-labels.test.ts`.
+  "PageMenuMeta",
+  "MenuMetaEntry",
   // `StepStmt` is refused (`loom.workflow-steps-later-version`), so no showcase
   // can carry it.
   "StepStmt",
@@ -369,8 +373,7 @@ const SHOWCASE_EXCLUDED_PRIMITIVES: ReadonlySet<string> = new Set([
   // and the driven-primitive census.  Remove when every frontend renders it.
   "Dropdown",
   // Frame / Nav / NavSection / NavLink — the frame's primitives render on React
-  // with the shadcn pack only; the cross-frontend fixture can't carry one (see
-  // the `FrameClause` entry in ALLOWLIST).  Covered by
+  // with the shadcn pack only; the cross-frontend fixture can't carry one.  Covered by
   // `test/language/validation/frame.test.ts` and the `frame-ui` behavioral
   // fixture.
   "Frame",

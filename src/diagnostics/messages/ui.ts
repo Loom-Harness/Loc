@@ -512,14 +512,9 @@ export const messages = {
     `with no path tokens) to an api the backend \`serves:\`.  (Feliz and Flutter do not ` +
     `reach these reads yet; read the aggregate's \`all\` there.)`,
   "loom.ui-instance-view-of": (p: { site: unknown }) =>
-    `${p.site}: \`InstanceView\` shows the state of one workflow instance, so its \`of:\` names an ` +
-    `api read that answers one: \`InstanceView { of: SalesApi.getShipInstance(id: id) }\`.  That ` +
-    `read is a query handler returning \`Ship.instance(…)\`, routed by the api; \`has handlers\` ` +
-    `and \`has routes(of: …)\` write both.  Show any other read with \`QueryView\`.`,
+    `${p.site}: \`InstanceView\` shows the state of one workflow instance, so its \`of:\` names an api read that answers one: \`InstanceView { of: SalesApi.getShipInstance(id: id) }\`.  That read is a query handler returning \`Ship.instance(…)\`, routed by the api; \`has handlers\` and \`has routes(of: …)\` write both.  Show any other read with \`QueryView\`.`,
   "loom.ui-read-api-shaped": (p: { primitive: unknown; spelling: unknown; form: unknown }) =>
-    `\`${p.primitive} { of: ${p.spelling} }\` reads an aggregate, a workflow's instances or a ` +
-    `projection by name, which this ui's target does not render.  A page there reads an api: ` +
-    `write \`${p.form}\`, with \`SalesApi\` the api that routes it.`,
+    `\`${p.primitive} { of: ${p.spelling} }\` reads an aggregate, a workflow's instances or a projection by name, which this ui's target does not render.  A page there reads an api: write \`${p.form}\`, with \`SalesApi\` the api that routes it.`,
   "loom.ui-read-unresolved#unbound": (p: {
     primitive: unknown;
     spelling: unknown;
