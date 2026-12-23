@@ -100,7 +100,7 @@ describe("a page's call on an api operation", () => {
   });
 
   it("takes the paging controls on a paged find, and only there", async () => {
-    expect(await codes('NotesApi.allNote(page: 2, pageSize: 10, sortKey: "title")')).toEqual([]);
+    expect(await codes('NotesApi.listNotes(page: 2, pageSize: 10, sortKey: "title")')).toEqual([]);
     expect(await codes('NotesApi.getNoteById(id: "n-1", page: 2)')).toEqual([
       "loom.api-call-argument",
     ]);

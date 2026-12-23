@@ -321,7 +321,7 @@ system AC {
   });
 
   it("the typed spelling is clean", async () => {
-    const diags = validateLoomModel(await enriched(apiSrc(`orders.allOrder()`)));
+    const diags = validateLoomModel(await enriched(apiSrc(`orders.listOrder()`)));
     expect(diags.filter((d) => d.severity === "error")).toEqual([]);
   });
 });

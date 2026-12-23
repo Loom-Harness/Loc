@@ -833,7 +833,7 @@ spelled as `Table` spells it, because `sort:` inside a call is a repository's `s
 omitted control takes its default: page 1, 20 rows, sorted by `id` ascending.
 
 ```ddd
-QueryView { of: SalesApi.allOrder(page: pageNum, pageSize: 10, sortKey: sortKey, sortDir: sortDir), … }
+QueryView { of: SalesApi.listOrders(page: pageNum, pageSize: 10, sortKey: sortKey, sortDir: sortDir), … }
 ```
 
 ```tsx
