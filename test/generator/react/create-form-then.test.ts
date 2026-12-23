@@ -25,6 +25,7 @@ system Shop {
   deployable api { platform: node contexts: [Accounts] dataSources: [st] serves: CoreApi auth: required tenant: user.tenantId port: 3000 }
   deployable web { platform: web design: ${design} targets: api ui: Web port: 3001 auth: ui }
 }
+language Domain { term Organization { plural: Organizations } term Plan { plural: Plans } }
 `;
 
 const page = (files: Map<string, string>, path: string): string => {
