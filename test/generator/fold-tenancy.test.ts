@@ -4,7 +4,7 @@
 // with `tenant_id`, keys it by `(tenant_id, <key>)`, and every read
 // route applies the tenant floor against the request principal.  A fold over
 // shared events only (`Bookings`) keeps the unscoped shape.  On node the corpus
-// cases `event-org` and `tenant-source` state that over HTTP, so only the
+// cases `event-tenant` and `tenant-source` state that over HTTP, so only the
 // table's shape is read here.
 //
 // Also the event-origin accuracy folds depend on: a buffered dispatch runs in

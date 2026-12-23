@@ -40,7 +40,7 @@ context Catalog {
     invariant grams > 0
   }
 
-  aggregate Parcel {
+  aggregate Parcel is optimisticallyConcurrent {
     create(shipTo: Address, routing: Routing, weight: Weight, origin: Country) {
       shipTo := shipTo
       routing := routing

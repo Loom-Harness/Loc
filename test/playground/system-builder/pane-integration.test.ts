@@ -50,7 +50,7 @@ const SRC = `system Shop {
 
     event Paid { at: datetime }
 
-    aggregate Order {
+    aggregate Order is optimisticallyConcurrent {
       status: string
       total: decimal = 0
 

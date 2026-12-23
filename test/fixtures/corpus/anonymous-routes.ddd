@@ -23,7 +23,7 @@ system AnonymousRoutes {
   }
   subdomain Board {
     context Board has handlers {
-      aggregate Notice has crud {
+      aggregate Notice is optimisticallyConcurrent, has crud {
         text: string
       }
       policy {

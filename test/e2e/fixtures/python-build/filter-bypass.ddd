@@ -23,7 +23,7 @@ system BypassShop {
   }
   subdomain Sales {
     context Catalog has handlers {
-      aggregate Product is softDeletable {
+      aggregate Product is softDeletable, optimisticallyConcurrent {
         name: string
         price: int
         // bare capability-less filter — never bypassable, always AND-ed in.

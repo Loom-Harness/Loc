@@ -23,7 +23,7 @@ system Field {
   subdomain Ops {
     context Work has handlers {
       enum WorkStatus { Draft  InProgress  Done }
-      aggregate WorkOrder {
+      aggregate WorkOrder is optimisticallyConcurrent {
         ref: string
         note: string
         status: WorkStatus = Draft

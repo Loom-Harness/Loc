@@ -6,12 +6,12 @@ import {
 
 // String tier, by necessity: a booted leg runs inside one UTC day, so it cannot
 // tell a row keyed by day from one keyed without it.  The key of the day's row —
-// org, actor, reason and UTC day — must be the same in the lock and in the
+// tenant, actor, reason and UTC day — must be the same in the lock and in the
 // UPDATE that finds the row to count up.
-describe("the access-record write keys one row per org, actor, reason and UTC day", () => {
+describe("the access-record write keys one row per tenant, actor, reason and UTC day", () => {
   const st = accessRecordStatements('"books"."access_records"');
 
-  it("the UPDATE matches the org, the actor, the reason and the UTC day of first sight", () => {
+  it("the UPDATE matches the tenant, the actor, the reason and the UTC day of first sight", () => {
     expect(st.update).toContain('"tenant_id" = {org}');
     expect(st.update).toContain('"actor" = {actor}');
     expect(st.update).toContain('"reason" = {reason}');

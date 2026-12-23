@@ -12,7 +12,7 @@ const SRC = `
 system Shop {
   subdomain Sales {
     context Accounts has handlers {
-      aggregate Customer has crud {
+      aggregate Customer is optimisticallyConcurrent, has crud {
         email: string
       }
       criterion ByEmail(email: string) of Customer = this.email == email

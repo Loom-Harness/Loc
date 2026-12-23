@@ -32,11 +32,9 @@ import {
   foldRowSeeds,
   foldSteps,
   foldsDedupe,
-  inboxPurgeSql,
 } from "../../../ir/plan/index.js";
 import { projectionRowMasks } from "../../../ir/plan/mask-points.js";
 import { projectionRouteStatuses } from "../../../ir/plan/read-route-status.js";
-import type { SystemTables } from "../../../ir/plan/system-tables.js";
 import { isFlattenedValueObject, voLeaves } from "../../../ir/plan/value-object-columns.js";
 import type {
   EnrichedBoundedContextIR,
@@ -55,11 +53,6 @@ import {
   wireTitle,
 } from "../../../ir/util/wire-policy.js";
 import { API_BASE_PATH } from "../../../util/api-base.js";
-import {
-  OUTBOX_PURGE_INTERVAL_SECONDS,
-  OUTBOX_RETENTION_DEFAULT_DAYS,
-  OUTBOX_RETENTION_ENV,
-} from "../../../util/channels.js";
 import { snake } from "../../../util/naming.js";
 import {
   foldIntoProjectionStore,
@@ -117,7 +110,7 @@ export function buildProjectionsFile(
    *  which must see a fold's failure to retry and park the message. */
   consumed = false,
   /** The deployable emits the operating-scope switch gate
-   *  (`orgContextPlan(...).gate`). */
+   *  (`tenantContextPlan(...).gate`). */
   operatingScope = false,
 ): { routes: string; wires: string } | null {
   // FOLDED (materialized) projections only — the event-folded read model with a
@@ -745,7 +738,7 @@ function emitProjectionRoutes(
   );
   // Same tail as the query-projection router: an unexpected fault is logged and
   // answered as problem+json, never as hono's text/plain default.
-  out.push(`    console.error(err);`);
+  out.push(`    console.error(err instanceof Error ? err.stack : String(err));`);
   out.push(
     `    return problem(${wireStatus("internal")}, ${JSON.stringify(wireTitle("internal"))}, ${JSON.stringify(wireFixedDetail("internal"))}, ${JSON.stringify(wireCode("internal"))}, { requestId: trace_id });`,
   );
@@ -754,36 +747,4 @@ function emitProjectionRoutes(
   out.push(`  return app;`);
   out.push(`}`);
   return out;
-}
-
-/** `http/inbox-purge.ts`: the consumer inbox's retention purge, started at
- *  boot wherever the deployable carries the inbox.  It deletes claims older
- *  than the outbox's retention window. */
-export function buildInboxPurgeFile(usingMikro: boolean, tables: SystemTables): string {
-  const del = usingMikro
-    ? `db.fork().getConnection().execute(${JSON.stringify(inboxPurgeSql("?", tables))}, [cutoff])`
-    : `db.execute(${TS.sql}\`${inboxPurgeSql("${cutoff}", tables)}\`)`;
-  return (
-    [
-      "// Auto-generated.",
-      tsImportSlot("drizzle-orm/node-postgres"),
-      tsImportSlot(barrel("schema")),
-      "",
-      `export function startInboxPurge(db: ${usingMikro ? TT.EntityManager : `${TT.NodePgDatabase}<typeof ${TT.schema}>`}): () => void {`,
-      `  const days = Number(process.env.${OUTBOX_RETENTION_ENV});`,
-      `  const retentionMs = (Number.isFinite(days) && days > 0 ? days : ${OUTBOX_RETENTION_DEFAULT_DAYS}) * 86_400_000;`,
-      `  const purge = (): void => {`,
-      `    const cutoff = new Date(Date.now() - retentionMs);`,
-      `    ${del}.catch((err: unknown) => {`,
-      `      ${TS.baseLogger}.warn({ event: "outbox_relay_error", error: err instanceof Error ? err.message : String(err) });`,
-      `    });`,
-      `  };`,
-      `  // A start prunes at once, so a restart never waits a whole interval.`,
-      `  purge();`,
-      `  const timer = setInterval(purge, ${OUTBOX_PURGE_INTERVAL_SECONDS * 1000});`,
-      `  timer.unref();`,
-      `  return () => clearInterval(timer);`,
-      `}`,
-    ].join("\n") + "\n"
-  );
 }

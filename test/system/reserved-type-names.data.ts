@@ -101,6 +101,8 @@ export const ADMITTED: Readonly<Record<BoundTarget, readonly string[]>> = {
     "Decimal",
     "DisallowedError",
     "Document",
+    // obs/query-error.ts patches drizzle's error class; that unit binds no model name.
+    "DrizzleQueryError",
     "Element",
     "EntityManager",
     "Error",
@@ -117,13 +119,13 @@ export const ADMITTED: Readonly<Record<BoundTarget, readonly string[]>> = {
     "Extract",
     "ForbiddenError",
     "Function",
+    "Gauge",
     "Generator",
     "Global",
     "HTTPException",
     "Headers",
     "Histogram",
     "History",
-    "HistoryWrite",
     // imported by the mock's http/auth.ts, which binds no model name.
     "Hono",
     "Image",

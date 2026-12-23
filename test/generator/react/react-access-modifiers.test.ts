@@ -14,7 +14,7 @@ const FIXTURE = `
 system Demo {
   subdomain M {
     context Accounts {
-      aggregate Account has crud {
+      aggregate Account is optimisticallyConcurrent, has crud {
         handle: string
         slug: string immutable
         passwordHash: string secret

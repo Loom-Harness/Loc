@@ -1,7 +1,7 @@
 
 system S {
   subdomain D { context Shop has handlers {
-    aggregate Item has crud { sku: string }
+    aggregate Item is optimisticallyConcurrent, has crud { sku: string }
     queryHandler All(xs: int[]): bool { return xs.all(x => x > 0) }
     queryHandler Sum(xs: int[]): int { return xs.sum(x => x) }
   }}

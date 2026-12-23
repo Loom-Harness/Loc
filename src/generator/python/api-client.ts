@@ -30,7 +30,7 @@ import {
 import { responseWireIn } from "../../ir/util/response-wire.js";
 import { lines } from "../../util/code-builder.js";
 import { snake } from "../../util/naming.js";
-import { ORG_CONTEXT_HEADER } from "../../util/principal.js";
+import { CURRENT_TENANT_HEADER } from "../../util/principal.js";
 import { resourceEnvUrlVar } from "../../util/resource-env.js";
 import { RUNTIME_HEADERS } from "../../util/runtime-wire-names.js";
 import { type PolymorphicRow, polymorphicRowOf } from "../_api/polymorphic-row.js";
@@ -359,7 +359,7 @@ export function emitPythonApiClients(
 /** The per-request capture of the caller's credential: the bearer token the
  *  auth middleware accepted (an `Authorization` header, or the HttpOnly
  *  `session` cookie the OIDC handshake sets) and, under the dev-stub verifier,
- *  the `x-dev-claims` override, plus the requested operating-org switch
+ *  the `x-dev-claims` override, plus the requested operating-tenant switch
  *  the callee re-gates.  A pure ASGI middleware, so the value is
  *  set in the request's own context and every handler task inherits it. */
 function callerCredentialCapture(): string[] {
@@ -398,9 +398,9 @@ function callerCredentialCapture(): string[] {
     `        dev_claims = inbound.get("${RUNTIME_HEADERS.devClaims}")`,
     `        if dev_claims:`,
     `            captured["${RUNTIME_HEADERS.devClaims}"] = dev_claims`,
-    `        org_context = inbound.get("${ORG_CONTEXT_HEADER}")`,
-    `        if org_context:`,
-    `            captured["${ORG_CONTEXT_HEADER}"] = org_context`,
+    `        tenant_context = inbound.get("${CURRENT_TENANT_HEADER}")`,
+    `        if tenant_context:`,
+    `            captured["${CURRENT_TENANT_HEADER}"] = tenant_context`,
     `        token = _caller_credential.set(captured)`,
     `        try:`,
     `            await self.app(scope, receive, send)`,

@@ -258,6 +258,8 @@ export const messages = {
   // ----------------------------------------------------------------------
   // src/ir/validate/checks/member-resolution-checks.ts
   // ----------------------------------------------------------------------
+  "loom.member-unresolved#api-create-answer": (p: { member: unknown; aggregate: unknown }) =>
+    `'.${p.member}' is read off what a \`create\` call over an api answers, which is only the \`{ id }\` of the new ${p.aggregate}. Read the record with \`getById\` first.`,
   "loom.member-unresolved": (p: { member: unknown; shape: unknown; known: unknown }) =>
     `'${p.member}' is not a member of '${p.shape}' (it has: ${p.known}). ` +
     `The type checker could not see the receiver's type here, so this was not caught earlier. ` +
@@ -350,7 +352,7 @@ export const messages = {
     createStampFields: unknown;
   }) =>
     `aggregate '${p.name}' create '${p.cName}' reads an audit stamp field ` +
-    `(${p.createStampFields}) that 'is auditable' only populates at persist time. ` +
+    `(${p.createStampFields}) that 'is timestamped' / 'is attributed' only populates at persist time. ` +
     `The value is unset while the create body runs (it lands when the unit of work flushes). ` +
     `Remove the in-body read, or compute the value explicitly instead of relying on the audit stamp.`,
   "loom.stamp-read-before-flush#aggregate-operation-reads": (p: {
@@ -359,7 +361,7 @@ export const messages = {
     updateStampFields: unknown;
   }) =>
     `aggregate '${p.name}' operation '${p.opName}' reads an audit stamp field ` +
-    `(${p.updateStampFields}) that 'is auditable' updates only at persist time. ` +
+    `(${p.updateStampFields}) that 'is timestamped' / 'is attributed' updates only at persist time. ` +
     `The new value is not applied until this operation's unit of work flushes, so the body would ` +
     `observe the prior value. Remove the in-body read, or compute the value explicitly.`,
 
@@ -465,7 +467,7 @@ export const messages = {
   }) =>
     `Deployable '${p.dep}' (platform ${p.family}) hosts aggregate '${p.ctxName}.${p.name}' ` +
     `with a lifecycle stamp that references currentUser (e.g. \`createdBy := currentUser\` ` +
-    `from \`is auditable\`), but the deployable has no auth — there is no request-scoped ` +
+    `from \`is attributed\`), but the deployable has no auth — there is no request-scoped ` +
     `${p.principalNoun} to stamp from. Add 'auth: required' (and a system 'user {}' block), or use ` +
     `non-principal stamps (e.g. \`stamp onCreate { createdAt := now() }\`).`,
   "loom.stamp-on-event-sourced-invalid": (p: {

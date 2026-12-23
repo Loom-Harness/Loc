@@ -8,6 +8,9 @@
 //     (`src/ir/plan/mask-stores.ts`), or a value its
 //     readers may not read reaches the lineage a served `provenanced` field
 //     answers with, which `exposed(…)` does not accept;
+//     The same exits, and a served `derived` or a read's predicate computed
+//     from one (`src/ir/plan/mask-filters.ts`), are refused for a `secret`
+//     field, which nobody may read;
 //   - loom.mask-exposed (warning) / loom.mask-exposed-nothing — `exposed(…)`
 //     accepts one such exit and warns on every build; it is refused where
 //     there is nothing to accept;
@@ -23,7 +26,8 @@
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { conjoins } from "../../enrich/mask-gates.js";
 import { carriesFieldMask } from "../../enrich/mask-members.js";
-import { maskedAnswers } from "../../plan/mask-answers.js";
+import { maskedAnswers, servedSecretDerived } from "../../plan/mask-answers.js";
+import { secretFilters } from "../../plan/mask-filters.js";
 import {
   brokerAccepted,
   brokerMasks,
@@ -46,6 +50,14 @@ import { firstNonGateRef, GATE_ALLOWED_REFS } from "./query-checks.js";
 
 function storeRefused(leak: MaskedStore, source: string): LoomDiagnostic {
   const { unit, via, target } = leak;
+  if (leak.secret) {
+    return {
+      severity: "error",
+      code: "loom.mask-flow",
+      message: diagMessage("loom.mask-flow#secret-written", { unit, via, target }),
+      source,
+    };
+  }
   return {
     severity: "error",
     code: "loom.mask-flow",
@@ -76,16 +88,41 @@ export function validateMaskSinks(ctx: BoundedContextIR, diags: LoomDiagnostic[]
     });
   }
   const masksEvents = ctx.events.some((e) => e.fields.some((f) => f.maskUnless));
-  if (!masksEvents && !ctx.aggregates.some(carriesFieldMask)) return;
-  for (const leak of maskedAnswers(ctx)) {
+  const keepsSecrets = [
+    ...ctx.valueObjects,
+    ...ctx.aggregates.flatMap((a) => [a, ...a.parts]),
+  ].some((h) => h.fields.some((f) => f.access === "secret"));
+  if (!masksEvents && !keepsSecrets && !ctx.aggregates.some(carriesFieldMask)) return;
+  for (const { unit, via, exit, secret } of maskedAnswers(ctx)) {
+    const source = `${ctx.name}/${unit}`;
+    if (secret) {
+      diags.push({
+        severity: "error",
+        code: "loom.mask-flow",
+        message:
+          exit === "result"
+            ? diagMessage("loom.mask-flow#secret-result", { unit, via })
+            : diagMessage("loom.mask-flow#secret-echoed", { unit, via }),
+        source,
+      });
+      continue;
+    }
     diags.push({
       severity: "error",
       code: "loom.mask-flow",
       message:
-        leak.exit === "result"
-          ? diagMessage("loom.mask-flow#result", { unit: leak.unit, via: leak.via })
-          : diagMessage("loom.mask-flow#echoed", { unit: leak.unit, via: leak.via }),
-      source: `${ctx.name}/${leak.unit}`,
+        exit === "result"
+          ? diagMessage("loom.mask-flow#result", { unit, via })
+          : diagMessage("loom.mask-flow#echoed", { unit, via }),
+      source,
+    });
+  }
+  for (const { owner, derived, via } of servedSecretDerived(ctx)) {
+    diags.push({
+      severity: "error",
+      code: "loom.mask-flow",
+      message: diagMessage("loom.mask-flow#secret-derived", { owner, derived, via }),
+      source: `${ctx.name}/${owner}.${derived}`,
     });
   }
   for (const leak of maskedStores(ctx)) diags.push(storeRefused(leak, `${ctx.name}/${leak.unit}`));
@@ -93,12 +130,19 @@ export function validateMaskSinks(ctx: BoundedContextIR, diags: LoomDiagnostic[]
     diags.push({
       severity: "error",
       code: "loom.mask-flow",
-      message: diagMessage("loom.mask-flow#logged", {
-        aggregate: leak.aggregate,
-        field: leak.field,
-        event: leak.event,
-        eventField: leak.eventField,
-      }),
+      message: leak.secret
+        ? diagMessage("loom.mask-flow#secret-logged", {
+            aggregate: leak.aggregate,
+            field: leak.field,
+            event: leak.event,
+            eventField: leak.eventField,
+          })
+        : diagMessage("loom.mask-flow#logged", {
+            aggregate: leak.aggregate,
+            field: leak.field,
+            event: leak.event,
+            eventField: leak.eventField,
+          }),
       source: `${ctx.name}/${leak.aggregate}`,
     });
   }
@@ -125,7 +169,36 @@ export function validateMaskSinks(ctx: BoundedContextIR, diags: LoomDiagnostic[]
   }
 }
 
-/** A query-time projection whose rows carry a masked value nothing redacts. */
+/** A read whose predicate or order depends on a `secret`. */
+export function validateSecretFilters(
+  ctx: BoundedContextIR,
+  sys: SystemIR | undefined,
+  diags: LoomDiagnostic[],
+): void {
+  for (const { unit, via, by } of secretFilters(ctx, contextsOf(sys, ctx)).filters) {
+    const source = `${ctx.name}/${unit}`;
+    if (by === "order") {
+      diags.push({
+        severity: "error",
+        code: "loom.mask-flow",
+        message: diagMessage("loom.mask-flow#secret-order", { unit, via }),
+        source,
+      });
+      continue;
+    }
+    diags.push({
+      severity: "error",
+      code: "loom.mask-flow",
+      message:
+        by === "key"
+          ? diagMessage("loom.mask-flow#secret-key", { unit, via })
+          : diagMessage("loom.mask-flow#secret-filter", { unit, via }),
+      source,
+    });
+  }
+}
+
+/** A query-time projection whose rows carry a hidden value nothing redacts. */
 export function validateProjectionMaskReads(
   ctx: BoundedContextIR,
   sys: SystemIR | undefined,
@@ -136,6 +209,16 @@ export function validateProjectionMaskReads(
       const name = proj.name;
       const src = r.source;
       const vias = r.members.join("', '");
+      const at = { source: `${ctx.name}/projection/${proj.name}`, origin: proj.origin };
+      if (r.secret) {
+        diags.push({
+          severity: "error",
+          code: "loom.mask-flow",
+          message: diagMessage("loom.mask-flow#secret-projected", { name, src, vias }),
+          ...at,
+        });
+        continue;
+      }
       diags.push({
         severity: "error",
         code: "loom.mask-flow",
@@ -143,8 +226,7 @@ export function validateProjectionMaskReads(
           r.role === "from"
             ? diagMessage("loom.mask-flow#projected", { name, src, vias })
             : diagMessage("loom.mask-flow#joined", { name, src, vias }),
-        source: `${ctx.name}/projection/${proj.name}`,
-        origin: proj.origin,
+        ...at,
       });
     }
   }

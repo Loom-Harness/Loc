@@ -13,7 +13,7 @@
 //   2. `GET /api/orders/not-a-uuid`               → fixed by the dedicated
 //      MethodArgumentTypeMismatchException arm (malformed-path-id-status.test.ts).
 //   3. `GET /api/customers?=%C3%A0`               → THIS one.  Tomcat refuses
-//      to parse the chunk and throws `org.apache.tomcat.util.http.
+//      to parse the chunk and throws `tenant.apache.tomcat.util.http.
 //      InvalidParameterException` out of the first `getParameter()` call, which
 //      on a paged read is Spring's own argument resolution.  It extends
 //      IllegalStateException; it implements nothing.
@@ -62,7 +62,7 @@ const src = `
 system MQS {
   subdomain D {
     context Sales has handlers {
-      aggregate Order has crud { name: string }
+      aggregate Order is optimisticallyConcurrent, has crud { name: string }
     }
   }
   api A has routes(of: D)

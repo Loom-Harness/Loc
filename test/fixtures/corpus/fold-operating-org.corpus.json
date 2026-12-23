@@ -1,5 +1,5 @@
 {
-  "title": "A folded row under an org switch — a claim-sourced caller working in another of its orgs folds into that org's row and reads only that org's rows, under one shared key",
+  "title": "A folded row under a tenant switch — a claim-sourced caller working in another of its tenants folds into that tenant's row and reads only that tenant's rows, under one shared key",
   "doc": "tenancy",
   "backends": [
     "node"
@@ -51,8 +51,8 @@
     "explicitHandler POST /api/members/{id}/revoke": "sharedTenancyIdentity",
     "explicitHandler GET /api/orgs": "sharedTenancyIdentity",
     "explicitHandler GET /api/members": "sharedTenancyIdentity",
-    "explicitHandler GET /api/orgs/search": "sharedTenancyIdentity",
-    "projectionQuery GET /api/projections/my_org": "sharedTenancyIdentity"
+    "projectionQuery GET /api/projections/my_org": "sharedTenancyIdentity",
+    "explicitHandler GET /api/orgs/search": "sharedTenancyIdentity"
   },
   "typing": {
     "ir-differs": {

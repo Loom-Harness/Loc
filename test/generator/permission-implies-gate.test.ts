@@ -13,7 +13,7 @@ system P {
   subdomain M {
     permissions { read, edit implies read, approve implies edit }
     context C has handlers {
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         status: string
         operation act() requires currentUser.permissions.contains(permissions.${gatePerm}) { status := "x" }
       }

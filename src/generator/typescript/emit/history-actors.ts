@@ -6,14 +6,14 @@
 // the stored principal copy of each history row (or of the entry mapped from
 // it) into the actor the viewed tenant sees: a declared service principal as
 // `service:<Name>`, a member by name (masked as the membership's own read masks
-// it), a pseudonym for an actor whose home org is not the tenant, or the stored
+// it), a pseudonym for an actor whose home tenant is not the tenant, or the stored
 // copy with no name.  The decisions — the kinds, their order, the
 // pseudonym's spelling — are `src/ir/plan/history-actor.ts`'s; the statements
 // are `src/generator/_persistence/history-actor-sql.ts`'s.  This renders them.
 //
 // ONE batched read of memberships covers the distinct actors of the response,
 // one of access records covers its foreign actors, and one registry walk per
-// distinct org: never a read per entry.
+// distinct tenant: never a read per entry.
 //
 // A deployable that can look up no membership reads nothing for the names: it
 // hides another tenant's actor and leaves every other entry as stored.
@@ -37,6 +37,8 @@ export function renderHistoryActorsModule(
   sys: SystemIR,
   hosts: HistoryActorHosts,
   usingMikro: boolean,
+  /** The deployable serves the audit store, whose rows are read whole. */
+  rowReads = false,
 ): string {
   const st = historyActorStatements(sys, hosts);
   const nameField = hosts.membership?.aggregate.fields.find((f) => f.name === "name");
@@ -120,7 +122,7 @@ export function renderHistoryActorsModule(
     ...(st.access ? [`const ACCESS = ${J(st.access)};`] : []),
     "",
     ...(readsRows ? reads : []),
-    "/** The opaque per-tenant id of an actor whose home org is not the tenant:",
+    "/** The opaque per-tenant id of an actor whose home tenant is not the tenant:",
     ` *  HMAC-SHA256 over the tenant and the user id, keyed by \`${P.keyEnv}\`.`,
     " *  Null while that key is unset: the actor is then hidden outright. */",
     "function pseudonymOf(userId: string, tenant: string): string | null {",
@@ -172,7 +174,7 @@ export function renderHistoryActorsModule(
           "",
         ]
       : []),
-    "  // The actors whose home org is not the tenant.  The system principal of a",
+    "  // The actors whose home tenant is not the tenant.  The system principal of a",
     "  // delivery between orgs names the sending org there: it is no person.",
     "  const foreign = new Set<string>();",
     "  for (const a of actors) if (a?.homeOrg && a.isSystem !== true && a.homeOrg !== tenant) foreign.add(a.homeOrg);",
@@ -242,5 +244,25 @@ export function renderHistoryActorsModule(
       : "    return e;",
     "  });",
     "}",
+    ...(rowReads
+      ? [
+          "",
+          "/** The same for rows that may belong to several tenants, in their order: each",
+          " *  is shown as the tenant `of` names may see it. */",
+          "export async function resolveRowActors<E extends { readonly actor?: unknown; readonly at: string | Date }>(",
+          "  db: unknown,",
+          "  rows: readonly E[],",
+          "  of: (row: E) => string,",
+          "): Promise<E[]> {",
+          "  const shown = [...rows];",
+          `  for (const tenant of new ${jsGlobal("Set")}(rows.map(of))) {`,
+          "    const at = rows.flatMap((r, i) => (of(r) === tenant ? [i] : []));",
+          "    const resolved = await resolveHistoryActors(db, at.map((i) => rows[i]!), tenant);",
+          "    at.forEach((i, n) => { shown[i] = resolved[n]!; });",
+          "  }",
+          "  return shown;",
+          "}",
+        ]
+      : []),
   );
 }

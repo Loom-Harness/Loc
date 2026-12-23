@@ -4,7 +4,7 @@ system RequestDedupe {
   user { id: string  role: string }
   subdomain Shop {
     context Counters has handlers {
-      aggregate Counter has crud {
+      aggregate Counter is optimisticallyConcurrent, has crud {
         code: string
         total: int = 0
         operation bump(by: int) { total := total + by }

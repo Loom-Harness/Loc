@@ -10,7 +10,7 @@ const SRC = `
   system Shop {
     subdomain S {
       context Shop has handlers {
-        aggregate Order has crud { code: string  total: int }
+        aggregate Order is optimisticallyConcurrent, has crud { code: string  total: int }
       }
     }
     api ShopApi has routes(of: S)

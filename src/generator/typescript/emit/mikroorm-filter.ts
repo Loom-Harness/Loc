@@ -11,7 +11,11 @@ import { aggregateTableName } from "../../../ir/enrich/storage-names.js";
 import { rowScopeWriteGuard } from "../../../ir/plan/row-scope.js";
 import type { AssociationIR, EnrichedAggregateIR, ExprIR } from "../../../ir/types/loom-ir.js";
 import { orientComparison } from "../../../ir/util/comparison-operands.js";
-import { idColumnVsOperatingOrg, idColumnVsTenantColumn } from "../../../ir/util/org-context.js";
+import {
+  idColumnVsOperatingTenant,
+  idColumnVsTenantColumn,
+} from "../../../ir/util/current-tenant.js";
+import { isParamTerm } from "../../../ir/util/param-term.js";
 import { principalTerm } from "../../../ir/util/principal-term.js";
 import { refCollectionFieldName } from "../../../ir/util/ref-collection.js";
 import { guidFromStringSelfScope } from "../../../ir/util/tenant-stance.js";
@@ -26,7 +30,7 @@ import { DOMAIN_NAMES } from "../../_symbols/plan.js";
 import { isReservedIdent } from "../../sql-reserved.js";
 import { TS_INTRINSIC_RENDERERS } from "../render-expr.js";
 import { documentWriteScopeBody, writeScopeDeniesAll } from "../repository-document-builder.js";
-import { GUID_CLAIM_RE_LITERAL } from "../repository-find-predicate.js";
+import { GUID_CLAIM_RE_LITERAL, renderParamTerm } from "../repository-find-predicate.js";
 import { T } from "../ts-symbols.js";
 import { tsNotFoundThrow } from "../wire-policy-ts.js";
 
@@ -488,7 +492,7 @@ function predicateEntry(
   // the whole point of giving the sentinel its own `ExprIR.kind`.
   if (inner.kind === "authz-filter") return authzFilterEntry(inner);
   if (inner.kind === "exists") return existsEntry(inner, acc, aggs, assocs);
-  if (idColumnVsOperatingOrg(inner) || idColumnVsTenantColumn(inner)) {
+  if (idColumnVsOperatingTenant(inner) || idColumnVsTenantColumn(inner)) {
     return rawPredicateEntry(inner, acc, aggs);
   }
   const selfScope = guidFromStringSelfScope(inner);
@@ -520,6 +524,8 @@ function predicateEntry(
   // has no FilterQuery key: it is decided in JS against the principal and
   // enters the query as a constant raw condition, built inside the object
   // literal like every other raw fragment here.
+  // A leaf the parameters alone decide is a constant raw condition too.
+  if (isParamTerm(inner)) return `[raw(${renderParamTerm(inner)} ? "1 = 1" : "1 = 0")]: []`;
   const pt = principalTerm(inner);
   if (pt) {
     const test = renderPrincipalTest(pt, {
@@ -850,9 +856,9 @@ function rawPredicateSql(e: ExprIR, sc: ExistsSqlScope): string | null {
         });
         return test === null ? null : `\${(${test}) ? "1 = 1" : "1 = 0"}`;
       }
-      // An id column against the operating org compares as text (see
-      // `idColumnVsOperatingOrg`).
-      const orgCmp = idColumnVsOperatingOrg(e);
+      // An id column against the operating tenant compares as text (see
+      // `idColumnVsOperatingTenant`).
+      const orgCmp = idColumnVsOperatingTenant(e);
       if (orgCmp) {
         const col = rawColumnSql(orgCmp.column, sc);
         if (col === null) return null;

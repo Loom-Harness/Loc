@@ -68,6 +68,7 @@ export async function run() {
   try {
     const db = drizzle(pglite, { schema });
     ${applyMigrationsStmt(deplDir)}
+    process.env.SCRAPE_TOKEN = "scrape";
     // Boot as deployed (the dev-stub verifier, the tenancy registry), then
     // swap boot's relay for one with a short interval.
     const booted = await bootApp(db, { verifier: "dev-stub", infra: "in-process" });
@@ -123,6 +124,15 @@ export async function run() {
         retried.status === 403 && discarded.status === 403 && (await parkedCount()) === 1, { retried, discarded });
       return checks;
     }
+
+    // metric: the parked gauge per listener, read off the scrape route.
+    const parkedSamples = async () => {
+      const r = await app.fetch(new Request("http://x/metrics", { headers: { authorization: "Bearer scrape" } }));
+      return (await r.text()).split(String.fromCharCode(10)).filter((l) => l.startsWith("outbox_parked_deliveries{"));
+    };
+    const LABEL = 'outbox_parked_deliveries{listener="Orders/create/Fulfil.OrderPlaced"} 1';
+    const counted = await parkedSamples();
+    check("metric: the parked row is counted under its listener", counted.length === 1 && counted[0] === LABEL, counted);
 
     // read
     const list = await send(reader, "GET", "/api/dead_letters");
@@ -181,6 +191,8 @@ export async function run() {
     const discarded = await send(operator, "POST", "/api/dead_letters/" + second?.id + "/discard", {});
     const gone = await send(reader, "GET", "/api/dead_letters/" + second?.id);
     await sleep(100);
+    const drained = await parkedSamples();
+    check("metric: with no parked row left the listener drops out", drained.length === 0, drained);
     check("discard: a discarded row is gone and its listener never ran",
       discarded.status === 204 && gone.status === 404 && (await q("select count(*)::int as n from d.__outbox where id = '" + second?.id + "'"))[0].n === 0 &&
         (await ok(clerk, "GET", "/api/gates/" + shut)).passed === 0,

@@ -46,7 +46,7 @@ export function readPortRef(context: string): string {
 }
 
 /** The port's "may the caller read every one of these rows" method; for the
- *  tenancy registry, "does every one of these orgs exist". */
+ *  tenancy registry, "does every one of these tenants exist". */
 export function admitsMethod(
   aggregate: Pick<EnrichedAggregateIR, "name" | "capabilities">,
 ): string {

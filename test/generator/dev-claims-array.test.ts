@@ -25,7 +25,7 @@ const SOURCE = `system Guarded {
     permissions { manage }
 
     context Warehouse has handlers {
-      aggregate Shipment {
+      aggregate Shipment is optimisticallyConcurrent {
         reference: string
         create(reference: string) requires currentUser.permissions.contains(permissions.manage) {
         }

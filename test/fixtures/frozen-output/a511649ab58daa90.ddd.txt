@@ -18,7 +18,7 @@
 system DateScalar {
   subdomain Care {
     context Clinic has handlers {
-      aggregate Patient has crud {
+      aggregate Patient is optimisticallyConcurrent, has crud {
         name: string
         birthDate: date
         nextVisit: date?

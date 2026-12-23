@@ -6,7 +6,7 @@
 //  CRM — contacts (polymorphic), leads and the opportunity pipeline.
 // ════════════════════════════════════════════════════════════════════
 subdomain Crm {
-  context Crm {
+  context Crm has handlers {
 
     enum LeadStatus       { New, Qualified, Converted, Lost }
     enum OpportunityStage { Prospecting, Proposal, Negotiation, Won, Lost }
@@ -17,25 +17,25 @@ subdomain Crm {
     // Each backend auto-emits a polymorphic reader that unions the
     // concrete loaders, and `Contact id` refs resolve against the one
     // shared identity.
-    abstract aggregate Contact {
+    abstract aggregate Contact is optimisticallyConcurrent {
       displayName: string
       email: string check emailMustBeValid: email.matches("^[^@]+@[^@]+\\.[^@]+$")
       invariant displayNameIsRequired: displayName.length > 0
       derived display: string = displayName
     }
 
-    aggregate PersonContact extends Contact has crud {
+    aggregate PersonContact extends Contact is optimisticallyConcurrent, has crud {
       firstName: string check firstNameIsRequired: firstName.trim().length > 0
       lastName: string check lastNameIsRequired: lastName.trim().length > 0
       jobTitle: string?
     }
 
-    aggregate CompanyContact extends Contact has crud {
+    aggregate CompanyContact extends Contact is optimisticallyConcurrent, has crud {
       legalName: string check legalNameIsRequired: legalName.trim().length > 0
       taxId: string?
     }
 
-    aggregate Lead has crud {
+    aggregate Lead is optimisticallyConcurrent, has crud {
       name: string
       company: string check companyIsRequired: company.trim().length > 0
       status: LeadStatus = New
@@ -75,7 +75,7 @@ subdomain Crm {
       }
     }
 
-    aggregate Opportunity has crud {
+    aggregate Opportunity is optimisticallyConcurrent, has crud {
       name: string
       customerRef: string check customerIsRequired: customerRef.trim().length > 0
       stage: OpportunityStage = Prospecting

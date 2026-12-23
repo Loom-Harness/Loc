@@ -13,12 +13,12 @@ system Delivery {
     context Sales has handlers {
       event Placed { order: Order id, stock: Stock id, qty: int }
 
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         stock: Stock id
         qty: int
         operation place() { emit Placed { order: id, stock: stock, qty: qty } }
       }
-      aggregate Stock has crud {
+      aggregate Stock is optimisticallyConcurrent, has crud {
         reserved: int
         operation reserve(n: int) { reserved := reserved + n }
       }

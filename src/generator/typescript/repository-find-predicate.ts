@@ -35,8 +35,9 @@ import type {
 } from "../../ir/types/loom-ir.js";
 import { exprUsesCurrentUser } from "../../ir/types/loom-ir.js";
 import { nullComparison, orientComparison } from "../../ir/util/comparison-operands.js";
+import { idColumnVsOperatingTenant, idColumnVsTenantColumn } from "../../ir/util/current-tenant.js";
 import { tableOwnerName } from "../../ir/util/inheritance.js";
-import { idColumnVsOperatingOrg, idColumnVsTenantColumn } from "../../ir/util/org-context.js";
+import { isParamTerm } from "../../ir/util/param-term.js";
 import { principalTerm } from "../../ir/util/principal-term.js";
 import { refCollectionFieldName } from "../../ir/util/ref-collection.js";
 import { durationCtorOperand } from "../../ir/util/temporal.js";
@@ -53,7 +54,7 @@ import { tsNamed } from "../_imports/ts.js";
 import { DOMAIN_NAMES } from "../_symbols/plan.js";
 import { joinColumnName, joinTableConstName } from "./emit.js";
 import { barrel } from "./layout.js";
-import { TS_INTRINSIC_RENDERERS } from "./render-expr.js";
+import { renderTsExpr, TS_INTRINSIC_RENDERERS } from "./render-expr.js";
 import { associationsOf } from "./repository-associations-builder.js";
 import { T, TT } from "./ts-symbols.js";
 import { tsNotFoundThrow } from "./wire-policy-ts.js";
@@ -202,6 +203,17 @@ function quantified(
   return undefined;
 }
 
+/** A parameter-only leaf as a JS condition.  A null test is loose (\`== null\`),
+ *  so an absent argument and a null one read alike. */
+export function renderParamTerm(e: ExprIR): string {
+  const inner = e.kind === "paren" ? e.inner : e;
+  if (inner.kind === "binary" && (inner.op === "==" || inner.op === "!=")) {
+    const nullTest = nullComparison(inner.op, inner.left, inner.right);
+    if (nullTest) return `${renderTsExpr(nullTest.operand)} ${nullTest.negated ? "!=" : "=="} null`;
+  }
+  return renderTsExpr(e);
+}
+
 export interface DrizzleLoweringOptions {
   /** How a `currentUser.<field>` reference renders.  Defaults to the bare
    *  `currentUser` parameter (the per-find `where` path threads it in).  The
@@ -284,6 +296,12 @@ export function lowerToDrizzleSymbols(
         );
       }
     }
+    // A leaf the parameters alone decide (`type == null`) is decided in JS and
+    // enters the query as a constant.
+    if (isParamTerm(e)) {
+      ops.add("sql");
+      return `(${renderParamTerm(e)} ? sql\`true\` : sql\`false\`)`;
+    }
     if (e.kind === "exists") return lowerExists(e);
     if (e.kind === "binary") {
       if (e.op === "&&" || e.op === "||") {
@@ -293,10 +311,10 @@ export function lowerToDrizzleSymbols(
         const fn = e.op === "&&" ? "and" : "or";
         return `${op(fn)}(${l}, ${r})`;
       }
-      // An id column against the operating org compares as text (see
-      // `idColumnVsOperatingOrg`).
+      // An id column against the operating tenant compares as text (see
+      // `idColumnVsOperatingTenant`).
       {
-        const orgCmp = idColumnVsOperatingOrg(e);
+        const orgCmp = idColumnVsOperatingTenant(e);
         if (orgCmp) {
           const col = renderColumnRef(orgCmp.column);
           const org = renderValue(orgCmp.org);

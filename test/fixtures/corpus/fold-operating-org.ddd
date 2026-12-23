@@ -1,12 +1,12 @@
-// A folded row belongs to the org its event was raised in, and is read in the
-// org the request operates in (docs/tenancy.md → "organizationContext").
+// A folded row belongs to the tenant its event was raised in, and is read in the
+// tenant the request operates in (docs/tenancy.md → "currentTenant").
 //
 // The deployable reads the tenant from the token's claim, so a caller has a home
-// org, and `in { org: globex }` switches it to another org it is a member of.
+// tenant, and `in { tenant: globex }` switches it to another tenant it is a member of.
 // Ann's home is acme and she is a member of both: what she views in globex folds
 // into globex's row, and she reads globex's rows there, never acme's.  A plan is
-// shared data, so both orgs fold the same key.
-system FoldOperatingOrg {
+// shared data, so both tenants fold the same key.
+system FoldOperatingTenant {
   roles { admin grants [membersManage] }
   user { id: string  tenantId: string  email: string?  emailVerified: bool?  permissions: string[] }
 
@@ -15,12 +15,12 @@ system FoldOperatingOrg {
     permissions { membersManage }
     sensitivity { pii }
     context People has handlers {
-      aggregate Org {
+      aggregate Org is optimisticallyConcurrent {
         name: string
       }
 
-      // Shared data: every org sees the same rows, so one id is a key in each.
-      aggregate Plan {
+      // Shared data: every tenant sees the same rows, so one id is a key in each.
+      aggregate Plan is optimisticallyConcurrent {
         code: string
         create(code: string) { code := code }
         operation view() { emit PlanViewed { plan: this.id } }
@@ -33,7 +33,7 @@ system FoldOperatingOrg {
       }
 
       policy MemberProfileReader(): bool = currentUser.email != null
-      aggregate Member is tenantOwned { }
+      aggregate Member is tenantOwned, optimisticallyConcurrent { }
 
       seed default raw {
         Org acme { id: "00000000-0000-4000-8000-0000000000a1", name: "Acme" }
@@ -56,21 +56,24 @@ system FoldOperatingOrg {
     tenant: user.tenantId
   }
 
-  test e2e "a fold's row is written and read in the org the caller works in" against d {
+  test e2e "a fold's row is written and read in the tenant the caller works in" against d {
     as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1" }
+    // The other tenant the caller may switch to, found by name.
+    expect(api.people.searchOrgs({ q: "glo" }).total).toBe(1)
+
     let basic = api.plans.create({ code: "basic" })
     api.plans.view(basic)
     api.plans.view(basic)
     expect(api.planViews.byKey(basic.id).times).toBe(2)
 
-    in { org: globex }
+    in { tenant: globex }
     expect(api.planViews.list().length).toBe(0)
     expect(api.planViews.byKey(basic.id)).toThrow(404)
     api.plans.view(basic)
     expect(api.planViews.byKey(basic.id).times).toBe(1)
     expect(api.planViews.list().length).toBe(1)
 
-    in { org: acme }
+    in { tenant: acme }
     expect(api.planViews.byKey(basic.id).times).toBe(2)
     expect(api.planViews.list().length).toBe(1)
   }

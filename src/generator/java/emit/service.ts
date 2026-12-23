@@ -1055,7 +1055,7 @@ function collectVoNames(
 }
 
 /** True when `agg`'s events carry its row's tenant — a tenant-scoped stream,
- *  or a state `tenantOwned` row a principal of another org may write. */
+ *  or a state `tenantOwned` row a principal of another tenant may write. */
 export function publishesInRowTenant(
   agg: Parameters<typeof isTenantScopedStream>[0] & Parameters<typeof eventsCarryRowTenant>[0],
 ): boolean {

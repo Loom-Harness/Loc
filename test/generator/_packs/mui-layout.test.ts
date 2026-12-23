@@ -167,7 +167,7 @@ system Tracker {
   api TrackerApi has routes(of: Work)
   subdomain Work {
     context Tracking has handlers {
-      aggregate Task has crud {
+      aggregate Task is optimisticallyConcurrent, has crud {
         title: string
         estimate: int
       }
@@ -249,7 +249,7 @@ describe("DataGrid — the visibility toggle never stringifies a header function
     const files = await generateSystemFiles(`
       system S {
         subdomain Sales { context Orders has handlers {
-          aggregate Customer { name: string  tier: int }
+          aggregate Customer is optimisticallyConcurrent { name: string  tier: int }
  } }
         api SalesApi has routes(of: Sales)
         storage pg { type: postgres }
