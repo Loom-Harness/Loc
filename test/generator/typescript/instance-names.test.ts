@@ -24,6 +24,13 @@ describe("the words for an aggregate's instances", () => {
     expect(out).toContain("{ aggregate: order, id: order.id }");
   });
 
+  it("keeps an object key spelled like the binding", () => {
+    const src = "function f(aggregate: A) {\n  return { aggregate: aggregate.id };\n}\n";
+    expect(named(src, { aggregate: "order" })).toBe(
+      "function f(order: A) {\n  return { aggregate: order.id };\n}\n",
+    );
+  });
+
   it("leaves a name the file does not declare", () => {
     const src = "export const f = () => aggregate.id;";
     expect(named(src, { aggregate: "order" })).toBe(src);
