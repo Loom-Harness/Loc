@@ -1,0 +1,552 @@
+// A workflow engine as a Loom module: users draw flows at run time, the engine
+// runs them.  Nothing here is a language feature.  See FINDINGS.md.
+system FlowEngine {
+  roles { designer grants [flowsDesign, runsStart]  worker grants [tasksWork]  manager grants [runsStart]  member grants [runsStart] }
+  user { id: string  role: string  permissions: string[] }
+
+  subdomain Automation {
+    permissions { flowsDesign, tasksWork, runsStart }
+    context Flows has handlers {
+      enum FlowStatus { Draft, Published, Retired }
+      enum StepKind { Start, Action, Approval, Delay, Join, End }
+      enum Op { Eq, Ne, Gt, Lt }
+      enum RunStatus { Running, Completed, Failed, Cancelled }
+      enum TaskState { Waiting, Done, Rejected, TimedOut, Dropped }
+
+      // `json` is opaque to the language, so run variables are typed rows.
+      valueObject Value { name: string  text: string?  number: decimal? }
+      valueObject Condition { variable: string  op: Op  text: string?  number: decimal? }
+
+      policy Designs(): bool = currentUser.permissions.contains(flowsDesign)
+      policy Works(): bool = currentUser.permissions.contains(tasksWork)
+
+      // ------------------------------------------------------------ definition
+
+      aggregate Flow {
+        name: string
+        version: int
+        status: FlowStatus = Draft
+        unique (name, version)
+        create(name: string, version: int) requires Designs() { }
+        operation markPublished() requires Designs() when status == Draft { status := Published }
+        operation retire() requires Designs() when status == Published { status := Retired }
+      }
+
+      aggregate Step {
+        flow: Flow id immutable
+        key: string immutable
+        kind: StepKind immutable
+        // Action: what the worker runs.  Approval: the role that decides.
+        action: string? immutable
+        approver: string? immutable
+        // Delay: how long to wait.  Action, Approval: the time limit.
+        minutes: int? immutable
+        // Join: how many branches it waits for, counted when the flow is published.
+        needs: int = 0
+        unique (flow, key)
+        invariant actionNamed: kind != Action || action != null
+        invariant approverNamed: kind != Approval || approver != null
+        invariant delayTimed: kind != Delay || minutes != null
+        create(flow: Flow id, key: string, kind: StepKind, action: string?, approver: string?, minutes: int?)
+          requires Designs() && (exists Flow as f where f.id == flow && f.status == Draft) { }
+        operation awaitBranches(count: int) requires Designs() { needs := count }
+      }
+
+      aggregate Link {
+        flow: Flow id immutable
+        source: Step id immutable
+        target: Step id immutable
+        conditions: Condition[]
+        create(flow: Flow id, source: Step id, target: Step id, conditions: Condition[])
+          requires Designs() && (exists Flow as f where f.id == flow && f.status == Draft) { }
+      }
+
+      criterion StepsOf(f: Flow id) of Step = this.flow == f
+      criterion StepsOfKind(f: Flow id, k: StepKind) of Step = this.flow == f && this.kind == k
+      criterion LinksOf(f: Flow id) of Link = this.flow == f
+      criterion LinksFrom(s: Step id) of Link = this.source == s
+      criterion LinksInto(s: Step id) of Link = this.target == s
+
+      workflow PublishFlow transactional {
+        create(flow: Flow id) {
+          let f = Flow.get(flow)
+          let starts = Step.all(StepsOfKind(flow, Start), page: { offset: 0, limit: 10 })
+          let ends = Step.all(StepsOfKind(flow, End), page: { offset: 0, limit: 200 })
+          precondition oneStart: starts.count == 1
+          precondition hasEnd: ends.count >= 1
+          let steps = Step.all(StepsOf(flow), page: { offset: 0, limit: 500 })
+          for s in steps {
+            let incoming = Link.all(LinksInto(s.id), page: { offset: 0, limit: 200 })
+            let outgoing = Link.all(LinksFrom(s.id), page: { offset: 0, limit: 200 })
+            precondition everyStepEntered: s.kind == Start || incoming.count > 0
+            precondition everyStepLeft: s.kind == End || outgoing.count > 0
+            s.awaitBranches(incoming.count)
+          }
+          let links = Link.all(LinksOf(flow), page: { offset: 0, limit: 500 })
+          for l in links {
+            let src = Step.get(l.source)
+            let dst = Step.get(l.target)
+            precondition linksStayInside: src.flow == flow && dst.flow == flow
+          }
+          f.markPublished()
+        }
+      }
+
+      // A published flow never changes: running instances keep the one they
+      // started on, and an edit starts from a copy into a new draft.  Two
+      // workflows, because a body finds a row it created by id only, and the
+      // links look their steps up by key.
+      workflow CopySteps {
+        create(flow: Flow id, draft: Flow id) {
+          let next = Flow.get(draft)
+          precondition nextIsDraft: next.status == Draft
+          let steps = Step.all(StepsOf(flow), page: { offset: 0, limit: 500 })
+          for s in steps {
+            let copy = Step.create(flow: next.id, key: s.key, kind: s.kind, action: s.action, approver: s.approver, minutes: s.minutes)
+          }
+        }
+      }
+      workflow CopyLinks {
+        create(flow: Flow id, draft: Flow id) {
+          let next = Flow.get(draft)
+          precondition draftIsOpen: next.status == Draft
+          let links = Link.all(LinksOf(flow), page: { offset: 0, limit: 500 })
+          for l in links {
+            let src = Step.get(l.source)
+            let dst = Step.get(l.target)
+            if let a = Step.findBy(flow: next.id, key: src.key) {
+              if let b = Step.findBy(flow: next.id, key: dst.key) {
+                let copy = Link.create(flow: next.id, source: a.id, target: b.id, conditions: l.conditions)
+              } else { notFound "a step was not copied" }
+            } else { notFound "a step was not copied" }
+          }
+        }
+      }
+
+      // ------------------------------------------------------------- execution
+
+      event RunStarted { run: Run id, step: Step id }
+      event RunEnded { run: Run id }
+      event TaskOpened { task: Task id, run: Run id }
+      event TaskClosed { task: Task id, run: Run id, step: Step id, state: TaskState }
+      event ClockTick { at: datetime }
+
+      aggregate Run {
+        flow: Flow id immutable
+        status: RunStatus = Running
+        inputs: Value[]
+        // Each finished task adds one batch; the newest value of a name wins.
+        contains batches: Batch[]
+        entity Batch { seq: int  values: Value[] }
+        // Tasks that are still open.  At zero the run is over, one way or another.
+        open: int = 0
+        ended: bool = false
+        reason: string?
+        contains arrivals: Arrival[]
+        entity Arrival { step: Step id }
+
+        create(flow: Flow id, inputs: Value[])
+          requires exists Flow as f where f.id == flow && f.status == Published { }
+
+        function holds(c: Condition, v: Value): bool = match {
+          c.op == Eq => v.text == c.text && v.number == c.number,
+          c.op == Ne => v.text != c.text || v.number != c.number,
+          c.op == Gt => v.number > c.number,
+          else => v.number < c.number
+        }
+        function admits(cs: Condition[]): bool = cs.all(c => current(c.variable).any(v => holds(c, v)))
+        function writes(name: string): Batch[] = batches.where(b => b.values.any(v => v.name == name))
+        function current(name: string): Value[] = writes(name).count == 0
+          ? inputs.where(v => v.name == name)
+          : writes(name).sortBy(b => b.seq, true).first().values.where(v => v.name == name)
+        function arrived(s: Step id): int = arrivals.where(a => a.step == s).count
+
+        operation begin(step: Step id) requires currentUser.isSystem || currentUser.id != "" { emit RunStarted { run: id, step: step } }
+        operation opened() requires currentUser.isSystem { open := open + 1 }
+        operation absorb(outputs: Value[]) requires currentUser.isSystem { batches += Batch { seq: batches.count + 1, values: outputs } }
+        operation arrive(step: Step id) requires currentUser.isSystem { arrivals += Arrival { step: step } }
+        operation passJoin(step: Step id) requires currentUser.isSystem { arrivals := arrivals.where(a => a.step != step) }
+        operation reachEnd() requires currentUser.isSystem { ended := true }
+        operation closed() requires currentUser.isSystem {
+          open := open - 1
+          if open == 0 && status == Running {
+            status := ended ? Completed : Failed
+            reason := ended ? null : "no step could follow"
+            emit RunEnded { run: id }
+          }
+        }
+        operation breakOff(reason: string) requires currentUser.isSystem {
+          if status == Running {
+            status := Failed
+            this.reason := reason
+            emit RunEnded { run: id }
+          }
+        }
+        operation cancel() requires currentUser.id != "" when status == Running {
+          status := Cancelled
+          emit RunEnded { run: id }
+        }
+      }
+
+      aggregate Task {
+        run: Run id immutable
+        step: Step id immutable
+        kind: StepKind immutable
+        action: string? immutable
+        approver: string? immutable
+        dueAt: datetime? immutable
+        state: TaskState = Waiting
+        outputs: Value[]
+        create(run: Run id, step: Step id, kind: StepKind, action: string?, approver: string?, dueAt: datetime?, outputs: Value[])
+          requires currentUser.isSystem { emit TaskOpened { task: id, run: run } }
+        operation finish(outputs: Value[]) requires Works() when state == Waiting {
+          precondition onlyActions: kind == Action
+          this.outputs := outputs
+          state := Done
+          emit TaskClosed { task: id, run: run, step: step, state: Done }
+        }
+        operation approve() requires currentUser.role == approver when state == Waiting {
+          state := Done
+          emit TaskClosed { task: id, run: run, step: step, state: Done }
+        }
+        operation reject() requires currentUser.role == approver when state == Waiting {
+          state := Rejected
+          emit TaskClosed { task: id, run: run, step: step, state: Rejected }
+        }
+        operation elapse() requires currentUser.isSystem when state == Waiting {
+          state := kind == Delay ? Done : TimedOut
+          emit TaskClosed { task: id, run: run, step: step, state: kind == Delay ? Done : TimedOut }
+        }
+        operation pass() requires currentUser.isSystem when state == Waiting {
+          state := Done
+          emit TaskClosed { task: id, run: run, step: step, state: Done }
+        }
+        operation drop() requires currentUser.isSystem when state == Waiting { state := Dropped }
+      }
+
+      criterion Due(t: datetime) of Task = this.state == Waiting && this.dueAt != null && this.dueAt <= t
+      criterion WaitingIn(r: Run id) of Task = this.run == r && this.state == Waiting
+
+      workflow StartRun {
+        create(flow: Flow id, values: Value[]): Run id {
+          let starts = Step.all(StepsOfKind(flow, Start), page: { offset: 0, limit: 1 })
+          let r = Run.create(flow: flow, inputs: values)
+          for s in starts { r.begin(s.id) }
+          return r.id
+        }
+      }
+
+      // One instance per run, so the closings of one run are handled in turn.
+      workflow Advance {
+        run: Run id
+        create(e: RunStarted) by e.run {
+          let r = Run.get(e.run)
+          let s = Step.get(e.step)
+          r.opened()
+          let t = Task.create(run: e.run, step: s.id, kind: s.kind, action: null, approver: null, dueAt: null, outputs: [])
+        }
+        on(e: TaskClosed) by e.run {
+          let r = Run.get(e.run)
+          let t = Task.get(e.task)
+          if r.status == Running {
+            if e.state == Done {
+              if t.outputs.count > 0 { r.absorb(t.outputs) }
+              let out = Link.all(LinksFrom(e.step), page: { offset: 0, limit: 200 })
+              for l in out {
+                if r.admits(l.conditions) {
+                  let s = Step.get(l.target)
+                  if s.kind == Join { r.arrive(s.id) }
+                  if s.kind != Join || r.arrived(s.id) == s.needs {
+                    r.passJoin(s.id)
+                    r.opened()
+                    let n = Task.create(run: r.id, step: s.id, kind: s.kind, action: s.action, approver: s.approver,
+                      dueAt: s.minutes == null ? null : now() + minutes(s.minutes ?? 0), outputs: [])
+                  }
+                }
+              }
+            } else {
+              r.breakOff(e.state == Rejected ? "rejected" : "timed out")
+            }
+          }
+          r.closed()
+        }
+      }
+
+      channel Work { carries: TaskOpened  delivery: queue  retention: work }
+
+      port Actions {
+        effect start(task: string, action: string): Started
+        read started(): int
+      }
+      payload Started { ok: bool }
+
+      // Long work is started here and finished by `finish`: a port call is
+      // limited to ten seconds.
+      workflow Dispatch {
+        on(e: TaskOpened) {
+          let t = Task.get(e.task)
+          if t.kind == Action { let s = Actions.start(task: `{t.id}`, action: t.action ?? "") }
+          if t.kind == Start || t.kind == Join { t.pass() }
+          if t.kind == End {
+            let r = Run.get(t.run)
+            r.reachEnd()
+            t.pass()
+          }
+        }
+      }
+
+      workflow Wake {
+        on(e: ClockTick) {
+          let due = Task.all(Due(e.at), page: { offset: 0, limit: 200 })
+          for t in due { t.elapse() }
+        }
+      }
+
+      workflow Clean {
+        on(e: RunEnded) {
+          let left = Task.all(WaitingIn(e.run), page: { offset: 0, limit: 500 })
+          for t in left { t.drop() }
+        }
+      }
+
+      queryHandler ActionsStarted(): int { let n = Actions.started()  return n }
+    }
+  }
+
+  api EngineApi has routes(of: Automation) {
+    route GET "/actions-started" -> Flows.ActionsStarted
+  }
+  storage pg { type: postgres }
+  resource flowState { for: Flows, kind: state, use: pg, index: [Step.flow, Link.flow, Link.source, Link.target, Task.run, Task.state] }
+  timerSource clock { for: ClockTick, cron: "* * * * *" }
+  adapter FakeActions() for Flows.Actions
+  deployable d {
+    platform: node
+    contexts: [Flows]
+    dataSources: [flowState]
+    adapters: [FakeActions]
+    serves: EngineApi
+    port: 4000
+    auth: required
+  }
+
+  // ---------------------------------------------------------------- scenarios
+
+  test e2e "a condition over run data picks the branch; an approver decides" against d {
+    as { id: "dee", role: "designer" }
+    let f = api.flows.create({ name: "invoice", version: 1 })
+    let begin = api.steps.create({ flow: f.id, key: "begin", kind: "Start" })
+    let gate = api.steps.create({ flow: f.id, key: "gate", kind: "Approval", approver: "manager" })
+    let done = api.steps.create({ flow: f.id, key: "done", kind: "End" })
+    api.links.create({ flow: f.id, source: begin.id, target: gate.id, conditions: [{ variable: "amount", op: "Gt", number: 100 }] })
+    api.links.create({ flow: f.id, source: begin.id, target: done.id, conditions: [{ variable: "amount", op: "Lt", number: 100 }] })
+    api.links.create({ flow: f.id, source: gate.id, target: done.id, conditions: [] })
+    api.publishFlow.run({ flow: f.id })
+    let small = api.startRun.run({ flow: f.id, values: [{ name: "amount", number: 20 }] })
+    settle
+    expect(api.runs.getById(small).status).toBe("Completed")
+    let large = api.startRun.run({ flow: f.id, values: [{ name: "amount", number: 900 }] })
+    settle
+    expect(api.runs.getById(large).status).toBe("Running")
+    let ask = api.tasks.all({ pageSize: 100 }).items.where(t => t.run == large && t.kind == "Approval" && t.state == "Waiting").first()
+    expect(api.tasks.approve(ask)).toThrow(403)
+    as { id: "max", role: "manager" }
+    api.tasks.approve(ask)
+    settle
+    expect(api.runs.getById(large).status).toBe("Completed")
+    expect(api.tasks.approve(ask)).toThrow(409)
+    let equal = api.startRun.run({ flow: f.id, values: [{ name: "amount", number: 100 }] })
+    settle
+    expect(api.runs.getById(equal).status).toBe("Failed")
+    expect(api.runs.getById(equal).reason).toBe("no step could follow")
+  }
+
+  test e2e "long work starts outside and finishes through a command" against d {
+    as { id: "dee", role: "designer" }
+    let f = api.flows.create({ name: "fetch", version: 1 })
+    let begin = api.steps.create({ flow: f.id, key: "begin", kind: "Start" })
+    let pull = api.steps.create({ flow: f.id, key: "pull", kind: "Action", action: "pull", minutes: 30 })
+    let done = api.steps.create({ flow: f.id, key: "done", kind: "End" })
+    api.links.create({ flow: f.id, source: begin.id, target: pull.id, conditions: [] })
+    api.links.create({ flow: f.id, source: pull.id, target: done.id, conditions: [] })
+    api.publishFlow.run({ flow: f.id })
+    let before = api.flows.actionsStarted()
+    let r = api.startRun.run({ flow: f.id, values: [] })
+    settle
+    expect(api.flows.actionsStarted()).toBe(before + 1)
+    let work = api.tasks.all({ pageSize: 100 }).items.where(t => t.run == r && t.kind == "Action" && t.state == "Waiting").first()
+    as { id: "wes", role: "worker" }
+    api.tasks.finish(work, { outputs: [{ name: "rows", number: 3 }] })
+    settle
+    let after = api.runs.getById(r)
+    expect(after.status).toBe("Completed")
+    expect(after.batches.first().values.length).toBe(1)
+    as { id: "dee", role: "designer" }
+    let late = api.startRun.run({ flow: f.id, values: [] })
+    settle
+    advance 31m
+    settle
+    expect(api.runs.getById(late).status).toBe("Failed")
+    expect(api.runs.getById(late).reason).toBe("timed out")
+  }
+
+  test e2e "a join waits for every branch and passes once" against d {
+    as { id: "dee", role: "designer" }
+    let f = api.flows.create({ name: "fork", version: 1 })
+    let begin = api.steps.create({ flow: f.id, key: "begin", kind: "Start" })
+    let left = api.steps.create({ flow: f.id, key: "left", kind: "Action", action: "l" })
+    let right = api.steps.create({ flow: f.id, key: "right", kind: "Action", action: "r" })
+    let meet = api.steps.create({ flow: f.id, key: "meet", kind: "Join" })
+    let done = api.steps.create({ flow: f.id, key: "done", kind: "End" })
+    api.links.create({ flow: f.id, source: begin.id, target: left.id, conditions: [] })
+    api.links.create({ flow: f.id, source: begin.id, target: right.id, conditions: [] })
+    api.links.create({ flow: f.id, source: left.id, target: meet.id, conditions: [] })
+    api.links.create({ flow: f.id, source: right.id, target: meet.id, conditions: [] })
+    api.links.create({ flow: f.id, source: meet.id, target: done.id, conditions: [] })
+    api.publishFlow.run({ flow: f.id })
+    let r = api.startRun.run({ flow: f.id, values: [] })
+    settle
+    let works = api.tasks.all({ pageSize: 100 }).items.where(t => t.run == r && t.kind == "Action")
+    expect(works.count()).toBe(2)
+    let one = works.first()
+    let two = works.where(t => t.id != one.id).first()
+    as { id: "wes", role: "worker" }
+    api.tasks.finish(one, { outputs: [] })
+    settle
+    expect(api.runs.getById(r).status).toBe("Running")
+    api.tasks.finish(two, { outputs: [] })
+    settle
+    expect(api.runs.getById(r).status).toBe("Completed")
+    expect(api.tasks.all({ pageSize: 100 }).items.where(t => t.run == r && t.kind == "Join").count()).toBe(1)
+  }
+
+  test e2e "a join that can never be met ends the run instead of hanging" against d {
+    as { id: "dee", role: "designer" }
+    let f = api.flows.create({ name: "stuck", version: 1 })
+    let begin = api.steps.create({ flow: f.id, key: "begin", kind: "Start" })
+    let left = api.steps.create({ flow: f.id, key: "left", kind: "Action", action: "l" })
+    let right = api.steps.create({ flow: f.id, key: "right", kind: "Action", action: "r" })
+    let meet = api.steps.create({ flow: f.id, key: "meet", kind: "Join" })
+    let done = api.steps.create({ flow: f.id, key: "done", kind: "End" })
+    api.links.create({ flow: f.id, source: begin.id, target: left.id, conditions: [] })
+    api.links.create({ flow: f.id, source: begin.id, target: right.id, conditions: [{ variable: "amount", op: "Gt", number: 100 }] })
+    api.links.create({ flow: f.id, source: left.id, target: meet.id, conditions: [] })
+    api.links.create({ flow: f.id, source: right.id, target: meet.id, conditions: [] })
+    api.links.create({ flow: f.id, source: meet.id, target: done.id, conditions: [] })
+    api.publishFlow.run({ flow: f.id })
+    let r = api.startRun.run({ flow: f.id, values: [{ name: "amount", number: 1 }] })
+    settle
+    let only = api.tasks.all({ pageSize: 100 }).items.where(t => t.run == r && t.kind == "Action" && t.state == "Waiting").first()
+    as { id: "wes", role: "worker" }
+    api.tasks.finish(only, { outputs: [] })
+    settle
+    expect(api.runs.getById(r).status).toBe("Failed")
+  }
+
+  test e2e "a delay wakes by the clock, and a loop goes round" against d {
+    as { id: "dee", role: "designer" }
+    let f = api.flows.create({ name: "poll", version: 1 })
+    let begin = api.steps.create({ flow: f.id, key: "begin", kind: "Start" })
+    let rest = api.steps.create({ flow: f.id, key: "rest", kind: "Delay", minutes: 10 })
+    let check = api.steps.create({ flow: f.id, key: "check", kind: "Action", action: "check" })
+    let done = api.steps.create({ flow: f.id, key: "done", kind: "End" })
+    api.links.create({ flow: f.id, source: begin.id, target: rest.id, conditions: [] })
+    api.links.create({ flow: f.id, source: rest.id, target: check.id, conditions: [] })
+    api.links.create({ flow: f.id, source: check.id, target: rest.id, conditions: [{ variable: "ready", op: "Eq", text: "no" }] })
+    api.links.create({ flow: f.id, source: check.id, target: done.id, conditions: [{ variable: "ready", op: "Eq", text: "yes" }] })
+    api.publishFlow.run({ flow: f.id })
+    let r = api.startRun.run({ flow: f.id, values: [] })
+    settle
+    advance 11m
+    settle
+    let first = api.tasks.all({ pageSize: 100 }).items.where(t => t.run == r && t.kind == "Action" && t.state == "Waiting").first()
+    as { id: "wes", role: "worker" }
+    api.tasks.finish(first, { outputs: [{ name: "ready", text: "no" }] })
+    settle
+    expect(api.runs.getById(r).status).toBe("Running")
+    advance 11m
+    settle
+    let second = api.tasks.all({ pageSize: 100 }).items.where(t => t.run == r && t.kind == "Action" && t.state == "Waiting").first()
+    api.tasks.finish(second, { outputs: [{ name: "ready", text: "yes" }] })
+    settle
+    expect(api.runs.getById(r).status).toBe("Completed")
+  }
+
+  test e2e "cancelling drops what is still open" against d {
+    as { id: "dee", role: "designer" }
+    let f = api.flows.create({ name: "stop", version: 1 })
+    let begin = api.steps.create({ flow: f.id, key: "begin", kind: "Start" })
+    let pull = api.steps.create({ flow: f.id, key: "pull", kind: "Action", action: "pull" })
+    let done = api.steps.create({ flow: f.id, key: "done", kind: "End" })
+    api.links.create({ flow: f.id, source: begin.id, target: pull.id, conditions: [] })
+    api.links.create({ flow: f.id, source: pull.id, target: done.id, conditions: [] })
+    api.publishFlow.run({ flow: f.id })
+    let r = api.startRun.run({ flow: f.id, values: [] })
+    settle
+    let work = api.tasks.all({ pageSize: 100 }).items.where(t => t.run == r && t.kind == "Action" && t.state == "Waiting").first()
+    api.runs.cancel(r)
+    settle
+    expect(api.tasks.getById(work).state).toBe("Dropped")
+    as { id: "wes", role: "worker" }
+    expect(api.tasks.finish(work, { outputs: [] })).toThrow(409)
+  }
+
+  test e2e "a published flow is frozen; a revision is a full copy" against d {
+    as { id: "dee", role: "designer" }
+    let f = api.flows.create({ name: "frozen", version: 1 })
+    let begin = api.steps.create({ flow: f.id, key: "begin", kind: "Start" })
+    let done = api.steps.create({ flow: f.id, key: "done", kind: "End" })
+    api.links.create({ flow: f.id, source: begin.id, target: done.id, conditions: [{ variable: "amount", op: "Gt", number: 100 }] })
+    let extra = api.steps.create({ flow: f.id, key: "lost", kind: "Join" })
+    expect(api.publishFlow.run({ flow: f.id })).toThrow(422)
+    api.links.create({ flow: f.id, source: begin.id, target: extra.id, conditions: [] })
+    api.links.create({ flow: f.id, source: extra.id, target: done.id, conditions: [] })
+    api.publishFlow.run({ flow: f.id })
+    expect(api.steps.create({ flow: f.id, key: "more", kind: "Join" })).toThrow(403)
+    expect(api.links.create({ flow: f.id, source: begin.id, target: done.id, conditions: [] })).toThrow(403)
+    expect(api.flows.create({ name: "frozen", version: 1 })).toThrow(409)
+    let next = api.flows.create({ name: "frozen", version: 2 })
+    expect(api.copyLinks.run({ flow: f.id, draft: next.id })).toThrow(404)
+    api.copySteps.run({ flow: f.id, draft: next.id })
+    api.copyLinks.run({ flow: f.id, draft: next.id })
+    expect(api.steps.all({ pageSize: 100 }).items.where(x => x.flow == next.id).count()).toBe(3)
+    let links = api.links.all({ pageSize: 100 }).items.where(x => x.flow == next.id)
+    expect(links.count()).toBe(3)
+    expect(links.where(x => x.conditions.length == 1).count()).toBe(1)
+    api.publishFlow.run({ flow: next.id })
+    expect(api.copySteps.run({ flow: next.id, draft: f.id })).toThrow(422)
+    let third = api.flows.create({ name: "frozen", version: 3 })
+    expect(api.startRun.run({ flow: third.id, values: [] })).toThrow(403)
+    as { id: "mem", role: "member" }
+    expect(api.flows.create({ name: "mine", version: 1 })).toThrow(403)
+  }
+
+  test e2e "GAP: the helpers the workflows call are also open to people (#3844)" against d {
+    as { id: "dee", role: "designer" }
+    let f = api.flows.create({ name: "open", version: 1 })
+    let begin = api.steps.create({ flow: f.id, key: "begin", kind: "Start" })
+    let pull = api.steps.create({ flow: f.id, key: "pull", kind: "Action", action: "pull" })
+    let done = api.steps.create({ flow: f.id, key: "done", kind: "End" })
+    api.links.create({ flow: f.id, source: begin.id, target: pull.id, conditions: [] })
+    api.links.create({ flow: f.id, source: pull.id, target: done.id, conditions: [] })
+    api.publishFlow.run({ flow: f.id })
+    // A published step still takes a new branch count.
+    api.steps.awaitBranches(done, { count: 5 })
+    expect(api.steps.getById(done).needs).toBe(5)
+    // Any signed-in user starts a run at a step of their choice, past the start.
+    as { id: "eve", role: "member" }
+    let r = api.runs.create({ flow: f.id, inputs: [] })
+    api.runs.begin(r, { step: done.id })
+    settle
+    expect(api.runs.getById(r).status).toBe("Completed")
+  }
+}
+
+language Domain {
+  term Flow { plural: Flows }
+  term Step { plural: Steps }
+  term Link { plural: Links }
+  term Run { plural: Runs }
+  term Task { plural: Tasks }
+  term Advance { plural: Advances }
+}
