@@ -128,6 +128,7 @@ import {
   workflowWritePoint,
 } from "../../../ir/plan/index.js";
 import { aggregateWireMasked } from "../../../ir/plan/mask-points.js";
+import { UPSTREAM_FAILED } from "../../../ir/plan/ports.js";
 import { workflowInstanceRouteStatuses } from "../../../ir/plan/read-route-status.js";
 import {
   referencedDeleteAnswer,
@@ -141,6 +142,7 @@ import {
 } from "../../../ir/plan/route-scope.js";
 import { gateForAnyPrincipal } from "../../../ir/plan/row-scope.js";
 import type { SystemTables } from "../../../ir/plan/system-tables.js";
+import { contextsCallUpstream } from "../../../ir/plan/upstream-answer.js";
 import { namesBound } from "../../../ir/plan/workflow-names.js";
 import { workflowRequestParams, workflowStartRecord } from "../../../ir/plan/workflow-request.js";
 import {
@@ -860,6 +862,9 @@ export function buildWorkflowsFile(
   // still-referenced refusal, as the handler's own route does.
   const wfReferenced = workflowsReachDelete([ctx]) ? referencedDeleteAnswer(ctx) : undefined;
   if (wfReferenced) wfStatuses.add(wfReferenced.status);
+  // A port call or a mail that failed.
+  const wfCallsUpstream = contextsCallUpstream([ctx]);
+  if (wfCallsUpstream) wfStatuses.add(UPSTREAM_FAILED.status);
   const wfProblemUnion = [...wfStatuses].sort((a, b) => a - b).join(" | ");
   // RFC 7807 responder — application/problem+json + x-request-id header.
   body.push(
@@ -909,6 +914,11 @@ export function buildWorkflowsFile(
     );
   }
   body.push(...savePreconditionArmLines([ctx]));
+  if (wfCallsUpstream) {
+    body.push(
+      `    if (err instanceof ${T.UpstreamFailed}) return problem(${UPSTREAM_FAILED.status}, ${JSON.stringify(UPSTREAM_FAILED.title)}, ${JSON.stringify(UPSTREAM_FAILED.detail)}, ${JSON.stringify(UPSTREAM_FAILED.code)});`,
+    );
+  }
   body.push(
     // RS-28 — sanitized; the inner exception reaches the log, not the wire.
     // The aggregate router logs this arm through the catalog

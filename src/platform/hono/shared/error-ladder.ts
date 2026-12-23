@@ -20,6 +20,7 @@ import { domainFloorAnswer } from "../../../generator/typescript/value-object-pr
 import { aggregateCanConflict } from "../../../ir/enrich/version-check.js";
 import { UPSTREAM_FAILED } from "../../../ir/plan/ports.js";
 import { referencedDeleteAnswer } from "../../../ir/plan/referenced-delete.js";
+import { contextsCallUpstream } from "../../../ir/plan/upstream-answer.js";
 import type {
   AggregateIR,
   BoundedContextIR,
@@ -99,9 +100,9 @@ export function errorLadderLines(scope: ErrorLadderScope): string[] {
   if (hasUniqueKeys) statuses.add(uniquenessStatus);
   if (canConflict) statuses.add(concurrencyStatus);
   if (scope.externBody) statuses.add(notImplementedStatus);
-  // A port call that failed in a way its operation does not declare.
-  const callsPorts = contexts.some((c) => (c.ports?.length ?? 0) > 0);
-  if (callsPorts) statuses.add(UPSTREAM_FAILED.status);
+  // A port call or a mail that failed.
+  const callsUpstream = contextsCallUpstream(contexts);
+  if (callsUpstream) statuses.add(UPSTREAM_FAILED.status);
   const referenced = referencedDeleteAnswer({ structuralErrorStatuses: structuralMap });
   if (scope.referencedDelete) statuses.add(referenced.status);
   const union = [...statuses].sort((a, b) => a - b).join(" | ");
@@ -213,8 +214,8 @@ export function errorLadderLines(scope: ErrorLadderScope): string[] {
     );
     lines.push(`    }`);
   }
-  // A port call that threw or timed out (`callPort` logged it): 502.
-  if (callsPorts) {
+  // A port call or a mail that failed (the call logged it): 502.
+  if (callsUpstream) {
     lines.push(`    if (err instanceof ${T.UpstreamFailed}) {`);
     lines.push(
       `      return problem(${UPSTREAM_FAILED.status}, ${JSON.stringify(UPSTREAM_FAILED.title)}, ${JSON.stringify(UPSTREAM_FAILED.detail)}, ${JSON.stringify(UPSTREAM_FAILED.code)});`,
