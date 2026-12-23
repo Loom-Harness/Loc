@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { type FileSource, resolveBare } from "../../web/src/engine/node-resolve.js";
+import { type FileSource, resolveBare, resolveExports } from "../../web/src/engine/node-resolve.js";
 
 // ---------------------------------------------------------------------------
 // Browser-condition resolution in the legacy `main` / `browser` package
@@ -92,5 +92,21 @@ describe("resolveBare — legacy `browser` field", () => {
     expect(resolveBare("modern", src, "/node_modules", ["browser", "import", "default"])).toBe(
       "/node_modules/modern/browser-exports.js",
     );
+  });
+});
+
+describe("exports patterns with an equal prefix", () => {
+  // `@fontsource/*`'s map: both patterns match `./400.css`, and only the
+  // longer one does not append a second `.css`.
+  const exportsMap = { "./*": "./*.css", "./*.css": "./*.css" };
+
+  it("takes the longer pattern, whichever is listed first", () => {
+    expect(resolveExports(exportsMap, "./400.css", [])).toBe("./400.css");
+    const reversed = { "./*.css": "./*.css", "./*": "./*.css" };
+    expect(resolveExports(reversed, "./400.css", [])).toBe("./400.css");
+  });
+
+  it("still takes the shorter pattern for a key the longer one does not match", () => {
+    expect(resolveExports(exportsMap, "./latin", [])).toBe("./latin.css");
   });
 });

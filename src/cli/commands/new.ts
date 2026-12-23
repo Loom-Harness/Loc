@@ -148,7 +148,7 @@ export function registerNewCommand(program: Command): void {
   program
     .command("new <name>")
     .description(
-      "Scaffold a starter .ddd project (main.ddd + README + .loomignore), validated before writing. Pick the backend with --platform and the frontend with --design.",
+      "Scaffold a starter .ddd project (main.ddd + README + .loomignore + LICENSE), validated before writing. Pick the backend with --platform and the frontend with --design.",
     )
     .option("--platform <platform>", `backend: ${STARTER_PLATFORMS.join(" | ")} (default: node)`)
     .option(

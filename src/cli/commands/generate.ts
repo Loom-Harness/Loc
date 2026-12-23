@@ -46,6 +46,7 @@ import {
   printIrDiagnostics,
   printSummary,
 } from "../report.js";
+import { type WatchInputs, watchInputs } from "../watch.js";
 import { isMigrationRefusal } from "./migrate.js";
 
 /**
@@ -134,6 +135,9 @@ interface RunOptions {
    * this the translator's `de.json` never reaches the app.  System target
    * only; no tree on disk is the normal case and changes nothing. */
   localesDir?: string;
+  /** Told what the run reads, as soon as the model is loaded — before anything
+   * can fail on it.  Watch mode's input set. */
+  onInputs?: (inputs: WatchInputs) => void;
 }
 
 export interface RunResult {
@@ -221,6 +225,8 @@ async function renderModel(file: string, options: RunOptions): Promise<Rendered 
   // ALWAYS, not just on the failing runs: a successful `generate system` must
   // print the same phase-④ warnings `ddd parse` prints for the same file.
   const ast: PhaseTally = printAstDiagnostics(projectResult);
+  const inputs = modelInputs(file, [...projectResult.sourceTexts.keys()], options.localesDir);
+  options.onInputs?.(inputs);
   if (projectResult.errorCount > 0) {
     // Phase ⑦ never runs after an AST error, so this is the last phase there
     // is — print the one summary here rather than leaving the run footerless.
@@ -360,12 +366,7 @@ async function renderModel(file: string, options: RunOptions): Promise<Rendered 
     if (!options.continueOnError) process.exit(1);
     return undefined;
   }
-  const dir = path.dirname(path.resolve(file));
-  const sources = [
-    ...[...sourceTexts.keys()].filter((p) => fs.existsSync(p)),
-    path.join(dir, "migrations"),
-    options.localesDir ? path.resolve(options.localesDir) : path.join(dir, "locales"),
-  ];
+  const sources = [...inputs.files.filter((p) => fs.existsSync(p)), ...inputs.trees];
   return { files, hatches, deployableMigrations, loom, sources, sourceTexts };
 }
 
@@ -738,45 +739,36 @@ function fileContentMatches(absPath: string, content: string): boolean {
   }
 }
 
+/** The model's files and the two directories beside the entry a generate run
+ *  reads whole. */
+function modelInputs(file: string, sources: string[], localesDir?: string): WatchInputs {
+  const entry = path.resolve(file);
+  const dir = path.dirname(entry);
+  return {
+    files: [...new Set([entry, ...sources])],
+    trees: [
+      path.join(dir, "migrations"),
+      localesDir ? path.resolve(localesDir) : path.join(dir, "locales"),
+    ],
+  };
+}
+
 async function watchAndRegenerate(
   file: string,
   outDir: string,
   extraOptions: Partial<RunOptions> = {},
 ) {
-  console.log(`Watching ${file} for changes…`);
-  let timer: NodeJS.Timeout | null = null;
-  let inFlight = false;
-  let pending = false;
-  const regen = async () => {
-    if (inFlight) {
-      // Coalesce: a save while a regen is running schedules at most
-      // one follow-up.  Avoids unbounded queueing if the user
-      // mashes Cmd+S during a slow regen.
-      pending = true;
-      return;
-    }
-    inFlight = true;
+  console.log(`Watching ${file}, its imports, migrations/ and locales/ for changes…`);
+  await watchInputs(modelInputs(file, [], extraOptions.localesDir), async (onInputs) => {
     try {
-      await runGenerate(file, outDir, { continueOnError: true, ...extraOptions });
+      await runGenerate(file, outDir, { continueOnError: true, ...extraOptions, onInputs });
     } catch (err) {
       // Defensive — runGenerate is supposed to capture its own
       // errors when continueOnError is set, but a renderer throwing
       // shouldn't kill the watch loop.
       console.error(err);
-    } finally {
-      inFlight = false;
-      if (pending) {
-        pending = false;
-        await regen();
-      }
     }
-  };
-  fs.watch(file, () => {
-    if (timer) clearTimeout(timer);
-    timer = setTimeout(regen, 100);
   });
-  // Keep the process alive
-  await new Promise(() => {});
 }
 
 /** Registers `ddd generate` on the CLI program. */
@@ -789,7 +781,7 @@ export function registerGenerateCommand(program: Command): void {
       "Generate every deployable in the file's `system` blocks plus a docker-compose.yml at the output root.",
     )
     .option("-o, --out <dir>", "output directory (required unless --json)")
-    .option("-w, --watch", "re-run on changes to <file>")
+    .option("-w, --watch", "re-run on changes to <file>, its imports, migrations/ or locales/")
     .option("--dry-run", "list paths that would be written / skipped, write nothing")
     .option(
       "--merge",
@@ -873,9 +865,10 @@ export function registerGenerateCommand(program: Command): void {
           localesDir: options.locales,
           allWarnings: options.allWarnings,
         };
-        await runGenerate(file, options.out, runOpts);
         if (options.watch) {
           await watchAndRegenerate(file, options.out, runOpts);
+        } else {
+          await runGenerate(file, options.out, runOpts);
         }
       },
     );
