@@ -246,6 +246,14 @@ On node every listener of an event no broker carries is durable without a
 channel; pick `retention: work` for a broker-carried reaction that must
 eventually happen, such as sending a CSAT survey mail.
 
+**What a reactor raises** takes the same routes as what a command raises,
+whichever path ran the reactor (on the request, from the outbox relay, or from
+the broker consumer): a projection folds it, a durable channel stores it in
+`__outbox`, a wired binding publishes it and a browser feed receives it. On node
+the generated boot passes `createInProcessDispatcher` a `raise` wrapper that
+holds those layers, so a handler never publishes into the bare in-process
+dispatcher.
+
 ### Delivery rows on node
 
 On node with its default persistence (drizzle), a durable event's commit
@@ -327,9 +335,10 @@ delivery row at a time, above):
 
 On `platform: node` a context's parked rows are its dead letters: the built-in
 aggregate `DeadLetter` ([stdlib reference](stdlib.md#built-in-aggregates)),
-listed and read by id when the context is served, gated by
-`policy { read DeadLetter requires … }`, and acted on through its operations
-under `policy { write DeadLetter requires … }`.  `retry()` gives the row a
+listed and read by id when the context is served, and acted on through its
+operations.  Both are refused (403) until a `policy` line opens them: `read
+DeadLetter requires …` for the reads, `write DeadLetter requires …` for
+`retry()` and `discard()`.  `retry()` gives the row a
 fresh attempt budget and the relay delivers it as its original origin;
 `discard()` drops it, releasing the later rows it held back.
 
@@ -433,7 +442,7 @@ context Catalog has handlers {
   published event ProductNotice { product: Product id  text: string }
   channel Notices { carries: ProductNotice  delivery: broadcast  retention: ephemeral }
 }
-ui Web { channel N: Catalog.Notices  on N.ProductNotice(e) { toast(e.text) } … }
+ui Web { on Catalog.ProductNotice(e) { toast(e.text) } … }
 ```
 
 The producing replica hands the event to the broker only, and every replica, the producer included, consumes it back and writes it to its own browsers once (`channelPlan(...).streamedFromBroker`; node runs the consumer for it even when no server-side reactor listens).  Without such a binding the event reaches only the browsers connected to the replica that raised it, and the validator warns (`loom.ui-event-single-replica`).

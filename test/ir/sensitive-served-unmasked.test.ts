@@ -87,3 +87,42 @@ describe("loom.sensitive-served-unmasked", () => {
     expect(d!.message).toMatch(/sensitive\(contact, pii\)|sensitive\(pii, contact\)/);
   });
 });
+
+describe("a command result carrying a sensitive field", () => {
+  const src = (returns: string) => `
+system S {
+  subdomain D {
+    sensitivity { pii }
+    context C has handlers {
+      aggregate P has crud { name: string  ssn: string sensitive(pii) mask unless currentUser.role == admin }
+      command Look { p: P id }
+      commandHandler look(cmd: Look): ${returns}
+    }
+  }
+  user { id: string  role: string }
+  roles { admin }
+  api A has routes(of: D)
+  storage db { type: postgres }
+  resource st { for: C, kind: state, use: db }
+  deployable api { platform: node, contexts: [C], dataSources: [st], serves: A, port: 3000, auth: required }
+}`;
+  const codes = async (returns: string) => {
+    const { model } = await parseString(src(returns), { validate: false });
+    return validateLoomModel(enrichLoomModel(lowerModel(model))).map((d) => d.code);
+  };
+
+  it("is refused, through the aggregate or its response record", async () => {
+    for (const returns of [
+      "P { let x = P.getById(cmd.p)  return x }",
+      "PResponse { let x = P.getById(cmd.p)  return x }",
+    ]) {
+      expect(await codes(returns), returns).toContain("loom.command-sensitive-result");
+    }
+  });
+
+  it("an id result is allowed", async () => {
+    expect(await codes("P id { let x = P.getById(cmd.p)  return x.id }")).not.toContain(
+      "loom.command-sensitive-result",
+    );
+  });
+});

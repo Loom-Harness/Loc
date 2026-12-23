@@ -1,0 +1,38 @@
+// A workflow that loads a row whose read gate refuses the caller, then changes it (#4522).
+system LeakReadGate {
+  roles { hr staff }
+  user { id: guid  tenantId: string  role: string }
+
+  subdomain Core {
+    tenancy using Org
+    context Work has handlers {
+      aggregate Org has crud { name: string }
+      policy { write Org requires currentUser.role == hr }
+      aggregate Order is tenantOwned has crud {
+        code: string
+        operation touch(to: string) { code := to }
+      }
+      policy { read Order requires currentUser.role == hr }
+      workflow Touching {
+        create(order: Order id, to: string) {
+          let o = Order.get(order)
+          o.touch(to)
+        }
+      }
+    }
+  }
+  api WorkApi has routes(of: Core) {
+
+  }
+  storage pg { type: postgres }
+  resource state { for: Work, kind: state, use: pg }
+  deployable d {
+    platform: node
+    contexts: [Work]
+    dataSources: [state]
+    serves: WorkApi
+    port: 4000
+    auth: required
+    tenant: user.tenantId
+  }
+}

@@ -33,6 +33,10 @@ export const segments = [
 ] as const;
 
 export const messages = {
+  "loom.handler-mask-leak": (p: { unit: unknown; via: unknown }) =>
+    `'${p.unit}' answers a value read from the \`mask unless\` field '${p.via}', which no serializer ` +
+    `redacts once it is copied out. Return the aggregate's response, hold the caller to the mask with ` +
+    `\`requires\`, or write \`exposed\` on the field to accept it.`,
   // ----------------------------------------------------------------------
   // src/language/validators/bypass-placement.ts
   // ----------------------------------------------------------------------
@@ -320,6 +324,8 @@ export const messages = {
   // ----------------------------------------------------------------------
   // src/ir/validate/checks/domain-service-checks.ts
   // ----------------------------------------------------------------------
+  "loom.domain-service-gated-operation": (p: { where: unknown; call: unknown; gate: unknown }) =>
+    `${p.where} calls '${p.call}', which is gated by \`requires ${p.gate}\`.  An operation's gate runs where it is called, and a domain service is never handed the caller's principal, so the change would skip it.  Call '${p.call}' from the workflow or handler itself, or move the rule out of the operation and onto every caller.`,
   "loom.domain-service-no-principal": (p: { where: unknown }) =>
     `A stateless domain service is never handed the caller's principal, so the read of \`currentUser\` in ${p.where} has nothing to read.  Gate in the operation or workflow that calls the service, or pass the value the calculation needs as a parameter.`,
   "loom.domain-service-no-emit": (p: { where: unknown; eventName: unknown }) =>
@@ -434,6 +440,24 @@ export const messages = {
     `unresolved receiver '${p.name}'. A method-call receiver must resolve to a page/component ` +
     `parameter, state / derived value, lambda binding, or a declared api handle ` +
     `(\`api <Handle>: <Api>\`). Declare the handle, or fix the reference.`,
+
+  "loom.method-call-unresolved-receiver#handle-member": (p: {
+    receiver: unknown;
+    member: unknown;
+    name: unknown;
+    bad: unknown;
+  }) =>
+    `method call \`${p.receiver}.${p.member}(…)\` reads '${p.bad}' off the api handle ` +
+    `'${p.name}', which names no aggregate, projection or workflow. Check the spelling.`,
+  "loom.method-call-unresolved-receiver#workflow-off-handle": (p: {
+    receiver: unknown;
+    member: unknown;
+    name: unknown;
+    bad: unknown;
+  }) =>
+    `method call \`${p.receiver}.${p.member}(…)\` reads the workflow '${p.bad}' ` +
+    `straight off the api handle '${p.name}'. A workflow is reached through \`workflows\`: ` +
+    `write \`${p.name}.workflows.${p.bad}.${p.member}(…)\`.`,
 
   // ----------------------------------------------------------------------
   // src/ir/validate/checks/workflow-checks.ts

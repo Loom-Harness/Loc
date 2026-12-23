@@ -34,7 +34,7 @@ import {
 } from "../../_channels/bindings.js";
 import { CHANNEL_CONSUMER, CHANNEL_RECONNECT } from "../../_channels/delivery-policy.js";
 import { decodeField, type WireValueObjectFields } from "../../_channels/wire-codec.js";
-import { tsImportSlot } from "../../_imports/ts.js";
+import { jsGlobal, tsImportSlot } from "../../_imports/ts.js";
 import { freshName, TS_RUNTIME } from "../../_symbols/plan.js";
 import { tsEnvelopeInstant } from "../codec-spelling.js";
 import { authModule, barrel, obsModule } from "../layout.js";
@@ -300,6 +300,12 @@ export function renderChannelsModule(
             `  const pub = new ${T.Redis}(url, { lazyConnect: false, maxRetriesPerRequest: 3, enableOfflineQueue: false });`,
             `  const sub = new ${T.Redis}(url, { lazyConnect: false, maxRetriesPerRequest: 3 });`,
             "  const handlers = new Map<string, Set<(e: LoomEventEnvelope) => Promise<void>>>();",
+            "  // A publisher that has not yet connected is the boot race, not an outage:",
+            "  // a publish waits (bounded) for the first connection, and fails fast after.",
+            "  const connected = new Promise<void>((resolve) => {",
+            '    pub.once("ready", () => resolve());',
+            "    setTimeout(resolve, 5000).unref();",
+            "  });",
             '  sub.on("message", (address: string, message: string) => {',
             "    const set = handlers.get(address);",
             "    if (!set) return;",
@@ -323,12 +329,13 @@ export function renderChannelsModule(
             "  });",
             "  return {",
             "    async publish(address, envelope) {",
+            "      await connected;",
             "      await pub.publish(address, JSON.stringify(envelope));",
             "    },",
             "    async subscribe(address, _group, handler) {",
             "      let set = handlers.get(address);",
             "      if (!set) {",
-            "        set = new Set();",
+            `        set = new ${jsGlobal("Set")}();`,
             "        handlers.set(address, set);",
             "        await sub.subscribe(address);",
             "      }",
@@ -801,7 +808,7 @@ export function renderChannelsModule(
       "export async function closeChannelTransports(",
       "  transports: Map<string, ChannelTransport>,",
       "): Promise<void> {",
-      "  await Promise.allSettled([...new Set(transports.values())].map((t) => t.close()));",
+      `  await Promise.allSettled([...new ${jsGlobal("Set")}(transports.values())].map((t) => t.close()));`,
       "}",
       "",
       "function transportForAddress(",
@@ -997,7 +1004,7 @@ export function renderChannelsModule(
       "  }",
       "  return async () => {",
       "    for (const u of unsubs) u();",
-      "    await Promise.allSettled([...new Set(transports.values())].map((t) => t.close()));",
+      `    await Promise.allSettled([...new ${jsGlobal("Set")}(transports.values())].map((t) => t.close()));`,
       "  };",
       "}",
     ) + "\n"

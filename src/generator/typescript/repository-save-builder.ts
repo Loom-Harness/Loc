@@ -30,11 +30,12 @@ import { lines } from "../../util/code-builder.js";
 import { plural } from "../../util/naming.js";
 import { ROW_VERSION_FIELD } from "../../util/row-version.js";
 import { PERSISTED_NAME } from "../../util/save-precondition.js";
+import { jsGlobal } from "../_imports/ts.js";
 import { numericEncode } from "../_numeric/target.js";
 import { renderHonoStoreLogCall } from "../_obs/render-hono.js";
 import { DOMAIN_NAMES, TS_RUNTIME } from "../_symbols/plan.js";
 import { aggregateIsAudited, stampInsertCall, stampUpdateCall } from "./emit/audit-stamp.js";
-import { observerStep, reflectStamps } from "./emit/observe.js";
+import { observerStep } from "./emit/observe.js";
 import { camelizeSnake } from "./emit/schema.js";
 import { joinColumnName, joinTableConstName } from "./emit.js";
 import { TS_NUMERIC } from "./numeric-codec.js";
@@ -150,8 +151,8 @@ function saveTxBody(agg: EnrichedAggregateIR, ctx: BoundedContextIR, emitTrace: 
     return [
       "",
       `${indent}const existing${cap} = await tx.select({ id: schema.${childTable}.id }).from(schema.${childTable}).where(eq(schema.${childTable}.parentId, ${ownerIdExpr}));`,
-      `${indent}const existingIds${cap} = new Set(existing${cap}.map((r) => r.id));`,
-      `${indent}const currentIds${cap} = new Set(${itemsRef}.map((e) => e.id as string));`,
+      `${indent}const existingIds${cap} = new ${jsGlobal("Set")}(existing${cap}.map((r) => r.id));`,
+      `${indent}const currentIds${cap} = new ${jsGlobal("Set")}(${itemsRef}.map((e) => e.id as string));`,
       `${indent}const toDelete${cap} = [...existingIds${cap}].filter((id) => !currentIds${cap}.has(id));`,
       `${indent}if (toDelete${cap}.length > 0) {`,
       `${indent}  await tx.delete(schema.${childTable}).where(and(eq(schema.${childTable}.parentId, ${ownerIdExpr}), inArray(schema.${childTable}.id, toDelete${cap})));`,
@@ -195,9 +196,9 @@ function saveTxBody(agg: EnrichedAggregateIR, ctx: BoundedContextIR, emitTrace: 
     return [
       "",
       `      const existing${cap} = await tx.select({ t: schema.${joinConst}.${targetCol} }).from(schema.${joinConst}).where(eq(schema.${joinConst}.${ownerCol}, aggregate.id));`,
-      `      const existingIds${cap} = new Set(existing${cap}.map((r) => r.t));`,
+      `      const existingIds${cap} = new ${jsGlobal("Set")}(existing${cap}.map((r) => r.t));`,
       `      const current${cap} = aggregate.${assoc.fieldName}.map((x) => x as string);`,
-      `      const currentIds${cap} = new Set(current${cap});`,
+      `      const currentIds${cap} = new ${jsGlobal("Set")}(current${cap});`,
       `      const toDelete${cap} = [...existingIds${cap}].filter((t) => !currentIds${cap}.has(t));`,
       `      if (toDelete${cap}.length > 0) {`,
       `        await tx.delete(schema.${joinConst}).where(and(eq(schema.${joinConst}.${ownerCol}, aggregate.id), inArray(schema.${joinConst}.${targetCol}, toDelete${cap})));`,
@@ -261,12 +262,8 @@ function saveTxBody(agg: EnrichedAggregateIR, ctx: BoundedContextIR, emitTrace: 
       ...savePreconditionGuardedWrite(agg, {
         tableName,
         indent: "      ",
-        insertValues: audited
-          ? reflectStamps(agg, "create", "aggregate", stampInsertCall(agg, "rootRow"))
-          : "rootRow",
-        updateSet: audited
-          ? reflectStamps(agg, "update", "aggregate", stampUpdateCall(agg, "rootRow"))
-          : "rootRow",
+        insertValues: audited ? stampInsertCall(agg, "rootRow") : "rootRow",
+        updateSet: audited ? stampUpdateCall(agg, "rootRow") : "rootRow",
         kindPred,
       }),
       ...containBlocks,
@@ -284,12 +281,8 @@ function saveTxBody(agg: EnrichedAggregateIR, ctx: BoundedContextIR, emitTrace: 
       ...baseEntries,
       { fieldName: ROW_VERSION_FIELD, expr: "expected + 1" },
     ]);
-    const insertValues = audited
-      ? reflectStamps(agg, "create", "aggregate", stampInsertCall(agg, insertRow))
-      : insertRow;
-    const updateSet = audited
-      ? reflectStamps(agg, "update", "aggregate", stampUpdateCall(agg, updateRow))
-      : updateRow;
+    const insertValues = audited ? stampInsertCall(agg, insertRow) : insertRow;
+    const updateSet = audited ? stampUpdateCall(agg, updateRow) : updateRow;
     return [
       `      const expected = expectedVersion ?? aggregate.${ROW_VERSION_FIELD};`,
       `      const existingRow = await tx.select({ id: schema.${tableName}.id }).from(schema.${tableName}).where(eq(schema.${tableName}.id, aggregate.id));`,

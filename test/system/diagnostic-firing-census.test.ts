@@ -1230,6 +1230,14 @@ system OptRefColl {
   "loom.collection-mutation-element-type": orderOps("operation p() { tags += 1 }"),
   "loom.collection-mutation-non-collection": orderOps('operation p() { name += "x" }'),
 
+  // A command's result is kept to answer a repeat of the request.
+  "loom.command-sensitive-result": `
+context C {
+  aggregate P { ssn: string sensitive(pii) }
+  repository Ps for P { }
+  command Look { p: P id }
+  commandHandler look(cmd: Look): P { let x = Ps.getById(cmd.p)  return x }
+}`,
   // A criterion that shadows an enum case of the same name, so `status == Open`
   // compares the enum against the criterion's BOOLEAN.  The hint half of
   // `loom.compare-type-mismatch` (finding F13) — the bare mismatch text is the
@@ -1479,7 +1487,7 @@ system RtShop {
       aggregate Org has crud { name: string }
       aggregate Order has crud { customerId: string }
       policy { write Org requires currentUser.isSystem }
-      event OrderPlaced { order: Order id }
+      published event OrderPlaced { order: Order id, ref: string mask unless currentUser.email == "ops" }
       channel Lifecycle { carries: OrderPlaced  delivery: broadcast  retention: ephemeral }
     }
   }
@@ -1488,8 +1496,7 @@ system RtShop {
   api FulfillmentApi has routes(of: Shipping)
   ui WebApp has scaffold(subdomains: [Shipping], api: [FulfillmentApi]) {
     api Fulfillment: FulfillmentApi
-    channel Live: Fulfillment.Lifecycle
-    on Live.OrderPlaced(e) { toast("placed") }
+    on Fulfillment.OrderPlaced(e) { toast("placed") }
   }
   deployable backend {
     platform: node
@@ -1748,6 +1755,22 @@ system S {
       aggregate Order { ref: string }
       domainService Naming {
         operation isFree(r: string): bool { return Customer.find(CustomersByName(r)) == null }
+      }
+    }
+  }
+}`,
+  // A service calls an operation whose `requires` it cannot run.
+  "loom.domain-service-gated-operation": `
+system R {
+  user { id: string  role: string }
+  subdomain S {
+    context C {
+      aggregate Badge {
+        title: string
+        operation rename(title: string) requires currentUser.role == "hr" { title := title }
+      }
+      domainService Renaming {
+        operation retitle(b: Badge, t: string) { b.rename(t) }
       }
     }
   }
@@ -2246,6 +2269,17 @@ system S {
   } }
 }`,
 
+  // An event default that reads differently per replay, and one on an event no
+  // log holds.
+  "loom.event-default-not-constant":
+    repoOnly(`    event Opened { account: Account id, at: datetime = now() }
+    aggregate Account persistedAs: eventLog {
+      owner: string
+      create open() { }
+      apply(e: Opened) { owner := "x" }
+    }`),
+  "loom.event-default-unstored": repoOnly(`    event Loose { a: int = 1 }
+    aggregate Thing has crud { name: string }`),
   // These three read as "your backend can't do this", and the census read them
   // as undrivable because every backend family IS in their capability set.
   // But each carries a second arm their siblings don't: `!anyBackend` — no
@@ -2336,8 +2370,22 @@ system S {
   // pipeline) were missing from the rule entirely: feliz crashed codegen with a
   // raw `Error`, flutter emitted a placeholder app at exit 0.
   "loom.feliz-deployable-missing-ui": spaMissingUi("feliz"),
+  "loom.field-exposed": `
+system S {
+  user { id: string  role: string }
+  subdomain M { context C has handlers {
+    aggregate P has crud { ssn: string exposed mask unless currentUser.role == "hr" }
+  } }
+  storage pg { type: postgres }
+  resource st { for: C, kind: state, use: pg }
+  deployable api { platform: node contexts: [C] dataSources: [st] port: 8080 auth: required }
+}`,
+  "loom.field-exposed-without-mask": `
+context C {
+  aggregate P { ssn: string exposed }
+}`,
   // An event's own masked field on a channel bound to a broker: published in
-  // the clear, so a warning.
+  // the clear, so refused.
   "loom.field-mask-event-broker": `
 system S {
   roles { hr }
@@ -2688,6 +2736,19 @@ system S {
   deployable api { platform: node contexts: [C] dataSources: [st] port: 8080   serves: none
 }
 }`,
+  // A masked value copied out of its aggregate into a handler's result.
+  "loom.handler-mask-leak": `
+system S {
+  user { id: string  role: string }
+  subdomain M { context C has handlers {
+    aggregate P has crud { cost: int? mask unless currentUser.role == "a" }
+    query Q { p: P id }
+    queryHandler H(q: Q): int? { let p = P.get(q.p)  return p.cost }
+  } }
+  storage pg { type: postgres }
+  resource st { for: C, kind: state, use: pg }
+  deployable api { platform: node contexts: [C] dataSources: [st] port: 8080 auth: required }
+}`,
   // A handler `return` nested in a branch would not stop the statements after
   // it; only a trailing single-row guard may hold one.
   "loom.handler-return-not-last": `
@@ -3013,6 +3074,8 @@ system P {
   "loom.macro-arg-kind-mismatch": uiWith(`scaffoldAggregate(of: "Thing")`),
 
   "loom.macro-arg-missing": uiWith("scaffoldAggregate()"),
+  "loom.macro-positional-arg":
+    "system S { subdomain M { context C {\n  aggregate Order has softDelete(Org) { code: string }\n} } }",
   // `crud` is a macro: `is` names capabilities, so the wrong word is refused.
   "loom.macro-word-mismatch":
     "system S { subdomain M { context C {\n" + "  aggregate Order is crud { code: string }\n} } }",
@@ -3052,6 +3115,10 @@ system P {
   // Both `#slug`s of the tier restriction: `toBeSameInstant` and
   // `toThrow(<status>)` are wire-level and refused OUTSIDE a `test e2e`.
   "loom.matcher-e2e-only": matcherTest('expect("x").toBeSameInstant("y")'),
+  "loom.matcher-type-mismatch": repoOnly(`    aggregate Order has crud {
+      code: string
+      test "t" { let o = Order.create(code: "a")  expect(o.code).toBe(1) }
+    }`),
   "loom.matches-arity": matcherTest('expect("x").matches("a", "b")'),
   "loom.matches-invalid-regex": matcherTest('expect("x").matches("[A-Z")'),
   "loom.matches-named-arg": matcherTest('expect("x").matches(pattern: "a")'),
@@ -3904,7 +3971,7 @@ system S {
 system AccumOptional {
   subdomain S { context C {
     aggregate Order has crud { code: string }
-    event OrderPlaced is tenantOwned { order: Order id, n: int }
+    published event OrderPlaced is tenantOwned { order: Order id, n: int }
     projection Board keyed by order {
       order: Order id
       seen: int?
@@ -4015,7 +4082,7 @@ system S {
 system NoStart {
   subdomain S { context C {
     aggregate Order has crud { code: string }
-    event OrderPlaced is tenantOwned { order: Order id, at: datetime }
+    published event OrderPlaced is tenantOwned { order: Order id, at: datetime }
     projection Board keyed by order {
       order: Order id
       placedAt: datetime
@@ -4038,7 +4105,7 @@ system P {
 system KeyAssign {
   subdomain S { context C {
     aggregate Order has crud { code: string }
-    event OrderPlaced is tenantOwned { order: Order id }
+    published event OrderPlaced is tenantOwned { order: Order id }
     projection Board keyed by order {
       order: Order id
       placed: bool
@@ -4096,6 +4163,31 @@ system S {
       let xs = Names.all()
       return xs.count
     }`),
+  // A folded projection over an event whose source has a row rule.
+  "loom.projection-row-ruled-source": `
+system S {
+  roles { customer }
+  user { id: string  tenantId: string  role: string  customerId: string }
+  subdomain D {
+    tenancy using Org
+    context Orgs has handlers { aggregate Org has crud { name: string } }
+    context C has multitenancy, handlers {
+      aggregate Quote is tenantOwned {
+        customerId: string
+        create() { }
+        operation accept() { emit Accepted { quote: id } }
+      }
+      published event Accepted { quote: Quote id }
+      channel L { carries: Accepted  delivery: broadcast  retention: ephemeral }
+      policy { allow local on Quote as q when currentUser.role == customer where q.customerId == currentUser.customerId }
+      projection Board keyed by quote {
+        quote: Quote id
+        on(e: Accepted) { }
+      }
+    }
+  }
+  ui Web { on C.Accepted(e) { toast("ok") } }
+}`,
   // A query-time projection selecting a \`datetime - datetime\` span: a
   // \`duration\` has no column and no wire form, and node / .NET crashed on it.
   "loom.projection-select-duration": `
@@ -4363,6 +4455,12 @@ system S {
   tenancy by user.tenantId of Org
   subdomain M { context C { aggregate Org { name: string } } }
 }`,
+  "loom.removed-ui-channel": `
+system S {
+  ui WebApp {
+    channel Live: C.Lifecycle
+  }
+}`,
   "loom.removed-union-bar":
     "system S { subdomain M { context C {\n" +
     "  payload A { x: int }\n  payload B { y: int }\n" +
@@ -4436,6 +4534,10 @@ system S {
   } }
 }`,
   // A repository verb on a name no repository declares.
+  // A base read the base reader cannot serve: a second step beside the read.
+  "loom.repository-base-read": repoOnly(`    abstract aggregate Party { name: string }
+    aggregate Customer extends Party { email: string }
+    queryHandler Both(): Party paged { let a = Customer.all()  let r = Party.all()  return r }`),
   "loom.repository-unknown": repoOnly(`    aggregate Order has crud { code: string }
     workflow w { create(id: Order id) { let o = Orderz.get(id) } }`),
   "loom.requirement-parent-cycle": requirements(
@@ -4500,6 +4602,9 @@ testCase T12 verifies R12 { covers [ D.C.Order.ship ] }`,
       amount: int
       derived display: string = "x"
     }`),
+
+  // `type` is the tag every emitted event carries.
+  "loom.reserved-event-field": repoOnly(`    event Changed { type: string }`),
 
   // The parse-but-no-emit refusal.  `connection:` reaches the IR and no
   // generator reads it — the emitted compose / k8s wiring is derived
@@ -5360,6 +5465,8 @@ system S {
   deployable api { platform: node contexts: [C] dataSources: [st] serves: Api port: 3000 auth: required tenant: user.tenantId }
 }`,
 
+  "loom.tenancy-join-unknown":
+    "system S { user { id: string  tenantId: string } subdomain D { tenancy using Org context R { aggregate Org { name: string } } context C has multitenancy(Lab) { aggregate T { name: string } } } }",
   // A gate on shared (`crossTenant`) data reading the caller's role in an org.
   "loom.tenancy-orgless-gate": `
 system S {
@@ -5832,14 +5939,13 @@ system TimerTenant {
 system P {
   subdomain D { context C has handlers {
     aggregate Order has crud { customerId: string }
-    event OrderPlaced is tenantOwned { order: Order id, at: datetime }
+    published event OrderPlaced is tenantOwned { order: Order id, at: datetime }
     channel Lifecycle { carries: OrderPlaced  delivery: broadcast  retention: ephemeral }
   } }
   api Api has routes(of: D)
   ui WebApp {
     api C: Api
-    channel Live: C.Lifecycle
-    on Live.OrderPlaced(e) { toast(string(e.at)) }
+    on C.OrderPlaced(e) { toast(string(e.at)) }
     page Home { route: "/" body: Stack { Heading { "home" } } }
   }
   storage pg { type: postgres }
@@ -5999,14 +6105,13 @@ system P {
 system S {
   subdomain Shipping { context Fulfillment has handlers {
     aggregate Order { customerId: string }
-    event OrderPlaced is tenantOwned { order: Order id }
+    published event OrderPlaced is tenantOwned { order: Order id }
     channel Lifecycle { carries: OrderPlaced  delivery: broadcast  retention: ephemeral }
   } }
   api FulfillmentApi has routes(of: Shipping)
   ui WebApp {
     api Fulfillment: FulfillmentApi
-    channel Orders: Fulfillment.Lifecycle
-    on Orders.OrderPlaced(e) { toast("placed") }
+    on Fulfillment.OrderPlaced(e) { toast("placed") }
     page Home { route: "/" body: Heading { "hi" } }
   }
   deployable backend { platform: node contexts: [Fulfillment] serves: FulfillmentApi port: 3000 }
@@ -6075,6 +6180,46 @@ system S {
   ui W { api Sales: A }
   deployable api { platform: node contexts: [C] dataSources: [st] serves: A port: 3000 }
   deployable web { platform: web design: mantine targets: api ui: W { Sales: api } port: 3001 }
+}`,
+  "loom.ui-listener-internal-event": `
+system S {
+  subdomain Sub { context C {
+    event Noted { a: int }
+    channel L { carries: Noted  delivery: broadcast  retention: ephemeral }
+  } }
+  ui WebApp {
+    on C.Noted(e) { toast("x") }
+  }
+}`,
+  // A ui listener reading a field of such an event.
+  "loom.ui-listener-row-ruled-field": `
+system S {
+  roles { customer }
+  user { id: string  tenantId: string  role: string  customerId: string }
+  subdomain D {
+    tenancy using Org
+    context Orgs has handlers { aggregate Org has crud { name: string } }
+    context C has multitenancy, handlers {
+      aggregate Quote is tenantOwned {
+        customerId: string
+        create() { }
+        operation accept() { emit Accepted { quote: id } }
+      }
+      published event Accepted { quote: Quote id }
+      channel L { carries: Accepted  delivery: broadcast  retention: ephemeral }
+      policy { allow local on Quote as q when currentUser.role == customer where q.customerId == currentUser.customerId }
+    }
+  }
+  ui Web { on C.Accepted(e) { toast("q " + e.quote) } }
+}`,
+  "loom.ui-listener-uncarried": `
+system S {
+  subdomain Sub { context C {
+    published event Noted { a: int }
+  } }
+  ui WebApp {
+    on C.Noted(e) { toast("x") }
+  }
 }`,
   // A frontend deployable whose ui READS `currentUser` while the ui is not
   // served under auth (`auth: ui` absent) — arrived on `main` mid-PR, same as
@@ -6153,20 +6298,6 @@ system S {
   ),
   // `api` and `channel` parameters share ONE namespace on a ui, which is what
   // this rule is for — hence a channel param colliding with an api param.
-  "loom.ui-param-duplicate": `
-system P {
-  subdomain D { context C has handlers {
-    aggregate Order has crud { customerId: string }
-    event OrderPlaced is tenantOwned { order: Order id, at: datetime }
-    channel Lifecycle { carries: OrderPlaced  delivery: broadcast  retention: ephemeral }
-  } }
-  api Api has routes(of: D)
-  ui WebApp {
-    api Live: Api
-    channel Live: C.Lifecycle
-    page Home { route: "/" body: Stack { Heading { "home" } } }
-  }
-}`,
   // A `QueryView` `of:` naming an operation the repository never declares.
   // `findAllBySellable` is the shape a criterion gets only where `pagedHandler`
   // synthesizes it; without that macro the criterion exists and the find does
@@ -6647,6 +6778,11 @@ system EsNoKey {
       orderId: Order id
       status: string
       create(oid: Order id) { status := "Pending" }
+    }`),
+  // A factory call that is not its own `let` has no save to lower to.
+  "loom.workflow-create-position": repoOnly(`    aggregate Order has crud {
+      name: string
+      operation clone() { let c = Order.create(name: name)  name := c.name }
     }`),
   // The workflow-body twin of the gate above, and the same mechanism: the
   // workflow lowerer indexes `reposByName` from its own context alone, so a
@@ -7273,6 +7409,7 @@ const DRIVEN_ELSEWHERE: Record<string, string> = {
   // declared-rename / `sql` / `--allow-destructive` releases, and the
   // widening / first-generation exemptions.
   "loom.migration-enum-narrowed": "test/system/migration-enum-value-set.test.ts",
+  "loom.migration-stored-event": "test/system/migration-stored-events.test.ts",
   // Phase ⑨, same reason: a declared enum value rename announces the JSON
   // places it cannot rewrite only on a generation that runs it, against a
   // BASELINE. The pointed-at file drives it on a document-shaped aggregate and

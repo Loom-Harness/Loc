@@ -1,0 +1,37 @@
+// Release 2 of stored-event-base.ddd: `Deposited` gains an optional field and a
+// defaulted one.  The deposit release 1 logged carries neither, so the fold
+// reads `note` as absent and `channel` as "legacy".
+system LedgerEvo {
+  subdomain Core {
+    context Accounts has handlers {
+      event Opened { account: Account id, owner: string }
+      event Deposited { account: Account id, amount: int, note: string?, channel: string = "legacy" }
+      aggregate Account persistedAs: eventLog {
+        owner: string
+        balance: int
+        lastChannel: string
+        lastNote: string?
+        create open(owner: string) { emit Opened { account: id, owner: owner } }
+        operation deposit(amount: int) {
+          emit Deposited { account: id, amount: amount, note: "counter", channel: "web" }
+        }
+        apply(e: Opened) { owner := e.owner  balance := 0  lastChannel := "" }
+        apply(e: Deposited) {
+          balance := balance + e.amount
+          lastChannel := e.channel
+          lastNote := e.note
+        }
+      }
+    }
+  }
+  api LedgerApi has routes(of: Core)
+  storage pg { type: postgres }
+  resource accountsLog { for: Accounts, kind: eventLog, use: pg }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Accounts]
+    dataSources: [accountsLog]
+    serves: LedgerApi
+    port: 4000
+  }
+}

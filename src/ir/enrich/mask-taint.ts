@@ -20,8 +20,8 @@
 //     omits the key keeps the stored value and passes);
 //   - `applyMaskFindGates` / `applyMaskHandlerGates` / `applyMaskWorkflowGates`
 //     — a read whose predicate (its criterion / retrieval `where`, or a
-//     capability query-filter it runs under) reads a masked field would answer
-//     an existence oracle on the hidden value, so it inherits the mask
+//     capability query-filter it runs under) or `sort:` reads a masked field
+//     would answer an oracle on the hidden value, so it inherits the mask
 //     predicate as its `requires`.  A handler or workflow inherits the gates of
 //     every read its body makes, including the reads of the `reading` domain
 //     services it calls.
@@ -47,6 +47,7 @@ import type {
   QueryHandlerIR,
   RepositoryIR,
   RetrievalIR,
+  SortTermIR,
   StmtIR,
   TypeIR,
   WorkflowIR,
@@ -66,7 +67,7 @@ const withoutOrigin = (k: string, v: unknown): unknown => (k === "origin" ? unde
 const exprKey = (e: ExprIR): string => JSON.stringify(e, withoutOrigin);
 
 /** `a && b && …` over distinct predicates (structural dedupe, source order). */
-function conjoinPredicates(preds: readonly ExprIR[]): ExprIR | undefined {
+export function conjoinPredicates(preds: readonly ExprIR[]): ExprIR | undefined {
   const seen = new Set<string>();
   const distinct: ExprIR[] = [];
   for (const p of preds) {
@@ -99,7 +100,7 @@ export function partMemberKey(part: string, member: string): string {
  *  the row (`salary`, `this.salary`), a `let` that carries one, and a member
  *  read off a contained part (`reviews.map(r => r.note)`), keyed
  *  `<Part>.<member>` (`partMemberKey`). */
-function maskedReadsOf(
+export function maskedReadsOf(
   e: ExprIR | undefined,
   masked: ReadonlySet<string>,
   taintedLets: ReadonlyMap<string, readonly string[]> = new Map(),
@@ -168,7 +169,7 @@ function partMaskPredicates(agg: MaskSource): Map<string, ExprIR> {
 /** The full read-mask table of an aggregate: its own masked members plus
  *  every contained part's (`partMemberKey`) — what a read predicate, an event
  *  payload or a `derived` is checked against. */
-function allMaskPredicates(agg: MaskSource): Map<string, ExprIR> {
+export function allMaskPredicates(agg: MaskSource): Map<string, ExprIR> {
   return new Map([...partMaskPredicates(agg), ...maskedReadPredicates(agg)]);
 }
 
@@ -267,12 +268,14 @@ function carriedFilters(agg: MaskSource, stance: BypassStance | undefined): Expr
 
 /** The predicate a read of `agg` must inherit, or undefined: the conjunction
  *  of the mask predicates of every masked member its `where` (a find /
- *  criterion / retrieval predicate) or a capability filter it runs under
- *  reads. */
+ *  criterion / retrieval predicate), a capability filter it runs under, or its
+ *  `sort:` reads.  Ordering by a hidden value discloses it through row order as
+ *  surely as filtering on it does. */
 function readMaskOf(
   agg: MaskSource,
   where: ExprIR | undefined,
   stance: BypassStance | undefined,
+  sort?: readonly SortTermIR[],
 ): ExprIR | undefined {
   if (!carriesFieldMask(agg)) return undefined;
   const masks = allMaskPredicates(agg);
@@ -280,6 +283,10 @@ function readMaskOf(
   const reads: string[] = [];
   for (const pred of [where, ...carriedFilters(agg, stance)]) {
     for (const r of maskedReadsOf(pred, keys)) if (!reads.includes(r)) reads.push(r);
+  }
+  for (const term of sort ?? []) {
+    const head = term.path[0]!.name;
+    if (keys.has(head) && !reads.includes(head)) reads.push(head);
   }
   return conjoinPredicates(reads.map((r) => masks.get(r)!));
 }
@@ -447,7 +454,7 @@ export function applyMaskFindGates(
     if (!agg || !carriesFieldMask(agg)) return r;
     let changed = false;
     const finds = r.finds.map((f: FindIR) => {
-      const mask = readMaskOf(agg, f.filter, f);
+      const mask = readMaskOf(agg, f.filter, f, f.defaultSort);
       if (!mask || (f.requires && conjoins(f.requires, mask))) return f;
       changed = true;
       return { ...f, requires: withMask(f.requires, mask) };
@@ -497,17 +504,20 @@ function readScope(ctx: MaskScopeInput): ReadScope {
 function bodyReadMasks(
   statements: WorkflowStmtIR[],
   scope: ReadScope,
-): { agg: string; mask: ExprIR }[] {
-  const out: { agg: string; mask: ExprIR }[] = [];
+): { agg: string; mask: ExprIR; filtered: boolean }[] {
+  const out: { agg: string; mask: ExprIR; filtered: boolean }[] = [];
   const consider = (
     aggName: string,
     where: ExprIR | undefined,
     stance: BypassStance | undefined,
+    sort?: readonly SortTermIR[],
   ): void => {
     const agg = scope.aggregates.get(aggName);
     if (!agg) return;
-    const mask = readMaskOf(agg, where, stance);
-    if (mask) out.push({ agg: aggName, mask });
+    const mask = readMaskOf(agg, where, stance, sort);
+    if (mask) {
+      out.push({ agg: aggName, mask, filtered: readMaskOf(agg, where, stance) !== undefined });
+    }
   };
   const find = (repoName: string, method: string | undefined): FindIR | undefined =>
     method ? scope.repos.get(repoName)?.finds.find((f) => f.name === method) : undefined;
@@ -524,10 +534,10 @@ function bodyReadMasks(
       if (r.synthCriterion) consider(r.aggregate, criterionBody(r.synthCriterion), stance);
       else if (r.retrievalName) {
         const rt = scope.retrievals.get(r.retrievalName);
-        consider(r.aggregate, rt?.where, rt ?? stance);
+        consider(r.aggregate, rt?.where, rt ?? stance, rt?.sort);
       } else {
         const f = find(r.repo, r.method);
-        consider(r.aggregate, f?.filter, f ?? stance);
+        consider(r.aggregate, f?.filter, f ?? stance, f?.defaultSort);
       }
     } else if (e.callKind === "domain-service" && e.serviceRef) {
       const key = `${e.serviceRef.service}.${e.serviceRef.op}`;
@@ -546,19 +556,20 @@ function bodyReadMasks(
         if (n.synthCriterion) consider(n.aggName, criterionBody(n.synthCriterion), stance);
         else {
           const f = find(n.repoName, n.method);
-          consider(n.aggName, f?.filter, stance ?? f);
+          consider(n.aggName, f?.filter, stance ?? f, f?.defaultSort);
         }
       } else if (n.kind === "repo-run") {
-        if (n.synthCriterion) consider(n.aggName, criterionBody(n.synthCriterion), n);
-        else {
+        if (n.synthCriterion) {
+          consider(n.aggName, criterionBody(n.synthCriterion), n, n.synthSort);
+        } else {
           const rt = scope.retrievals.get(n.retrievalName);
-          consider(n.aggName, rt?.where, n.bypassAll || n.bypassCaps ? n : rt);
+          consider(n.aggName, rt?.where, n.bypassAll || n.bypassCaps ? n : rt, rt?.sort);
         }
       } else if (n.kind === "if-let" && n.op !== "bound") {
         const f = find(n.repoName, n.findMethod);
         const stance = n.bypassRead ?? f;
         consider(n.aggName, criterionBody(n.synthCriterion), stance);
-        consider(n.aggName, f?.filter, stance);
+        consider(n.aggName, f?.filter, stance, f?.defaultSort);
       }
     });
     walkWorkflowStmtExprsDeep(st, visitCall);
@@ -579,14 +590,14 @@ function withMaskReadGates(statements: WorkflowStmtIR[], scope: ReadScope): Work
     keys.add(exprKey(st.expr));
   }
   const gates: WorkflowStmtIR[] = [];
-  for (const { agg, mask } of masks) {
+  for (const { agg, mask, filtered } of masks) {
     const k = exprKey(mask);
     if (keys.has(k)) continue;
     keys.add(k);
     gates.push({
       kind: "requires",
       expr: structuredClone(mask),
-      source: `mask unless — the read filters ${agg} on a masked field`,
+      source: `mask unless — the read ${filtered ? "filters" : "orders"} ${agg} on a masked field`,
       readGateOf: agg,
     });
   }
@@ -841,6 +852,190 @@ export function provenanceMaskLeaks(
         if (seen.has(`${target}<${read.via}`)) continue;
         seen.add(`${target}<${read.via}`);
         out.push({ target, via: read.via, action: action.name });
+      }
+    }
+  }
+  return out;
+}
+
+// ── Result sink ──────────────────────────────────────────────────────────────
+//
+// A response serializer redacts an aggregate or entity it is handed.  It cannot
+// redact a value already copied out of one: a handler or operation that answers
+// `p.cost`, in a record it builds or on its own, answers it in clear.  Such a
+// result is allowed only where the caller is held to the mask before it
+// (`requires`), or where the field is `exposed`.
+
+/** One result that carries a masked value out of its serializer. */
+export interface MaskedResultLeak {
+  /** The handler, `create` or `<Agg>.<operation>` that answers. */
+  unit: string;
+  /** `<Entity>.<member>` of the masked value the result carries. */
+  via: string;
+}
+
+interface MaskedRead {
+  via: string;
+  pred: ExprIR;
+}
+
+interface ResultUnit {
+  unit: string;
+  /** The aggregate whose own members the body reads bare, for an operation. */
+  own?: AggregateIR;
+  results: ExprIR[];
+  lets: { name: string; expr: ExprIR }[];
+  gates: ExprIR[];
+}
+
+export function maskedResultLeaks(ctx: BoundedContextIR): MaskedResultLeak[] {
+  // Entity name → masked, not-`exposed` member → its read predicate.
+  const masks = new Map<string, Map<string, ExprIR>>();
+  const entities = new Map<string, AggregateIR | EntityPartIR>();
+  for (const a of ctx.aggregates) {
+    for (const e of [a, ...(a.parts ?? [])]) {
+      const preds = maskedReadPredicates(e);
+      for (const f of e.fields) if (f.exposed) preds.delete(f.name);
+      masks.set(e.name, preds);
+      entities.set(e.name, e);
+    }
+  }
+  const services = new Map<string, DomainServiceIR["operations"][number]>(
+    (ctx.domainServices ?? []).flatMap((s) =>
+      s.operations.map((o) => [`${s.name}.${o.name}`, o] as const),
+    ),
+  );
+  const returnsOf = (body: readonly StmtIR[]): ExprIR[] => {
+    const out: ExprIR[] = [];
+    for (const s of body) walkStmtsDeep(s, (n) => n.kind === "return" && out.push(n.value));
+    return out;
+  };
+  const letsOf = (body: readonly StmtIR[]): ResultUnit["lets"] => {
+    const out: ResultUnit["lets"] = [];
+    for (const s of body) walkStmtsDeep(s, (n) => n.kind === "let" && out.push(n));
+    return out;
+  };
+
+  const readsOf = (
+    e: ExprIR,
+    own: AggregateIR | undefined,
+    lets: ReadonlyMap<string, readonly MaskedRead[]>,
+    seen: Set<string>,
+  ): MaskedRead[] => {
+    const out: MaskedRead[] = [];
+    const note = (entity: string | undefined, member: string): void => {
+      const pred = entity === undefined ? undefined : masks.get(entity)?.get(member);
+      if (pred) out.push({ via: `${entity}.${member}`, pred });
+    };
+    // A call into a body that answers a value: what that answer reads.
+    const enter = (key: string, body: readonly StmtIR[], of?: AggregateIR): void => {
+      if (seen.has(key)) return;
+      seen.add(key);
+      const inner = resolveLets(letsOf(body), of, seen);
+      for (const r of returnsOf(body)) out.push(...readsOf(r, of, inner, seen));
+    };
+    walkExprDeep(e, (n) => {
+      if (n.kind === "ref") {
+        if (n.refKind === "let") out.push(...(lets.get(n.name) ?? []));
+        else if (
+          n.refKind === "this-prop" ||
+          n.refKind === "this-vo-prop" ||
+          n.refKind === "this-derived"
+        ) {
+          note(own?.name, n.name);
+        }
+      } else if (n.kind === "member") {
+        note(n.receiver.kind === "this" ? own?.name : entityNameOf(n.receiverType), n.member);
+      } else if (n.kind === "method-call") {
+        const name = entityNameOf(n.receiverType);
+        const entity = name === undefined ? undefined : entities.get(name);
+        const fn =
+          entity && "functions" in entity
+            ? entity.functions?.find((f) => f.name === n.member)
+            : undefined;
+        if (fn && "expr" in fn.body) {
+          out.push(...readsOf(fn.body.expr, entity as AggregateIR, new Map(), seen));
+        }
+      } else if (n.kind === "call" && n.callKind === "function" && own) {
+        const fn = own.functions?.find((f) => f.name === n.name);
+        if (fn && "expr" in fn.body && !seen.has(`${own.name}.${n.name}`)) {
+          seen.add(`${own.name}.${n.name}`);
+          out.push(...readsOf(fn.body.expr, own, new Map(), seen));
+        }
+      } else if (n.kind === "call" && n.callKind === "domain-service" && n.serviceRef) {
+        const key = `${n.serviceRef.service}.${n.serviceRef.op}`;
+        const op = services.get(key);
+        if (op) enter(key, op.body);
+      }
+    });
+    return out;
+  };
+
+  // Fixpoint, so a chain `let a = p.cost` / `let b = a` carries through.
+  const resolveLets = (
+    decls: ResultUnit["lets"],
+    own: AggregateIR | undefined,
+    seen: Set<string>,
+  ): Map<string, MaskedRead[]> => {
+    const lets = new Map<string, MaskedRead[]>();
+    for (let changed = true; changed; ) {
+      changed = false;
+      for (const d of decls) {
+        if (lets.has(d.name)) continue;
+        const reads = readsOf(d.expr, own, lets, new Set(seen));
+        if (reads.length === 0) continue;
+        lets.set(d.name, reads);
+        changed = true;
+      }
+    }
+    return lets;
+  };
+
+  const units: ResultUnit[] = [];
+  const routed: { name: string; returnValue?: ExprIR; statements: WorkflowStmtIR[] }[] = [
+    ...(ctx.queryHandlers ?? []).filter((h) => !h.extern),
+    ...(ctx.commandHandlers ?? []).filter((h) => !h.extern),
+    ...ctx.workflows.flatMap((w) =>
+      w.creates.map((c) => ({ ...c, name: c.name ? `${w.name}.${c.name}` : w.name })),
+    ),
+  ];
+  for (const h of routed) {
+    if (!h.returnValue) continue;
+    const lets: ResultUnit["lets"] = [];
+    const gates: ExprIR[] = [];
+    for (const s of h.statements) {
+      walkWorkflowStmtsDeep(s, (n) => n.kind === "expr-let" && lets.push(n));
+      if (s.kind === "requires") gates.push(s.expr);
+    }
+    units.push({ unit: h.name, results: [h.returnValue], lets, gates });
+  }
+  for (const a of ctx.aggregates) {
+    for (const op of a.operations) {
+      if (op.visibility !== "public") continue;
+      const results = returnsOf(op.statements);
+      if (results.length === 0) continue;
+      const gates = op.statements.flatMap((s) => (s.kind === "requires" ? [s.expr] : []));
+      units.push({
+        unit: `${a.name}.${op.name}`,
+        own: a,
+        results,
+        lets: letsOf(op.statements),
+        gates,
+      });
+    }
+  }
+
+  const out: MaskedResultLeak[] = [];
+  for (const u of units) {
+    const held = new Set(u.gates.flatMap(conjunctsOf).map(exprKey));
+    const lets = resolveLets(u.lets, u.own, new Set());
+    const reported = new Set<string>();
+    for (const result of u.results) {
+      for (const read of readsOf(result, u.own, lets, new Set())) {
+        if (reported.has(read.via) || conjunctsOf(read.pred).every((t) => held.has(exprKey(t))))
+          continue;
+        reported.add(read.via);
+        out.push({ unit: u.unit, via: read.via });
       }
     }
   }

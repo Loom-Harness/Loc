@@ -1,10 +1,7 @@
 import { OUTBOX_RELAY } from "../../../generator/_channels/delivery-policy.js";
-import {
-  hasDomainFloorAnswer,
-  workflowPreconditionThrowArgs,
-} from "../../../generator/_i18n/domain-floor.js";
+import { workflowPreconditionThrowArgs } from "../../../generator/_i18n/domain-floor.js";
 import { ref } from "../../../generator/_imports/symbol.js";
-import { tsImportSlot, tsNamed } from "../../../generator/_imports/ts.js";
+import { jsGlobal, tsImportSlot, tsNamed } from "../../../generator/_imports/ts.js";
 import { numericKindOf } from "../../../generator/_numeric/codec.js";
 import { numericEncode } from "../../../generator/_numeric/target.js";
 import { renderHonoLogCall, renderHonoStoreLogCall } from "../../../generator/_obs/render-hono.js";
@@ -143,6 +140,7 @@ import {
   startAnswer,
   type WorkflowStart,
 } from "../../../ir/plan/workflow-start.js";
+import { pagedReturn } from "../../../ir/stdlib/generics.js";
 import { isScalarVariant, variantTag } from "../../../ir/stdlib/unions.js";
 import {
   type BoundedContextIR,
@@ -212,12 +210,14 @@ import {
 import { plural, snake, workflowFnCamel } from "../../../util/naming.js";
 import {
   REPOSITORY_CONTRACT,
+  type RepoOp,
   repoOpVerb,
   repoVerbMethod,
 } from "../../../util/repository-contract.js";
 import { blankTsLiterals } from "../../../util/ts-scan.js";
 import { commandMiddlewareLines, commandNameIn } from "./command-entry.js";
 import { writesCanTripDanglingReference } from "./dangling-reference.js";
+import { nodeHasDomainFloorAnswer } from "./domain-floor.js";
 import { projectionRowReaderName, projectionRowsReaderName } from "./projection-builder.js";
 import { queryProjectionReaderName } from "./projection-query-routes-builder.js";
 import { referencedDeleteArmLines } from "./referenced-delete.js";
@@ -872,7 +872,7 @@ export function buildWorkflowsFile(
     `    if (err instanceof ${T.DisallowedError}) return problem(${wfDisallowedStatus}, ${JSON.stringify(wireTitle("state-gate"))}, err.message, ${JSON.stringify(wireCode("state-gate"))});`,
   );
   body.push(
-    `    if (err instanceof ${T.DomainError}) return ${domainFloorAnswer(hasDomainFloorAnswer(ctx), wfDomainStatus, wireTitle("domain-floor", ctx.structuralErrorStatuses), `problem(${wfDomainStatus}, ${JSON.stringify(wireTitle("domain-floor", ctx.structuralErrorStatuses))}, err.message, err.problemCode)`)};`,
+    `    if (err instanceof ${T.DomainError}) return ${domainFloorAnswer(nodeHasDomainFloorAnswer(ctx), wfDomainStatus, wireTitle("domain-floor", ctx.structuralErrorStatuses), `problem(${wfDomainStatus}, ${JSON.stringify(wireTitle("domain-floor", ctx.structuralErrorStatuses))}, err.message, err.problemCode)`)};`,
   );
   body.push(
     `    if (err instanceof ${T.AggregateNotFoundError}) return problem(${wfNotFoundStatus}, ${JSON.stringify(wireTitle("not-found", ctx.structuralErrorStatuses))}, err.message, ${JSON.stringify(wireCode("not-found"))});`,
@@ -2508,7 +2508,7 @@ function emitOutboxMachinery(
     "",
   );
   out.push(
-    `export const DURABLE_EVENT_TYPES: ReadonlySet<string> = new Set([${types.join(", ")}]);`,
+    `export const DURABLE_EVENT_TYPES: ReadonlySet<string> = new ${jsGlobal("Set")}([${types.join(", ")}]);`,
   );
   out.push(``);
   out.push(...emitOutboxRetention());
@@ -3667,6 +3667,11 @@ function emitDispatcherFactory(
   out.push(`export interface InProcessDispatchOptions {`);
   out.push(`  /** Log + swallow a reactor's failure instead of rethrowing it. */`);
   out.push(`  isolateReactorFailures?: boolean;`);
+  // Declared with no handler too: boot passes it to every factory.
+  out.push(`  /** The dispatcher a reactor raises its own events through, over this one:`);
+  out.push(`   *  the boot script's captures them in the outbox and publishes them.`);
+  out.push(`   *  Absent, they are delivered in-process. */`);
+  out.push(`  raise?: (self: ${TT.DomainEventDispatcher}) => ${TT.DomainEventDispatcher};`);
   out.push(`}`);
   out.push(``);
   if (hasHandlers) {
@@ -3699,6 +3704,7 @@ function emitDispatcherFactory(
   out.push(`      switch (event.type) {`);
   for (const [event, fns] of byEvent) {
     out.push(`        case "${event}": {`);
+    out.push(`          const raised = opts.raise?.(dispatcher) ?? dispatcher;`);
     if (destinations)
       out.push(
         `          const __destination = (event as { ${DELIVERY_ENVELOPE.destinationKey}?: string }).${DELIVERY_ENVELOPE.destinationKey};`,
@@ -3707,8 +3713,8 @@ function emitDispatcherFactory(
       const command = commands.get(fn);
       const call =
         command === undefined
-          ? `${fn}(db, dispatcher, event)`
-          : `${ref(tsNamed(obsModule("command"), "runCommand"))}(${JSON.stringify(command)}, () => ${fn}(db, dispatcher, event))`;
+          ? `${fn}(db, raised, event)`
+          : `${ref(tsNamed(obsModule("command"), "runCommand"))}(${JSON.stringify(command)}, () => ${fn}(db, raised, event))`;
       const frame = orgless.has(event)
         ? `runAsEventOrigin(${ref(tsNamed(authModule("middleware"), "orglessOrigin"))}(currentEventOrigin()), () => ${call})`
         : systemFrame
@@ -3793,7 +3799,7 @@ function ownCopiesHelperLines(): string[] {
     `      return { ...v, items: own((v as { items: unknown[] }).items) };`,
     `    return v;`,
     `  };`,
-    `  const byId = new Set(${JSON.stringify(byId.map((c) => c.method))});`,
+    `  const byId = new ${jsGlobal("Set")}(${JSON.stringify(byId.map((c) => c.method))});`,
     `  const view: T & { keep(row: { id: unknown }): void; forget(id: unknown): void } = new Proxy(repo, {`,
     `    get(target, prop, receiver) {`,
     `      if (prop === "keep") return (row: { id: unknown }) => void rows.set(String(row.id), row);`,
@@ -3844,6 +3850,31 @@ export function dispatchWorkflowEvents(indent: string, crossOrg: boolean): strin
   return crossOrg
     ? `${indent}for (const ev of workflowEvents) await ${ref(tsNamed(authModule("middleware"), "runAsRaised"))}(ev, () => events.dispatch(ev));`
     : `${indent}for (const ev of workflowEvents) await events.dispatch(ev);`;
+}
+
+/** The repository method a body's `repo-let` calls.  A whole-collection read
+ *  lowers to `findAll`, which the document, embedded and event-sourced
+ *  repositories declare; a relational repository declares only its `all` find,
+ *  so an unpaged one is called by that name. */
+function listReadMethod(
+  ctx: BoundedContextIR,
+  st: {
+    readonly op: RepoOp;
+    readonly method: string;
+    readonly repoName: string;
+    readonly aggName: string;
+  },
+): string {
+  // A `select-many` binding is the bare `all()` read; every other read names
+  // its own method.
+  if (st.op !== "select-many") return st.method;
+  const agg = ctx.aggregates.find((a) => a.name === st.aggName);
+  if (!agg || agg.persistedAs === "eventLog" || (agg.savingShape ?? "relational") !== "relational")
+    return st.method;
+  const all = ctx.repositories
+    .find((r) => r.name === st.repoName)
+    ?.finds.find((f) => f.name === "all");
+  return all && !pagedReturn(all.returnType) ? all.name : st.method;
 }
 
 export function honoWorkflowStmtTarget(
@@ -4103,7 +4134,7 @@ export function honoWorkflowStmtTarget(
               `${indent}const ${name} = await ${repo}.${repoVerbMethod(repoOpVerb("load-optional", "id"))}(${args});`,
               `${indent}if (!${name}) ${tsNotFoundThrow(st.aggName, args)}`,
             ]
-          : [`${indent}const ${name} = await ${repo}.${st.method}(${args});`];
+          : [`${indent}const ${name} = await ${repo}.${listReadMethod(ctx, st)}(${args});`];
       // A by-id load runs its read gates and the row-independent gates of the
       // calls on its row before it, and their row-reading gates right after it
       // (`gates`), as the derived route's ladder does.

@@ -43,7 +43,7 @@ import { API_BASE_PATH } from "../../util/api-base.js";
 import { lines } from "../../util/code-builder.js";
 import { routeSegmentFor } from "../../util/storage-names.js";
 import { spellMarkers } from "../_imports/symbol.js";
-import { tsImportSlot } from "../_imports/ts.js";
+import { jsGlobal, tsImportSlot } from "../_imports/ts.js";
 import { camelId, DOMAIN_NAMES, opGetById, opList, SCHEMA_NAMES } from "../_symbols/plan.js";
 import { drizzleImportLine, stripStringLiterals } from "./drizzle-imports.js";
 import { rowClassOf } from "./emit/mikroorm-entities.js";
@@ -217,7 +217,7 @@ export function buildBaseReaderFile(
     `  private async hydrate(rows: (typeof schema.${table}.$inferSelect)[]): Promise<${base.name}[]> {`,
     ...childLoaded.flatMap((c) => [
       `    const ${N.stem(c.name)}Ids = rows.filter((r) => r.kind === ${JSON.stringify(c.name)}).map((r) => ${T.Ids}.${c.name}Id(r.id));`,
-      `    const ${N.stem(c.name)}ById = new Map((await this.${repoField(c.name)}.findManyByIds(${N.stem(c.name)}Ids)).map((a) => [a.id as string, a]));`,
+      `    const ${N.stem(c.name)}ById = new ${jsGlobal("Map")}((await this.${repoField(c.name)}.findManyByIds(${N.stem(c.name)}Ids)).map((a) => [a.id as string, a]));`,
     ]),
     `    return rows.flatMap((root): ${base.name}[] => {`,
     `      switch (root.kind) {`,
@@ -444,7 +444,7 @@ export function buildMikroBaseReaderFile(
     `  private async hydrate(rows: ${rootRow}[]): Promise<${base.name}[]> {`,
     ...childLoaded.flatMap((c) => [
       `    const ${N.stem(c.name)}Ids = rows.filter((r) => r.kind === ${JSON.stringify(c.name)}).map((r) => ${T.Ids}.${c.name}Id(r.id));`,
-      `    const ${N.stem(c.name)}ById = new Map((await this.${repoField(c.name)}.findManyByIds(${N.stem(c.name)}Ids)).map((a) => [a.id as string, a]));`,
+      `    const ${N.stem(c.name)}ById = new ${jsGlobal("Map")}((await this.${repoField(c.name)}.findManyByIds(${N.stem(c.name)}Ids)).map((a) => [a.id as string, a]));`,
     ]),
     `    return rows.flatMap((row): ${base.name}[] => {`,
     `      switch (row.kind) {`,
