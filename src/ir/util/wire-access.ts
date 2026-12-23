@@ -19,6 +19,16 @@ export function forApiRead<T extends WithAccess>(items: readonly T[]): T[] {
   return items.filter((f) => f.access !== "internal" && f.access !== "secret");
 }
 
+/** The members of a value object's one request-and-response schema: an
+ *  `internal` one is in neither (phase ⑦ refuses such a value object as client
+ *  input). */
+export function valueObjectSchemaMembers<T extends WithAccess>(fields: readonly T[]): T[] {
+  return fields.filter((f) => f.access !== "internal");
+}
+
+/** A member a client sends and no read answers (`secret`). */
+export const isWriteOnly = (f: WithAccess): boolean => f.access === "secret";
+
 /** Whether a type reaches a value-object field no read discloses
  *  (`internal` / `secret`), through optionals, collections, nested value
  *  objects and the payload records of `records`.  A value object has no

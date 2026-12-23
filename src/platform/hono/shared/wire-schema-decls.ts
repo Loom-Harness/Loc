@@ -11,6 +11,7 @@ import { ref } from "../../../generator/_imports/symbol.js";
 import { type TsDeclaration, tsLocal } from "../../../generator/_imports/ts.js";
 import type { RefineDecimalMode } from "../../../generator/zod-refine.js";
 import type { EnumIR, InvariantIR, ValueObjectIR } from "../../../ir/types/loom-ir.js";
+import { isWriteOnly, valueObjectSchemaMembers } from "../../../ir/util/wire-access.js";
 import { emitWireSchema, zodFor } from "./routes-builder.js";
 
 const schemaName = (type: string): string => `${type}Schema`;
@@ -43,13 +44,10 @@ export function enumSchemaDecls(enums: readonly EnumIR[]): TsDeclaration[] {
  *  and an `internal` one is in neither (phase ⑦ refuses a value object with one
  *  as client input). */
 export function voSchemaFields(vo: ValueObjectIR): { name: string; base: string }[] {
-  return vo.fields
-    .filter((f) => f.access !== "internal")
-    .map((f) => ({
-      name: f.name,
-      base:
-        f.access === "secret" ? `${zodFor(f.type)}.openapi({ writeOnly: true })` : zodFor(f.type),
-    }));
+  return valueObjectSchemaMembers(vo.fields).map((f) => ({
+    name: f.name,
+    base: isWriteOnly(f) ? `${zodFor(f.type)}.openapi({ writeOnly: true })` : zodFor(f.type),
+  }));
 }
 
 /** The schema declarations of `valueObjects`. */
