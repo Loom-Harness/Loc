@@ -272,7 +272,8 @@ export const ROWS_E: Record<string, SlotRow> = {
   resource st { for: C, kind: state, use: pg }
   deployable d { platform: node, contexts: [C], dataSources: [st], serves: A, port: 3000 }
   test e2e "t" against d { wait 1d  let n = api.notes.create({ text: "a" }) }
-}`,
+}
+language D { term Note { plural: Notes } }`,
       "wait",
     ),
   },
