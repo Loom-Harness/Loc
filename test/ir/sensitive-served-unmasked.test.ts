@@ -183,7 +183,10 @@ describe("the shapes a field may have, and a tagged value behind each", () => {
     ["Home paged", /A generic carrier \('paged'\) is a transport shape/],
   ])("`%s` is no type of an aggregate's or an event's field", async (type, why) => {
     const errors = await errorsOf(type);
-    expect(errors.filter((e) => why.test(e)), errors.join("\n")).toHaveLength(2);
+    expect(
+      errors.filter((e) => why.test(e)),
+      errors.join("\n"),
+    ).toHaveLength(2);
     expect(errors.some((e) => e.startsWith("Payroll/"))).toBe(false);
   });
 });
