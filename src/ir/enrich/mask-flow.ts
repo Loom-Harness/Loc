@@ -70,6 +70,9 @@ export interface MaskStore {
   at?: string;
   /** What the value was computed from. */
   carried: Label;
+  /** For an assignment, what its expression names whatever `exposed(…)` in it
+   *  accepts: the lineage of a `provenanced` field lists those values raw. */
+  named?: Label;
 }
 
 /** What a body does besides answering. */
@@ -162,6 +165,9 @@ interface Frame {
   sinks?: MaskSinks;
   /** The called body being read; undefined in the asked one. */
   at?: string;
+  /** Set where `exposed(…)` hides nothing: the expression is asked what it
+   *  names, not what it answers. */
+  raw?: true;
   /** Told of a labelled argument an entered rule names in its `params`. */
   echo?: (carried: Label) => void;
   /** Told of the value an early `fail` in a workflow or handler body answers
@@ -181,8 +187,15 @@ const inBranch = (f: Frame, selects: Label): Frame =>
 function store(f: Frame, to: Omit<MaskStore, "carried" | "at">, v: Flow, taken?: ExprIR): void {
   if (!f.sinks) return;
   const carried = union(whole(v), taken ? contentTaken(taken, f) : NONE, f.decidedBy);
-  if (carried.size > 0) f.sinks.store({ ...to, ...(f.at ? { at: f.at } : {}), carried });
+  if (carried.size > 0 || (to.named?.size ?? 0) > 0) {
+    f.sinks.store({ ...to, ...(f.at ? { at: f.at } : {}), carried });
+  }
 }
+
+/** What an assigned expression names.  A called body's own `exposed(…)` counts:
+ *  a lineage lists the assigned expression, not what a call in it read. */
+const namedIn = (e: ExprIR, f: Frame): Label =>
+  whole(flowOf(e, { ...f, raw: true, sinks: undefined, echo: undefined }));
 
 /** The masks inside an entity handed over whole: no response serializer runs
  *  at an exit that takes one. */
@@ -288,7 +301,7 @@ function enter(
   });
   const at = key.replace(/\(\)$/, "");
   const entered = new Set([...f.entered, key]);
-  return run({ ...f, owner, locals, entered, parts: new Map(), at });
+  return run({ ...f, owner, locals, entered, parts: new Map(), at, raw: undefined });
 }
 
 function callFunction(
@@ -538,7 +551,7 @@ function flowOf(e: ExprIR, f: Frame): Flow {
       return plus(either(flowOf(e.left, f), flowOf(e.fallback, f)), whole(flowOf(e.left, f)));
     case "paren": {
       const inner = flowOf(e.inner, f);
-      if (!e.exposed) return inner;
+      if (!e.exposed || f.raw) return inner;
       f.sinks?.accept(e, union(whole(inner), contentTaken(e.inner, f)));
       return CLEAN;
     }
@@ -696,7 +709,11 @@ function blockFlow(stmts: readonly StmtIR[], outer: Frame): Flow {
       case "assign":
       case "add":
       case "remove":
-        store(f, { exit: "field", ...landsIn(f, s.target.segments) }, flowOf(s.value, f));
+        store(
+          f,
+          { exit: "field", ...landsIn(f, s.target.segments), named: namedIn(s.value, f) },
+          flowOf(s.value, f),
+        );
         break;
       case "emit":
         for (const x of s.fields) {

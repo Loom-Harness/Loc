@@ -30,6 +30,11 @@ export const messages = {
     `'${p.unit}' writes the provenanced field '${p.target}' from '${p.via}', which is \`internal\` or \`secret\`. ` +
     `A read serves '${p.target}' with its lineage, which lists every value it was computed from, so each caller would read '${p.via}' there. ` +
     `Mark '${p.target}' \`internal\` or \`secret\` too, or compute it from served values.`,
+  "loom.mask-flow#lineage-exposed": (p: { unit: unknown; via: unknown; target: unknown }) =>
+    `'${p.unit}' writes the provenanced field '${p.target}' from the \`mask unless\` field '${p.via}'. ` +
+    `\`exposed(…)\` accepts that the computed value is seen, not what it was computed from: a read serves '${p.target}' ` +
+    `with its lineage, which lists each input, so every caller would read '${p.via}' there. ` +
+    `Compute it into a field that is not \`provenanced\`, or mark '${p.target}' \`internal\` or \`secret\`.`,
   "loom.mask-flow#sent": (p: { unit: unknown; via: unknown; target: unknown }) =>
     `'${p.unit}' passes a value computed from the \`mask unless\` field '${p.via}' to '${p.target}', ` +
     `where no mask follows it. Leave it out, or accept this one exit with \`exposed(…)\`.`,
