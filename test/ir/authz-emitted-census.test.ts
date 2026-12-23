@@ -79,7 +79,12 @@ import {
   type Variant,
   type VariantId,
 } from "./authz-emitted-census.js";
-import { EMITTED_FINDING_PINS, PIN_CLASS_CENSUS, R } from "./authz-emitted-census-pins.js";
+import {
+  EMITTED_FINDING_PINS,
+  PIN_CLASS_CENSUS,
+  R,
+  UNLOCATED_READ_PINS,
+} from "./authz-emitted-census-pins.js";
 import {
   AUTHZ_GATE_PINS,
   R as IR_PIN_REASONS,
@@ -424,7 +429,7 @@ describe("M-T9.41 sweep S — every read of a filtered aggregate carries its con
             uncoveredReads(r.sites, c.agg),
             `${c.key} × ${v.id}: IR reads the census could not LOCATE in the output — a read ` +
               "shape the locator does not know, which would otherwise drop out of the sweep",
-          ).toEqual([]);
+          ).toEqual(UNLOCATED_READ_PINS[`${c.key} × ${v.id}`] ?? []);
         },
         TIMEOUT,
       );

@@ -1432,7 +1432,9 @@ language Domain { term Order { plural: Orders } }
       expect(wf).toMatch(
         /const currentUser = \(httpCtx as unknown as \{ get\(k: "currentUser"\): import\("\.\.\/platform\/auth\/user-types"\)\.User \}\)\.get\("currentUser"\);/,
       );
-      expect(wf).toMatch(/if \(!\(currentUser\.role === "admin"\)\) throw new ForbiddenError\(/);
+      expect(wf).toMatch(
+        /if \(!\(\(!currentUser\.isSystem\) && \(currentUser\.role === "admin"\)\)\) throw new ForbiddenError\(/,
+      );
       expect(wf).toMatch(
         /if \(err instanceof ForbiddenError\) \{ .*? return problem\(403, "Forbidden", err\.detail, "problem\.forbidden"\); \}/,
       );
