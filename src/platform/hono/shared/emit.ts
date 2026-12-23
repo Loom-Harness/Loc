@@ -101,6 +101,7 @@ import {
 import { renderChannelsModule } from "../../../generator/typescript/emit/channels.js";
 import { renderDomainServices } from "../../../generator/typescript/emit/domain-service.js";
 import { renderHistoryActorsModule } from "../../../generator/typescript/emit/history-actors.js";
+import { renderHistoryStore } from "../../../generator/typescript/emit/history-store.js";
 import { emitTypescriptMigrations } from "../../../generator/typescript/emit/migrations.js";
 import {
   MIKRO_INDEX_IMPORTS,
@@ -2340,20 +2341,25 @@ export function generateTypeScriptForContexts(
   // every audited aggregate; emitted whenever any served repository carries the
   // enrichment-derived history read, which is the same condition the route
   // builder gates its import on.
+  const actorHosts = historyActorsOn(system.sys, system.deployable);
   if (contexts.some((c) => servesHistoryModule(c, emitAudit))) {
     out.set(NODE_FILES.entityHistory, renderAuditHistoryModule());
     // Each entry's actor, resolved from the viewed tenant's memberships when
     // the trail is read (`src/ir/plan/history-actor.ts`).
-    const actorHosts = historyActorsOn(system.sys, system.deployable);
     if (
       actorHosts &&
       contexts.some((c) => c.aggregates.some((a) => resolvesHistoryActors(actorHosts, c, a)))
     ) {
-      out.set(
+      writeStore(
         NODE_FILES.historyActors,
         renderHistoryActorsModule(system.sys, actorHosts, usingMikro),
       );
     }
+  }
+  // The rows behind it: each context's audit and provenance history.
+  for (const c of contexts) {
+    const text = renderHistoryStore(c, usingMikro, actorHosts);
+    if (text !== undefined) writeStore(contextFiles(c.name).historyStore, text);
   }
   // The command frame and caller copy an observer reads (`command`,
   // `currentUser.copy`).
