@@ -46,6 +46,7 @@ import {
   isCriterion,
   isDeployable,
   isEventDecl,
+  isFrameClause,
   isImplementsDecl,
   isMemberSuffix,
   isNameRef,
@@ -101,6 +102,7 @@ import {
   memberAccess,
   nameRef,
   nullLit,
+  originOf,
   param,
   preconditionStmt,
   primType,
@@ -403,10 +405,14 @@ function expandModel(model: Model, doc: LangiumDocument, shared?: LangiumSharedS
   // traversal — safe from cycle-via-parent-pointer recursion.
   for (const node of AstUtils.streamAllContents(model)) {
     if (isAggregate(node)) expandHost(node, "aggregate", doc, inv, buildRef);
-    else if (isUi(node)) expandHost(node, "ui", doc, inv, buildRef);
     else if (isBoundedContext(node)) expandHost(node, "context", doc, inv, buildRef);
     else if (isApi(node)) expandHost(node, "api", doc, inv, buildRef);
     else if (isEventDecl(node)) checkEventHeader(node, doc, inv);
+  }
+  // A ui comes after the contexts it shows: its scaffolded frame asks which
+  // handlers they carry (`stdlib/scaffold/_frame.ts`).
+  for (const node of [...AstUtils.streamAllContents(model)].filter(isUi)) {
+    expandHost(node, "ui", doc, inv, buildRef);
   }
   // An aggregate the first sweep spliced in (a `<X>Share` of `has sharing`) is
   // read through its own name like any other, and a `late` macro serves only
@@ -1559,6 +1565,18 @@ function mergeScopedMembers(
         continue;
       }
       append(m);
+    } else if (isFrameClause(m)) {
+      // One frame per scope.  The author's stands; one an earlier scaffold of
+      // the same ui wrote gives way to this one, which links that call's pages
+      // too.
+      const at = list.findIndex((x) => isFrameClause(x));
+      if (at < 0) append(m);
+      else if (originOf(list[at] as object)) {
+        (m as unknown as Record<string, unknown>).$container = container;
+        (m as unknown as Record<string, unknown>).$containerProperty = key;
+        (m as unknown as Record<string, unknown>).$containerIndex = at;
+        list[at] = m;
+      }
     } else if (typeof name === "string" && list.some((x) => nameOf(x) === name)) {
       // suppressed by an existing same-named member at this scope (an explicit
       // override-by-name, or a prior synthesised member) — drop it.

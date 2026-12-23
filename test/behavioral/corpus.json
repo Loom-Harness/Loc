@@ -173,6 +173,15 @@
       "devStub": true
     },
     {
+      "name": "scaffold-frame-ui",
+      "ddd": "test/behavioral/scaffold-frame-ui.ddd",
+      "api": false,
+      "unit": false,
+      "ui": true,
+      "textProbe": "scaffold-frame",
+      "devStub": true
+    },
+    {
       "name": "instance-view-ui",
       "ddd": "test/behavioral/instance-view-ui.ddd",
       "api": false,
