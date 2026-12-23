@@ -402,12 +402,12 @@ function deleteObserve(agg: EnrichedAggregateIR): DeleteObserve | undefined {
             `        ${observerCall(agg, "delete", PERSISTED_NAME, PERSISTED_NAME, principal)}`,
             `        const pendingEvents = persisted.pullEvents();`,
           ]),
-      `        dispatchAfterCommit = (await ${inRowTenant(agg, "this.events.recordDurable?.(pendingEvents, tx)", "persisted")}) ?? pendingEvents;`,
+      `        dispatchAfterCommit = (await ${inRowTenant(agg, "this.events.recordDurable?.(pendingEvents, tx)", PERSISTED_NAME)}) ?? pendingEvents;`,
       `      }`,
     ],
     after: [
       `    for (const event of dispatchAfterCommit) {`,
-      `      await ${inRowTenant(agg, "this.events.dispatch(event)", "persisted?")};`,
+      `      await ${inRowTenant(agg, "this.events.dispatch(event)", `${PERSISTED_NAME}?`)};`,
       `    }`,
     ],
   };

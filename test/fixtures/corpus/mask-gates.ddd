@@ -9,7 +9,7 @@ system MaskGates {
 
   subdomain People {
     context Staff has handlers {
-      aggregate Emp {
+      aggregate Emp is optimisticallyConcurrent {
         name: string
         pay: int mask unless currentUser.role == agent
         create(name: string, pay: int) { name := name  pay := pay }
