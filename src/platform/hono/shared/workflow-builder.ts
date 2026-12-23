@@ -192,6 +192,7 @@ import {
   entryErrorTags,
 } from "../../../ir/util/entry-result.js";
 import { readsRepository } from "../../../ir/util/in-app-exists.js";
+import { provenancedPatchFields } from "../../../ir/util/merge-patch.js";
 import {
   bodyCreatesNeedCurrentUser,
   createBodyUsesCurrentUser,
@@ -4509,10 +4510,19 @@ export function honoWorkflowStmtTarget(
       // method runs preconditions → hook → invariants internally.
       // A currentUser-gated op takes a trailing `currentUser` argument
       // (appended to the method signature); thread the in-scope binding.
-      const callArgs =
-        op && operationBodyUsesCurrentUser(op)
-          ? [args, "currentUser"].filter(Boolean).join(", ")
-          : args;
+      // A merge patch then says which provenanced fields it carries
+      // (`provenancedPatchFields`): one it leaves out keeps its lineage.
+      const patch = op ? mergePatchArgs(ctx, st) : undefined;
+      const carries = (op && patch ? provenancedPatchFields(op) : []).map(
+        (n) => `${n}: ${renderArg(st.args[patch!.findIndex((a) => a.field === n)]!)} !== undefined`,
+      );
+      const callArgs = [
+        args,
+        op && operationBodyUsesCurrentUser(op) ? "currentUser" : "",
+        carries.length > 0 ? `{ ${carries.join(", ")} }` : "",
+      ]
+        .filter(Boolean)
+        .join(", ");
       // The operation's authorization gate is hoisted out of the entity
       // (op-gates.ts), so EVERY caller owns it — an inline workflow / explicit
       // handler op-call included.  Emitting it here is what keeps the hoist
