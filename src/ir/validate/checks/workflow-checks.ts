@@ -30,7 +30,6 @@ import type {
   EventIR,
   ExprIR,
   RepositoryIR,
-  SystemIR,
   TypeIR,
   WorkflowIR,
   WorkflowStmtIR,
@@ -159,9 +158,6 @@ export function validateWorkflows(
   /** Root-level (context-less) declaration names — shared-kernel value
    *  objects, enums, payloads.  See {@link declaredTypeNames}. */
   rootDeclNames: readonly string[] = [],
-  /** The system the context belongs to: it says which sends reach another
-   *  database of a deployable (they commit on their own). */
-  sys?: SystemIR,
 ): void {
   // Repository names this context does NOT declare but a sibling does.
   const foreignRepos = foreignRepositoryOwners(ctx, allCtxs);
