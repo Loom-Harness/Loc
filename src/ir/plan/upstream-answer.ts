@@ -4,15 +4,18 @@
 
 import type { BoundedContextIR, WorkflowStmtIR } from "../types/loom-ir.js";
 import { walkWorkflowStmtExprsDeep } from "../util/walk.js";
+import { portCallOf } from "./ports.js";
 
 /** Whether the body calls a port or sends a mail. */
 export function bodyCallsUpstream(statements: readonly WorkflowStmtIR[]): boolean {
   let calls = false;
   for (const s of statements) {
     walkWorkflowStmtExprsDeep(s, (e) => {
-      if (e.kind !== "call") return;
-      if (e.callKind === "port-op") calls = true;
-      if (e.callKind === "resource-op" && e.resourceOp?.resourceKind === "mailer") calls = true;
+      const mails =
+        e.kind === "call" &&
+        e.callKind === "resource-op" &&
+        e.resourceOp?.resourceKind === "mailer";
+      if (mails || portCallOf(e) !== undefined) calls = true;
     });
   }
   return calls;
