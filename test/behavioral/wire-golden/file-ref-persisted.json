@@ -1,0 +1,182 @@
+{
+  "case": "file-ref-persisted",
+  "oracle": "node",
+  "entries": [
+    {
+      "seq": 0,
+      "method": "POST",
+      "path": "/api/attachments",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 1,
+      "method": "GET",
+      "path": "/api/attachments/{id}",
+      "status": 200,
+      "body": {
+        "doc": null,
+        "id": "<volatile:key>",
+        "rowVersion": 1,
+        "scan": null,
+        "title": "spec"
+      }
+    },
+    {
+      "seq": 2,
+      "method": "GET",
+      "path": "/api/projections/attachment_files",
+      "status": 200,
+      "body": [
+        {
+          "doc": null,
+          "title": "spec"
+        }
+      ]
+    },
+    {
+      "seq": 3,
+      "method": "GET",
+      "path": "/api/projections/attachment_files",
+      "status": 200,
+      "body": [
+        {
+          "doc": null,
+          "title": "spec"
+        }
+      ]
+    },
+    {
+      "seq": 4,
+      "method": "POST",
+      "path": "/api/attachments/{id}/update",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 5,
+      "method": "GET",
+      "path": "/api/attachments",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "doc": null,
+            "id": "<volatile:key>",
+            "rowVersion": 2,
+            "scan": null,
+            "title": "spec-v2"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 6,
+      "method": "GET",
+      "path": "/api/projections/attachment_files",
+      "status": 200,
+      "body": [
+        {
+          "doc": null,
+          "title": "spec-v2"
+        }
+      ]
+    },
+    {
+      "seq": 7,
+      "method": "PATCH",
+      "path": "/api/attachments",
+      "status": 405,
+      "body": {
+        "code": "problem.method-not-allowed",
+        "detail": "method PATCH is not supported for /api/attachments",
+        "instance": "/api/attachments",
+        "status": 405,
+        "title": "Method Not Allowed",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 8,
+      "method": "GET",
+      "path": "/__loom_no_such_path",
+      "status": 404,
+      "body": {
+        "code": "problem.no-route",
+        "detail": "no route for GET /__loom_no_such_path",
+        "instance": "/__loom_no_such_path",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 9,
+      "method": "POST",
+      "path": "/api/attachments",
+      "status": 400,
+      "body": {
+        "code": "problem.malformed-body",
+        "detail": "Malformed JSON in request body",
+        "instance": "/api/attachments",
+        "status": 400,
+        "title": "Bad Request",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 10,
+      "method": "GET",
+      "path": "/files/__loom_absent",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "File __loom_absent not found",
+        "instance": "/files/__loom_absent",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 11,
+      "method": "POST",
+      "path": "/files",
+      "status": 400,
+      "body": {
+        "code": "problem.malformed-body",
+        "detail": "Expected a 'file' part in the multipart request body",
+        "instance": "/files",
+        "status": 400,
+        "title": "Bad Request",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 12,
+      "method": "POST",
+      "path": "/api/attachments/{id}/update",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Attachment {id} not found",
+        "instance": "/api/attachments/{id}/update",
+        "params": {
+          "type": "Attachments.Attachment"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    }
+  ],
+  "effects": {
+    "files": []
+  }
+}

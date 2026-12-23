@@ -1,7 +1,11 @@
 import type { AstNode } from "langium";
 import { AstUtils } from "langium";
 import type { PrimitiveName } from "../ir/types/loom-ir.js";
-import { COLLECTION_OP_SIGNATURES, isCollectionOp } from "../util/collection-ops.js";
+import {
+  COLLECTION_OP_SIGNATURES,
+  isCollectionOp,
+  renderCollectionSignature,
+} from "../util/collection-ops.js";
 import { intrinsicsForReceiver } from "../util/intrinsics.js";
 import { PARSE_METHODS } from "../util/parse-methods.js";
 import { PRINCIPAL_IS_SYSTEM, PRINCIPAL_ROLE } from "../util/principal.js";
@@ -897,7 +901,7 @@ export function membersOfType(t: Ty): MemberCompletion[] {
       return COLLECTION_OP_SIGNATURES.map((op) => ({
         name: op.name,
         kind: "method",
-        detail: `collection op: ${op.signature}`,
+        detail: `collection op: ${renderCollectionSignature(op)}`,
       }));
     case "record":
       switch (t.shape.of) {
