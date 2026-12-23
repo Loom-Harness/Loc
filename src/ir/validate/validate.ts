@@ -46,6 +46,7 @@ import {
   validateExposures,
   validateMaskSinks,
   validateMigrationMasks,
+  validateProjectionMaskReads,
   validateStateMasks,
 } from "./checks/mask-sink-checks.js";
 import { validateMemberResolution } from "./checks/member-resolution-checks.js";
@@ -231,8 +232,10 @@ export { firstNonQueryableNode } from "./checks/shared.js";
 import { validateCreatePosition } from "./checks/create-position-checks.js";
 import { validateInstanceViews } from "./checks/instance-view-checks.js";
 import { validateLoweringViolations } from "./checks/lowering-checks.js";
+import { validateOrgSwitch } from "./checks/org-switch-checks.js";
 import { validatePageCalls } from "./checks/page-call-checks.js";
 import { validateUnlinkedPages } from "./checks/page-unlinked.js";
+import { validateRequiredContainments } from "./checks/required-containment-checks.js";
 import { validateUnresolvedTypes } from "./checks/unresolved-type-checks.js";
 
 // ---------------------------------------------------------------------------
@@ -352,6 +355,7 @@ export function validateLoomModel(
     // is refused here rather than failing on a generated page.
     validateUiReadsServed(sys, diags);
     validatePageCalls(sys, diags);
+    validateOrgSwitch(sys, diags);
     validateInstanceViews(sys, diags);
     validateUnlinkedPages(sys, diags);
     // Every construct × position a deployable's target cannot render, read off
@@ -555,13 +559,9 @@ export function validateLoomModel(
     );
     validateEventSourcedStorage(c, diags, backendPlatformsByContext.get(c.name) ?? new Set());
     validateProvenancedStorage(c, diags, backendPlatformsByContext.get(c.name) ?? new Set());
-    validateFieldMask(
-      c,
-      diags,
-      backendPlatformsByContext.get(c.name) ?? new Set(),
-      systemOfContext.get(c)?.subdomains.flatMap((sd) => sd.contexts),
-    );
+    validateFieldMask(c, diags, backendPlatformsByContext.get(c.name) ?? new Set());
     validateMaskSinks(c, diags);
+    validateProjectionMaskReads(c, systemOfContext.get(c), diags);
     validateStateMasks(c, diags);
     validateExposures(c, systemOfContext.get(c), diags);
     validateSensitiveFlow(c, diags);
@@ -626,6 +626,7 @@ export function validateLoomModel(
   // silently dropped by an emitter.
   validateIfStatementPlacement(loom, diags);
   validateElixirMatchStatements(loom, diags);
+  validateRequiredContainments(loom, diags);
   validateCreatePosition(loom, diags);
   // Last: it speaks only when no check above refused the model.
   validateUnresolvedTypes(loom, diags);

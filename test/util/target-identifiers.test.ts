@@ -33,6 +33,9 @@ import { REPO_ROOT } from "../_helpers/ddd-corpus.js";
 import { extractErrors, parseString } from "../_helpers/parse.js";
 
 const FIXTURE = resolve(REPO_ROOT, "test/fixtures/corpus/target-reserved-words.ddd");
+/** Keywords only the one name rule admits as a member name render on node
+ *  alone (the frozen targets refuse them), so they live in a second fixture. */
+const KEYWORD_MEMBERS = resolve(REPO_ROOT, "test/fixtures/corpus/keyword-named-members.ddd");
 
 /** Words a backend still cannot spell in one position, each with the mission
  *  that drains it.  A stale entry fails below. */
@@ -111,11 +114,17 @@ describe("the adversarial fixture covers the table (drift ratchet)", () => {
   const enumLine = /enum Keyword \{([^}]*)\}/.exec(src)?.[1] ?? "";
   const keywordsBody = /aggregate Keywords has crud \{([\s\S]*?)\n {6}\}/.exec(src)?.[1] ?? "";
   const verbsBody = /aggregate Verbs has crud \{([\s\S]*?)\n {6}\}/.exec(src)?.[1] ?? "";
+  const named = readFileSync(KEYWORD_MEMBERS, "utf8");
+  const namedEnum = /enum Keyword \{([^}]*)\}/.exec(named)?.[1] ?? "";
+  const names = (text: string, re: RegExp) => [...text.matchAll(re)].map((m) => m[1] as string);
   const present = {
-    enum: new Set(enumLine.split(",").map((s) => s.trim())),
-    field: new Set([...keywordsBody.matchAll(/^ {8}(\w+): /gm)].map((m) => m[1] as string)),
-    op: new Set([...verbsBody.matchAll(/operation (\w+)\(/g)].map((m) => m[1] as string)),
-    param: new Set([...verbsBody.matchAll(/[(,] ?(\w+): int/g)].map((m) => m[1] as string)),
+    enum: new Set([...enumLine.split(","), ...namedEnum.split(",")].map((s) => s.trim())),
+    field: new Set([...names(keywordsBody, /^ {8}(\w+): /gm), ...names(named, /^ {8}(\w+): /gm)]),
+    op: new Set([...names(verbsBody, /operation (\w+)\(/g), ...names(named, /operation (\w+)\(/g)]),
+    param: new Set([
+      ...names(verbsBody, /[(,] ?(\w+): int/g),
+      ...names(named, /[(,] ?(\w+): int/g),
+    ]),
   };
 
   /** The union of every target's binding table, lower-case-initial — the names

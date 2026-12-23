@@ -1717,7 +1717,7 @@ ComponentDecl: StateBlock | DerivedProp | ActionDecl;
 
 // 6. State / derived / action — shared by page, component and store
 StateBlock:  'state' '{' fields+=StateField* '}';
-StateField:  name=StateFieldName ':' type=TypeRef ('=' init=Expression)?;
+StateField:  name=Name ':' type=TypeRef ('=' init=Expression)?;
 DerivedProp: 'derived' name=ID ':' type=TypeRef '=' expr=Expression;
 ActionDecl:  'action' name=(ID | 'write') '(' (params+=Parameter (',' …)*)? ')'
                  '{' stmts+=Statement* '}';

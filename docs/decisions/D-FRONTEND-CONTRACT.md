@@ -80,12 +80,12 @@ against: the aggregate's invariants (and an operation's preconditions) that read
 only the request's fields (`classifyForWire`).
 
 **Masks ship as a flag.** A masked response field carries `maskable: true`. The
-`mask unless` predicate and the mask-taint analysis stay server-side.
+`mask unless` predicate and the mask-members analysis stay server-side.
 
 **Which derivations are shared.** `invariant-classify`, `wire-policy` and
 `wire-projection` are shared read helpers; `wire-projection` (the access
 filters and the create/update input derivations) is internal-only and never
-part of a published contract package's API. `mask-taint` is
+part of a published contract package's API. `mask-members` is
 server-only.
 
 **No build pass in a frontend's reach.** A contract-built frontend's entry

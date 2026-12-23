@@ -56,9 +56,9 @@ export interface TraceCtx {
    *  along with the text.  Every other host (functions, domain services,
    *  event-sourced appliers) keeps the text-only throw. */
   domainFloorCodes?: boolean;
-  /** The owner's read-mask table: which of the values a `precondition` reads
-   *  may ride its wire `params` for this caller (`tsRuleParams`). */
-  masked?: ReadonlyMap<string, ExprIR>;
+  /** The entity whose members the body reads, for what a `precondition` may
+   *  echo in its wire `params` (`tsRuleParams`). */
+  owner?: Parameters<typeof tsRuleParams>[2];
   /** The aggregate's wire members (`name: value`), when rendering one of its operation
    *  bodies.  A `return this` into the aggregate's own union arm builds that
    *  arm from the aggregate's wire projection: spreading the instance would copy its private
@@ -428,7 +428,7 @@ function precondition(
   // pointer THROUGH the throw, so the router's domain-floor answer
   // can add the `errors[]` entry the wire rung would have carried.
   const code = traceCtx.domainFloorCodes ? domainFloorCode(message) : undefined;
-  const params = code ? tsRuleParams({ expr }, rx, traceCtx.masked) : undefined;
+  const params = code ? tsRuleParams({ expr }, rx, traceCtx.owner) : undefined;
   const thrown = code
     ? `throw new ${T.DomainError}(${JSON.stringify(detail)}, "precondition", ${JSON.stringify(code)}, ${JSON.stringify(domainFloorPointer({ expr, source }))}${params ? `, ${params}` : ""})`
     : `throw new ${T.DomainError}(${JSON.stringify(detail)}, "precondition")`;

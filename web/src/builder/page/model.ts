@@ -126,6 +126,13 @@ export const SPECS = {
   // The language picker takes no arguments: the shipped locales are a fact
   // of the system, not the call site.
   LocaleSwitcher: { kind: "leaf" },
+  OrgSwitch: {
+    kind: "leaf",
+    named: [
+      { key: "mine", kind: "expr" },
+      { key: "others", kind: "expr" },
+    ],
+  },
   // The gateway's apps take no arguments: the list is the gateway's own.
   Apps: { kind: "leaf" },
   Slot: { kind: "leaf" },

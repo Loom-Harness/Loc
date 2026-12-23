@@ -58,7 +58,7 @@ export function renderGateCondition(gate: ExprIR, render: (g: ExprIR) => string)
 
 /** The hoisted gates the generic merge-patch `update` seam evaluates: the
  *  operation's own `requires` gates (header, `with crud(requires: …)`) and
- *  the `mask unless` write gates (`src/ir/enrich/mask-taint.ts`).  Shared by
+ *  the `mask unless` write gates (`src/ir/enrich/mask-gates.ts`).  Shared by
  *  the context seam, the REST action and the LiveView edit form, so the seam's
  *  arity (it takes `current_user` when gated) cannot drift between them.  An
  *  always-true `requires` is dropped (see {@link isAlwaysPublicGate}); empty

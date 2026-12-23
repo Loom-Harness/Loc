@@ -6,7 +6,7 @@
 //   frame     the actor and the operating org are the caller's, or the frame
 //             handed in for a write recorded later
 //   tagged    a `sensitive(…)` value is in no stored snapshot, only its name
-//   lineage   the drained lineage is stored once
+//   lineage   the drained lineage is stored once, with the ids of its request
 //   atomic    rows written in a transaction that rolls back are gone
 //   trail     a trail holds its own row's entries only, oldest first
 //   resolved  another tenant's actor leaves the store as an opaque id
@@ -103,6 +103,7 @@ export async function run() {
       last.actor.id === "sam" && last.correlation_id === "req-sam", last);
     const stored = await lineages();
     check("lineage: one drained write is stored once", stored.length === 1 && stored[0].field === "total" && stored[0].actor_id === "carol", stored);
+    check("lineage: it holds the ids of the request", stored[0].correlation_id === "req-carol" && stored[0].scope_id === "s-carol", stored);
 
     const kept = [(await rows()).length, (await lineages()).length];
     await as("carol", A1, A1, () => db.transaction(async (tx) => {

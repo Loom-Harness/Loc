@@ -41,10 +41,12 @@ import { orgContextDeclared } from "../ir/plan/entry-rules.js";
 import { anonymousRoutes, entrySurface, requiresSignIn } from "../ir/plan/entry-surface.js";
 import { sharedContexts } from "../ir/plan/event-org.js";
 import { eventStreamUnionAggregate } from "../ir/plan/event-stream.js";
+import { linkOnlyRoutes } from "../ir/plan/link-tenant.js";
 import { projectionQueryParams } from "../ir/plan/projection-params.js";
 import {
   historyRouteStatuses,
   projectionRouteStatuses,
+  queryProjectionRouteStatuses,
   workflowInstanceRouteStatuses,
 } from "../ir/plan/read-route-status.js";
 import { contextOperations, routedPolymorphicRead } from "../ir/plan/repo-polymorphic.js";
@@ -133,6 +135,7 @@ import {
 import {
   ACCESS_REASON_HEADER,
   ACCESS_REASON_MAX_LENGTH,
+  LINK_TENANT_PARAM,
   ORG_CONTEXT_HEADER,
 } from "../util/principal.js";
 import { serviceSlug } from "../util/service-slug.js";
@@ -211,7 +214,10 @@ function schemaFor(t: TypeIR, dir: Direction, used: Used): Schema {
   const bytes = bytesType(t);
   if (bytes) return bytes.optional ? nullable(BYTES_JSON) : BYTES_JSON;
   const info = wireTypeInfo(t, dir === "response" ? "response" : "request");
-  if (info.isNullable) return nullable(schemaFor(peelNullable(t), dir, used));
+  if (info.isNullable) {
+    const s = schemaFor(peelNullable(t), dir, used);
+    return used.live && typeof s.$ref === "string" ? { anyOf: [s, { type: "null" }] } : nullable(s);
+  }
   if (info.isCollection) return { type: "array", items: schemaFor(peelCollection(t), dir, used) };
   switch (info.refKind) {
     case "primitive":
@@ -252,7 +258,7 @@ function primitiveSchema(name: string, dir: Direction, used: Used): Schema {
     case "decimal":
       return { type: "number" };
     case "money":
-      return { type: "string" };
+      return used.live ? { type: "string", format: "decimal" } : { type: "string" };
     case "string":
       return { type: "string" };
     case "bool":
@@ -287,7 +293,7 @@ function entitySchema(t: TypeIR, dir: Direction, used: Used): Schema {
   }
   if (e.declKind === "workflow" || e.declKind === "projection") {
     used.entities.add(e.name);
-    return ref(`${e.name}Response`);
+    return ref(listsQueryRows(e.name, used) ? `${e.name}Row` : `${e.name}Response`);
   }
   const owner = e.name.endsWith("Response") ? e.name.slice(0, -"Response".length) : undefined;
   if (owner && isEntityName(used.ctx, owner)) {
@@ -296,6 +302,16 @@ function entitySchema(t: TypeIR, dir: Direction, used: Used): Schema {
   }
   used.payloads.add(e.name);
   return ref(`${e.name}Response`);
+}
+
+/** True for a query-time projection whose `<Name>Response` is the list its own
+ *  route answers, so one row of it, or a list a handler returns, is spelled with
+ *  `<Name>Row`.  A frozen backend's reference is unchanged. */
+function listsQueryRows(name: string, used: Used): boolean {
+  const p = used.ctx.projections?.find((x) => x.name === name);
+  return (
+    used.live && !!p?.query?.source && isQueryTimeProjection(p) && wholeTableAggregates(p) === null
+  );
 }
 
 function isEntityName(ctx: EnrichedBoundedContextIR, name: string): boolean {
@@ -335,6 +351,10 @@ interface Used {
   entities: Set<string>;
   payloads: Set<string>;
   audit: boolean;
+  /** The reference of a live backend says what its server does: an absent named
+   *  value is `$ref` or `null` (`docs/decisions/D-ABSENCE-MODEL.md`), and
+   *  money is a `decimal` string.  A frozen backend's reference is unchanged. */
+  live: boolean;
   /** The deployable's server refuses a `guid` input that is no uuid, and says
    *  `format: uuid` for it (a frozen backend does neither). */
   uuidGuids: boolean;
@@ -980,7 +1000,13 @@ function projectionRoutes(ctx: EnrichedBoundedContextIR, doc: Document): void {
         tags: ["projections", routeSegmentFor(p.query.source)],
         operationId: camelId(opProjection(T)),
         ...(params.length > 0 ? { parameters: params } : {}),
-        responses: { 200: { description: "OK", content: json(ref(`${T}Response`)) } },
+        responses: {
+          200: { description: "OK", content: json(ref(`${T}Response`)) },
+          // A frozen backend's reference declares the success row alone.
+          ...(doc.used.live
+            ? Object.fromEntries(queryProjectionRouteStatuses(p, ctx).map((s) => [s, problem(s)]))
+            : {}),
+        },
       });
     }
   }
@@ -1102,7 +1128,10 @@ function entityResponses(ctx: EnrichedBoundedContextIR, doc: Document): void {
     for (const r of rows) {
       const masked = r.maskUnless !== undefined;
       const s = schemaFor(r.type, "response", doc.used);
-      properties[r.name] = masked ? nullable(s) : s;
+      // An optional contained part is a row the record marks optional rather
+      // than an optional type: the server answers `null` for an unset one.
+      const unset = r.optional && doc.used.live && typeof s.$ref === "string";
+      properties[r.name] = unset ? { anyOf: [s, { type: "null" }] } : masked ? nullable(s) : s;
       if (!r.optional && !masked && r.type.kind !== "optional") required.push(r.name);
     }
     doc.schemas.set(`${name}Response`, { type: "object", properties, required });
@@ -1206,6 +1235,12 @@ function withSecurity(
   // A switch out of the home org must say why (`x-access-reason`), else 400.
   const accessReason = orgContext && accessRecord(sys) !== undefined && switchLeavesHomeOrg(sys);
   const requirement = oidc ? [{ bearerAuth: [] }, { sessionCookie: [] }] : [{ bearerAuth: [] }];
+  // A link-only route also reads the org from the query, on the backends that do.
+  const linkPaths = new Set(
+    orgContext && factsFor(d.platform)?.frozen === false
+      ? linkOnlyRoutes(sys.apis, contexts, sys.subdomains).map((r) => r.path)
+      : [],
+  );
   for (const [path, item] of Object.entries(doc.paths)) {
     for (const [method, op] of Object.entries(item)) {
       if (anonymous.has(`${method.toUpperCase()} ${path}`)) continue;
@@ -1222,6 +1257,16 @@ function withSecurity(
           ...((op.parameters as Schema[]) ?? []),
           { $ref: "#/components/parameters/OrgContext" },
           ...(accessReason ? [{ $ref: "#/components/parameters/AccessReason" }] : []),
+          ...(method === "get" && linkPaths.has(path)
+            ? [
+                {
+                  name: LINK_TENANT_PARAM,
+                  in: "query",
+                  required: false,
+                  schema: { type: "string", format: "uuid" },
+                },
+              ]
+            : []),
         ];
       }
     }
@@ -1294,6 +1339,7 @@ function renderOpenApi(
       entities: new Set(),
       payloads: new Set(),
       audit: false,
+      live: factsFor(d.platform)?.frozen !== true,
       uuidGuids: factsFor(d.platform)?.frozen === false,
     },
   };

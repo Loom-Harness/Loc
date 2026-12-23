@@ -41,7 +41,7 @@ import {
   isSingletonProjection,
 } from "../../types/loom-ir.js";
 import { forEachContextExpr } from "../../util/model-exprs.js";
-import { projectionReadShape } from "../../util/projection-read.js";
+import { wholeTableAggregates } from "../../util/projection-aggregate.js";
 import { walkWorkflowStmtsDeep } from "../../util/walk.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 import { mountedUis } from "./ui-framework-checks.js";
@@ -91,7 +91,9 @@ function projectionReadMisfit(
   const unread = p.params?.find((q) => !carried(q.type));
   if (unread)
     return `its parameter '${unread.name}' is not a scalar a query string carries (a primitive, an id or an enum, optionally nullable), which a body read passes as it is`;
-  const shape = projectionReadShape(p);
+  // A body read answers what the projection's route does: one object only for
+  // a whole-table aggregation, rows otherwise (a per-row `select` included).
+  const shape = wholeTableAggregates(p) ? "one" : "many";
   if (shape === "one" && !s.single) return "it answers one row; read it with `get()`";
   if (shape === "many" && s.single) return "it answers rows; read them with `all()`";
   return undefined;

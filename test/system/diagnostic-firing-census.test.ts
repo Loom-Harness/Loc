@@ -7,6 +7,7 @@ import { type ToolkitOptions, validate } from "../../src/api/index.js";
 import { codeOfMessageKey, DIAGNOSTIC_MESSAGES } from "../../src/diagnostics/messages.js";
 import { fsDesignPackInspector } from "../../src/generator/_packs/loader-fs.js";
 import { TABLE_FILTER_FRAMEWORKS } from "../../src/ir/validate/checks/ui-collection-display-checks.js";
+import { VALUE_MENUS } from "../../src/language/validators/value-menus.js";
 import { FLUTTER_UNRENDERED_PRIMITIVES } from "../../src/util/flutter-deferred-primitives.js";
 import { expectReach } from "../_helpers/census-reach.js";
 import { withPlurals } from "../_helpers/plurals.js";
@@ -609,6 +610,43 @@ ${opts.extra ?? ""}
 ${opts.web ?? ""}
 ${opts.e2e ?? ""}
 }`;
+
+// A ui placing `OrgSwitch`, for its three codes.
+const orgSwitchSystem = (switcher: string, tenant: string, extra = "") => `
+system S {
+  user { id: string  tenantId: string  email: string?  emailVerified: bool?  permissions: string[] }
+  roles { admin grants [membersManage] }
+  subdomain Core {
+    tenancy using Org { membership using Member(manage: membersManage, founderRole: admin) }
+    permissions { membersManage, found }
+    sensitivity { pii }
+    context People has handlers {
+      aggregate Org has crud { name: string }
+      aggregate Member is tenantOwned { }
+      policy { write Org requires currentUser.permissions.contains(permissions.found) }
+    }
+  }
+  api PeopleApi has routes(of: Core) { route GET "/orgs/search" send People.SearchOrgs }
+  ${extra}
+  storage primary { type: postgres }
+  resource state { for: People, kind: state, use: primary }
+  ui Web { page Home { route: "/" body: Stack { ${switcher} } } }
+  deployable d {
+    platform: node, contexts: [People], dataSources: [state], serves: PeopleApi, port: 4000
+    auth: required
+    tenant: ${tenant}
+  }
+  deployable w { platform: web, design: shadcn, targets: d, ui: Web, port: 3001, auth: ui }
+}
+language Domain {
+  term Org { plural: Orgs }
+  term Member { plural: Members }
+  term MemberErasure { plural: MemberErasures }
+  term MemberEraseEverywhere { plural: MemberEraseEverywheres }
+  term MemberFounding { plural: MemberFoundings }
+}
+`;
+const ORG_SWITCH = "OrgSwitch { mine: PeopleApi.myMemberships, others: PeopleApi.searchOrgs }";
 
 const FIRING_FIXTURES: Record<string, string> = {
   // `toBeAbsent()` rewrites onto the receiver (`"<key>" in <obj>`), so it needs
@@ -1326,6 +1364,10 @@ system P {
   "loom.containment-optional-collection": aggShape(
     "",
     "      entity Part { n: int }\n      contains parts: Part[]?",
+  ),
+  "loom.containment-required-unset": aggShape(
+    "",
+    "      n: int\n      entity Part { n: int }\n      contains part: Part",
   ),
   "loom.convert-aggregate-no-display": orderTypes("derived self: string = string(this)"),
   "loom.convert-non-primitive": orderTypes("derived bad: string = string(tag)"),
@@ -4202,8 +4244,8 @@ system S {
   "loom.projection-read-shape": repoOnly(`    aggregate Thing has crud { name: string }
     projection Names { from Thing as t select name = t.name }
     queryHandler NameCount(): int {
-      let xs = Names.all()
-      return xs.count
+      let n = Names.get()
+      return 1
     }`),
   // A folded projection over an event whose source has a row rule.
   "loom.projection-row-ruled-source": `
@@ -4933,6 +4975,20 @@ system S {
   resource st { for: C, kind: state, use: pg }
   deployable api { platform: node contexts: [C] dataSources: [st] serves: A port: 8080 }
 }`,
+  "loom.route-tenant-param-reserved": orgSwitchSystem(ORG_SWITCH, "user.tenantId")
+    .replace(
+      'route GET "/orgs/search" send People.SearchOrgs',
+      `route GET "/orgs/search" send People.SearchOrgs
+    httpStatus WhereOrg -> 302
+    route GET "/orgs/where" send People.WhereOrg { tenant: query "tenant" } reply { url: header "Location" }`,
+    )
+    .replace(
+      "context People has handlers {",
+      `context People has handlers {
+      response Seen { url: string }
+      query WhereOrg { tenant: string? }
+      queryHandler WhereOrg(q: WhereOrg): Seen { return Seen { url: "/x" } }`,
+    ),
   // A cross-aggregate invariant that reads through a repository.  It validated
   // clean and emitted `Technicians.get(...)` into the per-instance floor —
   // TS2304 on hono, the same unresolvable symbol on .NET/java, and on elixir the
@@ -5683,6 +5739,14 @@ system S {
   // The tenant registry's canonical create is the root-org create: with no
   // `requires` on it and no `policy { write Org requires … }`, any signed-in
   // caller could found a tenant.
+  "loom.tenancy-registry-event-sourced-unsupported": `
+system T {
+  user { id: string  tenantId: string }
+  subdomain R { tenancy using Org context Reg has handlers {
+    aggregate Org persistedAs: eventLog { name: string  apply(e: OrgOpened) { name := e.name } }
+    event OrgOpened { a: Org id, name: string }
+  } }
+}`,
   "loom.tenancy-registry-remote-unsupported": `
 system T {
   user { id: string  tenantId: string }
@@ -6419,6 +6483,16 @@ system S {
   deployable web { platform: web, targets: apiOne, ui: U { O: apiOne, T: apiTwo }, port: 3002, design: mantine }
 }
 `,
+  "loom.ui-org-switch-conflict": orgSwitchSystem(
+    `${ORG_SWITCH}, ${ORG_SWITCH.replace("PeopleApi.searchOrgs", "OtherApi.searchOrgs")}`,
+    "user.tenantId",
+    'api OtherApi { route GET "/orgs/find" send People.SearchOrgs }',
+  ),
+  "loom.ui-org-switch-path-tenant": orgSwitchSystem(ORG_SWITCH, 'path "org"'),
+  "loom.ui-org-switch-source": orgSwitchSystem(
+    "OrgSwitch { mine: PeopleApi.myMemberships }",
+    "user.tenantId",
+  ),
   "loom.ui-page-duplicate": uiMembers(
     'page Twin { route: "/a"  body: Stack { Text { "hi" } } }\n' +
       '    page Twin { route: "/b"  body: Stack { Text { "hi" } } }',
@@ -6760,6 +6834,15 @@ system P {
 system Reserved {
   user { id: guid  isSystem: bool }
   subdomain S { context C { aggregate A has crud { name: string } } }
+}`,
+  "loom.value-unknown": `
+system S {
+  subdomain Sub { context C has handlers {
+    aggregate Thing has crud { name: string }
+  } }
+  storage pg { type: postgres }
+  resource st { for: C, kind: stat, use: pg }
+  deployable api { platform: node, contexts: [C], dataSources: [st], port: 3000, serves: none }
 }`,
   // V7 — a value-object field read straight into a text slot.
   "loom.valueobject-in-text-slot": uiPage(
@@ -7441,7 +7524,7 @@ const UNREACHABLE_PINS: Record<string, string> = {
 // the pin's reason is re-evaluated on every run:
 //
 //   "covers-every-frontend" — the set covers every `framework:` the grammar
-//                             admits.  Latent until a new framework lands.
+//                             value menu admits.  Latent until a new one lands.
 //   "empty"                 — the gate fires only for members of SET, and SET
 //                             has none.  Latent until something is added.
 //
@@ -7452,18 +7535,12 @@ const UNREACHABLE_PINS: Record<string, string> = {
 // it cannot fire at all.  Every entry below was read for a second arm first.
 // ---------------------------------------------------------------------------
 
-/** Every `framework:` an author can write, read off the GRAMMAR rather than
- *  listed here — the grammar is what decides which frontends exist, so a
- *  seventh one lands in this roster the moment its alternative is added and
- *  any "covers every frontend" pin below turns red until it is ported. */
-const FRONTEND_FRAMEWORKS: readonly string[] = (() => {
-  const grammar = readFileSync(
-    join(dirname(fileURLToPath(import.meta.url)), "../../src/language/ddd.langium"),
-    "utf8",
-  );
-  const rule = /Framework returns string:\s*([^;]+);/.exec(grammar)?.[1] ?? "";
-  return [...rule.matchAll(/'([A-Za-z]+)'/g)].map((m) => m[1]!);
-})();
+/** Every `framework:` an author can write, read off the value menu the
+ *  validator checks rather than listed here — the menu is what decides which
+ *  frontends exist, so a seventh one lands in this roster the moment it is
+ *  added and any "covers every frontend" pin below turns red until it is
+ *  ported. */
+const FRONTEND_FRAMEWORKS: readonly string[] = VALUE_MENUS.Ui.framework.values;
 
 const LATENT_GATES: ReadonlyArray<{
   code: string;
@@ -7691,7 +7768,7 @@ describe("diagnostic firing census", () => {
     // The guard against a vacuous pass: the frontend roster is scraped out of the grammar, so
     // a rule rename would empty it and make every `covers-every-frontend` pin
     // pass without checking anything.
-    it("the frontend roster is scraped from the grammar and complete", () => {
+    it("the frontend roster is read from the value menu and complete", () => {
       expectReach("frontend frameworks", FRONTEND_FRAMEWORKS.length, 7);
       expect(FRONTEND_FRAMEWORKS).toContain("react");
       expect(FRONTEND_FRAMEWORKS).toContain("phoenixLiveView");
@@ -7709,7 +7786,7 @@ describe("diagnostic firing census", () => {
       const missing = FRONTEND_FRAMEWORKS.filter((f) => !gate.set.has(f));
       expect(
         missing,
-        `${gate.setName} no longer covers every \`framework:\` the grammar admits (missing ` +
+        `${gate.setName} no longer covers every \`framework:\` the value menu admits (missing ` +
           `${missing.join(", ")}), so ${gate.code} is reachable again — either port the ` +
           `feature on those frontends or replace its pin with a FIRING_FIXTURES entry`,
       ).toEqual([]);
