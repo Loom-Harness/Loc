@@ -36,7 +36,7 @@ system Acme {
         }
       }
       published event OrderPlaced { order: Order id, at: datetime }
-      channel Lifecycle { carries: OrderPlaced }
+      channel Lifecycle { carries: OrderPlaced  retention: ephemeral }
     }
   }
   subdomain Fulfilment {

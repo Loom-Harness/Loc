@@ -31,7 +31,12 @@
 
 import { describe, expect, it } from "vitest";
 import { trackedDddFiles } from "../_helpers/ddd-corpus.js";
-import { scannedBackendFiles, unboundIdentifiers } from "../_helpers/emitted-scope.js";
+import {
+  boundNames,
+  scannedBackendFiles,
+  stripInertTs,
+  unboundIdentifiers,
+} from "../_helpers/emitted-scope.js";
 import { generateSystemFiles, loadExample } from "../_helpers/index.js";
 
 /** Known-broken sites, each owned by a mission.  A waiver RATCHETS: the fix
@@ -85,7 +90,7 @@ system ScopeWf {
       title: string
       operation submit() { emit Submitted { doc: id } }
     }
-    channel Flow { carries: Submitted }
+    channel Flow { carries: Submitted  retention: ephemeral }
     workflow Review {
       doc: Doc id
       claimState: ClaimState
@@ -173,6 +178,19 @@ describe("the emitted backend tree binds every name it references", () => {
     }
     const stale = WAIVERS.filter((w) => !live.has(w.mission)).map((w) => w.mission);
     expect(stale, "waived, but the defect is gone — delete the row").toEqual([]);
+  });
+});
+
+describe("the scan's binding forms", () => {
+  // Over-inclusive on purpose (`boundNames`): a re-export names a symbol it
+  // does not bind locally, and must not read as an unbound reference.  The
+  // node host's read-scope barrel names one `ScopeUse` this way when two
+  // contexts each declare it.
+  it("a type-only re-export is not an unbound reference", () => {
+    const src = stripInertTs(
+      `export * from "./a";\nexport * from "./b";\nexport type { ScopeUse } from "./a";\n`,
+    );
+    expect([...boundNames(src)]).toContain("ScopeUse");
   });
 });
 

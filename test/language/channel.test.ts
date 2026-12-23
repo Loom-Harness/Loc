@@ -33,11 +33,32 @@ describe("channel + channelSource — parse / validation", () => {
     expect(errors).toEqual([]);
   });
 
+  it("rejects a channel that states no `retention:` — there is no default", async () => {
+    const src = `
+      system S { subdomain M { context C {
+        event E { order: string }
+        channel Ch { carries: E  delivery: broadcast }
+      }}}
+    `;
+    const { diagnostics } = await parseString(src);
+    const hit = diagnostics.filter((d) => d.code === "loom.channel-retention-missing");
+    expect(hit).toHaveLength(1);
+    expect(hit[0].severity).toBe(1);
+    expect(hit[0].message).toContain(
+      "'retention: ephemeral', 'retention: work' or 'retention: log'",
+    );
+    expect(hit[0].message).toContain("can lose events");
+    const ok = await parseString(
+      src.replace("delivery: broadcast", "delivery: broadcast  retention: ephemeral"),
+    );
+    expect(ok.errors).toEqual([]);
+  });
+
   it("rejects a `key:` that is not a field of a carried event", async () => {
     const src = `
       system S { subdomain M { context C {
         event E { order: string }
-        channel Ch { carries: E  key: nope }
+        channel Ch { carries: E  key: nope  retention: ephemeral }
       }}}
     `;
     const { errors } = await parseString(src);
@@ -82,7 +103,7 @@ describe("channel + channelSource — parse / validation", () => {
       system S {
         subdomain M { context C {
           event E { order: string }
-          channel Ch { carries: E }
+          channel Ch { carries: E  retention: ephemeral }
         }}
         storage bus { type: s3 }
         channelSource b { for: Ch, use: bus }
@@ -149,7 +170,7 @@ describe("channel + channelSource — parse / validation", () => {
       system S {
         subdomain M { context C {
           event E { order: string }
-          channel Ch { carries: E }
+          channel Ch { carries: E  retention: ephemeral }
         }}
         storage bus { type: redis }
         channelSource chBus { for: Ch, use: bus }

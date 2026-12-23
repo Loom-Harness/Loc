@@ -668,7 +668,7 @@ system M {
     maskSinkWitness(
       platform,
       "operation ping() { emit Pinged { p: id, ssn: ssn } }",
-      "event Pinged is tenantOwned { p: P id  ssn: string }\n    channel Out { carries: Pinged }",
+      "event Pinged is tenantOwned { p: P id  ssn: string }\n    channel Out { carries: Pinged  retention: ephemeral }",
     ),
   "unique:masked-field@aggregate": (platform) => maskSinkWitness(platform, "unique (ssn)"),
   "invariant:nested-valueobject@valueobject": (platform) =>
