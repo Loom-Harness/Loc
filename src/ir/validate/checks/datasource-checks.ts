@@ -8,7 +8,7 @@ import {
   platformOwnsBackend,
   platformSavingShapes,
 } from "../../../language/validators/data/platform-rules.js";
-import { backendPlatformNames, factsFor } from "../../../platform/metadata.js";
+import { factsFor } from "../../../platform/metadata.js";
 import { runtimeTableStore } from "../../../util/builtin-aggregates.js";
 import { lowerFirst, snake } from "../../../util/naming.js";
 import { platformBackendOwnedBy } from "../../../util/target-capabilities.js";
