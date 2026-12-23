@@ -38,7 +38,7 @@
 // over `generateSystems` output — no boot, no docker.
 
 import { pageMethodName, queryMethodName } from "../../src/generator/typescript/query-method.js";
-import { maskedReadPredicates } from "../../src/ir/enrich/mask-taint.js";
+import { maskedReadPredicates } from "../../src/ir/enrich/mask-members.js";
 import { polymorphicReadFor } from "../../src/ir/enrich/read-scope.js";
 import { resolveRoute } from "../../src/ir/plan/route-handler.js";
 import { pagedReturn } from "../../src/ir/stdlib/generics.js";

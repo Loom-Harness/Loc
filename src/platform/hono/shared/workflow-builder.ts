@@ -4605,7 +4605,8 @@ export function honoWorkflowStmtTarget(
         `${indent}  void currentUser;`,
         ...bodyLines,
         ...blockSaves(`${indent}  `, st.savesInScope),
-        `${indent}});`,
+        // The entry's own reads run in the body's transaction.
+        `${indent}}, ${existsHandle ?? "db"});`,
       ];
     },
     withUser: (st, indent, bodyLines) => {

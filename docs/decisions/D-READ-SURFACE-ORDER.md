@@ -10,7 +10,7 @@ security gates first.
 
 **Decision.** In this order: **(1) re-verify the mission body against the merged
 head** — #2523 landed the read-gate slice and #2766 moved more of it; **(2)
-projection masking** (the `loom.field-mask-projection-source` launder, what is
+projection masking** (the `loom.mask-flow` launder, what is
 left of root cause B); **(3) the two small, independent, security-relevant items
 in the same wave** — gating the workflow-instance reads and the
 `commandHandler`/`queryHandler` route gate; **(4) the system-read construct
@@ -23,7 +23,7 @@ last**, as its own mission.
   gated projection can carry `mask unless` at all — and that is a row in wave C2
   packet 2f. Masking first unblocks a drain; masking second means a second wave.
 - **The launder is a security bug wearing documentation clothes.**
-  `loom.field-mask-projection-source` makes gated projections and `mask unless`
+  `loom.mask-flow` makes gated projections and `mask unless`
   mutually exclusive, and *its own remedy points authors back at the ungated CRUD
   routes*. That should not sit behind a new-surface design.
 - **The system-read construct is the only item that ADDS surface.** Under the
@@ -45,6 +45,6 @@ wave **C2 packet 2f**.
 **Sources.** [`T3-security-governance.md`](https://github.com/Loom-Harness/Loc/blob/cadbe3ba12fb833565704cb9d628c8f41b2090a8/docs/new-plan/T3-security-governance.md)
 M-T3.15; [`M-T3.15 plan`](https://github.com/Loom-Harness/Loc/issues/3347);
 PRs #2523, #2766; `src/diagnostics/messages.ts`
-`loom.field-mask-projection-source`.
+`loom.mask-flow`.
 
 **Enforced by:** review — `docs/review-checklist.md#d-read-surface-order` — a work-sequencing ruling for a mission

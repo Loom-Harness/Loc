@@ -89,7 +89,7 @@ describe("scalar-collection columns round-trip on mikroorm", () => {
     expect(entities).toContain("rates!: string[];");
     expect(entities).toContain("counts!: number[];");
     expect(entities).toContain("labels!: string[];");
-    expect(entities).toContain("kinds!: string[];");
+    expect(entities).toContain('kinds!: ("A" | "B")[];');
   });
 
   it("hydrates money[]/decimal[] elements and leaves int[]/string[]/enum[] bare — same as drizzle", async () => {

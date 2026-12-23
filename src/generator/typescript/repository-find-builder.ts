@@ -26,7 +26,6 @@ import type {
   EntityPartIR,
   FindIR,
   RetrievalIR,
-  TypeIR,
 } from "../../ir/types/loom-ir.js";
 import { exprUsesCurrentUser, findUsesCurrentUser } from "../../ir/types/loom-ir.js";
 import { defaultSortOrder, sortableFields } from "../../ir/util/sortable-fields.js";
@@ -40,6 +39,7 @@ import { DOMAIN_NAMES } from "../_symbols/plan.js";
 import { joinColumnName, joinTableConstName } from "./emit.js";
 import { findParamBindings, pagedEnvelopeLiteral, pagedLocalNames } from "./paged-locals.js";
 import { queryMethodName } from "./query-method.js";
+import { renderTsType } from "./render-expr.js";
 import { associationMapLines, associationsOf } from "./repository-associations-builder.js";
 import {
   hydrateEntityExpr,
@@ -139,7 +139,7 @@ export function renderCriterionFn(
       ctx,
       exprUsesCurrentUser(c.body) ? { principalAccessor: "requireCurrentUser()" } : undefined,
     ) ?? refuseOutOfVocabulary("drizzle-predicate", `body of criterion '${c.name}'`);
-  const params = c.params.map((p) => `${N.binding(p.name)}: ${tsTypeForReturn(p.type)}`).join(", ");
+  const params = c.params.map((p) => `${N.binding(p.name)}: ${renderTsType(p.type)}`).join(", ");
   return `const ${criterionFnName(c.name)} = (${params}) => ${lowered.expr};`;
 }
 
@@ -458,7 +458,7 @@ export function findQueryMethod(
   // Drizzle predicate reads from.  Hono routes / workflow handlers
   // thread the user from `c.get("currentUser")` into the call.
   const usesUser = findUsesCurrentUser(find);
-  const baseParams = find.params.map((p) => `${N.binding(p.name)}: ${tsTypeForReturn(p.type)}`);
+  const baseParams = find.params.map((p) => `${N.binding(p.name)}: ${renderTsType(p.type)}`);
   const params = (usesUser ? [...baseParams, `currentUser: ${TT.User}`] : baseParams).join(", ");
   // An `ignoring <Cap>` / `ignoring *` on this find drops the named
   // capability filters from its `where` conjunction (other finds keep them).
@@ -692,9 +692,7 @@ export function runMethod(
   const methodName = queryMethodName(ctx, retrieval.name);
   // Retrieval params + an optional call-site page argument.  `page` is
   // never part of the declaration (retrieval.md) — it rides here.
-  const baseParams = retrieval.params.map(
-    (p) => `${N.binding(p.name)}: ${tsTypeForReturn(p.type)}`,
-  );
+  const baseParams = retrieval.params.map((p) => `${N.binding(p.name)}: ${renderTsType(p.type)}`);
   // The method's own names — its call-site `page` and every local the body
   // declares — step aside for a same-named retrieval param.
   const L = pagedLocalNames(
@@ -821,30 +819,4 @@ export function buildFindWhereClause(
   // No find-level predicate — but the read scope still applies to every root
   // read, so emit it alone when present.
   return filterPred ? `.where(${filterPred})` : "";
-}
-
-function tsTypeForReturn(t: TypeIR): string {
-  if (t.kind === "id") return `${TT.Ids}.${t.targetName}Id`;
-  if (t.kind === "primitive") {
-    switch (t.name) {
-      case "int":
-      case "long":
-      case "decimal":
-        return "number";
-      case "money":
-        return TT.Decimal;
-      case "string":
-      case "guid":
-      case "date":
-        return "string";
-      case "bool":
-        return "boolean";
-      case "datetime":
-        return "Date";
-    }
-  }
-  if (t.kind === "enum") return t.name;
-  if (t.kind === "array") return `${tsTypeForReturn(t.element)}[]`;
-  if (t.kind === "optional") return `${tsTypeForReturn(t.inner)} | null`;
-  return "unknown";
 }
