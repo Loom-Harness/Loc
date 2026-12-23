@@ -66,6 +66,7 @@ export const NODE_FILES = {
   wire: "platform/wire.ts",
   store: "platform/store.ts",
   idempotencyStore: "platform/idempotency.store.ts",
+  rateLimitStore: "platform/rate-limit.store.ts",
   db: "platform/db.ts",
   databases: "platform/databases.ts",
   migrate: "platform/migrate.ts",

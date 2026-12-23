@@ -125,7 +125,7 @@ export function emitObjectWithRefines(
     }
   }
   const refines = remaining
-    .map((inv) => refineClauseFor(inv, ctx))
+    .map((inv) => refineClauseFor(inv, ctx, undefined, undefined, undefined, "first-field"))
     .filter((s): s is string => s !== null);
 
   const out: string[] = [];

@@ -1,0 +1,76 @@
+{
+  "title": "`rateLimited(n, per:, by:)` on command and query handlers (hand-written ones too) and workflow command creates: 429 past the limit, counted once, after the gates",
+  "doc": "workflow",
+  "backends": [
+    "node"
+  ],
+  "note": "The counter is the deployable's `__rate_limit` table.  The frozen backends refuse it with `loom.target-frozen-unsupported` (`gate:rateLimited@entry`).",
+  "frozenRefused": [
+    "dotnet",
+    "java",
+    "python",
+    "vanilla"
+  ],
+  "apiCaller": {
+    "unattributed": [
+      "api.bulk.run (no such aggregate)",
+      "api.submit.run (no such aggregate)"
+    ]
+  },
+  "authzLadder": {
+    "seed": [
+      {
+        "path": "/api/notes",
+        "body": {
+          "text": "ladder"
+        }
+      }
+    ],
+    "gated": [
+      {
+        "label": "counted handler",
+        "method": "POST",
+        "path": "/api/desk/import",
+        "body": {
+          "key": "ladder",
+          "n": 1
+        }
+      },
+      {
+        "label": "counted hand-written handler",
+        "method": "POST",
+        "path": "/api/desk/stamp",
+        "body": {
+          "key": "ladder"
+        },
+        "arms": {
+          "anonymous": null,
+          "unauthorized": 403,
+          "authorized": 200
+        }
+      },
+      {
+        "label": "counted workflow start",
+        "method": "POST",
+        "path": "/api/workflows/submit",
+        "body": {
+          "key": "ladder"
+        }
+      },
+      {
+        "label": "workflow that sends to the counted handler",
+        "method": "POST",
+        "path": "/api/workflows/bulk",
+        "body": {
+          "key": "ladder"
+        }
+      }
+    ],
+    "arms": {
+      "anonymous": null,
+      "unauthorized": 403,
+      "authorized": 204
+    },
+    "anonymousNote": "dev-stub verifier accepts every request — no anonymous caller exists"
+  }
+}

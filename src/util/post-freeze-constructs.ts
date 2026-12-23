@@ -72,6 +72,9 @@ const SORTED = [
    *  run that gate (`callGates` at the `request` door,
    *  `src/ir/plan/gate-ladder.ts`). */
   "gate:lifecycle@sentHandler",
+  /** A `rateLimited(…)` clause on a handler or command create
+   *  (`src/ir/plan/rate-limit.ts`): the database counter and the 429. */
+  "gate:rateLimited@entry",
   /** `policy { read <resource> requires … }` — a read gate on a resource,
    *  run ahead of a handler that reads it (`bodyReadResources`). */
   "gate:read@resource",

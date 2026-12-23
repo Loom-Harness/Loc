@@ -2419,9 +2419,17 @@ fragment CallableSigModifiers:
 // (`loom.requires-in-body`).  A gate is a `CondExpr`, as an `if` condition is:
 // the declaration's body block follows it, and a full `Expression` would read
 // `requires currentUser.role == admin { … }` as a builder call `admin { … }`.
-// A `??` or ternary gate is parenthesised.
+// A `??` or ternary gate is parenthesised.  A `rateLimited` clause comes last:
+// it is not a gate but a count, taken once every gate has passed.
 fragment CallableGates:
-    ('requires' gates+=CondExpr)* ('when' when=Expression)?;
+    ('requires' gates+=CondExpr)* ('when' when=Expression)? (limits+=RateLimit)*;
+
+// `rateLimited(5, per: hours(1), by: currentUser.id)`: at most 5 calls per hour
+// and key.  The arguments are ordinary call arguments, checked by
+// `loom.rate-limit-invalid`; the list lets a second clause be refused with a
+// reason instead of a parse error.
+RateLimit:
+    'rateLimited' '(' (args+=CallArg (',' args+=CallArg)* ','?)? ')';
 
 // A pure helper over its parameters.  Two body forms:
 //   `= Expression`        — expression form; SQL-inlinable like a `criterion`.
@@ -2577,7 +2585,7 @@ SoftKeywordsExceptSort returns string:
       | 'onCreate' | 'onDelete' | 'onUpdate'  | 'or' | 'origins' | 'overlap' | 'own'  | 'paged' | 'parent'
       | 'part' | 'path' | 'payload' | 'permissions' | 'persistedAs' | 'persistence'  | 'platform' | 'plural' | 'policy'
       | 'port' | 'projection' | 'provenanced' | 'provider' | 'published'
-      | 'python' | 'query' | 'queryHandler'  | 'raw'  
+      | 'python' | 'query' | 'queryHandler' | 'rateLimited' | 'raw'  
       | 'readonly'     | 'reply'
        | 'requirement' | 'resource' | 'response' | 'retain' | 'retention'
       | 'retrieval' | 'roles' | 'route' | 'schema' | 'scopes' | 'secret' | 'section' | 'seed' | 'select'

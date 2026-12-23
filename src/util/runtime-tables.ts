@@ -30,6 +30,7 @@ export const RUNTIME_TABLES = {
   /** The result of each workflow `send` to another database of the
    *  deployable, under its effect key (`src/ir/plan/effect-key.ts`). */
   sendResult: "_send_result",
+  rateLimit: "_rate_limit",
 } as const;
 
 /** Whether a table name is in the runtime's reserved `_` namespace. */

@@ -37,7 +37,7 @@
 export type CallableModifier = "private" | "extern" | "audited";
 
 /** The header clauses the callable fragments accept. */
-export type CallableClause = "requires" | "when";
+export type CallableClause = "requires" | "when" | "rateLimited";
 
 /** Everything a site can exclude — the union the validator iterates. */
 export type CallableFeature = CallableModifier | CallableClause;
@@ -50,6 +50,7 @@ export const CALLABLE_FEATURE_PROPERTY: Readonly<Record<CallableFeature, string>
   audited: "audited",
   requires: "gates",
   when: "when",
+  rateLimited: "limits",
 };
 
 /** The reason a site excludes what it excludes.  One slug per SITE KIND, not
@@ -133,6 +134,8 @@ export const CALLABLE_SITES = {
     clauses: [],
     why: "function",
   },
+  // `rateLimited` counts a caller's requests, so it stands only on the three
+  // declarations below that a request enters by.
   // A handler is dispatched by the API layer, not routed per instance: it
   // carries `extern` (the user-implemented form, `commandHandler H(…): R
   // requires g extern;`) and its header gate, and no `when` (no loaded
@@ -141,14 +144,14 @@ export const CALLABLE_SITES = {
     keyword: "commandHandler",
     label: "a command handler",
     modifiers: ["extern"],
-    clauses: ["requires"],
+    clauses: ["requires", "rateLimited"],
     why: "handler",
   },
   QueryHandler: {
     keyword: "queryHandler",
     label: "a query handler",
     modifiers: ["extern"],
-    clauses: ["requires"],
+    clauses: ["requires", "rateLimited"],
     why: "handler",
   },
   // The design's worked example.  A domain service is a stateless,
@@ -170,7 +173,7 @@ export const CALLABLE_SITES = {
     keyword: "create",
     label: "a workflow create",
     modifiers: [],
-    clauses: ["requires"],
+    clauses: ["requires", "rateLimited"],
     why: "workflow",
   },
   OnDecl: {
@@ -206,4 +209,5 @@ export const CALLABLE_FEATURES: readonly CallableFeature[] = [
   "audited",
   "requires",
   "when",
+  "rateLimited",
 ];
