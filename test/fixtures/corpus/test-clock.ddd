@@ -24,7 +24,7 @@ system Clocks {
       aggregate Sweep { runId: string }
       event NightTick { sweep: Sweep id, at: datetime }
       event PollTick { sweep: Sweep id, at: datetime }
-      channel Ticks { carries: [NightTick, PollTick] }
+      channel Ticks { carries: [NightTick, PollTick]  retention: ephemeral }
 
       workflow NightRun {
         sweep: Sweep id

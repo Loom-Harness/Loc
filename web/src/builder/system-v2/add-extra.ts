@@ -122,7 +122,7 @@ function contextExtraTemplate(kind: ContextExtraKind, name: string, ctx: Bounded
       return `\n    domainService ${name} {\n    }\n`;
     case "channel": {
       const event = firstEventIn(ctx);
-      return event ? `\n    channel ${name} {\n      carries: ${event}\n    }\n` : null;
+      return event ? `\n    channel ${name} {\n      carries: ${event}\n      retention: ephemeral\n    }\n` : null;
     }
     case "criterion":
       return `\n    criterion ${name} of bool = true\n`;
