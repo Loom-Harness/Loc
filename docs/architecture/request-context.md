@@ -399,7 +399,7 @@ idiomatic ambient slot, the direct twin of the BEAM's `Logger.metadata`.
   read MDC for non-HTTP callers; null/`0` / `"en"` outside a request.
 
 **Deferred on Java**: per-dispatch child frames (`parent_id`), and surfacing the
-ids onto the catalog log lines (the bespoke `CatalogLog` writer bypasses SLF4J,
+ids onto the catalog log lines (the bespoke `StructuredLog` writer bypasses SLF4J,
 so MDC is the carrier/seam — not yet echoed onto the obs envelope; that touches
 the cross-backend envelope contract and is its own change).
 

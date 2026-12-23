@@ -30,8 +30,8 @@ _log.LogInformation("{Event} method={Method} path={Path} status={Status} duratio
 ```
 == java
 ```java
-// config/RequestCatalogFilter.java — slf4j + JSON layout
-CatalogLog.event(
+// config/RequestLoggingFilter.java — slf4j + JSON layout
+StructuredLog.event(
     "request_end",
     "info",
     "method", request.getMethod(), /* … path, status, duration_ms */);

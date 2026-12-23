@@ -557,7 +557,7 @@ function renderTestStmt(
         TEST_USER,
         state.basePkg,
       );
-    return javaRejection(rejectionPlan(s), expr, `__thrown${index}`, "        ");
+    return javaRejection(rejectionPlan(s), expr, `__thrown__${index}`, "        ");
   }
   if (s.kind === "let") {
     const expr =

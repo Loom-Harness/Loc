@@ -263,7 +263,7 @@ export function renderGradleBuild(
     // Structured-log JSON encoder for the observability catalog channel
     // (config/logback.xml).  Renders the SLF4J key/value pairs + MDC carrier
     // ids + timestamp into the cross-backend `{ts,level,event,…}` envelope, so
-    // CatalogLog logs through SLF4J instead of hand-serialising JSON.
+    // StructuredLog logs through SLF4J instead of hand-serialising JSON.
     `    implementation("net.logstash.logback:logstash-logback-encoder:${LOGSTASH_ENCODER_VERSION}")`,
     // OpenTelemetry tracing (M-T7.1): the ExecutionContextFilter opens a SERVER
     // span per request; exported via OTLP/HTTP only when a collector endpoint
@@ -327,7 +327,7 @@ export function renderApplication(
     `import org.springframework.boot.SpringApplication;`,
     `import org.springframework.boot.autoconfigure.SpringBootApplication;`,
     ``,
-    `import ${configPkg(basePkg)}.CatalogLog;`,
+    `import ${configPkg(basePkg)}.StructuredLog;`,
     ``,
     `@SpringBootApplication`,
     `public class Application {`,
@@ -346,13 +346,13 @@ export function renderApplication(
           `        for (String[] required : requiredAuthEnv) {`,
           `            var vars = java.util.Arrays.copyOfRange(required, 1, required.length);`,
           `            if (java.util.Arrays.stream(vars).allMatch(v -> System.getenv(v) == null || System.getenv(v).isEmpty())) {`,
-          `                CatalogLog.event(${javaLogEvent("configMissing")}, "setting", required[0], "vars", String.join(", ", vars));`,
+          `                StructuredLog.event(${javaLogEvent("configMissing")}, "setting", required[0], "vars", String.join(", ", vars));`,
           `                System.exit(1);`,
           `            }`,
           `        }`,
         ]
       : []),
-    `        CatalogLog.event(${javaLogEvent("serverStarting")});`,
+    `        StructuredLog.event(${javaLogEvent("serverStarting")});`,
     `        SpringApplication.run(Application.class, args);`,
     `    }`,
     `}`,

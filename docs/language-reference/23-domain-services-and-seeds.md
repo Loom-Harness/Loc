@@ -228,7 +228,7 @@ private void seedDefault(Set<String> requested) {
     widgetsRepository.save(Widget.create("Alpha", 1, Tier.Free));
     widgetsRepository.save(Widget.create("Beta", 2, Tier.Pro));
     markSeeded("default");
-    CatalogLog.event("seed_applied", "info", "dataset", "default");
+    StructuredLog.event("seed_applied", "info", "dataset", "default");
 }
 ```
 == python

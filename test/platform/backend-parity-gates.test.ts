@@ -637,7 +637,7 @@ const FEATURES: readonly Feature[] = [
     marker: {
       node: 'event: "audit_recorded", action: "destroy", target: "Order"',
       dotnet: '"audit_recorded", "destroy", "Order"',
-      java: 'CatalogLog.event("audit_recorded", "debug", "action", "destroy", "target", "Order"',
+      java: 'StructuredLog.event("audit_recorded", "debug", "action", "destroy", "target", "Order"',
       python: 'operation_id="destroyOrder",',
       elixir: 'operation_id: "destroyOrder",',
     },

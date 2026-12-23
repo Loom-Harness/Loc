@@ -216,7 +216,7 @@ language Domain { term Ledger { plural: Ledgers } }
     expect(advice).toContain(
       "public ResponseEntity<ProblemDetail> onConcurrencyConflict(ObjectOptimisticLockingFailureException e, WebRequest request) {",
     );
-    expect(advice).toContain('CatalogLog.event("conflict", "warn",');
+    expect(advice).toContain('StructuredLog.event("conflict", "warn",');
     expect(advice).toMatch(/return respond\(typed\(problem\(409, "Conflict",[\s\S]*?, 409\);/);
   });
 

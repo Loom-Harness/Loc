@@ -335,24 +335,24 @@ language Domain { term Account { plural: Accounts } }
     );
   });
 
-  it("advice logs the fault tier through CatalogLog with each fault's real status", async () => {
+  it("advice logs the fault tier through StructuredLog with each fault's real status", async () => {
     // S1 parity: every fault handler emits its catalog event (warn) at the
     // real HTTP status, alongside the existing internal_error — matching
     // Hono/.NET/Python/vanilla so the log stream is uniform cross-backend.
     const advice = javaFile(await files(), `${ROOT}/api/ApiExceptionAdvice.java`)!;
     expect(advice).toContain(
-      'CatalogLog.event("domain_error", "warn", "message", "Validation failed", "status", 422);',
+      'StructuredLog.event("domain_error", "warn", "message", "Validation failed", "status", 422);',
     );
     expect(advice).toContain(
-      'CatalogLog.event("forbidden", "warn", "message", e.getMessage(), "status", 403);',
+      'StructuredLog.event("forbidden", "warn", "message", e.getMessage(), "status", 403);',
     );
     expect(advice).toContain(
-      'CatalogLog.event("domain_error", "warn", "message", e.getMessage(), "status", 422);',
+      'StructuredLog.event("domain_error", "warn", "message", e.getMessage(), "status", 422);',
     );
     expect(advice).toContain(
-      'CatalogLog.event("disallowed", "warn", "message", e.getMessage(), "status", 409);',
+      'StructuredLog.event("disallowed", "warn", "message", e.getMessage(), "status", 409);',
     );
-    expect(advice).toContain('CatalogLog.event("not_found", "warn", "status", 404);');
+    expect(advice).toContain('StructuredLog.event("not_found", "warn", "status", 404);');
   });
 
   it("the controller logs the S2 info narrative (aggregate_created + operation_invoked)", async () => {
@@ -361,13 +361,13 @@ language Domain { term Account { plural: Accounts } }
     // with aggregate/op/id — matching Hono/.NET so the narrative anchors faults.
     const ctrl = javaFile(await files(), `${ROOT}/features/orders/OrdersController.java`)!;
     expect(ctrl).toContain(
-      'CatalogLog.event("aggregate_created", "info", "aggregate", "Order", "id", id.value());',
+      'StructuredLog.event("aggregate_created", "info", "aggregate", "Order", "id", id.value());',
     );
     expect(ctrl).toContain(
-      'CatalogLog.event("operation_invoked", "info", "aggregate", "Order", "op", "confirm", "id", id);',
+      'StructuredLog.event("operation_invoked", "info", "aggregate", "Order", "op", "confirm", "id", id);',
     );
     expect(ctrl).toContain(
-      'CatalogLog.event("operation_invoked", "info", "aggregate", "Order", "op", "addItem", "id", id);',
+      'StructuredLog.event("operation_invoked", "info", "aggregate", "Order", "op", "addItem", "id", id);',
     );
   });
 

@@ -152,18 +152,19 @@ export function renderJavaDocumentRepositoryImpl(
   const capX = capBody(undefined, "x");
   // aggregate_loaded (debug) — shared by the plain and the write-scoped command
   // load so the two emissions stay one log line, not two spellings.
-  const aggregateLoadedLog = `        CatalogLog.event(${javaLogEvent("aggregateLoaded")}, "aggregate", "${agg.name}", "id", String.valueOf(id.value()), "found", found.isPresent());`;
+  const aggregateLoadedLog = `        StructuredLog.event(${javaLogEvent("aggregateLoaded")}, "aggregate", "${agg.name}", "id", String.valueOf(id.value()), "found", found.isPresent());`;
   const writeGuardLines = javaBlobWriteGuardLines(agg, idClass, aggregateLoadedLog);
 
   const paged = javaRef(kernelPkg(ctx.basePkg), "Paged");
   const accessorType = javaRef(authPkg(ctx.basePkg), "CurrentUserAccessor");
 
   // Retrievals (`retrieval` bundles) can't query the jsonb document, so each
-  // `run<Name>` rehydrates every row and evaluates its `where` + `sort` in
+  // A retrieval method rehydrates every row and evaluates its `where` + `sort` in
   // memory (the .NET document-repository shape).
   const retrievalLines = inMemoryRetrievalLines(
     agg,
     ctx.retrievals ?? [],
+    ctx.queryMethod,
     (retrievalName, varName) => capClauseFor(ctx.bypassByRetrieval?.get(retrievalName), varName),
     baseCall,
     (retrievalName) => principalBindFor(ctx.bypassByRetrieval?.get(retrievalName)),
@@ -173,7 +174,7 @@ export function renderJavaDocumentRepositoryImpl(
   // count (paged → total, list → size, single → 0/1).  Mirrors the relational
   // repo + .NET/Hono document emission.
   const findExecutedLog = (name: string, rowsExpr: string): string =>
-    `        CatalogLog.event(${javaLogEvent("findExecuted")}, "aggregate", "${agg.name}", "find", "${name}", "rows", ${rowsExpr});`;
+    `        StructuredLog.event(${javaLogEvent("findExecuted")}, "aggregate", "${agg.name}", "find", "${name}", "rows", ${rowsExpr});`;
   const findLines = finds.flatMap((f) => {
     // Keyword-escaped (`jid`), and moved off the `x` predicate lambda / the
     // method's own locals on a collision.
@@ -200,7 +201,7 @@ export function renderJavaDocumentRepositoryImpl(
         ...prelude,
         `        var all = ${baseCall}.stream()${filter}.toList();`,
         ...inMemoryPagedSortLines(agg, ctx.payloads, f),
-        `        var items = all.stream().sorted(__cmp).skip((long) (page - 1) * pageSize).limit(pageSize).toList();`,
+        `        var items = all.stream().sorted(__comparator).skip((long) (page - 1) * pageSize).limit(pageSize).toList();`,
         findExecutedLog(f.name, "all.size()"),
         `        return new ${paged}<>(items, page, pageSize, all.size(), (all.size() + pageSize - 1) / pageSize);`,
         `    }`,
@@ -259,7 +260,7 @@ export function renderJavaDocumentRepositoryImpl(
     `        } catch (tools.jackson.core.JacksonException e) {`,
     `            throw new IllegalStateException("document serialization failed", e);`,
     `        }`,
-    `        var __written = jdbc.query(`,
+    `        var __writtenVersions = jdbc.query(`,
     `            "insert into ${table} (id, data, ${ROW_VERSION_COLUMN}) values (?, ?::${javaJsonSqlType()}, 1) "`,
     `                + "on conflict (id) do update set "`,
     `                + "data = jsonb_set(excluded.data, '{${versionField}}', to_jsonb(${bare}.${ROW_VERSION_COLUMN} + 1)), "`,
@@ -267,10 +268,10 @@ export function renderJavaDocumentRepositoryImpl(
     `                + "where ${bare}.${ROW_VERSION_COLUMN} = ? returning ${ROW_VERSION_COLUMN}",`,
     `            (rs, i) -> rs.getInt(1),`,
     `            aggregate.id().value(), __data, __expectedVersion);`,
-    `        if (__written.isEmpty()) {`,
+    `        if (__writtenVersions.isEmpty()) {`,
     `            throw new ${javaRef("org.springframework.orm", "ObjectOptimisticLockingFailureException")}(${javaProjectRef(agg.name)}.class, aggregate.id().value());`,
     `        }`,
-    `        aggregate._applyVersion(__written.get(0));`,
+    `        aggregate._applyVersion(__writtenVersions.get(0));`,
   ];
 
   return lines(
@@ -288,7 +289,7 @@ export function renderJavaDocumentRepositoryImpl(
     `import org.springframework.jdbc.core.JdbcTemplate;`,
     `import org.springframework.stereotype.Repository;`,
     ``,
-    `import ${configPkg(ctx.basePkg)}.CatalogLog;`,
+    `import ${configPkg(ctx.basePkg)}.StructuredLog;`,
     ctx.cache ? `import ${configPkg(ctx.basePkg)}.ByIdCaches;` : null,
     `import ${kernelPkg(ctx.basePkg)}.AggregateNotFoundException;`,
     projectTypesImport(ctx.basePkg),
@@ -354,7 +355,7 @@ export function renderJavaDocumentRepositoryImpl(
         ]),
     // repository_save (debug) — after the upsert; (aggregate, id) prefix mirrors
     // the relational repo + .NET/Hono emission (children omitted).
-    `        CatalogLog.event(${javaLogEvent("repositorySave")}, "aggregate", "${agg.name}", "id", String.valueOf(aggregate.id().value()));`,
+    `        StructuredLog.event(${javaLogEvent("repositorySave")}, "aggregate", "${agg.name}", "id", String.valueOf(aggregate.id().value()));`,
     ctx.cache ? renderJavaCacheEvict(ctx.cache, "save", "aggregate.id().value()") : null,
     `        return aggregate;`,
     `    }`,

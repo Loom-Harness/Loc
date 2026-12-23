@@ -183,8 +183,8 @@ export function domainToWire(t: TypeIR, expr: string): string {
       return mapped ? `${expr}.stream().map(${mapped}).toList()` : expr;
     }
     case "optional": {
-      const inner = domainToWire(t.inner, "__v");
-      if (inner === "__v") return expr;
+      const inner = domainToWire(t.inner, "__value");
+      if (inner === "__value") return expr;
       return `${expr} == null ? null : ${domainToWire(t.inner, `(${expr})`)}`;
     }
     default:
@@ -196,16 +196,16 @@ function elementMapper(element: TypeIR): string | null {
   switch (element.kind) {
     case "primitive":
       if (element.name === "money")
-        return `__x -> ${numericEncode(JAVA_NUMERIC, "money", "dto-map", "__x")}`;
-      if (element.name === "datetime") return `__x -> ${javaInstantWire("__x")}`;
-      if (element.name === "date") return `__x -> ${javaCalendarDateWire("__x")}`;
+        return `__item -> ${numericEncode(JAVA_NUMERIC, "money", "dto-map", "__item")}`;
+      if (element.name === "datetime") return `__item -> ${javaInstantWire("__item")}`;
+      if (element.name === "date") return `__item -> ${javaCalendarDateWire("__item")}`;
       // `decimal[]` → `List<Double>` (RS-24): the element narrows on
       // the response exactly as a scalar decimal component does.
       if (element.name === "decimal")
-        return `__x -> ${numericEncode(JAVA_NUMERIC, "decimal", "dto-map", "__x")}`;
+        return `__item -> ${numericEncode(JAVA_NUMERIC, "decimal", "dto-map", "__item")}`;
       return null;
     case "id":
-      return "__x -> __x.value()";
+      return "__item -> __item.value()";
     case "valueobject":
       return `${element.name}Response::from`;
     case "entity":
@@ -271,8 +271,8 @@ export function wireToDomain(
       const el = t.element;
       // The element pointer keeps the RFC 6901 index wildcard shape the
       // nested-errors contract uses for collections.
-      const mapped = wireToDomain(el, "__x", `${pointer}/0`, payloads, base);
-      if (mapped === "__x") return expr;
+      const mapped = wireToDomain(el, "__item", `${pointer}/0`, payloads, base);
+      if (mapped === "__item") return expr;
       // MUTABLE copy, not `Stream.toList()`.  This value is assigned straight
       // onto a domain field, and on a value-object collection that field is a
       // JPA `@ElementCollection`.  Hibernate's merge REPLACES a collection in
@@ -283,7 +283,7 @@ export function wireToDomain(
       // CREATE never hit it: a fresh entity is persisted, never merged, which
       // is why the compile tier and the create-only e2e both stayed green.
       // Found by the caller census's `update` drain on `value-collections`.
-      return `new java.util.ArrayList<>(${expr}.stream().map(__x -> ${mapped}).toList())`;
+      return `new java.util.ArrayList<>(${expr}.stream().map(__item -> ${mapped}).toList())`;
     }
     case "optional": {
       const inner = wireToDomain(t.inner, expr, pointer, payloads, base);

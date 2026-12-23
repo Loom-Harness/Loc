@@ -126,7 +126,7 @@ function javaStmtTarget(ctx: JavaRenderContext, traceCtx: JavaTraceCtx): StmtTar
       // about to clear), then clear and refill.
       const base =
         t.kind === "array" && t.element.kind === "entity" && t.element.declKind === "part"
-          ? `${INDENT}{ var __parts = ${value}; ${renderPath(s.target)}.clear(); ${renderPath(s.target)}.addAll(__parts); }`
+          ? `${INDENT}{ var __items = ${value}; ${renderPath(s.target)}.clear(); ${renderPath(s.target)}.addAll(__items); }`
           : `${INDENT}${renderPath(s.target)} = ${value};`;
       // NOTE the wrap ORDER: java (like .NET / python) puts `value_computed`
       // INSIDE the provenance capture; node puts it outside.  Preserved.
@@ -151,7 +151,7 @@ function javaStmtTarget(ctx: JavaRenderContext, traceCtx: JavaTraceCtx): StmtTar
       // by value (`Objects.equals`), so an `int[]` (`List<Integer>`) element
       // never resolves to the `remove(int index)` overload.
       const value = renderJavaExpr(s.value, ctx);
-      const base = `${INDENT}{ var __rm = ${value}; ${renderPath(s.target)}.removeIf(__e -> java.util.Objects.equals(__e, __rm)); }`;
+      const base = `${INDENT}{ var __removed = ${value}; ${renderPath(s.target)}.removeIf(__item -> java.util.Objects.equals(__item, __removed)); }`;
       return withProvCapture(base, s.prov, s.target, s.value, ix.prov, ctx);
     },
 
@@ -161,7 +161,7 @@ function javaStmtTarget(ctx: JavaRenderContext, traceCtx: JavaTraceCtx): StmtTar
       // platform's where an event shares one (`event Instant`).
       const event = javaProjectRef(s.eventName, "event");
       if (traceCtx.eventSourced) {
-        return `${INDENT}{ var __ev = new ${event}(${args}); this._domainEvents.add(__ev); this._apply(__ev); }`;
+        return `${INDENT}{ var __event = new ${event}(${args}); this._domainEvents.add(__event); this._apply(__event); }`;
       }
       return `${INDENT}this._domainEvents.add(new ${event}(${args}));`;
     },
@@ -284,7 +284,7 @@ function precondition(
   if (!traceCtx.emitTrace) {
     return `${INDENT}if (!(${renderJavaExpr(expr, ctx)})) ${thrown};`;
   }
-  const ok = `__pre_${index}_ok`;
+  const ok = `__preconditionHolds__${index}`;
   return [
     `${INDENT}var ${ok} = (${renderJavaExpr(expr, ctx)});`,
     `${INDENT}DomainLog.trace("precondition_evaluated", "${traceCtx.aggregate}", "${traceCtx.op}", ${JSON.stringify(source)}, ${ok});`,

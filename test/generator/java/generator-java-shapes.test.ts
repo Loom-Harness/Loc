@@ -76,7 +76,7 @@ describe("java generator — shape: document", () => {
       "var all = findAll().stream().filter(x -> x.viewCount() >= min).toList();",
     );
     expect(impl).toContain(
-      'CatalogLog.event("find_executed", "debug", "aggregate", "Article", "find", "findAllByArticlesPopular", "rows", all.size());',
+      'StructuredLog.event("find_executed", "debug", "aggregate", "Article", "find", "findAllByArticlesPopular", "rows", all.size());',
     );
   });
 });

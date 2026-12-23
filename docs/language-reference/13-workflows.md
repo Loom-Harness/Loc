@@ -179,13 +179,13 @@ async def place_order_workflow(body: PlaceOrderRequest, session: SessionDep) -> 
 // <context>/application/SalesWorkflows.java — @Service, class-level @Transactional
 public void placeOrder(PlaceOrderRequest request) {
     try (var __frame = RequestContext.openChild()) {
-        CatalogLog.event("workflow_started", "info", "workflow", "placeOrder");
+        StructuredLog.event("workflow_started", "info", "workflow", "placeOrder");
         var customerId = new CustomerId(request.customerId());
         var placedAt = Instant.parse(request.placedAt());
         var customer = customersRepository.getById(customerId);
         OrderId order = salesBus.send(new CreateOrderCommand(customerId, OrderStatus.Draft, placedAt));
         eventPublisher.publishEvent(new OrderPlaced(order, placedAt));
-        CatalogLog.event("workflow_completed", "info", "workflow", "placeOrder");
+        StructuredLog.event("workflow_completed", "info", "workflow", "placeOrder");
     }
 }
 ```
@@ -1002,9 +1002,9 @@ async def _timer_sweep(timestamp: int) -> None:
 public void execute() {
     try {
         events.publishEvent(new SweepTick(SweepId.newId(), Instant.now()));
-        CatalogLog.event("timer_fired", "info", "timer", "sweep");
+        StructuredLog.event("timer_fired", "info", "timer", "sweep");
     } catch (RuntimeException err) {
-        CatalogLog.event("timer_emit_failed", "error", "timer", "sweep", "error", String.valueOf(err.getMessage()));
+        StructuredLog.event("timer_emit_failed", "error", "timer", "sweep", "error", String.valueOf(err.getMessage()));
         throw err; // let JobRunr's automatic retry engage
     }
 }

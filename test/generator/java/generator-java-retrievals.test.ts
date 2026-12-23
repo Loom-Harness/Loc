@@ -110,9 +110,9 @@ describe("java generator — workflow Repo.run + for loop", () => {
     // service's @Transactional, so the AFTER_COMMIT reactors see it post-commit.
     expect(wf).toContain("__events.add(new RegionDeactivated(rgn, Instant.now()));");
     expect(wf).toContain(
-      '                CatalogLog.event("event_dispatched", "info", "event_type", __ev.getClass().getSimpleName());\n                eventPublisher.publishEvent(__ev);',
+      '                StructuredLog.event("event_dispatched", "info", "event_type", __ev.getClass().getSimpleName());\n                eventPublisher.publishEvent(__ev);',
     );
-    expect(wf).toContain("import com.loom.crmapi.platform.config.CatalogLog;");
+    expect(wf).toContain("import com.loom.crmapi.platform.config.StructuredLog;");
     expect(wf).toContain("import com.loom.crmapi.crm.domain.RegionDeactivated;");
   });
 });

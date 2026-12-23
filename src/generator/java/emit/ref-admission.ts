@@ -50,7 +50,7 @@ export function refAdmissionMethod(agg: AggregateIR, ctx: RefAdmissionCtx): stri
     `        if (${authPkg(ctx.basePkg)}.CurrentUserAccessor.currentOrNull() == null) return;`,
   ];
   refs.forEach((r, i) => {
-    const ids = `__ids${i}`;
+    const ids = `__ids__${i}`;
     out.push(
       `        var ${ids} = ${valuesExpr(r)};`,
       `        if (!${ids}.isEmpty()) {`,

@@ -86,12 +86,12 @@ describe("workflow lifecycle log events — emitted on every backend (S3)", () =
     expect(wf).toContain('log("info", "workflow_completed", workflow="shipOrder")');
   });
 
-  it("Java logs both lifecycle events via CatalogLog", async () => {
+  it("Java logs both lifecycle events via StructuredLog", async () => {
     const svc = await fileEndingWith("platform: java", "SWorkflows.java");
-    expect(svc).toContain("import com.loom.api.platform.config.CatalogLog;");
-    expect(svc).toContain('CatalogLog.event("workflow_started", "info", "workflow", "shipOrder");');
+    expect(svc).toContain("import com.loom.api.platform.config.StructuredLog;");
+    expect(svc).toContain('StructuredLog.event("workflow_started", "info", "workflow", "shipOrder");');
     expect(svc).toContain(
-      'CatalogLog.event("workflow_completed", "info", "workflow", "shipOrder");',
+      'StructuredLog.event("workflow_completed", "info", "workflow", "shipOrder");',
     );
   });
 
@@ -128,7 +128,7 @@ describe("workflow_failed — the terminal event of a FAILED run", () => {
     const svc = await fileEndingWith("platform: java", "SWorkflows.java");
     expect(svc).toContain("} catch (RuntimeException __e) {");
     expect(svc).toContain(
-      'CatalogLog.event("workflow_failed", "error", "workflow", "shipOrder", "error", String.valueOf(__e.getMessage()));',
+      'StructuredLog.event("workflow_failed", "error", "workflow", "shipOrder", "error", String.valueOf(__e.getMessage()));',
     );
     // Re-thrown unchanged: the @ControllerAdvice status mapping is untouched.
     expect(svc).toMatch(/workflow_failed[\s\S]{0,200}throw __e;/);
