@@ -213,3 +213,7 @@ language Domain {
   term Referral { plural: Referrals }
   term VaultCount { plural: VaultCounts }
 }
+
+language Domain {
+  term DossierPages { plural: DossierPageses }
+}

@@ -1256,7 +1256,12 @@ function checkPatchCall(
     const record =
       actual.kind === "record" && actual.shape.of === "payload" ? actual.shape.ref : undefined;
     const first = params[0] ? paramType(params[0]) : undefined;
-    if (record && !(params.length === 1 && first && isAssignable(actual, first))) {
+    // A record that is itself the sole parameter's value is an ordinary argument.
+    const isThatParam =
+      params.length === 1 &&
+      first !== undefined &&
+      !misfit(only.value, env, (type) => isAssignable(type, first));
+    if (record && !isThatParam) {
       if (record.kind !== "command" || !AstUtils.getContainerOfType(node, isCommandHandler)) {
         refuse("only a 'command' is passed whole, and only from a 'commandHandler'", only);
         return true;

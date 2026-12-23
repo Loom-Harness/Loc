@@ -167,55 +167,49 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
   "stmt:patch@operationBody": {
     label:
       "`n.patch(cmd)`, an `update` that does more than gate and `patch(…)`, or an `update(cmd)` with a command other than the operation's own request",
-    backend: (ctx) => [
-      ...ctx.commandHandlers.flatMap((h) => {
-        const uses: ConstructUse[] = [];
-        for (const top of h.statements) {
-          walkWorkflowStmtsDeep(top, (st) => {
-            if (st.kind !== "op-call") return;
-            const patched = mergePatchArgs(ctx, st);
-            if (!patched) return;
-            // The frozen request schemas know presence only for the request a
-            // scaffold writes, with every parameter in it.
-            const record = ctx.payloads.find((p) => p.name === patched[0]?.record);
-            const slot = record ? requestSlotOf(ctx, record) : undefined;
-            const own = slot?.kind === "operation" && slot.operation?.name === st.op;
-            if (own && !patched.some((a) => a.unsent)) return;
-            uses.push({
+    backend: (ctx) => {
+      const uses: ConstructUse[] = [];
+      eachContextBody(ctx, {}, (b) => {
+        if (b.kind === "command-handler" && b.form === "workflow") {
+          const name = `${ctx.name}.${b.decl.name}`;
+          const source = `${ctx.name}/${b.decl.name}`;
+          for (const top of b.stmts) {
+            walkWorkflowStmtsDeep(top, (st) => {
+              if (st.kind !== "op-call") return;
+              const patched = mergePatchArgs(ctx, st);
+              if (!patched) return;
+              // The frozen request schemas know presence only for the request
+              // a scaffold writes, with every parameter in it.
+              const record = ctx.payloads.find((p) => p.name === patched[0]?.record);
+              const slot = record ? requestSlotOf(ctx, record) : undefined;
+              const own = slot?.kind === "operation" && slot.operation?.name === st.op;
+              if (own && !patched.some((a) => a.unsent)) return;
               // A private patch operation is the author's `n.patch(cmd)`.
-              what: `'${ctx.name}.${h.name}' \`${st.target}.${
-                record && st.op === `patch${upperFirst(record.name)}` ? "patch" : st.op
-              }(…)\``,
-              source: `${ctx.name}/${h.name}`,
+              const call = record && st.op === `patch${upperFirst(record.name)}` ? "patch" : st.op;
+              uses.push({ what: `'${name}' \`${st.target}.${call}(…)\``, source });
             });
+          }
+        }
+        if (b.kind === "operation" && b.form === "stmts" && b.decl.patch && b.aggregate) {
+          const onlyPatches = b.stmts.every(
+            (s) =>
+              s.kind === "requires" ||
+              (s.kind === "assign" &&
+                s.value.kind === "ref" &&
+                s.value.refKind === "param" &&
+                s.target.segments.length === 1 &&
+                s.target.segments[0] === s.value.name),
+          );
+          if (onlyPatches) return;
+          uses.push({
+            what: `'${ctx.name}.${b.aggregate.name}.update'`,
+            source: `${ctx.name}/${b.aggregate.name}`,
+            origin: b.aggregate.origin,
           });
         }
-        return uses;
-      }),
-      ...ctx.aggregates.flatMap((a) =>
-        a.operations
-          .filter(
-            (op) =>
-              op.patch &&
-              op.statements.some(
-                (s) =>
-                  s.kind !== "requires" &&
-                  !(
-                    s.kind === "assign" &&
-                    s.value.kind === "ref" &&
-                    s.value.refKind === "param" &&
-                    s.target.segments.length === 1 &&
-                    s.target.segments[0] === s.value.name
-                  ),
-              ),
-          )
-          .map(() => ({
-            what: `'${ctx.name}.${a.name}.update'`,
-            source: `${ctx.name}/${a.name}`,
-            origin: a.origin,
-          })),
-      ),
-    ],
+      });
+      return uses;
+    },
   },
   "stmt:advance@e2e": {
     label: "`advance` in a test (the test clock)",
