@@ -48,10 +48,9 @@ rollback-only, since its loaded aggregate is a managed entity); the
 `operation-returns` corpus golden pins the unchanged read-back on every
 behavioural leg.
 
-A workflow / handler body that binds a MUTATING call whose result has an
-`error` variant (`let r = a.withdraw(x)`, or `let r = Transfer.run(…)` over a
-`mutating` domain service) holds a tentative change, so the same rule applies
-inside the body: the body must `match r`
+A command handler body that binds a MUTATING call whose result has an
+`error` variant (`let r = a.withdraw(x)`) holds a tentative change, so the same
+rule applies inside the body: the body must `match r`
 (`loom.workflow-mutation-result-unmatched`), each non-error arm saves the
 mutated aggregate at its end and publishes what it drained, and an error arm
 saves nothing for it — its change and its events are dropped. On EF Core and
@@ -60,30 +59,27 @@ detaches it through the repository's `Discard` / `discard`; node and python
 write only on a save. An `else` arm that covers both a success and an error
 variant is refused, and so is any other change to the same aggregate in that
 body. A bound mutating call whose result has no `error` variant is saved at the
-body's exit, exactly like the call statement. Phoenix refuses the bound form
-(`loom.elixir-bound-mutating-call-unsupported`).
+body's exit, exactly like the call statement.
 
 ```ddd
-workflow Pay {
-  create(id: Account id, amt: int) {
-    let a = Account.get(id)
-    let r = a.withdraw(amt)          // withdraw(amt): int or Insufficient
-    match r {
-      int left => { }                // a is saved here
-      Insufficient e => { notFound } // a's change is dropped
-    }
+commandHandler Pay(id: Account id, amt: int) {
+  let a = Account.get(id)
+  let r = a.withdraw(amt)          // withdraw(amt): int or Insufficient
+  match r {
+    int left => { }                // a is saved here
+    Insufficient e => { notFound } // a's change is dropped
   }
 }
 ```
 
 ```ts
-// node — d/http/workflows.ts
-const a = await accounts.getById(id);
+// node — d/a/routes.ts, inside the handler's transaction
+const a = await accountRepository.getById(id);
 const r = a.withdraw(amt);
 switch (r.type) {
   case "int": {
     const left = r.value;
-    await accounts.save(a);
+    await accountRepository.save(a);
     break;
   }
   case "Insufficient": {
@@ -107,11 +103,10 @@ no event; the route translates the error exactly as an operation route does.
 ```ddd
 workflow Pay {
   create(account: Account id, amt: int): Receipt or PaymentDeclined {
-    let a = Account.get(account)
-    let r = a.withdraw(amt)
+    let r = send WithdrawAccountCommand { id: account, amt: amt }
     match r {
       int left => { return Receipt { left: left } }
-      Insufficient e => { let n = Note.create(text: "declined")  return PaymentDeclined { available: amt - e.needed } }
+      Insufficient e => { send CreateNoteCommand { text: "declined" }  fail PaymentDeclined { available: amt - e.needed } }
     }
   }
 }

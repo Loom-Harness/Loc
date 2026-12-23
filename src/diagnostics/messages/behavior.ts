@@ -353,14 +353,14 @@ export const messages = {
   // ----------------------------------------------------------------------
   // src/ir/validate/checks/domain-service-checks.ts
   // ----------------------------------------------------------------------
-  "loom.domain-service-gated-operation": (p: { where: unknown; call: unknown; gate: unknown }) =>
-    `${p.where} calls '${p.call}', which is gated by \`requires ${p.gate}\`.  An operation's gate runs where it is called, and a domain service is never handed the caller's principal, so the change would skip it.  Call '${p.call}' from the workflow or handler itself, or move the rule out of the operation and onto every caller.`,
   "loom.domain-service-no-principal": (p: { where: unknown }) =>
     `A stateless domain service is never handed the caller's principal, so the read of \`currentUser\` in ${p.where} has nothing to read.  Gate in the operation or workflow that calls the service, or pass the value the calculation needs as a parameter.`,
   "loom.domain-service-no-emit": (p: { where: unknown; eventName: unknown }) =>
     `${p.where}: 'emit ${p.eventName}' is not allowed — a stateless domain service has no identity to attribute an event to.  Emit from the aggregate or workflow that owns the fact.`,
   "loom.domain-service-no-mutation": (p: { where: unknown; segments: unknown; kind: unknown }) =>
-    `${p.where}: '${p.segments} ${p.kind}' writes to aggregate state, but a domain service has no 'this' to mutate.  To mutate a passed-in aggregate, call its own operation (e.g. 'src.withdraw(amount)') — the mutating tier; or return a value instead.`,
+    `${p.where}: '${p.segments} ${p.kind}' writes to aggregate state, but a domain service has no 'this' to mutate.  Return the value, and change the aggregate through its own operation in the command handler.`,
+  "loom.domain-service-changes-aggregate": (p: { where: unknown; call: unknown; agg: unknown }) =>
+    `'${p.call}(…)' in ${p.where} calls an operation of '${p.agg}', but a domain service calculates and may read; it changes nothing.  Load the '${p.agg}' in a command handler and call the operation there ('let x = ${p.agg}.get(id)', then 'x.${String(p.call).split(".").pop()}(…)'); the service can return the values the handler needs.`,
   "loom.domain-service-no-repo-write": (p: {
     where: unknown;
     recvName: unknown;
@@ -384,7 +384,7 @@ export const messages = {
     service: unknown;
     op: unknown;
   }) =>
-    `${p.where}: call to domain service '${p.service}.${p.op}(…)' reaches beyond the aggregate boundary (a repository read, or mutating other passed-in aggregates), which the domain layer may not do from inside an aggregate operation.  Move the call into the orchestrating workflow / command handler, which loads the aggregates and owns the commit.`,
+    `${p.where}: call to domain service '${p.service}.${p.op}(…)' reads a repository, which the domain layer may not do from inside an aggregate operation.  Move the call into the orchestrating workflow / command handler, which loads the aggregates and owns the commit.`,
   "loom.domain-service-cross-context-read": (p: {
     where: unknown;
     recvName: unknown;
@@ -506,8 +506,8 @@ export const messages = {
     "let (repo / factory / scalar), name.op(args), emit, and a final `return`.  A handler has " +
     "no state of its own, so it assigns nothing — call an operation on a loaded aggregate " +
     "(`let o = Orders.get(id)` then `o.close()`) instead.",
-  "loom.iflet-bad-source": (p: { name: unknown; var: unknown }) =>
-    `workflow '${p.name}': 'if let ${p.var} = ...' must bind 'Repo.find(<Criterion>)', 'Repo.find(id)' or 'Repo.findBy(…)' (a read that answers 'T?').`,
+  "loom.iflet-bad-source": (p: { owner: unknown; var: unknown }) =>
+    `${p.owner}: 'if let ${p.var} = ...' must bind 'Repo.find(<Criterion>)', 'Repo.find(id)' or 'Repo.findBy(…)' (a read that answers 'T?').`,
   "loom.iflet-bad-source#handler": (p: { kind: unknown; name: unknown; var: unknown }) =>
     `${p.kind} '${p.name}': 'if let ${p.var} = ...' must bind 'Repo.find(<Criterion>)', 'Repo.find(id)' or 'Repo.findBy(…)' (a read that answers 'T?').`,
   "loom.unused-let": (p: { name: unknown; owner: unknown }) =>

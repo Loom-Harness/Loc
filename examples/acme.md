@@ -71,7 +71,7 @@ ASP.NET controllers and Mediator command/query handlers.
 ### Sales — parts, operations, events, a query and a workflow
 
 ```ddd
-context Orders {
+context Orders has handlers {
 
     enum OrderStatus { Draft, Confirmed, Shipped, Cancelled }
 
@@ -118,12 +118,8 @@ context Orders {
     workflow placeOrder {
       create(customerId: string, productId: Product id, quantity: int) {
         precondition quantityMustBePositive: quantity > 0
-          let order = Order.create(
-              customerId: customerId,
-              status: Draft,
-              placedAt: now()
-          )
-          order.addLine(productId, quantity)
+        let order: Order id = send CreateOrderCommand { customerId: customerId, status: Draft, placedAt: now() }
+        send AddLineOrderCommand { id: order, productId: productId, qty: quantity }
       }
     }
 }

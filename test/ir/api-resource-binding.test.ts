@@ -163,11 +163,17 @@ describe("resource { kind: api } declared at the file root", () => {
   } }
   subdomain Pol { context Policies {
     aggregate Policy has crud { code: string  premium: decimal }
+    command CreatePolicy { code: string  premium: decimal }
+    commandHandler CreatePolicy(cmd: CreatePolicy): Policy id {
+      let o = Policy.create(code: cmd.code, premium: cmd.premium)
+      return o.id
+    }
+
     workflow quote {
       create(pid: Product id): Policy id {
         let pr = catalog.getProductById(pid)
-        let p = Policy.create(code: pr.code, premium: pr.rate)
-        return p.id
+        let p: Policy id = send CreatePolicy { code: pr.code, premium: pr.rate }
+        return p
       }
     }
   } }`;
