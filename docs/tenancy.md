@@ -837,7 +837,7 @@ workflow sweepRun {
   sweep: Sweep id
   create(t: SweepTick) by t.sweep {
     let js = Job.all(ByCode("x")) ignoring tenantOwned   // without `ignoring`: loom.timer-tenant-read
-    for j in js { with organizationContext.org = j.tenantId { j.close() } }
+    for j in js { with organizationContext.org = j.tenantId { send CloseJobCommand { id: j.id } } }
   }
 }
 ```

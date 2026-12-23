@@ -588,13 +588,11 @@ export function validateHandlerStatements(ctx: BoundedContextIR, diags: LoomDiag
       const refused = diags.some(
         (d) => d.severity === "error" && d.source === `${ctx.name}/${h.name}`,
       );
-      diags.push(
-        ...found.filter(
-          (d) =>
-            HANDLER_STATEMENT_CODES.has(d.code ?? "") &&
-            !(refused && d.code === "loom.workflow-foreach-source"),
-        ),
-      );
+      for (const d of found) {
+        if (!HANDLER_STATEMENT_CODES.has(d.code ?? "")) continue;
+        if (refused && d.code === "loom.workflow-foreach-source") continue;
+        diags.push({ ...d, code: d.code });
+      }
     }
   });
 }

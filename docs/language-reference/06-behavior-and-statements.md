@@ -317,10 +317,10 @@ A sweep that loops over a list read and calls a `when`-gated operation on each r
 ```ddd
 operation close() when status == Resolved { status := Closed }   // on Ticket
 criterion Stale() of Ticket = this.age > 30
-workflow Sweep { create(n: int) {
+commandHandler Sweep(n: int) {
   let ts = Ticket.all(Stale(), page: { offset: n, limit: 100 })
   for t in ts { t.close() }        // suggestion: 'Stale' does not include 'status == Resolved'
-} }
+}
 ```
 
 `criterion StaleResolved() of Ticket = this.age > 30 && this.status == Resolved` carries the gate and is silent. Only a loop over a `let`-bound `Agg.all(<Criterion | Retrieval>)` is checked.

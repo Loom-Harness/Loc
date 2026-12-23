@@ -48,7 +48,7 @@ rollback-only, since its loaded aggregate is a managed entity); the
 `operation-returns` corpus golden pins the unchanged read-back on every
 behavioural leg.
 
-A workflow / handler body that binds a MUTATING call whose result has an
+A command handler body that binds a MUTATING call whose result has an
 `error` variant (`let r = a.withdraw(x)`) holds a tentative change, so the same
 rule applies inside the body: the body must `match r`
 (`loom.workflow-mutation-result-unmatched`), each non-error arm saves the
@@ -62,26 +62,24 @@ body. A bound mutating call whose result has no `error` variant is saved at the
 body's exit, exactly like the call statement.
 
 ```ddd
-workflow Pay {
-  create(id: Account id, amt: int) {
-    let a = Account.get(id)
-    let r = a.withdraw(amt)          // withdraw(amt): int or Insufficient
-    match r {
-      int left => { }                // a is saved here
-      Insufficient e => { notFound } // a's change is dropped
-    }
+commandHandler Pay(id: Account id, amt: int) {
+  let a = Account.get(id)
+  let r = a.withdraw(amt)          // withdraw(amt): int or Insufficient
+  match r {
+    int left => { }                // a is saved here
+    Insufficient e => { notFound } // a's change is dropped
   }
 }
 ```
 
 ```ts
-// node — d/http/workflows.ts
-const a = await accounts.getById(id);
+// node — d/a/routes.ts, inside the handler's transaction
+const a = await accountRepository.getById(id);
 const r = a.withdraw(amt);
 switch (r.type) {
   case "int": {
     const left = r.value;
-    await accounts.save(a);
+    await accountRepository.save(a);
     break;
   }
   case "Insufficient": {

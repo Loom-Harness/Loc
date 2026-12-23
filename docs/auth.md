@@ -1223,20 +1223,16 @@ event's own fields.
 workflow touchLedgers {
   create() {
     let rows = Ledger.all(AnyLedger, page: { offset: 0, limit: 50 })
-    for l in rows { l.touch() }      // under `deny write on Ledger` → 404, nothing changes
+    for l in rows { send TouchLedgerCommand { id: l.id } }  // under `deny write on Ledger` → 404, nothing changes
   }
 }
 ```
 ```ts
-// node / Hono — the body runs in one transaction; each held row re-loads
-// through `getById` (the write-scope load) before its mutation
+// node / Hono — the body's changes run in one transaction; each handler
+// loads its row through `getById` (the write-scope load) before the mutation
 await db.transaction(async (tx) => {
-  const ledgers = new LedgerRepository(tx, __deferred);
-  const rows = await ledgers.runFindAllByAnyLedger({ offset: 0, limit: 50 });
   for (const l of rows) {
-    await ledgers.getById(l.id);
-    l.touch();
-    await ledgers.save(l);
+    await dispatchTouchLedgerCommand(tx, __deferred, { id: l.id });
   }
 });
 ```
