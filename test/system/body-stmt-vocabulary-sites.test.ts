@@ -134,7 +134,7 @@ system WF {
         if n > 0 { return "pos" }
         return "neg"
       }
-      create(n: int) { let t = Thing.create(name: caption(n)) }
+      create(n: int) { send CreateThingCommand { name: caption(n) } }
     }
   } }
   api XApi has routes(of: S)
@@ -186,7 +186,7 @@ system WF {
     );
   });
 
-  it("dispatch-emit#renderStmt: `Orders.delete` / a resource verb / `if let` in an elixir reactor render", async () => {
+  it("dispatch-emit#renderStmt: a resource verb / `if let` in an elixir reactor render", async () => {
     const src = `
 system R {
   subdomain S { context C has handlers {
@@ -202,10 +202,8 @@ system R {
       note: string
       create(p: OrderPlaced) by p.order { note := "x" }
       on(s: Noted) by s.order {
-        if let o6 = Order.find(Placed) { o6.place() }
+        if let o6 = Order.find(Placed) { send PlaceOrderCommand { id: o6.id } }
         mail.send("a@b.c", "s", "b")
-        let o3 = Order.get(s.order)
-        Order.remove(o3)
       }
     }
   } }
@@ -220,7 +218,6 @@ system R {
     const ex = fileMatching(files, /workflows\/fulfil\/on_noted\.ex$/);
     expect(ex).toContain("o6 = case Api.C.run_find_all_by_placed_order(limit: 1) do");
     expect(ex).toContain("{:ok, [hit | _]} -> hit");
-    expect(ex).toContain("{:ok, _} <- Api.C.delete_order(o3)");
     expect(ex).toContain("_ = Api.Resources.Smtp.mail_send(");
   });
 });

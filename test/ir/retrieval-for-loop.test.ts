@@ -19,11 +19,17 @@ const SRC = `
     criterion InRegion(rgn: string) of Customer = region == rgn
     retrieval ByRegion(rgn: string) of Customer { where InRegion(rgn) sort: [name asc] }
 
+    command DeactivateCustomer { id: Customer id }
+    commandHandler DeactivateCustomer(cmd: DeactivateCustomer) {
+      let o = Customer.get(cmd.id)
+      o.deactivate()
+    }
+
     workflow deactivateRegion {
       create(rgn: string) {
       let matched = Customer.all(ByRegion(rgn), page: { offset: 0, limit: 100 })
       for c in matched {
-        c.deactivate()
+        send DeactivateCustomer { id: c.id }
       }
     }
     }
@@ -61,18 +67,16 @@ describe("workflow for-loop — parsing + lowering", () => {
     }
   });
 
-  it("lowers the loop to a for-each with element type + per-iteration save", async () => {
+  it("lowers the loop to a for-each with its element type, saving nothing itself", async () => {
     const w = await wf();
     const loop = w.statements.find((s) => s.kind === "for-each");
     expect(loop).toBeDefined();
     if (loop?.kind === "for-each") {
       expect(loop.var).toBe("c");
       expect(loop.varAggName).toBe("Customer");
-      // body op-call mutates `c` → `c` is saved at iteration end.
-      expect(loop.savesPerIteration).toEqual([
-        { name: "c", aggName: "Customer", repoName: "Customers" },
-      ]);
-      expect(loop.body.some((s) => s.kind === "op-call")).toBe(true);
+      // The body sends; the handler saves the row, so the loop saves nothing.
+      expect(loop.savesPerIteration).toEqual([]);
+      expect(loop.body.map((s) => s.kind)).toEqual(["send"]);
     }
   });
 

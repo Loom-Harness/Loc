@@ -147,6 +147,8 @@ A routed handler returning a single-row `T?` over an aggregate (`queryHandler By
 
 `httpStatus <Error> -> <Code>` overrides the HTTP status the RFC-7807 ProblemDetails translator emits for an exception-less operation returning that `error` variant. It only surfaces on an operation that actually returns the named error (`operation cancel(): Order or NotFound`); with no such operation it emits nothing, and the validator (`structural-checks.ts`) warns when a returned custom error has neither a stdlib default nor an `httpStatus` mapping (it would default to 500). The per-error → status map carries into every backend's error translator (`errorStatuses` in the IR; consumed by the .NET `[ProducesResponseType]`, Python `errors.py`, Java/Hono ProblemDetails emitters).
 
+A handler parameter may be a whole record: a `payload` / `response` / `error`, a named union (read off its tagged `type` wire), or a list of records. It rides the JSON body. A route refuses (`loom.route-param-undecodable`) an event, which a caller could otherwise forge; a union arm that no body can rebuild (an aggregate, an entity part, a nested union, a list of records); the `<Agg>Response` / `<Part>Response` projection the server answers with; and a record bound to the path, the query string or a header.
+
 ### `send` — a route carries a request record
 
 A route may name the request **record** instead of a handler: `route <METHOD> "<path>" send <Context>.<Record>`. The record is a `command` or `query` of that context, and its one handler catches it: the `commandHandler` / `queryHandler` whose only parameter is that record. Path placeholders, the query string (`GET` / `DELETE`) and the JSON body bind to the record's fields **by name**, so `{id}` fills the record's `id` field.
@@ -494,7 +496,7 @@ Each optional knob is gated to the kinds / storage types where it's meaningful (
 | `readonly` | read-only binding | — |
 | `shape` | per-aggregate saving shape, `{ Cart: document }` — [below](#per-aggregate-layout-shape-and-inheritanceusing) | `kind: state` only |
 | `inheritanceUsing` | per-aggregate inheritance table layout, `{ Party: ownTable }` | `kind: state` only |
-| `index` | manual performance indexes, `[Entity.col, Entity.(a, b)]` | `kind: state` only (`loom.resource-index-non-state`); unknown entity / column is `loom.resource-index-unknown-entity` / `-unknown-column` |
+| `index` | manual performance indexes, `[Entity.col, Entity.(a, b)]` | `kind: state` only (`loom.resource-index-non-state`); unknown entity / column is `loom.resource-index-unknown-entity` / `-unknown-column`; a field with no column of its own is `-no-column` |
 | `config` | vendor parameters, validated against the sourceType's config schema | per sourceType (`loom.config-key-unknown`, …) |
 
 > **Removed.** There is no `snapshot` or `replica` resource kind and no `every` / `retain` knob: each is a compile error (`loom.removed-resource-kind` / `loom.removed-resource-knob`). A unitless `ttl: 60` is the same error; write `ttl: 60s`.

@@ -437,7 +437,11 @@ function emitSystem(
       emitTrace: options.emitTrace,
       migrations: ownedMigrations,
       topLevelComponents: loom.components,
-      frontendContract,
+      // A client resolves the contract's entries by name, so one bound to a ui
+      // gets the contract as the contexts it reads see it.
+      frontendContract: d.uiName
+        ? buildFrontendContract(loom, sys, new Set(d.contextNames))
+        : frontendContract,
       sourcemap: options.sourcemap,
       sourceTexts: options.sourceTexts,
       translations: options.translations,

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { enrichLoomModel } from "../../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../../src/ir/lower/lower.js";
-import { allContexts } from "../../../src/ir/types/loom-ir.js";
+import { allContexts, type EnrichedLoomModel } from "../../../src/ir/types/loom-ir.js";
 import type { LoomDiagnostic } from "../../../src/ir/validate/checks/diagnostic.js";
 import {
   type UnusedLetExclusions,
@@ -9,6 +9,7 @@ import {
 } from "../../../src/ir/validate/checks/unused-let-checks.js";
 import { validateLoomModel } from "../../../src/ir/validate/validate.js";
 import { loadExampleModel } from "../../_helpers/examples.js";
+import { buildLoomModel } from "../../_helpers/ir.js";
 import { parseString } from "../../_helpers/parse.js";
 
 // `loom.unused-let` (owner ruling on #3517): an unread `let` in a workflow /
@@ -96,29 +97,39 @@ describe("loom.unused-let", () => {
   });
 });
 
-// Each exclusion is load-bearing on a shipped model: examples/sales.ddd's
-// `placeOrder` reads `let customer = Customer.get(customerId)` only to check
-// the customer exists, and creates `let order = Order.create(…)` only to save
-// it.  Turning either exclusion off makes that example warn.
-describe("loom.unused-let — each ruled exclusion keeps a shipped example clean", () => {
-  async function run(ex: UnusedLetExclusions): Promise<string[]> {
-    const loom = enrichLoomModel(lowerModel(await loadExampleModel("examples/sales.ddd")));
+// Each exclusion is load-bearing: examples/sales.ddd's `placeOrder` reads
+// `let customer = Customer.get(customerId)` only to check the customer exists,
+// and a command handler may create `let order = Order.create(…)` only to save
+// it.  Turning either exclusion off makes that body warn.
+describe("loom.unused-let — each ruled exclusion keeps a sound body clean", () => {
+  function run(loom: EnrichedLoomModel, ex: UnusedLetExclusions): string[] {
     const diags: LoomDiagnostic[] = [];
     for (const ctx of allContexts(loom)) validateUnusedLets(ctx, diags, ex);
     return diags.map((d) => d.message);
   }
+  const sales = async () =>
+    enrichLoomModel(lowerModel(await loadExampleModel("examples/sales.ddd")));
 
   it("the ruled gate is silent on examples/sales.ddd", async () => {
-    expect(await run({ existenceReads: true, saves: true })).toEqual([]);
+    expect(run(await sales(), { existenceReads: true, saves: true })).toEqual([]);
   });
 
   it("without the existence-read exclusion, the `get` binding warns", async () => {
-    const w = await run({ existenceReads: false, saves: true });
-    expect(w).toEqual([expect.stringContaining("'let customer' in workflow placeOrder create")]);
+    expect(run(await sales(), { existenceReads: false, saves: true })).toEqual([
+      expect.stringContaining("'let customer' in workflow placeOrder create"),
+    ]);
   });
 
   it("without the save exclusion, the created binding warns", async () => {
-    const w = await run({ existenceReads: true, saves: false });
-    expect(w).toEqual([expect.stringContaining("'let order' in workflow placeOrder create")]);
+    const loom = await buildLoomModel(`
+      context C {
+        aggregate Note { text: string }
+        commandHandler H(text: string) { let note = Note.create(text: text) }
+      }
+      language Domain { term Note { plural: Notes } }`);
+    expect(run(loom, { existenceReads: true, saves: true })).toEqual([]);
+    expect(run(loom, { existenceReads: true, saves: false })).toEqual([
+      expect.stringContaining("'let note' in commandHandler H"),
+    ]);
   });
 });

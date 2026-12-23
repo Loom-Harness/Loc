@@ -646,15 +646,11 @@ function afterWorkflow(stmts: readonly WorkflowStmtIR[], outer: Frame): Frame {
         if (s.result) bind(s.result.name, result);
         break;
       }
-      case "domain-service-call": {
-        const result = flowOf(s.call, f);
-        if (s.result) bind(s.result.name, result);
-        break;
-      }
       case "send":
         if (s.result) bind(s.result.name, args(s.fields.map((x) => x.value)));
         break;
       case "resource-call":
+      case "domain-service-call":
         flowOf(s.call, f);
         break;
       case "for-each":

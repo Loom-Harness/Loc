@@ -90,8 +90,10 @@ describe("a cached model keeps its own dictionary", () => {
 
 describe("the typing pass, outside any derivation", () => {
   it("types a page's list read by the model's own dictionary", async () => {
-    // Validation would type the document, in scope, and cache the answers.
-    const { model: ast } = await parseString(PEOPLE, { validate: false });
+    // Validation would type the document, in scope, and cache the answers; and
+    // a scaffolded list handler would type the read without its call name.
+    const source = PEOPLE.replace("has handlers ", "");
+    const { model: ast } = await parseString(source, { validate: false });
     // Enriching another model leaves that model's dictionary installed.
     await lowered(PERSONS);
     const session = typingSession([ast]);

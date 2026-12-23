@@ -58,6 +58,18 @@ describe("loom.index-suggestion", () => {
     expect(d[0]!.message).toContain("ordState"); // names the fix site
   });
 
+  it("suggests nothing the validator would refuse (no column of that name)", async () => {
+    const d = await suggestions(
+      sys(
+        `valueObject Price { amount: int }
+        aggregate Tag has crud { name: string }
+        aggregate Customer has crud { status: string  price: Price  tags: Tag id[] }`,
+        `find priced(amount: int, tag: Tag id): Customer[] where this.price.amount == amount && this.tags.contains(tag) && this.status == "a"`,
+      ),
+    );
+    expect(d.map((x) => x.message.match(/'([^']+)' is read/)![1])).toEqual(["Customer.status"]);
+  });
+
   it("does NOT suggest a column covered by a `unique (...)` key", async () => {
     const d = await suggestions(
       sys(
