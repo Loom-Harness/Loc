@@ -33,6 +33,9 @@ export type PostFreezeConstruct =
   /** Two or more `tenancy using` blocks: each deployable is generated from its
    *  own tenancy's view of the system (`src/ir/util/tenancy-view.ts`). */
   | "tenancy:several@system"
+  /** An `internal` / `secret` field on a value object: the live serializers
+   *  leave it off every wire (`forApiRead` over the value object's fields). */
+  | "member:hiddenField@valueObject"
   | "stmt:withOrg@workflow"
   /** A `fail` ahead of a handler's or workflow `create`'s own answer (an `if`
    *  branch, a loop, an arm other statements follow): the body stops there,
@@ -254,6 +257,7 @@ export type PostFreezeConstruct =
 
 /** Every post-freeze construct, in a stable order. */
 export const POST_FREEZE_CONSTRUCTS: readonly PostFreezeConstruct[] = [
+  "member:hiddenField@valueObject",
   "stmt:withOrg@workflow",
   "stmt:earlyFail@entry",
   "audit:nestedCall@commandHandler",
