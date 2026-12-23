@@ -1,0 +1,20 @@
+{
+  "title": "a folded projection's derived list and by-key routes: a masked money, a decimal, an optional date and enum, and a value object kept as columns",
+  "doc": "language",
+  "backends": [
+    "node"
+  ],
+  "frozenRefused": [
+    "dotnet",
+    "java",
+    "python",
+    "vanilla"
+  ],
+  "note": "`mask unless` on a projection column renders on node only, so the frozen backends refuse the model (`loom.target-frozen-unsupported`).",
+  "apiCaller": {
+    "unattributed": [
+      "api.board.byKey (no such aggregate)",
+      "api.board.list (no such aggregate)"
+    ]
+  }
+}
