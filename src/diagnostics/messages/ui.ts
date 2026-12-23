@@ -196,7 +196,6 @@ export const messages = {
   // ----------------------------------------------------------------------
   // src/language/validators/structural.ts
   // ----------------------------------------------------------------------
-  // --- the M-T9.56 drain of `structural.ts` -------------------------------
   "loom.slot-out-of-position": (p: { where: unknown }) =>
     `'slot' is only valid on a component's parameter list; found on ${p.where}.`,
 
