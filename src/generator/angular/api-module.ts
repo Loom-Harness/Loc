@@ -732,7 +732,7 @@ export function buildAngularApiModule(
     ...(allPaged
       ? [
           `  findAll(query: ListQuery = {}) {`,
-          `    const q = { page: ${PAGED_DEFAULT_PAGE}, pageSize: ${PAGED_DEFAULT_PAGE_SIZE}, sort: "id", dir: "asc", ...query };`,
+          `    const params = { page: ${PAGED_DEFAULT_PAGE}, pageSize: ${PAGED_DEFAULT_PAGE_SIZE}, sort: "id", dir: "asc", ...query };`,
           "    const search = new URLSearchParams(",
           "      Object.entries(params).map(([k, v]) => [k, String(v)]),",
           "    ).toString();",
@@ -802,7 +802,7 @@ export function buildAngularApiModule(
           `    queryFn: async () => {`,
           `      const rows: ${responseName}[] = [];`,
           `      for (let page = 1; ; page++) {`,
-          `        const r = await firstValueFrom(service.findAll({ page, pageSize: ${PAGED_MAX_PAGE_SIZE} }));`,
+          `        const batch = await firstValueFrom(service.findAll({ page, pageSize: ${PAGED_MAX_PAGE_SIZE} }));`,
           `        rows.push(...batch.items);`,
           `        if (page >= batch.totalPages) return rows;`,
           `      }`,
