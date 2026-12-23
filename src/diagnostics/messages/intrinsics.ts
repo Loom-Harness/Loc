@@ -7,7 +7,7 @@
 // `DIAGNOSTIC_MESSAGES`, and `test/system/diagnostic-catalog.test.ts` fails on a
 // key filed under the wrong family.
 
-import type { MessageEntry } from "./_shared.js";
+import { type Branched, type MessageEntry, misfitBranch } from "./_shared.js";
 
 /** The code first-segments this family owns. */
 export const segments = ["intrinsic"] as const;
@@ -40,14 +40,10 @@ export const messages = {
     `'${p.member}' needs a call with its argument(s) — ${p.member}: ${p.signature}.`,
   "loom.intrinsic-named-arg": (p: { member: unknown }) =>
     `'${p.member}' takes positional arguments only.`,
-  "loom.intrinsic-arg-type": (p: {
-    member: unknown;
-    i: unknown;
-    actual: unknown;
-    signature: unknown;
-    expected: unknown;
-  }) =>
-    `'${p.member}' argument ${p.i} is '${p.actual}' but the signature ${p.member}${p.signature} expects '${p.expected}'.`,
+  "loom.intrinsic-arg-type": (
+    p: Record<"member" | "i" | "actual" | "signature" | "expected", unknown> & Branched,
+  ) =>
+    `'${p.member}' argument ${p.i} is '${p.actual}' but the signature ${p.member}${p.signature} expects '${p.expected}'.${misfitBranch(p.branch)}`,
   "loom.intrinsic-format-pattern#not-literal":
     "A `format` pattern must be a string literal, so it is checked when the model compiles " +
     'and prints the same on every backend — write it inline, e.g. `d.format("yyyy-MM-dd")`.',

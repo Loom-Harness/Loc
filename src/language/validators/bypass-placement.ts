@@ -4,7 +4,8 @@
 //
 //   1. a query-time projection's `where` slot  (`ProjectionQueryClauses`,
 //      `from <Agg> [where …] ignoring … join … group by … select …`,
-//      lower-projection.ts)
+//      lower-projection.ts) — including the clause a `where` ending in a
+//      postfix chain hands to that chain (`projection-bypass.ts`)
 //   2. an inline repository read               (`let xs = Repo.all(C)
 //      ignoring …`, `if let o = Repo.find(C) ignoring …`, lower-workflow.ts /
 //      repo-read.ts)
@@ -58,12 +59,14 @@ import {
   isMemberSuffix,
   isOnDecl,
   isPostfixChain,
+  isProjection,
   isQueryHandler,
   isTestBlock,
   isWorkflowCreateDecl,
   type Model,
   type PostfixChain,
 } from "../generated/ast.js";
+import { projectionBypassCarrier } from "../projection-bypass.js";
 import { classifyRepoArg, queryNamesOf, queryRefOf } from "../repo-query-arg.js";
 import { modelContents } from "./model-contents.js";
 
@@ -121,6 +124,9 @@ function inContextTest(node: AstNode): boolean {
 
 /** Is a chain-borne `ignoring` consumed where `chain` sits? */
 function consumed(chain: PostfixChain): boolean {
+  // The projection's own clause, attached to the chain its `where` ends in.
+  const projection = AstUtils.getContainerOfType(chain, isProjection);
+  if (projection && projectionBypassCarrier(projection) === chain) return true;
   const call = trailingCall(chain);
   if (!call) return false;
   const positional = call.args.find((a) => !a.name)?.value;
