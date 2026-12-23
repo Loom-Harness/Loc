@@ -38,13 +38,38 @@ export const messages = {
   // ----------------------------------------------------------------------
   // src/language/validators/bypass-placement.ts
   // ----------------------------------------------------------------------
+  "loom.ignoring-create-missing-field": (p: { name: unknown; aggName: unknown; fields: unknown }) =>
+    `'${p.name}': '${p.aggName}.create(…)' ignores the stamp of ${p.fields}, so the call has ` +
+    "to set it. Pass every field the ignored capability stamps.",
+  "loom.ignoring-create-tenant": (p: { name: unknown; aggName: unknown; cap: unknown }) =>
+    `'${p.name}': '${p.aggName}.create(…) ignoring ${p.cap}' — a create never skips the ` +
+    "tenant. To create the row in another tenant, write it inside " +
+    "'with currentTenant = … { … }'.",
+  "loom.ignoring-create-no-stamp": (p: {
+    name: unknown;
+    aggName: unknown;
+    cap: unknown;
+    stamping: unknown;
+  }) =>
+    `'${p.name}': 'ignoring ${p.cap}' on '${p.aggName}.create(…)' skips nothing: ` +
+    (p.stamping
+      ? `the capabilities that stamp '${p.aggName}' are ${p.stamping}.`
+      : `no capability stamps '${p.aggName}'.`),
+  "loom.ignoring-create-event-log": (p: { name: unknown; aggName: unknown }) =>
+    `'${p.name}': '${p.aggName}' is stored as an event log, and a create cannot skip its ` +
+    "stamps there. Remove the 'ignoring' clause.",
+  "loom.ignoring-send": (p: { record: unknown }) =>
+    `'send ${p.record} { … }' cannot take 'ignoring': the handler that runs is another unit's. ` +
+    "Carry the values as fields of the command and write 'ignoring' on that handler's create " +
+    "('let x = Agg.create(…) ignoring X').",
   "loom.ignoring-clause-placement": (p: { clause: unknown }) =>
     `'${p.clause}' sits in a position that DROPS it. A capability-filter bypass has four homes: ` +
     "a query-time projection's 'where' slot (before 'join' / 'group by' / 'select'), an inline " +
     "read bound by a 'let' ('let xs = Repo.all(C) ignoring …' / 'let o = Repo.find(C) ignoring …'), " +
     "an 'if let' source ('if let o = Repo.find(C) ignoring …' / 'Repo.findBy(…) ignoring …'), or a " +
     "single-row read in a domainService operation ('Repo.find(id) ignoring … == null'); in a " +
-    "context 'test' body, 'let o = Agg.find(id) ignoring …'. Written on any other expression it " +
+    "context 'test' body, 'let o = Agg.find(id) ignoring …'. On a create it skips stamps " +
+    "instead, in a workflow or handler body: 'let o = Agg.create(…) ignoring timestamped'. Written on any other expression it " +
     "parses, binds to that expression, and is " +
     "never read back — the read still applies every filter you asked it to skip. Move the clause " +
     "to the read it is meant to widen.",

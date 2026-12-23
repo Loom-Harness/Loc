@@ -17,6 +17,7 @@ import {
 import { readPorts } from "../../../src/ir/plan/read-port.js";
 import type { BoundedContextIR, SystemIR } from "../../../src/ir/types/loom-ir.js";
 import { parseValid } from "../../_helpers/parse.js";
+import { theSystem } from "../../_helpers/system-view.js";
 
 const SRC = `
 system S {
@@ -87,7 +88,7 @@ system S {
 
 async function load(): Promise<{ sys: SystemIR; contexts: BoundedContextIR[] }> {
   const model = enrichLoomModel(lowerModel(await parseValid(SRC)));
-  const sys = model.systems[0]!;
+  const sys = theSystem(model);
   return { sys, contexts: sys.subdomains.flatMap((s) => s.contexts) };
 }
 

@@ -6,7 +6,7 @@ system OperationPatch {
   subdomain Work {
     context Tracking has handlers {
       // The `update` `has crud` writes, unfolded, with a gate added to it.
-      aggregate Card {
+      aggregate Card is optimisticallyConcurrent {
         title: string
         note: string?
         create(title: string, note: string?) { title := title  note := note }
@@ -29,7 +29,7 @@ system OperationPatch {
       }
 
       // An `update` that only assigns: every required parameter is required.
-      aggregate Plain {
+      aggregate Plain is optimisticallyConcurrent {
         a: string
         b: string
         create(a: string, b: string) { a := a  b := b }

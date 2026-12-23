@@ -29,6 +29,8 @@ system TenantNamedGatePath {
         allow write on Org when currentUser.role == support
         write Org requires currentUser.role == support
         read AccessRecord requires currentUser.role == support
+        // Admits both roles, so a refused history read below is the tenant gate's.
+        read AuditEntry requires currentUser.role == support || currentUser.role == clerk
       }
     }
   }
@@ -79,7 +81,6 @@ system TenantNamedGatePath {
     let n = api.notes.create({ text: "checked" })
     api.notes.update(n, { text: "checked twice" })
     expect(api.notes.getById(n).text).toBe("checked twice")
-    expect(api.notes.history(n).length).toBe(2)
     expect(api.notes.all().total).toBe(2)
     // The named tenant is still the only one read.
     in { tenant: acme, reason: "ticket 8104" }
@@ -88,6 +89,14 @@ system TenantNamedGatePath {
     in { tenant: globex, reason: "ticket 8104" }
     api.notes.destroy(n)
     expect(api.notes.all().total).toBe(1)
+  }
+
+  test e2e "the admitted caller reads the history of the named tenant's row" against d {
+    as { id: "sam", tenantId: "none", role: "support" }
+    in { tenant: globex, reason: "ticket 8104" }
+    let n = api.notes.create({ text: "checked" })
+    api.notes.update(n, { text: "checked twice" })
+    expect(api.notes.history(n).length).toBe(2)
   }
 }
 

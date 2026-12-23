@@ -126,12 +126,6 @@ export const KNOWN_FAILURES: readonly KnownFailure[] = [
 
   // ── Node on MikroORM: the behavioural corpus ───────────────────────────
   {
-    issue: "#7934",
-    what: "a fold reads a seeded count off a row that types it nullable",
-    error: /(?:host\/projections|routes)\.ts:\d+ TS18047 /,
-    cells: ["corpus/{event-org,mask-reads,multitenancy,projection-fold-statements}"],
-  },
-  {
     issue: "#7794",
     what: "a value-object list is a required property of a row the insert does not give it",
     error: /repository\.ts:\d+ TS2345 .*RequiredEntityData</,
@@ -139,17 +133,7 @@ export const KNOWN_FAILURES: readonly KnownFailure[] = [
       "corpus/{contained-part-removal,datetime-wire,decimal-call-reductions,empty-list-ternary}",
       "corpus/{guarded-not-null,list-equality,money-ops,shadowed-runtime-names,vo-id-reference}",
       "corpus/{value-collections,value-collection-copy,value-collection-invariants}",
-      "corpus/value-object-secret",
       "corpus/value-collection-op-param",
-    ],
-  },
-  {
-    issue: "#7934",
-    what: "the membership lookup names its entity by a string",
-    error: /host\/app\.ts:\d+ TS2345 .*'EntityName</,
-    cells: [
-      "corpus/{effective-permissions,registry-founded,support-cause,tenant-membership}",
-      "corpus/{tenant-source-path,tenant-with-role}",
     ],
   },
   {
@@ -165,7 +149,7 @@ export const KNOWN_FAILURES: readonly KnownFailure[] = [
     issue: "#7934",
     what: "a workflow answers its saga row through a cast the row class does not allow",
     error: /host\/workflows\.ts:\d+ TS2352 .*'HoldRow'/,
-    cells: ["corpus/{workflow-expected-failure,workflow-tx-continuation}"],
+    cells: ["corpus/workflow-tx-continuation"],
   },
   {
     issue: "#7931",
@@ -215,11 +199,5 @@ export const KNOWN_FAILURES: readonly KnownFailure[] = [
     what: "a form over a required `File` starts it at null",
     error: /TS2(?:322 Type '(?:null'|Control<).*\{ url|345 .*'TFieldValues')/,
     cells: ["react/{valueObjectField,workflowParam}.File.plain"],
-  },
-  {
-    issue: "#7864",
-    what: "a link on a detail or instance page is given an absent id",
-    error: /(?:detail|instances)\.tsx:\d+ TS2322 .*'undefined' is not assignable to type 'string'/,
-    cells: ["react/{valueObjectField,workflowState}.id.opt"],
   },
 ];

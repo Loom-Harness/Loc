@@ -61,6 +61,11 @@ export type WorkflowStmtIR = (
       name: string;
       aggName: string;
       fields: { name: string; value: ExprIR }[];
+      /** `Agg.create(…) ignoring X` / `ignoring *`: the named capabilities do
+       *  not stamp this row, and `fields` supplies what they would have
+       *  (`ir/plan/imported-stamps.ts`). */
+      bypassAll?: boolean;
+      bypassCaps?: string[];
     }
   | ({
       kind: "repo-let";

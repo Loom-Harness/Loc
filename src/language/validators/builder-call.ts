@@ -14,6 +14,8 @@ import {
   factoryCallOf,
   factoryInputFieldNames,
   factoryInputNames,
+  factoryRecordFields,
+  ignoredStampFields,
   isRecordFormCreate,
 } from "../factory-call.js";
 import type {
@@ -457,6 +459,7 @@ export function checkFactoryCreateFields(model: Model, accept: ValidationAccepto
     // The names a call may pass: the factory input, plus the writable fields a
     // declared `create(…)` leaves out (`loom.create-args` names those).
     const createInput = new Set<string>(factoryInputNames(agg, fc.call.member));
+    const ignored = ignoredStampFields(fc);
     const writable = new Set<string>(factoryInputFieldNames(agg));
     const serverOwned = new Map<string, string>();
     for (const m of chainProperties(agg)) {
@@ -467,7 +470,7 @@ export function checkFactoryCreateFields(model: Model, accept: ValidationAccepto
     for (const arg of fc.call.args) {
       if (!arg.name) continue;
       const name = String(arg.name);
-      if (createInput.has(name) || writable.has(name)) continue;
+      if (createInput.has(name) || writable.has(name) || ignored.has(name)) continue;
       if (serverOwned.has(name)) {
         accept(
           "error",
@@ -571,9 +574,18 @@ export function checkFactoryCreateFieldTypes(model: Model, accept: ValidationAcc
   for (const node of modelContents(model)) {
     const fc = factoryCallOf(node);
     if (!fc || isRecordFormCreate(fc.call.args)) continue;
-    const mapped = factoryArgs(fc.agg, fc.call.args, fc.call.member);
-    if (mapped.kind !== "fields") continue; // `loom.create-args` reports it
     const agg = fc.agg;
+    // A stamped field an `ignoring` hands to the caller is no factory input, so
+    // the call maps as a record; it is typed like any other field below.
+    const ignored = ignoredStampFields(fc);
+    const mapped = factoryArgs(agg, fc.call.args, fc.call.member);
+    const record =
+      ignored.size > 0
+        ? factoryRecordFields(agg, fc.call.args, fc.call.member)
+        : mapped.kind === "fields"
+          ? mapped.fields
+          : undefined;
+    if (!record) continue; // `loom.create-args` reports it
 
     // Create-input contract mapped to declared types: the declared
     // `create(…)` parameters when there are any, else the `Property` members
@@ -590,8 +602,12 @@ export function checkFactoryCreateFieldTypes(model: Model, accept: ValidationAcc
       }
     }
 
+    for (const m of chainProperties(agg)) {
+      if (ignored.has(m.name)) createInput.set(m.name, resolveTypeRef(m.type));
+    }
+
     const env = envForNode(fc.chain);
-    const fields = mapped.fields.map((f) => ({
+    const fields = record.map((f) => ({
       name: f.name,
       value: f.value,
       node: fc.call.args.find((a) => a.value === f.value)!,

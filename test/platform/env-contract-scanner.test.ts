@@ -14,6 +14,7 @@ import { platformFor } from "../../src/platform/registry.js";
 import { serviceSlug } from "../../src/util/service-slug.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
 import { buildLoomModel } from "../_helpers/ir.js";
+import { theSystem } from "../_helpers/system-view.js";
 import { BACKENDS, PLATFORM_CLAUSE, platformSource } from "../fixtures/corpus/backends.js";
 
 const FIXTURES = [
@@ -122,7 +123,7 @@ describe("env contract × emitted code reads", () => {
           .readFileSync(path.join(corpusDir, `${fixture}.ddd`), "utf8")
           .replaceAll("__PLATFORM__", platformSource(PLATFORM_CLAUSE[backend]));
         const files = await generateSystemFiles(src, {});
-        const sys = (await buildLoomModel(src)).systems[0]!;
+        const sys = theSystem(await buildLoomModel(src));
         const offenders: string[] = [];
         let scanned = 0;
         for (const d of sys.deployables) {

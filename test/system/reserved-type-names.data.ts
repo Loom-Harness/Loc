@@ -103,6 +103,8 @@ export const ADMITTED: Readonly<Record<BoundTarget, readonly string[]>> = {
     "DisallowedError",
     "Document",
     "DomainError",
+    // obs/query-error.ts patches drizzle's error class; that unit binds no model name.
+    "DrizzleQueryError",
     "Element",
     "EntityManager",
     "Error",
@@ -119,6 +121,7 @@ export const ADMITTED: Readonly<Record<BoundTarget, readonly string[]>> = {
     "Extract",
     "ForbiddenError",
     "Function",
+    "Gauge",
     "Generator",
     "Global",
     "HTTPException",
