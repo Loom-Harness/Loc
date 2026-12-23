@@ -1,0 +1,41 @@
+// `scripts/respell-generated-names.mjs` renames only what the received output
+// proves: a frozen target's spelling and a real failure stay as they are.
+import { describe, expect, it } from "vitest";
+import { renamesFor, respellAt } from "../../scripts/respell-generated-names.mjs";
+
+const answer = (expected: string | RegExp, received: string) => {
+  const names = renamesFor(expected, received);
+  return names && Object.fromEntries(names);
+};
+
+describe("respell-generated-names", () => {
+  it("reads the new names off the received output", () => {
+    expect(answer("await orders.save(o);", "x\nawait orders.save(order);")).toEqual({ o: "order" });
+    expect(answer(/const o = \w+;\s*f\(o\)/, "const order = a;\n f(order)")).toEqual({
+      o: "order",
+    });
+  });
+
+  it("answers nothing for a word that is not a renamed one", () => {
+    expect(answer("await orders.save(o);", "await orders.keep(order);")).toBeUndefined();
+    expect(answer("count(total)", "count(sum)")).toBeUndefined();
+  });
+
+  it("answers nothing when one old name would need two, or two answers fit", () => {
+    expect(answer("f(o, o)", "f(order, cart)")).toBeUndefined();
+    expect(answer("save(o)", "save(order); save(cart)")).toBeUndefined();
+  });
+
+  it("rewrites the failed statement alone, and no escape in it", () => {
+    const source =
+      'expect(a).toContain("o.x");\nexpect(b).toContain(\n  "\\n  n.y(o)",\n);\nf("o");';
+    const names = new Map([
+      ["o", "order"],
+      ["n", "note"],
+    ]);
+    expect(respellAt(source, 2, names)).toBe(
+      'expect(a).toContain("o.x");\nexpect(b).toContain(\n  "\\n  note.y(order)",\n);\nf("o");',
+    );
+    expect(respellAt('f("total");', 1, names)).toBeUndefined();
+  });
+});
