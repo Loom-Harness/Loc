@@ -123,6 +123,12 @@ const ALLOWLIST = new Set<string>([
   "TenantSource",
   "TestOrgContext",
   "TestInEntry",
+  // `advance <duration>` renders on the live targets only, and showcase.ddd
+  // replays its suite on frozen backends too; the corpus fixture test-clock.ddd
+  // and its wire golden exercise it on node.
+  "TestAdvance",
+  // `fail send`, the same way (corpus fixture test-delivery.ddd).
+  "TestFailSend",
   // `with organizationContext.org = x { … }` needs `tenancy by` too; the corpus
   // fixture tenant-with.ddd and its wire golden exercise it on node.
   "WithStmt",

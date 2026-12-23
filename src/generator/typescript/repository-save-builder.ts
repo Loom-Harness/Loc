@@ -419,6 +419,23 @@ export function saveMethod(
   );
 }
 
+/** The transaction a single-row `save()` (document, embedded) writes in: the
+ *  row and the outbox record of its events commit or roll back together, and
+ *  `dispatchAfterCommit` holds what is still owed in process afterwards. */
+export function saveTransaction(
+  agg: EnrichedAggregateIR,
+  inTx: readonly (string | false | null | undefined)[],
+): (string | false | null | undefined)[] {
+  return [
+    `    const pendingEvents = aggregate.pullEvents();`,
+    `    let dispatchAfterCommit = pendingEvents;`,
+    `    await this.db.transaction(async (tx) => {`,
+    ...inTx,
+    `      dispatchAfterCommit = (await ${inRowTenant(agg, "this.events.recordDurable?.(pendingEvents, tx)")}) ?? pendingEvents;`,
+    `    });`,
+  ];
+}
+
 /** The `observe onCreate` / `onUpdate` step of `save()`: the stored-row load
  *  before the transaction and the observer call after the write, at the save
  *  body's 6-space indent.  Empty when the aggregate observes neither. */
