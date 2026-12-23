@@ -1,0 +1,99 @@
+// Collection fields on an event-sourced aggregate.  The appliers only ever
+// `+=` them, so the first event of a stream appends to a field nothing has
+// assigned: a scalar list, an `X id[]` list and a contained-part list must all
+// start empty, both on `create` and when a stored stream is folded on load.
+//
+// A part an applier builds is rebuilt on every load, so its id comes from the
+// event that built it: the same on the append's own response and on every later
+// read, and distinct between the parts one event builds.
+system Racks {
+  subdomain Core {
+    context Shelving has handlers {
+      event Opened { rack: Rack id, tag: int, partner: Rack id }
+      event Tagged { rack: Rack id, tag: int }
+      event Noted { rack: Rack id, text: string }
+      event Paired { rack: Rack id, left: string, right: string }
+      aggregate Rack persistedAs: eventLog {
+        tags: int[]
+        partners: Rack id[]
+        // No event of the first stream below appends here before the read, so
+        // an empty list has to come from the fold's own starting state.
+        untouched: string[]
+        contains notes: Note[]
+        entity Note { text: string }
+        create open(first: int, partner: Rack id) { emit Opened { rack: id, tag: first, partner: partner } }
+        operation tag(value: int) { emit Tagged { rack: id, tag: value } }
+        operation jot(text: string) { emit Noted { rack: id, text: text } }
+        operation pair(left: string, right: string) { emit Paired { rack: id, left: left, right: right } }
+        apply(e: Opened) { tags += e.tag  partners += e.partner }
+        apply(e: Tagged) { tags += e.tag }
+        // A part built through a `function` takes its id the same way.
+        function mk(t: string): Note = Note { text: t }
+        apply(e: Noted) { notes += mk(e.text) }
+        apply(e: Paired) { notes += Note { text: e.left }  notes += Note { text: e.right } }
+      }
+      // Answers the instance that just folded the appended event.
+      commandHandler Shelve(rack: Rack id, text: string): Rack {
+        let r = Rack.get(rack)
+        r.jot(text)
+        return r
+      }
+    }
+  }
+  api RackApi has routes(of: Core) {
+    route POST "/shelve" -> Shelving.Shelve
+  }
+  storage pg { type: postgres }
+  resource rackLog { for: Shelving, kind: eventLog, use: pg }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Shelving]
+    dataSources: [rackLog]
+    serves: RackApi
+    port: 4000
+  }
+
+  test e2e "collections of an event-sourced aggregate start empty and fold" against d {
+    let other = api.racks.create({ first: 1, partner: "00000000-0000-0000-0000-000000000001" })
+    let fresh = api.racks.getById(other)
+    expect(fresh.tags.count()).toBe(1)
+    expect(fresh.partners.count()).toBe(1)
+    expect(fresh.untouched.count()).toBe(0)
+    expect(fresh.notes.count()).toBe(0)
+
+    let rack = api.racks.create({ first: 5, partner: other.id })
+    api.racks.tag(rack, { value: 7 })
+    api.racks.jot(rack, { text: "top shelf" })
+    let read = api.racks.getById(rack)
+    expect(read.tags.count()).toBe(2)
+    expect(read.tags.contains(5)).toBe(true)
+    expect(read.tags.contains(7)).toBe(true)
+    expect(read.partners.count()).toBe(1)
+    expect(read.notes.count()).toBe(1)
+    expect(read.untouched.count()).toBe(0)
+
+    // One note keeps one id: two reads of it, and reads after later appends.
+    let again = api.racks.getById(rack)
+    expect(again.notes.first().id).toBe(read.notes.first().id)
+    api.racks.pair(rack, { left: "a", right: "b" })
+    api.racks.jot(rack, { text: "top shelf" })
+    let later = api.racks.getById(rack)
+    expect(later.notes.count()).toBe(4)
+    expect(later.notes.where(n => n.id == read.notes.first().id).count()).toBe(1)
+    let left = later.notes.where(n => n.text == "a").first()
+    let right = later.notes.where(n => n.text == "b").first()
+    expect(left.id != right.id).toBe(true)
+    expect(later.notes.where(n => n.id == left.id).count()).toBe(1)
+    expect(api.racks.getById(rack).notes.where(n => n.text == "a").first().id).toBe(left.id)
+
+    // The response of the append itself carries the id a later read gives.
+    let shelved = api.shelving.shelve(rack, "fresh")
+    let fresh1 = shelved.notes.where(n => n.text == "fresh").first()
+    expect(api.racks.getById(rack).notes.where(n => n.text == "fresh").first().id).toBe(fresh1.id)
+  }
+}
+
+language Domain {
+  term Rack { plural: Racks }
+  term Note { plural: Notes }
+}

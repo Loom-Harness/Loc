@@ -91,6 +91,11 @@ import {
 import { bytesType } from "../ir/util/bytes-type.js";
 import { commandBodyOptional } from "../ir/util/command-body.js";
 import { declaredRequestFor } from "../ir/util/declared-request.js";
+import {
+  foreignValueTypeSeeds,
+  foreignValueTypes,
+  withForeignValueTypes,
+} from "../ir/util/foreign-event-types.js";
 import { joinReadFieldNames } from "../ir/util/join-read.js";
 import { mergeContexts } from "../ir/util/merge-contexts.js";
 import { isMergePatchUpdate } from "../ir/util/merge-patch.js";
@@ -1295,7 +1300,13 @@ function renderOpenApi(
   d: DeployableIR,
   contexts: readonly EnrichedBoundedContextIR[],
 ): string {
-  const merged = mergeContexts([...contexts]);
+  // A value object or enum published by a context hosted elsewhere is on this
+  // deployable's wire too, so the document declares it beside the hosted ones.
+  const hosted = mergeContexts([...contexts]);
+  const merged = withForeignValueTypes(
+    hosted,
+    foreignValueTypes(foreignValueTypeSeeds([], contexts), sys, hosted),
+  );
   const doc: Document = {
     paths: {},
     schemas: new Map([["ProblemDetails", PROBLEM_DETAILS]]),

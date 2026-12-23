@@ -85,4 +85,42 @@ describe("Frontend Contract", () => {
       /pages\[0\]\.repositoryPlan: unclassified field/,
     );
   });
+
+  it("built for a deployable, answers a shared aggregate name with what that client reads", async () => {
+    // The unread context is declared first, so a by-name lookup over every
+    // exposed context would answer with its shape.
+    const context = (name: string, field: string) => `
+      subdomain ${name}D {
+        context ${name} has handlers {
+          aggregate Note has crud { ${field} operation pin() { } }
+        }
+      }`;
+    const { model, errors } = await parseString(
+      `system S {
+        ${context("Stock", "weight: int")}
+        ${context("Ordering", "title: string")}
+        api SalesApi has routes(of: OrderingD)
+        api StockApi has routes(of: StockD)
+        ui WebApp { page Home { route: "/" body: Heading { "h", level: 1 } } }
+        storage primary { type: postgres }
+        resource o { for: Ordering, kind: state, use: primary }
+        resource s { for: Stock, kind: state, use: primary }
+        deployable api { platform: node contexts: [Ordering] dataSources: [o] serves: SalesApi port: 8080 }
+        deployable stock { platform: node contexts: [Stock] dataSources: [s] serves: StockApi port: 8081 }
+        deployable web { platform: web design: shadcn targets: api ui: WebApp port: 3001 }
+      }`,
+      { validate: true },
+    );
+    expect(errors).toEqual([]);
+    const enriched = toLoomModel(model);
+    const { wire } = buildFrontendContract(enriched, enriched.systems[0]!, new Set(["Ordering"]));
+    const notes = wire.responses.filter((r) => r.name === "NoteResponse");
+    expect(notes.map((r) => r.fields.map((f) => f.name))).toEqual([
+      expect.arrayContaining(["title"]),
+    ]);
+    expect(notes[0]!.fields.map((f) => f.name)).not.toContain("weight");
+    expect(
+      wire.operations.filter((o) => o.aggregate === "Note" && o.opName === "pin"),
+    ).toHaveLength(1);
+  });
 });
