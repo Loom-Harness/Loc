@@ -212,6 +212,11 @@ export type PostFreezeConstruct =
    *  carried on the request and never stored (`inputOnlyCreateParams`,
    *  `src/ir/plan/input-only-create.ts`). */
   | "param:inputOnly@create"
+  /** A member named by a word only the one name rule admits: an operation,
+   *  function, `create` or enum value called by a grammar keyword or a
+   *  contract verb (`operation find()`, `enum E { import }`).  Only the live
+   *  targets are checked to spell them. */
+  | "name:keyword@member"
   /** `advance <duration>` in a `test e2e` body: the generated runtime carries
    *  the test clock, moved through a hook the reference renders
    *  (`src/ir/plan/test-clock.ts`). */
@@ -229,7 +234,11 @@ export type PostFreezeConstruct =
   /** `mask unless` on a folded projection's column: the projection's rows are
    *  redacted where they leave (`projectionRowMasks`,
    *  `src/ir/plan/mask-points.ts`). */
-  | "mask:projectionRow@projection";
+  | "mask:projectionRow@projection"
+  /** A projection `join` whose key is on an earlier join's row (`join Region as
+   *  r on c.region`), which no backend rendered before
+   *  (`src/ir/util/join-read.ts`). */
+  | "join:chained@projection";
 
 /** Every post-freeze construct, in a stable order. */
 export const POST_FREEZE_CONSTRUCTS: readonly PostFreezeConstruct[] = [
@@ -279,11 +288,13 @@ export const POST_FREEZE_CONSTRUCTS: readonly PostFreezeConstruct[] = [
   "decl:port@context",
   "key:ignoringTenant@unique",
   "param:inputOnly@create",
+  "name:keyword@member",
   "realtime:rowRuledNotice@channel",
   "default:storedEvent@replay",
   "mask:projectionRow@projection",
   "stmt:advance@e2e",
   "stmt:settle@e2e",
+  "join:chained@projection",
 ];
 
 /** Pack primitive-template ids a post-freeze primitive adds.  A frozen pack

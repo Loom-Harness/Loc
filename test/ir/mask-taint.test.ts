@@ -178,11 +178,14 @@ describe("visibility taint — read sinks", () => {
       queryHandler Known(s: string): bool {
         let k = Lookup.known(s)
         return k
-      }`,
+      }
+      queryHandler Direct(s: string): bool { return Lookup.known(s) }`,
       ),
     );
     const h = ctx.queryHandlers!.find((x) => x.name === "Known")!;
     expect(h.statements[0]).toMatchObject({ kind: "requires", readGateOf: "P" });
+    const direct = ctx.queryHandlers!.find((x) => x.name === "Direct")!;
+    expect(direct.statements[0]).toMatchObject({ kind: "requires", readGateOf: "P" });
   });
 
   it("a predicate over two masked fields requires both masks (AND)", async () => {
@@ -243,6 +246,25 @@ describe("visibility taint — write sinks", () => {
       "salary",
       "ssn",
     ]);
+  });
+
+  const gatesOf = async (members: string, op: string) =>
+    (await enriched(sys(members))).agg.operations
+      .find((o) => o.name === op)!
+      .statements.flatMap((s) => (s.kind === "requires" && s.maskWriteOf ? [s.maskWriteOf] : []));
+
+  it("a caller's value handed to a private operation that writes it is gated on the caller", async () => {
+    const inner = "private operation inner(v: string) { ssn := v }";
+    expect(await gatesOf(`${inner} operation put(v: string) { inner(v) }`, "put")).toEqual(["ssn"]);
+    expect(await gatesOf(`${inner} operation put(v: string) { inner(v) }`, "inner")).toEqual([]);
+    expect(
+      await gatesOf(
+        `${inner} private operation mid(v: string) { inner(v) }
+         operation put(v: string) { mid(v) }`,
+        "put",
+      ),
+    ).toEqual(["ssn"]);
+    expect(await gatesOf(`${inner} operation clear() { inner("") }`, "clear")).toEqual([]);
   });
 
   it("a create is not a write sink", async () => {

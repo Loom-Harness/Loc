@@ -53,7 +53,6 @@ const BLOCKS: Readonly<Record<string, BlockKeys>> = {
       ttl: "ttl",
       legacyEvery: "every",
       legacyRetain: "retain",
-      legacyKind: "kind",
       legacyTtl: "ttl",
       isolationLevel: "isolationLevel",
       readonly: "readonly",

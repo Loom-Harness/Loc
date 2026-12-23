@@ -118,9 +118,67 @@ export function validateProjections(ctx: BoundedContextIR, diags: LoomDiagnostic
     if (proj.correlationField !== undefined) validateKey(ctx, proj, diags);
     validateHandlers(ctx, proj, diags);
     validateQueryComprehension(ctx, proj, diags);
+    validateJoinKeys(ctx, proj, diags);
     validateWorkflowSource(ctx, proj, diags);
     validateProjectionSource(ctx, proj, diags);
   }
+}
+
+/** A `join <Agg> as x on <key>` loads rows by id, so the key is a stored field
+ *  (of the source or of an earlier join's row) holding an `<Agg> id`
+ *  (`loom.projection-join-key-mismatch`). */
+function validateJoinKeys(
+  ctx: BoundedContextIR,
+  proj: ProjectionIR,
+  diags: LoomDiagnostic[],
+): void {
+  for (const j of proj.query?.joins ?? []) {
+    if (!isFieldPath(j.idRef)) {
+      diags.push({
+        severity: "error",
+        code: "loom.projection-join-key-mismatch",
+        message: diagMessage("loom.projection-join-key-mismatch#shape", {
+          name: proj.name,
+          aggregate: j.aggregate,
+          alias: j.alias,
+        }),
+        source: `${ctx.name}/${proj.name}`,
+        origin: proj.origin,
+      });
+      continue;
+    }
+    const type = joinKeyType(j.idRef);
+    // Only an unresolved name carries no type, and that is reported as such.
+    if (!type) continue;
+    const key = type.kind === "optional" ? type.inner : type;
+    if (key.kind === "id" && key.targetName === j.aggregate) continue;
+    diags.push({
+      severity: "error",
+      code: "loom.projection-join-key-mismatch",
+      message: diagMessage("loom.projection-join-key-mismatch", {
+        name: proj.name,
+        aggregate: j.aggregate,
+        alias: j.alias,
+        type: typeLabel(type),
+      }),
+      source: `${ctx.name}/${proj.name}`,
+      origin: proj.origin,
+    });
+  }
+}
+
+/** True for a field reference: a name, or a member chain off one. */
+function isFieldPath(e: ExprIR): boolean {
+  if (e.kind === "paren") return isFieldPath(e.inner);
+  if (e.kind === "member") return e.receiver.kind === "this" || isFieldPath(e.receiver);
+  return e.kind === "ref";
+}
+
+/** The type of a field reference. */
+function joinKeyType(e: ExprIR): TypeIR | undefined {
+  if (e.kind === "paren") return joinKeyType(e.inner);
+  if (e.kind === "member") return e.memberType;
+  return e.kind === "ref" ? e.type : undefined;
 }
 
 /** Workflow-source query-time projection gates (the projection twin of the

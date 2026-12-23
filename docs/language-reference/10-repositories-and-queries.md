@@ -8,7 +8,7 @@ All multi-backend examples below are generated from one scratch `system` (`Catal
 
 ## Reads go through the aggregate
 
-An aggregate is read through its own name: `Order.get(id)`, `Order.all()`, `Order.getBy(code: c)`. There is no `repository` declaration to write; a `repository … for …` is refused (`loom.removed-repository`). Every concrete aggregate has the read contract, and the contract verbs (`get`, `find`, `getBy`, `findBy`, `all`, `remove`, `history`, `events`) are reserved as static names on it, so an operation or `create` cannot take one (`loom.reserved-aggregate-verb`). The aggregate is read through a second name in the context — the plural its `language` term declares, or `OrderRepository` when none is declared — so no other declaration of that context may take it: with `term Order { plural: Orders }`, a `channel Orders` or `event Orders` beside `aggregate Order` is refused (`loom.repository-name-taken`). A `test` title and a `seed` dataset name declare nothing and take no name. An abstract base is read through its subtypes, and a built-in aggregate reads the same way (`DeadLetter.all()`). Every read is one of the contract verbs (`src/util/repository-contract.ts`). Besides these and `create(…)`, an aggregate's name answers no call: `Order.getById(id)` — the generated method's name — is `loom.repo-unknown-call` in every body.
+An aggregate is read through its own name: `Order.get(id)`, `Order.all()`, `Order.getBy(code: c)`. There is no `repository` declaration to write; a `repository … for …` is refused (`loom.removed-repository`). Every concrete aggregate has the read contract, and the contract verbs (`get`, `find`, `getBy`, `findBy`, `all`, `remove`, `history`, `events`) are reserved as static names on it, so a `create` cannot take one (`loom.reserved-aggregate-verb`); an instance `operation` may, as `operation find()` (node only; a frozen backend refuses it). An abstract base is read through its subtypes, and a built-in aggregate reads the same way (`DeadLetter.all()`). Every read is one of the contract verbs (`src/util/repository-contract.ts`):
 
 | Call | Reads | Yields |
 |---|---|---|
@@ -835,7 +835,7 @@ Both may declare row fields (`name: type`), take parameters (`projection OrdersI
 
 ### Query-time — `from … select …`
 
-The per-row read: `from` names the source, `where` is a criterion position over it (the queryable subset), each `join <Agg> as <c> on <idRef>` is a **by-id follow** (the reference's identity only — an arbitrary join key is rejected), and `select` fills each declared field from the source alias and join aliases. The query itself is the source aggregate's repository (a synthesised source find carrying the `where` and the capability filters); the joins are an app-level bulk load by id after it.
+The per-row read: `from` names the source, `where` is a criterion position over it (the queryable subset), each `join <Agg> as <c> on <idRef>` is a **by-id follow** (the key is an `<Agg> id`, on the source row or on an earlier join's row, as in `join Region as r on c.region`; anything else is refused with `loom.projection-join-key-mismatch`; two joins may load the same aggregate under two aliases), and `select` fills each declared field from the source alias and join aliases. The query itself is the source aggregate's repository (a synthesised source find carrying the `where` and the capability filters); the joins are an app-level bulk load by id after it.
 
 ```ddd
 projection OrderWithCustomer {

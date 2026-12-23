@@ -138,3 +138,46 @@ describe("a join-free query projection", () => {
     expect(src).not.toContain("__j0");
   });
 });
+
+// Wiring no fixture boots: a key masked from the caller must not be followed,
+// or the chained row would tell them what the mask hides.
+describe("a join chained off a masked key", () => {
+  it("follows the key only for a caller who sees it", async () => {
+    const files = await generateSystemFiles(`
+      system MaskedKeySys {
+        user { id: guid  desk: string }
+        subdomain Sales { context Orders has handlers {
+          aggregate Region has crud { title: string }
+          aggregate Customer has crud {
+            name: string
+            region: Region id mask unless currentUser.desk == "north"
+          }
+          aggregate Order has crud { code: string  customerId: Customer id }
+          projection OrderRegion {
+            code: string
+            regionTitle: string?
+            from Order as o
+            join Customer as c on o.customerId
+            join Region as r on c.region
+            select code = o.code, regionTitle = r.title
+          }
+        }}
+        api OrdersApi has routes(of: Sales)
+        storage pg { type: postgres }
+        resource ordersState { for: Orders, kind: state, use: pg }
+        deployable d {
+          platform: node
+          contexts: [Orders]
+          dataSources: [ordersState]
+          serves: OrdersApi
+          port: 4000
+          auth: required
+        }
+      }
+    `);
+    const src = files.get([...files.keys()].find((k) => k.endsWith("host/query-projections.ts"))!)!;
+    expect(src).toContain(
+      "const __j1 = __j0 === undefined || !__j0_region_seen ? undefined : regionByC.get(__j0.region as string);",
+    );
+  });
+});

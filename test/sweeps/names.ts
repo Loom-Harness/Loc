@@ -76,6 +76,12 @@ export const NAME_SLOTS: Readonly<Record<string, Slot>> = {
       route: `route GET "/l${i}" -> C.L${i}`,
     }),
   },
+  joinAlias: {
+    shared: "aggregate H has crud { name: string } aggregate J has crud { one: H id two: H id }",
+    one: (n, i) => ({
+      body: `projection P${i} { one: string two: string from J as q8 join H as q9 on q8.one join H as ${n} on q8.two select one = q9.name, two = ${n}.name }`,
+    }),
+  },
   operationParam: {
     shared: "",
     one: (n, i) => ({
