@@ -5506,9 +5506,6 @@ system S {
     lab: "aggregate Copy { visit: Visits.Visit id unchecked }",
   }),
   "loom.tenancy-deployable-several": severalTenancies({ labHosts: ", Visits", clinicHosts: "" }),
-  "loom.tenancy-e2e-several-unsupported": severalTenancies({
-    system: 'test e2e "x" against labs { let a = api.samples.all() }',
-  }),
   "loom.tenancy-entry-duplicate": `
 system S {
   user { id: string  tenantId: string  email: string? }

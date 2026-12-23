@@ -13,18 +13,18 @@ import type {
   BoundedContextIR,
   DeclaredSystemIR,
   DeployableIR,
-  SubdomainIR,
   SystemIR,
 } from "../../types/loom-ir.js";
 import { consumedEventNames } from "../../util/channel-consumption.js";
+import { testView } from "../../util/tenancy-view.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 import { validateE2ERouteContract } from "./e2e-route-checks.js";
 import { validateE2ETest } from "./test-checks.js";
 
-export function validateSystem(sys: SystemIR, diags: LoomDiagnostic[]): void {
-  const modulesByName = new Map<string, SubdomainIR>();
-  for (const m of sys.subdomains) modulesByName.set(m.name, m);
-  for (const t of sys.e2eTests) {
+export function validateSystem(declared: DeclaredSystemIR, diags: LoomDiagnostic[]): void {
+  for (const t of declared.e2eTests) {
+    const sys = testView(declared, t);
+    const modulesByName = new Map(sys.subdomains.map((m) => [m.name, m]));
     validateE2ETest(t, sys, modulesByName, diags);
     // …and then the ROUTE-CONTRACT half: `validateE2ETest` resolves each verb
     // NAME against the model, this resolves it against the routes the same

@@ -122,9 +122,11 @@ describe("conform --suite: running the suite", () => {
 const tokens = JSON.parse(process.env.E2E_PRINCIPAL_TOKENS ?? "{}");
 const ask = async (jwt?: string) =>
   (await fetch(process.env.E2E_D_BASE!, { headers: jwt ? { authorization: "Bearer " + jwt } : {} })).text();
-it("clerk", async () => expect(await ask(tokens['{"role":"clerk"}'])).toBe("clerk"));
-it("env principal", async () => expect(await ask(process.env.E2E_BEARER_TOKEN)).toBe("role"));
-it("wrong", async () => expect(await ask(tokens['{"role":"clerk"}'])).toBe("agent"));
+it("clerk against d", async () => expect(await ask(tokens['{"role":"clerk"}'])).toBe("clerk"));
+it("env principal against d", async () => expect(await ask(process.env.E2E_BEARER_TOKEN)).toBe("role"));
+it("wrong against d", async () => expect(await ask(tokens['{"role":"clerk"}'])).toBe("agent"));
+// Another deployable's block: this server can't answer it, so it doesn't run.
+it("clerk against other", async () => expect(await ask()).toBe("other"));
 `,
     );
     const issuer = await startIssuer({ clientId: "c" });
@@ -139,9 +141,9 @@ it("wrong", async () => expect(await ask(tokens['{"role":"clerk"}'])).toBe("agen
       });
       expect(suite.error).toBeUndefined();
       expect(suite.tests.map((t) => `${t.name}:${t.verdict}`).sort()).toEqual([
-        "clerk:pass",
-        "env principal:pass",
-        "wrong:fail",
+        "clerk against d:pass",
+        "env principal against d:pass",
+        "wrong against d:fail",
       ]);
       const folded = withSuite(
         {
@@ -164,7 +166,7 @@ it("wrong", async () => expect(await ask(tokens['{"role":"clerk"}'])).toBe("agen
       );
       expect(folded.verdict).toBe("fail");
       const text = renderGateReport(folded);
-      expect(text).toContain("FAIL suite wrong");
+      expect(text).toContain("FAIL suite wrong against d");
       expect(text).toContain(`minted {"role":"clerk"}`);
     } finally {
       await issuer.stop();

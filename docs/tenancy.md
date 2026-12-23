@@ -970,8 +970,33 @@ const homeOrg = String(claims.labId ?? "");
 The IR keeps the two apart by type: the declared system (`DeclaredSystemIR`) has
 `tenancies` and no `tenancy`, and every reader of a tenant fact takes a view
 (`SystemIR`, built by `src/ir/util/tenancy-view.ts`). A frozen target refuses
-several tenancies (`loom.target-frozen-unsupported`), and so does a `test e2e`
-block (`loom.tenancy-e2e-several-unsupported`).
+several tenancies (`loom.target-frozen-unsupported`).
+
+**Tests.** A `test e2e` block runs in the tenancy of the deployable it names, so
+`in { org: … }` names a seed row of that tenancy's registry. A row of the other
+one is an unknown org (`loom.tenancy-test-org-unknown`), and a block against a
+deployable of shared contexts takes no org line
+(`loom.tenancy-test-org-no-tenancy`):
+
+```ddd
+context ClinicDirectory { aggregate Clinic … seed default raw { Clinic north { id: "…c001", name: "North" } } }
+context LabDirectory    { aggregate Lab …    seed default raw { Lab delta { id: "…ab01", name: "Delta" } } }
+test e2e "a visit" against clinics { in { org: north }  let v = api.visits.create({ patient: "Eve" }) }
+test e2e "a sample" against labs   { in { org: delta }  let s = api.samples.create({ code: "S-9" }) }
+```
+```ts
+// e2e/Health.e2e.test.ts
+it("a visit against clinics", async () => {
+  const base = ENDPOINTS.clinics;
+  __orgHeaders = { "x-org-context": "…c001" };
+it("a sample against labs", async () => {
+  const base = ENDPOINTS.labs;
+  __orgHeaders = { "x-org-context": "…ab01" };
+```
+
+`advance` and `settle` act on every backend of the system, whichever one a block
+names. `ddd conform` judges one deployable by its own tenancy's rules, and
+`--suite` runs only the blocks against that deployable.
 
 ## Founding an org — `<Registry>Founded`
 

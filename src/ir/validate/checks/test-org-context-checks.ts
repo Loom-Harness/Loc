@@ -6,10 +6,10 @@
 
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { seededOrgId } from "../../plan/tenant-source.js";
-import type { LoomModel, SystemIR, TestIR, TestStmtIR } from "../../types/loom-ir.js";
+import type { DeclaredSystemIR, LoomModel, TestIR, TestStmtIR } from "../../types/loom-ir.js";
 import { allContexts } from "../../types/loom-ir.js";
+import { testView } from "../../util/tenancy-view.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
-import { perTenancy } from "./per-tenancy.js";
 
 type OrgContext = Extract<TestStmtIR, { kind: "org-context" }>;
 
@@ -28,12 +28,13 @@ export function validateTestOrgContexts(loom: LoomModel, diags: LoomDiagnostic[]
       });
     }
   }
-  for (const sys of loom.systems) perTenancy(sys, diags, validateE2E);
+  for (const sys of loom.systems) validateE2E(sys, diags);
 }
 
-function validateE2E(sys: SystemIR, diags: LoomDiagnostic[]): void {
+function validateE2E(declared: DeclaredSystemIR, diags: LoomDiagnostic[]): void {
   const seen = new Set<string>();
-  for (const t of sys.e2eTests) {
+  for (const t of declared.e2eTests) {
+    const sys = testView(declared, t);
     const lines = orgContextsOf(t.statements);
     if (lines.length === 0) continue;
     const source = `${sys.name}/${t.name}`;
@@ -74,7 +75,11 @@ function validateE2E(sys: SystemIR, diags: LoomDiagnostic[]): void {
           severity: "error",
           code: "loom.tenancy-test-org-unknown",
           source,
-          message: diagMessage("loom.tenancy-test-org-unknown", { test: t.name, org: line.org }),
+          message: diagMessage("loom.tenancy-test-org-unknown", {
+            test: t.name,
+            org: line.org,
+            registry: sys.tenancy.registryName,
+          }),
         });
       }
     }

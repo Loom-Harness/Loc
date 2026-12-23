@@ -29,6 +29,7 @@ import type {
   SubdomainIR,
   SystemIR,
   TenancyIR,
+  TestE2EIR,
   UiIR,
 } from "../types/loom-ir.js";
 import { apiSubdomains } from "./api-scope.js";
@@ -150,6 +151,9 @@ function viewOf(sys: DeclaredSystemIR, tenancy: TenancyIR | undefined): SystemIR
   );
   const { registry: _registry, ...user } = sys.user ?? { fields: [] };
   return {
+    // `e2eTests` stay whole: one suite drives the system, and the test hooks a
+    // backend serves (`advance`, `settle`) answer to all of it.  A reader that
+    // judges a test takes `testView`.
     ...sys,
     tenancies: tenancy ? [tenancy] : [],
     tenancy,
@@ -169,7 +173,6 @@ function viewOf(sys: DeclaredSystemIR, tenancy: TenancyIR | undefined): SystemIR
     ),
     channelSources: sys.channelSources.filter((c) => channels.has(c.channelName)),
     timerSources: sys.timerSources.filter((t) => contexts.has(t.context)),
-    e2eTests: sys.e2eTests.filter((t) => deployableNames.has(t.deployableName)),
     ...(sys.adapters ? { adapters: sys.adapters.filter((a) => contexts.has(a.context)) } : {}),
   };
 }
@@ -213,6 +216,13 @@ export function deployableView(sys: DeclaredSystemIR, d: DeployableIR): SystemIR
         .join(", ")}); the validator refuses it (loom.tenancy-deployable-several)`,
     );
   return pick(sys, served[0], `deployable '${d.name}'`);
+}
+
+/** `sys` as `test e2e` block `t` sees it: as the deployable it runs against
+ *  does. */
+export function testView(sys: DeclaredSystemIR, t: Pick<TestE2EIR, "deployableName">): SystemIR {
+  const target = sys.deployables.find((d) => d.name === t.deployableName);
+  return target ? deployableView(sys, target) : tenancyViews(sys)[0]!;
 }
 
 /** `sys` as context `name` sees it. */

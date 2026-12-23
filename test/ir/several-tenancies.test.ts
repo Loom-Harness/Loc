@@ -4,6 +4,7 @@
 import { describe, expect, it } from "vitest";
 import { orglessEventNames } from "../../src/ir/plan/event-org.js";
 import { membershipRole } from "../../src/ir/plan/membership-role.js";
+import { usesSettle } from "../../src/ir/plan/test-delivery.js";
 import type { EnrichedDeclaredSystemIR } from "../../src/ir/types/loom-ir.js";
 import {
   contextView,
@@ -281,15 +282,44 @@ describe("what may not cross", () => {
     expect(said[0]!.message).toContain("'clinics' (tenancy 'Clinic') and 'labs' (tenancy 'Lab')");
   });
 
-  it("a `test e2e` block is refused, never skipped", async () => {
-    const said = await refusal(
+  it("a test's `in { org }` names a seed row of its own target's registry", async () => {
+    // Each registry seeds one row; `north` is a clinic and `delta` a lab.
+    const seeded = edit(
       edit(
         BOTH,
-        "\n}\nlanguage",
-        '\n  test e2e "x" against labs { let a = api.samples.all() }\n}\nlanguage',
+        "aggregate Clinic has crud { name: string }",
+        'aggregate Clinic has crud { name: string }\n      seed default raw { Clinic north { id: "00000000-0000-4000-8000-00000000c001", name: "North" } }',
       ),
+      "aggregate Lab has crud { name: string }",
+      'aggregate Lab has crud { name: string }\n      seed default raw { Lab delta { id: "00000000-0000-4000-8000-00000000ab01", name: "Delta" } }',
     );
-    expect(said).toContain('loom.tenancy-e2e-several-unsupported: `test e2e "x"`');
+    const against = (target: string, org: string): string =>
+      edit(
+        seeded,
+        "\n}\nlanguage",
+        `\n  test e2e "x" against ${target} { in { org: ${org} } }\n}\nlanguage`,
+      );
+    expect(await errors(against("clinics", "north"))).toEqual([]);
+    expect(await errors(against("labs", "delta"))).toEqual([]);
+    expect(await refusal(against("labs", "north"))).toContain(
+      "loom.tenancy-test-org-unknown: test 'x': `in { org: north }` names no org",
+    );
+    expect(await refusal(against("labs", "north"))).toContain("registry 'Lab' is labelled `north`");
+    expect(await refusal(against("clinics", "delta"))).toContain("loom.tenancy-test-org-unknown");
+    expect(await refusal(against("reference", "north"))).toContain(
+      "loom.tenancy-test-org-no-tenancy",
+    );
+  });
+
+  it("every view knows the tests of the whole system", async () => {
+    const sys = await system(
+      edit(BOTH, "\n}\nlanguage", '\n  test e2e "x" against labs { settle }\n}\nlanguage'),
+    );
+    const views = ["clinics", "labs", "reference"].map((n) =>
+      deployableView(sys, deployable(sys, n)),
+    );
+    // The suite settles every backend, so every backend serves the hook.
+    expect(views.map(usesSettle)).toEqual([true, true, true]);
   });
 
   it("a frozen target takes one tenancy", async () => {

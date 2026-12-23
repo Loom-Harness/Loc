@@ -6,7 +6,9 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { describe, expect, it } from "vitest";
+import { backendProbeSets } from "../../src/conformance/model.js";
 import { generateSystemFiles, generateSystemFilesFromProject } from "../_helpers/generate.js";
+import { buildLoomModel } from "../_helpers/ir.js";
 import { type Tenancy, twoTenancies } from "../_helpers/two-tenancies.js";
 
 type Options = NonNullable<Parameters<typeof twoTenancies>[1]>;
@@ -68,6 +70,34 @@ describe("a deployable of shared contexts only", () => {
     const contract = JSON.parse(files.get("contracts/reference.openapi.json")!);
     expect(contract.components.parameters).toBeUndefined();
     expect(contract["x-shared-contexts"]).toBeUndefined();
+  });
+});
+
+describe("the generated e2e suite", () => {
+  it("replays a block only on backends of its target's tenancy", async () => {
+    // The block calls no api, so nothing else narrows the replay.
+    const src = twoTenancies(["Clinic", "Lab"]).replace(
+      "\n}\nlanguage",
+      '\n  test e2e "x" against labs { settle }\n}\nlanguage',
+    );
+    const files = await generateSystemFiles(src);
+    const names = [...files.get("e2e/Health.e2e.test.ts")!.matchAll(/it\("(x against \w+)"/g)];
+    expect(names.map((m) => m[1])).toEqual(["x against labs"]);
+  });
+});
+
+describe("the conformance gate", () => {
+  it.each([
+    "Clinic",
+    "Lab",
+  ] as const)("%s: judges its deployable as in a one-tenancy system", async (tenancy) => {
+    const probes = async (names: readonly Tenancy[]) =>
+      backendProbeSets((await buildLoomModel(twoTenancies(names))).systems[0]!).find(
+        (p) => p.deployable === OWN[tenancy],
+      )!;
+    const both = await probes(["Clinic", "Lab"]);
+    expect(both.set.probes.length).toBeGreaterThan(5);
+    expect(both.set).toEqual((await probes([tenancy])).set);
   });
 });
 
