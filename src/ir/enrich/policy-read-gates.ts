@@ -168,7 +168,7 @@ export function handlerReadAggregates(
         case "variant-match":
         case "send":
         case "with-user":
-        case "with-org":
+        case "with-tenant":
           break;
         default: {
           const _exhaustive: never = n;

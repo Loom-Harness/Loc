@@ -6,32 +6,32 @@ system PyParties {
   subdomain Registry {
     context Parties has handlers {
       // TPH — the whole hierarchy in the shared `parties` table.
-      abstract aggregate Party {
+      abstract aggregate Party is optimisticallyConcurrent {
         name: string
         email: string
       }
 
-      aggregate Customer extends Party {
+      aggregate Customer extends Party is optimisticallyConcurrent {
         creditLimit: int
         operation raiseLimit(by: int) {
           creditLimit := creditLimit + by
         }
       }
 
-      aggregate Vendor extends Party {
+      aggregate Vendor extends Party is optimisticallyConcurrent {
         rating: int
       }
 
       // TPC — each concrete is its own table.
-      abstract aggregate Asset {
+      abstract aggregate Asset is optimisticallyConcurrent {
         label: string
       }
 
-      aggregate Machine extends Asset {
+      aggregate Machine extends Asset is optimisticallyConcurrent {
         serial: string
       }
 
-      aggregate Vehicle extends Asset {
+      aggregate Vehicle extends Asset is optimisticallyConcurrent {
         plate: string
       }
 

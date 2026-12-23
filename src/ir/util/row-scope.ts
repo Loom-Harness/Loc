@@ -6,12 +6,12 @@
 //
 //   - Base   — the restrictions every reader applies whoever asks: capability
 //              filters (`softDeletable`) and author `filter`s.
-//   - Floor  — the tenant boundary: `tenantOwned`'s operating-org floor, or the
+//   - Floor  — the tenant boundary: `tenantOwned`'s operating-tenant floor, or the
 //              registry's own-row self-scope.
 //   - Reach  — the caller's level: the union of the `allow <level> on X when …`
 //              arms whose `when` holds.  `local` reaches the whole floor, `own`
 //              the floor's rows the caller created, `crossTenant` every
-//              org's registry row (the registry rung `allow on <Registry>
+//              tenant's registry row (the registry rung `allow on <Registry>
 //              when …`: its arm stands without the floor), and
 //              a level rule's `where` narrows its arm to the rows the predicate
 //              admits.  With no level rule but rungs the reach is `local`; once
@@ -64,7 +64,7 @@ import { walkExprDeep } from "./walk.js";
  *  then spells `allow local on X` for everyone else. */
 const RUNG_KEEPS_LOCAL_FALLBACK = true;
 
-/** The creator column `own` compares — `auditable`'s `createdBy`. */
+/** The creator column `own` compares — `attributed`'s `createdBy`. */
 export const OWN_CREATOR_FIELD = "createdBy";
 
 const BOOL: TypeIR = { kind: "primitive", name: "bool" };

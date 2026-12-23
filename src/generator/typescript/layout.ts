@@ -76,7 +76,6 @@ export const NODE_FILES = {
   inboxPurge: "platform/inbox-purge.ts",
   auditStamp: "platform/audit-stamp.ts",
   entityHistory: "platform/audit/history.ts",
-  auditActor: "platform/audit/actor.ts",
   historyActors: "platform/audit/actors.ts",
   byIdCache: "platform/cache/by-id-cache.ts",
   libSchemas: "platform/lib/schemas.ts",

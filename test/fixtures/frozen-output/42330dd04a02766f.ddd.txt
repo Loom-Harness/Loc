@@ -2,7 +2,7 @@
 system Shop {
   subdomain Sales {
     context Orders has handlers {
-      aggregate Provider has crud { name: string }
+      aggregate Provider is optimisticallyConcurrent, has crud { name: string }
     }
   }
   api ShopApi has routes(of: Sales)

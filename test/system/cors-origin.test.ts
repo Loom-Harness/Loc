@@ -38,7 +38,7 @@ const nodeWithFrontend = `
 system Shop {
   subdomain Sales {
     context Orders has handlers {
-      aggregate Order { code: string }
+      aggregate Order is optimisticallyConcurrent { code: string }
     }
   }
   ui Web has scaffold(aggregates: [Order], api: [OrdersApi]) {

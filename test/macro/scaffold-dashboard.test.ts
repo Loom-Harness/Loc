@@ -135,7 +135,7 @@ describe("dashboard — agreement between the halves", () => {
     const handWritten = `system Shop {
   subdomain Sales {
     context Orders has handlers {
-      aggregate Order { code: string  total: money  derived display: string = code }
+      aggregate Order is optimisticallyConcurrent { code: string  total: money  derived display: string = code }
       projection OrderTotals { placed: int
         from Order as o
         select placed = count() }
@@ -162,7 +162,7 @@ language Domain { term Order { plural: Orders } term OrderTotals { plural: Order
     const both = `system Shop {
   subdomain Sales {
     context Orders has handlers, dashboard {
-      aggregate Order { code: string  derived display: string = code }
+      aggregate Order is optimisticallyConcurrent { code: string  derived display: string = code }
       projection OrderTotals { placed: int
         from Order as o
         select placed = count() }

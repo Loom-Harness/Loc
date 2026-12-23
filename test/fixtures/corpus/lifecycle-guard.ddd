@@ -42,7 +42,7 @@ system LifecycleGuard {
     permissions { manage }
 
     context Warehouse has handlers {
-      aggregate Shipment {
+      aggregate Shipment is optimisticallyConcurrent {
         reference: string
         quantity: int = 0
 
@@ -83,7 +83,7 @@ system LifecycleGuard {
         retention: ephemeral
       }
 
-      aggregate Crate audited {
+      aggregate Crate is changeAudited, optimisticallyConcurrent {
         label: string
 
         // No create guard — the ungated control.

@@ -1,9 +1,9 @@
-// `tenant:` — how a request names its org is chosen per deployable
-// (docs/tenancy.md).  A header (or path) source only NAMES the org: the caller
-// has no home org, the named org passes the org-switch gate (membership here),
-// and the tenant floor reads `organizationContext.org`, never a claim.
+// `tenant:` — how a request names its tenant is chosen per deployable
+// (docs/tenancy.md).  A header (or path) source only NAMES the tenant: the caller
+// has no home tenant, the named tenant passes the tenant-switch gate (membership here),
+// and the tenant floor reads `currentTenant`, never a claim.
 //
-// `in { org: acme }` names the registry's seed row labelled `acme`; the
+// `in { tenant: acme }` names the registry's seed row labelled `acme`; the
 // deployable's source decides how the test sends it (here the `x-tenant` header).
 system TenantSource {
   roles { admin grants [membersManage] }
@@ -14,11 +14,11 @@ system TenantSource {
     permissions { membersManage }
     sensitivity { pii }
     context People has handlers {
-      aggregate Org has crud {
+      aggregate Org is optimisticallyConcurrent, has crud {
         name: string
       }
 
-      aggregate Note is tenantOwned has crud {
+      aggregate Note is tenantOwned, optimisticallyConcurrent has crud {
         text: string
         observe onCreate { emit NoteTouched { note: id } }
       }
@@ -32,7 +32,7 @@ system TenantSource {
       }
 
       policy MemberProfileReader(): bool = currentUser.email != null
-      aggregate Member is tenantOwned { }
+      aggregate Member is tenantOwned, optimisticallyConcurrent { }
 
 
       seed default raw {
@@ -60,35 +60,35 @@ system TenantSource {
     tenant: header "x-tenant"
   }
 
-  test e2e "a member enters the org the header names" against d {
+  test e2e "a member enters the tenant the header names" against d {
     as { id: "ann", tenantId: "none" }
-    in { org: acme }
+    in { tenant: acme }
     let n = api.notes.create({ text: "hello" })
     expect(api.notes.getById(n).text).toBe("hello")
   }
 
-  test e2e "a caller who is not a member of the named org is refused" against d {
+  test e2e "a caller who is not a member of the named tenant is refused" against d {
     as { id: "ann", tenantId: "none" }
-    in { org: globex }
+    in { tenant: globex }
     expect(api.notes.create({ text: "nope" })).toThrow(403)
   }
 
-  test e2e "the org the header names is the only org the caller sees" against d {
+  test e2e "the tenant the header names is the only tenant the caller sees" against d {
     as { id: "ann", tenantId: "none" }
-    in { org: acme }
+    in { tenant: acme }
     let n = api.notes.create({ text: "mine" })
     as { id: "gil", tenantId: "none" }
-    in { org: globex }
+    in { tenant: globex }
     expect(api.notes.getById(n)).toThrow(404)
   }
 
-  test e2e "a folded row is read in the org the header names" against d {
+  test e2e "a folded row is read in the tenant the header names" against d {
     as { id: "ann", tenantId: "none" }
-    in { org: acme }
+    in { tenant: acme }
     let n = api.notes.create({ text: "folded" })
     expect(api.noteTouches.byKey(n).times).toBe(1)
     as { id: "gil", tenantId: "none" }
-    in { org: globex }
+    in { tenant: globex }
     expect(api.noteTouches.list().length).toBe(0)
     expect(api.noteTouches.byKey(n)).toThrow(404)
   }

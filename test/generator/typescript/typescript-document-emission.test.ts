@@ -127,7 +127,7 @@ describe("Hono/Drizzle document — optional single containment is null-safe", (
     system ShopSystem {
       subdomain ShopDomain {
         context Shop has handlers {
-          aggregate Cart {
+          aggregate Cart is optimisticallyConcurrent {
             note: string
             contains coupon: Coupon?
             contains items: CartLine[]

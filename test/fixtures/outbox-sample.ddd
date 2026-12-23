@@ -4,8 +4,8 @@
 // dispatcher and delivered by the relay (at-least-once) instead of the
 // inline in-process dispatch.
 context Fulfillment has handlers {
-  aggregate Order { customerId: string  status: string  total: int }
-  aggregate Shipment {
+  aggregate Order is optimisticallyConcurrent { customerId: string  status: string  total: int }
+  aggregate Shipment is optimisticallyConcurrent {
     orderRef: Order id
     status: string
     operation markTracked() { status := "Tracked" }

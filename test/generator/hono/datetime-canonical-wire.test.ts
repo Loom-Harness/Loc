@@ -31,7 +31,7 @@ const SOURCE = `
 system W {
   subdomain S {
     context C has handlers {
-      aggregate Widget has crud {
+      aggregate Widget is optimisticallyConcurrent, has crud {
         name: string
         releasedAt: datetime
         retiredAt: datetime?
@@ -223,7 +223,7 @@ describe("node datetime wire form — raw persistence rows", () => {
 system N {
   subdomain S {
     context C has handlers {
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         customerId: string
         operation place() { emit OrderPlaced { orderRef: id, label: "x" } }
       }
@@ -271,7 +271,7 @@ system O {
       error NotFound { resource: string }
       valueObject Stamp { moment: datetime }
       response Quote { at: datetime, s: Stamp, maybe: datetime? }
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         code: string
         operation clock(): datetime { return now() }
         operation quote(): Quote or NotFound {

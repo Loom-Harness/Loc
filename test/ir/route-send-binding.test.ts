@@ -117,7 +117,7 @@ describe("route binding block", () => {
       "Authorization",
       "Cookie",
       "Idempotency-Key",
-      "X-Org-Context",
+      "X-Tenant-Context",
       "x-access-reason",
     ]) {
       const msgs = await messages(

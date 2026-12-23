@@ -35,7 +35,7 @@ export const anchors: Readonly<Record<string, string>> = {
   "loom.retrieval-where-not-queryable": "10-repositories-and-queries.md#the-queryable-subset",
 
   // --- docs-root-relative (no language-reference chapter covers migrations) ---
-  "loom.unique-ignoring-invalid": "../tenancy.md#unique-keys-are-per-org",
+  "loom.unique-ignoring-invalid": "../tenancy.md#unique-keys-are-per-tenant",
   "loom.unique-tpc-not-hierarchy-wide":
     "../inheritance.md#unique-keys-on-a-tpc-base--loomunique-tpc-not-hierarchy-wide",
   "loom.repository-base-read": "10-repositories-and-queries.md#the-repository-verbs",

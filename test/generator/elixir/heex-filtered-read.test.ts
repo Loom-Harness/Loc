@@ -40,7 +40,7 @@ system HeexUnresolved {
   subdomain Core {
     context Shop {
       enum St { Draft, Live }
-      aggregate Item {
+      aggregate Item is optimisticallyConcurrent {
         name: string
         st: St
         derived display: string = name

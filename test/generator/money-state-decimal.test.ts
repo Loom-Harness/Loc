@@ -19,7 +19,7 @@ function sysFor(framework: string, design: string): string {
 system MoneyState {
   subdomain Shop {
     context Cart has handlers {
-      aggregate Item { name: string  derived display: string = name }
+      aggregate Item is optimisticallyConcurrent { name: string  derived display: string = name }
     }
   }
   api ShopApi has routes(of: Shop)

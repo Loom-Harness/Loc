@@ -35,7 +35,7 @@ system DotnetDocTenancy {
       // blob and the floor must run in-app.  `crud` gives it
       // the update/destroy command loads, which is what actually reaches the
       // write-scope seam.
-      aggregate Note is tenantOwned has crud {
+      aggregate Note is tenantOwned, optimisticallyConcurrent has crud {
         title: string
         body: string
         contains tags: Tag[]
@@ -44,13 +44,13 @@ system DotnetDocTenancy {
       }
 
       // The RELATIONAL control — identical capability + policy, real columns.
-      aggregate Ledger is tenantOwned has crud {
+      aggregate Ledger is tenantOwned, optimisticallyConcurrent has crud {
         label: string
         amount: int
       }
 
       // The tenant registry, opted into the tree.
-      aggregate Org has crud {
+      aggregate Org is optimisticallyConcurrent, has crud {
         name: string
       }
 
@@ -59,7 +59,7 @@ system DotnetDocTenancy {
       // not just on the auto `findAll`.
       criterion NotesByTitle(t: string) of Note = this.title == t
       criterion LedgersByLabel(l: string) of Ledger = this.label == l
-      // Who may found a tenant: the registry's create is the root-org create.
+      // Who may found a tenant: the registry's create is the root-tenant create.
       policy { write Org requires currentUser.role == admin }
     }
   }

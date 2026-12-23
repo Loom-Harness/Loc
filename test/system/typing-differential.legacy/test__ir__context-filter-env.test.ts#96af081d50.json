@@ -1,0 +1,5 @@
+{
+  "test/ir/context-filter-env.test.ts#96af081d50 :: ir-differs": 3,
+  "test/ir/context-filter-env.test.ts#96af081d50 :: nobody-knows": 1,
+  "test/ir/context-filter-env.test.ts#96af081d50 :: unknown{unresolved-name}": 4
+}
