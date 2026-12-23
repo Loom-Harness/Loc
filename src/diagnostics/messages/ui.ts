@@ -198,15 +198,11 @@ export const messages = {
   }) =>
     `Prop '${p.name}' of ${p.label} expects '${p.expected}' but got '${p.actual}'.${misfitBranch(p.branch)}`,
 
-  // ----------------------------------------------------------------------
   // src/language/validators/structural.ts
-  // ----------------------------------------------------------------------
   "loom.slot-out-of-position": (p: { where: unknown }) =>
     `'slot' is only valid on a component's parameter list; found on ${p.where}.`,
 
-  // ----------------------------------------------------------------------
   // src/language/validators/types.ts
-  // ----------------------------------------------------------------------
   // --- the M-T9.56 drain of `types.ts` ------------------------------------
   "loom.slot-member-access": (p: { member: unknown }) =>
     `'${p.member}' is not accessible on a slot value — slots are opaque JSX and have no addressable members.  Use a primitive- or aggregate-typed param if the body needs to read fields off this value.`,
@@ -262,9 +258,7 @@ export const messages = {
   "loom.ui-handler-statement-unknown": (p: { where: unknown }) =>
     `Unsupported statement in ${p.where}.  A handler body supports 'toast(<message expression>)' (one argument) and 'refetch(<Aggregate>[, …])'.`,
 
-  // ----------------------------------------------------------------------
   // src/ir/validate/checks/store-checks.ts
-  // ----------------------------------------------------------------------
   // Three more backend-body statement forms in a ui body, gated on exactly the
   // reasoning above.  Measured before the gate: each crashed the JS walker with
   // a bare `throw` (raw stack trace, no code) and emitted a silent
@@ -286,11 +280,9 @@ export const messages = {
     `backend operation own the \`precondition\` / \`requires\` / \`return\` — or host this ` +
     `ui on Phoenix LiveView, whose handler renderer is the one that has arms for all three.`,
 
-  // ----------------------------------------------------------------------
   // src/ir/validate/checks/ui-body-vocabulary-checks.ts — the frontend body
   // vocabulary.  The first three are modelling errors no frontend can render;
   // the fourth is the per-target table (`UI_BODY_FEATURE_RENDERERS`).
-  // ----------------------------------------------------------------------
   "loom.ui-assign-not-state": (p: {
     where: unknown;
     uiName: unknown;
@@ -367,12 +359,10 @@ export const messages = {
     `(\`operation … requires\`, which is the enforcing half anyway), or host this ui on ` +
     `Phoenix LiveView, whose page gate goes through the general HEEx expression renderer.`,
 
-  // ----------------------------------------------------------------------
   // src/ir/validate/checks/ui-framework-checks.ts — the two LiveView
   // component-HOISTING collisions (§18 emitter sentinels).  Both used to be a
   // bare `throw new Error` in `liveview-emit.ts`, raised mid-generate on a
   // `.ddd` that had just validated `0 error(s), 0 warning(s)`.
-  // ----------------------------------------------------------------------
   "loom.component-children-unsupported": (p: {
     what: unknown;
     component: unknown;
@@ -495,9 +485,7 @@ export const messages = {
     `UI-mounting deployable '${p.deployableName}': '${p.source}' references ${p.target} id, but '${p.target}' has no 'derived display' clause.  ` +
     `Add 'derived display: string = <field>' to '${p.target}' so the form's <Select> picker can label options.`,
 
-  // ----------------------------------------------------------------------
   // src/ir/validate/checks/ui-render-slot-checks.ts
-  // ----------------------------------------------------------------------
   "loom.markup-primitive-in-collection-lambda": (p: {
     op: unknown;
     primitive: unknown;
@@ -514,9 +502,7 @@ export const messages = {
     `(\`Text { rows.map(r => r.name).join(", ") }\`) — it is only the markup case that has ` +
     `nowhere to go.`,
 
-  // ----------------------------------------------------------------------
   // src/ir/validate/checks/ui-checks.ts
-  // ----------------------------------------------------------------------
   "loom.ui-projection-read-unsupported#not-ui-consumable": (p: {
     where: unknown;
     member: unknown;
@@ -529,7 +515,6 @@ export const messages = {
     `its materialized table; neither has a frontend client yet, so this would emit an ` +
     `unresolved receiver.`,
 
-  // --------------------------------------------------------------------
   // The BODY-WALKER GIVE-UP codes (M-T9.55).
   //
   // These four name the conditions under which the frontend body walker
@@ -543,7 +528,6 @@ export const messages = {
   // phase puts it in front of them.  When `generate system` grows a
   // give-up-reporting pass these become ordinary reported diagnostics with
   // no change to the emitters.
-  // --------------------------------------------------------------------
   "loom.ui-read-unresolved": (p: { aggregate: unknown; operation: unknown; known: unknown }) =>
     `reads \`${p.aggregate}.${p.operation}\`, which '${p.aggregate}' does not expose.  A page ` +
     `read names one of: \`all\` (the auto-\`findAll\`), \`byId\`, \`history\` on an audited ` +
