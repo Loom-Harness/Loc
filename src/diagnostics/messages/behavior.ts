@@ -33,6 +33,10 @@ export const segments = [
 ] as const;
 
 export const messages = {
+  "loom.handler-mask-leak": (p: { unit: unknown; via: unknown }) =>
+    `'${p.unit}' answers a value read from the \`mask unless\` field '${p.via}', which no serializer ` +
+    `redacts once it is copied out. Return the aggregate's response, hold the caller to the mask with ` +
+    `\`requires\`, or write \`exposed\` on the field to accept it.`,
   // ----------------------------------------------------------------------
   // src/language/validators/bypass-placement.ts
   // ----------------------------------------------------------------------

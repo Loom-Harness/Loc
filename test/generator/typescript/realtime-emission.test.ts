@@ -43,10 +43,11 @@ describe("realtime SSE wire — Hono (delivery: broadcast)", () => {
     const files = await generate("test/fixtures/dispatch-sample.ddd");
     const idx = files.get("host/app.ts") ?? "";
     expect(idx).toContain('import {\n  realtimeRoutes,\n  realtimeTee,\n} from "./realtime";');
-    // The fixture's reactors are listeners, durable on node: the outbox wraps
-    // the tee, and the relay re-enters through it.
+    // Only the ephemeral channel carries the fixture's events, so its
+    // reactors are at most once: the tee wraps the in-process dispatcher, with
+    // no outbox around it.
     expect(idx).toContain(
-      "events: DomainEventDispatcher = createOutboxDispatcher(db, realtimeTee(createInProcessDispatcher(db, { isolateReactorFailures: true }))),",
+      "events: DomainEventDispatcher = realtimeTee(createInProcessDispatcher(db, { isolateReactorFailures: true, raise: (self) => realtimeTee(self) })),",
     );
     expect(idx).toContain('app.route("/api/realtime", realtimeRoutes());');
   });
@@ -54,7 +55,7 @@ describe("realtime SSE wire — Hono (delivery: broadcast)", () => {
   it("a durable broadcast channel composes outbox → tee → in-process (relay included)", async () => {
     const files = await generate("test/fixtures/outbox-sample.ddd");
     expect(files.get("host/app.ts") ?? "").toContain(
-      "events: DomainEventDispatcher = createOutboxDispatcher(db, realtimeTee(createInProcessDispatcher(db, { isolateReactorFailures: true }))),",
+      "events: DomainEventDispatcher = createOutboxDispatcher(db, realtimeTee(createInProcessDispatcher(db, { isolateReactorFailures: true, raise: (self) => createOutboxDispatcher(db, realtimeTee(self)) }))),",
     );
     // The relay's inner dispatcher rides through the tee too, so relayed
     // (durable) events also reach connected SSE subscribers.
@@ -63,7 +64,7 @@ describe("realtime SSE wire — Hono (delivery: broadcast)", () => {
     // Absence: nothing on this boot reads a shared dispatcher instance.
     expect(boot).not.toContain("const inProcessEvents");
     expect(boot).toContain(
-      "const stopOutboxRelay = startOutboxRelay(db, (handle) => realtimeTee(createInProcessDispatcher(handle)));",
+      "const stopOutboxRelay = startOutboxRelay(db, (handle) => realtimeTee(createInProcessDispatcher(handle, { raise: raisedOn(handle) })));",
     );
   });
 

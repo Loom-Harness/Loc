@@ -35,6 +35,9 @@ export const ADMITTED: Readonly<Record<BoundTarget, readonly string[]>> = {
     "UpstreamFailed",
     "PortCallsOf",
     "DatabaseName",
+    // The answer door (`platform/wire.ts`) binds no model name.
+    "JSONParsed",
+    "TypedResponse",
     "SpanKind",
     "ATTR_SERVICE_NAME",
     "AdapterNotImplementedError",

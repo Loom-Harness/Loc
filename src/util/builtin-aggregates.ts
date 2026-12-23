@@ -360,6 +360,16 @@ export function runtimeTableStore(
   return store?.kind === "outbox" ? store : undefined;
 }
 
+/** Whether `agg` keeps its rows in a runtime table (a built-in over the
+ *  outbox): it derives no table of its own.  The migration builder and the
+ *  persisted-table check both ask this, so they list the same tables. */
+export function keepsRowsInRuntimeTable(agg: {
+  readonly name: string;
+  readonly builtin?: boolean;
+}): boolean {
+  return agg.builtin === true && runtimeTableStore(agg.name) !== undefined;
+}
+
 /** The built-in aggregate named `name`, if it is one. */
 export function builtinAggregate(name: string): BuiltinAggregate | undefined {
   return BUILTIN_AGGREGATES.find((b) => b.name === name);
