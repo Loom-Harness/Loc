@@ -1534,6 +1534,27 @@ system S {
     }
   }
 }`,
+  // A row read across tenants and written outside a tenant block.
+  "loom.cross-tenant-write": `
+system R {
+  user { id: string  tenantId: string }
+  subdomain S {
+    tenancy using Org
+    context C has handlers {
+      aggregate Org { name: string }
+      aggregate Job is tenantOwned {
+        code: string
+        operation close() { code := "closed" }
+      }
+      criterion ByCode(c: string) of Job = this.code == c
+      commandHandler CloseAll(c: string): int {
+        let js = Job.all(ByCode(c)) ignoring tenantOwned
+        for j in js { j.close() }
+        return 1
+      }
+    }
+  }
+}`,
   "loom.crud-hard-delete": `
 system HardDelete {
   subdomain Core { context Ledger has handlers {
