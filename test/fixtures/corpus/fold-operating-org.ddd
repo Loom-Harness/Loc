@@ -15,7 +15,7 @@ system FoldOperatingOrg {
     permissions { membersManage }
     sensitivity { pii }
     context People has handlers {
-      aggregate Org has crud {
+      aggregate Org {
         name: string
       }
 
@@ -40,10 +40,6 @@ system FoldOperatingOrg {
         Org globex { id: "00000000-0000-4000-8000-0000000000b2", name: "Globex" }
         Member { id: "00000000-0000-4000-8000-000000000001", tenantId: "00000000-0000-4000-8000-0000000000a1", user: "ann", role: "admin", name: "Ann", status: "active" }
         Member { id: "00000000-0000-4000-8000-000000000002", tenantId: "00000000-0000-4000-8000-0000000000b2", user: "ann", role: "admin", name: "Ann", status: "active" }
-      }
-
-      policy {
-        write Org requires currentUser.tenantId == "root"
       }
     }
   }
