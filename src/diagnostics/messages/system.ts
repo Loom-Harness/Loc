@@ -458,6 +458,26 @@ export const messages = {
     contextName: unknown;
   }) =>
     `${p.label}: \`index:\` targets '${p.entity}', which is not an aggregate or contained part in context '${p.contextName}'.`,
+  "loom.resource-index-no-column#storage": (p: {
+    label: unknown;
+    entity: unknown;
+    col: unknown;
+    stored: unknown;
+  }) =>
+    `${p.label}: \`index:\` references '${p.entity}.${p.col}', but '${p.entity}' is stored ${p.stored}, ` +
+    `so no table has a column to index. Remove the entry, or store it relationally.`,
+  "loom.resource-index-no-column#field": (p: { label: unknown; entity: unknown; col: unknown }) =>
+    `${p.label}: \`index:\` references '${p.entity}.${p.col}', but '${p.col}' is not one column of ` +
+    `'${p.entity}''s table: a value object is spread over a column per field, and a collection is ` +
+    `kept in a table of its own. Remove the entry, or index a scalar field.`,
+  "loom.resource-index-no-column#abstract": (p: {
+    label: unknown;
+    entity: unknown;
+    col: unknown;
+  }) =>
+    `${p.label}: \`index:\` references '${p.entity}.${p.col}', but '${p.entity}' is an abstract ` +
+    `'ownTable' base with no concrete subtype, so no table holds it. Remove the entry, or declare ` +
+    `the subtype.`,
   "loom.resource-index-unknown-column": (p: {
     label: unknown;
     entity: unknown;

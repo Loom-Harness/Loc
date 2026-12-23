@@ -95,6 +95,7 @@ import {
   ownFieldsOf,
   ownUniqueKeysOf,
   rootBaseOf,
+  storingAggregates,
   tableOwnerName,
   tpcConcretesOf,
   tphConcretesOf,
@@ -385,7 +386,10 @@ export function schemaFromModule(
     // on its EXPLICITLY-named entity's table (an aggregate root or a contained
     // part).  A spec whose entity isn't one of this aggregate's tables belongs
     // to a sibling aggregate — skipped here, applied on its own iteration.
-    applyManualIndexes(produced, [...manualIndexesOf(agg, ctxFor(agg)), ...builtinIndexesOf(agg)]);
+    applyManualIndexes(produced, [
+      ...onStoringEntities(manualIndexesOf(agg, ctxFor(agg)), ctxFor(agg).aggregates),
+      ...builtinIndexesOf(agg),
+    ]);
     tables.push(...produced);
   }
   // Persisted workflow-correlation state tables (workflow-and-applier.md A2-S2):
@@ -4228,6 +4232,19 @@ function applyManualIndexes(tables: readonly TableShape[], specs: readonly Manua
     if (table.indexes.some((i) => i.name === name)) continue;
     table.indexes.push({ name, table: table.name, columns, unique: false });
   }
+}
+
+/** A manual index moved to the entities whose tables hold its columns
+ *  (`storingAggregates`); one naming a contained part stays on the part. */
+function onStoringEntities(
+  specs: readonly ManualIndexIR[],
+  pool: readonly AggregateIR[],
+): ManualIndexIR[] {
+  return specs.flatMap((spec): ManualIndexIR[] => {
+    const agg = pool.find((a) => a.name === spec.entity);
+    if (!agg) return [spec];
+    return storingAggregates(agg, pool).map((a) => ({ ...spec, entity: a.name }));
+  });
 }
 
 /** The indexes a built-in aggregate with a table of its own declares, as the

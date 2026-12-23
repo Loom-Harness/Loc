@@ -39,6 +39,7 @@ import type {
 import { resolveDataSourceForAggregate } from "../../util/resolve-datasource.js";
 import { hasTenantOwned } from "../../util/tenant-stance.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
+import { spreadsOverColumns } from "./resource-index-column-checks.js";
 import { walkExpr } from "./shared.js";
 
 /** Aggregate-field names read as `this.<field>` anywhere in a filter
@@ -141,6 +142,9 @@ export function validateIndexSuggestions(sys: EnrichedSystemIR, diags: LoomDiagn
           if (!filterColumns.has(f.name)) continue;
           if (isBooleanField(f.type)) continue;
           if (covered.has(snake(f.name))) continue;
+          // No `index:` entry can name a field a relational table has no column
+          // for (`loom.resource-index-no-column`).
+          if (agg.savingShape !== "embedded" && spreadsOverColumns(f.type)) continue;
           if (!fieldByName.has(f.name)) continue;
           diags.push({
             severity: "warning",

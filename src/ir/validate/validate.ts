@@ -85,6 +85,7 @@ import {
 import { validateMemberRepositoryAccess } from "./checks/repo-access-checks.js";
 import { validateReservedFieldNames } from "./checks/reserved-field-name-checks.js";
 import { validateReservedSurfaces } from "./checks/reserved-surfaces.js";
+import { validateResourceIndexColumns } from "./checks/resource-index-column-checks.js";
 import { validateResourceOpPlacement } from "./checks/resource-op-positions.js";
 import { validateResourceReadGates } from "./checks/resource-read-gate-checks.js";
 import { validateResponseRecords } from "./checks/response-record-checks.js";
@@ -305,6 +306,7 @@ function validateLoomModelIn(
   validateTestDelivery(loom, diags);
   validateTestThrowShapes(loom, diags);
   validateE2ECallShapes(loom, diags);
+  validateResourceIndexColumns(loom, diags);
   for (const sys of loom.systems) {
     validateSystem(sys, diags);
     validateUnservedApis(sys, diags);
