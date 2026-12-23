@@ -128,6 +128,26 @@ A persisted trace carries enough to answer "why is `order.total`
 equal to N?": the `snapshotId` it came from (and therefore the
 formula), and the inputs that fed it.
 
+**Who can read a lineage.** No generated code reads `provenance_records`: no
+route, no frontend, and `ddd snapshot` captures the rules, never a row. Only
+someone with access to the database sees it. The lineage of the last write is
+served with the field, so a caller who may read the field reads its inputs. A
+field written from a value those callers may not read is therefore refused
+(`loom.mask-flow`): it needs the `mask unless` of every masked input, and has to
+be `internal` or `secret` itself when an input is. `exposed(…)` does not change
+this: it accepts that the computed value is seen, not what it was computed from.
+
+```ddd
+pay: int mask unless currentUser.role == hr
+band: string provenanced
+operation grade() { band := exposed(pay > 100 ? "A" : "B") }   // refused: the lineage would list `pay`
+```
+
+Compute it into a field that is not `provenanced`, or mark the field `internal`
+or `secret`. Or accept a value first and compute from that: after
+`let high = exposed(pay > 100)`, the lineage of `band := high ? "A" : "B"` lists
+`high`, the value the waiver names, and not `pay`.
+
 There is no separate `recordTrace(...)` function — the trace
 capture is inlined statement-by-statement.  See
 `src/generator/typescript/render-stmt.ts` (the `withTrace` wrapper)

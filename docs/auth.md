@@ -1536,6 +1536,11 @@ note := c.email                                  // still refused
 Around a value that carries no mask, or where nobody reads it, it accepts
 nothing and is refused (`loom.mask-exposed-nothing`).
 
+It accepts the value the expression computes, never what it was computed from.
+A `provenanced` field is served with its lineage, which lists each input, so a
+write into one is refused (`loom.mask-flow`) even under `exposed(…)`: see
+[who can read a lineage](provenance.md#generated-runtime-hono).
+
 **What a mask does not promise: that the value cannot be inferred.**  Whether a
 call is refused, and with which declared error, may depend on a masked value;
 nothing else in an answer may.  A caller who may set `price` finds a masked

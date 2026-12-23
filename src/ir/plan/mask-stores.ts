@@ -223,6 +223,60 @@ export function maskedStores(ctx: BoundedContextIR): MaskedStore[] {
   return [...out.values()];
 }
 
+// ── Lineage ──────────────────────────────────────────────────────────────────
+
+/** One served `provenanced` field whose lineage would list a value its readers
+ *  may not read. */
+export interface UnservedInput {
+  /** The body that writes it. */
+  unit: string;
+  /** `<Entity>.<field>` of the field written. */
+  target: string;
+  /** `<Entity>.<member>` of the field it reads. */
+  via: string;
+  /** `masked`: hidden from some callers, and the write accepted it with
+   *  `exposed(…)`.  `never`: an `internal` or `secret` field. */
+  hidden: "masked" | "never";
+}
+
+const neverServed = (f: FieldIR): boolean => f.access === "internal" || f.access === "secret";
+
+/** The label of a value no caller reads. */
+const NOBODY: ExprIR = { kind: "literal", lit: "bool", value: "false" };
+
+/** What hides an input of a lineage, by the reason a refusal names. */
+const HIDDEN: Record<UnservedInput["hidden"], (f: FieldIR) => ExprIR | undefined> = {
+  never: (f) => (neverServed(f) ? NOBODY : undefined),
+  masked: (f) => f.maskUnless,
+};
+
+/** Every served `provenanced` field a body of `ctx` writes from a value its
+ *  readers may not read.  Its lineage lists what the assigned expression names,
+ *  value by value, and is served with the field.  `exposed(…)` accepts that the
+ *  computed value is seen, never those: it does not change the answer here.
+ *  A masked input nothing accepts is `maskedStores`' to refuse. */
+export function unservedLineageInputs(ctx: BoundedContextIR): UnservedInput[] {
+  const out = new Map<string, UnservedInput>();
+  for (const [hidden, hides] of Object.entries(HIDDEN) as [
+    UnservedInput["hidden"],
+    (typeof HIDDEN)[UnservedInput["hidden"]],
+  ][]) {
+    const scope = maskScope(ctx, { forOthers: true, hides });
+    for (const { store, unit } of follow(ctx, scope).stores) {
+      const field = store.field === undefined ? undefined : scope.fieldOf(store.owner, store.field);
+      if (store.exit !== "field" || !field?.provenanced || neverServed(field)) continue;
+      const target = `${store.owner}.${field.name}`;
+      const listed = hidden === "never" ? [store.carried, store.named] : [store.named];
+      for (const [via, pred] of listed.flatMap((l) => [...(l ?? [])])) {
+        if (hidden === "masked" && (carries(field, pred) || store.carried.has(via))) continue;
+        const leak = { target, unit: store.at ?? unit, via, hidden };
+        out.set(JSON.stringify(leak), leak);
+      }
+    }
+  }
+  return [...out.values()];
+}
+
 // ── Migrations ───────────────────────────────────────────────────────────────
 
 /** One value a migration copies from a row into a stored field. */
