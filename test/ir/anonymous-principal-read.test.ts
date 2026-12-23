@@ -105,7 +105,7 @@ const REFUSED: [string, string, string[]][] = [
   [
     "a workflow body",
     sys(
-      "workflow W { create(n: int) requires true { let a = Art.create(name: currentUser.dept) } }",
+      "workflow W { create(n: int) requires true { send CreateArtCommand { name: currentUser.dept } } }",
     ),
     ["workflow 'W'"],
   ],
@@ -189,7 +189,7 @@ const ACCEPTED: [string, string][] = [
   [
     "a block run as a service principal",
     sys(`workflow W { create(n: int) requires true {
-      with currentUser = Janitor { let a = Art.create(name: currentUser.dept) } } }`),
+      with currentUser = Janitor { send CreateArtCommand { name: currentUser.dept } } } }`),
   ],
 ];
 

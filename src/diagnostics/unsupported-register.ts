@@ -104,19 +104,6 @@ export const UNSUPPORTED_REGISTER: readonly UnsupportedEntry[] = [
   // gap — real parity TODOs.  This is the sprint backlog.  Drains to zero.
   // -------------------------------------------------------------------------
   {
-    code: "loom.elixir-bound-mutating-call-unsupported",
-    kind: "scope",
-    site: "src/ir/validate/checks/call-result-checks.ts#validateElixirBoundMutatingCalls",
-    what:
-      "A `mutating` domain-service call bound with `let` in a workflow / handler body an " +
-      "elixir deployable emits — `let r = Transfer.run(…)`.  The other four backends render it " +
-      "as the call plus a binding and save the mutated arguments at exit or in the non-error " +
-      "arms of the `match` over it; Phoenix inlines a mutating service clause by clause, which " +
-      "computes no value to bind.  A bound aggregate op call is rendered." +
-      "  Elixir is frozen, so the limit stands with no owning work while it is.",
-    verified: false,
-  },
-  {
     code: "loom.paged-list-unsupported",
     kind: "scope",
     site: "src/ir/validate/checks/projection-backend-checks.ts#validatePagedQueryHandlerShape",
@@ -278,8 +265,19 @@ export const UNSUPPORTED_REGISTER: readonly UnsupportedEntry[] = [
       "an `exists <Agg> as … where …` query predicate over the filtered row's own aggregate (a " +
       "self-correlated EXISTS needs a second alias of the same table), or an `exists` with an " +
       "event-sourced, document/embedded or inheritance-hierarchy aggregate on either side (no " +
-      "plain relational state table to subquery or read) — on every backend alike",
+      "plain relational state table to subquery or read) — on every backend alike; and, on a " +
+      "host that cannot spell it, a reference-collection membership inside an `exists`",
     mission: "#5163",
+  },
+  {
+    code: "loom.projection-abstract-source-unsupported",
+    kind: "scope",
+    site: "src/ir/validate/checks/projection-backend-checks.ts#validateAbstractProjectionSources",
+    what:
+      "a query-time projection reading an abstract aggregate that has no polymorphic read (an " +
+      "intermediate `sharedTable` abstract, or one no concrete extends), on every backend; and a " +
+      "per-row read of, or `join` onto, any abstract base on the frozen dotnet / java / python " +
+      "backends, whose emitters have no base find",
   },
   {
     code: "loom.projection-cross-context-source-unsupported",

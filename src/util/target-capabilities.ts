@@ -208,9 +208,6 @@ export type BackendConstruct =
   | "emit:masked-value@channel-event"
   /** A unique key over a `mask unless` field. */
   | "unique:masked-field@aggregate"
-  /** `let r = <agg>.<op>(…)` / `let r = <Service>.<op>(…)` — a mutating call
-   *  whose result is bound — in a workflow or handler body. */
-  | "call:bound-mutating@entry-body"
   /** A routed workflow `create` or handler answering an expected failure
    *  (`T or E`), or a workflow `create` answering the workflow itself. */
   | "return:expected-failure@entry-point"
@@ -298,7 +295,6 @@ export const BACKEND_CONSTRUCTS: readonly BackendConstruct[] = [
   "invariant:nested-valueobject@valueobject",
   "emit:masked-value@channel-event",
   "unique:masked-field@aggregate",
-  "call:bound-mutating@entry-body",
   "return:expected-failure@entry-point",
   "stmt:match-arm-shape@body",
   "invariant:unvalidated-shape@aggregate",
@@ -530,8 +526,8 @@ const JS_FRONTEND_UI: Readonly<Record<UiConstruct, CapabilityVerdict>> = {
   "read:entity-history@body": SUPPORTED,
   "stmt:match-await-standard-op@action": SUPPORTED,
   "form:payload-array-param@workflow-form": SUPPORTED,
-  // The api module names the success payload's response type and never
-  // declares it, so the client does not compile.
+  // Only React declares the success payload's response schema in its api
+  // module; the other clients name it and do not compile.
   "return:payload-or-error@api-client": refused("feature-composition-broken"),
   ...COMMON_OWNED,
 };
@@ -714,7 +710,6 @@ const COMMON_PAIRS: Pick<
  *  value-returning method, and an entry point as one transaction, renders. */
 const METHOD_BODY_ROWS: Pick<
   Record<BackendConstruct, CapabilityVerdict>,
-  | "call:bound-mutating@entry-body"
   | "return:expected-failure@entry-point"
   | "stmt:match-arm-shape@body"
   | "invariant:unvalidated-shape@aggregate"
@@ -726,7 +721,6 @@ const METHOD_BODY_ROWS: Pick<
   | "names:python-wire-model@valueobject"
   | "names:java-library-type@aggregate"
 > = {
-  "call:bound-mutating@entry-body": SUPPORTED,
   "return:expected-failure@entry-point": SUPPORTED,
   "stmt:match-arm-shape@body": SUPPORTED,
   "invariant:unvalidated-shape@aggregate": SUPPORTED,
@@ -820,8 +814,13 @@ const JAVA_BACKEND: TargetCapabilityTable = {
 
 const REACT_UI: UiTable = {
   frameworks: ["react"],
-  // All four React packs render the menu button through their library's own menu.
-  constructs: { ...JS_FRONTEND_UI, "primitive:Dropdown@body": SUPPORTED },
+  constructs: {
+    ...JS_FRONTEND_UI,
+    // All four React packs render the menu button through their library's own menu.
+    "primitive:Dropdown@body": SUPPORTED,
+    // The api module declares the success payload's `<Name>Response` schema.
+    "return:payload-or-error@api-client": SUPPORTED,
+  },
   scopes: ["props:typescript", "forms:shared-local-scope"],
 };
 
@@ -923,9 +922,6 @@ export const TARGET_CAPABILITIES: Readonly<Record<Platform, TargetCapabilityTabl
       // The changeset casts the nested value object inline and never runs its
       // invariant.
       "invariant:nested-valueobject@valueobject": refused("feature-composition-broken"),
-      // A `mutating` domain service is inlined clause by clause, which
-      // computes no value to bind.
-      "call:bound-mutating@entry-body": owned("loom.elixir-bound-mutating-call-unsupported"),
       "return:expected-failure@entry-point": SUPPORTED,
       // An Elixir body has no early exit, guards hoist into a leading
       // `with` chain, and the success value travels bare in `{:ok, value}`.

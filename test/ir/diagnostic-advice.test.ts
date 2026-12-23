@@ -116,7 +116,9 @@ describe("a declared `find`", () => {
 
 const workflow = (decl: string) => `
   system S { subdomain D { context Ops {
-    aggregate Order has crud { ref: string  operation go() { ref := "x" } }
+    aggregate Order has crud { ref: string }
+    command GoOrderCommand { id: Order id }
+    commandHandler Go(cmd: GoOrderCommand): int { return 1 }
     payload Res { ref: string }
     error Nope { why: string }
     criterion ByRef(r: string) of Order = ref == r
@@ -138,13 +140,15 @@ describe("a workflow result type that is supported only inside a union", () => {
 describe("`if let` over a source that is no optional read", () => {
   it("lists the forms that validate, an optional binding included", async () => {
     const d = await only(
-      workflow("workflow W { create(o: Order id) { if let x = Order.get(o) { x.go() } } }"),
+      workflow(
+        "workflow W { create(o: Order id) { if let x = Order.get(o) { send GoOrderCommand { id: x.id } } } }",
+      ),
     );
     expect(d.message).toContain("a 'let' binding of one of these");
     expect(
       await diagnose(
         workflow(
-          "workflow W { create(r: string) { let c = Order.find(ByRef(r))  if let x = c { x.go() } } }",
+          "workflow W { create(r: string) { let c = Order.find(ByRef(r))  if let x = c { send GoOrderCommand { id: x.id } } } }",
         ),
       ),
     ).toEqual([]);

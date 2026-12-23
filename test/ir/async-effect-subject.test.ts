@@ -166,9 +166,15 @@ system Subj {
       code: string
       operation confirm(): Order or Rejected { code := "c" }
     }
+    command CreateOrder { code: string }
+    commandHandler CreateOrder(cmd: CreateOrder): Order id {
+      let o = Order.create(code: cmd.code)
+      return o.id
+    }
+
     workflow Settle {
       create(code: string) {
-        let o = Order.create(code: code)
+        send CreateOrder { code: code }
       }
     }
   } }

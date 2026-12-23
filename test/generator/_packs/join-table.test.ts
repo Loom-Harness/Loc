@@ -76,9 +76,9 @@ describe("reference-collection join tables (TS/Hono)", () => {
       "roster/trainer.repository.ts",
     )!;
     expect(repo).toMatch(
-      /inArray\(schema\.trainers\.id, this\.db\.select\(\{ id: schema\.trainerParty\.trainerId \}\)/,
+      /inArray\(schema\.trainers\.id, sql`\(select \$\{schema\.trainerParty\.trainerId\} from \$\{schema\.trainerParty\}/,
     );
-    expect(repo).toMatch(/where\(eq\(schema\.trainerParty\.pokemonId, pokemon\)\)/);
+    expect(repo).toMatch(/where \$\{eq\(schema\.trainerParty\.pokemonId, pokemon\)\}/);
   });
 
   it("admits this.<refColl>.contains(p) as queryable but still rejects .count", async () => {

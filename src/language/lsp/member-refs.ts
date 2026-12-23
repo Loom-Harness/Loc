@@ -27,6 +27,7 @@ import {
   isNameRef,
   isOnDecl,
   isOperation,
+  isPayloadDecl,
   isPostfixChain,
   isValueObject,
   isWorkflowCreateDecl,
@@ -62,8 +63,10 @@ export function isRenameableMember(node: AstNode): boolean {
   // / member access (`Status.Open`) the cross-reference index can't see, so —
   // like aggregate members — they rename through the member-usage path.
   if (isEnumValue(node)) return true;
-  // an event's field is read through member access and written by `emit`
-  if (node.$type === "Property" && isEventDecl(node.$container)) return true;
+  // an event's or a record's field is read through member access and written by
+  // `emit` / `send` or a literal
+  if (node.$type === "Property" && (isEventDecl(node.$container) || isPayloadDecl(node.$container)))
+    return true;
   if (!isEntityLike(node.$container)) return false;
   const t = node.$type;
   return (

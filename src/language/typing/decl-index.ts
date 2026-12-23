@@ -19,6 +19,7 @@ import {
   plural,
   snake,
 } from "../../util/naming.js";
+import { listCallName } from "../../util/openapi-ids.js";
 import { TENANT_MEMBERSHIP_CAPABILITY } from "../../util/principal.js";
 import { routeSegmentFor } from "../../util/storage-names.js";
 import { builtinDecl, builtinEnumsDeclaring } from "../builtin-libraries.js";
@@ -323,6 +324,12 @@ export class DeclIndex {
     // The rest of the import closure declares the deployable's other models.
     return own ?? this.composedIndex?.e2eHandle(slug) ?? {};
   }
+  /** The name a `.ddd` caller writes for `aggregate`'s list read, spelled in
+   *  the project's dictionary. */
+  listCall(aggregate: string): string {
+    return inLanguageOf(this.dictionary, () => listCallName(aggregate));
+  }
+
   private e2eHandles:
     | Map<string, { aggregate?: Aggregate; projection?: Projection; workflow?: Workflow }>
     | undefined;

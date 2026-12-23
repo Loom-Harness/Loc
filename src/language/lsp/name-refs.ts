@@ -2,7 +2,7 @@
 // The reference sites the cross-reference index cannot see because the source
 // spells them as plain names: macro arguments, bare names in an expression
 // (bindings, static receivers, catalogue entries), a role's grants, a
-// retrieval's sort and load paths, the keys of a `test e2e` request body and
+// retrieval's sort and load paths, the record and fields of a `send`, the keys of a `test e2e` request body and
 // its `api.<aggregate>` handle, and the `language` term that names a plural.  Rename and find-references read them here, so
 // one resolution decides both.
 // ---------------------------------------------------------------------------
@@ -32,6 +32,7 @@ import {
   isMemberSuffix,
   isNameRef,
   isObjectLit,
+  isPayloadDecl,
   isPermissionDecl,
   isPolicyReadRule,
   isPostfixChain,
@@ -40,6 +41,8 @@ import {
   isProperty,
   isRetrieval,
   isRoleDecl,
+  isSendRhs,
+  isSendTarget,
   isStringLit,
   isTestE2E,
   isUiParamBinding,
@@ -47,6 +50,7 @@ import {
   type LanguageTerm,
   type ObjectFieldInit,
   type ObjectLit,
+  type SendTarget,
 } from "../generated/ast.js";
 import { projectLanguage } from "../language-terms.js";
 import { envForNode } from "../type-system.js";
@@ -188,12 +192,21 @@ export function collectNameSites(root: AstNode, target: AstNode, newName: string
       for (const field of node.fields)
         if (event && field.name === name && memberNamed(event, name) === target)
           push(at(field, "name"));
+    } else if (isSendTarget(node)) {
+      const record = sentRecord(node);
+      if (!record) continue;
+      if (record === target) push(at(node, "record"));
+      if (isSendRhs(node.$container))
+        for (const field of node.$container.fields)
+          if (field.name === name && memberNamed(record, name) === target) push(at(field, "name"));
     } else if (isCallArg(node)) {
       const built = node.name === name && factoryReceiver(node);
       if (built && memberNamed(built, name) === target) push(at(node, "name"));
     } else if (isBuilderCall(node)) {
       const built =
-        projectDecl(node, node.type, "EntityPart") ?? projectDecl(node, node.type, "ValueObject");
+        projectDecl(node, node.type, "EntityPart") ??
+        projectDecl(node, node.type, "ValueObject") ??
+        projectDecl(node, node.type, "PayloadDecl");
       if (built === target && node.type === name) push(at(node, "type"));
       for (const entry of node.entries)
         if (built && entry.name === name && memberNamed(built, name) === target)
@@ -223,6 +236,13 @@ export function collectNameSites(root: AstNode, target: AstNode, newName: string
 
 function isCatalogueKind(kind: string): boolean {
   return kind === "Policy" || kind === "Permission" || kind === "Role";
+}
+
+/** The `command` / `query` record a `send [Ctx.]Record` names: the qualified
+ *  context's, else the one its own context sees. */
+function sentRecord(send: SendTarget): AstNode | undefined {
+  if (!send.context) return projectDecl(send, send.record, "PayloadDecl");
+  return send.context.ref?.members.find((m) => isPayloadDecl(m) && m.name === send.record);
 }
 
 /** The aggregate or value object a `<Name>.create(…)` argument builds. */
@@ -305,6 +325,7 @@ export function plainDeclarationAt(leaf: CstNode): AstNode | undefined {
   const use =
     USE_SITE_TYPES.has(node.$type) ||
     isLValue(node) ||
+    isSendTarget(node) ||
     isMacroArgRef(node) ||
     isMacroArgRefList(node);
   return use ? declarationAt(AstUtils.findRootNode(node), leaf.offset, leaf.text) : undefined;

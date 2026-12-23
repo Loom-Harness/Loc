@@ -78,6 +78,9 @@ import type {
   ReturnStmt,
   Route,
   SelfType,
+  SendRhs,
+  SendStmt,
+  SendTarget,
   SensitivityClause,
   Statement,
   TypeAtom,
@@ -2141,13 +2144,12 @@ export function eventDecl(
   return node as EventDecl & ContextMember;
 }
 
-/** `emit <Event> { <field>: <value>, … }` — raise a declared event. */
-export function emitStmt(
-  eventName: string,
+/** The `<field>: <value>` entries of an `emit` or a `send`. */
+function emitFields(
   fields: readonly { name: string; value: Expression }[],
-): EmitStmt {
-  const origin = currentOrigin();
-  const inits = fields.map((f) => {
+  origin: ReturnType<typeof currentOrigin>,
+): EmitField[] {
+  return fields.map((f) => {
     const node: EmitField = tag(
       mkAst<EmitField>({ $type: "EmitField", name: f.name, value: f.value }),
       origin,
@@ -2155,6 +2157,34 @@ export function emitStmt(
     setContainer(f.value, node, "value");
     return node;
   });
+}
+
+/** `send <Record> { <field>: <value>, … }` — send a command of the enclosing
+ *  context, whose one handler makes the change. */
+export function sendStmt(
+  record: string,
+  fields: readonly { name: string; value: Expression }[],
+): SendStmt {
+  const origin = currentOrigin();
+  const inits = emitFields(fields, origin);
+  const target: SendTarget = tag(mkAst<SendTarget>({ $type: "SendTarget", record }), origin);
+  const rhs: SendRhs = tag(mkAst<SendRhs>({ $type: "SendRhs", target, fields: inits }), origin);
+  setContainer(target, rhs, "target");
+  inits.forEach((f, i) => {
+    setContainer(f, rhs, "fields", i);
+  });
+  const node: SendStmt = tag(mkAst<SendStmt>({ $type: "SendStmt", rhs }), origin);
+  setContainer(rhs, node, "rhs");
+  return node;
+}
+
+/** `emit <Event> { <field>: <value>, … }` — raise a declared event. */
+export function emitStmt(
+  eventName: string,
+  fields: readonly { name: string; value: Expression }[],
+): EmitStmt {
+  const origin = currentOrigin();
+  const inits = emitFields(fields, origin);
   const node: EmitStmt = tag(
     mkAst<EmitStmt>({
       $type: "EmitStmt",

@@ -37,6 +37,11 @@ export type PostFreezeConstruct =
    *  `src/language/handler-return.ts`).  A `fail` that is the body's last
    *  answer renders everywhere. */
   | "stmt:earlyFail@entry"
+  /** An audited create or operation inside a loop or a branch of a command
+   *  handler that saves the aggregate at its exit: one audit row per call,
+   *  written after that save (`queuedAuditSubjects`,
+   *  `src/ir/plan/handler-audit.ts`). */
+  | "audit:nestedCall@commandHandler"
   /** `isolation(<level>)` on a command handler: the handler's transaction pins
    *  the level (`bodyIsolation`, `src/ir/plan/workflow-transaction.ts`). */
   | "clause:isolation@commandHandler"
@@ -83,10 +88,6 @@ export type PostFreezeConstruct =
    *  own schema (`src/ir/plan/history-tables.ts`), and a frozen backend maps
    *  one table per deployable. */
   | "history:multiSchema@deployable"
-  /** A plain (`end`) workflow body that reads an aggregate after it deleted
-   *  one of its rows: the read answers the deleted row as absent through the
-   *  body's own copies (`readsAfterDelete`, `src/ir/plan/workflow-own-reads.ts`). */
-  | "read:afterDelete@workflow"
   /** A call to an operation of an in-system api written as a statement in a
    *  workflow or handler body (`orders.shipOrder(id)`), its answer discarded:
    *  the typed call lowered into a `resource-call` statement. */
@@ -97,6 +98,11 @@ export type PostFreezeConstruct =
   | "read:eventStream@queryHandler"
   /** A queue's `stats()` verb (`QueueStats`, `src/util/queue-stats.ts`). */
   | "verb:stats@queue"
+  /** A command a workflow sends whose handler creates or removes a row behind
+   *  the aggregate's own `requires`: the handler, and the route it answers,
+   *  run that gate (`callGates` at the `request` door,
+   *  `src/ir/plan/gate-ladder.ts`). */
+  | "gate:lifecycle@sentHandler"
   /** An operator over the built-in `Money` (`src/util/money-algebra.ts`):
    *  the currency check, then the amount arithmetic (`moneyOpPlan`,
    *  `src/ir/plan/money-ops.ts`). */
@@ -239,18 +245,19 @@ export type PostFreezeConstruct =
 export const POST_FREEZE_CONSTRUCTS: readonly PostFreezeConstruct[] = [
   "stmt:withOrg@workflow",
   "stmt:earlyFail@entry",
+  "audit:nestedCall@commandHandler",
   "clause:isolation@commandHandler",
   "stmt:withOrg@operation",
   "read:producerPolicy@projection",
   "read:maskedSource@projection",
   "aggregate:builtin@context",
   "gate:requires@extern",
+  "gate:lifecycle@sentHandler",
   "tenant:namedSource@deployable",
   "result:declaredError@externHandler",
   "result:multiSuccess@handler",
   "result:perArmMatch@entry",
   "history:multiSchema@deployable",
-  "read:afterDelete@workflow",
   "call:bareRemoteApi@workflow",
   "read:eventStream@queryHandler",
   "verb:stats@queue",

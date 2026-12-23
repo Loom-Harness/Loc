@@ -19,6 +19,7 @@ import {
   omittableCreateInputs,
 } from "../../enrich/wire-projection.js";
 import { hasStateRow, isWorkflowSelfType, refsRead } from "../../plan/index.js";
+import { sendsIn } from "../../plan/workflow-sends.js";
 import { isStatelessWorkflow } from "../../plan/workflow-stateless.js";
 import { verbsForKind } from "../../resource-verbs.js";
 import { pagedReturn } from "../../stdlib/generics.js";
@@ -29,12 +30,14 @@ import type {
   BoundedContextIR,
   EventIR,
   ExprIR,
+  OperationIR,
   RepositoryIR,
   TypeIR,
   WorkflowIR,
   WorkflowStmtIR,
 } from "../../types/loom-ir.js";
-import { contextSaveResolver } from "../../util/domain-service-tier.js";
+import { eachContextBody } from "../../util/bodies.js";
+import { aggregateOpResolver } from "../../util/domain-service-tier.js";
 import { bodyEffects } from "../../util/effects.js";
 import { pagedListIsSingleTable, pagedRunStmt } from "../../util/paged-run.js";
 import {
@@ -509,9 +512,9 @@ export function validateHandlerCollectionLets(
         diags.push({
           severity: "error",
           code: "loom.workflow-run-unknown-retrieval",
-          message: diagMessage("loom.workflow-run-unknown-retrieval#handler", {
-            handler: h.name,
-            aggName: st.aggName,
+          message: diagMessage("loom.workflow-run-unknown-retrieval", {
+            owner: h.name,
+            repoName: st.aggName,
             retrievalName: retrievalBaseName(st.retrievalName, st),
           }),
           source: `${ctx.name}/${h.name}`,
@@ -537,6 +540,61 @@ export function validateHandlerCollectionLets(
       });
     }
   }
+}
+
+/** The statement checks a command / query handler body shares with a workflow
+ *  body (`validateWorkflowStatements`): a call on a name bound to no row, a
+ *  call of a `private` operation, a criterion of the wrong type or with the
+ *  wrong arguments, and a loop over no row list.  A handler's other mistakes
+ *  have handler checks of their own, so only these codes are kept. */
+const HANDLER_STATEMENT_CODES: ReadonlySet<string> = new Set([
+  "loom.workflow-unknown-binding",
+  "loom.workflow-foreach-unknown-binding",
+  "loom.workflow-foreach-source",
+  "loom.workflow-private-operation",
+  "loom.workflow-unknown-repository-method",
+  "loom.findall-criterion-mismatch",
+  "loom.findall-criterion-arity",
+]);
+
+export function validateHandlerStatements(ctx: BoundedContextIR, diags: LoomDiagnostic[]): void {
+  const aggsByName = new Map(ctx.aggregates.map((a) => [a.name, a] as const));
+  const reposByName = new Map(ctx.repositories.map((r) => [r.name, r] as const));
+  const eventsByName = new Map(ctx.events.map((e) => [e.name, e] as const));
+  eachContextBody(ctx, {}, (b) => {
+    if ((b.kind === "command-handler" || b.kind === "query-handler") && b.form === "workflow") {
+      const h = b.decl;
+      const kind = b.kind === "command-handler" ? "commandHandler" : "queryHandler";
+      const found: LoomDiagnostic[] = [];
+      validateWorkflowStatements(
+        ctx,
+        {
+          name: h.name,
+          owner: `${kind} '${h.name}'`,
+          origin: h.origin,
+          transactional: false,
+          params: h.params,
+        },
+        [...b.stmts],
+        found,
+        aggsByName,
+        reposByName,
+        eventsByName,
+        new Map(),
+        new Map(),
+        () => {},
+      );
+      // A loop over a read already refused above has no row list to report on.
+      const refused = diags.some(
+        (d) => d.severity === "error" && d.source === `${ctx.name}/${h.name}`,
+      );
+      for (const d of found) {
+        if (!HANDLER_STATEMENT_CODES.has(d.code ?? "")) continue;
+        if (refused && d.code === "loom.workflow-foreach-source") continue;
+        diags.push({ ...d, code: d.code });
+      }
+    }
+  });
 }
 
 /** What `Agg.create(…)` takes: the create-input fields, or, on an event-sourced
@@ -1484,7 +1542,7 @@ function validateWorkflowBody(
     const arrayBindingAgg = new Map<string, string>(); // repo-run binding -> element aggName
     validateWorkflowStatements(
       ctx,
-      wf,
+      { ...wf, owner: `workflow '${wf.name}'` },
       body,
       diags,
       aggsByName,
@@ -1505,12 +1563,15 @@ function validateWorkflowBody(
   // one level of nesting.  So a `transactional` workflow whose only effect
   // sits inside a loop drew a false `transactional-no-effect` (eval item 44).
   // Whether a body has an effect is a question about EVERY reachable
-  // statement, and about what its callees declare (a `let`-bound mutating
-  // service call writes too), so it reads the body's effects.
+  // statement, so it reads the body's effects.
   if (!mutated) {
-    const resolver = contextSaveResolver(ctx);
-    mutated = workflowBodies(wf).some((statements) =>
-      bodyEffects({ statements, savesAtExit: [] }, resolver).some((e) => WRITE_EFFECTS.has(e.kind)),
+    const resolveAggOp = aggregateOpResolver(ctx);
+    mutated = workflowBodies(wf).some(
+      (statements) =>
+        sendsIn(statements).length > 0 ||
+        bodyEffects({ statements, savesAtExit: [] }, resolveAggOp).some((e) =>
+          WRITE_EFFECTS.has(e.kind),
+        ),
     );
   }
 
@@ -1587,6 +1648,8 @@ function validateWorkflowStatements(
   ctx: BoundedContextIR,
   wf: {
     name: string;
+    /** The body's owner as a message names it: `workflow 'Place'`. */
+    owner: string;
     origin?: import("../../types/origin.js").OriginRef;
     transactional: boolean;
     eventSourced?: boolean;
@@ -1622,7 +1685,7 @@ function validateWorkflowStatements(
         severity: "error",
         code: "loom.workflow-create-unknown-aggregate",
         message: diagMessage("loom.workflow-create-unknown-aggregate", {
-          name: wf.name,
+          owner: wf.owner,
           aggName: st.aggName,
         }),
         source: `${ctx.name}/${wf.name}`,
@@ -1662,7 +1725,7 @@ function validateWorkflowStatements(
         severity: "error",
         code: "loom.workflow-run-unknown-repository",
         message: diagMessage("loom.workflow-run-unknown-repository#workflow-a-criterion-query", {
-          name: wf.name,
+          owner: wf.owner,
           repoName,
         }),
         source: `${ctx.name}/${wf.name}`,
@@ -1681,7 +1744,7 @@ function validateWorkflowStatements(
         severity: "error",
         code: "loom.findall-criterion-mismatch",
         message: diagMessage("loom.findall-criterion-mismatch", {
-          name: wf.name,
+          owner: wf.owner,
           critName,
           candidate: candidate || "bool",
           repoName,
@@ -1697,7 +1760,7 @@ function validateWorkflowStatements(
         severity: "error",
         code: "loom.findall-criterion-arity",
         message: diagMessage("loom.findall-criterion-arity", {
-          name: wf.name,
+          owner: wf.owner,
           critName,
           length: crit.params.length,
           repoName,
@@ -1708,6 +1771,23 @@ function validateWorkflowStatements(
       });
       return false;
     }
+    return true;
+  };
+  /** Refuse a call of a `private` operation: only the aggregate's own bodies
+   *  call one.  Returns whether it did. */
+  const refusePrivate = (aggName: string, op: OperationIR | undefined): boolean => {
+    if (op?.visibility !== "private") return false;
+    diags.push({
+      severity: "error",
+      code: "loom.workflow-private-operation",
+      message: diagMessage("loom.workflow-private-operation", {
+        owner: wf.owner,
+        aggName,
+        opName: op.name,
+      }),
+      source: `${ctx.name}/${wf.name}`,
+      origin: wf.origin,
+    });
     return true;
   };
   /** The shallow op-call check for a NESTED body — a `for-each` body or an
@@ -1764,6 +1844,11 @@ function validateWorkflowStatements(
       switch (inner.kind) {
         case "op-call":
           markMutated();
+          {
+            const agg = bindingAgg.get(inner.target);
+            const op = agg && aggsByName.get(agg)?.operations.find((o) => o.name === inner.op);
+            if (agg && op && refusePrivate(agg, op)) break;
+          }
           // A binding poisoned by a cross-context repository read is already
           // reported at its `let` — see the top-level op-call arm.
           if (
@@ -1778,7 +1863,7 @@ function validateWorkflowStatements(
                 code: "loom.workflow-foreach-unknown-binding",
                 message: diagMessage(
                   "loom.workflow-foreach-unknown-binding#workflow-in-if-references",
-                  { name: wf.name, target: inner.target, op: inner.op },
+                  { owner: wf.owner, target: inner.target, op: inner.op },
                 ),
                 source: `${ctx.name}/${wf.name}`,
                 origin: wf.origin,
@@ -1791,7 +1876,7 @@ function validateWorkflowStatements(
                 code: "loom.workflow-foreach-unknown-binding",
                 message: diagMessage(
                   "loom.workflow-foreach-unknown-binding#workflow-in-with-references",
-                  { name: wf.name, target: inner.target, op: inner.op },
+                  { owner: wf.owner, target: inner.target, op: inner.op },
                 ),
                 source: `${ctx.name}/${wf.name}`,
                 origin: wf.origin,
@@ -1804,7 +1889,7 @@ function validateWorkflowStatements(
                 code: "loom.workflow-foreach-unknown-binding",
                 message: diagMessage(
                   "loom.workflow-foreach-unknown-binding#workflow-in-match-references",
-                  { name: wf.name, var: loopVar, target: inner.target, op: inner.op },
+                  { owner: wf.owner, var: loopVar, target: inner.target, op: inner.op },
                 ),
                 source: `${ctx.name}/${wf.name}`,
                 origin: wf.origin,
@@ -1818,11 +1903,11 @@ function validateWorkflowStatements(
                 nesting === "for"
                   ? diagMessage(
                       "loom.workflow-foreach-unknown-binding#workflow-in-for-references",
-                      { name: wf.name, var: loopVar, target: inner.target, op: inner.op },
+                      { owner: wf.owner, var: loopVar, target: inner.target, op: inner.op },
                     )
                   : diagMessage(
                       "loom.workflow-foreach-unknown-binding#workflow-in-if-let-references",
-                      { name: wf.name, var: loopVar, target: inner.target, op: inner.op },
+                      { owner: wf.owner, var: loopVar, target: inner.target, op: inner.op },
                     ),
               source: `${ctx.name}/${wf.name}`,
               origin: wf.origin,
@@ -1861,7 +1946,7 @@ function validateWorkflowStatements(
             diags.push({
               severity: "error",
               code: "loom.workflow-unrecognised-statement",
-              message: diagMessage("loom.workflow-unrecognised-statement", { name: wf.name }),
+              message: diagMessage("loom.workflow-unrecognised-statement", { owner: wf.owner }),
               source: `${ctx.name}/${wf.name}`,
               origin: wf.origin,
             });
@@ -1920,7 +2005,7 @@ function validateWorkflowStatements(
             severity: "error",
             code: "loom.workflow-emit-unknown-event",
             message: diagMessage("loom.workflow-emit-unknown-event", {
-              name: wf.name,
+              owner: wf.owner,
               eventName: st.eventName,
             }),
             source: `${ctx.name}/${wf.name}`,
@@ -1936,7 +2021,7 @@ function validateWorkflowStatements(
               severity: "error",
               code: "loom.workflow-emit-missing-field",
               message: diagMessage("loom.workflow-emit-missing-field", {
-                name: wf.name,
+                owner: wf.owner,
                 evName: ev.name,
                 f,
               }),
@@ -1951,7 +2036,7 @@ function validateWorkflowStatements(
               severity: "error",
               code: "loom.workflow-emit-unknown-field",
               message: diagMessage("loom.workflow-emit-unknown-field", {
-                name: wf.name,
+                owner: wf.owner,
                 evName: ev.name,
                 f,
                 suggestion: nearestName(f, declared),
@@ -1978,13 +2063,16 @@ function validateWorkflowStatements(
             severity: "error",
             code: "loom.workflow-unknown-repository",
             message: diagMessage("loom.workflow-unknown-repository", {
-              name: wf.name,
+              owner: wf.owner,
               repoName: st.repoName,
               method: st.method,
             }),
             source: `${ctx.name}/${wf.name}`,
             origin: wf.origin,
           });
+          // Reported here, once: a call on the row it would have bound is not
+          // a second mistake.
+          optionalBindings.add(st.name);
           break;
         }
         // A criterion read resolves its criterion, not a method.
@@ -2007,7 +2095,7 @@ function validateWorkflowStatements(
             severity: "error",
             code: "loom.workflow-unknown-repository-method",
             message: diagMessage("loom.workflow-unknown-repository-method", {
-              name: wf.name,
+              owner: wf.owner,
               repoName: st.repoName,
               method: st.method,
               suggestion: nearestName(st.method, READ_VERBS),
@@ -2025,7 +2113,7 @@ function validateWorkflowStatements(
             severity: "error",
             code: "loom.workflow-load-array-unsupported",
             message: diagMessage("loom.workflow-load-array-unsupported", {
-              name: wf.name,
+              owner: wf.owner,
               aggName: st.aggName,
             }),
             source: `${ctx.name}/${wf.name}`,
@@ -2057,7 +2145,7 @@ function validateWorkflowStatements(
               code: "loom.workflow-run-unknown-repository",
               message: diagMessage(
                 "loom.workflow-run-unknown-repository#workflow-a-criterion-query",
-                { name: wf.name, repoName: st.repoName },
+                { owner: wf.owner, repoName: st.repoName },
               ),
               source: `${ctx.name}/${wf.name}`,
               origin: wf.origin,
@@ -2074,7 +2162,7 @@ function validateWorkflowStatements(
               severity: "error",
               code: "loom.findall-criterion-mismatch",
               message: diagMessage("loom.findall-criterion-mismatch", {
-                name: wf.name,
+                owner: wf.owner,
                 critName,
                 candidate: candidate || "bool",
                 repoName: st.repoName,
@@ -2090,7 +2178,7 @@ function validateWorkflowStatements(
               severity: "error",
               code: "loom.findall-criterion-arity",
               message: diagMessage("loom.findall-criterion-arity", {
-                name: wf.name,
+                owner: wf.owner,
                 critName,
                 length: crit.params.length,
                 repoName: st.repoName,
@@ -2106,7 +2194,7 @@ function validateWorkflowStatements(
               severity: "warning",
               code: "loom.findall-no-page",
               message: diagMessage("loom.findall-no-page", {
-                name: wf.name,
+                owner: wf.owner,
                 critName,
                 repoName: st.repoName,
               }),
@@ -2125,7 +2213,7 @@ function validateWorkflowStatements(
             severity: "error",
             code: "loom.workflow-run-unknown-repository",
             message: diagMessage("loom.workflow-run-unknown-repository#workflow-run-references", {
-              name: wf.name,
+              owner: wf.owner,
               repoName: st.repoName,
             }),
             source: `${ctx.name}/${wf.name}`,
@@ -2139,7 +2227,7 @@ function validateWorkflowStatements(
             severity: "error",
             code: "loom.workflow-run-unknown-retrieval",
             message: diagMessage("loom.workflow-run-unknown-retrieval", {
-              name: wf.name,
+              owner: wf.owner,
               repoName: st.repoName,
               retrievalName: retrievalBaseName(st.retrievalName, st),
             }),
@@ -2154,7 +2242,7 @@ function validateWorkflowStatements(
             severity: "error",
             code: "loom.workflow-run-retrieval-mismatch",
             message: diagMessage("loom.workflow-run-retrieval-mismatch", {
-              name: wf.name,
+              owner: wf.owner,
               retrievalName: retrievalBaseName(st.retrievalName, st),
               target,
               repoName: st.repoName,
@@ -2184,7 +2272,7 @@ function validateWorkflowStatements(
           diags.push({
             severity: "error",
             code: "loom.workflow-foreach-source",
-            message: diagMessage("loom.workflow-foreach-source", { name: wf.name, var: st.var }),
+            message: diagMessage("loom.workflow-foreach-source", { owner: wf.owner, var: st.var }),
             source: `${ctx.name}/${wf.name}`,
             origin: wf.origin,
           });
@@ -2204,7 +2292,7 @@ function validateWorkflowStatements(
           diags.push({
             severity: "error",
             code: "loom.iflet-bad-source",
-            message: diagMessage("loom.iflet-bad-source", { name: wf.name, var: st.var }),
+            message: diagMessage("loom.iflet-bad-source", { owner: wf.owner, var: st.var }),
             source: `${ctx.name}/${wf.name}`,
             origin: wf.origin,
           });
@@ -2295,7 +2383,7 @@ function validateWorkflowStatements(
             severity: "error",
             code: "loom.workflow-unknown-binding",
             message: diagMessage("loom.workflow-unknown-binding", {
-              name: wf.name,
+              owner: wf.owner,
               target: st.target,
               op: st.op,
             }),
@@ -2312,7 +2400,7 @@ function validateWorkflowStatements(
             severity: "error",
             code: "loom.workflow-unknown-operation",
             message: diagMessage("loom.workflow-unknown-operation", {
-              name: wf.name,
+              owner: wf.owner,
               aggName,
               op: st.op,
               suggestion: nearestName(
@@ -2325,20 +2413,7 @@ function validateWorkflowStatements(
           });
           break;
         }
-        if (op.visibility === "private") {
-          diags.push({
-            severity: "error",
-            code: "loom.workflow-private-operation",
-            message: diagMessage("loom.workflow-private-operation", {
-              name: wf.name,
-              aggName,
-              opName: op.name,
-            }),
-            source: `${ctx.name}/${wf.name}`,
-            origin: wf.origin,
-          });
-          break;
-        }
+        if (refusePrivate(aggName, op)) break;
         // (No restriction on extern ops — workflows can call
         // parameterless and parameterized externs alike.  The
         // emission paths construct the wire-typed request from the
@@ -2369,7 +2444,7 @@ function validateWorkflowStatements(
             severity: "error",
             code: "loom.workflow-eventsourced-assign",
             message: diagMessage("loom.workflow-eventsourced-assign", {
-              name: wf.name,
+              owner: wf.owner,
               segments: st.target.segments.join("."),
             }),
             source: `${ctx.name}/${wf.name}`,
@@ -2383,7 +2458,7 @@ function validateWorkflowStatements(
           diags.push({
             severity: "error",
             code: "loom.workflow-unrecognised-statement",
-            message: diagMessage("loom.workflow-unrecognised-statement", { name: wf.name }),
+            message: diagMessage("loom.workflow-unrecognised-statement", { owner: wf.owner }),
             source: `${ctx.name}/${wf.name}`,
             origin: wf.origin,
           });
@@ -2396,17 +2471,8 @@ function validateWorkflowStatements(
         checkResourceOpExpr(st.call, ctx, wf, diags);
         break;
       case "domain-service-call":
-        // Wave 2 packet 2.3 (M-T6.50 class): this switch had no arm for
-        // `domain-service-call` at all, so it was silently skipped by every
-        // check below — including `mutated` (correctly: a `domainService` is
-        // always non-mutating, so a call alone never satisfies a
-        // `transactional` workflow's effect requirement). Unlike `op-call` /
-        // `repo-let`, the `Svc.op(...)` reference itself is resolved through
-        // Langium's cross-reference linker at phase ③ (scope/link) — an
-        // unknown service or operation never reaches a lowered
-        // `domain-service-call` in the first place, so there is no
-        // service/op-existence check to add here; this arm exists so the
-        // switch is provably exhaustive instead of accidentally total.
+        // A service changes nothing, so the call is no effect; `Svc.op(...)`
+        // itself is resolved at linking, so there is no existence check.
         break;
       case "not-found":
       case "fail":

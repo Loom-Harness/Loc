@@ -50,14 +50,24 @@ const MODEL = `system Shop {
       criterion Titled of Item = title != ""
       retrieval ItemsByTitle of Item { where Titled  sort: [title asc, price.amount desc] }
       domainService Pricing { operation quote(base: int): int { return base * 2 } }
+      command IssueReceipt { note: string }
+      commandHandler Issuing(cmd: IssueReceipt): Receipt id {
+        let r = Receipt.create(note: cmd.note, total: Pricing.quote(1))
+        return r.id
+      }
+      command TouchAll { by: string }
+      commandHandler Touching(cmd: TouchAll): int {
+        let items = Item.all(ItemsByTitle)
+        for it in items { it.touch() }
+        return 1
+      }
       workflow Issue {
         receipt: Receipt id
         create(n: string) {
-          let r = Receipt.create(note: n, total: Pricing.quote(1))
-          let again = Receipt.get(r.id)
-          let items = Item.all(ItemsByTitle)
-          for it in items { it.touch() }
-          emit ReceiptIssued { receipt: r.id, total: again.total }
+          let made: Receipt id = send IssueReceipt { note: n }
+          send TouchAll { by: n }
+          let again = Receipt.get(made)
+          emit ReceiptIssued { receipt: made, total: again.total }
         }
         on(e: ReceiptIssued) by e.receipt { let z = Receipt.get(e.receipt) }
       }
@@ -166,7 +176,7 @@ describe("rename — from a use site", () => {
     ["a domain service operation", "Pricing.quote(1)", "quote", "price"],
     ["a sort path", "sort: [title asc", "title", "name", "sort:"],
     ["a create-body key", "api.items.create({ title:", "title", "name", "{ title"],
-    ["a create call argument", "Receipt.create(note: n", "note", "memo", "(note"],
+    ["a create call argument", "Receipt.create(note: cmd", "note", "memo", "(note"],
     ["a construction key", "Line { qty: qty }", "qty", "count", "{ qty"],
     ["a macro argument", "routes(of: Core)", "Core", "Kernel"],
     ["a macro argument naming an api", "api: [SalesApi]", "SalesApi", "ShopApi", "["],

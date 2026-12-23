@@ -17,7 +17,7 @@ system S {
     workflow fire {
       create(code: string) {
         ${call}
-        let s = Shipment.create(orderCode: code)
+        send CreateShipmentCommand { orderCode: code }
       }
     }
   } }

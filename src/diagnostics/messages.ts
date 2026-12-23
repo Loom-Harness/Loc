@@ -50,6 +50,7 @@ import * as e2e from "./messages/e2e.js";
 import * as eventing from "./messages/eventing.js";
 import * as frontends from "./messages/frontends.js";
 import * as hosted from "./messages/hosted.js";
+import * as intrinsics from "./messages/intrinsics.js";
 import * as lifecycle from "./messages/lifecycle.js";
 import * as mask from "./messages/mask.js";
 import * as migration from "./messages/migration.js";
@@ -107,6 +108,7 @@ export const MESSAGE_FAMILIES = {
   system,
   backends,
   frontends,
+  intrinsics,
   ui,
   page,
   testing,
@@ -143,6 +145,7 @@ export const DIAGNOSTIC_MESSAGES = {
   ...system.messages,
   ...backends.messages,
   ...frontends.messages,
+  ...intrinsics.messages,
   ...ui.messages,
   ...page.messages,
   ...testing.messages,

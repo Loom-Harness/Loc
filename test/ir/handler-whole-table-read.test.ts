@@ -69,6 +69,7 @@ async function errors(body: string, itemClauses = "") {
         operation bump() { qty := qty + 1 } }
       criterion Big(n: int) of Item = this.qty > n
       criterion Every of Item = true
+      event Seen { sku: string }
       ${body}
     }
 `);
@@ -80,8 +81,8 @@ async function errors(body: string, itemClauses = "") {
 
 describe("a loop over a bare list read: one error, and its advice validates", () => {
   it.each([
-    ["inline", "for x in Item.all() { x.bump() }"],
-    ["let-bound", "let xs = Item.all()  for x in xs { x.bump() }"],
+    ["inline", "for x in Item.all() { emit Seen { sku: x.sku } }"],
+    ["let-bound", "let xs = Item.all()  for x in xs { emit Seen { sku: x.sku } }"],
   ])("refuses the %s form once, naming the read as the author writes it", async (_label, body) => {
     const found = await errors(`workflow W { create(n: int) { ${body} } }`);
     expect(found.map((d) => d.code)).toEqual([CODE]);
@@ -91,9 +92,15 @@ describe("a loop over a bare list read: one error, and its advice validates", ()
   });
 
   it.each([
-    ["a criterion read after `for x in`", "for x in Item.all(Big(n)) { x.bump() }"],
-    ["the same read bound first", "let xs = Item.all(Big(n))  for x in xs { x.bump() }"],
-    ["every row through a `true` criterion", "for x in Item.all(Every) { x.bump() }"],
+    ["a criterion read after `for x in`", "for x in Item.all(Big(n)) { emit Seen { sku: x.sku } }"],
+    [
+      "the same read bound first",
+      "let xs = Item.all(Big(n))  for x in xs { emit Seen { sku: x.sku } }",
+    ],
+    [
+      "every row through a `true` criterion",
+      "for x in Item.all(Every) { emit Seen { sku: x.sku } }",
+    ],
   ])("accepts the advised form: %s", async (_label, body) => {
     expect(await errors(`workflow W { create(n: int) { ${body} } }`)).toEqual([]);
   });

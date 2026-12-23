@@ -62,11 +62,11 @@ export const anchors: Readonly<Record<string, string>> = {
   "loom.throw-kind-integration-unsupported": "18-testing.md#tothrow--the-throw-assertion",
   "loom.extern-component-has-body": "21-externs.md#extern-component",
   "loom.extern-function-shadows-stdlib": "21-externs.md#extern-function",
-  "loom.domain-service-gated-operation":
-    "23-domain-services-and-seeds.md#the-no-infra-contract-phase-⑦-ir-validator",
   "loom.domain-service-no-principal":
     "23-domain-services-and-seeds.md#the-no-infra-contract-phase-⑦-ir-validator",
   "loom.domain-service-no-emit":
+    "23-domain-services-and-seeds.md#the-no-infra-contract-phase-⑦-ir-validator",
+  "loom.domain-service-changes-aggregate":
     "23-domain-services-and-seeds.md#the-no-infra-contract-phase-⑦-ir-validator",
   "loom.domain-service-no-mutation":
     "23-domain-services-and-seeds.md#the-no-infra-contract-phase-⑦-ir-validator",

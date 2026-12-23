@@ -31,6 +31,9 @@ export { PACK_FAMILY_FACTS, type PackFamilyFacts } from "../util/builtin-formats
  *  says it carries one. */
 export type RealtimeCredentialShape = "session-cookie" | "cookie-web-bearer-native";
 
+/** A position a predicate is compiled into a query at. */
+export type QuerySite = "find" | "rowFilter" | "retrieval";
+
 /** One platform's facts. */
 export interface TargetFacts {
   /** The ui framework a deployable on this platform renders a bound ui in when
@@ -55,6 +58,13 @@ export interface TargetFacts {
   readonly realtimeCredential?: RealtimeCredentialShape;
   /** Implements the shared-table (TPH) inheritance layout. */
   readonly sharedTableInheritance: boolean;
+  /** Cannot spell `this.<refColl>.contains(x)` in a row filter or write scope
+   *  over relational rows: the renderer there reads the unmapped collection
+   *  (or has no membership arm). */
+  readonly noRefMembershipRowFilter?: boolean;
+  /** The query positions where it cannot spell that membership inside an
+   *  `exists` quantifier. */
+  readonly noRefMembershipUnderExists?: readonly QuerySite[];
   /** Runs a domain unit test against a pure domain core rather than the
    *  domain object, so an operation's invariants are checked through the
    *  changeset at the one point the operation ends
@@ -149,9 +159,19 @@ export const TARGET_FACTS: Readonly<Record<Platform, TargetFacts>> = {
   // The reference backend.
   node: { ...NO_UI_BACKEND, durableListeners: true, frozen: false },
   // Embeds an SPA when the deployable binds a ui, like the other hosts.
-  python: { ...NO_UI_BACKEND, rendersUiOnlyWhenBound: true, carriesDesign: true, frozen: true },
-  dotnet: SPA_HOST_BACKEND,
-  java: SPA_HOST_BACKEND,
+  python: {
+    ...NO_UI_BACKEND,
+    rendersUiOnlyWhenBound: true,
+    carriesDesign: true,
+    frozen: true,
+    // SQLAlchemy correlates the join-table subquery with the quantified row
+    // only, so it joins the filtered table a second time and matches any row.
+    noRefMembershipUnderExists: ["find", "rowFilter", "retrieval"],
+  },
+  // EF Core's query filter reads the ignored collection property; Java's
+  // static `@SQLRestriction` has no membership arm.
+  dotnet: { ...SPA_HOST_BACKEND, noRefMembershipRowFilter: true },
+  java: { ...SPA_HOST_BACKEND, noRefMembershipRowFilter: true },
   elixir: {
     // LiveView renders server-side; an embedded SPA picks its own pack.
     defaultUiFramework: "phoenixLiveView",
@@ -161,6 +181,10 @@ export const TARGET_FACTS: Readonly<Record<Platform, TargetFacts>> = {
     servesRealtime: true,
     sharedTableInheritance: true,
     unitTestPureCore: true,
+    noRefMembershipRowFilter: true,
+    // A find renders the in-memory test inside the Ecto query; a retrieval
+    // renders a subquery.
+    noRefMembershipUnderExists: ["find"],
     // The app warms the issuer's JWKS before its Endpoint starts, so boot
     // waits on the IdP's own boot and realm import.
     oidcStartGraceSeconds: 60,
