@@ -156,6 +156,267 @@
     },
     {
       "seq": 12,
+      "method": "POST",
+      "path": "/api/orders/{id}/update",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 13,
+      "method": "GET",
+      "path": "/api/projections/order_card",
+      "status": 200,
+      "body": [
+        {
+          "buyerName": "Ada",
+          "code": "O-1",
+          "sellerName": "Cy",
+          "sellerRegion": null
+        },
+        {
+          "buyerName": "Ben",
+          "code": "O-2",
+          "sellerName": "Ada",
+          "sellerRegion": "North"
+        },
+        {
+          "buyerName": "Ada",
+          "code": "O-3",
+          "sellerName": "Cy",
+          "sellerRegion": null
+        },
+        {
+          "buyerName": "Cy",
+          "code": "O-4",
+          "sellerName": null,
+          "sellerRegion": null
+        }
+      ]
+    },
+    {
+      "seq": 14,
+      "method": "POST",
+      "path": "/api/regions/{id}/update",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 15,
+      "method": "GET",
+      "path": "/api/projections/order_card",
+      "status": 200,
+      "body": [
+        {
+          "buyerName": "Ada",
+          "code": "O-1",
+          "sellerName": "Cy",
+          "sellerRegion": null
+        },
+        {
+          "buyerName": "Ben",
+          "code": "O-2",
+          "sellerName": "Ada",
+          "sellerRegion": "Far North"
+        },
+        {
+          "buyerName": "Ada",
+          "code": "O-3",
+          "sellerName": "Cy",
+          "sellerRegion": null
+        },
+        {
+          "buyerName": "Cy",
+          "code": "O-4",
+          "sellerName": null,
+          "sellerRegion": null
+        }
+      ]
+    },
+    {
+      "seq": 16,
+      "method": "GET",
+      "path": "/api/orders/{id}",
+      "status": 200,
+      "body": {
+        "buyer": "<uuid>",
+        "code": "O-2",
+        "id": "<volatile:key>",
+        "rowVersion": 1,
+        "seller": "<uuid>"
+      }
+    },
+    {
+      "seq": 17,
+      "method": "GET",
+      "path": "/api/persons/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "name": "Ada",
+        "region": "<uuid>",
+        "rowVersion": 1
+      }
+    },
+    {
+      "seq": 18,
+      "method": "GET",
+      "path": "/api/regions/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "rowVersion": 1,
+        "title": "South"
+      }
+    },
+    {
+      "seq": 19,
+      "method": "GET",
+      "path": "/api/orders",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "buyer": "<uuid>",
+            "code": "O-1",
+            "id": "<volatile:key>",
+            "rowVersion": 2,
+            "seller": "<uuid>"
+          },
+          {
+            "buyer": "<uuid>",
+            "code": "O-2",
+            "id": "<volatile:key>",
+            "rowVersion": 1,
+            "seller": "<uuid>"
+          },
+          {
+            "buyer": "<uuid>",
+            "code": "O-3",
+            "id": "<volatile:key>",
+            "rowVersion": 1,
+            "seller": "<uuid>"
+          },
+          {
+            "buyer": "<uuid>",
+            "code": "O-4",
+            "id": "<volatile:key>",
+            "rowVersion": 1,
+            "seller": null
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 4,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 20,
+      "method": "GET",
+      "path": "/api/persons",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "id": "<volatile:key>",
+            "name": "Ada",
+            "region": "<uuid>",
+            "rowVersion": 1
+          },
+          {
+            "id": "<volatile:key>",
+            "name": "Ben",
+            "region": "<uuid>",
+            "rowVersion": 2
+          },
+          {
+            "id": "<volatile:key>",
+            "name": "Cy",
+            "region": null,
+            "rowVersion": 1
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 3,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 21,
+      "method": "GET",
+      "path": "/api/regions",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "id": "<volatile:key>",
+            "rowVersion": 2,
+            "title": "Far North"
+          },
+          {
+            "id": "<volatile:key>",
+            "rowVersion": 1,
+            "title": "South"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 22,
+      "method": "DELETE",
+      "path": "/api/orders/{id}",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 23,
+      "method": "DELETE",
+      "path": "/api/orders/{id}",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 24,
+      "method": "DELETE",
+      "path": "/api/orders/{id}",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 25,
+      "method": "DELETE",
+      "path": "/api/orders/{id}",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 26,
+      "method": "DELETE",
+      "path": "/api/persons/{id}",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 27,
+      "method": "DELETE",
+      "path": "/api/regions/{id}",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 28,
+      "method": "GET",
+      "path": "/api/projections/order_card",
+      "status": 200,
+      "body": []
+    },
+    {
+      "seq": 29,
       "method": "PATCH",
       "path": "/api/regions",
       "status": 405,
@@ -169,7 +430,7 @@
       }
     },
     {
-      "seq": 13,
+      "seq": 30,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -183,7 +444,7 @@
       }
     },
     {
-      "seq": 14,
+      "seq": 31,
       "method": "POST",
       "path": "/api/regions",
       "status": 400,
@@ -193,6 +454,23 @@
         "instance": "/api/regions",
         "status": 400,
         "title": "Bad Request",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 32,
+      "method": "POST",
+      "path": "/api/regions/{id}/update",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Region {id} not found",
+        "instance": "/api/regions/{id}/update",
+        "params": {
+          "type": "Orders.Region"
+        },
+        "status": 404,
+        "title": "Not Found",
         "type": "about:blank"
       }
     }

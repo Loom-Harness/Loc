@@ -93,6 +93,34 @@ system ProjectionJoinChainSys {
     api.persons.update(ben, { name: "Ben", region: north.id })
     let moved = api.orderCard.list().where(r => r.code == "O-1").first()
     expect(moved.sellerRegion).toBe("North")
+
+    // Another seller moves both joins behind it: Cy has no region.
+    api.orders.update(o1, { code: "O-1", buyer: ada.id, seller: cy.id })
+    let resold = api.orderCard.list().where(r => r.code == "O-1").first()
+    expect(resold.buyerName).toBe("Ada")
+    expect(resold.sellerName).toBe("Cy")
+    expect(resold.sellerRegion).toBe(null)
+
+    // The region's own row is read, not a copy taken with the join.
+    api.regions.update(north, { title: "Far North" })
+    let renamed = api.orderCard.list().where(r => r.code == "O-2").first()
+    expect(renamed.sellerRegion).toBe("Far North")
+
+    // The aggregates' own routes beside the read model.
+    expect(api.orders.getById(o2).code).toBe("O-2")
+    expect(api.persons.getById(ada).name).toBe("Ada")
+    expect(api.regions.getById(south).title).toBe("South")
+    expect(api.orders.all().total).toBe(4)
+    expect(api.persons.all().total).toBe(3)
+    expect(api.regions.all().total).toBe(2)
+    api.orders.destroy(o1)
+    api.orders.destroy(o2)
+    api.orders.destroy(o3)
+    api.orders.destroy(o4)
+    api.persons.destroy(ada)
+    api.regions.destroy(south)
+    let left = api.orderCard.list()
+    expect(left.count()).toBe(0)
   }
 }
 
