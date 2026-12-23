@@ -40,6 +40,7 @@ import {
   handlerScope,
   type ResourceCalls,
   resourceCalls,
+  savesOwedAtExit,
 } from "../../../ir/plan/index.js";
 import { aggregateWireMasked } from "../../../ir/plan/mask-points.js";
 import { handlersDeleteRows } from "../../../ir/plan/referenced-delete.js";
@@ -1412,6 +1413,7 @@ function emitRouteHandlerBody(
       ),
     ),
     "    ",
+    h.savesAtExit,
   );
   chunks.forEach((chunk, i) => {
     out.push(...chunk);
@@ -1429,7 +1431,7 @@ function emitRouteHandlerBody(
   });
   out.push(
     ...exitSaveLines(
-      h.savesAtExit,
+      savesOwedAtExit(h.statements, h.savesAtExit),
       h.statements,
       "    ",
       announcer,
@@ -1788,6 +1790,7 @@ function entryHandlerBody(
       ),
     ),
     "        ",
+    h.savesAtExit,
   ).flatMap((chunk, i) =>
     cc && i === cc.loadIndex
       ? [
@@ -1805,7 +1808,7 @@ function entryHandlerBody(
   out.push(...body);
   out.push(
     ...exitSaveLines(
-      h.savesAtExit,
+      savesOwedAtExit(h.statements, h.savesAtExit),
       h.statements,
       "        ",
       announcer,

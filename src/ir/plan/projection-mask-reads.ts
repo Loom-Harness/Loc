@@ -1,9 +1,9 @@
 // What a query-time projection reads off its `from` source, and which of those
 // reads are masked (`mask unless`).  A projection row is served unredacted, so
-// a source is admitted only when this answers nothing.  The walk itself is the
-// mask taint's (`src/ir/enrich/mask-taint.ts`).
+// a source is admitted only when this answers nothing.  What an expression
+// reads is the label flow's answer (`src/ir/enrich/mask-flow.ts`).
 
-import { allMaskPredicates, maskedReadsOf } from "../enrich/mask-taint.js";
+import { allMaskPredicates, maskedMembersRead } from "../enrich/mask-taint.js";
 import type { AggregateIR, ExprIR, ProjectionQueryIR } from "../types/loom-ir.js";
 import { walkExprDeep } from "../util/walk.js";
 
@@ -36,11 +36,10 @@ export function maskedProjectionSourceReads(
   if (masked.length === 0) return [];
   const exprs = projectionSourceReads(query, source);
   if (!exprs) return masked;
-  const keys = new Set(masked);
   const out = new Set<string>();
   for (const e of exprs) {
     if (readsOpaquely(e)) return masked;
-    for (const r of maskedReadsOf(e, keys)) out.add(r);
+    for (const r of maskedMembersRead(source, e)) out.add(r);
   }
   return [...out];
 }

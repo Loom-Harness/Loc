@@ -350,6 +350,7 @@ export {
   deferredCreates,
   type ParentFirstSaves,
   parentFirstSaves,
+  savesOwedAtExit,
   withParentFirstSaves,
 } from "./workflow-parent-saves.js";
 export {
