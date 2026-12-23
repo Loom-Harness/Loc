@@ -6,7 +6,7 @@
 // the files.
 // ---------------------------------------------------------------------------
 
-import { MIGRATIONS_DIR } from "../../../src/system/migration-chain.js";
+import { MIGRATIONS_DIR } from "../../../src/util/migration-naming.js";
 
 /** Read access the chain needs — `MemoryVfs` provides it. */
 interface ReadableVfs {

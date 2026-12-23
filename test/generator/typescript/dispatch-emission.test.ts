@@ -28,10 +28,10 @@ describe("in-process event dispatch emission", () => {
     // The dispatcher factory routes by event.type and passes itself (re-entrant).
     expect(wf).toContain("export function createInProcessDispatcher(");
     expect(wf).toMatch(
-      /case "OrderPlaced": \{\s*const __destination = [^\n]*\n\s*if \(__destination === undefined \|\| __destination === "[^"]*"\) await runReactor\(opts, "orderFulfillmentStartOrderPlaced", event, \(\) => orderFulfillmentStartOrderPlaced\(db, dispatcher, event\)\);/,
+      /case "OrderPlaced": \{\s*const raised = opts\.raise\?\.\(dispatcher\) \?\? dispatcher;\s*const __destination = [^\n]*\n\s*if \(__destination === undefined \|\| __destination === "[^"]*"\) await runReactor\(opts, "orderFulfillmentStartOrderPlaced", event, \(\) => orderFulfillmentStartOrderPlaced\(db, raised, event\)\);/,
     );
     expect(wf).toMatch(
-      /case "ShipmentRequested": \{\s*const __destination = [^\n]*\n\s*if \(__destination === undefined \|\| __destination === "[^"]*"\) await runReactor\(opts, "orderFulfillmentOnShipmentRequested", event, \(\) => orderFulfillmentOnShipmentRequested\(db, dispatcher, event\)\);/,
+      /case "ShipmentRequested": \{\s*const raised = opts\.raise\?\.\(dispatcher\) \?\? dispatcher;\s*const __destination = [^\n]*\n\s*if \(__destination === undefined \|\| __destination === "[^"]*"\) await runReactor\(opts, "orderFulfillmentOnShipmentRequested", event, \(\) => orderFulfillmentOnShipmentRequested\(db, raised, event\)\);/,
     );
   });
 
@@ -45,7 +45,7 @@ describe("in-process event dispatch emission", () => {
     // dispatcher rides through the realtime SSE tee; its reactors are
     // listeners, so the outbox wraps the chain (listeners are durable on node).
     expect(idx).toContain(
-      "events: DomainEventDispatcher = createOutboxDispatcher(db, realtimeTee(createInProcessDispatcher(db, { isolateReactorFailures: true }))),",
+      "events: DomainEventDispatcher = createOutboxDispatcher(db, realtimeTee(createInProcessDispatcher(db, { isolateReactorFailures: true, raise: (self) => createOutboxDispatcher(db, realtimeTee(self)) }))),",
     );
     // Noop import is dropped when the in-process dispatcher is wired.
     expect(idx).not.toContain("NoopDomainEventDispatcher");

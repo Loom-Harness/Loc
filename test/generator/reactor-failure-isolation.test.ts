@@ -36,7 +36,7 @@ describe("reactor failure isolation — node", () => {
   it("createApp's default dispatcher isolates; the factory logs reactor_failed", async () => {
     const files = await generateSystemFiles(source("node"));
     expect(file(files, "host/app.ts")).toContain(
-      "createInProcessDispatcher(db, { isolateReactorFailures: true })",
+      "createInProcessDispatcher(db, { isolateReactorFailures: true",
     );
     const wf = file(files, "host/workflows.ts");
     expect(wf).toContain("if (!opts.isolateReactorFailures) return run();");
@@ -49,11 +49,11 @@ describe("reactor failure isolation — node", () => {
     // Absence: nothing on this boot reads a shared dispatcher instance.
     expect(boot).not.toContain("const inProcessEvents");
     expect(boot).toContain(
-      "const requestEvents = realtimeTee(createInProcessDispatcher(db, { isolateReactorFailures: true }));",
+      "const requestEvents = realtimeTee(createInProcessDispatcher(db, { isolateReactorFailures: true, raise: raisedOn(db) }));",
     );
     expect(boot).toContain("createApp(db, createOutboxDispatcher(db, requestEvents))");
     expect(boot).toContain(
-      "startOutboxRelay(db, (handle) => realtimeTee(createInProcessDispatcher(handle)))",
+      "startOutboxRelay(db, (handle) => realtimeTee(createInProcessDispatcher(handle, { raise: raisedOn(handle) })))",
     );
   });
 });
