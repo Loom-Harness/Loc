@@ -1,8 +1,8 @@
 // Gate for D-REF-ADMISSION (docs/decisions).
 // `loom.tenancy-ref-unresolvable` (docs/tenancy.md → "Reference admission"): a
 // persisted reference to an aggregate of another context the deployable does
-// not reach (no backend, a frozen backend, another storage or another
-// deployable) is stored unchecked.  Under `enforcement: denyByDefault` the
+// not reach (no backend, a frozen backend or another deployable) is stored
+// unchecked.  Under `enforcement: denyByDefault` the
 // model does not compile; under `opt` a tenant-scoped target is reported and
 // compiles.  A severity is a fact about validation, which no booted tier
 // observes; what a checked reference answers is the corpus fixture
@@ -95,17 +95,23 @@ describe("a reference into another context the deployable reaches is checked on 
       ["error", "B/aggregate Claim.region"],
     ]);
     expect(diags[1]!.message).toContain(
-      "Host 'A' in 'api' on the same storage as 'B', move the reference into 'A' beside 'Region'",
+      "Host 'A' in 'api' beside 'B', move the reference into 'A' beside 'Region'",
     );
   });
 
   it("warns on a tenant-scoped unreachable target under opt and errors on any other", async () => {
-    const d = `deployable api { platform: node  contexts: [A, B]  dataSources: [aState, bElsewhere]  serves: MApi  port: 3000  auth: required tenant: user.tenantId }`;
+    const d = `deployable api { platform: node  contexts: [B]  dataSources: [bState]  serves: MApi  port: 3000  auth: required tenant: user.tenantId }
+  deployable other { platform: node  contexts: [A]  dataSources: [aState]  port: 3001  serves: none }`;
     const diags = await hostedDiags("enforcement: opt", d);
     expect(diags.map((x) => [x.severity, x.source])).toEqual([
       ["warning", "B/aggregate Claim.invoice"],
       ["error", "B/aggregate Claim.region"],
     ]);
+  });
+
+  it("checks a target on another storage of the deployable through its read port", async () => {
+    const d = `deployable api { platform: node  contexts: [A, B]  dataSources: [aState, bElsewhere]  serves: MApi  port: 3000  auth: required tenant: user.tenantId }`;
+    expect(await hostedDiags("", d)).toEqual([]);
   });
 
   it("keeps the context-local reach on a frozen backend, which renders no foreign check", async () => {

@@ -10,10 +10,10 @@
 import { diagMessage } from "../../../diagnostics/messages.js";
 import {
   camelId,
+  listCallName,
   opCreate,
   opDestroy,
   opGetById,
-  opList,
   opOperation,
 } from "../../../util/openapi-ids.js";
 import {
@@ -1138,7 +1138,7 @@ function apiForm(root: string, member: string, names: AggregateShapedNames): str
       ? `SalesApi.get${root}Instance(id: id)`
       : `SalesApi.list${root}Instances()`;
   }
-  if (member === "all") return `SalesApi.${camelId(opList(root))}()`;
+  if (member === "all") return `SalesApi.${listCallName(root)}()`;
   if (member === "byId") return `SalesApi.${camelId(opGetById(root))}(id: id)`;
   if (member === "create") return `SalesApi.${camelId(opCreate(root))}(…)`;
   if (member === "history") return `SalesApi.get${root}History(id: id)`;
@@ -1226,7 +1226,7 @@ function formSpelling(
 
 /** Refuse an aggregate-shaped spelling anywhere on a ui the reference pair
  *  renders: a page there calls an api's operation or route
- *  (`SalesApi.allOrder(…)`, `SalesApi.getOrderById(id: id)`), in a read
+ *  (`SalesApi.listOrders(…)`, `SalesApi.getOrderById(id: id)`), in a read
  *  primitive's `of:`, an action, or any other expression. */
 export function checkPageApiShaped(
   host: PageIR | ComponentIR,

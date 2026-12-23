@@ -39,10 +39,10 @@ import { CAPABILITIES_TAG } from "../../../util/capability-tag.js";
 import { plural, snake, upperFirst } from "../../../util/naming.js";
 import {
   camelId,
+  listCallName,
   opCreate,
   opGetById,
   opHandler,
-  opList,
   opOperation,
 } from "../../../util/openapi-ids.js";
 import { PRINCIPAL_TYPE_NAME } from "../../../util/principal.js";
@@ -1614,7 +1614,7 @@ export function scaffoldList(
   opts: {
     apiHandle?: string;
     /** The api the page reads through (`pages(of: [SalesApi])`): the list is
-     *  read as `SalesApi.allOrder(page: …, pageSize: …, sortKey: …, sortDir: …)`. */
+     *  read as `SalesApi.listOrders(page: …, pageSize: …, sortKey: …, sortDir: …)`. */
     api?: string;
     paged?: boolean;
     /** The column that names each row and links to its Detail page, in place
@@ -1786,7 +1786,7 @@ export function scaffoldList(
   // (`pageNum`, fixed pageSize 10, `sortKey`, `sortDir`) as the paged findAll's
   // query controls, so a page/sort change refetches the matching server page.
   const viaApi = (namedArgs: { name: string; value: Expression }[]): Expression =>
-    memberAccess(nameRefExpr(opts.api as string), camelId(opList(aggName)), {
+    memberAccess(nameRefExpr(opts.api as string), listCallName(aggName), {
       call: true,
       namedArgs,
     });

@@ -139,12 +139,11 @@ export const UNSUPPORTED_REGISTER: readonly UnsupportedEntry[] = [
   {
     code: "loom.datasource-several-databases-unsupported",
     kind: "gap",
-    site: "src/ir/validate/checks/datasource-checks.ts#validateSeveralDatabases",
+    site: "src/ir/validate/checks/workflow-send-checks.ts#checkDelivery",
     what:
-      "a projection reading a context of another database of the same node deployable (the " +
-      "producer's read port is not generated), and a workflow `send` to another database of a " +
-      "`persistence: mikroorm` deployable (the effect-keyed send renders on drizzle only)",
-    mission: "#7514",
+      "a workflow `send` to another database of a `persistence: mikroorm` deployable (the " +
+      "effect-keyed send renders on drizzle only)",
+    mission: "#7843",
   },
   {
     code: "loom.workflow-send-outbox-unsupported",
@@ -362,7 +361,8 @@ export const UNSUPPORTED_REGISTER: readonly UnsupportedEntry[] = [
       "each lifted by a corpus fixture that runs the pair on that backend (#4028), and so is a " +
       "`tenantOwned` event-sourced aggregate on node's mikroorm (`#tenant-owned-event-sourced`, #4686), " +
       "and a reference to a `tenantOwned` target persisted by a non-relational save " +
-      "(`#reference-admission-unrealized`, #5565), and a save-time precondition on a " +
+      "(`#reference-admission-unrealized`, #5565), a criterion read over a tenant-scoped event " +
+      "stream on .NET (`#tenant-event-retrieval-unscoped`, #7859), and a save-time precondition on a " +
       "`shape: document` aggregate (`#save-precondition-unrendered`)",
     mission: "#3592",
     verified: true,

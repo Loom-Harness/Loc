@@ -32,6 +32,7 @@
 
 import { diagMessage } from "../../../diagnostics/messages.js";
 import type { BoundedContextIR, ExprIR } from "../../types/loom-ir.js";
+import { listReadCallName } from "../../util/api-surface.js";
 import { forEachContextExpr } from "../../util/model-exprs.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 
@@ -196,7 +197,11 @@ export function resourceOpSitePolicy(site: string): ResourceOpSitePolicy {
  *
  *  One diagnostic per (location, resource.verb) — an operation calling the same
  *  verb twice is one authoring mistake, not two. */
-export function validateResourceOpPlacement(ctx: BoundedContextIR, diags: LoomDiagnostic[]): void {
+export function validateResourceOpPlacement(
+  ctx: BoundedContextIR,
+  contexts: readonly BoundedContextIR[],
+  diags: LoomDiagnostic[],
+): void {
   const seen = new Set<string>();
   // The walk can reach one node through two sites (`WorkflowIR.statements` is
   // a facade over the primary create's `CreateIR.statements`); report it once.
@@ -234,15 +239,24 @@ export function validateResourceOpPlacement(ctx: BoundedContextIR, diags: LoomDi
     // an undefined helper and .NET/Java/Phoenix threw.  Checked at every
     // position: wherever the op sits, there is nothing to render it with.
     if (op.boundApi) {
+      const listName = listReadCallName(contexts, op.verb);
       diags.push({
         severity: "error",
         code: "loom.resource-verb-invalid",
-        message: diagMessage("loom.resource-verb-invalid#api-bound", {
-          location,
-          resourceName: op.resourceName,
-          verb: op.verb,
-          apiName: op.boundApi,
-        }),
+        message: listName
+          ? diagMessage("loom.resource-verb-invalid#list-read", {
+              location,
+              resourceName: op.resourceName,
+              verb: op.verb,
+              apiName: op.boundApi,
+              listName,
+            })
+          : diagMessage("loom.resource-verb-invalid#api-bound", {
+              location,
+              resourceName: op.resourceName,
+              verb: op.verb,
+              apiName: op.boundApi,
+            }),
         source: `${ctx.name}/${location}`,
         origin: ctx.origin,
       });
