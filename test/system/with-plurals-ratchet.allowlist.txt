@@ -1,4 +1,5 @@
 cli/conform-suite.test.ts
+cli/diff-tenancy-move.test.ts
 cli/i18n-renames.test.ts
 cli/new.test.ts
 conformance/domain-test-emission-parity.test.ts
