@@ -38,6 +38,7 @@ import type {
   ExprIR,
   FieldIR,
   FindIR,
+  FunctionIR,
   GenericCtorName,
   LoadPlanIR,
   LoomInterface,
@@ -902,6 +903,46 @@ export function enrichContext(
     const inherited = baseFields.filter((f) => !ownNames.has(f.name));
     return inherited.length > 0 ? [...inherited, ...a.fields] : a.fields;
   };
+  // A base's `derived` getters are members of every concrete below it: they
+  // ride its wire after the containments and may be read by its own bodies.
+  // Same order and shadowing as the fields; `apiReadFields` (macros) builds the
+  // scaffolded response record by the same rule.
+  const mergedDerivedFor = (a: AggregateIR, seen: Set<string>): DerivedIR[] => {
+    if (!a.extendsAggregate || seen.has(a.name)) return a.derived;
+    seen.add(a.name);
+    const base = byName.get(a.extendsAggregate);
+    if (!base) return a.derived;
+    const ownNames = new Set([...a.fields, ...a.derived, ...a.contains].map((m) => m.name));
+    const inherited = mergedDerivedFor(base, seen).filter((d) => !ownNames.has(d.name));
+    return inherited.length > 0 ? [...inherited, ...a.derived] : a.derived;
+  };
+  // The ancestor functions an inherited getter calls, directly or through
+  // another function: the getter's body needs them on the concrete.
+  const inheritedFunctionsFor = (a: AggregateIR, derived: DerivedIR[]): FunctionIR[] => {
+    const chain: AggregateIR[] = [];
+    const seen = new Set<string>([a.name]);
+    let next = a.extendsAggregate;
+    while (next && !seen.has(next)) {
+      seen.add(next);
+      const base = byName.get(next);
+      if (!base) break;
+      chain.push(base);
+      next = base.extendsAggregate;
+    }
+    const have = new Set(a.functions.map((f) => f.name));
+    const out: FunctionIR[] = [];
+    const visit = (e: ExprIR): void => {
+      if (e.kind !== "call" || e.callKind !== "function" || have.has(e.name)) return;
+      const fn = chain.flatMap((b) => b.functions).find((f) => f.name === e.name);
+      if (!fn) return;
+      have.add(fn.name);
+      out.push(fn);
+      if ("expr" in fn.body) walkExprDeep(fn.body.expr, visit);
+      else for (const s of fn.body.stmts) walkStmtExprsDeep(s, visit);
+    };
+    for (const d of derived) if (!a.derived.includes(d)) walkExprDeep(d.expr, visit);
+    return out;
+  };
   // A concrete's writes are bound by every `unique (…)` key an ancestor
   // declares, so the keys land on the concrete too.  Root-most keys first.
   //   * TPC (`ownTable`): the concrete is a standalone table — without the copy
@@ -929,6 +970,8 @@ export function enrichContext(
     if (!a.extendsAggregate) return a;
     const merged = mergedFieldsFor(a, new Set<string>());
     const fieldsChanged = merged !== a.fields;
+    const derived = mergedDerivedFor(a, new Set<string>());
+    const functions = inheritedFunctionsFor(a, derived);
     const own = a.uniqueKeys ?? [];
     const ownKeys = new Set(own.map((uk) => uk.columns.join(",")));
     const inherited =
@@ -937,10 +980,12 @@ export function enrichContext(
             (uk) => !ownKeys.has(uk.columns.join(",")),
           )
         : [];
-    if (!fieldsChanged && inherited.length === 0) return a;
+    if (!fieldsChanged && derived === a.derived && inherited.length === 0) return a;
     return {
       ...a,
       fields: merged,
+      derived,
+      ...(functions.length > 0 ? { functions: [...functions, ...a.functions] } : {}),
       ...(inherited.length > 0 ? { uniqueKeys: [...inherited, ...own] } : {}),
     };
   });
