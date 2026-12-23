@@ -13,7 +13,10 @@
 // WITH: a `with currentUser = …` or `with currentTenant = …` block saves the rows
 // it changes at its own end, under its own principal and tenant.  A row the body
 // itself changed or created ahead of the block is therefore saved just before it,
-// so that change is recorded, stamped and written as the one who made it.
+// so that change is recorded, stamped and written as the one who made it.  For
+// the same reason a list that holds such a block saves at its own end what it
+// changed after the block: the list may be a loop's body, whose next turn enters
+// the block again.
 //
 // Saving earlier moves the save, it does not repeat it: the exit (or branch
 // end) save of a parent nothing changes afterwards is dropped.  A parent an
@@ -30,7 +33,9 @@ import { nestedSaveScopes, type SaveEntry } from "./workflow-saves.js";
 export interface ParentFirstSaves {
   /** Statement index → the entries saved immediately before that statement. */
   readonly before: ReadonlyMap<number, readonly SaveEntry[]>;
-  /** The list's own end saves, without the parents that need none. */
+  /** What the list saves at its end: its own end saves without those that an
+   *  early save or a `with` block made needless, and what it changed after a
+   *  `with` block that saves the same row. */
   readonly remaining: readonly SaveEntry[];
 }
 
@@ -43,33 +48,45 @@ function writesRows(st: WorkflowStmtIR): boolean {
   return found;
 }
 
-type WithStmt = Extract<WorkflowStmtIR, { kind: "with-user" | "with-tenant" }>;
-const isWith = (st: WorkflowStmtIR): st is WithStmt =>
+const isWith = (st: WorkflowStmtIR): boolean =>
   st.kind === "with-user" || st.kind === "with-tenant";
 
 /** The saves the `with` blocks in `st` (itself or nested) stage, one per name. */
 function savedByWith(st: WorkflowStmtIR): SaveEntry[] {
   const out = new Map<string, SaveEntry>();
-  walkWorkflowStmtsDeep(st, (s) => {
-    if (!isWith(s)) return;
-    for (const e of s.savesInScope) if (!out.has(e.name)) out.set(e.name, e);
-  });
+  const visit = (s: WorkflowStmtIR): void => {
+    for (const scope of nestedSaveScopes(s)) {
+      if (isWith(s)) for (const e of scope.saves) if (!out.has(e.name)) out.set(e.name, e);
+      scope.body.forEach(visit);
+    }
+  };
+  visit(st);
   return [...out.values()];
 }
 
 /** True when `st` leaves `name` changed in memory and not saved: an operation
- *  called on it, or a domain-service call passing it.  A nested body that saves
- *  it at its own end, as a branch and a `with` block do, leaves nothing; nor does
- *  a call whose result can be an error, which the arms of its `match` save. */
+ *  called on it.  A nested body that saves it at its own end, as a branch, a
+ *  `with` block and a list holding one do, leaves nothing; nor does a call whose
+ *  result can be an error, which the arms of its `match` save. */
 function leavesUnsaved(name: string, st: WorkflowStmtIR): boolean {
-  if (st.kind === "op-call" && st.target === name) return !isGuardedCall(st);
-  if (st.kind === "domain-service-call" && st.call.kind === "call") {
-    if (st.call.args.some((a: ExprIR) => a.kind === "ref" && a.name === name)) return true;
-  }
+  if (st.kind === "op-call") return st.target === name && !isGuardedCall(st);
+  const saves = (e: SaveEntry): boolean => e.name === name;
   return nestedSaveScopes(st).some(
     (scope) =>
-      !scope.saves.some((e) => e.name === name) && scope.body.some((s) => leavesUnsaved(name, s)),
+      !scope.saves.some(saves) &&
+      !scope.body.some((s) => savedByWith(s).some(saves)) &&
+      scope.body.some((s) => leavesUnsaved(name, s)),
   );
+}
+
+/** True when `st` hands `name` to a domain service, at any depth. */
+function passedToService(name: string, st: WorkflowStmtIR): boolean {
+  let passed = false;
+  walkWorkflowStmtsDeep(st, (s) => {
+    if (s.kind !== "domain-service-call" || s.call.kind !== "call") return;
+    if (s.call.args.some((a: ExprIR) => a.kind === "ref" && a.name === name)) passed = true;
+  });
+  return passed;
 }
 
 /** The early saves of one statement list, whose own end saves are `saves`. */
@@ -83,11 +100,12 @@ export function parentFirstSaves(
   }
   const before = new Map<number, SaveEntry[]>();
   const bySave = new Map(saves.map((s) => [s.name, s]));
+  const byWith = new Map(body.flatMap(savedByWith).map((e) => [e.name, e]));
+  const names = new Set([...bySave.keys(), ...byWith.keys()]);
+  const created = new Set<string>();
   const hoisted = new Set<string>();
-  /** Created or changed since its last save, as far as this list says. */
+  /** Created or changed since its last save. */
   const unsaved = new Set<string>();
-  /** Every name the walk follows: the list's saves, and what a `with` saves. */
-  const names = new Set([...bySave.keys(), ...body.flatMap(savedByWith).map((e) => e.name)]);
   body.forEach((st, i) => {
     const early = [...parentsReadBy(st, body.slice(0, i), hoisted, bySave), ...savedByWith(st)];
     for (const entry of early) {
@@ -95,10 +113,24 @@ export function parentFirstSaves(
       hoisted.add(entry.name);
       before.set(i, [...(before.get(i) ?? []), entry]);
     }
-    if (st.kind === "factory-let") unsaved.add(st.name);
-    for (const name of names) if (leavesUnsaved(name, st)) unsaved.add(name);
+    if (st.kind === "factory-let") {
+      created.add(st.name);
+      unsaved.add(st.name);
+    }
+    for (const name of names) {
+      if (leavesUnsaved(name, st) || (created.has(name) && passedToService(name, st))) {
+        unsaved.add(name);
+      }
+    }
   });
-  return { before, remaining: saves.filter((s) => !hoisted.has(s.name) || unsaved.has(s.name)) };
+  const placed = (name: string): boolean => hoisted.has(name) || byWith.has(name);
+  return {
+    before,
+    remaining: [
+      ...saves.filter((s) => !placed(s.name) || unsaved.has(s.name)),
+      ...[...byWith.values()].filter((e) => !bySave.has(e.name) && unsaved.has(e.name)),
+    ],
+  };
 }
 
 /** The aggregates `ahead` creates that `st` reads while saving rows of its own,

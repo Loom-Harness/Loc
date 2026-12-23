@@ -65,6 +65,17 @@ system HistoryActors {
         with currentUser = Janitor { a.relabel(cmd.then) }
         return 1
       }
+      criterion Labelled(label: string) of Account = this.label == label
+      command SweepTurns { account: Account id  perAccount: string }
+      commandHandler SweepTurnsAsJanitor(cmd: SweepTurns): int {
+        let a = Account.get(cmd.account)
+        let turns = Account.all(Labelled(cmd.perAccount))
+        for t in turns {
+          with currentUser = Janitor { a.relabel("swept in turn") }
+          a.relabel("mine in turn")
+        }
+        return 1
+      }
       command ChangeElsewhere { account: Account id  tenant: string  first: string  then: string }
       commandHandler ChangeElsewhereHandler(cmd: ChangeElsewhere): int {
         let a = Account.get(cmd.account)
@@ -101,6 +112,7 @@ system HistoryActors {
     route POST "/sweep-account" send People.SweepAccount
     route POST "/sweep-loaded" send People.SweepLoaded
     route POST "/sweep-changed" send People.SweepChanged
+    route POST "/sweep-turns" send People.SweepTurns
     route POST "/change-elsewhere" send People.ChangeElsewhere
   }
   storage primary { type: postgres }

@@ -210,6 +210,12 @@ export async function run() {
     check("service: a row the caller changed ahead of the block is recorded twice, each change under who made it",
       changed.status < 300 && by(both, "mine")?.id === "admin-a" && by(both, "swept after")?.name === "service:Janitor", { status: changed.status, body: changed.body, both });
 
+    for (let n = 0; n < 2; n++) await send(admin, "POST", "/api/accounts", { label: "a turn" });
+    const turned = await send(admin, "POST", "/api/sweep-turns", { account: acct, perAccount: "a turn" });
+    const turns = (await history(admin)).body.slice(-4).map((e) => [e.changes.find((c) => c.field === "label")?.after, e.actor.name ?? e.actor.id]);
+    check("service: in a loop, each turn's changes are recorded one by one, each under who made it",
+      turned.status < 300 && JSON.stringify(turns) === JSON.stringify([["swept in turn", "service:Janitor"], ["mine in turn", "Admin A"], ["swept in turn", "service:Janitor"], ["mine in turn", "Admin A"]]), { status: turned.status, body: turned.body, turns });
+
     const moved = await send(admin, "POST", "/api/change-elsewhere", { account: acct, tenant: A2, first: "changed here", then: "changed there" });
     const { rows: entries } = await pglite.query(
       "select tenant_id, operating_tenant, after->>'label' as label from people.audit_entries where after->>'label' in ('changed here', 'changed there') order by at");

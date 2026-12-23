@@ -6,6 +6,7 @@
 import { describe, expect, it } from "vitest";
 import {
   deferredCreates,
+  type ParentFirstSaves,
   parentFirstSaves,
   withParentFirstSaves,
 } from "../../../src/ir/plan/index.js";
@@ -105,10 +106,14 @@ ${lines}
 }
 language Domain { term Bin { plural: Bins } }`;
     const wf = await handlerIn(text, "settle");
-    const plan = parentFirstSaves(wf.statements, wf.savesAtExit);
-    return {
+    const named = (plan: ParentFirstSaves) => ({
       before: [...plan.before].map(([i, es]) => [i, es.map((e) => e.name)]),
       exit: plan.remaining.map((e) => e.name),
+    });
+    const loop = wf.statements.find((s) => s.kind === "for-each");
+    return {
+      ...named(parentFirstSaves(wf.statements, wf.savesAtExit)),
+      ...(loop ? { loop: named(parentFirstSaves(loop.body, loop.savesPerIteration)) } : {}),
     };
   };
   const GET = "let a = Bin.get(b)";
@@ -148,6 +153,16 @@ language Domain { term Bin { plural: Bins } }`;
       before: [[2, ["a"]]],
       exit: [],
     });
+  });
+
+  it("saves at the end of a loop's body what a turn changed after the block, and not again after the loop", async () => {
+    const wf = await body(`${GET}\n let rows = Bin.all()\n for r in rows { ${BLOCK}  a.take(n) }`);
+    expect(wf).toEqual({ before: [], exit: [], loop: { before: [], exit: ["a"] } });
+  });
+
+  it("saves a turn's change ahead of the block when it stands there", async () => {
+    const wf = await body(`${GET}\n let rows = Bin.all()\n for r in rows { a.take(n)  ${BLOCK} }`);
+    expect(wf).toEqual({ before: [], exit: [], loop: { before: [[1, ["a"]]], exit: [] } });
   });
 
   it("adds no save for a row the block does not change, or a branch already saved", async () => {
