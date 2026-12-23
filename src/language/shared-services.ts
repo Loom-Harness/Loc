@@ -48,7 +48,9 @@ export function withSharedDocument<T>(
 function reportUnreadImports(doc: LangiumDocument<Model>): void {
   const imports = doc.parseResult.value?.imports ?? [];
   const range = imports[0]?.$cstNode?.range;
-  if (!range) return;
+  // A misplaced import already refuses the source; it is fixed first.
+  const misplaced = doc.diagnostics?.some((d) => d.code === "loom.import-misplaced");
+  if (!range || misplaced) return;
   const paths = imports.map((i) => `\`import "${i.path}"\``).join(", ");
   doc.diagnostics = [
     ...(doc.diagnostics ?? []),
