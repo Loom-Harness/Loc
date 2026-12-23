@@ -74,6 +74,7 @@ const ENVELOPE_KEYS = [
   "registry",
   "wire",
   "apis",
+  "orgSwitches",
   "operations",
   "aggregates",
   "finds",

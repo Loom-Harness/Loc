@@ -1,0 +1,58 @@
+// History actors in a tenancy that binds no membership (docs/tenancy.md → "Who
+// acted, in a tenant's history"): nobody can be named, and another tenant's
+// actor is still hidden from the tenant that owns the row.  Checked by
+// `history-actors.mjs`.
+//
+//   - `Account` is audited and tenant-owned; its history is the subject.
+//   - A caller with the `staff` claim reads every org, so may switch into any.
+system HistoryActorsBare {
+  roles { admin }
+  user { id: string  tenantId: string  role: string  email: string?  staff: bool }
+
+  subdomain Core {
+    tenancy using Org
+    context People has handlers {
+      aggregate Org {
+        name: string
+        create(name: string) { name := name }
+      }
+      aggregate Account audited is tenantOwned has crud {
+        label: string
+      }
+      queryHandler AccountTrail(account: Account id): AuditEntry[] {
+        let h = Account.history(account)
+        return h
+      }
+
+      seed default raw {
+        Org { id: "a0000000-0000-4000-8000-000000000001", name: "A1" }
+        Org { id: "b0000000-0000-4000-8000-000000000001", name: "B1" }
+      }
+
+      policy {
+        write Org requires currentUser.tenantId == "root"
+        allow on Org when currentUser.staff == true
+        read AccessRecord requires currentUser.role == admin
+      }
+    }
+  }
+  api PeopleApi has routes(of: Core) {
+    route GET "/accounts/{account}/trail" -> People.AccountTrail
+  }
+  storage primary { type: postgres }
+  resource state { for: People, kind: state, use: primary }
+  deployable d {
+    platform: node
+    contexts: [People]
+    dataSources: [state]
+    serves: PeopleApi
+    port: 4000
+    auth: required
+    tenant: user.tenantId
+  }
+}
+
+language Domain {
+  term Org { plural: Orgs }
+  term Account { plural: Accounts }
+}
