@@ -5707,6 +5707,14 @@ system S {
   // The tenant registry's canonical create is the root-org create: with no
   // `requires` on it and no `policy { write Org requires … }`, any signed-in
   // caller could found a tenant.
+  "loom.tenancy-registry-event-sourced-unsupported": `
+system T {
+  user { id: string  tenantId: string }
+  subdomain R { tenancy using Org context Reg has handlers {
+    aggregate Org persistedAs: eventLog { name: string  apply(e: OrgOpened) { name := e.name } }
+    event OrgOpened { a: Org id, name: string }
+  } }
+}`,
   "loom.tenancy-registry-remote-unsupported": `
 system T {
   user { id: string  tenantId: string }
