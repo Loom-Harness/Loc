@@ -1,6 +1,5 @@
-// Diagnostic wording: the `mask unless` and `secret` label flow (docs/auth.md,
-// "Where a masked value flows"), and the read access a value object field
-// cannot have.
+// Diagnostic wording: the `mask unless` and `secret` label flow (docs/auth.md, "Where a
+// masked value flows"), and the read access a value object field cannot have.
 //
 // Every `loom.mask-…` code lives here; `../messages.ts` merges the families
 // into `DIAGNOSTIC_MESSAGES`, and `test/system/diagnostic-catalog.test.ts`

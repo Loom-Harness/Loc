@@ -2335,7 +2335,7 @@ export function generateTypeScriptForContexts(
   }
   // The OTel `service.name` resource attribute default — the deployable's
   // name (compose/k8s override it via OTEL_SERVICE_NAME per service).
-  emitObservabilityFiles(out, system.deployable.name);
+  emitObservabilityFiles(out, system.deployable.name, system.deployable.persistence === "mikroorm");
   // Persist-time audit-stamp helper (node-persist-time-auditing): emitted once
   // per project when any served aggregate carries lifecycle stamps, so the
   // backend `save()` can stamp the audit columns from the ambient request
@@ -3147,8 +3147,8 @@ function renderHonoBootMigrate(
     "  return undefined;",
     "}",
     "// Every link of the error chain, with the Postgres fields the driver",
-    "// carries (`code`, `detail`, `constraint`).  drizzle's own message is just",
-    "// `Failed query: <sql>`; the reason — e.g. `Key (number)=(T-1) is",
+    "// carries (`code`, `detail`, `constraint`).  drizzle's message is",
+    "// `Failed query: <sql>: <reason>`; the detail — e.g. `Key (number)=(T-1) is",
     "// duplicated` on a unique index over existing rows — lives on the wrapped",
     "// driver error, so the migration_failed line must walk to it.",
     "function bootMigrationError(err: unknown): string {",

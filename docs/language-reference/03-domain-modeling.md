@@ -572,7 +572,7 @@ contact: { city: root.contact.city }
 `internal` says "not under its own name". `secret` says "never disclosed", so a comparison counts as well: `hash == guess` answers a guess. A rule may still compare one. Whether a call is refused, and with which declared error, may depend on a secret; the `params` of the refusal leave the value out.
 
 ```ddd
-aggregate Invite has crud {
+aggregate Invite is optimisticallyConcurrent, has crud {
   email: string
   tokenHash: string secret
   operation redeem(hash: string) { precondition tokenHash == hash }
