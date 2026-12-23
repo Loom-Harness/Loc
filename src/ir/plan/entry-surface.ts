@@ -1340,7 +1340,7 @@ function readPoints(
         return;
       default: {
         const never: never = s;
-        return never;
+        void never;
       }
     }
   };
