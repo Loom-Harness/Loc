@@ -25,6 +25,8 @@ export const segments = [
 export const messages = {
   "loom.matcher-type-mismatch": (p: Record<"actual" | "type" | "matcher", unknown>) =>
     `'expect(${p.actual}).${p.matcher}(…)' cannot hold: '${p.actual}' is '${p.type}', which the matcher's argument or ordering does not fit (an enum case is written by name).`,
+  "loom.matcher-type-mismatch#argument": (p: Record<string, unknown>) =>
+    `'expect${p.actual}.${p.matcher}(…)' compares '${p.type}' with '${p.argType}', which can never be equal or ordered.`,
   "loom.locator-matcher-receiver": (p: { matcher: unknown; actual: unknown }) =>
     `'${p.matcher}' asserts against a DOM element, so 'expect(...)' must be given a field ` +
     "read on a row the test has on screen — bind one with `let <row> = " +

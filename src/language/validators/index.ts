@@ -49,6 +49,7 @@ export { checkMacroExpansion } from "./macros.js";
 export {
   checkExpectMatcher,
   checkMatchExpressions,
+  checkMatcherArgTypes,
   checkMatcherArity,
   checkMatchesCalls,
   checkThrowKindPlacement,

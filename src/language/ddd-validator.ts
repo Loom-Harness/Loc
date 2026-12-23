@@ -89,6 +89,7 @@ import {
   checkLetRebindings,
   checkMacroExpansion,
   checkMatchExpressions,
+  checkMatcherArgTypes,
   checkMatcherArity,
   checkMatchesCalls,
   checkMigrations,
@@ -280,6 +281,7 @@ export class DddValidator {
     // Test-assertion matchers (`toBe`/`toHaveText`/…) are a known builtin
     // surface — enforce their fixed argument arity.
     guard("matcher-arity", model, () => checkMatcherArity(model, accept));
+    guard("matcher-arg-types", model, () => checkMatcherArgTypes(model, accept));
     // Assertions are method-based: every `expect(...)` must end in a matcher
     // (no bare boolean); `toThrow`'s status arg is e2e-only and its KIND arg
     // (`precondition` / `invariant`) is unit-tier-only.
