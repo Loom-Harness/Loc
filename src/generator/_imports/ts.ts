@@ -15,6 +15,11 @@
 //              module's last leading import.
 //   hand lines a binding an import statement the emitter still writes by hand
 //              already provides gets no second line.
+//   locals     a name the module declares itself (`tsLocal`) is spelled bare,
+//              and must be declared: by a `tsDeclSlot`, whose candidate
+//              declarations are written iff a reference reaches them, or by a
+//              top-level declaration or import the emitter wrote.  A local
+//              nothing provides is a thrown error.
 //   clashes    a symbol whose local name the module binds another way (a hand
 //              import of the name from a different module, or a top-level
 //              declaration of that name) is imported under an alias
@@ -26,6 +31,8 @@
 // A module with neither a marker nor a slot comes back unchanged.
 // ---------------------------------------------------------------------------
 
+import { blankTsLiterals } from "../../util/ts-scan.js";
+import { UndeclaredNameError } from "../../util/undeclared-name.js";
 import { tsClashAlias } from "../_symbols/plan.js";
 import { hasMarkers, type ImportSymbol, ref, resolveMarkers, spelling } from "./symbol.js";
 
@@ -104,6 +111,46 @@ export function refType(sym: ImportSymbol): string {
   return ref({ ...sym, typeOnly: true as const });
 }
 
+/** The module of a `tsLocal`: the emitted file itself. */
+const LOCAL_MODULE = ".";
+
+/** A name the emitted module declares itself (`MoneySchema`).  `construct` is
+ *  the name in the model it stands for (`Money`), for the report when nothing
+ *  declares it.  The marker holds it as `_Money_`: an emitter that searches its
+ *  text for the word `Money` must not take the marker for a use of the class. */
+export function tsLocal(name: string, construct?: string): ImportSymbol {
+  const module = construct === undefined ? LOCAL_MODULE : `${LOCAL_MODULE}/_${construct}_`;
+  return { lang: "ts", module, name };
+}
+
+const isLocal = (s: ImportSymbol): boolean =>
+  s.module === LOCAL_MODULE || s.module.startsWith(`${LOCAL_MODULE}/`);
+
+/** One top-level declaration a module may need: the name it binds and its
+ *  source lines, which may themselves carry markers. */
+export interface TsDeclaration {
+  readonly name: string;
+  readonly lines: readonly string[];
+}
+
+const DECLS_OPEN = "\uE004";
+const DECLS_CLOSE = "\uE005";
+const DECLS_RE = /^\uE004(.*)\uE005$/;
+
+interface DeclSlot {
+  readonly decls: readonly TsDeclaration[];
+  readonly after: readonly string[];
+}
+
+/** The line where a module's own declarations go: the finalizer replaces it
+ *  with those `decls` a `tsLocal` reference reaches — directly, or through
+ *  another written declaration — each after the ones it names, then `after`;
+ *  or removes it when none is reached. */
+export function tsDeclSlot(decls: readonly TsDeclaration[], after: readonly string[] = []): string {
+  const slot: DeclSlot = { decls, after };
+  return `${DECLS_OPEN}${JSON.stringify(slot)}${DECLS_CLOSE}`;
+}
+
 const SLOT_OPEN = "\uE002";
 const SLOT_CLOSE = "\uE003";
 const SLOT_RE = /^\uE002([^|]*)\|([^|]*)\|([a-z]*)\uE003$/;
@@ -130,7 +177,7 @@ export function tsImportSlot(module: string, opts: TsImportSlotOptions = {}): st
 
 /** True when the text still carries a slot. */
 export function hasSlots(text: string): boolean {
-  return text.includes(SLOT_OPEN);
+  return text.includes(SLOT_OPEN) || text.includes(DECLS_OPEN);
 }
 
 interface Slot {
@@ -216,6 +263,94 @@ function handBindings(text: string): Map<string, Set<string>> {
     if (def && !ns) add(def[1]!, spec);
   }
   return out;
+}
+
+/** The `tsLocal` symbols `text` references, in first-use order. */
+const localSymbols = (text: string): ImportSymbol[] => resolveMarkers(text).used.filter(isLocal);
+
+/** Their names. */
+const localRefs = (text: string): string[] => localSymbols(text).map((s) => s.name!);
+
+/** An offered declaration no reference reaches is not written, so the module
+ *  may not name it as plain text: that name would be left undeclared. */
+function refuseHandTyped(names: readonly string[], text: string, where: string): void {
+  const spelled = names.filter((n) => text.includes(n));
+  if (spelled.length === 0) return;
+  const code = blankTsLiterals(resolveMarkers(text, undefined, () => "").text);
+  const provided = new Set([...topLevelDeclarations(text), ...handBindings(text).keys()]);
+  for (const n of spelled) {
+    if (!provided.has(n) && new RegExp(`(?<![\\w$.])${n}(?![\\w$]|\\??\\s*:)`).test(code)) {
+      throw new UndeclaredNameError(where, n, undefined);
+    }
+  }
+}
+
+/** `text` with every declaration slot replaced by the declarations reached. */
+function expandDeclSlots(text: string, where: string): string {
+  if (!text.includes(DECLS_OPEN)) return text;
+  const lines = text.split("\n");
+  const slots = lines.map((l): DeclSlot | null => {
+    const m = DECLS_RE.exec(l);
+    if (!m && l.includes(DECLS_OPEN)) {
+      throw new Error(`${where}: a declaration slot must be a line of its own`);
+    }
+    return m ? (JSON.parse(m[1]!) as DeclSlot) : null;
+  });
+  const offered = new Map<string, TsDeclaration>();
+  for (const d of slots.flatMap((s) => s?.decls ?? [])) {
+    if (offered.has(d.name)) throw new Error(`${where}: '${d.name}' is offered twice`);
+    offered.set(d.name, d);
+  }
+  const reached = new Set<string>();
+  const reach = (names: readonly string[]): void => {
+    for (const n of names) {
+      const d = offered.get(n);
+      if (!d || reached.has(n)) continue;
+      reached.add(n);
+      reach(localRefs(d.lines.join("\n")));
+    }
+  };
+  const own = lines.filter((_, i) => slots[i] === null).join("\n");
+  reach(localRefs(own));
+  refuseHandTyped(
+    [...offered.keys()].filter((n) => !reached.has(n)),
+    [own, ...[...reached].flatMap((n) => offered.get(n)!.lines)].join("\n"),
+    where,
+  );
+  return lines
+    .flatMap((line, i) => {
+      const slot = slots[i];
+      if (!slot) return [line];
+      const mine = new Set(slot.decls.map((d) => d.name));
+      const written = new Set<string>();
+      const out: string[] = [];
+      const write = (name: string): void => {
+        if (written.has(name) || !mine.has(name) || !reached.has(name)) return;
+        written.add(name);
+        const body = offered.get(name)!.lines;
+        for (const n of localRefs(body.join("\n"))) write(n);
+        out.push(...body);
+      };
+      for (const d of slot.decls) write(d.name);
+      return out.length > 0 ? [...out, ...slot.after] : [];
+    })
+    .join("\n");
+}
+
+/** `input` with its declaration slots written and its `tsLocal` references
+ *  spelled: what is left names other modules only. */
+function declareLocals(input: string, path: string | undefined): string {
+  const where = path ?? "<ts module>";
+  const text = expandDeclSlots(input, where);
+  const locals = localSymbols(text);
+  if (locals.length === 0) return text;
+  const provided = new Set([...topLevelDeclarations(text), ...handBindings(text).keys()]);
+  const missing = locals.find((s) => !provided.has(s.name!));
+  if (missing !== undefined) {
+    const construct = missing.module.slice(LOCAL_MODULE.length + 2, -1);
+    throw new UndeclaredNameError(where, missing.name!, construct || undefined);
+  }
+  return locals.reduce((t, s) => t.replaceAll(ref(s), s.name!), text);
 }
 
 /** Every name the module declares at its top level (`class`, `interface`,
@@ -369,7 +504,7 @@ const VIRTUAL_MODULE = /~@[a-z-]+(?:\/[A-Za-z0-9_$-]+)*/g;
  * imports.  Unused slots are removed.
  */
 export function finalizeTsModule(input: string, opts: FinalizeTsOptions = {}): string {
-  return splitNamedImports(resolveTsModule(input, opts));
+  return splitNamedImports(resolveTsModule(declareLocals(input, opts.path), opts));
 }
 
 /** A hand-written one-line named import with several specifiers, one per

@@ -5,6 +5,7 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { forReferencePair } from "../_helpers/api-reads.js";
 import { sampleWireBody, type WireOpenApiDocument } from "../_helpers/wire-sample.js";
 import { hasDocker as dockerAvailable } from "./support/docker-probe.js";
 import { type HexMirror, startHexMirror } from "./support/hex-mirror.js";
@@ -115,11 +116,13 @@ const DESIGN_FOR: Readonly<Record<string, string>> = {
 function generateAs(fw: string, work: string): string {
   const design = DESIGN_FOR[fw];
   if (!design) throw new Error(`no design pack listed for framework '${fw}'`);
-  const src = fs
+  const injected = fs
     .readFileSync(fixture, "utf-8")
     .replace(/ui WebApp \{(\n\s*framework: \w+)?/, `ui WebApp {\n    framework: ${fw}`)
     .replace(/design: \w+/, `design: ${design}`);
-  fs.writeFileSync(path.join(work, "main.ddd"), src);
+  // React on shadcn reads through the api (`OpsApi.getJobById`); the frozen
+  // frameworks keep the fixture's aggregate-shaped read.
+  fs.writeFileSync(path.join(work, "main.ddd"), forReferencePair(injected));
   run(
     `node ${cli} scaffold ${work}/main.ddd -o ${work}/out && node ${cli} generate system ${work}/main.ddd -o ${work}/out`,
     repoRoot,
