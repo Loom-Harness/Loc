@@ -1,0 +1,6 @@
+{
+  "kind": "flow-through",
+  "why": "the mutating tier of a domainService is refused (loom.domain-service-changes-aggregate), so the frozen emitters lose its rendering; the live-let fact counts the workflow's own answer, so python keeps a returned send bound",
+  "reviewUntil": "2027-01-22",
+  "hash": "452e22f6308076bcffba9733a5192f064b6ee5348e2a4353d7584d148ef7566f"
+}

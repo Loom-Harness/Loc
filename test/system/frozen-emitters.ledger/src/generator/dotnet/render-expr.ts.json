@@ -1,0 +1,6 @@
+{
+  "kind": "flow-through",
+  "why": "A switch over the call kinds takes the post-freeze port-op arm in its plain-call fall-through; phase 7 refuses a port on every frozen target (decl:port@context), so the arm is unreachable. These contents also carry the page-api-op flow-through and the ReadRepo rename, which this one supersedes for these files.",
+  "reviewUntil": "2027-01-19",
+  "hash": "3a231096f3d2dd8c0a3e5d233e832218c8d57bfb7f64ec96daf879665ebf7dac"
+}
