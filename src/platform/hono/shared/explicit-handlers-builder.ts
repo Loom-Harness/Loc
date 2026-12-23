@@ -30,7 +30,6 @@ import { crossOrgEmits } from "../../../ir/plan/cross-org-emit.js";
 import { EFFECT_KEY_HEADER } from "../../../ir/plan/effect-key.js";
 import { type EntryKind, requiresSignIn } from "../../../ir/plan/entry-surface.js";
 import { type BodyEntry, bodyGatePlan } from "../../../ir/plan/gate-ladder.js";
-import { handlerWritesHistory } from "../../../ir/plan/handler-audit.js";
 import { type HatchHost, handlerHatch } from "../../../ir/plan/handler-hatch.js";
 import {
   bodyIsolation,
@@ -1342,10 +1341,9 @@ function emitRouteHandlerBody(
   const writeScope = writeScopeContext(h.statements, ctx);
   const role = (ctx.queryHandlers ?? []).includes(h as QueryHandlerIR) ? "query" : "command";
   const scope = handlerScope(h, role);
-  // A body that owes history rows (an audited write, a provenanced save) runs in
-  // one transaction too, so the rows commit with the change.
-  const inTx =
-    bodyIsolation(handlerScope(h, role)).holdsTransaction || handlerWritesHistory(h, ctx);
+  // A command handler runs in one transaction, so its history rows commit with
+  // the change they record.
+  const inTx = bodyIsolation(scope).holdsTransaction;
   const head = out;
   out = [];
   const [handle, dispatcher] = inTx ? ["tx", "__deferred"] : ["db", "events"];

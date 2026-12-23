@@ -20,7 +20,7 @@ import { canonicalCreate, canonicalDestroy } from "../util/canonical-lifecycle.j
 import { opHasProvSite } from "../util/prov-id.js";
 import { walkWorkflowStmtsDeep } from "../util/walk.js";
 import { lookupOp } from "./operation-lookup.js";
-import { nestedSaves, type SaveEntry } from "./workflow-saves.js";
+import type { SaveEntry } from "./workflow-saves.js";
 
 /** One audited write a statement performs. */
 export interface AuditedWrite {
@@ -137,22 +137,4 @@ export function leavesLineage(
   return (save) =>
     targets.has(save.name) &&
     (aggregateOf(ctx, save.aggName)?.operations.some(opHasProvSite) ?? false);
-}
-
-/** Whether a handler body owes history rows: an audited write or a provenanced
- *  save, anywhere.  Such a body runs in one transaction, so the rows commit
- *  with the state change. */
-export function handlerWritesHistory(
-  h: { readonly statements: readonly WorkflowStmtIR[]; readonly savesAtExit: readonly SaveEntry[] },
-  ctx: Scope,
-): boolean {
-  if (writesAudited(h.statements, ctx)) return true;
-  const lineage = leavesLineage(h.statements, ctx);
-  const saves: SaveEntry[] = [...h.savesAtExit];
-  for (const root of h.statements) {
-    walkWorkflowStmtsDeep(root, (st) => {
-      saves.push(...nestedSaves(st));
-    });
-  }
-  return saves.some(lineage);
 }

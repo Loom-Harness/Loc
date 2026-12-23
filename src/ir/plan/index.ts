@@ -149,7 +149,6 @@ export {
 export {
   type AuditedWrite,
   auditedHandlerWrite,
-  handlerWritesHistory,
   leavesLineage,
   writesAudited,
 } from "./handler-audit.js";
