@@ -24,6 +24,11 @@ describe("react kit: api client", () => {
     });
   });
 
+  it("reads a find's miss token as words", async () => {
+    vi.stubGlobal("fetch", reply(404, JSON.stringify({ detail: "not_found" })));
+    await expect(api.get("/orders/by_code")).rejects.toMatchObject({ message: "Not found" });
+  });
+
   it("keeps the status when an error body is not JSON", async () => {
     vi.stubGlobal("fetch", reply(502, "<html>bad gateway</html>"));
     const err = await api.get("/x").catch((e: unknown) => e);
