@@ -147,6 +147,8 @@ export const SPECS = {
   // `AuditEntry[]` a backend serves at `GET /<agg>/{id}/history`.  A leaf: it
   // renders its own `<ol>`/`<li>` markup and takes no children.
   Timeline: { kind: "leaf", named: [{ key: "of", kind: "expr" }] },
+  // The state fields of the workflow instance an api read answers.
+  InstanceView: { kind: "leaf", named: [{ key: "of", kind: "expr" }] },
   // Syntax-highlighted code.  Two admissible shapes (like OperationForm): a
   // positional source literal (`CodeBlock { "const x = 1" }`) or the named
   // `source:` arg — distinct prop keys so each re-emits in the shape it was
@@ -240,6 +242,18 @@ const isSynthetic = (name: string): name is SyntheticName => name in SYNTHETIC;
 // Single-child slots (a lambda body, a match arm/else value) hold exactly one
 // child; the canvas must not let a second be added.
 export const SINGLE_CHILD_NODES = new Set<string>(["Lambda", "MatchArm", "MatchElse"]);
+
+/** Whether `parent`, already holding `existing`, can take `incoming`.  The
+ *  emitter writes one body under the synthetic `Root`, one child into a lambda
+ *  or match value, and only arms (at most one `else`) into a `Match`, so
+ *  anything else placed there would be lost on Apply. */
+export function canReceive(parent: string, existing: readonly string[], incoming: string): boolean {
+  if (parent === "Root" || SINGLE_CHILD_NODES.has(parent)) return existing.length === 0;
+  if (parent === "Match") {
+    return incoming === "MatchArm" || (incoming === "MatchElse" && !existing.includes("MatchElse"));
+  }
+  return true;
+}
 
 /** Default props for a freshly-added synthetic node (so the canvas can build a
  *  fresh match arm / else).  `cond` defaults to `true` — a bare identifier

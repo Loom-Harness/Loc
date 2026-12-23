@@ -115,7 +115,13 @@ export interface TsRenderContext {
   /** Text a domain service's namespace renders as.  A test file spells it as a
    *  derived-import symbol; unset, the bare name the file already imports. */
   serviceName?: (service: string) => string;
+  /** Text the class of a value object, or the object of an enum, renders as.  A
+   *  module whose imports are derived spells it as a symbol (`domainTypeRef`);
+   *  unset, the bare name the file imports by hand. */
+  typeName?: (type: string) => string;
 }
+
+const typeName = (ctx: TsRenderContext, type: string): string => ctx.typeName?.(type) ?? type;
 
 const DEFAULT: TsRenderContext = { thisName: "this" };
 
@@ -156,7 +162,11 @@ const TS_TARGET: LiveExprTarget<TsRenderContext> = {
     // native operator.
     negatedFamily(e) === "money"
       ? `${operand}.neg()`
-      : tsCheckedInt(`${op}${operand}`, checkedUnaryKind(e)),
+      : // `!currentUser.isSystem` reads the slot bare: after one gate narrows
+        // it, a second `=== true` comparison no longer type-checks.
+        op === "!" && isPrincipalIsSystem(unparen(e.operand))
+        ? `!${operand.replace(/^\(+/, "").replace(/ === true\)+$/, "")}`
+        : tsCheckedInt(`${op}${operand}`, checkedUnaryKind(e)),
   binary: renderBinary,
   ternary: (cond, then, otherwise) => `${cond} ? ${then} : ${otherwise}`,
   // JS `??` evaluates the left once and narrows it for tsc.
@@ -338,7 +348,7 @@ function renderRef(e: RefExpr, ctx: TsRenderContext): string {
       // A bare (uncalled) reference to a workflow helper — the module-scoped name.
       return workflowFnCamel(e.wfScope!, e.name);
     case "enum-value":
-      return `${e.enumName}.${e.name}`;
+      return `${typeName(ctx, e.enumName!)}.${e.name}`;
     // `command` and `currentUser.copy` in an observer: read off the ambient
     // command frame and request context (`platform/obs/command.ts`).
     case "command":
@@ -363,6 +373,10 @@ function renderRef(e: RefExpr, ctx: TsRenderContext): string {
       // `src/ir/validate/validate.ts:1098`.
       return e.name;
   }
+}
+
+function unparen(e: ExprIR): ExprIR {
+  return e.kind === "paren" ? unparen(e.inner) : e;
 }
 
 function renderMember(recv: string, e: MemberExpr): string {
@@ -414,10 +428,10 @@ function renderMethodCall(
   recv: string,
   args: string[],
   e: MethodCallExpr,
-  _ctx: TsRenderContext,
+  ctx: TsRenderContext,
 ): string {
   if (e.isCollectionOp) {
-    return renderCollectionOp(`(${recv})`, e.member, args, e);
+    return renderCollectionOp(`(${recv})`, e.member, args, e, ctx);
   }
   // `string.matches(literal)` lowers as a method-call so the wire-
   // boundary single-field detector can absorb it as a `regex` pattern.
@@ -488,8 +502,9 @@ function renderMoneySum(
   args: string[],
   e: Extract<ExprIR, { kind: "method-call" }>,
   plan: NonNullable<ReturnType<typeof moneySumPlan>>,
+  ctx: TsRenderContext,
 ): string {
-  const M = MONEY;
+  const M = typeName(ctx, MONEY);
   const project = plan.project ? `.map(${args[0]})` : "";
   const zero = plan.zero ? args[e.args.indexOf(plan.zero)] : undefined;
   const add = `(__a: ${M}, __b: ${M}): ${M} => { if (__a.currency !== __b.currency) throw ${T.DomainError}.currencyMismatch(); return new ${M}(__a.amount.plus(__b.amount), __a.currency); }`;
@@ -502,6 +517,7 @@ function renderCollectionOp(
   name: string,
   args: string[],
   e: Extract<ExprIR, { kind: "method-call" }>,
+  ctx: TsRenderContext,
 ): string {
   // A `decimal` fold is decimal ARITHMETIC (RS-37): the shared JS table's
   // native `acc + x` sums in binary floating point (`[0.1, 0.2]` → 0.30000000000000004).
@@ -516,7 +532,7 @@ function renderCollectionOp(
     return `${fold}${DECIMAL_NARROW}`;
   }
   const moneySum = name === "sum" ? moneySumPlan(e) : undefined;
-  if (moneySum) return renderMoneySum(recv, args, e, moneySum);
+  if (moneySum) return renderMoneySum(recv, args, e, moneySum, ctx);
   const render = TS_COLLECTION_RENDERERS[name];
   if (render) return render(recv, args, e);
   return `${recv}.${name}(${args.join(", ")})`;
@@ -542,7 +558,7 @@ function renderCall(
   }
   switch (e.callKind) {
     case "value-object-ctor":
-      return `new ${e.name}(${argList})`;
+      return `new ${typeName(ctx, e.name)}(${argList})`;
     case "function":
     case "private-operation":
       return fromOutside
@@ -650,9 +666,14 @@ function renderNew(
   return `${e.partName}._create({ ${inits.join(", ")} })`;
 }
 
-function renderBinary(left: string, right: string, e: Extract<ExprIR, { kind: "binary" }>): string {
+function renderBinary(
+  left: string,
+  right: string,
+  e: Extract<ExprIR, { kind: "binary" }>,
+  ctx: TsRenderContext,
+): string {
   const money = moneyOpPlan(e);
-  if (money) return renderMoneyOp(left, right, money);
+  if (money) return renderMoneyOp(left, right, money, ctx);
   // Which numeric operation this is was decided once (`numericOpPlan`); this
   // backend only spells it.  `money` is a decimal.js `Decimal` here and
   // `decimal` a plain JS `number`.
@@ -742,8 +763,8 @@ const MONEY_ORDERING: Readonly<Record<string, string>> = {
  *  then decimal.js arithmetic on the amounts.  Self-contained (an inline
  *  arrow), each operand evaluated once; a mismatch throws the `DomainError`
  *  every generated router already answers, with the currency-mismatch code. */
-function renderMoneyOp(left: string, right: string, op: MoneyOp): string {
-  const M = MONEY;
+function renderMoneyOp(left: string, right: string, op: MoneyOp, ctx: TsRenderContext): string {
+  const M = typeName(ctx, MONEY);
   const check = `if (__a.currency !== __b.currency) throw ${T.DomainError}.currencyMismatch(); `;
   const pair = (body: string, ret: string) =>
     `((__a: ${M}, __b: ${M}): ${ret} => { ${check}return ${body}; })(${left}, ${right})`;

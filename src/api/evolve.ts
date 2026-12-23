@@ -311,8 +311,9 @@ function diffSystems(
   curSys: EnrichedSystemIR,
   baseSys: EnrichedSystemIR | null,
   chainHeads: SnapshotStore | null,
+  baseLoom: EnrichedLoomModel | null,
 ): { migrations: MigrationView[]; wireChanges: WireChangeView[] } {
-  const evo = evolveSystem(cur, curSys, baseSys, chainHeads);
+  const evo = evolveSystem(cur, curSys, baseSys, chainHeads, baseLoom);
   const migrations: MigrationView[] = evo.deltas
     .filter((mig) => mig.steps.length > 0)
     .map((mig) => {
@@ -494,6 +495,7 @@ export function diffModels(
         curSys,
         baseSystemsByName.get(curSys.name) ?? null,
         chainHeads,
+        baseline,
       );
       migrations.push(...r.migrations);
       wireChanges.push(...r.wireChanges);

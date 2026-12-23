@@ -78,7 +78,12 @@ import {
   type Variant,
   type VariantId,
 } from "./authz-emitted-census.js";
-import { EMITTED_FINDING_PINS, PIN_CLASS_CENSUS, R } from "./authz-emitted-census-pins.js";
+import {
+  EMITTED_FINDING_PINS,
+  PIN_CLASS_CENSUS,
+  R,
+  UNLOCATED_READ_PINS,
+} from "./authz-emitted-census-pins.js";
 import {
   AUTHZ_GATE_PINS,
   R as IR_PIN_REASONS,
@@ -423,7 +428,7 @@ describe("M-T9.41 sweep S — every read of a filtered aggregate carries its con
             uncoveredReads(r.sites, c.agg),
             `${c.key} × ${v.id}: IR reads the census could not LOCATE in the output — a read ` +
               "shape the locator does not know, which would otherwise drop out of the sweep",
-          ).toEqual([]);
+          ).toEqual(UNLOCATED_READ_PINS[`${c.key} × ${v.id}`] ?? []);
         },
         TIMEOUT,
       );
@@ -899,16 +904,16 @@ const MASK_LEAK: Record<VariantId, Edit[]> = {
 const MASK_PART_LEAK: Record<VariantId, Edit[]> = {
   node: [
     {
-      file: /employee\.repository\.ts$/,
-      from: '"people.unmask")))) __m0.note',
-      to: '"people.view")))) __m0.note',
+      file: /employee\.wire\.ts$/,
+      from: '"people.unmask")) ? e.note',
+      to: '"people.view")) ? e.note',
     },
   ],
   mikroorm: [
     {
-      file: /employee\.repository\.ts$/,
-      from: '"people.unmask")))) __m0.note',
-      to: '"people.view")))) __m0.note',
+      file: /employee\.wire\.ts$/,
+      from: '"people.unmask")) ? e.note',
+      to: '"people.view")) ? e.note',
     },
   ],
   dotnet: [

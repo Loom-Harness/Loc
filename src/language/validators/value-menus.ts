@@ -50,6 +50,7 @@ export const VALUE_MENUS: Readonly<Record<string, Readonly<Record<string, Menu>>
     },
   },
   Workflow: { isolation: { label: "transactional", values: ISOLATION } },
+  CommandHandler: { isolation: { label: "isolation", values: ISOLATION } },
 };
 
 /** The `resource` kinds that once existed; refused with their own message. */

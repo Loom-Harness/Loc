@@ -115,7 +115,6 @@ export const TOOL_NAME_ALLOWLIST: readonly ToolNameEntry[] = [
   { name: "loomV", group: "helper", step: 4 },
   { name: "loomL", group: "helper", step: 4 },
   { name: "loomR", group: "helper", step: 4 },
-  { name: "loom_arm_result", group: "helper", step: 4 },
   { name: "__loomRow", group: "helper", step: 5 },
   { name: "seed_loom_demo_tenant", group: "helper", step: 4 },
   { name: "loom_el", group: "helper", step: 4 },

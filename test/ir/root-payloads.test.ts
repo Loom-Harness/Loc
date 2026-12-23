@@ -17,7 +17,7 @@ describe("root-level payloads — surface + resolution", () => {
       context Shop {
         aggregate Order {
           code: string
-          operation lookup(): string or NotFound { return NotFound { resource: code } }
+          operation lookup(): string or NotFound { fail NotFound { resource: code } }
         }
       }
     `,
@@ -48,7 +48,7 @@ describe("root-level payloads — lowering + enrichment", () => {
     error NotFound { resource: string }
     context Shop {
       aggregate Order { code: string }
-      aggregate Probe { code: string  operation lookup(): string or NotFound { return NotFound { resource: code } } }
+      aggregate Probe { code: string  operation lookup(): string or NotFound { fail NotFound { resource: code } } }
     }
   `;
 
@@ -73,7 +73,7 @@ describe("root-level payloads — lowering + enrichment", () => {
           context Shop {
             error NotFound { what: string }
             aggregate Order { code: string }
-            aggregate Probe { code: string  operation lookup(): string or NotFound { return NotFound { what: code } } }
+            aggregate Probe { code: string  operation lookup(): string or NotFound { fail NotFound { what: code } } }
           }
         `),
       ),

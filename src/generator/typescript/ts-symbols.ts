@@ -30,6 +30,13 @@ const TS_SYM = {
   backoffMs: tsNamed(outboxModule("relay-loop"), "backoffMs"),
   CronBoss: tsNamed(schedulerModule("cron-boss"), "CronBoss"),
   createInProcessCronBoss: tsNamed(schedulerModule("cron-boss"), "createInProcessCronBoss"),
+  installTestClock: tsNamed(NODE_MODULES.testClock, "installTestClock"),
+  advanceTestClock: tsNamed(NODE_MODULES.testClock, "advanceTestClock"),
+  resetTestClock: tsNamed(NODE_MODULES.testClock, "resetTestClock"),
+  onClockAdvance: tsNamed(NODE_MODULES.testClock, "onClockAdvance"),
+  checkSend: tsNamed(NODE_MODULES.testFaults, "checkSend"),
+  failSends: tsNamed(NODE_MODULES.testFaults, "failSends"),
+  clearSendFaults: tsNamed(NODE_MODULES.testFaults, "clearSendFaults"),
   createIntervalTick: tsNamed(schedulerModule("interval-tick"), "createIntervalTick"),
   CronExpressionParser: tsNamed("cron-parser", "CronExpressionParser"),
   Ids: tsNamespace(barrel("ids"), "Ids"),
@@ -60,6 +67,9 @@ const TS_SYM = {
   asMigrator: tsNamed(NODE_MODULES.migrate, "asMigrator"),
   runSeeds: tsNamed(NODE_MODULES.seed, "runSeeds"),
   eq: tsNamed("drizzle-orm", "eq"),
+  desc: tsNamed("drizzle-orm", "desc"),
+  inArray: tsNamed("drizzle-orm", "inArray"),
+  isNull: tsNamed("drizzle-orm", "isNull"),
   and: tsNamed("drizzle-orm", "and"),
   AsyncLocalStorage: tsNamed("node:async_hooks", "AsyncLocalStorage"),
   MikroTransactionContext: tsNamed(
@@ -137,7 +147,9 @@ const TS_SYM = {
   PortCallsOf: tsNamed(resourceModule("port-kit"), "PortCallsOf"),
   ProblemDetails: tsNamed(NODE_MODULES.problemDetails, "ProblemDetails"),
   UuidString: tsNamed(NODE_MODULES.problemDetails, "UuidString"),
+  problemParams: tsNamed(NODE_MODULES.problemDetails, "problemParams"),
   moneySchema: tsNamed(NODE_MODULES.libSchemas, "moneySchema"),
+  Events: tsNamespace(barrel("events"), "Events"),
   EntityManager: tsNamed("@mikro-orm/postgresql", "EntityManager"),
 } as const;
 

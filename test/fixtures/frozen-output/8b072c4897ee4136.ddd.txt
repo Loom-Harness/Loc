@@ -17,7 +17,7 @@ system ApiScopeByRoutes {
         }
         operation take(n: int): int or OutOfStock {
           if stock < n {
-            return OutOfStock { code: code }
+            fail OutOfStock { code: code }
           }
           stock := stock - n
           return stock
@@ -29,7 +29,7 @@ system ApiScopeByRoutes {
         let r = i.take(cmd.n)
         match r {
           int v => { return v }
-          OutOfStock v => { return v }
+          OutOfStock v => { fail v }
         }
       }
     }

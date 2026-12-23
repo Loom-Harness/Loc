@@ -13,12 +13,15 @@ const menuSys = (c: {
   kind?: string;
   resource?: string;
   workflow?: string;
+  /** The header of a `commandHandler`. */
+  handler?: string;
   /** `Thing` as an abstract base with one subtype. */
   base?: boolean;
 }): string => `
 system S {
   subdomain Sub { context C {
     ${c.base ? "abstract aggregate Thing { name: string }\n    aggregate Sub extends Thing has crud { }" : "aggregate Thing has crud { name: string }"}
+    ${c.handler ? `command Go { x: string }\n    commandHandler H(cmd: Go) ${c.handler} { let y = cmd.x }` : ""}
     ${c.workflow ? `workflow W ${c.workflow} { create(x: string) { let y = x } }` : ""}
   } }
   storage pg { type: postgres }
@@ -240,6 +243,17 @@ system S {
       "pii",
     ),
   },
+  "ProjectionFill.emptyWord": {
+    resolves: "loom.projection-fill-invalid",
+    fixture: slotFx(`${MODEL}\nmigration "m" { Thing later }`, "later"),
+  },
+  "ProjectionFill.projection": {
+    resolves: "loom.projection-fill-invalid",
+    fixture: slotFx(`${MODEL}\nmigration "m" { Missing empty }`, "Missing"),
+  },
+  "ProjectionFill.sourceAlias": {
+    binds: "the alias the fill's where and select read the source row through",
+  },
   "ServiceConnectionSource.service": {
     resolves: "loom.reserved-not-emitted",
     fixture: slotFx(storageSys("type: postgres, connection: service(nothing)"), "nothing"),
@@ -418,6 +432,10 @@ system S {
   "AuthBlock.sessions": {
     resolves: "loom.value-unknown",
     fixture: slotFx(authSys("sessions: cookei"), "cookei"),
+  },
+  "CommandHandler.isolation": {
+    resolves: "loom.value-unknown",
+    fixture: slotFx(menuSys({ handler: "isolation(serialisable)" }), "serialisable"),
   },
   "Channel.delivery": {
     resolves: "loom.value-unknown",

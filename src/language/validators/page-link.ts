@@ -16,8 +16,9 @@ import {
   resolvePageLink,
   routePlaceholders,
 } from "../page-link.js";
-import { envForNode, isAssignable, resolveTypeRef, typeOf, typeToString } from "../type-system.js";
+import { envForNode, isAssignable, resolveTypeRef, typeToString } from "../type-system.js";
 import { canPromoteLiteralTo } from "./_shared.js";
+import { misfit } from "./branch-values.js";
 import { modelContents } from "./model-contents.js";
 
 export function checkPageLinks(model: Model, accept: ValidationAcceptor): void {
@@ -84,19 +85,20 @@ export function checkPageLinks(model: Model, accept: ValidationAcceptor): void {
       const param = params[i]!;
       const declared = resolveTypeRef(param.type);
       if (declared.kind === "unknown") return;
-      const actual = typeOf(arg.value, envForNode(arg.value));
-      if (
-        actual.kind !== "unknown" &&
-        !isAssignable(actual, declared) &&
-        !canPromoteLiteralTo(arg.value, declared)
-      ) {
+      const bad = misfit(
+        arg.value,
+        envForNode(arg.value),
+        (t, e) => isAssignable(t, declared) || canPromoteLiteralTo(e, declared),
+      );
+      if (bad) {
         accept(
           "error",
           diagMessage("loom.link-arg-type", {
             link: name,
             param: param.name,
-            actual: typeToString(actual),
+            actual: typeToString(bad.type),
             declared: typeToString(declared),
+            branch: bad.branch,
           }),
           { node: arg, code: "loom.link-arg-type" },
         );

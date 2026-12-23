@@ -78,6 +78,7 @@ context Sales {
 | `if let x = Agg.find(<Criterion>) { ... } else { ... }` / `if let x = Agg.findBy(<col>: v, ...) { ... }` / `if let x = Agg.find(id) { ... }` / `if let x = y { ... }` | Look up a **single** aggregate by criterion (the shared `findAllBy<Criterion>` retrieval, capped at one row), by a declared `unique (…)` key (`findBy`), by id (`findById`) — or narrow an optional binding `y` already in scope (no second read).  `x` is bound (non-null) only in the then-branch; `else` runs on no match.  `else` is optional. |
 | `if cond { ... } else if cond { ... } else { ... }` | Branch on a boolean.  Each branch is its own scope; the rows the taken branch changes (its own bindings and the ones declared before the `if`) are written at the workflow's one write point, and a row it leaves alone is not written.  `else` is optional. |
 | `notFound` / `notFound "detail"` | End the body with the standard ProblemDetails 404 — the same response a `get` miss produces.  Workflow / handler bodies only (`loom.not-found-placement`), last in its block (`loom.not-found-unreachable`).  The canonical home is the `else` of an `if let`; see below. |
+| `fail <Error> { … }` / `fail v` | Answer a declared error of the `create`'s `T or E` result (or the handler's) and roll the whole body back; it ends the body wherever it stands ([reference](language-reference/06-behavior-and-statements.md#fail--the-declared-error)). |
 | `name.opName(args)` | Invoke a public operation on a let-bound aggregate.  The op's own preconditions / invariants run inside that call. |
 | `let x = expr` | Plain expression binding. |
 | `emit EventName { field: expr, ... }` | Workflow-level event.  Event must be declared in the same context.  A durable one writes its outbox rows in the workflow's commit; the rest drain through `IDomainEventDispatcher` after it. |
@@ -460,10 +461,9 @@ The result may be a union with an `error` variant: the success arms answer
 200 tagged (payloads, aggregates as `<Agg>Response`, the workflow itself,
 ids, scalars), an error arm answers its `httpStatus` as problem+json, and an
 error answer rolls the WHOLE command back — every save, the saga row, the
-error arm's own writes, every event.  That needs one transaction, so such a
-workflow is declared `transactional` (`loom.workflow-implicit-transaction`
-otherwise).  The body answers from a tail `return`
-or from the `return` ending each arm of its terminal `match`:
+error arm's own writes, every event.  The body answers from a tail `return`
+or from the `return` / `fail` ending each arm of its terminal `match`; a
+`fail` anywhere else stops the body there:
 
 ```ddd
 workflow Pay transactional {
@@ -472,7 +472,7 @@ workflow Pay transactional {
     let r = a.withdraw(amt)
     match r {
       int left => { return Receipt { left: left } }
-      Insufficient e => { return PaymentDeclined { available: amt - e.needed } }
+      Insufficient e => { fail PaymentDeclined { available: amt - e.needed } }
     }
   }
 }
@@ -632,14 +632,14 @@ inside a payload.
 > but a non-database effect a reactor or broadcast performs —
 > Phoenix PubSub / LiveView, realtime push, mail — escapes before
 > commit.  **java** does not publish workflow-raised events at all
-> (neither aggregate-level nor workflow-level).  Tracked in
-> [`docs/new-plan/T4-eventing-temporal.md`](https://github.com/Loom-Harness/Loc/blob/cadbe3ba12fb833565704cb9d628c8f41b2090a8/docs/new-plan/T4-eventing-temporal.md) (M-T4.3 item 6).
+> (neither aggregate-level nor workflow-level).
 
 ## Transactional vs non-transactional
 
-A workflow body writes **once**, at its end.  Its state row, every aggregate
-change it makes and the outbox rows of its durable `emit`s commit together, in
-one transaction; nothing is written before that point.  A failure anywhere in
+Every workflow block is one transaction, and no keyword asks for it.  Its state
+row, every aggregate change it makes, the commands it sends into its own
+database and the outbox rows of its durable `emit`s commit together or not at
+all.  A failure anywhere in
 the body keeps nothing of the body's own, and a client may simply retry.
 
 <!-- gate: `test/fixtures/corpus/workflow-end-commit.ddd`, `test/fixtures/corpus/workflow-end-commit-state-row.ddd` -->
@@ -657,30 +657,70 @@ a send that cannot join its transaction (`loom.workflow-step-cross-storage`).
 Queued work is an `emit` plus a reaction.  Undoing a committed send is an
 explicit reaction (see Sequences and compensation).
 
-The two forms differ in how the body reaches its one write:
+The two forms differ in when the transaction opens:
 
 | Form | Transaction | Reads see |
 | --- | --- | --- |
-| plain `workflow W { … }` | none while the body runs; at its end one short transaction writes, in the order the body reached them, every row it changed — a parent created ahead of a loop still precedes its children — then the state row and the outbox rows, and commits | the body's own rows: a row it read before is the same copy with its changes, a row it created is found by its id, a row it deleted is absent |
+| plain `workflow W { … }` that sends a command | none while the body reads; it opens at the first statement that sends one, and the rest of the body runs in it | the body's own writes |
+| plain `workflow W { … }` that sends none | none while the body runs; at its end one short transaction writes, in the order the body reached them, every row it changed — a parent created ahead of a loop still precedes its children — then the state row and the outbox rows, and commits | the body's own rows: a row it read before is the same copy with its changes, a row it created is found by its id, a row it deleted is absent |
 | `workflow W transactional[(level)] { … }` | one, held from the first read, at the declared level; every send joins it | the body's own writes |
 
 Either way the operations' events are buffered while the transaction is open
 and dispatched once it has committed, and the workflow's own non-durable `emit`s
 go last; a rollback discards them.
 
-A plain body holds no transaction while it reads, calls ports or sends, so a
-resource call there never runs inside one.  Use `transactional` when the body's
-reads must hold until its writes commit (check-then-act across rows).
+```ddd
+workflow Settle {
+  create(target: Account id, n: int): int or Refused {
+    if n == 0 { fail Refused { reason: "nothing to settle" } }   // nothing is open yet
+    let after: int = send Credit { acct: target, n: n }          // the transaction opens here
+    if after > 100 { fail Refused { reason: "over the limit" } } // the credit is undone
+    return after
+  }
+}
+```
 
-`transactional` is the only way a workflow holds a transaction from its first
-read, so that boundary is always visible in the source.  Each `on(...)` handler
-is always its own transaction, so a `transactional` workflow may have `on`
-handlers.  Three shapes need one: a `create` that answers an expected failure
-(`T or E`: an error answer rolls the whole command back), a body that
-re-checks a held row's write scope, and a `create` that sends a command (its
-sends join the body's transaction and roll back with it; a `query` send commits
-nothing and needs none).  Any of them without the keyword is refused with
-`loom.workflow-implicit-transaction`, which asks for `transactional`.
+```ts
+// node — host/workflows.ts
+if (n === 0) {
+  workflowResult = { type: "Refused", ...(({ reason: "nothing to settle" }) as Record<string, unknown>) };
+  throw __rollback;
+}
+await db.transaction(async (tx) => {
+  const after = (await dispatchCredit(tx, __deferred, { acct: target, n: n })) as unknown as number;
+  if (after > 100) {
+    workflowResult = { type: "Refused", ...(({ reason: "over the limit" }) as Record<string, unknown>) };
+    throw __rollback;
+  }
+  workflowResult = { type: "int", value: after };
+});
+```
+
+<!-- gate: `test/fixtures/corpus/workflow-block-transaction.ddd` -->
+
+A plain body holds no transaction while it reads.  `transactional` holds it from
+the first read, for a body whose reads must hold until its writes commit
+(check-then-act across rows), and takes the isolation level that needs:
+`transactional(serializable)`.  Each `on(...)` handler is always its own
+transaction, so a `transactional` workflow may have `on` handlers; they run at
+its level too.
+
+A command handler is one transaction as well, and states its level with
+`isolation(<level>)`; without it the data source's `isolationLevel:` applies:
+
+```ddd
+commandHandler Reserve(cmd: Reserve): int isolation(serializable) { … }
+```
+
+```ts
+// node — ledger/dispatch.ts
+const __response = await db.transaction(async (tx) => { … }, { isolationLevel: "serializable" });
+```
+
+A sent handler runs in the block's open transaction, whose level is already
+fixed.  A handler that names another one is refused there
+(`loom.workflow-send-isolation`): declare the workflow
+`transactional(serializable)`.
 
 A plain body still reads the rows it has already changed.  The first read of a
 row keeps that copy; every later read of the same row returns it, with the
@@ -876,10 +916,6 @@ POST /api/tickets/{id}/resolve      → 204   (status = Resolved, committed)
 GET  /api/workflows/ask_for_rating/instances/{id} → 404   (no saga row, no Survey)
 ```
 
-Before H-28, the same model answered 500 after the commit (node, elixir) or 422
-after the commit (.NET), so a client retry then hit the `precondition`. On
-java and python it answered 422 and the reactor rolled the command back.
-
 Every reaction runs in **one transaction** on every backend, however its event
 arrived: a loop that saved rows before a later row failed rolls them back with
 the rest of the reaction, and the events its saves raised are dispatched only
@@ -1058,8 +1094,8 @@ second workflow started by the event the first one emits.
 > **Principal.** A reactor / event starter has no request, so it runs as the
 > **system principal** ([D-REACTOR-SYSTEM-PRINCIPAL](decisions/D-REACTOR-SYSTEM-PRINCIPAL.md)): `currentUser.isSystem` is true, every claim is
 > empty, and the tenant is the triggering event's.  Gates on the operations it
-> calls are evaluated against it — `requires currentUser.isSystem || …` admits
-> it; a gate that reads `currentUser` without that disjunct is warned
+> calls admit it only through `currentUser.isSystem` — `requires
+> currentUser.isSystem || …`; a gate that no data lets it pass is warned
 > (`loom.reactor-gate-unsatisfiable`).  See [`language-reference/17-auth.md` § Reactors](language-reference/17-auth.md#reactors--the-system-principal-currentuserissystem).
 
 > **Status.** The parameter surface above parses, resolves, and

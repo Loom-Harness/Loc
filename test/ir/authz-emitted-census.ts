@@ -438,6 +438,13 @@ function tsClassify(label: string): ReadKind | undefined {
     ].includes(l)
   )
     return "root";
+  // A read port's `admits<Agg>` (`<context>/read-port.store.ts`): the save of another
+  // database's context asks whether the caller may read the rows, so it carries
+  // the full read scope, like a by-id read.
+  if (/^admits\w+$/.test(l)) return "root";
+  // Its `exists<Registry>` answers only whether an org exists, the save's own
+  // probe; `read-port-census.test.ts` keeps it to the tenancy registry.
+  if (/^exists\w+$/.test(l)) return "write";
   if (["getbyid", "getbyidforwrite", "findbyidforwrite"].includes(l)) return "commandLoad";
   return undefined;
 }
@@ -1285,6 +1292,8 @@ export function classifySite(variant: VariantId, site: ReadSite, agg: AggFacts):
       label === `${n}projection` ||
       label === `${n}qp` ||
       label === `readquery${n}` ||
+      // A read port runs the `from` query of another database's projection.
+      label === `${n}source` ||
       label === `run${n}` ||
       label === `run${n}async`
     );
@@ -1812,12 +1821,16 @@ const MASK_LOCATORS: Record<VariantId, MaskLocator> = {
 
 function tsMask(): MaskLocator {
   return {
-    masked: () => /^[ \t]*toWireMasked\(/m,
+    // The aggregate's serializer module (`employee.wire.ts`): the repository's
+    // `toWireMasked` only calls it.
+    masked: (agg) => new RegExp(`^export function ${esc(lowerFirst(agg))}Wire\\(`, "m"),
     // A bare or `repo.`/`this.` call in the aggregate's own files, or the
     // aggregate's repository variable in a scaffolded unit file another
     // aggregate's reads share.
     rawUse: (agg) =>
-      new RegExp(`(?:\\b(?:repo|this|${esc(lowerFirst(plural(agg)))})\\.|(?<!\\.))\\btoWire\\(`),
+      new RegExp(
+        `(?:\\b(?:repo|this|${esc(lowerFirst(plural(agg)))})\\.|(?<!\\.))\\btoWire\\(|\\b${esc(lowerFirst(agg))}Snapshot\\(`,
+      ),
     // The audit writer's named `before:`/`after:` snapshots, the handler's
     // `__auditBefore<n>` capture of them, or the positional
     // `auditSnapshots(type, before, after)` that builds them.
@@ -1952,6 +1965,10 @@ export function maskSweep(
         )
           continue;
         if (/^\s*toWire\(root:/.test(line)) continue;
+        // node: the snapshot function's declaration, and the one line of the
+        // repository's `toWire` that calls it.
+        if (/^export function \w+Snapshot\(/.test(line)) continue;
+        if (/^\s*return \w+Snapshot\(root\);$/.test(line)) continue;
         rawUses++;
         // The masked serializer's own base projection (`const wire =
         // this.toWire(root)`, `d = self.to_wire(root)`) is the one use that is

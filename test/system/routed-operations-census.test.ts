@@ -33,13 +33,10 @@ import { buildLoomModel } from "../_helpers/ir.js";
 
 /** A way the two lists may differ. */
 type Rule =
-  /** `handlerAction` answers no kind for a body that matches the operation's
-   *  union result. */
-  | "no kind: operation with a union result"
   /** The list read is `list<Aggs>` routed and `all<Agg>` derived. */
-  | "id: list read";
+  "id: list read";
 
-const RULES: readonly Rule[] = ["no kind: operation with a union result", "id: list read"];
+const RULES: readonly Rule[] = ["id: list read"];
 
 function fmtType(t: TypeIR | undefined): string {
   if (!t) return "none";
@@ -150,11 +147,7 @@ async function census(): Promise<Census> {
               problems.push(`${at}: no route`);
               continue;
             }
-            if (r.kind !== d.kind) {
-              if (!r.kind && d.kind === "operation" && d.operation?.returnType?.kind === "union")
-                used.add("no kind: operation with a union result");
-              else problems.push(`${at}: kind ${d.kind} / ${r.kind}`);
-            }
+            if (r.kind !== d.kind) problems.push(`${at}: kind ${d.kind} / ${r.kind}`);
             if (r.id !== d.id) {
               if (
                 d.kind === "find" &&

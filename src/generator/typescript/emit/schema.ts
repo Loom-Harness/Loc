@@ -8,6 +8,7 @@ import { isTenantScopedStream, STREAM_TENANT_METADATA } from "../../../ir/enrich
 import { DELIVERY_COLUMNS, type DeliveryColumn } from "../../../ir/plan/delivery.js";
 import { eventLogTable, hasDurableEvents, hasStateRow } from "../../../ir/plan/index.js";
 import { type EventPayloadMask, eventPayloadMasks } from "../../../ir/plan/mask-points.js";
+import { INSTANCE_UNKNOWN_TENANT, workflowInstanceRowScope } from "../../../ir/plan/route-scope.js";
 import type { SystemTables } from "../../../ir/plan/system-tables.js";
 import { uniqueKeyFields } from "../../../ir/plan/unique-key.js";
 import type {
@@ -335,6 +336,7 @@ export function renderSchema(
     if (!eventLogs.has(owner)) {
       eventLogs.set(owner, { schema: registerSchema(opts.resolveWorkflowSchema?.(wf)) });
     }
+    if (wf.instanceTenancy) eventLogs.get(owner)!.tenant = true;
   }
   for (const [owner, info] of eventLogs) {
     tables.push(emitEventLogTable(owner, info));
@@ -928,10 +930,13 @@ function emitWorkflowStateTable(
   const tableName = workflowStateTableName(wf.name);
   const lines: string[] = [];
   const factory = schema ? `${schemaConstName(schema)}.table` : "pgTable";
-  lines.push(`export const ${lowerFirst(plural(wf.name))} = ${factory}("${tableName}", {`);
+  const constName = lowerFirst(plural(wf.name));
+  const scope = workflowInstanceRowScope(wf);
+  lines.push(`export const ${constName} = ${factory}("${tableName}", {`);
   for (const f of wf.stateFields ?? []) {
     if (f.name === wf.correlationField) {
-      lines.push(`  ${f.name}: ${drizzleIdColumn(snake(f.name))}.primaryKey(),`);
+      const key = scope ? ".notNull()" : ".primaryKey()";
+      lines.push(`  ${f.name}: ${drizzleIdColumn(snake(f.name))}${key},`);
     } else if (isRefCollectionType(f.type)) {
       // A reference collection on a saga row is one jsonb id-array column
       // (the shared migration's `JSONB`) — there is no join table.
@@ -941,7 +946,18 @@ function emitWorkflowStateTable(
       lines.push(...drizzleColumnLines(f, ctx).map((s) => `  ${s}`));
     }
   }
-  lines.push(`});`);
+  // The instance's org, which leads its key (`workflowInstanceRowScope`).
+  if (scope) {
+    const unknown = JSON.stringify(INSTANCE_UNKNOWN_TENANT);
+    lines.push(`  ${scope.field}: text("${scope.column}").notNull().default(${unknown}),`);
+    lines.push(`}, (table) => ({`);
+    lines.push(
+      `  ${constName}Pk: primaryKey({ columns: [table.${scope.field}, table.${wf.correlationField}] }),`,
+    );
+    lines.push(`}));`);
+  } else {
+    lines.push(`});`);
+  }
   return lines.join("\n");
 }
 

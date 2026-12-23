@@ -32,7 +32,7 @@ system WorkflowSaveOnceReturning {
           return stock
         }
         operation close(): string or Closed {
-          if label == "closed" { return Closed { label: label } }
+          if label == "closed" { fail Closed { label: label } }
           label := "closed"
           return "ok"
         }

@@ -1043,6 +1043,7 @@
     "paramName",
     "stateField"
   ],
+  "fail": [],
   "false": [
     "nameRef"
   ],
@@ -1439,6 +1440,20 @@
   ],
   "invariant": [],
   "is": [
+    "callArg",
+    "enumValue",
+    "fieldName",
+    "fieldNameAfterField",
+    "functionName",
+    "lValue",
+    "memberAccess",
+    "migrationField",
+    "nameRef",
+    "operationName",
+    "paramName",
+    "stateField"
+  ],
+  "isolation": [
     "callArg",
     "enumValue",
     "fieldName",

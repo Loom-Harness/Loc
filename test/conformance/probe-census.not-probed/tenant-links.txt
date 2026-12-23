@@ -1,0 +1,2 @@
+d: requires on POST /api/partners/link :: the gate runs once the body has found its row, and the probe does not know which rows POST /api/partners/link looks for
+d: requires on POST /api/partners/unlink :: the gate runs once the body has found its row, and the probe does not know which rows POST /api/partners/unlink looks for

@@ -536,11 +536,11 @@ function collectMutationTargets(
         const arg = args[i];
         if (mutated.has(p.name) && arg?.kind === "ref") serviceMutated.add(arg.name);
       });
-    } else if (st.kind !== "if") {
+    } else if (st.kind !== "if" && st.kind !== "with-org") {
       // Every other nested body — a loop's, each branch of an `if let`, each
-      // `match` arm.  An `if` saves, at the end of each branch, every binding
-      // that branch dirties (`ifBranchSaves`), so it owes the enclosing scope
-      // nothing.
+      // `match` arm.  An `if` branch and a `with organizationContext.org`
+      // block save, at their own end, every binding they dirty
+      // (`ifBranchSaves`), so they owe the enclosing scope nothing.
       walkWorkflowStmtChildren(st, {
         workflowStmt: (c) =>
           collectMutationTargets([c], saveResolver, opCallTargets, serviceMutated),
@@ -564,6 +564,7 @@ export function computeSaves(
   loopVar?: { name: string; aggName: string; repoName: string },
   saveResolver?: SaveResolver,
 ): SaveEntry[] {
+  if (endsInFail(statements)) return [];
   const opCallTargets = new Set<string>();
   // The aggregate-arg names a called `mutating` domain service writes
   // (domain-services.md rev. 4).  `Transfer.run(s, d, amount)` mutates
@@ -592,6 +593,12 @@ export function computeSaves(
   return saves;
 }
 
+/** Whether a block ends in a `fail`: the body stops there and its transaction
+ *  rolls back, so the block owes no save. */
+export function endsInFail(statements: readonly WorkflowStmtIR[]): boolean {
+  return statements.at(-1)?.kind === "fail";
+}
+
 /** The saves at the end of one `if` branch: what the branch creates or loads
  *  and dirties (`computeSaves`), then each binding declared before the `if`
  *  that the branch mutates — `outerAgg` names its aggregate, or answers
@@ -603,6 +610,7 @@ export function ifBranchSaves(
   outerAgg: (name: string) => string | undefined,
   saveResolver?: SaveResolver,
 ): SaveEntry[] {
+  if (endsInFail(statements)) return [];
   const saves = computeSaves(statements, repoForAgg, undefined, saveResolver);
   const opCallTargets = new Set<string>();
   const serviceMutated = new Set<string>();

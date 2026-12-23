@@ -76,6 +76,12 @@ export class LoomDebugSession extends DebugSession {
    *  started or resumed when nothing happened. */
   protected override dispatchRequest(request: DebugProtocol.Request): void {
     if (SUPPORTED_DAP_REQUESTS.has(request.command)) {
+      if (request.command === "initialize") {
+        // `pathFormat` is optional and means `path` when absent; the SDK's
+        // dispatcher refuses any other value, an absent one included.
+        const args = request.arguments as DebugProtocol.InitializeRequestArguments;
+        args.pathFormat ??= "path";
+      }
       super.dispatchRequest(request);
       return;
     }

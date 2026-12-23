@@ -64,13 +64,13 @@ test("infra panel — Broker tab shows and manages the emulated brokers", async 
     await tab.getByTestId("infra-emulated").hover();
     await expect(page.getByTestId("infra-emulated-notes")).toContainText("kafka: an offset reset");
     await expect(
-      tab.locator('[data-testid="infra-broker-redis-channel"][data-name="loom.Catalog.Announcements"]'),
+      tab.locator('[data-testid="infra-broker-redis-channel"][data-name="broker_channels.Catalog.Announcements"]'),
     ).toContainText(/admin.*storefront|storefront.*admin/);
-    await expect(tab.locator('[data-testid="infra-broker-queue"][data-name="loom.Catalog.Listings.admin"]')).toBeVisible();
-    const history = tab.locator('[data-testid="infra-broker-topic"][data-name="loom.Catalog.History"]');
+    await expect(tab.locator('[data-testid="infra-broker-queue"][data-name="broker_channels.Catalog.Listings.admin"]')).toBeVisible();
+    const history = tab.locator('[data-testid="infra-broker-topic"][data-name="broker_channels.Catalog.History"]');
     // One record consumed by each group: its committed offsets sum to 1.
     for (const client of ["admin", "storefront"]) {
-      const group = history.locator(`[data-testid="infra-broker-group"][data-group="loom.Catalog.History.${client}"]`);
+      const group = history.locator(`[data-testid="infra-broker-group"][data-group="broker_channels.Catalog.History.${client}"]`);
       await expect(group).toContainText(client);
       await expect
         .poll(async () =>
@@ -88,7 +88,7 @@ test("infra panel — Broker tab shows and manages the emulated brokers", async 
 
   await test.step("a test message published from the tab is consumed by both backends", async () => {
     const tab = page.getByTestId("infra-broker");
-    await tab.getByTestId("infra-broker-publish-address").selectOption("kafka loom.Catalog.History");
+    await tab.getByTestId("infra-broker-publish-address").selectOption("kafka broker_channels.Catalog.History");
     await expect(tab.getByTestId("infra-broker-publish-type")).toHaveValue("Catalog.ProductLogged");
     await tab
       .getByTestId("infra-broker-publish-data")
@@ -97,14 +97,14 @@ test("infra panel — Broker tab shows and manages the emulated brokers", async 
     await expect.poll(() => sightings(page, "admin"), { timeout: 30_000 }).toContain("kafka:FROMTAB");
     await expect.poll(() => sightings(page, "storefront"), { timeout: 30_000 }).toContain("kafka:FROMTAB");
     await expect(
-      tab.locator('[data-testid="infra-broker-topic"][data-name="loom.Catalog.History"] [data-testid="infra-broker-message"]'),
+      tab.locator('[data-testid="infra-broker-topic"][data-name="broker_channels.Catalog.History"] [data-testid="infra-broker-message"]'),
     ).toHaveCount(2);
   });
 
   await test.step("dead letters are listed and re-driven onto their address", async () => {
     await launch(page, "POISON");
     const tab = page.getByTestId("infra-broker");
-    const dlq = tab.locator('[data-testid="infra-broker-queue"][data-name="loom.dlq.loom.Catalog.Listings"]');
+    const dlq = tab.locator('[data-testid="infra-broker-queue"][data-name="broker_channels.dlq.broker_channels.Catalog.Listings"]');
     await expect(dlq.getByTestId("infra-broker-queue-counts")).toContainText("2 ready", { timeout: 30_000 });
     await dlq.getByTestId("infra-broker-queue-toggle").click();
     await expect(dlq.getByTestId("infra-broker-message")).toHaveCount(2);
@@ -120,7 +120,7 @@ test("infra panel — Broker tab shows and manages the emulated brokers", async 
 
   await test.step("a seek replays a kafka group from the start", async () => {
     const tab = page.getByTestId("infra-broker");
-    const group = tab.locator('[data-testid="infra-broker-group"][data-group="loom.Catalog.History.storefront"]');
+    const group = tab.locator('[data-testid="infra-broker-group"][data-group="broker_channels.Catalog.History.storefront"]');
     const storefrontDeliveries = async (): Promise<number> =>
       (
         await page.evaluate(() =>
@@ -130,7 +130,7 @@ test("infra panel — Broker tab shows and manages the emulated brokers", async 
             }
           ).__loomInspectBroker(),
         )
-      ).journal.filter((j) => j.kind === "delivered" && j.address === "loom.Catalog.History" && j.client === "storefront")
+      ).journal.filter((j) => j.kind === "delivered" && j.address === "broker_channels.Catalog.History" && j.client === "storefront")
         .length;
     const before = await storefrontDeliveries();
     await group.getByTestId("infra-broker-seek-earliest").click();

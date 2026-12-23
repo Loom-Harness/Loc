@@ -68,6 +68,10 @@ export const messages = {
     `deployable '${p.deployable}' takes its org from a header or path but does not host the tenant ` +
     `registry '${p.registry}': resolving an org through another deployable is not supported.  Host the ` +
     `registry's context here, or take the org from the token claim.`,
+  "loom.cross-tenant-write": (p: { where: unknown; what: unknown; row: unknown }) =>
+    `'${p.what}' in ${p.where} writes '${p.row}', which was read with \`ignoring tenantOwned\` and may ` +
+    `belong to any tenant.  The clause widens the read only.  Write it inside that row's tenant: ` +
+    `\`with organizationContext.org = ${p.row}.tenantId { … }\`.`,
   "loom.cross-tenant-rung-ungated": (p: { source: unknown }) =>
     `\`${p.source}\`: the registry rung lets the callers it admits into every org, so it ` +
     `must say which callers: add \`when <condition on currentUser>\`.`,
@@ -159,10 +163,10 @@ export const messages = {
     deployable: unknown;
   }) =>
     `'${p.owner}.${p.field}' references '${p.targetContext}.${p.target}', which deployable ` +
-    `'${p.deployable}' does not host on the storage of '${p.context}': the save cannot check ` +
+    `'${p.deployable}' does not host: the save cannot check ` +
     `that the row exists and the caller may read it.  ` +
-    `Host '${p.targetContext}' in '${p.deployable}' on the ` +
-    `same storage as '${p.context}', move the reference into '${p.targetContext}' beside ` +
+    `Host '${p.targetContext}' in '${p.deployable}' beside ` +
+    `'${p.context}', move the reference into '${p.targetContext}' beside ` +
     `'${p.target}', carry a value the model owns instead of the id, or declare the field ` +
     `\`unchecked\` (\`${p.field}: ${p.target} id unchecked\`) to store the id as given.`,
   // ----------------------------------------------------------------------
@@ -340,6 +344,25 @@ export const messages = {
   // shared event carries none, so one fold cannot mix them.
   // A query-time projection reads its `from <Projection>` source through the
   // raw-table query path, which carries no fold read scope.
+  "loom.tenancy-workflow-mixed-hosts": (p: {
+    ctx: unknown;
+    name: unknown;
+    live: unknown;
+    frozen: unknown;
+  }) =>
+    `context '${p.ctx}' holds workflow '${p.name}' and is hosted by both deployable ` +
+    `'${p.live}' and deployable '${p.frozen}', whose platform is frozen: '${p.frozen}' keys a ` +
+    `workflow instance by its correlation key alone and reads it across tenants, and the two ` +
+    `share one migration chain, so neither would be scoped. Host '${p.ctx}' on one of them.`,
+  "loom.tenancy-projection-over-scoped-workflow": (p: {
+    name: unknown;
+    ctxName: unknown;
+    source: unknown;
+  }) =>
+    `projection '${p.name}' in context '${p.ctxName}' reads the instance rows of workflow ` +
+    `'${p.source}', which belong to one org each, through a read that applies no tenant ` +
+    `filter — every org's rows would be answered. Read them through the workflow's instance ` +
+    `routes or \`${p.source}.instances()\`, or fold the events into a projection.`,
   "loom.tenancy-projection-over-scoped-fold": (p: {
     name: unknown;
     ctxName: unknown;
