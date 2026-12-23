@@ -42,6 +42,7 @@ system WorkflowEndCommit {
       workflow BumpAll {
         create(o: Order id) {
           for c in Counter.all(ForOrder(o), page: { offset: 0, limit: 50 }) { send BumpCounterCommand { id: c.id } }
+          let x = Order.get(o)
         }
       }
 

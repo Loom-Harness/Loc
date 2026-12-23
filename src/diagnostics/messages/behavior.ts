@@ -504,8 +504,8 @@ export const messages = {
     "let (repo / factory / scalar), name.op(args), emit, and a final `return`.  A handler has " +
     "no state of its own, so it assigns nothing — call an operation on a loaded aggregate " +
     "(`let o = Orders.get(id)` then `o.close()`) instead.",
-  "loom.iflet-bad-source": (p: { name: unknown; var: unknown }) =>
-    `workflow '${p.name}': 'if let ${p.var} = ...' must bind 'Repo.find(<Criterion>)', 'Repo.find(id)' or 'Repo.findBy(…)' (a read that answers 'T?').`,
+  "loom.iflet-bad-source": (p: { owner: unknown; var: unknown }) =>
+    `${p.owner}: 'if let ${p.var} = ...' must bind 'Repo.find(<Criterion>)', 'Repo.find(id)' or 'Repo.findBy(…)' (a read that answers 'T?').`,
   "loom.iflet-bad-source#handler": (p: { kind: unknown; name: unknown; var: unknown }) =>
     `${p.kind} '${p.name}': 'if let ${p.var} = ...' must bind 'Repo.find(<Criterion>)', 'Repo.find(id)' or 'Repo.findBy(…)' (a read that answers 'T?').`,
   "loom.unused-let": (p: { name: unknown; owner: unknown }) =>

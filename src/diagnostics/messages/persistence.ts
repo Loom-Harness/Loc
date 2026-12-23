@@ -401,23 +401,23 @@ export const messages = {
     `queryHandler '${p.handler}' reads '${p.repoName}.history(…)', but '${p.aggName}' keeps no history: ` +
     `it needs an \`audited\` command and a response record with at least one field that is not managed or secret.`,
   "loom.findall-criterion-mismatch": (p: {
-    name: unknown;
+    owner: unknown;
     critName: unknown;
     candidate: unknown;
     repoName: unknown;
     aggName: unknown;
   }) =>
-    `workflow '${p.name}': criterion '${p.critName}' is over '${p.candidate}', but the criterion query on '${p.repoName}' queries '${p.aggName}'.  It needs a criterion 'of ${p.aggName}'.`,
+    `${p.owner}: criterion '${p.critName}' is over '${p.candidate}', but the criterion query on '${p.repoName}' queries '${p.aggName}'.  It needs a criterion 'of ${p.aggName}'.`,
   "loom.findall-criterion-arity": (p: {
-    name: unknown;
+    owner: unknown;
     critName: unknown;
     length: unknown;
     repoName: unknown;
     retrievalArgsLength: unknown;
   }) =>
-    `workflow '${p.name}': criterion '${p.critName}' takes ${p.length} argument(s), but the criterion query on '${p.repoName}' passed ${p.retrievalArgsLength}.`,
-  "loom.findall-no-page": (p: { name: unknown; critName: unknown; repoName: unknown }) =>
-    `workflow '${p.name}': criterion query '${p.critName}' on '${p.repoName}' reads the full result set — an unbounded list read.  Supply 'page: { offset: 0, limit: N }' to bound it.`,
+    `${p.owner}: criterion '${p.critName}' takes ${p.length} argument(s), but the criterion query on '${p.repoName}' passed ${p.retrievalArgsLength}.`,
+  "loom.findall-no-page": (p: { owner: unknown; critName: unknown; repoName: unknown }) =>
+    `${p.owner}: criterion query '${p.critName}' on '${p.repoName}' reads the full result set — an unbounded list read.  Supply 'page: { offset: 0, limit: N }' to bound it.`,
   "loom.repo-all-arg#integration-test": (p: { receiver: unknown }) =>
     `'${p.receiver}.all(…)' in a context 'test' reads the whole collection through the ` +
     `generated repository, which takes no criterion, retrieval, 'sort:' or 'page:' there. ` +

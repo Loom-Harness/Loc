@@ -36,8 +36,14 @@ const DOMAIN = `
         operation touch(m: string) { name := m }
       }
       aggregate Note { text: string }
-      workflow makeItem { create(name: string) { let i = Item.create(name: name) } }
-      workflow otherItem { create(name: string) { let i = Item.create(name: name) } }
+      command CreateItem { name: string }
+      commandHandler CreateItem(cmd: CreateItem): Item id {
+        let o = Item.create(name: cmd.name)
+        return o.id
+      }
+
+      workflow makeItem { create(name: string) { send CreateItem { name: name } } }
+      workflow otherItem { create(name: string) { send CreateItem { name: name } } }
     }
   }
   api Api has routes(of: S)

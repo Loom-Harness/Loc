@@ -257,19 +257,19 @@ describe("workflow body effects", () => {
 
 describe("loom.workflow-explicit-save (#3300)", () => {
   for (const verb of ["save", "insert", "update", "add", "commit"]) {
-    it(`refuses \`Items.${verb}(i)\` in a workflow create`, async () => {
+    it(`refuses \`Items.${verb}(i)\` in a command handler`, async () => {
       const got = await codes(
-        `workflow bumpItem { create(id: Item id) {
+        `commandHandler bumpItem(id: Item id) {
            let i = Item.get(id)
            i.bump()
            Items.${verb}(i)
-         } }`,
+         }`,
       );
       expect(got).toStrictEqual(["loom.workflow-explicit-save"]);
     });
   }
 
-  it("refuses it in a command handler and inside a nested loop body", async () => {
+  it("refuses it before a return and inside a nested loop body", async () => {
     expect(
       await codes(
         `commandHandler touch(itemId: Item id): Item {
@@ -292,11 +292,11 @@ describe("loom.workflow-explicit-save (#3300)", () => {
 
   it("leaves `Items.remove(i)` and an exit-saved mutation alone", async () => {
     const got = await codes(
-      `workflow dropItem { create(id: Item id) {
+      `commandHandler dropItem(id: Item id) {
          let i = Item.get(id)
          i.bump()
          Item.remove(i)
-       } }`,
+       }`,
     );
     expect(got).toStrictEqual([]);
   });
@@ -326,7 +326,9 @@ describe("loom.workflow-uncorrelated-state-write (#3390)", () => {
       ),
     ).toStrictEqual([]);
     expect(
-      await codes(`workflow Tally { create(id: Item id) { let i = Item.get(id)  i.bump() } }`),
+      await codes(
+        `workflow Tally { create(id: Item id) { let i = Item.get(id)  emit Bumped { item: i.id } } }`,
+      ),
     ).toStrictEqual([]);
   });
 });
@@ -447,18 +449,18 @@ describe("a mutation needs a save (#3618)", () => {
     );
     expect(
       await codes(`${PEEK}
-        workflow W { create(a: Box id) { let x = Box.get(a)  x.peek() } }`),
+        commandHandler w(a: Box id) { let x = Box.get(a)  x.peek() }`),
     ).toStrictEqual([]);
   });
 
   it("admits a let-bound mutating operation call", async () => {
     expect(
       await codes(`${PEEK}
-        workflow W { create(a: Box id) { let x = Box.get(a)  let r = x.peek() } }`),
+        commandHandler w(a: Box id) { let x = Box.get(a)  let r = x.peek() }`),
     ).toStrictEqual([]);
   });
 
-  it("admits it in a command handler and inside a loop body", async () => {
+  it("admits it before a return and inside a loop body", async () => {
     expect(
       await codes(`${PEEK}
         commandHandler poke(a: Box id): int {
@@ -470,17 +472,17 @@ describe("a mutation needs a save (#3618)", () => {
     expect(
       await codes(`${PEEK}
         criterion Full of Box = count > 1
-        workflow W { create() {
+        commandHandler w() {
           let xs = Box.all(Full)
           for x in xs { let r = x.peek() }
-        } }`),
+        }`),
     ).toStrictEqual([]);
   });
 
   it("still refuses a mutating call nested inside a larger expression", async () => {
     expect(
       await codes(`${PEEK}
-        workflow W { create(a: Box id) { let x = Box.get(a)  let r = x.peek() + 1 } }`),
+        commandHandler w(a: Box id) { let x = Box.get(a)  let r = x.peek() + 1 }`),
     ).toStrictEqual(["loom.workflow-mutation-unsaved"]);
   });
 });
@@ -504,7 +506,7 @@ const POLL = `
   }
  `;
 
-describe("workflow factory calls: positional and named are one create", () => {
+describe("factory calls: positional and named are one create", () => {
   it("lowers both spellings to the same saved factory-let", async () => {
     for (const [call, record] of [
       [`Poll.create(n, i)`, "Poll{label=n,item=i}"],
@@ -513,7 +515,7 @@ describe("workflow factory calls: positional and named are one create", () => {
       [`Poll.create(item: i, label: n)`, "Poll{item=i,label=n}"],
     ] as const) {
       const wf = `${POLL}
-        workflow W { create(n: string, i: Item id) { let x = ${call} } }`;
+        commandHandler w(n: string, i: Item id) { let x = ${call} }`;
       expect(await factoryLet(wf), call).toBe(record);
       await expectEffects(wf, ["create Poll → x", "persist x"]);
       expect(await codes(wf), call).toStrictEqual([]);
@@ -521,7 +523,7 @@ describe("workflow factory calls: positional and named are one create", () => {
   });
 
   it("calls an aggregate with no declared create by name, in any order", async () => {
-    const wf = `workflow W { create(n: string) { let x = Item.create(count: 0, name: n) } }`;
+    const wf = `commandHandler w(n: string) { let x = Item.create(count: 0, name: n) }`;
     expect(await factoryLet(wf)).toBe("Item{count=0,name=n}");
     expect(await codes(wf)).toStrictEqual([]);
   });
@@ -543,7 +545,7 @@ describe("workflow factory calls: positional and named are one create", () => {
 
   it("leaves out trailing inputs only as far as the missing-field gate allows", async () => {
     const wf = `${POLL}
-      workflow W { create(n: string) { let x = Poll.create(n) } }`;
+      commandHandler w(n: string) { let x = Poll.create(n) }`;
     expect(await factoryLet(wf)).toBe("Poll{label=n}");
     expect(await codes(wf)).toStrictEqual(["loom.workflow-create-missing-field"]);
   });

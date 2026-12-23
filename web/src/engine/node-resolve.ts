@@ -87,7 +87,7 @@ function resolveConditions(
 
 /** Apply a package.json `exports` field for `sub` ("." | "./x").
  *  Handles: bare string/conditions for ".", explicit subpath maps,
- *  and `*` patterns (longest-prefix wins, per Node). */
+ *  and `*` patterns (the most specific wins, per Node). */
 export function resolveExports(
   exportsField: unknown,
   sub: string,
@@ -112,14 +112,15 @@ export function resolveExports(
 }
 
 /** Look `key` up in a subpath map (`exports` subpaths, or `imports`):
- *  exact key first, then `*` patterns (longest prefix wins, per Node). */
+ *  exact key first, then `*` patterns: the longest prefix wins, and between
+ *  equal prefixes the longest key (`./*.css` over `./*`), per Node. */
 function resolveSubpathMap(
   map: Record<string, unknown>,
   key: string,
   conditions: readonly string[],
 ): string | null {
   if (key in map) return resolveConditions(map[key], conditions);
-  let best: { target: unknown; pre: string; matched: string } | null = null;
+  let best: { target: unknown; pattern: string; pre: string; matched: string } | null = null;
   for (const pattern of Object.keys(map)) {
     const star = pattern.indexOf("*");
     if (star === -1) continue;
@@ -127,7 +128,11 @@ function resolveSubpathMap(
     const post = pattern.slice(star + 1);
     if (key.startsWith(pre) && key.endsWith(post) && key.length >= pre.length + post.length) {
       const matched = key.slice(pre.length, key.length - post.length);
-      if (!best || pre.length > best.pre.length) best = { target: map[pattern], pre, matched };
+      const moreSpecific =
+        !best ||
+        pre.length > best.pre.length ||
+        (pre.length === best.pre.length && pattern.length > best.pattern.length);
+      if (moreSpecific) best = { target: map[pattern], pattern, pre, matched };
     }
   }
   if (best) {

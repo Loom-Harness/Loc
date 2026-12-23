@@ -629,8 +629,7 @@ inside a payload.
 > but a non-database effect a reactor or broadcast performs —
 > Phoenix PubSub / LiveView, realtime push, mail — escapes before
 > commit.  **java** does not publish workflow-raised events at all
-> (neither aggregate-level nor workflow-level).  Tracked in
-> [`docs/new-plan/T4-eventing-temporal.md`](https://github.com/Loom-Harness/Loc/blob/cadbe3ba12fb833565704cb9d628c8f41b2090a8/docs/new-plan/T4-eventing-temporal.md) (M-T4.3 item 6).
+> (neither aggregate-level nor workflow-level).
 
 ## Transactional vs non-transactional
 
@@ -913,10 +912,6 @@ POST /api/tickets/{id}/resolve      → 204   (status = Resolved, committed)
  "event_type":"TicketResolved","event_id":"d68c…","error":"Business rule violated"}
 GET  /api/workflows/ask_for_rating/instances/{id} → 404   (no saga row, no Survey)
 ```
-
-Before H-28, the same model answered 500 after the commit (node, elixir) or 422
-after the commit (.NET), so a client retry then hit the `precondition`. On
-java and python it answered 422 and the reactor rolled the command back.
 
 Every reaction runs in **one transaction** on every backend, however its event
 arrived: a loop that saved rows before a later row failed rolls them back with

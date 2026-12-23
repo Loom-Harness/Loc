@@ -809,7 +809,7 @@ const I18N_TEXT: Case = {
           aggregate Order has crud { code: string  derived display: string = code }
           workflow PlaceOrder transactional {
             create(ref: string) {
-              let o = Order.create(code: ref)
+              send CreateOrderCommand { code: ref }
             }
           }
         }

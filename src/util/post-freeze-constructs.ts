@@ -98,6 +98,11 @@ export type PostFreezeConstruct =
   | "read:eventStream@queryHandler"
   /** A queue's `stats()` verb (`QueueStats`, `src/util/queue-stats.ts`). */
   | "verb:stats@queue"
+  /** A command a workflow sends whose handler creates or removes a row behind
+   *  the aggregate's own `requires`: the handler, and the route it answers,
+   *  run that gate (`callGates` at the `request` door,
+   *  `src/ir/plan/gate-ladder.ts`). */
+  | "gate:lifecycle@sentHandler"
   /** An operator over the built-in `Money` (`src/util/money-algebra.ts`):
    *  the currency check, then the amount arithmetic (`moneyOpPlan`,
    *  `src/ir/plan/money-ops.ts`). */
@@ -214,6 +219,14 @@ export type PostFreezeConstruct =
    *  carried on the request and never stored (`inputOnlyCreateParams`,
    *  `src/ir/plan/input-only-create.ts`). */
   | "param:inputOnly@create"
+  /** `advance <duration>` in a `test e2e` body: the generated runtime carries
+   *  the test clock, moved through a hook the reference renders
+   *  (`src/ir/plan/test-clock.ts`). */
+  | "stmt:advance@e2e"
+  /** `settle`, `expect(settle).toPark()` and `fail send X` in a `test e2e`
+   *  body: the delivery hooks the reference renders
+   *  (`src/ir/plan/test-delivery.ts`). */
+  | "stmt:settle@e2e"
   /** A broadcast event of a row-ruled source: a browser receives only its
    *  name and source id (`src/ir/plan/row-ruled-events.ts`). */
   | "realtime:rowRuledNotice@channel"
@@ -236,6 +249,7 @@ export const POST_FREEZE_CONSTRUCTS: readonly PostFreezeConstruct[] = [
   "read:maskedSource@projection",
   "aggregate:builtin@context",
   "gate:requires@extern",
+  "gate:lifecycle@sentHandler",
   "tenant:namedSource@deployable",
   "result:declaredError@externHandler",
   "result:multiSuccess@handler",
@@ -276,6 +290,8 @@ export const POST_FREEZE_CONSTRUCTS: readonly PostFreezeConstruct[] = [
   "realtime:rowRuledNotice@channel",
   "default:storedEvent@replay",
   "mask:projectionRow@projection",
+  "stmt:advance@e2e",
+  "stmt:settle@e2e",
 ];
 
 /** Pack primitive-template ids a post-freeze primitive adds.  A frozen pack

@@ -130,7 +130,7 @@ system StorefrontPhoenix {
           let order: Order id = send CreateOrderCommand { customerId: customerId, status: Draft, placedAt: now() }
           send AddLineOrderCommand { id: order, productId: productId, unitPrice: unitPrice, qty: qty }
           send ConfirmOrderCommand { id: order }
-          send DebitWalletCommand { id: walletId, amount: unitPrice }
+          send DebitWalletCommand { id: walletId, amount: Money { amount: unitPrice.amount * qty, currency: unitPrice.currency } }
         }
       }
     }

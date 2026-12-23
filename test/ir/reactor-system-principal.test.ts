@@ -165,7 +165,7 @@ system Sweeper {
   user { id: guid  tenantId: string }
   subdomain Ops {
     tenancy using Organization
-    context Jobs {
+    context Jobs has handlers {
       aggregate Sweep { runId: string }
       event SweepTick { sweep: Sweep id, at: datetime }
       aggregate Job is tenantOwned has crud {
@@ -181,9 +181,9 @@ system Sweeper {
           ${
             read === "scoped" || read === "anyTenant"
               ? `let js = Job.all(ByCode("x"))${read === "anyTenant" ? " ignoring tenantOwned" : ""}
-          for j in js { ${read === "anyTenant" ? "with organizationContext.org = j.tenantId { j.close() }" : "j.close()"} }`
+          for j in js { ${read === "anyTenant" ? "with organizationContext.org = j.tenantId { send CloseJobCommand { id: j.id } }" : "send CloseJobCommand { id: j.id }"} }`
               : `let j = Job.find(ByCode("x"))${read === "findAnyTenant" ? " ignoring tenantOwned" : ""}
-          if let k = j { ${read === "findAnyTenant" ? "with organizationContext.org = k.tenantId { k.close() }" : "k.close()"} }`
+          if let k = j { ${read === "findAnyTenant" ? "with organizationContext.org = k.tenantId { send CloseJobCommand { id: k.id } }" : "send CloseJobCommand { id: k.id }"} }`
           }
         }
       }
@@ -218,11 +218,11 @@ describe("loom.timer-tenant-read (ruling D1)", () => {
       .replace(
         `create(t: SweepTick) by t.sweep {
           let js = Job.all(ByCode("x"))
-          for j in js { j.close() }
+          for j in js { send CloseJobCommand { id: j.id } }
         }`,
         `create(t: SweepTick) by t.sweep {
           let j = Job.get(t.job)
-          j.close()
+          send CloseJobCommand { id: j.id }
         }`,
       )
       .replace(

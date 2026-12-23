@@ -129,6 +129,7 @@ context Sales has handlers {
   // See docs/workflow.md for the full surface.
   workflow placeOrder {
     create(customerId: Customer id, placedAt: datetime) {
+      let customer = Customer.get(customerId)
       send CreateOrderCommand { customerId: customerId, status: Draft, placedAt: placedAt }
     }
   }

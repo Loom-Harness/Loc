@@ -290,7 +290,7 @@ system AC {
       workflow fulfil {
         create(code: string) {
           let fetched = ${call}
-          let s = Shipment.create(orderCode: code)
+          send CreateShipmentCommand { orderCode: code }
         }
       }
     }

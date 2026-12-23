@@ -1899,6 +1899,9 @@ system P {
     workflow Dup { create(n: string) { precondition n.length > 0 } }
     workflow Dup { create(n: string) { precondition n.length > 0 } }`),
 
+  "loom.e2e-advance-placement": principalSys({
+    ctxTest: `    test "t" { advance 1d  expect(1).toBe(1) }`,
+  }),
   "loom.e2e-body-type-mismatch": withPlurals(`
 system S {
   subdomain D { context C has handlers {
@@ -4326,8 +4329,7 @@ system ReactorGate {
       workflow closeOrder {
         orderRef: Order id
         create(e: Shipped) by e.order {
-          let o = Order.get(e.order)
-          o.finish()
+          send FinishOrderCommand { id: e.order }
         }
       }
     }
@@ -5116,6 +5118,18 @@ system S {
   ),
 
   // A write share whose record anyone in its org may create.
+  "loom.settle-fail-send-unknown": principalSys({
+    e2e: `  test e2e "e" against d { fail send Nothing }`,
+  }),
+  "loom.settle-park-subject": principalSys({
+    e2e: `  test e2e "e" against d { expect(1).toPark() }`,
+  }),
+  "loom.settle-placement": principalSys({
+    ctxTest: `    test "t" { settle  expect(1).toBe(1) }`,
+  }),
+  "loom.settle-send-verb": principalSys({
+    e2e: `  test e2e "e" against d { drop send Nothing }`,
+  }),
   "loom.share-create-ungated": `
 system S {
   roles { admin }
@@ -5577,6 +5591,37 @@ system S {
   resource st { for: C, kind: state, use: pg }
   deployable api { platform: node contexts: [C] dataSources: [st] serves: Api port: 3000 auth: required tenant: user.tenantId }
 }`,
+  // The raw-table read over a workflow's instance rows applies no tenant floor.
+  "loom.tenancy-projection-over-scoped-workflow": `
+system S {
+  roles { admin }
+  user { id: string  tenantId: string  role: string }
+  subdomain M {
+    tenancy using Org
+    context D has handlers {
+      aggregate Org has crud { name: string }
+      policy { write Org requires currentUser.role == admin }
+    }
+    context C has handlers, multitenancy {
+      aggregate P has crud { name: string  operation go() { emit Went { p: this.id } } }
+      event Went { p: P id }
+      workflow W {
+        p: P id
+        create(w: Went) by w.p { }
+      }
+      projection All {
+        p: P id
+        from W as w
+        select p = w.p
+      }
+    }
+  }
+  storage pg { type: postgres }
+  resource ds { for: D, kind: state, use: pg }
+  resource st { for: C, kind: state, use: pg }
+  deployable api { platform: node contexts: [D, C] dataSources: [ds, st] port: 8080 auth: required tenant: user.tenantId   serves: none
+}
+}`,
   // A tenantOwned row referencing a tenantOwned aggregate of another context.
   "loom.tenancy-ref-unresolvable": `
 system S {
@@ -5670,6 +5715,32 @@ system S {
     e2e: '  test e2e "t" against d { in { org: nope } }',
   }),
   // An invite that could never bind: zero days.
+  "loom.tenancy-workflow-mixed-hosts": `
+system S {
+  roles { admin }
+  user { id: string  tenantId: string  role: string }
+  subdomain M {
+    tenancy using Org
+    context D has handlers {
+      aggregate Org has crud { name: string }
+      policy { write Org requires currentUser.role == admin }
+    }
+    context C {
+      aggregate P has crud { name: string  operation go() { emit Went { p: this.id } } }
+      event Went { p: P id }
+      workflow W {
+        p: P id
+        create(w: Went) by w.p { }
+      }
+    }
+  }
+  storage db { type: postgres }
+  resource dst { for: D, kind: state, use: db }
+  resource st { for: C, kind: state, use: db }
+  deployable api { platform: node contexts: [D, C] dataSources: [dst, st] port: 8080 auth: required tenant: user.tenantId serves: none }
+  deployable other { platform: java contexts: [D, C] dataSources: [dst, st] port: 8081 auth: required tenant: user.tenantId serves: none }
+}
+language D { term Org { plural: Orgs }  term P { plural: Ps }  term W { plural: Ws } }`,
   "loom.tenant-membership-invite-ttl": `
 system S {
   user { id: string  tenantId: string  email: string? }
@@ -5784,12 +5855,15 @@ system S {
       criterion Owing of Invoice = this.amountDue > 0
       workflow w {
         plan: Plan id
-        create(e: Repriced) by e.plan { let n = Note.create(text: "x") }
+        create(e: Repriced) by e.plan { send CreateNoteCommand { text: "x" } }
       }
       policy { write Org requires currentUser.role == admin }
     }
   }
 }`,
+  "loom.test-duration-verb": principalSys({
+    e2e: `  test e2e "e" against d { wait 1d  let n = api.notes.create({ text: "a" }) }`,
+  }),
   "loom.test-principal-claim-type": principalSys({
     ctxTest: `    test "t" as { level: "3" } { let n = Note.create(text: "a") }`,
   }),
@@ -5960,7 +6034,7 @@ system TimerTenant {
         sweep: Sweep id
         create(t: SweepTick) by t.sweep {
           let j = Job.getBy(code: "x")
-          j.close()
+          send CloseJobCommand { id: j.id }
         }
       }
       aggregate Organization has crud { name: string }
@@ -6878,9 +6952,8 @@ system S {
       workflow scheduleWorkOrder transactional {
         create(workOrderId: WorkOrder id, assignTo: Technician id) {
           let tech = Technician.get(assignTo)
-          let wo = WorkOrder.get(workOrderId)
           precondition tech.skills.count > 0
-          wo.assign()
+          send AssignWorkOrderCommand { id: workOrderId }
         }
       }
     }

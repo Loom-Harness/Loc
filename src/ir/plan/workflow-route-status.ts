@@ -16,8 +16,10 @@ import { errorStatuses } from "../util/openapi-errors.js";
 import { walkWorkflowStmtsDeep } from "../util/walk.js";
 import { errorVariantResponse, wireStatusResolver } from "../util/wire-policy.js";
 import { commandCreateEntryResult, commandCreateResult } from "../util/workflow-command-route.js";
-import { callGates } from "./gate-ladder.js";
+import { callGates, routedGates } from "./gate-ladder.js";
 import { referencedDeleteAnswer, workflowReachesDelete } from "./referenced-delete.js";
+import { type RoutedHandler, sentHandler } from "./route-handler.js";
+import { sendsIn } from "./workflow-sends.js";
 
 /** The rung resolver every route of `ctx` threads into `errorStatuses`. */
 export function routeStatusResolver(
@@ -50,9 +52,16 @@ export function workflowEntryErrorStatuses(wf: WorkflowIR, ctx: BoundedContextIR
 export function workflowRouteErrorStatuses(wf: WorkflowIR, ctx: BoundedContextIR): number[] {
   // A create or `remove` in the body runs the aggregate's lifecycle gates, so it answers 403
   // like a `requires` of the body's own.
-  const guarded = workflowIsGuarded(wf) || callIsGated(wf, ctx);
+  // So does the handler of a command it sends, which answers the route's caller.
+  const sent = sentHandlers(wf, ctx);
+  const guarded =
+    workflowIsGuarded(wf) ||
+    callIsGated(wf, ctx) ||
+    sent.some((routed) => routedGates(routed, ctx).length > 0);
   const base = errorStatuses("workflow", guarded, routeStatusResolver(ctx), {
-    readsAggregate: workflowCanAnswerNotFound(wf, ctx),
+    readsAggregate:
+      workflowCanAnswerNotFound(wf, ctx) ||
+      sent.some(({ handler }) => workflowCanAnswerNotFound(handler, ctx)),
   });
   // A body that sends to a deleting handler answers its still-referenced
   // refusal (`referenced-delete.ts`).
@@ -60,6 +69,17 @@ export function workflowRouteErrorStatuses(wf: WorkflowIR, ctx: BoundedContextIR
   return [...new Set([...base, ...referenced, ...workflowEntryErrorStatuses(wf, ctx)])].sort(
     (a, b) => a - b,
   );
+}
+
+/** The handlers of `ctx` the workflow's command body sends to, once each: a
+ *  refusal or a missing row of theirs is the answer of this route. */
+function sentHandlers(wf: WorkflowIR, ctx: BoundedContextIR): RoutedHandler[] {
+  const out = new Map<string, RoutedHandler>();
+  for (const send of sendsIn(wf.statements)) {
+    const routed = send.context === ctx.name ? sentHandler(ctx, send.record) : undefined;
+    if (routed) out.set(routed.handler.name, routed);
+  }
+  return [...out.values()];
 }
 
 /** True when a `remove` or (on a live backend, `readsBeforeWrites`) a create of

@@ -265,8 +265,7 @@ system Denials3 {
       workflow move {
         create(fromOrder: Order id, toOrder: Order id) {
           precondition moveSameOrder: fromOrder != toOrder
-          let a = Order.get(fromOrder)
-          a.bump()
+          send BumpOrderCommand { id: fromOrder }
         }
       }
 

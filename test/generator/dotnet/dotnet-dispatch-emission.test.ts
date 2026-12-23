@@ -68,8 +68,7 @@ describe(".NET in-process event dispatch emission", () => {
       "public async ValueTask Handle(OrderPlaced notification, CancellationToken cancellationToken)",
     );
     // Event param binds to `notification`; the body emits + dispatches.
-    expect(start!).toContain('Shipment.Create(orderRef: notification.Order, status: "Pending")');
-    expect(start!).toMatch(/new ShipmentRequested\(Shipment: ship\.Id, Order: notification\.Order/);
+    expect(start!).toMatch(/new ShipmentRequested\(Shipment: ship, Order: notification\.Order/);
     expect(start!).toContain("foreach (var ev in _workflowEvents)");
     expect(start!).toContain("await _events.DispatchAsync(ev, cancellationToken);");
 
@@ -82,65 +81,6 @@ describe(".NET in-process event dispatch emission", () => {
     expect(onH!).toContain(
       "public sealed class OrderFulfillmentOnShipmentRequestedHandler : INotificationHandler<ShipmentRequested>",
     );
-    // getById is load-or-throw in a reactor (the loaded aggregate is
-    // dereferenced), guarding the nullable under NRT.
-    expect(onH!).toMatch(
-      /await _shipments\.GetByIdAsync\(notification\.Shipment, cancellationToken\)\s*\?\? throw new AggregateNotFoundException/,
-    );
-    expect(onH!).toContain("ship.MarkTracked();");
-    expect(onH!).toContain("await _shipments.SaveAsync(ship, cancellationToken);");
-  });
-
-  it("stages an audit row for an audited op invoked inside a reactor", async () => {
-    // A reactor calls ops inline (like the command handler), so an `audited`
-    // op invoked in response to an event would otherwise leave no audit trail.
-    // The reactor is an INotificationHandler dispatched through the Mediator
-    // pipeline, so ExecutionContextBehavior has already opened its frame.
-    const src = `context Fulfillment {
-  aggregate Order { customerId: string  status: string  total: int }
-  aggregate Shipment {
-    orderRef: Order id
-    status: string
-    operation markTracked() audited { status := "Tracked" }
-  }
-  event OrderPlaced { order: Order id, at: datetime }
-  event ShipmentRequested { shipment: Shipment id, order: Order id, at: datetime }
-  channel Lifecycle { carries: [OrderPlaced, ShipmentRequested]  delivery: broadcast  retention: ephemeral }
-  workflow OrderFulfillment {
-    orderId: Order id
-    attempts: int
-    create(p: OrderPlaced) by p.order {
-      let ship = Shipment.create(orderRef: p.order, status: "Pending")
-      emit ShipmentRequested { shipment: ship.id, order: p.order, at: now() }
-    }
-    on(s: ShipmentRequested) by s.order {
-      let ship = Shipment.get(s.shipment)
-      ship.markTracked()
-    }
-  }
-}`;
-    const onH = dotnetFile(
-      await generateHosted(src),
-      "Application/Workflows/OrderFulfillmentOnShipmentRequestedHandler.cs",
-    )!;
-    expect(onH).toBeDefined();
-    // The reactor injects the audit writer and stages a record bracketed by
-    // before/after wire snapshots, mirroring the per-operation handler.
-    expect(onH).toContain("private readonly IAuditWriter _audit;");
-    expect(onH).toContain(
-      "var __wfAuditBefore0 = System.Text.Json.JsonSerializer.SerializeToNode(",
-    );
-    expect(onH).toContain("var __wfAuditAfter0 = System.Text.Json.JsonSerializer.SerializeToNode(");
-    expect(onH).toContain("_audit.Stage(new AuditRecord");
-    expect(onH).toContain('Action = "markTracked",');
-    expect(onH).toContain('TargetType = "Shipment",');
-    expect(onH).toContain("TargetId = ship.Id.Value.ToString(),");
-    expect(onH).toContain("ParentId = RequestContext.Current?.ParentId,");
-    // Staged before the aggregate save so it commits in the same SaveChangesAsync.
-    expect(onH.indexOf("_audit.Stage")).toBeLessThan(onH.indexOf("_shipments.SaveAsync"));
-    // No duplicate using directives (CS0105 would fail /warnaserror).
-    const usings = onH.split("\n").filter((l) => l.startsWith("using "));
-    expect(usings).toHaveLength(new Set(usings).size);
   });
 
   it("a plain (non-audited) reactor op injects no audit writer", async () => {

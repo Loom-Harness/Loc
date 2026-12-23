@@ -616,13 +616,15 @@ class WorkflowRewrite {
     const loads = [];
     const set = scope.set.bind(scope);
     scope.set = (k, r) => {
-      if (r.load) loads.push(r);
+      if (r.load) loads.push({ row: r, read: this.usedAfter(r.load, k) });
       return set(k, r);
     };
     try {
       this.block(owner.body, scope);
-      // A load nothing reads any more: the handler loads the row itself.
-      for (const r of loads) if (r.reads.length === 0) this.drop(r.load);
+      // A load nothing reads any more: the handler loads the row itself.  One
+      // nothing read to begin with stays: it checks that the row exists.
+      for (const { row, read } of loads)
+        if (read && row.reads.length === 0) this.drop(row.load);
     } catch (e) {
       Object.assign(this, saved);
       if (e instanceof Unsupported) return e.message;

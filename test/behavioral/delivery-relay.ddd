@@ -37,6 +37,7 @@ system DeliverySys {
       workflow Untag {
         create(tag: Tag id, ghost: Account id) {
           send DestroyTagCommand { id: tag }
+          let g = Account.get(ghost)
         }
       }
       event Posted { account: Account id, label: string, poison: bool, ghost: Account id }

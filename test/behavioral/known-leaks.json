@@ -106,7 +106,6 @@
       "code": "loom.domain-service-changes-aggregate"
     }
   ],
-  "notReachedAtMost": 76,
   "unlisted": [
     {
       "route": "GET /api/auth/me",

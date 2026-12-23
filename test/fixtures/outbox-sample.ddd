@@ -3,7 +3,7 @@
 // carried events are durable — recorded in _outbox by the outbox
 // dispatcher and delivered by the relay (at-least-once) instead of the
 // inline in-process dispatch.
-context Fulfillment {
+context Fulfillment has handlers {
   aggregate Order { customerId: string  status: string  total: int }
   aggregate Shipment {
     orderRef: Order id
@@ -25,12 +25,6 @@ context Fulfillment {
     let o = Shipment.create(orderRef: cmd.orderRef, status: cmd.status)
     return o.id
   }
-  command MarkTrackedShipment { id: Shipment id }
-  commandHandler MarkTrackedShipment(cmd: MarkTrackedShipment) {
-    let o = Shipment.get(cmd.id)
-    o.markTracked()
-  }
-
   workflow OrderFulfillment {
     orderId: Order id          // correlation field — one instance per order
     attempts: int              // saga state — exercises typed allocate defaults
@@ -43,7 +37,7 @@ context Fulfillment {
 
     // Continuation: routes to the started instance by order; marks the shipment.
     on(s: ShipmentRequested) by s.order {
-      send MarkTrackedShipment { id: s.shipment }
+      send MarkTrackedShipmentCommand { id: s.shipment }
     }
   }
 }

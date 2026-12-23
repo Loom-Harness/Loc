@@ -65,16 +65,6 @@ system TenantHierarchy {
           for n in rows { send TouchNoteCommand { id: n.id } }
         }
       }
-      // The child-signup create factory: load the parent via repo-let, then
-      // create the child with its `parent` field and a name derived off the
-      // parent's.  Compiled + emitted on every backend (structural leg of the
-      // signUp-style create factory).
-      workflow signUpChild {
-        create(nm: string, seg: string, par: Org id) {
-          let loaded = Org.get(par)
-          send CreateOrgCommand { name: loaded.name + "." + seg + "." + nm, parent: par }
-        }
-      }
       policy {
         allow local on Memo
         deny write on Note
@@ -105,6 +95,5 @@ language Domain {
   term Org { plural: Orgs }
   term touchAccounts { plural: touchAccountses }
   term touchNotes { plural: touchNoteses }
-  term signUpChild { plural: signUpChilds }
 }
 // loom-test-source: test/fixtures/corpus/tenancy-hierarchy.ddd

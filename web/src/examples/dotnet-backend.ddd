@@ -74,6 +74,8 @@ system SalesBackend {
       workflow placeOrder transactional {
         create(customerId: Customer id, productId: Product id, quantity: int) {
           precondition quantityMustBePositive: quantity > 0
+          let customer = Customer.get(customerId)
+          let product = Product.get(productId)
           let order: Order id = send CreateOrderCommand { customerId: customerId, status: Draft, placedAt: now() }
           send AddLineOrderCommand { id: order, productId: productId, qty: quantity }
           send ConfirmOrderCommand { id: order }

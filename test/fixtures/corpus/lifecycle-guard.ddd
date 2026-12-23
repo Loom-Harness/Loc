@@ -55,7 +55,7 @@ system LifecycleGuard {
         invariant shipmentReferenceNeedsAt: reference.length >= 3
 
         // Principal-only guard: no `this` exists yet.
-        create(reference: string) requires currentUser.isSystem || currentUser.permissions.contains(permissions.manage) {
+        create(reference: string) requires currentUser.permissions.contains(permissions.manage) {
         }
 
         // Principal AND row: the loaded aggregate is the receiver.
@@ -76,9 +76,7 @@ system LifecycleGuard {
       // local, a rollback arm the `case` has no clause for.
       event CrateReady { crate: Crate id }
       // The in-process channel is what makes the workflow below a real
-      // SUBSCRIBER — without it no dispatcher is derived and the `factory-let`
-      // never reaches an emitter, so the divergence this fixture pins would be
-      // invisible again.
+      // SUBSCRIBER — without it no dispatcher is derived.
       channel Lifecycle {
         carries: CrateReady
         delivery: broadcast
@@ -91,7 +89,7 @@ system LifecycleGuard {
         // No create guard — the ungated control.
         create(label: string) { }
 
-        // Starts the workflow below, which creates a GUARDED Shipment.
+        // Starts the workflow below, which creates another crate.
         operation release() {
           emit CrateReady { crate: id }
         }
@@ -102,15 +100,14 @@ system LifecycleGuard {
       }
 
 
-      // A REACTION that creates the guarded aggregate through its command.  The
-      // handler runs the create's gate for whoever sends, and an event-started
-      // workflow sends as the system principal, so the gate names
-      // `currentUser.isSystem` beside the permission: without it this reaction is
-      // refused on every event (`loom.reactor-gate-unsatisfiable`).
+      // A REACTION: the crate's release is published once its transaction has
+      // committed, and the command this workflow sends runs in one of its own.
+      // It creates the UNGATED aggregate: a gated create owes its gate to every
+      // sender, the system principal included (`lifecycle-guard-scaffolded`).
       workflow Receiving {
         crateId: Crate id
         create(e: CrateReady) by e.crate {
-          send CreateShipmentCommand { reference: "auto" }
+          send CreateCrateCommand { label: "auto" }
         }
       }
     }
@@ -162,7 +159,7 @@ system LifecycleGuard {
     expect(api.shipments.getById(zeroed)).toThrow(404)
 
     // The WORKFLOW door.  `release` emits CrateReady, whose in-process
-    // subscriber creates a Shipment.  `Crate` is `audited`, so the route runs
+    // subscriber creates another Crate.  `Crate` is `audited`, so the route runs
     // inside a transaction — and until the dispatch was deferred past that
     // commit, this single call DEADLOCKED the backend (the subscriber queried
     // the root `db` handle the open transaction held; on the node leg's single
@@ -180,14 +177,13 @@ system LifecycleGuard {
     // neither carries a `requires`, so a backend that gates every route (the
     // inverse of the #2446 defect) shows up here rather than nowhere.
     let crates = api.crates.all()
-    expect(crates.total).toBe(1)
-    // TWO shipments now: the SH-1 created above, plus the one the CrateReady
+    // TWO crates now: the C-1 created above, plus the one the CrateReady
     // subscriber created.  That second row is the whole proof — the dispatch is
     // flushed after the route's transaction commits and awaited before the 204,
     // so by the time `release` returns the subscriber has run and committed.
-    // Before the fix this line was unreachable: the call never returned.
+    expect(crates.total).toBe(2)
     let ships = api.shipments.all()
-    expect(ships.total).toBe(2)
+    expect(ships.total).toBe(1)
 
     // ── GATE 3: principal-ONLY destroy, on the audited aggregate ────────────
     // The gate never reads the loaded row, so this is the arm where a backend

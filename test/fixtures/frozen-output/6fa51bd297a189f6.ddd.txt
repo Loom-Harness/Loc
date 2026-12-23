@@ -49,6 +49,7 @@ system WorkflowTwoHandlesDocumentEventlog {
       // Only the SECOND handle is touched: it saves at the version it read.
       workflow hitViaSecond {
         create(n: Note id) {
+          let first = Note.get(n)
           send HitNoteCommand { id: n }
         }
       }
@@ -72,6 +73,7 @@ system WorkflowTwoHandlesDocumentEventlog {
 
       workflow withdrawViaSecond {
         create(a: Account id, amount: int) {
+          let first = Account.get(a)
           send WithdrawAccountCommand { id: a, amount: amount }
         }
       }

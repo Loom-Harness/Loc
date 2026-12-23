@@ -111,7 +111,6 @@ export const messages = {
     "block, where `toBeAbsent()` and `toBeNull()` are two different claims.",
   // ----------------------------------------------------------------------
   // src/language/validators/stmt-placement.ts
-  // ----------------------------------------------------------------------
   "loom.not-found-placement": (p: { owner: unknown }) =>
     `'notFound' answers the request with the not-found ProblemDetails, so only a body that handles a request may say it: a workflow body ('create' / 'on') or a top-level 'commandHandler' / 'queryHandler'. This one is in ${p.owner}. An operation or domain function refuses with 'precondition' / 'requires' or a declared 'error' variant instead; do the lookup and the 404 in the handler that calls it.`,
   "loom.not-found-unreachable": () =>
@@ -143,7 +142,6 @@ export const messages = {
 
   // ----------------------------------------------------------------------
   // src/language/validators/test-placement.ts
-  // ----------------------------------------------------------------------
   "loom.test-redundant-for#a-nested-test-already-belongs": (p: { $refText: unknown }) =>
     `A nested 'test' already belongs to its enclosing subject — drop the ` +
     `'for ${p.$refText}' head (name a subject with 'for' only when ` +
@@ -173,7 +171,6 @@ export const messages = {
 
   // ----------------------------------------------------------------------
   // src/language/validators/traceability.ts  (M-T9.56 drain)
-  // ----------------------------------------------------------------------
   // The `requirement { … }` property block: an unknown key, a repeated key,
   // the four per-value shape rules, the two required keys and the parent-chain
   // cycle.  The menus are DERIVED from the same sets the checks test against.
@@ -213,7 +210,6 @@ export const messages = {
   "loom.test-verifies-without-expect": (p: { name: unknown; testCase: unknown }) =>
     `test ${p.name} verifies ${p.testCase} but asserts nothing; add an \`expect(…)\` that checks what ${p.testCase} promises.`,
 
-  // ----------------------------------------------------------------------
   // src/ir/validate/checks/ui-framework-checks.ts — the two LiveView
   // component-HOISTING collisions (§18 emitter sentinels).  Both used to be a
   // bare `throw new Error` in `liveview-emit.ts`, raised mid-generate on a
@@ -276,6 +272,10 @@ export const messages = {
     `A 'test e2e' principal travels in the dev-stub '${RUNTIME_HEADERS.devClaims}' header, which ` +
     `carries only 'string' and 'string[]' claims (optional or not) — '${p.name}' would be ` +
     `dropped by the backend and the block would run with its dev-stub value.`,
+  "loom.test-duration-verb": (p: { verb: unknown }) =>
+    `'${p.verb} <duration>' is no test statement; to move the clock write 'advance <duration>'.`,
+  "loom.e2e-advance-placement": (p: { test: unknown }) =>
+    `test '${p.test}': 'advance' moves a running backend's clock: write it in a 'test e2e' against one.`,
   "loom.e2e-principal-ui": (p: { test: unknown }) =>
     `'test e2e' '${p.test}' drives a ui (Playwright) and declares an 'as { … }' principal — ` +
     `the browser session signs in once per suite, so a per-block principal is not ` +

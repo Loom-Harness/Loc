@@ -334,7 +334,7 @@ system Acme {
       workflow fulfil {
         create(orderId: Orders.Order id) {
           let o = orders.getOrderById(orderId)
-          let s = Shipment.create(orderCode: o.code, status: "Pending")
+          send CreateShipmentCommand { orderCode: o.code, status: "Pending" }
         }
       }
       // A WRITE through the typed client: the row is created in the CALLEE's
@@ -342,7 +342,7 @@ system Acme {
       workflow placeOrder {
         create(code: string) {
           let created = orders.createOrder({ code: code, status: "Draft" })
-          let s = Shipment.create(orderCode: code, status: "Placed")
+          send CreateShipmentCommand { orderCode: code, status: "Placed" }
         }
       }
       // A COLLECTION read through the typed client — the callee's paged
@@ -351,7 +351,7 @@ system Acme {
         create(label: string) {
           let listing = orders.allOrder()
           let note = match { listing.total > 0 => "SEEN", else => "EMPTY" }
-          let s = Shipment.create(orderCode: label, status: note)
+          send CreateShipmentCommand { orderCode: label, status: note }
         }
       }
     }

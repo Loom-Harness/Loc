@@ -89,9 +89,10 @@ ddd snapshot path/to/system.ddd -o out
 
 The output is one immutable file per system, containing every
 `provenanced` write-site's snapshot.  Each capture is timestamped and
-GUID-suffixed, so multiple captures can coexist; the latest is used
-by the generated runtime at startup.  Run it as an explicit prebuild
-step whenever your provenance rules change.
+GUID-suffixed, so multiple captures can coexist.  The generated app does
+not read these files: they are the record a person or an auditor uses to
+explain a trace row's `snapshotId`.  Run the capture as an explicit
+prebuild step whenever your provenance rules change.
 
 `--dry-run` lists what would be captured without writing.
 

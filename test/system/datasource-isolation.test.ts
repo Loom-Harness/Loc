@@ -29,8 +29,7 @@ describe("resource isolationLevel — end-to-end emit", () => {
             }
             workflow bumpCredit transactional {
       create(customerId: Customer id, amount: decimal) {
-              let c = Customer.get(customerId)
-              c.addCredit(amount)
+              send AddCreditCustomerCommand { id: customerId, amount: amount }
             }
     }
           }
@@ -69,8 +68,7 @@ describe("resource isolationLevel — end-to-end emit", () => {
             }
             workflow bumpCredit transactional(readCommitted) {
       create(customerId: Customer id, amount: decimal) {
-              let c = Customer.get(customerId)
-              c.addCredit(amount)
+              send AddCreditCustomerCommand { id: customerId, amount: amount }
             }
     }
           }
@@ -109,8 +107,7 @@ describe("resource isolationLevel — end-to-end emit", () => {
             }
             workflow bumpCredit {
       create(customerId: Customer id, amount: decimal) {
-              let c = Customer.get(customerId)
-              c.addCredit(amount)
+              send AddCreditCustomerCommand { id: customerId, amount: amount }
             }
     }
           }
@@ -126,8 +123,8 @@ describe("resource isolationLevel — end-to-end emit", () => {
     `);
     const handler = [...files.keys()].find((k) => k.endsWith("BumpCreditHandler.cs"));
     const body = files.get(handler!)!;
-    // No transaction at all when workflow isn't transactional.
-    expect(body).not.toMatch(/BeginTransactionAsync/);
+    // The block is one transaction either way; only `transactional` pins a level.
+    expect(body).toContain("BeginTransactionAsync(cancellationToken)");
     expect(body).not.toMatch(/IsolationLevel/);
   });
 
@@ -147,8 +144,7 @@ describe("resource isolationLevel — end-to-end emit", () => {
             }
             workflow bumpCredit transactional {
       create(customerId: Customer id, amount: decimal) {
-              let c = Customer.get(customerId)
-              c.addCredit(amount)
+              send AddCreditCustomerCommand { id: customerId, amount: amount }
             }
     }
           }
@@ -196,8 +192,7 @@ describe("resource isolationLevel — end-to-end emit", () => {
             }
             workflow bumpCredit transactional {
       create(customerId: Customer id, amount: decimal) {
-              let c = Customer.get(customerId)
-              c.addCredit(amount)
+              send AddCreditCustomerCommand { id: customerId, amount: amount }
             }
     }
           }
@@ -240,8 +235,7 @@ describe("resource isolationLevel — end-to-end emit", () => {
           }
           workflow ${workflowHeader} {
             create(customerId: Customer id, amount: decimal) {
-              let c = Customer.get(customerId)
-              c.addCredit(amount)
+              send AddCreditCustomerCommand { id: customerId, amount: amount }
             }
           }
         }
