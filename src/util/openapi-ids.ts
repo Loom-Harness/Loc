@@ -27,7 +27,7 @@
 //   projection read → [projection, <P>]; folded list / by-key → [list, <P>] / [get, <P>]
 //   handler  → [<handler>]
 
-import { lowerFirst, snake, upperFirst } from "./naming.js";
+import { lowerFirst, plural, snake, upperFirst } from "./naming.js";
 
 /** An operationId as an ordered token array (each token may itself be
  *  camelCase, e.g. `"addPipeline"`). */
@@ -61,7 +61,14 @@ export function opUpdate(aggName: string): OpIdTokens {
   return ["update", aggName];
 }
 
-/** `GET /<aggs>` — list all aggregates (canonical stem is `all`, not `list`). */
+/** The name a `.ddd` caller writes for `GET /<aggs>`: the name of the handler
+ *  `routes(of:)` puts there (`ListOrders` → `listOrders`). */
+export function listCallName(aggName: string): string {
+  return `list${plural(aggName)}`;
+}
+
+/** `GET /<aggs>` — the list read's operationId tokens (canonical stem is `all`;
+ *  a caller writes `listCallName`). */
 export function opList(aggName: string): OpIdTokens {
   return ["all", aggName];
 }
@@ -77,8 +84,8 @@ export function opFind(aggName: string, findName: string): OpIdTokens {
 }
 
 /** `POST /workflows/<wf>` — run a workflow. */
-export function opWorkflow(wfName: string, createName?: string): OpIdTokens {
-  return createName ? [createName, wfName, "workflow"] : [wfName, "workflow"];
+export function opWorkflow(wfName: string): OpIdTokens {
+  return [wfName, "workflow"];
 }
 
 /** `GET /workflows/<wf>/instances` — list a workflow's running instances. */

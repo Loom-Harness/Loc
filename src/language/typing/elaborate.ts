@@ -36,11 +36,11 @@ import {
 } from "../../util/observe-ambient.js";
 import {
   camelId,
+  listCallName,
   opCreate,
   opDestroy,
   opGetById,
   opHandler,
-  opList,
   opOperation,
 } from "../../util/openapi-ids.js";
 import { PARSE_SERVICE, parseMethod } from "../../util/parse-methods.js";
@@ -623,6 +623,15 @@ export class Elaborator {
       return scope.child({ owner: node, candidateAlias: undefined });
     }
     if (isProjection(node)) return scope.child({ owner: node, candidateAlias: undefined });
+    // A projection's initial fill reads its source row through the alias, as a
+    // query-time projection's `from … as` does.
+    if (node.$type === "ProjectionFill") {
+      const fill = node as { source?: { ref?: AstNode }; sourceAlias?: string };
+      const agg = fill.source?.ref;
+      if (agg && isAggregate(agg)) {
+        return scope.child({ owner: agg, ctx: agg.$container, candidateAlias: fill.sourceAlias });
+      }
+    }
     // A migration backfill (`Order.quantity = quantity + 1`) reads the
     // backfilled aggregate's columns as bare names, in its context.
     if (node.$type === "ColumnStep") {
@@ -1686,7 +1695,7 @@ export class Elaborator {
         )
           return row;
         if (opId === camelId(opDestroy(agg.name))) return Ty.never;
-        if (opId === camelId(opList(agg.name))) {
+        if (opId === listCallName(agg.name)) {
           return implicitAllPaged(agg)
             ? { kind: "generic", ctor: "paged", arg: row }
             : Ty.array(row);

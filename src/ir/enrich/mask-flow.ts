@@ -26,8 +26,6 @@ import type {
   FunctionIR,
   OperationIR,
   ParamIR,
-  ReturnTag,
-  ReturnVariantIR,
   StmtIR,
   TypeIR,
   WorkflowStmtIR,
@@ -262,53 +260,30 @@ function choose(arms: readonly Arm[]): Flow {
 
 type MatchIR = Extract<ExprIR, { kind: "match" }>;
 
-/** Whether every value `tag` stands for is a declared error. */
-const isErrorTag = (tag: ReturnTag, f: Frame): boolean =>
-  Array.isArray(tag) ? tag.every((t) => isErrorTag(t, f)) : f.body?.isError(tag) === true;
-
-/** The tag of one arm's variant: a list where the arm is itself a `match`. */
-const tagOf = (v: ReturnVariantIR): ReturnTag => v.arms?.map(tagOf) ?? v.variantTag;
-
-/** An answered value tagged `tag`: a `match` in an arm is read with its own
- *  arms' tags. */
-function taggedFlow(e: ExprIR, f: Frame, tag: ReturnTag | undefined): Flow {
-  if (e.kind === "paren") return taggedFlow(e.inner, f, tag);
-  return e.kind === "match" && Array.isArray(tag) ? matchFlow(e, f, tag) : flowOf(e, f);
-}
-
 /** A value `match`.  `tags` names the declared variant of each arm, then of
  *  the `else`, where the answer is a union. */
-function matchFlow(e: MatchIR, f: Frame, tags: readonly ReturnTag[] = []): Flow {
+function matchFlow(e: MatchIR, f: Frame, tags: readonly (string | undefined)[] = []): Flow {
   const subject = e.subject ? flowOf(e.subject, f) : CLEAN;
   const count = e.arms.length + e.variantArms.length;
   const known = tags.length === count + (e.otherwise ? 1 : 0);
-  const tag = (i: number): ReturnTag | undefined => (known ? tags[i] : undefined);
   const error = (i: number): boolean => {
-    const t = tag(i);
-    return t !== undefined && isErrorTag(t, f);
+    const tag = known ? tags[i] : undefined;
+    return tag !== undefined && f.body?.isError(tag) === true;
   };
   const arms: Arm[] = [
     ...e.arms.map((a, i) => ({
       selects: whole(flowOf(a.cond, f)),
-      value: taggedFlow(a.value, holding(f, a.cond), tag(i)),
+      value: flowOf(a.value, holding(f, a.cond)),
       error: error(i),
     })),
     ...e.variantArms.map((a, i) => ({
       selects: subject.own,
-      value: taggedFlow(
-        a.value,
-        a.binding ? withLocal(f, a.binding, subject) : f,
-        tag(e.arms.length + i),
-      ),
+      value: flowOf(a.value, a.binding ? withLocal(f, a.binding, subject) : f),
       error: error(e.arms.length + i),
     })),
   ];
   if (e.otherwise) {
-    arms.push({
-      selects: NONE,
-      value: taggedFlow(e.otherwise, f, tag(count)),
-      error: error(count),
-    });
+    arms.push({ selects: NONE, value: flowOf(e.otherwise, f), error: error(count) });
   }
   return choose(arms);
 }
@@ -500,8 +475,8 @@ interface Ends {
 }
 
 function returnsError(s: Extract<StmtIR, { kind: "return" }>, f: Frame): boolean {
-  const tag = s.armVariants?.map(tagOf) ?? s.variantTag;
-  return tag !== undefined && isErrorTag(tag, f);
+  const tags = s.armVariants?.map((v) => v.variantTag) ?? [s.variantTag];
+  return tags.every((t) => t !== undefined && f.body?.isError(t) === true);
 }
 
 function endsOf(stmts: readonly StmtIR[], f: Frame): Ends {
@@ -557,7 +532,11 @@ function blockFlow(stmts: readonly StmtIR[], outer: Frame): Flow {
       case "return":
         add(
           s.value.kind === "match"
-            ? matchFlow(s.value, f, s.armVariants?.map(tagOf))
+            ? matchFlow(
+                s.value,
+                f,
+                s.armVariants?.map((v) => v.variantTag),
+              )
             : flowOf(s.value, f),
         );
         break;
@@ -754,7 +733,7 @@ export function workflowAnswer(
   unit: {
     statements: readonly WorkflowStmtIR[];
     returnValue?: ExprIR;
-    returnTags?: readonly ReturnTag[];
+    returnTags?: readonly string[];
   },
   scope: BodyScope,
 ): AnswerFlow {

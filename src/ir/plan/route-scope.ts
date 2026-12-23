@@ -12,10 +12,15 @@
 // workflow's instance rows (scoped by the floor and the workflow's instance
 // gate), or a folded projection's own rows (scoped by its fold tenancy).
 
+import {
+  STREAM_TENANT_METADATA,
+  type StreamTenantMetadataField,
+} from "../enrich/stream-tenancy.js";
 import type {
   AggregateIR,
   BoundedContextIR,
   ProjectionIR,
+  WorkflowIR,
   WorkflowStmtIR,
 } from "../types/loom-ir.js";
 import { isMaterializedProjection, isQueryTimeProjection } from "../types/projection.js";
@@ -103,6 +108,34 @@ export function projectionReadTargets<C extends Ctx>(
 /** A workflow's instance rows. */
 export function workflowInstanceTarget(context: string, workflow: string): RowScopeTarget {
   return { kind: "workflowInstance", context, workflow };
+}
+
+/** The stored org of an instance a tenant-less frame started (a shared event,
+ *  a timer tick). */
+export const INSTANCE_NO_TENANT = "";
+/** The stored org of a row written before the column existed, whose tenant
+ *  cannot be derived.  It is not tenant-less: nobody reads it. */
+export const INSTANCE_UNKNOWN_TENANT = "?";
+
+export interface WorkflowInstanceRowScope extends StreamTenantMetadataField {
+  /** The header gate reads token permissions alone, so a caller it admits
+   *  also reads the tenant-less instances. */
+  readonly tenantlessReadable: boolean;
+}
+
+/** The row scope of a workflow's instance rows, or undefined when they are not
+ *  tenant-scoped.
+ *
+ *  An instance is keyed by (tenant, correlation key).  A row carries the org of
+ *  what started it, the starter's for a command `create` and the event's for an
+ *  event trigger, or {@link INSTANCE_NO_TENANT}.  A read admits the caller's own
+ *  org's rows, and the tenant-less ones when `tenantlessReadable`; no rung is
+ *  written on a workflow, so nothing else reaches a row.  The header gate is the
+ *  entry's ladder. */
+export function workflowInstanceRowScope(
+  wf: Pick<WorkflowIR, "instanceTenancy">,
+): WorkflowInstanceRowScope | undefined {
+  return wf.instanceTenancy ? { ...STREAM_TENANT_METADATA[0], ...wf.instanceTenancy } : undefined;
 }
 
 /** The aggregates a handler, workflow or reactor body reaches through a

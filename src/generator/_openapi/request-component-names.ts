@@ -39,7 +39,7 @@
 
 import type { BoundedContextIR } from "../../ir/types/loom-ir.js";
 import { emitsRestCreate } from "../../ir/util/canonical-lifecycle.js";
-import { commandStarts } from "../../ir/util/workflow-command-route.js";
+import { emitsCommandRoute } from "../../ir/util/workflow-command-route.js";
 import { plural, upperFirst } from "../../util/naming.js";
 
 /** Who a request component belongs to — the minting rules, as data.
@@ -54,12 +54,7 @@ import { plural, upperFirst } from "../../util/naming.js";
 export type RequestComponentOwner =
   | { readonly kind: "operation"; readonly aggregate: string; readonly operation: string }
   | { readonly kind: "create"; readonly aggregate: string }
-  | {
-      readonly kind: "workflow";
-      readonly workflow: string;
-      /** A named create routed beside the workflow's own start. */
-      readonly create?: string;
-    };
+  | { readonly kind: "workflow"; readonly workflow: string };
 
 /** The name today's rules produce, before any collision handling. This stays the
  *  published name whenever it is unique in the context, which is the common
@@ -71,7 +66,7 @@ export function baseRequestComponentName(o: RequestComponentOwner): string {
     case "create":
       return `Create${o.aggregate}Request`;
     case "workflow":
-      return `${upperFirst(o.create ?? "")}${upperFirst(o.workflow)}Request`;
+      return `${upperFirst(o.workflow)}Request`;
   }
 }
 
@@ -90,7 +85,7 @@ function ownerKey(o: RequestComponentOwner): string {
     case "create":
       return `new:${o.aggregate}`;
     case "workflow":
-      return o.create ? `wf:${o.workflow}.${o.create}` : `wf:${o.workflow}`;
+      return `wf:${o.workflow}`;
   }
 }
 
@@ -160,9 +155,8 @@ export function requestComponentOwners(ctx: BoundedContextIR): RequestComponentO
     }
   }
   for (const wf of ctx.workflows) {
-    for (const { beside } of commandStarts(wf)) {
-      owners.push({ kind: "workflow", workflow: wf.name, create: beside });
-    }
+    if (!emitsCommandRoute(wf)) continue;
+    owners.push({ kind: "workflow", workflow: wf.name });
   }
   return owners;
 }

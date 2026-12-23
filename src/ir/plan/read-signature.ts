@@ -13,7 +13,6 @@
 // declaration it came from, whose `select` or gate may read the principal
 // without the read taking it.
 
-import { pagedReturn } from "../stdlib/generics.js";
 import type { ExprIR, FindIR, ParamIR } from "../types/loom-ir.js";
 import { exprUsesCurrentUser, findUsesCurrentUser } from "../types/loom-ir.js";
 
@@ -33,7 +32,7 @@ export type ReadFind = Pick<FindIR, "params" | "returnType" | "filter">;
 function readSignature(find: ReadFind): readonly ReadParam[] {
   return [
     ...find.params.map((param): ReadParam => ({ kind: "declared", param })),
-    ...(pagedReturn(find.returnType)
+    ...(find.returnType.kind === "genericInstance" && find.returnType.ctor === "paged"
       ? PAGE_CONTROLS.map((control): ReadParam => ({ kind: "page", control }))
       : []),
     ...(findUsesCurrentUser(find as FindIR) ? [{ kind: "principal" } as const] : []),

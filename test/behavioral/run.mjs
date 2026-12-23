@@ -51,11 +51,11 @@ import { runDeadLetterChecks } from "./dead-letters.mjs";
 import { runHistoryActorChecks } from "./history-actors.mjs";
 import { runConsumedFoldChecks } from "./consumed-fold.mjs";
 import { runDeliveryChecks } from "./delivery-relay.mjs";
+import { runMixedDurabilityChecks } from "./mixed-durability.mjs";
 import { runSaveOutboxChecks } from "./save-outbox-atomic.mjs";
 import { runReactorEmitChecks } from "./reactor-emits.mjs";
 import { runRedisPublishReadyChecks } from "./redis-publish-ready.mjs";
 import { runApiCallStepChecks } from "./api-call-steps.mjs";
-import { runNamedStartChecks } from "./named-starts.mjs";
 import { runWorkflowReactionChecks } from "./workflow-reactions.mjs";
 import { runCrossDatabaseSendChecks } from "./cross-database-sends.mjs";
 import { runMaskResultChecks } from "./mask-results.mjs";
@@ -690,6 +690,18 @@ if (runsCheck("reactor-emits")) {
   if (checks.length === 0 || checks.some((c) => !c.ok)) deliveryFailed = 1;
 }
 
+// One event on a durable and an ephemeral channel (mixed-durability.mjs): which
+// channel receives it, which no `test e2e` block can see without a broker.
+if (runsCheck("mixed-durability")) {
+  process.stdout.write("\n▶ mixed-durability\n");
+  const checks = await runMixedDurabilityChecks();
+  for (const c of checks) {
+    process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
+    if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);
+  }
+  if (checks.length === 0 || checks.some((c) => !c.ok)) deliveryFailed = 1;
+}
+
 // The built-in DeadLetter aggregate's runtime checks (dead-letters.mjs): a
 // park needs five failed attempts on the relay's backoff, which outlasts a
 // `test e2e` block's per-request settle.
@@ -721,18 +733,6 @@ if (runsCheck("history-actors")) {
 if (runsCheck("workflow-reactions")) {
   process.stdout.write("\n▶ workflow-reactions\n");
   const checks = await runWorkflowReactionChecks();
-  for (const c of checks) {
-    process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
-    if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);
-  }
-  if (checks.length === 0 || checks.some((c) => !c.ok)) deliveryFailed = 1;
-}
-
-// The named-start checks (named-starts.mjs): a `test e2e` block calls a
-// workflow by its name alone, so no corpus block reaches a named create.
-if (runsCheck("named-starts")) {
-  process.stdout.write("\n▶ named-starts\n");
-  const checks = await runNamedStartChecks();
   for (const c of checks) {
     process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
     if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);

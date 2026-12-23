@@ -54,6 +54,7 @@ import {
 import { validateMemberResolution } from "./checks/member-resolution-checks.js";
 import {
   validateMigrationDataSteps,
+  validateProjectionFills,
   validateTablePrefixSupport,
   validateTableSteps,
 } from "./checks/migration-checks.js";
@@ -160,7 +161,6 @@ import {
   validateRelayTargetNotSubscribed,
   validateResourceConfig,
   validateSavingShapeSupport,
-  validateSeveralDatabases,
   validateSingleStoragePerType,
   validateStampSupport,
   validateSystem,
@@ -210,8 +210,8 @@ import { validateUpdateGateSuggestions } from "./checks/update-gate-suggestion-c
 import { validateValueObjectNoRequiredField } from "./checks/valueobject-no-required-field-checks.js";
 import { validateWithOrg } from "./checks/with-org-checks.js";
 import {
-  validateBareListReads,
   validateEventChannelAmbiguous,
+  validateHandlerCollectionLets,
   validateHandlerCreateCalls,
   validateHandlerInlineRepoCalls,
   validateWorkflows,
@@ -315,7 +315,6 @@ export function validateLoomModel(
     validateDuplicateTables(sys, diags);
     validateDataSourceCoverage(sys, diags);
     validateSingleStoragePerType(sys, diags);
-    validateSeveralDatabases(sys, diags);
     validateContextSingleHost(sys, diags);
     validateCacheReads(sys, diags);
     validateCacheTopology(sys, diags);
@@ -521,7 +520,7 @@ export function validateLoomModel(
     // cannot hoist into a `let` (the workflow bodies get it inside
     // `validateWorkflows`).
     validateHandlerInlineRepoCalls(c, diags);
-    validateBareListReads(c, diags);
+    validateHandlerCollectionLets(c, diags);
     validateHandlerCreateCalls(c, diags);
     validateOptionalBindings(c, diags);
     // Ruling D1: a reactor's gates are evaluated against the system principal;
@@ -534,7 +533,7 @@ export function validateLoomModel(
     validateFieldDefaults(c, diags);
     validateContainmentCycles(c, diags);
     validatePermissionRefs(c, diags);
-    validateResourceOpPlacement(c, diags);
+    validateResourceOpPlacement(c, [...allContexts(loom)], diags);
     validatePortContext(c, diags);
     validateLifecycleBodyDropped(c, diags, backendPlatformsByContext.get(c.name) ?? new Set());
     validateNamedLifecycleDropped(c, diags);
@@ -578,6 +577,7 @@ export function validateLoomModel(
   // between modules stays within one database.
   validateTableSteps(loom, diags);
   validateRowRuledEvents(loom, diags);
+  validateProjectionFills(loom, diags);
   // A declared migration block on a SELF-PROVISIONING persistence adapter
   // (dapper / mikroorm): both skip the phase-⑨ chain entirely, so the step
   // would silently no-op (dapper) or drop+add the column (mikroorm).

@@ -46,6 +46,7 @@ import type {
   WorkflowStmtIR,
 } from "../types/loom-ir.js";
 import { isMaterializedProjection, isQueryTimeProjection } from "../types/projection.js";
+import { workflowEmitsCommandRoute } from "../types/queries.js";
 import { type ApiOperationIR, aggregateSegment, servedOperations } from "../util/api-surface.js";
 import { canonicalCreate, canonicalDestroy } from "../util/canonical-lifecycle.js";
 import { realtimeEventTypes } from "../util/channels.js";
@@ -56,7 +57,7 @@ import { byIdRouteFind } from "../util/read-gates.js";
 import { realtimeRoomPlan } from "../util/realtime-rooms.js";
 import { classifyTenantStance, type TenantStance } from "../util/tenant-stance.js";
 import { walkWorkflowStmtsDeep } from "../util/walk.js";
-import { commandStarts, workflowRunPath } from "../util/workflow-command-route.js";
+import { workflowRunPath } from "../util/workflow-command-route.js";
 import { withoutBaseReadRoutes } from "./base-reads.js";
 import { channelPlan } from "./channel-plan.js";
 import { deployableNeedsInbox } from "./consumer-inbox.js";
@@ -769,19 +770,20 @@ export function entrySurface(args: EntrySurfaceArgs): EntrySurface {
 
     for (const wf of ctx.workflows) {
       const base = `${API_BASE_PATH}/workflows/${snake(wf.name)}`;
+      const runPath = `${API_BASE_PATH}${workflowRunPath(wf)}`;
       const owner = { context, workflow: wf.name };
-      for (const { wf: start } of commandStarts(wf)) {
-        http("workflowStart", "post", `${API_BASE_PATH}${workflowRunPath(start)}`, {
+      if (workflowEmitsCommandRoute(wf)) {
+        http("workflowStart", "post", runPath, {
           tenancy: callerTenant,
-          gates: workflowGates(start.statements, ctx, "start"),
+          gates: workflowGates(wf.statements, ctx, "start"),
           owner,
-          checks: bodyLadder(workflowGates(start.statements, ctx, "start")),
-          maskPoints: responsePoints(start.returnType, ctx, contexts),
+          checks: bodyLadder(workflowGates(wf.statements, ctx, "start")),
+          maskPoints: responsePoints(wf.returnType, ctx, contexts),
           rowScopes: bodyTargets(
             ctx,
             contexts,
-            commandCreates(start).map((c) => c.statements),
-            commandCreates(start).flatMap((c) => c.savesAtExit),
+            commandCreates(wf).map((c) => c.statements),
+            commandCreates(wf).flatMap((c) => c.savesAtExit),
           ),
         });
       }

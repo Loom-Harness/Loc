@@ -58,13 +58,13 @@ import type {
   PolicyWriteLevelIR,
   PortIR,
   PortOperationIR,
+  ProjectionFillIntentIR,
   ProjectionIR,
   ProjectionOnIR,
   ProjectionQueryIR,
   QueryHandlerIR,
   RepositoryIR,
   RetrievalIR,
-  ReturnTag,
   SavePreconditionIR,
   SeedIR,
   SeedRowIR,
@@ -146,6 +146,7 @@ export interface BodyDecls {
   "policy-row": PolicyReadLevelIR | PolicyWriteLevelIR | PolicyRowRuleIR;
   seed: SeedRowIR;
   backfill: BackfillIntentIR;
+  "projection-fill": ProjectionFillIntentIR;
   // UI.
   "page-body": PageIR;
   "page-title": PageIR;
@@ -198,11 +199,10 @@ type BodyLeaf = ExprIR | StmtIR | WorkflowStmtIR | TestStmtIR;
 
 /** `true` when a value of type `T` can reach an expression or a statement.
  *  `TypeIR` is cut first (its `kind` tags overlap `ExprIR`'s), and so is
- *  `OriginRef` and `ReturnTag`, which are recursive and hold source spans and
- *  variant names only. */
+ *  `OriginRef`, which is recursive and holds source spans only. */
 type Reaches<T, Seen> = [T] extends [Seen]
   ? false
-  : T extends TypeIR | OriginRef | ReturnTag
+  : T extends TypeIR | OriginRef
     ? false
     : T extends BodyLeaf
       ? true
@@ -771,6 +771,15 @@ const BACKFILL: Slots<BackfillIntentIR> = {
   value: (b, at, e) => exprBody(e, at, "backfill", b, "BackfillIntentIR.value", b.value),
 };
 
+const PROJECTION_FILL: Slots<ProjectionFillIntentIR> = {
+  fill: (f, at, e) => {
+    const kind = "projection-fill";
+    exprBody(e, at, kind, f, "ProjectionFillIntentIR.filter", f.fill?.filter);
+    for (const s of f.fill?.selects ?? [])
+      exprBody(e, at, kind, f, "ProjectionFillIntentIR.value", s.value);
+  },
+};
+
 const MODEL: Slots<LoomModel> = {
   systems: (m, at, e) => {
     for (const s of m.systems) visit(SYSTEM, s, { ...at, system: s, source: s.name }, e);
@@ -786,6 +795,11 @@ const MODEL: Slots<LoomModel> = {
   backfillIntents: (m, at, e) => {
     for (const b of m.backfillIntents ?? []) {
       visit(BACKFILL, b, { ...at, source: `${b.context}/${b.aggregate}/${b.field}` }, e);
+    }
+  },
+  projectionFillIntents: (m, at, e) => {
+    for (const f of m.projectionFillIntents ?? []) {
+      visit(PROJECTION_FILL, f, { ...at, source: `migration/${f.migration}/${f.projection}` }, e);
     }
   },
 };

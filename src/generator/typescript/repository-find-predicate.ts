@@ -880,6 +880,18 @@ export function drizzleScopeCall(
     : `${fn}()`;
 }
 
+/** {@link drizzleScopeCall} with the helper as a symbol, for a module whose
+ *  imports are derived from use. */
+export function drizzleScopeCallSymbol(
+  agg: EnrichedAggregateIR,
+  ctx: BoundedContextIR,
+  use: DrizzleScopeUse = {},
+): string | null {
+  const fn = drizzleScopeFnName(agg);
+  const call = drizzleScopeCall(agg, ctx, use);
+  return call && ref(tsNamed(READ_SCOPES_MODULE, fn)) + call.slice(fn.length);
+}
+
 /** The import of `agg`'s scope helper into a repository file, derived from the
  *  rendered body (`bodyScan`: string contents blanked): present exactly when the
  *  body calls it, so an import and its use cannot drift. */

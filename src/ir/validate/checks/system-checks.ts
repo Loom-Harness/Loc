@@ -25,7 +25,6 @@ export {
   validateDataSourceCoverage,
   validateFileFieldObjectStorage,
   validateSavingShapeSupport,
-  validateSeveralDatabases,
   validateSingleStoragePerType,
   validateVanillaDocumentScope,
 } from "./datasource-checks.js";

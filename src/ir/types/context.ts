@@ -1,7 +1,6 @@
 import type { AggregateIR, TestIR } from "./aggregate.js";
 import type { ExprIR } from "./expr.js";
 import type { DerivedIR, FieldIR, FunctionIR, InvariantIR, ParamIR, Returns } from "./members.js";
-import type { OriginRef } from "./origin.js";
 import type { ProjectionIR } from "./projection.js";
 import type { StmtIR } from "./stmt.js";
 import type { GenericCtorName, PayloadKind, Sourced, TypeIR } from "./types.js";
@@ -16,6 +15,9 @@ export interface EnumIR extends Sourced {
    *  keys file under `_system` (`src/util/model-text-key.ts`), not under
    *  whichever context happens to render it. */
   systemLevel: boolean;
+  /** Set on a declaration a built-in library (`builtin-libraries.ts`) lowers
+   *  into each context that sees it: one declaration, not a per-context one. */
+  builtin?: true;
   /** `published` on the declaration: other contexts may use it.  Absent on
    *  a declaration internal to its context.  Read only through
    *  `src/ir/plan/published-part.ts`. */
@@ -27,6 +29,8 @@ export interface ValueObjectIR extends Sourced {
   fields: FieldIR[];
   /** Declared outside every bounded context — see {@link EnumIR.systemLevel}. */
   systemLevel: boolean;
+  /** Set on a built-in value object — see {@link EnumIR.builtin}. */
+  builtin?: true;
   /** `published` on the declaration: other contexts may use it.  Absent on
    *  a declaration internal to its context.  Read only through
    *  `src/ir/plan/published-part.ts`. */
@@ -88,6 +92,11 @@ export interface PayloadIR {
    *  `unionVariantKey`.  The anonymous `A or B` form produces a `union` TypeIR
    *  inline instead of a named `PayloadIR`. */
   variants?: TypeIR[];
+  /** Declared outside every bounded context — see {@link EnumIR.systemLevel}.
+   *  `event` has no root-level form, so no event payload carries it. */
+  systemLevel?: true;
+  /** Set on a record a built-in library declares — see {@link EnumIR.builtin}. */
+  builtin?: true;
   /** True for compiler-synthesized payloads (a monomorphized generic
    *  carrier or anonymous union), false for author-declared and
    *  macro-spliced ones.  Lets later phases and the validator distinguish
@@ -287,8 +296,6 @@ export interface DomainServiceOperationIR extends Returns {
   name: string;
   params: ParamIR[];
   body: StmtIR[];
-  /** Source position of the operation declaration. */
-  origin?: OriginRef;
 }
 
 /** One `sort` term of a retrieval — a structural path through the

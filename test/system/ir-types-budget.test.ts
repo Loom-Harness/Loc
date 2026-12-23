@@ -45,14 +45,16 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   // whole level), a row rule's `crossTenant` mark (absent = a share), an event's
   // `crossTenant` mark (absent = a tenant event), a channel's key, a
   // union payload's variants, a monomorphized payload's carrier, a domain
-  // service op's return and its `origin` (absent on a synthesised op), a retrieval's criterion, the `declaredPublished`
+  // service op's return, a retrieval's criterion, the `declaredPublished`
   // mark on an event, enum, value object and record (absent = internal to its
   // context), the shared `Bypassing`
   // stance, `readsDefaultDenied`, `readsBeforeWrites` (absent on a frozen
   // backend's view of the context), and the enrichment-derived maps and sibling
   // pools (absent on a loose, single-context lowering), and a seed row's
-  // `label` (absent on an unlabelled row).
-  "context.ts": 28,
+  // `label` (absent on an unlabelled row), and the marks of a declaration that
+  // belongs to no one context: a payload's `systemLevel` and the `builtin` of an
+  // enum, value object and payload (absent on a context's own declaration).
+  "context.ts": 31,
 
   // Kept: a binding's per-kind knobs (absent = not declared, which the
   // capability check tells apart from a declared knob), a frontend's target /
@@ -85,7 +87,10 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   // context (absent at root level), the raw brand, a subscription's channel
   // (absent = implicit in-process) and projection (absent = workflow saga),
   // and the enriched overlay's sibling value objects.
-  "model.ts": 7,
+  // A projection fill step is one of `empty`, a copy (with an optional
+  // `where`), or a word the validator refuses: three members absent on the
+  // other forms.
+  "model.ts": 10,
 
   "projection.ts": 10,
 
@@ -94,9 +99,7 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   // Kept: an operation `emit`'s `inOrg`, absent on every emit outside a
   // `with organizationContext.org = …` block (the event is raised in the
   // operation's own org).
-  // A returned match arm's `arms`: present only where the arm's value is itself
-  // a `match`.
-  "stmt.ts": 11,
+  "stmt.ts": 10,
 
   // Kept: the declared-or-absent system blocks (`user`, `auth`, `tenancy`,
   // `theme`, the service principals — absent keeps a system that declares
@@ -129,7 +132,9 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   "ui.ts": 18,
 
   // `QueryHandlerIR.origin`: present only on a handler a macro wrote.
-  "workflow.ts": 11,
+  // `WorkflowIR.instanceTenancy`: present only on a workflow whose instance
+  // rows carry an org.
+  "workflow.ts": 12,
 
   // `projection-let`'s `args` (only a parameterised query-time projection) and
   // `single` (only `P.get()`).

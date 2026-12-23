@@ -36,6 +36,19 @@ sense — today that is a workflow `create` parameter, a generic
 carrier argument, a union variant, and the per-aggregate `<Agg>Response` read
 record. They are **not** admissible as a stored aggregate field type.
 
+A record declared at the root of a file, outside every context, is one
+declaration: the contexts one deployable hosts share it without a name
+collision, while a context's own record of that name collides with it.  Two
+uses still need a record per context (`loom.hosted-type-name-collision`): a
+root-level record as a workflow `create` parameter on a deployable hosting more
+than one context, and one `T or E` result answered by handlers or workflows of
+two contexts on a frozen backend.
+
+A built-in enum or record (`ShareGranteeKind`, `Currency`) is likewise one
+declaration.  Text parsing (`s.toInt()` and its siblings) is limited to one
+context per deployable: each parsing context brings its own copy of the
+built-in parse service.
+
 ### `<Agg>Response` — the read record
 
 Every exposed aggregate and entity part has a declared `response
@@ -477,38 +490,6 @@ the `return` (`armVariants`); `distributeUnionReturn`
 The match must be exhaustive — an `else`, or a variant form naming every
 variant of its subject.  A case with no arm has no variant to answer, so the
 operation is refused (`loom.union-return-match-nonexhaustive`).
-
-A routed handler or workflow `create` answering `T or E` tags its arms the
-same way.  An arm may hold another `match`, or a name whose type is itself a
-union, which is re-dispatched on its own variants; both render on node only.
-An arm whose variant cannot be told (a union-typed call) is refused under the
-same code.
-
-```ddd
-queryHandler Find(code: string): string or OutOfStock {
-  let r = Shelf.reserve(code, 1)            // Reserved or OutOfStock
-  return match r {
-    Reserved ok => ok.code,
-    OutOfStock gone => gone
-  }
-}
-```
-
-```ts
-// node — <context>/dispatch.ts
-switch (r.type) {
-  case "Reserved": {
-    const ok = r;
-    handlerResult = { type: "string", value: ok.code };
-    break;
-  }
-  case "OutOfStock": {
-    const gone = r;
-    handlerResult = { type: "OutOfStock", ...(gone as Record<string, unknown>) };
-    break;
-  }
-}
-```
 
 ### Matching a union in a backend body
 

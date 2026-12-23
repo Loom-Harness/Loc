@@ -15,7 +15,11 @@ import { diagMessage } from "../../diagnostics/messages.js";
 import { isKnownProvider, KNOWN_PROVIDERS, lookupPreset } from "../../util/auth-providers.js";
 import { type AuthBlock, isUserBlock, type System } from "../generated/ast.js";
 
-export function checkAuthBlock(auth: AuthBlock, system: System, accept: ValidationAcceptor): void {
+export function checkAuthBlock(
+  auth: AuthBlock,
+  system: Pick<System, "members">,
+  accept: ValidationAcceptor,
+): void {
   // 1. An auth block needs a user block to define the identity shape.
   const userBlock = system.members.find(isUserBlock);
   if (!userBlock) {

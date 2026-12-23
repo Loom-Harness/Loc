@@ -45,7 +45,10 @@ const TENANCY_ENTRY_KINDS = ["membership", "partnership"] as const;
 /** `tenancy using <Registry> { … }` in a subdomain: the registry is declared in
  *  that subdomain, agrees with the system's `tenancy using <Registry>`, and
  *  each entry is one known kind, at most once, binding an aggregate. */
-function checkTenancyBlocks(system: System, accept: ValidationAcceptor): void {
+function checkTenancyBlocks(
+  system: Pick<System, "name" | "members">,
+  accept: ValidationAcceptor,
+): void {
   const aggregates = new Map<string, AstNode>();
   for (const sub of system.members.filter(isSubdomain))
     for (const ctx of sub.contexts.filter(isBoundedContext))
@@ -118,7 +121,7 @@ function checkTenancyBlocks(system: System, accept: ValidationAcceptor): void {
 /** `has multitenancy(<Registry>)` names the tenancy a context joins, bare
  *  (`Lab`) or qualified by its subdomain (`Directory.Lab`).  No other call
  *  takes a positional name. */
-function checkTenancyJoins(system: System, accept: ValidationAcceptor): void {
+function checkTenancyJoins(system: Pick<System, "members">, accept: ValidationAcceptor): void {
   const registries = new Set<string>();
   for (const sub of system.members.filter(isSubdomain)) {
     for (const block of sub.tenancies) {
@@ -126,7 +129,10 @@ function checkTenancyJoins(system: System, accept: ValidationAcceptor): void {
       if (registry) registries.add(registry).add(`${sub.name}.${registry}`);
     }
   }
-  for (const call of AstUtils.streamAllContents(system).filter(isMacroCall)) {
+  // The members come from every file of the project, so there is no one node to
+  // stream them from.
+  const calls = system.members.flatMap((m) => AstUtils.streamAst(m).filter(isMacroCall).toArray());
+  for (const call of calls) {
     if (!call.registry) continue;
     if (call.name !== "multitenancy") {
       accept(
@@ -148,7 +154,10 @@ function checkTenancyJoins(system: System, accept: ValidationAcceptor): void {
   }
 }
 
-export function checkTenancyDecls(system: System, accept: ValidationAcceptor): void {
+export function checkTenancyDecls(
+  system: Pick<System, "name" | "members">,
+  accept: ValidationAcceptor,
+): void {
   checkTenancyBlocks(system, accept);
   checkTenancyJoins(system, accept);
 }

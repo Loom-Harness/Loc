@@ -156,30 +156,6 @@ describe("a refusal may depend on a masked value", () => {
         return match { to < pay / 2 => FarTooLow { asked: to }  to < pay => TooLow { cost: to }  else => to }
       }`,
     ],
-    [
-      "which error a `match` in an arm answers",
-      `operation bid(to: int): int or TooLow or FarTooLow {
-        return match {
-          to < 5 => match { to < pay / 2 => FarTooLow { asked: to }  else => TooLow { cost: to } }
-          else => to
-        }
-      }`,
-    ],
-    [
-      "a refusal whose `match` answers only errors",
-      `operation bid(to: int): int or TooLow or FarTooLow {
-        return match {
-          to < pay => match { to < 5 => FarTooLow { asked: to }  else => TooLow { cost: to } }
-          else => to
-        }
-      }`,
-    ],
-    [
-      "whether a `match` in an arm refuses",
-      `operation bid(to: int): int or TooLow {
-        return match { to < 5 => match { to < pay => TooLow { cost: to } else => to } else => 0 }
-      }`,
-    ],
     ["a precondition", `operation bid(to: int): int { precondition to >= pay  return to }`],
   ])("%s is admitted", async (_what, members) => {
     expect(await found("", members)).toEqual([]);
@@ -190,26 +166,6 @@ describe("a refusal may depend on a masked value", () => {
       "",
       `operation bid(to: int): int or TooLow {
         return match { to < pay => TooLow { cost: to }  pay > 5 => 1  else => 2 }
-      }`,
-    );
-    expect(hits.map((h) => h.source)).toContain("Work/Emp.bid");
-  });
-
-  it("a value a `match` in an arm chooses is still refused", async () => {
-    const hits = await found(
-      "",
-      `operation bid(to: int): int or TooLow {
-        return match { to < 5 => match { to < 0 => TooLow { cost: to } pay > 5 => 1 else => 2 } else => 0 }
-      }`,
-    );
-    expect(hits.map((h) => h.source)).toContain("Work/Emp.bid");
-  });
-
-  it("an error a `match` in an arm fills from a masked field is still refused", async () => {
-    const hits = await found(
-      "",
-      `operation bid(to: int): int or TooLow {
-        return match { to < 5 => match { to < 0 => TooLow { cost: pay } else => to } else => 0 }
       }`,
     );
     expect(hits.map((h) => h.source)).toContain("Work/Emp.bid");

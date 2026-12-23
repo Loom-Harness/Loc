@@ -1,0 +1,294 @@
+// The emitted `host/files.store.ts`, run: who is answered a file, and which
+// keys a row may take (docs/target-language.md §8).  The module is transpiled
+// as emitted and its imports are answered by small in-memory stand-ins.
+
+import ts from "typescript";
+import { beforeEach, describe, expect, it } from "vitest";
+import { generateSystemFiles } from "../../_helpers/index.js";
+
+const SOURCE = `system Vault {
+  roles { hr }
+  user { id: guid  tenantId: string  role: string }
+  subdomain Core {
+    tenancy using Org
+    context Work has handlers {
+      aggregate Org has crud { name: string }
+      policy { write Org requires currentUser.role == hr }
+
+      aggregate Doc is tenantOwned has crud {
+        title: string
+        body: File
+        scan: File? mask unless currentUser.role == hr
+      }
+    }
+  }
+  api WorkApi has routes(of: Core)
+  storage pg { type: postgres }
+  storage uploads { type: localDisk }
+  resource state { for: Work, kind: state, use: pg }
+  resource files { for: Work, kind: objectStore, use: uploads }
+  deployable d {
+    platform: node
+    contexts: [Work]
+    dataSources: [state, files]
+    serves: WorkApi
+    port: 4000
+    auth: required
+    tenant: user.tenantId
+  }
+}`;
+
+interface User {
+  id: string;
+  operatingOrg: string;
+  role: string;
+  isSystem?: boolean;
+  causedBy?: string;
+}
+interface Ref {
+  key: string;
+}
+interface Doc {
+  id: string;
+  body: Ref;
+  scan: Ref | null;
+}
+
+const ann: User = { id: "ann", operatingOrg: "acme", role: "hr" };
+const bo: User = { id: "bo", operatingOrg: "acme", role: "staff" };
+const gus: User = { id: "gus", operatingOrg: "globex", role: "hr" };
+
+let current: User | null = ann;
+const objects = new Map<string, string>();
+const rows = new Map<string, Doc>();
+/** The orgs a row is readable by — its own, plus any it was shared with. */
+const readers = new Map<string, string[]>();
+
+/** Stands in for the candidate query: the ids of rows whose text holds the key. */
+const db = {
+  execute: async (pattern: string) => ({
+    rows: [...rows.values()]
+      .filter((r) => JSON.stringify(r).includes(pattern.slice(1, -1)))
+      .map((r) => ({ id: r.id })),
+  }),
+};
+class DocRepository {
+  readonly db = db;
+  readonly events = {};
+  async findById(id: string): Promise<Doc | null> {
+    const orgs = readers.get(id) ?? [];
+    return orgs.includes(current?.operatingOrg ?? "") ? (rows.get(id) ?? null) : null;
+  }
+  async save(doc: Doc): Promise<void> {
+    rows.set(doc.id, doc);
+    if (!readers.has(doc.id)) readers.set(doc.id, [current?.operatingOrg ?? ""]);
+  }
+  toWire(doc: Doc): Doc {
+    return { ...doc };
+  }
+  toWireMasked(doc: Doc, user: User): Doc {
+    return user.role === "hr" ? { ...doc } : { ...doc, scan: null };
+  }
+}
+
+interface Store {
+  uploadFile(bytes: Uint8Array, contentType: string): Promise<{ key: string }>;
+  downloadFile(db: unknown, events: unknown, key: string): Promise<unknown>;
+}
+
+let store: Store;
+let repo: DocRepository;
+
+async function load(): Promise<Store> {
+  const files = await generateSystemFiles(SOURCE);
+  const source = [...files.entries()].find(([p]) => p.endsWith("host/files.store.ts"))?.[1];
+  expect(source, "no host/files.store.ts emitted").toBeDefined();
+  const js = ts.transpileModule(source!, {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+  }).outputText;
+  const requestContext = () => (current === null ? undefined : { currentUser: current });
+  const stubs: Record<string, unknown> = {
+    "node:crypto": await import("node:crypto"),
+    "../platform/resources/localDisk": {
+      files$putBytes: async (key: string) => void objects.set(key, "bytes"),
+      files$getBytes: async (key: string) => objects.get(key) ?? null,
+    },
+    "drizzle-orm": { sql: (_: unknown, ...values: unknown[]) => String(values[0]) },
+    "../work/doc.repository": { DocRepository },
+    "../platform/obs/als": { requestContext },
+    "../kernel/errors": { DomainError: class extends Error {} },
+    "../platform/auth/middleware": { requireCurrentUser: () => current },
+    "./ids": { DocId: (id: string) => id },
+  };
+  const module = { exports: {} as Record<string, unknown> };
+  const require = (name: string): unknown => {
+    if (!(name in stubs)) throw new Error(`unstubbed import ${name}`);
+    return stubs[name];
+  };
+  new Function("require", "module", "exports", js)(require, module, module.exports);
+  return module.exports as unknown as Store;
+}
+
+const download = (as: User, key: string) => {
+  current = as;
+  return store.downloadFile(db, {}, key);
+};
+const upload = async (as: User): Promise<string> => {
+  current = as;
+  return (await store.uploadFile(new Uint8Array([1]), "text/plain")).key;
+};
+const save = (as: User, id: string, body: string, scan: string | null = null) => {
+  current = as;
+  return repo.save({ id, body: { key: body }, scan: scan === null ? null : { key: scan } });
+};
+
+describe("node file store", () => {
+  beforeEach(async () => {
+    objects.clear();
+    rows.clear();
+    readers.clear();
+    current = ann;
+    store ??= await load();
+    repo = new DocRepository();
+  });
+
+  it("answers an upload no row holds to its uploader alone", async () => {
+    const key = await upload(ann);
+    expect(await download(ann, key)).toBe("bytes");
+    expect(await download(bo, key)).toBeNull();
+    expect(await download(gus, key)).toBeNull();
+  });
+
+  it("shows no id in the key, and two keys of one uploader share nothing", async () => {
+    const [one, two] = [await upload(ann), await upload(ann)];
+    expect(one).not.toContain("acme");
+    expect(one).not.toContain("ann");
+    expect(one.split("~")[0]).not.toBe(two.split("~")[0]);
+    expect(one.split("~")[1]).not.toBe(two.split("~")[1]);
+  });
+
+  it("reads a held file through the row, whoever uploaded it", async () => {
+    const key = await upload(ann);
+    await save(ann, "d1", key);
+    expect(await download(bo, key)).toBe("bytes");
+    expect(await download(gus, key)).toBeNull();
+    // A row shared with another org: the key's tenant digest is not consulted.
+    readers.set("d1", ["acme", "globex"]);
+    expect(await download(gus, key)).toBe("bytes");
+  });
+
+  it("answers no file the caller's rows hide, the uploader included", async () => {
+    const key = await upload(ann);
+    await save(ann, "d1", key);
+    readers.set("d1", []);
+    expect(await download(ann, key)).toBeNull();
+  });
+
+  it("follows the field mask", async () => {
+    const [body, scan] = [await upload(ann), await upload(ann)];
+    await save(ann, "d1", body, scan);
+    expect(await download(ann, scan)).toBe("bytes");
+    expect(await download(bo, scan)).toBeNull();
+  });
+
+  it("takes a new key only of a stored object, from the writer's tenant", async () => {
+    const key = await upload(ann);
+    await expect(save(gus, "g1", key)).rejects.toThrow("one you may read");
+    await expect(
+      save(ann, "d1", `${key.slice(0, -1)}${key.endsWith("0") ? "1" : "0"}`),
+    ).rejects.toThrow("one you may read");
+    await save(ann, "d2", key);
+    expect(rows.get("d2")?.body.key).toBe(key);
+  });
+
+  it("takes an unheld upload only from its uploader", async () => {
+    const key = await upload(ann);
+    await expect(save(bo, "b1", key)).rejects.toThrow("one you may read");
+  });
+
+  it("takes a held file only from a caller who may read it", async () => {
+    const [body, scan, hidden] = [await upload(ann), await upload(ann), await upload(ann)];
+    await save(ann, "d1", body, scan);
+    await save(ann, "d2", hidden);
+    readers.set("d2", []);
+    // The same tenant, refused by the field mask and by the row read.
+    await expect(save(bo, "b1", scan)).rejects.toThrow("one you may read");
+    await expect(save(bo, "b1", hidden)).rejects.toThrow("one you may read");
+    await save(bo, "b1", body);
+    expect(rows.get("b1")?.body.key).toBe(body);
+  });
+
+  it("keeps a key only in the field that held it", async () => {
+    const [body, scan] = [await upload(ann), await upload(ann)];
+    await save(ann, "d1", body, scan);
+    // bo is refused the masked scan; putting its key in the unmasked field
+    // must not make it readable.
+    await expect(save(bo, "d1", scan, scan)).rejects.toThrow("one you may read");
+    await save(bo, "d1", body, scan);
+  });
+
+  it("keeps a key written before keys named their minter readable and unattachable", async () => {
+    const legacy = "0b0c1d2e-0000-4000-8000-000000000001";
+    objects.set(legacy, "bytes");
+    rows.set("old", { id: "old", body: { key: legacy }, scan: null });
+    readers.set("old", ["acme"]);
+    expect(await download(bo, legacy)).toBe("bytes");
+    await save(bo, "old", legacy);
+    await expect(save(bo, "new", legacy)).rejects.toThrow("one you may read");
+  });
+
+  it("lets a reactor attach what its event's originator uploaded, in that tenant", async () => {
+    const key = await upload(ann);
+    const system = (operatingOrg: string, causedBy: string): User => ({
+      id: "system",
+      operatingOrg,
+      role: "",
+      isSystem: true,
+      causedBy,
+    });
+    await expect(save(system("globex", "ann"), "s1", key)).rejects.toThrow("one you may read");
+    await expect(save(system("acme", "bo"), "s2", key)).rejects.toThrow("one you may read");
+    await save(system("acme", "ann"), "s3", key);
+    expect(rows.get("s3")?.body.key).toBe(key);
+    current = null;
+    await expect(repo.save({ id: "s4", body: { key }, scan: null })).rejects.toThrow(
+      "one you may read",
+    );
+  });
+});
+
+describe("node file store, where a holder is gated or elsewhere", () => {
+  const store = async (source: string): Promise<string> => {
+    const files = await generateSystemFiles(source);
+    return [...files.entries()].find(([p]) => p.endsWith("host/files.store.ts"))?.[1] ?? "";
+  };
+
+  // Text assertions: a second database and a signed-in caller refused by
+  // default both need a booted deployable no tier here has.
+  it("gates a file as the row's own read does under default-deny", async () => {
+    const source = SOURCE.replace(
+      "policy { write Org requires currentUser.role == hr }",
+      "policy { write Org requires currentUser.role == hr\n write Doc requires currentUser.role == hr }",
+    ).replace(
+      "  subdomain Core {",
+      '  auth {\n    enforcement: denyByDefault\n    oidc { issuer: env("I")  clientId: env("C") }\n  }\n  subdomain Core {',
+    );
+    expect(await store(source)).toContain("if (!(false)) return null;");
+    expect(await store(SOURCE)).not.toContain("if (!(false))");
+  });
+
+  it("looks for a holder in its own context's database", async () => {
+    const two = SOURCE.replace(
+      "  api WorkApi",
+      "  subdomain Side {\n    context Notes has handlers {\n      aggregate Memo has crud { pic: File }\n    }\n  }\n  api WorkApi",
+    )
+      .replace("storage uploads", "storage pg2 { type: postgres }\n  storage uploads")
+      .replace(
+        "  deployable d {",
+        "  resource notes { for: Notes, kind: state, use: pg2 }\n  deployable d {",
+      )
+      .replace("contexts: [Work]", "contexts: [Work, Notes]")
+      .replace("dataSources: [state, files]", "dataSources: [state, files, notes]");
+    expect(await store(two)).toMatch(/databaseHandle\("d_pg2"\)\.execute\(/);
+  });
+});

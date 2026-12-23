@@ -117,8 +117,10 @@ system TenantWith {
 
     // Each org sees the one reminder for its own owing invoice.
     expect(api.reminders.all().items.where(r => r.note == "repriced").count).toBe(1)
-    expect(api.remind.instances().count()).toBe(1)
-    api.remind.instance(basic)
+    // `remind` has no header gate and a shared event starts it: its instance
+    // has no org, so nobody reads it.
+    expect(api.remind.instances().count()).toBe(0)
+    expect(api.remind.instance(basic)).toThrow(404)
     // The invoices' own routes, inside the caller's tenant.
     expect(api.invoices.getById(a1).number).toBe("A-1")
     api.invoices.update(a1, { number: "A-1b", amountDue: 5 })
