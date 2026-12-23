@@ -1,0 +1,14 @@
+{
+  // Typecheck project for the tests of the React kit.  They import its source,
+  // so they resolve it as the kit does; the kit's own project
+  // (`kit/react/tsconfig.json`) stays free of node types.
+  // `scripts/test-typecheck.mjs` runs it.
+  "extends": "../../kit/react/tsconfig.json",
+  "compilerOptions": {
+    "rootDir": "../..",
+    "types": ["node"]
+  },
+  "include": ["react-*.test.ts"],
+  // The base excludes `test/`.
+  "exclude": []
+}

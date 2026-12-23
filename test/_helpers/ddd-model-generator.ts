@@ -423,7 +423,7 @@ function emitAgg(agg: AggSpec): string {
     })
     .join("");
   return (
-    `      aggregate ${agg.name}${agg.crudish ? " has crud" : ""} {\n` +
+    `      aggregate ${agg.name}${agg.crud ? " has crud" : ""} {\n` +
     `${decls}${derived}${invariant}${part}${create}${op}\n      }\n` +
     reads
   );
@@ -750,7 +750,7 @@ function normalizeOnce(spec: ModelSpec): ModelSpec {
       derived: a.derived !== null && has(a.derived.from) ? a.derived : null,
       invariant: a.invariant !== null && has(a.invariant.field) ? a.invariant : null,
       op: a.op !== null && has(a.op.field) ? a.op : null,
-      createField: a.crudish
+      createField: a.crud
         ? null
         : has(a.createField)
           ? a.createField
