@@ -158,7 +158,7 @@ export function partValueCollectionMap(part: EntityPartIR, f: FieldIR): string {
   return `${vc ? vc.tableConst : f.name}ByPart`;
 }
 
-function hydrateFieldExpr(
+export function hydrateFieldExpr(
   f: FieldIR,
   rowVar: string,
   ctx: BoundedContextIR,

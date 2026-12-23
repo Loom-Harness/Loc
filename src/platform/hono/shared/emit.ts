@@ -1357,10 +1357,17 @@ export function generateTypeScriptForContexts(
   });
   for (const { c, file } of servicesOf) out.set(contextFiles(c.name).services, file);
   if (servicesOf.length > 0) {
-    out.set(
-      NODE_FILES.hostServices,
-      `// Auto-generated.\n${servicesOf.map(({ c }) => `export * from "${contextModules(c.name).services}";`).join("\n")}\n`,
+    // The built-in parse service is declared in each context that parses; an
+    // explicit export picks the first copy, where two `export *` would clash.
+    const shared = new Map<string, string[]>();
+    for (const { c } of servicesOf)
+      for (const s of c.domainServices ?? [])
+        shared.set(s.name, [...(shared.get(s.name) ?? []), contextModules(c.name).services]);
+    const picks = [...shared].flatMap(([name, [first, ...rest]]) =>
+      rest.length > 0 ? [`export { ${name} } from "${first}";`] : [],
     );
+    const stars = servicesOf.map(({ c }) => `export * from "${contextModules(c.name).services}";`);
+    out.set(NODE_FILES.hostServices, `// Auto-generated.\n${[...stars, ...picks].join("\n")}\n`);
   }
   // `ConcurrencyError` only when some aggregate in this deployable declares
   // `versioned` OR is event-sourced — mirrors the emitProvenance / emitAudit

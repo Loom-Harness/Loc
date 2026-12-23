@@ -2,7 +2,6 @@ import { OUTBOX_RELAY } from "../../../generator/_channels/delivery-policy.js";
 import { workflowPreconditionThrowArgs } from "../../../generator/_i18n/domain-floor.js";
 import { ref } from "../../../generator/_imports/symbol.js";
 import { jsGlobal, tsImportSlot, tsNamed } from "../../../generator/_imports/ts.js";
-import { numericKindOf } from "../../../generator/_numeric/codec.js";
 import { numericEncode } from "../../../generator/_numeric/target.js";
 import { renderHonoLogCall, renderHonoStoreLogCall } from "../../../generator/_obs/render-hono.js";
 import { requestComponentNamer } from "../../../generator/_openapi/request-component-names.js";
@@ -62,16 +61,23 @@ import {
   MIKRO_OUTBOX_ROW_CLASS,
   mikroWorkflowRowClass,
 } from "../../../generator/typescript/emit/mikroorm.js";
+import { storedValueObject } from "../../../generator/typescript/emit/value-objects.js";
 import { TS_NUMERIC } from "../../../generator/typescript/numeric-codec.js";
 import { ownHandle } from "../../../generator/typescript/own-handle.js";
 import {
+  needsWireProjection,
   RAW_INSTANT_FN,
+  rawDecimalFields,
   rawInstantFields,
   rawRowWireExpr,
+  rawRowWireObject,
   renderRawInstantHelper,
 } from "../../../generator/typescript/raw-row-wire.js";
 import { renderTsExpr, renderTsType } from "../../../generator/typescript/render-expr.js";
 import { renderTsStatements } from "../../../generator/typescript/render-stmt.js";
+import { hydrateFieldExpr } from "../../../generator/typescript/repository-find-hydrate.js";
+import { projectFieldEntries } from "../../../generator/typescript/repository-save-builder.js";
+import { wireProjectionValue } from "../../../generator/typescript/repository-wire-builder.js";
 import { savePreconditionArmLines } from "../../../generator/typescript/save-precondition-arm.js";
 import { refsTsSymbol, T, T as TS, TT } from "../../../generator/typescript/ts-symbols.js";
 import { domainFloorAnswer } from "../../../generator/typescript/value-object-problem.js";
@@ -146,6 +152,7 @@ import {
 } from "../../../ir/plan/route-scope.js";
 import { gateForAnyPrincipal } from "../../../ir/plan/row-scope.js";
 import type { SystemTables } from "../../../ir/plan/system-tables.js";
+import { isFlattenedValueObject } from "../../../ir/plan/value-object-columns.js";
 import { namesBound } from "../../../ir/plan/workflow-names.js";
 import { workflowRequestParams, workflowStartRecord } from "../../../ir/plan/workflow-request.js";
 import {
@@ -161,6 +168,7 @@ import {
   type EventSubscriptionIR,
   type ExprIR,
   exprUsesCurrentUser,
+  type FieldIR,
   type IsolationLevel,
   isQueryTimeProjection,
   type PayloadIR,
@@ -194,9 +202,11 @@ import { opHasProvSite } from "../../../ir/util/prov-id.js";
 import {
   collectReachableTypes,
   enumPool,
+  findValueObjectInScope,
   orderValueObjectsByDependency,
   valueObjectPool,
 } from "../../../ir/util/reachable-types.js";
+import { wholeRecord } from "../../../ir/util/request-record.js";
 import { reactorNeedsPrincipal } from "../../../ir/util/system-principal.js";
 import { TENANT_OWNED_TENANT_ID_FIELD as TENANT_ROW_FIELD } from "../../../ir/util/tenant-stance.js";
 import { walkExprDeep, walkWorkflowStmtsDeep, workflowEmits } from "../../../ir/util/walk.js";
@@ -222,6 +232,7 @@ import {
   OUTBOX_RETENTION_DEFAULT_DAYS,
   OUTBOX_RETENTION_ENV,
 } from "../../../util/channels.js";
+import { dedupeByName } from "../../../util/dedupe.js";
 import { plural, repositoryName, snake, workflowFnCamel } from "../../../util/naming.js";
 import {
   REPOSITORY_CONTRACT,
@@ -235,6 +246,7 @@ import { writesCanTripDanglingReference } from "./dangling-reference.js";
 import { nodeHasDomainFloorAnswer } from "./domain-floor.js";
 import { projectionRowReaderName, projectionRowsReaderName } from "./projection-builder.js";
 import { queryProjectionReaderName } from "./projection-query-routes-builder.js";
+import { bodyZod, recordFieldSeeds, recordSchemaDecl } from "./record-body.js";
 import { referencedDeleteArmLines } from "./referenced-delete.js";
 import {
   emitWireSchema,
@@ -577,7 +589,15 @@ export function buildWorkflowsFile(
       ),
     );
   }
-  if (workflowVOs.length > 0 || workflowEnumsUsed.length > 0 || workflowPayloads.length > 0) {
+  const workflowUnions = requestUnions(ctx);
+  for (const u of workflowUnions) body.push(recordSchemaDecl(u, ctx));
+  if (
+    workflowVOs.length +
+      workflowEnumsUsed.length +
+      workflowPayloads.length +
+      workflowUnions.length >
+    0
+  ) {
     body.push("");
   }
 
@@ -670,7 +690,7 @@ export function buildWorkflowsFile(
   for (const wf of ctx.workflows) {
     if (helperDone.has(wf.name)) continue;
     if (!commandCreateCorrelationParam(wf)) continue;
-    body.push(...emitWorkflowStateHelpers(wf, usingMikro));
+    body.push(...emitWorkflowStateHelpers(wf, ctx, usingMikro));
     body.push("");
     helperDone.add(wf.name);
   }
@@ -696,7 +716,7 @@ export function buildWorkflowsFile(
   // query handler's `W.instances()` / `W.instance(k)` read through one body.
   for (const wf of ctx.workflows) {
     if (!wf.instanceWireShape) continue;
-    body.push(...emitInstanceReaders(wf, usingMikro, databaseOf(wf)), "");
+    body.push(...emitInstanceReaders(wf, ctx, usingMikro, databaseOf(wf)), "");
   }
 
   // A derived workflow route is mounted only where the deployable serves it
@@ -1489,7 +1509,7 @@ function emitWorkflowRoute(
     paramExprs.set(
       p.name,
       !dispatch
-        ? wireToDomainExpr(startRecord ? "body" : `body.${p.name}`, p.type, ctx)
+        ? wireToDomainExpr(startRecord ? "body" : `body.${p.name}`, p.type, ctx, true)
         : dispatch.whole === p.name
           ? "__record"
           : `__record.${p.name}`,
@@ -1585,7 +1605,11 @@ function emitWorkflowRoute(
   }
   const renderValue = (e: ExprIR) =>
     renderExprWithParams(e, paramExprs, wfThis, readRepoResolver(ctx, handleOf));
-  const selfRow = rawRowWireExpr("state", rawInstantFields(wf.instanceWireShape));
+  // `return this` answers the row the state is stored as.
+  const selfRow =
+    corrParam && codecStateFields(wf, ctx).length > 0
+      ? `((row) => (${instanceRowWire(wf, ctx, "row")}))(${stateRowFn(wf)}(state))`
+      : instanceRowWire(wf, ctx, "state");
   const resultAssign = (ind: string): string[] =>
     er
       ? [
@@ -1676,7 +1700,7 @@ function emitWorkflowRoute(
     corrParam
       ? [
           ...(tenantArg ? [`${ind}const __tenant = ${instanceTenantExpr()};`] : []),
-          `${ind}const state = (await load${DOMAIN_NAMES.ts.type(wf.name)}(${handle}, ${corrParam.name}${tenantArg})) ?? ${allocateLiteral(
+          `${ind}const state: ${DOMAIN_NAMES.ts.type(wf.name)}State = (await load${DOMAIN_NAMES.ts.type(wf.name)}(${handle}, ${corrParam.name}${tenantArg})) ?? ${allocateLiteral(
             wf,
             ctx,
             { keyExpr: corrParam.name },
@@ -2104,12 +2128,33 @@ export function emitInstanceResponseSchemas(wf: WorkflowIR): string[] {
  *  table; an event-sourced one folds its per-correlation stream.  RS-4: an
  *  instance row goes out raw (no repository `toWire`), so a `datetime` state
  *  column is rewritten to the canonical instant spelling. */
-function emitInstanceReaders(wf: WorkflowIR, usingMikro: boolean, database?: string): string[] {
+/** `row` — a stored instance, or an event-sourced one's folded state — as its
+ *  response: a value object nested from its columns, an instant in its wire
+ *  spelling, a `decimal` as a number. */
+function instanceRowWire(wf: WorkflowIR, ctx: BoundedContextIR, row: string): string {
+  const shape = wf.instanceWireShape;
+  if (wf.eventSourced && shape && codecStateFields(wf, ctx).length > 0) {
+    // The folded state is in the domain form a record's values are.
+    const entries = shape.map(
+      (f) => `${f.name}: ${wireProjectionValue(`${row}.${f.name}`, f.type, ctx, f.optional)}`,
+    );
+    return `{ ${entries.join(", ")} }`;
+  }
+  return shape && needsWireProjection(shape, ctx)
+    ? rawRowWireObject(row, shape, ctx)
+    : rawRowWireExpr(row, rawInstantFields(shape), wf.eventSourced ? [] : rawDecimalFields(shape));
+}
+
+function emitInstanceReaders(
+  wf: WorkflowIR,
+  ctx: BoundedContextIR,
+  usingMikro: boolean,
+  database?: string,
+): string[] {
   const table = `schema.${DOMAIN_NAMES.ts.stem(plural(wf.name))}`;
   const rowClass = mikroWorkflowRowClass(wf);
   const corr = wf.correlationField as string;
   const helpers = esHelperNames(wf);
-  const instants = rawInstantFields(wf.instanceWireShape);
   const db = wfDbType(usingMikro);
   // On a deployable with several databases a reader takes its handle through
   // `onDatabase` before it reads.
@@ -2136,7 +2181,7 @@ function emitInstanceReaders(wf: WorkflowIR, usingMikro: boolean, database?: str
       ]
     : [];
   const wireRow = (row: string): string => {
-    const expr = rawRowWireExpr(row, instants);
+    const expr = instanceRowWire(wf, ctx, row);
     return scope && !wf.eventSourced ? `{ ...${expr}, ${scope!.field}: undefined }` : expr;
   };
   const list = wf.eventSourced
@@ -2376,7 +2421,7 @@ function emitSubscriptionHandlers(
       out.push(
         ...(wf.eventSourced
           ? emitWorkflowFoldHelpers(wf, ctx, { resolveStreamContext, usingMikro })
-          : emitWorkflowStateHelpers(wf, usingMikro)),
+          : emitWorkflowStateHelpers(wf, ctx, usingMikro)),
       );
       out.push("");
       helperDone.add(wf.name);
@@ -3114,12 +3159,16 @@ function instanceTenantExpr(): string {
 /** `loadX` / `saveX` for a workflow's persisted correlation row, plus the row
  *  type.  `loadX` reads by the correlation column; `saveX` upserts on it.
  *  Keyed off the Drizzle table the schema emitter produces (PR #991). */
-function emitWorkflowStateHelpers(wf: WorkflowIR, usingMikro = false): string[] {
+function emitWorkflowStateHelpers(
+  wf: WorkflowIR,
+  ctx: BoundedContextIR,
+  usingMikro = false,
+): string[] {
   const T = DOMAIN_NAMES.ts.type(wf.name);
   const table = `schema.${DOMAIN_NAMES.ts.stem(plural(wf.name))}`;
   const dbType = wfDbType(usingMikro);
-  const codec = stateNumericFields(wf);
-  if (codec.length > 0) return emitCodecStateHelpers(wf, codec, usingMikro);
+  const codec = codecStateFields(wf, ctx);
+  if (codec.length > 0) return emitCodecStateHelpers(wf, codec, usingMikro, ctx);
   const key = instanceKey(wf, table);
   if (usingMikro) {
     // MikroORM store: the correlation Row IS the state type; load reads by the
@@ -3156,61 +3205,58 @@ function emitWorkflowStateHelpers(wf: WorkflowIR, usingMikro = false): string[] 
   ];
 }
 
-/** A saga-state field whose PERSISTED form (a Postgres `numeric`, which both
- *  adapters hand back as a STRING) differs from its DOMAIN form — a `money` is
- *  a `Decimal`, a `decimal` a JS `number` (the same split the aggregate
- *  repositories make).  The workflow body does arithmetic on the domain form
- *  (`state.credit.minus(…)`), so a row reloaded raw breaks the first reactor
- *  that touches it. */
-interface StateNumericField {
-  name: string;
-  kind: "money" | "decimal";
-  nullable: boolean;
+/** A state field whose STORED form differs from its DOMAIN form: a `numeric`
+ *  column reads back as a string while a `money` is a `Decimal` and a `decimal`
+ *  a number, and a value object is its leaf columns.  The body computes on the
+ *  domain form (`state.credit.minus(…)`), so a row loaded raw breaks the first
+ *  handler that touches the field. */
+function isCodecState(t: TypeIR, ctx: BoundedContextIR): boolean {
+  if (t.kind === "optional") return isCodecState(t.inner, ctx);
+  const scalar = t.kind === "array" ? t.element : t;
+  if (scalar.kind === "primitive") return scalar.name === "money" || scalar.name === "decimal";
+  return isFlattenedValueObject(t, ctx);
 }
 
-function stateNumericFields(wf: WorkflowIR): StateNumericField[] {
-  const out: StateNumericField[] = [];
-  for (const f of wf.stateFields ?? []) {
-    if (f.name === wf.correlationField) continue;
-    const kind = numericKindOf(f.type);
-    if (kind !== "money" && kind !== "decimal") continue;
-    out.push({ name: f.name, kind, nullable: !!f.optional || f.type.kind === "optional" });
-  }
-  return out;
+function codecStateFields(wf: WorkflowIR, ctx: BoundedContextIR): FieldIR[] {
+  return (wf.stateFields ?? []).filter(
+    (f) => f.name !== wf.correlationField && isCodecState(f.type, ctx),
+  );
 }
 
-/** `loadX` / `saveX` for a saga row carrying `money` / `decimal` state: the
- *  in-memory state holds the DOMAIN form, and the two helpers convert at the
- *  persistence boundary — `numeric` text → `Decimal` / `number` on load, back
- *  to text on save (money at its fixed wire scale).  Load builds a fresh
- *  object rather than mutating the row: under MikroORM the row is the managed
- *  entity, and a `Decimal` written into it would ride the identity map into
- *  every later read of the instance. */
+/** `<wf>Row(state)`: a state in domain form as the row it is stored as. */
+const stateRowFn = (wf: WorkflowIR): string => `${DOMAIN_NAMES.ts.stem(wf.name)}Row`;
+
+/** `loadX` / `saveX` for a state row holding fields whose stored form differs
+ *  (`isCodecState`): the in-memory state is the DOMAIN form, converted at the
+ *  persistence boundary exactly as a repository converts an aggregate's row.
+ *  Load builds a fresh object rather than mutating the row: under MikroORM the
+ *  row is the managed entity, and a `Decimal` written into it would ride the
+ *  identity map into every later read of the instance. */
 function emitCodecStateHelpers(
   wf: WorkflowIR,
-  codec: readonly StateNumericField[],
+  codec: readonly FieldIR[],
   usingMikro: boolean,
+  ctx: BoundedContextIR,
 ): string[] {
   const T = DOMAIN_NAMES.ts.type(wf.name);
   const table = `schema.${DOMAIN_NAMES.ts.stem(plural(wf.name))}`;
   const dbType = wfDbType(usingMikro);
   const rowType = usingMikro ? mikroWorkflowRowClass(wf) : `typeof ${table}.$inferInsert`;
-  const domainType = (f: StateNumericField): string =>
-    `${f.kind === "money" ? TT.Decimal : "number"}${f.nullable ? " | null" : ""}`;
-  const guard = (f: StateNumericField, v: string, conv: string): string =>
-    f.nullable ? `${v} == null ? null : ${conv}` : conv;
-  const toDomain = (f: StateNumericField, v: string): string =>
-    guard(f, v, numericEncode(TS_NUMERIC, f.kind, "repo-read", v));
-  const toRow = (f: StateNumericField, v: string): string =>
-    guard(
-      f,
-      v,
-      f.kind === "money" ? numericEncode(TS_NUMERIC, "money", "dto-map", v) : `String(${v})`,
-    );
+  const domainType = (f: FieldIR): string =>
+    f.type.kind === "optional"
+      ? `${renderTsType(f.type.inner)} | null`
+      : `${renderTsType(f.type)}${f.optional ? " | null" : ""}`;
   const key = instanceKey(wf, table);
-  const omitted = codec.map((f) => JSON.stringify(f.name)).join(" | ");
-  const loadEntries = codec.map((f) => `${f.name}: ${toDomain(f, `row.${f.name}`)}`).join(", ");
-  const saveEntries = codec.map((f) => `${f.name}: ${toRow(f, `state.${f.name}`)}`).join(", ");
+  const stored = codec.flatMap((f) => projectFieldEntries(f, "state", ctx));
+  const names = codec.map((f) => f.name);
+  const omitted = stored.map((e) => JSON.stringify(e.fieldName)).join(" | ");
+  const loadEntries = codec.map((f) => `${f.name}: ${hydrateFieldExpr(f, "row", ctx)}`).join(", ");
+  // A value object's own key names no column.
+  const objects = names.filter((n) => !stored.some((e) => e.fieldName === n));
+  const rest =
+    objects.length > 0
+      ? [`  const { ${objects.map((n) => `${n}: _${n}`).join(", ")}, ...rest } = state;`]
+      : [];
   const read = usingMikro
     ? [`  const row = await db.findOne(${mikroWorkflowRowClass(wf)}, ${key.mikro});`]
     : [
@@ -3232,8 +3278,12 @@ function emitCodecStateHelpers(
     ...read,
     `  return row ? { ...row, ${loadEntries} } : undefined;`,
     `}`,
+    `function ${stateRowFn(wf)}(state: ${T}State): ${rowType} {`,
+    ...rest,
+    `  return { ...${rest.length > 0 ? "rest" : "state"}, ${stored.map((e) => `${e.fieldName}: ${e.expr}`).join(", ")} };`,
+    `}`,
     `async function save${T}(db: ${dbType}, state: ${T}State): Promise<void> {`,
-    `  const row: ${rowType} = { ...state, ${saveEntries} };`,
+    `  const row = ${stateRowFn(wf)}(state);`,
     ...write,
     `}`,
   ];
@@ -3255,6 +3305,9 @@ function allocateLiteral(
   for (const f of requiredStateFields(wf)) {
     parts.push(`${f.name}: ${defaultLiteralFor(f.type, ctx)}`);
   }
+  // An absent value is null in the domain form.
+  const required = new Set(requiredStateFields(wf));
+  for (const f of codecStateFields(wf, ctx)) if (!required.has(f)) parts.push(`${f.name}: null`);
   // `__tenant` is the org the load was keyed by.
   const scope = workflowInstanceRowScope(wf);
   if (scope) parts.push(`${scope.field}: __tenant`);
@@ -3297,6 +3350,14 @@ function defaultLiteralFor(t: TypeIR, ctx: BoundedContextIR): string {
       return "[]";
     case "enum":
       return z.first !== undefined ? JSON.stringify(z.first) : `""`;
+    case "valueobject": {
+      // Built as a stored one is: a zero need not satisfy its invariants.
+      const vo = findValueObjectInScope(ctx, z.name);
+      const args = (vo?.fields ?? []).map((f) =>
+        f.optional || f.type.kind === "optional" ? "null" : defaultLiteralFor(f.type, ctx),
+      );
+      return storedValueObject(vo, z.name, args.join(", "));
+    }
     default:
       return `""`;
   }
@@ -3531,9 +3592,11 @@ function emitHandlerFn(
         out.push(`  if (!__found && (${legacy})) {`);
         out.push(`    ${unresumed}`);
         out.push(`  }`);
-        out.push(`  const state = __found ?? ${allocateLiteral(wf, ctx)};`);
+        out.push(`  const state: ${T}State = __found ?? ${allocateLiteral(wf, ctx)};`);
       } else {
-        out.push(`  const state = (await load${T}(db, __key)) ?? ${allocateLiteral(wf, ctx)};`);
+        out.push(
+          `  const state: ${T}State = (await load${T}(db, __key)) ?? ${allocateLiteral(wf, ctx)};`,
+        );
       }
     } else {
       // Route-to-existing, else drop + log: a continuation needs a started
@@ -5023,7 +5086,8 @@ function pgIsolationLevel(level: IsolationLevel): string {
  *  the same declared-payload exception on the response side. */
 export function zodForWorkflowParam(t: TypeIR, ctx: BoundedContextIR): string {
   const pl = recordPayloadOf(t, ctx);
-  if (!pl) return zodFor(t);
+  // A named union is its tagged wire, declared by `recordSchemaDecl`.
+  if (!pl) return bodyZod(t, ctx);
   const info = wireTypeInfo(t, "request");
   let z = `${pl.name}Response`;
   if (info.isCollection) z = `z.array(${z})`;
@@ -5070,6 +5134,7 @@ function* workflowSchemaSeeds(ctx: BoundedContextIR): Generator<TypeIR> {
   for (const pl of requestPayloads(ctx)) {
     for (const f of pl.fields) yield f.type;
   }
+  for (const u of requestUnions(ctx)) yield* recordFieldSeeds(u, ctx);
   // A workflow's declared result publishes its variants' fields in the same
   // file (`opUnionResponses`), a value object among them.
   for (const wf of ctx.workflows) {
@@ -5095,7 +5160,19 @@ function requestPayloads(ctx: BoundedContextIR): PayloadIR[] {
       if (pl) named.add(pl.name);
     }
   }
-  return workflowParamPayloads(ctx).filter((pl) => named.has(pl.name));
+  // A root-level record is every hosted context's: one declaration.
+  return dedupeByName(workflowParamPayloads(ctx).filter((pl) => named.has(pl.name)));
+}
+
+/** The named unions a workflow's request body carries whole, once each. */
+function requestUnions(ctx: BoundedContextIR): PayloadIR[] {
+  return dedupeByName(
+    ctx.workflows
+      .filter(emitsCommandRoute)
+      .flatMap((wf) => workflowRequestParams(wf, ctx))
+      .flatMap((p) => wholeRecord(p.type, ctx) ?? [])
+      .filter((r) => r.variants),
+  );
 }
 
 function collectUsedValueObjects(ctx: BoundedContextIR) {

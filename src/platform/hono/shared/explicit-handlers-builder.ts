@@ -2613,9 +2613,9 @@ function handlerBodyImports(
   }
   // Domain-service namespaces a handler body calls (`Registration.…`), imported
   // from the generated `domain/services.ts`.
-  const servicesReferenced = contexts
-    .flatMap((c) => c.domainServices.map((sv) => sv.name))
-    .filter((n) => new RegExp(`\\b${n}\\.\\w`).test(bodyStr));
+  const servicesReferenced = [
+    ...new Set(contexts.flatMap((c) => c.domainServices.map((sv) => sv.name))),
+  ].filter((n) => new RegExp(`\\b${n}\\.\\w`).test(bodyStr));
   if (servicesReferenced.length > 0) {
     out.services.push(
       `import { ${servicesReferenced.sort().join(", ")} } from "${barrel("services")}";`,

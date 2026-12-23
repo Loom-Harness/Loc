@@ -6,14 +6,20 @@ system RootRecordTwoContexts {
     context Sales has handlers {
       aggregate Lead { email: string  n: int  create(email: string, n: int) { email := email  n := n } }
       command CountLead { text: string }
-      commandHandler CountingLead(cmd: CountLead): int { return cmd.text.toInt() ?? 0 }
-      workflow AddLead { create(contact: Contact) { let made = Lead.create(email: contact.email, n: 1) } }
+      commandHandler CountingLead(cmd: CountLead): int {
+        let parsed = cmd.text.toInt()
+        return match parsed { int v => v, ParseError e => 0 }
+      }
+      workflow AddLead { create(contact: Contact) { send CreateLeadCommand { email: contact.email, n: 1 } } }
     }
     context Stock has handlers {
       aggregate Vendor { email: string  n: int  create(email: string, n: int) { email := email  n := n } }
       command CountVendor { text: string }
-      commandHandler CountingVendor(cmd: CountVendor): int { return cmd.text.toInt() ?? 0 }
-      workflow AddVendor { create(contact: Contact) { let made = Vendor.create(email: contact.email, n: 1) } }
+      commandHandler CountingVendor(cmd: CountVendor): int {
+        let parsed = cmd.text.toInt()
+        return match parsed { int v => v, ParseError e => 0 }
+      }
+      workflow AddVendor { create(contact: Contact) { send CreateVendorCommand { email: contact.email, n: 1 } } }
     }
   }
   api ShopApi has routes(of: Shop) {

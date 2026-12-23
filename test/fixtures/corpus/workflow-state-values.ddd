@@ -1,28 +1,35 @@
-// A workflow's state holds a value object, the built-in `Money` and an optional
-// `money`, each written by its start and read back on the instance; and a
-// `create` reads the signed-in caller.
+// A workflow's state holds value objects, the built-in `Money`, a `decimal` and
+// optional values, each written by its start, read back by a reactor and on the
+// instance; and a `create` reads the signed-in caller.
 system WorkflowStateValues {
   user { id: string  name: string }
   subdomain Shop {
     context Sales has handlers {
-      valueObject Place { row: int  shelf: string }
-      aggregate Item { title: string  create(title: string) { title := title }  operation rename(to: string) { title := to } }
+      valueObject Place { row: int  shelf: string  invariant row > 0 }
+      event Moved { item: Item id }
+      aggregate Item { title: string  create(title: string) { title := title }  operation rename(to: string) { title := to }  operation move() { emit Moved { item: id } } }
       workflow Ship {
         itemId: Item id
         total: Money
         place: Place
         tip: money?
+        weight: decimal
+        gift: Place?
         create(itemId: Item id, total: Money, place: Place, tip: money?) {
           itemId := itemId
           total := total
           place := place
           tip := tip
+          weight := 1.25
+        }
+        on(m: Moved) by m.item {
+          gift := place
+          weight := weight + 0.5
         }
       }
       workflow Sign {
         create(item: Item id): string {
-          let it = Item.get(item)
-          it.rename(currentUser.name)
+          send RenameItemCommand { id: item, to: currentUser.name }
           return currentUser.name
         }
       }
@@ -49,6 +56,13 @@ system WorkflowStateValues {
     expect(ship.place.row).toBe(2)
     expect(ship.place.shelf).toBe("b")
     expect(ship.tip).toBe(null)
+    expect(ship.gift).toBe(null)
+    expect(ship.weight).toBe(1.25)
+    api.items.move(item)
+    let moved = api.ship.instance(item)
+    expect(moved.gift.row).toBe(2)
+    expect(moved.weight).toBe(1.75)
+    expect(moved.total.amount).toBe(ship.total.amount)
     expect(api.ship.instances().count()).toBe(1)
   }
 

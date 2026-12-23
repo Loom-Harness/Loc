@@ -25,7 +25,12 @@
       "status": 200,
       "body": [
         {
+          "cost": "5.0000",
           "itemId": "<volatile:key>",
+          "place": {
+            "row": 2,
+            "shelf": "b"
+          },
           "total": 4
         }
       ]
@@ -36,7 +41,12 @@
       "path": "/api/workflows/tally/instances/{id}",
       "status": 200,
       "body": {
+        "cost": "5.0000",
         "itemId": "<volatile:key>",
+        "place": {
+          "row": 2,
+          "shelf": "b"
+        },
         "total": 4
       }
     },

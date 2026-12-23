@@ -10,8 +10,7 @@ system WorkflowUnionParam {
       aggregate Item { qty: int  create(qty: int) { qty := qty }  operation add(n: int) { qty := qty + n } }
       workflow Adjust {
         create(item: Item id, change: Change) {
-          let x = Item.get(item)
-          x.add(1)
+          send AddItemCommand { id: item, n: 1 }
         }
       }
     }

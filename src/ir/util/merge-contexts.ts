@@ -27,7 +27,8 @@ import { dedupeByName } from "../../util/dedupe.js";
 import type { EnrichedBoundedContextIR, EnrichedValueObjectIR, EnumIR } from "../types/loom-ir.js";
 
 /** Union enriched bounded contexts into one synthetic merged context (ambient
- *  enums / VOs deduped by name, every other member a plain union). */
+ *  enums / VOs and built-in services deduped by name, every other member a
+ *  plain union). */
 export function mergeContexts(contexts: EnrichedBoundedContextIR[]): EnrichedBoundedContextIR {
   return {
     name: contexts[0]?.name ?? "merged",
@@ -40,7 +41,8 @@ export function mergeContexts(contexts: EnrichedBoundedContextIR[]): EnrichedBou
     workflows: contexts.flatMap((c) => c.workflows),
     ports: contexts.flatMap((c) => c.ports),
     criteria: contexts.flatMap((c) => c.criteria),
-    domainServices: contexts.flatMap((c) => c.domainServices ?? []),
+    // The built-in parse service is every parsing context's own copy.
+    domainServices: dedupeByName(contexts.flatMap((c) => c.domainServices ?? [])),
     channels: contexts.flatMap((c) => c.channels),
     projections: contexts.flatMap((c) => c.projections ?? []),
     retrievals: contexts.flatMap((c) => c.retrievals),
