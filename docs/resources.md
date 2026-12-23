@@ -207,7 +207,8 @@ The vocabulary is registry-defined (`src/ir/resource-verbs.ts`). Rules:
   `resource st { … }` copies the parameter, not the handle. (An entity field of
   the same name does not shadow it; rename one of the two if that bites.)
 
-- **workflows only** — resource-ops are legal in a `workflow` body (a
+- **workflows only** — resource-ops, and the typed calls of a resource bound to
+  an in-system `api` (`orders.getOrderById(id)`), are legal in a `workflow` body (a
   command `create`, an event-triggered `create(e) by …` starter, an `on(e)`
   reactor) and a command/query handler body's statements, and nowhere else
   (`loom.resource-op-outside-workflow`). The legal positions are one declared

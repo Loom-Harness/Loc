@@ -1,7 +1,8 @@
 // ---------------------------------------------------------------------------
 // WHERE A RESOURCE OPERATION MAY APPEAR — one declared list (M-T9.80).
 //
-// A resource-op (`salesFiles.get(k)`, `mail.send(…)`) only renders where the
+// A resource-op (`salesFiles.get(k)`, `mail.send(…)`), or a typed call of an
+// in-system api (`orders.getOrderById(id)`), only renders where the
 // emitter threads a resource client into its render context.  The set of such
 // positions used to live in two places that disagreed: the gate below walked a
 // hand-written DENY list of member surfaces, and every surface it forgot
@@ -211,11 +212,11 @@ export function validateResourceOpPlacement(
   const seenNodes = new Set<ExprIR>();
   const prefix = `${ctx.name}/`;
   forEachContextExpr(ctx, ({ expr, source, site }) => {
-    const op = resourceOpOf(expr);
-    if (!op || seenNodes.has(expr)) return;
+    const called = outboundCallOf(expr);
+    if (!called || seenNodes.has(expr)) return;
     seenNodes.add(expr);
     const location = source.startsWith(prefix) ? source.slice(prefix.length) : source;
-    const key = `${location}\0${op.resourceName}.${op.verb}`;
+    const key = `${location}\0${called.resourceName}.${called.verb}`;
     if (seen.has(key)) return;
     seen.add(key);
     const policy = resourceOpSitePolicy(site);
@@ -225,14 +226,16 @@ export function validateResourceOpPlacement(
         code: "loom.resource-op-outside-workflow",
         message: diagMessage("loom.resource-op-outside-workflow", {
           location: `${location} (${policy.what})`,
-          resourceName: op.resourceName,
-          verb: op.verb,
+          resourceName: called.resourceName,
+          verb: called.verb,
         }),
         source: `${ctx.name}/${location}`,
         origin: ctx.origin,
       });
       return;
     }
+    const op = called.raw;
+    if (!op) return;
     // A raw verb on an `api` resource bound to an IN-SYSTEM api.  Such a
     // resource's vocabulary is the callee's typed operation set (M-T4.8) —
     // lowering resolves `orders.getOrderById(id)` to a `remote-api-op` and
@@ -285,12 +288,23 @@ export function validateResourceOpPlacement(
   });
 }
 
-function resourceOpOf(
+/** The outbound resource call `e` is: a raw verb (`salesFiles.get(k)`), or a
+ *  typed call of an in-system api (`orders.getOrderById(id)`).  Both render
+ *  through the resource's client, so both are held to the same positions. */
+function outboundCallOf(
   e: ExprIR,
-): NonNullable<Extract<ExprIR, { callKind: "resource-op" }>["resourceOp"]> | undefined {
-  if (e.kind !== "call" || e.callKind !== "resource-op" || !e.resourceOp) return undefined;
-  return e.resourceOp;
+): { resourceName: string; verb: string; raw?: RawResourceOp } | undefined {
+  if (e.kind !== "call") return undefined;
+  if (e.callKind === "resource-op") {
+    const raw = e.resourceOp;
+    return raw && { resourceName: raw.resourceName, verb: raw.verb, raw };
+  }
+  if (e.callKind === "remote-api-op" && e.remoteApiOp)
+    return { resourceName: e.remoteApiOp.resourceName, verb: e.name };
+  return undefined;
 }
+
+type RawResourceOp = NonNullable<Extract<ExprIR, { callKind: "resource-op" }>["resourceOp"]>;
 
 /** Where the workflow or handler that `location` names is declared. */
 function ownerOrigin(ctx: BoundedContextIR, location: string): OriginRef | undefined {
