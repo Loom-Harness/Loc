@@ -59,6 +59,11 @@ type ReaderRole =
   /** Probes a generated system for the promise. */
   | "probes";
 
+/** How many files render a predicate they read off a field.  A renderer should
+ *  be handed the predicate by the plan's mask point, so this may only shrink:
+ *  lower it with each file that stops. */
+const MAX_RENDERERS = 19;
+
 const READERS: Readonly<Record<string, ReaderRole>> = {
   "src/conformance/probes.ts": "probes",
   "src/conformance/sweep-facts.ts": "probes",
@@ -207,6 +212,10 @@ describe("mask-point census: the plan decides where masks apply", () => {
       "ask the label flow or the plan (`labelOf`, `maskedMembersRead`, `responseMaskedFields`), " +
         "or list the file in READERS with its role",
     ).toEqual([]);
+    expect(
+      Object.values(READERS).filter((role) => role === "renders").length,
+      "a new renderer takes the predicate from the plan; a removed one lowers MAX_RENDERERS",
+    ).toBe(MAX_RENDERERS);
     expect(
       Object.keys(READERS).filter((f) => !readers.includes(f)),
       "listed, but reads no mask: delete the entry",

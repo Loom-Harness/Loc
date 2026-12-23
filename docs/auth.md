@@ -1504,6 +1504,20 @@ if (!(currentUser !== null && ((currentUser.permissions).includes("hr.unmask")))
 if (!(currentUser !== null && ((currentUser.permissions).includes("hr.unmask")))) wire.band = null;
 ```
 
+**Who may change a masked field.** Choosing the stored value counts as sending
+it, so a branch on what the caller sent is gated like the value itself. What the
+author writes regardless of the caller is not:
+
+```ddd
+pay: int mask unless currentUser.role == hr
+operation setLevel(high: bool) { if high { pay := 100 } else { pay := 50 } }   // 403 without the mask
+operation reset() { pay := 0 }                                                  // open: the author's own write
+```
+
+A [named policy function](#named-policy-functions) called on a masked field is
+read as if its body stood there: its result is refused, hidden or gated like the
+comparison it makes.
+
 #### Accepting that a masked value leaves — `exposed(…)`
 
 Sometimes the value is meant to go out: a receipt goes to a masked address.
