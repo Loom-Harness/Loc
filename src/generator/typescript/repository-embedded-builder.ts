@@ -59,6 +59,8 @@ import {
   writeScopeGuardLines,
 } from "./repository-find-predicate.js";
 import {
+  deletesByRowVersion,
+  rowVersionDeleteMethod,
   savePreconditionDeleteMethod,
   savePreconditionGuardedWrite,
 } from "./repository-guarded-write.js";
@@ -348,12 +350,14 @@ export function buildEmbeddedRepositoryFile(
     ...(emitsDelete
       ? guarded
         ? [...savePreconditionDeleteMethod(agg, { idType: idVar, tableName }), ""]
-        : [
-            `  async delete(id: ${idVar}): Promise<void> {`,
-            `    await this.db.delete(schema.${tableName}).where(eq(schema.${tableName}.id, id));`,
-            `  }`,
-            "",
-          ]
+        : deletesByRowVersion(agg)
+          ? [...rowVersionDeleteMethod(agg, { idType: idVar, tableName }), ""]
+          : [
+              `  async delete(id: ${idVar}): Promise<void> {`,
+              `    await this.db.delete(schema.${tableName}).where(eq(schema.${tableName}.id, id));`,
+              `  }`,
+              "",
+            ]
       : []),
     ...findMethods.flatMap((m) => [m, ""]),
     ...runMethods.flatMap((m) => [m, ""]),

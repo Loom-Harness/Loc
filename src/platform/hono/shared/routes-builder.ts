@@ -68,6 +68,7 @@ import {
 import { TS_NUMERIC } from "../../../generator/typescript/numeric-codec.js";
 import { ownHandle } from "../../../generator/typescript/own-handle.js";
 import { renderTsExpr } from "../../../generator/typescript/render-expr.js";
+import { deletesByRowVersion } from "../../../generator/typescript/repository-guarded-write.js";
 import { refsTsSymbol, T, TT } from "../../../generator/typescript/ts-symbols.js";
 import {
   tsErrorVariantExt,
@@ -1432,7 +1433,7 @@ export function buildRoutesFile(
         else if (step.step === "requires") lines.push(...lifecycleGateLine(step.gate, "      "));
         else if (step.step === "load")
           lines.push(
-            readsRow || destroyIfMatch
+            readsRow || destroyIfMatch || deletesByRowVersion(agg)
               ? `      const __loaded = await repo.getById(${T.Ids}.${agg.name}Id(id));`
               : `      await repo.getById(${T.Ids}.${agg.name}Id(id));`,
           );
@@ -1446,7 +1447,7 @@ export function buildRoutesFile(
       // try, byte-identical to the pre-audit baseline.  getById throws
       // AggregateNotFoundError (→ 404) when absent.
       lines.push(
-        destroyIfMatch
+        destroyIfMatch || deletesByRowVersion(agg)
           ? `      const __loaded = await repo.getById(${T.Ids}.${agg.name}Id(id));`
           : `      await repo.getById(${T.Ids}.${agg.name}Id(id));`,
       );
@@ -1491,12 +1492,14 @@ export function buildRoutesFile(
         `          ${renderHonoLogCall("auditRecorded", `action: "destroy", target: "${agg.name}", actor`)}`,
       );
       lines.push(
-        `          await repoTx.delete(${T.Ids}.${agg.name}Id(id)${deleteExpectedArg(agg)});`,
+        `          await repoTx.delete(${T.Ids}.${agg.name}Id(id)${deleteVersionArg(agg, "loaded")});`,
       );
       lines.push(`        });`);
       lines.push(`        await __deferred.flush();`);
     } else {
-      lines.push(`        await repo.delete(${T.Ids}.${agg.name}Id(id)${deleteExpectedArg(agg)});`);
+      lines.push(
+        `        await repo.delete(${T.Ids}.${agg.name}Id(id)${deleteVersionArg(agg, "__loaded")});`,
+      );
     }
     lines.push(`      } catch (err) {`);
     // The row is still referenced.  Map to the refusal locally so the shared
@@ -1943,6 +1946,12 @@ function deleteExpectedArg(agg: AggregateIR): string {
   return check.checksVersion !== "none" && check.guard === "save-precondition"
     ? ", expectedVersion"
     : "";
+}
+
+/** The same argument for a row-versioned aggregate: the version the route
+ *  loaded, which its gates and `If-Match` comparison judged. */
+function deleteVersionArg(agg: AggregateIR, loadedVar: string): string {
+  return deletesByRowVersion(agg) ? `, ${loadedVar}.${ROW_VERSION_FIELD}` : deleteExpectedArg(agg);
 }
 
 /** The route's save of the loaded `aggregate`, passing the expected version
