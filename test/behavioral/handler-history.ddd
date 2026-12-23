@@ -22,7 +22,7 @@ system HandlerHistory {
           total := total + n
         }
         operation tryCharge(n: int): int or Refused {
-          if n > 100 { return Refused { reason: "too much" } }
+          if n > 100 { fail Refused { reason: "too much" } }
           total := total + n
           return n
         }
