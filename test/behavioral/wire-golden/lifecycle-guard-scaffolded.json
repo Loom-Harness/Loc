@@ -476,6 +476,53 @@
     },
     {
       "seq": 34,
+      "method": "GET",
+      "path": "/api/crates/{id}/history",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/crates/{id}/history",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 35,
+      "method": "GET",
+      "path": "/api/crates/{id}/history",
+      "status": 200,
+      "body": [
+        {
+          "action": "create",
+          "actor": {
+            "causedBy": null,
+            "homeOrg": null,
+            "id": "<volatile:key>",
+            "isSystem": false,
+            "operatingTenant": null,
+            "permissions": [
+              "ops.manage"
+            ],
+            "role": null
+          },
+          "at": "<timestamp>",
+          "auditId": "<volatile:key>",
+          "changes": [
+            {
+              "after": "authz ladder probe",
+              "before": null,
+              "field": "label"
+            }
+          ],
+          "correlationId": "<volatile:key>",
+          "operationId": "<volatile:key>"
+        }
+      ]
+    },
+    {
+      "seq": 36,
       "method": "POST",
       "path": "/api/shipments",
       "status": 403,
@@ -489,7 +536,7 @@
       }
     },
     {
-      "seq": 35,
+      "seq": 37,
       "method": "POST",
       "path": "/api/shipments",
       "status": 201,
@@ -498,7 +545,7 @@
       }
     },
     {
-      "seq": 36,
+      "seq": 38,
       "method": "DELETE",
       "path": "/api/crates/{id}",
       "status": 403,
@@ -512,62 +559,62 @@
       }
     },
     {
-      "seq": 37,
+      "seq": 39,
       "method": "DELETE",
       "path": "/api/crates/{id}",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 38,
-      "method": "POST",
-      "path": "/api/shipments",
-      "status": 422,
-      "body": {
-        "code": "problem.field-invalid",
-        "detail": "One or more fields are invalid.",
-        "errors": [
-          {
-            "code": "Warehouse.Shipment.rule.shipmentReferenceNeedsAt",
-            "message": "A shipment reference needs at least 3 characters",
-            "params": {
-              "reference": "AB"
-            },
-            "pointer": "/reference"
-          }
-        ],
-        "instance": "/api/shipments",
-        "status": 422,
-        "title": "Validation failed",
-        "type": "about:blank"
-      }
-    },
-    {
-      "seq": 39,
-      "method": "POST",
-      "path": "/api/shipments",
-      "status": 422,
-      "body": {
-        "code": "problem.field-invalid",
-        "detail": "One or more fields are invalid.",
-        "errors": [
-          {
-            "code": "Warehouse.Shipment.rule.shipmentReferenceNeedsAt",
-            "message": "A shipment reference needs at least 3 characters",
-            "params": {
-              "reference": "AB"
-            },
-            "pointer": "/reference"
-          }
-        ],
-        "instance": "/api/shipments",
-        "status": 422,
-        "title": "Validation failed",
-        "type": "about:blank"
-      }
-    },
-    {
       "seq": 40,
+      "method": "POST",
+      "path": "/api/shipments",
+      "status": 422,
+      "body": {
+        "code": "problem.field-invalid",
+        "detail": "One or more fields are invalid.",
+        "errors": [
+          {
+            "code": "Warehouse.Shipment.rule.shipmentReferenceNeedsAt",
+            "message": "A shipment reference needs at least 3 characters",
+            "params": {
+              "reference": "AB"
+            },
+            "pointer": "/reference"
+          }
+        ],
+        "instance": "/api/shipments",
+        "status": 422,
+        "title": "Validation failed",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 41,
+      "method": "POST",
+      "path": "/api/shipments",
+      "status": 422,
+      "body": {
+        "code": "problem.field-invalid",
+        "detail": "One or more fields are invalid.",
+        "errors": [
+          {
+            "code": "Warehouse.Shipment.rule.shipmentReferenceNeedsAt",
+            "message": "A shipment reference needs at least 3 characters",
+            "params": {
+              "reference": "AB"
+            },
+            "pointer": "/reference"
+          }
+        ],
+        "instance": "/api/shipments",
+        "status": 422,
+        "title": "Validation failed",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 42,
       "method": "POST",
       "path": "/api/shipments",
       "status": 201,
@@ -576,7 +623,7 @@
       }
     },
     {
-      "seq": 41,
+      "seq": 43,
       "method": "DELETE",
       "path": "/api/shipments/{id}",
       "status": 403,
@@ -590,14 +637,14 @@
       }
     },
     {
-      "seq": 42,
+      "seq": 44,
       "method": "DELETE",
       "path": "/api/shipments/{id}",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 43,
+      "seq": 45,
       "method": "DELETE",
       "path": "/api/crates/{id}",
       "status": 403,
@@ -611,7 +658,7 @@
       }
     },
     {
-      "seq": 44,
+      "seq": 46,
       "method": "DELETE",
       "path": "/api/crates/{id}",
       "status": 404,
@@ -628,7 +675,7 @@
       }
     },
     {
-      "seq": 45,
+      "seq": 47,
       "method": "POST",
       "path": "/api/crates",
       "status": 201,
@@ -637,7 +684,7 @@
       }
     },
     {
-      "seq": 46,
+      "seq": 48,
       "method": "DELETE",
       "path": "/api/crates/{id}",
       "status": 403,
@@ -651,7 +698,7 @@
       }
     },
     {
-      "seq": 47,
+      "seq": 49,
       "method": "DELETE",
       "path": "/api/crates/{id}",
       "status": 409,
@@ -668,7 +715,7 @@
       }
     },
     {
-      "seq": 48,
+      "seq": 50,
       "method": "POST",
       "path": "/api/shipments",
       "status": 201,
@@ -677,7 +724,7 @@
       }
     },
     {
-      "seq": 49,
+      "seq": 51,
       "method": "DELETE",
       "path": "/api/shipments/{id}",
       "status": 403,
@@ -691,7 +738,7 @@
       }
     },
     {
-      "seq": 50,
+      "seq": 52,
       "method": "DELETE",
       "path": "/api/shipments/{id}",
       "status": 409,
@@ -708,7 +755,7 @@
       }
     },
     {
-      "seq": 51,
+      "seq": 53,
       "method": "POST",
       "path": "/api/shipments/{id}/hold",
       "status": 403,
@@ -722,7 +769,7 @@
       }
     },
     {
-      "seq": 52,
+      "seq": 54,
       "method": "POST",
       "path": "/api/shipments/{id}/hold",
       "status": 404,
@@ -739,7 +786,7 @@
       }
     },
     {
-      "seq": 53,
+      "seq": 55,
       "method": "POST",
       "path": "/api/shipments",
       "status": 201,
@@ -748,14 +795,14 @@
       }
     },
     {
-      "seq": 54,
+      "seq": 56,
       "method": "POST",
       "path": "/api/shipments/{id}/restock",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 55,
+      "seq": 57,
       "method": "POST",
       "path": "/api/shipments/{id}/hold",
       "status": 403,
@@ -769,7 +816,7 @@
       }
     },
     {
-      "seq": 56,
+      "seq": 58,
       "method": "POST",
       "path": "/api/shipments/{id}/hold",
       "status": 409,
@@ -782,6 +829,229 @@
         },
         "status": 409,
         "title": "Conflict",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 59,
+      "method": "GET",
+      "path": "/api/audit_entries",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/audit_entries",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 60,
+      "method": "GET",
+      "path": "/api/audit_entries",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "action": "create",
+            "actor": {
+              "causedBy": null,
+              "homeOrg": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingTenant": null,
+              "permissions": [
+                "ops.manage"
+              ],
+              "role": null
+            },
+            "after": {
+              "label": "C-1"
+            },
+            "at": "<timestamp>",
+            "before": null,
+            "commandId": "<volatile:key>",
+            "correlationId": "<volatile:key>",
+            "fields": null,
+            "id": "<volatile:key>",
+            "kind": "change",
+            "operatingTenant": null,
+            "targetId": "<volatile:key>",
+            "targetType": "Crate"
+          },
+          {
+            "action": "release",
+            "actor": {
+              "causedBy": null,
+              "homeOrg": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingTenant": null,
+              "permissions": [
+                "ops.manage"
+              ],
+              "role": null
+            },
+            "after": {
+              "label": "C-1"
+            },
+            "at": "<timestamp>",
+            "before": {
+              "label": "C-1"
+            },
+            "commandId": "<volatile:key>",
+            "correlationId": "<volatile:key>",
+            "fields": null,
+            "id": "<volatile:key>",
+            "kind": "change",
+            "operatingTenant": null,
+            "targetId": "<volatile:key>",
+            "targetType": "Crate"
+          },
+          {
+            "action": "destroy",
+            "actor": {
+              "causedBy": null,
+              "homeOrg": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingTenant": null,
+              "permissions": [
+                "ops.manage"
+              ],
+              "role": null
+            },
+            "after": null,
+            "at": "<timestamp>",
+            "before": {
+              "label": "C-1"
+            },
+            "commandId": "<volatile:key>",
+            "correlationId": "<volatile:key>",
+            "fields": null,
+            "id": "<volatile:key>",
+            "kind": "change",
+            "operatingTenant": null,
+            "targetId": "<volatile:key>",
+            "targetType": "Crate"
+          },
+          {
+            "action": "create",
+            "actor": {
+              "causedBy": null,
+              "homeOrg": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingTenant": null,
+              "permissions": [
+                "ops.manage"
+              ],
+              "role": null
+            },
+            "after": {
+              "label": "authz ladder probe"
+            },
+            "at": "<timestamp>",
+            "before": null,
+            "commandId": "<volatile:key>",
+            "correlationId": "<volatile:key>",
+            "fields": null,
+            "id": "<volatile:key>",
+            "kind": "change",
+            "operatingTenant": null,
+            "targetId": "<volatile:key>",
+            "targetType": "Crate"
+          },
+          {
+            "action": "destroy",
+            "actor": {
+              "causedBy": null,
+              "homeOrg": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingTenant": null,
+              "permissions": [
+                "ops.manage"
+              ],
+              "role": null
+            },
+            "after": null,
+            "at": "<timestamp>",
+            "before": {
+              "label": "authz ladder probe"
+            },
+            "commandId": "<volatile:key>",
+            "correlationId": "<volatile:key>",
+            "fields": null,
+            "id": "<volatile:key>",
+            "kind": "change",
+            "operatingTenant": null,
+            "targetId": "<volatile:key>",
+            "targetType": "Crate"
+          },
+          {
+            "action": "create",
+            "actor": {
+              "causedBy": null,
+              "homeOrg": null,
+              "id": "<volatile:key>",
+              "isSystem": false,
+              "operatingTenant": null,
+              "permissions": [
+                "ops.manage"
+              ],
+              "role": null
+            },
+            "after": {
+              "label": "ladder stale"
+            },
+            "at": "<timestamp>",
+            "before": null,
+            "commandId": "<volatile:key>",
+            "correlationId": "<volatile:key>",
+            "fields": null,
+            "id": "<volatile:key>",
+            "kind": "change",
+            "operatingTenant": null,
+            "targetId": "<volatile:key>",
+            "targetType": "Crate"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 6,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 61,
+      "method": "GET",
+      "path": "/api/audit_entries/{id}",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/audit_entries/{id}",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 62,
+      "method": "GET",
+      "path": "/api/audit_entries/{id}",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "AuditEntry {id} not found",
+        "instance": "/api/audit_entries/{id}",
+        "params": {
+          "type": "Warehouse.AuditEntry"
+        },
+        "status": 404,
+        "title": "Not Found",
         "type": "about:blank"
       }
     }

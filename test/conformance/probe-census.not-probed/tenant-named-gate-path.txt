@@ -1,6 +1,7 @@
 d: concurrency on DELETE /api/notes/{id} :: the deployable names its tenant by path and the caller has no home tenant: a probe needs a tenant it is a member of, which the gate cannot set up yet
 d: concurrency on DELETE /api/orgs/{id} :: the deployable names its tenant by path and the caller has no home tenant: a probe needs a tenant it is a member of, which the gate cannot set up yet
 d: concurrency on GET /api/access_records/{id} :: the deployable names its tenant by path and the caller has no home tenant: a probe needs a tenant it is a member of, which the gate cannot set up yet
+d: concurrency on GET /api/audit_entries/{id} :: the deployable names its tenant by path and the caller has no home tenant: a probe needs a tenant it is a member of, which the gate cannot set up yet
 d: concurrency on GET /api/notes/{id} :: the deployable names its tenant by path and the caller has no home tenant: a probe needs a tenant it is a member of, which the gate cannot set up yet
 d: concurrency on GET /api/orgs/{id} :: the deployable names its tenant by path and the caller has no home tenant: a probe needs a tenant it is a member of, which the gate cannot set up yet
 d: concurrency on POST /api/notes/{id}/update :: the deployable names its tenant by path and the caller has no home tenant: a probe needs a tenant it is a member of, which the gate cannot set up yet
@@ -12,6 +13,8 @@ d: invariant on POST /api/orgs/{id}/update :: the deployable names its tenant by
 d: leak-scan on GET /api/notes/{id}/history :: the deployable names its tenant by path and the caller has no home tenant: a probe needs a tenant it is a member of, which the gate cannot set up yet
 d: mask on GET /api/access_records :: the deployable names its tenant by path and the caller has no home tenant: a probe needs a tenant it is a member of, which the gate cannot set up yet
 d: mask on GET /api/access_records/{id} :: the deployable names its tenant by path and the caller has no home tenant: a probe needs a tenant it is a member of, which the gate cannot set up yet
+d: mask on GET /api/audit_entries :: the deployable names its tenant by path and the caller has no home tenant: a probe needs a tenant it is a member of, which the gate cannot set up yet
+d: mask on GET /api/audit_entries/{id} :: the deployable names its tenant by path and the caller has no home tenant: a probe needs a tenant it is a member of, which the gate cannot set up yet
 d: mask on GET /api/notes :: the deployable names its tenant by path and the caller has no home tenant: a probe needs a tenant it is a member of, which the gate cannot set up yet
 d: mask on GET /api/notes/{id} :: the deployable names its tenant by path and the caller has no home tenant: a probe needs a tenant it is a member of, which the gate cannot set up yet
 d: mask on GET /api/notes/{id}/history :: the deployable names its tenant by path and the caller has no home tenant: a probe needs a tenant it is a member of, which the gate cannot set up yet
@@ -43,6 +46,8 @@ d: tenancy-floor on DELETE /api/notes/{id} :: the deployable names its tenant by
 d: tenancy-floor on DELETE /api/orgs/{id} :: the deployable names its tenant by path and the caller has no home tenant: a probe needs a tenant it is a member of, which the gate cannot set up yet
 d: tenancy-floor on GET /api/access_records :: the deployable names its tenant by path and the caller has no home tenant: a probe needs a tenant it is a member of, which the gate cannot set up yet
 d: tenancy-floor on GET /api/access_records/{id} :: the deployable names its tenant by path and the caller has no home tenant: a probe needs a tenant it is a member of, which the gate cannot set up yet
+d: tenancy-floor on GET /api/audit_entries :: the deployable names its tenant by path and the caller has no home tenant: a probe needs a tenant it is a member of, which the gate cannot set up yet
+d: tenancy-floor on GET /api/audit_entries/{id} :: the deployable names its tenant by path and the caller has no home tenant: a probe needs a tenant it is a member of, which the gate cannot set up yet
 d: tenancy-floor on GET /api/notes :: the deployable names its tenant by path and the caller has no home tenant: a probe needs a tenant it is a member of, which the gate cannot set up yet
 d: tenancy-floor on GET /api/notes/{id} :: the deployable names its tenant by path and the caller has no home tenant: a probe needs a tenant it is a member of, which the gate cannot set up yet
 d: tenancy-floor on GET /api/notes/{id}/history :: the deployable names its tenant by path and the caller has no home tenant: a probe needs a tenant it is a member of, which the gate cannot set up yet

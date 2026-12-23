@@ -1591,7 +1591,7 @@ export function gateFacts(model: LoomModel): GateFact[] {
               owner: repo.aggregateName,
             });
           }
-          if (repo.historyFind?.requires) {
+          if (repo.historyFind?.requires && !isLiteralTrue(repo.historyFind.requires)) {
             out.push({
               key: `history ${repo.aggregateName}`,
               details: [`Forbidden: find ${repo.historyFind.name}`],

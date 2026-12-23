@@ -766,19 +766,19 @@
               "field": "role"
             },
             {
-              "after": "acme",
-              "before": null,
-              "field": "tenant"
-            },
-            {
-              "after": null,
+              "after": "",
               "before": null,
               "field": "name"
             },
             {
-              "after": null,
+              "after": "tess@x.test",
               "before": null,
               "field": "email"
+            },
+            {
+              "after": "acme",
+              "before": null,
+              "field": "tenant"
             }
           ],
           "correlationId": "<volatile:key>",
@@ -803,8 +803,8 @@
           "auditId": "<volatile:key>",
           "changes": [
             {
-              "after": null,
-              "before": null,
+              "after": "Tessa",
+              "before": "",
               "field": "name"
             }
           ],
@@ -817,62 +817,15 @@
       "seq": 60,
       "method": "GET",
       "path": "/api/members/{id}/history",
-      "status": 200,
-      "body": [
-        {
-          "action": "create",
-          "actor": {
-            "causedBy": null,
-            "homeOrg": "acme",
-            "id": "<volatile:key>",
-            "isSystem": false,
-            "kind": "member",
-            "name": null,
-            "operatingTenant": "acme",
-            "permissions": [
-              "core.membersManage"
-            ],
-            "role": null
-          },
-          "at": "<timestamp>",
-          "auditId": "<volatile:key>",
-          "changes": [
-            {
-              "after": "admin",
-              "before": null,
-              "field": "role"
-            },
-            {
-              "after": "acme",
-              "before": null,
-              "field": "tenant"
-            }
-          ],
-          "correlationId": "<volatile:key>",
-          "operationId": "<volatile:key>"
-        },
-        {
-          "action": "rename",
-          "actor": {
-            "causedBy": null,
-            "homeOrg": "acme",
-            "id": "<volatile:key>",
-            "isSystem": false,
-            "kind": "member",
-            "name": null,
-            "operatingTenant": "acme",
-            "permissions": [
-              "core.membersManage"
-            ],
-            "role": null
-          },
-          "at": "<timestamp>",
-          "auditId": "<volatile:key>",
-          "changes": [],
-          "correlationId": "<volatile:key>",
-          "operationId": "<volatile:key>"
-        }
-      ]
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/members/{id}/history",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
     },
     {
       "seq": 61,
@@ -913,19 +866,19 @@
               "field": "role"
             },
             {
-              "after": "acme",
-              "before": null,
-              "field": "tenant"
-            },
-            {
-              "after": null,
+              "after": "",
               "before": null,
               "field": "name"
             },
             {
-              "after": null,
+              "after": "tess@x.test",
               "before": null,
               "field": "email"
+            },
+            {
+              "after": "acme",
+              "before": null,
+              "field": "tenant"
             }
           ],
           "correlationId": "<volatile:key>",
@@ -950,8 +903,8 @@
           "auditId": "<volatile:key>",
           "changes": [
             {
-              "after": null,
-              "before": null,
+              "after": "Tessa",
+              "before": "",
               "field": "name"
             }
           ],

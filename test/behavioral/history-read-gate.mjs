@@ -8,6 +8,9 @@
 //   refused     a caller the line refuses gets 403 and no value, from the derived
 //               route and from a query handler that reads `history(id)`
 //   admitted    a caller it admits reads the entries on both
+//   recorded    that caller reads every value as recorded, also of a field the row
+//               itself hides from them (`mask unless`, `sensitive(…)`, inside a
+//               value object); an `internal` field is in no entry
 //   no line     with no such line both doors refuse everyone, as every read of the
 //               store does; the row itself is still served
 //   before      a refusal comes before the row is looked up, so it does not tell
@@ -65,16 +68,25 @@ export async function withApp(fn) {
 }
 
 async function ledger(send, check) {
-  const id = (await send("auditor", "POST", "/api/accounts", { label: "LABEL-1", pin: "PIN-1" })).body.id;
-  await send("auditor", "POST", `/api/accounts/${id}/update`, { label: "LABEL-2", pin: "PIN-2" });
+  const values = (n) => ({ label: `LABEL-${n}`, pin: `PIN-${n}`, email: `EMAIL-${n}`, contact: { city: "Bern", phone: `PHONE-${n}` } });
+  const id = (await send("clerk", "POST", "/api/accounts", values(1))).body.id;
+  await send("clerk", "POST", `/api/accounts/${id}/update`, values(2));
+  const row = await send("auditor", "GET", `/api/accounts/${id}`);
+  check("recorded: the row itself hides the masked fields from the auditor",
+    row.status === 200 && row.body.pin === null && row.body.email === null && row.body.contact === null, row);
   for (const path of [`/api/accounts/${id}/history`, `/api/account-trail?account=${id}`]) {
     const door = path.includes("trail") ? "handler" : "route";
     const no = await send("clerk", "GET", path);
     check(`refused: the ${door} answers a caller the policy refuses 403 and no value`,
-      no.status === 403 && !/LABEL|PIN|u-auditor/.test(no.text), no);
+      no.status === 403 && !/LABEL|PIN|EMAIL|PHONE|u-clerk/.test(no.text), no);
     const yes = await send("auditor", "GET", path);
     check(`admitted: the ${door} answers a caller the policy admits both entries`,
       yes.status === 200 && yes.body.length === 2 && yes.text.includes("LABEL-1") && yes.text.includes("LABEL-2"), yes);
+    const change = (field) => yes.body?.[1]?.changes.find((c) => c.field === field);
+    check(`recorded: the ${door} shows a masked and a sensitive value as recorded, nested ones too`,
+      change("pin")?.before === "PIN-1" && change("pin")?.after === "PIN-2" && change("email")?.after === "EMAIL-2" &&
+        change("contact")?.before.phone === "PHONE-1" && change("contact")?.after.phone === "PHONE-2", yes.body?.[1]);
+    check(`recorded: the ${door} shows no internal field`, !/INTERNAL|"note"/.test(yes.text), yes);
   }
   const gone = await send("clerk", "GET", "/api/accounts/00000000-0000-4000-8000-000000000000/history");
   check("before: a refused caller is not told that the row is absent", gone.status === 403, gone);

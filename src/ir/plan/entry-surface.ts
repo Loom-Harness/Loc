@@ -48,6 +48,7 @@ import type {
 import { isMaterializedProjection, isQueryTimeProjection } from "../types/projection.js";
 import { workflowEmitsCommandRoute } from "../types/queries.js";
 import { type ApiOperationIR, aggregateSegment, servedOperations } from "../util/api-surface.js";
+import { maskedHistoryFields } from "../util/audit-history.js";
 import { canonicalCreate, canonicalDestroy } from "../util/canonical-lifecycle.js";
 import { realtimeEventTypes } from "../util/channels.js";
 import { aggregateHasFileField } from "../util/file-field.js";
@@ -62,6 +63,7 @@ import { withoutBaseReadRoutes } from "./base-reads.js";
 import { channelPlan } from "./channel-plan.js";
 import { deployableNeedsInbox } from "./consumer-inbox.js";
 import { mountedSurfaceView } from "./derived-surface.js";
+import { withChangeAuditAsAudited } from "./frozen-change-audit.js";
 import {
   addressedReadGate,
   bodyLadder,
@@ -643,9 +645,10 @@ export function entrySurface(args: EntrySurfaceArgs): EntrySurface {
   const { deployable: d, sys } = args;
   const live = isLivePlatform(d.platform);
   // The derived surface a deployable mounts is the one its served apis cover,
-  // in the order its backend runs a write that addresses a row.
+  // in the order its backend runs a write that addresses a row.  A frozen backend
+  // keeps the audited trail, whose history masks per caller.
   const contexts = mountedSurfaceView(d, sys, args.contexts).map((c) =>
-    withReadsBeforeWrites(c, live),
+    withReadsBeforeWrites(live ? c : withChangeAuditAsAudited(c), live),
   );
   if (d.gathers !== undefined) return gatewaySurface(d);
   const signIn = requiresSignIn(d, sys);
@@ -768,7 +771,11 @@ export function entrySurface(args: EntrySurfaceArgs): EntrySurface {
         owner: { context, aggregate: agg.name },
         rowScopes: aggregateRouteTargets(context, agg.name, "read"),
         checks: findLadder(repo.historyFind),
-        maskPoints: [{ kind: "history", context, aggregate: agg.name }],
+        // A trail shown as recorded under its own gate hides no change.
+        maskPoints:
+          maskedHistoryFields(ctx.payloads, agg).length > 0
+            ? [{ kind: "history", context, aggregate: agg.name }]
+            : [],
       });
     }
 

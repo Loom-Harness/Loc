@@ -2334,10 +2334,10 @@ function ensureFindAll(
  *
  *  Copying `all` rather than deriving a gate of its own is what keeps the two
  *  surfaces from drifting: there is one place an author writes the aggregate's
- *  read gate, and history is downstream of it by construction.  When `all`
- *  carries NO gate, history carries none either — and under `denyByDefault`
- *  that combination is a phase-⑦ error (`loom.audit-history-ungated`) rather
- *  than a quietly-open timeline. */
+ *  read gate, and history is downstream of it by construction.  A frozen
+ *  backend has no `AuditEntry` store and so no trail gate: when `all` carries
+ *  none either, history is ungated there, which `denyByDefault` refuses
+ *  (`loom.audit-history-ungated`). */
 function ensureHistoryFind(
   aggregates: EnrichedAggregateIR[],
   existing: RepositoryIR[],

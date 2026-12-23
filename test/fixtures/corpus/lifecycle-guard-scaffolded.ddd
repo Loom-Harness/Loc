@@ -88,6 +88,7 @@ system LifecycleGuardScaffolded {
         destroy requires currentUser.permissions.contains(permissions.manage) {
         }
       }
+      policy { read AuditEntry requires currentUser.permissions.contains(permissions.manage) }
 
 
       // The in-process door: a subscriber creates the guarded aggregate with
