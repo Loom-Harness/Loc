@@ -25,8 +25,8 @@ system NodeDataSafety {
         owner: string
         operation pay(amount: money, rate: decimal) { emit Paid { acct: id, amount: amount, rate: rate } }
       }
-      channel Payments { carries: Paid }
-      channel Asks { carries: Asked }
+      channel Payments { carries: Paid  retention: ephemeral }
+      channel Asks { carries: Asked  retention: ephemeral }
       projection Totals keyed by acct {
         acct: Account id
         paid: money
