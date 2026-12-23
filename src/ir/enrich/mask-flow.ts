@@ -32,6 +32,7 @@ import type {
   ValueObjectIR,
   WorkflowStmtIR,
 } from "../types/loom-ir.js";
+import { lineageInputs } from "../util/lineage-inputs.js";
 import { ruleParamRefs } from "../util/rule-params.js";
 import { walkExprChildren } from "../util/walk.js";
 
@@ -73,8 +74,8 @@ export interface MaskStore {
   at?: string;
   /** What the value was computed from. */
   carried: Label;
-  /** For an assignment, what its expression names whatever `exposed(…)` in it
-   *  accepts: the lineage of a `provenanced` field lists those values raw. */
+  /** For an assignment, the hidden values among its recorded inputs
+   *  (`lineageInputs`), which the lineage of a `provenanced` field lists. */
   named?: Label;
 }
 
@@ -171,8 +172,8 @@ interface Frame {
   /** Set where the label asked for is what the caller sent, which `exposed(…)`
    *  says nothing about: it accepts that a value is read. */
   callerSent?: true;
-  /** Set where `exposed(…)` hides nothing: the expression is asked what it
-   *  names, not what it answers. */
+  /** Set where `exposed(…)` hides nothing: an input of a lineage is recorded
+   *  whatever a waiver around it accepts. */
   raw?: true;
   /** Told of a labelled argument an entered rule names in its `params`. */
   echo?: (carried: Label) => void;
@@ -198,10 +199,14 @@ function store(f: Frame, to: Omit<MaskStore, "carried" | "at">, v: Flow, taken?:
   }
 }
 
-/** What an assigned expression names.  A called body's own `exposed(…)` counts:
- *  a lineage lists the assigned expression, not what a call in it read. */
-const namedIn = (e: ExprIR, f: Frame): Label =>
-  whole(flowOf(e, { ...f, raw: true, sinks: undefined, echo: undefined }));
+/** The hidden values the lineage of an assigned expression would list: those of
+ *  each recorded input, a list or part with everything inside it. */
+function namedIn(e: ExprIR, f: Frame): Label {
+  const asked: Frame = { ...f, raw: true, sinks: undefined, echo: undefined };
+  return union(
+    ...lineageInputs(e).map((x) => union(whole(flowOf(x, asked)), contentTaken(x, asked))),
+  );
+}
 
 /** The masks inside an entity handed over whole: no response serializer runs
  *  at an exit that takes one. */
@@ -1041,7 +1046,7 @@ export function callerWrites(
     sinks: {
       accept: () => {},
       store(s) {
-        if (s.field === undefined) return;
+        if (s.field === undefined || s.carried.size === 0) return;
         if (s.exit === "field") written.push({ owner: s.owner, field: s.field });
         if (s.exit !== "event") return;
         const fields = raised.get(s.owner) ?? new Map<string, Flow>();

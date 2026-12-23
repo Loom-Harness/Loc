@@ -234,8 +234,8 @@ export interface UnservedInput {
   target: string;
   /** `<Entity>.<member>` of the field it reads. */
   via: string;
-  /** `masked`: hidden from some callers, and the write accepted it with
-   *  `exposed(…)`.  `never`: an `internal` or `secret` field. */
+  /** `masked`: hidden from some callers.  `never`: an `internal` or `secret`
+   *  field. */
   hidden: "masked" | "never";
 }
 
@@ -251,10 +251,10 @@ const HIDDEN: Record<UnservedInput["hidden"], (f: FieldIR) => ExprIR | undefined
 };
 
 /** Every served `provenanced` field a body of `ctx` writes from a value its
- *  readers may not read.  Its lineage lists what the assigned expression names,
- *  value by value, and is served with the field.  `exposed(…)` accepts that the
+ *  readers may not read.  Its lineage lists what the assigned expression names
+ *  (`lineageInputs`), a list with all its parts, and is served with the field.  `exposed(…)` accepts that the
  *  computed value is seen, never those: it does not change the answer here.
- *  A masked input nothing accepts is `maskedStores`' to refuse. */
+ *  A masked value the written one carries is `maskedStores`' to refuse. */
 export function unservedLineageInputs(ctx: BoundedContextIR): UnservedInput[] {
   const out = new Map<string, UnservedInput>();
   for (const [hidden, hides] of Object.entries(HIDDEN) as [

@@ -12,6 +12,7 @@ system S {
   user { id: string  role: string }
   subdomain M {
     context C {
+      valueObject Home { rank: int }
       aggregate P has crud {
         pay: int mask unless currentUser.role == hr
         rate: int
@@ -24,7 +25,7 @@ system S {
 }`);
   return validateLoomModel(loom)
     .filter((d) => d.code?.startsWith("loom.mask-"))
-    .map((d) => (d.message.includes("not what it was computed from") ? "lineage" : d.code));
+    .map((d) => (d.message.includes("accepts only the computed value") ? "lineage" : d.code));
 }
 
 const BAND = "band: int provenanced = 0";
@@ -52,8 +53,20 @@ system S { roles { hr }  user { id: string  role: string }
   } } } }`);
     const [refusal] = validateLoomModel(loom).filter((d) => d.code === "loom.mask-flow");
     expect(refusal!.message).toContain("'P.grade' writes the provenanced field 'P.band'");
-    expect(refusal!.message).toContain("every caller would read 'P.pay' there");
-    expect(refusal!.message).toContain("a field that is not `provenanced`");
+    expect(refusal!.message).toContain("Among them is the `mask unless` field 'P.pay'");
+    expect(refusal!.message).toContain("Compute the value into a `let` first");
+  });
+
+  it("is refused for a member read off a waived record, `internal` or masked", async () => {
+    const home = (access: string) =>
+      `home: Home ${access} mask unless currentUser.role == hr\n        ${BAND}`;
+    const body = "band := exposed(home).rank";
+    expect((await found(home(""), body)).sort()).toEqual(["lineage", OPEN]);
+    expect((await found(home("internal"), body)).sort()).toEqual([
+      "lineage",
+      OPEN,
+      "loom.mask-flow",
+    ]);
   });
 
   it.each([
@@ -92,5 +105,39 @@ system S { roles { hr }  user { id: string  role: string }
     const fields = `risk: int internal = 0\n        ${BAND}`;
     const loom = await found(fields, "band := exposed(pay + risk)");
     expect(loom.sort()).toEqual(["lineage", OPEN, "loom.mask-flow"]);
+  });
+});
+
+describe("a list the lineage records whole", () => {
+  const LINES = `${BAND}
+        contains lines: Line[]
+        entity Line { no: int  contains tags: Tag[] }
+        entity Tag { n: int HIDDEN }`;
+  const parts = (hidden: string) => LINES.replace("HIDDEN", hidden);
+  const masked = parts("mask unless currentUser.role == hr");
+
+  it.each([
+    ["a sum", "band := lines.sum(l => l.no)"],
+    ["a test", "band := lines.any(l => l.no > 1) ? 1 : 2"],
+    ["a local that holds it", "let all = lines  band := all.sum(l => l.no)"],
+  ])("is refused for a masked field anywhere inside: %s", async (_, body) => {
+    expect(await found(masked, body)).toEqual(["lineage"]);
+  });
+
+  it("is refused for an `internal` field inside", async () => {
+    expect(await found(parts("internal = 0"), "band := lines.sum(l => l.no)")).toEqual([
+      "loom.mask-flow",
+    ]);
+  });
+
+  it.each([
+    ["only its length is recorded", "band := lines.count"],
+    ["the sum is computed first", "let all = lines.sum(l => l.no)  band := all"],
+  ])("is accepted when %s", async (_, body) => {
+    expect(await found(masked, body)).toEqual([]);
+  });
+
+  it("is accepted when nothing in it is hidden", async () => {
+    expect(await found(parts(""), "band := lines.sum(l => l.no)")).toEqual([]);
   });
 });
