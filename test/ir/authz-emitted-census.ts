@@ -424,17 +424,18 @@ function tsClassify(label: string): ReadKind | undefined {
       "findpage",
       "history",
       "auditrows",
-      // The `x-org-context` switch gate's admission read of the registry
-      // (boot.ts `registerOrgRegistry`): it must carry the registry's full
-      // read scope, exactly like a by-id read.
-      "canread",
+      // The org gate's admission read of the registry (`platform/orgs.store.ts`
+      // `orgReadable`): it must carry the registry's full read scope, exactly
+      // like a by-id read.
+      "orgreadable",
       // The membership lookup behind `currentUser.role`
-      // (`membershipRoleMiddleware`): the membership table read through its
-      // own read scope, like a by-id read.
-      "roleof",
-      // The partner read behind a cross-org emit (`bindPartnerLookup`): the
-      // partnership table read through its own read scope, like a by-id read.
-      "bindpartnerlookup",
+      // (`platform/memberships.store.ts` `activeRole`): the membership table
+      // read through its own read scope, like a by-id read.
+      "activerole",
+      // The partner read behind a cross-org emit (`platform/partners.store.ts`
+      // `isPartner`): the partnership table read through its own read scope,
+      // like a by-id read.
+      "ispartner",
     ].includes(l)
   )
     return "root";
@@ -1333,13 +1334,13 @@ export function classifySite(variant: VariantId, site: ReadSite, agg: AggFacts):
   return { ...site, aggregate: agg.name, kind: "unclassified", bypass: NO_BYPASS };
 }
 
-/** The switch gate's admission read (`canRead`) of a tenancy with no claim
+/** The switch gate's admission read (`orgReadable`) of a tenancy with no claim
  *  names the conjunct it drops: the registry's self-scope keys on the
  *  operating org, the value the gate is deciding, so the read passes
  *  `{ ignoring: ["tenancy"] }` and a membership admits the switch.  Read off
  *  the site's raw source line (the window has the scope call expanded). */
 function gateBypass(site: ClassifiedSite, files: ReadonlyMap<string, string>): BypassFact {
-  if (norm(site.scope) !== "canread") return site.bypass;
+  if (norm(site.scope) !== "orgreadable") return site.bypass;
   const line = files.get(site.file)?.split("\n")[site.line - 1] ?? "";
   const m = /\{\s*ignoring:\s*\[([^\]]*)\]\s*\}/.exec(line);
   if (!m) return site.bypass;
