@@ -102,6 +102,11 @@ describe("collection-op signatures", () => {
     ["a string count", `nums.take("1")`, "loom.intrinsic-arg-type"],
     ["a number as separator", `tags.join(1)`, "loom.intrinsic-arg-type"],
     ["a value that is not the element", `nums.contains("a")`, "loom.intrinsic-arg-type"],
+    [
+      "a branch that is not the element",
+      `nums.contains(1 > 0 ? 1 : "a")`,
+      "loom.intrinsic-arg-type",
+    ],
     ["a named argument", `nums.where(pred: x => x > 1)`, "loom.intrinsic-named-arg"],
   ])("refuses %s", async (_what, expr, code) => {
     expect(await codes(model(`function f(): bool { let r = ${expr} return true }`))).toContain(

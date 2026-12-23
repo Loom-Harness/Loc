@@ -20,6 +20,7 @@ import {
   isEventDecl,
   type Model,
 } from "../generated/ast.js";
+import { isAuthorsDeclaration } from "../macro-origin.js";
 import { modelContents } from "./model-contents.js";
 
 export function checkEventStreamNames(model: Model, accept: ValidationAcceptor): void {
@@ -27,8 +28,8 @@ export function checkEventStreamNames(model: Model, accept: ValidationAcceptor):
     if (!isBoundedContext(ctx)) continue;
     for (const m of ctx.members) {
       const name = (m as { name?: unknown }).name;
-      // A spliced declaration has no source text: the built-in union itself.
-      if (typeof name !== "string" || !m.$cstNode) continue;
+      // The toolchain's own splice under this name is the built-in union itself.
+      if (typeof name !== "string" || !isAuthorsDeclaration(m)) continue;
       const agg = eventStreamAggregateNamed(name, m);
       if (!agg) continue;
       accept(

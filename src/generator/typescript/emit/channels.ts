@@ -80,6 +80,9 @@ export function renderChannelsModule(
   /** The org-less (shared) events (`orglessEventNames`): their envelope names
    *  no org, so the consumer's reaction runs tenant-less. */
   orgless: ReadonlySet<string> = new Set(),
+  /** The events this deployable captures in its outbox: every channel row of
+   *  theirs is published by the relay, the ephemeral ones included. */
+  captured: ReadonlySet<string> = new Set(),
 ): string {
   const topo = topologyOf(bindings);
   const sharedCarried = carriedEvents
@@ -100,13 +103,21 @@ export function renderChannelsModule(
   for (const b of unique) {
     const target = b.retention === "ephemeral" ? ephemeralRouting : durableRouting;
     for (const ev of b.events) {
+      // A captured event publishes from its delivery rows, never inline.
+      if (b.retention === "ephemeral" && captured.has(ev)) continue;
       if (!target.has(ev)) target.set(ev, b.address);
     }
   }
   // The events this deployable can actually receive off the wire — the
   // routed set, resolved to their IRs.  Each gets a decoder; an envelope
   // naming anything else is REFUSED rather than half-built (below).
-  const routed = new Set([...ephemeralRouting.keys(), ...durableRouting.keys()]);
+  const routed = new Set(unique.flatMap((b) => b.events));
+  // Ephemeral addresses the relay publishes to: at most once there too, so a
+  // publish the broker refuses is logged and the row is done, instead of
+  // halting the relay behind an event the model chose to lose.
+  const relayedLossy = unique
+    .filter((b) => b.retention === "ephemeral" && b.events.some((ev) => captured.has(ev)))
+    .map((b) => b.address);
   const carried = carriedEvents.filter((e) => routed.has(e.name));
   // Which domain-type imports the decoders reach for.  Same walk
   // `emit/events.ts` does for the event interfaces themselves — the decoder
@@ -690,6 +701,13 @@ export function renderChannelsModule(
       "/** One wired channel binding. */",
       "export type ChannelBinding = (typeof CHANNEL_BINDINGS)[number];",
       "",
+      ...(relayedLossy.length > 0
+        ? [
+            "/** Channels the relay publishes to at most once. */",
+            `const AT_MOST_ONCE: ReadonlySet<string> = new ${jsGlobal("Set")}(${JSON.stringify(relayedLossy)});`,
+            "",
+          ]
+        : []),
       "// event type -> broker address.  Ephemeral events publish inline in the",
       "// tee; durable (`work`) events pass through to the outbox and publish on",
       "// relay drain (design §5).",
@@ -862,6 +880,20 @@ export function renderChannelsModule(
       "        try {",
       "          await transportForAddress(transports, durableAddress).publish(durableAddress, envelope);",
       "        } catch (err) {",
+      ...(relayedLossy.length > 0
+        ? [
+            "          if (AT_MOST_ONCE.has(durableAddress)) {",
+            "            baseLogger.warn({",
+            '              event: "channel_publish_failed",',
+            "              address: durableAddress,",
+            "              type: event.type,",
+            "              id: envelope.id,",
+            "              error: err instanceof Error ? err.message : String(err),",
+            "            });",
+            "            return;",
+            "          }",
+          ]
+        : []),
       "          // The relay halts its pass on this and spends no attempt.",
       "          throw new BrokerUnavailableError(err);",
       "        }",
