@@ -302,7 +302,7 @@ Elixir's operations return the updated struct rather than mutating in place, so 
 
 ### Expected failures
 
-A routed command entry point — the workflow `create` the `POST` serves, a `commandHandler`, a `queryHandler` — may declare a result that is an **expected failure**: a union with at least one `error` variant, `T or E`.  Its success variants may be an `X id`, a scalar, a payload record, an aggregate (answered as its `<Agg>Response`) or — on a create — the workflow itself (`return this`, the instance state `GET /workflows/<name>/instances/{id}` serves).  The body answers either from a tail `return` of one variant, or from the arms of its **terminal `match`**: every arm (and the `else`) ends in `return <expr>` or `notFound`.
+A routed command entry point — the workflow `create` the `POST` serves, a `commandHandler`, a `queryHandler` — may declare a result that is an **expected failure**: a union with at least one `error` variant, `T or E`.  Its success variants may be an `X id`, a scalar, a payload record, an aggregate (answered as its `<Agg>Response`) or — on a create — the workflow itself (`return this`, the instance state `GET /workflows/<name>/instances/{id}` serves).  The body answers either from a tail `return` of one success, or from the arms of its **terminal `match`**: every arm (and the `else`) ends in `return <expr>`, `fail <error>` or `notFound`.  A [`fail`](06-behavior-and-statements.md#fail--the-declared-error) may also stand earlier, in any block, where it stops the body.
 
 ```ddd
 error PaymentDeclined { available: int }
@@ -317,7 +317,7 @@ workflow Pay transactional {
       int left => { return Receipt { left: left } }
       Insufficient e => {
         let n = Note.create(text: "declined")
-        return PaymentDeclined { available: amt - e.needed }
+        fail PaymentDeclined { available: amt - e.needed }
       }
     }
   }
@@ -327,7 +327,7 @@ api BankApi has routes(of: Banking) { httpStatus PaymentDeclined -> 409 }
 
 The answer is the operation's `or E` translation: a success variant answers **200** with its tagged body (`{"type": "Receipt", "left": 70}`), an error variant answers its `httpStatus` (else the stdlib default) as `application/problem+json` with its fields beside the RFC 7807 members.  The OpenAPI document splits the union exactly as an operation's: 200 → `ReceiptOrPaymentDeclinedSuccess`, 409 → ProblemDetails or `PaymentDeclinedProblem`.
 
-**An error answer rolls the whole command back** (D-FAILURE-MODEL).  The entry point runs in ONE transaction, so the workflow must be declared `transactional`; without the keyword it is refused with `loom.workflow-implicit-transaction`: the aggregates it saved, the saga row, outbox / audit / provenance rows and the error arm's own writes (the `Note` above) are discarded, and no event is dispatched — neither the workflow's `emit`s nor the aggregates' events.  A success commits, then dispatches.
+**An error answer rolls the whole command back** (D-FAILURE-MODEL).  The block is ONE transaction, with or without `transactional`: the aggregates it saved, the saga row, outbox / audit / provenance rows and the error arm's own writes (the `Note` above) are discarded, and no event is dispatched — neither the workflow's `emit`s nor the aggregates' events.  A success commits, then dispatches.
 
 The body answers once, after the `match`: lowering keeps each arm's statements in the statement `match` and answers a value `match` over the same subject, so an arm's `return` may read the arm's binding and the lets declared before the `match`, not a `let` declared inside the arm (`loom.workflow-return-not-last#arm-local-let`; `loom.handler-return-not-last#arm-local-let` on a handler).  A union with no `error` variant stays a transport shape out of place (`loom.union-position`), and an `on(…)` reactor, an event-triggered or named create, and an `persistedAs: eventLog` workflow keep refusing a result.
 
@@ -454,7 +454,7 @@ def respond_entry(conn, {:error, {:variant, "PaymentDeclined", data}}),
 ```
 ::: end
 
-A `commandHandler` / `queryHandler` answers the same way (`commandHandler Charge(account: Account id, amt: int): Account or PaymentDeclined { … match r { int left => { return a } Insufficient e => { return PaymentDeclined { … } } } }` answers `{"type": "Account", "id": …, "owner": …, "balance": …, "version": …}` at 200), and a correlated create may answer its own instance state: `create(account: Account id, amt: int): Hold or PaymentDeclined { holdOf := account … int left => { return this } … }` answers `{"type": "Hold", "holdOf": …, "amount": …}`.  The corpus case `workflow-expected-failure` drives all of it over the wire.
+A `commandHandler` / `queryHandler` answers the same way (`commandHandler Charge(account: Account id, amt: int): Account or PaymentDeclined { … match r { int left => { return a } Insufficient e => { fail PaymentDeclined { … } } } }` answers `{"type": "Account", "id": …, "owner": …, "balance": …, "version": …}` at 200), and a correlated create may answer its own instance state: `create(account: Account id, amt: int): Hold or PaymentDeclined { holdOf := account … int left => { return this } … }` answers `{"type": "Hold", "holdOf": …, "amount": …}`.  The corpus case `workflow-expected-failure` drives all of it over the wire.
 
 ## Body vocabulary
 
@@ -764,7 +764,7 @@ switch (r) {
 
 .NET renders `_accounts.Discard(a);` in the error arm for the same reason (EF Core writes a tracked entity at the next `SaveChanges`); python writes only on a save, as node does. The `Discard` / `discard` repository method exists only for an aggregate some body drops.
 
-`loom.workflow-mutation-result-unmatched` refuses the three shapes that cannot place the save: a result no `match` reads (returning it from a workflow is not supported yet); an `else` arm that covers both a success and an error variant (give one of them arms of its own); and any other change to the same aggregate in that body — another call on it, or creating it there — since that change would be saved outside the match. An elixir deployable refuses the bound form only for a `mutating` domain service (`loom.elixir-bound-mutating-call-unsupported`), which it inlines clause by clause.
+`loom.workflow-mutation-result-unmatched` refuses the three shapes that cannot place the save: a result no `match` reads (returning it unmatched is `loom.return-error`); an `else` arm that covers both a success and an error variant (give one of them arms of its own); and any other change to the same aggregate in that body — another call on it, or creating it there — since that change would be saved outside the match. An elixir deployable refuses the bound form only for a `mutating` domain service (`loom.elixir-bound-mutating-call-unsupported`), which it inlines clause by clause.
 
 ## `function` — the private pure helper
 
@@ -1152,7 +1152,9 @@ The rules the compiler checks (`D-WORKFLOW-STEPS`):
 
 ## `transactional` & isolation
 
-A workflow body writes once, at its end: its state row, every aggregate change and its durable emits' outbox rows commit together in one short transaction, and a failure anywhere before it keeps nothing of the body's own. `transactional` holds that transaction from the body's first read instead. A workflow whose `create` answers an expected failure (`T or E`), re-checks a held row's write scope or sends a command (a `query` send commits nothing and needs none) needs that, and without the keyword is refused with `loom.workflow-implicit-transaction`. A bare `transactional` keyword wraps the body, all saves, and the workflow-event drain in one DB transaction (one EF `BeginTransactionAsync` / one Drizzle `db.transaction` / a `@Transactional` method / a session transaction). It accepts an optional SQL-92 isolation level — `readUncommitted` · `readCommitted` · `repeatableRead` · `serializable` — emitted explicitly only when supplied; bare `transactional` keeps the connection default. A `transactional` workflow that mutates nothing is `loom.transactional-no-effect` (warning); an isolation level outside the keyword is `loom.isolation-requires-transactional`.
+Every workflow block is one transaction, and no keyword asks for it: its state row, every aggregate change, the commands it sends into its own database and its durable emits' outbox rows commit together or not at all. A block without `transactional` holds no transaction while it reads: it opens one at the first command it sends, or a short one at its end when it sends none. `transactional` holds the transaction from the body's first read instead, for a check-then-act across rows. A bare `transactional` keyword wraps the body, all saves, and the workflow-event drain in one DB transaction (one EF `BeginTransactionAsync` / one Drizzle `db.transaction` / a `@Transactional` method / a session transaction). It accepts an optional SQL-92 isolation level — `readUncommitted` · `readCommitted` · `repeatableRead` · `serializable` — emitted explicitly only when supplied; bare `transactional` keeps the connection default. A `transactional` workflow that mutates nothing is `loom.transactional-no-effect` (warning); an isolation level outside the keyword is `loom.isolation-requires-transactional`.
+
+A command handler is one transaction too, and pins its level with `commandHandler Reserve(cmd: Reserve) isolation(serializable) { … }`; without it the state data source's `isolationLevel:` applies. A handler sent from a workflow runs in the block's transaction, so naming a level that transaction does not have is refused (`loom.workflow-send-isolation`). The frozen backends refuse `isolation(…)` (`clause:isolation@commandHandler`).
 
 ```ddd
 workflow transferCredit transactional(serializable) {

@@ -34,7 +34,7 @@ system WorkflowExpectedFailure {
         operation withdraw(amt: int): int or Insufficient {
           balance := balance - amt
           if balance < 0 {
-            return Insufficient { needed: 0 - balance }
+            fail Insufficient { needed: 0 - balance }
           }
           return balance
         }
@@ -44,7 +44,7 @@ system WorkflowExpectedFailure {
         funds: int
         operation deposit(amt: int): int or NegativeDeposit {
           if amt < 0 {
-            return NegativeDeposit { amount: amt }
+            fail NegativeDeposit { amount: amt }
           }
           funds := funds + amt
           return funds
@@ -62,7 +62,7 @@ system WorkflowExpectedFailure {
             int left => { return Receipt { left: left } }
             Insufficient e => {
               let n = Note.create(text: "declined")
-              return PaymentDeclined { available: amt - e.needed }
+              fail PaymentDeclined { available: amt - e.needed }
             }
           }
         }
@@ -85,7 +85,7 @@ system WorkflowExpectedFailure {
           let r = a.withdraw(amt)
           match r {
             int left => { return this }
-            Insufficient e => { return PaymentDeclined { available: amt - e.needed } }
+            Insufficient e => { fail PaymentDeclined { available: amt - e.needed } }
           }
         }
       }
@@ -95,7 +95,7 @@ system WorkflowExpectedFailure {
         let r = a.withdraw(amt)
         match r {
           int left => { return a }
-          Insufficient e => { return PaymentDeclined { available: amt - e.needed } }
+          Insufficient e => { fail PaymentDeclined { available: amt - e.needed } }
         }
       }
 
@@ -104,7 +104,7 @@ system WorkflowExpectedFailure {
         let r = w.deposit(amt)
         match r {
           int f => { return w }
-          NegativeDeposit e => { return PaymentDeclined { available: e.amount } }
+          NegativeDeposit e => { fail PaymentDeclined { available: e.amount } }
         }
       }
 
@@ -112,7 +112,7 @@ system WorkflowExpectedFailure {
         let found = Account.find(account)
         match found {
           Account x => { return x.balance - limit }
-          else => { return PaymentDeclined { available: limit } }
+          else => { fail PaymentDeclined { available: limit } }
         }
       }
     }

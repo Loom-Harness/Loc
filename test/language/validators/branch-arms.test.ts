@@ -100,11 +100,7 @@ describe("every branch is judged against the expected type", () => {
   it.each([
     ["int widening to decimal", "match { x => 1, else => 2.5 }", "decimal"],
     ["a value and null giving an optional", "match { x => s, else => null }", "string?"],
-    [
-      "variants of the declared union",
-      "match { x => s, else => Rejected { } }",
-      "string or Rejected",
-    ],
+    ["variants of the declared union", "match { x => s, else => 3 }", "string or int or Rejected"],
     ["a `??` with a default", "n ?? 0", "int"],
     ["a `?:` of one type", 'x ? s : "a"', "string"],
   ])("accepts %s", async (_, value, result) => {

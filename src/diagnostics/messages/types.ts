@@ -30,7 +30,6 @@ export const segments = [
   "operator",
   "assign",
   "let",
-  "return",
   "call",
   "lambda",
   "ternary",
@@ -336,11 +335,6 @@ export const messages = {
   // rule, one sentence, three call sites (M-T9.56).
   "loom.let-type-mismatch": (p: Record<"name" | "actual" | "declared", unknown> & Branched) =>
     `'let ${p.name}' is declared '${p.declared}' but its value is '${p.actual}'.${misfitBranch(p.branch)}`,
-  "loom.return-type-mismatch": (p: Record<"label" | "actual" | "declared", unknown> & Branched) =>
-    `${p.label} returns '${p.actual}' but is declared to return '${p.declared}'.${misfitBranch(p.branch)}`,
-  "loom.return-missing": (p: { label: unknown; declared: unknown }) =>
-    `${p.label} is declared to return '${p.declared}' but not every path ends in a \`return\`. ` +
-    `End each branch with \`return <value>\` (an \`if\` needs an \`else\` that returns too).`,
 
   // ----------------------------------------------------------------------
   // src/language/validators/types.ts

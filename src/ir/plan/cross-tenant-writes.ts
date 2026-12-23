@@ -194,6 +194,7 @@ const STMT: {
   "resource-call": () => [],
   if: () => [],
   "not-found": () => [],
+  fail: () => [],
   send: () => [],
   "with-org": () => [],
   "with-user": () => [],
