@@ -8,6 +8,7 @@ import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { buildLoomModelUnchecked } from "../_helpers/ir.js";
 
 const model = (body: string, read = "Job.all(ByCode(c)) ignoring tenantOwned") => `
+language Domain { term Job { plural: Jobs } term Org { plural: Orgs } }
 system S {
   user { id: string  tenantId: string }
   subdomain Sub {
