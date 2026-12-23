@@ -61,7 +61,7 @@ import { workflowRunPath } from "../util/workflow-command-route.js";
 import { withoutBaseReadRoutes } from "./base-reads.js";
 import { channelPlan } from "./channel-plan.js";
 import { deployableNeedsInbox } from "./consumer-inbox.js";
-import { mountedSurfaceView } from "./derived-surface.js";
+import { mountedSurfaceView, servesDerivedRoute } from "./derived-surface.js";
 import {
   addressedReadGate,
   bodyLadder,
@@ -737,6 +737,11 @@ export function entrySurface(args: EntrySurfaceArgs): EntrySurface {
 
   for (const ctx of contexts) {
     const context = ctx.name;
+    // The derived workflow, history and projection routes are mounted where the
+    // deployable serves them; a frozen backend mounts them wherever it hosts
+    // the context.
+    const mounts = (method: HttpMethod, path: string): boolean =>
+      !live || servesDerivedRoute(ctx, method, path);
     // Aggregate routes: every hosted context mounts its derived operations.
     for (const op of servedOperations(contextOperations(ctx))) {
       const agg = ctx.aggregates.find((a) => a.name === op.aggregate);
@@ -757,8 +762,9 @@ export function entrySurface(args: EntrySurfaceArgs): EntrySurface {
     for (const agg of ctx.aggregates) {
       if (agg.isAbstract) continue;
       const repo = ctx.repositories.find((r) => r.aggregateName === agg.name);
-      if (!repo?.historyFind) continue;
-      http("history", "get", `${API_BASE_PATH}/${aggregateSegment(agg.name)}/{id}/history`, {
+      const historyPath = `${API_BASE_PATH}/${aggregateSegment(agg.name)}/{id}/history`;
+      if (!repo?.historyFind || !mounts("get", historyPath)) continue;
+      http("history", "get", historyPath, {
         tenancy: tenancyOn ? classifyTenantStance(agg, sys) : "none",
         gates: repo.historyFind.requires ? [repo.historyFind.requires] : [],
         owner: { context, aggregate: agg.name },
@@ -772,7 +778,7 @@ export function entrySurface(args: EntrySurfaceArgs): EntrySurface {
       const base = `${API_BASE_PATH}/workflows/${snake(wf.name)}`;
       const runPath = `${API_BASE_PATH}${workflowRunPath(wf)}`;
       const owner = { context, workflow: wf.name };
-      if (workflowEmitsCommandRoute(wf)) {
+      if (workflowEmitsCommandRoute(wf) && mounts("post", runPath)) {
         http("workflowStart", "post", runPath, {
           tenancy: callerTenant,
           gates: workflowGates(wf.statements, ctx, "start"),
@@ -792,22 +798,11 @@ export function entrySurface(args: EntrySurfaceArgs): EntrySurface {
         const rowScopes = [workflowInstanceTarget(context, wf.name)];
         const checks = instanceLadder(wf);
         const maskPoints: MaskPoint[] = [{ kind: "workflowInstance", context, workflow: wf.name }];
-        http("workflowInstances", "get", `${base}/instances`, {
-          tenancy: callerTenant,
-          gates,
-          owner,
-          rowScopes,
-          checks,
-          maskPoints,
-        });
-        http("workflowInstance", "get", `${base}/instances/{id}`, {
-          tenancy: callerTenant,
-          gates,
-          owner,
-          rowScopes,
-          checks,
-          maskPoints,
-        });
+        const read = { tenancy: callerTenant, gates, owner, rowScopes, checks, maskPoints };
+        const listPath = `${base}/instances`;
+        const byIdPath = `${base}/instances/{id}`;
+        if (mounts("get", listPath)) http("workflowInstances", "get", listPath, read);
+        if (mounts("get", byIdPath)) http("workflowInstance", "get", byIdPath, read);
       }
     }
 
@@ -824,9 +819,9 @@ export function entrySurface(args: EntrySurfaceArgs): EntrySurface {
         maskPoints: projectionReadTargets(p, ctx, contexts).map(projectionMaskPoint),
       };
       if (isMaterializedProjection(p)) {
-        http("projectionList", "get", base, read);
-        http("projectionGet", "get", `${base}/{key}`, read);
-      } else if (isQueryTimeProjection(p)) {
+        if (mounts("get", base)) http("projectionList", "get", base, read);
+        if (mounts("get", `${base}/{key}`)) http("projectionGet", "get", `${base}/{key}`, read);
+      } else if (isQueryTimeProjection(p) && mounts("get", base)) {
         http("queryProjection", "get", base, read);
       }
     }
