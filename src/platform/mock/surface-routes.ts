@@ -88,6 +88,7 @@ import {
   routedProblemResponseLines,
 } from "../hono/shared/explicit-handlers-builder.js";
 import { emitWireSchema, zodFor, zodForResponse } from "../hono/shared/routes-builder.js";
+import { voSchemaFields } from "../hono/shared/wire-schema-decls.js";
 import {
   emitInstanceResponseSchemas,
   zodForWorkflowParam,
@@ -136,11 +137,11 @@ function scopeFor(
           `const ${ref} = z.enum([${e.values.map((v) => JSON.stringify(v)).join(", ")}]).openapi("${name}");`,
         ];
       } else if (vo) {
-        const names = new Set(vo.fields.map((f) => f.name));
+        const names = new Set(voSchemaFields(vo).map((f) => f.name));
         decl = emitWireSchema(
           `const ${ref}`,
           name,
-          vo.fields.map((f) => ({ name: f.name, base: zodFor(f.type) })),
+          voSchemaFields(vo),
           singleFieldRules(vo.invariants, names),
           names,
         );
