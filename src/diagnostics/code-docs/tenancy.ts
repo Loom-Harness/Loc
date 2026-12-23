@@ -24,6 +24,7 @@ export const anchors: Readonly<Record<string, string>> = {
   "loom.tenancy-test-org-missing": "17-auth.md#tenant-less-bodies",
   "loom.tenancy-test-org-unknown": "17-auth.md#tenant-less-bodies",
   "loom.cross-tenant-rung-ungated": "17-auth.md#row-rules-when-and-own",
+  "loom.cross-tenant-write": "17-auth.md#tenant-less-bodies",
   "loom.tenancy-root-create-ungated": "02-systems-and-topology.md#tenancy-using-registry",
   "loom.tenancy-ref-unresolvable": "02-systems-and-topology.md#reference-admission",
   "loom.shareable-no-tenancy": "17-auth.md#sharing--shareable",
@@ -62,6 +63,9 @@ export const anchors: Readonly<Record<string, string>> = {
     "10-repositories-and-queries.md#folded--keyed-by--one-event",
   "loom.tenancy-orgless-gate": "02-systems-and-topology.md#tenancy-using-registry",
   "loom.tenancy-orgless-ref": "02-systems-and-topology.md#tenancy-using-registry",
+  "loom.tenancy-workflow-mixed-hosts": "10-repositories-and-queries.md#folded--keyed-by--one-event",
+  "loom.tenancy-projection-over-scoped-workflow":
+    "10-repositories-and-queries.md#folded--keyed-by--one-event",
   "loom.tenancy-projection-over-scoped-fold":
     "10-repositories-and-queries.md#folded--keyed-by--one-event",
   "loom.tenancy-filter-bypass":

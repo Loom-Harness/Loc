@@ -89,6 +89,15 @@ describe("loom.reactor-gate-unsatisfiable (ruling D1)", () => {
     expect(hit.map((d) => d.message.includes("closeOrder.on(e: Shipped)"))).toEqual([true]);
   });
 
+  it("warns when `isSystem` stands beside a claim test it cannot satisfy", async () => {
+    // The claim is absent for the system principal, so neither conjunct order
+    // nor a negation lets it through; mentioning `isSystem` is not enough.
+    for (const gate of [`currentUser.isSystem && !${CLAIMS_GATE}`, `!${CLAIMS_GATE}`]) {
+      const { ir } = await diags(reactor(gate));
+      expect(ir.filter((d) => d.code === "loom.reactor-gate-unsatisfiable")).toHaveLength(1);
+    }
+  });
+
   it("is silent once the gate admits the system principal", async () => {
     const { ast, ir } = await diags(reactor(`currentUser.isSystem || ${CLAIMS_GATE}`));
     expect(ast).toEqual([]);
@@ -171,9 +180,9 @@ system Sweeper {
           ${
             read === "scoped" || read === "anyTenant"
               ? `let js = Job.all(ByCode("x"))${read === "anyTenant" ? " ignoring tenantOwned" : ""}
-          for j in js { j.close() }`
+          for j in js { ${read === "anyTenant" ? "with organizationContext.org = j.tenantId { j.close() }" : "j.close()"} }`
               : `let j = Job.find(ByCode("x"))${read === "findAnyTenant" ? " ignoring tenantOwned" : ""}
-          if let k = j { k.close() }`
+          if let k = j { ${read === "findAnyTenant" ? "with organizationContext.org = k.tenantId { k.close() }" : "k.close()"} }`
           }
         }
       }

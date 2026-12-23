@@ -62,7 +62,8 @@ const BACKENDS = [
   {
     name: "node",
     file: "sales-api/routes.ts",
-    guard: (): string => 'if (!(currentUser.role === "admin")) throw new ForbiddenError(',
+    guard: (): string =>
+      'if (!((!currentUser.isSystem) && (currentUser.role === "admin"))) throw new ForbiddenError(',
     read: "await orders.",
   },
   {
