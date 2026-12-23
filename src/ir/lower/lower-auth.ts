@@ -10,6 +10,7 @@ import {
   type AuthConfigValue,
   isEnvAuthValue,
 } from "../../language/generated/ast.js";
+import { menuValue } from "../../language/validators/value-menus.js";
 import { lookupPreset } from "../../util/auth-providers.js";
 import type { AuthIR, AuthValueIR, ClaimMappingIR, OidcConfigIR } from "../types/loom-ir.js";
 
@@ -50,13 +51,13 @@ export function lowerAuth(node: AuthBlock): AuthIR {
   return {
     provider: node.provider,
     oidc,
-    sessions: node.sessions ?? "cookie",
+    sessions: (menuValue(node, "sessions") ?? "cookie") as AuthIR["sessions"],
     claims,
     // The LANGUAGE DEFAULT is `denyByDefault` — an `auth { … }` block that
     // writes no `enforcement:` gets the deny-by-default posture; the opt-in
     // posture is written explicitly as `enforcement: opt`.  A system with NO
     // `auth { … }` block has no enforcement posture at all (`sys.auth` is
     // undefined).
-    enforcement: node.enforcement ?? DEFAULT_ENFORCEMENT,
+    enforcement: (menuValue(node, "enforcement") ?? DEFAULT_ENFORCEMENT) as AuthIR["enforcement"],
   };
 }
