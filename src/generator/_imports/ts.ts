@@ -123,6 +123,36 @@ export function tsLocal(name: string, construct?: string): ImportSymbol {
   return { lang: "ts", module, name };
 }
 
+/** The pseudo-module of a `tsPrivate`. */
+const PRIVATE_MODULE = "module-private";
+
+/** The name of a type the emitted module declares for itself and nothing else
+ *  imports (`type Db = …`).  The declaration and every use spell it through
+ *  this symbol, so a module that also names a model type `Db` calls its own one
+ *  `_Db`.  The marker holds it as `_Db_`, for the reason `tsLocal` gives. */
+export function tsPrivate(name: string): string {
+  return ref({ lang: "ts", module: PRIVATE_MODULE, name: `_${name}_` });
+}
+
+/** `text` with its `tsPrivate` names spelled: as written, or aside where the
+ *  module binds the name another way. */
+function spellPrivates(text: string): string {
+  if (!text.includes(PRIVATE_MODULE)) return text;
+  const { used } = resolveMarkers(text);
+  const privates = used.filter((s) => s.module === PRIVATE_MODULE);
+  const taken = new Set([
+    ...handBindings(text).keys(),
+    ...topLevelDeclarations(text),
+    ...used.filter((s) => s.module !== PRIVATE_MODULE).map(spelling),
+  ]);
+  return privates.reduce((t, s) => {
+    const name = s.name!.slice(1, -1);
+    const local = taken.has(name) ? tsClashAlias(name, taken) : name;
+    taken.add(local);
+    return t.replaceAll(ref(s), local);
+  }, text);
+}
+
 const isLocal = (s: ImportSymbol): boolean =>
   s.module === LOCAL_MODULE || s.module.startsWith(`${LOCAL_MODULE}/`);
 
@@ -504,7 +534,7 @@ const VIRTUAL_MODULE = /~@[a-z-]+(?:\/[A-Za-z0-9_$-]+)*/g;
  * imports.  Unused slots are removed.
  */
 export function finalizeTsModule(input: string, opts: FinalizeTsOptions = {}): string {
-  return splitNamedImports(resolveTsModule(declareLocals(input, opts.path), opts));
+  return splitNamedImports(resolveTsModule(spellPrivates(declareLocals(input, opts.path)), opts));
 }
 
 /** A hand-written one-line named import with several specifiers, one per

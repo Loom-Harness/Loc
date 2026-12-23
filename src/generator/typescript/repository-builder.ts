@@ -46,7 +46,7 @@ import { repoPortImportLine, repoPortName } from "./repository-port-builder.js";
 import { saveMethod } from "./repository-save-builder.js";
 import { toWireMaskedMethod, toWireMethod } from "./repository-wire-builder.js";
 import { inRowTenant } from "./row-tenant.js";
-import { T, TT } from "./ts-symbols.js";
+import { DB, T, TT, TX } from "./ts-symbols.js";
 import { tsNotFoundThrow } from "./wire-policy-ts.js";
 
 const N = DOMAIN_NAMES.ts;
@@ -202,10 +202,10 @@ export function buildRepositoryFile(
     // parameter properties — the latter is non-erasable sugar Node's
     // type stripping rejects; see docs/debugging.md
     // (the generated TypeScript must stay erasable) and emit/value-objects.ts's renderValueObject.
-    `  private readonly db: Db;`,
+    `  private readonly db: ${DB};`,
     `  private readonly events: ${TT.DomainEventDispatcher};`,
     `  constructor(`,
-    `    db: Db,`,
+    `    db: ${DB},`,
     `    events: ${TT.DomainEventDispatcher},`,
     `  ) {`,
     `    this.db = ${ownHandle(database)};`,
@@ -242,7 +242,7 @@ export function buildRepositoryFile(
   // Strip string contents so symbols mentioned only inside error messages or
   // labels don't register as references for the import narrowing below.
   const bodyScan = stripStringLiterals(renderedBody);
-  const usesTx = /:\s*Tx\b/.test(bodyScan);
+  const usesTx = renderedBody.includes(TX);
   // VO / enum imports: per-symbol. A name needs a runtime value when
   // the body uses `new <Vo>(` (value-object construction) or `<Name>.<member>`
   // (enum value access). Otherwise it's type-only.
@@ -295,8 +295,8 @@ export function buildRepositoryFile(
     `import type { DomainEventDispatcher } from "${barrel("events")}";`,
     `import { requestLog } from "${obsModule("als")}";`,
     "",
-    `type Db = ${TT.NodePgDatabase}<typeof schema>;`,
-    usesTx && `type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];`,
+    `type ${DB} = ${TT.NodePgDatabase}<typeof schema>;`,
+    usesTx && `type ${TX} = Parameters<Parameters<${DB}["transaction"]>[0]>[0];`,
     "",
     // Reified-criterion predicate functions (module-level, ahead of the class
     // that calls them).  Empty when no retrieval reifies a named criterion.
