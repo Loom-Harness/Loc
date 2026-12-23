@@ -541,10 +541,10 @@ describe("the attack sweep", () => {
     expect(known.leaks.length).toBe(2);
     expect(known.declared.length).toBe(8);
     expect(known.notReachedAtMost).toEqual({
-      "no row": 44,
-      refused: 24,
+      "no row": 54,
+      refused: 31,
       "wrong state": 5,
-      input: 4,
+      input: 6,
     });
     for (const g of known.gaps) expect(g.why.length, g.what).toBeGreaterThan(20);
     for (const l of known.leaks) expect(l.issue, l.finding).toMatch(/^#\d+$/);

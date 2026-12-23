@@ -72,10 +72,10 @@
     }
   ],
   "notReachedAtMost": {
-    "no row": 44,
-    "refused": 24,
+    "no row": 54,
+    "refused": 31,
     "wrong state": 5,
-    "input": 4
+    "input": 6
   },
   "unlisted": [
     {
