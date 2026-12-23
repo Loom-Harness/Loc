@@ -1,40 +1,33 @@
-// Load check for question 3: finishes every branch of every run at once, against
-// two replicas on :4101 and :4102 sharing one Postgres on :55432.
-//   node load.mjs <branches> <runs>      from the generated output directory
-//   KILL=<pid>   SIGKILL that replica while deliveries are queued
-//   CANCEL=1     cancel every run while its branches finish
-const [,, WIDTH="8", RUNS="25"] = process.argv; const N=+WIDTH, R=+RUNS;
-const hosts=["http://localhost:4101","http://localhost:4102"]; let k=0;
-const who=(id,role,p)=>Buffer.from(JSON.stringify({id,role,permissions:p})).toString("base64");
+// Concurrency check over HTTP. Two replicas share one Postgres.
+//   HOSTS=http://localhost:4101,http://localhost:4102 node load.mjs <branches> <runs>
+//   KILL=<pid>  SIGKILL that replica right after the last branch is finished
+//   CANCEL=1    cancel every run while its branches finish; SPREAD=<ms> spreads the cancels
+// Exits 1 when a run does not end as it should.
+const N=+(process.argv[2]??8),R=+(process.argv[3]??25);
+let hosts=(process.env.HOSTS??"http://localhost:4101,http://localhost:4102").split(",");let k=0;
 const P={designer:["automation.flowsDesign","automation.runsStart"],worker:["automation.tasksWork"]};
-async function call(m,path,body,role="designer"){const r=await fetch(hosts[k++%2]+path,{method:m,headers:{"content-type":"application/json","x-dev-claims":who(role,role,P[role])},body:body?JSON.stringify(body):undefined});const t=await r.text();if(!r.ok)throw Object.assign(new Error(`${m} ${path} ${r.status} ${t.slice(0,300)}`),{status:r.status});return t?JSON.parse(t):null}
-const f=await call("POST","/api/flows",{name:"load"+Date.now(),version:1});
-const st=(key,kind,x={})=>call("POST","/api/steps",{flow:f.id,key,kind,...x});
-const b=await st("begin","Start"),j=await st("meet","Join"),e=await st("done","End");
-const ln=(s,t)=>call("POST","/api/links",{flow:f.id,source:s.id,target:t.id,conditions:[]});
-for(let i=0;i<N;i++){const a=await st("a"+i,"Action",{action:"x"});await ln(b,a);await ln(a,j)} await ln(j,e);
-await call("POST","/api/workflows/publish_flow",{flow:f.id});
-const t0=Date.now(); const runs=await Promise.all(Array.from({length:R},()=>call("POST","/api/workflows/start_run",{flow:f.id,values:[]})));
-import pg from "./d/node_modules/pg/lib/index.js"; const db=new pg.Client("postgres://postgres:postgres@localhost:55432/d"); await db.connect();
-const q=async(s,...a)=>(await db.query(s,a)).rows; const wait=async(fn,ms)=>{const end=Date.now()+ms;while(Date.now()<end){if(await fn())return true;await new Promise(r=>setTimeout(r,200))}return false};
-const T=(await q("select table_schema s from information_schema.tables where table_name='tasks'"))[0].s;
-const ok=await wait(async()=>+(await q(`select count(*) c from ${T}.tasks t where kind='Action' and state='Waiting' and run=any($1)`,runs))[0].c===N*R,40000);
-const t1=Date.now(); console.log("all branches open:",ok,(t1-t0)+"ms");
-const tasks=await q(`select id from ${T}.tasks where kind='Action' and state='Waiting' and run=any($1) order by random()`,runs);
-if(process.env.CANCEL){
-const jobs=[...tasks.map(t=>()=>call("POST",`/api/tasks/${t.id}/finish`,{outputs:[]},"worker"))];
-const ans={};const cancels=runs.map(r=>async()=>{await new Promise(x=>setTimeout(x,200+Math.random()*2500));try{await call("POST",`/api/runs/${r}/cancel`,{});ans[r]=200}catch(e){ans[r]=e.status}});
-const fin=await Promise.allSettled([...jobs,...cancels].map(f=>f())); const c={};for(const x of fin)if(x.status!="fulfilled")c[x.reason.status]=(c[x.reason.status]??0)+1;
-await new Promise(r=>setTimeout(r,12000));
-const rows=await q(`select id,status,open from ${T}.runs where id=any($1)`,runs); const tab={};for(const r of rows){const key=`cancel answered ${ans[r.id]} -> run ${r.status}`;tab[key]=(tab[key]??0)+1}
-console.log(tab,"finish errors",c,"dead",await q(`select destination,count(*),min(last_error) from d.__outbox where dead_at is not null group by 1`).catch(e=>e.message));
-}else{
-const res=await Promise.allSettled(tasks.map(t=>call("POST",`/api/tasks/${t.id}/finish`,{outputs:[{name:"n",number:1}]},"worker")));
-console.log("finish ok",res.filter(x=>x.status=="fulfilled").length,"rejected",res.filter(x=>x.status!="fulfilled").map(x=>x.reason.message).slice(0,2));
-if(process.env.KILL){const left=(await q("select count(*) c from d.__outbox where dispatched_at is null and dead_at is null"))[0].c;process.kill(+process.env.KILL,"SIGKILL");console.log("killed one replica, deliveries still queued:",left)}
-const done=await wait(async()=>+(await q(`select count(*) c from ${T}.runs where status='Running' and id=any($1)`,runs))[0].c===0,60000);
-console.log("all ended:",done,(Date.now()-t1)+"ms",await q(`select status,open,count(*) from ${T}.runs where id=any($1) group by 1,2`,runs));
-console.log("tasks per run",await q(`select kind,min(c),max(c) from (select run,kind,count(*) c from ${T}.tasks where run=any($1) group by 1,2) x group by 1`,runs));
-console.log("dead letters",await q(`select destination,count(*) from d.__outbox where dead_at is not null group by 1`),"max attempts",(await q("select destination,max(attempts) from d.__outbox group by 1")));
-}
-await db.end();
+const who=role=>Buffer.from(JSON.stringify({id:role,role,permissions:P[role]})).toString("base64");
+async function call(m,path,body,role="designer"){const r=await fetch(hosts[k++%hosts.length]+"/api"+path,{method:m,headers:{"content-type":"application/json","x-dev-claims":who(role)},body:body?JSON.stringify(body):undefined});const t=await r.text();if(!r.ok)throw Object.assign(new Error(`${m} ${path} ${r.status} ${t.slice(0,300)}`),{status:r.status});return t?JSON.parse(t):null}
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const f=await call("POST","/flows",{name:"load"+Date.now(),version:1});
+const st=(key,kind,x={})=>call("POST","/steps",{flow:f.id,key,kind,...x}),ln=(source,target)=>call("POST","/links",{flow:f.id,source,target,conditions:[]});
+await st("begin","Start");await st("meet","Join");await st("done","End");
+for(let i=0;i<N;i++){await st("a"+i,"Action",{action:"x"});await ln("begin","a"+i);await ln("a"+i,"meet")}await ln("meet","done");
+await call("POST","/flows/publish",{flow:f.id});
+const ids=(await Promise.all(Array.from({length:R},()=>call("POST","/runs",{flow:f.id,inputs:[]})))).map(r=>r.id),mine=new Set(ids);
+async function tasks(){const out=[];for(let page=1;;page++){const r=await call("GET",`/tasks?page=${page}&pageSize=100`);out.push(...r.items);if(page>=r.totalPages)return out.filter(t=>mine.has(t.run))}}
+const until=async(fn,ms)=>{const end=Date.now()+ms;while(Date.now()<end){if(await fn())return true;await sleep(250)}return false};
+let open=[];console.log("all branches open:",await until(async()=>(open=(await tasks()).filter(t=>t.kind==="Action"&&t.state==="Waiting")).length===N*R,30000));
+open.sort(()=>Math.random()-.5);const t0=Date.now(),ans={};
+const jobs=open.map(t=>call("POST",`/tasks/${t.id}/finish`,{outputs:[{name:"n",number:1}]},"worker"));
+if(process.env.CANCEL)for(const id of ids)jobs.push((async()=>{await sleep(Math.random()*+(process.env.SPREAD??2500));try{await call("POST",`/runs/${id}/cancel`,{});ans[id]="ok"}catch(e){ans[id]=e.status}})());
+const bad=(await Promise.allSettled(jobs)).filter(x=>x.status==="rejected").map(x=>x.reason.message);
+console.log("finish calls refused:",bad.length,bad.slice(0,2));
+if(process.env.KILL){process.kill(+process.env.KILL,"SIGKILL");hosts=[hosts[0]];console.log("killed one replica after",Date.now()-t0,"ms")}
+const get=()=>Promise.all(ids.map(id=>call("GET","/runs/"+id)));let runs=[];
+const ended=await until(async()=>(runs=await get()).every(r=>r.status!=="Running"),60000);
+await sleep(1500);runs=await get();const tab={},joins={};for(const r of runs){const key=(process.env.CANCEL?`cancel answered ${ans[r.id]}, run `:"")+r.status;tab[key]=(tab[key]??0)+1}
+for(const t of await tasks())if(t.kind==="Join")joins[t.run]=(joins[t.run]??0)+1;
+console.log("all ended:",ended,Date.now()-t0,"ms",tab,"most joins in one run:",Math.max(0,...Object.values(joins)));
+const right=process.env.CANCEL?runs.every(r=>r.status===(ans[r.id]==="ok"?"Cancelled":"Completed")):runs.every(r=>r.status==="Completed"&&joins[r.id]===1);
+console.log(right&&ended?"PASS":"FAIL");process.exit(right&&ended?0:1);

@@ -1,84 +1,87 @@
 # A dynamic workflow engine as a Loom module
 
-Users draw flows at run time (steps, links, conditions, approvals, delays, joins) and the engine runs them. No upstream: the question is whether an engine like the one in AgenticOS or n8n can be an ordinary Loom module, with nothing added to the language. Loom: `main` @ `6121e7f14`. Target: node.
+Users draw flows at run time (steps, links, conditions, approvals, delays, joins) and the engine runs them. No upstream: the question is whether such an engine can be an ordinary Loom module, with nothing added to the language, and what Loom is worth against TypeScript written by hand. Loom: `main` @ `9460a6f12`. Target: node.
 
 ## Result
 
-- **Parses:** yes, 0 errors, 2 warnings (development login; an unused port result).
-- **Generates, `tsc --noEmit`:** yes, clean. 77 TypeScript files.
-- **Runs:** 8 `test e2e` scenarios pass on PGlite. One is marked `GAP:` and pins behaviour the engine should refuse (G1). Four seeded faults (join fires on the first branch, stale variable read, approver ignored, published flow editable) each fail the scenario that covers the rule.
-- **Under load:** two replicas on one Postgres 16, 25 runs of 8 branches, every branch finished at once: see question 3.
-- **Not run:** OIDC sign-in, a real outside worker (`fake-actions.ts.txt` only counts starts), the UI, other backends, a flow with hundreds of steps.
-- **Size:** 295 model lines, 200 scenario lines, 13 hand-written lines for the fake worker (comments and blanks excluded).
-- **Refusals:** F 9, E 4, W 5, M 2 (fixed by knowledge, existing gap, new gap with a workaround, misleading).
+- **Parses:** 0 errors, 1 warning (development login). **`tsc --noEmit`:** clean.
+- **Runs:** 8 `test e2e` scenarios pass. Five seeded faults (join opens on the first branch, half-met join ignored, one branch counted twice, approver ignored, stale variable read) each fail the scenario that covers the rule.
+- **Under load:** two replicas on one Postgres 16, 25 runs of 8 branches finished at once. All runs end correctly as generated, with one replica killed (`SIGKILL`), and with cancels.
+- **Size:** 313 model lines, 235 scenario lines, 13 lines for the fake worker (comments and blanks excluded).
+- **Not run:** OIDC sign-in, a real outside worker (`fake-actions.ts.txt` only counts starts), a UI, other backends, a flow with hundreds of steps.
 
-**Verdict.** Yes: the engine is a module, and the hard part, concurrency and delivery, comes from the generated code instead of the model. What the model pays for is data shape: variables are typed rows instead of free JSON, and anything a workflow loops over must be its own aggregate. G1 needs a fix or a fronting service before real use.
+**Verdict.** Yes, the engine is a module. Delivery, retry, ordering and crash recovery come from generated code. The rules, and the races between them, remain the author's job. For this module alone, hand-written TypeScript is the better fit; see the comparison.
 
-## The three questions
+## Design points worth copying
 
-**1. Can conditions that users write be evaluated over run data? Yes, for a fixed set of operators.** A condition is a value object (`variable`, `op`, `text` or `number`), and `Run.admits` is a plain function over lists. Free-form expressions typed by a user cannot be evaluated: Loom has no expression evaluator at run time, and `json` values cannot be read inside the model. Nested and/or groups were not tried; several conditions on one link mean "and", several links mean "or".
+- **One place completes a run.** `Run.leave` is sent once per done task. With nothing open, a run is complete only if it reached an end and left no join half met.
+- **Stopping a run drops its open tasks in the same transaction** (`DropOpen`). Doing it in a reaction to an event leaves a window in which work is still accepted.
+- **A join counts distinct sources**, so a loop that brings one branch twice does not open it.
+- **Long work** is started by a port call and finished by a command, because a port call is limited to ten seconds.
+- **Publishing marks first and checks after.** Every edit changes the flow's row (`edits`), so an edit and a publish cannot both succeed.
+- **The api lists its routes by hand**, so commands only the workflows send have no route. The cost: the operator routes for `DeadLetter` must be listed too, and nothing warns when they are missing.
 
-**2. Can a step take longer than the ten-second port limit? Yes.** `Dispatch` calls the port to start the work, the task stays `Waiting`, and the worker later calls `finish` with its outputs. A minute timer fails a task past its limit, and the same timer drives delays. Starting is at least once: the port call sits inside the reaction's transaction, so an adapter must honour the `idempotencyKey` it receives.
+## Against hand-written TypeScript
 
-**3. Does a join stay correct when branches finish together? Yes, by two independent layers.** The outbox delivers one run's events in order, and saves check a row version, so a clash is retried.
+An agent that had not seen this model wrote a first version in TypeScript from `SPEC.md` (Fastify, Kysely, pg) and stopped there. It is one sample, by a strong author, and the spec was written after this model, so it already answers questions that Loom had raised.
 
-| Load (25 runs × 8 branches, 2 replicas) | Outcome |
+| | Loom | TypeScript, first version |
+|---|---|---|
+| Hand-written lines | 326 | about 1,400 |
+| Acceptance scenarios | 8 of 8 | 8 of 8 |
+| Probe of gates, permissions, state and input (`probe.mjs.txt`) | 67 of 71 | 69 of 71 |
+| Step added while publishing, before the fix | **60 of 60 slipped in** | 0 of 60 |
+| Same, now | 0 of 60 | 0 of 60 |
+| Work accepted after a cancel or a reject, before the fix (`late.mjs.txt`) | **20 of 20** each | 0 of 20 each |
+| Same, now | 0 of 20 | 0 of 20 |
+| Load check, 200 finishes | 8 to 11 s | about 2 s |
+
+Loom's misses: three come from the development login, which treats an unsigned caller as a built-in user, and one is #8258. The TypeScript misses: open `/metrics`, and one that comes from the probe assuming a permission name.
+
+A reviewer who read both without running them found no defect in the TypeScript version and preferred it for this module, because an interpreter wants one lock and one transaction. For a product of many ordinary modules the reviewer preferred Loom, with engine-like cores written by hand.
+
+A second agent got only a ten-line brief and planned a first version, without code. It reached the locking, the role checks, the 409s, crash recovery and safe migrations unprompted. It left out or postponed approval time limits, loops, metrics, parked deliveries, OpenAPI, request ids and security headers. So the spec helped the TypeScript version mostly with operations, not with the core rules.
+
+## Young platform, or design?
+
+- **Fixable without changing the design:** every bug in the table below, list append, `match` on an enum, a diagnostic for a check that a concurrent change can outrun, and a retry in place of a 500 under `serializable`.
+- **By design:** reactions are asynchronous, so a rule that spans aggregates is either eventually consistent or gathered by the author into one workflow block. Conflicts are detected and retried, not queued behind a lock. A pure function over a graph in memory is not a natural shape.
+
+## Gaps and bugs
+
+| Issue | What |
 |---|---|
-| As generated | 25 completed, exactly one join each |
-| One replica killed (`SIGKILL`) with 375 deliveries queued | 25 completed, exactly one join each |
-| Every run cancelled while its branches finish | 25 cancelled, no cancel lost |
-| Control: ordering removed from the generated code | 25 completed; one delivery needed a retry |
-| Control: ordering and version check removed | **4 of 25 runs hang**, so the check can fail |
+| #5815 | A check on another aggregate (`exists` in a create gate) is outrun by a concurrent change; no diagnostic. Measured above |
+| #5904 | A list cannot be appended to a list; each task adds one batch and a variable is read from the newest |
+| #5824 | `match` has no form for an enum subject, so a new operator would fall into `else` |
+| #3380, #6275 | No `for` in an operation, nor over a list on an aggregate; steps and links are aggregates |
+| #3844 | A command cannot be marked internal; leaving out its route does it |
+| #8219 | A workflow cannot answer an aggregate; it answers the id |
+| #8217 | A resource named like a field shadows it in a criterion |
+| #8254 | A null check is not seen inside `minutes(…)` |
+| #8255 | A route written on a workflow's default path is dropped |
+| #8256 | Two replicas starting together on an empty database: one can crash |
+| #8257, #8261 | `[EnumA, EnumB].contains(x)` and `<` on two `string?` generate code that does not typecheck |
+| #8258 | A long text in a unique field answers 500 |
 
-The model holds none of this. It does hold the counting: `Run.open` counts open tasks, and at zero the run has completed or no step could follow, so a dead end or an unmeetable join fails the run instead of hanging it.
-
-## Refusals, classified
-
-| # | Kind | Diagnostic | Outcome |
-|---|---|---|---|
-| 1–4 | knowledge | `link`, `expect`, `from`, `to` as names | reserved words; renamed |
-| 5 | knowledge | `function` in a context | belongs in the aggregate or at file level |
-| 6 | knowledge | `match` as an operand of `&&` | moved into its own function |
-| 7 | knowledge | roles used in a gate | need the `roles { }` and `permissions { }` catalogues |
-| 8 | knowledge | `every: 1m` on a timer | `cron:` |
-| 9 | knowledge | list read in a scenario stops at the first page | pass `pageSize` |
-| 10 | known gap | `loom.workflow-foreach-source` over a list on an aggregate | #6275; steps and links are aggregates |
-| 11 | known gap | an operation only a workflow may call | #3844, see G1 |
-| 12 | known gap | a write gated by `exists` hangs in a `transactional` workflow on PGlite | #8111; `StartRun` and the copies are plain workflows |
-| 13 | known gap | `for` in an operation | #3380 |
-| 14 | new gap | append a list to a list | #8218, see G2 |
-| 15 | new gap | no diagnostic; a filtered read misses a row the body created | #8216, see G3 |
-| 16 | new gap | a workflow cannot answer an aggregate | #8219; answers the id |
-| 17–18 | new gap | reading inside `json`; evaluating a stored expression | typed rows and a fixed operator set; not filed, a boundary of the language and not a defect |
-| 19 | misleading | `Operator '==' cannot compare 'state' with 'TaskState'` | #8217: a resource named `state` shadowed the field |
-| 20 | misleading | the refusal in 16 lists aggregates as supported | #8219 |
-
-## Gaps
-
-- **G1. The engine's own commands are public (#3844).** `Run.begin` and `Step.awaitBranches` exist for the workflows, and the API serves them too. Any signed-in user can start a run at any step and so skip an approval, and a designer can change the branch count of a published step. The `GAP:` scenario pins both. Commands that only reactions call are safe, because they can require `currentUser.isSystem`; a workflow that a person starts runs as that person, so its helpers cannot.
-- **G2. Lists do not concatenate (#8218).** Task outputs could not be added to the run's variables, so each task adds one batch and a variable is read from the newest batch. That happens to give a history of values.
-- **G3. A workflow's filtered read misses its own new rows, silently (#8216).** Copying a flow in one workflow produced the steps and no links, with a success answer. The model copies in two calls, and a failure between them leaves a half-copied draft.
+Boundaries of the language, not filed: free-form expressions typed by users cannot be evaluated, and the inside of a `json` value cannot be read. Conditions are typed rows with a fixed set of operators; several on one link mean "and".
 
 ## Known limits of the model
 
-- A loop with no delay in it runs forever; there is no step budget.
-- A join counts arrivals, not distinct branches, so a loop that enters one branch twice can meet it early.
 - Anyone signed in may cancel any run, and there is no tenancy; the `agenticos` spike covers that ground.
-- One timer tick wakes at most 200 due tasks.
-
-## Better than writing it by hand
-
-- Retry, ordering, deduplication and crash recovery needed no line of model code.
-- Approval by a role stored in the flow is one gate: `requires currentUser.role == approver`.
-- `settle` and `advance 11m` test delays, timeouts and loops without waiting.
+- One timer tick wakes at most 500 due tasks.
+- A port call that hangs holds up the other deliveries of that replica for up to ten seconds each (from reading the generated relay, not measured).
+- A time limit ends the run through an event, so work may be accepted for a moment after it.
+- Discarding a parked engine event leaves its run open; an operator should retry it instead.
+- Two edits of one flow at the same moment: one may be refused with 409.
+- Starting work is at least once: the adapter must honour the `idempotencyKey` it receives.
 
 ## Running it
 
 ```bash
-mkdir -p /tmp/wf && cp spikes/workflow-engine/model.ddd.txt /tmp/wf/model.ddd
-node bin/cli.js scaffold /tmp/wf/model.ddd -o /tmp/wf/out
+mkdir -p /tmp/wf/out/d/adapters && cp spikes/workflow-engine/model.ddd.txt /tmp/wf/model.ddd
 cp spikes/workflow-engine/fake-actions.ts.txt /tmp/wf/out/d/adapters/fake-actions.ts
 node bin/cli.js generate system /tmp/wf/model.ddd -o /tmp/wf/out
 ```
 
-`load.mjs.txt` is the load check; its header says what it expects.
+`load.mjs.txt`, `race.mjs.txt`, `late.mjs.txt` and `probe.mjs.txt` talk plain HTTP, so they judge any implementation of `SPEC.md`.
