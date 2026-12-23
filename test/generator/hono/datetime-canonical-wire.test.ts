@@ -111,7 +111,7 @@ system R {
       }
       projection BoardEcho {
         orderRef: Order id
-        at: datetime
+        at: datetime?
         from OrderBoard select orderRef = orderRef, at = at
       }
       workflow Fulfil {
@@ -190,10 +190,11 @@ describe("node datetime wire form — raw persistence rows", () => {
       it("canonicalises a `datetime` selected off a raw-table query projection", async () => {
         const files = await generateSystemFiles(RAW_SOURCE(persistence));
         const q = files.get("d/host/query-projections.wire.ts")!;
-        // An optional column in a required field: absent stays `null`, as stored.
-        expect(q).toContain(`at: r.at == null ? (null as never) : (r.at as Date)${TRIM}`);
+        expect(q).toContain(`at: r.at == null ? null : (r.at as Date)${TRIM}`);
         // The id column is already a string and stays untouched.
-        expect(q).toMatch(/orderRef: r\.orderRef!?,/);
+        expect(q).toMatch(
+          /orderRef: (r\.orderRef == null \? noValue\("orderRef"\) : )?r\.orderRef,/,
+        );
       });
 
       it("leaves a raw `toISOString()` nowhere on any of the three surfaces", async () => {

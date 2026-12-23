@@ -69,7 +69,6 @@ import { projectionQueryParams } from "../../../ir/plan/index.js";
 import type { ReadMask } from "../../../ir/plan/mask-points.js";
 import { readCall } from "../../../ir/plan/read-signature.js";
 import { rowScopeDiscriminator } from "../../../ir/plan/row-scope.js";
-import { isFlattenedValueObject } from "../../../ir/plan/value-object-columns.js";
 import type {
   EnrichedAggregateIR,
   EnrichedBoundedContextIR,
@@ -868,6 +867,9 @@ function emitQueryProjectionRoute(
   // that yields this alias's key (the join's `on <idRef>`, rendered off `r`).
   const aliasMap = new Map<string, JoinAlias>();
   const readsModel = p.query!.sourceKind === "projection";
+  const readModelKey = readsModel
+    ? ctx.projections.find((q) => q.name === source)?.correlationField
+    : undefined;
   /** The serializer over a row read straight off a table, as the store holds it.
    *  A selected column goes out the way an instance row's does. */
   const storedRowWire = (type: string): string =>
@@ -881,15 +883,12 @@ function emitQueryProjectionRoute(
         if (!t) return `${sel.field}: ${rendered}`;
         if (column === undefined)
           return `${sel.field}: ${isInstantWireType(t) ? wireProjectionValue(rendered, t, ctx, false) : rendered}`;
-        // A read model's columns are nullable: a row folded before the field was
-        // added holds NULL in it.
-        const required = t.kind !== "optional";
-        const absentable = required && (readsModel || sel.type.kind === "optional");
-        const value = isFlattenedValueObject(t, ctx)
-          ? storedWire(column, t, !required || sel.type.kind === "optional", readsModel, ctx)
-          : absentable
-            ? orAbsent(rendered, storedWire(column, t, false, false, ctx))
-            : storedWire(column, t, !required, false, ctx);
+        // Every column of a read model but its key is nullable, whatever its
+        // field declares.
+        const optional = t.kind === "optional";
+        const nullable = readsModel && column !== readModelKey;
+        const unset = nullable ? refusal(sel.field) : undefined;
+        const value = storedWire(column, t, optional, nullable, ctx, unset);
         return `${sel.field}: ${value}`;
       }),
     );
@@ -1091,12 +1090,7 @@ function emitQueryProjectionRoute(
       // wrap sits INSIDE the guard, so `.toFixed(4)` / the canonical-instant
       // trim never run on an absent row.
       const absent = joinAbsentGuard(s.expr, aliasMap);
-      // A source row's column can be absent where the row declares it required.
-      const own =
-        s.type.kind === "optional" && t?.kind !== "optional"
-          ? orAbsent(rendered, wrapped)
-          : wrapped;
-      const value = absent ? `${absent} ? null : ${wrapped}` : own;
+      const value = absent ? `${absent} ? null : ${wrapped}` : wrapped;
       return `${s.field}: ${value}`;
     });
     // One lookup per alias per row, shared by every field that reads through it.
@@ -1145,10 +1139,9 @@ function sourceColumn(e: ExprIR): string | undefined {
   return e.kind === "ref" && e.refKind === "this-prop" ? e.name : undefined;
 }
 
-/** A value that can be absent, in a field the row declares required.  The model
- *  is accepted, so an absent value goes out as it is: `null`. */
-const orAbsent = (read: string, value: string): string =>
-  value === read ? `${read}!` : `${read} == null ? (null as never) : ${value}`;
+/** The answer to a value that is absent where the row declares `field` required. */
+const refusal = (field: string): string =>
+  `${ref(tsNamed(NODE_MODULES.wire, "noValue"))}(${JSON.stringify(field)})`;
 
 /** Whether the column a grouping key reads can hold NULL. */
 function keyIsNullable(k: GroupKeySelect): boolean {
@@ -1531,7 +1524,6 @@ function coerceGroupKey(
       ? `new Date(${expr} as string)`
       : `(${expr} as ${tsType})`;
   const coerced = groupKeyWireExpr(inner, read);
-  if (!optional && keyIsNullable(sel)) return orAbsent(expr, coerced);
   if (coerced === read) return read;
   return optional ? `${expr} == null ? null : ${coerced}` : coerced;
 }

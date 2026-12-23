@@ -47,6 +47,7 @@ const context = (body: string) => `system S {
       total: money
       lineCount: int
       customerId: Customer id
+      note: string?
       derived display: string = code
     }
     ${body}
@@ -364,5 +365,34 @@ describe("loom.ui-projection-read-unsupported — the FRAMEWORK half", () => {
       flutterRow["read:projection@body"] = supported;
     }
     expect(await codes(onFrontend("flutter"))).not.toContain("loom.ui-projection-read-unsupported");
+  });
+});
+
+describe("loom.projection-select-optional", () => {
+  const code = "loom.projection-select-optional";
+
+  it("refuses a value that can be absent in a field the row declares required", async () => {
+    expect(
+      await codes(
+        context("projection Rows { note: string  from Order as o select note = o.note }"),
+      ),
+    ).toContain(code);
+    expect(
+      await codes(
+        context(
+          "projection Rows { note: string  n: int  from Order as o group by o.note select note = o.note, n = count() }",
+        ),
+      ),
+    ).toContain(code);
+  });
+
+  it("accepts it with a fallback, behind a null test, or in an optional field", async () => {
+    for (const p of [
+      'projection Rows { note: string  from Order as o select note = o.note ?? "none" }',
+      'projection Rows { note: string  from Order as o select note = o.note != null ? o.note : "none" }',
+      "projection Rows { note: string?  from Order as o select note = o.note }",
+      "projection Rows { from Order as o select note = o.note }",
+    ])
+      expect(await codes(context(p)), p).toEqual(await codes(context("")));
   });
 });
