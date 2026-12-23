@@ -27,6 +27,7 @@ import { renderPrincipalTest } from "../../_expr/principal-term.js";
 import { QueryEmissionRefusal, refuseOutOfVocabulary } from "../../_expr/target.js";
 import { DOMAIN_NAMES } from "../../_symbols/plan.js";
 import { isReservedIdent } from "../../sql-reserved.js";
+import { columnTypeOf, filterOperand, isTextOperandColumn, mayBeNull } from "../filter-operand.js";
 import { TS_INTRINSIC_RENDERERS } from "../render-expr.js";
 import { documentWriteScopeBody, writeScopeDeniesAll } from "../repository-document-builder.js";
 import { GUID_CLAIM_RE_LITERAL, renderParamTerm } from "../repository-find-predicate.js";
@@ -343,11 +344,25 @@ function comparisonEntry(e: Extract<ExprIR, { kind: "binary" }>, acc: string): s
     if (!rawOp) throw new Error(`mikroorm: unsupported operator '${oriented.op}' in find`);
     return rawEntry({ sql, params }, `{ ${rawOp}: ${rhs} }`);
   }
-  const rhs = filterValue(oriented.value, acc);
+  const rhs = boundValue(oriented.value, filterValue(oriented.value, acc), oriented.column);
   if (oriented.op === "==") return `${col}: ${rhs}`;
   const op = FILTER_OP[oriented.op];
   if (!op) throw new Error(`mikroorm: unsupported operator '${oriented.op}' in find`);
   return `${col}: { ${op}: ${rhs} }`;
+}
+
+/** A value compared with a column, in the form the row's property takes
+ *  (`../filter-operand.ts`).  A literal is spelled as the column holds it, and
+ *  `null` / an absent optional stays null (`IS NULL`). */
+function boundValue(value: ExprIR, rendered: string, column: ExprIR): string {
+  if (value.kind === "paren") return boundValue(value.inner, rendered, column);
+  const type = columnTypeOf(column);
+  if (!type || !isTextOperandColumn(type)) return rendered;
+  if (value.kind === "literal") {
+    // A `money` / `decimal` literal is spelled as a bare number.
+    return value.lit === "null" ? rendered : JSON.stringify(value.value);
+  }
+  return filterOperand(type, rendered, mayBeNull(value));
 }
 
 function filterValue(e: ExprIR, acc: string): string {

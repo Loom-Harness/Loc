@@ -35,6 +35,7 @@ import { renderTsType } from "../render-expr.js";
 import {
   aggregateRetrievals,
   deserializeField,
+  docType,
   docTypeAlias,
   entityFromDocFn,
   entityToDocFn,
@@ -42,7 +43,7 @@ import {
 } from "../repository-document-builder.js";
 import { hydrateRootExpr } from "../repository-find-builder.js";
 import { deletesByRowVersion } from "../repository-guarded-write.js";
-import { repoPortImportLine, repoPortName } from "../repository-port-builder.js";
+import { repoPortImportSlot, repoPortRef } from "../repository-port-builder.js";
 import { projectFieldEntries } from "../repository-save-builder.js";
 import { toWireMaskedMethod, toWireMethod } from "../repository-wire-builder.js";
 import { inRowTenant } from "../row-tenant.js";
@@ -77,6 +78,7 @@ import {
   mikroClientSortEntry,
   mikroClientSortTieBreak,
   mikroFindOneOptions,
+  rowRef,
   usesRawFragment,
 } from "./mikroorm-shared.js";
 
@@ -121,14 +123,16 @@ function embeddedHydrateLocals(
     const fromDoc = `${N.stem(c.partName)}FromDoc`;
     if (c.collection)
       out.push(
-        `${indent}const ${c.name} = ((${rowVar}.${c.name} ?? []) as ${c.partName}Doc[]).map((x) => ${fromDoc}(x));`,
+        `${indent}const ${c.name} = ((${rowVar}.${c.name} ?? []) as ${docType(c.partName)}[]).map((x) => ${fromDoc}(x));`,
       );
     else if (c.optional)
       out.push(
-        `${indent}const ${c.name} = ${rowVar}.${c.name} == null ? null : ${fromDoc}(${rowVar}.${c.name} as ${c.partName}Doc);`,
+        `${indent}const ${c.name} = ${rowVar}.${c.name} == null ? null : ${fromDoc}(${rowVar}.${c.name} as ${docType(c.partName)});`,
       );
     else
-      out.push(`${indent}const ${c.name} = ${fromDoc}(${rowVar}.${c.name} as ${c.partName}Doc);`);
+      out.push(
+        `${indent}const ${c.name} = ${fromDoc}(${rowVar}.${c.name} as ${docType(c.partName)});`,
+      );
   }
   return out;
 }
@@ -142,7 +146,7 @@ export function renderMikroEmbeddedRepository(
   /** What the save checks before anything else (`attachCheckLines`). */
   attach: readonly string[] = [],
 ): string {
-  const row = rowClassOf(agg.name);
+  const row = rowRef(rowClassOf(agg.name));
   const idVar = `${TT.Ids}.${agg.name}Id`;
   const pool = ctx.aggregates;
   /** `<where>[, <options>]` — the call tail of a read. */
@@ -367,7 +371,7 @@ export function renderMikroEmbeddedRepository(
     : "";
 
   const body = lines(
-    `export class ${agg.name}Repository implements ${repoPortName(agg.name)} {`,
+    `export class ${agg.name}Repository implements ${repoPortRef(agg.name)} {`,
     `  private readonly em: ${TT.EntityManager};`,
     `  private readonly events: ${TT.DomainEventDispatcher};`,
     `  constructor(`,
@@ -483,10 +487,10 @@ export function renderMikroEmbeddedRepository(
     lines(
       "// Auto-generated.  Do not edit by hand.",
       usesDecimal && `import Decimal from "decimal.js";`,
-      repoPortImportLine(agg.name),
+      repoPortImportSlot(),
       usesPrincipal && `import { requireCurrentUser } from "${authModule("middleware")}";`,
       usesRaw && `import { raw } from "@mikro-orm/core";`,
-      `import { ${row} } from "${barrel("entities")}";`,
+      tsImportSlot(barrel("entities")),
       maskUserImport(agg, repo),
       audited && stampImportLine(agg, { update: versioned || guarded }),
       `import { ${[agg.name, ...agg.parts.map((p) => p.name)].join(", ")} } from "${aggregateModule(agg.name)}";`,

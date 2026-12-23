@@ -44,6 +44,7 @@ import { copyHatches, writeCaseSource } from "./case-source.mjs";
 import { optInTestReset, stopServer, waitForPort, waitForPortFree } from "./proc.mjs";
 import { startSidecars } from "../support/fakes/index.mjs";
 import { runFileAccessChecksOnMikroorm } from "./file-access.mjs";
+import { reportChecks, runMikroDeadLetterChecks } from "./dead-letters-mikroorm.mjs";
 import { makeCaseLoop } from "./case-loop.mjs";
 import { makeWireGate, recorderPreamble } from "./wire-differential.mjs";
 import { startMockIssuer } from "./oidc-mock.mjs";
@@ -488,6 +489,16 @@ if (!EXTERNAL_BASE && (only.length === 0 || only.includes("file-access"))) {
   if (checks.length === 0 || checks.some((c) => !c.ok)) filesFailed = 1;
 }
 
+// Reading, retrying and discarding a dead letter (dead-letters-mikroorm.mjs):
+// a row parks only after five failed attempts, which outlasts a `test e2e`
+// block's per-request settle.
+let deadLettersBad = false;
+if (!EXTERNAL_BASE && (only.length === 0 || only.includes("dead-letters"))) {
+  process.stdout.write("\n▶ dead-letters  [mikroorm]\n");
+  deadLettersBad = !reportChecks(await runMikroDeadLetterChecks(DATABASE_URL, PORT));
+}
+
 const wireBad = await wire.finish();
 
-process.exit(loop.finish(wireBad) || filesFailed);
+const failed = loop.finish(wireBad);
+process.exit(deadLettersBad || filesFailed ? 1 : failed);

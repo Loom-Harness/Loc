@@ -13,6 +13,7 @@
 import { ref } from "../../../generator/_imports/symbol.js";
 import { tsNamed } from "../../../generator/_imports/ts.js";
 import { activeMembershipSql } from "../../../generator/_persistence/membership-sql.js";
+import { rowClassOf } from "../../../generator/typescript/emit/mikroorm-entities.js";
 import { barrel } from "../../../generator/typescript/layout.js";
 import { drizzleScopeFnName } from "../../../generator/typescript/repository-find-predicate.js";
 import { T, TT } from "../../../generator/typescript/ts-symbols.js";
@@ -33,7 +34,7 @@ export function renderMembershipsStore(o: MembershipsStoreOptions): string {
   const { plan, usingMikro } = o;
   const { bind: b } = plan;
   const handle = usingMikro ? TT.EntityManager : `${TT.NodePgDatabase}<typeof ${TT.schema}>`;
-  const row = ref(tsNamed(barrel("entities"), `${plan.aggregate.name}Row`));
+  const row = ref(tsNamed(barrel("entities"), rowClassOf(plan.aggregate.name)));
   const table = `${T.schema}.${lowerFirst(plural(plan.aggregate.name))}`;
   const cutoff = `new Date(Date.now() - ${b.ttlDays * 24 * 60 * 60 * 1000})`;
   const claimed = `${plan.userField}: userId, ${plan.statusField}: ${JSON.stringify(plan.activeValue)}, ...(name === null ? {} : { ${b.nameField}: name })`;

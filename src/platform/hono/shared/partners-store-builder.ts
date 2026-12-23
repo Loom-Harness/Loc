@@ -3,6 +3,7 @@
 
 import { ref } from "../../../generator/_imports/symbol.js";
 import { tsNamed } from "../../../generator/_imports/ts.js";
+import { rowClassOf } from "../../../generator/typescript/emit/mikroorm-entities.js";
 import { barrel } from "../../../generator/typescript/layout.js";
 import { drizzleScopeFnName } from "../../../generator/typescript/repository-find-predicate.js";
 import { T, TT } from "../../../generator/typescript/ts-symbols.js";
@@ -16,7 +17,7 @@ export function renderPartnersStore(plan: PartnerLinkPlan, usingMikro: boolean):
   const { aggregate: agg } = plan;
   const table = `${T.schema}.${lowerFirst(plural(agg.name))}`;
   const found = usingMikro
-    ? `(await ${T.sqlOf}<${TT.EntityManager}>(db).fork().findOne(${ref(tsNamed(barrel("entities"), `${agg.name}Row`))}, { ${plan.tenantField}: ${T.currentEventOrigin}()?.tenant ?? "", ${plan.field}: from })) !== null`
+    ? `(await ${T.sqlOf}<${TT.EntityManager}>(db).fork().findOne(${ref(tsNamed(barrel("entities"), rowClassOf(agg.name)))}, { ${plan.tenantField}: ${T.currentEventOrigin}()?.tenant ?? "", ${plan.field}: from })) !== null`
     : `(await ${T.sqlOf}<${TT.NodePgDatabase}<typeof ${TT.schema}>>(db).select({ id: ${table}.id }).from(${table}).where(${T.and}(${T.eq}(${table}.${plan.field}, from), ${ref(tsNamed(barrel("read-scopes"), drizzleScopeFnName(agg)))}())).limit(1)).length > 0`;
   return lines(
     "// Auto-generated — the partner links.",

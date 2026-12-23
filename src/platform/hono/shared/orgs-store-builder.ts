@@ -20,6 +20,7 @@ import {
   accessRecordTableSql,
 } from "../../../generator/_persistence/access-record-sql.js";
 import { registryTableSql } from "../../../generator/_persistence/registry-table.js";
+import { rowClassOf } from "../../../generator/typescript/emit/mikroorm-entities.js";
 import { mikroFilterOption } from "../../../generator/typescript/emit/mikroorm-schema-filters.js";
 import { barrel, repositoryModule } from "../../../generator/typescript/layout.js";
 import { drizzleScopeFnName } from "../../../generator/typescript/repository-find-predicate.js";
@@ -128,7 +129,7 @@ function orgReadable(sys: SystemIR, plan: OrgAdmission, usingMikro: boolean): st
     }
     if (usingMikro) {
       const filters = plan.ignoresTenancyFilter ? withoutTenancy(sys, registry.name) : null;
-      const row = ref(tsNamed(barrel("entities"), `${registry.name}Row`));
+      const row = ref(tsNamed(barrel("entities"), rowClassOf(registry.name)));
       return `(await ${conn}.fork().findOne(${row}, { id: org }${filters ? `, { ${filters} }` : ""})) !== null`;
     }
     const table = `${T.schema}.${lowerFirst(plural(registry.name))}`;

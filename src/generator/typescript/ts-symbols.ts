@@ -13,7 +13,7 @@
 // ---------------------------------------------------------------------------
 
 import { ref } from "../_imports/symbol.js";
-import { refType, tsDefault, tsNamed, tsNamespace } from "../_imports/ts.js";
+import { refType, tsDefault, tsNamed, tsNamespace, tsPrivate } from "../_imports/ts.js";
 import {
   authModule,
   barrel,
@@ -182,3 +182,8 @@ export const TT: Readonly<Record<Name, string>> = map(refType);
 export function refsTsSymbol(text: string, name: Name): boolean {
   return text.includes(T[name]) || text.includes(TT[name]);
 }
+
+/** The database handle type, and a transaction on it, as a module that opens
+ *  its own names them. */
+export const DB = tsPrivate("Db");
+export const TX = tsPrivate("Tx");
