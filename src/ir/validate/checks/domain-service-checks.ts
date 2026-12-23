@@ -408,11 +408,13 @@ function checkInfraCallsFromAggregates(ctx: BoundedContextIR, diags: LoomDiagnos
       if (b.form === "expr") walkExprDeep(b.expr, (e) => exprs.push(e));
       else if (b.form === "stmts")
         for (const s of b.stmts) forEachStmtExpr(s, (e) => exprs.push(e));
-      const member = b.source.slice(b.source.lastIndexOf("/") + 1);
+      const member = b.member;
       const entry = b.kind === "operation" || b.kind === "create" || b.kind === "destroy";
       const where = entry
         ? `aggregate '${agg.name}' operation '${member}'`
-        : `aggregate '${agg.name}' ${b.kind} '${member}'`;
+        : member
+          ? `aggregate '${agg.name}' ${b.kind} '${member}'`
+          : `aggregate '${agg.name}' ${b.kind}`;
       const source = entry ? `${ctx.name}/${agg.name}.${member}` : b.source;
       for (const e of exprs) if (e.kind === "call") flag(where, source, e);
     },

@@ -183,6 +183,13 @@ export interface BodyOwner {
   /** Set inside an aggregate and its entity parts. */
   readonly aggregate?: AggregateIR;
   readonly workflow?: WorkflowIR;
+  /** The name of the innermost named declaration around the body (operation,
+   *  handler, derived field, …); unset where nothing below the context or
+   *  aggregate is named. */
+  readonly member?: string;
+  /** Set on an answer: the kind of the statement body it follows, both
+   *  declared by the same `decl`. */
+  readonly entry?: "command-handler" | "query-handler" | "workflow-create";
   /** The same nodes are listed again under another kind or site. */
   readonly alias: boolean;
 }
@@ -241,7 +248,8 @@ function each<T>(
 ): void {
   for (const node of nodes ?? []) {
     const n = name(node);
-    visit(slots, node, n === undefined ? at : { ...at, source: `${at.source}/${n}` }, emit);
+    const inner = n === undefined ? at : { ...at, source: `${at.source}/${n}`, member: n };
+    visit(slots, node, inner, emit);
   }
 }
 
@@ -377,7 +385,7 @@ const PART: Slots<EntityPartIR> = {
 /** `displayDerived` / `inspectDerived` may point into `derived`. */
 const pointedDerived = (a: AggregateIR, d: DerivedIR | undefined, at: Ctx, e: Emit): void => {
   if (!d) return;
-  const where = { ...at, source: `${at.source}/${d.name}` };
+  const where = { ...at, source: `${at.source}/${d.name}`, member: d.name };
   exprBody(e, where, "derived", d, "DerivedIR.expr", d.expr, a.derived.includes(d));
 };
 
@@ -456,7 +464,14 @@ const CREATE: Slots<CreateIR> = {
       stmts: c.statements,
     }),
   returnValue: (c, at, e) =>
-    exprBody(e, at, "create-answer", c, "CreateIR.returnValue", c.returnValue),
+    exprBody(
+      e,
+      { ...at, entry: "workflow-create" },
+      "create-answer",
+      c,
+      "CreateIR.returnValue",
+      c.returnValue,
+    ),
 };
 
 const ON: Slots<OnIR> = {
@@ -653,7 +668,14 @@ const COMMAND_HANDLER: Slots<CommandHandlerIR> = {
       stmts: h.statements,
     }),
   returnValue: (h, at, e) =>
-    exprBody(e, at, "handler-answer", h, "CommandHandlerIR.returnValue", h.returnValue),
+    exprBody(
+      e,
+      { ...at, entry: "command-handler" },
+      "handler-answer",
+      h,
+      "CommandHandlerIR.returnValue",
+      h.returnValue,
+    ),
 };
 
 const QUERY_HANDLER: Slots<QueryHandlerIR> = {
@@ -664,7 +686,14 @@ const QUERY_HANDLER: Slots<QueryHandlerIR> = {
       stmts: h.statements,
     }),
   returnValue: (h, at, e) =>
-    exprBody(e, at, "handler-answer", h, "QueryHandlerIR.returnValue", h.returnValue),
+    exprBody(
+      e,
+      { ...at, entry: "query-handler" },
+      "handler-answer",
+      h,
+      "QueryHandlerIR.returnValue",
+      h.returnValue,
+    ),
 };
 
 const STATE_FIELD: Slots<StateFieldIR> = {

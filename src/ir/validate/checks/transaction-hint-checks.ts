@@ -22,8 +22,8 @@
 
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { outsideCallClass, workflowTransactionBodies } from "../../plan/index.js";
-import type { BoundedContextIR, ExprIR, WorkflowStmtIR } from "../../types/loom-ir.js";
-import { eachContextBody, entryName } from "../../util/bodies.js";
+import type { BoundedContextIR, CreateIR, ExprIR, WorkflowStmtIR } from "../../types/loom-ir.js";
+import { type Body, eachContextBody, entryName } from "../../util/bodies.js";
 import { walkExprDeep, walkWorkflowStmtExprsDeep } from "../../util/walk.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 
@@ -51,14 +51,13 @@ function effectCalls(statements: readonly WorkflowStmtIR[], answer?: ExprIR): st
 }
 
 export function validateTransactionHints(ctx: BoundedContextIR, diags: LoomDiagnostic[]): void {
-  const commands = new Map<string, Entry>();
-  const queries = new Map<string, Entry>();
-  // A workflow `create`'s returned value, found by the statements it follows.
-  const createAnswers = new Map<readonly WorkflowStmtIR[], ExprIR>();
-  const createStatements = new Map<object, readonly WorkflowStmtIR[]>();
-  const into = (entries: Map<string, Entry>, name: string): Entry => {
-    const entry = entries.get(name) ?? { statements: [] };
-    entries.set(name, entry);
+  // Keyed by the declaring node, which a statement body and its answer share.
+  const commands = new Map<object, Entry & { name: string }>();
+  const queries = new Map<object, Entry & { name: string }>();
+  const createAnswers = new Map<CreateIR, ExprIR>();
+  const into = (entries: Map<object, Entry & { name: string }>, b: Body) => {
+    const entry = entries.get(b.decl) ?? { name: entryName(b), statements: [] };
+    entries.set(b.decl, entry);
     return entry;
   };
   // Which workflow statements run in a transaction is the plan's decision
@@ -67,20 +66,16 @@ export function validateTransactionHints(ctx: BoundedContextIR, diags: LoomDiagn
   // an entry point to name.
   eachContextBody(ctx, {}, (b) => {
     if (b.kind === "command-handler" && b.form === "workflow") {
-      into(commands, entryName(b)).statements = b.stmts;
+      into(commands, b).statements = b.stmts;
     } else if (b.kind === "query-handler" && b.form === "workflow") {
-      into(queries, entryName(b)).statements = b.stmts;
+      into(queries, b).statements = b.stmts;
     } else if (b.kind === "handler-answer" && b.form === "expr") {
-      const entries = b.site.startsWith("Query") ? queries : commands;
-      into(entries, entryName(b)).answer = b.expr;
-    } else if (b.kind === "workflow-create" && b.form === "workflow") {
-      createStatements.set(b.decl, b.stmts);
+      into(b.entry === "query-handler" ? queries : commands, b).answer = b.expr;
     } else if (b.kind === "create-answer" && b.form === "expr") {
-      const statements = createStatements.get(b.decl);
-      if (statements) createAnswers.set(statements, b.expr);
+      createAnswers.set(b.decl, b.expr);
     }
   });
-  for (const [name, h] of commands) {
+  for (const { name, ...h } of commands.values()) {
     for (const call of effectCalls(h.statements, h.answer)) {
       diags.push({
         severity: "warning",
@@ -93,7 +88,7 @@ export function validateTransactionHints(ctx: BoundedContextIR, diags: LoomDiagn
       });
     }
   }
-  for (const [name, h] of queries) {
+  for (const { name, ...h } of queries.values()) {
     for (const call of effectCalls(h.statements, h.answer)) {
       diags.push({
         severity: "error",
@@ -106,7 +101,10 @@ export function validateTransactionHints(ctx: BoundedContextIR, diags: LoomDiagn
   for (const wf of ctx.workflows) {
     for (const body of workflowTransactionBodies(wf)) {
       const where = `workflow '${wf.name}' ${body.label}`;
-      for (const call of effectCalls(body.statements, createAnswers.get(body.statements))) {
+      for (const call of effectCalls(
+        body.statements,
+        body.create && createAnswers.get(body.create),
+      )) {
         diags.push({
           severity: "warning",
           code: "loom.effect-in-transaction",

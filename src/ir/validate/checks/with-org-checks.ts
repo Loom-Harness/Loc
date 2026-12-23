@@ -84,8 +84,7 @@ function checkOperation(
   sys: SystemIR,
   diags: LoomDiagnostic[],
 ): void {
-  // The member's name, the last segment of the body's path.
-  const name = b.source.slice(b.source.lastIndexOf("/") + 1);
+  const name = b.member;
   const declOrigin = (b.decl as { origin?: AggregateIR["origin"] }).origin;
   const blocks = new Map<ExprIR, DomainEmit[]>();
   for (const root of statements) {
