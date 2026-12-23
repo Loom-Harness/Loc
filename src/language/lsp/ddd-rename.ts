@@ -15,9 +15,11 @@ import {
   TextEdit,
   type WorkspaceEdit,
 } from "vscode-languageserver";
+import { composedFor } from "../composed-roots.js";
 import { qualifiedNameOf } from "../ddd-scope.js";
-import { isTargetable } from "../generated/ast.js";
+import { isTargetable, type Model } from "../generated/ast.js";
 import { collectMemberUsages, isRenameableMember, memberDeclAt } from "./member-refs.js";
+import { collectNameSites, declarationAt } from "./name-refs.js";
 
 // ---------------------------------------------------------------------------
 // DddRenameProvider — cross-reference renames (aggregate / value-object /
@@ -47,12 +49,47 @@ export class DddRenameProvider extends DefaultRenameProvider {
     params: RenameParams,
   ): Promise<WorkspaceEdit | undefined> {
     const target = this.targetAt(document, params.position);
-    const edit =
-      target && isRenameableMember(target)
-        ? this.renameMember(document, target, params.newName)
-        : await super.rename(document, params);
-    if (!target) return edit;
-    return this.renameDottedReferences(edit ?? { changes: {} }, target, params.newName);
+    if (!target) return super.rename(document, params);
+    // Langium renames what stands under the cursor, so hand it the
+    // declaration's own name: the cursor may sit on a use.
+    const declName = this.nameProvider.getNameNode(target);
+    const atDeclaration =
+      declName && AstUtils.getDocument(target) === document
+        ? { ...params, position: declName.range.start }
+        : params;
+    const base = isRenameableMember(target)
+      ? this.renameMember(document, target, params.newName)
+      : await super.rename(document, atDeclaration);
+    const edit = this.renameDottedReferences(
+      this.renameNameSites(base ?? { changes: {} }, document, target, params.newName),
+      target,
+      params.newName,
+    );
+    return edit;
+  }
+
+  /** The documents of the project `document` belongs to. */
+  private projectDocuments(document: LangiumDocument): LangiumDocument[] {
+    const root = document.parseResult.value as Model;
+    return [document, ...composedFor(root).map((m) => AstUtils.getDocument(m))];
+  }
+
+  /** Adds the sites the cross-reference index cannot see (`name-refs.ts`). */
+  private renameNameSites(
+    edit: WorkspaceEdit,
+    document: LangiumDocument,
+    target: AstNode,
+    newName: string,
+  ): WorkspaceEdit {
+    const changes = edit.changes ?? {};
+    for (const doc of this.projectDocuments(document)) {
+      const sites = collectNameSites(doc.parseResult.value, target, newName);
+      if (sites.length === 0) continue;
+      const uri = doc.textDocument.uri;
+      const mine = sites.map((s) => TextEdit.replace(s.cst.range, s.newText));
+      changes[uri] = dedupeEdits([...(changes[uri] ?? []), ...mine]);
+    }
+    return { ...edit, changes };
   }
 
   /** Rewrites, in every dotted reference to `target` or to a declaration
@@ -130,7 +167,7 @@ export class DddRenameProvider extends DefaultRenameProvider {
     if (!leaf) return undefined;
     const declared = this.references.findDeclarations(leaf)[0];
     if (declared && declared.$type !== "MemberSuffix") return declared;
-    return memberDeclAt(leaf);
+    return memberDeclAt(leaf) ?? declarationAt(document.parseResult.value, leaf.offset, leaf.text);
   }
 }
 
