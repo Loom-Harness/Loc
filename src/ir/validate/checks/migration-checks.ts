@@ -3,6 +3,7 @@ import { contextHosts } from "../../plan/migration-chains.js";
 import { type ProjectionFillProblem, resolveProjectionFill } from "../../plan/projection-fill.js";
 import type { AggregateIR, EnrichedLoomModel, ExprIR, TypeIR } from "../../types/loom-ir.js";
 import { allContexts } from "../../types/loom-ir.js";
+import { contextDatabase } from "../../util/databases.js";
 import { sqlRenderableExpr, sqlTemporalArith } from "../../util/sql-renderable-expr.js";
 import { resolveTableStepTarget } from "../../util/table-step-target.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
@@ -448,6 +449,10 @@ function isUuidLiteral(e: ExprIR): boolean {
 //   - `loom.migration-move-across-databases` — a move between two contexts
 //     hosted by different deployables: each deployable migrates its own
 //     database, so the target's database never held the source's tables.
+//   - `loom.migration-move-across-deployable-databases` — a move between two
+//     contexts of one deployable whose state lives in two of its databases:
+//     a move is a schema change inside one database, so it has nothing to
+//     move there; the safe path is to add, copy, and drop later.
 // ---------------------------------------------------------------------------
 
 export function validateTableSteps(loom: EnrichedLoomModel, diags: LoomDiagnostic[]): void {
@@ -506,7 +511,28 @@ export function validateTableSteps(loom: EnrichedLoomModel, diags: LoomDiagnosti
       // A source context the model no longer declares (or no backend hosts)
       // leaves nothing to compare: the builder finds its tables in whichever
       // chain still records them.
-      if (toHost === undefined || fromHost === undefined || toHost === fromHost) continue;
+      if (toHost === undefined || fromHost === undefined) continue;
+      if (toHost === fromHost) {
+        const host = sys.deployables.find((d) => d.name === toHost);
+        const fromDb = host && contextDatabase(sys, host, step.fromContext);
+        const toDb = host && contextDatabase(sys, host, r.target.ctx.name);
+        if (fromDb === undefined || toDb === undefined || fromDb.name === toDb.name) continue;
+        diags.push({
+          severity: "error",
+          code: "loom.migration-move-across-deployable-databases",
+          message: diagMessage("loom.migration-move-across-deployable-databases", {
+            step: shown,
+            from: step.fromContext,
+            fromDb: fromDb.name,
+            to: r.target.ctx.name,
+            toDb: toDb.name,
+            deployable: toHost,
+          }),
+          source,
+          origin: step.origin,
+        });
+        continue;
+      }
       diags.push({
         severity: "error",
         code: "loom.migration-move-across-databases",

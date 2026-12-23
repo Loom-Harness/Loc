@@ -1,40 +1,5 @@
-import { observersOf } from "../plan/observers.js";
-import type {
-  ActionIR,
-  AggregateIR,
-  BoundedContextIR,
-  ComponentIR,
-  CriterionIR,
-  DerivedIR,
-  DomainServiceIR,
-  EntityPartIR,
-  ExprIR,
-  FieldIR,
-  FindIR,
-  FunctionIR,
-  InvariantIR,
-  LoomModel,
-  MenuMetaIR,
-  OperationIR,
-  PageIR,
-  ParamIR,
-  PortIR,
-  ProjectionIR,
-  ProjectionQueryIR,
-  RepositoryIR,
-  RetrievalIR,
-  SeedIR,
-  StateFieldIR,
-  StoreIR,
-  SystemIR,
-  TestIR,
-  TestStmtIR,
-  UiIR,
-  ValueObjectIR,
-  WireField,
-  WorkflowIR,
-} from "../types/loom-ir.js";
-import { aggregateArg } from "../types/loom-ir.js";
+import type { BoundedContextIR, ExprIR, LoomModel, UiIR } from "../types/loom-ir.js";
+import { allContextBodies, allModelBodies, allUiBodies, type Body } from "./bodies.js";
 import { walkExprDeep, walkStmtExprsDeep, walkWorkflowStmtExprsDeep } from "./walk.js";
 
 // ---------------------------------------------------------------------------
@@ -74,8 +39,12 @@ import { walkExprDeep, walkStmtExprsDeep, walkWorkflowStmtExprsDeep } from "./wa
 // depending on which disambiguation rule it guessed — and mis-visiting
 // silently is the exact failure class this module exists to remove.
 //
-// SO WHAT STOPS *THIS* FROM BEING PARTIAL?  `SITES` below names every census
-// site this module handles, and `test/ir/model-exprs-completeness.test.ts`
+// The walk over declarations is `bodies.ts` — the list of every body — and this
+// module is its expression-level reading.
+//
+// SO WHAT STOPS *THIS* FROM BEING PARTIAL?  The list's tables are required by
+// type to name every body slot.  `SITES` below also names every census site,
+// and `test/ir/model-exprs-completeness.test.ts`
 // asserts it equals the census computed independently from `loom-ir.ts`'s own
 // declarations (`test/_helpers/expr-sites.ts`).  Add an expression-bearing
 // field to the IR and that gate fails until this module acknowledges it.  Two
@@ -334,381 +303,58 @@ export const SITES = {
 } as const;
 
 // ---------------------------------------------------------------------------
-// The walk.  One function per owner; each states its sites in the order they
-// appear in `SITES.visited`, so the two stay legibly in step.
+// The reading: every expression under each body, deep.
 // ---------------------------------------------------------------------------
 
-/** Hand one root expression (and everything under it) to the visitor. */
-const expr = (e: ExprIR | undefined, source: string, site: string, v: ExprVisitor): void =>
-  walkExprDeep(e, (x) => v({ expr: x, source, site, ui: false }));
-
-/** Hand every expression under a statement list to the visitor.  Generic over
- *  the statement family so each caller supplies its own already-typed list and
- *  the `walk.ts` walker that belongs to it — the three families (`StmtIR`,
- *  `WorkflowStmtIR`, and the test-statement union) share this shape and nothing
- *  else, and inference ties the two arguments together without an `any`. */
-function stmts<S>(
-  list: readonly S[] | undefined,
-  source: string,
-  site: string,
-  v: ExprVisitor,
-  walker: (s: S, visit: (e: ExprIR) => void) => void,
-): void {
-  for (const s of list ?? []) walker(s, (x) => v({ expr: x, source, site, ui: false }));
-}
-
-function visitParams(
-  ps: readonly ParamIR[] | undefined,
-  src: string,
-  site: string,
-  v: ExprVisitor,
-) {
-  for (const p of ps ?? []) expr(p.default, `${src}/${p.name}`, "ParamIR.default", v);
-  void site;
-}
-
-function visitFields(fs: readonly FieldIR[] | undefined, src: string, v: ExprVisitor) {
-  for (const f of fs ?? []) {
-    expr(f.default, `${src}/${f.name}`, "FieldIR.default", v);
-    expr(f.maskUnless, `${src}/${f.name}`, "FieldIR.maskUnless", v);
-  }
-}
-
-function visitWireShape(ws: readonly WireField[] | undefined, src: string, v: ExprVisitor) {
-  for (const w of ws ?? []) expr(w.maskUnless, `${src}/${w.name}`, "WireField.maskUnless", v);
-}
-
-function visitDerived(ds: readonly DerivedIR[] | undefined, src: string, v: ExprVisitor) {
-  for (const d of ds ?? []) expr(d.expr, `${src}/${d.name}`, "DerivedIR.expr", v);
-}
-
-function visitInvariants(is: readonly InvariantIR[] | undefined, src: string, v: ExprVisitor) {
-  for (const i of is ?? []) {
-    expr(i.expr, src, "InvariantIR.expr", v);
-    expr(i.guard, src, "InvariantIR.guard", v);
-  }
-}
-
-function visitFunctions(fs: readonly FunctionIR[] | undefined, src: string, v: ExprVisitor) {
-  for (const f of fs ?? []) {
-    const s = `${src}/${f.name}`;
-    visitParams(f.params, s, "FunctionIR.params", v);
-    if ("expr" in f.body) expr(f.body.expr, s, "FunctionBodyIR.expr", v);
-    else stmts(f.body.stmts, s, "FunctionBodyIR.stmts", v, walkStmtExprsDeep);
-  }
-}
-
-function visitStateFields(ss: readonly StateFieldIR[] | undefined, src: string, v: ExprVisitor) {
-  for (const s of ss ?? []) expr(s.init, `${src}/${s.name}`, "StateFieldIR.init", v);
-}
-
-function visitActions(as: readonly ActionIR[] | undefined, src: string, v: ExprVisitor) {
-  for (const a of as ?? []) {
-    const s = `${src}/${a.name}`;
-    visitParams(a.params, s, "ActionIR.params", v);
-    stmts(a.body, s, "ActionIR.body", v, walkStmtExprsDeep);
-  }
-}
-
-function visitTests(ts: readonly TestIR[] | undefined, src: string, v: ExprVisitor) {
-  for (const t of ts ?? [])
-    visitTestStmts(t.statements, `${src}/${t.name}`, "TestIR.statements", v);
-}
-
-/** `TestStmtIR` is `StmtIR | expect | expect-throws` — the two assertion arms
- *  are NOT `StmtIR`, so `walkStmtExprsDeep` alone would silently drop them.
- *  `walk.ts` has no TestStmt walker to delegate to; this is the seam. */
-function visitTestStmts(
-  list: readonly TestStmtIR[] | undefined,
-  src: string,
-  site: string,
-  v: ExprVisitor,
-): void {
-  for (const s of list ?? []) {
-    if (s.kind === "expect" || s.kind === "expect-throws") {
-      expr(s.expr, src, "TestStmtIR.expr", v);
-      continue;
-    }
-    // A principal switch carries literal claims, no expression.
-    if (s.kind === "principal" || s.kind === "org-context") continue;
-    walkStmtExprsDeep(s, (x) => v({ expr: x, source: src, site, ui: false }));
-  }
-}
-
-function visitOperation(op: OperationIR, src: string, v: ExprVisitor) {
-  const s = `${src}/${op.name}`;
-  visitParams(op.params, s, "OperationIR.params", v);
-  stmts(op.statements, s, "OperationIR.statements", v, walkStmtExprsDeep);
-  expr(op.when, s, "OperationIR.when", v);
-}
-
-function visitFind(f: FindIR, src: string, v: ExprVisitor) {
-  const s = `${src}/${f.name}`;
-  visitParams(f.params, s, "FindIR.params", v);
-  expr(f.requires, s, "FindIR.requires", v);
-  expr(f.filter, s, "FindIR.filter", v);
-  for (const a of f.criterionRef?.args ?? []) expr(a, s, "FindIR.criterionRef", v);
-}
-
-function visitRepository(r: RepositoryIR, src: string, v: ExprVisitor) {
-  const s = `${src}/${r.name}`;
-  for (const f of r.finds) visitFind(f, s, v);
-  if (r.historyFind) visitFind(r.historyFind, s, v);
-}
-
-function visitPart(p: EntityPartIR, src: string, v: ExprVisitor) {
-  const s = `${src}/${p.name}`;
-  visitFields(p.fields, s, v);
-  visitDerived(p.derived, s, v);
-  visitInvariants(p.invariants, s, v);
-  visitFunctions(p.functions, s, v);
-}
-
-function visitValueObject(vo: ValueObjectIR, src: string, v: ExprVisitor) {
-  const s = `${src}/${vo.name}`;
-  visitFields(vo.fields, s, v);
-  visitDerived(vo.derived, s, v);
-  visitInvariants(vo.invariants, s, v);
-  visitFunctions(vo.functions, s, v);
-  visitTests(vo.tests, s, v);
-}
-
-function visitAggregate(a: AggregateIR, src: string, v: ExprVisitor) {
-  const s = `${src}/${a.name}`;
-  visitFields(a.fields, s, v);
-  visitDerived(a.derived, s, v);
-  if (a.displayDerived) visitDerived([a.displayDerived], s, v);
-  if (a.inspectDerived) visitDerived([a.inspectDerived], s, v);
-  visitInvariants(a.invariants, s, v);
-  visitFunctions(a.functions, s, v);
-  visitTests(a.tests, s, v);
-  for (const op of a.operations) visitOperation(op, s, v);
-  for (const op of a.creates ?? []) visitOperation(op, s, v);
-  for (const op of a.destroys ?? []) visitOperation(op, s, v);
-  for (const ap of a.appliers ?? []) {
-    stmts(ap.statements, `${s}/apply(${ap.event})`, "ApplyIR.statements", v, walkStmtExprsDeep);
-  }
-  for (const f of a.contextFilters ?? []) expr(f, s, "AggregateIR.contextFilters", v);
-  for (const r of a.contextFilterRefs ?? []) {
-    for (const arg of r?.args ?? []) expr(arg, s, "AggregateIR.contextFilterRefs", v);
-  }
-  expr(a.writeScopeFilter, s, "AggregateIR.writeScopeFilter", v);
-  expr(a.tenancyFloor, s, "AggregateIR.tenancyFloor", v);
-  for (const st of a.contextStamps ?? []) {
-    for (const as of st.assignments) {
-      expr(as.value, `${s}/stamp(${st.event})`, "ContextStampAssignmentIR.value", v);
-    }
-  }
-  for (const p of a.savePreconditions ?? []) {
-    expr(p.predicate, `${s}/precondition(${p.event})`, "SavePreconditionIR.predicate", v);
-  }
-  for (const o of observersOf(a)) {
-    const os = `${s}/observe(${o.events.join(",")})`;
-    expr(o.guard, os, "ObserverIR.guard", v);
-    stmts(o.body, os, "ObserverIR.body", v, walkStmtExprsDeep);
-  }
-  for (const p of a.parts) visitPart(p, s, v);
-}
-
-function visitWorkflow(w: WorkflowIR, src: string, v: ExprVisitor) {
-  const s = `${src}/${w.name}`;
-  visitParams(w.params, s, "WorkflowIR.params", v);
-  stmts(w.statements, s, "WorkflowIR.statements", v, walkWorkflowStmtExprsDeep);
-  visitFields(w.stateFields, s, v);
-  visitWireShape(w.instanceWireShape, s, v);
-  expr(w.instanceReadGate, s, "WorkflowIR.instanceReadGate", v);
-  visitFunctions(w.functions, s, v);
-  for (const c of w.creates) {
-    const cs = `${s}/create(${c.name ?? ""})`;
-    visitParams(c.params, cs, "CreateIR.params", v);
-    expr(c.correlation, cs, "CreateIR.correlation", v);
-    stmts(c.statements, cs, "CreateIR.statements", v, walkWorkflowStmtExprsDeep);
-    expr(c.returnValue, cs, "CreateIR.returnValue", v);
-  }
-  for (const o of w.subscriptions ?? []) {
-    const os = `${s}/on(${o.event})`;
-    expr(o.correlation, os, "OnIR.correlation", v);
-    stmts(o.statements, os, "OnIR.statements", v, walkWorkflowStmtExprsDeep);
-  }
-  for (const ap of w.appliers ?? []) {
-    stmts(ap.statements, `${s}/apply(${ap.event})`, "ApplyIR.statements", v, walkStmtExprsDeep);
-  }
-}
-
-function visitProjectionQuery(q: ProjectionQueryIR, src: string, v: ExprVisitor) {
-  expr(q.filter, src, "ProjectionQueryIR.filter", v);
-  expr(q.requires, src, "ProjectionQueryIR.requires", v);
-  for (const a of q.criterionRef?.args ?? []) expr(a, src, "ProjectionQueryIR.criterionRef", v);
-  for (const g of q.groupBy ?? []) expr(g, src, "ProjectionQueryIR.groupBy", v);
-  for (const j of q.joins) expr(j.idRef, `${src}/${j.alias}`, "ProjectionJoinIR.idRef", v);
-  for (const sel of q.selects ?? []) {
-    expr(sel.expr, `${src}/${sel.field}`, "ProjectionQueryIR.selects", v);
-    expr(aggregateArg(sel.aggregate), `${src}/${sel.field}`, "ProjectionAggregateIR.arg", v);
-  }
-}
-
-function visitProjection(p: ProjectionIR, src: string, v: ExprVisitor) {
-  const s = `${src}/${p.name}`;
-  visitParams(p.params, s, "ProjectionIR.params", v);
-  visitFields(p.stateFields, s, v);
-  visitWireShape(p.wireShape, s, v);
-  if (p.query) visitProjectionQuery(p.query, s, v);
-  for (const h of p.handlers) {
-    const hs = `${s}/on(${h.event})`;
-    expr(h.correlation, hs, "ProjectionOnIR.correlation", v);
-    stmts(h.statements, hs, "ProjectionOnIR.statements", v, walkStmtExprsDeep);
-  }
-}
-
-function visitCriterion(c: CriterionIR, src: string, v: ExprVisitor) {
-  const s = `${src}/${c.name}`;
-  visitParams(c.params, s, "CriterionIR.params", v);
-  expr(c.body, s, "CriterionIR.body", v);
-}
-
-function visitRetrieval(r: RetrievalIR, src: string, v: ExprVisitor) {
-  const s = `${src}/${r.name}`;
-  visitParams(r.params, s, "RetrievalIR.params", v);
-  expr(r.where, s, "RetrievalIR.where", v);
-  for (const a of r.criterionRef?.args ?? []) expr(a, s, "RetrievalIR.criterionRef", v);
-}
-
-function visitDomainService(d: DomainServiceIR, src: string, v: ExprVisitor) {
-  const s = `${src}/${d.name}`;
-  for (const op of d.operations) {
-    const os = `${s}/${op.name}`;
-    visitParams(op.params, os, "DomainServiceOperationIR.params", v);
-    stmts(op.body, os, "DomainServiceOperationIR.body", v, walkStmtExprsDeep);
-  }
-  visitTests(d.tests, s, v);
-}
-
-function visitPort(p: PortIR, src: string, v: ExprVisitor) {
-  const s = `${src}/${p.name}`;
-  for (const op of p.operations)
-    visitParams(op.params, `${s}/${op.name}`, "PortOperationIR.params", v);
-}
-
-function visitSeed(sd: SeedIR, src: string, v: ExprVisitor) {
-  for (const row of sd.rows) {
-    for (const f of row.fields) {
-      expr(f.value, `${src}/${sd.dataset}/${row.aggregate}/${f.name}`, "SeedRowIR.fields", v);
+/** Hand every expression a body holds, sub-expressions included, to `visit`,
+ *  with the census site it sits on. */
+function forEachBodyExpr(body: Body, visit: (e: ExprIR, site: string) => void): void {
+  const at = (e: ExprIR): void => visit(e, body.site);
+  switch (body.form) {
+    case "expr":
+      walkExprDeep(body.expr, at);
+      return;
+    case "stmts":
+      for (const s of body.stmts) walkStmtExprsDeep(s, at);
+      return;
+    case "workflow":
+      for (const s of body.stmts) walkWorkflowStmtExprsDeep(s, at);
+      return;
+    case "test":
+      // `TestStmtIR` is `StmtIR` plus the assertion and identity arms, which
+      // `walk.ts` has no walker for.  An assertion's expression is its own
+      // census site; a principal or org switch carries literals only.
+      for (const s of body.stmts) {
+        if (s.kind === "expect" || s.kind === "expect-throws") {
+          walkExprDeep(s.expr, (e) => visit(e, "TestStmtIR.expr"));
+        } else if (s.kind !== "principal" && s.kind !== "org-context") {
+          walkStmtExprsDeep(s, at);
+        }
+      }
+      return;
+    default: {
+      const _exhaustive: never = body;
+      void _exhaustive;
     }
   }
 }
 
-function visitMenuMeta(m: MenuMetaIR | undefined, src: string, v: ExprVisitor) {
-  for (const e of m?.entries ?? []) expr(e.value, `${src}/${e.name}`, "MenuMetaIR.entries", v);
+const exprsOf =
+  (visit: ExprVisitor) =>
+  (body: Body): void =>
+    forEachBodyExpr(body, (expr, site) => visit({ expr, source: body.source, site, ui: body.ui }));
+
+/** {@link forEachModelExpr} narrowed to one bounded context — every
+ *  expression a context holds (aggregates, workflows, finds, handlers, …),
+ *  deep.  For per-context facts such as "does this context read the operating
+ *  scope" (`src/ir/util/org-context.ts`). */
+export function forEachContextExpr(ctx: BoundedContextIR, visit: ExprVisitor): void {
+  allContextBodies(ctx, exprsOf(visit));
 }
 
-function visitPage(p: PageIR, src: string, v: ExprVisitor) {
-  const s = `${src}/${p.name}`;
-  visitParams(p.params, s, "PageIR.params", v);
-  expr(p.title, s, "PageIR.title", v);
-  expr(p.requires, s, "PageIR.requires", v);
-  visitStateFields(p.state, s, v);
-  visitDerived(p.derived, s, v);
-  visitActions(p.actions, s, v);
-  expr(p.body, s, "PageIR.body", v);
-  visitMenuMeta(p.menuMeta, s, v);
-}
-
-function visitComponent(c: ComponentIR, src: string, v: ExprVisitor) {
-  const s = `${src}/${c.name}`;
-  visitParams(c.params, s, "ComponentIR.params", v);
-  visitStateFields(c.state, s, v);
-  visitDerived(c.derived, s, v);
-  visitActions(c.actions, s, v);
-  expr(c.body, s, "ComponentIR.body", v);
-}
-
-function visitStore(st: StoreIR, src: string, v: ExprVisitor) {
-  const s = `${src}/${st.name}`;
-  visitStateFields(st.state, s, v);
-  visitActions(st.actions, s, v);
-}
-
-/** Re-tag every visit below as UI-side.  Wrapping at the entry point keeps the
- *  flag out of ~30 walk signatures — the alternative is threading a boolean
- *  through every helper, where one missed hand-off is a silently mis-tagged
- *  expression. */
-const asUi =
-  (v: ExprVisitor): ExprVisitor =>
-  (x) =>
-    v({ ...x, ui: true });
-
-function visitUi(u: UiIR, src: string, outer: ExprVisitor) {
-  const v = asUi(outer);
-  const s = `${src}/${u.name}`;
-  for (const p of u.pages) visitPage(p, s, v);
-  for (const c of u.components) visitComponent(c, s, v);
-  for (const st of u.stores) visitStore(st, s, v);
-  for (const f of u.frames ?? []) expr(f.markup, `${s}/frame`, "FrameIR.markup", v);
-  for (const f of u.subframes ?? []) expr(f.markup, `${s}/subframe`, "SubframeIR.markup", v);
-  for (const f of u.functions ?? [])
-    visitParams(f.params, `${s}/${f.name}`, "UiFunctionIR.params", v);
-  for (const n of u.notifications ?? []) {
-    for (const t of n.toasts) expr(t, `${s}/${n.contextName}`, "UiNotificationIR.toasts", v);
-  }
-}
-
-function visitContext(c: BoundedContextIR, v: ExprVisitor) {
-  const s = c.name;
-  for (const a of c.aggregates) visitAggregate(a, s, v);
-  for (const vo of c.valueObjects) visitValueObject(vo, s, v);
-  for (const e of c.events) visitFields(e.fields, `${s}/${e.name}`, v);
-  for (const p of c.payloads) visitFields(p.fields, `${s}/${p.name}`, v);
-  for (const r of c.repositories) visitRepository(r, s, v);
-  for (const w of c.workflows) visitWorkflow(w, s, v);
-  for (const p of c.projections) visitProjection(p, s, v);
-  for (const cr of c.criteria) visitCriterion(cr, s, v);
-  for (const r of c.retrievals) visitRetrieval(r, s, v);
-  for (const d of c.domainServices) visitDomainService(d, s, v);
-  for (const p of c.ports) visitPort(p, s, v);
-  for (const sd of c.seeds) visitSeed(sd, s, v);
-  for (const g of c.policyReadGates ?? []) {
-    expr(g.gate, `${s}/policy/${g.aggregate}`, "PolicyReadGateIR.gate", v);
-  }
-  for (const g of c.policyWriteGates ?? []) {
-    expr(g.gate, `${s}/policy/${g.aggregate}`, "PolicyWriteGateIR.gate", v);
-  }
-  for (const l of c.policyReadLevels ?? []) {
-    expr(l.when, `${s}/policy/${l.aggregate}`, "PolicyReadLevelIR.when", v);
-    expr(l.where, `${s}/policy/${l.aggregate}`, "PolicyReadLevelIR.where", v);
-  }
-  for (const l of c.policyWriteLevels ?? []) {
-    expr(l.when, `${s}/policy/${l.aggregate}`, "PolicyWriteLevelIR.when", v);
-    expr(l.where, `${s}/policy/${l.aggregate}`, "PolicyWriteLevelIR.where", v);
-  }
-  for (const r of c.policyRowRules ?? []) {
-    expr(r.where, `${s}/policy/${r.aggregate}`, "PolicyRowRuleIR.where", v);
-  }
-  for (const g of c.policyShareGates ?? []) {
-    expr(g.when, `${s}/policy/${g.aggregate}`, "PolicyShareGateIR.when", v);
-  }
-  visitTests(c.tests, s, v);
-  for (const h of c.commandHandlers ?? []) {
-    const hs = `${s}/${h.name}`;
-    visitParams(h.params, hs, "CommandHandlerIR.params", v);
-    stmts(h.statements, hs, "CommandHandlerIR.statements", v, walkWorkflowStmtExprsDeep);
-    expr(h.returnValue, hs, "CommandHandlerIR.returnValue", v);
-  }
-  for (const h of c.queryHandlers ?? []) {
-    const hs = `${s}/${h.name}`;
-    visitParams(h.params, hs, "QueryHandlerIR.params", v);
-    stmts(h.statements, hs, "QueryHandlerIR.statements", v, walkWorkflowStmtExprsDeep);
-    expr(h.returnValue, hs, "QueryHandlerIR.returnValue", v);
-  }
-}
-
-function visitSystem(sys: SystemIR, v: ExprVisitor) {
-  const s = sys.name;
-  for (const sub of sys.subdomains) for (const c of sub.contexts) visitContext(c, v);
-  for (const u of sys.uis) visitUi(u, s, v);
-  if (sys.user) visitFields(sys.user.fields, `${s}/user`, v);
-  for (const t of sys.e2eTests) {
-    visitTestStmts(t.statements, `${s}/${t.name}`, "TestE2EIR.statements", v);
-  }
+/** Every expression a ui holds (pages, components, stores, frames, …), deep. */
+export function forEachUiExpr(ui: UiIR, visit: ExprVisitor): void {
+  allUiBodies(ui, exprsOf(visit));
 }
 
 /**
@@ -717,35 +363,9 @@ function visitSystem(sys: SystemIR, v: ExprVisitor) {
  *
  * Takes the plain `LoomModel` rather than the enriched brand on purpose: the
  * enumeration is a structural walk, and every consumer (the verifier, the
- * cross-cutting proofs, the checks that will drop their own partial loops)
- * wants it available at both stages of the pipeline.
+ * cross-cutting proofs, the checks) wants it available at both stages of the
+ * pipeline.
  */
-/** {@link forEachModelExpr} narrowed to one bounded context — every
- *  expression a context holds (aggregates, workflows, finds, handlers, …),
- *  deep.  For per-context facts such as "does this context read the operating
- *  scope" (`src/ir/util/org-context.ts`). */
-export function forEachContextExpr(ctx: BoundedContextIR, visit: ExprVisitor): void {
-  visitContext(ctx, visit);
-}
-
-/** Every expression a ui holds (pages, components, stores, frames, …), deep. */
-export function forEachUiExpr(ui: UiIR, visit: ExprVisitor): void {
-  visitUi(ui, ui.name, visit);
-}
-
 export function forEachModelExpr(model: LoomModel, visit: ExprVisitor): void {
-  for (const sys of model.systems) visitSystem(sys, visit);
-  for (const c of model.contexts) visitContext(c, visit);
-  for (const vo of model.rootValueObjects) visitValueObject(vo, "(root)", visit);
-  for (const p of model.rootPayloads) visitFields(p.fields, `(root)/${p.name}`, visit);
-  for (const c of model.components) visitComponent(c, "(root)", asUi(visit));
-  for (const b of model.backfillIntents ?? []) {
-    expr(b.value, `${b.context}/${b.aggregate}/${b.field}`, "BackfillIntentIR.value", visit);
-  }
-  for (const f of model.projectionFillIntents ?? []) {
-    if (!f.fill) continue;
-    const at = `migration/${f.migration}/${f.projection}`;
-    if (f.fill.filter) expr(f.fill.filter, at, "ProjectionFillIntentIR.filter", visit);
-    for (const s of f.fill.selects) expr(s.value, at, "ProjectionFillIntentIR.value", visit);
-  }
+  allModelBodies(model, exprsOf(visit));
 }
