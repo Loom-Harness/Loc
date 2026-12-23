@@ -38,6 +38,7 @@ import {
   type BoundedContext,
   type Capability,
   type Create as CreateDecl,
+  type Deployable,
   type EventDecl,
   isAggregate,
   isApi,
@@ -68,6 +69,7 @@ import {
   type Ui,
 } from "../language/generated/ast.js";
 import { lowerLanguage } from "../language/language-terms.js";
+import { servedByLiveTargets } from "../platform/reads-through-apis.js";
 import { CAPABILITIES_TAG, FILTER_ORIGIN_TAG } from "../util/capability-tag.js";
 import { setDeclaredPlurals, snake } from "../util/naming.js";
 import { PLANNED_MACRO_NAMES } from "../util/planned-builtin-names.js";
@@ -78,7 +80,14 @@ import {
 } from "../util/principal.js";
 import { ROW_VERSION_COLUMN, ROW_VERSION_FIELD } from "../util/row-version.js";
 import { readArgBool, readArgInt, readArgRef, readArgRefs, readArgString } from "./api/_read.js";
-import type { MacroDefinition, OriginToken, ParamSpec, ParamType, RefKinds } from "./api/define.js";
+import type {
+  MacroDefinition,
+  MacroFacts,
+  OriginToken,
+  ParamSpec,
+  ParamType,
+  RefKinds,
+} from "./api/define.js";
 import {
   _withOrigin,
   emitStmt,
@@ -245,6 +254,9 @@ interface Inventory {
    *  such context gets the scaffold's contract records spliced (see
    *  `spliceImplicitApiContracts`). */
   servedContexts: Set<string>;
+  /** Every deployable, and each ui's own `framework:`, by name. */
+  deployables: Map<string, Deployable>;
+  uiFrameworks: Map<string, string | undefined>;
   /** The hosts this pass has already expanded.  A sibling a macro emits is
    *  expanded when it is spliced, and the first sweep's live AST stream then
    *  reaches it again; expanding it twice would apply its capabilities twice. */
@@ -267,6 +279,8 @@ function buildInventory(model: Model, shared?: LangiumSharedServices): Inventory
     Api: new Map(),
     Capability: new Map(),
     servedContexts: new Set(),
+    deployables: new Map(),
+    uiFrameworks: new Map(),
     expanded: new WeakSet(),
     tenancyEntries: new Map(),
   };
@@ -289,7 +303,9 @@ function buildInventory(model: Model, shared?: LangiumSharedServices): Inventory
       else if (node.$type === "RoleDecl") inv.Role.set(named.name, node);
       else if (node.$type === "Api") inv.Api.set(named.name, node);
       else if (isCapability(node)) inv.Capability.set(named.name, node);
+      if (isUi(node)) inv.uiFrameworks.set(named.name, node.framework);
       if (isDeployable(node)) {
+        inv.deployables.set(named.name, node);
         for (const ref of node.contextRefs) inv.servedContexts.add(ref.$refText);
       }
     }
@@ -1049,13 +1065,7 @@ function expandOneCall(
         error: (code, message) =>
           recordDiagnostic(doc, { severity: "error", code, message, node: call, property: "name" }),
         sibling: markSibling,
-        facts: {
-          tenancyRegistry: inv.tenancyRegistry,
-          userIdType: inv.userIdType,
-          userFields: inv.userFields,
-          partnership: boundBy(inv, "partnership"),
-          membership: boundBy(inv, "membership"),
-        },
+        facts: factsOf(inv),
       }),
     );
   } catch (err) {
@@ -1814,6 +1824,45 @@ export function collectUnresolvedMacroRefs(
     });
   });
   _macroDepsByDoc.set(AstUtils.getDocument(model), { unresolved, providers });
+}
+
+function factsOf(inv: Inventory): MacroFacts {
+  return {
+    tenancyRegistry: inv.tenancyRegistry,
+    userIdType: inv.userIdType,
+    userFields: inv.userFields,
+    partnership: boundBy(inv, "partnership"),
+    membership: boundBy(inv, "membership"),
+    servedLive: (context) => servedLive(inv, context),
+  };
+}
+
+/** The facts an expansion over `model` hands its macros, for a caller that
+ *  re-runs one (`unfold`). */
+export function macroFacts(model: Model): MacroFacts {
+  return factsOf(buildInventory(model));
+}
+
+/** `servedByLiveTargets` over the declared deployables: the ones that list
+ *  `context`, and every ui they mount or that targets one of them. */
+function servedLive(inv: Inventory, context: string): boolean {
+  const all = [...inv.deployables.values()];
+  const hosts = all.filter((d) => d.contextRefs.some((r) => r.$refText === context));
+  const uiNames = (d: Deployable): string[] =>
+    [d.uiCompose?.ref, d.uiSugar?.ref, ...d.hosts].flatMap((r) => (r ? [r.$refText] : []));
+  const readers = all.filter(
+    (d) => hosts.includes(d) || hosts.some((h) => h.name === d.targets?.$refText),
+  );
+  return servedByLiveTargets({
+    backends: hosts.map((d) => d.platform ?? ""),
+    uis: readers.flatMap((d) =>
+      uiNames(d).map((ui) => ({
+        platform: d.platform ?? "",
+        framework: inv.uiFrameworks.get(ui),
+        design: d.design,
+      })),
+    ),
+  });
 }
 
 /** The aggregate the tenancy block's `<kind> using` entry binds, when one does. */

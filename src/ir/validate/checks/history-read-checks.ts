@@ -10,6 +10,8 @@
 //
 //   loom.history-read-placement — the read stands outside a queryHandler
 //       `let`.
+//   loom.history-read-unpaged   — a handler answers a whole trail where live
+//       targets alone serve it.
 //   loom.history-not-audited    — the aggregate keeps no trail: it has no
 //       audited command, or its response record leaves no field to diff.
 //   loom.instance-read-placement — `W.instances()` / `W.instance(k)` outside a
@@ -23,10 +25,13 @@
 // ---------------------------------------------------------------------------
 
 import { diagMessage } from "../../../diagnostics/messages.js";
+import { backendPlatformNames } from "../../../platform/metadata.js";
+import { servedByLiveTargets } from "../../../platform/reads-through-apis.js";
 import { pagedReturn } from "../../stdlib/generics.js";
 import type {
   BoundedContextIR,
   ProjectionIR,
+  SystemIR,
   TypeIR,
   WorkflowStmtIR,
 } from "../../types/loom-ir.js";
@@ -39,6 +44,7 @@ import { forEachContextExpr } from "../../util/model-exprs.js";
 import { projectionReadShape } from "../../util/projection-read.js";
 import { walkWorkflowStmtsDeep } from "../../util/walk.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
+import { mountedUis } from "./ui-framework-checks.js";
 
 /** The primitives a query string carries as one scalar — the set the derived
  *  projection route checks. */
@@ -89,6 +95,46 @@ function projectionReadMisfit(
   if (shape === "one" && !s.single) return "it answers one row; read it with `get()`";
   if (shape === "many" && s.single) return "it answers rows; read them with `all()`";
   return undefined;
+}
+
+/** `loom.history-read-unpaged`: a queryHandler that answers a whole audit trail
+ *  in a context live targets alone serve.  A trail grows with every command, so
+ *  it is read a page at a time; a frozen backend or ui keeps the list it was
+ *  frozen with (`servedByLiveTargets`, which the `handlers` macro asks too). */
+export function validateUnpagedHistoryReads(sys: SystemIR, diags: LoomDiagnostic[]): void {
+  for (const ctx of sys.subdomains.flatMap((s) => s.contexts)) {
+    const lists = (ctx.queryHandlers ?? []).filter(
+      (h) =>
+        h.returnType?.kind === "array" &&
+        h.returnType.element.kind === "primitive" &&
+        h.returnType.element.name === "AuditEntry",
+    );
+    if (lists.length === 0) continue;
+    const hosts = sys.deployables.filter((d) => d.contextNames.includes(ctx.name));
+    const backends = hosts.filter((d) => backendPlatformNames().includes(d.platform));
+    const readers = sys.deployables.filter(
+      (d) => backends.includes(d) || backends.some((b) => b.name === d.targetName),
+    );
+    const live = servedByLiveTargets({
+      backends: backends.map((d) => d.platform),
+      uis: readers.flatMap((d) =>
+        mountedUis(sys, d).map(({ ui }) => ({
+          platform: d.platform,
+          framework: ui.framework,
+          design: d.design,
+        })),
+      ),
+    });
+    if (!live) continue;
+    for (const h of lists)
+      diags.push({
+        severity: "error",
+        code: "loom.history-read-unpaged",
+        message: diagMessage("loom.history-read-unpaged", { handler: h.name }),
+        source: `${ctx.name}/${h.name}`,
+        origin: ctx.origin,
+      });
+  }
 }
 
 export function validateHistoryReads(ctx: BoundedContextIR, diags: LoomDiagnostic[]): void {

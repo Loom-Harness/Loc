@@ -180,6 +180,9 @@ export interface MacroFacts {
   /** The membership aggregate (the membership macro's host): one person's membership of
    *  one org, with its `<H>Status` status enum. */
   membership?: string;
+  /** Whether live targets alone host and read the context of this name
+   *  (`servedByLiveTargets`), so its scaffolded reads take the live shape. */
+  servedLive?: (context: string) => boolean;
 }
 
 /** A macro registered with the compiler.  Stdlib ships these

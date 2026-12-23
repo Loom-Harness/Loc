@@ -125,7 +125,7 @@ export default defineMacro({
     "Emits a commandHandler/queryHandler for every operation, create, find, and " +
     "get-by-id read of every aggregate in the context (load/construct via the " +
     "aggregate's repository or factory, then the op-call / find / return).",
-  expand({ target, error }) {
+  expand({ target, error, facts }) {
     const ctx = target as BoundedContext;
     // A name an authored declaration holds is never taken over silently: the
     // scaffold refuses it, leaves that declaration its name and emits nothing
@@ -195,7 +195,11 @@ export default defineMacro({
       queryHandler(
         historyHandlerName(agg.name),
         [param(QUERY, namedType(queryRecordName(historyHandlerName(agg.name))))],
-        primType("AuditEntry", { array: true }),
+        // A page of the trail; the whole of it for a frozen backend or ui, which
+        // reads the list it was frozen with.
+        (facts?.servedLive?.(ctx.name) ?? true)
+          ? primType("AuditEntry", { paged: true })
+          : primType("AuditEntry", { array: true }),
         [
           letStmt(
             "h",

@@ -702,20 +702,62 @@ export function scaffoldDetails(agg: Aggregate, opts: { apiHandle?: string } = {
   return callExpr("Stack", scaffoldDetailsParts(agg, opts));
 }
 
+/** Whether the Detail page of `agg`, reading through `api`, gets its history a
+ *  page at a time: through the `Get<Agg>History` route `has handlers` writes,
+ *  in a context live targets alone serve. */
+export function historyPages(
+  agg: Aggregate,
+  api: string | undefined,
+  servedLive: ((context: string) => boolean) | undefined,
+): boolean {
+  const ctx = agg.$container as BoundedContext | undefined;
+  return (
+    api !== undefined &&
+    ctx !== undefined &&
+    aggregateServesHistory(agg) &&
+    headerCalls(ctx.header).some((c) => c.name === "handlers") &&
+    (servedLive?.(ctx.name) ?? true)
+  );
+}
+
 /** The history read: the api's route to the context's `Get<Agg>History` handler when the page
  *  reads through an api that routes one (`SalesApi.getOrderHistory(id: id)`), else the
  *  aggregate's own `history(id)`. */
-function historyRead(agg: Aggregate, queryRoot: () => Expression, api?: string): Expression {
+function historyRead(
+  agg: Aggregate,
+  queryRoot: () => Expression,
+  api?: string,
+  paged = false,
+): Expression {
   // `has handlers` writes `Get<Agg>History` for every aggregate that serves history.
   const ctx = agg.$container as BoundedContext | undefined;
   if (api && ctx && headerCalls(ctx.header).some((c) => c.name === "handlers")) {
     return memberAccess(nameRefExpr(api), camelId(opHandler(historyHandlerName(agg.name))), {
       call: true,
-      namedArgs: [{ name: "id", value: nameRefExpr("id") }],
+      namedArgs: [
+        { name: "id", value: nameRefExpr("id") },
+        ...(paged
+          ? [
+              { name: "page", value: nameRefExpr(HISTORY_PAGE.state) },
+              { name: "pageSize", value: intLit(HISTORY_PAGE_SIZE) },
+            ]
+          : []),
+      ],
     });
   }
   return memberAccess(queryRoot(), AUDIT_HISTORY_FIND, { call: true, args: [nameRefExpr("id")] });
 }
+
+/** The state field and actions of a Detail page whose History section pages
+ *  (`scaffoldHistorySection`). */
+export const HISTORY_PAGE = {
+  state: "historyPage",
+  back: "historyBack",
+  next: "historyNext",
+} as const;
+
+/** How many entries a page of the History section shows. */
+const HISTORY_PAGE_SIZE = 20;
 
 /** The Detail page's History section — a framed `Timeline` over the derived
  *  `history(id)` read (docs/audit.md).
@@ -730,12 +772,51 @@ function scaffoldHistorySection(
   agg: Aggregate,
   queryRoot: () => Expression,
   api?: string,
+  /** The read answers a page of the trail (`AuditEntry paged`), so the section
+   *  shows one page at a time. */
+  paged = false,
 ): Expression {
   const slug = routeSegmentFor(agg.name);
   const timeline = callExpr("Timeline", [
-    { name: "of", value: nameRefExpr("entries") },
+    {
+      name: "of",
+      value: paged ? memberAccess(nameRefExpr("entries"), "items") : nameRefExpr("entries"),
+    },
     { name: "testid", value: stringLit(`${slug}-detail-history-timeline`) },
   ]);
+  const page = (): Expression => nameRefExpr(HISTORY_PAGE.state);
+  const step = (label: string, action: string, disabled: Expression, id: string): Expression =>
+    callExpr("Button", [
+      { value: stringLit(label) },
+      { name: "onClick", value: nameRefExpr(action) },
+      { name: "disabled", value: disabled },
+      { name: "testid", value: stringLit(`${slug}-detail-history-${id}`) },
+    ]);
+  const shown = paged
+    ? callExpr("Stack", [
+        { value: timeline },
+        {
+          value: callExpr("Group", [
+            {
+              value: step(
+                "Previous",
+                HISTORY_PAGE.back,
+                binaryExpr(page(), "<=", intLit(1)),
+                "previous",
+              ),
+            },
+            {
+              value: step(
+                "Next",
+                HISTORY_PAGE.next,
+                binaryExpr(page(), ">=", memberAccess(nameRefExpr("entries"), "totalPages")),
+                "next",
+              ),
+            },
+          ]),
+        },
+      ])
+    : timeline;
   return callExpr("Card", [
     {
       value: callExpr("Stack", [
@@ -749,8 +830,9 @@ function scaffoldHistorySection(
           value: callExpr("QueryView", [
             {
               name: "of",
-              value: historyRead(agg, queryRoot, api),
+              value: historyRead(agg, queryRoot, api, paged),
             },
+            ...(paged ? [{ name: "paged", value: boolLit(true) }] : []),
             { name: "loading", value: callExpr("Skeleton", [{ name: "count", value: intLit(3) }]) },
             {
               name: "error",
@@ -763,7 +845,7 @@ function scaffoldHistorySection(
                 { name: "color", value: stringLit("yellow") },
               ]),
             },
-            { name: "data", value: lambda("entries", timeline) },
+            { name: "data", value: lambda("entries", shown) },
           ]),
         },
       ]),
@@ -787,6 +869,9 @@ export function scaffoldDetailsParts(
     /** Offer the hard delete.  Set for a ui on the reference pair only: a
      *  frozen target takes no new rendering. */
     withDelete?: boolean;
+    /** The api's history route answers a page (`historyPages`): the History
+     *  section reads one page and steps through them. */
+    pagedHistory?: boolean;
   } = {},
 ): Array<{ name?: string; value: Expression }> {
   const slug = routeSegmentFor(agg.name);
@@ -874,7 +959,7 @@ export function scaffoldDetailsParts(
     // non-audited aggregate's Detail page stays byte-identical — there is no
     // `history()` on its api client to call.
     ...(aggregateServesHistory(agg)
-      ? [{ value: scaffoldHistorySection(agg, queryRoot, opts.api) }]
+      ? [{ value: scaffoldHistorySection(agg, queryRoot, opts.api, opts.pagedHistory) }]
       : []),
   ];
 }

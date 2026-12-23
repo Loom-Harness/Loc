@@ -2793,6 +2793,15 @@ system S {
       let t = Thing.get(tid)
       t.rename("x")
     }`),
+  "loom.history-read-unpaged": repoOnly(`    aggregate Thing has crud {
+      name: string
+      operation rename(n: string) audited { name := n }
+    }
+    queryHandler ThingTrail(tid: Thing id): AuditEntry[] {
+      let h = Thing.history(tid)
+      return h
+    }
+   `),
   // Two contexts one deployable hosts, each declaring an `Order` aggregate.
   "loom.hosted-type-name-collision": `
 system S {

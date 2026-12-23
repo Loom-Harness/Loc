@@ -9,8 +9,15 @@
 import { API_BASE_PATH } from "../../util/api-base.js";
 import { camelId, opHandler } from "../../util/openapi-ids.js";
 import { type RoutedHandler, resolveRoute } from "../plan/route-handler.js";
-import type { BoundedContextIR, RouteIR, TypeIR } from "../types/loom-ir.js";
-import { type RoutedParamSource, routedParamBindings } from "./routed-handler.js";
+import type {
+  BoundedContextIR,
+  CommandHandlerIR,
+  QueryHandlerIR,
+  RouteIR,
+  TypeIR,
+} from "../types/loom-ir.js";
+import { pagedRowRead } from "./paged-run.js";
+import { type RoutedParamSource, routedPagedRun, routedParamBindings } from "./routed-handler.js";
 
 /** One slot a route parses from the request. */
 export interface RouteOperationParam {
@@ -42,6 +49,26 @@ export interface ResolvedRouteOperation {
   readonly routed: RoutedHandler;
 }
 
+/** The query controls a paged handler's route reads beside its own parameters:
+ *  the page window, and the order of a run (one row's records page oldest
+ *  first).  All optional, as the route defaults them. */
+function pageControls(
+  h: CommandHandlerIR | QueryHandlerIR,
+): { name: string; type: TypeIR; location: "query"; wire: string }[] {
+  if (!routedPagedRun(h)) return [];
+  const control = (name: string, of: "int" | "string") => ({
+    name,
+    type: { kind: "optional", inner: { kind: "primitive", name: of } } as TypeIR,
+    location: "query" as const,
+    wire: name,
+  });
+  return [
+    control("page", "int"),
+    control("pageSize", "int"),
+    ...(pagedRowRead(h) ? [] : [control("sort", "string"), control("dir", "string")]),
+  ];
+}
+
 /** The routes among `routes` that reach a handler in `contexts`, one per
  *  operation id (the first route of a name is the operation). */
 export function resolvedRouteOperations(
@@ -66,7 +93,10 @@ export function resolvedRouteOperations(
         id,
         method: route.method.toUpperCase(),
         path: `${API_BASE_PATH}${route.path}`,
-        params,
+        params: [
+          ...params,
+          ...pageControls(h).filter((c) => !params.some((p) => p.name === c.name)),
+        ],
         ...(h.returnType ? { responseType: h.returnType } : {}),
       },
     });

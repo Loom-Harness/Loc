@@ -39,6 +39,20 @@ describe("loom.audit-entry-position", () => {
     expect(await messages(SRC(true))).toEqual([]);
   });
 
+  it("refuses the list where live targets alone serve it, naming the page as the fix", async () => {
+    const unpaged = async (src: string) =>
+      (await validate(src)).diagnostics.filter((d) => d.code === "loom.history-read-unpaged");
+    const found = await unpaged(SRC(true));
+    expect(found).toHaveLength(1);
+    expect(found[0]!.message).toContain("Declare it `: AuditEntry paged`");
+    // A frozen backend, or a frozen ui over a live one, reads the list.
+    expect(await unpaged(SRC(true).replace("platform: node", "platform: python"))).toEqual([]);
+    const frozenUi = `ui Web { page Home { route: "/" body: Text { "x" } } }
+  deployable web { platform: web design: mantine targets: d ui: Web port: 4001 }
+}`;
+    expect(await unpaged(SRC(true).replace(/\}$/, frozenUi))).toEqual([]);
+  });
+
   it("admits an AuditEntry paged return, whose body is the read and its gates", async () => {
     const codes = async (src: string) =>
       (await validate(src)).diagnostics.filter((d) => d.severity === "error").map((d) => d.code);

@@ -154,6 +154,14 @@
       "devStub": true
     },
     {
+      "name": "history-ui",
+      "ddd": "test/behavioral/history-ui.ddd",
+      "api": false,
+      "unit": false,
+      "ui": true,
+      "textProbe": "history"
+    },
+    {
       "name": "instance-view-ui",
       "ddd": "test/behavioral/instance-view-ui.ddd",
       "api": false,
