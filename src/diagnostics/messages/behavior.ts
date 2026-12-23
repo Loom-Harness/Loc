@@ -6,7 +6,7 @@
 // key filed under the wrong family.  A code with a brand-new first segment adds
 // that segment to the family it belongs with.
 
-import type { MessageEntry } from "./_shared.js";
+import { type Branched, type MessageEntry, misfitBranch } from "./_shared.js";
 
 /** The code first-segments this family owns. */
 export const segments = [
@@ -146,8 +146,8 @@ export const messages = {
   // --- the M-T9.56 drain of `statements.ts` -------------------------------
   "loom.when-private-operation": (p: { name: unknown }) =>
     `'when' on private operation '${p.name}' gates the domain method but exposes nothing — a private operation has no HTTP entry point, so no can-${p.name} query is emitted for a UI to read the gate.`,
-  "loom.when-not-bool": (p: { actual: unknown }) =>
-    `'when' must be of type 'bool', got '${p.actual}'.`,
+  "loom.when-not-bool": (p: { branch?: unknown; actual: unknown }) =>
+    `'when' must be of type 'bool', got '${p.actual}'.${misfitBranch(p.branch)}`,
   "loom.operation-self-call": (p: { name: unknown }) => `Operation '${p.name}' calls itself.`,
   "loom.bare-statement-invalid":
     "Bare statement must be an assignment, collection mutation, or function/operation call.",
@@ -298,8 +298,8 @@ export const messages = {
   "loom.fail-unreachable": () =>
     "This statement follows a 'fail', which ends the body: it can never run.  Move it before " +
     "the 'fail', or into another branch.",
-  "loom.return-type-mismatch": (p: { label: unknown; actual: unknown; declared: unknown }) =>
-    `${p.label} returns '${p.actual}' but is declared to return '${p.declared}'.`,
+  "loom.return-type-mismatch": (p: Record<"label" | "actual" | "declared", unknown> & Branched) =>
+    `${p.label} returns '${p.actual}' but is declared to return '${p.declared}'.${misfitBranch(p.branch)}`,
   "loom.return-error": (p: { error: unknown }) =>
     `'return' answers a success, and '${p.error}' is a declared error.  Write 'fail ${p.error} { … }'.`,
   "loom.return-error#leg": (p: { error: unknown }) =>
@@ -322,10 +322,12 @@ export const messages = {
     `once, after its body has run, so a 'return' anywhere else would not stop the statements ` +
     `after it.`,
   "loom.function-return-type-mismatch": (p: {
+    branch?: unknown;
     name: unknown;
     actual: unknown;
     declared: unknown;
-  }) => `Function '${p.name}' returns '${p.actual}' but is declared to return '${p.declared}'.`,
+  }) =>
+    `Function '${p.name}' returns '${p.actual}' but is declared to return '${p.declared}'.${misfitBranch(p.branch)}`,
 
   // ----------------------------------------------------------------------
   // src/language/validators/types.ts

@@ -68,7 +68,9 @@ export { checkRemovedForms } from "./removed-forms.js";
 export { checkRepoKeyLookups } from "./repo-key-lookup.js";
 export { checkRepoVerbs } from "./repo-verbs.js";
 export { checkReadGates } from "./repository.js";
+export { checkRepositoryNames } from "./repository-name.js";
 export { checkRequiresPlacement } from "./requires-placement.js";
+export { checkReservedMemberNames } from "./reserved-member-names.js";
 export { checkReservedAggregateVerbs, checkReservedBuiltinNames } from "./reserved-names.js";
 export { checkReservedTypeNames } from "./reserved-type-names.js";
 export { checkRoles } from "./roles.js";
@@ -87,6 +89,7 @@ export {
   checkTestBodyCallArgs,
 } from "./statements.js";
 export { checkStatementPlacement } from "./stmt-placement.js";
+export { checkStringPlaceholders } from "./string-interpolation.js";
 export {
   checkActionTypePosition,
   checkAggregate,

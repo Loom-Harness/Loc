@@ -33,6 +33,7 @@ import {
 } from "../../../ir/plan/index.js";
 import { observersRead } from "../../../ir/plan/observers.js";
 import { principalCopy, systemPrincipalIdValue } from "../../../ir/plan/principal-copy.js";
+import { readPorts } from "../../../ir/plan/read-port.js";
 import { foreignReferences } from "../../../ir/plan/ref-scope.js";
 import {
   handlersDeleteRows,
@@ -112,6 +113,10 @@ import {
   renderMikroEventSourcedRepository,
   renderMikroRepository,
 } from "../../../generator/typescript/emit/mikroorm.js";
+import {
+  type PortSourceRead,
+  renderReadPort,
+} from "../../../generator/typescript/emit/read-port.js";
 import { emitMikroSeeds, emitTypescriptSeeds } from "../../../generator/typescript/emit/seed.js";
 import {
   type OpFragment,
@@ -287,7 +292,7 @@ import { DRIZZLE_CONNECTION_SETUP } from "./adapters/drizzle-persistence.js";
 import { layeredStyleAdapter } from "./adapters/layered-style.js";
 import { emitPortsRuntime } from "./adapters/ports-runtime.js";
 import { resourceAdapterFor } from "./adapters/resource-clients.js";
-import { emitAuthFiles } from "./auth-emit.js";
+import { actorIdField, emitAuthFiles } from "./auth-emit.js";
 import { asModule, renderContextBarrels, withReexports } from "./context-barrels.js";
 import { renderDatabasesModule } from "./databases-builder.js";
 import { raisesNotImplemented } from "./error-ladder.js";
@@ -297,6 +302,7 @@ import {
   buildExplicitRoutesFile,
   emitExternHandlerImpls,
 } from "./explicit-handlers-builder.js";
+import { buildFilesStore } from "./files-store-builder.js";
 import { renderIdempotencyModule, renderIdempotencyStore } from "./idempotency-builder.js";
 import { emitObservabilityFiles } from "./observability-builder.js";
 import { buildInboxPurgeFile, buildProjectionsFile } from "./projection-builder.js";
@@ -1747,6 +1753,8 @@ export function generateTypeScriptForContexts(
   // Persistence-neutral since M-T6.23: the aggregation / raw-table
   // shapes read through the mikro QueryBuilder, and the repository-sourced shape
   // was adapter-neutral already (`synthProjectionFinds` emits the same find).
+  // The queries a read port runs for a projection of another database's context.
+  const portSources: PortSourceRead[] = [];
   if (merged.projections.some(isQueryTimeProjection)) {
     // Each projection's gathered read, resolved against the contexts that
     // declare its sources: the merged context has lost which context a
@@ -1765,8 +1773,12 @@ export function generateTypeScriptForContexts(
     };
     out.set(
       NODE_FILES.queryProjections,
-      buildQueryProjectionsFile(merged, usingMikro, readsOf, (p) =>
-        databaseOfContext(owningContextOf((c) => c.projections ?? [], p.name)),
+      buildQueryProjectionsFile(
+        merged,
+        usingMikro,
+        readsOf,
+        (p) => databaseOfContext(owningContextOf((c) => c.projections ?? [], p.name)),
+        portSources,
       ),
     );
   }
@@ -1821,6 +1833,28 @@ export function generateTypeScriptForContexts(
     );
     const st = objStore ? storeType.get(objStore.storageName) : undefined;
     if (objStore && st) fileUpload = { resource: objStore.name, sourceType: st };
+  }
+  if (fileUpload && system) {
+    const source = tenantSourceOf(system.sys, system.deployable);
+    const gate = orgContextPlan(system.sys, system.deployable.contextNames, source).gate;
+    const tenantMember = gate
+      ? "operatingOrg"
+      : source?.kind === "claim"
+        ? source.claim
+        : undefined;
+    out.set(
+      NODE_FILES.filesStore,
+      buildFilesStore({
+        contexts,
+        sys: system.sys,
+        ...fileUpload,
+        databaseOf: databaseOfContext,
+        usingMikro,
+        authRequired,
+        ...(authRequired && tenantMember ? { tenantMember } : {}),
+        principalHasId: authRequired && !!system.sys.user && !!actorIdField(system.sys.user),
+      }),
+    );
   }
   // The by-id read cache (`src/ir/plan/cache.ts`): one module per deployable,
   // imported by `host/app.ts` so its eviction wraps every repository.
@@ -1969,15 +2003,16 @@ export function generateTypeScriptForContexts(
   // Aggregates whose drizzle repository (or polymorphic base reader) calls a
   // generated scope helper — pooled into `db/read-scopes.ts` below.
   const scopeSpecs: ReadScopeSpec[] = [];
-  // The references into another hosted context a save checks: the producer's
-  // context shares the writer's storage here (`foreignReferences`).
+  // The references into another hosted context a save checks
+  // (`foreignReferences`): on the writer's storage by a probe in its own
+  // transaction, on another one through the producer's read port.
   const sysContexts = system.sys.subdomains.flatMap((sd) => sd.contexts);
   const foreignProbesFor = (
     agg: EnrichedAggregateIR,
     ctx: EnrichedBoundedContextIR,
   ): ForeignProbe[] =>
     foreignReferences(agg, ctx, sysContexts, { sys: system.sys, dep: system.deployable })
-      .filter((ref) => ref.reach === "checked")
+      .filter((ref) => ref.reach === "checked" || ref.reach === "port")
       .flatMap((ref) => {
         const producer = contexts.find((c) => c.name === ref.context);
         const target = producer?.aggregates.find((a) => a.name === ref.target);
@@ -1987,6 +2022,19 @@ export function generateTypeScriptForContexts(
   // that org by the aggregate, checked and dispatched there by its save.
   const crossOrgOf = (agg: EnrichedAggregateIR): ReadonlySet<StmtIR> =>
     system ? aggregateCrossOrgEmits(system.sys, agg) : new Set();
+  // The read port of each context another database's context reads.
+  const readsInProcess = (agg: EnrichedAggregateIR): boolean =>
+    agg.persistedAs === "eventLog" ||
+    effectiveSavingShape(agg, resolveDataSource(agg)) === "document";
+  // `readPorts` finds none on a deployable with one database.
+  const ports = databases ? readPorts(contexts, { sys: system.sys, dep: system.deployable }) : [];
+  for (const port of ports) {
+    const database = databaseOfContext(port.context.name)!;
+    out.set(
+      contextFiles(port.context.name).readPort,
+      renderReadPort(port, portSources, { database, usingMikro, inProcess: readsInProcess }),
+    );
+  }
   for (const ctx of contexts) {
     // Scaffold-once impl modules for any extern commandHandler / queryHandler.
     // No-op (byte-identical) for a context with none.
@@ -2505,6 +2553,7 @@ export function generateTypeScriptForContexts(
         valueObjectPool(merged),
         authRequired,
         orglessEventNames(system.sys),
+        chPlan?.outboxEvents,
       ),
     );
   }

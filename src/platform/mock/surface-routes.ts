@@ -22,7 +22,10 @@ import {
   SCHEMA_NAMES,
 } from "../../generator/_symbols/plan.js";
 import { projectionQueryParams } from "../../ir/plan/projection-params.js";
+import { routedRequestSlot } from "../../ir/plan/request-slot.js";
+import { routeConcurrency } from "../../ir/plan/route-concurrency.js";
 import { resolveRoute } from "../../ir/plan/route-handler.js";
+import { routeSuccess } from "../../ir/plan/route-success.js";
 import { workflowRequestParams } from "../../ir/plan/workflow-request.js";
 import { commandCreateReturnsSelf } from "../../ir/plan/workflow-result.js";
 import { workflowRouteErrorStatuses } from "../../ir/plan/workflow-route-status.js";
@@ -34,6 +37,7 @@ import {
   pagedReturn,
 } from "../../ir/stdlib/generics.js";
 import {
+  type ApiIR,
   type CommandHandlerIR,
   type EnrichedBoundedContextIR,
   type ExprIR,
@@ -46,10 +50,12 @@ import {
 } from "../../ir/types/loom-ir.js";
 import { peelCollection, peelNullable, wireTypeInfo } from "../../ir/types/wire-types.js";
 import { normalizeHandlerReturn, requestRecordFor } from "../../ir/util/handler-contracts.js";
+import { isMergePatchUpdate } from "../../ir/util/merge-patch.js";
 import {
   eventStreamReadStmt,
   pagedRunArgs,
   pagedRunFindName,
+  pagedRunSortColumns,
   pagedRunSortDefault,
   pagedRunStmt,
   requirePagedRunStmt,
@@ -57,6 +63,7 @@ import {
 import { projectionReadShape } from "../../ir/util/projection-read.js";
 import { enumPool, valueObjectPool } from "../../ir/util/reachable-types.js";
 import {
+  claimsDerivedCreate,
   type RoutedParamSource,
   routedParamBindings,
   routedParamSource,
@@ -85,7 +92,7 @@ import {
   emitInstanceResponseSchemas,
   zodForWorkflowParam,
 } from "../hono/shared/workflow-builder.js";
-import { singleFieldRules } from "./aggregate-routes.js";
+import { ifMatchLines, singleFieldRules } from "./aggregate-routes.js";
 import { specForType } from "./shape.js";
 
 type Handler = CommandHandlerIR | QueryHandlerIR;
@@ -168,6 +175,7 @@ function routerFile(
   ctx: EnrichedBoundedContextIR,
   preamble: string[],
   routes: string[],
+  named: ReadonlyMap<string, string> = new Map(),
 ): MockRouterFile {
   const body = [
     ...preamble,
@@ -181,17 +189,26 @@ function routerFile(
     "}",
   ].join("\n");
   const { decls, imports } = scopeFor(body, ctx);
+  for (const [name, module] of named) {
+    imports.set(module, new Set([...(imports.get(module) ?? []), name]));
+  }
   const full = [...decls, body].join("\n");
-  const problem = ["ProblemDetails", "UuidString", "newApp", "requireJsonContentType"].filter(
-    (n) => n === "newApp" || new RegExp(`\\b${n}\\b`).test(full),
-  );
+  const problem = [
+    "ProblemDetails",
+    "UuidString",
+    "newApp",
+    "requireJsonContentType",
+    "versionETag",
+  ].filter((n) => n === "newApp" || new RegExp(`\\b${n}\\b`).test(full));
   const runtime = [
     "filterRows",
     "notFound",
     "notImplemented",
     "pageOf",
+    "parseIfMatch",
     "sample",
     "sampleMany",
+    "versionConflict",
   ].filter((n) => new RegExp(`\\b${n}\\(`).test(full));
   const content = lines(
     "// Auto-generated: the mock target.  Do not edit by hand.",
@@ -314,11 +331,15 @@ function runCriteria(h: Handler, ctx: EnrichedBoundedContextIR): string | undefi
   return entries.length > 0 ? `{ ${entries.join(", ")} }` : undefined;
 }
 
+/** The module that declares an aggregate's request and response components. */
+const aggregateModule = (aggregate: string): string => `./${lowerFirst(aggregate)}.routes`;
+
 function pagedRunRoute(
   apiName: string,
   route: RouteIR,
   h: Handler,
   ctx: EnrichedBoundedContextIR,
+  named: Map<string, string>,
 ): string[] {
   // One slot per flat param or per field of a `query` record param.
   const slots = routedParamBindings(route, h, ctx).flatMap((b) => b.slots);
@@ -328,6 +349,17 @@ function pagedRunRoute(
   const stream = eventStreamReadStmt(h);
   const queryParams = stream ? [] : slots.filter((s) => s.source !== "path");
   const run = stream ?? requirePagedRunStmt(h, ctx.name);
+  const paged = h.returnType ? pagedReturn(h.returnType) : null;
+  const carrier =
+    paged?.arg.kind === "entity" &&
+    ctx.aggregates.some((a) => paged.arg.kind === "entity" && a.name === paged.arg.name)
+      ? paged.name
+      : undefined;
+  if (carrier && paged?.arg.kind === "entity") named.set(carrier, aggregateModule(paged.arg.name));
+  const columns = stream ? undefined : pagedRunSortColumns(h, ctx);
+  const sortSchema = columns
+    ? `z.enum([${columns.map((c) => JSON.stringify(c)).join(", ")}])`
+    : "z.string()";
   const req: string[] = [];
   if (pathParams.length > 0) {
     req.push(
@@ -342,7 +374,7 @@ function pagedRunRoute(
       ...(stream
         ? []
         : [
-            `sort: z.string().default(${JSON.stringify(pagedRunSortDefault(h, ctx))})`,
+            `sort: ${sortSchema}.default(${JSON.stringify(pagedRunSortDefault(h, ctx))})`,
             `dir: z.string().default("asc")`,
           ]),
     ].join(", ")} })`,
@@ -356,7 +388,7 @@ function pagedRunRoute(
     `      operationId: "${camelId(opHandler(h.name))}",`,
     `      request: { ${req.join(", ")} },`,
     "      responses: {",
-    '        200: { description: "OK", content: { "application/json": { schema: z.unknown() } } },',
+    `        200: { description: "OK", content: { "application/json": { schema: ${carrier ?? "z.unknown()"} } } },`,
     ...routedProblemResponseLines(route, h, ctx).map((l) => `  ${l}`),
     "      },",
     "    }),",
@@ -371,18 +403,74 @@ function pagedRunRoute(
         : ["      const input: Record<string, unknown> = query;"]),
     stream
       ? "      return c.json(pageOf([], query), 200);"
-      : `      return c.json(pageOf(filterRows(store.rows(${JSON.stringify(run.aggName)}), ${runCriteria(h, ctx) ?? "input"}), query), 200);`,
+      : `      return c.json(pageOf(filterRows(store.rows(${JSON.stringify(run.aggName)}), ${runCriteria(h, ctx) ?? "input"}), query) as never, 200);`,
     "    },",
     "  );",
     "",
   ];
 }
 
-function routedHandlerRoute(
-  apiName: string,
+/** What a handler's body does to the store, read off its statements: the row
+ *  it loads by an id the caller sends, checked and then changed or removed,
+ *  and the row it creates.  No rule of the body runs. */
+function storeEffects(
   route: RouteIR,
   h: Handler,
   ctx: EnrichedBoundedContextIR,
+): { lines: string[]; idExpr: string | undefined; answersLoaded: boolean } {
+  const out: string[] = [];
+  let idExpr: string | undefined;
+  let answersLoaded = false;
+  const statements = h.extern ? [] : h.statements;
+  const concurrency = routeConcurrency(route, ctx, h);
+  for (const s of statements) {
+    if (s.kind !== "repo-let" || s.op !== "load") continue;
+    const arg = s.args[0];
+    const name =
+      arg?.kind === "ref" && arg.refKind === "param"
+        ? arg.name
+        : arg?.kind === "member" && arg.receiver.kind === "ref"
+          ? arg.member
+          : undefined;
+    const aggregate = ctx.aggregates.find((a) => a.name === s.aggName);
+    if (name === undefined || !aggregate) continue;
+    const A = JSON.stringify(aggregate.name);
+    out.push(
+      `const id = String(input[${JSON.stringify(name)}]);`,
+      `const row = store.get(${A}, id);`,
+      `if (!row) return notFound(c, ${A}, id);`,
+    );
+    idExpr = "row.id";
+    answersLoaded = !h.extern && h.returnValue?.kind === "ref" && h.returnValue.name === s.name;
+    const token = aggregate.fields.find((f) => f.access === "token")?.name;
+    if (token && concurrency?.loadedVar === s.name) {
+      if (concurrency.readsIfMatch) out.push(...ifMatchLines(aggregate.name, token, ""));
+      if (concurrency.sendsETag) out.push(`c.header("etag", versionETag(row.${token} as number));`);
+    }
+    for (const effect of statements) {
+      if (effect.kind === "repo-delete" && effect.aggName === aggregate.name) {
+        out.push(`store.remove(${A}, id);`);
+      } else if (effect.kind === "op-call" && effect.target === s.name) {
+        const op = aggregate.operations.find((o) => o.name === effect.op);
+        if (op && isMergePatchUpdate(op)) out.push(`store.merge(${A}, row, input);`);
+      }
+    }
+    break;
+  }
+  const created = statements.find((s) => s.kind === "factory-let");
+  if (created?.kind === "factory-let") {
+    out.push(`const created = store.create(${JSON.stringify(created.aggName)}, input);`);
+    idExpr = "created.id";
+  }
+  return { lines: out, idExpr, answersLoaded };
+}
+
+function routedHandlerRoute(
+  api: ApiIR,
+  route: RouteIR,
+  h: Handler,
+  ctx: EnrichedBoundedContextIR,
+  named: Map<string, string>,
 ): string[] {
   const slots: { name: string; type: TypeIR; source: RoutedParamSource; wire: string }[] = [];
   for (const p of h.params) {
@@ -410,9 +498,26 @@ function routedHandlerRoute(
     req.push(
       `query: z.object({ ${querySlots.map((s) => `${JSON.stringify(s.wire)}: ${pathParamZod(s.type, ctx)}`).join(", ")} })`,
     );
+  // The derived request this route carries names the aggregate's component,
+  // with its wire rules, so an invalid body is the node backend's 422.
+  const request = routedRequestSlot(ctx, route, h);
+  let namedBody: string | undefined;
+  if (request) {
+    const { slot } = request;
+    namedBody = requestComponentNamer(ctx)(
+      slot.kind === "create"
+        ? { kind: "create", aggregate: slot.aggregate.name }
+        : { kind: "operation", aggregate: slot.aggregate.name, operation: slot.operation!.name },
+    );
+    named.set(namedBody, aggregateModule(slot.aggregate.name));
+  }
   if (bodySlots.length > 0) {
+    const inline = `z.object({ ${bodySlots.map((s) => `${s.name}: ${zodFor(s.type)}`).join(", ")} })`;
+    req.push(`body: { content: { "application/json": { schema: ${namedBody ?? inline} } } }`);
+  }
+  if (!h.extern && bodySlots.length === 0 && claimsDerivedCreate(route, ctx)) {
     req.push(
-      `body: { content: { "application/json": { schema: z.object({ ${bodySlots.map((s) => `${s.name}: ${zodFor(s.type)}`).join(", ")} }) } } }`,
+      `body: { content: { "application/json": { schema: z.object({}) } }, required: false }`,
     );
   }
   // A `send` route's binding block: the bound headers, and the raw body as
@@ -438,54 +543,72 @@ function routedHandlerRoute(
       `body: { content: { "application/octet-stream": { schema: z.string().openapi({ format: "binary" }) } }, required: true }`,
     );
   }
-  const hasReturn = h.extern ? !!h.returnType : !!h.returnValue;
+  const success = routeSuccess(api, route, h);
   const union = h.returnType?.kind === "union";
-  const read = hasReturn && !union ? returnAggregate(h.returnType, ctx) : undefined;
+  const read = success.body === "value" && !union ? returnAggregate(h.returnType, ctx) : undefined;
   const typed = read && !read.many ? `${read.agg}Response` : undefined;
   const sampleSchema =
-    hasReturn && !union && h.returnType && !read ? zodForResponse(h.returnType, false) : undefined;
+    success.body === "value" && !union && h.returnType && !read
+      ? zodForResponse(h.returnType, false)
+      : undefined;
+  if (success.body === "id-object" && success.idOf) {
+    named.set(`Create${success.idOf}Response`, aggregateModule(success.idOf));
+  }
   const input = [
     ...(pathSlots.length > 0 ? ['...c.req.valid("param")'] : []),
     ...(querySlots.length > 0 ? ['...c.req.valid("query")'] : []),
     ...(bodySlots.length > 0 ? ['...(c.req.valid("json") as Record<string, unknown>)'] : []),
   ];
+  const description =
+    success.status === 201 ? "Created" : success.body === "none" ? "No content" : "OK";
+  const schema =
+    success.body === "id-object"
+      ? `Create${success.idOf}Response`
+      : success.body === "value"
+        ? (typed ?? "z.unknown()")
+        : undefined;
+  const effects = storeEffects(route, h, ctx);
+  const answer: string[] =
+    success.body === "id-object"
+      ? [
+          `      return c.json({ id: ${effects.idExpr ?? `sample(z.string(), {"k":"guid"}, ${JSON.stringify(h.name)})`} as string }, ${success.status});`,
+        ]
+      : success.body === "value" && effects.answersLoaded
+        ? [`      return c.json(row as never, ${success.status});`]
+        : success.body === "value" && h.returnType
+          ? answerLines(
+              h.returnType,
+              ctx,
+              sampleSchema ?? "z.unknown()",
+              h.name,
+              success.status,
+              runCriteria(h, ctx) ?? "input",
+            ).map((l) => `  ${l}`)
+          : [`      return c.body(null, ${success.status});`];
   return [
     "  app.openapi(",
     "    createRoute({",
     `      method: "${route.method.toLowerCase()}",`,
     `      path: "${route.path}",`,
-    `      tags: ["${apiName}"],`,
+    `      tags: ["${api.name}"],`,
     `      operationId: "${camelId(opHandler(h.name))}",`,
     ...(req.length > 0 ? [`      request: { ${req.join(", ")} },`] : []),
     "      responses: {",
-    hasReturn
-      ? `        200: { description: "OK", content: { "application/json": { schema: ${typed ?? "z.unknown()"} } } },`
-      : '        204: { description: "No content" },',
+    `        ${success.status}: { description: "${description}"${schema ? `, content: { "application/json": { schema: ${schema} } }` : ""} },`,
     ...routedProblemResponseLines(route, h, ctx).map((l) => `  ${l}`),
     "      },",
     "    }),",
     "    async (c) => {",
     ...(bodySlots.length > 0 ? ["      requireJsonContentType(c);"] : []),
     `      const input: Record<string, unknown> = { ${input.join(", ")} };`,
+    "      void input;",
     ...(union
-      ? [
-          `      void input;`,
-          `      return notImplemented(c, ${JSON.stringify(`the result of ${h.name}`)});`,
-        ]
-      : hasReturn && h.returnType
-        ? answerLines(
-            h.returnType,
-            ctx,
-            sampleSchema ?? "z.unknown()",
-            h.name,
-            200,
-            runCriteria(h, ctx) ?? "input",
-          ).map((l) => `  ${l}`)
-        : [
-            "      // The handler's effects are not simulated.",
-            "      void input;",
-            "      return c.body(null, 204);",
-          ]),
+      ? [`      return notImplemented(c, ${JSON.stringify(`the result of ${h.name}`)});`]
+      : [
+          // The handler's rules are not simulated; its store effects are.
+          ...effects.lines.map((l) => `      ${l}`),
+          ...answer,
+        ]),
     "    },",
     "  );",
     "",
@@ -494,24 +617,24 @@ function routedHandlerRoute(
 
 /** `http/<api>-routes.ts` — an api's explicit `route` bindings. */
 export function buildMockExplicitRoutesFile(
-  apiName: string,
-  routes: readonly RouteIR[],
+  api: ApiIR,
   ctx: EnrichedBoundedContextIR,
 ): MockRouterFile | undefined {
   const blocks: string[] = [];
-  for (const r of routes) {
+  const named = new Map<string, string>();
+  for (const r of api.routes) {
     const resolved = resolveRoute(r, [ctx]);
     if (!resolved) continue;
     const h = resolved.routed.handler;
     blocks.push(
       ...(!h.extern && h.returnType && pagedReturn(h.returnType)
-        ? pagedRunRoute(apiName, r, h, ctx)
-        : routedHandlerRoute(apiName, r, h, ctx)),
+        ? pagedRunRoute(api.name, r, h, ctx, named)
+        : routedHandlerRoute(api, r, h, ctx, named)),
     );
   }
   if (blocks.length === 0) return undefined;
-  const slug = lowerFirst(apiName);
-  return routerFile(`http/${slug}-routes.ts`, `${slug}Routes`, ctx, [], blocks);
+  const slug = lowerFirst(api.name);
+  return routerFile(`http/${slug}-routes.ts`, `${slug}Routes`, ctx, [], blocks, named);
 }
 
 /** `http/workflows.ts` — each workflow's start route and, for an observable

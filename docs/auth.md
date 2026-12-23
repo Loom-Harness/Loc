@@ -106,7 +106,19 @@ escape — else `loom.default-deny-ungated` fires.  Covered:
   absent.  The decision is `producerReadContract`
   (`src/ir/plan/gathered-read.ts`); the reference backend renders it, and a
   frozen backend refuses it (`loom.target-frozen-unsupported`).
-  <!-- gate: `test/fixtures/corpus/sibling-read-policy.ddd` -->
+  When the sibling keeps its state in another database of the deployable, the
+  read is two queries and a merge: the sibling's generated **read port**
+  (`src/ir/plan/read-port.ts`) applies the same contract inside its own folder
+  and hands over only the members the projection reads.  A masked member is
+  withheld there, and the answers equal the one-database read:
+
+  ```ts
+  // orders' projection reader
+  const rows = await repo.orderCard();                                         // Orders' database
+  const customerByIdRead = await customersReadPort.customerByIds(rows.map((r) => r.customer));
+  const __j0_email_seen = !customerByIdRead.hidden.has("email");               // decided in the port
+  ```
+  <!-- gate: `test/fixtures/corpus/sibling-read-policy.ddd`, `test/fixtures/corpus/sibling-read-two-databases.ddd` -->
 
   The projections `dashboard` emits carry the source aggregate's
   `policy { read X requires … }` gate on their header, so a dashboard total is

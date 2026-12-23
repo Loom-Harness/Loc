@@ -202,6 +202,17 @@ system S {
       "pii",
     ),
   },
+  "ProjectionFill.emptyWord": {
+    resolves: "loom.projection-fill-invalid",
+    fixture: slotFx(`${MODEL}\nmigration "m" { Thing later }`, "later"),
+  },
+  "ProjectionFill.projection": {
+    resolves: "loom.projection-fill-invalid",
+    fixture: slotFx(`${MODEL}\nmigration "m" { Missing empty }`, "Missing"),
+  },
+  "ProjectionFill.sourceAlias": {
+    binds: "the alias the fill's where and select read the source row through",
+  },
   "ServiceConnectionSource.service": {
     resolves: "loom.reserved-not-emitted",
     fixture: slotFx(storageSys("type: postgres, connection: service(nothing)"), "nothing"),

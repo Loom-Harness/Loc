@@ -163,10 +163,10 @@ export const messages = {
     deployable: unknown;
   }) =>
     `'${p.owner}.${p.field}' references '${p.targetContext}.${p.target}', which deployable ` +
-    `'${p.deployable}' does not host on the storage of '${p.context}': the save cannot check ` +
+    `'${p.deployable}' does not host: the save cannot check ` +
     `that the row exists and the caller may read it.  ` +
-    `Host '${p.targetContext}' in '${p.deployable}' on the ` +
-    `same storage as '${p.context}', move the reference into '${p.targetContext}' beside ` +
+    `Host '${p.targetContext}' in '${p.deployable}' beside ` +
+    `'${p.context}', move the reference into '${p.targetContext}' beside ` +
     `'${p.target}', carry a value the model owns instead of the id, or declare the field ` +
     `\`unchecked\` (\`${p.field}: ${p.target} id unchecked\`) to store the id as given.`,
   // ----------------------------------------------------------------------

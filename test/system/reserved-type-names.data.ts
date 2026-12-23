@@ -41,6 +41,9 @@ export const ADMITTED: Readonly<Record<BoundTarget, readonly string[]>> = {
     // The answer door (`platform/wire.ts`) binds no model name.
     "JSONParsed",
     "TypedResponse",
+    // The route door (`platform/route.ts`) binds no model name.
+    "RouteConfig",
+    "RouteHandler",
     "SpanKind",
     "ATTR_SERVICE_NAME",
     "AdapterNotImplementedError",

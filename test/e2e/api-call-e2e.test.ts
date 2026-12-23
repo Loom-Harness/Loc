@@ -349,7 +349,7 @@ system Acme {
       // envelope, whose total only the callee can know.
       workflow census {
         create(label: string) {
-          let listing = orders.allOrder()
+          let listing = orders.listOrders()
           let note = match { listing.total > 0 => "SEEN", else => "EMPTY" }
           send CreateShipmentCommand { orderCode: label, status: note }
         }

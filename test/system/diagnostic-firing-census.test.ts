@@ -1609,14 +1609,19 @@ system P {
   subdomain D {
     context Orders has handlers {
       aggregate Order has crud { name: string }
-      projection InvoiceCount {
-        n: int
-        from Billing.Invoice as i
-        select n = count()
+      workflow Bill {
+        create(total: int) {
+          send Billing.OpenInvoice { total: total }
+        }
       }
     }
     context Billing has handlers {
       aggregate Invoice has crud { total: int }
+      published command OpenInvoice { total: int }
+      commandHandler OpenInvoiceHandler(cmd: OpenInvoice): Invoice id {
+        let i = Invoice.create(total: cmd.total)
+        return i.id
+      }
     }
   }
   api OrdersApi has routes(of: D)
@@ -1624,7 +1629,7 @@ system P {
   storage pg2 { type: postgres }
   resource st { for: Orders, kind: state, use: pg }
   resource st2 { for: Billing, kind: state, use: pg2 }
-  deployable api { platform: node contexts: [Orders, Billing] dataSources: [st, st2] serves: OrdersApi port: 3000 }
+  deployable api { platform: node { persistence: mikroorm } contexts: [Orders, Billing] dataSources: [st, st2] serves: OrdersApi port: 3000 }
 }`,
 
   "loom.default-deny-by-id-ungated": `
@@ -4113,6 +4118,9 @@ system NoStart {
     }
   } }
 }`,
+  // A fill step naming no projection.
+  "loom.projection-fill-invalid": `migration "add-board" { Missing empty }
+${repoOnly("    aggregate Thing has crud { name: string }")}`,
   // A projection joining a context of another subdomain (row 504).
   "loom.projection-foreign-source": `
 system P {
@@ -4532,6 +4540,9 @@ system S {
     criterion ByCode(c: string) of Order = this.code == c
     retrieval Coded(c: string) of Order { where ByCode(c) }
     workflow w { create(c: string) { let xs = Order.all(Coded(c), sort: [code desc], page: { limit: 5 }) } }`),
+  // A call on an aggregate's name by a member it does not answer.
+  "loom.repo-unknown-call": repoOnly(`    aggregate Order has crud { code: string }
+    workflow w { create(id: Order id) { let o = Order.getById(id) } }`),
   // A repository read by a name no contract verb spells.
   "loom.repo-unknown-read": withPlurals(
     repoOnly(`    aggregate Order has crud { code: string }
@@ -4562,6 +4573,13 @@ system S {
   "loom.repository-base-read": repoOnly(`    abstract aggregate Party { name: string }
     aggregate Customer extends Party { email: string }
     queryHandler Both(): Party paged { let a = Customer.all()  let r = Party.all()  return r }`),
+  // A member holding the plural an aggregate is read through.
+  "loom.repository-name-taken": `
+language L { term Thing { plural: Things } }
+system S { subdomain D { context C {
+  aggregate Thing { n: int }
+  event Things { n: int }
+} } }`,
   "loom.repository-unknown": repoOnly(`    aggregate Order has crud { code: string }
     workflow w { create(id: Order id) { let o = Orderz.get(id) } }`),
   "loom.requirement-parent-cycle": requirements(
@@ -4629,6 +4647,8 @@ testCase T12 verifies R12 { covers [ D.C.Order.ship ] }`,
 
   // `type` is the tag every emitted event carries.
   "loom.reserved-event-field": repoOnly(`    event Changed { type: string }`),
+
+  "loom.reserved-member-name": repoOnly(`    event Changed { constructor: string }`),
 
   // The parse-but-no-emit refusal.  `connection:` reaches the IR and no
   // generator reads it — the emitted compose / k8s wiring is derived
@@ -5333,6 +5353,17 @@ system S {
   deployable web { platform: feliz design: corporate targets: api ui: WebApp { C: api } port: 3001 }
 }`,
 
+  // A quoted string is emitted as written: `${…}` in one is another language's
+  // interpolation.
+  "loom.string-dollar-placeholder": `
+system Placeholder {
+  subdomain S { context Sales {
+    aggregate Order has crud {
+      qty: int
+      derived label: string = "qty \${qty}"
+    }
+  } }
+}`,
   "loom.sub-primitive-misplaced": `
 system S {
   subdomain Sub { context C has handlers {
@@ -7557,6 +7588,7 @@ const DRIVEN_ELSEWHERE: Record<string, string> = {
   // declared-rename / `sql` / `--allow-destructive` releases, and the
   // widening / first-generation exemptions.
   "loom.migration-enum-narrowed": "test/system/migration-enum-value-set.test.ts",
+  "loom.migration-projection-fill": "test/system/migration-projection-fill.test.ts",
   "loom.migration-stored-event": "test/system/migration-stored-events.test.ts",
   // Phase ⑨, same reason: a declared enum value rename announces the JSON
   // places it cannot rewrite only on a generation that runs it, against a
