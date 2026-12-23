@@ -1,0 +1,6 @@
+{
+  "title": "the tenancy registry stored `shape: document`: the switch gate admits an org by the registry's own read scope",
+  "doc": "tenancy",
+  "backends": ["node"],
+  "frozenRefused": ["dotnet", "java", "python", "vanilla"]
+}
