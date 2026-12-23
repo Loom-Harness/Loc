@@ -1,0 +1,3 @@
+d: requires on POST /api/budgets/{id}/update :: a gate is outside what the generator evaluates: amount < 100
+d: requires on POST /api/tickets/{id}/archive :: a gate is outside what the generator evaluates: isOpenNow()
+d: requires on POST /api/tickets/{id}/retitle :: a gate is outside what the generator evaluates: to != subject

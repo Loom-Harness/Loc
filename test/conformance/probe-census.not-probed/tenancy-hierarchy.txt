@@ -1,0 +1,2 @@
+d: concurrency on POST /api/notes/{id}/update :: no caller the `policy {}` rules admit reaches the row to POST /api/notes/{{row_id}}/update
+d: merge-patch on POST /api/notes/{id}/update :: no caller the `policy {}` rules admit reaches the row to POST /api/notes/{{row_id}}/update
