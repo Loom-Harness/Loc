@@ -30,6 +30,7 @@ import { forEachContextExpr } from "../util/model-exprs.js";
 import { walkExprDeep, walkStmtsDeep, walkWorkflowStmtsDeep } from "../util/walk.js";
 import { brokerChannelBindings } from "./channel-bindings.js";
 import { type MaskScope, maskScope } from "./mask-scope.js";
+import { projectionMaskReads } from "./projection-mask-reads.js";
 
 /** `log`: the text of a hand-written `inspect`, which every log line and
  *  exception of the row prints, with no caller to ask. */
@@ -68,7 +69,7 @@ export interface Exposure {
   source: string;
   /** The masked fields it accepts the exit of; empty when it waives none and
    *  no other rule asks for it. */
-  waives: string[];
+  waives: readonly string[];
   /** It answers a rule about the field that takes the value (an event log, a
    *  broker), whatever the value was computed from. */
   asked: boolean;
@@ -217,6 +218,44 @@ export function maskedStores(ctx: BoundedContextIR): MaskedStore[] {
       if (out.has(key)) continue;
       const carriable = TAKES[store.exit] === "field";
       out.set(key, { exit: store.exit, unit: store.at ?? unit, target, via, carriable });
+    }
+  }
+  return [...out.values()];
+}
+
+// ── Lineage ──────────────────────────────────────────────────────────────────
+
+/** One `provenanced` field written from a value no read serves. */
+export interface UnservedInput {
+  /** The body that writes it. */
+  unit: string;
+  /** `<Entity>.<field>` of the field written. */
+  target: string;
+  /** `<Entity>.<member>` of the `internal` or `secret` field it reads. */
+  via: string;
+}
+
+const neverServed = (f: FieldIR): boolean => f.access === "internal" || f.access === "secret";
+
+/** The label of a value no caller reads. */
+const NOBODY: ExprIR = { kind: "literal", lit: "bool", value: "false" };
+
+/** Every served `provenanced` field a body of `ctx` writes from an `internal` or
+ *  `secret` one.  Its lineage lists what the write read, value by value, and is
+ *  served with the field, so the hidden value would be served there. */
+export function unservedLineageInputs(ctx: BoundedContextIR): UnservedInput[] {
+  const scope = maskScope(ctx, {
+    forOthers: true,
+    hides: (f) => (neverServed(f) ? NOBODY : undefined),
+  });
+  const out = new Map<string, UnservedInput>();
+  for (const { store, unit } of follow(ctx, scope).stores) {
+    const field = store.field === undefined ? undefined : scope.fieldOf(store.owner, store.field);
+    if (store.exit !== "field" || !field?.provenanced || neverServed(field)) continue;
+    const target = `${store.owner}.${field.name}`;
+    for (const via of store.carried.keys()) {
+      const leak = { target, unit: store.at ?? unit, via };
+      out.set(JSON.stringify(leak), leak);
     }
   }
   return [...out.values()];
@@ -411,17 +450,30 @@ function emittedInto(ctx: BoundedContextIR, event: string, field: string): ExprI
 
 // ── `exposed(…)` ─────────────────────────────────────────────────────────────
 
+/** Every context of `sys`, to resolve what a projection of `ctx` reads. */
+export const contextsOf = (
+  sys: SystemIR | undefined,
+  ctx: BoundedContextIR,
+): readonly BoundedContextIR[] => sys?.subdomains.flatMap((sd) => sd.contexts) ?? [ctx];
+
 /** Every `exposed(…)` in `ctx`'s bodies, with what it accepts. */
 export function exposures(ctx: BoundedContextIR, sys: SystemIR | undefined): Exposure[] {
   const { waived } = follow(ctx, maskScope(ctx, { forOthers: true }));
+  const waives = new Map<ExprIR, readonly string[]>(
+    [...waived].map(([e, label]) => [e, [...label.keys()]] as const),
+  );
+  for (const p of ctx.projections) {
+    for (const [e, members] of projectionMaskReads(p, ctx, contextsOf(sys, ctx)).waived) {
+      waives.set(e, members);
+    }
+  }
   const asked = new Set<ExprIR>(maskedStateLoggedInClear(ctx).accepted);
   for (const m of sys ? brokerMasks(sys) : []) for (const w of m.writes) asked.add(w);
   const out = new Map<ExprIR, Exposure>();
   forEachContextExpr(ctx, ({ expr, source }) => {
     if (!isExposed(expr) || out.has(expr)) return;
-    const waives = [...(waived.get(expr)?.keys() ?? [])];
     const at = expr.origin ? { origin: expr.origin } : {};
-    out.set(expr, { source, waives, asked: asked.has(expr), ...at });
+    out.set(expr, { source, waives: waives.get(expr) ?? [], asked: asked.has(expr), ...at });
   });
   return [...out.values()];
 }

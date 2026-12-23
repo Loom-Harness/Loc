@@ -72,6 +72,11 @@ export const messages = {
     `'${p.what}' in ${p.where} writes '${p.row}', which was read with \`ignoring tenantOwned\` and may ` +
     `belong to any tenant.  The clause widens the read only.  Write it inside that row's tenant: ` +
     `\`with organizationContext.org = ${p.row}.tenantId { … }\`.`,
+  "loom.cross-tenant-write#unnamed": (p: { where: unknown; what: unknown }) =>
+    `'${p.what}' in ${p.where} removes a row that was read with \`ignoring tenantOwned\` and may ` +
+    `belong to any tenant.  The row is an expression, so its tenant cannot be checked.  Give it a ` +
+    `name with \`if let\` or \`for … in …\`, and remove it inside its tenant: ` +
+    `\`with organizationContext.org = <row>.tenantId { … }\`.`,
   "loom.cross-tenant-rung-ungated": (p: { source: unknown }) =>
     `\`${p.source}\`: the registry rung lets the callers it admits into every org, so it ` +
     `must say which callers: add \`when <condition on currentUser>\`.`,
@@ -460,6 +465,11 @@ export const messages = {
     `aggregate '${p.name}' implements 'tenantOwned' but system '${p.sysName}' ` +
     `declares no 'tenancy using <Registry>' block.  Add the tenancy ` +
     `declaration, or drop 'is tenantOwned'.`,
+  "loom.tenancy-registry-event-sourced-unsupported": (p: { name: unknown }) =>
+    `aggregate '${p.name}' is the tenancy registry and is \`persistedAs: eventLog\`: an ` +
+    `event-stream read is not scoped to the caller's org, so it would answer every org's ` +
+    `registry entry to any signed-in caller.  Store the registry as state (drop ` +
+    `\`persistedAs: eventLog\`).`,
   "loom.tenancy-registry-marked": (p: { name: unknown; owned: unknown }) =>
     `aggregate '${p.name}' is the tenancy registry (named in ` +
     `'tenancy using ${p.name}') and must not be marked ` +

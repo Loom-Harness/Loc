@@ -2,9 +2,11 @@
 // `mask unless` to, refused rather than left as a silent leak.
 //
 //   - loom.mask-flow — a value computed from a masked field reaches an answer
-//     its caller is not held to (`src/ir/plan/mask-answers.ts`), or is left
+//     its caller is not held to (`src/ir/plan/mask-answers.ts`) or a
+//     projection's rows (`src/ir/plan/projection-mask-reads.ts`), or is left
 //     where somebody else reads it and its mask does not follow
-//     (`src/ir/plan/mask-stores.ts`);
+//     (`src/ir/plan/mask-stores.ts`), or an `internal` / `secret` value reaches
+//     the lineage a served `provenanced` field answers with;
 //   - loom.mask-exposed (warning) / loom.mask-exposed-nothing — `exposed(…)`
 //     accepts one such exit and warns on every build; it is refused where
 //     there is nothing to accept;
@@ -18,19 +20,22 @@
 //     is not an oracle (the caller who cannot read it is refused first).
 
 import { diagMessage } from "../../../diagnostics/messages.js";
-import { carriesFieldMask, conjoins } from "../../enrich/mask-taint.js";
+import { conjoins } from "../../enrich/mask-gates.js";
+import { carriesFieldMask } from "../../enrich/mask-members.js";
 import { maskedAnswers } from "../../plan/mask-answers.js";
-import { projectionRowMasks } from "../../plan/mask-points.js";
 import {
   brokerAccepted,
   brokerMasks,
+  contextsOf,
   type Exposure,
   exposures,
   type MaskedStore,
   maskedStateLoggedInClear,
   maskedStores,
   migrationCopies,
+  unservedLineageInputs,
 } from "../../plan/mask-stores.js";
+import { projectionMaskReads } from "../../plan/projection-mask-reads.js";
 import type { BoundedContextIR, LoomModel, SystemIR } from "../../types/loom-ir.js";
 import { isQueryTimeProjection } from "../../types/projection.js";
 import { canonicalCreate } from "../../util/canonical-lifecycle.js";
@@ -58,6 +63,14 @@ export function validateMigrationMasks(loom: LoomModel, diags: LoomDiagnostic[])
 }
 
 export function validateMaskSinks(ctx: BoundedContextIR, diags: LoomDiagnostic[]): void {
+  for (const { unit, via, target } of unservedLineageInputs(ctx)) {
+    diags.push({
+      severity: "error",
+      code: "loom.mask-flow",
+      message: diagMessage("loom.mask-flow#lineage", { unit, via, target }),
+      source: `${ctx.name}/${unit}`,
+    });
+  }
   const masksEvents = ctx.events.some((e) => e.fields.some((f) => f.maskUnless));
   if (!masksEvents && !ctx.aggregates.some(carriesFieldMask)) return;
   for (const leak of maskedAnswers(ctx)) {
@@ -104,6 +117,31 @@ export function validateMaskSinks(ctx: BoundedContextIR, diags: LoomDiagnostic[]
           origin: f.origin,
         });
       }
+    }
+  }
+}
+
+/** A query-time projection whose rows carry a masked value nothing redacts. */
+export function validateProjectionMaskReads(
+  ctx: BoundedContextIR,
+  sys: SystemIR | undefined,
+  diags: LoomDiagnostic[],
+): void {
+  for (const proj of ctx.projections) {
+    for (const r of projectionMaskReads(proj, ctx, contextsOf(sys, ctx)).reads) {
+      const name = proj.name;
+      const src = r.source;
+      const vias = r.members.join("', '");
+      diags.push({
+        severity: "error",
+        code: "loom.mask-flow",
+        message:
+          r.role === "from"
+            ? diagMessage("loom.mask-flow#projected", { name, src, vias })
+            : diagMessage("loom.mask-flow#joined", { name, src, vias }),
+        source: `${ctx.name}/projection/${proj.name}`,
+        origin: proj.origin,
+      });
     }
   }
 }
@@ -200,22 +238,6 @@ export function validateStateMasks(ctx: BoundedContextIR, diags: LoomDiagnostic[
           origin: f.origin,
         });
       }
-    }
-    // A query-time projection over a masked fold reads the stored rows
-    // directly, past the wire that redacts them.
-    const src = proj.query?.sourceKind === "projection" ? proj.query.source : undefined;
-    const folded = ctx.projections.find((x) => x.name === src);
-    if (folded && projectionRowMasks(folded).length > 0) {
-      diags.push({
-        severity: "error",
-        code: "loom.projection-mask-invalid",
-        message: diagMessage("loom.projection-mask-invalid#source", {
-          name: proj.name,
-          src: folded.name,
-        }),
-        source: `${ctx.name}/projection/${proj.name}`,
-        origin: proj.origin,
-      });
     }
   }
 }
