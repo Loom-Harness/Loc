@@ -44,7 +44,7 @@ let declaredPlurals: ReadonlyMap<string, string> = new Map(
 
 /** A name's dictionary key: casing and word breaks do not distinguish terms,
  *  so `URLAlias`, `urlAlias` and `url_alias` read one declaration. */
-function termKey(name: string): string {
+export function termKey(name: string): string {
   return name.replace(/_/g, "").toLowerCase();
 }
 

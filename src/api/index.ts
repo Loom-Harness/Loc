@@ -39,6 +39,7 @@ import {
   validateLoomModel,
 } from "../ir/validate/validate.js";
 import type { Model } from "../language/generated/ast.js";
+import type { ModelPatch, PatchResult } from "../language/model-patch.js";
 import { applyPatches as applyPatchesTo } from "../language/model-patch.js";
 import { buildOutline } from "../language/print/index.js";
 import { withSharedDocument } from "../language/shared-services.js";
@@ -52,6 +53,7 @@ import {
   skeletonTarget,
 } from "../system/skeleton.js";
 import { WALKER_LAYOUT_PRIMITIVES, WALKER_SUB_PRIMITIVES } from "../util/walker-primitive-names.js";
+import { renameRefusal } from "./rename-check.js";
 import {
   buildGenerateReport,
   buildValidateReport,
@@ -91,7 +93,7 @@ export type {
   PatchResult,
   PatchTextEdit,
 } from "../language/model-patch.js";
-export { applyPatches, resolvePatchEdits } from "../language/model-patch.js";
+export { resolvePatchEdits } from "../language/model-patch.js";
 export {
   renderSkeleton,
   SKELETON_FILES,
@@ -405,7 +407,7 @@ export async function scaffoldTestStubs(
   });
   if (!plan.ok) return { ok: false, source, stubs: [], reason: plan.reason };
   if (plan.stubs.length === 0) return { ok: true, source, stubs: [] };
-  const patched = await applyPatchesTo(
+  const patched = await applyPatches(
     source,
     plan.stubs.map((s) => s.patch),
   );
@@ -418,6 +420,30 @@ export async function scaffoldTestStubs(
     };
   }
   return { ok: true, source: patched.text, stubs: plan.stubs };
+}
+
+/** Apply `patches` to `source` atomically (`language/model-patch.ts`), then
+ *  refuse the batch when a `rename` in it left the model invalid. */
+export async function applyPatches(source: string, patches: ModelPatch[]): Promise<PatchResult> {
+  const result = await applyPatchesTo(source, patches);
+  const renames = patches.filter((p) => p.op === "rename");
+  if (!result.ok || renames.length === 0) return result;
+  // A batch of one rename reads the new name back as the old when matching
+  // errors; a mixed batch has no such pair and compares messages as they are.
+  const only = patches.length === 1 ? renames[0]! : undefined;
+  const refusal = await renameRefusal(
+    source,
+    result.text,
+    only ? (only.target.split(/[ .]/).pop() ?? "") : "\u0000",
+    only?.source ?? "\u0000",
+  );
+  if (!refusal) return result;
+  return {
+    ok: false,
+    text: source,
+    applied: [],
+    errors: renames.map((patch) => ({ patch, message: refusal })),
+  };
 }
 
 /** One unit's brief, as {@link briefs} answers it. */

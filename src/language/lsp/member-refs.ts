@@ -18,6 +18,7 @@ import {
   isEntityPart,
   isEnumDecl,
   isEnumValue,
+  isEventDecl,
   isFunctionDecl,
   isLambda,
   isLetStmt,
@@ -61,6 +62,8 @@ export function isRenameableMember(node: AstNode): boolean {
   // / member access (`Status.Open`) the cross-reference index can't see, so —
   // like aggregate members — they rename through the member-usage path.
   if (isEnumValue(node)) return true;
+  // an event's field is read through member access and written by `emit`
+  if (node.$type === "Property" && isEventDecl(node.$container)) return true;
   if (!isEntityLike(node.$container)) return false;
   const t = node.$type;
   return (
