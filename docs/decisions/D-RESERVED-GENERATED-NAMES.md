@@ -25,7 +25,9 @@ escaped, and shipped models that used a refused name were rewritten.
   the platform type fully qualified; the python and node import finalizers
   alias the framework import (`from fastapi import Request as
   _fastapi_Request`) and keep the model's name bare, the events module
-  included; the .NET units write the BCL or project type `global::` and alias
+  included (`clashAliases` in `src/generator/_imports/ts.ts` is node's "spell
+  around" half: one order says which claimant of a name keeps it, and every
+  other takes an alias no word of the module uses); the .NET units write the BCL or project type `global::` and alias
   the domain type where a namespace takes its name, and spell a domain type
   named like a method of the unit's class `global::` where it is a static
   member's receiver (`All.FromStored(…)` inside a Dapper repository that

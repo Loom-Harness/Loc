@@ -390,10 +390,19 @@ function clashAliases(
   declared: ReadonlySet<string>,
   path: string | undefined,
   isModelType: (sym: ImportSymbol) => boolean,
+  /** Every underscored word of the module's text.  An author may name a type, a
+   *  parameter or a local `_X`; an alias that is no word of the text collides
+   *  with none of them and is shadowed by none, whatever the scope. */
+  words: ReadonlySet<string>,
 ): { aliases: Map<string, string>; rewrites: HandRewrite[] } {
   const aliases = new Map<string, string>();
   const rewrites: HandRewrite[] = [];
-  const taken = new Set<string>([...hand.keys(), ...declared, ...used.map((s) => spelling(s))]);
+  const taken = new Set<string>([
+    ...words,
+    ...hand.keys(),
+    ...declared,
+    ...used.map((s) => spelling(s)),
+  ]);
   const claimants = new Map<string, Map<string, ImportSymbol>>();
   for (const sym of used) {
     const of = claimants.get(spelling(sym)) ?? new Map<string, ImportSymbol>();
@@ -574,6 +583,7 @@ function resolveTsModule(input: string, opts: FinalizeTsOptions): string {
     topLevelDeclarations(text),
     opts.path,
     (s) => modelTypes.has(bindingKey(s)),
+    new Set(text.match(/(?<![\w$])_[\w$]*/g)),
   );
   const rebound = rewrites.reduce(rebindHandImport, text);
   const hand = handBindings(rebound);

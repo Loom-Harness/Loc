@@ -384,6 +384,27 @@ describe("finalizeTsModule: referenced symbols that share a name", () => {
   });
 });
 
+// An identifier may start with an underscore, so an author can spell an alias.
+// String-tier: which name a binding resolves to is `tsc`'s, over spelling no
+// booted run observes.
+describe("finalizeTsModule: an author's name spelled like the alias", () => {
+  const runtime = tsNamed("~/kernel/errors", "X");
+  const model = tsNamed("~/host/types", "X");
+  const isModelModule = (m: string): boolean => m === "~/host/types";
+  const finalize = (...body: string[]): string =>
+    finalizeTsModule(mod("", ...body, ""), { path: "host/x.ts", isModelModule });
+
+  it.each<[string, string[]]>([
+    ["a parameter", [`function f(_X: string) { return [_X, ${ref(model)}, ${ref(runtime)}]; }`]],
+    ["a local", [`function f() { const _X = 1; return [_X, ${ref(model)}, ${ref(runtime)}]; }`]],
+    ["a type", [`f(${ref(tsNamed("~/host/types", "_X"))}, ${ref(model)}, ${ref(runtime)});`]],
+  ])("%s keeps it, and the alias takes the next", (_what, body) => {
+    const out = finalize(...body);
+    expect(out).toContain('import { X as __X } from "../kernel/errors";');
+    expect(out).toMatch(/\b_X, X, __X\b/);
+  });
+});
+
 describe("tsClashAlias", () => {
   it("prefixes an underscore until the name is free", () => {
     expect(tsClashAlias("X", new Set())).toBe("_X");
