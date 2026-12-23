@@ -130,11 +130,9 @@ export interface WorkflowStmtTarget extends LeafPerKind<string[]> {
    *  for Hono/Python), so the target renders `st.entity` itself. */
   repoDelete(st: ByKind<"repo-delete">, indent: string): string[];
   resourceCall(st: ByKind<"resource-call">, indent: string): string[];
-  /** `Transfer.run(src, dst, amount)` — a bare orchestrator call into a
-   *  `domainService` operation (domain-services.md rev. 4, the `mutating`
-   *  tier).  Renders `st.call` (a `callKind: "domain-service"` Call) as a
-   *  statement; the aggregates it mutates persist via the workflow's exit-saves
-   *  (`savesAtExit`), not here. */
+  /** `Policy.check(order)` — a bare call into a `domainService` operation, run
+   *  for its guards.  Renders `st.call` (a `callKind: "domain-service"` Call) as
+   *  a statement. */
   domainServiceCall(st: ByKind<"domain-service-call">, indent: string): string[];
   /** `notFound` — end the body with the backend's not-found answer: raise the
    *  SAME error a `getById` miss raises, carrying `notFoundStmtDetail(st)` as
@@ -578,8 +576,7 @@ export interface PipelineOptions {
 
 /** Does `st` always bind a name the chain can answer as its result?  The last
  *  such statement of a body is the result slot of a chain that answers its
- *  last binding.  A `domain-service-call` is absent on purpose: whether it
- *  binds depends on how the backend inlines it. */
+ *  last binding. */
 function bindsResult(st: WorkflowStmtIR): boolean {
   switch (st.kind) {
     case "factory-let":
@@ -591,6 +588,8 @@ function bindsResult(st: WorkflowStmtIR): boolean {
     case "projection-let":
     case "assign":
       return true;
+    case "send":
+      return st.result !== undefined;
     case "precondition":
     case "requires":
     case "emit":
@@ -604,7 +603,6 @@ function bindsResult(st: WorkflowStmtIR): boolean {
     case "if-let":
     case "if":
     case "variant-match":
-    case "send":
     case "with-org":
     case "with-user":
     case "fail":

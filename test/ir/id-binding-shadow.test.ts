@@ -80,10 +80,15 @@ context Work {
     done: bool
     operation close() { done := true }
   }
+  command CloseWorkOrder { id: WorkOrder id }
+  commandHandler CloseWorkOrder(cmd: CloseWorkOrder) {
+    let o = WorkOrder.get(cmd.id)
+    o.close()
+  }
+
   workflow closeOrder {
     create(id: WorkOrder id) {
-      let wo = WorkOrder.get(id)
-      wo.close()
+      send CloseWorkOrder { id: id }
     }
   }
 }
@@ -246,8 +251,7 @@ system IdShadow {
       }
       workflow closeOrder {
         create(id: WorkOrder id) {
-          let wo = WorkOrder.get(id)
-          wo.close()
+          send CloseWorkOrderCommand { id: id }
         }
       }
     }

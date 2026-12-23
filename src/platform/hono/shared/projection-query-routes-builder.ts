@@ -56,6 +56,7 @@ import {
 } from "../../../ir/plan/gathered-read.js";
 import { projectionQueryParams } from "../../../ir/plan/index.js";
 import type { ReadMask } from "../../../ir/plan/mask-points.js";
+import { projectionReadTakesCurrentUser } from "../../../ir/plan/read-principal.js";
 import { rowScopeDiscriminator } from "../../../ir/plan/row-scope.js";
 import type {
   EnrichedAggregateIR,
@@ -972,10 +973,10 @@ function emitQueryProjectionRoute(
   body.push(`    const repo = new ${source}Repository(db, events);`);
   // Argument order matches the synthesised find's signature: the projection's
   // declared params, then the trailing `currentUser` a principal-reading
-  // predicate adds — the same order `findQueryMethod` emits.
+  // `where` adds — the same order `findQueryMethod` emits.
   const projArgs = [
     ...params.map((param) => wireToDomainExpr(param.name, param.type, ctx)),
-    ...(usesUser ? ["currentUser"] : []),
+    ...(projectionReadTakesCurrentUser(p) ? ["currentUser"] : []),
   ];
   body.push(`    const rows = await repo.${N.stem(p.name)}(${projArgs.join(", ")});`);
   // Bulk-load every `join` follow (dependency-ordered), then project.  Each
@@ -1058,7 +1059,12 @@ function emitQueryProjectionRoute(
     // SHORTHAND (no `select`): the row IS the source aggregate's wire shape, so
     // serialise each source row through the repository's `toWire` (the same
     // projection the aggregate's own read routes use) — no per-field mapping.
-    body.push(`    const projected = rows.map((r) => repo.toWire(r));`);
+    // A base's `toWire` answers the tagged row of the concrete; parsing it
+    // through the declared row keeps the base's own fields.
+    const serialised = projectionSourceAggregate(p, ctx)?.isAbstract
+      ? `${T}Row.parse(repo.toWire(r))`
+      : "repo.toWire(r)";
+    body.push(`    const projected = rows.map((r) => ${serialised});`);
   } else {
     const projectedFields = (p.query!.selects ?? [])
       .map((s) => {

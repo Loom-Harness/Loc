@@ -25,17 +25,23 @@ system ReactorEmitsSys {
         count: int
         on(e: InvoiceRaised) { count := count + 1 }
       }
+      command CreateInvoice { orderRef: string }
+      commandHandler CreateInvoice(cmd: CreateInvoice): Invoice id {
+        let o = Invoice.create(orderRef: cmd.orderRef)
+        return o.id
+      }
+
       workflow PlacedBilled {
         orderId: Order id
         create(e: OrderPlaced) by e.order {
-          let i = Invoice.create(orderRef: "placed")
+          send CreateInvoice { orderRef: "placed" }
           emit InvoiceRaised { order: e.order }
         }
       }
       workflow ArchiveBilled {
         orderId: Order id
         create(e: OrderArchived) by e.order {
-          let i = Invoice.create(orderRef: "archived")
+          send CreateInvoice { orderRef: "archived" }
           emit ArchiveNoted { order: e.order }
         }
       }

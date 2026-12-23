@@ -2,7 +2,7 @@
 
 Identity and access for a Loom system, in one place: the system-scope `user` claim shape, the `auth { … }` OIDC config that generates a real verifier, the per-subdomain `permissions` catalogue (with `implies` grant hierarchy), the `requires` gate (HTTP 403), named `policy` functions, the `policy { … }` block (the own-org `local` floor and its `deny` carve-outs), `mask unless` field redaction, the magic `currentUser`, and `sensitive(...)` tagging. Reach for this chapter when a request must be checked against *who the caller is* — distinct from `precondition`, which checks *what state the aggregate is in* (403 vs 422). Loom owns no auth runtime: declaring this surface generates the typed principal, the middleware, the verifier, the gates and the query filters; the IdP owns credentials, MFA and consent.
 
-> **Grammar:** `UserBlock` / `UserField` / `UserFieldName`, `AuthBlock`, `OidcConfig`, `AuthConfigValue`, `ClaimsMap` / `ClaimEntry`, `SessionMode`, `Enforcement`, `AuthMode`, `PermissionsBlock` / `PermissionDecl`, `PolicyDecl` / `PolicyReadRule` / `PolicyVerb` / `ReadLevel`, `RequiresStmt`, `RequiresProp`, `SensitivityClause`, `Property`'s `mask unless`, `TenancyDecl` · **Validators:** `loom.auth-without-user`, `loom.auth-no-user-block`, `loom.duplicate-auth-block`, `loom.duplicate-user-block`, `loom.user-duplicate-field`, `loom.auth-unknown-provider`, `loom.auth-missing-issuer`, `loom.auth-missing-client-id`, `loom.auth-unknown-claim-field`, `loom.duplicate-permission`, `loom.unknown-permission`, `loom.permission-implies-self`, `loom.permission-implies-unknown`, `loom.policy-*`, `loom.field-mask-*`, `loom.currentuser-not-in-request-scope`, `loom.default-deny-ungated`, `loom.audit-history-ungated`, `loom.policy-read-gate-not-current-user`, `loom.projection-gate-not-current-user`, `loom.workflow-gate-not-current-user`, `loom.workflow-currentuser-find`, `loom.guard-principal-without-auth`, `loom.stamp-principal-without-auth`, `loom.current-user-needs-auth-ui`, `loom.auth-ui-misplaced`, `loom.auth-ui-target-open`, `loom.auth-ui-unsupported-framework` · **Docs:** [`../auth.md`](../auth.md), [`../tenancy.md`](../tenancy.md)
+> **Grammar:** `UserBlock` / `UserField` / `UserFieldName`, `AuthBlock`, `OidcConfig`, `AuthConfigValue`, `ClaimsMap` / `ClaimEntry`, `SessionMode`, `Enforcement`, `AuthMode`, `PermissionsBlock` / `PermissionDecl`, `PolicyDecl` / `PolicyReadRule` / `PolicyVerb` / `ReadLevel`, `RequiresStmt`, `RequiresProp`, `SensitivityClause`, `Property`'s `mask unless`, `TenancyDecl` · **Validators:** `loom.auth-without-user`, `loom.auth-no-user-block`, `loom.duplicate-auth-block`, `loom.duplicate-user-block`, `loom.user-duplicate-field`, `loom.auth-unknown-provider`, `loom.auth-missing-issuer`, `loom.auth-missing-client-id`, `loom.auth-unknown-claim-field`, `loom.duplicate-permission`, `loom.unknown-permission`, `loom.permission-implies-self`, `loom.permission-implies-unknown`, `loom.policy-*`, `loom.field-mask-*`, `loom.currentuser-not-in-request-scope`, `loom.default-deny-ungated`, `loom.audit-history-ungated`, `loom.policy-read-gate-not-current-user`, `loom.projection-gate-not-current-user`, `loom.workflow-gate-not-current-user`, `loom.workflow-currentuser-find`, `loom.guard-principal-without-auth`, `loom.stamp-principal-without-auth`, `loom.current-user-needs-auth-ui`, `loom.auth-ui-misplaced`, `loom.auth-ui-missing`, `loom.auth-ui-target-open`, `loom.auth-ui-unsupported-framework` · **Docs:** [`../auth.md`](../auth.md), [`../tenancy.md`](../tenancy.md)
 
 All five backends emit auth files. The middleware, verifier seam, `requires`→403 mapping, `permissions.<name>` lowering, the `policy { … }` rules and `mask unless` redaction are structurally identical across them — the divergence is host-language syntax and, for Elixir, the topology (a plug plus context-function guards rather than route-level throws). The frontends consume only the session probe; the `auth: ui` page gate is covered in [UI pages](15-ui-pages-structure.md) and [`../auth.md`](../auth.md#ui-gate--page--requires-expr-).
 
@@ -150,7 +150,7 @@ end
 
 The `user` block declares the shape; `auth: required` on a **deployable** opts it into the decode middleware. Without it the deployable stays open. With it but no `user` block, `loom.auth-no-user-block` fires (the sibling `loom.auth-without-user` is the *auth-block-without-user* case). The middleware decodes the token via the verifier hook, stashes the principal on the request context, and 401s on failure. A shared bypass list (`/health`, `/ready`, `/openapi.json`, `/swagger`, the OIDC handshake paths) keeps framework endpoints anonymous so smoke tests and the OpenAPI parity check work without tokens. Every backend decides on the path its router dispatches — percent-decoded, path parameters stripped, dot segments resolved — and a bypass prefix matches only its canonical spelling, so `/%61pi/docs`, `/api;x/docs` or `/%68ealth` are gated like `/api/docs`.
 
-`AuthMode` is a two-value union: `required` (backend — decode + enforce) and `ui` (frontend — the client-side session guard). `auth: ui` on a backend deployable is `loom.auth-ui-misplaced` (it replaced the older `auth-ui-on-backend` code); pointing it at a target that is not `auth: required` is `loom.auth-ui-target-open`; a framework outside `react`/`vue`/`svelte`/`angular`/`feliz`/`flutter` is `loom.auth-ui-unsupported-framework`.
+`AuthMode` is a two-value union: `required` (backend — decode + enforce) and `ui` (frontend — the client-side session guard). `auth: ui` on a backend deployable is `loom.auth-ui-misplaced` (it replaced the older `auth-ui-on-backend` code); pointing it at a target that is not `auth: required` is `loom.auth-ui-target-open`; a frontend whose target is `auth: required` and which declares no `auth: ui` gets no sign-in, and is warned as `loom.auth-ui-missing`; a framework outside `react`/`vue`/`svelte`/`angular`/`feliz`/`flutter` is `loom.auth-ui-unsupported-framework`.
 
 ::: tabs backend
 == node
@@ -709,7 +709,7 @@ Into H: `user` (optional until the row is bound), `role`, `name` (`""` until bou
 - `operation leave()` — the member's own act.
 - `operation erase()` — blanks `name` and `email`, status `erased`.
 
-Beside H: `enum HStatus { invited active left revoked erased }`, `published event HInvited is tenantOwned` (carries the invited row's org; published, so a listener in another context — the registry's — can take it), `aggregate HErasure` (the data subject's request, shared data; its `create` emits `HUserErased`), `event HUserErased` (shared: it carries no org), `criterion HOfUser`, and `workflow HEraseEverywhere`, which reads the user's memberships `ignoring tenantOwned` and runs `erase()` on each inside `with organizationContext.org = m.tenantId { … }`. H also carries `derived org: string = tenantId` (the row's tenant on the wire), and the context gets `queryHandler MyMemberships(): H[]` — the caller's own active memberships in every tenant, read `ignoring tenantOwned`: the org switcher's "your orgs" source — which `routes` mounts org-less on an api that routes H's subdomain, `route GET "/me/memberships" -> Ctx.MyMemberships` (a route the author writes at that path wins); on node a signed-in caller with no membership in the operating org still reaches that feed and `GET /api/auth/me` (`currentUser.role` reads null there), and no other route — unless the registry rung admitted their switch into that org, an access-recorded entry that needs no membership (`currentUser.role` reads null, so a role gate refuses them).
+Beside H: `enum HStatus { invited active left revoked erased }`, `published event HInvited is tenantOwned` (carries the invited row's org; published, so a listener in another context — the registry's — can take it), `aggregate HErasure` (the data subject's request, shared data; its `create` emits `HUserErased`), `event HUserErased` (shared: it carries no org), `criterion HOfUser`, and `workflow HEraseEverywhere`, which reads the user's memberships `ignoring tenantOwned` and sends `HEraseOne` for each inside `with organizationContext.org = m.tenantId { … }` (its handler runs `erase()`). H also carries `derived org: string = tenantId` (the row's tenant on the wire), and the context gets `queryHandler MyMemberships(): H[]` — the caller's own active memberships in every tenant, read `ignoring tenantOwned`: the org switcher's "your orgs" source — which `routes` mounts org-less on an api that routes H's subdomain, `route GET "/me/memberships" -> Ctx.MyMemberships` (a route the author writes at that path wins); on node a signed-in caller with no membership in the operating org still reaches that feed and `GET /api/auth/me` (`currentUser.role` reads null there), and no other route — unless the registry rung admitted their switch into that org, an access-recorded entry that needs no membership (`currentUser.role` reads null, so a role gate refuses them).
 
 **Joining.** A member joins through the invited row. On a request whose caller holds no active row in the operating org, the server first binds every invited row addressed to the caller's e-mail, when `currentUser.emailVerified` is true: the e-mail is compared case-insensitively, a row invited more than `inviteTtl` days ago (14 by default) never binds (a row with no `invitedAt`, such as a seed row, does), and binding sets `user`, `status` active and, when the principal declares `name`, the member's name. There is no accept step. A bound member's requests never run it, and the e-mail is never read again once bound. The bind runs on any request, so the own-memberships feed (the landing page's read) binds the caller's invites in every org at once.
 
@@ -758,12 +758,16 @@ system Shop {
       aggregate Org has crud { name: string }
       aggregate Member is tenantOwned { }
       // unfold:
+      //   command MemberInviteFounder { email: string?  role: string }
+      //   commandHandler MemberInviteFounderHandler(cmd: MemberInviteFounder) {
+      //     let invite = Member.create(email: cmd.email, role: cmd.role)
+      //   }
       //   workflow MemberFounding {
       //     org: Org id
       //     create(e: OrgFounded) by e.org {
       //       if e.owner != null {
       //         with organizationContext.org = e.org {
-      //           let invite = Member.create(email: e.owner, role: admin)
+      //           send MemberInviteFounder { email: e.owner, role: admin }
       //         }
       //       }
       //     }
@@ -1003,8 +1007,7 @@ aggregate Order {
 workflow closeOrder {
   orderRef: Order id
   create(e: Shipped) by e.order {
-    let o = Order.get(e.order)
-    o.finish()                       // gate evaluated against the system principal
+    send FinishOrderCommand { id: e.order }   // its handler's gate runs against the system principal
   }
 }
 ```
@@ -1012,31 +1015,36 @@ workflow closeOrder {
 ::: tabs backend
 == node
 ```ts
-// host/workflows.ts
+// host/workflows.ts — the reaction binds the principal its sends run as
 export async function closeOrderStartShipped(db, events, e: Events.Shipped): Promise<void> {
   const currentUser = systemPrincipal();          // auth/middleware.ts
   // …
-  if (!((currentUser.isSystem === true) || (currentUser.permissions).includes("d.close")))
-    throw new ForbiddenError("Forbidden: currentUser.isSystem || currentUser.permissions.contains(permissions.close)");
-  o.finish();
+  await dispatchFinishOrderCommand(db, events, { id: e.order }, currentUser);
 }
+// ord/dispatch.ts — the handler evaluates the gate
+if (!((currentUser.isSystem === true) || (currentUser.permissions).includes("d.close")))
+  throw new ForbiddenError("Forbidden: currentUser.isSystem || currentUser.permissions.contains(permissions.close)");
+o.finish();
 ```
 == dotnet
 ```csharp
 // <Context>/Application/Workflows/CloseOrderStartShippedHandler.cs
 var currentUser = global::Api.Auth.User.SystemPrincipal(RequestContext.Current?.CurrentUser);
+// <Context>/Application/Orders/Commands/FinishOrderHandler.cs
 if (!(currentUser.IsSystem || (currentUser.Permissions).Contains("d.close"))) throw new ForbiddenException("…");
 ```
 == java
 ```java
 // <context>/application/OrdDispatcher.java — @EventListener, on the publishing thread
 var currentUser = User.systemPrincipal(CurrentUserAccessor.currentOrNull());
+// <context>/application/OrderService.java
 if (!(currentUser.isSystem() || currentUser.permissions().contains("d.close"))) throw new ForbiddenException("…");
 ```
 == python
 ```python
 # app/host/dispatch.py
 current_user = system_principal()          # app/platform/auth/user.py
+# app/<context>/service.py
 if not (current_user.is_system or "d.close" in current_user.permissions):
     raise ForbiddenError("…")
 ```
@@ -1179,7 +1187,7 @@ workflow nightly {
   create(t: NightTick) by t.run {
     let owing = Invoice.all(Owing) ignoring tenantOwned
     for o in owing {
-      with organizationContext.org = o.tenantId { let reminder = Reminder.create(invoice: o.number) }
+      with organizationContext.org = o.tenantId { send CreateReminderCommand { invoice: o.number } }
     }
   }
 }
@@ -1189,7 +1197,7 @@ A shared event is raised only by its timer, an operation of a shared aggregate, 
 
 | Situation | Diagnostic |
 | --- | --- |
-| A tenant-less body creates a tenant-owned row, raises a tenant event or sends outside a `with organizationContext.org` block (`#create` / `#emit` / `#send`), or — reacting to a shared event — reads a tenant-owned aggregate without `ignoring tenantOwned` (`#read`) | `loom.tenantless-tenant-work` |
+| A tenant-less body creates a tenant-owned row, raises a tenant event or sends a command that is not limited to shared data outside a `with organizationContext.org` block (`#create` / `#emit` / `#send`), or — reacting to a shared event — reads a tenant-owned aggregate without `ignoring tenantOwned` (`#read`) | `loom.tenantless-tenant-work` |
 | `as tenant o { … }` (removed; write the `with` form) | `loom.removed-as-tenant` |
 | A `timerSource`'s `for:` event carries an org (a timer fires with none: declare the tick org-less) | `loom.timer-event-org` |
 | A shared (org-less) event raised from a tenant's request or reaction | `loom.cross-tenant-event-raised` |
@@ -1239,6 +1247,7 @@ string("Ticket(" <> "id: " <> to_string(record.id) <> ", " <> "subject: " <> "'"
 | Two `auth` blocks / two `user` blocks / two fields same name | `loom.duplicate-auth-block` / `loom.duplicate-user-block` / `loom.user-duplicate-field` |
 | Unknown `provider:` / self-hosted provider without `oidc { issuer }` / no `clientId` / unknown `claims:` target | `loom.auth-unknown-provider` / `loom.auth-missing-issuer` / `loom.auth-missing-client-id` / `loom.auth-unknown-claim-field` |
 | `oidc { … }` with no `audience:` — the `aud` check is skipped unless OIDC_AUDIENCE is set at deploy time (warning) | `loom.auth-oidc-no-audience` |
+| a frontend of an `auth: required` backend without `auth: ui` (warning) | `loom.auth-ui-missing` |
 | `auth: ui` on a backend / at an open target / on an unsupported framework | `loom.auth-ui-misplaced` / `loom.auth-ui-target-open` / `loom.auth-ui-unsupported-framework` |
 | Two permissions same name in one subdomain | `loom.duplicate-permission` |
 | `permissions.X` undeclared (or used outside any subdomain) | `loom.unknown-permission` |

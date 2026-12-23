@@ -65,9 +65,13 @@ describe("RS-36 — `.first` is partial, `.firstOrNull` is total (D-FIRST-ON-EMP
     // Vacuity guard: the whole rule is "the DECLARED type is non-optional".
     // If someone flips `first` to `T?` these assertions must be revisited, not
     // silently satisfied.
-    const sig = (n: string) => COLLECTION_OP_SIGNATURES.find((o) => o.name === n)?.signature;
-    expect(sig("first"), "`first` must stay non-optional — RS-36 rests on it").toBe("T");
-    expect(sig("firstOrNull")).toBe("T?");
+    const row = (n: string) => COLLECTION_OP_SIGNATURES.find((o) => o.name === n);
+    expect(row("first")?.returns, "`first` must stay non-optional — RS-36 rests on it").toBe(
+      "element",
+    );
+    expect(row("first")?.partial).toBe(true);
+    expect(row("firstOrNull")?.returns).toBe("element?");
+    expect(row("firstOrNull")?.partial).toBeUndefined();
   });
 
   for (const [backend, table] of Object.entries(TABLES)) {

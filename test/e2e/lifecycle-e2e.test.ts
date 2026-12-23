@@ -141,7 +141,7 @@ system Lifecycle {
           // A "poison" customer makes the reactor fail every delivery: the
           // consumer must retry it a bounded number of times, then park it.
           precondition p.customerId != "poison"
-          let s = Shipment.create(orderRef: p.order, status: "Pending")
+          send CreateShipmentCommand { orderRef: p.order, status: "Pending" }
         }
       }
       // Writes one object through the object-store resource: the dev stack

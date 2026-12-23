@@ -1,3 +1,2 @@
 d: concurrency on POST /api/notes/{id}/update :: no caller the row rules and filters admit reaches the row to POST /api/notes/{{row_id}}/update
 d: merge-patch on POST /api/notes/{id}/update :: no caller the row rules and filters admit reaches the row to POST /api/notes/{{row_id}}/update
-d: requires on POST /api/workflows/sign_up_child :: the gate runs once the body has found its row, and the probe does not know which rows POST /api/workflows/sign_up_child looks for

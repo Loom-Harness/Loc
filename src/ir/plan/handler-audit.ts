@@ -103,6 +103,27 @@ export function auditedHandlerWrite(st: WorkflowStmtIR, ctx: Scope): AuditedWrit
   return write(st, ctx);
 }
 
+/** The aggregates `stmts` saves at exit (`saves`) and changes, audited, inside a
+ *  loop or a branch.  Such a call runs any number of times and its `before`
+ *  snapshot belongs to the block, so the row cannot be written in one place
+ *  after the save: each call queues its own, and the aggregate's other rows are
+ *  queued with it to keep call order. */
+export function queuedAuditSubjects(
+  stmts: readonly WorkflowStmtIR[],
+  saves: readonly Pick<SaveEntry, "name">[],
+  ctx: Scope,
+): ReadonlySet<string> {
+  const exitSaved = new Set(saves.map((s) => s.name));
+  const queued = new Set<string>();
+  for (const top of stmts) {
+    walkWorkflowStmtsDeep(top, (st) => {
+      const w = st === top ? undefined : auditedHandlerWrite(st, ctx);
+      if (w && w.kind !== "destroy" && exitSaved.has(w.subject)) queued.add(w.subject);
+    });
+  }
+  return queued;
+}
+
 /** Whether any statement of `stmts`, at any depth, owes an audit row. */
 export function writesAudited(stmts: readonly WorkflowStmtIR[], ctx: Scope): boolean {
   let found = false;

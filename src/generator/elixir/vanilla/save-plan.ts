@@ -24,9 +24,7 @@
 // an operation touches keeps the per-call persist, as does a call whose
 // result a `match` dispatches on.  A handle an
 // `if let` branch or a `match` arm changes is threaded out of the branch to
-// the save after it, as a loop threads its accumulator.  A `mutating` domain
-// service call is the op-calls it inlines: each runs in memory when every one
-// of them can.
+// the save after it, as a loop threads its accumulator.
 
 import { lookupOp, nestedSaveScopes, type SaveEntry } from "../../../ir/plan/index.js";
 import type {
@@ -36,7 +34,6 @@ import type {
   WorkflowStmtIR,
 } from "../../../ir/types/loom-ir.js";
 import { walkWorkflowStmtsDeep } from "../../../ir/util/walk.js";
-import { type ServiceCallMutation, serviceCallMutations } from "../domain-service-emit.js";
 import { isVanillaDocAgg } from "./document-emit.js";
 import { opAppliesInMemory, opStagesForSave } from "./op-in-memory.js";
 
@@ -90,40 +87,17 @@ export function elixirSavePlan(
   sys?: SystemIR,
 ): ElixirSavePlan {
   if (!ctx) return NO_SAVE_PLAN;
-  // A service call that mutates several handles runs in memory only when every
-  // one of them is saved in memory: one it would leave unsaved keeps the call
-  // inlined as persisting calls, and the plan is made again without it.
-  const blocked = new Set<WorkflowStmtIR>();
-  for (;;) {
-    const plan = planOnce(statements, exitSaves, ctx, sys, blocked);
-    const unsaved = [...plan.applyCalls].filter(
-      (c) =>
-        c.kind === "domain-service-call" &&
-        serviceMutations(c, ctx).some((m) => !plan.savedNames.has(m.target)),
-    );
-    if (unsaved.length === 0) return plan;
-    for (const c of unsaved) blocked.add(c);
-  }
-}
-
-function planOnce(
-  statements: readonly WorkflowStmtIR[],
-  exitSaves: readonly SaveEntry[],
-  ctx: BoundedContextIR,
-  sys: SystemIR | undefined,
-  blocked: ReadonlySet<WorkflowStmtIR>,
-): ElixirSavePlan {
   const applyCalls = new Set<WorkflowStmtIR>();
   const saves = new Set<SaveEntry>();
   const inserted = new Set<SaveEntry>();
   const staged = new Set<SaveEntry>();
   const planScope = (body: readonly WorkflowStmtIR[], scopeSaves: readonly SaveEntry[]): void => {
     for (const save of scopeSaves) {
-      const calls = inMemoryCalls(save.name, body, ctx, sys, blocked);
+      const calls = inMemoryCalls(save.name, body, ctx, sys);
       if (!calls) continue;
       for (const c of calls) applyCalls.add(c);
       saves.add(save);
-      if (calls.some((c) => stagesForSave(c, ctx, save.name))) staged.add(save);
+      if (calls.some((c) => stagesForSave(c, ctx))) staged.add(save);
       if (body.some((s) => s.kind === "factory-let" && s.name === save.name)) inserted.add(save);
     }
   };
@@ -143,32 +117,11 @@ function planOnce(
   };
 }
 
-/** Does this call's apply step stage work for its save — an op-call's op, or
- *  one of the ops a service call runs on `name`? */
-export function stagesForSave(
-  st: WorkflowStmtIR,
-  ctx: BoundedContextIR | undefined,
-  name?: string,
-): boolean {
-  if (!ctx) return false;
-  if (st.kind === "domain-service-call") {
-    return serviceMutations(st, ctx).some(
-      (m) => m.target === name && m.calledOp !== undefined && opStagesForSave(m.calledOp),
-    );
-  }
-  if (st.kind !== "op-call") return false;
+/** Does this op-call's apply step stage work for its save? */
+export function stagesForSave(st: WorkflowStmtIR, ctx: BoundedContextIR | undefined): boolean {
+  if (!ctx || st.kind !== "op-call") return false;
   const op = lookupOp(ctx, st.aggName, st.op);
   return op !== undefined && opStagesForSave(op);
-}
-
-/** The mutations a `mutating` service call makes, as the Elixir inliner
- *  expands it (`serviceCallMutations`); empty for any other statement. */
-export function serviceMutations(st: WorkflowStmtIR, ctx: BoundedContextIR): ServiceCallMutation[] {
-  if (st.kind !== "domain-service-call") return [];
-  const svc = (ctx.domainServices ?? []).find((s) => s.name === st.service);
-  const op = svc?.operations.find((o) => o.name === st.op);
-  if (!op) return [];
-  return serviceCallMutations(op, st.call.kind === "call" ? st.call.args : [], ctx);
 }
 
 /** The op-calls on `name` in `body` when every one of them can run in memory
@@ -179,7 +132,6 @@ function inMemoryCalls(
   body: readonly WorkflowStmtIR[],
   ctx: BoundedContextIR,
   sys: SystemIR | undefined,
-  blocked: ReadonlySet<WorkflowStmtIR>,
 ): WorkflowStmtIR[] | undefined {
   const calls: WorkflowStmtIR[] = [];
   let inMemory = true;
@@ -192,21 +144,6 @@ function inMemoryCalls(
         if (agg && op && opAppliesInMemory(op, agg, isDoc(agg, ctx, sys)) && !guardedResult(st)) {
           calls.push(st);
         } else inMemory = false;
-      }
-      // A service call that mutates `name` runs its ops in memory when every
-      // op it runs can.
-      const muts = serviceMutations(st, ctx);
-      if (muts.some((m) => m.target === name)) {
-        const applies = muts.every((m) => {
-          const agg = ctx.aggregates.find((a) => a.name === m.aggName);
-          return (
-            agg !== undefined &&
-            m.calledOp !== undefined &&
-            opAppliesInMemory(m.calledOp, agg, isDoc(agg, ctx, sys))
-          );
-        });
-        if (applies && !blocked.has(st)) calls.push(st);
-        else inMemory = false;
       }
       // A branch that saves the handle itself (an `if` branch saves what it
       // changes) owns those calls; one that does not (an `if let` branch, a
@@ -269,7 +206,6 @@ export function contextInMemoryOps(
     };
     for (const c of plan.applyCalls) {
       if (c.kind === "op-call") add(c.aggName, c.op);
-      for (const m of serviceMutations(c, ctx)) add(m.aggName, m.member);
     }
     for (const s of plan.saves) saved.add(s.aggName);
     for (const s of plan.staged) staged.add(s.aggName);

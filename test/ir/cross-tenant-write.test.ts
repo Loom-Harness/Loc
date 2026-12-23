@@ -20,7 +20,6 @@ system S {
         operation close() { code := "closed" }
       }
       criterion ByCode(c: string) of Job = this.code == c
-      domainService Closer { operation run(j: Job) { j.close() } }
       commandHandler H(c: string): int {
         let js = ${read}
         ${body}
@@ -38,9 +37,8 @@ async function refusals(src: string): Promise<number> {
 const BLOCK = "with organizationContext.org = j.tenantId { j.close() }";
 
 describe("loom.cross-tenant-write", () => {
-  it("refuses an operation call, a service write and a removal", async () => {
+  it("refuses an operation call and a removal", async () => {
     expect(await refusals(model("for j in js { j.close() }"))).toBe(1);
-    expect(await refusals(model("for j in js { Closer.run(j) }"))).toBe(1);
     expect(await refusals(model("for j in js { Jobs.remove(j) }"))).toBe(1);
   });
 
