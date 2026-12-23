@@ -35,6 +35,7 @@ export {
 } from "./deployable.js";
 export { checkDuplicateNames } from "./duplicates.js";
 export { checkEventStreamNames } from "./event-stream.js";
+export { checkFailStatements } from "./fail-statement.js";
 export { checkForeignNames } from "./foreign-names.js";
 export { checkFrames } from "./frame.js";
 export { checkGenericCarriers, checkSelfType } from "./generics.js";

@@ -528,6 +528,14 @@ function wfCases(): Record<WorkflowStmtIR["kind"], () => WfCase> {
         wfChildren: [],
       };
     },
+    fail: () => {
+      const v = sent();
+      return {
+        node: { kind: "fail", value: v, variantTag: "E" },
+        exprChildren: [v],
+        wfChildren: [],
+      };
+    },
     "not-found": () => ({
       node: { kind: "not-found", detail: "gone" },
       exprChildren: [],

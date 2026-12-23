@@ -1598,7 +1598,7 @@
  "test/ir/workflow-event-sourced.test.ts": 0.1,
  "test/ir/workflow-for-body-let.test.ts": 0.5,
  "test/ir/workflow-function.test.ts": 0.1,
- "test/ir/workflow-implicit-transaction.test.ts": 2,
+ "test/ir/workflow-block-transaction.test.ts": 2,
  "test/ir/workflow-inline-repository-call.test.ts": 0.1,
  "test/ir/workflow-instance-gate.test.ts": 0.1,
  "test/ir/workflow-instance-shape.test.ts": 0.1,

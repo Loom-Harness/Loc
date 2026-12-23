@@ -19,7 +19,7 @@ const SOURCE = `
   system Demo {
     subdomain S { context C has handlers {
       aggregate Order { code: string
-        operation confirm(): Order or Failed { return Failed { reason: code } }
+        operation confirm(): Order or Failed { fail Failed { reason: code } }
       }
     } }
     api CApi has routes(of: S)
@@ -87,7 +87,7 @@ describe("HEEx `match await` (Stage 2) — server-side variant-match", () => {
       system Demo {
         subdomain S { context C has handlers {
           aggregate Order { code: string
-            operation confirm(): Order or Failed or Declined { return Failed { reason: code } }
+            operation confirm(): Order or Failed or Declined { fail Failed { reason: code } }
           }
         } }
         api CApi has routes(of: S)
@@ -141,7 +141,7 @@ describe("HEEx `match await` — subject shapes", () => {
       system Demo {
         subdomain S { context C has handlers {
           aggregate Order { code: string
-            operation confirm(): Order or Failed { return Failed { reason: code } }
+            operation confirm(): Order or Failed { fail Failed { reason: code } }
           }
         } }
         api CApi has routes(of: S)

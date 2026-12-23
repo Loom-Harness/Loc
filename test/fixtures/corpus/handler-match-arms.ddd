@@ -22,14 +22,12 @@ system HandlerMatchArms {
         }
       }
       commandHandler CheckStock(cmd: CheckStockCommand): int or OutOfStock {
-        return match {
-          cmd.wanted > 3 => OutOfStock { code: cmd.code },
-          else => 3 - cmd.wanted
-        }
+        if cmd.wanted > 3 { fail OutOfStock { code: cmd.code } }
+        return 3 - cmd.wanted
       }
       queryHandler Probe(code: string, wanted: int): Reserved or OutOfStock {
+        if wanted > 3 { fail OutOfStock { code: code } }
         return match {
-          wanted > 3 => OutOfStock { code: code },
           wanted == 0 => Reserved { code: code, left: 3 },
           else => Reserved { code: code, left: 3 - wanted }
         }

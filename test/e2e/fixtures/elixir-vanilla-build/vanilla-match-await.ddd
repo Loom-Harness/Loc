@@ -18,7 +18,7 @@ system MatchAwait {
       payload Held { code: string }
       aggregate Order has crud {
         code: string
-        operation confirm(): Order or Rejected or Blocked { return Rejected { reason: code } }
+        operation confirm(): Order or Rejected or Blocked { fail Rejected { reason: code } }
         operation hold(): Held or Rejected { return Held { code: code } }
       }
     }

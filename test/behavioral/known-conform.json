@@ -1,0 +1,207 @@
+[
+  {
+    "app": "admitted-type-names/d",
+    "failure": "wire: GET /api/orders/{id} /map: null is not allowed",
+    "issue": "#8026"
+  },
+  {
+    "app": "admitted-type-names/d",
+    "failure": "wire: GET /api/orders/{id} /set: null is not allowed",
+    "issue": "#8026"
+  },
+  {
+    "app": "admitted-type-names/d",
+    "failure": "wire: GET /api/orders/{id} /duration: null is not allowed",
+    "issue": "#8026"
+  },
+  {
+    "app": "admitted-type-names/d",
+    "failure": "wire: GET /api/orders/{id} /kernel: null is not allowed",
+    "issue": "#8026"
+  },
+  {
+    "app": "admitted-type-names/d",
+    "failure": "wire: GET /api/orders/{id} /location: null is not allowed",
+    "issue": "#8026"
+  },
+  {
+    "app": "admitted-type-names/d",
+    "failure": "wire: GET /api/orders/{id} /token: null is not allowed",
+    "issue": "#8026"
+  },
+  {
+    "app": "admitted-type-names/d",
+    "failure": "wire: GET /api/orders/{id} /row: null is not allowed",
+    "issue": "#8026"
+  },
+  {
+    "app": "admitted-type-names/d",
+    "failure": "wire: GET /api/orders/{id} /lineRow: null is not allowed",
+    "issue": "#8026"
+  },
+  {
+    "app": "admitted-type-names/d",
+    "failure": "wire: GET /api/orders/{id} /all: null is not allowed",
+    "issue": "#8026"
+  },
+  {
+    "app": "admitted-type-names/d",
+    "failure": "wire: GET /api/ledgers/{id} /scale: null is not allowed",
+    "issue": "#8026"
+  },
+  {
+    "app": "admitted-type-names/d",
+    "failure": "wire: GET /api/ledgers/{id} /quote: null is not allowed",
+    "issue": "#8026"
+  },
+  {
+    "app": "admitted-type-names/d",
+    "failure": "wire: GET /api/ledgers /items/0/scale: null is not allowed",
+    "issue": "#8026"
+  },
+  {
+    "app": "admitted-type-names/d",
+    "failure": "wire: GET /api/ledgers /items/0/quote: null is not allowed",
+    "issue": "#8026"
+  },
+  {
+    "app": "admitted-type-names/d",
+    "failure": "wire: GET /api/ledgers /items/1/scale: null is not allowed",
+    "issue": "#8026"
+  },
+  {
+    "app": "admitted-type-names/d",
+    "failure": "wire: GET /api/ledgers /items/1/quote: null is not allowed",
+    "issue": "#8026"
+  },
+  {
+    "app": "admitted-type-names/d",
+    "failure": "wire: GET /api/ledgers /items/2/scale: null is not allowed",
+    "issue": "#8026"
+  },
+  {
+    "app": "admitted-type-names/d",
+    "failure": "wire: GET /api/ledgers /items/2/quote: null is not allowed",
+    "issue": "#8026"
+  },
+  {
+    "app": "datetime-wire/d",
+    "failure": "wire: GET /api/rosters/{id} /main: null is not allowed",
+    "issue": "#8026"
+  },
+  {
+    "app": "domain-symbol-collisions/d",
+    "failure": "wire: GET /api/service_providers/{id} /property: null is not allowed",
+    "issue": "#8026"
+  },
+  {
+    "app": "domain-symbol-collisions/d",
+    "failure": "wire: GET /api/service_providers/{id} /fee: null is not allowed",
+    "issue": "#8026"
+  },
+  {
+    "app": "embedded-optional/d",
+    "failure": "wire: GET /api/orders/{id} /note: null is not allowed",
+    "issue": "#8026"
+  },
+  {
+    "app": "es-tenant-bypass/d",
+    "failure": "sweep: tenancy read Order GET /api/orders/all_tenants",
+    "why": "the handler reads past the tenant floor on purpose (`ignoring`)"
+  },
+  {
+    "app": "es-tenant-bypass/d",
+    "failure": "sweep: tenancy read Order GET /api/orders/first_of_any",
+    "why": "the handler reads past the tenant floor on purpose (`ignoring`)"
+  },
+  {
+    "app": "find-bypass/d",
+    "failure": "sweep: tenancy read Note GET /api/notes/any_tenant",
+    "why": "the handler reads `ignoring tenantOwned`"
+  },
+  {
+    "app": "find-bypass/d",
+    "failure": "sweep: tenancy read Note GET /api/notes/unfiltered",
+    "why": "the handler reads `ignoring *`"
+  },
+  {
+    "app": "loom-landing/api",
+    "failure": "does not start",
+    "issue": "#8031"
+  },
+  {
+    "app": "money-builtin/d",
+    "failure": "wire: GET /api/products/{id} /discount: null is not allowed",
+    "issue": "#8026"
+  },
+  {
+    "app": "money-ops/d",
+    "failure": "wire: GET /api/invoices/{id} /linesTotal: null is not allowed",
+    "issue": "#8026"
+  },
+  {
+    "app": "multi-backend-store/d",
+    "failure": "wire: GET /api/orders/{id} /lead: null is not allowed",
+    "issue": "#8026"
+  },
+  {
+    "app": "multifile-landing/api",
+    "failure": "does not start",
+    "issue": "#8031"
+  },
+  {
+    "app": "optional-valueobject/d",
+    "failure": "wire: GET /api/persons/{id} /office: null is not allowed",
+    "issue": "#8026"
+  },
+  {
+    "app": "read-gates/d",
+    "failure": "wire: GET /api/projections/open_orders status 403 is not declared (declared: 200, 401)",
+    "issue": "#7917"
+  },
+  {
+    "app": "roster/roster",
+    "failure": "does not start",
+    "issue": "#8032"
+  },
+  {
+    "app": "shadowed-runtime-names/d",
+    "failure": "wire: GET /api/boxes/{id} /map: null is not allowed",
+    "issue": "#8026"
+  },
+  {
+    "app": "shadowed-runtime-names/d",
+    "failure": "wire: GET /api/boxes/{id} /set: null is not allowed",
+    "issue": "#8026"
+  },
+  {
+    "app": "single-containment/d",
+    "failure": "concurrency: Order \u2014 a read sends an ETag @ GET /api/orders/{id}",
+    "issue": "#8027"
+  },
+  {
+    "app": "single-containment/d",
+    "failure": "concurrency: Order \u2014 a write honours If-Match @ POST /api/orders/{id}/update",
+    "issue": "#8027"
+  },
+  {
+    "app": "single-containment/d",
+    "failure": "wire: GET /api/orders/{id} status 500 is not declared (declared: 200, 404, 422)",
+    "issue": "#8027"
+  },
+  {
+    "app": "storybook-components/api",
+    "failure": "does not start",
+    "issue": "#8031"
+  },
+  {
+    "app": "value-object-equality/d",
+    "failure": "wire: GET /api/persons/{id} /home: null is not allowed",
+    "issue": "#8026"
+  },
+  {
+    "app": "vo-field-default/d",
+    "failure": "wire: GET /api/invoices/{id} /discount: null is not allowed",
+    "issue": "#8026"
+  }
+]
