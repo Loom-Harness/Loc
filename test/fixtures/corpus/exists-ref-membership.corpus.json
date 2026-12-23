@@ -1,0 +1,36 @@
+{
+  "title": "Reference-collection membership (`this.<X id[]>.contains(…)`) inside `exists`, in a named criterion and in a row `filter`",
+  "doc": "criterion",
+  "backends": [
+    "node"
+  ],
+  "note": "the frozen backends refuse a membership they cannot spell in this row filter; their legs boot the refusal as a tracked expected failure",
+  "behavioural": {
+    "xfail": {
+      "dotnet": {
+        "issue": "#7770",
+        "expect": "error",
+        "match": "loom\\.(exists-unsupported|criterion-not-selectable)",
+        "reason": "The backend's query renderer cannot spell the membership in the row filter, so phase 7 refuses the model."
+      },
+      "java": {
+        "issue": "#7770",
+        "expect": "error",
+        "match": "loom\\.(exists-unsupported|criterion-not-selectable)",
+        "reason": "The backend's query renderer cannot spell the membership in the row filter, so phase 7 refuses the model."
+      },
+      "python": {
+        "issue": "#7770",
+        "expect": "error",
+        "match": "loom\\.(exists-unsupported|criterion-not-selectable)",
+        "reason": "The backend's query renderer cannot spell the membership in the row filter, so phase 7 refuses the model."
+      },
+      "elixir": {
+        "issue": "#7770",
+        "expect": "error",
+        "match": "loom\\.(exists-unsupported|criterion-not-selectable)",
+        "reason": "The backend's query renderer cannot spell the membership in the row filter, so phase 7 refuses the model."
+      }
+    }
+  }
+}

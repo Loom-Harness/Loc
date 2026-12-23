@@ -22,6 +22,7 @@ import type {
   TestStmtIR,
   TypeIR,
 } from "../../types/loom-ir.js";
+import { eachContextBody } from "../../util/bodies.js";
 import { canonicalDestroy } from "../../util/canonical-lifecycle.js";
 import {
   E2E_WORKFLOW_VERBS,
@@ -79,6 +80,7 @@ export function validateAggregateTestBodies(ctx: BoundedContextIR, diags: LoomDi
       );
     }
   }
+  checkUnitTestReads(ctx, diags);
   for (const agg of ctx.aggregates) {
     for (const test of agg.tests) {
       checkMatcherSubjects(
@@ -103,6 +105,52 @@ export function validateAggregateTestBodies(ctx: BoundedContextIR, diags: LoomDi
         });
       }
     }
+  }
+}
+
+/** A unit test runs one declaration in memory: nothing in it holds rows, so a
+ *  repository verb on an aggregate has nothing to call.  Only the factory
+ *  (`Agg.create`, or a named create) is a member of the aggregate itself.  A
+ *  context `test` and a `test e2e` read through a real store and are not
+ *  unit tests. */
+function checkUnitTestReads(ctx: BoundedContextIR, diags: LoomDiagnostic[]): void {
+  const integration = new Set(ctx.tests);
+  eachContextBody(ctx, {}, (b) => {
+    if (b.kind !== "test" || b.form !== "test" || integration.has(b.decl)) return;
+    checkOneUnitTest(ctx, b.source.split("/")[1] ?? "", b.decl, b.stmts, diags);
+  });
+}
+
+function checkOneUnitTest(
+  ctx: BoundedContextIR,
+  subject: string,
+  test: TestIR,
+  stmts: readonly TestStmtIR[],
+  diags: LoomDiagnostic[],
+): void {
+  const reads = new Set<string>();
+  const visit = (e: ExprIR): void => {
+    if (e.kind === "call" && e.callKind === "repo-read") reads.add(e.name);
+    if (e.kind !== "method-call" && e.kind !== "member") return;
+    const { receiver, member } = e;
+    if (receiver.kind !== "ref" || receiver.refKind === "let") return;
+    const agg = ctx.aggregates.find((a) => a.name === receiver.name);
+    if (!agg || member === "create" || agg.creates.some((c) => c.name === member)) return;
+    reads.add(`${agg.name}.${member}`);
+  };
+  for (const stmt of stmts) walkTestStmtExprsDeep(stmt, visit);
+  for (const call of reads) {
+    diags.push({
+      severity: "error",
+      code: "loom.aggregate-test-context",
+      message: diagMessage("loom.aggregate-test-context#repository", {
+        name: subject,
+        testName: test.name,
+        call,
+      }),
+      source: `${ctx.name}/${subject}.test:${test.name}`,
+      origin: test.origin,
+    });
   }
 }
 
