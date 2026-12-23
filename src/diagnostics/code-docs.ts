@@ -26,6 +26,7 @@ import { anchors as bytes } from "./code-docs/bytes.js";
 import { anchors as core } from "./code-docs/core.js";
 import { anchors as eventing } from "./code-docs/eventing.js";
 import { anchors as frontends } from "./code-docs/frontends.js";
+import { anchors as mask } from "./code-docs/mask.js";
 import { anchors as migration } from "./code-docs/migration.js";
 import { anchors as model } from "./code-docs/model.js";
 import { anchors as names } from "./code-docs/names.js";
@@ -129,6 +130,7 @@ export const CODE_DOCS_ANCHORS: Readonly<Record<string, string>> = {
   ...tenancy,
   ...persistence,
   ...projection,
+  ...mask,
   ...migration,
   ...snapshot,
   ...routes,

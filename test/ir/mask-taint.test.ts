@@ -466,7 +466,7 @@ describe("visibility taint — result sinks", () => {
       ),
     );
     return validateLoomModel(ir)
-      .filter((d) => d.code === "loom.handler-mask-leak")
+      .filter((d) => d.code === "loom.mask-flow")
       .map((d) => d.source);
   };
   const handler = (returns: string, body: string, header = "") => `query Q { p: P id }
