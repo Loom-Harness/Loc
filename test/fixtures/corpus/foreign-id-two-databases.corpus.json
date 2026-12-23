@@ -1,0 +1,57 @@
+{
+  "title": "a foreign id into another database of the deployable is checked on save through the producer's read port: its gate, tenant floor and row rule (a hidden, gated, other-tenant or missing row are refused alike); a registry reference is checked for existence only",
+  "doc": "tenancy",
+  "backends": [
+    "node"
+  ],
+  "frozenRefused": [
+    "dotnet",
+    "java",
+    "python",
+    "vanilla"
+  ],
+  "apiCaller": {
+    "//": "The registry's list is unreachable for the harness principal.",
+    "uncalled": {
+      "route:GET /api/orgs": "autoFindAll"
+    }
+  },
+  "authzGate": {
+    "//": "The isolation rungs are cross-tenant / cross-role statements in the e2e body (another tenant's customer, a clerk refused the gated vault), not refusal arms.",
+    "create POST /api/customers": "sharedTenancyIdentity",
+    "create POST /api/orders": "sharedTenancyIdentity",
+    "create POST /api/vaults": "sharedTenancyIdentity",
+    "destroy DELETE /api/orders/{id}": "sharedTenancyIdentity",
+    "find GET /api/customers": "sharedTenancyIdentity",
+    "find GET /api/orders": "sharedTenancyIdentity",
+    "find GET /api/orgs": "sharedTenancyIdentity",
+    "find GET /api/vaults": "sharedTenancyIdentity",
+    "getById GET /api/customers/{id}": "sharedTenancyIdentity",
+    "getById GET /api/orders/{id}": "sharedTenancyIdentity",
+    "getById GET /api/orgs/{id}": "sharedTenancyIdentity",
+    "getById GET /api/vaults/{id}": "sharedTenancyIdentity",
+    "operation POST /api/orders/{id}/update": "sharedTenancyIdentity",
+    "explicitHandler GET /api/customers/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/orders/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/vaults/{id}": "sharedTenancyIdentity",
+    "explicitHandler POST /api/orders/{id}/update": "sharedTenancyIdentity",
+    "explicitHandler GET /api/customers": "sharedTenancyIdentity",
+    "explicitHandler GET /api/orders": "sharedTenancyIdentity",
+    "explicitHandler GET /api/vaults": "sharedTenancyIdentity",
+    "explicitHandler DELETE /api/orders/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/orgs/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/orgs": "sharedTenancyIdentity",
+    "create POST /api/dossiers": "sharedTenancyIdentity",
+    "find GET /api/dossiers": "sharedTenancyIdentity",
+    "getById GET /api/dossiers/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/dossiers/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/dossiers": "sharedTenancyIdentity"
+  },
+  "typing": {
+    "unknown{no-rule}": {
+      "n": 1,
+      "why": "the seed row: the pass has no rule for a seed row",
+      "issue": "#6425"
+    }
+  }
+}

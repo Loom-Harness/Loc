@@ -23,7 +23,7 @@ const SOFT = `
 system S {
   capability softDeletable { isDeleted: bool  filter this.isDeleted == false }
   subdomain D { context C has handlers {
-    aggregate Order is softDeletable { code: string  total: int
+    aggregate Order is softDeletable, optimisticallyConcurrent { code: string  total: int
       operation close() { total := 0 }
     }
     criterion ByCode(c: string) of Order = this.code == c
@@ -47,7 +47,7 @@ system S {
     }
     workflow Sweep { create(c: string) {
       let j = Order.find(ByCode(c)) ignoring softDeletable
-      if let k = j { k.close() }
+      if let k = j { send CloseOrderCommand { id: k.id } }
     } }
   }}
   api SApi has routes(of: D) {
@@ -164,9 +164,9 @@ system T {
   subdomain D {
     tenancy using Organization
     context C has handlers {
-      aggregate Organization { name: string }
+      aggregate Organization is optimisticallyConcurrent { name: string }
       policy { read Organization requires true }
-      aggregate Order is tenantOwned, softDeletable { code: string  total: int
+      aggregate Order is tenantOwned, softDeletable, optimisticallyConcurrent { code: string  total: int
         operation close() requires true { total := 0 }
       }
       policy { read Order requires true }
@@ -184,7 +184,7 @@ system T {
         if let w = Order.find(Mine) ignoring * { return w } else { notFound }
       }
       workflow w { create(c: string) requires true {
-        if let o = Order.find(ByCode(c)) { o.close() }
+        if let o = Order.find(ByCode(c)) { send CloseOrderCommand { id: o.id } }
       } }
     }
   }
@@ -217,7 +217,7 @@ const INTEGRATION = `
 system Shop {
   capability softDeletable { isDeleted: bool  filter this.isDeleted == false }
   subdomain Sales { context Ordering has handlers {
-    aggregate Order is softDeletable { code: string  qty: int }
+    aggregate Order is softDeletable, optimisticallyConcurrent { code: string  qty: int }
     test "reads back a soft-deleted order" {
       let o = Order.create(code: "abc", qty: 2, isDeleted: true)
       let found = Order.find(o.id) ignoring softDeletable
@@ -278,7 +278,7 @@ system S {
   subdomain D { context C has handlers {
     criterion Big(min: int) of Order = this.total > min
     retrieval Recent() of Order { where this.total > 0 }
-    aggregate Order is softDeletable has crud { total: int }
+    aggregate Order is softDeletable, optimisticallyConcurrent has crud { total: int }
     domainService Q {
       operation viaLet(min: int): int {
         let xs = Order.all(Big(min)) ignoring softDeletable

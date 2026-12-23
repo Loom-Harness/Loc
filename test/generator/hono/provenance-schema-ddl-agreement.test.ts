@@ -28,7 +28,7 @@ const SRC = `
 system Acme {
   subdomain Sales {
     context S has handlers {
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         reference: string
         quantity: int
         unitPrice: int

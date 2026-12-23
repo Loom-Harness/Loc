@@ -658,7 +658,7 @@ describe("api caller census — cross-checked against the wire goldens", () => {
         const find = (p: string) =>
           byRoute.get(`${method} ${p}`) ??
           routed.find((r) => r.method === method && r.re.test(p))?.id;
-        // A `tenant: path` deployable is called as `/<org id>/…`; the org id is
+        // A `tenant: path` deployable is called as `/<tenant id>/…`; the tenant id is
         // the source, not part of the route.
         const id = find(full) ?? (full.startsWith("/{id}/") ? find(full.slice(5)) : undefined);
         // Unmapped routes are the NOT-LIFTED classes (projection reads,

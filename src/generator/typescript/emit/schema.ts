@@ -8,6 +8,7 @@ import { isTenantScopedStream, STREAM_TENANT_METADATA } from "../../../ir/enrich
 import { DELIVERY_COLUMNS, type DeliveryColumn } from "../../../ir/plan/delivery.js";
 import { eventLogTable, hasDurableEvents, hasStateRow } from "../../../ir/plan/index.js";
 import { type EventPayloadMask, eventPayloadMasks } from "../../../ir/plan/mask-points.js";
+import { INSTANCE_UNKNOWN_TENANT, workflowInstanceRowScope } from "../../../ir/plan/route-scope.js";
 import type { SystemTables } from "../../../ir/plan/system-tables.js";
 import { uniqueKeyFields } from "../../../ir/plan/unique-key.js";
 import type {
@@ -101,10 +102,6 @@ export function renderSchema(
   opts: {
     /** Where the deployable keeps its system tables. */
     systemTables: SystemTables;
-    /** The aggregates whose audit rows this deployable writes, each against
-     *  its context's schema (`historyTargets`): one `audit_records` table per
-     *  schema, plus the `auditRecordsOf` lookup the writers go through. */
-    audit?: readonly HistoryTarget[];
     /** The same for `provenance_records` and `provenanceRecordsOf`. */
     provenance?: readonly HistoryTarget[];
     /** The deployable maps the outbox table (`ChannelPlan.hostedDurable` is
@@ -335,14 +332,14 @@ export function renderSchema(
     if (!eventLogs.has(owner)) {
       eventLogs.set(owner, { schema: registerSchema(opts.resolveWorkflowSchema?.(wf)) });
     }
+    if (wf.instanceTenancy) eventLogs.get(owner)!.tenant = true;
   }
   for (const [owner, info] of eventLogs) {
     tables.push(emitEventLogTable(owner, info));
   }
-  // The audit and provenance history: one table per context schema, and the
+  // The provenance history: one table per context schema, and the
   // per-aggregate lookup every writer and reader goes through.
   for (const [kind, targets, render] of [
-    ["audit", opts.audit, auditTable],
     ["provenance", opts.provenance, provenanceTable],
   ] as const) {
     if (!targets || targets.length === 0) continue;
@@ -492,15 +489,13 @@ export function renderRuntimeSchema(opts: {
   readonly systemTables: SystemTables;
   readonly enums: readonly { name: string; values: readonly string[] }[];
   readonly outbox: boolean;
-  /** The audit / provenance history: one table per context schema and the
+  /** The provenance history: one table per context schema and the
    *  lookup every writer and reader goes through (`renderSchema`'s). */
-  readonly audit?: readonly HistoryTarget[];
   readonly provenance?: readonly HistoryTarget[];
 }): string {
   const tables: string[] = [];
   const schemaNames: string[] = [];
   for (const [kind, targets, render] of [
-    ["audit", opts.audit, auditTable],
     ["provenance", opts.provenance, provenanceTable],
   ] as const) {
     if (!targets || targets.length === 0) continue;
@@ -749,36 +744,6 @@ function drizzleDeliveryColumn(c: DeliveryColumn): string {
   return c.nullable ? base : `${base}.notNull()`;
 }
 
-/** One schema's audit table — `tableFactory` is `pgTable` or the schema's
- *  `<schema>Schema.table`. */
-function auditTable(name: string, tableFactory: string): string {
-  return `export const ${name} = ${tableFactory}("audit_records", {
-  auditId: text("audit_id").primaryKey(),
-  operationId: text("operation_id").notNull(),
-  action: text("action").notNull(),
-  targetType: text("target_type").notNull(),
-  targetId: text("target_id").notNull(),
-  actor: jsonb("actor"),
-  // NULLABLE like the shared MigrationsIR auditTableShape: a lifecycle action
-  // only has one side — create has no before, destroy has no after — and the
-  // writers pass null on exactly those paths.  On PGlite the Drizzle table IS
-  // the DDL (no migration runs), so a .notNull() here turns every audited
-  // create into a not-null violation that rolls the aggregate save back.
-  before: jsonb("before"),
-  after: jsonb("after"),
-  at: timestamp("at", { withTimezone: true }).notNull(),
-  status: text("status").notNull(),
-  correlationId: text("correlation_id"),
-  scopeId: text("scope_id"),
-  parentId: text("parent_id"),
-  tenantId: text("tenant_id"),
-  operatingOrg: text("operating_org"),
-}, (t) => [
-  index("audit_records_target_idx").on(t.targetType, t.targetId),
-  index("audit_records_correlation_idx").on(t.correlationId),
-]);`;
-}
-
 // Provenance history table.  Emitted only when the model declares at least
 // one written `provenanced` field.  One append-only row per provenanced
 // write, inserted in the same transaction as the operation's aggregate
@@ -928,10 +893,13 @@ function emitWorkflowStateTable(
   const tableName = workflowStateTableName(wf.name);
   const lines: string[] = [];
   const factory = schema ? `${schemaConstName(schema)}.table` : "pgTable";
-  lines.push(`export const ${lowerFirst(plural(wf.name))} = ${factory}("${tableName}", {`);
+  const constName = lowerFirst(plural(wf.name));
+  const scope = workflowInstanceRowScope(wf);
+  lines.push(`export const ${constName} = ${factory}("${tableName}", {`);
   for (const f of wf.stateFields ?? []) {
     if (f.name === wf.correlationField) {
-      lines.push(`  ${f.name}: ${drizzleIdColumn(snake(f.name))}.primaryKey(),`);
+      const key = scope ? ".notNull()" : ".primaryKey()";
+      lines.push(`  ${f.name}: ${drizzleIdColumn(snake(f.name))}${key},`);
     } else if (isRefCollectionType(f.type)) {
       // A reference collection on a saga row is one jsonb id-array column
       // (the shared migration's `JSONB`) — there is no join table.
@@ -941,7 +909,18 @@ function emitWorkflowStateTable(
       lines.push(...drizzleColumnLines(f, ctx).map((s) => `  ${s}`));
     }
   }
-  lines.push(`});`);
+  // The instance's tenant, which leads its key (`workflowInstanceRowScope`).
+  if (scope) {
+    const unknown = JSON.stringify(INSTANCE_UNKNOWN_TENANT);
+    lines.push(`  ${scope.field}: text("${scope.column}").notNull().default(${unknown}),`);
+    lines.push(`}, (table) => ({`);
+    lines.push(
+      `  ${constName}Pk: primaryKey({ columns: [table.${scope.field}, table.${wf.correlationField}] }),`,
+    );
+    lines.push(`}));`);
+  } else {
+    lines.push(`});`);
+  }
   return lines.join("\n");
 }
 

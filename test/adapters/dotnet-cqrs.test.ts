@@ -22,7 +22,7 @@ const SRC = `
 system Sys {
   subdomain Sales {
     context Orders {
-      aggregate Order {
+      aggregate Order is optimisticallyConcurrent {
         name: string
         status: int
         invariant name.length > 0

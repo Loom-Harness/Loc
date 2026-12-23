@@ -21,7 +21,7 @@ import { buildLoomModel, buildLoomModelUnchecked, enrichedContexts } from "../_h
 
 const SRC = `
   system S { subdomain M { context C {
-    aggregate Product is softDeletable has crud {
+    aggregate Product is softDeletable, optimisticallyConcurrent has crud {
       sku: string  region: string  price: int
       operation reprice(to: int) { price := to }
     }
@@ -30,10 +30,16 @@ const SRC = `
       operation ever(id: Product id): bool { return Product.find(id) ignoring softDeletable != null }
       operation used(r: string): bool { return Product.find(InRegion(r)) ignoring * != null }
     }
+    command RepriceProduct { id: Product id  to: int }
+    commandHandler RepriceProduct(cmd: RepriceProduct) {
+      let o = Product.get(cmd.id)
+      o.reprice(cmd.to)
+    }
+
     workflow w {
       create(r: string) {
-        if let p = Product.find(InRegion(r)) ignoring softDeletable { p.reprice(1) }
-        if let q = Product.find(InRegion(r)) { q.reprice(2) }
+        if let p = Product.find(InRegion(r)) ignoring softDeletable { send RepriceProduct { id: p.id, to: 1 } }
+        if let q = Product.find(InRegion(r)) { send RepriceProduct { id: q.id, to: 2 } }
       }
     }
   }}}`;

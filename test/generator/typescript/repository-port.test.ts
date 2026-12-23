@@ -10,7 +10,7 @@ import { generateSystemFiles } from "../../_helpers/generate.js";
 const SRC = `
   system S {
     subdomain D { context C {
-      aggregate Order has crud { total: int }
+      aggregate Order is optimisticallyConcurrent, has crud { total: int }
       criterion OrdersByMin(m: int) of Order = this.total > m
       queryHandler ListByMin(m: int): Order[] {
         let r = Order.all(OrdersByMin(m))
@@ -46,7 +46,7 @@ describe("repository ports (audit S7)", () => {
     expect(port).toContain("getById(id: Ids.OrderId): Promise<Order>;");
     expect(port).toContain("findManyByIds(ids: Ids.OrderId[]): Promise<Order[]>;");
     expect(port).toContain("save(aggregate: Order, expectedVersion?: number): Promise<void>;");
-    expect(port).toContain("delete(id: Ids.OrderId): Promise<void>;");
+    expect(port).toContain("delete(id: Ids.OrderId, expectedVersion?: number): Promise<void>;");
     expect(port).toContain(
       "runFindAllByOrdersByMin(m: number, page?: { offset?: number; limit?: number }): Promise<Order[]>;",
     );

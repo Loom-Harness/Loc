@@ -116,7 +116,7 @@ describe("a value object holding a cross-aggregate reference imports its id type
         rate: int
         invariant money(rate) > money("5.00")
       }
-      aggregate Bill has crud { name: string  fee: Fee }
+      aggregate Bill is optimisticallyConcurrent, has crud { name: string  fee: Fee }
     }
   }
   api BillingApi has routes(of: Billing)

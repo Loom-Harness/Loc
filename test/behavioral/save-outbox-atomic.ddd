@@ -1,0 +1,46 @@
+// Runtime fixture for save-outbox-atomic.mjs: a document-shaped and an
+// embedded-shaped aggregate raising durable events.  The broker is stood in by
+// a loopback transport, so no `test e2e` block.
+system SaveOutboxSys {
+  subdomain Sales {
+    context Shopping has handlers {
+      aggregate Cart is optimisticallyConcurrent {
+        touched: int = 0
+        create() { }
+        operation touch() {
+          touched := touched + 1
+          emit CartTouched { cart: id }
+        }
+      }
+      aggregate Wishlist is optimisticallyConcurrent {
+        touched: int = 0
+        create() { }
+        operation touch() {
+          touched := touched + 1
+          emit WishlistTouched { wishlist: id }
+        }
+      }
+      event CartTouched { cart: Cart id }
+      event WishlistTouched { wishlist: Wishlist id }
+      channel Lifecycle { carries: [CartTouched, WishlistTouched]  delivery: queue  retention: work }
+    }
+  }
+  api ShoppingApi has routes(of: Sales)
+  storage pg { type: postgres }
+  storage rabbit { type: rabbitmq }
+  resource shoppingState { for: Shopping, kind: state, use: pg, shape: { Cart: document, Wishlist: embedded } }
+  channelSource lifecycleBus { for: Lifecycle, use: rabbit }
+  deployable d {
+    platform: node
+    contexts: [Shopping]
+    dataSources: [shoppingState]
+    channels: [lifecycleBus]
+    serves: ShoppingApi
+    port: 4000
+  }
+}
+
+language Domain {
+  term Cart { plural: Carts }
+  term Wishlist { plural: Wishlists }
+}

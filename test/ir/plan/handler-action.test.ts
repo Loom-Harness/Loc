@@ -18,8 +18,8 @@ system Shop {
   subdomain Sales {
     tenancy using Org
     context Orders has handlers {
-      aggregate Org { name: string }
-      aggregate Order is tenantOwned has crud {
+      aggregate Org is optimisticallyConcurrent { name: string }
+      aggregate Order is tenantOwned, optimisticallyConcurrent has crud {
         code: string
         closed: bool = false
         operation close() requires currentUser.role == agent when !closed { closed := true }
@@ -39,7 +39,7 @@ system Shop {
 
 const AUTHORED = `
       commandHandler CloseTwice(id: Order id) {
-        let o = Orders.getById(id)
+        let o = Orders.get(id)
         o.close()
         o.close()
       }`;

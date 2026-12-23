@@ -16,7 +16,7 @@ const SRC = `
 system RetrievalShop {
   subdomain Sales {
     context Crm has handlers {
-      aggregate Customer {
+      aggregate Customer is optimisticallyConcurrent {
         active: bool
         region: string
         name: string
@@ -43,7 +43,7 @@ system RetrievalShop {
         create(rgn: string) {
           let matched = Customer.all(ByRegion(rgn))
           for c in matched {
-            c.deactivate()
+            send DeactivateCustomerCommand { id: c.id }
           }
           emit RegionDeactivated { region: rgn, at: now() }
         }
@@ -53,7 +53,7 @@ system RetrievalShop {
         create(rgn: string) {
           let top = Customer.all(ByRegion(rgn), page: { offset: 1, limit: 5 })
           for c in top {
-            c.deactivate()
+            send DeactivateCustomerCommand { id: c.id }
           }
         }
       }

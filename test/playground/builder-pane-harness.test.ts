@@ -31,7 +31,7 @@ import { parseDdd } from "../../web/src/builder/parse.js";
 
 const OK_SRC = `system S {
   context C {
-    aggregate A {
+    aggregate A is optimisticallyConcurrent {
       total: int
     }
   }
@@ -73,6 +73,12 @@ describe("pane harness — write gate (writeDecision)", () => {
 
   it("REFUSES a candidate the parser rejects", () => {
     expect(writeDecision(`${OK_SRC}\naggregate {{{`, ifParses)).toBe("refuse");
+  });
+
+  it("REFUSES a candidate only the lexer rejects — an unterminated string", () => {
+    const candidate = `context C { aggregate A { note: string = "x } }`;
+    expect(parseDdd(candidate).parserErrors).toEqual([]);
+    expect(writeDecision(candidate, ifParses)).toBe("refuse");
   });
 
   it("refuses a null candidate by default — a silent no-op is its own bug", () => {

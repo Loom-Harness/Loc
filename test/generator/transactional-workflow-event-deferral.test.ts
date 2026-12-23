@@ -15,16 +15,16 @@
 //       `BeginTransactionAsync` and flushes it after `CommitAsync`; the
 //       repository dispatch loops route through it.
 //
-// A non-transactional workflow writes once, at its end, through repositories
-// on that transaction with the same buffering dispatcher, flushed after it
-// commits.
+// The node half is gated by the behavioural corpus case
+// `test/fixtures/corpus/transactional-workflow-event-rollback.ddd`, which drives
+// a committed and a rolled-back workflow and counts the reaction's rows.
 
 import { describe, expect, it } from "vitest";
 import { dotnetPaths } from "../_helpers/dotnet-layout.js";
 import { generateSystemFiles } from "../_helpers/index.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
-const source = (platform: string, transactional: boolean): string => `system R {
+const source = (platform: string): string => `system R {
   subdomain S { context C has handlers {
     event Debited { acct: Acct id, amount: money }
     aggregate Acct {
@@ -38,15 +38,26 @@ const source = (platform: string, transactional: boolean): string => `system R {
     }
     aggregate Transfer { reference: string  source: Acct id  unique (reference) }
     aggregate Audit { note: string }
+    command CreateAudit { note: string }
+    commandHandler CreateAudit(cmd: CreateAudit): Audit id {
+      let o = Audit.create(note: cmd.note)
+      return o.id
+    }
+
     workflow onDebit {
       a: Acct id
-      create(e: Debited) by e.acct { let x = Audit.create(note: "debited") }
+      create(e: Debited) by e.acct { send CreateAudit { note: "debited" } }
     }
-    workflow pay ${transactional ? "transactional " : ""}{
+    command CreateTransfer { reference: string  source: Acct id }
+    commandHandler CreateTransfer(cmd: CreateTransfer): Transfer id {
+      let o = Transfer.create(reference: cmd.reference, source: cmd.source)
+      return o.id
+    }
+
+    workflow pay transactional {
       create(src: Acct id, reference: string) {
-        let s = Acct.get(src)
-        s.debit(money("10"))
-        let t = Transfer.create(reference: reference, source: src)
+        send DebitAcctCommand { id: src, amount: money("10") }
+        send CreateTransfer { reference: reference, source: src }
       }
     }
   } }
@@ -63,37 +74,9 @@ const fileEnding = (files: Map<string, string>, suffix: string): string => {
   return hit![1];
 };
 
-/** The `pay` route handler only — the file pools every workflow. */
-const payRoute = (src: string): string => {
-  const start = src.indexOf('path: "/pay"');
-  expect(start, "no /pay route").toBeGreaterThan(-1);
-  const end = src.indexOf("app.openapi(", start);
-  return src.slice(start, end === -1 ? undefined : end);
-};
-
-describe("node: transactional workflow defers aggregate events past commit", () => {
-  // The transactional half is NOT string-tested here: it is gated by the
-  // behavioural corpus case `test/fixtures/corpus/transactional-workflow-event-rollback.ddd`
-  // (node leg), which drives a committed and a rolled-back transactional
-  // workflow and counts the reactor's rows.  Mutation-proved there: with the
-  // tx repositories handed the root `events` dispatcher the run hangs on the
-  // reactor's PGlite deadlock and never passes.  A string copy would only add
-  // to the string tier (string-tier-ratchet.test.ts) under a stronger gate.
-
-  it("buffers a non-transactional workflow's events past its end commit", async () => {
-    const files = await generateSystemFiles(source("node", false));
-    const route = payRoute(fileEnding(files, "host/workflows.ts"));
-    expect(route).toContain("new AcctRepository(db, events)");
-    expect(route).toContain("await new AcctRepository(tx, __deferred).save(");
-    expect(route.indexOf("await __deferred.flush();")).toBeGreaterThan(
-      route.indexOf("await db.transaction("),
-    );
-  });
-});
-
 describe(".NET: transactional workflow defers aggregate events past commit", () => {
   it("opens a DomainEventDeferral before the transaction and flushes it after commit", async () => {
-    const files = await generateSystemFiles(source("dotnet", true));
+    const files = await generateSystemFiles(source("dotnet"));
     const handler = fileEnding(files, "Application/Workflows/PayHandler.cs");
     const scope = handler.indexOf("using var __deferral = DomainEventDeferral.Begin();");
     const begin = handler.indexOf("await using var tx = await _uow.BeginTransactionAsync(");

@@ -36,6 +36,19 @@ sense — today that is a workflow `create` parameter, a generic
 carrier argument, a union variant, and the per-aggregate `<Agg>Response` read
 record. They are **not** admissible as a stored aggregate field type.
 
+A record declared at the root of a file, outside every context, is one
+declaration: the contexts one deployable hosts share it without a name
+collision, while a context's own record of that name collides with it.  Two
+uses still need a record per context (`loom.hosted-type-name-collision`): a
+root-level record as a workflow `create` parameter on a deployable hosting more
+than one context, and one `T or E` result answered by handlers or workflows of
+two contexts on a frozen backend.
+
+A built-in enum or record (`ShareGranteeKind`, `Currency`) is likewise one
+declaration.  Text parsing (`s.toInt()` and its siblings) is limited to one
+context per deployable: each parsing context brings its own copy of the
+built-in parse service.
+
 ### `<Agg>Response` — the read record
 
 Every exposed aggregate and entity part has a declared `response
@@ -127,7 +140,7 @@ Those two rules are the source of truth; this section only says where the choice
 shows up in a payload. One aggregate with one of each:
 
 ```ddd
-aggregate Invoice {
+aggregate Invoice is optimisticallyConcurrent {
   amount: money
   taxRate: decimal
 
@@ -244,7 +257,7 @@ The saving shape is declared on the context's `resource` binding
 (`shape: { Cart: document }`), so **editing the binding changes the list wire**:
 
 ```ddd
-aggregate Cart has crud { name: string }
+aggregate Cart is optimisticallyConcurrent, has crud { name: string }
 // resource … { for: Shopping, kind: state, use: pg }                              → GET /carts answers { items, page, pageSize, total, totalPages }
 // resource … { for: Shopping, kind: state, use: pg, shape: { Cart: document } }   → GET /carts answers [ { … }, … ]
 ```
@@ -381,7 +394,7 @@ commandHandler Charge(account: Account id, amt: int): Account or PaymentDeclined
   let r = a.withdraw(amt)
   match r {
     int left => { return a }
-    Insufficient e => { return PaymentDeclined { available: amt - e.needed } }
+    Insufficient e => { fail PaymentDeclined { available: amt - e.needed } }
   }
 }
 ```
@@ -435,16 +448,17 @@ generated on every backend. The two surfaces differ in who selects the variant:
 
 ### Returning a `match` — one tag per arm
 
-A value `match` whose arms build different variants of the declared union is
-tagged per arm: each arm answers its own variant, and an `error` arm is the
-error path only when that arm runs.  A mutating operation decides its arm
-before it writes, so an error arm leaves no trace.
+A value `match` whose arms build different success variants of the declared
+union is tagged per arm: each arm answers its own variant.  An `error` never is
+an arm of a returned `match` (`loom.return-error`): it is answered with
+[`fail`](language-reference/06-behavior-and-statements.md#fail--the-declared-error).
 
 ```ddd
-operation decide(kind: string, notes: string): Repaired or Rejected {
+operation close(kind: string, notes: string): Repaired or Replaced or Rejected {
+  if kind == "reject" { fail Rejected { reason: title } }
   return match {
-    kind == "reject" => Rejected { reason: title },
-    else => Repaired { notes: notes }
+    kind == "repair" => Repaired { notes: notes },
+    else => Replaced { part: notes }
   }
 }
 ```
@@ -454,18 +468,12 @@ operation decide(kind: string, notes: string): Repaired or Rejected {
 if (kind === "reject") {
   return { type: "Rejected", ...(({ reason: this._title })) };
 } else {
-  return { type: "Repaired", ...(({ notes: notes })) };
+  if (kind === "repair") {
+    return { type: "Repaired", ...(({ notes: notes })) };
+  } else {
+    return { type: "Replaced", ...(({ part: notes })) };
+  }
 }
-```
-
-```elixir
-# elixir — lib/d/desk.ex
-cond do
-  kind == "reject" ->
-    {:error, "Rejected", %{reason: record.title}}
-  true ->
-    {:ok, Map.put(%{notes: notes}, :type, "Repaired")}
-end
 ```
 
 .NET and Java construct each arm's own `<Union>_<Tag>` record, Python returns
@@ -492,34 +500,30 @@ domainService Pricing {
 }
 workflow Settle {
   create(orderId: Order id, code: string) {
-    let o = Order.get(orderId)
     let q = Pricing.quote(code)
     match q {
-      Receipt rc => { o.touch() }
-      Rejected e => { o.touch() }
+      Receipt rc => { send TouchOrderCommand { id: orderId } }
+      Rejected e => { send TouchOrderCommand { id: orderId } }
     }
   }
 }
 ```
 
 ```ts
-// host/workflows.ts (node) — the union's `type` discriminates; the exit save
-// follows the match
-const o = await orders.getById(orderId);
+// host/workflows.ts (node) — the union's `type` discriminates
 const q = Pricing.quote(code);
 switch (q.type) {
   case "Receipt": {
     const rc = q;
-    o.touch();
+    await dispatchTouchOrderCommand(tx, __deferred, { id: orderId });
     break;
   }
   case "Rejected": {
     const e = q;
-    o.touch();
+    await dispatchTouchOrderCommand(tx, __deferred, { id: orderId });
     break;
   }
 }
-await orders.save(o);
 ```
 
 .NET switches over the `<Union>_<Tag>` carrier records, Java arrow-switches
@@ -527,9 +531,7 @@ over the sealed union, Python probes the tagged dict's `type`.  Phoenix runs a
 `case` over the tagged tuple the call answers (`{:ok, value}` /
 `{:error, "Tag", fields}`) as one with-clause; it refuses a union of two success
 variants, whose untagged `{:ok, value}` tuples it cannot tell apart, and the
-`if` statement's sub-shapes (`loom.elixir-match-stmt-unsupported`).  Binding the result of a MUTATING aggregate
-operation in a workflow (`let r = o.withdraw(x)`, then `match r`) is still
-refused by `loom.workflow-mutation-unsaved`.
+`if` statement's sub-shapes (`loom.elixir-match-stmt-unsupported`).
 
 ## What's deferred
 

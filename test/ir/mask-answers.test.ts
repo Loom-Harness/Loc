@@ -55,6 +55,23 @@ const query = (returns: string, body: string, header = "") =>
 const command = (returns: string, body: string) =>
   `commandHandler Q(emp: Emp id): ${returns} { let e = Emp.get(emp)  ${body} }`;
 
+describe("a declared error raised with `fail`", () => {
+  const raise = (cost: string) =>
+    command("int or TooLow", `if e.rate < 0 { fail TooLow { cost: ${cost} } }  return e.rate`);
+
+  it("is refused where a field carries the masked value", async () => {
+    expect(await found(raise("e.pay"))).toHaveLength(1);
+    expect(await found(raise("e.rate"))).toEqual([]);
+  });
+
+  it("is accepted where that field is written `exposed(…)`", async () => {
+    const { model: ast, errors } = await parseString(model(raise("exposed(e.pay)")));
+    expect(errors).toEqual([]);
+    const codes = validateLoomModel(toLoomModel(ast)).map((d) => d.code);
+    expect(codes.filter((c) => c?.startsWith("loom.mask-"))).toEqual(["loom.mask-exposed"]);
+  });
+});
+
 describe("a result computed from a masked field is refused", () => {
   it.each([
     ["the value", query("int", "return e.pay")],
@@ -86,6 +103,10 @@ describe("a result computed from a masked field is refused", () => {
       `domainService Pay { operation same(v: int): int { return v } } ${query("int", "return Pay.same(e.pay)")}`,
     ],
     [
+      "an early failure's field",
+      command("int or TooLow", "if e.rate < 0 { fail TooLow { cost: e.pay } } return e.rate"),
+    ],
+    [
       "a gate judged as somebody else",
       command("int", `with currentUser = cause { requires ${HR} } return e.pay`),
     ],
@@ -107,10 +128,10 @@ describe("a result computed from a masked field is refused", () => {
       "a block-bodied function",
       `function plain(): int { let p = pay  return p }  operation grade(): int { return plain() }`,
     ],
-    ["an error's field", `operation grade(): int or TooLow { return TooLow { cost: pay } }`],
+    ["an error's field", `operation grade(): int or TooLow { fail TooLow { cost: pay } }`],
     [
       "an error's field, through a let",
-      `operation grade(): int or TooLow { let c = pay  return TooLow { cost: c } }`,
+      `operation grade(): int or TooLow { let c = pay  fail TooLow { cost: c } }`,
     ],
   ])("%s", async (_what, members) => {
     const hits = await found("", members);
@@ -144,16 +165,14 @@ describe("a refusal may depend on a masked value", () => {
   it.each([
     [
       "which error an `if` answers",
-      `operation bid(to: int): int or TooLow { if to < pay { return TooLow { cost: to } } return to }`,
-    ],
-    [
-      "which error a `match` answers",
-      `operation bid(to: int): int or TooLow { return match { to < pay => TooLow { cost: to } else => to } }`,
+      `operation bid(to: int): int or TooLow { if to < pay { fail TooLow { cost: to } } return to }`,
     ],
     [
       "which of several errors",
       `operation bid(to: int): int or TooLow or FarTooLow {
-        return match { to < pay / 2 => FarTooLow { asked: to }  to < pay => TooLow { cost: to }  else => to }
+        if to < pay / 2 { fail FarTooLow { asked: to } }
+        if to < pay { fail TooLow { cost: to } }
+        return to
       }`,
     ],
     ["a precondition", `operation bid(to: int): int { precondition to >= pay  return to }`],
@@ -165,7 +184,8 @@ describe("a refusal may depend on a masked value", () => {
     const hits = await found(
       "",
       `operation bid(to: int): int or TooLow {
-        return match { to < pay => TooLow { cost: to }  pay > 5 => 1  else => 2 }
+        if to < pay { fail TooLow { cost: to } }
+        return match { pay > 5 => 1  else => 2 }
       }`,
     );
     expect(hits.map((h) => h.source)).toContain("Work/Emp.bid");
@@ -176,16 +196,16 @@ describe("a refusal may depend on a masked value", () => {
       await found(
         command(
           "int or TooLow",
-          "let r = e.bid(4)  return match r { int v => v  TooLow t => TooLow { cost: t.cost } }",
+          "let r = e.bid(4)  match r { int v => { return v }  TooLow t => { fail TooLow { cost: t.cost } } }",
         ),
-        `operation bid(to: int): int or TooLow { if to < pay { return TooLow { cost: to } } return to }`,
+        `operation bid(to: int): int or TooLow { if to < pay { fail TooLow { cost: to } } return to }`,
       ),
     ).toEqual([]);
   });
 });
 
 describe("an argument a rule names in its refusal", () => {
-  const op = `operation raise(by: int) { precondition enough: by > 10  rate := by }`;
+  const op = `operation raise(by: int) { precondition enough: by > 10 }`;
 
   it("is refused when it is computed from a masked field", async () => {
     const hits = await found(
@@ -223,8 +243,43 @@ describe("an argument a rule names in its refusal", () => {
   });
 });
 
-it("`exposed` on the field accepts every answer of it", async () => {
+describe("a value object whose rule names its values in its refusal", () => {
+  const cash = `valueObject Cash {
+    amount: int
+    derived twice: int = amount * 2
+    invariant RULE
+  }`;
+  const cut = (value: string, gate = "") =>
+    `operation cut(by: int): int ${gate} { let c = Cash { amount: ${value} }  return 1 }`;
+  const named = "notNegative: amount >= 0";
+
+  it.each([
+    ["read directly", named],
+    ["read through its derived", "twicePositive: twice >= 0"],
+  ])("is refused when it is built from a masked field, %s", async (_, rule) => {
+    const hits = await found(cash.replace("RULE", rule), cut("pay - by"));
+    // The operation, and the generated handler that calls it.
+    expect(hits).toEqual(
+      ["Emp.cut", "CutEmp"].map((unit) => ({
+        source: `Work/${unit}`,
+        message: diagMessage("loom.mask-flow#echoed", { unit, via: "Emp.pay" }),
+      })),
+    );
+  });
+
+  it.each([
+    ["the value is the caller's own", named, cut("by")],
+    ["the rule is unnamed, so its refusal has no `params`", "amount >= 0", cut("pay - by")],
+    ["the caller is held to the mask", named, cut("pay - by", `requires ${HR}`)],
+    ["the value is accepted", named, cut("exposed(pay - by)")],
+  ])("is admitted when %s", async (_, rule, op) => {
+    expect(await found(cash.replace("RULE", rule), op)).toEqual([]);
+  });
+});
+
+it("`exposed(…)` accepts the one answer it is written in", async () => {
+  expect(await found(query("bool", "return exposed(e.pay > 1)"))).toEqual([]);
   expect(
-    await found(query("bool", "return e.open > 1"), `open: int exposed mask unless ${HR}`),
-  ).toEqual([]);
+    await found(query("Card", "return Card { pay: exposed(e.pay), name: e.badge }")),
+  ).toHaveLength(1);
 });

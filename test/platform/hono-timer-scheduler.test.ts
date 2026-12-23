@@ -16,7 +16,7 @@ const WITH_TIMERS = `
 system Reaping {
   subdomain Ops {
     context Orders has handlers {
-      aggregate Sweep { runId: string }
+      aggregate Sweep is optimisticallyConcurrent { runId: string }
       event SweepTick { sweep: Sweep id, at: datetime }
       event SweepRan  { sweep: Sweep id, at: datetime }
       event HealthTick { at: datetime }
@@ -40,7 +40,7 @@ system Reaping {
 
 const NO_TIMERS = `
 system Plain {
-  subdomain Ops { context Orders has handlers { aggregate Order { status: string } } }
+  subdomain Ops { context Orders has handlers { aggregate Order is optimisticallyConcurrent { status: string } } }
   storage pg { type: postgres }
   resource opsState { for: Orders, kind: state, use: pg }
   api A has routes(of: Ops)
@@ -152,12 +152,18 @@ describe("timerSource → Hono durable scheduler", () => {
     const src = `
 system T {
   subdomain Up { context Clock {
-    aggregate Run has crud { label: string }
+    aggregate Run is optimisticallyConcurrent, has crud { label: string }
     published event Tick { run: Run id, at: datetime }
     channel Ticks { carries: Tick  retention: ephemeral } } }
   subdomain Down { context Billing {
-    aggregate Cut has crud { at: datetime }
-    workflow OnTick { run: Clock.Run id  create(t: Clock.Tick) by t.run { let c = Cut.create(at: t.at) } } } }
+    aggregate Cut is optimisticallyConcurrent, has crud { at: datetime }
+    command CreateCut { at: datetime }
+    commandHandler CreateCut(cmd: CreateCut): Cut id {
+      let o = Cut.create(at: cmd.at)
+      return o.id
+    }
+
+    workflow OnTick { run: Clock.Run id  create(t: Clock.Tick) by t.run { send CreateCut { at: t.at } } } } }
   storage pg { type: postgres }
   storage bus { type: redis }
   resource clockState { for: Clock, kind: state, use: pg }

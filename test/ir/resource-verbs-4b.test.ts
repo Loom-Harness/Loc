@@ -25,7 +25,7 @@ function mk(body: string): string {
   return `
 system Sys {
   subdomain Sales { context Sales {
-    aggregate Order { name: string }
+    aggregate Order is optimisticallyConcurrent { name: string }
     workflow Archive {
       create(name: string) { ${body} }
     }

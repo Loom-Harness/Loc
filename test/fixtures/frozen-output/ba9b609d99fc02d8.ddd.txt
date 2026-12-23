@@ -3,7 +3,7 @@ system W {
   user { id: string  role: string }
   subdomain S { context C has handlers {
     enum Priority { Low, High }
-    aggregate Ticket is auditable {
+    aggregate Ticket is timestamped, attributed, optimisticallyConcurrent {
       subject: string
       priority: Priority
       dueAt: datetime managed
@@ -13,37 +13,53 @@ system W {
       operation escalate() { priority := High  emit TicketEscalated { ticket: id } }
     }
     policy { read Ticket requires true }
-    aggregate Note {
+    aggregate Note is optimisticallyConcurrent {
       body: string
       writtenAt: datetime managed
       stamp onCreate { writtenAt := now() }
     }
-    aggregate Tag { label: string }
-    aggregate Pin {
+    aggregate Tag is optimisticallyConcurrent { label: string }
+    aggregate Pin is optimisticallyConcurrent {
       label: string
       touchedAt: datetime managed
       stamp onUpdate { touchedAt := now() }
     }
     event TicketEscalated { ticket: Ticket id }
     channel Lifecycle { carries: TicketEscalated  delivery: broadcast  retention: ephemeral }
+    command CreateTag { label: string }
+    commandHandler CreateTag(cmd: CreateTag): Tag id {
+      let o = Tag.create(label: cmd.label)
+      return o.id
+    }
+
     workflow openTicket {
       ticket: Ticket id
       create(subject: string, priority: Priority) {
-        let t = Ticket.create(subject: subject, priority: priority)
-        let g = Tag.create(label: subject)
+        send CreateTicketCommand { subject: subject, priority: priority }
+        send CreateTag { label: subject }
       }
     }
     workflow escalateTicket {
       create(id: Ticket id) {
-        let t = Ticket.get(id)
-        t.escalate()
+        send EscalateTicketCommand { id: id }
       }
     }
+    command CreateNote { body: string }
+    commandHandler CreateNote(cmd: CreateNote): Note id {
+      let o = Note.create(body: cmd.body)
+      return o.id
+    }
+    command CreatePin { label: string }
+    commandHandler CreatePin(cmd: CreatePin): Pin id {
+      let o = Pin.create(label: cmd.label)
+      return o.id
+    }
+
     workflow noteOnEscalation {
       ticketId: Ticket id
       create(e: TicketEscalated) by e.ticket {
-        let n = Note.create(body: "escalated")
-        let p = Pin.create(label: "escalated")
+        send CreateNote { body: "escalated" }
+        send CreatePin { label: "escalated" }
       }
     }
     commandHandler EscalateCmd(ticketId: Ticket id): Ticket id { let t = Ticket.get(ticketId)  t.escalate()  return t.id }

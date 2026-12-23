@@ -1,19 +1,31 @@
 // Surface fixture: the `migration` block and every step kind — the raw `sql`
 // step (after and `before` the structural DDL), the column rename and
-// backfill, and the table rename in place and across contexts.
+// backfill, the table rename in place and across contexts, and the initial
+// fill of a folded projection (copied and `empty`).
 version 0
 
 system Ledger {
   context Sales {
-    aggregate Order {
+    aggregate Order is optimisticallyConcurrent {
       quantity: int
       status: string
       rank: int
     }
-    aggregate PurchaseNote { text: string }
+    event Ranked { order: Order id, rank: int }
+    projection RankBoard keyed by order {
+      order: Order id
+      rank: int = 0
+      on(e: Ranked) { rank := e.rank }
+    }
+    projection RankLog keyed by order {
+      order: Order id
+      rank: int = 0
+      on(e: Ranked) { rank := e.rank }
+    }
+    aggregate PurchaseNote is optimisticallyConcurrent { text: string }
   }
   context Archive {
-    aggregate Memo { text: string }
+    aggregate Memo is optimisticallyConcurrent { text: string }
   }
 }
 
@@ -22,6 +34,8 @@ migration "evolve-orders" {
   Order.qty -> quantity
   Order.status := "pending"
   Order.rank := quantity + 1
+  RankBoard := from Order as o where o.rank > 0 select order = o.id, rank = o.rank
+  RankLog empty
   Note -> PurchaseNote
   Sales.Draft -> Archive.Memo
   sql "UPDATE sales.orders SET rank = 0 WHERE rank IS NULL"
@@ -31,4 +45,9 @@ language Domain {
   term Order { plural: Orders }
   term PurchaseNote { plural: PurchaseNotes }
   term Memo { plural: Memos }
+}
+
+language Domain {
+  term RankBoard { plural: RankBoards }
+  term RankLog { plural: RankLogs }
 }

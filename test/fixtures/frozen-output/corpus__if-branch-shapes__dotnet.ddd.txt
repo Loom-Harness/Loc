@@ -25,14 +25,14 @@ system IfBranches {
       payload Big { q: int }
       payload Small { q: int }
 
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         code: string
         status: Status
         stock: int
 
         operation ship(): Order or AlreadyShipped {
           if status == Shipped {
-            return AlreadyShipped { code: code }
+            fail AlreadyShipped { code: code }
           }
           precondition outOfStock: stock > 0
           stock := stock - 1
@@ -79,7 +79,7 @@ system IfBranches {
 
       // A provenanced field rides the wire as a `{ value, lineage }` carrier, so
       // it lives apart from `Order`, whose `ship` answers `this`.
-      aggregate Tally has crud {
+      aggregate Tally is optimisticallyConcurrent, has crud {
         qty: int
         total: int provenanced
 

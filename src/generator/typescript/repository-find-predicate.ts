@@ -35,8 +35,8 @@ import type {
 } from "../../ir/types/loom-ir.js";
 import { exprUsesCurrentUser } from "../../ir/types/loom-ir.js";
 import { nullComparison, orientComparison } from "../../ir/util/comparison-operands.js";
+import { idColumnVsOperatingTenant, idColumnVsTenantColumn } from "../../ir/util/current-tenant.js";
 import { tableOwnerName } from "../../ir/util/inheritance.js";
-import { idColumnVsOperatingOrg, idColumnVsTenantColumn } from "../../ir/util/org-context.js";
 import { principalTerm } from "../../ir/util/principal-term.js";
 import { refCollectionFieldName } from "../../ir/util/ref-collection.js";
 import { durationCtorOperand } from "../../ir/util/temporal.js";
@@ -282,10 +282,10 @@ export function lowerToDrizzle(
         ops.add(fn);
         return `${fn}(${l}, ${r})`;
       }
-      // An id column against the operating org compares as text (see
-      // `idColumnVsOperatingOrg`).
+      // An id column against the operating tenant compares as text (see
+      // `idColumnVsOperatingTenant`).
       {
-        const orgCmp = idColumnVsOperatingOrg(e);
+        const orgCmp = idColumnVsOperatingTenant(e);
         if (orgCmp) {
           const col = renderColumnRef(orgCmp.column);
           const org = renderValue(orgCmp.org);
@@ -445,14 +445,19 @@ export function lowerToDrizzle(
       const assoc = owner
         ? associationsOf(owner).find((x) => x.fieldName === fieldName)
         : undefined;
-      const arg = renderValue(e.args[0]!);
+      // A bound value, or a column of an enclosing `exists … as <row>`.
+      const arg = renderValue(e.args[0]!) ?? renderColumnRef(e.args[0]!);
       if (!assoc || arg === null) return null;
       const joinConst = joinTableConstName(assoc);
       const ownerCol = joinColumnName(assoc.ownerFk);
       const targetCol = joinColumnName(assoc.targetFk);
       ops.add("inArray");
       ops.add("eq");
-      return `inArray(schema.${tableName}.id, this.db.select({ id: schema.${joinConst}.${ownerCol} }).from(schema.${joinConst}).where(eq(schema.${joinConst}.${targetCol}, ${arg})))`;
+      ops.add("sql");
+      // A `sql` subquery, not `db.select(…)`: the predicate is also rendered
+      // where no repository handle is in scope (a reified criterion function,
+      // the `db/read-scopes` helpers).
+      return `inArray(schema.${tableName}.id, sql\`(select \${schema.${joinConst}.${ownerCol}} from \${schema.${joinConst}} where \${eq(schema.${joinConst}.${targetCol}, ${arg})})\`)`;
     }
     // A bool-returning queryable intrinsic standing alone in a boolean
     // position (`filter this.code.startsWith(p)`).  Its SQL snippet already

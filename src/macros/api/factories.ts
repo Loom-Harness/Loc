@@ -69,6 +69,7 @@ import type {
   PreconditionStmt,
   PrimitiveType,
   Projection,
+  ProjectionJoin,
   ProjectionMember,
   ProjectionSource,
   Property,
@@ -78,6 +79,9 @@ import type {
   ReturnStmt,
   Route,
   SelfType,
+  SendRhs,
+  SendStmt,
+  SendTarget,
   SensitivityClause,
   Statement,
   TypeAtom,
@@ -306,7 +310,7 @@ export function namedType(
  * `opts.access` sets the field's role for input-shaping and API
  * exposure (see `FieldAccess` in `src/language/ddd.langium` and the
  * resolution rules in `src/ir/enrich/enrichments.ts`).  Trait macros that
- * contribute server-owned fields should set this — e.g. `auditable`
+ * contribute server-owned fields should set this — e.g. `timestamped` / `attributed`
  * passes `access: "managed"` for `createdAt`/`updatedAt`; `softDeletable`
  * passes `access: "internal"` for `isDeleted`. */
 export function field(
@@ -337,7 +341,6 @@ export function field(
       type,
       provenanced: opts.provenanced ?? false,
       unchecked: false,
-      exposed: false,
       ...(opts.access ? { access: opts.access } : {}),
       ...(sensitivity ? { sensitivity } : {}),
       ...(opts.default ? { default: opts.default } : {}),
@@ -725,8 +728,18 @@ export function requiresStmt(expr: Expression): RequiresStmt {
 /** A `return <expr>` statement (grammar `ReturnStmt`) — an operation /
  * handler's designed-in outcome. */
 export function returnStmt(value: Expression): ReturnStmt {
+  return answerStmt(false, value);
+}
+
+/** A `fail <expr>` statement (grammar `ReturnStmt`, `fail`) — the body answers
+ * a declared `error`. */
+export function failStmt(value: Expression): ReturnStmt {
+  return answerStmt(true, value);
+}
+
+function answerStmt(fail: boolean, value: Expression): ReturnStmt {
   const origin = currentOrigin();
-  const stmt: ReturnStmt = tag(mkReturnStmt({ $type: "ReturnStmt", value }), origin);
+  const stmt: ReturnStmt = tag(mkReturnStmt({ $type: "ReturnStmt", fail, value }), origin);
   setContainer(value, stmt, "value");
   return stmt;
 }
@@ -959,6 +972,64 @@ export function singletonProjection(
   });
   if (opts.where) setContainer(opts.where, node, "filter");
   if (opts.gate) setContainer(opts.gate, node, "gate");
+  return node as Projection & ContextMember;
+}
+
+/** A query-time `projection <Name> { <fields> from <Source> as <alias> where
+ *  <filter> ignoring <caps> join <Agg> as <a> on <idRef> select … }`, one row
+ *  per source row.  The source and join targets are linkable refs, so lowering
+ *  reads them through `.ref` as it does a parsed projection. */
+export function queryProjection(
+  name: string,
+  members: Property[],
+  source: { aggregate: string; alias: string; where: Expression; ignoring: string[] },
+  joins: Array<{ aggregate: string; alias: string; on: Expression }>,
+  selects: Array<{ field: string; expr: Expression }>,
+): Projection & ContextMember {
+  const origin = currentOrigin();
+  const selectNodes = selects.map((s) =>
+    tag(mkProjectionSelect({ $type: "ProjectionSelect", field: s.field, expr: s.expr }), origin),
+  );
+  const joinNodes = joins.map((j) =>
+    tag(
+      mkAst<ProjectionJoin>({
+        $type: "ProjectionJoin",
+        aggregate: linkableRef<Aggregate>(j.aggregate) as ProjectionJoin["aggregate"],
+        alias: j.alias,
+        idRef: j.on,
+      }),
+      origin,
+    ),
+  );
+  const node: Projection = tag(
+    mkProjection({
+      $type: "Projection",
+      name,
+      params: [],
+      members,
+      joins: joinNodes,
+      groupBys: [],
+      selects: selectNodes,
+      bypass: [...source.ignoring],
+      bypassAll: false,
+      source: linkableRef<ProjectionSource>(source.aggregate) as Projection["source"],
+      sourceAlias: source.alias,
+      filter: source.where,
+    }),
+    origin,
+  );
+  members.forEach((m, i) => {
+    setContainer(m, node, "members", i);
+  });
+  joinNodes.forEach((j, i) => {
+    setContainer(j, node, "joins", i);
+    setContainer(j.idRef, j, "idRef");
+  });
+  selectNodes.forEach((sel, i) => {
+    setContainer(sel, node, "selects", i);
+    setContainer(sel.expr, sel, "expr");
+  });
+  setContainer(source.where, node, "filter");
   return node as Projection & ContextMember;
 }
 
@@ -1205,21 +1276,29 @@ function _cloneAstNode(node: Record<string, unknown>): Record<string, unknown> {
  * field is a fresh `field(...)` node (not the aggregate's own `Property`, which
  * `setContainer` would reparent). */
 export function apiReadFields(agg: Aggregate): readonly Property[] {
-  // Default-on `versioned` is spliced onto the aggregate LATER in the
-  // walk (`expandModel` visits this context's `handlers` before it
-  // reaches the child aggregate), so `rowVersion` is not yet a member here.  The
-  // IR wire read projection (`forApiRead`) always exposes it, so the read
-  // contract must too — re-derive it from the same default-on rule (every
-  // non-event-sourced aggregate) and splice it into the wire-shape slot (after
-  // declared properties, before containments).  Skip it when a `rowVersion` member
-  // already exists (an explicit context-level `is versioned` applied ahead of
-  // `handlers`), so it is never doubled.
+  // The counter `optimisticallyConcurrent` splices may land on the aggregate
+  // after this context's `handlers` reads it (`expandModel` visits the context
+  // first), so the read contract takes it from the declaration.  A member of
+  // that name already there is not doubled.
   const members = agg.members ?? [];
-  const isEventSourced = (agg as { persistedAs?: string }).persistedAs === "eventLog";
   const hasVersion = members.some((m) => isProperty(m) && m.name === ROW_VERSION_FIELD);
   const trailing =
-    !isEventSourced && !hasVersion ? [field(ROW_VERSION_FIELD, primType("int"))] : [];
+    declaresRowVersion(agg) && !hasVersion ? [field(ROW_VERSION_FIELD, primType("int"))] : [];
   return apiReadFieldsOf(members, trailing, entityPartNames(agg), inheritedProperties(agg));
+}
+
+/** Whether the aggregate, or the context around it, applies
+ *  `optimisticallyConcurrent` to a row-stored aggregate. */
+function declaresRowVersion(agg: Aggregate): boolean {
+  if ((agg as { persistedAs?: string }).persistedAs === "eventLog") return false;
+  const applies = (node: unknown): boolean =>
+    (
+      node as { header?: { items?: { call?: { name?: string } }[] } } | undefined
+    )?.header?.items?.some((i) => i.call?.name === "optimisticallyConcurrent") ?? false;
+  for (let n: unknown = agg; n; n = (n as { $container?: unknown }).$container) {
+    if (applies(n)) return true;
+  }
+  return false;
 }
 
 /** The names of `agg`'s entity parts — the set an entity-typed property must
@@ -2088,13 +2167,12 @@ export function eventDecl(
   return node as EventDecl & ContextMember;
 }
 
-/** `emit <Event> { <field>: <value>, … }` — raise a declared event. */
-export function emitStmt(
-  eventName: string,
+/** The `<field>: <value>` entries of an `emit` or a `send`. */
+function emitFields(
   fields: readonly { name: string; value: Expression }[],
-): EmitStmt {
-  const origin = currentOrigin();
-  const inits = fields.map((f) => {
+  origin: ReturnType<typeof currentOrigin>,
+): EmitField[] {
+  return fields.map((f) => {
     const node: EmitField = tag(
       mkAst<EmitField>({ $type: "EmitField", name: f.name, value: f.value }),
       origin,
@@ -2102,6 +2180,34 @@ export function emitStmt(
     setContainer(f.value, node, "value");
     return node;
   });
+}
+
+/** `send <Record> { <field>: <value>, … }` — send a command of the enclosing
+ *  context, whose one handler makes the change. */
+export function sendStmt(
+  record: string,
+  fields: readonly { name: string; value: Expression }[],
+): SendStmt {
+  const origin = currentOrigin();
+  const inits = emitFields(fields, origin);
+  const target: SendTarget = tag(mkAst<SendTarget>({ $type: "SendTarget", record }), origin);
+  const rhs: SendRhs = tag(mkAst<SendRhs>({ $type: "SendRhs", target, fields: inits }), origin);
+  setContainer(target, rhs, "target");
+  inits.forEach((f, i) => {
+    setContainer(f, rhs, "fields", i);
+  });
+  const node: SendStmt = tag(mkAst<SendStmt>({ $type: "SendStmt", rhs }), origin);
+  setContainer(rhs, node, "rhs");
+  return node;
+}
+
+/** `emit <Event> { <field>: <value>, … }` — raise a declared event. */
+export function emitStmt(
+  eventName: string,
+  fields: readonly { name: string; value: Expression }[],
+): EmitStmt {
+  const origin = currentOrigin();
+  const inits = emitFields(fields, origin);
   const node: EmitStmt = tag(
     mkAst<EmitStmt>({
       $type: "EmitStmt",
@@ -2150,7 +2256,10 @@ export function selfId(): IdRef {
  *  enclosing operator would otherwise rebind. */
 export function paren(inner: Expression): ParenExpr {
   const origin = currentOrigin();
-  const node: ParenExpr = tag(mkAst<ParenExpr>({ $type: "ParenExpr", inner }), origin);
+  const node: ParenExpr = tag(
+    mkAst<ParenExpr>({ $type: "ParenExpr", exposed: false, inner }),
+    origin,
+  );
   setContainer(inner, node, "inner");
   return node;
 }

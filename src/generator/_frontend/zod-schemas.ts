@@ -71,7 +71,11 @@ export function emitEnumSchema(e: {
  *  a client validates it against. */
 export interface SchemaSource {
   readonly name: string;
-  readonly fields: readonly { readonly name: string; readonly type: TypeIR }[];
+  readonly fields: readonly {
+    readonly name: string;
+    readonly type: TypeIR;
+    readonly writeOnly?: true;
+  }[];
   readonly invariants: readonly Pick<InvariantIR, "expr" | "guard" | "message">[];
 }
 
@@ -81,7 +85,10 @@ export function emitValueObjectSchema(vo: SchemaSource): string[] {
     vo.fields.map((f) => ({
       name: f.name,
       base: valueObjectFieldZod(f.type),
-      optional: isOptionalRequest(f.type),
+      optional: isOptionalRequest(f.type) || !!f.writeOnly,
+      // One schema parses requests and responses, and no response carries a
+      // write-only field.
+      ...(f.writeOnly ? { trailing: ".optional()" } : {}),
     })),
     // The refine renderer reads `expr` / `guard` / `message` only.
     vo.invariants.map((inv) => ({ ...inv, source: "" })),
@@ -107,7 +114,7 @@ export function emitValueObjectSchema(vo: SchemaSource): string[] {
 export function emitObjectWithRefines(
   exportName: string,
   /** `optional`: the field may be absent, and its rules skip the absent value. */
-  fields: { name: string; base: string; optional?: boolean }[],
+  fields: { name: string; base: string; optional?: boolean; trailing?: string }[],
   invariants: InvariantIR[],
   available: ReadonlySet<string>,
 ): string[] {
@@ -137,7 +144,7 @@ export function emitObjectWithRefines(
       for (const p of orderSingleFieldPatterns(patterns))
         schema = chainSingleFieldNative(schema, p, f.name, !!f.optional);
     }
-    out.push(`  ${f.name}: ${schema},`);
+    out.push(`  ${f.name}: ${schema}${f.trailing ?? ""},`);
   }
   out.push(`})${refines.join("")};`);
   return out;

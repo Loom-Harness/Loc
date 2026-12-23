@@ -10,11 +10,11 @@ context Shop {
   // ProblemDetails instead of serializing it as a 200 body.
   error NotFound { resource: string }
 
-  aggregate Order {
+  aggregate Order is optimisticallyConcurrent {
     code: string
 
     // Returns the success variant for now: producer-side payload construction
-    // in a `return` (`return NotFound { … }`) isn't accepted by the AST
+    // in a `return` (`fail NotFound { … }`) isn't accepted by the AST
     // validator yet (a later producer-track slice).  The error variant is still
     // part of the return TYPE, so the route's ProblemDetails translation + the
     // tagged-union response DTO are fully emitted and compiled here.

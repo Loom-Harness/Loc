@@ -23,6 +23,7 @@
 // `test/platform/pipeline-layering.test.ts` enforces the import rules.
 
 export { type AccessRecordPlan, accessRecord, switchLeavesHomeOrg } from "./access-record.js";
+export { type AnnouncementPlan, type AnnouncingSave, announcementPlan } from "./after-save.js";
 export {
   assignsOwnState,
   carriedInto,
@@ -148,8 +149,7 @@ export {
 export {
   type AuditedWrite,
   auditedHandlerWrite,
-  handlerWritesHistory,
-  provenancedSaves,
+  leavesLineage,
   writesAudited,
 } from "./handler-audit.js";
 export {
@@ -336,7 +336,6 @@ export {
   type ResourceOpRef,
   resourceCalls,
 } from "./workflow-calls.js";
-export { dereferencedLoads } from "./workflow-loads.js";
 export { namesBound, namesUsed, refsRead } from "./workflow-names.js";
 export {
   auditedOpCallAggregates,
@@ -344,7 +343,7 @@ export {
   handlerNeedsCurrentUser,
   workflowNeedsCurrentUser,
 } from "./workflow-needs.js";
-export { ownCopyAggregates, readsAfterDelete } from "./workflow-own-reads.js";
+export { ownCopyAggregates } from "./workflow-own-reads.js";
 export {
   type DeferredCreate,
   deferredCreates,
@@ -408,7 +407,7 @@ export {
   type TransactionScope,
   workflowCapturesDurableEmits,
   workflowEmitsDurable,
-  workflowRequiresTransaction,
+  workflowRollsBackAsOne,
   workflowRunsInTransaction,
   workflowTransactionBodies,
 } from "./workflow-transaction.js";

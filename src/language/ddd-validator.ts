@@ -8,6 +8,7 @@
 
 import {
   type AstNode,
+  AstUtils,
   isOperationCancelled,
   type ValidationAcceptor,
   type ValidationChecks,
@@ -18,17 +19,21 @@ import type { DddServices } from "./ddd-module.js";
 import type {
   Api,
   AuthBlock,
+  BoundedContext,
   DddAstType,
   Deployable,
   I18nBlock,
   Model,
   Resource,
   Storage,
+  Subdomain,
   System,
   ThemeBlock,
   Ui,
 } from "./generated/ast.js";
+import { isSystem, isUserBlock } from "./generated/ast.js";
 import { checkBuiltinAggregateUses } from "./validators/builtin-aggregates.js";
+import { composedRoots } from "./validators/composition.js";
 import { checkImportPlacement, checkLanguageVersion } from "./validators/file-statements.js";
 import {
   checkActionTypePosition,
@@ -63,6 +68,7 @@ import {
   checkExpectMatcher,
   checkFactoryCreateFields,
   checkFactoryCreateFieldTypes,
+  checkFailStatements,
   checkFileUploadBinding,
   checkForeignInternal,
   checkForeignNames,
@@ -85,7 +91,6 @@ import {
   checkMigrations,
   checkModelText,
   checkNullableReceivers,
-  checkOrgContextSurface,
   checkPageLinks,
   checkPayloads,
   checkPermissionImplies,
@@ -100,10 +105,12 @@ import {
   checkRecordTypeCalls,
   checkRemovedForms,
   checkRepoKeyLookups,
+  checkRepositoryNames,
   checkRepoVerbs,
   checkRequiresPlacement,
   checkReservedAggregateVerbs,
   checkReservedBuiltinNames,
+  checkReservedMemberNames,
   checkReservedTypeNames,
   checkRoles,
   checkSavePreconditions,
@@ -114,8 +121,10 @@ import {
   checkStatementPlacement,
   checkStorageType,
   checkStoreActionCallArgs,
+  checkStringPlaceholders,
   checkTemplateHoles,
   checkTenancyDecls,
+  checkTenantContextSurface,
   checkTernaryExprs,
   checkTestBodyCallArgs,
   checkTestPlacement,
@@ -136,6 +145,7 @@ import {
   checkUnknownNameRefs,
   checkUseHandles,
   checkUserVisibleConcat,
+  checkValueMenus,
   checkWorkflowExplicitSave,
 } from "./validators/index.js";
 import { withModelContentsCache } from "./validators/model-contents.js";
@@ -181,6 +191,35 @@ export function runChecked(
     );
     console.error(`[loom] validator check '${name}' threw:`, err);
   }
+}
+
+type Guard = (name: string, node: AstNode, fn: () => void) => void;
+
+/** The top-level members that compose into the project's single system. */
+const FOLDABLE_TOP_LEVEL: ReadonlySet<string> = new Set([
+  "Deployable",
+  "Ui",
+  "ThemeBlock",
+  "AuthBlock",
+  "Api",
+  "Storage",
+  "Resource",
+  "Layout",
+  "Subdomain",
+]);
+
+/** `emit`, restricted to diagnostics on `model`'s own nodes: a diagnostic is
+ *  attached to the document being validated, so one raised on another file's
+ *  node belongs to that file's own run. */
+function reportingOn(model: Model, emit: ValidationAcceptor): ValidationAcceptor {
+  return (severity, message, info) => {
+    if (AstUtils.findRootNode(info.node) === model) emit(severity, message, info);
+  };
+}
+
+function documentKey(model: Model): string {
+  // An unattached root (a unit test's hand-built model) sorts first.
+  return model.$document?.uri.toString() ?? "";
 }
 
 export class DddValidator {
@@ -353,9 +392,11 @@ export class DddValidator {
     guard("duplicate-names", model, () => checkDuplicateNames(model, accept));
     guard("reserved-builtin-names", model, () => checkReservedBuiltinNames(model, accept));
     guard("reserved-aggregate-verbs", model, () => checkReservedAggregateVerbs(model, accept));
+    guard("repository-names", model, () => checkRepositoryNames(model, accept));
     // A domain type named like a name the generated code binds (`Page`,
     // `Promise`, FastAPI's `Request`, …) is refused on every target
     // (`loom.reserved-type-name`, src/util/reserved-type-names.ts).
+    guard("reserved-member-names", model, () => checkReservedMemberNames(model, accept));
     guard("reserved-type-names", model, () => checkReservedTypeNames(model, accept));
     // Ambiguous entity-part `X id` link: two aggregates declaring an
     // `entity <Name>` make a bare `Name id` resolve to an arbitrary one via
@@ -403,6 +444,7 @@ export class DddValidator {
     guard("event-stream-positions", model, () => checkEventStreamUnionPositions(model, accept));
     guard("event-stream-names", model, () => checkEventStreamNames(model, accept));
     guard("removed-forms", model, () => checkRemovedForms(model, accept));
+    guard("value-menus", model, () => checkValueMenus(model, accept));
     guard("binding-layout", model, () => checkBindingLayout(model, accept));
     guard("queue-stats-name", model, () => checkQueueStatsName(model, accept));
     guard("builtin-aggregate-uses", model, () => checkBuiltinAggregateUses(model, accept));
@@ -461,6 +503,8 @@ export class DddValidator {
     guard("integer-literal-precision", model, () => checkIntegerLiteralPrecision(model, accept));
     // A6 string-interpolation hole types (loom.interp-hole-type).
     guard("template-holes", model, () => checkTemplateHoles(model, accept));
+    // `"hi ${name}"` is emitted as written (loom.string-dollar-placeholder).
+    guard("string-placeholders", model, () => checkStringPlaceholders(model, accept));
     // Top-level functions: block-form rejection + recursion cycle
     // (loom.function-toplevel-block / loom.function-recursive).
     guard("toplevel-functions", model, () => checkTopLevelFunctions(model, accept));
@@ -478,6 +522,7 @@ export class DddValidator {
     // Every callable's `return`s against its declared result type, and the
     // expression checks for the bodies the aggregate statement walk never visits.
     guard("callable-bodies", model, () => checkCallableBodies(model, accept));
+    guard("fail-statements", model, () => checkFailStatements(model, accept));
     // `can o.op(args)` names a bound aggregate, its operation and its arguments.
     guard("can-exprs", model, () => checkCanExprs(model, accept));
     // An `A or E` result dropped by a call statement or an unread `let`
@@ -497,9 +542,9 @@ export class DddValidator {
     // `published`: what a context opens to the others, and what it requires.
     guard("published", model, () => checkPublished(model, accept));
     guard("foreign-internal", model, () => checkForeignInternal(model, accept));
-    // `organizationContext` — the operating-scope accessor admits `.org`
+    // `currentTenant` — the operating-scope accessor admits `.tenant`
     // only, and never on a `ui` (no switch gate there).
-    guard("org-context-surface", model, () => checkOrgContextSurface(model, accept));
+    guard("current-tenant-surface", model, () => checkTenantContextSurface(model, accept));
     // Primitive conversion expressions (`string(x)`, `money(d)`):
     // restrict to the infallible (source, target) pairs.  Fallible
     // parses (`int("42")`) and narrowing (`int(longValue)`) are
@@ -537,218 +582,261 @@ export class DddValidator {
     // modifier reports WHY (`CALLABLE_SITES`) instead of failing as an
     // unexplained parse error.  See `validators/callable-sites.ts`.
     guard("callable-sites", model, () => checkCallableSites(model, accept));
-    // Implicit composition (finding 23): when the project has exactly one
-    // `system { }`, the deployment-shape members written at file top level
-    // fold into it (implicit-system-composition.md).  They must run through
-    // the SAME per-System check family as their nested siblings — otherwise a
-    // `platform: web` deployable with no `ui:` (say) errors nested and
-    // passes top-level.  Bare top-level `context` keeps its legacy loose
-    // meaning and is checked by the `BoundedContext` arm below, so it is
-    // excluded from the fold (folding it would double-check it).
-    const FOLDABLE_TOP_LEVEL: ReadonlySet<string> = new Set([
-      "Deployable",
-      "Ui",
-      "ThemeBlock",
-      "AuthBlock",
-      "Api",
-      "Storage",
-      "Resource",
-      "Layout",
-      "Subdomain",
-    ]);
-    const systemNodes = model.members.filter((mm) => mm.$type === "System");
-    const topLevelFoldable =
-      systemNodes.length === 1
-        ? model.members.filter((mm) => FOLDABLE_TOP_LEVEL.has(mm.$type))
-        : [];
+    this.checkProject(model, accept, guard);
+  }
+
+  /** The per-declaration walk, over the project `model` composes into.
+   *
+   *  A deployment member written at file top level — in this file or an
+   *  imported one — folds into the project's single `system { }`
+   *  (implicit-system-composition.md), so it runs through the SAME per-System
+   *  check family as a nested sibling.  Each document reports its own nodes
+   *  and reads its siblings from every file of the project. */
+  private checkProject(model: Model, accept: ValidationAcceptor, guard: Guard): void {
     for (const m of model.members) {
       if (m.$type === "BoundedContext") {
         guard("context", m, () => checkContext(m, accept));
-      } else if (m.$type === "System") {
-        // The system's own members plus the top-level members that compose
-        // into it (empty unless this is the project's single system).
-        const sysMembers = [...m.members, ...topLevelFoldable];
-        const deployables = sysMembers.filter((sm) => sm.$type === "Deployable");
-        const themeBlocks = sysMembers.filter((sm) => sm.$type === "ThemeBlock") as ThemeBlock[];
-        if (themeBlocks.length > 1) {
-          for (const tb of themeBlocks.slice(1)) {
-            accept(
-              "error",
-              diagMessage("loom.duplicate-theme-block#system-scope", { name: m.name }),
-              { node: tb, code: "loom.duplicate-theme-block" },
-            );
-          }
-        }
-        for (const tb of themeBlocks) guard("theme", tb, () => checkTheme(tb, accept));
-        // i18n block: at most one per system, and its source tag must be a
-        // canonicalizable BCP-47 language tag.
-        const i18nBlocks = m.members.filter((sm) => sm.$type === "I18nBlock") as I18nBlock[];
-        for (const ib of i18nBlocks.slice(1)) {
-          accept("error", diagMessage("loom.i18n-duplicate", { name: m.name }), {
-            node: ib,
-            code: "loom.i18n-duplicate",
-          });
-        }
-        for (const ib of i18nBlocks) guard("i18n-block", ib, () => checkI18nBlock(ib, accept));
-        // Auth block (D-AUTH-OIDC).  At most one `auth { … }` per
-        // system; flag the extras, semantic-check the first.
-        const authBlocks = sysMembers.filter((sm) => sm.$type === "AuthBlock") as AuthBlock[];
-        if (authBlocks.length > 1) {
-          for (const ab of authBlocks.slice(1)) {
-            accept("error", diagMessage("loom.duplicate-auth-block", { name: m.name }), {
-              node: ab,
-              code: "loom.duplicate-auth-block",
-            });
-          }
-        }
-        for (const ab of authBlocks) guard("auth-block", ab, () => checkAuthBlock(ab, m, accept));
-        // Tenancy declaration (multi-tenancy).  Duplicate +
-        // claim-exists checks; the registry/stance checks need the merged
-        // multi-file IR and live in the phase-⑦ tenancy checks.
-        guard("tenancy-decls", m, () => checkTenancyDecls(m, accept));
-        // Page metamodel.  Collect ui blocks first so per-
-        // ui checks can see siblings (name uniqueness across uis), and
-        // so per-deployable checks can cross-reference the system's
-        // ui inventory.
-        const uis = sysMembers.filter((sm) => sm.$type === "Ui") as Ui[];
-        const uiNamesSeen = new Map<string, Ui>();
-        for (const ui of uis) {
-          const prior = uiNamesSeen.get(ui.name);
-          if (prior) {
-            // Rule 1: UI name uniqueness within a system.  Flag the
-            // duplicates (not the first declaration).
-            accept("error", diagMessage("loom.duplicate-ui", { name: ui.name }), {
-              node: ui,
-              property: "name",
-              code: "loom.duplicate-ui",
-            });
-          } else {
-            uiNamesSeen.set(ui.name, ui);
-          }
-        }
+      }
+    }
+    // Bare top-level `context` keeps its legacy loose meaning and is checked
+    // above, so it is excluded from the fold (folding would double-check it).
+    const foldableOf = (root: Model): AstNode[] =>
+      root.members.filter((mm) => FOLDABLE_TOP_LEVEL.has(mm.$type));
+    const localSystems = model.members.filter(isSystem);
+    // One order for every document of the project, so a duplicate is charged
+    // to the same file whichever of them is being validated.
+    const roots = [model, ...composedRoots(model, this.services)].sort((a, b) => {
+      const bySystem = Number(b.members.some(isSystem)) - Number(a.members.some(isSystem));
+      return bySystem || documentKey(a).localeCompare(documentKey(b));
+    });
+    const projectSystems = roots.flatMap((r) => r.members.filter(isSystem));
+    const host = projectSystems.length === 1 ? projectSystems[0] : undefined;
+    if (host) {
+      const own = [...(localSystems[0]?.members ?? []), ...foldableOf(model)];
+      if (own.length === 0) return;
+      // `user { … }` has no per-declaration check of its own, so it is not
+      // foldable here, but `auth` looks for it wherever it is written.
+      const composed = [
+        ...host.members,
+        ...roots.flatMap(foldableOf),
+        ...roots.flatMap((r) => r.members.filter(isUserBlock)),
+      ];
+      this.checkSystem(model, host, own, composed, accept, guard);
+      return;
+    }
+    // No single fold target (itself an error wherever something needs one):
+    // each local system is checked alone.
+    for (const system of localSystems) {
+      const members = [...system.members, ...(localSystems.length === 1 ? foldableOf(model) : [])];
+      this.checkSystem(model, system, members, members, accept, guard);
+    }
+    if (localSystems.length === 1) return;
+    for (const m of model.members) {
+      if (m.$type !== "Subdomain") continue;
+      for (const ctx of m.contexts) guard("context", ctx, () => checkContext(ctx, accept));
+    }
+  }
 
-        // Api declaration checks.
-        //   - Names unique within the system (`api SalesApi from …` declared twice).
-        //   - Source module cross-ref must resolve.
-        const apis = sysMembers.filter((sm) => sm.$type === "Api") as Api[];
-        const apiNamesSeen = new Map<string, Api>();
-        for (const api of apis) {
-          const prior = apiNamesSeen.get(api.name);
-          if (prior) {
-            accept("error", diagMessage("loom.duplicate-api", { name: api.name }), {
-              node: api,
-              property: "name",
-              code: "loom.duplicate-api",
-            });
-          } else {
-            apiNamesSeen.set(api.name, api);
-          }
-          // `from <Subdomain>` is not part of the language: a whole-subdomain
-          // api is `has routes(of: S)`.  The keyword still parses so the
-          // refusal can name the rewrite.
-          if (api.source) {
-            accept(
-              "error",
-              diagMessage("loom.api-from-removed", {
-                name: api.name,
-                sub: api.source.$refText,
-              }),
-              { node: api, property: "source", code: "loom.api-from-removed" },
-            );
-          }
-          // An api with neither a `has` macro nor a route serves nothing.
-          if (!api.source && !api.header && api.routes.length === 0) {
-            accept("error", diagMessage("loom.api-no-surface", { name: api.name }), {
-              node: api,
-              property: "name",
-              code: "loom.api-no-surface",
-            });
-          }
-        }
-        // urlStyle conflict: a subdomain surfaced by two apis with
-        // different `urlStyle` makes its aggregates' route slugs
-        // ambiguous.  Enrichment takes the first-declared style; warn on
-        // the rest so the conflict is visible (D-URLSTYLE).
-        const urlStyleBySubdomain = new Map<string, "literal" | "resource">();
-        for (const api of apis) {
-          const sub = apiCoveredSubdomainName(api);
-          if (!sub) continue;
-          const style: "literal" | "resource" =
-            api.urlStyle === "resource" ? "resource" : "literal";
-          const prior = urlStyleBySubdomain.get(sub);
-          if (prior === undefined) {
-            urlStyleBySubdomain.set(sub, style);
-          } else if (prior !== style) {
-            accept(
-              "warning",
-              diagMessage("loom.subdomain-conflicting-urlstyle", {
-                name: api.name,
-                style,
-                sub,
-                prior,
-              }),
-              { node: api, property: "urlStyle", code: "loom.subdomain-conflicting-urlstyle" },
-            );
-          }
-        }
+  /** One system's checks.  `own` are the members this document declares and
+   *  reports on; `composed` is every member of the system across the project,
+   *  which the sibling lookups (uniqueness, `user`, registries) read. */
+  private checkSystem(
+    model: Model,
+    system: System,
+    own: AstNode[],
+    composed: AstNode[],
+    accept: ValidationAcceptor,
+    guard: Guard,
+  ): void {
+    const mine = new Set(own);
+    const localOnly = reportingOn(model, accept);
+    const themeBlocks = own.filter((sm) => sm.$type === "ThemeBlock") as ThemeBlock[];
+    if (themeBlocks.length > 1) {
+      for (const tb of themeBlocks.slice(1)) {
+        accept(
+          "error",
+          diagMessage("loom.duplicate-theme-block#system-scope", { name: system.name }),
+          { node: tb, code: "loom.duplicate-theme-block" },
+        );
+      }
+    }
+    for (const tb of themeBlocks) guard("theme", tb, () => checkTheme(tb, accept));
+    // i18n block: at most one per system, and its source tag must be a
+    // canonicalizable BCP-47 language tag.
+    const i18nBlocks = own.filter((sm) => sm.$type === "I18nBlock") as I18nBlock[];
+    for (const ib of i18nBlocks.slice(1)) {
+      accept("error", diagMessage("loom.i18n-duplicate", { name: system.name }), {
+        node: ib,
+        code: "loom.i18n-duplicate",
+      });
+    }
+    for (const ib of i18nBlocks) guard("i18n-block", ib, () => checkI18nBlock(ib, accept));
+    // Auth block (D-AUTH-OIDC).  At most one `auth { … }` per
+    // system; flag the extras, semantic-check the first.
+    const deployables = composed.filter((sm) => sm.$type === "Deployable");
+    const authBlocks = composed.filter((sm) => sm.$type === "AuthBlock") as AuthBlock[];
+    if (authBlocks.length > 1) {
+      for (const ab of authBlocks.slice(1)) {
+        if (!mine.has(ab)) continue;
+        accept("error", diagMessage("loom.duplicate-auth-block", { name: system.name }), {
+          node: ab,
+          code: "loom.duplicate-auth-block",
+        });
+      }
+    }
+    for (const ab of authBlocks) {
+      if (!mine.has(ab)) continue;
+      guard("auth-block", ab, () =>
+        checkAuthBlock(ab, { members: composed as System["members"] }, accept),
+      );
+    }
+    // Tenancy declaration (multi-tenancy).  Duplicate +
+    // claim-exists checks; the registry/stance checks need the merged
+    // multi-file IR and live in the phase-⑦ tenancy checks.
+    guard("tenancy-decls", system, () =>
+      checkTenancyDecls({ name: system.name, members: composed as System["members"] }, localOnly),
+    );
+    // Page metamodel.  Collect ui blocks first so per-
+    // ui checks can see siblings (name uniqueness across uis), and
+    // so per-deployable checks can cross-reference the system's
+    // ui inventory.
+    const uis = composed.filter((sm) => sm.$type === "Ui") as Ui[];
+    const uiNamesSeen = new Map<string, Ui>();
+    for (const ui of uis) {
+      const prior = uiNamesSeen.get(ui.name);
+      if (prior) {
+        // Rule 1: UI name uniqueness within a system.  Flag the
+        // duplicates (not the first declaration).
+        localOnly("error", diagMessage("loom.duplicate-ui", { name: ui.name }), {
+          node: ui,
+          property: "name",
+          code: "loom.duplicate-ui",
+        });
+      } else {
+        uiNamesSeen.set(ui.name, ui);
+      }
+    }
 
-        // Storage declaration checks.
-        //   - Names unique within the system.
-        //   - Type is a registered sourceType (`checkStorageType`).
-        const storages = sysMembers.filter((sm) => sm.$type === "Storage") as Storage[];
-        const storageNamesSeen = new Map<string, Storage>();
-        for (const s of storages) {
-          const prior = storageNamesSeen.get(s.name);
-          if (prior) {
-            accept("error", diagMessage("loom.duplicate-storage", { name: s.name }), {
-              node: s,
-              property: "name",
-              code: "loom.duplicate-storage",
-            });
-          } else {
-            storageNamesSeen.set(s.name, s);
-          }
-          guard("storage", s, () => checkStorageType(s, accept));
-        }
+    // Api declaration checks.
+    //   - Names unique within the system (`api SalesApi from …` declared twice).
+    //   - Source module cross-ref must resolve.
+    const apis = composed.filter((sm) => sm.$type === "Api") as Api[];
+    const apiNamesSeen = new Map<string, Api>();
+    for (const api of apis) {
+      const prior = apiNamesSeen.get(api.name);
+      if (prior) {
+        localOnly("error", diagMessage("loom.duplicate-api", { name: api.name }), {
+          node: api,
+          property: "name",
+          code: "loom.duplicate-api",
+        });
+      } else {
+        apiNamesSeen.set(api.name, api);
+      }
+      // `from <Subdomain>` is not part of the language: a whole-subdomain
+      // api is `has routes(of: S)`.  The keyword still parses so the
+      // refusal can name the rewrite.
+      if (api.source && mine.has(api)) {
+        accept(
+          "error",
+          diagMessage("loom.api-from-removed", {
+            name: api.name,
+            sub: api.source.$refText,
+          }),
+          { node: api, property: "source", code: "loom.api-from-removed" },
+        );
+      }
+      // An api with neither a `has` macro nor a route serves nothing.
+      if (mine.has(api) && !api.source && !api.header && api.routes.length === 0) {
+        accept("error", diagMessage("loom.api-no-surface", { name: api.name }), {
+          node: api,
+          property: "name",
+          code: "loom.api-no-surface",
+        });
+      }
+    }
+    // urlStyle conflict: a subdomain surfaced by two apis with
+    // different `urlStyle` makes its aggregates' route slugs
+    // ambiguous.  Enrichment takes the first-declared style; warn on
+    // the rest so the conflict is visible (D-URLSTYLE).
+    const urlStyleBySubdomain = new Map<string, "literal" | "resource">();
+    for (const api of apis) {
+      const sub = apiCoveredSubdomainName(api);
+      if (!sub) continue;
+      const style: "literal" | "resource" = api.urlStyle === "resource" ? "resource" : "literal";
+      const prior = urlStyleBySubdomain.get(sub);
+      if (prior === undefined) {
+        urlStyleBySubdomain.set(sub, style);
+      } else if (prior !== style) {
+        localOnly(
+          "warning",
+          diagMessage("loom.subdomain-conflicting-urlstyle", {
+            name: api.name,
+            style,
+            sub,
+            prior,
+          }),
+          { node: api, property: "urlStyle", code: "loom.subdomain-conflicting-urlstyle" },
+        );
+      }
+    }
 
-        // DataSource declaration checks.
-        //   - Names unique within the system.
-        //   - kind ↔ storage.type compatibility (e.g. kind: cache
-        //     requires redis or inMemory).
-        //   - per-kind config knobs (ttl, isolation-
-        //     Level) match the declared kind.
-        //   - storage-shaped knobs (schema, tablePrefix, keyPrefix)
-        //     match the resolved storage's type.
-        // See `src/language/validators/datasource.ts`.
-        const dataSources = sysMembers.filter((sm) => sm.$type === "Resource") as Resource[];
-        const dataSourceNamesSeen = new Map<string, Resource>();
-        for (const ds of dataSources) {
-          const prior = dataSourceNamesSeen.get(ds.name);
-          if (prior) {
-            accept("error", diagMessage("loom.duplicate-resource", { name: ds.name }), {
-              node: ds,
-              property: "name",
-              code: "loom.duplicate-resource",
-            });
-          } else {
-            dataSourceNamesSeen.set(ds.name, ds);
-          }
-          guard("datasource", ds, () => checkDataSource(ds, accept));
-        }
+    // Storage declaration checks.
+    //   - Names unique within the system.
+    //   - Type is a registered sourceType (`checkStorageType`).
+    const storages = composed.filter((sm) => sm.$type === "Storage") as Storage[];
+    const storageNamesSeen = new Map<string, Storage>();
+    for (const s of storages) {
+      const prior = storageNamesSeen.get(s.name);
+      if (prior) {
+        localOnly("error", diagMessage("loom.duplicate-storage", { name: s.name }), {
+          node: s,
+          property: "name",
+          code: "loom.duplicate-storage",
+        });
+      } else {
+        storageNamesSeen.set(s.name, s);
+      }
+      if (mine.has(s)) guard("storage", s, () => checkStorageType(s, accept));
+    }
 
-        for (const sm of sysMembers) {
-          if (sm.$type === "Subdomain") {
-            for (const ctx of sm.contexts) guard("context", ctx, () => checkContext(ctx, accept));
-          } else if (sm.$type === "BoundedContext") {
-            guard("context", sm, () => checkContext(sm, accept));
-          } else if (sm.$type === "Deployable") {
-            guard("deployable", sm, () =>
-              checkDeployable(sm as Deployable, deployables as Deployable[], accept),
-            );
-          } else if (sm.$type === "Ui") {
-            guard("ui", sm, () => checkUi(sm as Ui, m as System, accept));
-          }
-        }
+    // DataSource declaration checks.
+    //   - Names unique within the system.
+    //   - kind ↔ storage.type compatibility (e.g. kind: cache
+    //     requires redis or inMemory).
+    //   - per-kind config knobs (ttl, isolation-
+    //     Level) match the declared kind.
+    //   - storage-shaped knobs (schema, tablePrefix, keyPrefix)
+    //     match the resolved storage's type.
+    // See `src/language/validators/datasource.ts`.
+    const dataSources = composed.filter((sm) => sm.$type === "Resource") as Resource[];
+    const dataSourceNamesSeen = new Map<string, Resource>();
+    for (const ds of dataSources) {
+      const prior = dataSourceNamesSeen.get(ds.name);
+      if (prior) {
+        localOnly("error", diagMessage("loom.duplicate-resource", { name: ds.name }), {
+          node: ds,
+          property: "name",
+          code: "loom.duplicate-resource",
+        });
+      } else {
+        dataSourceNamesSeen.set(ds.name, ds);
+      }
+      if (mine.has(ds)) guard("datasource", ds, () => checkDataSource(ds, accept));
+    }
+
+    for (const sm of own) {
+      if (sm.$type === "Subdomain") {
+        for (const ctx of (sm as Subdomain).contexts)
+          guard("context", ctx, () => checkContext(ctx, accept));
+      } else if (sm.$type === "BoundedContext") {
+        guard("context", sm, () => checkContext(sm as BoundedContext, accept));
+      } else if (sm.$type === "Deployable") {
+        guard("deployable", sm, () =>
+          checkDeployable(sm as Deployable, deployables as Deployable[], accept),
+        );
+      } else if (sm.$type === "Ui") {
+        guard("ui", sm, () => checkUi(sm as Ui, system, accept));
       }
     }
   }

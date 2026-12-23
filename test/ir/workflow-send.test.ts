@@ -102,7 +102,7 @@ describe("grammar and printer", () => {
   it("keeps `step`, `undo` and `final` usable as names", async () => {
     const parsed = await parseString(`
 system S { subdomain M { context C {
-  aggregate A has crud {
+  aggregate A is optimisticallyConcurrent, has crud {
     step: int
     final: bool
     operation undo(final: int) { step := final }
@@ -234,15 +234,13 @@ describe("validators", () => {
     expect(hits[0]!.message).toContain("can answer 'OutOfStock'");
   });
 
-  it("requires `transactional` of a command create that sends a command, not a query", async () => {
+  it("asks no keyword of a create that sends a command", async () => {
     const diags = await codesFor(LONE, { header: "" });
-    expect(
-      diags.filter((d) => d.code === "loom.workflow-implicit-transaction").map((d) => d.message),
-    ).toEqual([expect.stringContaining("its create sends a command")]);
-    const query = await codesFor(`          let s = send Stock { sku: "a" }`, { header: "" });
-    expect(query.map((d) => d.code)).not.toContain("loom.workflow-implicit-transaction");
-    const held = await codesFor(LONE, { header: " transactional" });
-    expect(held.map((d) => d.code)).not.toContain("loom.workflow-implicit-transaction");
+    expect(diags.filter((d) => d.severity === "error").map((d) => d.code)).toEqual(
+      (await codesFor(LONE, { header: " transactional" }))
+        .filter((d) => d.severity === "error")
+        .map((d) => d.code),
+    );
   });
 
   it("accepts a send inside a branch", async () => {
@@ -392,7 +390,7 @@ describe("validators", () => {
 system S { subdomain M { context C {
   command Go { n: int }
   commandHandler GoHandler(cmd: Go) { }
-  aggregate A has crud { n: int  operation bump() { send Go { n: 1 } } }
+  aggregate A is optimisticallyConcurrent, has crud { n: int  operation bump() { send Go { n: 1 } } }
 } } }`);
     expect(op.errors.join("\n")).toContain("a `send` sits in operation 'bump'");
   });

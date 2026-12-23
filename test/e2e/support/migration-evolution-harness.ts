@@ -69,7 +69,9 @@ export function readFixture(
     | "move-evolved-target-first"
     | "shared-db"
     | "stored-event-base"
-    | "stored-event-evolved",
+    | "stored-event-evolved"
+    | "projection-fill-base"
+    | "projection-fill-evolved",
 ): string {
   return fs.readFileSync(path.join(fixtureDir, `${name}.ddd`), "utf8");
 }
@@ -1772,7 +1774,7 @@ export async function runJournalOrderingGate(driver: BackendDriver): Promise<voi
 //       the migration applies and a duplicate is a 409 again.
 // ---------------------------------------------------------------------------
 
-const ACCOUNT_V1 = "aggregate Account has crud {";
+const ACCOUNT_V1 = "aggregate Account is optimisticallyConcurrent, has crud {";
 
 /** Remove one column from the recorded baseline under `tree` — the head
  *  migration-chain entry whose schema has `table` — the "this database
@@ -1796,7 +1798,7 @@ function dropBaselineColumn(tree: string, table: string, column: string): void {
   }
   throw new Error(`no recorded migration has table ${table}`);
 }
-const ACCOUNT_SOFT = "aggregate Account is softDeletable has crud {";
+const ACCOUNT_SOFT = "aggregate Account is optimisticallyConcurrent, softDeletable, has crud {";
 
 export async function runUniqueIndexEvolutionGate(driver: BackendDriver): Promise<void> {
   if (!driver.toolchain.check()) {
@@ -1914,11 +1916,10 @@ migration "harden" { sql before "DELETE FROM ledger.accounts WHERE is_deleted = 
     v1.stop();
     await settle();
 
-    // --- between v1 and v2: a POPULATED TPH table from before `versioned` --
-    // Every aggregate is versioned by default (M-T3.4), so no `.ddd` can spell
-    // "v1 without `versioned`" any more — but a database created before that
-    // has a populated TPH shared table with no `version` column, and the next
-    // generation must add it.  Recreate exactly that state, the way the
+    // --- between v1 and v2: a POPULATED TPH table with no version counter --
+    // An aggregate that gains `optimisticallyConcurrent` has a populated TPH
+    // shared table with no `row_version` column, and the next generation must
+    // add it.  Recreate exactly that state, the way the
     // money-bounds catch-up gate recreates a pre-#2575 one: drop the column
     // from the database AND from the committed baseline snapshot.  The v2
     // diff then adds `version` to a table holding rows.  It applies with no
@@ -1933,7 +1934,7 @@ migration "harden" { sql before "DELETE FROM ledger.accounts WHERE is_deleted = 
     generate(v2Src, driver.platform, tree);
     driver.rebuild?.(appDir);
     const v2 = await boot(pg);
-    // `versioned` re-added to the populated TPH table: applied with no flag,
+    // `row_version` added to the populated TPH table: applied with no flag,
     // every pre-existing row seeded at version 1, and the row still reads 200.
     expect(
       psql(
@@ -2407,6 +2408,64 @@ export async function runStoredEventEvolutionGate(
     expect(retyped).not.toBe(v2);
     expect(() => generate(retyped, driver.platform, tree)).toThrow(/loom\.migration-stored-event/);
     return { replayed };
+  } finally {
+    await app?.stop();
+    server?.stop();
+    fs.rmSync(tree, { recursive: true, force: true });
+  }
+}
+
+/** A folded projection added in release 2 serves the rows release 1 stored:
+ *  the fill step copies them.  Without the step `migrate add` refuses. */
+export async function runProjectionFillEvolutionGate(
+  driver: BackendDriver,
+): Promise<{ board: unknown; large: string }> {
+  const v1 = readFixture("projection-fill-base");
+  const v2 = readFixture("projection-fill-evolved");
+  const tree = fs.mkdtempSync(path.join(os.tmpdir(), "loom-mev-projection-fill-"));
+  let server: PgServer | undefined;
+  let app: BootHandle | undefined;
+  try {
+    generate(v1, driver.platform, tree);
+    const appDir = path.join(tree, "d");
+    driver.install(appDir);
+    const pg = await startPgServer();
+    server = pg;
+    resetDatabase(pg, "projectionfill");
+    const conn: PgConn = { ...pg, db: "projectionfill" };
+    const port = await freePort();
+    const base = `http://127.0.0.1:${port}`;
+    const boot = async () => {
+      const h = driver.boot(appDir, conn, port);
+      app = h;
+      await waitForReady(h.base, h.bootLog, driver.readyTimeoutMs);
+    };
+    const create = async (total: number): Promise<string> => {
+      const r = await fetch(`${base}/api/orders`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ total }),
+      });
+      expect(r.status, `seed order: ${await r.clone().text()}`).toBe(201);
+      return ((await r.json()) as { id: string }).id;
+    };
+
+    await boot();
+    const large = await create(100);
+    await create(0);
+    await app?.stop();
+
+    const unfilled = v2.replace(/migration "add-board" \{[^}]*\}\n/, "");
+    expect(unfilled).not.toBe(v2);
+    expect(() => generate(unfilled, driver.platform, tree)).toThrow(
+      /folded projection 'OrderBoard' is new/,
+    );
+
+    generate(v2, driver.platform, tree);
+    await boot();
+    const r = await fetch(`${base}/api/projections/order_board`);
+    expect(r.status).toBe(200);
+    return { board: await r.json(), large };
   } finally {
     await app?.stop();
     server?.stop();

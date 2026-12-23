@@ -101,15 +101,9 @@
       "status": 200,
       "body": [
         {
-          "email": null,
-          "id": "<volatile:key>",
-          "invitedAt": null,
           "name": null,
-          "org": "acme",
           "role": "clerk",
-          "rowVersion": 1,
-          "status": "active",
-          "user": "zoe"
+          "tenant": "acme"
         }
       ]
     },
@@ -141,10 +135,10 @@
         "id": "<volatile:key>",
         "invitedAt": null,
         "name": "",
-        "org": "acme",
         "role": "clerk",
         "rowVersion": 2,
         "status": "erased",
+        "tenant": "acme",
         "user": "fay"
       }
     },
@@ -153,19 +147,20 @@
       "method": "GET",
       "path": "/api/workflows/member_erase_everywhere/instances",
       "status": 200,
-      "body": [
-        {
-          "erasure": "<uuid>"
-        }
-      ]
+      "body": []
     },
     {
       "seq": 14,
       "method": "GET",
       "path": "/api/workflows/member_erase_everywhere/instances/{id}",
-      "status": 200,
+      "status": 404,
       "body": {
-        "erasure": "<uuid>"
+        "code": "problem.not-found",
+        "detail": "MemberEraseEverywhere {id} not found",
+        "instance": "/api/workflows/member_erase_everywhere/instances/{id}",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
       }
     },
     {

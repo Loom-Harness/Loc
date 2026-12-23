@@ -71,7 +71,7 @@ describe("D-WEB-PLATFORM", () => {
   it("a ui may be named `web`", async () => {
     const { errors } = await parseString(`
       system S {
-        subdomain M { context C { aggregate A { x: int } } }
+        subdomain M { context C { aggregate A is optimisticallyConcurrent { x: int } } }
         ui web { }
         deployable api { platform: node, contexts: [C], port: 3000, serves: none
 }

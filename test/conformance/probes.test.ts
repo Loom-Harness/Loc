@@ -258,7 +258,7 @@ describe("deny-by-default", async () => {
   }
   subdomain Core {
     context Ops has handlers {
-      aggregate Thing has crud { name: string }
+      aggregate Thing is optimisticallyConcurrent, has crud { name: string }
     }
   }
   api OpsApi has routes(of: Core)
@@ -290,7 +290,7 @@ describe("an entry no caller passes", async () => {
   }
   subdomain Core {
     context Ops has handlers {
-      aggregate Thing {
+      aggregate Thing is optimisticallyConcurrent {
         name: string
         create(name: string) requires currentUser.role == agent { }
       }
@@ -311,7 +311,7 @@ describe("an entry no caller passes", async () => {
   });
 });
 
-describe("a deployable that names its org by header or path", () => {
+describe("a deployable that names its tenant by header or path", () => {
   it.each([
     "tenant-source",
     "tenant-source-path",
@@ -319,13 +319,54 @@ describe("a deployable that names its org by header or path", () => {
     const set = probesOf(await loadFixture(fixture));
     expect(set.probes.length).toBeGreaterThan(0);
     expect(new Set(set.probes.map((p) => p.rule.kind))).toEqual(new Set(["authn"]));
-    const unprobed = set.notProbed.filter((n) => /names its org by (header|path)/.test(n.reason));
+    const unprobed = set.notProbed.filter((n) =>
+      /names its tenant by (header|path)/.test(n.reason),
+    );
     expect(unprobed.length).toBeGreaterThan(0);
   });
 });
 
+describe("probes on routes whose parameter is not called `id`", async () => {
+  const api = "  api BillingApi has routes(of: Core) {\n";
+  const context = "    context Billing has handlers {\n";
+  const source = exitGateSource()
+    .replace(
+      api,
+      `${api}    route GET "/notes/found/{note}" -> Billing.FindNote
+    route GET "/notes/card/{note}" -> Billing.NoteCard\n`,
+    )
+    .replace(
+      context,
+      `${context}      payload Card { title: string }
+      queryHandler FindNote(note: Note id): Note { let n = Note.get(note) return n }
+      queryHandler NoteCard(note: Note id): Card requires currentUser.role == agent {
+        let n = Note.get(note)
+        return Card { title: n.title }
+      }\n`,
+    );
+  const set = probesOf(await loadSource(source));
+
+  it("sends no request with an unfilled path parameter", () => {
+    const sent = set.probes.flatMap((p) => p.steps.map((s) => `${p.id} ${s.method} ${s.path}`));
+    expect(sent.filter((r) => /(^|[^{])\{[^{}]+\}(?!\})/.test(r))).toEqual([]);
+  });
+
+  it("probes a second by-id read like the first", () => {
+    const tenancy = "tenancy: Note tenantOwned under `tenant: user.tenantId`";
+    expect(has(set, tenancy, "GET /api/notes/found/{note}")).toBeDefined();
+    expect(has(set, tenancy, "GET /api/notes/{id}")).toBeDefined();
+  });
+
+  it("refuses a handler route by its gate, and leaves out a control no row answers", () => {
+    const p = set.probes.find(
+      (x) => x.rule.kind === "requires" && x.entry === "GET /api/notes/card/{note}",
+    );
+    expect(p?.steps.map((s) => s.path)).toEqual(["/api/notes/card/{{absent}}"]);
+  });
+});
+
 // Under a membership tenancy `currentUser.role` is the caller's membership
-// row, so a principal of an org is seated by setup steps, not by claims.  What
+// row, so a principal of a tenant is seated by setup steps, not by claims.  What
 // the probes DO against a server is the exit proof's member model; this pins
 // the plan of them, which no booted tier in CI reads.
 describe("probes on a membership tenancy", async () => {
@@ -339,7 +380,7 @@ describe("probes on a membership tenancy", async () => {
     expect(rename.principals.G!.member).toMatchObject({ org: "A", role: "admin" });
   });
 
-  it("founds the org, has the founder invite each member and binds the invite first", () => {
+  it("founds the tenant, has the founder invite each member and binds the invite first", () => {
     const setup = rename.steps.slice(
       0,
       rename.steps.findIndex((s) => s.role === "attack"),
@@ -361,7 +402,7 @@ describe("probes on a membership tenancy", async () => {
     });
   });
 
-  it("claims a member's org, not a tenant of its own", () => {
+  it("claims a member's tenant, not a tenant of its own", () => {
     expect(rename.principals.G!.claims.tenantId).toBe("{{org:A}}");
   });
 
@@ -373,5 +414,148 @@ describe("probes on a membership tenancy", async () => {
     for (const n of reasons) {
       expect(n.reason).toContain("the model exposes no invite route");
     }
+  });
+});
+
+// The `policy {}` level rules and `deny` decide which rows of his own tenant a
+// caller reaches.  A control made as a caller who does not reach the row would
+// fail a correct server.
+describe("probes on rows a rule closes", async () => {
+  const cached = probesOf(await loadFixture("cache-by-id"));
+  const denied = probesOf(await loadFixture("policy-deny"));
+  const byEntry = (set: ProbeSet, kind: string, entry: string) =>
+    set.probes.find((p) => p.rule.kind === kind && p.entry === entry);
+
+  it("reads the row back as a caller the level rules admit", () => {
+    // `allow local on Note when manager`, `allow own on Note when clerk`.
+    const p = byEntry(cached, "tenancy", "POST /api/notes/{id}/update")!;
+    const check = p.steps.find((s) => s.role === "check")!;
+    const as = "principal" in check.as ? check.as.principal : "";
+    expect(p.principals[as]!.claims.role).toBe("manager");
+  });
+
+  it("does without the control where no caller reaches the row, and says so", () => {
+    const p = byEntry(denied, "tenancy", "DELETE /api/secrets/{id}")!;
+    expect(p.steps.map((s) => s.role)).toEqual(["setup", "attack"]);
+    expect(p.title).toContain("without the control: no caller reaches the row");
+  });
+
+  it("reports a probe as not probed when nothing is left of it without the row", () => {
+    const gone = denied.notProbed.filter((n) => n.entry === "GET /api/secrets/{id}");
+    expect(gone.map((n) => n.rule.statement)).toEqual(["concurrency on GET /api/secrets/{id}"]);
+    expect(gone[0]!.reason).toContain("no caller the row rules and filters admit reaches the row");
+  });
+
+  it("has the creator act where `own` is the only rule", async () => {
+    const source = exitGateSource()
+      .replace(
+        "aggregate Note is tenantOwned",
+        "aggregate Note is tenantOwned, timestamped, attributed",
+      )
+      .replace("policy {", "policy {\n        allow own on Note\n");
+    const set = probesOf(await loadSource(source));
+    const p = byEntry(set, "concurrency", "POST /api/notes/{id}/update")!;
+    const seeder = p.steps.find((s) => s.path === "/api/notes")!.as;
+    expect(p.steps.map((s) => s.as)).toEqual(p.steps.map(() => seeder));
+  });
+});
+
+// `rowVersion`, a page number and a count are 1: an answer searched for a
+// masked 1 always carries it.
+it("seeds a masked number that does not turn up by chance where an answer is searched", async () => {
+  const set = probesOf(await loadFixture("cache-by-id"));
+  const p = set.probes.find((x) => x.rule.kind === "mask" && x.entry === "GET /api/items")!;
+  const cost = (p.steps[0]!.body as { cost: number }).cost;
+  expect(String(cost)).toHaveLength(9);
+  expect(p.steps[1]!.expect).toContainEqual({ kind: "absent", values: [String(cost)] });
+});
+
+// Each of these failed a correct generated server (`run-conform.mjs`, the gate
+// over the corpus).
+describe("what a probe sends to a server that is right", async () => {
+  const probesFor = async (fixture: string) => probesOf(await loadFixture(fixture));
+  const seedOf = (p: Probe) => p.steps.find((s) => s.role === "setup")!.body as Json;
+  type Json = Record<string, unknown>;
+
+  it("sends money as an amount and a guid as a UUID, which the contract spells `string`", async () => {
+    const money = (await probesFor("auth-id-claim-foreign")).probes.filter((p) =>
+      p.steps.some((s) => s.path === "/api/payments" && s.role === "setup"),
+    );
+    for (const p of money) expect(seedOf(p).amount).toBe("1.00");
+    const guid = (await probesFor("exists-quantifier")).probes.flatMap((p) =>
+      p.steps.filter((s) => s.path === "/api/category_shares" && s.role === "setup"),
+    );
+    expect(guid.length).toBeGreaterThan(0);
+    for (const s of guid) expect((s.body as Json).grantee).toMatch(/^[0-9a-f]{8}-/);
+  });
+
+  it("fills the query parameters a gated read requires", async () => {
+    const p = (await probesFor("field-mask")).probes.find(
+      (x) => x.rule.kind === "requires" && x.entry === "GET /api/ranking",
+    )!;
+    expect(p.steps.map((s) => s.path)).toEqual(p.steps.map(() => "/api/ranking?grade=1"));
+  });
+
+  // Without `min` the read answers 422, and the scan would pass on nothing.
+  it("fills the query parameters a leak scan's read requires", async () => {
+    const p = (await probesFor("projection-abstract-base")).probes.find(
+      (x) => x.rule.kind === "tenancy" && x.entry === "GET /api/projections/dear_units",
+    )!;
+    expect(p.steps.filter((s) => s.role === "attack").map((s) => s.path)).toEqual([
+      "/api/projections/dear_units?min=1",
+    ]);
+  });
+
+  it("seeds a row the aggregate's own filter shows", async () => {
+    const p = (await probesFor("criterion-filter")).probes.find(
+      (x) => x.rule.kind === "merge-patch",
+    )!;
+    expect(seedOf(p).region).toBe("EU");
+  });
+
+  it("does not probe a gate the body reaches only once it has found a row", async () => {
+    const set = await probesFor("tenant-links-sharing");
+    const unlink = "POST /api/partners/unlink";
+    expect(set.probes.filter((p) => p.entry === unlink && p.rule.kind === "requires")).toEqual([]);
+    expect(set.notProbed.find((n) => n.entry === unlink)?.reason).toContain(
+      "once the body has found its row",
+    );
+  });
+
+  it("reads a provenanced value where the answer carries it", async () => {
+    const p = (await probesFor("mask-reads")).probes.find(
+      (x) => x.rule.statement.includes("Employee.cost") && x.entry === "GET /api/employees/{id}",
+    )!;
+    expect(p.steps.at(-1)!.expect).toContainEqual(
+      expect.objectContaining({ pointer: "/cost/value" }),
+    );
+  });
+
+  it("keeps another tenant's attack his own where `own` is the only rule", async () => {
+    const source = exitGateSource()
+      .replace(
+        "aggregate Note is tenantOwned",
+        "aggregate Note is tenantOwned, timestamped, attributed",
+      )
+      .replace("policy {", "policy {\n        allow own on Note\n");
+    const p = probesOf(await loadSource(source)).probes.find(
+      (x) => x.rule.kind === "tenancy" && x.entry === "GET /api/notes",
+    )!;
+    const attack = p.steps.find((s) => s.role === "attack")!.as;
+    const as = "principal" in attack ? attack.principal : "";
+    expect(p.principals[as]!.claims.tenantId).toBe("{{tenant:B}}");
+  });
+
+  it("does not make up an uploaded file", async () => {
+    const source = exitGateSource()
+      .replace(
+        "aggregate Note is tenantOwned, optimisticallyConcurrent has crud {",
+        "$& scan: File",
+      )
+      .replace("  storage ", "  storage disk { type: localDisk }\n  storage ");
+    const set = probesOf(await loadSource(source));
+    const create = "POST /api/notes";
+    expect(set.probes.filter((p) => p.entry === create && p.rule.kind !== "authn")).toEqual([]);
+    expect(set.notProbed.find((n) => n.entry === create)?.reason).toContain("uploads none");
   });
 });

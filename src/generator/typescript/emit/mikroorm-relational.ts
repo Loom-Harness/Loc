@@ -46,10 +46,13 @@ import {
   type ForeignProbe,
   mikroRefAdmissionLines,
   refAdmissionHelper,
+  refPortLines,
 } from "../ref-admission.js";
+import { renderTsType } from "../render-expr.js";
 import { deserializeField } from "../repository-document-builder.js";
 import { hydrateRootExpr } from "../repository-find-builder.js";
 import { hydrateEntityExpr } from "../repository-find-hydrate.js";
+import { deletesByRowVersion } from "../repository-guarded-write.js";
 import { repoPortImportLine, repoPortName } from "../repository-port-builder.js";
 import {
   projectFieldEntries,
@@ -92,6 +95,7 @@ import { AMBIENT_PRINCIPAL, mikroFilterOrRefuse, mikroGetByIdLines } from "./mik
 import {
   mikroPreconditionDeleteMethod,
   mikroPreconditionGuardedWrite,
+  mikroRowVersionDeleteMethod,
 } from "./mikroorm-guarded-write.js";
 import { mikroFilterOption } from "./mikroorm-schema-filters.js";
 import {
@@ -101,7 +105,6 @@ import {
   mikroFindOneOptions,
   mikroOrderBy,
   mikroOrderTerms,
-  tsParamType,
   usesRawFragment,
 } from "./mikroorm-shared.js";
 
@@ -616,7 +619,7 @@ export function mikroRetrievalMethod(
   pool: readonly EnrichedAggregateIR[] = [],
 ): string {
   const methodName = `run${N.type(r.name)}`;
-  const baseParams = r.params.map((p) => `${N.binding(p.name)}: ${tsParamType(p.type)}`);
+  const baseParams = r.params.map((p) => `${N.binding(p.name)}: ${renderTsType(p.type)}`);
   // The method's own names — its call-site `page` and every local the body
   // declares — step aside for a same-named retrieval param.
   const L = pagedLocalNames(
@@ -818,7 +821,7 @@ export function renderMikroRepository(
     // see).  That mismatch — not any missing accessor — is what
     // `MIKROORM_SUBSET` was really describing when it refused the shape.
     const usesUser = findUsesCurrentUser(f);
-    const baseParams = f.params.map((p) => `${N.binding(p.name)}: ${tsParamType(p.type)}`);
+    const baseParams = f.params.map((p) => `${N.binding(p.name)}: ${renderTsType(p.type)}`);
     const params = (usesUser ? [...baseParams, `currentUser: ${TT.User}`] : baseParams).join(", ");
     // The aggregate's scope applies by itself (schema filters); this read's
     // `ignoring` clause switches off the named ones.
@@ -850,11 +853,11 @@ export function renderMikroRepository(
     if (paged) {
       const pagedParams = [
         ...baseParams,
-        ...(usesUser ? [`currentUser: ${TT.User}`] : []),
         "page: number",
         "pageSize: number",
         "sort: string",
         "dir: string",
+        ...(usesUser ? [`currentUser: ${TT.User}`] : []),
       ].join(", ");
       const sortable = sortableFields(agg)
         .map((s) => JSON.stringify(s))
@@ -961,42 +964,51 @@ export function renderMikroRepository(
       ),
     );
 
+  // Child rows of the owner: its pivot rows and contained rows.
+  const deleteCleanup = (): string[] => [
+    ...(agg.associations ?? []).map(
+      (a) =>
+        `    await em.nativeDelete(${joinRowClassOf(a)}, { ${joinColumnName(a.ownerFk)}: id as string });`,
+    ),
+    ...(hasContains ? containCascadeDeleteLines(agg, "em", "id as string", "    ", 0) : []),
+  ];
+
   const deleteMethod = canonicalDestroy(agg)
     ? guarded
       ? lines(
           ...mikroPreconditionDeleteMethod(agg, {
             idType: `${TT.Ids}.${agg.name}Id`,
             row,
-            cleanup: [
+            cleanup: deleteCleanup(),
+          }),
+        )
+      : deletesByRowVersion(agg)
+        ? lines(
+            ...mikroRowVersionDeleteMethod(agg, {
+              idType: `${TT.Ids}.${agg.name}Id`,
+              row,
+              cleanup: deleteCleanup(),
+            }),
+          )
+        : hasChildren
+          ? lines(
+              `  async delete(id: ${TT.Ids}.${agg.name}Id): Promise<void> {`,
+              `    const em = this.em.fork({ keepTransactionContext: true });`,
+              // The entities carry no relation, so clear the owner's pivot rows +
+              // contained child rows before the root delete.
               ...(agg.associations ?? []).map(
                 (a) =>
                   `    await em.nativeDelete(${joinRowClassOf(a)}, { ${joinColumnName(a.ownerFk)}: id as string });`,
               ),
-              ...(hasContains
-                ? containCascadeDeleteLines(agg, "em", "id as string", "    ", 0)
-                : []),
-            ],
-          }),
-        )
-      : hasChildren
-        ? lines(
-            `  async delete(id: ${TT.Ids}.${agg.name}Id): Promise<void> {`,
-            `    const em = this.em.fork({ keepTransactionContext: true });`,
-            // The entities carry no relation, so clear the owner's pivot rows +
-            // contained child rows before the root delete.
-            ...(agg.associations ?? []).map(
-              (a) =>
-                `    await em.nativeDelete(${joinRowClassOf(a)}, { ${joinColumnName(a.ownerFk)}: id as string });`,
-            ),
-            ...containCascadeDeleteLines(agg, "em", "id as string", "    ", 0),
-            `    await em.nativeDelete(${row}, { id: id as string }, { filters: false });`,
-            `  }`,
-          )
-        : lines(
-            `  async delete(id: ${TT.Ids}.${agg.name}Id): Promise<void> {`,
-            `    await this.em.fork({ keepTransactionContext: true }).nativeDelete(${row}, { id: id as string }, { filters: false });`,
-            `  }`,
-          )
+              ...containCascadeDeleteLines(agg, "em", "id as string", "    ", 0),
+              `    await em.nativeDelete(${row}, { id: id as string }, { filters: false });`,
+              `  }`,
+            )
+          : lines(
+              `  async delete(id: ${TT.Ids}.${agg.name}Id): Promise<void> {`,
+              `    await this.em.fork({ keepTransactionContext: true }).nativeDelete(${row}, { id: id as string }, { filters: false });`,
+              `  }`,
+            )
     : "";
 
   const body = lines(
@@ -1044,6 +1056,7 @@ export function renderMikroRepository(
         : `  async save(aggregate: ${agg.name}): Promise<void> {`,
     ...MIKRO_OUTBOX_DRAIN_LINES,
     versioned && savedVersionDecl("    "),
+    ...refPortLines(foreign),
     ...mikroSaveTxLines([
       // Reference admission first, so a refused reference writes nothing.
       ...mikroRefAdmissionLines(agg, ctx, foreign),

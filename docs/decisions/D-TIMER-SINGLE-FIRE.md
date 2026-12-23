@@ -25,9 +25,10 @@ runner (pg-boss, Hangfire, procrastinate, JobRunr, Oban), which already fires
 once per boundary.
 
 **Semantics.**
-- *Clock skew.* The period comes from the database clock, so replicas whose
-  clocks disagree still compute the same period. A replica's own clock only
-  decides when it polls.
+- *Clock skew.* On node the period comes from the process's own clock, the one
+  the test clock moves; the frozen backends read the database clock. The claim
+  only advances `last_period`, so replicas whose clocks disagree still fire a
+  period at most once.
 - *A replica dies mid-tick.* The claim commits before the dispatch, so a
   replica that dies between the two loses that period's fire, and the next
   period fires normally. A failed dispatch is likewise not retried. A period

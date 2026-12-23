@@ -27,9 +27,9 @@ system ContainedPartRemoval {
     context Carts has handlers {
       valueObject Charge { label: string  amount: int }
 
-      aggregate Tag has crud { name: string }
+      aggregate Tag is optimisticallyConcurrent, has crud { name: string }
 
-      aggregate Cart has crud {
+      aggregate Cart is optimisticallyConcurrent, has crud {
         name: string
         charges: Charge[]
         tags: Tag id[]
@@ -82,8 +82,7 @@ system ContainedPartRemoval {
 
       workflow dropVia {
         create(c: Cart id, sku: string) {
-          let cart = Cart.get(c)
-          cart.drop(sku)
+          send DropCartCommand { id: c, sku: sku }
         }
       }
     }

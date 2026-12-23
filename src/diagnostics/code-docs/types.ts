@@ -24,11 +24,10 @@ export const anchors: Readonly<Record<string, string>> = {
   "loom.money-literal-malformed": "05-expressions.md#money-literals-vs-moneyx-conversion",
   "loom.interp-format-in-domain": "05-expressions.md#string-interpolation",
   "loom.interp-format-invalid": "05-expressions.md#string-interpolation",
+  "loom.string-dollar-placeholder": "05-expressions.md#string-interpolation",
 
   // --- src/language/validators/match.ts (M-T9.56 drain) --------------------
   "loom.matches-arity": "05-expressions.md#scalar-intrinsics",
-  "loom.intrinsic-format-pattern": "05-expressions.md#scalar-intrinsics",
-  "loom.intrinsic-parse": "05-expressions.md#parsing-text",
   "loom.matches-named-arg": "05-expressions.md#scalar-intrinsics",
   "loom.matches-not-literal": "05-expressions.md#scalar-intrinsics",
   "loom.matches-invalid-regex": "05-expressions.md#scalar-intrinsics",
@@ -56,8 +55,6 @@ export const anchors: Readonly<Record<string, string>> = {
   "loom.collection-mutation-non-collection": "06-behavior-and-statements.md#assignment-----",
   "loom.collection-mutation-element-type": "06-behavior-and-statements.md#assignment-----",
   "loom.let-type-mismatch": "06-behavior-and-statements.md#let--emit",
-  "loom.return-type-mismatch": "06-behavior-and-statements.md#return--the-exception-less-outcome",
-  "loom.return-missing": "06-behavior-and-statements.md#return--the-exception-less-outcome",
   "loom.rule-expr-impure": "07-invariants-derived-functions.md#function--a-pure-helper",
   "loom.variant-match-placement": "06-behavior-and-statements.md#match--the-statement-form",
   "loom.union-duplicate-variant": "09-payloads-and-unions.md#anonymous-union--a-or-b",

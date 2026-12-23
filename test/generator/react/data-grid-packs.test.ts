@@ -12,7 +12,7 @@ import { generateSystemFiles } from "../../_helpers/index.js";
 
 const grid = (
   design: string,
-): string => `QueryView { of: ${design === "shadcn" ? "SalesApi.allCustomer()" : "Sales.Customer.all"}, data: rows => DataGrid(
+): string => `QueryView { of: ${design === "shadcn" ? "SalesApi.listCustomer()" : "Sales.Customer.all"}, data: rows => DataGrid(
   Column("Name", o => o.name, sortable: true, filterable: true),
   Column("Tier", o => o.tier, sortable: true),
   rows: rows, multiSort: true, columnVisibility: true, testid: "customers-grid") }`;
@@ -21,7 +21,7 @@ async function genPage(design: string): Promise<string> {
   const files = await generateSystemFiles(`
     system S {
       subdomain Sales { context Orders has handlers {
-        aggregate Customer { name: string  tier: int }
+        aggregate Customer is optimisticallyConcurrent { name: string  tier: int }
  } }
       api SalesApi has routes(of: Sales)
       storage pg { type: postgres }

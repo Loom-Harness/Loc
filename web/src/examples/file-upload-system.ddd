@@ -29,7 +29,7 @@ system FileUpload {
       // `POST /attachments` endpoint (so the form's `useCreateAttachment`
       // hook + wire schema exist); the UI below is hand-authored, not
       // scaffolded.
-      aggregate Attachment has crud {
+      aggregate Attachment is optimisticallyConcurrent, has crud {
         title: string check titleIsRequired: title.trim().length > 0
         attachment: File
         derived display: string = title

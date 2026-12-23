@@ -40,7 +40,7 @@ import { URI } from "vscode-uri";
 import { WALKER_PRIMITIVES } from "../out/generator/_walker/registry.js";
 import { createDddServices } from "../out/language/ddd-module.js";
 import { generateSystems, withHatchStubs } from "../out/system/index.js";
-import { FRAME_PRIMITIVES } from "../out/util/post-freeze-constructs.js";
+import { POST_FREEZE_CALLS } from "../out/util/post-freeze-constructs.js";
 import { uiCapability } from "../out/util/target-capabilities.js";
 import {
   formatHeexCoverage,
@@ -217,7 +217,7 @@ async function diff(baseline) {
 async function coverage() {
   const recorder = installHeexCoverage(
     WALKER_PRIMITIVES,
-    heexRenderedPrimitives(WALKER_PRIMITIVES, uiCapability, FRAME_PRIMITIVES),
+    heexRenderedPrimitives(WALKER_PRIMITIVES, uiCapability, POST_FREEZE_CALLS),
   );
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "loom-heex-coverage-"));
   for (const { name, file } of inputs(tmp)) {

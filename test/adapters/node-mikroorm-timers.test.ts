@@ -107,7 +107,7 @@ describe("MikroORM timerSource scheduling", () => {
     const files = await emit(sys("mikroorm", "every: 30s"));
     const src = files.get("d/host/scheduler.ts") as string;
     expect(src).toContain(
-      "const claimed = ((await db.getConnection().execute(claimSql)) as unknown[]).length > 0;",
+      'const claimed = ((await db.getConnection().execute(claimSql.replace("__NOW_MS__", String(Date.now())))) as unknown[]).length > 0;',
     );
     expect(nodeFile(files, "d/db/entities.ts") as string).toContain('tableName: "__timer",');
   });
@@ -169,7 +169,9 @@ describe("MikroORM timerSource scheduling", () => {
       expect(src).not.toContain("getConnection()");
     }
     const drz = (await emit(sys("drizzle", "every: 30s"))).get("d/host/scheduler.ts") as string;
-    expect(drz).toContain("const claimed = (await db.execute(sql.raw(claimSql))).rows.length > 0;");
+    expect(drz).toContain(
+      'const claimed = (await db.execute(sql.raw(claimSql.replace("__NOW_MS__", String(Date.now()))))).rows.length > 0;',
+    );
   });
 
   it("no longer refuses to generate (the honest gate it replaced)", async () => {
@@ -202,7 +204,7 @@ system M {
   api A has routes(of: Ops)
   subdomain Ops {
     context Orders has handlers {
-      aggregate Sweep { runId: string firedAt: datetime }
+      aggregate Sweep is optimisticallyConcurrent { runId: string firedAt: datetime }
       event SweepTick { sweep: Sweep id, at: datetime }
       event SweepRan  { sweep: Sweep id, at: datetime }
       channel Ticks { carries: SweepTick  retention: ephemeral }

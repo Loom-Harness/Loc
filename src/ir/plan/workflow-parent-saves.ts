@@ -117,7 +117,7 @@ export function withParentFirstSaves(st: WorkflowStmtIR): WorkflowStmtIR {
         savesInElse: left(st.elseBody ?? [], st.savesInElse),
       };
     case "with-user":
-    case "with-org":
+    case "with-tenant":
       return { ...st, savesInScope: left(st.body, st.savesInScope) };
     case "precondition":
     case "requires":
@@ -135,6 +135,7 @@ export function withParentFirstSaves(st: WorkflowStmtIR): WorkflowStmtIR {
     case "repo-delete":
     case "resource-call":
     case "domain-service-call":
+    case "fail":
     case "not-found":
     case "send":
       return st;

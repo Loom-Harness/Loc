@@ -1,0 +1,53 @@
+// The history store of a context (`emit/history-store.ts`): what it writes with
+// a row, and what it answers of a row's trail.  Checked by `history-store.mjs`.
+//
+//   - `Account` is audited, tenant-owned, holds a `sensitive(…)` value and a
+//     provenanced one;
+//   - `Tariff` is audited and shared by every tenant.
+system HistoryStore {
+  roles { admin }
+  user { id: string  tenantId: string  role: string  email: string? }
+  subdomain Core {
+    tenancy using Org
+    sensitivity { pii }
+    context People has handlers {
+      aggregate Org is optimisticallyConcurrent {
+        name: string
+        create(name: string) { name := name }
+      }
+      aggregate Account is changeAudited, tenantOwned, optimisticallyConcurrent {
+        label: string
+        phone: string? sensitive(pii) mask unless currentUser.role == admin
+        total: int provenanced = 0
+        create(label: string, phone: string?) {
+          label := label
+          phone := phone
+        }
+        operation charge(n: int) { total := total + n }
+      }
+      aggregate Tariff is changeAudited, optimisticallyConcurrent {
+        code: string
+        create(code: string) { code := code }
+      }
+      policy { write Org requires currentUser.tenantId == "root" }
+    }
+  }
+  api PeopleApi has routes(of: Core)
+  storage primary { type: postgres }
+  resource state { for: People, kind: state, use: primary }
+  deployable d {
+    platform: node
+    contexts: [People]
+    dataSources: [state]
+    serves: PeopleApi
+    port: 4000
+    auth: required
+    tenant: user.tenantId
+  }
+}
+
+language Domain {
+  term Org { plural: Orgs }
+  term Account { plural: Accounts }
+  term Tariff { plural: Tariffs }
+}

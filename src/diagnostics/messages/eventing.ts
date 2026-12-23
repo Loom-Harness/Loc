@@ -6,7 +6,7 @@
 // key filed under the wrong family.  A code with a brand-new first segment adds
 // that segment to the family it belongs with.
 
-import { didYouMean, type MessageEntry } from "./_shared.js";
+import { didYouMean, type MessageEntry, misfitBranch } from "./_shared.js";
 
 /** The code first-segments this family owns. */
 export const segments = [
@@ -22,9 +22,19 @@ export const segments = [
   "integration",
   "on",
   "shape",
+  "settle",
 ] as const;
 
 export const messages = {
+  "loom.settle-placement": (p: { test: unknown }) =>
+    `test '${p.test}': 'settle' and 'fail send' act on the running backends, so they belong to a ` +
+    `'test e2e' against a backend deployable.`,
+  "loom.settle-send-verb": (p: { verb: unknown }) =>
+    `'${p.verb} send' is not a test statement. A send is made to fail with 'fail send <Record>'.`,
+  "loom.settle-park-subject":
+    "'toPark()' asks whether a listener parked, so it is written 'expect(settle).toPark()' in a 'test e2e' block.",
+  "loom.settle-fail-send-unknown": (p: { record: unknown; known: unknown }) =>
+    `'fail send ${p.record}': no workflow sends '${p.record}', so nothing would fail. Sent records: ${p.known}.`,
   // src/ir/validate/checks/event-stream-checks.ts
   "loom.event-default-unstored": (p: { event: unknown; field: unknown }) =>
     `event '${p.event}' field '${p.field}' declares a default, and no event log holds '${p.event}': a default is what a stored payload lacking the field reads. Remove it.`,
@@ -69,8 +79,12 @@ export const messages = {
     `channelSource '${p.name}' binds channel '${p.chName}' (${p.delivery}/${p.retention}) to storage '${p.refName}' of type '${p.storageType}'. That combination is compatible but not yet provisioned by a shipped ${p.storageType} driver.${p.length} or pick a combo ${p.storageType} does ship (${p.length2}).`,
 
   // --- the M-T9.56 drain of `statements.ts` -------------------------------
-  "loom.emit-field-type": (p: { name: unknown; expected: unknown; actual: unknown }) =>
-    `Field '${p.name}' expects '${p.expected}' but got '${p.actual}'.`,
+  "loom.emit-field-type": (p: {
+    branch?: unknown;
+    name: unknown;
+    expected: unknown;
+    actual: unknown;
+  }) => `Field '${p.name}' expects '${p.expected}' but got '${p.actual}'.${misfitBranch(p.branch)}`,
   "loom.emit-field-missing": (p: { name: unknown }) => `Event field '${p.name}' not provided.`,
 
   // ----------------------------------------------------------------------
@@ -300,16 +314,6 @@ export const messages = {
     `queryHandler '${p.handler}' reads '${p.repoName}.events(…)', but '${p.aggName}' keeps no ` +
     `event stream: only an aggregate declared \`persistedAs: eventLog\` stores its events. ` +
     `Read its state with \`get\` / \`all\`, or its audit trail with \`history\`.`,
-  "loom.applier-mask-unmasked-source": (p: {
-    aggregate: unknown;
-    field: unknown;
-    event: unknown;
-    eventField: unknown;
-  }) =>
-    `'${p.aggregate}.${p.field}' is masked, but its applier assigns it from ` +
-    `'${p.event}.${p.eventField}', which carries no mask: the event answers that value in ` +
-    `clear on '${p.aggregate}'s event stream (\`events(id)\`). Give '${p.event}.${p.eventField}' ` +
-    `the same \`mask unless\`, or write \`exposed\` on '${p.aggregate}.${p.field}' to accept it.`,
   // ----------------------------------------------------------------------
   // reactors: src/ir/validate/checks/reactor-principal-checks.ts and the reactor routing checks
   // ----------------------------------------------------------------------
@@ -319,9 +323,9 @@ export const messages = {
     where: unknown;
     gate: unknown;
   }) =>
-    `reactor '${p.reactor}' runs as the system principal (no request user: every claim is empty, ` +
+    `reactor '${p.reactor}' runs as the system principal (no request user: every claim is absent, ` +
     `\`currentUser.isSystem\` is true), but ${p.where} is gated by \`requires ${p.gate}\`, which reads ` +
-    `\`currentUser\` and never admits the system principal — so every '${p.event}' this reactor ` +
+    `\`currentUser\` and admits the system principal only through \`isSystem\` — so every '${p.event}' this reactor ` +
     `handles will be refused with 403.  If the reactor is allowed to do this, say so in the gate: ` +
     `\`requires currentUser.isSystem || ${p.gate}\`; otherwise call an ungated operation, or move the ` +
     `check onto the command that emits '${p.event}'.`,

@@ -20,13 +20,19 @@ import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/index.js";
 
 const SRC = `system S { subdomain D { context Community has handlers {
-  aggregate Member { handle: string  derived display: string = handle }
-  aggregate Post { author: Member id  title: string  derived display: string = title }
-  aggregate Follow { follower: Member id  followee: Member id  derived display: string = "f" }
-  aggregate Note { member: Member id  post: Post id  derived display: string = "n" }
+  aggregate Member is optimisticallyConcurrent { handle: string  derived display: string = handle }
+  aggregate Post is optimisticallyConcurrent { author: Member id  title: string  derived display: string = title }
+  aggregate Follow is optimisticallyConcurrent { follower: Member id  followee: Member id  derived display: string = "f" }
+  aggregate Note is optimisticallyConcurrent { member: Member id  post: Post id  derived display: string = "n" }
   criterion FollowersOf(who: Member id) of Follow = followee == who
   event PostPublished { post: Post id, author: Member id }
   channel Feed { carries: PostPublished  retention: ephemeral }
+  command CreateNote { member: Member id  post: Post id }
+  commandHandler CreateNote(cmd: CreateNote): Note id {
+    let o = Note.create(member: cmd.member, post: cmd.post)
+    return o.id
+  }
+
   workflow FanOut {
     postId: Post id
     // A starter is REQUIRED: a reactor-only workflow never has an instance to
@@ -37,7 +43,7 @@ const SRC = `system S { subdomain D { context Community has handlers {
     on(e: PostPublished) by e.post {
       let fs = Follow.all(FollowersOf(e.author), page: { offset: 0, limit: 100 })
       for f in fs {
-        let n = Note.create(member: f.follower, post: e.post)
+        send CreateNote { member: f.follower, post: e.post }
       }
     }
   }
@@ -55,7 +61,7 @@ describe("phoenix reactor: `for x in xs` over a repo-run bind", () => {
 });
 
 // The same loop carrying everything a reactor body can hold: a guard, a
-// factory-let, an `emit`, and a read of the saga row — all INSIDE the loop.
+// send, an `emit`, and a read of the saga row — all INSIDE the loop.
 // Each is a distinct hazard for an emitter whose top-level assembler buckets
 // lines by kind (`renderBody` puts every guard first and every dispatch last).
 //
@@ -63,14 +69,20 @@ describe("phoenix reactor: `for x in xs` over a repo-run bind", () => {
 // case `bodyUsesThis` used to miss (it had no `for-each` arm), and any
 // top-level `state` reference would mask it.
 const RICH = `system S { subdomain D { context Community has handlers {
-  aggregate Member { handle: string  derived display: string = handle }
-  aggregate Post { author: Member id  title: string  derived display: string = title }
-  aggregate Follow { follower: Member id  followee: Member id  derived display: string = "f" }
-  aggregate Note { member: Member id  post: Post id  seen: bool  derived display: string = "n" }
+  aggregate Member is optimisticallyConcurrent { handle: string  derived display: string = handle }
+  aggregate Post is optimisticallyConcurrent { author: Member id  title: string  derived display: string = title }
+  aggregate Follow is optimisticallyConcurrent { follower: Member id  followee: Member id  derived display: string = "f" }
+  aggregate Note is optimisticallyConcurrent { member: Member id  post: Post id  seen: bool  derived display: string = "n" }
   criterion FollowersOf(who: Member id) of Follow = followee == who
   event PostPublished { post: Post id, author: Member id }
   event Notified { post: Post id, member: Member id }
   channel Feed { carries: [PostPublished, Notified], retention: ephemeral }
+  command CreateNote { member: Member id  post: Post id  seen: bool }
+  commandHandler CreateNote(cmd: CreateNote): Note id {
+    let o = Note.create(member: cmd.member, post: cmd.post, seen: cmd.seen)
+    return o.id
+  }
+
   workflow FanOut {
     postId: Post id
     // A starter is REQUIRED: a reactor-only workflow never has an instance to
@@ -83,7 +95,7 @@ const RICH = `system S { subdomain D { context Community has handlers {
       let fs = Follow.all(FollowersOf(e.author), page: { offset: 0, limit: 100 })
       for f in fs {
         precondition fanned >= 0
-        let n = Note.create(member: f.follower, post: e.post, seen: false)
+        send CreateNote { member: f.follower, post: e.post, seen: false }
         emit Notified { post: e.post, member: f.follower }
       }
     }
@@ -106,7 +118,9 @@ describe("phoenix reactor loop body: guard, emit and saga-state read", () => {
     // clause lands left of the `with` that opens it (valid Elixir, unreadable
     // output).
     const withLine = src.split("\n").find((l) => l.includes("with :ok <- (if state.fanned"))!;
-    const nextClause = src.split("\n").find((l) => l.trimStart().startsWith("{:ok, _n} <-"))!;
+    const nextClause = src
+      .split("\n")
+      .find((l) => l.trimStart().startsWith("{:ok, _} <- Api.WorkflowSends"))!;
     const col = (l: string) => l.length - l.trimStart().length;
     expect(col(nextClause)).toBe(col(withLine) + "with ".length);
   });

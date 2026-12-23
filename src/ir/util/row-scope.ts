@@ -6,12 +6,12 @@
 //
 //   - Base   — the restrictions every reader applies whoever asks: capability
 //              filters (`softDeletable`) and author `filter`s.
-//   - Floor  — the tenant boundary: `tenantOwned`'s operating-org floor, or the
+//   - Floor  — the tenant boundary: `tenantOwned`'s operating-tenant floor, or the
 //              registry's own-row self-scope.
 //   - Reach  — the caller's level: the union of the `allow <level> on X when …`
 //              arms whose `when` holds.  `local` reaches the whole floor, `own`
 //              the floor's rows the caller created, `crossTenant` every
-//              org's registry row (the registry rung `allow on <Registry>
+//              tenant's registry row (the registry rung `allow on <Registry>
 //              when …`: its arm stands without the floor), and
 //              a level rule's `where` narrows its arm to the rows the predicate
 //              admits.  With no level rule but rungs the reach is `local`; once
@@ -33,7 +33,8 @@
 // The system principal (a reactor, a timer) reaches everything; its tenant —
 // when it has one — appears only in the Floor.  Every gate it meets reads its
 // claims as absent, so a gate admits it only when it says so through
-// `currentUser.isSystem` (`systemAdmits`).
+// `currentUser.isSystem` (`systemAdmits`; a backend renders a gate the system
+// principal can reach as `gateForAnyPrincipal`).
 //
 // Backends render this fact through `src/ir/plan/row-scope.ts`; none composes
 // an authorization predicate itself (`test/system/row-scope-census.test.ts`).
@@ -63,7 +64,7 @@ import { walkExprDeep } from "./walk.js";
  *  then spells `allow local on X` for everyone else. */
 const RUNG_KEEPS_LOCAL_FALLBACK = true;
 
-/** The creator column `own` compares — `auditable`'s `createdBy`. */
+/** The creator column `own` compares — `attributed`'s `createdBy`. */
 export const OWN_CREATOR_FIELD = "createdBy";
 
 const BOOL: TypeIR = { kind: "primitive", name: "bool" };
@@ -313,7 +314,41 @@ export function authzTruth(e: ExprIR, polarity: AuthzPolarity): ExprIR {
  *  absent and `currentUser.isSystem` is true, so the gate holds only where it
  *  admits through `isSystem` (the system principal fails closed). */
 export function systemAdmits(gate: ExprIR): boolean {
-  return foldConst(substituteSystem(authzTruth(gate, "admit"))) === true;
+  return foldConst(systemReading(gate)) === true;
+}
+
+/** True when no data can make a gate admit the system principal. */
+export function systemRefuses(gate: ExprIR): boolean {
+  return foldConst(systemReading(gate)) === false;
+}
+
+/** A gate body the system principal reads: `isSystem` true, claims absent. */
+function systemReading(gate: ExprIR): ExprIR {
+  return substituteSystem(authzTruth(gate, "admit"), { isSystem: true, claimsAbsent: true });
+}
+
+/** `gate` rewritten so that both principals read it right, for a place the
+ *  system principal can reach.  The system principal carries EMPTY claim
+ *  values, not missing ones, so a test that is true of an empty claim
+ *  (`!permissions.contains(p)`, `role != "x"`) would admit it: there the
+ *  rewritten gate asks `isSystem` first.  A request principal reads `gate` as
+ *  written.  Returns `gate` itself where the claim values cannot change the
+ *  system principal's answer. */
+export function gateForAnyPrincipal(gate: ExprIR): ExprIR {
+  const claim = claimsOf(gate)[0];
+  if (!claim) return gate;
+  const sys = systemReading(gate);
+  const answer = foldConst(sys);
+  const asSystem = substituteSystem(gate, { isSystem: true, claimsAbsent: false });
+  if (answer !== undefined && foldConst(asSystem) === answer) return gate;
+  // The request branch reads `isSystem` as the false it is there: left as
+  // written, a type checker narrows it and rejects the comparison.
+  const request = substituteSystem(gate, { isSystem: false, claimsAbsent: false });
+  const isSystem: ExprIR = { ...claim, member: PRINCIPAL_IS_SYSTEM, memberType: BOOL };
+  if (answer === true) return join("||", [isSystem, request]);
+  if (answer === false) return join("&&", [notExpr(isSystem), request]);
+  // biome-ignore lint/suspicious/noThenProperty: `then` is the ternary node's field name.
+  return { kind: "ternary", cond: isSystem, then: sys, otherwise: request };
 }
 
 /** Definitely-true (`want`) or definitely-false (`!want`) as a two-valued
@@ -375,22 +410,27 @@ function present(claim: ExprIR): ExprIR {
   } as ExprIR;
 }
 
-/** The system principal substituted into a rewritten gate: `isSystem` true,
- *  every presence test false.  Anything else stays as written. */
-function substituteSystem(e: ExprIR): ExprIR {
-  if (e.kind === "paren") return substituteSystem(e.inner);
-  if (e.kind === "unary" && e.op === "!") return notExpr(substituteSystem(e.operand));
+/** A principal substituted into a gate: `isSystem` as given and, with
+ *  `claimsAbsent`, every presence test of an `authzTruth` result false (the
+ *  system principal carries no claim).  Anything else stays as written. */
+function substituteSystem(e: ExprIR, as: { isSystem: boolean; claimsAbsent: boolean }): ExprIR {
+  const go = (x: ExprIR) => substituteSystem(x, as);
+  if (e.kind === "paren") return paren(go(e.inner));
+  if (e.kind === "unary" && e.op === "!") return notExpr(go(e.operand));
   if (e.kind === "binary" && (e.op === "&&" || e.op === "||")) {
-    return { ...e, left: substituteSystem(e.left), right: substituteSystem(e.right) };
+    return { ...e, left: go(e.left), right: go(e.right) };
   }
-  if (e.kind === "member" && isIsSystem(e)) return TRUE;
+  if (e.kind === "member" && isIsSystem(e)) return as.isSystem ? TRUE : FALSE;
   if (e.kind === "binary" && (e.op === "==" || e.op === "!=")) {
     const sys = [e.left, e.right].find(isIsSystem);
     const other = sys === e.left ? e.right : e.left;
     if (sys && other.kind === "literal" && other.lit === "bool") {
-      return (other.value === "true") === (e.op === "==") ? TRUE : FALSE;
+      const same = (other.value === "true") === as.isSystem;
+      return same === (e.op === "==") ? TRUE : FALSE;
     }
-    if (asksAboutAbsence(e) && claimsOf(e).length > 0) return e.op === "!=" ? FALSE : TRUE;
+    if (as.claimsAbsent && asksAboutAbsence(e) && claimsOf(e).length > 0) {
+      return e.op === "!=" ? FALSE : TRUE;
+    }
   }
   return e;
 }

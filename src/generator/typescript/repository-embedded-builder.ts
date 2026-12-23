@@ -8,7 +8,6 @@ import type {
   EnrichedBoundedContextIR,
   FindIR,
   RepositoryIR,
-  TypeIR,
 } from "../../ir/types/loom-ir.js";
 import { aggregateUsesMoneyDeep, findUsesCurrentUser } from "../../ir/types/loom-ir.js";
 import { canonicalDestroy } from "../../ir/util/canonical-lifecycle.js";
@@ -33,6 +32,7 @@ import { aggregateModule, authModule, barrel, NODE_MODULES, obsModule } from "./
 import { ownHandle } from "./own-handle.js";
 import { findParamBindings, pagedEnvelopeLiteral, pagedLocalNames } from "./paged-locals.js";
 import { synthProjectionFinds } from "./projection-finds.js";
+import { renderTsType } from "./render-expr.js";
 import {
   aggregateRetrievals,
   docTypeAlias,
@@ -59,12 +59,14 @@ import {
   writeScopeGuardLines,
 } from "./repository-find-predicate.js";
 import {
+  deletesByRowVersion,
+  rowVersionDeleteMethod,
   savePreconditionDeleteMethod,
   savePreconditionGuardedWrite,
 } from "./repository-guarded-write.js";
 import { collectEnums, collectValueObjects } from "./repository-imports-builder.js";
 import { repoPortImportLine, repoPortName } from "./repository-port-builder.js";
-import { projectFieldEntries } from "./repository-save-builder.js";
+import { projectFieldEntries, saveTransaction } from "./repository-save-builder.js";
 import { toWireMaskedMethod, toWireMethod } from "./repository-wire-builder.js";
 import { inRowTenant } from "./row-tenant.js";
 import { expectedParam } from "./save-precondition-repo.js";
@@ -304,40 +306,46 @@ export function buildEmbeddedRepositoryFile(
       : versioned
         ? `  async save(aggregate: ${agg.name}, expectedVersion?: number): Promise<void> {`
         : `  async save(aggregate: ${agg.name}): Promise<void> {`,
-    ...(guarded
+    // The row to write and the version it expects, ahead of the transaction.
+    guarded || !versioned ? `    const rootRow = ${rootRow};` : false,
+    ...(versioned && !guarded
       ? [
-          `    const rootRow = ${rootRow};`,
-          ...savePreconditionGuardedWrite(agg, {
-            tableName,
-            indent: "    ",
-            insertValues: audited ? stampInsertCall(agg, "rootRow") : "rootRow",
-            updateSet: audited ? stampUpdateCall(agg, "rootRow") : "rootRow",
-            db: "this.db",
-          }),
+          // CAS-guarded write: expected version from the route's `If-Match`
+          // (falling back to the loaded version), a lost race → ConcurrencyError.
+          `    const expected = expectedVersion ?? aggregate.${ROW_VERSION_FIELD};`,
+          savedVersionDecl("    "),
         ]
-      : versioned
+      : []),
+    ...saveTransaction(agg, [
+      ...(guarded
         ? [
-            // CAS-guarded write: expected version from the route's `If-Match`
-            // (falling back to the loaded version), a lost race → ConcurrencyError.
-            `    const expected = expectedVersion ?? aggregate.${ROW_VERSION_FIELD};`,
-            savedVersionDecl("    "),
-            `    const existing = await this.db.select({ ${ROW_VERSION_FIELD}: schema.${tableName}.${ROW_VERSION_FIELD} }).from(schema.${tableName}).where(eq(schema.${tableName}.id, aggregate.id));`,
-            `    if (existing.length === 0) {`,
-            `      await this.db.insert(schema.${tableName}).values(${rootRowInsert});`,
-            savedVersionOnInsert("      "),
-            `    } else {`,
-            `      const updated = await this.db.update(schema.${tableName}).set(${rootRowUpdate}).where(and(eq(schema.${tableName}.id, aggregate.id), eq(schema.${tableName}.${ROW_VERSION_FIELD}, expected))).returning({ id: schema.${tableName}.id });`,
-            `      if (updated.length === 0) throw new ${T.ConcurrencyError}("${agg.name}", aggregate.id as string);`,
-            savedVersionOnUpdate("      "),
-            `    }`,
-            applySavedVersion("    "),
+            ...savePreconditionGuardedWrite(agg, {
+              tableName,
+              indent: "      ",
+              insertValues: audited ? stampInsertCall(agg, "rootRow") : "rootRow",
+              updateSet: audited ? stampUpdateCall(agg, "rootRow") : "rootRow",
+              db: "tx",
+            }),
           ]
-        : [
-            `    const rootRow = ${rootRow};`,
-            `    await this.db.insert(schema.${tableName}).values(rootRow).onConflictDoUpdate({ target: schema.${tableName}.id, set: rootRow });`,
-          ]),
+        : versioned
+          ? [
+              `      const existing = await tx.select({ ${ROW_VERSION_FIELD}: schema.${tableName}.${ROW_VERSION_FIELD} }).from(schema.${tableName}).where(eq(schema.${tableName}.id, aggregate.id));`,
+              `      if (existing.length === 0) {`,
+              `        await tx.insert(schema.${tableName}).values(${rootRowInsert});`,
+              savedVersionOnInsert("        "),
+              `      } else {`,
+              `        const updated = await tx.update(schema.${tableName}).set(${rootRowUpdate}).where(and(eq(schema.${tableName}.id, aggregate.id), eq(schema.${tableName}.${ROW_VERSION_FIELD}, expected))).returning({ id: schema.${tableName}.id });`,
+              `        if (updated.length === 0) throw new ${T.ConcurrencyError}("${agg.name}", aggregate.id as string);`,
+              savedVersionOnUpdate("        "),
+              `      }`,
+            ]
+          : [
+              `      await tx.insert(schema.${tableName}).values(rootRow).onConflictDoUpdate({ target: schema.${tableName}.id, set: rootRow });`,
+            ]),
+    ]),
+    versioned && !guarded && applySavedVersion("    "),
     `    ${renderHonoStoreLogCall("repositorySave", `aggregate: "${agg.name}", id: aggregate.id as string`)}`,
-    `    for (const event of aggregate.pullEvents()) {`,
+    `    for (const event of dispatchAfterCommit) {`,
     `      ${renderHonoStoreLogCall("eventDispatched", `event_type: (event as { type: string }).type, aggregate: "${agg.name}", id: aggregate.id as string`)}`,
     `      await ${inRowTenant(agg, "this.events.dispatch(event)")};`,
     `    }`,
@@ -348,12 +356,14 @@ export function buildEmbeddedRepositoryFile(
     ...(emitsDelete
       ? guarded
         ? [...savePreconditionDeleteMethod(agg, { idType: idVar, tableName }), ""]
-        : [
-            `  async delete(id: ${idVar}): Promise<void> {`,
-            `    await this.db.delete(schema.${tableName}).where(eq(schema.${tableName}.id, id));`,
-            `  }`,
-            "",
-          ]
+        : deletesByRowVersion(agg)
+          ? [...rowVersionDeleteMethod(agg, { idType: idVar, tableName }), ""]
+          : [
+              `  async delete(id: ${idVar}): Promise<void> {`,
+              `    await this.db.delete(schema.${tableName}).where(eq(schema.${tableName}.id, id));`,
+              `  }`,
+              "",
+            ]
       : []),
     ...findMethods.flatMap((m) => [m, ""]),
     ...runMethods.flatMap((m) => [m, ""]),
@@ -433,7 +443,7 @@ function embeddedFindMethod(
 ): string {
   const tableName = N.stem(plural(agg.name));
   const usesUser = findUsesCurrentUser(find);
-  const baseParams = find.params.map((p) => `${N.binding(p.name)}: ${tsFindParamType(p.type)}`);
+  const baseParams = find.params.map((p) => `${N.binding(p.name)}: ${renderTsType(p.type)}`);
   const params = (usesUser ? [...baseParams, `currentUser: ${TT.User}`] : baseParams).join(", ");
   // An `ignoring <Cap>` / `ignoring *` on THIS find drops the named capability
   // conjuncts from its `where` (other finds keep them).  The repo-wide
@@ -519,26 +529,4 @@ function embeddedFindMethod(
     `    return result;`,
     `  }`,
   );
-}
-
-function tsFindParamType(t: TypeIR): string {
-  if (t.kind === "id") return `${TT.Ids}.${t.targetName}Id`;
-  if (t.kind === "enum") return t.name;
-  if (t.kind === "primitive") {
-    switch (t.name) {
-      case "int":
-      case "long":
-      case "decimal":
-        return "number";
-      case "money":
-        return TT.Decimal;
-      case "bool":
-        return "boolean";
-      case "datetime":
-        return "Date";
-      default:
-        return "string";
-    }
-  }
-  return "string";
 }

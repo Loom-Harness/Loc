@@ -1,0 +1,22 @@
+[
+  {
+    "app": "es-tenant-bypass/d",
+    "failure": "sweep: tenancy read Order GET /api/orders/all_tenants",
+    "why": "the handler reads past the tenant floor on purpose (`ignoring`)"
+  },
+  {
+    "app": "es-tenant-bypass/d",
+    "failure": "sweep: tenancy read Order GET /api/orders/first_of_any",
+    "why": "the handler reads past the tenant floor on purpose (`ignoring`)"
+  },
+  {
+    "app": "find-bypass/d",
+    "failure": "sweep: tenancy read Note GET /api/notes/any_tenant",
+    "why": "the handler reads `ignoring tenantOwned`"
+  },
+  {
+    "app": "find-bypass/d",
+    "failure": "sweep: tenancy read Note GET /api/notes/unfiltered",
+    "why": "the handler reads `ignoring *`"
+  }
+]

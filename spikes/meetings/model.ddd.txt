@@ -122,7 +122,7 @@ system MyMeetings {
       // ---------------------------------------------------------------- Member
       // Upstream: created from UserAccess' NewUserRegistered.  With OIDC there is
       // no registration event; a member profile is created by the user.
-      aggregate Member is auditable {
+      aggregate Member is timestamped, attributed, optimisticallyConcurrent {
         login: string
         email: string
         firstName: string
@@ -135,7 +135,7 @@ system MyMeetings {
       }
 
       // ------------------------------------------------- MeetingGroupProposal
-      aggregate MeetingGroupProposal is auditable {
+      aggregate MeetingGroupProposal is timestamped, attributed, optimisticallyConcurrent {
         name: string
         description: string
         location: GroupLocation
@@ -162,7 +162,7 @@ system MyMeetings {
       // Upstream holds the members as parts.  Every other aggregate asks "is the
       // caller an (organizing) member?", and a gate can only ask that of a row
       // (`exists` does not look into parts), so a membership is its own aggregate.
-      aggregate MeetingGroup is auditable {
+      aggregate MeetingGroup is timestamped, attributed, optimisticallyConcurrent {
         proposal: MeetingGroupProposal id immutable
         name: string
         description: string
@@ -190,7 +190,7 @@ system MyMeetings {
       // One row per (group, member): a leave flips it, a re-join reactivates it.
       // MeetingGroupMemberCannotBeAddedTwiceRule is the unique index plus the
       // `when !isActive` gate on rejoin.
-      aggregate MeetingGroupMember is auditable {
+      aggregate MeetingGroupMember is timestamped, attributed, optimisticallyConcurrent {
         group: MeetingGroup id immutable
         member: Member id immutable
         role: GroupMemberRole managed = Member
@@ -221,7 +221,7 @@ system MyMeetings {
       }
 
       // -------------------------------------------------------------- Meeting
-      aggregate Meeting is auditable, versioned {
+      aggregate Meeting is timestamped, attributed, optimisticallyConcurrent {
         meetingGroup: MeetingGroup id immutable
         title: string immutable
         term: MeetingTerm immutable
@@ -480,7 +480,7 @@ system MyMeetings {
       }
 
       // ------------------------------------------- MeetingCommentingConfiguration
-      aggregate MeetingCommentingConfiguration {
+      aggregate MeetingCommentingConfiguration is optimisticallyConcurrent {
         meeting: Meeting id immutable
         isCommentingEnabled: bool managed = true
         unique (meeting)
@@ -504,7 +504,7 @@ system MyMeetings {
       }
 
       // ------------------------------------------------------- MeetingComment
-      aggregate MeetingComment is auditable {
+      aggregate MeetingComment is timestamped, attributed, optimisticallyConcurrent {
         meeting: Meeting id immutable
         author: Member id immutable
         inReplyTo: MeetingComment id? immutable
@@ -548,7 +548,7 @@ system MyMeetings {
       }
 
       // ----------------------------------------------- MeetingMemberCommentLike
-      aggregate MeetingMemberCommentLike {
+      aggregate MeetingMemberCommentLike is optimisticallyConcurrent {
         comment: MeetingComment id immutable
         member: Member id immutable
         // CommentCannotBeLikedByTheSameMemberMoreThanOnceRule — set-level, 409.
@@ -565,7 +565,7 @@ system MyMeetings {
       // ------------------------------------------------- MemberSubscription
       // Meetings' copy of Payments' subscription expiry.  Upstream keys it by the
       // member id; Loom ids are generated, so `unique (member)` stands in.
-      aggregate MemberSubscription {
+      aggregate MemberSubscription is optimisticallyConcurrent {
         member: Member id immutable
         expirationDate: datetime
         unique (member)
@@ -683,7 +683,7 @@ system MyMeetings {
       // VO field with a VO-literal default renders `decision: null` (tsc error),
       // so the decision is flattened.
 
-      aggregate AdminMeetingGroupProposal {
+      aggregate AdminMeetingGroupProposal is optimisticallyConcurrent {
         proposal: Meetings.MeetingGroupProposal id immutable
         name: string immutable
         description: string immutable
@@ -759,7 +759,7 @@ system MyMeetings {
       // Upstream: created from UserAccess' NewUserRegistered and sharing the
       // user's Guid with Meetings' Member.  Loom ids are generated per aggregate,
       // so the link to the member is an explicit field.
-      aggregate Payer {
+      aggregate Payer is optimisticallyConcurrent {
         member: Meetings.Member id immutable
         derived display: string = `payer of {member}`
         unique (member)
@@ -768,7 +768,7 @@ system MyMeetings {
 
       // Price list items: state-stored here (upstream event-sourced); a workflow
       // must look them up by criterion, which an eventLog aggregate does not offer.
-      aggregate PriceListItem {
+      aggregate PriceListItem is optimisticallyConcurrent {
         countryCode: string
         period: SubscriptionPeriod
         category: PriceListItemCategory
@@ -800,7 +800,7 @@ system MyMeetings {
       // kept Subscription event-sourced with appliers.
       policy PaysFor(p: Payer id): bool = exists Payer as x where x.id == p && x.member == currentUser.memberId
 
-      aggregate SubscriptionPayment {
+      aggregate SubscriptionPayment is optimisticallyConcurrent {
         payer: Payer id immutable
         period: SubscriptionPeriod immutable
         countryCode: string immutable
@@ -820,7 +820,7 @@ system MyMeetings {
         }
       }
 
-      aggregate SubscriptionRenewalPayment {
+      aggregate SubscriptionRenewalPayment is optimisticallyConcurrent {
         payer: Payer id immutable
         subscription: Subscription id immutable
         period: SubscriptionPeriod immutable
@@ -836,7 +836,7 @@ system MyMeetings {
         }
       }
 
-      aggregate Subscription {
+      aggregate Subscription is optimisticallyConcurrent {
         payer: Payer id immutable
         period: SubscriptionPeriod managed = Month
         countryCode: string immutable
@@ -869,7 +869,7 @@ system MyMeetings {
         }
       }
 
-      aggregate MeetingFee {
+      aggregate MeetingFee is optimisticallyConcurrent {
         payer: Payer id immutable
         meeting: Meetings.Meeting id immutable
         value: Money immutable

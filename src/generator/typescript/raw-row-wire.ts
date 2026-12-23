@@ -28,11 +28,17 @@
 import { absenceProbe, isFlattenedValueObject } from "../../ir/plan/value-object-columns.js";
 import type { EnrichedBoundedContextIR, TypeIR, WireField } from "../../ir/types/loom-ir.js";
 import { findValueObjectInScope } from "../../ir/util/reachable-types.js";
+import { forApiRead } from "../../ir/util/wire-access.js";
+import { ref } from "../_imports/symbol.js";
+import { tsLocal } from "../_imports/ts.js";
 import { canonicalIsoExpr } from "./repository-wire-builder.js";
 
 /** The emitted helper's name.  `__`-prefixed like `__intWire`, the other
  *  module-level helper the projection emitters write into generated files. */
 export const RAW_INSTANT_FN = "__wireInstant";
+
+/** A reference to the emitted helper: a file that calls it declares it. */
+export const RAW_INSTANT = ref(tsLocal(RAW_INSTANT_FN));
 
 /** Does a wire field of this type arrive off a raw persistence row as a JS
  *  `Date` (or an array of them)?  `optional` is unwrapped because a read-model
@@ -86,7 +92,7 @@ function rawWireValue(
   ctx: EnrichedBoundedContextIR,
 ): string {
   if (isFlattenedValueObject(t, ctx)) return voWireExpr(rowExpr, name, t, ctx);
-  if (isInstantWireType(t)) return `${RAW_INSTANT_FN}(${rowExpr}.${name})`;
+  if (isInstantWireType(t)) return `${RAW_INSTANT}(${rowExpr}.${name})`;
   return isDecimalWireType(t) ? decimalWire(`${rowExpr}.${name}`) : `${rowExpr}.${name}`;
 }
 
@@ -113,7 +119,7 @@ function voWireExpr(
   if (inner.kind !== "valueobject") return `${rowExpr}.${prop}`;
   const vo = findValueObjectInScope(ctx, inner.name);
   if (!vo) return `${rowExpr}.${prop}`;
-  const entries = vo.fields.map((f) => {
+  const entries = forApiRead(vo.fields).map((f) => {
     const childProp = `${prop}_${f.name}`;
     const childType = f.optional && f.type.kind !== "optional" ? optionalOf(f.type) : f.type;
     return `${f.name}: ${rawWireValue(rowExpr, childProp, childType, ctx)}`;
@@ -164,7 +170,7 @@ export function rawRowWireExpr(
 ): string {
   if (instants.length === 0 && decimals.length === 0) return rowExpr;
   const conv = [
-    ...instants.map((n) => `${n}: ${RAW_INSTANT_FN}(${rowExpr}.${n})`),
+    ...instants.map((n) => `${n}: ${RAW_INSTANT}(${rowExpr}.${n})`),
     ...decimals.map((n) => `${n}: ${decimalWire(`${rowExpr}.${n}`)}`),
   ].join(", ");
   return `{ ...${rowExpr}, ${conv} }`;

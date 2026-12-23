@@ -115,7 +115,9 @@ describe("a routed handler that reads currentUser binds it", () => {
     );
     // Gated handler + return-expression handler each bind it; the plain one does not.
     expect(routes.split(bind).length - 1).toBe(2);
-    expect(routes).toContain('if (!(currentUser.role === "agent")) throw new ForbiddenError(');
+    expect(routes).toContain(
+      'if (!((!currentUser.isSystem) && (currentUser.role === "agent"))) throw new ForbiddenError(',
+    );
     const plain = fileEndingWith(
       await generateSystemFiles(withPlurals(handWritten("node", false))),
       "api/routes.ts",
@@ -181,7 +183,7 @@ system Ten {
   subdomain Sales {
     tenancy using Organization
     context Orders has handlers, getHandler(of: ByCode) {
-      aggregate Order is tenantOwned has crud { code: string }
+      aggregate Order is tenantOwned, optimisticallyConcurrent has crud { code: string }
       criterion ByCode(c: string) of Order = this.code == c
       queryHandler CodeTaken(c: string): bool {
         let o = Order.find(ByCode(c))
@@ -189,7 +191,7 @@ system Ten {
       }
     }
     context Accounts has handlers {
-      aggregate Organization { name: string }
+      aggregate Organization is optimisticallyConcurrent { name: string }
     }
   }
   api OrdersApi has routes(of: Sales), getRoute(of: ByCode)

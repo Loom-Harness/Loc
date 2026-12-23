@@ -39,7 +39,7 @@ import { observerStep } from "./emit/observe.js";
 import { camelizeSnake } from "./emit/schema.js";
 import { joinColumnName, joinTableConstName } from "./emit.js";
 import { TS_NUMERIC } from "./numeric-codec.js";
-import { type ForeignProbe, refAdmissionLines } from "./ref-admission.js";
+import { type ForeignProbe, refAdmissionLines, refPortLines } from "./ref-admission.js";
 import { associationsOf } from "./repository-associations-builder.js";
 import {
   drizzleKindPredicate,
@@ -326,8 +326,8 @@ export function saveMethod(
   ctx: EnrichedBoundedContextIR,
   emitTrace = false,
   foreign: readonly ForeignProbe[] = [],
-  /** An operation of `agg` raises events in another org
-   *  (`aggregateCrossOrgEmits`): the save checks them and keeps their org. */
+  /** An operation of `agg` raises events in another tenant
+   *  (`aggregateCrossOrgEmits`): the save checks them and keeps their tenant. */
   crossOrg = false,
 ): string {
   if (agg.builtin && runtimeTableStore(agg.name)) return builtinSaveMethod(agg, ctx);
@@ -376,6 +376,7 @@ export function saveMethod(
     ...drainLines,
     ...observe.before,
     versioned && savedVersionDecl("    "),
+    ...refPortLines(foreign),
     emitTrace
       ? [
           `    ${renderHonoStoreLogCall("txBegin", `aggregate: "${agg.name}", id: aggregate.id as string`)}`,
@@ -417,6 +418,23 @@ export function saveMethod(
     `    }`,
     `  }`,
   );
+}
+
+/** The transaction a single-row `save()` (document, embedded) writes in: the
+ *  row and the outbox record of its events commit or roll back together, and
+ *  `dispatchAfterCommit` holds what is still owed in process afterwards. */
+export function saveTransaction(
+  agg: EnrichedAggregateIR,
+  inTx: readonly (string | false | null | undefined)[],
+): (string | false | null | undefined)[] {
+  return [
+    `    const pendingEvents = aggregate.pullEvents();`,
+    `    let dispatchAfterCommit = pendingEvents;`,
+    `    await this.db.transaction(async (tx) => {`,
+    ...inTx,
+    `      dispatchAfterCommit = (await ${inRowTenant(agg, "this.events.recordDurable?.(pendingEvents, tx)")}) ?? pendingEvents;`,
+    `    });`,
+  ];
 }
 
 /** The `observe onCreate` / `onUpdate` step of `save()`: the stored-row load

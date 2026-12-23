@@ -1,0 +1,82 @@
+// `settle`, `expect(settle).toPark()` and `fail send` in a `test e2e` body.
+//
+// The reaction is durable: the order's reply does not wait for it.  Each
+// assertion flips when one part is broken:
+//
+//   * after `settle` the reaction's reservation is there — `settle` waits;
+//   * with `fail send TakeStock`, the reaction fails every attempt, parks,
+//     and nothing is reserved;
+//   * the next block reserves again: a send fails only in the block that says
+//     so, and an earlier block's parked listener is not reported again.
+system Delivery {
+  subdomain Shop {
+    context Sales has handlers {
+      event Placed { order: Order id, stock: Stock id, qty: int }
+
+      aggregate Order is optimisticallyConcurrent, has crud {
+        stock: Stock id
+        qty: int
+        operation place() { emit Placed { order: id, stock: stock, qty: qty } }
+      }
+      aggregate Stock is optimisticallyConcurrent, has crud {
+        reserved: int
+        operation reserve(n: int) { reserved := reserved + n }
+      }
+
+      command TakeStock { stock: Stock id, qty: int }
+      commandHandler TakeStockHandler(cmd: TakeStock) {
+        let s = Stock.get(cmd.stock)
+        s.reserve(cmd.qty)
+      }
+
+      workflow Fulfilment {
+        order: Order id
+        create(e: Placed) by e.order {
+          send TakeStock { stock: e.stock, qty: e.qty }
+        }
+      }
+    }
+  }
+
+  api ShopApi has routes(of: Shop)
+  storage pg { type: postgres }
+  resource st { for: Sales, kind: state, use: pg }
+  deployable api {
+    platform: __PLATFORM__
+    contexts: [Sales]
+    dataSources: [st]
+    serves: ShopApi
+    port: 4000
+  }
+
+  test e2e "a reaction has run once the test settles" against api {
+    let stock = api.stocks.create({ reserved: 0 })
+    let order = api.orders.create({ stock: stock.id, qty: 2 })
+    api.orders.place(order)
+    settle
+    expect(api.stocks.getById(stock).reserved).toBe(2)
+  }
+
+  test e2e "a failing send parks the reaction" against api {
+    let stock = api.stocks.create({ reserved: 0 })
+    let order = api.orders.create({ stock: stock.id, qty: 3 })
+    fail send TakeStock
+    api.orders.place(order)
+    expect(settle).toPark()
+    expect(api.stocks.getById(stock).reserved).toBe(0)
+  }
+
+  test e2e "the next block sends again" against api {
+    let stock = api.stocks.create({ reserved: 0 })
+    let order = api.orders.create({ stock: stock.id, qty: 4 })
+    api.orders.place(order)
+    settle
+    expect(api.stocks.getById(stock).reserved).toBe(4)
+  }
+}
+
+language Domain {
+  term Order { plural: Orders }
+  term Stock { plural: Stocks }
+  term Fulfilment { plural: Fulfilments }
+}

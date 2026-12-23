@@ -162,7 +162,7 @@ export function renderAggregate(
   emitProvenance = false,
   emitTrace = false,
   opFragments?: OpFragment[],
-  /** The operation emits that raise their event in another org
+  /** The operation emits that raise their event in another tenant
    *  (`aggregateCrossOrgEmits`). */
   crossOrg: ReadonlySet<StmtIR> = new Set(),
 ): string {
@@ -183,7 +183,7 @@ export function renderAggregate(
     renderEntity(partShape(p, agg), ctx, emitProvenance, emitTrace),
   );
   const rootRendered = renderEntity(
-    rootShape(agg),
+    rootShape(agg, ctx),
     ctx,
     emitProvenance,
     emitTrace,
@@ -293,7 +293,7 @@ function invariantHelperName(e: EntityShape): string {
   return name;
 }
 
-function rootShape(a: AggregateIR): EntityShape {
+function rootShape(a: AggregateIR, ctx: BoundedContextIR): EntityShape {
   return {
     name: a.name,
     isRoot: true,
@@ -318,7 +318,7 @@ function rootShape(a: AggregateIR): EntityShape {
       ? a.fields.find((f) => f.name === ROW_VERSION_FIELD)?.name
       : undefined,
     // An observer body never assigns, so it has no provenance write to trace.
-    observerMethods: [...stampReflectLines(a), ...observerMethodLines(a, false)],
+    observerMethods: [...stampReflectLines(a), ...observerMethodLines(a, false, ctx)],
     principalSeeds: principalSeeds(a),
   };
 }
@@ -633,6 +633,9 @@ function renderEntity(
     getters.push(`  [Symbol.for("nodejs.util.inspect.custom")](): string { return this.inspect; }`);
   }
 
+  // An event-sourced root's applier may build a part through a `function`, so
+  // both render their part mints fold-aware.
+  const foldCtx = e.isRoot && e.eventSourced ? { thisName: "this", foldPartIds: true } : undefined;
   const fns = e.functions.flatMap((fn) => {
     const params = fn.params
       .map((p) => `${DOMAIN_NAMES.ts.binding(p.name)}: ${renderTsType(p.type)}`)
@@ -650,9 +653,9 @@ function renderEntity(
     // Expression form stays the single-line `{ return expr; }` (byte-identical);
     // block form (domain-services.md rev. 4) emits its lowered statements.
     if ("expr" in fn.body) {
-      return [`${head} { return ${renderTsExpr(fn.body.expr)}; }`];
+      return [`${head} { return ${renderTsExpr(fn.body.expr, foldCtx)}; }`];
     }
-    return [`${head} {`, renderTsStatements(fn.body.stmts), `  }`];
+    return [`${head} {`, renderTsStatements(fn.body.stmts, false, undefined, foldCtx), `  }`];
   });
 
   // Extern extension points (extern-domain-extension-point.md §3a,
@@ -726,6 +729,7 @@ function renderEntity(
         op: op.name,
         eventSourced: e.eventSourced,
         domainFloorCodes: true,
+        owner: e,
       });
       if (checkBody.length > 0) ops.push(checkBody);
       ops.push("  }");
@@ -788,6 +792,7 @@ function renderEntity(
       op: op.name,
       eventSourced: e.eventSourced,
       domainFloorCodes: true,
+      owner: e,
       ...(crossOrg.size > 0 ? { crossOrg } : {}),
       ...(op.returnType && e.invariants.length > 0
         ? {
@@ -854,7 +859,7 @@ function renderEntity(
     // THROUGH the throw — the domain floor then answers the same
     // `errors[]` entry the wire rung carries for the rule.
     const code = domainFloorCode(inv.message);
-    const params = code ? tsRuleParams(inv, renderTsExpr) : undefined;
+    const params = code ? tsRuleParams(inv, renderTsExpr, e) : undefined;
     const exprSrc = code
       ? `${text}, "invariant", ${JSON.stringify(code)}, ${JSON.stringify(domainFloorPointer(inv))}${params ? `, ${params}` : ""}`
       : `${text}, "invariant"`;
@@ -1022,6 +1027,16 @@ function renderEntity(
   // ONCE after `_init` has emitted-and-folded the creation event(s), so they
   // guard the initial folded state — matching the fold-then-check order the
   // Java/Python backends use.
+  // The pre-fold shell carries the id and every collection, empty: an applier's
+  // `+=` pushes onto the field, and no applier is obliged to assign it first.
+  // Both ways an event-sourced aggregate comes to life (`create` and
+  // `_fromEvents`) start from this literal.
+  const emptyShell = (id: string): string =>
+    `{ ${[
+      id,
+      ...e.fields.filter((f) => f.type.kind === "array").map((f) => `${f.name}: []`),
+      ...e.contains.filter((c) => c.collection).map((c) => `${c.name}: []`),
+    ].join(", ")} } as unknown as ${stateLiteral}`;
   const esCreate = e.creates?.[0];
   const esCreateFactory =
     e.isRoot && e.eventSourced && esCreate
@@ -1033,7 +1048,7 @@ function renderEntity(
               .join("; ")} }`,
             e.name,
           ),
-          `    const inst = ${newSelf(`{ id: ${T.Ids}.new${e.name}Id() } as unknown as ${stateLiteral}, true`)};`,
+          `    const inst = ${newSelf(`${emptyShell(`id: ${T.Ids}.new${e.name}Id()`)}, true`)};`,
           `    inst._init(${esCreate.params.map((p) => `input.${p.name}`).join(", ")});`,
           emitTrace
             ? `    inst.${assertName}(${JSON.stringify(esCreate.name)});`
@@ -1128,6 +1143,7 @@ function renderEntity(
                   op: "create",
                   eventSourced: false,
                   domainFloorCodes: true,
+                  owner: e,
                 }),
                 "  }",
               ]
@@ -1234,16 +1250,47 @@ function renderEntity(
   // that folds a stream from an empty shell.  Emitted root-only and only
   // for `persistedAs: eventLog` aggregates; the repository calls
   // `_fromEvents` on load, and the push-and-apply `emit` calls `_apply`.
+  const applierBodies = (e.isRoot && e.eventSourced ? (e.appliers ?? []) : []).map((ap) => ({
+    ap,
+    body: renderTsStatements(
+      ap.statements,
+      emitProvenance,
+      { emitTrace, aggregate: e.name, op: `apply(${ap.event})`, eventSourced: true },
+      foldCtx,
+    ),
+  }));
+  // A part is not stored: the fold rebuilds it from the stream on every load.
+  // Its id is therefore a function of the event's stream position and the
+  // part's place among those that event builds.  The position of a fresh
+  // event and of a stored one agree: the version the instance was folded to
+  // plus the events raised on it since.
+  const foldsParts = [...applierBodies.map((a) => a.body), ...fns].some((text) =>
+    text.includes("this._foldPartId()"),
+  );
+  const foldPartIdBlock = foldsParts
+    ? [
+        "  /** Parts built so far by the event being folded; -1 outside a fold. */",
+        "  private _foldOrdinal = -1;",
+        "",
+        "  private _foldPartId(): string | undefined {",
+        "    if (this._foldOrdinal < 0) return undefined;",
+        "    const seed = `${this._id}:${this._streamVersion + this._events.length}:${this._foldOrdinal++}`;",
+        "    // FNV-1a, 128 bit, spelled as a version-8 UUID.",
+        "    let hash = 0x6c62272e07bb014262b821756295c58dn;",
+        "    for (let i = 0; i < seed.length; i++) {",
+        "      hash = BigInt.asUintN(128, (hash ^ BigInt(seed.charCodeAt(i))) * 0x0000000001000000000000000000013bn);",
+        "    }",
+        '    const hex = hash.toString(16).padStart(32, "0");',
+        "    return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-8${hex.slice(13, 16)}-a${hex.slice(17, 20)}-${hex.slice(20)}`;",
+        "  }",
+        "",
+      ]
+    : [];
   const appliersBlock =
     e.isRoot && e.eventSourced && (e.appliers?.length ?? 0) > 0
       ? [
-          ...(e.appliers ?? []).flatMap((ap) => {
-            const body = renderTsStatements(ap.statements, emitProvenance, {
-              emitTrace,
-              aggregate: e.name,
-              op: `apply(${ap.event})`,
-              eventSourced: true,
-            });
+          ...foldPartIdBlock,
+          ...applierBodies.flatMap(({ ap, body }) => {
             return [
               `  private _apply${ap.event}(${DOMAIN_NAMES.ts.binding(ap.param)}: Events.${ap.event}): void {`,
               ...(body.length > 0 ? [body] : []),
@@ -1252,6 +1299,7 @@ function renderEntity(
             ];
           }),
           "  private _apply(ev: Events.DomainEvent): void {",
+          ...(foldsParts ? ["    this._foldOrdinal = 0;"] : []),
           "    switch (ev.type) {",
           ...(e.appliers ?? []).flatMap((ap) => [
             `      case ${JSON.stringify(ap.event)}:`,
@@ -1259,15 +1307,23 @@ function renderEntity(
             "        break;",
           ]),
           "    }",
+          ...(foldsParts ? ["    this._foldOrdinal = -1;"] : []),
           "  }",
           "",
           isExternRoot
             ? `  static _fromEvents<T extends ${className}>(this: new (state: ${stateLiteral}, trustStore?: boolean) => T, id: ${TT.Ids}.${e.name}Id, events: Events.DomainEvent[]): T {`
             : `  static _fromEvents(id: ${TT.Ids}.${e.name}Id, events: Events.DomainEvent[]): ${e.name} {`,
           isExternRoot
-            ? `    const inst = new this({ id } as unknown as ${stateLiteral}, true);`
-            : `    const inst = ${e.name}._rehydrate({ id } as unknown as ${stateLiteral});`,
-          "    for (const ev of events) inst._apply(ev);",
+            ? `    const inst = new this(${emptyShell("id")}, true);`
+            : `    const inst = ${e.name}._rehydrate(${emptyShell("id")});`,
+          ...(foldsParts
+            ? [
+                "    for (const ev of events) {",
+                "      inst._streamVersion++;",
+                "      inst._apply(ev);",
+                "    }",
+              ]
+            : ["    for (const ev of events) inst._apply(ev);"]),
           "    inst._streamVersion = events.length;",
           "    return inst;",
           "  }",

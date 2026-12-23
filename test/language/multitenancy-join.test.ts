@@ -13,11 +13,11 @@ system Billing {
     tenancy using Org
     permissions { found }
     context Directory has handlers {
-      aggregate Org has crud { name: string }
+      aggregate Org is optimisticallyConcurrent, has crud { name: string }
       policy { write Org requires currentUser.id != "" }
     }
     context Invoicing has handlers, ${join}${extra} {
-      aggregate Invoice has crud { number: string }
+      aggregate Invoice is optimisticallyConcurrent, has crud { number: string }
     }
   }
   storage primary { type: postgres }

@@ -1,0 +1,46 @@
+{
+  "title": "A row read with `ignoring tenantOwned` is written only inside its own tenant's block; another tenant's block refuses and writes nothing",
+  "doc": "tenancy",
+  "backends": [
+    "node"
+  ],
+  "note": "the frozen backends refuse the `with` blocks with `loom.target-frozen-unsupported`",
+  "frozenRefused": [
+    "dotnet",
+    "java",
+    "python",
+    "vanilla"
+  ],
+  "apiCaller": {
+    "uncalled": {
+      "route:DELETE /api/orgs/{id}": "tenantRegistryRow",
+      "route:GET /api/orgs": "tenantRegistryRow",
+      "route:GET /api/orgs/{id}": "tenantRegistryRow",
+      "route:POST /api/orgs": "tenantRegistryRow",
+      "route:POST /api/orgs/{id}/update": "tenantRegistryRow"
+    },
+    "//": "The fixture's subject is elsewhere; the registry's derived routes are unreachable for the harness principal, and incidental CRUD is left to the CRUD fixtures."
+  },
+  "authzGate": {
+    "//": "Tenant-floored surfaces; the two harness identities share the tenant, so neither is refused by the floor.  The refusals that matter here are the fixture's own `test e2e` arms.",
+    "create POST /api/jobs": "sharedTenancyIdentity",
+    "create POST /api/orgs": "sharedTenancyIdentity",
+    "destroy DELETE /api/orgs/{id}": "sharedTenancyIdentity",
+    "explicitHandler DELETE /api/orgs/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/jobs": "sharedTenancyIdentity",
+    "explicitHandler GET /api/jobs/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/orgs": "sharedTenancyIdentity",
+    "explicitHandler GET /api/orgs/{id}": "sharedTenancyIdentity",
+    "explicitHandler POST /api/close_as": "tenancyProvenByFixture",
+    "explicitHandler POST /api/close_everywhere": "tenancyProvenByFixture",
+    "explicitHandler POST /api/close_found_as": "tenancyProvenByFixture",
+    "explicitHandler POST /api/jobs/{id}/close": "sharedTenancyIdentity",
+    "explicitHandler POST /api/orgs/{id}/update": "sharedTenancyIdentity",
+    "find GET /api/jobs": "sharedTenancyIdentity",
+    "find GET /api/orgs": "sharedTenancyIdentity",
+    "getById GET /api/jobs/{id}": "sharedTenancyIdentity",
+    "getById GET /api/orgs/{id}": "sharedTenancyIdentity",
+    "operation POST /api/jobs/{id}/close": "sharedTenancyIdentity",
+    "operation POST /api/orgs/{id}/update": "sharedTenancyIdentity"
+  }
+}

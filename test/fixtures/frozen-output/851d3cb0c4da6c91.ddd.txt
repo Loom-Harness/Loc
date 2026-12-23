@@ -21,7 +21,7 @@ system ValueCollectionOpParam {
         invariant weight >= 0
       }
 
-      aggregate Provider has crud {
+      aggregate Provider is optimisticallyConcurrent, has crud {
         name: string
         attributes: Attribute[]
 
@@ -32,8 +32,7 @@ system ValueCollectionOpParam {
 
       workflow grant {
         create(provider: Provider id, v: Attribute) {
-          let p = Provider.get(provider)
-          p.putAttribute(v)
+          send PutAttributeProviderCommand { id: provider, v: v }
         }
       }
     }

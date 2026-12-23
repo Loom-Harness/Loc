@@ -25,7 +25,9 @@ const ENABLED = process.env.LOOM_MOCK_RUNTIME === "1";
 /** The probe each installed project runs: boots `createApp`, records answers. */
 const PROBE = `import { writeFileSync } from "node:fs";
 const out: Record<string, unknown> = {};
-const { createApp } = await import("./http/index.ts");
+// node serves its OpenAPI document to the scrape token only.
+process.env.SCRAPE_TOKEN = "probe";
+const { createApp } = await import(process.argv[2] === "mock" ? "./http/index.ts" : "./host/app.ts");
 const app = createApp({} as never);
 const call = async (method: string, path: string, body?: unknown, headers: Record<string, string> = {}) => {
   const res = await app.request(path, {
@@ -38,7 +40,7 @@ const call = async (method: string, path: string, body?: unknown, headers: Recor
   try { json = JSON.parse(text); } catch {}
   return { status: res.status, contentType: res.headers.get("content-type"), mock: res.headers.get("x-mock"), etag: res.headers.get("etag"), json };
 };
-out.openapi = (await call("GET", "/openapi.json")).json;
+out.openapi = (await call("GET", "/openapi.json", undefined, { authorization: "Bearer probe" })).json;
 if (process.argv[2] === "mock") {
   out.root = await call("GET", "/");
   out.firstPage = await call("GET", "/api/projects?page=1&pageSize=10");

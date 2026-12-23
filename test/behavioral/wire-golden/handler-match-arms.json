@@ -79,17 +79,28 @@
     },
     {
       "seq": 6,
+      "method": "POST",
+      "path": "/api/items/{id}/quote",
+      "status": 200,
+      "body": {
+        "code": "A",
+        "prices": [],
+        "type": "Quoted"
+      }
+    },
+    {
+      "seq": 7,
       "method": "GET",
       "path": "/api/items/{id}",
       "status": 200,
       "body": {
         "code": "A",
         "id": "<volatile:key>",
-        "rowVersion": 1
+        "rowVersion": 2
       }
     },
     {
-      "seq": 7,
+      "seq": 8,
       "method": "GET",
       "path": "/api/items",
       "status": 200,
@@ -98,7 +109,7 @@
           {
             "code": "A",
             "id": "<volatile:key>",
-            "rowVersion": 1
+            "rowVersion": 2
           }
         ],
         "page": 1,
@@ -108,7 +119,7 @@
       }
     },
     {
-      "seq": 8,
+      "seq": 9,
       "method": "PATCH",
       "path": "/api/items",
       "status": 405,
@@ -122,7 +133,7 @@
       }
     },
     {
-      "seq": 9,
+      "seq": 10,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -136,7 +147,7 @@
       }
     },
     {
-      "seq": 10,
+      "seq": 11,
       "method": "POST",
       "path": "/api/items",
       "status": 400,
@@ -146,6 +157,57 @@
         "instance": "/api/items",
         "status": 400,
         "title": "Bad Request",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 12,
+      "method": "POST",
+      "path": "/api/items/{id}/quote",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Item {id} not found",
+        "instance": "/api/items/{id}/quote",
+        "params": {
+          "type": "Stock.Item"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 13,
+      "method": "POST",
+      "path": "/api/items/{id}/quote",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Item {id} not found",
+        "instance": "/api/items/{id}/quote",
+        "params": {
+          "type": "Stock.Item"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 14,
+      "method": "POST",
+      "path": "/api/items/{id}/quote",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Item {id} not found",
+        "instance": "/api/items/{id}/quote",
+        "params": {
+          "type": "Stock.Item"
+        },
+        "status": 404,
+        "title": "Not Found",
         "type": "about:blank"
       }
     }

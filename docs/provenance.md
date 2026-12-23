@@ -18,7 +18,7 @@ snapshot capture runs across all backends.
 ## Surface
 
 ```ddd
-aggregate Order {
+aggregate Order is optimisticallyConcurrent {
   quantity: int
   unitPrice: int
   discount: int
@@ -89,9 +89,10 @@ ddd snapshot path/to/system.ddd -o out
 
 The output is one immutable file per system, containing every
 `provenanced` write-site's snapshot.  Each capture is timestamped and
-GUID-suffixed, so multiple captures can coexist; the latest is used
-by the generated runtime at startup.  Run it as an explicit prebuild
-step whenever your provenance rules change.
+GUID-suffixed, so multiple captures can coexist.  The generated app does
+not read these files: they are the record a person or an auditor uses to
+explain a trace row's `snapshotId`.  Run the capture as an explicit
+prebuild step whenever your provenance rules change.
 
 `--dry-run` lists what would be captured without writing.
 
@@ -126,6 +127,35 @@ field, the generator emits:
 A persisted trace carries enough to answer "why is `order.total`
 equal to N?": the `snapshotId` it came from (and therefore the
 formula), and the inputs that fed it.
+
+**Who can read a lineage.** No generated code reads `provenance_records`: no
+route, no frontend, and `ddd snapshot` captures the rules, never a row. Only
+someone with access to the database sees it. The lineage of the last write is
+served with the field, so a caller who may read the field reads its inputs. A
+field written from a value those callers may not read is therefore refused
+(`loom.mask-flow`): it needs the `mask unless` of every masked input, and has to
+be `internal` or `secret` itself when an input is. `exposed(…)` does not change
+this: it accepts that the computed value is seen, not the inputs.
+
+The inputs are the fields, parameters, `let`s and member reads the assigned
+expression names. A list stands there with every field of its parts, so a sum
+over parts that hold a hidden field is refused too. Compute the value into a
+`let` first and assign that: the lineage then lists the `let`.
+
+```ddd
+pay: int mask unless currentUser.role == hr
+band: string provenanced
+operation grade() { band := exposed(pay > 100 ? "A" : "B") }   // refused: lists `pay`
+operation grade() {
+  let high = exposed(pay > 100)
+  band := high ? "A" : "B"                                     // accepted: lists `high`
+}
+operation tally() { off := bonuses.sum(b => b.days) }          // refused when a bonus has a masked field
+operation tally() { let days = bonuses.sum(b => b.days)  off := days }   // accepted
+```
+
+Or use a field that is not `provenanced`, or mark the field `internal` or
+`secret`.
 
 There is no separate `recordTrace(...)` function — the trace
 capture is inlined statement-by-statement.  See
@@ -358,7 +388,7 @@ Phoenix/HEEx server render: **React** (`<details>` + JSX), **Vue**
 
 ```ddd
 // A scaffolded aggregate with a provenanced field (examples/provenance.ddd):
-aggregate Order has crud {
+aggregate Order is optimisticallyConcurrent, has crud {
   quantity: int
   unitPrice: int
   discount: int

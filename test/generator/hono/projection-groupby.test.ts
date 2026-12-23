@@ -59,7 +59,7 @@ const GATED = `
     user { id: string role: string }
     subdomain D { context C has handlers {
       enum OrderStatus { Draft Confirmed }
-      aggregate Order { status: OrderStatus  total: money }
+      aggregate Order is optimisticallyConcurrent { status: OrderStatus  total: money }
       projection AdminSalesByStatus requires currentUser.role == admin {
         status: OrderStatus
         orders: int
@@ -82,7 +82,7 @@ describe("hono grouped aggregation `requires` gate", () => {
     const p = [...files].find(([k]) => k.endsWith("host/query-projections.ts"))![1];
     expect(routes).toContain('.get("currentUser")');
     expect(routes).toContain(
-      'if (!(currentUser.role === "admin")) throw new ForbiddenError("Forbidden: projection AdminSalesByStatus");',
+      'if (!((!currentUser.isSystem) && (currentUser.role === "admin"))) throw new ForbiddenError("Forbidden: projection AdminSalesByStatus");',
     );
     // The gate precedes the call into the reader that holds the grouped SQL read.
     expect(p).toContain(".groupBy(schema.orders.status)");

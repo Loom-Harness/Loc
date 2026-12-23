@@ -11,18 +11,6 @@ export const KNOWN_FAILURES: readonly KnownFailure[] = [
   // ── Node: a type in a position ──────────────────────────────────────────
   {
     issue: "#7864",
-    what: "a `File[]` read back from its column is `unknown[]`",
-    error: /repository\.ts:\d+ TS23(?:22|45) .*'unknown\[\]'/,
-    cells: [
-      "type/{aggregateField,partField,valueObjectField,payloadField,unionPayloadField,eventField}.File.list",
-      "type/{operationParam,operationReturn,createParam,domainService,functionAndDerived}.File.list",
-      "type/{workflowParam,commandField,handlerParam,handlerReturn,criterionParam}.File.list",
-      "type/{foldedProjection,queryProjection,workflowState}.File.list",
-      "storage/embedded.File.list",
-    ],
-  },
-  {
-    issue: "#7864",
     what: "a list in a GET request is read off one query string value",
     error: /routes\.ts:\d+ TS2339 Property 'map' does not exist on type 'string'/,
     cells: ["type/{queryField,criterionParam}.*.list"],
@@ -77,30 +65,6 @@ export const KNOWN_FAILURES: readonly KnownFailure[] = [
   // ── Node: storage shapes ────────────────────────────────────────────────
   {
     issue: "#7864",
-    what: "an event-sourced aggregate casts a `File` payload it does not decode",
-    error: /repository\.ts:\d+ TS2352 /,
-    cells: ["storage/eventLog.File.{plain,list}"],
-  },
-  {
-    issue: "#7864",
-    what: "a document stores a `File` as a string",
-    error: /repository\.ts:\d+ TS2322 /,
-    cells: ["storage/document.File.*"],
-  },
-  {
-    issue: "#4321",
-    what: "a MikroORM `File` property is a string",
-    error: /repository\.ts:\d+ TS23(?:22|52) /,
-    cells: ["storage/mikroorm.File.*"],
-  },
-  {
-    issue: "#7864",
-    what: "a MikroORM `Colour[]` property is a `string[]`",
-    error: /repository\.ts:\d+ TS2322 Type 'string\[\]' is not assignable to type 'Colour\[\]'/,
-    cells: ["storage/mikroorm.enum.list"],
-  },
-  {
-    issue: "#7864",
     what: "the MikroORM row hydrates a list column as its element type",
     error: /host\/entities\.ts:\d+ TS23(?:58|67) /,
     cells: ["storage/mikroorm.{datetime,bool}.list"],
@@ -113,21 +77,6 @@ export const KNOWN_FAILURES: readonly KnownFailure[] = [
   },
 
   // ── Node: what an entry answers or receives ─────────────────────────────
-  {
-    issue: "#7444",
-    what: "a hand-written handler's stub names a record nothing declares",
-    error: /r-handler-impl\.ts:\d+ TS(?:2304|2552) /,
-    cells: [
-      "return/externHandler.{payload,payloadList,payloadOptionalOmitted,payloadHoldingValues}",
-      "return/externHandler.aggregateResponse",
-    ],
-  },
-  {
-    issue: "#7784",
-    what: "a hand-written handler cannot take a record, a union or an event",
-    error: /TS18046 |on-handler-impl\.ts:\d+ TS2304 /,
-    cells: ["return/externParam.*"],
-  },
   {
     issue: "#7796",
     what: "an error's `type` field meets the union's tag",
@@ -150,28 +99,10 @@ export const KNOWN_FAILURES: readonly KnownFailure[] = [
 
   // ── Node: `currentUser` ─────────────────────────────────────────────────
   {
-    issue: "#7783",
-    what: "a paged read's argument",
-    error: /routes\.ts:\d+ TS2304 Cannot find name 'currentUser'/,
-    cells: ["currentUser/pagedArgument"],
-  },
-  {
-    issue: "#5746",
-    what: "a paged read whose criterion reads it",
-    error: /routes\.ts:\d+ TS2554 /,
-    cells: ["currentUser/pagedCriterion"],
-  },
-  {
-    issue: "#7791",
-    what: "a projection that only selects it",
-    error: /query-projections\.ts:\d+ TS2554 /,
-    cells: ["currentUser/projectionSelect"],
-  },
-  {
     issue: "#7864",
     what: "a workflow that reads it only in an argument or its answer",
     error: /host\/workflows\.ts:\d+ TS2304 Cannot find name 'currentUser'/,
-    cells: ["currentUser/{workflowBody,workflowReturn}"],
+    cells: ["currentUser/workflowReturn"],
   },
 
   // ── Node: an author's name an emitter's own local takes ─────────────────
@@ -179,11 +110,11 @@ export const KNOWN_FAILURES: readonly KnownFailure[] = [
     issue: "#7733",
     what: "the emitter's local and the author's binding meet in one function",
     error:
-      /(?:routes|dispatch|workflows)\.ts:\d+ TS(?:2300|2339|2345|2349|2448|2451|2454|2698|7006|7022) /,
+      /(?:routes|dispatch|workflows)\.ts:\d+ TS(?:2300|2322|2339|2345|2349|2448|2451|2454|2698|7006|7022) /,
     cells: [
-      "name/{workflowLet,workflowParam}.{body,deferredDispatcher,httpCtx,ownCopies,requestLog,requireJsonContentType}",
-      "name/workflowLet.tx",
-      "name/reactorLet.state",
+      "name/{workflowLet,workflowParam}.{body,deferredDispatcher,dispatchRen,httpCtx,requestLog,requireJsonContentType}",
+      "name/{workflowLet,workflowParam}.tx",
+      "name/reactorLet.{dispatchRen,state}",
       "name/commandHandlerLet.{parseIfMatch,recordDomainOperation,requestLog,tx}",
       "name/handlerParam.{deferredDispatcher,httpCtx,params,parseIfMatch,recordDomainOperation}",
       "name/handlerParam.{requestLog,requireJsonContentType,tx}",
@@ -194,17 +125,6 @@ export const KNOWN_FAILURES: readonly KnownFailure[] = [
   },
 
   // ── Node on MikroORM: the behavioural corpus ───────────────────────────
-  {
-    issue: "#7799",
-    what: "a folded projection exports a row type named like the entity it imports",
-    error: /host\/projections\.ts:\d+ TS2440 .*Row'/,
-    cells: [
-      "corpus/{acronym-names,channels-broker-projection,channels-broker-relay-fold,delivered-event,ephemeral-listeners}",
-      "corpus/{event-org,mask-reads,multitenancy,projection,projection-explicit-dispatcher}",
-      "corpus/{projection-fold-initial-values,projection-fold-isolation,projection-fold-statements}",
-      "corpus/{projection-implicit-sub,projection-valueobject-row,read-gates,shareable}",
-    ],
-  },
   {
     issue: "#7934",
     what: "a fold reads a seeded count off a row that types it nullable",
@@ -227,8 +147,8 @@ export const KNOWN_FAILURES: readonly KnownFailure[] = [
     what: "the membership lookup names its entity by a string",
     error: /host\/app\.ts:\d+ TS2345 .*'EntityName</,
     cells: [
-      "corpus/{effective-permissions,registry-founded,support-cause,tenant-membership}",
-      "corpus/tenant-source-path",
+      "corpus/{effective-permissions,registry-founded,support-cause}",
+      "corpus/{tenant-source-path,tenant-with-role}",
     ],
   },
   {
@@ -241,35 +161,16 @@ export const KNOWN_FAILURES: readonly KnownFailure[] = [
     ],
   },
   {
-    issue: "#7931",
-    what: "a repository read types a `money` or `decimal` parameter as a string",
-    error:
-      /(?:routes|query-projections)\.ts:\d+ TS2345 Argument of type '(?:Decimal|number)' .* type 'string'/,
-    cells: ["corpus/{intrinsics,money-nullable,projection-params,scaffold-projection-params}"],
-  },
-  {
-    issue: "#7931",
-    what: "a repository read types an optional parameter as required",
-    error: /dispatch\.ts:\d+ TS2345 .*'OrgId \| null'/,
-    cells: ["corpus/tenant-links-sharing"],
-  },
-  {
-    issue: "#7931",
-    what: "an enum list is read back as a `string[]`",
-    error: /repository\.ts:\d+ TS2322 Type 'string\[\]' is not assignable to type 'Skill\[\]'/,
-    cells: ["corpus/enum-collection"],
-  },
-  {
-    issue: "#4321",
-    what: "a `File` property is a string",
-    error: /repository\.ts:\d+ TS23(?:22|52) .*url: string/,
-    cells: ["corpus/file-download"],
-  },
-  {
     issue: "#7934",
     what: "a workflow answers its saga row through a cast the row class does not allow",
     error: /host\/workflows\.ts:\d+ TS2352 .*'HoldRow'/,
-    cells: ["corpus/{workflow-expected-failure,workflow-tx-continuation}"],
+    cells: ["corpus/workflow-tx-continuation"],
+  },
+  {
+    issue: "#7931",
+    what: "a find compares a `decimal` column, a string on its row, with a number",
+    error: /repository\.ts:\d+ TS2345 .*'FilterQuery</,
+    cells: ["corpus/{projection-params,scaffold-projection-params}"],
   },
   {
     issue: "#7934",
@@ -279,21 +180,9 @@ export const KNOWN_FAILURES: readonly KnownFailure[] = [
   },
   {
     issue: "#7934",
-    what: "a record handler writes its provenance rows through drizzle's `schema`",
-    error: /dispatch\.ts:\d+ TS2(?:304 Cannot find name 'schema'|339 Property 'values')/,
-    cells: ["corpus/provenance"],
-  },
-  {
-    issue: "#7934",
     what: "an entity part's row class is named like a value object",
     error: /repository\.ts:\d+ TS2300 Duplicate identifier 'LineRow'/,
     cells: ["corpus/admitted-type-names"],
-  },
-  {
-    issue: "#4213",
-    what: "a field named `constructor` breaks the row class, and so all that reads it",
-    error: /(?:host\/entities|lexicon\/keywords\.repository)\.ts:\d+ TS/,
-    cells: ["corpus/target-reserved-words"],
   },
   {
     issue: "#8050",
@@ -303,24 +192,6 @@ export const KNOWN_FAILURES: readonly KnownFailure[] = [
   },
 
   // ── React on shadcn ─────────────────────────────────────────────────────
-  {
-    issue: "#7434",
-    what: "a list or optional-group input reads a bare `control`",
-    error: /TS2304 Cannot find name 'control'/,
-    cells: [
-      "react/{aggregateField,unionPayloadField,operationParam,operationReturn}.{File,bool,date,datetime,decimal,enum,guid,id,int,json,long,money,string}.list",
-      "react/{workflowParam,foldedProjection,queryProjection,workflowState}.{File,bool,date,datetime,decimal,enum,guid,id,int,json,long,money,string}.list",
-      "react/{partField,valueObjectField}.{File,bool,date,datetime,decimal,enum,guid,int,json,long,money,string}.list",
-      "react/{aggregateField,partField,valueObjectField,unionPayloadField,operationParam}.{vo,voMoney,voNest}.opt",
-      "react/{operationReturn,workflowParam,foldedProjection,queryProjection}.{vo,voMoney,voNest}.opt",
-    ],
-  },
-  {
-    issue: "#4008",
-    what: "the api module names a success record it does not declare",
-    error: /src\/api\/h\.ts:\d+ TS(?:2304|2552) Cannot find name 'OkResponse'/,
-    cells: ["react/unionPayloadField.*.*"],
-  },
   {
     issue: "#7864",
     what: "a page renders a `json` value as a node",

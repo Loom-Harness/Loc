@@ -2,21 +2,15 @@
 // declarations (`src/util/builtin-type-names.ts`).  An authored declaration
 // with one of them would shadow the built-in, so it is refused with the same
 // reserved-name diagnostic the parser raises for a keyword in a name position.
-// Declarations the toolchain builds itself (the spliced parse service, any
-// macro expansion) carry no source text and are not refused.
+// Macro output is refused as written source is; declarations the toolchain
+// builds itself (the spliced parse service) are not.
 
-import type { AstNode, ValidationAcceptor } from "langium";
+import type { ValidationAcceptor } from "langium";
 import { diagMessage } from "../../diagnostics/messages.js";
 import { MONEY_DECLARATION_NAMES, RESERVED_BUILTIN_NAMES } from "../../util/builtin-type-names.js";
 import { CONTRACT_VERBS } from "../../util/repository-contract.js";
-import {
-  isAggregate,
-  isBoundedContext,
-  isCreate,
-  isOperation,
-  type Model,
-} from "../generated/ast.js";
-import { originOf } from "../macro-origin.js";
+import { isAggregate, isBoundedContext, isCreate, type Model } from "../generated/ast.js";
+import { isAuthorsDeclaration } from "../macro-origin.js";
 import { modelContents } from "./model-contents.js";
 
 /** Declarations that introduce a type or service name wherever they sit. */
@@ -34,17 +28,12 @@ const DECLARATION_TYPES: ReadonlySet<string> = new Set([
 
 const MONEY_NAMES: ReadonlySet<string> = new Set(MONEY_DECLARATION_NAMES);
 
-/** Was `node` written by the author, rather than built by the toolchain? */
-function isAuthored(node: AstNode): boolean {
-  return node.$cstNode !== undefined && originOf(node) === undefined;
-}
-
 export function checkReservedBuiltinNames(model: Model, accept: ValidationAcceptor): void {
   for (const node of modelContents(model)) {
     if (!DECLARATION_TYPES.has(node.$type) && !isBoundedContext(node.$container)) continue;
     const name = (node as { name?: unknown }).name;
     if (typeof name !== "string" || !RESERVED_BUILTIN_NAMES.has(name)) continue;
-    if (!isAuthored(node)) continue;
+    if (!isAuthorsDeclaration(node)) continue;
     accept(
       "error",
       MONEY_NAMES.has(name)
@@ -58,14 +47,15 @@ export function checkReservedBuiltinNames(model: Model, accept: ValidationAccept
   }
 }
 
-/** An aggregate's contract verbs (`get`, `all`, …) are its static reads; a
- *  callable of the same name would shadow them. */
+/** An aggregate's contract verbs (`get`, `all`, …) are its static reads, so no
+ *  `create` (a static member) may take one.  An instance `operation` may: it is
+ *  called on a loaded row, never on the aggregate. */
 export function checkReservedAggregateVerbs(model: Model, accept: ValidationAcceptor): void {
   for (const node of modelContents(model)) {
     if (!isAggregate(node)) continue;
     for (const m of node.members ?? []) {
-      if (!(isCreate(m) || isOperation(m)) || !m.name || !CONTRACT_VERBS.has(m.name)) continue;
-      if (!isAuthored(m)) continue;
+      if (!isCreate(m) || !m.name || !CONTRACT_VERBS.has(m.name)) continue;
+      if (!isAuthorsDeclaration(m)) continue;
       accept(
         "error",
         diagMessage("loom.reserved-aggregate-verb", { name: m.name, aggregate: node.name }),

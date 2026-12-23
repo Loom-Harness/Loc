@@ -17,7 +17,7 @@ const SOURCE = `
 system Acme {
   subdomain Sales {
     context Orders {
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         status: string
         operation place() {
           precondition status == "Draft"
@@ -49,14 +49,20 @@ system Acme {
   }
   subdomain Fulfilment {
     context Shipping {
-      aggregate Shipment has crud {
+      aggregate Shipment is optimisticallyConcurrent, has crud {
         orderRef: Orders.Order id
         status: string
       }
+      command CreateShipment { orderRef: Orders.Order id  status: string }
+      commandHandler CreateShipment(cmd: CreateShipment): Shipment id {
+        let o = Shipment.create(orderRef: cmd.orderRef, status: cmd.status)
+        return o.id
+      }
+
       workflow Fulfil {
         orderId: Orders.Order id
         create(p: Orders.OrderPlaced) by p.order {
-          let s = Shipment.create(orderRef: p.order, status: "Pending")
+          send CreateShipment { orderRef: p.order, status: "Pending" }
         }
       }
     }
@@ -186,10 +192,16 @@ system Acme {
         orderRef: Order id
         status: string
       }
+      command CreateShipment { orderRef: Order id  status: string }
+      commandHandler CreateShipment(cmd: CreateShipment): Shipment id {
+        let o = Shipment.create(orderRef: cmd.orderRef, status: cmd.status)
+        return o.id
+      }
+
       workflow Fulfil {
         orderId: Order id
         create(p: OrderPlaced) by p.order {
-          let s = Shipment.create(orderRef: p.order, status: "Pending")
+          send CreateShipment { orderRef: p.order, status: "Pending" }
         }
       }
     }
@@ -255,10 +267,16 @@ ${channels}
         orderRef: Order id
         status: string
       }
+      command CreateShipment { orderRef: Order id  status: string }
+      commandHandler CreateShipment(cmd: CreateShipment): Shipment id {
+        let o = Shipment.create(orderRef: cmd.orderRef, status: cmd.status)
+        return o.id
+      }
+
       workflow Fulfil {
         orderId: Order id
         create(p: OrderPlaced) by p.order {
-          let s = Shipment.create(orderRef: p.order, status: "Pending")
+          send CreateShipment { orderRef: p.order, status: "Pending" }
         }
       }
     }

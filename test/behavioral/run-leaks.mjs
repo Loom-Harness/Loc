@@ -16,6 +16,7 @@
 //   LOOM_SWEEP_CLI=<cli.js>  generate with another build of the compiler
 //   LOOM_SWEEP_TRACE=<file>  append every request and answer (one model at a time)
 //   LOOM_SWEEP_JSON=<file>   also write every report as JSON
+//   LOOM_NOT_REACHED_UPDATE=1  rewrite not-reached/ for the models swept
 //
 // A model with nothing to protect (no tenancy, mask or gate) is counted, not
 // booted.
@@ -27,8 +28,10 @@ import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { MIGRATOR_IMPORT, applyMigrationsStmt, databasesOfDeployable } from "./emitted-schema.mjs";
-import { copyHatches, hatchesBeside, localesBeside, writeCaseSource } from "./case-source.mjs";
+import { copyHatches, localesBeside, writeCaseSource } from "./case-source.mjs";
+import { NO_CRON, cases, ddds, generateHere } from "./generated-app.mjs";
 import { startSidecars } from "../support/fakes/index.mjs";
+import { diffLineFiles, writeLineFiles } from "../_helpers/line-files.ts";
 
 const run = promisify(execFile);
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -37,47 +40,13 @@ const OUT = (p) => import(new URL(`../../out/${p}`, import.meta.url).href);
 const { parseProject } = await OUT("cli/project.js");
 const { sweepFacts, hasSomethingToProtect } = await OUT("conformance/sweep-facts.js");
 const { findingKey } = await OUT("conformance/sweep.js");
-const { readMigrationChain } = await OUT("cli/migrate.js");
-const { validateLoomModel } = await OUT("ir/validate/validate.js");
-const { generateSystemsFromLoom } = await OUT("system/index.js");
 const { serviceSlug } = await OUT("util/service-slug.js");
 
 const CLI = process.env.LOOM_SWEEP_CLI ? resolve(process.env.LOOM_SWEEP_CLI) : undefined;
 const JOBS = Number(process.env.LOOM_SWEEP_JOBS ?? 4);
 const WORK = mkdtempSync(join(HERE, ".leaks-"));
-const CORPUS = join(REPO, "test/fixtures/corpus");
+const NOT_REACHED = join(HERE, "not-reached");
 const SCRAPE_TOKEN = "sweep-scrape-token";
-
-/** `cron:` timers run in process here, so their durable scheduler is imported
- *  and never used; the behavioural project does not install it. */
-const NO_CRON = {
-  name: "no-cron",
-  setup(b) {
-    b.onResolve({ filter: /^pg-boss$/ }, () => ({ path: "pg-boss", namespace: "no-cron" }));
-    b.onLoad({ filter: /.*/, namespace: "no-cron" }, () => ({ contents: "export class PgBoss {}\nexport default PgBoss;" }));
-  },
-};
-
-const ddds = (dir) => (existsSync(dir) ? readdirSync(dir, { withFileTypes: true }) : []).flatMap((e) =>
-  e.isDirectory() ? [] : e.name.endsWith(".ddd") ? [join(dir, e.name)] : []);
-
-function cases() {
-  const all = [
-    ...ddds(CORPUS).map((path) => ({ path, hatches: hatchesBeside(path, basename(path, ".ddd"), "node") })),
-    ...ddds(join(HERE, "leaks")).map((path) => ({ path, hatches: hatchesBeside(path, basename(path, ".ddd"), "node") })),
-    ...ddds(join(HERE, "systems")).map((path) => ({ path })),
-    ...ddds(join(REPO, "examples")).map((path) => ({ path })),
-    ...ddds(join(REPO, "web/src/examples")).map((path) => ({ path })),
-  ].map((c) => ({ ...c, name: basename(c.path, ".ddd") }));
-  const only = process.argv.slice(2);
-  if (only.length === 0) return all;
-  return only.flatMap((o) => {
-    if (o.endsWith(".ddd")) return [{ name: basename(o, ".ddd"), path: resolve(o) }];
-    const hit = all.filter((c) => c.name === o);
-    if (hit.length === 0) throw new Error(`no model named ${o}`);
-    return hit;
-  });
-}
 
 /** Sweep every node deployable of one model. */
 async function sweepCase(c) {
@@ -126,21 +95,6 @@ async function sweepCase(c) {
   }
   rmSync(work, { recursive: true, force: true });
   return reports;
-}
-
-/** Generate in this process: `ddd scaffold` + `ddd generate system`, without
- *  two CLI start-ups per model.  Returns why the compiler refused, if it did. */
-function generateHere(parsed, src, gen) {
-  const errors = validateLoomModel(parsed.loom).filter((d) => d.severity === "error");
-  if (errors.length > 0) return errors.map((d) => d.code).join(", ");
-  const emission = generateSystemsFromLoom(parsed.loom, { migrationChain: readMigrationChain(src), sourceTexts: parsed.sourceTexts });
-  const put = (path, text) => {
-    mkdirSync(dirname(join(gen, path)), { recursive: true });
-    writeFileSync(join(gen, path), text);
-  };
-  for (const [path, text] of emission.files) put(path, text);
-  for (const [path, h] of emission.hatches) if (!existsSync(join(gen, path))) put(path, h.stub);
-  return undefined;
 }
 
 async function generateWith(cli, src, gen) {
@@ -213,7 +167,7 @@ const attacked = (r) => r.routes - r.notReached.length;
 /** What the model declares and the sweep cannot judge, with the reason. */
 const notProbed = (r) => [...r.notJudged, ...r.unmarked.map((f) => `${f}: the field carries no marker`)];
 
-const queue = cases();
+const queue = cases(process.argv.slice(2));
 const results = [];
 const started = Date.now();
 await Promise.all(Array.from({ length: JOBS }, async () => {
@@ -232,7 +186,7 @@ await Promise.all(Array.from({ length: JOBS }, async () => {
       console.log(`${r.findings.length ? "LEAK " : "ok   "} ${c.name}/${r.deployable}: ${attacked(r)} of ${r.routes} routes attacked, ${r.notReached.length} not reached, ${notProbed(r).length} not probed, ${r.findings.length} finding(s); ${r.callers.length} callers, ${r.requests} requests, ${Date.now() - t} ms`);
       for (const f of r.findings) console.log(`     ${findingKey(f)}\n       ${f.message}`);
       if (process.argv.length > 2) {
-        for (const n of r.notReached) console.log(`     not reached: ${n}`);
+        for (const n of r.notReached) console.log(`     not reached: ${n.route} (${n.why})`);
         for (const n of r.unlisted) console.log(`     not in the served document: ${n}`);
         for (const n of notProbed(r)) console.log(`     not probed: ${n}`);
         for (const n of r.crashed) console.log(`     answered 500: ${n}`);
@@ -245,11 +199,37 @@ if (process.env.LOOM_SWEEP_JSON) writeFileSync(process.env.LOOM_SWEEP_JSON, JSON
 
 const count = (p) => results.filter(p).length;
 const sum = (f) => results.reduce((n, r) => n + (r.findings ? f(r) : 0), 0);
+const known = JSON.parse(readFileSync(join(HERE, "known-leaks.json"), "utf8"));
 // Another build has its own leaks: list them, and judge nothing.
-const problems = CLI ? [] : judge(results, JSON.parse(readFileSync(join(HERE, "known-leaks.json"), "utf8")), process.argv.length > 2);
+const problems = CLI ? [] : judge(results, known, process.argv.length > 2);
 console.log(`\n${count((r) => r.findings)} app(s) swept, ${count((r) => r.skipped)} model(s) skipped, ${sum((r) => r.requests)} requests, ${sum((r) => r.notReached.length)} of ${sum((r) => r.routes)} routes not reached, ${sum((r) => r.findings.length)} finding(s), ${Math.round((Date.now() - started) / 1000)} s`);
+console.log(`not reached: ${Object.entries(causes(results)).map(([why, n]) => `${why} ${n}`).join(", ") || "none"}`);
+for (const g of known.gaps) console.log(`never seen by this sweep: ${g.what} — ${g.why}`);
 for (const p of problems) console.log(`FAIL ${p}`);
 process.exitCode = problems.length > 0 ? 1 : 0;
+
+/** Unreached routes by the closest answer they gave. */
+function causes(results) {
+  const out = {};
+  for (const n of results.flatMap((r) => r.notReached ?? [])) out[n.why] = (out[n.why] ?? 0) + 1;
+  return out;
+}
+
+/** Every route no caller got a success from, one file per model and one line
+ *  per route with the closest answer it gave: a route nobody reaches is not
+ *  tested, so a new one has to be written down by name. */
+function judgeReach(swept, partial) {
+  const names = existsSync(NOT_REACHED) ? readdirSync(NOT_REACHED) : [];
+  const ran = new Set(swept.map((r) => `${r.model}.txt`));
+  // A run over some models says nothing about the others.
+  const expected = new Map(partial ? names.filter((n) => !ran.has(n)).map((n) => [n, readFileSync(join(NOT_REACHED, n), "utf8")]) : []);
+  for (const name of ran) {
+    const lines = swept.filter((r) => `${r.model}.txt` === name).flatMap((r) => r.notReached.map((n) => `${r.deployable} ${n.route} (${n.why})`));
+    if (lines.length > 0) expected.set(name, `${lines.sort().join("\n")}\n`);
+  }
+  if (process.env.LOOM_NOT_REACHED_UPDATE) writeLineFiles(NOT_REACHED, expected);
+  return diffLineFiles(NOT_REACHED, expected).map((d) => `not reached (LOOM_NOT_REACHED_UPDATE=1 rewrites the files): ${d}`);
+}
 
 /** What the run may not pass with, against the known list. */
 function judge(results, known, partial) {
@@ -274,7 +254,5 @@ function judge(results, known, partial) {
   for (const r of results.filter((x) => x.skipped && ddds(join(HERE, "leaks")).some((p) => basename(p, ".ddd") === x.model))) {
     if (!known.refused.some((k) => k.model === r.model && r.skipped.includes(k.code))) out.push(`${r.model}: ${r.skipped}`);
   }
-  const lost = sum((r) => r.notReached.length);
-  if (!partial && lost > known.notReachedAtMost) out.push(`${lost} routes were not reached, over the ceiling of ${known.notReachedAtMost}: an unreached route is not tested`);
-  return out;
+  return [...out, ...judgeReach(swept, partial)];
 }

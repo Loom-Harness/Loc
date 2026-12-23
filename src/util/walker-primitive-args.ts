@@ -83,6 +83,7 @@ export const WALKER_PRIMITIVE_NAMED_ARGS: Record<string, readonly string[]> = {
   // --- Display -----------------------------------------------------------
   Loader: ["size"],
   LocaleSwitcher: [],
+  OrgSwitch: ["mine", "others"],
   Apps: [],
   Anchor: ["to", "href"],
   Image: ["src", "alt", "decorative"],
@@ -145,6 +146,7 @@ export const WALKER_PRIMITIVE_NAMED_ARGS: Record<string, readonly string[]> = {
   Skeleton: ["count", "height"],
   Alert: ["title", "color"],
   QueryView: ["of", "loading", "error", "empty", "data", "single", "paged"],
+  InstanceView: ["of"],
   Modal: ["trigger", "title", "open"],
   CodeBlock: ["source", "language", "title"],
   Icon: ["name", "svg", "size", "label", "decorative"],

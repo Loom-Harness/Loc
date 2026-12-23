@@ -14,7 +14,7 @@ system WorkflowReactionIsolation {
       event BinCleared { bin: Bin id }
       event BinDrained { bin: Bin id }
       event BinShelved { bin: Bin id }
-      aggregate Bin has crud {
+      aggregate Bin is optimisticallyConcurrent, has crud {
         name: string
         operation clear() {
           emit BinCleared { bin: id }
@@ -26,7 +26,7 @@ system WorkflowReactionIsolation {
           emit BinShelved { bin: id }
         }
       }
-      aggregate Item has crud {
+      aggregate Item is optimisticallyConcurrent, has crud {
         bin: Bin id
         status: string
         // Written by the trigger, never by the app.
@@ -42,13 +42,13 @@ system WorkflowReactionIsolation {
         create(e: BinCleared) by e.bin {
           let rows = Item.all(InBin(e.bin), sort: [status asc], page: { offset: 0, limit: 100 })
           for i in rows {
-            i.touch("cleared")
+            send TouchItemCommand { id: i.id, s: "cleared" }
           }
         }
         on(e: BinDrained) by e.bin {
           let rows = Item.all(InBin(e.bin), sort: [status asc], page: { offset: 0, limit: 100 })
           for i in rows {
-            i.touch("drained")
+            send TouchItemCommand { id: i.id, s: "drained" }
           }
         }
       }
@@ -58,7 +58,7 @@ system WorkflowReactionIsolation {
         create(e: BinShelved) by e.bin {
           let rows = Item.all(InBin(e.bin), sort: [status asc], page: { offset: 0, limit: 100 })
           for i in rows {
-            i.touch("shelved")
+            send TouchItemCommand { id: i.id, s: "shelved" }
           }
         }
       }

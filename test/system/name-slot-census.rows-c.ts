@@ -7,6 +7,47 @@ const slotFx = (source: string, name: string) => {
   return fx(source, source.slice(i, i + Math.max(name.length, 12)));
 };
 
+/** One stored aggregate on one node deployable, with one clause under test. */
+const menuSys = (c: {
+  auth?: string;
+  kind?: string;
+  resource?: string;
+  workflow?: string;
+  /** The header of a `commandHandler`. */
+  handler?: string;
+  /** `Thing` as an abstract base with one subtype. */
+  base?: boolean;
+}): string => `
+system S {
+  subdomain Sub { context C {
+    ${c.base ? "abstract aggregate Thing { name: string }\n    aggregate Sub extends Thing has crud { }" : "aggregate Thing has crud { name: string }"}
+    ${c.handler ? `command Go { x: string }\n    commandHandler H(cmd: Go) ${c.handler} { let y = cmd.x }` : ""}
+    ${c.workflow ? `workflow W ${c.workflow} { create(x: string) { let y = x } }` : ""}
+  } }
+  storage pg { type: postgres }
+  resource st { for: C, kind: state, use: pg ${c.resource ? `, ${c.resource}` : ""} }
+  ${c.kind ? `resource extra { for: C, kind: ${c.kind}, use: pg }` : ""}
+  deployable api { platform: node, contexts: [C], dataSources: [st${c.kind ? ", extra" : ""}], port: 3000, serves: none ${c.auth ? `, auth: ${c.auth}` : ""} }
+}`;
+
+const agg = (header: string): string =>
+  `system S { subdomain D { context C { aggregate Thing ${header} { name: string } } } }`;
+
+const authSys = (clause: string): string => `
+system S {
+  user { id: string  role: string }
+  auth { provider: keycloak  oidc { issuer: "http://kc/realms/x" clientId: "c" } ${clause} }
+  subdomain D { context C { aggregate Thing has crud { name: string } } }
+}`;
+
+const chanSys = (knobs: string): string => `
+system S {
+  subdomain D { context C {
+    event Placed { at: datetime }
+    channel Feed { carries: Placed, ${knobs} }
+  } }
+}`;
+
 /** A tenant system with one backend deployable whose `tenant:` clause and whose `test e2e` body are the slot under test. */
 const tenantSys = (tenant: string, e2e = ""): string => `
 system S {
@@ -25,7 +66,7 @@ system S {
 }`;
 
 /** One context with one aggregate; the base the migration rows append to. */
-const MODEL = `system S { subdomain D { context C { aggregate Thing has crud { name: string } } } }`;
+const MODEL = `system S { subdomain D { context C { aggregate Thing is optimisticallyConcurrent, has crud { name: string } } } }`;
 
 /** A storage-bearing system; `storage` is the one storage clause under test. */
 const storageSys = (clause: string): string => `
@@ -109,7 +150,7 @@ export const ROWS_C: Record<string, SlotRow> = {
       `
 system S {
   subdomain M { context C {
-    aggregate P { name: string }
+    aggregate P is optimisticallyConcurrent { name: string }
     response Out { a: string }
     query Q { a: string }
     queryHandler OnQ(q: Q): Out { return Out { a: q.a } }
@@ -161,7 +202,7 @@ system S {
     fixture: slotFx(
       `
 system S { subdomain D { context C {
-  aggregate Order has crud { n: int  precondition onDelete persisted.n == n else Nope }
+  aggregate Order is optimisticallyConcurrent, has crud { n: int  precondition onDelete persisted.n == n else Nope }
 } } }`,
       "Nope",
     ),
@@ -181,7 +222,7 @@ system S { subdomain D { context C {
   "ShapeEntry.aggregate": {
     resolves: "loom.resource-layout-unknown-aggregate",
     fixture: fx(
-      `system S { subdomain D { context C has handlers { aggregate T { name: string } } }  storage pg { type: postgres }  resource cs { for: C, kind: state, use: pg, shape: { ZzzNoSuch: document } } }`,
+      `system S { subdomain D { context C has handlers { aggregate T is optimisticallyConcurrent { name: string } } }  storage pg { type: postgres }  resource cs { for: C, kind: state, use: pg, shape: { ZzzNoSuch: document } } }`,
       "ZzzNoSuch",
     ),
   },
@@ -196,11 +237,22 @@ system S { subdomain D { context C {
 system S {
   subdomain M {
     sensitivity { phi }
-    context C has handlers { aggregate Person has crud { ssn: string sensitive(pii) internal } }
+    context C has handlers { aggregate Person is optimisticallyConcurrent, has crud { ssn: string sensitive(pii) internal } }
   }
 }`,
       "pii",
     ),
+  },
+  "ProjectionFill.emptyWord": {
+    resolves: "loom.projection-fill-invalid",
+    fixture: slotFx(`${MODEL}\nmigration "m" { Thing later }`, "later"),
+  },
+  "ProjectionFill.projection": {
+    resolves: "loom.projection-fill-invalid",
+    fixture: slotFx(`${MODEL}\nmigration "m" { Missing empty }`, "Missing"),
+  },
+  "ProjectionFill.sourceAlias": {
+    binds: "the alias the fill's where and select read the source row through",
   },
   "ServiceConnectionSource.service": {
     resolves: "loom.reserved-not-emitted",
@@ -261,7 +313,7 @@ system S {
   "TenancyEntry.kind": {
     resolves: "loom.tenancy-entry-kind",
     fixture: fx(
-      `system S { user { id: string  tenantId: string } subdomain D { tenancy using Org { friendship using T() } context C { aggregate Org { name: string } aggregate T is tenantOwned { name: string } } } }`,
+      `system S { user { id: string  tenantId: string } subdomain D { tenancy using Org { friendship using T() } context C { aggregate Org is optimisticallyConcurrent { name: string } aggregate T is tenantOwned, optimisticallyConcurrent { name: string } } } }`,
       "friendship",
     ),
   },
@@ -269,7 +321,7 @@ system S {
     free: "human-readable title of a traceability test case; display text only",
   },
   "SeedRow.label": {
-    declares: "the label a `test e2e` names a seeded row by (`in { org: acme }`)",
+    declares: "the label a `test e2e` names a seeded row by (`in { tenant: acme }`)",
   },
   "TenantSource.name": {
     free: "the header name or path parameter a `tenant:` source reads; an opaque request-side name, not a reference",
@@ -279,15 +331,15 @@ system S {
     fixture: slotFx(tenantSys('tenant: foo "x"'), "foo"),
   },
   "TestInEntry.key": {
-    resolves: "loom.tenancy-test-org-key-unknown",
+    resolves: "loom.tenancy-test-tenant-key-unknown",
     fixture: slotFx(
-      tenantSys("", 'test e2e "t" against d { in { org: acme, orgs: acme } }'),
+      tenantSys("", 'test e2e "t" against d { in { tenant: acme, orgs: acme } }'),
       "orgs",
     ),
   },
   "TestInEntry.orgName": {
-    resolves: "loom.tenancy-test-org-unknown",
-    fixture: slotFx(tenantSys("", 'test e2e "t" against d { in { org: nope } }'), "nope"),
+    resolves: "loom.tenancy-test-tenant-unknown",
+    fixture: slotFx(tenantSys("", 'test e2e "t" against d { in { tenant: nope } }'), "nope"),
   },
   "TestInEntry.text": {
     free: 'the access reason an `in { reason: "…" }` line sends; free text',
@@ -299,7 +351,7 @@ system S {
 system S {
   user { id: string role: string }
   subdomain D { context C {
-    aggregate Note has crud { text: string }
+    aggregate Note is optimisticallyConcurrent, has crud { text: string }
     test "t" as { nope: "a" } { let n = Note.create(text: "a") }
   } }
 }`,
@@ -309,14 +361,14 @@ system S {
   "ThemeProp.name": {
     resolves: "loom.theme-property-unknown",
     fixture: slotFx(
-      `system S { theme { bogus: "#fff" } subdomain D { context C { aggregate Thing has crud { name: string } } } }`,
+      `system S { theme { bogus: "#fff" } subdomain D { context C { aggregate Thing is optimisticallyConcurrent, has crud { name: string } } } }`,
       "bogus",
     ),
   },
   "ThemeProp.value": {
     resolves: "loom.theme-color-invalid",
     fixture: slotFx(
-      `system S { theme { primary: "notacolor" } subdomain D { context C { aggregate Thing has crud { name: string } } } }`,
+      `system S { theme { primary: "notacolor" } subdomain D { context C { aggregate Thing is optimisticallyConcurrent, has crud { name: string } } } }`,
       "notacolor",
     ),
   },
@@ -336,7 +388,7 @@ system S {
     fixture: slotFx(
       `
 system S {
-  subdomain M { context Sales has handlers { aggregate Order has crud { customerId: string } } }
+  subdomain M { context Sales has handlers { aggregate Order is optimisticallyConcurrent, has crud { customerId: string } } }
   api SalesApi has routes(of: M)
   ui WebApp { page Home { route: "/" body: Heading { "hi" } } }
   storage loomDb { type: postgres }
@@ -350,15 +402,88 @@ system S {
   "Unique.columns": {
     resolves: "loom.unique-unknown-field",
     fixture: slotFx(
-      `system S { subdomain D { context C { aggregate Customer { email: string  unique (emial) } } } }`,
+      `system S { subdomain D { context C { aggregate Customer is optimisticallyConcurrent { email: string  unique (emial) } } } }`,
       "emial",
     ),
   },
   "Unique.ignoring": {
     resolves: "loom.unique-ignoring-invalid",
     fixture: slotFx(
-      `system S { subdomain D { context C { aggregate Customer { email: string  unique (email) ignoring tenantOwnd } } } }`,
+      `system S { subdomain D { context C { aggregate Customer is optimisticallyConcurrent { email: string  unique (email) ignoring tenantOwnd } } } }`,
       "tenantOwnd",
     ),
+  },
+  "Aggregate.legacyInheritanceUsing": {
+    resolves: "loom.removed-aggregate-layout-header",
+    fixture: slotFx(agg("inheritanceUsing: notALayout"), "notALayout"),
+  },
+  "Aggregate.legacyShape": {
+    resolves: "loom.removed-aggregate-layout-header",
+    fixture: slotFx(agg("shape: notAShape"), "notAShape"),
+  },
+  "Aggregate.persistedAs": {
+    resolves: "loom.value-unknown",
+    fixture: slotFx(agg("persistedAs: eventLgo"), "eventLgo"),
+  },
+  "AuthBlock.enforcement": {
+    resolves: "loom.value-unknown",
+    fixture: slotFx(authSys("enforcement: opit"), "opit"),
+  },
+  "AuthBlock.sessions": {
+    resolves: "loom.value-unknown",
+    fixture: slotFx(authSys("sessions: cookei"), "cookei"),
+  },
+  "CommandHandler.isolation": {
+    resolves: "loom.value-unknown",
+    fixture: slotFx(menuSys({ handler: "isolation(serialisable)" }), "serialisable"),
+  },
+  "Channel.delivery": {
+    resolves: "loom.value-unknown",
+    fixture: slotFx(chanSys("delivery: broadcats, retention: ephemeral"), "broadcats"),
+  },
+  "Channel.retention": {
+    resolves: "loom.value-unknown",
+    fixture: slotFx(chanSys("delivery: queue, retention: wrok"), "wrok"),
+  },
+  "Deployable.auth": {
+    resolves: "loom.value-unknown",
+    fixture: slotFx(menuSys({ auth: "requird" }), "requird"),
+  },
+  "LayoutEntry.layout": {
+    resolves: "loom.value-unknown",
+    fixture: slotFx(
+      menuSys({ resource: "inheritanceUsing: { Thing: ownTabel }", base: true }),
+      "ownTabel",
+    ),
+  },
+  "LayoutNamedSlot.name": {
+    free: "the slot name of the removed `layout` declaration, which is refused whole (loom.removed-layout); nothing reads it",
+  },
+  "Resource.isolationLevel": {
+    resolves: "loom.value-unknown",
+    fixture: slotFx(menuSys({ resource: "isolationLevel: serialisable" }), "serialisable"),
+  },
+  "Resource.kind": {
+    resolves: "loom.value-unknown",
+    fixture: slotFx(menuSys({ kind: "stat" }), "stat,"),
+  },
+  "Resource.legacyShape": {
+    resolves: "loom.removed-binding-shape-scalar",
+    fixture: slotFx(menuSys({ resource: "shape: notAShape" }), "notAShape"),
+  },
+  "ShapeEntry.shape": {
+    resolves: "loom.value-unknown",
+    fixture: slotFx(menuSys({ resource: "shape: { Thing: documnet }" }), "documnet"),
+  },
+  "Ui.framework": {
+    resolves: "loom.value-unknown",
+    fixture: slotFx(
+      uiSys("", "Sales: api").replace("ui WebApp {", "ui WebApp {\n    framework: raect"),
+      "raect",
+    ),
+  },
+  "Workflow.isolation": {
+    resolves: "loom.value-unknown",
+    fixture: slotFx(menuSys({ workflow: "transactional(serialisable)" }), "serialisable"),
   },
 };

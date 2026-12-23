@@ -92,7 +92,25 @@ Migration:
 // declare — a ledger block legitimately names things that have since moved
 // on.
 MigrationStepDecl:
-    SqlStep | ColumnStep | TableRename;
+    SqlStep | ColumnStep | TableRename | ProjectionFill;
+
+// The initial contents of a folded projection added to a running system: the
+// events already stored are not replayed into it.
+//   - `OrderBoard := from Order as o select order = o.id, total = o.total`
+//     — one row per source row, over the rows stored when the migration runs.
+//   - `OrderBoard empty` — it starts with no rows, on purpose.
+// The clause is the query-time projection's own (`from … where … select`)
+// over one aggregate.
+// `emptyWord` is a bare ID, not an `'empty'` keyword, which would reserve the
+// word everywhere; the validator accepts only `empty`.  Names resolve on the
+// merged IR, like a table step's.
+ProjectionFill:
+    projection=ID (
+          ':=' 'from' source=[Aggregate:ID] 'as' sourceAlias=ID
+          ('where' filter=Expression)?
+          'select' selects+=ProjectionSelect (',' selects+=ProjectionSelect)*
+        | emptyWord=ID
+    );
 
 // One raw one-shot SQL statement (M-T2.3), applied through the migration
 // chain exactly once (the builder records `<block>#<index>` in the snapshot's
@@ -124,7 +142,7 @@ SqlStep:
 type MigrationStepOwner = Aggregate | EnumDecl;
 
 ColumnStep:
-    owner=[MigrationStepOwner:ID] '.' field=PropertyName ('->' renamedTo=PropertyName | (legacyEquals?='=' | ':=') value=Expression);
+    owner=[MigrationStepOwner:ID] '.' field=Name ('->' renamedTo=Name | (legacyEquals?='=' | ':=') value=Expression);
 
 // A table step renames and/or moves the table(s) of an aggregate, workflow or
 // projection, keeping their rows:
@@ -185,7 +203,7 @@ UserBlock:
     '}';
 
 UserField:
-    name=UserFieldName ':' type=TypeRef;
+    name=LooseName ':' type=TypeRef;
 
 // `user Janitor { role: janitor }` — a declared service principal: a named
 // non-human actor a workflow or handler body runs as through
@@ -198,36 +216,23 @@ ServicePrincipal:
     '}';
 
 PrincipalSetting:
-    key=ID ':' value=NameRefIdent;
+    key=ID ':' value=Name;
 
 // Every spelling a DECLARED FIELD name can take.  Shared by `Property` (the
 // declaration site) and the migration `ColumnStep` (which ADDRESSES a declared
 // field), so the two cannot drift: a field you are allowed to declare is a
 // field you are allowed to rename or backfill.  They did drift — `ColumnStep`
-// reused the deliberately narrow `UserFieldName` below, so 81 legal field
+// reused the deliberately narrow `LooseName` below, so 81 legal field
 // names (`description`, `key`, `kind`, `message`, `title`, …) could be
 // declared and then never renamed through the supported surface, leaving only
 // `--allow-destructive` (data loss) or a raw `sql "…"` step.  Pinned by the
 // `migrationField` position in `keyword-identifier-completeness.test.ts`.
-PropertyName returns string:
-    ID | CommonSoftKeywords
-    // Property-only (soft here but not in every value position):
-    | 'await' | 'ignoring' | 'page';
 
 // The `user { }` claim-shape field name.  DELIBERATELY NARROW and NOT
-// `PropertyName`: this is a JWT claim surface, not a domain aggregate, and
-// widening it is not free — `CommonSoftKeywords` does not carry `id`, so a
-// naive "just reuse PropertyName here too" drops `user { id: guid }` and
+// `Name`: this is a JWT claim surface, not a domain aggregate, and
+// widening it is not free — `NameCore` does not carry `id`, so a
+// naive "just reuse Name here too" drops `user { id: guid }` and
 // breaks every model that declares one.
-UserFieldName returns string:
-    ID | 'id' | 'permissions'
-    // `migration` is hard only at the top-level `Migration` block head;
-    // soft in field-name position so a domain field named `migration` parses.
-    | 'migration'
-    // The model-text intrinsics' words: a claim may still be called `label`.
-    | 'label' | 'plural'
-    // The catalogue words: a claim may still be called `roles`.
-    | 'roles' | 'grants';
 
 // System-level OIDC authentication config.  Sibling to `user { … }`: the
 // user block declares the claim SHAPE, this block declares WHO issues the
@@ -256,7 +261,7 @@ OidcConfig:
           | ('clientId' ':' clientId=AuthConfigValue ','?)
           | ('clientSecret' ':' clientSecret=AuthConfigValue ','?)
           | ('audience' ':' audience=AuthConfigValue ','?)
-          | ('scopes' ':' '[' scopes+=STRING (',' scopes+=STRING)* ','? ']' ','?)
+          | ('scopes' ':' ('[' scopes+=STRING (',' scopes+=STRING)* ','? ']' | scopes+=STRING) ','?)
         )*
     '}';
 
@@ -273,16 +278,16 @@ ClaimsMap:
     '}';
 
 // Maps an IdP claim path (`realm_access.roles`) onto a `user { … }`
-// field.  The target reuses UserFieldName so `id` / `permissions` are
+// field.  The target reuses LooseName so `id` / `permissions` are
 // admissible.
 ClaimEntry:
-    field=UserFieldName ':' path=STRING;
+    field=LooseName ':' path=STRING;
 
 SessionMode returns string:
-    'cookie' | 'jwt';
+    Word;
 
 Enforcement returns string:
-    'denyByDefault' | 'opt';
+    Word;
 
 // System-level tenancy declaration.  Sibling to `user { … }` and
 // `auth { … }`: names WHICH user claim partitions the data
@@ -296,7 +301,7 @@ Enforcement returns string:
 //
 //   tenancy by user.tenantId of Organization
 TenancyDecl:
-    'tenancy' 'by' 'user' '.' claim=[UserField:UserFieldName] 'of' registry=[Aggregate:ID];
+    'tenancy' 'by' 'user' '.' claim=[UserField:LooseName] 'of' registry=[Aggregate:ID];
 
 // E2E test against a running deployable.  The body reuses the per-
 // aggregate TestStatement vocabulary (let / expect / bare-call), but
@@ -353,7 +358,7 @@ RolesBlock:
     '}';
 
 RoleDecl:
-    name=NameRefIdent ('grants' '[' (grants+=RoleGrant (',' grants+=RoleGrant)* ','?)? ']')?;
+    name=Name ('grants' '[' (grants+=RoleGrant (',' grants+=RoleGrant)* ','?)? ']')?;
 
 RoleGrant returns string:
     ID ('.' 'permissions' '.' ID)?;
@@ -403,30 +408,30 @@ Deployable:
           |
             // Contexts the deployable hosts (refs are BoundedContext, not the
             // subdomain wrappers).
-            ('contexts' ':' '[' contextRefs+=[BoundedContext:ID] (',' contextRefs+=[BoundedContext:ID])* ','? ']' ','?)
+            ('contexts' ':' ('[' contextRefs+=[BoundedContext:ID] (',' contextRefs+=[BoundedContext:ID])* ','? ']' | contextRefs+=[BoundedContext:ID]) ','?)
             // The deployable's dataSource ↔ context bindings.  Each ref points
             // at a system-level `dataSource { for: …, kind: …, use: … }`
             // declaration. Validator enforces (a) every listed dataSource's
             // `for:` is one of `contexts:`; (b) per (context, kind) uniqueness;
             // (c) every aggregate's required kind has a matching dataSource for
             // its hosting context.
-          | ('dataSources' ':' '[' dataSourceRefs+=[Resource:LooseName] (',' dataSourceRefs+=[Resource:LooseName])* ','? ']' ','?)
+          | ('dataSources' ':' ('[' dataSourceRefs+=[Resource:LooseName] (',' dataSourceRefs+=[Resource:LooseName])* ','? ']' | dataSourceRefs+=[Resource:LooseName]) ','?)
             // The hand-written adapter bound to each port of the hosted
             // contexts, one per port (target-language.md §10).
-          | ('adapters' ':' '[' adapters+=[Adapter:ID] (',' adapters+=[Adapter:ID])* ','? ']' ','?)
+          | ('adapters' ':' ('[' adapters+=[Adapter:ID] (',' adapters+=[Adapter:ID])* ','? ']' | adapters+=[Adapter:ID]) ','?)
             // The deployable's channelSource bindings — the messaging twin of
             // `dataSources:` (channels.md §"Surface — transport binding",
             // M-T4.4).  Each ref points at a system-level `channelSource`
             // declaration; listing one wires this deployable onto that
             // channel's broker transport (producer and/or consumer side —
             // derived from hosted contexts, not declared).
-          | ('channels' ':' '[' channelRefs+=[ChannelSource:LooseName] (',' channelRefs+=[ChannelSource:LooseName])* ','? ']' ','?)
+          | ('channels' ':' ('[' channelRefs+=[ChannelSource:LooseName] (',' channelRefs+=[ChannelSource:LooseName])* ','? ']' | channelRefs+=[ChannelSource:LooseName]) ','?)
             // The origins a route's redirect may point at beyond the
             // deployable's own, which is always allowed: `"https://host[:port]"`.
-          | ('origins' ':' '[' (origins+=STRING (',' origins+=STRING)* ','?)? ']' ','?)
+          | ('origins' ':' ('[' (origins+=STRING (',' origins+=STRING)* ','?)? ']' | origins+=STRING) ','?)
             // The web deployables a `gateway` serves behind one front door, each
             // under its base path.
-          | ('gathers' ':' '[' gathers+=GatheredPart (',' gathers+=GatheredPart)* ','? ']' ','?)
+          | ('gathers' ':' ('[' gathers+=GatheredPart (',' gathers+=GatheredPart)* ','? ']' | gathers+=GatheredPart) ','?)
             // The gateway's hand-written list of apps it offers, in order, each
             // a gathered part with its label.  A part may be gathered and not
             // listed; no block means the gateway offers no list.
@@ -452,8 +457,8 @@ Deployable:
             ) ','?)
           | ('port' ':' port=INT ','?)
           | ('auth' ':' auth=AuthMode ','?)
-            // How a request names its org: `tenant: user.tenantId` (claim),
-            // `tenant: header "x-tenant"`, `tenant: path "org"`.
+            // How a request names its tenant: `tenant: user.tenantId` (claim),
+            // `tenant: header "x-tenant"`, `tenant: path "tenant"`.
           | ('tenant' ':' tenant=TenantSource ','?)
           | ('design' ':' design=DesignPack ','?)
             // Optional favicon path — relative to the .ddd source file. The
@@ -463,11 +468,11 @@ Deployable:
         )*
     '}';
 
-// The per-deployable org source.  `user.<claim>` names a claim of the
+// The per-deployable tenant source.  `user.<claim>` names a claim of the
 // system's `user { … }` block; `header "<name>"` / `path "<param>"` name a
 // request header / path parameter (the validator checks the word).
 TenantSource:
-    'user' '.' claim=[UserField:UserFieldName]
+    'user' '.' claim=[UserField:LooseName]
   | via=TenantViaWord name=STRING;
 
 TenantViaWord returns string:
@@ -521,7 +526,7 @@ Resource:
     'resource' name=LooseName '{'
         (
           ('for'  ':' context=[BoundedContext:ID] ','?)
-          | ('kind' ':' (kind=DataSourceKind | legacyKind=RemovedDataSourceKind) ','?)
+          | ('kind' ':' kind=DataSourceKind ','?)
           | ('use'  ':' use=[ResourceTarget:LooseName] ','?)
           | ('schema'         ':' schema=STRING ','?)
           | ('tablePrefix'    ':' tablePrefix=STRING ','?)
@@ -533,7 +538,7 @@ Resource:
           | ('readonly'       ':' readonly?='true' ','?)
           | ('shape'          ':' ('{' (shapes+=ShapeEntry (',' shapes+=ShapeEntry)* ','?)? '}' | legacyShape=SavingShape) ','?)
           | ('inheritanceUsing' ':' '{' (layouts+=LayoutEntry (',' layouts+=LayoutEntry)* ','?)? '}' ','?)
-          | ('index' ':' '[' indexes+=IndexSpec (',' indexes+=IndexSpec)* ','? ']' ','?)
+          | ('index' ':' ('[' indexes+=IndexSpec (',' indexes+=IndexSpec)* ','? ']' | indexes+=IndexSpec) ','?)
           | ('config' ':' '{' (config+=ConfigEntry (',' config+=ConfigEntry)* ','?)? '}' ','?)
         )*
     '}';
@@ -563,13 +568,10 @@ IndexSpec:
     entity=ID '.' ('(' columns+=LooseName (',' columns+=LooseName)* ','? ')' | columns+=LooseName);
 
 DataSourceKind returns string:
-    'state' | 'eventLog' | 'cache'
-    | 'objectStore' | 'queue' | 'api' | 'mailer';
+    Word;
 
 // The dropped kinds: they still parse so the error names the kind the author
 // wrote (`loom.removed-resource-kind`).
-RemovedDataSourceKind returns string:
-    'snapshot' | 'replica';
 
 UiSugarBinding:
     'ui' ':' ref=[Ui:UiName] ','?;
@@ -582,7 +584,7 @@ UiSugarBinding:
 // (Vite SPA + vue-router) against a vue-format design pack
 // (`vuetify`/`shadcnVue`).
 Framework returns string:
-    'react' | 'svelte' | 'vue' | 'angular' | 'feliz' | 'flutter' | 'phoenixLiveView';
+    Word;
 
 // Backend platforms accept a quoted `family@version` pin
 // (`platform: "node@v4"`) via the STRING alternative — symmetric with
@@ -616,7 +618,7 @@ DesignPack returns string:
 // (existing behaviour).  Future modes (`optional`, `forbidden`) can
 // extend the union without touching consumers.
 AuthMode returns string:
-    'required' | 'ui';
+    Word;
 
 // ---------------------------------------------------------------------------
 // Page metamodel
@@ -769,15 +771,10 @@ RecordRef:
 // urlencoded or multipart body) or `part "…"` (a part of a multipart body).
 // The name is the wire name, which may differ from the field's.
 RouteBind:
-    field=PropertyName ':' (rawBody?='raw' 'body' | source=RouteBindSource wire=STRING);
+    field=Name ':' (rawBody?='raw' 'body' | source=RouteBindSource wire=STRING);
 
 RouteBindSource returns string:
     'header' | 'query' | 'path' | 'form' | 'part';
-
-// The words the route binding and reply blocks add: still an enum value, an
-// operation or a named create, where a domain often uses them.
-RouteWord returns string:
-    'path' | 'form' | 'part' | 'reply' | 'attachment' | 'origins';
 
 // The wire form of a route's answer, mirroring the request block: a field of
 // the handler's result record is the whole body (`raw body "<media type>"`),
@@ -785,7 +782,7 @@ RouteWord returns string:
 // (`attachment`).  The fields it does not bind ride a JSON body, unless a
 // field is the raw body.
 ReplyBind:
-    field=PropertyName ':' (rawBody?='raw' 'body' mediaType=STRING | 'header' header=STRING | attachment?='attachment');
+    field=Name ':' (rawBody?='raw' 'body' mediaType=STRING | 'header' header=STRING | attachment?='attachment');
 
 HttpMethod returns string:
     'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
@@ -883,7 +880,7 @@ UiChannelParam:
 // function has no walker consumer); the keyword reuses the aggregate-member
 // `function` — ui-member position disambiguates.
 UiFunction:
-    'function' name=ID '(' (params+=Parameter (',' params+=Parameter)* ','?)? ')' ':' returnType=TypeRef
+    'function' name=Name '(' (params+=Parameter (',' params+=Parameter)* ','?)? ')' ':' returnType=TypeRef
         'extern' 'from' externPath=STRING;
 
 // ---- live-event handler --------------------------------------------
@@ -922,7 +919,7 @@ PageProp:
 // reference resolves + carries the action's param type during
 // lowering so backends never re-resolve.
 ActionDecl:
-    CallableLeadModifiers 'action' name=(ID | 'write') '(' (params+=Parameter (',' params+=Parameter)* ','?)? ')'
+    CallableLeadModifiers 'action' name=Name '(' (params+=Parameter (',' params+=Parameter)* ','?)? ')'
         CallableSigModifiers CallableGates
         '{' stmts+=Statement* '}';
 
@@ -976,13 +973,11 @@ LayoutSlot:
     LayoutNamedSlot | LayoutMainSlot;
 
 LayoutNamedSlot:
-    name=LayoutSlotName '{' body=Expression '}';
+    name=Word '{' body=Expression '}';
 
 LayoutMainSlot:
     {infer LayoutMainSlot} 'main';
 
-LayoutSlotName returns string:
-    'header' | 'sidebar' | 'footer';
 
 // Per-page sidebar metadata for the generated default shell: `section`
 // (string), `label` (string), `order` (int), `hidden` (bool).  The scaffold
@@ -1033,7 +1028,7 @@ StateBlock:
     '}';
 
 StateField:
-    name=StateFieldName ':' type=TypeRef ('=' init=Expression)?;
+    name=Name ':' type=TypeRef ('=' init=Expression)?;
 
 // State-field names accept the soft keywords introduced by the
 // capability source surface (`filter`, `stamp`, `implements`) so
@@ -1041,15 +1036,6 @@ StateField:
 // still parse.  The keywords only have structural meaning inside
 // aggregate / context member positions; everywhere else they remain
 // admissible identifiers.
-StateFieldName returns string:
-    ID | CommonSoftKeywords
-    // StateFieldName-only extras (structural keywords not in the shared
-    // value core; page/component `state {}` field name).  Composing CommonSoftKeywords here also closes the
-    // "declarable-but-unreadable" class (M-T5.18 Track C, BUG-004: `e.resource`).
-    // `page` is admissible here but NOT in `CommonSoftKeywords`: a `state {}`
-    // body holds only field declarations, so it can't collide with the `page`
-    // declaration keyword the way a `ui` body member could.
-    | 'page';
 
 // ---- menu ---------------------------------------------------------------
 
@@ -1243,7 +1229,8 @@ ContextMember:
 // grammar.
 CommandHandler:
     CallableLeadModifiers 'commandHandler' name=ID '(' (params+=Parameter (',' params+=Parameter)* ','?)? ')'
-        (':' returnType=TypeRef)? CallableGates CallableSigModifiers
+        (':' returnType=TypeRef)? ('isolation' '(' isolation=IsolationLevel ')')?
+        CallableGates CallableSigModifiers
         ( '{' body+=Statement* '}' | ';' );
 
 QueryHandler:
@@ -1261,7 +1248,7 @@ EnumDecl:
 // and Dart), so they stay admissible as value names; so is `published`, the
 // declaration prefix, which is a common status value.
 EnumValue:
-    name=(ID | 'step' | 'undo' | 'final' | 'published' | 'bytes' | 'unchecked' | 'using' | 'is' | 'has' | RouteWord);
+    name=Name;
 
 ValueObject:
     (published?='published')? (legacySpelling?='valueobject' | 'valueObject') name=ID '{'
@@ -1354,14 +1341,14 @@ Aggregate:
 // base is forced to `ownTable` — a validator error, so the author writes the
 // forced layout explicitly.
 InheritanceLayout returns string:
-    'sharedTable' | 'ownTable';
+    Word;
 
 // The aggregate's primary truth kind, a header colon modifier (replaces the
 // former body `persistenceStrategy:` clause).  Values align to the
 // `dataSource` `kind` set so the IR→binding mapping is an identity.  Default
 // (absent) is `state`.
 TruthKind returns string:
-    'eventLog' | 'state';
+    Word;
 
 // Saving shape of an aggregate's read model — how its hierarchy is physically
 // laid out.  Written per aggregate on the `resource` binding
@@ -1371,7 +1358,7 @@ TruthKind returns string:
 //   - `embedded`   — queryable root row + contained parts folded into JSONB columns
 //   - `document`   — the whole aggregate serialised as one opaque JSONB blob (Marten-style)
 SavingShape returns string:
-    'relational' | 'embedded' | 'document';
+    Word;
 
 // ---- declaration header: `is` capabilities, `has` macros ------------------
 //
@@ -1380,8 +1367,8 @@ SavingShape returns string:
 // macros, with their arguments.  Items come in any order, either word may
 // repeat, and a bare name after a comma continues the previous word:
 //
-//   aggregate Note is tenantOwned, auditable has crud(requires: P), softDelete(requires: P) { … }
-//   aggregate Note is tenantOwned, is auditable, has crud(requires: P) { … }
+//   aggregate Note is tenantOwned, timestamped, attributed has crud(requires: P), softDelete(requires: P) { … }
+//   aggregate Note is tenantOwned, is timestamped, attributed, has crud(requires: P) { … }
 //
 // Macro names resolve against a TS-side registry loaded from the toolchain
 // stdlib and from project-local `.loom/macros/*.ts` modules; capability names
@@ -1554,8 +1541,8 @@ PolicyDecl:
 // `allow [write] <level> on <Aggregate> as <row> [when …] where <row predicate>`
 // — the same level, narrowed to the rows the predicate admits.
 // `allow [write] on <Registry> when <caller-only expr>` — the REGISTRY RUNG:
-// the callers its `when` admits read (or write) every org's registry row, and
-// so may switch into any org.  It is valid on the `is tenantRegistry`
+// the callers its `when` admits read (or write) every tenant's registry row, and
+// so may switch into any tenant.  It is valid on the `is tenantRegistry`
 // aggregate only (`loom.policy-rung-not-registry`).  `when` is required
 // (`loom.cross-tenant-rung-ungated`); the grammar leaves it optional so the
 // missing gate reads as that error, not a parse error.
@@ -1636,8 +1623,8 @@ PolicyShareVerb returns string:
 PolicyVerb returns string:
     'write';
 
-// The level of an `allow` rule.  `local` — the caller's own org, the
-// `tenantId ==` floor; `own` — the rows of the operating org the caller created
+// The level of an `allow` rule.  `local` — the caller's own tenant, the
+// `tenantId ==` floor; `own` — the rows of the operating tenant the caller created
 // (the floor AND `createdBy == currentUser.id`).
 ReadLevel returns string:
     'local' | 'own';
@@ -1722,22 +1709,35 @@ TestPrincipal:
     '}';
 
 TestPrincipalClaim:
-    name=UserFieldName ':' value=Expression;
+    name=LooseName ':' value=Expression;
 
 // A bare `as { … }` line inside a test body switches the principal the
 // following statements run as (until the next `as { … }` line) — how one test
 // shows that a second principal cannot read what the first wrote.
 TestStatement:
-    ExpectStmt | PreconditionStmt | LetStmt | EmitStmt | TestPrincipal | TestOrgContext | AssignOrCallStmt;
+    ExpectStmt | PreconditionStmt | LetStmt | EmitStmt | TestPrincipal | TestTenantContext | TestAdvance | TestFailSend | AssignOrCallStmt;
 
-// `in { org: acme, reason: "ticket 4711" }` — a bare line sets the operating
-// context of the requests after it: `org` names a row of the registry's `seed`
+// `advance 31d` — move the generated runtime's clock forward (e2e only).  The
+// word is an ordinary identifier checked by the validator, not a keyword, so
+// `advance` stays usable as any name.  A name followed by a duration literal is
+// no other statement, so the pair is unambiguous.
+TestAdvance:
+    verb=ID amount=DURATION;
+
+// `fail send ReserveStock` — the workflow sends of that record fail for the rest
+// of the block (e2e only).  Any other leading word parses too, so the validator
+// can name the mistake; `settle` needs no rule, being a bare name statement.
+TestFailSend:
+    verb=('fail' | ID) 'send' target=SendTarget;
+
+// `in { tenant: acme, reason: "ticket 4711" }` — a bare line sets the operating
+// context of the requests after it: `tenant` names a row of the registry's `seed`
 // block (by its `name`), `reason` is the access reason sent with the request.
-TestOrgContext:
+TestTenantContext:
     'in' '{' entries+=TestInEntry (','? entries+=TestInEntry)* ','? '}';
 
 TestInEntry:
-    key=ID ':' (orgName=ID | text=STRING);
+    key=('tenant' | ID) ':' (orgName=ID | text=STRING);
 
 // Assertions are method-based: `expect(<actual>).<matcher>(…)`.  The matcher
 // is an intrinsic (`toBe` / `toThrow` / `toHaveText` / …) recognised by the
@@ -1779,12 +1779,14 @@ Channel:
             ('carries'   ':' ('[' carries+=[EventDecl:ID] (',' carries+=[EventDecl:ID])* ','? ']' | carries+=[EventDecl:ID]) ','?)
           | ('delivery'  ':' delivery=ChannelDelivery ','?)
           | ('retention' ':' retention=ChannelRetention ','?)
-          | ('key'       ':' key=PropertyName ','?)
+          | ('key'       ':' key=Name ','?)
         )*
     '}';
 
-ChannelDelivery  returns string: 'broadcast' | 'queue';
-ChannelRetention returns string: 'ephemeral' | 'log' | 'work';
+ChannelDelivery returns string:
+    Word;
+ChannelRetention returns string:
+    Word;
 
 // ChannelSource — the physical binding for a channel, system-scope, the
 // messaging twin of `dataSource`/`Resource`.  `for:` names the channel
@@ -1912,7 +1914,7 @@ WorkflowMember:
 // event-triggered starter has no caller to answer, so it may not declare one
 // (`loom.workflow-return-no-caller`).
 WorkflowCreateDecl:
-    CallableLeadModifiers 'create' (name=(ID | RouteWord))?
+    CallableLeadModifiers 'create' (name=Name)?
         '(' (params+=Parameter (',' params+=Parameter)* ','?)? ')'
         (':' returnType=TypeRef)? CallableSigModifiers
         ('by' correlation=CorrelationExpr)?
@@ -1949,11 +1951,12 @@ OnDecl:
 CorrelationExpr infers Expression:
     NameRef ({infer PostfixChain.head=current} suffixes+=PostfixSuffix+)?;
 
-// SQL-92 isolation levels.  Optional on `transactional`; default
-// (when omitted) uses the database connection's configured level
+// SQL-92 isolation levels, for `transactional(<level>)` on a workflow and
+// `isolation(<level>)` on a command handler.  The default (when omitted) is
+// the state dataSource's `isolationLevel:`, else the connection's level
 // (Postgres = read committed; SQL Server = read committed).
 IsolationLevel returns string:
-    'readUncommitted' | 'readCommitted' | 'repeatableRead' | 'serializable';
+    Word;
 
 // Projection — a read model folded from FOREIGN events.  The passive
 // read-half of an event-sourced workflow: declared state fields (`Property`)
@@ -1992,7 +1995,7 @@ ProjectionMember:
 // fields from the source (`this`/alias) and join aliases.  A projection with
 // NO query clause is today's folded read model (Property + `on(e)` folds
 // only).  `from`/`join`/`select` lead each clause; `join`/`select` stay SOFT
-// keywords (CommonSoftKeywords) so a field / value named `join` / `select`
+// keywords (NameCore) so a field / value named `join` / `select`
 // keeps parsing.  `ignoring */A, …` (the shared `IgnoringClause`) bypasses the
 // SOURCE aggregate's capability query-filters for this read — the same
 // filter-bypass a repository `find … ignoring` carries (named-filter-bypass.md
@@ -2008,7 +2011,7 @@ ProjectionMember:
 // row per distinct value of the grouping columns, aggregate `select`s computed
 // per group in SQL, per-row `select`s restricted to the grouping columns
 // (`loom.projection-groupby-*` gates).  `group` stays a SOFT keyword
-// (CommonSoftKeywords) so a field / value named `group` keeps parsing; rows
+// (NameCore) so a field / value named `group` keeps parsing; rows
 // come back ordered by the grouping columns, ASCENDING, by their STORED
 // COLUMN VALUE — so the read is deterministic across backends.
 //
@@ -2076,7 +2079,7 @@ Seed:
     '}';
 
 // An optional row label names the row: `Org acme { id: …, name: "Acme" }`.  A
-// `test e2e` names a seeded org by it (`in { org: acme }`).
+// `test e2e` names a seeded tenant by it (`in { tenant: acme }`).
 SeedRow:
     aggregate=[Aggregate:ID] label=ID? value=ObjectLit;
 
@@ -2123,7 +2126,7 @@ Criterion:
 //   }
 //
 // `sort` / `loads` admit the `sort`/`loads`/`asc`/`desc` keywords as
-// soft keywords (LooseName / NameRefIdent) so user code naming a field
+// soft keywords (LooseName / Name) so user code naming a field
 // `sort` / `loads` / `asc` / `desc` keeps parsing.
 Retrieval:
     'retrieval' name=ID ('(' (params+=Parameter (',' params+=Parameter)* ','?)? ')')? 'of' target=TypeRef
@@ -2131,8 +2134,8 @@ Retrieval:
         '=' where=Expression
       | '{' (
             ('where' (legacyColon?=':')? where=Expression ','?)
-          | ('sort'  ':' '[' (sort+=SortItem (',' sort+=SortItem)* ','?)? ']' ','?)
-          | ('loads' ':' '[' (loads+=LoadPath (',' loads+=LoadPath)* ','?)? ']' ','?)
+          | ('sort'  ':' ('[' (sort+=SortItem (',' sort+=SortItem)* ','?)? ']' | sort+=SortItem) ','?)
+          | ('loads' ':' ('[' (loads+=LoadPath (',' loads+=LoadPath)* ','?)? ']' | loads+=LoadPath) ','?)
         )* '}'
     );
 
@@ -2201,7 +2204,7 @@ PortDecl:
 // free as names everywhere else; a kind other than `read` or `effect` is
 // `loom.port-op-kind`.
 PortOperation:
-    kind=ID name=(ID | 'write' | 'exists' | 'bytes' | 'unchecked') '(' (params+=Parameter (',' params+=Parameter)* ','?)? ')'
+    kind=ID name=Name '(' (params+=Parameter (',' params+=Parameter)* ','?)? ')'
     (':' returnType=TypeRef)?;
 
 // Statement body ONLY (no `= Expression` shorthand — deferred).
@@ -2210,7 +2213,7 @@ PortOperation:
 // NOT carry `private` / `extern` / `audited` / `when` — those are
 // aggregate-operation-only.
 DomainServiceOperation:
-    CallableLeadModifiers 'operation' name=(ID | 'write' | 'exists' | 'bytes' | 'unchecked' | 'using' | 'is' | 'has') '(' (params+=Parameter (',' params+=Parameter)* ','?)? ')'
+    CallableLeadModifiers 'operation' name=Name '(' (params+=Parameter (',' params+=Parameter)* ','?)? ')'
     (':' returnType=TypeRef)? CallableSigModifiers CallableGates '{'
         stmts+=Statement*
     '}';
@@ -2232,7 +2235,7 @@ DomainServiceOperation:
 //   secret             — client write-only; never disclosed in any read
 //
 // All five names are also admitted as identifiers in property/parameter
-// /name-ref positions via `Property.name`, `LooseName`, `NameRefIdent`
+// /name-ref positions via `Property.name`, `LooseName`, `Name`
 // (same soft-keyword treatment as `money`) so this addition does not
 // break user code that already uses `secret` etc. as a field name.
 //
@@ -2259,10 +2262,10 @@ FieldAccess returns string:
 // names so pre-existing files that named a field `money` / `secret` /
 // etc. keep parsing.  Hard-keyword positions for `money` remain
 // `PrimitiveType` and `PrimitiveConversion`; for the access modifiers they remain
-// the `FieldAccess` slot below.  See `LooseName` and `NameRefIdent`
+// the `FieldAccess` slot below.  See `LooseName` and `Name`
 // for the same admission in parameter / expression positions.
 Property:
-    name=PropertyName PropertyTail;
+    name=Name PropertyTail;
 
 // A `command` / `query` record names the row it acts on by a field called
 // `id` (the one name a request carries for its target).  The other record
@@ -2270,10 +2273,8 @@ Property:
 // implicit identity, and `loom.record-id-field` refuses it on a `payload`,
 // `response` or `error` record.
 RecordField infers Property:
-    name=RecordFieldName PropertyTail;
+    name=LooseName PropertyTail;
 
-RecordFieldName returns string:
-    PropertyName | 'id';
 
 fragment PropertyTail:
     ':' type=TypeRef
@@ -2293,10 +2294,7 @@ fragment PropertyTail:
     // forbid.)
     // `unchecked` (on an `X id` / `X id?` / `X id[]` field) opts the reference
     // out of the save-time existence check and the database foreign key.
-    // `exposed` (on a `mask unless` field) accepts that the value is readable in
-    // clear along a path the mask cannot follow; it warns on every build.
     ( provenanced?='provenanced'
-      | exposed?='exposed'
       | unchecked?='unchecked'
       | sensitivity=SensitivityClause
       | access=FieldAccess
@@ -2304,7 +2302,7 @@ fragment PropertyTail:
     // Default value — `field: T = <expr>`.  Stays AFTER the flag group above
     // (not folded into the unordered set) rather than being freely
     // reorderable too: `Expression` can end in a bare identifier, and the
-    // access-modifier names double as valid identifiers (NameRefIdent) —
+    // access-modifier names double as valid identifiers (Name) —
     // e.g. `secret` — so an unconsumed access/provenanced keyword after an
     // in-progress default risks the expression greedily swallowing it.
     // Enables synthesising a create when no explicit one is declared; for
@@ -2334,12 +2332,12 @@ SensitivityClause:
 
 // The name takes the soft keywords a field name does (`contains label: Label`).
 Containment:
-    'contains' name=PropertyName ':' partType=[EntityPart:ID] (collection?='[]')? (optional?='?')?;
+    'contains' name=Name ':' partType=[EntityPart:ID] (collection?='[]')? (optional?='?')?;
 
 // The name takes the soft keywords a field name does — `derived label: string`
 // must keep parsing now that `label` is the model-text intrinsic's keyword.
 DerivedProp:
-    'derived' name=PropertyName ':' type=TypeRef '=' expr=Expression;
+    'derived' name=Name ':' type=TypeRef '=' expr=Expression;
 
 // Invariants default to "every layer the classifier can translate
 // the predicate to" (frontend Zod, Hono routes, FluentValidation).
@@ -2363,8 +2361,8 @@ Invariant:
 // `softDeletable`) plus a per-backend 23505 → 409 conflict mapping.  Columns
 // are bare aggregate field names (flat list, not cross-refs — the validator
 // resolves them against the aggregate's fields with a did-you-mean hint).  On a
-// `tenantOwned` aggregate the key is unique per org (its index leads with
-// `tenant_id`); `ignoring tenantOwned` keeps it unique across every org.
+// `tenantOwned` aggregate the key is unique per tenant (its index leads with
+// `tenant_id`); `ignoring tenantOwned` keeps it unique across every tenant.
 Unique:
     'unique' '(' columns+=LooseName (',' columns+=LooseName)* ','? ')' ('ignoring' ignoring=ID)?;
 
@@ -2420,7 +2418,7 @@ fragment CallableGates:
 //                           NOT queryable.  `'='` vs `'{'` is the discriminator
 //                           (distinct tokens — the AST stays non-recursive).
 FunctionDecl:
-    CallableLeadModifiers 'function' name=ID '(' (params+=Parameter (',' params+=Parameter)* ','?)? ')'
+    CallableLeadModifiers 'function' name=Name '(' (params+=Parameter (',' params+=Parameter)* ','?)? ')'
         ':' returnType=TypeRef CallableSigModifiers CallableGates
         ( '=' body=Expression
         | '{' block+=Statement* '}'
@@ -2432,7 +2430,7 @@ FunctionDecl:
 // `{ allowed }`.  Distinct from `requires` (auth, 403) and `precondition`
 // (argument validation inside the body, 400).
 Operation:
-    CallableLeadModifiers 'operation' name=(ID | 'write' | 'exists' | 'send' | 'step' | 'undo' | 'final' | 'bytes' | 'unchecked' | 'using' | 'is' | 'has' | RouteWord) '(' (params+=Parameter (',' params+=Parameter)* ','?)? ')'
+    CallableLeadModifiers 'operation' name=Name '(' (params+=Parameter (',' params+=Parameter)* ','?)? ')'
         (':' returnType=TypeRef)? CallableSigModifiers CallableGates '{'
         body+=Statement*
     '}';
@@ -2447,7 +2445,7 @@ Operation:
 // creator.  Lowers to an `OperationIR` with `kind: "create"`; never
 // joins `agg.operations` (which stays mutate-only).
 Create:
-    CallableLeadModifiers 'create' (name=(ID | RouteWord))? '(' (params+=Parameter (',' params+=Parameter)* ','?)? ')'
+    CallableLeadModifiers 'create' (name=Name)? '(' (params+=Parameter (',' params+=Parameter)* ','?)? ')'
         CallableSigModifiers CallableGates ('{'
         body+=Statement*
     '}')?;
@@ -2484,7 +2482,7 @@ Parameter:
 // The soft keywords admitted as ordinary identifiers in EVERY "value"
 // position: a field name (`Property.name`), a parameter / object-field /
 // call-arg name (`LooseName`), and a bare name-ref in expression position
-// (`NameRefIdent`).  These are the purely-defensive keywords (payload family,
+// (`Name`).  These are the purely-defensive keywords (payload family,
 // storage / dataSource keys, page-metadata, tenancy, retrieval, capability,
 // generic carriers, …) that carry structural meaning ONLY at their own
 // declaration site and must never steal a domain identifier.  Factored here
@@ -2503,7 +2501,7 @@ Parameter:
 //   * types / literals / expression + statement words — `int` `string` `bool`
 //     `decimal` `long` `guid` `datetime` `json` `File` `Self` `id` `true`
 //     `false` `null` `this` `now` `if` `else` `match` `find` `in` `as` `with`
-//     `where` `when` `unless` `from` `let` `return` `emit` `persist` `expect`
+//     `where` `when` `unless` `from` `let` `return` `fail` `emit` `persist` `expect`
 //     `for` `requires` `precondition`, and the HTTP verbs.  Admitting them as
 //     a name makes an expression or statement ambiguous — and, for a
 //     statement head, silently so: with `requires` soft, a gate line missing
@@ -2528,43 +2526,54 @@ Parameter:
 // Words that also trail a `Property` (`check`, `mask`, `provenanced`,
 // `sensitive`, the access modifiers, the `TypeRef` carriers) additionally sit
 // in `soft-keyword-colon-guard.ts`.
-CommonSoftKeywords returns string:
-    SoftKeywordsExceptSort | 'sort';
+// A closed value menu (`kind:`, `framework:`, `isolationLevel:` …) takes a
+// word; `validators/value-menus.ts` holds the known values, so a value never
+// becomes a keyword.  A value the grammar also uses as syntax is a keyword
+// already and comes in through the soft-keyword list.
+Word returns string:
+    ID | SoftKeywordsExceptSort;
+
+NameCore returns string:
+    ID | SoftKeywordsExceptSort
+    | 'await' | 'contains' | 'create' | 'destroy' | 'from' | 'ignoring' | 'page' | 'where';
+
+Name returns string:
+    NameCore | 'sort' | 'notFound';
 
 // Every common soft keyword but `sort` — the name position of a call argument
 // (`CallArgName`) takes these, so `sort:` inside a call is only ever the
 // repository `all(…)` sort slot on `PostfixSuffix`, never an ordinary named
 // argument whose value is a list (`[code]` would parse both ways).
 SoftKeywordsExceptSort returns string:
-      'abstract' | 'action' | 'adapter' | 'adapters' | 'against' | 'aggregates' | 'allow' | 'angular' | 'app' | 'apps' | 'at' | 'attachment'
+      'abstract' | 'action' | 'adapter' | 'adapters' | 'against' | 'aggregates' | 'allow'  | 'app' | 'apps' | 'at' | 'attachment'
       | 'api' | 'area' | 'asc' | 'audience' | 'audited' | 'auth' | 'bind'
-      | 'body' | 'bytes' | 'broadcast' | 'by' | 'cache' | 'can' | 'canonical' | 'capability' | 'carries' | 'channel'
+      | 'body' | 'bytes'  | 'by'  | 'can' | 'canonical' | 'capability' | 'carries' | 'channel'
       | 'channels' | 'channelSource' | 'check' | 'claims' | 'clientId' | 'clientSecret'
       | 'command' | 'commandHandler' | 'component' | 'config' | 'connection' | 'context' | 'contexts'
-      | 'cookie' | 'covers' | 'criterion' | 'cron' | 'crossTenant'
-      | 'dataSources' | 'date' | 'delivery' | 'deny' | 'denyByDefault' | 'deployable' | 'desc' | 'description'
-      | 'design' | 'document' | 'domainService' | 'dotnet' | 'e2e' | 'elixir' | 'exposed'
-      | 'embedded' | 'enforcement' | 'entitles' | 'env' | 'ephemeral' | 'error' | 'event'
+       | 'covers' | 'criterion' | 'cron' | 'crossTenant'
+      | 'dataSources' | 'date' | 'delivery' | 'deny'  | 'deployable' | 'desc' | 'description'
+      | 'design'  | 'domainService' | 'dotnet' | 'e2e' | 'elixir' | 'exposed'
+       | 'enforcement' | 'entitles' | 'env'  | 'error' | 'event'
       | 'eventLog' | 'eventSourced' | 'every' | 'exists' | 'extern' | 'favicon' | 'feliz' | 'filter'
-      | 'flutter' | 'footer' | 'form' | 'frame' | 'framework' | 'gateway' | 'gathers' | 'grants' | 'group' | 'has' | 'header' | 'hosts' | 'httpStatus'
+      | 'flutter'  | 'form' | 'frame' | 'framework' | 'gateway' | 'gathers' | 'grants' | 'group' | 'has' | 'header' | 'hosts' | 'httpStatus'
       | 'i18n' | 'immutable' | 'implements' | 'implies' | 'index' | 'inheritanceUsing' | 'instance'
-      | 'internal' | 'is' | 'isolationLevel' | 'issuer' | 'java' | 'join' | 'jwt' | 'key' | 'keyed'
-      | 'keyPrefix' | 'kind' | 'label' | 'language' | 'layout' | 'link' | 'literal' | 'loads' | 'local' | 'log'
-      | 'mailer' | 'main' | 'managed' | 'mask' | 'menu' | 'migration' | 'mock'
-      | 'modules' | 'money' | 'node' | 'none' | 'objectStore' | 'observe' | 'of' | 'ogImage' | 'oidc'
-      | 'onCreate' | 'onDelete' | 'onUpdate' | 'opt' | 'or' | 'origins' | 'overlap' | 'own' | 'ownTable' | 'paged' | 'parent'
-      | 'part' | 'path' | 'payload' | 'permissions' | 'persistedAs' | 'persistence' | 'phoenixLiveView' | 'platform' | 'plural' | 'policy'
+      | 'internal' | 'is' | 'isolation' | 'isolationLevel' | 'issuer' | 'java' | 'join'  | 'key' | 'keyed'
+      | 'keyPrefix' | 'kind' | 'label' | 'language' | 'layout' | 'link' | 'literal' | 'loads' | 'local' 
+       | 'main' | 'managed' | 'mask' | 'menu' | 'migration' | 'mock'
+      | 'modules' | 'money' | 'node' | 'none'  | 'observe' | 'of' | 'ogImage' | 'oidc'
+      | 'onCreate' | 'onDelete' | 'onUpdate'  | 'or' | 'origins' | 'overlap' | 'own'  | 'paged' | 'parent'
+      | 'part' | 'path' | 'payload' | 'permissions' | 'persistedAs' | 'persistence'  | 'platform' | 'plural' | 'policy'
       | 'port' | 'projection' | 'provenanced' | 'provider' | 'published'
-      | 'python' | 'query' | 'queryHandler' | 'queue' | 'raw' | 'react' | 'readCommitted'
-      | 'readonly' | 'readUncommitted' | 'relational' | 'repeatableRead' | 'replica' | 'reply'
-      | 'required' | 'requirement' | 'resource' | 'response' | 'retain' | 'retention'
+      | 'python' | 'query' | 'queryHandler'  | 'raw'  
+      | 'readonly'     | 'reply'
+       | 'requirement' | 'resource' | 'response' | 'retain' | 'retention'
       | 'retrieval' | 'roles' | 'route' | 'schema' | 'scopes' | 'secret' | 'section' | 'seed' | 'select'
-      | 'send' | 'sensitive' | 'sensitivity' | 'serializable' | 'serves' | 'service' | 'sessions' | 'share'
-      | 'shape' | 'sharedTable' | 'sidebar' | 'slot' | 'snapshot'
+      | 'send' | 'sensitive' | 'sensitivity'  | 'serves' | 'service' | 'sessions' | 'share'
+      | 'shape'   | 'slot' 
       | 'solution' | 'source' | 'sql' | 'stamp' | 'state' | 'storage' | 'store' | 'subframe'
-      | 'subdomain' | 'svelte' | 'tablePrefix' | 'targets' | 'term' | 'tenancy' | 'tenant' | 'testCase' | 'theme' | 'timerSource'
+      | 'subdomain'  | 'tablePrefix' | 'targets' | 'term' | 'tenancy' | 'tenant' | 'testCase' | 'theme' | 'timerSource'
       | 'title' | 'token' | 'transactional' | 'ttl' | 'type' | 'ui' | 'unchecked' | 'urlStyle' | 'use' | 'user' | 'using'
-      | 'valueobject' | 'valueObject' | 'verifies' | 'views' | 'vue' | 'work' | 'workflow' | 'workflows' | 'write'
+      | 'valueobject' | 'valueObject' | 'verifies' | 'views'   | 'workflow' | 'workflows' | 'write'
       | 'enum' | 'import' | 'extends' | 'system' | 'repository' | 'aggregate' | 'web'
       | 'step' | 'undo' | 'final' | 'version';
 
@@ -2577,12 +2586,10 @@ SoftKeywordsExceptSort returns string:
 // and `CallArg.name` (so `Form(state: foo)` is legal even though
 // `state` is reserved by `StateBlock`).  Adding a token here does
 // NOT make it parseable as a NameRef in expression position — that
-// remains `NameRefIdent`.  Validators enforce semantic constraints
+// remains `Name`.  Validators enforce semantic constraints
 // (e.g. only specific names are valid for menu metadata).
 LooseName returns string:
-    ID | CommonSoftKeywords
-    // LooseName-only (soft here but not in every value position):
-    | 'await' | 'contains' | 'from' | 'id' | 'ignoring' | 'notFound' | 'page';
+    Name | 'id';
 
 // A dotted page reference for `menu { link <Area>.<Page> }` — lets a menu link
 // disambiguate role-named scaffold pages (`List` / `New` / `Detail`) by their
@@ -2718,7 +2725,7 @@ Statement:
   | WithStmt
   | AssignOrCallStmt;
 
-// `as tenant o { … }` — the removed spelling of `with organizationContext.org
+// `as tenant o { … }` — the removed spelling of `with currentTenant
 // = o.tenantId { … }`.  It still parses so the error lands on the keyword the
 // author wrote (`validators/removed-forms.ts`).  No other statement starts with
 // `as`; `tenant` is soft (a field may still be named `tenant`).
@@ -2728,7 +2735,7 @@ AsTenantStmt:
     '}';
 
 // `with <provider> = <value> { … }` — reconfigures one provider for the block:
-// `organizationContext.org = x` runs the body in org `x` (filters, stamps,
+// `currentTenant = x` runs the body in tenant `x` (filters, stamps,
 // gates, masks, nested calls and local sends read it; `causedBy` never
 // changes) and `currentUser = cause | user X` acts as another principal.  The
 // provider is a dotted name checked by the validator (only those two exist);
@@ -2768,7 +2775,7 @@ VariantStmtArm:
 // trailing `{ }` block from being swallowed by a `BuilderCall` the way the
 // loop iterable does.
 IfLetStmt:
-    'if' 'let' var=(ID | CommonSoftKeywords) '=' source=ForIterable '{'
+    'if' 'let' var=Name '=' source=ForIterable '{'
         thenBody+=Statement*
     '}' ('else' '{'
         elseBody+=Statement*
@@ -2796,8 +2803,14 @@ IfStmt:
 // operation's declared `or`-union return value; the route translates an
 // `error`-variant result to a ProblemDetails status, a success variant to
 // HTTP 200.
+//
+// `fail <Error> { … }` / `fail v` — the same statement answering a declared
+// `error` instead of a success: a new one, or one already bound (a `match`
+// arm's `Declined d => { fail d }`).  The two words split the outcomes, so an
+// error never leaves through `return` and a `fail` never answers a success
+// (`validators/fail-statement.ts`).
 ReturnStmt:
-    'return' value=Expression;
+    (fail?='fail' | 'return') value=Expression;
 
 // `notFound` / `notFound "detail"` — end a handler or workflow body with the
 // standard ProblemDetails not-found answer, the same response a `getById` miss
@@ -2817,7 +2830,7 @@ NotFoundStmt:
 // `for` is already a hard keyword elsewhere (`repository X for Agg`); the
 // leading statement position disambiguates the loop.
 ForStmt:
-    'for' var=(ID | CommonSoftKeywords) 'in' iterable=ForIterable '{'
+    'for' var=Name 'in' iterable=ForIterable '{'
         body+=Statement*
     '}';
 
@@ -2849,7 +2862,7 @@ RequiresStmt:
     'requires' expr=Expression;
 
 // A binding a body can READ back, so it admits exactly the words a bare
-// name-ref does (`NameRefIdent`'s shared core): `let event = …` then
+// name-ref does (`Name`'s shared core): `let event = …` then
 // `event.amount`.
 // `let x = e` takes the expression's type; `let x: T = e` declares it, and the
 // value is checked against (and a bare literal promoted to) `T`.
@@ -2860,7 +2873,7 @@ RequiresStmt:
 // the bound-send right-hand side (see `SendStmt`); exactly one of `expr` /
 // `send` is present.
 LetStmt:
-    'let' name=(ID | CommonSoftKeywords) (':' type=TypeRef)? '=' (send=SendRhs | expr=Expression);
+    'let' name=Name (':' type=TypeRef)? '=' (send=SendRhs | expr=Expression);
 
 // `send <Record> { field: value, … }` — a workflow sends a command or a query
 // to the record's one handler.  `let r = send …` binds the handler's declared
@@ -2886,7 +2899,7 @@ SendTarget:
 // keeps the form only to let the validator refuse it at the author's keyword
 // (`loom.workflow-steps-later-version`); nothing downstream renders it.
 StepStmt:
-    'step' name=(ID | CommonSoftKeywords) '{'
+    'step' name=Name '{'
         body+=Statement*
     '}' (final?='final' | hasUndo?='undo' '{' undo+=Statement* '}')?;
 
@@ -2908,7 +2921,7 @@ AssignOrCallStmt:
       | op='-=' value=Expression
     )?;
 
-// LValue accepts the same soft-keyword set as MemberName / NameRefIdent
+// LValue accepts the same soft-keyword set as MemberName / Name
 // for both `head` and `tail` segments — so e2e test bodies like
 // `ui.workflows.placeOrder({...})` and `ui.views.activeOrders()` parse
 // cleanly when `ui` / `workflows` / `views` are reserved by the page-
@@ -2946,7 +2959,7 @@ LValueTail returns string:
 // and fails naming any plural-shaped keyword left out (it is literal:
 // `aggregate A` is `api.as`; `aggregate Extend` is `api.extends`, which the
 // shared core now admits).  Only the plural-shaped keywords that are NOT already soft in
-// `CommonSoftKeywords` are listed — the rest (`claims`, `serves`, `targets`,
+// `NameCore` are listed — the rest (`claims`, `serves`, `targets`,
 // …) are admissible through the shared core, and a word spelled in two
 // alternatives of the same rule is an ambiguous alternative.  `requires` is
 // HARD (no statement may start with it: a gate line missing its subject must
@@ -2959,11 +2972,7 @@ PluralSlugKeyword returns string:
     'as' | 'requires' | 'this';
 
 LValueIdent returns string:
-    ID | CommonSoftKeywords
-    // LValueIdent-only extras (structural keywords not in the shared
-    // value core; assignment / call statement target).  Composing CommonSoftKeywords here also closes the
-    // "declarable-but-unreadable" class (M-T5.18 Track C, BUG-004: `e.resource`).
-    | 'contains' | 'create' | 'destroy' | 'id' | 'page';
+    NameCore | 'sort' | 'id';
 
 // ---------------------------------------------------------------------------
 // Expressions (precedence climbing, lowest to highest)
@@ -3189,7 +3198,7 @@ PostfixSuffix:
 // on any member call; the validator accepts it only on a repository `all`
 // (`loom.repo-sort-placement`).
 fragment MemberCallArg:
-    sorted?='sort' ':' '[' (sort+=SortItem (',' sort+=SortItem)* ','?)? ']'
+    sorted?='sort' ':' ('[' (sort+=SortItem (',' sort+=SortItem)* ','?)? ']' | sort+=SortItem)
   | args+=CallArg;
 
 // The failure RUNG a unit-tier `expect(<call>).toThrow(<kind>)` pins —
@@ -3203,7 +3212,7 @@ fragment MemberCallArg:
 // It is a SLOT on the suffix rather than an ordinary `CallArg`, because both
 // words are HARD keywords (`PreconditionStmt` / `InvariantDecl` own them) and
 // so cannot reach an argument position as a `NameRef`.  Admitting them to
-// `NameRefIdent` instead would put `precondition` at the head of an
+// `Name` instead would put `precondition` at the head of an
 // expression — exactly where `Statement` must still read it as the start of a
 // `PreconditionStmt`, including inside a `test` body (`TestStatement` lists
 // `PreconditionStmt`).  Confining the words to the inside of a `.member(...)`
@@ -3213,7 +3222,7 @@ fragment MemberCallArg:
 // the catalogue stays closed and compiler-known.
 //
 // The slot is unambiguous ONLY while both words stay HARD.  Soften either into
-// `NameRefIdent` and it is also a one-token `CallArg`, so `toThrow(precondition)`
+// `Name` and it is also a one-token `CallArg`, so `toThrow(precondition)`
 // parses two ways and ALL(*) prints "Ambiguous Alternatives Detected … inside
 // <PostfixSuffix>" to the user's stdout on every `ddd parse` / `generate` /
 // `verify`.  `test/language/parsing/grammar-ambiguity.test.ts` pins both the
@@ -3239,8 +3248,7 @@ CallArg:
 // The name of a call argument: a `LooseName` minus `sort` (see
 // `SoftKeywordsExceptSort`).
 CallArgName returns string:
-    ID | SoftKeywordsExceptSort
-    | 'await' | 'contains' | 'from' | 'id' | 'ignoring' | 'page';
+    NameCore | 'id' | 'notFound';
 
 // Accept reserved keywords as ordinary member names so `prod.id`,
 // `currentUser.permissions`, `someArray.contains(x)`, and the e2e
@@ -3249,12 +3257,7 @@ CallArgName returns string:
 // resolution / collection-op dispatch lives in the lowering
 // (lower-expr.ts + type-system.ts) rather than the grammar.
 MemberName returns string:
-    ID | CommonSoftKeywords
-    // MemberName-only extras (structural keywords not in the shared
-    // value core; member access after `.`).  Composing CommonSoftKeywords here also closes the
-    // "declarable-but-unreadable" class (M-T5.18 Track C, BUG-004: `e.resource`).
-    | 'contains' | 'create' | 'destroy' | 'find' | 'id' | 'ignoring' | 'page' | 'where'
-    | PluralSlugKeyword;
+    LooseName | PluralSlugKeyword;
 
 // Lambdas accept either a single expression body or a brace-wrapped block of
 // statements.  Block bodies are required for multi-statement event handlers in
@@ -3387,8 +3390,12 @@ ObjectLit:
 ObjectFieldInit:
     name=LooseName ':' value=Expression;
 
+// `exposed(expr)` accepts that a value computed from a `mask unless` field
+// leaves by the one exit it is written at (docs/auth.md → "Where a masked
+// value flows").  It groups like plain parentheses and changes nothing at run
+// time.
 ParenExpr:
-    '(' inner=Expression ')';
+    (exposed?='exposed')? '(' inner=Expression ')';
 
 LiteralExpr:
       {infer StringLit} value=STRING
@@ -3452,7 +3459,7 @@ PrimitiveConversion:
 // words are soft, so `label:` stays a named argument and a field may be
 // called `label`.
 ModelText:
-    {infer ModelText} kind=('label' | 'plural') '(' path+=NameRefIdent ('.' path+=MemberName)* ')';
+    {infer ModelText} kind=('label' | 'plural') '(' path+=Name ('.' path+=MemberName)* ')';
 
 NowExpr:
     {infer NowExpr} 'now' '(' ')';
@@ -3468,12 +3475,8 @@ IdRef:
 // The `permissions { ... }` block keeps the keyword form because the
 // surrounding `module { ... }` context disambiguates.
 NameRef:
-    name=NameRefIdent;
+    name=Name;
 
-NameRefIdent returns string:
-    ID | CommonSoftKeywords
-    // NameRefIdent-only (soft here but not in every value position):
-    | 'contains' | 'create' | 'destroy' | 'ignoring' | 'page';
 
 // ---------------------------------------------------------------------------
 // Terminals

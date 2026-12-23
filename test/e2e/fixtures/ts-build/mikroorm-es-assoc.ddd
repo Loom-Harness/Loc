@@ -4,7 +4,7 @@
 system Roster {
   subdomain Core {
     context Squads has handlers {
-      aggregate Player has crud { name: string }
+      aggregate Player is optimisticallyConcurrent, has crud { name: string }
       event Recruited { squad: Squad id, player: Player id }
       event Named { squad: Squad id, name: string }
       aggregate Squad persistedAs: eventLog {
