@@ -133,5 +133,15 @@
     "files": {
       "src/generator/elixir/liveview-emit.ts": "9b6241aaefd454f0c05bdfb5a24cef7b03569bb4f74a47657f2e36edc28c0953"
     }
+  },
+  {
+    "kind": "byte-identical",
+    "why": "import path only: joinReadFieldNames moved to src/ir/util/join-read.ts",
+    "reviewUntil": "2027-01-21",
+    "files": {
+      "src/generator/dotnet/query-projection-emit.ts": "c15ef576255b1d15cd9851bfe57c8dd742fcead5bfdc1974da0849fe7e6a4e7e",
+      "src/generator/java/emit/query-projection-reads.ts": "1c628c7dfcb078c1ebc7f29b90c7aedbd2e82916a25ff46f0db0ccb4fda5d5db",
+      "src/generator/python/query-projections-builder.ts": "ca3c859c76523632343f89dd6cf0090ca4a9e4b81307faac0b179aea78e9a5fc"
+    }
   }
 ]
