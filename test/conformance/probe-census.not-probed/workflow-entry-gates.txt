@@ -1,0 +1,2 @@
+d: requires on DELETE /api/drafts/{id} :: a gate is outside what the generator evaluates: currentUser.role == "agent" && label != "keep"
+d: requires on POST /api/workflows/drop_draft :: a gate is outside what the generator evaluates: currentUser.role == "agent" && label != "keep"
