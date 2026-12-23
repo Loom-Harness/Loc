@@ -565,6 +565,7 @@ contact: { city: root.contact.city }
 | A value computed from it (a `derived`, a projection column, a handler's answer) | served like any other value | refused (`loom.mask-flow`) unless it is written `exposed(…)` |
 | A copy in another field, an event, a `resource`, a port or a `send` | allowed | only into another `secret` field of an aggregate, an entity part or a value object; otherwise `exposed(…)` |
 | A read that filters by it | allowed | refused unless the predicate is written `exposed(…)`, since the answer tells whether a guess is right; a sort by it is always refused |
+| `unique (…)` over it | allowed | allowed: a create that is refused for a taken value answers a guess, the one place a secret does so without `exposed(…)` |
 | The lineage of a served `provenanced` field | refused | refused |
 | `inspect`, and so log lines and exception text | shown | `<redacted>` |
 
@@ -590,7 +591,7 @@ get inspect(): string { return "Invite(" + /* … */ "tokenHash: " + "<redacted>
 const holdingCriterion = (hash: string) => eq(schema.invites.tokenHash, hash);
 ```
 
-Accept a filter only where a guess is hopeless: the hash of a long random token, never a four-digit code. For a read by key, `exposed(…)` goes around the key's value: `Invite.findBy(tokenHash: exposed(hash))`. Each `exposed(…)` warns on every build (`loom.mask-exposed`). A served `derived` over a secret is refused where a masked one would be redacted, because no caller could ever see it; make it a `function` when only the model needs it.
+Accept a filter only where a guess is hopeless: the hash of a long random token, never a four-digit code. For the same reason, a short secret must not be `unique`. For a read by key, `exposed(…)` goes around the key's value: `Invite.findBy(tokenHash: exposed(hash))`. Each `exposed(…)` warns on every build (`loom.mask-exposed`). A served `derived` over a secret is refused where a masked one would be redacted, because no caller could ever see it; make it a `function` when only the model needs it.
 
 ### `unchecked` — a reference stored as given
 
