@@ -3,10 +3,8 @@
 
 import { describe, expect, it } from "vitest";
 import { validate } from "../../src/api/index.js";
-import { withPlurals } from "../_helpers/plurals.js";
 
-const model = (members: string) =>
-  withPlurals(`
+const model = (members: string) => `
 system S {
   user { id: string  tenantId: string  permissions: string[] }
   subdomain D {
@@ -24,7 +22,11 @@ system S {
   resource mail { for: Billing, kind: mailer, use: box }
   resource files { for: Billing, kind: objectStore, use: blobs }
   deployable d { platform: node, contexts: [Billing], dataSources: [st, mail, files], serves: A, port: 4000, auth: required, tenant: user.tenantId }
-}`);
+}
+language Domain {
+  term Org { plural: Orgs } term Account { plural: Accounts } term Order { plural: Orders }
+  term Line { plural: Lines } term Note { plural: Notes } term Echo { plural: Echos }
+}`;
 
 async function found(members: string, code: string): Promise<string[]> {
   const all = (await validate(model(members))).diagnostics;
@@ -79,8 +81,7 @@ describe("an entity part is built only by its aggregate, in every body", () => {
 });
 
 /** Two deployables, so \`orders\` is a typed client of the sibling's api. */
-const calling = (member: string) =>
-  withPlurals(`
+const calling = (member: string) => `
 system S {
   subdomain Orders { context Orders has handlers { aggregate Order has crud { code: string } } }
   subdomain Shipping { context Shipping has handlers {
@@ -95,7 +96,10 @@ system S {
   resource orders { for: Shipping, kind: api, use: OrdersApi }
   deployable ordersSvc { platform: node, contexts: [Orders], dataSources: [ordersState], serves: OrdersApi, port: 4000 }
   deployable shippingSvc { platform: node, contexts: [Shipping], dataSources: [shippingState, orders], serves: ShippingApi, port: 4001 }
-}`);
+}
+language Domain {
+  term Order { plural: Orders } term Shipment { plural: Shipments } term Keep { plural: Keeps }
+}`;
 
 const made = "orders.createOrder({ code: c }).code";
 
