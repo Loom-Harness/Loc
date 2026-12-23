@@ -4,7 +4,7 @@
 // those lines starts to compile.
 import { describe, expect, it } from "vitest";
 import { assertSettled, gatedAsync } from "~/platform/gate";
-import type { Actor, Created, Loaded, ReadOnlyRow, Removed } from "~/platform/row";
+import type { Actor, Loaded, New, ReadOnlyRow, Removed } from "~/platform/row";
 import { anonymousScope, principalScope, reactionScope } from "~/platform/store";
 
 class Order {
@@ -24,11 +24,11 @@ class Order {
 type Row = ReadOnlyRow<Order, "ship">;
 const store = {
   save: (row: Loaded<Row>) => row.code,
-  insert: (row: Created<Row>) => row.code,
+  insert: (row: New<Row>) => row.code,
   remove: (row: Removed<Row>) => row.code,
 };
 const loaded = new Order() as unknown as Loaded<Row>;
-const fresh = new Order() as unknown as Created<Row>;
+const fresh = new Order() as unknown as New<Row>;
 const removed = new Order() as unknown as Removed<Row>;
 
 describe("a marked row", () => {
