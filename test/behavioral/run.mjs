@@ -48,6 +48,7 @@ import { runBrowserBackplaneChecks } from "./browser-backplane.mjs";
 import { runRealtimeGateChecks } from "./realtime-gate.mjs";
 import { runRealtimeOrgChecks } from "./realtime-org.mjs";
 import { runDeadLetterChecks } from "./dead-letters.mjs";
+import { runClosedOrgChecks } from "./closed-org.mjs";
 import { runHistoryActorChecks } from "./history-actors.mjs";
 import { runConsumedFoldChecks } from "./consumed-fold.mjs";
 import { runDeliveryChecks } from "./delivery-relay.mjs";
@@ -707,6 +708,19 @@ if (runsCheck("dead-letters")) {
 if (runsCheck("history-actors")) {
   process.stdout.write("\n▶ history-actors\n");
   const checks = await runHistoryActorChecks();
+  for (const c of checks) {
+    process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
+    if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);
+  }
+  if (checks.length === 0 || checks.some((c) => !c.ok)) deliveryFailed = 1;
+}
+
+// The closed-org checks (closed-org.mjs): the switch header, the live stream and
+// the log line, counter and outbox row of a dropped delivery, which no
+// `test e2e` block can reach.
+if (runsCheck("closed-org")) {
+  process.stdout.write("\n▶ closed-org\n");
+  const checks = await runClosedOrgChecks();
   for (const c of checks) {
     process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
     if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);

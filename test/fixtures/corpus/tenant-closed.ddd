@@ -56,6 +56,7 @@ system TenantClosed {
         Org acme { id: "00000000-0000-4000-8000-0000000000a1", name: "Acme", isDeleted: false }
         Org globex { id: "00000000-0000-4000-8000-0000000000b2", name: "Globex", isDeleted: false }
         Org initech { id: "00000000-0000-4000-8000-0000000000c3", name: "Initech", isDeleted: false }
+        Org hooli { id: "00000000-0000-4000-8000-0000000000d4", name: "Hooli", isDeleted: false }
       }
 
       policy {
@@ -104,11 +105,11 @@ system TenantClosed {
   }
 
   test e2e "delivery drops a closed org's events" against d {
-    as { id: "ian", tenantId: "00000000-0000-4000-8000-0000000000c3", role: "admin" }
-    api.orgs.ping("00000000-0000-4000-8000-0000000000c3")
+    as { id: "hal", tenantId: "00000000-0000-4000-8000-0000000000d4", role: "admin" }
+    api.orgs.ping("00000000-0000-4000-8000-0000000000d4")
     settle
     expect(api.notices.all().total).toBe(1)
-    api.orgs.close("00000000-0000-4000-8000-0000000000c3")
+    api.orgs.close("00000000-0000-4000-8000-0000000000d4")
     settle
     as { id: "gil", tenantId: "00000000-0000-4000-8000-0000000000b2", role: "admin" }
     expect(api.notices.all().total).toBe(1)

@@ -1332,18 +1332,18 @@ function renderSystemPrincipal(
     " *  caller's membership role IN `x` (null when they are no member there).",
     " *  `fn` receives the frame's principal.  The entry writes one structured",
     " *  `org-override` log line (provider, value, site, `causedBy`) and says whether",
-    " *  the frame had an org before (`fromOrgless` false: it replaced one).",
     ...(closable
       ? [
-          " *  A closed org is not entered (403), read through `handle`, the body's",
-          " *  transaction. */",
+          " *  the frame had an org before (`fromOrgless` false: it replaced one).",
+          " *  A closed org is not entered (403). */",
         ]
-      : [" */"]),
+      : [" *  the frame had an org before (`fromOrgless` false: it replaced one). */"]),
     "export async function runInOrg<T>(",
     "  org: unknown,",
     "  entry: { site: string },",
     "  fn: (currentUser: User) => Promise<T>,",
-    ...(closable ? ["  handle?: unknown,"] : []),
+    "  /** The body's transaction: the entry's own reads run in it. */",
+    "  handle?: unknown,",
     "): Promise<T> {",
     "  const target = String(org);",
     ...(closable
@@ -1368,7 +1368,7 @@ function renderSystemPrincipal(
           principals.list.length > 0
             ? `    if (orgRoleLookup !== null && !Object.hasOwn(SERVICE_PRINCIPALS, String(user.${idField}))) {`
             : "    if (orgRoleLookup !== null) {",
-          `      (next as { role?: string | null }).role = await orgRoleLookup(String(user.${idField}), target);`,
+          `      (next as { role?: string | null }).role = await orgRoleLookup(String(user.${idField}), target, handle);`,
           ...(grants?.source === "membership"
             ? ["      applyRolePermissions(next, (next as { role?: string | null }).role ?? null);"]
             : []),

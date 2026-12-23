@@ -1959,21 +1959,24 @@ export function generateTypeScriptForContexts(
       }
     }
   };
+  // A store module, and the vocabulary it is opened with once per project.
+  const writeStore = (path: string, text: string): void => {
+    out.set(path, text);
+    if (!out.has(NODE_FILES.store)) out.set(NODE_FILES.store, kitFile("node", NODE_FILES.store));
+  };
   // The callee's key store, beside the app shell that mounts it.
   if (keepsKeys) {
     out.set(NODE_FILES.idempotency, renderIdempotencyModule());
-    out.set(
+    writeStore(
       NODE_FILES.idempotencyStore,
       renderIdempotencyStore(usingMikro ? "mikroorm" : "drizzle", systemTables),
     );
-    out.set(NODE_FILES.store, kitFile("node", NODE_FILES.store));
   }
   if (closable && system) {
-    out.set(
+    writeStore(
       NODE_FILES.closedOrgStore,
       renderClosedOrgStore(system.sys, closable, usingMikro ? "mikroorm" : "drizzle"),
     );
-    out.set(NODE_FILES.store, kitFile("node", NODE_FILES.store));
     out.set(NODE_FILES.closedOrgDelivery, renderClosedOrgDelivery(system.sys));
   }
   const place = (

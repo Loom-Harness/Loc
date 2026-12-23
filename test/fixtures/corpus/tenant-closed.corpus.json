@@ -1,7 +1,13 @@
 {
-  "title": "Closing an org: a soft-deleted registry row answers 403 for every entry into the org, and delivery drops its events",
+  "title": "Closing an org: a `softDeletable` registry's soft-deleted row answers 403 for every entry into the org, and delivery drops the events still in flight",
   "doc": "tenancy",
   "backends": [
     "node"
+  ],
+  "frozenRefused": [
+    "dotnet",
+    "java",
+    "python",
+    "vanilla"
   ]
 }
