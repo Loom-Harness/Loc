@@ -24,6 +24,11 @@ import { freePort } from "./support/ports.js";
 const ENABLED = process.env.LOOM_CHANNELS_E2E_TENANT === "1";
 
 const FIXTURE = `
+language Domain {
+  term Org { plural: Orgs }
+  term Order { plural: Orders }
+  term Shipment { plural: Shipments }
+}
 system Acme {
   user { id: string  tenantId: string }
 
@@ -86,19 +91,12 @@ const MQ_NAME = `loom-channels-tn-mq`;
 const sh = (cmd: string, cwd?: string): string =>
   execSync(cmd, { cwd, stdio: ["ignore", "pipe", "pipe"], timeout: 420_000 }).toString();
 
-/** One-row-one-column `psql` against a per-deployable database, whichever way
- *  Postgres was provided: the suite's own docker sidecar locally, or the
- *  `services:` container CI points at with `LOOM_CHANNELS_PG_URL`.  Used to read
- *  the producer's outbox directly — the relay's bookkeeping has no HTTP
- *  surface, and asserting it is the difference between "the event arrived" and
- *  "the event arrived THROUGH the outbox, exactly once". */
+/** One-row-one-column `psql` against a per-deployable database, inside this
+ *  suite's own Postgres sidecar.  `LOOM_CHANNELS_PG_URL` names a different
+ *  server (the CI job's `services:` Postgres), which holds none of these rows. */
 function psqlScalar(db: string, sql: string): string {
-  const override = process.env.LOOM_CHANNELS_PG_URL;
   const q = sql.replace(/"/g, '\\"');
-  const cmd = override
-    ? `psql "${override.replace(/\/[^/]*$/, "")}/${db}" -tAc "${q}"`
-    : `docker exec ${PG_NAME} psql -U postgres -d ${db} -tAc "${q}"`;
-  return sh(cmd).trim();
+  return sh(`docker exec ${PG_NAME} psql -U postgres -d ${db} -tAc "${q}"`).trim();
 }
 
 async function waitFor(probe: () => Promise<boolean>, ms: number, label: string): Promise<void> {
