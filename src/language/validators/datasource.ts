@@ -19,6 +19,7 @@ import {
   supportsSurfaceKind,
 } from "../../util/source-types.js";
 import { type Api, isApi, isStorage, type Resource, type Storage } from "../generated/ast.js";
+import { VALUE_MENUS } from "./value-menus.js";
 
 // Kind↔storage-type and knob↔storage-type compatibility is sourced from
 // the platform-internal sourceType registry (`src/util/source-types.ts`),
@@ -48,7 +49,10 @@ export function checkStorageType(storage: Storage, accept: ValidationAcceptor): 
  *  against the dataSource node itself; mismatch on a referenced
  *  storage points at the `use:` property so the squiggle is local. */
 export function checkDataSource(ds: Resource, accept: ValidationAcceptor): void {
-  const kind = ds.kind;
+  // An unknown kind is reported once, by `checkValueMenus`.
+  const kind = VALUE_MENUS.Resource.kind.values.includes(ds.kind ?? "")
+    ? (ds.kind as DataSourceKind)
+    : undefined;
   // `use:` binds either a physical `storage` or an in-system `api`
   // (M-T4.8).  NARROW it — the old `as Storage` cast silently mistyped an
   // api target as a storage, so every `storage.type` read below would have

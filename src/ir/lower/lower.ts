@@ -117,6 +117,7 @@ import { buildModelTextIndex } from "../../language/model-text.js";
 import { isSettleLine, isSettleMatch } from "../../language/settle-line.js";
 import { stdFunctions } from "../../language/stdlib.js";
 import { declaredTenancies, tenancyJoin } from "../../language/tenancy-scope.js";
+import { menuValue } from "../../language/validators/value-menus.js";
 import { descriptorFor } from "../../platform/metadata.js";
 import { builtinAggregate } from "../../util/builtin-aggregates.js";
 import { CAPABILITIES_TAG } from "../../util/capability-tag.js";
@@ -987,7 +988,8 @@ function lowerSystem(
       }),
     );
   const dataSources = members
-    .filter((m): m is Resource => m.$type === "Resource")
+    // A resource of an unknown kind is already an error; it binds nothing.
+    .filter((m): m is Resource => m.$type === "Resource" && menuValue(m, "kind") !== undefined)
     .map((d): DataSourceIR => {
       // `use:` binds a physical `storage` OR an in-system `api` (M-T4.8).
       // Discriminate here rather than writing the ref name into
@@ -1000,14 +1002,14 @@ function lowerSystem(
         name: d.name,
         origin: originFor(d),
         contextName: d.context?.ref?.name ?? "",
-        kind: d.kind as DataSourceKind,
+        kind: menuValue(d, "kind") as DataSourceKind,
         storageName: apiTarget ? "" : (useRef?.name ?? ""),
         ...(apiTarget ? { apiName: apiTarget.name } : {}),
         ...(d.schema ? { schema: d.schema } : {}),
         ...(d.tablePrefix ? { tablePrefix: d.tablePrefix } : {}),
         ...(d.keyPrefix ? { keyPrefix: d.keyPrefix } : {}),
         ...(d.ttl ? { ttl: Math.max(1, Math.round(parseDurationMs(d.ttl) / 1000)) } : {}),
-        ...(d.isolationLevel
+        ...(menuValue(d, "isolationLevel")
           ? {
               isolationLevel: d.isolationLevel as DataSourceIR["isolationLevel"],
             }
@@ -1017,14 +1019,14 @@ function lowerSystem(
           ? {}
           : {
               shapes: Object.fromEntries(
-                d.shapes.map((e) => [e.aggregate, e.shape]),
+                d.shapes.flatMap((e) => (menuValue(e, "shape") ? [[e.aggregate, e.shape]] : [])),
               ) as NonNullable<DataSourceIR["shapes"]>,
             }),
         ...(d.layouts.length === 0
           ? {}
           : {
               inheritanceLayouts: Object.fromEntries(
-                d.layouts.map((e) => [e.aggregate, e.layout]),
+                d.layouts.flatMap((e) => (menuValue(e, "layout") ? [[e.aggregate, e.layout]] : [])),
               ) as NonNullable<DataSourceIR["inheritanceLayouts"]>,
             }),
         manualIndexes: d.indexes.map((spec) => ({
@@ -1735,9 +1737,9 @@ function lowerChannel(c: Channel): ChannelIR {
   return {
     name: c.name,
     carries: c.carries.map((r) => r.$refText).filter((n) => n.length > 0),
-    delivery: (c.delivery as ChannelIR["delivery"]) ?? "broadcast",
+    delivery: (menuValue(c, "delivery") as ChannelIR["delivery"]) ?? "broadcast",
     // Required (`loom.channel-retention-missing` stops the pipeline without it).
-    retention: c.retention as ChannelIR["retention"],
+    retention: menuValue(c, "retention") as ChannelIR["retention"],
     ...(c.key ? { key: c.key } : {}),
   };
 }
@@ -2056,7 +2058,7 @@ function lowerAggregate(
     savePreconditions,
     ...(observers.length > 0 ? { observers } : {}),
     capabilities,
-    persistedAs: agg.persistedAs as "state" | "eventLog" | undefined,
+    persistedAs: menuValue(agg, "persistedAs") as "state" | "eventLog" | undefined,
     savingShape: layout.shape as import("../types/loom-ir.js").SavingShape | undefined,
     appliers,
     isAbstract: agg.isAbstract,
