@@ -157,18 +157,24 @@ function irUtilReachedFromEmitters(): string[] {
   return [...reached];
 }
 
+/** The sources as the reader scan sees them.  Comments are dropped: a field
+ *  named only in prose is not read.  So is a diagnostic code, which names a
+ *  refusal and no IR field: `"loom.generic-position"` is not an access of
+ *  `generic`.  Every other string stays. */
+function withoutProse(sources: readonly string[]): string {
+  return sources
+    .map((s) => s.replace(/\/\*[\s\S]*?\*\/|(^|[^:"'`])\/\/.*$/gm, "$1"))
+    .join("\n")
+    .replace(/"loom\.[a-z0-9.#-]*"/g, '""');
+}
+
 /** A field is "read downstream" when any emitting-root file mentions it as a
  *  member access (`x.f`, `x?.f`) or as an object key / destructured binding
  *  (`f:`, `f,`, `f}`).  Deliberately generous — a false NEGATIVE here would
  *  hide a real inert surface, while a false positive only shortens the list. */
 function downstreamReaders(): (field: string) => boolean {
-  // Comments are dropped: a field named only in prose is not read.  So is a
-  // diagnostic code: `"loom.generic-position"` is not an access of `generic`.
   const read = (files: string[]): string =>
-    files
-      .map((f) => fs.readFileSync(f, "utf8").replace(/\/\*[\s\S]*?\*\/|(^|[^:"'`])\/\/.*$/gm, "$1"))
-      .join("\n")
-      .replace(/"loom\.[a-z0-9.#-]*"/g, '""');
+    withoutProse(files.map((f) => fs.readFileSync(f, "utf8")));
   const emitters = read(EMITTING_ROOTS.flatMap(tsFilesUnder));
   // In an `ir/util` helper an object key is usually a WRITE (it builds IR), so
   // only a member access counts there.
@@ -199,6 +205,15 @@ describe("inert-IR-field census (M-T5.9 (a) denominator)", () => {
     // left here after the field was deleted is a stale row, not a finding.
     const stale = NO_DOWNSTREAM_READER.filter((f) => !fields.has(f));
     expect(stale, "baseline names a field the IR types no longer declare:").toEqual([]);
+  });
+
+  it("drops a diagnostic code and keeps a field named in any other string", () => {
+    const seen = withoutProse([
+      'refused("loom.generic-position"); emit(`${n.generic}`, "x.loadPlan");',
+    ]);
+    expect(seen).not.toContain("generic-position");
+    expect(seen).toContain("n.generic");
+    expect(seen).toContain('"x.loadPlan"');
   });
 
   it("no IR field silently reaches no target", () => {
