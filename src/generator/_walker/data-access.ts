@@ -308,5 +308,8 @@ export function renderRouteLink(
       return v === undefined ? [] : [`${JSON.stringify(p.wire)}: String(${v})`];
     });
   const search = query.length > 0 ? `?\${new URLSearchParams({ ${query.join(", ")} })}` : "";
-  return `\`\${API_BASE_URL}${path}${search}\``;
+  const url = `\`\${API_BASE_URL}${path}${search}\``;
+  if (!op.tenantLink) return url;
+  addImport("../lib/tenant", "tenantHref");
+  return `tenantHref(${url})`;
 }
