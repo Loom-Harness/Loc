@@ -46,3 +46,8 @@ language Domain {
   term PurchaseNote { plural: PurchaseNotes }
   term Memo { plural: Memos }
 }
+
+language Domain {
+  term RankBoard { plural: RankBoards }
+  term RankLog { plural: RankLogs }
+}

@@ -20,3 +20,7 @@ system ShopFill {
     port: 4000
   }
 }
+
+language Domain {
+  term Order { plural: Orders }
+}

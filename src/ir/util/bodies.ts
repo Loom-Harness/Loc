@@ -845,3 +845,11 @@ export function eachBody(model: LoomModel, except: BodyExclusions, emit: Emit): 
 export function eachContextBody(ctx: BoundedContextIR, except: BodyExclusions, emit: Emit): void {
   allContextBodies(ctx, asked(except, emit));
 }
+
+/** The declaration a diagnostic names for a body: the workflow that holds it,
+ *  else the declaring handler, operation or other member. */
+export function entryName(b: Body): string {
+  if (b.workflow) return b.workflow.name;
+  const decl = b.decl as { name?: unknown };
+  return typeof decl.name === "string" ? decl.name : b.source;
+}
