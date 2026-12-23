@@ -170,3 +170,10 @@ system FailStatement {
     expect(api.accounts.getById(b)).toThrow(404)
   }
 }
+
+language Domain {
+  term Account { plural: Accounts }
+  term Entry { plural: Entries }
+  term Move { plural: Moves }
+  term Audit { plural: Audits }
+}
