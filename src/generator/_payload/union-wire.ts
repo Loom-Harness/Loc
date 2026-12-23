@@ -153,6 +153,9 @@ export type UnionMoneyKey =
       optional: boolean;
       voName: string;
       fields: { name: string; money?: UnionMoneyKey }[];
+      /** The value object has `internal` / `secret` fields: a copy of it takes
+       *  its readable members only. */
+      redacts?: true;
     };
 
 const isMoneyType = (t: TypeIR): boolean => scalarCodecOf(t)?.wire.form === "fixed-scale-decimal";
@@ -176,12 +179,13 @@ function moneyKeyFor(
   const vo = findValueObjectInScope(ctx, inner.name);
   if (!vo) return undefined;
   const next = new Set([...seen, vo.name]);
-  const fields = vo.fields.map((f) => ({
+  const fields = forApiRead(vo.fields).map((f) => ({
     name: f.name,
     money: moneyKeyFor(f.name, f.type, false, ctx, next),
   }));
   if (!fields.some((f) => f.money)) return undefined;
-  return { kind: "vo", key, optional: opt, voName: vo.name, fields };
+  const redacts = fields.length < vo.fields.length ? { redacts: true as const } : {};
+  return { kind: "vo", key, optional: opt, voName: vo.name, fields, ...redacts };
 }
 
 /** Which success variants of `variants` carry `money` or instants that the
