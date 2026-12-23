@@ -1,5 +1,6 @@
 import { AstUtils, UriUtils } from "langium";
 import type { Deployable, Ui } from "../../language/generated/ast.js";
+import { menuValue } from "../../language/validators/value-menus.js";
 import { defaultsFor } from "../../platform/adapter-metadata.js";
 import { descriptorFor } from "../../platform/metadata.js";
 import { frameworkFacts } from "../../platform/target-facts.js";
@@ -51,8 +52,8 @@ export function lowerDeployable(d: Deployable): DeployableIR {
   const boundUi = d.uiSugar?.ref?.ref ?? d.uiCompose?.ref?.ref;
   const facts = descriptorFor(platform).facts;
   const uiFramework =
-    boundUi?.framework ??
-    firstHostedUi?.framework ??
+    (boundUi && menuValue(boundUi, "framework")) ??
+    (firstHostedUi && menuValue(firstHostedUi, "framework")) ??
     (uiName ? facts.defaultUiFramework : undefined);
   // `design:` is carried as written: a deployable that renders a ui states its
   // pack (`loom.design-required`), and a platform that renders none carries
