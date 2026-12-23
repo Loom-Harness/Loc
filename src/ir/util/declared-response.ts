@@ -7,7 +7,7 @@
 // rows a serializer walks.  This is the one place that finds the record, so the
 // five emitters cannot disagree.
 
-import { maskedReadPredicates } from "../enrich/mask-taint.js";
+import { maskedReadPredicates } from "../enrich/mask-members.js";
 import type { AggregateIR, EntityPartIR, PayloadIR, TypeIR } from "../types/loom-ir.js";
 
 /** The declared `<Agg>Response` (or `<Part>Response`) record a response

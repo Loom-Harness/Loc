@@ -27,7 +27,7 @@
 // A value that leaves with no principal (a log line, an exception's text) is
 // the inspect sink, decided per field by `fieldRedactedInInspect`.
 
-import { carriesFieldMask, functionMask, maskedReadPredicates } from "../enrich/mask-taint.js";
+import { carriesFieldMask, functionMask, maskedReadPredicates } from "../enrich/mask-members.js";
 import type {
   AggregateIR,
   EntityPartIR,

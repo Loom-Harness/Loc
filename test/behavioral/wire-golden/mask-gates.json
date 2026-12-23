@@ -1,0 +1,308 @@
+{
+  "case": "mask-gates",
+  "oracle": "node",
+  "entries": [
+    {
+      "seq": 0,
+      "method": "POST",
+      "path": "/api/emps",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 1,
+      "method": "POST",
+      "path": "/api/desks",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 2,
+      "method": "POST",
+      "path": "/api/emps/{id}/raise",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 3,
+      "method": "GET",
+      "path": "/api/emps/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "name": "Ada",
+        "pay": 200,
+        "rowVersion": 2
+      }
+    },
+    {
+      "seq": 4,
+      "method": "GET",
+      "path": "/api/any-over?over=150",
+      "status": 200,
+      "body": true
+    },
+    {
+      "seq": 5,
+      "method": "GET",
+      "path": "/api/desks-over?over=150",
+      "status": 200,
+      "body": [
+        {
+          "holder": "<uuid>",
+          "id": "<volatile:key>",
+          "room": "A1",
+          "rowVersion": 1
+        }
+      ]
+    },
+    {
+      "seq": 6,
+      "method": "POST",
+      "path": "/api/emps/{id}/raise",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/emps/{id}/raise",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 7,
+      "method": "POST",
+      "path": "/api/workflows/adjust",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/workflows/adjust",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 8,
+      "method": "GET",
+      "path": "/api/any-over?over=150",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/any-over",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 9,
+      "method": "GET",
+      "path": "/api/any-over?over=900",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/any-over",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 10,
+      "method": "GET",
+      "path": "/api/desks-over?over=150",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/desks-over",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 11,
+      "method": "GET",
+      "path": "/api/emps/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "name": "Ada",
+        "pay": 200,
+        "rowVersion": 2
+      }
+    },
+    {
+      "seq": 12,
+      "method": "POST",
+      "path": "/api/workflows/adjust",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 13,
+      "method": "GET",
+      "path": "/api/emps/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "name": "Ada",
+        "pay": 300,
+        "rowVersion": 3
+      }
+    },
+    {
+      "seq": 14,
+      "method": "POST",
+      "path": "/api/emps/{id}/reset",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 15,
+      "method": "GET",
+      "path": "/api/emps/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "name": "Ada",
+        "pay": 0,
+        "rowVersion": 4
+      }
+    },
+    {
+      "seq": 16,
+      "method": "PATCH",
+      "path": "/api/emps",
+      "status": 405,
+      "body": {
+        "code": "problem.method-not-allowed",
+        "detail": "method PATCH is not supported for /api/emps",
+        "instance": "/api/emps",
+        "status": 405,
+        "title": "Method Not Allowed",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 17,
+      "method": "GET",
+      "path": "/__loom_no_such_path",
+      "status": 404,
+      "body": {
+        "code": "problem.no-route",
+        "detail": "no route for GET /__loom_no_such_path",
+        "instance": "/__loom_no_such_path",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 18,
+      "method": "POST",
+      "path": "/api/emps",
+      "status": 400,
+      "body": {
+        "code": "problem.malformed-body",
+        "detail": "Malformed JSON in request body",
+        "instance": "/api/emps",
+        "status": 400,
+        "title": "Bad Request",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 19,
+      "method": "GET",
+      "path": "/api/auth/me",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "role": "admin"
+      }
+    },
+    {
+      "seq": 20,
+      "method": "POST",
+      "path": "/api/emps/{id}/reset",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Emp {id} not found",
+        "instance": "/api/emps/{id}/reset",
+        "params": {
+          "type": "Staff.Emp"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 21,
+      "method": "POST",
+      "path": "/api/emps/{id}/reset",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Emp {id} not found",
+        "instance": "/api/emps/{id}/reset",
+        "params": {
+          "type": "Staff.Emp"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 22,
+      "method": "POST",
+      "path": "/api/emps/{id}/reset",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Emp {id} not found",
+        "instance": "/api/emps/{id}/reset",
+        "params": {
+          "type": "Staff.Emp"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 23,
+      "method": "POST",
+      "path": "/api/emps/{id}/raise",
+      "status": 422,
+      "body": {
+        "code": "problem.field-invalid",
+        "detail": "One or more fields are invalid.",
+        "errors": [
+          {
+            "code": "field.missing",
+            "message": "to is required",
+            "pointer": "/to"
+          }
+        ],
+        "instance": "/api/emps/{id}/raise",
+        "status": 422,
+        "title": "Validation failed",
+        "type": "about:blank"
+      }
+    }
+  ]
+}

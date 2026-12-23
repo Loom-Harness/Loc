@@ -4,7 +4,7 @@
 //
 // It lives apart from `walker-model.ts` because it reads each aggregate's
 // declared response through `contractResponsesFor`, which taints masked fields
-// with the mask analysis (`ir/enrich/mask-taint.ts`).  A contract-built
+// with the mask analysis (`ir/enrich/mask-members.ts`).  A contract-built
 // frontend imports `walker-model.ts` and never this module, so its generator
 // reaches no build pass (`test/system/frontend-contract-layering.test.ts`).
 // This is the only place under `_walker/` that reads a bounded context

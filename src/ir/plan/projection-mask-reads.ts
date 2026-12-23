@@ -11,7 +11,7 @@
 //   - a capability filter of a source: which rows come back tells what it
 //     compared.
 
-import { allMaskPredicates, maskedMembersRead } from "../enrich/mask-taint.js";
+import { allMaskPredicates, maskedMembersRead } from "../enrich/mask-members.js";
 import type { BoundedContextIR, ExprIR, ProjectionIR } from "../types/loom-ir.js";
 import { aggregateArg } from "../types/projection.js";
 import { projectionSourceContext } from "../util/projection-source.js";

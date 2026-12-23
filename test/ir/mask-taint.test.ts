@@ -1,13 +1,10 @@
-// The visibility taint of a `mask unless` field (`src/ir/enrich/mask-taint.ts`):
+// The visibility taint of a `mask unless` field (`src/ir/enrich/mask-members.ts`):
 // every sink a masked value flows to inherits the mask or is refused.
 
 import { describe, expect, it } from "vitest";
 import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
-import {
-  applyMaskWriteGates,
-  carriesFieldMask,
-  maskedReadPredicates,
-} from "../../src/ir/enrich/mask-taint.js";
+import { applyMaskWriteGates } from "../../src/ir/enrich/mask-gates.js";
+import { carriesFieldMask, maskedReadPredicates } from "../../src/ir/enrich/mask-members.js";
 import { lowerModel } from "../../src/ir/lower/lower.js";
 import type { ExprIR } from "../../src/ir/types/loom-ir.js";
 import { historyDiffFields } from "../../src/ir/util/audit-history.js";

@@ -21,6 +21,7 @@
 // compile until it says how a label passes through it.
 
 import type {
+  ApplyIR,
   DomainServiceOperationIR,
   ExprIR,
   FunctionIR,
@@ -164,6 +165,9 @@ interface Frame {
   sinks?: MaskSinks;
   /** The called body being read; undefined in the asked one. */
   at?: string;
+  /** Set where the label asked for is what the caller sent, which `exposed(…)`
+   *  says nothing about: it accepts that a value is read. */
+  callerSent?: true;
   /** Told of a labelled argument an entered rule names in its `params`. */
   echo?: (carried: Label) => void;
 }
@@ -546,7 +550,7 @@ function flowOf(e: ExprIR, f: Frame): Flow {
       return plus(either(flowOf(e.left, f), flowOf(e.fallback, f)), whole(flowOf(e.left, f)));
     case "paren": {
       const inner = flowOf(e.inner, f);
-      if (!e.exposed) return inner;
+      if (!e.exposed || f.callerSent) return inner;
       f.sinks?.accept(e, union(whole(inner), contentTaken(e.inner, f)));
       return CLEAN;
     }
@@ -963,4 +967,67 @@ export function followStores(
   if ("expr" in body) return whole(flowOf(body.expr, f));
   const after = afterWorkflow(body.workflow, f);
   return body.answers ? whole(flowOf(body.answers, after)) : NONE;
+}
+
+// ── What the caller sent ─────────────────────────────────────────────────────
+
+/** A field of an entity. */
+export interface FieldRef {
+  owner: string;
+  field: string;
+}
+
+/** The label of a value the caller sent. */
+const SENT: Label = new Map([["caller", { kind: "literal", lit: "bool", value: "true" }]]);
+
+/** The fields of the row that `op`, of `owner`, writes something its caller
+ *  sent into, in the order it reaches them.  An event `appliers` fold carries
+ *  the value on to the state the fold writes. */
+export function callerWrites(
+  op: OperationIR,
+  owner: string,
+  appliers: readonly ApplyIR[],
+  names: Pick<BodyScope, "functionOf" | "operationOf" | "partOf">,
+): FieldRef[] {
+  const written: FieldRef[] = [];
+  const raised = new Map<string, Map<string, Flow>>();
+  const key = (o: string | undefined, field: string): string => partMemberKey(o ?? owner, field);
+  const scope: BodyScope = {
+    ...names,
+    // A field written earlier in the body answers what was written.
+    memberLabel: (o, member) =>
+      written.some((w) => key(w.owner, w.field) === key(o, member)) ? SENT : NONE,
+    serviceOf: () => undefined,
+    valueObjectOf: () => undefined,
+    workflowFunctionOf: () => undefined,
+    contentOf: () => NONE,
+    isError: () => false,
+  };
+  const f: Frame = {
+    scope,
+    body: scope,
+    owner,
+    locals: new Map(op.params.map((p) => [p.name, { own: SENT }] as const)),
+    entered: new Set([`${owner}.${op.name}()`]),
+    decidedBy: NONE,
+    parts: new Map(),
+    callerSent: true,
+    sinks: {
+      accept: () => {},
+      store(s) {
+        if (s.field === undefined) return;
+        if (s.exit === "field") written.push({ owner: s.owner, field: s.field });
+        if (s.exit !== "event") return;
+        const fields = raised.get(s.owner) ?? new Map<string, Flow>();
+        raised.set(s.owner, fields.set(s.field, { own: SENT }));
+      },
+    },
+  };
+  blockFlow(op.statements, f);
+  for (const a of appliers) {
+    const fields = raised.get(a.event);
+    if (fields)
+      blockFlow(a.statements, { ...f, locals: new Map([[a.param, { own: NONE, fields }]]) });
+  }
+  return written;
 }

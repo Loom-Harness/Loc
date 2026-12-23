@@ -27,7 +27,7 @@ import {
 } from "../../../util/post-freeze-constructs.js";
 import { QUEUE_STATS_VERB } from "../../../util/queue-stats.js";
 import { builtinNamesIn, withBuiltinsWhereLive } from "../../enrich/builtin-hosting.js";
-import { carriesFieldMask } from "../../enrich/mask-taint.js";
+import { carriesFieldMask } from "../../enrich/mask-members.js";
 import { switchLeavesHomeOrg } from "../../plan/access-record.js";
 import { operationCrossOrgEmits } from "../../plan/cross-org-emit.js";
 import {

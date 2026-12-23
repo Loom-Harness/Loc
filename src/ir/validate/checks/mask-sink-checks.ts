@@ -19,7 +19,8 @@
 //     is not an oracle (the caller who cannot read it is refused first).
 
 import { diagMessage } from "../../../diagnostics/messages.js";
-import { carriesFieldMask, conjoins } from "../../enrich/mask-taint.js";
+import { conjoins } from "../../enrich/mask-gates.js";
+import { carriesFieldMask } from "../../enrich/mask-members.js";
 import { maskedAnswers } from "../../plan/mask-answers.js";
 import {
   brokerAccepted,

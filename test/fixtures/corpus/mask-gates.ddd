@@ -1,0 +1,89 @@
+// A masked field's gate follows the value, not the place it is written in
+// (docs/auth.md → "Where a masked value flows"): a caller the mask refuses may
+// not change the field through an operation that hands the value on, and may
+// not find it out by asking a service or another aggregate's rows about it.
+// The deployable platform is substituted per leg.
+system MaskGates {
+  roles { hr staff }
+  user { id: string  role: string }
+
+  subdomain People {
+    context Staff has handlers {
+      aggregate Emp has crud {
+        name: string
+        pay: int mask unless currentUser.role == hr
+        private operation settle(to: int) { pay := to }
+        operation raise(to: int) { settle(to) }
+        operation reset() { settle(0) }
+      }
+      aggregate Desk has crud {
+        room: string
+        holder: Emp id
+      }
+      criterion Paid(over: int) of Emp = this.pay > over
+      criterion Taken(over: int) of Desk = exists Emp as e where e.id == this.holder && e.pay > over
+      domainService Payroll {
+        operation anyOver(over: int): bool { return Emp.find(Paid(over)) != null }
+      }
+      queryHandler AnyOver(over: int): bool { return Payroll.anyOver(over) }
+      queryHandler DesksOver(over: int): Desk[] {
+        let desks = Desk.all(Taken(over))
+        return desks
+      }
+      workflow Adjust {
+        create(emp: Emp id, to: int) {
+          let e = Emp.get(emp)
+          e.raise(to)
+        }
+      }
+    }
+  }
+
+  api PeopleApi has routes(of: People) {
+    route GET "/any-over" -> Staff.AnyOver
+    route GET "/desks-over" -> Staff.DesksOver
+  }
+  storage primary { type: postgres }
+  resource staffState { for: Staff, kind: state, use: primary }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Staff]
+    dataSources: [staffState]
+    serves: PeopleApi
+    port: 4000
+    auth: required
+  }
+
+  test e2e "a caller the mask refuses neither changes the field nor learns it" against d {
+    as { id: "h", role: "hr" }
+    let e = api.emps.create({ name: "Ada", pay: 100 })
+    api.desks.create({ room: "A1", holder: e.id })
+    api.emps.raise(e, { to: 200 })
+    expect(api.emps.getById(e).pay).toBe(200)
+    expect(api.staff.anyOver(150)).toBe(true)
+    expect(api.staff.desksOver(150).first().room).toBe("A1")
+
+    as { id: "s", role: "staff" }
+    expect(api.emps.raise(e, { to: 1 })).toThrow(403)
+    expect(api.adjust.run({ emp: e.id, to: 1 })).toThrow(403)
+    expect(api.staff.anyOver(150)).toThrow(403)
+    expect(api.staff.anyOver(900)).toThrow(403)
+    expect(api.staff.desksOver(150)).toThrow(403)
+
+    as { id: "h", role: "hr" }
+    expect(api.emps.getById(e).pay).toBe(200)
+    api.adjust.run({ emp: e.id, to: 300 })
+    expect(api.emps.getById(e).pay).toBe(300)
+
+    // A constant is the author's write, not the caller's.
+    as { id: "s", role: "staff" }
+    api.emps.reset(e)
+    as { id: "h", role: "hr" }
+    expect(api.emps.getById(e).pay).toBe(0)
+  }
+}
+
+language Domain {
+  term Emp { plural: Emps }
+  term Desk { plural: Desks }
+}
