@@ -73,6 +73,30 @@ describe("runtime kit census", () => {
     expect(files.has("d/platform/route.ts")).toBe(false);
   });
 
+  it("the kit is checked against the versions a generated project installs", () => {
+    const { devDependencies } = JSON.parse(
+      readFileSync(join(root, "../../package.json"), "utf8"),
+    ) as { devDependencies: Record<string, string> };
+    const generated: Record<string, string | undefined> = {
+      ...BACKEND_PINS.dependencies,
+      // Only a project with a cron timer gets it, so the emitter names the version.
+      "cron-parser": /"cron-parser": "([^"]+)"/.exec(
+        readFileSync(join(root, "../../src/platform/hono/shared/emit.ts"), "utf8"),
+      )?.[1],
+    };
+    const imported = new Set(
+      files
+        .flatMap((f) => [...readFileSync(join(root, f), "utf8").matchAll(/ from "([^".~][^"]*)"/g)])
+        .map(([, spec]) => /^(@[^/]+\/)?[^/]+/.exec(spec!)![0])
+        .filter((name) => !name.startsWith("node:")),
+    );
+    expect(imported).toContain("@hono/zod-openapi");
+    for (const name of imported) {
+      expect(generated[name], `${name} in a generated project`).toBeDefined();
+      expect(devDependencies[name], `${name} in package.json`).toBe(generated[name]);
+    }
+  });
+
   it("the kit's metrics and span attributes spell what the neutral catalogs pin", () => {
     const metrics = readFileSync(join(root, "platform/obs/metrics.ts"), "utf8");
     for (const m of Object.values(Metrics)) {
