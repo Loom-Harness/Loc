@@ -35,6 +35,7 @@ import { variantTag } from "../../stdlib/unions.js";
 import type { EffectIR } from "../../types/effect-ir.js";
 import type { BoundedContextIR, EnrichedLoomModel, WorkflowStmtIR } from "../../types/loom-ir.js";
 import type { OriginRef } from "../../types/origin.js";
+import { eachContextBody, entryName } from "../../util/bodies.js";
 import { type EffectBodyIR, isGuardedCall } from "../../util/effects.js";
 import { entryResult } from "../../util/entry-result.js";
 import { walkWorkflowStmtsDeep } from "../../util/walk.js";
@@ -164,22 +165,25 @@ export function checkGuardedCallResults(
 export function boundMutatingCalls(
   ctx: BoundedContextIR,
 ): { where: string; st: GuardedCall & { result: NonNullable<GuardedCall["result"]> } }[] {
-  const bodies: { where: string; stmts: readonly WorkflowStmtIR[] }[] = [
-    ...ctx.workflows.flatMap((wf) =>
-      [...wf.creates, ...(wf.subscriptions ?? [])].map((b) => ({
-        where: `workflow '${wf.name}'`,
-        stmts: b.statements,
-      })),
-    ),
-    ...(ctx.commandHandlers ?? []).map((h) => ({
-      where: `commandHandler '${h.name}'`,
-      stmts: h.statements,
-    })),
-    ...(ctx.queryHandlers ?? []).map((h) => ({
-      where: `queryHandler '${h.name}'`,
-      stmts: h.statements,
-    })),
-  ];
+  const bodies: { where: string; stmts: readonly WorkflowStmtIR[] }[] = [];
+  eachContextBody(
+    ctx,
+    {
+      expr: "an expression binds no `let`",
+      stmts: "a domain-service call statement exists only in a workflow or handler body",
+      test: "a test body never reaches the Phoenix pipeline",
+    },
+    (b) => {
+      if (b.form !== "workflow") return;
+      const owner =
+        b.kind === "command-handler"
+          ? "commandHandler"
+          : b.kind === "query-handler"
+            ? "queryHandler"
+            : "workflow";
+      bodies.push({ where: `${owner} '${entryName(b)}'`, stmts: b.stmts });
+    },
+  );
   const out: ReturnType<typeof boundMutatingCalls> = [];
   for (const { where, stmts } of bodies) {
     for (const root of stmts) {

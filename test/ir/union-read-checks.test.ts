@@ -49,3 +49,16 @@ describe("loom.union-read-undiscriminated", () => {
     expect(msgs).toEqual([]);
   });
 });
+
+describe("loom.union-read-undiscriminated — handler bodies", () => {
+  it.each(["commandHandler", "queryHandler"])("rejects a union op-call in a %s", async (kind) => {
+    const msgs = await flagged(`
+    ${kind} Label(id: Order id): string {
+      let o = Order.get(id)
+      let r = o.locate()
+      r.touch()
+      return o.code
+    }`);
+    expect(msgs.length).toBeGreaterThan(0);
+  });
+});
