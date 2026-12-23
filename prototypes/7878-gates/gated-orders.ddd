@@ -1,0 +1,71 @@
+// One aggregate whose create and operations are gated, reached by a route, a
+// command handler, a command-started workflow and a reactor.
+system GatedOrders {
+  roles { agent manager }
+  user { id: string  role: string }
+
+  subdomain Sales {
+    context Desk has handlers {
+      aggregate Order {
+        code: string
+        status: string = "open"
+        carrier: string = ""
+        discountPercent: int = 0
+        create(code: string) requires currentUser.role == agent { code := code }
+        operation ship(carrier: string) requires currentUser.role == agent && code != "hold" {
+          precondition status == "open"
+          status := "shipped"
+          carrier := carrier
+          emit OrderShipped { order: id }
+        }
+        operation archive() requires currentUser.isSystem || currentUser.role == manager {
+          status := "archived"
+        }
+        operation discount(percent: int) requires currentUser.role == agent && percent <= 10 {
+          discountPercent := percent
+        }
+        operation reopen() { status := "open" }
+      }
+      event OrderShipped { order: Order id }
+
+      commandHandler ShipNow(order: Order id, carrier: string): Order id {
+        let o = Order.get(order)
+        o.ship(carrier)
+        return o.id
+      }
+      commandHandler OpenOrder(code: string): Order id {
+        let o = Order.create(code: code)
+        return o.id
+      }
+      // Hand-written: the generator emits only the wrapper and a stub.
+      commandHandler ShipByHand(order: Order id, carrier: string): Order id extern;
+
+      workflow ShipLater {
+        create(order: Order id, carrier: string) {
+          let o = Order.get(order)
+          o.ship(carrier)
+        }
+      }
+    }
+  }
+
+  api DeskApi has routes(of: Sales) {
+    route POST "/ship-now" -> Desk.ShipNow
+    route POST "/open-order" -> Desk.OpenOrder
+    route POST "/ship-by-hand" -> Desk.ShipByHand
+  }
+  storage primary { type: postgres }
+  resource deskState { for: Desk, kind: state, use: primary }
+  deployable d {
+    platform: node
+    contexts: [Desk]
+    dataSources: [deskState]
+    serves: DeskApi
+    port: 4000
+    auth: required
+  }
+}
+language Domain {
+  term Order { plural: Orders }
+  term ShipLater { plural: ShipLaters }
+}
