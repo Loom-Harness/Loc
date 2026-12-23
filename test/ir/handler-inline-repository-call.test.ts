@@ -20,7 +20,9 @@ async function hits(handlers: string) {
       criterion Big(n: int) of Item = this.qty > n
       ${handlers}
     }
-  `);
+  
+language Domain { term Item { plural: Items } }
+`);
   expect(errors).toEqual([]);
   return validateLoomModel(enrichLoomModel(lowerModel(model))).filter((d) => d.code === CODE);
 }

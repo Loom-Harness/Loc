@@ -37,7 +37,9 @@ async function diags(jobMembers: string, extra = "", astAlsoRefuses = false) {
       }
       ${extra}
     }
-  `);
+  
+language Domain { term Technician { plural: Technicians } term Job { plural: Jobs } }
+`);
   if (astAlsoRefuses) {
     // A RULE expression (invariant / check / derived / `when`) is now refused at
     // phase ④ by `checkRuleExprPurity`, which fires at the rule's own line.  That
@@ -123,7 +125,9 @@ describe("IR validator — a repository named from a domain member body", () => 
           operation relabel() { label := Customer.get(customerId).name }
         }
       }
-    `);
+    
+language Domain { term Customer { plural: Customers } term Job { plural: Jobs } }
+`);
     expect(errors).toEqual([]);
     const d = validateLoomModel(enrichLoomModel(lowerModel(model)));
     expect(hits(d)).toHaveLength(1);

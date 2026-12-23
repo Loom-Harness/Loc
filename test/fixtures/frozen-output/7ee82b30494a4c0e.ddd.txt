@@ -73,4 +73,8 @@ system FoldInitialValuesSys {
     expect(api.articles.getById(p)).toThrow(404)
   }
 }
+language Domain {
+  term Article { plural: Articles }
+  term ArticleStats { plural: ArticleStatses }
+}
 // loom-test-source: test/fixtures/corpus/projection-fold-initial-values.ddd

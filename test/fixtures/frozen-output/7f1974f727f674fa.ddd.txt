@@ -49,3 +49,11 @@ system Pg {
     port: 4000
   }
 }
+
+language Domain {
+  term Rel { plural: Rels }
+  term Doc { plural: Docs }
+  term Emb { plural: Embs }
+  term Line { plural: Lines }
+  term Evt { plural: Evts }
+}

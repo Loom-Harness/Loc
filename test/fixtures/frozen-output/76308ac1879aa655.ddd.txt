@@ -38,3 +38,9 @@ system Freight {
     port: 3001
   }
 }
+
+language Domain {
+  term Location { plural: Locations }
+  term Voyage { plural: Voyages }
+  term Cargo { plural: Cargos }
+}

@@ -90,6 +90,8 @@ system NotFoundDecl {
   resource st { for: N, kind: state, use: pg }
   deployable nodeApi { platform: node, contexts: [N], dataSources: [st], serves: NApi, port: 3000 }
 }
+
+language Domain { term Wallet { plural: Wallets } term Note { plural: Notes } }
 `;
 
 let cache: Map<string, string> | undefined;

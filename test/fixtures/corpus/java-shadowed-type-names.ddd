@@ -82,3 +82,10 @@ system JavaShadowedTypeNames {
     port: 4000
   }
 }
+
+language Domain {
+  term Embedded { plural: Embeddeds }
+  term Holder { plural: Holders }
+  term Ledger { plural: Ledgers }
+  term Track { plural: Tracks }
+}

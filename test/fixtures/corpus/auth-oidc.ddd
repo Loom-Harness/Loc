@@ -143,3 +143,7 @@ system Helpdesk {
     expect(empty.total).toBe(0)
   }
 }
+
+language Domain {
+  term Ticket { plural: Tickets }
+}

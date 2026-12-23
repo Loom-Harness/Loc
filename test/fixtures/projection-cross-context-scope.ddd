@@ -74,3 +74,11 @@ system ProjectionCrossContextScope {
     tenant: user.tenantId
   }
 }
+
+language Domain {
+  term Order { plural: Orders }
+  term Volume { plural: Volumes }
+  term VolumeByCode { plural: VolumeByCodes }
+  term AllTimeVolume { plural: AllTimeVolumes }
+  term Organization { plural: Organizations }
+}

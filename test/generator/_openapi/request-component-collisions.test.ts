@@ -33,10 +33,12 @@ import {
   baseRequestComponentName,
   resolveRequestComponentNames,
 } from "../../../src/generator/_openapi/request-component-names.js";
+import { setDeclaredPlurals } from "../../../src/util/naming.js";
 import { elixirOperationsText } from "../../_helpers/elixir-openapi-ops.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 import { javaFile } from "../../_helpers/java-layout.js";
 import { nodeFile } from "../../_helpers/node-layout.js";
+import { withPlurals } from "../../_helpers/plurals.js";
 
 // `operation schedule` on `WorkOrder` + `workflow scheduleWorkOrder`: the
 // F-026 reproduction, verbatim from https://github.com/Loom-Harness/Loc/tree/cadbe3ba12fb833565704cb9d628c8f41b2090a8/eval-fieldops/repro/f026.
@@ -70,7 +72,7 @@ const COLLIDING_SRC = `system Probe {
 const COLLISION_FREE_SRC = COLLIDING_SRC.replaceAll("scheduleWorkOrder", "bookWorkOrder");
 
 async function honoApiFiles(src: string): Promise<Map<string, string>> {
-  const files = await generateSystemFiles(src);
+  const files = await generateSystemFiles(withPlurals(src));
   return new Map(
     [...files].flatMap(([p, c]) => (p.startsWith("api/") ? ([[p, c]] as [string, string][]) : [])),
   );
@@ -158,7 +160,7 @@ describe("shipped examples publish unique request components", () => {
       resolve(import.meta.dirname, "../../../web/src/examples/extern-showcase.ddd"),
       "utf8",
     );
-    const files = await generateSystemFiles(src);
+    const files = await generateSystemFiles(withPlurals(src));
     const routes = nodeFile(files, "api/http/order.routes.ts") ?? "";
     const workflows = files.get("api/host/workflows.ts") ?? "";
     expect(routes).toContain('}).openapi("OrdersConfirmOrderRequest");');
@@ -219,7 +221,7 @@ describe("phoenix request-component modules (F-026)", () => {
 }`;
 
   it("points each spec path at its own module, and every $ref resolves", async () => {
-    const files = await generateSystemFiles(ELIXIR_SRC);
+    const files = await generateSystemFiles(withPlurals(ELIXIR_SRC));
     const spec = elixirOperationsText(files);
     expect(spec).not.toBe("");
     expect(spec).toContain("ApiWeb.WorkApi.Schemas.WorkOrdersScheduleWorkOrderRequest");
@@ -260,7 +262,7 @@ describe("the create request is an owner too (F-026)", () => {
 }`;
 
   it("qualifies Create<Agg>Request against a workflow named create<Agg>", async () => {
-    const files = await generateSystemFiles(CREATE_COLLIDES);
+    const files = await generateSystemFiles(withPlurals(CREATE_COLLIDES));
     const routes = nodeFile(files, "api/http/workOrder.routes.ts") ?? "";
     const workflows = files.get("api/host/workflows.ts") ?? "";
 
@@ -331,6 +333,12 @@ describe("resolveRequestComponentNames", () => {
   });
 
   it("qualifies a three-way collision and keeps every id unique", () => {
+    setDeclaredPlurals(
+      new Map([
+        ["Order", "Orders"],
+        ["WorkOrder", "WorkOrders"],
+      ]),
+    );
     // `schedule` on `WorkOrder`, `scheduleWork` on `Order`, and workflow
     // `scheduleWorkOrder` all base-spell `ScheduleWorkOrderRequest`.
     const names = resolveRequestComponentNames([
@@ -389,7 +397,7 @@ describe("java request components (F-026)", () => {
   const WF_REQ = `${SRC_ROOT}/work/application/ScheduleWorkOrderRequest.java`;
 
   it("publishes each colliding record under an owner-qualified name, keeping the class name", async () => {
-    const files = await generateSystemFiles(JAVA_COLLIDES);
+    const files = await generateSystemFiles(withPlurals(JAVA_COLLIDES));
     const agg = javaFile(files, AGG_REQ);
     const wf = javaFile(files, WF_REQ);
     expect(agg).toBeDefined();
@@ -415,7 +423,7 @@ describe("java request components (F-026)", () => {
   });
 
   it("gives each colliding record its own required set", async () => {
-    const files = await generateSystemFiles(JAVA_COLLIDES);
+    const files = await generateSystemFiles(withPlurals(JAVA_COLLIDES));
     const required = (path: string): string =>
       /requiredProperties = \{([^}]*)\}/.exec(files.get(path) ?? "")?.[1] ?? "";
     expect(required(AGG_REQ)).toContain('"at"');
@@ -425,7 +433,7 @@ describe("java request components (F-026)", () => {
   });
 
   it("publishes a unique name for every request record in the tree", async () => {
-    const files = await generateSystemFiles(JAVA_COLLIDES);
+    const files = await generateSystemFiles(withPlurals(JAVA_COLLIDES));
     // springdoc computes the document at runtime, so the static proxy for
     // "no two components collide" is: the published name of every emitted
     // request record — the `@Schema(name=)` override when present, else the

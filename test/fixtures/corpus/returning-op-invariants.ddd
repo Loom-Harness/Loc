@@ -48,3 +48,7 @@ system ReturningOpInvariants {
     expect(api.counters.getById(c)).toThrow(404)
   }
 }
+
+language Domain {
+  term Counter { plural: Counters }
+}

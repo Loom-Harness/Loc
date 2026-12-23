@@ -5,6 +5,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateBackendFiles } from "../../_helpers/generate.js";
+import { withPlurals } from "../../_helpers/plurals.js";
 
 const SRC = `
   context Orders {
@@ -29,7 +30,7 @@ const SRC = `
 `;
 
 async function files(): Promise<Map<string, string>> {
-  return await generateBackendFiles(SRC, "node");
+  return await generateBackendFiles(withPlurals(SRC), "node");
 }
 
 describe("hono projection runtime", () => {

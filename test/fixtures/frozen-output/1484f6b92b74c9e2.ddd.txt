@@ -42,3 +42,8 @@ workflow forEachInForEach {
     port: 4000
   }
 }
+
+language Domain {
+  term Order { plural: Orders }
+  term forEachInForEach { plural: forEachInForEaches }
+}

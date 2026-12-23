@@ -28,3 +28,8 @@ system Cached {
     tenant: user.tenantId
   }
 }
+
+language Domain {
+  term Org { plural: Orgs }
+  term Item { plural: Items }
+}

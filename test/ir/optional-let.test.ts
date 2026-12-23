@@ -55,6 +55,8 @@ system S {
   resource s { for: Sales, kind: state, use: pg }
   deployable d { platform: node  contexts: [Sales]  dataSources: [s]  serves: A  port: 3000 }
 }
+
+language Domain { term Customer { plural: Customers } term Order { plural: Orders } term W { plural: Ws } }
 `;
 
 /** Every error code, phase ④ (the AST validators) and phase ⑦ (the IR). */

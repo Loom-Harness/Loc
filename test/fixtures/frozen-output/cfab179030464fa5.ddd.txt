@@ -26,3 +26,8 @@ system PyPure {
     }
   }
   
+
+language Domain {
+  term Customer { plural: Customers }
+  term Cart { plural: Carts }
+}

@@ -39,3 +39,8 @@ system Bank {
     port: 4000
   }
 }
+
+language Domain {
+  term Holder { plural: Holders }
+  term Account { plural: Accounts }
+}

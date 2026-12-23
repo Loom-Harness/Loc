@@ -35,6 +35,7 @@ import { describe, expect, it } from "vitest";
 import { errorStatuses, UNPROCESSABLE_ENTITY } from "../../src/ir/util/openapi-errors.js";
 import { dotnetPaths } from "../_helpers/dotnet-layout.js";
 import { generateSystemFilesPyRoles as generateSystemFiles } from "../_helpers/generate.js";
+import { withPlurals } from "../_helpers/plurals.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 const src = (platform: string): string => `
@@ -67,7 +68,7 @@ describe("a malformed path {id} answers the DECLARED 422, not a framework defaul
 
   it("java: MethodArgumentTypeMismatchException gets its own 422 arm", async () => {
     const advice = fileEndingWith(
-      await generateSystemFiles(src("java")),
+      await generateSystemFiles(withPlurals(src("java"))),
       "/ApiExceptionAdvice.java",
     );
     // Without a dedicated arm this fell into the catch-all `onUnhandled` and
@@ -97,7 +98,7 @@ describe("a malformed path {id} answers the DECLARED 422, not a framework defaul
 
   it("python: the {id} path param ENFORCES the uuid format it publishes", async () => {
     const routes = fileEndingWith(
-      await generateSystemFiles(src("python")),
+      await generateSystemFiles(withPlurals(src("python"))),
       "app/http/order_routes.py",
     );
     // `json_schema_extra` alone was documentation: the param stayed a bare
@@ -130,7 +131,7 @@ describe("a malformed path {id} answers the DECLARED 422, not a framework defaul
   // Either way it is the wrong rung for a failure this app's own spec declares
   // 422, answered with a body naming no field.
   it("elixir: the aggregate controller refuses a non-uuid {id} at its edge", async () => {
-    const files = await generateSystemFiles(src("elixir"));
+    const files = await generateSystemFiles(withPlurals(src("elixir")));
     const ctrl = fileEndingWith(files, "/order_controller.ex");
     // A controller PLUG, not a per-action `case`: `show` / `delete` / `update` /
     // each named op / each `can_<op>` / `history` all bind `{id}`, and a
@@ -156,10 +157,13 @@ describe("a malformed path {id} answers the DECLARED 422, not a framework defaul
   });
 
   it("node / .NET: the two that already answered 422 keep their mechanism", async () => {
-    const hono = fileEndingWith(await generateSystemFiles(src("node")), "d/a/routes.ts");
+    const hono = fileEndingWith(
+      await generateSystemFiles(withPlurals(src("node"))),
+      "d/a/routes.ts",
+    );
     expect(hono).toContain("params: z.object({ id: UuidString })");
 
-    const dotnet = await generateSystemFiles(src("dotnet"));
+    const dotnet = await generateSystemFiles(withPlurals(src("dotnet")));
     // MVC's own ValidationProblemDetails is 400; the emitted factory replaces
     // it with the contract's 422.  Both halves must stay wired.
     const program = fileEndingWith(dotnet, "Program.cs");

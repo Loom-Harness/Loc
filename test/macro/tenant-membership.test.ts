@@ -12,6 +12,7 @@ import { type Aggregate, isAggregate, isBoundedContext } from "../../src/languag
 import { printStructural } from "../../src/language/print/print-structural.js";
 import { CAPABILITIES_TAG } from "../../src/util/capability-tag.js";
 import { parseString } from "../_helpers/parse.js";
+import { withPlurals } from "../_helpers/plurals.js";
 
 /** A system whose context holds `body`; with `entry`, the tenancy block binds
  *  `membership using Member(<entry>)`. */
@@ -108,7 +109,7 @@ const sorted = (t: string): string =>
 
 /** Every declaration of the context `People`, printed, by `<kind> <name>`. */
 async function declarations(source: string): Promise<Map<string, string>> {
-  const { model, errors } = await parseString(source);
+  const { model, errors } = await parseString(withPlurals(source, system(HAND)));
   expect(errors).toEqual([]);
   const ctx = [...AstUtils.streamAllContents(model)].find(isBoundedContext)!;
   const out = new Map<string, string>();
@@ -151,7 +152,7 @@ describe("`membership using` — the `tenantMembership` macro", () => {
   });
 
   it("keeps the `tenantMembership` tag on the host", async () => {
-    const { model } = await parseString(system(MACRO, ENTRY));
+    const { model } = await parseString(withPlurals(system(MACRO, ENTRY)));
     const member = [...AstUtils.streamAllContents(model)]
       .filter(isAggregate)
       .find((a): a is Aggregate => a.name === "Member")!;
@@ -161,18 +162,22 @@ describe("`membership using` — the `tenantMembership` macro", () => {
   });
 
   it("is refused without a tenancy", async () => {
-    const { diagnostics } = await parseString(`
+    const { diagnostics } = await parseString(
+      withPlurals(`
 context C {
   ${READER}
   aggregate Member is tenantOwned has tenantMembership(profileReaders: MemberProfileReader) { }
-}`);
+}`),
+    );
     expect(diagnostics.map((d) => d.code)).toContain("loom.tenant-membership-no-tenancy");
   });
 
   it("is refused when applied by hand: membership is a binding of the tenancy", async () => {
     const { diagnostics } = await parseString(
-      system(`${READER}
+      withPlurals(
+        system(`${READER}
       aggregate Member is tenantOwned has tenantMembership(manage: membersManage) { }`),
+      ),
     );
     const refusal = diagnostics.find((d) => d.code === "loom.tenant-membership-not-bound");
     expect(refusal?.message).toContain("membership using Member(manage: <permission>)");
@@ -180,10 +185,12 @@ context C {
 
   it("is refused on an aggregate that is not tenant data", async () => {
     const { diagnostics } = await parseString(
-      system(
-        `${READER}
+      withPlurals(
+        system(
+          `${READER}
       aggregate Member { }`,
-        ENTRY,
+          ENTRY,
+        ),
       ),
     );
     expect(diagnostics.map((d) => d.code)).toContain("loom.tenant-membership-not-tenant-owned");
@@ -198,7 +205,7 @@ context C {
     }
     context People {`,
     );
-    const { diagnostics } = await parseString(src, { validate: true });
+    const { diagnostics } = await parseString(withPlurals(src), { validate: true });
     expect(diagnostics.filter((d) => d.severity === 1).map((d) => d.message)).toEqual([]);
   });
 
@@ -230,15 +237,19 @@ context C {
   });
 
   it("is refused without `manage`", async () => {
-    const { diagnostics } = await parseString(system("aggregate Member is tenantOwned { }", ""));
+    const { diagnostics } = await parseString(
+      withPlurals(system("aggregate Member is tenantOwned { }", "")),
+    );
     expect(diagnostics.map((d) => d.code)).toContain("loom.tenant-membership-no-manage");
   });
 
   it("is refused on a principal without a verified e-mail", async () => {
     const { diagnostics } = await parseString(
-      system("aggregate Member is tenantOwned { }", "manage: membersManage").replace(
-        "  emailVerified: bool?",
-        "",
+      withPlurals(
+        system("aggregate Member is tenantOwned { }", "manage: membersManage").replace(
+          "  emailVerified: bool?",
+          "",
+        ),
       ),
     );
     expect(diagnostics.map((d) => d.code)).toContain("loom.tenant-membership-user-fields");
@@ -248,9 +259,11 @@ context C {
     const codes = async (role: string) =>
       (
         await parseString(
-          system(
-            "aggregate Member is tenantOwned { }",
-            `manage: membersManage, founderRole: ${role}`,
+          withPlurals(
+            system(
+              "aggregate Member is tenantOwned { }",
+              `manage: membersManage, founderRole: ${role}`,
+            ),
           ),
         )
       ).diagnostics.map((d) => d.code);
@@ -261,7 +274,9 @@ context C {
 
   it("refuses an `inviteTtl:` below one day", async () => {
     const { diagnostics } = await parseString(
-      system("aggregate Member is tenantOwned { }", "manage: membersManage, inviteTtl: 0"),
+      withPlurals(
+        system("aggregate Member is tenantOwned { }", "manage: membersManage, inviteTtl: 0"),
+      ),
     );
     expect(diagnostics.map((d) => d.code)).toContain("loom.tenant-membership-invite-ttl");
   });

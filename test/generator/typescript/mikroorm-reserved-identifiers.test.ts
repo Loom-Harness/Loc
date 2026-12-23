@@ -17,6 +17,7 @@
 import { describe, expect, it } from "vitest";
 import { criterionReadOfFind } from "../../_helpers/criterion-read.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { withPlurals } from "../../_helpers/plurals.js";
 
 // `end` / `group` / `limit` are Postgres reserved words (categories R/T);
 // `total` is the CONTROL — an unreserved column must stay bare, which is the
@@ -59,7 +60,7 @@ const REPO = "d/orders/ticket.repository.ts";
 
 describe("MikroORM quotes reserved-word columns in raw() fragments", () => {
   it("quotes the receiver column of every queryable intrinsic", async () => {
-    const src = (await generateSystemFiles(SOURCE("mikroorm"))).get(REPO)!;
+    const src = (await generateSystemFiles(withPlurals(SOURCE("mikroorm")))).get(REPO)!;
     // The fragment is `JSON.stringify`d into a TS string literal, so the quote
     // arrives as `\"` — no verbatim/regular split to worry about (unlike C#).
     expect(src).toContain('raw("starts_with(\\"end\\", ?)", [p])');
@@ -73,7 +74,7 @@ describe("MikroORM quotes reserved-word columns in raw() fragments", () => {
   });
 
   it("leaves the drizzle adapter alone — it interpolates the schema column", async () => {
-    const src = (await generateSystemFiles(SOURCE("drizzle"))).get(REPO)!;
+    const src = (await generateSystemFiles(withPlurals(SOURCE("drizzle")))).get(REPO)!;
     // Drizzle never writes the identifier itself: `${schema.tickets.end}` is a
     // column OBJECT the driver renders (quoted) at query-build time.
     expect(src).toContain("schema.tickets.end");

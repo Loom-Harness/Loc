@@ -26,7 +26,9 @@ system S {
   resource ca2State { for: Ca2, kind: state, use: pg }
   resource cbState { for: Cb, kind: state, use: pg }
   ${deployables}
-}`;
+}
+language Domain { term Foo { plural: Foos } term Baz { plural: Bazes } term Bar { plural: Bars } }
+`;
 
 async function irDiags(src: string) {
   const { model, errors } = await parseString(src);
@@ -119,7 +121,9 @@ system S {
     .match(/api (\w+)/g)!
     .map((a) => a.slice(4))
     .join(", ")}], port: 3000 }
-}`;
+}
+language Domain { term Foo { plural: Foos } term Baz { plural: Bazes } term Bar { plural: Bars } }
+`;
 
 describe("loom.serves-context-unhosted — one diagnostic per unhosted context", () => {
   it("names every route of a scaffolded api's unhosted context in one diagnostic", async () => {

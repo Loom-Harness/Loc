@@ -74,3 +74,8 @@ system MaskHandlerResults {
     expect(api.employees.all().items.first().salary).toBeNull()
   }
 }
+
+language Domain {
+  term Employee { plural: Employees }
+  term Lookup { plural: Lookups }
+}

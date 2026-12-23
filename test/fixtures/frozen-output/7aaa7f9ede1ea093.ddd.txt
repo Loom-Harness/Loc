@@ -37,3 +37,9 @@ system Shop {
     port: 4000
   }
 }
+
+language Domain {
+  term Order { plural: Orders }
+  term PlaceOrder { plural: PlaceOrders }
+  term SweepOrders { plural: SweepOrderses }
+}

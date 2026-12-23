@@ -125,3 +125,7 @@ system PrefixFilter {
     expect(api.docs.all().total).toBe(4)
   }
 }
+
+language Domain {
+  term Doc { plural: Docs }
+}

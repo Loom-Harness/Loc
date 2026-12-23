@@ -65,4 +65,7 @@ system ScaffoldHandlersMergePatch {
     expect(api.tickets.all().total).toBe(0)
   }
 }
+language Domain {
+  term Ticket { plural: Tickets }
+}
 // loom-test-source: test/fixtures/corpus/scaffold-handlers-merge-patch.ddd

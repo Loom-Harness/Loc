@@ -1619,3 +1619,53 @@ system SaaSOvation {
     auth: required
   }
 }
+
+language Domain {
+  term Tenant { plural: Tenants }
+  term RegistrationInvitation { plural: RegistrationInvitations }
+  term User { plural: Users }
+  term Group { plural: Groups }
+  term Role { plural: Roles }
+  term provisionGroup { plural: provisionGroups }
+  term provisionRole { plural: provisionRoles }
+  term registerUser { plural: registerUsers }
+  term assignUserToRole { plural: assignUserToRoles }
+  term unassignUserFromRole { plural: unassignUserFromRoles }
+  term addUserToGroup { plural: addUserToGroups }
+  term removeUserFromGroup { plural: removeUserFromGroups }
+  term provisionTenant { plural: provisionTenants }
+  term Member { plural: Members }
+  term ProductOwner { plural: ProductOwners }
+  term TeamMember { plural: TeamMembers }
+  term Team { plural: Teams }
+  term TeamMemberEnabler { plural: TeamMemberEnablers }
+  term TeamMemberDisabler { plural: TeamMemberDisablers }
+  term TeamMemberNameChanged { plural: TeamMemberNameChangeds }
+  term TeamMemberEmailChanged { plural: TeamMemberEmailChangeds }
+  term Product { plural: Products }
+  term ProductBacklogItem { plural: ProductBacklogItems }
+  term BacklogItem { plural: BacklogItems }
+  term Task { plural: Tasks }
+  term EstimationLogEntry { plural: EstimationLogEntries }
+  term Release { plural: Releases }
+  term ScheduledBacklogItem { plural: ScheduledBacklogItems }
+  term Sprint { plural: Sprints }
+  term CommittedBacklogItem { plural: CommittedBacklogItems }
+  term planBacklogItem { plural: planBacklogItems }
+  term scheduleRelease { plural: scheduleReleases }
+  term scheduleSprint { plural: scheduleSprints }
+  term scheduleBacklogItemForRelease { plural: scheduleBacklogItemForReleases }
+  term commitBacklogItemToSprint { plural: commitBacklogItemToSprints }
+  term uncommitBacklogItemFromSprint { plural: uncommitBacklogItemFromSprints }
+  term ProductDiscussionRequestedListener { plural: ProductDiscussionRequestedListeners }
+  term DiscussionTimeoutSweep { plural: DiscussionTimeoutSweeps }
+  term DiscussionStartedListener { plural: DiscussionStartedListeners }
+  term Forum { plural: Forums }
+  term Discussion { plural: Discussions }
+  term Post { plural: Posts }
+  term DiscussionStartedRelay { plural: DiscussionStartedRelays }
+  term startDiscussion { plural: startDiscussions }
+  term postToDiscussion { plural: postToDiscussions }
+  term moderatePost { plural: moderatePosts }
+  term ExclusiveDiscussionCreation { plural: ExclusiveDiscussionCreations }
+}

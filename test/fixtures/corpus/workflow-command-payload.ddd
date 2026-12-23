@@ -122,3 +122,10 @@ system ClaimIntake {
     expect(api.claims.all().total).toBe(0)
   }
 }
+
+language Domain {
+  term Cargo { plural: Cargos }
+  term Claim { plural: Claims }
+  term ClaimInspection { plural: ClaimInspections }
+  term ClaimHandling { plural: ClaimHandlings }
+}

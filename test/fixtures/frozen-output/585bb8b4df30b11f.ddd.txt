@@ -174,4 +174,7 @@ system HandlerTriad {
     expect(rows.length).toBe(0)
   }
 }
+language Domain {
+  term Order { plural: Orders }
+}
 // loom-test-source: test/fixtures/corpus/handler-triad.ddd
