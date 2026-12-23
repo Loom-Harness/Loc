@@ -20,17 +20,5 @@
       "api.txOk.run (no such aggregate)",
       "api.withdraw.run (no such aggregate)"
     ]
-  },
-  "behavioural": {
-    "xfail": {
-      "elixir": {
-        "issue": "#7481",
-        "expect": "fail",
-        "tests": {
-          "sends join the body's transaction, and follow-up work is a reaction": "→ 500 Internal Server Error"
-        },
-        "reason": "frozen target: a workflow that sends joins its body's transaction on node; the elixir emitter answers 500 on the start route"
-      }
-    }
   }
 }
