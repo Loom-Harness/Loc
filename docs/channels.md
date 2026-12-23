@@ -198,6 +198,17 @@ The plan also decides:
   once, on one replica or on two at the same time.  A deployable whose
   consumers claim carries the inbox table and starts its purge at boot
   (`deployableNeedsInbox`).
+- **One application however many replicas.** Rabbitmq and kafka hand a message
+  to one replica of a deployable (its consumer group). Redis pub/sub has no
+  group and hands every replica a copy, so on node the listeners of an event a
+  redis broadcast binding carries claim its envelope id in the consumer inbox,
+  and one replica applies it. The browser stream still writes on every replica.
+
+```ts
+// the fold, on each replica
+const claimed = await tx.execute(sql`insert into __inbox (consumer, event_id, received_at) values (…) on conflict do nothing`);
+if (claimed.rows.length === 0) return;
+```
 
 `test/system/channel-plan-census.test.ts` ratchets the emitter code that still
 derives these answers itself; the count only goes down.

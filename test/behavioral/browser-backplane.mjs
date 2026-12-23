@@ -108,7 +108,7 @@ async function run(a, b) {
     };
     const { id } = await post("/api/orders", { customerId: "c1" });
     await post("/api/orders/" + id + "/place");
-    for (let i = 0; i < 300 && (onA.state.frames < 1 || onB.state.frames < 1 || onA.state.notices < 1 || onB.state.notices < 1); i += 1) await sleep(20);
+    for (let i = 0; i < 300 && (onA.state.frames < 1 || onB.state.frames < 1 || onA.state.notices < 2 || onB.state.notices < 2); i += 1) await sleep(20);
     await sleep(100);
     check(
       "every-replica: the browsers of both replicas receive the event exactly once",
@@ -116,9 +116,23 @@ async function run(a, b) {
       { a: onA.state, b: onB.state },
     );
     check(
-      "notices: one replica folds, and the browsers of both are told exactly once",
-      onA.state.notices === 1 && onB.state.notices === 1,
+      "notices: one per fold, and the browsers of both replicas are told each exactly once",
+      onA.state.notices === 2 && onB.state.notices === 2,
       { a: onA.state, b: onB.state },
+    );
+    const read = async (path) =>
+      (await replicaA.app.fetch(new Request("http://x" + path))).json();
+    const rows = await read("/api/order-board");
+    check(
+      "the relayed fold and the broadcast fold each apply their event once",
+      rows.length === 1 && rows[0].placed === 1 && rows[0].broadcast === 1,
+      { rows },
+    );
+    const instances = await read("/api/workflows/count/instances");
+    check(
+      "a reaction fed by the broadcast runs once",
+      instances.length === 1 && instances[0].times === 1,
+      { instances },
     );
   } catch (err) {
     check("harness", false, err instanceof Error ? err.stack : String(err));

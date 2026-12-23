@@ -23,7 +23,17 @@ system BrowserBackplane {
       projection OrderBoard keyed by order {
         order: Order id
         placed: int
+        // `placed` counts an event the outbox relays, `broadcast` one that redis
+        // hands to every replica: each is applied once.
+        broadcast: int
         on(e: OrderCounted) { placed := placed + 1 }
+        on(e: OrderPlaced) { broadcast := broadcast + 1 }
+      }
+      workflow Count {
+        orderId: Order id
+        times: int
+        create(o: OrderPlaced) by o.order { times := times + 1 }
+        on(o: OrderPlaced) by o.order { times := times + 1 }
       }
       queryHandler orderRows(): OrderBoard[] {
         let rows = OrderBoard.all()
@@ -62,4 +72,5 @@ system BrowserBackplane {
 language Domain {
   term Order { plural: Orders }
   term OrderBoard { plural: OrderBoards }
+  term Count { plural: Counts }
 }
