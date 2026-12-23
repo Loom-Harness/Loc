@@ -1,0 +1,32 @@
+// An act on a row whose gate has to ask the database (`requires exists …`).
+//
+//   await relabelNote(caller, db, note, "x");   // gatedAsync inside
+//   await notes.save(note);                     // assertSettled inside
+//
+// The compiler does not see a forgotten `await`; `save` does.
+
+/** The acts still running on a row, oldest first. */
+const running = new WeakMap<object, string[]>();
+
+/** Runs an act whose gate has to ask the database.  Until it settles its row
+ *  cannot be saved, so a call without `await` fails instead of storing the row
+ *  as it was.  Only a gates module may import it. */
+export function gatedAsync<Result>(
+  row: object,
+  act: string,
+  run: () => Promise<Result>,
+): Promise<Result> {
+  const acts = running.get(row) ?? [];
+  running.set(row, acts);
+  acts.push(act);
+  const result = run().finally(() => acts.splice(acts.indexOf(act), 1));
+  // The caller's `await` still sees a refusal; without one, `save` reports it.
+  result.catch(() => {});
+  return result;
+}
+
+/** Refuses a row with an act still running on it.  A store's `save` calls it. */
+export function assertSettled(row: object): void {
+  const act = running.get(row)?.[0];
+  if (act !== undefined) throw new Error(`${act} was not awaited before the row was saved`);
+}

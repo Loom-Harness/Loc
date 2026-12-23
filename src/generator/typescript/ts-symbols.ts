@@ -149,6 +149,12 @@ const TS_SYM = {
   UuidString: tsNamed(NODE_MODULES.problemDetails, "UuidString"),
   moneySchema: tsNamed(NODE_MODULES.libSchemas, "moneySchema"),
   EntityManager: tsNamed("@mikro-orm/postgresql", "EntityManager"),
+  Actor: tsNamed(NODE_MODULES.row, "Actor"),
+  Loaded: tsNamed(NODE_MODULES.row, "Loaded"),
+  New: tsNamed(NODE_MODULES.row, "New"),
+  Removed: tsNamed(NODE_MODULES.row, "Removed"),
+  ReadOnlyRow: tsNamed(NODE_MODULES.row, "ReadOnlyRow"),
+  gatedAsync: tsNamed(NODE_MODULES.gate, "gatedAsync"),
 } as const;
 
 type Name = keyof typeof TS_SYM;

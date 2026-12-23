@@ -1,7 +1,7 @@
 import { EmissionSink } from "../../util/emission-sink.js";
 import { assertNoMarkers } from "../_imports/symbol.js";
 import { assertNoSlots, finalizeTsModule } from "../_imports/ts.js";
-import { isSerializerFile, isStoreFile, NODE_MODULES } from "./layout.js";
+import { isGatesFile, isSerializerFile, isStoreFile, NODE_MODULES } from "./layout.js";
 import { isTableModule, mayNameTables } from "./store-imports.js";
 
 /** Names only one kind of module may import.  Read off the finalized text, so a
@@ -30,6 +30,13 @@ const RESTRICTED: readonly RestrictedImport[] = [
     names: ["sqlOf"],
     allowed: isStoreFile,
     why: "only a store module (`*.store.ts`, `*.repository.ts`) opens the database handle",
+  },
+  {
+    // Marks a row as busy until its act settles; `save` refuses it until then.
+    module: (p) => `~/${p}` === NODE_MODULES.gate,
+    names: ["gatedAsync"],
+    allowed: isGatesFile,
+    why: "only a gates module (`*.gates.ts`) acts on an aggregate's row",
   },
   {
     module: isTableModule,

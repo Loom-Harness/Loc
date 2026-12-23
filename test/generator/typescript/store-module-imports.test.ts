@@ -34,6 +34,18 @@ describe("the database handle", () => {
   });
 });
 
+describe("an act whose gate queries", () => {
+  const run = `export const x = ${ref(tsNamed("~/platform/gate", "gatedAsync"))};`;
+
+  it("is started by a gates module only; a store may ask whether it settled", () => {
+    expect(write("sales/order.gates.ts", run)).not.toThrow();
+    for (const file of ["sales/order.repository.ts", "sales/dispatch.ts", "host/workflows.ts"])
+      expect(write(file, run), file).toThrow(/only a gates module/);
+    const asks = 'import { assertSettled } from "../platform/gate";';
+    expect(write("sales/order.repository.ts", asks)).not.toThrow();
+  });
+});
+
 describe("the tables", () => {
   it("are refused outside a store, however they are imported", () => {
     for (const line of [
