@@ -36,6 +36,7 @@ import {
   type MigrationChainUnit,
   migrationChains,
 } from "../ir/plan/migration-chains.js";
+import { resolveProjectionFill } from "../ir/plan/projection-fill.js";
 import { INSTANCE_UNKNOWN_TENANT, workflowInstanceRowScope } from "../ir/plan/route-scope.js";
 import {
   eventCompatibility,
@@ -60,9 +61,11 @@ import type {
   EnrichedSystemIR,
   EntityPartIR,
   EnumValueRenameIntentIR,
+  ExprIR,
   FieldIR,
   ManualIndexIR,
   PrimitiveName,
+  ProjectionFillIntentIR,
   ProjectionIR,
   RenameIntentIR,
   SavingShape,
@@ -1967,6 +1970,61 @@ export class MigrationDestructiveError extends Error {
   }
 }
 
+/** Raised when `migrate add` records a folded projection that is new to its
+ *  chain and no migration block says what it starts with.  Not a destructive
+ *  change, so `--allow-destructive` does not answer it: `empty` does. */
+export class MigrationProjectionFillError extends Error {
+  readonly code = "loom.migration-projection-fill";
+  constructor(name: string) {
+    super(diagMessage("loom.migration-projection-fill", { name }));
+    this.name = "MigrationProjectionFillError";
+  }
+}
+
+/** The `INSERT … SELECT` of every folded projection this generation creates,
+ *  from the fill steps that name it. */
+function projectionFillSteps(
+  module: EnrichedSubdomainIR,
+  created: readonly MigrationStep[],
+  options: BuildMigrationsOptions,
+  contexts: readonly EnrichedBoundedContextIR[],
+  schemaOf: (agg: EnrichedAggregateIR, ctx: EnrichedBoundedContextIR) => string | undefined,
+): MigrationStep[] {
+  const out: MigrationStep[] = [];
+  for (const step of created) {
+    if (step.op !== "createTable") continue;
+    for (const ctx of module.contexts) {
+      const proj = ctx.projections.find(
+        (p) => isMaterializedProjection(p) && projectionTableName(p) === step.table.name,
+      );
+      if (!proj) continue;
+      const intent = options.projectionFillIntents?.find((i) => i.projection === proj.name);
+      if (!intent) {
+        if (options.requireProjectionFill) throw new MigrationProjectionFillError(proj.name);
+        continue;
+      }
+      const res = resolveProjectionFill(contexts, intent);
+      if (!res.ok || !res.plan.fill) continue; // validator reported, or `empty`
+      const fill = res.plan.fill;
+      const sourceCtx = fill.sourceCtx;
+      const source = sourceCtx.aggregates.find((a) => a.name === fill.source)!;
+      const table = (schema: string | undefined, name: string) =>
+        schema ? `${qIdent(schema)}.${qIdent(name)}` : qIdent(name);
+      const sql = (e: ExprIR) => renderSqlScalarExpr(e, { columnFor: (n) => snake(n) });
+      const columns = [...fill.columns.map((c) => snake(c.field)), ...fill.tenantColumns];
+      const values = [...fill.columns.map((c) => sql(c.value)), ...fill.tenantColumns.map(qIdent)];
+      out.push({
+        op: "sqlExec",
+        sql:
+          `INSERT INTO ${table(step.table.schema, step.table.name)} (${columns.map(qIdent).join(", ")}) ` +
+          `SELECT ${values.join(", ")} FROM ${table(schemaOf(source, sourceCtx), aggregateTableName(source, sourceCtx.aggregates))}` +
+          (fill.filter ? ` WHERE ${sql(fill.filter)}` : ""),
+      });
+    }
+  }
+  return out;
+}
+
 /** Raised when a generation changes a stored event so that payloads already in
  *  the log no longer read (`eventCompatibility`).  Breaking-for-data: a
  *  {@link MigrationDestructiveError}, so `ddd diff` classifies it and
@@ -2937,6 +2995,11 @@ export interface BuildMigrationsOptions {
    *  the first.  This is how `ddd diff` reads breaking-for-data from the gate
    *  without re-deciding it. */
   destructiveRefusals?: (MigrationDestructiveError | MigrationShapeChangeError)[];
+  /** The authored initial fills of folded projections. */
+  projectionFillIntents?: readonly ProjectionFillIntentIR[];
+  /** Set when the derivation is being RECORDED (`migrate add`): a folded
+   *  projection new to a recorded chain with no fill step is refused. */
+  requireProjectionFill?: boolean;
 }
 
 /** One resolved column rename (M-T2.1).  `from`/`to` are already snake-cased
@@ -3528,6 +3591,10 @@ export function buildMigrations(
       [
         ...newData.filter((d) => d.before).map(toExec),
         ...structuralSteps,
+        // A projection new to a recorded chain is filled from current rows.
+        ...(baseline === null || unit.kind !== "context"
+          ? []
+          : projectionFillSteps(m, structuralSteps, options, allSystemContexts, schemaOf)),
         ...reshapeComments,
         ...memberChanges.map(enumMemberComment),
         ...[...(leaving?.values() ?? [])].map(

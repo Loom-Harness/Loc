@@ -181,6 +181,8 @@ export const SITES = {
     "LoomModel.backfillIntents",
     "LoomModel.components",
     "LoomModel.contexts",
+    "LoomModel.projectionFillIntents",
+    "ProjectionFillIntentIR.fill",
     "LoomModel.rootPayloads",
     "LoomModel.rootValueObjects",
     "LoomModel.systems",

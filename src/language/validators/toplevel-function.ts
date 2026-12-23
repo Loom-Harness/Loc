@@ -22,8 +22,9 @@ import {
   isSystem,
   type Model,
 } from "../generated/ast.js";
-import { envForNode, isAssignable, resolveTypeRef, typeOf, typeToString } from "../type-system.js";
+import { envForNode, isAssignable, resolveTypeRef, typeToString } from "../type-system.js";
 import { canPromoteLiteralTo } from "./_shared.js";
+import { misfit } from "./branch-values.js";
 
 /** Top-level (file-root or system-level) FunctionDecls, name → decl.  First
  *  declaration wins on a name collision (the duplicate is a separate check). */
@@ -57,19 +58,21 @@ export function checkTopLevelFunctions(model: Model, accept: ValidationAcceptor)
       continue;
     }
     const declared = resolveTypeRef(fn.returnType);
-    const actual = typeOf(fn.body, envForNode(fn.body));
-    if (
+    const bad =
       declared.kind !== "unknown" &&
-      actual.kind !== "unknown" &&
-      !isAssignable(actual, declared) &&
-      !canPromoteLiteralTo(fn.body, declared)
-    ) {
+      misfit(
+        fn.body,
+        envForNode(fn.body),
+        (t, e) => isAssignable(t, declared) || canPromoteLiteralTo(e, declared),
+      );
+    if (bad) {
       accept(
         "error",
         diagMessage("loom.function-return-type-mismatch", {
           name: fn.name,
-          actual: typeToString(actual),
+          actual: typeToString(bad.type),
           declared: typeToString(declared),
+          branch: bad.branch,
         }),
         { node: fn, property: "body", code: "loom.function-return-type-mismatch" },
       );

@@ -43,7 +43,7 @@ system OrderingSystem {
         // wire projection a read does, `total` as its `Provenanced<T>` carrier.
         operation settle(): Order or Closed {
           if quantity == 0 {
-            return Closed { reference: reference }
+            fail Closed { reference: reference }
           }
           return this
         }
