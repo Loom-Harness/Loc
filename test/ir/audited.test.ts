@@ -261,13 +261,9 @@ describe("audited — TypeScript emission", () => {
     // (see audited-route-dispatch.test.ts).
     expect(routes).toContain("const carts = new CartRepository(tx, __deferred);");
     expect(routes).toContain("await carts.save(o);");
-    expect(routes).toContain("await tx.insert(schema.auditRecordsOf.C.Cart).values({");
-    expect(routes).toContain('operationId: "cancelCart",');
-    expect(routes).toContain('action: "cancel",');
-    expect(routes).toContain('targetType: "Cart",');
-    expect(routes).toContain("targetId: o.id as string,");
-    expect(routes).toContain("const __auditBefore0 = carts.toWire(o);");
-    expect(routes).toContain("after: carts.toWire(o),");
+    expect(routes).toContain(
+      'await openCartHistory(tx).append(o, { action: "cancel", operationId: "cancelCart", before: __auditBefore0, after: carts.toWire(o) });',
+    );
   });
 
   it("stamps the request correlation id + scope id onto the audit row from the carrier", async () => {
@@ -277,20 +273,16 @@ describe("audited — TypeScript emission", () => {
     expect(schema).toContain('correlationId: text("correlation_id")');
     expect(schema).toContain('scopeId: text("scope_id")');
     expect(schema).toContain('index("audit_records_correlation_idx").on(t.correlationId)');
-    // The dispatch reads the ambient RequestContext and stamps both onto the row.
-    const routes = files.get("api/c/dispatch.ts")!;
-    expect(routes).toContain(
-      'import {\n  requestContext,\n  requestLog,\n} from "../platform/obs/als";',
-    );
-    expect(routes).toContain("const __auditCtx0 = requestContext();");
-    expect(routes).toContain("correlationId: __auditCtx0?.correlationId ?? null,");
-    expect(routes).toContain("scopeId: __auditCtx0?.scopeId ?? null,");
+    // The store reads the ambient request frame and stamps both onto the row.
+    const store = files.get("api/c/history.store.ts")!;
+    expect(store).toContain("correlationId: request?.correlationId ?? null,");
+    expect(store).toContain("scopeId: by.scopeId,");
   });
 
   it("instruments only the audited operation, not the plain one", async () => {
     const routes = (await generateSystemFiles(SYSTEM())).get("api/c/dispatch.ts")!;
-    // Exactly one audit insert site (cancel); touch is uninstrumented.
-    expect(routes.match(/tx\.insert\(schema\.auditRecordsOf\.C\.Cart\)/g)).toHaveLength(1);
+    // Exactly one entry recorded (cancel); touch is uninstrumented.
+    expect(routes.match(/openCartHistory\(tx\)\.append\(/g)).toHaveLength(1);
   });
 
   it("emits no audit table or transaction when no operation is audited (toggle off)", async () => {
@@ -300,7 +292,7 @@ describe("audited — TypeScript emission", () => {
     );
     const files = await generateSystemFiles(src);
     expect(nodeFile(files, "api/db/schema.ts")).not.toContain("auditRecords");
-    expect(files.get("api/c/dispatch.ts")).not.toContain("tx.insert(schema.auditRecordsOf.C.Cart)");
+    expect(files.get("api/c/dispatch.ts")).not.toContain("openCartHistory");
   });
 });
 
@@ -353,16 +345,16 @@ describe("audited — workflow capture", () => {
   it("writes the row in the sent command's handler, and none in the workflow body", async () => {
     const files = await generateSystemFiles(SYSTEM_WF);
     const handlers = files.get("api/c/dispatch.ts")!;
-    expect(handlers.match(/insert\(schema\.auditRecordsOf\.C\.Cart\)/g)).toHaveLength(1);
-    expect(handlers).toContain('action: "cancel",');
-    expect(files.get("api/host/workflows.ts")).not.toContain("schema.auditRecords");
+    expect(handlers.match(/openCartHistory\(tx\)\.append\(/g)).toHaveLength(1);
+    expect(handlers).toContain('action: "cancel"');
+    expect(files.get("api/host/workflows.ts")).not.toMatch(/schema\.auditRecords|History\(/);
   });
 
   it("leaves audit-free workflows without an insert or child frame", async () => {
     // Drop `audited` → no audited op-call → no audit insert, no child frame.
     const src = SYSTEM_WF.replace("audited ", "");
     const wf = (await generateSystemFiles(src)).get("api/host/workflows.ts")!;
-    expect(wf).not.toContain("schema.auditRecords");
+    expect(wf).not.toMatch(/schema\.auditRecords|History\(/);
     expect(wf).not.toContain("runInChildContext");
   });
 });
@@ -412,15 +404,15 @@ describe("audited — reactor capture", () => {
   it("writes the row in the sent command's handler, and none in the reactor body", async () => {
     const files = await generateSystemFiles(SYSTEM_REACTOR);
     const handlers = files.get("api/c/dispatch.ts")!;
-    expect(handlers.match(/insert\(schema\.auditRecordsOf\.C\.Shipment\)/g)).toHaveLength(1);
-    expect(handlers).toContain('action: "markTracked",');
-    expect(files.get("api/host/workflows.ts")).not.toContain("schema.auditRecords");
+    expect(handlers.match(/openShipmentHistory\(tx\)\.append\(/g)).toHaveLength(1);
+    expect(handlers).toContain('action: "markTracked"');
+    expect(files.get("api/host/workflows.ts")).not.toMatch(/schema\.auditRecords|History\(/);
   });
 
   it("leaves an audit-free reactor without an insert or child frame", async () => {
     const src = SYSTEM_REACTOR.replace("audited ", "");
     const wf = (await generateSystemFiles(src)).get("api/host/workflows.ts")!;
-    expect(wf).not.toContain("schema.auditRecords");
+    expect(wf).not.toMatch(/schema\.auditRecords|History\(/);
     expect(wf).not.toContain("runInChildContext");
   });
 });
