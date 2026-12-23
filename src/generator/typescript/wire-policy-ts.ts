@@ -10,7 +10,8 @@ import {
   type WireRejectionClass,
   wireSentence,
 } from "../../ir/util/wire-policy.js";
-import { T } from "./ts-symbols.js";
+import { renderTsExpr } from "./render-expr.js";
+import { T, TT } from "./ts-symbols.js";
 
 /** A TypeScript template literal for a sentence detail, the subject given as
  *  template-literal CONTENT (`Order \${id}`):
@@ -29,14 +30,29 @@ export function tsNotFoundThrow(aggName: string, idExpr: string): string {
 
 /** The TS object literal carrying the VALUES of the identifiers `rule` reads
  *  (`ruleParamRefs`) — a named rule's wire `params` — or undefined when it
- *  reads none.  `render` spells one reference at the throw site. */
+ *  reads none.  `render` spells one reference at the throw site.
+ *
+ *  `masked` is the owner's read-mask table (`maskedReadPredicates`): a refusal
+ *  is an answer like any other, so a value behind a `mask unless` rides only
+ *  when the caller of the request satisfies its predicate — the key is absent
+ *  for everyone else, whatever the value, and when there is no caller. */
 export function tsRuleParams(
   rule: { expr: ExprIR; guard?: ExprIR },
   render: (e: ExprIR) => string,
+  masked: ReadonlyMap<string, ExprIR> = new Map(),
 ): string | undefined {
   const refs = ruleParamRefs(rule);
   if (refs.length === 0) return undefined;
-  return `{ ${refs.map(({ name, ref }) => `${JSON.stringify(name)}: ${render(ref)}`).join(", ")} }`;
+  const entries = refs.map(({ name, ref }) => {
+    const entry = `${JSON.stringify(name)}: ${render(ref)}`;
+    // A parameter is what the caller sent, not a row's value.
+    const mask = ref.refKind === "param" ? undefined : masked.get(name);
+    if (!mask) return entry;
+    const viewer = "__viewer";
+    const holds = renderTsExpr(mask, { thisName: "this", principalExpr: viewer });
+    return `...(((${viewer}: ${TT.User} | null) => ${viewer} !== null && (${holds}))((${T.requestContext}()?.currentUser ?? null) as ${TT.User} | null) ? { ${entry} } : {})`;
+  });
+  return `{ ${entries.join(", ")} }`;
 }
 
 /** The `code` / `params` extension members of a DECLARED error variant's

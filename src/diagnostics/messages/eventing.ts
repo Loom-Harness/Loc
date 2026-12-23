@@ -22,9 +22,19 @@ export const segments = [
   "integration",
   "on",
   "shape",
+  "settle",
 ] as const;
 
 export const messages = {
+  "loom.settle-placement": (p: { test: unknown }) =>
+    `test '${p.test}': 'settle' and 'fail send' act on the running backends, so they belong to a ` +
+    `'test e2e' against a backend deployable.`,
+  "loom.settle-send-verb": (p: { verb: unknown }) =>
+    `'${p.verb} send' is not a test statement. A send is made to fail with 'fail send <Record>'.`,
+  "loom.settle-park-subject":
+    "'toPark()' asks whether a listener parked, so it is written 'expect(settle).toPark()' in a 'test e2e' block.",
+  "loom.settle-fail-send-unknown": (p: { record: unknown; known: unknown }) =>
+    `'fail send ${p.record}': no workflow sends '${p.record}', so nothing would fail. Sent records: ${p.known}.`,
   // src/ir/validate/checks/event-stream-checks.ts
   "loom.event-default-unstored": (p: { event: unknown; field: unknown }) =>
     `event '${p.event}' field '${p.field}' declares a default, and no event log holds '${p.event}': a default is what a stored payload lacking the field reads. Remove it.`,
@@ -323,9 +333,9 @@ export const messages = {
     where: unknown;
     gate: unknown;
   }) =>
-    `reactor '${p.reactor}' runs as the system principal (no request user: every claim is empty, ` +
+    `reactor '${p.reactor}' runs as the system principal (no request user: every claim is absent, ` +
     `\`currentUser.isSystem\` is true), but ${p.where} is gated by \`requires ${p.gate}\`, which reads ` +
-    `\`currentUser\` and never admits the system principal — so every '${p.event}' this reactor ` +
+    `\`currentUser\` and admits the system principal only through \`isSystem\` — so every '${p.event}' this reactor ` +
     `handles will be refused with 403.  If the reactor is allowed to do this, say so in the gate: ` +
     `\`requires currentUser.isSystem || ${p.gate}\`; otherwise call an ungated operation, or move the ` +
     `check onto the command that emits '${p.event}'.`,

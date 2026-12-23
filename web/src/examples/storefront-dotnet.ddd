@@ -137,7 +137,7 @@ system StorefrontDotnet {
           )
           order.addLine(productId, unitPrice, qty)
           order.confirm()
-          wallet.debit(unitPrice)
+          wallet.debit(Money { amount: unitPrice.amount * qty, currency: unitPrice.currency })
         }
       }
     }

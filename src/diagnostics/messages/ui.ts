@@ -421,7 +421,7 @@ export const messages = {
     `(its 'contexts:' and a served api); drop '${p.subdomain}' from the ui's ` +
     `'scaffold(subdomains: …)' or remove the pages reading it; or host those pages in a ` +
     `separate ui on a frontend deployable whose 'targets:' serves '${p.ctx}'. One frontend ` +
-    `reading several backends is not supported yet (M-T1.35).`,
+    `reading several backends is not supported yet.`,
   "loom.ui-aggregate-unserved#self-hosted": (p: {
     uiName: unknown;
     dName: unknown;

@@ -28,8 +28,8 @@ describe("a projection-only broker consumer runs a broker consumer on every back
 
   it("node: boot starts the consumer into a chain that folds", async () => {
     const boot = file(await files(fixture, "node"), "ship_api/host/boot.ts");
-    expect(boot).toMatch(/startChannelConsumers\(channelTransports, inProcessEvents\)/);
-    expect(boot).toMatch(/const inProcessEvents = projectionTee\(db, /);
+    expect(boot).toMatch(/startChannelConsumers\(channelTransports, consumedEvents\)/);
+    expect(boot).toMatch(/const consumedEvents = projectionTee\(db, /);
   });
 });
 

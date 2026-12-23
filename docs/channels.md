@@ -241,6 +241,12 @@ must happen exactly once needs its receiver to dedupe it.
 `ephemeral` events publish inline post-dispatch (the tee). Backends without a
 prior outbox tier (java, elixir) gained one with their rabbit legs.
 
+**Fold failures:** on the request path a failing projection fold is logged
+`reactor_failed` and isolated. A fold run by a broker consumer fails the
+delivery after its siblings and the event's reactors have run, so the message is
+retried and parked like a reactor's; the fold's inbox claim commits with its row,
+so the redelivery folds once.
+
 **Reactor failures:** a local reactor that throws on the request path never
 fails the command that raised its event. It is isolated and logged
 `reactor_failed` ([workflow.md § Reactor failures](workflow.md#reactor-failures)),
