@@ -200,7 +200,9 @@ projection OrderTotals {
 
 A `ui` carrying `scaffold(...)` over the same context then grows its `Home`
 page a row of `Stat` tiles bound to that projection — a money tile through
-`Money`, since a `money` is a decimal.js `Decimal` client-side.
+`Money`, since a `money` is a decimal.js `Decimal` client-side.  A built-in
+`Money` field gets no sum of its own, because its rows may hold different
+currencies; a hand-written `<Agg>Totals` projection's money fields are tiles too.
 
 **Why a projection rather than a count in the page.** `.all` is paged by
 default, so counting rows in the browser counts *one page*; and the aggregation
