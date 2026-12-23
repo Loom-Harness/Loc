@@ -1,0 +1,3 @@
+{
+  "test/behavioral/policy-read-through-service.ddd :: ir-differs": {"n": 2, "why": "a bare `null` literal compared with an optional read (`find(…) == null` in a domain service): the pass types it never?, the IR's untyped null literal carries the field-type placeholder"}
+}

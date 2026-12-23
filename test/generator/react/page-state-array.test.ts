@@ -21,7 +21,7 @@ import { designClauseFor } from "../../fixtures/corpus/backends.js";
 const DOMAIN = `
   subdomain Sales {
     context Orders has handlers {
-      aggregate Customer { name: string  tier: int }
+      aggregate Customer is optimisticallyConcurrent { name: string  tier: int }
     }
   }
   api SalesApi has routes(of: Sales)

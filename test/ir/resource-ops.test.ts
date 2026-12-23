@@ -13,7 +13,7 @@ function mk(workflowBody: string, opts: { transactional?: boolean } = {}): strin
   return `
 system Sys {
   subdomain Sales { context Sales {
-    aggregate Order { name: string }
+    aggregate Order is optimisticallyConcurrent { name: string }
     workflow Archive${t} { create(name: string) { ${workflowBody} } }
   } }
   storage pg { type: postgres }
@@ -84,7 +84,7 @@ describe("usage-derived needs", () => {
   const HANDLER_SRC = `
 system Sys {
   subdomain Sales { context Sales {
-    aggregate Order { name: string }
+    aggregate Order is optimisticallyConcurrent { name: string }
     commandHandler Stash(name: string) { salesFiles.put("k/" + name, name) }
   } }
   storage pg { type: postgres }
@@ -130,7 +130,7 @@ describe("resource-op validation", () => {
 const MAILER = `
 system Sys {
   subdomain Sales { context Sales {
-    aggregate Order { customerEmail: string }
+    aggregate Order is optimisticallyConcurrent { customerEmail: string }
     workflow Notify { create(customerEmail: string) { __BODY__ } }
   } }
   storage pg { type: postgres }

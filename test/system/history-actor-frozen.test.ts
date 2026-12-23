@@ -25,8 +25,8 @@ system Mem {
       aggregate Member is tenantOwned { }`
           : ""
       }
-      aggregate Account audited is tenantOwned has crud { label: string }
-      aggregate Loose audited has crud { label: string }
+      aggregate Account is changeAudited, tenantOwned has crud { label: string }
+      aggregate Loose is changeAudited has crud { label: string }
     }
   }
   api MemApi has routes(of: Core)
@@ -50,16 +50,16 @@ async function diags(platform: string, membership = true): Promise<LoomDiagnosti
 }
 
 describe("a history that resolves its actors on a frozen target", () => {
-  it("is found by the plan: tenant-scoped audited aggregates only, and none without a membership", async () => {
+  it("is found by the plan: tenant-scoped audited aggregates only", async () => {
     const loom = enrichLoomModel(lowerModel(await parseValid(system("node"))));
     const sys = loom.systems[0]!;
     const plan = historyActor(sys);
-    expect(plan?.membership.aggregate.name).toBe("Member");
+    expect(plan?.membership?.aggregate.name).toBe("Member");
     const ctx = sys.subdomains[0]!.contexts[0]!;
     const resolving = ctx.aggregates.filter((a) => resolvesHistoryActors(plan, ctx, a));
     expect(resolving.map((a) => a.name)).toEqual(["Account"]);
     const bare = enrichLoomModel(lowerModel(await parseValid(system("node", false)))).systems[0]!;
-    expect(historyActor(bare)).toBeUndefined();
+    expect(historyActor(bare)).toMatchObject({ membership: undefined });
   });
 
   it("is silent on node", async () => {

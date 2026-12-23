@@ -89,14 +89,14 @@ describe("A — a unit-test body may name a second aggregate", () => {
     const src = fileEndingWith(
       await generateSystemFiles(`system Solo {
   subdomain S { context C has handlers {
-    aggregate Widget has crud {
+    aggregate Widget is optimisticallyConcurrent, has crud {
       size: int
       test "size round-trips" {
         let w = Widget.create(size: 3)
         expect(w.size).toBe(3)
       }
     }
-    aggregate Unrelated { label: string  create(label: string) { } }
+    aggregate Unrelated is optimisticallyConcurrent { label: string  create(label: string) { } }
   } }
   api SoloApi has routes(of: S)
   storage primary { type: postgres }

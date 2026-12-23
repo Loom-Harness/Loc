@@ -11,7 +11,7 @@ const src = `
   system S {
     subdomain M {
       context C has handlers {
-        aggregate Note has crud { title: string  active: bool? }
+        aggregate Note is optimisticallyConcurrent, has crud { title: string  active: bool? }
       }
     }
     api A has routes(of: M)

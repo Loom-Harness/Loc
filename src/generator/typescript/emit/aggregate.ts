@@ -1,6 +1,5 @@
 import { unionMembers } from "../../../generator/_payload/union-wire.js";
 import type { SourceMapSubRegion } from "../../../generator/_trace/sourcemap.js";
-import { maskedReadPredicates } from "../../../ir/enrich/mask-taint.js";
 import { isTenantScopedStream, STREAM_TENANT_METADATA } from "../../../ir/enrich/stream-tenancy.js";
 import { rowVersionGuarded } from "../../../ir/enrich/version-check.js";
 import {
@@ -10,6 +9,7 @@ import {
   isRequiredCreateInput,
 } from "../../../ir/enrich/wire-projection.js";
 import { inputOnlyCreateParams } from "../../../ir/plan/input-only-create.js";
+import { unprintedMembers } from "../../../ir/plan/mask-points.js";
 import { snapshottedAggregates } from "../../../ir/plan/snapshot.js";
 import type {
   AggregateIR,
@@ -163,7 +163,7 @@ export function renderAggregate(
   emitProvenance = false,
   emitTrace = false,
   opFragments?: OpFragment[],
-  /** The operation emits that raise their event in another org
+  /** The operation emits that raise their event in another tenant
    *  (`aggregateCrossOrgEmits`). */
   crossOrg: ReadonlySet<StmtIR> = new Set(),
 ): string {
@@ -184,7 +184,7 @@ export function renderAggregate(
     renderEntity(partShape(p, agg), ctx, emitProvenance, emitTrace),
   );
   const rootRendered = renderEntity(
-    rootShape(agg),
+    rootShape(agg, ctx),
     ctx,
     emitProvenance,
     emitTrace,
@@ -294,7 +294,7 @@ function invariantHelperName(e: EntityShape): string {
   return name;
 }
 
-function rootShape(a: AggregateIR): EntityShape {
+function rootShape(a: AggregateIR, ctx: BoundedContextIR): EntityShape {
   return {
     name: a.name,
     isRoot: true,
@@ -319,7 +319,7 @@ function rootShape(a: AggregateIR): EntityShape {
       ? a.fields.find((f) => f.name === ROW_VERSION_FIELD)?.name
       : undefined,
     // An observer body never assigns, so it has no provenance write to trace.
-    observerMethods: [...stampReflectLines(a), ...observerMethodLines(a, false)],
+    observerMethods: [...stampReflectLines(a), ...observerMethodLines(a, false, ctx)],
     principalSeeds: principalSeeds(a),
   };
 }
@@ -434,6 +434,11 @@ function renderEntity(
   crossOrg: ReadonlySet<StmtIR> = new Set(),
 ): string {
   const assertName = invariantHelperName(e);
+  const unprinted = unprintedMembers(
+    e,
+    ctx.valueObjects,
+    ctx.aggregates.flatMap((a) => a.parts),
+  );
   const containsType = (c: ContainmentIR): string =>
     `${c.partName}${c.collection ? "[]" : " | null"}`;
   const containsGetterType = (c: ContainmentIR): string =>
@@ -727,10 +732,11 @@ function renderEntity(
       const checkBody = renderTsStatements(opBody, emitProvenance, {
         emitTrace,
         aggregate: e.name,
+        unprinted,
         op: op.name,
         eventSourced: e.eventSourced,
         domainFloorCodes: true,
-        masked: maskedReadPredicates(e),
+        owner: e,
       });
       if (checkBody.length > 0) ops.push(checkBody);
       ops.push("  }");
@@ -790,10 +796,11 @@ function renderEntity(
     const chunks = renderTsStatementChunks(opBody, emitProvenance, {
       emitTrace,
       aggregate: e.name,
+      unprinted,
       op: op.name,
       eventSourced: e.eventSourced,
       domainFloorCodes: true,
-      masked: maskedReadPredicates(e),
+      owner: e,
       ...(crossOrg.size > 0 ? { crossOrg } : {}),
       ...(op.returnType && e.invariants.length > 0
         ? {
@@ -860,7 +867,7 @@ function renderEntity(
     // THROUGH the throw — the domain floor then answers the same
     // `errors[]` entry the wire rung carries for the rule.
     const code = domainFloorCode(inv.message);
-    const params = code ? tsRuleParams(inv, renderTsExpr, maskedReadPredicates(e)) : undefined;
+    const params = code ? tsRuleParams(inv, renderTsExpr, e) : undefined;
     const exprSrc = code
       ? `${text}, "invariant", ${JSON.stringify(code)}, ${JSON.stringify(domainFloorPointer(inv))}${params ? `, ${params}` : ""}`
       : `${text}, "invariant"`;
@@ -1063,6 +1070,7 @@ function renderEntity(
           renderTsStatements(esCreate.statements, emitProvenance, {
             emitTrace,
             aggregate: e.name,
+            unprinted,
             op: esCreate.name,
             eventSourced: true,
           }),
@@ -1141,10 +1149,11 @@ function renderEntity(
                 renderTsStatements(e.createBody, emitProvenance, {
                   emitTrace,
                   aggregate: e.name,
+                  unprinted,
                   op: "create",
                   eventSourced: false,
                   domainFloorCodes: true,
-                  masked: maskedReadPredicates(e),
+                  owner: e,
                 }),
                 "  }",
               ]
@@ -1256,7 +1265,7 @@ function renderEntity(
     body: renderTsStatements(
       ap.statements,
       emitProvenance,
-      { emitTrace, aggregate: e.name, op: `apply(${ap.event})`, eventSourced: true },
+      { emitTrace, aggregate: e.name, unprinted, op: `apply(${ap.event})`, eventSourced: true },
       foldCtx,
     ),
   }));

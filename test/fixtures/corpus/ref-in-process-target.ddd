@@ -9,14 +9,14 @@ system RefInProcessTarget {
   subdomain Shop {
     tenancy using Org
     context Directory has handlers {
-      aggregate Org { name: string }
+      aggregate Org is optimisticallyConcurrent { name: string }
       seed default raw {
         Org acme { id: "00000000-0000-4000-8000-0000000000a1", name: "Acme" }
         Org globex { id: "00000000-0000-4000-8000-0000000000b2", name: "Globex" }
       }
     }
     context Prod has handlers {
-      aggregate Acct is tenantOwned { name: string  create(name: string) { name := name } }
+      aggregate Acct is tenantOwned, optimisticallyConcurrent { name: string  create(name: string) { name := name } }
       aggregate Rate persistedAs: eventLog {
         label: string
         create(label: string) { emit RateSet { rate: id, label: label } }
@@ -25,8 +25,8 @@ system RefInProcessTarget {
       event RateSet { rate: Rate id, label: string }
     }
     context Sales has handlers {
-      aggregate Loc is tenantOwned { name: string  create(name: string) { name := name } }
-      aggregate Order is tenantOwned {
+      aggregate Loc is tenantOwned, optimisticallyConcurrent { name: string  create(name: string) { name := name } }
+      aggregate Order is tenantOwned, optimisticallyConcurrent {
         acct: Prod.Acct id
         rates: Prod.Rate id[]
         loc: Loc id?
@@ -56,7 +56,7 @@ system RefInProcessTarget {
 
   test e2e "a reference is admitted through the repository of a target no SQL scopes" against d {
     as { id: "ada", tenantId: "00000000-0000-4000-8000-0000000000a1" }
-    in { org: acme }
+    in { tenant: acme }
     let acct = api.accts.create({ name: "main" })
     let rate = api.rates.create({ label: "std" })
     let loc = api.locs.create({ name: "north" })
@@ -73,7 +73,7 @@ system RefInProcessTarget {
 
     // Another tenant's rows are refused as missing ones; the shared rate is not.
     as { id: "gus", tenantId: "00000000-0000-4000-8000-0000000000b2" }
-    in { org: globex }
+    in { tenant: globex }
     let own = api.accts.create({ name: "theirs" })
     expect(api.orders.create({ acct: acct.id, rates: [], loc: null })).toThrow(422)
     expect(api.orders.create({ acct: own.id, rates: [], loc: loc.id })).toThrow(422)

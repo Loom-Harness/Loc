@@ -1,9 +1,9 @@
-// A ui may listen to an org-less event (#7195): its channel is `delivery:
+// A ui may listen to a tenant-less event (#7195): its channel is `delivery:
 // broadcast`, so one message reaches every signed-in browser.  The event must
 // carry no masked field (`loom.cross-tenant-event-ui`); every listened event
 // is `published` (`loom.ui-listener-internal-event`).
-// The runtime half (two orgs' browsers each receive one frame) is
-// test/behavioral/realtime-org.mjs.
+// The runtime half (two tenants' browsers each receive one frame) is
+// test/behavioral/realtime-tenant.mjs.
 
 import { describe, expect, it } from "vitest";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
@@ -53,7 +53,7 @@ async function refusals(event: string): Promise<string[]> {
     .map((d) => d.message);
 }
 
-describe("a ui listener of an org-less event", () => {
+describe("a ui listener of a tenant-less event", () => {
   it("is admitted when the event is published and unmasked", async () => {
     expect(
       await refusals("published event ProductNotice { product: Product id  text: string }"),

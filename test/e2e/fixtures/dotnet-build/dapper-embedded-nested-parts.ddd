@@ -14,7 +14,7 @@ system DapperEmbeddedNestedParts {
 
   subdomain Sales {
     context Carts has handlers {
-      aggregate Cart has crud {
+      aggregate Cart is optimisticallyConcurrent, has crud {
         customer: string
         // single part-in-part chain: Cart -> Box -> Slip / Item
         contains boxes: Box[]

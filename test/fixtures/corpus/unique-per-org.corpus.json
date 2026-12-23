@@ -1,5 +1,5 @@
 {
-  "title": "Unique keys are per org: a `tenantOwned` key is unique inside each org; `ignoring tenantOwned` keeps it unique across every org",
+  "title": "Unique keys are per tenant: a `tenantOwned` key is unique inside each tenant; `ignoring tenantOwned` keeps it unique across every tenant",
   "doc": "tenancy",
   "backends": [
     "node"
@@ -11,7 +11,7 @@
     "vanilla"
   ],
   "apiCaller": {
-    "//": "The fixture's subject is the per-org unique index; the registry (`Org`) serves no rows the harness principal can read.",
+    "//": "The fixture's subject is the per-tenant unique index; the registry (`Org`) serves no rows the harness principal can read.",
     "uncalled": {
       "route:POST /api/orgs": "tenantRegistryRow",
       "route:GET /api/orgs/{id}": "tenantRegistryRow",
@@ -21,7 +21,7 @@
     }
   },
   "authzGate": {
-    "//": "The tenant floor's refusal arms are the tenancy fixtures' subject; here the cross-org statement is the e2e body itself (each org may hold the same sku).",
+    "//": "The tenant floor's refusal arms are the tenancy fixtures' subject; here the cross-tenant statement is the e2e body itself (each tenant may hold the same sku).",
     "create POST /api/orgs": "sharedTenancyIdentity",
     "getById GET /api/orgs/{id}": "sharedTenancyIdentity",
     "destroy DELETE /api/orgs/{id}": "sharedTenancyIdentity",

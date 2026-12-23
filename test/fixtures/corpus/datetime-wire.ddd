@@ -37,14 +37,14 @@
 system DatetimeWire {
   subdomain Scheduling {
     context Booking has handlers {
-      aggregate Venue is softDeletable has softDelete, crud {
+      aggregate Venue is softDeletable, optimisticallyConcurrent has softDelete, crud {
         name: string
         openedAt: datetime
         capacity: int
         fee: decimal
       }
 
-      aggregate Slot has crud {
+      aggregate Slot is optimisticallyConcurrent, has crud {
         label: string
         startsAt: datetime
         venueId: Venue id
@@ -63,7 +63,7 @@ system DatetimeWire {
         label: string
         until: datetime?
       }
-      aggregate Roster has crud {
+      aggregate Roster is optimisticallyConcurrent, has crud {
         name: string
         windows: Window[]
         main: Window?

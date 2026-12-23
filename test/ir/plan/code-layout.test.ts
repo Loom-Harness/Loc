@@ -130,27 +130,27 @@ system S {
       enum Internal { X, Y }
       published event OrderPlaced { order: Order id, customer: Customers.Customer id, priority: Priority, stamp: Stamp }
       event OrderNoted { order: Order id, customer: Customers.Customer id }
-      aggregate Order has crud { note: string }
+      aggregate Order is optimisticallyConcurrent, has crud { note: string }
     }
     context Customers has handlers {
       published event CustomerFlagged { customer: Customer id, lastOrder: Orders.Order id }
-      aggregate Customer has crud { name: string }
+      aggregate Customer is optimisticallyConcurrent, has crud { name: string }
     }
     context Billing has handlers {
       published event Billed { invoice: Invoice id, ledger: Ledger.Entry id }
-      aggregate Invoice has crud { total: int }
+      aggregate Invoice is optimisticallyConcurrent, has crud { total: int }
     }
     context Ledger has handlers {
       published event Posted { entry: Entry id, shipment: Shipping.Shipment id }
-      aggregate Entry has crud { amount: int }
+      aggregate Entry is optimisticallyConcurrent, has crud { amount: int }
     }
     context Shipping has handlers {
       published event Shipped { shipment: Shipment id, invoice: Billing.Invoice id }
-      aggregate Shipment has crud { ref: string }
+      aggregate Shipment is optimisticallyConcurrent, has crud { ref: string }
     }
     context Catalog has handlers {
       published event Listed { order: Orders.Order id }
-      aggregate Item has crud { sku: string }
+      aggregate Item is optimisticallyConcurrent, has crud { sku: string }
     }
   }
   api SalesApi has routes(of: Sales)

@@ -4,8 +4,10 @@
 // entry's actor.  The audit row keeps only the copy of the principal
 // (`principalCopy`), never a name: the name is looked up
 // when the history is READ, from the membership rows of the tenant that owns
-// the viewed row, and never written back.  A system with no membership
-// aggregate has no such lookup and its history keeps the copy as stored.
+// the viewed row, and never written back.  Where no membership can be looked up
+// (the system binds none, or the deployable does not host it) only the
+// pseudonym arm applies: another tenant's actor is hidden all the same, and
+// every other entry keeps the copy as stored.
 //
 // Each actor of an entry resolves to one of four kinds, tried in this order:
 //
@@ -14,9 +16,9 @@
 //              names it `service:<Name>` with its declared role.
 //   member     the actor holds a membership in the viewed tenant, active or
 //              left (an erased one is blanked and counts as none), whatever
-//              their home org.  The entry shows its `name`, masked exactly as
+//              their home tenant.  The entry shows its `name`, masked exactly as
 //              the membership's own read masks it for this caller.
-//   pseudonym  no membership, and the actor's home org is not the viewed
+//   pseudonym  no membership, and the actor's home tenant is not the viewed
 //              tenant (a support engineer admitted by a
 //              crossTenant rule).  Their name, email and raw id never reach
 //              the tenant: the entry carries an opaque per-tenant id, a null
@@ -28,7 +30,8 @@
 // HMAC-SHA256 over `<viewed tenant> NUL <user id>`, keyed by the server secret
 // named by `HISTORY_PSEUDONYM.keyEnv`, prefixed `HISTORY_PSEUDONYM.prefix`: the
 // same user is the same id for one tenant and a different one for another, and
-// the id says nothing about the user without the key.
+// the id says nothing about the user without the key.  While the key is unset
+// the id is null: the actor is hidden outright and the read still answers.
 //
 // The viewed tenant is the tenant that owns the viewed row (`auditRowTenant`);
 // an audited aggregate outside tenancy has none and keeps the stored copy.
@@ -64,7 +67,8 @@ export const HISTORY_ACTOR_MEMBER_STATUSES = ["active", "left"] as const;
 
 /** What a system's history actors resolve against. */
 export interface HistoryActorPlan {
-  readonly membership: MembershipRolePlan;
+  /** Undefined in a tenancy that binds no membership. */
+  readonly membership: MembershipRolePlan | undefined;
   /** The access-record aggregate the pseudonym's reason is read from. */
   readonly accessRecord: AccessRecordPlan | undefined;
   /** The declared service principals, matched on the stored copy's id. */
@@ -72,12 +76,11 @@ export interface HistoryActorPlan {
 }
 
 /** The history-actor plan of `sys`, or `undefined` when it declares no
- *  membership aggregate. */
+ *  tenancy: there is no other tenant's actor to hide. */
 export function historyActor(sys: SystemIR): HistoryActorPlan | undefined {
-  const membership = membershipRole(sys);
-  if (!membership) return undefined;
+  if (!sys.tenancy) return undefined;
   return {
-    membership,
+    membership: membershipRole(sys),
     accessRecord: accessRecord(sys),
     services: servicePrincipals(sys),
   };
@@ -85,10 +88,11 @@ export function historyActor(sys: SystemIR): HistoryActorPlan | undefined {
 
 /** What one deployable can resolve, from the contexts it hosts: the lookup
  *  reads the membership rows and the access records over the
- *  deployable's own database, so each arm needs its context hosted.
- *  `undefined` when the membership's context is not hosted. */
+ *  deployable's own database, so each arm needs its context hosted.  The
+ *  pseudonym arm reads neither: it always applies. */
 export interface HistoryActorHosts {
-  readonly membership: MembershipRolePlan;
+  /** The members can be named. */
+  readonly membership: MembershipRolePlan | undefined;
   /** The access record's reasons are available. */
   readonly accessRecord: AccessRecordPlan | undefined;
   readonly services: readonly ServicePrincipalPlan[];
@@ -97,19 +101,19 @@ export interface HistoryActorHosts {
 export function historyActorHosts(
   plan: HistoryActorPlan,
   hostedContextNames: readonly string[],
-): HistoryActorHosts | undefined {
-  if (!hostedContextNames.includes(plan.membership.context.name)) return undefined;
-  const ar = plan.accessRecord;
+): HistoryActorHosts {
+  const hosted = <P extends { readonly context: { readonly name: string } }>(
+    p: P | undefined,
+  ): P | undefined => (p && hostedContextNames.includes(p.context.name) ? p : undefined);
   return {
-    membership: plan.membership,
-    accessRecord: ar && hostedContextNames.includes(ar.context.name) ? ar : undefined,
+    accessRecord: hosted(plan.accessRecord),
+    membership: hosted(plan.membership),
     services: plan.services,
   };
 }
 
 /** What `dep` resolves history actors against, or `undefined` when the system
- *  has no membership, `dep` does not host its context, or `dep` authenticates
- *  no caller (a history actor is read against the caller's own principal). */
+ *  has no tenancy or `dep` authenticates no caller (it stores no actor). */
 export function historyActorsOn(
   sys: SystemIR,
   dep: Pick<DeployableIR, "contextNames" | "auth">,
@@ -127,7 +131,7 @@ export function historyActorTenant(agg: AggregateIR): ScopeTenant | undefined {
 
 /** Does the history read of `agg` in `ctx` resolve its actors? */
 export function resolvesHistoryActors(
-  plan: Pick<HistoryActorPlan, "membership"> | undefined,
+  plan: HistoryActorPlan | HistoryActorHosts | undefined,
   ctx: BoundedContextIR,
   agg: AggregateIR,
 ): boolean {

@@ -38,7 +38,7 @@ const FIXTURE = `
 system Demo {
   subdomain Shop {
     context Catalog has handlers {
-      aggregate Counter has crud {
+      aggregate Counter is optimisticallyConcurrent, has crud {
         count: int = 0
         label: string = "untitled"
         operation bump() { count := count + 1 }
@@ -61,7 +61,7 @@ const BARE_FIXTURE = `
 system Demo {
   subdomain Shop {
     context Catalog has handlers {
-      aggregate Counter {
+      aggregate Counter is optimisticallyConcurrent {
         count: int = 0
         label: string = "untitled"
         operation bump() { count := count + 1 }
@@ -197,7 +197,7 @@ const BOOL_FIXTURE = `
 system Flags {
   subdomain D {
     context Settings has handlers {
-      aggregate Toggle {
+      aggregate Toggle is optimisticallyConcurrent {
         label: string
         enabled: bool = true
         plain: bool
@@ -260,7 +260,7 @@ const MONEY_FIXTURE = `
 system Shop {
   subdomain D {
     context Carts has handlers {
-      aggregate Cart has crud {
+      aggregate Cart is optimisticallyConcurrent, has crud {
         label: string
         total: money = 0.00
       }

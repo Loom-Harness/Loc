@@ -1,0 +1,4 @@
+{
+  "test/system/multifile-regression.test.ts#5b769a30a1 :: nobody-knows": {"n": 2, "why": "re-keyed after the window-1A merge (repository declaration removed)"},
+  "test/system/multifile-regression.test.ts#5b769a30a1 :: unknown{unresolved-type}": {"n": 2, "why": "re-keyed after the window-1A merge (repository declaration removed)"}
+}

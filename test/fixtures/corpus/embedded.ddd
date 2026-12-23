@@ -2,7 +2,7 @@
 system EmbSys {
   subdomain Shop {
     context Shop has handlers {
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         customer: string
         total: money
         contains lines: LineItem[]

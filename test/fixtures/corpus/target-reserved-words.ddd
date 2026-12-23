@@ -3,7 +3,7 @@ system TargetReservedWords {
     context Lexicon has handlers {
       enum Keyword { after, alias, and, any, arguments, assert, async, atomic, base, begin, boolean, break, byte, bytes, case, catch, char, checked, class, classmethod, cls, cond, const, constraint, constructor, continue, copy, covariant, data, debugger, declare, def, default, deferred, defmodule, defp, del, delegate, delete, dict, do, done, double, downcast, downto, dynamic, eager, elif, end, eval, except, exception, exec, explicit, export, extension, external, factory, final, finally, fixed, float, fn, foreach, fun, functor, get, global, goto, hide, implicit, include, infer, inherit, init, inline, input, instanceof, interface, is, keyof, lambda, late, lazy, len, library, list, lock, map, member, method, mixin, module, mutable, namespace, native, never, new, nil, nonlocal, not, object, open, operator, out, override, package, parallel, params, part, pass, permits, print, process, property, protected, public, pure, quote, raise, rec, receive, record, ref, require, rescue, rethrow, sbyte, sealed, self, set, short, show, sizeof, stackalloc, static, staticmethod, str, strictfp, struct, super, switch, synchronized, tailcall, then, throw, throws, to, trait, transient, try, typedef, typeof, uint, ulong, unchecked, unknown, unquote, unsafe, upcast, ushort, using, val, value, var, virtual, void, volatile, while, yield }
 
-      aggregate Keywords has crud {
+      aggregate Keywords is optimisticallyConcurrent, has crud {
         abstract: string
         after: string
         alias: string
@@ -195,7 +195,7 @@ system TargetReservedWords {
         kind: Keyword
       }
 
-      aggregate Verbs has crud {
+      aggregate Verbs is optimisticallyConcurrent, has crud {
         tally: int
         operation after(after: int) { tally := after }
         operation alias(alias: int) { tally := alias }

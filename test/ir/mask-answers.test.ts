@@ -243,6 +243,40 @@ describe("an argument a rule names in its refusal", () => {
   });
 });
 
+describe("a value object whose rule names its values in its refusal", () => {
+  const cash = `valueObject Cash {
+    amount: int
+    derived twice: int = amount * 2
+    invariant RULE
+  }`;
+  const cut = (value: string, gate = "") =>
+    `operation cut(by: int): int ${gate} { let c = Cash { amount: ${value} }  return 1 }`;
+  const named = "notNegative: amount >= 0";
+
+  it.each([
+    ["read directly", named],
+    ["read through its derived", "twicePositive: twice >= 0"],
+  ])("is refused when it is built from a masked field, %s", async (_, rule) => {
+    const hits = await found(cash.replace("RULE", rule), cut("pay - by"));
+    // The operation, and the generated handler that calls it.
+    expect(hits).toEqual(
+      ["Emp.cut", "CutEmp"].map((unit) => ({
+        source: `Work/${unit}`,
+        message: diagMessage("loom.mask-flow#echoed", { unit, via: "Emp.pay" }),
+      })),
+    );
+  });
+
+  it.each([
+    ["the value is the caller's own", named, cut("by")],
+    ["the rule is unnamed, so its refusal has no `params`", "amount >= 0", cut("pay - by")],
+    ["the caller is held to the mask", named, cut("pay - by", `requires ${HR}`)],
+    ["the value is accepted", named, cut("exposed(pay - by)")],
+  ])("is admitted when %s", async (_, rule, op) => {
+    expect(await found(cash.replace("RULE", rule), op)).toEqual([]);
+  });
+});
+
 it("`exposed(…)` accepts the one answer it is written in", async () => {
   expect(await found(query("bool", "return exposed(e.pay > 1)"))).toEqual([]);
   expect(

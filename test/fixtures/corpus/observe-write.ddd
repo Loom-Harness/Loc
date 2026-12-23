@@ -22,7 +22,7 @@ system ObserveWriteSys {
         invariant n >= 0
       }
 
-      aggregate Order has crud {
+      aggregate Order is optimisticallyConcurrent, has crud {
         title: string
         qty: int
         revision: int managed

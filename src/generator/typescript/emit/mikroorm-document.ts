@@ -25,6 +25,7 @@ import { DOMAIN_NAMES } from "../../_symbols/plan.js";
 import { aggregateModule, authModule, barrel, NODE_MODULES, obsModule } from "../layout.js";
 import { ownHandle } from "../own-handle.js";
 import { synthProjectionFinds } from "../projection-finds.js";
+import { renderTsType } from "../render-expr.js";
 import {
   docTypeAlias,
   documentCapabilityBody,
@@ -59,7 +60,7 @@ import { mikroSaveTxLines } from "./mikroorm-config.js";
 import { rowClassOf } from "./mikroorm-entities.js";
 import { mikroBlobGetByIdLines } from "./mikroorm-filter.js";
 import { mikroRowVersionDeleteMethod } from "./mikroorm-guarded-write.js";
-import { maskUserImport, tsParamType, usesRawFragment } from "./mikroorm-shared.js";
+import { maskUserImport, usesRawFragment } from "./mikroorm-shared.js";
 
 const N = DOMAIN_NAMES.ts;
 
@@ -119,7 +120,7 @@ export function renderMikroDocumentRepository(
     // see).  That mismatch — not any missing accessor — is what
     // `MIKROORM_SUBSET` was really describing when it refused the shape.
     const usesUser = findUsesCurrentUser(f);
-    const baseParams = f.params.map((p) => `${N.binding(p.name)}: ${tsParamType(p.type)}`);
+    const baseParams = f.params.map((p) => `${N.binding(p.name)}: ${renderTsType(p.type)}`);
     const params = (usesUser ? [...baseParams, `currentUser: ${TT.User}`] : baseParams).join(", ");
     const pred = findPredicate(agg, f, ctx);
     const isArray = f.returnType.kind === "array";

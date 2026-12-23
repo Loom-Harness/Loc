@@ -21,6 +21,7 @@ import {
   uiFrameworkNames,
 } from "../../../platform/target-facts.js";
 import { parseBuiltinDesignRef } from "../../../util/builtin-formats.js";
+import { AUDIT_ENTRY_AGGREGATE } from "../../../util/builtin-type-names.js";
 import {
   FRAME_PRIMITIVES,
   POST_FREEZE_CONSTRUCTS,
@@ -29,13 +30,15 @@ import {
 import { QUEUE_STATS_VERB } from "../../../util/queue-stats.js";
 import { CONTRACT_VERBS } from "../../../util/repository-contract.js";
 import { builtinNamesIn, withBuiltinsWhereLive } from "../../enrich/builtin-hosting.js";
-import { carriesFieldMask } from "../../enrich/mask-taint.js";
+import { carriesFieldMask } from "../../enrich/mask-members.js";
 import { switchLeavesHomeOrg } from "../../plan/access-record.js";
+import { isChangeAudited } from "../../plan/change-audit.js";
 import { operationCrossOrgEmits } from "../../plan/cross-org-emit.js";
 import {
   effectivePermissions,
   isPrincipalPermissionsRead,
 } from "../../plan/effective-permissions.js";
+import { withChangeAuditAsAudited } from "../../plan/frozen-change-audit.js";
 import {
   readsEventStream,
   withoutScaffoldedHandlers,
@@ -78,19 +81,31 @@ import type { OriginRef } from "../../types/origin.js";
 import { eachContextBody, entryName } from "../../util/bodies.js";
 import { bytesType } from "../../util/bytes-type.js";
 import { realtimeEventTypes } from "../../util/channels.js";
+import { registryContextName } from "../../util/current-tenant.js";
 import { contextDatabase, databasesOf } from "../../util/databases.js";
 import { answersPerArm, type EntryResult, entryResult } from "../../util/entry-result.js";
 import { forEachContextExpr, forEachUiExpr } from "../../util/model-exprs.js";
-import { registryContextName } from "../../util/org-context.js";
 import { uiSignOutHosts } from "../../util/sign-out-effect.js";
 import { isPrincipalRoleRead } from "../../util/system-principal.js";
 import { bodyUsesPrimitive } from "../../util/uses-primitive.js";
 import { walkExprDeep, walkWorkflowStmtsDeep } from "../../util/walk.js";
+import { forApiRead } from "../../util/wire-access.js";
 import { commandCreateEntryResult } from "../../util/workflow-command-route.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 import { foreignExists, guardedOpCalls } from "./exists-checks.js";
 import type { ConstructUse } from "./target-capability-checks.js";
 import { mountedUis } from "./ui-framework-checks.js";
+
+const hiddenValueObjectFields = (ctx: BoundedContextIR): ConstructUse[] =>
+  ctx.valueObjects.flatMap((vo) =>
+    vo.fields
+      .filter((f) => forApiRead([f]).length === 0)
+      .map((f) => ({
+        what: `value object '${ctx.name}.${vo.name}' field '${f.name}'`,
+        source: `${ctx.name}/${vo.name}`,
+        origin: f.origin,
+      })),
+  );
 
 const perArm = (r: EntryResult | undefined): boolean => r !== undefined && answersPerArm(r);
 
@@ -100,7 +115,7 @@ export interface PostFreezeRow {
   /** The construct as the author wrote it, for the message (`` `undo` steps``). */
   readonly label: string;
   readonly backend?: (ctx: BoundedContextIR, sys: SystemIR, d: DeployableIR) => ConstructUse[];
-  readonly ui?: (ui: UiIR, sys: SystemIR) => ConstructUse[];
+  readonly ui?: (ui: UiIR, sys: SystemIR, d: DeployableIR) => ConstructUse[];
 }
 
 /** Where each post-freeze construct is used.  A `Record` over the union, so a
@@ -166,6 +181,20 @@ function keywordNamedMembers(ctx: BoundedContextIR): ConstructUse[] {
 }
 
 export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRow>> = {
+  "member:hiddenField@valueObject": {
+    label: "an `internal` or `secret` value object field",
+    backend: (ctx) => hiddenValueObjectFields(ctx),
+    ui: (ui, sys, d) =>
+      sys.subdomains
+        .flatMap((sd) => sd.contexts)
+        .filter((ctx) => d.contextNames.includes(ctx.name))
+        .flatMap((ctx) =>
+          hiddenValueObjectFields(ctx).map((u) => ({
+            ...u,
+            what: `ui '${ui.name}' reading ${u.what}`,
+          })),
+        ),
+  },
   "name:keyword@member": {
     label: "a member named by a keyword or contract verb (`operation find()`, `enum E { type }`)",
     backend: (ctx) => keywordNamedMembers(ctx),
@@ -459,7 +488,7 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
       return uses;
     },
   },
-  "stmt:withOrg@workflow": {
+  "stmt:withTenant@workflow": {
     label: "`with` blocks",
     backend: (ctx) => {
       const uses: ConstructUse[] = [];
@@ -488,7 +517,7 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
       for (const b of bodies) {
         for (const top of b.s) {
           walkWorkflowStmtsDeep(top, (st) => {
-            if (st.kind === "with-org" || st.kind === "with-user")
+            if (st.kind === "with-tenant" || st.kind === "with-user")
               uses.push({ what: b.what, source: b.source, origin: b.origin });
           });
         }
@@ -541,8 +570,8 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
           source: `${ctx.name}/handler/${h.name}`,
         })),
   },
-  "stmt:withOrg@operation": {
-    label: "events an operation raises in another org",
+  "stmt:withTenant@operation": {
+    label: "events an operation raises in another tenant",
     backend: (ctx, sys) =>
       ctx.aggregates.flatMap((agg) =>
         agg.operations
@@ -610,9 +639,16 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
   "aggregate:builtin@context": {
     label: "the built-in aggregates (`DeadLetter`, `AuditEntry`)",
     // The built-in's own declarations are not a use: a context a live backend
-    // also serves keeps them.
+    // also serves keeps them.  Nor is `policy { read AuditEntry … }` where the
+    // context serves a history: it gates that read, which every backend renders.
     backend: (ctx) => {
-      const names = builtinNamesIn(withBuiltinsWhereLive(ctx, false));
+      const history = ctx.repositories.some((r) => r.historyFind);
+      const names = builtinNamesIn({
+        ...withBuiltinsWhereLive(ctx, false),
+        policyReadGates: (ctx.policyReadGates ?? []).filter(
+          (g) => !history || g.aggregate !== AUDIT_ENTRY_AGGREGATE,
+        ),
+      });
       return names.length === 0
         ? []
         : [
@@ -1006,8 +1042,9 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
     },
   },
   "aggregate:accessRecord@context": {
-    label: "an access record (a reason for a switch outside the top org, and the record it writes)",
-    // The registry rung lets a caller switch into a foreign org, and every such
+    label:
+      "an access record (a reason for a switch outside the top tenant, and the record it writes)",
+    // The registry rung lets a caller switch into a foreign tenant, and every such
     // switch writes the built-in `AccessRecord`, which only a live backend serves.
     backend: (ctx, sys) => {
       if (ctx.name !== registryContextName(sys) || !switchLeavesHomeOrg(sys)) return [];
@@ -1025,6 +1062,7 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
     label: "an audited aggregate's history with each actor resolved from the tenant's memberships",
     backend: (ctx, sys) => {
       const plan = historyActor(sys);
+      if (!plan?.membership) return [];
       return ctx.aggregates
         .filter((a) => resolvesHistoryActors(plan, ctx, a))
         .map((a) => ({
@@ -1088,6 +1126,31 @@ function refuse(
   });
 }
 
+/** A frozen backend hosting a change-audited aggregate records less than the
+ *  capability promises; say so. */
+function warnPublicOnlyAudit(
+  diags: LoomDiagnostic[],
+  d: DeployableIR,
+  ctxByName: ReadonlyMap<string, BoundedContextIR>,
+): void {
+  for (const ctxName of d.contextNames) {
+    for (const agg of ctxByName.get(ctxName)?.aggregates ?? []) {
+      if (agg.builtin || !isChangeAudited(agg)) continue;
+      diags.push({
+        severity: "warning",
+        code: "loom.observe-frozen-public-only",
+        message: diagMessage("loom.observe-frozen-public-only", {
+          aggregate: agg.name,
+          deployable: d.name,
+          platform: d.platform,
+        }),
+        source: `${ctxName}/${agg.name}`,
+        origin: agg.origin,
+      });
+    }
+  }
+}
+
 /** Refuse every use of a post-freeze construct on a frozen target.  `rows`
  *  defaults to the shipped list; a test passes its own. */
 export function validateFrozenTargets(
@@ -1102,12 +1165,22 @@ export function validateFrozenTargets(
   const backends = new Set(backendPlatformNames());
   // A frozen backend emits neither the routes `routes` wrote nor the
   // handlers `handlers` wrote, so neither is judged on it.
-  const frozenSys: SystemIR = { ...sys, apis: sys.apis.map(withScaffoldedApiDerived) };
+  // A check that reads the whole system sees the same lowered view as its
+  // context does (which audit tables exist, and in which schemas).
+  const frozenSys: SystemIR = {
+    ...sys,
+    apis: sys.apis.map(withScaffoldedApiDerived),
+    subdomains: sys.subdomains.map((s) => ({
+      ...s,
+      contexts: s.contexts.map(withChangeAuditAsAudited),
+    })),
+  };
   for (const d of sys.deployables) {
     // A frontend inherits its target backend's `moduleNames` but renders no
     // handler body: its backend half is judged on the host that serves it.
     const backendFrozen = backends.has(d.platform) && factsFor(d.platform)?.frozen === true;
     const uis = mountedUis(sys, d);
+    if (backendFrozen) warnPublicOnlyAudit(diags, d, ctxByName);
     for (const construct of constructs) {
       const row = rows[construct];
       if (!row) continue;
@@ -1115,7 +1188,11 @@ export function validateFrozenTargets(
         for (const ctxName of d.contextNames) {
           const ctx = ctxByName.get(ctxName);
           if (!ctx) continue;
-          for (const use of row.backend(withoutScaffoldedHandlers(ctx, sys.apis), frozenSys, d)) {
+          for (const use of row.backend(
+            withChangeAuditAsAudited(withoutScaffoldedHandlers(ctx, sys.apis)),
+            frozenSys,
+            d,
+          )) {
             refuse(diags, row, use, d, `platform ${d.platform}`, liveBackends());
           }
         }
@@ -1124,7 +1201,7 @@ export function validateFrozenTargets(
         for (const { ui, fw } of uis) {
           const target = frozenUiTarget(fw, d);
           if (target === undefined) continue;
-          for (const use of row.ui(ui, sys)) refuse(diags, row, use, d, target, liveUiTargets());
+          for (const use of row.ui(ui, sys, d)) refuse(diags, row, use, d, target, liveUiTargets());
         }
       }
     }

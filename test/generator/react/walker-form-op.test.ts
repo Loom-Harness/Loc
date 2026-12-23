@@ -18,7 +18,7 @@ const SRC = `
   system S {
     subdomain Sales {
       context Sales has handlers {
-        aggregate Order {
+        aggregate Order is optimisticallyConcurrent {
           customerId: string
           derived display: string = customerId
           quantity:   int
@@ -104,7 +104,7 @@ const COMPONENT_SRC = `
   system S {
     subdomain Sales {
       context Sales has handlers {
-        aggregate Order {
+        aggregate Order is optimisticallyConcurrent {
           customerId: string
           derived display: string = customerId
           operation confirm() { }
@@ -163,7 +163,7 @@ const BARE_OPFORM_SRC = `
   system S {
     subdomain Sales {
       context Sales has handlers {
-        aggregate Order {
+        aggregate Order is optimisticallyConcurrent {
           customerId: string
           derived display: string = customerId
           operation confirm() { }

@@ -176,10 +176,10 @@ describe("Hono ERP-bundle generator regressions", () => {
       system Sys {
         subdomain D {
           context Crm has handlers {
-            abstract aggregate Contact {
+            abstract aggregate Contact is optimisticallyConcurrent {
               email: string
             }
-            aggregate PersonContact extends Contact has crud {
+            aggregate PersonContact extends Contact is optimisticallyConcurrent, has crud {
               firstName: string
             }
           }

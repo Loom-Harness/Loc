@@ -7,7 +7,7 @@
 system DocFilter {
   subdomain D {
     context Cms has handlers {
-      aggregate Article {
+      aggregate Article is optimisticallyConcurrent {
         title: string
         isDeleted: bool
         // soft-delete capability — every read hides a deleted article.

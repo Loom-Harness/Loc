@@ -1,0 +1,3 @@
+{
+  "test/language/lsp/generated-nav.test.ts#a104b24a09 :: ir-differs": {"n": 2, "why": "re-keyed after the window-1A merge (repository declaration removed)"}
+}

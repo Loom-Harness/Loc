@@ -14,7 +14,7 @@ async function validateString(src: string) {
 const SRC = (ret: string) => `
 system S { subdomain D { context C {
   error Rejected { reason: string }
-  aggregate Order has crud {
+  aggregate Order is optimisticallyConcurrent, has crud {
     code: string
     operation decide(kind: string): Order or Rejected {
       ${ret}

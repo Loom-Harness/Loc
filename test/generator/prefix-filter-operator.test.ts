@@ -98,7 +98,7 @@ system Trimmed {
   subdomain Core {
     context Docs has handlers {
       criterion Trimmed of Doc = this.path.trim() == "root"
-      aggregate Doc {
+      aggregate Doc is optimisticallyConcurrent {
         path: string
         filter Trimmed
       }

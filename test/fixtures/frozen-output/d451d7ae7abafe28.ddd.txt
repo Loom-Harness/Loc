@@ -1,7 +1,7 @@
 
 system Shop {
   subdomain Sales { context Orders has handlers {
-    aggregate Product { label: string  default: int  class: string }
+    aggregate Product is optimisticallyConcurrent { label: string  default: int  class: string }
     projection ByLabel {
       label: string
       default: int

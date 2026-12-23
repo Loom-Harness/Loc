@@ -18,7 +18,7 @@ import {
 // (plain Ecto/Phoenix) backend. Boots the `tenancy-hierarchy.ddd` corpus
 // fixture (a registry `implements tenantRegistry` + `tenantOwned` aggregates
 // under the default floor, `allow local` and `deny write`) against a throwaway
-// postgres and runs the shared `assertHierarchyIsolation` sequence: every org
+// postgres and runs the shared `assertHierarchyIsolation` sequence: every tenant
 // reads exactly its own rows — a parent never its child's — no `data_key`
 // column exists, and the write scope is the same floor. Opt-in:
 // LOOM_TENANCY_E2E_ELIXIR=1. Needs elixir/mix on PATH + docker (postgres
@@ -43,7 +43,7 @@ function hasElixir(): boolean {
 describe.skipIf(!ENABLED)(
   "registry-tree isolation over the generated vanilla Phoenix backend (LOOM_TENANCY_E2E_ELIXIR=1)",
   () => {
-    it("each org reads only its own rows, whatever the registry tree — over the wire", async () => {
+    it("each tenant reads only its own rows, whatever the registry tree — over the wire", async () => {
       if (!hasElixir())
         throw new Error(
           "LOOM_TENANCY_E2E_ELIXIR=1 set but `mix` is not on PATH. " +

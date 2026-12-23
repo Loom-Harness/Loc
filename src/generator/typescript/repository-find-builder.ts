@@ -26,7 +26,6 @@ import type {
   EntityPartIR,
   FindIR,
   RetrievalIR,
-  TypeIR,
 } from "../../ir/types/loom-ir.js";
 import { exprUsesCurrentUser, findUsesCurrentUser } from "../../ir/types/loom-ir.js";
 import { defaultSortOrder, sortableFields } from "../../ir/util/sortable-fields.js";
@@ -39,6 +38,7 @@ import { renderHonoStoreLogCall } from "../_obs/render-hono.js";
 import { DOMAIN_NAMES } from "../_symbols/plan.js";
 import { joinColumnName, joinTableConstName } from "./emit.js";
 import { findParamBindings, pagedEnvelopeLiteral, pagedLocalNames } from "./paged-locals.js";
+import { renderTsType } from "./render-expr.js";
 import { associationMapLines, associationsOf } from "./repository-associations-builder.js";
 import {
   hydrateEntityExpr,
@@ -138,7 +138,7 @@ export function renderCriterionFn(
       ctx,
       exprUsesCurrentUser(c.body) ? { principalAccessor: "requireCurrentUser()" } : undefined,
     ) ?? refuseOutOfVocabulary("drizzle-predicate", `body of criterion '${c.name}'`);
-  const params = c.params.map((p) => `${N.binding(p.name)}: ${tsTypeForReturn(p.type)}`).join(", ");
+  const params = c.params.map((p) => `${N.binding(p.name)}: ${renderTsType(p.type)}`).join(", ");
   return `const ${criterionFnName(c.name)} = (${params}) => ${lowered.expr};`;
 }
 
@@ -320,10 +320,20 @@ function bulkLoadValueCollectionLines(
   ]);
 }
 
+/** The root rows a read selects, awaited.  With `actorTenant` (the audit store's,
+ *  `src/ir/plan/audit-entry-actors.ts`) each row's actor is what the row's
+ *  tenant may see, so no read of the repository holds the stored copy. */
+function rootRowsOf(select: string, db: string, actorTenant: string | undefined): string {
+  return actorTenant === undefined
+    ? `await ${select}`
+    : `await ${T.resolveRowActors}(${db}, await ${select}, (r) => r.${actorTenant})`;
+}
+
 export function findManyByIdsMethod(
   agg: EnrichedAggregateIR,
   ctx: BoundedContextIR,
   filterPred: string | null = null,
+  actorTenant?: string,
 ): string {
   const tableName = repoTableName(agg, ctx);
   // Compose the capability filter onto the TPH-aware id/kind base.
@@ -338,7 +348,7 @@ export function findManyByIdsMethod(
   return lines(
     `  async findManyByIds(ids: ${TT.Ids}.${agg.name}Id[]): Promise<${agg.name}[]> {`,
     `    if (ids.length === 0) return [];`,
-    `    const rootRows = await this.db.select().from(schema.${tableName}).where(${rootWhere}).orderBy(${drizzleOrderBy(tableName)});`,
+    `    const rootRows = ${rootRowsOf(`this.db.select().from(schema.${tableName}).where(${rootWhere}).orderBy(${drizzleOrderBy(tableName)})`, "this.db", actorTenant)};`,
     `    if (rootRows.length === 0) return [];`,
     needsIdsLocal && `    const rootIds = rootRows.map((r) => r.id);`,
     ...bulkLoadContainmentLines(eagerContains, agg, ctx),
@@ -354,12 +364,13 @@ export function findByIdMethod(
   ctx: BoundedContextIR,
   emitTrace = false,
   filterPred: string | null = null,
+  actorTenant?: string,
 ): string {
   // Inner body of the `db.transaction(async (tx) => { … })` callback.
   // Built at 6-space indent so we can wrap it differently for --trace
   // (which needs an outer try/catch + tx_begin/commit/rollback logs)
   // without duplicating the body across both variants.
-  const body = txCallbackBody(agg, ctx, filterPred);
+  const body = txCallbackBody(agg, ctx, filterPred, actorTenant);
   return lines(
     `  async findById(id: ${TT.Ids}.${agg.name}Id): Promise<${agg.name} | null> {`,
     emitTrace
@@ -391,6 +402,7 @@ function txCallbackBody(
   agg: EnrichedAggregateIR,
   ctx: BoundedContextIR,
   filterPred: string | null = null,
+  actorTenant?: string,
 ): string[] {
   const tableName = repoTableName(agg, ctx);
   const rootWhere = combinePredicate(`eq(schema.${tableName}.id, id)`, filterPred);
@@ -427,7 +439,7 @@ function txCallbackBody(
     ];
   });
   return [
-    `      const rootRows = await tx.select().from(schema.${tableName}).where(${rootWhere});`,
+    `      const rootRows = ${rootRowsOf(`tx.select().from(schema.${tableName}).where(${rootWhere})`, "tx", actorTenant)};`,
     `      if (rootRows.length === 0) {`,
     `        ${renderHonoStoreLogCall("aggregateLoaded", `aggregate: "${agg.name}", id: id as string, found: false`)}`,
     `        return null;`,
@@ -450,6 +462,7 @@ export function findQueryMethod(
   find: FindIR,
   ctx: EnrichedBoundedContextIR,
   filterPred: string | null = null,
+  actorTenant?: string,
 ): string {
   const tableName = repoTableName(agg, ctx);
   // When the find's `where` references currentUser, the method gains a
@@ -457,7 +470,7 @@ export function findQueryMethod(
   // Drizzle predicate reads from.  Hono routes / workflow handlers
   // thread the user from `c.get("currentUser")` into the call.
   const usesUser = findUsesCurrentUser(find);
-  const baseParams = find.params.map((p) => `${N.binding(p.name)}: ${tsTypeForReturn(p.type)}`);
+  const baseParams = find.params.map((p) => `${N.binding(p.name)}: ${renderTsType(p.type)}`);
   const params = (usesUser ? [...baseParams, `currentUser: ${TT.User}`] : baseParams).join(", ");
   // An `ignoring <Cap>` / `ignoring *` on this find drops the named
   // capability filters from its `where` conjunction (other finds keep them).
@@ -542,7 +555,7 @@ export function findQueryMethod(
       `    const ${L.countRows} = await this.db.select({ value: count() }).from(schema.${tableName})${whereClause};`,
       `    const ${L.total} = Number(${L.countRows}[0]?.value ?? 0);`,
       `    const ${L.totalPages} = pageSize > 0 ? Math.ceil(${L.total} / pageSize) : 0;`,
-      `    const ${L.rootRows} = await this.db.select().from(schema.${tableName})${whereClause}.orderBy(${declaredOrder ? `...${L.orderBy}` : `${L.orderBy}, ${drizzleClientSortTieBreak(tableName)}`}).limit(pageSize).offset(${L.offset});`,
+      `    const ${L.rootRows} = ${rootRowsOf(`this.db.select().from(schema.${tableName})${whereClause}.orderBy(${declaredOrder ? `...${L.orderBy}` : `${L.orderBy}, ${drizzleClientSortTieBreak(tableName)}`}).limit(pageSize).offset(${L.offset})`, "this.db", actorTenant)};`,
       `    if (${L.rootRows}.length === 0) {`,
       `      ${renderHonoStoreLogCall("findExecuted", `aggregate: "${agg.name}", find: "${find.name}", rows: 0`)}`,
       `      return ${pagedEnvelopeLiteral({ ...L, items: "[]" })};`,
@@ -578,7 +591,7 @@ export function findQueryMethod(
     );
     return lines(
       `  async ${find.name}(${params}): Promise<${agg.name}[]> {`,
-      `    const ${L.rootRows} = await this.db.select().from(schema.${tableName})${whereClause}.orderBy(${drizzleOrderBy(tableName, find.defaultSort, undefined, agg)});`,
+      `    const ${L.rootRows} = ${rootRowsOf(`this.db.select().from(schema.${tableName})${whereClause}.orderBy(${drizzleOrderBy(tableName, find.defaultSort, undefined, agg)})`, "this.db", actorTenant)};`,
       `    if (${L.rootRows}.length === 0) {`,
       `      ${renderHonoStoreLogCall("findExecuted", `aggregate: "${agg.name}", find: "${find.name}", rows: 0`)}`,
       `      return [];`,
@@ -618,7 +631,7 @@ export function findQueryMethod(
     optional
       ? `  async ${find.name}(${params}): Promise<${agg.name} | null> {`
       : `  async ${find.name}(${params}): Promise<${agg.name}> {`,
-    `    const ${L.rootRows} = await this.db.select().from(schema.${tableName})${whereClause}.orderBy(${drizzleOrderBy(tableName, find.defaultSort, undefined, agg)}).limit(1);`,
+    `    const ${L.rootRows} = ${rootRowsOf(`this.db.select().from(schema.${tableName})${whereClause}.orderBy(${drizzleOrderBy(tableName, find.defaultSort, undefined, agg)}).limit(1)`, "this.db", actorTenant)};`,
     optional
       ? [
           `    if (${L.rootRows}.length === 0) {`,
@@ -686,14 +699,13 @@ export function runMethod(
   ctx: EnrichedBoundedContextIR,
   filterPred: string | null = null,
   mapRow?: string,
+  actorTenant?: string,
 ): string {
   const tableName = repoTableName(agg, ctx);
   const methodName = `run${N.type(retrieval.name)}`;
   // Retrieval params + an optional call-site page argument.  `page` is
   // never part of the declaration (retrieval.md) — it rides here.
-  const baseParams = retrieval.params.map(
-    (p) => `${N.binding(p.name)}: ${tsTypeForReturn(p.type)}`,
-  );
+  const baseParams = retrieval.params.map((p) => `${N.binding(p.name)}: ${renderTsType(p.type)}`);
   // The method's own names — its call-site `page` and every local the body
   // declares — step aside for a same-named retrieval param.
   const L = pagedLocalNames(
@@ -766,7 +778,7 @@ export function runMethod(
     `    let ${L.query} = this.db.select().from(schema.${tableName})${whereClause}${orderByClause}.$dynamic();`,
     `    if (${L.page}?.limit !== undefined) ${L.query} = ${L.query}.limit(${L.page}.limit);`,
     `    if (${L.page}?.offset !== undefined) ${L.query} = ${L.query}.offset(${L.page}.offset);`,
-    `    const ${L.rootRows} = await ${L.query};`,
+    `    const ${L.rootRows} = ${rootRowsOf(L.query, "this.db", actorTenant)};`,
     `    if (${L.rootRows}.length === 0) {`,
     `      ${renderHonoStoreLogCall("findExecuted", `aggregate: "${agg.name}", find: "${methodName}", rows: 0`)}`,
     `      return [];`,
@@ -820,30 +832,4 @@ export function buildFindWhereClause(
   // No find-level predicate — but the read scope still applies to every root
   // read, so emit it alone when present.
   return filterPred ? `.where(${filterPred})` : "";
-}
-
-function tsTypeForReturn(t: TypeIR): string {
-  if (t.kind === "id") return `${TT.Ids}.${t.targetName}Id`;
-  if (t.kind === "primitive") {
-    switch (t.name) {
-      case "int":
-      case "long":
-      case "decimal":
-        return "number";
-      case "money":
-        return TT.Decimal;
-      case "string":
-      case "guid":
-      case "date":
-        return "string";
-      case "bool":
-        return "boolean";
-      case "datetime":
-        return "Date";
-    }
-  }
-  if (t.kind === "enum") return t.name;
-  if (t.kind === "array") return `${tsTypeForReturn(t.element)}[]`;
-  if (t.kind === "optional") return `${tsTypeForReturn(t.inner)} | null`;
-  return "unknown";
 }

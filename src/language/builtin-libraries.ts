@@ -18,7 +18,7 @@
 //   LoomAccessRecords aggregate AccessRecord, repository AccessRecords,
 //                    response AccessRecordResponse — seen by the tenancy
 //                    registry's context where the registry rung lets a caller
-//                    switch into a foreign org; tenant-owned
+//                    switch into a foreign tenant; tenant-owned
 //                    (`builtin-access-records.ts`)
 //   LoomAuditEntries enum AuditKind, aggregate AuditEntry (append-only),
 //                    repository AuditEntries, response AuditEntryResponse —

@@ -139,7 +139,7 @@ describe("a hosted context no served api covers", () => {
 system Unserved {
   subdomain Shop {
     context Sales has handlers {
-      aggregate Order audited has crud {
+      aggregate Order is changeAudited, has crud {
         code: string
         operation place() { emit Placed { order: id } }
       }
