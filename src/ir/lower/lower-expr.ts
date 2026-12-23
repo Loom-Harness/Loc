@@ -129,7 +129,7 @@ import type {
   TypeIR,
 } from "../types/loom-ir.js";
 import { lit, type UnresolvedTypeSite } from "../types/loom-ir.js";
-import type { ApiOperationIR } from "../util/api-surface.js";
+import { type ApiOperationIR, operationCallName } from "../util/api-surface.js";
 import { gateRungs, type RequiresStmtIR } from "../util/op-gates.js";
 import { snapshotIdFor } from "../util/prov-id.js";
 import { UNRESOLVED_LAMBDA_PARAM_SHAPE } from "../util/unresolved-lambda-param.js";
@@ -1192,7 +1192,7 @@ function applySuffixToRecv(
     if (env.ui && recv.kind === "ref" && recv.refKind === "unknown") {
       const call = pageApiOpCall(recv.name, ms.member, args, argNames);
       if (call) {
-        const op = findApiOperations(recv.name)?.find((o) => o.id === ms.member);
+        const op = findApiOperations(recv.name)?.find((o) => operationCallName(o) === ms.member);
         return {
           recv: call,
           recvType: op?.responseType ?? { kind: "primitive", name: "string" },
@@ -3043,7 +3043,7 @@ export function remoteApiCall(
   args: ExprIR[],
   argNames: (string | undefined)[],
 ): { call: ExprIR; resultType: TypeIR } | undefined {
-  const opDef = findApiOperations(apiName)?.find((o) => o.id === operationId);
+  const opDef = findApiOperations(apiName)?.find((o) => operationCallName(o) === operationId);
   if (!opDef) return undefined;
   const call: ExprIR = {
     kind: "call",
@@ -3883,7 +3883,7 @@ export function pageApiOpCall(
   args: ExprIR[],
   argNames: (string | undefined)[],
 ): ExprIR | undefined {
-  const opDef = findApiOperations(api)?.find((o) => o.id === operationId);
+  const opDef = findApiOperations(api)?.find((o) => operationCallName(o) === operationId);
   if (!opDef) return undefined;
   return {
     kind: "call",

@@ -65,8 +65,11 @@ export function handlerAction(
   // its subtypes' rows.
   const readNamed = (name: string): AggregateIR | undefined =>
     ctx.aggregates.find((a) => a.name === name);
-  const [first, second, ...rest] = stmts;
+  const [first, second, third, ...rest] = stmts;
   if (!first || rest.length > 0) return undefined;
+  // The one three-statement shape: an operation whose union result is matched
+  // and every variant answered as it is.
+  if (third && !answersEveryVariant(handler, second, third)) return undefined;
 
   if (first.kind === "factory-let" && !second) {
     const aggregate = aggNamed(first.aggName);
@@ -113,6 +116,11 @@ export function handlerAction(
       : undefined;
   }
 
+  if (third && second.kind === "op-call" && second.target === loaded) {
+    const operation = aggregate.operations.find((o) => o.name === second.op);
+    return operation ? { kind: "operation", aggregate, operation } : undefined;
+  }
+
   if (second.kind === "op-call" && second.target === loaded) {
     const operation = aggregate.operations.find((o) => o.name === second.op);
     if (!operation) return undefined;
@@ -123,6 +131,32 @@ export function handlerAction(
     return answers ? { kind: "operation", aggregate, operation } : undefined;
   }
   return undefined;
+}
+
+/** `let r = o.op(…)  match r { <Variant> v => { return v } … }`: the handler
+ *  answers the operation's result, each variant unchanged.  Lowering moves the
+ *  arms' returns into the handler's return value, so the statement's arms are
+ *  empty and the value is a `match` over the same local. */
+function answersEveryVariant(
+  handler: CommandHandlerIR | QueryHandlerIR,
+  call: WorkflowStmtIR | undefined,
+  match: WorkflowStmtIR,
+): boolean {
+  if (call?.kind !== "op-call" || !call.result || match.kind !== "variant-match") return false;
+  const result = call.result.name;
+  const answer = handler.returnValue;
+  return (
+    isRefTo(match.subject, result) &&
+    !match.elseBody &&
+    match.arms.every((a) => a.body.length === 0) &&
+    answer?.kind === "match" &&
+    isRefTo(answer.subject!, result) &&
+    !answer.otherwise &&
+    !!answer.variantArms?.every(
+      (a) =>
+        a.value.kind === "ref" && a.value.refKind === "match-binding" && a.value.name === a.binding,
+    )
+  );
 }
 
 /** The list read of an abstract base: its repository declares no `all` find

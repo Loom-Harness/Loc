@@ -85,7 +85,7 @@ ui Web has pages(of: [SalesApi]) { framework: react }
 ```
 
 ```ddd
-QueryView { of: SalesApi.allOrder(page: pageNum, pageSize: 10, sortKey: sortKey, sortDir: sortDir), … }
+QueryView { of: SalesApi.listOrders(page: pageNum, pageSize: 10, sortKey: sortKey, sortDir: sortDir), … }
 QueryView { of: SalesApi.getOrderById(id: id), single: true, … }
 ```
 

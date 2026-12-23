@@ -556,7 +556,7 @@ export const messages = {
     `reach these reads yet; read the aggregate's \`all\` there.)`,
   "loom.ui-read-api-shaped": (p: { primitive: unknown; spelling: unknown }) =>
     `\`${p.primitive} { of: ${p.spelling} }\` reads an aggregate or a workflow's instances by name, ` +
-    `which this ui's target does not render.  A page there reads an api: \`SalesApi.allOrder(…)\`, ` +
+    `which this ui's target does not render.  A page there reads an api: \`SalesApi.listOrders(…)\`, ` +
     `\`SalesApi.getOrderById(id: id)\`, or the route's handler (\`SalesApi.getOrderHistory(id: id)\`).`,
   "loom.ui-read-unresolved#unbound": (p: {
     primitive: unknown;

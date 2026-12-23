@@ -49,6 +49,7 @@ export function migrationIntents(loom: EnrichedLoomModel) {
     renameIntents: loom.renameIntents,
     tableRenameIntents: loom.tableRenameIntents,
     backfillIntents: loom.backfillIntents,
+    projectionFillIntents: loom.projectionFillIntents,
     sqlSteps: loom.sqlMigrationSteps,
     enumValueRenameIntents: loom.enumValueRenameIntents,
   };
@@ -65,6 +66,7 @@ export function pendingMigrations(
     allowDestructive?: boolean;
     warnings?: MigrationWarning[];
     destructiveRefusals?: (MigrationDestructiveError | MigrationShapeChangeError)[];
+    requireProjectionFill?: boolean;
   } = {},
 ): MigrationDelta[] {
   for (const sys of loom.systems) refuseContextDatabaseMoves(sys, chain);
@@ -75,6 +77,7 @@ export function pendingMigrations(
         allowDestructive: options.allowDestructive,
         warnings: options.warnings,
         destructiveRefusals: options.destructiveRefusals,
+        requireProjectionFill: options.requireProjectionFill,
       }),
     ),
     ...removedContextDeltas(loom.systems, chain, options),
@@ -222,6 +225,7 @@ function recordPendingMigrationsIn(
   const deltas = pendingMigrations(loom, chain, {
     allowDestructive: options.allowDestructive,
     warnings: options.warnings,
+    requireProjectionFill: true,
   });
   return recordGeneration(chain, deltas, {
     name: options.name,
