@@ -1002,9 +1002,15 @@ function emitQueryProjectionRoute(
     // An optional join reference (`join V as v on o.vault`, `vault: V id?`)
     // is absent on some rows; only present ids are loaded.
     const optionalRef = join?.idRef.kind === "member" && join.idRef.memberType.kind === "optional";
-    const idsSource = optionalRef
+    const refs = optionalRef
       ? `${idsSourceForAux(aux, pathToMap)}.filter((x) => x != null)`
       : idsSourceForAux(aux, pathToMap);
+    // A join on a plain string (a row's `tenantId`) names a row only when it
+    // is a uuid; anything else matches none and must not reach the id column.
+    const idsSource =
+      join?.idRef.kind === "member" && !isIdRef(join.idRef.memberType)
+        ? uuidRefs(refs, aux.aggName)
+        : refs;
     const port = join ? joinPorts.get(join.alias) : undefined;
     if (join && port) {
       const read = `${aux.mapVar}Read`;
@@ -1621,6 +1627,15 @@ function joinAbsentGuard(expr: ExprIR, aliasMap: Map<string, JoinAlias>): string
   });
   const conds = [...binds, ...hidden];
   return conds.length === 0 ? null : conds.join(" || ");
+}
+
+function isIdRef(t: TypeIR): boolean {
+  return t.kind === "id" || (t.kind === "optional" && t.inner.kind === "id");
+}
+
+/** The uuid-shaped values of `refs`, branded as `aggName` ids. */
+function uuidRefs(refs: string, aggName: string): string {
+  return `${refs}.filter((x) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(x))).map((x) => ${T.Ids}.${aggName}Id(String(x)))`;
 }
 
 /** Pick the id-source expression for an auxiliary's bulk load.

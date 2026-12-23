@@ -41,6 +41,7 @@ import { orgContextDeclared } from "../ir/plan/entry-rules.js";
 import { anonymousRoutes, entrySurface, requiresSignIn } from "../ir/plan/entry-surface.js";
 import { sharedContexts } from "../ir/plan/event-org.js";
 import { eventStreamUnionAggregate } from "../ir/plan/event-stream.js";
+import { LINK_TENANT_PARAM, linkOnlyRoutes } from "../ir/plan/link-tenant.js";
 import { projectionQueryParams } from "../ir/plan/projection-params.js";
 import {
   historyRouteStatuses,
@@ -1218,6 +1219,12 @@ function withSecurity(
   // A switch out of the home org must say why (`x-access-reason`), else 400.
   const accessReason = orgContext && accessRecord(sys) !== undefined && switchLeavesHomeOrg(sys);
   const requirement = oidc ? [{ bearerAuth: [] }, { sessionCookie: [] }] : [{ bearerAuth: [] }];
+  // A link-only route also reads the org from the query, on the backends that do.
+  const linkPaths = new Set(
+    orgContext && factsFor(d.platform)?.frozen === false
+      ? linkOnlyRoutes(sys.apis, contexts, sys.subdomains).map((r) => r.path)
+      : [],
+  );
   for (const [path, item] of Object.entries(doc.paths)) {
     for (const [method, op] of Object.entries(item)) {
       if (anonymous.has(`${method.toUpperCase()} ${path}`)) continue;
@@ -1234,6 +1241,16 @@ function withSecurity(
           ...((op.parameters as Schema[]) ?? []),
           { $ref: "#/components/parameters/OrgContext" },
           ...(accessReason ? [{ $ref: "#/components/parameters/AccessReason" }] : []),
+          ...(method === "get" && linkPaths.has(path)
+            ? [
+                {
+                  name: LINK_TENANT_PARAM,
+                  in: "query",
+                  required: false,
+                  schema: { type: "string", format: "uuid" },
+                },
+              ]
+            : []),
         ];
       }
     }
