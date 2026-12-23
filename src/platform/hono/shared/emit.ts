@@ -297,7 +297,7 @@ import {
   buildExplicitRoutesFile,
   emitExternHandlerImpls,
 } from "./explicit-handlers-builder.js";
-import { renderIdempotencyModule } from "./idempotency-builder.js";
+import { renderIdempotencyModule, renderIdempotencyStore } from "./idempotency-builder.js";
 import { emitObservabilityFiles } from "./observability-builder.js";
 import { buildInboxPurgeFile, buildProjectionsFile } from "./projection-builder.js";
 import { buildQueryProjectionsFile } from "./projection-query-routes-builder.js";
@@ -1932,11 +1932,14 @@ export function generateTypeScriptForContexts(
     }
   };
   // The callee's key store, beside the app shell that mounts it.
-  if (keepsKeys)
+  if (keepsKeys) {
+    out.set(NODE_FILES.idempotency, renderIdempotencyModule());
     out.set(
-      NODE_FILES.idempotency,
-      renderIdempotencyModule(usingMikro ? "mikroorm" : "drizzle", systemTables),
+      NODE_FILES.idempotencyStore,
+      renderIdempotencyStore(usingMikro ? "mikroorm" : "drizzle", systemTables),
     );
+    out.set(NODE_FILES.store, kitFile("node", NODE_FILES.store));
+  }
   const place = (
     ctxName: string,
     category: HonoArtifactCategory,
