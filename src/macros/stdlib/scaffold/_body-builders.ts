@@ -41,6 +41,7 @@ import {
   camelId,
   listCallName,
   opCreate,
+  opDestroy,
   opGetById,
   opHandler,
   opOperation,
@@ -825,7 +826,9 @@ export function scaffoldDetailsParts(
   if (opts.withDelete && hasCanonicalDestroy(agg) && !softDeletes(agg))
     dataExtras.push(
       callExpr("DestroyForm", [
-        { name: "of", value: nameRefExpr(agg.name) },
+        opts.api
+          ? { value: memberAccess(nameRefExpr(opts.api), camelId(opDestroy(agg.name))) }
+          : { name: "of", value: nameRefExpr(agg.name) },
         { name: "testid", value: stringLit(`${slug}-destroy`) },
       ]),
     );
