@@ -815,7 +815,7 @@ const LEAK_AGG: Record<VariantId, Edit[]> = {
   // The tenant floor is a hook criterion; seeded as the read lifting it.
   python: [
     {
-      file: /query_projections_routes\.py$/,
+      file: /query_projection_routes\.py$/,
       after: "def order_volume_projection",
       from: "select(func.count()).select_from(OrderRow)",
       to: 'select(func.count()).select_from(OrderRow).execution_options(ignoring=frozenset({"*"}))',

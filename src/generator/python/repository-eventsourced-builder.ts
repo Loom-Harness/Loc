@@ -336,7 +336,7 @@ function streamScopeFn(
     `def _stream_scope(ignoring: ${COLLECTION}[str] = frozenset()) -> list[${crit}]:`,
     `    """${agg.name}'s stream scope: its tenancy restrictions over the stream's tenant metadata."""`,
     `    user = ${authUser("current_user")}()`,
-    `    out: list[${crit}] = []`,
+    `    criteria: list[${crit}] = []`,
     ...restrictions.flatMap((r) => {
       const lowered =
         lowerRestrictionToSqlAlchemy(r.predicate!, agg, ctx, row, "user") ??
@@ -349,10 +349,10 @@ function streamScopeFn(
       const indent = guard ? "        " : "    ";
       return [
         ...(guard ? [guard] : []),
-        `${indent}out.append(${sa("false")}() if user is None else ${lowered.expr})`,
+        `${indent}criteria.append(${sa("false")}() if user is None else ${lowered.expr})`,
       ];
     }),
-    "    return out",
+    "    return criteria",
   );
 }
 

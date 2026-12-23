@@ -185,7 +185,7 @@ describe("an aggregate `function` is callable from the code that calls it", () =
       expect(domain).toContain("def has_skill(self, s: str) -> bool:");
       expect(domain).not.toContain("def _has_skill(");
 
-      const wf = await emitted(CROSS_AGGREGATE("python"), "app/http/workflows_routes.py");
+      const wf = await emitted(CROSS_AGGREGATE("python"), "app/http/workflow_routes.py");
       expect(wf).toContain('t.has_skill("physio")');
       expect(wf).not.toContain('t._has_skill("physio")');
     });

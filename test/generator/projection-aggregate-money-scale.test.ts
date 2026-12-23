@@ -104,7 +104,7 @@ describe("money aggregate — the fixed wire scale, all five backends (#2549)", 
   });
 
   it("python routes money through money_str, importing it and Decimal", async () => {
-    const src = file(await build("python"), "query_projections_routes.py");
+    const src = file(await build("python"), "query_projection_routes.py");
     expect(src).toContain("money_str(Decimal(");
     expect(src).not.toMatch(/"revenue":\s*str\(/);
     // Emitting either call without its import is a NameError at request time —
@@ -163,7 +163,7 @@ describe("money aggregate — the fixed wire scale, all five backends (#2549)", 
     );
     expect(node).not.toContain("total: String(r.total)");
 
-    const py = file(await build("python"), "query_projections_routes.py");
+    const py = file(await build("python"), "query_projection_routes.py");
     expect(py).toContain('"total": money_str(r[0])');
     expect(py).not.toContain('"total": str(r[0])');
 

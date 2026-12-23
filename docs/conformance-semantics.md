@@ -2179,7 +2179,7 @@ the conforming backends, and the fix that established it.
   ```
   ```python
   # python — app/<api>/<segment>.py: absence is `model_fields_set`
-  found.update((body.title if body.title is not None else found.title), (body.note if "note" in body.model_fields_set else found.note), ...)
+  memo.update((body.title if body.title is not None else memo.title), (body.note if "note" in body.model_fields_set else memo.note), ...)
   ```
 
   .NET's `Update<Agg>Request` and java's are classes whose setters record the

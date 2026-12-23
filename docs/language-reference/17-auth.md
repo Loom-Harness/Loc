@@ -469,9 +469,9 @@ aggregate.close();
 ```python
 # app/<api>/<segment>.py
 if not (current_user.role == "agent" or "support.ticketsClose" in current_user.permissions
-        or "support.ticketsAdmin" in current_user.permissions and found.priority < 10):
+        or "support.ticketsAdmin" in current_user.permissions and ticket.priority < 10):
     raise ForbiddenError("Forbidden: IsAgent() || CanClose(priority)")
-found.close()
+ticket.close()
 ```
 == elixir
 ```elixir
@@ -588,7 +588,7 @@ builder.HasQueryFilter("Filter2", x => false);
 == python
 ```python
 # app/host/read_scope.py
-out.append(with_loader_criteria(TicketRow, (TicketRow.tenant_id == user.tenant_id), include_aliases=True))
+criteria.append(with_loader_criteria(TicketRow, (TicketRow.tenant_id == user.tenant_id), include_aliases=True))
 ```
 ::: end
 
@@ -928,12 +928,12 @@ return c.json(result.map((r) => repo.toWireMasked(r, viewer)), 200);
 == python
 ```python
 # app/<context>/repository.py — reads the ambient principal, no caller-passed arg
-def to_wire_masked(self, root: Ticket) -> dict[str, object]:
-    d = self.to_wire(root)
-    _mask_user = current_user()
-    if not (_mask_user is not None and ("support.salaryUnmask" in _mask_user.permissions)):
-        d["salary"] = None
-    return d
+def to_wire_masked(self, ticket: Ticket) -> dict[str, object]:
+    wire = self.to_wire(ticket)
+    viewer = current_user()
+    if not (viewer is not None and ("support.salaryUnmask" in viewer.permissions)):
+        wire["salary"] = None
+    return wire
 ```
 == elixir
 ```elixir

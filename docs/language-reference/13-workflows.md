@@ -160,7 +160,7 @@ public async ValueTask<Unit> Handle(PlaceOrderCommand command, CancellationToken
 ```
 == python
 ```python
-# app/host/workflows_routes.py — POST /api/workflows/place_order
+# app/host/workflow_routes.py — POST /api/workflows/place_order
 async def place_order_workflow(body: PlaceOrderRequest, session: SessionDep) -> Response:
     customer_id = CustomerId(body.customerId)
     placed_at = body.placedAt
@@ -170,8 +170,8 @@ async def place_order_workflow(body: PlaceOrderRequest, session: SessionDep) -> 
     order = await send_sales(session, CreateOrderCommand(customer_id=customer_id, status=OrderStatus.Draft, placed_at=placed_at))
     workflow_events.append(OrderPlaced(order=order, at=placed_at))
     dispatcher = make_dispatcher(session)
-    for ev in workflow_events:
-        await dispatcher.dispatch(ev)
+    for event in workflow_events:
+        await dispatcher.dispatch(event)
     return Response(status_code=204)
 ```
 == java
@@ -267,7 +267,7 @@ return Ok(result.Value);
 ```
 == python
 ```python
-# app/host/workflows_routes.py
+# app/host/workflow_routes.py
 @router.post("/open_account", status_code=200, operation_id="openAccountWorkflow", …)
 async def open_account_workflow(body: OpenAccountRequest, session: SessionDep) -> str:
     …
@@ -397,7 +397,7 @@ default:
 ```
 == python
 ```python
-# app/host/workflows_routes.py — the 4xx answer rolls the request's session back
+# app/host/workflow_routes.py — the 4xx answer rolls the request's session back
 workflow_result: dict[str, object] = {}
 if r["type"] == "int":
     left = cast(int, r["value"])
@@ -412,8 +412,8 @@ if workflow_result["type"] == "PaymentDeclined":
         media_type="application/problem+json",
     )
 dispatcher = make_dispatcher(session)
-for ev in workflow_events:
-    await dispatcher.dispatch(ev)
+for event in workflow_events:
+    await dispatcher.dispatch(event)
 return workflow_result
 ```
 == java
@@ -514,7 +514,7 @@ var one = workflowInstanceReads.findOrderFulfillmentInstance(orderId.value())
 ```
 == python
 ```python
-# app/<context>/service.py — readers from app/host/workflows_routes.py
+# app/<context>/service.py — readers from app/host/workflow_routes.py
 all = await read_order_fulfillment_instances(session)
 one = await read_order_fulfillment_instance(session, str(order_id))
 if one is None:
@@ -578,7 +578,7 @@ public AccountBoardResponse handle(AccountId accountId) {
 ```
 == python
 ```python
-# app/<context>/service.py — readers from app/host/projections_routes.py
+# app/<context>/service.py — readers from app/host/projection_routes.py
 async def board_row(session: AsyncSession, account_id: AccountId) -> dict[str, object]:
     one = await read_account_board_row(session, str(account_id))
     if one is None:
@@ -777,7 +777,7 @@ await _sender.Send(new ScheduleShipmentOrderCommand(command.OrderId, FulfilFunct
 ```
 == python
 ```python
-# app/host/workflows_routes.py
+# app/host/workflow_routes.py
 def fulfil_sla_days(priority: int) -> int:
     return (1 if priority > 5 else 5)
 # …
@@ -1165,7 +1165,7 @@ catch { await tx.RollbackAsync(cancellationToken); throw; }
 ```
 == python
 ```python
-# app/host/workflows_routes.py — POST /api/workflows/transfer_credit
+# app/host/workflow_routes.py — POST /api/workflows/transfer_credit
 async def transfer_credit_workflow(body: TransferCreditRequest, session: SessionDep) -> Response:
     await session.connection(execution_options={"isolation_level": "SERIALIZABLE"})
     payer = CustomerId(body.payer)
@@ -1221,7 +1221,7 @@ const prev = (await files$get("orders/x"));
 ```
 == python
 ```python
-# app/host/workflows_routes.py
+# app/host/workflow_routes.py
 from app.resources.s3 import files_get, files_put
 # …
 target = OrderId(body.target)

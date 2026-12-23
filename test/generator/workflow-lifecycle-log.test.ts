@@ -77,7 +77,7 @@ describe("workflow lifecycle log events — emitted on every backend (S3)", () =
   });
 
   it("Python logs both lifecycle events via the log() facade", async () => {
-    const wf = await fileEndingWith("platform: python", "workflows_routes.py");
+    const wf = await fileEndingWith("platform: python", "workflow_routes.py");
     // The router imports the `log` facade; execution-context dispatch also pulls in
     // `in_child_context` from the same module (`from app.platform.obs.log import in_child_context, log`),
     // so match the `log` import without pinning the co-import set.
@@ -135,7 +135,7 @@ describe("workflow_failed — the terminal event of a FAILED run", () => {
   });
 
   it("Python logs it from an except around the body, then bare-raises", async () => {
-    const wf = await fileEndingWith("platform: python", "workflows_routes.py");
+    const wf = await fileEndingWith("platform: python", "workflow_routes.py");
     expect(wf).toContain("    try:");
     expect(wf).toContain("    except Exception as exc:");
     expect(wf).toContain(

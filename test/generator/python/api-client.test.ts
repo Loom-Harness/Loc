@@ -175,7 +175,7 @@ describe("Python typed in-system api client", () => {
 
   it("wires the call site and its import into the workflow routes", async () => {
     const files = await emit(system("string"));
-    const routes = pyFile(files, "shipping_svc/app/http/workflows_routes.py") ?? "";
+    const routes = pyFile(files, "shipping_svc/app/http/workflow_routes.py") ?? "";
     expect(routes).toContain(
       "from app.platform.resources.api_clients import orders_get_order_by_id",
     );
@@ -190,7 +190,7 @@ describe("Python typed in-system api client", () => {
     expect(pyFile(files, "shipping_svc/app/domain/ids.py") ?? "").toContain(
       'OrderId = NewType("OrderId"',
     );
-    expect(pyFile(files, "shipping_svc/app/http/workflows_routes.py") ?? "").toContain(
+    expect(pyFile(files, "shipping_svc/app/http/workflow_routes.py") ?? "").toContain(
       "from app.kernel.ids import OrderId",
     );
   });

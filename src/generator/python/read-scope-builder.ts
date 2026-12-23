@@ -182,7 +182,7 @@ function renderScopeFn(h: ScopeHost): string {
       ? renderCriterion(e.restriction, e.owner, h.ctx, row, "user", e.guard)
       : `lambda cls: ${renderCriterion(e.restriction, e.owner, h.ctx, "cls", "user", e.guard)}`;
     const append = (crit: string, indent: string): string =>
-      `${indent}out.append(${orm("with_loader_criteria")}(${row}, ${crit}, include_aliases=True))`;
+      `${indent}criteria.append(${orm("with_loader_criteria")}(${row}, ${crit}, include_aliases=True))`;
     const lead = `    # ${describe(e.restriction, e.guard)}`;
     const indent = e.restriction.bypassable ? "        " : "    ";
     const block: string[] = [lead];
@@ -206,9 +206,9 @@ function renderScopeFn(h: ScopeHost): string {
   }
   return lines(
     `def ${scopeFnName(h)}(ignoring: ${COLLECTION}[str]) -> list[${orm("LoaderCriteriaOption")}]:`,
-    `    out: list[${orm("LoaderCriteriaOption")}] = []`,
+    `    criteria: list[${orm("LoaderCriteriaOption")}] = []`,
     ...body,
-    "    return out",
+    "    return criteria",
   );
 }
 

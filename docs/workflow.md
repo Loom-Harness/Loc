@@ -360,7 +360,7 @@ await dispatchScheduleShipmentOrderCommand(tx, deferredEvents, { id: orderId, da
 and the Python/FastAPI backend:
 
 ```py
-# generated api/app/host/workflows_routes.py
+# generated api/app/host/workflow_routes.py
 def fulfill_order_sla_days(priority: int) -> int:
     return 1 if priority > 5 else 5
 # … inside the create handler:

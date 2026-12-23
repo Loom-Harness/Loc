@@ -174,14 +174,14 @@ const SITES: Record<
   "python projection show": {
     platform: "python",
     port: 3108,
-    file: "projections_routes.py",
+    file: "projection_routes.py",
     raises: ['raise AggregateNotFoundError(f"OrderBoard {key} not found")'],
     forbidden: ["status_code=404"],
   },
   "python workflow-instance show": {
     platform: "python",
     port: 3109,
-    file: "workflows_routes.py",
+    file: "workflow_routes.py",
     raises: ['raise AggregateNotFoundError(f"Fulfil {id} not found")'],
     forbidden: ["status_code=404"],
   },

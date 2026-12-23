@@ -22,7 +22,7 @@ import { pyNotFoundRaise } from "./wire-policy-py.js";
 import { instanceFieldValue } from "./workflows-builder.js";
 
 // ---------------------------------------------------------------------------
-// Projection read-model routes — `app/host/projections_routes.py`, mounted at
+// Projection read-model routes — `app/host/projection_routes.py`, mounted at
 // `/projections` (projection.md).  The read side of a projection: pure SELECTs
 // over the `<Proj>Row` read-model table the dispatch fold upserts.
 //

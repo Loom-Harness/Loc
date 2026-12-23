@@ -171,7 +171,7 @@ export function buildPyDispatchFile(
   sys?: SystemIR,
   /** Source-map — `app/host/dispatch.py` pools every reactor /
    *  event-create handler, so it never gets a whole-file region — only
-   *  these fragment-only statement regions (mirrors `workflows_routes.py`'s
+   *  these fragment-only statement regions (mirrors `workflow_routes.py`'s
    *  `opFragments` at).  Allocated by the caller ONLY when a
    *  recorder is present, so a no-`--sourcemap` run pays no per-statement
    *  bookkeeping cost. */

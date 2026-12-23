@@ -57,7 +57,7 @@ async function fileEndingWith(platform: string, suffix: string): Promise<string>
 
 describe("python", () => {
   it("coerces to the declared row type", async () => {
-    const routes = await fileEndingWith("python", "http/query_projections_routes.py");
+    const routes = await fileEndingWith("python", "http/query_projection_routes.py");
     expect(routes).toContain('"orders": int(row[0] or 0),');
     // money goes through `money_str`, not a bare `str` — the aggregate comes
     // back at the scale its rows were stored at, and the wire scale is fixed

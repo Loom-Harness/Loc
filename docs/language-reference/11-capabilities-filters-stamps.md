@@ -166,7 +166,7 @@ def _stamp_on_create(self) -> None:
     self._touched_at = datetime.now(UTC)
 def _stamp_on_update(self) -> None:
     self._touched_at = datetime.now(UTC)
-# app/<api>/<segment>.py:  created._stamp_on_create()  …  found._stamp_on_update()
+# app/<api>/<segment>.py:  ticket._stamp_on_create()  …  ticket._stamp_on_update()
 ```
 == elixir
 `Ecto.Changeset.put_change` in the repository's `insert` / `update` (insert applies the `onCreate` stamps, update the `onUpdate` stamps); a principal stamp reads the threaded `current_user`:
@@ -560,7 +560,7 @@ case Item e:
 # app/<context>/domain.py
 def _stamp_on_create(self, current_user: User) -> None: …
 def _stamp_on_update(self, current_user: User) -> None: …
-# app/<api>/<segment>.py:  created._stamp_on_create(current_user)  /  found._stamp_on_update(current_user)
+# app/<api>/<segment>.py:  ticket._stamp_on_create(current_user)  /  ticket._stamp_on_update(current_user)
 ```
 == elixir
 ```elixir

@@ -97,7 +97,7 @@ public class Registration {
 from app.<context>.domain import AccountRepositoryPort
 
 async def is_holder_free(accounts: AccountRepositoryPort, holder: str) -> bool:
-    return ((lambda __r: __r[0] if __r else None)(await accounts.run_find_all_by_accounts_by_holder(holder))) is None
+    return ((lambda rows: rows[0] if rows else None)(await accounts.find_accounts_by_holder(holder))) is None
 ```
 ```python
 # app/<context>/domain.py — pure: bare module functions, no class, no self

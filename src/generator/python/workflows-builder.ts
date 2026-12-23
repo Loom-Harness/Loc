@@ -110,7 +110,7 @@ import {
 } from "./workflow-send-emit.js";
 
 // ---------------------------------------------------------------------------
-// Workflow routes — `app/host/workflows_routes.py`, mounted at
+// Workflow routes — `app/host/workflow_routes.py`, mounted at
 // `/workflows`.  One `POST /workflows/<snake(wf)>` per command-surfaced
 // workflow (parity with the Hono workflow builder): params coerce to
 // domain locals, the body's WorkflowStmtIR sequence executes over the
@@ -165,7 +165,7 @@ export function buildPyWorkflowsFile(
   sys?: SystemIR,
   /** Source-map (workflow-body statement regions) — allocated by
    *  the caller (`src/generator/python/index.ts`) ONLY when a recorder is
-   *  present.  `app/host/workflows_routes.py` pools every command workflow,
+   *  present.  `app/host/workflow_routes.py` pools every command workflow,
    *  so it never gets a `sourcemap.file(...)` whole-file region (mirrors the
    *  Elixir pooled-file precedent) — these fragment-only statement regions
    *  are the only mapping this file gets.  Reactor / event-`create` starter
@@ -255,7 +255,7 @@ export function buildPyWorkflowsFile(
   const helpersBlock = helperDefs ? `${helperDefs}\n\n\n` : "";
   // F58 — the saga-row loader for every command route that load-or-allocates
   // its correlation row.  Structurally identical to `dispatch-builder.ts`'s
-  // `stateHelpers`, emitted locally so `workflows_routes.py` stays
+  // `stateHelpers`, emitted locally so `workflow_routes.py` stays
   // self-contained (a channel-less project has no `app/host/dispatch.py` loaders at
   // all).  Empty for stateless / event-sourced / key-less workflows.
   const sagaLoaders = wfs
@@ -573,7 +573,7 @@ function workflowRoute(
   // that owns the recorder + this file's final content (source-map).
   // No re-indent transform sits between here and the final
   // file (unlike the .NET transactional path), so the chunk texts collected
-  // here are already the exact text that lands in `workflows_routes.py` —
+  // here are already the exact text that lands in `workflow_routes.py` —
   // which is why the `try:` above passes its deeper pad IN rather than
   // re-indenting the rendered lines afterwards.
   const stmtChunks = renderWorkflowStmtChunks(
@@ -809,7 +809,7 @@ function instanceRoutes(wf: WorkflowIR, ctx: EnrichedBoundedContextIR): string {
 }
 
 /** `read_<wf>_instances` — the module-scope instance list reader in
- *  `app/host/workflows_routes.py`. */
+ *  `app/host/workflow_routes.py`. */
 function pyInstancesReader(wf: { name: string }): string {
   return `read_${DOMAIN_NAMES.python.stem(wf.name)}_instances`;
 }
@@ -923,7 +923,7 @@ export function pyWorkflowStmtTarget(
     // A workflow's instance rows through the module-scope instance readers the
     // instance routes call.  The read gate is a leading `requires`.
     // A folded projection's rows through the readers its read routes call
-    // (`app/host/projections_routes.py`).  The read gate is a leading
+    // (`app/host/projection_routes.py`).  The read gate is a leading
     // `requires`; a tenant-scoped fold's readers take the actor.
     projectionLet: (st, i) => {
       const v = DOMAIN_NAMES.python.binding(st.name);

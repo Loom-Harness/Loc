@@ -47,7 +47,7 @@ import { wireValue } from "./repository-builder.js";
 import { pyWireToDomain } from "./routes-builder.js";
 
 // ---------------------------------------------------------------------------
-// Query-time projection routes — `app/host/query_projections_routes.py`,
+// Query-time projection routes — `app/host/query_projection_routes.py`,
 // mounted at `/projections` (read-path-architecture.md rev.13).
 //
 // A QUERY-TIME projection (`from <Agg> where … join … select …`, no folds) is

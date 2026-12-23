@@ -315,7 +315,7 @@ return switch (result) {
 == python
 ```python
 # app/<api>/<segment>.py
-result = found.reserve(body.sku)
+result = order.reserve(body.sku)
 if result["type"] == "OutOfStock":
     return JSONResponse(
         {**result, "type": "/errors/out-of-stock", "title": "Out Of Stock", "status": 409, "detail": "Out Of Stock", "instance": request.url.path},

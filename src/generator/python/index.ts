@@ -572,13 +572,13 @@ export function generatePythonForContexts(args: GeneratePythonArgs): Map<string,
     },
   );
   // A command workflow gets a POST route; an observable (correlation-bearing)
-  // workflow gets read-only instance endpoints — either means `workflows_routes`
+  // workflow gets read-only instance endpoints — either means `workflow_routes`
   // exists and `main` mounts it (an event-triggered-only saga is still
   // observable, parity with Hono / .NET).
   const hasWorkflows =
     commandWorkflowsOf(merged).length > 0 || observableWorkflows(merged.workflows).length > 0;
-  // FOLDED projections drive projections_routes.py; query-time projections
-  // (read-path-architecture.md rev.13) get their own query_projections_routes.py.
+  // FOLDED projections drive projection_routes.py; query-time projections
+  // (read-path-architecture.md rev.13) get their own query_projection_routes.py.
   const hasProjections = merged.projections.some(isMaterializedProjection);
   const hasQueryProjections = merged.projections.some(isQueryTimeProjection);
   const resolveDs = (agg: import("../../ir/types/loom-ir.js").AggregateIR) => {
@@ -854,7 +854,7 @@ export function generatePythonForContexts(args: GeneratePythonArgs): Map<string,
   // no-sourcemap run pays no per-statement bookkeeping cost.
   // `app/host/dispatch.py` pools every reactor / event-create handler, so it
   // never gets a whole-file region — only these fragment-only statement
-  // regions (mirrors `workflows_routes.py` at).
+  // regions (mirrors `workflow_routes.py` at).
   const dispatchOpFragments: OpFragment[] | undefined = sourcemap ? [] : undefined;
   // The request a workflow `send` constructs, and the handlers it reaches.
   const sentRecord = sentRecordResolver(args.contexts, {
@@ -972,7 +972,7 @@ export function generatePythonForContexts(args: GeneratePythonArgs): Map<string,
   if (queryProjectionsFile != null) out.set(PY_FILES.queryProjectionsRoutes, queryProjectionsFile);
   // Only collected when a recorder is actually threaded in — a
   // no-sourcemap run pays no per-statement bookkeeping cost.
-  // `app/host/workflows_routes.py` pools every command workflow, so it
+  // `app/host/workflow_routes.py` pools every command workflow, so it
   // never gets a whole-file region — only these fragment-only statement
   // regions.
   const workflowOpFragments: OpFragment[] | undefined = sourcemap ? [] : undefined;

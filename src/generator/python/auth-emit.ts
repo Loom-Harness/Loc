@@ -453,19 +453,19 @@ function renderAuthMiddleware(
   const registrySeam = registryRow
     ? [
         "",
-        `_ORG_ID = ${PY.re}.compile(r"${UUID_PATTERN}", ${PY.re}.IGNORECASE)`,
+        `_TENANT_ID = ${PY.re}.compile(r"${UUID_PATTERN}", ${PY.re}.IGNORECASE)`,
         "",
         "",
-        `async def _can_read_org(home: ${pyRef(authModule("user"), "User")}, org: str) -> bool:`,
+        `async def _can_read_tenant(home: ${pyRef(authModule("user"), "User")}, tenant: str) -> bool:`,
         '    """True when the caller (its HOME principal) can read the registry row',
-        "    `org` through the registry's read scope — the switch gate's admission",
+        "    `tenant` through the registry's read scope — the switch gate's admission",
         '    rule.  A value that is not a uuid names no registry row."""',
-        "    if not _ORG_ID.match(org):",
+        "    if not _TENANT_ID.match(tenant):",
         "        return False",
         "    token = current_user_var.set(home)",
         "    try:",
         `        async with ${sessionFactory}() as session:`,
-        `            found = await session.scalar(${pyRef("sqlalchemy", "select")}(${rowRef}.id).where(${rowRef}.id == org))`,
+        `            found = await session.scalar(${pyRef("sqlalchemy", "select")}(${rowRef}.id).where(${rowRef}.id == tenant))`,
         "            return found is not None",
         "    finally:",
         "        current_user_var.reset(token)",
@@ -557,19 +557,19 @@ function renderAuthMiddleware(
     // nothing is written.
     ...(tenantContext && claimAttr
       ? [
-          `        home_org = "" if user.${claimAttr} is None else str(user.${claimAttr})`,
-          `        requested_tenant_context = request.headers.get("${CURRENT_TENANT_HEADER}", "")`,
-          '        object.__setattr__(user, "operating_tenant", home_org)',
-          "        operating_tenant = home_org",
-          "        if requested_tenant_context and requested_tenant_context != home_org:",
+          `        home_tenant = "" if user.${claimAttr} is None else str(user.${claimAttr})`,
+          `        requested_tenant = request.headers.get("${CURRENT_TENANT_HEADER}", "")`,
+          '        object.__setattr__(user, "operating_tenant", home_tenant)',
+          "        operating_tenant = home_tenant",
+          "        if requested_tenant and requested_tenant != home_tenant:",
           registryRow
-            ? "            if not home_org or not await _can_read_org(user, requested_tenant_context):"
-            : "            if requested_tenant_context != operating_tenant:  # registry not hosted here: home tenant only",
+            ? "            if not home_tenant or not await _can_read_tenant(user, requested_tenant):"
+            : "            if requested_tenant != operating_tenant:  # registry not hosted here: home tenant only",
           `                ${PY.log}(`,
           `                    "${LogEvents.tenantContextDenied.level}",`,
           `                    "${LogEvents.tenantContextDenied.event}",`,
-          "                    tenant_context=requested_tenant_context,",
-          '                    reason="no_principal_scope" if not home_org else "outside_scope",',
+          "                    tenant_context=requested_tenant,",
+          '                    reason="no_principal_scope" if not home_tenant else "outside_scope",',
           "                    status=403,",
           "                )",
           "                return JSONResponse(",
@@ -584,7 +584,7 @@ function renderAuthMiddleware(
           "                    status_code=403,",
           '                    media_type="application/problem+json",',
           "                )",
-          "            operating_tenant = requested_tenant_context",
+          "            operating_tenant = requested_tenant",
           '        object.__setattr__(user, "operating_tenant", operating_tenant)',
         ]
       : []),

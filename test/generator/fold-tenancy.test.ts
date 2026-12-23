@@ -196,7 +196,7 @@ describe("python: tenant-scoped fold", async () => {
   const files = await generateSystemFilesPyRoles(on("python"));
   const schema = file(files, "app/db/schema.py");
   const dispatch = file(files, "app/dispatch.py");
-  const routes = file(files, "app/http/projections_routes.py");
+  const routes = file(files, "app/http/projection_routes.py");
 
   it("the row carries tenant_id in its composite key", () => {
     const row = between(schema, "class TotalsRow", "\n\n\n");
