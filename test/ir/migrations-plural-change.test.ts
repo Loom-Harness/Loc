@@ -10,6 +10,7 @@ import {
 } from "../../src/system/migrations-builder.js";
 import { buildLoomModel } from "../_helpers/index.js";
 import { chainStore, contextDeltas } from "../_helpers/migration-chains.js";
+import { theSystem } from "../_helpers/system-view.js";
 
 const model = (terms: string, person = "Person", migration = ""): string => `
 system Shop {
@@ -53,8 +54,8 @@ async function recorded(src: string, stamped = true): Promise<SchemaSnapshot> {
 async function next(src: string, baseline: SchemaSnapshot): Promise<MigrationStep[]> {
   const loom = await buildLoomModel(src);
   const [delta] = contextDeltas(
-    loom.systems[0]!,
-    chainStore(loom.systems[0]!, { Orders: baseline }),
+    theSystem(loom),
+    chainStore(theSystem(loom), { Orders: baseline }),
     {
       tableRenameIntents: loom.tableRenameIntents,
     },

@@ -18,7 +18,6 @@ Design record: [`proposals/multi-tenancy-design-note.md`](https://github.com/Loo
 [D-TENANCY-FLAT](decisions/D-TENANCY-FLAT.md).
 
 > **Target (coming).** The rest of this page describes the compiler as it is. The destination, with its status column, is [`target-language.md`](target-language.md) section 8:
-> - A system may declare several tenancies; a context names the one it joins (`has multitenancy(Lab)`, the registry's name), and a deployable serves one tenancy.
 > - One word, tenant: the operating tenant is `currentTenant` (`with currentTenant = x { … }`), the switch header `x-tenant-context`, the caller field `operatingTenant`, and a test names its tenant with `in { tenant: … }`.
 > - The sharing macro is `has sharing` / `has sharing(partners: Partner)`.
 
@@ -920,9 +919,69 @@ subdomain Accounts {
 }
 ```
 
-Structural verification: a system has one `tenancy using` block, so one
-registry (`loom.tenancy-registry-duplicate`); a marker written by hand is
-refused (`loom.tenant-registry-authored`).
+Structural verification: a marker written by hand is refused
+(`loom.tenant-registry-authored`).
+
+## Several tenancies
+
+A system may declare several tenancies, one per subdomain, each with a registry
+of its own name (`loom.tenancy-registry-duplicate`). A context joins one by its
+registry: `has multitenancy(Lab)`. The name may be left off only while the system
+has one tenancy (`loom.tenancy-join-missing`).
+
+```ddd
+subdomain Clinics {
+  tenancy using Clinic
+  context ClinicDirectory { aggregate Clinic has crud { name: string } }
+  context Visits has multitenancy(Clinic) { aggregate Visit { patient: string } }
+}
+subdomain Labs {
+  tenancy using Lab
+  context LabDirectory { aggregate Lab has crud { name: string } }
+  context Samples has multitenancy(Lab) { aggregate Sample { code: string } }
+}
+subdomain Reference {                              // no tenancy: shared by both
+  context Geo { aggregate Country { code: string } }
+}
+deployable clinics { … contexts: [ClinicDirectory, Visits]  tenant: user.clinicId }
+deployable labs    { … contexts: [LabDirectory, Samples]    tenant: user.labId }
+```
+
+**Which tenancy a context belongs to.** The one it joins, else the one its own
+subdomain declares, else none. A context that belongs to none is shared.
+
+**What may not cross.** Each rule names both tenancies and the way out:
+
+| Rule | Code |
+| --- | --- |
+| Contexts of two tenancies never refer to each other, and a shared context doesn't refer into a tenancy, not even to its registry. Move the declaration to a subdomain without a tenancy, or exchange it through an event or an api call of a shared context | `loom.tenancy-crossing` |
+| A shared context doesn't read or set `currentTenant`: the id could name a row of either registry | `loom.tenancy-shared-tenant-context` |
+| `is tenantOwned` needs a context that belongs to a tenancy | `loom.tenancy-owned-unjoined` |
+| A tenancy's registry, membership and partnership live in that tenancy | `loom.tenancy-binding-elsewhere` |
+| One deployable, gateway, ui or api serves one tenancy | `loom.tenancy-deployable-several` |
+| A deployable that hosts only shared contexts serves no tenancy and takes no `tenant:` | `loom.tenancy-source-no-tenancy` |
+
+An event published by a shared context may be listened to from every tenancy. Two
+tenancies that read their tenant from one claim warn (`loom.tenancy-claim-shared`):
+a token of one names a tenant that the other's registry doesn't hold. Where the
+other tenancy binds a membership the request is refused with 403; without one it
+reads and writes as a tenant of its own, which holds no rows at first.
+
+**Generated output.** Each deployable is generated from the system as its
+tenancy sees it, so its project is the one a model with only that tenancy gives:
+
+```ts
+// clinics/platform/auth/middleware.ts
+const homeOrg = String(claims.clinicId ?? "");
+// labs/platform/auth/middleware.ts
+const homeOrg = String(claims.labId ?? "");
+```
+
+The IR keeps the two apart by type: the declared system (`DeclaredSystemIR`) has
+`tenancies` and no `tenancy`, and every reader of a tenant fact takes a view
+(`SystemIR`, built by `src/ir/util/tenancy-view.ts`). A frozen target refuses
+several tenancies (`loom.target-frozen-unsupported`), and so does a `test e2e`
+block (`loom.tenancy-e2e-several-unsupported`).
 
 ## Founding a tenant — `<Registry>Founded`
 

@@ -1,4 +1,4 @@
-import type { DeployableIR, SystemIR } from "../ir/types/loom-ir.js";
+import type { DeclaredSystemIR, DeployableIR } from "../ir/types/loom-ir.js";
 import { descriptorFor } from "../platform/metadata.js";
 import { lines } from "../util/code-builder.js";
 
@@ -42,7 +42,7 @@ function cid(name: string): string {
 
 const quote = (s: string): string => `'${s.replace(/'/g, "\\'")}'`;
 
-export function buildC4Model(sys: SystemIR): string {
+export function buildC4Model(sys: DeclaredSystemIR): string {
   const sysId = cid(sys.name);
   const hasBackend = sys.deployables.some((d) => persists(d));
   const known = new Set(sys.deployables.map((d) => d.name));
@@ -110,7 +110,7 @@ function container(d: DeployableIR): string[] {
 }
 
 /** Serialise to a LikeC4 document with a trailing newline. */
-export function renderC4Model(sys: SystemIR): string {
+export function renderC4Model(sys: DeclaredSystemIR): string {
   return buildC4Model(sys) + "\n";
 }
 
