@@ -21,7 +21,7 @@ const SYS = (opts: {
   /** Add a hand-written page hosting `WorkflowForm(runs: replicatePolicies)`. */
   page?: boolean;
 }) => `
-  system R { subdomain S { context A {
+  system R { subdomain S { context A has handlers {
     aggregate P has crud { name: string  derived display: string = name  operation go() { emit Went { p: id } } }
     aggregate R2 { p: P id }
     event Went { p: P id }
@@ -42,10 +42,11 @@ const SYS = (opts: {
     }
     storage primary { type: postgres }
     resource a { for: A, kind: state, use: primary }
+    api SApi has routes(of: S)
     ${
       opts.target === "elixir"
-        ? "deployable api { platform: elixir design: coreComponents, contexts: [A], dataSources: [a], port: 3000, ui: W, serves: none }"
-        : `deployable api { platform: node, contexts: [A], dataSources: [a], port: 3000, serves: none }
+        ? "deployable api { platform: elixir design: coreComponents, contexts: [A], dataSources: [a], port: 3000, ui: W, serves: SApi }"
+        : `deployable api { platform: node, contexts: [A], dataSources: [a], port: 3000, serves: SApi }
     deployable web { platform: ${WEB_FRAMEWORKS.has(opts.target) ? "web" : opts.target}, targets: api, ui: W, port: 3001${opts.design ? `, design: ${opts.design}` : designClauseFor(WEB_FRAMEWORKS.has(opts.target) ? "web" : opts.target)} }`
     }
   }

@@ -28,7 +28,7 @@ import { generateSystemFiles, generateSystemFilesOnBackends } from "../../_helpe
 const BANK = `
   system Bank {
     subdomain Accounts {
-      context Banking {
+      context Banking has handlers {
         aggregate Account has crud {
           balance: int
           derived display: string = "acct"
@@ -44,7 +44,8 @@ const BANK = `
         }
       }
     }
-    deployable honoApi { platform: node, contexts: [Banking], dataSources: [bankingState], port: 3000, serves: none
+    api AccountsApi has routes(of: Accounts)
+    deployable honoApi { platform: node, contexts: [Banking], dataSources: [bankingState], port: 3000, serves: AccountsApi
 }
     resource bankingState { for: Banking, kind: state, use: loomDb }
     storage loomDb { type: postgres }
@@ -140,7 +141,7 @@ describe("e2e expansion — replay against the hosting backend", () => {
 const TO_THROW = `
   system Pay {
     subdomain Accounts {
-      context Banking {
+      context Banking has handlers {
         aggregate Account has crud {
           balance: int
           invariant balance >= 0
@@ -150,7 +151,8 @@ const TO_THROW = `
     }
     storage loomDb { type: postgres }
     resource bankingState { for: Banking, kind: state, use: loomDb }
-    deployable honoApi { platform: node, contexts: [Banking], dataSources: [bankingState], port: 3000, serves: none
+    api AccountsApi has routes(of: Accounts)
+    deployable honoApi { platform: node, contexts: [Banking], dataSources: [bankingState], port: 3000, serves: AccountsApi
 }
 
     test e2e "negative balance is rejected" against honoApi {
@@ -232,7 +234,7 @@ describe("e2e harness — principal forwarding", () => {
 const SAME_INSTANT = `
   system Log {
     subdomain S {
-      context C {
+      context C has handlers {
         aggregate Entry has crud {
           at: datetime
         }
@@ -240,7 +242,8 @@ const SAME_INSTANT = `
     }
     storage loomDb { type: postgres }
     resource cState { for: C, kind: state, use: loomDb }
-    deployable honoApi { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: none
+    api SApi has routes(of: S)
+    deployable honoApi { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: SApi
 }
 
     test e2e "instant round-trips regardless of wire format" against honoApi {

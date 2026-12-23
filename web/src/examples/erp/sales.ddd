@@ -6,7 +6,7 @@
 //  SALES — quote-to-order, the revenue front door.
 // ════════════════════════════════════════════════════════════════════
 subdomain Sales {
-  context Sales {
+  context Sales has handlers {
 
     enum SalesOrderStatus { Draft, Confirmed, Fulfilled, Cancelled }
     enum QuoteStatus      { Draft, Sent, Accepted, Expired }

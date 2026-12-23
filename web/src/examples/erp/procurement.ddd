@@ -6,7 +6,7 @@
 //  PROCUREMENT — suppliers, purchase orders and goods receipts.
 // ════════════════════════════════════════════════════════════════════
 subdomain Procurement {
-  context Procurement {
+  context Procurement has handlers {
 
     enum PurchaseOrderStatus { Draft, Approved, Received, Closed, Cancelled }
 

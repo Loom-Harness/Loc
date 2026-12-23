@@ -1724,6 +1724,10 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
       "refineClauseFor/takeSingleFieldChain screen with classifyForWire + refineRenderable before rendering; renderRefineExpr has no other production caller. (src/generator/zod-refine.ts:320, :338-339)",
   },
 
+  "src/platform/hono/shared/caller-scope.ts#entryCaller": {
+    invariant:
+      "The entry's kind decides the scope (`ENTRY_SCOPES`), and only the emitters of request and reaction entries ask for a caller; a relay, a fold or a health check has no body to hand one to.",
+  },
   "src/platform/hono/shared/explicit-handlers-builder.ts#buildExplicitRoutesFile": {
     invariant:
       "`emit.ts` registers a dispatch entry in `sentRecords` for every start `reachedWorkflowStarts` lists, and that list holds every served route's `routedStart`, so a route reaching a start always finds its entry.",

@@ -1,0 +1,86 @@
+// A folded row belongs to the org its event was raised in, and is read in the
+// org the request operates in (docs/tenancy.md → "organizationContext").
+//
+// The deployable reads the tenant from the token's claim, so a caller has a home
+// org, and `in { org: globex }` switches it to another org it is a member of.
+// Ann's home is acme and she is a member of both: what she views in globex folds
+// into globex's row, and she reads globex's rows there, never acme's.  A plan is
+// shared data, so both orgs fold the same key.
+system FoldOperatingOrg {
+  roles { admin grants [membersManage] }
+  user { id: string  tenantId: string  email: string?  emailVerified: bool?  permissions: string[] }
+
+  subdomain Core {
+    tenancy using Org { membership using Member(manage: membersManage, profileReaders: MemberProfileReader) }
+    permissions { membersManage }
+    sensitivity { pii }
+    context People has handlers {
+      aggregate Org {
+        name: string
+      }
+
+      // Shared data: every org sees the same rows, so one id is a key in each.
+      aggregate Plan {
+        code: string
+        create(code: string) { code := code }
+        operation view() { emit PlanViewed { plan: this.id } }
+      }
+      event PlanViewed is tenantOwned { plan: Plan id }
+      projection PlanViews keyed by plan {
+        plan: Plan id
+        times: int
+        on(e: PlanViewed) { times := times + 1 }
+      }
+
+      policy MemberProfileReader(): bool = currentUser.email != null
+      aggregate Member is tenantOwned { }
+
+      seed default raw {
+        Org acme { id: "00000000-0000-4000-8000-0000000000a1", name: "Acme" }
+        Org globex { id: "00000000-0000-4000-8000-0000000000b2", name: "Globex" }
+        Member { id: "00000000-0000-4000-8000-000000000001", tenantId: "00000000-0000-4000-8000-0000000000a1", user: "ann", role: "admin", name: "Ann", status: "active" }
+        Member { id: "00000000-0000-4000-8000-000000000002", tenantId: "00000000-0000-4000-8000-0000000000b2", user: "ann", role: "admin", name: "Ann", status: "active" }
+      }
+    }
+  }
+  api PeopleApi has routes(of: Core)
+  storage primary { type: postgres }
+  resource state { for: People, kind: state, use: primary }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [People]
+    dataSources: [state]
+    serves: PeopleApi
+    port: 4000
+    auth: required
+    tenant: user.tenantId
+  }
+
+  test e2e "a fold's row is written and read in the org the caller works in" against d {
+    as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1" }
+    let basic = api.plans.create({ code: "basic" })
+    api.plans.view(basic)
+    api.plans.view(basic)
+    expect(api.planViews.byKey(basic.id).times).toBe(2)
+
+    in { org: globex }
+    expect(api.planViews.list().length).toBe(0)
+    expect(api.planViews.byKey(basic.id)).toThrow(404)
+    api.plans.view(basic)
+    expect(api.planViews.byKey(basic.id).times).toBe(1)
+    expect(api.planViews.list().length).toBe(1)
+
+    in { org: acme }
+    expect(api.planViews.byKey(basic.id).times).toBe(2)
+    expect(api.planViews.list().length).toBe(1)
+  }
+}
+
+language Domain {
+  term Org { plural: Orgs }
+  term Plan { plural: Plans }
+  term PlanViews { plural: PlanViewses }
+  term Member { plural: Members }
+  term MemberErasure { plural: MemberErasures }
+  term MemberEraseEverywhere { plural: MemberEraseEverywheres }
+}

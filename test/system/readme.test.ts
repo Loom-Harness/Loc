@@ -42,7 +42,7 @@ const BACKEND_ONLY = `
 const BACKEND_AND_UI = `
   system Storefront {
     subdomain Core {
-      context Catalog {
+      context Catalog has handlers {
         aggregate Product has crud {
           sku: string
         }
@@ -51,9 +51,10 @@ const BACKEND_AND_UI = `
     storage pg { type: postgres }
     resource catalogState { for: Catalog, kind: state, use: pg }
     ui WebApp has scaffold(subdomains: [Core]) { }
+    api CoreApi has routes(of: Core)
     deployable api {
       platform: node, contexts: [Catalog],
-      dataSources: [catalogState], port: 3000, serves: none
+      dataSources: [catalogState], port: 3000, serves: CoreApi
 }
     deployable webApp { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
     test e2e "create a product" against api {

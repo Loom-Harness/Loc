@@ -73,14 +73,15 @@ describe("ui e2e money literals (#3434)", () => {
   it("fill(...) carries the exact quoted money string, not a JS number", async () => {
     const files = await gen(`system Shop {
   subdomain Sales {
-    context Orders {
+    context Orders has handlers {
       aggregate Rate has crud { label: string  hourly: money }
     }
   }
   ui WebApp has scaffold(subdomains: [Sales]) { }
   storage pg { type: postgres }
   resource st { for: Orders, kind: state, use: pg }
-  deployable api { platform: node, contexts: [Orders], dataSources: [st], port: 3000, serves: none
+  api SalesApi has routes(of: Sales)
+  deployable api { platform: node, contexts: [Orders], dataSources: [st], port: 3000, serves: SalesApi
 }
   deployable webApp { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
   test e2e "money round trip" against webApp {

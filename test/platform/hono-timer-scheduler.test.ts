@@ -72,22 +72,20 @@ describe("timerSource → Hono durable scheduler", () => {
       'await boss.schedule(queue, "*/5 * * * *", {}, { retryLimit: 3, retryBackoff: true })',
     );
     expect(scheduler).toContain("await boss.work(queue");
-    // Coalesce-once catch-up over the self-owned watermark table.
-    expect(scheduler).toContain('CREATE TABLE IF NOT EXISTS "d".__timer_runs');
+    // Coalesce-once catch-up over the self-owned watermark, which the store keeps.
     expect(scheduler).toContain('event: "timer_catchup"');
     expect(scheduler).toContain("await boss.send(queue, {}, { singletonKey: prev.toISOString() })");
-    // First boot must not retro-fire — baseline insert on a missing watermark.
-    expect(scheduler).toContain("ON CONFLICT (timer) DO NOTHING");
-    // node-postgres returns timestamptz as a string — coercion guard.
-    expect(scheduler).toContain("new Date(raw)");
+    // First boot must not retro-fire — a missing watermark only sets a baseline.
+    expect(scheduler).toContain("if (!last) {\n        await rows.baseline(queue);");
 
     // every: → in-process poll at half the period + the period claim.  Wiring
     // only; one fire per period is proved by the booted two-replica leg
     // (`test/e2e/timer-single-fire-e2e.test.ts`).
     expect(scheduler).toContain("setInterval(() => void tick(), 7500)");
-    expect(scheduler).toContain('INSERT INTO \\"d\\".__timer AS t');
-    // Absence: the advisory lock it replaced only stopped CONCURRENT fires.
-    expect(scheduler).not.toContain("pg_try_advisory_xact_lock");
+    // Absence: the advisory lock the claim replaced only stopped CONCURRENT fires,
+    // and the scheduler itself writes no statement.
+    expect(get("d/platform/timers.store.ts")).not.toContain("pg_try_advisory_xact_lock");
+    expect(scheduler).not.toMatch(/INSERT INTO|SELECT |\.execute\(/);
 
     // The tick struct: mint an id per tick, stamp the fire time.
     expect(scheduler).toContain("Ids.newSweepId()");

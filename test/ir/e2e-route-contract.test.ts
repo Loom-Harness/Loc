@@ -185,7 +185,7 @@ describe("e2e route contract — it does not fire on what it cannot route-check"
  *  `ui` test and its body lowers to Playwright page objects. */
 const uiSys = (orderDecl: string, body: string) => `
   system U {
-    subdomain D { context Sales {
+    subdomain D { context Sales has handlers {
       aggregate ${orderDecl} {
         code: string
         derived display: string = code
@@ -194,12 +194,13 @@ const uiSys = (orderDecl: string, body: string) => `
     } }
     storage pg { type: postgres }
     resource st { for: Sales, kind: state, use: pg }
+    api DApi has routes(of: D)
     deployable api {
       platform: node
       contexts: [Sales]
       dataSources: [st]
       port: 4300
-      serves: none
+      serves: DApi
 }
     ui W has scaffold(subdomains: [D]) { }
     deployable web { platform: web design: mantine, targets: api, ui: W, port: 4301 }
