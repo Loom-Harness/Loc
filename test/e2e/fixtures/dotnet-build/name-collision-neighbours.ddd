@@ -93,3 +93,8 @@ context Tracking {
 
   criterion IssuesByKind(k: Kind) of Issue = this.kind == k
 }
+
+language Domain {
+  term Issue { plural: Issues }
+  term Comment { plural: Comments }
+}

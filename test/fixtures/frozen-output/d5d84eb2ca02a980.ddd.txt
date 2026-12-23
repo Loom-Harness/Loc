@@ -22,3 +22,8 @@ system InvApp {
   deployable api { platform: node contexts: [C] dataSources: [cState] port: 3000  serves: none }
   deployable web { platform: feliz design: corporate targets: api ui: WebApp port: 3005 }
 }
+
+language Domain {
+  term Product { plural: Products }
+  term Other { plural: Others }
+}

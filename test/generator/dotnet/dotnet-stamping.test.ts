@@ -39,6 +39,8 @@ system PS {
   resource st { for: Shop, kind: state, use: primary }
   deployable api { platform: dotnet, contexts: [Shop], dataSources: [st], serves: A, port: 8081, auth: required }
 }
+
+language Domain { term Order { plural: Orders } }
 `;
 
 describe(".NET lifecycle stamping (AuditableInterceptor)", () => {
@@ -80,6 +82,8 @@ system TS {
   resource st { for: Ledger, kind: state, use: primary }
   deployable api { platform: dotnet, contexts: [Ledger], dataSources: [st], serves: A, port: 8081, auth: required }
 }
+
+language Domain { term Account { plural: Accounts } }
 `;
     const files = await generateSystemFiles(claim);
     const src = dotnetFile(files, "api/Infrastructure/Persistence/AuditableInterceptor.cs")!;
@@ -124,6 +128,8 @@ system PS {
   deployable api { platform: dotnet, contexts: [Orgs, Shop], dataSources: [so, st], auth: required, tenant: user.tenantId, port: 8081, serves: none
 }
 }
+
+language Domain { term Org { plural: Orgs } term Thing { plural: Things } }
 `;
     const files = await generateSystemFiles(twoCaps);
     const src = dotnetFile(files, "api/Infrastructure/Persistence/AuditableInterceptor.cs")!;

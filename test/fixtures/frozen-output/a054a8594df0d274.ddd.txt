@@ -234,4 +234,12 @@ system PolicyRowRulesScaffolded {
     expect(api.notes.getById(draft)).toThrow(404)
   }
 }
+language Domain {
+  term Org { plural: Orgs }
+  term Category { plural: Categories }
+  term CategoryShare { plural: CategoryShares }
+  term Product { plural: Products }
+  term Note { plural: Notes }
+  term Ledger { plural: Ledgers }
+}
 // loom-test-source: test/fixtures/corpus/policy-row-rules-scaffolded.ddd

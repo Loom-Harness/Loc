@@ -22,3 +22,8 @@
     resource cState { for: C, kind: state, use: pg }
     deployable api { platform: dotnet  contexts: [C]  dataSources: [cState]  port: 3000  serves: none }
   }
+
+language Domain {
+  term Order { plural: Orders }
+  term Sweep { plural: Sweeps }
+}

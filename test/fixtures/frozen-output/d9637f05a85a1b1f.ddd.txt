@@ -120,4 +120,8 @@ system ProjectionVoRow {
     expect(api.orders.all().total).toBe(0)
   }
 }
+language Domain {
+  term Order { plural: Orders }
+  term OrderBoard { plural: OrderBoards }
+}
 // loom-test-source: test/fixtures/corpus/projection-valueobject-row.ddd

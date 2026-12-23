@@ -33,7 +33,9 @@ const NON_PRINCIPAL = `system ST {
   storage primary { type: postgres }
   resource st { for: Shop, kind: state, use: primary }
   deployable api1 { platform: elixir design: coreComponents, contexts: [Shop], dataSources: [st], serves: A, port: 8081 }
-}`;
+}
+language Domain { term Order { plural: Orders } }
+`;
 
 // Principal stamps (`is auditable` → createdBy/updatedBy := currentUser) on an
 // auth deployable with a system `user { id: guid }` block.
@@ -48,7 +50,9 @@ const PRINCIPAL = `system PS {
   storage primary { type: postgres }
   resource st { for: Shop, kind: state, use: primary }
   deployable api1 { platform: elixir design: coreComponents, contexts: [Shop], dataSources: [st], serves: A, port: 8081, auth: required }
-}`;
+}
+language Domain { term Order { plural: Orders } }
+`;
 
 const MIGRATION = "api1/priv/repo/migrations/contexts/Shop/20260101000000_create_orders.exs";
 
@@ -123,7 +127,9 @@ describe("elixir/vanilla generator — lifecycle stamps", () => {
       storage primary { type: postgres }
       resource st { for: Ledger, kind: state, use: primary }
       deployable api1 { platform: elixir design: coreComponents, contexts: [Ledger], dataSources: [st], serves: A, port: 8081, auth: required }
-    }`;
+    }
+language Domain { term Account { plural: Accounts } }
+`;
     const repo = (await generateSystemFiles(claim)).get(
       "api1/lib/api1/ledger/account_repository.ex",
     )!;
@@ -163,7 +169,9 @@ describe("elixir/vanilla generator — lifecycle stamps", () => {
       storage primary { type: postgres }
       resource el { for: Shop, kind: eventLog, use: primary }
       deployable api1 { platform: elixir design: coreComponents, contexts: [Shop], dataSources: [el], serves: A, port: 8081 }
-    }`;
+    }
+language Domain { term Order { plural: Orders } }
+`;
     const loom = await buildLoomModel(eventSourced);
     const errors = validateLoomModel(loom).filter(
       (d) => d.code === "loom.stamp-on-event-sourced-invalid",

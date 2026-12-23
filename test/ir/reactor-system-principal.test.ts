@@ -63,7 +63,9 @@ system S {
   storage primary { type: postgres }
   resource st { for: Ord, kind: state, use: primary }
   deployable api { platform: node, contexts: [Ord], dataSources: [st], port: 3000, auth: required, serves: none }
-}`;
+}
+language Domain { term Order { plural: Orders } term Box { plural: Boxes } }
+`;
 
 const CLAIMS_GATE = "currentUser.permissions.contains(permissions.close)";
 
@@ -197,7 +199,9 @@ system Sweeper {
   resource acc { for: Accounts, kind: state, use: pg }
   deployable api { platform: node, contexts: [Jobs, Accounts], dataSources: [js, acc], port: 4000, auth: required, tenant: user.tenantId, serves: none }
   timerSource nightly { for: SweepTick, cron: "0 3 * * *" }
-}`;
+}
+language Domain { term Sweep { plural: Sweeps } term Job { plural: Jobs } term Organization { plural: Organizations } }
+`;
 
 describe("loom.timer-tenant-read (ruling D1)", () => {
   it("refuses a tenant-scoped read from a timer-driven reactor", async () => {

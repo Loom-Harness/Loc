@@ -3,6 +3,7 @@ import { renderEctoStep } from "../../src/generator/elixir/migrations-emit.js";
 import { renderPgStep } from "../../src/generator/sql-pg.js";
 import type { MigrationStep } from "../../src/ir/types/migrations-ir.js";
 import { recordChain } from "../_helpers/generate.js";
+import { withPlurals } from "../_helpers/plurals.js";
 
 // ---------------------------------------------------------------------------
 // A table rename runs BEFORE every other step that addresses the renamed
@@ -13,7 +14,7 @@ import { recordChain } from "../_helpers/generate.js";
 // the same DDL) fails with `relation "<new name>" does not exist`.
 // ---------------------------------------------------------------------------
 
-const V1 = `
+const V1 = withPlurals(`
 system Staffing { subdomain HR { context People has handlers {
   enum Grade { junior, senior }
   valueObject Address { street: string  city: string }
@@ -22,18 +23,18 @@ system Staffing { subdomain HR { context People has handlers {
   api HrApi has routes(of: HR)  storage primary { type: postgres }
   resource peopleState { for: People, kind: state, use: primary }
   deployable dpy { platform: python contexts: [People] dataSources: [peopleState] serves: HrApi port: 4002 } }
-`;
+`);
 
 /** V1 with the aggregate renamed to `Staff`, optionally rewriting its body. */
 const renamed = (
   body = "name: string  grade: Grade  home: Address?  tags: string[]?  unique (name)",
 ) =>
-  `${V1.replace(
+  withPlurals(`${V1.replace(
     "aggregate Employee has crud { name: string  grade: Grade  home: Address?  tags: string[]?  unique (name) }",
     `aggregate Staff has crud { ${body} }`,
   ).replace("", "")}
 migration "rename-emp" { Employee -> Staff }
-`;
+`);
 
 async function deltaSteps(v2: string): Promise<MigrationStep[]> {
   const chain = await recordChain([V1, v2]);

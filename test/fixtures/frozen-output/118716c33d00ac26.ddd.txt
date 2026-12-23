@@ -25,3 +25,7 @@ system FlutterGaps {
   deployable api { platform: node, contexts: [C], dataSources: [st], serves: A, port: 8080 }
   deployable app { platform: flutter, targets: api, ui: App { Shop: api }, port: 3006 }
 }
+
+language Domain {
+  term Order { plural: Orders }
+}

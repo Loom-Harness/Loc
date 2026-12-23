@@ -49,6 +49,7 @@ system RealtimeSvelteShop {
     port: 3001
   }
 }
+language Shop { term Order { plural: Orders } }
 `;
 
 describe("realtime SSE wire — SvelteKit (`on <Context>.<Event>`)", () => {

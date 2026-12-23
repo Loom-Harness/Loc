@@ -30,3 +30,8 @@ system LeakRuleParams {
     tenant: user.tenantId
   }
 }
+
+language Domain {
+  term Org { plural: Orgs }
+  term Product { plural: Products }
+}

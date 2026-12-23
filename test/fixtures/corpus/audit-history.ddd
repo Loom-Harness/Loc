@@ -260,3 +260,9 @@ system AuditHistorySystem {
     expect(api.invoices.getById(inv)).toThrow(404)
   }
 }
+
+language Domain {
+  term Order { plural: Orders }
+  term Memo { plural: Memos }
+  term Invoice { plural: Invoices }
+}

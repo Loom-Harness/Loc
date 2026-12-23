@@ -16,3 +16,7 @@ system Shop {
   resource st { for: Orders, kind: state, use: db }
   deployable api { platform: elixir design: coreComponents contexts: [Orders] serves: ShopApi dataSources: [st] port: 8085 }
 }
+
+language Domain {
+  term Order { plural: Orders }
+}

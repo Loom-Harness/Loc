@@ -11,6 +11,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateBackendFiles, generateSystemFiles } from "../../_helpers/generate.js";
+import { withPlurals } from "../../_helpers/plurals.js";
 
 const SRC = `
   context Orders {
@@ -76,7 +77,7 @@ const GATED = `
 
 describe("hono grouped aggregation `requires` gate", () => {
   it("reads currentUser and throws 403 BEFORE the grouped query", async () => {
-    const files = await generateSystemFiles(GATED);
+    const files = await generateSystemFiles(withPlurals(GATED));
     const routes = [...files].find(([k]) => k.endsWith("api/routes.ts"))![1];
     const p = [...files].find(([k]) => k.endsWith("host/query-projections.ts"))![1];
     expect(routes).toContain('.get("currentUser")');

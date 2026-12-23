@@ -17,3 +17,7 @@ system Brk {
   channelSource lifeBus { for: Lifecycle, use: mq }
   deployable orders { platform: elixir design: coreComponents contexts: [Orders] dataSources: [sa] channels: [lifeBus] serves: OrdersApi port: 4000 }
 }
+
+language Domain {
+  term Order { plural: Orders }
+}

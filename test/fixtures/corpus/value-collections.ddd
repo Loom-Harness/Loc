@@ -48,3 +48,7 @@ system Billing {
     expect(empty.items.length).toBe(0)
   }
 }
+
+language Domain {
+  term Invoice { plural: Invoices }
+}

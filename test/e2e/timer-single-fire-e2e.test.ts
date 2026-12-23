@@ -28,6 +28,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 // @ts-expect-error — plain .mjs script, no declarations
 import { applyGradleMirror } from "../../scripts/gradle-mirror.mjs";
+import { withPlurals } from "../_helpers/plurals.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 import { declareRunPrecondition } from "./support/run-precondition.js";
 
@@ -163,7 +164,7 @@ describe.runIf(RUN)("every: timer fires once per period across two replicas", ()
       const project = `loomtimer${backend}`;
       const second = `${project}-replica2`;
       const src = path.join(dir, "tick.ddd");
-      fs.writeFileSync(src, fixture(backend));
+      fs.writeFileSync(src, withPlurals(fixture(backend)));
       const out = path.join(dir, "out");
       sh(
         `node ${cli} scaffold ${src} -o ${out} && node ${cli} generate system ${src} -o ${out}`,

@@ -9,6 +9,7 @@ import { describe, expect, it } from "vitest";
 import { isApi, isQueryHandler } from "../../src/language/generated/ast.js";
 import { printStructural } from "../../src/language/print/index.js";
 import { parseString } from "../_helpers/parse.js";
+import { withPlurals } from "../_helpers/plurals.js";
 
 const SRC = (extra = "") => `
   system Bank {
@@ -32,7 +33,7 @@ const SRC = (extra = "") => `
 
 describe("handlers — the event-stream read", () => {
   it("prints the paged handler over the aggregate's repository", async () => {
-    const { model } = await parseString(SRC(), { validate: false });
+    const { model } = await parseString(withPlurals(SRC()), { validate: false });
     const h = [...AstUtils.streamAllContents(model)]
       .filter(isQueryHandler)
       .find((q) => q.name === "AccountEvents")!;
@@ -43,7 +44,7 @@ describe("handlers — the event-stream read", () => {
   });
 
   it("is routed by routes at GET /<aggs>/{id}/events", async () => {
-    const { model } = await parseString(SRC(), { validate: false });
+    const { model } = await parseString(withPlurals(SRC()), { validate: false });
     const api = [...AstUtils.streamAllContents(model)].find(isApi)!;
     const r = api.routes.filter((x) => x.target?.handler === "AccountEvents");
     expect(r.map((x) => `${x.method} ${x.path}`)).toEqual(["GET /accounts/{id}/events"]);
@@ -51,7 +52,7 @@ describe("handlers — the event-stream read", () => {
 
   it("refuses an authored declaration of the handler's name", async () => {
     const { errors } = await parseString(
-      SRC("channel AccountEvents { carries: [Opened]  retention: ephemeral }"),
+      withPlurals(SRC("channel AccountEvents { carries: [Opened]  retention: ephemeral }")),
     );
     expect(errors.join("\n")).toContain("already declared there (channel");
   });

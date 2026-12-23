@@ -144,3 +144,11 @@ system TransactionalWorkflowPostCommitDispatch {
     expect(gone.total).toBe(0)
   }
 }
+
+language Domain {
+  term Acct { plural: Accts }
+  term Audit { plural: Audits }
+  term onDebit { plural: onDebits }
+  term debitOnce { plural: debitOnces }
+  term debitThenOverdraw { plural: debitThenOverdraws }
+}

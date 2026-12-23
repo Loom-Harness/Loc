@@ -33,3 +33,9 @@ context Logistics {
 
   criterion OrdersByCode(code: string) of Order = this.code == code
 }
+
+language Domain {
+  term Order { plural: Orders }
+  term Shipment { plural: Shipments }
+  term Label { plural: Labels }
+}

@@ -26,3 +26,9 @@
         }
       }
     
+
+language Domain {
+  term Customer { plural: Customers }
+  term Product { plural: Products }
+  term Order { plural: Orders }
+}

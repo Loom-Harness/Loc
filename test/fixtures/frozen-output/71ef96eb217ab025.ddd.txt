@@ -40,3 +40,7 @@ system Shop {
     platform: web design: mantine, targets: phoenixApp, ui: ShopUi { ShopApi: phoenixApp }, port: 3000
   }
 }
+
+language Domain {
+  term Product { plural: Products }
+}

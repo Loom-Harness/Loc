@@ -18,6 +18,7 @@
 import { describe, expect, it } from "vitest";
 import { scopeFn } from "../../_helpers/drizzle-scope.js";
 import { generateSystemFiles } from "../../_helpers/index.js";
+import { withPlurals } from "../../_helpers/plurals.js";
 import { platformSource } from "../../fixtures/corpus/backends.js";
 
 const SRC = (persistence: string) => `
@@ -82,7 +83,7 @@ const cache = new Map<string, Map<string, string>>();
 async function files(persistence: string): Promise<Map<string, string>> {
   let f = cache.get(persistence);
   if (!f) {
-    f = await generateSystemFiles(SRC(persistence));
+    f = await generateSystemFiles(withPlurals(SRC(persistence)));
     cache.set(persistence, f);
   }
   return f;

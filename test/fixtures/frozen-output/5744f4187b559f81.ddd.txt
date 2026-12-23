@@ -22,3 +22,8 @@ system Reaping {
   timerSource sweep   { for: SweepTick, cron: "*/5 * * * *" }
   timerSource healthz { for: HealthTick, every: 15s }
 }
+
+language Domain {
+  term Sweep { plural: Sweeps }
+  term SweepRun { plural: SweepRuns }
+}

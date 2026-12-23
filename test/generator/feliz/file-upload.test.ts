@@ -83,6 +83,8 @@ system Docs {
   deployable api { platform: node contexts: [Documents] dataSources: [docState, docFiles] serves: DocsApi port: 3000 }
   deployable web { platform: feliz design: corporate targets: api ui: WebApp { Docs: api } port: 3005 }
 }
+
+language Domain { term Attachment { plural: Attachments } }
 `;
 
 async function formAppFs(): Promise<string> {

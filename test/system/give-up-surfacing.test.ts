@@ -25,6 +25,7 @@ import {
   partitionGiveUps,
 } from "../../src/system/give-up-report.js";
 import { generateSystemFiles, generateSystemFilesUnchecked } from "../_helpers/generate.js";
+import { withPlurals } from "../_helpers/plurals.js";
 
 /** `ui Web has scaffold(subdomains: [A, B])` where the target backend hosts
  *  only `A` — so every `B` page is emitted against a receiver that resolves to
@@ -52,7 +53,7 @@ system X {
  *  is generated unchecked, with the refusal pinned below. */
 const UNSERVED_WHY =
   "the unserved-subdomain scaffold is the canonical give-up trigger; phase 7 now refuses it (loom.ui-aggregate-unserved)";
-const generateUnserved = () => generateSystemFilesUnchecked(UNSERVED, UNSERVED_WHY);
+const generateUnserved = () => generateSystemFilesUnchecked(withPlurals(UNSERVED), UNSERVED_WHY);
 
 /** The same system with the ui scaffolding only what the backend hosts. */
 const SERVED = UNSERVED.replace("scaffold(subdomains: [A, B])", "scaffold(subdomains: [A])");
@@ -101,7 +102,7 @@ describe("a walker give-up becomes a reported diagnostic", () => {
   it("a well-formed system emits NO give-ups", async () => {
     // Without this the assertions above would pass on a scanner that reported
     // every page, and the whole feature would be noise.
-    const files = await generateSystemFiles(SERVED);
+    const files = await generateSystemFiles(withPlurals(SERVED));
     expect(collectGiveUps(files)).toEqual([]);
   }, 60_000);
 

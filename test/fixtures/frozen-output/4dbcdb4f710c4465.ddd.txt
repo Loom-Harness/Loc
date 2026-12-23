@@ -42,4 +42,7 @@ system Extern501Scaffolded {
     expect(api.parcels.all().total).toBe(0)
   }
 }
+language Domain {
+  term Parcel { plural: Parcels }
+}
 // loom-test-source: test/fixtures/corpus/extern-501-scaffolded.ddd

@@ -40,7 +40,9 @@ system S {
   storage pg { type: postgres }
   resource st { for: Bank, kind: state, use: pg }
   deployable d { platform: node, contexts: [Bank], dataSources: [st], serves: A, port: 4000 }
-}`;
+}
+language Domain { term Account { plural: Accounts } }
+`;
 
 const OPEN = `
       create(n: string): Account id {

@@ -58,3 +58,7 @@ system DeleteWriteGateScaffolded {
     expect(api.orders.all().total).toBe(1)
   }
 }
+
+language Domain {
+  term Order { plural: Orders }
+}
