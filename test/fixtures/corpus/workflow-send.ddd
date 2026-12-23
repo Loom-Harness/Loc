@@ -254,3 +254,18 @@ system WorkflowSend {
     api.accounts.destroy(b)
   }
 }
+
+language Domain {
+  term Account { plural: Accounts }
+  term Entry { plural: Entries }
+  term Noter { plural: Noters }
+  term SendFails { plural: SendFailses }
+  term TxFails { plural: TxFailses }
+  term TxOk { plural: TxOks }
+  term Tolerant { plural: Tolerants }
+  term Doubled { plural: Doubleds }
+  term Collect { plural: Collects }
+  term Forward { plural: Forwards }
+  term Withdraw { plural: Withdraws }
+  term Apology { plural: Apologies }
+}

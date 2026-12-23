@@ -40,3 +40,7 @@ system CanDerivedGate {
     expect(api.support.getTicketById({ id: t.id }).isOpen).toBe(false)
   }
 }
+
+language Domain {
+  term Ticket { plural: Tickets }
+}

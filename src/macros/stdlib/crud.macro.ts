@@ -4,6 +4,7 @@ import {
   callExpr,
   carryTarget,
   create,
+  createInputProperties,
   defineMacro,
   destroy,
   idRef,
@@ -13,7 +14,6 @@ import {
   param,
   primType,
   requiresStmt,
-  writableCreateFields,
   writableUpdateFields,
 } from "../api/index.js";
 
@@ -28,7 +28,7 @@ import {
  *     writable update field (see `writableUpdateFields`).
  *   - canonical `create(<writable create fields>)` — the unnamed
  *     factory that lowers to `POST /collection`.  Uses
- *     `writableCreateFields` (which keeps `immutable` fields — settable
+ *     `createInputProperties` (which keeps `immutable` fields — settable
  *     once, at creation — unlike the update surface).
  *   - canonical `destroy { }` — the unnamed hard-delete terminator
  *     (`DELETE /collection/{id}`); empty body, the backend wires the
@@ -135,9 +135,9 @@ export default defineMacro({
     ];
     if (!args.updateOnly) {
       // Canonical create: the create surface keeps `immutable` fields
-      // (settable at creation), so it uses writableCreateFields — a
+      // (settable at creation), so it uses createInputProperties — a
       // superset of the update params for any aggregate with immutables.
-      const createFields = writableCreateFields(target).filter(hasType);
+      const createFields = createInputProperties(target, { inherited: true }).filter(hasType);
       const createParams = createFields.map((f) => param(f.name, cloneType(f.type)));
       members.push(create(createParams, assignBody(createFields)));
       // Canonical hard delete — no params, body is the gate alone (or

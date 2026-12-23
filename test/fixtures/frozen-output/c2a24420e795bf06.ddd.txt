@@ -28,3 +28,7 @@ system JH {
     design: shadcnSvelte
   }
 }
+
+language Domain {
+  term Product { plural: Products }
+}

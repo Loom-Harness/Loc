@@ -122,7 +122,9 @@ describe("formatter primitives", () => {
           port: 3001
         }
       }
-    `);
+    
+language Domain { term Customer { plural: Customers } }
+`);
     const tsx = files.get("web/src/pages/customer_link.tsx")!;
     expect(tsx).toBeDefined();
     expect(tsx).toMatch(/<RouterLink to=\{`\/customers\/\$\{ customerId \}`\}[^>]*>/);
@@ -158,7 +160,9 @@ describe("formatter primitives", () => {
         deployable api { platform: node, contexts: [Shop], dataSources: [shopState], serves: ShopApi, port: 3000 }
         deployable web { platform: web design: mantine, targets: api, ui: WebApp { Shop: api }, port: 3001 }
       }
-    `);
+    
+language Domain { term Invoice { plural: Invoices } }
+`);
     const list = files.get("web/src/pages/invoices/list.tsx")!;
     const detail = files.get("web/src/pages/invoices/detail.tsx")!;
     expect(list, "list.tsx generated").toBeDefined();
@@ -199,7 +203,9 @@ describe("formatter primitives", () => {
           port: 3001
         }
       }
-    `);
+    
+language Domain { term Customer { plural: Customers } }
+`);
     const tsx = files.get("web/src/pages/customer_link.tsx")!;
     expect(tsx).toBeDefined();
     expect(tsx).toMatch(/<RouterLink [^>]*\bdata-testid="customer-link"/);

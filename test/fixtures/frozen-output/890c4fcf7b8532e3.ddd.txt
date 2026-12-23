@@ -117,3 +117,11 @@ system KwSys {
   serves: none
   }
 }
+
+language Domain {
+  term Kw { plural: Kws }
+  term Clock { plural: Clocks }
+  term Spawn { plural: Spawns }
+  term Note { plural: Notes }
+  term ping { plural: pings }
+}

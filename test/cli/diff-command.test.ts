@@ -32,7 +32,9 @@ const model = (fields: string, extra = "") => `system S {
   resource st { for: Sales, kind: state, use: pg }
   deployable api { platform: node  contexts: [Sales]  dataSources: [st]  serves: SalesApi  port: 3000 }
 }
-${extra}`;
+${extra}
+language Domain { term Order { plural: Orders } }
+`;
 
 const BASE_FIELDS = "label: string  qty: int  amount: decimal  note: string?  status: Status";
 

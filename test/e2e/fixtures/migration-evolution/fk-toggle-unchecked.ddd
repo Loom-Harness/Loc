@@ -25,3 +25,8 @@ system FkToggle {
     port: 4000
   }
 }
+
+language Domain {
+  term Order { plural: Orders }
+  term Product { plural: Products }
+}

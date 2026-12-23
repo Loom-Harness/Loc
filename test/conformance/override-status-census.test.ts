@@ -159,6 +159,8 @@ system Census {
     auth: required
   }
 }
+
+language Domain { term Item { plural: Items } term Line { plural: Lines } }
 `;
 
 const PLATFORMS = ["node", "dotnet", "java", "python", "elixir"] as const;

@@ -3,7 +3,7 @@
 //
 // The reads are typed, lowered and rendered through a repository node, so this
 // pass supplies one per aggregate as real AST — `repository <Aggregates> for
-// <Aggregate>`, named by the plural of the aggregate — and spells every
+// <Aggregate>`, named by `repositoryName` — and spells every
 // contract-verb read on an aggregate name as a read on that node.  Everything
 // after phase ② therefore sees exactly the model a hand-written repository
 // produced, and the generated repository class keeps its name.
@@ -26,7 +26,7 @@ import {
   type Model,
 } from "../../language/generated/ast.js";
 import { BUILTIN_AGGREGATES } from "../../util/builtin-aggregates.js";
-import { plural } from "../../util/naming.js";
+import { repositoryName } from "../../util/naming.js";
 import { CONTRACT_VERBS } from "../../util/repository-contract.js";
 import { repositoryDecl } from "../api/index.js";
 
@@ -34,11 +34,6 @@ import { repositoryDecl } from "../api/index.js";
 const BUILTIN_REPOSITORY: ReadonlyMap<string, string> = new Map(
   BUILTIN_AGGREGATES.map((b) => [b.name, b.repository]),
 );
-
-/** The repository name an aggregate is read through. */
-function aggregateRepositoryName(aggregate: string): string {
-  return plural(aggregate);
-}
 
 /** The aggregates of `ctx` that are read through a repository: every concrete
  *  aggregate, and every abstract base some concrete aggregate extends (its
@@ -61,7 +56,7 @@ export function aggregateRepositories(ctx: BoundedContext) {
   );
   const out = [];
   for (const agg of readable(ctx)) {
-    const name = aggregateRepositoryName(agg.name);
+    const name = repositoryName(agg.name);
     if (named.has(agg.name) || taken.has(name)) continue;
     taken.add(name);
     out.push(repositoryDecl(name, agg.name));
@@ -89,8 +84,7 @@ export function rewriteAggregateReads(model: Model): void {
     if (!ctx) return undefined;
     // another context's aggregate is read through its repository the same way,
     // when no two contexts declare the name
-    if (byContext.get(ctx)?.has(name) || contextsOf.get(name) === 1)
-      return aggregateRepositoryName(name);
+    if (byContext.get(ctx)?.has(name) || contextsOf.get(name) === 1) return repositoryName(name);
     // a built-in aggregate (`DeadLetter`) reads through its library's repository
     return BUILTIN_REPOSITORY.get(name);
   };

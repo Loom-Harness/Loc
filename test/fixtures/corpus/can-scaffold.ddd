@@ -67,3 +67,7 @@ system CanScaffold {
     expect(api.tickets.all().items.length).toBe(1)
   }
 }
+
+language Domain {
+  term Ticket { plural: Tickets }
+}

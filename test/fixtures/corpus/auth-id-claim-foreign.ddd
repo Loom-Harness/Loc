@@ -64,3 +64,8 @@ system Desk {
     auth: required
   }
 }
+
+language Domain {
+  term Agent { plural: Agents }
+  term Payment { plural: Payments }
+}

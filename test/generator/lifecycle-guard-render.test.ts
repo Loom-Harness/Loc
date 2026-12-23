@@ -365,7 +365,9 @@ system P {
   resource st { for: Orders, kind: state, use: pg }
   deployable d { platform: node contexts: [Orders] dataSources: [st] port: 3000 auth: required   serves: none
 }
-}`,
+}
+language Domain { term Order { plural: Orders } }
+`,
         { validate: false },
       );
       const codes = validateLoomModel(toLoomModel(model))

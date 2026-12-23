@@ -5,6 +5,7 @@ import { renderHonoLogCall } from "../../../generator/_obs/render-hono.js";
 import { camelId, DOMAIN_NAMES, opProjection } from "../../../generator/_symbols/plan.js";
 import {
   FILE_REF_ZOD,
+  isNullishZod,
   nullishZod,
   tsIntegerRange,
 } from "../../../generator/typescript/codec-spelling.js";
@@ -61,6 +62,7 @@ import {
   queryProjectionUsesCurrentUser,
 } from "../../../ir/types/loom-ir.js";
 import { projectionSourceTable } from "../../../ir/util/inheritance.js";
+import { joinReadFieldNames } from "../../../ir/util/join-read.js";
 import {
   type AggregateSelect,
   aggregateCoercion,
@@ -402,11 +404,13 @@ export function buildQueryProjectionsFile(
   // Per-projection row / response schema (the declared `<Proj>Row` shape).
   for (const p of projections) {
     const T = N.type(p.name);
+    // A column read through a join answers null when the joined row is absent
+    // or its field is hidden from the caller (`joinAbsentGuard`).
+    const joined = joinReadFieldNames(p);
     lines.push(`const ${T}Row = z.object({`);
     for (const f of p.wireShape ?? []) {
-      lines.push(
-        `  ${f.name}: ${f.source === "id" ? "z.string()" : zodForRow(f.type, enumValues)},`,
-      );
+      const z = f.source === "id" ? "z.string()" : zodForRow(f.type, enumValues);
+      lines.push(`  ${f.name}: ${joined.has(f.name) && !isNullishZod(z) ? nullishZod(z) : z},`);
     }
     lines.push(`}).openapi("${T}Row");`);
     // A whole-table aggregation yields ONE row, so its response is the row

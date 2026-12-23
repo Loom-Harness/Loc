@@ -171,3 +171,15 @@ system RegistryFounded {
     expect(mine.first().role).toBe("admin")
   }
 }
+
+language Domain {
+  term Org { plural: Orgs }
+  term Member { plural: Members }
+  term Founding { plural: Foundings }
+  term InviteLog { plural: InviteLogs }
+  term RecordInvite { plural: RecordInvites }
+  term RecordFounding { plural: RecordFoundings }
+  term MemberErasure { plural: MemberErasures }
+  term MemberEraseEverywhere { plural: MemberEraseEverywheres }
+  term MemberFounding { plural: MemberFoundings }
+}

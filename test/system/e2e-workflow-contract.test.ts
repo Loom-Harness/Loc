@@ -66,6 +66,8 @@ const sys = (body: string, opts: { workflow?: string } = {}): string => `
       ${body}
     }
   }
+
+language Domain { term Order { plural: Orders } }
 `;
 
 async function diagsFor(src: string): Promise<{ codes: string[]; messages: string[] }> {

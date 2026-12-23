@@ -23,6 +23,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/index.js";
+import { withPlurals } from "../../_helpers/plurals.js";
 import { designClauseFor } from "../../fixtures/corpus/backends.js";
 
 /** One page body, one frontend platform. */
@@ -55,7 +56,7 @@ function sys(platform: "feliz" | "flutter", body: string): string {
 const ITEM = `For { each: rows, o => Text { o.code } }`;
 
 async function emitted(platform: "feliz" | "flutter", body: string): Promise<string> {
-  const files = await generateSystemFiles(sys(platform, body));
+  const files = await generateSystemFiles(withPlurals(sys(platform, body)));
   const suffix = platform === "feliz" ? "src/App.fs" : "lib/pages/listing_page.dart";
   const hit = [...files].find(([p]) => p.endsWith(suffix));
   if (!hit) throw new Error(`no ${suffix} emitted; got ${[...files.keys()].join(", ")}`);

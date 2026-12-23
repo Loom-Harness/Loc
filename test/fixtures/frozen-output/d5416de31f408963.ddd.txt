@@ -26,3 +26,7 @@
         }
       }
     
+
+language Domain {
+  term Product { plural: Products }
+}

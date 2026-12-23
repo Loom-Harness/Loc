@@ -38,6 +38,8 @@ const SYS = (handlers: string, routes: string) => `
     resource orderingState { for: Ordering, kind: state, use: pg }
     deployable api { platform: node, contexts: [Ordering], dataSources: [orderingState], serves: SalesApi, port: 4000 }
   }
+
+language Domain { term Order { plural: Orders } term Customer { plural: Customers } }
 `;
 
 async function codesFor(handlers: string, routes: string): Promise<string[]> {

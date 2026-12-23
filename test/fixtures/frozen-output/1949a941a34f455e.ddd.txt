@@ -83,4 +83,7 @@ system VoRegexInvariant {
     expect(api.berths.getById(b)).toThrow(404)
   }
 }
+language Domain {
+  term Berth { plural: Berths }
+}
 // loom-test-source: test/fixtures/corpus/vo-regex-invariant.ddd
