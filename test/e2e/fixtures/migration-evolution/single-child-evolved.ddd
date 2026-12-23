@@ -5,7 +5,7 @@ system SingleChild {
     context Ord has handlers {
       aggregate Order is optimisticallyConcurrent {
         code: string
-        contains shipment: Shipment
+        contains shipment: Shipment?
         entity Shipment { carrier: string }
       }
     }

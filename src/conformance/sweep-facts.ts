@@ -21,12 +21,14 @@ import type {
   TenantSourceIR,
   TypeIR,
   WorkflowIR,
+  WorkflowStmtIR,
 } from "../ir/types/loom-ir.js";
 import {
   classifyTenantStance,
   eventOrg,
   TENANT_OWNED_TENANT_ID_FIELD,
 } from "../ir/util/tenant-stance.js";
+import { walkWorkflowStmtsDeep } from "../ir/util/walk.js";
 import { snake, workflowStateTableName } from "../util/naming.js";
 import { routeSegmentFor, tableNameFor } from "../util/storage-names.js";
 
@@ -171,7 +173,7 @@ export function sweepFacts(
   const tables: TableFacts[] = [];
   const predicates: ExprIR[] = [];
   for (const ctx of contexts) {
-    const system = writtenByEvents(ctx);
+    const system = writtenByEvents(ctx, contexts);
     for (const agg of ctx.aggregates) {
       if (agg.isAbstract || agg.builtin) continue;
       const ownership = ownershipOf(sys, agg);
@@ -422,16 +424,55 @@ function requiresOf(
   );
 }
 
-/** The aggregates an event-driven body of `ctx` names.  Over-approximate on
- *  purpose: a wrong exclusion is listed in `notJudged`, a missed one would
- *  report the system principal's own write as a caller's. */
-function writtenByEvents(ctx: BoundedContextIR): Set<string> {
-  const bodies = ctx.workflows.flatMap((w) => [
-    ...w.subscriptions.map((s) => s.statements),
-    ...w.creates.filter((c) => c.triggerKind === "event").map((c) => c.statements),
-  ]);
-  const text = JSON.stringify(bodies);
-  return new Set(ctx.aggregates.map((a) => a.name).filter((n) => text.includes(`"${n}"`)));
+/** The aggregates of `ctx` an event-driven body of `contexts` names, itself or
+ *  through the handlers of the commands it sends: those run for the system
+ *  principal too.  Over-approximate on purpose: a wrong exclusion is listed in
+ *  `notJudged`, a missed one would report the system principal's own write as a
+ *  caller's. */
+function writtenByEvents(
+  ctx: BoundedContextIR,
+  contexts: readonly BoundedContextIR[],
+): Set<string> {
+  const written = new Set<string>();
+  for (const from of contexts) {
+    const bodies: { host: BoundedContextIR; statements: readonly WorkflowStmtIR[] }[] =
+      from.workflows.flatMap((w) =>
+        [
+          ...w.subscriptions.map((s) => s.statements),
+          ...w.creates.filter((c) => c.triggerKind === "event").map((c) => c.statements),
+        ].map((statements) => ({ host: from, statements })),
+      );
+    const seen = new Set(bodies.map((b) => b.statements));
+    // `bodies` grows while it is walked: a sent handler's own sends count too.
+    for (const { host, statements } of bodies) {
+      if (host.name === ctx.name) {
+        const text = JSON.stringify(statements);
+        for (const a of ctx.aggregates) if (text.includes(`"${a.name}"`)) written.add(a.name);
+      }
+      for (const top of statements)
+        walkWorkflowStmtsDeep(top, (st) => {
+          if (st.kind !== "send") return;
+          const target = contexts.find((c) => c.name === st.context);
+          for (const caught of target ? bodiesTaking(st.record, target) : []) {
+            if (seen.has(caught)) continue;
+            seen.add(caught);
+            bodies.push({ host: target!, statements: caught });
+          }
+        });
+    }
+  }
+  return written;
+}
+
+/** The handler and workflow-start bodies of `ctx` whose parameter is the record
+ *  `name`, or whose own name is it (a handler written with plain parameters). */
+function bodiesTaking(name: string, ctx: BoundedContextIR): (readonly WorkflowStmtIR[])[] {
+  const takes = (params: readonly { readonly type: TypeIR }[]) =>
+    params.some((p) => p.type.kind === "entity" && p.type.name === name);
+  return [
+    ...ctx.commandHandlers.filter((h) => h.name === name || takes(h.params)),
+    ...ctx.workflows.flatMap((w) => w.creates.filter((c) => takes(c.params))),
+  ].map((body) => body.statements);
 }
 
 function userField(f: FieldIR): UserField {

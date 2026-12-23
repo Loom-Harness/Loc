@@ -101,15 +101,9 @@
       "status": 200,
       "body": [
         {
-          "email": null,
-          "id": "<volatile:key>",
-          "invitedAt": null,
           "name": null,
           "tenant": "acme",
-          "role": "clerk",
-          "rowVersion": 1,
-          "status": "active",
-          "user": "zoe"
+          "role": "clerk"
         }
       ]
     },

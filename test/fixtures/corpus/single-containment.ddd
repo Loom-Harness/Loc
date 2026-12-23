@@ -4,7 +4,7 @@ system SC {
     context Shop has handlers {
       aggregate Order is optimisticallyConcurrent, has crud {
         code: string
-        contains shipment: Shipment
+        contains shipment: Shipment?
         entity Shipment { carrier: string  trackingCode: string }
         operation ship(carrier: string, tracking: string) {
           shipment := Shipment { carrier: carrier, trackingCode: tracking }
@@ -37,6 +37,9 @@ system SC {
 
   test e2e "single containment round-trips through an op" against d {
     let o = api.orders.create({ code: "SC1" })
+    // Nothing has set the child yet: the read answers it as null.
+    let unshipped = api.orders.getById(o)
+    expect(unshipped.shipment).toBeNull()
     api.orders.ship(o, { carrier: "UPS", tracking: "1Z999" })
     let read = api.orders.getById(o)
     expect(read.shipment.carrier).toBe("UPS")

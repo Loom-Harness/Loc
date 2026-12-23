@@ -70,7 +70,22 @@ export function entryConcurrency(
 /** The contract declares the `x-tenant-context` switch: the system has tenancy
  *  and an expression the model wrote — not the `tenantOwned` floor or its
  *  stamp — reads `currentTenant`. */
-export function tenantContextDeclared(sys: Pick<SystemIR, "subdomains" | "tenancy">): boolean {
+export function tenantContextDeclared(sys: DeclaredSystem): boolean {
+  let declared = DECLARED.get(sys);
+  if (declared === undefined) {
+    declared = readsAnywhere(sys);
+    DECLARED.set(sys, declared);
+  }
+  return declared;
+}
+
+type DeclaredSystem = Pick<SystemIR, "subdomains" | "tenancy">;
+
+/** One answer per system: every entry's rules ask, and the answer takes a walk
+ *  of every expression in the model. */
+const DECLARED = new WeakMap<DeclaredSystem, boolean>();
+
+function readsAnywhere(sys: DeclaredSystem): boolean {
   if (!sys.tenancy?.claimField) return false;
   for (const sub of sys.subdomains) {
     for (const ctx of sub.contexts) {
@@ -98,7 +113,7 @@ const NONE: ReadonlySet<string> = new Set();
 
 /** `e` reads `currentTenant` outside the `derived` subtrees. */
 function readsTenantContext(e: ExprIR, derived: ReadonlySet<string>): boolean {
-  if (derived.has(JSON.stringify(e))) return false;
+  if (isDerived(e, derived)) return false;
   if (isCurrentTenantRead(e)) return true;
   let hit = false;
   walkExprChildren(e, {
@@ -107,10 +122,16 @@ function readsTenantContext(e: ExprIR, derived: ReadonlySet<string>): boolean {
     },
     stmt: (st) =>
       walkStmtExprsDeep(st, (x) => {
-        if (!hit && !derived.has(JSON.stringify(x)) && isCurrentTenantRead(x)) hit = true;
+        if (!hit && isCurrentTenantRead(x) && !isDerived(x, derived)) hit = true;
       }),
   });
   return hit;
+}
+
+/** `e` says what one of the `derived` expressions says.  Serialising `e` costs
+ *  its whole subtree, so a model with nothing derived serialises nothing. */
+function isDerived(e: ExprIR, derived: ReadonlySet<string>): boolean {
+  return derived.size > 0 && derived.has(JSON.stringify(e));
 }
 
 /** The expressions the `tenantOwned` capability contributes, by shape: a

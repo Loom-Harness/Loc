@@ -61,6 +61,7 @@ import {
   ACCESS_REASON_HEADER,
   ACCESS_REASON_MAX_LENGTH,
   CURRENT_TENANT_HEADER,
+  LINK_TENANT_PARAM,
   PRINCIPAL_ROLE,
   TENANT_PATH_HEADER,
 } from "../../../util/principal.js";
@@ -110,6 +111,9 @@ export function emitAuthFiles(
   membershipExempt: readonly string[] = [],
   /** How this deployable's request names its tenant (`tenantSourceOf`). */
   tenantSource?: TenantSourceIR,
+  /** Wire paths of the link-only routes, which read the tenant from the query
+   *  (`linkOnlyRoutes`, `src/ir/plan/link-tenant.ts`). */
+  linkPaths: readonly string[] = [],
 ): void {
   if (!sys.user) return;
   const membership = membershipRole(sys) !== undefined;
@@ -143,9 +147,13 @@ export function emitAuthFiles(
       membershipRole(sys)?.bind,
       { list: servicePrincipals(sys), used: usesWithUser(sys) },
       systemHasCrossOrgEmits(sys),
+      tenantSource?.kind === "path" ? [] : linkPaths,
     ),
   );
-  out.set(authFile("openapi-security"), renderOpenApiSecurity(!!oidc, plan.gate));
+  out.set(
+    authFile("openapi-security"),
+    renderOpenApiSecurity(!!oidc, plan.gate, tenantSource?.kind === "path" ? [] : linkPaths),
+  );
   // The session routes (always `/auth/me`, plus the OIDC redirect handshake
   // when an `auth { oidc }` block is present) are emitted whenever a
   // backend has auth — the frontend `auth: ui` guard probes `/auth/me`,
@@ -184,7 +192,12 @@ export function emitAuthFiles(
  *  middleware honours the \`${CURRENT_TENANT_HEADER}\` header on every request it
  *  authenticates and refuses a tenant outside the caller's scope with a 403, so
  *  each of those operations also lists the optional header and a 403. */
-function renderOpenApiSecurity(oidc: boolean, tenantContext: boolean): string {
+function renderOpenApiSecurity(
+  oidc: boolean,
+  tenantContext: boolean,
+  linkPaths: readonly string[],
+): string {
+  const links = tenantContext ? linkPaths : [];
   const status = wireStatus("unauthenticated");
   const schemes = oidc
     ? `{
@@ -195,6 +208,19 @@ function renderOpenApiSecurity(oidc: boolean, tenantContext: boolean): string {
   bearerAuth: { type: "http", scheme: "bearer", bearerFormat: "JWT" },
 }`;
   const requirement = oidc ? `[{ bearerAuth: [] }, { sessionCookie: [] }]` : `[{ bearerAuth: [] }]`;
+  const linkDoc =
+    links.length > 0
+      ? `/** Routes a browser follows as links: they read the tenant from the query. */
+const LINK_ROUTES: ReadonlySet<string> = new ${jsGlobal("Set")}(${JSON.stringify(links)});
+const LINK_TENANT_PARAMETER = {
+  name: ${JSON.stringify(LINK_TENANT_PARAM)},
+  in: "query",
+  required: false,
+  schema: { type: "string", format: "uuid" },
+};
+
+`
+      : "";
   return `// Auto-generated.
 import { ANONYMOUS_ROUTES } from "${authModule("middleware")}";
 
@@ -247,7 +273,7 @@ const FORBIDDEN = {
   },
 };
 
-/** The document with its security scheme declared and every operation the
+${linkDoc}/** The document with its security scheme declared and every operation the
  *  middleware authenticates carrying the requirement and the ${status}. */
 export function withOpenApiSecurity<D extends object>(document: D): D {
   const doc = document as unknown as Document;
@@ -259,7 +285,12 @@ export function withOpenApiSecurity<D extends object>(document: D): D {
       op.responses = { ${tenantContext ? `${wireStatus("forbidden")}: FORBIDDEN, ` : ""}...op.responses, ${status}: UNAUTHORIZED };${
         tenantContext
           ? `
-      op.parameters = [...(op.parameters ?? []), { $ref: "#/components/parameters/TenantContext" }];`
+      op.parameters = [...(op.parameters ?? []), { $ref: "#/components/parameters/TenantContext" }];${
+        links.length > 0
+          ? `
+      if (method === "get" && LINK_ROUTES.has(path)) op.parameters.push(LINK_TENANT_PARAMETER);`
+          : ""
+      }`
           : ""
       }
     }
@@ -550,6 +581,15 @@ export function assertUserVerifierRegistered(): void {
 `;
 }
 
+/** `/api/files/{name}` → a regex literal matching one request path. */
+function linkPattern(path: string): string {
+  const source = path
+    .split(/\{[^}]+\}/)
+    .map((part) => part.replace(/[.*+?^$()|[\]\\]/g, "\\$&"))
+    .join("[^/]+");
+  return `/^${source.replaceAll("/", "\\/")}$/`;
+}
+
 function renderMiddleware(
   user: UserIR,
   oidc: boolean,
@@ -564,6 +604,7 @@ function renderMiddleware(
   bindPlan: MembershipBindPlan | undefined,
   principals: PrincipalsSeam,
   crossOrg: boolean,
+  linkPaths: readonly string[],
 ): string {
   const tenantContext = plan.gate;
   const host = !!plan.registry;
@@ -580,13 +621,29 @@ function renderMiddleware(
   // A header or path source names the tenant and has no home tenant.
   const named = plan.named;
   const homeOrgExpr = !named && tenantClaim ? `String(claims.${tenantClaim} ?? "")` : `""`;
-  const requestedExpr = `c.req.header(${JSON.stringify(
+  // A link-only route names its tenant in the query when no header did.
+  const links = tenantContext ? linkPaths : [];
+  const requestedHeader = `c.req.header(${JSON.stringify(
     named?.kind === "path"
       ? TENANT_PATH_HEADER
       : named
         ? named.name.toLowerCase()
         : CURRENT_TENANT_HEADER,
   )})`;
+  const requestedExpr = links.length > 0 ? `${requestedHeader} ?? linkTenant(c)` : requestedHeader;
+  const linkSeam =
+    links.length > 0
+      ? `/** Link-only routes: a browser follows them with no header, so they read the
+ *  tenant from the query. */
+const LINK_ROUTE_PATHS: readonly RegExp[] = [${links.map(linkPattern).join(", ")}];
+
+function linkTenant(c: Context): string | undefined {
+  if (c.req.method !== "GET" || !LINK_ROUTE_PATHS.some((r) => r.test(c.req.path))) return undefined;
+  return c.req.query(${JSON.stringify(LINK_TENANT_PARAM)});
+}
+
+`
+      : "";
   // A declared NON-OPTIONAL array claim absent from the token is the EMPTY SET,
   // not `undefined`.  The verifier projects claims with a bare cast
   // (`permissions: claim(payload, "permissions") as string[]`), so a token that
@@ -920,7 +977,7 @@ import { verifyUserOrThrow } from "${authModule("verifier")}";
  *  operation as protected (\`openapi-security.ts\`). */
 export const ANONYMOUS_ROUTES: ReadonlySet<string> = new ${jsGlobal("Set")}(${JSON.stringify(anonymous)});
 
-/** The \`METHOD /path\` key of a router path (\`/api/orders/:id\`). */
+${linkSeam}/** The \`METHOD /path\` key of a router path (\`/api/orders/:id\`). */
 export function routeKey(method: string, path: string): string {
   return \`\${method.toUpperCase()} \${path.replace(/:([A-Za-z0-9_]+)/g, "{$1}")}\`;
 }

@@ -23,7 +23,7 @@ system DapperNestedParts {
       aggregate Order is optimisticallyConcurrent, has crud {
         customer: string
         // single part-in-part chain: Order -> Shipment -> Label
-        contains shipment: Shipment
+        contains shipment: Shipment?
         // sibling root-level collection containment (flat)
         contains coupons: Coupon[]
 

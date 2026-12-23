@@ -12,6 +12,7 @@
   ],
   "apiCaller": {
     "uncalled": {
+      "route:GET /api/orgs/search": "declaredFind",
       "route:POST /api/member_erasures": "create",
       "route:GET /api/member_erasures/{id}": "getById",
       "route:GET /api/member_erasures": "autoFindAll",
@@ -68,7 +69,8 @@
     "explicitHandler GET /api/orgs": "sharedTenancyIdentity",
     "explicitHandler GET /api/notes": "sharedTenancyIdentity",
     "explicitHandler GET /api/members": "sharedTenancyIdentity",
-    "explicitHandler GET /api/me/memberships": "sharedTenancyIdentity"
+    "projectionQuery GET /api/projections/my_org": "sharedTenancyIdentity",
+    "explicitHandler GET /api/orgs/search": "sharedTenancyIdentity"
   },
   "typing": {
     "ir-differs": {
