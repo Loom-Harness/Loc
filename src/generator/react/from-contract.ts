@@ -1,7 +1,13 @@
 import type { FrontendContract } from "../../ir/contract/frontend-contract.js";
 import type { FrontendHost } from "../../ir/contract/host.js";
 import { navLinkGates } from "../../ir/plan/nav-link-gate.js";
-import { type ExprIR, type PageIR, type UiIR, uiUsesMoney } from "../../ir/types/loom-ir.js";
+import {
+  type ExprIR,
+  type PageIR,
+  type TypeIR,
+  type UiIR,
+  uiUsesMoney,
+} from "../../ir/types/loom-ir.js";
 import type { OriginRef } from "../../ir/types/origin.js";
 import { uiUsesChart } from "../../ir/util/chart.js";
 import { uiUsesCodeBlock } from "../../ir/util/code-block.js";
@@ -363,17 +369,22 @@ export function generateReactFromContract(
   // deployable actually serves one, so a projection-free app stays
   // byte-identical.
   const clientProjs = clientProjections(contract, contextNames);
-  if (clientProjs.length > 0) {
+  const routeReads = routeReadsOf(ui);
+  const returned = new Set(routeReads.map((r) => rowTypeName(r.returnType)));
+  const rowsOnly = (contract.wire.foldedProjections ?? []).filter(
+    (p) => [...contextNames].includes(p.context) && returned.has(p.name),
+  );
+  if (clientProjs.length > 0 || rowsOnly.length > 0) {
     out.set(
       "src/api/projections.ts",
-      buildProjectionsApiModule(clientProjs, {
-        enums: contract.wire.enums,
-        usesMoney: contractUsesMoney(contract, contextNames),
-      }),
+      buildProjectionsApiModule(
+        clientProjs,
+        { enums: contract.wire.enums, usesMoney: contractUsesMoney(contract, contextNames) },
+        { rowsOnly },
+      ),
     );
   }
 
-  const routeReads = routeReadsOf(ui);
   if (routeReads.length > 0) {
     const exported = new Map<string, string>();
     for (const [path, src] of out) {
@@ -875,6 +886,14 @@ function staticTitleOf(page: PageIR | undefined): string | undefined {
 
 // smokeSpec moved to src/generator/_frontend/smoke-spec.ts (shared
 // with the Svelte + Vue frontends — it drives routes, not framework code).
+
+/** The record a route answers, through its list / paged / optional wrapper. */
+function rowTypeName(t: TypeIR): string {
+  if (t.kind === "array") return rowTypeName(t.element);
+  if (t.kind === "optional") return rowTypeName(t.inner);
+  if (t.kind === "genericInstance") return rowTypeName(t.arg);
+  return "name" in t ? String(t.name) : "";
+}
 
 /** The explicit GET routes `ui` reads (not links), one per operation id.  An `Anchor`'s `href:`
  *  operand is a link; every other route call is a read. */

@@ -82,6 +82,7 @@ const ENVELOPE_KEYS = [
   "events",
   "workflows",
   "projections",
+  "foldedProjections",
   "valueObjects",
   "enums",
   "values",
@@ -303,6 +304,7 @@ export function surfaceViolations(
       out.push(`wire.workflows.${w.name}: a request base on a workflow no command starts`);
   }
   against(wire.projections, "projections", s.projections);
+  against(wire.foldedProjections, "foldedProjections", s.projections);
   for (const a of (wire.aggregates as Json[]) ?? []) {
     if (a.createRequest !== undefined && !s.records.has(a.createRequest as string))
       out.push(
