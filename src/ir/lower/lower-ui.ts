@@ -24,6 +24,7 @@ import {
   isSystem,
   isWorkflow,
 } from "../../language/generated/ast.js";
+import { menuValue } from "../../language/validators/value-menus.js";
 import { snake } from "../../util/naming.js";
 import { routeSegmentFor } from "../../util/storage-names.js";
 import type {
@@ -301,7 +302,7 @@ export function lowerUi(
   }
   return {
     name: ui.name,
-    framework: ui.framework,
+    framework: menuValue(ui, "framework"),
     pages,
     components,
     stores,
