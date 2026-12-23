@@ -18,7 +18,7 @@ import type { ExprIR, FindIR, ParamIR } from "../types/loom-ir.js";
 import { exprUsesCurrentUser, findUsesCurrentUser } from "../types/loom-ir.js";
 
 /** The controls a paged read takes after its declared parameters. */
-export const PAGE_CONTROLS = ["page", "pageSize", "sort", "dir"] as const;
+const PAGE_CONTROLS = ["page", "pageSize", "sort", "dir"] as const;
 export type PageControl = (typeof PAGE_CONTROLS)[number];
 
 export type ReadParam =
@@ -30,7 +30,7 @@ export type ReadParam =
 export type ReadFind = Pick<FindIR, "params" | "returnType" | "filter">;
 
 /** The parameters of the repository method that serves `find`. */
-export function readSignature(find: ReadFind): readonly ReadParam[] {
+function readSignature(find: ReadFind): readonly ReadParam[] {
   return [
     ...find.params.map((param): ReadParam => ({ kind: "declared", param })),
     ...(pagedReturn(find.returnType)

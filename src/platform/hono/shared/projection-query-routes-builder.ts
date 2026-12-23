@@ -288,54 +288,47 @@ export function buildQueryProjectionsFile(
       });
     }
   }
-  // The dispatcher only reaches the reads that go through a repository.
-  const usesEvents = projections.some(
-    (p) =>
-      (p.query?.auxiliaries.length ?? 0) > 0 ||
-      (!!p.query?.source && !isRawTableSource(p.query.sourceKind)),
-  );
-  const sourceNames = projections.flatMap((p) => (p.query?.source ? [p.query.source] : []));
-  const followNames = projections.flatMap((p) =>
-    (p.query?.auxiliaries ?? []).map((aux) => aux.aggName),
-  );
+  // The aggregates a projection may read through a repository: its source and
+  // each `join` follow.  A workflow or projection source is a table read
+  // directly.  Only such a read reaches the dispatcher.
+  const repositoryAggs = projections.flatMap((p) => [
+    ...(p.query?.source && !isRawTableSource(p.query.sourceKind) ? [p.query.source] : []),
+    ...(p.query?.auxiliaries ?? []).map((aux) => aux.aggName),
+  ]);
+  const usesEvents = repositoryAggs.length > 0;
   const enums = enumPool(ctx);
   const valueObjects = valueObjectPool(ctx);
 
-  const lines: string[] = [];
-  lines.push("// Auto-generated.  Do not edit by hand.");
-  lines.push(`import { OpenAPIHono, createRoute, z } from "@hono/zod-openapi";`);
-  lines.push(tsImportSlot(NODE_MODULES.problemDetails, { order: ["UuidString"] }));
-  lines.push(`import { HTTPException } from "hono/http-exception";`);
-  lines.push(
+  const lines: string[] = [
+    "// Auto-generated.  Do not edit by hand.",
+    'import { OpenAPIHono, createRoute, z } from "@hono/zod-openapi";',
+    tsImportSlot(NODE_MODULES.problemDetails, { order: ["UuidString"] }),
+    'import { HTTPException } from "hono/http-exception";',
     tsImportSlot(NODE_MODULES.errors, {
       order: ["DomainError", "AggregateNotFoundError", "ForbiddenError", "ExternHandlerError"],
     }),
-  );
-  lines.push(tsImportSlot(barrel("events"), { inlineType: true }));
-  lines.push(tsImportSlot(authModule("middleware")));
-  lines.push(tsImportSlot("@mikro-orm/core"));
-  lines.push(tsImportSlot(barrel("entities")));
-  lines.push(tsImportSlot("drizzle-orm/node-postgres"));
-  lines.push(tsImportSlot(barrel("schema")));
-  lines.push(tsImportSlot("drizzle-orm"));
-  lines.push(tsImportSlot(barrel("read-scopes")));
-  lines.push(tsImportSlot("decimal.js"));
-  lines.push(tsImportSlot(barrel("ids")));
-  for (const aggName of [...new Set([...sourceNames, ...followNames])].sort()) {
-    lines.push(tsImportSlot(repositoryModule(aggName)));
-  }
-  lines.push(
+    tsImportSlot(barrel("events"), { inlineType: true }),
+    tsImportSlot(authModule("middleware")),
+    tsImportSlot("@mikro-orm/core"),
+    tsImportSlot(barrel("entities")),
+    tsImportSlot("drizzle-orm/node-postgres"),
+    tsImportSlot(barrel("schema")),
+    tsImportSlot("drizzle-orm"),
+    tsImportSlot(barrel("read-scopes")),
+    tsImportSlot("decimal.js"),
+    tsImportSlot(barrel("ids")),
+    ...[...new Set(repositoryAggs)].sort().map((agg) => tsImportSlot(repositoryModule(agg))),
     tsImportSlot(barrel("value-objects"), {
       order: [...valueObjects, ...enums].map((t) => t.name),
     }),
-  );
-  lines.push("");
-  lines.push(tsDeclSlot([{ name: INT_WIRE_FN, lines: INT_WIRE_HELPER }], [""]));
-  lines.push(tsDeclSlot([{ name: RAW_INSTANT_FN, lines: renderRawInstantHelper() }], [""]));
-  // The schemas `zodFor` names for a parameter, ahead of the `<Proj>Query`
-  // schemas that read them.
-  lines.push(tsDeclSlot(enumSchemaDecls(enums)));
-  lines.push(tsDeclSlot(valueObjectSchemaDecls(valueObjects)));
+    "",
+    tsDeclSlot([{ name: INT_WIRE_FN, lines: INT_WIRE_HELPER }], [""]),
+    tsDeclSlot([{ name: RAW_INSTANT_FN, lines: renderRawInstantHelper() }], [""]),
+    // The schemas `zodFor` names for a parameter, ahead of the `<Proj>Query`
+    // schemas that read them.
+    tsDeclSlot(enumSchemaDecls(enums)),
+    tsDeclSlot(valueObjectSchemaDecls(valueObjects)),
+  ];
   // Per-projection row / response schema (the declared `<Proj>Row` shape).
   for (const p of projections) {
     const T = N.type(p.name);
