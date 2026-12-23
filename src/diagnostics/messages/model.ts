@@ -237,12 +237,6 @@ export const messages = {
   "loom.id-target-not-identity": (p: { name: unknown; kind: unknown; hint: unknown }) =>
     `'${p.name} id' names ${p.kind} '${p.name}', which has no identity — only aggregates and entity parts carry an id. ` +
     `Reference an aggregate or an entity part instead${p.hint}.`,
-  "loom.provenanced-mask-leak": (p: { target: unknown; via: unknown; action: unknown }) =>
-    `'${p.action}' writes the provenanced field '${p.target}' from the \`mask unless\` value ` +
-    `'${p.via}', but '${p.target}' is not masked for the same callers — every read of it ` +
-    `answers the value and its lineage inputs, so a caller the mask refuses would read ` +
-    `'${p.via}' there. Put the same \`mask unless\` predicate on '${p.target}' (conjoined ` +
-    `with \`&&\` when it reads several masked values), or compute it from unmasked values.`,
   "loom.provenanced-never-written": (p: { name: unknown; aggName: unknown }) =>
     `Provenanced field '${p.name}' on aggregate '${p.aggName}' is never written; no trace records will be produced.`,
   "loom.provenanced-part-field": (p: { name: unknown; partName: unknown; aggName: unknown }) =>
