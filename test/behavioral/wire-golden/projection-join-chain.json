@@ -241,7 +241,6 @@
         "buyer": "<uuid>",
         "code": "O-2",
         "id": "<volatile:key>",
-        "rowVersion": 1,
         "seller": "<uuid>"
       }
     },
@@ -253,8 +252,7 @@
       "body": {
         "id": "<volatile:key>",
         "name": "Ada",
-        "region": "<uuid>",
-        "rowVersion": 1
+        "region": "<uuid>"
       }
     },
     {
@@ -264,7 +262,6 @@
       "status": 200,
       "body": {
         "id": "<volatile:key>",
-        "rowVersion": 1,
         "title": "South"
       }
     },
@@ -279,28 +276,24 @@
             "buyer": "<uuid>",
             "code": "O-1",
             "id": "<volatile:key>",
-            "rowVersion": 1,
             "seller": "<uuid>"
           },
           {
             "buyer": "<uuid>",
             "code": "O-2",
             "id": "<volatile:key>",
-            "rowVersion": 1,
             "seller": "<uuid>"
           },
           {
             "buyer": "<uuid>",
             "code": "O-3",
             "id": "<volatile:key>",
-            "rowVersion": 1,
             "seller": "<uuid>"
           },
           {
             "buyer": "<uuid>",
             "code": "O-4",
             "id": "<volatile:key>",
-            "rowVersion": 2,
             "seller": "<uuid>"
           }
         ],
@@ -320,20 +313,17 @@
           {
             "id": "<volatile:key>",
             "name": "Ada",
-            "region": "<uuid>",
-            "rowVersion": 1
+            "region": "<uuid>"
           },
           {
             "id": "<volatile:key>",
             "name": "Ben",
-            "region": "<uuid>",
-            "rowVersion": 2
+            "region": "<uuid>"
           },
           {
             "id": "<volatile:key>",
             "name": "Cy",
-            "region": null,
-            "rowVersion": 1
+            "region": null
           }
         ],
         "page": 1,
@@ -351,12 +341,10 @@
         "items": [
           {
             "id": "<volatile:key>",
-            "rowVersion": 2,
             "title": "Far North"
           },
           {
             "id": "<volatile:key>",
-            "rowVersion": 1,
             "title": "South"
           }
         ],
