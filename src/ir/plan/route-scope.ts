@@ -93,10 +93,11 @@ export function projectionReadTargets<C extends Ctx>(
   const source = projectionSourceAggregate(p, host, contexts);
   if (source) out.push(aggregate(source.ctx.name, source.agg.name, "read", "projectionSource"));
   const from = p.query?.source;
+  const home = p.query?.sourceContext ?? host.name;
   if (from && p.query?.sourceKind === "workflow") {
-    out.push(workflowInstanceTarget(host.name, from));
+    out.push(workflowInstanceTarget(home, from));
   } else if (from && p.query?.sourceKind === "projection") {
-    out.push({ kind: "projectionRows", context: host.name, projection: from });
+    out.push({ kind: "projectionRows", context: home, projection: from });
   }
   for (const j of p.query?.joins ?? []) {
     const home = declaringContext(j.aggregate, host, contexts);

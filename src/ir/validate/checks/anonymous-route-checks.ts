@@ -8,6 +8,7 @@
 // `tenantOwned` aggregate (its own rows, or through its body) is refused here.
 
 import { diagMessage } from "../../../diagnostics/messages.js";
+import { foldTenancyVerdict } from "../../enrich/fold-tenancy.js";
 import { entrySurface, requiresSignIn } from "../../plan/entry-surface.js";
 import type { BoundedContextIR, SystemIR } from "../../types/loom-ir.js";
 import { classifyTenantStance } from "../../util/tenant-stance.js";
@@ -25,10 +26,13 @@ export function validateAnonymousRoutes(sys: SystemIR, diags: LoomDiagnostic[]):
     for (const e of entrySurface({ deployable: d, contexts, sys }).entries) {
       if (e.principal !== "anonymous" || e.role !== "api" || e.trigger.via !== "http") continue;
       const tenantOwned = e.rowScopes.flatMap((t) => {
-        // A workflow's instance rows and a folded projection's rows carry the
-        // tenant of the caller who wrote them under a system with a tenancy.
+        // Under a tenancy a workflow's instance rows carry an org each.  So do a
+        // folded projection's, unless it folds only events that have none.
         if (t.kind === "workflowInstance") return [t.workflow];
-        if (t.kind === "projectionRows") return [t.projection];
+        if (t.kind === "projectionRows") {
+          const fold = ctxByName.get(t.context)?.projections.find((p) => p.name === t.projection);
+          return fold && foldTenancyVerdict(fold, sys) === "exempt" ? [] : [t.projection];
+        }
         const agg = ctxByName.get(t.context)?.aggregates.find((a) => a.name === t.aggregate);
         return agg && classifyTenantStance(agg, sys) === "tenantOwned" ? [t.aggregate] : [];
       });
