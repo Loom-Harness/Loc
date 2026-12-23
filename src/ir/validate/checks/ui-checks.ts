@@ -34,6 +34,7 @@ import {
   readableProjectionNames,
   recordProjectionNames,
 } from "../../util/projection-read.js";
+import { routeOperationsOf } from "../../util/route-operations.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 import {
   type BodyCheckCtx,
@@ -114,6 +115,14 @@ export function validateUiBodies(loom: EnrichedLoomModel, diags: LoomDiagnostic[
     for (const p of c.projections) projectionNames.add(p.name);
   }
   const readableProjections = readableProjectionNames(allContexts(loom));
+  const workflowStarts = new Map<string, string>();
+  for (const sys of loom.systems) {
+    for (const api of sys.apis) {
+      for (const op of routeOperationsOf(api.routes, allContexts(loom))) {
+        if (op.startsWorkflow) workflowStarts.set(op.startsWorkflow, op.id);
+      }
+    }
+  }
   const listProjections = new Set(
     allContexts(loom)
       .flatMap((c) => c.projections)
@@ -344,6 +353,8 @@ export function validateUiBodies(loom: EnrichedLoomModel, diags: LoomDiagnostic[
               workflowNames: instanceWorkflowNames,
               projectionNames,
               listProjections,
+              workflowStarts,
+              allWorkflowNames: workflowNames,
             },
             diags,
           );
@@ -461,6 +472,8 @@ export function validateUiBodies(loom: EnrichedLoomModel, diags: LoomDiagnostic[
               workflowNames: instanceWorkflowNames,
               projectionNames,
               listProjections,
+              workflowStarts,
+              allWorkflowNames: workflowNames,
             },
             diags,
           );

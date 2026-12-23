@@ -274,7 +274,12 @@ export function scaffoldOperations(
 
 /** `scaffoldWorkflowForm` — scaffolds a workflow's command page body:
  *  `Stack(Breadcrumbs, Heading, Card(WorkflowForm(runs: <Wf>)))`. */
-export function scaffoldWorkflowForm(wfName: string): Expression {
+export function scaffoldWorkflowForm(
+  wfName: string,
+  /** The api the page writes through and the start route's name there
+   *  (`WorkflowForm { SalesApi.startShip }`). */
+  start?: { readonly api: string; readonly call: string },
+): Expression {
   const wfSlug = snake(wfName);
   return callExpr("Stack", [
     {
@@ -301,7 +306,9 @@ export function scaffoldWorkflowForm(wfName: string): Expression {
       value: callExpr("Card", [
         {
           value: callExpr("WorkflowForm", [
-            { name: "runs", value: nameRefExpr(wfName) },
+            start
+              ? { value: memberAccess(nameRefExpr(start.api), start.call) }
+              : { name: "runs", value: nameRefExpr(wfName) },
             { name: "testid", value: stringLit(`workflow-${wfSlug}`) },
           ]),
         },

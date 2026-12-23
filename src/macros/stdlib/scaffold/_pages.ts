@@ -42,6 +42,7 @@ import {
   instanceReadTargets,
   isCorrelationCandidate,
   queryProjectionReadTargets,
+  workflowStartTargets,
 } from "./_handlers-shared.js";
 import { cloneGateInliningPolicies } from "./_policy-inline.js";
 
@@ -314,11 +315,16 @@ export function pagesForWorkflowInstances(wf: Workflow, routed?: string): Page[]
   ];
 }
 
-export function pageForWorkflow(wf: Workflow): Page {
+export function pageForWorkflow(wf: Workflow, routed?: string): Page {
+  // The form writes through the api's start route (`routes(of:)` writes one per
+  // workflow with a command create), named by the record it sends.
+  const ctx = wf.$container as BoundedContext | undefined;
+  const record = ctx && workflowStartTargets(ctx).find((t) => t.workflow === wf)?.record;
+  const start = routed && record ? { api: routed, call: camelId(opHandler(record)) } : undefined;
   return page({
     name: `${upperFirst(wf.name)}Workflow`,
     route: `/workflows/${snake(wf.name)}`,
-    body: scaffoldWorkflowForm(wf.name),
+    body: scaffoldWorkflowForm(wf.name, start),
     menu: {
       section: stringLit("Workflows"),
       label: modelTextExpr("label", [wf.name]),

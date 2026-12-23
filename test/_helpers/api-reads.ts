@@ -15,6 +15,10 @@ function apiForms(src: string, api: string): string {
         `${form}${open}${api}.${form === "CreateForm" ? "create" : "destroy"}${agg}`,
     )
     .replace(
+      /\b(WorkflowForm)(\s*[({]\s*)runs:\s*(\w+)/g,
+      (_m, form: string, open: string, wf: string) => `${form}${open}${api}.start${wf}`,
+    )
+    .replace(
       /\b(OperationForm)(\s*[({]\s*)of:\s*(\w+),\s*op:\s*(\w+)/g,
       (_m, form: string, open: string, agg: string, op: string) =>
         `${form}${open}${api}.${op}${agg}`,

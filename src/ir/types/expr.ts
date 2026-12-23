@@ -704,6 +704,8 @@ export type CallTarget =
         /** What the operation is called on its aggregate: `create`, `byId`, `delete`, the
          *  operation's own name, or the find's name (`all` for the list). */
         verb: string;
+        /** The workflow a `route` operand starts (`WorkflowForm { SalesApi.startShip }`). */
+        startsWorkflow?: string;
         /** What an explicit `route` answers: its handler's return type.  Absent on every other kind. */
         responseType?: TypeIR;
         /** The operation is NAMED, not called (`OperationForm { SalesApi.shipOrder }`): the form

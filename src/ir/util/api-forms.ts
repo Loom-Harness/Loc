@@ -13,23 +13,32 @@ export const FORM_OPERAND_KIND: Readonly<Record<string, "create" | "destroy">> =
   DestroyForm: "destroy",
 };
 
-/** Add `of: <Agg>` to every form in `body` whose operand is an api operation. */
+/** What a form's operand names: the aggregate of a create or destroy, the
+ *  workflow a start route runs; undefined when the operation is not the form's. */
+export function formTarget(
+  form: string,
+  op: Extract<ExprIR, { kind: "call"; callKind: "page-api-op" }>["pageApiOp"],
+): string | undefined {
+  if (form === "WorkflowForm") return op.startsWorkflow;
+  return op.kind === FORM_OPERAND_KIND[form] ? op.aggregate : undefined;
+}
+
+/** Add `of: <Agg>` (or `runs: <Workflow>`) to every form in `body` whose operand
+ *  is an api operation. */
 export function deriveApiFormOf(body: ExprIR | undefined): void {
   if (!body) return;
   walkExprDeep(body, (e) => {
     if (e.kind !== "call" || e.callKind !== "free") return;
     const kind = FORM_OPERAND_KIND[e.name];
-    if (!kind) return;
+    if (!kind && e.name !== "WorkflowForm") return;
     const names = e.argNames ?? [];
-    if (names.includes("of")) return;
+    const slot = kind ? "of" : "runs";
+    if (names.includes(slot)) return;
     const operand = e.args.find((_, i) => !names[i]);
     if (operand?.kind !== "call" || operand.callKind !== "page-api-op") return;
-    if (!operand.pageApiOp.bare || operand.pageApiOp.kind !== kind) return;
-    e.argNames = [...e.args.map((_, i) => names[i]), "of"];
-    e.args.push({
-      kind: "ref",
-      name: operand.pageApiOp.aggregate,
-      refKind: "unknown",
-    });
+    const target = formTarget(e.name, operand.pageApiOp);
+    if (!operand.pageApiOp.bare || target === undefined) return;
+    e.argNames = [...e.args.map((_, i) => names[i]), slot];
+    e.args.push({ kind: "ref", name: target, refKind: "unknown" });
   });
 }

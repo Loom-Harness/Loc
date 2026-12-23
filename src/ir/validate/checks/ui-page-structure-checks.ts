@@ -1125,6 +1125,9 @@ export interface AggregateShapedNames {
   readonly projectionNames: ReadonlySet<string>;
   /** The projections that answer rows, routed as `list<Name>` rather than `get<Name>`. */
   readonly listProjections: ReadonlySet<string>;
+  /** Each workflow's start, as the operation a served api names it. */
+  readonly workflowStarts: ReadonlyMap<string, string>;
+  readonly allWorkflowNames: ReadonlySet<string>;
 }
 
 /** The api operation an aggregate-shaped spelling stands for, written as the
@@ -1220,6 +1223,13 @@ function formSpelling(
         form: `OperationForm { SalesApi.${camelId(opOperation(agg, op))} }`,
       };
     }
+  }
+  const runs = refName("runs");
+  if (e.name === "WorkflowForm" && runs && names.allWorkflowNames.has(runs)) {
+    return {
+      spelling: `WorkflowForm { runs: ${runs} }`,
+      form: `WorkflowForm { SalesApi.${names.workflowStarts.get(runs) ?? `start${runs}`} }`,
+    };
   }
   return null;
 }

@@ -16,6 +16,9 @@ system Shop {
         status: string
         operation confirm() { status := "confirmed" }
       }
+      workflow Ship {
+        create(note: string) { let o = Order.create(status: note) }
+      }
       projection OrderTotals {
         orders: int
         from Order as o
@@ -93,6 +96,7 @@ describe("aggregate-shaped calls on the reference pair", () => {
       ["CreateForm { of: Order }", "CreateForm { SalesApi.createOrder }"],
       ["DestroyForm { of: Order }", "DestroyForm { SalesApi.destroyOrder }"],
       ["OperationForm { of: Order, op: confirm }", "OperationForm { SalesApi.confirmOrder }"],
+      ["WorkflowForm { runs: Ship }", "WorkflowForm { SalesApi.startShip }"],
     ];
     for (const [written, api] of forms) {
       const [found] = await shaped(`body: ${written}`);
@@ -106,6 +110,7 @@ describe("aggregate-shaped calls on the reference pair", () => {
     for (const [written, api] of [
       ["CreateForm { of: Order }", "CreateForm { SalesApi.createOrder }"],
       ["DestroyForm { of: Order }", "DestroyForm { SalesApi.destroyOrder }"],
+      ["WorkflowForm { runs: Ship }", "WorkflowForm { SalesApi.startShip }"],
     ]) {
       const page = async (body: string) =>
         (
