@@ -1,0 +1,115 @@
+Raw output behind COMMENT.md and RESULTS.md.  main 6b709b0c, node.
+
+== measure.mjs, corpus shapes and gates-module size (three shards)
+{"models":107,"unreadable":0,"modelsWithAGate":30,"aggregates":197,"aggregatesWithAGate":46,"operations":308,"gatedOperations":53,"gateReadsRow":6,"gateReadsParam":3,"gatesOnBothRungs":1,"gatedMergePatchUpdate":19,"midBodyRequires":0,"ownOperationCalls":0,"creates":178,"gatedCreates":22,"eventSourcedGatedCreates":0,"eventSourcedGatedOperations":0,"gatedDestroys":21,"proofLines":3198,"functionLines":3740,"functionLinesGatedAggregates":1226,"proofLinesGatedAggregates":1126,"generatedLines":316642}
+{"models":107,"unreadable":0,"modelsWithAGate":18,"aggregates":202,"aggregatesWithAGate":31,"operations":474,"gatedOperations":37,"gateReadsRow":5,"gateReadsParam":2,"gatesOnBothRungs":1,"gatedMergePatchUpdate":16,"midBodyRequires":0,"ownOperationCalls":0,"creates":176,"gatedCreates":17,"eventSourcedGatedCreates":0,"eventSourcedGatedOperations":0,"gatedDestroys":13,"proofLines":3104,"functionLines":4167,"functionLinesGatedAggregates":839,"proofLinesGatedAggregates":776,"generatedLines":325112}
+{"models":106,"unreadable":0,"modelsWithAGate":30,"aggregates":209,"aggregatesWithAGate":46,"operations":301,"gatedOperations":57,"gateReadsRow":6,"gateReadsParam":2,"gatesOnBothRungs":1,"gatedMergePatchUpdate":19,"midBodyRequires":0,"ownOperationCalls":0,"creates":176,"gatedCreates":27,"eventSourcedGatedCreates":0,"eventSourcedGatedOperations":0,"gatedDestroys":16,"proofLines":3373,"functionLines":3858,"functionLinesGatedAggregates":1244,"proofLinesGatedAggregates":1169,"generatedLines":322119}
+
+== corpus.mjs, conversion of the 78 gated models (four shards)
+observe-write: 3 errors, first orders/order.repository.ts: TS2345 Argument of type 'LoadedOrder' is not assignable to parameter of type 'Order'.   Type 'ReadOnlyOrder & LoadedMark' is missing the following properties from type
+{"withAGate":17,"clean":16,"brokenToday":0,"conversionThrew":0,"typeErrors":1,"linesToday":63912,"linesAfter":66682}
+inheritance-read-gates: 7 errors, first fleet/crew.repository.ts: TS2322 Type 'LoadedDriver' is not assignable to type 'Crew | null'.   Type 'ReadOnlyDriver & LoadedMark' is missing the following properties from type 'Driver': _id, _
+policy-document: 12 errors, first main/note.repository.ts: TS2322 Type 'Note' is not assignable to type 'LoadedNote'.   Property 'loaded' is missing in type 'Note' but required in type 'LoadedMark'.
+tenancy-hierarchy: 2 errors, first host/workflows.ts: TS2339 Property 'touch' does not exist on type 'LoadedAccount'.
+tenant-links: 17 errors, first directory/notice.repository.ts: TS2345 Argument of type 'Sighting' is not assignable to parameter of type 'LoadedSighting'.   Property 'loaded' is missing in type 'Sighting' but required in type 'Loa
+{"withAGate":20,"clean":16,"brokenToday":0,"conversionThrew":0,"typeErrors":4,"linesToday":67617,"linesAfter":70415}
+domain-services: 2 errors, first accounts/account.gates.ts: TS2304 Cannot find name 'FeeQuote'.
+exists-cross-context: THREW context layout: no hosted context declares 'Pass'
+{"withAGate":24,"clean":22,"brokenToday":0,"conversionThrew":1,"typeErrors":1,"linesToday":82775,"linesAfter":86320}
+exists-quantifier: 2 errors, first shop/dispatch.ts: TS1308 'await' expressions are only allowed within async functions and at the top levels of modules.
+{"withAGate":17,"clean":16,"brokenToday":0,"conversionThrew":0,"typeErrors":1,"linesToday":64632,"linesAfter":67445}
+
+== boot.mjs <out> <pg> gaps
+   create note                          [201,""]
+   create note refused                  [403,"Forbidden"]
+   update refused                       [403,"Forbidden"]
+   update one field                     [204,""]
+   after size                           [200,""]
+   after size: row                      ["t",2,["a"],null,2]
+   masked field refused                 [403,"Forbidden"]
+   masked field refused, stale          [403,"Forbidden"]
+   update, stale                        [409,"Note <id> was modified by another request"]
+   wrong type, refused caller           [422,"One or more fields are invalid."]
+   wrong type                           [422,"One or more fields are invalid."]
+   after refusals                       [200,""]
+   after refusals: row                  ["t",2,["a"],null,2]
+   update refused, missing              [403,"Forbidden"]
+   update, missing                      [404,"Note <id> not found"]
+   add line                             [204,""]
+   relabel                              [204,""]
+   seal                                 [201,""]
+   relabel sealed refused               [403,"Forbidden"]
+   relabel sealed refused, stale        [403,"Forbidden"]
+   after relabel                        [200,""]
+   after relabel: row                   ["sealed",2,["a"],null,4]
+   delete refused                       [403,"Forbidden"]
+   handler delete refused               [403,"Forbidden"]
+   delete refused, missing              [403,"Forbidden"]
+   delete, missing                      [404,"Note <id> not found"]
+   delete, stale                        [409,"Note <id> was modified by another request"]
+   handler delete                       [204,""]
+   deleted                              [404,"Note <id> not found"]
+≠  event-sourced create refused         [500,"internal"]  |  [403,"Forbidden"]
+≠  event-sourced handler create refused [500,"internal"]  |  [403,"Forbidden"]
+≠  event-sourced handler create         [500,"internal"]  |  [200,""]
+≠  event-sourced create                 [500,"internal"]  |  [201,""]
+≠  bump                                 -  |  [204,""]
+≠  bump refused                         -  |  [403,"Forbidden"]
+≠  add                                  -  |  [204,""]
+≠  add refused at 100                   -  |  [403,"Forbidden"]
+37 answers, 8 differ (gaps-today | gaps-function)
+
+== boot.mjs <out> <pg> orders
+   create refused                       [403,"Forbidden"]
+   handler create refused               [403,"Forbidden"]
+   handler create                       [200,""]
+   handler-created                      [200,""]
+   handler-created: row                 ["open","",0,1]
+   create A                             [201,""]
+   ship refused                         [403,"Forbidden"]
+   ship refused, stale version          [403,"Forbidden"]
+   ship, stale version                  [409,"Order <id> was modified by another request"]
+   ship                                 [204,""]
+   ship twice                           [422,"Business rule violated"]
+   shipped                              [200,""]
+   shipped: row                         ["shipped","DHL",0,2]
+   reopen (ungated)                     [204,""]
+   archive refused                      [403,"Forbidden"]
+   archive refused, missing row         [403,"Forbidden"]
+   archive, missing row                 [404,"Order <id> not found"]
+   archive                              [204,""]
+   discount 50 refused                  [403,"Forbidden"]
+   discount 5                           [204,""]
+   archived                             [200,""]
+   archived: row                        ["archived","DHL",5,5]
+   create hold                          [201,""]
+   ship a held order refused            [403,"Forbidden"]
+   create handler                       [201,""]
+   handler ship refused                 [403,"Forbidden"]
+   handler after refusal                [200,""]
+   handler after refusal: row           ["open","",0,1]
+   handler ship held refused            [403,"Forbidden"]
+   create handler2                      [201,""]
+   handler ship                         [200,""]
+   handler shipped                      [200,""]
+   handler shipped: row                 ["shipped","DHL",0,2]
+   create workflow                      [201,""]
+   workflow ship refused                [403,"Forbidden"]
+   workflow after refusal               [200,""]
+   workflow after refusal: row          ["open","",0,1]
+   workflow ship held refused           [403,"Forbidden"]
+   create workflow2                     [201,""]
+   workflow ship                        [204,""]
+   workflow shipped                     [200,""]
+   workflow shipped: row                ["shipped","DHL",0,2]
+   create hand-written                  [201,""]
+≠  hand-written ship refused            [200,""]  |  [403,"Forbidden"]
+   hand-written after refusal           [200,""]
+≠  hand-written after refusal: row      ["shipped","DHL",0,2]  |  ["open","",0,1]
+≠  hand-written ship held refused       [200,""]  |  [403,"Forbidden"]
+   create hand-written2                 [201,""]
+   hand-written ship                    [200,""]
+   hand-written shipped                 [200,""]
+   hand-written shipped: row            ["shipped","DHL",0,2]
+≠  after the reactor                    ["A:archived H:open copy:open copy:open copy:open copy:open copy:open copy:open hand-written2:archived handler2:archived handler:open workflow2:archived workflow:open"]  |  ["A:archived H:open copy:open copy:open copy:open copy:open hand-written2:archived handler2:archived handler:open workflow2:archived workflow:open"]
+52 answers, 4 differ (orders-today | orders-function)

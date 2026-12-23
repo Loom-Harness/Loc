@@ -1,0 +1,39 @@
+system Gaps {
+  roles { agent manager }
+  user { id: string  role: string }
+  subdomain Sales {
+    context Desk has handlers {
+      aggregate Seal { category: string  create(category: string) { category := category } }
+      aggregate Note has crud(requires: AgentSmall) {
+        title: string
+        size: int
+        tags: string[]
+        secret: string? mask unless currentUser.role == manager
+        contains lines: Line[]
+        entity Line { text: string }
+        operation relabel(to: string) requires !exists Seal as z where z.category == this.title { title := to }
+        operation addLine(text: string) { lines += Line { text: text } }
+      }
+      policy AgentSmall(): bool = currentUser.role == agent
+      aggregate Ledger persistedAs: eventLog {
+        owner: string
+        total: int
+        create open(owner: string) requires currentUser.role == agent { emit LedgerOpened { ledger: id, owner: owner } }
+        operation add(n: int) requires currentUser.role == agent && total < 100 { emit LedgerAdded { ledger: id, n: n } }
+        apply(e: LedgerOpened) { owner := e.owner  total := 0 }
+        operation bump() requires currentUser.role == agent { emit LedgerAdded { ledger: id, n: 1 } }
+        apply(e: LedgerAdded) { total := total + e.n }
+      }
+      event LedgerOpened { ledger: Ledger id, owner: string }
+      event LedgerAdded { ledger: Ledger id, n: int }
+      commandHandler OpenByHandler(owner: string): Ledger id { let l = Ledger.create(owner: owner)  return l.id }
+      commandHandler DropNote(note: Note id) { let n = Note.get(note)  Note.remove(n) }
+    }
+  }
+  api DeskApi has routes(of: Sales) { route POST "/open-ledger" -> Desk.OpenByHandler  route DELETE "/drop/{note}" -> Desk.DropNote }
+  storage primary { type: postgres }
+  resource deskState { for: Desk, kind: state, use: primary }
+  resource deskLog { for: Desk, kind: eventLog, use: primary }
+  deployable d { platform: node  contexts: [Desk]  dataSources: [deskState, deskLog]  serves: DeskApi  port: 4000  auth: required }
+}
+language Domain { term Seal { plural: Seals } term Note { plural: Notes } term Ledger { plural: Ledgers } term Line { plural: Lines } }
