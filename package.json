@@ -167,7 +167,7 @@
     "test:fakes-docker": "LOOM_FAKES_DOCKER=1 vitest run test/support/fakes/"
   },
   "overrides": {
-    "hono": ">=4.12.26",
+    "hono": "$hono",
     "@vitejs/devtools-vitest": {
       "vitest": "^4.1.11"
     }
@@ -199,6 +199,7 @@
     "cron-parser": "5.10.2",
     "fake-indexeddb": "^6.2.5",
     "happy-dom": "^20.10.6",
+    "hono": "4.13.14",
     "intl-messageformat": "10.7.18",
     "isomorphic-git": "^1.38.5",
     "langium-cli": "~4.3.0",
