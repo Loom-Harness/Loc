@@ -113,6 +113,7 @@ import {
   requiredStateFields,
   resourceCalls,
   type SendIR,
+  savesOwedAtExit,
   sendPrincipal,
   sendsIn,
   serviceOpReadRepos,
@@ -3458,6 +3459,7 @@ function emitHandlerFn(
       handleOf,
     ),
     bi,
+    saves,
   );
   const audits = auditAfterSaveLines(stmtChunks.flat(), bi);
   out.push(...audits.head);
@@ -3471,10 +3473,21 @@ function emitHandlerFn(
       });
     }
   }
-  for (const save of saves)
+  // A created parent a later loop writes under is saved ahead of it, with its
+  // lineage; only what is still owed follows the body.
+  const owed = new Set(savesOwedAtExit(statements, saves).map((s) => s.name));
+  for (const save of saves.filter((s) => owed.has(s.name)))
     out.push(`${bi}await ${handleOf(save.repoName)}.save(${DOMAIN_NAMES.ts.binding(save.name)});`);
   out.push(...audits.tail);
-  out.push(...renderProvFlush(provSaves, bi, "db", usingMikro, historyContextOf));
+  out.push(
+    ...renderProvFlush(
+      provSaves.filter((s) => owed.has(s.name)),
+      bi,
+      "db",
+      usingMikro,
+      historyContextOf,
+    ),
+  );
   if (wrapsFrame) out.push(`  });`);
   if (persisted) out.push(`  await save${DOMAIN_NAMES.ts.type(wf.name)}(db, state);`);
   // A reactor runs inside its consumer-claim transaction: a durable emit's
@@ -3658,6 +3671,7 @@ function emitEventSourcedHandlerFn(
       handleOf,
     ),
     bi,
+    saves,
   );
   const audits = auditAfterSaveLines(stmtChunks.flat(), bi);
   out.push(...audits.head);
@@ -3671,10 +3685,21 @@ function emitEventSourcedHandlerFn(
       });
     }
   }
-  for (const save of saves)
+  // A created parent a later loop writes under is saved ahead of it, with its
+  // lineage; only what is still owed follows the body.
+  const owed = new Set(savesOwedAtExit(statements, saves).map((s) => s.name));
+  for (const save of saves.filter((s) => owed.has(s.name)))
     out.push(`${bi}await ${handleOf(save.repoName)}.save(${DOMAIN_NAMES.ts.binding(save.name)});`);
   out.push(...audits.tail);
-  out.push(...renderProvFlush(provSaves, bi, "db", usingMikro, historyContextOf));
+  out.push(
+    ...renderProvFlush(
+      provSaves.filter((s) => owed.has(s.name)),
+      bi,
+      "db",
+      usingMikro,
+      historyContextOf,
+    ),
+  );
   if (wrapsFrame) out.push(`  });`);
   // Append the workflow's OWN events (the ones it folds) to its stream,
   // gap-free; every emitted event (own + choreography) is then re-published.
