@@ -2,7 +2,12 @@
 // deployable's project equals, byte for byte, the project of a model that
 // declares only its tenancy (`src/ir/util/tenancy-view.ts`).
 
+import * as fs from "node:fs";
+import * as os from "node:os";
+import * as path from "node:path";
 import { describe, expect, it } from "vitest";
+import { parseProject } from "../../src/cli/project.js";
+import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { generateSystemsFromLoom, withHatchStubs } from "../../src/system/index.js";
 import { buildLoomModel } from "../_helpers/ir.js";
 import { type Tenancy, twoTenancies } from "../_helpers/two-tenancies.js";
@@ -68,5 +73,41 @@ describe("a deployable of shared contexts only", () => {
     const contract = JSON.parse(files.get("contracts/reference.openapi.json")!);
     expect(contract.components.parameters).toBeUndefined();
     expect(contract["x-shared-contexts"]).toBeUndefined();
+  });
+});
+
+describe("the tenancies declared in files of their own", () => {
+  it("generate what one file does", async () => {
+    // An event does not resolve from another file, or from another context of a
+    // root-level subdomain, whatever the number of tenancies (#3537): the folds
+    // of the shared event and the founding listener stay out.
+    const one = twoTenancies(["Clinic", "Lab"])
+      .replace(/projection \w+Countries keyed by country \{[\s\S]*?\n {6}\}/g, "")
+      .replace(", founderRole: owner", "");
+    const cut = (from: string, to: string): string => one.slice(one.indexOf(from), one.indexOf(to));
+    const clinics = cut("  subdomain Clinics {", "  subdomain Labs {");
+    const labs = cut("  subdomain Labs {", "  // No tenancy:");
+    const reference = cut("  subdomain Reference {", "  storage pg");
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "loom-two-tenancies-"));
+    try {
+      fs.writeFileSync(path.join(dir, "clinics.ddd"), clinics);
+      fs.writeFileSync(path.join(dir, "labs.ddd"), labs);
+      fs.writeFileSync(path.join(dir, "reference.ddd"), reference);
+      const main = path.join(dir, "main.ddd");
+      const rest = one.replace(clinics, "").replace(labs, "").replace(reference, "");
+      fs.writeFileSync(
+        main,
+        `import "./reference.ddd"\nimport "./clinics.ddd"\nimport "./labs.ddd"\n${rest}`,
+      );
+      const { loom, errorCount } = await parseProject(main);
+      expect(errorCount).toBe(0);
+      expect(validateLoomModel(loom!).filter((d) => d.severity === "error")).toEqual([]);
+      const files = generateSystemsFromLoom(loom!).files;
+      const single = generateSystemsFromLoom(await buildLoomModel(one)).files;
+      for (const own of ["clinics/", "labs/", "contracts/"])
+        expect(under(files, [own])).toEqual(under(single, [own]));
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
   });
 });
