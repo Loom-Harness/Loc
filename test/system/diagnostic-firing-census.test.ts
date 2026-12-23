@@ -1,5 +1,5 @@
 // Gate for D-REPO-VERBS, D-STORAGE-SPLIT (docs/decisions).
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
@@ -46,7 +46,10 @@ import { COVERED_ELSEWHERE, UNCOVERED } from "./diagnostic-firing-census.data.js
 //
 // FIVE BUCKETS, and every catalogue code is in exactly one:
 //
-//   FIRING_FIXTURES   — proven here, by running it.
+//   FIRING_FIXTURES   — proven here, by running it.  A new one is a file,
+//                       `diagnostic-firing-fixtures/<code>.ddd.txt`, so two
+//                       new codes never edit the same lines; the table below
+//                       takes no new key.
 //   UNREACHABLE_PINS  — cannot fire from source; the reason is the entry.
 //   DRIVEN_ELSEWHERE  — reachable, but not from `.ddd`: a named test drives it,
 //                       and the pointer is CHECKED (file exists, names the
@@ -7318,6 +7321,25 @@ system S {
  * in UNCOVERED.  Each entry must say what preempts the arm, so the next reader
  * can re-test the claim instead of inheriting it.
  */
+/** How many codes the `FIRING_FIXTURES` table may hold.  It takes no new key:
+ *  a new fixture is a file. */
+const TABLE_CEILING = 680;
+
+const FIXTURE_DIR = join(dirname(fileURLToPath(import.meta.url)), "diagnostic-firing-fixtures");
+const FIXTURE_SUFFIX = ".ddd.txt";
+const fixtureFiles = readdirSync(FIXTURE_DIR).filter((f) => f !== "README.md");
+
+/** Every firing fixture: the table's, and one per file, named by its code. */
+const ALL_FIXTURES: Record<string, string> = {
+  ...FIRING_FIXTURES,
+  ...Object.fromEntries(
+    fixtureFiles.map((f) => [
+      f.slice(0, -FIXTURE_SUFFIX.length),
+      readFileSync(join(FIXTURE_DIR, f), "utf8"),
+    ]),
+  ),
+};
+
 const UNREACHABLE_PINS: Record<string, string> = {
   // M-T9.56 drain of `structural.ts`.  Two arms of `checkValueObject` /
   // `checkContainment` that the GRAMMAR and the SCOPE PROVIDER already make
@@ -7708,6 +7730,20 @@ describe("diagnostic firing census", () => {
     expect(keys, "keep FIRING_FIXTURES sorted by its code key").toEqual([...keys].sort());
   });
 
+  it("a new fixture is a file named by its code, not a new table key", () => {
+    expect(
+      Object.keys(FIRING_FIXTURES).length,
+      "FIRING_FIXTURES takes no new key: put the source in " +
+        "test/system/diagnostic-firing-fixtures/<code>.ddd.txt",
+    ).toBeLessThanOrEqual(TABLE_CEILING);
+    const misnamed = fixtureFiles.filter((f) => !/^loom\.[a-z0-9-]+\.ddd\.txt$/.test(f));
+    expect(misnamed, "fixture files are named <code>.ddd.txt").toEqual([]);
+    const twice = fixtureFiles
+      .map((f) => f.slice(0, -FIXTURE_SUFFIX.length))
+      .filter((code) => code in FIRING_FIXTURES);
+    expect(twice, "a code has both a file and a table key").toEqual([]);
+  });
+
   // Keeps the LATENT_GATES pins honest.  Without this the pin is prose and its
   // truth decays silently the moment a sixth backend family registers.
   describe("the latent capability gates are still latent", () => {
@@ -7771,7 +7807,7 @@ describe("diagnostic firing census", () => {
 
   describe("every catalogued code is in exactly one bucket", () => {
     const buckets = {
-      FIRING_FIXTURES: Object.keys(FIRING_FIXTURES),
+      FIRING_FIXTURES: Object.keys(ALL_FIXTURES),
       UNREACHABLE_PINS: Object.keys(UNREACHABLE_PINS),
       DRIVEN_ELSEWHERE: Object.keys(DRIVEN_ELSEWHERE),
       UNCOVERED: [...UNCOVERED],
@@ -7822,7 +7858,7 @@ describe("diagnostic firing census", () => {
   });
 
   describe("every fixture raises the code it claims", () => {
-    for (const [code, source] of Object.entries(FIRING_FIXTURES)) {
+    for (const [code, source] of Object.entries(ALL_FIXTURES)) {
       it(`${code} fires`, async () => {
         const raised = (await validate(source, FIXTURE_HOST_OPTIONS[code])).diagnostics.map(
           (d) => d.code,
@@ -7891,10 +7927,10 @@ describe("diagnostic firing census", () => {
 
 describe("the generic code `loom.unknown` reaches no user", () => {
   it("scans the real fixture population (guard against a vacuous pass)", () => {
-    expectReach("firing fixtures", Object.keys(FIRING_FIXTURES).length, 297);
+    expectReach("firing fixtures", Object.keys(ALL_FIXTURES).length, 297);
   });
 
-  for (const [code, source] of Object.entries(FIRING_FIXTURES)) {
+  for (const [code, source] of Object.entries(ALL_FIXTURES)) {
     it(`${code}'s fixture raises no uncoded diagnostic`, async () => {
       const raised = (await validate(source)).diagnostics.filter((d) => d.code === "loom.unknown");
       expect(
