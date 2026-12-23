@@ -1,56 +1,38 @@
-// Regression: an OUTER binding mutated inside a `for-each` body must persist.
+// An OUTER binding changed inside a `for-each` body persists.
 //
-// `computeSaves` (`src/ir/lower/lower-members.ts`) used to collect op-call
-// targets from the CURRENT statement level only.  A workflow that loads an
-// aggregate, then mutates it inside a loop over a different collection —
-//
-//   let acct = Account.get(id)
-//   for o in orders { o.markShipped(); acct.charge(o.total) }
-//
-// — saved `o` per iteration (the loop-local) but NEVER saved `acct`: the
-// charges were applied in memory and silently dropped (audit finding 2, lost
-// saves).  The fix descends into `for-each`/`if-let` bodies when collecting
-// mutation targets, so `acct` (an outer `repo-let`) lands in `savesAtExit`.
+// `computeSaves` (`src/ir/lower/lower-members.ts`) collects the rows a body
+// changes from its nested bodies too: a handler that loads `main` and charges it
+// inside a loop over other accounts saves the loop's own row per iteration and
+// `main` at the exit.
 
 import { describe, expect, it } from "vitest";
 import { generateBackendFiles } from "../../_helpers/generate.js";
 
 const SRC = `
-  context Shipping {
+  context Billing {
     aggregate Account has crud {
       balance: decimal
       operation charge(amount: decimal) { balance := balance - amount }
     }
+    criterion Owing of Account = balance > 0
 
-    aggregate Order has crud {
-      total: decimal
-      shipped: bool
-      operation markShipped() { shipped := true }
-    }
-    criterion Unshipped of Order = shipped == false
-    retrieval Pending of Order = Unshipped
-
-    workflow ShipAll {
-      create(acctId: Account id) {
-        let acct = Account.get(acctId)
-        let orders = Order.all(Pending)
-        for o in orders {
-          o.markShipped()
-          acct.charge(o.total)
-        }
+    command ChargeAll { main: Account id }
+    commandHandler ChargeAll(cmd: ChargeAll) {
+      let main = Account.get(cmd.main)
+      for a in Account.all(Owing) {
+        a.charge(1)
+        main.charge(1)
       }
     }
   }
 `;
 
-describe("typescript generator — outer binding mutated inside a for-each persists", () => {
-  it("saves the loop-local `o` per iteration AND the outer `acct` at exit", async () => {
-    const wf = (await generateBackendFiles(SRC, "node")).get("host/workflows.ts")!;
-    expect(wf).toBeDefined();
-    // The loop-local order is staged per iteration, for the one end commit.
-    expect(wf).toContain("await new OrderRepository(tx, deferredEvents).save(o);");
-    // The outer account — mutated by `acct.charge(...)` INSIDE the loop — is
-    // written at the end too.
-    expect(wf).toContain("await new AccountRepository(tx, deferredEvents).save(acct);");
+describe("typescript generator — outer binding changed inside a for-each persists", () => {
+  it("saves the loop's own row per iteration and the outer one at the exit", async () => {
+    const src = (await generateBackendFiles(SRC, "node")).get("billing/dispatch.ts")!;
+    expect(src).toBeDefined();
+    const inLoop = src.indexOf(".save(a);");
+    expect(inLoop).toBeGreaterThan(src.indexOf("main.charge("));
+    expect(src.indexOf(".save(main);")).toBeGreaterThan(inLoop);
   });
 });

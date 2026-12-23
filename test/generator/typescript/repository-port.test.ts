@@ -46,7 +46,7 @@ describe("repository ports (audit S7)", () => {
     expect(port).toContain("getById(id: Ids.OrderId): Promise<Order>;");
     expect(port).toContain("findManyByIds(ids: Ids.OrderId[]): Promise<Order[]>;");
     expect(port).toContain("save(aggregate: Order, expectedVersion?: number): Promise<void>;");
-    expect(port).toContain("delete(id: Ids.OrderId): Promise<void>;");
+    expect(port).toContain("delete(id: Ids.OrderId, expectedVersion?: number): Promise<void>;");
     expect(port).toContain(
       "findOrdersByMin(m: number, page?: { offset?: number; limit?: number }): Promise<Order[]>;",
     );

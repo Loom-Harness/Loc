@@ -670,6 +670,11 @@ java-shadowed-type-names.ddd d/books-api/routes.ts repository books/deadLetter.r
 java-shadowed-type-names.ddd d/books-api/routes.ts repository books/embedded.repository
 java-shadowed-type-names.ddd d/books-api/routes.ts repository books/holder.repository
 java-shadowed-type-names.ddd d/books-api/routes.ts repository books/ledger.repository
+keyword-named-members.ddd d/words-api/origins.routes.ts repository lexicon/origins.repository
+keyword-named-members.ddd d/words-api/routes.ts host-schema host/schema
+keyword-named-members.ddd d/words-api/routes.ts repository lexicon/origins.repository
+keyword-named-members.ddd d/words-api/routes.ts repository lexicon/verbs.repository
+keyword-named-members.ddd d/words-api/verbs.routes.ts repository lexicon/verbs.repository
 lifecycle-guard-scaffolded.ddd d/warehouse-api/crate.routes.ts aggregate warehouse/crate
 lifecycle-guard-scaffolded.ddd d/warehouse-api/crate.routes.ts host-schema host/schema
 lifecycle-guard-scaffolded.ddd d/warehouse-api/crate.routes.ts repository warehouse/crate.repository
@@ -690,6 +695,9 @@ list-equality.ddd d/bags-api/routes.ts repository bags/bag.repository
 managed-seeds.ddd d/desk-api/routes.ts host-schema host/schema
 managed-seeds.ddd d/desk-api/routes.ts repository desk/ticket.repository
 managed-seeds.ddd d/desk-api/ticket.routes.ts repository desk/ticket.repository
+mask-gates.ddd d/people-api/emp.routes.ts repository staff/emp.repository
+mask-gates.ddd d/people-api/routes.ts host-schema host/schema
+mask-gates.ddd d/people-api/routes.ts repository staff/emp.repository
 mask-handler-results.ddd d/people-api/employee.routes.ts repository staff/employee.repository
 mask-handler-results.ddd d/people-api/routes.ts handler-impl staff/x-either-handler-impl
 mask-handler-results.ddd d/people-api/routes.ts handler-impl staff/x-first-handler-impl
@@ -1703,10 +1711,8 @@ workflow-reads-own-writes.ddd d/shop-api/routes.ts host-schema host/schema
 workflow-reads-own-writes.ddd d/shop-api/routes.ts repository shop/note.repository
 workflow-reads-own-writes.ddd d/shop-api/routes.ts repository shop/order.repository
 workflow-save-once-branches.ddd d/bank-api/acct.routes.ts repository bank/acct.repository
-workflow-save-once-branches.ddd d/bank-api/bonus.routes.ts repository bank/bonus.repository
 workflow-save-once-branches.ddd d/bank-api/routes.ts host-schema host/schema
 workflow-save-once-branches.ddd d/bank-api/routes.ts repository bank/acct.repository
-workflow-save-once-branches.ddd d/bank-api/routes.ts repository bank/bonus.repository
 workflow-save-once-effects.ddd d/shop-api/counter.routes.ts aggregate shop/counter
 workflow-save-once-effects.ddd d/shop-api/counter.routes.ts host-schema host/schema
 workflow-save-once-effects.ddd d/shop-api/counter.routes.ts repository shop/counter.repository
@@ -1720,10 +1726,8 @@ workflow-save-once-relations.ddd d/blog-api/routes.ts repository blog/post.repos
 workflow-save-once-relations.ddd d/blog-api/routes.ts repository blog/tag.repository
 workflow-save-once-relations.ddd d/blog-api/tag.routes.ts repository blog/tag.repository
 workflow-save-once-returning.ddd d/store-api/bin.routes.ts repository store/bin.repository
-workflow-save-once-returning.ddd d/store-api/receipt.routes.ts repository store/receipt.repository
 workflow-save-once-returning.ddd d/store-api/routes.ts host-schema host/schema
 workflow-save-once-returning.ddd d/store-api/routes.ts repository store/bin.repository
-workflow-save-once-returning.ddd d/store-api/routes.ts repository store/receipt.repository
 workflow-send-start.ddd d/bank-api/account.routes.ts repository ledger/account.repository
 workflow-send-start.ddd d/bank-api/routes.ts host-schema host/schema
 workflow-send-start.ddd d/bank-api/routes.ts repository ledger/account.repository

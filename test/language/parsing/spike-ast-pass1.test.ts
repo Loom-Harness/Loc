@@ -117,8 +117,14 @@ describe("spike — AST-to-AST scaffold expansion", () => {
         subdomain M {
           context C {
             aggregate Order { x: int }
+            command CreateOrder {  }
+            commandHandler CreateOrder(cmd: CreateOrder): Order id {
+              let o = Order.create()
+              return o.id
+            }
+
             workflow placeOrder {
-      create() { let o = Order.create() }
+      create() { send CreateOrder {} }
     }
           }
         }

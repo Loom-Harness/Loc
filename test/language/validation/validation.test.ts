@@ -1881,17 +1881,23 @@ language Domain { term Customer { plural: Customers } term Order { plural: Order
           placedAt: datetime
         }
         event OrderPlaced { order: Order id, at: datetime }
+        command DeductCreditCustomer { id: Customer id  amount: decimal }
+        commandHandler DeductCreditCustomer(cmd: DeductCreditCustomer) {
+          let o = Customer.get(cmd.id)
+          o.deductCredit(cmd.amount)
+        }
+        command CreateOrder { customerId: Customer id  status: OrderStatus  placedAt: datetime }
+        commandHandler CreateOrder(cmd: CreateOrder): Order id {
+          let o = Order.create(customerId: cmd.customerId, status: cmd.status, placedAt: cmd.placedAt)
+          return o.id
+        }
+
         workflow placeOrder {
       create(customerId: Customer id, amount: decimal, placedAt: datetime) {
           precondition amount > 0
-          let customer = Customer.get(customerId)
-          customer.deductCredit(amount)
-          let order = Order.create(
-            customerId: customerId,
-            status: Draft,
-            placedAt: placedAt
-          )
-          emit OrderPlaced { order: order.id, at: placedAt }
+          send DeductCreditCustomer { id: customerId, amount: amount }
+          let order: Order id = send CreateOrder { customerId: customerId, status: Draft, placedAt: placedAt }
+          emit OrderPlaced { order: order, at: placedAt }
         }
     }
       }
@@ -1914,11 +1920,16 @@ language Domain { term Customer { plural: Customers } term Order { plural: Order
             creditLimit := creditLimit + amount
           }
         }
+        command AddCreditCustomer { id: Customer id  amount: decimal }
+        commandHandler AddCreditCustomer(cmd: AddCreditCustomer) {
+          let o = Customer.get(cmd.id)
+          o.addCredit(cmd.amount)
+        }
+
         workflow topUp transactional {
       create(customerId: Customer id, amount: decimal) {
           precondition amount > 0
-          let c = Customer.get(customerId)
-          c.addCredit(amount)
+          send AddCreditCustomer { id: customerId, amount: amount }
         }
     }
       }
@@ -1929,7 +1940,7 @@ language Domain { term Customer { plural: Customers } }
     expect(errors, JSON.stringify(errors)).toEqual([]);
   });
 
-  it("rejects calling a private op from a workflow", async () => {
+  it("rejects calling a private op from a command handler", async () => {
     const loom = await loomFrom(`
       context T {
         aggregate Customer {
@@ -1937,10 +1948,15 @@ language Domain { term Customer { plural: Customers } }
           derived display: string = name
           private operation hush() { }
         }
+        command HushCustomer { id: Customer id }
+        commandHandler HushCustomer(cmd: HushCustomer) {
+          let o = Customer.get(cmd.id)
+          o.hush()
+        }
+
         workflow w {
       create(customerId: Customer id) {
-          let c = Customer.get(id)
-          c.hush()
+          send HushCustomer { id: customerId }
         }
     }
       }
@@ -1962,10 +1978,15 @@ language Domain { term Customer { plural: Customers } }
           derived display: string = name
           operation confirm() extern { precondition name.length > 0 }
         }
+        command ConfirmCustomer { id: Customer id }
+        commandHandler ConfirmCustomer(cmd: ConfirmCustomer) {
+          let o = Customer.get(cmd.id)
+          o.confirm()
+        }
+
         workflow w {
       create(customerId: Customer id) {
-          let c = Customer.get(customerId)
-          c.confirm()
+          send ConfirmCustomer { id: customerId }
         }
     }
       }
@@ -1985,10 +2006,15 @@ language Domain { term Customer { plural: Customers } }
           creditLimit: decimal
           operation deduct(amount: decimal) extern { precondition amount > 0 }
         }
+        command DeductCustomer { id: Customer id  amount: decimal }
+        commandHandler DeductCustomer(cmd: DeductCustomer) {
+          let o = Customer.get(cmd.id)
+          o.deduct(cmd.amount)
+        }
+
         workflow w {
       create(customerId: Customer id, amount: decimal) {
-          let c = Customer.get(customerId)
-          c.deduct(amount)
+          send DeductCustomer { id: customerId, amount: amount }
         }
     }
       }
@@ -2031,9 +2057,15 @@ language Domain { term Customer { plural: Customers } }
           derived display: string = name
           email: string
         }
+        command CreateCustomer { name: string }
+        commandHandler CreateCustomer(cmd: CreateCustomer): Customer id {
+          let o = Customer.create(name: cmd.name)
+          return o.id
+        }
+
         workflow makeOne {
       create(name: string) {
-          let c = Customer.create(name: name)
+          send CreateCustomer { name: name }
         }
     }
       }
@@ -2059,9 +2091,15 @@ language Domain { term Customer { plural: Customers } }
           derived display: string = subject
           openedAt: datetime managed
         }
+        command CreateTicket { subject: string }
+        commandHandler CreateTicket(cmd: CreateTicket): Ticket id {
+          let o = Ticket.create(subject: cmd.subject)
+          return o.id
+        }
+
         workflow open {
           create(subject: string) {
-            let t = Ticket.create(subject: subject)
+            send CreateTicket { subject: subject }
           }
         }
       }
@@ -2160,10 +2198,15 @@ language Domain { term Customer { plural: Customers } }
               creditLimit := creditLimit + amount
             }
           }
+          command AddCreditCustomer { id: Customer id  amount: decimal }
+          commandHandler AddCreditCustomer(cmd: AddCreditCustomer) {
+            let o = Customer.get(cmd.id)
+            o.addCredit(cmd.amount)
+          }
+
           workflow w transactional(${level}) {
       create(customerId: Customer id, amount: decimal) {
-            let c = Customer.get(customerId)
-            c.addCredit(amount)
+            send AddCreditCustomer { id: customerId, amount: amount }
           }
     }
         }

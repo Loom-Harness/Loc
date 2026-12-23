@@ -83,7 +83,7 @@ describe("hono routes — audited lifecycle actions", () => {
     expect(r).toContain("after: null,");
     // The audit row is written BEFORE the hard delete (last trace).
     const auditIdx = r.indexOf('action: "destroy"');
-    const deleteIdx = r.indexOf("await invoices.delete(invoice.id);");
+    const deleteIdx = r.indexOf("await invoices.delete(invoice.id, invoice.rowVersion);");
     expect(auditIdx).toBeGreaterThan(-1);
     expect(deleteIdx).toBeGreaterThan(auditIdx);
     // The still-referenced → 409 mapping is preserved on the audited destroy

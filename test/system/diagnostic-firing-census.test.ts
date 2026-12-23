@@ -7,6 +7,7 @@ import { type ToolkitOptions, validate } from "../../src/api/index.js";
 import { codeOfMessageKey, DIAGNOSTIC_MESSAGES } from "../../src/diagnostics/messages.js";
 import { fsDesignPackInspector } from "../../src/generator/_packs/loader-fs.js";
 import { TABLE_FILTER_FRAMEWORKS } from "../../src/ir/validate/checks/ui-collection-display-checks.js";
+import { VALUE_MENUS } from "../../src/language/validators/value-menus.js";
 import { FLUTTER_UNRENDERED_PRIMITIVES } from "../../src/util/flutter-deferred-primitives.js";
 import { expectReach } from "../_helpers/census-reach.js";
 import { withPlurals } from "../_helpers/plurals.js";
@@ -609,6 +610,43 @@ ${opts.extra ?? ""}
 ${opts.web ?? ""}
 ${opts.e2e ?? ""}
 }`;
+
+// A ui placing `OrgSwitch`, for its three codes.
+const orgSwitchSystem = (switcher: string, tenant: string, extra = "") => `
+system S {
+  user { id: string  tenantId: string  email: string?  emailVerified: bool?  permissions: string[] }
+  roles { admin grants [membersManage] }
+  subdomain Core {
+    tenancy using Org { membership using Member(manage: membersManage, founderRole: admin) }
+    permissions { membersManage, found }
+    sensitivity { pii }
+    context People has handlers {
+      aggregate Org has crud { name: string }
+      aggregate Member is tenantOwned { }
+      policy { write Org requires currentUser.permissions.contains(permissions.found) }
+    }
+  }
+  api PeopleApi has routes(of: Core) { route GET "/orgs/search" send People.SearchOrgs }
+  ${extra}
+  storage primary { type: postgres }
+  resource state { for: People, kind: state, use: primary }
+  ui Web { page Home { route: "/" body: Stack { ${switcher} } } }
+  deployable d {
+    platform: node, contexts: [People], dataSources: [state], serves: PeopleApi, port: 4000
+    auth: required
+    tenant: ${tenant}
+  }
+  deployable w { platform: web, design: shadcn, targets: d, ui: Web, port: 3001, auth: ui }
+}
+language Domain {
+  term Org { plural: Orgs }
+  term Member { plural: Members }
+  term MemberErasure { plural: MemberErasures }
+  term MemberEraseEverywhere { plural: MemberEraseEverywheres }
+  term MemberFounding { plural: MemberFoundings }
+}
+`;
+const ORG_SWITCH = "OrgSwitch { mine: PeopleApi.myMemberships, others: PeopleApi.searchOrgs }";
 
 const FIRING_FIXTURES: Record<string, string> = {
   // `toBeAbsent()` rewrites onto the receiver (`"<key>" in <obj>`), so it needs
@@ -1327,6 +1365,10 @@ system P {
     "",
     "      entity Part { n: int }\n      contains parts: Part[]?",
   ),
+  "loom.containment-required-unset": aggShape(
+    "",
+    "      n: int\n      entity Part { n: int }\n      contains part: Part",
+  ),
   "loom.convert-aggregate-no-display": orderTypes("derived self: string = string(this)"),
   "loom.convert-non-primitive": orderTypes("derived bad: string = string(tag)"),
   "loom.convert-pair-invalid": orderTypes("derived bad: decimal = decimal(name)"),
@@ -1762,6 +1804,18 @@ system S {
   deployable api { platform: node contexts: [C] dataSources: [st] serves: Api port: 3000 }
   deployable web { platform: web design: mantine targets: api ui: WebApp { C: api } port: 3001 }
 }`,
+  // A service calling the operation of an aggregate it was handed.
+  "loom.domain-service-changes-aggregate": `
+system R {
+  subdomain S {
+    context C {
+      aggregate Account { balance: int  operation withdraw(n: int) { balance := balance - n } }
+      domainService Transfer {
+        operation run(src: Account, dst: Account, n: int) { src.withdraw(n) }
+      }
+    }
+  }
+}`,
   // A domainService's `reading` tier is scoped to its OWN context: a body
   // naming another context's repository never lowers to a `repo-read`, so all
   // five backends render the unresolved receiver verbatim.
@@ -1776,22 +1830,6 @@ system S {
       aggregate Order { ref: string }
       domainService Naming {
         operation isFree(r: string): bool { return Customer.find(CustomersByName(r)) == null }
-      }
-    }
-  }
-}`,
-  // A service calls an operation whose `requires` it cannot run.
-  "loom.domain-service-gated-operation": `
-system R {
-  user { id: string  role: string }
-  subdomain S {
-    context C {
-      aggregate Badge {
-        title: string
-        operation rename(title: string) requires currentUser.role == "hr" { title := title }
-      }
-      domainService Renaming {
-        operation retitle(b: Badge, t: string) { b.rename(t) }
       }
     }
   }
@@ -2149,8 +2187,6 @@ system S {
   }
 }`),
 
-  // A `let`-bound mutating domain-service call in a workflow an elixir
-  // deployable emits.
   // A query handler sending mail: every read repeats it.
   "loom.effect-in-query": `
 system S {
@@ -2184,31 +2220,6 @@ system S {
   resource st { for: Billing, kind: state, use: pg }
   resource mail { for: Billing, kind: mailer, use: box }
   deployable d { platform: node, contexts: [Billing], dataSources: [st, mail], serves: A, port: 4000 }
-}`,
-  "loom.elixir-bound-mutating-call-unsupported": `
-system P {
-  subdomain D { context C has handlers {
-    aggregate Order has crud {
-      code: string
-      operation touch() { code := "t" }
-    }
-    domainService Touch {
-      operation run(o: Order): int {
-        o.touch()
-        return 1
-      }
-    }
-    workflow W {
-      create(oid: Order id) {
-        let o = Order.get(oid)
-        let n = Touch.run(o)
-      }
-    }
-  } }
-  storage pg { type: postgres }
-  resource st { for: C, kind: state, use: pg }
-  deployable api { platform: elixir design: coreComponents contexts: [C] dataSources: [st] port: 4000   serves: none
-}
 }`,
   // F-009: under the RECOMMENDED `denyByDefault`, the synthesised
   // `GET /api/secrets/{id}` carries no gate on any backend and nothing said
@@ -4224,8 +4235,8 @@ system S {
   "loom.projection-read-shape": repoOnly(`    aggregate Thing has crud { name: string }
     projection Names { from Thing as t select name = t.name }
     queryHandler NameCount(): int {
-      let xs = Names.all()
-      return xs.count
+      let n = Names.get()
+      return 1
     }`),
   // A folded projection over an event whose source has a row rule.
   "loom.projection-row-ruled-source": `
@@ -4352,8 +4363,7 @@ system ReactorGate {
       workflow closeOrder {
         orderRef: Order id
         create(e: Shipped) by e.order {
-          let o = Order.get(e.order)
-          o.finish()
+          send FinishOrderCommand { id: e.order }
         }
       }
     }
@@ -4956,6 +4966,20 @@ system S {
   resource st { for: C, kind: state, use: pg }
   deployable api { platform: node contexts: [C] dataSources: [st] serves: A port: 8080 }
 }`,
+  "loom.route-tenant-param-reserved": orgSwitchSystem(ORG_SWITCH, "user.tenantId")
+    .replace(
+      'route GET "/orgs/search" send People.SearchOrgs',
+      `route GET "/orgs/search" send People.SearchOrgs
+    httpStatus WhereOrg -> 302
+    route GET "/orgs/where" send People.WhereOrg { tenant: query "tenant" } reply { url: header "Location" }`,
+    )
+    .replace(
+      "context People has handlers {",
+      `context People has handlers {
+      response Seen { url: string }
+      query WhereOrg { tenant: string? }
+      queryHandler WhereOrg(q: WhereOrg): Seen { return Seen { url: "/x" } }`,
+    ),
   // A cross-aggregate invariant that reads through a repository.  It validated
   // clean and emitted `Technicians.get(...)` into the per-instance floor —
   // TS2304 on hono, the same unresolvable symbol on .NET/java, and on elixir the
@@ -5917,7 +5941,7 @@ system S {
       criterion Owing of Invoice = this.amountDue > 0
       workflow w {
         plan: Plan id
-        create(e: Repriced) by e.plan { let n = Note.create(text: "x") }
+        create(e: Repriced) by e.plan { send CreateNoteCommand { text: "x" } }
       }
       policy { write Org requires currentUser.role == admin }
     }
@@ -6096,7 +6120,7 @@ system TimerTenant {
         sweep: Sweep id
         create(t: SweepTick) by t.sweep {
           let j = Job.getBy(code: "x")
-          j.close()
+          send CloseJobCommand { id: j.id }
         }
       }
       aggregate Organization has crud { name: string }
@@ -6442,6 +6466,16 @@ system S {
   deployable web { platform: web, targets: apiOne, ui: U { O: apiOne, T: apiTwo }, port: 3002, design: mantine }
 }
 `,
+  "loom.ui-org-switch-conflict": orgSwitchSystem(
+    `${ORG_SWITCH}, ${ORG_SWITCH.replace("PeopleApi.searchOrgs", "OtherApi.searchOrgs")}`,
+    "user.tenantId",
+    'api OtherApi { route GET "/orgs/find" send People.SearchOrgs }',
+  ),
+  "loom.ui-org-switch-path-tenant": orgSwitchSystem(ORG_SWITCH, 'path "org"'),
+  "loom.ui-org-switch-source": orgSwitchSystem(
+    "OrgSwitch { mine: PeopleApi.myMemberships }",
+    "user.tenantId",
+  ),
   "loom.ui-page-duplicate": uiMembers(
     'page Twin { route: "/a"  body: Stack { Text { "hi" } } }\n' +
       '    page Twin { route: "/b"  body: Stack { Text { "hi" } } }',
@@ -6784,6 +6818,15 @@ system Reserved {
   user { id: guid  isSystem: bool }
   subdomain S { context C { aggregate A has crud { name: string } } }
 }`,
+  "loom.value-unknown": `
+system S {
+  subdomain Sub { context C has handlers {
+    aggregate Thing has crud { name: string }
+  } }
+  storage pg { type: postgres }
+  resource st { for: C, kind: stat, use: pg }
+  deployable api { platform: node, contexts: [C], dataSources: [st], port: 3000, serves: none }
+}`,
   // V7 — a value-object field read straight into a text slot.
   "loom.valueobject-in-text-slot": uiPage(
     `QueryView { of: Item.all, data: rows => For { each: rows, i => Text { i.place } } }`,
@@ -6962,6 +7005,22 @@ system S {
     }
   }
 }`,
+  // A workflow calling an operation of an aggregate itself instead of sending
+  // the command whose handler does.
+  "loom.workflow-changes-aggregate": `
+system R {
+  subdomain S {
+    context C has handlers {
+      aggregate Order has crud { open: bool  operation close() { open := false } }
+      workflow Finish {
+        create(id: Order id) {
+          let o = Order.get(id)
+          o.close()
+        }
+      }
+    }
+  }
+}`,
   // An event-sourced workflow with only a command-triggered create and no
   // id-shaped state field: its event stream has no key, so it is refused even
   // though nothing consumes an event (the .NET / Java / Elixir ES emitters
@@ -7012,9 +7071,8 @@ system S {
       workflow scheduleWorkOrder transactional {
         create(workOrderId: WorkOrder id, assignTo: Technician id) {
           let tech = Technician.get(assignTo)
-          let wo = WorkOrder.get(workOrderId)
           precondition tech.skills.count > 0
-          wo.assign()
+          send AssignWorkOrderCommand { id: workOrderId }
         }
       }
     }
@@ -7108,9 +7166,13 @@ system S {
   "loom.workflow-name-collision": repoOnly(`    aggregate Thing has crud { name: string }
     workflow Thing { create(n: string) { precondition n.length > 0 } }`),
   "loom.workflow-param-unused": repoOnly(`    aggregate Claim has crud { reference: string }
+    command FileClaim { reference: string }
+    commandHandler FileClaimHandler(cmd: FileClaim) {
+      let c = Claim.create(reference: cmd.reference)
+    }
     workflow file {
       create(reference: string, notes: string) {
-        let c = Claim.create(reference: reference)
+        send FileClaim { reference: reference }
       }
     }`),
   // A `remove` is the aggregate's destroy; an aggregate with none has no delete.
@@ -7445,7 +7507,7 @@ const UNREACHABLE_PINS: Record<string, string> = {
 // the pin's reason is re-evaluated on every run:
 //
 //   "covers-every-frontend" — the set covers every `framework:` the grammar
-//                             admits.  Latent until a new framework lands.
+//                             value menu admits.  Latent until a new one lands.
 //   "empty"                 — the gate fires only for members of SET, and SET
 //                             has none.  Latent until something is added.
 //
@@ -7456,18 +7518,12 @@ const UNREACHABLE_PINS: Record<string, string> = {
 // it cannot fire at all.  Every entry below was read for a second arm first.
 // ---------------------------------------------------------------------------
 
-/** Every `framework:` an author can write, read off the GRAMMAR rather than
- *  listed here — the grammar is what decides which frontends exist, so a
- *  seventh one lands in this roster the moment its alternative is added and
- *  any "covers every frontend" pin below turns red until it is ported. */
-const FRONTEND_FRAMEWORKS: readonly string[] = (() => {
-  const grammar = readFileSync(
-    join(dirname(fileURLToPath(import.meta.url)), "../../src/language/ddd.langium"),
-    "utf8",
-  );
-  const rule = /Framework returns string:\s*([^;]+);/.exec(grammar)?.[1] ?? "";
-  return [...rule.matchAll(/'([A-Za-z]+)'/g)].map((m) => m[1]!);
-})();
+/** Every `framework:` an author can write, read off the value menu the
+ *  validator checks rather than listed here — the menu is what decides which
+ *  frontends exist, so a seventh one lands in this roster the moment it is
+ *  added and any "covers every frontend" pin below turns red until it is
+ *  ported. */
+const FRONTEND_FRAMEWORKS: readonly string[] = VALUE_MENUS.Ui.framework.values;
 
 const LATENT_GATES: ReadonlyArray<{
   code: string;
@@ -7695,7 +7751,7 @@ describe("diagnostic firing census", () => {
     // The guard against a vacuous pass: the frontend roster is scraped out of the grammar, so
     // a rule rename would empty it and make every `covers-every-frontend` pin
     // pass without checking anything.
-    it("the frontend roster is scraped from the grammar and complete", () => {
+    it("the frontend roster is read from the value menu and complete", () => {
       expectReach("frontend frameworks", FRONTEND_FRAMEWORKS.length, 7);
       expect(FRONTEND_FRAMEWORKS).toContain("react");
       expect(FRONTEND_FRAMEWORKS).toContain("phoenixLiveView");
@@ -7713,7 +7769,7 @@ describe("diagnostic firing census", () => {
       const missing = FRONTEND_FRAMEWORKS.filter((f) => !gate.set.has(f));
       expect(
         missing,
-        `${gate.setName} no longer covers every \`framework:\` the grammar admits (missing ` +
+        `${gate.setName} no longer covers every \`framework:\` the value menu admits (missing ` +
           `${missing.join(", ")}), so ${gate.code} is reachable again — either port the ` +
           `feature on those frontends or replace its pin with a FIRING_FIXTURES entry`,
       ).toEqual([]);

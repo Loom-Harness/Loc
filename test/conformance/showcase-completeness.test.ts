@@ -106,13 +106,8 @@ const ALLOWLIST = new Set<string>([
   "LayoutEntry",
   "FrameClause",
   "SubframeClause",
-  // A workflow `send` (D-WORKFLOW-STEPS) is exercised on every backend by the
-  // corpus fixture workflow-send.ddd and its wire golden; the language half by
-  // test/ir/workflow-send.test.ts and the firing census.  `StepStmt` is refused
-  // (`loom.workflow-steps-later-version`), so no showcase can carry it.
-  "SendRhs",
-  "SendStmt",
-  "SendTarget",
+  // `StepStmt` is refused (`loom.workflow-steps-later-version`), so no showcase
+  // can carry it.
   "StepStmt",
   // The removed ui `channel` parameter parses only to be refused
   // (`loom.removed-ui-channel`).
@@ -378,6 +373,10 @@ const SHOWCASE_EXCLUDED_PRIMITIVES: ReadonlySet<string> = new Set([
   // InstanceView renders on React with the shadcn pack only.  Covered by the
   // driven-primitive census and the `instance-view-ui` behavioral fixture.
   "InstanceView",
+  // OrgSwitch renders on React with the shadcn pack only, in a tenancy with a
+  // membership.  Covered by `test/ir/org-switch.test.ts` and the `org-switch-ui`
+  // behavioral fixture.
+  "OrgSwitch",
 ]);
 
 describe("conformance: showcase.ddd completeness", () => {

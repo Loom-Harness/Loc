@@ -1103,7 +1103,13 @@ function renderApiCall(call: ApiCallShape, ctx: RenderCtx): string {
   // Recognised like `getById` rather than through `findRepoQuery`, because the
   // history find deliberately sits beside `finds` (see `RepositoryIR.historyFind`)
   // and its path carries the id as a segment, not a query param.
-  if (call.method === "history") {
+  // An operation may be named like a read verb (`operation history()`): the
+  // declared operation wins, except that a bare `all()` carries no row id and
+  // so can only be the list read.
+  const declaredOp = agg.operations.find(
+    (o) => o.visibility === "public" && o.name === call.method,
+  );
+  if (call.method === "history" && !declaredOp) {
     if (args.length < 1) {
       throw new Error(`e2e: api.${call.aggregateSlug}.history(id) requires an id argument`);
     }
@@ -1135,8 +1141,9 @@ function renderApiCall(call: ApiCallShape, ctx: RenderCtx): string {
       : `await __delete(${url})`;
   }
 
-  const op = agg.operations.find((o) => o.visibility === "public" && o.name === call.method);
-  if (op) return renderOperationCall(op, slug, args, ctx);
+  if (declaredOp && (call.method !== "all" || args.length > 0)) {
+    return renderOperationCall(declaredOp, slug, args, ctx);
+  }
 
   const find = agg.isAbstract
     ? polymorphicReadFind(call.method, agg, ctx)

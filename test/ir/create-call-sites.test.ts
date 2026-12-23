@@ -166,9 +166,7 @@ describe("Agg.create({…}) call sites", () => {
           expect(p.display).toBe("a")
         }
       }
-      workflow stock {
-        create(sku: string) { let p = Part.create(sku: sku, binCode: "B1", onHand: 0) }
-      }`);
+      commandHandler stock(sku: string) { let p = Part.create(sku: sku, binCode: "B1", onHand: 0) }`);
     expect(
       diags.map((d) => `${d.code} @ ${d.source}: ${d.message}`),
       "a well-formed model must produce nothing",

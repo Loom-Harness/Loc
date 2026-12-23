@@ -1,12 +1,13 @@
 # Workflows
 
-A `workflow` is a context-level orchestration that loads or creates
-multiple aggregates, invokes their operations, and (optionally) emits
-orchestration-level events.  Aggregate operations remain the
-single mutation + invariant gate; workflows wire them together.
+A `workflow` is a context-level orchestration: it reads aggregates, decides,
+**sends commands** and (optionally) emits orchestration-level events.  It
+changes aggregates only through the commands it sends: a `commandHandler`
+loads or creates the one aggregate it changes and calls its operations, and
+the workflow wires the handlers together.
 
 ```ddd
-context Sales {
+context Sales has handlers {
 
   enum OrderStatus { Draft, Confirmed, Shipped }
 
@@ -28,7 +29,7 @@ context Sales {
     }
   }
 
-  aggregate Order {
+  aggregate Order has crud {
     customerId: Customer id
     status: OrderStatus
     placedAt: datetime
@@ -37,17 +38,16 @@ context Sales {
 
   event OrderPlaced { order: Order id, at: datetime }
 
-  // Writes once, at its end: the order, its state and the event's outbox row
-  // commit together in one short transaction.
+  // `has handlers` writes one command and handler per create and operation.
+  // The block is one transaction: the order and the event's outbox row commit
+  // together.
   workflow placeOrder {
     create(customerId: Customer id, placedAt: datetime) {
       let customer = Customer.get(customerId)
-      let order = Order.create(
-        customerId: customerId,
-        status: Draft,
-        placedAt: placedAt
-      )
-      emit OrderPlaced { order: order.id, at: placedAt }
+      let order: Order id = send CreateOrderCommand {
+        customerId: customerId, status: Draft, placedAt: placedAt
+      }
+      emit OrderPlaced { order: order, at: placedAt }
     }
   }
 
@@ -55,14 +55,52 @@ context Sales {
   workflow transferCredit transactional {
     create(src: Customer id, dst: Customer id, amount: decimal) {
       precondition amount > 0
-      let source = Customer.get(src)
-      let target = Customer.get(dst)
-      source.deductCredit(amount)
-      target.addCredit(amount)
+      send DeductCreditCustomerCommand { id: src, amount: amount }
+      send AddCreditCustomerCommand { id: dst, amount: amount }
     }
   }
 }
 ```
+
+### Changes go through commands — `loom.workflow-changes-aggregate`
+
+A workflow body that creates, removes or changes an aggregate itself is refused:
+
+```ddd
+workflow Finish {
+  create(id: Order id) {
+    let o = Order.get(id)
+    o.close()                          // ERROR: loom.workflow-changes-aggregate
+  }
+}
+```
+
+```
+workflow 'Finish' create: 'o.close(…)' changes an aggregate in the workflow's own body.  A workflow
+changes aggregates only through commands: move the change into a 'commandHandler' and 'send' its command.
+```
+
+Send the command whose handler makes the change — the one `has handlers` writes
+for the operation, or one of your own:
+
+```ddd
+workflow Finish {
+  create(id: Order id) { send CloseOrderCommand { id: id } }
+}
+```
+
+```ts
+// node — host/workflows.ts
+await db.transaction(async (tx) => {
+  await dispatchCloseOrderCommand(tx, deferredEvents, { id: id });
+});
+```
+
+The handler runs its own gates and preconditions for whoever sends: the
+request's caller, or the system principal for a reaction.
+`node scripts/codemod-workflow-commands.mjs <file.ddd>…` rewrites a model: it
+sends the scaffolded command where the context has `handlers`, writes a command
+and handler where it has none, and lists each body it leaves for a hand rewrite.
 
 ## Body vocabulary
 
@@ -70,16 +108,15 @@ context Sales {
 | --- | --- |
 | `precondition Expr` | Workflow-level guard.  Failure → 422 (`DomainException` / `DomainError`) — RS-15. |
 | `requires Expr` | Authorization guard.  Same syntactic shape as `precondition`, but failure → 403 (`ForbiddenException` / `ForbiddenError`).  Use this for `currentUser`-based permission checks; use `precondition` for business-rule checks. |
-| `let x = Agg.create(field: expr, ...)` | Factory call (named or positional arguments).  Written at the workflow's one write point. |
+| `send Record { field: expr, ... }` / `let x = send Record { … }` | Run the one handler that catches a `command` or `query` record, and bind its result.  The only way a body changes an aggregate ([reference](language-reference/13-workflows.md#send)). |
 | `let x = Agg.get(idExpr)` | Load by id; throws `AggregateNotFound` (→ 404) if missing.  Result is non-nullable. |
 | `let x = Agg.find(<Criterion>)` / `Agg.find(id)` / `Agg.findBy(<col>: v)` | An **optional** read: `x` is `T?` — the first match, or none.  Read it through a null test (`precondition x != null`, `x ?? y`) or narrow it with `if let`; a member read or an op-call on it before that is `loom.nullable-receiver`. |
 | `let xs = Agg.all(<Retrieval>(args), page?)` / `let xs = Agg.all(<Criterion>, page?)` | Bind an aggregate **array**; consumable only by a `for` loop. |
-| `for x in xs { ... }` | Iterate an aggregate array, binding each element to `x`; each iteration's changes are written at the workflow's one write point, in iteration order. |
+| `for x in xs { ... }` | Iterate an aggregate array, binding each element to `x`; the body sends once per row it changes. |
 | `if let x = Agg.find(<Criterion>) { ... } else { ... }` / `if let x = Agg.findBy(<col>: v, ...) { ... }` / `if let x = Agg.find(id) { ... }` / `if let x = y { ... }` | Look up a **single** aggregate by criterion (the shared `findAllBy<Criterion>` retrieval, capped at one row), by a declared `unique (…)` key (`findBy`), by id (`findById`) — or narrow an optional binding `y` already in scope (no second read).  `x` is bound (non-null) only in the then-branch; `else` runs on no match.  `else` is optional. |
-| `if cond { ... } else if cond { ... } else { ... }` | Branch on a boolean.  Each branch is its own scope; the rows the taken branch changes (its own bindings and the ones declared before the `if`) are written at the workflow's one write point, and a row it leaves alone is not written.  `else` is optional. |
+| `if cond { ... } else if cond { ... } else { ... }` | Branch on a boolean.  Each branch is its own scope.  `else` is optional. |
 | `notFound` / `notFound "detail"` | End the body with the standard ProblemDetails 404 — the same response a `get` miss produces.  Workflow / handler bodies only (`loom.not-found-placement`), last in its block (`loom.not-found-unreachable`).  The canonical home is the `else` of an `if let`; see below. |
 | `fail <Error> { … }` / `fail v` | Answer a declared error of the `create`'s `T or E` result (or the handler's) and roll the whole body back; it ends the body wherever it stands ([reference](language-reference/06-behavior-and-statements.md#fail--the-declared-error)). |
-| `name.opName(args)` | Invoke a public operation on a let-bound aggregate.  The op's own preconditions / invariants run inside that call. |
 | `let x = expr` | Plain expression binding. |
 | `emit EventName { field: expr, ... }` | Workflow-level event.  Event must be declared in the same context.  A durable one writes its outbox rows in the workflow's commit; the rest drain through `IDomainEventDispatcher` after it. |
 
@@ -89,12 +126,11 @@ context** — see below.
 ### A `when`-gated operation in a `for` loop is gated per row
 
 An operation's `when` state gate runs inside the generated domain method on
-every backend (D-WHEN-GATE-DOMAIN), so a workflow — or a timer's handler —
-calling it on a loop element is refused exactly as an HTTP caller would be.
-There is no per-element isolation: the refusal throws out of the loop, the
-elements after it are never visited, and the run fails (a `transactional`
-workflow also rolls back the iterations before it; otherwise each earlier
-iteration's save has already committed).  So the retrieval being iterated
+every backend (D-WHEN-GATE-DOMAIN), so a workflow — or a timer's reaction —
+sending its command for a loop element is refused exactly as an HTTP caller
+would be.  There is no per-element isolation: the refusal throws out of the
+loop, the elements after it are never visited, and the run fails and rolls back
+the iterations before it.  So the retrieval being iterated
 must select only rows the gate admits — make its criterion imply the `when`
 predicate:
 <!-- tracked: #6018 — a corpus workflow looping over a `when`-gated operation fails the run at the first refused row and leaves later rows unvisited, on every backend -->
@@ -111,7 +147,7 @@ retrieval Due(asOf: datetime) of Ticket { where DueOpen(asOf) }
 
 // in the workflow / timer body
 let due = Ticket.all(Due(now()))
-for t in due { t.flagBreached() }
+for t in due { send FlagBreachedTicketCommand { id: t.id } }
 ```
 
 A criterion that selects only `dueAt < asOf` would also pick up tickets
@@ -132,7 +168,7 @@ workflow scheduleWorkOrder transactional {
   create(workOrderId: WorkOrder id, assignTo: Technician id) {
     let tech = Technician.get(assignTo)   // ERROR — `Technician` is Directory's
     let wo   = WorkOrder.get(workOrderId) // fine — Dispatch's own
-    wo.assign()
+    send AssignWorkOrderCommand { id: wo.id }
   }
 }
 ```
@@ -149,12 +185,14 @@ workflow**, fold the events into a local **replica aggregate** and read that
 by its own name — a workflow loads only its own context's aggregates:
 
 ```ddd
-aggregate TechReplica { tech: Technician id immutable  unique (tech)  skills: string[] }
+aggregate TechReplica has crud { tech: Technician id immutable  unique (tech)  skills: string[] }
 criterion ForTech(t: Technician id) of TechReplica = tech == t
 
 workflow replicateTechs {
   tech: Technician id                       // the correlation field
-  create(e: TechnicianRegistered) by e.tech { let r = TechReplica.create(tech: e.tech, skills: e.skills) }
+  create(e: TechnicianRegistered) by e.tech {
+    send CreateTechReplicaCommand { tech: e.tech, skills: e.skills }
+  }
 }
 workflow assign {
   create(workOrderId: WorkOrder id, assignTo: Technician id) {
@@ -180,7 +218,7 @@ or branch on a nullable, so the lookup and the branch are one construct —
 workflow ReserveSeat {
   create(c: ReserveSeat) {
     if let seat = Seat.find(AvailableSeat) {
-      seat.reserve(c.holder)          // `seat` is non-null here; saved on exit of the branch
+      send ReserveSeatCommand { id: seat.id, holder: c.holder }   // `seat` is non-null here
     } else {
       emit NoSeatAvailable { event: c.event }
     }
@@ -189,9 +227,9 @@ workflow ReserveSeat {
 ```
 
 Both `find` and `all` over one criterion share a single internal
-`findAllBy<Criterion>` retrieval (no public endpoint is exposed).  The else-branch may create a fallback aggregate
-(`let s = Seat.create(...)`); branch-local creations / mutations save at the
-end of their branch.
+`findAllBy<Criterion>` retrieval (no public endpoint is exposed).  The else-branch may send the command that creates a
+fallback.  In a command handler the branches change the row themselves, and it
+is saved at the end of its branch.
 
 The source may also be a **natural-key read** — `if let o =
 Order.findBy(code: c.code) { … }` over an aggregate declaring `unique (code)`
@@ -281,12 +319,10 @@ operand, so `attempts -= 3 - 1` subtracts 2.  On a collection own-state field
 (`X id[]`) they are rejected, and so is any cross-aggregate write
 (`order.status := …`): those belong to aggregate operation bodies.  An *event-sourced*
 workflow can't use `:=` at all — its state is derived only by folding emitted
-events through `apply` clauses (`loom.workflow-eventsourced-assign`).  Workflows
-can't call private
-operations, can call `extern` operations (parameterless or
-parameterized — see docs/extern.md; the workflow handler
-injects the user's `IXAggHandler` and runs the same dispatch
-dance the auto HTTP route does), and read a must-exist row with
+events through `apply` clauses (`loom.workflow-eventsourced-assign`).  A command
+handler can't call a `private` operation
+(`loom.workflow-private-operation`) and can call an `extern` one
+([`extern.md`](extern.md)).  Both kinds of body read a must-exist row with
 `get(id)` (`find(id)` answers `T?`).
 
 ## `function` — private pure helper
@@ -303,8 +339,7 @@ workflow FulfillOrder {
   function slaDays(priority: int): int = priority > 5 ? 1 : 5
 
   create(orderId: Order id, priority: int) {
-    let order = Order.get(orderId)
-    order.scheduleShipment(slaDays(priority))   // ← call
+    send ScheduleShipmentOrderCommand { id: orderId, days: slaDays(priority) }   // ← call
   }
 }
 ```
@@ -319,7 +354,7 @@ per-backend-cased name.  The Hono/TS backend:
 // generated api/http/workflows.ts
 function fulfillOrderSlaDays(priority: number): number { return priority > 5 ? 1 : 5; }
 // … inside the create handler:
-order.scheduleShipment(fulfillOrderSlaDays(priority));
+await dispatchScheduleShipmentOrderCommand(tx, deferredEvents, { id: orderId, days: fulfillOrderSlaDays(priority) });
 ```
 
 and the Python/FastAPI backend:
@@ -329,7 +364,7 @@ and the Python/FastAPI backend:
 def fulfill_order_sla_days(priority: int) -> int:
     return 1 if priority > 5 else 5
 # … inside the create handler:
-order.schedule_shipment(fulfill_order_sla_days(priority))
+await dispatch_schedule_shipment_order_command(session, ScheduleShipmentOrderCommand(id=order_id, days=fulfill_order_sla_days(priority)))
 ```
 
 Both body forms an aggregate `function` supports are allowed, identically — the
@@ -366,17 +401,16 @@ published OpenAPI response carries its schema.
 ```ddd
 workflow openAccount {
   create(owner: Customer id, number: string): Account id {
-    let account = Account.create(owner: owner, number: number, balance: 0)
-    return account.id
+    let account: Account id = send CreateAccountCommand { owner: owner, number: number, balance: 0 }
+    return account
   }
 }
 
 workflow transfer transactional {
   create(fromAccount: Account id, toAccount: Account id, amount: int): int {
+    send WithdrawAccountCommand { id: fromAccount, amount: amount }
+    send DepositAccountCommand { id: toAccount, amount: amount }
     let source = Account.get(fromAccount)
-    let target = Account.get(toAccount)
-    source.withdraw(amount)
-    target.deposit(amount)
     return source.balance          // read inside the tx, answered after commit
   }
 }
@@ -395,13 +429,10 @@ async (httpCtx) => {
   …
   let workflowResult!: number;
   await db.transaction(async (tx) => {
-    const accounts = new AccountRepository(tx, events);
+    const accounts = new AccountRepository(tx, deferredEvents);
+    await dispatchWithdrawAccountCommand(tx, deferredEvents, { id: fromAccount, amount: amount });
+    await dispatchDepositAccountCommand(tx, deferredEvents, { id: toAccount, amount: amount });
     const source = await accounts.getById(fromAccount);
-    const target = await accounts.getById(toAccount);
-    source.withdraw(amount);
-    target.deposit(amount);
-    await accounts.save(source);
-    await accounts.save(target);
     workflowResult = source.balance;
   });
   return httpCtx.json(workflowResult, 200);
@@ -410,10 +441,10 @@ async (httpCtx) => {
 
 The other four: .NET's command becomes `ICommand<T>` and the controller
 answers `Ok(result.Value)` for an id (`[ProducesResponseType(typeof(Guid), 200)]`);
-java's service method returns the wire value (`account.id().value()`) and the
+java's service method returns the wire value (`account.value()`) and the
 controller method returns it (`public UUID openAccount(…)`); python's route
 is `status_code=200` with a `-> str` / `-> Int32` annotation; elixir closes
-the `with` chain on `{:ok, account.id}` and the controller answers it through
+the `with` chain on `{:ok, account}` and the controller answers it through
 `respond_result/2`.  An id always crosses as its raw value — the same JSON
 token the aggregate's own `id` field carries — so it feeds straight into
 `GET /api/accounts/{id}`.  Full per-backend output:
@@ -468,8 +499,7 @@ or from the `return` / `fail` ending each arm of its terminal `match`; a
 ```ddd
 workflow Pay transactional {
   create(account: Account id, amt: int): Receipt or PaymentDeclined {
-    let a = Account.get(account)
-    let r = a.withdraw(amt)
+    let r = send WithdrawAccountCommand { id: account, amt: amt }
     match r {
       int left => { return Receipt { left: left } }
       Insufficient e => { fail PaymentDeclined { available: amt - e.needed } }
@@ -498,35 +528,16 @@ inside a payload.
 
 ## Save + event drain semantics
 
-- **Fresh aggregates** (`Agg.create`) are written at the workflow's
-  one write point, in declaration order — except one a later loop or
-  branch writes rows against.  Inside that one commit, a created
-  aggregate is written just before the rows of the first loop, `if`,
-  `if let` or `match` that reads it and writes rows of its own
-  (`D-PARENT-FIRST`), so a child row carrying its id finds the parent
-  already stored; it is not written again at the end unless an
-  operation changes it afterwards.
+The rules on saving are about a **command handler's** body, the one place that
+changes an aggregate; a workflow gets them through the handlers it sends to.
 
-  ```ddd
-  let b = Batch.create(name: name)
-  let rows = Seed.all(AnySeed, sort: [label asc], page: { offset: 0, limit: 100 })
-  for s in rows {
-    let l = Line.create(batch: b.id, label: s.label)
-  }
-  ```
-
-  ```ts
-  // node (Hono): the parent is saved before the loop, not at the exit
-  const b = Batch.create({ name: name });
-  const rows = await seeds.findAnySeedByLabelAsc({ offset: 0, limit: 100 });
-  await batches.save(b);
-  for (const s of rows) {
-    const l = Line.create({ batch: b.id, label: s.label });
-    await lines.save(l);
-  }
-  ```
+- **Fresh aggregates** (`Agg.create`) are saved at the end of the body — except
+  one a later loop or branch writes rows against, which is saved just before
+  that loop, `if`, `if let` or `match` (`D-PARENT-FIRST`), so a child row
+  carrying its id finds the parent already stored; it is not written again at
+  the end unless an operation changes it afterwards.
 - **Loaded aggregates** (`Order.get` etc.) are saved only if at
-  least one operation was invoked on them inside the workflow body.
+  least one operation was invoked on them inside the body.
 - **There is no save statement.**  An explicit `Order.save(x)` (or
   `insert` / `update` / `add` / `commit`) in a workflow or handler body
   is an error, `loom.workflow-explicit-save`: the exit save above is the
@@ -542,12 +553,10 @@ inside a payload.
 - **A mutation needs a save.**  Every aggregate a body mutates must be one
   the exit save (or a loop's / branch's save) writes.  A mutating call
   written as a statement or bound with `let` to the call itself —
-  `let r = a.withdraw(x)`, or `let r = Transfer.run(src, dst, x)` on a
-  `mutating` domain service — is saved; one nested inside a larger
+  `let r = a.withdraw(x)` — is saved; one nested inside a larger
   expression is not, and is an error, `loom.workflow-mutation-unsaved`.
   The same code refuses a mutation of a local that is neither created nor
-  loaded from a repository, and an aggregate passed to a mutating service
-  as an expression rather than a bound local.
+  loaded from a repository.
 - **A result that can be an error is matched before anything is saved.**
   When the bound call's result has an `error` variant, the change is
   tentative (an operation that answers its error leaves no trace,
@@ -559,26 +568,23 @@ inside a payload.
   node and python write only on a save.  Refused as
   `loom.workflow-mutation-result-unmatched`: a result no `match` reads, an
   `else` arm covering both a success and an error variant, and any other
-  change to the same aggregate in that body.  Elixir refuses the bound
-  form (`loom.elixir-bound-mutating-call-unsupported`).  See
+  change to the same aggregate in that body.  See
   [the language reference](language-reference/13-workflows.md#matching-a-mutating-calls-result)
   for the generated shapes.
 
   ```ddd
-  workflow Pay {
-    create(id: Account id, amt: int) {
-      let a = Account.get(id)
-      let r = a.withdraw(amt)        // int or Insufficient
-      match r {
-        int left => { }
-        Insufficient e => { notFound }
-      }
+  commandHandler Pay(cmd: Pay) {
+    let a = Account.get(cmd.id)
+    let r = a.withdraw(cmd.amt)      // int or Insufficient
+    match r {
+      int left => { }
+      Insufficient e => { notFound }
     }
   }
   ```
 
   ```csharp
-  // .NET — Application/Workflows/PayHandler.cs
+  // .NET — Application/Accounts/Commands/PayHandler.cs
   var r = a.Withdraw(command.Amt);
   switch (r)
   {
@@ -608,7 +614,7 @@ inside a payload.
   an input, or a name given twice is `loom.create-args`.
 - **Aggregate-level events** (raised inside an operation via `emit`)
   drain through the aggregate's repository save.  The save writes into
-  the workflow's transaction, so the repository *buffers* its events
+  the open transaction, so the repository *buffers* its events
   instead (node: a `deferredDispatcher(events)` handed to every
   repository built on `tx`; .NET: an ambient `DomainEventDeferral`
   scope the handler opens before `BeginTransactionAsync`) and the
@@ -637,7 +643,7 @@ inside a payload.
 ## Transactional vs non-transactional
 
 Every workflow block is one transaction, and no keyword asks for it.  Its state
-row, every aggregate change it makes, the commands it sends into its own
+row, the commands it sends into its own
 database and the outbox rows of its durable `emit`s commit together or not at
 all.  A failure anywhere in
 the body keeps nothing of the body's own, and a client may simply retry.
@@ -661,9 +667,9 @@ The two forms differ in when the transaction opens:
 
 | Form | Transaction | Reads see |
 | --- | --- | --- |
-| plain `workflow W { … }` that sends a command | none while the body reads; it opens at the first statement that sends one, and the rest of the body runs in it | the body's own writes |
-| plain `workflow W { … }` that sends none | none while the body runs; at its end one short transaction writes, in the order the body reached them, every row it changed — a parent created ahead of a loop still precedes its children — then the state row and the outbox rows, and commits | the body's own rows: a row it read before is the same copy with its changes, a row it created is found by its id, a row it deleted is absent |
-| `workflow W transactional[(level)] { … }` | one, held from the first read, at the declared level; every send joins it | the body's own writes |
+| plain `workflow W { … }` that sends a command | none while the body reads; it opens at the first statement that sends one, and the rest of the body runs in it | what the sent handlers wrote |
+| plain `workflow W { … }` that sends none | none while the body runs; at its end one short transaction writes the state row and the outbox rows, and commits | committed rows |
+| `workflow W transactional[(level)] { … }` | one, held from the first read, at the declared level; every send joins it | what the sent handlers wrote |
 
 Either way the operations' events are buffered while the transaction is open
 and dispatched once it has committed, and the workflow's own non-durable `emit`s
@@ -722,59 +728,32 @@ fixed.  A handler that names another one is refused there
 (`loom.workflow-send-isolation`): declare the workflow
 `transactional(serializable)`.
 
-A plain body still reads the rows it has already changed.  The first read of a
-row keeps that copy; every later read of the same row returns it, with the
-body's changes, so two reads that each change the row write both changes once,
-at the end, and never a stale copy over the first:
+A binding is a copy: it does not follow a later send.  Read the row again to see
+what a sent command did to it; the read runs in the same transaction:
 
 ```ddd
-workflow ReadTwice {
+workflow TouchThenCheck {
   create(o: Order id) {
-    if let first = Order.find(o) { first.touch() }   // qty + 1, staged
-    let again = Order.find(o)                        // the same copy: qty + 1
-    if let a = again { a.touch() }                    // qty + 2, written once
-  }
-}
-```
-
-```ts
-// node — host/workflows.ts: the repositories of the aggregates the body changes
-// read through its own copies (`ownCopyAggregates`)
-const orders = ownCopies(new OrderRepository(db, events), (row): row is Order => row instanceof Order);
-const first = await orders.findById(o);           // kept
-const again = await orders.findById(o);           // the kept copy, not a fresh row
-```
-
-<!-- gate: `test/fixtures/corpus/workflow-reads-own-writes.ddd` -->
-
-A list read returns the body's copies of the rows it already holds; which rows
-it returns is still decided by the database's committed values.
-
-A row the body removed reads as absent for the rest of the body, although the
-delete is written only at the end:
-
-```ddd
-workflow DeleteThenRead {
-  create(o: Order id) {
-    let gone = Order.get(o)
-    Order.remove(gone)                                  // staged
-    if let back = Order.find(o) { back.boom() }         // absent: never runs
+    send TouchOrderCommand { id: o }          // qty + 1
+    let touched = Order.get(o)
+    precondition touched.qty < 10                // the touched row; a refusal undoes the touch
   }
 }
 ```
 
 ```ts
 // node — host/workflows.ts
-orders.forget(gone.id);                                  // reads as absent from here on
-writes.push(async (tx) => { await new OrderRepository(tx, deferredEvents).delete(gone.id); });
+await db.transaction(async (tx) => {
+  const orders = new OrderRepository(tx, deferredEvents);
+  await dispatchTouchOrderCommand(tx, deferredEvents, { id: o });
+  const touched = await orders.getById(o);
+  if (!(touched.qty < 10)) throw new DomainError(…);
+});
 ```
 
-The frozen backends refuse this shape with `loom.target-frozen-unsupported`
-(`read:afterDelete@workflow`): a plain body that reads an aggregate after
-removing one of its rows.  A `transactional` body reads its removal back from
-its own transaction and is accepted everywhere.
+A row a sent command removed reads as absent in the same way.
 
-<!-- gate: `test/fixtures/corpus/workflow-reads-after-delete.ddd` -->
+<!-- gate: `test/fixtures/corpus/workflow-reads-own-writes.ddd`, `test/fixtures/corpus/workflow-reads-after-delete.ddd` -->
 
 ### Sequences and compensation
 
@@ -878,7 +857,7 @@ A workflow that declares no state field keeps no instance, so its `on(e: Event)`
 
 ```ddd
 workflow ShipOnPlacement {
-  on(e: OrderPlaced) { let s = Shipment.create(orderRef: e.ref, status: "Pending") }
+  on(e: OrderPlaced) { send CreateShipmentCommand { orderRef: e.ref, status: "Pending" } }
 }
 ```
 
@@ -904,7 +883,7 @@ workflow AskForRating {
   ticket: Ticket id
   create(e: TicketResolved) by e.ticket {
     precondition e.email != "boom@example.test"
-    let s = Survey.create(ticket: e.ticket, email: e.email)
+    send CreateSurveyCommand { ticket: e.ticket, email: e.email }
   }
 }
 ```
@@ -962,9 +941,9 @@ Api/
   SalesWorkflowsController.cs — POST /workflows/place_order
 ```
 
-The handler injects each `IXRepository` it needs (one per repo
-referenced) plus `IDomainEventDispatcher` (when the workflow uses
-`emit`) and `AppDbContext` (when `transactional`).  All DI is
+The handler injects each `IXRepository` it reads through, the mediator its
+commands are sent on, plus `IDomainEventDispatcher` (when the workflow uses
+`emit`) and `IUnitOfWork` (the block's transaction).  All DI is
 handled by the existing `AddScoped` registrations + Mediator's
 source generator.
 
@@ -975,13 +954,12 @@ host/workflows.ts             — POST /workflows/<snake_workflow> per workflow
 host/app.ts                   — mounts the workflows router under /workflows
 ```
 
-A plain workflow's handler reads through repositories on the request's `db`
-handle, stages each write the body reaches on a `__writes` list, and at its end
-runs `db.transaction(async (tx) => {...})`: the staged writes in order, the end
-saves, the state row and the durable outbox rows, through repositories on `tx`
-with a `deferredDispatcher`; it flushes the buffered events after the commit.  A
-`transactional` workflow builds its repositories on `tx` inside one
-`db.transaction` around the whole body.
+A plain workflow's handler reads on the request's `db` handle and opens
+`db.transaction(async (tx) => {...})` at the first command it sends; each send
+is a call of the target context's `dispatch<Record>(tx, __deferred, {...})`, and
+the state row and the durable outbox rows are written on the same `tx`.  The
+buffered events are flushed after the commit.  A `transactional` workflow holds
+one `db.transaction` around the whole body.
 
 ### Phoenix LiveView (Elixir / Ecto)
 
@@ -993,8 +971,7 @@ lib/<app>_web/<api>/
 ```
 
 `run/2` threads `current_user` as its second arg, weaves the body into
-a `with`-chain over the context's public functions (`create_<agg>`,
-`get_<agg>`, `<op>_<agg>`), wraps it in `Repo.transaction/1` when
+a `with`-chain over the context's reads and its command bus, wraps it in `Repo.transaction/1` when
 `transactional`, and broadcasts workflow-level events via
 `Phoenix.PubSub`.  An **event-triggered-only** workflow emits no `run/2`
 or controller — see *Status* below.
@@ -1002,14 +979,14 @@ or controller — see *Status* below.
 ### Python (FastAPI + SQLAlchemy)
 
 The workflow handler constructs each repository from the request session,
-runs the body, saves in declaration order, and drains workflow-level
-events.  `transactional` wraps the body in the session transaction, with
+runs the body, sends its commands on that session, and drains
+workflow-level events.  `transactional` wraps the body in the session transaction, with
 the `isolation_level` execution option set when a level is pinned.
 
 ### Java (Spring Boot + JPA)
 
-The workflow handler injects each repository / service it needs, runs the
-body, saves in declaration order, and drains workflow-level events.  A
+The workflow handler injects each repository, service and command bus it
+needs, runs the body, and drains workflow-level events.  A
 `transactional` workflow is annotated `@Transactional` (with
 `isolation = Isolation.<Level>` when a level is pinned).
 
@@ -1017,7 +994,7 @@ body, saves in declaration order, and drains workflow-level events.  A
 
 Reach for a workflow when:
 - a use-case naturally touches more than one aggregate ("place an
-  order" reads Customer, creates Order),
+  order" checks Customer, then creates Order and charges Account),
 - you want HTTP-callable orchestration that's bigger than an
   operation but smaller than a saga,
 - ACID across a few aggregates is genuinely the right semantic
@@ -1093,8 +1070,8 @@ second workflow started by the event the first one emits.
 
 > **Principal.** A reactor / event starter has no request, so it runs as the
 > **system principal** ([D-REACTOR-SYSTEM-PRINCIPAL](decisions/D-REACTOR-SYSTEM-PRINCIPAL.md)): `currentUser.isSystem` is true, every claim is
-> empty, and the tenant is the triggering event's.  Gates on the operations it
-> calls admit it only through `currentUser.isSystem` — `requires
+> empty, and the tenant is the triggering event's.  Gates on the handlers it
+> sends to admit it only through `currentUser.isSystem` — `requires
 > currentUser.isSystem || …`; a gate that no data lets it pass is warned
 > (`loom.reactor-gate-unsatisfiable`).  See [`language-reference/17-auth.md` § Reactors](language-reference/17-auth.md#reactors--the-system-principal-currentuserissystem).
 

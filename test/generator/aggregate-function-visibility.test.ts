@@ -74,10 +74,9 @@ const CROSS_AGGREGATE = (platform: string) => `system R16 {
     }
     workflow assign transactional {
       create(job: Job id, tech: Tech id) {
-        let j = Job.get(job)
         let t = Tech.get(tech)
         precondition t.hasSkill("physio")
-        j.finish()
+        send FinishJobCommand { id: job }
       }
     }
   } }

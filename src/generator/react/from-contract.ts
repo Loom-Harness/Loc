@@ -95,6 +95,13 @@ import {
 } from "./frames-emitter.js";
 import { renderLocaleSwitcherModule } from "./locale-switcher.js";
 import { deriveSidebarFromUi } from "./menu-emitter.js";
+import {
+  REACT_ORG_SWITCH_PATH,
+  REACT_TENANT_LIB_PATH,
+  renderOrgSwitchModule,
+  renderTenantModule,
+  withTenantHeaders,
+} from "./org-switch.js";
 import { deriveExtraRoutesFromUi, emitPagesForUi } from "./pages-emitter.js";
 import { buildRealtimeHandlers } from "./realtime-handlers-builder.js";
 import { REACT_REF_LABEL, REACT_REF_LABEL_PATH, REF_LABEL_MARKER } from "./ref-label-runtime.js";
@@ -245,6 +252,8 @@ export function generateReactFromContract(
     );
   }
 
+  // The ui's tenant switcher, when it places one (`OrgSwitch`).
+  const orgSwitch = contract.ui.orgSwitches?.find((o) => o.ui === ui.name);
   const workflows = [...clientWorkflows(contract, contextNames)].sort((a, b) =>
     a.name.localeCompare(b.name),
   );
@@ -392,7 +401,8 @@ export function generateReactFromContract(
 
   // `authUi` computed above (before page emission, which consumes it for the
   // `page { requires … }` gate).  Drives the session client + route guard emits.
-  out.set("src/api/client.ts", kitFile("react", "src/api/client.ts"));
+  const kitClient = kitFile("react", "src/api/client.ts");
+  out.set("src/api/client.ts", orgSwitch ? withTenantHeaders(kitClient) : kitClient);
   out.set(
     "src/api/client.params.ts",
     [
@@ -652,8 +662,13 @@ export function generateReactFromContract(
         usesCurrentUser: uiFrame.usesCurrentUser,
       },
       subframeShell,
+      orgSwitch !== undefined,
     ),
   );
+  if (orgSwitch) {
+    out.set(REACT_TENANT_LIB_PATH, renderTenantModule(orgSwitch));
+    out.set(REACT_ORG_SWITCH_PATH, renderOrgSwitchModule(orgSwitch, i18nEnabled));
+  }
   // The gateway's apps, when a page or layout renders `Apps {}`.
   if ([...out.values()].some((c) => c.includes('lib/apps"'))) {
     out.set("src/lib/apps.tsx", renderAppsModule(i18nEnabled));

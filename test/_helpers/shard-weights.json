@@ -1411,7 +1411,6 @@
  "test/ir/plan/workflow-own-reads.test.ts": 0.3,
  "test/ir/plan/workflow-parent-saves.test.ts": 1,
  "test/ir/plan/workflow-post-body.test.ts": 0.5,
- "test/ir/plan/workflow-reads-after-delete-frozen.test.ts": 0.1,
  "test/ir/plan/workflow-route-status.test.ts": 28.7,
  "test/ir/plan/workflow-write-point.test.ts": 1.4,
  "test/ir/policy-decision-id.test.ts": 0.1,

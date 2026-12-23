@@ -946,23 +946,22 @@ write path; bypassing authorization is something a call site has to say in a wor
 that shows up in review.  `delete_<agg>` splits the same way for a workflow
 `destroy` step.
 
-**A create in a workflow.**  A workflow changes aggregates on behalf of its
-caller.  On node, a command-started workflow `create` runs each
-`Agg.create(…)`'s `requires` and `policy { write X }` against the caller who
-started it, 403 before anything is stored, from the same plan function a command
-handler uses (`callGates`); the workflow's own `requires` authorizes who starts
-it and does not stand in for the create's.  A start a `send` dispatches runs as
-the sender's principal.  A reactor, event-start or timer body runs no create
-gate.
-
-**A `remove` in a workflow.**  On node, a workflow or reactor body
-that writes `Repo.remove(x)` runs the aggregate's `destroy` gates ahead of the
-delete, a reactor's against the system principal, and `remove` on an aggregate
-with no `destroy` is `loom.workflow-remove-without-destroy`.  A command-started
+**A create or destroy reached from a workflow.**  A workflow changes aggregates
+through the commands it sends, so the gate is the handler's: a handler that runs
+`Agg.create(…)` or `Agg.remove(x)` evaluates the aggregate's `requires` and
+`policy { write X }` for whoever sent the command, 403 before anything is stored
+(`callGates`).  A command-started workflow sends as its caller; a reaction, an
+event start and a timer send as the system principal, so a gate they must pass
+names `currentUser.isSystem`.  The workflow's own `requires` authorizes who
+starts it and does not stand in for a handler's.  `remove` on an aggregate with
+no `destroy` is `loom.workflow-remove-without-destroy`.  A command-started
 workflow `create` also refuses whoever `policy { read X requires … }` refuses
 before it loads an `X`: a leading `requires` that enrichment adds
-(`src/ir/enrich/policy-read-gates.ts`), so node, .NET, Java, Python and Elixir
-render the read gate.  The destroy gate on a `remove` is rendered by node only.
+(`src/ir/enrich/policy-read-gates.ts`).
+
+The frozen backends run no lifecycle gate in a sent handler, so a workflow that
+sends a command whose handler creates or removes a row behind a `requires` is
+refused there (`loom.target-frozen-unsupported`, `gate:lifecycle@sentHandler`).
 
 **An event-sourced lifecycle guard: supported on `elixir`, refused on the other
 four.**  Placement decides it, so this is a per-backend fact rather than a
@@ -1203,7 +1202,7 @@ policy {
 **Every mutation re-checks the write scope, whatever loaded the row.** A workflow
 command or `commandHandler` can hold a row no write-scope load produced — one
 `<Agg>.all(<criterion>)` returned, a `find`, a loop variable. Before such a body
-mutates (an operation call, a `mutating` domain-service call) or removes a row it
+mutates (an operation call) or removes a row it
 holds, it re-loads that row through the same write-scope load the op route uses.
 A row outside the caller's write scope — `deny write` — fails the **whole** body with the op route's 404, and the body runs
 in one transaction, so the rows it already changed roll back. Rows are never
@@ -1224,20 +1223,16 @@ event's own fields.
 workflow touchLedgers {
   create() {
     let rows = Ledger.all(AnyLedger, page: { offset: 0, limit: 50 })
-    for l in rows { l.touch() }      // under `deny write on Ledger` → 404, nothing changes
+    for l in rows { send TouchLedgerCommand { id: l.id } }  // under `deny write on Ledger` → 404, nothing changes
   }
 }
 ```
 ```ts
-// node / Hono — the body runs in one transaction; each held row re-loads
-// through `getById` (the write-scope load) before its mutation
+// node / Hono — the body's changes run in one transaction; each handler
+// loads its row through `getById` (the write-scope load) before the mutation
 await db.transaction(async (tx) => {
-  const ledgers = new LedgerRepository(tx, deferredEvents);
-  const rows = await ledgers.findAnyLedger({ offset: 0, limit: 50 });
   for (const l of rows) {
-    await ledgers.getById(l.id);
-    l.touch();
-    await ledgers.save(l);
+    await dispatchTouchLedgerCommand(tx, deferredEvents, { id: l.id });
   }
 });
 ```
@@ -1448,10 +1443,10 @@ in phase ⑦:
 | --- | --- |
 | a `derived` that reads a masked field (directly, through another derived, or through a `function` it calls) | redacts under the conjunction of the masks it reads — it is on the wire with `maskUnless`, so the masked serializer nulls it |
 | the `params` of a broken invariant or `precondition` that reads a masked field or derived | on node, the key is left out for a caller the mask refuses (and when there is no caller), whatever the value; the refusal itself is unchanged |
-| a read whose predicate or `sort:` reads a masked field — a `criterion` behind `getHandler` / a `queryHandler`'s, `commandHandler`'s or workflow `create`'s `<Agg>.find(C)` / `<Agg>.all(C)` / a retrieval, the same reads inside a `reading` domain service the body calls, or a capability `filter` the read runs under | inherits the mask as a leading `requires` (403), evaluated before the query: a 200-or-404 on a guessed value would be an existence oracle, and row order discloses an ordering key the same way.  Several masked fields in one read require all their masks (AND); a gate the body already leads with is not repeated |
+| a read whose predicate or `sort:` reads a masked field — a `criterion` behind `getHandler` / a `queryHandler`'s, `commandHandler`'s or workflow `create`'s `<Agg>.find(C)` / `<Agg>.all(C)` / a retrieval, the same reads inside a `reading` domain service the body calls or answers with, or a capability `filter` the read runs under | inherits the mask as a leading `requires` (403), evaluated before the query: a 200-or-404 on a guessed value would be an existence oracle, and row order discloses an ordering key the same way.  Several masked fields in one read require all their masks (AND); a gate the body already leads with is not repeated |
 | a handler, workflow or operation result computed from a masked field: the value, a comparison or sum of it, a record field that holds it, a value chosen by a branch on it, a declared error's field | refused (`loom.mask-flow`), since no serializer redacts it.  Return the aggregate's response, hold the caller to the mask with `requires` or a branch on it (`match { currentUser.role == hr => e.pay else => null }`), or accept the one answer with `exposed(…)`.  The value is followed through `let`, functions, domain services and called operations |
 | an argument computed from a masked field, passed to an operation whose named rule reads it | refused (`loom.mask-flow`): the rule's refusal would answer it in `params` |
-| an operation that writes a caller-supplied value into a masked field (the generic `update` among them) | inherits the mask as a hoisted `requires` (403); on a merge-patch update it runs only when the body carries the masked key |
+| an operation that writes a caller-supplied value into a masked field (the generic `update` among them), itself or through a private operation it hands the value to | inherits the mask as a hoisted `requires` (403); on a merge-patch update it runs only when the body carries the masked key |
 | a `create` | not a sink: a new row has no stored value to overwrite |
 | the synthesized `inspect` — what `toString()` / `Inspect`, and so every log line and exception, print | redacts the field as `<redacted>`, like a `sensitive` one |
 | a value written where somebody else reads it later: an assignment, a `create`, a new part, a stamp, an `observe` body, workflow state, a folded projection's column, an event field, and what a `migration` block copies into a new field or a folded projection | refused (`loom.mask-flow`) unless the field that takes it carries at least the same masks.  The caller's own `requires` does not help: it judges this caller, not the next reader |

@@ -26,6 +26,7 @@ import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
+import { validate } from "../../src/api/index.js";
 import {
   escapePythonIdent,
   pythonIdent,
@@ -126,10 +127,14 @@ describe.skipIf(!PY)("python: every keyword Loom accepts as a name, in every mem
     // ones it accepts as a member name can reach a backend at all.
     const accepted: string[] = [];
     for (const k of kw.filter((k) => k === k.toLowerCase())) {
-      const { doc } = await parseString(
-        withPlurals(`system P { subdomain S { context C { aggregate A { ${k}: int } } } }`),
+      // Validated on the python host: a word the frozen backends refuse as a
+      // field name (`from`) never reaches the python emitter.
+      const report = await validate(
+        withPlurals(`system P { subdomain S { context C { aggregate A { ${k}: int } } }
+          storage pg { type: postgres }  resource st { for: C, kind: state, use: pg }
+          deployable d { platform: python contexts: [C] dataSources: [st] serves: none port: 3000 } }`),
       );
-      if (doc.parseResult.parserErrors.length === 0) accepted.push(k);
+      if (report.diagnostics.every((d) => d.severity !== "error")) accepted.push(k);
     }
     expect(accepted.length).toBeGreaterThan(5);
     const src = `
@@ -400,7 +405,7 @@ const TS_RESERVED_SRC = `
         workflow MakeThing transactional {
           create(class: string, new: int) {
             precondition new >= 0
-            let t = Thing.create(class: class, new: new, default: true, interface: "i", yield: 2, span: Span { yield: 3, label: "x" })
+            send CreateThingCommand { class: class, new: new, default: true, interface: "i", yield: 2, span: Span { yield: 3, label: "x" } }
           }
         }
       }
@@ -486,7 +491,7 @@ describe("node + react: JS/TS reserved words as field / parameter names", async 
     expect(uncheckedInt(svc)).toContain("const class_ = new_ + default_;");
     const wf = read("api/host/workflows.ts");
     expect(wf).toContain("const class_ = body.class;");
-    expect(wf).toContain("Thing.create({ class: class_, new: new_,");
+    expect(read("api/things/dispatch.ts")).toContain("Thing.create({ class: ");
   });
 
   it("escapes repository-read + criterion params, keeps the column and wire keys", () => {

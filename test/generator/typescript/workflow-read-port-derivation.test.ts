@@ -101,7 +101,7 @@ const SRC = `
           holder == "" => false
           else => Screening.notBlocked(holder)
         }
-        let acct = Account.create(holder: holder, archived: false)
+        send CreateAccountCommand { holder: holder, archived: false }
       }
     }
 
@@ -109,7 +109,7 @@ const SRC = `
     workflow ListLiteral transactional {
       create(holder: string) {
         precondition [Screening.hasQuota(holder)].all(b => b)
-        let acct = Account.create(holder: holder, archived: false)
+        send CreateAccountCommand { holder: holder, archived: false }
       }
     }
 
@@ -119,7 +119,7 @@ const SRC = `
       screened: bool
       create(accountId: Account id, holder: string) {
         screened := Screening.inRegion(holder)
-        let acct = Account.create(holder: holder, archived: false)
+        send CreateAccountCommand { holder: holder, archived: false }
       }
     }
 
@@ -132,9 +132,9 @@ const SRC = `
       create(holder: string) {
         if let stale = Account.find(Archived) {
           precondition Screening.isReconciled(holder)
-          stale.update(holder, false)
+          send UpdateAccountCommand { id: stale.id, holder: holder, archived: false }
         }
-        let acct = Account.create(holder: holder, archived: false)
+        send CreateAccountCommand { holder: holder, archived: false }
       }
     }
     }

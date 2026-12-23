@@ -52,11 +52,22 @@ system Acme {
           status := "Dispatched"
         }
       }
+      command CreateShipment { orderRef: string  status: string }
+      commandHandler CreateShipment(cmd: CreateShipment): Shipment id {
+        let o = Shipment.create(orderRef: cmd.orderRef, status: cmd.status)
+        return o.id
+      }
+      command DispatchShipment { id: Shipment id }
+      commandHandler DispatchShipment(cmd: DispatchShipment) {
+        let o = Shipment.get(cmd.id)
+        o.dispatch()
+      }
+
       workflow Fulfil {
         orderId: Orders.Order id
         create(p: Orders.OrderPlaced) by p.order {
-          let s = Shipment.create(orderRef: \`{p.order}\`, status: "Pending")
-          s.dispatch()
+          let s: Shipment id = send CreateShipment { orderRef: \`{p.order}\`, status: "Pending" }
+          send DispatchShipment { id: s }
         }
       }
     }

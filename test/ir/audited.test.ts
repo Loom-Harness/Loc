@@ -313,10 +313,8 @@ describe("audited — other-backend no-crash safety", () => {
   });
 });
 
-// An audited op invoked inline in a workflow step produced no audit row (only
-// the per-operation HTTP route audited it) — an audit-completeness gap, the
-// sibling of the workflow provenance gap.  It now stages a row, in a child
-// frame so the row carries its call-structure scope (parentId).
+// A workflow reaches an audited op only through the command it sends, so the
+// row is written by that command's handler and the workflow body writes none.
 const SYSTEM_WF = `
 system S {
   subdomain M {
@@ -327,11 +325,17 @@ system S {
         operation cancel(reason: int) audited { status := reason }
         operation touch(n: int) { status := n }
       }
+      command CreateCart { label: string  status: int }
+      commandHandler CreateCart(cmd: CreateCart): Cart id {
+        let o = Cart.create(label: cmd.label, status: cmd.status)
+        return o.id
+      }
+
       workflow buildCart {
         create(reason: int) {
-          let cart = Cart.create(label: "seed", status: 0)
-          cart.touch(1)
-          cart.cancel(reason)
+          let cart: Cart id = send CreateCart { label: "seed", status: 0 }
+          send TouchCartCommand { id: cart, n: 1 }
+          send CancelCartCommand { id: cart, reason: reason }
         }
       }
     }
@@ -346,35 +350,12 @@ language Domain { term Cart { plural: Carts } }
 `;
 
 describe("audited — workflow capture", () => {
-  it("stages an audit_records row for an audited op invoked inline in a workflow", async () => {
-    const wf = (await generateSystemFiles(SYSTEM_WF)).get("api/host/workflows.ts")!;
-    expect(wf).toBeDefined();
-    // The audited op runs inside a child frame so its row carries a distinct
-    // scope under the request (parentId chains to the root).
-    expect(wf).toContain("await runInChildContext(async () => {");
-    // before/after wire snapshots bracket the audited call (via the repo).
-    expect(wf).toContain("const auditBefore = carts.toWire(cart);");
-    expect(wf).toContain("const auditAfter = carts.toWire(cart);");
-    // The row is queued and written after the exit save, so its `after`
-    // snapshot is the SAVED aggregate (the save advances its version), as the
-    // per-operation route records it.
-    expect(wf).toContain("const auditAfterSave: ((tx: typeof db) => Promise<void>)[] = [];");
-    const save = wf.indexOf("await new CartRepository(tx, deferredEvents).save(cart);");
-    const drain = wf.indexOf("for (const audit of auditAfterSave) await audit(tx);");
-    expect(save, "exit save").toBeGreaterThan(-1);
-    expect(drain, "audit drain after the exit save").toBeGreaterThan(save);
-    expect(wf).toContain("await tx.insert(schema.auditRecordsOf.C.Cart).values({");
-    expect(wf).toContain('action: "cancel",');
-    expect(wf).toContain('targetType: "Cart",');
-    expect(wf).toContain("targetId: (auditAfter as { id: string }).id,");
-    expect(wf).toContain("actor: auditActor(),");
-    expect(wf).toContain(
-      'import {\n  auditActor,\n  auditOperatingOrg,\n} from "../platform/audit/actor";',
-    );
-    expect(wf).toContain("parentId: auditContext?.parentId ?? null,");
-    // Only the audited op is instrumented — the plain `touch` stays a bare call.
-    expect(wf.match(/insert\(schema\.auditRecordsOf\.C\.Cart\)/g)).toHaveLength(1);
-    expect(wf).toContain("cart.touch(1);");
+  it("writes the row in the sent command's handler, and none in the workflow body", async () => {
+    const files = await generateSystemFiles(SYSTEM_WF);
+    const handlers = files.get("api/c/dispatch.ts")!;
+    expect(handlers.match(/insert\(schema\.auditRecordsOf\.C\.Cart\)/g)).toHaveLength(1);
+    expect(handlers).toContain('action: "cancel",');
+    expect(files.get("api/host/workflows.ts")).not.toContain("schema.auditRecords");
   });
 
   it("leaves audit-free workflows without an insert or child frame", async () => {
@@ -386,8 +367,7 @@ describe("audited — workflow capture", () => {
   });
 });
 
-// An event-triggered reactor invokes ops inline too, so an audited op it calls
-// must stage an audit_records row (the reactor sibling of the workflow case).
+// The same for a reaction: the command it sends writes the row.
 const SYSTEM_REACTOR = `
 system S {
   subdomain M {
@@ -401,15 +381,20 @@ system S {
       event OrderPlaced { order: Order id, at: datetime }
       event ShipmentRequested { shipment: Shipment id, order: Order id, at: datetime }
       channel Lifecycle { carries: [OrderPlaced, ShipmentRequested]  delivery: broadcast  retention: ephemeral }
+      command CreateShipment { orderRef: Order id  status: string }
+      commandHandler CreateShipment(cmd: CreateShipment): Shipment id {
+        let o = Shipment.create(orderRef: cmd.orderRef, status: cmd.status)
+        return o.id
+      }
+
       workflow Fulfillment {
         orderId: Order id
         create(p: OrderPlaced) by p.order {
-          let ship = Shipment.create(orderRef: p.order, status: "Pending")
-          emit ShipmentRequested { shipment: ship.id, order: p.order, at: now() }
+          let ship: Shipment id = send CreateShipment { orderRef: p.order, status: "Pending" }
+          emit ShipmentRequested { shipment: ship, order: p.order, at: now() }
         }
         on(s: ShipmentRequested) by s.order {
-          let ship = Shipment.get(s.shipment)
-          ship.markTracked()
+          send MarkTrackedShipmentCommand { id: s.shipment }
         }
       }
     }
@@ -424,18 +409,12 @@ language Domain { term Order { plural: Orders } term Shipment { plural: Shipment
 `;
 
 describe("audited — reactor capture", () => {
-  it("stages an audit_records row for an audited op invoked inline in a reactor", async () => {
-    const wf = (await generateSystemFiles(SYSTEM_REACTOR)).get("api/host/workflows.ts")!;
-    expect(wf).toBeDefined();
-    // The reactor body runs in a child frame; the audited op stages a row
-    // bracketed by before/after wire snapshots, exactly like the workflow path.
-    expect(wf).toContain("await runInChildContext(async () => {");
-    expect(wf).toContain("const auditBefore = shipments.toWire(ship);");
-    expect(wf).toContain("const auditAfter = shipments.toWire(ship);");
-    expect(wf).toContain("await db.insert(schema.auditRecordsOf.C.Shipment).values({");
-    expect(wf).toContain('action: "markTracked",');
-    expect(wf).toContain('targetType: "Shipment",');
-    expect(wf).toContain("parentId: auditContext?.parentId ?? null,");
+  it("writes the row in the sent command's handler, and none in the reactor body", async () => {
+    const files = await generateSystemFiles(SYSTEM_REACTOR);
+    const handlers = files.get("api/c/dispatch.ts")!;
+    expect(handlers.match(/insert\(schema\.auditRecordsOf\.C\.Shipment\)/g)).toHaveLength(1);
+    expect(handlers).toContain('action: "markTracked",');
+    expect(files.get("api/host/workflows.ts")).not.toContain("schema.auditRecords");
   });
 
   it("leaves an audit-free reactor without an insert or child frame", async () => {

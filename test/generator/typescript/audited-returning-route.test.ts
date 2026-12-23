@@ -186,7 +186,7 @@ language Domain { term Parcel { plural: Parcels } }
     const handler = routes.slice(start, end === -1 ? routes.length : end);
     const fn = dispatchFn(dispatch, "RetotalParcel");
     expect(fn).toContain("await db.transaction(async (tx) => {");
-    expect(fn).toContain("for (const entry of parcel.drainLineage()) {");
+    expect(fn).toContain("= parcel.drainLineage();");
     expect(fn).toContain("await tx.insert(schema.provenanceRecordsOf.Yard.Parcel).values({");
     expect(fn).toContain("return handlerResult;");
     expect(handler).toContain("200);");

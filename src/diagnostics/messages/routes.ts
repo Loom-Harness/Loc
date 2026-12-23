@@ -12,6 +12,9 @@ import type { MessageEntry } from "./_shared.js";
 export const segments = ["route"] as const;
 
 export const messages = {
+  "loom.route-tenant-param-reserved": (p: { api: unknown; path: unknown }) =>
+    `api '${p.api}': route '${p.path}' binds a query parameter named \`tenant\`, which a link-only ` +
+    'route reads as the tenant switch.  Give the field another wire name (`query "…"`).',
   "loom.route-send-record": (p: { label: unknown; record: unknown; context: unknown }) =>
     `route '${p.label}' sends '${p.context}.${p.record}', but '${p.context}' declares no \`command\` or \`query\` record named '${p.record}'.`,
   "loom.route-send-placeholder": (p: { label: unknown; record: unknown; placeholder: unknown }) =>
