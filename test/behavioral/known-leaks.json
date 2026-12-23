@@ -1,61 +1,6 @@
 {
   "leaks": [
     {
-      "app": "uploaded-files/d",
-      "finding": "tenancy read Doc GET /files/{key}",
-      "issue": "#6280"
-    },
-    {
-      "app": "uploaded-files/d",
-      "finding": "tenancy read Contract GET /files/{key}",
-      "issue": "#6280"
-    },
-    {
-      "app": "uploaded-files/d",
-      "finding": "gate read Contract GET /files/{key}",
-      "issue": "#6280"
-    },
-    {
-      "app": "uploaded-files/d",
-      "finding": "mask read Doc.scan GET /files/{key}",
-      "issue": "#6280"
-    },
-    {
-      "app": "uploaded-files/d",
-      "finding": "reference write Doc.body POST /api/docs",
-      "issue": "#6280"
-    },
-    {
-      "app": "uploaded-files/d",
-      "finding": "reference write Doc.scan POST /api/docs",
-      "issue": "#6280"
-    },
-    {
-      "app": "uploaded-files/d",
-      "finding": "reference write Contract.signed POST /api/contracts",
-      "issue": "#6280"
-    },
-    {
-      "app": "uploaded-files/d",
-      "finding": "tenancy read Memo GET /files/{key}",
-      "issue": "#6280"
-    },
-    {
-      "app": "uploaded-files/d",
-      "finding": "row read Memo GET /files/{key}",
-      "issue": "#6280"
-    },
-    {
-      "app": "uploaded-files/d",
-      "finding": "reference write Memo.paper POST /api/memos",
-      "issue": "#6280"
-    },
-    {
-      "app": "uploaded-files/d",
-      "finding": "reference write Memo.paper POST /api/memos/{id}/update",
-      "issue": "#6280"
-    },
-    {
       "app": "masked-copy/d",
       "finding": "mask read Emp.pay GET /api/notes",
       "issue": "#7862"

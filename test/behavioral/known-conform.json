@@ -176,12 +176,12 @@
   },
   {
     "app": "single-containment/d",
-    "failure": "concurrency: Order — a read sends an ETag @ GET /api/orders/{id}",
+    "failure": "concurrency: Order \u2014 a read sends an ETag @ GET /api/orders/{id}",
     "issue": "#8027"
   },
   {
     "app": "single-containment/d",
-    "failure": "concurrency: Order — a write honours If-Match @ POST /api/orders/{id}/update",
+    "failure": "concurrency: Order \u2014 a write honours If-Match @ POST /api/orders/{id}/update",
     "issue": "#8027"
   },
   {
@@ -193,16 +193,6 @@
     "app": "storybook-components/api",
     "failure": "does not start",
     "issue": "#8031"
-  },
-  {
-    "app": "target-reserved-words/d",
-    "failure": "concurrency: Keywords — a write honours If-Match @ POST /api/keywordses/{id}/update",
-    "issue": "#4213"
-  },
-  {
-    "app": "target-reserved-words/d",
-    "failure": "merge-patch: Keywords's update keeps a field the body leaves out @ POST /api/keywordses/{id}/update",
-    "issue": "#4213"
   },
   {
     "app": "value-object-equality/d",

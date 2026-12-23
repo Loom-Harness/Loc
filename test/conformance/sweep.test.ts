@@ -571,7 +571,7 @@ describe("the attack sweep", () => {
       refused: { model: string; code: string }[];
       gaps: { what: string; why: string }[];
     };
-    expect(known.leaks.length).toBe(13);
+    expect(known.leaks.length).toBe(2);
     expect(known.declared.length).toBe(8);
     for (const g of known.gaps) expect(g.why.length, g.what).toBeGreaterThan(20);
     for (const l of known.leaks) expect(l.issue, l.finding).toMatch(/^#\d+$/);
