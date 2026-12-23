@@ -306,41 +306,69 @@ function readsCallerInput(e: ExprIR): boolean {
   return hit;
 }
 
+/** The statement lists a call of `op` runs with something its caller sent: its
+ *  own, and those of each operation of the aggregate it hands such a value to,
+ *  transitively. */
+function bodiesReached(agg: AggregateIR, op: OperationIR): StmtIR[][] {
+  const reached = new Set([op]);
+  const enter = (name: string, args: readonly ExprIR[]): void => {
+    const callee = agg.operations.find((o) => o.name === name);
+    if (callee && args.some(readsCallerInput)) reached.add(callee);
+  };
+  // A Set visits what is added while it is walked.
+  for (const o of reached) {
+    for (const root of o.statements) {
+      walkStmtsDeep(root, (s) => {
+        if (s.kind === "call" && s.target === "private-operation") enter(s.name, s.args);
+      });
+      walkStmtExprsDeep(root, (e) => {
+        if (e.kind === "call" && e.callKind === "private-operation") enter(e.name, e.args);
+      });
+    }
+  }
+  return [...reached].map((o) => o.statements);
+}
+
 /** Every operation of `agg` that writes a caller-supplied value into a
  *  `mask unless` field (any statement depth, any path into the field).
  *  Creates are not sinks: a new row has no stored value to overwrite, and the
  *  creator chose it.  An assignment from constants or the row itself is the
- *  author's own domain logic, not the caller's input. */
+ *  author's own domain logic, not the caller's input.  A private
+ *  operation has no route to gate: what it writes counts for the operation
+ *  that calls it (`bodiesReached`). */
 function maskWriteSinks(agg: AggregateIR): MaskWriteSink[] {
   if (!carriesFieldMask(agg)) return [];
   const partsByName = new Map(agg.parts.map((p) => [p.name, p] as const));
   const out: MaskWriteSink[] = [];
   for (const op of agg.operations) {
+    if (op.visibility === "private") continue;
     const seen = new Set<string>();
-    // A `let` bound to a contained part (`let c = comments.first()`) is a
-    // write path into that part: `c.internal := v`.
-    const partLets = new Map<string, string>();
-    for (const root of op.statements) {
-      walkStmtsDeep(root, (s: StmtIR) => {
-        if (s.kind !== "let") return;
-        const part = entityNameOf(s.type);
-        if (part !== undefined && partsByName.has(part)) partLets.set(s.name, part);
-      });
-    }
-    for (const root of op.statements) {
-      walkStmtsDeep(root, (s: StmtIR) => {
-        if (s.kind !== "assign") return;
-        const hit = writtenField(
-          agg,
-          partsByName,
-          partLets,
-          s.target.segments,
-          (f) => f.maskUnless,
-        );
-        if (!hit || seen.has(hit.key) || !readsCallerInput(s.value)) return;
-        seen.add(hit.key);
-        out.push({ op, ...hit });
-      });
+    for (const statements of bodiesReached(agg, op)) {
+      // A `let` bound to a contained part (`let c = comments.first()`) is a
+      // write path into that part: `c.internal := v`.
+      const partLets = new Map<string, string>();
+      for (const root of statements) {
+        walkStmtsDeep(root, (s: StmtIR) => {
+          if (s.kind !== "let") return;
+          const part = entityNameOf(s.type);
+          if (part !== undefined && partsByName.has(part)) partLets.set(s.name, part);
+        });
+      }
+      for (const root of statements) {
+        walkStmtsDeep(root, (s: StmtIR) => {
+          if (s.kind !== "assign") return;
+          const hit = writtenField(
+            agg,
+            partsByName,
+            partLets,
+            s.target.segments,
+            (f) => f.maskUnless,
+          );
+          if (!hit || seen.has(hit.key) || !readsCallerInput(s.value)) return;
+          seen.add(hit.key);
+          out.push({ op, ...hit });
+        });
+      }
     }
   }
   return out;
@@ -478,9 +506,12 @@ function readScope(ctx: MaskScopeInput): ReadScope {
  *  runs, per aggregate, in first-read order — the statement forms
  *  (`repo-let` / `repo-run` / `if let`), the expression form (a `repo-read`
  *  call), and, through each `reading` domain-service operation the body calls
- *  (transitively), that operation's own reads. */
+ *  (transitively), that operation's own reads.  The expression the body
+ *  answers is read like any other: `return Prices.known(p)` runs that
+ *  service's reads. */
 function bodyReadMasks(
   statements: WorkflowStmtIR[],
+  answered: ExprIR | undefined,
   scope: ReadScope,
 ): { agg: string; mask: ExprIR; filtered: boolean }[] {
   const out: { agg: string; mask: ExprIR; filtered: boolean }[] = [];
@@ -552,6 +583,7 @@ function bodyReadMasks(
     });
     walkWorkflowStmtExprsDeep(st, visitCall);
   }
+  if (answered) walkExprDeep(answered, visitCall);
   return out;
 }
 
@@ -559,8 +591,12 @@ function bodyReadMasks(
  *  its reads run — each marked `readGateOf` (it authorizes that read only,
  *  like a `policy { read … }` handler gate).  A gate the body already leads
  *  with (an authored copy) is not repeated, so the pass is idempotent. */
-function withMaskReadGates(statements: WorkflowStmtIR[], scope: ReadScope): WorkflowStmtIR[] {
-  const masks = bodyReadMasks(statements, scope);
+function withMaskReadGates(
+  statements: WorkflowStmtIR[],
+  answered: ExprIR | undefined,
+  scope: ReadScope,
+): WorkflowStmtIR[] {
+  const masks = bodyReadMasks(statements, answered, scope);
   if (masks.length === 0) return statements;
   const keys = new Set<string>();
   for (const st of statements) {
@@ -604,7 +640,7 @@ export function applyMaskHandlerGates<H extends QueryHandlerIR | CommandHandlerI
   const scope = readScope(ctx);
   return handlers.map((h) => {
     if (h.extern) return h;
-    const statements = withMaskReadGates(h.statements, scope);
+    const statements = withMaskReadGates(h.statements, h.returnValue, scope);
     return statements === h.statements ? h : { ...h, statements };
   });
 }
@@ -622,7 +658,7 @@ export function applyMaskWorkflowGates(workflows: WorkflowIR[], ctx: MaskScopeIn
     let changed = false;
     const creates = wf.creates.map((c) => {
       if (c.triggerKind !== "command") return c;
-      const statements = withMaskReadGates(c.statements, scope);
+      const statements = withMaskReadGates(c.statements, c.returnValue, scope);
       if (statements === c.statements) return c;
       changed = true;
       return { ...c, statements };
@@ -631,7 +667,7 @@ export function applyMaskWorkflowGates(workflows: WorkflowIR[], ctx: MaskScopeIn
     const primary = wf.creates.find((c) => c.name === null) ?? wf.creates[0];
     const facade =
       primary && primary.triggerKind === "command"
-        ? withMaskReadGates(wf.statements, scope)
+        ? withMaskReadGates(wf.statements, primary.returnValue, scope)
         : wf.statements;
     return { ...wf, creates, statements: facade };
   });

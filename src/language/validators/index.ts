@@ -148,4 +148,5 @@ export { checkUiAggregateCalls } from "./ui-aggregate-calls.js";
 export { checkUnhandledResults } from "./unhandled-result.js";
 export { checkUnions } from "./unions.js";
 export { checkUseHandles } from "./use-handle.js";
+export { checkValueMenus } from "./value-menus.js";
 export { checkWorkflowExplicitSave } from "./workflow-explicit-save.js";
