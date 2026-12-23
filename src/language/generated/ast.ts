@@ -2932,11 +2932,13 @@ export function isParameter(item: unknown): item is Parameter {
 export interface ParenExpr extends langium.AstNode {
     readonly $container: ActionDecl | Apply | AsTenantStmt | AssignOrCallStmt | AwaitExpr | BinaryChain | BodyProp | BuilderEntry | CallArg | CanExpr | ColumnStep | CommandHandler | Component | Create | Criterion | DerivedProp | Destroy | DomainServiceOperation | EmitField | ExistsExpr | ExpectStmt | FilterDecl | ForStmt | FrameClause | FunctionDecl | IfLetStmt | IfStmt | Invariant | Lambda | LayoutNamedSlot | LetStmt | ListLit | MatchArm | MatchExpr | MatchStmt | MenuLinkProp | MenuMetaEntry | ObjectFieldInit | ObserveDecl | OnDecl | Operation | Parameter | ParenExpr | PolicyDecl | PolicyReadRule | PostfixChain | PreconditionStmt | PrimitiveConversion | Projection | ProjectionFill | ProjectionJoin | ProjectionOn | ProjectionSelect | Property | QueryHandler | RequirementProp | RequiresProp | RequiresStmt | Retrieval | ReturnStmt | SavePrecondition | StateField | SubframeClause | TemplateHole | TernaryExpr | TestPrincipalClaim | TitleProp | UnaryExpr | UseProp | VariantArm | WithStmt | Workflow | WorkflowCreateDecl;
     readonly $type: 'ParenExpr';
+    exposed: boolean;
     inner: Expression;
 }
 
 export const ParenExpr = {
     $type: 'ParenExpr',
+    exposed: 'exposed',
     inner: 'inner'
 } as const;
 
@@ -3384,7 +3386,6 @@ export interface Property extends langium.AstNode {
     check?: Expression;
     checkName?: string;
     default?: Expression;
-    exposed: boolean;
     maskUnless?: Expression;
     name: LooseName | Name;
     provenanced: boolean;
@@ -3399,7 +3400,6 @@ export const Property = {
     check: 'check',
     checkName: 'checkName',
     default: 'default',
-    exposed: 'exposed',
     maskUnless: 'maskUnless',
     name: 'name',
     provenanced: 'provenanced',
@@ -7848,6 +7848,11 @@ export class DddAstReflection extends langium.AbstractAstReflection {
         ParenExpr: {
             name: ParenExpr.$type,
             properties: {
+                exposed: {
+                    name: ParenExpr.exposed,
+                    defaultValue: false,
+                    optional: true
+                },
                 inner: {
                     name: ParenExpr.inner
                 }
@@ -8275,11 +8280,6 @@ export class DddAstReflection extends langium.AbstractAstReflection {
                 },
                 default: {
                     name: Property.default,
-                    optional: true
-                },
-                exposed: {
-                    name: Property.exposed,
-                    defaultValue: false,
                     optional: true
                 },
                 maskUnless: {
