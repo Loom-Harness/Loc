@@ -19,6 +19,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
+import { withPlurals } from "../../_helpers/plurals.js";
 
 const model = (persistence: string): string => `
 system U {
@@ -111,7 +112,7 @@ const sorted = (m: UniqueSet): [string, string][] => [...m.entries()].sort();
 
 describe("node — every `unique (...)` index the migration declares is in the ORM schema", () => {
   it("the migration carries all four shapes (so an empty match cannot agree)", async () => {
-    const mig = fromMigrations(await generateSystemFiles(model("")));
+    const mig = fromMigrations(await generateSystemFiles(withPlurals(model(""))));
     expect(sorted(mig)).toEqual([
       ["animals_tag_uq", "tag|"],
       ["listings_sku_region_uq", "sku, region|"],
@@ -121,7 +122,7 @@ describe("node — every `unique (...)` index the migration declares is in the O
   });
 
   it("drizzle: the schema object declares the same unique indexes", async () => {
-    const files = await generateSystemFiles(model(""));
+    const files = await generateSystemFiles(withPlurals(model("")));
     expect(sorted(fromDrizzle(files))).toEqual(sorted(fromMigrations(files)));
   });
 
@@ -129,8 +130,8 @@ describe("node — every `unique (...)` index the migration declares is in the O
     // A mikroorm project ships no migration files (its schema IS the
     // metadata), so the reference is the same model's MigrationsIR as the
     // drizzle project renders it.
-    const reference = fromMigrations(await generateSystemFiles(model("")));
-    const files = await generateSystemFiles(model(" { persistence: mikroorm }"));
+    const reference = fromMigrations(await generateSystemFiles(withPlurals(model(""))));
+    const files = await generateSystemFiles(withPlurals(model(" { persistence: mikroorm }")));
     expect(sorted(fromMikro(files))).toEqual(sorted(reference));
   });
 });

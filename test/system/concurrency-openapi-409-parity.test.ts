@@ -39,6 +39,8 @@ const system = (platform: string, cap: string) => `
       port: 3001
     }
   }
+
+language Domain { term Customer { plural: Customers } }
 `;
 
 const ELIXIR = "elixir";

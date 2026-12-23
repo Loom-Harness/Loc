@@ -20,6 +20,7 @@
 // -------------------------------------------------------------------------
 
 import { diagMessage } from "../../../diagnostics/messages.js";
+import { keepsRowsInRuntimeTable } from "../../../util/builtin-aggregates.js";
 import { workflowStateTableName } from "../../../util/naming.js";
 import { tableNameFor } from "../../../util/storage-names.js";
 import { eventLogTable } from "../../plan/index.js";
@@ -59,6 +60,7 @@ export function persistedTablesOf(ctx: EnrichedBoundedContextIR): PersistedTable
   let hasEventStream = false;
   for (const agg of pool) {
     if (agg.isAbstract && !isTphBase(agg, pool)) continue;
+    if (keepsRowsInRuntimeTable(agg)) continue;
     if (isTphConcrete(agg, pool)) {
       for (const part of agg.parts) {
         out.push({

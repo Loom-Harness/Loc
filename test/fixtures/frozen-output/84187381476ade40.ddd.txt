@@ -32,3 +32,7 @@
     deployable api { platform: node contexts: [Sales] dataSources: [salesState] port: 3000  serves: none }
     deployable web { platform: feliz design: corporate targets: api ui: WebApp port: 3005 }
   }
+
+language Domain {
+  term Thing { plural: Things }
+}

@@ -51,7 +51,9 @@ system M {
   storage pg { type: postgres }
   resource s { for: O, kind: state, use: pg }
   deployable api { platform: node { persistence: ${persistence} }  contexts: [O]  dataSources: [s]  serves: A  port: 8080 }
-}`;
+}
+language Domain { term Order { plural: Orders } term OrderBoard { plural: OrderBoards } }
+`;
 
 describe("MikroORM folded-projection read model", () => {
   it("emits a nullable-non-key read-model Row EntitySchema keyed by the correlation id", async () => {
@@ -126,7 +128,9 @@ describe("MikroORM folded-projection read model", () => {
     const proj = drizzle.get("api/host/projections.ts")!;
     expect(drizzle.get("api/a/routes.ts")!).toContain("const r = await readOrderBoardRows(db);");
     // The default adapter is untouched: Drizzle table select/insert, no EntityManager.
-    expect(proj).toContain('import {\n  eq,\n  sql,\n} from "drizzle-orm";');
+    // `Lifecycle` is the only carrier and it is ephemeral, so the fold runs inline
+    // with no inbox claim and needs no `sql`.
+    expect(proj).toContain('import { eq } from "drizzle-orm";');
     expect(proj).toContain(
       "return (await db.select().from(schema.orderBoards)) as OrderBoardRow[];",
     );

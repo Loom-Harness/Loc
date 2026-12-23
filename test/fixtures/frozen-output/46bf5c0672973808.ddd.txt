@@ -27,3 +27,9 @@ system P {
     serves: SalesApi
   }
 }
+
+language Domain {
+  term Order { plural: Orders }
+  term cancel { plural: cancels }
+  term update { plural: updates }
+}

@@ -81,6 +81,7 @@ import { SECURE_TRANSPORT_ENV } from "../util/security-headers.js";
 import { serviceSlug } from "../util/service-slug.js";
 import { SOURCE_MAP_PATH } from "../util/source-map-path.js";
 import { projectPackageName } from "../util/system-namespace.js";
+import { UndeclaredNameError } from "../util/undeclared-name.js";
 import { ARTIFACT_PATHS, messageCatalogPath, openApiPath } from "./artifact-paths.js";
 import { renderAsyncApi } from "./asyncapi.js";
 import { renderSystemBriefs } from "./briefs.js";
@@ -109,7 +110,7 @@ import {
   unrecordedMigrations,
 } from "./migration-chain.js";
 import { migrationIntents, pendingMigrations, removedContextHosts } from "./migration-diff.js";
-import { buildMigrations, type MigrationWarning } from "./migrations-builder.js";
+import { buildMigrations, deltaRecords, type MigrationWarning } from "./migrations-builder.js";
 import { renderSystemOpenApi } from "./openapi.js";
 import { renderSystemReadme, SYSTEM_README_PATH } from "./readme.js";
 import { renderSmap } from "./smap.js";
@@ -736,25 +737,30 @@ function emitDeployable(
   // none.  The style is the backend's single fixed emission style (no user
   // knob) — `resolveStyle(_, null)` picks the default.
   const resolvedStyle = hasAdapters(d.platform) ? resolveStyle(d.platform, null) : undefined;
-  const files = platform.emitProject({
-    contexts,
-    deployable: d,
-    sys,
-    migrations: options.migrations,
-    emitTrace,
-    topLevelComponents: options.topLevelComponents,
-    frontendContract: options.frontendContract,
-    styleAdapter: resolvedStyle,
-    // Scoped so paths the platform records land pre-prefixed with `sub`,
-    // matching the final written path exactly (see the loop below).
-    sourcemap: options.sourcemap?.scope(sub),
-    // Passed verbatim (no scoping — it's keyed by `.ddd` source path, not
-    // generated output path).
-    sourceTexts: options.sourceTexts,
-    // Locale catalogs from the translator tree; each frontend scopes them to
-    // its own ui's keys.  Absent for every backend platform, which ignore it.
-    translations: options.translations,
-  });
+  let files: ReturnType<typeof platform.emitProject>;
+  try {
+    files = platform.emitProject({
+      contexts,
+      deployable: d,
+      sys,
+      migrations: options.migrations,
+      emitTrace,
+      topLevelComponents: options.topLevelComponents,
+      frontendContract: options.frontendContract,
+      styleAdapter: resolvedStyle,
+      // Scoped so paths the platform records land pre-prefixed with `sub`,
+      // matching the final written path exactly (see the loop below).
+      sourcemap: options.sourcemap?.scope(sub),
+      // Passed verbatim (no scoping — it's keyed by `.ddd` source path, not
+      // generated output path).
+      sourceTexts: options.sourceTexts,
+      // Locale catalogs from the translator tree; each frontend scopes them to
+      // its own ui's keys.  Absent for every backend platform, which ignore it.
+      translations: options.translations,
+    });
+  } catch (err) {
+    throw err instanceof UndeclaredNameError ? err.under(sub) : err;
+  }
   out.copyFrom(files, `${sub}/`);
 }
 
@@ -785,7 +791,7 @@ function systemMigrations(
   // was settled when the generation was recorded, so the check diffs as if it
   // were and only asks whether anything is left to record.
   const drift = pendingMigrations(loom, chain, { allowDestructive: true });
-  const drifted = drift.filter((d) => d.steps.length > 0).map((d) => `${d.chain} ${d.module}`);
+  const drifted = drift.filter(deltaRecords).map((d) => `${d.chain} ${d.module}`);
   if (drifted.length > 0 && options.unrecordedChanges !== "render-chain") {
     throw new MigrationDriftError(drifted);
   }
@@ -1369,6 +1375,27 @@ function renderKeycloakRealm(sys: SystemIR): string {
       : {}),
   }));
 
+  // A registered person has no attributes, and the verifier refuses a token
+  // without a required claim (401), so the realm's default group carries them:
+  // a user-attribute mapper reads a group's attribute when the user has none.
+  // Its `role` is outside every catalogue, so it grants nothing; arrays of
+  // authority are not in `demoAttributes` at all.
+  const registered =
+    roleUsers.length > 0 && Object.keys(demoAttributes).length > 0
+      ? {
+          groups: [
+            {
+              name: "registered",
+              attributes: {
+                ...demoAttributes,
+                ...("role" in demoAttributes ? { role: ["none"] } : {}),
+              },
+            },
+          ],
+          defaultGroups: ["/registered"],
+        }
+      : {};
+
   const clientMappers = [...audienceMappers, ...claimMappers];
   const doc = {
     realm,
@@ -1376,6 +1403,7 @@ function renderKeycloakRealm(sys: SystemIR): string {
     // A model with a role catalogue lets a new person register: the roles it
     // names are what an invite hands them.
     ...(roleUsers.length > 0 ? { registrationAllowed: true } : {}),
+    ...registered,
     sslRequired: "none",
     // `offline_access` is declared and granted because the generated handshake
     // ASKS FOR IT, unconditionally, on every backend (`auth-emit.ts`: "add it

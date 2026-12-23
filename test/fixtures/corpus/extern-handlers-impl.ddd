@@ -86,3 +86,7 @@ system ExternHandlerImplSys {
     expect(api.orders.all().items.length).toBe(afterHold)
   }
 }
+
+language Domain {
+  term Order { plural: Orders }
+}

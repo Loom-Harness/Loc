@@ -120,10 +120,6 @@ export const messages = {
     `'${p.place}' raises the shared event '${p.event}', which carries no org.  A shared event is ` +
     `raised only by its timer, a shared aggregate, or a reaction to another shared event — never ` +
     `from tenant data; mark it \`is tenantOwned\` to give it the raising row's org.`,
-  "loom.cross-tenant-event-ui": (p: { ui: unknown; event: unknown }) =>
-    `ui '${p.ui}' listens to the shared event '${p.event}', which carries no org, so its broadcast ` +
-    `reaches every org's browsers: declare it \`published event ${p.event}\` to make it a contract ` +
-    `every org reads, or listen to a per-org event instead.`,
   "loom.cross-tenant-event-ui#masked": (p: { ui: unknown; event: unknown; field: unknown }) =>
     `ui '${p.ui}' listens to the shared event '${p.event}', whose field '${p.field}' is masked.  A ` +
     `shared event is broadcast to every signed-in browser at once, so no caller's mask can apply: drop ` +
@@ -281,6 +277,8 @@ export const messages = {
   // ----------------------------------------------------------------------
   // src/language/validators/tenancy.ts
   // ----------------------------------------------------------------------
+  "loom.tenancy-join-unknown": (p: { registry: unknown; known: unknown }) =>
+    `\`has multitenancy(${p.registry})\` names no tenancy of this system (registries: ${p.known}). Name the registry of a \`tenancy using <Registry>\` block, or write \`has multitenancy\`.`,
   "loom.tenancy-block-duplicate": (p: { name: unknown }) =>
     `subdomain '${p.name}' declares more than one \`tenancy using\` block.  A subdomain owns at most one ` +
     `tenancy: keep one block and move every entry into it.`,

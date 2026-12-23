@@ -2,8 +2,12 @@ import { diagMessage } from "../diagnostics/messages.js";
 import { chainKey, type MigrationChainKind } from "../ir/plan/migration-chains.js";
 import type { MigrationStep, MigrationsIR, SchemaSnapshot } from "../ir/types/migrations-ir.js";
 import { hasNonTransactionalSteps } from "../ir/util/migration-steps.js";
+import { MIGRATIONS_DIR } from "../util/migration-naming.js";
 import { snake, upperFirst } from "../util/naming.js";
-import type { MigrationDelta } from "./migrations-builder.js";
+
+export { MIGRATIONS_DIR };
+
+import { deltaRecords, type MigrationDelta } from "./migrations-builder.js";
 import { canonicalSnapshot, memorySnapshotStore, type SnapshotStore } from "./snapshot.js";
 
 // ---------------------------------------------------------------------------
@@ -32,9 +36,6 @@ import { canonicalSnapshot, memorySnapshotStore, type SnapshotStore } from "./sn
 // This module is pure (no `fs`): the CLI reads and writes the directory, the
 // playground keeps the same files in its VFS.
 // ---------------------------------------------------------------------------
-
-/** Directory, beside the entry `.ddd`, that holds the chain. */
-export const MIGRATIONS_DIR = "migrations";
 
 /** Version every generation is numbered from when no chain exists yet — the
  *  number an unrecorded model's initial migrations carry. */
@@ -475,10 +476,13 @@ export function headSnapshots(chain: MigrationChain): SnapshotStore {
  *  version order, each carrying its chain's schema before and after it. */
 export function chainMigrations(chain: MigrationChain): MigrationsIR[] {
   const before = new Map<string, SchemaSnapshot>();
-  return chain.entries.map((e) => {
+  return chain.entries.flatMap((e) => {
     const key = entryChainKey(e);
     const baseline = before.get(key) ?? null;
     before.set(key, e.schema);
+    // An entry with no step records a stored-event shape only: no backend has
+    // a migration to render for it.
+    if (e.steps.length === 0) return [];
     return {
       chain: e.chain,
       module: e.module,
@@ -497,20 +501,6 @@ export function chainMigrations(chain: MigrationChain): MigrationsIR[] {
 /** A kebab-case `migrate add` name: lower-case words joined by `-`. */
 function isMigrationName(name: string): boolean {
   return /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/.test(name);
-}
-
-/** The current UTC instant as `YYYYMMDDHHMMSS` — the clock `migrate add`
- *  numbers a generation from. */
-export function utcVersionNow(date: Date = new Date()): string {
-  const p = (n: number, w = 2) => String(n).padStart(w, "0");
-  return (
-    p(date.getUTCFullYear(), 4) +
-    p(date.getUTCMonth() + 1) +
-    p(date.getUTCDate()) +
-    p(date.getUTCHours()) +
-    p(date.getUTCMinutes()) +
-    p(date.getUTCSeconds())
-  );
 }
 
 /** Number this run's non-empty deltas as the next entries of their chains.
@@ -536,7 +526,7 @@ export function recordGeneration(
   let prev = chain.entries.at(-1) ?? null;
   let prevInitial = prev !== null && isInitialEntry(chain.entries, prev);
   for (const d of deltas) {
-    if (d.steps.length === 0) continue;
+    if (!deltaRecords(d)) continue;
     const key = chainKey(d.chain, d.module);
     const name = d.baseline === null ? "Initial" : pascalName(opts.name);
     if (taken.has(`${key}\u0000${name}`)) {

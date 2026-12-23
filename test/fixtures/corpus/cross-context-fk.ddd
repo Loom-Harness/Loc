@@ -61,3 +61,8 @@ system CrossContextFk {
     expect(api.products.all({ sort: "name", dir: "asc" }).total).toBe(0)
   }
 }
+
+language Domain {
+  term Order { plural: Orders }
+  term Product { plural: Products }
+}

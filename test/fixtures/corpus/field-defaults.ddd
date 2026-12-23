@@ -127,3 +127,7 @@ system Defaults {
     expect(empty.total).toBe(0)
   }
 }
+
+language Domain {
+  term Item { plural: Items }
+}

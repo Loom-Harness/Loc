@@ -91,4 +91,7 @@ system RU {
     expect(q.amt.v).toBe("1.2500")
   }
 }
+language Domain {
+  term Order { plural: Orders }
+}
 // loom-test-source: test/fixtures/corpus/operation-returns.ddd

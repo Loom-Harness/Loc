@@ -3,7 +3,8 @@
 // the producer's own read would (`producerReadContract`, docs/auth.md).
 //
 // `Orders` reads two aggregates of its sibling `Customers`:
-//   - `Customer` masks `email` unless the caller is a manager;
+//   - `Customer` masks `email` unless the caller is a manager, and its
+//     `contact()` answers the masked value, so a call of it is masked too;
 //   - `Vault` is read-gated to managers (`policy { read Vault requires … }`).
 // Both are `tenantOwned`, so their tenant floor applies to the read too.
 //
@@ -31,6 +32,7 @@ system SiblingReadPolicy {
           name := name
           email := email
         }
+        function contact(): string = email
       }
       aggregate Vault is tenantOwned {
         code: string
@@ -60,6 +62,7 @@ system SiblingReadPolicy {
         customerName: string?
         customerEmail: string?
         emailLength: int?
+        contact: string?
         vaultCode: string?
         from Order as o
         join Customers.Customer as c on o.customer
@@ -68,6 +71,7 @@ system SiblingReadPolicy {
                customerName = c.name,
                customerEmail = c.email,
                emailLength = c.email.length,
+               contact = c.contact(),
                vaultCode = v.code
       }
 
@@ -119,6 +123,7 @@ system SiblingReadPolicy {
     expect(lamp.customerName).toBe("Ada")
     expect(lamp.customerEmail).toBe("ada@acme.test")
     expect(lamp.emailLength).toBe(13)
+    expect(lamp.contact).toBe("ada@acme.test")
     expect(lamp.vaultCode).toBe("V-1")
     expect(api.vaultCount.list().n).toBe(1)
 
@@ -134,7 +139,17 @@ system SiblingReadPolicy {
     expect(lamp2.customerName).toBe("Ada")
     expect(lamp2.customerEmail).toBe(null)
     expect(lamp2.emailLength).toBe(null)
+    expect(lamp2.contact).toBe(null)
     expect(lamp2.vaultCode).toBe(null)
     expect(api.vaultCount.list().n).toBe(0)
   }
+}
+
+language Domain {
+  term Org { plural: Orgs }
+  term Customer { plural: Customers }
+  term Vault { plural: Vaults }
+  term Order { plural: Orders }
+  term OrderCard { plural: OrderCards }
+  term VaultCount { plural: VaultCounts }
 }

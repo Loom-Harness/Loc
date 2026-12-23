@@ -24,7 +24,9 @@ system S {
     channel bus { carries: OrderPaid  delivery: broadcast  retention: ephemeral }
 ${body}
   } }
-}`;
+}
+language Domain { term Order { plural: Orders } }
+`;
 }
 
 async function check(body: string, opts: { user?: boolean } = {}) {

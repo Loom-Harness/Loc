@@ -108,3 +108,7 @@ system VoRootKernel {
     expect(api.shipments.getById(sh)).toThrow(404)
   }
 }
+
+language Domain {
+  term Shipment { plural: Shipments }
+}

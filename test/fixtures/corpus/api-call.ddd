@@ -86,3 +86,11 @@ system AC {
     port: 4001
   }
 }
+
+language Domain {
+  term Order { plural: Orders }
+  term Shipment { plural: Shipments }
+  term fulfil { plural: fulfils }
+  term census { plural: censuses }
+  term placeOrder { plural: placeOrders }
+}

@@ -339,6 +339,21 @@ function stmtCases(): Record<StmtIR["kind"], () => StmtCase> {
         stmtChildren: [armBody, elseBody],
       };
     },
+    append: () => {
+      const v0 = sent();
+      const v1 = sent();
+      return {
+        node: {
+          kind: "append",
+          aggName: "Entry",
+          args: [
+            { name: "a", value: v0 },
+            { name: "b", value: v1 },
+          ],
+        },
+        exprChildren: [v0, v1],
+      };
+    },
     if: () => {
       const cond = sent();
       const thenStmt = sentStmt();
@@ -513,6 +528,14 @@ function wfCases(): Record<WorkflowStmtIR["kind"], () => WfCase> {
         wfChildren: [],
       };
     },
+    fail: () => {
+      const v = sent();
+      return {
+        node: { kind: "fail", value: v, variantTag: "E" },
+        exprChildren: [v],
+        wfChildren: [],
+      };
+    },
     "not-found": () => ({
       node: { kind: "not-found", detail: "gone" },
       exprChildren: [],
@@ -532,6 +555,19 @@ function wfCases(): Record<WorkflowStmtIR["kind"], () => WfCase> {
       return {
         node: { kind: "with-org", org, body: [b], savesInScope: [] },
         exprChildren: [org],
+        wfChildren: [b],
+      };
+    },
+    "with-user": () => {
+      const b = sentWf();
+      return {
+        node: {
+          kind: "with-user",
+          principal: { kind: "cause" },
+          body: [b],
+          savesInScope: [],
+        },
+        exprChildren: [],
         wfChildren: [b],
       };
     },

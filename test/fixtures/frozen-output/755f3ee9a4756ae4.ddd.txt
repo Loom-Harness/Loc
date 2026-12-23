@@ -11,7 +11,7 @@
           member: Member id
         }
         event Pinged { member: Member id }
-        channel Ch { carries: Pinged }
+        channel Ch { carries: Pinged  retention: ephemeral }
 
         workflow W {
           memberId: Member id
@@ -34,3 +34,9 @@
     deployable api { platform: node  contexts: [C]  dataSources: [s]  port: 3000  serves: none }
     deployable webF { platform: feliz design: corporate  targets: api  ui: WF  port: 3005 }
   }
+
+language Domain {
+  term Member { plural: Members }
+  term Note { plural: Notes }
+  term W { plural: Ws }
+}

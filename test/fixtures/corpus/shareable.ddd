@@ -68,3 +68,10 @@ system Sharing {
     tenant: user.tenantId
   }
 }
+
+language Domain {
+  term Org { plural: Orgs }
+  term Category { plural: Categories }
+  term Renames { plural: Renameses }
+  term CategoryShare { plural: CategoryShares }
+}

@@ -13,7 +13,16 @@
 // ---------------------------------------------------------------------------
 
 import { describe, expect, it } from "vitest";
-import { generateSystemFiles } from "../../_helpers/index.js";
+import { forReferencePair } from "../../_helpers/api-reads.js";
+import { generateSystemFiles as generateRaw } from "../../_helpers/index.js";
+import { withPlurals } from "../../_helpers/plurals.js";
+
+const generateSystemFiles = (src: string, ...rest: unknown[]) =>
+  (generateRaw as (src: string, ...rest: unknown[]) => ReturnType<typeof generateRaw>)(
+    forReferencePair(src),
+    ...rest,
+  );
+
 import { designClauseFor } from "../../fixtures/corpus/backends.js";
 
 const DOMAIN = `
@@ -195,7 +204,7 @@ const missing = (src: string, wants: readonly (string | RegExp)[]): string[] =>
 describe("row-scoped Action — each row's button mutates its own row", () => {
   for (const cell of CELLS) {
     it(cell.id, async () => {
-      const files = await generateSystemFiles(systemFor(cell));
+      const files = await generateSystemFiles(withPlurals(systemFor(cell)));
       const rows = cell.page(files, "Rows");
       const items = cell.page(files, "Items");
       expect(rows.length, `${cell.id}: Rows page not emitted`).toBeGreaterThan(40);

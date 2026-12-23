@@ -59,4 +59,7 @@ system ApiScopeByRoutes {
     expect(api.items.all().items.length).toBe(1)
   }
 }
+language Domain {
+  term Item { plural: Items }
+}
 // loom-test-source: test/fixtures/corpus/api-scope-by-routes.ddd

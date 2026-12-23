@@ -336,9 +336,8 @@ function checkStateMaskTypes(members: readonly AstNode[], accept: ValidationAcce
 }
 
 // `on(e: Event) [by <expr>] { … }` reactor discipline
-// (workflow-and-applier.md).  Each inbound event routes to exactly one reactor,
-// so two `on(...)` members for the same event type are almost certainly a
-// mistake.  Until the `by` correlation clause is type-checked against the
+// (workflow-and-applier.md).  Two `on(...)` members for one event type both run
+// for each such event, so they are almost certainly a mistake.  Until the `by` correlation clause is type-checked against the
 // workflow's correlation field (a later slice), this is a warning rather than
 // an error — intentional alternates distinguished only by `by` are still
 // allowed.  Mirrors the applier "one applier per event type" rule above.

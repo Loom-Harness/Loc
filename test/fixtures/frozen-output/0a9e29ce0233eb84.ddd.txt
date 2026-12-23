@@ -4,7 +4,7 @@ system RealtimeSvelteShop {
   context Fulfillment has handlers {
     aggregate Order { customerId: string  status: string  total: int }
 
-    event OrderPlaced { order: Order id, at: datetime }
+    published event OrderPlaced { order: Order id, at: datetime }
 
     channel Lifecycle {
       carries: OrderPlaced
@@ -17,8 +17,7 @@ system RealtimeSvelteShop {
   ui WebApp {
     framework: svelte
     api Fulfillment: FulfillmentApi
-    channel Live: Fulfillment.Lifecycle
-    on Live.OrderPlaced(e) { toast("Order " + e.order + " placed") refetch(Order) }
+    on Fulfillment.OrderPlaced(e) { toast("Order " + e.order + " placed") refetch(Order) }
     page Home { route: "/" body: Heading { "hi" } }
   }
   storage loomDb { type: postgres }
@@ -36,4 +35,8 @@ system RealtimeSvelteShop {
     ui: WebApp { Fulfillment: backend }
     port: 3001
   }
+}
+
+language Domain {
+  term Order { plural: Orders }
 }

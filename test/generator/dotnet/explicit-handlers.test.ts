@@ -49,6 +49,8 @@ system Shop {
   resource st { for: Ordering, kind: state, use: pg }
   deployable api { platform: dotnet, contexts: [Ordering], dataSources: [st], serves: SalesApi, port: 5001 }
 }
+
+language Domain { term Order { plural: Orders } }
 `;
 
 describe(".NET — extern commandHandler / queryHandler", () => {
@@ -111,6 +113,8 @@ system Shop {
   resource st { for: Ordering, kind: state, use: pg }
   deployable api { platform: dotnet, contexts: [Ordering], dataSources: [st], serves: SalesApi, port: 5001 }
 }
+
+language Domain { term Order { plural: Orders } }
 `;
 
 describe("dotnet — scaffolded handlers consume command/query record params", () => {
@@ -166,6 +170,8 @@ system S {
   resource s { for: Orders, kind: state, use: pg }
   deployable d { platform: dotnet, contexts: [Orders], dataSources: [s], serves: A, port: 5001 }
 }
+
+language Domain { term Order { plural: Orders } }
 `;
 describe("dotnet — paged-run queryHandler over run(criterion)", () => {
   it("the controller action exposes [FromQuery] page/pageSize/sort/dir and dispatches the Query", async () => {
@@ -209,6 +215,8 @@ system S {
     ${auth ? "auth: required" : ""}
   }
 }
+
+language Domain { term Order { plural: Orders } }
 `;
 describe("dotnet — routed read controller imports what its projection names", () => {
   it("a provenanced field's Provenanced<T> brings in Domain.Common", async () => {

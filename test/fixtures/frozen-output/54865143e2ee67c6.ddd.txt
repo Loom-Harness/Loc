@@ -22,3 +22,7 @@ system S {
     port: 4000
   }
 }
+
+language Domain {
+  term Doc { plural: Docs }
+}

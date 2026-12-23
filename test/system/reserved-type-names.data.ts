@@ -38,6 +38,9 @@ export const ADMITTED: Readonly<Record<BoundTarget, readonly string[]>> = {
     // under an alias beside a domain type of the same name.
     "IsolationLevel",
     "DatabaseName",
+    // The answer door (`platform/wire.ts`) binds no model name.
+    "JSONParsed",
+    "TypedResponse",
     "SpanKind",
     "ATTR_SERVICE_NAME",
     "AdapterNotImplementedError",

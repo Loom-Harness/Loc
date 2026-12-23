@@ -91,3 +91,8 @@ system ByIdDenyHandlers {
     auth: required
   }
 }
+
+language Domain {
+  term Secret { plural: Secrets }
+  term Note { plural: Notes }
+}

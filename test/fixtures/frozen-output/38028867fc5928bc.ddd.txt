@@ -72,7 +72,7 @@ system AcmeVue {
 
             enum OrderStatus { Draft, Confirmed, Shipped, Cancelled }
 
-            event OrderConfirmed { order: Order id, at: datetime }
+            published event OrderConfirmed { order: Order id, at: datetime }
 
             // A broadcast channel so the Vue frontend can wire a live
             // `on Live.OrderConfirmed` toast (channels.md Part I) — the
@@ -303,8 +303,7 @@ system AcmeVue {
         // A live channel notification (channels.md Part I) — the Vue
         // frontend emits src/api/realtime.ts, a renderless
         // RealtimeHandlers.vue, and the toast host in App.vue.
-        channel Live: Orders.OrderEvents
-        on Live.OrderConfirmed(e) { toast("Order " + e.order + " confirmed") }
+        on Orders.OrderConfirmed(e) { toast("Order " + e.order + " confirmed") }
 
         // A reusable user component (covers ComponentIR emission on the
         // Vue backend) + a page that invokes it, so the LOOM_VUE_BUILD
@@ -453,4 +452,13 @@ testCase TC-002 verifies US-001 {
 testCase TC-003 verifies AC-003 {
     title: "Create a product and look it up by SKU"
     covers [ Catalog.Products.Product ]
+}
+
+language Domain {
+  term Product { plural: Products }
+  term Order { plural: Orders }
+  term OrderLine { plural: OrderLines }
+  term RevenueSnapshot { plural: RevenueSnapshots }
+  term placeOrder { plural: placeOrders }
+  term Customer { plural: Customers }
 }

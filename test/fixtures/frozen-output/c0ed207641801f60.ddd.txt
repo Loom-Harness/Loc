@@ -6,7 +6,7 @@ system Reaping {
       event SweepTick { sweep: Sweep id, at: datetime }
       event SweepRan  { sweep: Sweep id, at: datetime }
       event HealthTick { at: datetime }
-      channel Ticks { carries: SweepTick }
+      channel Ticks { carries: SweepTick  retention: ephemeral }
       workflow SweepRun persistedAs: eventLog {
         sweep: Sweep id
         firedAt: datetime
@@ -21,4 +21,9 @@ system Reaping {
   deployable d { platform: java, contexts: [Orders], dataSources: [opsState], serves: A, port: 4000 }
   timerSource sweep   { for: SweepTick, cron: "*/5 * * * *" }
   timerSource healthz { for: HealthTick, every: 15s }
+}
+
+language Domain {
+  term Sweep { plural: Sweeps }
+  term SweepRun { plural: SweepRuns }
 }

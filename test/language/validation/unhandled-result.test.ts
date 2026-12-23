@@ -47,6 +47,12 @@ describe("loom.unhandled-result", () => {
     expect(await codes("", wf)).toEqual([CODE]);
   });
 
+  it("refuses a domain-service call statement", async () => {
+    const svc = `domainService Pricing { operation probe(x: int): int or InsufficientCredit { return x } }
+    workflow Pay { create(x: int) { Pricing.probe(x) } }`;
+    expect(await codes("", svc)).toEqual([CODE]);
+  });
+
   it.each([
     [
       "a result matched into an answer",

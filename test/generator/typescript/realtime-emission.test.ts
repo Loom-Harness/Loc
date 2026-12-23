@@ -43,10 +43,11 @@ describe("realtime SSE wire — Hono (delivery: broadcast)", () => {
     const files = await generate("test/fixtures/dispatch-sample.ddd");
     const idx = files.get("host/app.ts") ?? "";
     expect(idx).toContain('import {\n  realtimeRoutes,\n  realtimeTee,\n} from "./realtime";');
-    // The fixture's reactors are listeners, durable on node: the outbox wraps
-    // the tee, and the relay re-enters through it.
+    // Only the ephemeral channel carries the fixture's events, so its
+    // reactors are at most once: the tee wraps the in-process dispatcher, with
+    // no outbox around it.
     expect(idx).toContain(
-      "events: DomainEventDispatcher = createOutboxDispatcher(db, realtimeTee(createInProcessDispatcher(db, { isolateReactorFailures: true }))),",
+      "events: DomainEventDispatcher = realtimeTee(createInProcessDispatcher(db, { isolateReactorFailures: true, raise: (self) => realtimeTee(self) })),",
     );
     expect(idx).toContain('app.route("/api/realtime", realtimeRoutes());');
   });
@@ -54,7 +55,7 @@ describe("realtime SSE wire — Hono (delivery: broadcast)", () => {
   it("a durable broadcast channel composes outbox → tee → in-process (relay included)", async () => {
     const files = await generate("test/fixtures/outbox-sample.ddd");
     expect(files.get("host/app.ts") ?? "").toContain(
-      "events: DomainEventDispatcher = createOutboxDispatcher(db, realtimeTee(createInProcessDispatcher(db, { isolateReactorFailures: true }))),",
+      "events: DomainEventDispatcher = createOutboxDispatcher(db, realtimeTee(createInProcessDispatcher(db, { isolateReactorFailures: true, raise: (self) => createOutboxDispatcher(db, realtimeTee(self)) }))),",
     );
     // The relay's inner dispatcher rides through the tee too, so relayed
     // (durable) events also reach connected SSE subscribers.
@@ -63,7 +64,7 @@ describe("realtime SSE wire — Hono (delivery: broadcast)", () => {
     // Absence: nothing on this boot reads a shared dispatcher instance.
     expect(boot).not.toContain("const inProcessEvents");
     expect(boot).toContain(
-      "const stopOutboxRelay = startOutboxRelay(db, (handle) => realtimeTee(createInProcessDispatcher(handle)));",
+      "const stopOutboxRelay = startOutboxRelay(db, (handle) => realtimeTee(createInProcessDispatcher(handle, { raise: raisedOn(handle) })));",
     );
   });
 
@@ -89,7 +90,7 @@ system TenantRealtime {
     aggregate Plan has crud { code: string }
     aggregate Organization has crud { name: string }
 
-    event OrderPlaced is tenantOwned { order: Order id, at: datetime }
+    published event OrderPlaced is tenantOwned { order: Order id, at: datetime }
     event PlanPublished { plan: Plan id, at: datetime }
 
     channel Lifecycle {
@@ -113,6 +114,8 @@ system TenantRealtime {
     tenant: user.tenantId
   }
 }
+
+language Domain { term Order { plural: Orders } term Plan { plural: Plans } term Organization { plural: Organizations } }
 `;
 
 describe("realtime rooms — Hono (tenant-scoped delivery)", () => {
@@ -179,7 +182,7 @@ system RealtimeShop {
       operation markTracked() { status := "Tracked" }
     }
 
-    event OrderPlaced is tenantOwned { order: Order id, at: datetime }
+    published event OrderPlaced is tenantOwned { order: Order id, at: datetime }
     event ShipmentRequested is tenantOwned { shipment: Shipment id, order: Order id, at: datetime }
 
     channel Lifecycle {
@@ -223,6 +226,8 @@ system RealtimeShop {
     port: 3001
   }
 }
+
+language Domain { term Order { plural: Orders } term Shipment { plural: Shipments } term OrderFulfillment { plural: OrderFulfillments } }
 `;
 
 describe("realtime SSE client — React", () => {
@@ -264,8 +269,7 @@ describe("realtime SSE client — React", () => {
 const HANDLERS_UI = `
   ui WebApp {
     api Fulfillment: FulfillmentApi
-    channel Orders: Fulfillment.Lifecycle
-    on Orders.OrderPlaced(e) { toast("Order " + e.order + " placed") }
+    on Fulfillment.OrderPlaced(e) { toast("Order " + e.order + " placed") }
     page Home { route: "/" body: Heading { "hi" } }
   }`;
 
@@ -305,8 +309,8 @@ describe("realtime live-event handlers — React (`on <channel>.<Event>`)", () =
     // Same `["orders"]` key `useCreateOrder`/`useDeleteOrder` invalidate on
     // success — a realtime event refetches through the identical cache entry.
     const refetchUi = HANDLERS_UI.replace(
-      'on Orders.OrderPlaced(e) { toast("Order " + e.order + " placed") }',
-      'on Orders.OrderPlaced(e) { toast("Order " + e.order + " placed") refetch(Order) }',
+      'on Fulfillment.OrderPlaced(e) { toast("Order " + e.order + " placed") }',
+      'on Fulfillment.OrderPlaced(e) { toast("Order " + e.order + " placed") refetch(Order) }',
     );
     const system = REALTIME_SYSTEM.replace(
       / {2}ui WebApp \{[\s\S]*?\n {2}\}/,
@@ -347,7 +351,9 @@ system Clin {
   resource state { for: Clinic, kind: state, use: primary }
   deployable d { platform: node  contexts: [Clinic]  dataSources: [state]  port: 4000  auth: required   serves: none
 }
-}`;
+}
+language Domain { term Visit { plural: Visits } }
+`;
 
   it("drops sensitive and masked fields from every frame", async () => {
     const files = await generateBackendFromSource(source, "node");

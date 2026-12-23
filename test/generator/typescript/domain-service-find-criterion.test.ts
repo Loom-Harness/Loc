@@ -5,6 +5,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/index.js";
+import { withPlurals } from "../../_helpers/plurals.js";
 
 const SRC = `
 system D {
@@ -23,7 +24,7 @@ system D {
 
 describe("typescript — Repo.find(<Criterion>) in a domain-service expression", () => {
   it("parenthesises the first-row read so a comparison applies to it", async () => {
-    const files = await generateSystemFiles(SRC);
+    const files = await generateSystemFiles(withPlurals(SRC));
     const services = [...files].find(([k]) => k.endsWith("n/accounts/services.ts"))?.[1] ?? "";
     expect(services).toContain(
       "return ((await accounts.runFindAllByByHolder(holder))[0] ?? null) === null;",

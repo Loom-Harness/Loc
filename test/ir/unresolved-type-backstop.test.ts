@@ -29,7 +29,9 @@ const SRC = `system S {
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable d { platform: node contexts: [C] dataSources: [st] serves: A port: 3000 }
-}`;
+}
+language Domain { term Order { plural: Orders } }
+`;
 
 describe("an unresolved type never reaches codegen", () => {
   it("lowering records each read of an expression the pass left unresolved", async () => {

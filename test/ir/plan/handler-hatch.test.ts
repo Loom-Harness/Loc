@@ -10,6 +10,7 @@ import { type HatchHost, handlerHatch } from "../../../src/ir/plan/index.js";
 import type { DeployableIR, SystemIR } from "../../../src/ir/types/loom-ir.js";
 import { validateLoomModel } from "../../../src/ir/validate/validate.js";
 import { parseString } from "../../_helpers/parse.js";
+import { withPlurals } from "../../_helpers/plurals.js";
 
 const SRC = `
 system S {
@@ -35,7 +36,7 @@ system S {
 }`;
 
 async function load() {
-  const { model } = await parseString(SRC, { validate: false });
+  const { model } = await parseString(withPlurals(SRC), { validate: false });
   const ctx = enrichLoomModel(lowerModel(model)).systems[0]!.subdomains[0]!.contexts[0]!;
   const cmd = (n: string) => ctx.commandHandlers.find((h) => h.name === n)!;
   const qry = (n: string) => (ctx.queryHandlers ?? []).find((h) => h.name === n)!;
@@ -154,7 +155,7 @@ system S {
   deployable api { platform: ${platform}, contexts: [C], dataSources: [st], port: 3000, serves: none }
 }`;
   const frozen = async (platform: string) => {
-    const { model } = await parseString(gated(platform), { validate: false });
+    const { model } = await parseString(withPlurals(gated(platform)), { validate: false });
     return validateLoomModel(enrichLoomModel(lowerModel(model)))
       .filter((d) => d.code === "loom.target-frozen-unsupported")
       .map((d) => d.source);

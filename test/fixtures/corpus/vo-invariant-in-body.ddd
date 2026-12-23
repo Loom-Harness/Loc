@@ -105,3 +105,8 @@ system VoInBody {
     expect(api.bump.run({ orderId: o.id, n: 3 })).toThrow(404)
   }
 }
+
+language Domain {
+  term Order { plural: Orders }
+  term bump { plural: bumps }
+}

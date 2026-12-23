@@ -201,7 +201,6 @@
   "test/language/validation/validation.test.ts#cf584b7379 :: nobody-knows": 3,
   "test/language/validation/validation.test.ts#cf584b7379 :: unknown{unresolved-name}": 3,
   "test/language/validation/validation.test.ts#d0da070ad3 :: ir-differs": 2,
-  "test/language/validation/validation.test.ts#d3f42cf5a1 :: ir-differs": 1,
   "test/language/validation/validation.test.ts#e0816a204a :: nobody-knows": 2,
   "test/language/validation/validation.test.ts#e0816a204a :: unknown{unresolved-name}": 2,
   "test/language/validation/validation.test.ts#f5c046a5d1 :: nobody-knows": 3,

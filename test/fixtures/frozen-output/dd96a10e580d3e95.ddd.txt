@@ -18,3 +18,7 @@
       deployable web { platform: web design: vuetify, targets: api, ui: WebApp { Sales: api }, port: 3001 }
     }
   
+
+language Domain {
+  term Customer { plural: Customers }
+}

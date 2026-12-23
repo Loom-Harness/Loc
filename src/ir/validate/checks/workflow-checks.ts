@@ -15,6 +15,7 @@ import {
   constructionBlockingInvariants,
   createInputFields,
   isConstructible,
+  isRequiredCreateInput,
   omittableCreateInputs,
 } from "../../enrich/wire-projection.js";
 import { hasStateRow, isWorkflowSelfType, refsRead } from "../../plan/index.js";
@@ -501,7 +502,26 @@ export function validateHandlerCollectionLets(
   diags: LoomDiagnostic[],
 ): void {
   const handlers = [...(ctx.commandHandlers ?? []), ...(ctx.queryHandlers ?? [])];
+  const retrievals = new Set(ctx.retrievals.map((r) => r.name));
   for (const h of handlers) {
+    // `all(<Ref>)` whose reference is no criterion lowers to a run of a
+    // retrieval of that name; an undeclared one has no repository method.
+    for (const top of h.statements) {
+      walkWorkflowStmtsDeep(top, (st) => {
+        if (st.kind !== "repo-run" || st.synthCriterion) return;
+        if (retrievals.has(st.retrievalName)) return;
+        diags.push({
+          severity: "error",
+          code: "loom.workflow-run-unknown-retrieval",
+          message: diagMessage("loom.workflow-run-unknown-retrieval#handler", {
+            handler: h.name,
+            aggName: st.aggName,
+            retrievalName: retrievalBaseName(st.retrievalName, st),
+          }),
+          source: `${ctx.name}/${h.name}`,
+        });
+      });
+    }
     const pagedRun = h.returnType && pagedReturn(h.returnType) ? pagedRunStmt(h) : undefined;
     for (const top of h.statements) {
       walkWorkflowStmtsDeep(top, (st) => {
@@ -518,6 +538,138 @@ export function validateHandlerCollectionLets(
           }),
           source: `${ctx.name}/${h.name}`,
         });
+      });
+    }
+  }
+}
+
+/** What `Agg.create(…)` takes: the create-input fields, or, on an event-sourced
+ *  aggregate, the create action's params (its factory runs that action). */
+function createCallInput(agg: AggregateIR): {
+  inputFields: string[];
+  omittable: ReadonlySet<string>;
+} {
+  if (agg.persistedAs !== "eventLog") {
+    return {
+      inputFields: createInputFields(agg).map((f) => f.name),
+      omittable: omittableCreateInputs(agg),
+    };
+  }
+  const params = agg.creates?.[0]?.params ?? [];
+  return {
+    inputFields: params.map((p) => p.name),
+    omittable: new Set(params.filter((p) => !isRequiredCreateInput(p)).map((p) => p.name)),
+  };
+}
+
+/** The contract a `let x = Agg.create(…)` owes, wherever it sits — a workflow
+ *  body or a command / query handler: the aggregate has a factory, every
+ *  required create input is supplied and, in a workflow body, no other field is
+ *  passed. */
+function checkCreateCallContract(
+  ctx: BoundedContextIR,
+  st: Extract<WorkflowStmtIR, { kind: "factory-let" }>,
+  agg: AggregateIR,
+  where: {
+    owner: { name: string; origin?: import("../../types/origin.js").OriginRef };
+    ownerKind: "workflow" | "handler";
+  },
+  diags: LoomDiagnostic[],
+): void {
+  const wf = where.owner;
+  // A workflow `Agg.create(…)` invokes the canonical create,
+  // which is parameterized by the aggregate's *create-input* fields
+  // — `forCreateInput` drops the server-populated roles
+  // (`managed`/`token`/`internal`) and the required subset further
+  // drops fields the client may omit (optional, `= default`, bare
+  // `bool`).  Validate against that contract, the same set the
+  // backends' create-call emitters consume, rather than the raw
+  // field list: a `managed` timestamp is neither required here nor a
+  // legal argument (passing one would fail the backend create-call).
+  // The aggregate may have no `create` AT ALL.  An invariant that reaches
+  // outside the create input makes it non-constructible (`isConstructible`),
+  // and every backend then CORRECTLY emits no `static create(...)` — while
+  // this workflow's emitter goes on emitting `Agg.create(…)` against it
+  // (`http/workflows.ts(46,23): TS2551: Property 'create' does not exist on
+  // type 'typeof Order'. Did you mean '_create'?`).  Checked before the
+  // field contract: when there is no factory, arguing about its arguments
+  // is noise.
+  if (!isConstructible(agg)) {
+    const blocking = constructionBlockingInvariants(agg);
+    diags.push({
+      severity: "error",
+      code: "loom.create-call-not-constructible",
+      message: diagMessage("loom.create-call-not-constructible", {
+        agg: agg.name,
+        blocking:
+          blocking.length > 0
+            ? `  Its invariant${blocking.length === 1 ? "" : "s"} ${blocking
+                .map((x) => `\`${x}\``)
+                .join(", ")} reach${blocking.length === 1 ? "es" : ""} outside the create input.`
+            : "",
+      }),
+      source: `${ctx.name}/${wf.name}`,
+      origin: wf.origin,
+    });
+    return;
+  }
+  const { inputFields, omittable } = createCallInput(agg);
+  const required = inputFields.filter((n) => !omittable.has(n));
+  const provided = new Set(st.fields.map((f) => f.name));
+  for (const r of required) {
+    if (!provided.has(r)) {
+      diags.push({
+        severity: "error",
+        code: "loom.workflow-create-missing-field",
+        message:
+          where.ownerKind === "workflow"
+            ? diagMessage("loom.workflow-create-missing-field", {
+                name: wf.name,
+                aggName: st.aggName,
+                r,
+              })
+            : diagMessage("loom.workflow-create-missing-field#handler", {
+                name: wf.name,
+                aggName: st.aggName,
+                r,
+              }),
+        source: `${ctx.name}/${wf.name}`,
+        origin: wf.origin,
+      });
+    }
+  }
+  // A `has handlers` macro body passes every member of its command record,
+  // which the factory call drops; only a workflow body is held to the set.
+  if (where.ownerKind !== "workflow") return;
+  const allowed = new Set(inputFields);
+  for (const p of provided) {
+    if (!allowed.has(p)) {
+      diags.push({
+        severity: "error",
+        code: "loom.workflow-create-unknown-field",
+        message: diagMessage("loom.workflow-create-unknown-field", {
+          name: wf.name,
+          aggName: st.aggName,
+          p,
+          suggestion: nearestName(p, allowed),
+        }),
+        source: `${ctx.name}/${wf.name}`,
+        origin: wf.origin,
+      });
+    }
+  }
+}
+
+/** {@link checkCreateCallContract} over the command / query handler bodies, at
+ *  any depth. */
+export function validateHandlerCreateCalls(ctx: BoundedContextIR, diags: LoomDiagnostic[]): void {
+  const aggsByName = new Map(ctx.aggregates.map((a) => [a.name, a] as const));
+  for (const h of [...(ctx.commandHandlers ?? []), ...(ctx.queryHandlers ?? [])]) {
+    for (const top of h.statements) {
+      walkWorkflowStmtsDeep(top, (st) => {
+        if (st.kind !== "factory-let") return;
+        const agg = aggsByName.get(st.aggName);
+        if (agg) checkCreateCallContract(ctx, st, agg, { owner: h, ownerKind: "handler" }, diags);
       });
     }
   }
@@ -1482,78 +1634,7 @@ function validateWorkflowStatements(
       });
       return false;
     }
-    // A workflow `Agg.create(…)` invokes the canonical create,
-    // which is parameterized by the aggregate's *create-input* fields
-    // — `forCreateInput` drops the server-populated roles
-    // (`managed`/`token`/`internal`) and the required subset further
-    // drops fields the client may omit (optional, `= default`, bare
-    // `bool`).  Validate against that contract, the same set the
-    // backends' create-call emitters consume, rather than the raw
-    // field list: a `managed` timestamp is neither required here nor a
-    // legal argument (passing one would fail the backend create-call).
-    // The aggregate may have no `create` AT ALL.  An invariant that reaches
-    // outside the create input makes it non-constructible (`isConstructible`),
-    // and every backend then CORRECTLY emits no `static create(...)` — while
-    // this workflow's emitter goes on emitting `Agg.create(…)` against it
-    // (`http/workflows.ts(46,23): TS2551: Property 'create' does not exist on
-    // type 'typeof Order'. Did you mean '_create'?`).  Checked before the
-    // field contract: when there is no factory, arguing about its arguments
-    // is noise.
-    if (!isConstructible(agg)) {
-      const blocking = constructionBlockingInvariants(agg);
-      diags.push({
-        severity: "error",
-        code: "loom.create-call-not-constructible",
-        message: diagMessage("loom.create-call-not-constructible", {
-          agg: agg.name,
-          blocking:
-            blocking.length > 0
-              ? `  Its invariant${blocking.length === 1 ? "" : "s"} ${blocking
-                  .map((x) => `\`${x}\``)
-                  .join(", ")} reach${blocking.length === 1 ? "es" : ""} outside the create input.`
-              : "",
-        }),
-        source: `${ctx.name}/${wf.name}`,
-        origin: wf.origin,
-      });
-      return true;
-    }
-    const omittable = omittableCreateInputs(agg);
-    const inputFields = createInputFields(agg).map((f) => f.name);
-    const required = inputFields.filter((n) => !omittable.has(n));
-    const provided = new Set(st.fields.map((f) => f.name));
-    for (const r of required) {
-      if (!provided.has(r)) {
-        diags.push({
-          severity: "error",
-          code: "loom.workflow-create-missing-field",
-          message: diagMessage("loom.workflow-create-missing-field", {
-            name: wf.name,
-            aggName: st.aggName,
-            r,
-          }),
-          source: `${ctx.name}/${wf.name}`,
-          origin: wf.origin,
-        });
-      }
-    }
-    const allowed = new Set(inputFields);
-    for (const p of provided) {
-      if (!allowed.has(p)) {
-        diags.push({
-          severity: "error",
-          code: "loom.workflow-create-unknown-field",
-          message: diagMessage("loom.workflow-create-unknown-field", {
-            name: wf.name,
-            aggName: st.aggName,
-            p,
-            suggestion: nearestName(p, allowed),
-          }),
-          source: `${ctx.name}/${wf.name}`,
-          origin: wf.origin,
-        });
-      }
-    }
+    checkCreateCallContract(ctx, st, agg, { owner: wf, ownerKind: "workflow" }, diags);
     return true;
   };
   /** The criterion a `Repo.find(<Criterion>)` read names — an `if let`

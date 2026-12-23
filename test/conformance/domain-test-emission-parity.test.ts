@@ -23,6 +23,7 @@
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../_helpers/generate.js";
+import { withPlurals } from "../_helpers/plurals.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 /** A single aggregate carrying two domain `test` blocks (an invariant-rejection
@@ -119,7 +120,7 @@ function mentions(content: string, phrase: string): boolean {
 describe('domain `test "…"` blocks — cross-backend emission parity', () => {
   for (const { platform, file, shape } of CASES) {
     it(`${platform}: emits a domain-test artefact (${shape})`, async () => {
-      const files = await generateSystemFiles(system(platform));
+      const files = await generateSystemFiles(withPlurals(system(platform)));
       const matches = [...files.entries()].filter(([k]) => file.test(k));
 
       // F2: exactly one test artefact for the test-bearing aggregate — not zero

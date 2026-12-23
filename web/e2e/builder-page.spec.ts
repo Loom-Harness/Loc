@@ -29,14 +29,25 @@ async function dragOnto(page: Page, source: Locator, target: Locator, yFrac = 0.
   // is exactly how this bit.
   await source.scrollIntoViewIfNeeded();
   await target.scrollIntoViewIfNeeded();
-  const s = (await source.boundingBox())!;
-  const t = (await target.boundingBox())!;
-  const tx = t.x + t.width / 2;
-  const ty = t.y + t.height * yFrac;
-  await page.mouse.move(s.x + s.width / 2, s.y + s.height / 2);
+  // While Generate runs, its wider pipeline segment wraps the header onto a
+  // second line; when it finishes the header shrinks and everything below moves
+  // up.  A drag across that moment grabs whatever has moved under the pointer,
+  // or drops near a container's edge, which the canvas files under the
+  // container's parent.  So start once Generate shows its result, and move to an
+  // endpoint's current box, again if it still moved while the pointer travelled.
+  await expect(page.getByTestId("pipeline-count-generate")).toBeVisible();
+  const moveOnto = (loc: Locator, frac: number, steps: number): Promise<void> =>
+    expect(async () => {
+      const aim = (await loc.boundingBox())!;
+      const x = aim.x + aim.width / 2;
+      const y = aim.y + aim.height * frac;
+      await page.mouse.move(x, y, { steps });
+      await page.mouse.move(x, y + 2, { steps: 4 });
+      expect(await loc.boundingBox(), "the drag endpoint moved under the pointer").toEqual(aim);
+    }).toPass();
+  await moveOnto(source, 0.5, 1);
   await page.mouse.down();
-  await page.mouse.move(tx, ty, { steps: 12 });
-  await page.mouse.move(tx, ty + 2, { steps: 4 });
+  await moveOnto(target, yFrac, 12);
   await page.mouse.up();
 }
 

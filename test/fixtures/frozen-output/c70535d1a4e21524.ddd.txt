@@ -148,3 +148,7 @@ system HandlerAggregateOps {
     expect(api.ordering.fetch(o)).toThrow(404)
   }
 }
+
+language Domain {
+  term Order { plural: Orders }
+}

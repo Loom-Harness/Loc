@@ -147,3 +147,8 @@ system DecimalExact {
     expect(after.partsWeight).toBe(0.3)
   }
 }
+
+language Domain {
+  term Sample { plural: Samples }
+  term Part { plural: Parts }
+}

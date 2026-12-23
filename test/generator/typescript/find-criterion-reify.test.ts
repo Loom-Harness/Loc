@@ -10,6 +10,7 @@
 import { describe, expect, it } from "vitest";
 import { generateBackendFiles } from "../../_helpers/generate.js";
 import { nodeFile } from "../../_helpers/node-layout.js";
+import { withPlurals } from "../../_helpers/plurals.js";
 
 const SRC = `
   context Sales {
@@ -34,7 +35,7 @@ const SRC = `
 describe("typescript generator — reified criteria (repository reads)", () => {
   it("a single-criterion read calls the reified predicate fn", async () => {
     const repo = nodeFile(
-      await generateBackendFiles(SRC, "node"),
+      await generateBackendFiles(withPlurals(SRC), "node"),
       "db/repositories/customer-repository.ts",
     )!;
 
@@ -57,7 +58,7 @@ describe("typescript generator — reified criteria (repository reads)", () => {
 
   it("a criterion shared by a read and a retrieval emits exactly one fn", async () => {
     const repo = nodeFile(
-      await generateBackendFiles(SRC, "node"),
+      await generateBackendFiles(withPlurals(SRC), "node"),
       "db/repositories/customer-repository.ts",
     )!;
     // `InRegion` is read by `GetInRegion` and retrieval `ByRegion` — one fn.

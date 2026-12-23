@@ -27,3 +27,7 @@ system Fixture {
     serves: FixtureApi
   }
 }
+
+language Domain {
+  term Customer { plural: Customers }
+}

@@ -43,6 +43,8 @@ const SRC = `system AcmeStamp {
     port: 8081
   }
 }
+
+language Domain { term Order { plural: Orders } }
 `;
 
 // A `currentUser` stamp — requires auth (a request-scoped principal).
@@ -69,6 +71,8 @@ const PRINCIPAL_SRC = `system PrincipalStamp {
     auth: required
   }
 }
+
+language Domain { term Order { plural: Orders } }
 `;
 
 // A CLAIM-valued principal stamp (`tenantId := currentUser.tenantId`) — the
@@ -99,6 +103,8 @@ const CLAIM_SRC = `system TenantStamp {
     auth: required
   }
 }
+
+language Domain { term Account { plural: Accounts } }
 `;
 
 // Two aggregates with DIFFERENT stamp sets in one deployable: a context-wide
@@ -132,6 +138,8 @@ const MIXED_SRC = `system MixedStamp {
     auth: required
   }
 }
+
+language Domain { term Ticket { plural: Tickets } term Note { plural: Notes } }
 `;
 
 async function build(src: string): Promise<Map<string, string>> {
@@ -175,12 +183,12 @@ describe("Hono (node) generator — lifecycle stamps", () => {
     );
     // Insert branch: the seeded row (version: 1) is wrapped by stampInsert.
     expect(repo).toMatch(
-      /\.values\(stampInsertOrder\(\{ id: aggregate\.id as string,[\s\S]*?rowVersion: 1 \}\)\)/,
+      /\.values\(aggregate\._applyInsertStamps\(stampInsertOrder\(\{ id: aggregate\.id as string,[\s\S]*?rowVersion: 1 \}\)\)/,
     );
     // Update branch: the version-bumped row (version: expected + 1) is wrapped
     // by stampUpdate, and the write is guarded on the expected version.
     expect(repo).toMatch(
-      /\.set\(stampUpdateOrder\(\{ id: aggregate\.id as string,[\s\S]*?rowVersion: expected \+ 1 \}\)\)/,
+      /\.set\(aggregate\._applyUpdateStamps\(stampUpdateOrder\(\{ id: aggregate\.id as string,[\s\S]*?rowVersion: expected \+ 1 \}\)\)/,
     );
     expect(repo).toContain("eq(schema.orders.rowVersion, expected)");
   });
@@ -284,7 +292,9 @@ describe("Hono (node) generator — lifecycle stamps", () => {
         serves: A
         port: 8081
       }
-    }`;
+    }
+language Domain { term Order { plural: Orders } }
+`;
     const loom = await buildLoomModel(es);
     const errors = validateLoomModel(loom).filter(
       (d) => d.code === "loom.stamp-on-event-sourced-invalid",

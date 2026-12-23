@@ -162,4 +162,8 @@ system AuditingSystem {
     expect(empty.total).toBe(0)
   }
 }
+language Domain {
+  term Order { plural: Orders }
+  term Shipment { plural: Shipments }
+}
 // loom-test-source: test/fixtures/corpus/audited.ddd

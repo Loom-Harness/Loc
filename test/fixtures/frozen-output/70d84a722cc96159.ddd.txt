@@ -138,4 +138,12 @@ system MatchOpResult {
     expect(api.accounts.getById(a)).toThrow(404)
   }
 }
+language Domain {
+  term Account { plural: Accounts }
+  term Note { plural: Notes }
+  term Receipt { plural: Receipts }
+  term Pay { plural: Pays }
+  term PayWithReceipt { plural: PayWithReceipts }
+  term TryPay { plural: TryPays }
+}
 // loom-test-source: test/fixtures/corpus/match-op-result.ddd

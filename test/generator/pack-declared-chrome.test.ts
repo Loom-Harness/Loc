@@ -349,6 +349,8 @@ const SYSTEM = (design: string, heading: string) => `
     }
     deployable web { platform: web targets: api ui: Web { Sales: api } design: ${design} port: 3100 }
   }
+
+language Domain { term Order { plural: Orders } }
 `;
 
 /** The one emitted frontend's file at `<deployable>/<suffix>`. */
@@ -410,6 +412,8 @@ describe("pack-declared chrome — catalogs and emission", () => {
     }
     deployable web { platform: web targets: api ui: Web { Sales: api } design: ${design} port: 3100 }
   }
+
+language Domain { term Order { plural: Orders } }
 `;
 
   for (const [framework, design, family, suffix, importLine] of [

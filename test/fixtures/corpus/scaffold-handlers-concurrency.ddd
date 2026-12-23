@@ -84,3 +84,7 @@ system ScaffoldHandlersConcurrency {
     expect(api.notes.all().total).toBe(0)
   }
 }
+
+language Domain {
+  term Note { plural: Notes }
+}

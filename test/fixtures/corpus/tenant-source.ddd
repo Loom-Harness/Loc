@@ -20,6 +20,15 @@ system TenantSource {
 
       aggregate Note is tenantOwned has crud {
         text: string
+        observe onCreate { emit NoteTouched { note: id } }
+      }
+      event NoteTouched is tenantOwned { note: Note id }
+      // A folded row carries its tenant and is read through the same floor as
+      // the rows it was folded from.
+      projection NoteTouches keyed by note {
+        note: Note id
+        times: int
+        on(e: NoteTouched) { times := times + 1 }
       }
 
       policy MemberProfileReader(): bool = currentUser.email != null
@@ -72,4 +81,27 @@ system TenantSource {
     in { org: globex }
     expect(api.notes.getById(n)).toThrow(404)
   }
+
+  test e2e "a folded row is read in the org the header names" against d {
+    as { id: "ann", tenantId: "none" }
+    in { org: acme }
+    let n = api.notes.create({ text: "folded" })
+    expect(api.noteTouches.byKey(n).times).toBe(1)
+    as { id: "gil", tenantId: "none" }
+    in { org: globex }
+    expect(api.noteTouches.list().length).toBe(0)
+    expect(api.noteTouches.byKey(n)).toThrow(404)
+  }
+}
+
+language Domain {
+  term Org { plural: Orgs }
+  term Note { plural: Notes }
+  term Member { plural: Members }
+  term MemberErasure { plural: MemberErasures }
+  term MemberEraseEverywhere { plural: MemberEraseEverywheres }
+}
+
+language Domain {
+  term NoteTouches { plural: NoteToucheses }
 }

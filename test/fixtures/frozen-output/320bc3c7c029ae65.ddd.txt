@@ -133,4 +133,9 @@ system WorkflowSaveOnceReturning {
     expect(api.bins.all().total).toBe(1)
   }
 }
+language Domain {
+  term Bin { plural: Bins }
+  term Receipt { plural: Receipts }
+  term drain { plural: drains }
+}
 // loom-test-source: test/fixtures/corpus/workflow-save-once-returning.ddd

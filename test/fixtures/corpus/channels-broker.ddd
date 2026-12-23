@@ -54,3 +54,7 @@ system ChannelsBrokerSys {
     expect(api.orders.all().total).toBe(2)
   }
 }
+
+language Domain {
+  term Order { plural: Orders }
+}
