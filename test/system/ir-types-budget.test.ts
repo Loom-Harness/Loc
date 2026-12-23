@@ -73,8 +73,9 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   // `ignoring` (only on the registry's derived member read); a `paren`
   // carries `can` only where a permission query `can o.op()` lowered to it; a
   // page's api call carries `paged` only on a list read that answers one page and
-  // `responseType` only on an explicit route.
-  "expr.ts": 40,
+  // `responseType` only on an explicit route, and `startsWorkflow` only on a
+  // workflow's start route named as a `WorkflowForm` operand.
+  "expr.ts": 41,
 
   // Kept: `AssociationIR.unchecked` is absent on a checked collection; the join table
   // reads it to leave the target column without a foreign key.  `UniqueKeyIR.ignoring`
