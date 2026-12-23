@@ -1492,6 +1492,12 @@ function printMigration(node: import("../generated/ast.js").Migration): string {
           : `${s.fromTable} -> ${s.to}`;
       if (s.$type === "SqlStep")
         return `sql ${s.placement ? `${s.placement} ` : ""}${JSON.stringify(s.sql)}`;
+      if (s.$type === "ProjectionFill") {
+        if (!s.source) return `${s.projection} ${s.emptyWord}`;
+        const where = s.filter ? ` where ${printExpr(s.filter)}` : "";
+        const selects = s.selects.map((x) => `${x.field} = ${printExpr(x.expr)}`).join(", ");
+        return `${s.projection} := from ${s.source.$refText} as ${s.sourceAlias}${where} select ${selects}`;
+      }
       // ColumnStep — a rename (`renamedTo`; the owner an aggregate, or an enum for
       // a value rename) or a backfill (`value`).
       return s.value !== undefined

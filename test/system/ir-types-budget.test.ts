@@ -85,7 +85,10 @@ const OPTIONAL_MEMBERS: Readonly<Record<string, number>> = {
   // context (absent at root level), the raw brand, a subscription's channel
   // (absent = implicit in-process) and projection (absent = workflow saga),
   // and the enriched overlay's sibling value objects.
-  "model.ts": 7,
+  // A projection fill step is one of `empty`, a copy (with an optional
+  // `where`), or a word the validator refuses: three members absent on the
+  // other forms.
+  "model.ts": 10,
 
   "projection.ts": 10,
 
