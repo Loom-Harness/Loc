@@ -89,7 +89,9 @@ export function sensitivePaths(
   return out;
 }
 
-/** The value object a field of type `t` holds, one or a list of them. */
+/** The value object a field of type `t` holds, one or a list of them.  A field
+ *  has no other type that holds one: the language refuses a union, a payload
+ *  record and a `paged` carrier there. */
 function heldValueObject(t: TypeIR): string | undefined {
   if (t.kind === "array") return heldValueObject(t.element);
   if (t.kind === "optional") return heldValueObject(t.inner);

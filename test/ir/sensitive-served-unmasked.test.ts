@@ -138,6 +138,56 @@ describe("loom.sensitive-served-unmasked below the top of the aggregate", () => 
   });
 });
 
+describe("the shapes a field may have, and a tagged value behind each", () => {
+  /** The errors of a model whose aggregate and event each hold `type`. */
+  const errorsOf = async (type: string) => {
+    const src = sys(`        x: ${type}`)
+      .replace(
+        "      aggregate Person",
+        `      valueObject Home { zip: string  street: string sensitive(pii) }
+      payload Card { street: string sensitive(pii) }
+      payload Shop { zip: string }
+      payload Place = Card or Shop
+      event Moved { person: Person id  x: ${type} }
+      aggregate Person`,
+      )
+      .replace(
+        "    context People",
+        `    context Maps { published valueObject Door { nr: int  code: string sensitive(pii) } }
+    context People`,
+      );
+    const { model, errors } = await parseString(src);
+    if (errors.length > 0) return errors;
+    return hits(validateLoomModel(enrichLoomModel(lowerModel(model)))).map((d) => d.source ?? "");
+  };
+
+  it.each([
+    ["Home", "x.street"],
+    ["Home[]", "x.street"],
+    ["Home?", "x.street"],
+    ["Home provenanced", "x.street"],
+    ["Maps.Door", "x.code"],
+    ["Maps.Door[]", "x.code"],
+  ])("a value object, as `%s`, is looked into", async (type, path) => {
+    expect(await errorsOf(type)).toEqual([`Payroll/People/Person.${path}`]);
+  });
+
+  // No field holds one of these, so no tagged value hides behind one.  A shape
+  // that becomes legal here needs an arm in `heldValueObject`.
+  it.each([
+    ["Card", /'Card' is a payload, a transport record/],
+    ["Card[]", /'Card' is a payload, a transport record/],
+    ["Place", /'Place' is a named union/],
+    ["Place[]", /'Place' is a named union/],
+    ["Home or Money", /An inline 'or' union is a transport shape/],
+    ["Home paged", /A generic carrier \('paged'\) is a transport shape/],
+  ])("`%s` is no type of an aggregate's or an event's field", async (type, why) => {
+    const errors = await errorsOf(type);
+    expect(errors.filter((e) => why.test(e)), errors.join("\n")).toHaveLength(2);
+    expect(errors.some((e) => e.startsWith("Payroll/"))).toBe(false);
+  });
+});
+
 describe("a command result carrying a sensitive field", () => {
   const src = (returns: string) => `
 system S {
