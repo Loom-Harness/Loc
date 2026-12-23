@@ -79,6 +79,14 @@ system PagedHistory {
     expect(api.ordering.orderTrail(other).total).toBe(1)
     let slip = api.slips.create({ label: "s", pin: "1" })
     expect(api.ordering.slipTrail(slip).total).toBe(1)
+
+    // The history route `has handlers` writes answers the same page.
+    expect(api.ordering.getOrderHistory(o).total).toBe(5)
+    expect(api.ordering.getSlipHistory(slip).items.first().action).toBe("create")
+    expect(api.ordering.getOrderById(o).code).toBe("d")
+    expect(api.ordering.getSlipById(slip).label).toBe("s")
+    expect(api.ordering.listOrders().total).toBe(2)
+    expect(api.ordering.listSlips().total).toBe(1)
     expect(api.ordering.orderTrail("00000000-0000-0000-0000-000000000000")).toThrow(404)
   }
 }
