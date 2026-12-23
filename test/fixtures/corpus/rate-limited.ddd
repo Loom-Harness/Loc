@@ -8,7 +8,7 @@ system RateLimited {
   user { id: string  role: string }
   subdomain Ops {
     context Desk has handlers {
-      aggregate Note has crud { text: string }
+      aggregate Note is optimisticallyConcurrent, has crud { text: string }
       payload Receipt { key: string }
       error Closed { reason: string }
 

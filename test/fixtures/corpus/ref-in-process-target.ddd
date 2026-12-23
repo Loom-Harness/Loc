@@ -9,14 +9,14 @@ system RefInProcessTarget {
   subdomain Shop {
     tenancy using Org
     context Directory has handlers {
-      aggregate Org { name: string }
+      aggregate Org is optimisticallyConcurrent { name: string }
       seed default raw {
         Org acme { id: "00000000-0000-4000-8000-0000000000a1", name: "Acme" }
         Org globex { id: "00000000-0000-4000-8000-0000000000b2", name: "Globex" }
       }
     }
     context Prod has handlers {
-      aggregate Acct is tenantOwned { name: string  create(name: string) { name := name } }
+      aggregate Acct is tenantOwned, optimisticallyConcurrent { name: string  create(name: string) { name := name } }
       aggregate Rate persistedAs: eventLog {
         label: string
         create(label: string) { emit RateSet { rate: id, label: label } }
@@ -25,8 +25,8 @@ system RefInProcessTarget {
       event RateSet { rate: Rate id, label: string }
     }
     context Sales has handlers {
-      aggregate Loc is tenantOwned { name: string  create(name: string) { name := name } }
-      aggregate Order is tenantOwned {
+      aggregate Loc is tenantOwned, optimisticallyConcurrent { name: string  create(name: string) { name := name } }
+      aggregate Order is tenantOwned, optimisticallyConcurrent {
         acct: Prod.Acct id
         rates: Prod.Rate id[]
         loc: Loc id?

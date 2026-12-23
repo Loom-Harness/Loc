@@ -146,12 +146,12 @@ system Acme {
   user { id: string  tenantId: string }
   subdomain People {
     tenancy using Org
-    context Directory has handlers { aggregate Org { name: string } }
+    context Directory has handlers { aggregate Org is optimisticallyConcurrent { name: string } }
     context Staff has handlers {
-      aggregate Desk is tenantOwned { label: string  create(label: string) { label := label } }
-      aggregate Room is tenantOwned { label: string  create(label: string) { label := label } }
-      aggregate Setting is tenantOwned { theme: string  create(theme: string) { theme := theme }  unique (tenantId) }
-      aggregate Shared { label: string  create(label: string) { label := label } }
+      aggregate Desk is tenantOwned, optimisticallyConcurrent { label: string  create(label: string) { label := label } }
+      aggregate Room is tenantOwned, optimisticallyConcurrent { label: string  create(label: string) { label := label } }
+      aggregate Setting is tenantOwned, optimisticallyConcurrent { theme: string  create(theme: string) { theme := theme }  unique (tenantId) }
+      aggregate Shared is optimisticallyConcurrent { label: string  create(label: string) { label := label } }
     }
   }
   api PeopleApi has routes(of: People)

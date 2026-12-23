@@ -12,7 +12,7 @@ system RouteDeclaredAnswers {
       response Published { title: string  rank: int  tone: Tone }
       response Quote { total: int  tones: Tone[]  prices: Price[]  open: bool  note: string? }
 
-      aggregate Article {
+      aggregate Article is optimisticallyConcurrent {
         title: string
         rank: int
         create(title: string, rank: int) { title := title  rank := rank }

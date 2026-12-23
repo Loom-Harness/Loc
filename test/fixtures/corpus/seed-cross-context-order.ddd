@@ -5,7 +5,7 @@
 system SeedCrossContextOrder {
   subdomain Core {
     context Links has handlers {
-      aggregate Partner has crud {
+      aggregate Partner is optimisticallyConcurrent, has crud {
         name: string
         other: Directory.Org id
       }
@@ -14,7 +14,7 @@ system SeedCrossContextOrder {
       }
     }
     context Directory has handlers {
-      aggregate Org has crud { name: string }
+      aggregate Org is optimisticallyConcurrent, has crud { name: string }
       seed default raw {
         Org { id: "00000000-0000-4000-8000-0000000000a1", name: "Acme" }
       }
