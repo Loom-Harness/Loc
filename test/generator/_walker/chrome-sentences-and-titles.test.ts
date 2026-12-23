@@ -16,7 +16,7 @@ const MODEL = `
       context Cat has handlers {
         valueObject Line { sku: string  qty: int }
         aggregate Order has crud { name: string  lines: Line[] }
-        workflow Fulfil { create(n: string) { let o = Order.create(name: n, lines: []) } }
+        workflow Fulfil { create(n: string) { send CreateOrderCommand { name: n, lines: [] } } }
       }`;
 
 /** The deployable platform that hosts a ui of `framework`: feliz and flutter

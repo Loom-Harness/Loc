@@ -277,9 +277,10 @@ function renderMigrateTs(ledgerTable: string): string {
 // statement outside one, and is recorded after its last statement.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { type SQL, sql } from "drizzle-orm";
+import { is, type SQL, sql } from "drizzle-orm";
 import { readMigrationFiles } from "drizzle-orm/migrator";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
+import { getTableConfig, PgTable } from "drizzle-orm/pg-core";
 
 const NO_TRANSACTION = ${JSON.stringify(NO_TRANSACTION_MARKER)};
 
@@ -398,6 +399,60 @@ export async function migrate(
     await migrateChain(db, config.migrationsFolder, chain.folder, chain.schema);
   }
   await grantRuntimeRole(db, config.migrationsFolder, chains);
+}
+
+/** Where the database differs from the tables the app was built with: a table
+ *  or column the app reads is missing, or a column the app does not know is
+ *  required of every insert.  An applied migration is never re-run, so a model
+ *  change that was not recorded (\`ddd migrate add\`) shows up here and nowhere
+ *  else.  Each table is looked for in every database in \`dbs\`. */
+export async function schemaGaps(
+  dbs: NodePgDatabase<any>[],
+  tables: Record<string, unknown>,
+): Promise<string[]> {
+  const found = new Map<string, Map<string, boolean>>();
+  for (const db of dbs) {
+    const res = await db.execute<{ t: string; c: string; required: boolean }>(
+      sql\`select n.nspname || '.' || c.relname as t, a.attname as c,
+                 (a.attnotnull and not a.atthasdef and a.attidentity = '' and a.attgenerated = '') as required
+            from pg_catalog.pg_attribute a
+            join pg_catalog.pg_class c on c.oid = a.attrelid
+            join pg_catalog.pg_namespace n on n.oid = c.relnamespace
+           where a.attnum > 0 and not a.attisdropped and c.relkind in ('r', 'p')
+             and n.nspname not in ('pg_catalog', 'information_schema')\`,
+    );
+    for (const row of res.rows) {
+      const columns = found.get(row.t) ?? new Map<string, boolean>();
+      columns.set(row.c, row.required);
+      found.set(row.t, columns);
+    }
+  }
+  const expected = new Map<string, Set<string>>();
+  for (const table of Object.values(tables)) {
+    if (!is(table, PgTable)) continue;
+    const { schema, name, columns } = getTableConfig(table);
+    const key = \`\${schema ?? "public"}.\${name}\`;
+    const known = expected.get(key) ?? new Set<string>();
+    for (const column of columns) known.add(column.name);
+    expected.set(key, known);
+  }
+  const gaps: string[] = [];
+  for (const [table, columns] of expected) {
+    const actual = found.get(table);
+    if (!actual) {
+      gaps.push(\`table \${table} is missing\`);
+      continue;
+    }
+    for (const column of columns) {
+      if (!actual.has(column)) gaps.push(\`column \${table}.\${column} is missing\`);
+    }
+    for (const [column, required] of actual) {
+      if (required && !columns.has(column)) {
+        gaps.push(\`column \${table}.\${column} is NOT NULL with no default and the app does not write it\`);
+      }
+    }
+  }
+  return gaps;
 }
 
 /** Run \`fn\` as the migrator when \`migratorUrl\` (MIGRATOR_DATABASE_URL, or a

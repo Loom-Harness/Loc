@@ -41,11 +41,11 @@ async function irDiagnostics(src: string) {
 /** One model, one workflow, the fan-out `for` written inline — in whichever
  *  body the caller names. */
 function model(body: string): string {
-  return `system S { subdomain D { context C {
+  return `system S { subdomain D { context C has handlers {
   aggregate Member { handle: string  derived display: string = handle }
   aggregate Post { author: Member id  title: string  derived display: string = title }
   aggregate Follow { follower: Member id  followee: Member id  derived display: string = "f" }
-  aggregate Note { member: Member id  post: Post id  derived display: string = "n" }
+  aggregate Note has crud { member: Member id  post: Post id  derived display: string = "n" }
   criterion FollowersOf(who: Member id) of Follow = followee == who
   event PostPublished { post: Post id, author: Member id }
   channel Feed { carries: PostPublished  retention: ephemeral }
@@ -64,17 +64,17 @@ ${body}
 }
 
 const INLINE_FOR = `      for f in Follow.all(FollowersOf(e.author)) {
-        let n = Note.create(member: f.follower, post: e.post)
+        send CreateNoteCommand { member: f.follower, post: e.post }
       }`;
 
 /** A `for` over a value that is no aggregate array (an event field). */
 const BAD_FOR = `      for f in e.author {
-        let n = Note.create(member: e.author, post: e.post)
+        send CreateNoteCommand { member: e.author, post: e.post }
       }`;
 
 const LET_FOR = `      let fs = Follow.all(FollowersOf(e.author), page: { offset: 0, limit: 50 })
       for f in fs {
-        let n = Note.create(member: f.follower, post: e.post)
+        send CreateNoteCommand { member: f.follower, post: e.post }
       }`;
 
 describe("workflow reactor / handler bodies are validated (not just the create facade)", () => {

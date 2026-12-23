@@ -87,6 +87,7 @@ import {
   workflowRunsInTransaction,
 } from "../../../ir/plan/index.js";
 import { mergePatchArgs } from "../../../ir/plan/request-slot.js";
+import { sentHandler } from "../../../ir/plan/route-handler.js";
 import { valueObjectParams } from "../../../ir/plan/value-object-params.js";
 import { isScalarVariant } from "../../../ir/stdlib/unions.js";
 import {
@@ -138,7 +139,6 @@ import {
 } from "../../_workflow/stmt-target.js";
 import type { ApiRoute } from "../api-emit.js";
 import { contextHasDispatcher } from "../dispatch-emit.js";
-import { inlineMutatingServiceCall } from "../domain-service-emit.js";
 import { elixirFindFacadeFn } from "../find-facade-name.js";
 import {
   apiFile,
@@ -194,9 +194,7 @@ import {
   type ElixirSavePlan,
   elixirSavePlan,
   NO_SAVE_PLAN,
-  opStagesForSave,
   saveFnName,
-  serviceMutations,
   stagedName,
   stagesForSave,
 } from "./save-plan.js";
@@ -409,7 +407,13 @@ export function emitVanillaWorkflowsController(
   if (nonEmpty.length === 0) return;
   out.set(
     apiFile(appName, api, "workflows_controller.ex"),
-    renderWorkflowsController(appModule, api, nonEmpty, uses),
+    renderWorkflowsController(
+      appModule,
+      api,
+      nonEmpty,
+      groups.map((g) => g.ctx),
+      uses,
+    ),
   );
 }
 
@@ -1008,46 +1012,8 @@ export function elixirWorkflowTarget(
     // A bare resource op runs on success only and discards its result.
     resourceCall: (st) => [{ kind: "effect", text: `_ = ${expr(st.call)}` }],
 
-    // A `mutating` domain-service call is sugar for the chain of its body's
-    // context mutating calls, each rebinding the argument it mutates.  An
-    // unresolvable shape keeps the sound side-effect line.
-    domainServiceCall: (st) => {
-      // In memory (`plan`): each op the service runs is an apply step on the
-      // handle it mutates, exactly as the same op-call written inline.
-      if (ctx && plan.applyCalls.has(st)) {
-        return [
-          ...writeScopeGuardClauses(st, renderCtx, contextModule, ctx).map(
-            (text): PipelineStep => ({ kind: "clause", text }),
-          ),
-          ...serviceMutations(st, ctx).map((m): PipelineStep => {
-            const handle = N.binding(m.target);
-            const argFields = opCallParamFields(
-              m.args.map((a) => renderExpr(a, renderCtx)),
-              m.calledOp,
-              `${m.aggName}.${m.member}`,
-            );
-            const staged =
-              m.calledOp !== undefined && opStagesForSave(m.calledOp) ? stagedName(handle) : "";
-            const value = m.calledOp?.returnType ? ", _" : "";
-            return {
-              kind: "clause",
-              text: `{:ok, ${handle}${value}${staged ? `, ${staged}` : ""}} <- ${contextModule}.${applyFnName(m.member, m.aggName)}(${handle}, %{${argFields}}${staged ? `, ${staged}` : ""})`,
-              bindName: handle,
-              ...(staged ? { rebinds: [staged] } : {}),
-            };
-          }),
-        ];
-      }
-      const clauses = resolveInlinedServiceClauses(st, renderCtx, contextModule, ctx);
-      if (clauses.length > 0) {
-        return clauses.map((c) => ({
-          kind: "clause",
-          text: c.text,
-          ...(c.bindName ? { bindName: c.bindName } : {}),
-        }));
-      }
-      return [{ kind: "effect", text: `_ = ${expr(st.call)}` }];
-    },
+    // A bare domain-service call runs for its guards; its value is discarded.
+    domainServiceCall: (st) => [{ kind: "effect", text: `_ = ${expr(st.call)}` }],
 
     // `let xs = Repo.run(<Retrieval>(args), page?)` →
     // `{:ok, xs} <- Context.run_<ret>_<agg>(args..., limit: N, offset: M)`;
@@ -1423,33 +1389,6 @@ function withWriteScopeGuards(
   return clauses.length === 0 ? call : `(with ${clauses.join(", ")}, do: ${call})`;
 }
 
-/** Resolve a `mutating` `domain-service-call` to its inlined with-clauses
- *  (domain-services.md rev. 4).  Looks the service op up in `ctx`,
- *  then delegates to `inlineMutatingServiceCall`, which expands the body's
- *  param-op calls into context mutating-fn with-clauses.  Returns `[]` when
- *  `ctx` is absent (legacy/test path) or the op isn't resolvable/mutating — the
- *  caller then keeps the sound side-effect fallback. */
-export function resolveInlinedServiceClauses(
-  st: Extract<WorkflowStmtIR, { kind: "domain-service-call" }>,
-  renderCtx: RenderCtx,
-  contextModule: string,
-  ctx?: BoundedContextIR,
-): { text: string; bindName?: string }[] {
-  if (!ctx) return [];
-  const svc = (ctx.domainServices ?? []).find((s) => s.name === st.service);
-  const op = svc?.operations.find((o) => o.name === st.op);
-  if (!op) return [];
-  const callArgs = st.call.kind === "call" ? st.call.args : [];
-  const inlined = inlineMutatingServiceCall(op, callArgs, ctx, contextModule, (e) =>
-    renderExpr(e, renderCtx),
-  );
-  // The rows the service mutates re-check their write scope ahead of its
-  // first write.
-  const guards =
-    inlined.length > 0 ? writeScopeGuardClauses(st, renderCtx, contextModule, ctx) : [];
-  return [...guards.map((text) => ({ text })), ...inlined];
-}
-
 /** Render the `params`-map fields for an `op-call` keyed by the called
  *  operation's REAL parameter names as STRING keys (`"label" => value`).  The
  *  context-facade op function reads them with `Map.get(params, "<name>")`
@@ -1485,7 +1424,7 @@ export function lookupServiceTier(
   ctx: BoundedContextIR,
   service: string,
   opName: string,
-): "pure" | "reading" | "mutating" | undefined {
+): "pure" | "reading" | undefined {
   const svc = (ctx.domainServices ?? []).find((s) => s.name === service);
   const op = svc?.operations.find((o) => o.name === opName);
   return op ? classifyDomainServiceTier(op) : undefined;
@@ -2280,8 +2219,6 @@ end
   return { content: withRecordsAlias(appModule, content), statementRegions };
 }
 
-/** Does any body of this workflow load through `getById` or answer `notFound`
- *  (at any depth)?  Gates the dispatcher's `{:not_found, detail}` arm. */
 /** A statement whose miss reaches the dispatcher as the detail-carrying
  *  `{:not_found, detail}` term: a by-id or natural-key load (tagged under
  *  `tagGetByIdMiss`), or `notFound` itself. */
@@ -2296,18 +2233,31 @@ export function tagsNotFoundMiss(s: WorkflowStmtIR): boolean {
   );
 }
 
-function workflowLoadsById(wf: WorkflowIR): boolean {
-  const lists: readonly (readonly WorkflowStmtIR[])[] = [
+/** Does any body of this workflow, or a handler of `contexts` it sends to (at
+ *  any depth), answer that term?  A sent handler tags its own misses the same
+ *  way, and its answer is the workflow's.  Gates the dispatcher's
+ *  `{:not_found, detail}` arm. */
+function workflowLoadsById(wf: WorkflowIR, contexts: readonly BoundedContextIR[]): boolean {
+  const bodies: (readonly WorkflowStmtIR[])[] = [
     wf.statements,
     ...wf.creates.map((c) => c.statements),
     ...(wf.subscriptions ?? []).map((o) => o.statements),
   ];
+  const seen = new Set(bodies);
   let found = false;
-  for (const list of lists) {
-    for (const top of list) {
+  // `bodies` grows while it is walked: a sent handler's own sends count too.
+  for (const body of bodies) {
+    for (const top of body) {
       walkWorkflowStmtsDeep(top, (s) => {
         if (tagsNotFoundMiss(s)) found = true;
       });
+    }
+    for (const send of sendsIn(body)) {
+      const target = contexts.find((c) => c.name === send.context);
+      const sent = target && sentHandler(target, send.record);
+      if (!sent || seen.has(sent.handler.statements)) continue;
+      seen.add(sent.handler.statements);
+      bodies.push(sent.handler.statements);
     }
   }
   return found;
@@ -2317,6 +2267,8 @@ function renderWorkflowsController(
   appModule: string,
   api: string,
   groups: WorkflowControllerGroup[],
+  /** Every context the deployable hosts, one without a workflow included. */
+  hosted: readonly BoundedContextIR[],
   uses: ElixirHelperUses,
 ): string {
   const webModule = `${appModule}Web`;
@@ -2454,7 +2406,7 @@ ${respondErrorTail(
   groups[0] ? denialOverrides(groups[0].ctx) : undefined,
   contextsHaveWireDenials(groups.map((g) => g.ctx)),
   true,
-  groups.some((g) => g.workflows.some(workflowLoadsById)),
+  groups.some((g) => g.workflows.some((wf) => workflowLoadsById(wf, hosted))),
   groups.some((g) => aggregatesNeedConcurrency(g.ctx.aggregates)),
 )}${resultResponder}${entryResponder}
 end

@@ -56,10 +56,16 @@ system Acme {
         orderRef: string
         status: string
       }
+      command CreateShipment { orderRef: string  status: string }
+      commandHandler CreateShipment(cmd: CreateShipment): Shipment id {
+        let o = Shipment.create(orderRef: cmd.orderRef, status: cmd.status)
+        return o.id
+      }
+
       workflow Fulfil {
         orderId: Orders.Order id
         create(p: Orders.OrderPlaced) by p.order {
-          let s = Shipment.create(orderRef: \`{p.order}\`, status: "Pending")
+          send CreateShipment { orderRef: \`{p.order}\`, status: "Pending" }
         }
       }
     }

@@ -24,13 +24,16 @@ export interface OptionalGroupField {
   labelExpr?: string;
   /** The zero object the box seeds when checked (a JS object literal). */
   zeroTs: string;
+  /** The JS expression naming the form's react-hook-form control where the
+   *  group renders (the React renderer's `<Controller control={…}>`). */
+  control: string;
 }
 
 export type OptionalGroupRenderer = (f: OptionalGroupField, innerHtml: string) => string;
 
 const react: OptionalGroupRenderer = (f, inner) =>
   [
-    `<Controller control={control} name="${f.path}" render={({ field: __present }) => (`,
+    `<Controller control={${f.control}} name="${f.path}" render={({ field: __present }) => (`,
     "            <>",
     `              <label><input type="checkbox" data-testid="${f.testId}-present" checked={__present.value != null} onChange={(e) => __present.onChange(e.currentTarget.checked ? ${f.zeroTs} : null)} /> ${f.labelExpr ? `{${f.labelExpr}}` : f.label}</label>`,
     "              {__present.value != null && (<>",

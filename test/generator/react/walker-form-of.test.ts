@@ -346,10 +346,10 @@ language Domain { term Order { plural: Orders } }
 });
 
 describe("CreateForm { of: <Aggregate> } on shadcn — scalar array", () => {
-  // String tier: the bare `control` an array input's <Controller> names has to
-  // be declared, or the page throws a ReferenceError the moment it renders
-  // (the corpus react build/e2e legs are the behavioural proof).
-  it("declares `control` beside `form` when an array input needs it", async () => {
+  // String tier: the control an array input's <Controller> names has to be the
+  // one shadcn's `form` object carries (the react build of
+  // `subform-showcase.ddd` is the compile proof).
+  it("names `form.control` on an array input's <Controller>", async () => {
     const files = await buildAndGenerate(`
       system S {
         subdomain M {
@@ -375,7 +375,6 @@ describe("CreateForm { of: <Aggregate> } on shadcn — scalar array", () => {
 language Domain { term Order { plural: Orders } }
 `);
     const tsx = files.get("web/src/pages/create_order.tsx")!;
-    expect(tsx).toMatch(/<Controller control=\{control\} name="tags"/);
-    expect(tsx).toContain("const { control } = form;");
+    expect(tsx).toMatch(/<Controller control=\{form\.control\} name="tags"/);
   });
 });
