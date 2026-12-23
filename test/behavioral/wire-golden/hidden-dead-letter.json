@@ -135,7 +135,6 @@
       "status": 200,
       "body": {
         "id": "<volatile:key>",
-        "rowVersion": 3,
         "text": "stairs"
       }
     },
@@ -148,7 +147,6 @@
         "items": [
           {
             "id": "<volatile:key>",
-            "rowVersion": 3,
             "text": "stairs"
           }
         ],
