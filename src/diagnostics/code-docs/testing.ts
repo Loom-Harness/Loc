@@ -56,6 +56,8 @@ export const anchors: Readonly<Record<string, string>> = {
   "loom.e2e-routed-handler-arity":
     "18-testing.md#test-e2e--against-deployable--a-live-end-to-end-test",
   "loom.e2e-unknown-body-key": "18-testing.md#test-e2e--against-deployable--a-live-end-to-end-test",
+  "loom.e2e-call-arity": "18-testing.md#test-e2e--against-deployable--a-live-end-to-end-test",
+  "loom.e2e-impossible-status": "18-testing.md#tothrow--the-throw-assertion",
   "loom.e2e-unknown-query-key":
     "18-testing.md#test-e2e--against-deployable--a-live-end-to-end-test",
   "loom.e2e-projection-read-arity":

@@ -1924,6 +1924,19 @@ system S {
   // does not read — it used to be dropped silently, so a test that MEANT to
   // send a stale `If-Match` sent none (M-T6.91).  `{ version: 1 }` is the
   // natural misspelling of `{ ifMatch: 1 }`.
+  "loom.e2e-call-arity": withPlurals(`
+system S {
+  subdomain D { context C has handlers {
+    aggregate Widget has crud { code: string }
+  } }
+  storage pg { type: postgres }
+  resource st { for: C, kind: state, use: pg }
+  deployable d { platform: node, contexts: [C], dataSources: [st], port: 4103, serves: none
+}
+  test e2e "t" against d {
+    let w = api.widgets.create({ code: "a" }, 7)
+  }
+}`),
   "loom.e2e-call-options": withPlurals(`
 system S {
   subdomain D { context C has handlers {
@@ -1936,6 +1949,19 @@ system S {
   test e2e "t" against d {
     let n = api.notes.create({ text: "a" })
     api.notes.update(n, { text: "b" }, { version: 1 })
+  }
+}`),
+  "loom.e2e-impossible-status": withPlurals(`
+system S {
+  subdomain D { context C has handlers {
+    aggregate Widget has crud { code: string }
+  } }
+  storage pg { type: postgres }
+  resource st { for: C, kind: state, use: pg }
+  deployable d { platform: node, contexts: [C], dataSources: [st], port: 4103, serves: none
+}
+  test e2e "t" against d {
+    expect(api.widgets.create({ code: "a" })).toThrow(999)
   }
 }`),
 

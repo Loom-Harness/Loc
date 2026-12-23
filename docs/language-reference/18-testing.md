@@ -383,6 +383,8 @@ await __postIfMatch(`${base}/api/notes/${n.id}/update`, ({ text: "second" }), re
 
 The stale write answers 409 with the `detail` `"Note <id> was modified by another request"` on every backend ([RS-40](../conformance-semantics.md)). Any other shape — another key, a fourth argument, or `ifMatch` on an operation other than a versioned `update` (the one route all five backends read the header on) — is `loom.e2e-call-options`, rather than being dropped. A workflow call takes the same option as its second argument — `api.renameBoth.run({ … }, { ifMatch: v })` — to send a header the workflow's saves must ignore: a body is not a request about one row, so each row it loaded is checked against the version its own handle loaded. The suite reads its base URL from `E2E_<DEPLOYABLE>_BASE` (defaulting to the compose port) and forwards a principal when the target is `auth: required` — `E2E_BEARER_TOKEN` (OIDC) or `E2E_DEV_CLAIMS` (base64-JSON into `x-dev-claims`), unless the block declares its own (below).
 
+The call's shape is checked against the request it renders. An operation, `create` or workflow `run` body must carry every parameter or field that is not optional (`loom.e2e-missing-required-field`; no argument is the empty body). An argument the request never carries is `loom.e2e-call-arity`. A `toThrow(<status>)` no rejection can carry is `loom.e2e-impossible-status`: a status outside 400–599, or 404 for an id that is not a UUID, which is refused as malformed (422).
+
 **A block's own principal — `as { … }`.** A `test e2e` block takes the same clause as a context test, as a head clause and as a body line, so a model-level test can assert what a *second* principal is refused or shown:
 
 ```ddd

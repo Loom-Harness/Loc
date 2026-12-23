@@ -485,6 +485,25 @@ export const messages = {
     `only an optional one ('p: T?') may be left out: a parameter with an '= default' is still ` +
     `required on the wire, because the default is applied in the BODY, not by the request ` +
     `schema. The backend answers 422 without it. Required keys: ${p.known}.`,
+  "loom.e2e-call-arity": (p: { slug: unknown; verb: unknown; takes: unknown; got: unknown }) =>
+    `e2e: 'api.${p.slug}.${p.verb}(…)' takes ${p.takes} argument(s) and got ${p.got}. The ` +
+    `request is built from the arguments by position, so a surplus one is never sent. Remove it, ` +
+    `or put what it carries in the call's object.`,
+  "loom.e2e-impossible-status#range": (p: { status: unknown }) =>
+    `e2e: 'toThrow(${p.status})' can never hold — a rejected request answers an HTTP error ` +
+    `status, from 400 to 599. Name the status the route answers, e.g. 'toThrow(422)'.`,
+  "loom.e2e-impossible-status#malformed-id": (p: { slug: unknown; verb: unknown; id: unknown }) =>
+    `e2e: 'api.${p.slug}.${p.verb}("${p.id}")' cannot answer 404 — '${p.id}' is not a UUID, so ` +
+    `the request is refused as malformed (422) before any lookup. To test a missing record, pass ` +
+    `a well-formed id that names none, e.g. "00000000-0000-0000-0000-000000000000".`,
+  "loom.e2e-missing-required-field#operation": (p: {
+    slug: unknown;
+    verb: unknown;
+    missing: unknown;
+  }) =>
+    `e2e: 'api.${p.slug}.${p.verb}(…)' omits ${p.missing} — a parameter of the operation that ` +
+    `is not optional ('p: T?') must be in the body, or the backend answers 422 before the ` +
+    `operation runs, and a 'toThrow(422)' passes without reaching its rules.`,
   "loom.e2e-missing-required-field": (p: {
     slug: unknown;
     aggregate: unknown;

@@ -30,6 +30,7 @@ import { validateCrudishHardDelete } from "./checks/crud-hard-delete-checks.js";
 import { validateCustomDesignPacks } from "./checks/design-pack-checks.js";
 import type { LoomDiagnostic } from "./checks/diagnostic.js";
 import { validateDomainServices } from "./checks/domain-service-checks.js";
+import { validateE2ECallShapes } from "./checks/e2e-call-shape-checks.js";
 import { validateElixirMatchStatements } from "./checks/elixir-match-stmt-checks.js";
 import { validateEntityPartParams } from "./checks/entity-part-param-checks.js";
 import {
@@ -303,6 +304,7 @@ function validateLoomModelIn(
   validateTestClock(loom, diags);
   validateTestDelivery(loom, diags);
   validateTestThrowShapes(loom, diags);
+  validateE2ECallShapes(loom, diags);
   for (const sys of loom.systems) {
     validateSystem(sys, diags);
     validateUnservedApis(sys, diags);
