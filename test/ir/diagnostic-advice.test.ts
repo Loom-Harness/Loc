@@ -130,28 +130,8 @@ describe("a workflow result type that is supported only inside a union", () => {
     const d = await only(workflow(`workflow W { create(o: Order id): Res ${body} }`));
     expect(d.message).toContain("only as a success variant of a union with an 'error' variant");
     expect(
-      await diagnose(
-        workflow(`workflow W transactional { create(o: Order id): Res or Nope ${body} }`),
-      ),
+      await diagnose(workflow(`workflow W { create(o: Order id): Res or Nope ${body} }`)),
     ).toEqual([]);
-  });
-
-  it("does not warn the required `transactional` has no effect", async () => {
-    const source = workflow(
-      `workflow W transactional { create(o: Order id): Res or Nope ${body} }`,
-    );
-    expect((await diagnose(source, "warning")).map((d) => d.code)).not.toContain(
-      "loom.transactional-no-effect",
-    );
-  });
-
-  it("still warns where nothing requires the keyword", async () => {
-    const source = workflow(
-      "workflow W transactional { create(o: Order id) { let x = Order.get(o) } }",
-    );
-    expect((await diagnose(source, "warning")).map((d) => d.code)).toContain(
-      "loom.transactional-no-effect",
-    );
   });
 });
 

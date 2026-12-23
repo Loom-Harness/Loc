@@ -18,12 +18,7 @@ import {
   isRequiredCreateInput,
   omittableCreateInputs,
 } from "../../enrich/wire-projection.js";
-import {
-  hasStateRow,
-  isWorkflowSelfType,
-  refsRead,
-  workflowRequiresTransaction,
-} from "../../plan/index.js";
+import { hasStateRow, isWorkflowSelfType, refsRead } from "../../plan/index.js";
 import { isStatelessWorkflow } from "../../plan/workflow-stateless.js";
 import { verbsForKind } from "../../resource-verbs.js";
 import { pagedReturn } from "../../stdlib/generics.js";
@@ -35,7 +30,6 @@ import type {
   EventIR,
   ExprIR,
   RepositoryIR,
-  SystemIR,
   TypeIR,
   WorkflowIR,
   WorkflowStmtIR,
@@ -164,9 +158,6 @@ export function validateWorkflows(
   /** Root-level (context-less) declaration names — shared-kernel value
    *  objects, enums, payloads.  See {@link declaredTypeNames}. */
   rootDeclNames: readonly string[] = [],
-  /** The system the context belongs to: it says which sends reach another
-   *  database of a deployable (they commit on their own). */
-  sys?: SystemIR,
 ): void {
   // Repository names this context does NOT declare but a sibling does.
   const foreignRepos = foreignRepositoryOwners(ctx, allCtxs);
@@ -184,26 +175,6 @@ export function validateWorkflows(
   for (const r of ctx.repositories) namesUsed.set(r.name, "repository");
   const seenWorkflowNames = new Set<string>();
   for (const wf of ctx.workflows) {
-    // `transactional` is the only way a workflow gets a transaction: a body
-    // that must roll back as a whole says so in the source.
-    const requires = workflowRequiresTransaction(wf, ctx, allCtxs, sys);
-    if (requires && !wf.transactional) {
-      diags.push({
-        severity: "error",
-        code: "loom.workflow-implicit-transaction",
-        message: diagMessage("loom.workflow-implicit-transaction", {
-          name: wf.name,
-          why:
-            requires === "entry-result"
-              ? "its create answers an expected failure ('T or E'), and an error answer must undo everything the command changed"
-              : requires === "command-send"
-                ? "its create sends a command, and a failure after the send must undo what the handler changed"
-                : "it re-checks a held row's write scope, and a row outside the scope fails the command after it may have changed others",
-        }),
-        source: `${ctx.name}/${wf.name}`,
-        origin: wf.origin,
-      });
-    }
     if (seenWorkflowNames.has(wf.name)) {
       diags.push({
         severity: "error",
@@ -276,7 +247,7 @@ export function validateWorkflows(
       foreignRepos,
       diags,
     );
-    validateWorkflowBody(ctx, wf, diags, crossContextBindings, requires !== undefined);
+    validateWorkflowBody(ctx, wf, diags, crossContextBindings);
     validateWorkflowInlineRepoCalls(ctx, wf, diags);
     validateWorkflowUnresolvedNames(ctx, wf, foreignRepos, projectionNames, declaredNames, diags);
     validateWorkflowCorrelation(ctx, wf, diags, allEvents);
@@ -1499,8 +1470,6 @@ function validateWorkflowBody(
   diags: LoomDiagnostic[],
   /** Let-bindings already reported by the cross-context gate — see its note. */
   crossContextBindings: ReadonlySet<string> = new Set(),
-  /** `workflowRequiresTransaction` names a reason for this workflow. */
-  transactionRequired = false,
 ): void {
   const aggsByName = new Map(ctx.aggregates.map((a) => [a.name, a] as const));
   const reposByName = new Map(ctx.repositories.map((r) => [r.name, r] as const));
@@ -1559,9 +1528,7 @@ function validateWorkflowBody(
     }),
   );
 
-  // Where the body must roll back as a whole, the keyword is required however
-  // little the body writes.
-  if (wf.transactional && !mutated && !holdsRefused && !transactionRequired) {
+  if (wf.transactional && !mutated && !holdsRefused) {
     diags.push({
       severity: "warning",
       code: "loom.transactional-no-effect",
@@ -1904,6 +1871,7 @@ function validateWorkflowStatements(
         case "resource-call":
         case "domain-service-call":
         case "not-found":
+        case "fail":
         case "send":
           break;
         default: {
@@ -2428,6 +2396,7 @@ function validateWorkflowStatements(
         // switch is provably exhaustive instead of accidentally total.
         break;
       case "not-found":
+      case "fail":
         // A terminal answer: nothing to resolve, no effect.
         break;
       // A send is the workflow's change: its handler writes.  It is checked in

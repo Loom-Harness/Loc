@@ -20,7 +20,7 @@ system Depot {
         weight: int
         total: int provenanced
         operation retotal(n: int): int or NotFound {
-          if n < 0 { return NotFound { resource: "n" } }
+          if n < 0 { fail NotFound { resource: "n" } }
           total := n * weight
           return total
         }
