@@ -7615,6 +7615,7 @@ const DRIVEN_ELSEWHERE: Record<string, string> = {
   // declared-rename / `sql` / `--allow-destructive` releases, and the
   // widening / first-generation exemptions.
   "loom.migration-enum-narrowed": "test/system/migration-enum-value-set.test.ts",
+  "loom.migration-projection-column-start": "test/system/migration-projection-fill.test.ts",
   "loom.migration-projection-fill": "test/system/migration-projection-fill.test.ts",
   "loom.migration-stored-event": "test/system/migration-stored-events.test.ts",
   // Phase ⑨, same reason: a declared enum value rename announces the JSON
