@@ -350,8 +350,8 @@ describe("the attack sweep", () => {
   for (const [rule, keys] of ROW_RULES) {
     it(`finds a row rule nobody keeps: ${rule}`, async () => {
       const model = MODEL.replace("policy {", `policy {\n        ${rule}\n`).replace(
-        "Emp is tenantOwned {",
-        "Emp is tenantOwned, auditable {",
+        "Emp is tenantOwned, optimisticallyConcurrent {",
+        "Emp is tenantOwned, timestamped, attributed, optimisticallyConcurrent {",
       );
       const f = await facts(model);
       const r = await runSweep(f, fakeApp());
