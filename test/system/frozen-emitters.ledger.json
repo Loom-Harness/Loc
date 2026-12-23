@@ -100,7 +100,6 @@
     "files": {
       "src/generator/dotnet/emit/domain-service.ts": "919a16ad7c6e0228867194e3c3a6d0c687e6d016f7c461bbbd9f09ac0ae29dc9",
       "src/generator/dotnet/emit/program.ts": "7953fb05f8a2afe67c6a673e842aa061dce464b85758bc5175968a9d0fcc2f5c",
-      "src/generator/dotnet/explicit-handlers-emit.ts": "5584c702f846141da8627c9c18d5f25817b0d6ac51965449a0c3f2abb49659f2",
       "src/generator/java/emit/domain-service.ts": "18ec27e40b083b2437c416c02bc044560d30b6627eccfb63d00b27c24300ade7",
       "src/generator/java/explicit-handlers-emit.ts": "e7e9ff2bac6ddb9911596f12e601d40d540b03e5f573f0399b3890081de2ac8b",
       "src/generator/python/emit/domain-service.ts": "938d4123ef5a5cd84f7cd87ce983f60fbf24cd8356e7844ea664a127b3fc87b4",
@@ -145,14 +144,15 @@
   },
   {
     "kind": "flow-through",
-    "why": "the mutating tier of a domainService is refused (loom.domain-service-changes-aggregate), so the frozen emitters lose its rendering; the live-let fact counts the workflow's own answer, so python keeps a returned send bound",
+    "why": "the mutating tier of a domainService is refused (loom.domain-service-changes-aggregate), so the frozen emitters lose its rendering; the live-let fact counts the workflow's own answer, so python keeps a returned send bound; the elixir workflow dispatcher answers a sent handler's missing row with 404; the .NET handler of a sent command imports the services its gates call, and a workflow route keeps If-Match from the handlers it sends to",
     "reviewUntil": "2027-01-22",
     "files": {
-      "src/generator/dotnet/workflow-emit.ts": "452e22f6308076bcffba9733a5192f064b6ee5348e2a4353d7584d148ef7566f",
+      "src/generator/dotnet/explicit-handlers-emit.ts": "349bf9da007800319b023e0e82f01d5e67d69c99509c2bdc0a250defe7e1c8f7",
+      "src/generator/dotnet/workflow-emit.ts": "b99ccb3018520bbbe04affdaded0d76fab705d8e4af7d26cbadeea240d50b68e",
       "src/generator/elixir/domain-service-emit.ts": "55dbeb3189eb84460c015a7279550660991b9a32bbeca0a4f5a3d402af311355",
       "src/generator/elixir/render-expr.ts": "0701aaba72d00ad1531cb7295fdeb48671d01fd174d367b7a00b78a065e0f6e4",
       "src/generator/elixir/vanilla/save-plan.ts": "6d8a5d6323a9334b48f887b94af3d6f019e5f41f8d1122d8e43cb7db8d9579f1",
-      "src/generator/elixir/vanilla/workflow-execution-emit.ts": "17a2d688c6e1f1952d730acbe583be00455930084b3b04d8413b62caf2c09bf8",
+      "src/generator/elixir/vanilla/workflow-execution-emit.ts": "f902bf95f8fdfee284230845224437ff08adec47eee0fe2b3ce8ab3338c02fa9",
       "src/generator/java/emit/workflow.ts": "3b2f39303d57c9734e3bd528c5ed1b9de3351082cc7e274419d90d47582fc814",
       "src/generator/python/workflows-builder.ts": "76b3635c451ca691507ba33d40daa41f9f806011fed555473b6ae64725a5e590"
     }

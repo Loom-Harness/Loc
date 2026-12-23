@@ -61,7 +61,9 @@ type ResolvedWorkflowBody = {
   correlation: ExprIR | undefined;
 };
 
+import { anyRouteReadsIfMatch } from "../../ir/enrich/version-check.js";
 import { valueObjectParams } from "../../ir/plan/value-object-params.js";
+import { sendsIn } from "../../ir/plan/workflow-sends.js";
 import { exprUsesCurrentUser } from "../../ir/types/loom-ir.js";
 import { errorStatuses } from "../../ir/util/openapi-errors.js";
 import { collectReachableTypes } from "../../ir/util/reachable-types.js";
@@ -2681,6 +2683,12 @@ function renderController(
       : // Explicit success (NoContent → 204) so the added error
         // [ProducesResponseType] doesn't suppress Swashbuckle's 2xx inference.
         `    [ProducesResponseType(204)]\n`;
+    // A workflow route takes no `If-Match`: the handlers its body sends to read
+    // the ambient expected version, so the header must not reach them.
+    const clearIfMatch =
+      sendsIn(wf.statements).length > 0 && anyRouteReadsIfMatch(ctx.aggregates)
+        ? `        global::${ns}.${ROLE_ROOT.Domain}.Common.RequestContext.Current!.ExpectedVersion = null;\n`
+        : "";
     const send =
       result && er && result.type.kind === "union"
         ? `        var result = await _mediator.Send(cmd);\n` +
@@ -2698,6 +2706,7 @@ function renderController(
         `    {\n` +
         (wireValidator ? `        new ${wireValidator}().ValidateAndThrow(request);\n` : "") +
         `        var cmd = new ${DOMAIN_NAMES.csharp.type(wf.name)}Command(\n            ${cmdArgs});\n` +
+        clearIfMatch +
         send +
         `    }\n`,
     );

@@ -150,6 +150,7 @@ import {
   obsFile,
   obsModule,
   outboxFile,
+  repositoryModule,
   resourceFile,
   resourceModule,
   routesApiOf,
@@ -1903,6 +1904,8 @@ export function generateTypeScriptForContexts(
         ? { tenantPath: true }
         : {}),
       persistence: usingMikro ? "mikroorm" : "drizzle",
+      // The condition `emitTypescriptMigrations` runs on, below.
+      checkSchema: !!(system?.migrations && system.migrations.length > 0),
       explicitRouters,
       fileUpload,
       // The outbox tier (channels.md "Event routing"): durable events are
@@ -3245,10 +3248,16 @@ interface ProjectEntryConfig {
      *  a membership admits the switch on this deployable. */
     readonly memberSql?: string;
     /** The tenancy has no claim (every deployable names the org by header or
-     *  path): the registry's self-scope keys on the operating org, the very
-     *  value the gate decides, so the gate reads the row without it and a
-     *  membership admits the switch. */
+     *  path) and this deployable checks the caller's membership: the registry's self-scope keys
+     *  on the operating org, the very value the gate decides, so the gate reads
+     *  the row without it and `membershipRoleMiddleware` refuses a non-member.
+     *  Without a membership this stays unset: dropping the self-scope would
+     *  admit every signed-in caller to every org. */
     readonly claimless?: boolean;
+    /** The registry is stored `shape: document`: its read scope is evaluated in
+     *  its repository, so the gate reads the row through that
+     *  (`registryRepositoryRead`). */
+    readonly document?: boolean;
     /** MikroORM's spelling of that bypass: the `filters:` option switching the
      *  registry's tenancy filter off. */
     readonly mikroFilters?: string;
@@ -3280,9 +3289,27 @@ function hostedOrgRegistry(sys: SystemIR, dep: DeployableIR): ProjectEntryConfig
   return {
     name: plan.registry.name,
     tableSql,
+    ...(plan.registry.savingShape === "document" ? { document: true } : {}),
     ...(member ? { memberSql: activeMembershipSql(sys, member) } : {}),
-    ...(sys.tenancy?.claimField === "" ? claimlessGate(sys, plan.registry.name) : {}),
+    // The registry's self-scope is dropped only where
+    // `membershipRoleMiddleware` runs behind the gate and refuses a
+    // non-member.  With none, the registry's own scope stands, so only a
+    // registry rung admits a named org.
+    ...(sys.tenancy?.claimField === "" && hostedMembershipRole(sys, dep.contextNames)
+      ? claimlessGate(sys, plan.registry.name)
+      : {}),
   };
+}
+
+/** The gate's read of a registry whose repository evaluates its read scope, as
+ *  the caller: the registry's own rules admit the org.  Without a claim the
+ *  self-scope admits none, so only a registry rung does; a membership, the
+ *  other admission, reads the registry in SQL and is refused on a document
+ *  (`loom.exists-unsupported`). */
+function registryRepositoryRead(name: string, usingMikro: boolean): string {
+  const repository = ref(tsNamed(repositoryModule(name), `${name}Repository`));
+  const handle = usingMikro ? "db" : "(handle ?? db) as typeof db";
+  return `(await new ${repository}(${handle}, ${T.NoopDomainEventDispatcher}).findById(${T.Ids}.${name}Id(org))) !== null`;
 }
 
 /** The claimless gate's registry read: no self-scope, in both ORMs' spelling. */
@@ -3447,9 +3474,11 @@ function renderProjectBootTs(cfg: ProjectEntryConfig): string {
     : (() => {
         const reg = cfg.orgRegistry;
         const table = lowerFirst(plural(reg.name));
-        const canRead = usingMikro
-          ? `(await db.fork().findOne(${ref(tsNamed(barrel("entities"), `${reg.name}Row`))}, { id: org }${reg.mikroFilters ? `, { ${reg.mikroFilters} }` : ""})) !== null`
-          : `(await ((handle ?? db) as typeof db).select({ id: ${T.schema}.${table}.id }).from(${T.schema}.${table}).where(${T.and}(${T.eq}(${T.schema}.${table}.id, org), ${ref(tsNamed(barrel("read-scopes"), drizzleScopeFnName({ name: reg.name })))}(${reg.claimless ? '{ ignoring: ["tenancy"] }' : ""}))).limit(1)).length > 0`;
+        const canRead = reg.document
+          ? registryRepositoryRead(reg.name, usingMikro)
+          : usingMikro
+            ? `(await db.fork().findOne(${ref(tsNamed(barrel("entities"), `${reg.name}Row`))}, { id: org }${reg.mikroFilters ? `, { ${reg.mikroFilters} }` : ""})) !== null`
+            : `(await ((handle ?? db) as typeof db).select({ id: ${T.schema}.${table}.id }).from(${T.schema}.${table}).where(${T.and}(${T.eq}(${T.schema}.${table}.id, org), ${ref(tsNamed(barrel("read-scopes"), drizzleScopeFnName({ name: reg.name })))}(${reg.claimless ? '{ ignoring: ["tenancy"] }' : ""}))).limit(1)).length > 0`;
         return [
           "",
           "// The operating-scope switch gate reads the tenancy registry: `canRead`",
