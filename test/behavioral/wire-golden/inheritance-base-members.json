@@ -22,6 +22,7 @@
         "id": "<volatile:key>",
         "license": "B2",
         "name": "Dana",
+        "rowVersion": 1,
         "tag": "Dana (D1)!"
       }
     },
@@ -52,6 +53,7 @@
             "id": "<volatile:key>",
             "license": "B2",
             "name": "Dana",
+            "rowVersion": 2,
             "tag": "Dana (D1)!",
             "type": "Driver"
           }
@@ -73,6 +75,7 @@
         "id": "<volatile:key>",
         "license": "B2",
         "name": "Dana",
+        "rowVersion": 2,
         "tag": "Dana (D1)!",
         "type": "Driver"
       }
@@ -210,6 +213,7 @@
             "id": "<volatile:key>",
             "license": "B2",
             "name": "Dana",
+            "rowVersion": 2,
             "tag": "Dana (D1)!"
           }
         ],
