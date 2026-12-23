@@ -57,12 +57,7 @@ export const messages = {
   "loom.link-no-route": (p: { link: unknown }) =>
     `\`${p.link}(…)\` links to a page with no \`route:\`, so there is no address to go to.  ` +
     `Give the page a \`route:\`.`,
-  "loom.link-params-undeclared": (p: {
-    link: unknown;
-    page: unknown;
-    route: unknown;
-    placeholders: unknown;
-  }) =>
+  "loom.link-params-undeclared": (p: Record<"link" | "page" | "route" | "placeholders", unknown>) =>
     `\`${p.link}(…)\` links to page '${p.page}', whose route '${p.route}' has the placeholders ` +
     `${p.placeholders} but which declares no parameters, so the link cannot be checked.  ` +
     `Declare them on the page — \`page ${p.page}(id: Customer id) { … }\` — and pass them in the link.`,

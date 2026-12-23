@@ -375,3 +375,41 @@ describe("loom.foreign-name-clash on a subscription", () => {
     expect(await clashes("", listen("P.Accepted", "P.Accepted"))).toEqual([]);
   });
 });
+
+// A deployable has one dispatcher over everything it hosts.
+describe("loom.foreign-name-clash across the contexts a deployable hosts", () => {
+  const event = "published event Accepted { n: int }";
+  const sub = (ev: string) => `workflow R { k: int  on(e: ${ev}) by e.n { } }`;
+  const clashes = async (v: string, w: string, x = "", hosts = "V, W, X") =>
+    (
+      await parseString(`system S { subdomain D {
+        context P { ${event} }
+        context F { ${event} }
+        context V { ${v} }
+        context W { ${w} }
+        context X { ${x} }
+      }
+      storage pg { type: postgres }
+      deployable d { platform: node, contexts: [${hosts}], port: 3000 } }`)
+    ).diagnostics
+      .filter((d) => d.code === "loom.foreign-name-clash")
+      .map((d) => String(d.message));
+
+  it("refuses a hosted context's own event of the listened name", async () => {
+    const found = await clashes("event Accepted { n: int }", sub("P.Accepted"));
+    expect(found).toHaveLength(1);
+    expect(found[0]).toContain("hosts 'W', which listens to 'P.Accepted'");
+    expect(found[0]).toContain("'V.Accepted'");
+  });
+
+  it("refuses two hosted contexts listening to two events of one name", async () => {
+    const found = await clashes(sub("P.Accepted"), sub("F.Accepted"));
+    expect(found).toHaveLength(1);
+  });
+
+  it("admits the two apart on separate deployables, and one event listened twice", async () => {
+    expect(await clashes("event Accepted { n: int }", sub("P.Accepted"), "", "W")).toEqual([]);
+    expect(await clashes(sub("P.Accepted"), sub("P.Accepted"))).toEqual([]);
+    expect(await clashes("event Accepted { n: int }", "")).toEqual([]);
+  });
+});

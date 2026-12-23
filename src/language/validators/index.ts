@@ -37,7 +37,11 @@ export {
 export { checkDuplicateNames } from "./duplicates.js";
 export { checkEventStreamNames } from "./event-stream.js";
 export { checkFailStatements } from "./fail-statement.js";
-export { checkForeignNames, checkSubscriptionNameClashes } from "./foreign-names.js";
+export {
+  checkForeignNames,
+  checkHostedSubscriptionNameClashes,
+  checkSubscriptionNameClashes,
+} from "./foreign-names.js";
 export { checkFrames } from "./frame.js";
 export { checkGenericCarriers, checkSelfType } from "./generics.js";
 export { checkHandlerBodies } from "./handlers.js";

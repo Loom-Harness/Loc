@@ -25,6 +25,7 @@ import {
   type BoundedContext,
   isAggregate,
   isBoundedContext,
+  isDeployable,
   isEntityPart,
   isEnumDecl,
   isEventDecl,
@@ -177,6 +178,52 @@ export function checkSubscriptionNameClashes(model: Model, accept: ValidationAcc
           }),
       { node, property, code: "loom.foreign-name-clash" },
     );
+  }
+}
+
+/** The same rule over what one deployable hosts: its events share one
+ *  dispatcher, so a listener takes the event of its own declaration and every
+ *  other hosted event of that bare name.  A clash inside one context is
+ *  `checkSubscriptionNameClashes`'s. */
+export function checkHostedSubscriptionNameClashes(model: Model, accept: ValidationAcceptor): void {
+  for (const node of modelContents(model)) {
+    if (!isDeployable(node)) continue;
+    const hosted = node.contextRefs.flatMap((r) => (r.ref ? [r.ref] : []));
+    // What each bare name means on this deployable: an event a hosted context
+    // raises, else the first one a hosted context listens to.
+    const known = new Map<string, { event: AstNode; by: BoundedContext }>();
+    for (const ctx of hosted) {
+      for (const m of ctx.members) if (isEventDecl(m)) known.set(m.name, { event: m, by: ctx });
+    }
+    const reported = new Set<string>();
+    for (const ctx of hosted) {
+      for (const inner of AstUtils.streamAllContents(ctx)) {
+        const sub = subscribedEvent(inner);
+        const home = sub && AstUtils.getContainerOfType(sub.target, isBoundedContext);
+        const name = (sub?.target as { name?: string } | undefined)?.name;
+        if (!sub || !home || !name) continue;
+        const holder = known.get(name);
+        if (!holder) {
+          known.set(name, { event: sub.target, by: ctx });
+          continue;
+        }
+        const other = AstUtils.getContainerOfType(holder.event, isBoundedContext);
+        if (!other || other === home || holder.by === ctx || other === ctx) continue;
+        if (reported.has(name)) continue;
+        reported.add(name);
+        accept(
+          "error",
+          diagMessage("loom.foreign-name-clash#hosted-events", {
+            name,
+            deployable: node.name,
+            listener: ctx.name,
+            context: home.name,
+            other: other.name,
+          }),
+          { node, property: "name", code: "loom.foreign-name-clash" },
+        );
+      }
+    }
   }
 }
 
