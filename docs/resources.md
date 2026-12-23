@@ -423,6 +423,17 @@ touches those objects. The key is not a secret.
 | download a key no row holds | the caller uploaded it, in the same tenant |
 | save a row naming a new key | the key is from the caller's tenant, the caller could download it now, and the object exists (else 422) |
 
+A row holds a key when one of the places it declares a `File` stores it: a
+field, a list, a value object, a contained part. A key written into a text field
+holds nothing, so it changes nobody's access. An event-sourced aggregate holds
+every file its events recorded, also one a later event replaced, because its
+history keeps them; such a file does not go back to its uploader. It is still
+answered only while a visible field of the row shows it.
+
+The save is where a new key is checked, before anything is written. A field keeps
+the keys it already stores, whoever saves the row; a key moved to another field is
+a new one there.
+
 Every refused download is the same 404 as an unknown key. The server mints the
 key as `<tenant digest>~<uploader digest>~<uuid>`, so whoever can read a row
 sees two digests and no id. A key of another shape (one stored by an older

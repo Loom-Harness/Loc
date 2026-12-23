@@ -9,60 +9,54 @@
 //                and stores nothing
 //   kept         a row keeps the key it holds through an update by someone else
 //
-//   node file-access.mjs        (from test/behavioral, after `npm ci`)
+//   node file-access.mjs              (from test/behavioral, after `npm ci`)
+//   node file-access.mjs --mikroorm   the MikroORM build, over DATABASE_URL
 //
-// `run.mjs` runs it after the corpus, so the node behavioural leg gates it.
+// `run.mjs` and `run-mikroorm.mjs` run it after the corpus, so both node
+// behavioural legs gate it.
 
 import { build } from "esbuild";
-import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { execFileSync, spawn } from "node:child_process";
+import pg from "pg";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { resetDatabase } from "./cases.mjs";
 import { MIGRATOR_IMPORT, applyMigrationsStmt } from "./emitted-schema.mjs";
+import { stopServer, waitForPort, waitForPortFree } from "./proc.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = resolve(HERE, "..", "..");
 const J = JSON.stringify;
-
-function entrySource(dir) {
-  return `
-${MIGRATOR_IMPORT}
-import { drizzle } from "drizzle-orm/pglite";
-import { PGlite } from "@electric-sql/pglite";
-import * as schema from ${J(join(dir, "host/schema.ts"))};
-import { createApp } from ${J(join(dir, "host/app.ts"))};
-import { registerDevStubVerifier } from ${J(join(dir, "platform/auth/dev-stub.ts"))};
 
 const ann = { id: "ann", tenantId: "acme", role: "hr", cleared: true };
 const annStaff = { ...ann, role: "staff", cleared: false };
 const bo = { id: "bo", tenantId: "acme", role: "hr", cleared: true };
 const gus = { id: "gus", tenantId: "globex", role: "hr", cleared: true };
 
-export async function run() {
-  const db = new PGlite();
+/** The checks, against a booted app: `call` sends it a request, `query` runs SQL
+ *  on its database. */
+async function fileAccessChecks({ call, query, persistence }) {
   const checks = [];
   const check = (name, ok, detail) => checks.push({ name, ok: !!ok, detail });
   try {
-    ${applyMigrationsStmt(dir, "db")}
-    registerDevStubVerifier(true);
-    const app = createApp(drizzle(db, { schema }));
     const claims = (user) => ({ "x-dev-claims": Buffer.from(JSON.stringify(user)).toString("base64") });
     const send = async (user, method, path, body) => {
-      const res = await app.fetch(new Request("http://x" + path, {
+      const res = await call(path, {
         method, headers: { ...claims(user), "content-type": "application/json" }, body: JSON.stringify(body),
-      }));
+      });
       const text = await res.text();
       return { status: res.status, body: text === "" ? null : JSON.parse(text) };
     };
     const upload = async (user) => {
       const form = new FormData();
       form.set("file", new Blob(["bytes"], { type: "text/plain" }), "a.txt");
-      const res = await app.fetch(new Request("http://x/files", { method: "POST", headers: claims(user), body: form }));
+      const res = await call("/files", { method: "POST", headers: claims(user), body: form });
       return await res.json();
     };
     const download = async (user, file) =>
-      (await app.fetch(new Request("http://x/files/" + encodeURIComponent(file.key), { headers: claims(user) }))).status;
+      (await call("/files/" + encodeURIComponent(file.key), { headers: claims(user) })).status;
     const create = async (user, path, body) => {
       const res = await send(user, "POST", path, body);
       if (res.status !== 201) throw new Error("create " + path + ": " + JSON.stringify(res));
@@ -85,14 +79,15 @@ export async function run() {
     };
     const spare = await upload(ann);
     await holds("a column", (f) => relWith({ main: f }));
-    await holds("a list of files", (f) => relWith({ many: [spare, f] }));
+    // MikroORM cannot write a list of files (#4321).
+    if (persistence !== "mikroorm") await holds("a list of files", (f) => relWith({ many: [spare, f] }));
     await holds("a value object", (f) => relWith({ att: { note: "n", file: f } }));
     await holds("a list of value objects", (f) => relWith({ atts: [{ note: "n", file: spare }, { note: "n", file: f }] }));
     await holds("a part", (f) => act("/api/rels/" + rel + "/add_page", { scan: f, att: { note: "n", file: spare } }));
     await holds("a part's value object", (f) => act("/api/rels/" + rel + "/add_page", { scan: spare, att: { note: "n", file: f } }));
     await holds("a part of a part", async (f) => {
-      const page = (await db.query("select id from work.pages limit 1")).rows[0].id;
-      await db.query("insert into work.notes (id, page_id, body) values (gen_random_uuid(), $1, $2)", [page, f]);
+      const page = (await query("select id from work.pages limit 1")).rows[0].id;
+      await query("insert into work.notes (id, page_id, body) values (gen_random_uuid(), $1, $2)", [page, f]);
     });
 
     const doc = await create(ann, "/api/docs", { title: "d" });
@@ -147,39 +142,110 @@ export async function run() {
       update.status === 204 && gone.body?.title === "k2" && gone.body?.main?.key === kept.key, { update, gone });
   } catch (err) {
     check("harness", false, err instanceof Error ? err.stack : String(err));
-  } finally {
-    await db.close().catch(() => undefined);
   }
   return checks;
+}
+
+function entrySource(dir) {
+  return `
+${MIGRATOR_IMPORT}
+import { drizzle } from "drizzle-orm/pglite";
+import { PGlite } from "@electric-sql/pglite";
+import * as schema from ${J(join(dir, "host/schema.ts"))};
+import { createApp } from ${J(join(dir, "host/app.ts"))};
+import { registerDevStubVerifier } from ${J(join(dir, "platform/auth/dev-stub.ts"))};
+
+export async function boot() {
+  const db = new PGlite();
+  ${applyMigrationsStmt(dir, "db")}
+  registerDevStubVerifier(true);
+  return { db, app: createApp(drizzle(db, { schema })) };
 }
 `;
 }
 
-/** Generate the model, bundle the entry, run the checks; returns the checks. */
+/** Generate the model into `genDir`, on the named persistence. */
+function generate(genDir, persistence) {
+  const src = join(genDir, "system.ddd");
+  const model = readFileSync(join(HERE, "file-access.ddd"), "utf8");
+  writeFileSync(src, persistence === "mikroorm"
+    ? model.replace("platform: node", "platform: node { persistence: mikroorm }")
+    : model);
+  execFileSync("node", [join(REPO, "bin/cli.js"), "generate", "system", src, "-o", genDir], { stdio: "pipe" });
+  return join(genDir, "api");
+}
+
+/** The checks on the drizzle build, in process over PGlite. */
 export async function runFileAccessChecks() {
   const genDir = mkdtempSync(join(tmpdir(), "loom-files-"));
   const workDir = join(HERE, ".work", "file-access");
   mkdirSync(workDir, { recursive: true });
   const filesDir = process.env.FILES_DIR;
   process.env.FILES_DIR = join(genDir, "uploads");
+  let db;
   try {
-    const src = join(HERE, "file-access.ddd");
-    execFileSync("node", [join(REPO, "bin/cli.js"), "generate", "system", src, "-o", genDir], { stdio: "pipe" });
     const entry = join(workDir, "entry.mts");
     const bundle = join(workDir, `bundle-${Date.now()}.mjs`);
-    writeFileSync(entry, entrySource(join(genDir, "api")));
+    writeFileSync(entry, entrySource(generate(genDir, "drizzle")));
     await build({ entryPoints: [entry], outfile: bundle, bundle: true, platform: "node", format: "esm", target: "node20", packages: "external", logLevel: "warning" });
-    const { run } = await import(pathToFileURL(bundle).href);
-    return await run();
+    const booted = await (await import(pathToFileURL(bundle).href)).boot();
+    db = booted.db;
+    return await fileAccessChecks({
+      persistence: "drizzle",
+      call: (path, init) => booted.app.fetch(new Request(`http://x${path}`, init)),
+      query: (text, params) => db.query(text, params),
+    });
   } finally {
+    await db?.close().catch(() => undefined);
     if (filesDir === undefined) delete process.env.FILES_DIR;
     else process.env.FILES_DIR = filesDir;
     rmSync(genDir, { recursive: true, force: true });
   }
 }
 
+/** The checks on the MikroORM build: a server process over the Postgres at
+ *  `databaseUrl`, whose tables are dropped first. */
+export async function runFileAccessChecksOnMikroorm({ databaseUrl, port }) {
+  const genDir = mkdtempSync(join(tmpdir(), "loom-files-mk-"));
+  let server;
+  let client;
+  try {
+    const dir = generate(genDir, "mikroorm");
+    execFileSync("npm", ["install", "--no-audit", "--no-fund", "--loglevel=error"], { cwd: dir, stdio: "pipe" });
+    await resetDatabase(databaseUrl);
+    await waitForPortFree(port);
+    server = spawn("npm", ["run", "dev"], {
+      cwd: dir,
+      stdio: "pipe",
+      detached: true,
+      env: { ...process.env, DATABASE_URL: databaseUrl, PORT: String(port), DEV_AUTH: "1", FILES_DIR: join(genDir, "uploads") },
+    });
+    let log = "";
+    server.stdout.on("data", (d) => { log += d; });
+    server.stderr.on("data", (d) => { log += d; });
+    const exited = new Promise((_, reject) => server.on("exit", (code) => reject(new Error(`the server exited early (code ${code})\n${log.slice(-2000)}`))));
+    await Promise.race([waitForPort(port, 90_000), exited]);
+    client = new pg.Client({ connectionString: databaseUrl });
+    await client.connect();
+    return await fileAccessChecks({
+      persistence: "mikroorm",
+      call: (path, init) => fetch(`http://127.0.0.1:${port}${path}`, init),
+      query: (text, params) => client.query(text, params),
+    });
+  } finally {
+    await client?.end().catch(() => undefined);
+    await stopServer(server);
+    rmSync(genDir, { recursive: true, force: true });
+  }
+}
+
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const checks = await runFileAccessChecks();
+  const checks = process.argv.includes("--mikroorm")
+    ? await runFileAccessChecksOnMikroorm({
+        databaseUrl: process.env.DATABASE_URL ?? "postgres://postgres:postgres@127.0.0.1:5432/app",
+        port: Number(process.env.PORT ?? 8126),
+      })
+    : await runFileAccessChecks();
   for (const c of checks) console.log(`${c.ok ? "✓" : "✗"} ${c.name}${c.ok ? "" : `\n    ${JSON.stringify(c.detail)}`}`);
   const failed = checks.filter((c) => !c.ok).length;
   console.log(`${checks.length - failed}/${checks.length} file-access checks passed`);

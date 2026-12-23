@@ -3,8 +3,8 @@
 //
 // Reading any of these rows takes the `hr` role, so a file one of them holds is
 // answered to `hr` only; a file no row holds is answered to its uploader in any
-// role.  That difference tells whether the store found the holder.  `Emb` is
-// shared data, which no role of an org may gate, so there a claim does.
+// role.  That difference tells whether the store found the holder.  `Emb` and
+// `Led` are shared data, which no role of an org may gate, so there a claim does.
 system FileAccess {
   roles { hr staff }
   user { id: string  tenantId: string  role: string  cleared: bool }
@@ -43,10 +43,10 @@ system FileAccess {
         operation addPage(scan: File) { pages += EmbPage { scan: scan } }
         entity EmbPage { scan: File }
       }
-      // A stream of events.
-      event Opened is tenantOwned { led: Led id, title: string, proof: File }
-      event Swapped is tenantOwned { led: Led id, other: File }
-      aggregate Led persistedAs: eventLog is tenantOwned {
+      // A stream of events.  Shared data.
+      event Opened { led: Led id, title: string, proof: File }
+      event Swapped { led: Led id, other: File }
+      aggregate Led persistedAs: eventLog {
         title: string
         proof: File
         second: File?
@@ -60,7 +60,7 @@ system FileAccess {
         read Rel requires currentUser.role == hr
         read Doc requires currentUser.role == hr
         read Emb requires currentUser.cleared
-        read Led requires currentUser.role == hr
+        read Led requires currentUser.cleared
       }
     }
   }
